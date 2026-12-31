@@ -78,6 +78,9 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_pcad::import(&name, &data) {
         return Ok(Some(design));
     }
+    if let Some(design) = ecad_ltspice::import(&name, &data, &files) {
+        return Ok(Some(design));
+    }
     let trouble = ecad_pads::trouble(&data)
         .or_else(|| ecad_diptrace::trouble(&data))
         .or_else(|| ecad_cadstar::trouble(&data))

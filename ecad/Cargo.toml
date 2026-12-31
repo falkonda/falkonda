@@ -12,6 +12,7 @@ rust-version = "1.95"
 ecad-diptrace = { path = "crates/diptrace" }
 ecad-cadstar = { path = "crates/cadstar" }
 ecad-pcad = { path = "crates/pcad" }
+ecad-ltspice = { path = "crates/ltspice" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
 ecad-outline = { path = "crates/outline" }

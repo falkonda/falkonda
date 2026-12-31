@@ -30,7 +30,7 @@ pub struct Files {
 
 /// The endings of parts libraries.
 const LIBRARIES: &[&str] =
-    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia"];
+    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia", "asy"];
 
 /// Endings that only one program has, or that say something else in the files we know.
 const OTHERS: &[(&str, &str)] = &[
@@ -122,6 +122,12 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             } else {
                 Kind::Other("another program")
             }
+        }
+        "asc" if ecad_ltspice::is_one(&head()?) => {
+            let files = |other: &str| fs::read(find(folder, other)?).ok();
+            let with = ecad_ltspice::below(&fs::read(path)?, &files);
+            let with = with.iter().filter_map(|f| find(folder, f)).collect();
+            Kind::Design(Files { with, order: 2 })
         }
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
         "json" => {

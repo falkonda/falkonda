@@ -1823,6 +1823,7 @@ dependencies = [
  "ecad-erc",
  "ecad-fill",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-schematic",
@@ -1974,6 +1975,14 @@ dependencies = [
  "dunce",
  "serde_json",
  "uuid",
+]
+
+[[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
 ]
 
 [[package]]

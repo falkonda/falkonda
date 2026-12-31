@@ -14,6 +14,7 @@ ecad-pads.workspace = true
 ecad-diptrace.workspace = true
 ecad-cadstar.workspace = true
 ecad-pcad.workspace = true
+ecad-ltspice.workspace = true
 ecad-eagle.workspace = true
 ecad-easyeda.workspace = true
 ecad-board.workspace = true

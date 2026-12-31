@@ -1,0 +1,676 @@
+# The symbols that come with LTspice, drawn anew. LTspice's own may not be passed on.
+# = names, the letter for SPICE, what it is
+# L corners, R corners, C box, A box start end: lines. P place order name. 0 and 3: name and value. V: usual value.
+= res res2 misc/europeanresistor : R : Resistor
+L 16 16 16 28
+R 8 28 24 84
+L 16 84 16 96
+P 16 16 1 +
+P 16 96 2 -
+0 36 40 Left
+3 36 76 Left
+= cap misc/europeancap : C : Capacitor
+L 16 0 16 28
+L 0 28 32 28
+L 0 36 32 36
+L 16 36 16 64
+P 16 0 1 +
+P 16 64 2 -
+0 24 8 Left
+3 24 56 Left
+= polcap misc/europeanpolcap : C : Capacitor, polarized
+L 16 0 16 28
+R 0 24 32 28
+L 0 36 32 36
+L 16 36 16 64
+L 4 14 12 14
+L 8 10 8 18
+P 16 0 1 +
+P 16 64 2 -
+0 24 8 Left
+3 24 56 Left
+= ind : L : Inductor
+L 16 16 16 24
+A 8 24 24 40 16 40 16 24
+A 8 40 24 56 16 56 16 40
+A 8 56 24 72 16 72 16 56
+A 8 72 24 88 16 88 16 72
+L 16 88 16 96
+P 16 16 1 +
+P 16 96 2 -
+0 36 40 Left
+3 36 80 Left
+= ind2 : L : Inductor
+L 16 16 16 24
+A 8 24 24 40 16 40 16 24
+A 8 40 24 56 16 56 16 40
+A 8 56 24 72 16 72 16 56
+A 8 72 24 88 16 88 16 72
+L 16 88 16 96
+C 2 18 8 24
+P 16 16 1 +
+P 16 96 2 -
+0 36 40 Left
+3 36 80 Left
+= ferritebead ferritebead2 : L : Ferrite bead
+= voltage : V : Voltage source
+L 0 16 0 24
+C -32 24 32 88
+L 0 88 0 96
+L -6 38 6 38
+L 0 32 0 44
+L -6 74 6 74
+P 0 16 1 +
+P 0 96 2 -
+0 40 32 Left
+3 40 88 Left
+= misc/signal : V : Voltage source
+L 0 16 0 24
+C -32 24 32 88
+L 0 88 0 96
+A -16 48 0 64 0 56 -16 56
+A 0 48 16 64 0 56 16 56
+P 0 16 1 +
+P 0 96 2 -
+0 40 32 Left
+3 40 88 Left
+= misc/battery : V : Battery
+L 0 16 0 40
+L -24 40 24 40
+L -12 48 12 48
+L -24 64 24 64
+L -12 72 12 72
+L 0 72 0 96
+L 8 24 16 24
+L 12 20 12 28
+P 0 16 1 +
+P 0 96 2 -
+0 32 32 Left
+3 32 88 Left
+= misc/cell : V : Cell
+L 0 0 0 28
+L -24 28 24 28
+L -12 36 12 36
+L 0 36 0 64
+L 8 12 16 12
+L 12 8 12 16
+P 0 0 1 +
+P 0 64 2 -
+0 32 8 Left
+3 32 56 Left
+= current : I : Current source
+L 0 0 0 8
+C -32 8 32 72
+L 0 72 0 80
+L 0 20 0 60
+L -8 48 0 60 8 48
+P 0 0 1 +
+P 0 80 2 -
+0 40 16 Left
+3 40 72 Left
+= load load2 : I : Load
+L 0 0 0 8
+R -10 8 10 72
+L 0 72 0 80
+L 0 20 0 60
+L -6 50 0 60 6 50
+P 0 0 1 +
+P 0 80 2 -
+0 24 16 Left
+3 24 72 Left
+= bv : B : Voltage by a formula
+L 0 16 0 24
+L 0 24 32 56 0 88 -32 56 0 24
+L 0 88 0 96
+L -6 42 6 42
+L 0 36 0 48
+L -6 70 6 70
+P 0 16 1 +
+P 0 96 2 -
+0 40 32 Left
+3 40 88 Left
+V V=F(...)
+= bi : B : Current by a formula
+L 0 0 0 8
+L 0 8 32 40 0 72 -32 40 0 8
+L 0 72 0 80
+L 0 20 0 60
+L -8 48 0 60 8 48
+P 0 0 1 +
+P 0 80 2 -
+0 40 16 Left
+3 40 72 Left
+V I=F(...)
+= bi2 : B : Current by a formula
+L 0 0 0 8
+L 0 8 32 40 0 72 -32 40 0 8
+L 0 72 0 80
+L 0 20 0 60
+L -8 32 0 20 8 32
+P 0 80 1 +
+P 0 0 2 -
+0 40 16 Left
+3 40 72 Left
+V I=F(...)
+= e : E : Voltage source controlled by a voltage
+L 0 16 0 24
+L 0 24 32 56 0 88 -32 56 0 24
+L 0 88 0 96
+L -6 42 6 42
+L 0 36 0 48
+L -6 70 6 70
+L -48 32 -36 32
+L -48 80 -36 80
+L -44 40 -36 40
+L -40 36 -40 44
+L -44 72 -36 72
+P 0 16 1 +
+P 0 96 2 -
+P -48 32 3 C+
+P -48 80 4 C-
+0 40 32 Left
+3 40 88 Left
+V E
+= e2 : E : Voltage source controlled by a voltage
+L 0 16 0 24
+L 0 24 32 56 0 88 -32 56 0 24
+L 0 88 0 96
+L -6 42 6 42
+L 0 36 0 48
+L -6 70 6 70
+L -48 32 -36 32
+L -48 80 -36 80
+L -44 72 -36 72
+L -40 68 -40 76
+L -44 40 -36 40
+P 0 16 1 +
+P 0 96 2 -
+P -48 80 3 C+
+P -48 32 4 C-
+0 40 32 Left
+3 40 88 Left
+V E
+= g : G : Current source controlled by a voltage
+L 0 16 0 24
+L 0 24 32 56 0 88 -32 56 0 24
+L 0 88 0 96
+L 0 36 0 76
+L -8 64 0 76 8 64
+L -48 32 -36 32
+L -48 80 -36 80
+L -44 72 -36 72
+L -40 68 -40 76
+L -44 40 -36 40
+P 0 16 1 +
+P 0 96 2 -
+P -48 80 3 C+
+P -48 32 4 C-
+0 40 32 Left
+3 40 88 Left
+V G
+= g2 : G : Current source controlled by a voltage
+L 0 16 0 24
+L 0 24 32 56 0 88 -32 56 0 24
+L 0 88 0 96
+L 0 36 0 76
+L -8 64 0 76 8 64
+L -48 32 -36 32
+L -48 80 -36 80
+L -44 40 -36 40
+L -40 36 -40 44
+L -44 72 -36 72
+P 0 16 1 +
+P 0 96 2 -
+P -48 32 3 C+
+P -48 80 4 C-
+0 40 32 Left
+3 40 88 Left
+V G
+= f : F : Current source controlled by a current
+= h : H : Voltage source controlled by a current
+= csw : W : Switch controlled by a current
+= sw : S : Switch controlled by a voltage
+L 0 16 0 36
+C -3 36 3 42
+C -3 70 3 76
+L 0 76 0 96
+L 0 70 16 40
+L -48 32 -36 32
+L -48 80 -36 80
+L -44 72 -36 72
+L -40 68 -40 76
+L -44 40 -36 40
+P 0 16 1 A
+P 0 96 2 B
+P -48 80 3 C+
+P -48 32 4 C-
+0 24 32 Left
+3 24 88 Left
+V SW
+= diode : D : Diode
+L 16 0 16 20
+L 0 20 32 20 16 44 0 20
+L 0 44 32 44
+L 16 44 16 64
+P 16 0 1 A
+P 16 64 2 K
+0 24 0 Left
+3 24 64 Left
+V D
+= schottky : D : Schottky diode
+L 16 0 16 20
+L 0 20 32 20 16 44 0 20
+L 0 50 0 44 32 44 32 38
+L 16 44 16 64
+P 16 0 1 A
+P 16 64 2 K
+0 24 0 Left
+3 24 64 Left
+V D
+= zener : D : Zener diode
+L 16 0 16 20
+L 0 20 32 20 16 44 0 20
+L -4 48 0 44 32 44 36 40
+L 16 44 16 64
+P 16 0 1 A
+P 16 64 2 K
+0 24 0 Left
+3 24 64 Left
+V D
+= tvsdiode : D : Surge diode TVS
+L 16 0 16 20
+L 0 20 32 20 16 44 0 20
+L -4 48 0 44 32 44 36 40
+L 16 44 16 64
+P 16 0 1 A
+P 16 64 2 K
+0 24 0 Left
+3 24 64 Left
+V D
+= varactor : D : Diode with a capacitance that a voltage sets
+L 16 0 16 16
+L 0 16 32 16 16 38 0 16
+L 0 38 32 38
+L 0 44 32 44
+L 16 44 16 64
+P 16 0 1 A
+P 16 64 2 K
+0 24 0 Left
+3 24 64 Left
+V D
+= led : D : Light emitting diode LED
+L 16 0 16 20
+L 0 20 32 20 16 44 0 20
+L 0 44 32 44
+L 16 44 16 64
+L 36 28 46 20
+L 42 20 46 20 46 24
+L 36 38 46 30
+L 42 30 46 30 46 34
+P 16 0 1 A
+P 16 64 2 K
+0 52 0 Left
+3 52 64 Left
+V D
+= npn npn2 npn3 : Q : NPN transistor
+L 0 48 24 48
+L 24 16 24 80
+L 24 36 64 12 64 0
+L 24 60 64 84 64 96
+L 44 80 56 79 50 68
+P 64 0 1 C
+P 0 48 2 B
+P 64 96 3 E
+0 72 32 Left
+3 72 68 Left
+V NPN
+= pnp pnp2 lpnp : Q : PNP transistor
+L 0 48 24 48
+L 24 16 24 80
+L 24 36 64 12 64 0
+L 24 60 64 84 64 96
+L 34 74 30 64 42 64
+P 64 0 1 C
+P 0 48 2 B
+P 64 96 3 E
+0 72 32 Left
+3 72 68 Left
+V PNP
+= npn4 : QN : NPN transistor with its substrate
+= pnp4 : QP : PNP transistor with its substrate
+= njf : JN : N-channel JFET
+L 0 64 24 64
+L 24 16 24 80
+L 24 24 48 24 48 0
+L 24 72 48 72 48 96
+L 10 58 22 64 10 70
+P 48 0 1 D
+P 0 64 2 G
+P 48 96 3 S
+0 56 32 Left
+3 56 72 Left
+V NJF
+= pjf : JP : P-channel JFET
+L 0 64 24 64
+L 24 16 24 80
+L 24 24 48 24 48 0
+L 24 72 48 72 48 96
+L 22 58 10 64 22 70
+P 48 0 1 D
+P 0 64 2 G
+P 48 96 3 S
+0 56 32 Left
+3 56 72 Left
+V PJF
+= mesfet : Z : MESFET
+= nmos : MN : N-channel MOSFET N-CH
+L 0 80 16 80 16 20
+L 22 12 22 28
+L 22 40 22 56
+L 22 68 22 84
+L 22 20 48 20 48 0
+L 22 76 48 76 48 96
+L 22 48 48 48 48 76
+L 34 42 24 48 34 54
+P 48 0 1 D
+P 0 80 2 G
+P 48 96 3 S
+0 56 32 Left
+3 56 72 Left
+V NMOS
+= pmos : MP : P-channel MOSFET P-CH
+L 0 80 16 80 16 20
+L 22 12 22 28
+L 22 40 22 56
+L 22 68 22 84
+L 22 20 48 20 48 0
+L 22 76 48 76 48 96
+L 22 48 48 48 48 76
+L 26 42 36 48 26 54
+P 48 0 1 D
+P 0 80 2 G
+P 48 96 3 S
+0 56 32 Left
+3 56 72 Left
+V PMOS
+= nmos4 : M : N-channel MOSFET N-CH
+L 0 80 16 80 16 20
+L 22 12 22 28
+L 22 40 22 56
+L 22 68 22 84
+L 22 20 48 20 48 0
+L 22 76 48 76 48 96
+L 22 48 48 48
+L 34 42 24 48 34 54
+P 48 0 1 D
+P 0 80 2 G
+P 48 96 3 S
+P 48 48 4 B
+0 56 32 Left
+3 56 72 Left
+V NMOS
+= pmos4 : M : P-channel MOSFET P-CH
+L 0 80 16 80 16 20
+L 22 12 22 28
+L 22 40 22 56
+L 22 68 22 84
+L 22 20 48 20 48 0
+L 22 76 48 76 48 96
+L 22 48 48 48
+L 26 42 36 48 26 54
+P 48 0 1 D
+P 0 80 2 G
+P 48 96 3 S
+P 48 48 4 B
+0 56 32 Left
+3 56 72 Left
+V PMOS
+= tline : T : Transmission line
+L -48 -16 -32 -16
+L 32 -16 48 -16
+R -32 -22 32 -10
+L -48 16 48 16
+P -48 -16 1 L+
+P -48 16 2 L-
+P 48 -16 3 R+
+P 48 16 4 R-
+0 0 -28 Bottom
+3 0 28 Top
+V Td=50n Z0=50
+= ltline : O : Transmission line with losses
+L -48 -16 -32 -16
+L 32 -16 48 -16
+R -32 -22 32 -10
+L -24 -10 -16 -22
+L -8 -10 0 -22
+L 8 -10 16 -22
+L -48 16 48 16
+P -48 -16 1 L+
+P -48 16 2 L-
+P 48 -16 3 R+
+P 48 16 4 R-
+0 0 -28 Bottom
+3 0 28 Top
+V LTRA
+= misc/xtal : C : Crystal
+L 16 0 16 18
+L 4 18 28 18
+R 4 24 28 40
+L 4 46 28 46
+L 16 46 16 64
+P 16 0 1 +
+P 16 64 2 -
+0 36 8 Left
+3 36 56 Left
+= misc/jumper : jumper : Jumper
+L -32 64 -20 64
+C -20 60 -12 68
+A -20 44 20 76 16 58 -16 58
+C 12 60 20 68
+L 20 64 32 64
+P -32 64 1 A
+P 32 64 2 B
+0 0 40 Bottom
+3 0 76 Top
+= misc/ne555 : X : Timer 555
+R -128 -128 128 128
+L -144 -96 -128 -96
+L -144 -32 -128 -32
+L -144 32 -128 32
+L -144 96 -128 96
+L 144 -96 128 -96
+L 144 -32 128 -32
+L 144 32 128 32
+L 144 96 128 96
+P -144 -96 1 GND
+P -144 -32 2 TRIG
+P -144 32 3 OUT
+P -144 96 4 RST
+P 144 96 5 CV
+P 144 32 6 THRS
+P 144 -32 7 DIS
+P 144 -96 8 VCC
+0 0 -136 Bottom
+3 0 0 Center
+V NE555
+= misc/scr : X : Thyristor SCR
+= misc/triac : X : Triac
+= misc/diac : X : Diac
+= misc/nigbt : X : N-channel IGBT
+= misc/neonbulb : X : Neon bulb
+= misc/dip8 misc/dip10 misc/dip14 misc/dip16 misc/dip20 : X : Chip
+= opamps/opamp : X : Operational amplifier
+L -32 32 -32 96 32 64 -32 32
+L -28 48 -20 48
+L -28 80 -20 80
+L -24 76 -24 84
+P -32 48 1 -
+P -32 80 2 +
+P 32 64 3 OUT
+0 16 32 Left
+3 16 96 Left
+V opamp
+= opamps/opamp2 : X : Operational amplifier
+L -32 32 -32 96 32 64 -32 32
+L -28 48 -20 48
+L -28 80 -20 80
+L -24 76 -24 84
+L 0 32 0 48
+L 0 80 0 96
+P -32 80 1 +
+P -32 48 2 -
+P 0 32 3 V+
+P 0 96 4 V-
+P 32 64 5 OUT
+0 16 32 Left
+3 16 96 Left
+= opamps/universalopamp2 opamps/universalopamp opamps/universalopamp3 opamps/universalopamp3a opamps/universalopamp3b opamps/universalopamp4 opamps/universalopamp1 : X : Operational amplifier
+L -32 -32 -32 32 32 0 -32 -32
+L -28 -16 -20 -16
+L -28 16 -20 16
+L -24 12 -24 20
+L 0 -32 0 -16
+L 0 16 0 32
+P -32 16 1 +
+P -32 -16 2 -
+P 0 -32 3 V+
+P 0 32 4 V-
+P 32 0 5 OUT
+0 16 -32 Left
+3 16 32 Left
+= digital/and : A : AND gate
+L -32 28 -32 100
+L -32 28 -4 28
+A -36 28 28 100 -4 100 -4 28
+L -32 100 -4 100
+C 24 76 32 84
+L 25 48 32 48
+P -32 32 1 A
+P -32 48 2 B
+P -32 64 3 C
+P -32 80 4 D
+P -32 96 5 E
+P 32 80 6 ~Q
+P 32 48 7 Q
+P -16 96 8 COM
+0 0 24 Bottom
+3 0 108 Top
+V AND
+= digital/or : A : OR gate
+A -56 28 -20 100 -36 100 -36 28
+L -36 28 -8 28
+A -72 28 32 172 32 80 -8 28
+A -72 -44 32 100 -8 100 32 48
+L -36 100 -8 100
+C 24 76 32 84
+P -32 32 1 A
+P -32 48 2 B
+P -32 64 3 C
+P -32 80 4 D
+P -32 96 5 E
+P 32 80 6 ~Q
+P 32 48 7 Q
+P -16 96 8 COM
+0 0 24 Bottom
+3 0 108 Top
+V OR
+= digital/xor : A : XOR gate
+A -64 28 -28 100 -44 100 -44 28
+A -56 28 -20 100 -36 100 -36 28
+L -36 28 -8 28
+A -72 28 32 172 32 80 -8 28
+A -72 -44 32 100 -8 100 32 48
+L -36 100 -8 100
+C 24 76 32 84
+P -48 48 1 A
+P -48 80 2 B
+P 32 80 6 ~Q
+P 32 48 7 Q
+P -16 96 8 COM
+0 0 24 Bottom
+3 0 108 Top
+V XOR
+= digital/inv : A : Inverter
+L 0 40 0 88 52 64 0 40
+C 52 58 64 70
+P 0 64 1 A
+P 64 64 6 ~Q
+P 16 80 8 COM
+0 0 32 Bottom
+3 0 96 Top
+V BUF
+= digital/buf : A : Buffer
+L 0 40 0 88 64 64 0 40
+P 0 64 1 A
+P 64 64 7 Q
+P 16 80 8 COM
+0 0 32 Bottom
+3 0 96 Top
+V BUF
+= digital/buf1 : A : Buffer
+L 0 32 0 96 64 64 0 32
+P 0 64 1 A
+P 64 80 6 ~Q
+P 64 48 7 Q
+P 16 88 8 COM
+0 0 24 Bottom
+3 0 104 Top
+V BUF
+= digital/schmtbuf : A : Buffer with hysteresis (Schmitt)
+L 0 40 0 88 64 64 0 40
+L 8 72 20 72 20 58
+L 28 58 16 58 16 72
+P 0 64 1 A
+P 64 64 7 Q
+P 16 80 8 COM
+0 0 32 Bottom
+3 0 96 Top
+V SCHMITT
+= digital/schmtinv : A : Inverter with hysteresis (Schmitt)
+L 0 40 0 88 52 64 0 40
+C 52 58 64 70
+L 8 72 20 72 20 58
+L 28 58 16 58 16 72
+P 0 64 1 A
+P 64 64 6 ~Q
+P 16 80 8 COM
+0 0 32 Bottom
+3 0 96 Top
+V SCHMITT
+= digital/schmitt digital/diffschmitt digital/diffschmtbuf digital/diffschmtinv digital/counter digital/phidet : A : Logic
+= digital/dflop : A : D flip-flop
+R -64 16 64 128
+L -80 48 -64 48
+L -80 96 -64 96
+L -64 88 -52 96 -64 104
+L 64 48 80 48
+L 64 96 80 96
+L 0 0 0 16
+L 0 128 0 144
+P -80 48 1 D
+P -80 96 3 CLK
+P 0 0 4 PRE
+P 0 144 5 CLR
+P 80 96 6 ~Q
+P 80 48 7 Q
+P -48 128 8 COM
+0 -56 8 Bottom
+3 16 136 Top
+V DFLOP
+= digital/srflop : A : SR flip-flop
+R -32 32 48 112
+L -48 48 -32 48
+L -48 96 -32 96
+L 48 48 64 48
+L 48 96 64 96
+P -48 48 1 S
+P -48 96 2 R
+P 64 96 6 ~Q
+P 64 48 7 Q
+P -16 112 8 COM
+0 0 24 Bottom
+3 0 120 Top
+V SRFLOP
+= specialfunctions/modulate specialfunctions/modulate2 : A : Oscillator that a voltage sets
+= specialfunctions/sample specialfunctions/samplehold : A : Sample and hold
+= specialfunctions/varistor specialfunctions/ota misc/xvaristor : A : Special function
