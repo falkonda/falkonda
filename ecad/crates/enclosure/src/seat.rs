@@ -46,7 +46,7 @@ pub struct Found {
     pub own: Vec<usize>,
     /// No other place is nearly as good.
     pub is_sure: bool,
-    points: f64,
+    pub(crate) points: f64,
 }
 
 /// A circle on a flat place of the case: a post, or the hole in it.

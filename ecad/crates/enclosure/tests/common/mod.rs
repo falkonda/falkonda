@@ -140,13 +140,17 @@ pub fn board_with(footprints: &[String]) -> Board {
 
 /// The board of the device. Every plug ends at the edge of the board.
 pub fn board() -> Board {
+    board_with(&parts())
+}
+
+pub fn parts() -> Vec<String> {
     let edge = |lib: &str, name: &str, at: P2, turn: f64, wide: f64, deep: f64, high: f64| {
         // The socket opens to the bottom of its footprint, with its pads behind.
         let pads = format!("(pad \"1\" smd rect (at -1 {0}) (size 1 1) (layers \"F.Cu\")) (pad \"2\" smd rect (at 1 {0}) (size 1 1) (layers \"F.Cu\"))", -deep + 0.6);
         footprint(lib, name, at, turn, [-wide / 2.0, -deep, wide / 2.0, 0.0], high, &pads)
     };
     let above = |lib: &str, name: &str, at: P2, wide: f64, deep: f64, high: f64| footprint(lib, name, at, 0.0, [-wide / 2.0, -deep / 2.0, wide / 2.0, deep / 2.0], high, TWO);
-    board_with(&[
+    vec![
         edge("Own:USB_C_Receptacle_Horizontal", "J1", [0.0, 20.0], -90.0, 8.94, 7.3, 3.2),
         edge("Own:USB_A_Horizontal", "J2", [60.0, 20.0], 90.0, 13.1, 14.0, 5.7),
         edge("Own:Jack_3.5mm_Horizontal", "J3", [20.0, 0.0], 0.0, 6.0, 12.0, 5.0),
@@ -154,7 +158,7 @@ pub fn board() -> Board {
         above("Button_Switch_SMD:SW_SPST_Own", "SW1", [15.0, 32.0], 3.5, 3.5, 12.0),
         above("LED_THT:LED_Own", "D1", [25.0, 32.0], 3.0, 3.0, 9.0),
         above("Own:OLED_Display", "DS1", [42.0, 28.0], 14.0, 10.0, 9.4),
-    ])
+    ]
 }
 
 /// An opening: which part it is for, where its middle is in its wall, and the size of what goes through.

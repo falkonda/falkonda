@@ -243,16 +243,7 @@ impl Inside {
     /// `case` has no pieces any more that are the board itself.
     pub fn new(case: Case, fitted: &Fitted, seat: Seat, used: Use) -> Inside {
         let up = unit(used.up);
-        let mut things: Vec<Triangle> = Vec::new();
-        for p in &fitted.parts {
-            things.extend(p.tree.triangles.iter().map(|t| Triangle { corners: t.corners.map(|c| seat.point(c)), of: p.footprint as u32 }));
-        }
-        let face = &fitted.space.body.face;
-        for z in [fitted.half, -fitted.half] {
-            let corner = |i: u32| seat.point([f64::from(face.points[i as usize][0]), f64::from(face.points[i as usize][1]), z]);
-            things.extend(face.triangles.iter().map(|t| Triangle { corners: t.map(corner), of: NONE }));
-        }
-        let things = Tree::new(things);
+        let things = Tree::new(crate::risks::things(fitted, &seat));
 
         // Air right beside the board is inside, if it isn't outside.
         let ([a, b], mut seeds) = (fitted.plate, Vec::new());
