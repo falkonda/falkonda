@@ -269,7 +269,7 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match ecad_sexpr::save(&file, ages.csv(&self.ages.habits)) {
+        match ecad_save::write(&file, ages.csv(&self.ages.habits)) {
             Ok(()) => self.tell(format!("{name} is written"), false),
             Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
         }

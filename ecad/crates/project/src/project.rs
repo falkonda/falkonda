@@ -323,8 +323,5 @@ pub fn change_file(page: &Path, f: impl FnOnce(&mut Value)) -> io::Result<()> {
         Err(e) => return Err(e),
     };
     f(&mut json);
-    // Never leaves half a file behind.
-    let beside = file.with_extension("kicad_pro.new");
-    std::fs::write(&beside, format!("{json:#}\n"))?;
-    std::fs::rename(beside, file)
+    ecad_save::write(file, format!("{json:#}\n"))
 }

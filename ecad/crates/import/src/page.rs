@@ -4,7 +4,7 @@ use crate::labels::{Room, part_room, taken};
 use crate::schematic::{Page, Symbol};
 use crate::write::file_name;
 use ecad_geom::{Nm, Pt, Rect, pt};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Pages people print on, on their side: width and height.
 const PAGES: [(Nm, Nm); 5] = [
@@ -28,7 +28,11 @@ const GRID: Nm = 2_540_000;
 
 /// Names that pages have already. They are those of their files, too.
 #[derive(Clone, Debug, Default)]
-pub struct PageNames(HashSet<String>);
+pub struct PageNames {
+    taken: HashSet<String>,
+    /// The number that a name would get next.
+    next: HashMap<String, u32>,
+}
 
 impl PageNames {
     /// The name, or one like it that no other page has.
@@ -36,11 +40,10 @@ impl PageNames {
         let short: String = file_name(name).chars().take(60).collect();
         let short = short.trim().to_owned();
         let mut out = short.clone();
-        for i in 2.. {
-            if self.0.insert(out.to_lowercase()) {
-                break;
-            }
-            out = format!("{short} {i}");
+        let next = self.next.entry(short.to_lowercase()).or_insert(2);
+        while !self.taken.insert(out.to_lowercase()) {
+            out = format!("{short} {next}");
+            *next += 1;
         }
         out
     }

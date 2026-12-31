@@ -69,13 +69,16 @@ fn removing_every_child_leaves_an_empty_list() {
 
 #[test]
 fn deep_nesting_does_not_overflow_the_stack() {
-    let n = 1000;
-    let d = doc(&("(".repeat(n) + &")".repeat(n)));
-    assert_eq!(d.node_count(), n);
+    let deep = |n: usize| "(".repeat(n) + &")".repeat(n);
+    let d = doc(&deep(200));
+    assert_eq!(d.node_count(), 200);
     let mut e = doc("(x)");
     let copy = e.import(&d, d.root());
     assert_eq!(e.kind(copy), Kind::List);
     assert!(d.same_tokens(&d.clone()));
+    // Others go down one call for each list, so more is refused at once.
+    let error = Doc::parse(deep(100_000)).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooDeep);
 }
 
 #[test]
@@ -88,10 +91,6 @@ fn errors_say_where() {
     assert_eq!(Doc::parse("a").unwrap_err().kind, ErrorKind::ExpectedList);
     assert_eq!(Doc::parse(" \n").unwrap_err().kind, ErrorKind::Empty);
     assert_eq!(Doc::parse("(a \"x\\").unwrap_err().kind, ErrorKind::UnterminatedString);
-    // A file made to fill the memory.
-    let deep = |n: usize| ["(a ".repeat(n), ")".repeat(n)].concat();
-    assert_eq!(Doc::parse(&deep(200_000)).unwrap_err().kind, ErrorKind::TooDeep);
-    assert!(Doc::parse(&deep(900)).is_ok());
 }
 
 #[test]

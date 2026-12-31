@@ -2,7 +2,7 @@
 
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
-    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
+    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Mark, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
@@ -148,7 +148,7 @@ fn write(file: &str, names: &[&str], trace: &Trace) -> std::io::Result<()> {
         text += &format!("\n{t:e}");
         trace.volts.iter().for_each(|v| text += &format!(",{:.5}", v[i]));
     }
-    ecad_sexpr::save(file, text + "\n")
+    ecad_save::write(file, text + "\n")
 }
 
 /// Writes sound that players know, with 16 bits. Several parts are heard together, as in a room.
@@ -169,7 +169,7 @@ fn write_sound(file: &str, samples: &[[f32; 2]]) -> std::io::Result<()> {
     for v in samples.iter().flatten() {
         out.extend(((v.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
     }
-    ecad_sexpr::save(file, out)
+    ecad_save::write(file, out)
 }
 
 /// A row for a loudspeaker or buzzer.
@@ -443,12 +443,18 @@ fn likeness(live: &Live, names: &Names) {
     for (like, words) in [
         (Likeness::Program, "Run their real program"),
         (Likeness::Sheet, "Work by their data sheet, compared with it"),
-        (Likeness::Typical, "Work by their data sheet, with typical values that nobody has checked"),
+        (Likeness::Typical, "Work by their data sheet, with typical values that were compared in part or not at all"),
         (Likeness::Near, "Approximated"),
         (Likeness::Not, "Not simulated"),
     ] {
         let own = marks.iter().filter(|m| m.like == like);
-        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.clone()]).collect();
+        let with = |m: &Mark| match (&m.sheet, &m.partly, like) {
+            (_, _, Likeness::Program | Likeness::Not) => String::new(),
+            (Some(sheet), ..) => format!("compared with {sheet}"),
+            (_, Some(own), _) => format!("{} compared with {}", own.what, own.with),
+            _ => "not checked".to_owned(),
+        };
+        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.clone(), with(m)]).collect();
         if !rows.is_empty() {
             println!("\n{words}");
             table(&rows);

@@ -239,6 +239,7 @@ impl<'a> Converter<'a> {
             filled: false,
             capped: false,
             unconnected: Unconnected::Keep,
+            joined: Default::default(),
         });
     }
 

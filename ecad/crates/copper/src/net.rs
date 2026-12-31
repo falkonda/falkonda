@@ -46,6 +46,9 @@ const STEPS: f64 = 4.0;
 /// nothing else is ordered.
 const INNER: f64 = 0.0175;
 
+/// What the solder of a pad leads, in siemens.
+const SOLDER: f64 = 1e4;
+
 /// What all nets of a board have in common.
 pub struct Picture<'a> {
     pub board: &'a Board,
@@ -380,6 +383,33 @@ impl<'a> Picture<'a> {
         });
         let pads = plan.pads.iter().zip(&web.pads).map(|(p, node)| (p.0, *node)).collect();
         Some(Net { net, pads, celsius, web, memory: self.memory.clone() })
+    }
+
+    /// How well the copper of a net leads a steady current between some places, each given by its pads on
+    /// the net: links between two places each, in siemens, as if nothing else were there. Places that no
+    /// copper joins have none.
+    pub fn ways(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>]) -> Option<Vec<(u32, u32, f64)>> {
+        let plan = self.plan(net)?;
+        let Joints { count, nodes: mut spots, layers, holes, pads } = self.joints(&plan, Fine::Tracks);
+        let mut links: Vec<(u32, u32, f64)> = Vec::new();
+        for own in &layers {
+            let bar = Bar { width: 1.0, thickness: self.stack.thickness(own.layer), is_inner: false };
+            let ohms = bar.ohms_per_mm(celsius);
+            let node = |n: u32| own.nodes[n as usize];
+            links.extend(own.links().iter().map(|&(a, b, value)| (node(a), node(b), value / ohms)));
+        }
+        links.extend(holes.iter().map(|h| (h.nodes.0, h.nodes.1, 1.0 / h.barrel.ohms(celsius))));
+        let number: HashMap<PadRef, u32> = plan.pads.iter().zip(&pads).map(|(p, node)| (p.0, *node)).collect();
+        for (own, place) in places.iter().zip(count..) {
+            let nodes: Vec<u32> = own.iter().filter_map(|r| number.get(r).copied()).collect();
+            let at = nodes.first().map_or([0, 0], |&n| spots[n as usize].at);
+            spots.push(Node { at, name: 0 });
+            links.extend(nodes.into_iter().map(|n| (n, place, SOLDER)));
+        }
+        let stays: Vec<u32> = (count..count + places.len() as u32).collect();
+        let pieces = Pieces::new(&spots, &links, &stays, &self.memory);
+        let all = pieces.left().filter(|l| l.2 > 0.0);
+        Some(all.map(|(a, b, value)| (a.min(b) - count, a.max(b) - count, value)).collect())
     }
 
     fn web(&self, plan: &Plan, key: Key) -> (Web, Vec<Arc<Meshed>>) {

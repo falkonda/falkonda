@@ -905,7 +905,7 @@ impl App {
         let shop = if let Way::Only(shop) = &b.way { Some(shop) } else { None };
         let (words, left_out) = order::list(&b.needs, &b.plan, shop);
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match ecad_sexpr::save(&file, words) {
+        match ecad_save::write(&file, words) {
             Ok(()) if left_out.is_empty() => {
                 self.tell(format!("{name} is ready. Upload it on the page of a shop"), false);
             }
@@ -1184,4 +1184,3 @@ impl App {
         }
     }
 }
-

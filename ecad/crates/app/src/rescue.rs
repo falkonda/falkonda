@@ -14,7 +14,7 @@ use ecad_schematic::{Design, Page};
 use ecad_sexpr::{Doc, Style};
 use std::ffi::c_void;
 use std::fs::{self, File, TryLockError};
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{Sender, channel};
@@ -158,12 +158,6 @@ fn understand(folder: &Path) -> Option<(SystemTime, LostDoc)> {
     (!doc.files.is_empty() && doc.files.iter().all(|f| f.2.is_file())).then_some((when, doc))
 }
 
-fn put(path: &Path, text: &[u8]) -> io::Result<()> {
-    let mut file = File::create(path)?;
-    file.write_all(text)?;
-    file.sync_all()
-}
-
 /// Writes new copies next to the old ones, and only then a new list of them. So there is a whole
 /// state at any time.
 fn keep(
@@ -197,18 +191,17 @@ fn keep(
         }
     }
     for (_, _, copy, text) in &files {
-        put(&folder.join(copy), text.as_bytes())?;
+        ecad_save::put(folder.join(copy), text)?;
     }
     let files: Vec<_> =
         files.into_iter().map(|(s, original, copy, _)| (s, original, copy)).collect();
     let about = describe(path, &files)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "this path cannot be kept"))?;
-    put(&folder.join("about.new"), about.as_bytes())?;
-    fs::rename(folder.join("about.new"), folder.join("about"))?;
+    ecad_save::write(folder.join("about"), about)?;
     for old in fs::read_dir(folder)?.flatten() {
         let name = old.file_name();
         if name != "about" && !files.iter().any(|f| *f.2 == *name) {
-            let _ = fs::remove_file(old.path());
+            let _ = ecad_save::remove(old.path());
         }
     }
     Ok(())
@@ -216,7 +209,7 @@ fn keep(
 
 /// Takes away what one half has kept. The list goes first, so that no half of it is left.
 fn forget(folder: &Path) {
-    let _ = fs::remove_file(folder.join("about"));
+    let _ = ecad_save::remove(folder.join("about"));
     let _ = fs::remove_dir_all(folder);
 }
 

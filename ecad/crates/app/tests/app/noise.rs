@@ -139,3 +139,40 @@ fn a_schematic_says_what_has_to_come_first() {
     assert!(p.doc().is_schematic() && p.app.beside().is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[path = "../../../ibis/tests/made/mod.rs"]
+mod made;
+
+/// The file of a chip's maker is taken in with a click, lies beside the board, and changes what the clock does.
+#[test]
+fn a_chip_goes_by_the_file_of_its_maker() {
+    let folder = std::env::temp_dir().join(format!("ecad-app-models-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("downloads")).unwrap();
+    std::fs::write(folder.join("downloads/made_up.ibs"), made::text()).unwrap();
+    // The chip in the file has six pins.
+    let more = [("1", 4), ("4", 5), ("5", 6), ("6", 7)].map(|(n, y)| {
+        format!(r#"(pad "{n}" smd rect (at 0 {y}) (size 0.3 0.2) (layers "F.Cu"))"#)
+    });
+    let clock = format!("{}(pad \"3\"", more.concat());
+    let text = board().replacen("\"CHIP\"", "\"MADE1\"", 1).replacen("(pad \"1\"", &clock, 1);
+    std::fs::create_dir_all(folder.join("board")).unwrap();
+    let path = folder.join("board/a.kicad_pcb");
+    std::fs::write(&path, &text).unwrap();
+    let mut p = Person::at(Document::new(path, Board::parse(text).unwrap()));
+    p.asks_for_signals();
+    p.waits_until("edges", |p| p.app.edges_found().is_some() && p.app.models_found().is_some());
+    assert_eq!(p.app.models_found().unwrap(), [("U1", None), ("U2", None)]);
+
+    p.app.take_signal_model(&folder.join("downloads/made_up.ibs"));
+    p.waits_until("the file", |p| p.app.models_found().is_some_and(|m| m[0].1.is_some()));
+    assert_eq!(p.app.models_found().unwrap(), [("U1", Some("MADE1")), ("U2", None)]);
+    assert!(folder.join("board/ibis/made_up.ibs").exists(), "it goes where the board goes");
+    // 25 ohms without a resistor ring on a line of 50.
+    p.waits_until("edges", |p| p.app.edges_found().is_some_and(|e| e[0].1));
+
+    p.app.take_chips_as("slow");
+    p.waits_until("slow chips", |p| p.app.chips_are() == Some("slow"));
+    p.waits_until("edges", |p| p.app.edges_found().is_some());
+    let _ = std::fs::remove_dir_all(&folder);
+}
