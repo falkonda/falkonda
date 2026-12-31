@@ -44,6 +44,7 @@ An older version finds this one by itself.
 - How many steps of a SolidWorks or Fusion 360 file can be changed depends a little on the speed of the computer. The shape is always compared with the one in the file.
 - Some rounds still fail where many edges meet; Falkonda says so then. A ball cut by a rod that just touches its pole, within about 0.0001 mm, can come out empty or whole without a warning. Measure a part that has to fit.
 - It was tried on real Windows only by automatic tests, not on many different computers yet.
+- A board saved as a 3D PDF was read back by programs, but nobody has opened one in Adobe Acrobat Reader yet.
 - Pictures on the graphics card need an NVIDIA card from 2018 or later. Without one the processor does it.
 - There is no download for Macs yet, and nobody has tried it on one. You can [build it yourself](https://github.com/falkonda/falkonda/blob/main/docs/guide/install.md#mac).
 
