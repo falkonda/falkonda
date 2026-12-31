@@ -4,7 +4,7 @@
 use super::super::model::Model;
 use super::super::space::{Space, VALID};
 use super::front::{Bits, Front, OWN, Row, Wiring, row};
-use super::{HZ, Parts, QUARTZ, base, reset, source};
+use super::{HZ, Parts, base, reset, source};
 
 const SERIAL: [u32; 2] = [0x6000_0000, 0x6001_0000];
 const PINS: u32 = 0x6000_4000;
@@ -325,7 +325,7 @@ impl Parts {
             1 if self.own(SYSTEM + 0x08) & 3 == 1 => (HZ / 160_000_000) as u32,
             1 => (HZ / 80_000_000) as u32,
             2 => (HZ as f64 / super::FAST) as u32 * by,
-            _ => QUARTZ as u32 * by,
+            _ => self.quartz() as u32 * by,
         }
     }
 

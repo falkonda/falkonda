@@ -109,7 +109,8 @@ impl Parts {
             all[from..].iter().copied().take(bytes).collect()
         };
         let clock = self.get(base::BUS + 0x0C);
-        let cycle = self.clock(0xC4, [40e6, 80e6, super::FAST, 40e6], false);
+        let s = self.speeds();
+        let cycle = self.clock(0xC4, [s.quartz, s.usual, s.own, s.quartz], false);
         let (period, first) = if clock >> 31 != 0 {
             (cycle, cycle / 2.0)
         } else {

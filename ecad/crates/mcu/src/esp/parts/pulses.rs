@@ -57,7 +57,8 @@ fn conf_into(k: usize) -> u32 {
 
 impl Parts {
     fn pulses_clock(&self) -> f64 {
-        self.clock(0x30, [80e6, 80e6, super::FAST, 40e6], true)
+        let s = self.speeds();
+        self.clock(0x30, [s.usual, s.usual, s.own, s.quartz], true)
     }
 
     fn happens_to_pulses(&mut self, bit: u32) {
