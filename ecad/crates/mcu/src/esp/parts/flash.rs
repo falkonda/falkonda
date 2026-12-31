@@ -279,7 +279,10 @@ impl Parts {
 
     pub(super) fn read_table(&mut self, k: u32, space: &Space) -> u32 {
         match k {
-            0x37C => space.table[(self.flash.row & 0xFF) as usize].into(),
+            0x37C => {
+                let row = space.table[(self.flash.row & 0xFF) as usize];
+                u32::from(row & 0x1FF) | u32::from(row & VALID != 0) << 9
+            }
             0x380 => self.flash.row,
             _ => self.get(base::FLASH_TABLE + k),
         }
