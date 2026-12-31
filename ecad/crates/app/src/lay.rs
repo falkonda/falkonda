@@ -1448,6 +1448,11 @@ impl App {
             };
             two_lines(&mut self.ui, &mut rest, &words, quiet);
             rest.cut_top(8.0);
+            let has_vias = |l: &Layout| l.routed.as_ref().is_some_and(|r| r.vias > 0);
+            if choice.all.iter().any(has_vias) {
+                two_lines(&mut self.ui, &mut rest, "Vias are the small holes that lead a track to the other side.", quiet);
+                rest.cut_top(8.0);
+            }
         }
         if choice.trial.is_none() && !is_own && l.routed.is_some() && choice.with_tracks {
             let row = rest.cut_top(24.0);

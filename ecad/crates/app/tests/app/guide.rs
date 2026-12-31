@@ -212,10 +212,13 @@ fn follows(p: &mut Person, places: &[(f64, f64)]) {
                     || *places.next().unwrap_or_else(|| panic!("a part for “{}”", task.title));
                 let is_part = matches!(ask.act, Do::Place(_));
                 if let (true, Some((_, pin))) = (is_part, ask.pin) {
-                    // Right on the pin that is marked, it stays in the hand.
+                    // Right on the pin that is marked, it goes beside it.
                     let before = p.parts();
                     p.clicks(mm(pin).0, mm(pin).1);
-                    assert_eq!(p.parts(), before);
+                    assert_eq!(p.parts().len(), before.len() + 1);
+                    let _ = places.next();
+                    p.waits_for_the_path();
+                    continue;
                 }
                 let (x, y) = ask.pin.filter(|_| !is_part).map_or_else(own, |(_, at)| mm(at));
                 p.clicks(x, y);
@@ -288,7 +291,11 @@ fn plays(id: &str, places: &[(f64, f64)], nets: &[&str]) {
     assert!(p.doc().board.tracks.is_empty());
     p.app.run(Command::Route);
     p.waits_until("it is routed", |p| title(p).is_some_and(|t| t == "Get your files"));
+    assert!(p.app.is_unsaved());
     assert_eq!(p.asks_for_files(), [""; 0]);
+    p.waits_until("the files are there", |p| p.app.has_made_files());
+    // Whoever has the files has the design, too.
+    assert!(!p.app.is_unsaved());
     // Work in the background can still write there.
     drop(p);
     let _ = std::fs::remove_dir_all(&home);

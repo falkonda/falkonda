@@ -27,7 +27,7 @@ use crate::on_page::{is_open_pin, short};
 use crate::path::{Path, Stage, State};
 use ecad_geom::Pt;
 use ecad_sexpr::NodeId;
-use ecad_schematic::{Design, Net, Nets, Part, unescape};
+use ecad_schematic::{Design, Item, Net, Nets, Part, unescape};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -319,7 +319,8 @@ fn ends<'a>(design: &'a Design, nets: &Nets, end: &str) -> Vec<End<'a>> {
     design.parts.iter().flat_map(of_part).collect()
 }
 
-/// The pin on the net of `on` that is nearest to `from`. Pins of power symbols are left out.
+/// Where the net of `on` is nearest to `from`: a pin or a place on a wire, so that no wire runs across its own net. Pins
+/// of power symbols are left out.
 fn nearest_on(design: &Design, nets: &Nets, from: &End, on: &End) -> Option<Pt> {
     let net = &nets.all[on.net?];
     let parts = design.parts.iter().filter(|p| p.sheet == from.sheet && !p.reference.starts_with('#'));
@@ -328,7 +329,15 @@ fn nearest_on(design: &Design, nets: &Nets, from: &End, on: &End) -> Option<Pt> 
         let pins = design.pins(p).into_iter();
         pins.filter(move |q| is_on(&design.pad(p, &q.pin.number))).map(|q| q.at)
     });
-    pins.min_by_key(|at| (at.x as i64 - from.at.x as i64).abs() + (at.y as i64 - from.at.y as i64).abs())
+    let wires = net.items.iter().filter(|(sheet, _)| *sheet == from.sheet).filter_map(|(sheet, item)| {
+        let Item::Line(i) = *item else { return None };
+        let line = &design.page(*sheet).lines[i as usize];
+        let [min, max] = [line.from.min(line.to), line.from.max(line.to)];
+        // Straight across from the pin, or the end next to it.
+        let is_straight = line.from.x == line.to.x || line.from.y == line.to.y;
+        is_straight.then(|| ecad_geom::pt(from.at.x.clamp(min.x, max.x), from.at.y.clamp(min.y, max.y)))
+    });
+    pins.chain(wires).min_by_key(|at| (at.x as i64 - from.at.x as i64).abs() + (at.y as i64 - from.at.y as i64).abs())
 }
 
 impl Task {

@@ -271,3 +271,36 @@ fn swapped_lines_are_in_the_list_until_someone_says_they_are_fine() {
     assert_eq!(q.hears_of_mistakes(), all);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Clicks the first button with these words on the first tip of this kind.
+fn takes(p: &mut Person, key: &str, button: &str) {
+    p.waits_for_the_path();
+    let find = |p: &Person| p.app.guide.path().unwrap().step(ecad_guide::Stage::Schematic).tips.iter().position(|t| t.key == key);
+    let i = find(p).unwrap_or_else(|| panic!("no {key}: {:?}", p.open_in(ecad_guide::Stage::Schematic)));
+    p.app.look_at_stage(ecad_guide::Stage::Schematic);
+    p.app.show_tip(i);
+    p.wait(1.0);
+    p.clicks_button(button);
+    p.waits_for_the_helper();
+    p.waits_for_the_path();
+}
+
+#[test]
+fn a_motor_driver_and_a_processor_get_their_plugs_by_a_click() {
+    let mut p = with_parts(&[("Driver_Motor:DRV8833PW", 127.0)]);
+    takes(&mut p, "open-pin", "Draw the plugs");
+    let words = p.app.notice.as_ref().map(|n| n.text.clone());
+    assert_eq!(p.parts().len(), 4, "{:?} {words:?}", p.parts());
+    for (plug, name) in [("Motor 1", "AOUT1"), ("Motor 2", "BOUT2"), ("Control", "SLEEP")] {
+        assert!(p.parts().iter().any(|n| n.ends_with(plug)), "{plug}");
+        let pages = p.doc().pages.as_ref().unwrap();
+        assert!(pages.nets.all.iter().any(|n| n.nodes.len() == 2 && n.nodes.iter().any(|n| n.name.contains(name))), "{name}");
+    }
+    assert!(!p.open_in(ecad_guide::Stage::Schematic).iter().any(|t| t.contains("OUT")));
+
+    let mut p = with_parts(&[("RF_Module:ESP32-WROOM-32E", 127.0)]);
+    takes(&mut p, "no-program-way", "Draw the plug");
+    assert!(p.parts().iter().any(|n| n == "J1 Program"), "{:?}", p.parts());
+    p.command('z');
+    assert_eq!(p.parts().len(), 1);
+}
