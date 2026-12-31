@@ -119,6 +119,8 @@ pub struct Router<'a> {
     pub(crate) prices: Prices,
     /// What the history starts with: places that are better left to others.
     bias: Vec<f32>,
+    /// All have a way, and only get better ones now.
+    is_settled: bool,
     /// How far around a connection to look for ways, in steps.
     margin: usize,
     workers: Vec<Mutex<Worker>>,
@@ -135,7 +137,7 @@ pub struct Router<'a> {
     last_price: f32,
     /// How many were looked at in all, how many of those in rescues, and since the last one that
     /// helped.
-    looked: u64,
+    pub(crate) looked: u64,
     in_rescues: u64,
     in_vain: u64,
     /// The same for all routers of a board.
@@ -285,6 +287,7 @@ impl<'a> Router<'a> {
             task,
             sheets,
             bias: maps.history.clone(),
+            is_settled: false,
             prices: Prices::new(&maps),
             maps,
             entries,
@@ -429,10 +432,12 @@ impl<'a> Router<'a> {
             self.say(|| format!("{} are still missing, so it begins anew", self.missing()));
             return;
         }
+        self.is_settled = true;
         self.price_again();
         let mut changed = None;
         for _ in 0..3 {
             if self.is_stopped() {
+                self.is_settled = false;
                 return;
             }
             let started = Instant::now();
@@ -455,8 +460,11 @@ impl<'a> Router<'a> {
             }
             changed = Some(places);
         }
+        self.trade(nets);
         self.keep_ground_whole(nets);
         self.keep_together(nets);
+        self.is_settled = false;
+        self.price_again();
         self.rescue(nets);
     }
 
@@ -616,7 +624,7 @@ impl<'a> Router<'a> {
     }
 
     /// Brings the prices of squares up to date. Before each search, but once for many.
-    fn look_at_prices(&mut self) {
+    pub(crate) fn look_at_prices(&mut self) {
         self.prices.update(&mut self.maps, &self.costs);
     }
 
@@ -804,8 +812,9 @@ impl<'a> Router<'a> {
         let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 });
         let layers = self.costs.layers.iter().enumerate().map(|(l, costs)| costs.map(|c| c * times(l))).collect();
         let goes_down = self.task.nets[net as usize].goes_down.is_on(!self.task.shorts.is_empty());
-        let via = if goes_down { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
-        let is_fast = !goes_down && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
+        // Each ball has its place to go down once all have a way, and vias that are not needed for that are as bad as elsewhere.
+        let via = if goes_down && !self.is_settled { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
+        let is_fast = (!goes_down || self.is_settled) && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
         let via = if is_fast { via * FAST_VIA } else { via };
         (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, ..self.costs })
     }
@@ -1073,7 +1082,7 @@ impl<'a> Router<'a> {
     }
 
     /// The nets that are in the way of others, those in `last` at the end.
-    fn fighting(&self, nets: &[u32], last: &[u32]) -> Vec<u32> {
+    pub(crate) fn fighting(&self, nets: &[u32], last: &[u32]) -> Vec<u32> {
         let mut found: Vec<u32> = nets.par_iter().copied().filter(|&n| self.fights(n).iter().any(|&f| f > 0)).collect();
         // `false` comes first, and the order stays otherwise.
         found.sort_by_key(|n| last.iter().position(|l| l == n).map_or(0, |i| i + 1));
@@ -1188,7 +1197,7 @@ impl<'a> Router<'a> {
     }
 
     /// Takes away wires of a net until none is in conflict. Says whether there were any.
-    fn clear_fights(&mut self, net: u32) -> bool {
+    pub(crate) fn clear_fights(&mut self, net: u32) -> bool {
         let mut had_some = false;
         loop {
             let bad = self.fights(net);
@@ -1383,7 +1392,7 @@ impl<'a> Router<'a> {
         long.sum::<f64>() * grid.step / MM
     }
 
-    fn cost(&self) -> f64 {
+    pub(crate) fn cost(&self) -> f64 {
         self.routes.iter().flat_map(|r| &r.wires).map(|w| w.cost as f64).sum()
     }
 
@@ -1517,7 +1526,7 @@ impl<'a> Router<'a> {
     }
 
     /// For each wire of a net, at how many of its points others are in the way.
-    fn fights(&self, net: u32) -> Vec<u32> {
+    pub(crate) fn fights(&self, net: u32) -> Vec<u32> {
         let sheet = self.maps.grid.sheet;
         let (wide, neck) = self.maps.of_net[net as usize];
         let vias = |kind: u8| self.maps.of_via(self.maps.via_of[self.task.nets[net as usize].class][kind as usize] as usize);
@@ -1609,7 +1618,7 @@ impl<'a> Router<'a> {
     }
 
     /// Routes nets again, but for the wires that they keep.
-    fn route(&mut self, nets: &[(u32, Vec<Wire>)]) {
+    pub(crate) fn route(&mut self, nets: &[(u32, Vec<Wire>)]) {
         self.route_all(nets, false);
     }
 
@@ -1803,7 +1812,7 @@ impl<'a> Router<'a> {
     }
 
     /// Lets a thread work on a net that stays counted in the maps.
-    fn work<T>(&self, net: u32, f: impl FnOnce(&mut Scratch, &Own) -> T) -> T {
+    pub(crate) fn work<T>(&self, net: u32, f: impl FnOnce(&mut Scratch, &Own) -> T) -> T {
         let me = rayon::current_thread_index().unwrap_or(self.workers.len() - 1);
         let Worker { scratch, own } = &mut *self.workers[me].lock().unwrap();
         let planes = self.sheets[net as usize].iter().map(|s| s.map);
@@ -1815,7 +1824,7 @@ impl<'a> Router<'a> {
 
     /// Joins everything of a net that is not connected yet, as far as there are ways. `lost` has
     /// pairs of pins and pieces of planes that need not be tried, and gets those that did not work.
-    fn connect(&self, net: u32, route: NetRoute, lost: &mut Vec<(usize, usize)>, islands: Option<&Islands>, scratch: &mut Scratch, own: &Own) -> NetRoute {
+    pub(crate) fn connect(&self, net: u32, route: NetRoute, lost: &mut Vec<(usize, usize)>, islands: Option<&Islands>, scratch: &mut Scratch, own: &Own) -> NetRoute {
         if !self.task.nets[net as usize].chain.is_empty() {
             return self.connect_chain(net, route, lost, scratch, own);
         }

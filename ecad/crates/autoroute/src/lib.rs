@@ -26,6 +26,7 @@ pub mod current;
 mod cut;
 mod ends;
 mod fewer;
+mod trade;
 pub mod cuts;
 pub mod exits;
 pub mod guide;

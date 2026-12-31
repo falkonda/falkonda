@@ -20,3 +20,24 @@ How well ours does beside other routers on the boards of PCBWorld ([paper](https
 - KiCad 11 judges all alike: *clean* means nothing open and no fault of the kind "error", with the project's own rules. The boards as people laid them are all clean.
 - Ours runs once, as it always gives the same. Freerouting does not, so it gets five tries, and the best one counts, as in the paper.
 - Freerouting sends usage data unless told not to. The variables for that: `FREEROUTING__USAGE_AND_DIAGNOSTIC_DATA__DISABLE_ANALYTICS=true`, `FREEROUTING__PROFILE__ALLOW_TELEMETRY=false`.
+
+## The judge for currents and signals (`ecad quality`)
+A router can keep every rule and still lay a bad board, so all are measured with the same command, `ecad-quality`, also the boards as people laid them. Areas are filled anew first.
+
+| What | Counts as a fault | The limit comes from |
+| --- | --- | --- |
+| Supply tracks | more than 20 °C warmer than the board with the current that `ecad-advice` works out | Usual tables, which say 10 to 20 °C |
+| Volts lost on the way | more than 5 % | Our opinion |
+| Way back of fast signals | more than 10 % thrown back at a gap or a change of planes, 5 % for clocks | Calculated (`noise.rs`) |
+| Lengths | outside of what the rules of the board allow | Rules of the board |
+| Capacitors | the loop from pin to capacitor and ground has more than 9 nH (5 nH if it switches), and at least 1.5 times what the nearest capacitor could have | Calculated |
+| Weak signals beside clocks and switched tracks | more than 50 mV | Our opinion |
+| Fast pairs | less than 60 % of the way side by side (up to 0.3 mm apart), from 5 mm of length on | Our opinion |
+
+Only counted: vias in fast signals, how much of each group of lines (four or more between the same two parts) has another one within 0.6 mm, and the way from pins to
+capacitors along the copper (`ecad-ways`).
+- Our router plans supplies with the same estimate of currents as the judge, so there it has an advantage. The `.dsn` file that others get says nothing of currents or pairs.
+- What a router left open has no track to be judged. So look at the open ones first.
+- `ecad route` tells such faults by itself once all is joined, and so does the window.
+
+## Boards with fast signals
