@@ -63,9 +63,11 @@ pub(super) struct Phones {
 }
 
 impl Live {
-    /// The phones beside the chips that use Bluetooth, or did.
-    pub fn phones(&self) -> &[Phone] {
-        &self.phones.phones
+    /// The phones beside the chips that show themselves over Bluetooth, or did. One that only looks for others needs none.
+    pub fn phones(&self) -> impl Iterator<Item = &Phone> {
+        let near = &self.phones;
+        let has_shown = |p: &Phone| near.shown.iter().any(|s| s.0 == p.part);
+        near.phones.iter().filter(move |p| has_shown(p) || !near.sensors.iter().any(|s| s.part == p.part))
     }
 
     /// Does something with the phone beside a chip. False if there is none.

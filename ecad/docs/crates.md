@@ -71,7 +71,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `heat` | How warm each place of a board and each part gets, with all copper layers, vias and the air around it, and a picture of it |
 | `sim` | Circuit simulation: the state at rest, sweeps, small signals and behaviour over time |
 | `chips` | What chips around a processor do, from their data sheets: displays (dots, letters and colour), lamps with a chip, sensors, memories, clocks, converters, meters, port expanders |
-| `air` | What a simulated board reaches by Wi-Fi: a router that every program finds, addresses, names, time, a way out if it is allowed, a phone that joins the network of a board. Over Bluetooth a phone that reads, writes and listens |
+| `air` | What a simulated board reaches by Wi-Fi: a router that every program finds, addresses, names, time, a way out if it is allowed, a phone that joins the network of a board. Over Bluetooth a phone that reads, writes and listens, and a sensor that a program finds |
 | `player` | Plays the sound of a running board through the computer |
 | `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32, ESP32-S2, S3, C3, C6 and H2 |
 | `advice` | Tips about signals, power and noise, for a board and for a track that is being drawn, the right widths, and why each part, track and via is as it is |

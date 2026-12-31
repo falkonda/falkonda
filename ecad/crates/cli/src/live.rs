@@ -269,7 +269,7 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
         let states = live.wireless();
         let states: Vec<String> = states.iter().flat_map(|w| wireless(names, live, w)).collect();
         let wants = live.wanted().iter().map(|w| format!("The program wants to reach {w}. Allow it with --internet"));
-        let near = live.phones().iter().flat_map(|p| crate::phone::shown(&names.part(p.part), p));
+        let near = live.phones().flat_map(|p| crate::phone::shown(&names.part(p.part), p));
         let sensors = live.sensors().iter().flat_map(|s| crate::phone::sensor(&names.part(s.part), s));
         let states: Vec<String> = states.into_iter().chain(wants).chain(near).chain(sensors).collect();
         states.iter().filter(|s| !known.contains(s)).for_each(|s| println!("[{s}]"));

@@ -46,8 +46,9 @@ impl Live {
             self.wifi.has_internet ^= true;
             self.send(Order::Wifi(self.wifi.clone()));
         }
-        self.field(ui, at, y, Typed::Name, "Network", "as the program wants it");
-        self.field(ui, at, y, Typed::Password, "Password", "as the program has it");
+        let own = self.wifi.clone();
+        self.field(ui, at, y, Typed::Name, ["Network", "as the program wants it"], own.name.as_deref());
+        self.field(ui, at, y, Typed::Password, ["Password", "as the program has it"], own.password.as_deref());
     }
 
     fn chip_with_wifi(
@@ -155,44 +156,52 @@ impl Live {
         }
     }
 
-    /// A line with a name before it.
-    fn field(&mut self, ui: &mut Ui, at: Area, y: &mut f32, what: Typed, words: &str, empty: &str) {
+    /// A line with a name before it, with what stands in it, or else what that means.
+    pub(super) fn field(
+        &mut self,
+        ui: &mut Ui,
+        at: Area,
+        y: &mut f32,
+        what: Typed,
+        [words, empty]: [&str; 2],
+        own: Option<&str>,
+    ) {
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
         let small = text(theme::SMALL, theme::QUIET);
         ui.text(row.cut_left(WORDS), Side::Left, words, small);
         self.mark(ui, words.to_lowercase(), row);
-        let r = ui.sense(id(("wifi", words)), row);
+        let r = ui.sense(id(("field", format!("{what:?}"))), row);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == what);
         let edge = if is_now { ui.light } else { theme::CONTROL };
         ui.frame(row, theme::SMALL_RADIUS, theme::FIELD, edge);
         let inner = row.inset(8.0, 0.0);
         let body = text(theme::SMALL, theme::TEXT);
         if let Some((_, line)) = self.typing.as_mut().filter(|_| is_now) {
-            ui.typed(id(("wifi typed", words)), inner, line, 20.0, body);
+            ui.typed(id(("field typed", format!("{what:?}"))), inner, line, 20.0, body);
             // A click elsewhere is an answer, too.
             if ui.input.pressed.is_some() && !r.hovered {
-                self.settle_wifi();
+                self.settle_line();
             }
             return;
         }
-        let own = if what == Typed::Name { &self.wifi.name } else { &self.wifi.password };
         match own {
             Some(own) => ui.text(inner, Side::Left, own, body),
             None => ui.text(inner, Side::Left, empty, small),
         };
         if r.clicked {
-            self.typing = Some((what, Line::new(own.clone().unwrap_or_default())));
+            self.typing = Some((what, Line::new(own.unwrap_or_default().to_owned())));
         }
     }
 
-    /// Takes what was typed about the router.
-    pub(super) fn settle_wifi(&mut self) {
+    /// Takes what was typed about the router or a sensor.
+    pub(super) fn settle_line(&mut self) {
         let Some((what, line)) = self.typing.take() else { return };
         let new = Some(line.text().trim().to_owned()).filter(|t| !t.is_empty());
         let own = match what {
             Typed::Name => &mut self.wifi.name,
             Typed::Password => &mut self.wifi.password,
+            Typed::Sensor(part, own) => return self.settle_sensor(part, own, &line),
             Typed::Say(_) | Typed::Write(..) => return,
         };
         if *own != new {

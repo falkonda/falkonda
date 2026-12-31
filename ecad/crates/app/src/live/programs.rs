@@ -73,7 +73,7 @@ impl Live {
                         *line = Line::new(String::new());
                         return self.send(Order::Tap(part, Tap::Write(s, v, bytes)));
                     }
-                    let Typed::Say(part) = what else { return self.settle_wifi() };
+                    let Typed::Say(part) = what else { return self.settle_line() };
                     let end = if self.shown.takes_python(what) { "\r" } else { "\n" };
                     let words = format!("{}{end}", line.text());
                     *line = Line::new(String::new());

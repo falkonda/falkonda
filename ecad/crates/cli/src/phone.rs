@@ -23,17 +23,17 @@ fn until<T>(live: &mut Live, what: impl Fn(&Live) -> Option<T>, no: &str) -> Res
 }
 
 fn of(live: &Live, part: u32) -> Option<&Phone> {
-    live.phones().iter().find(|p| p.part == part)
+    live.phones().find(|p| p.part == part)
 }
 
 /// Joins the first board that lets others in, if none is joined yet, and gives its chip.
 fn joined(live: &mut Live) -> Result<u32, String> {
-    if let Some(phone) = live.phones().iter().find(|p| p.is_ready()) {
+    if let Some(phone) = live.phones().find(|p| p.is_ready()) {
         return Ok(phone.part);
     }
     let open = |live: &Live| {
         let who = |p: &Phone| p.hand.near.iter().find(|n| n.is_open).map(|n| (p.part, n.who));
-        live.phones().iter().find_map(who)
+        live.phones().find_map(who)
     };
     let (part, who) = until(live, open, "the board shows nothing over Bluetooth that a phone could join")?;
     live.tap(part, Tap::Join(who));

@@ -26,10 +26,12 @@ pub struct Phone {
     pub services: Vec<Service>,
     pub gone: Option<&'static str>,
     pub wants_pairing: bool,
+    /// Another chip of the board has joined it.
+    pub by: Option<u32>,
 }
 
 impl Phone {
-    pub(super) fn of(phone: &ecad_bench::Phone) -> Phone {
+    pub(super) fn of(phone: &ecad_bench::Phone, by: Option<u32>) -> Phone {
         let hand = &phone.hand;
         Phone {
             part: phone.part,
@@ -38,6 +40,7 @@ impl Phone {
             services: hand.services.clone(),
             gone: hand.gone,
             wants_pairing: hand.wants_pairing,
+            by,
         }
     }
 
@@ -64,7 +67,9 @@ impl Live {
         let small = text(theme::SMALL, theme::QUIET);
         let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
+        let by = phone.by.map(|p| format!("joined by {}", doc.board.footprints[p as usize].reference()));
         let state = match (&phone.stage, &phone.near) {
+            _ if by.is_some() => by.as_deref().unwrap_or_default(),
             (Some(Stage::Ready(_)), _) => "joined",
             (Some(_), _) => "is being joined",
             (None, Some((_, Some(_)))) => "can be joined",
@@ -84,6 +89,7 @@ impl Live {
             note(ui, at, y, "The program wants a pairing, which isn't simulated yet. What needs it doesn't work.");
         }
         let (words, tap) = match (&phone.stage, &phone.near) {
+            _ if by.is_some() => return,
             (Some(_), _) => ("Leave it", Tap::Leave),
             (None, Some((_, Some(who)))) => ("Join it and see what it offers", Tap::Join(*who)),
             _ => return,

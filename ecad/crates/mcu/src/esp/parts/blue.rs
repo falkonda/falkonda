@@ -503,7 +503,8 @@ mod tests {
     use super::super::super::memory::Memory;
     use super::super::super::model;
     use super::*;
-    use crate::central::{Ask, Told};
+    use crate::central::{Ask, Shown, Told};
+    use crate::neighbour::Did;
     use std::sync::Arc;
 
     const OWN: [u8; 6] = [1, 2, 3, 4, 5, 6];
@@ -626,5 +627,37 @@ mod tests {
         let next = first + 30_000;
         b.plan(2, 2, next, 2500 * 16);
         assert_eq!(b.word(PLAN + 40), 0);
+    }
+
+    #[test]
+    fn it_finds_another_one_joins_it_and_speaks_first() {
+        const WHO: [u8; 6] = [9, 8, 7, 6, 5, 0xC4];
+        let mut b = Bench::new();
+        let shown = Shown { who: WHO, is_random: true, is_open: true, says: vec![2, 1, 6], adds: vec![] };
+        b.parts.blue.neighbours.shown = vec![shown];
+        // What it asks lies there without the addresses. The access number is 0x55667788, and the first talk is 7 units
+        // later than the message says.
+        let wish = [0x88, 0x77, 0x66, 0x55, 1, 2, 3, 2, 6, 0, 24, 0, 0, 0, 200, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 5];
+        b.text(0, 0, 5, 34, &wish);
+        b.space.store(RAM | TEXT + 26, 2, 7);
+        Bench::put(&mut b.space, LINK, &[PLACES]);
+        Bench::put(&mut b.space, LINK + 44, &[200_000]);
+        b.space.write(RAM | LINK + 52, &WHO);
+        b.plan(7, 24, 100, 0);
+        assert_eq!(b.kept(0), [&[0x40, 9][..], &WHO, &[2, 1, 6]].concat());
+        assert_eq!(b.parts.blue.neighbours.take_did(), [(WHO, Did::Joined)]);
+        assert_eq!((b.word(LINK + 24) & ASKED, b.word(TEXT + 12) >> 16), (ASKED, 7));
+        // It speaks 40 µs after the beginning, and the other one answers.
+        b.parts.blue.neighbours.answer(WHO, &[1, 0, 4, 0, 0x55]);
+        Bench::put(&mut b.space, LINK + 48, &[0x5566_7788]);
+        Bench::put(&mut b.space, LINK, &[PLACES + 0x10]);
+        Bench::put(&mut b.space, PLACES + 0x10, &[PLACES + 0x20]);
+        b.text(2, 0, 2, 7, &[3, 0, 4, 0, 7, 8, 9]);
+        let first = b.us + 1250;
+        b.plan(1, 2, first, 0);
+        assert_eq!(b.parts.blue.neighbours.take_did(), [(WHO, Did::Said(vec![3, 0, 4, 0, 7, 8, 9]))]);
+        assert_eq!((b.kept(1)[0] & 3, &b.kept(1)[2..]), (2, &[1, 0, 4, 0, 0x55][..]));
+        assert_eq!(b.us, first + 40 + 17 * 8 + 150 + 15 * 8);
+        assert_eq!(b.word(PLAN + 40), 1 << 11);
     }
 }
