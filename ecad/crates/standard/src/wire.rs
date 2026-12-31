@@ -161,6 +161,23 @@ pub(crate) fn resistors() -> Vec<(String, String)> {
     out.iter().map(Part::file).collect()
 }
 
+/// Citizen HC-49/U-S, ECS HC-49US and another maker's HC-49S: up to 11.5 by 4.66 mm, wires of 0.43 mm,
+/// up to 0.05 mm more.
+pub(crate) fn crystals() -> Vec<(String, String)> {
+    let part = Part {
+        library: "Crystal",
+        name: "Crystal_HC49-4H_Vertical".to_owned(),
+        about: "Crystal with wires, HC-49 of low height, wires 4.88 mm apart".to_owned(),
+        tags: "crystal",
+        body: Body::Block { long: 11.5, wide: 4.66 },
+        pitch: 4.88,
+        wire: 0.48,
+        hole: 0.8,
+        mark: Mark::None,
+    };
+    vec![part.file()]
+}
+
 pub(crate) fn diodes() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for (size, [long, thick, wire, hole], lying, standing) in DIODES {

@@ -20,6 +20,7 @@ mod so;
 mod son;
 mod sot;
 mod sot89;
+mod tab;
 mod tantalum;
 mod tie;
 mod vias;
@@ -98,6 +99,7 @@ pub fn libraries() -> Vec<Library> {
             footprints: diode::all(),
         },
         Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
+        Library { name: "Crystal", description: "Crystals", footprints: wire::crystals() },
         Library {
             name: "Resistor_THT",
             description: "Resistors with wires",
@@ -123,6 +125,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",
             footprints: [sot::all(), sot89::all(), power::all()].concat(),
+        },
+        Library {
+            name: "Package_TO_SOT_THT",
+            description: "Transistors with leads through the board",
+            footprints: tab::all(),
         },
         Library {
             name: "Package_DFN_QFN",

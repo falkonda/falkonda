@@ -49,7 +49,9 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 22] = [
+const PARTLY: [&str; 24] = [
+    "Crystal",
+    "Package_TO_SOT_THT",
     "Resistor_THT",
     "Capacitor_THT",
     "Diode_THT",
@@ -200,13 +202,19 @@ fn pads_are_where_kicad_has_them() {
                 "Inductor_SMD" => 0.26,
                 _ => 0.21,
             };
+            // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm, and so are the widest leads of TO-220
+            // (1.01 by 0.61 mm) in 1.1 mm and of TO-247 in 1.5 mm.
+            let wider = match library.name {
+                "Package_TO_SOT_THT" => 0.201,
+                "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
+                _ => 1e-6,
+            };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
                     && a.kind == b.kind
                     && a.layers == b.layers
-                    // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm.
-                    && is_near(&a.drill, &b.drill, if b.drill == [0.6] { 0.101 } else { 1e-6 })
+                    && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
                         _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
                             lies_under(a, b)
