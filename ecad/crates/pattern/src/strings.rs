@@ -116,7 +116,7 @@ pub(crate) fn angle_of(way: Vec2) -> f64 {
     (-way.y).atan2(way.x).to_degrees().rem_euclid(360.0)
 }
 
-fn group(board: &Board, roles: &Roles, parts: &[usize], pattern: Pattern, is_asked: bool) -> Group {
+pub fn group(board: &Board, roles: &Roles, parts: &[usize], pattern: Pattern, is_asked: bool) -> Group {
     let strings = strings(board, roles, parts);
     let first = strings[0][0];
     let turned = roles.parts[first].pads.len() > 1;

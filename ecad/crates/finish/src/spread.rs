@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 
 /// The name of such an area. Those with it are ours, and are made anew.
-pub const HEAT: &str = "Spreads heat";
+pub use ecad_arrange::spreading::HEAT;
 /// Copper is looked at in steps of this, and each area reaches so far from its own at most.
 const STEP: f64 = 0.5;
 const REACH: f64 = 25.0;

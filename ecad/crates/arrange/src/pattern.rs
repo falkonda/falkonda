@@ -31,6 +31,20 @@ pub struct Spread {
 }
 
 impl Spread {
+    /// Where the parts of a group are now.
+    pub(crate) fn as_it_is(board: &Board, group: &Group) -> Spread {
+        let spot = |&i: &usize| {
+            let f = &board.footprints[i];
+            let pads = Rect::of(f.pads.iter().map(|p| p.position));
+            let at = if f.pads.is_empty() { f.transform.translate } else { crate::state::middle(&pads) };
+            Spot { at: at.vec().scaled(1.0 / f64::from(MM)), way: f.transform.rotate.0 + group.own.unwrap_or(0.0) }
+        };
+        let spots: Vec<Spot> = group.parts.iter().map(spot).collect();
+        let even = Even::of(&spots.iter().map(|s| s.at).collect::<Vec<_>>());
+        let parts = group.parts.iter().map(|&i| board.footprints[i].node).collect();
+        Spread { parts, strings: group.strings.clone(), pattern: group.pattern.clone(), even, spots, is_asked: group.is_asked }
+    }
+
     /// Why its parts are where they are, as the rest of a sentence.
     pub fn reason(&self) -> String {
         let how = match &self.pattern.kind {
@@ -79,7 +93,11 @@ pub(crate) fn wanted(board: &Board, roles: &Roles, options: &Options, stays: &[b
     if let Some(only) = &options.only {
         all.retain(|g| g.parts.iter().all(|&i| only.contains(&board.footprints[i].node)));
     }
-    all.into_iter().map(|group| {
+    all.into_iter().map(|group| wanted_of(board, group)).collect()
+}
+
+/// How large the parts of a group are.
+pub(crate) fn wanted_of(board: &Board, group: Group) -> Wanted {
         let f = &board.footprints[group.parts[0]];
         let own = Angle(-group.own.unwrap_or(0.0));
         let local = |p: Pt| f.transform.invert(p);
@@ -90,7 +108,38 @@ pub(crate) fn wanted(board: &Board, roles: &Roles, options: &Options, stays: &[b
         let (long, wide) = Rect::of(corners.into_iter().map(|p| p.rotated(own))).size();
         let pads = Rect::of(f.pads.iter().map(|p| local(p.position)));
         Wanted { size: [mm(long).max(0.5), mm(wide).max(0.5)], middle: crate::state::middle(&pads), group }
-    }).collect()
+}
+
+impl Wanted {
+    pub(crate) fn parts(&self) -> &[usize] {
+        &self.group.parts
+    }
+}
+
+/// The room that the other parts of a finished board take, as [`others`] says it.
+pub(crate) fn others_on(board: &Board, roles: &Roles, members: &std::collections::HashSet<usize>) -> (f64, f64) {
+    let own = (0..board.footprints.len()).filter(|i| !members.contains(i) && !roles.parts[*i].kind.is_mechanical());
+    own.fold((0.0, 0.0f64), |(area, long), i| {
+        let f = &board.footprints[i];
+        let side = if f.side == Layer::B_CU { Layer::B_COURTYARD } else { Layer::F_COURTYARD };
+        let (w, h) = courtyard(f, side).area.bounds().size();
+        (area + mm(w) * mm(h), long.max(mm(w.max(h))))
+    })
+}
+
+/// The places of one pattern on a board that is there already, and where each of its parts goes with its origin.
+pub(crate) fn spread_one(board: &Board, w: &Wanted, area: &PolySet, others: (f64, f64)) -> Option<(Spread, Vec<(Pt, Angle)>)> {
+    let laid = lay(&w.group.pattern, &ask(w, area, others, &Options::default(), 0.0))?;
+    let place = |(s, &i): (&Spot, &usize)| {
+        let turned = w.group.own.map_or(board.footprints[i].transform.rotate.0, |own| fine(s.way - own, 100.0).rem_euclid(360.0));
+        let to = s.at.scaled(f64::from(MM)) - w.middle.rotated(Angle(turned)).vec();
+        let round = |v: f64| ((v / 1000.0).round() * 1000.0) as i32;
+        (Pt { x: round(to.x), y: round(to.y) }, Angle(turned))
+    };
+    let places = laid.spots.iter().zip(&w.group.parts).map(place).collect();
+    let parts = w.group.parts.iter().map(|&i| board.footprints[i].node).collect();
+    let (strings, is_asked) = (w.group.strings.clone(), w.group.is_asked);
+    Some((Spread { parts, strings, pattern: laid.pattern, even: laid.even, spots: laid.spots, is_asked }, places))
 }
 
 /// The place is up to a person.

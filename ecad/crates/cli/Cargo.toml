@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 ecad-sexpr.workspace = true
 ecad-advice.workspace = true
+ecad-pattern.workspace = true
 ecad-arrange.workspace = true
 ecad-autoroute.workspace = true
 ecad-bench.workspace = true

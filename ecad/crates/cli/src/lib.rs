@@ -92,6 +92,7 @@ mod pdf3d;
 mod remarks;
 mod step;
 mod panel;
+mod pattern;
 mod suits;
 mod swap;
 mod team;
@@ -424,6 +425,11 @@ ecad: tools for KiCad boards and schematics
   ecad layers SCHEMATIC [NUMBER]
                                 which copper layers the board should have, why, how a maker builds
                                 them, and what gets worse with fewer; also of a BOARD
+  ecad pattern BOARD            how evenly the LEDs of a lamp or other equal parts are spread: from one to the next, crossings of
+                                strings, and from which distance a wall shows no single lights
+      [D1-D12] PATTERN          spreads them anew: ring, rings 12 6, grid 6 x 3, staggered grid, row, along the edge 4,
+                                even, free; with pitch 10, across 40, starts 90, turned 45, upright
+      --route  --beam 60  --wall 20  -o BOARD  --json
   ecad aluminium BOARD          whether the board is on a sheet of aluminium, and what on it would touch the metal: vias, legs,
                                 copper on the back, at the edge or at holes
       on | off                  makes it so: one layer of copper, thin insulation, metal; and rules that keep all that away
@@ -930,6 +936,7 @@ pub fn run() -> ExitCode {
         ["layouts", schematic, options @ ..] => layouts::run(schematic, options),
         ["layers", path, options @ ..] => layers::run(path, options),
         ["aluminium" | "aluminum", board, words @ ..] => metal::run(board, words),
+        ["pattern", board, words @ ..] => pattern::run(board, words),
         ["signals", board, options @ ..] => signals::run(board, options),
         ["edge", board, options @ ..] => edge::run(board, options),
         ["eye", board, options @ ..] => eye::run(board, options),

@@ -12,7 +12,7 @@ mod words;
 
 pub use even::{Beam, Even, nearest};
 pub use spots::{Ask, Laid, Spot, circle, crossings, lay, round, size};
-pub use strings::{Group, groups};
+pub use strings::{Group, group, groups};
 pub use words::{FIELD, Kind, Pattern};
 
 #[cfg(test)]
