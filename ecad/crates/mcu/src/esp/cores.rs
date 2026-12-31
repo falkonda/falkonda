@@ -28,6 +28,8 @@ pub enum Cores {
 pub struct Pair {
     cpus: [xtensa::Cpu; 2],
     is_on: bool,
+    /// There is no second one.
+    is_single: bool,
 }
 
 impl Cores {
@@ -35,9 +37,9 @@ impl Cores {
         let from = model.map().start;
         match model.processors() {
             Processors::Risc => Cores::Risc(core::Cpu::new(from, now, step)),
-            _ => {
+            kind => {
                 let cpu = |k| xtensa::Cpu::new(from, now, step, k);
-                Cores::Old(Box::new(Pair { cpus: [cpu(false), cpu(true)], is_on: false }))
+                Cores::Old(Box::new(Pair { cpus: [cpu(false), cpu(true)], is_on: false, is_single: kind == Processors::One }))
             }
         }
     }
@@ -159,9 +161,12 @@ impl Pair {
         let from = cpu.now;
         if cpu_rests {
             cpu.now = limit.max(cpu.now);
-            parts.hunger.waited += (cpu.now - from) / 2;
+            parts.hunger.waited += (cpu.now - from) / if self.is_single { 1 } else { 2 };
         } else {
             cpu.piece(code, space, parts, limit);
+        }
+        if self.is_single {
+            return;
         }
         if !self.is_on {
             parts.hunger.waited += (cpu.now - from) / 2;
