@@ -89,12 +89,12 @@ pub struct Lifted {
 }
 
 impl Lifted {
-    /// Takes them off: those that take heat away, as they are made anew. If all tracks are laid `again` on a single
-    /// layer, also all others, as tracks may cut these into pieces then and no via leads around.
+    /// Takes them off: those that take heat away, as they are made anew. On a single layer also all others, if tracks
+    /// are laid `again` or are missing, as tracks may cut these into pieces then and no via leads around.
     pub fn off(board: &mut Board, again: bool) -> Result<Lifted, EditError> {
         let heat = ecad_autoroute::heat_areas(board);
         let mut others: Vec<NodeId> = Vec::new();
-        if again && ecad_board::is_on_metal(&board.doc) {
+        if ecad_board::is_on_metal(&board.doc) && (again || crate::doubts::count_open(board) > 0) {
             let is_other = |z: &&ecad_board::Zone| z.keepout.is_none() && !heat.contains(&z.node) && z.name != ecad_autoroute::SUPPLY_AREA;
             others.extend(board.zones.iter().filter(is_other).map(|z| z.node));
         }
