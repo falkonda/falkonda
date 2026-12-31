@@ -1,4 +1,4 @@
-//! The pins of the ESP32-C6, C3, H2 and S3 and of the modules with them, as symbols and footprints call them.
+//! The pins of the first ESP32, the C6, C3, H2 and S3 and of the modules with them, as symbols and footprints call them.
 
 use super::model::Model;
 
@@ -97,6 +97,53 @@ const NAMES_S3: &[(&str, usize)] = &[
     ("SPICLK_N", 48),
 ];
 
+/// And in the first ESP32.
+const NAMES_FIRST: &[(&str, usize)] = &[
+    ("TXD0", 1),
+    ("U0TXD", 1),
+    ("TXD", 1),
+    ("RXD0", 3),
+    ("U0RXD", 3),
+    ("RXD", 3),
+    ("MTDI", 12),
+    ("MTCK", 13),
+    ("MTMS", 14),
+    ("MTDO", 15),
+    ("32K_XP", 32),
+    ("32K_XN", 33),
+    ("VDET_1", 34),
+    ("VDET_2", 35),
+    ("SENSOR_VP", 36),
+    ("SENSOR_CAPP", 37),
+    ("SENSOR_CAPN", 38),
+    ("SENSOR_VN", 39),
+    ("SD_CLK", 6),
+    ("SD_DATA_0", 7),
+    ("SD_DATA_1", 8),
+    ("SD_DATA_2", 9),
+    ("SD_DATA_3", 10),
+    ("SD_CMD", 11),
+    ("CLK", 6),
+    ("SCK", 6),
+    ("SD0", 7),
+    ("SDO", 7),
+    ("SD1", 8),
+    ("SDI", 8),
+    ("SD2", 9),
+    ("SHD", 9),
+    ("SD3", 10),
+    ("SWP", 10),
+    ("CMD", 11),
+    ("SCS", 11),
+    // As ready boards call them.
+    ("SVP", 36),
+    ("VP", 36),
+    ("SVN", 39),
+    ("VN", 39),
+    ("RX0", 3),
+    ("TX0", 1),
+];
+
 /// By the name of a pin, in capitals: `IO4`, `GPIO4/ADC1_CH4`, `MTMS`.
 pub fn pad_of(model: Model, name: &str) -> Option<Pad> {
     let (names, count) = match model {
@@ -104,6 +151,7 @@ pub fn pad_of(model: Model, name: &str) -> Option<Pad> {
         Model::C3 => (NAMES_C3, 22),
         Model::H2 => (NAMES_H2, 28),
         Model::S3 => (NAMES_S3, 49),
+        Model::First => (NAMES_FIRST, 40),
     };
     let words = || name.split(|c: char| !c.is_ascii_alphanumeric() && !"_+-".contains(c));
     let words = || words().map(|w| w.trim_matches(['-', '_'])).filter(|w| !w.is_empty());
@@ -191,6 +239,17 @@ const CHIP_S3: [i8; 57] = [
     29, 30, 31, 32, 48, 47, 33, 34, 35, 36, 37, 38, 39, 40, N, 41, 42, 43, 44, 45, 46, Q, Q, N, N, N,
 ];
 
+/// The first ones: ESP32-WROOM-32 with its successors, where the newer ones leave out the pins of the flash.
+const WROOM_FIRST: [i8; 39] = [
+    N, N, R, 36, 39, 34, 35, 32, 33, 25, 26, 27, 14, 12, N, 13, 9, 10, 11, 6, 7, 8, 15, 2, 0, 4, 16, 17, 5, 18, 19,
+    N, 21, 3, 1, 22, 23, N, N,
+];
+/// The chip alone, from table 2-1 of its data sheet. PICO-D4 has the same pads.
+const CHIP_FIRST: [i8; 49] = [
+    N, N, N, N, 36, 37, 38, 39, R, 34, 35, 32, 33, 25, 26, 27, 14, 12, N, 13, 15, 2, 0, 4, 16, N, 17, 9, 10, 11, 6, 7,
+    8, 5, 18, 23, N, 19, 22, 3, 1, 21, N, Q, Q, N, N, N, N,
+];
+
 /// By the number of a pad and how many there are.
 pub fn numbered(model: Model, number: u32, count: usize) -> Option<Pad> {
     let table: &[i8] = match (model, count) {
@@ -206,6 +265,8 @@ pub fn numbered(model: Model, number: u32, count: usize) -> Option<Pad> {
         (Model::S3, 40 | 41) => &WROOM_S3,
         (Model::S3, 65) => &MINI_S3,
         (Model::S3, 56 | 57) => &CHIP_S3,
+        (Model::First, 38 | 39) => &WROOM_FIRST,
+        (Model::First, 48 | 49) => &CHIP_FIRST,
         _ => return None,
     };
     match *table.get(number.checked_sub(1)? as usize)? {
@@ -213,6 +274,15 @@ pub fn numbered(model: Model, number: u32, count: usize) -> Option<Pad> {
         Q => Some(Pad::Quartz),
         k => usize::try_from(k).ok().map(Pad::Pin),
     }
+}
+
+/// The pins at which the two converters of the first ESP32 measure, in their order.
+const MEASURED: [&[usize]; 2] = [&[36, 37, 38, 39, 32, 33, 34, 35], &[4, 0, 2, 15, 13, 12, 14, 27, 25, 26]];
+
+/// The channel at a pin of the first ESP32, those of the second converter from 10 on.
+pub fn first_channel(pin: usize) -> Option<usize> {
+    let at = |own: &[usize]| own.iter().position(|p| *p == pin);
+    at(MEASURED[0]).or_else(|| at(MEASURED[1]).map(|k| 10 + k))
 }
 
 #[cfg(test)]
@@ -246,7 +316,7 @@ mod tests {
 
     #[test]
     fn each_table_has_every_pin_once() {
-        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21), (&MINI_H2, 19), (&CHIP_H2, 19), (&WROOM_S3, 36), (&MINI_S3, 39), (&CHIP_S3, 45)] {
+        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21), (&MINI_H2, 19), (&CHIP_H2, 19), (&WROOM_S3, 36), (&MINI_S3, 39), (&CHIP_S3, 45), (&WROOM_FIRST, 32), (&CHIP_FIRST, 34)] {
             let mut pins: Vec<i8> = table.iter().copied().filter(|p| *p >= 0).collect();
             pins.sort_unstable();
             let all = pins.len();

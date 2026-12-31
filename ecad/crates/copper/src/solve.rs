@@ -5,22 +5,55 @@
 //! 2010). The time grows with the number of nodes only.
 
 use rayon::prelude::*;
+use std::sync::Arc;
 
 /// Conductances between numbered nodes, and from nodes to a common ground.
 #[derive(Clone, Default, Debug)]
 pub struct Web {
+    links: Arc<Links>,
+    ground: Vec<f64>,
+    /// All that a node lets through.
+    sum: Vec<f64>,
+}
+
+/// What stays the same whatever goes to ground.
+#[derive(Default, Debug)]
+struct Links {
     /// Where the links of each node start in the lists below, with one more at the end.
     start: Vec<u32>,
     to: Vec<u32>,
     value: Vec<f64>,
-    ground: Vec<f64>,
-    /// All that a node lets through.
-    sum: Vec<f64>,
     /// The first link of each node to one in the same block of work, the first of these to one after
     /// it, and the end of these. Links are sorted by where they lead.
     parts: Vec<[u32; 3]>,
     /// What a node lets through to other blocks.
     outside: Vec<f64>,
+}
+
+impl Links {
+    /// Sorts the links of each node, and finds those to its own block.
+    fn sort(&mut self) {
+        let mut own: Vec<(u32, f64)> = Vec::new();
+        for i in 0..self.start.len() - 1 {
+            let first = self.start[i];
+            let range = first as usize..self.start[i + 1] as usize;
+            let (to, value) = (&mut self.to[range.clone()], &mut self.value[range]);
+            own.clear();
+            own.extend(to.iter().copied().zip(value.iter().copied()));
+            own.sort_unstable_by_key(|l| l.0);
+            for ((to, value), l) in to.iter_mut().zip(value).zip(&own) {
+                (*to, *value) = *l;
+            }
+            let block = i - i % BLOCK;
+            let before =
+                |node: usize| first + own.partition_point(|l| (l.0 as usize) < node) as u32;
+            let parts = [block, i, block + BLOCK].map(before);
+            self.parts.push(parts);
+            let inside = (parts[0] - first) as usize..(parts[2] - first) as usize;
+            let outside = own.iter().enumerate().filter(|(i, _)| !inside.contains(i));
+            self.outside.push(outside.map(|(_, l)| l.1).sum());
+        }
+    }
 }
 
 impl Web {
@@ -70,8 +103,9 @@ impl Web {
         }
         to.truncate(kept);
         value.truncate(kept);
-        let mut web = Web { start, to, value, ground, ..Web::default() };
-        web.sort();
+        let mut links = Links { start, to, value, ..Links::default() };
+        links.sort();
+        let mut web = Web { links: Arc::new(links), ground, sum: Vec::new() };
         web.sum =
             (0..count).map(|i| web.ground[i] + web.links(i).map(|l| l.1).sum::<f64>()).collect();
         web
@@ -83,34 +117,10 @@ impl Web {
         self.ground = ground;
     }
 
-    /// Sorts the links of each node, and finds those to its own block.
-    fn sort(&mut self) {
-        let mut own: Vec<(u32, f64)> = Vec::new();
-        for i in 0..self.ground.len() {
-            let first = self.start[i];
-            let range = first as usize..self.start[i + 1] as usize;
-            let (to, value) = (&mut self.to[range.clone()], &mut self.value[range]);
-            own.clear();
-            own.extend(to.iter().copied().zip(value.iter().copied()));
-            own.sort_unstable_by_key(|l| l.0);
-            for ((to, value), l) in to.iter_mut().zip(value).zip(&own) {
-                (*to, *value) = *l;
-            }
-            let block = i - i % BLOCK;
-            let before =
-                |node: usize| first + own.partition_point(|l| (l.0 as usize) < node) as u32;
-            let parts = [block, i, block + BLOCK].map(before);
-            self.parts.push(parts);
-            let inside = (parts[0] - first) as usize..(parts[2] - first) as usize;
-            let outside = own.iter().enumerate().filter(|(i, _)| !inside.contains(i));
-            self.outside.push(outside.map(|(_, l)| l.1).sum());
-        }
-    }
-
     /// What some links bring from these voltages.
     fn bring(&self, from: u32, to: u32, volts: &[f64], first: usize) -> f64 {
         let range = from as usize..to as usize;
-        let links = self.to[range.clone()].iter().zip(&self.value[range]);
+        let links = self.links.to[range.clone()].iter().zip(&self.links.value[range]);
         links.map(|(&n, &g)| g * volts[n as usize - first]).sum()
     }
 
@@ -123,8 +133,8 @@ impl Web {
     }
 
     fn links(&self, node: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
-        let range = self.start[node] as usize..self.start[node + 1] as usize;
-        self.to[range.clone()].iter().map(|&n| n as usize).zip(self.value[range].iter().copied())
+        let range = self.links.start[node] as usize..self.links.start[node + 1] as usize;
+        self.links.to[range.clone()].iter().map(|&n| n as usize).zip(self.links.value[range].iter().copied())
     }
 
     /// The currents that these voltages make.
@@ -144,10 +154,10 @@ impl Web {
             let first = block * BLOCK;
             for i in 0..volts.len() {
                 let node = first + i;
-                let [own, after, _] = self.parts[node];
+                let [own, after, _] = self.links.parts[node];
                 let around = self.bring(own, after, volts, first);
                 // What other blocks do at the same time must not add up to too much.
-                volts[i] = (rest[node] + around) / (self.sum[node] + self.outside[node]);
+                volts[i] = (rest[node] + around) / (self.sum[node] + self.links.outside[node]);
             }
         });
     }
@@ -157,10 +167,10 @@ impl Web {
     fn missing(&self, volts: &[f64], out: &mut [f64]) {
         out.par_chunks_mut(BLOCK).enumerate().for_each(|(block, out)| {
             for (i, out) in (block * BLOCK..).zip(out) {
-                let [own, after, _] = self.parts[i];
-                *out = self.outside[i] * volts[i]
-                    + self.bring(self.start[i], own, volts, 0)
-                    + self.bring(after, self.start[i + 1], volts, 0);
+                let [own, after, _] = self.links.parts[i];
+                *out = self.links.outside[i] * volts[i]
+                    + self.bring(self.links.start[i], own, volts, 0)
+                    + self.bring(after, self.links.start[i + 1], volts, 0);
             }
         });
     }
@@ -172,11 +182,11 @@ impl Web {
             let first = block * BLOCK;
             for i in (0..volts.len()).rev() {
                 let node = first + i;
-                let [own, _, end] = self.parts[node];
-                let around = self.bring(self.start[node], own, &before, 0)
+                let [own, _, end] = self.links.parts[node];
+                let around = self.bring(self.links.start[node], own, &before, 0)
                     + self.bring(own, end, volts, first)
-                    + self.bring(end, self.start[node + 1], &before, 0);
-                let outside = self.outside[node];
+                    + self.bring(end, self.links.start[node + 1], &before, 0);
+                let outside = self.links.outside[node];
                 volts[i] = (rest[node] + around + outside * volts[i]) / (self.sum[node] + outside);
             }
         });
@@ -220,7 +230,7 @@ impl Web {
             }
             // Many can hang on the same node, such as all squares around a pad.
             let hub = strongest[i].0;
-            let is_hub = least == 0.0 || self.start[hub + 1] - self.start[hub] >= HUB;
+            let is_hub = least == 0.0 || self.links.start[hub + 1] - self.links.start[hub] >= HUB;
             if best.is_none()
                 && is_hub
                 && group[hub] != FREE
@@ -243,7 +253,7 @@ impl Web {
         for (i, &g) in group.iter().enumerate().filter(|g| *g.1 != ALONE) {
             ground[g as usize] += self.ground[i];
         }
-        let mut links = Vec::with_capacity(self.to.len() / 2);
+        let mut links = Vec::with_capacity(self.links.to.len() / 2);
         for i in 0..self.len() {
             let own = |(n, g)| (group[i], group[n], g);
             links.extend(self.links(i).filter(|l| l.0 > i).map(own).filter(|l| l.0 != l.1));
@@ -266,7 +276,7 @@ const POOR: f64 = 0.45;
 const ALONE: u32 = u32::MAX;
 
 /// A small web, solved at once.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Small {
     count: usize,
     /// The lower half of the matrix whose square is the web.
@@ -365,10 +375,10 @@ impl Groups {
 }
 
 /// A web with its coarser copies, ready to be solved for any currents.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Solver {
     /// From fine to coarse, each with what becomes one in the next.
-    levels: Vec<(Web, Groups)>,
+    levels: Vec<(Web, Arc<Groups>)>,
     end: Web,
     last: Small,
 }
@@ -392,7 +402,7 @@ fn add(to: &mut [f64], factor: f64, what: &[f64]) {
 impl Solver {
     /// Every part of the web that hangs together needs a way to ground somewhere.
     pub fn new(web: Web) -> Solver {
-        let mut levels: Vec<(Web, Groups)> = Vec::new();
+        let mut levels: Vec<(Web, Arc<Groups>)> = Vec::new();
         let mut here = web;
         while here.len() > SMALL {
             let half = |web: &Web, fits: f64| {
@@ -408,7 +418,7 @@ impl Solver {
             }
             let of = |&g: &u32| if g == ALONE { ALONE } else { second[g as usize] };
             let group = first.iter().map(of).collect();
-            levels.push((here, Groups::new(group, next.len())));
+            levels.push((here, Arc::new(Groups::new(group, next.len()))));
             here = next;
         }
         let last = Small::new(&here);

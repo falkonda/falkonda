@@ -719,7 +719,7 @@ impl Bench<'_> {
         for _ in 0..ROUNDS {
             let does = |i: usize| soft.get(&i).copied();
             // Most of the board stays as it is, so it is found from there many times faster.
-            let run = |near| self.run_with(work, false, &Other { list: Some(&list), near, ..Other::of(&does) }, &HashMap::new());
+            let run = |near| self.run_with(work, false, &Other { list: Some(&list), near, keeps: false, ..Other::of(&does) }, &HashMap::new());
             let state = run(Some(last.as_ref().unwrap_or(right))).or_else(|_| run(None))?;
             let at = |end: End| end.net(&view).map_or(0.0, |n| state.volts[n.0 as usize]);
             last = Some(state.clone());
@@ -1191,7 +1191,7 @@ impl Bench<'_> {
         let with = |n: &NetId, ohms: f64| Element { part: NOBODY, does: Does::Resistor { ohms }, ends: vec![End::Net(*n), End::Ground] };
         let meter = |n: &NetId| with(n, METER);
         let list: Vec<Element> = self.elements.iter().cloned().chain(own.iter().map(meter)).collect();
-        let now = self.run_with(Work::Normal, false, &Other { list: Some(&list), ..Other::of(&|_| None) }, &HashMap::new())?;
+        let now = self.run_with(Work::Normal, false, &Other { list: Some(&list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new())?;
         let moves = |n: &NetId| {
             let (was, is) = (good.volts[n.0 as usize], now.volts[n.0 as usize]);
             if (is - was).abs() < 1e-3 { 0.0 } else { (is - was).abs() / was.abs().max(1e-3) }
@@ -1221,7 +1221,7 @@ impl Bench<'_> {
         let probes: BTreeSet<NetId> = first.tips.keys().chain(&usual.0).chain(&ask.test).copied().collect();
         let (meters, loose) = self.meters(&runs.normal)?;
         let list: Vec<Element> = self.elements.iter().chain(&meters).cloned().collect();
-        let good = |work| self.run_with(work, false, &Other { list: Some(&list), ..Other::of(&|_| None) }, &HashMap::new());
+        let good = |work| self.run_with(work, false, &Other { list: Some(&list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new());
         let [normal, mut most] = [good(Work::Normal)?, good(Work::Most)?];
         let rough = Body::rough(self.board).ok_or("this board has no outline yet")?;
         let heats = [&rough, body].map(|body| {
@@ -1325,7 +1325,7 @@ impl Trials {
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let bench = Bench::new(&board, &roles, &intent, know);
-        let body = Body::new(&board).ok_or("this board has no outline yet")?;
+        let body = bench.warm_body().ok_or("this board has no outline yet")?;
         let runs = bench.run_all(&body)?;
         bench.trials(&runs, &body, &bench.first(&runs)?, ask, goes_on)
     }

@@ -4,7 +4,7 @@
 //! What a program has written stands in a second set of registers besides, as it wrote it, so that bits without
 //! a meaning here come back too.
 
-use super::super::model::Model;
+use super::super::model::{Model, Processors};
 use super::{FROM, Parts, TO};
 use crate::esp::space::Space;
 use std::collections::BTreeMap;
@@ -84,7 +84,7 @@ fn numbers(model: Model, signals: &[(u8, u8)]) -> [u8; 256] {
         names[usize::from(*own)] = Some(*usual);
     }
     // Number 128 says that the program drives a pin itself.
-    if model != Model::S3 {
+    if model.processors() == Processors::Risc {
         names[128] = Some(128);
     }
     for own in 0..=255u8 {
@@ -199,6 +199,7 @@ impl Parts {
         let special = match front.model {
             Model::C3 => self.read_c3(at, now, space),
             Model::S3 => self.read_s3(at, now, space),
+            Model::First => self.read_first(at, now),
             Model::H2 => self.read_h2(at),
             Model::C6 => None,
         };
@@ -230,6 +231,7 @@ impl Parts {
         let is_done = match front.model {
             Model::C3 => self.write_c3(at, value, now, space),
             Model::S3 => self.write_s3(at, value, now, space),
+            Model::First => self.write_first(at, value, now, space),
             Model::H2 => self.write_h2(at, value, now),
             Model::C6 => false,
         };

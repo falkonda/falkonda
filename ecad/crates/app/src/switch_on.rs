@@ -239,7 +239,8 @@ impl App {
         if is_same || self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() {
             return;
         }
-        let settings = self.power.settings(doc);
+        // One measures on the board while it lies on the table.
+        let settings = ecad_bench::Settings { case: None, ..self.power.settings(doc) };
         let design = self.drawing();
         let board = doc.board.clone();
         let (send, running) = channel();

@@ -119,7 +119,7 @@ pub(super) fn chooses_clock(at: u32) -> bool {
 }
 
 /// Rows of signals with numbers that follow each other: the first, how many, and the first of the numbers here.
-fn signals(rows: &[(u8, u8, u8)]) -> Vec<(u8, u8)> {
+pub(super) fn signals(rows: &[(u8, u8, u8)]) -> Vec<(u8, u8)> {
     rows.iter().flat_map(|(own, count, to)| (0..*count).map(move |k| (own + k, to + k))).collect()
 }
 

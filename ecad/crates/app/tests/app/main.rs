@@ -70,6 +70,7 @@ mod repeats;
 mod replace;
 mod table;
 mod rescue;
+mod pairs;
 mod returns;
 mod rows;
 mod schematic;
@@ -87,6 +88,7 @@ mod space;
 #[cfg(target_os = "linux")]
 mod start;
 mod broken;
+mod encased;
 mod swap;
 mod switch_on;
 mod tiny;
