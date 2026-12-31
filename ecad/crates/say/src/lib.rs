@@ -69,7 +69,7 @@ impl Value {
     fn english(&self) -> &str {
         match self {
             Value::Name(t) | Value::Number(t) | Value::Count(_, t) => t,
-            Value::Said(s) => s,
+            Value::Said(s) => s.english(),
         }
     }
 
@@ -120,7 +120,7 @@ impl Said {
         if all.len() < 2 {
             return all.pop().unwrap_or_default();
         }
-        let english = all.iter().map(|s| &**s).collect::<Vec<_>>().join(between);
+        let english = all.iter().map(Said::english).collect::<Vec<_>>().join(between);
         Said { english: Cow::Owned(english), made: Made::Joined(Arc::new((all, between.to_owned()))) }
     }
 
@@ -129,8 +129,13 @@ impl Said {
         Said::join([self, next], between)
     }
 
+    /// For files, scripts and the terminal, and to compare it.
     pub fn english(&self) -> &str {
         &self.english
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.english.is_empty()
     }
 
     /// The text in this language, or in English if it lacks it.
@@ -170,40 +175,17 @@ fn count(values: &[(&'static str, Value)]) -> Option<i64> {
     })
 }
 
-impl std::ops::Deref for Said {
-    type Target = str;
-    fn deref(&self) -> &str {
-        &self.english
-    }
-}
-
-impl AsRef<str> for Said {
-    fn as_ref(&self) -> &str {
-        self
-    }
-}
-
-impl std::borrow::Borrow<str> for Said {
-    fn borrow(&self) -> &str {
-        self
-    }
-}
-
-impl fmt::Display for Said {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Display::fmt(&**self, f)
-    }
-}
-
+// There is no `Deref` and no `Display`: a text that lands in a `&str` or in `format!` would be English for ever without anybody
+// noticing. Who wants the English one says so.
 impl fmt::Debug for Said {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Debug::fmt(&**self, f)
+        fmt::Debug::fmt(self.english(), f)
     }
 }
 
 impl PartialEq for Said {
     fn eq(&self, other: &Said) -> bool {
-        **self == **other
+        self.english == other.english
     }
 }
 
@@ -211,25 +193,25 @@ impl Eq for Said {}
 
 impl PartialEq<str> for Said {
     fn eq(&self, other: &str) -> bool {
-        **self == *other
+        self.english == *other
     }
 }
 
 impl PartialEq<&str> for Said {
     fn eq(&self, other: &&str) -> bool {
-        **self == **other
+        self.english == **other
     }
 }
 
 impl PartialEq<String> for Said {
     fn eq(&self, other: &String) -> bool {
-        **self == **other
+        self.english == *other
     }
 }
 
 impl std::hash::Hash for Said {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        (**self).hash(state);
+        self.english.hash(state);
     }
 }
 
@@ -241,7 +223,7 @@ impl PartialOrd for Said {
 
 impl Ord for Said {
     fn cmp(&self, other: &Said) -> std::cmp::Ordering {
-        (**self).cmp(&**other)
+        self.english.cmp(&other.english)
     }
 }
 
@@ -302,7 +284,7 @@ pub trait Say {
 
 impl Say for Said {
     fn english(&self) -> &str {
-        self
+        Said::english(self)
     }
     fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
         Said::shown(self, language)
@@ -455,6 +437,45 @@ pub mod worth {
         }
     }
 
+    /// What `format!` can write, as a `Said` is none.
+    pub trait Written {
+        type As: ?Sized;
+        fn written(&self) -> &Self::As;
+    }
+
+    impl<T: Holds + ?Sized> Written for &Worth<'_, T> {
+        type As = str;
+        fn written(&self) -> &str {
+            self.0.held().english()
+        }
+    }
+
+    pub trait Holds {
+        fn held(&self) -> &Said;
+    }
+
+    impl Holds for Said {
+        fn held(&self) -> &Said {
+            self
+        }
+    }
+
+    impl<T: Holds + ?Sized> Holds for &T {
+        fn held(&self) -> &Said {
+            (**self).held()
+        }
+    }
+
+    pub trait WrittenItself<'a, T: ?Sized> {
+        fn written(&self) -> &'a T;
+    }
+
+    impl<'a, T: ?Sized> WrittenItself<'a, T> for Worth<'a, T> {
+        fn written(&self) -> &'a T {
+            self.0
+        }
+    }
+
     /// All others are names.
     pub trait Second {
         fn worth(&self, english: String) -> Value;
@@ -474,8 +495,9 @@ macro_rules! value {
         match &$value {
             value => {
                 #[allow(unused_imports)]
-                use $crate::worth::{First as _, Second as _};
-                ($name, (&&$crate::worth::Worth(value)).worth(::std::format!($form, value)))
+                use $crate::worth::{First as _, Second as _, Written as _, WrittenItself as _};
+                let worth = $crate::worth::Worth(value);
+                ($name, (&&worth).worth(::std::format!($form, (&&worth).written())))
             }
         }
     };

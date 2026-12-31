@@ -166,7 +166,7 @@ impl Language {
                 },
                 What::Head("decimal", value) => self.decimal = value.chars().next().filter(|c| *c != '.'),
                 What::Head("direction", value) => self.is_right_to_left = value == "right to left",
-                What::Head(..) | What::Remark | What::Key(..) | What::Missing(_) => {}
+                What::Head(..) | What::Remark | What::Key(..) | What::Missing => {}
                 What::Lost => fault("this belongs to no English text above it".to_owned()),
                 What::Usual(key, words) => {
                     let words = words.split(',').map(|w| w.trim().to_owned()).filter(|w| !w.is_empty());
@@ -316,7 +316,7 @@ pub(crate) enum What<'a> {
     Remark,
     Key(#[cfg_attr(not(feature = "tool"), allow(dead_code))] Key),
     Text(Key, By, &'a str),
-    Missing(#[cfg_attr(not(feature = "tool"), allow(dead_code))] Key),
+    Missing,
     Usual(Key, &'a str),
     /// A translation without anything it belongs to.
     Lost,
@@ -339,7 +339,7 @@ pub(crate) fn lines(file: &str) -> impl Iterator<Item = Line<'_>> {
                     None => What::Lost,
                 }
             }
-            '?' if rest.is_empty() => key.clone().map_or(What::Lost, What::Missing),
+            '?' if rest.is_empty() => if key.is_some() { What::Missing } else { What::Lost },
             '+' => match &key {
                 Some(k) => What::Usual(k.clone(), rest),
                 None => What::Lost,

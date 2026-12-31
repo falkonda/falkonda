@@ -1055,7 +1055,7 @@ fn pages(ui: &mut Ui, area: Area, slot: &mut Slot, shown: usize, guide: &str) {
             if y + row.h >= area.y && y <= area.bottom() {
                 let middle = y + STEP / 2.0;
                 match row.look {
-                    Look::Code => code(ui, area.x, middle, &row.text),
+                    Look::Code => code(ui, area.x, middle, row.text.english()),
                     Look::Plain(color) => {
                         ui.plain(area.x, middle, &row.text, TextStyle { color, ..LETTERS });
                     }

@@ -49,7 +49,7 @@ fn a_text_shows_in_the_language() {
     let de = german();
     let en = Language::english();
     let s = say!("Autoroute");
-    assert_eq!((&*s.shown(&de), &*s.shown(&en), &*s), ("Automatisch verlegen", "Autoroute", "Autoroute"));
+    assert_eq!((&*s.shown(&de), &*s.shown(&en), s.english()), ("Automatisch verlegen", "Autoroute", "Autoroute"));
     assert_eq!(say!("Route", as "job").shown(&de), "Verlegen");
     assert_eq!(say!("Route").shown(&de), "Weg");
     assert_eq!(say!("Route", as "unknown").shown(&de), "Weg");
@@ -57,7 +57,7 @@ fn a_text_shows_in_the_language() {
     assert_eq!(say!("Two\nlines").shown(&de), "Zwei\nZeilen");
     assert_eq!(say!("# starts oddly").shown(&de), "Beginnt seltsam");
     let s = say!("Curly {{x}} || line");
-    assert_eq!((&*s, &*s.shown(&de)), ("Curly {x} | line", "Geschweift {x} | Strich"));
+    assert_eq!((s.english(), &*s.shown(&de)), ("Curly {x} | line", "Geschweift {x} | Strich"));
     assert_eq!(de.usual("Autoroute"), ["entflechten", "Leiterbahnen"]);
 }
 
@@ -66,7 +66,7 @@ fn names_stay_and_numbers_follow() {
     let de = german();
     let (net, gap, part) = ("USB_1.5", 0.254, String::from("U1.2"));
     let s = say!("Track {net} is {gap:.2} mm too close to {}", part);
-    assert_eq!(&*s, "Track USB_1.5 is 0.25 mm too close to U1.2");
+    assert_eq!(s, "Track USB_1.5 is 0.25 mm too close to U1.2");
     assert_eq!(s.shown(&de), "U1.2 ist der Leiterbahn USB_1.5 um 0,25 mm zu nah");
     assert_eq!(Said::measure("1.6 mm, 3 of them.").shown(&de), "1,6 mm, 3 of them.");
     assert_eq!(Measure("0.2").shown(&de), "0,2");
@@ -79,13 +79,13 @@ fn names_stay_and_numbers_follow() {
 fn one_and_several() {
     let de = german();
     let parts = |n: usize| say!("{n} part|{n} parts");
-    assert_eq!([&*parts(0), &*parts(1), &*parts(2)], ["0 parts", "1 part", "2 parts"]);
+    assert_eq!([parts(0), parts(1), parts(2)], ["0 parts", "1 part", "2 parts"]);
     assert_eq!(parts(1).shown(&de), "Ein Teil");
     assert_eq!(parts(5).shown(&de), "5 Teile");
     let both = say!("{parts} on {layers}", parts = parts(3), layers = Name("F.Cu"));
-    assert_eq!((&*both, &*both.shown(&de)), ("3 parts on F.Cu", "3 Teile auf F.Cu"));
+    assert_eq!((both.english(), &*both.shown(&de)), ("3 parts on F.Cu", "3 Teile auf F.Cu"));
     let all = Said::join([parts(1), Said::default(), parts(2)], " · ");
-    assert_eq!((&*all, &*all.shown(&de)), ("1 part · 2 parts", "Ein Teil · 2 Teile"));
+    assert_eq!((all.english(), &*all.shown(&de)), ("1 part · 2 parts", "Ein Teil · 2 Teile"));
     // the same form for all in Chinese
     let (zh, faults) = Language::read("zh-Hans", "name: 简体中文\nplural: same\n{n} part|{n} parts\n~ {n} 个元件\n");
     assert_eq!(faults, []);
