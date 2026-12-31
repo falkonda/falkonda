@@ -62,6 +62,18 @@ pub fn has_chosen_stack(doc: &Doc) -> bool {
     stackup(doc).is_some_and(|s| doc.find_all(s, "layer").any(|l| doc.find(l, "material").is_some()))
 }
 
+/// Whether a sheet is aluminium, by the name of its material. KiCad calls it `Al`.
+pub fn is_aluminium(material: &str) -> bool {
+    let name = material.trim().to_lowercase();
+    name == "al" || (name.contains("alumin") && !name.contains("alumina") && !name.contains("oxide"))
+}
+
+/// Whether a board is built on a sheet of metal, so that there is copper only on its front.
+pub fn is_on_metal(doc: &Doc) -> bool {
+    let named = |n: NodeId| doc.arg(n, 0).is_some_and(|a| is_aluminium(&doc.text(a)));
+    stackup(doc).is_some_and(|s| doc.find_all(s, "layer").any(|l| doc.find_all(l, "material").any(named)))
+}
+
 /// The layers as they are, for a board that says nothing about them.
 fn plain(doc: &Doc, thickness: Nm) -> String {
     let named = |n| doc.arg(n, 0).and_then(|a| Layer::from_name(&doc.text(a)));

@@ -53,6 +53,7 @@ mod layers;
 mod layouts;
 mod measure;
 mod merge;
+mod metal;
 mod mistakes;
 mod netlist;
 mod new;
@@ -359,7 +360,8 @@ ecad: tools for KiCad boards and schematics
   ecad make SCHEMATIC           the whole way: a board with all parts placed and connected, checked,
                                 and the files for the factory
       -o BOARD  --to FOLDER     other places for them
-      --layers NUMBER           so many copper layers, whatever would be best
+      --layers NUMBER           so many copper layers, whatever would be best; --layers aluminium for one layer on
+                                a sheet of aluminium, with the options of `ecad aluminium`
       --shape SHAPE|DRAWING     of this shape, with the options of `ecad shape`
       --seconds NUMBER          stop placing and connecting then
       --anyway                  write the files even if something is not finished
@@ -388,6 +390,11 @@ ecad: tools for KiCad boards and schematics
   ecad layers SCHEMATIC [NUMBER]
                                 which copper layers the board should have, why, how a maker builds
                                 them, and what gets worse with fewer; also of a BOARD
+  ecad aluminium BOARD          whether the board is on a sheet of aluminium, and what on it would touch the metal: vias, legs,
+                                copper on the back, at the edge or at holes
+      on | off                  makes it so: one layer of copper, thin insulation, metal; and rules that keep all that away
+      --thickness 1.6  --insulation 0.1  --copper 0.035   in mm
+      --conducts 1              how well the insulation passes heat on, in W/mK  --mask white  -o BOARD  --json
   ecad signals BOARD            how wide the tracks of fast signals have to be on each layer and why,
                                 and which lines have to be equally long
       --set                     write it as net classes, tuning profiles and rules
@@ -887,6 +894,7 @@ pub fn run() -> ExitCode {
         ["heights", file, options @ ..] => fix::heights(file, options),
         ["layouts", schematic, options @ ..] => layouts::run(schematic, options),
         ["layers", path, options @ ..] => layers::run(path, options),
+        ["aluminium" | "aluminum", board, words @ ..] => metal::run(board, words),
         ["signals", board, options @ ..] => signals::run(board, options),
         ["edge", board, options @ ..] => edge::run(board, options),
         ["eye", board, options @ ..] => eye::run(board, options),

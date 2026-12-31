@@ -60,6 +60,7 @@ pub fn keep(board: &mut ecad_board::Board, path: &std::path::Path) -> std::io::R
     bring(&from, path)?;
     // The last of these is done with what the board tried on.
     fine::keep_sizes(board, path)?;
+    ecad_metal::keep(board, path)?;
     ecad_isolation::keep(board, path)?;
     ecad_classes::keep(board, path)
 }

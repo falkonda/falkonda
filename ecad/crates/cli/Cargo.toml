@@ -95,6 +95,7 @@ ecad-u3d.workspace = true
 ecad-library = { workspace = true, features = ["net"] }
 ecad-merge.workspace = true
 ecad-mend.workspace = true
+ecad-metal.workspace = true
 ecad-migrate.workspace = true
 ecad-together.workspace = true
 ecad-mate.workspace = true

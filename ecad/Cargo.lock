@@ -1350,6 +1350,7 @@ dependencies = [
  "ecad-mate",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",
@@ -1753,6 +1754,7 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-library",
+ "ecad-metal",
  "ecad-panel",
  "ecad-paper",
  "ecad-poly",
@@ -2013,6 +2015,22 @@ version = "0.2.0"
 dependencies = [
  "ecad-sexpr",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-metal"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-classes",
+ "ecad-draft",
+ "ecad-drc",
+ "ecad-geom",
+ "ecad-isolation",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]

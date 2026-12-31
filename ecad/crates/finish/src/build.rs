@@ -233,6 +233,7 @@ pub fn build_with(
     }
     all.extend(homeless);
     all.extend(doubts(&board, false));
+    notes.extend(ecad_metal::warnings(&board));
     notes.extend(ecad_isolation::hints(&board, &Roles::of(&board)));
     notes.extend(ecad_autoroute::short::told_of(&board));
     notes.extend(told_of_names(&before, &board, &printed));

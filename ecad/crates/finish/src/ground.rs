@@ -34,7 +34,8 @@ pub fn add_ground(board: &mut Board, roles: &Roles) -> Result<bool, EditError> {
             Some((*layer, supplies.next().unwrap_or(ground)))
         }
     });
-    let areas: Vec<_> = areas.collect();
+    let on_metal = ecad_board::is_on_metal(&board.doc);
+    let areas: Vec<_> = areas.filter(|(layer, _)| !on_metal || *layer == Layer::F_CU).collect();
     let mut areas = whole(board, &areas);
     let supplied = |(layer, net, _): &(Layer, NetId, PolySet)| (*net != ground).then_some((*layer, *net));
     let layers: Vec<(Layer, NetId)> = areas.iter().filter_map(supplied).collect();

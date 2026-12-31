@@ -819,6 +819,9 @@ impl Problem {
         }
 
         under_chips(board, &roles, &mut parts);
+        if ecad_board::is_on_metal(&board.doc) {
+            parts.iter_mut().for_each(|p| p.flip = None);
+        }
 
         // Without parts on the back, the room of pins there says nothing that the front does not.
         for side in [FRONT, BACK] {
