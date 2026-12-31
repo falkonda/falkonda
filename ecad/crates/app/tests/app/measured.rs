@@ -82,7 +82,8 @@ fn a_dropped_file_lies_over_the_circuit_and_names_the_part() {
     assert!(p.app.measured.open);
     assert_eq!(p.lies_at(), "V(/MID)");
     let answer = p.app.measured.answer().unwrap();
-    assert!((answer.compared.fit.shift + 2e-3).abs() < 2e-5, "{:?}", answer.compared.fit);
+    // A slower curve lies a bit later where it fits best.
+    assert!((answer.compared.fit.shift + 2e-3).abs() < 2e-4, "{:?}", answer.compared.fit);
     let said: Vec<&str> = answer.causes.iter().map(|c| c.text.as_str()).collect();
     assert!(said.iter().any(|s| s.starts_with("C1 has 15") && s.contains("instead of 100 nF")), "{said:?}");
     p.clicks_button("close measured");

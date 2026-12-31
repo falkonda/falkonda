@@ -189,6 +189,32 @@ As a command, `ecad first board.kicad_pcb` prints all steps, and `ecad first boa
 It breaks each part once in the simulation and compares. So it knows single mistakes, not two at once, and it can be wrong. On a
 board with mains it ends before the power: that is work for somebody who is trained.
 
+## Compare with a measurement
+
+*Comes with the version after 0.7.0.*
+
+Save what your oscilloscope or logic analyser shows as a file, and drop it onto the board or the schematic. The measured curves
+lie over the simulated ones. Which channel was where, and when, is found by itself.
+
+![What an oscilloscope measured lies over the running board](../pictures/measured.webp)
+
+- White is measured, green is simulated. What differs is marked, with the likely reason, such as "rises slower: 158 pF more
+  than thought at R5".
+- In a schematic it also tries other values of the parts, and names those that would explain it.
+- I²C, SPI and serial ports are read out as text, and it says whether the simulated board says the same.
+- **Show it** goes to the place where both are furthest apart.
+- Was the tip somewhere else? Click the net on the board, then the button beside the channel.
+- The board runs as you set it: its program, its buttons and what its sensors feel. Set it like the real one was.
+
+It takes CSV files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek
+and sigrok, most other tables with times, sessions of sigrok (`.sr`), VCD and WAV. A file without times needs to be told how
+far its samples are apart: `ecad measured file.csv --sampled 1us`.
+
+As a command: `ecad live board.kicad_pcb --measured scope.csv`, or `ecad simulate circuit.kicad_sch --measured scope.csv`. Where a tip
+was is told with `--as CH1=/SCL`. `ecad measured scope.csv` only reads a file, without a board.
+
+A likely reason is a guess from the shape of the curve. The tip and the cable of the instrument add some 10 pF themselves.
+
 ## Break each part once
 
 **Failure analysis** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a

@@ -462,7 +462,7 @@ impl Beside {
         if let Some(a) = answer.filter(|a| !a.causes.is_empty()) {
             head(ui, at, y, "What would explain it best");
             for c in &a.causes {
-                says(ui, at, y, &format!("{}. Then {} % of the difference is left.", c.text, three(100.0 * c.leaves)), theme::TEXT);
+                says(ui, at, y, &format!("{}. Then {} % of the difference is left.", c.text.replace(" at /", " at "), three(100.0 * c.leaves)), theme::TEXT);
                 *y -= GAP - 2.0;
             }
             *y += GAP;
@@ -472,7 +472,7 @@ impl Beside {
             let signal = row.and_then(|r| Some(answer?.signals[r.signal].name.clone()));
             let mut line = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
             *y += theme::BUTTON + 2.0;
-            let button = line.cut_right(170.0);
+            let button = line.cut_right((0.6 * line.w).min(170.0));
             ui.text(line, Side::Left, &c.name, text(theme::BODY, theme::TEXT).semibold());
             let words = match &signal {
                 Some(s) => format!("At {}", self.plainly(s)),
@@ -480,7 +480,7 @@ impl Beside {
                 None => "Say where it was".to_owned(),
             };
             let is_open = self.chooses.as_ref() == Some(&c.name);
-            if ui.button(&format!("place of {}", c.name), button, &words, is_open) {
+            if ui.side_button(&format!("place of {}", c.name), button, &words) {
                 self.chooses = (!is_open).then(|| c.name.clone());
             }
             if self.chooses.as_ref() == Some(&c.name) {
@@ -516,7 +516,7 @@ impl Beside {
                 let mut line = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
                 *y += theme::BUTTON + 4.0;
                 let to = line.cut_right(74.0);
-                if ui.button(&format!("worst of {}", c.name), to, "Show it", false) {
+                if ui.side_button(&format!("worst of {}", c.name), to, "Show it") {
                     self.go_to(t, answer, row);
                 }
                 ui.text(line, Side::Left, &format!("{} apart, {} at most", with_unit(mean, "V"), with_unit(most.abs(), "V")), small(theme::QUIET));

@@ -131,7 +131,7 @@ pub fn switched_on(circuit: &Circuit, sources: &Sources, command: &str, signals:
     let study = Study::new(circuit, sources, Some(&command)).ok()?;
     let names: Vec<String> = signals.iter().map(|s| s.name.clone()).collect();
     let record = study.run_with(None, &command, &names, &mut |_| true).ok()?;
-    let one = |name: String| Some(Simulated { curve: of_record(&record.axis, &record.curve(&name)?.samples)?, name });
+    let one = |name: String| Some(Simulated { curve: of_run(&command, &record.axis, &record.curve(&name)?.samples)?, name });
     let all: Vec<Simulated> = names.into_iter().filter_map(one).collect();
     all.iter().any(|s| moves(&s.curve)).then_some((command, all))
 }
@@ -174,6 +174,7 @@ fn tried(
         let net = w.signal.trim_start_matches("V(").trim_end_matches(')');
         circuit.directives.push(format!("{OWN}{i} {} 0 1e-18", node_name(net)));
     }
+    let command_words = command;
     let study = Study::new(&circuit, sources, Some(command))?;
     let command = study.commands.first().cloned().ok_or("no analysis is given")?;
     let names: Vec<String> = wanted.iter().map(|w| w.signal.to_owned()).collect();
@@ -191,7 +192,7 @@ fn tried(
     };
     let run = |case: Option<&Case>| -> Option<f64> {
         let record = study.run_with(case, &command, &names, &mut |_| goes(0.5)).ok().filter(|r| r.stopped.is_none())?;
-        let curves: Vec<Curve> = names.iter().map(|n| of_record(&record.axis, &record.curve(n)?.samples)).collect::<Option<_>>()?;
+        let curves: Vec<Curve> = names.iter().map(|n| of_run(command_words, &record.axis, &record.curve(n)?.samples)).collect::<Option<_>>()?;
         Some(judge(&curves))
     };
     let Some(plain) = run(None) else { return Ok((Vec::new(), 0.0)) };
@@ -257,6 +258,19 @@ fn tried(
         Cause { text, part: net.is_none().then(|| (p.name.clone(), v)), leaves: left(rest) }
     });
     Ok((told.collect(), rest))
+}
+
+/// The same, with the time before it was switched on, if the analysis begins with that.
+fn of_run(command: &str, axis: &[f64], samples: &ecad_simulate::Samples) -> Option<Curve> {
+    if !command.to_lowercase().contains("uic") {
+        return of_record(axis, samples);
+    }
+    let ecad_simulate::Samples::Real(v) = samples else { return None };
+    let (first, last) = (*axis.first()?, *axis.last()?);
+    let long = last - first;
+    let times = [first - long, first - 1e-6 * long].into_iter().chain(axis.iter().copied()).collect();
+    let volts: Vec<_> = [0.0, 0.0].into_iter().chain(v.iter().copied()).collect();
+    (v.len() == axis.len()).then(|| Curve::of(times, &volts))
 }
 
 /// Curves of an analysis over time.

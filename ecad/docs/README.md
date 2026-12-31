@@ -21,6 +21,7 @@ experience.
 | Know what wears out first, and when | [What ages, and when](guide/run.md#what-ages-and-when) |
 | Protect it from sparks and from its own relays | [Sparks and kicks](guide/run.md#sparks-and-kicks) |
 | Switch the real board on, or find what is broken | [First switch-on](guide/run.md#first-switch-on) |
+| See why the real board does something else than the simulation | [Compare with a measurement](guide/run.md#compare-with-a-measurement) |
 | Know what happens when a part breaks | [Break each part once](guide/run.md#break-each-part-once) |
 | Bring a design from another program | [Other programs](guide/import.md) |
 | Let an AI help while I watch | [Work with an AI](guide/work-with-an-ai.md) |
