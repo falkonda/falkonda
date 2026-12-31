@@ -985,7 +985,7 @@ pub(crate) fn all() -> Vec<(String, String)> {
             let [is, below] =
                 [open, metal].map(|m| format!("metal of {} x {} mm below", m[0], m[1]));
             let below = format!("{below}, free of lacquer on {} x {} mm", open[0], open[1]);
-            out.push((full.clone(), text.replacen(&made, &full, 1).replacen(&is, &below, 1)));
+            out.push((full.clone(), titled(&text, &made, &full).replacen(&is, &below, 1)));
         }
     }
     for &(name, key, leads, metal, missing) in &NAMED {
@@ -993,7 +993,7 @@ pub(crate) fn all() -> Vec<(String, String)> {
         for (made, text) in family.files(key.0, leads, long, metal) {
             let ending = if made.ends_with("_ThermalVias") { "_ThermalVias" } else { "" };
             let full = format!("{name}{ending}");
-            let mut text = without(&text, missing).replacen(&made, &full, 1);
+            let mut text = titled(&without(&text, missing), &made, &full);
             if !missing.is_empty() {
                 let [all, there] =
                     [leads, leads - missing.len() as u32].map(|n| format!(", {n} leads"));
@@ -1003,6 +1003,11 @@ pub(crate) fn all() -> Vec<(String, String)> {
         }
     }
     out
+}
+
+/// With another name, which stands at the top and as the value.
+fn titled(text: &str, from: &str, to: &str) -> String {
+    text.replace(&format!("\"{from}\""), &format!("\"{to}\""))
 }
 
 /// Copper below the chip that reaches under the lacquer, and an opening in that.
