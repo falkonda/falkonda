@@ -38,6 +38,7 @@ use ecad_paper::{Page, pdf, svg};
 pub use model::for_model;
 use ecad_scene::{Scene, Surface, TABLE, Word};
 use pen::PALE;
+use rayon::prelude::*;
 use std::sync::Arc;
 
 /// Copper is grey, and all else black.
@@ -126,21 +127,16 @@ impl Kept {
     pub fn drawings(&mut self, facts: &Facts, changes: &Changes) -> Vec<Arc<Drawing>> {
         let keys = keys(facts.board, changes);
         let old = std::mem::take(&mut self.0);
-        self.0 = std::thread::scope(|s| {
-            let one = |(i, key): (usize, &String)| {
-                let (change, number) = (change_of(changes, key), [i + 1, keys.len()]);
-                match old.iter().find(|o| o.0 == change && o.1 == number) {
-                    Some(o) => Ok(o.clone()),
-                    None => Err(s.spawn(move || {
-                        let drawing = Arc::new(one(facts, &change, number));
-                        (change, number, drawing)
-                    })),
-                }
-            };
-            let begun: Vec<_> = keys.iter().enumerate().map(one).collect();
-            // A fault in there is a fault here.
-            begun.into_iter().map(|b| b.unwrap_or_else(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))).collect()
-        });
+        // Not on threads of its own: a sheet itself draws on those of rayon. Where several boards are written at once, each
+        // on one of them, they all waited for such threads, and with as many boards as cores nobody was left to work.
+        let draw = |(i, key): (usize, &String)| {
+            let (change, number) = (change_of(changes, key), [i + 1, keys.len()]);
+            old.iter().find(|o| o.0 == change && o.1 == number).cloned().unwrap_or_else(|| {
+                let drawing = Arc::new(one(facts, &change, number));
+                (change, number, drawing)
+            })
+        };
+        self.0 = keys.par_iter().enumerate().map(draw).collect();
         self.0.iter().map(|k| k.2.clone()).collect()
     }
 }
