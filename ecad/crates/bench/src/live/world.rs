@@ -695,7 +695,8 @@ impl World {
         let chip = &mut self.chips[i];
         let new = chip.react();
         for (k, drive) in new.into_iter().enumerate() {
-            let Some(output) = self.chips[i].outputs[k] else { continue };
+            // Some have fewer outputs than their kind, as a flip-flop without the second one.
+            let Some(output) = self.chips[i].outputs.get(k).copied().flatten() else { continue };
             self.forget(output);
             if self.outputs[output].now != drive {
                 let at = self.time + self.chips[i].delay_to(k, drive);

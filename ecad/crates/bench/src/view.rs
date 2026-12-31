@@ -31,8 +31,10 @@ pub fn pin_name(pad: &Pad) -> String {
 /// Whether one of the words of a pin's name is one of these, with or without a number behind it.
 pub fn is_called(name: &str, words: &[&str]) -> bool {
     let is_sign = |c: char| matches!(c, '+' | '-' | '.');
-    let mut own = name.split(|c: char| !c.is_ascii_alphanumeric() && !is_sign(c));
+    let own = name.split(|c: char| !c.is_ascii_alphanumeric() && !is_sign(c));
     let bare = |w: &str| w.trim_end_matches(|c: char| c.is_ascii_digit()).to_owned();
+    // `+VIN` is one too, but `+IN` belongs to an amplifier.
+    let mut own = own.map(|w| w.strip_prefix('+').filter(|w| w.starts_with('V')).unwrap_or(w));
     own.any(|w| words.contains(&w) || words.contains(&&*bare(w)))
 }
 

@@ -81,6 +81,11 @@ impl Bus {
         }
     }
 
+    /// The first byte of a talk, whose first bit went out as the chip was selected.
+    pub fn waits(&mut self, byte: u8) {
+        (self.whole, self.gives) = (Some(byte), Some(byte << 1));
+    }
+
     pub fn is_selected(&self) -> bool {
         self.is_selected
     }

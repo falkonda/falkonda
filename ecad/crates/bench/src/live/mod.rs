@@ -15,6 +15,7 @@ mod mark;
 pub(crate) mod motor;
 mod ports;
 mod python;
+mod rule;
 mod sound;
 mod web;
 pub(crate) mod wired;
