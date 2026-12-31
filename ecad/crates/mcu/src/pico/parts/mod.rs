@@ -212,7 +212,7 @@ impl Parts {
         for (a, b) in new.uarts.iter_mut().zip(&mut self.uarts) {
             a.said = std::mem::take(&mut b.said);
         }
-        new.usb.said = std::mem::take(&mut self.usb.said);
+        *new.usb.said() = std::mem::take(self.usb.said());
         (new.watched, new.meter, new.waited) = (self.watched, self.meter, self.waited);
         (new.done, new.starts, new.changed) = (now, now + LOOKS_AFTER, now);
         new.timer = Timer::new(now, None);
@@ -767,9 +767,9 @@ impl Parts {
             self.timer = Timer::new(now, self.guard.step);
         }
         if is(held::USB) {
-            let said = std::mem::take(&mut self.usb.said);
+            let said = std::mem::take(self.usb.said());
             self.usb = Usb::new();
-            self.usb.said = said;
+            *self.usb.said() = said;
         }
         if is(held::IO) || is(held::PADS) {
             self.io.reset_some(is(held::IO), is(held::PADS));
@@ -822,7 +822,7 @@ impl Parts {
     pub fn take_said(&mut self) -> Vec<u8> {
         let [a, b] = self.uarts.each_mut().map(|u| std::mem::take(&mut u.said));
         if self.usb.is_open() {
-            return std::mem::take(&mut self.usb.said);
+            return std::mem::take(self.usb.said());
         }
         if a.is_empty() { b } else { a }
     }

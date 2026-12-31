@@ -16,10 +16,11 @@ struct Frame {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Bus {
+pub(in crate::arm) struct Bus {
     controls: [u32; 2],
     status: u32,
     check: u32,
+    sound: u32,
     waits: Option<u16>,
     frame: Option<Frame>,
     data: u16,
@@ -34,6 +35,7 @@ impl Default for Bus {
             controls: [0; 2],
             status: EMPTY,
             check: 7,
+            sound: 0,
             waits: None,
             frame: None,
             data: 0,
@@ -48,6 +50,16 @@ impl Bus {
     /// It is on, and makes the clock.
     pub fn leads(&self) -> bool {
         self.controls[0] & 0x44 == 0x44
+    }
+
+    /// It pulls the pin low that chooses the one at the other end.
+    pub fn chooses(&self) -> bool {
+        self.leads() && self.controls[1] & 4 != 0
+    }
+
+    /// It is set to send sound (I2S).
+    pub fn is_sound(&self) -> bool {
+        self.sound & 0xC00 == 0xC00
     }
 
     fn half(&self) -> u64 {
@@ -141,6 +153,7 @@ impl Bus {
                 self.data.into()
             }
             0x10 => self.check,
+            0x1C => self.sound,
             _ => 0,
         }
     }
@@ -167,6 +180,7 @@ impl Bus {
                 }
             }
             0x10 => self.check = value & 0xFFFF,
+            0x1C => self.sound = value & 0xFFF,
             _ => {}
         }
     }
