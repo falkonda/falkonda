@@ -25,7 +25,7 @@ struct Family {
     metal: &'static [(u32, [f64; 2])],
 }
 
-const FAMILIES: [Family; 47] = [
+const FAMILIES: [Family; 50] = [
     Family {
         names: &["SOIC", "SO"],
         more: "",
@@ -523,6 +523,50 @@ const FAMILIES: [Family; 47] = [
         standard: "Vishay TCLT1000",
         metal: &[],
     },
+    // Toshiba's MFSOP6 with 4 leads and its SOP4.
+    Family {
+        names: &["SO"],
+        more: "",
+        across: "4.4",
+        pitch: 2.54,
+        body: [4.15, 4.65],
+        span: [6.6, 7.4],
+        width: [0.3, 0.5],
+        foot: [0.3, 0.9],
+        lengths: &[(4, 3.6), (4, 3.9)],
+        off: 0.25,
+        standard: "Toshiba MFSOP6 and SOP4",
+        metal: &[],
+    },
+    Family {
+        names: &["SO"],
+        more: "",
+        across: "4.4",
+        pitch: 1.27,
+        body: [4.15, 4.65],
+        span: [6.6, 7.4],
+        width: [0.3, 0.5],
+        foot: [0.3, 0.9],
+        lengths: &[(6, 3.6)],
+        off: 0.25,
+        standard: "Toshiba MFSOP6",
+        metal: &[],
+    },
+    // Toshiba's SO4 and SO16.
+    Family {
+        names: &["SOIC"],
+        more: "",
+        across: "4.55",
+        pitch: 1.27,
+        body: [4.4, 4.8],
+        span: [6.6, 7.4],
+        width: [0.28, 0.48],
+        foot: [0.3, 0.9],
+        lengths: &[(4, 2.6), (16, 10.3)],
+        off: 0.25,
+        standard: "Toshiba SO4 and SO16",
+        metal: &[],
+    },
     // Renesas has 7.5 to 8.0 mm from tip to tip, ROHM 7.8 mm.
     Family {
         names: &["SO"],
@@ -920,7 +964,10 @@ const MASKED: [Masked; 26] = [
 /// Chips with a name of their own: the family, places for leads, metal below, and the leads that are not there.
 type Named = (&'static str, Key, u32, Option<[f64; 2]>, &'static [u32]);
 
-const NAMED: [Named; 14] = [
+const NAMED: [Named; 17] = [
+    ("SOIC-4_4.55x3.7mm_P2.54mm", ("SOIC", "4.55", 1.27), 6, None, &[2, 5]),
+    ("SOIC-5-6_4.4x3.6mm_P1.27mm", ("SO", "4.4", 1.27), 6, None, &[2]),
+    ("SOP-16_4.55x10.3mm_P1.27mm", ("SOIC", "4.55", 1.27), 16, None, &[]),
     ("MSOP-12_3x4.039mm_P0.65mm", ("MSOP", "3", 0.65), 12, None, &[]),
     (
         "MSOP-12-1EP_3x4.039mm_P0.65mm_EP1.651x2.845mm",
@@ -1037,7 +1084,21 @@ pub(crate) fn widened(text: &str, number: u32, metal: [f64; 2], open: [f64; 2]) 
 }
 
 /// Families that no other name leads to than those in the two lists above.
-const HIDDEN: [Family; 3] = [
+const HIDDEN: [Family; 4] = [
+    Family {
+        names: &["SOIC"],
+        more: "",
+        across: "4.55",
+        pitch: 1.27,
+        body: [4.4, 4.8],
+        span: [6.6, 7.4],
+        width: [0.28, 0.48],
+        foot: [0.3, 0.9],
+        lengths: &[(6, 3.7)],
+        off: 0.25,
+        standard: "Toshiba SO6",
+        metal: &[],
+    },
     Family {
         names: &["TSSOP"],
         more: "",
@@ -1168,7 +1229,9 @@ impl Family {
             || (first, leads) == ("MSOP", 20)
             || (first, self.across) == ("SO", "5.3")
             || (first, self.across) == ("SOP", "7.5")
-            || (first, leads) == ("SSOP", 4);
+            || (first, leads) == ("SSOP", 4)
+            || (first, self.across) == ("SOIC", "4.55") && leads != 16
+            || (first, long) == ("SO", 3.9);
         let model = match lacks {
             true => String::new(),
             false => format!(

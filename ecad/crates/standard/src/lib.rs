@@ -15,6 +15,7 @@ mod choke;
 mod clock;
 mod coil;
 mod converter;
+mod coupler;
 mod diode;
 mod dip;
 mod draw;
@@ -30,6 +31,7 @@ mod jumper;
 mod lead;
 mod led;
 mod little;
+mod ly20;
 mod metal;
 mod milligrid;
 mod molex;
@@ -90,6 +92,7 @@ pub fn libraries() -> Vec<Library> {
             description: "Tantalum capacitors that lie on the board",
             footprints: tantalum::all(),
         },
+        Library { name: "Connector_JAE", description: "Headers of JAE", footprints: ly20::all() },
         Library {
             name: "Connector_JST",
             description: "Headers of JST for cables",
@@ -402,7 +405,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_SO",
             description: "Chips with two rows of bent leads that lie on the board",
-            footprints: [so::all(), soj::all()].concat(),
+            footprints: [so::all(), soj::all(), coupler::all()].concat(),
         },
         Library {
             name: "Package_SON",

@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 62] = [
+const PARTLY: [&str; 63] = [
+    "Connector_JAE",
     "Connector_Hirose",
     "Package_LCC",
     "Package_CSP",
@@ -253,7 +254,8 @@ fn pads_are_where_kicad_has_them() {
                     && a_in < b_in + 0.11
                     // This one has pads that lie further out than those of its sister with 44 leads.
                     && a_out > b_out - if name.starts_with("TSOP-II-54") { 0.16 } else { 0.11 }
-                    && (a.size[j] - b.size[j]).abs() < 0.11
+                    // Broadcom wants 0.76 mm for these, KiCad has 0.64.
+                    && (a.size[j] - b.size[j]).abs() < if name.starts_with("SSO-") { 0.121 } else { 0.11 }
             };
             // Power parts differ by a millimetre from maker to maker. Three quarters of the smaller pad
             // lie on the other one.
