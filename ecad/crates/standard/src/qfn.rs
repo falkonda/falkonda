@@ -1,6 +1,7 @@
 //! Chips with contacts under all four edges and metal in the middle: QFN, as JEDEC MO-220 fixes them.
 //! Pads by IPC-7351B.
 
+use crate::draw::renamed;
 use ecad_package::{Density, Package, Pins, Size};
 
 /// For each pitch, how wide a contact is, and how long.
@@ -330,12 +331,18 @@ const BODIES: &[&str] = &[
 pub(crate) fn all() -> Vec<(String, String)> {
     let mut out = Vec::new();
     for &(contacts, body, pitch, kinds) in CHIPS {
-        out.extend(kinds.iter().map(|&kind| file(contacts, body, pitch, kind)));
+        out.extend(kinds.iter().flat_map(|&kind| files(contacts, body, pitch, kind)));
     }
     out
 }
 
-fn file(contacts: u32, body: [f64; 2], pitch: f64, (first, metal): Middle) -> (String, String) {
+/// Without vias in the metal, and with them.
+fn files(
+    contacts: u32,
+    body: [f64; 2],
+    pitch: f64,
+    (first, metal): Middle,
+) -> Vec<(String, String)> {
     let ([across, down], [x, y]) = (body, metal);
     let name = format!("{first}-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_EP{x}x{y}mm");
     let (_, width, length) =
@@ -376,7 +383,13 @@ fn file(contacts: u32, body: [f64; 2], pitch: f64, (first, metal): Middle) -> (S
              (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
         )
     });
-    let text =
-        crate::draw::renamed(&made.text, [&made.name, &name], [&made.description, &about], &model);
-    (name, text)
+    let write = |text: &str, name: String, about: &str| {
+        let text = renamed(text, [&made.name, &name], [&made.description, about], &model);
+        (name, text)
+    };
+    let mut out = vec![write(&made.text, name.clone(), &about)];
+    if let Some(text) = crate::vias::with(&made.text, contacts + 1, metal) {
+        out.push(write(&text, name + "_ThermalVias", &format!("{about}, vias for its heat")));
+    }
+    out
 }

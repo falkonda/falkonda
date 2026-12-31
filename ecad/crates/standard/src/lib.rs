@@ -18,6 +18,7 @@ mod qfp;
 mod so;
 mod sot;
 mod tie;
+mod vias;
 
 /// A library as folders have it.
 #[derive(Clone, Debug)]

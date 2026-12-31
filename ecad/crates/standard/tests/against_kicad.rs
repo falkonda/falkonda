@@ -90,6 +90,13 @@ fn pads_are_where_kicad_has_them() {
                 let mut all = pads(&Doc::parse(t).unwrap());
                 // Openings for paste alone, in a large pad.
                 all.retain(|p| !(p.number.is_empty() && p.layers.iter().eq(["F.Paste"])));
+                if name.ends_with("_ThermalVias") {
+                    // Ours to place, like the copper at the back that they lead to.
+                    let has = |p: &Pad| p.kind == "thru_hole" || p.layers.iter().eq(["B.Cu"]);
+                    let count = all.len();
+                    all.retain(|p| !has(p));
+                    assert!(all.len() < count, "{name}");
+                }
                 if library.name == "MountingHole" {
                     let count = all.len();
                     all.retain(|p| !is_via(p));
