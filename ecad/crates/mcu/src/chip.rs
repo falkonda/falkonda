@@ -194,7 +194,7 @@ impl Chip {
     pub fn button(&self) -> &'static str {
         match self {
             Chip::Pico => "QSPI_SS",
-            Chip::Esp(c) if matches!(c.model, EspModel::S3 | EspModel::First) => "GPIO0",
+            Chip::Esp(c) if matches!(c.model, EspModel::S3 | EspModel::S2 | EspModel::First) => "GPIO0",
             _ => "GPIO9",
         }
     }
@@ -274,7 +274,7 @@ impl Chip {
             (Chip::Esp(c), Leg::Pin(k @ 0..=6)) if c.model == EspModel::C6 => Some(k),
             (Chip::Esp(c), Leg::Pin(k @ 1..=5)) if c.model == EspModel::H2 => Some(k - 1),
             // Both its converters, one after the other.
-            (Chip::Esp(c), Leg::Pin(k @ 1..=20)) if c.model == EspModel::S3 => Some(k - 1),
+            (Chip::Esp(c), Leg::Pin(k @ 1..=20)) if c.model.is_like_s3() => Some(k - 1),
             (Chip::Esp(c), Leg::Pin(k)) if c.model == EspModel::First => first_channel(k),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
@@ -284,6 +284,7 @@ impl Chip {
     /// Whether a pin can give any voltage, from a converter behind it.
     pub fn gives_volts(&self, leg: Leg) -> bool {
         matches!((self, leg), (Chip::Esp(c), Leg::Pin(25 | 26)) if c.model == EspModel::First)
+            || matches!((self, leg), (Chip::Esp(c), Leg::Pin(17 | 18)) if c.model == EspModel::S2)
     }
 
     /// Seconds from power, or from the end of a reset, until the program begins. An AVR as an Arduino
