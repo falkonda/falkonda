@@ -6,16 +6,16 @@ explains, or is told that all is well when it isn't. Do the same again after eac
 
 | Board | Clicks before | After | Stumbles before | After |
 | --- | --- | --- | --- | --- |
-| Blinking light, with the course | 93 | 89 | 11 | 4, mended since |
+| Blinking light, with the course | 93 | 82 | 11 | 1, mended since |
 | Room sensor: ESP32, USB-C, 3.3 V supply, DS18B20 | 63 | 19 | 15 | 0 |
-| Driver for two motors: DRV8833, plugs | 36 | 10 | 5 | 0 |
+| Driver for two motors: DRV8833, plugs | 36 | 10 | 5 | 1, the same one |
 
 Clicks are counted from "New board" to the files for the factory. After: KiCad 11 finds 0 errors and nothing open on all three; it only notes 9, 19 and
 8 times that its own library isn't installed on that computer (`lib_footprint_issues`).
 
-What these numbers don't say: whoever walked knew the program, so a real beginner stumbles more often. The sensor and the driver were
-walked several times between, and 7 and 3 more stumbles were found and mended on the way; the last walk was from the start each time.
-The blinking light was not walked again after its last 4 mends. Its course asks for each part and each wire on purpose, so it stays long.
+What these numbers don't say: whoever walked knew the program, so a real beginner stumbles more often. All three were
+walked several times between, and 4, 7 and 3 more stumbles were found and mended on the way; the last walk was from the start each time.
+The one left in the last walk of the lamp and of the driver was the missing names of the parts, see below. Its course asks for each part and each wire on purpose, so it stays long.
 
 One more stumble was at the start: the window was larger than the screen. Before, all three passed KiCad 11, and two of them could never
 have worked: the ESP32 had no way to get a program in, and the driver had no plug for a motor. That is the lesson of it: **a
@@ -53,6 +53,9 @@ check that finds nothing says nothing about whether a board does its job.**
 - Pins that decide how a chip starts (IO2, IO8, IO9 ...) are explained and come last (`ecad_roles::program::decides_start`, tip `start-pin`).
 - The main button stands at one height, however long the text beside it is.
 - "Usual parts" leads to all parts. A ready block is called "Ready circuit" in the chooser.
+- **Small boards had lost the names of their parts.** If a quarter of them found no good place, none was printed: 3 of 9 on the blinking light, where
+  one solders by hand. Up to 12 small parts on a side now each name that fits is printed (`FEW` in `crates/arrange/src/names.rs`): 7 of 9 there, 7 of 8
+  instead of 5 on the motor driver.
 - **Tools were found by the names of experts only.** Of 26 plain phrases ("does it work", "my board does not work") 7 led nowhere or too far down.
   Now each tool has plain words in `origin.rs`. 20 more phrases, written before looking: 15 were in the first three at once, the rest is mended.
   All 46 are a test (`a_beginner_finds_the_tools_by_plain_words`). All tools with a function key stand in "All tools" with name and key.
