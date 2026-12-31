@@ -152,7 +152,7 @@ pub fn save(prefs: &Prefs) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(file, prefs.write());
+    let _ = ecad_save::write(file, prefs.write());
 }
 
 impl App {

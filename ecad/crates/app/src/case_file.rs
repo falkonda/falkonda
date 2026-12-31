@@ -86,7 +86,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
     match kind {
         As::Step => {
             let w = ecad_step::write(board, &space, &shelf, &name, &time, Default::default());
-            std::fs::write(&file, &w.text)?;
+            ecad_save::write(&file, &w.text)?;
             let mut says = w.says();
             // The last line is only where zero is.
             says.pop();
@@ -94,7 +94,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         }
         As::Pdf => {
             let w = ecad_u3d::write(board, &space, &shelf, &name, &time[..10], Default::default());
-            std::fs::write(&file, &w.pdf)?;
+            ecad_save::write(&file, &w.pdf)?;
             let mut says = w.says();
             says.push("Adobe Acrobat Reader turns it. Other programs show a still picture".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })

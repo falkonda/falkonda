@@ -48,6 +48,7 @@ ecad-draft = { path = "crates/draft" }
 ecad-collection = { path = "crates/collection" }
 ecad-casing = { path = "crates/casing" }
 ecad-earlier = { path = "crates/earlier" }
+ecad-save = { path = "crates/save" }
 ecad-solid = { path = "crates/solid" }
 ecad-models = { path = "crates/models" }
 ecad-space = { path = "crates/space" }

@@ -162,7 +162,7 @@ fn together(product: &Product, boards: Boards, path: &Path, step: Option<&Path>)
             .collect();
         let cables = ecad_together::cables(&whole, &stood);
         let done = ecad_step::write_all(&members, &cables, &product.name, &ecad_fab::Stamp::now().time, ecad_step::Options::default());
-        std::fs::write(out, &done.text)?;
+        ecad_save::write(out, &done.text)?;
         println!("wrote {}: {} boards with {} parts, {} cables", out.display(), members.len(), done.parts, cables.len());
         done.says().iter().for_each(|l| println!("  {l}"));
         return Ok(ExitCode::SUCCESS);

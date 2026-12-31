@@ -292,7 +292,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                     text += &format!("\n{t:e}");
                     story.courses.iter().for_each(|c| text += &format!(",{:.5}", c.volts[i]));
                 }
-                std::fs::write(file, text + "\n")?;
+                ecad_save::write(file, text + "\n")?;
             }
         }
         Err(why) => println!("\nOver time: {why}"),
@@ -484,12 +484,12 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     if let Some((file, lost)) = options.picture.zip(lost) {
         let picture = lost.picture(&body, 1800);
         let png = crate::draw::png(&picture.dots, picture.width as u32, picture.height as u32)?;
-        std::fs::write(file, png)?;
+        ecad_save::write(file, png)?;
         println!("  {file} shows how much is lost where.");
     } else if let Some(file) = options.picture {
         let picture = warmth.picture(&body, around, 1800);
         let png = crate::draw::png(&picture.dots, picture.width as u32, picture.height as u32)?;
-        std::fs::write(file, png)?;
+        ecad_save::write(file, png)?;
         println!("  {file} shows how warm it gets where.");
     }
 
