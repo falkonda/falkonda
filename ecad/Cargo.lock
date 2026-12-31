@@ -980,6 +980,7 @@ dependencies = [
  "ecad-datasheet",
  "ecad-diff",
  "ecad-draft",
+ "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",

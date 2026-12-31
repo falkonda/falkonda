@@ -59,6 +59,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Pins => (3.6, "Each net starts where its part is, so fewer of them cross.", compare),
         Command::Product => (4.0, "A plug of one board, then the plug it goes to on the other.", product),
         Command::Many => (4.0, "The factory makes them together, and you break them apart.", make),
+        Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
         Command::Names => (3.8, "Where parts crowd, only the names one looks for are left.", printed),
         Command::ForCase => (4.0, "One file that every mechanical program opens.", space),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
@@ -826,6 +827,34 @@ fn print(s: &mut Stage) {
     s.field([26.0, 16.0], [110.0, 42.0], 3.0, theme::QUIET);
     s.field([36.0, 36.0], [100.0, 40.0], 1.0, theme::GROUND);
     s.dot([100.0, 25.0], 2.4, good());
+}
+
+/// A drawing of a board, to which a size and a note come.
+fn drawings(s: &mut Stage) {
+    sheet(s, [10.0, 8.0], [116.0, 80.0], "");
+    let dark = PRINT;
+    s.ring(&pulled([34.0, 24.0], [84.0, 58.0]), 1.4, dark);
+    for at in [[40.0, 30.0], [78.0, 30.0], [40.0, 52.0], [78.0, 52.0]] {
+        s.ring(&pulled([at[0] - 2.0, at[1] - 2.0], [at[0] + 2.0, at[1] + 2.0]), 0.8, dark);
+    }
+    // The table with the layers.
+    for i in 0..4 {
+        let y = 20.0 + 5.0 * i as f32;
+        s.line(&[[96.0, y], [120.0, y]], 0.8, dark.fade(0.6));
+    }
+    let size = s.since(0.8, 0.8);
+    s.line(&begun(&[[40.0, 54.0], [40.0, 70.0]], size), 0.6, dark);
+    s.line(&begun(&[[78.0, 54.0], [78.0, 70.0]], size), 0.6, dark);
+    let across = s.since(1.5, 0.6);
+    s.line(&begun(&[[40.0, 67.0], [78.0, 67.0]], across), 0.8, dark);
+    if across >= 1.0 {
+        s.words([54.0, 58.5], "38", 7.0, dark);
+    }
+    let arrow = s.since(2.4, 0.6);
+    s.line(&begun(&[[98.0, 60.0], [80.0, 52.5]], arrow), 0.8, dark);
+    if arrow > 0.0 {
+        s.words([99.0, 56.0], "M3", 8.0, dark.fade(arrow));
+    }
 }
 
 fn variants(s: &mut Stage) {

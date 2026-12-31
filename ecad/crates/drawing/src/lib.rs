@@ -21,12 +21,12 @@ mod size;
 mod table;
 mod views;
 
-pub use added::{around_part, from_corner, measured, table_size, usual_scale};
-pub use anchor::Anchor;
+pub use added::{around_part, from_corner, measured, new_table, new_view, usual_scale};
+pub use anchor::{Anchor, near_round};
 pub use changes::{Added, Changes, ENDING, How, Own, SheetChange, Thing};
-pub use plate::{Facts, View};
+pub use plate::{Facts, Outline, View};
 pub use sheet::{Area, P2, PAPERS, Piece, Scale, Sort, paper_of, room};
-pub use size::{Measured, value};
+pub use size::{Measured, away, placing, value};
 pub use views::Shows;
 
 use ecad_board::{Board, Layer};
@@ -34,6 +34,7 @@ use ecad_paper::{Page, pdf, svg};
 use ecad_scene::{Scene, Surface, TABLE, Word};
 use pen::PALE;
 use sheet::Sheet;
+use std::sync::Arc;
 
 /// Copper is grey, and all else black.
 pub const INKS: [(Surface, [f32; 4]); 2] = [(PALE, [0.72, 0.72, 0.72, 1.0]), (TABLE, [0.0, 0.0, 0.0, 1.0])];
@@ -86,28 +87,63 @@ pub fn drawings(board: &Board, name: &str, date: &str) -> Vec<Drawing> {
 }
 
 pub fn drawings_with(facts: &Facts, changes: &Changes) -> Vec<Drawing> {
-    let mut keys: Vec<&str> = usual_sheets(facts.board).into_iter().map(|s| s.0).collect();
+    let all = Kept::default().drawings(facts, changes);
+    all.into_iter().map(Arc::unwrap_or_clone).collect()
+}
+
+/// The names of the sheets there are, in their order.
+fn keys(board: &Board, changes: &Changes) -> Vec<String> {
+    let mut keys: Vec<String> = usual_sheets(board).into_iter().map(|s| s.0.to_owned()).collect();
     keys.retain(|k| changes.sheet(k).is_none_or(|s| !s.left_out));
-    keys.extend(changes.sheets.iter().filter(|s| s.is_own()).map(|s| &*s.key));
-    let count = keys.len();
-    keys.iter().enumerate().map(|(i, key)| one(facts, changes, key, [i + 1, count])).collect()
+    keys.extend(changes.sheets.iter().filter(|s| s.is_own()).map(|s| s.key.clone()));
+    keys
+}
+
+fn change_of(changes: &Changes, key: &str) -> SheetChange {
+    changes.sheet(key).cloned().unwrap_or(SheetChange { key: key.to_owned(), ..SheetChange::default() })
+}
+
+/// The sheets as they were drawn last, to draw only those again that are another way now.
+#[derive(Default)]
+pub struct Kept(Vec<(SheetChange, [usize; 2], Arc<Drawing>)>);
+
+impl Kept {
+    pub fn drawings(&mut self, facts: &Facts, changes: &Changes) -> Vec<Arc<Drawing>> {
+        let keys = keys(facts.board, changes);
+        let old = std::mem::take(&mut self.0);
+        self.0 = std::thread::scope(|s| {
+            let one = |(i, key): (usize, &String)| {
+                let (change, number) = (change_of(changes, key), [i + 1, keys.len()]);
+                match old.iter().find(|o| o.0 == change && o.1 == number) {
+                    Some(o) => Ok(o.clone()),
+                    None => Err(s.spawn(move || {
+                        let drawing = Arc::new(one(facts, &change, number));
+                        (change, number, drawing)
+                    })),
+                }
+            };
+            let begun: Vec<_> = keys.iter().enumerate().map(one).collect();
+            // A fault in there is a fault here.
+            begun.into_iter().map(|b| b.unwrap_or_else(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))).collect()
+        });
+        self.0.iter().map(|k| k.2.clone()).collect()
+    }
 }
 
 /// Draws one sheet anew. The others stay as they are.
 pub fn again(facts: &Facts, changes: &Changes, key: &str, number: [usize; 2]) -> Drawing {
-    one(facts, changes, key, number)
+    one(facts, &change_of(changes, key), number)
 }
 
-fn one(facts: &Facts, changes: &Changes, key: &str, number: [usize; 2]) -> Drawing {
-    let change = changes.sheet(key).cloned().unwrap_or(SheetChange { key: key.to_owned(), ..SheetChange::default() });
-    let mut sheet = match key {
-        "board" => Some(plate::draw(facts, number, &change)),
-        "bends" => bends::draw(facts, number, &change),
-        "front" => Some(parts::draw(facts, Layer::F_CU, number, &change)),
-        "back" => Some(parts::draw(facts, Layer::B_CU, number, &change)),
+fn one(facts: &Facts, change: &SheetChange, number: [usize; 2]) -> Drawing {
+    let mut sheet = match &*change.key {
+        "board" => Some(plate::draw(facts, number, change)),
+        "bends" => bends::draw(facts, number, change),
+        "front" => Some(parts::draw(facts, Layer::F_CU, number, change)),
+        "back" => Some(parts::draw(facts, Layer::B_CU, number, change)),
         _ => None,
     }
-    .unwrap_or_else(|| empty(facts, number, &change));
+    .unwrap_or_else(|| empty(facts, number, change));
     added::draw(&mut sheet, facts);
     let Sheet { key, canvas, title, paper, size, scale, pieces, hidden, doubts, .. } = sheet;
     let (scene, words) = canvas.finish();

@@ -10,7 +10,7 @@ use ecad_board::{Board, Geometry, Layer, PadKind};
 use ecad_geom::{Pt, Rect, Vec2};
 use ecad_scene::{Scene, Stand};
 use ecad_space::Height;
-use std::cell::OnceCell;
+use std::sync::{Arc, OnceLock};
 
 /// The narrowest column for the notes.
 pub const COLUMN: f64 = 100.0;
@@ -19,34 +19,53 @@ const AROUND: f64 = 16.0;
 /// More holes than this without copper, and only the first are in the table.
 const MOST: usize = 30;
 
-/// What all sheets need to know of a board.
-pub struct Facts<'a> {
-    pub board: &'a Board,
-    pub about: About,
+/// The outline of a board, which stays as long as the board does.
+pub struct Outline {
     pub edge: Vec<Vec<Pt>>,
     pub bounds: Rect,
     /// Places of the outline that a size can hold on to.
     pub corners: Vec<Pt>,
     /// Its round pieces, with their radius.
     pub rounds: Vec<(Pt, f64)>,
-    scene: OnceCell<Scene>,
-    heights: OnceCell<Vec<Height>>,
+}
+
+impl Outline {
+    pub fn new(board: &Board) -> Outline {
+        let edge = edge(board);
+        let bounds = bounds(board, &edge);
+        Outline { corners: crate::anchor::corners(board, bounds), rounds: crate::anchor::rounds(board), edge, bounds }
+    }
+}
+
+/// What all sheets need to know of a board.
+pub struct Facts<'a> {
+    pub board: &'a Board,
+    pub about: About,
+    outline: Arc<Outline>,
+    scene: OnceLock<Scene>,
+    heights: OnceLock<Vec<Height>>,
+}
+
+impl std::ops::Deref for Facts<'_> {
+    type Target = Outline;
+
+    fn deref(&self) -> &Outline {
+        &self.outline
+    }
 }
 
 impl<'a> Facts<'a> {
     pub fn new(board: &'a Board, name: &str, date: &str) -> Facts<'a> {
-        let edge = edge(board);
-        let bounds = bounds(board, &edge);
-        Facts {
-            board,
-            about: About::new(board, name, date),
-            corners: crate::anchor::corners(board, bounds),
-            rounds: crate::anchor::rounds(board),
-            edge,
-            bounds,
-            scene: OnceCell::new(),
-            heights: OnceCell::new(),
-        }
+        Facts::with(board, Arc::new(Outline::new(board)), name, date)
+    }
+
+    /// With an outline that is known already, so that this costs next to nothing.
+    pub fn with(board: &'a Board, outline: Arc<Outline>, name: &str, date: &str) -> Facts<'a> {
+        Facts { board, about: About::new(board, name, date), outline, scene: OnceLock::new(), heights: OnceLock::new() }
+    }
+
+    pub fn outline(&self) -> &Arc<Outline> {
+        &self.outline
     }
 
     /// All of its copper and print.

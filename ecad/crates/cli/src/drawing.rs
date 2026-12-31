@@ -2,7 +2,7 @@
 
 use crate::Outcome;
 use ecad_board::Board;
-use ecad_drawing::{Anchor, Changes, Drawing, Facts, How, P2, Piece, Scale, Shows, Sort, Thing, View, edit, measured};
+use ecad_drawing::{Anchor, Changes, Drawing, Facts, How, P2, Piece, Scale, Sort, Thing, View, edit, measured};
 use ecad_geom::Pt;
 use std::path::Path;
 use std::process::ExitCode;
@@ -201,35 +201,25 @@ fn one(facts: &Facts, changes: &mut Changes, on: &Drawing, words: &[&str], o: &O
             edit::add(changes, on, thing, at);
         }
         ["add", "view", of, at @ ..] => {
-            let shows = Shows::parse(facts.board, of).ok_or(format!("a view can show board, front, back, side, \"right side\" or a layer, not {of}"))?;
             let of_part = |name| ecad_drawing::around_part(facts, name).ok_or(format!("there is no part {name} on the board"));
-            let area = o.area.or(o.around.map(of_part).transpose()?).filter(|_| shows.is_flat());
-            let scale = o.scale.unwrap_or_else(|| ecad_drawing::usual_scale(facts, shows, area, on.size));
-            let size = match area {
-                Some([a, b, c, d]) => [c - a, d - b],
-                None => {
-                    let (w, h) = shows.extent(facts).size();
-                    [w as f64 / 1e6, h as f64 / 1e6]
-                }
-            };
-            let at = match at {
-                [at] => pair(at)?,
-                _ => edit::free_place(on, [size[0] * scale.factor(), size[1] * scale.factor() + 12.0]),
-            };
-            let marked = area.and_then(|_| view_for(on, o.on).ok()).map(|p| p.id.clone());
-            edit::add(changes, on, Thing::View { of: (*of).to_owned(), scale: Some(scale), title: o.words.map(str::to_owned), area, marked }, at);
+            let area = o.area.or(o.around.map(of_part).transpose()?);
+            let marked = o.on.map(|_| view_for(on, o.on)).transpose()?.map(|p| &*p.id);
+            let (mut view, mut place) = ecad_drawing::new_view(facts, on, of, area, o.scale, marked)?;
+            if let Thing::View { title, .. } = &mut view {
+                *title = o.words.map(str::to_owned);
+            }
+            if let [at] = at {
+                place = pair(at)?;
+            }
+            edit::add(changes, on, view, place);
         }
         ["add", "table", of @ ..] if !of.is_empty() => {
             let (of, at) = match of {
                 [rest @ .., at] if !rest.is_empty() && pair(at).is_ok() => (rest.join(" "), Some(pair(at)?)),
                 all => (all.join(" "), None),
             };
-            let size = ecad_drawing::table_size(facts, &of)?;
-            let at = at.unwrap_or_else(|| {
-                let m = edit::free_place(on, size);
-                [m[0] - size[0] / 2.0, m[1] - size[1] / 2.0]
-            });
-            edit::add(changes, on, Thing::Table { of, title: o.words.map(str::to_owned) }, at);
+            let (_, free) = ecad_drawing::new_table(facts, on, &of)?;
+            edit::add(changes, on, Thing::Table { of, title: o.words.map(str::to_owned) }, at.unwrap_or(free));
         }
         ["move", name @ .., at] if !name.is_empty() && o.by.is_none() => {
             let piece = known(&name.join(" "))?;

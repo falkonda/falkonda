@@ -140,6 +140,37 @@ impl Anchor {
     }
 }
 
+/// The round hole or round piece of the outline that is here, or not further away than `reach` nanometres.
+pub fn near_round(facts: &Facts, at: Pt, reach: f64) -> Option<Anchor> {
+    let mut best: Option<(f64, Anchor)> = None;
+    let mut take = |middle: Pt, r: f64, anchor: &dyn Fn() -> Anchor| {
+        let d = at.distance(middle);
+        // Of several around the pointer the smallest one, but a line right under it before what it encloses.
+        let on_line = (d - r).abs();
+        let cost = if on_line <= reach { on_line } else if d <= r { reach + r } else { return };
+        if best.as_ref().is_none_or(|b| cost < b.0) {
+            best = Some((cost, anchor()));
+        }
+    };
+    for f in &facts.board.footprints {
+        for (i, p) in f.pads.iter().enumerate() {
+            if let Some(d) = p.drill.filter(|d| !d.slot) {
+                take(p.position, f64::from(d.size.x) / 2.0, &|| pad_anchor(facts, f, i));
+            }
+        }
+    }
+    let (min, (w, h)) = (facts.bounds.min, facts.bounds.size());
+    let part = |v: i32, from: i32, long: i64| if long == 0 { 0.0 } else { f64::from(v - from) / long as f64 };
+    for (middle, r) in &facts.rounds {
+        take(*middle, *r, &|| {
+            let by_edge = Anchor::Edge([part(middle.x, min.x, w), part(middle.y, min.y, h)]);
+            let leads_back = by_edge.place(facts) == Some(*middle);
+            if leads_back { by_edge } else { Anchor::Spot([middle.x, middle.y].map(|v| f64::from(v) / 1e6)) }
+        });
+    }
+    best.map(|b| b.1)
+}
+
 /// The place of a pad in words that lead back to it.
 fn pad_anchor(facts: &Facts, f: &Footprint, i: usize) -> Anchor {
     let (p, name) = (&f.pads[i], f.reference().to_owned());

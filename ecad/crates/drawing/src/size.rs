@@ -72,6 +72,50 @@ pub fn draw(s: &mut Sheet, v: &View, how: How, what: &Measured, off: P2, says: &
     }
 }
 
+/// How a size between two places is meant, and how far away it stands, if its line goes through `through` on the paper:
+/// above or below them it is level, beside them upright, and else straight from one to the other.
+pub fn placing(a: P2, b: P2, through: P2) -> (How, f64) {
+    let is_in = |i: usize| through[i] >= a[i].min(b[i]) && through[i] <= a[i].max(b[i]);
+    let flat = |i: usize| (a[i] - b[i]).abs() < 1e-3;
+    let how = match (is_in(0), is_in(1)) {
+        _ if flat(1) => How::Level,
+        _ if flat(0) => How::Upright,
+        (true, false) => How::Level,
+        (false, true) => How::Upright,
+        _ => How::Straight,
+    };
+    (how, away(how, a, b, through))
+}
+
+/// How far away a size stands whose line goes through `through`.
+pub fn away(how: How, a: P2, b: P2, through: P2) -> f64 {
+    let [x, y] = through;
+    match how {
+        // Below both, or above both.
+        How::Level => {
+            let (low, high) = (a[1].min(b[1]), a[1].max(b[1]));
+            if y >= (low + high) / 2.0 { (y - high).max(0.0) } else { (y - low).min(-0.01) }
+        }
+        How::Upright => {
+            let (left, right) = (a[0].min(b[0]), a[0].max(b[0]));
+            if x <= (left + right) / 2.0 { (left - x).max(0.0) } else { (right - x).min(-0.01) }
+        }
+        _ => {
+            let n = across(a, b);
+            (x - a[0]) * n[0] + (y - a[1]) * n[1]
+        }
+    }
+}
+
+/// Where the line of a straight size goes when it stands further away.
+fn across(a: P2, b: P2) -> P2 {
+    let mut d = unit([b[0] - a[0], b[1] - a[1]]);
+    if d[0] < -1e-6 || (d[0].abs() <= 1e-6 && d[1] < 0.0) {
+        d = d.map(|c| -c);
+    }
+    [-d[1], d[0]]
+}
+
 /// The line is below what lies beside each other, and to the left of what is one above the other, or on the
 /// other side with an `off` below zero.
 fn between(s: &mut Sheet, how: How, a: P2, b: P2, off: f64, text: &str) -> P2 {
@@ -86,11 +130,7 @@ fn between(s: &mut Sheet, how: How, a: P2, b: P2, off: f64, text: &str) -> P2 {
             ([x, a[1]], [x, b[1]], [-1.0, 0.0])
         }
         _ => {
-            let mut d = unit([b[0] - a[0], b[1] - a[1]]);
-            if d[0] < -1e-6 || (d[0].abs() <= 1e-6 && d[1] < 0.0) {
-                d = d.map(|c| -c);
-            }
-            let n = [-d[1], d[0]];
+            let n = across(a, b);
             let at = |p: P2| [p[0] + n[0] * off, p[1] + n[1] * off];
             (at(a), at(b), n)
         }
@@ -198,6 +238,18 @@ fn unit(d: P2) -> P2 {
 mod tests {
     use super::*;
     use ecad_geom::pt;
+
+    #[test]
+    fn stands_where_one_points() {
+        let (a, b) = ([0.0, 0.0], [10.0, 5.0]);
+        assert_eq!(placing(a, b, [5.0, 12.0]), (How::Level, 7.0));
+        assert_eq!(placing(a, b, [5.0, -4.0]), (How::Level, -4.0));
+        assert_eq!(placing(a, b, [-3.0, 2.0]), (How::Upright, 3.0));
+        assert_eq!(placing(a, b, [14.0, 2.0]), (How::Upright, -4.0));
+        assert_eq!(placing(a, b, [-1.0, 7.0]).0, How::Straight);
+        // On one line there is only one way.
+        assert_eq!(placing(a, [10.0, 0.0], [20.0, 3.0]), (How::Level, 3.0));
+    }
 
     #[test]
     fn measures_in_every_way() {

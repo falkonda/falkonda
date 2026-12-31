@@ -1,6 +1,6 @@
 //! Everything that can be changed on the drawings. The window and the command both do it with these.
 
-use crate::changes::{Added, Changes, Own, SheetChange, Thing};
+use crate::changes::{Added, Changes, How, Own, SheetChange, Thing};
 use crate::sheet::{Area, P2, Scale, Sort, paper_of, room};
 use crate::{Drawing, Piece};
 
@@ -168,6 +168,23 @@ pub fn drop_sheet(changes: &mut Changes, key: &str) {
 pub fn bring_sheet_back(changes: &mut Changes, key: &str) {
     changes.sheet_mut(key).left_out = false;
     tidy(changes);
+}
+
+/// Something that is there by itself is again as it would be.
+pub fn usual_again(changes: &mut Changes, on: &Drawing, id: &str) {
+    if let Some(sheet) = changes.sheets.iter_mut().find(|s| s.key == on.key) {
+        sheet.items.remove(id);
+    }
+    tidy(changes);
+}
+
+/// How a size between two places is measured.
+pub fn set_how(changes: &mut Changes, on: &Drawing, id: &str, to: How) {
+    if let Some(Added { what: Thing::Size { how, .. }, .. }) = added(hold(changes, on), id)
+        && how.places() == to.places()
+    {
+        *how = to;
+    }
 }
 
 /// The sheet is as if nobody had touched it.

@@ -1,5 +1,6 @@
 //! Draws what a person put on a sheet.
 
+use crate::Drawing;
 use crate::anchor::Anchor;
 use crate::changes::{Added, How, Thing};
 use crate::facts::{self, of};
@@ -272,8 +273,28 @@ pub fn from_corner(facts: &Facts, at: ecad_geom::Pt) -> P2 {
     [of(at.x) - of(facts.bounds.min.x), of(facts.bounds.max.y) - of(at.y)]
 }
 
+/// A view with the scale that suits it, and where on the sheet there is room for it. A part of the board, which `area`
+/// is, is marked on the first view, or on `marked`.
+pub fn new_view(facts: &Facts, on: &Drawing, of: &str, area: Option<[f64; 4]>, scale: Option<Scale>, marked: Option<&str>) -> Result<(Thing, P2), String> {
+    let shows = Shows::parse(facts.board, of).ok_or(format!("a view can show board, front, back, side, \"right side\" or a layer, not {of}"))?;
+    let area = area.filter(|_| shows.is_flat());
+    let scale = scale.unwrap_or_else(|| usual_scale(facts, shows, area, on.size));
+    let [w, h] = plate::size(shown(facts, shows, area)).map(|v| v * scale.factor());
+    let first = || on.pieces.iter().find(|p| p.view.is_some()).map(|p| &*p.id);
+    let marked = area.and(marked.or_else(first)).map(str::to_owned);
+    let at = crate::edit::free_place(on, [w, h + 12.0]);
+    Ok((Thing::View { of: of.to_owned(), scale: Some(scale), title: None, area, marked }, at))
+}
+
+/// A table, and where on the sheet there is room for it.
+pub fn new_table(facts: &Facts, on: &Drawing, of: &str) -> Result<(Thing, P2), String> {
+    let size = table_size(facts, of)?;
+    let [x, y] = crate::edit::free_place(on, size);
+    Ok((Thing::Table { of: of.to_owned(), title: None }, [x - size[0] / 2.0, y - size[1] / 2.0]))
+}
+
 /// The room that a table takes.
-pub fn table_size(facts: &Facts, of: &str) -> Result<P2, String> {
+fn table_size(facts: &Facts, of: &str) -> Result<P2, String> {
     let all = tables(facts, of)?;
     let sizes = || all.iter().map(Table::size);
     Ok([sizes().map(|s| s[0] + 4.0).sum::<f64>() - 4.0, sizes().map(|s| s[1]).fold(0.0, f64::max)])
