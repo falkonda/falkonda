@@ -299,6 +299,8 @@ fn pads_are_where_kicad_has_them() {
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
+                // KiCad has a free shape as the first pad of the small ones, and its middle counts here.
+                "Connector_Molex" if name.contains("Nano-Fit") => 0.29,
                 // The copper around the pins is ours: KiCad has it 6 mm long at some.
                 "Converter_DCDC" => 3.51,
                 "Connector_Samtec_HLE_THT" => 0.151,
@@ -336,6 +338,8 @@ fn pads_are_where_kicad_has_them() {
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
                 "Package_DIP" if name.contains("SideBrazed") => 0.151,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
+                // Molex wants 1.6 mm, up to 0.05 more, for the pegs of those that lie. KiCad has 1.7.
+                "Connector_Molex" if name.contains("Nano-Fit_105313") => 0.101,
                 // Omron wants 1 mm, KiCad has 0.7 mm. Panasonic and Fujitsu want 1.3 mm.
                 "Battery" => 0.051,
                 // The makers of USB-B say 2.3 mm, KiCad 2.33 at one. Ours has the same copper all around.
