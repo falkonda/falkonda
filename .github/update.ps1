@@ -49,7 +49,7 @@ Picture "1-ready"
 # docs/release-notes.md; `pretend` of ecad-renew shows it on Linux before a release.
 Click 1525 22
 Picture "2-what-is-new"
-Click 1689 442
+Click 1689 502
 Wait-For "$old ended" { (Test-Path "$folder\before\version") -and (Made) -and (Made) -ne $before }
 Wait-For "$new opened the board again" { Get-CimInstance Win32_Process -Filter "Name = 'Falkonda.exe'" | Where-Object { $_.CommandLine -like "*blinker.kicad_pcb*" } }
 Start-Sleep 75
