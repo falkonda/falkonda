@@ -1363,7 +1363,7 @@ pub fn grips(a: &App) -> Vec<Grip> {
     if w.sketch.is_some() || w.flight.is_some() { return vec![]; }
     let val = |id: u32, k: &'static str| { let n = crate::num::doc(id, Key::new(k)); a.info(&n).map(|i| (n, i.value)) };
     if let Some(t) = &w.tool {
-        if t.id == "section" && w.cut.open { return vec![grip(N::Own("cut"), w.cut_frame().1, w.cut.dir(), 1.0, None)]; }
+        if t.id == "section" && w.cut.open && !w.bounds().is_empty() { return vec![grip(N::Own("cut"), w.cut_frame().1, w.cut.dir(), 1.0, None)]; }
         let Some(id) = t.step else { return vec![] };
         let Some(s) = w.part.step(id) else { return vec![] };
         let one = |g: Option<Grip>| g.into_iter().collect::<Vec<_>>();

@@ -96,7 +96,7 @@ fn many_of_one_are_counted_once() {
 fn pulled_apart_and_together_again() {
     let (mut d, _) = Desk::pin_and_plate("asm-apart");
     let was = d.a().doc.mech.to_text();
-    d.go("click Pull apart; wait 1500");
+    d.go("click Exploded view; wait 1500");
     assert!(d.a().apart > 0.0 && d.says("Together"));
     // they stand free of each other now, and the pin went out the short way
     let box_of = |d: &Desk, n: &str| { let c = d.comp(n); let i = d.a().pieces.iter().position(|p| p.comp == c).unwrap(); d.app().work().unwrap().scene.items[i].bounds() };
@@ -214,7 +214,7 @@ fn a_part_with_many_bodies_becomes_an_assembly() {
     let g = d.a().doc.mech.components().iter().find(|c| c.name.ends_with("(4)")).unwrap_or_else(|| panic!("no group among {:?}", d.comps())).id;
     assert!(d.a().folded.contains(&g.number()) && d.a().doc.mech.held(Some(g)).count() == 4);
     // although all stand on the ground they can be pulled apart, and the four go together
-    d.go("click Pull apart; wait 1500");
+    d.go("click Exploded view; wait 1500");
     let ways = &d.a().ways;
     let far: Vec<Vec3> = d.a().pieces.iter().zip(ways).filter(|(p, _)| d.a().unit(p.comp) == g).map(|(_, w)| *w).collect();
     assert!(far.iter().all(|w| *w == far[0]) && ways.iter().any(|w| w.norm() > 1.0), "{ways:?}");

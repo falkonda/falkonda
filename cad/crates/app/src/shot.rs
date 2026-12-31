@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 pub struct Pocket(Option<String>);
 impl Clipboard for Pocket { fn get(&mut self) -> Option<String> { self.0.clone() } fn set(&mut self, t: String) { self.0 = Some(t); } }
 
-pub struct Script { pub f: Front, draw: Option<Draw>, pub size: Size, scale: f64, power: Power }
+pub struct Script { pub f: Front, /** Lines of a table about what runs, if somebody wants them. */ pub table: Option<Vec<String>>, draw: Option<Draw>, pub size: Size, scale: f64, power: Power }
 
 /// "Ctrl Shift Z" as a key and what is held down with it.
 pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
@@ -26,8 +26,10 @@ pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
     Some((k, m, if m.ctrl { String::new() } else { t }))
 }
 
+/// So often a script looks at a product that runs, in its seconds.
+const LOOK: f64 = 0.01;
 impl Script {
-    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
+    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, table: None, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
 
     /// Waits until everything that was begun is finished, and lets all movements run to their end.
     pub fn rest(&mut self) -> Result<(), String> {
@@ -133,6 +135,10 @@ impl Script {
             "printer" => { self.rest()?; let id = w.join(" "); let p = app_print::PRINTERS.iter().find(|p| p.id == id).ok_or_else(|| format!("no printer {id}. There are: {}", app_print::PRINTERS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.printer = p.id.into()); }
             "filament" => { self.rest()?; let id = w.join(" "); let p = app_print::FILAMENTS.iter().find(|p| p.id == id).ok_or_else(|| format!("no filament {id}. There are: {}", app_print::FILAMENTS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.filament = p.id.into()); }
             "printed" => { self.rest()?; println!("{}", crate::print::report(&self.f.app)?); }
+            // the product runs: "run 2.5" for so many seconds of its own time, "press SW1", "ran" tells how it is
+            "run" => { self.rest()?; self.run_on(w.first().map_or(Ok(1.0), |x| x.parse()).map_err(|_| "run wants seconds")?)?; }
+            "press" => { let id = w.join(" "); if !self.f.app.asm().is_some_and(crate::asm::Asm::runs) { self.run_on(0.0)?; } self.f.app.run_tell(app_board::runner::Order::Tap(id)); }
+            "ran" => println!("{}", self.f.app.run_told().ok_or("nothing runs")?),
             "stands" => { self.rest()?; println!("{}", crate::trial::report(self.f.app.work().ok_or("no part is open")?)); }
             "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
             "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
@@ -152,6 +158,28 @@ impl Script {
         }
         if again { self.f.resize(self.size, self.scale); self.f.app.dirty = true; self.rest()?; }
         Ok(())
+    }
+    /// Lets the product go on for so many seconds of its own time, and starts it if it stands.
+    pub fn run_on(&mut self, seconds: f64) -> Result<(), String> {
+        if !self.f.app.asm().is_some_and(crate::asm::Asm::runs) {
+            if self.f.app.asm().is_none_or(|a| a.run.is_none()) { self.f.app.open_run(); self.rest()?; }
+            self.f.app.run_start();
+        }
+        // not by the clock on the wall: the same script gives the same every time
+        self.f.app.run_tell(app_board::runner::Order::Pause(true));
+        let from = Instant::now();
+        let (mut till, mut next) = (None, 0.0);
+        loop {
+            let Some((t, seen)) = self.f.app.run_time() else { return Err(self.f.app.run_why()) };
+            let end = *till.get_or_insert(if seen { t } else { 0.0 } + seconds);
+            if seen && t >= end - 1e-9 { return Ok(()); }
+            if seen && t >= next - 1e-9 { next = (t + LOOK).min(end); self.f.app.run_tell(app_board::runner::Order::Step(next - t)); }
+            if from.elapsed() > Duration::from_secs(600) { return Err(format!("it takes too long: {t:.2} s in ten minutes")); }
+            if let Some(o) = self.f.app.worker.wait(4) { self.f.app.got(o); }
+            self.f.ahead += 4.0;
+            let _ = self.f.tick();
+            if let Some(t) = &mut self.table && let Some((head, l)) = self.f.app.run_row() { if t.is_empty() { t.push(head); } if t.last() != Some(&l) { t.push(l); } }
+        }
     }
     pub fn shot(&mut self, to: &std::path::Path) -> Result<(), String> {
         let size = self.size;

@@ -47,7 +47,7 @@ fn from_one_end_to_the_other() {
     assert_eq!(d.vary(), ("3".into(), "8".into(), some(&[("75", "2")]), false));
     d.loses(AREA * 60.0 * sum(|x| line(x).powi(2)));
     d.go("key Enter");
-    assert_eq!(d.steps(), ["Block", "Round"]);
+    assert_eq!(d.steps(), ["Box", "Round"]);
     // the next one starts as an ordinary round again
     d.hit(0.0, 20.0, 20.0).go("key F");
     assert!(matches!(d.app().work().unwrap().part.steps.last().map(|s| &s.does), Some(Does::Round(Round { vary: None, .. }))));

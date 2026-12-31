@@ -3,7 +3,7 @@
 use super::draw::{Habits, evenly, fine, leave};
 use super::flat::{Flat, ahead, curve, is_dot, is_line, near_on};
 use super::hand::{Look4, hit};
-use super::rules::{self, Rule, low};
+use super::rules::{self, Rule};
 use super::sizes::{self, is_angle, is_size, words};
 use super::{Thing, Tone};
 use crate::app::App;
@@ -559,7 +559,7 @@ impl Changer {
                 if let Some(w) = w && if r == Rule::Alike { n == 3 || n == 2 && !w.hint.is_empty() } else { n >= need } {
                     if a.ask_for(w.name, &w.cons, f.mm(p)) && let Some(s) = a.session_mut() { s.sel.clear(); s.at = None; }
                 } else if n >= need {
-                    a.tell(&match r { Rule::Tangent => "Tangent needs a circle or an arc".to_string(), Rule::Bend => "Equal curvature needs two curves that meet at an end, and one of them a free curve".to_string(), r => format!("These two cannot be {}", low(r.name())) }, None);
+                    a.tell(&match r { Rule::Tangent => "Tangent needs a circle or an arc".to_string(), Rule::Bend => "Equal curvature needs two curves that meet at an end, and one of them a free curve".to_string(), r => format!("{} does not fit these two", r.name()) }, None);
                     if let Some(s) = a.session_mut() { s.sel.drain(..n - 1); }
                 }
             }
@@ -621,7 +621,7 @@ impl Changer {
             Job::Offset(_) => &[("Click", "A copy of the whole outline"), ("Pull", "Set the distance by hand"), ("0–9", "Type the distance"), ("Enter", "Keep it")],
             Job::Mirror(_) => &[("Click", "What to mirror, then the line"), ("Enter", "That is all, now the line")],
             Job::Size(_) => &[("Click", "A line, a circle or an arc"), ("Two", "Distance or angle between them"), ("0–9", "Type the size"), ("Enter", "Keep it")],
-            Job::Edges(_) => &[("Click", "Project this"), ("X", "As helper lines"), ("Esc", "Put it down")],
+            Job::Edges(_) => &[("Click", "Project this"), ("X", "As construction lines"), ("Esc", "Put it down")],
             Job::Bring(_) => &[("Pull", "Moves the drawing. Its ends snap to points"), ("Enter", "Put it in"), ("Esc", "Leave it out")],
             Job::Write(_) => &[("Click", "On an empty place it stands on a point"), ("Line", "On a line or a curve it goes along"), ("Circle", "Outside or inside, where you point")],
             Job::Repeat(_) => &[("Click", "Picks it, or lets go of it"), ("Enter", "Repeats it")],
@@ -633,7 +633,7 @@ impl Changer {
     pub fn about(&self) -> &'static str {
         match self.job {
             Job::Round(ref r) => if r.flat { "Corners you click one after the other keep the same size." } else { "Corners you click one after the other keep the same radius." }, Job::Reach(_) => "The new end stays on the line it runs into. Where two lines cross, the sides you drag from and to stay.", Job::Halve(_) => "Both parts stay in one line, and a size of the whole line stays one.", Job::Offset(_) => "One number keeps the whole copy at this distance.", Job::Mirror(_) => "The copy follows the original when it changes.",
-            Job::Size(_) => "Where you point decides if two points get a width, a height or the straight distance.", Job::Repeat(_) => "The copies follow the original and stay changeable.", Job::Move(_) => "What holds it together goes along: its rules, its sizes and its texts.", Job::Edges(_) => "They follow when the part or the other sketch changes.",
+            Job::Size(_) => "Where you point decides if two points get a width, a height or the straight distance.", Job::Repeat(_) => "The copies follow the original and stay changeable.", Job::Move(_) => "What holds it together goes along: its constraints, its dimensions and its texts.", Job::Edges(_) => "They follow when the part or the other sketch changes.",
             Job::Ask(Rule::Together) => "Two points become one.", Job::Ask(Rule::On) => "A point stays on a line or a circle.", Job::Ask(Rule::Middle) => "A point stays in the middle of a line.", _ => "",
         }
     }

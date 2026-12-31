@@ -13,14 +13,14 @@ The part jumps into its place. Falkonda looks at both places and picks the joint
 
 | Kind | |
 | --- | --- |
-| **Fixed** | nothing moves, as with screws or glue |
-| **Turns** | a hinge or a wheel |
-| **Slides** | a drawer |
-| **Turns and slides** | a rod in a hole |
-| **Lies flat** | slides and turns on a face |
+| **Rigid** | nothing moves, as with screws or glue |
+| **Revolute** | a hinge or a wheel |
+| **Slider** | a drawer |
+| **Cylindrical** | a rod in a hole |
+| **Planar** | slides and turns on a face |
 | **Ball** | turns every way about a point |
 | **Screw** | turning drives it along |
-| **Pin in a slot** | a pin in a long hole |
+| **Pin slot** | a pin in a long hole |
 
 Is it the wrong way round? **Turn over**, or **Quarter** for a quarter turn. **Distance** leaves a gap between the two places.
 
@@ -80,12 +80,27 @@ Look at **Checks** at the right, with nothing picked.
 - **Group** puts what is picked together. A group can be moved, hidden and folded away as one thing.
 - An assembly can be put into another assembly.
 - Change a part once, and it changes everywhere it is used. Double-click a part to open it.
-- **Pull apart** shows how everything goes together.
+- **Exploded view** shows how everything goes together.
 - **Parts list** counts equal parts and gives material and mass. **Save as a table** writes it for a spreadsheet.
 
 ## Boards and cases
 
 **Insert**, **A circuit board** puts a KiCad board in with all its parts. If a [case](case.md) made around that board is there too, the board goes to its place in it by itself. When the board changes, the assembly follows.
+
+## Simulate the whole product
+
+With a circuit board and a joint that moves, **Simulate** stands in the bar. It switches the board on, runs the real program on its processor, and lets the motors on it move the joints. The joints press the switches of the board, turn its knobs, and their weight pulls at the motors.
+
+1. Click **Simulate**. A single motor and a single joint find each other by themselves. Otherwise say at the right which motor moves which joint, and how far for one turn.
+2. Choose the program of the processor. A program with the name of the board beside it is found by itself.
+3. Say what the board feels: which joint presses which switch, and where.
+4. Click **Run** at the right, or press `Space`. Press the buttons of the board at the right, or drag a part to hold it back by hand.
+
+You see speed and current of each motor, what the program says, and whether a motor is stuck. `Space` pauses, `Esc` stops, and every joint goes back to where it was.
+
+Parts don't push each other here: only joints, weight and your hand act on them. Ends of joints do stop them.
+
+Without a window: `cad-app run product.cad press SW1 wait 3 --table run.csv --shot end.png`.
 
 ## Colours and surfaces
 

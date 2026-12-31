@@ -222,7 +222,8 @@ impl App {
     pub fn joint_kind(&mut self, id: JointId, kind: Kind) {
         self.asm_glide(|d| {
             let Some(j) = d.mech.joint(id).cloned() else { return Err("This joint is not there any more".into()) };
-            let own = [Kind::Rigid, Kind::Turning, Kind::Sliding, Kind::Cylinder, Kind::Flat, Kind::Ball, Kind::Screw { pitch: 1.0 }, Kind::Slot].iter().any(|k| j.name.strip_prefix(kind_name(k)).is_some_and(|r| r.trim().parse::<u32>().is_ok() || r.is_empty()));
+            // the last ones are what joints were called up to 0.7.0
+            let own = [Kind::Rigid, Kind::Turning, Kind::Sliding, Kind::Cylinder, Kind::Flat, Kind::Ball, Kind::Screw { pitch: 1.0 }, Kind::Slot].iter().map(kind_name).chain(["Fixed", "Turns", "Slides", "Turns and slides", "Lies flat", "Pin in a slot"]).any(|k| j.name.strip_prefix(k).is_some_and(|r| r.trim().parse::<u32>().is_ok() || r.is_empty()));
             let name = if own { d.free_joint(kind_name(&kind)) } else { j.name.clone() };
             d.mech.edit(id, |j| { j.kind = kind; j.name = name; }).map_err(|e| e.why)?;
             holds(d)

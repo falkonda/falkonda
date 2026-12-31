@@ -41,11 +41,11 @@ When something new does not fit, the paper becomes larger by itself, and Falkond
 | **View** | the part from another side, or in 3D |
 | **Section** | click a hole, and the part is cut open there |
 | **Detail** | click a small place to show it larger |
-| **Size** | click one line, or two for the distance between them |
+| **Dimension** | click one line, or two for the distance between them |
 | **Tolerance** | position, flatness and the like |
 | **Surface** | how smooth a face has to be |
 | **Note** | words, with a line to the part or free on the paper |
-| **Missing sizes** | adds every size that is still missing |
+| **Auto dimension** | adds every dimension that is still missing |
 
 ## How exact
 

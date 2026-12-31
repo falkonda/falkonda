@@ -5,9 +5,9 @@ with every bend line in its place.
 
 ## A box in one minute
 
-1. Click **All tools** at the top, then **Sheet**. Type how thick it is, then how wide and how long. Press `Enter`.
+1. Click **All tools** at the top, then **Base flange**. Type how thick it is, then how wide and how long. Press `Enter`.
 2. Click **Flange**, then **All sides**. Type how high the sides are and press `Enter`. The corners come out right by themselves.
-3. Click **Unfold**. The sheet lies down flat.
+3. Click **Flat pattern**. The sheet lies down flat.
 4. Press **Save for the laser**. The file (DXF) goes to the shop as it is.
 
 ![The flat sheet with its bends](images/sheet-metal.png)
@@ -16,11 +16,11 @@ with every bend line in its place.
 
 | | What it does |
 | --- | --- |
-| **Sheet** | the first sheet: a **Rectangle**, a **Sketch**, or a **Bent line** |
+| **Base flange** | the first sheet: a **Rectangle**, a **Sketch**, or a **Bent line** |
 | **Flange** | folds a side up from an edge |
 | **Hem** | folds an edge over, so that it is stiff and cuts nobody |
 | **Bend** | bends a sheet along a line you drew on it, or gives it a **Step** |
-| **Unfold** | shows the flat sheet |
+| **Flat pattern** | shows the flat sheet |
 
 - **Bent line** is the quickest way to a bracket: draw it from the side as an open line. Every corner becomes a bend.
 - **Sizes:** all are outside sizes, as on a workshop drawing.
@@ -53,7 +53,7 @@ Every press and every metal stretches a little differently. For tight fits:
 
 1. Cut a strip of the same sheet and measure its length.
 2. Bend it once by 90° and measure both sides from the outside.
-3. In **Unfold**, press **Find it with a test strip**, type the three lengths and press **Use it**.
+3. In **Flat pattern**, press **Find it with a test strip**, type the three lengths and press **Use it**.
 
 ## Good to know
 

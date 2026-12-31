@@ -8,7 +8,7 @@ Whatever you do, `Ctrl Z` takes it back, and everything is saved by itself.
 
 1. On the first page click **New project**, type a name such as "Wall plate" and press `Enter`. The page is the one behind the logo at
    the top left.
-2. On the right click **A block**.
+2. On the right click **A box**.
 3. Type `5`, press `Tab`, type `80`, press `Tab`, type `40`. That is its height, width and length in millimetres.
 4. Click **OK**, or press `Enter`.
 
@@ -43,7 +43,7 @@ wall is.
 
 ## Change your mind
 
-On the left stands each step you took. Click **Block** and type another height, or double-click it to change everything about it. The
+On the left stands each step you took. Click **Box** and type another height, or double-click it to change everything about it. The
 round edges and the holes follow. The small handle under the steps goes back in time: drag it up to see how the part began.
 
 ## Print it

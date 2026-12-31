@@ -144,6 +144,7 @@ dependencies = [
  "app-paper",
  "app-picture",
  "app-print",
+ "app-run",
  "app-sketch",
  "app-stage",
  "app-trial",
@@ -160,6 +161,7 @@ dependencies = [
  "smithay-clipboard",
  "wgpu",
  "winit",
+ "xkbcommon-dl",
  "zbus",
 ]
 
@@ -168,13 +170,17 @@ name = "app-board"
 version = "0.0.1"
 dependencies = [
  "app-doc",
+ "app-run",
  "app-stage",
+ "ecad-bench",
  "ecad-board",
  "ecad-compute",
  "ecad-geom",
+ "ecad-intent",
  "ecad-isolation",
  "ecad-library",
  "ecad-roles",
+ "ecad-rules",
  "ecad-space",
  "kern-math 0.4.0",
 ]
@@ -292,6 +298,13 @@ version = "0.0.1"
 dependencies = [
  "rayon",
  "spade",
+]
+
+[[package]]
+name = "app-run"
+version = "0.0.1"
+dependencies = [
+ "app-joint",
 ]
 
 [[package]]
@@ -3990,12 +4003,12 @@ source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=20372ec46f35f3b4aea84e608c87d4e86800d7f9#20372ec46f35f3b4aea84e608c87d4e86800d7f9"
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=20372ec46f35f3b4aea84e608c87d4e86800d7f9#20372ec46f35f3b4aea84e608c87d4e86800d7f9"
 dependencies = [
  "kern-math 0.4.0",
  "kern-script 0.4.0",
@@ -4032,7 +4045,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=20372ec46f35f3b4aea84e608c87d4e86800d7f9#20372ec46f35f3b4aea84e608c87d4e86800d7f9"
 dependencies = [
  "kern-math 0.4.0",
  "rayon",

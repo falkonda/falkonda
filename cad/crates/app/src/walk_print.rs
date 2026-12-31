@@ -5,7 +5,7 @@ use app_print::Kind;
 
 impl Desk {
     /// A block of 60 by 40 by 20, ready to be printed.
-    fn printing(name: &str) -> Self { let mut d = Self::empty(name); d.go("click A block; key Enter; wait 300; click Print it; wait 500"); assert!(d.app().prints().is_some(), "{}", d.told()); d }
+    fn printing(name: &str) -> Self { let mut d = Self::empty(name); d.go("click A box; key Enter; wait 300; click Print it; wait 500"); assert!(d.app().prints().is_some(), "{}", d.told()); d }
     fn page(&self) -> &Page { self.app().prints().expect("the page is open") }
     fn secs(&self) -> f64 { self.page().done.as_ref().unwrap().print.time }
 }

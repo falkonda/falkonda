@@ -88,7 +88,7 @@ the wire of a spring are often given like that. It switches on by itself when yo
 
 ## Ready shapes
 
-**Block**, **Cylinder**, **Cone**, **Ball** and **Ring** need no sketch. **Case** makes [a case around a circuit board](case.md).
+**Box**, **Cylinder**, **Cone**, **Sphere** and **Torus** need no sketch. **Case** makes [a case around a circuit board](case.md).
 
 **Standard part** puts a screw, nut, bearing or profile in, in the sizes of the shop. Click a flat face and it stands there. Click a hole and it takes its middle and its size. More about them: [Screws, bearings and profiles](assemblies.md#screws-bearings-and-profiles).
 
@@ -105,7 +105,7 @@ A thread is only drawn at first, which is all a machine shop needs. For a 3D pri
 
 ## Sheet metal
 
-**Sheet**, **Flange**, **Hem**, **Bend** and **Unfold** make parts that are cut flat and then bent: [Sheet metal](sheet-metal.md).
+**Base flange**, **Flange**, **Hem**, **Bend** and **Flat pattern** make parts that are cut flat and then bent: [Sheet metal](sheet-metal.md).
 
 ## Print it
 
@@ -135,10 +135,10 @@ then give it a thickness.
 | --- | --- | --- |
 | **Surface** | | copies faces of a body, also at a distance, or fills a closed shape of a sketch |
 | **Thicken** | | gives a surface a thickness, so that it becomes solid |
-| **Sew** | | joins surfaces that meet at their edges; what is closed all round becomes solid |
+| **Stitch** | | joins surfaces that meet at their edges; what is closed all round becomes solid |
 | **Extend** | | lets a surface go on beyond its open edges, or ends it earlier |
 | **Patch** | | closes an opening with a surface, flat or curved as its edges ask for |
-| **Strip** | | straight strips along edges: flanges, parting faces, walls that lean |
+| **Ruled surface** | | straight strips along edges: flanges, parting faces, walls that lean |
 
 1. **Extrude**, **Revolve**, **Sweep** and **Loft** have **Surface** beside **Solid** on their card. Their lines need not be closed then: a loft
    runs through free lines, a sweep carries one line along another.
@@ -151,12 +151,12 @@ then give it a thickness.
 5. **Patch** takes the whole opening with one click on its edge, or every opening with a click on the surface. **Tight** spans it like a skin of
    soap, **Smooth** runs on from the faces around it without a kink, and "Bulge" makes that higher or lower. It is sewn in at once: when the
    last opening is closed, the body is solid. Edges of a solid work too, for example those of a bore.
-6. **Strip** puts a flange on edges. Click an edge, a face for all edges around it, or a surface for all of its open edges. It goes by
+6. **Ruled surface** puts a flange on edges. Click an edge, a face for all edges around it, or a surface for all of its open edges. It goes by
    **The face** beside the edge: at 0° it goes on like that face, at 90° it stands upright on it, and **Take the other face** counts from the
    other one. Or it goes along **A direction**, such as the way a mould opens, and "Angle" makes it lean outward from there. Corners are
    closed by themselves. On the open edges of a surface it is sewn on at once. If it would run into itself, it says which length works.
 
-**Sew** closes gaps up to its largest gap. A cut goes through surfaces as well. A STEP file keeps them; prints, SolidWorks and Fusion files
+**Stitch** closes gaps up to its largest gap. A cut goes through surfaces as well. A STEP file keeps them; prints, SolidWorks and Fusion files
 leave them out, and say so.
 
 ## Copies and bodies
@@ -168,17 +168,17 @@ leave them out, and say so.
 | **Combine** | | joins bodies, cuts one with another, or keeps the overlap |
 | **Split** | | cuts a body in two with a plane, a face or a surface |
 | **Move** | `M` | shifts or turns a body, makes it larger or smaller, also by another size along X, Y and Z, or leaves a copy |
-| **Pull** | `Q` | drags a face; the step that made it changes with it |
+| **Press pull** | `Q` | drags a face; the step that made it changes with it |
 | **Offset face** | | moves faces out or in by a distance, also on a part from another program |
 | **Delete face** | | takes faces away, and those around them grow until the gap is closed |
 | **Replace face** | | a plane or another face takes the place of a face |
 | **Split face** | | divides faces with lines, a plane or a surface; the shape stays as it is |
 | **Plane** | | a flat place to draw on, anywhere |
-| **Base picture** | | a photo or a scan in its true size, to [draw over or to trace](sketches.md) |
+| **Canvas** | | a photo or a scan in its true size, to [draw over or to trace](sketches.md) |
 
 **Offset face** moves the faces that you click along their own direction, by a number or by the arrow; below zero they go inwards. The faces around grow
 or shrink until they meet them, and rounds beside them keep their radius. On the wall of a hole it makes the hole narrower, or wider below zero. If it goes too far, the card offers
-the largest distance that works. **Pull** changes the step behind a face instead, and offers **Offset face** where there is none.
+the largest distance that works. **Press pull** changes the step behind a face instead, and offers **Offset face** where there is none.
 
 **Delete face** takes holes, rounds and bosses off a part, also off one that came from another program, where `Del` on a face does the same.
 A hole or a boss goes only as a whole: if some of its faces are missing, the card offers to take all of them.

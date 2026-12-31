@@ -107,6 +107,7 @@ impl App {
     /// Writes next to the window. A new project gets its place in the program's own folder first.
     pub fn save_soon(&mut self) {
         self.file.at = None;
+        if self.only_looks { return; }
         let p = self.project();
         let path = match &self.file.path { Some(p) => p.clone(), None => {
             let dir = self.homes.projects();
@@ -121,13 +122,13 @@ impl App {
         self.file.busy = true;
         self.worker.save(move || {
             let r = write(&path, &p, old);
-            move |a: &mut App| { a.file.busy = false; if let Ok(ms) = r && a.file.path.as_ref() == Some(&path) { a.file.took = ms; } let was = std::mem::replace(&mut a.file.failed, r.err()); if let Some(e) = a.file.failed.clone() && was.is_none() { a.tell(&format!("It could not be saved: {e}"), Some(("Save it elsewhere", act(|a| a.save_as())))); a.file.touch(a.clock + 8000.0); } if a.here.is_none() { a.look_at_shelf(); } }
+            move |a: &mut App| { a.file.busy = false; if let Ok(ms) = r && a.file.path.as_ref() == Some(&path) { a.file.took = ms; } let was = std::mem::replace(&mut a.file.failed, r.err()); if let Some(e) = a.file.failed.clone() && was.is_none() { a.tell(&format!("It could not be saved: {e}"), Some(("Save as", act(|a| a.save_as())))); a.file.touch(a.clock + 8000.0); } if a.here.is_none() { a.look_at_shelf(); } }
         });
     }
     /// A tool whose card is still open has made something that can stay. Whoever saves or closes the window means what they see.
     fn tool_kept(&self) -> bool { self.work().is_some_and(|w| w.holds()) && self.tool_ready() }
     /// Ctrl S: at once.
-    pub fn save_now(&mut self) { if self.works.is_empty() { return; } if self.tool_kept() { self.leave_tool(true); } self.save_soon(); if let Some(p) = &self.file.path { let s = format!("Saved in {}", short(p)); self.tell(&s, Some(("Save it elsewhere", act(|a| a.save_as())))); } }
+    pub fn save_now(&mut self) { if self.works.is_empty() { return; } if self.tool_kept() { self.leave_tool(true); } self.save_soon(); if let Some(p) = &self.file.path { let s = format!("Saved in {}", short(p)); self.tell(&s, Some(("Save as", act(|a| a.save_as())))); } }
     /// Waits until everything is on the disk, before the window closes.
     pub fn save_all(&mut self) {
         if self.work().is_some_and(|w| w.holds()) { let kept = self.tool_kept(); self.leave_tool(kept); }
@@ -138,7 +139,7 @@ impl App {
         self.drain();
         self.set.keep(&self.homes).ok();
     }
-    fn remember(&mut self, p: &Path) { self.set.opened(&p.to_string_lossy()); self.keep_settings(); }
+    fn remember(&mut self, p: &Path) { if self.only_looks { return; } self.set.opened(&p.to_string_lossy()); self.keep_settings(); }
     /// Writes the settings down, beside the window: a disk that is busy with something large can take seconds even for these. Whatever
     /// hangs on them is made anew where they are changed.
     pub fn keep_settings(&mut self) {
@@ -358,7 +359,7 @@ impl App {
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {
-            self.sheet = Some(Sheet::Ask(Ask { title: "The last changes are not saved".into(), text: format!("The disk says: {e}."), ways: vec![("Close anyway".into(), Look::Plain, act(|a| a.closes())), ("Save it elsewhere".into(), Look::Main, act(|a| { a.sheet = None; a.save_as(); }))] }));
+            self.sheet = Some(Sheet::Ask(Ask { title: "The last changes are not saved".into(), text: format!("The disk says: {e}."), ways: vec![("Close anyway".into(), Look::Plain, act(|a| a.closes())), ("Save as".into(), Look::Main, act(|a| { a.sheet = None; a.save_as(); }))] }));
         } else { self.closes(); }
     }
 }

@@ -50,7 +50,7 @@ another key.
 | `F`, `T` | round, trim |
 | `O`, `P` | offset, edges of the part |
 | `D` | size |
-| `X` | helper line |
+| `X` | construction line |
 | `Alt` | place it freely |
 
 Circuit boards have [keys of their own](https://github.com/falkonda/falkonda/blob/main/ecad/docs/guide/keys.md).

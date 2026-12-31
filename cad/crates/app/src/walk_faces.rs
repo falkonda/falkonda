@@ -27,7 +27,7 @@ fn a_round_is_deleted_by_a_click() {
     d.hit(q, 10.0 - q, 10.0);
     d.is(48000.0);
     d.go("key Enter");
-    assert_eq!(d.steps(), ["Block", "Round", "Deleted faces"]);
+    assert_eq!(d.steps(), ["Box", "Round", "Deleted faces"]);
     d.is(48000.0);
     d.go("key Ctrl Z; wait 300");
     d.is(less);
@@ -41,7 +41,7 @@ fn a_gap_that_cannot_close_is_said() {
     // the part is still there, and leaving the tool leaves nothing behind
     d.is(48000.0);
     d.go("key Esc");
-    assert_eq!(d.steps(), ["Block"]);
+    assert_eq!(d.steps(), ["Box"]);
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn a_face_gives_way_to_a_plane() {
     d.hit(10.0, 5.0, 20.0);
     assert!(matches!(d.last(), Does::Swap(Swap { by: None, faces }) if faces.is_empty()));
     d.go("key Esc");
-    assert_eq!(d.steps(), ["Block"]);
+    assert_eq!(d.steps(), ["Box"]);
     // a plane above
     d.tool("plane").go("type 35; key Enter").hit(0.0, 0.0, 20.0).tool("swap");
     let id = d.app().work().unwrap().part.steps[1].id;
@@ -139,7 +139,7 @@ fn a_face_is_offset_by_a_number_and_by_its_arrow() {
     let z = d.app().work().unwrap().bounds().max.z;
     assert!((z - 20.0).abs() < 1.01, "pulled to {z}");
     d.go("key Enter");
-    assert_eq!(d.steps(), ["Block", "Offset face"]);
+    assert_eq!(d.steps(), ["Box", "Offset face"]);
     d.go("key Ctrl Z; wait 300");
     d.is(48000.0);
 }
@@ -186,7 +186,7 @@ fn a_body_grows_by_another_size_in_each_direction() {
     d.go("click One size; wait 300");
     d.is(48000.0 * 1.015f64.powi(3));
     d.go("click Each direction; wait 300; key Enter");
-    assert_eq!(d.steps(), ["Block", "Move"]);
+    assert_eq!(d.steps(), ["Box", "Move"]);
     d.go("key Ctrl Z; wait 300");
     d.is(48000.0);
 }

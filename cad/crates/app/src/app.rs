@@ -53,7 +53,7 @@ pub struct App {
     pub live: Option<Live>, pub typing: Option<Typing>, pub naming: Option<Naming>,
     pub menu: Option<Menu>, pub sheet: Option<Sheet>, pub say: Option<Say>, pub find: Option<crate::find::Find>, pub tip: Option<(Tip, u64)>,
     pub ring: Option<Pt>,
-    pub left: bool, pub right: bool,
+    /** Nothing is written, neither the project nor that it was opened. */ pub only_looks: bool, pub left: bool, pub right: bool,
     pub grab: Option<Grab>, pub at: Option<Pt>,
     pub worker: Worker,
     /// Colours of faces that wait until their file is read.
@@ -137,7 +137,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             wearing: None, stock: None, norms: None, fasten: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
+            nums: Default::default(), only_looks: false, left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
         }
     }
 
@@ -590,6 +590,12 @@ impl App {
         false
     }
     /// The list of all tools, ready for a word.
+    /// What a tool waits for before it can do anything here.
+    pub fn lacks(&self, id: &str) -> Option<&'static str> {
+        let w = self.work()?;
+        if w.asm.is_some() { return (!matches!(id, "section" | "norm" | "case" | "measure")).then_some("Works in a part. Double-click one to open it"); }
+        crate::table::lacks(id, &w.has)
+    }
     pub fn open_tools(&mut self) { self.filter.clear(); (self.menu, self.ring, self.sheet) = (None, None, Some(Sheet::Tools)); self.focus = Some(app_ui::el::key("filter")); self.dirty = true; }
 
     /// Lets go of one thing after another.

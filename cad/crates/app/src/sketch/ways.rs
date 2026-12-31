@@ -258,7 +258,7 @@ impl App {
                 let n = ids.len();
                 a.commit(t, true);
                 a.show_fresh(ids);
-                a.tell(&format!("{}{}", if n > 1 { format!("{n} sizes and rules added.") } else { "1 size added.".into() }, if free > 0 { format!(" {free} can still move.") } else { " Everything stays where it is.".into() }), App::undo_act());
+                a.tell(&format!("{}{}", if n > 1 { format!("{n} dimensions and constraints added.") } else { "1 size added.".into() }, if free > 0 { format!(" {free} can still move.") } else { " Everything stays where it is.".into() }), App::undo_act());
             }
         });
     }

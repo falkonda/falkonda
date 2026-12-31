@@ -1,5 +1,6 @@
 //! The numbers of an assembly: where a joint stands, how far it may go, where a loose part is.
 use super::joining::holds;
+use super::running::Kinds;
 use crate::app::App;
 use crate::kit::*;
 use crate::num::{How, Info, N};
@@ -10,7 +11,7 @@ use app_ui::geom::rect;
 
 /// Which number of an assembly, by the number of its joint, component or pose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ANum { Now(u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize) }
+pub enum ANum { Now(u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize), /** One turn of a motor of the board, what brakes it, and where a servo stands at 0. */ RunPer(u16), RunRubs(u16), RunZero(u16), /** Between which places a joint presses something. */ RunFrom(u16), RunTill(u16) }
 
 pub fn n(q: ANum) -> N { N::Asm(q) }
 
@@ -39,6 +40,11 @@ impl App {
             ANum::Pitch(j) => if let Joins::Screw { pitch } = d.mech.joint(JointId::new(j))?.kind { one(pitch, Kind::Length, -1000.0, 1000.0, "Rise of one turn") } else { None },
             ANum::At(c, i) => { let p = d.mech.component(CompId::new(c))?.place.at; one([p.x, p.y, p.z][i as usize % 3], Kind::Length, -FAR, FAR, ["X", "Y", "Z"][i as usize % 3]) }
             ANum::Secs(i) => one(d.poses.get(i)?.secs, Kind::Length, 0.05, 600.0, "Seconds to get there"),
+            ANum::RunPer(i) => one(d.runs.leads.get(i as usize)?.per, d.kind_of(d.runs.leads[i as usize].joint), -FAR, FAR, "One turn moves it"),
+            ANum::RunRubs(i) => one(d.runs.leads.get(i as usize)?.rubs, Kind::Plain, 0.0, FAR, "Friction"),
+            ANum::RunZero(i) => one(d.runs.leads.get(i as usize)?.zero?, d.kind_of(d.runs.leads[i as usize].joint), -FAR, FAR, "Where it stands at 0"),
+            ANum::RunFrom(i) => one(d.runs.feels.get(i as usize)?.from, d.kind_of(d.runs.feels[i as usize].joint), -FAR, FAR, "From"),
+            ANum::RunTill(i) => one(d.runs.feels.get(i as usize)?.till, d.kind_of(d.runs.feels[i as usize].joint), -FAR, FAR, "To"),
         }
     }
     /// Writes a number. It belongs to the gesture that goes on until `settle`.
@@ -66,6 +72,11 @@ impl App {
                     Ok(())
                 }
                 ANum::Secs(i) => { if let Some(p) = d.poses.get_mut(i) { p.secs = v; } Ok(()) }
+                ANum::RunPer(i) => { if v == 0.0 { return Err("One turn has to move it, so not 0".into()); } if let Some(l) = d.runs.leads.get_mut(i as usize) { l.per = v; } Ok(()) }
+                ANum::RunRubs(i) => { if let Some(l) = d.runs.leads.get_mut(i as usize) { l.rubs = v; } Ok(()) }
+                ANum::RunZero(i) => { if let Some(l) = d.runs.leads.get_mut(i as usize) { l.zero = Some(v); } Ok(()) }
+                ANum::RunFrom(i) => { if let Some(f) = d.runs.feels.get_mut(i as usize) { f.from = v; } Ok(()) }
+                ANum::RunTill(i) => { if let Some(f) = d.runs.feels.get_mut(i as usize) { f.till = v; } Ok(()) }
             }
         });
         if matches!(r, Ok(())) { self.dirty = true; }
@@ -91,7 +102,7 @@ impl App {
             let r = if w.hover { 7.0 } else { 6.0 };
             b.panel(rect(x - r, y - r, 2.0 * r, 2.0 * r), r, t.field, 1.5, if firm { t.ink3 } else { t.blue });
         }).id(("joint-slider", j.number(), k)).h(24.0).grow(1.0);
-        if firm { e.tip("It is held here", "", "Let go of it on the right to move it") } else { e.cursor(Cursor::Slide).drag(move |d| Some(act(move |a| a.joint_slide(j, k, d)))) }
+        if self.asm().is_some_and(|a| a.runs()) { e } else if firm { e.tip("It is held here", "", "Let go of it on the right to move it") } else { e.cursor(Cursor::Slide).drag(move |d| Some(act(move |a| a.joint_slide(j, k, d)))) }
     }
     fn joint_slide(&mut self, j: JointId, k: u8, d: Drag) {
         match d.phase {

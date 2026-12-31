@@ -163,7 +163,10 @@ fn flower(d: &mut Desk) {
     d.go("key Enter; key Shift S; key 1; wait 300");
 }
 
-const CARDS: &[(&str, Setup)] = &[
+pub const CARDS: &[(&str, Setup)] = &[
+    ("run 1", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500"); }),
+    ("run 2", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500; run 0.3; press SW1; run 0.4"); }),
+    ("run 3", |d| { d.bring_barrier(true); d.s.f.app.asm_edit(|a| { a.runs.feels[0].to = "SW12".into(); Ok(()) }); d.go("click Simulate; wait 500"); }),
     ("norms 1", |d| { bench(d); }),
     ("norms 2", |d| { bench(d); d.go("type cap; key Enter; wait 200"); let p = d.on(-15.0, 0.0, 12.0); d.go(&format!("move {} {}; wait 200", p.x, p.y)); }),
     ("norms 3", |d| { bench(d); d.go("type cap; key Enter; wait 200").fill(-15.0, 0.0, 12.0).go("wait 3000"); }),
@@ -184,7 +187,7 @@ const CARDS: &[(&str, Setup)] = &[
     ("extrude 4", |d| { drawn(d); d.go("click Both; click A distance for each side; wait 300"); }),
     ("extrude 5", |d| { drawn(d); press(d, "Cut"); press(d, "Through"); }),
     ("extrude 6", |d| { drawn(d); d.go("click Up to; wait 300"); }),
-    ("extrude 7", |d| { drawn(d); press(d, "Overlap"); }),
+    ("extrude 7", |d| { drawn(d); press(d, "Intersect"); }),
     ("extrude 8", |d| { drawn(d); d.go("type -40; wait 400"); }),
     ("extrude 9", |d| { angle(d); }),
     ("extrude wall", |d| { sheet(d); d.go("key R").click(-20.0, -10.0).go("type 40; key Tab; type 20; key Enter; key Esc; key E; wait 300"); press(d, "Wall"); press(d, "Outside"); }),

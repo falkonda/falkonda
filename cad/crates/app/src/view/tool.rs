@@ -145,7 +145,7 @@ fn result(v: &V<'_>, w: &Work, now: &Blend) -> Option<El> {
     // with nothing solid before it there is nothing to choose
     if !w.solid_before() && !matches!(now, Blend::Cut | Blend::Common) || *now == Blend::Skin { return None; }
     let b = |name: &str, r: Blend| { let on = *now == r; (None, name.to_string(), on, set(move |d| { if let Some(x) = d.blend_mut() { *x = r.clone(); } })) };
-    Some(col().kid(label(v.t, "Result")).kid(seg(v.t, "result", true, vec![b("Join", Blend::Join), b("Cut", Blend::Cut), b("Overlap", Blend::Common), b("New body", Blend::New)])))
+    Some(col().kid(label(v.t, "Result")).kid(seg(v.t, "result", true, vec![b("Join", Blend::Join), b("Cut", Blend::Cut), b("Intersect", Blend::Common), b("New body", Blend::New)])))
 }
 /// Whether what is drawn is filled, gets a wall along its lines, or leaves only a surface.
 fn makes(t: T, d: &Does) -> El {
@@ -336,7 +336,7 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
         Does::Combine(c) => {
             let (now, on) = (c.result.clone(), c.keep);
             let b = |name: &str, r: Blend| { let on = now == r; (None, name.to_string(), on, set(move |d| if let Does::Combine(c) = d { c.result = r.clone(); })) };
-            e = e.kid(slot(v, w, d, Slot::To, "Body")).kid(slot(v, w, d, Slot::With, "Tool bodies")).kid(label(t, "Result")).kid(seg(t, "result", true, vec![b("Join", Blend::Join), b("Cut", Blend::Cut), b("Overlap", Blend::Common)])).kid(switch(t, "Keep the tool bodies", on, set(move |d| if let Does::Combine(c) = d { c.keep = !on; })).margin(8.0, 0.0, 0.0, 0.0));
+            e = e.kid(slot(v, w, d, Slot::To, "Body")).kid(slot(v, w, d, Slot::With, "Tool bodies")).kid(label(t, "Result")).kid(seg(t, "result", true, vec![b("Join", Blend::Join), b("Cut", Blend::Cut), b("Intersect", Blend::Common)])).kid(switch(t, "Keep the tool bodies", on, set(move |d| if let Does::Combine(c) = d { c.keep = !on; })).margin(8.0, 0.0, 0.0, 0.0));
         }
         Does::Split(x) => {
             let one = x.one;
@@ -369,7 +369,7 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
             e = e.kid(small_words(t, match q.seat { Seat::Inside => "The part stays as long as it is", Seat::Outside => "The inner face stands where the edge was", Seat::Beyond => "The bend begins at the edge" }));
             if q.edges.len() > 1 {
                 let b = |name: &str, k: Corner| (None, name.to_string(), q.corner == k, set(move |d| if let Does::Flange(q) = d { q.corner = k.clone(); }));
-                e = e.kid(label(t, "Corners")).kid(seg(t, "corner", true, vec![b("Overlap", Corner::Over), b("Mitred", Corner::Mitre), b("Open", Corner::Open)]));
+                e = e.kid(label(t, "Corners")).kid(seg(t, "corner", true, vec![b("Intersect", Corner::Over), b("Mitred", Corner::Mitre), b("Open", Corner::Open)]));
             }
             e = e.kid(num("from").margin(8.0, 0.0, 0.0, 0.0)).kid(num("upto"));
             let own = q.r.is_some();

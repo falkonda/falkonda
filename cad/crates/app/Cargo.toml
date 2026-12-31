@@ -12,6 +12,7 @@ app-bring = { path = "../app-bring" }
 app-mesh = { path = "../app-mesh" }
 app-case = { path = "../app-case" }
 app-doc = { path = "../app-doc" }
+app-run = { path = "../app-run" }
 app-draw = { path = "../app-draw" }
 app-engine = { path = "../app-engine" }
 app-film = { path = "../app-film" }
@@ -35,6 +36,7 @@ winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 smithay-clipboard = "0.7.3"
+xkbcommon-dl = { version = "0.4", features = ["x11"] }
 
 [target.'cfg(windows)'.dependencies]
 rfd = { version = "0.18", default-features = false }

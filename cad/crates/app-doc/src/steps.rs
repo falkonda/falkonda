@@ -886,14 +886,14 @@ impl Step {
     pub fn usual_name(&self) -> &'static str {
         if self.skin() { return "Surface"; }
         match &self.does {
-            Does::Sheet(_) => "Surface", Does::Thicken(_) => "Thickness", Does::Sew(_) => "Sewn surfaces", Does::Extend(_) => "Extended surface", Does::Patch(_) => "Patch", Does::Ruled(_) => "Strip",
+            Does::Sheet(_) => "Surface", Does::Thicken(_) => "Thickness", Does::Sew(_) => "Stitched surfaces", Does::Extend(_) => "Extended surface", Does::Patch(_) => "Patch", Does::Ruled(_) => "Ruled surface",
             Does::Sketch(_) => "Sketch", Does::Extrude(e) => if self.cuts() { "Cut" } else if e.thin.is_some() { "Wall" } else { "Extrude" }, Does::Revolve(_) => "Revolve", Does::Sweep(e) => match (&e.wire, &e.wall) { (None, _) => "Sweep", (_, None) => "Wire", _ => "Tube" }, Does::Loft(_) => "Loft",
-            Does::Simple(s) => match (self.cuts(), &s.shape) { (true, _) => "Cut", (_, Outline::Rect) => "Block", (_, Outline::Circle) => "Cylinder", _ => "Slot" },
-            Does::Solid(s) => match s.shape { Round3::Ball => "Ball", Round3::Cone => "Cone", Round3::Ring => "Ring" }, Does::Letters(_) => "Text", Does::Project(p) => match p.how { Print::Lines => "Projected lines", Print::In => "Engraving", Print::Out => "Raised shape" }, Does::Rib(_) => "Rib",
+            Does::Simple(s) => match (self.cuts(), &s.shape) { (true, _) => "Cut", (_, Outline::Rect) => "Box", (_, Outline::Circle) => "Cylinder", _ => "Slot" },
+            Does::Solid(s) => match s.shape { Round3::Ball => "Sphere", Round3::Cone => "Cone", Round3::Ring => "Torus" }, Does::Letters(_) => "Text", Does::Project(p) => match p.how { Print::Lines => "Projected lines", Print::In => "Engraving", Print::Out => "Raised shape" }, Does::Rib(_) => "Rib",
             Does::Hole(h) => match (&h.circle, &h.fit) { (Some(_), _) => "Bolt circle", (_, Fit::Thread) => "Threaded hole", (_, Fit::Insert) => "Hole for an insert", (_, Fit::Clear) => "Screw hole", _ => "Hole" },
             Does::Round(_) => "Round", Does::Chamfer(_) => "Chamfer", Does::Shell(_) => "Shell", Does::Draft(_) => "Draft", Does::Erase(_) => "Deleted faces", Does::Swap(_) => "Replaced face", Does::Push(_) => "Offset face", Does::Score(_) => "Split face", Does::Thread(_) => "Thread", Does::Pattern(_) => "Pattern", Does::Mirror(_) => "Mirror",
-            Does::Combine(c) => match c.result { Blend::Cut => "Subtract", Blend::Common => "Overlap", _ => "Join" }, Does::Split(_) => "Split", Does::Move(_) => "Move", Does::Plane(_) => "Plane", Does::Curve(c) => match c.how { Bow::Helix => "Helix", Bow::Spiral => "Spiral", Bow::Through => "Curve", Bow::Formula => "Formula curve" }, Does::Meet(_) => "Intersection curve", Does::Bridge(_) => "Bridge curve", Does::File(_) => "File", Does::Image(_) => "Base picture", Does::Case(_) => "Case", Does::Circuit(_) => "Circuit board", Does::Norm(n) => n.family().map_or("Standard part", |f| f.name),
-            Does::Plate(_) => "Sheet", Does::Flange(_) => "Flange", Does::Hem(_) => "Hem", Does::Fold(f) => if f.jog.is_some() { "Step in the sheet" } else { "Bend" },
+            Does::Combine(c) => match c.result { Blend::Cut => "Subtract", Blend::Common => "Intersect", _ => "Join" }, Does::Split(_) => "Split", Does::Move(_) => "Move", Does::Plane(_) => "Plane", Does::Curve(c) => match c.how { Bow::Helix => "Helix", Bow::Spiral => "Spiral", Bow::Through => "Curve", Bow::Formula => "Formula curve" }, Does::Meet(_) => "Intersection curve", Does::Bridge(_) => "Bridge curve", Does::File(_) => "File", Does::Image(_) => "Canvas", Does::Case(_) => "Case", Does::Circuit(_) => "Circuit board", Does::Norm(n) => n.family().map_or("Standard part", |f| f.name),
+            Does::Plate(_) => "Base flange", Does::Flange(_) => "Flange", Does::Hem(_) => "Hem", Does::Fold(f) => if f.jog.is_some() { "Step in the sheet" } else { "Bend" },
         }
     }
     /// The name of its picture in the icon file.

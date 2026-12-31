@@ -61,6 +61,8 @@ pub struct Assembly {
     pub meant: BTreeSet<(u32, u32)>,
     /// Its workshop drawing, sheet after sheet.
     pub sheets: Vec<std::sync::Arc<app_paper::Sheet>>,
+    /// What ties it to the circuit board in it.
+    pub runs: crate::runs::Runs,
     /// What is chosen for its pictures and its film. A body is called by its component and which one of the part it is.
     pub pic: crate::pic::Pic,
 }
@@ -71,7 +73,7 @@ impl Default for Assembly { fn default() -> Self { Self::new("Assembly") } }
 pub struct Line { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, pub count: usize }
 
 impl Assembly {
-    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), poses: vec![], meant: BTreeSet::new(), sheets: vec![], pic: Default::default() } }
+    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), poses: vec![], meant: BTreeSet::new(), sheets: vec![], runs: Default::default(), pic: Default::default() } }
 
     pub fn comp(&self, id: CompId) -> Comp { self.comps.get(&id.number()).cloned().unwrap_or_default() }
     pub fn of(&self, id: CompId) -> &Of { self.comps.get(&id.number()).map_or(&Of::Group, |c| &c.of) }
@@ -141,6 +143,9 @@ impl Assembly {
         self.grips.retain(|j, _| mech.joint(JointId::new(*j)).is_some());
         self.meant.retain(|(a, b)| [a, b].iter().all(|c| mech.component(CompId::new(**c)).is_some()));
         for p in &mut self.poses { p.at.retain(|(j, k), _| mech.joint(JointId::new(*j)).is_some_and(|j| (*k as usize) < j.values().len())); }
+        let here = |a: crate::runs::At| mech.joint(JointId::new(a.0)).is_some_and(|j| (a.1 as usize) < j.values().len());
+        self.runs.leads.retain(|l| here(l.joint));
+        self.runs.feels.retain(|f| here(f.joint));
     }
 
     /// The numbers of all parts and assemblies in it, straight ones only.

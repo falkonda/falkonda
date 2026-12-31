@@ -202,7 +202,7 @@ fn files(v: &V<'_>) -> El {
     let shown = crate::files::short(&place);
     let now = a.file.path.as_ref().map(|p| crate::files::short(p));
     col().kid(group(t, "Where projects are kept")).kid(setting(t, &shown, "Everything stays on this computer", btn(t, Some("folder"), "Open the folder", Look::Plain, act(move |a| a.open_folder(&place)))))
-        .maybe(now.map(|p| setting(t, "This project", &p, btn(t, None, "Save it elsewhere", Look::Plain, act(|a| { a.sheet = None; a.save_as(); })))))
+        .maybe(now.map(|p| setting(t, "This project", &p, btn(t, None, "Save as", Look::Plain, act(|a| { a.sheet = None; a.save_as(); })))))
         .kid(group(t, "Saving")).kid(para("Every change is saved a moment after you make it. The last 30 versions of a project are kept beside it, so you can always go back.", body(), t.ink2))
 }
 
@@ -287,8 +287,12 @@ fn all_tools(v: &V<'_>) -> Vec<El> {
             let e = row().id(("all", id)).h(34.0).pad(8.0, 0.0).gap(9.0).round(R2).cursor(Cursor::Hand).press(t.press);
             // what Enter takes
             let e = if first == Some(id) { e.fill(t.blue_soft) } else { e.hover(t.hover) };
-            e.click(act(move |a| a.start(id))).kid(icon(q.icon, 22.0).ink(t.ink2)).kid(line(q.name, body(), t.ink).grow(1.0)).kid(keys(t, &q.key()))
-                .tip(q.say, "", if q.also.is_empty() { String::new() } else { format!("Also known as {}", q.also) })
+            // one that has nothing to work on yet stands back, and says what it waits for
+            let waits = a.lacks(id);
+            let (sign, name) = if waits.is_some() { (t.ink3.fade(0.7), t.ink3) } else { (t.ink2, t.ink) };
+            let also = if q.also.is_empty() { String::new() } else { format!("Also known as {}", q.also) };
+            e.click(act(move |a| a.start(id))).kid(icon(q.icon, 22.0).ink(sign)).kid(line(q.name, body(), name).grow(1.0)).kid(keys(t, &q.key()))
+                .tip(q.say, "", match waits { Some(w) if also.is_empty() => w.into(), Some(w) => format!("{w}\n{also}"), None => also })
         }))
     })));
     let inside = if list.is_empty() { row().h(90.0).justify(Put::Center).kid(text("No tool matches", body()).ink(t.ink3)) } else { row().align(Put::Start).gap(8.0).kids(cols) };

@@ -14,7 +14,7 @@ const PART: &[OnKey] = &[
     ("R", "rect", "Rectangle", "Starts a sketch and draws a rectangle"), ("A", "material", "Material", "What the part is made of, and its colour"), ("V", "eye", "Hide", "Hides what is picked. With nothing picked: shows or hides the planes"),
     ("N", "straight", "Look at it", "Looks straight at what is picked"), ("Shift A", "all", "All tools", "Every tool on one sheet"),
 ];
-const SKETCH: &[OnKey] = &[("S", "search", "Quick", "The search, at the pointer"), ("E", "extrude", "Extrude", "Pulls the drawn shape up into a solid"), ("V", "eye", "Rules", "Shows or hides the signs of the rules"), ("N", "straight", "Look at it", "Looks straight at the drawing again")];
+const SKETCH: &[OnKey] = &[("S", "search", "Quick", "The search, at the pointer"), ("E", "extrude", "Extrude", "Pulls the drawn shape up into a solid"), ("V", "eye", "Constraints", "Shows or hides the signs of the constraints"), ("N", "straight", "Look at it", "Looks straight at the drawing again")];
 
 /// Everything there is in one place of the program, with a key or without.
 pub fn all(sketch: bool) -> Vec<OnKey> {

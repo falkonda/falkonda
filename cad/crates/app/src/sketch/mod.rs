@@ -64,10 +64,14 @@ pub const DRAW: &[Pencil] = &[
     p("mirror", "mirror", "Mirror", "", "A copy that follows the original", "symmetry, mirror entities"),
     p("edges", "takeover", "Project", "P", "Brings edges, faces and other sketches into this one. They follow when those change.", "part edges, project geometry, convert entities, use edges, include geometry, intersect, intersection curve, section of a body, cut edges"),
     p("bring", "import", "Import", "", "Puts a drawing from a DXF or SVG file into this one, with exact arcs and curves", "insert DXF, import SVG, vector drawing, laser cutting"),
-    p("size", "size", "Size", "D", "Lengths, distances, diameters and angles", "dimension, smart dimension, sketch dimension"),
-    p("helper", "helper", "Helper line", "X", "Dashed lines that guide others and never become part of a shape. Turns picked lines into helper lines and back.", "construction, centerline, centre line"),
+    p("size", "size", "Dimension", "D", "Lengths, distances, diameters and angles", "size, smart dimension, sketch dimension"),
+    p("helper", "helper", "Construction line", "X", "Dashed lines that guide others and never become part of a shape. Turns picked lines into construction lines and back.", "helper line, construction geometry, centerline, centre line"),
 ];
 pub fn pencil(id: &str) -> &'static Pencil { DRAW.iter().find(|p| p.id == id).unwrap_or(&DRAW[0]) }
+/// What a tool waits for while nothing is drawn yet: it changes or measures what is there.
+pub fn waits(id: &str, s: &Session) -> Option<&'static str> {
+    (s.empty() && matches!(id, "round" | "chamfer" | "trim" | "extend" | "split" | "offset" | "move" | "repeat" | "mirror" | "size")).then_some("Draw something first")
+}
 
 fn ties_of(s: &Step) -> Vec<(u32, app_doc::steps::Source)> { if let Does::Sketch(k) = &s.does { k.ties.clone() } else { vec![] } }
 
@@ -610,7 +614,7 @@ impl App {
         if matches!(s.hand, hand::Hand::Window { .. }) { return; }
         if s.tool.is_some() { if !self.tool_escape() { self.pencil(None); } return; }
         if !s.sel.is_empty() { self.pick_thing(None, false, None); return; }
-        if !s.told { s.told = true; self.tell("You are still in the sketch. Enter finishes it.", Some(("Done", act(|a| a.leave_sketch(true))))); }
+        if !s.told { s.told = true; self.tell_until("You are still in the sketch. Enter finishes it.", ("Done", act(|a| a.leave_sketch(true))), |a| a.session().is_none()); }
     }
 
     // ---- keys ----

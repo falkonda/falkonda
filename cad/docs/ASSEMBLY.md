@@ -29,6 +29,15 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 - **A board goes into the case that was made around it** by itself, and follows its file. A box stands for each electronic part in checks; what is drawn is the real board.
 - File version 8. A project without an assembly keeps its older number.
 
+## A whole product runs
+
+`app-joint/src/ride.rs` (joints as a mechanism with masses) → `app-run` (motion with friction, ends and weight, and the trait `Power` for whatever turns the shafts) → `app-doc/src/runs.rs` (what the file keeps: which motor moves which joint, which joint presses what, the programs, where down is) → `app-board/src/live.rs`, `product.rs`, `runner.rs` (the real board of the ECAD as `Power`, and a thread that takes orders and gives pictures) → `app/src/asm/running.rs` (the page and `cad-app run`).
+
+- **Board and mechanics go in steps of 1 ms**, shorter when something is fast. The shaft of a motor carries the mass that it feels from the whole mechanism, so a motor and its arm are one motion and not two that chase each other.
+- **What is simulated is never kept.** While it runs, saving writes how the joints stood before, and Stop puts them back there.
+- Tests: `app-run` against formulas (pendulum, energy, gears, ends); `app-board/tests/product.rs` and `app/src/walk_run.rs` with the board, the program and the arm of `docs/examples/barrier`.
+- Gaps: parts don't push each other, only joints, weight and the hand act; more than 24 loose joints stay still; the mass of a servo's own gears is left out; ball joints can't be led; only the first board of an assembly runs.
+
 ## Measured
 
 The actuator of 120 Nm (260 parts, 31 different ones): opened as an assembly in 9.7 s. The check found 1.36 mm of overlap between two printed parts, balls that stood 0.28 mm in their races, and bolts that were too long; `overlap` of PartScript confirmed each.

@@ -7,9 +7,11 @@ mod pace;
 mod faces;
 mod look;
 mod mates;
+mod meet;
 mod mend;
 mod slit;
 mod spline;
+mod tip;
 mod turn;
 mod mesh;
 pub mod near;
@@ -142,10 +144,21 @@ pub fn glance(bytes: &[u8], name: &str, find: whole::Find<'_>, apart: &Apart) ->
         let o = whole::open(bytes, &d, name, find, &|_, _, _| (), apart, true)?;
         return if o.whole.as_ref().is_some_and(|w| w.designs.iter().any(|d| !d.solids.is_empty())) { Ok(o) } else { Err(bad("There is no solid in this assembly.")) };
     }
-    // with joints the bodies stand where the steps put them
-    if !ir.model.occurrences.is_empty() && !joints::read(ir).is_empty() { return Err(bad("Its components have to be put in their places first.")); }
     let solids = whole::solids_of(&d)?.0.map_err(Bad)?.0;
     if solids.is_empty() { return Err(bad("There is no solid in this file.")); }
+    // the bodies of components, each copy in its place
+    let spots = solid::places(ir, &main_scope(ir)?.definition);
+    let mut stood = vec![];
+    for (s, look) in solids {
+        let own: Vec<_> = spots.iter().filter(|p| p.0 == s.id).collect();
+        if own.is_empty() { stood.push((s, look)); continue; }
+        for p in own {
+            let Some(body) = solid::placed(&s.body, &p.1) else { continue };
+            let name = match (p.2.last(), &s.name) { (Some(c), Some(n)) => Some(format!("{c} {n}")), (Some(c), None) => Some(c.clone()), (None, n) => n.clone() };
+            stood.push((solid::Solid { body, name, hidden: s.hidden || p.3, ..s.clone() }, look.clone()));
+        }
+    }
+    let solids = stood;
     let part = parts::solid_part(&parts::Design { name: name.into(), part: None, solids }, &mut vec![])?;
     Ok(Opened { kind, part, report: Report::default(), parts: vec![], whole: None })
 }

@@ -253,9 +253,14 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 
 ### How the newer things work
 
+- **File** stands at the left end of every bar and "All tools" at the right end of the tools, the same as beside a circuit board (`App::file_menu`).
 - **The bar of tools** (`table::strip`, `Has` and `Work::bar_ready`): a tool stands there only while it finds something to work on. A sketch has a bar of its own.
   Project, Curve and Rib are never in the bar of the part: they are in "All tools", in the search, on their keys and beside a picked sketch. With a tool in the
   hand the bar stays as it is, so nothing moves away under the pointer. A new tool goes into `STRIP` with what it waits for, and into `ASIDE`.
+  "All tools", the ring and the search show every tool in a group by what one wants to do (`GROUPS`). What can not start yet is fainter there and says what it waits for (`table::lacks`).
+  Names are those CAD designers know from SolidWorks, Fusion and Onshape (Sphere, Flat pattern, Coincident, Revolute), never made-up easier ones; the everyday word goes into the words for the search and into the tip.
+- **Random hands** (`walk_wild.rs`): presses, types and drags at random on every card of `walk_cards.rs`, and says the shortest list of steps after which something went wrong. A few run
+  with the other tests. Longer: `WILD=0..500 STEPS=80 cargo test --release -p app --lib walk_wild::hunt -- --ignored`, again: `PLAY="card|step; step" ... walk_wild::again`, hurt files: `FILES=0..2000 KIND=step ... walk_wild::files`.
 - **Letters** (`app-ui/src/font.rs`, `crates/app/assets/fonts/`): Ubuntu Sans and Ubuntu Sans Mono lie in the program, so it looks the same on every
   computer. The concept uses Sofia Sans; it may take their place later.
 - **Script** (`app-engine/src/script/`, `crates/app/src/script.rs`): `write` turns steps into lines with their live numbers, `read` turns a typed line

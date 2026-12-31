@@ -38,8 +38,8 @@ To change it later, double-click the sketch in the list of steps.
 | **Mirror** | | a copy that follows the original |
 | **Project** | `P` | brings edges, whole faces, round outlines and other sketches into the drawing, and follows them |
 | **Import** | | puts a DXF or SVG file into the drawing |
-| **Size** | `D` | lengths, distances, diameters and angles |
-| **Helper line** | `X` | dashed lines that guide others and never become part of a shape |
+| **Dimension** | `D` | lengths, distances, diameters and angles |
+| **Construction line** | `X` | dashed lines that guide others and never become part of a shape |
 
 In a small window some or all tools show only their picture. Point at one to read its name.
 
@@ -59,7 +59,7 @@ In a small window some or all tools show only their picture. Point at one to rea
 - The knob turns it about the round mark. Pull the mark first to turn about another place.
 - The exact numbers stand on the right: **To the right**, **Up**, **Turned by** and **Times as large**. `Enter` keeps it, `Esc` brings it back.
 - **Leave a copy** keeps the original. The sizes of the copy follow those of the original, unless it is larger or smaller.
-- Rules, sizes and texts go along. A level line that is turned gets an angle instead. A size to something that stays takes the new number.
+- Constraints, dimensions and texts go along. A level line that is turned gets an angle instead. A size to something that stays takes the new number.
 
 ## Lines of the part
 
@@ -75,7 +75,7 @@ In a small window some or all tools show only their picture. Point at one to rea
 - On the right choose **In a row** or **In a ring**, and type **How many** and the **Distance**. With **First to last** you give the whole
   length instead. More **Rows** make a grid. **Direction** turns a row, and **Along** makes it follow a line you click.
 - A ring goes around the origin. Click the name beside **Around**, then a circle or a point, to choose another middle.
-- The copies follow the original: change a size or a line of it, and all of them change. Rules and sizes belong to the original only.
+- The copies follow the original: change a size or a line of it, and all of them change. Constraints and dimensions belong to the original only.
 - **Drag** a copy to change the distance. Double click a copy to leave it out, and again to bring it back.
 - `E` pulls all of them up. Pick the plate around them instead, and they become holes. More copies later on belong to it as well.
 - **Turn into lines** makes ordinary lines of the copies. Texts are not repeated.
@@ -86,7 +86,7 @@ In a small window some or all tools show only their picture. Point at one to rea
   choose whether the curve **Runs through** the points or **Is pulled** by them.
 - Drag any point to bend the curve. Click the curve, then **Add a point here**. Click a point and press `Delete` to take it off again.
 - **Set the direction here** gives a point a handle: turn it for the direction, pull it for how straight the curve leaves. A handle is a
-  helper line, so rules and sizes hold it too.
+  construction line, so constraints and dimensions hold it too.
 - **Equal curvature** joins two curves that meet at an end so that light runs over the joint without a break. Pick both, one of them a
   free curve, then the button. Lines, arcs, ellipses and copies work as the other one. Tangent only makes the direction the same.
 - **Set the bend here** at the end of a spline gives it one more point: pull it to say how much the curve bends there. **Let the bend go**
@@ -115,16 +115,16 @@ In a small window some or all tools show only their picture. Point at one to rea
 
 - **A DXF or SVG file:** open it, drop it on the window, or choose **Import** in a sketch. Lines, arcs and curves stay exact. Choose
   its layers, its unit and where it goes, then **Put it in**. After that it is a drawing like any other one.
-- **A photo or a scan:** open it, or choose **Base picture** under **All tools**. Click two points whose distance you know and type
+- **A photo or a scan:** open it, or choose **Canvas** under **All tools**. Click two points whose distance you know and type
   that distance: now it has its true size. Draw over it with **Draw over it**, or click **Trace it** to get its outlines as lines and arcs.
 - For a good trace use a picture with clear edges, taken straight from the front or made on a scanner.
 
-## Sizes and rules
+## Dimensions and constraints
 
-- **Sizes:** press `D` and click a line, a circle or two things. Click any number to change it.
-- **Rules** say that lines are level, upright, equal, side by side and so on. They come by themselves while you draw. You can also pick
-  two things and choose a rule on the right.
-- Hold `Alt` to place a point freely, without a rule.
+- **Dimensions:** press `D` and click a line, a circle or two things. Click any number to change it.
+- **Constraints** say that lines are horizontal, vertical, equal, parallel and so on. They come by themselves while you draw. You can also pick
+  two things and choose a constraint on the right.
+- Hold `Alt` to place a point freely, without a constraint.
 - Falkonda says how many things **can still move**. Put the tool down and drag them to see how. A shape that cannot move any more never
   changes by surprise, but it is not needed to go on.
 

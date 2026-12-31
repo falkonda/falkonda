@@ -1,5 +1,8 @@
 //! A circuit board of KiCad for the case around it: what is where on it ([`app_doc::case::Board`]), and how it looks with
 //! its real parts. Falkonda reads the file and finds the models; what a part means for a case is decided here.
+pub mod live;
+pub mod product;
+pub mod runner;
 mod plug;
 mod rim;
 
