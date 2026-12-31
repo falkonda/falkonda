@@ -432,7 +432,11 @@ pub(crate) fn draw(ui: &mut Ui, at: Area, y: &mut f32, now: &Curves, then: Optio
         t.1 = hertz(10f64.powf(t.0).round());
     }
     // Where it is as large as one.
-    let crossing = now.gain.windows(2).find(|w| w[0].1 >= 0.0 && w[1].1 < 0.0).map(|w| w[1]);
+    let crossing = now.gain.windows(2).find(|w| w[0].1 >= 0.0 && w[1].1 < 0.0).map(|w| {
+        let part = w[0].1 / (w[0].1 - w[1].1);
+        let of = |a: f64, b: f64| a + part * (b - a);
+        (10f64.powf(of(w[0].0.log10(), w[1].0.log10())), 0.0, of(w[0].2, w[1].2))
+    });
     let more = |of| then.map(|c| (seen(c, of), green)).into_iter().collect::<Vec<_>>();
     let line = |v: f64, words: &str, color: Color| (v, words.to_owned(), color);
     let edge = theme::PANEL_EDGE;
@@ -450,25 +454,25 @@ pub(crate) fn draw(ui: &mut Ui, at: Area, y: &mut f32, now: &Curves, then: Optio
     };
     one.show(ui, at, y, |f, v| format!("{v:.0} dB at {}", hertz(10f64.powf(f))));
     let two = Plot {
-        words: "Degrees left until it swings",
+        words: "Degrees left until it swings, calm from 45",
         trace: seen(now, left),
         more: more(left),
         band: None,
         along,
         up: [-60.0, 180.0],
         ticks,
-        levels: vec![line(0.0, "0", theme::ERROR), line(90.0, "90", edge), line(180.0, "180", edge)],
-        limit: Some(("calm above".into(), CALM, theme::CONTROL)),
+        levels: vec![line(0.0, "0", theme::ERROR), line(CALM, "45", theme::CONTROL), line(135.0, "135", edge)],
+        limit: None,
         dot: crossing.map(|c| ([c.0.log10(), c.2], Some(format!("{:.0}°", c.2)))),
     };
     two.show(ui, at, y, |f, v| format!("{v:.0}° at {}", hertz(10f64.powf(f))));
     let long = [Some(now), then].into_iter().flatten().filter_map(|c| c.jump.curve.last()).map(|p| p.0).fold(1e-6, f64::max);
     let of = |c: &Curves| -> Vec<[f64; 2]> { c.jump.curve.iter().map(|p| [p.0, 1e3 * p.1]).collect() };
     let trace = of(now);
-    let drawn = format!("Output in mV, if {} A more are drawn", three(now.amps));
+    let drawn = format!("Output in mV after {} A more", three(now.amps));
     let words = match (trace.is_empty(), then) {
         (false, _) => drawn,
-        (true, Some(_)) => format!("{drawn}. Now it swings without an end"),
+        (true, Some(_)) => format!("{drawn} (now: swings on)"),
         (true, None) => {
             let words = "If more current is drawn at once, the output swings without an end.";
             *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::SMALL, theme::ERROR)) + GAP;

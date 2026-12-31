@@ -28,10 +28,8 @@ fn person(name: &str, changed: &[(&str, &str)]) -> (Person, std::path::PathBuf) 
     let offer = offer_with(Supply { input: (5.0, 5.0), output: 1.2, current: 6.0, ambient: 40.0 }, "SGM61060").unwrap();
     add(&mut design, 0, &offer.ready, None).unwrap();
     std::fs::write(dir.join("a.kicad_pro"), "{}").unwrap();
-    design.save().unwrap();
-    for file in std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "kicad_sch")) {
-        let words = std::fs::read_to_string(&file).unwrap();
-        std::fs::write(&file, changed.iter().fold(words, |w, (from, to)| w.replace(from, to))).unwrap();
+    for (file, page) in &design.pages {
+        std::fs::write(file, changed.iter().fold(page.doc.write(Default::default()).to_string(), |w, (from, to)| w.replace(from, to))).unwrap();
     }
     let mut p = Person::at(Document::open(&path).unwrap());
     p.app.run(Command::Loops);
