@@ -246,7 +246,7 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
         in_a_row = 0;
         parsed(line).into_iter().zip(&mut rows).for_each(|(v, all)| all.push(v.unwrap_or(f64::NAN)));
     }
-    let mut out = Measured { from: maker(&lines[..(start + 8).min(lines.len())].join("\n")).to_owned(), ..Measured::default() };
+    let mut out = Measured { from: maker(&lines[..(start + 20).min(lines.len())].join("\n")).to_owned(), ..Measured::default() };
     if bad > 0 && in_a_row <= 3 {
         let what = if bad == 1 { "One line".to_owned() } else { format!("{bad} lines") };
         out.remarks.push(format!("{what} between the numbers could not be read."));
@@ -348,7 +348,7 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
     Ok(out)
 }
 
-const NO_TIMES: &str = "This file doesn't say how much time passes from one value to the next. Tell it with --step, such as --step 1us.";
+const NO_TIMES: &str = "This file doesn't say how much time passes from one value to the next. Tell it with --sampled, such as --sampled 1us.";
 
 /// The times of a table without a head: nearly all go forward.
 fn rises_mostly(all: &[f64]) -> bool {

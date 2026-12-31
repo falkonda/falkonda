@@ -24,6 +24,8 @@ pub struct Row {
     /// channels that have some.
     pub apart: Option<(f64, f64, f64)>,
     pub reasons: Vec<Reason>,
+    /// What is quicker than this can't be seen in the samples.
+    pub finest: f64,
 }
 
 /// A bus that was measured, and whether it says what the simulated one says.
@@ -86,7 +88,7 @@ impl Compared {
             });
             let left = |t: f64, v: f64| v - p.gain * signal.at(fit.shift + fit.pace * t) - p.offset;
             let reasons = reasons(channel, p, &real, &ideal, fit.pace, sampled(&channel.curve), &around(p.signal), &left);
-            Row { channel: p.channel, signal: p.signal, alike: p.alike.map(f64::abs), real, ideal, apart, reasons }
+            Row { channel: p.channel, signal: p.signal, alike: p.alike.map(f64::abs), real, ideal, apart, reasons, finest: 2.5 * sampled(&channel.curve) }
         };
         let mut rows: Vec<Row> = fit.pairs.iter().map(row).collect();
         // What holds for the whole board is said once.
@@ -119,10 +121,10 @@ impl Compared {
             out.push(("Frequency", with_unit(a.0, "Hz"), with_unit(b.0, "Hz"), near(a.0, b.0, 0.1 * SAME)));
             out.push(("High for", format!("{} %", three(100.0 * a.1)), format!("{} %", three(100.0 * b.1)), (a.1 - b.1).abs() < SAME));
         }
-        if unit != Unit::Logic {
+        if unit != Unit::Logic && row.alike.is_some() {
             for (what, a, b) in [("Rises in", a.rise, b.rise), ("Falls in", a.fall, b.fall)] {
                 if let (Some(a), Some(b)) = (a, b) {
-                    out.push((what, with_unit(a, "s"), with_unit(b, "s"), near(a, b, 0.15)));
+                    out.push((what, with_unit(a, "s"), with_unit(b, "s"), near(a, b, 0.15) || a.max(b) <= row.finest));
                 }
             }
         }

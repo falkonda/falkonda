@@ -51,6 +51,7 @@ ecad-geom.workspace = true
 ecad-guide.workspace = true
 ecad-library = { workspace = true, features = ["net"] }
 ecad-link.workspace = true
+ecad-measured.workspace = true
 ecad-merge.workspace = true
 ecad-mend.workspace = true
 ecad-solder.workspace = true

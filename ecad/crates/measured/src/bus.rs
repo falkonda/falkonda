@@ -168,6 +168,9 @@ struct Frames {
     wrong: usize,
 }
 
+/// The part of a turn of the clock that data may seem to change before the clock falls.
+const HOLDS: f64 = 0.05;
+
 /// Reads letters with so many seconds for a bit. `parity` is what the count of ones has to be, if there is such a bit.
 fn frames(line: &Logic, bit: f64, parity: Option<bool>) -> Frames {
     let mut out = Frames { words: Vec::new(), wrong: 0 };
@@ -225,7 +228,12 @@ fn serial(lines: &[Logic], at: usize) -> Option<Bus> {
 
 fn i2c(lines: &[Logic], clock: usize, data: usize) -> Option<Bus> {
     let (scl, sda) = (&lines[clock], &lines[data]);
-    let mut all: Vec<(f64, bool, bool)> = scl.edges.iter().map(|e| (e.0, true, e.1)).chain(sda.edges.iter().map(|e| (e.0, false, e.1))).collect();
+    // What samples round, or a slow edge delays, may put the data a bit before the falling clock that lets it change.
+    // Who begins a message waits far longer than that.
+    let mut rounds: Vec<f64> = scl.edges.windows(3).map(|w| w[2].0 - w[0].0).collect();
+    let middle = rounds.len() / 2;
+    let early = if rounds.is_empty() { 0.0 } else { HOLDS * *rounds.select_nth_unstable_by(middle, f64::total_cmp).1 };
+    let mut all: Vec<(f64, bool, bool)> = scl.edges.iter().map(|e| (if e.1 { e.0 } else { e.0 - early }, true, e.1)).chain(sda.edges.iter().map(|e| (e.0, false, e.1))).collect();
     // At the same moment, the clock falls before the data changes, and rises after it.
     let place = |e: &(f64, bool, bool)| match (e.1, e.2) {
         (true, false) => 0,

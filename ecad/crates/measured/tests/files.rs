@@ -214,7 +214,7 @@ fn damaged_files_end_in_a_sentence() {
     }
     println!("{good} were still read, {bad} ended in a sentence");
     for (data, says) in [(&b""[..], "empty"), (b"\x89PNG\r\n\x1a\n\0\0\0", "no text"), (b"hello\nworld\nhow\nare you", "no columns"), (b"Frequency (Hz),Level (dB)\n1,2\n2,3\n3,4\n", "spectrum"),
-        (b"A,B\n1.5,2\n2,1\n1,7\n5,1\n", "--step")] {
+        (b"A,B\n1.5,2\n2,1\n1,7\n5,1\n", "--sampled")] {
         assert!(opened(data, "x.csv").unwrap_err().contains(says), "{:?}", opened(data, "x.csv"));
     }
 }

@@ -116,7 +116,7 @@ pub fn reasons(channel: &Channel, pair: &Pair, real: &Shape, ideal: &Shape, pace
         add(false, text);
     }
     for (real, ideal, way, back) in [(real.rise, ideal.rise, "rises", true), (real.fall, ideal.fall, "falls", false)] {
-        let (Some(a), Some(b)) = (real, ideal) else { continue };
+        let (Some(a), Some(b), true) = (real, ideal, moves) else { continue };
         let a = a * pace;
         // The simulation of digital pins has no width of its edges, and the instrument sees no less than its samples.
         if (a - b).abs() < EDGE * a.max(b) || a.max(b) < SAMPLES * sampled {

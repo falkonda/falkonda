@@ -42,6 +42,7 @@ mod known;
 mod life;
 mod live;
 mod lost;
+pub mod measured;
 mod made;
 mod module;
 mod noise;
