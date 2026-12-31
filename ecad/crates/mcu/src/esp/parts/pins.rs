@@ -107,9 +107,22 @@ impl Parts {
         let old = self.pins;
         self.pins =
             Pins { watched: old.watched, around: old.around, does: old.does, ..Pins::default() };
+        if self.model() == Model::S3 {
+            // By table 2-1 of its sheet: only those of the flash are held high, and the last two that choose the start low.
+            for pin in (0..self.pin_count() as u32).filter(|p| !(26..=32).contains(p)) {
+                let at = base::MUX + 4 + pin * 4;
+                self.set(at, self.get(at) & !(1 << 8) | u32::from(matches!(pin, 45 | 46)) << 7);
+            }
+        }
         for pin in self.wiring().held {
             let at = base::MUX + 4 + pin * 4;
             self.set(at, self.get(at) | 1 << 8 | 1 << 9);
+        }
+        if self.has_lines {
+            // Nothing drives them until the program asks for it.
+            for pin in 0..self.pin_count() as u32 {
+                self.set(base::PINS + TO + pin * 4, u32::from(OWN));
+            }
         }
         (0..=255).for_each(|signal| self.see_input(signal));
         self.see_pins(now);
