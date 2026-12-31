@@ -61,7 +61,7 @@ one value changes. The voltages stand on the wires, too, and follow each change 
 
 ### The model of the maker
 
-Many makers offer a file for their chip (`.lib`, `.mod`, `.cir`, `.sub`). Right-click the part and choose **Assign SPICE model…**, or click it and press **Give U1 its maker’s model…** in the list at the left.
+Many makers offer a file for their chip (`.lib`, `.mod`, `.cir`, `.sub`). Right-click the part and choose **Assign SPICE model…**. The button for it also stands beside the plots.
 The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**. The file is
 copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.7.0.
 
