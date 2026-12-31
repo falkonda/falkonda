@@ -179,7 +179,8 @@ fn drawing_on_a_shared_part_is_for_all_and_loses_nothing() {
     change(anna.folder(), FILE, "Resistor SMD 0603", "Our resistor 0603");
     anna.sync().unwrap();
     let at = p.pads()[0].1;
-    p.clicks_on_footprint(at[0], at[1]);
+    // Beside the letters that lie on it.
+    p.clicks_on_footprint(at[0] - 0.3, at[1]);
     p.fills("pad height", "1.1");
 
     p.command('s');
