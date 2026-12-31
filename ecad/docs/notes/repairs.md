@@ -4,6 +4,7 @@ Crate `ecad-mend`, `ecad repair BOARD [-o FILE] [--try] [--seconds N]`, and F7 i
 
 - **Nothing is offered that is not proven.** `Mender::mend` tries each way on a copy, pours the copper areas anew and runs all checks again. It counts only if the mistake is gone and nothing new is wrong, or if at most two more repairs settle what is.
 - Ways: lay the track or the pair anew here, join what is missing, take away what nothing needs, another width, another size of the via. The cheapest that works is taken; the sentence says what changes.
+- Pads that a part's own copper joins (antennas, solder jumpers): the part is marked as a net tie, which is what KiCad asks for.
 - `Refusal` says why there is none: locked, only moving parts helps, no way around, or no repair for this kind yet.
 - In the window the repair of the shown mistake is worked out in the background and drawn on the board: what is new is lit, where old tracks were is a thin red line. The board changes only with "Repair", in one undo step. "Repair all that can be" goes through all and can be stopped, and keeps what is done. It leaves missing connections to the autorouter; the command takes them too.
 - Copper areas of other nets are emptied for the search, or each repair takes seconds. Pins beside the board are left out: the router (`Guide::find`) cannot handle them ("capacity overflow").

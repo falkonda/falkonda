@@ -1,5 +1,6 @@
 //! Makes one of our boards out of a file.
 
+mod crossed;
 mod dims;
 mod draw;
 mod layers;
@@ -104,6 +105,11 @@ pub fn convert(file: &File) -> Converted {
     c.silk_copies();
     c.planes();
     c.void_areas();
+    let opened = crossed::open(&mut c.board);
+    if opened > 0 {
+        let text = "Tracks or vias lie in areas that forbid them, so these areas now allow them";
+        c.report.item(Level::Changed, text, format!("{opened} areas"));
+    }
     c.board.merge_zones();
     c.board.rank_zones();
     let rules = c.rules();

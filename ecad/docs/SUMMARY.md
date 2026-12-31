@@ -47,7 +47,7 @@
 - [What works on boards](what-works.md)
 - [Work with an AI](guide/work-with-an-ai.md)
 - [Commands and scripts](guide/commands.md)
-- [Keys for circuit boards](guide/keys.md)
+- [Keys and names for circuit boards](guide/keys.md)
 - [Keys for parts](../../cad/docs/guide/keys.md)
 - [Settings](../../cad/docs/guide/settings.md)
 - [The command alone](guide/install.md)
