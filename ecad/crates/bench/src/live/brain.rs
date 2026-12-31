@@ -50,7 +50,9 @@ pub(crate) struct Brain {
     /// Pins that sit on the supply or on ground, and whether they are high.
     pub tied: Vec<(usize, bool)>,
     /// The nodes of the pins of its converter, and of its reference.
-    pub analog: [Option<usize>; 16],
+    pub analog: [Option<usize>; 40],
+    /// The USB pins lead to a computer, or to something that may be one.
+    pub talks: bool,
     pub reference: Option<usize>,
     pub supply: usize,
     /// Its current, unless somebody has said what it is.
@@ -146,6 +148,7 @@ impl Brain {
         let watched = all.fold(0, |all, pin| all | 1u128 << pin);
         let mut core = self.chip.start(firmware, self.quartz)?;
         core.be_one_of(self.number);
+        core.plug(self.talks);
         for j in &self.joints {
             core.set_level(j.pin, j.sense.is_high);
         }
@@ -377,6 +380,7 @@ impl Brain {
                     Source::Warmth => warmth,
                     Source::Band => band,
                     Source::Ground => 0.0,
+                    Source::Supply => volts(self.supply) - ground,
                 };
                 core.give(volts.max(0.0) / full.max(1e-6));
                 Vec::new()
