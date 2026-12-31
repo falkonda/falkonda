@@ -2609,6 +2609,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-starter"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-chips",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-mcu",
+ "ecad-roles",
+ "ecad-schematic",
+]
+
+[[package]]
 name = "ecad-step"
 version = "0.2.0"
 dependencies = [

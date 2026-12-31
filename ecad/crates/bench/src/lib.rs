@@ -87,6 +87,7 @@ pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, 
 pub use web::Cause;
 pub use note::{During, Note, degrees, watts};
 pub use pins::{drawn_beside, pins};
+pub use ready::Made;
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};
