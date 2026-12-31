@@ -43,7 +43,7 @@ circuit boards alone up to 0.1.1, so this one time it takes a download by hand.
 
 ## New versions
 
-Falkonda looks for a new version once a day and fetches it while you work. Then the bar at the top shows **is ready** with the number of
+Falkonda looks for a new version every few hours and fetches it while you work. Then the bar at the top shows **is ready** with the number of
 the new version. Nothing changes until you say so.
 
 1. Click it to read what is new.
