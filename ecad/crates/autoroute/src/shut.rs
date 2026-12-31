@@ -1,6 +1,6 @@
 //! What shuts a pin in that has no way at all.
 
-use crate::grid::{BLOCKED, FREE, STEP_BITS, STEPS};
+use crate::grid::STEPS;
 use crate::route::Router;
 use crate::solid::point_to_side;
 use crate::world::Piece;
@@ -31,7 +31,6 @@ impl Router<'_> {
         let (task, maps) = (self.task, &self.maps);
         let own = &task.nets[net as usize];
         let map = maps.of_net[net as usize].1 as usize;
-        let is_open = |cell: u32| [FREE, net].contains(&(cell & BLOCKED));
         let pins = own.pins.iter().filter(|&&p| (task.pins[p as usize].center - at).length() < 1.0);
         let mut next: Vec<usize> = pins.flat_map(|&p| self.entries[p as usize].ports.iter().map(|e| e.node as usize)).collect();
         let mut seen: HashSet<usize> = next.iter().copied().collect();
@@ -48,8 +47,8 @@ impl Router<'_> {
                     continue;
                 }
                 let there = y as usize * grid.columns + x as usize;
-                let is_cut = cells[if d < 4 { i } else { there }] >> (STEP_BITS + (d as u32 & 3)) & 1 == 1;
-                if !is_open(cells[there]) || is_cut {
+                let is_cut = cells.is_shut(if d < 4 { i } else { there }, d & 3);
+                if !cells.is_open(there, net) || is_cut {
                     rim.insert(layer * grid.sheet + there);
                 } else if seen.insert(layer * grid.sheet + there) {
                     next.push(layer * grid.sheet + there);
@@ -60,9 +59,9 @@ impl Router<'_> {
             }
             for &v in &maps.via_of[own.class] {
                 let joins = maps.vias[v as usize].layers;
-                if joins >> layer & 1 == 1 && is_open(maps.of_via(v as usize)[i]) {
+                if joins >> layer & 1 == 1 && maps.of_via(v as usize).is_open(i, net) {
                     let others = (0..grid.layers).filter(|&l| l != layer && joins >> l & 1 == 1 && own.barred >> l & 1 == 0);
-                    next.extend(others.filter(|&l| is_open(maps.on(map, l)[i])).map(|l| l * grid.sheet + i).filter(|&n| seen.insert(n)));
+                    next.extend(others.filter(|&l| maps.on(map, l).is_open(i, net)).map(|l| l * grid.sheet + i).filter(|&n| seen.insert(n)));
                 }
             }
         }

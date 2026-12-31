@@ -150,8 +150,8 @@ pub enum Request {
     ChooseColors,
     /// Wants files with parts, each as `Event::File`.
     ChooseParts,
-    /// Wants a folder with designs of another program, as `Event::File`.
-    ChooseFolder,
+    /// Wants a folder, as `Event::File`, and says what for.
+    ChooseFolder(&'static str),
     /// Wants a file for a script, as `Event::SaveScript`. With a folder and a name to start with.
     NameScript(Option<PathBuf>, String),
     /// Wants a file for a pack of parts, as `Event::SavePack`. With a name to start with.
@@ -366,6 +366,8 @@ pub struct App {
     pub(crate) look: Arc<Look>,
     pub(crate) colors: Option<Colors>,
     pub(crate) packs: Option<crate::packs::Packs>,
+    /// Part libraries that this person shares with others.
+    pub(crate) crew: crate::team::Crew,
     pub(crate) buying: Option<crate::buy::Buying>,
     /// The window to draw a symbol.
     pub(crate) desk: Option<crate::draw_part::Desk>,
@@ -595,6 +597,7 @@ impl App {
             look: Arc::new(Look::dark()),
             colors: None,
             packs: None,
+            crew: crate::team::Crew::default(),
             buying: None,
             desk: None,
             pad_desk: None,
@@ -1341,11 +1344,13 @@ impl App {
             Command::Guide => self.guide_or_not(),
             Command::AddParts => self.choose_part_files(),
             Command::Packs => self.open_packs(),
+            Command::Team => self.open_team(),
+            Command::NewerParts => self.open_newer_parts(),
             Command::Give => self.open_giving(),
             Command::Buy => self.open_buying(),
             Command::DrawSymbol => self.draw_symbol(),
             Command::DrawFootprint => self.draw_footprint(),
-            Command::Bring => self.requests.push(Request::ChooseFolder),
+            Command::Bring => self.requests.push(Request::ChooseFolder("A folder with designs and libraries of another program")),
             Command::MakePart => self.make_part(),
             Command::Script => {
                 if self.shows_plots() {
@@ -1601,6 +1606,7 @@ impl App {
         self.look_at_shocks();
         self.look_at_live();
         self.look_at_new_parts();
+        self.look_at_team();
         self.look_at_carried();
         self.look_at_bringing();
         self.look_at_aide();
@@ -1814,6 +1820,7 @@ impl App {
             || self.colors.is_some()
             || self.keying.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -1846,6 +1853,7 @@ impl App {
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
             || self.keying.is_some() && !self.chooses_key()
+            || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
             || self.desk.as_ref().is_some_and(|d| d.is_typing())
             || self.pad_desk.as_ref().is_some_and(|d| d.is_typing())
@@ -1877,6 +1885,7 @@ impl App {
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
         let query = query.or(self.keying.as_mut().and_then(|k| k.line()));
+        let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
         let query = query.or(self.desk.as_mut().and_then(|d| d.line()));
         let query = query.or(self.pad_desk.as_mut().and_then(|d| d.line()));
@@ -1927,6 +1936,7 @@ impl App {
             || self.colors.is_some()
             || self.keying.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.adding.is_open()
             || self.bringing.is_some();
@@ -1972,7 +1982,7 @@ impl App {
             || self.backdrill.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
-        if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
+        if (self.packs.is_some() || self.has_team_window() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
             return self.use_clipboard(key);
         }
         if asks
@@ -1993,6 +2003,7 @@ impl App {
             || self.colors.is_some()
             || self.keying.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -2804,7 +2815,7 @@ impl App {
         let own = own.chain(self.time_to_keep_work()).chain(self.time_to_lay());
         let own = own.chain(self.time_to_make()).chain(self.time_to_compare());
         let own = own.chain(self.time_to_film()).chain(self.time_to_analyze()).chain(self.time_to_plot());
-        let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide());
+        let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide()).chain(self.time_to_team());
         let own = own.chain(self.joined.as_ref().and_then(|p| p.case.time_to_refine(self.now)));
         notice.into_iter().chain(own).chain(self.time_to_follow()).reduce(f64::min)
     }

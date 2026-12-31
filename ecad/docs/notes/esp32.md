@@ -11,6 +11,7 @@ Goal: a board with an ESP32 runs the program that would be flashed, unchanged, f
 - MicroPython runs, see [python](python.md).
 - Sleep (`sleep.rs`): in light sleep all stands still but the small part that stays on, and goes on as if nothing had been; from deep sleep the program begins anew with what was kept. Its clock, levels of pins, the first eight pins (EXT1) and the serial port wake it. The time asleep is counted apart (`Rest::slept`), so no other part has to know of it.
 - Its current follows its work (`parts/hunger.rs`), by section 5.6 of the data sheet: 27 mA at work and 17 mA waiting at 160 MHz, up to 11 mA for the clocks of its parts by how many are on, 78 mA while the radio listens, 300 and 354 mA while it sends, 180 or 35 µA in light sleep, 7 µA in deep sleep. The ESP32-C3 by tables 5-7 to 5-9 of its sheet: 23 and 16 mA, 84 mA listening, 285 to 335 mA sending, 130 and 5 µA asleep; joined to a router and idle 20 mA. The ESP32-H2 by its sheet too: 10 and 6 mA at 96 MHz, 7 mA for its parts, 24 mA listening, 140 mA sending, 85 or 25 µA and 7 µA asleep. The ESP32-S3 by tables 5-7 to 5-10 of its sheet (version 2.2): 39 to 99 mA with Wi-Fi joined. The ESP32-S2 by its sheet (version 1.9): 71 mA with the radio on, 23 mA joined and idle. Arduino keeps the radio of this chip on unless the program says `WiFi.setSleep(true)`, so 71 mA is right there. The first ESP32 by table 4-2 of its sheet (version 5.3), which has only ranges, and 379 mA at the moment of sending by that of the module WROOM-32E. The library switches the radio on for about 4 ms at each notice of the router, 102 ms apart; that shows in a register that nobody describes (`RADIO_OFF`). On the C3 the library takes the clocks of the radio away instead (`C3_RADIO_CLOCKS`).
+- Bluetooth of the ESP32-C6 and the ESP32-H2 works, both for programs that let others join them and for those that look for others, see [bluetooth](bluetooth.md).
 - Wi-Fi works, see [wifi](wifi.md). The radio (`parts/air.rs`) sends and hears frames with their WPA2 protection, its calibration ends without a mistake (`radio.rs`), and the clocks of its networks wake it (`beat.rs`).
 
 ## Five chips, one set of parts
@@ -66,9 +67,9 @@ Goal: a board with an ESP32 runs the program that would be flashed, unchanged, f
 - Cycles of the core are not measured on a chip. Loops that wait by the clock are right, code from the flash can be some percent off.
 
 ## Known gaps
-- Bluetooth, 802.15.4; microphones over I2S, CAN, PARLIO, sleep in step with the router, the small processor, SPI and I²C as the one that is asked, sigma-delta, glitch filters, events between parts, HMAC and signatures.
+- Bluetooth where a program wants a pairing, 802.15.4; microphones over I2S, CAN, PARLIO, sleep in step with the router, the small processor, SPI and I²C as the one that is asked, sigma-delta, glitch filters, events between parts, HMAC and signatures.
 - Its current: the power at which a program lets the radio send is not read, so it is always the full one. Answers that the radio gives by itself (ACK), writing to the flash and the 40 MHz clock alone are not in it.
-- ESP32-H2: its radio is named as missing as soon as a program uses it, and a program for Bluetooth restarts over and over. Its current and converter are typical figures from the sheet. The lamp of the Glyph H2 is left out, as which way round it is isn't known.
+- ESP32-H2: its current and converter are typical figures from the sheet. The lamp of the Glyph H2 is left out, as which way round it is isn't known.
 - ESP32-C3: its second converter (GPIO5), of which Espressif itself says that it doesn't work well; its current is by the sheet and not measured. The pins of the LOLIN C3 mini that its maker names only in a picture lead nowhere.
 - ESP32-S3: Bluetooth, touch pads, the ports for cameras and for displays with many wires, cards over SDMMC, USB as the one that others are plugged into, the small processors, flash with eight lines (WROOM-2), instructions for many numbers. All but the flash are named when a program uses them. Its DevKitC-1 has its colour lamp at GPIO48 (version 1.0) unless the name ends with V1.1 (GPIO38). The cycles of its processor are by the book of the maker and not measured.
 - The ESP32-S2: touch pads, sound by DMA to the voltage pins, the ports for cameras and displays, the small processors, USB as the one that others are plugged into, CAN. They are named when a program uses them. It takes instructions for numbers with a point, which a real one refuses.
@@ -76,4 +77,4 @@ Goal: a board with an ESP32 runs the program that would be flashed, unchanged, f
 - Never held against a real chip.
 
 ## Next
-Bluetooth and the gaps.
+Bluetooth of the other chips, and the gaps.

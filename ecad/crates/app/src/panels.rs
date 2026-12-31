@@ -84,6 +84,7 @@ impl App {
             || self.colors.is_some()
             || self.keying.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -189,6 +190,8 @@ impl App {
         self.show_colors(window);
         self.hear_collection();
         self.show_packs(window);
+        self.show_team(window);
+        self.show_newer_parts(window);
         self.show_buying(window);
         self.show_desk(window);
         self.show_pad_desk(window);

@@ -375,6 +375,7 @@ mod tests {
             Prefs::default(),
             Prefs {
                 origin: Some(Origin::EasyEda),
+                keys: vec![crate::own_keys::OwnKey::new("G B", crate::own_keys::Press::Run(crate::app::Command::Flip))],
                 unit: Unit::Inch,
                 size: 125,
                 compute,

@@ -212,6 +212,8 @@ commands! {
     DrawFootprint "Footprint editor" "" Reuse DrawPads Any Design "Its pads, holes and print, or a new one",
     AddParts "Import parts" "" Reuse AddParts Any Nothing "Files from a maker or a library site",
     Packs "Part libraries" "" Reuse Shelf Any Design "What you added, packs from others, and sharing your own",
+    Team "Team library" "" Reuse Team Any Design "The same parts for all of you, through a folder or git. Who changed what",
+    NewerParts "Update from library" "" Reuse NewerPart Any SomeParts "What was changed in your team’s library since you took a part from it",
     Give "Share a part" "" Reuse Give Any Design "It goes into Falkonda’s collection for everyone, once it was checked",
 
     // Connect

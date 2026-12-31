@@ -97,6 +97,7 @@ mod model3d;
 mod tie;
 mod own_keys;
 mod push;
+mod team;
 mod tiny;
 mod tools;
 mod tracks;

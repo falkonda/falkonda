@@ -100,7 +100,7 @@ Only parts on the side one looks at, and none that are too small to see.
 ## The jobs
 In the bar stand File, then the main jobs in the order one does them: Schematic, Place, Route,
 Check, Simulate, Make, and All tools at the right end (`jobs.rs`). The jobs are the steps of the way, too: a tick is what is done,
-a line below is where one is, and a short note says what is open. Windows below 1160 have them in a row of their
+a line below is where one is, and a short note says what is open. Windows below 1270 have them in a row of their
 own. Schematic on a board, and Place or Route on a page, go to the other half first. Else a click opens a list of all that belongs to the job, each with a name, one line that says
 what it does, and its key. What can't be done yet stays in the list and says what is missing.
 

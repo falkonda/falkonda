@@ -109,6 +109,8 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Buy => (4.2, "Each part with its price, from the shop that has it.", buy),
         Command::Give => (3.8, "Your part goes into the collection, and all can find it.", packs),
         Command::Packs => (3.8, "A pack holds many parts in one file.", packs),
+        Command::Team => (4.4, "One puts a part into the folder, and the others have it.", team),
+        Command::NewerParts => (3.8, "The library has a newer one, and the design takes it in.", newer_part),
         _ => return None,
     })
 }
@@ -1632,6 +1634,55 @@ fn buy(s: &mut Stage) {
         s.line(&[[113.0, y - 13.0], [113.0, y + 13.0]], 3.0, side.mix(Color::hex(0), 0.25));
         let is_full = s.since(3.5, 0.3);
         tick(s, [113.0, y], is_full);
+    }
+}
+
+/// A folder between two people, each with a part.
+fn team(s: &mut Stage) {
+    let side = Color::hex(0xB08A55);
+    let c = front();
+    let chip = |s: &mut Stage, [x, y]: At| {
+        s.field([x - 7.0, y - 6.0], [x + 7.0, y + 6.0], 1.0, theme::CONTROL);
+        for d in [-4.0, 0.0, 4.0] {
+            s.field([x - 10.0, y + d - 1.0], [x - 7.0, y + d + 1.0], 0.0, c);
+            s.field([x + 7.0, y + d - 1.0], [x + 10.0, y + d + 1.0], 0.0, c);
+        }
+    };
+    for x in [8.0, 96.0] {
+        s.field([x, 14.0], [x + 32.0, 38.0], 1.5, theme::PANEL);
+        s.line(&[[x + 16.0, 38.0], [x + 16.0, 43.0]], 2.0, theme::CONTROL);
+        s.line(&[[x + 8.0, 43.0], [x + 24.0, 43.0]], 2.0, theme::CONTROL);
+    }
+    chip(s, [24.0, 26.0]);
+    let there = s.since(0.8, 0.8);
+    let back = s.since(2.2, 0.8);
+    if there > 0.0 {
+        chip(s, mix([24.0, 26.0], [68.0, 70.0], there));
+    }
+    if back > 0.0 {
+        chip(s, mix([68.0, 70.0], [112.0, 26.0], back));
+    }
+    // The folder hides what is in it.
+    s.field([50.0, 58.0], [66.0, 64.0], 1.0, side.mix(Color::hex(0), 0.2));
+    s.field([50.0, 62.0], [86.0, 86.0], 1.5, side);
+}
+
+/// Two pads become larger, as in the library beside them.
+fn newer_part(s: &mut Stage) {
+    let c = front();
+    let done = s.since(1.8, 0.6);
+    let resistor = |s: &mut Stage, [x, y]: At, w: f32| {
+        s.field([x - 10.0 - w, y - 7.0], [x - 5.0, y + 7.0], 0.5, c);
+        s.field([x + 5.0, y - 7.0], [x + 10.0 + w, y + 7.0], 0.5, c);
+    };
+    s.field([8.0, 26.0], [52.0, 70.0], 1.5, theme::PANEL);
+    resistor(s, [30.0, 48.0], 6.0);
+    for y in [24.0, 48.0, 72.0] {
+        resistor(s, [104.0, y], 6.0 * done);
+    }
+    let going = s.since(1.0, 0.8);
+    if going > 0.0 && going < 1.0 {
+        s.line(&[mix([54.0, 48.0], [80.0, 48.0], going), [54.0, 48.0]], 2.0, theme::TEXT);
     }
 }
 

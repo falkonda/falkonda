@@ -24,7 +24,9 @@ use ecad_board::{Board, Footprint, Layer, LayerSet, NetId, Pad, PadKind, ViaKind
 use ecad_geom::{Nm, round};
 use ecad_project::{expand, has_variable};
 use ecad_sexpr::NodeId;
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// All rules of a board, ready to be asked.
@@ -282,7 +284,7 @@ fn named_zones(board: &Board) -> Vec<Item<'_>> {
     named
 }
 
-/// What the conditions of rules see in an item, see [`Checker::looks`].
+/// What the conditions of rules see in an item, see [`Looker::looks`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Looks {
     pub atoms: Vec<bool>,
@@ -303,41 +305,38 @@ pub struct Checker<'a> {
     at_place: Vec<(Kind, Arc<[Left]>)>,
 }
 
-impl<'a> Checker<'a> {
-    /// What the rules of one kind say about an item, or about two of them. `layer` is where they
-    /// meet, if that matters. `None` means that there is no rule.
-    pub fn eval(
-        &self,
-        kind: Kind,
-        a: Item<'a>,
-        b: Option<Item<'a>>,
-        layer: Option<Layer>,
-    ) -> Option<Limit<'a>> {
-        self.eval_part(kind, a, b, layer, Part::Copper)
-    }
+/// Looks at items with the eyes of many rules.
+pub struct Looker<'c, 'a> {
+    checker: &'c Checker<'a>,
+    kind: Kind,
+    layer: Option<Layer>,
+    conditions: Vec<&'a Expr>,
+    /// What the conditions still ask about items of a sort, as `A` and as `B`.
+    rests: RefCell<HashMap<Sort, Rc<[Expr]>>>,
+}
 
-    /// How the conditions of all rules of some kinds see items of one net, apart from its class. Two nets of a class whose
+impl Looker<'_, '_> {
+    /// How the conditions of all rules see items of one net, apart from its class. Two nets of a class whose
     /// planned tracks and vias look alike get the same answers from [`Checker::eval`], so asking for one of them is enough.
     /// `None` if a rule compares them with others, so that every two nets can differ. What rules say about the two nets of a
     /// pair between themselves is left out.
-    pub fn looks(&self, kinds: &[Kind], items: &[Item<'_>], layer: Option<Layer>) -> Option<Looks> {
-        let checker: &Checker<'_> = self;
+    pub fn looks(&self, items: &[Item<'_>]) -> Option<Looks> {
+        let checker: &Checker<'_> = self.checker;
         let rules = checker.rules;
-        let mut seen: Vec<usize> = kinds.iter().flat_map(|&k| &rules.by_kind[k as usize]).filter(|e| e.class.is_none()).map(|e| e.rule).collect();
-        seen.sort_unstable();
-        seen.dedup();
-        let conditions: Vec<&Expr> = seen.into_iter().filter_map(|r| rules.all[r].condition.as_ref()).collect();
         let mut looks = Looks::default();
         let mut count = 0;
         for &item in items {
             // What is about others than such an item says nothing about it.
             let rest = |subject: Subject| {
-                let cx = Context { knows: Knows::SortOf(subject), ..checker.context(kinds[0], item, Some(item), layer, Part::Copper) };
-                conditions.iter().filter_map(move |c| if let Rest::Open(e) = cx.rest_of(c) { Some(e) } else { None })
+                let cx = Context { knows: Knows::SortOf(subject), ..checker.context(self.kind, item, Some(item), self.layer, Part::Copper) };
+                self.conditions.iter().filter_map(move |c| if let Rest::Open(e) = cx.rest_of(c) { Some(e) } else { None })
             };
-            let rests: Vec<Expr> = rest(Subject::A).chain(rest(Subject::B)).collect();
-            let checker: &Checker<'_> = checker;
-            let cx = checker.context(kinds[0], item, Some(item), layer, Part::Copper);
+            let all = || rest(Subject::A).chain(rest(Subject::B)).collect::<Rc<[Expr]>>();
+            let rests = match Sort::of(item, self.kind, &rules.known, checker.board) {
+                Some(sort) => self.rests.borrow_mut().entry(sort).or_insert_with(all).clone(),
+                None => all(),
+            };
+            let cx = checker.context(self.kind, item, Some(item), self.layer, Part::Copper);
             let mut atoms = Vec::new();
             rests.iter().for_each(|r| r.atoms(&mut atoms));
             for atom in atoms {
@@ -355,6 +354,30 @@ impl<'a> Checker<'a> {
             }
         }
         Some(looks)
+    }
+}
+
+impl<'a> Checker<'a> {
+    /// What the rules of one kind say about an item, or about two of them. `layer` is where they
+    /// meet, if that matters. `None` means that there is no rule.
+    pub fn eval(
+        &self,
+        kind: Kind,
+        a: Item<'a>,
+        b: Option<Item<'a>>,
+        layer: Option<Layer>,
+    ) -> Option<Limit<'a>> {
+        self.eval_part(kind, a, b, layer, Part::Copper)
+    }
+
+    /// Tells how the conditions of all rules of some kinds see items, see [`Looker::looks`].
+    pub fn looker(&self, kinds: &[Kind], layer: Option<Layer>) -> Looker<'_, 'a> {
+        let rules = self.rules;
+        let mut seen: Vec<usize> = kinds.iter().flat_map(|&k| &rules.by_kind[k as usize]).filter(|e| e.class.is_none()).map(|e| e.rule).collect();
+        seen.sort_unstable();
+        seen.dedup();
+        let conditions = seen.into_iter().filter_map(|r| rules.all[r].condition.as_ref()).collect();
+        Looker { checker: self, kind: kinds[0], layer, conditions, rests: RefCell::default() }
     }
 
     /// The same for items that are where these are, and of the same size. What rules of these kinds say about areas is known

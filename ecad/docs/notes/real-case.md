@@ -38,11 +38,15 @@ solver, as one place that touches everything makes it slow: `warmth.rs` solves o
 with 0.3, 0.5, 0.75 and 1 mm of room: 112 of 112 are found, and none of those that stay is blamed. The device was made for this test, so real cases may show more. `tests/risks.rs`: ribs and lids that are 0.5 mm in the way, fingers, antennas.
 
 Three cases that the CAD app makes for a board by itself (its own test board, and two boards of the simulation without screw
-holes), read back as STEP: the place is right in all three, no opening is blamed wrongly. One fault was found and it is real: the CAD app cuts the
-opening of a round power plug around the middle of the socket's front, 0.6 mm above the axis of the plug, so that a thick plug stops 2.6 mm early.
+holes), read back as STEP: the place is right in all three, no opening is blamed wrongly. One fault was found and it was real: the CAD app cut the
+opening of a round power plug around the middle of the socket's front, 0.6 mm above the axis of the plug, so that thick plugs stopped 2.6 and 2.4 mm early.
+With the CAD app mended (31 December 2026) new cases for both boards let the plug in, with 0.2 mm of room.
 A real board of 0.43 W in such a case of 51 × 39 × 24 mm gets 15 K warmer than in the open. Nobody measured that.
 
 ## Traps
+- Whoever makes a body for warmth in `ecad-bench` puts it into the case with `in_case`, also a rough one: `ecad broken --case` once took its quick
+  sums in the open air, and said 57 °C for a chip that has 68 °C in its case when all is well.
+- A board in a case is always worked out anew, nothing of it goes into the memory of earlier runs.
 - Rays count how often they go in and out of each body. Two bodies with the same number look like one with holes.
 - Glow between lumps must go in the same few directions everywhere, or neighbours see different things and the solver gets very slow.
 - Shiny metal gives a part less help than plastic: it hardly glows. Painted metal is the best case.

@@ -201,12 +201,14 @@ impl Found {
                 self.texts.extend(old::texts(&text()));
                 self.say_texts();
             }
-            "lib" | "cir" | "mod" | "ckt" | "sub" if !bytes.starts_with(b"PCBNEW") => {
+            "lib" | "cir" | "mod" | "ckt" | "sub"
+                if !bytes.starts_with(b"PCBNEW") && !ecad_formats::is_library(bytes) =>
+            {
                 self.leave(file, "Holds no part. It may be a model for simulation");
             }
             "mod" => self.leave(file, "A footprint in the format of KiCad before version 4"),
             "schlib" | "pcblib" | "intlib" | "lbr" | "asc" | "dra" | "psm" | "olb" | "pad"
-            | "elibz" | "elibz2" | "epro" | "epro2" | "esym" | "efoo" => {
+            | "elibz" | "elibz2" | "epro" | "epro2" | "esym" | "efoo" | "eli" | "lib" => {
                 match ecad_formats::read_library(plain, bytes) {
                     Some(library) => {
                         self.foreign.push((file.to_owned(), library));
@@ -536,6 +538,7 @@ fn is_of_use(name: &str) -> bool {
         "esym",
         "efoo",
         "dra",
+        "eli",
     ];
     !is_shadow && KNOWN.iter().chain(&ecad_formats::PIECES).any(|e| *e == ending)
 }
