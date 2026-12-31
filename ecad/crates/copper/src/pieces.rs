@@ -365,7 +365,7 @@ fn add(to: &mut [Part], f: [Part; AT_ONCE], rows: [&[Part]; AT_ONCE]) {
 
 /// Where the links of a row start in the half behind the diagonal of a table with `n` rows, less one.
 fn row(n: usize, i: usize) -> usize {
-    i * (2 * n - i - 1) / 2
+    i * (2 * n - i).saturating_sub(1) / 2
 }
 
 /// A table that is used again and again.
@@ -505,8 +505,7 @@ impl Placed {
             row.clear();
             row.extend(own.iter().map(|&n| volts[n as usize]));
             row.extend(others.map(|n| volts[n as usize]));
-            let all = f.count as usize * (row.len() - 1) - f.count as usize * (f.count as usize - 1) / 2;
-            let mut at = f.values + all;
+            let mut at = f.values + self::row(row.len(), own.len());
             for i in (0..own.len()).rev() {
                 let (before, after) = row.split_at_mut(i + 1);
                 at -= after.len();
