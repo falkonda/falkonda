@@ -25,6 +25,9 @@ const THICK: f64 = 3.3;
 /// Smaller holes are made by a laser and plated shut, or hold hardly any solder. In millimetres.
 const OPEN: f64 = 0.15;
 
+/// So often the speed at which a part would hold is worked out again.
+const CLOSER: usize = 2;
+
 /// What goes wrong with a part.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
@@ -97,7 +100,7 @@ pub struct Seen {
 }
 
 /// What is known about the small parts of a board.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, PartialEq, Debug, Default)]
 pub struct Look {
     /// All of them, the most endangered first.
     pub parts: Vec<Seen>,
@@ -120,15 +123,29 @@ impl Look {
         }
         let Some(bed) = Bed::new(board) else { return Look::default() };
         let known = std::mem::take(&mut *memory.0.lock().unwrap());
-        let all: Vec<(u64, Seen)> = small
+        let all: Vec<(Vec<(u64, Ends)>, Seen)> = small
             .par_iter()
             .map(|s| {
-                let mark = bed.mark(s, oven);
-                let ends = known.get(&mark).copied().unwrap_or_else(|| ends(&bed, s, oven));
-                (mark, Seen::new(*s, ends, oven))
+                let mut marks = Vec::new();
+                let mut warm = |oven: &Oven| {
+                    let mark = bed.mark(s, oven);
+                    let ends = known.get(&mark).copied().unwrap_or_else(|| ends(&bed, s, oven));
+                    marks.push((mark, ends));
+                    ends
+                };
+                let mut seen = Seen::new(*s, warm(oven), oven);
+                if seen.is_over(oven) {
+                    // Slower also means that the heat has more time to get apart, so what was worked out for
+                    // one speed is too much for a slower one.
+                    for _ in 0..CLOSER {
+                        let slow = Oven { ramp: seen.fastest, ..*oven };
+                        seen.fastest = Seen::new(*s, warm(&slow), &slow).fastest;
+                    }
+                }
+                (marks, seen)
             })
             .collect();
-        *memory.0.lock().unwrap() = all.iter().map(|(mark, seen)| (*mark, seen.ends)).collect();
+        *memory.0.lock().unwrap() = all.iter().flat_map(|a| a.0.iter().copied()).collect();
         let mut parts: Vec<Seen> = all.into_iter().map(|a| a.1).collect();
         parts.sort_by(|a, b| a.fastest.total_cmp(&b.fastest));
         let stands = parts.iter().filter(|s| s.is_over(oven)).map(|s| stands(&bed, s));
@@ -169,7 +186,7 @@ pub fn ends(bed: &Bed, small: &Small, oven: &Oven) -> Ends {
 
 impl Seen {
     pub fn new(small: Small, ends: Ends, oven: &Oven) -> Seen {
-        // Twice as fast leaves the ends twice as far apart, all but exactly.
+        // Twice as fast leaves the ends at most twice as far apart.
         let fastest = oven.ramp * small.size.limit() / ends.apart().max(1e-3);
         Seen { small, ends, fastest }
     }

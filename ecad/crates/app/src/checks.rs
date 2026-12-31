@@ -92,10 +92,11 @@ impl Kind {
         match self {
             Kind::Page(k) => (1, OnPage::ALL.iter().position(|a| *a == k)),
             Kind::Join(k) => (0, Slip::ALL.iter().position(|a| *a == k)),
-            Kind::Board(k) => (0, OnBoard::ALL.iter().position(|a| *a == k)),
-            Kind::Wish(k) => (2, Some(k as usize)),
-            Kind::Bend(k) => (1, Some(k as usize)),
-            Kind::Solder(k) => (3, Some(k as usize)),
+            // Among all that is no error, these matter more than how the print looks.
+            Kind::Solder(k) => (0, Some(k as usize)),
+            Kind::Board(k) => (1, OnBoard::ALL.iter().position(|a| *a == k)),
+            Kind::Bend(k) => (2, Some(k as usize)),
+            Kind::Wish(k) => (3, Some(k as usize)),
         }
     }
 }
