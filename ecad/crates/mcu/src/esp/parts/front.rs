@@ -201,7 +201,7 @@ impl Parts {
             Model::S3 => self.read_s3(at, now, space),
             Model::S2 => self.read_s2(at, now, space),
             Model::First => self.read_first(at, now),
-            Model::H2 => self.read_h2(at),
+            Model::H2 => self.read_h2(at, now),
             Model::C6 => None,
         };
         if special.is_some() {

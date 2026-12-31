@@ -4,12 +4,14 @@
 //! `hands [--minutes M] [--steps N] [--seed S] [--at-once J] [--out FOLDER] BOARD...`
 //! `hands --one BOARD SEED STEPS [--only I,J,...] [--loud]` does one row of steps again.
 //! `hands --untried FOLDER` lists what no row that wrote into that folder has pressed yet.
+//! `hands --huge PARTS FILE` writes a board with that many parts and twenty times as many tracks.
 //!
 //! Each row runs in a process and a copy of the project of its own, so nothing that breaks there ends the
 //! search, and nothing is written into the project itself. After every few steps the design is looked at:
 //! what it knows of its parts, tracks and so on must be what a program would read from the file, taking
 //! everything back must give the file from before byte by byte, and doing it again the present one.
 
+mod huge;
 mod look;
 mod shorten;
 mod steps;
@@ -68,6 +70,10 @@ fn main() -> ExitCode {
 fn run(args: &[String]) -> Result<ExitCode, Failure> {
     if args.first().is_some_and(|a| a == "--one") {
         return one(&args[1..]);
+    }
+    if let [flag, parts, file] = args && flag == "--huge" {
+        huge::write(parts.parse()?, Path::new(file))?;
+        return Ok(ExitCode::SUCCESS);
     }
     if let [flag, folder] = args && flag == "--untried" {
         return untried::list(Path::new(folder));

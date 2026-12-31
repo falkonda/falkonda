@@ -21,7 +21,7 @@ use ecad_scene::Source;
 use ecad_sexpr::NodeId;
 use std::sync::{Arc, Weak};
 
-const LABEL: &str = "Flexible parts";
+const LABEL: &str = "Rigid-flex";
 /// How far one has to pull for a bend at a slant.
 const PULLED: f64 = 800_000.0;
 /// A bend at a slant goes in steps of so many degrees.

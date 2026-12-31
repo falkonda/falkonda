@@ -43,6 +43,7 @@ mod thermal;
 mod variables;
 mod words;
 
+pub use alike::differs_from;
 pub use decisions::{Decisions, usual};
 pub use describe::{name, place};
 pub use ecad_finding::{Finding, Involved, Severity};

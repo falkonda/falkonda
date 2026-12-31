@@ -13,6 +13,7 @@ use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_guide::{Basis, Fix, Level, Mark, Tip};
 use ecad_roles::{Kind, NetKind, Roles};
 use ecad_sexpr::NodeId;
+use ecad_shape::Tree;
 use ecad_shape::item::{self, drawing};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -50,10 +51,57 @@ struct Print<'a> {
     follows: bool,
 }
 
+/// Boxes of parts, to find those around a place without looking at all of them.
+struct Boxes {
+    /// Which part each of them is of.
+    parts: Vec<usize>,
+    tree: Tree,
+}
+
+impl Boxes {
+    fn of(all: impl Iterator<Item = (usize, Rect)>) -> Boxes {
+        let (parts, boxes): (Vec<usize>, Vec<Rect>) = all.filter(|b| !b.1.is_empty()).unzip();
+        Boxes { parts, tree: Tree::new(&boxes) }
+    }
+
+    /// The parts whose box touches this one, in rising order.
+    fn at(&self, r: &Rect) -> impl Iterator<Item = usize> {
+        self.tree.find(r).into_iter().map(|k| self.parts[k])
+    }
+
+    /// The best one by `far`: how many millimetres it is away, and then whatever decides between equals.
+    fn nearest(&self, r: &Rect, far: impl Fn(usize) -> Option<(f64, f64)>) -> Option<(usize, f64)> {
+        /// Nothing on a board is farther away.
+        const ALL: f64 = 5000.0;
+        let mut reach = 2.0;
+        loop {
+            let around = r.grown((reach * f64::from(MM)).min(f64::from(Nm::MAX)) as Nm);
+            let found = self.at(&around).filter_map(|i| Some((i, far(i)?)));
+            let best = found.min_by(|a, b| a.1.0.total_cmp(&b.1.0).then(a.1.1.total_cmp(&b.1.1)));
+            // What lies outside of that is farther away.
+            if let Some((i, (gap, _))) = best
+                && gap <= reach
+            {
+                return Some((i, gap));
+            }
+            if reach > ALL {
+                return best.map(|(i, (gap, _))| (i, gap));
+            }
+            reach *= 3.0;
+        }
+    }
+}
+
 struct Picture<'a> {
     parts: Vec<Part<'a>>,
     prints: Vec<Print<'a>>,
     by_name: HashMap<String, Vec<usize>>,
+    /// Those with names that people look for, on each side by the letters of their names.
+    alike: HashMap<(usize, String), Boxes>,
+    /// All on each side.
+    all: [Boxes; 2],
+    /// Whether the right name of a part is on the board, wherever.
+    is_named: Vec<bool>,
 }
 
 impl<'a> Picture<'a> {
@@ -76,13 +124,24 @@ impl<'a> Picture<'a> {
         };
         let own = board.footprints.iter().enumerate().flat_map(|(i, f)| f.texts.iter().map(move |t| (t, Some(i))));
         let all = own.chain(board.texts.iter().map(|t| (t, None)));
-        Picture { prints: all.filter_map(|(t, of)| print(t, of)).collect(), parts, by_name }
+        let prints: Vec<Print> = all.filter_map(|(t, of)| print(t, of)).collect();
+        let mut groups: HashMap<(usize, String), Vec<(usize, Rect)>> = HashMap::new();
+        for (i, p) in parts.iter().enumerate().filter(|(_, p)| !is_silent(p.kind)) {
+            let Some(like) = letters(&p.name) else { continue };
+            for (side, body) in p.body.iter().enumerate() {
+                groups.entry((side, like.to_owned())).or_default().push((i, *body));
+            }
+        }
+        let alike = groups.into_iter().map(|(k, all)| (k, Boxes::of(all.into_iter()))).collect();
+        let all = [0, 1].map(|side| Boxes::of(parts.iter().enumerate().map(|(i, p)| (i, p.body[side]))));
+        let texts: HashSet<&str> = prints.iter().map(|p| p.text.text.trim()).collect();
+        let mut is_named: Vec<bool> = parts.iter().map(|p| texts.contains(p.name.as_str())).collect();
+        prints.iter().filter(|p| p.follows).filter_map(|p| p.of).for_each(|i| is_named[i] = true);
+        Picture { prints, parts, by_name, alike, all, is_named }
     }
 
-    /// Whether the right name of a part is on the board, wherever.
     fn is_named(&self, part: usize) -> bool {
-        let name = &self.parts[part].name;
-        self.prints.iter().any(|p| (p.of == Some(part) && p.follows) || p.text.text.trim() == name)
+        self.is_named[part]
     }
 
     /// The part that a name seems to be of, if that is another one than its own.
@@ -95,13 +154,12 @@ impl<'a> Picture<'a> {
     /// The nearest part on a side whose name has the same letters as `like`, and how far away it is. Nobody
     /// takes a "C5" for the name of a chip.
     fn nearest(&self, side: usize, r: &Rect, like: &str, but: Option<usize>) -> Option<(usize, f64)> {
-        let is_one = |(i, p): &(usize, &Part)| {
-            Some(*i) != but && !p.body[side].is_empty() && letters(&p.name) == Some(like) && !is_silent(p.kind)
-        };
-        let all = self.parts.iter().enumerate().filter(is_one).map(|(i, p)| (i, gap(r, &p.body[side])));
         // Of several that it lies on, the one whose middle is nearest.
-        let far = |i: usize| middle(&self.parts[i].body[side]).distance(middle(r));
-        all.min_by(|a, b| a.1.total_cmp(&b.1).then(far(a.0).total_cmp(&far(b.0))))
+        let far = |i: usize| {
+            let body = &self.parts[i].body[side];
+            (Some(i) != but).then(|| (gap(r, body), middle(body).distance(middle(r))))
+        };
+        self.alike.get(&(side, like.to_owned()))?.nearest(r, far)
     }
 }
 
@@ -228,12 +286,13 @@ fn astray<'a>(p: &'a Picture) -> Vec<(usize, usize, bool, &'a Print<'a>)> {
         let Some(part) = print.of.filter(is_told) else { continue };
         let own = &p.parts[part].body[print.side];
         // A module or a card over the part is over its name too.
-        let others = || p.parts.iter().enumerate().filter(|(i, o)| *i != part && !o.body[print.side].is_empty() && !labels::lies_in(own, &o.body[print.side]));
+        let is_other = |i: usize| i != part && !labels::lies_in(own, &p.parts[i].body[print.side]);
+        let all = &p.all[print.side];
         if own.is_empty() || p.seems_of(print, part).is_some() {
             continue;
         }
-        let over = others().find(|(_, o)| common(&print.bounds, &o.body[print.side]) > UNDER * square(&print.bounds));
-        if let Some((other, _)) = over {
+        let over = all.at(&print.bounds).find(|&i| is_other(i) && common(&print.bounds, &p.parts[i].body[print.side]) > UNDER * square(&print.bounds));
+        if let Some(other) = over {
             found.push((part, other, true, print));
             continue;
         }
@@ -241,7 +300,7 @@ fn astray<'a>(p: &'a Picture) -> Vec<(usize, usize, bool, &'a Print<'a>)> {
         if far <= FAR {
             continue;
         }
-        let near = others().map(|(i, o)| (i, gap(&print.bounds, &o.body[print.side]))).min_by(|a, b| a.1.total_cmp(&b.1));
+        let near = all.nearest(&print.bounds, |i| is_other(i).then(|| (gap(&print.bounds, &p.parts[i].body[print.side]), 0.0)));
         if let Some((other, _)) = near.filter(|n| n.1 * TIMES < far) {
             found.push((part, other, false, print));
         }

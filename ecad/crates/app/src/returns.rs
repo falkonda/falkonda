@@ -592,7 +592,7 @@ impl Returns {
         let mut pressed = None;
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
-        if ui.closable(top, "Where the current flows", "", "close returns") {
+        if ui.closable(top, crate::app::Command::Returns.name(), "", "close returns") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);
@@ -648,7 +648,8 @@ impl Returns {
                 self.is_whole |= clicked;
             }
             y += 10.0;
-            says(ui, at, &mut y, "Click on any track to see its current. Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips.", theme::QUIET);
+            let any = if self.one.is_some() { "Click on any track to see its current. " } else { "" };
+            says(ui, at, &mut y, &format!("{any}Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips."), theme::QUIET);
             y - at.y
         });
         pressed

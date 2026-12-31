@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-const LABEL: &str = "Lead pads out";
+const LABEL: &str = "Fanout";
 /// How long the search may take. The largest chips need a few seconds.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long a frame waits for it, so that small chips are there at once.

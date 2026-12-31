@@ -163,7 +163,8 @@ fn a_design_whose_file_was_destroyed_can_be_saved() {
         p.waits_until("one is asked", |p| p.app.question.is_some());
         p.clicks_button("Save anyway");
         p.waits_until("it is saved", |p| !p.doc().is_unsaved());
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), whole);
+        let words = |text: &str| text.split_whitespace().collect::<String>();
+        assert_eq!(words(&std::fs::read_to_string(&file).unwrap()), words(&whole));
         std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
     }
 }

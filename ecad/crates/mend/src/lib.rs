@@ -11,13 +11,16 @@ mod strand;
 mod tally;
 
 use change::Change;
-use ecad_board::{Board, Edit, EditError, NetId};
+use ecad_autoroute::reasons::joined;
+use ecad_board::{Board, Edit, EditError, Footprint, NetId};
 use ecad_compute::{Compute, Watch};
 use ecad_connect::settle_nets;
 use ecad_drc::{Decisions, Finding, Kind, check_settled};
 use ecad_edit::values::set_value;
 use ecad_geom::{Nm, Pt, Rect, format_mm};
+use ecad_rules::{Item, Rules};
 use ecad_sexpr::NodeId;
+use ecad_shape::Places;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 pub use stand::Settled;
@@ -57,6 +60,8 @@ pub enum Refusal {
     Locked,
     /// The two lines of a fast pair belong together.
     Pair,
+    /// The part joins its pads by itself. Only a person knows whether that is meant.
+    Tie,
     /// All that was tried left the mistake, or made another one.
     NoWay,
     /// The two ends of a small part still melt too far apart.
@@ -74,6 +79,7 @@ impl Refusal {
             Refusal::Parts => "This is about parts, and a repair can only change tracks and vias.",
             Refusal::Locked => "The tracks here are locked, so they stay as they are.",
             Refusal::Pair => "These tracks are a pair that has to stay together. Lay it by hand.",
+            Refusal::Tie => "The part joins these pads with copper of its own. If that is meant, repair it alone: that marks it as a net tie.",
             Refusal::NoWay => "No repair was found that does not cause another mistake.",
             Refusal::Heat => "Bridges and narrower tracks are not enough here, or have no room. Move vias away from this pad, or ask the factory to warm the board more slowly.",
             Refusal::Paste => "The openings for solder paste are drawn by hand in this footprint. Make them equal there.",
@@ -125,6 +131,8 @@ enum Way {
     Via(NodeId, Nm, Nm),
     /// Both lines of a pair go, and come again side by side.
     Pair([NetId; 2]),
+    /// A part says that it joins these pads on purpose.
+    Tie(NodeId, String),
 }
 
 /// Knows what is wrong with a board, and repairs it.
@@ -194,7 +202,8 @@ impl Mender {
             let next = self.findings().find(is_next).cloned();
             let Some(f) = next else { break };
             watch.set(total.saturating_sub(count(&self)) + left.len() as u32, total);
-            match self.after(&f, compute, watch, FOLLOWERS) {
+            let after = if self.tie(&f).is_some() { Err(Refusal::Tie) } else { self.after(&f, compute, watch, FOLLOWERS) };
+            match after {
                 Ok(after) => {
                     let change = Change::between(&self.settled, &after.settled);
                     let settled = self.tally.sum() - after.tally.sum();
@@ -270,6 +279,9 @@ impl Mender {
             return Ok(vec![vec![Way::Join(net)]]);
         }
 
+        if let Some(tie) = self.tie(f) {
+            return Ok(vec![vec![tie]]);
+        }
         let own: Vec<Copper> = f.items.iter().filter_map(|i| self.copper(i.node)).collect();
         if own.is_empty() {
             return Err(Refusal::Parts);
@@ -302,6 +314,18 @@ impl Mender {
             ways.push(vec![Way::Anew(nets.iter().flat_map(|&n| self.free_copper(n)).collect())]);
         }
         Ok(ways)
+    }
+
+    /// If it is about copper with which a part joins its own pads, the part can say that it is meant.
+    fn tie(&self, f: &Finding<Kind>) -> Option<Way> {
+        if !matches!(f.kind, Kind::ShortingItems | Kind::Clearance | Kind::SolderMaskBridge) {
+            return None;
+        }
+        let is_about = |part: &Footprint| Item::parts(part).filter(|i| matches!(i, Item::Shape(..))).any(|i| f.items.iter().any(|o| Some(o.node) == i.node()));
+        let part = self.settled.footprints.iter().find(|p| is_about(p))?;
+        let rules = Rules::load(&self.settled, &Places::new(&self.settled));
+        let joined = joined(&self.settled, &rules).into_iter().find(|j| j.footprint == part.node)?;
+        Some(Way::Tie(part.node, joined.pads.into_iter().collect::<Vec<_>>().join(", ")))
     }
 
     /// The size that a via needs, no larger than that.
@@ -392,7 +416,7 @@ impl Mender {
             Way::Anew(all) => all.clone(),
             Way::Without(node) => vec![*node],
             Way::Pair(nets) => nets.iter().flat_map(|&n| self.free_copper(n)).collect(),
-            Way::Join(_) | Way::Width(..) | Way::Via(..) => Vec::new(),
+            Way::Join(_) | Way::Width(..) | Way::Via(..) | Way::Tie(..) => Vec::new(),
         };
         if !gone.is_empty() {
             edit(&mut board, &|e| e.delete(&gone))?;
@@ -408,10 +432,22 @@ impl Mender {
                 })?
             })?;
         }
+        if let Way::Tie(node, pads) = way {
+            edit(&mut board, &|e| {
+                e.change(*node, |doc| {
+                    let (head, group) = (doc.new_atom("net_tie_pad_groups"), doc.new_str(pads));
+                    let list = doc.new_list(&[head, group]);
+                    match doc.find(*node, "attr") {
+                        Some(attr) => doc.insert_after(attr, list),
+                        None => doc.append(*node, list),
+                    }
+                })
+            })?;
+        }
         let nets: BTreeSet<NetId> = match way {
             Way::Anew(_) => gone.iter().filter_map(|&n| self.copper(n)).map(|c| c.net).collect(),
             Way::Join(net) => BTreeSet::from([*net]),
-            Way::Pair(_) | Way::Without(_) | Way::Width(..) | Way::Via(..) => BTreeSet::new(),
+            Way::Pair(_) | Way::Without(_) | Way::Width(..) | Way::Via(..) | Way::Tie(..) => BTreeSet::new(),
         };
         let mut settled = board.clone();
         settle_nets(&mut settled);

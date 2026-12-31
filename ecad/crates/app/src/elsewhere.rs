@@ -217,7 +217,6 @@ impl App {
 
     fn finish_reading(&mut self) {
         let Some(mut reading) = self.elsewhere.reading.take() else { return };
-        let i = usize::from(!reading.on_page);
         if reading.read.is_none() {
             match reading.result.try_recv() {
                 Ok(Ok(read)) => reading.read = Some(read),

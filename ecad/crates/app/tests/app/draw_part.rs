@@ -5,7 +5,7 @@ use ecad_app::app::Command;
 use ecad_app::input::{Button, Event, Key};
 
 impl Person {
-    fn drags_pin(&mut self, number: &str, by: [f64; 2]) {
+    pub fn drags_pin(&mut self, number: &str, by: [f64; 2]) {
         let [x, y] = self.app.place_of_pin(number).unwrap();
         self.does(Event::Pointer([x, y]));
         self.does(Event::Press(Button::Left));
@@ -13,7 +13,7 @@ impl Person {
         self.does(Event::Release(Button::Left));
     }
 
-    fn symbol_of(&self, reference: &str) -> String {
+    pub fn symbol_of(&self, reference: &str) -> String {
         let design = &self.doc().pages.as_ref().unwrap().design;
         let has = |s: &&ecad_schematic::Symbol| s.fields.iter().any(|f| f.name == "Reference" && f.value == reference);
         design.pages.iter().flat_map(|(_, p)| &p.symbols).find(has).unwrap().lib_id.clone()

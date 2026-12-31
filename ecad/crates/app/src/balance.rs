@@ -126,7 +126,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, "Copper spread evenly", head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Balance.name(), head);
         let words = "Where a layer is bare, tracks get too thick in the bath, and the board bends in the oven. Dots of \
                      copper that touch nothing help";
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
@@ -325,7 +325,7 @@ fn list(ui: &mut Ui, area: Area, page: &mut Balance, found: &Found, plan: &Plan,
     ui.scrolled("balance", area, |ui, mut inside| {
         let top = inside.y;
         inside.w -= 10.0;
-        ui.text(inside.cut_top(22.0), Side::Left, "LAYERS THAT GET DOTS", small.semibold());
+        ui.text(inside.cut_top(22.0), Side::Left, "Layers that get dots", small.semibold());
         for s in &plan.look.sheets {
             let mut row = inside.cut_top(42.0);
             let name = found.name(s.layer);

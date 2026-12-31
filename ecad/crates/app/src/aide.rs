@@ -557,7 +557,8 @@ impl App {
             || self.is_dragging_copper()
             || self.drawing.as_ref().is_some_and(Drawing::is_busy)
             || self.typing.is_some()
-            || self.menu.is_some();
+            || self.menu.is_some()
+            || self.offers.is_some();
         let asks = self.question.is_some() || self.review.is_some() || self.chooser.is_some();
         (hands || asks).then_some("the person is in the middle of a change of their own\n  fix: try again in a moment")
     }

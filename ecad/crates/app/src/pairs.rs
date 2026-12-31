@@ -558,7 +558,7 @@ impl Pairs {
         let mut pressed = None;
         let mut rest = area;
         let is_busy = self.running.is_some() || self.work.is_some();
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Pairs, side by side", if is_busy { "Working…" } else { "" }, "close pairs") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Pairs.name(), if is_busy { "Working…" } else { "" }, "close pairs") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);

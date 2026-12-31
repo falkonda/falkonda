@@ -39,8 +39,9 @@ pub fn run(what: &str, words: &[&str]) -> Outcome {
         "buy" => crate::buy::buy(words),
         "have" => crate::buy::have(words),
         "shops" => crate::buy::shops(words),
+        "team" => crate::team::team(words),
         _ => {
-            let all = "find, add, make, edit, pads, read, get, packages, packs, share, give, follow, check, collect, keep, instead, buy, have and shops";
+            let all = "find, add, make, edit, pads, read, get, packages, packs, share, give, follow, check, collect, keep, instead, buy, have, shops and team";
             Err(format!("ecad parts can {all}, not {what}").into())
         }
     }
