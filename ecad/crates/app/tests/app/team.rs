@@ -60,6 +60,16 @@ impl Person {
         self.wait(0.05);
     }
 
+    /// Until something was read in the background.
+    fn waits_for_button(&mut self, name: &str) {
+        let start = std::time::Instant::now();
+        while self.app.place_of_button(name).is_none() {
+            assert!(start.elapsed().as_secs() < 60, "{name} never came");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            self.wait(0.02);
+        }
+    }
+
     fn joins(&mut self, room: &Room) {
         self.app.run(Command::Team);
         self.waits_for_the_team();
@@ -202,7 +212,7 @@ fn own_parts_go_to_the_others() {
     change(&own, "Mine.kicad_mod", "R_0603_1608Metric", "Mine");
     p.joins(&room);
     p.clicks_button("team give");
-    p.wait(0.3);
+    p.waits_for_button("team gives My_Parts:Mine");
     p.clicks_button("team gives My_Parts:Mine");
     p.clicks_button("Add 1 part");
     p.waits_for_the_team();
@@ -213,7 +223,7 @@ fn own_parts_go_to_the_others() {
     // Another one with the same name is not put in its place without a word.
     change(&own, "Mine.kicad_mod", "(size 0.8 0.95)", "(size 0.6 0.95)");
     p.clicks_button("team give");
-    p.wait(0.3);
+    p.waits_for_button("team gives My_Parts:Mine");
     p.clicks_button("team gives My_Parts:Mine");
     p.clicks_button("Add 1 part");
     p.waits_for_the_team();

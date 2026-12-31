@@ -148,7 +148,6 @@ pub enum Request {
     ChooseParts,
     /// Wants a folder, as `Event::File`, and says what for.
     ChooseFolder(&'static str),
-
     /// Wants a file for a script, as `Event::SaveScript`. With a folder and a name to start with.
     NameScript(Option<PathBuf>, String),
     /// Wants a file for a pack of parts, as `Event::SavePack`. With a name to start with.

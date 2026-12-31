@@ -341,7 +341,6 @@ impl Ui {
     }
 
     pub fn hovers(&self, area: Area) -> bool {
-
         let area = self.clip().overlap(area);
         !self.blocked && self.input.pointer.is_some_and(|p| area.has(p))
     }

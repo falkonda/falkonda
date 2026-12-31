@@ -1531,7 +1531,6 @@ fn newer_part(s: &mut Stage) {
 }
 
 fn packs(s: &mut Stage) {
-
     let open = s.since(0.7, 0.5);
     for i in 0..8usize {
         let from = 1.1 + 0.2 * i as f32;

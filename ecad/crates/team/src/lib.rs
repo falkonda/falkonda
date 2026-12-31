@@ -223,7 +223,6 @@ impl Team {
         (changes + marks).max(1)
     }
 
-
     /// Changes the name that others read beside new changes.
     pub fn call_me(&mut self, who: &str) -> Result<(), Error> {
         who.trim().clone_into(&mut self.who);
@@ -286,7 +285,6 @@ impl Team {
     }
 
     /// All that was done to a part, the newest first.
-
     pub fn history(&self, part: &str) -> Vec<Change> {
         let Some(line) = self.known.parts.get(part) else { return Vec::new() };
         let mut all = line.changes.clone();

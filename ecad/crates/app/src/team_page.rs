@@ -58,7 +58,6 @@ enum At {
 type Act = Box<dyn FnOnce(&mut Team) -> Result<Said, ecad_team::Error> + Send>;
 
 /// Parts of this person that others don't have yet.
-
 struct Giving {
     all: Option<Vec<String>>,
     coming: Option<Receiver<Vec<String>>>,
@@ -301,7 +300,7 @@ impl Page {
                 continue;
             }
             ui.fill(Area { h: 1.0, ..line }, 0.0, theme::PANEL_EDGE);
-            let r = ui.sense(id(&format!("team part {}", p.id)), line);
+            let r = ui.sense(id(format!("team part {}", p.id)), line);
             if r.hovered {
                 ui.fill(line.inset(0.0, 1.0), theme::SMALL_RADIUS, theme::HOVER);
             }
@@ -416,7 +415,6 @@ impl Page {
             rest.cut_top(5.0);
         }
         rest.y - at.y
-
     }
 
     /// Own parts to tick, or what the others have under the same name.

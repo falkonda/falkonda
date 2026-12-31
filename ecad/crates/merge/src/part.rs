@@ -152,7 +152,6 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
     let text = |doc: &Doc, all: &[NodeId]| {
         let words = all.iter().skip(1).map(|w| doc.text(*w).into_owned());
         words.filter(|w| w != "hide").map(|w| if w == "~" { String::new() } else { w }).collect::<Vec<_>>()
-
     };
     let (x, y) = (text(old, &base_words), text(new, &own_words));
     match (is_hidden(old, b), is_hidden(new, m)) {
@@ -255,7 +254,6 @@ fn looks(doc: &Doc, effects: NodeId) -> Vec<String> {
 }
 
 fn name_of(doc: &Doc, pin: NodeId) -> String {
-
     let name = doc.find(pin, "name").and_then(|n| doc.arg(n, 0)).map(|a| doc.text(a).into_owned());
     name.unwrap_or_default()
 }

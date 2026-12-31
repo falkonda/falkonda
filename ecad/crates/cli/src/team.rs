@@ -236,7 +236,6 @@ fn by(who: &str, when: u64) -> String {
     if who.is_empty() { format!(", {}", ago(when)) } else { format!(" by {who}, {}", ago(when)) }
 }
 
-
 fn approved(mark: &Mark) -> String {
     let note = if mark.note.is_empty() { String::new() } else { format!(": {}", mark.note) };
     format!("approved{}{note}", by(&mark.who, mark.when))
@@ -264,7 +263,6 @@ fn counted(team: &Team) -> String {
     let good = parts.iter().filter(|p| p.approved.is_some()).count();
     let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
     format!("{} and {}, {good} approved", count(symbols, "symbol"), count(parts.len() - symbols, "footprint"))
-
 }
 
 /// Takes in what was changed with other programs in the copy, before something is done with it.

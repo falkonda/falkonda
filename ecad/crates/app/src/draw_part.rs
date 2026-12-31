@@ -1461,7 +1461,6 @@ fn words_for(id: &str, changed: &[String], kept: &[String]) -> String {
 }
 
 fn reference(s: &ecad_schematic::Symbol) -> String {
-
     s.fields.iter().find(|f| f.name == "Reference").map_or_else(String::new, |f| f.value.clone())
 }
 

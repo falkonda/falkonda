@@ -92,7 +92,6 @@ impl Change {
 }
 
 /// What somebody says about a version of a part.
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Say {
     Approved,

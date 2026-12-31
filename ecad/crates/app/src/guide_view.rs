@@ -608,7 +608,6 @@ impl App {
             }
             Some(Click::TakeNewer) => self.take_easy(),
             Some(Click::LaterNewer) => self.leave_newer(),
-
             Some(Click::List) => self.guide.list = !self.guide.list,
             Some(Click::Run(c)) => self.do_next(c),
             Some(Click::Look(stage)) => self.look_at_stage(stage),

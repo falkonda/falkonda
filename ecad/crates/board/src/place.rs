@@ -413,7 +413,6 @@ impl OfBoard {
         let said = ["exclude_from_bom", "dnp"].into_iter().filter(|w| has(doc, old, w)).collect();
         let own = own(doc, old, base.map(|b| (b, b.root())));
         OfBoard { fields, texts, own, pads: own_pads, words: said }
-
     }
 
     fn give(self, doc: &mut Doc, new: NodeId, is_moved: bool) {
@@ -475,7 +474,6 @@ impl OfBoard {
 }
 
 /// Whether a pad has copper, going by its list of layers.
-
 fn is_on_copper(doc: &Doc, pad: NodeId) -> bool {
     let layers = doc.find(pad, "layers");
     layers.is_some_and(|l| doc.args(l).any(|a| doc.text(a).ends_with(".Cu")))

@@ -224,7 +224,6 @@ impl App {
                 locked = held;
                 if let (Ok(source), false) = (source, free.is_empty()) {
                     match board.exchange(&free, &source, id) {
-
                         Ok(gone) => lost = gone,
                         Err(why) => return self.tell(format!("{words}. {why}"), true),
                     }
