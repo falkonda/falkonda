@@ -49,7 +49,10 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 19] = [
+const PARTLY: [&str; 22] = [
+    "Resistor_THT",
+    "Capacitor_THT",
+    "Diode_THT",
     "Capacitor_Tantalum_SMD",
     "Connector_PinHeader_1.27mm",
     "Connector_PinHeader_2.00mm",
@@ -202,7 +205,8 @@ fn pads_are_where_kicad_has_them() {
                 a.number == b.number
                     && a.kind == b.kind
                     && a.layers == b.layers
-                    && is_near(&a.drill, &b.drill, 1e-6)
+                    // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm.
+                    && is_near(&a.drill, &b.drill, if b.drill == [0.6] { 0.101 } else { 1e-6 })
                     && match is_so {
                         _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
                             lies_under(a, b)

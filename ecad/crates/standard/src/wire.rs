@@ -1,0 +1,455 @@
+//! Parts with two wires through the board: resistors, capacitors, diodes. The name says how large the
+//! body is and how far apart the wires are; how thick these are comes from data sheets.
+
+use crate::draw::{Page, ROOM, mm};
+use std::f64::consts::{PI, TAU};
+use std::fmt::Write;
+
+enum Body {
+    /// Its wires are bent down at both ends.
+    Lying { long: f64, thick: f64 },
+    /// One wire is bent back down along it. It stands at lead 1 or 2.
+    Standing { thick: f64, at_second: bool },
+    /// An upright can between the wires.
+    Can { thick: f64 },
+    /// A box or a disc, as it looks from above.
+    Block { long: f64, wide: f64 },
+}
+
+struct Part {
+    library: &'static str,
+    name: String,
+    about: String,
+    tags: &'static str,
+    body: Body,
+    pitch: f64,
+    /// The thickest that the wire can be.
+    wire: f64,
+    hole: f64,
+    /// Lead 1 is the plus of a capacitor or the cathode of a diode.
+    mark: Mark,
+}
+
+#[derive(PartialEq)]
+enum Mark {
+    None,
+    Plus,
+    Cathode,
+}
+
+/// Size by DIN, length, thickness, wire, hole, and how far apart the wires are, lying and standing.
+/// Vishay MBA, MBB, MBE (28766) and BCcomponents; the two small ones also Yageo MF0.
+type Axial = (&'static str, [f64; 4], &'static [&'static str], &'static [&'static str]);
+const RESISTORS: [Axial; 3] = [
+    ("0204_L3.6mm_D1.6mm", [3.6, 1.6, 0.5, 0.7], &["5.08", "7.62"], &["1.90", "2.54", "5.08"]),
+    ("0207_L6.3mm_D2.5mm", [6.5, 2.5, 0.6, 0.8], &["7.62", "10.16", "15.24"], &["2.54", "5.08"]),
+    ("0414_L11.9mm_D4.5mm", [11.9, 4.5, 0.8, 1.2], &["15.24", "20.32", "25.40"], &["5.08", "7.62"]),
+];
+
+/// The same, by JEDEC DO-204 (AG, AH, AL, AC). DO-41 also by MCC.
+const DIODES: [Axial; 4] = [
+    ("DO-34_SOD68", [3.04, 1.9, 0.55, 0.75], &["7.62", "10.16", "12.70"], &["2.54", "5.08"]),
+    (
+        "DO-35_SOD27",
+        [5.08, 2.28, 0.55, 0.8],
+        &["7.62", "10.16", "12.70"],
+        &["2.54", "3.81", "5.08"],
+    ),
+    ("DO-41_SOD81", [5.2, 2.71, 0.9, 1.1], &["7.62", "10.16", "12.70"], &["2.54", "3.81", "5.08"]),
+    ("DO-15", [7.62, 3.55, 0.88, 1.2], &["10.16", "12.70", "15.24"], &["2.54", "3.81", "5.08"]),
+];
+
+/// Thickness, the thickest wire, hole, and how far apart the wires are. Panasonic FC, FR and M: 0.45, 0.5,
+/// 0.6 or 0.8 mm of wire, each up to 0.05 mm more.
+type Can = (&'static str, f64, f64, &'static [&'static str]);
+const CANS: [Can; 7] = [
+    ("4.0", 0.5, 0.7, &["1.50", "2.00"]),
+    ("5.0", 0.55, 0.8, &["2.00", "2.50"]),
+    ("6.3", 0.55, 0.8, &["2.50"]),
+    ("8.0", 0.65, 0.8, &["2.50", "3.50", "3.80", "5.00"]),
+    ("10.0", 0.65, 1.0, &["2.50", "3.50", "3.80", "5.00", "7.50"]),
+    ("12.5", 0.85, 1.2, &["2.50", "5.00", "7.50"]),
+    ("16.0", 0.85, 1.2, &["7.50"]),
+];
+
+/// Those that work either way round: thickness, heights, pitch, wire and hole.
+type Plain = (&'static str, &'static [&'static str], &'static str, f64, f64);
+const PLAIN_CANS: [Plain; 8] = [
+    ("4.0", &["5.0", "7.0"], "1.50", 0.5, 0.7),
+    ("5.0", &["5.0", "7.0"], "2.00", 0.5, 0.7),
+    ("5.0", &["11.0"], "2.00", 0.55, 0.8),
+    ("6.3", &["5.0", "7.0", "11.0"], "2.50", 0.55, 0.8),
+    ("8.0", &["7.0", "11.5"], "3.50", 0.65, 0.8),
+    ("10.0", &["12.5", "16.0", "20.0"], "5.00", 0.65, 0.8),
+    ("12.5", &["20.0", "25.0"], "5.00", 0.65, 0.8),
+    ("16.0", &["25.0", "31.5"], "7.50", 0.85, 1.0),
+];
+
+/// Film capacitors: length, widths, pitch, what stands after the name, wire and hole. Wima MKS 4 with
+/// MKP 10, and MKS 2; without a name after it Vishay MKT370. Wima prints 18 mm where the name says 19.
+type Film = (&'static str, &'static [&'static str], &'static str, &'static str, f64, f64);
+const FILMS: [Film; 9] = [
+    ("7.2", &["2.5", "3.5", "4.5", "6.0"], "5.00", "", 0.55, 0.75),
+    (
+        "7.2",
+        &["2.5", "3.0", "3.5", "4.5", "5.5", "7.2", "11.0"],
+        "5.00",
+        "_FKS2_FKP2_MKS2_MKP2",
+        0.55,
+        0.8,
+    ),
+    ("10.0", &["2.5", "3.0", "4.0"], "7.50", "_MKS4", 0.6, 1.0),
+    ("10.3", &["4.5", "5.0", "5.7", "7.2"], "7.50", "_MKS4", 0.6, 1.0),
+    ("13.0", &["4.0", "5.0", "6.0"], "10.00", "_FKS3_FKP3_MKS4", 0.6, 1.0),
+    ("19.0", &["5.0", "6.0", "7.0", "8.0", "9.0"], "15.00", "_MKS4", 0.8, 1.2),
+    ("26.5", &["6.0", "7.0", "8.5", "10.5"], "22.50", "_MKS4", 0.8, 1.2),
+    ("31.5", &["9.0", "11.0", "13.0", "15.0", "17.0", "20.0"], "27.50", "_MKS4", 0.8, 1.2),
+    (
+        "41.5",
+        &["13.0", "15.0", "17.0", "19.0", "20.0", "24.0", "31.0", "35.0", "40.0"],
+        "37.50",
+        "_MKS4",
+        1.0,
+        1.4,
+    ),
+];
+
+/// Ceramic discs: thickness of the disc from the side, its diameters, and pitches. The wires are up to
+/// 0.65 mm thick at Vishay (D series, 561R) and Murata (DE2).
+type Disc = (&'static str, &'static [&'static str], &'static [&'static str]);
+const DISCS: [Disc; 16] = [
+    ("1.6", &["3.0"], &["2.50"]),
+    ("2.0", &["3.0"], &["2.50"]),
+    ("2.1", &["3.4"], &["2.50"]),
+    ("2.6", &["3.8"], &["2.50"]),
+    ("1.9", &["4.3"], &["5.00"]),
+    ("2.5", &["5.0"], &["2.50"]),
+    ("2.5", &["4.7", "5.0", "6.0", "7.0", "7.5", "8.0", "9.0", "10.0"], &["5.00"]),
+    ("3.2", &["5.1"], &["5.00"]),
+    ("4.4", &["6.0", "7.5"], &["5.00"]),
+    ("5.0", &["7.5"], &["5.00", "7.50", "10.00"]),
+    ("5.0", &["8.0"], &["5.00", "7.50", "10.00"]),
+    ("5.0", &["9.0"], &["5.00", "7.50", "10.00"]),
+    ("5.0", &["10.5"], &["5.00", "7.50", "10.00"]),
+    ("5.0", &["11.0"], &["5.00", "7.50", "10.00"]),
+    ("5.0", &["12.5"], &["7.50", "10.00"]),
+    ("5.0", &["14.5", "16.0"], &["7.50", "10.00"]),
+];
+
+fn number(text: &str) -> f64 {
+    text.parse().expect("the tables above hold numbers")
+}
+
+pub(crate) fn resistors() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (size, [long, thick, wire, hole], lying, standing) in RESISTORS {
+        let part = |pitch: &str, way: &str, body: Body| Part {
+            library: "Resistor_THT",
+            name: format!("R_Axial_DIN{size}_P{pitch}mm_{way}"),
+            about: format!("Resistor with wires, DIN {}, {pitch} mm apart", &size[..4]),
+            tags: "resistor axial",
+            body,
+            pitch: number(pitch),
+            wire,
+            hole,
+            mark: Mark::None,
+        };
+        out.extend(lying.iter().map(|p| part(p, "Horizontal", Body::Lying { long, thick })));
+        let up = |p: &&str| part(p, "Vertical", Body::Standing { thick, at_second: false });
+        out.extend(standing.iter().map(up));
+    }
+    out.iter().map(Part::file).collect()
+}
+
+pub(crate) fn diodes() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (size, [long, thick, wire, hole], lying, standing) in DIODES {
+        let part = |pitch: &str, way: &str, body: Body| Part {
+            library: "Diode_THT",
+            name: format!("D_{size}_P{pitch}mm_{way}"),
+            about: format!(
+                "Diode with wires, {}, {pitch} mm apart, cathode is number 1",
+                size.replace('_', ", ")
+            ),
+            tags: "diode axial",
+            body,
+            pitch: number(pitch),
+            wire,
+            hole,
+            mark: Mark::Cathode,
+        };
+        for p in lying {
+            out.push(part(p, "Horizontal", Body::Lying { long, thick }));
+        }
+        for p in standing {
+            for (way, at_second) in [("Vertical_AnodeUp", false), ("Vertical_CathodeUp", true)] {
+                out.push(part(p, way, Body::Standing { thick, at_second }));
+            }
+        }
+    }
+    out.iter().map(Part::file).collect()
+}
+
+pub(crate) fn capacitors() -> Vec<(String, String)> {
+    let part = |name: String, about: String, body, pitch: &str, wire, hole| Part {
+        library: "Capacitor_THT",
+        name,
+        about,
+        tags: "capacitor radial",
+        body,
+        pitch: number(pitch),
+        wire,
+        hole,
+        mark: Mark::None,
+    };
+    let mut out = Vec::new();
+    let large: Can = ("18.0", 0.85, 1.2, &["7.50"]);
+    for (thick, wire, hole, pitches) in CANS.into_iter().chain([large]) {
+        for pitch in pitches {
+            // Wires that are bent so near to each other leave no room for a larger ring.
+            let hole = if thick == "10.0" && *pitch == "2.50" { 0.8 } else { hole };
+            let name = format!("CP_Radial_D{thick}mm_P{pitch}mm");
+            let about = format!(
+                "Electrolytic capacitor with wires, {thick} mm thick, {pitch} mm apart, plus at 1"
+            );
+            let body = Body::Can { thick: number(thick) };
+            out.push(Part { mark: Mark::Plus, ..part(name, about, body, pitch, wire, hole) });
+        }
+    }
+    let large: Plain = ("18.0", &["35.5"], "7.50", 0.85, 1.0);
+    for (thick, heights, pitch, wire, hole) in PLAIN_CANS.into_iter().chain([large]) {
+        for high in heights {
+            let name = format!("C_Radial_D{thick}mm_H{high}mm_P{pitch}mm");
+            let about = format!(
+                "Electrolytic capacitor with wires that works either way round, {thick} mm thick, \
+                 {high} mm high, {pitch} mm apart"
+            );
+            out.push(part(name, about, Body::Can { thick: number(thick) }, pitch, wire, hole));
+        }
+    }
+    let widest: Film = ("7.2", &["8.5"], "5.00", "_FKP2_FKP2_MKS2_MKP2", 0.55, 0.8);
+    for (long, widths, pitch, series, wire, hole) in FILMS.into_iter().chain([widest]) {
+        for wide in widths {
+            let name = format!("C_Rect_L{long}mm_W{wide}mm_P{pitch}mm{series}");
+            let about =
+                format!("Film capacitor with wires, {long} x {wide} mm, wires {pitch} mm apart");
+            let body = Body::Block { long: number(long), wide: number(wide) };
+            out.push(part(name, about, body, pitch, wire, hole));
+        }
+    }
+    for (wide, sizes, pitches) in DISCS {
+        for size in sizes {
+            for pitch in pitches {
+                let name = format!("C_Disc_D{size}mm_W{wide}mm_P{pitch}mm");
+                let about = format!(
+                    "Ceramic disc capacitor with wires, {size} mm across, {wide} mm thick, \
+                     wires {pitch} mm apart"
+                );
+                let body = Body::Block { long: number(size), wide: number(wide) };
+                // KiCad has one thin disc with the larger hole, and boards may rely on it.
+                let is_large = wide == "5.0" || (wide == "2.5" && *size == "7.5");
+                out.push(part(name, about, body, pitch, 0.65, if is_large { 1.0 } else { 0.8 }));
+            }
+        }
+    }
+    out.iter().map(Part::file).collect()
+}
+
+fn circle(page: &mut Page, middle: f64, radius: f64, width: f64, layer: &str) {
+    page.add(&format!(
+        "(fp_circle (center {0} 0) (end {1} 0) (stroke (width {width}) (type solid)) (fill none) \
+         (layer \"{layer}\"))",
+        mm(middle),
+        mm(middle + radius)
+    ));
+}
+
+impl Part {
+    /// A ring half as wide as the hole, but never less than 0.3 mm from one pad to the other.
+    fn pad(&self) -> f64 {
+        (2.0 * self.hole).min(self.pitch - 0.3)
+    }
+
+    fn file(&self) -> (String, String) {
+        assert!(self.hole - self.wire > 0.149, "{}: the wire does not fit", self.name);
+        let ring = self.pad() / 2.0;
+        // What is printed stays so far from the middle of a pad.
+        let clear = ring + 0.26;
+        let middle = self.pitch / 2.0;
+        // Of the body: its middle, and half of its size.
+        let (at, half) = match self.body {
+            Body::Lying { long, thick } => (middle, [long / 2.0, thick / 2.0]),
+            Body::Standing { thick, at_second } => {
+                (if at_second { self.pitch } else { 0.0 }, [thick / 2.0; 2])
+            }
+            Body::Can { thick } => (middle, [thick / 2.0; 2]),
+            Body::Block { long, wide } => (middle, [long / 2.0, wide / 2.0]),
+        };
+        let left = (at - half[0]).min(-ring) - ROOM;
+        let right = (at + half[0]).max(self.pitch + ring) + ROOM;
+        let up = half[1].max(ring) + ROOM;
+        let mut page = Page::part(&self.name, &self.about, self.tags, middle, [-up, up]);
+        let is_round = matches!(self.body, Body::Can { .. } | Body::Standing { .. });
+        if let Body::Can { .. } = self.body {
+            circle(&mut page, at, up, 0.05, "F.CrtYd");
+        } else {
+            page.shape(&[(left, -up), (right, -up), (right, up), (left, up)], 0.05, "F.CrtYd");
+        }
+        let [x, y] = half;
+        if is_round {
+            circle(&mut page, at, x, 0.1, "F.Fab");
+        } else {
+            page.shape(&[(at - x, -y), (at + x, -y), (at + x, y), (at - x, y)], 0.1, "F.Fab");
+        }
+        if is_round {
+            self.print_round(&mut page, at, (x + 0.11).max(clear), clear);
+        } else {
+            self.print_frame(&mut page, [x + 0.11, (y + 0.11).max(clear)], clear);
+        }
+        match self.body {
+            Body::Lying { .. } => {
+                for (a, b) in [(0.0, at - x), (self.pitch, at + x)] {
+                    if (a - b).abs() > 0.05 {
+                        page.line((a, 0.0), (b, 0.0), 0.1, "F.Fab");
+                    }
+                }
+            }
+            Body::Standing { .. } => page.line((0.0, 0.0), (self.pitch, 0.0), 0.1, "F.Fab"),
+            _ => {}
+        }
+        self.print_mark(&mut page, at, half, clear);
+        let mut text = String::new();
+        for (name, x) in [("1", 0.0), ("2", self.pitch)] {
+            let (shape, round) = match name {
+                "1" if self.mark != Mark::None => ("roundrect", " (roundrect_rratio 0.15)"),
+                _ => ("circle", ""),
+            };
+            let _ = write!(
+                text,
+                "(pad \"{name}\" thru_hole {shape} (at {} 0) (size {2} {2}) (drill {1}) \
+                 (layers \"*.Cu\" \"*.Mask\") (remove_unused_layers no){round})",
+                mm(x),
+                mm(self.hole),
+                mm(self.pad())
+            );
+        }
+        // KiCad has no body for some that stand. The program then makes one from the drawing.
+        let lacks = matches!(self.body, Body::Standing { .. })
+            && ["DO-34", "P3.81"].iter().any(|n| self.name.contains(n));
+        if !lacks {
+            let _ = write!(
+                text,
+                "(model \"${{KICAD10_3DMODEL_DIR}}/{}.3dshapes/{}.step\" \
+                 (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))",
+                self.library, self.name
+            );
+        }
+        page.add(&text);
+        (self.name.clone(), page.write())
+    }
+
+    /// Around a body with corners, open where a pad is in the way.
+    fn print_frame(&self, page: &mut Page, [x, y]: [f64; 2], clear: f64) {
+        let middle = self.pitch / 2.0;
+        for side in [-1.0, 1.0] {
+            page.line((middle - x, side * y), (middle + x, side * y), 0.12, "F.SilkS");
+            let edge = middle + side * x;
+            let pad = middle + side * middle;
+            if (edge - pad).abs() >= clear {
+                page.line((edge, -y), (edge, y), 0.12, "F.SilkS");
+                // The wire, where it can be seen.
+                let from = pad - side * clear;
+                if matches!(self.body, Body::Lying { .. }) && (from - edge) * side > 0.15 {
+                    page.line((from, 0.0), (edge, 0.0), 0.12, "F.SilkS");
+                }
+            } else if y - clear > 0.1 {
+                page.line((edge, -y), (edge, -clear), 0.12, "F.SilkS");
+                page.line((edge, clear), (edge, y), 0.12, "F.SilkS");
+            }
+        }
+    }
+
+    /// Around a round body, open where a pad is in the way.
+    fn print_round(&self, page: &mut Page, at: f64, radius: f64, clear: f64) {
+        // Half of the opening that a pad needs, as an angle.
+        let open = |pad: f64| {
+            let far = (pad - at).abs();
+            let is_near = (far - radius).abs() < clear && far > 0.0;
+            let turn = (radius * radius + far * far - clear * clear) / (2.0 * radius * far);
+            if is_near { turn.clamp(-1.0, 1.0).acos() } else { 0.0 }
+        };
+        let [first, second] = [open(0.0), open(self.pitch)];
+        if first == 0.0 && second == 0.0 {
+            circle(page, at, radius, 0.12, "F.SilkS");
+        } else {
+            let point =
+                |turn: f64| format!("{} {}", mm(at + radius * turn.cos()), mm(radius * turn.sin()));
+            let mut arc = |from: f64, to: f64| {
+                page.add(&format!(
+                    "(fp_arc (start {}) (mid {}) (end {}) (stroke (width 0.12) (type solid)) \
+                     (layer \"F.SilkS\"))",
+                    point(from),
+                    point((from + to) / 2.0),
+                    point(to)
+                ));
+            };
+            // The first pad is at the left of the body, the second at the right.
+            if first == 0.0 {
+                arc(second, TAU - second);
+            } else if second == 0.0 {
+                arc(PI + first, 3.0 * PI - first);
+            } else {
+                arc(second, PI - first);
+                arc(PI + first, TAU - second);
+            }
+        }
+        if matches!(self.body, Body::Standing { .. }) {
+            // The wire that comes back down.
+            let side = if at == 0.0 { 1.0 } else { -1.0 };
+            let (from, to) = (at + side * radius, self.pitch - at - side * clear);
+            if (to - from) * side > 0.15 {
+                page.line((from, 0.0), (to, 0.0), 0.12, "F.SilkS");
+            }
+        }
+    }
+
+    /// What shows how a part goes in.
+    fn print_mark(&self, page: &mut Page, at: f64, [x, y]: [f64; 2], clear: f64) {
+        match (&self.mark, &self.body) {
+            (Mark::Plus, _) => {
+                // Above lead 1 and outside of the can.
+                let far = x + 0.11 + 0.65;
+                let (a, b) = (at - 0.87 * far, -0.5 * far);
+                for layer in ["F.SilkS", "F.Fab"] {
+                    // On the drawing of the factory inside.
+                    let (a, b, arm) = match layer {
+                        "F.Fab" => (at - 0.6 * x, -0.45 * x, 0.15 * x),
+                        _ => (a, b, 0.4),
+                    };
+                    let width = if layer == "F.Fab" { 0.1 } else { 0.12 };
+                    page.line((a - arm, b), (a + arm, b), width, layer);
+                    page.line((a, b - arm), (a, b + arm), width, layer);
+                }
+            }
+            (Mark::Cathode, Body::Lying { .. }) => {
+                let bar = at - 0.7 * x;
+                page.line((bar, -y), (bar, y), 0.1, "F.Fab");
+                let (bar, y) = (bar.max(clear), (y + 0.11).max(clear));
+                for shift in [0.0, 0.12] {
+                    page.line((bar + shift, -y), (bar + shift, y), 0.12, "F.SilkS");
+                }
+            }
+            (Mark::Cathode, _) => {
+                let edge = if at == 0.0 { (x + 0.17).max(clear) } else { clear };
+                for layer in ["F.SilkS", "F.Fab"] {
+                    page.add(&format!(
+                        "(fp_text user \"K\" (at {} 0 0) (layer \"{layer}\") \
+                         (effects (font (size 1 1) (thickness 0.15))))",
+                        mm(-edge - 0.65)
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+}

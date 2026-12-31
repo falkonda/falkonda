@@ -23,6 +23,7 @@ mod sot89;
 mod tantalum;
 mod tie;
 mod vias;
+mod wire;
 
 /// A library as folders have it.
 #[derive(Clone, Debug)]
@@ -95,6 +96,17 @@ pub fn libraries() -> Vec<Library> {
             name: "Diode_SMD",
             description: "Diodes that lie on the board",
             footprints: diode::all(),
+        },
+        Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
+        Library {
+            name: "Resistor_THT",
+            description: "Resistors with wires",
+            footprints: wire::resistors(),
+        },
+        Library {
+            name: "Capacitor_THT",
+            description: "Capacitors with wires",
+            footprints: wire::capacitors(),
         },
         Library { name: "Fuse", description: "Fuses", footprints: chip::fuses() },
         Library {
