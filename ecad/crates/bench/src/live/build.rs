@@ -303,7 +303,7 @@ impl<'a> Plan<'a> {
                     _ if self.is_steady(*r) || sounder::of(&v, r.part).is_some() => false,
                     Kind::Chip => self.is_digital(r.part) && !self.is_reset(*r),
                     Kind::Led => ecad_chips::find(&v.names(r.part)).is_some(),
-                    Kind::Resistor => v.by_number(r.part).len() == 2,
+                    Kind::Resistor => v.by_number(r.part).len() == 2 && !crate::stand::feels_light(&v, r.part),
                     Kind::Capacitor | Kind::Protection | Kind::Connector | Kind::TestPoint => true,
                     _ => false,
                 };

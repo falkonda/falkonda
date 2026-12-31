@@ -151,7 +151,7 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
     // A pin that says it is an output does not go together with the sign for a source.
     let legs = Legs::new();
     let is = |net: Net, kind| chip.pins.iter().any(|p| p.net == net && legs.has(chip.symbol, p.numbers, kind));
-    if !is(Net::Out, PinKind::PowerOut) {
+    if !is(Net::Out, PinKind::PowerOut) && !is(Net::Out, PinKind::Output) {
         d.flag((x - 4, RAIL));
     }
     d.ports.push(("VOUT".into(), Shape::Output, (x, RAIL), true));

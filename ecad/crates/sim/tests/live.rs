@@ -63,3 +63,13 @@ fn a_crossing_is_found_in_time() {
     // Some seventy rounds a turn are enough for that.
     assert!(c.rounds() < 70 * turns, "{} for {turns}", c.rounds());
 }
+
+/// What is left of the way to a moment can be less than the shortest step, as sums of seconds are rounded.
+#[test]
+fn a_moment_that_is_nearly_there_is_there() {
+    let mut c = live("rc\nV1 in 0 10\nR1 in out 1k\nR2 out 0 1G\nC1 out 0 1u", 1.0 / 60.0);
+    c.run(2.9, |_, _| None).unwrap();
+    let (time, rounds) = (c.time(), c.rounds());
+    c.run(2.9 + 5e-15, |_, _| None).unwrap();
+    assert_eq!((c.time(), c.rounds()), (time, rounds));
+}
