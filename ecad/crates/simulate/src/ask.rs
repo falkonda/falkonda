@@ -371,7 +371,7 @@ impl Found {
         signals.extend(wanted.iter().filter(|s| !self.signals.contains(s)).cloned());
         let (sources, plain) = (Sources::of(design), &self.runs.base);
         let driven = self.driven.as_deref();
-        let found = OnBoard::of(&self.circuit, &sources, laid, plain, &self.command, driven, &signals, &mut |p| progress(p));
+        let found = OnBoard::of(&self.circuit, &sources, laid, plain, &self.rest, &self.command, driven, &signals, &mut |p| progress(p));
         self.on_board = Some(found);
     }
 

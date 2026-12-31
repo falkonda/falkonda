@@ -123,6 +123,13 @@ pub enum Kind {
     Line,
     /// A line with loss (O).
     LossyLine,
+    /// The copper of a net on a board. The first node takes back what goes in at the others, between which
+    /// these are the resistances and coils, row by row. Above `quickest`, in hertz, a coil only resists.
+    Copper {
+        ohms: Vec<f64>,
+        henries: Vec<f64>,
+        quickest: f64,
+    },
     /// A digital part.
     Logic(Part),
 }

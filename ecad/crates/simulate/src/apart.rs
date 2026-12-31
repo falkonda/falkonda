@@ -40,13 +40,15 @@ pub struct Apart {
 
 impl OnBoard {
     /// Runs an analysis with the copper in the circuit. `plain` is what came out without it, and `driven` the
-    /// source that a small signal comes in by.
+    /// source that a small signal comes in by. `rest` has the voltages at rest without the copper, where the
+    /// search begins.
     #[allow(clippy::too_many_arguments)]
     pub fn of(
         circuit: &Circuit,
         sources: &Sources,
         laid: &Laid,
         plain: &Record,
+        rest: &Record,
         command: &str,
         driven: Option<&str>,
         signals: &[String],
@@ -75,6 +77,7 @@ impl OnBoard {
         let mut run = |has_coils: bool| {
             let mut circuit = circuit.clone();
             circuit.lay(laid, has_coils);
+            circuit.directives.push(laid.starts(rest));
             let study = Study::new(&circuit, sources, Some(command))?;
             let case = driven.map(|name| study.driven_by(name)).transpose()?;
             let command = study.commands.first().cloned().ok_or("no analysis is given")?;
@@ -162,9 +165,9 @@ impl Apart {
     /// What the copper is that does it, for voltages: `35 mΩ and 4.2 nH up to there, 2.1 pF in all`.
     pub fn why(&self) -> Option<String> {
         self.at.as_ref()?;
-        let Way { ohms, henries, farads } = self.way;
-        if ohms > 1e9 {
-            return Some("no copper leads there".to_owned());
+        let Way { ohms, henries, farads, is_open } = self.way;
+        if is_open {
+            return Some("no copper leads there yet, so it counts as joined".to_owned());
         }
         let mut row = vec![short(ohms, Unit::OHM)];
         if henries > 0.0 {

@@ -48,14 +48,14 @@ pub(crate) struct Body {
 pub(crate) struct Card {
     pub name: String,
     pub items: Vec<Item>,
-    /// What stands behind the name, for digital parts only: some have a language of their own.
+    /// What stands behind the name, for digital parts and copper only: they have a language of their own.
     pub text: String,
     pub place: Place,
 }
 
 impl Card {
     pub fn new(name: String, rest: &str, place: Place) -> Card {
-        let text = if name.starts_with(['a', 'u']) { rest.to_owned() } else { String::new() };
+        let text = if name.starts_with(['a', 'u', 'y']) { rest.to_owned() } else { String::new() };
         Card { items: scan(rest), text, place, name }
     }
 }

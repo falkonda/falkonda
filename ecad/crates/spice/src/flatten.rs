@@ -587,6 +587,7 @@ impl<'a> Flattener<'a> {
             }
             b'a' => self.part_of_ltspice(frame, card, &words),
             b'o' => self.with_model(frame, card, &words, Kind::LossyLine, 4, 4),
+            b'y' if card.text.contains("ohms:") => self.copper(frame, card),
             b't' => {
                 let nodes = words.nodes(4)?;
                 self.finish(frame, card, &words, Kind::Line, &nodes, None)
@@ -658,6 +659,45 @@ impl<'a> Flattener<'a> {
             }
         }
         Ok(element)
+    }
+
+    /// Our own way to write the copper of a net: `Yname node node … quickest: 2e9 ohms: … henries: …`, where the
+    /// numbers are the lower halves of the tables, row by row.
+    fn copper(&mut self, frame: usize, card: &Card) -> Result<Element, String> {
+        let mut parts: [Vec<&str>; 4] = Default::default();
+        let mut at = 0;
+        for word in card.text.split_whitespace() {
+            match word {
+                "quickest:" => at = 1,
+                "ohms:" => at = 2,
+                "henries:" => at = 3,
+                _ => parts[at].push(word),
+            }
+        }
+        let [nodes, quickest, ohms, henries] = parts;
+        let size = nodes.len().saturating_sub(1);
+        let full = |half: &[&str]| -> Result<Vec<f64>, String> {
+            if half.len() != size * (size + 1) / 2 {
+                return Err(format!("{} nodes need {} numbers", nodes.len(), size * (size + 1) / 2));
+            }
+            let mut out = vec![0.0; size * size];
+            let places = (0..size).flat_map(|a| (0..=a).map(move |b| (a, b)));
+            for ((a, b), text) in places.zip(half) {
+                let value = text.parse().map_err(|_| format!("`{text}` is no number"))?;
+                out[a * size + b] = value;
+                out[b * size + a] = value;
+            }
+            Ok(out)
+        };
+        if size == 0 {
+            return Err("copper needs two nodes".to_owned());
+        }
+        let kind = Kind::Copper {
+            ohms: full(&ohms)?,
+            henries: if henries.is_empty() { Vec::new() } else { full(&henries)? },
+            quickest: quickest.first().and_then(|q| q.parse().ok()).unwrap_or(0.0),
+        };
+        self.finish(frame, card, &Words::new(&[]), kind, &nodes, None)
     }
 
     /// Resistors, capacitors and inductors.

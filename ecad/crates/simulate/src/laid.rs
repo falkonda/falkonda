@@ -1,12 +1,13 @@
 //! The circuit as it is once it is on its board: each net is copper that resists, is a coil, and is a
 //! small capacitor to the ground below it and to what runs beside it.
 //!
-//! Of the pads of a net only what lies between them counts. At a steady current that is a web of resistors,
-//! at a quick one a web of coils, and both are worked out from all of the copper. Each link has its resistor
-//! and its coil in a row, which is exact at both ends and near to it between them.
+//! Of the pads of a net only what lies between them counts. What a current into one of them does to the
+//! voltage at each other one is worked out from all of the copper: as resistance for a steady current, as
+//! a coil for a quick one. Both in a row are exact at both ends and near to it between them.
 
 use crate::circuit::Circuit;
 use crate::nodes::node_name;
+use crate::run::Record;
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_channel::Held;
@@ -14,25 +15,21 @@ use ecad_copper::Picture;
 use ecad_geom::Pt;
 use ecad_roles::{Kind, NetKind, PadRef};
 use ecad_schematic::PinKind;
+use ecad_sim::Samples;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
 /// How warm the copper is, in degrees.
 const WARM: f64 = 25.0;
-/// Nets with more places than this have one coil at each place instead of one between each two.
-const PAIRS: usize = 8;
-/// A link that leads so much less than all others at one of its ends is as good as none.
-const LEAST: f64 = 1e-6;
-/// Coils and capacitors from here on, in henries and farads.
-const COIL: f64 = 1e-11;
+/// Capacitors from here on, in farads.
 const HOLDS: f64 = 1e-15;
 /// Above this, in hertz, a coil only resists: all of this holds for boards that are small beside a wave.
 const QUICKEST: f64 = 2e9;
-/// Between places that no copper joins, in ohms, so that nothing hangs in the air.
-const OPEN: f64 = 1e12;
-/// Of more places than this on a net, only so many are linked with each other.
-const MANY: usize = 120;
+/// Between places that no copper joins yet, in ohms and henries.
+const JOINED: [f64; 2] = [1e-3, 1e-12];
+/// Of more places than this on a net, only so many know all of each other.
+const MANY: usize = 60;
 
 /// A pin of a part on a net.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -43,12 +40,14 @@ pub struct Foot {
     pub number: String,
 }
 
-/// What the copper between two places is
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct Link {
-    ends: [usize; 2],
-    ohms: f64,
-    henries: f64,
+/// The copper between some places of a net: what an ampere from one of them to the first one does to the
+/// voltage of each other one. Row by row, without the first.
+#[derive(Clone, PartialEq, Debug)]
+struct Block {
+    places: Vec<usize>,
+    ohms: Vec<f64>,
+    /// Nothing for grounds, which only resist.
+    henries: Vec<f64>,
 }
 
 /// A net as it is on the board.
@@ -57,9 +56,10 @@ struct Wire {
     node: String,
     /// The first is where a source from outside is joined.
     places: Vec<Place>,
-    links: Vec<Link>,
-    /// The coil at each place, for nets with many of them.
-    coils: Vec<f64>,
+    /// The first one holds the first place.
+    blocks: Vec<Block>,
+    /// The places that no copper joins to the first one.
+    open: Vec<usize>,
     farads: Vec<f64>,
 }
 
@@ -90,6 +90,8 @@ pub struct Way {
     pub henries: f64,
     /// Of the whole net.
     pub farads: f64,
+    /// No copper leads there, so it counts as joined.
+    pub is_open: bool,
 }
 
 fn is_ground(node: &str) -> bool {
@@ -213,7 +215,7 @@ impl Laid {
                 }
             }
             let farads = vec![0.0; places.len()];
-            wires.push((net, Wire { node: own[0].node.clone(), places, links: Vec::new(), coils: Vec::new(), farads }));
+            wires.push((net, Wire { node: own[0].node.clone(), places, blocks: Vec::new(), open: Vec::new(), farads }));
         }
         absent.sort_unstable();
         absent.dedup();
@@ -237,11 +239,17 @@ impl Laid {
             })
             .collect();
         let mut unfilled: Vec<&str> = Vec::new();
+        let torn = wires.iter().zip(&found).filter(|(_, f)| !f.0.is_empty());
+        let torn: Vec<&str> = torn.map(|((_, w), _)| w.node.trim_start_matches('/')).collect();
+        if torn.len() > 4 {
+            let all = listed(&torn);
+            out.problems.push(format!("{all} are not joined by copper all the way yet. They count as joined here"));
+        }
         for ((_, wire), (open, is_filled)) in wires.iter().zip(&found) {
             let name = wire.node.trim_start_matches('/');
-            if !open.is_empty() {
+            if !open.is_empty() && torn.len() <= 4 {
                 let open: Vec<&str> = open.iter().map(String::as_str).collect();
-                out.problems.push(format!("No copper joins {name} to {}", listed(&open)));
+                out.problems.push(format!("No copper joins {name} to {} yet. It counts as joined here", listed(&open)));
             }
             unfilled.extend((!is_filled).then_some(name));
         }
@@ -298,31 +306,22 @@ impl Laid {
     /// The copper as parts of a netlist.
     fn parts(&self, has_coils: bool) -> String {
         let mut out = String::new();
-        let mut count = 0;
-        // A coil that stops being one where waves get as short as the board.
-        let mut coil = |out: &mut String, a: &str, b: &str, henries: f64| {
-            count += 1;
-            _ = writeln!(out, "Lfalkonda_copper{count} {a} {b} {henries:e}");
-            _ = writeln!(out, "Rfalkonda_quick{count} {a} {b} {:e}", std::f64::consts::TAU * QUICKEST * henries);
-        };
         let mut other = 0;
         for w in &self.wires {
-            let mut inner: Vec<String> = (0..w.places.len()).map(|i| w.name(i)).collect();
-            for (i, &henries) in w.coils.iter().enumerate().filter(|c| has_coils && *c.1 >= COIL) {
-                let new = format!("{}#", w.name(i));
-                coil(&mut out, &inner[i], &new, henries);
-                inner[i] = new;
-            }
-            for l in &w.links {
+            for b in &w.blocks {
                 other += 1;
-                let [a, b] = l.ends.map(|e| &inner[e]);
-                if has_coils && l.henries >= COIL {
-                    let middle = format!("{}#{other}", w.node);
-                    _ = writeln!(out, "Rfalkonda_copper{other} {a} {middle} {:e}", l.ohms);
-                    coil(&mut out, &middle, b, l.henries);
-                } else {
-                    _ = writeln!(out, "Rfalkonda_copper{other} {a} {b} {:e}", l.ohms);
+                _ = write!(out, "Yfalkonda_copper{other}");
+                b.places.iter().for_each(|&p| _ = write!(out, " {}", w.name(p)));
+                let size = b.places.len() - 1;
+                let mut half = |name: &str, all: &[f64]| {
+                    out.push_str(name);
+                    (0..size).for_each(|i| all[i * size..=i * size + i].iter().for_each(|v| _ = write!(out, " {v:e}")));
+                };
+                half(" ohms:", &b.ohms);
+                if has_coils && !b.henries.is_empty() {
+                    half(&format!(" quickest: {QUICKEST:e} henries:"), &b.henries);
                 }
+                out.push('\n');
             }
             for (i, farads) in w.farads.iter().enumerate().filter(|f| *f.1 >= HOLDS) {
                 other += 1;
@@ -333,6 +332,20 @@ impl Laid {
             other += 1;
             let [a, b] = [a, b].map(|&[wire, place]| self.wires[wire].name(place));
             _ = writeln!(out, "Cfalkonda_copper{other} {a} {b} {farads:e}");
+        }
+        out
+    }
+
+    /// Where the search for the voltages at rest begins: at those that were found without the copper.
+    pub(crate) fn starts(&self, rest: &Record) -> String {
+        let mut out = String::new();
+        for w in &self.wires {
+            let volts = rest.curve(&format!("V({})", w.node)).map(|c| &c.samples);
+            if let Some(Samples::Real(v)) = volts
+                && let Some(volts) = v.first()
+            {
+                (0..w.places.len()).for_each(|i| _ = writeln!(out, ".nodeset V({})={volts:e}", w.name(i)));
+            }
         }
         out
     }
@@ -349,7 +362,7 @@ impl Laid {
         let net = key(net);
         let Some(w) = self.wires.iter().find(|w| key(&w.node) == net) else { return Way::default() };
         let [ohms, henries] = w.between(node);
-        Way { ohms, henries, farads: w.farads.iter().sum() }
+        Way { ohms, henries, farads: w.farads.iter().sum(), is_open: w.open.contains(&node) }
     }
 
     /// How many nets have copper.
@@ -380,163 +393,233 @@ impl Wire {
         if count < 2 {
             return Vec::new();
         }
-        let mut joined: Vec<usize> = (0..count).collect();
         let pads: Vec<Vec<PadRef>> = self.places.iter().map(|p| p.pads.clone()).collect();
-        let Some(ways) = picture.ways(net, WARM, &pads) else { return self.open(&joined) };
-        let ways: Vec<([usize; 2], f64)> = ways.into_iter().map(|(a, b, v)| ([a as usize, b as usize], v)).collect();
-        let mut sums = vec![0.0; count];
-        for ([a, b], value) in &ways {
-            sums[*a] += value;
-            sums[*b] += value;
-            let (a, b) = (joined[*a], joined[*b]);
-            joined.iter_mut().filter(|g| **g == b).for_each(|g| *g = a);
+        let mut leads = vec![0.0; count * count];
+        for (a, b, value) in picture.ways(net, WARM, &pads).unwrap_or_default() {
+            leads[a as usize * count + b as usize] = value;
+            leads[b as usize * count + a as usize] = value;
         }
-        let mut ways: Vec<_> =
-            ways.into_iter().filter(|([a, b], value)| *value > LEAST * sums[*a].min(sums[*b])).collect();
-        let loops = grounds.and_then(|g| {
+        let (joined, ohms) = across(leads, count, JOINED[0]);
+        let coils = grounds.and_then(|g| {
             let places: Vec<_> = pads.into_iter().map(|own| (own, Vec::new())).collect();
             // Areas are wide, so all pins feel all of them.
             let farads = picture.farads(g, net);
             self.farads.iter_mut().for_each(|f| *f += farads / count as f64);
             picture.loops(g, net, &places)
         });
-        let growth = |i: usize, j: usize| loops.as_ref().map_or(0.0, |l| l.growth[i * l.count + j]);
-        let one_over = |v: f64| if v > 0.0 { 1.0 / v } else { 0.0 };
-        // With many places, each has one coil instead.
-        let coil = |a: usize, b: usize| if count > PAIRS { 0.0 } else { one_over(-growth(a, b)) };
-        if count > PAIRS {
-            self.coils = (0..count).map(|i| one_over(growth(i, i))).collect();
-            if count > MANY {
-                ways = self.few(&ways, &sums);
-            }
-        }
-        self.links = ways
-            .into_iter()
-            .map(|([a, b], value)| Link { ends: [a, b], ohms: 1.0 / value, henries: coil(a, b) })
-            .collect();
-        self.open(&joined)
+        let henries = coils.map(|l| {
+            let row = |i: usize| l.growth[i * l.count..i * l.count + count].iter().map(|g| (-g).max(0.0));
+            across((0..count).flat_map(row).collect(), count, JOINED[1]).1
+        });
+        let (core, hangs) = self.core();
+        // How the voltage at `a` against `c` follows the current from `b` to `c`.
+        let from = |all: &[f64], [a, b, c]: [usize; 3]| {
+            let at = |a: usize, b: usize| all[a * count + b];
+            at(a, b) - at(a, c) - at(b, c) + at(c, c)
+        };
+        let part = |all: &[f64], places: &[usize]| -> Vec<f64> {
+            let first = places[0];
+            let pairs = places[1..].iter().flat_map(|&a| places[1..].iter().map(move |&b| [a, b, first]));
+            pairs.map(|p| from(all, p)).collect()
+        };
+        let block = |places: Vec<usize>| Block {
+            ohms: part(&ohms, &places),
+            henries: henries.as_ref().map(|h| part(h, &places)).unwrap_or_default(),
+            places,
+        };
+        self.blocks = std::iter::once(core).chain(hangs).map(block).collect();
+        self.open = (1..count).filter(|&i| joined[i] != joined[0]).collect();
+        self.open.iter().map(|&i| format!("{} pin {}", self.places[i].reference, self.places[i].number)).collect()
     }
 
-    /// Links for a net with very many places: some that are spread all over the board stand for those near
-    /// them, each of which hangs on the nearest one by all that leads away from it.
-    fn few(&self, ways: &[([usize; 2], f64)], sums: &[f64]) -> Vec<([usize; 2], f64)> {
+    /// The places that know all of each other, and the others in pairs, each with the nearest one of those.
+    fn core(&self) -> (Vec<usize>, Vec<Vec<usize>>) {
         let at: Vec<Pt> = self.places.iter().map(|p| p.at[0]).collect();
         let count = at.len();
-        let mut chosen = vec![0];
-        let mut far: Vec<f64> = at.iter().map(|p| p.distance(at[0])).collect();
-        while chosen.len() < MANY {
-            let furthest = (0..count).max_by(|&a, &b| far[a].total_cmp(&far[b]));
-            let Some(next) = furthest.filter(|&n| far[n] > 0.0) else { break };
-            chosen.push(next);
-            far.iter_mut().zip(&at).for_each(|(f, p)| *f = f.min(p.distance(at[next])));
+        if count <= MANY {
+            return ((0..count).collect(), Vec::new());
         }
-        let mut table = vec![0.0; count * count];
-        for &([a, b], value) in ways {
-            table[a * count + b] = value;
-            table[b * count + a] = value;
-        }
-        // The others are taken out: what they led goes between those that stay.
-        let mut is_there = vec![true; count];
-        for out in (0..count).filter(|p| !chosen.contains(p)) {
-            is_there[out] = false;
-            let row: Vec<(usize, f64)> =
-                (0..count).filter(|&k| is_there[k]).map(|k| (k, table[out * count + k])).filter(|r| r.1 > 0.0).collect();
-            let sum: f64 = row.iter().map(|r| r.1).sum();
-            for &(a, one) in &row {
-                row.iter().filter(|r| r.0 != a).for_each(|&(b, other)| table[a * count + b] += one * other / sum);
+        // Spread all over the board: always the one that is furthest from all so far.
+        let mut core = vec![0];
+        let mut near: Vec<(f64, usize)> = at.iter().map(|p| (p.distance(at[0]), 0)).collect();
+        while core.len() < MANY {
+            let furthest = (0..count).filter(|i| !core.contains(i)).max_by(|&a, &b| near[a].0.total_cmp(&near[b].0));
+            let Some(next) = furthest else { break };
+            core.push(next);
+            for (n, p) in near.iter_mut().zip(&at) {
+                let far = p.distance(at[next]);
+                if far < n.0 {
+                    *n = (far, next);
+                }
             }
         }
-        let mut links = Vec::new();
-        for (k, &a) in chosen.iter().enumerate() {
-            let own = |b: &usize| table[a * count + b];
-            let sum: f64 = chosen.iter().map(own).sum();
-            let strong = chosen[k + 1..].iter().filter(|b| own(b) > LEAST * sum);
-            links.extend(strong.map(|&b| ([a, b], own(&b))));
-        }
-        for p in (0..count).filter(|&p| !is_there[p] && sums[p] > 0.0) {
-            let nearest = chosen.iter().min_by(|a, b| at[**a].distance(at[p]).total_cmp(&at[**b].distance(at[p])));
-            links.extend(nearest.map(|&c| ([p, c], sums[p])));
-        }
-        links
-    }
-
-    /// Holds places that no copper joins to the first one, and names them.
-    fn open(&mut self, joined: &[usize]) -> Vec<String> {
-        let mut open = Vec::new();
-        for i in 1..self.places.len() {
-            if joined[i] != joined[0] {
-                let p = &self.places[i];
-                open.push(format!("{} pin {}", p.reference, p.number));
-                self.links.push(Link { ends: [0, i], ohms: OPEN, henries: 0.0 });
-            }
-        }
-        open
+        let hangs = (0..count).filter(|i| !core.contains(i)).map(|i| vec![near[i].1, i]).collect();
+        (core, hangs)
     }
 
     /// The resistance and the coil from the first place to another one.
     fn between(&self, place: usize) -> [f64; 2] {
-        if place == 0 {
-            return [0.0; 2];
+        let mut out = [0.0; 2];
+        let mut at = place;
+        // Those that hang on another one come after it.
+        for b in self.blocks.iter().rev() {
+            let Some(i) = b.places[1..].iter().position(|&p| p == at) else { continue };
+            let own = i * b.places.len();
+            out[0] += b.ohms[own];
+            out[1] += b.henries.get(own).unwrap_or(&0.0);
+            at = b.places[0];
         }
-        let coil = match self.coils.is_empty() {
-            true => self.across(place, |l| l.henries),
-            false => self.coils[0] + self.coils[place],
+        out
+    }
+}
+
+/// How voltages follow currents, from how currents follow voltages: `leads` is how much each two places are
+/// joined. The first place has no voltage, so its row and column are nothing. Those that nothing joins to it
+/// are joined by `gap`. Also tells which belong together.
+fn across(mut leads: Vec<f64>, count: usize, gap: f64) -> (Vec<usize>, Vec<f64>) {
+    let mut joined: Vec<usize> = (0..count).collect();
+    for a in 0..count {
+        for b in 0..a {
+            if leads[a * count + b] > 0.0 && joined[a] != joined[b] {
+                let (old, new) = (joined[a].max(joined[b]), joined[a].min(joined[b]));
+                joined.iter_mut().filter(|g| **g == old).for_each(|g| *g = new);
+            }
+        }
+    }
+    for i in (1..count).filter(|&i| joined[i] == i) {
+        leads[i] = 1.0 / gap;
+        leads[i * count] = 1.0 / gap;
+    }
+    // The equations of all but the first, and their inverse, one place after the other.
+    let mut all = vec![0.0; count * count];
+    for a in 1..count {
+        for b in (0..count).filter(|&b| b != a) {
+            all[a * count + a] += leads[a * count + b];
+            if b > 0 {
+                all[a * count + b] = -leads[a * count + b];
+            }
+        }
+    }
+    for k in 1..count {
+        let pivot = 1.0 / all[k * count + k];
+        let row: Vec<f64> = all[k * count..(k + 1) * count].to_vec();
+        for i in (1..count).filter(|&i| i != k) {
+            let own = &mut all[i * count..(i + 1) * count];
+            let times = own[k] * pivot;
+            if times != 0.0 {
+                own.iter_mut().zip(&row).for_each(|(v, r)| *v -= times * r);
+            }
+            own[k] = -times;
+        }
+        all[k * count..(k + 1) * count].iter_mut().for_each(|v| *v *= pivot);
+        all[k * count + k] = pivot;
+    }
+    (joined, all)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_rules::Rules;
+    use ecad_shape::Places;
+
+    /// A plug at 0, resistors at 50 and 100 mm on one track of 1 mm, and a fourth part that nothing joins yet.
+    fn board() -> Board {
+        let part = |name: &str, x: i32| {
+            format!(
+                r#"(footprint "Pad" (layer "F.Cu") (at {x} 0) (property "Reference" "{name}" (at 0 0) (layer "F.SilkS"))
+                (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net "+5V")))"#
+            )
         };
-        [self.across(place, |l| l.ohms), coil]
+        let parts: String = [("J1", 0), ("R1", 50), ("R2", 100), ("R3", 150)].map(|(n, x)| part(n, x)).concat();
+        let track = r#"(segment (start 0 0) (end 100 0) (width 1) (layer "F.Cu") (net "+5V"))"#;
+        let layers = r#"(layers (0 "F.Cu" signal) (2 "B.Cu" signal))"#;
+        Board::parse(format!(r#"(kicad_pcb (version 20260206) (generator "test") {layers} {parts}{track})"#)).unwrap()
     }
 
-    /// What lies between the first place and another one, with links of some values.
-    fn across(&self, place: usize, value: impl Fn(&Link) -> f64) -> f64 {
-        let links: Vec<([usize; 2], f64)> =
-            self.links.iter().map(|l| (l.ends, value(l))).filter(|l| l.1 > 0.0).map(|(e, v)| (e, 1.0 / v)).collect();
-        let size = links.iter().flat_map(|l| l.0).max().map_or(0, |m| m + 1);
-        if place >= size {
-            return 0.0;
+    fn laid(board: &Board, parts: &[&str]) -> Laid {
+        let rules = Rules::load(board, &Places::new(board));
+        let foot = |r: &&str| Foot { node: "/+5V".to_owned(), reference: (*r).to_owned(), number: "1".to_owned() };
+        Laid::of(board, &Advisor::new(board, &rules), parts.iter().map(foot).collect())
+    }
+
+    /// Copper at 25 °C, 35 µm thick and 1 mm wide.
+    fn track(length: f64) -> f64 {
+        1.724e-5 * (1.0 + 0.00393 * 5.0) * length / 0.035
+    }
+
+    fn near(a: f64, b: f64, part: f64) {
+        assert!((a - b).abs() <= part * b.abs(), "{a} is not {b}");
+    }
+
+    #[test]
+    fn a_track_resists_as_calculated() {
+        let laid = laid(&board(), &["R1", "R2"]);
+        // The plug is not simulated, but the supply comes in there.
+        let names: Vec<String> = laid.nodes("+5v").into_iter().map(|n| n.0).collect();
+        assert_eq!(names, Vec::<String>::new());
+        let names: Vec<String> = laid.nodes("/+5V").into_iter().map(|n| n.0).collect();
+        assert_eq!(names, ["/+5V", "/+5V@R1.1", "/+5V@R2.1"]);
+        near(laid.way("/+5V", 1).ohms, track(50.0), 0.02);
+        near(laid.way("/+5V", 2).ohms, track(100.0), 0.02);
+        assert!(laid.problems.is_empty(), "{:?}", laid.problems);
+        // Both share the way to the first: an ampere to the second one is felt there.
+        let block = &laid.wires[0].blocks[0];
+        near(block.ohms[1], track(50.0), 0.02);
+        assert_eq!(block.ohms[1], block.ohms[2]);
+    }
+
+    #[test]
+    fn what_is_open_counts_as_joined_and_is_named() {
+        let laid = laid(&board(), &["R1", "R3"]);
+        let way = laid.way("/+5V", 2);
+        assert!(way.is_open && !laid.way("/+5V", 1).is_open);
+        near(way.ohms, JOINED[0], 1e-6);
+        assert_eq!(laid.problems, ["No copper joins +5V to R3 pin 1 yet. It counts as joined here"]);
+    }
+
+    #[test]
+    fn currents_follow_from_how_places_are_joined() {
+        // 1 ohm from the first to the second, 2 from there to the third, the fourth alone.
+        let mut leads = vec![0.0; 16];
+        for (a, b, ohms) in [(0, 1, 1.0), (1, 2, 2.0)] {
+            leads[a * 4 + b] = 1.0 / ohms;
+            leads[b * 4 + a] = 1.0 / ohms;
         }
-        let mut sums = vec![0.0; size];
-        for ([a, b], v) in &links {
-            sums[*a] += v;
-            sums[*b] += v;
-        }
-        // One ampere goes in at the place and out at the first one, which stays at no voltage. Conjugate
-        // gradients, each node by its own sum.
-        let flow = |volts: &[f64]| {
-            let mut out = vec![0.0; size];
-            for ([a, b], v) in &links {
-                let own = v * (volts[*a] - volts[*b]);
-                out[*a] += own;
-                out[*b] -= own;
-            }
-            out[0] = 0.0;
-            out
+        let (joined, all) = across(leads, 4, 0.5);
+        assert_eq!(joined, [0, 0, 0, 3]);
+        let wanted = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.5];
+        all.iter().zip(wanted).for_each(|(a, b)| assert!((a - b).abs() < 1e-12, "{all:?}"));
+    }
+
+    #[test]
+    fn of_very_many_places_some_stand_for_those_near_them() {
+        let place = |i: usize| Place {
+            reference: format!("R{i}"),
+            number: "1".to_owned(),
+            pads: Vec::new(),
+            at: vec![Pt { x: i as i32 * 1_000_000, y: 0 }],
         };
-        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
-        let even = |r: &[f64]| -> Vec<f64> { r.iter().zip(&sums).map(|(r, s)| if *s > 0.0 { r / s } else { 0.0 }).collect() };
-        let mut volts = vec![0.0; size];
-        let mut rest = vec![0.0; size];
-        rest[place] = 1.0;
-        let mut step = even(&rest);
-        let mut way = step.clone();
-        let mut size_now = dot(&rest, &step);
-        let first = size_now;
-        for _ in 0..4 * size + 50 {
-            let through = flow(&way);
-            let power = dot(&way, &through);
-            if power <= 0.0 {
-                break;
-            }
-            let far = size_now / power;
-            volts.iter_mut().zip(&way).for_each(|(v, w)| *v += far * w);
-            rest.iter_mut().zip(&through).for_each(|(r, t)| *r -= far * t);
-            step = even(&rest);
-            let next = dot(&rest, &step);
-            if next <= 1e-16 * first {
-                break;
-            }
-            let more = next / size_now;
-            way.iter_mut().zip(&step).for_each(|(w, s)| *w = s + more * *w);
-            size_now = next;
-        }
-        volts[place]
+        let mut wire = Wire {
+            node: "A".to_owned(),
+            places: (0..2 * MANY).map(place).collect(),
+            blocks: Vec::new(),
+            open: Vec::new(),
+            farads: Vec::new(),
+        };
+        let (core, hangs) = wire.core();
+        assert_eq!((core.len(), hangs.len()), (MANY, MANY));
+        assert!(core[..2] == [0, 2 * MANY - 1] && hangs.iter().all(|h| h[0].abs_diff(h[1]) <= 2 && core.contains(&h[0])));
+        // One that hangs on another has the way of both.
+        let one = hangs.iter().find(|h| h[0] != 0).unwrap().clone();
+        let other = core[1..].iter().position(|&c| c == one[0]).unwrap();
+        let mut ohms = vec![0.0; (MANY - 1) * (MANY - 1)];
+        ohms[other * MANY] = 3.0;
+        wire.blocks = vec![
+            Block { places: core, ohms, henries: Vec::new() },
+            Block { places: one.clone(), ohms: vec![0.5], henries: vec![1e-9] },
+        ];
+        assert_eq!(wire.between(one[1]), [3.5, 1e-9]);
+        assert_eq!(wire.between(0), [0.0, 0.0]);
     }
 }

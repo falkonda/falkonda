@@ -6,6 +6,7 @@
 mod bipolar;
 mod bsim3;
 mod channel;
+mod copper;
 mod core;
 mod diode;
 mod formula;
@@ -275,6 +276,9 @@ impl<'a> Setup<'a> {
             Kind::Diode => Box::new(diode::Diode::new(self, element)),
             Kind::Bipolar => Box::new(bipolar::Bipolar::new(self, element)?),
             Kind::JunctionFet => Box::new(jfet::JunctionFet::new(self, element)?),
+            Kind::Copper { ohms, henries, quickest } => {
+                Box::new(copper::Copper::new(self, element, ohms, henries, *quickest))
+            }
             Kind::Line => Box::new(line::Line::new(self, element)?),
             Kind::Mosfet => self.mosfet(element)?,
             Kind::Switch { .. } if switch::is_gliding(self.model(element)) => {

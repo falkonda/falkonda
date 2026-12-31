@@ -274,6 +274,17 @@ impl Engine {
                 }
                 Phase::Predict | Phase::SmallSignal => Phase::Float,
             };
+            // What jumps to and fro around a steep place gets there in smaller steps.
+            let part = match round {
+                _ if self.anchor == 0.0 => 1.0,
+                ..=12 => 1.0,
+                ..=40 => 0.5,
+                _ => 0.2,
+            };
+            if part < 1.0 {
+                let old = self.sim.x.iter();
+                self.sim.right.iter_mut().zip(old).for_each(|(new, old)| *new = old + part * (*new - old));
+            }
             std::mem::swap(&mut self.sim.x, &mut self.sim.right);
         }
         unreachable!("the loop ends at the limit")
