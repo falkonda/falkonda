@@ -277,6 +277,15 @@ impl Parts {
                     let found = (self.warmth * 1.8 + 32.0).round().clamp(0.0, 255.0) as u32;
                     self.own(at) & 0x3F_FFFF | found << 22 | 1 << 30
                 }
+                // Pads that no finger is on. Each swings about 200,000 times a second, which is counted for so long.
+                k @ 0x70..=0x80 => {
+                    let count = (f64::from(self.own(SENS + 0x58) & 0xFFFF) / 8e6 * 200e3) as u32;
+                    let works = self.own(SENS + 0x8C);
+                    let is_on = |pad: u32| u32::from(works >> pad & 1 != 0);
+                    let first = (k - 0x70) / 2;
+                    is_on(first) * count << 16 | is_on(first + 1) * count
+                }
+                0x84 => self.own(at) & !0x3FF | 1 << 10,
                 _ => return None,
             });
         }

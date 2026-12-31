@@ -305,6 +305,7 @@ impl Parts {
 
     /// Whether nothing else is to be done with what was written.
     pub(super) fn write_first(&mut self, at: u32, value: u32, now: u64, space: &mut Space) -> bool {
+        self.see_missing_first(at, value);
         let k = at & 0xFFF;
         match at & 0xFFFF_F000 {
             SYSTEM => self.write_first_system(at, k, value, now),
