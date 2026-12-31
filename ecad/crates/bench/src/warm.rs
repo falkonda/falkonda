@@ -20,27 +20,41 @@ impl Bench<'_> {
         self.warm_from(body, state, losses, None)
     }
 
-    pub(crate) fn warm_from(
+    fn warm_from(
         &self,
         body: &Body,
         state: &mut State,
         losses: Option<&Losses>,
         before: Option<&Warmth>,
     ) -> Warmth {
-        let parts = (0..state.watts.len() as u32).filter(|&p| state.watts[p as usize] > LEAST);
-        let view = self.view();
-        let sources: Vec<Source> =
-            parts.map(|p| Source::new(p, view.footprint(p), state.watts[p as usize])).collect();
         let spots = losses.into_iter().flat_map(|l| &l.spots).flat_map(|s| &s.1);
         let spots: Vec<Spot> = spots.copied().collect();
-        let warmth = body.warmth_from(self.air(), &sources, &spots, before);
+        let warmth = body.warmth_from(self.air(), &self.sources(state), &spots, before);
+        self.keep(body, state, &warmth);
+        warmth
+    }
+
+    /// The same to about one part in a hundred, for hundreds of boards that are nearly like `before`.
+    pub(crate) fn warm_about(&self, body: &Body, state: &mut State, before: Option<&Warmth>) -> Warmth {
+        let warmth = body.warmth_about(self.air(), &self.sources(state), before);
+        self.keep(body, state, &warmth);
+        warmth
+    }
+
+    fn sources(&self, state: &State) -> Vec<Source> {
+        let parts = (0..state.watts.len() as u32).filter(|&p| state.watts[p as usize] > LEAST);
+        let view = self.view();
+        parts.map(|p| Source::new(p, view.footprint(p), state.watts[p as usize])).collect()
+    }
+
+    fn keep(&self, body: &Body, state: &mut State, warmth: &Warmth) {
+        let view = self.view();
         let celsius = |p: u32| {
             let f = view.footprint(p);
             let below = || warmth.at(body, f.transform.translate, f.side);
             warmth.parts.get(&p).copied().or_else(below).unwrap_or(self.around)
         };
         state.celsius = (0..state.watts.len() as u32).map(celsius).collect();
-        warmth
     }
 
     /// Powers the board up like [`Bench::run_in_copper`], with copper that is as warm as the board

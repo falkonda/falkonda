@@ -85,7 +85,8 @@ fn show(board: &Board, trials: &Trials, is_all: bool) {
             names.truncate(FEW);
             let more = if count > FEW { format!(" and {} more", count - FEW) } else { String::new() };
             println!("  {}{more}, {}", names.join(", "), t.what);
-            println!("      {}", t.happens);
+            let whose = if row.is_same { String::new() } else { format!("With {}: ", names[0]) };
+            println!("      {whose}{}", t.happens);
             let warmest = row.trials.iter().filter_map(|i| trials.all[*i].hottest).max_by(|a, b| a.1.total_cmp(&b.1));
             if let Some((p, celsius, heat)) = warmest {
                 let from = if heat > 0.0 { format!(", from {}", ecad_bench::watts(heat)) } else { String::new() };

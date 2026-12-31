@@ -311,10 +311,12 @@ pub(crate) fn shown(view: &View, net: NetId) -> String {
     let name = view.net_name(net);
     let own = name.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or(name);
     let pin = name.trim_start_matches('/').strip_prefix("Net-(").and_then(|n| n.strip_suffix(')')).and_then(|n| n.split_once('-'));
-    match pin {
+    let own = match pin {
         Some((part, pin)) => format!("{part} pin {}", pin.trim_start_matches("Pad")),
         None => own.to_owned(),
-    }
+    };
+    // Files write it so within a name.
+    own.replace("{slash}", "/")
 }
 
 /// The pin that turns a regulator on, with its number and name.

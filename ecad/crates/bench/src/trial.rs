@@ -60,7 +60,7 @@ impl Level {
     pub fn says(self) -> &'static str {
         match self {
             Level::Burns => "can burn or burst",
-            Level::Dies => "kills other parts",
+            Level::Dies => "can kill other parts",
             Level::Stops => "stops the board or a part of it",
             Level::Wrong => "goes on, but wrong",
             Level::Hidden => "nothing to see",
@@ -116,6 +116,8 @@ pub struct Trial {
 pub struct Row {
     /// By their places in [`Trials::all`].
     pub trials: Vec<usize>,
+    /// The same happens word for word. Else it does in other places, such as in other equal channels.
+    pub is_same: bool,
 }
 
 /// Where the test comes from.
@@ -184,7 +186,7 @@ const BURNS: f64 = 300.0;
 /// What gets hotter than this is worked out with care, in °C.
 const HOT: f64 = 70.0;
 /// From so much more heat on it is worked out how warm the board gets, in watts.
-const WARMS: f64 = 0.01;
+const WARMS: f64 = 0.03;
 /// What a supply resists at least that is the wrong way round, in ohms.
 const BACKWARDS: f64 = 1e3;
 /// A supply that is off by this part of its voltage doesn't do its work.
@@ -291,7 +293,14 @@ impl Ground<'_> {
             let volts = self.normal.volts[net.0 as usize];
             return (volts - LEAKS, volts + LEAKS);
         }
-        self.cases.range(net)
+        let (low, high) = self.cases.range(net);
+        let volts = self.normal.volts[net.0 as usize];
+        if (low..=high).contains(&volts) {
+            return (low, high);
+        }
+        // Held by so little that a meter alone moves it.
+        let half = ((high - low) / 2.0).max(0.03 * volts.abs());
+        (volts - half, volts + half)
     }
 }
 
@@ -678,11 +687,14 @@ impl Bench<'_> {
         let mut tuned: BTreeMap<usize, usize> = BTreeMap::new();
         let (mut events, mut before): (Vec<Event>, Vec<State>) = (Vec::new(), Vec::new());
         let mut clamps: Vec<End> = Vec::new();
+        let mut last: Option<State> = None;
         for _ in 0..ROUNDS {
             let does = |i: usize| soft.get(&i).copied();
-            let other = Other { list: Some(&list), ..Other::of(&does) };
-            let state = self.run_with(work, false, &other, &HashMap::new())?;
+            // Most of the board stays as it is, so it is found from there many times faster.
+            let run = |near| self.run_with(work, false, &Other { list: Some(&list), near, ..Other::of(&does) }, &HashMap::new());
+            let state = run(Some(last.as_ref().unwrap_or(right))).or_else(|_| run(None))?;
             let at = |end: End| end.net(&view).map_or(0.0, |n| state.volts[n.0 as usize]);
+            last = Some(state.clone());
             // Those furthest from the plug first: a supply that is short takes all before it down.
             let over: Vec<&(usize, f64)> = limits.iter().filter(|(i, most)| {
                 !soft.contains_key(i) && !gone.contains(i) && state.amps[*i][1].abs() > *most
@@ -849,7 +861,20 @@ impl Bench<'_> {
         let mut strains = self.strains(&[state]);
         let is_volts = |s: &Strain| !matches!(s.what, What::Watts | What::Amps | What::Contact);
         strains.extend(self.strains(&now.before.iter().collect::<Vec<_>>()).into_iter().filter(is_volts));
-        for s in strains.iter().filter(|s| is_new(s)) {
+        // A capacitor the wrong way round is only in danger if more than a leak holds it there.
+        let across = |s: &State, part: u32| {
+            let own = self.elements.iter().find(|e| e.part == part && matches!(e.does, Does::Capacitor { .. }));
+            own.map_or(0.0, |e| self.volts_of(s, e.ends[0]) - self.volts_of(s, e.ends[1]))
+        };
+        let turned: Vec<u32> = strains.iter().filter(|s| s.what == What::Turned && is_new(s)).map(|s| s.part).collect();
+        let leaks = self.elements.iter().filter(|e| turned.contains(&e.part) && matches!(e.does, Does::Capacitor { .. }));
+        let mut change = job.change.clone();
+        change.more.extend(leaks.map(|e| Element { does: Does::Resistor { ohms: FIRM }, ..e.clone() }));
+        let firm = if turned.is_empty() { None } else { self.settle(&Job { change, what: String::new(), quiet: String::new(), ..*job }, Work::Most, &BTreeMap::new(), g).ok() };
+        let is_loose = |s: &Strain| {
+            s.what == What::Turned && firm.as_ref().is_some_and(|f| across(&f.state, s.part).abs() < 0.5 * across(state, s.part).abs())
+        };
+        for s in strains.iter().filter(|s| is_new(s) && !is_loose(s)) {
             let name = view.name(s.part);
             let (is, limit) = (s.amount(s.is), s.amount(s.limit));
             let (text, is_fire) = match s.what {
@@ -919,7 +944,7 @@ impl Bench<'_> {
             let mut round = 0;
             // How warm it gets, if anything gets warmer at all.
             while now.state.watts.iter().zip(&g.most.watts).any(|(a, b)| a - b > WARMS) {
-                warmth = Some(self.warm_from(heat_of.body, &mut now.state, None, Some(warmth.as_ref().unwrap_or(&heat_of.warmth))));
+                warmth = Some(self.warm_about(heat_of.body, &mut now.state, Some(warmth.as_ref().unwrap_or(&heat_of.warmth))));
                 let hot: Vec<(usize, f64)> = self.elements.iter().enumerate().filter_map(|(i, e)| {
                     let celsius = *now.state.celsius.get(e.part as usize)?;
                     let own = heat_of.celsius.get(e.part as usize).copied().unwrap_or(self.around);
@@ -1085,8 +1110,10 @@ impl Bench<'_> {
         let volts = |n: NetId| normal.state.volts[n.0 as usize];
         let misses = |n: NetId| {
             let (low, high) = g.range(n);
-            let half = ((high - low) / 2.0).max(1e-3);
-            (volts(n) - (low + high) / 2.0).abs() / half
+            let (middle, half) = ((low + high) / 2.0, ((high - low) / 2.0).max(1e-3));
+            // A meter that should show nothing shows a leak now and then.
+            let is_leak = middle.abs() < 0.1 && volts(n).abs() < 0.15;
+            if is_leak { 0.0 } else { (volts(n) - middle).abs() / half }
         };
         let worst = |nets: &[NetId]| {
             let own = nets.iter().map(|&n| (n, misses(n))).filter(|m| m.1 > 1.0);
@@ -1181,7 +1208,7 @@ impl Bench<'_> {
         let [normal, mut most] = [good(Work::Normal)?, good(Work::Most)?];
         let rough = Body::rough(self.board).ok_or("this board has no outline yet")?;
         let heats = [&rough, body].map(|body| {
-            let warmth = self.warm_from(body, &mut most, None, None);
+            let warmth = self.warm_about(body, &mut most, None);
             Heat { body, warmth, celsius: most.celsius.clone() }
         });
         let ground = Ground {
@@ -1222,13 +1249,24 @@ impl Bench<'_> {
                 let o = &all[row.trials[0]];
                 let kind = |t: &Trial| view.part_kind(t.part);
                 let value = |t: &Trial| self.board.footprints[t.part as usize].value();
-                let begins = |t: &Trial| t.happens.split(". ").next().map(str::to_owned);
-                let is_same = o.happens == t.happens || value(o) == value(t) && begins(o) == begins(t);
-                kind(o) == kind(t) && o.level == t.level && o.what == t.what && is_same && is_alike(&o.found, &t.found)
+                let bare = |text: &str| text.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>();
+                let begins = |t: &Trial| t.happens.split(". ").next().map(bare);
+                let found = |t: &Trial| match t.found {
+                    Found::Volts { net, .. } => (1, bare(&shown(&view, net))),
+                    Found::Elsewhere { net, .. } => (2, bare(&shown(&view, net))),
+                    Found::Amps { .. } => (3, String::new()),
+                    Found::Nowhere => (4, String::new()),
+                };
+                let is_like = o.happens == t.happens || value(o) == value(t) && begins(o) == begins(t);
+                kind(o) == kind(t) && o.level == t.level && bare(&o.what) == bare(&t.what) && is_like && found(o) == found(t)
             };
             match rows.iter_mut().find(same) {
-                Some(row) => row.trials.push(i),
-                None => rows.push(Row { trials: vec![i] }),
+                Some(row) => {
+                    let first = &all[row.trials[0]];
+                    row.is_same &= first.happens == t.happens && is_alike(&first.found, &t.found);
+                    row.trials.push(i);
+                }
+                None => rows.push(Row { trials: vec![i], is_same: true }),
             }
         }
         let mut cautions = vec![
