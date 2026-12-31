@@ -16,6 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let model = match file.get(12) {
         _ if first => EspModel::First,
         Some(0) => EspModel::First,
+        Some(2) => EspModel::S2,
         Some(5) => EspModel::C3,
         Some(9) => EspModel::S3,
         Some(16) => EspModel::H2,
