@@ -40,8 +40,8 @@ jobs:
           persist-credentials: false
       - id: changes
         run: |
-          # The first parent is main as it was before.
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || git diff --name-only HEAD^1 | grep -qvE '^ecad/(docs|site)/|\.md$'; then echo code=true; else echo code=false; fi | tee -a "$GITHUB_OUTPUT"
+          # The first parent is main as it was before. Not grep -q: it stops reading at once, and then a long list counts as a failure.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || git diff --name-only HEAD^1 | grep -vE '^ecad/(docs|site)/|\.md$' > /dev/null; then echo code=true; else echo code=false; fi | tee -a "$GITHUB_OUTPUT"
 
   clippy:
     needs: look
