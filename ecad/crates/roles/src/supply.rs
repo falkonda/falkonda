@@ -379,7 +379,7 @@ pub fn named(design: &Design, nets: &Nets) -> Vec<Rail> {
         if net.nodes.iter().any(is_known) {
             continue;
         }
-        let from = net.nodes.iter().find_map(|n| {
+        let all = net.nodes.iter().filter_map(|n| {
             let part = part_of(&n.reference)?;
             if n.kind == PinKind::PowerOut && is_maker(part) || library(part).starts_with("Connector") {
                 return Some((n, part, n.reference.clone()));
@@ -396,6 +396,8 @@ pub fn named(design: &Design, nets: &Nets) -> Vec<Rail> {
             })?;
             Some((n, part, source.reference.clone()))
         });
+        // A plug beside a converter takes from it, as the one for the program does.
+        let from = all.min_by_key(|(_, _, source)| part_of(source).is_some_and(|p| library(p).starts_with("Connector")));
         let Some((node, part, reference)) = from else { continue };
         let own = design.pins(&design.parts[part]).find(|p| is_pad(&p.pin.number, &node.pin));
         let pin = own.map_or(node.pin.clone(), |p| p.pin.number.clone());

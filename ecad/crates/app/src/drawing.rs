@@ -830,6 +830,7 @@ impl App {
         self.drop_begun();
         if let Some(wire) = wire {
             self.commit(label, &wire, |_| Some(Vec::new()));
+            self.has_wired(&[wire.points[0], wire.points[wire.points.len() - 1]]);
         }
     }
 

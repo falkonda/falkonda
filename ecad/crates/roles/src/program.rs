@@ -38,6 +38,25 @@ const ALL: [Family; 16] = [
     Family { starts: &["CH32V003"], ways: &[&["PD1"]], plug: &["VDD", "PD1"], tool: "a WCH-LinkE" },
 ];
 
+/// Pins that a processor of Espressif looks at when it starts, by their numbers. A resistor or another chip there can
+/// keep programs from getting in. From the chapters "Strapping Pins" of its data sheets.
+const STARTS: [(&str, &[u32]); 6] = [
+    ("ESP32-C3", &[2, 8, 9]),
+    ("ESP32-C6", &[4, 5, 8, 9, 15]),
+    ("ESP32-S2", &[0, 45, 46]),
+    ("ESP32-S3", &[0, 3, 45, 46]),
+    ("ESP32-WROOM", &[0, 2, 5, 12, 15]),
+    ("ESP32-WROVER", &[0, 2, 5, 12, 15]),
+];
+
+/// Whether a pin decides how the chip with this name starts.
+pub fn decides_start(chip: &str, pin: &str) -> bool {
+    let chip = chip.to_uppercase();
+    let number = |t: &str| t.strip_prefix("GPIO").or(t.strip_prefix("IO"))?.parse::<u32>().ok();
+    let own = STARTS.iter().find(|(name, _)| chip.starts_with(name));
+    own.is_some_and(|(_, pins)| pin.to_uppercase().split(['/', ' ']).filter_map(number).any(|n| pins.contains(&n)))
+}
+
 /// The family of a processor by the name of its symbol. `None` for all others.
 pub fn family(name: &str) -> Option<&'static Family> {
     let name = name.to_uppercase();
@@ -92,6 +111,12 @@ mod tests {
         assert_eq!(esp.lacks(&names, |p| p.starts_with("TXD0")).unwrap().len(), 2);
         assert!(esp.lacks(&names, |p| p.contains("XD0")).is_none());
         assert!(family("LM358").is_none());
+    }
+
+    #[test]
+    fn some_pins_decide_how_a_chip_starts() {
+        assert!(decides_start("ESP32-WROOM-32E", "IO2") && !decides_start("ESP32-WROOM-32E", "IO4"));
+        assert!(decides_start("ESP32-S3-WROOM-1", "GPIO46/LOG") && !decides_start("ATmega328P", "IO2"));
     }
 
     #[test]

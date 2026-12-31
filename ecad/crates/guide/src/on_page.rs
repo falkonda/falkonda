@@ -146,8 +146,13 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
             tip.lesson = Some("power");
         }
     }
-    // Without power nothing else matters.
-    pins.sort_by_key(|t| t.key != "open-power");
+    // Without power nothing else matters. A pin that decides how the chip starts is the last to take for a wire.
+    let mut pins: Vec<(bool, Tip)> = open.iter().map(|n| places.of(n).is_some_and(|(p, _)| program::decides_start(chip_name(design, p), &n.name))).zip(pins).collect();
+    for (_, tip) in pins.iter_mut().filter(|(decides, tip)| *decides && tip.key == "open-pin") {
+        tip.says = "The chip looks at this pin when it starts, so nothing else should pull at it. Take another pin for a wire, and mark this one as unused.".to_owned();
+    }
+    pins.sort_by_key(|(decides, t)| (t.key != "open-power", *decides));
+    let pins = pins.into_iter().map(|p| p.1);
     tips.extend(idle(nets, &places));
     tips.extend(without_memory(design, nets).into_iter().map(|part| {
         let p = &design.parts[part];
@@ -170,6 +175,7 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
     tips.extend(without_power_unit(design));
     tips.extend(pins);
     tips.extend(bridged(design, nets));
+    tips.extend(at_start(nets, &places));
     tips.extend(unfit_value(design));
     tips.extend(without_value(design));
     tips
@@ -242,6 +248,25 @@ fn asleep(nets: &Nets, places: &Places) -> Vec<Tip> {
         let says = format!("Its pin {} has to be high, or no motor ever turns. Join it to the supply of the logic, or to a pin that steers it.", ecad_sexpr::markup::level(&unescape(&n.name)).replace(['~', '{', '}'], ""));
         let tip = Tip::new("asleep", Level::Problem, title).says(says);
         Some(places.point(tip, n))
+    };
+    nets.all.iter().filter_map(of).collect()
+}
+
+/// A chip or a resistor at a pin that decides how a processor starts. The plug for the program and the usual
+/// resistor and button of a board that is made for it go there, so only what else takes part in a signal counts.
+fn at_start(nets: &Nets, places: &Places) -> Vec<Tip> {
+    let of = |net: &Net| {
+        let name = |n: &Node| places.of(n).map(|(part, _)| chip_name(places.design, part));
+        let n = net.nodes.iter().find(|n| name(n).is_some_and(|c| program::decides_start(c, &n.name)))?;
+        // What loads the program holds these on purpose.
+        let family = program::family(name(n)?)?;
+        if family.plug.iter().any(|w| program::is_called(&n.name, w)) {
+            return None;
+        }
+        let other = net.nodes.iter().find(|o| o.reference != n.reference && is_stem(&o.reference, "U"))?;
+        let title = format!("{} at pin {} can stop {} from starting", other.reference, pin_words(n), n.reference);
+        let says = format!("{} looks at this pin when it starts. If {} or a resistor pulls at it then, no program gets in. Any other free pin does the same job.", n.reference, other.reference);
+        Some(places.point(Tip::new("start-pin", Level::Advice, title).says(says), n))
     };
     nets.all.iter().filter_map(of).collect()
 }

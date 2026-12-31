@@ -66,6 +66,8 @@ pub(crate) struct Around {
     /// A chip that was just put down, and its sheet. What it needs is said once.
     fresh: Option<(usize, NodeId)>,
     is_said: bool,
+    /// Chips that stay without the parts that others put around them.
+    left: Vec<(usize, NodeId)>,
     /// Waits for what is found, to draw it at once.
     at_once: bool,
 }
@@ -286,7 +288,26 @@ impl App {
 
     /// Nobody wants to hear about the parts around this chip again.
     pub(crate) fn leave_around(&mut self) {
-        self.around.fresh = None;
+        let fresh = self.around.fresh.take();
+        self.around.left.extend(fresh);
+    }
+
+    /// A wire tells what a pin is for: only now it is clear that a line needs its resistor. So the smaller of the
+    /// chips at its ends is looked at again.
+    pub(crate) fn has_wired(&mut self, ends: &[ecad_geom::Pt]) {
+        let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
+        let page = pages.page();
+        let pins = |s: &ecad_schematic::Symbol| page.lib(s).filter(|l| l.power == ecad_schematic::Power::No).map_or(0, |l| l.pins.len());
+        let chips = pages.design.sheets[pages.sheet].parts.clone().filter_map(|i| {
+            let part = &pages.design.parts[i];
+            let symbol = pages.design.symbol(part);
+            let is_at_end = || pages.design.pins(part).any(|p| ends.contains(&p.at));
+            let is_left = self.around.left.contains(&(pages.sheet, symbol.node));
+            (pins(symbol) > 2 && !is_left && is_at_end()).then(|| (pins(symbol), symbol.node))
+        });
+        if let Some((_, node)) = chips.min_by_key(|c| c.0) {
+            self.has_put(Some(node));
+        }
     }
 
     /// Draws what most engineers would put around the selected chip, or joins the two that are

@@ -129,3 +129,18 @@ fn a_supply_reaches_a_chip_whose_parts_are_drawn_already() {
     assert!(on(&d, "U1.VDD").iter().any(|p| p.starts_with("L1.")), "{:?}", on(&d, "U1.VDD"));
     assert!(ecad_guide::unfed_pins(&d, &Nets::new(&d)).is_empty());
 }
+
+#[test]
+fn the_plug_for_the_program_is_not_what_others_run_from() {
+    let words = ecad_helper::rail::words;
+    let mut d = empty();
+    block(&mut d, "5", 40);
+    chip(&mut d, "RF_Module:ESP32-WROOM-32E", 100);
+    let fed = |d: &mut Design| ecad_helper::feed::feed(d, &ecad_guide::unfed_pins(d, &Nets::new(d))).unwrap();
+    fed(&mut d);
+    let chip_at = d.parts.iter().position(|p| d.symbol(p).lib_id.contains("ESP32")).unwrap();
+    ecad_helper::plugs::program_plug(&mut d, chip_at).unwrap();
+    chip(&mut d, "Sensor_Temperature:DS18B20", 200);
+    let said = words(&fed(&mut d).runs);
+    assert!(!said.contains("from J"), "{said}");
+}
