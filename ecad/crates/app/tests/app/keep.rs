@@ -149,6 +149,19 @@ fn a_place_is_chosen_or_typed() {
     let edge = ecad_shape::closed::board_area(&p.doc().board, 5_000).area.bounds();
     assert_eq!(place(&p, "R1").0, edge.min + ecad_geom::pt(2_000_000, 2_000_000));
 
+    // What has to stand away from it is said the same way, and both halves know it.
+    let far = |p: &Person| p.doc().board.footprints.iter().find(|f| f.reference() == "R1").unwrap().field("Far from").map(str::to_owned);
+    assert!(!p.app.set_place("far from X9 20"));
+    assert_eq!(far(&p), None);
+    picks(&mut p, "R1");
+    p.app.type_far(Default::default());
+    p.types("R2 7");
+    p.presses(Key::Enter);
+    p.wait(0.2);
+    assert_eq!(far(&p).as_deref(), Some("R2 7 mm"));
+    p.command('z');
+    assert_eq!(far(&p), None);
+
     // On the schematic, for the next board.
     p.app.run(Command::Switch);
     p.wait(1.0);

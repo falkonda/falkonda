@@ -483,6 +483,16 @@ impl App {
         }
     }
 
+    /// Lets one type which part the selected ones have to be far from.
+    pub fn type_far(&mut self, under: Area) {
+        self.type_setting(Setting::Place, under);
+        if let Some(typing) = &mut self.typing {
+            // The name is typed behind it.
+            typing.line = Line::new(String::new());
+            typing.line.insert("far from ");
+        }
+    }
+
     /// Looks for layouts of the whole board, whatever is selected.
     pub(crate) fn new_layout(&mut self) {
         self.select(Vec::new());
