@@ -59,12 +59,36 @@ pub enum Kind {
         inductors: [usize; 2],
         factor: f64,
     },
+    /// A magnetic core with its windings, by their place among the elements. Their values are turns.
+    Core {
+        windings: Vec<usize>,
+        factor: f64,
+    },
     VoltageSource(Source),
     CurrentSource(Source),
     /// A voltage that follows from other quantities (B).
     VoltageFormula(Formula),
     /// A current that follows from other quantities (B).
     CurrentFormula(Formula),
+    /// A voltage at its only node: an integral over time. It is `start` at rest, and whenever `reset`
+    /// is above one half.
+    Integral {
+        input: Formula,
+        start: f64,
+        reset: Option<Formula>,
+    },
+    /// A voltage at its only node: the input as it was `by` seconds ago.
+    Delay {
+        input: Formula,
+        by: Formula,
+    },
+    /// A voltage at its only node: the input times a ratio of polynomials of `s`. The factors begin
+    /// with that of `s^0`.
+    Transfer {
+        input: Formula,
+        above: Vec<f64>,
+        below: Vec<f64>,
+    },
     /// Gains between two pairs of nodes (E and G).
     VoltageByVoltage {
         gain: f64,

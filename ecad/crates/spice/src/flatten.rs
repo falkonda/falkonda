@@ -10,6 +10,7 @@ use crate::netlist::{Body, Card, Netlist};
 use crate::number;
 use crate::scan::{Item, Value};
 use crate::scope::{Frame, Quantities, Scopes, polynomial};
+use crate::transfer::Transfer;
 use crate::{Error, Formula};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -50,6 +51,8 @@ pub(crate) struct Names {
     frames: Vec<(String, HashMap<String, Connection>)>,
     /// The ports of the subcircuits that the netlist itself uses.
     pub ports: Vec<Port>,
+    /// What expressions remember, with the node of each.
+    remembered: Vec<(usize, Kind)>,
 }
 
 #[derive(Clone, Copy)]
@@ -208,6 +211,16 @@ impl<'a> Flattener<'a> {
                 let message = format!("{prefix}{}: {message}", card.name);
                 Error { place: card.place.clone(), message }
             })?;
+            for (node, kind) in std::mem::take(&mut self.names.remembered) {
+                self.extra.push(Element {
+                    name: self.names.nodes[node].clone(),
+                    kind,
+                    nodes: vec![node],
+                    model: None,
+                    settings: Settings::default(),
+                    place: card.place.clone(),
+                });
+            }
             self.elements.push(element);
         }
         self.elements.append(&mut self.extra);
@@ -524,7 +537,11 @@ impl<'a> Flattener<'a> {
                     b'v' => Kind::VoltageSource(source),
                     _ => Kind::CurrentSource(source),
                 };
-                self.finish(frame, card, &words, kind, &nodes, None)
+                let mut element = self.finish(frame, card, &words, kind, &nodes, None)?;
+                if matches!(element.kind, Kind::VoltageSource(_)) {
+                    self.losses(&mut element);
+                }
+                Ok(element)
             }
             b'b' => {
                 let nodes = words.nodes(2)?;
@@ -533,8 +550,11 @@ impl<'a> Flattener<'a> {
                     (None, Some(value)) => (false, value),
                     _ => return Err("neither `v=` nor `i=` is given".to_string()),
                 };
-                let expr = value.expr.as_ref().map_err(String::clone)?;
-                self.behaviour(frame, card, &words, &nodes, expr, voltage, false)
+                let mut expr = value.expr.clone()?;
+                if let Some(transfer) = words.named("laplace") {
+                    expr = self.transfer(frame, &expr, transfer)?;
+                }
+                self.behaviour(frame, card, &words, &nodes, &expr, voltage, false)
             }
             b'e' | b'g' => self.gain(frame, card, &words, kind == b'e'),
             b'f' | b'h' => self.current_gain(frame, card, &words, kind == b'h'),
@@ -667,7 +687,18 @@ impl<'a> Flattener<'a> {
                 flags.push(word.text.as_str());
             }
         }
-        let charge = words.named("q").filter(|_| kind == b'c');
+        let charge = match kind {
+            b'c' => words.named("q"),
+            b'l' => words.named("flux"),
+            _ => None,
+        };
+        if let Some(word) = words.named("hc").or(words.named("bs")).filter(|_| kind == b'l') {
+            return Err(format!(
+                "`{}` describes a magnetic core as only LTspice does. It is not calculated here; the \
+                 core of PSpice (`.model … core`) and `flux=` are",
+                word.text
+            ));
+        }
         if let Some(expr) = charge.or(value).and_then(|value| value.expr.as_ref().ok())
             && (charge.is_some() || self.scopes.varies(frame, expr))
         {
@@ -698,7 +729,51 @@ impl<'a> Flattener<'a> {
         for flag in flags {
             element.settings.0.insert(flag.to_string(), Setting::Flag);
         }
+        self.losses(&mut element);
         Ok(element)
+    }
+
+    /// The losses that LTspice writes at a capacitor, a coil or a source (`Rser`, `Lser`, `Rpar`, `Cpar`,
+    /// `RLshunt`) become parts of their own.
+    fn losses(&mut self, element: &mut Element) {
+        let settings = element.settings.clone();
+        let given = |name: &str| settings.get(name).filter(|&value| value != 0.0);
+        let (own, a, b) = (element.name.clone(), element.nodes[0], element.nodes[1]);
+        let place = element.place.clone();
+        let mut add = |name: &str, kind: Kind, setting: &str, value: f64, nodes: [usize; 2]| {
+            let mut settings = Settings::default();
+            settings.set(setting, value);
+            self.extra.push(Element {
+                name: format!("{own}#{name}"),
+                kind,
+                nodes: nodes.to_vec(),
+                model: None,
+                settings,
+                place: place.clone(),
+            });
+        };
+        if let Some(value) = given("cpar") {
+            add("cpar", Kind::Capacitor, "c", value, [a, b]);
+        }
+        let is_coil = matches!(element.kind, Kind::Inductor);
+        let mut end = b;
+        for name in ["rser", "lser"] {
+            let Some(value) = given(name) else { continue };
+            let inner = self.names.node(0, &format!("{own}#{name}"));
+            let (kind, setting) = match name {
+                "rser" => (Kind::Resistor, "r"),
+                _ => (Kind::Inductor, "l"),
+            };
+            add(name, kind, setting, value, [inner, end]);
+            if let Some(shunt) = given("rlshunt").filter(|_| name == "lser") {
+                add("rlshunt", Kind::Resistor, "r", shunt, [inner, end]);
+            }
+            end = inner;
+        }
+        if let Some(value) = given("rpar") {
+            add("rpar", Kind::Resistor, "r", value, [a, if is_coil { b } else { end }]);
+        }
+        element.nodes[1] = end;
     }
 
     /// A resistor, capacitor or inductor whose value depends on the circuit.
@@ -713,17 +788,20 @@ impl<'a> Flattener<'a> {
         value: &Expr,
         is_charge: bool,
     ) -> Result<Element, String> {
-        let value = Box::new(value.clone());
         let across = Expr::Voltage(nodes[0].to_string(), Some(nodes[1].to_string()));
+        let through = Expr::Current(card.name.clone());
+        // `x` is the voltage of a capacitor or the current of a coil.
+        let mut value = Box::new(value.clone());
+        if is_charge {
+            value.replace("x", if kind == b'l' { &through } else { &across });
+        }
         let rate = |of: Expr| Box::new(Expr::Call("ddt".to_string(), vec![of]));
         let (expr, voltage) = match kind {
             b'r' => (Expr::Binary(Binary::Divide, Box::new(across), value), false),
             b'c' if is_charge => (*rate(*value), false),
             b'c' => (Expr::Binary(Binary::Multiply, value, rate(across)), false),
-            _ => {
-                let through = Expr::Current(card.name.clone());
-                (Expr::Binary(Binary::Multiply, value, rate(through)), true)
-            }
+            _ if is_charge => (*rate(*value), true),
+            _ => (Expr::Binary(Binary::Multiply, value, rate(through)), true),
         };
         self.behaviour(frame, card, words, nodes, &expr, voltage, kind == b'r')
     }
@@ -740,7 +818,7 @@ impl<'a> Flattener<'a> {
         voltage: bool,
         divides: bool,
     ) -> Result<Element, String> {
-        let skip = ["v", "i", "r", "c", "l", "q", "value", "vol", "cur", "table"];
+        let skip = ["v", "i", "r", "c", "l", "q", "flux", "value", "vol", "cur", "table", "laplace", "window", "nfft", "mtol"];
         let named: Vec<_> =
             words.named.iter().filter(|(name, _)| !skip.contains(name)).copied().collect();
         let settings = self.settings(frame, &named)?;
@@ -774,6 +852,14 @@ impl<'a> Flattener<'a> {
 
     fn coupling(&mut self, frame: usize, card: &Card, words: &Words) -> Result<Element, String> {
         let mut inductors = words.words.clone();
+        // The name of a core comes last, perhaps with a size after it.
+        let core = (inductors.len().saturating_sub(2)..inductors.len()).rev().find_map(|at| {
+            let model = self.model(frame, &inductors[at].text).ok()?;
+            (self.models[model].kind == "core").then_some((at, model))
+        });
+        if let Some((at, _)) = core {
+            inductors.truncate(at);
+        }
         let factor = match words.named("k") {
             Some(factor) => factor,
             None => inductors.pop().ok_or("the coupling factor is missing")?,
@@ -781,6 +867,10 @@ impl<'a> Flattener<'a> {
         let factor = self.number(frame, factor)?;
         let find = |word: &&Value| self.names.element(frame, &word.text);
         let inductors = inductors.iter().map(find).collect::<Result<Vec<_>, _>>()?;
+        if let Some((_, model)) = core {
+            let kind = Kind::Core { windings: inductors, factor };
+            return self.finish(frame, card, words, kind, &[], Some(model));
+        }
         let mut elements = Vec::new();
         for (at, &a) in inductors.iter().enumerate() {
             for &b in &inductors[at + 1..] {
@@ -792,6 +882,21 @@ impl<'a> Flattener<'a> {
         let first = elements.next().ok_or("two inductors are needed")?;
         self.extra.extend(elements);
         Ok(first)
+    }
+
+    /// An expression behind a transfer function.
+    fn transfer(&mut self, frame: usize, input: &Expr, transfer: &Value) -> Result<Expr, String> {
+        let expr = transfer.expr.as_ref().map_err(String::clone)?;
+        let Transfer { above, below, delay } = Transfer::read(&self.scopes, frame, expr)?;
+        let input = match delay {
+            0.0 => input.clone(),
+            _ => Expr::Call("delay".to_string(), vec![input.clone(), Expr::Number(delay)]),
+        };
+        let input = self.formula(frame, &input)?;
+        match self.names.remember(Kind::Transfer { input, above, below })? {
+            Input::Voltage(node) => Ok(Expr::Voltage(self.names.nodes[node].clone(), None)),
+            Input::Current(_) => unreachable!("what is remembered is a voltage"),
+        }
     }
 
     /// Voltage controlled sources, E and G.
@@ -810,6 +915,13 @@ impl<'a> Flattener<'a> {
             let mut args = vec![across];
             args.extend(table.all().map(|v| v.expr.clone()).collect::<Result<Vec<_>, _>>()?);
             let expr = Expr::Call("table".to_string(), args);
+            return self.behaviour(frame, card, words, &nodes, &expr, voltage, false);
+        }
+        if let Some(transfer) = words.named("laplace") {
+            // `E1 a b c d laplace=1/(1+s)` of LTspice.
+            let ends = words.nodes(4)?;
+            let across = Expr::Voltage(ends[2].to_string(), Some(ends[3].to_string()));
+            let expr = self.transfer(frame, &across, transfer)?;
             return self.behaviour(frame, card, words, &nodes, &expr, voltage, false);
         }
         let keys = ["value", if voltage { "vol" } else { "cur" }];
@@ -854,9 +966,16 @@ impl<'a> Flattener<'a> {
                 }
                 self.polynomial(frame, card, words, &nodes, &expr_inputs, &factors, voltage)
             }
-            "laplace" | "freq" | "chebyshev" => {
-                Err(format!("`{}` is not supported yet", words.text(2)))
+            "laplace" => {
+                let part = |at: usize| words.words.get(at).ok_or("the transfer function is missing");
+                let input = part(3)?.expr.as_ref().map_err(String::clone)?;
+                let expr = self.transfer(frame, input, part(4)?)?;
+                self.behaviour(frame, card, words, &nodes, &expr, voltage, false)
             }
+            "freq" => Err("a table of frequencies (FREQ) only says how small signals pass; it can't run \
+                over time"
+                .to_string()),
+            "chebyshev" => Err("filters by their name (CHEBYSHEV) are not supported yet".to_string()),
             _ => {
                 let skip = usize::from(matches!(words.text(2), "vcvs" | "vccs"));
                 let gain = words.words.get(4 + skip).ok_or("the gain is missing")?;
@@ -1065,6 +1184,8 @@ impl Names {
             _ if self.globals.iter().any(|global| global == name) => name.to_string(),
             // PSpice's own global nodes.
             _ if name.starts_with("$g_") || name.starts_with("$d_") => name.to_string(),
+            // What expressions remember.
+            _ if name.starts_with("memory#") => name.to_string(),
             _ => format!("{prefix}{name}"),
         };
         *self.node_places.entry(full).or_insert_with_key(|full| {
@@ -1096,5 +1217,11 @@ impl Quantities for Names {
 
     fn current(&mut self, frame: usize, element: &str) -> Result<Input, String> {
         self.element(frame, element).map(Input::Current)
+    }
+
+    fn remember(&mut self, kind: Kind) -> Result<Input, String> {
+        let node = self.node(0, &format!("memory#{}", self.nodes.len()));
+        self.remembered.push((node, kind));
+        Ok(Input::Voltage(node))
     }
 }

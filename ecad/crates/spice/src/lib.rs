@@ -16,6 +16,7 @@ mod number;
 mod reader;
 mod scan;
 mod scope;
+mod transfer;
 
 pub use analysis::{Analysis, Spacing, Sweep};
 pub use circuit::{

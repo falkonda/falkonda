@@ -331,8 +331,20 @@ fn run(file: &str, home: Option<&Path>, there: Option<&Path>) -> Result<Outcome,
 
     let dialect = if behaviour.is_empty() { Dialect::NGSPICE } else { Dialect::LTSPICE_PSPICE };
     let began = Instant::now();
-    let netlist = Netlist::open(Path::new(file), dialect).map_err(|e| e.to_string())?;
-    let simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+    let opened = Netlist::open(Path::new(file), dialect).map_err(|e| e.to_string());
+    let failed = |mut outcome: Outcome, error: String| {
+        println!("  {error}");
+        outcome.fault = Some(error);
+        Ok(outcome)
+    };
+    let netlist = match opened {
+        Ok(netlist) => netlist,
+        Err(error) => return failed(outcome, error),
+    };
+    let simulation = match Simulation::new(&netlist) {
+        Ok(simulation) => simulation,
+        Err(error) => return failed(outcome, error.to_string()),
+    };
     let mut plots = plots.iter().filter(|plot| {
         // `.tran` and `.ac` also give their state at rest when `.op` is there.
         plot.values.first().is_some_and(|first| !first.is_empty())
@@ -442,7 +454,11 @@ fn makers(folder: &Path, word: &str) {
                 file
             }
         };
-        let there = (template == "logic").then(|| {
+        let is_newer = body.lines().filter_map(|line| line.strip_prefix(".include ")).any(|name| {
+            let library = std::fs::read(folder.join(name)).unwrap_or_default();
+            String::from_utf8_lossy(&library).to_ascii_lowercase().contains("mos level=7")
+        });
+        let there = (template == "logic" || is_newer).then(|| {
             let there = folder.join(format!("there-{}-{at}.cir", std::process::id()));
             let text = std::fs::read_to_string(&file).unwrap();
             let mut whole = String::new();
@@ -450,7 +466,12 @@ fn makers(folder: &Path, word: &str) {
                 match line.strip_prefix(".include ") {
                     Some(name) => {
                         let bytes = std::fs::read(folder.join(name)).unwrap_or_default();
-                        whole += &delays_inside(&ecad_spice::decode(bytes));
+                        let library = ecad_spice::decode(bytes);
+                        // The same transistor has another number in ngspice.
+                        whole += &match is_newer {
+                            true => library.to_ascii_lowercase().replace("mos level=7", "mos level=8"),
+                            false => delays_inside(&library),
+                        };
                     }
                     None => whole += &format!("{line}\n"),
                 }

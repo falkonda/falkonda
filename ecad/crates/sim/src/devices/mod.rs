@@ -6,6 +6,7 @@
 mod bipolar;
 mod bsim3;
 mod channel;
+mod core;
 mod diode;
 mod formula;
 mod gain;
@@ -14,6 +15,7 @@ mod jfet;
 mod junction;
 mod line;
 mod logic;
+mod memory;
 mod mosfet;
 mod passive;
 mod source;
@@ -246,8 +248,11 @@ impl<'a> Setup<'a> {
         Ok(match &element.kind {
             Kind::Resistor => Box::new(passive::Resistor::new(self, element)),
             Kind::Capacitor => Box::new(passive::Capacitor::new(self, element)),
-            Kind::Inductor => Box::new(passive::Inductor::new(self, at, element)),
-            Kind::Coupling { .. } => Box::new(passive::Coupling),
+            Kind::Inductor => match core::winding(self, at, element) {
+                Some(winding) => Box::new(winding?),
+                None => Box::new(passive::Inductor::new(self, at, element)),
+            },
+            Kind::Coupling { .. } | Kind::Core { .. } => Box::new(passive::Coupling),
             Kind::VoltageSource(source) => {
                 Box::new(source::VoltageSource::new(self, at, element, source))
             }
@@ -281,6 +286,13 @@ impl<'a> Setup<'a> {
             Kind::Switch { on } => Box::new(switch::Switch::new(self, element, None, *on)),
             Kind::CurrentSwitch { through, on } => {
                 Box::new(switch::Switch::new(self, element, Some(*through), *on))
+            }
+            Kind::Integral { input, start, reset } => {
+                Box::new(memory::Integral::new(self, element, input, *start, reset.as_ref()))
+            }
+            Kind::Delay { input, by } => Box::new(memory::Delay::new(self, element, input, by)),
+            Kind::Transfer { input, above, below } => {
+                Box::new(memory::Transfer::new(self, element, input, above, below))
             }
             Kind::Logic(part) => logic::part(self, element, part),
             _ => return Err("this kind of element is not supported yet".to_string()),
