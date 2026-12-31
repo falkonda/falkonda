@@ -23,6 +23,7 @@ pub mod bridge;
 pub mod chain;
 pub mod current;
 mod cut;
+mod ends;
 pub mod cuts;
 pub mod exits;
 pub mod guide;
@@ -60,7 +61,7 @@ use ecad_rules::Rules;
 use ecad_sexpr::NodeId;
 use ecad_shape::Places;
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
@@ -586,6 +587,9 @@ pub fn loose_copper(board: &Board) -> Vec<NodeId> {
     tracks.chain(vias).chain(areas).collect()
 }
 
+/// Older files cannot say that a hole is filled.
+pub(crate) const KNOWS_FILLED: u32 = 20250228;
+
 impl Copper {
     pub fn add_to(&self, board: &mut Board) -> Result<(), EditError> {
         let names = board.nets.clone();
@@ -602,12 +606,25 @@ impl Copper {
             let node = e.add(&text)?;
             e.set_net(node, &names[t.net.0 as usize])?;
         }
+        // Laser holes on top of each other, and those in pads, are filled with copper.
+        let mut lasers: HashMap<Pt, usize> = HashMap::new();
+        let is_laser = |v: &NewVia| matches!(v.short, Some((_, _, ViaKind::Micro)));
+        self.vias.iter().filter(|v| is_laser(v)).for_each(|v| *lasers.entry(v.at).or_default() += 1);
+        let pads = e.board().footprints.iter().flat_map(|f| &f.pads);
+        for p in pads.take(if lasers.is_empty() { 0 } else { usize::MAX }) {
+            let size = p.stack.on(Layer::F_CU).size;
+            let half = size.x.min(size.y) as f64 / 2.0;
+            lasers.iter_mut().filter(|l| l.0.distance(p.position) <= half).for_each(|l| *l.1 += 1);
+        }
         for v in &self.vias {
             let (x, y, size, drill) = (format_mm(v.at.x), format_mm(v.at.y), format_mm(v.width), format_mm(v.drill));
-            // Older files cannot say it.
-            const KNOWS_FILLED: u32 = 20250228;
             const KNOWS_BURIED: u32 = 20251101;
-            let filled = if v.in_pad.is_some() && e.board().version >= KNOWS_FILLED { " (capping yes) (filling yes)" } else { "" };
+            let is_filled = is_laser(v) && lasers[&v.at] > 1;
+            let filled = match e.board().version >= KNOWS_FILLED {
+                true if v.in_pad.is_some() => " (capping yes) (filling yes)",
+                true if is_filled => " (filling yes)",
+                _ => "",
+            };
             let (top, bottom, kind) = v.short.unwrap_or((Layer::F_CU, Layer::B_CU, ViaKind::Through));
             let kind = match kind {
                 ViaKind::Through => "",
@@ -661,12 +678,14 @@ pub(crate) fn copper(tidy: &tidy::Tidy<'_>, task: &task::Task) -> Copper {
             }
         }
     }
-    let vias = tidy.vias.iter().map(|v| {
+    for v in &tidy.vias {
         let short = (v.kind as usize).checked_sub(2).map(|k| &task.shorts[k]);
         let in_pad = if short.is_none() { pad_around(task, v.net, v.at, 2.0 * v.half, v.drill) } else { None };
-        let short = short.map(|s| (task.layers[s.layers.trailing_zeros() as usize], task.layers[31 - s.layers.leading_zeros() as usize], s.kind));
-        NewVia { at: v.at.round(), width: (2.0 * v.half).round() as Nm, drill: v.drill.round() as Nm, net: NetId(task.on_board(v.net)), in_pad, short }
-    });
-    out.vias.extend(vias);
+        let via = |short| NewVia { at: v.at.round(), width: (2.0 * v.half).round() as Nm, drill: v.drill.round() as Nm, net: NetId(task.on_board(v.net)), in_pad, short };
+        match short {
+            Some(s) => out.vias.extend(s.holes().into_iter().map(|(a, b)| via(Some((task.layers[a], task.layers[b], s.kind))))),
+            None => out.vias.push(via(None)),
+        }
+    }
     out
 }
