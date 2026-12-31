@@ -7,16 +7,17 @@ and displays. Sliders set what its sensors feel. There is nothing to set up.
 
 ## With your program
 
-An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
-`.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
+`.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others come with the next version.
 
 - What it prints stands below the program, and you can type to its serial port.
-- **Wi-Fi** of the ESP32, ESP32-S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
+- **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
-DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With the first ESP32 it
+DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With an ESP32-S2 it is the DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather and QT Py. With the first ESP32 it
 is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 

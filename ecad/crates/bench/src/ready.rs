@@ -177,6 +177,16 @@ const fn esp_s3(names: &'static [&'static str], chip: &'static str, pins: &'stat
     Ready { holds: &[(0, 1e4)], ..esp(names, chip, pins) }
 }
 
+/// With an ESP32-S2, which has no Bluetooth that could be missing.
+const fn esp_s2(names: &'static [&'static str], chip: &'static str, pins: &'static [(&'static str, &'static str)]) -> Ready {
+    Ready { lacks: "", ..esp_s3(names, chip, pins) }
+}
+
+/// Espressif's own kits with it. The socket of most leads only to a chip beside the processor.
+const fn kit_s2(names: &'static [&'static str], chip: &'static str) -> Ready {
+    Ready { glows: Some(18), rest: Some((0, 1500.0)), talks: false, ..esp_s2(names, chip, PLAIN_S3) }
+}
+
 /// Espressif's own kit. It has a socket at the chip itself and one with a chip between.
 const fn kit_s3(names: &'static [&'static str], chip: &'static str) -> Ready {
     Ready {
@@ -268,6 +278,10 @@ const LOLIN_S3: &[(&str, &str)] = &[
 const LOLIN_MINI_S3: &[(&str, &str)] = &[
     ("TX", "GPIO43"), ("RX", "GPIO44"), ("SDA", "GPIO35"), ("SCL", "GPIO36"), ("SS", "GPIO10"), ("MOSI", "GPIO11"), ("MISO", "GPIO13"),
     ("SCK", "GPIO12"),
+];
+const LOLIN_MINI_S2: &[(&str, &str)] = &[
+    ("TX", "GPIO39"), ("RX", "GPIO37"), ("SDA", "GPIO33"), ("SCL", "GPIO35"), ("SS", "GPIO12"), ("MOSI", "GPIO11"), ("MISO", "GPIO9"),
+    ("SCK", "GPIO7"),
 ];
 /// Printed on Espressif's own kit, where four of them are pins of its flash.
 const KIT_FIRST: &[(&str, &str)] = &[
@@ -741,6 +755,38 @@ const ALL: &[Ready] = &[
         lacks: "its Bluetooth and the switch of its colour lamp at GPIO38 aren't simulated",
         ..esp_s3(&["QTPYESP32S3"], "ESP32-S3-N8", QTPY_S3)
     },
+    // Without more in their names they are those that are still made.
+    Ready {
+        talks: true,
+        ..kit_s2(&["ESP32S2DEVKITC1", "ESP32S2DEVKITC1U", "ESP32S2DEVKITC", "ESP32S2DEVKITC1N8R2", "ESP32S2DEVKITC1UN8R2"], "ESP32-S2-SOLO-2-N8R2")
+    },
+    Ready { talks: true, ..kit_s2(&["ESP32S2DEVKITC1N4R2", "ESP32S2DEVKITC1UN4R2"], "ESP32-S2-SOLO-2-N4R2") },
+    Ready { talks: true, ..kit_s2(&["ESP32S2DEVKITC1N4", "ESP32S2DEVKITC1UN4"], "ESP32-S2-SOLO-2-N4") },
+    kit_s2(
+        &["ESP32S2DEVKITM1", "ESP32S2DEVKITM1U", "ESP32S2DEVKITM", "ESP32S2DEVKITM1N4R2", "ESP32S2DEVKITM1UN4R2", "ESP32S2DEVKITM1R", "ESP32S2DEVKITM1RU"],
+        "ESP32-S2-MINI-2-N4R2",
+    ),
+    kit_s2(&["ESP32S2DEVKITM1N4", "ESP32S2DEVKITM1UN4"], "ESP32-S2-MINI-2-N4"),
+    kit_s2(&["ESP32S2SAOLA1", "ESP32S2SAOLA", "ESP32S2SAOLA1M", "ESP32S2SAOLA1MI"], "ESP32-S2-WROOM-N4"),
+    kit_s2(&["ESP32S2SAOLA1R", "ESP32S2SAOLA1RI"], "ESP32-S2-WROVER-N4R2"),
+    Ready {
+        lamps: &[lamp(15, BLUE, 2.8, 1000.0, false)],
+        ..esp_s2(&["LOLINS2MINI", "WEMOSS2MINI", "ESP32S2MINI"], "ESP32-S2FN4R2", LOLIN_MINI_S2)
+    },
+    Ready {
+        rails: &[&["USB", "VBUS", "VUSB", "5V", "+5V"], &["BAT", "VBAT"], &["3V3", "+3V3", "3V", "3.3V", "+3.3V"]],
+        ways: &[(0, 2, Way::Linear(3.3, 0.25)), (1, 2, Way::Linear(3.3, 0.25))],
+        core: (2, 0.03, 0.35),
+        lamps: &[lamp(13, RED, 1.9, 1000.0, false)],
+        glows: Some(33),
+        lacks: "its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated",
+        ..esp_s2(&["FEATHERESP32S2", "ESP32S2FEATHER"], "ESP32-S2FN4R2", FEATHER_S3)
+    },
+    Ready {
+        glows: Some(39),
+        lacks: "the switch of its colour lamp at GPIO38 isn't simulated",
+        ..esp_s2(&["QTPYESP32S2"], "ESP32-S2FN4R2", QTPY_S3)
+    },
     esp_first(
         &[
             "ESP32DEVKITC", "ESP32DEVKITCV4", "ESP32DEVKITC32D", "ESP32DEVKITC32DF", "ESP32DEVKITC32E", "ESP32DEVKITC32U", "ESP32DEVKITC32UE",
@@ -1125,6 +1171,13 @@ mod tests {
             ("LOLIN_S3_MINI", "ESP32-S3-FH4R2"),
             ("LOLIN_S3", "ESP32-S3-WROOM-1-N16R8"),
             ("ADAFRUIT_FEATHER_ESP32-S3", "ESP32-S3-N4R2"),
+            ("ESP32-S2-DEVKITC-1", "ESP32-S2-SOLO-2-N8R2"),
+            ("ESP32-S2-DEVKITM-1", "ESP32-S2-MINI-2-N4R2"),
+            ("ESP32-S2-SAOLA-1", "ESP32-S2-WROOM-N4"),
+            ("ESP32-S2-SAOLA-1R", "ESP32-S2-WROVER-N4R2"),
+            ("LOLIN_S2_MINI", "ESP32-S2FN4R2"),
+            ("ADAFRUIT_FEATHER_ESP32-S2", "ESP32-S2FN4R2"),
+            ("ADAFRUIT_QTPY_ESP32-S2", "ESP32-S2FN4R2"),
             ("ESP32-DEVKITC-32E", "ESP32-WROOM-32E-N4"),
             ("ESP32-DEVKITC-VE", "ESP32-WROVER-E-N4R8"),
             ("ESP32-PICO-KIT", "ESP32-PICO-D4"),
@@ -1141,7 +1194,7 @@ mod tests {
             assert_eq!(of_name(names).and_then(Ready::chip), Chip::of(chip), "{names}");
         }
         for other in [
-            "ARDUINO_NANO_EVERY", "ESP32-S3-WROOM-1", "ESP32-WROOM-32E", "ESP32-S2-DEVKITC-1", "ADAFRUIT_FEATHER_ESP32-S2", "ARDUINO_NANO_RP2040_CONNECT", "RASPBERRYPI_PICO_2",
+            "ARDUINO_NANO_EVERY", "ESP32-S3-WROOM-1", "ESP32-WROOM-32E", "ESP32-S2-WROVER", "ARDUINO_NANO_RP2040_CONNECT", "RASPBERRYPI_PICO_2",
             "RP2040", "PICOBLADE", "ARDUINO_UNO_R4", "ATMEGA328P-PU", "XIAO-RP2350", "BLACKPILL_STM32F103C8T6", "NUCLEO144-F429ZI", "BLACKPILL_H750",
         ] {
             assert!(of_name(other).is_none(), "{other}");
