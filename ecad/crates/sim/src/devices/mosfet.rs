@@ -72,7 +72,8 @@ impl Mosfet {
         let sign = if kind == "pmos" { -1.0 } else { 1.0 };
         let warmth = Warmth::new(setup.temperature_of(settings), setup.nominal_temperature(model));
         let options = setup.options;
-        let sizes = [settings.or("l", options.mos_length), settings.or("w", options.mos_width)];
+        let size = |name, usual| settings.or(name, model.or(name, usual));
+        let sizes = [size("l", options.mos_length), size("w", options.mos_width)];
 
         let potential = model.or("pb", 0.8);
         let bulk = warmth.potential(potential);

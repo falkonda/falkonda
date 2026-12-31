@@ -380,7 +380,11 @@ impl<'a> Flattener<'a> {
                 Err(_) if matches!(expr, Expr::Name(_)) && !value.text.starts_with(['{', '\'']) => {
                     Ok(Setting::Text(value.text.clone()))
                 }
-                Err(error) => Err(error),
+                // A number with a unit such as `0.46mF/cm2`.
+                Err(error) => match number::word(&value.text) {
+                    Some(number) => Ok(Setting::Number(number)),
+                    None => Err(error),
+                },
             },
             Err(_) if !value.text.starts_with(['{', '\'']) => Ok(Setting::Text(value.text.clone())),
             Err(error) => Err(error.clone()),

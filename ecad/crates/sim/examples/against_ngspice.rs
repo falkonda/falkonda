@@ -204,7 +204,7 @@ struct Outcome {
     seconds: [f64; 2],
 }
 
-fn run(file: &str) -> Result<Outcome, String> {
+fn run(file: &str, home: Option<&Path>) -> Result<Outcome, String> {
     let mut outcome = Outcome::default();
     let behaviour = std::env::var("BEHAVIOUR").unwrap_or("ltpsa".to_string());
     let list = std::env::var_os("LIST").is_some();
@@ -219,6 +219,9 @@ fn run(file: &str) -> Result<Outcome, String> {
         command.arg("-D").arg(format!("ngbehavior={behaviour}"));
     }
     command.arg("-b").arg("-r").arg(&raw).arg(name).current_dir(folder.unwrap_or(Path::new(".")));
+    if let Some(home) = home {
+        command.env("HOME", home);
+    }
     let began = Instant::now();
     let errors = raw.with_extension("txt");
     let to = std::fs::File::create(&errors).map_err(|e| e.to_string())?;
@@ -337,6 +340,10 @@ fn makers(folder: &Path, word: &str) {
             into.push('\n');
         }
     }
+    // Where ngspice finds no state at rest it runs over time for a while. The usual while is too short.
+    let home = std::env::temp_dir().join(format!("ngspice-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join(".spiceinit"), "optran 1 1 1 1u 10m 0\n").unwrap();
     circuits.retain(|(head, _)| head[..3].concat().contains(word));
     let one = |(head, body): &(Vec<&'static str>, String), at: usize| {
         let [kind, maker, name, template] = head[..] else { panic!("a line is wrong: {head:?}") };
@@ -350,7 +357,7 @@ fn makers(folder: &Path, word: &str) {
                 file
             }
         };
-        let outcome = run(&file.to_string_lossy()).unwrap_or_else(|error| {
+        let outcome = run(&file.to_string_lossy(), Some(&home)).unwrap_or_else(|error| {
             println!("  {error}");
             Outcome { fault: Some(error), ..Outcome::default() }
         });
@@ -375,6 +382,7 @@ fn makers(folder: &Path, word: &str) {
         threads.into_iter().flat_map(|thread| thread.join().unwrap()).collect::<Vec<_>>()
     });
     rows.sort_by_key(|row| row.0);
+    let _ = std::fs::remove_dir_all(&home);
     println!("\n| Kind | Maker | Model | Here | ngspice | Difference | Seconds here, there |");
     println!("| --- | --- | --- | --- | --- | --- | --- |");
     for (_, kind, maker, name, o) in &rows {
@@ -419,7 +427,7 @@ fn main() {
     }
     for file in std::env::args().skip(1) {
         println!("{file}");
-        if let Err(error) = run(&file) {
+        if let Err(error) = run(&file, None) {
             println!("  {error}");
         }
     }

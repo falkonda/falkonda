@@ -95,12 +95,22 @@ Cc cc out 50p
 Rta ta 0 1meg
 Rtb tb 0 1meg
 
-= amplifier | Apex | PA107 | amp
+= amplifier | Apex | PA107 | none
 .include PA107R01.LIB
-.param vs=40 a=1 rl=20
-Xu inn 0 out ap vp vn an vp vn PA107
+Vp vp 0 40
+Vn vn 0 -40
 Vap ap 0 15
 Van an 0 -15
+Vin in 0 dc 0 ac 1 pulse(0 1 2u 100n 100n 30u 60u)
+Rin in inn 1k
+Rf out inn 10k
+Cf out inn 3p
+Rload out 0 20
+Xu inn 0 out ap vp vn an vp vn PA107
+.save v(out) i(vp) i(vn)
+.op
+.ac dec 10 10 10meg
+.tran 100n 100u
 
 = amplifier | Apex | PA194 | amp
 .include PA194.lib
@@ -137,7 +147,7 @@ Rr r 0 10k
 Ris is 0 0.1
 La a b 100u
 Rl a b 8
-.save v(a) v(b) v(fl) i(vs)
+.save v(a) v(b) i(vs)
 .op
 .ac dec 10 10 1meg
 .tran 100n 100u
@@ -372,6 +382,7 @@ Rl out out2 10k
 
 = audio chip | THAT | 6261 | none
 .include 6261_Macro_02.lib
+.param GdB=10
 Vp vp 0 5
 Vn vn 0 -5
 Vd vd 0 5
@@ -605,8 +616,8 @@ rin/sl_mdl_bk.cir
 
 = logic from switches | Georgia Tech | SR latch and delay | none
 .include rin/lib.txt
-Vs s 0 pulse(0 1 100n 1n 1n 50n 1u)
-Vr r 0 pulse(0 1 500n 1n 1n 50n 1u)
+Vs s 0 pulse(0 1 100n 1n 1n 50n 3u)
+Vr r 0 pulse(1 0 50n 1n 1n 950n 3u)
 Xl s r q qn srs
 Xd q o dly
 Xi o n inv
