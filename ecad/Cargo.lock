@@ -1808,6 +1808,24 @@ name = "ecad-geom"
 version = "0.2.0"
 
 [[package]]
+name = "ecad-gerber"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-connect",
+ "ecad-exchange",
+ "ecad-fab",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "flate2",
+ "rayon",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
 name = "ecad-guide"
 version = "0.2.0"
 dependencies = [

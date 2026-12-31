@@ -11,6 +11,7 @@ rust-version = "1.95"
 [workspace.dependencies]
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
+ecad-gerber = { path = "crates/gerber" }
 ecad-outline = { path = "crates/outline" }
 ecad-edit = { path = "crates/edit" }
 ecad-project = { path = "crates/project" }
