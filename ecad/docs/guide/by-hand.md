@@ -1,0 +1,191 @@
+# Lay tracks yourself
+
+The autorouter does it all, but sometimes you want your own hand: for the one track that carries the motor current, for an antenna, or because you like
+it. Everything here works on a finished board too. The other tracks make way, and nothing gets lost.
+
+![A track is laid with two clicks, and another one after it](../pictures/lay-a-track.webp)
+
+## Lay a track
+
+1. Press `J`. It goes to the next connection that is open. The thin lines, the ratsnest, show all of them, and `K` hides them.
+2. Point at a pad and press `W`.
+3. Lead the track to the other pad. Click for a corner that you want to have, and on the pad to finish.
+4. `V` on the way goes to the other side of the board through a via.
+
+In the panel beside the track you choose its width and what happens to others: **Push** moves them aside, **Go around** leaves them.
+
+**How wide?** For signals the usual width is right. For current, take 1 mm for each ampere on the outside of the board as a rough start, then let
+[Power and heat](power-and-heat.md) tell you if that is enough.
+
+**Two sides:** a good habit on two layers is parts and tracks on the front, and ground all over the back. Go to the back only where tracks have to cross.
+A back that is cut into pieces is the usual reason for noise.
+
+A pair of lines, as USB needs them, goes with `Alt W`: both at once, side by side.
+
+## Lay many at once
+
+![One rough line, and all tracks between two parts follow it](../pictures/many-tracks.webp)
+
+1. Press `Q`.
+2. Hold the mouse button and draw a rough line from one part to another.
+3. Let go. Everything that connects the two gets a track along your line, side by side.
+
+`V` on the way goes on on the other side. To lay only one, zoom in and start on its pad. If the result is not what you meant, change the width or what may
+be pushed in the panel, and it is laid again. If some find no room, a button offers the width with which more of them fit.
+
+**When you need it:** for a display, a memory, or a plug with many pins. You say where they go, and Falkonda does the work.
+
+## Move a part
+
+![A part moves, and its tracks go with it](../pictures/move-a-part.webp)
+
+1. Click the part and press `M`.
+2. Move it and click. `R` turns it on the way.
+
+Its tracks go along. All tracks of a bus turn off together, side by side, and other tracks make way. What finds no room is shown, never left out silently:
+try another place, or press `T` to leave the tracks where they are.
+
+`F` flips a part to the other side of the board.
+
+## Lead all pads of a chip out
+
+![Every pad of a chip gets a short track and a via](../pictures/lead-out.webp)
+
+A chip with pads all around, or with balls below it, needs a way out for each of them before anything else can be laid.
+
+1. Click the chip and press `X`. **Fanout** shows a way for each pad.
+2. The panel says what found no way, and what would help: narrower tracks, smaller vias, or vias in the pads.
+3. Press `Enter` to put it on the board.
+
+**When you need it:** chips with more than two rows of balls, nearly always. For all others the autorouter does it by itself.
+
+## Round corners
+
+![The corners of all tracks become round, and sharp again](../pictures/round-corners.webp)
+
+*Round corners for tracks that are there already come with the next version.*
+
+New tracks turn at 45 degrees. Choose **Round** under *Corners* in the panel beside the track, and they bend in arcs instead, also those that you draw with
+`Q`.
+
+For tracks that are there already: select them and press **Round corners** or **Sharp corners** at the right. For all of them at once, take **Fillet
+tracks** in the list **Route**. The radius is as large as you say, or smaller where there is no room. Tracks side by side bend around one middle. Round
+tracks stay round when others push them, and sharp ones sharp.
+
+**Does it matter?** On most boards no: 45 degrees are fine far above 1 GHz. It matters on film that bends, where sharp corners tear, and for very fast
+signals. And it looks good, which is reason enough.
+
+## Make tracks equally long
+
+Lines that belong together, such as the data lines of a memory, have to arrive at the same time. The short ones then get waves.
+
+1. Press `L` and point at a track. It says how long it is and how long it should be.
+2. Type a length, or `Shift` click another track to take its length.
+3. Move the pointer along the track. A wave grows there, exactly as long as needed. `S` changes its shape.
+4. Click to put it down. **Match all** does it for all connections at once.
+
+**When you need it:** DDR memory, displays and cameras with many fast lines. Not for I2C, SPI below 20 MHz or a serial port: there, a wave only takes room.
+
+## Rows of vias
+
+![Vias stand beside a track and all around the edge](../pictures/rows-of-vias.webp)
+
+A row of ground vias keeps radio waves where they belong, and joins the ground of all layers. Take **Via stitching** (at the left, or under **Route**), then:
+
+1. Click a track: it gets vias on both sides, all the way. Both lines of a pair count as one.
+2. Or click along a line and end it with a double click, or pull an area open to fill it. `Enter` goes all around the board's edge.
+3. The vias are only shown at first. The panel says how many there are, where there was no room, and up to which frequency they are a wall. Change how far
+   apart they are and how large.
+4. Press `Enter`. Now they are on the board.
+
+They need ground on two layers to join: draw it with `P` first.
+
+**When you need it:** beside the track to an antenna, and around the edge of a board with a fast processor.
+
+## Fill an area with copper
+
+1. Press `P` and click the corners of the area. For ground, take the whole board.
+2. Choose its net and layers at the right. One area can fill several layers.
+3. Press `B` after you have moved something. All areas are filled again.
+
+A new board has a ground area already.
+
+**Large boards** take some seconds to fill. Select one area and press **Fill only what is selected** at the right: the others keep their copper, but for
+those that must make room. *This comes with the next version.*
+
+## Keep an area free
+
+![A piece of the board is kept free of tracks and copper](../pictures/keep-out.webp)
+
+1. Press `Shift O`.
+2. Pull the area open, or click its corners.
+3. At the right you choose what it forbids: tracks, vias, copper, also pads or whole parts, and on which layers.
+
+**When you need it:** below an antenna, first of all. Copper there makes the radio deaf. Then around screw heads, and below parts that must not touch
+anything.
+
+## Teardrops
+
+*Comes with the next version.*
+
+![Tracks get wider where they meet pads and vias](../pictures/teardrops.webp)
+
+A teardrop is copper that makes a track wider where it meets a pad or via. The track doesn't tear off there so easily, and a hole that is drilled a little
+beside its place still meets it.
+
+1. Choose *Route → Teardrops*.
+2. Choose their sides, straight or curved, and one of three sizes.
+3. Switch them on for the whole board, or only for the pads, vias and parts that you selected. **Switch off** takes them away.
+
+They follow when you move something. New pads and vias get them too, once they are on for the whole board. A single pad or via has a tick **Teardrops** at the
+right when you select it.
+
+**When you need it:** thin tracks at large holes, boards that bend, and plugs that people pull at. It costs nothing.
+
+Boards of KiCad 7 and older can't say what wants teardrops. Save them once in a newer KiCad.
+
+## Line up parts
+
+![Three parts are brought to one line, with their tracks](../pictures/line-up.webp)
+
+1. Select two or more parts: click them with `Shift` held.
+2. At the right, below their number, is a row of buttons. The first six bring them to one line: left, middle, right, top, middle, bottom. The last two make
+   the gaps between them the same.
+
+The tracks go along, and one `Ctrl Z` takes it all back. Parts never end in a pile: a row that you line up on the left becomes a column. A locked part stays,
+and the others go by it. If a part lies on another one afterwards, or a track finds no way, it says so.
+
+In a schematic the same buttons line up symbols, with their wires.
+
+## A via to the next layer only
+
+On a board with four layers or more, a via can end at the next layer instead of going through the whole board: *To the next layer* in the panel beside the
+track. Falkonda takes a laser or a drilled hole, whichever fits.
+
+Such boards cost more. The page with the files for the board house says how often the board has to be pressed for it, and which holes nobody could make. So
+take them only when nothing else fits.
+
+## Select quickly
+
+| To take | Do this |
+| --- | --- |
+| several things | drag a box around them, or click with `Shift` held |
+| everything that is joined | click a piece and press `N` |
+| all that are alike, such as all tracks of one width | click one and press `Ctrl Shift A` |
+| only what you see | show fewer layers: `1` front, `2` back, `3` all copper, `4` as before |
+
+## As a command
+
+```sh
+ecad along my-board.kicad_pcb U1 20,8 40,8 J1            # all tracks between two parts, along these places
+ecad curve my-board.kicad_pcb                            # round corners; --sharp takes them back
+ecad curve my-board.kicad_pcb USB_D+ --radius 1.5
+ecad vias my-board.kicad_pcb beside RF_IN --up-to 5GHz   # a wall of vias
+ecad vias my-board.kicad_pcb edge
+ecad keep-out my-board.kicad_pcb 100,60 120,80           # an area without tracks and copper
+ecad fill my-board.kicad_pcb --only GND@B.Cu             # fill one area, one net or one layer
+ecad teardrops my-board.kicad_pcb on                     # the whole board
+ecad teardrops my-board.kicad_pcb on J1 GND              # only this part and this net
+ecad teardrops my-board.kicad_pcb off --only vias
+ecad line-up my-board.kicad_pcb left R1 R2 R3
+```
