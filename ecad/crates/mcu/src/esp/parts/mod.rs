@@ -93,6 +93,7 @@ mod base {
     pub const TICKS: u32 = 0x6000_A000;
     pub const SOUND: u32 = 0x6000_C000;
     pub const VOLTS: u32 = 0x6000_E000;
+    pub const BEAT: u32 = 0x600A_D000;
     pub const USB: u32 = 0x6000_F000;
     pub const COUNTS: u32 = 0x6001_2000;
     pub const BRIDGE: u32 = 0x6001_4000;

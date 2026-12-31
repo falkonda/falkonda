@@ -74,15 +74,16 @@ impl EspKind {
         };
         let told = rest.split(['-', '_']).find_map(beside);
         let beside = match model {
-            Model::S3 | Model::S2 => told.unwrap_or(0),
+            Model::S3 => told.unwrap_or(0),
             // The one with memory in its case, two modules with the same, and the large module, which always has some.
+            Model::S2 => told.unwrap_or(if is("WROVER") { 2 } else { 0 }),
             Model::First if is("R2") || is("V3-02") || is("MINI-02") => 2,
             Model::First if is("WROVER") => told.unwrap_or(8),
             _ => 0,
         };
         // The memory beside it is a part of the name, as its maker has it.
         let name = match beside {
-            0 if is("S0WD") || is("SOLO") => "ESP32-S0WD",
+            0 if model == Model::First && (is("S0WD") || is("SOLO")) => "ESP32-S0WD",
             0 => model.name(),
             ..=2 if model == Model::First => "ESP32-D0WDR2",
             _ if model == Model::First => "ESP32-WROVER",
@@ -250,7 +251,7 @@ impl Esp {
         self.cores.pc()
     }
 
-    /// It waits for a new program over a cable, as GPIO9 (GPIO0 in the ESP32-S3) was low when it started.
+    /// It waits for a new program over a cable, as GPIO9 (GPIO0 in the ESP32-S3, S2 and the first one) was low when it started.
     pub fn waits(&self) -> bool {
         self.parts.is_for_download()
     }

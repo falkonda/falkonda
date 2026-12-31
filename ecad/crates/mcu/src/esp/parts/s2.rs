@@ -4,7 +4,7 @@
 
 use super::super::model::Model;
 use super::super::space::{BESIDE, Space, VALID};
-use super::c3::{self, IN_INTS, OUT_INTS, WHOLE};
+use super::c3::{self, AIR, BEAT, IN_INTS, OUT_INTS, WHOLE};
 use super::first::{self, CONF};
 use super::front::{Bits, Front, Row, Wiring, row};
 use super::older::{self, BUSES, SOUNDS, Ways, carrier_rows};
@@ -262,9 +262,38 @@ fn pulse_rows() -> Vec<Row> {
     rows
 }
 
+/// Between two registers of one clock of the network and those of the next.
+const NEXT_BEAT: u32 = 0x30;
+
+/// The clocks of Wi-Fi. Each has all of its registers together, and says when a notice is due as long as it runs.
+fn beat_rows() -> Vec<Row> {
+    let to = base::BEAT;
+    let mut rows = vec![
+        row(BEAT + 0x18, to + 0x20, WHOLE),
+        row(BEAT + 0x1C, to + 0x24, WHOLE),
+        row(BEAT + 0x4C, to + 0x20, WHOLE),
+        row(BEAT + 0x50, to + 0x24, WHOLE),
+    ];
+    for k in 0..4 {
+        rows.push(row(BEAT + 0x24 + k * NEXT_BEAT, to + 0x50 + k * 8, &[(28, 1, 19)]));
+        rows.push(row(BEAT + 0x48 + k * NEXT_BEAT, to + 0x54 + k * 8, WHOLE));
+    }
+    rows.extend((0..4).map(|k| row(BEAT + 0x198 + k * 4, to + 0xA8 + k * 4, &[(1, 8, 0)])));
+    rows
+}
+
 impl Front {
     pub fn s2() -> Front {
-        let mut rows = c3::shared();
+        let mut rows = first::air(first::AirPlaces {
+            from: AIR,
+            hears: 0x88,
+            events: [0xC34, 0xC3C, 0xC40],
+            done: [0xCA4, 0xCA8],
+            ready: 0xD0C,
+            queue: 0xD00,
+        });
+        rows.extend(beat_rows());
+        rows = c3::shared_but(rows);
         rows.extend(serial_rows());
         rows.extend(first::timer_rows(TIMERS));
         rows.extend(TIMERS.into_iter().zip([0, 0x1000]).map(|(at, k)| row(at + 0xA8, base::TIMERS + k + 0x80, WHOLE)));
@@ -325,6 +354,13 @@ impl Parts {
                 (self.waiting(which) & 127) << 11
             }
             t if t == SOUNDS[0] && k == 0xBC => return self.read_older(at),
+            BEAT if k == 0x110 => self.any_number(now),
+            AIR if k == 0x98 => self.last_buffer(),
+            // What the converter of the radio has measured inside: the half of all it can.
+            0x6000_E000 if (0x80..0xA0).contains(&k) => 0x800,
+            // How strong the radio hears its own tone, from which it works out its delays.
+            0x6000_6000 if matches!(k, 0x80 | 0x8C) => 1 << 16,
+            0x6000_6000 if k == 0x88 => 77 << 11,
             _ => return self.read_s3(at, now, space),
         })
     }
@@ -382,6 +418,23 @@ impl Parts {
                 self.s2_carries(1, if value >> 31 != 0 { carrier::VOLTS } else { carrier::BUS + 1 });
                 return false;
             }
+            BEAT if k == 0x14 => {
+                // Bits 6 on set a clock to what stands in registers of its own.
+                let new = value & !self.own(at);
+                self.set_own(at, value & 15);
+                for clock in (0..4).filter(|c| new >> (6 + c) & 1 != 0) {
+                    let count = [0x2C, 0x30].map(|n| self.own(BEAT + n + clock * NEXT_BEAT));
+                    self.write_beat(base::BEAT + 0x18, count[0], now);
+                    self.write_beat(base::BEAT + 0x1C, count[1], now);
+                    self.write_beat(base::BEAT + 0x14, 1 << (4 + clock), now);
+                }
+                self.write_beat(base::BEAT + 0x14, value & 15, now);
+            }
+            BEAT if (0x34..0xF4).contains(&k) && (k - 0x34) % NEXT_BEAT == 0 => {
+                self.set_own(at, value);
+                self.write_beat(base::BEAT + 0x2C, value, now);
+                self.write_beat(base::BEAT + 0x14, 1 << (8 + (k - 0x34) / NEXT_BEAT), now);
+            }
             t if t == SOUNDS[0] => return self.write_older(at, value, now, space),
             t if SERIAL.contains(&t) && k == 0x20 => {
                 self.set_own(at, value);
@@ -420,6 +473,7 @@ impl Parts {
         self.s2_carries(CIPHER_WAY, carrier::CIPHER);
         // Its timer for the system always counts.
         self.write_ticks(0x00, 1 << 30, now);
+        (0..4).for_each(|k| self.set(base::BEAT + 0x50 + k * 8, 1 << 26));
     }
 
     /// A single counter with 80 MHz, and three alarms, whose settings each stand in one register.

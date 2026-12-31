@@ -19,8 +19,8 @@ const CHANCE: u32 = 0x6002_60B0;
 const SOUND: u32 = 0x6002_D000;
 const CARRIER: u32 = 0x6003_F000;
 const BLUETOOTH: u32 = 0x6003_1000;
-const AIR: u32 = 0x6003_3000;
-const BEAT: u32 = 0x6003_5000;
+pub(super) const AIR: u32 = 0x6003_3000;
+pub(super) const BEAT: u32 = 0x6003_5000;
 const VOLTS: u32 = 0x6004_0000;
 const SYSTEM: u32 = 0x600C_0000;
 const MATRIX: u32 = 0x600C_2000;
@@ -241,7 +241,11 @@ fn air() -> Vec<Row> {
 
 /// The rows that the ESP32-S3 has too.
 pub(super) fn shared() -> Vec<Row> {
-    let mut rows = air();
+    shared_but(air())
+}
+
+/// The same with another part for Wi-Fi.
+pub(super) fn shared_but(mut rows: Vec<Row>) -> Vec<Row> {
     for t in 0..4 {
         let bits = &[(0, 4, 0), (4, 18, 5), (22, 4, 23)];
         rows.push(row(LIGHT + 0xA0 + t * 8, base::LIGHT + 0xA0 + t * 8, bits));
