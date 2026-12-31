@@ -201,8 +201,8 @@ ecad: tools for KiCad boards and schematics
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
-                                nRF52, RP2040, ESP32-C6), also .elf, .bin, .uf2 or, for the last three,
-                                main.py.
+                                nRF52, RP2040, ESP32-C3, ESP32-C6), also .elf, .bin, .uf2 or, for
+                                the last four, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
