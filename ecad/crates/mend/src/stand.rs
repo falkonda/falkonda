@@ -2,11 +2,11 @@
 //! that both ends melt together.
 
 use crate::change::Change;
-use crate::tally::{Tally, matters};
+use crate::tally::{Tally, key, matters};
 use crate::{LABEL, Mend, Mender, Refusal};
 use ecad_board::{Board, Edit, EditError, Footprint, Layer, Margins, Pad, Track, Zone};
 use ecad_compute::Watch;
-use ecad_drc::Kind;
+use ecad_drc::{Finding, Kind};
 use ecad_edit::values::set_value;
 use ecad_geom::{MM, Nm, Pt, Vec2, format_mm};
 use ecad_poly::Fit;
@@ -145,6 +145,7 @@ impl Mender {
             is_stopped: false,
         };
         let mut cases: Vec<Case> = faults.iter().map(case).collect();
+        let mut before: Option<Tally> = None;
         // All of them are tried at once, as filling the copper areas takes longest. Who is not
         // helped by its way goes on to the next one.
         let after = loop {
@@ -162,8 +163,18 @@ impl Mender {
             if cases.iter().any(|c| !c.words.is_empty() && !c.is_good) {
                 continue;
             }
+            // What filling the areas alone puts right may not come back.
+            let before = before.get_or_insert_with(|| match self.board.zones.is_empty() {
+                true => self.tally.clone(),
+                false => {
+                    let mut filled = self.board.clone();
+                    let poured = ecad_fill::refill(filled.clone());
+                    let _ = filled.edit(LABEL, |e| poured.store(e));
+                    self.tally.both(&Mender::with(filled, self.decisions.clone(), true).tally)
+                }
+            });
             let after = Mender::with(board, self.decisions.clone(), true);
-            if !self.blame(&after, &mut cases) {
+            if !blame(before, &self.board, &after, &mut cases) {
                 break Some(after);
             }
         };
@@ -237,29 +248,34 @@ impl Mender {
         });
     }
 
-    /// Finds who made a mistake that was not there before, and sends them on to their next way.
-    fn blame(&self, after: &Mender, cases: &mut [Case]) -> bool {
-        let is_new = |k: &crate::tally::Key, all: &Tally| {
-            // That a part is not as in its library is what happens here on purpose.
-            k.0 != Kind::LibFootprintMismatch && all.count(k) > self.tally.count(k)
-        };
-        let new = after.findings.iter().filter(|f| matters(f) && is_new(&crate::tally::key(f), &after.tally));
-        let mut is_any = false;
-        for f in new {
-            is_any = true;
+}
 
-            let far = |c: &Case| pad_of(&self.board, c.fault).1.position.distance(f.at);
-            let mut near: Vec<&mut Case> = cases.iter_mut().filter(|c| c.is_good).collect();
-            near.sort_by(|a, b| far(a).total_cmp(&far(b)));
-            // The nearest one, and all that are close.
-            for (i, c) in near.into_iter().enumerate() {
-                if i == 0 || far(c) < NEAR {
-                    (c.is_good, c.is_other, c.way) = (false, true, c.way + 1);
-                }
+/// Finds who made a mistake that was not there before, and sends them on to their next way.
+fn blame(before: &Tally, board: &Board, after: &Mender, cases: &mut [Case]) -> bool {
+    let is_new = |f: &&Finding<Kind>| {
+        let key = key(f);
+        // That a part is not as in its library is what happens here on purpose.
+        matters(f) && f.kind != Kind::LibFootprintMismatch && after.tally.count(&key) > before.count(&key)
+    };
+    let mut is_any = false;
+    for f in after.findings.iter().filter(is_new) {
+        is_any = true;
+        let far = |c: &Case| pad_of(board, c.fault).1.position.distance(f.at);
+        let mut near: Vec<&mut Case> = cases.iter_mut().filter(|c| c.is_good).collect();
+        near.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        // The nearest one, and all that are close.
+        for (i, c) in near.into_iter().enumerate() {
+            if i == 0 || far(c) < NEAR {
+                (c.is_good, c.is_other, c.way) = (false, true, c.way + 1);
             }
         }
-        is_any
     }
+    is_any
+}
+
+/// A size as people say it, without the last digits of an inch.
+fn mm(v: Nm) -> String {
+    format!("{}", (f64::from(v) / 1e4).round() / 100.0)
 }
 
 /// A board on which steps are taken, one part after the other.
@@ -321,7 +337,7 @@ impl Work<'_> {
                 set_value(doc, node, "thermal_gap", &format_mm(gap))
             })?
         })?;
-        let (number, wide, gap) = (&pad.number, format_mm(wide), format_mm(gap));
+        let (number, wide, gap) = (&pad.number, mm(wide), mm(gap));
         Some(Some(match is_solid {
             true => format!(
                 "Joins pad {number} to the copper area by bridges, {wide} mm wide and {gap} mm long, instead of solidly."
@@ -360,7 +376,7 @@ impl Work<'_> {
         Some(Some(format!(
             "Joins pad {} to the copper area by a single bridge of {} mm. That is enough for {:.1} A.",
             pad.number,
-            format_mm(wide),
+            mm(wide),
             amps(self.base, f.side, wide)
         )))
     }
@@ -380,8 +396,8 @@ impl Work<'_> {
             "Makes the track narrower for the first millimetre at pad {}: {} mm instead of {} mm. That is enough for \
              {:.1} A.",
             pad.number,
-            format_mm(widest.now),
-            format_mm(widest.before),
+            mm(widest.now),
+            mm(widest.before),
             amps(self.base, f.side, widest.now)
         )))
     }
@@ -397,8 +413,8 @@ impl Work<'_> {
         Some(Some(format!(
             "Makes the track wider for the first millimetre at pad {}, so that it warms up later: {} mm instead of {} mm.",
             pad.number,
-            format_mm(now),
-            format_mm(least)
+            mm(now),
+            mm(least)
         )))
     }
 

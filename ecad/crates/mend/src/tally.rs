@@ -38,6 +38,12 @@ impl Tally {
         self.0.get(key).copied().unwrap_or_default()
     }
 
+    /// What is wrong in both states.
+    pub fn both(&self, other: &Tally) -> Tally {
+        let common = self.0.iter().map(|(k, n)| (k.clone(), (*n).min(other.count(k))));
+        Tally(common.filter(|c| c.1 > 0).collect())
+    }
+
     pub fn sum(&self) -> usize {
         self.0.values().sum()
     }
