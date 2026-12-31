@@ -11,6 +11,20 @@ Crate `ecad-flex`, command `ecad flex`, page `crates/app/src/bends.rs` (`Command
   app does (`take_along`). `is_unsettled` tells quickly.
 - A board whose insulation is all film (`Polyimide` and the like in its stackup) is flexible all over and needs no area.
 
+## Hatched copper and tracks in a bend
+- Hatched copper is a wish that stands in the name (`Bend 1: 90° up, hatched copper`, `Flex 1: hatched copper`). `settle` (`hatch.rs`) derives
+  a zone from each zone that is there: `Bend 1 copper: hatched`, same net, one priority higher, lines of 0.25 mm, gaps of 0.85 mm, 45° to
+  the bend, 1.5 mm beyond its strip. Lines and gaps that somebody changed are kept. An empty name of a zone means it is not ours.
+- `lay_tracks` (`tracks.rs`): cuts what crosses a bend out, gives each track a lane (`lanes.rs`: least movement, with distances kept, of all
+  layers at once so that none lies above another), leads it there with turns at one angle that keep their distance, and rounds the
+  corners as arcs. `ecad_drc::Live` checks every step against what stays; what has no room stays as it was and is told with what is in its way.
+- `lay_new` does it after the autorouter, in a bend where only new tracks lie badly. Called in `route.rs`, `build.rs` and `auto.rs`.
+- Not moved: locked tracks, tracks in a group, tracks with a via or a branch in the bend. Lengths that were tuned change a little, by
+  what the round corners save.
+- A part soldered onto the inner layers of the film (a socket for its end) is allowed there and wants a stiffener.
+- Film thicker than 0.15 mm in the list of materials is told, with a button that puts usual film there: boards drawn before their
+  factory was chosen have made-up numbers, and then the least radius is far too large.
+
 ## How it is folded
 - `fold.rs`: the board without the strips of its bends falls into pieces. The largest rigid one is held. `Strip::curl` bends around a
   cylinder; the middle of the film keeps its length. `Fold::stuck` are bends that don't go across, or rings that don't close.
@@ -30,22 +44,31 @@ Crate `ecad-flex`, command `ecad flex`, page `crates/app/src/bends.rs` (`Command
 - Film without glue: Dk 3.4, loss 0.002, as DuPont says of Pyralux AP (dupont.com/products/pyralux-ap.html). Those of the film with
   glue (bondply, coverlay: 3.4 and 0.02) are from memory; JLCPCB says 3.0 to 4.0 for glue.
 
+- Hatched copper, tracks beside each other and round: Cadence's Rigid-Flex Checklist after IPC-2223E (lines of 0.25 mm or more, openings of
+  1.27 mm or less, 45° to the bend), jlcpcb.com/blog/multilayer-flexible-pcb, Altium's page on flexible boards. Read on 2026-12-31.
+
 ## Factory files
 - What `check` calls an error is asked about before the files are made (`About::Bends` in `crates/finish/src/doubts.rs`).
 - Gerber: `crates/fab/src/gerber/flex.rs`. The function of these files is `Other,…`, as Gerber knows no names for them.
 - Drawing: `crates/drawing/src/bends.rs`, a sheet of its own.
 - ODB++: film has `FORM=FLEX`. Version 8.1 also knows areas, bends and stiffeners as kinds of layers, but that part of its
-  description could not be read, so they are not written. IPC-2581 has one stack for the whole board; its zones are missing, too.
+  description could not be read, so they are not written. For a rigid-flex board send IPC-2581 or the Gerber files.
+- IPC-2581: `crates/exchange/src/zones.rs`. Each area with other layers gets a `Stackup` and a `StackupZone` of its own, with cover films
+  (film and glue apart, open where the mask is open), stiffeners and a `BendArea` for each bend. Built like the consortium's own rigid-flex
+  files (test cases 11 and 12 of ipc2581.com) and checked with the published schema. No other program has read one yet.
 
 ## Not proven, and missing
-- No factory has made a board from these files yet, and none of the public ones was tried
-  (kicad.org/made-with-kicad/categories/Rigid-Flex lists some). All boards of the tests are made up.
+- No factory has made a board from these files yet. All boards of the tests are made up.
+- Tried by hand on 2026-12-31: Purism's breakout board of the Librem 5 (source.puri.sm/Librem5/hw/ext-con-breakout-board, four layers, the film
+  inside). One area and `fix` give film, a stiffener and hatched copper; KiCad 11 finds what it found before.
+  Its neck is full of tracks on both layers, so they can not lie beside each other in a bend, which is told and nothing is moved.
 - Coverlay is not drawn. Factories make it from the flexible area.
-- Traces in a bend are not made round or staggered by themselves, only told. Copper fills in a bend can't be hatched on their own.
+- Tracks through a flexible part between its bends keep their way; only their corners become round.
 - Thickness of glue under stiffeners is not counted.
 
 ## How it is checked
-`cargo test -p ecad-flex`; `crates/cli/tests/flex.rs` goes from a rigid board to a routed neck and has KiCad's kind of checks on it.
+`cargo test -p ecad-flex`; its `tracks.rs` lays random boards (`ECAD_TRIES=300`: 269 laid whole, 31 told, each for a via in the bend, no new
+fault in any; `ECAD_KEEP=FOLDER` keeps them for KiCad 11, which found nothing new on 11); `crates/cli/tests/flex.rs` goes from a rigid board to a routed neck and has KiCad's kind of checks on it.
 `crates/space/src/touch.rs`, `folded.rs`, `crates/step/tests/board.rs` (volume and size of the folded film),
 `crates/fab/tests/flex.rs`, `crates/drawing/tests/drawings.rs`, `crates/app/tests/app/bends.rs`.
 `cargo run -p ecad-render3d --example shot3d` draws a folded board without the window.
