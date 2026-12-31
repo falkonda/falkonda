@@ -8,13 +8,14 @@ use crate::hum::{self, Asked};
 use crate::icons::Icon;
 use crate::input::Key;
 use crate::line::Line;
+use crate::lost::Painted;
 use crate::plot::{seconds, volts};
 use crate::settings::Setting;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Change, Course, During, Fed, Hot, Note, Rail, Report, Settings, Spread, Story, Strain, amps, three};
+use ecad_bench::{Change, Course, During, Fed, Hot, Life, Note, Rail, Report, Settings, Spread, Story, Strain, amps, three, years};
 use ecad_board::{Board, Layer, NetId};
-use ecad_geom::{Pt, pt};
+use ecad_geom::{Pt, Rect, pt};
 use ecad_project::Picture;
 use ecad_render::{Only, Paint};
 use ecad_scene::{Ink, Item, Scene, Sheet, Source, Surface, Tile};
@@ -26,8 +27,8 @@ use std::sync::{Arc, Weak};
 /// What the map is drawn on.
 const MAP: Surface = Surface::Ink(Ink::Picture, None);
 /// Between lines of a note, and around it.
-const STEP: f32 = 19.0;
-const GAP: f32 = 7.0;
+pub(crate) const STEP: f32 = 19.0;
+pub(crate) const GAP: f32 = 7.0;
 /// Rows of each list, as long as nobody asks for more.
 const FEW: usize = 6;
 /// From this share of its limit on, a part is in the list.
@@ -43,6 +44,15 @@ const PIECES: usize = 64;
 /// How much of the copper and of the print is seen on the map.
 const COPPER: f32 = 0.14;
 const PRINT: f32 = 0.6;
+
+/// The two pictures of the board.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum View {
+    #[default]
+    Warmth,
+    /// The voltage that a supply loses along its copper.
+    Lost,
+}
 
 /// Something that one can know better than the program.
 #[derive(Clone, PartialEq, Debug)]
@@ -89,6 +99,7 @@ enum List {
     Choices,
     Spreads,
     Rails,
+    Lives,
     Guessed,
 }
 
@@ -121,14 +132,32 @@ pub struct Power {
     /// The supply that is shown over time, by its name. None at first: then it is the largest.
     watched: Option<String>,
     whole: Vec<List>,
+    pub(crate) view: View,
+    /// The net whose losses are drawn, by its name. None at first: then it is the one that loses the most.
+    pub(crate) lost: Option<String>,
+    /// The only layer that is drawn then.
+    pub(crate) layer: Option<Layer>,
+    pub(crate) loss: Option<Scene>,
+    pub(crate) painted: Option<Painted>,
+    /// Where a click picks one of these nets, in pixels.
+    pub(crate) losing: Vec<(String, [f64; 2])>,
+    /// Where a click changes between the pictures.
+    views: Option<[f64; 2]>,
+    /// How many answers have come in, to tell one report from the next.
+    pub(crate) answers: usize,
 }
 
+/// What is under the pointer: its place on the scale, if it has one, and words.
+pub(crate) type Here = Option<(Option<f64>, String)>;
+
 /// What a click in the list asks for.
-enum Goal {
+pub(crate) enum Goal {
     /// Other values for capacitors.
     Values(Vec<Change>),
     Part(u32),
     Net(NetId),
+    /// The board in 3D.
+    Space,
 }
 
 impl From<Asked> for Goal {
@@ -166,6 +195,20 @@ impl Power {
     /// Where a click changes the voltage of a net that brings power, in pixels.
     pub fn place_of_volts(&self, net: &str) -> Option<[f64; 2]> {
         self.places.iter().find(|p| p.0 == net).map(|p| p.1)
+    }
+
+    /// Where a click shows what a net loses, in pixels.
+    pub fn place_of_loss(&self, net: &str) -> Option<[f64; 2]> {
+        self.losing.iter().find(|p| p.0 == net).map(|p| p.1)
+    }
+
+    /// Where a click changes from the warmth to the lost voltage, in pixels.
+    pub fn place_of_view(&self) -> Option<[f64; 2]> {
+        self.views
+    }
+
+    pub fn view(&self) -> View {
+        self.view
     }
 
     /// Where a click shows a supply over time, in pixels.
@@ -224,32 +267,13 @@ impl Power {
     }
 
     fn take(&mut self, answer: Result<Report, String>) {
+        self.answers += 1;
         match answer {
             Ok(mut report) => {
                 self.scenes = Some(report.maps.each_mut().map(|map| {
                     let picture = &mut map.picture;
                     let dots = std::mem::take(&mut picture.dots);
-                    let (wide, tall) = (picture.width as u32, picture.height as u32);
-                    let half = |a: i32, b: i32| ((f64::from(b) - f64::from(a)) / 2.0) as f32;
-                    let area = map.area;
-                    let size = [half(area.min.x, area.max.x), half(area.min.y, area.max.y)];
-                    let tile = Tile {
-                        surface: MAP,
-                        center: [area.min.x + size[0] as i32, area.min.y + size[1] as i32],
-                        across: [size[0], 0.0],
-                        down: [0.0, size[1]],
-                        opacity: 1.0,
-                        picture: Arc::new(Picture::of_pixels(wide, tall, dots)),
-                        item: 0,
-                    };
-                    let (bars, vertices, indices) = (Vec::new(), Vec::new(), Vec::new());
-                    Scene {
-                        sheets: vec![Sheet { surface: MAP, bars, vertices, indices }],
-                        tiles: vec![tile],
-                        items: vec![Item { source: Source::Frame(0), net: NetId::NONE }],
-                        bounds: area,
-                        bad_outlines: Vec::new(),
-                    }
+                    scene_of(map.area, ecad_heat::Picture { dots, ..*picture })
                 }));
                 (self.report, self.trouble) = (Some(report), None);
             }
@@ -257,7 +281,31 @@ impl Power {
                 (self.report, self.scenes, self.trouble) = (None, None, Some(trouble));
             }
         }
-        (self.drawn, self.picked) = (None, None);
+        (self.drawn, self.picked, self.painted) = (None, None, None);
+    }
+}
+
+/// A picture that lies on the board.
+pub(crate) fn scene_of(area: Rect, picture: ecad_heat::Picture) -> Scene {
+    let (wide, tall) = (picture.width as u32, picture.height as u32);
+    let half = |a: i32, b: i32| ((f64::from(b) - f64::from(a)) / 2.0) as f32;
+    let size = [half(area.min.x, area.max.x), half(area.min.y, area.max.y)];
+    let tile = Tile {
+        surface: MAP,
+        center: [area.min.x + size[0] as i32, area.min.y + size[1] as i32],
+        across: [size[0], 0.0],
+        down: [0.0, size[1]],
+        opacity: 1.0,
+        picture: Arc::new(Picture::of_pixels(wide, tall, picture.dots)),
+        item: 0,
+    };
+    let (bars, vertices, indices) = (Vec::new(), Vec::new(), Vec::new());
+    Scene {
+        sheets: vec![Sheet { surface: MAP, bars, vertices, indices }],
+        tiles: vec![tile],
+        items: vec![Item { source: Source::Frame(0), net: NetId::NONE }],
+        bounds: area,
+        bad_outlines: Vec::new(),
     }
 }
 
@@ -271,7 +319,7 @@ fn course_of(report: &Report, net: NetId) -> Option<(&Story, &Course)> {
     Some((story, story.courses.iter().find(|c| c.net == net)?))
 }
 
-fn degrees(celsius: f64) -> String {
+pub(crate) fn degrees(celsius: f64) -> String {
     // Beyond what is real, the number says nothing.
     ecad_bench::degrees(celsius).replace("about ", "").replace("over ", "> ")
 }
@@ -294,6 +342,15 @@ impl App {
             self.run(Command::Fit);
         }
         // The copper under it is drawn in other colours now.
+        self.changed.all();
+    }
+
+    /// Opens the list with the warmth, or closes it.
+    pub(crate) fn warm_or_not(&mut self, warm: bool) {
+        self.power.view = View::Warmth;
+        if self.power.open != warm {
+            self.power_up_or_not();
+        }
         self.changed.all();
     }
 
@@ -361,7 +418,11 @@ impl App {
 
     /// Whether the warmth is drawn on the board.
     pub(crate) fn shows_map(&self) -> bool {
-        self.shows_power() && self.power.scenes.is_some() && !self.in_space()
+        let is_ready = match self.power.view {
+            View::Warmth => self.power.scenes.is_some(),
+            View::Lost => self.shown_loss().is_some(),
+        };
+        is_ready && self.shows_power() && !self.in_space()
     }
 
     /// Lets go of what was found on another board.
@@ -420,7 +481,15 @@ impl App {
     /// The picture of the warmth, if the side that is seen is another than before.
     pub(crate) fn new_map(&mut self) -> Option<&Scene> {
         let side = self.camera.flipped();
-        if !self.shows_map() || self.power.drawn.replace(side) == Some(side) {
+        if !self.shows_map() {
+            return None;
+        }
+        if self.power.view == View::Lost {
+            self.power.drawn = None;
+            return if self.new_loss() { self.power.loss.as_ref() } else { None };
+        }
+        self.power.painted = None;
+        if self.power.drawn.replace(side) == Some(side) {
             return None;
         }
         self.power.scenes.as_ref().map(|s| &s[usize::from(side)])
@@ -455,7 +524,8 @@ impl App {
 
     /// How warm the board is under the pointer.
     pub fn warmth_here(&self) -> Option<f64> {
-        let p = self.pointer.filter(|_| self.shows_map() && !self.over_ui())?;
+        let is_shown = self.shows_map() && self.power.view == View::Warmth;
+        let p = self.pointer.filter(|_| is_shown && !self.over_ui())?;
         let [x, y] = self.camera.to_board(p);
         let map = &self.power.report.as_ref()?.maps[usize::from(self.camera.flipped())];
         let place = pt(x as i32, y as i32);
@@ -467,21 +537,31 @@ impl App {
         if !self.shows_map() {
             return;
         }
+        if self.power.view == View::Lost {
+            return self.mark_loss();
+        }
         let side = usize::from(self.camera.flipped());
         let warmest = self.power.report.as_ref().and_then(|r| r.maps[side].warmest);
-        let Some((Pt { x, y }, celsius)) = warmest else { return };
+        let Some((at, celsius)) = warmest else { return };
+        self.ring(at, &degrees(celsius));
+    }
+
+    /// A ring around a place on the board, with words beside it.
+    pub(crate) fn ring(&mut self, Pt { x, y }: Pt, words: &str) {
         let k = self.ui.scale;
         let [x, y] = self.camera.to_screen([f64::from(x), f64::from(y)]).map(|v| v as f32 / k);
         for (r, color) in [(9.0, theme::GROUND), (7.5, theme::TEXT)] {
             let ring = Area::new(x - r, y - r, 2.0 * r, 2.0 * r);
             self.ui.frame(ring, r, Color::CLEAR, color);
         }
-        let words = degrees(celsius);
         let style = text(theme::SMALL, theme::TEXT).medium();
-        let w = self.ui.width(&words, style) + 12.0;
-        let label = Area::new(x + 13.0, y - 10.0, w, 20.0);
+        let w = self.ui.width(words, style) + 12.0;
+        // On the other side where a panel would cover it.
+        let free = (self.camera.size()[0] - self.insets()[2]) as f32 / k;
+        let left = if x + 13.0 + w > free { x - 13.0 - w } else { x + 13.0 };
+        let label = Area::new(left, y - 10.0, w, 20.0);
         self.ui.fill(label, theme::SMALL_RADIUS, theme::PANEL);
-        self.ui.text(label, Side::Center, &words, style);
+        self.ui.text(label, Side::Center, words, style);
     }
 
     pub(crate) fn show_power(&mut self, area: Area) {
@@ -489,21 +569,31 @@ impl App {
             return;
         }
         self.dock(area);
-        let here = self.warmth_here();
+        let in_space = self.in_space();
+        let here = match (in_space, self.power.view) {
+            (true, _) => self.felt_in_space(),
+            (_, View::Warmth) => self.warmth_here().map(|c| (Some(c), format!("{} here", degrees(c)))),
+            (_, View::Lost) => {
+                let lost = self.shown_loss();
+                self.loss_here().zip(lost).map(|(volts, lost)| crate::lost::said(lost, volts))
+            }
+        };
+        let before = (self.power.view, self.power.lost.clone(), self.power.layer);
         let mut power = std::mem::take(&mut self.power);
         let mut goal = None;
         if let Some(doc) = &self.doc {
-            goal = power.show(&mut self.ui, doc, area, here);
+            goal = power.show(&mut self.ui, doc, area, in_space, here);
         }
         let was_open = std::mem::replace(&mut self.power, power).open;
         debug_assert!(!was_open);
-        if !self.power.open {
+        if !self.power.open || before != (self.power.view, self.power.lost.clone(), self.power.layer) {
             self.changed.all();
         }
         match goal {
             Some(Goal::Part(part)) => self.go_to_warm(Target::Part(part)),
             Some(Goal::Values(all)) => self.change_values(&all),
             Some(Goal::Net(net)) => self.select(vec![Target::Net(net)]),
+            Some(Goal::Space) => self.run(Command::Space),
             None => {}
         }
     }
@@ -538,12 +628,15 @@ impl App {
             self.camera.flip();
         }
         self.select(vec![target]);
+        if self.in_space() {
+            return self.look_at_selection();
+        }
         self.camera.fly(place, self.insets(), f64::MAX);
     }
 }
 
 /// The head of a part of the list, with how many there are.
-fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: Option<usize>) {
+pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: Option<usize>) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
@@ -588,7 +681,7 @@ impl Power {
         }
     }
 
-    fn show(&mut self, ui: &mut Ui, doc: &Document, area: Area, here: Option<f64>) -> Option<Goal> {
+    fn show(&mut self, ui: &mut Ui, doc: &Document, area: Area, in_space: bool, here: Here) -> Option<Goal> {
         let mut goal = None;
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
@@ -600,10 +693,30 @@ impl Power {
         self.hear(ui);
         let watched = self.watched(doc);
         let report = self.report.take();
-        if let Some(r) = &report {
-            scale(ui, rest.cut_top(52.0).inset(14.0, 0.0), r.scale, here);
+        let views = rest.cut_top(theme::BUTTON).inset(14.0, 0.0);
+        rest.cut_top(6.0);
+        let choices = [("Warmth".to_owned(), View::Warmth), ("Lost voltage".to_owned(), View::Lost)];
+        if let Some(view) = ui.one_of("picture of power", views, &choices, self.view) {
+            self.view = view;
         }
-        ui.scrolled("power", rest, |ui, at| {
+        self.views = Some([views.x + 0.75 * views.w, views.y + views.h / 2.0].map(|v| f64::from(v * ui.scale)));
+        if let Some(r) = &report {
+            let place = |rest: &mut Area| rest.cut_top(52.0).inset(14.0, 0.0);
+            match self.view {
+                View::Warmth => {
+                    // Parts get warmer inside than the board.
+                    let ends = ends_of(r, in_space);
+                    scale(ui, place(&mut rest), ends, here);
+                }
+                View::Lost => {
+                    if let Some(lost) = crate::lost::picked(r, doc, self.lost.as_deref()) {
+                        Power::scale_of_loss(ui, place(&mut rest), lost, here);
+                    }
+                }
+            }
+        }
+                let list = if self.view == View::Lost { "loss" } else { "power" };
+        ui.scrolled(list, rest, |ui, at| {
             let mut y = at.y;
             let says = |ui: &mut Ui, y: &mut f32, words: &str| {
                 let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
@@ -621,6 +734,30 @@ impl Power {
                 says(ui, &mut y, &words);
                 return y - at.y;
             };
+            if in_space {
+                let grey = match self.view {
+                    View::Warmth => "Grey ones can't be simulated yet, so nobody knows how warm they get",
+                    View::Lost => "Grey ones take nothing from this supply",
+                };
+                let is_grey = self.view == View::Lost || report.inside.contains(&None);
+                let grey = if is_grey { format!(" {grey}.") } else { String::new() };
+                let own = match self.view {
+                    View::Warmth => "Each part has the colour of its inside.",
+                    View::Lost => "Each part has the colour of what it is short of.",
+                };
+                says(ui, &mut y, &format!("{own}{grey}"));
+            } else {
+                y += GAP / 2.0;
+                let button = Area { y, h: theme::BUTTON, ..at.inset(14.0, 0.0) };
+                y += theme::BUTTON;
+                if ui.side_button("power in 3D", button, "See it in 3D") {
+                    goal = Some(Goal::Space);
+                }
+            }
+            if self.view == View::Lost {
+                goal = self.losses(ui, at, &mut y, doc, report);
+                return y - at.y;
+            }
             let name = |part: u32| doc.board.footprints[part as usize].reference();
             let label = |part: u32| {
                 doc.board.footprints.get(part as usize).map_or("", |f| f.reference()).to_owned()
@@ -661,7 +798,7 @@ impl Power {
                 }
                 let sign = inner.cut_left(18.0);
                 let dot = Area::new(sign.x, sign.y + sign.h / 2.0 - 5.0, 10.0, 10.0);
-                ui.frame(dot, 2.0, on_scale(h.celsius, report.scale), theme::CONTROL);
+                ui.frame(dot, 2.0, on_scale(h.celsius, ends_of(report, in_space)), theme::CONTROL);
                 let (body, small) =
                     (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
                 ui.text(inner.cut_right(54.0), Side::Right, &degrees(h.celsius), body);
@@ -673,6 +810,7 @@ impl Power {
             }
             self.rest(ui, at, &mut y, List::Hot, hot.len());
 
+            self.lives(ui, at, &mut y, doc, report, &mut goal);
             self.strains(ui, at, &mut y, doc, report, &mut goal);
 
             head(ui, at, &mut y, "Power comes from", None);
@@ -732,6 +870,13 @@ impl Power {
                 }
                 y += 2.0;
                 let place = at.inset(14.0, 0.0);
+                if report.lost.iter().any(|l| l.net == r.net) {
+                    let button = Area { y, h: theme::BUTTON, ..place };
+                    y += theme::BUTTON + GAP;
+                    if ui.side_button("where it is lost", button, "Show where its voltage is lost") {
+                        (self.view, self.lost, self.layer) = (View::Lost, Some(own_name(r.net).to_owned()), None);
+                    }
+                }
                 if let Some((story, course)) = course {
                     course::show(ui, place, &mut y, (story, course), None, label);
                     let own = story.plugged.iter().find(|p| p.net == r.net);
@@ -949,6 +1094,53 @@ impl Power {
         *y += GAP;
     }
 
+    /// How long the parts last that dry out by their own warmth.
+    fn lives(
+        &mut self,
+        ui: &mut Ui,
+        at: Area,
+        y: &mut f32,
+        doc: &Document,
+        report: &Report,
+        goal: &mut Option<Goal>,
+    ) {
+        let is_there = |part: u32| (part as usize) < doc.board.footprints.len();
+        let all: Vec<&Life> = report.lives.iter().filter(|l| is_there(l.part)).collect();
+        if all.is_empty() {
+            return;
+        }
+        let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
+        head(ui, at, y, "How long capacitors last, always on", Some(all.len()));
+        for l in &all[..self.shown(List::Lives, all.len())] {
+            let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("life", l.part));
+            if clicked {
+                *goal = Some(Goal::Part(l.part));
+            }
+            let (words, style) = match (l.endures, l.normal.hours) {
+                (None, _) => ("not known".to_owned(), small),
+                (_, None) => ("too hot".to_owned(), text(theme::BODY, theme::ERROR)),
+                (_, Some(hours)) => (years(hours), body),
+            };
+            ui.text(inner.cut_right(78.0), Side::Right, &words, style);
+            let warm = format!("at {}", degrees(l.normal.celsius + l.normal.warmer));
+            ui.text(inner.cut_right(62.0), Side::Right, &warm, small);
+            let f = &doc.board.footprints[l.part as usize];
+            ui.text(inner.cut_left(50.0), Side::Left, f.reference(), body);
+            inner.cut_right(4.0);
+            ui.text(inner, Side::Left, f.value(), small);
+        }
+        self.rest(ui, at, y, List::Lives, all.len());
+        let mut words = String::new();
+        if all.iter().any(|l| l.endures.is_some()) {
+            words += "In normal use, by the rule of Nippon Chemi-Con: twice as long for each 10 °C less, and never more than 15 years.";
+        }
+        if all.iter().any(|l| l.endures.is_none()) {
+            words += " Where it is not known, nothing tells the hours that the part is made for. Write them into a field Life of the part, such as 2000 h at 105 °C.";
+        }
+        let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
+        *y += ui.paragraph(place, words.trim(), STEP, small) + GAP;
+    }
+
     /// What parts have to bear, and which voltage to buy where the drawing tells none.
     fn strains(
         &mut self,
@@ -1099,40 +1291,55 @@ impl Power {
     }
 }
 
+/// From the air to the warmest place. In 3D that may be inside of a part.
+fn ends_of(report: &Report, in_space: bool) -> (f64, f64) {
+    if in_space { crate::dye::scale_of_parts(report) } else { report.scale }
+}
+
 /// The colours with their temperatures, and a mark at that under the pointer.
-fn scale(ui: &mut Ui, area: Area, (low, high): (f64, f64), here: Option<f64>) {
+pub(crate) fn scale(ui: &mut Ui, area: Area, (low, high): (f64, f64), here: Here) {
+    let place = |celsius: f64| (celsius - low) / (high - low).max(1e-9);
+    let marks = ecad_heat::steps(low, high).into_iter().map(|c| (c, format!("{c:.0}"))).collect();
+    bar(ui, area, &|part| on_scale(part, (0.0, 1.0)), &place, here, marks);
+}
+
+/// A bar of colours. `place` tells where a value stands on it, from 0 to 1. What is under the pointer is
+/// told in place of the `marks`.
+pub(crate) fn bar(
+    ui: &mut Ui,
+    area: Area,
+    color: &dyn Fn(f64) -> Color,
+    place: &dyn Fn(f64) -> f64,
+    here: Here,
+    marks: Vec<(f64, String)>,
+) {
     let mut rest = area;
     let bar = rest.cut_top(22.0);
     let bar = Area { y: bar.y + 8.0, h: 12.0, ..bar };
     let step = bar.w / PIECES as f32;
     for i in 0..PIECES {
-        let celsius = low + (high - low) * (i as f64 + 0.5) / PIECES as f64;
         // A little over the next one, so that no seam is seen.
         let w = if i + 1 < PIECES { step + 0.5 } else { step };
         let piece = Area { x: bar.x + i as f32 * step, w, ..bar };
-        ui.fill(piece, 0.0, on_scale(celsius, (low, high)));
+        ui.fill(piece, 0.0, color((i as f64 + 0.5) / PIECES as f64));
     }
-    let place = |celsius: f64| {
-        let part = ((celsius - low) / (high - low).max(1e-9)).clamp(0.0, 1.0);
-        bar.x + bar.w * part as f32
-    };
+    let place = |value: f64| bar.x + bar.w * place(value).clamp(0.0, 1.0) as f32;
     let small = text(theme::SMALL, theme::QUIET);
-    if let Some(here) = here {
-        let x = place(here);
-        let mark = Area::new(x - 1.5, bar.y - 4.0, 3.0, bar.h + 8.0);
-        ui.fill(mark.inset(-1.0, -1.0), 0.0, theme::PANEL);
-        ui.fill(mark, 0.0, theme::TEXT);
-        let words = format!("{} here", degrees(here));
+    if let Some((here, words)) = here {
+        let x = here.map_or(area.x + area.w / 2.0, place);
+        if here.is_some() {
+            let mark = Area::new(x - 1.5, bar.y - 4.0, 3.0, bar.h + 8.0);
+            ui.fill(mark.inset(-1.0, -1.0), 0.0, theme::PANEL);
+            ui.fill(mark, 0.0, theme::TEXT);
+        }
         let w = ui.width(&words, small) + 4.0;
         let x = (x - w / 2.0).min(area.right() - w).max(area.x);
         ui.text(Area::new(x, bar.bottom() + 4.0, w, 18.0), Side::Center, &words, small);
         return;
     }
-    let steps = ecad_heat::steps(low, high);
-    for celsius in steps {
-        let words = format!("{celsius:.0}");
+    for (value, words) in marks {
         let w = ui.width(&words, small) + 2.0;
-        let x = (place(celsius) - w / 2.0).min(area.right() - w).max(area.x);
+        let x = (place(value) - w / 2.0).min(area.right() - w).max(area.x);
         ui.text(Area::new(x, bar.bottom() + 4.0, w, 18.0), Side::Center, &words, small);
     }
 }

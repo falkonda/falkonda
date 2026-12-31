@@ -198,6 +198,12 @@ impl<'a> Picture<'a> {
         (out, narrowest)
     }
 
+    /// The copper of a net on a layer.
+    pub fn copper_of(&self, net: NetId, layer: Layer) -> PolySet {
+        let items: Vec<Item<'a>> = Item::all(self.board).filter(|i| i.net() == Some(net)).collect();
+        self.copper(&items, layer).0
+    }
+
     /// How near the copper of some nets comes to that of all others on the same layer, and where. `None`
     /// if they share no layer.
     pub fn gap(&self, nets: &[NetId]) -> Option<(Nm, Layer, Pt)> {
@@ -432,6 +438,12 @@ impl Net {
     pub fn is_joined(&self, a: PadRef, b: PadRef) -> bool {
         let part = |r: PadRef| self.pads.get(&r).map(|&n| self.part[n as usize]);
         part(a).is_some() && part(a) == part(b)
+    }
+
+    /// Whether copper joins the squares of a sheet to a pad, square by square.
+    pub fn reaches<'s>(&'s self, sheet: &'s Sheet, pad: PadRef) -> impl Iterator<Item = bool> + 's {
+        let part = self.pads.get(&pad).map(|&n| self.part[n as usize]);
+        sheet.nodes.iter().map(move |&n| Some(self.part[n as usize]) == part)
     }
 
     /// Currents that pads take out of the copper. All of it comes in at `from`. `before` is a flow

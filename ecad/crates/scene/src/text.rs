@@ -2,7 +2,7 @@
 use std::borrow::Cow;
 use crate::sink::Sink;
 use crate::{PageNames, Surface, TOLERANCE};
-use ecad_board::{Board, Footprint, HAlign, Text, VAlign};
+use ecad_board::{Board, Footprint, HAlign, Text, TextBox, VAlign};
 use ecad_geom::{Angle, Nm};
 use ecad_project::{expand, has_variable};
 use ecad_sexpr::markup::unescape;
@@ -145,6 +145,11 @@ pub fn text_pen(t: &Text) -> Nm {
     // Only KiCad's own letters get a wider pen when bold. Other fonts have bold letters.
     let bold = t.bold && (t.font.is_none() || t.thickness.is_none());
     ecad_text::pen_width(t.size, t.thickness, bold)
+}
+
+/// `text` with its lines broken so that they fit into the box.
+pub(crate) fn wrapped(b: &TextBox, text: &str) -> String {
+    ecad_text::wrap(text, b.column.saturating_sub(text_pen(&b.text)), b.text.size)
 }
 
 /// How the letters of a text are placed.

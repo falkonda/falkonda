@@ -164,6 +164,8 @@ ecad: tools for KiCad boards and schematics
                                 (a field Load of the part keeps it: 2A, 5W, 1A 3A or +1V0=3A +1V8=1A)
       --around 40  --wind 1     the temperature around the board, and moving air in m/s
       --picture WARM.png        a picture of how warm both sides get
+      --lost +3V3               how much of this supply is lost on the way to each part, or of the voltage of
+                                GND; with --picture its copper in colours
       --table FILE.csv          save how all supplies come up when the board is plugged in, and what
                                 happens to them when all chips take their most at once
       --all  --netlist          list every part and its model; write the netlist for SPICE
