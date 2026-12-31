@@ -26,6 +26,10 @@ const TIMERS: [u32; 2] = [START + 0x5_F000, START + 0x6_0000];
 pub(super) const BUS_CLOCK: u32 = START + 0x6_6000;
 const CHANCE: u32 = START + 0x7_5144;
 
+/// The part for Wi-Fi, and its clocks.
+const AIR: u32 = START + 0x7_3000;
+const BEAT: u32 = START + 0x7_5000;
+
 /// Parts of the chip are seen at two places.
 pub fn as_own(at: u32) -> u32 {
     match at {
@@ -163,6 +167,54 @@ pub(super) fn stays(at: u32) -> bool {
     (LOW..LOW + 0x800).contains(&own) && !(LOW + 0x8C..LOW + 0xA8).contains(&own)
 }
 
+/// The part for Wi-Fi is an older form of that of the ESP32-C6.
+fn air() -> Vec<Row> {
+    const LOW: &[Bits] = &[(0, 16, 0)];
+    // Something was sent, and something came.
+    const EVENTS: &[Bits] = &[(7, 1, 7), (5, 1, 14)];
+    let (from, to) = (AIR, 0x600A_4000);
+    let mut rows = vec![
+        row(from + 0x84, to + 0x80, WHOLE),
+        row(from + 0x88, to + 0x84, WHOLE),
+        row(from + 0x8C, to + 0x88, WHOLE),
+        row(from + 0x90, to + 0x8C, WHOLE),
+        row(from + 0xC40, to + 0xC40, EVENTS),
+        row(from + 0xC48, to + 0xC48, EVENTS),
+        row(from + 0xC4C, to + 0xC4C, EVENTS),
+        row(from + 0xCC4, to + 0xCB4, WHOLE),
+        row(from + 0xCC8, to + 0xCB8, WHOLE),
+        row(from + 0xD24, to + 0xDDC, WHOLE),
+        row(from + 0x814, to + 0x814, WHOLE),
+    ];
+    // Whom it listens to, and who it is, both twice.
+    for k in [0, 8] {
+        rows.extend([
+            row(from + k, to + k, WHOLE),
+            row(from + 0x04 + k, to + 0x04 + k, LOW),
+            row(from + 0x24 + k, to + 0x04 + k, &[(16, 1, 31)]),
+            row(from + 0x40 + k, to + 0x5C + k, WHOLE),
+            row(from + 0x44 + k, to + 0x60 + k, LOW),
+            row(from + 0x64 + k, to + 0x60 + k, &[(16, 1, 16)]),
+        ]);
+    }
+    // The queues, and what became of a frame.
+    for q in 0..5 {
+        let (short, long) = (q * 60, q * 116);
+        rows.extend([
+            row(from + 0xD20 - q * 8, to + 0xD6C - q * 16, WHOLE),
+            row(from + 0x1258 - short, to + 0x1488 - long, WHOLE),
+            row(from + 0x1270 - short, to + 0x14EC - long, &[(12, 4, 12), (16, 8, 24)]),
+        ]);
+    }
+    rows.extend((0..25 * 10).map(|k| row(from + 0x1400 + k * 4, to + 0x1800 + k * 4, WHOLE)));
+    rows
+}
+
+/// Places that the parts of the program for the radio ask again and again.
+fn is_radio(at: u32) -> bool {
+    matches!(at.wrapping_sub(START) >> 12, 0x45 | 0x46 | 0x4E | 0x5C | 0x5D | 0x71 | 0x72)
+}
+
 /// The flash, whose commands go out by the same bits as in the others.
 fn flash_rows() -> Vec<Row> {
     let mut rows = vec![
@@ -186,6 +238,7 @@ impl Front {
         rows.extend(timer_rows());
         rows.extend(low_rows());
         rows.extend(flash_rows());
+        rows.extend(air());
         rows.extend(older::rows());
         rows.extend((0..40).map(|p| row(PINS + 0x88 + p * 4, base::PINS + 0x74 + p * 4, LISTENS)));
         // Which pins have told, for the first processor and for the second.
@@ -292,6 +345,12 @@ impl Parts {
             // What is burnt in is read anew for a moment, and the start looks for that.
             FUSES if k == 0x104 => u32::from(now < self.fuses_ready),
             _ if at == CHANCE => self.any_number(now),
+            AIR if k == 0xC00 => (now / (HZ / 1_000_000)) as u32,
+            AIR if k == 0x90 => self.last_buffer(),
+            _ if is_radio(at) => {
+                let value = self.own(at);
+                self.asked.answer(at, value)
+            }
             FLASH if k == 0 => return Some(self.read_flash(0, now)),
             _ => return self.read_older(at),
         })
@@ -306,6 +365,9 @@ impl Parts {
     /// Whether nothing else is to be done with what was written.
     pub(super) fn write_first(&mut self, at: u32, value: u32, now: u64, space: &mut Space) -> bool {
         self.see_missing_first(at, value);
+        if is_radio(at) {
+            self.asked.forget();
+        }
         let k = at & 0xFFF;
         match at & 0xFFFF_F000 {
             SYSTEM => self.write_first_system(at, k, value, now),
@@ -328,6 +390,23 @@ impl Parts {
             }
             DIGEST => self.write_first_digest(k, value),
             CIPHER => self.write_first_cipher(k, value),
+            BEAT if k == 0x10 => {
+                self.set_own(at, value & 7);
+                // The clocks of the network it belongs to, of the one it opens, and of its neighbours.
+                for clock in 0..3 {
+                    let at = [BEAT + 0x14, BEAT + 0x54, BEAT + 0x90][clock];
+                    if value >> clock & 1 != 0 {
+                        let count = self.network_time(clock, now);
+                        self.set_own(at, count as u32);
+                        self.set_own(at + 4, (count >> 32) as u32);
+                    }
+                    if value >> (6 + clock) & 1 != 0 {
+                        let at = [BEAT + 0x24, BEAT + 0x60, BEAT + 0x9C][clock];
+                        let count = u64::from(self.own(at)) | u64::from(self.own(at + 4)) << 32;
+                        self.set_clock(clock, count, now);
+                    }
+                }
+            }
             LONG => self.write_first_long(k, value),
             MUX if k > 0 => {
                 self.set_own(at, value);
