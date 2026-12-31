@@ -1234,6 +1234,13 @@ impl Task {
         }
         let mut own = vec![0; self.nets.len()];
         self.planes.iter().for_each(|p| own[p.net as usize] |= p.layers);
+        // Boards that are milled down at their plug have pads on an inner layer.
+        for pin in &self.pins {
+            let layers = pin.copper.iter().fold(0, |all, c| all | c.0);
+            if layers & !planes == 0 {
+                own[pin.net as usize] |= layers;
+            }
+        }
         for (net, own) in self.nets.iter_mut().zip(own) {
             net.whole = planes & !own & !net.barred;
             net.barred |= net.whole;
