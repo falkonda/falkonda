@@ -56,6 +56,7 @@ const SCHEMATIC: &[Entry] = &[
     run(Command::Power, "Place a power symbol", "Ground, 3V3 and other supplies"),
     run(Command::Feed, "Draw a connector for the power", "For each supply that nothing feeds yet"),
     run(Command::Label, "Name a net", "Wires with the same name belong together"),
+    run(Command::NetTie, "Net tie", "Grounds or other nets that have to meet, but only at one place"),
     run(Command::Unused, "Mark a pin as unused", "It stays open on purpose"),
     run(
         Command::Blocks,

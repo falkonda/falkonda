@@ -15,6 +15,7 @@ mod place;
 pub mod rail;
 pub mod room;
 pub mod rules;
+pub mod star;
 pub mod suggest;
 pub mod table;
 pub mod text;

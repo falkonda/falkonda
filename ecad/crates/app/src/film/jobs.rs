@@ -91,6 +91,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Print => (3.4, "On paper, or as a PDF.", print),
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
         Command::Around => (3.8, "The parts that its maker wants beside it.", around),
+        Command::NetTie => (3.2, "Two grounds stay apart, and meet at just one place.", net_tie),
         Command::Feed => (3.6, "One connector for all supplies and ground.", feed),
         Command::Blocks => {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
@@ -1375,6 +1376,21 @@ fn around(s: &mut Stage) {
 }
 
 /// A chip, and the connector that brings its power in.
+fn net_tie(s: &mut Stage) {
+    // Two areas of ground with a gap, and the one place where they meet.
+    let (back, front) = (front(), front().fade(0.55));
+    s.field([10.0, 14.0], [64.0, 82.0], 2.0, front);
+    s.field([72.0, 14.0], [126.0, 82.0], 2.0, front);
+    let near = s.since(1.0, 0.5);
+    if near > 0.0 {
+        s.field([58.0, 43.0], [78.0, 53.0], 4.0, back.fade(near));
+    }
+    let round = s.since(1.8, 0.4);
+    if round > 0.0 {
+        s.arc([68.0, 48.0], 16.0, 0.0, TAU, 1.6, theme::TEXT.fade(round));
+    }
+}
+
 fn feed(s: &mut Stage) {
     s.chip([70.0, 26.0], [112.0, 74.0]);
     s.words([80.0, 38.0], "VCC", 9.0, ink(Ink::PinName));

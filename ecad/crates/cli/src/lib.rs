@@ -93,6 +93,7 @@ mod panel;
 mod suits;
 mod swap;
 mod tidy;
+mod tie;
 mod trace;
 mod track;
 mod track_ends;
@@ -261,6 +262,9 @@ ecad: tools for KiCad boards and schematics
       --add                     also draw it and connect it
   ecad feed SCHEMATIC           which supplies nothing feeds
       --add                     also draw a connector for them
+  ecad tie SCHEMATIC NET NET... nets that meet at one place of the board, such as grounds: the first one with all
+                                others. Without nets it lists those that have a name
+      --wide  --through         for several amperes, or with holes through the board; --sheet NAME
   ecad join SCHEMATIC CHIP CHIP [INTERFACE]
                             which pins of two chips belong together, such as I2C or USB
       --add                     also connect them
@@ -954,6 +958,7 @@ pub fn run() -> ExitCode {
         ["around", schematic, words @ ..] => around::run(schematic, words),
         ["feed", schematic] => feed::run(schematic, false),
         ["feed", schematic, "--add"] => feed::run(schematic, true),
+        ["tie", schematic, words @ ..] => tie::run(schematic, words),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),
         ["repeat", file, options @ ..] => repeat::run(file, options),

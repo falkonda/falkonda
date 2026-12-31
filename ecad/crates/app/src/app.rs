@@ -330,6 +330,7 @@ commands! {
     Tidy "Tidy up the page" "Shift T",
     Around "Draw what a chip needs, or join two" "Shift A",
     Feed "Draw a connector for the power" "",
+    NetTie "Net tie: nets that meet at one place" "",
     Blocks "Make or place a block" "Shift B",
     Variants "Choose or make a variant" "Shift V",
     Update "Update the board from the schematic" "F8",
@@ -397,7 +398,7 @@ impl Command {
     pub(crate) fn is_for_schematic(self) -> bool {
         use Command::*;
         matches!(self, Fields | Part | Power | Wire | Bus | Label | Unused | Text)
-            || matches!(self, Number | Tidy | Usual | Around | Feed | Signal | Blocks | Plots)
+            || matches!(self, Number | Tidy | Usual | Around | Feed | NetTie | Signal | Blocks | Plots)
     }
 
     /// The name that fits what is open.
@@ -678,6 +679,7 @@ pub struct App {
     pub(crate) numbering: Option<Numbering>,
     pub(crate) printed: Option<crate::printed::Printing>,
     pub(crate) dropping: Option<crate::drops::Dropping>,
+    pub(crate) tying: Option<crate::tie::Tying>,
     pub(crate) naming: Option<crate::naming::Naming>,
     pub(crate) replace: Option<crate::replace::Replace>,
     pub(crate) table: Option<crate::table::Parts>,
@@ -880,6 +882,7 @@ impl App {
             numbering: None,
             printed: None,
             dropping: None,
+            tying: None,
             naming: None,
             replace: None,
             table: None,
@@ -1498,6 +1501,7 @@ impl App {
             Command::Tidy => self.tidy_page(),
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
+            Command::NetTie => self.choose_tie(),
             Command::Blocks => self.open_blocks(),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
@@ -1986,6 +1990,7 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -2098,6 +2103,7 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
             || self.arrival.is_some()
             || self.followed.is_some()
             || self.newer.is_some()
@@ -2158,6 +2164,7 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
             || self.catching
             || self.prefs_open
             || self.about_open

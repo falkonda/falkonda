@@ -69,6 +69,7 @@ mod clashes;
 mod clip;
 pub mod colors;
 mod compare;
+mod tie;
 mod corners;
 mod cuts;
 mod course;

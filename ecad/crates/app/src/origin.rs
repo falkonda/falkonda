@@ -432,6 +432,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         ],
     ),
     (Command::Around, &[], &["Decoupling", "Pull-up", "Connect chips", "Missing parts"]),
+    (Command::NetTie, &[], &["Star ground", "Star point", "Net short", "Join grounds", "Connect two nets", "Kelvin"]),
     (Command::Feed, &[], &["Power connector", "Power input", "Supply"]),
     (
         Command::Blocks,
