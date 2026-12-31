@@ -86,7 +86,10 @@ impl App {
         self.ui.fill(window, 0.0, Color::hex(0).fade(0.35));
         let before = s.asked.text().to_owned();
         let typed = std::mem::take(&mut self.ui.input.text);
-        s.asked.insert(&typed);
+        // Nothing typed would still take away what is marked.
+        if !typed.is_empty() {
+            s.asked.insert(&typed);
+        }
         let (mut go, mut close) = (false, false);
         let count = s.found.as_ref().map_or(0, Vec::len);
         let mods = self.ui.input.mods;
@@ -123,7 +126,8 @@ impl App {
         rest.cut_bottom(12.0);
         match &s.found {
             Err(why) => {
-                let style = text(theme::BODY, theme::WARNING);
+                let is_empty = s.asked.text().trim().is_empty();
+                let style = text(theme::BODY, if is_empty { theme::QUIET } else { theme::WARNING });
                 for line in self.ui.wrapped(why, rest.w, 3, style) {
                     self.ui.text(rest.cut_top(20.0), Side::Left, &line, style);
                 }
@@ -167,7 +171,7 @@ impl App {
         let offer = s.found.as_ref().ok().and_then(|all| all.get(s.chosen)).cloned();
         if let Some(offer) = offer.as_ref().filter(|_| below > 2.0 * LINE) {
             // What it is made of, and what to look after.
-            let lines = self.block_details(Some(&Deed::Ready(Box::new(offer.ready.clone()))), rest.w - 8.0);
+            let lines = self.block_details(Some(&Deed::Ready(Box::new(offer.ready.clone()))), rest.w - 24.0);
             self.ui.fill(Area { h: 1.0, ..rest }, 0.0, theme::PANEL_EDGE);
             rest.cut_top(8.0);
             self.ui.scrolled("supply parts", rest, |ui, at| {

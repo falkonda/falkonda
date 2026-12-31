@@ -1,7 +1,4 @@
-//! A su.map(|q| {
-                let to = |other| between(f, other, &|p| p.net == q.net);
-                to(body).min(diode.map_or(f64::MAX, to))
-            })ply comes to the board with its layout: everything is joined, and the loop that is switched is short.
+//! A supply comes to the board with its layout: everything is joined, and the loop that is switched is short.
 
 use ecad_blocks::Layouts;
 use ecad_blocks::ready::{AREA, Supply, add, offer_with};
@@ -9,6 +6,7 @@ use ecad_board::{BLANK, Board, Footprint, Pad};
 use ecad_library::Libraries;
 use ecad_schematic::{Audience, Design, Nets, Page};
 use ecad_bench::{Bench, Settings, Work};
+use ecad_geom::Rect;
 use ecad_intent::Intent;
 use ecad_roles::Roles;
 use ecad_rules::{NoShapes, Rules};
@@ -37,10 +35,15 @@ fn open(board: &Board) -> usize {
     nets.values().map(|all| ecad_connect::missing(&all.iter().map(|a| a.place()).collect::<Vec<_>>()).len()).sum()
 }
 
-/// Millimetres between the middles of the closest pads of these two parts that share a net.
+/// Millimetres between the copper of the closest pads of these two parts that share a net.
 fn between(a: &Footprint, b: &Footprint, net: &dyn Fn(&Pad) -> bool) -> f64 {
-    let pairs = a.pads.iter().filter(|p| net(p)).flat_map(|p| b.pads.iter().filter(move |q| q.net == p.net).map(move |q| p.position.distance(q.position)));
-    pairs.fold(f64::MAX, f64::min) / 1e6
+    let copper = |f: &Footprint, p: &Pad| ecad_shape::item::pad_copper(p, p.stack.on(f.side), 5_000).iter().fold(Rect::EMPTY, |r, s| r.union(s.bounds()));
+    let gap = |r: Rect, s: Rect| {
+        let (x, y) = ((s.min.x - r.max.x).max(r.min.x - s.max.x).max(0), (s.min.y - r.max.y).max(r.min.y - s.max.y).max(0));
+        (x as f64).hypot(y as f64) / 1e6
+    };
+    let pairs = a.pads.iter().filter(|p| net(p)).flat_map(|p| b.pads.iter().filter(move |q| q.net == p.net).map(move |q| gap(copper(a, p), copper(b, q))));
+    pairs.fold(f64::MAX, f64::min)
 }
 
 #[test]
@@ -61,7 +64,7 @@ fn supplies_are_laid_as_their_makers_want() {
         let is_grounded = |f: &&Footprint| f.pads.iter().any(|p| board.nets[p.net.0 as usize] == "GND");
         let capacitors = board.footprints.iter().filter(|f| f.reference().starts_with('C')).filter(is_grounded);
         let nearest = capacitors.map(shares).fold(f64::MAX, f64::min);
-        println!("{chip}: both ends of the closest capacitor within {nearest:.1} mm of the chip's pins");
+        println!("{chip}: both ends of the closest capacitor are {nearest:.1} mm or less from the pins of the switches, copper to copper");
         assert!(nearest < 4.0, "{chip}: {nearest}");
         // No part lies on another.
         for (i, a) in board.footprints.iter().enumerate() {

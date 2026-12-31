@@ -274,7 +274,7 @@ ecad: tools for KiCad boards and schematics
                             add a block that was kept; `ecad block list` shows them
   ecad block SCHEMATIC ready usb-c [--power-only]
                             add a USB-C input with all that belongs to it
-  ecad block SCHEMATIC ready supply "12 V battery, 5 V at 3 A, quiet"
+  ecad block SCHEMATIC ready supply \"12 V battery, 5 V at 3 A, quiet\"
                             work out a supply from the datasheets, say why, and add the best one.
                             Its parts come to the board with a finished layout
       --try                     only show two or three of them side by side

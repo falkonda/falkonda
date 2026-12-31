@@ -222,32 +222,60 @@ pub(crate) fn look(from: &Wiring, layout: &Layout, nets: &Nets, network: &Networ
 }
 
 /// The areas of copper, filled or not, in which something of their net is joined to them.
-struct Planes<'b> {
-    board: &'b Board,
-    by_net: HashMap<NetId, Vec<(usize, Vec<Pt>)>>,
+struct Planes {
+    /// Whether these are what is filled, not what is drawn.
+    by_copper: bool,
+    /// The area, the layers, and the edge.
+    by_net: HashMap<NetId, Vec<(usize, LayerSet, Vec<Pt>)>>,
 }
 
-impl<'b> Planes<'b> {
-    fn new(board: &'b Board) -> Planes<'b> {
-        let mut by_net: HashMap<NetId, Vec<(usize, Vec<Pt>)>> = HashMap::new();
+/// The middle and eight places at the edge of a round end.
+fn round(at: Pt, radius: Nm) -> impl Iterator<Item = Pt> {
+    let (r, s) = (radius, radius * 7 / 10);
+    [(0, 0), (r, 0), (s, s), (0, r), (-s, s), (-r, 0), (-s, -s), (0, -r), (s, -s)].into_iter().map(move |(x, y)| pt(at.x + x, at.y + y))
+}
+
+impl Planes {
+    fn new(board: &Board) -> Planes {
+        let mut by_net: HashMap<NetId, Vec<(usize, LayerSet, Vec<Pt>)>> = HashMap::new();
         for (i, z) in board.zones.iter().enumerate().filter(|(_, z)| is_copper_area(z) && z.net != NetId::NONE) {
             if let Some(o) = z.outline.first() {
-                by_net.entry(z.net).or_default().push((i, ring_of(o)));
+                by_net.entry(z.net).or_default().push((i, z.layers, ring_of(o)));
             }
         }
-        Planes { board, by_net }
+        Planes { by_copper: false, by_net }
+    }
+
+    /// Goes by the copper that the areas have, as far as they are filled. What is drawn may lie behind something else.
+    fn filled(board: &Board) -> Planes {
+        let mut out = Planes { by_copper: true, ..Planes::new(board) };
+        for all in out.by_net.values_mut() {
+            all.retain(|(i, ..)| board.zones[*i].fills.is_empty());
+        }
+        for (i, z) in board.zones.iter().enumerate().filter(|(_, z)| is_copper_area(z) && z.net != NetId::NONE) {
+            let fills = z.fills.iter().map(|f| (i, [f.layer].into_iter().collect(), ring_of(&f.outline)));
+            out.by_net.entry(z.net).or_default().extend(fills);
+        }
+        out
     }
 
     fn of(&self, item: Item) -> Vec<usize> {
+        self.at(item).map(|p| p.0).collect()
+    }
+
+    fn at(&self, item: Item) -> impl Iterator<Item = &(usize, LayerSet, Vec<Pt>)> {
         let (net, layers, places) = match item {
             Item::Via(v) => (v.net, v.layers(), vec![v.position]),
+            // An end may overlap copper that ends just before its middle.
+            Item::Track(t) if self.by_copper => {
+                (t.net, [t.layer].into_iter().collect(), [t.start, t.end].into_iter().flat_map(|p| round(p, t.width / 2)).collect())
+            }
             Item::Track(t) => (t.net, [t.layer].into_iter().collect(), vec![t.start, t.end]),
             Item::Pad(_, p) => (p.net, p.layers, vec![p.position]),
-            _ => return Vec::new(),
+            _ => (NetId::NONE, LayerSet::EMPTY, Vec::new()),
         };
-        let Some(all) = self.by_net.get(&net) else { return Vec::new() };
-        let is_in = |(z, ring): &&(usize, Vec<Pt>)| !(self.board.zones[*z].layers & layers).is_empty() && places.iter().any(|&p| ring_contains(ring, p));
-        all.iter().filter(is_in).map(|(z, _)| *z).collect()
+        let all = self.by_net.get(&net).into_iter().flatten();
+        all.filter(move |(_, on, ring)| !(*on & layers).is_empty() && places.iter().any(|&p| ring_contains(ring, p)))
     }
 }
 
@@ -265,12 +293,12 @@ pub fn hanging(network: &Network, parts: &[usize]) -> Vec<NodeId> {
 pub fn loose_ends(board: &Board, own: &HashSet<NodeId>) -> Vec<NodeId> {
     let outlines = Outlines::without_rules(board, take::MAX_ERROR);
     let network = Network::new(&outlines);
-    let planes = Planes::new(board);
+    let planes = Planes::filled(board);
     let items = &network.contacts.items;
     let is_own = |c: &ecad_connect::Conductor| c.item.node().is_some_and(|n| own.contains(&n));
     let ends = (0..items.len() as u32).filter(|&i| is_own(&items[i as usize])).collect();
     // Others stay in any case, and what lies in an area of its net leads there. A via joins areas of two layers.
-    let layers = |i: Item| planes.of(i).into_iter().fold(LayerSet::EMPTY, |all, z| all | board.zones[z].layers);
+    let layers = |i: Item| planes.at(i).fold(LayerSet::EMPTY, |all, p| all | p.1);
     let leads = |i: Item| match i {
         Item::Track(_) => !planes.of(i).is_empty(),
         Item::Via(v) => (layers(i) & v.layers()).len() > 1,

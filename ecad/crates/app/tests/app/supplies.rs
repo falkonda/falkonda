@@ -26,7 +26,7 @@ fn supplies_stand_side_by_side_and_one_goes_on_the_page() {
     assert!(p.app.offered_supplies().is_empty());
     assert_eq!(sheets(&p), before + 1);
     let design = &p.doc().pages.as_ref().unwrap().design;
-    assert!(design.parts.iter().any(|part| design.symbol(part).value() == chip), "{chip} is not there");
+    assert!(design.parts.iter().any(|part| part.value == chip), "{chip} is not there");
     // One step takes it back.
     p.command('z');
     assert_eq!(sheets(&p), before);

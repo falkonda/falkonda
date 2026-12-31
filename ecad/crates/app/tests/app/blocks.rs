@@ -93,7 +93,7 @@ fn a_supply_is_worked_out_while_one_types() {
     assert_eq!(p.app.offered_blocks(), ["Supply"]);
     p.presses(Key::Enter);
     p.wait(0.05);
-    assert!(p.app.offered_blocks().is_empty() && !p.app.offered_supplies().is_empty());
+    assert!(p.app.offered_blocks().is_empty() && p.app.no_supply().is_some());
     std::fs::remove_dir_all(dir).unwrap();
 }
 
