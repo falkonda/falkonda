@@ -1,7 +1,8 @@
-//! Reads designs of PADS. Boards so far, from the text files that the program exports.
+//! Reads designs of PADS: boards and schematics.
 
 pub mod board;
 pub mod design;
+pub mod logic;
 pub mod text;
 
 use ecad_import::{Import, Level, Severity};
@@ -10,11 +11,14 @@ pub const PROGRAM: &str = "PADS";
 
 /// Whether a file that begins like this is one that can be read.
 pub fn is_one(head: &[u8]) -> bool {
-    text::is_board(head)
+    text::is_board(head) || logic::is_one(head)
 }
 
-/// A board. `None` if the file is something else.
+/// A board or a schematic. `None` if the file is something else.
 pub fn import(name: &str, data: &[u8]) -> Option<Import> {
+    if logic::is_one(data) {
+        return Some(logic::convert(name, &logic::read(data)?));
+    }
     let design = text::read(data)?;
     let mut c = board::convert(&design);
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
