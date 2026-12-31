@@ -3,7 +3,7 @@
 use crate::around::{at_place, has_ground, thrown_back};
 use crate::picture::Piece;
 use crate::run::runs;
-use crate::signal::{DELAY, OHMS};
+use crate::signal::{DELAY, OHMS, Trouble};
 use crate::text::number;
 use crate::{Advisor, mm};
 
@@ -110,6 +110,31 @@ impl Advisor {
         let bare = self.lacks_ground(net, tracks, &self.ground_wires())?;
         let title = format!("{} has no ground under it", self.name(net));
         Some(bare_tip(title, bare.length, bare.marks))
+    }
+
+    /// The same as a place on the way of its current.
+    pub(crate) fn bare_place(&self, net: NetId, tracks: &[Track]) -> Option<Trouble> {
+        if self.picture.sheets.iter().all(|s| s.is_empty()) {
+            return None;
+        }
+        let bare = self.lacks_ground(net, tracks, &self.ground_wires())?;
+        let over = bare.marks.iter().find_map(|m| match &m.shape {
+            Shape::Line(points) => Some(points.clone()),
+            _ => None,
+        })?;
+        Some(Trouble {
+            key: "no-ground",
+            part: bare.part,
+            bearable: self.bearable(net),
+            at: *over.get(over.len() / 2)?,
+            title: format!("{} has no ground under it", self.name(net)),
+            says: bare_tip(String::new(), bare.length, Vec::new()).says,
+            cause: None,
+            aside: None,
+            over,
+            marks: bare.marks,
+            fix: None,
+        })
     }
 
     fn ground_wires(&self) -> Vec<Piece> {

@@ -72,7 +72,8 @@ impl Parts {
             IN..=0x2A0 => {
                 let (way, r) = ((k - IN) / 0xC0, (k - IN) % 0xC0);
                 let w = way as usize;
-                let list = 0x4080_0000 | value & 0xF_FFFF;
+                // Only the lower bits of an address are given.
+                let list = space.map.ram.0 & 0xFFF0_0000 | value & 0xF_FFFF;
                 self.set(at, value);
                 match r {
                     0x00 if value & 1 != 0 => self.carrier.into[w] = Link::default(),

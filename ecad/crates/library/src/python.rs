@@ -19,13 +19,20 @@ pub struct Python {
     sha256: &'static str,
 }
 
-const ALL: [Python; 4] = [
+const ALL: [Python; 5] = [
     Python {
         chip: "ESP32-C6",
         version: "1.29.0",
         address: "https://micropython.org/resources/firmware/ESP32_GENERIC_C6-20260824-v1.29.0.bin",
         size: 1_967_664,
         sha256: "3688ba4e2c3949e639f5772e99fdb0efa1258b162a496133f78c108434195c89",
+    },
+    Python {
+        chip: "ESP32-C3",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_C3-20260824-v1.29.0.bin",
+        size: 1_754_736,
+        sha256: "bf72ed9eb88ad3a8f49d02c3d371f9ea34c90a8a303aeb9e324d8efd4a2a655a",
     },
     Python {
         chip: "RP2040",

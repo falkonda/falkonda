@@ -27,6 +27,7 @@ ecad-behaviour.workspace = true
 ecad-antenna.workspace = true
 ecad-vna.workspace = true
 ecad-noise.workspace = true
+ecad-returns.workspace = true
 ecad-solder.workspace = true
 ecad-classes.workspace = true
 ecad-datasheet.workspace = true

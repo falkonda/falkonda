@@ -1459,7 +1459,8 @@ impl<'a> Plan<'a> {
         };
         for &pad in &pads {
             let Some(leg) = leg(pad) else { continue };
-            let has_lamp = ready.is_some_and(|own| own.lamps.iter().any(|l| Leg::Pin(l.pin) == leg));
+            let is_lit = |own: &ready::Ready| own.glows.into_iter().chain(own.lamps.iter().map(|l| l.pin)).any(|p| Leg::Pin(p) == leg);
+            let has_lamp = ready.is_some_and(is_lit);
             let is_used = self.is_moved(part, v.net(pad)) || wakers.contains(&pad) || has_lamp;
             if !is_used || clocks(&pad) {
                 continue;
@@ -1515,7 +1516,50 @@ impl<'a> Plan<'a> {
             let node = self.nodes.at(&node);
             brain.joints.push(Joint { pin: lamp.pin, sense: sense(node), output, pull, pull_down });
         }
+        if let Some(own) = ready
+            && let Some(pin) = own.glows
+        {
+            self.glow(part, own, pin, &power, &mut brain, sense(supply));
+        }
         self.brains.push(brain);
+    }
+
+    /// The colour lamp of a ready board. It gets the supply of the processor, and hears its pin alone.
+    fn glow(&mut self, part: u32, own: &ready::Ready, pin: usize, power: &Power, brain: &mut Brain, sense: Sense) {
+        let node = match brain.joints.iter().find(|j| j.pin == pin) {
+            Some(joint) => joint.sense.node,
+            None => {
+                let ohms = brain.chip.facts().pin;
+                let node = self.node(ready::inside(part, own.lamps.len())[1]);
+                let output = self.free_node(&node, power, ohms, Drive::default());
+                let (pull, pull_down) = self.pulls(&node, brain.chip, power);
+                let node = self.nodes.at(&node);
+                brain.joints.push(Joint { pin, sense: Sense { node, ..sense }, output, pull, pull_down });
+                node
+            }
+        };
+        let Some(model) = ecad_chips::find("WS2812") else { return };
+        let _ = writeln!(self.text, "Rg{part}l {} {} {OFF:e}", power.high, power.low);
+        let element = self.elements.at(&format!("rg{part}l"));
+        let (supply, ground) = (brain.supply, self.nodes.at(&power.low));
+        let (up, down) = model.sees;
+        // Those that are put there run from 3.3 V as well.
+        let wakes = self.wakes(power, 2.7);
+        self.devices.push(Device {
+            part,
+            act: (model.make)("WS2812"),
+            power: wakes,
+            supply: Some(supply),
+            ground: Some(ground),
+            pins: vec![Some(Sense { node, ground, scale: Scale::Of(supply), up, down, is_high: false }), None],
+            outputs: vec![None, None],
+            pulls: vec![None, None],
+            lacks: "",
+            is_board: false,
+            due: f64::INFINITY,
+            sets: vec![None, None],
+            load: Some(Load { supply, ground, element, amps: 0.0, ohms: OFF, told: 0.0 }),
+        });
     }
 
     /// The weak resistors of a pin, to the supply and, if it has one, to ground.
