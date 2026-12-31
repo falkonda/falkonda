@@ -46,12 +46,12 @@ fn sites(board: &Board) -> Vec<Site> {
         along(mm(t.start), mm(t.end), t.net);
     }
     for p in board.footprints.iter().flat_map(|f| &f.pads).filter(|p| p.layers.contains(Layer::F_CU)) {
-        let r = ecad_shape::item::pad_copper(p, p.stack.on(Layer::F_CU), 5_000).into_iter().fold(ecad_geom::Rect::EMPTY, |a, s| a.union(s.bounds()));
-        let (a, b) = (mm(r.min), mm(r.max));
-        let middle = (a.y + b.y) / 2.0;
+        let copper = p.stack.on(Layer::F_CU);
+        let (middle, [x, y]) = (mm(ecad_shape::item::pad_center(p, copper)), [mm(copper.size).x, mm(copper.size).y]);
+        let arm = |x: f64, y: f64| ecad_poly::angle::turned(Vec2::new(x / 2.0, y / 2.0), p.angle.0);
         // A cross says enough about where a pad ends.
-        along(Vec2::new(a.x, middle), Vec2::new(b.x, middle), p.net);
-        along(Vec2::new((a.x + b.x) / 2.0, a.y), Vec2::new((a.x + b.x) / 2.0, b.y), p.net);
+        along(middle - arm(x, 0.0), middle + arm(x, 0.0), p.net);
+        along(middle - arm(0.0, y), middle + arm(0.0, y), p.net);
     }
     board.vias.iter().for_each(|v| along(mm(v.position), mm(v.position), v.net));
     out

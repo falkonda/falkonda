@@ -2,6 +2,7 @@
 
 use crate::doubts::{About, Doubt, count, doubts};
 use crate::ground::{add_ground, add_ground_inside};
+use crate::jumpers::bridge;
 use crate::spread::add_heat_areas;
 use crate::holes::widen_holes;
 use crate::trim::trim_print;
@@ -23,6 +24,7 @@ use ecad_schematic::{Audience, Design, Nets};
 use ecad_sexpr::NodeId;
 use ecad_shape::Places;
 use ecad_update::Report;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// What came of it.
@@ -235,6 +237,8 @@ pub fn build_with(
     all.extend(homeless);
     all.extend(doubts(&board, false));
     notes.extend(ecad_metal::warnings(&board));
+    let is_open = all.iter().any(|d| matches!(d.about, About::Connections));
+    notes.extend(crate::jumpers::told_of_jumpers(&board, is_open));
     notes.extend(ecad_isolation::hints(&board, &Roles::of(&board)));
     notes.extend(ecad_autoroute::short::told_of(&board));
     notes.extend(told_of_names(&before, &board, &printed));
@@ -252,6 +256,7 @@ fn copper_layers(board: &Board) -> usize {
 pub fn complete(
     mut board: Board, before: &Board, placed: &HashSet<NodeId>, gets_ground: bool, compute: &Compute, watch: &Watch,
 ) -> Result<(Board, Option<Doubt>), EditError> {
+    let mut placed = Cow::Borrowed(placed);
     if board.footprints.iter().any(|f| !f.pads.is_empty()) {
         watch.begin("laying what is still open");
         let mut has_areas = board.zones.iter().any(|z| z.keepout.is_none());
@@ -261,18 +266,28 @@ pub fn complete(
         // pads hang on, which get tracks then.
         const ROUNDS: usize = 3;
         let mut laid = HashSet::new();
+        let mut open = Vec::new();
         for _ in 0..ROUNDS {
             let is_isolated = has_areas && ecad_isolation::free_areas(&mut board)?;
             let rules = Rules::load(&board, &Places::new(&board));
             // Vias between ground areas come at the end, where these are for good.
             let wishes = Wishes { no_ground_vias: true, ..Wishes::of(&board).0 };
-            let copper = route_as_wished(&board, &rules, &wishes, compute, watch).copper;
+            let routed = route_as_wished(&board, &rules, &wishes, compute, watch);
+            let copper = routed.copper;
+            open = routed.open;
             let is_done = copper.tracks.is_empty() && copper.vias.is_empty();
             copper.add_to(&mut board)?;
             laid.extend(copper.nets());
             if is_done || !is_isolated {
                 break;
             }
+        }
+        if ecad_board::is_on_metal(&board.doc) && !open.is_empty() {
+            watch.begin("putting bridges where one layer is not enough");
+            let fixed = before.tracks.iter().map(|t| t.node).collect();
+            let there: HashSet<NodeId> = board.footprints.iter().map(|f| f.node).collect();
+            bridge(&mut board, &open, &fixed, compute, watch)?;
+            placed.to_mut().extend(board.footprints.iter().map(|f| f.node).filter(|n| !there.contains(n)));
         }
         ecad_flex::lay_new(&mut board, &laid)?;
         if !laid.is_empty() && !watch.is_stopped() && !Wishes::of(&board).0.no_lengths {
@@ -292,6 +307,7 @@ pub fn complete(
         let rules = Rules::load(&board, &Places::new(&board));
         ground_vias(&board, &rules, compute, watch).add_to(&mut board)?;
     }
+    let placed = &*placed;
     watch.begin("filling the copper areas");
     let poured = ecad_fill::refill(board.clone());
     board.edit("Fill zones", |e| poured.store(e))?;

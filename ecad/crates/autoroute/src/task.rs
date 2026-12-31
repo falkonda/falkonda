@@ -1016,6 +1016,9 @@ impl Task {
     /// All that a board and its rules ask for, and what a person wants.
     pub fn planned(board: &Board, rules: &Rules, places: &ecad_shape::Places<'_>, plan: Arc<Plan>) -> Task {
         let mut layers: Vec<Layer> = board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
+        if ecad_board::is_on_metal(&board.doc) {
+            layers.retain(|&l| l == Layer::F_CU);
+        }
         layers.sort_by_key(|l| l.copper_depth());
         let outlines = Outlines::new(board, rules);
         let checker = rules.on(board, places);

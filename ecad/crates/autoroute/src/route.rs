@@ -181,24 +181,28 @@ pub struct Effort {
     pub is_repeated: AtomicBool,
     /// Whether to stop soon where something finds no way.
     pub is_short: bool,
+    /// Whether there is one layer only. What finds no way there seldom finds one later, as nothing can cross.
+    pub is_flat: bool,
 }
 
 impl Effort {
-    pub fn new(is_short: bool) -> Effort {
-        Effort { is_short, ..Effort::default() }
+    pub fn new(is_short: bool, is_flat: bool) -> Effort {
+        Effort { is_short, is_flat, ..Effort::default() }
     }
 
     /// For a router that runs beside others.
     pub fn copy(&self) -> Effort {
         let of = |v: &AtomicU64| AtomicU64::new(v.load(Relaxed));
-        Effort { usual: of(&self.usual), in_rescues: of(&self.in_rescues), is_repeated: AtomicBool::default(), is_short: self.is_short }
+        Effort { usual: of(&self.usual), in_rescues: of(&self.in_rescues), is_repeated: AtomicBool::default(), ..Effort::new(self.is_short, self.is_flat) }
     }
 
     /// Whether what is still open is not worth more time.
     pub fn is_over(&self) -> bool {
         /// So many times more than usual, but not more than this, which takes some minutes.
         const IN_ALL: (u64, u64) = (40, 1_500_000_000);
-        self.is_short || self.in_rescues.load(Relaxed) > IN_ALL.1.min(IN_ALL.0 * self.usual.load(Relaxed))
+        const IF_FLAT: (u64, u64) = (10, 60_000_000);
+        let (times, most) = if self.is_flat { IF_FLAT } else { IN_ALL };
+        self.is_short || self.in_rescues.load(Relaxed) > most.min(times * self.usual.load(Relaxed))
     }
 }
 

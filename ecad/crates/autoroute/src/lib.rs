@@ -172,7 +172,7 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
                 task = again;
                 out.copper = first;
             }
-            let is_short = is_short && task.nets.iter().zip(0..).any(|(n, i)| n.pins.len() > 1 && task.widest_gap(i) >= task.plan.through());
+            let is_short = is_short && (task.layers.len() == 1 || task.nets.iter().zip(0..).any(|(n, i)| n.pins.len() > 1 && task.widest_gap(i) >= task.plan.through()));
             let found = route_with(task, &board, rules, watch, false, is_short);
             out.is_cut_short |= found.is_cut_short;
             out.wanted += found.wanted;
@@ -226,7 +226,7 @@ fn route_with(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool
     const COUNT: usize = task::VIA_PRICES.len();
     const FEW: usize = 5;
     let trial = Trial { task: &task, board, rules, log };
-    let effort = Arc::new(Effort::new(is_short));
+    let effort = Arc::new(Effort::new(is_short, task.layers.len() == 1));
     // On full boards much depends on what goes first. Another price leads to another order.
     let is_last = effort.is_over();
     let (mut best, mut is_done) = trial.run(0, is_last, watch, &effort);
