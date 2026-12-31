@@ -209,7 +209,7 @@ impl App {
         self.conducted = own;
         match asked {
             Some(Asked::Close) => self.conducted_or_not(),
-            Some(Asked::Draw(entry, filter)) => self.draw_emi_filter(*entry, filter),
+            Some(Asked::Draw(own)) => self.draw_emi_filter(own.0, own.1),
             None => {}
         }
         if self.conducted.shown == self.conducted.picked || self.in_space() {
@@ -258,7 +258,7 @@ impl App {
 
 enum Asked {
     Close,
-    Draw(Box<Entry>, Filter),
+    Draw(Box<(Entry, Filter)>),
 }
 
 impl Conducted {
@@ -361,7 +361,7 @@ impl Conducted {
         match item.over {
             Some(over) if over > 0.0 => _ = ui.text(sign, Side::Left, "!", text(theme::BODY, theme::ERROR).medium()),
             Some(over) if over > -ROOM => _ = ui.text(sign, Side::Left, "!", text(theme::BODY, theme::WARNING).medium()),
-            _ => _ = ui.icon(Area { w: 14.0, ..sign }, Icon::Check, 13.0, theme::QUIET),
+            _ => ui.icon(Area { w: 14.0, ..sign }, Icon::Check, 13.0, theme::QUIET),
         }
         ui.text(row, Side::Left, &item.says.head, if is_open { body.medium() } else { body });
         if clicked {
@@ -422,7 +422,7 @@ impl Conducted {
                 let place = Area::new(inner.x, *y, inner.w, theme::BUTTON);
                 *y += theme::BUTTON + GAP;
                 if ui.side_button("draw emi filter", place, "Draw it into the schematic") {
-                    asked = Some(Asked::Draw(Box::new(item.entry.clone()), offer.filter));
+                    asked = Some(Asked::Draw(Box::new((item.entry.clone(), offer.filter))));
                 }
             } else {
                 says(ui, y, "There is no schematic beside this board that it could be drawn into.", small);

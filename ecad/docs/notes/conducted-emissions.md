@@ -62,7 +62,7 @@ Error without the sign, mean and worst, in dB. Nothing was fitted to one of them
 - Behind a filter that is on the board only what gets around it counts: all of it up to 3 mm, then less by the third power of the way. This
   gives the distance that is told ("at least 9 mm away from U1"). Two small loops of 10 mm² give 0.02 nH at 8 mm by the formula, this one
   0.05, so it warns a little early.
-- 4 ns for edges, 30 % ripple and a coil of 4 mm in modules, 88 % of the power gets through a converter.
+- 10 ns for edges, 30 % ripple and a coil of 4 mm in modules, 88 % of the power gets through a converter.
 
 ## Not in it
 
