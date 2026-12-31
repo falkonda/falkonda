@@ -31,6 +31,8 @@ struct Wires {
     stalls: u32,
     /// Which of its two buffers each way uses next.
     second: u32,
+    /// The program has taken note that the plug is in. Zephyr does, and it is told only once.
+    knows_power: bool,
 }
 
 impl Wires {
@@ -134,6 +136,7 @@ impl Usb {
                 buffers: 0,
                 stalls: 0,
                 second: 0,
+                knows_power: false,
             },
             host: Host::new(US),
         }
@@ -171,7 +174,7 @@ impl Usb {
         let bit = |is: bool, k: u32| u32::from(is) << k;
         bit(s & status::DONE != 0, 3)
             | bit(self.wires.buffers != 0, 4)
-            | bit(self.status_now() & status::VBUS != 0, 11)
+            | bit(self.status_now() & status::VBUS != 0 && !self.wires.knows_power, 11)
             | bit(s & status::RESET != 0, 12)
             | bit(s & status::CONNECTED != 0, 13)
             | bit(s & status::SETUP != 0, 16)
@@ -224,12 +227,19 @@ impl Usb {
     pub fn write(&mut self, at: u32, value: u32, now: u64) {
         let w = &mut self.wires;
         match at {
-            0x50 => w.status &= !value,
+            0x50 => {
+                w.status &= !value;
+                w.knows_power |= value & status::VBUS != 0;
+            }
             0x58 => w.buffers &= !value,
             0x70 => w.stalls &= !value,
             0x64 | 0x8C | 0x98 | 0x48 => {}
             _ => w.words[at as usize / 4 % 40] = value,
         }
+        if self.status_now() & status::VBUS == 0 {
+            self.wires.knows_power = false;
+        }
+        let w = &self.wires;
         let is_plugged = w.words[16] & 3 == 1 && w.words[19] >> 16 & 1 != 0;
         if self.host.plug(is_plugged, now) {
             self.wires.second = 0;
