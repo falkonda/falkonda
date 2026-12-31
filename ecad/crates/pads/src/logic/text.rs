@@ -399,7 +399,8 @@ impl Reader {
                     break;
                 }
                 let mut pin = Terminal {
-                    stand: Stand { at: pt(n[0], n[1]), angle: angle(n[2]), mirror: n[3] as u8 & 3 },
+                    // Libraries go up to 6, see `library::drawings`.
+                    stand: Stand { at: pt(n[0], n[1]), angle: angle(n[2]), mirror: n[3] as u8 & 7 },
                     number: spot(&n[4..]),
                     name: spot(&n[8..]),
                     drawing: drawing.to_owned(),

@@ -18,7 +18,30 @@ pub fn drawings(data: &[u8]) -> (BTreeMap<String, Drawing>, usize) {
     let mut r = Reader::new(data);
     r.next();
     r.drawings();
-    (r.design.drawings, r.design.skipped.values().sum())
+    let mut all = r.design.drawings;
+    if is_one_higher(&all) {
+        all.values_mut().flat_map(|d| &mut d.pins).for_each(|p| p.stand.mirror >>= 1);
+    }
+    (all, r.design.skipped.values().sum())
+}
+
+/// Whether mirrored pins have 2 and 4 in place of 1 and 2, as in the files of PADS itself, where the
+/// lowest bit is the angle. Files that only have a 2 are told by the pins on the right, which have to
+/// lead to the left.
+fn is_one_higher(all: &BTreeMap<String, Drawing>) -> bool {
+    let pins = || all.values().flat_map(|d| d.pins.iter().map(move |p| (d, p)));
+    if pins().any(|(_, p)| p.stand.mirror & 1 != 0) {
+        return false;
+    }
+    let is_right = |d: &Drawing, x: i32| {
+        let xs = || d.pieces.iter().flat_map(|p| &p.corners).map(|c| c.at.x);
+        let ends = xs().min().zip(xs().max());
+        ends.is_some_and(|(a, b)| i64::from(x) * 2 > i64::from(a) + i64::from(b))
+    };
+    pins().any(|(d, p)| match p.stand.mirror {
+        2 => p.stand.angle == 0 && is_right(d, p.stand.at.x),
+        m => m != 0,
+    })
 }
 
 /// The types of parts of a file, and how many could not be read.

@@ -90,6 +90,7 @@ copper in the files say that KiCad's import is wrong:
 - `UP` and `DOWN`: KiCad has them the other way round. On every larger board fewer labels lie on pads
   as we have them, such as 46 instead of 294 on MC4_PLUS_CSHAPE.
 - KiCad 11 drops the drill of pads whose copper differs by layer.
+- Planes can be saved as outlines only (`PLANEFLAGS OUTLINE`). If nothing on a layer is poured, its areas are poured by us and the report says so.
 - Poured copper keeps the distances of the rules to a few thousandths of a millimetre, so the zones are
   right as they come, without a refill. Exceptions are in the files: parts moved after pouring
   (Pulsonix), a rule for a net that came later (Dexter), teardrops, which PADS pours around as if they
@@ -108,6 +109,10 @@ All twelve files at hand open. Against their export as text (nine have one): pad
 4,999 of 5,003 tracks. **Not read:** attributes of parts, and which nets a class has. The report says so and names
 the way round, File > Export. Both are in the tail of the file, in serialised objects.
 
+A file without its export is checked by what `ecad drc` finds unconnected: 2FOC_5 0 (347 vias), LCORE_2, LCORE_4, MAIS_FC and
+Ems4 0, MC2_PLUS 6, Dexter 131, nearly all on the ground area of its back, which has no net in the file. MC4_PLUS_CSHAPE and the
+TMS boards are not routed. This found what the text could not, as all boards with vias of the kind 0x22 have none that matches.
+
 - Head `00 FF`, u16 version 0x2021 to 0x2027. From byte 6 a table of 16 bytes for each list: u32 0, count,
   bytes, 0. The lists follow each other without a gap. List 1 is the table itself. The lists 41, 42, 45, 46 and 48 have
   no count and lie between 40 and 49; the classes (280 bytes each, name at 8) lie before 67.
@@ -116,7 +121,8 @@ the way round, File > Export. Both are in the tail of the file, in serialised ob
 - List 3 is the setup ([1] layers), 4 and 5 pad stacks (0 oval finger, 1 rectangular finger, 2 round, 3 square, 6 and 7
   thermal, 8 anti pad), 8 texts, 10 drawings (upper half of word 10: how many
   texts, the first in word 18, where copper without texts has its net), 11 their pieces, 13 arcs, 14 footprints ([23] bit 0: a via), 17 types
-  (footprints in [14..45], each twice), 22 parts (word 16: cluster), 52 to 55 poured copper, 56 and 57 films, 27, 29, 60, 61, 62 and 64 tracks,
+  (footprints in [14..45], each twice), 22 parts (word 16: cluster), 52 to 55 poured copper, 56 and 57 films, 27, 29, 60, 61, 62 and 64 tracks
+  (60 joints: the byte 32 has the kind in its lowest bits, 1 pin, 2 via; 0x20 can be set too),
   68 clusters, 69 layers (31 records: [0] flags, [2] kind, name at 12, [11] direction, [12] to [15] silk, paste, mask,
   assembly, [16] thickness, [17] copper, [18] epsilon as f32).
 - Rules lie in 26 pages of {start, end, count}; the index of one is (pointer − start − 8) / size, with the sizes 41: 188, 42: 84, 45: 124,
@@ -148,7 +154,8 @@ their content.
   (`last` is the line style, the pin of copper, or the bits of a keepout: 1 parts, 2 tracks and copper, 4 poured, 8
   vias, 16 test points). Rows of a stack: `RF corner angle length offset` has the corner **first**, other than in `.asc`.
 - `.p`: `NAME footprints(with :) I|M family attributes gates signals pinmap flag`. The footprints can be missing.
-- `.c`: as in the text of a schematic. `PIN`, `PINSHORT`, `PINB`, `PINORB` and `PINVRTS` come with PADS and are drawn by us; `PINIEB` is not.
+- `.c`: as in the text of a schematic, but mirrored pins have 2 and 4 in place of 1 and 2 (all 131 files at hand; 1,197 of 1,197 pins
+  then lead to their symbol). `PIN`, `PINSHORT`, `PINB`, `PINORB` and `PINVRTS` come with PADS and are drawn by us; `PINIEB` is not.
 - The files of PADS itself: 24 bytes of head (u16 6, u32 room, u32 count at 8), a directory of 64 bytes for each room (u32,
   offset, length, number, time, name), then the records. Deleted records stay without an entry.
   `.pd9`: name[41], unit, u16 pins, stacks, attributes, labels; then pins 32, stacks 20, rows 24, attributes (`name\x01value\0`), labels 36

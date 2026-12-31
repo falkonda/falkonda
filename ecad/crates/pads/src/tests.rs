@@ -475,6 +475,22 @@ fn a_schematic_finds_its_board() {
 }
 
 #[test]
+fn pins_of_libraries_lead_to_the_symbol() {
+    let ways = |right: &str| {
+        let text = DRAWINGS.replace("T300 0 0 2", right);
+        let (all, odd) = crate::logic::library::drawings(text.as_bytes());
+        assert_eq!(odd, 0);
+        let pins = all["RES"].pins.iter().map(|p| p.stand.turn(ecad_geom::pt(1, 0)));
+        pins.map(|w| (w.x, w.y)).collect::<Vec<_>>()
+    };
+    // Mirrored is a 2 for left and right in the files of PADS, and a 4 for above and below.
+    assert_eq!(ways("T300 0 0 2"), [(1, 0), (-1, 0)]);
+    assert_eq!(ways("T0 300 90 4"), [(1, 0), (0, -1)]);
+    // Some count from 1, as schematics do.
+    assert_eq!(ways("T300 0 0 1"), [(1, 0), (-1, 0)]);
+}
+
+#[test]
 fn a_library_is_made_of_several_files() {
     let files = [
         ("lib/Common.p", KINDS.as_bytes()),
