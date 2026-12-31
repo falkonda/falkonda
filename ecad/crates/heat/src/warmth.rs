@@ -8,6 +8,7 @@ use ecad_copper::memory::{Digest, Key};
 use ecad_copper::solve::{Solver, Web};
 use ecad_geom::Pt;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Temperatures that change by less than this, in degrees, are settled.
 const SETTLED: f64 = 0.3;
@@ -116,9 +117,17 @@ impl Body<'_> {
         let before = before.filter(|b| b.celsius.len() == count);
         before.iter().for_each(|b| _ = key.key(b.key));
         let key = key.done();
-        let make = || self.solve_new(air, parts, links, &watts, &open, before, [settled, good], is_kept, key);
-        if is_kept { (*self.memory.or(key, make)).clone() } else { make() }
+        if let Some(known) = self.memory.get::<Warmth>(key).filter(|_| is_kept) {
+            return (*known).clone();
+        }
+        let (new, solver) = self.solve_new(air, parts, links, &watts, &open, before, [settled, good], is_kept, key);
+        if is_kept {
+            self.memory.keep_with(key, &Arc::new(new.clone()), solver);
+        }
+        new
     }
+
+    /// Gives the solver too, if the memory has it.
 
     fn solve_new(
         &self,
@@ -131,7 +140,7 @@ impl Body<'_> {
         [settled, good]: [f64; 2],
         is_kept: bool,
         key: Key,
-    ) -> Warmth {
+    ) -> (Warmth, Option<Arc<Solver>>) {
         let count = self.len();
         let floors = self.floors.len();
         let all: f64 = watts.iter().sum();
@@ -155,7 +164,8 @@ impl Body<'_> {
             let links = [self.links.as_slice(), &more].concat();
             Solver::new(Web::new(rise.len(), &links, self.ground(air, size, &vec![USUAL; rise.len()], open)))
         };
-        let mut solver = if is_kept { Solver::clone(&self.memory.or(same.done(), first)) } else { first() };
+        let ready = is_kept.then(|| self.memory.or(same.done(), first));
+        let mut solver = ready.as_ref().map_or_else(first, |s| Solver::clone(s));
         // Rounds only have to be as exact as what they start from.
         let mut enough = if before.is_some() { good } else { FIRST.max(good) };
         for _ in 0..ROUNDS {
@@ -169,13 +179,14 @@ impl Body<'_> {
             enough = if change < 10.0 * settled { good } else { (enough * CLOSER).max(good) };
         }
         let own = parts.iter().zip(&rise[count..]);
-        Warmth {
+        let warmth = Warmth {
             parts: own.map(|(s, r)| (s.part, air.celsius + r)).collect(),
             celsius: rise[..count].iter().map(|r| air.celsius + r).collect(),
             floors,
             watts: all,
             key,
-        }
+        };
+        (warmth, ready)
     }
 
     /// How well the air takes heat from each place and part, if they are so much warmer than it. Sizes are
