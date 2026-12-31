@@ -11,7 +11,9 @@
 //! moments, as a circuit of partial elements).
 
 use ecad_sim::Complex;
+use std::collections::HashMap;
 use std::f64::consts::{PI, TAU};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 pub const LIGHT: f64 = 2.997_924_58e8;
 /// Of empty space, in henries and farads per metre.
@@ -89,6 +91,16 @@ enum Piece {
     Round(Vector, Vector, f64),
 }
 
+impl Piece {
+    /// In half cells of the board, of which all but cables are.
+    fn place(&self) -> [i32; 2] {
+        match self {
+            Piece::Flat(at) => *at,
+            Piece::Round(..) => unreachable!("a cable is no cell"),
+        }
+    }
+}
+
 /// A current from one place that holds a charge to the next.
 #[derive(Clone, Copy, Debug)]
 struct Way {
@@ -110,19 +122,39 @@ struct Reach {
     half: [f64; 2],
 }
 
+/// What pieces of a cable do to flat ones without any delay, which is the same at each frequency: by the numbers
+/// of half cells of the flat one, and then by the pieces.
+type Still = Vec<f64>;
+
+/// How much of the field between a piece of a track and the copper comes out of each cell.
+type Around = Arc<[(u32, f64)]>;
+
+/// What is the same for all frequencies, worked out once for each sheet.
+#[derive(Default)]
+pub struct Kept {
+    flat: OnceLock<Vec<f64>>,
+    around: RwLock<HashMap<[u64; 3], Around>>,
+    cables: Mutex<HashMap<[u64; 6], Arc<OnceLock<[Still; 2]>>>>,
+}
+
 const POINTS: [f64; 4] = [-0.430_568_155_797, -0.169_990_521_792, 0.169_990_521_792, 0.430_568_155_797];
 const WEIGHTS: [f64; 4] = [0.173_927_422_569, 0.326_072_577_431, 0.326_072_577_431, 0.173_927_422_569];
 
-/// The integral of 1/r over a rectangle around the origin, for a point somewhere.
-fn over_rectangle(half: [f64; 2], at: Vector) -> f64 {
+/// The integral of 1/r over a rectangle, for a point somewhere, is the sum of this over its corners, with
+/// alternating signs. `x` and `y` lead from the corner to the point, and `z` is how far it is from the plane.
+fn corner(x: f64, y: f64, z: f64) -> f64 {
+    let r = (x * x + y * y + z * z).sqrt();
+    let log = |a: f64, b: f64| if a.abs() < 1e-15 { 0.0 } else { a * (b + r).max(1e-18).ln() };
+    let bent = if z < 1e-12 { 0.0 } else { z * (x * y / (z * r)).atan() };
+    log(x, y) + log(y, x) - bent
+}
+
+/// The integral of 1/r over a rectangle around the origin, for a point of its plane.
+fn over_rectangle(half: [f64; 2], at: [f64; 2]) -> f64 {
     let mut sum = 0.0;
-    let z = at[2].abs();
     for (x, sx) in [(at[0] + half[0], 1.0), (at[0] - half[0], -1.0)] {
         for (y, sy) in [(at[1] + half[1], 1.0), (at[1] - half[1], -1.0)] {
-            let r = (x * x + y * y + z * z).sqrt();
-            let log = |a: f64, b: f64| if a.abs() < 1e-15 { 0.0 } else { a * (b + r).max(1e-18).ln() };
-            let bent = if z < 1e-12 { 0.0 } else { z * (x * y / (z * r)).atan() };
-            sum += sx * sy * (log(x, y) + log(y, x) - bent);
+            sum += sx * sy * corner(x, y, 0.0);
         }
     }
     sum
@@ -151,23 +183,62 @@ fn late(k: f64, r: f64) -> Complex {
 }
 
 impl Reach {
-    fn new(sheet: &Sheet, k: f64) -> Reach {
+    fn new(sheet: &Sheet, k: f64, kept: &Kept) -> Reach {
         let half = sheet.cell.map(|c| c / 2.0);
         let size = sheet.count.map(|c| 2 * c + 1);
         let area = sheet.cell[0] * sheet.cell[1];
         let own = 0.52 * (half[0] + half[1]);
-        let one = |n: usize| {
-            let at = [(n % size[0]) as f64 * half[0], (n / size[0]) as f64 * half[1]];
+        let place = |n: usize| [(n % size[0]) as f64 * half[0], (n / size[0]) as f64 * half[1]];
+        let still = |n: usize| {
+            let at = place(n);
             let mut still = 0.0;
             for (&px, &wx) in POINTS.iter().zip(&WEIGHTS) {
                 for (&py, &wy) in POINTS.iter().zip(&WEIGHTS) {
-                    let p = [at[0] + px * sheet.cell[0], at[1] + py * sheet.cell[1], 0.0];
+                    let p = [at[0] + px * sheet.cell[0], at[1] + py * sheet.cell[1]];
                     still += wx * wy * over_rectangle(half, p);
                 }
             }
-            Complex::from(still / area) + late(k, at[0].hypot(at[1]).max(own))
+            still / area
         };
-        Reach { k, flat: (0..size[0] * size[1]).map(one).collect(), size, corner: sheet.corner, half }
+        let still = kept.flat.get_or_init(|| (0..size[0] * size[1]).map(still).collect());
+        let one = |(n, still): (usize, &f64)| {
+            let at = place(n);
+            Complex::from(*still) + late(k, at[0].hypot(at[1]).max(own))
+        };
+        Reach { k, flat: still.iter().enumerate().map(one).collect(), size, corner: sheet.corner, half }
+    }
+
+    /// The mean of 1/r between round pieces and flat ones, by [`Still`]. `wants` says which numbers of half cells in x
+    /// and y a flat piece may have for its middle, both odd or not.
+    fn still(&self, round: &[Piece], wants: impl Fn(bool, bool) -> bool) -> Still {
+        let [wide, high] = self.size;
+        let mut out = vec![0.0; wide * high * round.len()];
+        let mut corners = vec![0.0; wide * high];
+        let area = 4.0 * self.half[0] * self.half[1];
+        // A corner of a flat piece is half a cell beside its middle in both directions.
+        let is_corner = |x: usize, y: usize| wants(x % 2 == 0, y % 2 == 0);
+        for (n, piece) in round.iter().enumerate() {
+            let Piece::Round(from, to, _) = piece else { continue };
+            corners.fill(0.0);
+            for (&p, &w) in POINTS.iter().zip(&WEIGHTS) {
+                let on = |d: usize| (from[d] + to[d]) / 2.0 + p * (to[d] - from[d]);
+                let (x, y, z) = (on(0) - self.corner[0], on(1) - self.corner[1], on(2).abs());
+                for (j, row) in corners.chunks_exact_mut(wide).enumerate() {
+                    let y = y - j as f64 * self.half[1];
+                    for (i, c) in row.iter_mut().enumerate().filter(|(i, _)| is_corner(*i, j)) {
+                        *c += w * corner(x - i as f64 * self.half[0], y, z);
+                    }
+                }
+            }
+            for j in 1..high - 1 {
+                for i in (1..wide - 1).filter(|i| wants(i % 2 == 1, j % 2 == 1)) {
+                    let at = |i: usize, j: usize| corners[j * wide + i];
+                    let sum = at(i - 1, j - 1) - at(i + 1, j - 1) - at(i - 1, j + 1) + at(i + 1, j + 1);
+                    out[(j * wide + i) * round.len() + n] = sum / area;
+                }
+            }
+        }
+        out
     }
 
     fn middle(&self, p: &Piece) -> Vector {
@@ -176,40 +247,48 @@ impl Reach {
                 let at = |d: usize| self.corner[d] + f64::from(i[d]) * self.half[d];
                 [at(0), at(1), 0.0]
             }
-            Piece::Round(a, b, _) => [0, 1, 2].map(|d| (a[d] + b[d]) / 2.0),
+            Piece::Round(a, b, _) => [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0],
         }
     }
 
-    /// The mean of what one does to the other: a wave from a point, over the distance.
-    fn between(&self, a: &Piece, b: &Piece) -> Complex {
-        let (still, near) = match (a, b) {
-            (Piece::Flat(i), Piece::Flat(j)) => {
-                let [x, y] = [0, 1].map(|d| (i[d] - j[d]).unsigned_abs() as usize);
-                return self.flat[y * self.size[0] + x];
-            }
-            (Piece::Flat(_), Piece::Round(from, to, _)) | (Piece::Round(from, to, _), Piece::Flat(_)) => {
-                let flat = if matches!(a, Piece::Flat(_)) { a } else { b };
-                let at = self.middle(flat);
-                let area = 4.0 * self.half[0] * self.half[1];
-                let one = |(&p, &w): (&f64, &f64)| {
-                    let on = [0, 1, 2].map(|d| (from[d] + to[d]) / 2.0 + p * (to[d] - from[d]));
-                    w * over_rectangle(self.half, minus(on, at)) / area
-                };
-                (POINTS.iter().zip(&WEIGHTS).map(one).sum::<f64>(), 0.5 * (self.half[0] + self.half[1]))
-            }
-            (Piece::Round(from, to, _), Piece::Round(c, d, radius)) => {
-                let long = minus(*d, *c);
-                let length = dot(long, long).sqrt();
-                let one = |(&p, &w): (&f64, &f64)| {
-                    let on = [0, 1, 2].map(|d| (from[d] + to[d]) / 2.0 + p * (to[d] - from[d]));
-                    w * along_line(*c, *d, *radius, on) / length
-                };
-                (POINTS.iter().zip(&WEIGHTS).map(one).sum::<f64>(), 0.3 * length)
-            }
-        };
-        let way = minus(self.middle(a), self.middle(b));
-        Complex::from(still) + late(self.k, dot(way, way).sqrt().max(near))
+    /// The mean of what one flat piece does to another: a wave from a point, over the distance.
+    fn flat(&self, i: [i32; 2], j: [i32; 2]) -> Complex {
+        let far = |d: usize| (i[d] - j[d]).unsigned_abs() as usize;
+        self.flat[far(1) * self.size[0] + far(0)]
     }
+
+    /// What flat pieces and round ones do to each other, by both.
+    fn flat_and_round(&self, flat: &[Piece], round: &[Piece], still: &Still) -> Vec<Complex> {
+        let near = 0.5 * (self.half[0] + self.half[1]);
+        let middles: Vec<Vector> = round.iter().map(|p| self.middle(p)).collect();
+        let mut out = Vec::with_capacity(flat.len() * round.len());
+        for a in flat {
+            let Piece::Flat([x, y]) = *a else { unreachable!("only copper of the board is flat") };
+            let (at, own) = (self.middle(a), (y as usize * self.size[0] + x as usize) * round.len());
+            let still = &still[own..own + round.len()];
+            out.extend(middles.iter().zip(still).map(|(m, s)| Complex::from(*s) + late(self.k, apart(at, *m).max(near))));
+        }
+        out
+    }
+
+    /// The mean of what one round piece does to another.
+    fn round(&self, a: &Piece, b: &Piece) -> Complex {
+        let (Piece::Round(from, to, _), Piece::Round(c, d, radius)) = (a, b) else {
+            unreachable!("only cables are round")
+        };
+        let length = apart(*c, *d);
+        let one = |(&p, &w): (&f64, &f64)| {
+            let on = |d: usize| (from[d] + to[d]) / 2.0 + p * (to[d] - from[d]);
+            w * along_line(*c, *d, *radius, [on(0), on(1), on(2)]) / length
+        };
+        let still = POINTS.iter().zip(&WEIGHTS).map(one).sum::<f64>();
+        Complex::from(still) + late(self.k, apart(self.middle(a), self.middle(b)).max(0.3 * length))
+    }
+}
+
+fn apart(a: Vector, b: Vector) -> f64 {
+    let way = minus(a, b);
+    dot(way, way).sqrt()
 }
 
 /// A square matrix with what it takes to solve it, row by row.
@@ -220,15 +299,42 @@ struct Factors {
 }
 
 /// `to` less the rows of `from`, each `factors` times. The order of the steps is that of one row after another.
+/// With the widest numbers the processor has, which come to the same to the last digit.
 fn less(to: &mut [Complex], factors: &[Complex], from: &[&[Complex]]) {
+    static LEVEL: OnceLock<fearless_simd::Level> = OnceLock::new();
+    let level = *LEVEL.get_or_init(fearless_simd::Level::new);
+    fearless_simd::dispatch!(level, _simd => less_by_four(to, factors, from));
+}
+
+#[inline(always)]
+fn less_by_four(to: &mut [Complex], factors: &[Complex], from: &[&[Complex]]) {
+    // Two values lie side by side as re, im, re, im.
+    type Pair = [f64; 4];
+    let turned = |by: [Pair; 2], a: Pair| -> Pair {
+        let other = [a[1], a[0], a[3], a[2]];
+        std::array::from_fn(|l| by[0][l] * a[l] + by[1][l] * other[l])
+    };
+    let pair = |f: Complex| [[f.re; 4], [-f.im, f.im, -f.im, f.im]];
     let mut each = factors.chunks_exact(4).zip(from.chunks_exact(4));
     for (f, rows) in each.by_ref() {
         let own: [&[Complex]; 4] = std::array::from_fn(|i| &rows[i][..to.len()]);
-        for (i, v) in to.iter_mut().enumerate() {
+        let by: [[Pair; 2]; 4] = std::array::from_fn(|i| pair(f[i]));
+        let even = to.len() / 2 * 2;
+        for i in (0..even).step_by(2) {
+            let mut v: Pair = [to[i].re, to[i].im, to[i + 1].re, to[i + 1].im];
+            for (by, row) in by.iter().zip(own) {
+                let own = turned(*by, [row[i].re, row[i].im, row[i + 1].re, row[i + 1].im]);
+                for l in 0..4 {
+                    v[l] -= own[l];
+                }
+            }
+            to[i] = Complex::new(v[0], v[1]);
+            to[i + 1] = Complex::new(v[2], v[3]);
+        }
+        for i in even..to.len() {
             for (f, row) in f.iter().zip(own) {
-                let a = row[i];
-                v.re -= f.re * a.re - f.im * a.im;
-                v.im -= f.re * a.im + f.im * a.re;
+                to[i].re -= f.re * row[i].re - f.im * row[i].im;
+                to[i].im -= f.re * row[i].im + f.im * row[i].re;
             }
         }
     }
@@ -362,6 +468,7 @@ pub struct Ground<'a> {
     pub hertz: f64,
     sheet: &'a Sheet,
     directions: &'a [Direction],
+    kept: Arc<Kept>,
     reach: Reach,
     /// What holds a charge, by the numbers of the rectangles.
     nodes: Vec<Piece>,
@@ -388,6 +495,10 @@ pub struct Wire {
     ways: Vec<Way>,
     /// The cell that it hangs on.
     cell: usize,
+    /// How charges on the cells of the board and on its own nodes act on each other, by both.
+    on_nodes: Vec<Complex>,
+    /// The voltage along each way of the copper that a current in each of its pieces makes.
+    across: Vec<Complex>,
     /// How much of the current in each of its pieces flows in each way of the copper, with the other sign.
     in_copper: Vec<Complex>,
     /// What waves do to it, with what they do to the copper, by piece and direction.
@@ -405,6 +516,11 @@ pub struct Harness {
 
 impl<'a> Ground<'a> {
     pub fn new(sheet: &'a Sheet, hertz: f64, directions: &'a [Direction]) -> Ground<'a> {
+        Ground::with(sheet, hertz, directions, Arc::default())
+    }
+
+    /// Takes what is the same at each frequency from `kept`, which must be of this sheet alone.
+    pub fn with(sheet: &'a Sheet, hertz: f64, directions: &'a [Direction], kept: Arc<Kept>) -> Ground<'a> {
         let s = sheet;
         let mut nodes = Vec::new();
         let mut cells = vec![None; s.is_copper.len()];
@@ -438,22 +554,38 @@ impl<'a> Ground<'a> {
             }
         }
         let k = TAU * hertz / LIGHT;
-        let reach = Reach::new(s, k);
-        let mut matrix = voltages(&reach, TAU * hertz, (&nodes, &ways), (&nodes, &ways));
+        let reach = Reach::new(s, k, &kept);
+        let flat = |a: &[Piece], b: &[Piece]| -> Vec<Complex> {
+            let [a, b] = [a, b].map(|p| p.iter().map(|p| p.place()).collect::<Vec<_>>());
+            a.iter().flat_map(|a| b.iter().map(|b| reach.flat(*a, *b))).collect()
+        };
+        let mut matrix = {
+            let pieces: Vec<Piece> = ways.iter().map(|w| w.piece).collect();
+            voltages(TAU * hertz, [&flat(&nodes, &nodes), &flat(&pieces, &pieces)], [nodes.len(); 2], [&ways, &ways])
+        };
         // Where a gap leaves only part of the width, the current has to crowd together, with more inductance.
         for (i, (w, open)) in ways.iter().zip(&open).enumerate() {
-            let own = scaled(reach.between(&w.piece, &w.piece), dot(w.along, w.along) * (1.0 / open - 1.0));
+            let own = scaled(reach.flat(w.piece.place(), w.piece.place()), dot(w.along, w.along) * (1.0 / open - 1.0));
             matrix[i * (ways.len() + 1)] += J * Complex::from(TAU * hertz * HENRIES / (4.0 * PI)) * own;
         }
         let factors = Factors::new(ways.len(), matrix);
         let waves = lit(k, &ways, directions);
-        Ground { hertz, sheet, directions, reach, nodes, cells, ways, factors, waves }
+        Ground { hertz, sheet, directions, kept, reach, nodes, cells, ways, factors, waves }
     }
 
     /// The cells whose charges and currents are felt by a piece of track so high over a point, with how much each
     /// counts: together 1 over a wide sheet, and less at its edge and over gaps. The field right over a sheet is that
     /// of the copper just below; further up it is a mean of all that is around, by the law of Biot and Savart.
-    fn around(&self, at: [f64; 2], height: f64) -> Vec<(usize, f64)> {
+    fn around(&self, at: [f64; 2], height: f64) -> Around {
+        let key = [at[0], at[1], height].map(f64::to_bits);
+        if let Some(own) = self.kept.around.read().unwrap().get(&key) {
+            return own.clone();
+        }
+        let own: Around = self.look_around(at, height).into();
+        self.kept.around.write().unwrap().entry(key).or_insert(own).clone()
+    }
+
+    fn look_around(&self, at: [f64; 2], height: f64) -> Vec<(u32, f64)> {
         let s = self.sheet;
         let half = s.cell.map(|c| c / 2.0);
         // How much of all that one sees below is this cell, from between the copper and the track.
@@ -462,7 +594,8 @@ impl<'a> Ground<'a> {
             let (x, y) = (m[0] - at[0], m[1] - at[1]);
             let far = x * x + y * y;
             if far > 25.0 * (half[0] * half[0] + half[1] * half[1]) {
-                return z * 4.0 * half[0] * half[1] / (TAU * (far + z * z).powf(1.5));
+                let r = far + z * z;
+                return z * 4.0 * half[0] * half[1] / (TAU * r * r.sqrt());
             }
             let corner = |x: f64, y: f64| (x * y / (z * (x * x + y * y + z * z).sqrt())).atan();
             let (l, r, b, t) = (x - half[0], x + half[0], y - half[1], y + half[1]);
@@ -470,7 +603,7 @@ impl<'a> Ground<'a> {
         };
         let one = |i: usize| {
             let cell = self.cells[i]?;
-            Some((cell, POINTS.iter().zip(&WEIGHTS).map(|(p, w)| w * seen(i, (0.5 + p) * height)).sum()))
+            Some((cell as u32, POINTS.iter().zip(&WEIGHTS).map(|(p, w)| w * seen(i, (0.5 + p) * height)).sum()))
         };
         (0..self.cells.len()).filter_map(one).collect()
     }
@@ -500,7 +633,8 @@ impl<'a> Ground<'a> {
             // By the field that goes straight out of the copper, and by the one along it, across the track.
             let (electric, magnetic) =
                 (turn * scaled(d.charge, d.height / d.permittivity), turn * scaled(d.current, HENRIES * d.height));
-            for (cell, w) in self.around(middle, d.height) {
+            for &(cell, w) in self.around(middle, d.height).iter() {
+                let cell = cell as usize;
                 // Half of all charges and currents are on each side of the copper.
                 on[cell][0] += scaled(electric, 0.5 * w / FARADS);
                 on[cell][1] += scaled(magnetic, 0.5 * w * along[0]);
@@ -570,9 +704,19 @@ impl<'a> Ground<'a> {
             let piece = Piece::Round(a, b, cable.radius);
             ways.push(Way { ends: [i - 1, i], piece, middle: on((at - 0.5) / count), along: minus(b, a) });
         }
-        nodes.insert(0, self.nodes[cell]);
         let omega = TAU * self.hertz;
-        let across = voltages(&self.reach, omega, (&self.nodes, &self.ways), (&nodes, &ways));
+        let kept = self.still(cable, count, &nodes, &ways);
+        let still = kept.get()?;
+        let pieces = |ways: &[Way]| ways.iter().map(|w| w.piece).collect::<Vec<Piece>>();
+        let on_ways = self.reach.flat_and_round(&pieces(&self.ways), &pieces(&ways), &still[1]);
+        let on_nodes = self.reach.flat_and_round(&self.nodes, &nodes, &still[0]);
+        // The first place of the cable is a cell of the board.
+        let own = self.nodes[cell].place();
+        let first = self.nodes.iter().map(|n| self.reach.flat(n.place(), own));
+        let all = first.zip(on_nodes.chunks_exact(nodes.len())).flat_map(|(f, rest)| std::iter::once(f).chain(rest.iter().copied()));
+        let on_nodes: Vec<Complex> = all.collect();
+        nodes.insert(0, self.nodes[cell]);
+        let across = voltages(omega, [&on_nodes, &on_ways], [self.nodes.len(), nodes.len()], [&self.ways, &ways]);
         let in_copper = self.factors.solve(&across, ways.len());
         let mut waves = lit(omega / LIGHT, &ways, self.directions);
         let (n, dirs) = (ways.len(), self.directions.len());
@@ -581,28 +725,67 @@ impl<'a> Ground<'a> {
                 add(&mut waves[j * dirs..(j + 1) * dirs], -v, &self.waves[i * dirs..(i + 1) * dirs]);
             }
         }
-        Some(Wire { nodes, ways, cell, in_copper, waves })
+        Some(Wire { nodes, ways, cell, on_nodes, across, in_copper, waves })
+    }
+
+    fn still(&self, cable: &Cable, count: f64, nodes: &[Piece], ways: &[Way]) -> Arc<OnceLock<[Still; 2]>> {
+        let key = [cable.from[0], cable.from[1], cable.to[0], cable.to[1], cable.to[2], count].map(f64::to_bits);
+        let own = self.kept.cables.lock().unwrap().entry(key).or_default().clone();
+        own.get_or_init(|| {
+            let pieces: Vec<Piece> = ways.iter().map(|w| w.piece).collect();
+            // Cells have their middle at odd numbers of half cells, and currents between them flow around an even one.
+            [self.reach.still(nodes, |x, y| x && y), self.reach.still(&pieces, |x, y| x != y)]
+        });
+        own
+    }
+
+    /// What a current in each way of one cable makes along each way of another, through the air alone.
+    fn between(&self, a: &Wire, b: &Wire) -> Vec<Complex> {
+        let round = |a: &[Piece], b: &[Piece]| -> Vec<Complex> { a.iter().flat_map(|a| b.iter().map(|b| self.reach.round(a, b))).collect() };
+        let (across, down) = (b.nodes.len(), a.nodes.len());
+        // The first node of each is a cell of the board.
+        let mut on_nodes = b.on_nodes[a.cell * across..(a.cell + 1) * across].to_vec();
+        let rest = round(&a.nodes[1..], &b.nodes[1..]);
+        for (n, rest) in (1..).zip(rest.chunks_exact(across - 1)) {
+            on_nodes.push(a.on_nodes[b.cell * down + n]);
+            on_nodes.extend_from_slice(rest);
+        }
+        let pieces = |w: &Wire| w.ways.iter().map(|w| w.piece).collect::<Vec<Piece>>();
+        let on_ways = round(&pieces(a), &pieces(b));
+        voltages(TAU * self.hertz, [&on_nodes, &on_ways], [down, across], [&a.ways, &b.ways])
     }
 
     /// Some cables together, of which any can be plugged in.
     pub fn harness(&self, wires: Vec<Wire>) -> Harness {
-        let omega = TAU * self.hertz;
         let mut first = vec![0];
         wires.iter().for_each(|w| first.push(first[first.len() - 1] + w.ways.len()));
         let n = first[wires.len()];
         let mut matrix = vec![ZERO; n * n];
         for (i, a) in wires.iter().enumerate() {
-            let back = voltages(&self.reach, omega, (&a.nodes, &a.ways), (&self.nodes, &self.ways));
+            let rows = a.ways.len();
             for (j, b) in wires.iter().enumerate() {
-                let own = voltages(&self.reach, omega, (&a.nodes, &a.ways), (&b.nodes, &b.ways));
-                let columns = b.ways.len();
-                for r in 0..a.ways.len() {
+                let own = self.between(a, b);
+                for (r, own) in own.chunks_exact(b.ways.len()).enumerate() {
                     let to = (first[i] + r) * n + first[j];
-                    let to = &mut matrix[to..to + columns];
-                    to.copy_from_slice(&own[r * columns..(r + 1) * columns]);
-                    let through = &back[r * self.ways.len()..(r + 1) * self.ways.len()];
-                    for (&v, by) in through.iter().zip(b.in_copper.chunks_exact(columns)) {
-                        add(to, -v, by);
+                    add(&mut matrix[to..to + own.len()], Complex::from(1.0), own);
+                }
+                if j < i {
+                    continue;
+                }
+                // By way of the board, which is the same in both directions.
+                let columns = b.ways.len();
+                let through: Vec<&[Complex]> = b.in_copper.chunks_exact(columns).collect();
+                let mut own = vec![ZERO; columns];
+                for r in 0..rows {
+                    let back: Vec<Complex> = a.across.iter().skip(r).step_by(rows).copied().collect();
+                    own.fill(ZERO);
+                    less(&mut own, &back, &through);
+                    for (c, &v) in own.iter().enumerate() {
+                        let (one, other) = (first[i] + r, first[j] + c);
+                        matrix[one * n + other] += v;
+                        if i != j {
+                            matrix[other * n + one] += v;
+                        }
                     }
                 }
             }
@@ -673,21 +856,22 @@ fn lit(k: f64, ways: &[Way], directions: &[Direction]) -> Vec<Complex> {
     ways.iter().flat_map(|w| directions.iter().map(move |d| one(w, d))).collect()
 }
 
-/// The voltage along each way of the first ones that a current in each way of the others makes.
-fn voltages(reach: &Reach, omega: f64, first: (&[Piece], &[Way]), other: (&[Piece], &[Way])) -> Vec<Complex> {
-    let n = other.0.len();
-    let mut acts = Vec::with_capacity(first.0.len() * n);
-    first.0.iter().for_each(|a| acts.extend(other.0.iter().map(|b| reach.between(a, b))));
+/// The voltage along each way of the first ones that a current in each way of the others makes. `acts` tells how the
+/// charges and the currents of all of them act on each other, `nodes` how many there are that hold charges.
+fn voltages(omega: f64, acts: [&[Complex]; 2], nodes: [usize; 2], ways: [&[Way]; 2]) -> Vec<Complex> {
+    let [first, other] = ways;
+    let n = nodes[1];
+    debug_assert_eq!(acts[0].len(), nodes[0] * n);
     let per_charge = J * Complex::from(-1.0 / (omega * 4.0 * PI * FARADS));
     let per_current = J * Complex::from(omega * HENRIES / (4.0 * PI));
-    let mut out = Vec::with_capacity(first.1.len() * other.1.len());
-    for a in first.1 {
-        let [from, to] = a.ends.map(|e| &acts[e * n..(e + 1) * n]);
-        out.extend(other.1.iter().map(|b| {
+    let mut out = Vec::with_capacity(first.len() * other.len());
+    for (a, acts_on) in first.iter().zip(acts[1].chunks_exact(other.len())) {
+        let [from, to] = a.ends.map(|e| &acts[0][e * n..(e + 1) * n]);
+        out.extend(other.iter().zip(acts_on).map(|(b, &by)| {
             let [p, q] = b.ends;
             let charges = per_charge * (to[q] - to[p] - from[q] + from[p]);
             let same = dot(a.along, b.along);
-            if same == 0.0 { charges } else { charges + per_current * scaled(reach.between(&a.piece, &b.piece), same) }
+            if same == 0.0 { charges } else { charges + per_current * scaled(by, same) }
         }));
     }
     out

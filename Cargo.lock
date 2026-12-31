@@ -2393,6 +2393,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-wave",
+ "fearless_simd",
  "rayon",
 ]
 

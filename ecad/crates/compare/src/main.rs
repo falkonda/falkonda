@@ -12,6 +12,8 @@
 //! With `--fetch` and `--whole`, runs designs of other people through the whole program, see
 //! `whole.rs`. `--touch` looks whether a change of one thing changes only that, see `touch.rs`.
 //!
+//! With `--times`, tells how long each command takes, also beside an older version of the program, see `times.rs`.
+//!
 //! With `--page-frames`, compares the frames and title blocks around boards.
 //!
 //! Draws every layer of the given boards twice, once with our own code and once with KiCad's
@@ -34,6 +36,7 @@ mod probe;
 mod rules;
 mod spice;
 mod teardrops;
+mod times;
 mod touch;
 mod whole;
 
@@ -185,7 +188,8 @@ fn whole() -> Option<ExitCode> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut options = whole::Options { only: Vec::new(), at_once: 2, limit: std::time::Duration::from_secs(300) };
     let mut paths = Vec::new();
-    let (mut fetch, mut run, mut touched) = (false, false, false);
+    let (mut fetch, mut run, mut touched, mut timed) = (false, false, false, false);
+    let (mut rounds, mut against) = (3, None);
     let mut args = args.iter();
     while let Some(a) = args.next() {
         let number = |or| args.clone().next().and_then(|n| n.parse().ok()).unwrap_or(or);
@@ -193,6 +197,12 @@ fn whole() -> Option<ExitCode> {
             "--fetch" => fetch = true,
             "--whole" => run = true,
             "--touch" => touched = true,
+            "--times" => timed = true,
+            "--against" => against = Some(PathBuf::from(args.next()?)),
+            "--rounds" => {
+                rounds = number(3).max(1) as usize;
+                args.next();
+            }
             "--only" => options.only = args.next()?.split(',').map(str::to_owned).collect(),
             "--at-once" => {
                 options.at_once = number(2).max(1) as usize;
@@ -209,6 +219,10 @@ fn whole() -> Option<ExitCode> {
         [list, folder] if fetch => whole::fetch(list, folder),
         [list, folder] if touched => touch::run(list, folder),
         [list, folder, out] if run => whole::run(list, folder, out, &options),
+        [out, ref boards @ ..] if timed && !boards.is_empty() => {
+            times::run(out, boards, &times::Options { only: options.only, rounds, limit: options.limit, against })
+        }
+        _ if timed => Err("this needs a folder for what comes out, and boards".into()),
         _ if fetch || run || touched => Err("this needs a list and a folder, and --whole one more for what comes out".into()),
         _ => return None,
     };

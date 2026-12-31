@@ -1,6 +1,6 @@
 //! All fast signals of a board, and how strong the field is that each of them makes 3 m away.
 
-use crate::body::{Cable, Driver, Ground, Push, Sheet, Wire, all_around};
+use crate::body::{Cable, Driver, Ground, Kept, Push, Sheet, Wire, all_around};
 use crate::limits;
 use crate::source::Source;
 use crate::switcher::{self, Switcher};
@@ -14,6 +14,7 @@ use ecad_signal::Place;
 use ecad_sim::Complex;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// How far away it is measured, in metres.
@@ -425,19 +426,23 @@ impl Noise {
         let fine = if up_to > HIGH { Some(sheet(advisor, board, CELLS[1])?) } else { None };
         let done = AtomicUsize::new(0);
         let directions = all_around(12);
-        // What each signal makes at one frequency: the setup, whether there is a ferrite, and the fields.
-        let at_one = |f: usize, ready: &[&[Driver]]| -> Option<Vec<Heard>> {
+        let kept: [Arc<Kept>; 2] = Default::default();
+        // What each signal makes at one frequency: the setup, whether there is a ferrite, and the fields. Only for the
+        // setups that `wants` asks for.
+        let at_one = |f: usize, ready: &[&[Driver]], wants: &dyn Fn(&Setup, bool) -> bool| -> Option<Vec<Heard>> {
             let sheet = if f < low { &coarse } else { fine.as_ref()? };
-            let ground = Ground::new(sheet, hertz[f], &directions);
+            let kept = &kept[usize::from(f >= low)];
+            let ground = Ground::with(sheet, hertz[f], &directions, kept.clone());
             let pushes: Vec<Push> = ready.iter().map(|r| ground.push(r)).collect();
             let far = |sent: Vec<Vec<Complex>>| sent.iter().map(|s| ground.most(s) / AWAY * FLOOR).collect();
             let alone = ground.alone(&pushes);
             let mut out = Vec::new();
-            for long in CABLES.iter().filter(|_| f < low) {
+            let tries: Vec<_> = tries.iter().filter(|t| wants(&t.0, false) || wants(&t.0, true)).collect();
+            for long in CABLES.iter().filter(|_| f < low && !tries.is_empty()) {
                 let wires: Vec<Wire> = plugs.iter().filter_map(|p| ground.wire(&cable(p, *long))).collect();
                 let harness = ground.harness(wires);
-                for (setup, own) in &tries {
-                    for ohms in [0.0, FERRITE] {
+                for (setup, own) in tries.iter().copied() {
+                    for ohms in [0.0, FERRITE].into_iter().filter(|o| wants(setup, *o > 0.0)) {
                         let sent = ground.wired(&harness, own, ohms, &pushes, &alone);
                         out.push((setup.clone(), ohms > 0.0, far(sent)));
                     }
@@ -457,7 +462,7 @@ impl Noise {
                     return None;
                 }
                 let drivers: Vec<&[Driver]> = ready.iter().map(|r| &*r.drivers[f]).collect();
-                Some((f, at_one(f, &drivers)?))
+                Some((f, at_one(f, &drivers, &|_, _| true)?))
             })
             .collect();
         let mut sends: Vec<[Sends; 2]> = vec![Default::default(); ready.len()];
@@ -484,16 +489,29 @@ impl Noise {
         }
         let mut signals: Vec<Loud> = signals.into_values().collect();
         // By what the worst one is made of.
-        signals.par_iter_mut().for_each(|s| {
+        // Those with the same frequency share the work.
+        let mut groups: BTreeMap<usize, Vec<&mut Loud>> = BTreeMap::new();
+        for s in &mut signals {
             let f = hertz.partition_point(|&h| h < s.worst.hertz).min(hertz.len() - 1);
-            let Some(r) = ready.iter().find(|r| r.from == s.from && r.nets == s.nets) else { return };
+            groups.entry(f).or_default().push(s);
+        }
+        groups.into_par_iter().for_each(|(f, mut signals)| {
+            signals.retain(|s| ready.iter().any(|r| r.from == s.from && r.nets == s.nets));
             let none = Complex::from(0.0);
-            let volts: Vec<Driver> = r.drivers[f].iter().map(|d| Driver { current: none, ..*d }).collect();
-            let amps: Vec<Driver> = r.drivers[f].iter().map(|d| Driver { charge: none, ..*d }).collect();
-            let all = at_one(f, &[&volts, &amps]).unwrap_or_default();
-            let own = all.iter().filter(|a| a.0 == s.worst.setup && !a.1);
-            let most = own.fold([0.0f64; 2], |m, a| [m[0].max(a.2[0]), m[1].max(a.2[1])]);
-            s.by = most.map(|m| decibels(m * s.source.part(s.worst.hertz, 1.0)));
+            let mut drivers: Vec<Vec<Driver>> = Vec::with_capacity(2 * signals.len());
+            for s in &signals {
+                let Some(r) = ready.iter().find(|r| r.from == s.from && r.nets == s.nets) else { continue };
+                drivers.push(r.drivers[f].iter().map(|d| Driver { current: none, ..*d }).collect());
+                drivers.push(r.drivers[f].iter().map(|d| Driver { charge: none, ..*d }).collect());
+            }
+            let drivers: Vec<&[Driver]> = drivers.iter().map(Vec::as_slice).collect();
+            let wants = |setup: &Setup, is_calm: bool| !is_calm && signals.iter().any(|s| s.worst.setup == *setup);
+            let all = at_one(f, &drivers, &wants).unwrap_or_default();
+            for (n, s) in signals.iter_mut().enumerate() {
+                let own = all.iter().filter(|a| a.0 == s.worst.setup && !a.1);
+                let most = own.fold([0.0f64; 2], |m, a| [m[0].max(a.2[2 * n]), m[1].max(a.2[2 * n + 1])]);
+                s.by = most.map(|m| decibels(m * s.source.part(s.worst.hertz, 1.0)));
+            }
         });
         signals.sort_by(|a, b| b.worst.over().total_cmp(&a.worst.over()));
 

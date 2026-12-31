@@ -20,6 +20,7 @@ ecad-shape.workspace = true
 ecad-signal.workspace = true
 ecad-sim.workspace = true
 ecad-wave.workspace = true
+fearless_simd = "1"
 rayon.workspace = true
 
 [dev-dependencies]

@@ -25,8 +25,9 @@ const WANTED: &[&str] = &[
     "*.stp", "*.STEP", "*.hex", "*.elf", "*.uf2", "*.mod", "*.cir",
 ];
 
-/// `{b}` is the board, `{s}` the first page of the schematic, `{o}` a folder for what comes out.
-const STEPS: &[(&str, &str)] = &[
+/// `{b}` is the board, `{s}` the first page of the schematic, `{o}` a folder for what comes out, and `{made}` one with what
+/// an earlier step made. `{large}` is the part with the most pads, `{small}` one with two. Only `--times` knows the last three.
+pub const STEPS: &[(&str, &str)] = &[
     ("convert", "convert {s}"),
     ("roundtrip", "roundtrip -v {b} {s}"),
     ("info", "info {b}"),
@@ -75,6 +76,37 @@ const STEPS: &[(&str, &str)] = &[
     ("table", "table {s}"),
     ("buy", "parts buy {s}"),
     ("layers", "layers {s}"),
+    ("ages", "ages {b}"),
+    ("shocks", "shocks {b}"),
+    ("conducted", "conducted {b}"),
+    ("returns", "returns {b}"),
+    ("pairs", "pairs {b}"),
+    ("probes", "probes {b}"),
+    ("backdrill", "backdrill {b}"),
+    ("balance", "balance {b}"),
+    ("swap", "swap {b}"),
+    ("teardrops", "teardrops {b}"),
+    ("widths", "widths {b}"),
+    ("intent", "intent {b}"),
+    ("heights", "heights {b}"),
+    ("shape", "shape {b}"),
+    ("keep-out", "keep-out {b}"),
+    ("measure", "measure {b} -o {o}/measured.kicad_pcb"),
+    ("curve", "curve {b} -o {o}/curved.kicad_pcb"),
+    ("remarks", "remarks {b}"),
+    ("review", "review {b}"),
+    ("pdf3d", "pdf3d {b} {o}/board.pdf"),
+    ("around", "around {s}"),
+    ("tidy", "tidy {s} --try"),
+    ("number", "number {s} --try"),
+    ("variants", "variants {s}"),
+    ("replace", "replace {s} GND GROUND"),
+    ("diff", "diff {b} {made}/filled.kicad_pcb"),
+    ("merge", "merge {b} {made}/filled.kicad_pcb {b} -o {o}/merged.kicad_pcb"),
+    ("move small", "move {b} {small} by 0.3,0 --anyway -o {o}/moved.kicad_pcb"),
+    ("move large", "move {b} {large} by 0.3,0 --anyway -o {o}/moved.kicad_pcb"),
+    ("fanout", "fanout {b} {large} -o {o}/fanout.kicad_pcb"),
+    ("tune", "tune {b} -o {o}/tuned.kicad_pcb"),
     ("repair", "repair {b} --seconds 60 -o {o}/repaired.kicad_pcb"),
 ];
 
@@ -158,22 +190,27 @@ pub struct Options {
     pub limit: Duration,
 }
 
+/// The one that is tried.
+pub fn program() -> Result<PathBuf, Failure> {
+    let program = match std::env::var_os("ECAD") {
+        Some(p) => PathBuf::from(p),
+        None => std::env::current_exe()?.with_file_name("ecad"),
+    };
+    Ok(fs::canonicalize(&program).map_err(|e| format!("{}: {e}", program.display()))?)
+}
+
 /// How a step ended.
-struct Ended {
+pub struct Ended {
     step: &'static str,
-    how: &'static str,
-    seconds: f64,
-    megabytes: u64,
+    pub how: &'static str,
+    pub seconds: f64,
+    pub megabytes: u64,
     words: String,
 }
 
 pub fn run(list: &Path, folder: &Path, out: &Path, options: &Options) -> Result<ExitCode, Failure> {
     let designs = read(list)?;
-    let program = match std::env::var_os("ECAD") {
-        Some(p) => PathBuf::from(p),
-        None => std::env::current_exe()?.with_file_name("ecad"),
-    };
-    let program = fs::canonicalize(&program).map_err(|e| format!("{}: {e}", program.display()))?;
+    let program = program()?;
     fs::create_dir_all(out)?;
     let table = Mutex::new(BTreeMap::new());
     each(&designs, options.at_once, |i, d| {
@@ -229,7 +266,8 @@ fn run_one(d: &Design, from: &Path, out: &Path, program: &Path, options: &Option
         let is_asked = only.is_empty() || only.iter().any(|o| o == step);
         // Pages of old versions become files of today first, whatever else is asked for.
         let is_convert = *step == "convert";
-        if is_convert != (is_convert && is_old) || (!is_asked && !is_convert) || (line.contains("{s}") && !page.exists()) {
+        let needs_more = ["{made}", "{large}", "{small}"].iter().any(|w| line.contains(w));
+        if needs_more || is_convert != (is_convert && is_old) || (!is_asked && !is_convert) || (line.contains("{s}") && !page.exists()) {
             continue;
         }
         let before = [&board, &page].map(|p| fs::read(p).ok());
@@ -296,7 +334,7 @@ fn lost(old: &str, new: String, step: &str) -> Result<Option<String>, Failure> {
     Ok(a.first_difference(&b).map(|(x, y)| format!("was {}, is {}", words(&a, x), words(&b, y)).replace(['\n', '\t'], " ")))
 }
 
-fn watch(step: &'static str, program: &Path, args: &[String], out: &Path, limit: Duration) -> Result<Ended, Failure> {
+pub fn watch(step: &'static str, program: &Path, args: &[String], out: &Path, limit: Duration) -> Result<Ended, Failure> {
     let [text, errors] = ["txt", "err"].map(|e| out.join(format!("{}.{e}", step.replace(' ', "-"))));
     let mut command = Command::new(program);
     command.args(args).current_dir(out).stdin(Stdio::null());
@@ -335,7 +373,7 @@ fn watch(step: &'static str, program: &Path, args: &[String], out: &Path, limit:
 }
 
 /// Without git's own files, and without links, which could lead anywhere.
-fn copy(from: &Path, to: &Path) -> Result<(), Failure> {
+pub fn copy(from: &Path, to: &Path) -> Result<(), Failure> {
     fs::create_dir_all(to)?;
     for e in fs::read_dir(from)?.flatten() {
         let (kind, goal) = (e.file_type()?, to.join(e.file_name()));
