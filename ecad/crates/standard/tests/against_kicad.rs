@@ -179,6 +179,11 @@ fn pads_are_where_kicad_has_them() {
             let is_near = |a: &[f64], b: &[f64], by: f64| {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < by)
             };
+            // KiCad has one hole for all wires of Pulse and Bourns, 1.5 or 1.8 mm, and 1.0 mm for the wires of
+            // 1.0 mm of Abracon.
+            let is_coil = ["_Pulse_", "D21.8mm_P19.10", "L_Radial_D18.0mm", "L_Radial_D21.0mm_P19"]
+                .iter()
+                .any(|part| name.contains(part));
             // KiCad's has 6.38 mm where its name says 6.35.
             let is_chip = library.name.ends_with("_SMD") || library.name == "Fuse";
             let by = if name == "Fuse_Bourns_MF-RHT1300" {
@@ -323,6 +328,7 @@ fn pads_are_where_kicad_has_them() {
                 "Converter_DCDC" => 3.51,
                 "Diode_THT" if name.starts_with("Diode_Bridge") => 0.63,
                 "Diode_THT" if name.starts_with("D_DO-27") => 0.61,
+                "Inductor_THT" if is_coil => 1.21,
                 "Diode_THT" if name.starts_with("D_5KP") => 0.21,
                 "Connector_Samtec_HLE_THT" => 0.151,
                 "Relay_THT" => 0.61,
@@ -380,6 +386,7 @@ fn pads_are_where_kicad_has_them() {
                 "Fuse" => 0.011,
                 // KiCad's hole of 1.2 mm is for a wire of 1.2 to 1.3 mm.
                 "Diode_THT" if name.starts_with("D_DO-27") => 0.301,
+                "Inductor_THT" if is_coil => 0.601,
                 "Diode_THT" if name.starts_with("D_5KP") => 0.101,
                 "Relay_THT" if ["JW", "FTR-F1"].iter().any(|n| name.contains(n)) => 0.201,
                 _ => 1e-6,

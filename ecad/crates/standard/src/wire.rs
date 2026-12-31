@@ -490,7 +490,12 @@ type Coil = (
     &'static [&'static str],
     &'static [&'static str],
 );
-const COILS: [Coil; 11] = [
+const COILS: [Coil; 15] = [
+    // Fastron prints the largest body and the wire: 0.6, 0.7, 0.7 and 0.8 mm.
+    ("14.0", "4.5", "Fastron_LACC", 0.65, 1.0, &["15.24"], &["5.08", "7.62"]),
+    ("16.0", "6.3", "Fastron_VHBCC", 0.75, 1.1, &["20.32", "25.40"], &["5.08", "7.62"]),
+    ("16.0", "7.5", "Fastron_XHBCC", 0.75, 1.1, &["20.32", "25.40"], &["5.08", "7.62"]),
+    ("24.0", "7.5", "Fastron_MESC", 0.85, 1.2, &["27.94"], &["5.08", "7.62"]),
     ("5.3", "2.2", "Vishay_IM-1", 0.55, 0.8, &["7.62", "10.16"], &["2.54"]),
     ("6.6", "2.7", "Vishay_IM-2", 0.55, 0.8, &["10.16"], &["2.54"]),
     ("24.0", "7.1", "Vishay_IM-10-28", 0.77, 1.0, &["30.48"], &["5.08"]),
@@ -507,7 +512,12 @@ const COILS: [Coil; 11] = [
 /// Upright ones: thickness, pitch, maker and series, the thickest wire with this pitch, hole. Vishay 34015
 /// (IHB), Murata KMP_1400C, Fastron 07HCP.
 type Drum = (&'static str, &'static str, &'static str, f64, f64);
-const DRUMS: [Drum; 32] = [
+const DRUMS: [Drum; 36] = [
+    // Fastron 07M; Abracon AISR-01, AIUR-15 and AIRD-02 (without a series in KiCad's name, and with too small a hole).
+    ("10.0", "5.00", "Fastron_07M", 0.7, 1.3),
+    ("10.5", "5.00", "Abacron_AISR-01", 0.75, 1.3),
+    ("18.0", "10.00", "", 1.05, 1.3),
+    ("21.0", "19.00", "", 1.01, 1.3),
     ("16.8", "11.43", "Vishay_IHB-1", 1.15, 1.4),
     ("16.8", "12.07", "Vishay_IHB-1", 0.723, 1.0),
     ("16.8", "12.70", "Vishay_IHB-1", 0.644, 1.0),
@@ -543,7 +553,10 @@ const DRUMS: [Drum; 32] = [
 ];
 
 /// Ring cores that lie: Vishay 34079, Bourns 2300 of 07/09.
-const LYING_RINGS: [Drum; 11] = [
+const LYING_RINGS: [Drum; 13] = [
+    // Bourns 2100: wires of up to 1.07 mm 19.1 mm apart, and of up to 1.35 mm 19.6 mm apart.
+    ("21.8", "19.10", "Bourns_2100", 1.12, 1.5),
+    ("21.8", "19.60", "Bourns_2100", 1.4, 1.8),
     ("16.8", "14.70", "Vishay_TJ3", 0.813, 1.2),
     ("16.8", "14.70", "Vishay_TJ3_BigPads", 0.813, 1.5),
     ("22.4", "19.80", "Vishay_TJ4", 0.813, 1.5),
@@ -589,6 +602,12 @@ pub(crate) fn inductors() -> Vec<(String, String)> {
     }
     for (thick, pitch, series, wire, hole) in DRUMS {
         let name = format!("L_Radial_D{thick}mm_P{pitch}mm_{series}");
+        let name = name.trim_end_matches('_').to_owned();
+        let series = match (series, thick) {
+            ("", "18.0") => "Abracon AIUR-15",
+            ("", _) => "Abracon AIRD-02",
+            _ => series,
+        };
         let about = format!(
             "Inductor with wires, {}, {thick} mm thick, wires {pitch} mm apart",
             series.replace('_', " ")
