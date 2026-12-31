@@ -613,3 +613,75 @@ fn a_change_of_several_pages_is_one_step() {
     assert_eq!(texts(&d), both);
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+/// KiCad 6 keeps values and footprints in the page at the top too, and believes that list more than the symbols.
+#[test]
+fn values_of_kicad_6_count_and_change_in_its_list() {
+    let folder = std::env::temp_dir().join(format!("ecad-schematic-listed-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let sheet = |uuid: &str, name: &str| {
+        format!(
+            "(sheet (at 50 50) (size 20 20) (uuid \"{uuid}\") (property \"Sheet name\" \"{name}\" (id 0) (at 50 50 0))
+              (property \"Sheet file\" \"below.kicad_sch\" (id 1) (at 50 50 0)))"
+        )
+    };
+    let symbol = |uuid: &str, value: &str, footprint: &str| {
+        format!(
+            "(symbol (lib_id \"Device:R\") (at 0 0 0) (unit 1) (in_bom yes) (on_board yes) (uuid {uuid})
+              (property \"Reference\" \"R?\" (id 0) (at 0 0 0)) (property \"Value\" \"{value}\" (id 1) (at 0 0 0))
+              (property \"Footprint\" \"{footprint}\" (id 2) (at 0 0 0)))"
+        )
+    };
+    let listed = |path: &str, reference: &str, value: &str, footprint: &str| {
+        format!(
+            "(path \"{path}\" (reference \"{reference}\") (unit 1) (value \"{value}\") (footprint \"{footprint}\"))\n"
+        )
+    };
+    let library = "(lib_symbols (symbol \"Device:R\" (property \"Reference\" \"R\" (id 0) (at 0 0 0))))";
+    let page = |uuid: &str, more: &str| {
+        format!("(kicad_sch (version 20211123) (generator eeschema) (uuid {uuid}) (paper \"A4\") {library} {more})")
+    };
+    let list = listed("/r1", "R1", "10k", "R:Small")
+        + &listed("/a1/r2", "R2", "1k", "R:Small")
+        + &listed("/a2/r2", "R3", "2k", "R:Large");
+    let top = symbol("r1", "", "") + &sheet("a1", "One") + &sheet("a2", "Two");
+    let top = page("a0", &format!("{top} (symbol_instances {list})"));
+    std::fs::write(folder.join("top.kicad_sch"), top).unwrap();
+    std::fs::write(folder.join("below.kicad_sch"), page("b0", &symbol("r2", "old", "R:Old"))).unwrap();
+
+    let parts = |d: &Design| -> Vec<String> {
+        let all = d.parts.iter().map(|p| {
+            let footprint = d.symbol(p).field("Footprint").unwrap_or_default();
+            format!("{} {} {footprint}", p.reference, p.value)
+        });
+        let mut all: Vec<String> = all.collect();
+        all.sort();
+        all
+    };
+    let mut d = Design::load(&folder.join("top.kicad_sch")).unwrap();
+    let before = ["R1 10k R:Small", "R2 1k R:Small", "R3 2k R:Large"];
+    assert_eq!(parts(&d), before);
+    let start: Vec<String> = d.pages.iter().map(|(_, p)| text(p)).collect();
+
+    // What does not change a value leaves the list alone.
+    d.edit_all("Draw", |all| all.page(1).add_wire(&[pt(0, 0), pt(MIL, 0)], false).map(drop)).unwrap();
+    assert_eq!((parts(&d), text(&d.pages[0].1)), (before.map(str::to_owned).to_vec(), start[0].clone()));
+    d.undo();
+
+    let (one, below) = (d.pages[0].1.symbols[0].node, d.pages[1].1.symbols[0].node);
+    d.edit_all("Values", |all| {
+        all.page(0).set_field(one, "Value", "22k")?;
+        all.page(1).set_field(below, "Footprint", "R:New")
+    })
+    .unwrap();
+    let after = ["R1 22k R:Small", "R2 1k R:New", "R3 2k R:New"];
+    assert_eq!(parts(&d), after);
+    for (path, page) in &d.pages {
+        std::fs::write(path, text(page)).unwrap();
+    }
+    assert_eq!(parts(&Design::load(&folder.join("top.kicad_sch")).unwrap()), after);
+    d.undo();
+    assert_eq!(parts(&d), before);
+    assert_eq!(d.pages.iter().map(|(_, p)| text(p)).collect::<Vec<_>>(), start);
+    std::fs::remove_dir_all(folder).unwrap();
+}

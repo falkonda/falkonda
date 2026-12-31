@@ -973,6 +973,11 @@ impl Arm {
         self.moment(self.parts.changed().max(self.begun.0))
     }
 
+    /// How often the program has erased places of its flash.
+    pub fn worn(&self) -> &crate::Worn {
+        &self.program.worn
+    }
+
     pub fn hz(&self) -> f64 {
         self.hz
     }

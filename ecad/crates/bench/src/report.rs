@@ -1,12 +1,13 @@
 //! Everything that a board on the bench tells, in one go and in the form in which it is shown.
 
 use crate::copper::Losses;
+use crate::ages::Ages;
 use crate::life::Life;
 use crate::lost::Lost;
 use crate::state::State;
 use crate::spread::Spreads;
 use crate::strain::{Choice, Strain};
-use crate::{Bench, Copper, Grade, Noise, Note, Settings, Story, Work};
+use crate::{Bench, Copper, Grade, Memory, Noise, Note, Settings, Story, Work};
 use ecad_board::{Board, Layer, NetId};
 use ecad_heat::{Body, Map, Warmth};
 use ecad_intent::Intent;
@@ -14,6 +15,7 @@ use ecad_roles::{Drawn, Pins, Roles};
 use ecad_rules::{NoShapes, Rules};
 use ecad_schematic::Design;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// A supply that carries less than this, in amperes, is not in use.
 const USED: f64 = 1e-5;
@@ -76,18 +78,32 @@ impl Bench<'_> {
             return Err("no supply was found on this board, so there is nothing to power up".into());
         }
         let mut copper: Copper = self.copper();
-        let (mut normal, _) = self.run_in_copper(&mut copper, Work::Normal)?;
-        let (most, losses, warmth) = self.run_warm(&mut copper, body, Work::Most)?;
-        let lost = self.lost(&copper, &most, &losses);
-        self.warm(body, &mut normal, None);
-        let mut charging = self.charging()?;
-        if let Some(state) = &mut charging {
-            self.warm(body, state, None);
-        }
-        let extremes = self.extremes()?;
-        let spreads = self.spreads(&normal, MOVED)?;
-        let story = self.story(&normal, &most);
-        let noise = self.noise(&most);
+        let (normal, _) = self.run_in_copper(&mut copper, Work::Normal)?;
+        let normal = &normal;
+        // What doesn't need each other is done at the same time.
+        let at_most = || {
+            let (most, losses, warmth) = self.run_warm(&mut copper, body, Work::Most)?;
+            let (lost, (story, noise)) = rayon::join(
+                || self.lost(&copper, &most, &losses),
+                || rayon::join(|| self.story(normal, &most), || self.noise(&most)),
+            );
+            Ok((most, losses, warmth, lost, story, noise))
+        };
+        let warmed = |mut state: State| {
+            self.warm(body, &mut state, None);
+            state
+        };
+        let charging = || Ok(self.charging(normal)?.map(warmed));
+        let others = || {
+            let (spreads, extremes) = rayon::join(|| self.spreads(normal, MOVED), || self.extremes(normal));
+            Ok((spreads?, extremes?))
+        };
+        let (at_most, (others, (charging, normal))) = rayon::join(at_most, || {
+            rayon::join(others, || rayon::join(charging, || warmed(normal.clone())))
+        });
+        let (most, losses, warmth, lost, story, noise) = at_most.map_err(|e: String| e)?;
+        let (spreads, extremes) = others.map_err(|e: String| e)?;
+        let charging = charging.map_err(|e: String| e)?;
         Ok(Runs { normal, most, charging, extremes, spreads, losses, lost, warmth, story, noise })
     }
 
@@ -214,6 +230,8 @@ pub struct Report {
     /// How warm the front and the back get, both on one scale from the air to the warmest place.
     pub maps: [Map; 2],
     pub scale: (f64, f64),
+    /// The case, if the board is in one.
+    pub around: Option<ecad_heat::Around>,
     /// Watts that warm the board.
     pub watts: f64,
     /// From being plugged in on, if that can be told.
@@ -223,6 +241,8 @@ pub struct Report {
     pub lost: Vec<Lost>,
     /// How long parts last that age by themselves, the shortest first.
     pub lives: Vec<Life>,
+    /// The same for all that wears out or gets empty.
+    pub ages: Ages,
     /// Parts whose model is a guess, and those that have none.
     pub guessed: Vec<u32>,
     /// Chips and other parts with figures that are usual for their family, which nobody has compared
@@ -258,16 +278,34 @@ pub fn all_pins(board: &Board, design: Option<&Design>) -> Pins {
 impl Report {
     /// Powers a board up. `design` is its schematic, if there is one.
     pub fn of(board: Board, design: Option<&Design>, know: &Settings) -> Result<Report, String> {
+        Report::again(board, design, know, &Arc::default())
+    }
+
+    /// The same after something was changed. Only what the change touches is worked out anew, all else comes
+    /// from the memory that the last ones filled. What comes out is the same as without one, to the last
+    /// digit.
+    pub fn again(board: Board, design: Option<&Design>, know: &Settings, memory: &Arc<Memory>) -> Result<Report, String> {
+        memory.next();
         let board = filled(board)?;
-        let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
-        let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
-        let bench = Bench::new(&board, &roles, &intent, know);
-        let body = Body::new(&board).ok_or("this board has no outline yet")?;
+        let (body, (roles, intent)) = rayon::join(
+            || Body::with(&board, memory.clone()),
+            || {
+                let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
+                let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
+                (roles, intent)
+            },
+        );
+        let body = body.ok_or("this board has no outline yet")?;
+        let bench = Bench::new(&board, &roles, &intent, know).with_memory(memory.clone());
+        let body = bench.in_case(body);
         let runs = bench.run_all(&body)?;
         let sides = [Layer::F_CU, Layer::B_CU].map(|l| runs.warmth.warmest(&body, l));
         let warmest = sides.iter().flatten().map(|s| s.1).fold(know.around + 1.0, f64::max);
         let scale = (know.around, warmest);
         let mut notes = bench.all_notes(&runs, &body);
+        let lives = bench.lives(&runs);
+        let ages = bench.ages(&runs, &lives);
+        notes.extend(bench.age_notes(&ages));
         notes.sort_by_key(|n| !n.is_bad);
         let of = |grade: Grade| -> Vec<u32> {
             let parts = 0..bench.parts.len() as u32;
@@ -281,11 +319,13 @@ impl Report {
             notes,
             strains: bench.strains(&runs.states()),
             choices: bench.choices(&runs.states()),
-            lives: bench.lives(&runs),
+            lives,
+            ages,
             spreads: runs.spreads,
             maps: runs.warmth.maps(&body, scale.0, scale.1),
             scale,
             watts: runs.warmth.watts,
+            around: runs.warmth.around.clone(),
             story: runs.story.ok(),
             noise: runs.noise,
             lost: runs.lost,

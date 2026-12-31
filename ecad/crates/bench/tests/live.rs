@@ -360,6 +360,16 @@ fn a_processor_runs_its_program() {
     close(high, 100.0 * 64.0 / 16e6, 1e-5);
 }
 
+/// The footprint of a switch at a cable is that of a plug. The processor sees it all the same.
+#[test]
+fn a_switch_at_a_cable_is_seen() {
+    let free = |more: &[String]| arduino(more).live.pins().len();
+    let far = two("Connector_JST:JST_XH", "SW3", "End", "/SDA", "GND");
+    assert_eq!(free(&[far]), free(&[]) + 1);
+    let plug = two("Connector_JST:JST_XH", "J3", "End", "/SDA", "GND");
+    assert_eq!(free(&[plug]), free(&[]));
+}
+
 #[test]
 fn a_processor_sees_buttons_and_lights_lamps() {
     let mut t = arduino(&[]);
@@ -1070,5 +1080,39 @@ fn boards_with_an_stm32f4_run_their_program() {
         let own = lights.iter().find(|l| l.part == part).unwrap();
         let bright = if name.starts_with('N') { 1.4 } else { 0.75 };
         close(own.amps, 0.5 * bright / 535.0, 0.15);
+    }
+}
+
+/// A pulse for each trigger, 1.0 R C of the one with a single gate and 0.45 R C of the old one.
+#[test]
+fn a_pulse_lasts_as_its_capacitor_takes() {
+    let clock = [
+        plug("5V"),
+        chip("U1", "TLC555", "Package_SO:SOIC-8", &["GND", "/T", "/B", "+5V", "/CV", "/T", "/D", "+5V"]),
+        resistor("R1", "10k", "+5V", "/D"),
+        resistor("R2", "47k", "/D", "/T"),
+        capacitor("C1", "100nF NP0", "/T"),
+        capacitor("C2", "10nF", "/CV"),
+        capacitor("C3", "100nF", "+5V"),
+        resistor("R3", "10k", "+5V", "/RC"),
+    ];
+    let small = ["GND", "/B", "+5V", "GND", "/Q", "GND", "/RC", "+5V"];
+    let old = [
+        "GND", "/B", "+5V", "/N", "", "", "", "GND", "GND", "GND", "GND", "", "/Q", "GND", "/RC", "+5V",
+    ];
+    let both = [
+        chip("U2", "SN74LVC1G123DCT", "Package_SO:SSOP-8_2.95x2.8mm_P0.65mm", &small),
+        chip("U2", "74HC123", "Package_SO:SOIC-16", &old),
+    ];
+    for (own, times) in both.into_iter().zip([1.0, 0.45]) {
+        let mut parts = clock.to_vec();
+        parts.push(own);
+        parts.push(capacitor("C4", "100nF NP0", "/RC"));
+        let mut t = Table::new(&parts);
+        t.run(0.05);
+        let [up, down] = t.edges("/Q", 2.5, 0.05);
+        let long = down.iter().find(|d| **d > up[0]).unwrap() - up[0];
+        close(long, times * 1e-3, 0.03);
+        close(period(&up), std::f64::consts::LN_2 * 104e3 * 100e-9, 0.01);
     }
 }

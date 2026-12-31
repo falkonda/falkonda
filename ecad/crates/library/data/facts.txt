@@ -7,6 +7,9 @@
 # points of one figure stand behind each other with `;`.
 NCP1597A|NCP1597AMNTWG sheet=onsemi_NCP1597A/D,_August_2019 way=buck vin=4~-~5.5#4 vfb=0.788~0.8~0.812#4 iout=-~-~2#1 ilim=2.7~3.9~4.3#4 iq=-~1.7e-3~2e-3#4 ioff=-~1.8e-6~3e-6#4 en_up=-~-~1.4#4 en_down=0.4~-~-#4 uvlo_up=3.2~3.5~3.8#4 uvlo_down=3.165#4 fsw=8.7e5~1e6~1.13e6#4 ron_high=-~0.14~0.2#4 ron_low=-~0.09~0.125#4 start=1e-3#4 duty_max=0.85#4
 NCP1117 sheet=onsemi_NCP1117/D,_August_2021 way=linear vin=-~-~20#2 vfb=1.238~1.25~1.262#3 drop=-~0.95~1.1@0.1;-~1.01~1.15@0.5;-~1.07~1.2@0.8#3 iout=-~-~1#1 ilim=1~1.5~2.2#3 iq=-~6e-3~1e-2#4
+NCP161 sheet=onsemi_NCP161/D,_Rev._20,_May_2024 way=linear vin=1.9~-~5.5#4 drop=-~0.365~0.48@0.45#4 iout=-~-~0.45#1 ilim=0.45~0.7~-#4 iq=-~1.8e-5~2.3e-5#4 ioff=-~1e-8~1e-6#4 en_up=1.2~-~-#4 en_down=-~-~0.4#4 start=-~1.2e-4~-#4
+NCP115 sheet=onsemi_NCP115/D,_Rev._6,_June_2024 way=linear vin=1.7~-~5.5#3 drop=-~0.445~0.58@0.3#3 iout=-~-~0.3#1 ilim=0.3~0.6~-#3 iq=-~5e-5~9.5e-5#3 ioff=-~1e-8~1e-6#3 en_up=0.9~-~-#3 en_down=-~-~0.4#3
+NCP718 sheet=onsemi_NCP718/D,_Rev._11,_September_2023 way=linear vin=2.5~-~24#3 vfb=-~1.2~-#3 drop=-~0.48~-@0.3#3 iout=-~-~0.3#1 ilim=0.3~-~0.8#3 iq=-~4e-6~8e-6#3 ioff=-~1e-7~1e-6#3 en_up=1.2~-~-#3 en_down=-~-~0.4#3
 
 # Written by the examples facts and facts_again of ecad-datasheet, read twice; don't change by hand:
 74CBTLV16210|74CBTLV3384|74CBTLV3251 sheet=Renesas way=mux vih=1.7~-~-#2 vil=-~-~0.8#2 vin=2.3~-~3.6#2

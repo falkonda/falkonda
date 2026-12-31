@@ -104,6 +104,9 @@ fn copper_without_a_pad_is_an_island() {
     let found = findings(&(zone + &pad(5.0, SMD)), Kind::IsolatedCopper);
     assert_eq!(found.iter().map(|f| f.at.x).collect::<Vec<_>>(), [20_000_000]);
     assert_eq!(found[0].items[0].name, "Zone [A] on F.Cu, priority 0");
+    // Copper that has no net at all is joined to nothing either.
+    let bare = format!(r#"(zone (layer "F.Cu") (fill yes) {outline} {})"#, fill(0));
+    assert_eq!(findings(&bare, Kind::IsolatedCopper).len(), 1);
 }
 
 #[test]

@@ -204,6 +204,7 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
             if wire { e = e.kid(main("d", None)); if tube { e = e.kid(num("t")); } } else { e = e.kid(slot(v, w, d, Slot::Shapes, if filled(d) == Filled::Skin { "Lines" } else { "Shape" })); }
             e = e.kid(slot(v, w, d, Slot::Way, "Path"));
             if !wire { let on = x.put; e = e.kid(switch(t, "Put it at the start of the path", on, set(move |d| if let Does::Sweep(x) = d { x.put = !on; })).margin(8.0, 0.0, 0.0, 0.0)); }
+            if x.edges.is_empty() && w.winds(x.along) { let on = x.axial; e = e.kid(switch(t, "In the plane of the axis", on, set(move |d| if let Does::Sweep(x) = d { x.axial = !on; })).margin(8.0, 0.0, 0.0, 0.0)); }
             e = e.maybe(result(v, w, &x.result));
         }
         Does::Curve(c) => e = curve(v, w, s, c),

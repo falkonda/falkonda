@@ -4,6 +4,7 @@ use crate::app::{App, Command};
 use crate::camera::Pose;
 use crate::document::{Document, Goal, Target};
 use crate::link::across;
+use ecad_schematic::Design;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -191,6 +192,14 @@ impl App {
     /// The document that is shown, then the other half.
     pub(crate) fn halves(&self) -> impl Iterator<Item = &Document> {
         self.doc.iter().chain(self.other.iter().map(|o| &o.doc))
+    }
+
+    /// The schematic, for what a board doesn't say of its pins: the open one, else the one that lies beside
+    /// the board, which may be of KiCad 5 or older.
+    pub(crate) fn drawing(&self) -> Option<Design> {
+        let open = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let beside = |d: &Document| ecad_bench::drawn_beside(&d.board, &d.path);
+        open.or_else(|| self.doc.as_ref().and_then(beside))
     }
 
     /// Goes from the board to the schematic or back, and selects the same there.

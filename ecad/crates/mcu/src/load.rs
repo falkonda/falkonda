@@ -1,6 +1,6 @@
 //! Reads a program as the usual tools write it: Intel HEX, ELF, or plain bytes.
 
-use crate::esp::image::{RISC, place_of_files};
+use crate::esp::image::{RISC, XTENSA, place_of_files};
 use std::fmt;
 use std::path::Path;
 
@@ -8,7 +8,7 @@ use std::path::Path;
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Firmware {
     pub pieces: Vec<(u32, Vec<u8>)>,
-    /// The processor that an ELF file names: 83 is an AVR, 40 an ARM, 243 a RISC-V.
+    /// The processor that an ELF file names: 83 is an AVR, 40 an ARM, 94 an Xtensa, 243 a RISC-V.
     pub machine: Option<u16>,
     /// Only bytes, so nothing tells whether it is a program at all.
     pub is_plain: bool,
@@ -102,7 +102,7 @@ pub fn read(bytes: &[u8]) -> Result<Firmware, Trouble> {
 pub fn open(path: &Path) -> Result<Firmware, Trouble> {
     let bytes = std::fs::read(path).map_err(|_| Trouble("This file can't be read.".to_owned()))?;
     let mut out = read(&bytes)?;
-    let is_for_flash = out.machine == Some(RISC) || out.is_plain && bytes[0] == 0xE9;
+    let is_for_flash = matches!(out.machine, Some(RISC | XTENSA)) || out.is_plain && bytes[0] == 0xE9;
     // A file with a table of what is where has everything already.
     let is_whole = out.is_plain && bytes.get(0x8000..0x8002) == Some(&[0xAA, 0x50]);
     if is_for_flash && !is_whole {
@@ -229,7 +229,7 @@ fn elf(bytes: &[u8]) -> Result<Firmware, Trouble> {
     }
     let parts = || -> Option<Firmware> {
         let mut out = Firmware { machine: short(18), entry: long(24)?, ..Firmware::default() };
-        if out.machine == Some(RISC) {
+        if matches!(out.machine, Some(RISC | XTENSA)) {
             // Its larger pieces have holes that lie over others, so only its sections tell what is there.
             let (table, size, count) =
                 (long(32)? as usize, short(46)? as usize, short(48)? as usize);

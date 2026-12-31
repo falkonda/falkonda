@@ -7,7 +7,7 @@ use ecad_wave::{Beside, Complex, Line, Network, Port};
 
 /// Tracks 0.12 mm wide, 0.1 mm over a plane.
 fn section(tracks: &[f64], is_covered: bool) -> Section {
-    let sheet = |height| Sheet { permittivity: 4.2, loss: 0.015, height };
+    let sheet = |height| Sheet::new(4.2, 0.015, height);
     let above = if is_covered { vec![sheet(0.018), sheet(0.2)] } else { Vec::new() };
     let strips = tracks.iter().map(|&left| Strip { left, right: left + 0.12, is_ground: false }).collect();
     Section { below: vec![sheet(0.1)], above, is_covered, coat: None, copper: 0.018, strips }

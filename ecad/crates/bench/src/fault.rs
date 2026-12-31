@@ -200,7 +200,7 @@ impl Bench<'_> {
 
     /// The board at rest while some of its inputs, by their elements, have no power.
     pub(crate) fn run_without(&self, unplugged: &[usize]) -> Result<State, String> {
-        self.run_changed(Work::Normal, &|i| unplugged.contains(&i).then_some(NOTHING))
+        self.run_changed(Work::Normal, &|i| unplugged.contains(&i).then_some(NOTHING), None)
     }
 
     /// What could be the cause, the parts that power goes through first.

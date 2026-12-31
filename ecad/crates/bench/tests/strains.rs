@@ -17,7 +17,8 @@ fn found(board: &Board) -> Found {
     let intent = Intent::of(board, &roles, &Rules::load(board, &NoShapes));
     let bench = Bench::new(board, &roles, &intent, &Settings::default());
     let mut states = vec![bench.run(Work::Normal).unwrap(), bench.run(Work::Most).unwrap()];
-    states.extend(bench.extremes().unwrap());
+    let more = bench.extremes(&states[0]).unwrap();
+    states.extend(more);
     let states: Vec<_> = states.iter().collect();
     let strains = bench.strains(&states);
     let notes = bench.strain_notes(&strains).into_iter().map(|n| n.text).collect();

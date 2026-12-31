@@ -1,6 +1,8 @@
 //! What a board is made of, from the front to the back.
 
 use crate::field::{Coat, Section, Sheet, Strip};
+use crate::loss::{RESISTIVITY, Surface};
+use crate::material::{FOILS, Foil, Made, between_foils};
 use ecad_board::{Board, Layer};
 use ecad_geom::{Nm, parse_mm};
 use ecad_sexpr::NodeId;
@@ -12,7 +14,7 @@ const MASK: Coat = Coat { permittivity: 3.5, loss: 0.025, height: 0.02 };
 const OUTER: f64 = 0.2;
 const PERMITTIVITY: f64 = 4.4;
 const LOSS: f64 = 0.02;
-const AIR: Sheet = Sheet { permittivity: 1.0, loss: 0.0, height: 0.0 };
+const AIR: Sheet = Sheet::new(1.0, 0.0, 0.0);
 /// Stands for no plane at all. The field does not reach that far.
 const FAR: f64 = 10.0;
 
@@ -37,6 +39,8 @@ pub struct Stack {
     /// Solder mask on the front and on the back.
     pub masks: [Option<Coat>; 2],
     pub known: Known,
+    /// The copper foil, if the names of the materials tell it.
+    pub foil: Option<&'static Foil>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -61,7 +65,7 @@ impl Insulation {
     /// The material nearest to the copper before it, or after it.
     fn touching(&self, after: bool) -> Sheet {
         let sheet = if after { self.sheets.last() } else { self.sheets.first() };
-        sheet.copied().unwrap_or(Sheet { permittivity: PERMITTIVITY, loss: LOSS, height: 0.0 })
+        sheet.copied().unwrap_or(Sheet::new(PERMITTIVITY, LOSS, 0.0))
     }
 }
 
@@ -105,7 +109,7 @@ impl Stack {
             let is_outer = i == 0 || i + 1 == count;
             let height = if is_outer { outer } else { inner };
             Insulation {
-                sheets: vec![Sheet { permittivity: PERMITTIVITY, loss: LOSS, height }],
+                sheets: vec![Sheet::new(PERMITTIVITY, LOSS, height)],
                 flows: count >= 3 && i % 2 == 0,
             }
         });
@@ -114,6 +118,7 @@ impl Stack {
             between: between.collect(),
             masks: [Some(MASK); 2],
             known: Known::Assumed,
+            foil: None,
         }
     }
 
@@ -126,6 +131,7 @@ impl Stack {
             between: Vec::new(),
             masks: [None; 2],
             known: Known::Described,
+            foil: None,
         };
         let mut open = Insulation::default();
         for n in doc.find_all(list, "layer") {
@@ -161,6 +167,15 @@ impl Stack {
                 _ => {}
             }
         }
+        let made = || stack.between.iter().flat_map(|b| &b.sheets).map(|s| s.made);
+        stack.foil = made().find_map(|m| m.foil).or_else(|| made().find_map(|m| m.laminate).map(|l| l.foil));
+        let roughness = stack.surface().roughness;
+        for gap in &mut stack.between {
+            let by = between_foils(gap.height(), roughness);
+            for s in gap.sheets.iter_mut().filter(|s| s.made.is_bare(s.permittivity)) {
+                s.permittivity *= by;
+            }
+        }
         let same = stack.copper.iter().map(|c| c.layer).eq(copper.iter().copied());
         if !same || stack.between.iter().any(|b| b.height() <= 0.0) {
             return None;
@@ -175,6 +190,11 @@ impl Stack {
             stack.known = Known::Untouched;
         }
         Some(stack)
+    }
+
+    /// How rough and how good the copper is. Foil for usual boards where nothing is known.
+    pub fn surface(&self) -> Surface {
+        Surface { resistivity: RESISTIVITY, roughness: self.foil.unwrap_or(&FOILS[0]).roughness }
     }
 
     /// The place of a layer, counted from the front.
@@ -232,7 +252,7 @@ impl Stack {
         // Up to the surface, and the mask on it.
         out.extend(
             self.masks[usize::from(!backwards)]
-                .map(|m| Sheet { permittivity: m.permittivity, loss: m.loss, height: m.height }),
+                .map(|m| Sheet::new(m.permittivity, m.loss, m.height)),
         );
         out
     }
@@ -302,28 +322,32 @@ impl Stack {
 /// The materials of one entry, which can have several on top of each other.
 fn sheets(board: &Board, n: NodeId) -> Vec<Sheet> {
     let doc = &board.doc;
-    let new = Sheet { permittivity: 0.0, loss: LOSS, height: 0.0 };
-    let mut out = vec![new];
+    let new = (Sheet::new(0.0, LOSS, 0.0), String::new(), None);
+    let mut out = vec![new.clone()];
     for a in doc.args(n).skip(1) {
         let last = out.last_mut().expect("starts with one");
         match doc.head(a) {
-            None if doc.raw(a) == "addsublayer" => out.push(new),
-            Some(head @ ("thickness" | "epsilon_r" | "loss_tangent")) => {
+            None if doc.raw(a) == "addsublayer" => out.push(new.clone()),
+            Some(head @ ("thickness" | "epsilon_r" | "loss_tangent" | "material" | "spec_frequency")) => {
                 let Some(value) = doc.arg(a, 0).map(|v| doc.text(v)) else { continue };
                 match head {
-                    "thickness" => last.height = parse_mm(&value).unwrap_or(0) as f64 * 1e-6,
-                    "epsilon_r" => last.permittivity = value.parse().unwrap_or(0.0),
-                    _ => last.loss = value.parse().unwrap_or(LOSS),
+                    "material" => last.1 = value.into(),
+                    "spec_frequency" => last.2 = value.parse().ok(),
+                    "thickness" => last.0.height = parse_mm(&value).unwrap_or(0) as f64 * 1e-6,
+                    "epsilon_r" => last.0.permittivity = value.parse().unwrap_or(0.0),
+                    _ => last.0.loss = value.parse().unwrap_or(LOSS),
                 }
             }
             _ => {}
         }
     }
-    out.retain(|s| s.height > 0.0);
-    for s in &mut out {
+    out.retain(|s| s.0.height > 0.0);
+    let known = |(mut s, name, hertz): (Sheet, String, Option<f64>)| {
         if s.permittivity < 1.0 {
             s.permittivity = PERMITTIVITY;
         }
-    }
-    out
+        s.made = Made::of(&name, s.permittivity, s.loss, hertz);
+        s
+    };
+    out.into_iter().map(known).collect()
 }

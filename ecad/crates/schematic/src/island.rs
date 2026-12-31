@@ -378,6 +378,8 @@ impl Node<'_> {
             (Item::Pin { part, .. }, Item::Pin { part: p, .. }) => part != p,
             (Item::Pin { .. }, Item::BusEntry(_)) => false,
             (Item::Pin { .. }, _) => !other_bus,
+            // A dot where nothing else is connects nothing.
+            (Item::Line(_), Item::Junction(_)) => false,
             (Item::Line(l), _) if !is_bus(l) => !other_bus,
             (Item::Line(_), Item::Pin { .. }) => false,
             (Item::Line(_), _) => !other_wire,

@@ -1,6 +1,7 @@
 //! The part that leads a bus of two wires (I2C). It works bit by bit on the pins: what is on the bus holds
 //! the wires itself, and how fast they rise is the matter of their resistors.
 
+use super::super::model::Model;
 use super::{Parts, base, due, source};
 use std::collections::VecDeque;
 
@@ -78,6 +79,9 @@ const START: u32 = 6;
 
 impl Parts {
     fn wires_step(&self, n: usize) -> f64 {
+        if self.model() == Model::First {
+            return super::HZ as f64 / self.first_bus();
+        }
         let from = self.has(base::CLOCKS + WAYS[n].clock, 20);
         let from = if from { self.speeds().own } else { self.speeds().quartz };
         let clock = self.get(base::CLOCKS + WAYS[n].clock);
@@ -88,17 +92,31 @@ impl Parts {
 
     /// Ticks of what a register says, in cycles of its clock.
     fn wires_time(&self, n: usize, k: u32, more: u32) -> u64 {
-        let cycles = (self.get(WAYS[n].at + k) & 0x1FF) + more;
+        let most = if self.model() == Model::First { 0x3FFF } else { 0x1FF };
+        let cycles = (self.get(WAYS[n].at + k) & most) + more;
         (f64::from(cycles) * self.wires_step(n)).max(1.0) as u64
     }
 
     fn command(&self, n: usize) -> u32 {
-        self.get(WAYS[n].at + 0x58 + self.wires[n].command * 4)
+        let command = self.get(WAYS[n].at + 0x58 + self.wires[n].command * 4);
+        if self.model() != Model::First {
+            return command;
+        }
+        let does = [START, WRITE, READ, STOP, END, 0, 0, 0][(command >> 11 & 7) as usize];
+        command & !(7 << 11) | does << 11
+    }
+
+    /// How many commands there is room for.
+    fn commands(&self) -> u32 {
+        if self.model() == Model::First { 16 } else { 8 }
     }
 
     fn high_time(&self, n: usize) -> u64 {
         let high = self.get(WAYS[n].at + 0x38);
-        let cycles = (high & 0x1FF) + (high >> 9 & 0x7F) + 1;
+        let cycles = match self.model() {
+            Model::First => (high & 0x3FFF) + 1,
+            _ => (high & 0x1FF) + (high >> 9 & 0x7F) + 1,
+        };
         (f64::from(cycles) * self.wires_step(n)) as u64
     }
 
@@ -120,7 +138,7 @@ impl Parts {
         match self.wires[n].does {
             Now::Rests => 0,
             Now::Command => {
-                if self.wires[n].command >= 8 {
+                if self.wires[n].command >= self.commands() {
                     self.wires[n].does = Now::Rests;
                     return 0;
                 }
@@ -243,8 +261,12 @@ impl Parts {
                     return self.high_time(n) / 2;
                 }
                 let limit = self.get(WAYS[n].at + 0x0C);
-                let ticks = f64::from(1u32 << (limit & 31).min(22)) * self.wires_step(n);
-                if limit >> 5 & 1 != 0 && (now - self.wires[n].waits_since) as f64 > ticks {
+                let (cycles, is_on) = match self.model() {
+                    Model::First => (limit & 0xF_FFFF, limit & 0xF_FFFF != 0),
+                    _ => (1u32 << (limit & 31).min(22), limit >> 5 & 1 != 0),
+                };
+                let ticks = f64::from(cycles) * self.wires_step(n);
+                if is_on && (now - self.wires[n].waits_since) as f64 > ticks {
                     self.wires[n].tells |= tells::LATE;
                     self.wires[n].does = Now::Rests;
                     self.wires[n].holds = false;
@@ -302,7 +324,7 @@ impl Parts {
     }
 
     fn command_done(&mut self, n: usize) {
-        let k = self.wires[n].command.min(7);
+        let k = self.wires[n].command.min(self.commands() - 1);
         let at = WAYS[n].at + 0x58 + k * 4;
         self.set(at, self.get(at) | 1 << 31);
         self.wires[n].command = k + 1;

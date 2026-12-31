@@ -1,7 +1,8 @@
+use crate::curve::curves;
 use ecad_advice::{Advisor, Reason};
 use ecad_board::{Board, Layer, LayerSet, NetId, Track, Via};
 use ecad_geom::{Nm, Pt, format_mm, parse_mm};
-use ecad_route::{Changes, Copper, Mode, Place, Pointer, Refusal, Router, Settings, Spot, Wish};
+use ecad_route::{Changes, Copper, Curves, Mode, Place, Pointer, Refusal, Router, Settings, Spot, Wish};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::path::Path;
@@ -35,6 +36,7 @@ struct Options<'a> {
     only_try: bool,
     /// Vias only go to the next layer that is asked for.
     short_vias: bool,
+    curves: Option<Curves>,
 }
 
 /// What came out, for people.
@@ -133,6 +135,7 @@ fn read<'a>(board: &Board, words: &[&'a str]) -> Result<(Vec<Stop<'a>>, Options<
             "--one-width" => options.one_width = true,
             "--try" => options.only_try = true,
             "--short-vias" => options.short_vias = true,
+            "--curved" => options.curves = Some(curves(&mut words)),
             "via" => {
                 let last = stops.last_mut().filter(|s| s.via.is_none());
                 let last = last.ok_or("a via comes right after its place, as in \"120.5,80 via\"")?;
@@ -205,7 +208,7 @@ fn lay(
 ) -> Result<Laid, String> {
     let places = Places::with_rules(board, rules);
     let mode = if options.around { Mode::WalkAround } else { Mode::Shove };
-    let settings = Settings { mode, necks: !options.one_width, ..Settings::default() };
+    let settings = Settings { mode, necks: !options.one_width, curves: options.curves, ..Settings::default() };
     let mut router = Router::new(rules.on(board, &places), settings);
     router.add_pairs(advisor.intent.pairs());
     let first = &stops[0];

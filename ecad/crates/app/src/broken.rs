@@ -10,7 +10,6 @@ use crate::ui::{Area, Side, Ui, text};
 use crate::unread::unwritten;
 use ecad_bench::{Ask, Level, Row, Settings, Tested, Trial, Trials, degrees, watts};
 use ecad_board::{Board, NetId};
-use ecad_schematic::Design;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -45,11 +44,12 @@ struct Given {
     around: f64,
     wind: f64,
     gives: Option<f64>,
+    is_in_case: bool,
 }
 
 impl Given {
     fn of(settings: &Settings, gives: Option<f64>) -> Given {
-        Given { volts: settings.volts.clone(), around: settings.around, wind: settings.wind, gives }
+        Given { volts: settings.volts.clone(), around: settings.around, wind: settings.wind, gives, is_in_case: settings.case.is_some() }
     }
 }
 
@@ -199,10 +199,10 @@ impl App {
         let is_new = of.board.ptr_eq(&Weak::new());
         // It takes a while, so a changed board is only worked out when one asks for it.
         of.is_old = !is_new && (!std::ptr::eq(of.board.as_ptr(), Arc::as_ptr(&doc.board)) || of.given.as_ref() != Some(&given));
-        if !is_new || of.running.is_some() || self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() {
+        if !is_new || of.running.is_some() || self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() || self.case_is_coming() {
             return;
         }
-        let design: Option<Design> = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let board = self.doc.as_ref().map(|d| d.board.clone());
         let Some(board) = board else { return };
         let (send, answer) = channel();
@@ -294,7 +294,7 @@ fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: &str) {
 }
 
 /// Names beside each other, in as many lines as it takes. Gives the one that was clicked.
-fn names<T: Copy>(ui: &mut Ui, at: Area, y: &mut f32, name: &str, all: &[(&str, T)], now: Option<usize>) -> Option<T> {
+pub(crate) fn names<T: Copy>(ui: &mut Ui, at: Area, y: &mut f32, name: &str, all: &[(&str, T)], now: Option<usize>) -> Option<T> {
     const HIGH: f32 = 24.0;
     let mut chosen = None;
     let mut x = at.x;

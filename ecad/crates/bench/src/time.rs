@@ -14,6 +14,7 @@ use crate::input::{NOBODY, looks};
 use crate::view::is_called;
 use crate::{Bench, State};
 use ecad_board::NetId;
+use ecad_copper::memory::Digest;
 use ecad_roles::{Kind, NetKind, PadRef, amps};
 use ecad_schematic::PinKind;
 use ecad_sim::{Error, Method, Probe, Samples, Simulation};
@@ -146,6 +147,7 @@ impl Bench<'_> {
     /// Plugs the board in and lets it run. `rest` is [`crate::Work::Normal`] at rest,
     /// `most` [`crate::Work::Most`].
     pub fn story(&self, rest: &State, most: &State) -> Result<Story, String> {
+        let (rest, most) = (&rest.rounded(), &most.rounded());
         let mut best: Result<Story, String> = Err("nothing was tried".to_owned());
         let count = |s: &Story| s.courses.iter().filter(|c| c.up.is_some()).count();
         // Which chip turns what on is a guess. If two wait for each other by it, it is wrong.
@@ -180,33 +182,32 @@ impl Bench<'_> {
         until: f64,
     ) -> Result<Story, String> {
         let text = self.over_time(rest, most, waits, Made::Story(until));
-        let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
-        let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
-        simulation.options_mut().method = Method::Gear;
         let view = self.view();
-        let mut probes = Vec::new();
         let supplies = self.supplies(rest);
-        for s in &supplies {
-            let node = End::Net(s.net).node(&view, &HashMap::new());
-            probes.push(simulation.voltage(&node).unwrap_or(Probe::Voltage(0)));
-        }
-        for input in &self.inputs {
-            let source = format!("r{}", input.element);
-            probes.push(simulation.current(&source).ok_or("a source got lost")?);
-        }
-        let analysis = netlist
-            .analyses()
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .next()
-            .ok_or("no analysis")?;
-        let results = match simulation.run(&analysis, &probes, &mut |_| true) {
-            Ok(results) => results,
-            Err(Error::Partly(why, _)) => return Err(why.to_string()),
-            Err(why) => return Err(why.to_string()),
-        };
-        let times: Vec<f64> = results.axis.iter().map(|t| t - PLUG).collect();
-        let of = |i: usize| match &results.samples[i] {
+        let nodes = supplies.iter().map(|s| End::Net(s.net).node(&view, &HashMap::new()));
+        let nodes: Vec<String> = nodes.collect();
+        let sources: Vec<String> = self.inputs.iter().map(|input| format!("r{}", input.element)).collect();
+        let key = Digest::new("story").all(&text).all(&nodes).all(&sources).done();
+        let run = self.memory.or(key, || {
+            let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
+            let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+            simulation.options_mut().method = Method::Gear;
+            let of = |node: &String| simulation.voltage(node).unwrap_or(Probe::Voltage(0));
+            let mut probes: Vec<Probe> = nodes.iter().map(of).collect();
+            for source in &sources {
+                probes.push(simulation.current(source).ok_or("a source got lost")?);
+            }
+            let all = netlist.analyses().map_err(|e| e.to_string())?;
+            let analysis = all.into_iter().next().ok_or("no analysis")?;
+            match simulation.run(&analysis, &probes, &mut |_| true) {
+                Ok(results) => Ok((results.axis, results.samples)),
+                Err(Error::Partly(why, _)) => Err(why.to_string()),
+                Err(why) => Err(why.to_string()),
+            }
+        });
+        let (axis, samples) = run.as_ref().as_ref().map_err(|e: &String| e.clone())?;
+        let times: Vec<f64> = axis.iter().map(|t| t - PLUG).collect();
+        let of = |i: usize| match &samples[i] {
             Samples::Real(values) => values.clone(),
             Samples::Complex(_) => Vec::new(),
         };

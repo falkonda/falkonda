@@ -8,7 +8,7 @@ use super::logic::{self, Family, Memory, Out, Pin as Place};
 use super::mark::{Mark, marks};
 use super::motor::{self, Arm, Motor, Stepper};
 use super::sound::{self, From, Voice, Way};
-use super::ports::{self, Acts, Chip, Drive, Input, OFF, Output, Scale, Sense, Turns};
+use super::ports::{self, Acts, Chip, Drive, Input, OFF, Output, Pulled, Scale, Sense, Shot, Starts, Turns};
 use super::web;
 use super::wired::{self, Fit};
 use super::world::{Device, Giver, Load};
@@ -194,6 +194,7 @@ impl<'a> Plan<'a> {
         let arms;
         plan.steppers = parts.iter().filter_map(|p| Stepper::find(&plan.view, &bench.elements, *p)).collect();
         (plan.motors, arms) = motor::find(&plan.view, &bench.elements, &plan.wired, &plan.steppers, rest);
+        plan.motors.iter_mut().for_each(|m| m.is_joined = bench.joined.contains(&m.part));
         plan.find_quiet(&parts, wakers);
         plan.turn();
         arms.iter().for_each(|a| plan.arm(a));
@@ -219,7 +220,7 @@ impl<'a> Plan<'a> {
                 Kind::Resistor => plan.knob(part),
                 Kind::Relay => plan.relay(part),
                 Kind::Led => plan.lamps(part),
-                Kind::Chip if plan.logic(part) || plan.timer(part) || plan.wire(part) => {
+                Kind::Chip if plan.shot(part) || plan.logic(part) || plan.timer(part) || plan.wire(part) => {
                     plan.works.push(part);
                 }
                 _ => {}
@@ -378,9 +379,14 @@ impl<'a> Plan<'a> {
         }
     }
 
-    /// Whether a pin of a known chip gives a voltage of its own, or belongs to the lamp of a display.
+    /// Whether a pin of a known chip or a processor can give a voltage of its own, or belongs to the lamp of a display.
     fn is_steady(&self, pad: PadRef) -> bool {
         let v = self.view;
+        if let Some(chip) = v.processor(pad.part)
+            && v.leg(chip, pad, v.by_number(pad.part).len()).is_some_and(|leg| chip.gives_volts(leg))
+        {
+            return true;
+        }
         let is_of_motor = self.motors.iter().any(|m| m.part == pad.part && m.pads().any(|p| p == pad));
         if is_of_motor || self.steppers.iter().any(|s| s.is_steady(pad)) {
             return true;
@@ -437,7 +443,7 @@ impl<'a> Plan<'a> {
                 Some((self.nodes.at(to), ohms, drop * f64::from(diodes)))
             };
             let place = ports::Place::Web { spot, high: side(high, DROP), low: side(low, -DROP) };
-            self.outputs.push(Output { place, now, clock: None });
+            self.outputs.push(Output { place, now, clock: None, fell: 0 });
             return k;
         }
         let mut side = |letter: char, side: Side, is_on: bool| {
@@ -460,7 +466,7 @@ impl<'a> Plan<'a> {
         let high = side('h', high, now == Drive::High);
         let low = side('l', low, now == Drive::Low);
         let place = ports::Place::Circuit { high, low };
-        self.outputs.push(Output { place, now, clock: None });
+        self.outputs.push(Output { place, now, clock: None, fell: 0 });
         k
     }
 
@@ -687,6 +693,9 @@ impl<'a> Plan<'a> {
                         let foot = against.map_or_else(|| low(span), |a| nodes[a].clone());
                         let name = format!("Rw{part}i{}x{k}", self.chips.len());
                         self.resistor(&name, &nodes[*pin], &low(span), LEAK);
+                        if against.is_some() {
+                            self.resistor(&format!("{name}b"), &foot, &low(span), LEAK);
+                        }
                         let scale = match span.high {
                             Some(high) if f.in_parts && !is_volts => Scale::Of(self.nodes.at(&nodes[high])),
                             _ => Scale::Volts,
@@ -825,7 +834,7 @@ impl<'a> Plan<'a> {
         self.works.push(part);
         self.devices.push(Device {
             part,
-            act: ecad_chips::servo(arm.is_told),
+            act: ecad_chips::servo(arm.is_told, &self.view.names(part)),
             power: Some(sees(supply, 3.0, 2.7)),
             supply: Some(supply),
             ground: Some(ground),
@@ -1098,6 +1107,57 @@ impl<'a> Plan<'a> {
         true
     }
 
+    /// Chips that give a pulse for each trigger, by what is known of the 74x123 and its like.
+    fn shot(&mut self, part: u32) -> bool {
+        const TWICE: &[[u32; 7]] = &[[1, 2, 3, 13, 4, 15, 14], [9, 10, 11, 5, 12, 7, 6]];
+        const TWICE_4: &[[u32; 7]] = &[[4, 5, 3, 6, 7, 2, 1], [12, 11, 13, 10, 9, 14, 15]];
+        // The names, how many times R and C a pulse lasts, what starts it, and A, B, clear, the output, its
+        // opposite, and both sides of the capacitor. No data sheet was read for these.
+        type Row = (&'static [&'static str], f64, Starts, &'static [[u32; 7]]);
+        const ALL: &[Row] = &[
+            (&["LVC1G123", "AUP1G123"], 1.0, Starts::Both, &[[1, 2, 3, 5, 0, 7, 6]]),
+            (&["LS123"], 0.37, Starts::Both, TWICE),
+            (&["HC123", "HCT123", "HC423"], 0.45, Starts::Both, TWICE),
+            (&["AHC123", "AHCT123", "LV123", "LVC123"], 1.0, Starts::Both, TWICE),
+            (&["LS221", "HC221", "HCT221", "LV221"], 0.7, Starts::Once, TWICE),
+            (&["HC4538", "HCT4538"], 0.7, Starts::Any, TWICE_4),
+            (&["CD4538", "MC14538", "HEF4538"], 1.0, Starts::Any, TWICE_4),
+        ];
+        let names = self.view.names(part);
+        let count = self.view.by_number(part).len();
+        let found = ALL.iter().find(|(own, _, _, places)| {
+            own.iter().any(|n| names.contains(n)) && count == if places.len() == 2 { 16 } else { 8 }
+        });
+        let Some(&(_, times, rule, places)) = found else { return false };
+        let Some(power) = self.power(part) else { return false };
+        let ground = self.nodes.at(&power.low);
+        let scale = Scale::Of(self.nodes.at(&power.high));
+        for place in places {
+            let nodes = place.map(|n| self.pad(part, n).map(|p| self.at(p)).unwrap_or_default());
+            let [a, b, clear, output, opposite, full, empty] = nodes;
+            let k = self.chips.len();
+            for (i, node) in [&a, &b, &clear, &full].into_iter().enumerate() {
+                self.resistor(&format!("Rs{k}i{i}"), node, &power.low, LEAK);
+            }
+            self.resistor(&format!("Rs{k}c"), &empty, &power.low, 1.0);
+            let (high, low) = ((&*power.high, 30.0, 0), (&*power.low, 25.0, 0));
+            let mut outputs = vec![Some(self.output(&output, Some(high), Some(low), Drive::Off))];
+            outputs.push((place[4] != 0).then(|| self.output(&opposite, Some(high), Some(low), Drive::Off)));
+            outputs.push(Some(self.output(&full, None, Some(low), Drive::Off)));
+            let least = 0.05;
+            let most = 1.0 - (1.0 - least) * (-times as f64).exp();
+            let mut sense = |node: &str, up, down| {
+                Input::Senses(Sense { node: self.nodes.at(node), ground, scale, up, down, is_high: false })
+            };
+            let inputs =
+                vec![sense(&a, 0.55, 0.45), sense(&b, 0.55, 0.45), sense(&clear, 0.55, 0.45), sense(&full, most, least)];
+            let acts = Acts::Shot(Shot::new(rule));
+            let power = self.wakes(&power, 1.5);
+            self.chips.push(Chip { power, inputs, outputs, acts, delay: 1e-8, wait: None });
+        }
+        true
+    }
+
     fn comparators(&mut self) {
         for (i, e) in self.bench.elements.iter().enumerate() {
             let Does::Comparator { is_open } = e.does else { continue };
@@ -1231,9 +1291,10 @@ impl<'a> Plan<'a> {
             let scale = Scale::Volts;
             inputs.push(Input::Senses(Sense { node, ground, scale, up, down, is_high: false }));
         }
+        let pulled = Pulled { part, is_on: false };
         let acts = match own.rest {
-            Rest::Falls => Acts::Relay,
-            _ => Acts::Latch(false),
+            Rest::Falls => Acts::Relay(pulled),
+            _ => Acts::Latch(pulled),
         };
         self.chips.push(Chip { power: None, inputs, outputs, acts, delay: RELAY, wait: None });
         self.works.push(part);
@@ -1267,7 +1328,7 @@ impl<'a> Plan<'a> {
             let element = self.elements.at(&format!("r{}", input.element));
             let place = ports::Place::Circuit { high: Some((element, ohms)), low: None };
             let output =
-                Output { place, now: Drive::High, clock: None };
+                Output { place, now: Drive::High, clock: None, fell: 0 };
             self.outputs.push(output);
             let new = self.outputs.len() - 1;
             // A plug takes all that comes through it along.
@@ -1329,8 +1390,10 @@ impl<'a> Plan<'a> {
         };
         let is_working = |r: &PadRef| {
             let kind = v.part_kind(r.part);
+            // A switch at a cable has the footprint of a plug.
+            let is_far = kind == Kind::Connector && v.part(r.part).reference.starts_with("SW");
             r.part != part
-                && (self.works.contains(&r.part) || matches!(kind, Kind::Switch | Kind::Jumper))
+                && (self.works.contains(&r.part) || is_far || matches!(kind, Kind::Switch | Kind::Jumper))
         };
         self.bench.elements.iter().any(|e| counts(e) && at(e)) || v.on(net).iter().any(is_working)
     }
@@ -1442,6 +1505,7 @@ impl<'a> Plan<'a> {
             reset: None,
             boot: None,
             joints: Vec::new(),
+            givers: Vec::new(),
             tied: Vec::new(),
             analog: [None; 40],
             talks: ready.is_some_and(|own| own.talks) || pads.iter().any(|r| is_data(r) && v.on(v.net(*r)).len() > 1),
@@ -1450,6 +1514,7 @@ impl<'a> Plan<'a> {
             load,
             meal: Default::default(),
             is_sudden: false,
+            gives_anew: false,
             lacks: ready.map_or("", |r| r.lacks),
             run: None,
             core: None,
@@ -1474,6 +1539,11 @@ impl<'a> Plan<'a> {
                 Leg::Pin(pin) if v.kind(pad) == NetKind::Signal || v.net(pad) == NetId::NONE => {
                     let output = self.free_pin(pad, &power, wakers, facts.pin);
                     let (pull, pull_down) = self.pulls(&node, chip, &power);
+                    if chip.gives_volts(leg) {
+                        // No sheet tells what it resists then, so it is as strong as a pin.
+                        let giver = self.giver(&format!("{part}x{pin}"), &node, &power, facts.pin);
+                        brain.givers.push((brain.joints.len(), giver));
+                    }
                     let node = self.nodes.at(&node);
                     brain.joints.push(Joint { pin, sense: sense(node), output, pull, pull_down });
                     if let Some(k) = chip.channel(leg) {
@@ -1546,7 +1616,7 @@ impl<'a> Plan<'a> {
         let wakes = self.wakes(power, 2.7);
         self.devices.push(Device {
             part,
-            act: (model.make)("WS2812"),
+            act: (model.make)(if own.is_red_first { "WS2811" } else { "WS2812" }),
             power: wakes,
             supply: Some(supply),
             ground: Some(ground),

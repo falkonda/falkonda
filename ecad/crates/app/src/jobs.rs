@@ -170,6 +170,11 @@ const ROUTE: &[Entry] = &[
         "Rows of vias",
         "A wall beside a fast track or at the board's edge, or all over an area",
     ),
+    run(
+        Command::RoundOff,
+        "Make the corners of tracks round",
+        "Of the selected tracks, or of all. The way back is under More",
+    ),
     run(Command::Zone, "Fill an area with copper", "Mostly for ground"),
     run(
         Command::KeepOut,
@@ -202,6 +207,16 @@ const CHECK: &[Entry] = &[
         Command::Returns,
         "Where the current flows",
         "Every signal sends a current back. See its way, and whether a gap is in it",
+    ),
+    run(
+        Command::Pairs,
+        "Pairs, side by side",
+        "Where one line of a pair falls behind, what the glass in the board adds, and buttons that mend it",
+    ),
+    run(
+        Command::Encase,
+        "Check it in its case",
+        "Do plugs and buttons meet their openings, is a part in the way, and how warm does it get inside",
     ),
     run(
         Command::Signals,
@@ -241,6 +256,11 @@ const SIMULATE: &[Entry] = &[
         Command::Broken,
         "Break each part once",
         "What dies, how hot it gets, and whether your test finds it",
+    ),
+    run(
+        Command::Ages,
+        "What ages, and when",
+        "Relays, fans, batteries, lamps, memories: what goes first, after how many years",
     ),
     run(Command::Analyzer, "Network analyzer", "Measures antennas, coils and fast lines"),
 ];
@@ -356,6 +376,7 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::Repeat,
             Command::Replace,
             Command::Table,
+            Command::SquareOff,
         ],
     ),
     (
@@ -409,6 +430,8 @@ const MORE: [(&str, &[Command]); 5] = [
 ];
 
 const ROW: f32 = 46.0;
+/// They stand closer before a list has to be scrolled, as what is out of sight isn't found.
+const CLOSE_ROW: f32 = 40.0;
 const WIDE: f32 = 460.0;
 const COLUMN: f32 = 292.0;
 
@@ -806,19 +829,21 @@ impl App {
         } else {
             Vec::new()
         };
+        let y = under.bottom() + 2.0;
+        let room = window.h - y - 8.0;
+        let each = ((room - 10.0) / lines.len().max(1) as f32).clamp(CLOSE_ROW, ROW);
         let group = |n: usize| (n as f32 + 1.0) * theme::ROW + 8.0;
         let tall = if is_long && columns < 4.0 {
             shown.iter().map(|g| group(g.1.len())).sum()
         } else if is_long {
             shown.iter().map(|g| group(g.1.len())).fold(0.0, f32::max)
         } else {
-            lines.len() as f32 * ROW
+            lines.len() as f32 * each
         };
         // Where not all columns fit, one below the other is easier to follow than two halves.
         let columns = if columns < 4.0 { 1.0 } else { columns };
         let w = if is_long { columns * COLUMN + 10.0 } else { WIDE }.min(window.w - 12.0);
-        let y = under.bottom() + 2.0;
-        let h = (tall + 10.0).min(window.h - y - 8.0);
+        let h = (tall + 10.0).min(room);
         let x = (under.x - 4.0).min(window.w - 6.0 - w).max(6.0);
         if w < 40.0 || h < 20.0 {
             return self.open_job(None);
@@ -847,8 +872,8 @@ impl App {
         std::mem::take(&mut self.ui.input.text);
         let mut chosen = self.jobs.chosen.min(last);
         if !is_long {
-            let top = chosen as f32 * ROW;
-            self.ui.reveal(job.name(), h - 10.0, top, top + ROW);
+            let top = chosen as f32 * each;
+            self.ui.reveal(job.name(), h - 10.0, top, top + each);
         }
         self.ui.panel(area);
         let title = text(theme::BODY, theme::TEXT).medium();
@@ -905,8 +930,8 @@ impl App {
                 return tall;
             }
             for (i, own_line) in lines.iter().enumerate() {
-                let line = Area::new(at.x + 5.0, at.y + i as f32 * ROW, at.w - 10.0, ROW);
-                let mut inner = row(ui, i, line).inset(0.0, 4.0);
+                let line = Area::new(at.x + 5.0, at.y + i as f32 * each, at.w - 10.0, each);
+                let mut inner = row(ui, i, line).inset(0.0, (each - 38.0) / 2.0);
                 let (name, says, key, is_off) = match *own_line {
                     Some(i) => {
                         let says = lacks[i].unwrap_or(own[i].says);

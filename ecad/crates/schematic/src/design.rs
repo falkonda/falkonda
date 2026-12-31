@@ -454,9 +454,30 @@ impl Design {
         (self.pages[top].1.version < 20221002).then_some(top)
     }
 
+    /// Where the page of all references says another value or footprint than the symbol itself, that one counts. Some
+    /// files of KiCad 6 have them only there. The first sheet with a page speaks for its symbols.
+    fn fill_from_list(&mut self) {
+        let Some(root) = self.page_with_references() else { return };
+        let list = std::mem::take(&mut self.pages[root].1.symbol_instances);
+        let by_path: HashMap<&str, &SymbolInstance> = list.iter().map(|i| (i.path.as_str(), i)).collect();
+        let mut seen = HashSet::new();
+        for sheet in self.sheets.iter().filter(|s| seen.insert(s.page)) {
+            for s in &mut self.pages[sheet.page].1.symbols {
+                let Some(own) = by_path.get(list_path(&sheet.path, &s.uuid).as_str()) else { continue };
+                for (name, value) in [("Value", &own.value), ("Footprint", &own.footprint)] {
+                    if let Some(f) = s.fields.iter_mut().find(|f| f.name == name).filter(|_| !value.is_empty()) {
+                        f.value.clone_from(value);
+                    }
+                }
+            }
+        }
+        self.pages[root].1.symbol_instances = list;
+    }
+
     fn place_parts(&mut self) {
         // Values must not look at parts that may be gone.
         self.parts.clear();
+        self.fill_from_list();
         let top = self.sheets.iter().find(|s| s.parent.is_none()).map_or(0, |s| s.page);
         let root = &self.pages[top].1;
         let old: HashMap<&str, &SymbolInstance> = if self.page_with_references().is_some() {
@@ -471,9 +492,8 @@ impl Design {
         for i in 0..self.sheets.len() {
             let first = parts.len();
             let path = &self.sheets[i].path;
-            let below_root = path[1..].find('/').map_or("", |at| &path[at + 1..]);
             for (k, s) in self.page(i).symbols.iter().enumerate() {
-                let old = old.get(format!("{below_root}/{}", s.uuid).as_str());
+                let old = old.get(list_path(path, &s.uuid).as_str());
                 let new = s.instances.iter().find(|i| i.path == *path);
                 // Without data for this very sheet, that of another one is the best there is.
                 let other = || {
@@ -504,6 +524,10 @@ impl Design {
                     n.variants.iter().find(|d| d.variant == self.variant)
                 });
                 let own = differs.map(|d| Box::new(self.varied(i, s, d)));
+                // Another footprint than on the first sheet with this page.
+                let other = old.map_or("", |i| i.footprint.as_str());
+                let is_other = !other.is_empty() && s.field("Footprint").is_some_and(|f| f != other);
+                let own = own.or_else(|| is_other.then(|| Box::new(with_footprint(s, other))));
                 let plain_value = own.is_some().then(|| value(s));
                 let value = value(own.as_deref().unwrap_or(s));
                 if [Some(&value), plain_value.as_ref()].into_iter().flatten().any(|v| has_variable(v)) {
@@ -534,6 +558,20 @@ impl Design {
             self.parts[i].plain_value = plain;
         }
     }
+}
+
+/// How the list of all references names a symbol on a sheet: without the page at the top.
+pub(crate) fn list_path(sheet: &str, symbol: &str) -> String {
+    let below_root = sheet[1..].find('/').map_or("", |at| &sheet[at + 1..]);
+    format!("{below_root}/{symbol}")
+}
+
+fn with_footprint(symbol: &Symbol, footprint: &str) -> Symbol {
+    let mut s = symbol.clone();
+    for f in s.fields.iter_mut().filter(|f| f.name == "Footprint") {
+        f.value = footprint.to_owned();
+    }
+    s
 }
 
 /// Numbers come first, then everything else.

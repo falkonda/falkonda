@@ -1,0 +1,136 @@
+//! Our footprints beside KiCad's of the same name: pads with the same numbers at the same places, and
+//! holes of the same size, or a design would change that takes ours.
+//!
+//! ```sh
+//! ECAD_KICAD_FOOTPRINTS=../kicad-footprints cargo test -p ecad-standard -- --ignored --nocapture
+//! ```
+
+use ecad_sexpr::{Doc, NodeId};
+use std::collections::BTreeSet;
+use std::path::Path;
+
+#[derive(Debug, Clone, PartialEq)]
+struct Pad {
+    number: String,
+    kind: String,
+    at: [f64; 2],
+    size: [f64; 2],
+    drill: Vec<f64>,
+    layers: BTreeSet<String>,
+}
+
+fn pads(doc: &Doc) -> Vec<Pad> {
+    let numbers = |node: Option<NodeId>| -> Vec<f64> {
+        let node = node.into_iter().flat_map(|n| doc.children(n).collect::<Vec<_>>());
+        node.filter(|&c| doc.head(c).is_none()).filter_map(|c| doc.text(c).parse().ok()).collect()
+    };
+    let read = |pad: NodeId| {
+        let word = |i| doc.text(doc.arg(pad, i).unwrap()).into_owned();
+        let two = |name| <[f64; 2]>::try_from(&numbers(doc.find(pad, name))[..2]).unwrap();
+        let layers = doc.find(pad, "layers").unwrap();
+        let layers = doc.children(layers).skip(1).map(|c| doc.text(c).into_owned()).collect();
+        let drill = numbers(doc.find(pad, "drill"));
+        Pad { number: word(0), kind: word(1), at: two("at"), size: two("size"), drill, layers }
+    };
+    let mut all: Vec<Pad> = doc.find_all(doc.root(), "pad").map(read).collect();
+    all.sort_by(|a, b| {
+        (&a.number, a.at, &a.layers).partial_cmp(&(&b.number, b.at, &b.layers)).unwrap()
+    });
+    all
+}
+
+/// Small vias are ours to place. Everything else has to be where it was.
+fn is_via(p: &Pad) -> bool {
+    p.kind == "thru_hole" && p.drill.len() == 1 && p.at != [0.0, 0.0] && p.number == "1"
+}
+
+/// Of these, what only KiCad has is still KiCad's.
+const PARTLY: [&str; 7] = [
+    "Package_SO",
+    "Package_DIP",
+    "Connector_PinHeader_2.54mm",
+    "Connector_PinSocket_2.54mm",
+    "TestPoint",
+    "Capacitor_SMD",
+    "Resistor_SMD",
+];
+
+#[test]
+#[ignore = "needs KiCad's footprints"]
+fn pads_are_where_kicad_has_them() {
+    let folder = std::env::var("ECAD_KICAD_FOOTPRINTS").expect("a clone of kicad-footprints");
+    let (mut same, mut more, mut wrong) = (0, 0, Vec::new());
+    for library in ecad_standard::libraries() {
+        let folder = Path::new(&folder).join(format!("{}.pretty", library.name));
+        let read = |f: std::io::Result<std::fs::DirEntry>| f.unwrap().path();
+        let mut theirs: BTreeSet<String> = folder
+            .read_dir()
+            .unwrap()
+            .map(read)
+            .filter(|p| p.extension().is_some_and(|e| e == "kicad_mod"))
+            .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+            .collect();
+        for (name, text) in &library.footprints {
+            if !theirs.remove(name) {
+                more += 1;
+                continue;
+            }
+            let file = std::fs::read_to_string(folder.join(format!("{name}.kicad_mod"))).unwrap();
+            let [ours, kicads] = [text.clone(), file].map(|t| {
+                let mut all = pads(&Doc::parse(t).unwrap());
+                if library.name == "MountingHole" {
+                    let count = all.len();
+                    all.retain(|p| !is_via(p));
+                    assert!(name.ends_with("Via") == (all.len() < count), "{name}");
+                }
+                all
+            });
+            let is_near = |a: &[f64], b: &[f64], by: f64| {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < by)
+            };
+            // KiCad's has 6.38 mm where its name says 6.35.
+            let is_chip = library.name.ends_with("_SMD");
+            let by = if is_chip {
+                0.13
+            } else if name.contains("Pitch6.35mm") {
+                0.031
+            } else {
+                1e-6
+            };
+            // Some of KiCad's are by the chips of one maker, with other lengths of the lead. Ours have
+            // all that is in the standard: the leads lie where they lay, and none sticks out.
+            let covers = |a: &Pad, b: &Pad| {
+                let ends = |p: &Pad| [-0.5, 0.5].map(|s| p.at[0].abs() + s * p.size[0]);
+                let ([a_in, a_out], [b_in, b_out]) = (ends(a), ends(b));
+                (a.at[1] - b.at[1]).abs() < 1e-6
+                    && a.at[0] * b.at[0] > 0.0
+                    && a_in < b_in + 0.11
+                    && a_out > b_out - 0.11
+                    && (a.size[1] - b.size[1]).abs() < 0.11
+            };
+            let is_so = library.name == "Package_SO";
+            // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
+            let is_same = |(a, b): (&Pad, &Pad)| {
+                a.number == b.number
+                    && a.kind == b.kind
+                    && a.layers == b.layers
+                    && is_near(&a.drill, &b.drill, 1e-6)
+                    && match is_so {
+                        true => covers(a, b),
+                        false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, 0.21),
+                    }
+            };
+            match ours.len() == kicads.len() && ours.iter().zip(&kicads).all(is_same) {
+                true => same += 1,
+                false => wrong.push(format!("{}:{name}\n  {ours:?}\n  {kicads:?}", library.name)),
+            }
+        }
+        if PARTLY.contains(&library.name) {
+            println!("{}: {} are still KiCad's", library.name, theirs.len());
+            continue;
+        }
+        wrong.extend(theirs.iter().map(|n| format!("{}:{n} is missing", library.name)));
+    }
+    println!("{same} as in KiCad, {more} that KiCad does not have, {} wrong", wrong.len());
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

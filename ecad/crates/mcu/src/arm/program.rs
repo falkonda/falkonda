@@ -33,6 +33,7 @@ pub(super) struct Program {
     size: usize,
     base: u32,
     is_big: bool,
+    pub worn: crate::Worn,
 }
 
 impl Program {
@@ -50,7 +51,7 @@ impl Program {
             page[..own.len()].copy_from_slice(own);
             Arc::new(Page { bytes: Box::new(page), lines: Box::new([]) })
         });
-        let mut program = Program { pages: Arc::new(pages.collect()), size, base, is_big };
+        let mut program = Program { pages: Arc::new(pages.collect()), size, base, is_big, worn: crate::Worn::default() };
         for k in 0..count {
             if program.pages[k].lines.is_empty() {
                 program.read_page(k);
@@ -125,6 +126,7 @@ impl Program {
 
     /// Whole pages are ones again.
     pub fn erase(&mut self, from: usize, size: usize) {
+        self.worn.add(from as u32);
         for k in from >> PAGE..(from + size).min(self.size).div_ceil(SIZE) {
             let empty = Line::new(!0, !0, 0, self.is_big);
             let page = self.page(k);

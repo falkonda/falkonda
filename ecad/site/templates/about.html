@@ -1,0 +1,6 @@
+<title>{{ name }}</title>
+<meta name="description" content="{{ about }}">
+<meta property="og:title" content="{{ name }}">
+<meta property="og:description" content="{{ about }}">
+{% if current_url %}<link rel="canonical" href="{{ current_url }}">
+<meta property="og:url" content="{{ current_url }}">{% endif %}

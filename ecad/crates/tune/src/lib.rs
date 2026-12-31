@@ -11,10 +11,12 @@ mod areas;
 mod bench;
 mod plan;
 mod shorter;
+mod spots;
 mod wants;
 
 pub use bench::{Bench, Goal, Seen};
 pub use plan::Aim;
+pub use spots::{Laid, Spot, alone, lay_at, stay_whole, take_teeth_off, weave};
 pub use wants::{Ask, Want, wants};
 
 use ecad_board::{Board, Edit, EditError, Layer, NetId, Track};

@@ -13,13 +13,12 @@ use crate::plot::{seconds, volts};
 use crate::settings::Setting;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Change, Course, During, Fed, Hot, Life, Note, Rail, Report, Settings, Spread, Story, Strain, amps, three, years};
+use ecad_bench::{Change, Course, During, Fed, Hot, Life, Memory, Note, Rail, Report, Settings, Spread, Story, Strain, Wears, amps, three, years};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 use ecad_project::Picture;
 use ecad_render::{Only, Paint};
 use ecad_scene::{Ink, Item, Scene, Sheet, Source, Surface, Tile};
-use ecad_schematic::Design;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
@@ -75,6 +74,8 @@ struct Conditions {
     wind: f64,
     steps: Vec<(String, f64)>,
     allowed: f64,
+    /// Without its case, although it has one.
+    is_open: bool,
 }
 
 impl Default for Conditions {
@@ -86,8 +87,19 @@ impl Default for Conditions {
             wind: usual.wind,
             steps: Vec::new(),
             allowed: usual.allowed,
+            is_open: false,
         }
     }
+}
+
+/// The case around the board, as it was looked at last.
+#[derive(Clone)]
+pub(crate) struct InCase {
+    /// The name of its file.
+    pub name: String,
+    pub inside: Arc<dyn ecad_heat::Enclose>,
+    /// Watts of heat that a person said for parts.
+    pub heat: Vec<(String, f64)>,
 }
 
 /// Parts of the list that can be opened.
@@ -117,6 +129,8 @@ pub struct Power {
     /// The state of the board that was looked at last.
     seen: Weak<Board>,
     running: Option<Receiver<Result<Report, String>>>,
+    /// What was worked out for the last few states of the board. A change makes only what it touches new.
+    memory: Arc<Memory>,
     /// Whether the board has changed, but its copper or a move isn't finished yet.
     waits: bool,
     conditions: Conditions,
@@ -143,6 +157,8 @@ pub struct Power {
     pub(crate) losing: Vec<(String, [f64; 2])>,
     /// Where a click changes between the pictures.
     views: Option<[f64; 2]>,
+    /// The case that the board is in, if it has one.
+    pub(crate) case: Option<InCase>,
     /// How many answers have come in, to tell one report from the next.
     pub(crate) answers: usize,
 }
@@ -158,6 +174,8 @@ pub(crate) enum Goal {
     Net(NetId),
     /// The board in 3D.
     Space,
+    /// All that wears out.
+    Ages,
 }
 
 impl From<Asked> for Goal {
@@ -225,7 +243,23 @@ impl Power {
         let steps = now.steps.iter().filter_map(|(name, amps)| Some((part(name)? as u32, *amps)));
         let steps = steps.collect();
         let allowed = now.allowed;
-        Settings { around: now.around, wind: now.wind, volts, steps, allowed, ..Settings::default() }
+        let case = self.case.as_ref().filter(|_| !now.is_open);
+        let heat = case.map_or(&[][..], |c| &c.heat).iter().filter_map(|(name, watts)| Some((part(name)? as u32, *watts))).collect();
+        let case = case.map(|c| c.inside.clone());
+        Settings { around: now.around, wind: now.wind, volts, steps, allowed, heat, case, ..Settings::default() }
+    }
+
+    /// The board is in this case now, or in none.
+    pub(crate) fn now_in(&mut self, case: Option<InCase>) {
+        if self.case.is_some() || case.is_some() {
+            self.seen = Weak::new();
+        }
+        self.case = case;
+    }
+
+    /// Whether the warmth is that in the case.
+    pub(crate) fn is_in_case(&self) -> bool {
+        self.case.is_some() && !self.conditions.is_open
     }
 
     pub(crate) fn is_typing(&self) -> bool {
@@ -367,11 +401,14 @@ impl App {
             (self.switch_on.open, Command::FirstOn),
             (self.remarks.open, Command::Remarks),
             (self.broken.open, Command::Broken),
+            (self.encased.open, Command::Encase),
+            (self.ages.open, Command::Ages),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
+            (self.pairs.open, Command::Pairs),
         ];
         all.into_iter().filter(|a| a.0).map(|a| a.1).collect()
     }
@@ -387,8 +424,14 @@ impl App {
         }
         self.switch_on.open &= keep == Command::FirstOn;
         self.remarks.open &= keep == Command::Remarks;
+        if self.encased.open && keep != Command::Encase {
+            self.encase_or_not();
+        }
         if self.broken.open && keep != Command::Broken {
             self.broken_or_not();
+        }
+        if self.ages.open && keep != Command::Ages {
+            self.ages_or_not();
         }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();
@@ -409,6 +452,9 @@ impl App {
         }
         if self.returns.open && keep != Command::Returns {
             self.returns_or_not();
+        }
+        if self.pairs.open && keep != Command::Pairs {
+            self.pairs_or_not();
         }
     }
 
@@ -441,8 +487,10 @@ impl App {
     pub(crate) fn forget_power(&mut self) {
         let path = self.doc.as_ref().map(|d| d.path.with_extension("")).unwrap_or_default();
         let old = std::mem::take(&mut self.power);
+        // Letting go of it can take a while.
+        self.compute.pool.spawn(move || drop(old.memory));
         let conditions = if old.project == path { old.conditions } else { Conditions::default() };
-        self.power = Power { open: old.open, conditions, project: path, ..Power::default() };
+        self.power = Power { open: old.open, conditions, project: path, case: old.case, ..Power::default() };
     }
 
     /// Powers the board up in the background if it has changed.
@@ -467,24 +515,23 @@ impl App {
         }
         let Some(doc) = &self.doc else { return };
         let is_same = std::ptr::eq(self.power.seen.as_ptr(), Arc::as_ptr(&doc.board));
-        let is_early = self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy();
+        let is_early = self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() || self.case_is_coming();
         self.power.waits = !is_same && is_early;
         if is_same || is_early {
             return;
         }
         let settings = self.power.settings(doc);
-        let design: Option<Design> =
-            self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let board = doc.board.clone();
         let (send, running) = channel();
-        let wake = self.wake.clone();
+        let (wake, memory) = (self.wake.clone(), self.power.memory.clone());
         self.power.seen = Arc::downgrade(&board);
         self.power.running = Some(running);
         self.compute.pool.spawn(move || {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.
             drop(board);
-            if send.send(Report::of(own, design.as_ref(), &settings)).is_ok() {
+            if send.send(Report::again(own, design.as_ref(), &settings, &memory)).is_ok() {
                 wake();
             }
         });
@@ -606,6 +653,7 @@ impl App {
             Some(Goal::Values(all)) => self.change_values(&all),
             Some(Goal::Net(net)) => self.select(vec![Target::Net(net)]),
             Some(Goal::Space) => self.run(Command::Space),
+            Some(Goal::Ages) => self.run(Command::Ages),
             None => {}
         }
     }
@@ -712,6 +760,13 @@ impl Power {
             self.view = view;
         }
         self.views = Some([views.x + 0.75 * views.w, views.y + views.h / 2.0].map(|v| f64::from(v * ui.scale)));
+        if let Some(case) = self.case.as_ref().filter(|_| self.view == View::Warmth) {
+            let is_in = self.is_in_case();
+            if ui.check("in its case", rest.cut_top(theme::ROW).inset(14.0, 0.0), &format!("In its case, {}", case.name), is_in) {
+                self.conditions.is_open = is_in;
+                self.seen = Weak::new();
+            }
+        }
         if let Some(r) = &report {
             let place = |rest: &mut Area| rest.cut_top(52.0).inset(14.0, 0.0);
             match self.view {
@@ -823,6 +878,13 @@ impl Power {
             self.rest(ui, at, &mut y, List::Hot, hot.len());
 
             self.lives(ui, at, &mut y, doc, report, &mut goal);
+            if report.ages.all.iter().any(|a| a.wears != Wears::Capacitor) {
+                let place = Area::new(at.x + 14.0, y, at.w - 28.0, theme::BUTTON);
+                y += theme::BUTTON + GAP;
+                if ui.side_button("what else ages", place, "What else ages, and when") {
+                    goal = Some(Goal::Ages);
+                }
+            }
             self.strains(ui, at, &mut y, doc, report, &mut goal);
 
             head(ui, at, &mut y, "Power comes from", None);

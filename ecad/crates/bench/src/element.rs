@@ -212,7 +212,7 @@ impl Element {
                 };
                 let _ = writeln!(
                     out,
-                    "B{i} x{i} {g} V={sign}max(0,min({:e},{over}-{drop}-{ohms:e}*{sign}i(V{i})))\n\
+                    "B{i} x{i} {g} V={sign}max(0,min({:e},{over}-{drop}-{ohms:e}*max(0,{sign}i(V{i}))))\n\
                      R{i} x{i} y{i} {HOLDS}\nV{i} y{i} {output} 0\n\
                      Bi{i} {input} {g} I={sign}max(0,{sign}i(V{i}))",
                     volts.abs()
