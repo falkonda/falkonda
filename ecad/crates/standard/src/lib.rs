@@ -8,6 +8,7 @@ mod draw;
 mod fiducial;
 mod header;
 mod hole;
+mod probe;
 mod tie;
 
 /// A library as folders have it.
@@ -46,6 +47,11 @@ pub fn libraries() -> Vec<Library> {
             name: "NetTie",
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
+        },
+        Library {
+            name: "TestPoint",
+            description: "Places to measure at",
+            footprints: probe::all(),
         },
     ]
 }

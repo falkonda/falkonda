@@ -84,7 +84,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `advice` | Tips about signals, power and noise, for a board and for a track that is being drawn, the right widths, and why each part, track and via is as it is |
 | `intent` | What each net carries, and what that asks of its tracks: impedance, speed, current |
 | `stackup` | Which copper layers a board needs, why, what each is for, and how makers build them |
-| `standard` | Footprints that follow from standards (screw holes, fiducials, net ties, pin headers), in place of KiCad's |
+| `standard` | Footprints that follow from standards (screw holes, fiducials, net ties, test points, pin headers), in place of KiCad's |
 | `classes` | Finds the fast signals of a board, works out width and gap of their tracks on each layer and which are equally long, and writes net classes, tuning profiles and rules |
 | `signal` | Impedance, delay, crosstalk, current and voltage drop of copper, with a field solver |
 | `wave` | Lines, holes and parts as a network at each frequency: scattering (Touchstone files too), loss, crosstalk between lines, and the eye at the end |

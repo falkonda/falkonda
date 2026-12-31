@@ -45,7 +45,7 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 2] = ["Connector_PinHeader_2.54mm", "Connector_PinSocket_2.54mm"];
+const PARTLY: [&str; 3] = ["Connector_PinHeader_2.54mm", "Connector_PinSocket_2.54mm", "TestPoint"];
 
 #[test]
 #[ignore = "needs KiCad's footprints"]
@@ -80,12 +80,14 @@ fn pads_are_where_kicad_has_them() {
             let is_near = |a: &[f64], b: &[f64], by: f64| {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < by)
             };
+            // KiCad's has 6.38 mm where its name says 6.35.
+            let by = if name.contains("Pitch6.35mm") { 0.031 } else { 1e-6 };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
                     && a.kind == b.kind
                     && a.layers == b.layers
-                    && is_near(&a.at, &b.at, 1e-6)
+                    && is_near(&a.at, &b.at, by)
                     && is_near(&a.drill, &b.drill, 1e-6)
                     && is_near(&a.size, &b.size, 0.21)
             };
