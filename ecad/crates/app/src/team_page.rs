@@ -413,8 +413,10 @@ impl Page {
                 let h = ui.paragraph(rest, &words, LINE, text(theme::SMALL, theme::WARNING));
                 rest.cut_top(h);
             }
+            rest.cut_top(5.0);
         }
         rest.y - at.y
+
     }
 
     /// Own parts to tick, or what the others have under the same name.
@@ -480,7 +482,8 @@ fn short(c: &Change) -> String {
 fn state(ui: &mut Ui, mut area: Area, p: &PartNow) {
     let (words, color) = match (&p.approved, p.was_approved) {
         _ if !p.clashes.is_empty() => ("Look at it".to_owned(), theme::WARNING),
-        (Some(_), _) => ("Approved".to_owned(), theme::TEXT),
+        (Some(m), _) if m.who.is_empty() => ("Approved".to_owned(), theme::TEXT),
+        (Some(m), _) => (format!("Approved by {}", m.who), theme::TEXT),
         (None, true) => ("Changed since approved".to_owned(), theme::WARNING),
         (None, false) => return,
     };

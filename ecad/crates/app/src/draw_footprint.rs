@@ -1099,7 +1099,13 @@ impl PadDesk {
                 match key {
                     Key::Escape => self.typing = None,
                     Key::Enter => self.settle(),
-                    Key::Tab => self.begin(field.next()),
+                    // It keeps what is being typed, unless something is wrong with it.
+                    Key::Letter('s') if mods.command => {
+                        self.settle();
+                        out = self.why.is_none().then_some(Pressed::Save).or(out);
+                    }
+                    Key::Tab =>
+ self.begin(field.next()),
                     key => drop(line.key(key, mods)),
                 }
                 continue;

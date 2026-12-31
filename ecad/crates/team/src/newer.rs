@@ -5,7 +5,8 @@ use crate::{Error, Team, part};
 use ecad_board::Board;
 use ecad_library::{Libraries, Scope};
 use ecad_merge::told;
-use ecad_schematic::{Design, LibSymbol, read_lib_symbol};
+use ecad_schematic::{Design, LibSymbol, Page, read_lib_symbol};
+
 use ecad_sexpr::{Doc, NodeId};
 use std::collections::{BTreeMap, HashMap};
 
@@ -202,10 +203,25 @@ pub fn of_design(teams: &[Team], libraries: &Libraries, design: &Design) -> Vec<
             if let Some((there, _)) = new.version.clone().and_then(|v| read_lib_symbol(shelf.doc(&v)?)) {
                 new.care = loose(own, &there);
             }
+            if new.news == News::Changed {
+                let now = new.version.clone().and_then(|v| shelf.doc(&v).cloned());
+                new.what = now.zip(alone(page, own)).map_or(Vec::new(), |(now, own)| told(&own, &now));
+            }
             new
         });
     }
     sorted(all)
+}
+
+/// A symbol of a page in a library of its own.
+fn alone(page: &Page, symbol: &LibSymbol) -> Option<Doc> {
+    let mut doc = Doc::parse(format!("(kicad_symbol_lib (version {}))", page.version)).ok()?;
+    let copy = doc.import(&page.doc, symbol.node);
+    doc.append(doc.root(), copy);
+    let name = doc.arg(copy, 0)?;
+    let plain = doc.text(name).rsplit(':').next()?.to_owned();
+    doc.set_str(name, &plain);
+    Some(doc)
 }
 
 /// Pins that a wire would no longer reach.

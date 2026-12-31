@@ -404,8 +404,15 @@ impl App {
         let (title, mut says) = match &all[..] {
             [] => return None,
             [one] => {
-                let what = one.what.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
-                (format!("{} is newer in the shared library", one.id), format!("Changed {}: {what}. ", by(&one.who, one.when)))
+                let what = match &one.what[..] {
+                    [] => "drawn anew".to_owned(),
+                    [w] => w.clone(),
+                    [w, more @ ..] => format!("{w}, and {} more", more.len()),
+                };
+
+                let name = one.id.split_once(':').map_or(one.id.as_str(), |(_, n)| n);
+                (format!("Newer: {name}"), format!("Changed in the shared library {}: {what}. ", by(&one.who, one.when)))
+
             }
             _ => {
                 let names: Vec<String> = all.iter().map(|n| n.id.clone()).collect();

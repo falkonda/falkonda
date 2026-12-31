@@ -221,3 +221,85 @@ fn own_parts_go_to_the_others() {
     p.waits_for_the_team();
     assert_eq!(p.app.shared_parts().unwrap().len(), 4);
 }
+
+const SYMBOL: &str = "Lab.kicad_symdir/R.kicad_sym";
+
+/// The resistor of the schematics in these tests.
+fn resistor() -> String {
+    let pin = |x: f64, turn: u32, n: u32| {
+        format!(r#"(pin passive line (at {x} 0 {turn}) (length 2.54) (name "~") (number "{n}"))"#)
+    };
+    format!(
+        r#"(kicad_symbol_lib (version 20231120) (generator "test")
+  (symbol "R" (pin_numbers hide) (pin_names (offset 0) hide) (in_bom yes) (on_board yes)
+    (property "Reference" "R" (at 0 0 0)) (property "Value" "R" (at 0 0 0))
+    (symbol "R_0_1" (rectangle (start -2.54 1.27) (end 2.54 -1.27) (stroke (width 0.2)) (fill (type none))))
+    (symbol "R_1_1" {} {})))"#,
+        pin(-5.08, 0, 1),
+        pin(5.08, 180, 2),
+    )
+}
+
+#[test]
+fn a_schematic_takes_in_what_is_newer_and_two_who_disagree_are_asked() {
+    let (room, mut anna, _) = start("team-symbol");
+    std::fs::write(anna.folder().join(SYMBOL), resistor()).unwrap();
+    anna.sync().unwrap();
+    let (_, dir) = Person::with_schematic("team-symbol-pages");
+    for f in ["test.kicad_sch", "power.kicad_sch"] {
+        let text = std::fs::read_to_string(dir.join(f)).unwrap();
+        let text = text.replace(r#"(symbol "R" "#, r#"(symbol "Lab:R" "#).replace(r#"(lib_id "R")"#, r#"(lib_id "Lab:R")"#);
+        std::fs::write(dir.join(f), text).unwrap();
+    }
+    let mut p = Person::at(Document::open(&dir.join("test.kicad_sch")).unwrap());
+    p.app.own_parts = Some(room.0.join("ben"));
+    p.joins(&room);
+    p.clicks_button("Done");
+    p.wait(1.5);
+    p.waits_for_the_team();
+    assert_eq!(p.app.newer_parts(), []);
+
+    // Anna names a pin. The sheet below has the part, too.
+    change(anna.folder(), SYMBOL, r#"(name "~") (number "1")"#, r#"(name "HOT") (number "1")"#);
+    anna.sync().unwrap();
+    p.wait(61.0);
+    p.waits_for_the_team();
+    p.wait(0.1);
+    assert_eq!(p.app.newer_parts(), [("Lab:R", true)]);
+    p.clicks_button("Take it in");
+    assert!(notice(&p).starts_with("3 parts are as in the shared library now"), "{}", notice(&p));
+
+    // Both name the other pin, each in another way.
+    p.clicks(50.8, 50.8);
+    p.clicks_button("change symbol");
+    p.wait(0.2);
+    p.drags_pin("2", [0.0, 0.0]);
+    p.clicks_button("pin name");
+    p.command('a');
+    p.types("COLD");
+    change(anna.folder(), SYMBOL, r#"(name "~""#, r#"(name "WARM""#);
+    anna.sync().unwrap();
+    p.command('s');
+    p.waits_for_the_team();
+    assert_eq!(p.app.wrong_with_symbol(), None);
+    assert_eq!(notice(&p), "Two people changed the same thing in Lab:R. Look at it in the list");
+    assert_eq!(p.symbol_of("R1"), "Lab:R", "it stays the same part");
+
+    p.app.run(Command::Team);
+    p.waits_for_the_team();
+    p.clicks_button("team part Lab:R");
+    let name = |t: &Team| {
+        let text = std::fs::read_to_string(t.folder().join(SYMBOL)).unwrap();
+        ["COLD", "WARM"].into_iter().find(|n| text.contains(n)).unwrap()
+    };
+    anna.sync().unwrap();
+    let first = name(&anna);
+    assert_eq!(anna.part(SYMBOL).unwrap().clashes.len(), 1);
+    p.clicks_button("team other");
+    p.waits_for_the_team();
+    assert_eq!(p.app.wrong_with_team(), None);
+    anna.sync().unwrap();
+    assert_ne!(name(&anna), first);
+    assert_eq!(anna.part(SYMBOL).unwrap().clashes.len(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
