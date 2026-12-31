@@ -255,6 +255,8 @@ fn it_writes_its_flash() {
     t.run(0.08);
     assert_eq!(t.said(), "ready 0\r\n");
     assert_eq!(t.ask("F"), "5a5a5a5a 5a5a5a5a");
+    // It clears the same page each time, and that is counted over a reset.
+    assert_eq!((t.core.worn().most(), t.core.worn().places()), (2, 1));
 }
 
 /// A board goes back a little in time when one of its parts changes its mind.
@@ -263,12 +265,14 @@ fn it_goes_back() {
     let mut t = Table::ready();
     let kept = t.core.keep();
     let first = [t.ask("F"), t.ask("2"), t.ask("t"), t.ask("l")];
+    let worn = t.core.worn().most();
     let (seen, end) = (std::mem::take(&mut t.seen), t.core.now());
     t.core.go_back(&kept);
     t.pins = (0..30).map(|k| t.core.pin(k)).collect();
     assert_eq!([t.ask("F"), t.ask("2"), t.ask("t"), t.ask("l")], first);
     assert_eq!((t.core.now(), t.seen.len()), (end, seen.len()));
     assert!(t.seen == seen);
+    assert_eq!(t.core.worn().most(), worn, "what was taken back wears nothing");
 }
 
 #[test]

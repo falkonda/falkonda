@@ -223,7 +223,7 @@ pub struct Parts {
     usb: Usb,
     /// The port with which it can be any device.
     otg: Option<crate::otg::Usb>,
-    flash: Flash,
+    pub flash: Flash,
     carrier: Carrier,
     ciphers: Ciphers,
     light: Light,

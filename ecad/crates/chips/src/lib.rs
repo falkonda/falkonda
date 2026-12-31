@@ -237,6 +237,12 @@ pub trait Act: Debug + Send + Sync {
         None
     }
 
+    /// How often the place was written that was written most, for memories that this wears out, and how many
+    /// places were written at all.
+    fn worn(&self) -> Option<(u32, usize)> {
+        None
+    }
+
     /// What the program does wrong with it, as the end of a sentence that begins with its name.
     fn warns(&self) -> Option<&'static str> {
         None
