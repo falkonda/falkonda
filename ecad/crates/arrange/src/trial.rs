@@ -119,6 +119,11 @@ const SMALLER_ROUNDS: u64 = 8;
 /// parts, so that one layout is about as good as the best of several.
 const MANY: usize = 400;
 
+/// On a board with a given edge, so many more times other layouts are routed once one is complete, and only while that takes the router
+/// no more steps than this for one of them, which is a few seconds. On 27 boards the best of 12 has 3 % less track than the best of 3.
+const MORE_ROUNDS: u64 = 3;
+const QUICK: u64 = 2_000_000;
+
 /// Boards of up to so many parts are made smaller while everything still gets connected.
 const SHRINKS: usize = 200;
 /// Each time by this, as long as it is worth it: people pay for the area and not for tracks, so these and
@@ -192,8 +197,8 @@ fn search_on(
     // The area of a smaller board to try, and how often that went wrong since the last success.
     let (mut less, mut misses, mut failed) = (None, 0, Vec::new());
     let mut spills = options.spills;
-    // How many layouts of this size came after the first.
-    let mut stays = 0;
+    // How many layouts of this size came after the first, and how many rounds after a complete one within a given edge.
+    let (mut stays, mut more) = (0, 0);
     // Layouts where a part has no room, for when nothing else is there at the end.
     let mut crowded = Vec::new();
     // Which proportions are tried. What fits depends on the parts, such as one long connector.
@@ -227,7 +232,7 @@ fn search_on(
             }
         }
         let mut is_other = true;
-        if is_complete(&all) {
+        if is_complete(&all) && is_new {
             // This is a try with a smaller board. Routing it takes the most time, so the estimate has
             // to be good first.
             let expected = |p: &Proposal| (p.report.wires + p.report.pulls).sqrt() * area(p);
@@ -250,7 +255,8 @@ fn search_on(
                 failed.extend(less);
             }
         } else {
-            all.extend(try_soon(board, Some(roles), layouts, Some(Race::new(u64::MAX)), compute, watch, prepare)?);
+            let most = if is_complete(&all) { HARDER.saturating_mul(all[0].steps) } else { u64::MAX };
+            all.extend(try_soon(board, Some(roles), layouts, Some(Race::new(most)), compute, watch, prepare)?);
             best_first(&mut all);
         }
         if watch.is_stopped() {
@@ -265,6 +271,7 @@ fn search_on(
                 let Some(m) = (misses..MISSES.len()).find(is_open) else { break };
                 (less, misses) = (Some(next(&MISSES[m])), m);
             }
+            true if !is_new && more < MORE_ROUNDS && all[0].steps <= QUICK && is_shrunk(board) => more += 1,
             true => break,
             false if round + 1 >= ROUNDS => break,
             // Another layout may do for the last connections before a larger board, and more so for lengths: a pair that
@@ -286,6 +293,16 @@ fn search_on(
         all = try_soon(board, Some(roles), crowded, None, compute, watch, prepare)?;
     }
     take_time(&mut all, compute, watch)?;
+    if more > 0 {
+        // Rounds know nothing of each other, and two that look alike are no choice.
+        let mut different: Vec<Trial> = Vec::new();
+        for t in all {
+            if different.iter().all(|d| is_other_layout(&d.proposal, &t.proposal)) {
+                different.push(t);
+            }
+        }
+        all = different;
+    }
     all.truncate(most);
     let is_small = all.first().is_some_and(|t| t.is_good() && t.proposal.outline.is_some() && t.to_back() == 0);
     if follows && is_small && !watch.is_stopped() {
@@ -299,6 +316,14 @@ fn search_on(
         all = with(&found);
     }
     Ok(all)
+}
+
+/// Whether a quarter of the parts are elsewhere, by a tenth of the board.
+fn is_other_layout(a: &Proposal, b: &Proposal) -> bool {
+    let (wide, high) = ecad_geom::Rect::of(a.moves.iter().map(|m| m.to)).size();
+    let far = wide.max(high) as f64 / 10.0;
+    let elsewhere = a.moves.iter().zip(&b.moves).filter(|(a, b)| a.node != b.node || a.to.distance(b.to) > far).count();
+    elsewhere * 4 > a.moves.len() || a.moves.len() != b.moves.len()
 }
 
 /// Boards are not tried closer to the smallest one than this.

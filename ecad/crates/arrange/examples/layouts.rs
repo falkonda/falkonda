@@ -12,7 +12,6 @@ use ecad_autoroute::wishes::Wishes;
 use ecad_autoroute::{route_as_wished, strip};
 use ecad_board::Board;
 use ecad_compute::{Choice, Compute, Watch};
-use ecad_congest::Weights;
 use ecad_roles::Roles;
 use ecad_rules::Rules;
 use ecad_shape::Places;
@@ -124,12 +123,13 @@ fn order(a: &[f64], b: &[f64]) -> f64 {
 type All = BTreeMap<String, BTreeMap<String, Vec<(u64, Layout)>>>;
 
 fn layouts(list: &Path) -> All {
-    let via = Weights::default().via;
+    let via = 3.0;
     let mut all = All::new();
     for l in lines(list).iter().filter(|l| l.len() > 12) {
         let n = |i: usize| l[i].parse::<f64>().unwrap();
         let (own, habits) = (n(7) + n(9), 1.0 + 0.1 * (10.0 - n(16)));
-        let layout = Layout { guess: n(8) + n(9), parts: [n(3), n(4), n(5), n(6), n(7), n(9)], open: n(12), cost: (n(14) + via * n(13) + own) * habits, vias: n(13), track: n(14) };
+        // Habits can be told before a board is routed, so the guess has them too.
+        let layout = Layout { guess: (n(8) + n(9)) * habits, parts: [n(3), n(4), n(5), n(6), n(7), n(9)].map(|p| p * habits), open: n(12), cost: (n(14) + via * n(13) + own) * habits, vias: n(13), track: n(14) };
         all.entry(l[0].clone()).or_default().entry(l[1].clone()).or_default().push((l[2].parse().unwrap(), layout));
     }
     // They come in the order in which cores were done.
@@ -171,6 +171,9 @@ fn judge(list: &Path) {
         v.iter().map(|l| (std::array::from_fn(|i| (l.parts[i] - means[i]) / mean), l.rank().min(mean * 1.5) / mean - 1.0)).collect()
     };
     let mut sums = [0.0; 7];
+    // For so many layouts and so many of them routed: by the estimate and by the judge.
+    const COUNTS: [usize; 4] = [3, 6, 12, 24];
+    let mut curve = [[[0.0; 2]; 4]; 4];
     for (i, (name, v)) in boards.iter().enumerate() {
         let others: Vec<_> = boards.iter().enumerate().filter(|b| b.0 != i).flat_map(|b| rows(&b.1.1)).collect();
         let by = learned(&others);
@@ -184,16 +187,33 @@ fn judge(list: &Path) {
             order.sort_by(|&a, &b| by[a].total_cmp(&by[b]));
             order[..count].iter().map(|&i| v[i]).min_by(|a, b| a.rank().total_cmp(&b.rank())).unwrap().cost / mean
         };
+        for (a, &many) in COUNTS.iter().enumerate() {
+            for (b, &routed) in COUNTS.iter().enumerate().filter(|c| *c.1 <= many) {
+                for (c, by) in [&guess, &says].into_iter().enumerate() {
+                    let groups: Vec<Vec<usize>> = (0..v.len()).collect::<Vec<_>>().chunks(many).map(<[usize]>::to_vec).collect();
+                    let best = |group: &Vec<usize>| {
+                        let mut group = group.clone();
+                        group.sort_by(|&a, &b| by[a].total_cmp(&by[b]));
+                        group.iter().take(routed).map(|&i| v[i]).min_by(|a, b| a.rank().total_cmp(&b.rank())).unwrap().cost / mean
+                    };
+                    curve[a][b][c] += groups.iter().map(best).sum::<f64>() / groups.len() as f64 / boards.len() as f64;
+                }
+            }
+        }
         let now = [order(&guess, &ranks), order(&says, &ranks), picked(&guess, 1), picked(&says, 1), picked(&guess, 3), picked(&says, 3), picked(&ranks, 1)];
         println!("{name}: {}", now.map(|n| format!("{n:.3}")).join(" "));
         now.iter().zip(&mut sums).for_each(|(n, s)| *s += n / boards.len() as f64);
     }
     println!("Mean of {} boards, against their mean layout. Order told by the estimate {:.2}, by the learned judge {:.2}. First one: {:.3} and {:.3}. Best of the first three: {:.3} and {:.3}. Best of all: {:.3}", boards.len(), sums[0], sums[1], sums[2], sums[3], sums[4], sums[5], sums[6]);
+    println!("| Layouts searched | {} |\n| --- | --- | --- | --- | --- |", COUNTS.map(|c| format!("{c} routed, estimate / judge")).join(" | "));
+    for (a, many) in COUNTS.iter().enumerate() {
+        println!("| {many} | {} |", (0..4).map(|b| if b <= a { format!("{:.3} / {:.3}", curve[a][b][0], curve[a][b][1]) } else { String::new() }).collect::<Vec<_>>().join(" | "));
+    }
     println!("What it learned from all boards for a millimetre of track, a crossing, a via, a millimetre without room, a millimetre of fast signals and of pulls: {:.2?}", learned(&boards.iter().flat_map(|b| rows(&b.1)).collect::<Vec<_>>()));
 }
 
 fn table(list: &Path) {
-    let via = Weights::default().via;
+    let via = 3.0;
     let all = layouts(list);
     let least = |v: &[Layout], by: fn(&Layout) -> f64| *v.iter().min_by(|a, b| by(a).total_cmp(&by(b))).unwrap();
     let mean = |v: &[Layout], of: fn(&Layout) -> f64| v.iter().map(of).sum::<f64>() / v.len() as f64;
