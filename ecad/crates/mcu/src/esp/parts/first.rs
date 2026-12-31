@@ -347,6 +347,8 @@ impl Parts {
             _ if at == CHANCE => self.any_number(now),
             AIR if k == 0xC00 => (now / (HZ / 1_000_000)) as u32,
             AIR if k == 0x90 => self.last_buffer(),
+            // Which version of the parts for Bluetooth it has.
+            _ if at == START + 0x7_1204 => 0x0800_0900,
             _ if is_radio(at) => {
                 let value = self.own(at);
                 self.asked.answer(at, value)

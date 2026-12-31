@@ -107,6 +107,7 @@ impl Parts {
             0x6_802C if has(31) => 18,
             0x6_9018 if has(1) || has(13) => 21,
             0x6_B000 if !has(0) => 1,
+            0x7_1200 if has(8) => 12,
             _ => return,
         };
         self.missing |= 1 << what;
