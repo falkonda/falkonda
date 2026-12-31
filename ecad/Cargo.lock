@@ -980,6 +980,7 @@ dependencies = [
  "ecad-datasheet",
  "ecad-diff",
  "ecad-draft",
+ "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",
@@ -1455,7 +1456,10 @@ dependencies = [
  "ecad-poly",
  "ecad-scene",
  "ecad-shape",
+ "ecad-space",
  "ecad-stackup",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
