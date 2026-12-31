@@ -4,6 +4,7 @@
 //! layouts is picked. If it has an edge, the first layouts keep to that, and then come smaller boards
 //! with an edge of their own.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::{App, Command};
 use crate::auto::{MOVES, time, words_of_search};
 use crate::document::{Goal, Target, track_length};
@@ -259,9 +260,9 @@ impl Choice {
         };
         let all: Vec<_> = self.all.iter().enumerate().map(measure).collect();
         let first = match (&self.own, &self.trial) {
-            (Some(_), _) => "Best new one",
-            (None, Some(_)) => "Best so far",
-            (None, None) => "Best",
+            (Some(_), _) => word!("Best new one"),
+            (None, Some(_)) => word!("Best so far"),
+            (None, None) => word!("Best"),
         };
         let is_choice = self.own.is_some() || (0..all.len()).filter(|i| self.is_offered(*i)).count() > 1;
         if !is_choice {
@@ -279,14 +280,14 @@ impl Choice {
     }
 
     /// How the first of the others that is better at something compares with the board as it was, in words.
-    fn against_own(&self) -> Option<String> {
+    fn against_own(&self) -> Option<Said> {
         let own = self.own_measure()?;
         let review = self.own.as_ref()?.review.as_ref();
-        let words = |(l, name): (&Layout, Option<&str>)| {
+        let words = |(l, name): (&Layout, Option<&'static str>)| {
             let (name, r, [w, h]) = (name?, l.routed.as_ref()?, l.size);
             let new = Measure { area: w * h, length: r.length, vias: r.vias };
             let points = review.map_or(0.0, |r| l.review.points() - r.points());
-            Some(compared(name, new, own, points))
+            Some(compared(Said::known(name), new, own, points))
         };
         let all: Vec<_> = self.all.iter().zip(self.strengths()).filter_map(words).collect();
         let best = all.iter().find(|w| w.0).or(all.first())?;
@@ -416,7 +417,7 @@ fn made(start: &Start, proposal: &Proposal) -> Result<Made, EditError> {
     let own = &start.ready;
     let mut board = own.board.clone();
     let old = old_tracks(&board, proposal);
-    board.edit("Place parts", |e| {
+    board.edit(word!("Place parts"), |e| {
         e.delete(&old)?;
         proposal.apply(e)
     })?;
@@ -426,7 +427,7 @@ fn made(start: &Start, proposal: &Proposal) -> Result<Made, EditError> {
     if !start.has_areas {
         let ground: Vec<NodeId> = areas(&board).collect();
         if !ground.is_empty() {
-            board.edit("Leave ground out", |e| e.delete(&ground))?;
+            board.edit(word!("Leave ground out"), |e| e.delete(&ground))?;
         }
     }
     let mini = Mini::of_board(&board);
@@ -512,7 +513,7 @@ pub(crate) fn size_of(board: &Board) -> [f64; 2] {
 fn faults(mut board: Board) -> Vec<Doubt> {
     let poured = ecad_fill::refill(board.clone());
     // If that fails, the areas are found to be wrong.
-    let _ = board.edit("Fill", |e| poured.store(e));
+    let _ = board.edit(word!("Fill"), |e| poured.store(e));
     doubts(&board, false)
 }
 
@@ -547,7 +548,7 @@ fn try_all(
         Ok(Layout { doubts: Some(found), ..layout(own, t.proposal.clone(), Some(routed))? })
     };
     let all_finished = |all: &[ecad_arrange::Trial]| -> Result<Vec<Layout>, EditError> {
-        watch.begin("finishing the best ones");
+        watch.begin(word!("finishing the best ones"));
         let all: Result<Vec<Layout>, EditError> =
             compute.pool.install(|| all.par_iter().map(finished).collect());
         let mut all = all?;
@@ -599,10 +600,6 @@ fn is_same(a: &Proposal, b: &Proposal) -> bool {
     a.outline == b.outline && places(a) == places(b)
 }
 
-pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
-}
-
 /// One of the boards to choose from. Says whether it was picked, and where its words go.
 fn field(ui: &mut Ui, key: u64, row: Area, is_chosen: bool, mini: &Option<Mini>) -> (bool, Area) {
     let r = ui.sense(key, row);
@@ -624,7 +621,7 @@ fn field(ui: &mut Ui, key: u64, row: Area, is_chosen: bool, mini: &Option<Mini>)
 /// How good the places of the parts are, at the right end of a line.
 fn points(ui: &mut Ui, line: Area, review: Option<&Review>) {
     if let Some(r) = review {
-        let words = format!("{:.1} of 10", r.points());
+        let words = say!("{:.1} of 10", r.points());
         ui.text(line, Side::Right, &words, text(theme::SMALL, theme::TEXT));
     }
 }
@@ -648,33 +645,35 @@ struct Measure {
 
 /// A board called `name` against the one as it was: whether it is better at something, and the words for it. Only
 /// what can be seen counts. `points` is how many more it has.
-fn compared(name: &str, new: Measure, own: Measure, points: f64) -> (bool, String) {
+fn compared(name: Said, new: Measure, own: Measure, points: f64) -> (bool, Said) {
     let (mut good, mut bad) = (Vec::new(), Vec::new());
-    let mut say = |is_good: bool, words: String| if is_good { &mut good } else { &mut bad }.push(words);
+    let mut say = |is_good: bool, words: Said| if is_good { &mut good } else { &mut bad }.push(words);
     let area = 100.0 * (new.area / own.area - 1.0);
     if area.abs() >= 1.0 {
-        say(area < 0.0, format!("{:.0} % {}", area.abs(), if area < 0.0 { "smaller" } else { "larger" }));
+        say(area < 0.0, if area < 0.0 { say!("{:.0} % smaller", area.abs()) } else { say!("{:.0} % larger", area.abs()) });
     }
     let length = new.length - own.length;
     if length.abs() > 0.01 * own.length {
-        say(length < 0.0, format!("{:.0} mm {} track", length.abs(), if length < 0.0 { "less" } else { "more" }));
+        say(length < 0.0, if length < 0.0 { say!("{:.0} mm less track", length.abs()) } else { say!("{:.0} mm more track", length.abs()) });
     }
     if new.vias != own.vias {
-        let what = if new.vias.abs_diff(own.vias) == 1 { "via" } else { "vias" };
-        let more = if new.vias < own.vias { "fewer" } else { "more" };
-        say(new.vias < own.vias, format!("{} {more} {what}", new.vias.abs_diff(own.vias)));
+        let n = new.vias.abs_diff(own.vias);
+        let is_good = new.vias < own.vias;
+        say(is_good, if is_good { say!("{n} fewer via|{n} fewer vias") } else { say!("{n} more via|{n} more vias") });
     }
     // They stand on both cards, so they only count here if nothing else tells the two apart.
     if good.is_empty() && bad.is_empty() && points.abs() >= 0.05 {
-        let more = if points > 0.0 { "more" } else { "fewer" };
-        if points > 0.0 { &mut good } else { &mut bad }.push(format!("{:.1} {more} points", points.abs()));
+        match points > 0.0 {
+            true => good.push(say!("{:.1} more points", points)),
+            false => bad.push(say!("{:.1} fewer points", -points)),
+        }
     }
-    let (good, bad) = (good.join(", "), bad.join(", "));
+    let (good, bad) = (Said::join(good, ", "), Said::join(bad, ", "));
     let words = match (good.is_empty(), bad.is_empty()) {
-        (true, true) => "The best new one is as good as yours.".to_owned(),
-        (true, false) => format!("Yours is still the best. The new one: {bad}."),
-        (false, true) => format!("{name} against yours: {good}."),
-        (false, false) => format!("{name} against yours: {good}, but {bad}."),
+        (true, true) => say!("The best new one is as good as yours."),
+        (true, false) => say!("Yours is still the best. The new one: {bad}."),
+        (false, true) => say!("{name} against yours: {good}."),
+        (false, false) => say!("{name} against yours: {good}, but {bad}."),
     };
     (!good.is_empty(), words)
 }
@@ -699,14 +698,14 @@ fn strengths(all: &[Option<Measure>], own: Option<Measure>, first: &'static str)
             out[alike[0]] = Some(name);
         }
     };
-    least("Smallest", &|m| m.area);
-    least("Short tracks", &|m| m.length);
-    least("Fewest vias", &|m| m.vias as f64);
+    least(word!("Smallest"), &|m| m.area);
+    least(word!("Short tracks"), &|m| m.length);
+    least(word!("Fewest vias"), &|m| m.vias as f64);
     out
 }
 
 /// Words in the room of two lines, also if they need less, so that what is below stays where it is.
-fn two_lines(ui: &mut Ui, rest: &mut Area, words: &str, style: TextStyle) {
+fn two_lines(ui: &mut Ui, rest: &mut Area, words: impl Say, style: TextStyle) {
     let lines = ui.wrapped(words, rest.w, 2, style);
     for i in 0..2 {
         let row = rest.cut_top(STEP);
@@ -722,16 +721,16 @@ fn verdict(ui: &mut Ui, mut at: Area, doubts: &Option<Vec<Doubt>>) {
         return;
     }
     let (words, color) = match is_wrong(doubts) {
-        true => ("Has mistakes", theme::WARNING),
-        false if has_question(doubts) => ("One thing to measure", theme::WARNING),
-        false => ("No mistakes", theme::QUIET),
+        true => (say!("Has mistakes"), theme::WARNING),
+        false if has_question(doubts) => (say!("One thing to measure"), theme::WARNING),
+        false => (say!("No mistakes"), theme::QUIET),
     };
     ui.text(at.cut_top(STEP), Side::Left, words, text(theme::SMALL, color));
 }
 
 /// Says at the foot of the panel what is wrong with the chosen layout, and which one is right. That
 /// is found out later, so nothing above it moves.
-fn wrong_with_it(ui: &mut Ui, choice: &Choice, said: &[String], is_bad: bool, rest: &mut Area) {
+fn wrong_with_it(ui: &mut Ui, choice: &Choice, said: &[Said], is_bad: bool, rest: &mut Area) {
     let (quiet, warning) =
         (text(theme::SMALL, theme::QUIET), text(theme::SMALL, theme::WARNING));
     let mut lines = Vec::new();
@@ -742,9 +741,9 @@ fn wrong_with_it(ui: &mut Ui, choice: &Choice, said: &[String], is_bad: bool, re
     if is_bad && let Some(l) = choice.all.iter().find(is_right) {
         let i = choice.all.iter().position(|o| std::ptr::eq(o, l));
         let [w, h] = l.size;
-        let words = match i.and_then(|i| choice.strengths()[i]) {
-            Some(name) => format!("The one called \u{201c}{name}\u{201d} has no mistakes."),
-            None => format!("The one of {w:.0} × {h:.0} mm has no mistakes."),
+        let words = match i.and_then(|i| choice.strengths()[i]).map(Said::known) {
+            Some(name) => say!("The one called \u{201c}{name}\u{201d} has no mistakes."),
+            None => say!("The one of {w:.0} × {h:.0} mm has no mistakes."),
         };
         lines.extend(ui.wrapped(&words, rest.w, 2, quiet).into_iter().map(|l| (l, quiet)));
     }
@@ -788,10 +787,10 @@ impl App {
     pub fn works_on(&self) -> Option<&'static str> {
         let tries = self.layouts.choice.as_ref().is_some_and(|c| c.trial.is_some());
         [
-            (self.is_making_whole(), "making the board"),
-            (self.layouts.is_placing(), "placing"),
-            (self.auto.is_busy(), "routing"),
-            (tries, "trying the layouts"),
+            (self.is_making_whole(), word!("making the board")),
+            (self.layouts.is_placing(), word!("placing")),
+            (self.auto.is_busy(), word!("routing")),
+            (tries, word!("trying the layouts")),
         ]
         .into_iter()
         .find_map(|(is, what)| is.then_some(what))
@@ -1004,7 +1003,7 @@ impl App {
         };
         if !std::ptr::eq(running.board.as_ptr(), Arc::as_ptr(&doc.board)) {
             self.layouts.running = None;
-            let text = "Placing has stopped, as the board was changed";
+            let text = say!("Placing has stopped, as the board was changed");
             return self.tell(text.to_owned(), false);
         }
         if self.has_hands_full() {
@@ -1012,17 +1011,17 @@ impl App {
         }
         let made = match running.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("this program has a fault there".to_owned()),
-            Ok(made) => made.map_err(|e| e.to_string()),
+            Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
+            Ok(made) => made.map_err(|e| e.to_string()).map_err(Said::from),
         };
         let Some(mut running) = self.layouts.running.take() else { return };
         let (trial, checks) = (running.trial.take(), running.checks.take());
         let (origin, is_ours) = (running.origin.clone(), running.is_ours);
         drop(running);
         match made {
-            Err(e) => self.tell(format!("The parts could not be placed: {e}"), true),
+            Err(e) => self.tell(say!("The parts could not be placed: {e}"), true),
             Ok(found) if found.all.is_empty() => {
-                self.tell("There is nothing that may move".to_owned(), false);
+                self.tell(say!("There is nothing that may move"), false);
             }
             Ok(Found { all, layers, .. }) => {
                 let own = Own::of(&doc.board).filter(|_| self.layouts.is_all && !is_ours);
@@ -1075,8 +1074,8 @@ impl App {
         choice.has_two_edges |= trial.edge.load(Ordering::Relaxed) != KEEPS;
         let tried = match trial.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("this program has a fault there".to_owned()),
-            Ok(tried) => tried.map_err(|e| e.to_string()),
+            Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
+            Ok(tried) => tried.map_err(|e| e.to_string()).map_err(Said::from),
         };
         let (all, has_new_edge) = match tried {
             Ok(found) if found.goes_on => (found.all, found.has_new_edge),
@@ -1094,7 +1093,7 @@ impl App {
             }
             Err(e) => {
                 choice.trial = None;
-                return self.tell(format!("The layouts could not be routed: {e}"), true);
+                return self.tell(say!("The layouts could not be routed: {e}"), true);
             }
         };
         let Some(mut choice) = self.layouts.choice.take() else { return };
@@ -1156,7 +1155,7 @@ impl App {
         }
         let Some(doc) = &mut self.doc else { return };
         let old = Board::clone(&doc.board);
-        doc.take_moved(choice.board().clone().in_place_of(old, "Place parts"), "Place parts");
+        doc.take_moved(choice.board().clone().in_place_of(old, say!("Place parts")), word!("Place parts"));
         choice.version = doc.versions.now();
         let moved: Vec<NodeId> = choice.proposal().moves.iter().map(|m| m.node).collect();
         let unmet = ecad_arrange::wish::misplaced(&doc.board).into_iter();
@@ -1245,7 +1244,7 @@ impl App {
     /// Width and height of each layout to choose from.
     pub fn layout_sizes(&self) -> Vec<String> {
         let all = self.layouts.choice.iter().flat_map(|c| &c.all);
-        all.map(|l| format!("{:.0} × {:.0} mm", l.size[0], l.size[1])).collect()
+        all.map(|l| say!("{:.0} × {:.0} mm", l.size[0], l.size[1]).into()).collect()
     }
 
     /// Whether the search for a better layout came to its end by itself, for tests.
@@ -1256,7 +1255,7 @@ impl App {
     /// What is said about the search for a better layout, for tests. Nothing if there is none.
     pub fn layouts_search(&self) -> Option<[String; 2]> {
         let trial = self.layouts.choice.as_ref()?.trial.as_ref()?;
-        Some(words_of_search(&trial.watch, None))
+        Some(words_of_search(&trial.watch, None).map(String::from))
     }
 
     /// What is said about each layout, for tests and trials without a screen.
@@ -1264,14 +1263,14 @@ impl App {
         let word = |l: &Layout| {
             let r = l.routed.as_ref();
             let tracks =
-                r.map(|r| format!(", {} open, {:.0} mm, {} vias", r.open, r.length, r.vias));
+                r.map(|r| say!(", {} open, {:.0} mm, {} vias", r.open, r.length, r.vias));
             let wrong = l.doubts.iter().flatten().map(|d| d.text.as_str()).collect::<Vec<_>>();
             let [w, h] = l.size;
             let back = match l.to_back {
-                0 => String::new(),
-                n => format!(", {n} on the back"),
+                0 => Said::default(),
+                n => say!(", {n} on the back"),
             };
-            format!("{w:.0} × {h:.0} mm{}{back} [{}]", tracks.unwrap_or_default(), wrong.join("; "))
+            say!("{w:.0} × {h:.0} mm{}{back} [{}]", tracks.unwrap_or_default(), wrong.join("; ")).into()
         };
         self.layouts.choice.iter().flat_map(|c| &c.all).map(word).collect()
     }
@@ -1283,10 +1282,10 @@ impl App {
         let Some(choice) = &self.layouts.choice else {
             let done = self.layouts.running.as_ref();
             let done = done.map_or(0, |r| r.watch.done.load(Ordering::Relaxed)) as f32 / 1000.0;
-            self.ui.text(rest.cut_top(26.0), Side::Left, "Placing the parts", title);
-            let words = "Trying thousands of places for each of them";
+            self.ui.text(rest.cut_top(26.0), Side::Left, say!("Placing the parts"), title);
+            let words = say!("Trying thousands of places for each of them");
             // Then they only have to be compared.
-            let words = if done < 1.0 { words } else { "Comparing the best ones" };
+            let words = if done < 1.0 { words } else { say!("Comparing the best ones") };
             self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
             rest.cut_top(6.0);
             let line = rest.cut_top(4.0);
@@ -1295,31 +1294,31 @@ impl App {
                 false => self.ui.moving_line(line, self.now),
             }
             rest.cut_top(14.0);
-            if self.ui.side_button("stop placing", rest.cut_top(theme::BUTTON), "Stop") {
+            if self.ui.side_button("stop placing", rest.cut_top(theme::BUTTON), say!("Stop")) {
                 self.layouts = Layouts::default();
             }
             return;
         };
         let mut row = rest.cut_top(theme::BUTTON);
-        let done = self.ui.side_button("layout done", row.cut_right(72.0), "Done");
+        let done = self.ui.side_button("layout done", row.cut_right(72.0), say!("Done"));
         let head = match (choice.all.len(), choice.proposal().moves.len()) {
-            _ if choice.has_no_other() && choice.trial.is_none() => "Yours is the best".to_owned(),
-            (2.., _) => "Choose a layout".to_owned(),
-            (_, 1) if !self.layouts.is_all => "1 part is placed".to_owned(),
-            (_, n) if !self.layouts.is_all => format!("{n} parts are placed"),
-            _ => "All parts are placed".to_owned(),
+            _ if choice.has_no_other() && choice.trial.is_none() => say!("Yours is the best"),
+            (2.., _) => say!("Choose a layout"),
+            (_, 1) if !self.layouts.is_all => say!("1 part is placed"),
+            (_, n) if !self.layouts.is_all => say!("{n} parts are placed"),
+            _ => say!("All parts are placed"),
         };
         self.ui.text(row, Side::Left, &head, title);
         let (keys, is_all) = (self.keys_for(Command::Arrange), self.layouts.is_all);
         let mut said = Vec::new();
         for (names, what) in
-            [(&choice.unmet, "No room"), (&choice.on_others, "Something is in the way")]
+            [(&choice.unmet, say!("No room")), (&choice.on_others, say!("Something is in the way"))]
         {
             let names = names.join(", ");
             match is_all {
                 _ if names.is_empty() => {}
-                true => said.push(format!("{what} where they are wanted: {names}")),
-                false => said.push(format!(
+                true => said.push(say!("{what} where they are wanted: {names}")),
+                false => said.push(say!(
                     "{what} for {names} at that place while the others stay. {keys} places all anew."
                 )),
             }
@@ -1332,25 +1331,25 @@ impl App {
                 said.clear();
                 let is_best = choice.trial.is_none() && choice.has_no_other();
                 plain = Some(match is_best {
-                    true => "No layout was found that is better than yours".to_owned(),
-                    false => "Your board stays until you pick another".to_owned(),
+                    true => say!("No layout was found that is better than yours"),
+                    false => say!("Your board stays until you pick another"),
                 });
                 &own.doubts
             }
             own => {
                 let (mm, vias) = l.lost;
                 let vias = match vias {
-                    0 => String::new(),
-                    n => format!(" and {}", count(n, "via", "vias")),
+                    0 => Said::default(),
+                    n => say!(" and {}", say!("{} via|{} vias", n)),
                 };
                 plain = match (own.is_some() && mm > 0.0, l.has_new_edge) {
                     (true, true) => {
-                        Some(format!("Your edge, {mm:.0} mm of track{vias} go for this one"))
+                        Some(say!("Your edge, {mm:.0} mm of track{vias} go for this one"))
                     }
                     (true, false) => {
-                        Some(format!("Your {mm:.0} mm of track{vias} go for this one"))
+                        Some(say!("Your {mm:.0} mm of track{vias} go for this one"))
                     }
-                    (false, true) => Some("The edge of your board changes for this one".to_owned()),
+                    (false, true) => Some(say!("The edge of your board changes for this one")),
                     (false, false) => None,
                 };
                 &l.doubts
@@ -1360,28 +1359,28 @@ impl App {
         let is_whole = is_own || choice.with_tracks;
         let later = known.iter().flatten().filter(|d| is_whole || d.about != About::Connections);
         said.extend(later.map(|d| match is_whole {
-            true => d.text.clone(),
-            false => format!("Once it has its tracks: {}", d.text),
+            true => Said::from(d.text.clone()),
+            false => say!("Once it has its tracks: {}", d.text),
         }));
         // Right below the head, as what is found later must not push it away from the pointer.
         let (mut switch, mut route) = (false, false);
         if !is_own && !choice.with_tracks {
             rest.cut_top(8.0);
-            route = self.ui.main_button("Route: lay the tracks", rest.cut_top(theme::BUTTON));
+            route = self.ui.main_button(say!("Route: lay the tracks"), rest.cut_top(theme::BUTTON));
             rest.cut_top(6.0);
         }
         wrong_with_it(&mut self.ui, choice, &said, is_wrong(known) && !is_own, &mut rest);
         // The layers above say it already, if they are there.
         let words = choice.layers.as_deref().filter(|_| !is_own && self.layers.offer.is_none());
-        for words in plain.as_deref().into_iter().chain(words) {
-            for line in self.ui.wrapped(words, rest.w, 3, quiet) {
+        for words in plain.into_iter().chain(words.map(|w| Said::from(w.to_owned()))) {
+            for line in self.ui.wrapped(&words, rest.w, 3, quiet) {
                 self.ui.text(rest.cut_top(STEP), Side::Left, &line, quiet);
             }
         }
         if !is_own && l.to_back > 0 {
-            let words = format!(
-                "{} on the back. Soldering both sides costs about {:.0} dollars more for an order.",
-                count(l.to_back, "part is", "parts are"),
+            let words = say!(
+                "{} part is on the back. Soldering both sides costs about {:.0} dollars more for an order.|{} parts are on the back. Soldering both sides costs about {:.0} dollars more for an order.",
+                l.to_back,
                 ecad_finish::extra_for_back(),
             );
             for line in self.ui.wrapped(&words, rest.w, 3, quiet) {
@@ -1393,7 +1392,7 @@ impl App {
         // From the beginning, as nothing that is found later may move a button.
         let offers_back = self.layouts.is_all && is_shrunk(choice.board());
         if offers_back {
-            let kinds = [("Parts on both sides".to_owned(), false), ("Top only".to_owned(), true)];
+            let kinds = [(say!("Parts on both sides"), false), (say!("Top only"), true)];
             let row = rest.cut_top(32.0);
             front_only = self.ui.one_of("sides", row, &kinds, choice.front_only);
             rest.cut_top(8.0);
@@ -1402,11 +1401,11 @@ impl App {
             // How many tries it takes shows only at the end, so no part of a whole is shown.
             let edge = trial.edge.load(Ordering::Relaxed);
             let title = match l.routed.is_some() {
-                _ if edge == RUNS => "Trying a new edge",
-                true => "Looking for a better one",
-                false => "Trying which one routes best",
+                _ if edge == RUNS => say!("Trying a new edge"),
+                true => say!("Looking for a better one"),
+                false => say!("Trying which one routes best"),
             };
-            let then = (edge == FOLLOWS).then_some("After that it tries a new edge");
+            let then = (edge == FOLLOWS).then_some(say!("After that it tries a new edge"));
             let [what, ends] = words_of_search(&trial.watch, then);
             let mut row = rest.cut_top(20.0);
             self.ui.text(row.cut_right(70.0), Side::Right, &time(trial.since.elapsed()), quiet);
@@ -1418,9 +1417,9 @@ impl App {
             }
             rest.cut_top(8.0);
             let words = match (l.routed.is_some(), choice.own.is_some()) {
-                (false, _) => "Each gets its tracks now, to see which one is best.",
-                (true, true) => "Take one whenever you like. The best new one is right below yours.",
-                (true, false) => "Take one whenever you like. The best one so far is at the top.",
+                (false, _) => say!("Each gets its tracks now, to see which one is best."),
+                (true, true) => say!("Take one whenever you like. The best new one is right below yours."),
+                (true, false) => say!("Take one whenever you like. The best one so far is at the top."),
             };
             two_lines(&mut self.ui, &mut rest, words, quiet);
             rest.cut_top(8.0);
@@ -1428,30 +1427,30 @@ impl App {
             // It takes as much room as before, so that nothing moves away from the pointer.
             let mut row = rest.cut_top(20.0);
             self.ui.text(row.cut_right(70.0), Side::Right, &time(took), quiet);
-            self.ui.text(row, Side::Left, "Finished", text(theme::BODY, theme::TEXT).medium());
+            self.ui.text(row, Side::Left, say!("Finished"), text(theme::BODY, theme::TEXT).medium());
             self.ui.done_line(rest.cut_top(4.0), 1.0);
             rest.cut_top(6.0);
             let has_both = choice.all.iter().any(|l| l.has_new_edge) && choice.all.iter().any(|l| !l.has_new_edge);
             let words = match (is_own, choice.has_no_other(), choice.chosen) {
-                _ if has_both => "The best one comes first, with your edge and with a new one",
-                (_, true, _) => "No try was better than yours",
-                (true, ..) => "The best new one is right below yours",
-                (false, _, 0) => "The best one is on the board",
-                _ if choice.own.is_some() => "The best new one is right below yours. You chose another",
-                _ => "The best one is at the top. You chose another",
+                _ if has_both => say!("The best one comes first, with your edge and with a new one"),
+                (_, true, _) => say!("No try was better than yours"),
+                (true, ..) => say!("The best new one is right below yours"),
+                (false, _, 0) => say!("The best one is on the board"),
+                _ if choice.own.is_some() => say!("The best new one is right below yours. You chose another"),
+                _ => say!("The best one is at the top. You chose another"),
             };
             two_lines(&mut self.ui, &mut rest, words, quiet);
             rest.cut_top(8.0);
             let words = match choice.has_no_other() {
-                true => String::new(),
-                false => choice.against_own().unwrap_or("Click another one to take it instead.".to_owned()),
+                true => Said::default(),
+                false => choice.against_own().unwrap_or(say!("Click another one to take it instead.")),
             };
             two_lines(&mut self.ui, &mut rest, &words, quiet);
             rest.cut_top(8.0);
         }
         if choice.trial.is_none() && !is_own && l.routed.is_some() && choice.with_tracks {
             let row = rest.cut_top(24.0);
-            switch = self.ui.check("with tracks", row, "With its tracks", choice.with_tracks);
+            switch = self.ui.check("with tracks", row, say!("With its tracks"), choice.with_tracks);
             rest.cut_top(8.0);
         }
         let (mut pick, mut go, mut keep) = (None, None, false);
@@ -1469,19 +1468,19 @@ impl App {
                 let (clicked, mut inner) = field(ui, id("own layout"), row, is_own, &own.mini);
                 keep = clicked;
                 let line = inner.cut_top(20.0);
-                ui.text(line, Side::Left, "Yours", name);
+                ui.text(line, Side::Left, say!("Yours"), name);
                 points(ui, line, own_review);
                 let [w, h] = own.size;
-                let size = format!("{w:.0} × {h:.0} mm");
+                let size = say!("{w:.0} × {h:.0} mm");
                 ui.text(inner.cut_top(STEP), Side::Left, &size, quiet);
-                let words = format!("{:.0} mm, {}", own.length, count(own.vias, "via", "vias"));
+                let words = say!("{:.0} mm, {}", own.length, say!("{} via|{} vias", own.vias));
                 ui.text(inner.cut_top(STEP), Side::Left, &words, quiet);
                 match &own.beside[..] {
                     [] => verdict(ui, inner, &own.doubts),
                     all => {
                         let words = match all {
-                            [one] => format!("{one} is not on it"),
-                            _ => format!("{} parts are not on it", all.len()),
+                            [one] => say!("{one} is not on it"),
+                            _ => say!("{} parts are not on it", all.len()),
                         };
                         ui.text(inner.cut_top(STEP), Side::Left, &words, warning);
                     }
@@ -1492,7 +1491,7 @@ impl App {
             for (i, l) in choice.all.iter().enumerate().filter(|(i, _)| choice.is_offered(*i)) {
                 if has_both && said != Some(l.has_new_edge) {
                     said = Some(l.has_new_edge);
-                    let words = if l.has_new_edge { "A new edge" } else { "Your edge stays" };
+                    let words = if l.has_new_edge { say!("A new edge") } else { say!("Your edge stays") };
                     let head = Area::new(at.x, y + 8.0, at.w, 24.0).inset(theme::PADDING, 0.0);
                     ui.text(head, Side::Left, words, quiet);
                     y += 34.0;
@@ -1507,42 +1506,42 @@ impl App {
                     pick = Some(i);
                 }
                 let [w, h] = l.size;
-                let size = format!("{w:.0} × {h:.0} mm");
+                let size = say!("{w:.0} × {h:.0} mm");
                 let line = inner.cut_top(20.0);
                 let strength = strengths[i];
-                ui.text(line, Side::Left, strength.unwrap_or(&size), name);
+                ui.text(line, Side::Left, strength.map_or(size.clone(), Said::known), name);
                 points(ui, line, Some(&l.review));
                 if let Some(r) = &l.routed {
                     let (words, style) = match r.open {
                         0 if strength.is_some() => (size, quiet),
-                        0 if !choice.with_tracks => ("Can be routed fully".to_owned(), quiet),
-                        0 => ("All connected".to_owned(), quiet),
+                        0 if !choice.with_tracks => (say!("Can be routed fully"), quiet),
+                        0 => (say!("All connected"), quiet),
                         n if !choice.with_tracks => {
-                            (format!("{n} of {} would stay open", r.wanted), warning)
+                            (say!("{n} of {} would stay open", r.wanted), warning)
                         }
-                        n => (format!("{n} of {} open", r.wanted), warning),
+                        n => (say!("{n} of {} open", r.wanted), warning),
                     };
                     ui.text(inner.cut_top(STEP), Side::Left, &words, style);
-                    let words = format!("{:.0} mm, {}", r.length, count(r.vias, "via", "vias"));
+                    let words = say!("{:.0} mm, {}", r.length, say!("{} via|{} vias", r.vias));
                     ui.text(inner.cut_top(STEP), Side::Left, &words, quiet);
                 } else {
-                    let track = format!("About {:.0} mm of track", l.proposal.report.length);
+                    let track = say!("About {:.0} mm of track", l.proposal.report.length);
                     ui.text(inner.cut_top(STEP), Side::Left, &track, quiet);
                 }
                 if l.to_back > 0 {
-                    let words = format!("{} on the back", count(l.to_back, "part", "parts"));
+                    let words = say!("{} on the back", say!("{} part|{} parts", l.to_back));
                     ui.text(inner.cut_top(STEP), Side::Left, &words, quiet);
                 }
                 let bad = l.proposal.no_room.len();
                 if bad > 0 {
-                    let words = format!("{bad} without room");
+                    let words = say!("{bad} without room");
                     ui.text(inner.cut_top(STEP), Side::Left, &words, warning);
                 } else {
                     verdict(ui, inner, &l.doubts);
                 }
             }
             if offers_back && choice.finished.is_some() && !choice.front_only && !choice.has_back() {
-                let words = "Parts on the back would not make it clearly smaller.";
+                let words = say!("Parts on the back would not make it clearly smaller.");
                 for line in ui.wrapped(words, at.w - 2.0 * theme::PADDING, 3, quiet) {
                     let row = Area::new(at.x, y, at.w, STEP).inset(theme::PADDING, 0.0);
                     ui.text(row, Side::Left, &line, quiet);
@@ -1555,7 +1554,7 @@ impl App {
             for (i, r) in remarks.enumerate() {
                 if i == 0 {
                     let points = review.map_or(10.0, |r| r.points());
-                    let head_words = format!("Why {points:.1} and not 10");
+                    let head_words = say!("Why {points:.1} and not 10");
                     let head = Area::new(at.x, y + 8.0, at.w, 24.0).inset(theme::PADDING, 0.0);
                     ui.text(head, Side::Left, &head_words, quiet);
                     y += 34.0;
@@ -1579,7 +1578,7 @@ impl App {
                 return y - at.y;
             }
             let head = Area::new(at.x, y + 8.0, at.w, 24.0).inset(theme::PADDING, 0.0);
-            ui.text(head, Side::Left, "Why each part is where it is", quiet);
+            ui.text(head, Side::Left, say!("Why each part is where it is"), quiet);
             y += 34.0;
             for (i, m) in l.proposal.moves.iter().enumerate().filter(|(_, m)| !m.reason.is_empty())
             {
@@ -1665,7 +1664,7 @@ mod tests {
     fn the_best_new_one_is_compared_with_yours() {
         let m = |area, length, vias| Measure { area, length, vias };
         let own = m(100.0, 388.0, 56);
-        let of = |new, points| compared("Smallest", new, own, points);
+        let of = |new, points| compared("Smallest".into(), new, own, points);
         assert_eq!(of(m(100.0, 386.0, 56), 0.0), (false, "The best new one is as good as yours.".into()));
         assert_eq!(of(m(100.0, 386.0, 59), 0.0), (false, "Yours is still the best. The new one: 3 more vias.".into()));
         let words = "Smallest against yours: 10 % smaller, 23 mm less track, 1 fewer via.";

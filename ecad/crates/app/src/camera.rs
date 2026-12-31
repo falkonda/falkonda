@@ -1,7 +1,7 @@
 //! Where on the board we look, and how the view moves there.
 
 use ecad_geom::{Rect, round};
-use ecad_render::View;
+use ecad_render::{View, turned};
 
 /// Pixels per nanometre at the closest zoom: 100 pixels for a micrometre.
 const CLOSEST: f64 = 0.1;
@@ -42,6 +42,8 @@ pub type Insets = [f64; 4];
 pub struct Camera {
     pose: Pose,
     flipped: bool,
+    /// Quarter turns to the right.
+    turns: u8,
     size: Point,
     motion: Motion,
     framed: Option<Framed>,
@@ -60,7 +62,7 @@ struct Framed {
 impl Camera {
     pub fn new(size: Point) -> Camera {
         let pose = Pose { center: [0.0; 2], scale: 1e-5 };
-        Camera { pose, flipped: false, size, motion: Motion::Still, framed: None }
+        Camera { pose, flipped: false, turns: 0, size, motion: Motion::Still, framed: None }
     }
 
     pub fn size(&self) -> Point {
@@ -89,20 +91,33 @@ impl Camera {
         if self.flipped { -1.0 } else { 1.0 }
     }
 
+    /// Quarter turns to the right that the board is seen with.
+    pub fn turns(&self) -> u8 {
+        self.turns
+    }
+
+    /// Where a way on the board leads on screen, both of any length.
+    pub fn way_on_screen(&self, [x, y]: Point) -> Point {
+        turned([x * self.side(), y], self.turns)
+    }
+
+    /// Where a way on screen leads on the board.
+    pub fn way_on_board(&self, by: Point) -> Point {
+        let [x, y] = turned(by, 4 - self.turns);
+        [x * self.side(), y]
+    }
+
     pub fn to_board(&self, screen: Point) -> Point {
         let Pose { center, scale } = self.pose;
-        [
-            center[0] + (screen[0] - self.size[0] / 2.0) / scale * self.side(),
-            center[1] + (screen[1] - self.size[1] / 2.0) / scale,
-        ]
+        let by = [0, 1].map(|i| (screen[i] - self.size[i] / 2.0) / scale);
+        let by = self.way_on_board(by);
+        [center[0] + by[0], center[1] + by[1]]
     }
 
     pub fn to_screen(&self, board: Point) -> Point {
         let Pose { center, scale } = self.pose;
-        [
-            (board[0] - center[0]) * scale * self.side() + self.size[0] / 2.0,
-            (board[1] - center[1]) * scale + self.size[1] / 2.0,
-        ]
+        let by = self.way_on_screen([0, 1].map(|i| (board[i] - center[i]) * scale));
+        [by[0] + self.size[0] / 2.0, by[1] + self.size[1] / 2.0]
     }
 
     /// Moves the board by this many pixels.
@@ -111,7 +126,8 @@ impl Camera {
             Motion::Zoom { screen, .. } => *screen = [screen[0] + by[0], screen[1] + by[1]],
             _ => self.motion = Motion::Still,
         }
-        self.pose.center[0] -= by[0] / self.pose.scale * self.side();
+        let by = self.way_on_board(by);
+        self.pose.center[0] -= by[0] / self.pose.scale;
         self.pose.center[1] -= by[1] / self.pose.scale;
     }
 
@@ -146,6 +162,19 @@ impl Camera {
         self.motion = Motion::Still;
     }
 
+    /// Turns what is seen by quarters to the right, around the middle of the view.
+    pub fn turn(&mut self, quarters: u8) {
+        self.turn_to((self.turns + quarters) % 4);
+    }
+
+    pub fn turn_to(&mut self, turns: u8) {
+        if self.turns != turns {
+            self.turns = turns;
+            self.motion = Motion::Still;
+            self.framed = None;
+        }
+    }
+
     fn pose_for(&self, area: Rect, insets: Insets, closest: f64) -> Option<Pose> {
         if area.is_empty() {
             return None;
@@ -156,13 +185,12 @@ impl Camera {
             (self.size[1] - top - bottom).max(self.size[1] * 0.2),
         ];
         let (w, h) = area.size();
+        let (w, h) = if self.turns % 2 == 1 { (h, w) } else { (w, h) };
         let scale = 0.94 * (room[0] / w.max(1) as f64).min(room[1] / h.max(1) as f64);
         let scale = scale.min(closest).clamp(FARTHEST, CLOSEST);
         let mid = |a: i32, b: i32| (a as f64 + b as f64) / 2.0;
-        let center = [
-            mid(area.min.x, area.max.x) - (left - right) / 2.0 / scale * self.side(),
-            mid(area.min.y, area.max.y) - (top - bottom) / 2.0 / scale,
-        ];
+        let by = self.way_on_board([(left - right) / 2.0 / scale, (top - bottom) / 2.0 / scale]);
+        let center = [mid(area.min.x, area.max.x) - by[0], mid(area.min.y, area.max.y) - by[1]];
         Some(Pose { center, scale })
     }
 
@@ -255,6 +283,7 @@ impl Camera {
             center: ecad_geom::pt(round(self.pose.center[0]), round(self.pose.center[1])),
             scale: self.pose.scale,
             flipped: self.flipped,
+            turns: self.turns,
             width: self.size[0] as u32,
             height: self.size[1] as u32,
             thinnest: 0.0,
@@ -349,10 +378,30 @@ mod tests {
 
     #[test]
     fn screen_and_board_agree() {
+        for turns in 0..4 {
+            let mut c = Camera::new([1600.0, 900.0]);
+            c.flip();
+            c.turn(turns);
+            let under = c.to_board([100.0, 200.0]);
+            c.pan([33.0, 12.0]);
+            assert!(near(c.to_board([133.0, 212.0]), under, 1e-3));
+            let p = [123.0, 456.0];
+            assert!(near(c.to_screen(c.to_board(p)), p, 1e-6));
+        }
+    }
+
+    #[test]
+    fn a_turned_view_shows_the_whole_board_too() {
         let mut c = Camera::new([1600.0, 900.0]);
-        c.flip();
-        c.pan([33.0, 12.0]);
-        let p = [123.0, 456.0];
-        assert!(near(c.to_screen(c.to_board(p)), p, 1e-6));
+        c.turn(1);
+        let area = Rect::of([pt(0, 0), pt(100_000_000, 50_000_000)]);
+        c.jump(area, [0.0, 0.0, 300.0, 0.0]);
+        // Its left upper corner is at the right now.
+        let (a, b) = (c.to_screen([0.0, 0.0]), c.to_screen([100e6, 50e6]));
+        assert!(a[0] > b[0] && a[1] < b[1], "{a:?} {b:?}");
+        assert!([a, b].iter().all(|p| p[0] > 0.0 && p[0] < 1300.0 && p[1] > 0.0 && p[1] < 900.0));
+        assert!((b[1] - a[1]) > 800.0);
+        c.turn(3);
+        assert_eq!(c.turns(), 0);
     }
 }

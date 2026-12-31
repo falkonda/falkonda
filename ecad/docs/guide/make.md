@@ -37,6 +37,12 @@ They are in the folder `fabrication` beside your board:
 | `…-drill-map.pdf` | all holes on paper |
 | `….d356` | test points: which places have to be connected |
 
+**More columns for the assembly house:** below the list of files, tick fields of your parts such as *Tolerance* or *MPN*. They become columns of the positions,
+so nobody takes a 1 % resistor for a 0.1 % one. *After 0.8.0*
+
+Each assembly variant gets a list of positions and of parts of its own, with its name in the name of the file.
+
+
 ## 3. See who can make it
 
 The page lists some factories under **Who can make it**. Falkonda measures the copper and the holes of your board and compares them with what each factory says on its
@@ -96,6 +102,10 @@ has one stack of layers for the whole board.
 
 ```sh
 ecad fab board.kicad_pcb fabrication        # all files into a folder
+
+# with fields of the parts as columns of the positions
+ecad fab board.kicad_pcb fabrication --columns MPN,Tolerance
+
 ecad factory board.kicad_pcb                # who can make it
 ecad factory board.kicad_pcb JLCPCB         # one of them
 ecad ipc2581 board.kicad_pcb board.xml

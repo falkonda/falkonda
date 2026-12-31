@@ -357,7 +357,7 @@ impl SwitchOn {
             (Some(f), Page::Step(i) | Page::Between(_, i)) => say!("{} of {}", i + 1, f.steps.len()),
             _ => Said::default(),
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::FirstOn.name(), &note, "close first switch-on") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::FirstOn.name()), &note, "close first switch-on") {
             pressed = Some(Pressed::Close);
         }
         self.hear(ui, doc);

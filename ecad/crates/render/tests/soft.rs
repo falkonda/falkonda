@@ -24,7 +24,7 @@ fn shapes_have_their_colours_and_soft_edges() {
         (gr_poly (pts (xy 0 0) (xy 3 0) (xy 3 2.55) (xy 0 2.55)) (stroke (width 0) (type solid)) (fill yes) (layer "F.Cu") (uuid "c")))"#;
     let scene = build(&Board::parse(text).unwrap());
     // Ten pixels for a millimetre.
-    let view = View { center: pt(5_000_000, 5_000_000), scale: 1e-5, flipped: false, width: 100, height: 100, thinnest: 0.0 };
+    let view = View { center: pt(5_000_000, 5_000_000), scale: 1e-5, flipped: false, turns: 0, width: 100, height: 100, thinnest: 0.0 };
     let copper = ecad_scene::Surface::Layer(ecad_board::Layer::F_CU);
     let draw = |view: &View| ecad_render::image(&scene, view, [0.0, 0.0, 0.0, 1.0], &[Paint::new(copper, [1.0, 0.0, 0.0, 0.5])]);
     let (front, back) = (draw(&view), draw(&View { flipped: true, ..view }));

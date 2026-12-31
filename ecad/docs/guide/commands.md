@@ -104,10 +104,14 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad place SCHEMATIC LIBRARY:NAME` | puts a part on the page |
 | `ecad around SCHEMATIC U1` | what a chip needs around it, and why; `--add` draws it |
 | `ecad join SCHEMATIC U1 U2` | which pins of two chips belong together, such as I2C or USB; `--add` connects them |
+| `ecad pair SCHEMATIC PLUS MINUS NAME` | names two nets `NAME_P` and `NAME_N`, so that they are a differential pair. *After 0.8.0* |
+| `ecad tie SCHEMATIC NET NET` | a net tie: nets, such as grounds, that meet at one place; `--wide`, `--through`. *After 0.8.0* |
+| `ecad bus 'L[0..3]{+ -}'` | writes a short name of a bus out as KiCad reads it. *After 0.8.0* |
 | `ecad feed SCHEMATIC` | which supplies nothing feeds |
 | `ecad block SCHEMATIC ready usb-c` | adds a finished block, such as a USB-C input or a supply; `make`, `keep` and `put` are for blocks of your own |
 | `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. |
 | `ecad number SCHEMATIC` | gives a number to the parts that have none |
+| `ecad sheets SCHEMATIC` | the pages of a design; `in-order` numbers them 1, 2, 3, and `NAME PAGE` moves one. *After 0.8.0* |
 | `ecad tidy SCHEMATIC` | makes the pages easier to read; what is connected stays the same |
 | `ecad trace SCHEMATIC NET PAGE.kicad_sch` | one signal through all sheets, on a page of its own |
 | `ecad replace SCHEMATIC SDA SCL` | find and replace on all sheets, or in the texts of a board |
@@ -155,7 +159,9 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad arrange BOARD` | places the parts |
 | `ecad fix FILE PART WHERE` | where you want a part, on every board made from this schematic |
 | `ecad move BOARD U1 to 20,30` | moves parts with their tracks, and pushes others aside |
-| `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly. Works for schematics too |
+| `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly. Works for schematics too. `grid all --grid 0.5` brings each part to the next point of a grid. *After 0.8.0* |
+| `ecad push-aside BOARD PART` | parts that lie in the way of this one make room, with their tracks. *After 0.8.0* |
+| `ecad body BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back`. *After 0.8.0* |
 | `ecad repeat BOARD U1` | lays equal circuits out like the finished one that `U1` is in |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
@@ -177,7 +183,9 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad tune BOARD` | makes tracks as long as fast signals need them |
 | `ecad curve BOARD` | makes the corners of tracks round; `--sharp` makes them sharp again. |
 | `ecad vias BOARD beside NET` | a wall of vias beside tracks; also at the `edge`, `along` a line or all over an area (`in`) |
-| `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
+| `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are; `--from User.1` takes all that is drawn on a layer. *After 0.8.0* |
+| `ecad slot BOARD X,Y X,Y` | a long hole; `--width`, and `--plated NET` for metal inside. *After 0.8.0* |
+| `ecad track-ends BOARD square NET` | tracks that end square, and `round` for the way back. *After 0.8.0* |
 | `ecad fill BOARD` | fills the copper areas again; `--only NAME` for one area, net or layer |
 | `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets. |
 

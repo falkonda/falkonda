@@ -593,7 +593,7 @@ impl Returns {
         let mut pressed = None;
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
-        if ui.closable(top, crate::app::Command::Returns.name(), "", "close returns") {
+        if ui.closable(top, ecad_say::Word(crate::app::Command::Returns.name()), "", "close returns") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);

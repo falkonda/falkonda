@@ -20,7 +20,8 @@ In the panel beside the track you choose its width and what happens to others: *
 **Two sides:** a good habit on two layers is parts and tracks on the front, and ground all over the back. Go to the back only where tracks have to cross.
 A back that is cut into pieces is the usual reason for noise.
 
-A pair of lines, as USB needs them, goes with `Alt W`: both at once, side by side.
+A pair of lines, as USB needs them, goes with `Alt W`: both at once, side by side. [Name the two nets alike](bigger-schematics.md#two-nets-as-a-pair)
+before, then the autorouter does it, too.
 
 ## Lay many at once
 
@@ -124,6 +125,22 @@ those that must make room.
 **When you need it:** below an antenna, first of all. Copper there makes the radio deaf. Then around screw heads, and below parts that must not touch
 anything.
 
+**Is the shape drawn already?** After 0.8.0 you can select lines, circles or arcs and take **Keepout from drawings** in the search (`Ctrl K`). They become such an area.
+
+## Slots
+
+*Comes after 0.8.0.*
+
+A slot is a long hole. You need one for the flat pins of a power plug, for a strap, or between two pads with high voltage: along the surface, the way from
+one to the other gets longer.
+
+1. Take **Slot** at the left.
+2. Click where the mill goes in, then where it comes out.
+3. Change its width at the right. The next slot gets the same. Does it have to conduct? Then choose a net under **Metal inside**.
+
+It goes into the drill files, so the factory can't overlook it.
+
+
 ## Teardrops
 
 ![Tracks get wider where they meet pads and vias](../pictures/teardrops.webp)
@@ -142,6 +159,15 @@ right when you select it.
 
 Boards of KiCad 7 and older can't say what wants teardrops. Save them once in a newer KiCad.
 
+## Square track ends
+
+*Comes after 0.8.0.*
+
+A track ends round. An antenna or a wide track sometimes has to end exactly at a line. Select it and tick **Square ends** at the right.
+
+Only an end where nothing goes on becomes square. KiCad shows and checks it as copper of the same net.
+
+
 ## Line up parts
 
 ![Three parts are brought to one line, with their tracks](../pictures/line-up.webp)
@@ -154,6 +180,32 @@ The tracks go along, and one `Ctrl Z` takes it all back. Parts never end in a pi
 and the others go by it. If a part lies on another one afterwards, or a track finds no way, it says so.
 
 In a schematic the same buttons line up symbols, with their wires.
+
+**Align to grid**, the button after them, brings each selected part to the next point of the grid, also a single one. It comes after 0.8.0.
+
+## Push parts aside
+
+*Comes after 0.8.0.*
+
+There is no room where a part has to go? Put it there anyway.
+
+1. Select it and choose **Push aside**.
+2. What lies in the way goes just as far as needed, with its tracks. Locked parts stay. What finds no place stays too, and Falkonda says so.
+
+Do you want that each time you put a part down? Click **Grid** at the foot of the window and tick **Parts make way for one that is put down**. One `Ctrl Z`
+takes both back.
+
+**When you need it:** a board is nearly finished, and one capacitor has to come closer to its chip.
+
+## Grid, and the way you look at the board
+
+*Comes after 0.8.0.*
+
+- **Snap and grid:** click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to its points, and to pads, ends and
+  middles of lines. Hold `Alt` to leave both off for a moment.
+- **Rotate view** (`Alt R`) shows the board a quarter further round, as if you turned your head. Nothing on the board changes. Arrow keys go by what you see.
+  Four times brings it back.
+
 
 ## A via to the next layer only
 
@@ -188,6 +240,14 @@ ecad vias my-board.kicad_pcb edge
 
 # an area without tracks and copper
 ecad keep-out my-board.kicad_pcb 100,60 120,80
+ecad keep-out my-board.kicad_pcb --from User.1 --room 0.5
+
+# a slot, and one with metal inside
+ecad slot my-board.kicad_pcb 110,130 110,150 --width 1
+ecad slot my-board.kicad_pcb 110,130 110,150 --plated GND
+
+# tracks of a net end square
+ecad track-ends my-board.kicad_pcb square RF
 
 # fill one area, one net or one layer
 ecad fill my-board.kicad_pcb --only GND@B.Cu
@@ -198,5 +258,11 @@ ecad teardrops my-board.kicad_pcb on
 # only this part and this net
 ecad teardrops my-board.kicad_pcb on J1 GND
 ecad teardrops my-board.kicad_pcb off --only vias
+
+# parts on one line, or all on a grid
 ecad line-up my-board.kicad_pcb left R1 R2 R3
+ecad line-up my-board.kicad_pcb grid all --grid 0.5
+
+# what lies in the way of U3 makes room; --try only shows it
+ecad push-aside my-board.kicad_pcb U3 --try
 ```

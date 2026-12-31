@@ -54,6 +54,11 @@ struct Part<'a> {
 
 /// The positions of all parts that a machine places.
 pub fn place(job: &Job, o: &PlaceOptions) -> File {
+    place_with(job, o, &[])
+}
+
+/// The same, with a column at the end for each of these fields if values are separated by commas.
+pub fn place_with(job: &Job, o: &PlaceOptions, fields: &[String]) -> File {
     let mut parts: Vec<Part> = job
         .board
         .footprints
@@ -77,7 +82,7 @@ pub fn place(job: &Job, o: &PlaceOptions) -> File {
         Side::Both => "all",
     };
     let (name, text) = if o.csv {
-        (format!("{}-{side}-pos.csv", job.name), csv(&parts, o))
+        (format!("{}-{side}-pos.csv", job.name), csv(&parts, o, fields))
     } else {
         (format!("{}-{side}.pos", job.name), columns(job, &parts, o))
     };
@@ -142,12 +147,17 @@ fn side_name(f: &Footprint) -> &'static str {
     if f.side == Layer::F_CU { "top" } else { "bottom" }
 }
 
-fn csv(parts: &[Part], o: &PlaceOptions) -> String {
-    let mut out = "Ref,Val,Package,PosX,PosY,Rot,Side\n".to_owned();
+fn csv(parts: &[Part], o: &PlaceOptions, fields: &[String]) -> String {
     let quote = |s: &str| s.replace('"', "\"\"");
+    let mut out = "Ref,Val,Package,PosX,PosY,Rot,Side".to_owned();
+    let more = |out: &mut String, get: &dyn Fn(&str) -> String| {
+        fields.iter().for_each(|f| _ = write!(out, ",\"{}\"", quote(&get(f))));
+        out.push('\n');
+    };
+    more(&mut out, &str::to_owned);
     for p in parts {
         let (x, y, angle) = placement(p.footprint, o);
-        _ = writeln!(
+        _ = write!(
             out,
             "\"{}\",\"{}\",\"{}\",{x:.6},{y:.6},{angle:.6},{}",
             quote(&p.reference),
@@ -155,6 +165,7 @@ fn csv(parts: &[Part], o: &PlaceOptions) -> String {
             quote(p.package),
             side_name(p.footprint)
         );
+        more(&mut out, &|f| one_line(&unescape(p.footprint.field(f).unwrap_or_default())));
     }
     out
 }

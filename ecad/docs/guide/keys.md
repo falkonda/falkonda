@@ -101,8 +101,21 @@ Falkonda's own.
 | `1`, `2`, `3`, `4` | front, back, copper, usual layers |
 | `Page Up`, `Page Down` | work on the front, on the back |
 | `Alt 3` | the board in 3D |
+| `Alt R` | rotate the view by a quarter; the board stays as it is. *After 0.8.0* |
 | `D`, `S`, `C`, `G`, `Shift D` | line, rectangle, circle, polygon, arc |
 | `Shift S` | write a size, with arrows |
+
+## Your own keys
+
+*Comes after 0.8.0.*
+
+1. Open **Keyboard shortcuts** with `Ctrl K` and "keys". It shows the keys of every tool.
+2. Click on them and press others: one, or up to three one after the other, such as `P` and then `W`.
+
+The wheel, when you press it without moving, and the two buttons at the thumb of a mouse can be chosen like keys. It says at once what would lose its key.
+
+*Key for a script…* gives one to a [script](commands.md) of yours, which then runs on what is open.
+
 
 ## Dark or light
 

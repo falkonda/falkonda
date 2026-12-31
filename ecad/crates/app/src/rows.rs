@@ -1,6 +1,7 @@
 //! The tool for rows of vias: on both sides of a track, along a line, inside the board's edge, or all over an
 //! area. What it found lies on the board as a picture until one takes it.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::{App, Wake};
 use crate::beside::{self, News};
 use crate::camera::Point;
@@ -22,7 +23,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-const LABEL: &str = "Via stitching";
+const LABEL: &str = word!("Via stitching");
 /// How long a frame waits, so that short rows are there at once.
 const WAIT: Duration = Duration::from_millis(8);
 const APART: [Nm; 10] = [
@@ -193,7 +194,7 @@ impl App {
         }
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
         let Some(&net) = choices(&doc.board).first() else {
-            return self.tell("Vias need a net, such as ground, and this board has none yet".to_owned(), false);
+            return self.tell(say!("Vias need a net, such as ground, and this board has none yet"), false);
         };
         let chosen = doc.selection.iter().filter_map(|t| match *t {
             Target::Item(i) => match doc.item(i).source {
@@ -232,7 +233,7 @@ impl App {
 
     pub(crate) fn row_point(&self, p: Point) -> Pt {
         let at = self.board_point(p);
-        if self.ui.input.mods.alt {
+        if !self.catches_grid() {
             return at;
         }
         let step = self.snap_step();
@@ -295,7 +296,7 @@ impl App {
 
     fn row_at_edge(&mut self) {
         if self.doc.as_ref().is_some_and(|d| board_edge(&d.board).is_empty()) {
-            return self.tell("Draw the board's outline first, with O".to_owned(), false);
+            return self.tell(say!("Draw the board's outline first, with O"), false);
         }
         if let Some(r) = self.rows_mut() {
             r.go(Where::Edge);
@@ -330,7 +331,7 @@ impl App {
                 Ok(News::Done(..)) | Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => {
                     self.drop_tool();
-                    self.tell("The search for places stopped unexpectedly".to_owned(), true);
+                    self.tell(say!("The search for places stopped unexpectedly"), true);
                 }
             }
             heard = true;
@@ -345,7 +346,7 @@ impl App {
     fn put_row(&mut self) {
         let Some(r) = self.rows_mut() else { return };
         if r.is_due() {
-            return self.tell("Still looking for places".to_owned(), false);
+            return self.tell(say!("Still looking for places"), false);
         }
         let Some(found) = r.found.take() else { return };
         let words = found.row.says();
@@ -355,7 +356,7 @@ impl App {
         }
         let wish = r.wish.clone();
         self.drop_tool();
-        self.change("Row of vias", |e| {
+        self.change(word!("Row of vias"), |e| {
             found.row.changes.apply(e)?;
             Ok(Some(Vec::new()))
         });
@@ -374,13 +375,13 @@ impl App {
     }
 
     /// What the foot says about the tool.
-    pub fn row_note(&self) -> String {
-        let Some(r) = self.rows() else { return String::new() };
+    pub fn row_note(&self) -> Said {
+        let Some(r) = self.rows() else { return Said::default() };
         match (&*r.corners, &r.found) {
-            ([], None) => "Rows of vias   Click a track, or along a line. Pull an area open. Enter goes round the board",
-            ([], Some(f)) if f.row.changes.is_empty() => "Click somewhere else   Esc puts the tool away",
-            ([], Some(_)) => "Enter puts them on the board   Esc leaves it as it was",
-            _ => "Click for a corner, double click ends",
+            ([], None) => say!("Rows of vias   Click a track, or along a line. Pull an area open. Enter goes round the board"),
+            ([], Some(f)) if f.row.changes.is_empty() => say!("Click somewhere else   Esc puts the tool away"),
+            ([], Some(_)) => say!("Enter puts them on the board   Esc leaves it as it was"),
+            _ => say!("Click for a corner, double click ends"),
         }
         .to_owned()
     }
@@ -412,12 +413,12 @@ impl App {
         }
         let title = rest.cut_top(theme::TOOL_TITLE).inset(theme::PADDING, 0.0);
         let name = match &r.to {
-            None => "Where?".to_owned(),
-            Some(Where::Net(net)) => format!("Beside {}", doc.net_shown(*net)),
-            Some(Where::Tracks(_)) => "Beside the tracks".to_owned(),
-            Some(Where::Line(_)) => "Along the line".to_owned(),
-            Some(Where::Area(_)) => "All over the area".to_owned(),
-            Some(Where::Edge) => "At the board's edge".to_owned(),
+            None => say!("Where?"),
+            Some(Where::Net(net)) => say!("Beside {}", doc.net_shown(*net)),
+            Some(Where::Tracks(_)) => say!("Beside the tracks"),
+            Some(Where::Line(_)) => say!("Along the line"),
+            Some(Where::Area(_)) => say!("All over the area"),
+            Some(Where::Edge) => say!("At the board's edge"),
         };
         self.ui.text(title, Side::Left, &name, text(theme::TITLE, theme::TEXT).semibold());
         let (looks_only, unit) = (self.looks_only(), self.unit);
@@ -450,7 +451,7 @@ struct View<'a> {
 }
 
 impl View<'_> {
-    fn words(&mut self, words: &str, size: f32, color: theme::Color) {
+    fn words(&mut self, words: impl Say, size: f32, color: theme::Color) {
         let place = Area { h: 400.0, ..self.rest.inset(theme::PADDING, 0.0) };
         let step = if size > theme::SMALL { 20.0 } else { 18.0 };
         let used = self.ui.paragraph(place, words, step, text(size, color));
@@ -461,13 +462,13 @@ impl View<'_> {
         let Some(found) = self.r.found.as_ref().map(|f| &f.row) else {
             if self.r.to.is_none() {
                 self.words(
-                    "Click a track for a wall on both sides of it, which keeps its waves in. Click along a \
-                     line, or pull an area open to fill it. They join the ground of all layers.",
+                    say!("Click a track for a wall on both sides of it, which keeps its waves in. Click along a \
+                     line, or pull an area open to fill it. They join the ground of all layers."),
                     theme::SMALL,
                     theme::QUIET,
                 );
                 let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-                if self.ui.side_button("vias at the edge", row, "All around the board's edge") {
+                if self.ui.side_button("vias at the edge", row, say!("All around the board's edge")) {
                     self.pressed = Some(Pressed::Edge);
                 }
                 self.rest.cut_top(8.0);
@@ -479,13 +480,13 @@ impl View<'_> {
         self.words(&format!("{}.", found.says()), theme::BODY, color);
         if !is_empty && !looks_only && !self.r.is_due() {
             let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.main_button("Put them on the board", row) {
+            if self.ui.main_button(say!("Put them on the board"), row) {
                 self.pressed = Some(Pressed::Put);
             }
             self.rest.cut_top(8.0);
         }
         if !is_empty {
-            let words = format!(
+            let words = say!(
                 "So close together they are a wall for waves up to about {:.1} GHz.",
                 found.good_to()
             );
@@ -497,12 +498,12 @@ impl View<'_> {
         let wish = &self.r.wish;
         let mut new = wish.clone();
         if let Some(found) = self.r.found.as_ref().map(|f| &f.row) {
-            if let Some(to) = self.size("Apart", wish.apart.is_some(), &say(found.apart)) {
+            if let Some(to) = self.size(say!("Apart"), wish.apart.is_some(), &say(found.apart)) {
                 new.apart = to.and_then(|up| step(&APART, found.apart, up).or(wish.apart));
             }
             if matches!(self.r.to, Some(Where::Net(_) | Where::Tracks(_) | Where::Edge)) {
-                let shown = wish.gap.map_or("Auto".to_owned(), &say);
-                if let Some(to) = self.size("Gap", wish.gap.is_some(), &shown) {
+                let shown = wish.gap.map_or(say!("Auto"), |g| say(g).into());
+                if let Some(to) = self.size(say!("Gap"), wish.gap.is_some(), &shown) {
                     let now = wish.gap.unwrap_or(300_000);
                     new.gap = to.and_then(|up| step(&GAP, now, up).or(wish.gap));
                 }
@@ -510,7 +511,7 @@ impl View<'_> {
             let bare = say(found.size.0);
             let bare = bare.split(' ').next().unwrap_or("");
             let value = format!("{bare} / {}", say(found.size.1));
-            if let Some(to) = self.size("Via", wish.size.is_some(), &value) {
+            if let Some(to) = self.size(say!("Via"), wish.size.is_some(), &value) {
                 new.size = to.and_then(|up| step(&VIAS, found.size, up).or(wish.size));
             }
         }
@@ -518,7 +519,7 @@ impl View<'_> {
         if nets.len() > 1 {
             let row = self.rest.cut_top(26.0).inset(theme::PADDING, 0.0);
             let row = Area { y: row.y + 3.0, ..row };
-            self.ui.text(row, Side::Left, "They are on", text(theme::SMALL, theme::QUIET));
+            self.ui.text(row, Side::Left, say!("They are on"), text(theme::SMALL, theme::QUIET));
             for net in nets {
                 let row = self.rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
                 let name = self.doc.net_shown(net);
@@ -532,7 +533,7 @@ impl View<'_> {
         }
     }
 
-    fn size(&mut self, label: &str, is_chosen: bool, value: &str) -> Option<Option<bool>> {
+    fn size(&mut self, label: impl Say, is_chosen: bool, value: impl Say) -> Option<Option<bool>> {
         let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 1.0);
         crate::fanout::size_row(self.ui, row, label, is_chosen, value)
     }

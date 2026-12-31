@@ -75,6 +75,7 @@ How to get a KiCad 11 to compare with: [build-kicad-11](docs/notes/build-kicad-1
 ## In work and next
 
 What other programs have and we don't, ranked: [missing-tools](docs/notes/missing-tools.md).
+What KiCad's users vote for, and what of it is there: [kicad-wishes](docs/notes/kicad-wishes.md).
 
 | Area | Next |
 | --- | --- |

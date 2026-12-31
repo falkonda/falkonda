@@ -54,7 +54,7 @@ pub struct Many {
     of: Weak<Board>,
     found: Option<Answer>,
     looking: Option<Receiver<Answer>>,
-    writing: Option<Receiver<Result<(), String>>>,
+    writing: Option<Receiver<Result<(), Said>>>,
     folder: PathBuf,
     written: bool,
 }
@@ -185,7 +185,7 @@ impl App {
         }
         if let Some(done) = many.writing.as_ref().and_then(answered) {
             many.writing = None;
-            let done = done.unwrap_or_else(|| Err(FAULT.to_owned()));
+            let done = done.unwrap_or_else(|| Err(FAULT.into()));
             if let Err(e) = done {
                 return self.tell(say!("The files could not be written: {e}"), true);
             }
@@ -207,7 +207,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Many.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Many.name()), head);
         let words = say!("The factory makes them together. You break them apart, or the factory does");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);

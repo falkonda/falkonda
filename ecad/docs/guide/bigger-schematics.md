@@ -88,11 +88,53 @@ The parts list, the positions for the factory and the pictures go by the variant
 
 **When not to use it:** if tracks would have to be different, it is a second board, not a variant.
 
+## Two nets as a pair
+
+*Comes after 0.8.0.*
+
+USB, CAN, Ethernet and other fast signals run over two lines that belong together. Say so in the schematic, and the autorouter lays them side by side.
+
+1. Click a wire of the first net, then one of the second with `Shift` held.
+2. Choose **Define differential pair** with a right click. For CAN, the first one is `CANH`.
+
+Falkonda names them alike, such as `USB_P` and `USB_N`, and changes every label with the old name. KiCad knows the pair by these names, too.
+
+## Grounds that meet at one place
+
+*Comes after 0.8.0.*
+
+A quiet ground for the measuring part and a loud one for the motor have to be joined, but only once. Otherwise the current of the motor runs where you measure.
+
+1. Choose **Net tie** in the list **Schematic**.
+2. Tick the nets, such as `GND`, `AGND` and the shield. For currents of several amperes choose **For amperes**.
+3. Press **Draw it**.
+
+The net tie is a small part made of copper. The nets touch in it and nowhere else, and the check of the board finds every other place where they would.
+
+**When not to use it:** on most boards one whole ground is better than two. Take a net tie when a data sheet asks for it.
+
+## Names of buses
+
+*Comes after 0.8.0.*
+
+`D[0..7]` stands for eight nets. Falkonda knows shorter names than KiCad: `D[0..3]_P`, `L[0..3]{+ -}` for four pairs, or `M[0..1]_[0..3]`. While you type
+you see which nets they are. In the file they are written out, so KiCad reads them.
+
+
 ## Order on the page
 
 - **Tidy up page** (`Shift T`) puts parts and wires in good order. What is connected stays the same.
 - **Align** parts: select two or more, and use the row of buttons at the right. Their wires go along.
 - `Shift N` numbers the parts anew, without gaps.
+
+### Numbers of parts and order of pages
+
+*Comes after 0.8.0.*
+
+- **Annotate** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first one on sheet 2. New parts go on in the
+  style that a design has.
+- Drag a sheet up or down in the list on the left to change the order of the pages.
+- Click a sheet and type under **Page** to give it any name. **Renumber sheets** makes the pages 1, 2, 3 again.
 
 ## As a command
 
@@ -108,4 +150,19 @@ ecad table my-board.kicad_sch --from parts.csv
 
 # align parts
 ecad line-up my-board.kicad_sch left R1 R2 R3
+
+# two nets as a pair, the positive one first
+ecad pair my-board.kicad_sch CANH CANL CAN
+
+# grounds that meet at one place
+ecad tie my-board.kicad_sch GND AGND PGND
+
+# numbers such as R001 or R2.1
+ecad number my-board.kicad_sch --digits 3
+ecad number my-board.kicad_sch --dotted
+
+# the pages: shows them, numbers them 1, 2, 3, or names one
+ecad sheets my-board.kicad_sch
+ecad sheets my-board.kicad_sch in-order
+ecad sheets my-board.kicad_sch Power 2
 ```

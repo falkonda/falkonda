@@ -99,7 +99,7 @@ impl Document {
         };
         let place = match power || !s.on_board {
             true => String::new(),
-            false => keep::words(s.field(FIELD).unwrap_or_default(), unit),
+            false => keep::words(s.field(FIELD).unwrap_or_default(), unit).into(),
         };
         let printed = match power || !s.on_board {
             true => String::new(),
@@ -176,6 +176,7 @@ impl Document {
             target: Goal::There(pages.sheet, Source::Node(p.node)),
         }));
         let mut rows = vec![("File", s.file.clone())];
+        rows.extend(below.map(|sheet| ("Page", pages.design.sheets[sheet].number.clone())));
         rows.extend(s.dnp.then(|| ("Fitted", "no".to_owned())));
         rows.extend((!s.on_board).then(|| ("On the board", "no".to_owned())));
         Facts {

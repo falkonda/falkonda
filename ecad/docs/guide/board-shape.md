@@ -60,6 +60,19 @@ measure. Measure your module from the middle of one row of pins to that of the o
 - **Other size** takes yours, such as `22.86 from U1A`. If tracks are there already, it looks for new layouts at once.
 - **No module** if the two headers have nothing to do with each other.
 
+## A screw, a display or a finger: 3D models without a part
+
+*Comes after 0.8.0.*
+
+Some things are no part of the circuit, but they need room: a screw with its head, a display on a cable, the finger that presses a button.
+
+1. Choose **Insert 3D model** in the search (`Ctrl K`) and pick a STEP or VRML file.
+2. Drag it to its place. At the right you set how far it is over the board and how it is turned.
+3. Look at it in 3D (`Alt 3`). Does anything touch?
+
+The file stays inside of the board, so nobody misses it, and KiCad shows it too. Neither the parts list nor the machine that puts the parts on sees it.
+
+
 ## What is printed on it
 
 ![The names on the board, all of them and then only some](../pictures/names-on-the-board.webp)
@@ -92,6 +105,9 @@ ecad shape board.kicad_pcb case.dxf
 
 # nothing taller than 5 mm on the front
 ecad heights my-board.kicad_sch front 5
+
+# a screw that is 1.6 mm over the board and lies on its side
+ecad body board.kicad_pcb screw.step 110,130 --rise 1.6 --turn 90,0
 
 # where a part has to be
 ecad fix my-board.kicad_sch J1 left edge

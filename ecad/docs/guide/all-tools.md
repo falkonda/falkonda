@@ -35,6 +35,9 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Dimension** | `Shift S` | Sizes with arrows, for whoever makes the board or its case. Also all at once |
 | **Leader** |  | A note with an arrow: what somebody has to know about one place |
 | **Keepout area** | `Shift O` | No tracks, vias or copper there. Around antennas, or below something high |
+| **Keepout from drawings** |  | Lines and shapes that are drawn or selected become areas without copper. *After 0.8.0* |
+| **Slot** |  | A long hole through the board, for a tab, a strap or air between voltages. *After 0.8.0* |
+| **Insert 3D model** |  | A screw, a heat sink or a display that belongs to no part. *After 0.8.0* |
 
 ## Change
 
@@ -67,6 +70,7 @@ For what is there already. Select it first, then a right click offers all that f
 | **Find and replace** | `Ctrl H` | Names, values and texts, all at once |
 | **Symbol fields table** |  | All parts in one table, to change many values, footprints or fields at once |
 | **Annotate** | `Shift N` | Numbers the parts: R? becomes R1, R2 and so on |
+| **Renumber sheets** |  | Page 1, 2, 3 as in the list on the left, where you can drag them. *After 0.8.0* |
 | **Tidy up page** | `Shift T` | Parts and wires in good order |
 | **Autoplace fields** | `O` | Puts name and value beside the part, where they are easy to read |
 | **Assign usual footprints** | `Shift U` | For all parts that have none yet |
@@ -81,6 +85,8 @@ For what is there already. Select it first, then a right click offers all that f
 | **Align bottom** |  | Their lower edges on one line |
 | **Distribute horizontally** |  | The same gaps from left to right. The first and the last one stay |
 | **Distribute vertically** |  | The same gaps from top to bottom. The first and the last one stay |
+| **Align to grid** |  | Each selected part goes to the next point of the grid. *After 0.8.0* |
+| **Push aside** |  | Parts that lie in the way of the selected ones make room, with their tracks. *After 0.8.0* |
 
 ## Repeat and reuse
 
@@ -111,6 +117,8 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Net label** | `L` | Names a net. Wires with the same name belong together |
 | **Bus** | `B` | One thick line for many wires |
 | **No connect** | `X` | A pin that stays open on purpose |
+| **Define differential pair** |  | Names two nets alike, NAME_P and NAME_N, so that they are routed side by side. *After 0.8.0* |
+| **Net tie** |  | Grounds or other nets that have to meet, but only at one place. *After 0.8.0* |
 | **Autoroute** | `Shift W` | Lays the tracks that are missing. Moves no part |
 | **Autorouter settings** | `I` | Layers, order, nets to leave alone. Nothing has to be set |
 | **Design rules** | `Shift I` | Track widths, gaps, vias, net classes, and who can make it |
@@ -126,6 +134,7 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Teardrops** |  | Tracks get wider at pads and vias, so they don't tear off there. |
 | **Fillet tracks** |  | Makes the corners round: of the selected tracks, or of all. |
 | **Remove track fillets** |  | Makes round corners sharp again: of the selected tracks, or of all. |
+| **Square track ends** |  | For wide tracks that carry current or radio. Once more makes them round. *After 0.8.0* |
 
 ## Check
 
@@ -173,6 +182,8 @@ These change only what you see, never the design.
 | **Zoom in** | `+` | Also with the wheel of the mouse |
 | **Zoom out** | `-` | Also with the wheel of the mouse |
 | **Flip board view** | `Shift F` | Look at its back as if you held it |
+| **Rotate view** | `Alt R` | You see it a quarter further round. The board itself stays as it is. *After 0.8.0* |
+| **Snap and grid** |  | How wide the grid is, and what the pointer goes to by itself. *After 0.8.0* |
 | **Switch to schematic** | `Tab` | The other half of the project |
 | **Trace signal** | `S` | Follow it through all sheets, from its source to its end |
 | **Next unrouted connection** | `J` | What is not joined yet |
@@ -237,5 +248,6 @@ For the program itself, for scripts and for an AI: [Commands and scripts](comman
 | **Units** | `U` | Millimetres, mils or inches |
 | **Colours** |  | Of the window and the design, light or dark |
 | **Preferences** | `Ctrl ,` | Keys of the program you know, size, processor cores |
+| **Keyboard shortcuts** |  | Your own keys and mouse buttons for any tool, and for your scripts. *After 0.8.0* |
 | **Check for updates** |  | And what is new in it |
 | **About Falkonda** |  | Its version, and whose work is in it |
