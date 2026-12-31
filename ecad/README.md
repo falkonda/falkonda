@@ -169,7 +169,7 @@ commands, to look at its own board, and to say what it guessed. An AI that opens
   leaves 1 open after 33 minutes, with laser vias. From the schematic alone, with parts that Falkonda placed itself, 79
   are open after 42 minutes, nearly all at one chip with 784 pins. That is not done yet. A dense Linux module with 12 layers and
   1,641 connections is complete after 16 minutes.
-- **Processors:** the first ESP32 and the ESP32-S2 don't run their programs yet, and no Bluetooth; chips we don't know only draw current.
+- **Processors:** the ESP32-S2 doesn't run its program yet, and no Bluetooth; chips we don't know only draw current.
 - **Blind, buried and laser vias:** the autorouter takes them where a connection has no room otherwise, and everywhere
   if the board is too full. It doesn't use them yet to make a board smaller or to save layers, and pairs of fast lines stay without.
 - **Next:** buses laid as one, equal circuits laid alike, more import formats.
