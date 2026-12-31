@@ -885,6 +885,11 @@ impl Parts {
 
     // The world.
 
+    /// Whether there is a computer at the other end of its USB port, from the next start on.
+    pub fn plug(&mut self, is_there: bool, _now: u64) {
+        (self.clocks.has_computer, self.usb.has_computer) = (is_there, is_there);
+    }
+
     pub fn said(&mut self) -> Vec<u8> {
         let wired = self.serials.iter_mut().flat_map(|s| std::mem::take(&mut s.said)).collect();
         let mut said = std::mem::take(&mut self.said);

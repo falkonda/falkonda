@@ -90,6 +90,23 @@ const STM32F1: Facts = Facts {
     grows: None,
 };
 
+/// From the data sheet of the STM32F411. The thresholds lie in the middle between those that are promised, a tenth of
+/// the supply apart, as its hysteresis is.
+const STM32F4: Facts = Facts {
+    sees: (0.465, 0.365),
+    least: (1.72, 1.68),
+    pin: 25.0,
+    pull: 40e3,
+    reset: 40e3,
+    band: 1.21,
+    warmth: 0.76,
+    inner: 1.6e7,
+    usual: 8e6,
+    quartz: (4e6, 2.6e7),
+    held: 3e-3,
+    grows: None,
+};
+
 /// From the data sheet of the ESP32-C6, version 1.6. The thresholds lie in the middle between those that are
 /// promised, and the sheet promises none for the supply: the one here is that of its guard, about 2.5 V.
 /// A pin gives 40 mA with 0.66 V lost, and nothing holds its reset pin.
@@ -183,6 +200,7 @@ impl Chip {
     pub fn facts(&self) -> &'static Facts {
         match self {
             Chip::Avr(_) => &AVR,
+            Chip::Stm32(c) if c.is_big() => &STM32F4,
             Chip::Stm32(_) => &STM32F1,
             Chip::Nrf(_) => &NRF52,
             Chip::Esp(_) => &ESP32C6,
@@ -220,7 +238,7 @@ impl Chip {
                 Place::Analog(k) => Some(Leg::Analog(k.into())),
                 Place::Reference => Some(Leg::Reference),
             },
-            Chip::Stm32(_) => self.leg(name_of(number as usize, count)?),
+            Chip::Stm32(c) => self.leg(name_of(*c, number as usize, count)?),
             Chip::Nrf(c) if c.name == "nRF52832" => self.leg(nrf::name_of(number as usize, count)?),
             Chip::Nrf(_) => None,
             Chip::Esp(_) => numbered(number, count).map(Leg::from),
@@ -232,6 +250,7 @@ impl Chip {
     pub fn is_for_quartz(&self, leg: Leg) -> bool {
         match self {
             Chip::Avr(_) => matches!(leg, Leg::Pin(6 | 7)),
+            Chip::Stm32(c) if c.is_big() => matches!(leg, Leg::Pin(112 | 113)),
             Chip::Stm32(_) => matches!(leg, Leg::Pin(48 | 49)),
             Chip::Nrf(_) | Chip::Esp(_) | Chip::Pico => leg == Leg::Quartz,
         }
@@ -247,6 +266,8 @@ impl Chip {
             (Chip::Stm32(_), Leg::Pin(k @ 32..=37)) => Some(k - 22),
             (Chip::Nrf(_), Leg::Pin(k @ 2..=5)) => Some(k - 2),
             (Chip::Nrf(_), Leg::Pin(k @ 28..=31)) => Some(k - 24),
+            // The third converter has pins of its own at port F, counted from 20 on.
+            (Chip::Stm32(c), Leg::Pin(k @ 83..=90)) if c.is_big() => Some(20 + [9, 14, 15, 4, 5, 6, 7, 8][k - 83]),
             (Chip::Esp(_), Leg::Pin(k @ 0..=6)) => Some(k),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
@@ -258,9 +279,9 @@ impl Chip {
     pub fn wait(&self, hz: f64, is_power: bool) -> f64 {
         match self {
             Chip::Avr(_) => 65e-3 + 16_384.0 / hz,
-            Chip::Stm32(_) => {
+            Chip::Stm32(c) => {
                 if is_power {
-                    2.5e-3
+                    if c.is_big() { 1.5e-3 } else { 2.5e-3 }
                 } else {
                     20e-6
                 }
@@ -581,6 +602,13 @@ impl Core {
     pub fn meet(&mut self, near: Arc<[[u8; 6]]>) {
         if let Core::Esp(a) = self {
             a.meet(near);
+        }
+    }
+
+    /// Whether there is a computer at the other end of its USB port. Those that don't ask have one.
+    pub fn plug(&mut self, is_there: bool) {
+        if let Core::Arm(a) = self {
+            a.plug(is_there);
         }
     }
 

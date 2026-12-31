@@ -182,6 +182,7 @@ impl Arm {
         }
         let shift = (at & 3) * 8;
         let whole = match at >> 24 {
+            0xE0 if at >> 12 == 0xE0042 => self.parts.system(at & !3).unwrap_or(0),
             0xE0 => {
                 self.is_busy = true;
                 self.read_core(at & !3)

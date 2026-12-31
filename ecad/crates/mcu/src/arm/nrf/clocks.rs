@@ -34,6 +34,8 @@ pub(super) struct Clocks {
     /// The converters for its supply are on.
     pub saves: bool,
     pub is_off: bool,
+    /// Whether there is a computer at the USB port. The next start tells the program.
+    pub has_computer: bool,
     /// When the supply of the USB port stands, which it does only while that is on, and whether it was told.
     port: Option<u64>,
     is_port_told: bool,
@@ -59,6 +61,7 @@ impl Clocks {
             stays: [0; 2],
             saves: false,
             is_off: false,
+            has_computer: true,
             port: None,
             is_port_told: false,
             waits: 0,
@@ -66,7 +69,7 @@ impl Clocks {
         }
     }
 
-    /// After a reset. A computer is always at its USB port.
+    /// After a reset.
     pub fn begin(&mut self, old: &Clocks, why: Why, was_off: bool, _now: u64) {
         if why != Why::Power {
             let bit = match why {
@@ -78,7 +81,8 @@ impl Clocks {
             self.why = old.why | bit;
             self.stays = old.stays;
         }
-        self.waits = if self.has_usb { PLUGGED } else { 0 };
+        self.has_computer = old.has_computer;
+        self.waits = if self.has_usb && self.has_computer { PLUGGED } else { 0 };
     }
 
     pub fn take_events(&mut self) -> Events {
@@ -92,7 +96,8 @@ impl Clocks {
 
     /// The USB port was turned on or off. How long its supply takes to stand is a guess.
     pub fn set_port(&mut self, is_on: bool, now: u64) {
-        if self.has_usb && is_on != self.port.is_some() {
+        let is_on = is_on && self.has_usb && self.has_computer;
+        if is_on != self.port.is_some() {
             (self.port, self.is_port_told) = (is_on.then_some(now + 100 * US), false);
         }
     }
@@ -113,7 +118,7 @@ impl Unit for Clocks {
             0x414 => self.slow.is_some().into(),
             0x418 => u32::from(self.slow.is_some_and(|at| at <= now)) << 16 | self.used,
             0x41C => self.used,
-            0x438 if self.has_usb => 1 | u32::from(self.port.is_some_and(|at| at <= now)) << 1,
+            0x438 if self.has_usb && self.has_computer => 1 | u32::from(self.port.is_some_and(|at| at <= now)) << 1,
             0x500 => 0,
             0x518 => self.source,
             0x51C | 0x520 => self.stays[(at as usize - 0x51C) / 4],

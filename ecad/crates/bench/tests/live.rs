@@ -1001,3 +1001,74 @@ fn a_blue_pill_runs_the_program_of_its_chip() {
     let own = lights.iter().find(|l| l.part == part).unwrap();
     close(own.amps, 0.5 * 1.3 / 535.0, 0.2);
 }
+
+/// The two usual boards with an STM32F4, with the names that are printed on them and nothing but a knob. Their own
+/// program blinks, writes and measures.
+#[test]
+fn boards_with_an_stm32f4_run_their_program() {
+    let pill = [
+        "5V", "GND", "3V3", "B10", "B2", "B1", "B0", "A7", "A6", "A5", "A4", "A3", "A2", "A1", "A0", "R", "C15", "C14",
+        "C13", "VB", "B12", "B13", "B14", "B15", "A8", "A9", "A10", "A11", "A12", "A15", "B3", "B4", "B5", "B6", "B7",
+        "B8", "B9", "5V", "GND", "3V3",
+    ];
+    let nucleo = [
+        "NC", "IOREF", "RESET", "+3V3", "+5V", "GND", "GND", "VIN", "A0", "A1", "A2", "A3", "A4", "A5", "D0", "D1", "D2",
+        "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "GND", "AREF", "D14", "D15",
+    ];
+    let boards = [
+        ("BlackPill_F411CE", &pill[..], &include_bytes!("../../mcu/tests/f4-pill.bin")[..], 96.0),
+        ("NUCLEO-F446RE", &nucleo[..], &include_bytes!("../../mcu/tests/f4-nucleo.bin")[..], 180.0),
+    ];
+    for (name, names, program, mega) in boards {
+        let numbers: Vec<String> = (1..=names.len()).map(|n| n.to_string()).collect();
+        let pads: Vec<_> = names
+            .iter()
+            .zip(&numbers)
+            .map(|(name, number)| match *name {
+                "GND" => (&**number, "GND", "GND", "passive"),
+                "3V3" | "+3V3" => (&**number, "+3.3V", *name, "passive"),
+                "A1" => (&**number, "/TURN", *name, "passive"),
+                "B6" | "D10" => (&**number, "/WAVE", *name, "passive"),
+                name => (&**number, "", name, "passive"),
+            })
+            .collect();
+        let mut t = Table::new(&[
+            part("Module:Board", "U1", name, &pads),
+            resistor("R1", "10k", "/WAVE", "GND"),
+            part(
+                "Potentiometer_THT:Potentiometer_Bourns_3386P_Vertical",
+                "RV1",
+                "10k",
+                &[("1", "GND", "1", "passive"), ("2", "/TURN", "2", "passive"), ("3", "+3.3V", "3", "passive")],
+            ),
+        ]);
+        let part = t.live.processors()[0].part;
+        t.live.load(part, &read_firmware(program).unwrap()).unwrap();
+        t.run(0.17);
+        assert_eq!(t.live.processors()[0].hertz, mega * 1e6, "{name}");
+        assert!((3.25..3.35).contains(&t.volts("+3.3V")));
+        assert_eq!(String::from_utf8_lossy(&t.live.said(part)), format!("ready e at {mega} MHz\n"));
+        let [up, down] = t.edges("/WAVE", 1.6, 0.01);
+        close(period(&up), 1e-3, 1e-6);
+        close(down.iter().find(|d| **d > up[0]).unwrap() - up[0], 250e-6, 1e-3);
+
+        let knob = t.hand(Touch::Knob);
+        t.live.set(knob, 0.3);
+        t.run(0.002);
+        t.live.say(part, b"?");
+        t.run(0.005);
+        let part_of = t.volts("/TURN") / t.volts("+3.3V");
+        let said = String::from_utf8(t.live.said(part)).unwrap();
+        let steps: f64 = said.split(' ').next().unwrap().parse().unwrap();
+        close(steps, part_of * 4096.0, 0.003);
+        // The button that is not pressed is held high on the board or in the chip.
+        t.live.say(part, b"b");
+        t.run(0.005);
+        assert_eq!(t.live.said(part), b"0\n");
+        // It is lit half of the time. At so little current a lamp takes less than its usual voltage.
+        let lights = t.live.lights();
+        let own = lights.iter().find(|l| l.part == part).unwrap();
+        let bright = if name.starts_with('N') { 1.4 } else { 0.75 };
+        close(own.amps, 0.5 * bright / 535.0, 0.15);
+    }
+}

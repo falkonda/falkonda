@@ -1,7 +1,7 @@
 //! What stands around the core: the parts of one family of chips. A family is a struct with the same methods and the
 //! same few fields as the others, and one line in [`Around`] and in `each!`.
 
-use super::{nrf, stm32};
+use super::{four, nrf, stm32};
 use crate::meter::Need;
 use crate::{Pin, Stop};
 
@@ -79,6 +79,8 @@ pub(super) enum Around {
     One(stm32::Parts),
     /// nRF52.
     Nrf(Box<nrf::Parts>),
+    /// STM32F4.
+    Four(Box<four::Parts>),
 }
 
 /// Calls the same on each family.
@@ -87,6 +89,7 @@ macro_rules! each {
         match $around {
             Around::One($it) => $does,
             Around::Nrf($it) => $does,
+            Around::Four($it) => $does,
         }
     };
 }
@@ -144,7 +147,7 @@ impl Around {
     pub fn service(&mut self, number: u32, first: u32, now: u64) -> Option<Answer> {
         match self {
             Around::Nrf(p) => p.service(number, first, now),
-            Around::One(_) => None,
+            _ => None,
         }
     }
 
@@ -152,7 +155,7 @@ impl Around {
     pub fn store_system(&mut self, at: u32, value: u32, now: u64) -> bool {
         match self {
             Around::Nrf(p) => p.store_system(at, value, now),
-            Around::One(_) => false,
+            _ => false,
         }
     }
 
@@ -201,5 +204,47 @@ impl Around {
     /// An event for a processor that waits for one.
     pub fn event(&mut self) -> bool {
         each!(self, p => std::mem::take(&mut p.event))
+    }
+
+    /// Its clock stands still in a deep sleep, and only a slow one goes on.
+    pub fn stands(&self) -> bool {
+        matches!(self, Around::Four(p) if p.stands())
+    }
+
+    /// The processor goes to a deep sleep at this cycle, or comes back from it.
+    pub fn sleep_deep(&mut self, is_deep: bool, now: u64) {
+        if let Around::Four(p) = self {
+            p.sleep_deep(is_deep, now);
+        }
+    }
+
+    /// A cycle and its moment in seconds, from which on others are counted.
+    pub fn set_moment(&mut self, begun: (u64, f64)) {
+        if let Around::Four(p) = self {
+            p.set_moment(begun);
+        }
+    }
+
+    /// Whether there is a computer at the other end of its USB port.
+    pub fn plug(&mut self, is_there: bool, now: u64) {
+        match self {
+            Around::One(_) => {}
+            Around::Nrf(p) => p.plug(is_there, now),
+            Around::Four(p) => p.plug(is_there, now),
+        }
+    }
+
+    /// The moment at which something happens while its clock stands still.
+    pub fn next_moment(&self) -> f64 {
+        match self {
+            Around::Four(p) => p.next_moment(),
+            _ => f64::INFINITY,
+        }
+    }
+
+    pub fn look_slowly(&mut self, moment: f64, now: u64) {
+        if let Around::Four(p) = self {
+            p.look_slowly(moment, now);
+        }
     }
 }

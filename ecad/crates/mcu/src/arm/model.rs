@@ -136,7 +136,7 @@ pub(crate) fn pin_of(name: &str) -> Option<usize> {
     let words = name.split(|c: char| !c.is_ascii_alphanumeric());
     words.into_iter().find_map(|word| {
         let rest = word.strip_prefix('P')?;
-        let port = rest.bytes().next().filter(|b| (b'A'..=b'E').contains(b))? - b'A';
+        let port = rest.bytes().next().filter(|b| (b'A'..=b'H').contains(b))? - b'A';
         let bit: usize = rest[1..].parse().ok().filter(|b| *b < 16)?;
         Some(usize::from(port) * 16 + bit)
     })
@@ -158,13 +158,23 @@ const MORE: [&str; 64] = [
     "PB9", "VSS", "VDD",
 ];
 
-pub(crate) fn name_of(number: usize, count: usize) -> Option<&'static str> {
+pub(crate) fn name_of(chip: Stm32, number: usize, count: usize) -> Option<&'static str> {
     let k = number.checked_sub(1)?;
-    match count {
-        48 | 49 => FEW.get(k).copied(),
-        64 => MORE.get(k).copied(),
-        _ => None,
+    let is_small = matches!(count, 48 | 49);
+    let name = if is_small { FEW.get(k) } else { MORE.get(k).filter(|_| matches!(count, 64 | 65)) }.copied()?;
+    if !chip.is_big() {
+        return Some(name);
     }
+    // The larger ones have the quartz at another port, and need a capacitor where another pin was.
+    let has_both = matches!(chip.kind, Kind::F405 | Kind::F407);
+    Some(match (name, number) {
+        ("PD0", _) => "PH0",
+        ("PD1", _) => "PH1",
+        ("PB11", _) if is_small || !has_both => "VCAP1",
+        ("VSS", 31) if has_both => "VCAP1",
+        ("VSS", 47) if has_both && !is_small => "VCAP2",
+        _ => name,
+    })
 }
 
 #[cfg(test)]
@@ -188,9 +198,18 @@ mod tests {
     }
 
     #[test]
+    fn larger_ones_have_other_pins() {
+        let [pill, pyboard] = ["STM32F411CE", "STM32F405RG"].map(|n| Stm32::of(n).unwrap());
+        assert_eq!((name_of(pill, 5, 49), name_of(pill, 22, 49)), (Some("PH0"), Some("VCAP1")));
+        assert_eq!([30, 31, 47].map(|n| name_of(pyboard, n, 64)), [Some("PB11"), Some("VCAP1"), Some("VCAP2")]);
+        assert_eq!(pin_of("PH1-OSC_OUT"), Some(113));
+    }
+
+    #[test]
     fn each_pin_is_there_once() {
         for count in [48, 64] {
-            let all = (1..=count).filter_map(|n| pin_of(name_of(n, count)?));
+            let chip = Stm32::of("STM32F103C8").unwrap();
+            let all = (1..=count).filter_map(|n| pin_of(name_of(chip, n, count)?));
             let mut all: Vec<usize> = all.collect();
             let many = all.len();
             all.sort_unstable();

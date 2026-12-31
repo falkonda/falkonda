@@ -186,7 +186,7 @@ fn image(ops: &[One], states: &[u32], is_here: bool, tells_all: bool) -> Vec<u8>
     let mut image = PROGRAM.to_vec();
     image.resize(PLAN, 0xFF);
     // Serial port 1 of an STM32F4.
-    let port = if is_here { [0x4001_3800, 0x4002_1018, 1 << 14] } else { [0; 3] };
+    let port = if is_here { [0x4001_1000, 0x4002_3844, 1 << 4] } else { [0; 3] };
     let count = states.len() / STATE / 2;
     let mut words = port.to_vec();
     words.extend([u32::from(tells_all), ops.len() as u32, count as u32]);

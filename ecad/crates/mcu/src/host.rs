@@ -45,6 +45,8 @@ pub(crate) struct Host {
     does: Does,
     at: u64,
     answer: Vec<u8>,
+    /// The most bytes that its first end takes at once. That is the eighth byte of what it says about itself.
+    packet: usize,
     /// How long the description of all its ports is.
     long: [u8; 2],
     /// The port: the number of its interface, and the ends in and out.
@@ -64,6 +66,7 @@ impl Host {
             does: Does::Nothing,
             at: u64::MAX,
             answer: Vec::new(),
+            packet: 8,
             long: [9, 0],
             port: None,
             out: VecDeque::new(),
@@ -206,6 +209,7 @@ impl Host {
             Does::Resets => {
                 (self.begun, self.frame) = (now, 0);
                 self.port = None;
+                self.packet = 8;
                 self.begin(0, now, device);
             }
             Does::Asks(k) => {
@@ -224,7 +228,10 @@ impl Host {
                 Came::Bytes(bytes) => {
                     let wants = self.request(k).map_or(0, |r| usize::from(u16::from_le_bytes([r.0[6], r.0[7]])));
                     self.answer.extend(&bytes);
-                    if bytes.len() < 64 || self.answer.len() >= wants {
+                    if let (0, Some(&most)) = (k, self.answer.get(7)) {
+                        self.packet = usize::from(most.max(8));
+                    }
+                    if bytes.len() < self.packet || self.answer.len() >= wants {
                         self.does = Does::Ends(k);
                     }
                     self.at = now + self.long(bytes.len());

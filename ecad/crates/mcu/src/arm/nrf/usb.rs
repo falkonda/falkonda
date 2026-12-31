@@ -18,6 +18,7 @@ pub(super) struct Usb {
     host: Host,
     is_on: bool,
     is_up: bool,
+    pub has_computer: bool,
     /// Why the event for news came.
     causes: u32,
     shorts: u32,
@@ -153,6 +154,7 @@ impl Usb {
             host: Host::new(US),
             is_on: false,
             is_up: false,
+            has_computer: true,
             causes: 0,
             shorts: 0,
             has_frames: false,
@@ -164,6 +166,7 @@ impl Usb {
     /// After a reset the computer has to find it again, but what was said stays.
     pub fn keep(&mut self, old: &mut Usb) {
         self.host.said = std::mem::take(&mut old.host.said);
+        self.has_computer = old.has_computer;
     }
 
     /// Whether a program is at work with a serial port here.
@@ -299,7 +302,7 @@ impl Unit for Usb {
             }
             _ => {}
         }
-        if self.host.plug(self.is_on && self.is_up, now) {
+        if self.host.plug(self.is_on && self.is_up && self.has_computer, now) {
             self.waits.clear();
             self.moved = 0;
         }
