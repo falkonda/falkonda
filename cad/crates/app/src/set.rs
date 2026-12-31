@@ -40,6 +40,11 @@ record! {
         /// What new drawings begin with: who draws, and third angle as in America.
         pub drawn_by: String = String::new(),
         pub third: bool = false,
+        /// And whether their sizes are in inches, and whether the other unit stands behind them.
+        pub inches: bool = false,
+        pub both: bool = false,
+        /// The template of a company for new drawings, by its name in the folder. Empty for none.
+        pub template: String = String::new(),
         /// Materials of one's own, each with all its numbers.
         pub materials: Vec<String> = vec![],
         /// Pictures and films: how much longer they took the last time than was thought, for each kind.
@@ -47,6 +52,8 @@ record! {
         /// The printer and the filament used last, what a kilogram of each costs by money and filament, and the money itself, as INR.
         pub printer: String = String::new(),
         pub filament: String = String::new(),
+        /// The machine that milled last.
+        pub mill: String = String::new(),
         pub prices: Vec<(String, f64)> = vec![],
         pub money: String = String::new(),
         /// Where printers were reached: which one, and its address with its key after a space.

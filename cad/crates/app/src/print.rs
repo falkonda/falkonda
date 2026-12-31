@@ -226,6 +226,7 @@ impl App {
         self.close_wear();
         self.close_stock();
         self.close_print();
+        self.close_mill();
         let clock = self.clock;
         let Some(w) = self.work_mut() else { return };
         w.film = None;

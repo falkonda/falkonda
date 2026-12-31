@@ -77,6 +77,7 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | Show it to somebody | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
 | Make them from a script | [Pictures and videos from a script](../../cad/docs/guide/videos-from-a-script.md) |
 | Print it | [3D printing](../../cad/docs/guide/printing.md) |
+| Mill it from a block | [Milling](../../cad/docs/guide/milling.md) |
 | Open a file from another program, or save one for it | [Files, printing and saving](../../cad/docs/guide/files.md) |
 
 ## Look up

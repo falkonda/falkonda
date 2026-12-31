@@ -111,6 +111,13 @@ impl Room {
         out.dedup();
     }
 
+    /// How many lines another one crosses or runs upon.
+    pub(crate) fn touches(&self, a: Vec2, b: Vec2) -> f64 {
+        let mut near = vec![];
+        self.near(&Rect::of([a, b]), &mut near);
+        near.iter().map(|i| { let (p, q, sort) = self.lines[*i as usize]; if sort == Sort::Fill { 0.0 } else if beside(a, b, p, q) > 0.5 { 4.0 } else if crossing(a, b, p, q) { 1.0 } else { 0.0 } }).sum()
+    }
+
     /// What a word costs that is not a size: the letter of a section.
     pub(crate) fn letter(&self, s: &Slab) -> f64 {
         let mut near = vec![];
@@ -171,6 +178,8 @@ impl Room {
 enum Line { Ext, Main, Lead, Arc }
 
 impl Figure {
+    /// All its lines as straight pieces.
+    pub(crate) fn ways(&self) -> Vec<(Vec2, Vec2)> { self.strokes().into_iter().map(|s| (s.0, s.1)).collect() }
     /// All its lines as straight pieces, each with what it is.
     fn strokes(&self) -> Vec<(Vec2, Vec2, Line)> {
         let mut out: Vec<(Vec2, Vec2, Line)> = self.lines.iter().enumerate().map(|(i, l)| (l.0, l.1, if self.main { if i == 0 { Line::Main } else { Line::Ext } } else if self.arcs.is_empty() { Line::Lead } else { Line::Ext })).collect();

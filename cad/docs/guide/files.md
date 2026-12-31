@@ -52,6 +52,10 @@ To slice it in another program instead: **Export**, **3D printing**, **Save file
 **Put it on its best side** lays the part so that it needs little support. **Finest** is only worth it for large round shapes.
 Measure a printed part before you print ten: every printer is off by a little.
 
+## Mill a part
+
+Click **Mill it** for a block, tools and G-code for a milling machine: [Milling](milling.md).
+
 ## Order a part
 
 Give a machine shop the STEP file and a [workshop drawing](drawings.md) as PDF. The STEP file has the colours of bodies and faces. The drawing says what it cannot: the material and its finish, which holes get a thread, and

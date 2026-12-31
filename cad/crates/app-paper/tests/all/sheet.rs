@@ -143,7 +143,7 @@ fn the_title_block_fills_itself() {
     let t = says(&p);
     assert_eq!((t[0].as_str(), t[1].as_str(), t[4].as_str(), t[5].as_str(), t[8].as_str(), t[11].as_str()), ("Plate", "M-17", "1.5 kg", "1:2 (5:1)", "ISO 2768-f", "2 of 3, A3"));
     // every field stands inside of its box, on every paper
-    for paper in Paper::ALL { for upright in [false, true] {
+    for paper in Paper::ISO.into_iter().chain(Paper::ANSI) { for upright in [false, true] {
         (p.paper, p.upright) = (paper, upright);
         let d = p.draw(&s);
         assert_eq!(v2(d.w, d.h), paper.size(upright));
@@ -212,7 +212,7 @@ fn a_damaged_text_is_refused_in_words() {
     let no = |t: &str| Sheet::from_text(t).unwrap_err();
     assert_eq!(no(""), "This sheet is empty: not even its first line is there.");
     assert_eq!(no("sketch 1 last 4\nend\n"), "This is not the text of a sheet.");
-    assert_eq!(no(&t.replacen("paper 1", "paper 2", 1)), "This sheet was saved by a newer version, which writes things this one does not know.");
+    assert_eq!(no(&t.replacen("paper 1", "paper 9", 1)), "This sheet was saved by a newer version, which writes things this one does not know.");
     assert_eq!(no(&t[..t.len() - 4]), "The end of this sheet is missing.");
     assert_eq!(no(&t.replacen("v1 from", "v1 form", 1)), "Line 5 of this sheet is damaged: “form” means nothing here.");
     assert_eq!(no("paper 1 last 2\nv1 from front at 1 2\ns1 v1 note free \"x\"\nend\n"), "Line 3 of this sheet is damaged: the number 1 is used twice.");

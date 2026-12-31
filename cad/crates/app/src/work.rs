@@ -139,7 +139,7 @@ pub const TOOLS: Pt = pt(116.0, 272.0);
 pub struct Laid { pub item: usize, pub reach: Aabb3 }
 
 /// Everything of the stage that was put aside while the part stands on the plate of a printer, see `print`.
-pub struct Bed { pub items: Vec<Item>, cut: Option<app_stage::Cut>, mode: app_stage::Mode, floor: bool, edges: bool, cam: Cam, own_view: bool, /** What the view shows. */ pub reach: Aabb3, /** How much room it leaves at the right, in pixels, and all around, 1 = none. */ pub free: f64, pub pad: f64, /** What is written on the plate. */ pub words: Vec<[f32; 7]> }
+pub struct Bed { pub items: Vec<Item>, cut: Option<app_stage::Cut>, mode: app_stage::Mode, floor: bool, edges: bool, cam: Cam, own_view: bool, /** What the view shows. */ pub reach: Aabb3, /** How much room it leaves at the right, in pixels, and all around, 1 = none. */ pub free: f64, /** And below. */ pub low: f64, pub pad: f64, /** What is written on the plate. */ pub words: Vec<[f32; 7]> }
 
 /// What a material shows on the stage. The usual ones are tuned for it by hand.
 pub fn surface(m: &str) -> Surface {
@@ -171,6 +171,8 @@ pub fn swatch(m: &str) -> Color { let c = surface(m).color; Color([c[0] * 0.92, 
 pub fn vec(p: [f64; 3]) -> Vec3 { Vec3::new(p[0], p[1], p[2]) }
 
 impl Work {
+    /// Something solid is there, not only surfaces: what a printer or a milling machine can make.
+    pub fn massive(&self) -> bool { self.shown.iter().any(|s| !s.solid.body.sheet) }
     pub fn new(id: u32, part: Part) -> Self {
         let empty = part.steps.is_empty();
         let mut scene = Scene::default();
@@ -300,7 +302,7 @@ impl Work {
     pub fn lay_bed(&mut self) {
         if self.bed.is_some() { return; }
         let s = &mut self.scene;
-        self.bed = Some(Bed { items: std::mem::take(&mut s.items), cut: s.cut.take(), mode: s.mode, floor: s.floor, edges: s.edges, cam: self.flight.take().map_or(s.cam, |f| f.to), own_view: self.own_view, reach: Aabb3::EMPTY, free: 0.0, pad: 1.0, words: vec![] });
+        self.bed = Some(Bed { items: std::mem::take(&mut s.items), cut: s.cut.take(), mode: s.mode, floor: s.floor, edges: s.edges, cam: self.flight.take().map_or(s.cam, |f| f.to), own_view: self.own_view, reach: Aabb3::EMPTY, free: 0.0, low: 0.0, pad: 1.0, words: vec![] });
         (s.mode, s.floor, s.edges) = (app_stage::Mode::Normal, true, true);
         self.moved = true;
     }
@@ -386,7 +388,7 @@ impl Work {
     pub fn best(&self, yaw: f64, pitch: f64, fov: f64) -> Cam {
         let (b, w, h) = (self.in_view(), self.room.w as f64, self.room.h as f64);
         let from = Cam { yaw, pitch, fov, ..self.scene.cam };
-        if let Some(q) = &self.bed { return from.fit(b, w, h, [0.0, 0.0, q.free, 0.0], q.pad); }
+        if let Some(q) = &self.bed { return from.fit(b, w, h, [0.0, 0.0, q.free, q.low], q.pad); }
         let mut free = 0.0;
         let mut cam = from.fit(b, w, h, [0.0; 4], 1.28);
         // nothing of the part may lie behind the cube and its buttons

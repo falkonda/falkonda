@@ -356,6 +356,7 @@ impl App {
         self.close_trial();
         self.close_flat();
         self.close_print();
+        self.close_mill();
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {

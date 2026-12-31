@@ -105,6 +105,10 @@ Material, weight, colours and **Checks** are on the [same page](look-and-check.m
 
 **3D print** lays the part on its best side, puts support where it is needed and shows every layer: [3D printing](printing.md).
 
+## Mill it
+
+**Milling** cuts the part out of a block with tools that fit, simulates it, and writes the G-code: [Milling](milling.md).
+
 ## Quick ways
 
 - `S` opens a small search at the pointer, `Space` a ring of common tools.

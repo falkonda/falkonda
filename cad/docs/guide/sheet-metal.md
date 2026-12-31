@@ -55,6 +55,7 @@ These stand in the card of the first sheet, so one change counts everywhere.
 - **Turn over** shows the other side, **Face that stays** lets you choose what the rest is laid down around.
 - **Can it be made?** warns of what a press or a laser trips over: a bend that is too tight, a hole too close to it, a side too short to hold. Often a button beside it repairs it. These are rules of thumb: ask your shop for its own.
 - **Save the bend table** writes the bends as a table (CSV) for the press.
+- **Drawing** puts the flat sheet and its bend table on paper, on a second sheet: see [Workshop drawings](drawings.md).
 
 The file has a layer for each: `OUTSIDE`, `HOLES`, `BEND_UP` and `BEND_DOWN`. Tell the shop that bend lines are not cut.
 

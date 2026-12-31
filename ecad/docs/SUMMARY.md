@@ -47,6 +47,7 @@
 - [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md)
 - [Pictures from a script](../../cad/docs/guide/videos-from-a-script.md)
 - [3D printing](../../cad/docs/guide/printing.md)
+- [Milling](../../cad/docs/guide/milling.md)
 - [Files, printing and saving](../../cad/docs/guide/files.md)
 
 # Look up

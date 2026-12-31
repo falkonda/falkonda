@@ -94,6 +94,7 @@ dependencies = [
  "app-engine",
  "app-film",
  "app-mesh",
+ "app-mill",
  "app-paper",
  "app-picture",
  "app-print",
@@ -251,6 +252,14 @@ dependencies = [
  "rayon",
  "roxmltree",
  "zip",
+]
+
+[[package]]
+name = "app-mill"
+version = "0.0.1"
+dependencies = [
+ "app-print",
+ "rayon",
 ]
 
 [[package]]

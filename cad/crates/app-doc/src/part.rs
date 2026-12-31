@@ -3,6 +3,7 @@ use crate::braces;
 use crate::materials::{Material, UNKNOWN};
 use crate::names::{Body, Edge, Face, Side};
 use crate::pic::{Coat, Pic, Wear};
+use crate::mill::Mill;
 use crate::print::Print;
 use crate::trial::Trial;
 use crate::record;
@@ -49,9 +50,11 @@ pub struct Part {
     pub trial: Trial,
     /// How it is printed.
     pub print: Print,
+    /// How it is milled.
+    pub mill: Mill,
 }
 impl Default for Part {
-    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), faces: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), print: Print::default(), sheets: vec![] } }
+    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), faces: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), print: Print::default(), mill: Mill::default(), sheets: vec![] } }
 }
 
 /// A number in a part.

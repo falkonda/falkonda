@@ -40,6 +40,9 @@ pub fn of_tool(ask: &str, t: &crate::table::Tool) -> f64 { (score(ask, t.name) *
 /// The word of a list that fits, with a capital letter.
 fn known(ask: &str, list: &str) -> String { list.split(", ").find(|w| score(ask, w) > 0.0).or(list.split(", ").next()).unwrap_or_default().to_string() }
 
+/// The first names of a list, as many as fit into a row.
+fn few(list: &str) -> String { let mut n = 0; list.split(", ").take_while(|w| { n += w.chars().count() + 2; n <= 62 }).collect::<Vec<_>>().join(", ") }
+
 /// What other programs call it, where the table of tools does not say so.
 const OTHER: &[(&str, &str)] = &[("Workplane, datum plane, offset plane, construct", "plane"), ("Press pull, push pull", "pull"), ("Circular pattern, polar array, rectangular pattern", "pattern"), ("Countersink, counterbore", "hole"), ("Section analysis", "section"), ("Inspect", "measure")];
 
@@ -60,7 +63,14 @@ const COMMANDS: &[Command] = &[
     ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
     ("drawing", "Drawing", "Workshop drawing, technical drawing, blueprint, sheet, draft, 2D, dimensions, sizes, tolerances, GD&T, title block, views, section, projection, print, PDF, DXF", "", |a| a.open_paper()),
+    ("table", "Hole table", "Hole chart, table of holes, drill table, coordinates, ordinate, positions of holes, drawing", "", |a| { a.open_paper(); a.paper_holes(); }),
+    ("flat", "Flat pattern on the drawing", "Unfold, unroll, develop, flat view, blank, sheet metal, bend lines, laser", "", |a| { a.open_paper(); a.paper_flat(); }),
+    ("table", "Bend table", "Bends, bend lines, bend notes, bending angle, press brake, sheet metal, flat pattern, drawing", "", |a| { a.open_paper(); a.paper_bends(); }),
+    ("sheetsize", "Template", "Company, logo, title block, own frame, border, sheet format, drawing template, letterhead, custom fields, slddrt, dwt, customer", "", |a| { a.open_paper(); a.paper_select(Some(crate::paper::On::Template)); }),
+    ("ruler", "Sizes in inches", "Inch, inches, imperial, metric, millimetres, mm, units, dual dimensions, decimals, precision, decimal places, ASME, ANSI, American, drawing", "", |a| { a.open_paper(); a.paper_select(None); }),
+    ("history", "Revision", "List of changes, revision table, revision block, revision triangle, cloud, change note, ECO, ECN, new version of a drawing, index", "", |a| { a.open_paper(); a.paper_select(Some(crate::paper::On::Change)); }),
     ("printer", "3D print", "Slicer, slice, slicing, layers, supports, brim, infill, G-code, additive, FDM, filament, PLA, PETG, Bambu, Prusa, Creality, Klipper", "", |a| if a.prints().is_none() { a.open_print() }),
+    ("mill", "Milling", "CAM, CNC, G-code, toolpath, machining, mill, router, manufacture, pocket, contour, facing, drilling, adaptive clearing, feeds and speeds, setup, stock, post processor, Grbl, Mach3, LinuxCNC, Haas, Fanuc, Siemens, Sinumerik, HSM, CAMWorks", "", |a| if a.mills().is_none() { a.open_mill() }),
     ("load", "Strength", "Simulation, simulate, FEA, FEM, finite elements, stress, stress analysis, strain, load, force, does it hold, will it break, bending, deflection, von Mises, safety factor, test", "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
     ("sun", "Heat", "Simulation, thermal, temperature, how hot, warm, cooling, heat sink, thermal analysis", "", |a| a.open_trial(Some(app_doc::trial::Asks::Heat))),
     ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
@@ -190,7 +200,8 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     for (ic, name, also, k, f) in COMMANDS.iter().filter(|c| parts || ALWAYS.contains(&c.1)) {
         let s = (score(raw, name) * 2.1).max(score(raw, also) * 0.9).max(score(raw, &format!("{name}, {also}")) * 0.8);
         let f = *f;
-        add(s, ic, (*name).into(), (*also).into(), k, act(f));
+        let hint = if score(raw, name) == 0.0 && score_of(raw, also) > 0.0 { format!("Known elsewhere as {}", known(raw, also)) } else { few(also) };
+        add(s, ic, (*name).into(), hint, k, act(f));
     }
     out.sort_by(|a, b| b.s.total_cmp(&a.s));
     out.truncate(9);

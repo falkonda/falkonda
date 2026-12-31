@@ -57,6 +57,12 @@ pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) 
     ask(a, Ask { title: "Choose a picture".into(), name: None, kinds: vec![("Pictures".into(), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
+/// Asks for the sign of a company.
+pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose the logo".into(), name: None, kinds: vec![("Pictures and drawings".into(), crate::base::ENDS.iter().chain(&app_bring::Kind::ENDS).map(|e| e.to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
 /// Asks for music.
 pub fn music(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();

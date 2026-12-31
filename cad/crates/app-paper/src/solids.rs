@@ -9,10 +9,35 @@ use crate::tools::spread;
 use kern_math::{Aabb3, Transform, Vec2, Vec3};
 use std::sync::{Arc, Mutex, OnceLock};
 
+/// How a view has the parts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Lay { #[default] Whole, /** Pulled apart. */ Apart, /** The flat sheet it is bent from. */ Flat }
+
+/// The flat sheet that a part is bent from. It lies on its lower side, with x to the right and y up for who looks at it from above.
+#[derive(Clone, Debug, Default)]
+pub struct Blank {
+    pub body: Body,
+    pub bends: Vec<Crease>,
+    /// Nobody has said that this is sheet metal, so it only gets a flat pattern when somebody asks for it.
+    pub guess: bool,
+}
+
+/// Where a flat sheet is bent.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Crease {
+    /// The middle of the bend, in as many pieces as there is metal along it.
+    pub at: Vec<(Vec2, Vec2)>,
+    /// Towards who looks from above.
+    pub up: bool,
+    /// By how much, in degrees, and the radius inside.
+    pub angle: f64,
+    pub r: f64,
+}
+
 /// Bodies made ready to be drawn. When one of them changes, make this anew; everything that belongs to a sheet finds its faces again by
 /// their numbers. Views are worked out once and kept.
 #[derive(Default)]
-pub struct Solids { pub(crate) all: Vec<Solid>, pub(crate) name: String, faults: Vec<String>, features: Vec<OnceLock<Features>>, kept: Mutex<Vec<(Key, Arc<Flat>)>>, pub(crate) seats: Mutex<Vec<(Look, Arc<Vec<(u64, Vec2)>>)>>, /** The same bodies pulled apart. */ apart: Option<Arc<Solids>> }
+pub struct Solids { pub(crate) all: Vec<Solid>, pub(crate) name: String, pub(crate) lists: Vec<crate::tables::List>, blank: Option<Arc<Solids>>, pub(crate) creases: Vec<Crease>, pub(crate) guess: bool, faults: Vec<String>, features: Vec<OnceLock<Features>>, kept: Mutex<Vec<(Key, Arc<Flat>)>>, pub(crate) seats: Mutex<Vec<(Look, Arc<Vec<(u64, Vec2)>>)>>, /** The same bodies pulled apart. */ apart: Option<Arc<Solids>> }
 
 type Key = (Look, Option<(Vec2, Vec<Slice>, Vec<u64>)>, How);
 
@@ -50,8 +75,18 @@ impl Solids {
         }
         out
     }
-    /// The bodies as a view has them: where they belong, or pulled apart.
-    pub(crate) fn at(&self, apart: bool) -> &Solids { self.apart.as_deref().filter(|_| apart).unwrap_or(self) }
+    /// The bodies as a view has them: where they belong, pulled apart, or the sheet they are bent from.
+    pub(crate) fn at(&self, lay: Lay) -> &Solids { match lay { Lay::Whole => None, Lay::Apart => self.apart.as_deref(), Lay::Flat => self.blank.as_deref() }.unwrap_or(self) }
+    /// The sheet that this part is bent from, for views that show it flat.
+    pub fn with_blank(mut self, blank: Blank) -> Self {
+        let mut flat = Self::of(&[blank.body]);
+        flat.creases = blank.bends;
+        flat.guess = blank.guess;
+        self.blank = Some(Arc::new(flat));
+        self
+    }
+    /// Whether there is a flat sheet to show.
+    pub fn unfolds(&self) -> bool { self.blank.is_some() }
     /// Whether there is anything to pull apart.
     pub fn opens(&self) -> bool { self.apart.is_some() }
     fn of(bodies: &[Body]) -> Self {
@@ -73,6 +108,9 @@ impl Solids {
     }
     /// What all of it together is called.
     pub fn called(mut self, name: &str) -> Self { self.name = name.into(); self }
+    /// A list the app knows about these bodies, which [`crate::Sheet::own_table`] puts on a sheet by its name.
+    pub fn with_list(mut self, list: crate::tables::List) -> Self { self.lists.push(list); self }
+    pub fn lists(&self) -> &[crate::tables::List] { &self.lists }
     /// What was wrong with the bodies, in words. They are drawn without it.
     pub fn faults(&self) -> &[String] { &self.faults }
     pub fn len(&self) -> usize { self.all.len() }

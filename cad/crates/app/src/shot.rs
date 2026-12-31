@@ -49,7 +49,7 @@ impl Script {
             self.held[0] = self.held[0].max(beat.elapsed().as_secs_f64());
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
-            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.print_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.print_busy() || self.f.app.mill_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
         }
         Ok(())
     }
@@ -229,6 +229,11 @@ impl Script {
             "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
             "flat" => { self.rest()?; if self.f.app.laid().is_none() { self.f.app.open_flat(None); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.flat_write(PathBuf::from(p)); } println!("{}", crate::metal::report(&self.f.app)?); }
             "print" => { self.rest()?; if self.f.app.prints().is_none() { self.f.app.open_print(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { let p = PathBuf::from(p); let steps = p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("3mf")); crate::print::report(&self.f.app)?; let make = self.f.app.print_bytes(steps).ok_or("nothing is sliced")?; app_doc::file::replace(&p, &make()).map_err(|e| format!("{}: {e}", p.display()))?; } }
+            // every file beside this one, the setup sheet too
+            "mill" => { self.rest()?; if self.f.app.mills().is_none() { self.f.app.open_mill(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { crate::mill::report(&self.f.app)?; let l = self.f.app.mill_files(&PathBuf::from(p)); if l.is_empty() { return Err("there is nothing to mill".into()); } for (p, t) in l { app_doc::file::replace(&p, t.as_bytes()).map_err(|e| format!("{}: {e}", p.display()))?; println!("{}", p.display()); } } }
+            "machine" => { self.rest()?; let id = w.join(" "); let m = app_mill::machines().find(|m| m.id == id).ok_or_else(|| format!("no machine {id}. There are: {}", app_mill::machines().map(|m| m.id).collect::<Vec<_>>().join(", ")))?; self.f.app.mill_put(|q| q.machine = m.id.into()); }
+            "stuff" => { self.rest()?; let id = w.join(" "); let m = app_mill::STUFFS.iter().find(|m| m.id == id).ok_or_else(|| format!("no material {id}. There are: {}", app_mill::STUFFS.map(|m| m.id).join(", ")))?; self.f.app.mill_put(|q| q.stuff = m.id.into()); }
+            "milled" => { self.rest()?; println!("{}", crate::mill::report(&self.f.app)?); }
             "printer" => { self.rest()?; let id = w.join(" "); let p = app_print::PRINTERS.iter().find(|p| p.id == id).ok_or_else(|| format!("no printer {id}. There are: {}", app_print::PRINTERS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.printer = p.id.into()); }
             "filament" => { self.rest()?; let id = w.join(" "); let p = app_print::FILAMENTS.iter().find(|p| p.id == id).ok_or_else(|| format!("no filament {id}. There are: {}", app_print::FILAMENTS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.filament = p.id.into()); }
             "printed" => { self.rest()?; println!("{}", crate::print::report(&self.f.app)?); }

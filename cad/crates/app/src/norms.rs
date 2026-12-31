@@ -102,6 +102,7 @@ impl App {
         self.close_trial();
         self.close_flat();
         self.close_print();
+        self.close_mill();
         self.close_wear();
         self.close_stock();
         self.close_fasten();
@@ -137,7 +138,7 @@ impl App {
         let Some(n) = &self.norms else { return };
         let gone = self.work().is_none_or(|w| w.id != n.work || w.sketch.is_some() || w.tool.as_ref().is_some_and(|t| t.id != "norm") || w.asm.as_ref().is_some_and(|a| a.joining.is_some() || a.list || a.play.is_some() || a.explode));
         let lost = n.edit.is_some_and(|c| !self.asm().is_some_and(|a| a.doc.mech.component(c).is_some() && a.sel[..] == [On::Comp(c)]));
-        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
+        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
         if n.late && self.live.as_ref().is_none_or(|l| !l.moving) && self.typing.is_none() { self.norms_late(); }
     }
     /// The sheet waits for a click on the stage.

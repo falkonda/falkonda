@@ -7,6 +7,7 @@ use crate::names::Body;
 use crate::materials::{lent, long_known};
 use crate::pic::Pic;
 use crate::steps::{Does, Cast, Source, Step};
+use crate::mill::Mill;
 use crate::print::Print;
 use crate::trial::Trial;
 use crate::tree::{Bad, Node, Read, Save, bad, word};
@@ -41,8 +42,10 @@ use std::sync::Arc;
 /// 44 with shapes that stand in the plane through the axis of the helix they are led along.
 /// 45 with rounds and chamfers that end with the chosen edges.
 /// 46 with assemblies that run together with the circuit board in them.
-/// 51 with parts that push each other there. 47 to 50 are taken by other changes.
-const VERSION: u32 = 51;
+/// 47 with how a part is milled.
+/// 51 with parts that push each other when an assembly runs. 48 to 50 are taken by other changes.
+/// 53 with drawings that have hole tables, lists of other parts of the app or changes. 52 is taken by another change.
+const VERSION: u32 = 53;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -69,9 +72,10 @@ impl Project {
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
         let worn = |p: &Part| !p.faces.is_empty() || p.pic.covers() || !long_known(&p.material) || p.bodies.values().any(|l| l.coat.is_some() || !long_known(&l.material));
+        let paper = |l: &[Arc<app_paper::Sheet>]| if l.iter().any(|s| s.version() > 1) { 53 } else if l.is_empty() { 1 } else { 9 };
         let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
-            Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 }).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else { 28 });
-        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
+            Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(paper(&p.sheets)).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else { 28 }).max(if p.mill == Mill::default() { 1 } else { 47 });
+        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else { 8 }.max(paper(&a.sheets)) }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
         out.push_str(")\n");
@@ -107,6 +111,7 @@ impl Project {
             if p.pic != Pic::default() { line("  ", "picture", vec![p.pic.save()]); }
             for s in &p.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
             if p.print != Print::default() { line("  ", "print", vec![p.print.save()]); }
+            if p.mill != Mill::default() { line("  ", "mill", vec![p.mill.save()]); }
             if p.trial != Trial::default() { line("  ", "trial", vec![p.trial.save()]); }
         }
         out
@@ -195,6 +200,7 @@ impl Project {
             ("drawing", [t]) => drawn(rows, t.str()?, &mut p.sheets)?,
             ("picture", [v]) => p.pic = Pic::load(v)?,
             ("print", [v]) => p.print = Print::load(v)?,
+            ("mill", [v]) => p.mill = Mill::load(v)?,
             ("trial", [v]) => p.trial = Trial::load(v)?,
             ("use", [v]) => p.variant = Some(usize::load(v)?),
             (w, _) => return bad(format!("\"{w}\" is not known here")),
@@ -296,6 +302,11 @@ mod tests {
         let back = Project::read(&u).unwrap();
         assert_eq!(back, both);
         assert!(back.items[0].part().unwrap().print.laid().is_some() && crate::Print::default().laid().is_none());
+        // how it is milled, with a tool of one's own and a step left out
+        both.items[0].part_mut().unwrap().mill = crate::Mill { machine: "haas".into(), sides: crate::mill::Sides::Both, tools: vec![crate::mill::Cutter { tool: "flat 6 20 3".into(), feed: 900.0, ..Default::default() }], off: vec!["1-rough-6".into()], lay: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0], ..Default::default() };
+        let u = both.write();
+        assert!(u.starts_with("(cad-project 47 "), "{u}");
+        assert_eq!(Project::read(&u).unwrap(), both);
         // a board that runs together with it
         let mut both = p.clone();
         {

@@ -297,6 +297,7 @@ impl App {
             self.close_paper();
             self.close_flat();
             self.close_print();
+            self.close_mill();
             self.close_trial();
             let clock = self.clock;
             let t = self.t;

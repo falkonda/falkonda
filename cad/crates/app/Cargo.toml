@@ -16,6 +16,7 @@ app-run = { path = "../app-run" }
 app-draw = { path = "../app-draw" }
 app-engine = { path = "../app-engine" }
 app-film = { path = "../app-film" }
+app-mill = { path = "../app-mill" }
 app-paper = { path = "../app-paper" }
 app-picture = { path = "../app-picture" }
 app-print = { path = "../app-print" }

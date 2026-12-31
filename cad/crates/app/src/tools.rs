@@ -612,6 +612,7 @@ impl App {
         self.close_paper();
         if id != "flat" { self.close_flat(); }
         self.close_print();
+        self.close_mill();
         if id != "section" { self.close_trial(); }
         if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
         if let Some(t) = self.tool() { let same = t.id == id && !t.edit; self.leave_tool(!same); if same { return; } }
@@ -845,6 +846,7 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         self.close_flat();
         self.close_print();
+        self.close_mill();
         let Some(s) = self.work().and_then(|w| w.part.step(id)).cloned() else { return };
         let t = self.t;
         match &s.does {
@@ -1203,6 +1205,7 @@ impl App {
         if k.starts_with("norm ") { return self.norms_info(k); }
         if k.starts_with("flat ") { return self.flat_info(k); }
         if k.starts_with("print ") { return self.print_info(k); }
+        if k.starts_with("mill ") { return self.mill_info(k); }
         let w = self.work()?;
         let b = w.bounds();
         let l = &self.last.letters;
@@ -1229,6 +1232,7 @@ impl App {
         if k.starts_with("norm ") { self.norms_number(k, v); return; }
         if k.starts_with("flat ") { self.flat_number(k, v); return; }
         if k.starts_with("print ") { self.print_number(k, v); return; }
+        if k.starts_with("mill ") { self.mill_number(k, v); return; }
         match k { "cut" => self.set_cut(|c, _| c.at = v), "tall" => self.write(|l| l.tall = whole(v)), "deep" => self.write(|l| l.h = whole(v)),
             "hole d" => self.last.hole.d = whole(v), "hole seat" => self.last.hole.seat = whole(v), "hole deep" => self.last.hole.deep = whole(v), "hole h" => self.last.hole.h = Some(whole(v)), _ => {}
         }

@@ -249,7 +249,8 @@ Everything of the table "In the app" works and has tests that use the program li
 | Files | own `.cad`, DXF, SVG and pictures into a sketch, meshes (STL, OBJ, 3MF, PLY) as solids, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
 | Program | home, search, all tools, keys that can be moved, light and dark, processor or graphics card, number of cores, catching of mistakes | updates, server for teams |
 | Assemblies | parts, boards and sub-assemblies, eight joints, dragging, contact, overlaps, poses, pulled apart, parts list (`docs/ASSEMBLY.md`) | gears that turn each other, joints of other programs |
-| Other areas | | test, print, mill, sheet metal, gears, scan, board |
+| Milling | 2.5 and 3 axes from one or both sides, drilling, seven machines, a simulation of the finished G-code | tapping, a fourth axis, turning, clamps of other kinds, tried on a real machine |
+| Other areas | | test, print, sheet metal, gears, scan, board |
 
 **Package:** `dist/`, made by `packaging/linux/package.sh` from the program that passed the tests. It holds both programs. It needs
 glibc 2.43, so an older Linux needs a build on an older system. Before it goes to anybody else: the licence text of the
@@ -441,7 +442,12 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
   - **Pulled apart**: `Body.apart` tells how far a body moves, from `Asm::plan_apart`, as in the window. `Solids` then keeps a second set of moved bodies, and a view with `View.apart` (or made from such a view) uses that one: ask `Sheet::solids_of` for the right set before looking anything up. No size goes from one part to another there. A part that nobody sees from the usual corner even then goes further out (`free.rs`).
   - `Sheet::propose_all` makes all sheets: the views, one pulled apart from 3 different parts on, and the list on sheets of its own (`Sheet.list`) from 17 rows on. `keep_lists` adds and removes such pages when the assembly changes. From 26 different parts on numbers stand only on the sheet that is pulled apart.
   - Shading leaves out triangles nobody sees before it sorts (`shade::shown`). With 2.3 million triangles that took it from 73 s to under 3 s. An assembly of more than 20 parts is also cut into coarser triangles for the drawing.
-- `paper name.pdf` (or `.dxf`, `.svg`) in the script of `--do` writes the drawing that is open.
+- **Tables** (`app-paper/src/tables.rs`): holes, bends, lists of the app (`Solids::with_list`, they show in the menu by themselves) and changes. All are made anew each time the sheet is drawn; only their place is kept.
+- **Flat pattern**: `blank.rs` makes the thin plate from `app_engine::metal::Blank`. Borders that look the same way share one number, so a size takes the nearest one and survives a notch elsewhere. Only parts of one body; if nobody said it is sheet metal it is a guess (K 0.44) and never comes by itself.
+- **Changes** are written on all sheets at once (`paper_revise`), the list stands on one.
+- **Inches** and **templates** of new drawings are settings (`Set.inches`, `both`, `template`). A template lies in the drawing; the ones to choose from are files in `templates/` of the data folder (`frames.rs`). `app_bring::sheet` reads frames with their words.
+- Drawings that use any of this are saved with file version 53, all others with 9 as before.
+- `paper name.pdf` (or `.dxf`, `.svg`, and `.csv` for the tables) in the script of `--do` writes the drawing that is open.
 
 ### Strength and heat (`trial.rs`, `view/trial.rs`)
 
@@ -478,6 +484,20 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 - In a script of `--do`: `printer mk4s`, `filament petg`, `print` opens the page, `print x.gcode` or `x.3mf` writes the file, `printed` says everything as text.
 - The guide is `docs/guide/printing.md`: change it together with the buttons.
 - Not there yet: several parts on one plate, more than one filament, support painted by hand, a seam chosen by hand, profiles of one's own, binary G-code.
+
+### Milling (`app-mill`, `app/src/mill.rs`, `bench.rs`, `view/mill.rs`)
+
+- `app-mill` knows nothing of the app: triangles and a `Job` in, a `Plan` out (block, sides, steps, ways). `gcode` writes it for one of seven controls, `read` reads that text again **without knowing the writer**, and `sim` runs what it read on a block of heights: into the part, through the block at full speed, holder, jaws, table, and what is left. `check` puts it into words. Never let the simulation use the plan instead of the text: that is what makes it worth something.
+- Everything counts from the lower corner of the part. The zero point is only taken off while the G-code is written, and `Report.ways` is already back.
+- `film` turns the ways into time: scenes (one for each step), the block at any moment (`Roll`, rolled on or begun anew), its skin as triangles.
+- `lays` compares which side looks up, by what no tool gets to. It works on the shape alone, so it is quick.
+- How a part is milled (`app_doc::mill::Mill`) belongs to the part: saved (file version 47) and undone. A value below zero or empty means "as proposed". The last machine is kept in the settings.
+- The page follows that for 3D printing: `mill_tick` compares `Ask` with `Done`, `Kept` holds the last ones, and saving waits until the plan is that of the settings. With a check that is `Bad` saving takes a second, quieter button.
+- Saving writes all files side by side with `-setup.txt`, and tells of files of an earlier plan that still lie there.
+- In a script of `--do`: `machine router`, `stuff alu`, `mill` opens the page, `mill x.nc` writes the files, `milled` says everything as text.
+- **No real machine has run it.** That sentence (`NEW`) stands in the G-code, on the sheet, on the page and in the guide. Take it out only when somebody has.
+- The guide is `docs/guide/milling.md`: change it together with the buttons.
+- Not there yet: tapping, a fourth axis, turning, undercuts with special cutters, engraving along a line, clamps, profiles of one's own machine, probing.
 
 ### Different from the concept on purpose
 

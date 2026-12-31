@@ -36,6 +36,7 @@ pub fn panel(v: &mut V<'_>) -> El {
     if a.test().is_some() { return super::trial::right(v); }
     if a.laid().is_some() { return super::metal::right(v); }
     if a.prints().is_some() { return super::print::right(v); }
+    if a.mills().is_some() { return super::mill::right(v); }
     if let Some(e) = crate::wear::sheet(v) { return e; }
     if let Some(q) = &w.asm { return crate::asm::right::panel(v, w, q); }
     let (list, foot): (Vec<El>, Option<El>) = match &w.sel[..] {
@@ -70,7 +71,7 @@ fn list(t: T) -> El { col().pads(6.0, 7.0, 10.0, 7.0).line_top(t.line2) }
 
 /// One way to go on, with what comes of it.
 pub fn go(t: T, ic: &'static str, name: &str, say: &str, key: &str, does: Act) -> El {
-    row().margin(0.0, -9.0, 0.0, -9.0).pad(9.0, 6.0).gap(11.0).round(R2).cursor(Cursor::Hand).click(does).hover(t.hover).press(t.press)
+    row().margin(0.0, -9.0, 0.0, -9.0).pad(9.0, 3.5).gap(11.0).round(R2).cursor(Cursor::Hand).click(does).hover(t.hover).press(t.press)
         .kid(icon(ic, 23.0).ink(t.ink2)).kid(col().grow(1.0).kid(line(name, mid(), t.ink)).kid(para(say, small(), t.ink3))).maybe((!key.is_empty()).then(|| keys(t, key)))
 }
 
@@ -148,7 +149,7 @@ fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
         let id = w.id;
         let many = w.shown.len();
         let whole = (many > 1 && w.cases().next().is_none()).then(|| go(t, "asm", "Make an assembly of it", &format!("Each of the {many} bodies becomes a part that can move"), "", act(|a| a.assembly_of_bodies())).id("go-bodies"));
-        l.push(section(t, false).kid(head(t, "Go on with")).maybe(whole).maybe(w.metal().then(|| go(t, "flat", "Flat pattern", "The flat sheet for the laser, with bend lines and a bend table", "", act(|a| a.start("flat"))).id("go-flat"))).maybe(w.asm.is_none().then(|| go(t, "printer", "Print it", "Best side, support and layers", "", act(|a| a.open_print())).id("go-print"))).kid(go(t, "export", "Export it", "STEP, STL, 3MF and more", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "Sizes and tolerances on paper", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "load", "Strength and heat", "Does it hold? How hot does it get?", "", act(|a| a.open_trial(None))).id("go-trial")).kid(go(t, "asm", "Put it together with others", "Joints, movement, a parts list", "", act(move |a| a.new_assembly(Some(id)))).id("go-assembly")).kid(go(t, "image", "Picture", "A real picture or a turning video", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
+        l.push(section(t, false).kid(head(t, "Go on with")).maybe(whole).maybe(w.metal().then(|| go(t, "flat", "Flat pattern", "The flat sheet for the laser, with bend lines and a bend table", "", act(|a| a.start("flat"))).id("go-flat"))).maybe((w.asm.is_none() && w.massive()).then(|| go(t, "printer", "Print it", "Best side, support and layers", "", act(|a| a.open_print())).id("go-print"))).maybe((w.asm.is_none() && w.massive()).then(|| go(t, "mill", "Mill it", "Block, tools and G-code", "", act(|a| a.open_mill())).id("go-mill"))).kid(go(t, "export", "Export it", "STEP, STL, 3MF and more", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "Sizes and tolerances on paper", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "load", "Strength and heat", "Does it hold? How hot does it get?", "", act(|a| a.open_trial(None))).id("go-trial")).kid(go(t, "asm", "Put it together with others", "Joints, movement, a parts list", "", act(move |a| a.new_assembly(Some(id)))).id("go-assembly")).kid(go(t, "image", "Picture", "A real picture or a turning video", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
     }
     l
 }
