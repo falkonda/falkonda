@@ -23,6 +23,7 @@ mod erc;
 mod edge;
 mod eye;
 mod noise;
+mod pairs;
 mod returns;
 mod vna;
 mod fab;
@@ -365,6 +366,19 @@ ecad: tools for KiCad boards and schematics
   ecad returns BOARD [NET...]   where the current of a signal comes back in the copper below: the gaps it has to go
                                 around, what makes them, whether that does harm, and what to do about it
       --all                     every fast signal, not only those where it does harm
+  ecad pairs BOARD [NET...]     where along its way one line of a fast pair falls behind the other, and what the
+                                glass in the board adds to it
+      --all                     each pair, not only those with something to do
+      --speed GBIT              other than the usual speed of each kind, in Gbit/s
+      --mend                    make up for it right where it happens, with small teeth
+      --free                    the same, also where the rules of the board don't let the lines run apart for
+                                as long as the teeth are
+      --zigzag                  lead them slightly across the threads of the glass, where there is room
+      --turn DEGREES            or ask the factory to turn the whole board, 10 is usual, 0 takes it back
+      --glass NUMBER            the glass cloth, such as 1080, if the board does not name it
+      --material \"NAME GLASS\"  what the board is made of, such as \"FR408HR 1080\", and --foil hvlp for
+                                smoother copper. Loss and speed then follow the maker's data
+      -o FILE                   write there instead
   ecad impedance BOARD [NET|PART...]
                                 whether each chip gets its current without its supply shaking: the
                                 impedance of the supply from 10 kHz to 1 GHz with all capacitors and
@@ -780,6 +794,7 @@ pub fn run() -> ExitCode {
         ["impedance", board, options @ ..] => impedance::run(board, options),
         ["noise", board, options @ ..] => noise::run(board, options),
         ["returns", board, nets @ ..] => returns::run(board, nets),
+        ["pairs", board, options @ ..] => pairs::run(board, options),
         ["vna", board, options @ ..] => vna::run(board, options),
         ["update", schematic, board, options @ ..] => update::run(schematic, board, options),
         ["fill", board, options @ ..] => fill::run(board, options),

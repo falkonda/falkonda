@@ -217,6 +217,11 @@ impl Grid {
 
     /// The charge on each track for a volt on each in turn, for the permittivity in the middle of all cells.
     fn capacitance(&self, tracks: &[usize], cells: &[f64]) -> Option<Vec<Vec<f64>>> {
+        Some(self.charges(&self.volts(tracks, cells)?, cells))
+    }
+
+    /// The volts at each crossing, with one on each track in turn.
+    fn volts(&self, tracks: &[usize], cells: &[f64]) -> Option<Vec<Vec<f64>>> {
         let (nx, ny) = (self.x.len(), self.y.len());
         // Unknown are the crossings that are neither in copper nor in a plane. The far sides are left open.
         let mut number = vec![usize::MAX; nx * ny];
@@ -233,7 +238,6 @@ impl Grid {
         // The lower half of the matrix, each row with what lies up to `band` before the diagonal.
         let mut rows = vec![0.0; count * (band + 1)];
         let mut wanted = vec![vec![0.0; count]; tracks.len()];
-        let mut out = vec![vec![0.0; tracks.len()]; tracks.len()];
         let volt = |k: usize, at: usize| f64::from(self.copper[at] == Some(tracks[k]));
         let mut links: Vec<(usize, usize, f64)> = Vec::new();
         let cell = |i: usize, j: usize| cells[j * (nx - 1) + i];
@@ -269,22 +273,32 @@ impl Grid {
         cholesky(&mut rows, count, band)?;
         let found: Vec<Vec<f64>> = wanted.into_iter().map(|w| substitute(&rows, w, band)).collect();
         let at = |k: usize, p: usize| if number[p] == usize::MAX { volt(k, p) } else { found[k][number[p]] };
-        // The energy between two such fields is the capacitance, with an error of second order only.
-        for &(a, b, g) in &links {
-            for k in 0..tracks.len() {
-                for l in 0..=k {
-                    out[k][l] += g * (at(k, a) - at(k, b)) * (at(l, a) - at(l, b));
-                }
-            }
-        }
-        for k in 0..tracks.len() {
-            for l in 0..=k {
-                out[k][l] *= EPSILON_0;
-                out[l][k] = out[k][l];
-            }
-        }
         debug_assert!(self.is_covered || ny > 2);
-        Some(out)
+        Some((0..tracks.len()).map(|k| (0..nx * ny).map(|p| at(k, p)).collect()).collect())
+    }
+
+    /// How much two fields store together in each cell, for a permittivity of 1.
+    fn stored(&self, a: &[f64], b: &[f64]) -> Vec<f64> {
+        let nx = self.x.len();
+        let mut out = Vec::with_capacity((nx - 1) * (self.y.len() - 1));
+        for (j, y) in self.y.windows(2).enumerate() {
+            for (i, x) in self.x.windows(2).enumerate() {
+                let (p, wide, high) = (j * nx + i, x[1] - x[0], y[1] - y[0]);
+                let along = |p: usize| (a[p + 1] - a[p]) * (b[p + 1] - b[p]);
+                let up = |p: usize| (a[p + nx] - a[p]) * (b[p + nx] - b[p]);
+                out.push((along(p) + along(p + nx)) * high / wide / 2.0 + (up(p) + up(p + 1)) * wide / high / 2.0);
+            }
+        }
+        out
+    }
+
+    /// The energy between two such fields is the capacitance, with an error of second order only.
+    fn charges(&self, volts: &[Vec<f64>], cells: &[f64]) -> Vec<Vec<f64>> {
+        let one = |a: &Vec<f64>, b: &Vec<f64>| {
+            let stored = self.stored(a, b);
+            EPSILON_0 * stored.iter().zip(cells).map(|(s, c)| s * c).sum::<f64>()
+        };
+        volts.iter().map(|a| volts.iter().map(|b| one(a, b)).collect()).collect()
     }
 
     fn cells(&self) -> impl Iterator<Item = [f64; 4]> {
@@ -381,59 +395,60 @@ impl Section {
         }
         let grid = Grid::new(self)?;
         let plain: Vec<f64> = grid.cells().map(|[a, b, c, d]| self.material([(a + b) / 2.0, (c + d) / 2.0])).collect();
-        let ideal = grid.capacitance(&tracks, &plain)?;
+        let volts = grid.volts(&tracks, &plain)?;
+        let ideal = grid.charges(&volts, &plain);
+        // What each cell has of the field of the left track, and of that of the right one.
+        let [on_left, on_right] = [0, 1].map(|k| grid.stored(&volts[k], &volts[k]));
         let bare = grid.capacitance(&tracks, &vec![1.0; plain.len()])?;
         // What a signal on both lines sees, which is what the difference between them turns into.
         let sum = |c: &[Vec<f64>]| c.iter().flatten().sum::<f64>() / 2.0;
         let common = 1.0 / (LIGHT * (sum(&ideal) * sum(&bare)).sqrt());
-        let late = |cells: &[f64]| {
-            let c = grid.capacitance(&tracks, cells)?;
-            // In picoseconds per millimetre.
-            Some(0.5 * common * (c[0][0] - c[1][1]) * 1e9)
-        };
-        let changed = |ply: &Ply, along: &Bundles, across: &Bundles, place: f64| -> Vec<f64> {
+        // How much later the left track is for some more in a cell, in picoseconds per millimetre. Only cells that matter.
+        let weight = |i: usize| 0.5 * common * EPSILON_0 * (on_left[i] - on_right[i]) * 1e9;
+        let least = (0..plain.len()).map(|i| (weight(i) * plain[i]).abs()).fold(0.0, f64::max) * 1e-3;
+        let late = |ply: &Ply, along: &Bundles, across: &Bundles, place: f64| -> f64 {
             let (flat, packed, glass, resin) = ply.mixture();
             let centre = (ply.low + ply.high) / 2.0;
-            let cells = grid.cells().zip(&plain).map(|([a, b, c, d], &plain)| {
-                if (c + d) / 2.0 < ply.low || (c + d) / 2.0 > ply.high {
-                    return plain;
-                }
+            let cells = grid.cells().zip(&plain).enumerate().filter(|(i, ([_, _, c, d], old))| {
+                (c + d) / 2.0 > ply.low && (c + d) / 2.0 < ply.high && (weight(*i) * **old).abs() > least
+            });
+            let each = cells.map(|(i, ([a, b, c, d], &old))| {
                 let part = [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)].map(|(u, v)| {
                     let (x, y) = (a + (b - a) * u, c + (d - c) * v);
                     bundles_at(along, across, flat, x - middle + place, y - centre)
                 });
-                resin + part.iter().sum::<f64>() / 4.0 * packed * (glass - resin)
+                let new = resin + part.iter().sum::<f64>() / 4.0 * packed * (glass - resin);
+                // With the volts as they were it would be too much, and with the charges as they were too little.
+                ((new - old) + old * (new - old) / new) / 2.0 * weight(i)
             });
-            cells.collect()
+            each.sum()
         };
         let grating = |ply: &Ply, along: &Bundles, across: &Bundles| {
             let mut waves = [[0.0; 2]; WAVES];
             for i in 0..PLACES {
                 let place = i as f64 / PLACES as f64;
-                let lag = late(&changed(ply, along, across, place * along.pitch))?;
+                let lag = late(ply, along, across, place * along.pitch);
                 for (w, k) in waves.iter_mut().zip(1..) {
                     let (sin, cos) = (TAU * f64::from(k) * place).sin_cos();
                     w[0] += lag * cos * 2.0 / PLACES as f64;
                     w[1] += lag * sin * 2.0 / PLACES as f64;
                 }
             }
-            Some(Grating { pitch: along.pitch, waves })
+            Grating { pitch: along.pitch, waves }
         };
-        // How much of the field goes through a cloth: how much more a pair takes with more of its material.
+        // How much of the field goes through a cloth.
         let share = |ply: &Ply| {
-            let more = grid.cells().zip(&plain).map(|([_, _, c, d], &v)| {
-                if (c + d) / 2.0 > ply.low && (c + d) / 2.0 < ply.high { 1.1 * v } else { v }
-            });
-            let more: Vec<f64> = more.collect();
-            grid.capacitance(&tracks, &more).map_or(0.0, |c| 10.0 * (c[0][0] / ideal[0][0] - 1.0))
+            let each = grid.cells().zip(&plain).zip(&on_left);
+            let its = each.filter(|(([_, _, c, d], _), _)| (c + d) / 2.0 > ply.low && (c + d) / 2.0 < ply.high);
+            EPSILON_0 * its.map(|((_, v), s)| v * s).sum::<f64>() / ideal[0][0]
         };
         let mut out = Vec::new();
         for ply in all.iter().filter(|p| share(p) > WORTH) {
             let (warp, fill) = (&ply.cloth.warp, &ply.cloth.fill);
             out.push(Woven {
                 cloth: ply.cloth,
-                along_warp: grating(ply, warp, fill)?,
-                along_fill: grating(ply, fill, warp)?,
+                along_warp: grating(ply, warp, fill),
+                along_fill: grating(ply, fill, warp),
             });
         }
         Some(out)
@@ -485,7 +500,10 @@ mod tests {
             let s = pair(0.1524, 1.143 - 0.1524, of(cloth, permittivity, height), None);
             let begun = std::time::Instant::now();
             let w = s.woven().unwrap();
-            println!("{cloth:5} {:5.2} along the warp, {:5.2} along the fill, for {told} ps in an inch   {:?}", w[0].along_warp.worst() * INCH, w[0].along_fill.worst() * INCH, begun.elapsed());
+            let [warp, fill] = [w[0].along_warp.worst(), w[0].along_fill.worst()].map(|w| w * INCH);
+            println!("{cloth:5} {warp:5.2} along the warp, {fill:5.2} along the fill, for {told} ps in an inch   {:?}", begun.elapsed());
+            // The most that anybody measured is 15 ps for an inch.
+            assert!(warp.max(fill) > 0.5 && warp.max(fill) < 15.0, "{cloth} {warp} {fill}");
         }
     }
 }
