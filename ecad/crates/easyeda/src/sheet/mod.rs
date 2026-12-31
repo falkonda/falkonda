@@ -179,6 +179,7 @@ pub fn draw(docs: &[&Document], setting: &Setting) -> (Schematic, Report) {
 
     build::connect(&mut pages, &symbols.all);
     let mut schematic = Schematic {
+        grid: None,
         tops: (0..pages.len()).collect(),
         pages,
         symbols: symbols.all,

@@ -1302,6 +1302,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
 ]
 
@@ -1393,6 +1394,7 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-keys",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
@@ -1413,6 +1415,7 @@ dependencies = [
  "ecad-probes",
  "ecad-product",
  "ecad-project",
+ "ecad-quality",
  "ecad-remarks",
  "ecad-render",
  "ecad-render3d",
@@ -1503,6 +1506,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
  "serde_json",
 ]
@@ -1593,18 +1597,26 @@ name = "ecad-blocks"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-autoroute",
  "ecad-board",
+ "ecad-compute",
+ "ecad-connect",
  "ecad-edit",
+ "ecad-fill",
  "ecad-geom",
  "ecad-helper",
  "ecad-library",
  "ecad-neat",
+ "ecad-poly",
  "ecad-project",
  "ecad-repeat",
+ "ecad-rules",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-shape",
  "ecad-update",
+ "rayon",
 ]
 
 [[package]]
@@ -1629,6 +1641,16 @@ dependencies = [
  "ecad-schematic",
  "ecad-text",
  "flate2",
+]
+
+[[package]]
+name = "ecad-cadstar"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
 ]
 
 [[package]]
@@ -1741,6 +1763,7 @@ dependencies = [
  "ecad-probes",
  "ecad-product",
  "ecad-project",
+ "ecad-quality",
  "ecad-remarks",
  "ecad-render",
  "ecad-renew",
@@ -2148,6 +2171,7 @@ dependencies = [
  "ecad-altium",
  "ecad-board",
  "ecad-cadence",
+ "ecad-cadstar",
  "ecad-diptrace",
  "ecad-eagle",
  "ecad-easyeda",
@@ -2269,6 +2293,10 @@ dependencies = [
  "ecad-signal",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-keys"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-legacy"
@@ -2592,6 +2620,20 @@ dependencies = [
  "ruzstd",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-quality"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-tune",
 ]
 
 [[package]]
@@ -3096,6 +3138,16 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "rayon",
+]
+
+[[package]]
+name = "ecad-ways"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-roles",
+ "ecad-shape",
 ]
 
 [[package]]

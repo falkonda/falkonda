@@ -23,10 +23,12 @@ An older version finds this one by itself.
 - **What could go wrong with a board:** sparks from hands, parts that stand up in the oven, what ages first, what happens when a part breaks, lost voltage in colours, and noise on the supply cable.
 - **The board in its case:** does every plug meet its opening, is a part in the way, and how warm does it get?
 - **More for boards:** curved tracks, teardrops, drawings that can be changed, remarks and a review, several different boards on one sheet, cables that branch, and a PDF that turns in 3D.
-- **The autorouter** lays laser vias in the pads of very small chips, and buses move with their chip.
-- **PADS and DipTrace** open with their own files: boards, schematics and libraries.
-- **One part library for a team**, in a folder or a git repository. More than 8,000 footprints in the built-in library are our own now.
+- **Power supplies:** type "12 V battery, 5 V at 3 A, quiet", and finished ones stand side by side to choose from, with a finished layout.
+- **The autorouter** needs about half as many vias where there is room, and lays laser vias in the pads of very small chips. Buses move with their chip.
+- **PADS, DipTrace and CADSTAR** designs open: boards, schematics and libraries.
+- **One part library for a team**, in a folder or a git repository. More than 8,500 footprints in the built-in library are our own now.
 - **Faster:** large sketches, springs, lofts and assemblies with many holes. After a change to a board the simulation works out only what is different.
+- **A full disk no longer costs work:** a command that saves a board used to empty the old file first. Now the old one stays until the new one is complete.
 - The window opens on older graphics cards with OpenGL 3.3.
 - "Report a problem" stands in the settings under About. It fills in the version and your system, and sends nothing by itself.
 - The opening of a case for a round power plug was 0.6 mm too high. Make such a case anew before you print it.
@@ -43,6 +45,6 @@ An older version finds this one by itself.
 - Some rounds still fail where many edges meet; Falkonda says so then. A ball cut by a rod that just touches its pole, within about 0.0001 mm, can come out empty or whole without a warning. Measure a part that has to fit.
 - It was tried on real Windows only by automatic tests, not on many different computers yet.
 - Pictures on the graphics card need an NVIDIA card from 2018 or later. Without one the processor does it.
-- There is no version for Macs yet.
+- There is no download for Macs yet, and nobody has tried it on one. You can [build it yourself](https://github.com/falkonda/falkonda/blob/main/docs/guide/install.md#mac).
 
 Something is wrong? [Tell us](https://github.com/falkonda/falkonda/issues/new/choose) what you did and what happened.
