@@ -43,7 +43,13 @@ impl Scale {
         self.0 / self.1
     }
 
+    /// For a picture that has none.
+    pub const NONE: Scale = Scale(0.0, 0.0);
+
     pub fn text(self) -> String {
+        if self == Scale::NONE {
+            return "none".to_owned();
+        }
         format!("{}:{}", self.0, self.1)
     }
 

@@ -1,5 +1,5 @@
 use crate::shapes::{At, Shapes, UNIT, number};
-use crate::{Color, Page};
+use crate::{Color, Page, Turning};
 use ecad_geom::{Rect, Vec2};
 use ecad_scene::{Surface, Tile, Word};
 use flate2::Compression;
@@ -70,13 +70,28 @@ impl Writer {
 
 /// All pages in one PDF, with a list of them at the side and layers that can be switched off.
 pub fn pdf(pages: &[Page]) -> Vec<u8> {
+    all(pages, None)
+}
+
+/// One page with a model in it that can be turned.
+pub fn pdf_to_turn(page: &Page, turning: &Turning) -> Vec<u8> {
+    all(std::slice::from_ref(page), Some(turning))
+}
+
+fn all(pages: &[Page], turning: Option<&Turning>) -> Vec<u8> {
     let mut w = Writer::default();
     let (catalog, tree) = (w.reserve(), w.reserve());
     let ids: Vec<usize> = pages.iter().map(|_| w.reserve()).collect();
     let font = font(&mut w);
     let mut layers = Vec::new();
     for (page, &id) in pages.iter().zip(&ids) {
-        let text = one(&mut w, page, &ids, tree, font, &mut layers);
+        let mut text = one(&mut w, page, &ids, tree, font, &mut layers);
+        if let Some(t) = turning {
+            let own = turned(&mut w, t, id, page.area);
+            // Such a page has no links.
+            text.truncate(text.len() - 2);
+            _ = write!(text, "/Annots[{own} 0 R]>>");
+        }
         w.set(id, text);
     }
     let kids: String = ids.iter().map(|i| format!("{i} 0 R ")).collect();
@@ -93,6 +108,41 @@ pub fn pdf(pages: &[Page]) -> Vec<u8> {
     }
     w.set(catalog, all + ">>");
     w.finish(catalog)
+}
+
+/// The model with its views, and what is seen of it before somebody clicks.
+fn turned(w: &mut Writer, t: &Turning, page: usize, paper: Rect) -> usize {
+    let per_mm = 72.0 / 25.4;
+    let height = paper.size().1 as f64 * POINT;
+    let [[x0, y0], [x1, y1]] = t.area.map(|p| p.map(|v| v * per_mm));
+    let list = |all: &[f32]| all.iter().map(|v| format!("{v:.6} ")).collect::<String>();
+    let ground = list(&t.ground);
+    let views: Vec<usize> = t.views.iter().map(|v| {
+        let name = string(&v.name);
+        w.add(format!(
+            "<</Type/3DView/XN{name}/IN{name}/MS/M/C2W[{}{}]/CO {:.4}/P<</Subtype/P/FOV {:.2}/PS/Min>>\
+             /BG<</Type/3DBG/Subtype/SC/CS/DeviceRGB/C[{ground}]>>/RM<</Type/3DRenderMode/Subtype/Solid>>\
+             /LS<</Type/3DLightingScheme/Subtype/CAD>>>>",
+            list(v.axes.as_flattened()), list(&v.eye), v.distance, v.angle
+        ))
+    }).collect();
+    let views: String = views.iter().map(|v| format!("{v} 0 R ")).collect();
+    let model = w.stream(&format!("/Type/3D/Subtype/U3D/VA[{views}]/DV 0"), &t.u3d);
+    let p = &t.still;
+    let still = w.stream(
+        &format!("/Type/XObject/Subtype/Image/Width {}/Height {}/BitsPerComponent 8/ColorSpace/DeviceRGB", p.width, p.height),
+        &p.rgb,
+    );
+    let (wide, high) = (x1 - x0, y1 - y0);
+    let face = w.stream(
+        &format!("/Type/XObject/Subtype/Form/BBox[0 0 {wide:.4} {high:.4}]/Resources<</XObject<</I {still} 0 R>>>>"),
+        format!("q {wide:.4} 0 0 {high:.4} 0 0 cm /I Do Q").as_bytes(),
+    );
+    w.add(format!(
+        "<</Type/Annot/Subtype/3D/Rect[{x0:.4} {:.4} {x1:.4} {:.4}]/P {page} 0 R/F 4/NM(model)/Contents{}/3DD {model} 0 R/3DV 0\
+         /3DA<</A/XA/AIS/L/D/PI/DIS/U/TB true/NP false>>/3DI true/AP<</N {face} 0 R>>>>",
+        height - y1, height - y0, string(&t.title)
+    ))
 }
 
 /// Letters without a shape: what is to be seen is drawn with lines.

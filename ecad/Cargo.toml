@@ -44,6 +44,7 @@ ecad-solid = { path = "crates/solid" }
 ecad-models = { path = "crates/models" }
 ecad-space = { path = "crates/space" }
 ecad-step = { path = "crates/step" }
+ecad-u3d = { path = "crates/u3d" }
 ecad-drawing = { path = "crates/drawing" }
 ecad-even = { path = "crates/even" }
 ecad-repeat = { path = "crates/repeat" }

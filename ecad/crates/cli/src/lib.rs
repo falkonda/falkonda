@@ -72,6 +72,7 @@ mod shift;
 mod signals;
 mod simulate;
 pub mod skill;
+mod pdf3d;
 mod step;
 mod panel;
 mod suits;
@@ -124,6 +125,8 @@ ecad: tools for KiCad boards and schematics
       --no-parts  --vias        the bare board; also the holes of vias
       --all-parts               also parts that are not fitted
       --flat  --fold 50         a board with bends flat, or half folded, instead of folded as its bends say
+  ecad pdf3d BOARD OUT.pdf     the board with its parts in a PDF that can be turned in Adobe Acrobat Reader, and a
+                                still picture of it for all other programs; --no-parts, --all-parts, --flat, --fold
   ecad netlist SCHEMATIC        what connects to what, under KiCad's net names
   ecad simulate SCHEMATIC       simulate what the schematic or its workbook asks for
       --run \".tran 1u 10m\"     or an analysis of your own: .op, .dc, .ac or .tran
@@ -697,6 +700,7 @@ pub fn run() -> ExitCode {
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
         ["drawing", file, out, options @ ..] => drawing::run(file, out, options),
         ["step", file, out, options @ ..] => step::run(file, out, options),
+        ["pdf3d", file, out, options @ ..] => pdf3d::run(file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),

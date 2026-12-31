@@ -5,6 +5,7 @@
 
 mod bends;
 mod facts;
+mod model;
 mod parts;
 mod plate;
 mod sheet;
@@ -13,6 +14,7 @@ mod table;
 use ecad_board::{Board, Layer};
 use ecad_paper::{Page, pdf, svg};
 use ecad_scene::{Scene, TABLE, Word};
+pub use model::for_model;
 use sheet::Sheet;
 
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
@@ -46,7 +48,8 @@ fn finished(sheet: Sheet) -> Drawing {
 }
 
 impl Drawing {
-    fn page(&self) -> Page<'_> {
+    /// Ready to be written.
+    pub fn page(&self) -> Page<'_> {
         let [w, h] = self.size.map(|v| ecad_geom::round(v * 1e6));
         Page {
             scene: &self.scene,

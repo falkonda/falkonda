@@ -1040,6 +1040,7 @@ dependencies = [
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
+ "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
@@ -1312,6 +1313,7 @@ dependencies = [
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
+ "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
@@ -2472,6 +2474,25 @@ dependencies = [
  "ecad-rules",
  "ecad-sexpr",
  "ecad-shape",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-u3d"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-drawing",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-paper",
+ "ecad-poly",
+ "ecad-solid",
+ "ecad-space",
+ "flate2",
  "rayon",
 ]
 
