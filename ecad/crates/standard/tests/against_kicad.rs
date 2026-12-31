@@ -49,7 +49,10 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 54] = [
+const PARTLY: [&str; 57] = [
+    "Battery",
+    "Potentiometer_THT",
+    "Relay_THT",
     "Oscillator",
     "Converter_DCDC",
     "Connector_Phoenix_SPT",
@@ -178,6 +181,9 @@ fn pads_are_where_kicad_has_them() {
                 0.16
             } else if ["Crystal", "Oscillator"].contains(&library.name) {
                 0.051
+            } else if library.name == "Battery" {
+                // KiCad rounds the inches of the sheet to 0.1 mm.
+                0.061
             } else if is_chip {
                 0.13
             } else if name.starts_with("PinSocket_2x") && name.ends_with("P2.54mm_Vertical_SMD") {
@@ -270,6 +276,10 @@ fn pads_are_where_kicad_has_them() {
                 "Fuse" => 0.38,
                 // The copper around the pins is ours: KiCad has it 6 mm long at some.
                 "Converter_DCDC" => 3.51,
+                "Relay_THT" => 0.61,
+                "Potentiometer_THT" => 0.31,
+                // How large the bare pad under a cell is, is ours to say. The feet are by the table.
+                "Battery" => 2.01,
                 // As long as the sheet has them, KiCad's are those of the kind with legs bent inwards.
                 "Button_Switch_SMD" if name.contains("CHS-") => 0.34,
                 // The makers say 1.65 mm for contacts of 1.6 mm, and 2.1 for all that are 2 mm wide.
@@ -295,6 +305,12 @@ fn pads_are_where_kicad_has_them() {
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
                 "Package_DIP" if name.contains("SideBrazed") => 0.151,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
+                // Omron wants 1 mm, KiCad has 0.7 mm. Panasonic and Fujitsu want 1.3 mm.
+                "Battery" => 0.051,
+                // Bourns has leads of 0.51 mm.
+                "Potentiometer_THT" if name.contains("3006") => 0.201,
+                "Relay_THT" if name.contains("G5V-2") => 0.301,
+                "Relay_THT" if ["JW", "FTR-F1"].iter().any(|n| name.contains(n)) => 0.201,
                 _ => 1e-6,
             };
             // Molex has the pegs of Micro-Fit at 2.15 mm, KiCad at 2.16 mm.

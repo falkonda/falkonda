@@ -172,7 +172,26 @@ impl Plug {
         while first.hole.is_none() && is_near(height) {
             height += out;
         }
-        all[0].0 = all[0].0.min(tip - 0.4 - ROOM);
+        // From the side it would point at the contact before it, if there is one: then from above or below.
+        let is_before = |p: &Pad| {
+            !p.number.is_empty()
+                && p.number != first.number
+                && p.at.0 < first.at.0
+                && (p.at.1 - first.at.1).abs() < p.size.1 / 2.0
+        };
+        let from_edge = (first.hole.is_some() && self.pads.iter().any(is_before)).then(|| {
+            let away = 0.11 + 0.06 + ROOM / 2.0;
+            if first.at.1 < (top + bottom) / 2.0 {
+                ((top - away).min(up - 0.3), -0.4)
+            } else {
+                ((bottom + away).max(down + 0.3), 0.4)
+            }
+        });
+        match from_edge {
+            Some((y, out)) if out < 0.0 => all[0].1 = all[0].1.min(y + out - ROOM),
+            Some((y, out)) => all[1].1 = all[1].1.max(y + out + ROOM),
+            None => all[0].0 = all[0].0.min(tip - 0.4 - ROOM),
+        }
         let room = 0.5;
         let [(x0, y0), (x1, y1)] =
             [(all[0].0 - room, all[0].1 - room), (all[1].0 + room, all[1].1 + room)];
@@ -204,10 +223,11 @@ impl Plug {
                 page.line(from, to, 0.12, "F.SilkS");
             }
         }
-        page.fill(
-            &[(tip, height), (tip - 0.4, height - 0.25), (tip - 0.4, height + 0.25)],
-            "F.SilkS",
-        );
+        let mark = match from_edge {
+            Some((y, out)) => [(x, y), (x - 0.25, y + out), (x + 0.25, y + out)],
+            None => [(tip, height), (tip - 0.4, height - 0.25), (tip - 0.4, height + 0.25)],
+        };
+        page.fill(&mark, "F.SilkS");
         let mut out = String::new();
         for pad in &self.pads {
             out += &pad.write(pad.number == first.number);

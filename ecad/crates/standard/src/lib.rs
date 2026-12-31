@@ -4,6 +4,7 @@
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod battery;
 mod bga;
 mod bite;
 mod can;
@@ -36,6 +37,7 @@ mod push;
 mod qfn;
 mod qfp;
 mod quartz;
+mod relay;
 mod rows;
 mod samtec;
 mod samtec_fast;
@@ -53,6 +55,7 @@ mod tab;
 mod tantalum;
 mod terminal;
 mod tie;
+mod trimmer;
 mod varistor;
 mod vias;
 mod wire;
@@ -143,6 +146,21 @@ pub fn libraries() -> Vec<Library> {
             name: "Converter_DCDC",
             description: "DC/DC converters as blocks",
             footprints: converter::all(),
+        },
+        Library {
+            name: "Potentiometer_THT",
+            description: "Trimmers with leads through the board",
+            footprints: trimmer::all(),
+        },
+        Library {
+            name: "Battery",
+            description: "Holders for button cells",
+            footprints: battery::all(),
+        },
+        Library {
+            name: "Relay_THT",
+            description: "Relays with pins through the board",
+            footprints: relay::all(),
         },
         Library {
             name: "Fiducial",

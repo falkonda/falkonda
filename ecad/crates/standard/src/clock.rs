@@ -110,6 +110,9 @@ pub(crate) fn all() -> Vec<(String, String)> {
     // Epson's in a plastic DIP, leads of 0.51 mm.
     out.push(dip("SeikoEpson_SG-8002DB", 14, [6.6, 19.8]));
     out.push(dip("SeikoEpson_SG-8002DC", 8, [6.6, 13.7]));
+    out.extend(
+        [(14, false), (14, true), (8, false), (8, true)].map(|(count, large)| can(count, large)),
+    );
     out
 }
 
@@ -201,5 +204,31 @@ fn dip(name: &str, count: usize, body: [f64; 2]) -> (String, String) {
     let name = format!("Oscillator_{name}");
     let mut plug = plug(name, about, body, places.map(pad).into(), true);
     plug.body = plug.body.map(|(x, y)| (x + 3.81, y + long / 2.0));
+    plug.file()
+}
+
+/// Cans of metal with four leads at the corners of a DIP, lying: pin 1 below at the left. With hand-made
+/// boards in mind there are kinds with more copper.
+fn can(count: usize, is_large: bool) -> (String, String) {
+    let long = (count / 2 - 1) as f64 * 2.54;
+    let places =
+        [(1, 0.0, 0.0), (count / 2, long, 0.0), (count / 2 + 1, long, -7.62), (count, 0.0, -7.62)];
+    let (size, hole) = if is_large { (2.5, 1.0) } else { (1.6, 0.8) };
+    let pad = |(number, x, y): (usize, f64, f64)| Pad {
+        number: number.to_string(),
+        at: (x, y),
+        size: (size, size),
+        hole: Some(hole),
+    };
+    let body = if count == 14 { [20.8, 13.2] } else { [13.2, 13.2] };
+    let more = if is_large { ", large pads" } else { "" };
+    let about = format!(
+        "Clock oscillator in a can of metal, DIP-{count} with 4 leads, {} x {} mm{more}",
+        body[0], body[1]
+    );
+    let end = if is_large { "_LargePads" } else { "" };
+    let name = format!("Oscillator_DIP-{count}{end}");
+    let mut plug = plug(name, about, body, places.map(pad).into(), !is_large);
+    plug.body = plug.body.map(|(x, y)| (x + long / 2.0, y - 3.81));
     plug.file()
 }
