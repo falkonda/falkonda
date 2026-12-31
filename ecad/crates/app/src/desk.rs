@@ -313,6 +313,16 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseCase(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The case of the board")
+                        .add_filter("Cases as STEP files", &["step", "stp", "stpz", "STEP", "STP", "STPZ"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseMeasured(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A file of a network analyzer")

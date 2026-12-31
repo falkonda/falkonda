@@ -22,7 +22,7 @@ fn track(width: f64, beside: Option<f64>, height: f64, [permittivity, loss]: [f6
         strips.push(Strip { left: width + gap, right: width + gap + 15.0, is_ground: true });
     }
     let section = Section {
-        below: vec![Sheet { height, permittivity, loss }],
+        below: vec![Sheet::new(permittivity, loss, height)],
         above: Vec::new(),
         is_covered: false,
         coat: None,

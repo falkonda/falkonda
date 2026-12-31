@@ -73,10 +73,10 @@ Goal: any normal board gives a useful result without setup, and later with every
 - Each part broken once (`trial.rs`; window `crates/app/src/broken.rs`, command `ecad broken`): `Bench::trials` makes the faults from what a part is (`jobs`), and puts the board to rest again after each (`settle`): regulators and supplies go to their limit, regulators that get hot switch themselves off (their current is cut until they average 150 °C), fuses blow from twice their current on, enables follow. Then `harms` compares what every part has to bear with before. A net counts for the test only where a meter of 10 MΩ on it says something firm. All nets that tell a fault are kept (`Trial::tells`), so another test is judged without a new simulation (`Trials::measure_at`). Not followed, and said so: what a dying part does to others, programs, tracks that burn, anything while something is switched. What hangs on the mains is never tried, and the first caution, that the list doesn't make a board safe, stands on the page, in the command and in the table.
 
 ## Where things are
-- `ecad-copper`: `mesh.rs` makes squares over all copper of a net on a layer (tracks, pads, areas as one shape, so overlaps count once), small at edges and large inside. Sides that an edge cuts count in part, which keeps slanted tracks right. `net.rs` joins the layers by vias and pads, which have one voltage each. `solve.rs` is a multigrid solver: 1 million squares in about 2 s.
+- `ecad-copper`: `mesh.rs` makes squares over all copper of a net on a layer (tracks, pads, areas as one shape, so overlaps count once), small at edges and large inside. Sides that an edge cuts count in part, which keeps slanted tracks right. `net.rs` joins the layers by vias and pads, which have one voltage each. `pieces.rs` solves them directly, piece by piece (nested dissection): the board is halved at the same lines again and again, each half is taken out of the web by itself, and what is left at its rim is put together. `solve.rs` is the solver in steps (multigrid) that the warmth uses.
 - `bench/src/copper.rs` puts both together: circuit, copper, circuit again, until the currents stay the same.
 - `ecad-heat`: `body.rs` cuts the board into cells of 0.2 to 1 mm, one floor for each copper layer and for each 0.8 mm of insulation. How well a cell passes heat on comes from a picture of the copper with much smaller dots (`dots.rs`). `air.rs` is the flow of the air (Holman) and radiation. `package.rs` has the ways out of parts: through a large pad (from its size), through the leads (a table), to the air (parts that stand, and modules on connectors). Metal cores, ceramic and polyimide are known by the `material` of the stack.
-- `live/logic.txt`: what 95 logic chips do, with the numbers of their pins; one line makes one known. `crates/roles/src/amps.txt`: speed and limits of amplifiers, typical figures from memory of their data sheets, not checked one by one. `live/build.rs` finds what is on the board, `hands.rs` which contacts a switch has.
+- `live/logic.txt`: what logic chips do, with the numbers of their pins; one line makes one known. Its share on real boards stands in [chips-by-pins](chips-by-pins.md). `crates/roles/src/amps.txt`: speed and limits of amplifiers, typical figures from memory of their data sheets, not checked one by one. `live/build.rs` finds what is on the board, `hands.rs` which contacts a switch has.
 - `chips.txt`, `regulators.txt`: currents and kinds by the start of a name. Typical figures, rounded. One line makes a family known.
 - `stand.rs` plain parts and chips, `feed.rs` regulators, `input.rs` where power comes in, `drive.rs` transistors that chips switch, `cell.rs` batteries, `pins.rs` names of pins, `warm.rs` joins circuit, copper and heat, `heat.rs` °C per watt by package (rules of thumb, for when nobody asks for the whole board), `note.rs` notes.
 - The lower side of a battery (`BAT-`, `BATT_N`) is no ground: the transistors of its protection are in between. `View::is_low` knows it by its name.
@@ -102,23 +102,54 @@ Goal: any normal board gives a useful result without setup, and later with every
 - Until 2026-12-30 the thickness of copper counted as insulation, so coils over inner and back planes were up to a third too large.
 - Ripple against the tables of four boards of TI (`crates/bench/tests/noise.rs`): 0.5 to 1 times the measured value at the input, 0.2 to 0.4 times at the output. Their values are rounded up and may have spikes in them; the formula with the capacitors alone gives no more either.
 - `ecad impedance` on 15 demo boards of KiCad: 11 have nothing to repair. 4 have one chip each that is 1.1 to 1.7 times too high; the change it names repairs each of them in the calculation. Nobody has measured these boards.
-- The copper of a net is reduced to its places by taking out one square after the other (`reduce.rs`), those with few neighbours first. One solve for each place took 70 s on a net with 350 places, this 5.
+- The copper of a net is reduced to its places by the same pieces, with nodes that stay (`Pieces::left`). One solve for each place took 70 s on a net with 350 places.
 - `cargo run --release -p ecad-copper --example drop -- BOARD NET FROM.PAD TO.PAD=AMPS` for one net, `--example all -- BOARD` for the time that each net takes.
 - Traps of the solver: a contact smaller than a square must become that square, or be joined by a weak link. A very strong link made it four times slower. Nodes may only be put together if neither hangs much more on a third one. Heat passes so much better through copper than through what is below it that few nodes fit by that rule: where a coarser web keeps more than 45 % of the nodes, all are put together with their strongest neighbour (four times faster).
 - Rounds begin with what the last one found. For that, voltages have to be shifted to zero where each piece of the net is held, and divided by the factor for warm copper, or the start is no better than none. A solver is kept where only the ground changes (`Solver::set_ground`).
-- Time of `ecad simulate` with 4 cores: most boards 2 to 5 s, and 13 s for a VME board and a baseboard with nets of half a million squares, nearly all of it in the solver. Noise adds about 2.5 s there. A net's first solve needs 15 to 45 steps, later ones fewer.
+
 - Heat, `crates/heat/tests/warmth.rs`: an even board, a round pad on a round board (Bessel functions) within 2 %, vias through a board within 10 %. Resistors on the test board of EN 140400: 1206 177 K/W (measured 157), 0603 217 (250). 16 packages on the board of JESD51-7 against data sheets: those with a large pad come out within 25 % by themselves; the ways through the leads of the others were chosen to fit, as makers differ by a third for the same package. An older study of a real board with another program (2D, 12 W/m²K, 40 °C): 128 °C inside of a driver at 2 W, against 130 there. Four times as many cells change the warmest place by 1 °C.
+
+## Only what changed is worked out again
+The window keeps a `Memory` (`crates/copper/src/memory.rs`) from run to run and calls `Report::again`. `Report::of` is the same with an empty one, and so are the commands.
+- Every step is found by a key of all that goes into it: the copper of a net on a layer, its squares, each piece of its solver, currents through it, coils, impedances, circuits (by their text), the story over time, floors of the board, warmth. Nothing has to be told what changed, so nothing can be forgotten, and the result is the same to the last digit as that of a full run.
+- So a step may never see anything that isn't in its key, and may not start from what an earlier run found. Starting near is only allowed from another state of the same run.
+- Between copper, circuit, noise and story, voltages and currents are rounded to 16 binary digits (`State::rounded`, 0.001 %), also in a full run. Without that, a change of a billionth makes all that follows new.
+- What nobody asked for in two runs is dropped, but not what something kept is made of (`Memory::keep_with`): with a result found as a whole, nobody asks for its parts, and they are needed as soon as one of them is another. A step made of kept steps has to name them there. `tests/again.rs` finds it if one doesn't.
+- A list whose order comes from a `HashMap` would make another key each time. Squares lie at multiples of the largest square on the whole board, not from the corner of the net, or a longer track moves all of them.
+- Circuits that start near the end take `reltol=1e-6`: the first step was small enough to count as the last one, and one current was 11 % off. If one doesn't settle from there, it lets go of the guesses little by little.
+- To check: `cargo run --release -p ecad-bench --example again -- BOARD...` makes six changes and compares each with a full run. KiCad's demos and our own boards, 33 that can be powered up, give exactly the same each time. `--example numbers` writes all numbers of a board to compare two versions of the program, `--example stages` tells where the time goes.
+
+Milliseconds for the whole report on 4 cores. Before, each change took as long as the first run.
+
+| Board | Before | First run | Name moved | Resistor | Track moved | Part moved | Wide ground track gone |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Jetson baseboard | 22,608 | 5,211 | 612 | 2,011 | 1,171 | 1,146 | 2,206 |
+| VME board (vme-wren) | 24,112 | 6,576 | 776 | 1,304 | 2,166 | 3,952 | 2,499 |
+| CM5 Minima | 4,056 | 1,879 | 108 | 108 | 696 | 107 | 676 |
+| Coldfire kit | 4,425 | 1,484 | 116 | 138 | 888 | 533 | 640 |
+| Tiny Tapeout | 3,389 | 2,465 | 129 | 439 | 535 | 1,744 | 1,598 |
+| video | 3,169 | 1,358 | 112 | 153 | 626 | 975 | 769 |
+| One-Air-Max | 2,396 | 916 | 113 | 492 | 581 | 626 | 583 |
+| RoyalBlue54L Feather | 2,213 | 1,185 | 50 | 183 | 276 | 50 | 613 |
+| StickHub | 588 | 293 | 25 | 175 | 205 | 212 | 207 |
+| The others (24) | | 0.1 to 0.9 s | 6 to 218 | 7 to 398 | 35 to 460 | 69 to 636 | 35 to 587 |
+
+The part moved on the VME board has about a thousand pins; the resistor on the Jetson belongs to a supply, so its circuits are new.
+
+- On small boards with one area of ground, nearly all is new when that changes; a run takes less than a second there anyway.
+- Of the report's numbers against the version before, on the same 40 boards: supplies, currents, losses and warmth within a few 0.1 %, up to 1.5 % for the losses of some nets and up to 8 % for voltages below 1 mV across small parts (one diode has 1.7 mV in place of 0.6). Impedances differ by more than 15 % at some chips, by 60 % at most, about as much as they did before if the squares were moved by a quarter of a square: so far they can be trusted, and no further. All notes are the same.
+- Memory of the computer: the Jetson baseboard keeps 1.6 GB from run to run, and a run needs 2.5 GB at most (before 1.8 GB). A list of whose each of the smallest squares is took a quarter of it, so `Mesh::at` looks a square up instead.
 
 ## Next
 1. More chips from their data sheets, see [devices](devices.md), and more processors.
 2. Temperature, crosstalk, radio noise, each checked against known results.
-3. More speed: the window simulates again after each change. Only what a change touches could be made anew, and the first of the rounds needn't be so exact.
+3. More speed: with nothing changed the Jetson baseboard still takes 0.6 s. A copy of the board, what each part is (`Bench::new`), and the drawing of the copper, for the currents and again for the warmth, start from nothing each time.
 
 `ecad-advice` still has its own web of resistors (`copper.rs`, `flow.rs`), without areas, and could use `ecad-copper`.
 
 In the window: keeping typed voltages with the project; the warmth of the walls of the board in 3D, which keep their own look.
 
-Large boards of professionals (KiCad's demos have three: baseboards for a Jetson Thor and a CM5, a VME board): all power up, in 5 to 13 s. What was found on them: a supply that comes in by a connector can be taken as made on the board, and power stages with several outputs are guessed as linear, so they come out too warm.
+Large boards of professionals (KiCad's demos have three: baseboards for a Jetson Thor and a CM5, a VME board): all power up, in 2 to 7 s. What was found on them: a supply that comes in by a connector can be taken as made on the board, and power stages with several outputs are guessed as linear, so they come out too warm.
 
 Known gaps over time: the soft start of most chips is a guess of 1 ms, as only `limits.txt` knows more; load switches and hot-plug controllers come up at a guessed speed; boost regulators take their current at the chip and not through their coil; a USB port that switches its power on slowly makes no jump at all, and the text doesn't tell that apart.
 

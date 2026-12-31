@@ -17,6 +17,8 @@ pub struct Shown {
     pub place: Placement,
     /// Things around it that may have a colour, from the outside in.
     pub around: Option<u64>,
+    /// The definition of the product that it belongs to.
+    pub product: Option<u64>,
 }
 
 struct Shapes {
@@ -24,6 +26,7 @@ struct Shapes {
     context: Option<u64>,
     inside: Vec<(u64, Placement)>,
     is_inside: bool,
+    product: Option<u64>,
 }
 
 pub fn shown(file: &File) -> Vec<Shown> {
@@ -37,7 +40,7 @@ pub fn shown(file: &File) -> Vec<Shown> {
         let v = named.unwrap_or(e.values());
         let items = v.get(1).map_or(Vec::new(), |l| l.ids().collect());
         let context = v.get(2).and_then(Value::id);
-        all.insert(id, Shapes { items, context, inside: Vec::new(), is_inside: false });
+        all.insert(id, Shapes { items, context, inside: Vec::new(), is_inside: false, product: None });
         order.push(id);
     }
     link(file, &mut all);
@@ -48,12 +51,12 @@ pub fn shown(file: &File) -> Vec<Shown> {
         tops = order;
     }
     for id in tops {
-        tree.visit(id, HERE, None, 0);
+        tree.visit(id, HERE, None, None, 0);
     }
     if tree.out.is_empty() {
         // Solids that nothing refers to.
         for (item, _) in file.find(is_solid) {
-            tree.out.push(Shown { item, context: None, place: HERE, around: None });
+            tree.out.push(Shown { item, context: None, place: HERE, around: None, product: None });
         }
     }
     tree.out
@@ -82,6 +85,11 @@ fn link(file: &File, all: &mut HashMap<u64, Shapes>) {
             Some((v.get(1)?.id()?, *property.get(&v.first()?.id()?)?))
         })
         .collect();
+    for (shapes, definition) in &product {
+        if let Some(s) = all.get_mut(shapes) {
+            s.product = Some(*definition);
+        }
+    }
     let usage: HashMap<u64, (u64, u64)> = file
         .find(|n| n == "NEXT_ASSEMBLY_USAGE_OCCURRENCE")
         .iter()
@@ -183,15 +191,16 @@ struct Tree<'a> {
 }
 
 impl Tree<'_> {
-    fn visit(&mut self, id: u64, place: Placement, around: Option<u64>, depth: u32) {
+    fn visit(&mut self, id: u64, place: Placement, around: Option<u64>, product: Option<u64>, depth: u32) {
         let Some(shapes) = self.all.get(&id).filter(|_| depth < DEEPEST) else { return };
+        let product = shapes.product.or(product);
         for &item in &shapes.items {
             if self.out.len() >= MOST {
                 return;
             }
             let Some(e) = self.file.entity(item) else { continue };
             if e.names().any(is_solid) {
-                self.out.push(Shown { item, context: shapes.context, place, around });
+                self.out.push(Shown { item, context: shapes.context, place, around, product });
             } else if let Some((source, origin)) = mapped(self.file, &e) {
                 let target = e.get("MAPPED_ITEM").and_then(|v| v.last()?.id());
                 let units = Units::read(self.file, shapes.context);
@@ -199,11 +208,11 @@ impl Tree<'_> {
                 let from = Placement::read(self.file, origin, &Units::read(self.file, inner));
                 let to = target.and_then(|t| Placement::read(self.file, t, &units));
                 let way = from.zip(to).map_or(HERE, |(f, t)| Placement::between(&f, &t));
-                self.visit(source, place.after(&way), Some(item), depth + 1);
+                self.visit(source, place.after(&way), Some(item), product, depth + 1);
             }
         }
         for (inner, way) in &shapes.inside {
-            self.visit(*inner, place.after(way), around, depth + 1);
+            self.visit(*inner, place.after(way), around, product, depth + 1);
         }
     }
 }

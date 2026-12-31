@@ -4,11 +4,13 @@ use crate::element::{Does, Element, End, Terminals};
 use crate::input::NOBODY;
 use crate::{Bench, Work};
 use ecad_board::NetId;
+use ecad_copper::memory::{Digest, rounded};
 use ecad_roles::{NetKind, PadRef};
 use ecad_sim::{Probe, Samples, Simulation};
 use ecad_spice::{Dialect, Netlist};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
+use std::sync::Arc;
 
 /// Everything at rest.
 #[derive(Clone, PartialEq, Debug)]
@@ -40,6 +42,20 @@ pub struct Supply {
 }
 
 impl State {
+    /// The same with numbers that only have the digits that anybody can measure, for what is worked out from
+    /// them. Next to nothing that changes somewhere on the board then changes nothing there.
+    pub(crate) fn rounded(&self) -> State {
+        const BITS: u32 = 16;
+        let of = |v: &f64| rounded(*v, BITS);
+        State {
+            volts: self.volts.iter().map(of).collect(),
+            amps: self.amps.iter().map(|a| a.iter().map(of).collect()).collect(),
+            watts: self.watts.iter().map(of).collect(),
+            drops: self.drops.iter().map(|(r, v)| (*r, of(v))).collect(),
+            celsius: self.celsius.iter().map(of).collect(),
+        }
+    }
+
     /// The voltage at a pad.
     pub fn at(&self, bench: &Bench, r: PadRef) -> f64 {
         let net = bench.view().net(r);
@@ -73,12 +89,50 @@ pub(crate) struct Other<'a> {
     pub list: Option<&'a [Element]>,
     /// What the voltages are probably near to, which finds them faster.
     pub near: Option<&'a State>,
+    /// Whether what comes out is kept in the memory. Not for one of hundreds.
+    pub keeps: bool,
 }
 
 impl<'a> Other<'a> {
     pub fn of(does: &'a dyn Fn(usize) -> Option<Does>) -> Other<'a> {
-        Other { does, turned: None, grounded: None, list: None, near: None }
+        Other { does, turned: None, grounded: None, list: None, near: None, keeps: true }
     }
+
+    /// Nothing else, but probably near to a state.
+    pub fn near(near: Option<&'a State>) -> Other<'a> {
+        Other { near, ..Other::of(&|_| None) }
+    }
+}
+
+/// What came out of a circuit: the names of its nodes with their voltages, and all currents that were asked
+/// for.
+struct Rest {
+    volts: HashMap<String, f64>,
+    amps: Vec<f64>,
+}
+
+/// Finds the state of a circuit at rest.
+fn rest_of(text: &str, ends: &[Vec<Terminals>]) -> Result<Rest, String> {
+    let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
+    let simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+    let circuit = simulation.circuit();
+    let elements: HashMap<&str, usize> =
+        circuit.elements.iter().enumerate().map(|(i, e)| (e.name.as_str(), i)).collect();
+    // First the voltages of all nodes, then all currents.
+    let mut probes: Vec<Probe> = (0..circuit.nodes.len()).map(Probe::Voltage).collect();
+    for (name, terminal) in ends.iter().flatten().flatten() {
+        let element = *elements.get(name.as_str()).ok_or("an element got lost")?;
+        probes.push(Probe::Current { element, terminal: *terminal });
+    }
+    let analysis = netlist.analysis(".op")?.ok_or("no analysis")?;
+    let results = simulation.run(&analysis, &probes, &mut |_| true).map_err(|e| e.to_string())?;
+    let value = |s: &Samples| match s {
+        Samples::Real(values) => values.first().copied().unwrap_or(0.0),
+        Samples::Complex(_) => 0.0,
+    };
+    let mut values = results.samples.iter().map(value);
+    let volts = circuit.nodes.iter().cloned().zip(values.by_ref().take(circuit.nodes.len())).collect();
+    Ok(Rest { volts, amps: values.collect() })
 }
 
 impl Bench<'_> {
@@ -121,8 +175,10 @@ impl Bench<'_> {
             let ends = other.list.unwrap_or(&self.elements).iter().flat_map(|e| &e.ends);
             let nets: BTreeSet<NetId> = ends.filter_map(|end| end.net(&view)).filter(|n| view.roles.kind(*n) != NetKind::Ground).collect();
             for net in nets {
-                let _ = writeln!(text, ".nodeset v(n{})={:e}", net.0, near.volts[net.0 as usize]);
+                let _ = writeln!(text, ".nodeset v(n{})={:.4e}", net.0, near.volts[net.0 as usize]);
             }
+            // Who starts next to the end changes little from the first round on, also where it isn't there yet.
+            text.push_str(".options reltol=1e-6\n");
         }
         // Nets that only hang on capacitors and the like are held at zero.
         text.push_str(".options rshunt=1e10\n.op\n.end\n");
@@ -139,8 +195,8 @@ impl Bench<'_> {
     }
 
     /// The same with elements that do something else.
-    pub(crate) fn run_changed(&self, work: Work, change: &dyn Fn(usize) -> Option<Does>) -> Result<State, String> {
-        self.run_with(work, false, &Other::of(change), &HashMap::new())
+    pub(crate) fn run_changed(&self, work: Work, change: &dyn Fn(usize) -> Option<Does>, near: Option<&State>) -> Result<State, String> {
+        self.run_with(work, false, &Other { near, ..Other::of(change) }, &HashMap::new())
     }
 
     /// What elements do if inputs have these voltages, by the places of the inputs.
@@ -160,33 +216,20 @@ impl Bench<'_> {
         drops: &HashMap<PadRef, f64>,
     ) -> Result<State, String> {
         let (text, ends) = self.circuit(work, is_charging, other, drops);
-        let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
-        let simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
-        let circuit = simulation.circuit();
-        let nodes: HashMap<&str, usize> =
-            circuit.nodes.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
-        let elements: HashMap<&str, usize> =
-            circuit.elements.iter().enumerate().map(|(i, e)| (e.name.as_str(), i)).collect();
-        // First the voltages of all nodes, then all currents.
-        let mut probes: Vec<Probe> = (0..circuit.nodes.len()).map(Probe::Voltage).collect();
-        for (name, terminal) in ends.iter().flatten().flatten() {
-            let element = *elements.get(name.as_str()).ok_or("an element got lost")?;
-            probes.push(Probe::Current { element, terminal: *terminal });
+        let rest = if other.keeps {
+            let key = Digest::new("rest").all(&text).all(&ends).done();
+            self.memory.or(key, || rest_of(&text, &ends))
+        } else {
+            Arc::new(rest_of(&text, &ends))
+        };
+        if rest.is_err() && other.near.is_some() {
+            // Not everything is near.
+            return self.run_with(work, is_charging, &Other { near: None, ..*other }, drops);
         }
-        let analysis = netlist.analysis(".op")?.ok_or("no analysis")?;
-        let results =
-            simulation.run(&analysis, &probes, &mut |_| true).map_err(|e| self.plainly(&e.to_string()))?;
-        let values: Vec<f64> = results
-            .samples
-            .iter()
-            .map(|s| match s {
-                Samples::Real(values) => values.first().copied().unwrap_or(0.0),
-                Samples::Complex(_) => 0.0,
-            })
-            .collect();
-        let (at_nodes, mut currents) = values.split_at(circuit.nodes.len());
+        let rest = rest.as_ref().as_ref().map_err(|e| self.plainly(e))?;
+        let mut currents = rest.amps.as_slice();
         let view = self.view();
-        let volts_at = |end: End| nodes.get(&*end.node(&view, drops)).map_or(0.0, |&n| at_nodes[n]);
+        let volts_at = |end: End| rest.volts.get(&*end.node(&view, drops)).copied().unwrap_or(0.0);
         let mut state = State {
             volts: (0..self.board.nets.len() as u32)
                 .map(|n| volts_at(End::Net(NetId(n))))

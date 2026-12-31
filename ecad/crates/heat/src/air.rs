@@ -1,11 +1,11 @@
 //! How well air takes heat away from a board.
 
 /// Stefan-Boltzmann, in watts for each square metre and kelvin to the fourth.
-const RADIATION: f64 = 5.67e-8;
+pub(crate) const RADIATION: f64 = 5.67e-8;
 /// How much a board radiates, compared with a black body. Solder mask of any colour is near this.
 const DARKNESS: f64 = 0.9;
 /// What 0 °C is in kelvin.
-const ZERO: f64 = 273.15;
+pub(crate) const ZERO: f64 = 273.15;
 
 /// The air around a board.
 #[derive(Clone, Copy, PartialEq, Debug)]

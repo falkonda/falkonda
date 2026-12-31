@@ -13,6 +13,7 @@
 | **Sparks and kicks** | What a static discharge at a plug or button, or a relay that is switched off, breaks, and the smallest thing that protects it (no replacement for a laboratory) |
 | **First switch-on** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |
+| **In its case** | A case from a STEP file around the board: plugs, buttons, lamps and screens that miss their openings, parts in the way, fingers near the mains, antennas in metal, and how warm it gets inside |
 | **3D** | Real bodies with colours, in any colour of solder mask |
 | **Import** | Altium, Eagle, EasyEDA (Standard and Pro), Allegro, OrCAD, PADS, and KiCad back to version 4 |
 | **Boards that bend** | Rigid boards with flexible parts, and boards of film with stiffeners: drawn on the board, checked for radius, holes and tracks, folded in 3D and as STEP with what is in the way, and in the factory files |

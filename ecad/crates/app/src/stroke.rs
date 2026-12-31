@@ -14,7 +14,7 @@ use ecad_advice::{Advisor, Reason};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Nm, Pt};
 use ecad_roles::NetKind;
-use ecad_route::{Changes, End, Meaning, Mode, NoTie, Place, Router, Settings, Sketch, Stroke, Wish};
+use ecad_route::{Changes, End, Meaning, Mode, NoTie, Place, Router, Settings, Sketch, Stroke, Thinner, Wish};
 use ecad_rules::Rules;
 use ecad_scene::{Source, Surface};
 use ecad_shape::Places;
@@ -36,6 +36,9 @@ const GRAIN: f64 = 3.0;
 const AIMED: f64 = 9.0;
 /// So many names are listed.
 const NAMES: usize = 8;
+
+/// How long it may look for a width with which more tracks find room.
+const LOOKING: Duration = Duration::from_secs(1);
 
 /// What the user has chosen for these tracks, beside what holds for all.
 #[derive(Clone, PartialEq, Debug)]
@@ -94,6 +97,8 @@ struct Done {
     laid: usize,
     changed_layer: usize,
     left: Vec<NetId>,
+    /// With this width more of them would find room.
+    thinner: Option<Thinner>,
 }
 
 /// The tool in use.
@@ -127,6 +132,7 @@ struct Last {
     laid: usize,
     changed_layer: usize,
     left: Vec<NetId>,
+    thinner: Option<Thinner>,
     /// The version of the board with it. None if nothing was laid.
     version: Option<usize>,
 }
@@ -176,14 +182,20 @@ fn work(board: &Board, asked: &Receiver<Ask>, tell: &mut dyn FnMut(Heard, usize)
                         let needed = Some(needed.width).filter(|_| needed.reason != Reason::Class);
                         Wish { width: how.width.or(needed), ..Wish::default() }
                     };
-                    let mut router = new(how.settings);
+                    let mut router = new(how.settings.clone());
                     let out = router.follow_sketch(&meant.ties, &sketch, &wish, PATIENCE);
+                    // Those that need their width for their signal keep it.
+                    let is_free = |n: &NetId| advisor.sizes(*n, sketch.strokes[0].layer).reason == Reason::Class;
+                    let thinner = out.laid.iter().chain(&out.left).all(is_free).then(|| {
+                        out.thinner(&|| new(how.settings.clone()), &meant.ties, &sketch, &wish, LOOKING)
+                    });
                     Box::new(Done {
                         changes: router.changes(),
                         shown,
                         laid: out.laid.len(),
                         changed_layer: out.changed_layer,
                         left: out.left,
+                        thinner: thinner.flatten(),
                     })
                 }))
             }
@@ -530,7 +542,7 @@ impl App {
             Ok(done) => done,
             Err(why) => return self.tell(why_not(why).to_owned(), false),
         };
-        let Done { changes, shown, laid, changed_layer, left } = *done;
+        let Done { changes, shown, laid, changed_layer, left, thinner } = *done;
         // First, so that changing the board does not have to copy it.
         d.lane = None;
         if laid > 0 {
@@ -541,7 +553,7 @@ impl App {
             });
         }
         let version = self.doc.as_ref().filter(|_| laid > 0).map(|d| d.versions.now());
-        let last = Last { line, shown, laid, changed_layer, left, version };
+        let last = Last { line, shown, laid, changed_layer, left, thinner, version };
         let words = last.headline();
         self.tell(words, laid == 0);
         if let Some(d) = self.drawn_mut() {
@@ -754,6 +766,8 @@ impl App {
             let is_one = from.things.len() == 1 && from.part.is_some();
             (is_one && to.part.is_some() && to.part != from.part).then_some(l.line.is_for_all)
         });
+        let resting = d.last.as_ref().filter(|_| d.line.is_none() && d.lays.is_none());
+        let (thinner, all) = resting.map_or((None, 0), |l| (l.thinner, l.laid + l.left.len()));
         let layer = doc.layer_name(self.stroke_layer()).to_owned();
         let width = self.habits.ways.wish.width;
         let shown_width = match width.or(self.usual_width()) {
@@ -767,6 +781,19 @@ impl App {
             let place = Area { h: 200.0, ..rest.inset(theme::PADDING, 0.0) };
             let used = self.ui.paragraph(place, &words, 18.0, text(theme::SMALL, color));
             rest.cut_top(used + 6.0);
+        }
+        if let Some(t) = thinner {
+            let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
+            rest.cut_top(6.0);
+            let width = self.unit.length(f64::from(t.width));
+            let words = match t.laid == all {
+                true => format!("Lay all {all}, {width} wide"),
+                false => format!("Lay {} of {all}, {width} wide", t.laid),
+            };
+            if self.ui.side_button("thinner", row, &words) {
+                self.habits.ways.wish.width = Some(t.width);
+                self.lay_again();
+            }
         }
         rest.cut_top(4.0);
         let row = rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
@@ -808,6 +835,9 @@ impl App {
             self.habits.ways.mode = modes[i].0;
             self.lay_again();
         }
+        if self.choose_corners(&mut rest, width.or(self.usual_width()).unwrap_or(0)) {
+            self.lay_again();
+        }
         let labels = ["Take other layers", "Leave it open"];
         let stays = !self.habits.along.may_change_layer;
         if let Some(i) = self.two(&mut rest, "A track without a way on this layer", labels, stays) {
@@ -818,7 +848,7 @@ impl App {
 
     /// Two buttons side by side below a caption. Gives the one that was pressed, if it is not
     /// chosen already.
-    fn two(&mut self, rest: &mut Area, words: &str, labels: [&str; 2], second: bool) -> Option<usize> {
+    pub(crate) fn two(&mut self, rest: &mut Area, words: &str, labels: [&str; 2], second: bool) -> Option<usize> {
         let row = rest.cut_top(26.0).inset(theme::PADDING, 0.0);
         let row = Area { y: row.y + 3.0, ..row };
         self.ui.text(row, Side::Left, words, text(theme::SMALL, theme::QUIET));

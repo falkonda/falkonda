@@ -10,7 +10,7 @@ const SMOOTH: Surface = Surface { resistivity: 1.724e-8, roughness: 0.0 };
 
 /// Tracks between two planes, in millimetres.
 fn strip(tracks: &[(f64, f64)], loss: f64) -> Line {
-    let sheet = Sheet { height: 0.2, permittivity: 4.0, loss };
+    let sheet = Sheet::new(4.0, loss, 0.2);
     let strips = tracks.iter().map(|&(left, right)| Strip { left, right, is_ground: false });
     let section = Section {
         below: vec![sheet],

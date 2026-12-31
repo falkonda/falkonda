@@ -2,6 +2,7 @@
 //! How the router should behave.
 
 use crate::dir::{CornerMode, Dir};
+use crate::curve::Curves;
 use crate::guide::Guide;
 use crate::item::Layers;
 use ecad_board::ViaKind;
@@ -59,6 +60,8 @@ pub struct Settings {
     /// Finish the whole track with a click, not only up to the last corner.
     pub fix_all: bool,
     pub corners: CornerMode,
+    /// Round the corners of new tracks. What was round before it was pushed stays so without this too.
+    pub curves: Option<Curves>,
     /// Drag both lines of a differential pair together.
     pub drag_pairs: bool,
     /// Make tracks narrower at pads that are smaller than they are, and where there is no room for
@@ -95,6 +98,7 @@ impl Default for Settings {
             auto_posture: true,
             fix_all: true,
             corners: CornerMode::default(),
+            curves: None,
             drag_pairs: true,
             necks: true,
             hug_limit: 1.5,

@@ -184,6 +184,7 @@ fn own_libraries_stand_in_for_those_of_kicad() {
         "project/fp-lib-table",
         r#"(fp_lib_table (version 7)
           (lib (name "Package_SO")(type "KiCad")(uri "${KICAD9_FOOTPRINT_DIR}/Package_SO.pretty")(options "")(descr ""))
+          (lib (name "Package_TO_SOT_SMD")(type "KiCad")(uri "/nowhere/share/kicad/footprints/Package_TO_SOT_SMD.pretty")(options "")(descr ""))
           (lib (name "Package_DIP")(type "KiCad")(uri "${KIPRJMOD}/a.pretty")(options "")(descr ""))
           (lib (name "LED_SMD")(type "KiCad")(uri "${KICAD9_FOOTPRINT_DIR}/LED_SMD.pretty")(options "")(descr "")(disabled)))"#,
     );
@@ -194,6 +195,8 @@ fn own_libraries_stand_in_for_those_of_kicad() {
     );
     let l = Libraries::with(&Places { built_in: true, ..f.places() });
     assert!(l.footprint("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm").is_ok());
+    // The full path on the computer of whoever made the project.
+    assert!(l.footprint("Package_TO_SOT_SMD:SOT-23").is_ok());
     // One that the project changed stays its own, and what is turned off stays off.
     assert!(l.footprint("Package_DIP:Mine").is_ok());
     assert!(matches!(l.footprint("LED_SMD:LED_0603_1608Metric"), Err(LibraryError::Disabled(_))));
