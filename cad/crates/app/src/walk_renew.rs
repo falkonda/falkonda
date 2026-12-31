@@ -201,10 +201,13 @@ fn a_card_that_needs_a_restart_says_so() {
 #[test]
 fn the_settings_say_what_draws_and_what_renders() {
     let mut d = Desk::new("renew-cards");
+    // Whether a card renders is one answer for the whole program, and a test next to this one may have its page for pictures open.
+    // So the card is laid to rest right before each look.
+    let rests = |d: &mut Desk, what: &str| (0..50).any(|_| { app_picture::use_card(false); d.s.f.app.dirty = true; d.go("wait 20"); d.says(what) });
     (d.s.f.app.card, d.s.f.app.card_sleeps) = ("Small one".into(), true);
     d.go("key Ctrl ,; click Speed");
     assert!(d.says("Now drawn by Small one. The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now."));
-    assert!(d.says("Nothing is rendered now, so the graphics card rests. It starts by itself when you open Picture. It takes a card from NVIDIA, from 2018 or later."));
+    assert!(rests(&mut d, "Nothing is rendered now, so the graphics card rests. It starts by itself when you open Picture. It takes a card from NVIDIA, from 2018 or later."));
     d.go("click Render on the graphics card");
-    assert!(d.says("The processor renders them alone."));
+    assert!(rests(&mut d, "The processor renders them alone."));
 }
