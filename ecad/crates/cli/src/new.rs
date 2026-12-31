@@ -1,5 +1,4 @@
-use ecad_blocks::list::{self, CHOICES, Drawn, Group};
-use ecad_schematic::Design;
+use ecad_blocks::list::{self, CELLS, CHOICES, Drawn, Group};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -17,7 +16,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         let mut next = || options.next().ok_or(format!("expected something after {o}"));
         match *o {
             "--with" => words = Some(*next()?),
-            "--cell" => cell = Some(next()?.parse::<f64>().ok().filter(|c| (100.0..=20_000.0).contains(c)).ok_or("--cell takes mAh, from 100 to 20000")?),
+            "--cell" => cell = Some(next()?.parse::<f64>().ok().filter(|c| CELLS.contains(c)).ok_or("--cell takes mAh, from 100 to 20000")?),
             "--make" => make = true,
             "--no-program" => program = false,
             _ => return Err(format!("unknown option {o}").into()),
@@ -31,27 +30,15 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         println!("made {} with an empty page, and an empty board beside it", schematic.display());
         return Ok(ExitCode::SUCCESS);
     };
-    // All that can go wrong with the list goes wrong before there are files.
     let mut wanted = list::read(words)?;
     wanted.cell = cell.unwrap_or(wanted.cell);
     let said = wanted.complete()?;
-    list::attempt(&wanted)?;
-
-    let schematic = ecad_finish::create(Path::new(path))?;
-    let mut design = Design::load(&schematic)?;
-    let drawn = list::draw(&mut design, &wanted)?;
-    crate::files::keep_pages(&design);
-    for (i, (path, page)) in design.pages.iter().enumerate() {
-        if design.is_used(i) {
-            std::fs::write(path, page.doc.write(Default::default()))?;
-        }
-    }
+    let made = ecad_finish::create_from(Path::new(path), &wanted, program)?;
+    let (schematic, drawn) = (made.schematic, made.drawn);
     println!("made {} with {} blocks: {}", schematic.display(), drawn.blocks.len(), wanted.text());
     said.iter().for_each(|s| println!("  {s}"));
     tell(&drawn);
-    if program {
-        let file = schematic.with_file_name("main.py");
-        std::fs::write(&file, list::program(&wanted, &drawn))?;
+    if let Some(file) = made.program {
         println!("{} tries everything on the board: `ecad live BOARD` runs it", file.display());
     }
     if make {

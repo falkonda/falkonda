@@ -700,6 +700,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Turning, &[], &["Save it as a 3D PDF", "Save as a 3D PDF that everybody can turn"]),
     (Command::FirstOn, &[], &["Measure", "Broken board", "First switch-on"]),
     (Command::New, &[], &["Create", "Empty design", "Begin", "New project"]),
+    (Command::Listed, &[], &["Wizard", "Template", "Reference design", "Generator", "Example board", "ESP32 board", "Make a board for me", "Finished board"]),
     (Command::Open, &[], &["Load", "File", "Open"]),
     (Command::Save, &[], &["Store", "Keep my work"]),
     (Command::Start, &[], &["Home", "Recent files", "Courses", "Examples", "Go to the start screen"]),

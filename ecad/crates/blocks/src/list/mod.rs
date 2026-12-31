@@ -15,7 +15,7 @@ mod things;
 pub use brain::Given;
 pub use choices::{CHOICES, Choice, Group};
 pub use program::program;
-pub use read::read;
+pub use read::{CELLS, read};
 
 use crate::Refusal;
 use crate::draw::label;
@@ -87,10 +87,14 @@ impl List {
 
     /// Takes the simplest ESP32 that has enough pins.
     pub fn choose_processor(&mut self) -> Result<(), String> {
-        let needs = things::needs(self);
-        let fits = |b: &&Brain| b.name.starts_with("ESP32") && brain::give(b, &needs).is_ok();
-        let name = BRAINS.iter().find(fits).map_or("ESP32-S3", |b| b.name);
+        let name = self.enough().find(|n| n.starts_with("ESP32")).unwrap_or("ESP32-S3");
         self.set(name, 1)
+    }
+
+    /// The processors that have enough pins for the rest of the list, the simplest one first.
+    pub fn enough(&self) -> impl Iterator<Item = &'static str> {
+        let needs = things::needs(self);
+        BRAINS.iter().filter(move |b| brain::give(b, &needs).is_ok()).map(|b| b.name)
     }
 
     fn uses_i2c(&self) -> bool {
@@ -121,12 +125,15 @@ impl List {
         Ok(said)
     }
 
-    /// The list in the words that [`read`] understands, and that a person would use.
+    /// The list in words that [`read`] understands, and that a person would use.
     pub fn text(&self) -> String {
         let all = CHOICES.iter().filter(|c| self.has(c.key));
-        let words = all.map(|c| match self.count(c.key) {
-            1 => c.words[0].to_owned(),
-            n => format!("{n} {}", c.words[usize::from(c.words.len() > 1)]),
+        let words = all.map(|c| match (c.group, self.count(c.key)) {
+            (Group::Processor, _) => c.key.to_owned(),
+            _ if c.key == "usb" => c.title.to_owned(),
+            _ if c.key == "battery" && self.cell != List::default().cell => format!("{} {} mAh", c.words[0], self.cell),
+            (_, 1) => c.words[0].to_owned(),
+            (_, n) => format!("{n} {}", c.words[usize::from(c.words.len() > 1)]),
         });
         words.collect::<Vec<_>>().join(", ")
     }
@@ -255,21 +262,48 @@ fn pieces(list: &List, brain: &Brain, given: &[Given], legs: &Legs, check: &mut 
     Ok(out)
 }
 
-/// Draws the list on a schematic that is in no file: what there is to say about it, or why it can not be.
-pub fn attempt(list: &List) -> Result<(Design, Drawn), Refusal> {
-    let page = ecad_schematic::BLANK.replace("UUID", &ecad_edit::new_id());
-    let page = ecad_schematic::Page::parse(page).map_err(|e| no(e.to_string()))?;
-    let mut design = Design::new(std::path::Path::new("list.kicad_sch"), page);
-    let drawn = draw(&mut design, list)?;
-    Ok((design, drawn))
+/// What a list becomes, before anything is drawn.
+#[derive(Clone, Debug)]
+pub struct Plan {
+    /// Title of each block, what it does, and how many parts it has.
+    pub blocks: Vec<(String, String, usize)>,
+    pub processor: &'static str,
+    /// Pins of the processor that are taken, and how many it has.
+    pub pins: (usize, usize),
 }
 
-/// Draws the whole list on a schematic that has nothing on it yet, in one step to undo.
-pub fn draw(design: &mut Design, list: &List) -> Result<Drawn, Refusal> {
-    let top = &design.pages[design.sheets[0].page].1;
-    if !top.symbols.is_empty() || !top.sheets.is_empty() {
-        return Err(Refusal::No("the schematic has something on it already. A list begins with an empty one"));
+impl Plan {
+    pub fn parts(&self) -> usize {
+        self.blocks.iter().map(|b| b.2).sum()
     }
+}
+
+/// Works out what lists become. It knows the parts it has read, so that the second time is quick.
+pub struct Planner(Legs);
+
+impl Default for Planner {
+    fn default() -> Planner {
+        Planner(Legs::new())
+    }
+}
+
+impl Planner {
+    /// The blocks for a list, or why it can not be.
+    pub fn plan(&self, list: &List) -> Result<Plan, Refusal> {
+        let work = work_out(list, &self.0)?;
+        let blocks = work.pieces.into_iter().map(|p| (p.ready.title.clone(), p.ready.summary.clone(), p.ready.notes.len()));
+        Ok(Plan { blocks: blocks.collect(), processor: work.brain.name, pins: (work.given.len(), work.brain.pins.len()) })
+    }
+}
+
+struct Work {
+    brain: &'static Brain,
+    given: Vec<Given>,
+    pieces: Vec<Piece>,
+    check: Vec<String>,
+}
+
+fn work_out(list: &List, legs: &Legs) -> Result<Work, Refusal> {
     if let Some(why) = list.needs_plug().filter(|_| !list.has("plug")) {
         return Err(no(format!("the power input is missing: {why}")));
     }
@@ -288,9 +322,28 @@ pub fn draw(design: &mut Design, list: &List) -> Result<Drawn, Refusal> {
     for g in given.iter_mut().filter(|g| g.net.starts_with("IO?")) {
         g.net = format!("IO{}", g.gpio);
     }
-    let legs = Legs::new();
     let mut check = Vec::new();
-    let pieces = pieces(list, brain, &given, &legs, &mut check)?;
+    let pieces = pieces(list, brain, &given, legs, &mut check)?;
+    Ok(Work { brain, given, pieces, check })
+}
+
+/// Draws the list on a schematic that is in no file: what there is to say about it, or why it can not be.
+pub fn attempt(list: &List) -> Result<(Design, Drawn), Refusal> {
+    let page = ecad_schematic::BLANK.replace("UUID", &ecad_edit::new_id());
+    let page = ecad_schematic::Page::parse(page).map_err(|e| no(e.to_string()))?;
+    let mut design = Design::new(std::path::Path::new("list.kicad_sch"), page);
+    let drawn = draw(&mut design, list)?;
+    Ok((design, drawn))
+}
+
+/// Draws the whole list on a schematic that has nothing on it yet, in one step to undo.
+pub fn draw(design: &mut Design, list: &List) -> Result<Drawn, Refusal> {
+    let top = &design.pages[design.sheets[0].page].1;
+    if !top.symbols.is_empty() || !top.sheets.is_empty() {
+        return Err(Refusal::No("the schematic has something on it already. A list begins with an empty one"));
+    }
+    let legs = Legs::new();
+    let Work { brain, given, pieces, mut check } = work_out(list, &legs)?;
     let mut why = None;
     let result = design.as_one("Board from a list", |d| {
         carry_out(d, pieces, &given, &legs).map_err(|e| {

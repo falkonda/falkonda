@@ -75,6 +75,7 @@ pub enum Icon {
     What,
     // One for each command, see `tools.rs`.
     NewFile,
+    Ticks,
     Windows,
     Home,
     History,
@@ -186,6 +187,7 @@ pub enum Icon {
 impl Icon {
     fn path(self) -> &'static str {
         match self {
+            Icon::Ticks => "M4 6 L5.8 8 L9 4.2 M4 12 L5.8 14 L9 10.2 M4 18 L5.8 20 L9 16.2 M12.5 6.5 L20 6.5 M12.5 12.5 L20 12.5 M12.5 18.5 L20 18.5",
             Icon::NewFile => "M6 3.5 L13 3.5 L18.5 9 L18.5 20.5 L6 20.5 Z M12.2 11 L12.2 17 M9.2 14 L15.2 14",
             Icon::Windows => "M4 4 L16 4 L16 14 L4 14 Z M8 14 L8 20 L20 20 L20 9 L16 9",
             Icon::Home => "M4 11.5 L12 4.5 L20 11.5 M6.5 9.5 L6.5 19.5 L17.5 19.5 L17.5 9.5",
@@ -496,7 +498,7 @@ mod tests {
             After, Before, Close, Copy, Delete, Eye, EyeOff, Fit, Flip, Folder, Lock, Move, Panels,
             Part, Power, Redo, Save, Search, Turn, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross, SpreadDown, Undo, Check, Update, Bus, Label, Lengths,
             Sound, Silent, Pointer, Text, Track, Unused, Wire, Pin, Fanout, Stroke,
-            NewFile, Windows, Home, History, Reload, FolderIn, Flag, Script, Sliders, Palette,
+            Ticks, NewFile, Windows, Home, History, Reload, FolderIn, Flag, Script, Sliders, Palette,
             Ruler, Info, Pencil, Ohm, Width, Pads, TurnBack, OtherSide, Cut, Paste,
             Duplicate, Follow, Replace, Table, SelectAll, Net, Alike, Beside, Hash, Tidy,
             Usual, Names, Chip, Cross, Arrange, Whole, Compare, Flex, Around, Block,
