@@ -17,7 +17,7 @@ Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others co
 - **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
   values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
   One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
-  on one board find each other. Pairing doesn't work yet.
+  on one board find each other. Pairing doesn't work yet. Bluetooth comes with the next version.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
