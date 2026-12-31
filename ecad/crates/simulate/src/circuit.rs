@@ -13,7 +13,7 @@ use crate::nodes::{fill, node_name};
 use crate::run::Study;
 use crate::several::{shared_pins, wrap};
 use crate::sources::Sources;
-use crate::stand_in;
+use crate::usual;
 use ecad_schematic::{
     Design, DrawingKind, Item as OnNet, Nets, PinKind, Simulated, natural_order, stacked_numbers, unescape,
 };
@@ -377,7 +377,7 @@ impl<'a> Reader<'a> {
             fields.set("Value", unescape(&part.value));
         }
         let is_bare = [DEVICE, LIBRARY, PARAMS, PINS].iter().all(|name| fields.get(name).is_empty());
-        if self.adds_usual && is_bare && let Some(own) = stand_in::of(self.design, index) {
+        if self.adds_usual && is_bare && let Some(own) = usual::of(self.design, index) {
             own.fields.into_iter().for_each(|(name, value)| fields.set(name, value));
             self.says.insert(index, own.says);
         }

@@ -1,12 +1,14 @@
 //! Usual models for parts that nobody gave one, so that a circuit can be tried out without any setup. KiCad
 //! leaves such parts out. Who asks for these is told which parts got one.
 
+mod package;
+
 use crate::fields::{DEVICE, LIBRARY, NAME, PARAMS, PINS, SUBTYPE, UNITS};
 use ecad_roles::amps::{self, Amplifier};
-use ecad_roles::names::{N_FIELD, NPN, P_FIELD, PNP, ZENER, has, is_schottky, light, zener_volts};
+use ecad_roles::names::{ZENER, has, is_schottky, light, zener_volts};
 use ecad_roles::supply::volts_of_name;
 use ecad_roles::value;
-use ecad_schematic::{Design, LibPin, PinKind};
+use ecad_schematic::{Design, LibPin, LibSymbol, PinKind};
 
 /// A model for a part, and what it is in words.
 pub(crate) struct StandIn {
@@ -74,23 +76,53 @@ pub(crate) fn of(design: &Design, part: usize) -> Option<StandIn> {
     let part = &design.parts[part];
     let symbol = design.symbol(part);
     let lib = design.page(part.sheet).lib(symbol)?;
-    let name = format!("{} {}", symbol.lib_id, part.value).to_uppercase();
+    let own: Vec<&LibPin> = design.pins(part).map(|p| p.pin).collect();
+    of_symbol(&symbol.lib_id, lib, &part.reference, &part.value, own)
+}
+
+/// The same for a symbol of a library. `own` are the pins of the unit.
+fn of_symbol(id: &str, lib: &LibSymbol, reference: &str, value: &str, mut own: Vec<&LibPin>) -> Option<StandIn> {
+    own.retain(|p| p.kind != PinKind::NoConnect);
+    let name = format!("{id} {value}").to_uppercase();
     let about = About {
         all: format!("{name} {} {}", lib.description, lib.keywords).to_uppercase(),
-        value: part.value.to_uppercase(),
-        reference: part.reference.to_uppercase(),
+        value: value.to_uppercase(),
+        reference: reference.to_uppercase(),
         name,
     };
-    let own: Vec<&LibPin> = design.pins(part).map(|p| p.pin).filter(|p| p.kind != PinKind::NoConnect).collect();
     let is_whole = lib.units <= 1;
     let whole = || {
         diode(&about, &own)
-            .or_else(|| transistor(&about, &own))
             .or_else(|| regulator(&about, &own))
             .or_else(|| two_pins(&about, &own))
             .or_else(|| potentiometer(&about, &own))
     };
+    // What sits in one package together is one model, whatever unit is asked.
+    let together = package::drivers(&about, lib)
+        .or_else(|| package::diodes(&about, lib))
+        .or_else(|| package::transistors(&about, lib));
+    if together.is_some() {
+        return together;
+    }
     amplifier(&about, &own, is_whole).or_else(|| is_whole.then(whole)?)
+}
+
+/// The usual model of a symbol.
+#[derive(Clone, Debug)]
+pub struct Usual {
+    /// What it is, in words.
+    pub says: String,
+    /// The subcircuit if it is one, which has its own lines.
+    pub subcircuit: Option<String>,
+}
+
+/// The usual model of a symbol of a library. None if it has none.
+pub fn usual(id: &str, lib: &LibSymbol) -> Option<Usual> {
+    let value = id.rsplit(':').next()?;
+    let unit = |unit: u32| lib.pins.iter().filter(move |p| p.unit == 0 || p.unit == unit).filter(|p| p.body <= 1);
+    let own = (1..=lib.units.max(1)).find_map(|u| of_symbol(id, lib, &lib.reference, value, unit(u).collect()))?;
+    let made = own.fields.iter().find(|f| f.0 == LIBRARY).and_then(|f| f.1.strip_prefix(MADE));
+    Some(Usual { subcircuit: made.and_then(library), says: own.says })
 }
 
 fn device(device: &str, subtype: &str, pins: String, params: String, says: String) -> StandIn {
@@ -127,37 +159,13 @@ fn diode(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     Some(device("D", "", told(&[("A", &anode), ("K", &cathode)]), params, says))
 }
 
-fn transistor(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
-    let of = |names: &[&str]| number_of(pins, names);
-    if let (Some(b), Some(c), Some(e)) = (of(&["B", "BASE"]), of(&["C", "COLLECTOR"]), of(&["E", "EMITTER"])) {
-        if has(&about.all, &["DIGITAL TRANSISTOR", "DARLINGTON", "PREBIASED", "PRE-BIASED"]) {
-            return None;
-        }
-        let is_pnp = about.is_first(&["PNP"], &["NPN"], [&PNP, &NPN])?;
-        let kind = if is_pnp { "PNP" } else { "NPN" };
-        let pins = told(&[("C", &c), ("B", &b), ("E", &e)]);
-        return Some(device(kind, "GUMMELPOON", pins, BIPOLAR.to_owned(), format!("a common {kind} transistor")));
-    }
-    let (g, d, s) = (of(&["G", "GATE"])?, of(&["D", "DRAIN"])?, of(&["S", "SOURCE"])?);
-    // These conduct while nothing is at their gate.
-    if has(&about.all, &["JFET", "DEPLETION", "GAN"]) {
-        return None;
-    }
-    let (p, n) = (["P-CH", "PMOS", "P-MOS", "P CH"], ["N-CH", "NMOS", "N-MOS", "N CH"]);
-    let is_p = about.is_first(&p, &n, [&P_FIELD, &N_FIELD])?;
-    let (starts, ohms) = match () {
-        () if has(&about.name, &["2N700", "BSS138", "BS170", "BSS84", "BSS123"]) => (1.6, 2.0),
-        () if has(&about.all, &["IRF", "TO-220", "TO-247", "IRLZ", "STP"]) => (3.0, 0.03),
-        () => (1.2, 0.04),
-    };
-    let (kind, sign, letter) = if is_p { ("PMOS", "-", "P") } else { ("NMOS", "", "N") };
-    let params = format!("vto={sign}{starts} kp={} rd={} is=1p", 2.0 / ohms, ohms / 2.0);
-    let pins = told(&[("D", &d), ("G", &g), ("S", &s)]);
-    Some(device(kind, "VDMOS", pins, params, format!("a common {letter}-channel transistor")))
+/// The name of a model as SPICE takes it.
+fn called(name: &str) -> String {
+    name.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
 }
 
 fn made(name: &str, pins: String, says: String) -> StandIn {
-    let fields = vec![(LIBRARY, format!("{MADE}{name}")), (NAME, name.replace([' ', '/', '.', '-'], "_")), (PINS, pins)];
+    let fields = vec![(LIBRARY, format!("{MADE}{name}")), (NAME, called(name)), (PINS, pins)];
     StandIn { fields, says }
 }
 
@@ -258,7 +266,7 @@ fn potentiometer(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
 /// A library that is made here, by its name behind [`MADE`].
 pub(crate) fn library(name: &str) -> Option<String> {
     let words: Vec<&str> = name.split('/').collect();
-    let called = name.replace([' ', '/', '.', '-'], "_");
+    let called = called(name);
     let (pins, body) = match words[..] {
         ["amplifier", kind] => {
             let known = amps::AMPLIFIERS.iter().find(|a| a.0 == kind).map(|a| a.1);
@@ -285,6 +293,10 @@ pub(crate) fn library(name: &str) -> Option<String> {
         ["potentiometer", ohms] => {
             let half = ohms.parse::<f64>().ok()? / 2.0;
             ("a wiper b", format!("R1 a wiper {half}\nR2 wiper b {half}\n"))
+        }
+        ["package", words] => {
+            let (pins, body) = package::body(words)?;
+            return Some(format!(".subckt {called} {pins}\n{body}.ends\n"));
         }
         _ => return None,
     };
