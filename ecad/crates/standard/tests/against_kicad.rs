@@ -49,7 +49,9 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 52] = [
+const PARTLY: [&str; 54] = [
+    "Oscillator",
+    "Converter_DCDC",
     "Connector_Phoenix_SPT",
     "Connector_Dsub",
     "Connector_FFC-FPC",
@@ -174,7 +176,7 @@ fn pads_are_where_kicad_has_them() {
             } else if library.name == "Inductor_SMD" {
                 // KiCad has two that are nearer to each other, or narrower, than Vishay wants them.
                 0.16
-            } else if library.name == "Crystal" {
+            } else if ["Crystal", "Oscillator"].contains(&library.name) {
                 0.051
             } else if is_chip {
                 0.13
@@ -266,6 +268,8 @@ fn pads_are_where_kicad_has_them() {
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
+                // The copper around the pins is ours: KiCad has it 6 mm long at some.
+                "Converter_DCDC" => 3.51,
                 // As long as the sheet has them, KiCad's are those of the kind with legs bent inwards.
                 "Button_Switch_SMD" if name.contains("CHS-") => 0.34,
                 // The makers say 1.65 mm for contacts of 1.6 mm, and 2.1 for all that are 2 mm wide.
@@ -324,7 +328,9 @@ fn pads_are_where_kicad_has_them() {
                                 && (a.size[1] - b.size[1]).abs() < 0.41
                                 && shared > 0.75 * a.size[0].min(b.size[0])
                         }
-                        _ if library.name == "Crystal" && name.ends_with("_HandSoldering") => {
+                        _ if ["Crystal", "Oscillator"].contains(&library.name)
+                            && name.ends_with("_HandSoldering") =>
+                        {
                             (0..2).all(|i| {
                                 let inner = |p: &Pad| p.at[i].abs() - p.size[i] / 2.0;
                                 (inner(a) - inner(b)).abs() < 0.081 && a.at[i] * b.at[i] >= 0.0

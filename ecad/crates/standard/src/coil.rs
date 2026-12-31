@@ -402,6 +402,52 @@ const COILS: &[Coil] = &[
     bare("Taiyo-Yuden", "NR-10050_9.8x10.0mm", [9.8, 10.0], [2.6, 5.4, 4.5]),
     bare("Taiyo-Yuden", "MD-1616", [1.64, 1.64], apart(0.5, 1.1, 1.65)),
     bare("Taiyo-Yuden", "MD-5050", [4.9, 4.9], apart(1.5, 3.6, 4.2)),
+    // Each has a sheet of its own.
+    coil("Bourns", "SRR1260", [12.5, 12.5], [2.9, 7.0, 5.4]),
+    coil("Coilcraft", "MSS1260-XXX MSS1278-XXX", [12.0, 12.0], apart(4.0, 8.5, 5.5)),
+    // Sheet FXL-B of 2026. Left out: FXL1175B, whose height is not that of its name.
+    bare("Changjiang", "FXL0412B FXL0415B FXL0420B", [4.45, 4.2], ends(5.1, 1.7, 2.5)),
+    bare(
+        "Changjiang",
+        "FXL0515B FXL0518B FXL0520B FXL0530B FXL0540B",
+        [5.6, 5.2],
+        ends(6.2, 1.9, 2.5),
+    ),
+    bare(
+        "Changjiang",
+        "FXL0615B FXL0618B FXL0620B FXL0624B FXL0628B FXL0630B FXL0640B FXL0650B",
+        [7.1, 6.6],
+        ends(7.8, 2.9, 3.5),
+    ),
+    bare(
+        "Changjiang",
+        "FXL0820B FXL0830B FXL0840B FXL0850B FXL0860B",
+        [8.7, 8.0],
+        ends(9.0, 4.5, 3.5),
+    ),
+    bare(
+        "Changjiang",
+        "FXL1020B FXL1024B FXL1025B FXL1030B FXL1040B FXL1045B FXL1050B FXL1060B",
+        [11.5, 10.2],
+        ends(11.8, 6.0, 3.5),
+    ),
+    bare("Changjiang", "FXL1075B", [11.5, 10.2], ends(11.8, 6.0, 4.5)),
+    bare(
+        "Changjiang",
+        "FXL1235B FXL1240B FXL1250B FXL1260B FXL1265B",
+        [14.5, 12.8],
+        ends(14.1, 7.6, 4.5),
+    ),
+    coil("Changjiang", "FNR252010S FNR252012S", [2.5, 2.0], [0.85, 0.8, 2.0]),
+    bare("Coilcraft", "LPS5030", [4.8, 4.8], ends(5.51, 3.4, 3.4)),
+    bare("Abracon", "ASPI-0630LR", [7.1, 6.6], ends(8.4, 3.7, 3.4)),
+    bare("Abracon", "ASPI-3012S", [3.0, 3.0], [0.8, 1.5, 2.7]),
+    bare("Abracon", "ASPI-4030S", [4.0, 4.0], [1.1, 1.9, 3.4]),
+    bare("Wuerth", "WE-PD-Typ-M-Typ-S", [7.3, 7.3], ends(8.0, 4.8, 2.2)),
+    bare("Wuerth", "WE-PD-Typ-M-Typ-S_Handsoldering", [7.3, 7.3], ends(12.0, 4.8, 2.2)),
+    bare("Wuerth", "WE-PD2-Typ-XL", [10.0, 9.0], ends(10.0, 2.5, 9.5)),
+    bare("Wuerth", "WE-PDF", [10.2, 10.2], ends(10.6, 5.8, 3.4)),
+    bare("Wuerth", "WE-PDF_Handsoldering", [10.2, 10.2], ends(14.6, 5.8, 3.4)),
 ];
 
 pub(crate) fn all() -> Vec<(String, String)> {
@@ -423,13 +469,14 @@ impl Coil {
         let maker = self.maker.trim_end_matches('-');
         let dash = if maker == self.maker { '_' } else { '-' };
         let mut name = format!("L_{maker}{dash}{kind}");
-        let mut hand = "";
+        let longer = ", longer for soldering by hand";
+        let mut hand = if kind.ends_with("_Handsoldering") { longer } else { "" };
         if by_hand {
             // Room for the tip of the iron outside.
             long += 1.0;
             wide += 0.2;
             name += "_HandSoldering";
-            hand = ", longer for soldering by hand";
+            hand = longer;
         }
         let kind = kind.trim_end_matches("-XXX").split('_').next().expect("there is one at least");
         let [x, y] = self.body.map(|v| v / 2.0);

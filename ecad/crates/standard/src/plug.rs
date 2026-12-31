@@ -149,7 +149,8 @@ impl Plug {
             all[0] = (all[0].0.min(low.0), all[0].1.min(low.1));
             all[1] = (all[1].0.max(high.0), all[1].1.max(high.1));
         }
-        let first = self.pads.iter().find(|p| p.number == "1").expect("all have a contact 1");
+        // Some have no contact 1, and begin with 2.
+        let first = self.pads.iter().find(|p| p.number == "1").unwrap_or(&self.pads[0]);
         // The mark points at contact 1 from the side, where it is seen beside the body.
         let [(near, up), (_, down)] = first.around(0.0);
         let (tip, mut height) = if first.hole.is_some() {
@@ -209,7 +210,7 @@ impl Plug {
         );
         let mut out = String::new();
         for pad in &self.pads {
-            out += &pad.write(pad.number == "1");
+            out += &pad.write(pad.number == first.number);
         }
         if self.has_model {
             let _ = write!(

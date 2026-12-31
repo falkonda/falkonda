@@ -9,7 +9,9 @@ mod bite;
 mod can;
 mod chip;
 mod choke;
+mod clock;
 mod coil;
+mod converter;
 mod diode;
 mod dip;
 mod draw;
@@ -138,6 +140,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: lead::all(),
         },
         Library {
+            name: "Converter_DCDC",
+            description: "DC/DC converters as blocks",
+            footprints: converter::all(),
+        },
+        Library {
             name: "Fiducial",
             description: "Marks by which machines find the board",
             footprints: fiducial::all(),
@@ -167,6 +174,7 @@ pub fn libraries() -> Vec<Library> {
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
         },
+        Library { name: "Oscillator", description: "Clock oscillators", footprints: clock::all() },
         Library {
             name: "Panelization",
             description: "Holes along which boards break out of a panel",
