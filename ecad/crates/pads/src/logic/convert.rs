@@ -149,6 +149,7 @@ pub fn convert(name: &str, design: &Design) -> Import {
         report.item(Level::Lost, text, format!("{what} ({count})"));
     }
     let mut schematic = Schematic {
+        grid: None,
         tops: (0..pages.len()).collect(),
         pages,
         symbols: shelf.symbols.all,

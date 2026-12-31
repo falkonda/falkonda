@@ -21,7 +21,8 @@ const FEWEST: usize = 3;
 /// whether it did. The areas still have to be filled.
 pub fn add_ground(board: &mut Board, roles: &Roles) -> Result<bool, EditError> {
     let Some(ground) = largest(board, roles, NetKind::Ground).next() else { return Ok(false) };
-    if board.zones.iter().any(|z| z.keepout.is_none()) {
+    // The areas of a supply that came with its layout are its own.
+    if board.zones.iter().any(|z| z.keepout.is_none() && z.name != ecad_blocks::ready::AREA) {
         return Ok(false);
     }
     let mut supplies = largest(board, roles, NetKind::Supply);

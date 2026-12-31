@@ -100,6 +100,7 @@ circuit before there is a board at all, see [Run your board](run.md#a-circuit-be
 | Give all parts their usual size | `Shift U`. It asks nothing if all have one already |
 | Make the whole board in one go | `Shift F8`, see [Place and route](place-and-route.md) |
 | Draw on, over several sheets | [Bigger schematics](bigger-schematics.md) |
+| Make a supply from its numbers | [A power supply](power-supply.md) |
 | Find a part you can really buy | [Find and buy parts](parts.md) |
 
 Can't find something? `Ctrl K` finds every tool by its name and in your own words. "Make this track wider" works too.

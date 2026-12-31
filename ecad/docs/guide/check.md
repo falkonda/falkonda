@@ -26,6 +26,18 @@ The list follows each change that you make. So leave it open while you put thing
 The check knows rules. It doesn't know whether you meant it that way. Point at a part, a track or a via and press `?`: Falkonda says what it does there, why
 it is so wide or so close, and what would be better.
 
+## Are the tracks good, not only allowed?
+
+*Comes with the next version.*
+
+A board can keep every rule and still work badly: a supply track that gets warm, a capacitor that is close to its chip but far away along the copper, a pair
+whose lines go separate ways.
+
+When all is joined, *Route* looks for such things by itself and lists them in the panel at the side. Behind each line stands where its limit comes from: a rule of
+your board, a calculation, or our opinion.
+
+**When you need it:** after the autorouter, and even more after you laid tracks yourself. And if somebody gives you a finished board: is it as good as they say?
+
 ## Will it solder?
 
 *Comes with the next version.*
@@ -54,6 +66,8 @@ Save the case again in the other program, and the list follows by itself. What y
 
 The air inside was within a few percent to 22 % of what makers of cases publish. It doesn’t replace a thermometer in the first real device, and it never says
 that a device is safe.
+
+More boards in the same case? See [several boards](several-boards.md#do-all-boards-fit-into-one-case).
 
 No case yet? Falkonda makes one around your board: [A board and its case](../../../docs/guide/board-and-case.md).
 
@@ -106,6 +120,12 @@ ecad repair board.kicad_pcb --try
 
 # do it
 ecad repair board.kicad_pcb
+
+# are the tracks good, on any board
+ecad quality board.kicad_pcb
+
+# the numbers of two boards side by side
+ecad quality mine.kicad_pcb theirs.kicad_pcb
 
 # parts that would stand up in the oven, and why
 ecad solder board.kicad_pcb

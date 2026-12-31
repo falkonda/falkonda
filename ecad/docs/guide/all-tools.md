@@ -18,6 +18,7 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Application circuit** | `Shift A` | What a chip needs around it: its capacitors and resistors, with their wires |
 | **Place power symbol** | `P` | Ground, 3V3 and other supplies |
 | **Power connector** |  | For each supply that nothing feeds yet |
+| **Power supply designer** |  | Say what goes in and what comes out, and choose among finished supplies. *Next version* |
 | **Text** | `T` | A title, or what somebody has to know |
 | **Auto-place parts** | `Shift M` | Finds the best place for each one, or for the selected ones. Lays no tracks |
 | **Auto-place and autoroute** | `Shift F8` | Places the parts, lays the tracks and checks the board, all in one go |
@@ -139,7 +140,7 @@ What a program can find before the factory does. How to use them: [Check and rep
 | **Differential pair check** | `Alt F7` | Where one line of a pair falls behind, and buttons that mend it. *Next version* |
 | **Signal integrity and EMC** | `Shift F7` | Do clocks ring, does fast data arrive, and how loud is it for FCC and CE |
 | **Check in enclosure** | `Shift F5` | Do plugs meet their openings, is a part in the way, how warm does it get. *Next version* |
-| **Multi-board assembly** |  | Which plug goes to which board, and the cables between them |
+| **Multi-board assembly** |  | Which plug goes to which board, the cables between them, and whether all fit into one case |
 | **Comments** | `Shift F9` | Say something about a place. Others answer there, and tick it off. *Next version* |
 | **Design review** |  | The list to go through before the board is made: what no program can see. *Next version* |
 | **Compare versions** |  | What has changed against an earlier version or another file |
@@ -195,6 +196,7 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | --- | --- | --- |
 | **Fabrication files (Gerber)** | `Ctrl M` | Copper, holes, mask and part places in one folder |
 | **Bill of materials (BOM)** |  | Parts to buy: what they cost, who has them, and lists to order by |
+| **Interactive BOM** |  | For soldering by hand: a page that shows where each part goes. *Next version* |
 | **Fabrication drawings** |  | For the board house and assembly: sizes, holes, layers and parts on paper |
 | **Print or export a PDF** | `Ctrl P` | The schematic, or layers of the board |
 | **Panelize** |  | Several boards on one sheet, the same or different ones, to break apart later |

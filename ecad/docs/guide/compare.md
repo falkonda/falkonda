@@ -19,6 +19,21 @@ You changed a lot and want to know what. Or two people worked on the same board,
 - What only looks different, such as a part that moved on its page, is left out. Tick **Also what only looks different** to
   see it, too.
 
+## Compare it with what the factory got
+
+*Comes with the next version.*
+
+Is the board that lies here the one that was ordered?
+
+1. Open it, choose *Check → Compare versions*, then **Compare with something else** and **Another file**.
+2. Choose the zip that went to the factory, or one of its Gerber files. The others beside it come along.
+
+Falkonda makes the files of your board as it is now, and lays both on each other: all copper, the solder mask, the paste, the print and every hole. Each
+place that differs is one line with its size. Green is only on yours, red is only in the files. What is narrower than 0.005 mm counts as the same, as
+programs round.
+
+**When you need it:** somebody wants to order the board again after a year, and nobody knows which file it was.
+
 ## See what the board does differently
 
 *Comes with the next version.*
@@ -89,6 +104,12 @@ ecad diff board.kicad_pcb --git v1.0
 
 # between two files
 ecad diff old.kicad_pcb new.kicad_pcb
+
+# a board and what the factory got
+ecad diff board.kicad_pcb sent.zip
+
+# two sets of Gerber files or ODB++, without any board
+ecad diff old.zip new.zip
 
 # and what the new one does differently
 ecad diff old.kicad_pcb new.kicad_pcb --does

@@ -83,7 +83,7 @@ A mistake that you find here costs nothing. One that you find on the finished bo
 2. Upload the file that ends in `gerber.zip` at a board house.
 3. When the board is there, `Shift F10` tells you where to measure first.
 
-→ [Files for the factory](make.md), [Several boards on one sheet](panels.md)
+→ [Files for the factory](make.md), [Several boards on one sheet](panels.md), [Solder it by hand](solder-by-hand.md)
 
 ## How much you do yourself
 

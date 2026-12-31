@@ -16,6 +16,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Know the whole way first | [From an idea to a finished board](../../ecad/docs/guide/way-of-a-board.md) |
 | Make a schematic | [Draw a circuit](../../ecad/docs/guide/schematics.md) |
 | Use several sheets, blocks and versions | [Bigger schematics](../../ecad/docs/guide/bigger-schematics.md) |
+| Turn 12 V into 3.3 V | [A power supply](../../ecad/docs/guide/power-supply.md) |
 | Find a part, or buy all of them | [Find and buy parts](../../ecad/docs/guide/parts.md) |
 | Make a part that is nowhere | [Make your own parts](../../ecad/docs/guide/own-parts.md) |
 | Bring a design from another program | [Designs from other programs](../../ecad/docs/guide/import.md) |
@@ -32,6 +33,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Protect it, and find what is broken | [What can go wrong](../../ecad/docs/guide/what-can-go-wrong.md) |
 | See what has changed, or join the work of two people | [Compare two versions](../../ecad/docs/guide/compare.md) |
 | Order it | [Files for the factory](../../ecad/docs/guide/make.md) |
+| Put the parts on myself | [Solder it by hand](../../ecad/docs/guide/solder-by-hand.md) |
 | Order many at once | [Several boards on one sheet](../../ecad/docs/guide/panels.md) |
 | Print it, or give it to a workshop | [Drawings, prints and 3D files](../../ecad/docs/guide/drawings.md) |
 | Make it cheaper to build and test | [Better for the factory](../../ecad/docs/guide/better-for-the-factory.md) |

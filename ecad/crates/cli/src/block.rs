@@ -1,7 +1,7 @@
 use crate::Outcome;
 use crate::around::texts;
 use ecad_board::Board;
-use ecad_blocks::ready::{self, Ready, Supply, UsbC};
+use ecad_blocks::ready::{self, Offer, Ready, Supply, UsbC, Wish};
 use ecad_blocks::{Shelf, make, put};
 use ecad_schematic::Design;
 use std::path::Path;
@@ -9,8 +9,9 @@ use std::process::ExitCode;
 
 /// `ecad block SCHEMATIC make NAME PART...`, `again NAME`, `keep NAME [--replace]` or `put NAME`,
 /// `ready usb-c [--power-only]`,
-/// `ready supply --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]`, and
-/// `ecad block list`. `--try` with `ready` only shows what would be added.
+/// `ready supply "12 V battery, 5 V at 3 A, quiet"` or `ready supply --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
+/// [--wish quiet|cool|small|cheap]`, both with `[--chip NAME]`, and
+/// `ecad block list`. `--try` with `ready` only shows what would be added: of a supply all that are offered, side by side.
 pub fn run(words: &[&str]) -> Outcome {
     let shelf = Shelf::usual().ok_or("there is no folder for blocks: HOME is not set")?;
     let (top, words) = match words {
@@ -79,9 +80,17 @@ pub fn run(words: &[&str]) -> Outcome {
             }
         }
         ["ready", ref ask @ ..] => {
-            let block = ready_block(ask)?;
+            let tries = ask.contains(&"--try");
+            let block = match ask.first() {
+                Some(&"supply") => {
+                    let all = supplies(&ask[1..])?;
+                    side_by_side(&all);
+                    all.into_iter().next().ok_or("no supply")?.ready
+                }
+                _ => ready_block(ask)?,
+            };
             println!("{}", block.summary);
-            let notes = match ask.contains(&"--try") {
+            let notes = match tries {
                 true => block.notes.clone(),
                 false => ready::add(&mut design, 0, &block, None)?.1,
             };
@@ -105,42 +114,76 @@ pub fn run(words: &[&str]) -> Outcome {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Works out `usb-c [--power-only]` or `supply --in 7-15 --out 3.3 --current 0.5 [--air 50]`.
+/// Works out `usb-c [--power-only]`.
 fn ready_block(ask: &[&str]) -> Result<Ready, String> {
-    let usage = "ready usb-c [--power-only], or ready supply --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]";
-    let (kind, options) = ask.split_first().ok_or(usage)?;
+    let known = |o: &&str| ["--power-only", "--try"].contains(o);
+    match ask {
+        ["usb-c", options @ ..] if options.iter().all(known) => Ok(ready::usb_c(UsbC { data: !options.contains(&"--power-only") })),
+        _ => Err("ready usb-c [--power-only], or ready supply \"12 V battery, 5 V at 3 A, quiet\" [--chip NAME] [--try]".into()),
+    }
+}
+
+/// The supplies that are offered, the one to take first.
+fn supplies(options: &[&str]) -> Result<Vec<Offer>, String> {
+    let usage = "ready supply \"12 V battery, 5 V at 3 A, quiet\", or ready supply --in LOW[-HIGH] --out VOLTS --current AMPS \
+                 [--air DEGREES] [--wish quiet|cool|small|cheap]; both with [--chip NAME] [--try]";
+    let (mut said, mut chip, mut wish) = (None, None, None);
     let mut numbers = std::collections::HashMap::new();
-    let mut data = true;
     let mut options = options.iter();
-    while let Some(option) = options.next() {
-        match (*kind, *option) {
-            (_, "--try") => {}
-            ("usb-c", "--power-only") => data = false,
-            ("supply", "--in" | "--out" | "--current" | "--air") => {
-                let value = options.next().ok_or(format!("{option} needs a number"))?;
+    while let Some(&option) = options.next() {
+        let mut next = || options.next().copied().ok_or(format!("{option} needs something after it"));
+        match option {
+            "--try" => {}
+            "--chip" => chip = Some(next()?),
+            "--wish" => {
+                wish = Some(match next()? {
+                    "quiet" => Wish::Quiet,
+                    "cool" => Wish::Cool,
+                    "small" => Wish::Small,
+                    "cheap" => Wish::Cheap,
+                    other => return Err(format!("'{other}' is not one of quiet, cool, small and cheap")),
+                });
+            }
+            "--in" | "--out" | "--current" | "--air" => {
+                let value = next()?;
                 let number = |s: &str| {
                     let plain = s.trim_end_matches(['V', 'A', 'C']);
                     plain.parse::<f64>().map_err(|_| format!("'{value}' after {option} is not a number"))
                 };
-                let range = value.split_once('-').filter(|(low, _)| *option == "--in" && !low.is_empty());
+                let range = value.split_once('-').filter(|(low, _)| option == "--in" && !low.is_empty());
                 let both = match range {
                     Some((low, high)) => (number(low)?, number(high)?),
                     None => (number(value)?, number(value)?),
                 };
-                numbers.insert(*option, both);
+                numbers.insert(option, both);
             }
+            words if !words.starts_with("--") && said.is_none() => said = Some(ready::read(words).ok_or(ready::HINT)??),
             _ => return Err(usage.into()),
         }
     }
     let get = |name: &str| numbers.get(name).copied().ok_or(format!("{name} is missing: {usage}"));
-    match *kind {
-        "usb-c" => Ok(ready::usb_c(UsbC { data })),
-        "supply" => ready::supply(Supply {
-            input: get("--in")?,
-            output: get("--out")?.0,
-            current: get("--current")?.0,
-            ambient: numbers.get("--air").map_or(50.0, |n| n.0),
-        }),
-        _ => Err(usage.into()),
+    let (mut ask, said_wish) = match said {
+        Some(said) => said,
+        None => (Supply { input: get("--in")?, output: get("--out")?.0, current: get("--current")?.0, ambient: 50.0 }, Wish::Balanced),
+    };
+    if let Some(air) = numbers.get("--air") {
+        ask.ambient = air.0;
     }
+    match chip {
+        Some(chip) => ready::offer_with(ask, chip).map(|o| vec![o]),
+        None => ready::offers(ask, wish.unwrap_or(said_wish)),
+    }
+}
+
+fn side_by_side(all: &[Offer]) {
+    let line = |name: &str, cells: &[String]| {
+        let cells: Vec<String> = cells.iter().map(|c| format!("{c:<18}")).collect();
+        println!("{name:<20}{}", cells.concat().trim_end());
+    };
+    line("", &all.iter().map(|o| o.chip.to_owned()).collect::<Vec<_>>());
+    line("The one that is", &all.iter().map(|o| o.best.join(", ")).collect::<Vec<_>>());
+    for (name, cells) in ready::table(all) {
+        line(name, &cells);
+    }
+    println!();
 }

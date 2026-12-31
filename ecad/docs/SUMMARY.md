@@ -13,6 +13,7 @@
 - [From an idea to a finished board](guide/way-of-a-board.md)
 - [Draw a circuit](guide/schematics.md)
 - [Bigger schematics](guide/bigger-schematics.md)
+- [A power supply](guide/power-supply.md)
 - [Find and buy parts](guide/parts.md)
 - [Make your own parts](guide/own-parts.md)
 - [Designs from other programs](guide/import.md)
@@ -38,6 +39,7 @@
 # Have it made
 
 - [Files for the factory](guide/make.md)
+- [Solder it by hand](guide/solder-by-hand.md)
 - [Several boards on one sheet](guide/panels.md)
 - [Drawings, prints and 3D files](guide/drawings.md)
 - [Better for the factory](guide/better-for-the-factory.md)

@@ -90,7 +90,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | --- | --- |
 | `ecad new FOLDER/NAME` | a new project: an empty schematic, and an empty board beside it |
 | `ecad info PATH` | what is on a board |
-| `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS or DipTrace, or of a whole folder of them |
+| `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace or CADSTAR, of Gerber files, or of a whole folder of them |
 | `ecad convert FILE` | files of today from those of KiCad 5 and older |
 | `ecad show FILE` | shows it in the window, which goes along with each change |
 | `ecad roundtrip PATH` | reads and writes files, and checks that nothing changes |
@@ -106,6 +106,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad join SCHEMATIC U1 U2` | which pins of two chips belong together, such as I2C or USB; `--add` connects them |
 | `ecad feed SCHEMATIC` | which supplies nothing feeds |
 | `ecad block SCHEMATIC ready usb-c` | adds a finished block, such as a USB-C input or a supply; `make`, `keep` and `put` are for blocks of your own |
+| `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. *Next version* |
 | `ecad number SCHEMATIC` | gives a number to the parts that have none |
 | `ecad tidy SCHEMATIC` | makes the pages easier to read; what is connected stays the same |
 | `ecad trace SCHEMATIC NET PAGE.kicad_sch` | one signal through all sheets, on a page of its own |
@@ -188,9 +189,11 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad repair BOARD` | repairs what tracks and vias can repair |
 | `ecad why BOARD PLACE` | why things are as they are; without a place, what could be better |
 | `ecad advice BOARD` | tips about signals, power and noise |
+| `ecad quality BOARD` | whether the tracks are good for currents and signals, and not only allowed; with a second board both side by side. *Next version* |
 | `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all`. *Next version* |
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, and how warm it gets in the case. *Next version* |
-| `ecad diff BOARD` | what has changed since the last commit or save, or between two files; `--does` also says what the board does differently |
+| `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other. *Next version* |
+| `ecad diff BOARD` | what has changed since the last commit or save, or between two files, also Gerber files; `--does` also says what the board does differently |
 | `ecad merge BEFORE MINE THEIRS` | puts the work of two people into one file; `ecad merge --git` teaches git to do it |
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
 | `ecad remarks PROJECT` | what people say about the design and what is open. *Next version* |
@@ -229,6 +232,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | --- | --- |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
 | `ecad fab BOARD FOLDER` | Gerbers, drill files, positions of the parts and the list to order by |
+| `ecad build BOARD` | a page for the browser for soldering by hand: where each part goes, and what is done. *Next version* |
 | `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory |
 | `ecad drawing BOARD OUT.pdf` | drawings for the board house and for assembly |
 | `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing. *Next version* |

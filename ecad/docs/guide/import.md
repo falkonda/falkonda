@@ -9,7 +9,7 @@ You have boards already, made in another program. Bring them over: parts, tracks
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR
 
 1. Drop a file or a whole folder on the start screen, or press **Bring over a folder**.
 2. Every design in it becomes a project, and its libraries become your own.
@@ -47,6 +47,52 @@ Keep the board and the schematic in one folder: open one of them, and Falkonda f
 footprints along. Add a library by dropping it on the window, or with `ecad parts add discrete.eli`.
 
 3D models are not in these files, only their names. Falkonda draws the parts itself.
+
+### CADSTAR
+
+*Comes with the next version.*
+
+Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
+*CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.
+
+Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. A library is three files:
+the list of parts (`.lib`), its symbols (`.csa`) and its footprints (`.cpa`). Leave them together and drop the list on the
+window, or add it with `ecad parts add parts.lib`.
+
+## Only the factory files are left: Gerber and ODB++
+
+*Comes with the next version.*
+
+The board was made years ago, its design is lost, and only the zip for the factory is there. That is enough for a board that you can open, measure and turn in 3D.
+
+1. Drop the zip or the folder on the start screen. One of the files is enough too, the others beside it come along.
+2. Look at the list of what came in: which file is which layer.
+3. Change it like any other board.
+
+It doesn't matter which program made the files. What comes back depends on what they say:
+
+| | |
+| --- | --- |
+| Always | outline, holes, tracks, vias, copper areas, solder mask, print |
+| Only if the files name them | the names of nets, parts and pins, and values. Newer programs write them, such as KiCad 5 and later, and ODB++ has them |
+| Found out, not told | which copper is one net, and which pads are one part |
+| Never | the schematic, and the rules for distances and widths |
+
+**Before you order a board from it:**
+
+- Look at the order of the inner layers. If it is a guess, the notes say so.
+- Leave the copper areas as they are. Filling them again changes them, as nobody knows with which distances they were made.
+- Files that are cut off or damaged are read as far as they go, and the notes name each.
+
+You still have the design, and only want to know if it is the same board? [Compare the two](compare.md#compare-it-with-what-the-factory-got).
+
+```sh
+# which file is which layer
+ecad info sent.zip
+
+# make a project of it
+ecad import sent.zip my-folder
+```
 
 ## Keys you know
 

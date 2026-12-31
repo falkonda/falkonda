@@ -5,7 +5,7 @@ use ecad_import::Compound;
 pub use ecad_import::{Import, Level, Note, Report};
 use ecad_schematic::Design;
 pub use kind::{Files, Kind, kind};
-pub use library::{Library, PIECES, is_archive, is_library, is_piece, join, join_as_one, read_library, read_piece};
+pub use library::{Library, PIECES, is_archive, is_library, is_piece, join, join_as_one, program_of, read_library, read_piece};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -31,8 +31,12 @@ pub struct Imported {
 pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
     "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt", "dip",
-    "dch",
+    "dch", "cpa", "csa",
+    "gbr", "gtl", "gbl", "drl", "xln", "gbrjob", "tgz", "gz", "tar",
 ];
+
+/// The usual endings of files for a factory, alone or packed. Many programs have others.
+pub const FOR_FACTORY: &[&str] = &["gbr", "ger", "gtl", "gbl", "drl", "xln", "gbrjob", "zip", "tgz", "gz", "tar"];
 
 /// The report, in the folder of the project.
 const NOTES: &str = "import-notes.txt";
@@ -53,7 +57,8 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
         let files = |path: &str| files(path).or_else(|| fs::read(find(there, path)?).ok());
         let pair = ecad_cadence::import_pair(&name, &data, &other, &files)
             .or_else(|| ecad_pads::import_pair(&name, &data, &other))
-            .or_else(|| ecad_diptrace::import_pair(&name, &data, &other));
+            .or_else(|| ecad_diptrace::import_pair(&name, &data, &other))
+            .or_else(|| ecad_cadstar::import_pair(&name, &data, &other));
         if let Some(mut design) = pair {
             let file = partner.file_name().unwrap_or_default().to_string_lossy();
             let text = format!("{file} was brought along, because it has the same parts and nets");
@@ -70,7 +75,11 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_diptrace::import(&name, &data) {
         return Ok(Some(design));
     }
-    if let Some(why) = ecad_pads::trouble(&data).or_else(|| ecad_diptrace::trouble(&data)) {
+    if let Some(design) = ecad_cadstar::import(&name, &data) {
+        return Ok(Some(design));
+    }
+    let trouble = ecad_pads::trouble(&data).or_else(|| ecad_diptrace::trouble(&data));
+    if let Some(why) = trouble.or_else(|| ecad_cadstar::trouble(&data)) {
         return Err(io::Error::other(why));
     }
     if let Some(design) = ecad_eagle::import(&name, &data, &files) {
@@ -83,6 +92,9 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     }
     if let Some(design) = ecad_easyeda::import(&name, &data) {
         return Ok(Some(design));
+    }
+    if let Some(sets) = ecad_gerber::open::open(path)? {
+        return Ok(ecad_gerber::import(&sets));
     }
     if let Some(design) = ecad_altium::import_project(&name, &data, &files) {
         return Ok(Some(design));
@@ -107,7 +119,17 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
 pub fn is_design(path: &Path) -> bool {
     let ending = path.extension().unwrap_or_default().to_ascii_lowercase();
     (ending == "json" || ending == "zip")
-        && fs::read(path).is_ok_and(|data| ecad_easyeda::has_design(&data))
+        && (fs::read(path).is_ok_and(|data| ecad_easyeda::has_design(&data)) || is_for_factory(path))
+}
+
+/// Whether a packed file holds the files of a board for a factory.
+pub fn is_for_factory(path: &Path) -> bool {
+    matches!(ecad_gerber::open::kind(path), Ok(Some(ecad_gerber::open::Kind::Packed)))
+}
+
+/// Whether a file or folder is for a factory: a layer, holes, or all of them packed.
+pub fn goes_to_factory(path: &Path) -> bool {
+    path.is_dir() || matches!(ecad_gerber::open::kind(path), Ok(Some(_)))
 }
 
 /// EasyEDA exports the schematic and the board of a design as `SCH_Name_2023-09-02.json` and

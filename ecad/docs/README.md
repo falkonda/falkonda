@@ -13,6 +13,7 @@ experience.
 | Know the whole way first | [From an idea to a finished board](guide/way-of-a-board.md) |
 | Make a schematic | [Draw a circuit](guide/schematics.md) |
 | Use several sheets, blocks and versions | [Bigger schematics](guide/bigger-schematics.md) |
+| Turn 12 V into 3.3 V | [A power supply](guide/power-supply.md) |
 | Find a part, or buy all of them | [Find and buy parts](guide/parts.md) |
 | Make a part that is nowhere | [Make your own parts](guide/own-parts.md) |
 | Bring a design from another program | [Designs from other programs](guide/import.md) |
@@ -29,6 +30,7 @@ experience.
 | Protect it, and find what is broken | [What can go wrong](guide/what-can-go-wrong.md) |
 | See what has changed, or join the work of two people | [Compare two versions](guide/compare.md) |
 | Order it | [Files for the factory](guide/make.md) |
+| Put the parts on myself | [Solder it by hand](guide/solder-by-hand.md) |
 | Order many at once | [Several boards on one sheet](guide/panels.md) |
 | Print it, or give it to a workshop | [Drawings, prints and 3D files](guide/drawings.md) |
 | Make it cheaper to build and test | [Better for the factory](guide/better-for-the-factory.md) |

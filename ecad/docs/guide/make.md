@@ -89,6 +89,7 @@ has one stack of layers for the whole board.
 | many small boards on one sheet | [Several boards on one sheet](panels.md) |
 | sizes and notes for whoever makes it | [Drawings, prints and 3D files](drawings.md) |
 | boards that stay flat, and that can be tested | [Better for the factory](better-for-the-factory.md) |
+| to put the parts on yourself | [Solder it by hand](solder-by-hand.md) |
 | the parts | [Find and buy parts](parts.md#buy-the-parts) |
 
 ## As a command

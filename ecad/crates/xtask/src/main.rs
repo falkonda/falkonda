@@ -212,7 +212,7 @@ fn icon() -> Result<(), Box<dyn Error>> {
     Err("this needs `--features icon`".into())
 }
 
-/// Draws the icon in the sizes that Windows shows, and puts them into one file.
+/// Draws the icon in the sizes that Windows and a Mac show, and puts them into one file for each.
 #[cfg(feature = "icon")]
 fn icon() -> Result<(), Box<dyn Error>> {
     use resvg::{tiny_skia, usvg};
@@ -240,7 +240,40 @@ fn icon() -> Result<(), Box<dyn Error>> {
     }
     file.extend(pictures.concat());
     std::fs::write(app.join("windows/falkonda.ico"), file)?;
+    std::fs::create_dir_all(app.join("mac"))?;
+    std::fs::write(app.join("mac/falkonda.icns"), mac_icon(&drawing)?)?;
     Ok(())
+}
+
+/// The same for a Mac, where each picture has a name of four letters for its size. Icons there leave more room around them.
+#[cfg(feature = "icon")]
+fn mac_icon(drawing: &resvg::usvg::Tree) -> Result<Vec<u8>, Box<dyn Error>> {
+    use resvg::tiny_skia;
+    const SIZES: [(&[u8; 4], u32); 8] = [
+        (b"ic11", 32),
+        (b"ic12", 64),
+        (b"ic07", 128),
+        (b"ic13", 256),
+        (b"ic08", 256),
+        (b"ic14", 512),
+        (b"ic09", 512),
+        (b"ic10", 1024),
+    ];
+    /// The square is 824 of 1024 wide there, and 232 of 256 in the drawing.
+    const SMALLER: f32 = 824.0 / 1024.0 / (232.0 / 256.0);
+    let mut inside = Vec::new();
+    for (name, size) in SIZES {
+        let mut picture = tiny_skia::Pixmap::new(size, size).ok_or("no room for a picture")?;
+        let scale = size as f32 * SMALLER / drawing.size().width();
+        let edge = size as f32 * (1.0 - SMALLER) / 2.0;
+        let place = tiny_skia::Transform::from_scale(scale, scale).post_translate(edge, edge);
+        resvg::render(drawing, place, &mut picture.as_mut());
+        let picture = picture.encode_png()?;
+        inside.extend(name);
+        inside.extend((picture.len() as u32 + 8).to_be_bytes());
+        inside.extend(picture);
+    }
+    Ok([&b"icns"[..], &(inside.len() as u32 + 8).to_be_bytes(), &inside].concat())
 }
 
 fn run(command: &mut Command) -> Result<(), Box<dyn Error>> {
