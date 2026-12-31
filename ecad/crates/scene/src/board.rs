@@ -3,7 +3,7 @@ use crate::pad::{mask_growth, paste_growth};
 use crate::sink::{Memory, Sink};
 use crate::stroke::{Dashes, Look};
 use crate::{dimension, ending};
-use crate::text::{shown, text_pen};
+use crate::text::{shown, wrapped};
 use crate::{Scene, Source, Surface, TOLERANCE};
 use crate::table::table_lines;
 use ecad_board::*;
@@ -323,8 +323,7 @@ impl Builder<'_> {
         }
         let s = Surface::Layer(t.layer);
         let text = shown(&t.text, self.board, fp, &t.layer.name());
-        let pen = text_pen(t);
-        let text = ecad_text::wrap(&text, b.column.saturating_sub(pen), t.size);
+        let text = wrapped(b, &text);
         if t.knockout {
             sink.knockout_box(s, b, &text);
         } else {

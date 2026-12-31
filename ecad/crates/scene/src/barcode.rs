@@ -1,11 +1,12 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Barcodes with the text under them.
 
-use crate::Surface;
+use crate::words::of_text;
+use crate::{Surface, Word};
 use crate::knockout::{Ring, letters, ring};
 use crate::sink::Sink;
 use ecad_board::Barcode;
-use ecad_geom::{MM, Pt, Rect, pt, round};
+use ecad_geom::{MM, Pt, Rect, Vec2, pt, round};
 
 /// Room between the code and its text.
 const TEXT_GAP: i32 = MM;
@@ -27,6 +28,8 @@ pub struct BarcodeDrawing {
     pub marks: Vec<Vec<Pt>>,
     /// The box that the marks are cut out of, if the code is light on dark.
     pub frame: Option<[Pt; 4]>,
+    /// What the letters say.
+    pub words: Vec<Word>,
 }
 
 impl BarcodeDrawing {
@@ -36,6 +39,7 @@ impl BarcodeDrawing {
         let origin = b.position - pt(b.size.x / 2, b.size.y / 2);
         let edge = |cell: usize, cells: usize, size: i32| round(size as f64 * cell as f64 / cells as f64);
         let mut shapes: Vec<Ring> = Vec::new();
+        let mut words = Vec::new();
         for block in code.blocks() {
             let at = |x, y| origin + pt(edge(x, code.width, b.size.x), edge(y, code.height(), b.size.y));
             let r = Rect { min: at(block.x.0, block.y.0), max: at(block.x.1, block.y.1) };
@@ -54,6 +58,8 @@ impl BarcodeDrawing {
                     (p.x, p.y) = (p.x + by.x as i64, p.y + by.y as i64);
                 }
                 shapes.append(&mut strokes);
+                words = of_text(&b.text, text);
+                words.iter_mut().for_each(|w| w.at = w.at + by.vec());
             }
         }
         // On the back everything is mirrored, then all is turned.
@@ -62,6 +68,13 @@ impl BarcodeDrawing {
             let d = if b.layer.is_back() { pt(-d.x, d.y) } else { d };
             d.rotated(b.angle) + b.position
         };
+        for w in &mut words {
+            // It is level until here. On the back, its last letter comes first when seen from the front.
+            let d = w.at - b.position.vec();
+            let left = if b.layer.is_back() { -d.x - f64::from(w.width) } else { d.x };
+            w.at = Vec2::new(left, d.y).rotated(b.angle) + b.position.vec();
+            w.angle = b.angle;
+        }
         let area = bounds(&shapes);
         let marks = shapes.iter().map(|r| r.iter().map(|p| place(pt(p.x as i32, p.y as i32))).collect());
         let frame = b.knockout.then(|| {
@@ -70,7 +83,7 @@ impl BarcodeDrawing {
             let border = pt(b.margin.x.max(least), b.margin.y.max(least));
             corners(Rect { min: area.min - border, max: area.max + border }).map(place)
         });
-        Some(BarcodeDrawing { marks: marks.collect(), frame })
+        Some(BarcodeDrawing { marks: marks.collect(), frame, words })
     }
 }
 

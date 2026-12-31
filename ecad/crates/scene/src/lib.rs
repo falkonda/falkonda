@@ -18,6 +18,7 @@ mod sink;
 mod stroke;
 mod table;
 mod text;
+mod words;
 
 pub use barcode::BarcodeDrawing;
 pub use board::{build, build_again, build_sizes};
@@ -34,6 +35,7 @@ pub use page::{build_page, page_words};
 pub use sink::{Counts, Memory, build_areas};
 pub use table::table_lines;
 pub use text::{shown, text_angle, text_pen, text_style};
+pub use words::board_words;
 
 use ecad_board::{Layer, NetId};
 use ecad_geom::{Angle, Color, Nm, Pt, Rect, Vec2};
@@ -235,12 +237,25 @@ pub struct Tile {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Word {
     pub text: String,
-    /// The left end of the baseline.
+    /// The left end of the baseline, as one reads it. Text that is mirrored counts as if it were not:
+    /// it covers the same place, and can be found and copied like any other.
     pub at: Vec2,
     pub angle: Angle,
     pub width: Nm,
     /// Of a large letter.
     pub height: Nm,
+}
+
+impl Word {
+    /// Where its first letter begins and which way the letters run, if it is to be read from the front
+    /// or from the back.
+    pub fn seen(&self, from_back: bool) -> (Vec2, Vec2) {
+        let along = Vec2::new(1.0, 0.0).rotated(self.angle);
+        match from_back {
+            false => (self.at, along),
+            true => (self.at + along.scaled(f64::from(self.width)), along.scaled(-1.0)),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
