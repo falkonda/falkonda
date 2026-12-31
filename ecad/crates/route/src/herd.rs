@@ -307,13 +307,14 @@ impl Herd<'_> {
                 }
             }
         } else {
-            chain = old.slice(0, sides);
             for i in 1..=sides {
                 before += i64::from(distance(old.side(i - 1).a, old.side(i - 1).b));
                 if is_kept(before) && !(old.is_arc_side(i - 1) && !old.is_arc_end(i)) {
                     cuts.push(i);
                 }
             }
+            // The places after the last one are of no use, and half an arc has other points.
+            chain = old.slice(0, cuts.last().copied().unwrap_or(0));
         }
         cuts.dedup();
         Stem { chain, cuts, cells: Vec::new() }

@@ -165,14 +165,15 @@ pub(crate) fn drilled_away(site: &Site) -> Vec<Finding<Kind>> {
     })
 }
 
-/// Pieces of zones that no pad is connected to.
+/// Pieces of zones that no pad is connected to. A zone without a net keeps away from everything.
 pub(crate) fn islands(site: &Site) -> Vec<Finding<Kind>> {
-    let pieces = lonely_pieces(site);
+    let bare = (0..).zip(&site.network.pieces).filter(|(_, p)| p.net == NetId::NONE).map(|(i, _)| i);
+    let pieces: Vec<u32> = lonely_pieces(site).into_iter().chain(bare).collect();
     site.each(&pieces, |report, &i| {
         let piece = &site.network.pieces[i as usize];
         let zone = &site.board.zones[piece.zone];
         let is_plain = zone.keepout.is_none() && zone.teardrop.is_none() && !matches!(zone.pour, Pour::Thieving(_));
-        if is_plain && zone.net != NetId::NONE {
+        if is_plain {
             let at = piece.copper.polygons().rings().next().map_or(Pt::default(), |r| r[0]);
             report.add(Kind::IsolatedCopper, None, "", at, Some(piece.layer), &[Item::Zone(None, zone)]);
         }

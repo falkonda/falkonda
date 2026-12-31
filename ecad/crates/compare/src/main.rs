@@ -9,6 +9,9 @@
 //! With `--live MOVES`, compares the check of what moves with that of the whole board, see
 //! `live.rs`.
 //!
+//! With `--fetch` and `--whole`, runs designs of other people through the whole program, see
+//! `whole.rs`. `--touch` looks whether a change of one thing changes only that, see `touch.rs`.
+//!
 //! With `--page-frames`, compares the frames and title blocks around boards.
 //!
 //! Draws every layer of the given boards twice, once with our own code and once with KiCad's
@@ -31,6 +34,8 @@ mod probe;
 mod rules;
 mod spice;
 mod teardrops;
+mod touch;
+mod whole;
 
 use ecad_board::{Board, Layer};
 use ecad_geom::Rect;
@@ -55,6 +60,9 @@ struct Outcome {
 }
 
 fn main() -> ExitCode {
+    if let Some(end) = whole() {
+        return end;
+    }
     let mut save = None;
     let mut newest = u32::MAX;
     let (mut nets, mut saved, mut pages, mut frames) = (false, false, false, false);
@@ -170,6 +178,44 @@ fn main() -> ExitCode {
     let what = if pages { ["schematics", "pages"] } else { ["boards", "layers"] };
     println!("{checked} {}, {layers} {}, {good} the same", what[0], what[1]);
     if good == layers { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// `--fetch` and `--whole`, which have a list instead of boards. See `whole.rs`.
+fn whole() -> Option<ExitCode> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut options = whole::Options { only: Vec::new(), at_once: 2, limit: std::time::Duration::from_secs(300) };
+    let mut paths = Vec::new();
+    let (mut fetch, mut run, mut touched) = (false, false, false);
+    let mut args = args.iter();
+    while let Some(a) = args.next() {
+        let number = |or| args.clone().next().and_then(|n| n.parse().ok()).unwrap_or(or);
+        match a.as_str() {
+            "--fetch" => fetch = true,
+            "--whole" => run = true,
+            "--touch" => touched = true,
+            "--only" => options.only = args.next()?.split(',').map(str::to_owned).collect(),
+            "--at-once" => {
+                options.at_once = number(2).max(1) as usize;
+                args.next();
+            }
+            "--limit" => {
+                options.limit = std::time::Duration::from_secs(number(300));
+                args.next();
+            }
+            _ => paths.push(Path::new(a)),
+        }
+    }
+    let result = match paths[..] {
+        [list, folder] if fetch => whole::fetch(list, folder),
+        [list, folder] if touched => touch::run(list, folder),
+        [list, folder, out] if run => whole::run(list, folder, out, &options),
+        _ if fetch || run || touched => Err("this needs a list and a folder, and --whole one more for what comes out".into()),
+        _ => return None,
+    };
+    Some(result.unwrap_or_else(|e| {
+        eprintln!("error: {e}");
+        ExitCode::FAILURE
+    }))
 }
 
 /// `path` itself, or every board below it.

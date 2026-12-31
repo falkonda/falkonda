@@ -27,6 +27,7 @@ ecad-behaviour.workspace = true
 ecad-antenna.workspace = true
 ecad-vna.workspace = true
 ecad-noise.workspace = true
+ecad-pairs.workspace = true
 ecad-returns.workspace = true
 ecad-solder.workspace = true
 ecad-classes.workspace = true
@@ -41,6 +42,7 @@ ecad-exchange.workspace = true
 ecad-panel.workspace = true
 ecad-product.workspace = true
 ecad-pins.workspace = true
+ecad-enclosure.workspace = true
 ecad-swap.workspace = true
 ecad-probes.workspace = true
 ecad-backdrill.workspace = true
@@ -103,6 +105,10 @@ ecad-wave.workspace = true
 png = "0.18"
 rayon.workspace = true
 serde_json = "1"
+
+[dev-dependencies]
+earcut = "0.4"
+ecad-solid.workspace = true
 
 [lints]
 workspace = true

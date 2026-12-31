@@ -85,7 +85,7 @@ pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
 pub use note::{During, Note, degrees, watts};
-pub use pins::pins;
+pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};
@@ -158,6 +158,8 @@ pub struct Settings {
     pub steps: Vec<(u32, f64)>,
     /// The part of its voltage by which a supply may shake.
     pub allowed: f64,
+    /// The case that the board is in. Without one it lies in the open air.
+    pub case: Option<std::sync::Arc<dyn ecad_heat::Enclose>>,
 }
 
 impl Default for Settings {
@@ -171,6 +173,7 @@ impl Default for Settings {
             wind: 0.0,
             steps: Vec::new(),
             allowed: ALLOWED,
+            case: None,
         }
     }
 }
@@ -197,6 +200,7 @@ pub struct Bench<'a> {
     wind: f64,
     steps: Vec<(u32, f64)>,
     allowed: f64,
+    case: Option<std::sync::Arc<dyn ecad_heat::Enclose>>,
     pub elements: Vec<Element>,
     /// In the order of [`Roles::parts`].
     pub parts: Vec<Stand>,
@@ -332,6 +336,7 @@ impl<'a> Bench<'a> {
             wind: settings.wind,
             steps: settings.steps.clone(),
             allowed: settings.allowed,
+            case: settings.case.clone(),
             elements,
             parts,
             inputs,

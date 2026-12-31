@@ -46,12 +46,13 @@ pub const MODELS: &[Model] = &[
         ..PLAIN
     },
     Model {
-        names: &["PCA9554", "TCA9554", "PCA9534", "TCA9534", "PCA9538", "TCA9538", "PCA9555", "TCA9555", "PCA9535",
+        names: &["PCA9554", "TCA9554", "PCA9534", "TCA9534", "PCA9538", "TCA9538", "TCA9536", "PCA9536", "PCA9555", "TCA9555", "PCA9535",
             "TCA9535", "PCA9539", "TCA9539", "XL9555", "CAT9555", "MAX7311"],
         pins: PINS,
         listens: STRAPS,
         weak: PORTS,
         numbers: &[
+            (8, &[7, 6, 0, 0, 0, 0, 0, 1, 2, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
             (16, &[15, 14, 1, 2, 3, 13, 0, 4, 5, 6, 7, 9, 10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
             (24, &[23, 22, 21, 2, 3, 1, 0, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 0]),
         ],
@@ -163,12 +164,13 @@ impl Expander {
         let first = match kind {
             _ if has(&["8574A", "9554A", "9534A"]) => 0x38,
             _ if has(&["9538"]) => 0x70,
+            _ if has(&["9536"]) => 0x41,
             _ if has(&["9539"]) => 0x74,
             _ => 0x20,
         };
         let mut new = Expander {
             kind,
-            count: if is_wide { 16 } else { 8 },
+            count: if is_wide { 16 } else if has(&["9536"]) { 4 } else { 8 },
             first,
             has_pulls: has(&["9554", "9555"]),
             has_more: has(&["CAL64"]),

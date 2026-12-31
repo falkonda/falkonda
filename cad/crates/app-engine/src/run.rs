@@ -423,8 +423,13 @@ impl<'a> Run<'a> {
             }
             Path { segs: row }
         };
-        let (start, dir) = path_end(&path, false);
-        if there {
+        // a sketch at the far end of a curve goes along it from there
+        let path = if bow.is_some() && !there && off(path_end(&path, false).0) > 1e-4 && off(path_end(&path, true).0) < 1e-4 { curve::backwards(&path).unwrap_or(path) } else { path };
+        let (start, mut dir) = path_end(&path, false);
+        // like the form of a thread it may stand in the plane through the axis
+        let through = if e.axial { curve::upright(&path) } else { None };
+        if let Some((f, _)) = &through { dir = f.z(); }
+        if there && let Some((f, _)) = &through { frame = *f; } else if there {
             let w = curve::Way { path: path.clone(), up: bow.as_ref().map_or(top, |w| w.up), out: bow.as_ref().and_then(|w| w.out) };
             frame = w.square().ok_or_else(|| Fault::new("The way has no direction where it begins"))?;
         }
@@ -438,9 +443,10 @@ impl<'a> Run<'a> {
         if lean > 1e-4 {
             let to = if frame.z().dot(dir) < 0.0 { -dir } else { dir };
             if let Some(t) = frame.z().cross(to).normalized().and_then(|a| Transform::rotation(start, a, frame.z().angle(to))) { frame = Frame::new(t.point(frame.origin()), to, t.direction(frame.x())).unwrap_or(frame); }
-            self.remark(Fault::new(format!("The shape was turned by {:.1}° to stand square to the way", lean.to_degrees())));
+            self.remark(Fault::new(format!("The shape was turned by {:.1}° to stand {}", lean.to_degrees(), if through.is_some() { "in the plane through the axis" } else { "square to the way" })));
         }
         let (end, out) = path_end(&path, true);
+        let out = through.map_or(out, |t| t.1);
         let f = self.eng.own(s.id, 0);
         let (lines, _) = Self::caps(&shapes);
         self.know(f, Knows::Way { from: frame, lines, to: (end.dist(start) > 1e-6).then(|| Frame::from_z(end, out)).flatten() });
@@ -551,7 +557,7 @@ impl<'a> Run<'a> {
                     change.push((*i, hit.and_then(|h| left[h].take()).into_iter().collect::<Vec<_>>()));
                 }
                 let new: Vec<Made> = left.into_iter().flatten().collect();
-                if new.is_empty() && !self.changed(&change)? { self.remark(Fault::new("It adds nothing: the shape lies inside the part")); }
+                if new.is_empty() && !self.changed(&change, 1e-9)? { self.remark(Fault::new("It adds nothing: the shape lies inside the part")); }
                 self.settle(s.id, change, new)
             }
             Blend::Cut | Blend::Common => {
@@ -568,12 +574,12 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// Whether there is more or less of the bodies than before.
-    fn changed(&self, change: &[(usize, Vec<Made>)]) -> Do<bool> {
+    /// Whether there is more or less of the bodies than before, by more than this part of them.
+    fn changed(&self, change: &[(usize, Vec<Made>)], by: f64) -> Do<bool> {
         for (i, out) in change {
             let was = amount(&self.bodies[*i].body)?;
             let is = out.iter().map(|m| amount(&m.body)).sum::<KResult<f64>>()?;
-            if (was - is).abs() > 1e-9 * was { return Ok(true); }
+            if (was - is).abs() > by * was { return Ok(true); }
         }
         Ok(false)
     }
@@ -585,8 +591,11 @@ impl<'a> Run<'a> {
         let left: BTreeSet<u32> = change.iter().flat_map(|c| &c.1).flat_map(|m| faced(&m.body)).collect();
         // a cut through a surface leaves no face behind
         let flat = change.iter().flat_map(|c| &c.1).any(|m| m.body.sheet);
-        let lost: Vec<usize> = tools.iter().enumerate().filter(|(_, t)| !flat && !faced(&t.body).iter().any(|f| left.contains(f))).map(|t| t.0).collect();
-        if lost.len() == tools.len() || !self.changed(change)? { return Err(match s.does { Does::Hole(_) => Fault::new(if tools.len() == 1 { "The hole is beside the part" } else { "The holes are beside the part" }).into(), Does::Letters(_) => Fault::new("The letters lie beside the part").into(), _ => self.beside(s.id, true) }); }
+        let mut lost: Vec<usize> = tools.iter().enumerate().filter(|(_, t)| !flat && !faced(&t.body).iter().any(|f| left.contains(f))).map(|t| t.0).collect();
+        // Where it ends in the plane of a face that is there already, the face stays the old one and no mark is left. Then the size tells.
+        let unmarked = lost.len() == tools.len();
+        if !self.changed(change, if unmarked { 1e-6 } else { 1e-9 })? { return Err(match s.does { Does::Hole(_) => Fault::new(if tools.len() == 1 { "The hole is beside the part" } else { "The holes are beside the part" }).into(), Does::Letters(_) => Fault::new("The letters lie beside the part").into(), _ => self.beside(s.id, true) }); }
+        if unmarked { lost.clear(); }
         let out: Vec<Body> = change.iter().flat_map(|c| &c.1).filter(|m| !m.body.sheet).map(|m| m.body.clone()).collect();
         let skin = || Occt.skin(&out, &tools.iter().map(|t| &t.body).collect::<Vec<_>>());
         if let Does::Letters(_) | Does::Project(_) = s.does {

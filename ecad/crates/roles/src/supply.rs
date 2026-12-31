@@ -4,7 +4,8 @@
 
 use ecad_schematic::{Design, Nets, Node, PinKind, Power};
 use ecad_sexpr::markup::level;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+use std::sync::LazyLock;
 
 /// What a chip may be supplied with, in volts.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -86,6 +87,9 @@ pub fn volts_of_name(name: &str) -> Option<f64> {
     let name = name.to_uppercase();
     let digits = |c: char| c.is_ascii_digit();
     let word = name.split(|c: char| c.is_whitespace() || c == '_').find(|w| w.contains(digits))?;
+    if let Some(own) = by_family(word) {
+        return own;
+    }
     // `7805`, `LM78L05ACZ`, `L7912CV`.
     for (series, sign) in [("78", 1.0), ("79", -1.0)] {
         let Some(at) = word.find(series).filter(|&at| at <= 3) else { continue };
@@ -113,22 +117,22 @@ pub fn volts_of_name(name: &str) -> Option<f64> {
             return Some(volts);
         }
     }
-    // `LM2596S-5` and `LM2576T-12` have whole volts, where `TLV1117-12` means 1.2.
-    if word.starts_with("LM2")
-        && let Some(volts @ ("5" | "8" | "9" | "10" | "12" | "15")) = word.split('-').nth(1)
-    {
-        return volts.parse().ok();
-    }
-    // `XC6206P332` counts like the marking of a resistor.
-    if let Some(code) = word.strip_prefix("XC6206P").and_then(|rest| rest.get(..2)) {
-        return code.parse::<f64>().ok().map(|v| v / 10.0);
-    }
     // `MCP1700-3302E` has tenths of a volt first.
     if word.starts_with("MCP1")
         && let Some(code) = word.split('-').nth(1).and_then(|rest| rest.get(..3))
         && code.chars().all(digits)
     {
         return code[..2].parse::<f64>().ok().map(|v| v / 10.0);
+    }
+    // `SPX3819M5-L-3-3`.
+    let ends: Vec<&str> = word.rsplit('-').take(3).collect();
+    if let [tenths, whole, _] = ends[..]
+        && tenths.len() == 1
+        && let Ok(volts) = format!("{whole}.{tenths}").parse::<f64>()
+        && (0.5..10.0).contains(&volts)
+        && whole.len() == 1
+    {
+        return Some(volts);
     }
     // `LV33`, `C33`, `-33GB`: the last two digits that stand alone behind the number of the type.
     // Only voltages that are usual, as other digits mean anything.
@@ -145,6 +149,53 @@ pub fn volts_of_name(name: &str) -> Option<f64> {
         "50" => Some(5.0),
         _ => None,
     }
+}
+
+static FAMILIES: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    let lines = include_str!("volts.txt").lines().filter(|l| !l.starts_with('#'));
+    lines.filter_map(|l| l.split_once(' ')).collect()
+});
+
+/// What a name tells in the way of its family. `Some(None)`: the family is known, and this one has no
+/// fixed voltage.
+fn by_family(word: &str) -> Option<Option<f64>> {
+    let ends = (3..=word.len()).rev().filter(|&end| word.is_char_boundary(end));
+    let mut is_known = false;
+    for (start, way) in ends.filter_map(|end| FAMILIES.get_key_value(&word[..end])) {
+        if let Some(volts) = way.strip_prefix('=') {
+            return Some(volts.parse().ok());
+        }
+        let rest = &word[start.len()..];
+        // `-3.3` tells it as it is.
+        if rest.contains('.') {
+            return None;
+        }
+        let digits = |text: &str| -> String { text.chars().take_while(char::is_ascii_digit).collect() };
+        let mut runs = rest.split(|c: char| !c.is_ascii_digit()).filter(|run| run.len() > 1);
+        let next = runs.next().unwrap_or_default();
+        let part = |count: usize, unit: f64| next.get(..count)?.parse::<f64>().ok().map(|v| v / unit);
+        let volts = match (*way, next.len()) {
+            ("tenths", 3) if next.ends_with(['0', '5']) => part(3, 100.0),
+            ("tenths", 2 | 4..) | ("code", 2..) => part(2, 10.0),
+            ("whole", _) => match rest.split_once('-').map(|r| digits(r.1)).as_deref() {
+                Some("33") => Some(3.3),
+                Some(whole @ ("3" | "5" | "05" | "6" | "8" | "9" | "10" | "12" | "15" | "18" | "24")) => whole.parse().ok(),
+                _ => return None,
+            },
+            ("last", _) => {
+                let runs = rest.split(|c: char| !c.is_ascii_digit()).filter(|r| r.len() == 2);
+                let last = runs.last().and_then(|r| r.parse::<f64>().ok());
+                last.map(|v| if matches!(v as u32, 5..=15 | 24) { v } else { v / 10.0 })
+            }
+            _ => None,
+        };
+        // `01` stands for one that is set by resistors.
+        if let Some(volts) = volts.filter(|v| *v >= 0.5) {
+            return Some(Some(volts));
+        }
+        is_known = true;
+    }
+    is_known.then_some(None)
 }
 
 /// Starts of names, and the least and most volts at the main supply pins. The narrower range where a family

@@ -287,5 +287,6 @@ impl App {
 
 /// The settings that a person made for the simulation, for a board of another time.
 pub(crate) fn settings(app: &App, old: &Document, new: &Document) -> [Settings; 2] {
-    [app.power.settings(old), app.power.settings(new)]
+    // The case was looked at with one of the boards only.
+    [old, new].map(|b| ecad_bench::Settings { case: None, ..app.power.settings(b) })
 }

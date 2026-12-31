@@ -3,6 +3,7 @@
 use crate::Air;
 use crate::body::{Body, NONE};
 use crate::package::Paths;
+use crate::shell::Numbers;
 use ecad_board::{Footprint, Layer};
 use ecad_copper::memory::{Digest, Key};
 use ecad_copper::solve::{Solver, Web};
@@ -15,6 +16,8 @@ const SETTLED: f64 = 0.3;
 const ROUNDS: usize = 8;
 /// How much warmer than the air a board usually is.
 const USUAL: f64 = 20.0;
+/// The same in a case.
+const IN_CASE: usize = 14;
 /// The part of all power that may be missing.
 const GOOD: f64 = 1e-5;
 /// The same in the first round, and how much better the next ones are.
@@ -48,6 +51,10 @@ pub struct Warmth {
     pub parts: HashMap<u32, f64>,
     /// What goes in, in watts.
     pub watts: f64,
+    /// The case, if the board is in one.
+    pub around: Option<crate::Around>,
+    /// Of all nodes, to begin with the next time.
+    all: Vec<f64>,
     /// Stands for all that it follows from.
     key: Key,
 }
@@ -109,12 +116,17 @@ impl Body<'_> {
                 watts[self.node(place, floor) as usize] += s.watts;
             }
         }
+        if let Some(shell) = &self.shell {
+            // Nearly all of it depends on how warm everything is, so nothing of it is kept.
+            let links = [self.links.as_slice(), &links].concat();
+            return self.solve_in(shell, air, parts, (links, watts, open), before, [settled, good]);
+        }
         let mut key = Digest::new("warmth");
         key.key(self.key).shown(&(air, settled, good, parts.iter().map(|s| s.part).collect::<Vec<_>>()));
         links.iter().for_each(|l| _ = key.word(u64::from(l.0) << 32 | u64::from(l.1)).number(l.2));
         watts.iter().zip(0..).filter(|w| *w.0 != 0.0).for_each(|(w, i)| _ = key.word(i).number(*w));
         open.iter().for_each(|o| _ = key.number(*o));
-        let before = before.filter(|b| b.celsius.len() == count);
+        let before = before.filter(|b| b.celsius.len() == count && b.around.is_none());
         before.iter().for_each(|b| _ = key.key(b.key));
         let key = key.done();
         if let Some(known) = self.memory.get::<Warmth>(key).filter(|_| is_kept) {
@@ -128,7 +140,6 @@ impl Body<'_> {
     }
 
     /// Gives the solver too, if the memory has it.
-
     fn solve_new(
         &self,
         air: Air,
@@ -184,6 +195,8 @@ impl Body<'_> {
             celsius: rise[..count].iter().map(|r| air.celsius + r).collect(),
             floors,
             watts: all,
+            around: None,
+            all: Vec::new(),
             key,
         };
         (warmth, ready)
@@ -217,6 +230,76 @@ impl Body<'_> {
         }
         ground.extend(open);
         ground
+    }
+
+    /// The same inside of a case, where nearly all ways depend on how warm everything is.
+    fn solve_in(
+        &self,
+        shell: &crate::Shell,
+        air: Air,
+        parts: &[Source],
+        (own, mut watts, open): (Vec<(u32, u32, f64)>, Vec<f64>, Vec<f64>),
+        before: Option<&Warmth>,
+        [settled, good]: [f64; 2],
+    ) -> Warmth {
+        let n = Numbers { board: self.len(), parts: parts.len(), lumps: shell.count };
+        let all: f64 = watts.iter().sum();
+        watts.resize(n.air(), 0.0);
+        let mut rise = vec![shell.guess(all); n.all()];
+        if let Some(before) = before.filter(|b| b.all.len() == n.all()) {
+            rise.copy_from_slice(&before.all);
+        }
+        // The air inside touches nearly everything, which a solver for webs of near things can't bear. So it stands
+        // outside of the web, and what it would do is added at the end: everything goes straight with its warmth.
+        let mut with_air = vec![1.0; n.air()];
+        let mut joined = None;
+        let mut last = f64::INFINITY;
+        for round in 0..IN_CASE {
+            let mut new = shell.join(self, air, n, &rise, &open);
+            new.links.extend_from_slice(&own);
+            new.links.extend(shell.pads(parts).map(|(part, lump, g)| ((n.board + part) as u32, (n.board + n.parts) as u32 + lump, g)));
+            let mut links = std::mem::take(&mut new.links);
+            let mut ground = new.ground.clone();
+            let mut loses = ground.pop().unwrap_or(0.0);
+            let mut gives = vec![0.0; n.air()];
+            links.retain(|&(a, b, g)| {
+                let is_air = b as usize == n.air();
+                if is_air {
+                    ground[a as usize] += g;
+                    gives[a as usize] += g;
+                    loses += g;
+                }
+                !is_air
+            });
+            let solver = Solver::new(Web::new(n.air(), &links, ground));
+            // The first rounds are far off anyway.
+            let good = good.max(if last > 20.0 * settled { 2e-3 } else { 1e-4 });
+            let was = rise[n.air()];
+            let alone = rise[..n.air()].iter().zip(&with_air).map(|(r, w)| r - was * w).collect();
+            let (alone, with) = rayon::join(|| solver.solve_until(alone, &watts, good), || solver.solve_until(with_air, &gives, good));
+            with_air = with;
+            let dot = |a: &[f64]| a.iter().zip(&gives).map(|(a, g)| a * g).sum::<f64>();
+            let left = loses - dot(&with_air);
+            let warm = if left > 0.0 { dot(&alone) / left } else { 0.0 };
+            let mut next: Vec<f64> = alone.iter().zip(&with_air).map(|(a, w)| a + warm * w).collect();
+            next.push(warm);
+            last = next.iter().zip(&rise).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            rise = next;
+            joined = Some(new);
+            if last < settled && round > 0 {
+                break;
+            }
+        }
+        let inner = parts.iter().zip(&rise[n.board..]);
+        Warmth {
+            parts: inner.map(|(s, r)| (s.part, air.celsius + r)).collect(),
+            celsius: rise[..n.board].iter().map(|r| air.celsius + r).collect(),
+            floors: self.floors.len(),
+            watts: all,
+            around: joined.map(|j| shell.around(air, n, &rise, &j)),
+            all: rise,
+            key: Key::default(),
+        }
     }
 
     /// Joins the inside of a part to the cells under its pads.

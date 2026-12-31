@@ -84,6 +84,32 @@ pub fn read(name: &str, bytes: &[u8], fineness: Fineness) -> Result<Solid, Error
     if solid.pieces.is_empty() { Err(Error::Empty) } else { Ok(solid) }
 }
 
+/// One body of a file that holds several.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Named {
+    /// What the program that drew it calls the body. Empty if the file doesn't tell.
+    pub name: String,
+    /// The name of the product that it belongs to.
+    pub product: String,
+    pub solid: Solid,
+}
+
+/// Reads the bodies of a STEP file one by one, as those of a case. What could not be read comes as a second list. A
+/// VRML file doesn't tell its bodies apart, so all of it is one.
+pub fn read_apart(name: &str, bytes: &[u8], fineness: Fineness) -> Result<(Vec<Named>, Vec<String>), Error> {
+    let unpacked = unpack::unpack(bytes)?;
+    let own = unpacked.as_deref().unwrap_or(bytes);
+    let end = name.trim_end_matches(".gz").rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    if !matches!(end.as_str(), "step" | "stp" | "stpz") {
+        let solid = read(name, bytes, fineness)?;
+        return Ok((vec![Named { name: String::new(), product: String::new(), solid }], Vec::new()));
+    }
+    let (mut all, warnings) = step::read_apart(own, fineness)?;
+    all.iter_mut().for_each(|b| b.solid.join());
+    all.retain(|b| !b.solid.pieces.is_empty());
+    if all.is_empty() { Err(Error::Empty) } else { Ok((all, warnings)) }
+}
+
 impl Solid {
     pub fn triangle_count(&self) -> usize {
         self.pieces.iter().map(|p| p.triangles.len()).sum()

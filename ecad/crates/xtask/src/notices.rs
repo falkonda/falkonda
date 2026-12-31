@@ -71,7 +71,7 @@ const PIECES: [Piece; 12] = [
         of: &["connect/DELAUNATOR-LICENSE"],
     },
     Piece {
-        name: "Files of the ESP32-C3, C6, H2 and S3, by Espressif",
+        name: "Files of the ESP32, ESP32-C3, C6, H2 and S3, by Espressif",
         texts: &["mcu/data/LICENSE.md", "mcu/data/LICENSE-APACHE"],
         of: &[
             "mcu/data/LICENSE.md",
@@ -88,6 +88,9 @@ const PIECES: [Piece; 12] = [
             "mcu/data/esp32s3.rom.gz",
             "mcu/data/esp32s3.bootloader.gz",
             "mcu/data/esp32s3.registers",
+            "mcu/data/esp32.rom.gz",
+            "mcu/data/esp32.bootloader.gz",
+            "mcu/data/esp32.registers",
         ],
     },
     Piece {

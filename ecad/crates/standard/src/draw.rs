@@ -1,0 +1,82 @@
+//! Writes footprint files.
+
+use ecad_sexpr::{Doc, Style};
+use std::fmt::Write;
+
+pub(crate) type Point = (f64, f64);
+
+/// Between the part and others.
+pub(crate) const ROOM: f64 = 0.25;
+
+/// Six digits are nanometres.
+pub(crate) fn mm(value: f64) -> String {
+    let text = format!("{value:.6}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0".to_owned() } else { text.to_owned() }
+}
+
+pub(crate) struct Page {
+    text: String,
+}
+
+impl Page {
+    /// `top` and `bottom` are where the free room ends, for the texts beside it.
+    pub fn new(name: &str, about: &str, tags: &str, middle: f64, [top, bottom]: [f64; 2]) -> Page {
+        let mut text = format!(
+            "(footprint \"{name}\" (version 20240108) (generator \"ecad\") (generator_version \"8.0\") \
+             (layer \"F.Cu\") (descr \"{about}\") (tags \"{tags}\") \
+             (attr exclude_from_pos_files exclude_from_bom)"
+        );
+        let font = "(effects (font (size 1 1) (thickness 0.15)))";
+        for (what, y, layer) in [
+            ("property \"Reference\" \"REF**\"".to_owned(), top - 0.7, "F.SilkS"),
+            (format!("property \"Value\" \"{name}\""), bottom + 0.7, "F.Fab"),
+            ("fp_text user \"${REFERENCE}\"".to_owned(), (top + bottom) / 2.0, "F.Fab"),
+        ] {
+            let (x, y) = (mm(middle), mm(y));
+            let _ = write!(text, "({what} (at {x} {y} 0) (layer \"{layer}\") {font})");
+        }
+        Page { text }
+    }
+
+    pub fn add(&mut self, text: &str) {
+        self.text.push_str(text);
+    }
+
+    /// A circle, or what a slot is: two half circles with straight lines between them. `more` is how
+    /// far the middles of the two are apart.
+    pub fn round(&mut self, radius: f64, more: f64, layer: &str, width: f64) {
+        let stroke = format!("(stroke (width {}) (type solid))", mm(width));
+        if more == 0.0 {
+            let r = mm(radius);
+            let _ = write!(
+                self.text,
+                "(fp_circle (center 0 0) (end {r} 0) {stroke} (fill none) (layer \"{layer}\"))"
+            );
+            return;
+        }
+        let (r, x) = (radius, more / 2.0);
+        for side in [-1.0, 1.0] {
+            let line = |a: Point, b: Point| {
+                format!("(start {} {}) (end {} {})", mm(a.0), mm(a.1), mm(b.0), mm(b.1))
+            };
+            let (x, y) = (side * x, side * r);
+            let edge = line((-x, -y), (x, -y));
+            let _ = write!(self.text, "(fp_line {edge} {stroke} (layer \"{layer}\"))");
+            let _ = write!(
+                self.text,
+                "(fp_arc (start {0} {1}) (mid {2} 0) (end {0} {3}) {stroke} (layer \"{layer}\"))",
+                mm(x),
+                mm(-y),
+                mm(x + y),
+                mm(y),
+            );
+        }
+    }
+
+    pub fn write(mut self) -> String {
+        self.text.push(')');
+        let doc = Doc::parse(self.text).expect("brackets are in pairs");
+        doc.write(Style::Normal)
+    }
+}

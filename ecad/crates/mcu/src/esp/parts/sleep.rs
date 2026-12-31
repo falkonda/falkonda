@@ -101,6 +101,9 @@ impl Parts {
         if self.model() == Model::S3 {
             out |= self.s3_pins_wake();
         }
+        if self.model() == Model::First {
+            out |= self.older_pins_wake();
+        }
         if self.pins_wake() {
             out |= by::PINS;
         }
@@ -138,6 +141,8 @@ impl Parts {
         }
         if self.model() == Model::S3 {
             self.s3_woke(why & by::FIRST_PINS != 0);
+        } else if self.model() == Model::First {
+            self.older_woke(why & by::FIRST_PINS != 0);
         } else if why & by::FIRST_PINS != 0 {
             let at = base::ALWAYS + 0x40;
             let (conf, levels) = (self.get(at), self.levels() as u32);

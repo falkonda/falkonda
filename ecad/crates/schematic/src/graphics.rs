@@ -132,6 +132,26 @@ const LAST_BOLD_THICKNESS: u32 = 20260825;
 /// Up to this format, lines without a style were dashed.
 const LAST_DASHED: u32 = 20211123;
 
+/// Up to this format, the arcs of symbols were at most half a circle, and KiCad still reads them so.
+const LAST_SHORT_ARCS: u32 = 20230121;
+
+/// An arc of half a circle as one of 179.5 degrees, a longer one as what it leaves of the circle, on the same side.
+fn below_half(arc: Arc) -> Arc {
+    let Some(circle) = arc.circle() else { return arc };
+    let sweep = circle.sweep.abs().to_degrees();
+    if sweep < 179.99 || arc.start == arc.end {
+        return arc;
+    }
+    let new = if sweep < 180.01 { 179.5f64 } else { 360.0 - sweep };
+    let (a, b) = (arc.start.vec(), arc.end.vec());
+    let middle = (a + b).scaled(0.5);
+    let out = arc.mid.vec() - middle;
+    let high = (b - a).length() / 2.0 * (new.to_radians() / 4.0).tan();
+    let along = (b - a).rotated(Angle(90.0)).scaled(1.0 / (b - a).length());
+    let side = along.dot(out).signum();
+    Arc { mid: (middle + along.scaled(high * side)).round(), ..arc }
+}
+
 impl Reader<'_> {
     /// A drawing of a page or, with `lib`, of a symbol, where y points up.
     pub fn drawing(&self, n: NodeId, lib: bool) -> Option<Drawing> {
@@ -214,8 +234,11 @@ impl Reader<'_> {
     fn arc(&self, n: NodeId, lib: bool) -> Option<Geometry> {
         let (start, end) = (self.point_of(n, "start", lib)?, self.point_of(n, "end", lib)?);
         let arc = match self.point_of(n, "mid", lib) {
-            Some(mid) => Arc { start, mid, end },
-            // Early files give the centre instead. The arc is never more than half a circle.
+            Some(mid) => {
+                let arc = Arc { start, mid, end };
+                if lib && (1..=LAST_SHORT_ARCS).contains(&self.version) { below_half(arc) } else { arc }
+            }
+            // Even earlier files give the centre instead. The arc is never more than half a circle.
             None => {
                 let center = self.point_of(self.doc.find(n, "radius")?, "at", lib)?.vec();
                 let (a, b) = (start.vec() - center, end.vec() - center);

@@ -12,6 +12,9 @@ mod carrier;
 mod ciphers;
 mod clocks;
 mod counts;
+pub mod first;
+mod first_ciphers;
+mod older;
 mod flash;
 pub mod front;
 mod guard;
@@ -151,6 +154,7 @@ mod source {
     pub const MORE_BUS: u8 = 83;
     pub const MORE_BRIDGE: u8 = 85;
     pub const OTG: u8 = 86;
+    pub const LONG_TIMERS: u8 = 88;
 }
 
 /// Things that happen by themselves at a moment.
@@ -178,7 +182,8 @@ mod due {
     pub const MORE_SOUND: usize = 26;
     pub const MORE_BRIDGE: usize = 27;
     pub const OTG: usize = 28;
-    pub const COUNT: usize = 29;
+    pub const LONG_TIMERS: usize = 29;
+    pub const COUNT: usize = 31;
 }
 
 /// Why it begins again, as the program can read it.
@@ -216,7 +221,7 @@ pub struct Parts {
     lines: Lines,
     pins: Pins,
     ticks: Ticks,
-    timers: [General; 4],
+    timers: [General; 6],
     guards: [Guard; 2],
     low_guard: Guard,
     serials: [Serial; 3],
@@ -226,6 +231,7 @@ pub struct Parts {
     pub flash: Flash,
     carrier: Carrier,
     ciphers: Ciphers,
+    digests: first_ciphers::Digests,
     light: Light,
     pulses: Pulses,
     wires: [Wires; 2],
@@ -269,8 +275,12 @@ pub struct Parts {
     asked_analog: radio::Asked,
     /// What it has turned on that isn't simulated, bit by bit.
     missing: u32,
+    /// What is burnt into the first ESP32 about its case and its processors.
+    case: u32,
     /// Which one of several chips it is.
     number: u32,
+    /// When the first ESP32 has read what is burnt in.
+    fuses_ready: u64,
     is_strapped: bool,
 }
 
@@ -302,6 +312,7 @@ impl Parts {
             flash: Flash::default(),
             carrier: Carrier::default(),
             ciphers: Ciphers::default(),
+            digests: Default::default(),
             light: Light::default(),
             pulses: Pulses::default(),
             wires: Default::default(),
@@ -334,7 +345,9 @@ impl Parts {
             asked: Default::default(),
             asked_analog: Default::default(),
             missing: 0,
+            case: 0,
             number: 0,
+            fuses_ready: 0,
             is_strapped: false,
         };
         parts.has_lines = parts.model().processors() != Processors::Risc;
@@ -416,6 +429,7 @@ impl Parts {
                 due::TICKS..due::TIMERS => self.tick(k - due::TICKS, now),
                 due::TIMERS..due::GUARDS => self.timer_rings(k - due::TIMERS, now),
                 due::MORE_TIMERS..due::MORE_SERIAL => self.timer_rings(k - due::MORE_TIMERS + 2, now),
+                due::LONG_TIMERS..due::COUNT => self.timer_rings(k - due::LONG_TIMERS + 4, now),
                 due::MORE_SERIAL => self.serial_moves(2, now),
                 due::GUARDS..due::LOW_GUARD => self.guard_bites(k - due::GUARDS, now),
                 due::LOW_GUARD => self.low_guard_bites(now),
@@ -447,7 +461,7 @@ impl Parts {
         let word = if self.otg.is_some() && OTG.contains(&at) {
             self.read_otg(at - OTG.start & !3, self.latest)
         } else {
-            let at = if self.has_lines { s3::as_c3(at) } else { at };
+            let at = self.place(at);
             self.read(at & !3, self.latest, space)?
         } >> (at & 3) * 8;
         Some(match size {
@@ -455,6 +469,16 @@ impl Parts {
             2 => word & 0xFFFF,
             _ => word,
         })
+    }
+
+    /// Where the registers of an address stand here.
+    #[inline]
+    fn place(&self, at: u32) -> u32 {
+        match self.front {
+            Some(f) if f.model == Model::S3 => s3::as_c3(at),
+            Some(f) if f.model == Model::First => first::as_own(at),
+            _ => at,
+        }
     }
 
     pub fn store(
@@ -465,7 +489,7 @@ impl Parts {
         now: u64,
         space: &mut Space,
     ) -> Option<()> {
-        if self.has_lines {
+        if self.has_lines && self.model() == Model::S3 {
             self.see_missing_s3(at, value);
         }
         if self.otg.is_some() && OTG.contains(&at) {
@@ -473,7 +497,7 @@ impl Parts {
             self.write_otg(at - OTG.start & !3, value, self.latest);
             return Some(());
         }
-        let at = if self.has_lines { s3::as_c3(at) } else { at };
+        let at = self.place(at);
         let whole = at & !3;
         let value = if size == 4 {
             value
@@ -734,6 +758,7 @@ impl Parts {
         let stays = |at: u32| {
             had_power && model.is_like_c3() && c3::stays(at)
                 || had_power && model == Model::S3 && s3::stays(at)
+                || had_power && model == Model::First && first::stays(at)
                 || had_power && model == Model::H2 && h2::stays(at)
                 || had_power
                     && (base::POWER..base::POWER + 0x4000).contains(&at)
@@ -749,8 +774,11 @@ impl Parts {
         for (at, value) in resets.iter().filter(|r| !stays(r.0)) {
             self.set(*at, *value);
         }
-        if !had_power {
+        // In the first ESP32 what is burnt in lies among what goes off in sleep.
+        if !had_power || model == Model::First {
             self.burn_fuses();
+        }
+        if !had_power {
             self.analog.clear();
             self.low_begun = (0, now + self.rest.slept);
             self.low_rang = 0;
@@ -780,7 +808,7 @@ impl Parts {
         self.is_strapped = false;
         self.start_serials(now);
         self.start_wires(0, now);
-        if matches!(self.model(), Model::H2 | Model::S3) {
+        if matches!(self.model(), Model::H2 | Model::S3 | Model::First) {
             self.start_wires(1, now);
         }
         self.start_bus(0, now);
@@ -795,6 +823,9 @@ impl Parts {
         if self.model().is_like_c3() {
             self.c3_clocks(now);
         }
+        if self.model() == Model::First {
+            self.first_clocks(now);
+        }
     }
 
     /// The pins that say at the start where the program comes from: 8 and 9, the second one high for the
@@ -804,7 +835,9 @@ impl Parts {
         let is_seen = |p: u32| self.pins.watched >> p & 1 != 0;
         let is_high = |p: u32| !is_seen(p) || levels >> p & 1 != 0;
         self.is_strapped = true;
-        let strap = if self.model() == Model::S3 {
+        let strap = if self.model() == Model::First {
+            self.first_strap()
+        } else if self.model() == Model::S3 {
             // Pin 0 is held high, 45 and 46 low.
             let is_up = |p: u32| is_seen(p) && is_high(p);
             u32::from(is_up(46)) << 2 | u32::from(is_high(0)) << 3 | u32::from(is_up(45)) << 4
@@ -817,7 +850,8 @@ impl Parts {
     }
 
     pub fn is_for_download(&self) -> bool {
-        self.is_strapped && !self.has(base::PINS + 0x38, 3)
+        let bit = if self.model() == Model::First { 4 } else { 3 };
+        self.is_strapped && !self.has(base::PINS + 0x38, bit)
     }
 
     pub fn take_said(&mut self) -> Vec<u8> {

@@ -13,7 +13,6 @@ use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
 use ecad_bench::{Age, Ages, By, Habits, Often, Settings, Until, Wears, rate};
 use ecad_board::Board;
-use ecad_schematic::Design;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
@@ -214,7 +213,7 @@ impl App {
         if is_same || self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() {
             return;
         }
-        let design: Option<Design> = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let Some(board) = self.doc.as_ref().map(|d| d.board.clone()) else { return };
         let (send, running) = channel();
         let wake = self.wake.clone();

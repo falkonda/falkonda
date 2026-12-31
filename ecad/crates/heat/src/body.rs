@@ -92,6 +92,8 @@ pub struct Body<'a> {
     /// How much of the board lies in each numbered cell, in square millimetres, and how long the
     /// edge of the board in it is.
     pub(crate) areas: Vec<(f64, f64)>,
+    /// The case around it.
+    pub(crate) shell: Option<Box<crate::Shell>>,
     pub(crate) memory: Arc<Memory>,
     /// Stands for all links.
     pub(crate) key: Key,
@@ -207,6 +209,26 @@ fn floors(board: &Board, stack: &Stack) -> Vec<Floor> {
 }
 
 impl<'a> Body<'a> {
+    /// The same board in a case.
+    pub fn within(mut self, case: &dyn crate::Enclose) -> Body<'a> {
+        self.shell = Some(Box::new(case.shell(&self)));
+        self
+    }
+
+    /// The case that it is in.
+    pub fn shell(&self) -> Option<&crate::Shell> {
+        self.shell.as_deref()
+    }
+
+    /// The middle of each cell that has a number, and how much of the board lies in it, in square millimetres.
+    pub fn numbered(&self) -> Vec<(Pt, f64)> {
+        let mut out = vec![(Pt::default(), 0.0); self.areas.len()];
+        for (i, &place) in self.places.iter().enumerate().filter(|p| *p.1 != NONE) {
+            out[place as usize] = (self.middle(i % self.across, i / self.across), self.areas[place as usize].0);
+        }
+        out
+    }
+
     /// The box around the board.
     pub fn bounds(&self) -> Rect {
         self.area.bounds()
@@ -264,6 +286,7 @@ impl<'a> Body<'a> {
             floors,
             links: Vec::new(),
             areas: Vec::new(),
+            shell: None,
             area,
             memory,
             key: Key::default(),

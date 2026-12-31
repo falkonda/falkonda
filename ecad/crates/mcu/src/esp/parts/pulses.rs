@@ -2,16 +2,19 @@
 //! controls and coloured lights take them.
 
 use super::super::model::Model;
-use super::{Parts, base, due, source};
+use super::{Parts, base, due, older, source};
 
-/// Words of memory for each way.
-const ROOM: u32 = 48;
 /// The signals of the ways, in both directions.
-const SIGNALS: [u8; 4] = [71, 72, 161, 162];
+const SIGNALS: [u8; 8] = [71, 72, 161, 162, 228, 229, 230, 231];
+/// Something that a chip doesn't tell.
+const UNTOLD: u32 = 99;
 
 /// Where a chip has the registers, and the first bit of each thing that a way tells.
 struct Form {
     ways: usize,
+    /// Words of memory for each way, and how many ways before the first one into the chip have theirs.
+    room: u32,
+    before: u32,
     out: u32,
     into: u32,
     /// How far each way out and into the chip is.
@@ -36,6 +39,8 @@ struct Form {
 
 const TWO: Form = Form {
     ways: 2,
+    room: 48,
+    before: 2,
     out: 0x10,
     into: 0x18,
     seen_out: 0x28,
@@ -58,6 +63,8 @@ const TWO: Form = Form {
 /// The ESP32-S3.
 const FOUR: Form = Form {
     ways: 4,
+    room: 48,
+    before: 4,
     out: 0x20,
     into: 0x30,
     seen_out: 0x50,
@@ -76,6 +83,31 @@ const FOUR: Form = Form {
     heard: 16,
     full: 20,
     heard_part: 24,
+};
+
+/// The first ESP32, each of whose ways goes in one direction or the other.
+const EIGHT: Form = Form {
+    ways: 8,
+    room: 64,
+    before: 0,
+    out: older::PULSE_OUT,
+    into: older::PULSE_INTO,
+    seen_out: 0x180,
+    seen_into: 0x1A0,
+    tells: older::PULSE_TOLD,
+    waves: older::PULSE_WAVES,
+    limits_out: older::PULSE_LIMITS,
+    limits_into: 0x240,
+    memory: 0x800,
+    size_out: 15,
+    size_into: (24, 15),
+    end: 0,
+    wrong: 8,
+    part: 16,
+    rounds: UNTOLD,
+    heard: 24,
+    full: 8,
+    heard_part: UNTOLD,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -101,13 +133,17 @@ struct Into {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pulses {
-    out: [Out; 4],
-    into: [Into; 4],
+    out: [Out; 8],
+    into: [Into; 8],
 }
 
 impl Parts {
     fn pulses_form(&self) -> &'static Form {
-        if self.model() == Model::S3 { &FOUR } else { &TWO }
+        match self.model() {
+            Model::First => &EIGHT,
+            Model::S3 => &FOUR,
+            _ => &TWO,
+        }
     }
 
     fn conf_out(&self, k: usize) -> u32 {
@@ -127,14 +163,17 @@ impl Parts {
         base::PULSES + self.pulses_form().tells
     }
 
-    fn pulses_clock(&self) -> f64 {
+    fn pulses_clock(&self, k: usize) -> f64 {
+        if self.model() == Model::First {
+            return self.older_pulse_clock(k);
+        }
         let s = self.speeds();
         self.clock(0x30, [s.usual, s.usual, s.own, s.quartz], true)
     }
 
     fn happens_to_pulses(&mut self, bit: u32) {
         let at = self.pulses_tell();
-        self.set(at, self.get(at) | 1 << bit);
+        self.set(at, self.get(at) | 1u32.checked_shl(bit).unwrap_or(0));
     }
 
     fn tell_pulses(&mut self) {
@@ -147,9 +186,9 @@ impl Parts {
     fn next_pulse(&mut self, k: usize) {
         let conf = self.get(self.conf_out(k));
         let by = f64::from(if conf >> 8 & 0xFF == 0 { 256 } else { conf >> 8 & 0xFF });
-        let step = self.pulses_clock() * by;
+        let step = self.pulses_clock(k) * by;
         let form = self.pulses_form();
-        let size = (conf >> 16 & form.size_out).max(1) * ROOM;
+        let size = (conf >> 16 & form.size_out).max(1) * form.room;
         for _ in 0..=size * 2 {
             let o = self.pulses.out[k];
             if o.half >= size * 2 {
@@ -161,7 +200,7 @@ impl Parts {
                 self.pulses.out[k].half = 0;
                 continue;
             }
-            let word = self.get(base::PULSES + form.memory + (k as u32 * ROOM + o.half / 2) * 4);
+            let word = self.get(base::PULSES + form.memory + (k as u32 * form.room + o.half / 2) * 4);
             let part = if o.half & 1 == 0 { word & 0xFFFF } else { word >> 16 };
             let length = part & 0x7FFF;
             if length == 0 {
@@ -210,7 +249,7 @@ impl Parts {
     fn wave_part(&self, k: usize, is_high: bool) -> f64 {
         let duty = self.get(base::PULSES + self.pulses_form().waves + k as u32 * 4);
         let cycles = if is_high { duty >> 16 } else { duty & 0xFFFF };
-        f64::from(cycles + 1) * self.pulses_clock()
+        f64::from(cycles + 1) * self.pulses_clock(k)
     }
 
     fn pulses_end(&mut self, k: usize) {
@@ -270,7 +309,7 @@ impl Parts {
             0 => 256,
             by => by,
         };
-        self.pulses_clock() * f64::from(by)
+        self.pulses_clock(k) * f64::from(by)
     }
 
     fn quiet_from(&self, k: usize) -> Option<f64> {
@@ -290,7 +329,7 @@ impl Parts {
     fn keep_pulse(&mut self, k: usize, length: u32) {
         let conf = self.get(self.conf_into(k));
         let form = self.pulses_form();
-        let size = (conf >> form.size_into.0 & form.size_into.1).max(1) * ROOM;
+        let size = (conf >> form.size_into.0 & form.size_into.1).max(1) * form.room;
         let mut i = self.pulses.into[k];
         if i.half >= size * 2 {
             if !self.has(self.conf_into(k) + 4, 13) {
@@ -298,7 +337,7 @@ impl Parts {
             }
             i.half = 0;
         }
-        let at = base::PULSES + form.memory + ((k as u32 + form.ways as u32) * ROOM + i.half / 2) * 4;
+        let at = base::PULSES + form.memory + ((k as u32 + form.before) * form.room + i.half / 2) * 4;
         let part = length.min(0x7FFF) | u32::from(i.level) << 15;
         let old = self.get(at);
         let new = if i.half & 1 == 0 { part } else { old & 0xFFFF | part << 16 };
@@ -328,6 +367,13 @@ impl Parts {
         self.plan_pulses(now);
     }
 
+    /// How far a way has come in the memory, out of the chip and into it.
+    pub(super) fn pulse_places(&self, k: usize) -> (u32, u32) {
+        let form = self.pulses_form();
+        let (out, into) = (&self.pulses.out[k], &self.pulses.into[k]);
+        (k as u32 * form.room + out.half / 2, (k as u32 + form.before) * form.room + into.half.div_ceil(2))
+    }
+
     pub(super) fn read_pulses(&self, k: u32) -> u32 {
         let form = self.pulses_form();
         let at = base::PULSES + k;
@@ -335,9 +381,9 @@ impl Parts {
         let way = |from: u32| (from..from + ways * 4).contains(&k).then(|| (k - from) / 4);
         if let Some(way) = way(form.seen_out) {
             let o = &self.pulses.out[way as usize];
-            way * ROOM + o.half / 2 | u32::from(o.runs) << if ways == 2 { 9 } else { 22 }
+            way * form.room + o.half / 2 | u32::from(o.runs) << if ways == 2 { 9 } else { 22 }
         } else if let Some(way) = way(form.seen_into) {
-            (way + ways) * ROOM + self.pulses.into[way as usize].half.div_ceil(2)
+            (way + form.before) * form.room + self.pulses.into[way as usize].half.div_ceil(2)
         } else if k == form.tells + 4 {
             self.get(at - 4) & self.get(at + 4)
         } else {

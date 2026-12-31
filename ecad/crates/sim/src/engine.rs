@@ -343,11 +343,13 @@ impl Engine {
         let most = self.sim.options.iterations[1].max(1);
         self.anchored = self.sim.x.clone();
         self.anchor = 1.0;
+        let mut kept = None;
         let mut found = Err(Failure::NotSettled(String::new()));
         for _ in 0..STEPS {
             let before = self.rounds;
             if self.iterate(most).is_ok() {
                 self.anchored.clone_from(&self.sim.x);
+                kept = Some(self.sim.states[0].clone());
                 self.sim.phase = Phase::Float;
                 if self.anchor <= self.sim.options.gmin {
                     let last = std::mem::take(&mut self.anchor);
@@ -361,7 +363,12 @@ impl Engine {
                 self.anchor /= if is_easy { 4.0 } else { 1.5 };
             } else {
                 self.sim.x.clone_from(&self.anchored);
+                // From where it last settled, with what its devices remembered there.
                 self.sim.phase = Phase::Junction;
+                if let Some(kept) = &kept {
+                    self.sim.states[0].clone_from(kept);
+                    self.sim.phase = Phase::Float;
+                }
                 self.anchor *= 8.0;
                 if self.anchor > HARDEST {
                     break;

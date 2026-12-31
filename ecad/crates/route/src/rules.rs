@@ -49,6 +49,8 @@ pub struct BoardRules<'a> {
     needs_place: bool,
     has_physical: bool,
     answers: RefCell<FastMap<[Key; 2], Nm>>,
+    /// Diameter and drill of the vias of a net.
+    vias: RefCell<FastMap<Net, Option<(Nm, Nm)>>>,
     pairs: FastMap<Net, [Net; 2]>,
     zones: OnceCell<Vec<ZoneArea>>,
     /// The copper that areas are filled with.
@@ -176,6 +178,17 @@ impl Subject<'_> {
 }
 
 impl<'a> BoardRules<'a> {
+    /// The diameter and drill that the rules want for vias of a net.
+    fn ruled_via(&self, net: Net) -> Option<(Nm, Nm)> {
+        let setup = &self.checker.rules.settings.setup;
+        let mut via = Via::new(self.checker.board.doc.root());
+        via.net = NetId(net.code()?);
+        let ruled = |kind| best(self.checker.eval(kind, Item::Via(&via), None, Some(Layer::F_CU)));
+        let diameter = ruled(Kind::ViaDiameter).unwrap_or(0).max(setup.via_diameter);
+        let drill = ruled(Kind::HoleSize).unwrap_or(0).max(setup.hole_size);
+        (drill > 0 && diameter > drill).then_some((diameter, drill))
+    }
+
     pub fn new(checker: Checker<'a>, places: Arc<[Place]>, layers: CopperLayers) -> BoardRules<'a> {
         let rules = checker.rules;
         BoardRules {
@@ -188,6 +201,7 @@ impl<'a> BoardRules<'a> {
             places,
             layers,
             answers: RefCell::default(),
+            vias: RefCell::default(),
             zones: OnceCell::new(),
             pours: OnceCell::new(),
         }
@@ -423,13 +437,12 @@ impl Rules for BoardRules<'_> {
     }
 
     fn via_size(&self, net: Net) -> Option<(Nm, Nm)> {
-        let setup = &self.checker.rules.settings.setup;
-        let mut via = Via::new(self.checker.board.doc.root());
-        via.net = NetId(net.code()?);
-        let ruled = |kind| best(self.checker.eval(kind, Item::Via(&via), None, Some(Layer::F_CU)));
-        let diameter = ruled(Kind::ViaDiameter).unwrap_or(0).max(setup.via_diameter);
-        let drill = ruled(Kind::HoleSize).unwrap_or(0).max(setup.hole_size);
-        (drill > 0 && diameter > drill).then_some((diameter, drill))
+        let known = self.vias.borrow().get(&net).copied();
+        known.unwrap_or_else(|| {
+            let size = self.ruled_via(net);
+            self.vias.borrow_mut().insert(net, size);
+            size
+        })
     }
 
     fn has_physical(&self) -> bool {

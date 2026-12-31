@@ -195,7 +195,7 @@ fn ring_of_strips(thick: f64, permittivity: f64) -> f64 {
 fn thin_boards_slow_waves_down() {
     use ecad_signal::field::{LIGHT, Section, Sheet, Strip};
     let thick = 0.1;
-    let sheet = |permittivity, height| Sheet { permittivity, loss: 0.0, height };
+    let sheet = |permittivity, height| Sheet::new(permittivity, 0.0, height);
     let strip = |left| Strip { left, right: left + 1.0, is_ground: false };
     let cut = Section {
         below: vec![sheet(1.0, 60.0), sheet(4.3, thick)],
