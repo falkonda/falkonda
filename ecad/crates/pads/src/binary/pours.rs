@@ -39,7 +39,7 @@ impl Reader<'_> {
                 kind,
                 pieces: self.pour_pieces(r, origin),
                 owner: parent.map_or_else(|| Some(name(r)), |p| Some(name(p))),
-                net: net.map(|n| n.text(32, 48)),
+                net: net.map(super::net_name),
                 grid: 0.0,
                 priority: 0,
                 flags: u32::from(u16::from_le_bytes([r.byte(68), r.byte(69)])),
@@ -79,7 +79,7 @@ impl Reader<'_> {
                 // Its place among corners and arcs together.
                 let at = a.index(2).unwrap_or_default().checked_sub(before + 1);
                 if let Some(c) = at.and_then(|i| points.get_mut(i)) {
-                    let sweep = f64::from(a.int(3) >> 16) / 10.0;
+                    let sweep = super::sweep(a.int(3));
                     c.arc = Some(Arc { center: origin + super::offset(a, 0), sweep });
                 }
             }

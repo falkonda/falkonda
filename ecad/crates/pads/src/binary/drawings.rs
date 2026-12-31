@@ -5,8 +5,8 @@ use super::{Reader, angle, length, offset};
 use crate::design::*;
 use ecad_geom::Vec2;
 
-/// Sweeps of arcs are in these parts of a degree.
-const SWEEP: f64 = 655_360.0;
+/// The word of a drawing with its first text.
+const TEXTS_OF: usize = 18;
 
 /// Whom a word points to: which list, and the place in it.
 pub fn target(word: i32) -> (usize, usize) {
@@ -18,13 +18,10 @@ impl Reader<'_> {
     pub fn drawings(&mut self) {
         let all = self.file.all(list::DRAWINGS);
         let count = all.len();
-        let mut free = vec![false; self.file.count(list::TEXTS)];
-        free.fill(true);
+        let mut free = vec![true; self.file.count(list::TEXTS)];
         for r in all {
-            for i in 0..r.index(22).unwrap_or_default().min(free.len()) {
-                if let Some(f) = r.index(21).and_then(|a| free.get_mut(a.saturating_add(i))) {
-                    *f = false;
-                }
+            for i in self.chain(r.int(TEXTS_OF)) {
+                free[i] = false;
             }
         }
         for i in 0..count {
@@ -47,11 +44,7 @@ impl Reader<'_> {
                 name: r.text(0, 40),
                 kind,
                 pieces: self.pieces(r, origin),
-                texts: self
-                    .file
-                    .some(list::TEXTS, r.index(21), r.index(22))
-                    .map(|t| self.text(t, origin))
-                    .collect(),
+                texts: self.texts_of(r, origin),
                 net: None,
                 reuse: None,
             };
@@ -70,6 +63,7 @@ impl Reader<'_> {
     /// The pieces of a drawing.
     pub fn pieces(&mut self, r: Record, origin: Vec2) -> Vec<Piece> {
         let mut corner = r.index(20).unwrap_or(usize::MAX);
+        let arcs = r.index(21).unwrap_or_default();
         let mut out: Vec<Piece> = Vec::new();
         for p in self.file.some(list::PIECES, r.index(19), r.index(23)) {
             let count = p.index(1).unwrap_or_default();
@@ -98,7 +92,7 @@ impl Reader<'_> {
                 }
             };
             let corners: Vec<Corner> =
-                self.file.some(list::CORNERS, Some(corner), Some(count)).map(|c| self.corner(c, origin)).collect();
+                self.file.some(list::CORNERS, Some(corner), Some(count)).map(|c| self.corner(c, arcs, origin)).collect();
             corner = corner.saturating_add(count);
             let shape = shape(corners, circle, closed);
             let width = length(p.int(0));
@@ -120,15 +114,38 @@ impl Reader<'_> {
         out
     }
 
-    fn corner(&self, c: Record, origin: Vec2) -> Corner {
-        let arc = self.file.of(list::ARCS, c, 2).map(|a| {
+    fn corner(&self, c: Record, arcs: usize, origin: Vec2) -> Corner {
+        // Each drawing counts its own arcs.
+        let arc = c.index(2).and_then(|i| self.file.get(list::ARCS, arcs.saturating_add(i)));
+        let arc = arc.map(|a| {
             let middle = |i: usize| f64::midpoint(length(a.int(i)), length(a.int(i + 2)));
             Arc {
                 center: origin + Vec2::new(middle(0), middle(1)),
-                sweep: f64::from(a.int(4)) / SWEEP,
+                sweep: super::sweep(a.int(4)),
             }
         });
         Corner { at: origin + offset(c, 0), arc: arc.filter(|a| a.sweep != 0.0) }
+    }
+
+    /// The texts that hang on one another from this one on.
+    fn chain(&self, first: i32) -> Vec<usize> {
+        let mut out = Vec::new();
+        let mut next = usize::try_from(first).ok();
+        while let Some((i, r)) = next.and_then(|i| Some((i, self.file.get(list::TEXTS, i)?))) {
+            if out.len() >= self.file.count(list::TEXTS) {
+                break;
+            }
+            out.push(i);
+            let (list, at) = target(r.int(12));
+            next = Some(at).filter(|_| list == list::TEXTS);
+        }
+        out
+    }
+
+    /// The texts of a drawing.
+    pub fn texts_of(&self, drawing: Record, origin: Vec2) -> Vec<Text> {
+        let all = self.chain(drawing.int(TEXTS_OF)).into_iter();
+        all.filter_map(|i| self.file.get(list::TEXTS, i)).map(|t| self.text(t, origin)).collect()
     }
 
     /// Without the text for a label, which says only how it looks.
@@ -163,11 +180,7 @@ impl Reader<'_> {
     /// The labels of a part or a footprint. Each one says which is the next.
     pub fn labels(&self, first: i32) -> Vec<Label> {
         let mut out = Vec::new();
-        let mut next = usize::try_from(first).ok();
-        while let Some(r) = next.and_then(|i| self.file.get(list::TEXTS, i)) {
-            if out.len() > self.file.count(list::TEXTS) {
-                break;
-            }
+        for r in self.chain(first).into_iter().filter_map(|i| self.file.get(list::TEXTS, i)) {
             let mut look = self.text(r, Vec2::default());
             let about = r.byte(62);
             let show = match about >> 4 {
@@ -184,8 +197,6 @@ impl Reader<'_> {
                 other => format!("{other} {}", look.text),
             };
             out.push(Label { look, show, upright: about & 8 != 0 });
-            let (list, at) = target(r.int(12));
-            next = Some(at).filter(|_| list == list::TEXTS);
         }
         out
     }

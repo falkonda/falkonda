@@ -156,10 +156,12 @@ impl Reader {
     fn clusters(&mut self) {
         while let Some(line) = self.lines.next() {
             let words: Vec<&str> = line.split_whitespace().collect();
+            // Parts name them by their place in this list.
             if let [name, _, _, _, id, ..] = words.as_slice()
-                && let Some(id) = number(id)
+                && number(id).is_some()
             {
-                self.design.clusters.push(((*name).to_owned(), id as i64));
+                let place = self.design.clusters.len() as i64 + 1;
+                self.design.clusters.push(((*name).to_owned(), place));
             }
         }
     }

@@ -31,6 +31,9 @@ impl Reader<'_> {
         let decal = self.file.of(list::DECALS, r, 19)?;
         let pin = decal.index(17)?.checked_add(number.checked_sub(1)?)?;
         let own = self.file.get(list::PINS, pin).map(|p| p.text(20, 16)).unwrap_or_default();
+        let of_type = self.file.of(list::TYPES, r, 18);
+        let of_type = of_type.and_then(|t| self.pin_names(t).nth(number - 1));
+        let own = of_type.filter(|n| !n.is_empty()).unwrap_or(own);
         let name = if own.is_empty() { number.to_string() } else { own };
         Some((r.text(0, 16), name))
     }
@@ -38,7 +41,7 @@ impl Reader<'_> {
     pub fn nets(&mut self) {
         let all = self.file.all(list::NETS);
         for r in all {
-            let mut net = Net { name: r.text(32, 48), ..Net::default() };
+            let mut net = Net { name: super::net_name(r), ..Net::default() };
             let mut seen = BTreeSet::new();
             let mut next = r.index(7);
             let most = self.file.count(list::LINKS);

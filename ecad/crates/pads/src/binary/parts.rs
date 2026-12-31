@@ -5,10 +5,13 @@ use super::{Reader, angle, length, offset};
 use crate::design::*;
 use ecad_geom::Vec2;
 
-/// Footprints that are vias say so here.
-const IS_VIA: usize = 23;
-/// How many footprints a part type can have.
+/// The word of a footprint that says if it is a via, in its lowest bit.
+const KIND: usize = 23;
+/// The footprints of a part type. Each one is there twice.
 const DECALS: std::ops::Range<usize> = 14..45;
+
+/// In the marks of a hole that is longer than wide.
+const SLOT: i32 = 8;
 
 impl Reader<'_> {
     /// The pads on each layer, and the hole.
@@ -21,6 +24,14 @@ impl Reader<'_> {
             plated: r.int(9 - old) & 2 == 0,
             ..Stack::default()
         };
+        let mark = 8 - old;
+        if r.int(mark) & SLOT != 0 {
+            out.slot = Some(Slot {
+                length: length(r.int(mark + 3)),
+                angle: angle(r.int(mark + 4)),
+                offset: length(r.int(mark + 5)),
+            });
+        }
         let packed = r.int(7 - old).to_le_bytes();
         let turn = |r: Record, old: usize| angle(r.int(5 - old));
         let first = self.copper(r, packed, old, turn(r, old));
@@ -36,7 +47,7 @@ impl Reader<'_> {
 
     fn copper(&mut self, r: Record, packed: [u8; 4], old: usize, turned: f64) -> Copper {
         let corner = if old == 0 { length(r.int(4)) } else { 0.0 };
-        let form = self.form(packed[1], length(r.int(2)), length(r.int(3)), corner, turned);
+        let form = self.form(packed[1], [r.int(2), r.int(3)], corner, turned);
         Copper { layer: i32::from(packed[0] as i8), size: length(r.int(0)), form }
     }
 
@@ -45,19 +56,27 @@ impl Reader<'_> {
         let corner = if old == 0 { length(r.int(3)) } else { 0.0 };
         let form = self.form(
             packed[1],
-            length(r.int(1)),
-            length(r.int(2)),
+            [r.int(1), r.int(2)],
             corner,
             angle(r.int(4 - old)),
         );
         Copper { layer: i32::from(packed[0] as i8), size: length(r.int(0)), form }
     }
 
-    fn form(&mut self, code: u8, long: f64, offset: f64, corner: f64, angle: f64) -> Form {
+    fn form(&mut self, code: u8, [long, second]: [i32; 2], corner: f64, angle: f64) -> Form {
+        let (long, offset) = (length(long), length(second));
         match code {
-            1 => Form::Finger { round: false, angle, length: long, offset, corner },
+            0 | 1 => Form::Finger { round: code == 0, angle, length: long, offset, corner },
             2 => Form::Round,
             3 => Form::Square { corner },
+            6 | 7 => Form::Thermal {
+                round: code == 6,
+                angle,
+                outer: long,
+                spoke: length(second & 0x00ff_ffff),
+                spokes: (second >> 24) as u32 & 0xff,
+            },
+            8 => Form::Anti { round: true },
             other => {
                 self.skip(&format!("pads of the shape {other}"));
                 Form::Odd
@@ -73,7 +92,7 @@ impl Reader<'_> {
     }
 
     pub fn vias(&mut self) {
-        for r in self.file.all(list::DECALS).filter(|r| r.int(IS_VIA) == 1) {
+        for r in self.file.all(list::DECALS).filter(is_via) {
             let Some((_, stack)) = self.stacks(r).into_iter().next() else { continue };
             let via = ViaType { name: r.text(0, 40), stack, from: 0, to: 0 };
             self.design.vias.push(via);
@@ -81,12 +100,11 @@ impl Reader<'_> {
     }
 
     pub fn decals(&mut self) {
-        for r in self.file.all(list::DECALS).filter(|r| r.int(IS_VIA) != 1) {
+        for r in self.file.all(list::DECALS).filter(|r| !is_via(r)) {
             let mut out = Decal { name: r.text(0, 40), ..Decal::default() };
             if let Some(drawing) = self.file.of(list::DRAWINGS, r, 19) {
                 out.pieces = self.pieces(drawing, Vec2::default());
-                let texts = self.file.some(list::TEXTS, drawing.index(21), drawing.index(22));
-                out.texts = texts.map(|t| self.text(t, Vec2::default())).collect();
+                out.texts = self.texts_of(drawing, Vec2::default());
             }
             out.labels = self.labels(r.int(20));
             for p in self.file.some(list::PINS, r.index(17), r.index(18)) {
@@ -106,12 +124,11 @@ impl Reader<'_> {
     pub fn types(&mut self) {
         for r in self.file.all(list::TYPES) {
             let mut out = PartType { name: r.text(0, 40), ..PartType::default() };
-            for i in DECALS.map_while(|i| r.index(i)) {
-                if let Some(name) = self.decal_name(i).filter(|n| !out.decals.contains(n)) {
-                    out.decals.push(name);
-                }
+            for i in DECALS.step_by(2).map_while(|i| r.index(i)) {
+                out.decals.extend(self.decal_name(i));
             }
             out.family = r.text(4 * 49 + 1, 3);
+            out.names = self.pin_names(r).collect();
             let mut pin = r.index(46).unwrap_or(usize::MAX);
             for g in self.file.some(list::GATES, r.index(45), r.index(50)) {
                 let count = usize::from(u16::from_le_bytes([g.byte(0), g.byte(1)]));
@@ -120,6 +137,18 @@ impl Reader<'_> {
                 pin = pin.saturating_add(count);
             }
             self.design.types.insert(out.name.clone(), out);
+        }
+    }
+
+    /// What a part type calls its pins, if it has names for them.
+    pub fn pin_names(&self, kind: Record) -> impl Iterator<Item = String> + '_ {
+        self.file.some(list::PIN_NAMES, kind.index(48), kind.index(11)).map(|n| n.text(0, 16))
+    }
+
+    /// Groups of parts, numbered from one.
+    pub fn clusters(&mut self) {
+        for (i, r) in self.file.all(list::CLUSTERS).enumerate() {
+            self.design.clusters.push((r.text(4, 16), i as i64 + 1));
         }
     }
 
@@ -139,13 +168,17 @@ impl Reader<'_> {
                 angle: angle(r.int(6)),
                 fixed: r.int(21) & 1 != 0,
                 back: r.int(7) & 1 != 0,
-                cluster: r.index(23).map(|c| c as i64),
+                cluster: r.index(16).filter(|c| *c > 0).map(|c| c as i64),
                 labels: self.labels(r.int(13)),
                 reuse: None,
             };
             self.design.parts.push(part);
         }
     }
+}
+
+fn is_via(r: &Record) -> bool {
+    r.int(KIND) & 1 != 0
 }
 
 fn gate_pin(r: Record) -> GatePin {

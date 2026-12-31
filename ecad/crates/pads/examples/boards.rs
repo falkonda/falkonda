@@ -46,7 +46,9 @@ fn main() {
 type Things = BTreeMap<&'static str, BTreeMap<String, usize>>;
 
 fn um(v: f64) -> String {
-    format!("{:.1}", (v / 100.0).round() / 10.0 + 0.0)
+    // Texts in mil are rounded: `COARSE=1` compares those.
+    let step = if std::env::var("COARSE").is_ok() { 2000.0 } else { 100.0 };
+    format!("{:.1}", (v / step).round() * step / 1000.0 + 0.0)
 }
 
 fn at(v: ecad_geom::Vec2) -> String {

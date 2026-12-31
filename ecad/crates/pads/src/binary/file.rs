@@ -33,6 +33,9 @@ pub mod list {
     pub const TYPES: usize = 17;
     pub const GATES: usize = 18;
     pub const GATE_PINS: usize = 19;
+    /// The names of pins that are nets of a supply in every part of a type.
+    pub const SIGNAL_PINS: usize = 20;
+    pub const PIN_NAMES: usize = 21;
     pub const PARTS: usize = 22;
     pub const NETS: usize = 23;
     pub const LINKS: usize = 24;
@@ -53,6 +56,7 @@ pub mod list {
     pub const TRACK_POINTS: usize = 64;
     pub const RULES: usize = 67;
     pub const CLUSTERS: usize = 68;
+    pub const LAYERS: usize = 69;
 }
 
 /// One record. What lies behind its end is nought.
@@ -70,7 +74,8 @@ impl Record<'_> {
     }
 
     pub fn float(self, i: usize) -> f64 {
-        f64::from(f32::from_bits(self.int(i) as u32))
+        // The shortest number that means the same: 3.3 and not 3.299999952.
+        f32::from_bits(self.int(i) as u32).to_string().parse().unwrap_or_default()
     }
 
     /// As a place in a list, if it is one.

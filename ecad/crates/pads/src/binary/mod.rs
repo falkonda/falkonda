@@ -7,6 +7,7 @@
 
 mod drawings;
 mod file;
+mod layers;
 mod parts;
 mod pours;
 mod tracks;
@@ -54,6 +55,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
         tags: 0,
     };
     r.settings(setup);
+    r.layers();
     r.drawings();
     r.vias();
     r.decals();
@@ -64,6 +66,9 @@ pub fn read(data: &[u8]) -> Option<Design> {
     r.pours();
     let nodes = r.nodes(None, 0);
     Tree { design: &mut r.design, unit: BASIC }.read(&nodes);
+    r.clusters();
+    // There is always one net for what has none.
+    r.design.nets.retain(|n| !n.pins.is_empty() || !n.routes.is_empty());
     Some(r.design)
 }
 
@@ -82,6 +87,15 @@ fn length(n: i32) -> f64 {
 
 fn angle(n: i32) -> f64 {
     f64::from(n) / DEGREE
+}
+
+/// How far an arc goes. The lower half of the word says where it begins.
+fn sweep(word: i32) -> f64 {
+    f64::from(word >> 16) / 10.0
+}
+
+fn net_name(r: Record) -> String {
+    r.text(32, 48)
 }
 
 fn offset(r: Record, i: usize) -> Vec2 {
@@ -103,7 +117,12 @@ impl Reader<'_> {
         )
     }
 
-    fn settings(&mut self, _setup: Record) {}
+    fn settings(&mut self, setup: Record) {
+        let at = |i: usize| length(setup.int(i));
+        self.design.hatch_grid = at(507);
+        self.design.spokes = (at(545), at(588));
+        self.design.drill_oversize = at(613);
+    }
 
     /// The words below one of the tree, or those at its foot.
     fn nodes(&self, parent: Option<usize>, depth: usize) -> Vec<Node> {
