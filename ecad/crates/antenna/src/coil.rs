@@ -96,6 +96,7 @@ pub fn coils(advisor: &Advisor, board: &Board) -> Vec<Coil> {
             all.push(Piece { ends: [(a, v.position), (b, v.position)], width: v.size_on(v.top) });
         }
     }
+    let outlines = Outlines::without_rules(board, 5000);
     let mut out = Vec::new();
     // Drawn as a footprint, with a net at each end.
     for (i, f) in board.footprints.iter().enumerate() {
@@ -117,26 +118,28 @@ pub fn coils(advisor: &Advisor, board: &Board) -> Vec<Coil> {
                 });
             }
             let pads: Vec<PadRef> = (0..f.pads.len()).map(|k| PadRef { part: i as u32, pad: k as u32 }).collect();
-            out.extend(wound(advisor, board, &pieces, &pads, Some(i)));
+            out.extend(wound(advisor, board, &outlines, &pieces, &pads, Some(i)));
         }
     }
     let mut named: Vec<_> = nets.into_iter().filter(|(_, p)| p.len() >= 4 && p.len() < MOST).collect();
     named.sort_by_key(|n| n.0);
-    for (net, pieces) in named {
-        let mut pads = Vec::new();
-        for (i, f) in board.footprints.iter().enumerate() {
-            let own = f.pads.iter().enumerate().filter(|(_, p)| p.net == net);
-            pads.extend(own.map(|(k, _)| PadRef { part: i as u32, pad: k as u32 }));
+    let mut joined: HashMap<NetId, Vec<PadRef>> = HashMap::new();
+    for (i, f) in board.footprints.iter().enumerate() {
+        for (k, p) in f.pads.iter().enumerate() {
+            joined.entry(p.net).or_default().push(PadRef { part: i as u32, pad: k as u32 });
         }
+    }
+    for (net, pieces) in named {
+        let Some(pads) = joined.get(&net) else { continue };
         if (2..=12).contains(&pads.len()) {
-            out.extend(wound(advisor, board, &pieces, &pads, None));
+            out.extend(wound(advisor, board, &outlines, &pieces, pads, None));
         }
     }
     out
 }
 
 /// The way between two pads that goes around the most, if that is a coil.
-fn wound(advisor: &Advisor, board: &Board, pieces: &[Piece], pads: &[PadRef], part: Option<usize>) -> Option<Coil> {
+fn wound(advisor: &Advisor, board: &Board, outlines: &Outlines, pieces: &[Piece], pads: &[PadRef], part: Option<usize>) -> Option<Coil> {
     let layers = advisor.layers();
     let pad = |r: &PadRef| &board.footprints[r.part as usize].pads[r.pad as usize];
     let pieces = split(pieces);
@@ -165,7 +168,6 @@ fn wound(advisor: &Advisor, board: &Board, pieces: &[Piece], pads: &[PadRef], pa
         at[a].push((i, b));
         at[b].push((i, a));
     }
-    let outlines = Outlines::without_rules(board, 5000);
     let mut starts: Vec<(PadRef, usize)> = Vec::new();
     for r in pads {
         let p = pad(r);
@@ -217,6 +219,10 @@ fn wound(advisor: &Advisor, board: &Board, pieces: &[Piece], pads: &[PadRef], pa
         return None;
     }
     let size = [bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y].map(mm);
+    // Before all parts are asked whether they are joined to it.
+    if turns < TURNS.min(NAMED) || size[0].min(size[1]) < SMALL {
+        return None;
+    }
     let nets = ends.map(|e| pad(&e).net);
     let band = band(board, &nets, &ends, part);
     let least = if band.is_some_and(|b| b.to < 30e6) { NAMED } else { TURNS };
