@@ -304,13 +304,23 @@ impl Models {
         (!all.is_empty()).then(|| [all.iter().any(|m| m.0.kind.sends()), all.iter().any(|m| m.0.kind.hears())])
     }
 
-    /// Everything that a pin can be, with the words of the maker.
-    pub fn settings(&self, advisor: &Advisor, pad: PadRef) -> Vec<(String, String)> {
+    /// Everything that a pin can be on such a line, with the words of the maker. Of a list without pins it is what runs
+    /// at the volts of the line.
+    fn settings(&self, advisor: &Advisor, pad: PadRef, traffic: &Traffic) -> Vec<(String, String)> {
         let Some((found, component, fit)) = self.file_of(pad.part) else { return Vec::new() };
-        let number = &advisor.roles.pad(pad).number;
+        let part = advisor.roles.part(pad);
+        let number = &part.pads[pad.pad as usize].number;
+        let of_list = || {
+            let volts = supply_of(advisor, part, traffic);
+            let is_right = |m: &&Model| {
+                let supply = m.supply.or(m.pullup_from).map(|v| v.at(self.choices.corner));
+                volts.is_none_or(|v| supply.is_none_or(|s| (s - v).abs() <= VOLTS * v))
+            };
+            found.file.models.iter().filter(is_right).map(|m| (m.name.clone(), String::new())).collect()
+        };
         match component.pin(number).filter(|_| !fit.is_list) {
             Some(pin) => found.file.choices(pin).iter().map(|(m, says)| (m.name.clone(), (*says).to_owned())).collect(),
-            None if fit.is_list => found.file.models.iter().map(|m| (m.name.clone(), String::new())).collect(),
+            None if fit.is_list => of_list(),
             None => Vec::new(),
         }
     }
@@ -511,16 +521,19 @@ pub struct Chip {
     pub part: u32,
     /// What it is called on the board, the best name first.
     pub names: Vec<String>,
-    pub pins: Vec<ChipPin>,
+    pub groups: Vec<Group>,
 }
 
+
+/// Pins of a chip that do the same.
 #[derive(Clone, Debug)]
-pub struct ChipPin {
-    pub net: ecad_board::NetId,
-    pub pad: PadRef,
+pub struct Group {
     pub bus: Bus,
     pub sends: Option<PinModel>,
     pub hears: Option<PinModel>,
+    pub pins: Vec<(ecad_board::NetId, PadRef)>,
+    /// What they can be set to, with the words of the maker.
+    pub choices: Vec<(String, String)>,
 }
 
 /// What a model comes down to in a few numbers.
@@ -547,7 +560,7 @@ impl Models {
                 continue;
             }
             let i = i as u32;
-            let mut pins = Vec::new();
+            let mut groups: Vec<Group> = Vec::new();
             for (k, pad) in part.pads.iter().enumerate() {
                 let Some(net) = advisor.intent.nets.get(pad.net.0 as usize) else { continue };
                 let usual = advisor.intent.line(pad.net).iter().find_map(|&n| Traffic::of(advisor.intent.net(n).bus, None));
@@ -559,15 +572,22 @@ impl Models {
                     let (model, because) = (w.taken.model().name.clone(), w.taken.because);
                     Some(PinModel { model, because, ohms: w.ohms, volts: w.volts, edge: w.edge, end: w.end, holds: w.buffer.farads })
                 };
-                pins.push(ChipPin { net: part.pads[k].net, pad, bus: net.bus, sends: one(Side::Sends), hears: one(Side::Hears) });
+                let (sends, hears, at) = (one(Side::Sends), one(Side::Hears), (part.pads[k].net, pad));
+                let choices = self.settings(advisor, pad, &traffic);
+                let is_same = |g: &&mut Group| g.bus.needs().name == net.bus.needs().name && g.sends == sends && g.hears == hears && g.choices == choices;
+                match groups.iter_mut().find(is_same) {
+                    Some(g) => g.pins.push(at),
+                    None => groups.push(Group { bus: net.bus, sends, hears, pins: vec![at], choices }),
+                }
             }
-            if !pins.is_empty() {
-                out.push(Chip { part: i, names: names_of(board, i as usize), pins });
+            if !groups.is_empty() {
+                out.push(Chip { part: i, names: names_of(board, i as usize), groups });
             }
         }
         out.sort_by(|a, b| {
+            let count = |c: &Chip| c.groups.iter().map(|g| g.pins.len()).sum::<usize>();
             let name = |c: &Chip| advisor.roles.parts[c.part as usize].reference.clone();
-            b.pins.len().cmp(&a.pins.len()).then(name(a).cmp(&name(b)))
+            count(b).cmp(&count(a)).then(name(a).cmp(&name(b)))
         });
         out
     }

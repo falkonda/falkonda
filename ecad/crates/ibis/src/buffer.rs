@@ -203,6 +203,28 @@ impl Buffer {
         if side == Side::Still {
             return Ok(b);
         }
+        // Edges that were only measured on a usual chip have the volts of one. What its halves do holds for the others too,
+        // slower or quicker by as much as their steepness says.
+        let mut waves = model.rising.iter().chain(&model.falling).peekable();
+        if corner != Corner::Typical && waves.peek().is_some() && !waves.any(|w| w.table.has(corner)) {
+            let usual = Buffer::new(file, model, Corner::Typical, side)?;
+            let time = |s: &Option<[Option<Slope>; 3]>, c: Corner| s.and_then(|s| s[c as usize]).map(|s| s[1]);
+            let longer = |s| {
+                let k = time(s, corner).zip(time(s, Corner::Typical)).map(|(a, b)| a / b);
+                k.filter(|k| (0.1..10.0).contains(k)).unwrap_or(1.0)
+            };
+            let ratios = [longer(&model.rises), longer(&model.falls)];
+            b.edges = usual.edges.map(|edges| {
+                let mut ratios = ratios.into_iter();
+                edges.map(|mut e| {
+                    let k = ratios.next().unwrap_or(1.0);
+                    (e.every, e.skips) = (e.every * k, e.skips * k);
+                    e
+                })
+            });
+            (b.waits, b.rests, b.contradicts) = (usual.waits, usual.rests, usual.contradicts);
+            return Ok(b);
+        }
         let mut edges = Vec::new();
         let mut apart = 0.0f64;
         for rises in [true, false] {
@@ -423,13 +445,13 @@ impl Buffer {
             let off = |volts: f64, high: bool| (volts - self.volts(self.rest(high), w.ohms, w.volts.at(corner))).abs();
             off(first[1], !rises).max(off(last[1], rises)) / (last[1] - first[1]).abs().max(0.05)
         };
-        waves.iter().filter(|w| w.ohms > 0.0).map(one).fold(0.0, f64::max)
+        waves.iter().filter(|w| w.ohms > 0.0 && w.table.has(corner)).map(one).fold(0.0, f64::max)
     }
 
     /// From tables of how the pin moves into known loads.
     fn by_waves(&self, waves: &[Wave], corner: Corner, rises: bool) -> Option<Edge> {
         let mut loads: Vec<(f64, f64, f64, Curve)> = Vec::new();
-        for w in waves.iter().filter(|w| w.ohms > 0.0) {
+        for w in waves.iter().filter(|w| w.ohms > 0.0 && w.table.has(corner)) {
             let curve = w.table.at(corner);
             if curve.points().len() > 1 {
                 loads.push((w.ohms, w.volts.at(corner), w.farads, curve));

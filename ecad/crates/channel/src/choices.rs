@@ -155,3 +155,34 @@ pub fn word_of(corner: Corner) -> &'static str {
         Corner::Fast => "fast",
     }
 }
+
+impl Choices {
+    /// Gives a part a file, or one that is known already by its name. A file from elsewhere is only pointed to: from
+    /// the folder of the board on, if it lies there.
+    pub fn take(&mut self, board: &Path, part: &str, file: &str, component: &str) -> Result<(), String> {
+        let path = Path::new(file);
+        let mut inner = file.to_owned();
+        if path.is_file() {
+            let opened = ecad_ibis::open(path).map_err(|e| format!("{file}: {e}"))?;
+            let is_it = |f: &&ecad_ibis::File| component.is_empty() || f.components.iter().any(|c| c.name.eq_ignore_ascii_case(component));
+            let first = opened.files.iter().find(is_it).ok_or(format!("{file}: there is no IBIS file with this chip in it"))?;
+            inner.clone_from(&first.name);
+            let home = board.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+            let real = |p: &Path| p.canonicalize().map_err(|e| format!("{}: {e}", p.display()));
+            let (real, home) = (real(path)?, real(home)?);
+            let said = real.strip_prefix(&home).unwrap_or(&real).to_string_lossy().replace('\\', "/");
+            if !self.files.contains(&said) {
+                self.files.push(said);
+            }
+        }
+        self.parts.insert(part.to_owned(), Takes::From { file: inner, component: component.to_owned() });
+        Ok(())
+    }
+
+    /// Forgets all that was said about a part.
+    pub fn forget(&mut self, part: &str) {
+        self.parts.remove(part);
+        let begins = format!("{part}.");
+        self.pins.retain(|p, _| !p.starts_with(&begins));
+    }
+}

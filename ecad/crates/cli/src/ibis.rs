@@ -2,11 +2,10 @@
 
 use ecad_advice::Advisor;
 use ecad_board::Board;
-use ecad_channel::{Because, Choices, Models, PinModel, Takes, Why, corner_of, word_of};
+use ecad_channel::{Because, Choices, Models, Takes, Why, corner_of, word_of};
 use ecad_ibis::{Buffer, Corner, Side};
 use ecad_rules::Rules;
 use ecad_shape::Places;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -50,13 +49,11 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
                 choices.parts.insert(value.to_owned(), Takes::Usual);
             }
             ("--again", _) if is_part(value) => {
-                choices.parts.remove(value);
-                let begins = format!("{value}.");
-                choices.pins.retain(|p, _| !p.starts_with(&begins));
+                choices.forget(value);
             }
             ("--take", Some((part, file))) if is_part(part) => {
                 let (file, component) = file.rsplit_once(':').filter(|f| f.0.contains('.')).unwrap_or((file, ""));
-                take(&mut choices, path, part, file, component)?;
+                choices.take(path, part, file, component)?;
                 set.push(part.to_owned());
             }
             ("--pin", Some((pin, model))) if pin.split_once('.').is_some_and(|p| is_part(p.0)) => {
@@ -120,29 +117,25 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         if fit.is_list {
             println!("    The file has a list of settings and no pins. The nearest to the usual one is taken; --pin says it for sure");
         }
-        // Pins with the same model in one row.
-        type Row<'a> = (&'a str, Option<PinModel>, Option<PinModel>);
-        let mut rows: BTreeMap<String, (Row, Vec<String>)> = BTreeMap::new();
-        for p in &chip.pins {
-            let row: Row = (p.bus.needs().name, p.sends.clone(), p.hears.clone());
-            let key = format!("{row:?}");
-            let net = board.nets[p.net.0 as usize].trim_start_matches('/');
-            rows.entry(key).or_insert((row, Vec::new())).1.push(format!("{net} ({})", advisor.roles.pad(p.pad).number));
-        }
-        for ((bus, sends, hears), nets) in rows.into_values() {
+        for g in &chip.groups {
+            let named = |(net, pad): &(ecad_board::NetId, ecad_roles::PadRef)| {
+                format!("{} ({})", board.nets[net.0 as usize].trim_start_matches('/'), advisor.roles.pad(*pad).number)
+            };
+            let nets: Vec<String> = g.pins.iter().map(named).collect();
+            let (bus, sends, hears) = (g.bus.needs().name, &g.sends, &g.hears);
             let shown = if all { nets.len() } else { nets.len().min(3) };
             let more = if nets.len() > shown { format!(" and {} more", nets.len() - shown) } else { String::new() };
             println!("    {bus}: {}{more}", nets[..shown].join(", "));
             if sends.is_none() && hears.is_none() {
                 println!("      nothing in the file is like this line, so usual values");
             }
-            if let Some(m) = &sends {
+            if let Some(m) = sends {
                 println!(
                     "      sends as {}{}: {:.0} ohms, {:.2} V, {:.2} ns steep",
                     m.model, because(m.because), m.ohms, m.volts, m.edge * 1e9
                 );
             }
-            if let Some(m) = &hears {
+            if let Some(m) = hears {
                 let end = m.end.map_or("ends nothing".to_owned(), |e| format!("ends the line with {e:.0} ohms"));
                 println!("      listens as {}{}: {end}, holds {:.1} pF", m.model, because(m.because), m.holds * 1e12);
             }
@@ -158,28 +151,6 @@ fn because(b: Because) -> &'static str {
         Because::First => " (the first setting that its maker names)",
         Because::Nearest => " (the nearest to what is usual)",
     }
-}
-
-/// Gives a part a file. One from elsewhere is only pointed to.
-fn take(choices: &mut Choices, board: &Path, part: &str, file: &str, component: &str) -> Result<(), String> {
-    let path = Path::new(file);
-    let inner = if path.is_file() {
-        let opened = ecad_ibis::open(path).map_err(|e| format!("{file}: {e}"))?;
-        let first = opened.files.iter().find(|f| component.is_empty() || f.components.iter().any(|c| c.name.eq_ignore_ascii_case(component)));
-        let first = first.ok_or(format!("{file}: there is no IBIS file with this chip in it"))?;
-        let folder = board.parent().unwrap_or(Path::new(""));
-        let (real, home) = (path.canonicalize(), if folder.as_os_str().is_empty() { Path::new(".") } else { folder }.canonicalize());
-        let (real, home) = (real.map_err(|e| e.to_string())?, home.map_err(|e| e.to_string())?);
-        let said = real.strip_prefix(&home).unwrap_or(&real).to_string_lossy().replace('\\', "/");
-        if !choices.files.contains(&said) {
-            choices.files.push(said);
-        }
-        first.name.clone()
-    } else {
-        file.to_owned()
-    };
-    choices.parts.insert(part.to_owned(), Takes::From { file: inner, component: component.to_owned() });
-    Ok(())
 }
 
 /// What is in a file.

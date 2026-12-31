@@ -14,10 +14,10 @@ mod why;
 
 pub use channel::{Channel, End, Without, branch, is_small};
 pub use choices::{Choices, ENDING as CHOICES_ENDING, Takes, corner_of, word_of};
-pub use eye::{Eyes, Sight};
+pub use eye::{Circuit, Eyes, Sight};
 pub use flow::{Flow, Mode, Talk};
 pub use ecad_ibis::{Corner, Side};
-pub use models::{Because, Chip, ChipPin, Fit, Found, Models, PinModel, Taken, Why};
+pub use models::{Because, Chip, Group, Fit, Found, Models, PinModel, Taken, Why};
 pub use pins::{Named, in_words};
 pub use step::{Drive, Real, Shape, Step, calming, calming_with, steps, steps_with};
 pub use traffic::{Limit, Traffic};

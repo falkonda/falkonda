@@ -44,15 +44,23 @@ impl Table {
         self.0.is_empty()
     }
 
-    /// The typical curve stands in for a corner without any values.
-    pub fn at(&self, corner: Corner) -> Curve {
-        let column = match corner {
+    fn column(corner: Corner) -> usize {
+        match corner {
             Corner::Typical => 1,
             Corner::Slow => 2,
             Corner::Fast => 3,
-        };
-        let has = |c: usize| self.0.iter().filter(|r| r[c].is_finite()).count() > 1;
-        let column = if has(column) { column } else { 1 };
+        }
+    }
+
+    /// Whether it has values of its own for a corner.
+    pub fn has(&self, corner: Corner) -> bool {
+        let c = Table::column(corner);
+        self.0.iter().filter(|r| r[c].is_finite()).count() > 1
+    }
+
+    /// The typical curve stands in for a corner without any values.
+    pub fn at(&self, corner: Corner) -> Curve {
+        let column = if self.has(corner) { Table::column(corner) } else { 1 };
         Curve::new(self.0.iter().map(|r| [r[0], r[column]]).collect())
     }
 }

@@ -37,6 +37,7 @@ mod first;
 mod flex;
 mod fix;
 mod ibis;
+pub use ibis::shared as shared_models;
 mod import;
 mod info;
 mod intent;

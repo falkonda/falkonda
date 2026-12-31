@@ -153,6 +153,17 @@ type Cut = (Place, Vec<Nm>);
 /// By stretch in the circuit and track.
 type Waves = HashMap<(usize, usize), Wave>;
 
+/// A line with both of its chips.
+pub struct Circuit {
+    pub network: Network,
+    /// The silicon that sends and that which listens. The network holds their farads already.
+    pub at: [Node; 2],
+    /// Amperes that flow into points of the network from supplies.
+    pub feeds: Vec<(Node, f64)>,
+    pub sender: ecad_ibis::Buffer,
+    pub hearer: ecad_ibis::Buffer,
+}
+
 /// All fast signals of a board, ready to be looked at.
 pub struct Eyes<'a> {
     advisor: &'a Advisor,
@@ -371,6 +382,15 @@ impl<'a> Eyes<'a> {
         let clocking = self.clocking(&new.traffic);
         let (through, _) = new.arrives(way, &clocking)?;
         Some(new.eye(way, &clocking, &through, &[], sight.eye.noise).0)
+    }
+
+    /// The way of a single line whose chips both have files of their makers, for checks against other programs.
+    pub fn circuit(&self, sight: &Sight) -> Option<Circuit> {
+        let s = &self.signals[sight.signal];
+        let w = s.ways.iter().find(|w| (w.from, w.to, &w.nets) == (sight.from, sight.to, &sight.nets))?;
+        let (sender, hearer) = (w.ends.sends.first()?.buffer.clone(), w.ends.hears.first()?.buffer.clone());
+        let feeds = w.ends.feeds(&s.channel, sender.supply);
+        (w.nets.len() == 1).then(|| Circuit { network: s.channel.network.clone(), at: [w.ports[0].at, w.ports[1].at], feeds, sender, hearer })
     }
 
     pub fn advisor(&self) -> &Advisor {

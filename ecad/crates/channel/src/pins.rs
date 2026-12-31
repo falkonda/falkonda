@@ -134,6 +134,12 @@ impl Ends {
         h.low.zip(h.high).filter(|(l, h)| h > l).map(|(l, h)| [l, h])
     }
 
+    /// Amperes from supplies through resistors to them. Nobody writes the volts at what ends the lines of a memory: they
+    /// are half of its supply.
+    pub fn feeds(&self, channel: &Channel, supply: f64) -> Vec<(Node, f64)> {
+        channel.held.iter().map(|&(at, ohms, volts)| (at, volts.unwrap_or(supply / 2.0) / ohms)).collect()
+    }
+
     /// Follows an edge up and one down from the silicon that sends to that which listens. `every` is how finely
     /// they are wanted, `lasting` how long echoes go to and fro.
     pub fn play(&self, channel: &Channel, ports: &[Node], traffic: &Traffic, every: f64, lasting: f64) -> Option<Edges> {
@@ -146,8 +152,7 @@ impl Ends {
         // What only ends a line does so at the middle of what is sent.
         let end = Buffer::resistor(if is_pair { 1e6 } else { traffic.end.unwrap_or(1e6) }, sent / 2.0);
         let mut network = channel.network.clone();
-        // Nobody writes the volts at what ends the lines of a memory: they are half of its supply.
-        let feeds: Vec<(Node, f64)> = channel.held.iter().map(|&(at, ohms, volts)| (at, volts.unwrap_or(sent / 2.0) / ohms)).collect();
+        let feeds = self.feeds(channel, sent);
         let across = if self.hears.is_empty() { traffic.end.map(|e| 2.0 * e) } else { self.across };
         if let Some(ohms) = across.filter(|_| is_pair) {
             network.branch(Branch::resistor(ohms), ports[2], ports[3]);

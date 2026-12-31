@@ -101,12 +101,13 @@ fn folder_in(text: &str, home: &Path) -> Option<PathBuf> {
     })
 }
 
-/// A data sheet that a person is about to save.
+/// A data sheet or another file that a person is about to save.
 #[derive(Clone, Debug)]
 pub struct Awaited {
     pub order: String,
     pub folder: PathBuf,
-    /// The PDFs in the folder as they were at the last look.
+    endings: &'static [&'static str],
+    /// The files in the folder as they were at the last look.
     seen: HashMap<PathBuf, Seen>,
 }
 
@@ -120,14 +121,19 @@ struct Seen {
 
 impl Awaited {
     pub fn new(order: &str, folder: PathBuf) -> Awaited {
-        let seen = pdfs(&folder).map(|(f, s)| (f, Seen { is_done: true, ..s })).collect();
-        Awaited { order: order.trim().to_owned(), folder, seen }
+        Awaited::of(order, folder, &["pdf"])
     }
 
-    /// The PDFs that have come since the last look. Each is given once, when it no longer grows.
+    /// Files with other endings, in small letters.
+    pub fn of(order: &str, folder: PathBuf, endings: &'static [&'static str]) -> Awaited {
+        let seen = files(&folder, endings).map(|(f, s)| (f, Seen { is_done: true, ..s })).collect();
+        Awaited { order: order.trim().to_owned(), folder, endings, seen }
+    }
+
+    /// The files that have come since the last look. Each is given once, when it no longer grows.
     pub fn look(&mut self) -> Vec<PathBuf> {
         let mut out = Vec::new();
-        for (file, now) in pdfs(&self.folder) {
+        for (file, now) in files(&self.folder, self.endings) {
             let last = self.seen.get(&file).copied();
             let is_same = last.is_some_and(|l| (l.size, l.changed) == (now.size, now.changed));
             let was_done = is_same && last.is_some_and(|l| l.is_done);
@@ -142,10 +148,10 @@ impl Awaited {
     }
 }
 
-fn pdfs(folder: &Path) -> impl Iterator<Item = (PathBuf, Seen)> {
+fn files(folder: &Path, endings: &'static [&'static str]) -> impl Iterator<Item = (PathBuf, Seen)> {
     let all = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path());
-    let pdfs = all.filter(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")));
-    pdfs.filter_map(|file| {
+    let right = all.filter(|f| f.extension().is_some_and(|e| endings.iter().any(|o| e.eq_ignore_ascii_case(o))));
+    right.filter_map(|file| {
         let about = std::fs::metadata(&file).ok()?;
         let seen = Seen { size: about.len(), changed: about.modified().ok(), is_done: false };
         Some((file, seen))

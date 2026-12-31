@@ -1001,6 +1001,7 @@ dependencies = [
  "ecad-guide",
  "ecad-heat",
  "ecad-helper",
+ "ecad-ibis",
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
