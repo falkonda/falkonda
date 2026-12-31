@@ -209,6 +209,15 @@ const COILS: &[Coil] = &[
     coil("Coilcraft", "XAL1350-XXX", [13.0, 14.0], apart(2.98, 8.6, 12.0)),
     bare("Coilcraft", "XGL5030-XXX", [5.28, 5.48], apart(1.18, 3.31, 4.7)),
     coil("Coilcraft", "XAL7070-XXX", [7.2, 7.5], apart(1.92, 4.82, 6.5)),
+    // 991 and 871.
+    coil("Coilcraft", "XAL5020-XXX", [5.48, 5.28], apart(1.18, 3.31, 4.7)),
+    coil(
+        "Coilcraft",
+        "XAL7020-151 XAL7020-271 XAL7020-331 XAL7020-471 XAL7020-681 XAL7020-102 XAL7020-122 \
+         XAL7020-152 XAL7020-222",
+        [7.5, 7.5],
+        apart(1.78, 4.72, 6.5),
+    ),
     // 378, 462 and 1111.
     coil("Coilcraft", "MSS1038-XXX MSS1048-XXX", [10.2, 10.0], apart(1.78, 9.4, 3.56)),
     coil("Coilcraft", "MSS1583-XXX", [15.0, 15.0], apart(3.8, 11.5, 6.0)),
@@ -256,6 +265,22 @@ const COILS: &[Coil] = &[
     coil("Chilisin", "BMRF00131350", [13.8, 12.6], apart(4.0, 10.5, 5.0)),
     coil("Chilisin", "BMRF00131360 BMRG00131360", [13.8, 12.6], apart(4.0, 10.5, 5.5)),
     coil("Chilisin", "BMRF00171770", [17.15, 17.15], apart(3.5, 14.7, 12.8)),
+    // Sheet BWVS.
+    coil("Chilisin", "BWVS00404012", [4.0, 4.0], [1.5, 1.2, 4.2]),
+    coil("Chilisin", "BWVS00404018 BWVS00404026", [4.0, 4.0], [1.2, 1.6, 3.7]),
+    coil("Chilisin", "BWVS00505020 BWVS00505040", [5.0, 5.0], [1.5, 2.1, 4.0]),
+    coil("Chilisin", "BWVS00606020 BWVS00606028", [6.0, 6.0], [1.6, 2.9, 5.7]),
+    coil("Chilisin", "BWVS00606045", [6.0, 6.0], [2.0, 2.4, 5.7]),
+    coil("Chilisin", "BWVS00808040", [8.0, 8.0], [2.5, 3.4, 7.5]),
+    // Sheet DLG, its columns I, J and H.
+    bare("Ferrocore", "DLG-0302", [3.0, 2.8], [1.4, 0.8, 3.0]),
+    bare("Ferrocore", "DLG-0403", [4.5, 4.0], [1.75, 1.5, 4.5]),
+    bare("Ferrocore", "DLG-0504", [5.8, 5.2], [2.15, 1.7, 5.5]),
+    bare("Ferrocore", "DLG-0703 DLG-0705", [7.8, 7.0], [3.0, 2.0, 7.5]),
+    bare("Ferrocore", "DLG-1004 DLG-1005", [10.0, 9.0], [3.75, 2.5, 9.5]),
+    // P767 and P820.
+    coil("Pulse", "PA4340", [6.0, 5.4], [2.0, 2.5, 1.8]),
+    coil("Pulse", "PA4341", [7.1, 6.6], ends(8.0, 3.7, 3.4)),
     // Catalogue of coils for cars, ETQP and PCC.
     coil("Panasonic", "PCC-M0530M PCC-M0540M", [5.5, 5.0], ends(7.2, 2.2, 3.6)),
     coil("Panasonic", "PCC-M0630M PCC-M0645M", [6.5, 6.0], ends(8.8, 2.8, 3.6)),
@@ -274,6 +299,7 @@ const COILS: &[Coil] = &[
     // Sheets 74438335068, 744383360033, 74438356010, 74438357082; 744323020, 7443552150, 7443550820,
     // 7443551131; 744309047; 74439346068, 74439358068; 74479298222, 74479332257110, 74479320165222.
     coil("Wuerth", "MAPI-4020 MAPI-4030", [4.1, 4.1], [0.98, 1.39, 3.7]),
+    coil("Wuerth", "HCM-1050", [10.2, 7.0], ends(10.35, 6.35, 3.05)),
     coil("Wuerth", "HCI-1040", [10.2, 10.2], [3.5, 4.5, 4.0]),
     coil("Wuerth", "HCI-1350 HCI-1365", [12.8, 12.8], [4.5, 6.0, 5.0]),
     coil("Wuerth", "HCM-1390", [12.5, 13.0], ends(15.0, 10.0, 5.0)),
@@ -310,6 +336,8 @@ const COILS: &[Coil] = &[
     coil("TDK", "SLF12555 SLF12565 SLF12575", [12.5, 12.5], [2.6, 8.5, 3.2]),
     bare("TDK", "VLF10045", [10.0, 9.7], ends(10.7, 7.3, 3.6)),
     // Each has a sheet of its own.
+    coil("Bourns-", "SRN4018", [4.0, 4.0], ends(4.55, 1.55, 3.6)),
+    bare("Bourns-", "SRN6028", [6.0, 6.0], ends(6.3, 3.1, 5.7)),
     coil("Bourns", "SRN6045TA", [6.0, 6.0], ends(6.5, 1.8, 5.1)),
     bare("Bourns", "SRP7028A_7.3x6.6mm", [7.3, 6.6], ends(8.4, 2.5, 3.5)),
     bare("Bourns", "SRR1208_12.7x12.7mm", [12.7, 12.7], [4.0, 6.0, 7.0]),
