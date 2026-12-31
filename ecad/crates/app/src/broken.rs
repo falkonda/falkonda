@@ -13,6 +13,7 @@ use ecad_board::{Board, NetId};
 use ecad_schematic::Design;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 
 /// Between lines, and around what belongs together.
@@ -52,6 +53,20 @@ impl Given {
     }
 }
 
+/// Ends when it is let go.
+struct Running {
+    answer: Receiver<Result<Trials, String>>,
+    /// How many faults are done, and of how many.
+    done: Arc<[AtomicUsize; 2]>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
 #[derive(Default)]
 pub struct Broken {
     pub open: bool,
@@ -61,7 +76,7 @@ pub struct Broken {
     board: Weak<Board>,
     given: Option<Given>,
     is_old: bool,
-    running: Option<Receiver<Result<Trials, String>>>,
+    running: Option<Running>,
     picked: Option<Which>,
     whole: Vec<List>,
     /// Where the test measures, by the names of the nets, if the person said so.
@@ -146,6 +161,9 @@ impl App {
         self.broken.open = !self.broken.open;
         if self.broken.open {
             self.close_beside(Command::Broken);
+        } else if self.broken.running.take().is_some() {
+            // What is only half done is begun anew.
+            self.broken.board = Weak::new();
         }
         if was_whole && !self.sees_all() {
             self.run(Command::Fit);
@@ -168,7 +186,7 @@ impl App {
         }
         let Some(doc) = &self.doc else { return };
         let of = &mut self.broken;
-        match of.running.as_ref().map(Receiver::try_recv) {
+        match of.running.as_ref().map(|r| r.answer.try_recv()) {
             Some(Err(TryRecvError::Empty)) | None => {}
             Some(answer) => {
                 of.running = None;
@@ -187,8 +205,10 @@ impl App {
         let design: Option<Design> = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
         let board = self.doc.as_ref().map(|d| d.board.clone());
         let Some(board) = board else { return };
-        let (send, running) = channel();
+        let (send, answer) = channel();
         let wake = self.wake.clone();
+        let (done, stop): (Arc<[AtomicUsize; 2]>, Arc<AtomicBool>) = Default::default();
+        let running = Running { answer, done: done.clone(), stop: stop.clone() };
         let ask = Ask { gives: given.gives, ..Ask::default() };
         let of = &mut self.broken;
         (of.board, of.given, of.running, of.is_old) = (Arc::downgrade(&board), Some(given), Some(running), false);
@@ -196,7 +216,15 @@ impl App {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.
             drop(board);
-            if send.send(Trials::of(own, design.as_ref(), &settings, &ask)).is_ok() {
+            let goes_on = |now: usize, all: usize| {
+                done[1].store(all, Ordering::Relaxed);
+                // The window need not be drawn for each fault.
+                if done[0].fetch_max(now, Ordering::Relaxed) * 50 / all.max(1) < now * 50 / all.max(1) {
+                    wake();
+                }
+                !stop.load(Ordering::Relaxed)
+            };
+            if send.send(Trials::of(own, design.as_ref(), &settings, &ask, &goes_on)).is_ok() {
                 wake();
             }
         });
@@ -217,7 +245,7 @@ impl App {
         match pressed {
             None => {}
             Some(Pressed::Close) => self.broken_or_not(),
-            Some(Pressed::Again) => self.broken.board = Weak::new(),
+            Some(Pressed::Again) => (self.broken.board, self.broken.running) = (Weak::new(), None),
             Some(Pressed::Part(name)) => {
                 let part = self.doc.as_ref().and_then(|d| d.board.footprints.iter().position(|f| f.reference() == name));
                 if let Some(part) = part {
@@ -319,9 +347,17 @@ impl Broken {
     fn show(&mut self, ui: &mut Ui, area: Area, doc: &Document, selected: Option<NetId>) -> Option<Pressed> {
         let mut pressed = None;
         let mut rest = area;
-        let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Break each part once", note, "close break each part") {
+        let done = self.running.as_ref().map(|r| [0, 1].map(|i| r.done[i].load(Ordering::Relaxed)));
+        let note = match done {
+            Some([_, 0]) => "Working…".to_owned(),
+            Some([now, all]) => format!("{now} of {all}"),
+            None => String::new(),
+        };
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Break each part once", &note, "close break each part") {
             pressed = Some(Pressed::Close);
+        }
+        if let Some([now, all]) = done {
+            ui.done_line(rest.cut_top(3.0), now as f32 / all.max(1) as f32);
         }
         if self.is_old && !self.is_busy() {
             let mut again = rest.cut_top(theme::BUTTON + 10.0).inset(14.0, 5.0);
@@ -347,7 +383,7 @@ impl Broken {
             let Some(trials) = &trials else {
                 let words = match &self.trouble {
                     Some(trouble) => format!("{}.", capital(trouble.trim_end_matches('.'))),
-                    None => "Each part is opened, shorted and turned round once, and the whole board is worked out again each time. Large boards take up to a minute.".to_owned(),
+                    None => "Each part is opened, shorted and turned round once, and the whole board is worked out again each time. Large boards take some minutes.".to_owned(),
                 };
                 says(ui, inner, &mut y, &words, theme::QUIET);
                 return y - at.y;

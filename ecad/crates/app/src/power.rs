@@ -326,7 +326,9 @@ impl App {
             self.bends_or_not();
         }
         self.switch_on.open &= keep == Command::FirstOn;
-        self.broken.open &= keep == Command::Broken;
+        if self.broken.open && keep != Command::Broken {
+            self.broken_or_not();
+        }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();
             self.changed.all();

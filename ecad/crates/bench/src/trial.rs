@@ -26,6 +26,10 @@ use ecad_rules::{NoShapes, Rules};
 use ecad_schematic::Design;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Hears how many faults of how many are done, and says whether the rest is still wanted.
+pub type GoesOn<'a> = dyn Fn(usize, usize) -> bool + Sync + 'a;
 
 /// How a part is broken.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -1197,8 +1201,9 @@ impl Bench<'_> {
         Ok((meters.collect(), loose))
     }
 
-    /// Breaks each part once, in each way that it can be. `first` is the first switch-on of this board.
-    pub fn trials(&self, runs: &Runs, body: &Body, first: &First, ask: &Ask) -> Result<Trials, String> {
+    /// Breaks each part once, in each way that it can be. `first` is the first switch-on of this board. `goes_on` hears how
+    /// many of how many are done, and ends it early if it gives `false`.
+    pub fn trials(&self, runs: &Runs, body: &Body, first: &First, ask: &Ask, goes_on: &GoesOn) -> Result<Trials, String> {
         let view = self.view();
         let missed: BTreeMap<u32, Missed> = self.missed(&runs.most).into_iter().map(|m| (m.part, m)).collect();
         let (jobs, skipped) = self.jobs(ask, &missed);
@@ -1233,7 +1238,14 @@ impl Bench<'_> {
             meters,
             loose,
         };
-        let all: Vec<Trial> = jobs.par_iter().map(|job| self.try_one(job, &ground)).collect();
+        let done = AtomicUsize::new(0);
+        let all: Option<Vec<Trial>> = jobs.par_iter().map(|job| {
+            let is_wanted = goes_on(done.load(Ordering::Relaxed), jobs.len());
+            let trial = is_wanted.then(|| self.try_one(job, &ground));
+            done.fetch_add(1, Ordering::Relaxed);
+            trial
+        }).collect();
+        let all = all.ok_or("it was stopped")?;
         let mut cautions = vec![
             "This list doesn't make a board safe. It is a start for somebody who knows the rules for this product, and who checks it.".to_owned(),
         ];
@@ -1308,14 +1320,14 @@ fn is_alike(a: &Found, b: &Found) -> bool {
 
 impl Trials {
     /// Works all out for a board. `design` is its schematic, if there is one.
-    pub fn of(board: Board, design: Option<&Design>, know: &Settings, ask: &Ask) -> Result<Trials, String> {
+    pub fn of(board: Board, design: Option<&Design>, know: &Settings, ask: &Ask, goes_on: &GoesOn) -> Result<Trials, String> {
         let board = filled(board)?;
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let bench = Bench::new(&board, &roles, &intent, know);
         let body = Body::new(&board).ok_or("this board has no outline yet")?;
         let runs = bench.run_all(&body)?;
-        bench.trials(&runs, &body, &bench.first(&runs)?, ask)
+        bench.trials(&runs, &body, &bench.first(&runs)?, ask, goes_on)
     }
 
     /// Where the test measures if nobody says something else.

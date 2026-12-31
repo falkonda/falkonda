@@ -51,7 +51,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let bench = Bench::new(&board, &roles, &intent, &options.settings(&board, &roles)?);
     let body = Body::new(&board).ok_or("this board has no size")?;
     let runs = bench.run_all(&body)?;
-    let trials = bench.trials(&runs, &body, &bench.first(&runs)?, &ask)?;
+    let trials = bench.trials(&runs, &body, &bench.first(&runs)?, &ask, &|_, _| true)?;
     show(&board, &trials, options.all || !ask.parts.is_empty());
     if let Some(file) = options.table {
         std::fs::write(file, trials.csv(&board)).map_err(|e| format!("{file}: {e}"))?;

@@ -333,22 +333,47 @@ pub(crate) struct Missed {
 pub(crate) fn missed(web: &Web, hertz: &[f64], chips: &[Wants], own: &[(u32, usize)]) -> Vec<Missed> {
     /// It gets worse by so much at least.
     const WORSE: f64 = 1.1;
-    let without = |place: usize| {
-        let mut web = web.clone();
-        web.change(&|links| links.retain(|l| l.0 != place || l.1.is_some()));
-        web
+    let mut places: Vec<usize> = chips.iter().map(|c| c.place).chain(own.iter().map(|o| o.1)).collect();
+    places.sort_unstable();
+    places.dedup();
+    let size = places.len();
+    let at = |place: usize| places.binary_search(&place).unwrap_or(0);
+    let (seen, gone): (Vec<usize>, Vec<usize>) = (chips.iter().map(|c| at(c.place)).collect(), own.iter().map(|o| at(o.1)).collect());
+    let links: Vec<Vec<Link>> = own.iter().map(|o| web.to_ground(o.1)).collect();
+    // For each frequency, how much too high it is for each chip: as it is, then without each capacitor. One that
+    // is taken away is a current more at its place, so nothing has to be solved again.
+    let of = |(index, &hertz): (usize, &f64)| -> Vec<f64> {
+        let s = turning(hertz, true);
+        let all = At { s, index, ohms: web.solve(hertz, true, &places, &places).concat() };
+        let times = |k: usize, change: Option<(usize, Complex)>| {
+            if index < chips[k].first {
+                return 0.0;
+            }
+            let mut ohms = all.ohms[seen[k] * size + seen[k]];
+            if let Some((place, factor)) = change {
+                let way = all.ohms[seen[k] * size + place];
+                ohms -= factor * way * way;
+            }
+            ohms.magnitude() / chips[k].ohms
+        };
+        let without = links.iter().zip(&gone).map(|(links, &place)| {
+            let less = links.iter().fold(Complex::default(), |sum, l| sum - l.gives(s));
+            Some((place, all.factor(size, place, less)))
+        });
+        std::iter::once(None).chain(without).flat_map(|change| (0..chips.len()).map(move |k| (k, change))).map(|(k, change)| times(k, change)).collect()
     };
-    let before: Vec<f64> = chips.iter().map(|c| worst(web, hertz, std::slice::from_ref(c))).collect();
-    let of = |&(part, place): &(u32, usize)| {
-        let web = without(place);
-        if worst(&web, hertz, chips) <= CLOSE {
-            return None;
-        }
-        let each = chips.iter().zip(&before).map(|(c, before)| (c.part, worst(&web, hertz, std::slice::from_ref(c)), *before));
+    let most = |a: Vec<f64>, b: Vec<f64>| if a.is_empty() { b } else if b.is_empty() { a } else { a.iter().zip(&b).map(|(a, b)| a.max(*b)).collect() };
+    let times = hertz.par_iter().enumerate().map(of).reduce(Vec::new, most);
+    if times.is_empty() {
+        return Vec::new();
+    }
+    let (before, rest) = times.split_at(chips.len());
+    let of = |(&(part, _), now): (&(u32, usize), &[f64])| {
+        let each = chips.iter().zip(now).zip(before).map(|((c, now), before)| (c.part, *now, *before));
         let own = each.filter(|(_, now, before)| *now > CLOSE && *now > WORSE * before);
         own.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(chip, times, _)| Missed { part, chip, times })
     };
-    own.par_iter().filter_map(of).collect()
+    own.iter().zip(rest.chunks(chips.len())).filter_map(of).collect()
 }
 
 /// Capacitors that could be left out with all chips still getting what they want, the least needed

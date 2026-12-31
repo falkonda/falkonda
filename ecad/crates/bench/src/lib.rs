@@ -83,7 +83,7 @@ pub use made::By;
 pub use state::{State, Supply};
 pub use spread::{Spread, Spreads};
 pub use strain::{Choice, Strain, What};
-pub use trial::{Ask, Found, How, Level, Row, Tell, Tested, Trial, Trials};
+pub use trial::{Ask, Found, GoesOn, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
 
 use ecad_board::{Board, NetId};
@@ -199,6 +199,8 @@ pub struct Bench<'a> {
     sets: Vec<spread::Set>,
     gated: Vec<drive::Gated>,
     rails: Rails,
+    /// What each part is. It is asked for all the time, and takes a while to tell from its names.
+    kinds: Vec<Kind>,
 }
 
 impl<'a> Bench<'a> {
@@ -208,7 +210,7 @@ impl<'a> Bench<'a> {
         intent: &'a Intent,
         settings: &Settings,
     ) -> Bench<'a> {
-        let view = View { board, roles, intent };
+        let view = View { board, roles, intent, kinds: &[] };
         let plain = Stand { grade: Grade::Value, says: String::new() };
         let parts = vec![plain; roles.parts.len()];
         let mut b = Builder { view, elements: Vec::new(), parts, off: Vec::new(), heat: Vec::new(), sets: Vec::new(), gated: Vec::new(), leads: Vec::new(), is_loose: false };
@@ -318,6 +320,7 @@ impl<'a> Bench<'a> {
             heat,
             sets,
             gated,
+            kinds: (0..roles.parts.len() as u32).map(|p| view.part_kind(p)).collect(),
             rails,
         }
     }
@@ -346,8 +349,8 @@ impl<'a> Bench<'a> {
         (0..self.parts.len() as u32).filter(is_one).collect()
     }
 
-    pub(crate) fn view(&self) -> View<'a> {
-        View { board: self.board, roles: self.roles, intent: self.intent }
+    pub(crate) fn view(&self) -> View<'_> {
+        View { board: self.board, roles: self.roles, intent: self.intent, kinds: &self.kinds }
     }
 }
 
@@ -418,7 +421,7 @@ pub struct Sides {
 /// The sides of a power module or a relay: its input before its output, its coil before its contacts.
 /// `None` for all others, also if they isolate something.
 pub fn sides(board: &Board, roles: &Roles, intent: &Intent, part: u32) -> Option<Sides> {
-    let view = View { board, roles, intent };
+    let view = View { board, roles, intent, kinds: &[] };
     if let Some(own) = view.module(part) {
         let mains = (own.told.takes == module::Takes::Mains).then_some(0);
         return Some(Sides { pads: view.module_sides(part).to_vec(), mains });

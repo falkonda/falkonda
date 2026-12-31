@@ -58,7 +58,7 @@ fn switching() -> Vec<String> {
 }
 
 fn tried(board: &Board, ask: &Ask) -> Trials {
-    Trials::of(board.clone(), None, &Settings::default(), ask).unwrap()
+    Trials::of(board.clone(), None, &Settings::default(), ask, &|_, _| true).unwrap()
 }
 
 fn net(board: &Board, name: &str) -> NetId {
