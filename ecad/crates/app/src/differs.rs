@@ -395,7 +395,11 @@ impl App {
         }
         let Some(doc) = &self.doc else { return };
         if self.differs.path != doc.path {
-            return self.begin_differs(None);
+            // What is still in the hand is not in the design yet, and would be missed.
+            if !self.has_hands_full() {
+                self.begin_differs(None);
+            }
+            return;
         }
         while let Some(work) = &self.differs.work {
             match work.try_recv() {

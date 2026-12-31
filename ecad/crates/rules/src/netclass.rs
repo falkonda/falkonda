@@ -245,6 +245,11 @@ impl NetClasses {
         });
     }
 
+    /// Which nets have which class: a net or a pattern, and the class.
+    pub fn patterns(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.patterns.iter().map(|(p, class)| (p.text(), class.as_str()))
+    }
+
     pub(crate) fn clear_patterns(&mut self) {
         self.patterns.clear();
     }

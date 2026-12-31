@@ -77,7 +77,7 @@ impl Person {
     fn changes_the_rules(&mut self) {
         let docs = self.app.doc.iter_mut().chain(self.app.other.iter_mut().map(|o| &mut o.doc));
         let board = docs.into_iter().find(|d| !d.is_schematic()).expect("there is a board");
-        let mut sizes = Sizes::of(&board.board).unwrap();
+        let mut sizes = Sizes::of(&board.board);
         sizes.set(ALL_NETS, Size::Track, Some(0.37)).unwrap();
         board.set_sizes(&sizes, "Change the rules");
     }
@@ -85,7 +85,7 @@ impl Person {
     fn width_of_tracks(&self) -> f64 {
         let mut docs = self.app.doc.iter().chain(self.app.other.iter().map(|o| &o.doc));
         let board = docs.find(|d| !d.is_schematic()).expect("there is a board");
-        Sizes::of(&board.board).unwrap().get(ALL_NETS, Size::Track)
+        Sizes::of(&board.board).get(ALL_NETS, Size::Track)
     }
 
     fn changes_the_page(&mut self) {
@@ -162,7 +162,7 @@ fn work_outlives_a_killed_program() {
     assert_eq!(kept(&folder), 0);
     let saved = Document::open(&board).unwrap();
     assert_eq!(saved.board.footprint("R2").unwrap().transform.translate.y, work.0);
-    assert_eq!(Sizes::of(&saved.board).unwrap().get(ALL_NETS, Size::Track), 0.37);
+    assert_eq!(Sizes::of(&saved.board).get(ALL_NETS, Size::Track), 0.37);
     let _ = std::fs::remove_dir_all(folder);
 }
 

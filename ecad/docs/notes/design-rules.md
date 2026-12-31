@@ -49,7 +49,7 @@ Order: `rules`, `shape`, `connect`, `fill`, `drc`.
 - KiCad cuts the direction of a track to whole numbers when it looks whether the track only grazes a pad. So only tracks along an axis can graze, and slanted ones always get a teardrop. We do the same.
 
 ## Rules changed by a person (`ecad_finish::Sizes`)
-- `ecad rules BOARD` and the page "Rules of this board" change KiCad's own fields in `.kicad_pro`: net classes, their patterns, and the limits. Boards of KiCad 5 with rules in the board file can only be read; it says so.
+- `ecad rules BOARD` and the page "Rules of this board" change KiCad's own fields in `.kicad_pro`: net classes, their patterns, and the limits. Rules in a board of KiCad 5 move there with the first change, see [old-kicad-files](old-kicad-files.md).
 - `Board::set_beside` keeps changed settings in memory with a step of undo. `Beside::is_set` means a person set them: then saving writes all of `net_settings` and all limits, otherwise only what a new board needs.
 - A size below its limit takes the limit down with it and says so. A via no wider than its hole is refused.
 - `Sizes::put` writes the sizes that held before into the text variable `ROUTE_OLD_SIZES`. Without it, "Start over" took tracks of the former width for tracks that somebody made wide on purpose, and laid them as wide again. Rules changed in KiCad don't leave that trace, so there the old widths still come back.
