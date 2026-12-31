@@ -113,6 +113,8 @@ fn main() -> ! {
     let mut pixel = rmt.tx_channel(p.RMT_CH0, steps).unwrap().with_pin(lamp);
     let (mut aes, mut sha, mut low) = (Aes::new(p.AES), Sha::new(p.SHA), LowPower::new(p.LPWR));
 
+    #[cfg(feature = "first")]
+    let mut giver = esp_hal::analog::dac::Dac::new(p.DAC1, p.GPIO25);
     #[cfg(any(feature = "first", feature = "s3"))]
     let mut second = esp_hal::system::CpuControl::new(p.CPU_CTRL);
 
@@ -172,6 +174,12 @@ fn main() -> ! {
                 }
                 while sum.finish(&mut out).is_err() {}
                 write!(uart, "{:08x}\r\n", u32::from_be_bytes([out[0], out[1], out[2], out[3]]))
+            }
+            // A voltage of 100 parts of 255.
+            #[cfg(feature = "first")]
+            b'v' => {
+                giver.write(100);
+                write!(uart, "given\r\n")
             }
             #[cfg(any(feature = "first", feature = "s3"))]
             b'c' => {

@@ -206,6 +206,14 @@ fn the_first_one_does_its_work() {
     works(FIRST);
 }
 
+/// It alone has pins that give any voltage.
+#[test]
+fn the_first_one_gives_a_voltage() {
+    let mut t = Table::ready(FIRST);
+    assert_eq!(t.ask("v"), "given");
+    assert_eq!(t.core.pin(25), ecad_mcu::Pin::Part(100));
+}
+
 #[test]
 fn the_first_one_sleeps_and_wakes() {
     sleeps(FIRST);

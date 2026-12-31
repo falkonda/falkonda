@@ -600,6 +600,3 @@ fn low_pad(pin: u32) -> Option<(u32, Place)> {
     let Pad(_, at, chosen, hears, pulls) = LOW_PINS[k];
     Some((k as u32, Place { at, chosen, hears, pulls }))
 }
-
-/// The pins at which the two converters measure, in their order.
-pub(super) const MEASURED: [&[u8]; 2] = [&[36, 37, 38, 39, 32, 33, 34, 35], &[4, 0, 2, 15, 13, 12, 14, 27, 25, 26]];

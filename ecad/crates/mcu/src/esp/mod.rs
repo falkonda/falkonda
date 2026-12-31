@@ -17,7 +17,7 @@ pub mod xtensa;
 
 use cores::{Codes, Cores};
 use crate::{Firmware, Message, Pin, Stop, Tones};
-pub use legs::{Pad, numbered, pad_of};
+pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
 use parts::sleep::Sleep;

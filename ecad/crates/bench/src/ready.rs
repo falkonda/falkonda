@@ -145,6 +145,33 @@ const fn esp(names: &'static [&'static str], chip: &'static str, pins: &'static 
     }
 }
 
+/// The same with a first ESP32: a button at GPIO0, a chip for USB, and a regulator that needs a volt.
+const fn esp_first(names: &'static [&'static str], chip: &'static str, pins: &'static [(&'static str, &'static str)]) -> Ready {
+    Ready {
+        rails: &[
+            &["5V", "+5V", "VBUS", "VCC", "VUSB", "VIN", "USB", "EXT_5V"],
+            &["3V3", "+3V3", "3.3V", "+3.3V", "3V3_OUT", "3V3(OUT)", "3.3", "3V"],
+        ],
+        ways: &[(0, 1, Way::Linear(3.3, 1.1))],
+        core: (1, 0.045, 0.38),
+        rest: Some((0, 1500.0)),
+        holds: &[(0, 1e4)],
+        ..esp(names, chip, pins)
+    }
+}
+
+/// With a socket for a battery beside the one for USB, and a better regulator.
+const fn feather_first(names: &'static [&'static str], chip: &'static str, pins: &'static [(&'static str, &'static str)]) -> Ready {
+    Ready {
+        rails: &[&["USB", "VBUS", "VUSB", "5V", "+5V"], &["BAT", "VBAT", "VBATT"], &["3V3", "+3V3", "3V", "3.3V", "+3.3V"]],
+        ways: &[(0, 2, Way::Linear(3.3, 0.25)), (1, 2, Way::Linear(3.3, 0.25))],
+        core: (2, 0.045, 0.38),
+        rest: None,
+        lamps: AT_13,
+        ..esp_first(names, chip, pins)
+    }
+}
+
 /// The same with an ESP32-S3, whose button is at GPIO0.
 const fn esp_s3(names: &'static [&'static str], chip: &'static str, pins: &'static [(&'static str, &'static str)]) -> Ready {
     Ready { holds: &[(0, 1e4)], ..esp(names, chip, pins) }
@@ -242,6 +269,57 @@ const LOLIN_MINI_S3: &[(&str, &str)] = &[
     ("TX", "GPIO43"), ("RX", "GPIO44"), ("SDA", "GPIO35"), ("SCL", "GPIO36"), ("SS", "GPIO10"), ("MOSI", "GPIO11"), ("MISO", "GPIO13"),
     ("SCK", "GPIO12"),
 ];
+/// Printed on Espressif's own kit, where four of them are pins of its flash.
+const KIT_FIRST: &[(&str, &str)] = &[
+    ("TX", "GPIO1"), ("RX", "GPIO3"), ("D0", "GPIO7"), ("D1", "GPIO8"), ("D2", "GPIO9"), ("D3", "GPIO10"), ("CLK", "GPIO6"),
+    ("CMD", "GPIO11"), ("FSVP", "GPIO37"), ("FSVN", "GPIO38"),
+];
+/// Printed on most others: the number of the pin behind a D or a P.
+const PLAIN_FIRST: &[(&str, &str)] = &[
+    ("TX", "GPIO1"), ("RX", "GPIO3"), ("RX2", "GPIO16"), ("TX2", "GPIO17"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"),
+    ("D3", "GPIO3"), ("D4", "GPIO4"), ("D5", "GPIO5"), ("D12", "GPIO12"), ("D13", "GPIO13"), ("D14", "GPIO14"), ("D15", "GPIO15"),
+    ("D16", "GPIO16"), ("D17", "GPIO17"), ("D18", "GPIO18"), ("D19", "GPIO19"), ("D21", "GPIO21"), ("D22", "GPIO22"),
+    ("D23", "GPIO23"), ("D25", "GPIO25"), ("D26", "GPIO26"), ("D27", "GPIO27"), ("D32", "GPIO32"), ("D33", "GPIO33"),
+    ("D34", "GPIO34"), ("D35", "GPIO35"), ("D36", "GPIO36"), ("D39", "GPIO39"), ("P0", "GPIO0"), ("P2", "GPIO2"), ("P4", "GPIO4"),
+    ("P5", "GPIO5"), ("P12", "GPIO12"), ("P13", "GPIO13"), ("P14", "GPIO14"), ("P15", "GPIO15"), ("P16", "GPIO16"), ("P17", "GPIO17"),
+    ("P18", "GPIO18"), ("P19", "GPIO19"), ("P21", "GPIO21"), ("P22", "GPIO22"), ("P23", "GPIO23"), ("P25", "GPIO25"), ("P26", "GPIO26"),
+    ("P27", "GPIO27"), ("P32", "GPIO32"), ("P33", "GPIO33"), ("P34", "GPIO34"), ("P35", "GPIO35"), ("SDA", "GPIO21"), ("SCL", "GPIO22"),
+    ("SCK", "GPIO18"), ("MISO", "GPIO19"), ("MOSI", "GPIO23"), ("SS", "GPIO5"), ("A0", "GPIO36"), ("A3", "GPIO39"), ("A4", "GPIO32"),
+    ("A5", "GPIO33"), ("A6", "GPIO34"), ("A7", "GPIO35"), ("DAC1", "GPIO25"), ("DAC2", "GPIO26"),
+];
+const D1_FIRST: &[(&str, &str)] = &[
+    ("D0", "GPIO26"), ("D1", "GPIO22"), ("D2", "GPIO21"), ("D3", "GPIO17"), ("D4", "GPIO16"), ("D5", "GPIO18"), ("D6", "GPIO19"),
+    ("D7", "GPIO23"), ("D8", "GPIO5"), ("A0", "GPIO36"), ("TX", "GPIO1"), ("RX", "GPIO3"), ("SDA", "GPIO21"), ("SCL", "GPIO22"),
+];
+const CAM_FIRST: &[(&str, &str)] = &[("U0R", "GPIO3"), ("U0T", "GPIO1"), ("UOR", "GPIO3"), ("UOT", "GPIO1"), ("RX", "GPIO3"), ("TX", "GPIO1")];
+const FEATHER_FIRST: &[(&str, &str)] = &[
+    ("TX", "GPIO17"), ("RX", "GPIO16"), ("SDA", "GPIO23"), ("SCL", "GPIO22"), ("MOSI", "GPIO18"), ("MO", "GPIO18"), ("MISO", "GPIO19"),
+    ("MI", "GPIO19"), ("SCK", "GPIO5"), ("A0", "GPIO26"), ("A1", "GPIO25"), ("A2", "GPIO34"), ("A3", "GPIO39"), ("A4", "GPIO36"),
+    ("A5", "GPIO4"), ("A6", "GPIO14"), ("A7", "GPIO32"), ("A8", "GPIO15"), ("A9", "GPIO33"), ("A10", "GPIO27"), ("A11", "GPIO12"),
+    ("A12", "GPIO13"), ("D21", "GPIO21"), ("D14", "GPIO14"), ("D32", "GPIO32"), ("D15", "GPIO15"), ("D33", "GPIO33"),
+    ("D27", "GPIO27"), ("D12", "GPIO12"), ("D13", "GPIO13"),
+];
+const FEATHER_V2: &[(&str, &str)] = &[
+    ("TX", "GPIO8"), ("RX", "GPIO7"), ("SDA", "GPIO22"), ("SCL", "GPIO20"), ("MOSI", "GPIO19"), ("MO", "GPIO19"), ("MISO", "GPIO21"),
+    ("MI", "GPIO21"), ("SCK", "GPIO5"), ("A0", "GPIO26"), ("A1", "GPIO25"), ("A2", "GPIO34"), ("A3", "GPIO39"), ("A4", "GPIO36"),
+    ("A5", "GPIO4"), ("D37", "GPIO37"), ("D14", "GPIO14"), ("D32", "GPIO32"), ("D15", "GPIO15"), ("D33", "GPIO33"),
+    ("D27", "GPIO27"), ("D12", "GPIO12"), ("D13", "GPIO13"),
+];
+const QTPY_FIRST: &[(&str, &str)] = &[
+    ("TX", "GPIO32"), ("RX", "GPIO7"), ("SDA", "GPIO4"), ("SCL", "GPIO33"), ("MOSI", "GPIO13"), ("MO", "GPIO13"), ("MISO", "GPIO12"),
+    ("MI", "GPIO12"), ("SCK", "GPIO14"), ("A0", "GPIO26"), ("A1", "GPIO25"), ("A2", "GPIO27"), ("A3", "GPIO15"),
+];
+const BEETLE_FIRST: &[(&str, &str)] = &[
+    ("D0", "GPIO3"), ("D1", "GPIO1"), ("D2", "GPIO25"), ("D3", "GPIO26"), ("D4", "GPIO27"), ("D5", "GPIO0"), ("D6", "GPIO14"),
+    ("D7", "GPIO13"), ("D8", "GPIO5"), ("D9", "GPIO2"), ("D10", "GPIO17"), ("D11", "GPIO16"), ("D12", "GPIO4"), ("D13", "GPIO12"),
+    ("A0", "GPIO36"), ("A1", "GPIO39"), ("A2", "GPIO34"), ("A3", "GPIO35"), ("A4", "GPIO15"), ("SDA", "GPIO21"), ("SCL", "GPIO22"),
+    ("SCK", "GPIO18"), ("MISO", "GPIO19"), ("MOSI", "GPIO23"), ("TX", "GPIO1"), ("RX", "GPIO3"),
+];
+/// The blue lamp that most boards with a first ESP32 have.
+const AT_2: &[Lamp] = &[lamp(2, BLUE, 2.8, 1000.0, false)];
+const AT_5: &[Lamp] = &[lamp(5, BLUE, 2.8, 1000.0, true)];
+const AT_13: &[Lamp] = &[lamp(13, RED, 1.9, 1000.0, false)];
+
 /// As its small programs for Arduino name them.
 const PLAIN_H2: &[(&str, &str)] = &[
     ("TX", "GPIO24"), ("RX", "GPIO23"), ("A0", "GPIO1"), ("A1", "GPIO2"), ("A2", "GPIO3"), ("A3", "GPIO4"), ("A4", "GPIO5"),
@@ -663,6 +741,76 @@ const ALL: &[Ready] = &[
         lacks: "its Bluetooth and the switch of its colour lamp at GPIO38 aren't simulated",
         ..esp_s3(&["QTPYESP32S3"], "ESP32-S3-N8", QTPY_S3)
     },
+    esp_first(
+        &[
+            "ESP32DEVKITC", "ESP32DEVKITCV4", "ESP32DEVKITC32D", "ESP32DEVKITC32DF", "ESP32DEVKITC32E", "ESP32DEVKITC32U", "ESP32DEVKITC32UE",
+            "ESP32DEVKITCS1", "ESP32COREBOARDV2", "ESP32COREBOARD",
+        ],
+        "ESP32-WROOM-32E-N4",
+        KIT_FIRST,
+    ),
+    esp_first(&["ESP32DEVKITCVE", "ESP32DEVKITCVIE", "ESP32DEVKITCVB", "ESP32DEVKITCVIB"], "ESP32-WROVER-E-N4R8", KIT_FIRST),
+    esp_first(&["ESP32PICOKIT", "ESP32PICOKITV4", "ESP32PICOKITV41", "ESP32PICOKIT1"], "ESP32-PICO-D4", KIT_FIRST),
+    Ready {
+        lamps: AT_2,
+        ..esp_first(
+            &[
+                "ESP32DEVKITV1", "ESP32DEVKIT", "ESP32DEVKITV1DOIT", "ESP32DEVKITDOIT", "DOITESP32", "DOITESP32DEVKITV1", "ESP32DEVKIT30PIN",
+                "ESP32DEVKITV130PIN", "ESP32DEVKIT38PIN", "ESP32DEVBOARD", "ESP32NODEMCU", "NODEMCUESP32", "NODEMCU32S", "NODEMCUESP32S",
+                "ESP32NODEMCU32S", "NODEMCU32", "ESP3230PIN", "ESP3238PIN",
+            ],
+            "ESP32-WROOM-32-N4",
+            PLAIN_FIRST,
+        )
+    },
+    Ready {
+        lamps: AT_2,
+        ways: &[(0, 1, Way::Linear(3.3, 0.25))],
+        ..esp_first(
+            &["D1MINIESP32", "ESP32D1MINI", "WEMOSD1MINI32", "D1MINI32", "ESP32MINIKIT", "MHETLIVEMINIKIT", "MHETLIVEESP32MINIKIT"],
+            "ESP32-WROOM-32-N4",
+            D1_FIRST,
+        )
+    },
+    Ready { lamps: AT_5, ways: &[(0, 1, Way::Linear(3.3, 0.25))], ..esp_first(&["LOLIN32", "LOLIND32"], "ESP32-WROOM-32-N4", PLAIN_FIRST) },
+    Ready { lamps: AT_5, ways: &[(0, 1, Way::Linear(3.3, 0.25))], ..esp_first(&["LOLIND32PRO"], "ESP32-WROVER-N4R8", PLAIN_FIRST) },
+    Ready {
+        lamps: &[lamp(22, BLUE, 2.8, 1000.0, true)],
+        ways: &[(0, 1, Way::Linear(3.3, 0.25))],
+        ..esp_first(&["LOLIN32LITE"], "ESP32-WROOM-32-N4", PLAIN_FIRST)
+    },
+    Ready {
+        lamps: &[lamp(33, RED, 1.9, 1000.0, true)],
+        rails: &[&["5V", "+5V"], &["3V3", "+3V3", "3.3V", "+3.3V", "VCC"]],
+        usb: None,
+        rest: None,
+        talks: false,
+        lacks: "its Bluetooth, its camera, its card and its bright lamp at GPIO4 aren't simulated",
+        ..esp_first(&["ESP32CAM", "ESP32CAMAITHINKER"], "ESP32-WROVER-N4R8", CAM_FIRST)
+    },
+    feather_first(&["HUZZAH32", "FEATHERHUZZAH32", "FEATHERESP32", "ESP32FEATHER"], "ESP32-WROOM-32-N4", FEATHER_FIRST),
+    Ready {
+        lamps: &[lamp(13, BLUE, 2.8, 1000.0, false)],
+        ..feather_first(&["ESP32THINGPLUS", "SPARKFUNESP32THINGPLUS"], "ESP32-WROOM-32E-N16", FEATHER_FIRST)
+    },
+    Ready {
+        glows: Some(0),
+        lacks: "its Bluetooth and the switch of its colour lamp at GPIO2 aren't simulated",
+        ..feather_first(&["FEATHERESP32V2", "ESP32FEATHERV2"], "ESP32-PICO-V3-02", FEATHER_V2)
+    },
+    Ready {
+        glows: Some(5),
+        rest: None,
+        ways: &[(0, 1, Way::Linear(3.3, 0.25))],
+        lacks: "its Bluetooth and the switch of its colour lamp at GPIO8 aren't simulated",
+        ..esp_first(&["QTPYESP32", "QTPYESP32PICO"], "ESP32-PICO-V3-02", QTPY_FIRST)
+    },
+    Ready {
+        lamps: &[lamp(2, GREEN, 2.8, 1000.0, false)],
+        glows: Some(5),
+        ways: &[(0, 1, Way::Linear(3.3, 0.25))],
+        ..esp_first(&["FIREBEETLE2ESP32E", "FIREBEETLEESP32E", "DFR0654"], "ESP32-WROOM-32E-N4", BEETLE_FIRST)
+    },
     pill(&["BLACKPILLF401CC", "BLACKPILLSTM32F401CC", "STM32F401CCU6BLACKPILL", "STM32F401CCBLACKPILL", "F401CCBLACKPILL"], "STM32F401CC"),
     pill(&["BLACKPILLF401CE", "BLACKPILLSTM32F401CE", "STM32F401CEU6BLACKPILL", "STM32F401CEBLACKPILL", "F401CEBLACKPILL"], "STM32F401CE"),
     pill(&["BLACKPILL", "WEACTF411", "MINISTM32F4X1", "MINIF4"], "STM32F411CE"),
@@ -977,11 +1125,23 @@ mod tests {
             ("LOLIN_S3_MINI", "ESP32-S3-FH4R2"),
             ("LOLIN_S3", "ESP32-S3-WROOM-1-N16R8"),
             ("ADAFRUIT_FEATHER_ESP32-S3", "ESP32-S3-N4R2"),
+            ("ESP32-DEVKITC-32E", "ESP32-WROOM-32E-N4"),
+            ("ESP32-DEVKITC-VE", "ESP32-WROVER-E-N4R8"),
+            ("ESP32-PICO-KIT", "ESP32-PICO-D4"),
+            ("ESP32_DEVKIT_V1_DOIT", "ESP32-WROOM-32-N4"),
+            ("NODEMCU-32S", "ESP32-WROOM-32-N4"),
+            ("WEMOS_D1_MINI_ESP32", "ESP32-WROOM-32-N4"),
+            ("WEMOS_LOLIN32_LITE", "ESP32-WROOM-32-N4"),
+            ("LOLIN_D32_PRO", "ESP32-WROVER-N4R8"),
+            ("ESP32-CAM", "ESP32-WROVER-N4R8"),
+            ("ADAFRUIT_HUZZAH32", "ESP32-WROOM-32-N4"),
+            ("ADAFRUIT_FEATHER_ESP32_V2", "ESP32-PICO-V3-02"),
+            ("ADAFRUIT_QTPY_ESP32", "ESP32-PICO-V3-02"),
         ] {
             assert_eq!(of_name(names).and_then(Ready::chip), Chip::of(chip), "{names}");
         }
         for other in [
-            "ARDUINO_NANO_EVERY", "ESP32-S3-WROOM-1", "ARDUINO_NANO_RP2040_CONNECT", "RASPBERRYPI_PICO_2",
+            "ARDUINO_NANO_EVERY", "ESP32-S3-WROOM-1", "ESP32-WROOM-32E", "ESP32-S2-DEVKITC-1", "ADAFRUIT_FEATHER_ESP32-S2", "ARDUINO_NANO_RP2040_CONNECT", "RASPBERRYPI_PICO_2",
             "RP2040", "PICOBLADE", "ARDUINO_UNO_R4", "ATMEGA328P-PU", "XIAO-RP2350", "BLACKPILL_STM32F103C8T6", "NUCLEO144-F429ZI", "BLACKPILL_H750",
         ] {
             assert!(of_name(other).is_none(), "{other}");
@@ -1034,6 +1194,17 @@ mod tests {
             ("ARDUINO_NANO_ESP32", "D13/SCK", 48),
             ("ARDUINO_NANO_ESP32", "A4/SDA", 11),
             ("ESP32-S3-DEVKITC-1", "48", 48),
+            ("ESP32-DEVKITC-32E", "D2", 9),
+            ("ESP32-DEVKITC-32E", "VP", 36),
+            ("ESP32-DEVKITC-32E", "TXD0/IO1", 1),
+            ("ESP32-DEVKIT-V1", "D2", 2),
+            ("ESP32-DEVKIT-V1", "TX2", 17),
+            ("NODEMCU-32S", "P34", 34),
+            ("D1_MINI_ESP32", "D4", 16),
+            ("ESP32-CAM", "U0R", 3),
+            ("ESP32-CAM", "IO33", 33),
+            ("HUZZAH32", "A0", 26),
+            ("HUZZAH32", "21", 21),
             ("ESP32-S3-DEVKITC-1", "GPIO4/ADC1_CH3", 4),
         ] {
             assert_eq!(of_name(names).unwrap().leg(name, ""), Some(Leg::Pin(pin)), "{names} {name}");
