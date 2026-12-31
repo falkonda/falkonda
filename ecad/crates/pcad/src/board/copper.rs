@@ -89,11 +89,19 @@ impl<'a> Converter<'a> {
     pub fn copper(&mut self) {
         let mut unpoured = Vec::new();
         for (p, layer) in self.drawn_on("copperpour95") {
-            let Some(zone) = self.pour(p, layer) else {
-                let text = "Copper areas that are not closed or on no copper layer";
-                self.report.item(Level::Lost, text, said(p.place()));
+            let Some(mut zone) = self.pour(p, layer) else {
+                let text = "Copper areas that are not closed";
+                self.report.item(Level::Lost, text, format!("{} on {}", p.word("netnameref"), layer.name()));
                 continue;
             };
+            if !layer.is_copper() {
+                // On the solder mask it is an opening.
+                let ring = std::mem::take(&mut zone.outline);
+                let areas: Vec<Chain> = zone.fills.iter().map(|f| Chain::from_points(f.1.clone())).collect();
+                let areas = if areas.is_empty() { ring } else { areas };
+                self.board.drawings.extend(areas.into_iter().map(|c| Drawing::filled(Geometry::Polygon(c), layer)));
+                continue;
+            }
             if zone.fills.is_empty() && !zone.empty {
                 unpoured.push(format!("{} on {}", self.board.nets[zone.net], layer.name()));
             }
@@ -155,7 +163,7 @@ impl<'a> Converter<'a> {
     }
 
     fn pour(&mut self, p: &'a Node, layer: Layer) -> Option<Zone> {
-        let ring = ring_of(p).filter(|_| layer.is_copper())?;
+        let ring = ring_of(p)?;
         let net = p.get("netnameref").or_else(|| p.get("pcbpoly")?.get("netnameref")).map_or(0, |n| self.net(n.text(0)));
         let pen = shape::width(p);
         let mut copper = PolySet::new();

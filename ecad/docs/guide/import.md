@@ -5,7 +5,7 @@
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD
 
 Drop a file or a whole folder on the start screen, or press **Bring over a folder**. With a command:
 
@@ -50,6 +50,16 @@ Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CAD
 Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. A library is three files:
 the list of parts (`.lib`), its symbols (`.csa`) and its footprints (`.cpa`). Leave them together and drop the list on the
 window, or add it with `ecad parts add parts.lib`.
+
+### P-CAD
+
+Falkonda reads the text files of P-CAD, not those it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type,
+for boards (`.pcb`) and schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
+
+Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. Add a library by dropping it on
+the window, or with `ecad parts add parts.lia`.
+
+Supply pins that a schematic of P-CAD does not show stand below the drawing, each with the name of its net.
 
 ## Keys you know
 
