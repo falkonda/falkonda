@@ -321,6 +321,8 @@ commands! {
     Wanted "Say what I want of the tracks" "I",
     Rules "Rules of this board: widths, gaps, vias and net classes" "Shift I",
     Fill "Fill all copper areas again" "B",
+    FillSome "Fill only the selected copper areas" "",
+    Teardrops "Teardrops: more copper at pads and vias" "",
     Make "Make the files for the board house" "Ctrl M",
     Many "Several boards on one sheet (panel)" "",
     Drawings "Drawings for the board house, assembly and the case" "",
@@ -364,7 +366,7 @@ impl Command {
         use Command::*;
         matches!(self, Lock | Returns | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
-            || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill)
+            || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
             || matches!(self, Simulate | Live | FirstOn | Broken | Analyzer | Wanted | Rules | Flex | Signals)
     }
 
@@ -642,6 +644,7 @@ pub struct App {
     pub live: Live,
     pub(crate) numbering: Option<Numbering>,
     pub(crate) printed: Option<crate::printed::Printing>,
+    pub(crate) dropping: Option<crate::drops::Dropping>,
     pub(crate) naming: Option<crate::naming::Naming>,
     pub(crate) replace: Option<crate::replace::Replace>,
     pub(crate) table: Option<crate::table::Parts>,
@@ -824,6 +827,7 @@ impl App {
             live: Live::default(),
             numbering: None,
             printed: None,
+            dropping: None,
             naming: None,
             replace: None,
             table: None,
@@ -1445,6 +1449,8 @@ impl App {
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
             Command::Fill => self.fill_copper(),
+            Command::FillSome => self.fill_some(),
+            Command::Teardrops => self.choose_drops(),
             Command::Route => self.route_all(),
             Command::Arrange => self.place_from_anywhere(),
             Command::Panels => self.panels = !self.panels,
@@ -1872,6 +1878,7 @@ impl App {
             || self.new_part.open
             || self.numbering.is_some()
             || self.printed.is_some()
+            || self.dropping.is_some()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -1978,6 +1985,7 @@ impl App {
             || self.about_open
             || self.numbering.is_some()
             || self.printed.is_some()
+            || self.dropping.is_some()
             || self.arrival.is_some()
             || self.followed.is_some()
             || self.newer.is_some()
@@ -2033,6 +2041,7 @@ impl App {
             || self.followed.is_some()
             || self.numbering.is_some()
             || self.printed.is_some()
+            || self.dropping.is_some()
             || self.prefs_open
             || self.about_open
             || self.newer.is_some()

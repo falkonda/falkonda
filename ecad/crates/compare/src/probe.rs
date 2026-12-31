@@ -91,18 +91,8 @@ fn copy_schematic(board: &Path, to: &Path) -> Result<bool, Failure> {
     Ok(true)
 }
 
-/// What KiCad writes about a board. `probe` is the variable that tells it what to write, and
-/// `inputs` are files it needs, by the variables that name them.
-pub fn ask(file: &Path, saved: Option<&Path>, probe: &str, inputs: &[(&str, &str)]) -> Result<String, Failure> {
-    let unique = file.to_string_lossy().bytes().fold(0u64, |h, b| h.wrapping_mul(31) + b as u64);
-    let stem = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let answers = saved.map(|dir| dir.join(format!("{stem}-{unique:x}.txt")));
-    if let Some(text) = answers.as_ref().and_then(|p| std::fs::read(p).ok()) {
-        return Ok(String::from_utf8_lossy(&text).into_owned());
-    }
-    // KiCad may write next to the board, so it gets a copy.
-    let work = std::env::temp_dir().join(format!("ecad-probe-{}-{unique:x}", std::process::id()));
-    std::fs::create_dir_all(&work)?;
+/// Copies a board with its rules, as KiCad may write beside it. Gives the place of the copy.
+pub fn copy_board(file: &Path, work: &Path) -> Result<PathBuf, Failure> {
     for extension in ["kicad_pcb", "kicad_pro", "kicad_dru", "pro"] {
         let from = file.with_extension(extension);
         if from.exists() {
@@ -115,6 +105,22 @@ pub fn ask(file: &Path, saved: Option<&Path>, probe: &str, inputs: &[(&str, &str
         let table = table.replace("${KIPRJMOD}", &folder).replace("$(KIPRJMOD)", &folder);
         std::fs::write(work.join("fp-lib-table"), table)?;
     }
+    Ok(work.join(file.file_name().unwrap_or_default()))
+}
+
+/// What KiCad writes about a board. `probe` is the variable that tells it what to write, and
+/// `inputs` are files it needs, by the variables that name them.
+pub fn ask(file: &Path, saved: Option<&Path>, probe: &str, inputs: &[(&str, &str)]) -> Result<String, Failure> {
+    let unique = file.to_string_lossy().bytes().fold(0u64, |h, b| h.wrapping_mul(31) + b as u64);
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let answers = saved.map(|dir| dir.join(format!("{stem}-{unique:x}.txt")));
+    if let Some(text) = answers.as_ref().and_then(|p| std::fs::read(p).ok()) {
+        return Ok(String::from_utf8_lossy(&text).into_owned());
+    }
+    // KiCad may write next to the board, so it gets a copy.
+    let work = std::env::temp_dir().join(format!("ecad-probe-{}-{unique:x}", std::process::id()));
+    std::fs::create_dir_all(&work)?;
+    let own = copy_board(file, &work)?;
     // One of the answers is a whole board.
     let (name, last) = if probe == "ECAD_REFILL" { ("answers.kicad_pcb", ")\n") } else { ("answers.txt", "end\n") };
     let out = work.join(name);
@@ -126,7 +132,7 @@ pub fn ask(file: &Path, saved: Option<&Path>, probe: &str, inputs: &[(&str, &str
     if probe == "ECAD_REFILL" {
         command.arg("--refill-zones");
     }
-    command.arg(work.join(file.file_name().unwrap_or_default())).env(probe, &out);
+    command.arg(own).env(probe, &out);
     for (name, content) in inputs {
         if std::env::var_os(name).is_none() {
             let list = work.join(name);

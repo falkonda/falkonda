@@ -1408,6 +1408,7 @@ dependencies = [
  "ecad-stackup",
  "ecad-step",
  "ecad-table",
+ "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1676,6 +1677,7 @@ dependencies = [
  "ecad-stackup",
  "ecad-step",
  "ecad-table",
+ "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -2785,6 +2787,7 @@ dependencies = [
  "ecad-sexpr",
  "ecad-shape",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@
 //! with `--teardrops` boards after a refill, and with `--drc` what the design rule check finds. See
 //! `rules.rs`, `fills.rs`, `teardrops.rs` and `drc.rs`, and `libraries.rs` for how KiCad gets the
 //! libraries for it.
+//! With `--plain-drc`, compares the design rule check with a KiCad that knows nothing of us, see `plain.rs`.
 //!
 //! With `--live MOVES`, compares the check of what moves with that of the whole board, see
 //! `live.rs`.
@@ -25,6 +26,7 @@ mod libraries;
 mod live;
 mod nets;
 mod pages;
+mod plain;
 mod probe;
 mod rules;
 mod spice;
@@ -57,7 +59,7 @@ fn main() -> ExitCode {
     let mut newest = u32::MAX;
     let (mut nets, mut saved, mut pages, mut frames) = (false, false, false, false);
     let (mut with_rules, mut with_fills, mut with_drc, mut answers) = (false, false, false, None);
-    let (mut with_spice, mut page_frames, mut with_teardrops) = (false, false, false);
+    let (mut with_spice, mut page_frames, mut with_teardrops, mut plain_drc) = (false, false, false, false);
     let mut libraries = None;
     let mut moves = None;
     let mut boards = Vec::new();
@@ -77,11 +79,12 @@ fn main() -> ExitCode {
             "--fills" => with_fills = true,
             "--teardrops" => with_teardrops = true,
             "--drc" => with_drc = true,
+            "--plain-drc" => plain_drc = true,
             "--libraries" => libraries = args.next().map(PathBuf::from),
             "--live" => moves = args.next().and_then(|n| n.parse().ok()),
             "--pages" => pages = true,
             "--frames" => (pages, frames) = (true, true),
-            _ if with_rules || with_fills || with_drc || with_teardrops || moves.is_some() => {
+            _ if with_rules || with_fills || with_drc || with_teardrops || plain_drc || moves.is_some() => {
                 probe::find(Path::new(&a), &mut boards);
             }
             _ if nets || pages || with_spice => nets::find(Path::new(&a), &mut boards),
@@ -109,6 +112,9 @@ fn main() -> ExitCode {
     }
     if with_teardrops {
         return probe::run(&boards, |b| teardrops::compare(b, answers));
+    }
+    if plain_drc {
+        return probe::run(&boards, plain::compare);
     }
     if with_drc {
         return probe::run(&boards, |b| drc::compare(b, answers));

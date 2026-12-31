@@ -39,6 +39,8 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Flex => (4.2, "Film between two rigid boards. It bends where you say.", flexible),
         Command::Pair => (3.6, "Both lines go side by side, with the right gap.", pair),
         Command::Fill => (3.0, "The copper makes room for what has moved.", fill),
+        Command::FillSome => (3.0, "Only this area makes room again.", fill),
+        Command::Teardrops => (3.4, "The track gets wider where it meets a pad.", teardrops),
         Command::NextLoose => (3.4, "Goes from one gap to the next.", next_loose),
         Command::Loose => (3.6, "The thin lines show what still has to be joined.", loose),
         Command::Check => (3.2, "Each mistake is marked, and says what is wrong.", check),
@@ -522,6 +524,26 @@ fn fill(s: &mut Stage) {
     s.line(&[[28.0, y], [108.0, y]], TRACK, front().mix(theme::TEXT, 0.25));
     s.pad([28.0, y], front().mix(theme::TEXT, 0.25));
     s.pad([108.0, y], front().mix(theme::TEXT, 0.25));
+    s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
+}
+
+fn teardrops(s: &mut Stage) {
+    s.field(BOARD[0], BOARD[1], 0.0, laminate());
+    let (y, r, near) = (52.0, 13.0, s.since(1.2, 0.7));
+    let ends = [[34.0, y], [106.0, y]];
+    for (x, side) in [(ends[0][0], 1.0), (ends[1][0], -1.0)] {
+        // Slices, as a stage has no triangles.
+        for i in 0..24 {
+            let t = i as f32 / 24.0;
+            let half = 2.5 + (r - 3.0) * (1.0 - t);
+            let (a, b) = (x + side * 26.0 * t, x + side * 26.0 * (t + 0.05));
+            s.field([a.min(b), y - half], [a.max(b), y + half], 0.0, front().fade(near));
+        }
+    }
+    s.line(&ends, TRACK, front());
+    for at in ends {
+        s.arc(at, r - 3.0, 0.0, TAU, 6.0, front());
+    }
     s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
 }
 
