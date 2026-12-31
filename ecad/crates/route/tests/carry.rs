@@ -1,5 +1,4 @@
-//! Par    let is_old = |t: &ecad_board::Track| t.start.y == 10 * MM && t.end.y == 10 * MM && t.start.distance(t.end) > 14.9e6;
-    assert!(!new.tracks.iter().any(is_old));s that move, with the tracks that go along and those that make way.
+//! Parts that move, with the tracks that go along and those that make way.
 
 use ecad_board::{Board, NetId};
 use ecad_geom::{Pt, pt};
@@ -151,7 +150,10 @@ fn a_track_that_is_there_twice_goes_as_one() {
     assert!(m.is_ok);
     let new = after(&board, &m.changes, by);
     assert_eq!(faults(&new), Vec::<String>::new());
-    assert_eq!(new.tracks.iter().filter(|t| (t.end.y - t.start.y, t.start.y) == (0, 10 * MM) && t.start.distance(t.end) > 14.9e6).count(), 0);
+    let is_old = |t: &ecad_board::Track| {
+        t.start.y == 10 * MM && t.end.y == 10 * MM && t.start.distance(t.end) > 14.9e6
+    };
+    assert!(!new.tracks.iter().any(is_old));
 }
 
 /// J2 with a row of so many pads, which is part 2, and tracks straight on to the same row at J1.

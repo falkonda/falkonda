@@ -1470,7 +1470,10 @@ impl Shove {
                 break;
             }
             let Some(line) = self.missed(world, parent, settings) else { break };
-            outcome = if turn == TURNS { Outcome::Failed } else { self.push(world, line) };
+            outcome = match line {
+                Some(line) if turn < TURNS => self.push(world, line),
+                _ => Outcome::Failed,
+            };
             if outcome == Outcome::Done {
                 outcome = self.settle(world, settings);
             }
@@ -1488,19 +1491,29 @@ impl Shove {
         false
     }
 
-    /// A line that was changed since a branch and still is too close to something.
-    fn missed(&self, world: &World, since: NodeId, settings: &Settings) -> Option<Line> {
+    /// A line that was changed since a branch and still is too close to something. None inside if
+    /// that is a via, whose hole has to keep away from those of its own net too. Two on the same
+    /// spot don't see each other.
+    fn missed(&self, world: &World, since: NodeId, settings: &Settings) -> Option<Option<Line>> {
         let old: FastSet<ItemId> = world.changes(since).1.into_iter().collect();
         let new = world.changes(self.current).1.into_iter();
         let mut seen: FastSet<ItemId> = FastSet::default();
         for id in new.filter(|id| !id.is_hole() && !old.contains(id)) {
-            if !world.item(id).is_track() || !seen.insert(id) {
+            let item = world.item(id);
+            if item.is_via() {
+                let joint = world.joint_of(self.current, item.pos, item);
+                let is_double = joint.is_some_and(|j| world.count(j, Kinds::VIA) > 1);
+                if is_double || !world.hits(self.current, &item.into(), &Search::default()).is_empty() {
+                    return Some(None);
+                }
+            }
+            if !item.is_track() || !seen.insert(id) {
                 continue;
             }
             let (line, _) = self.line_of(world, id);
             seen.extend(&line.links);
             if self.nearest(world, &line, settings).is_some() {
-                return Some(line);
+                return Some(Some(line));
             }
         }
         None
