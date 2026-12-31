@@ -15,4 +15,9 @@ fn main() {
     std::fs::create_dir_all(to).unwrap();
     std::fs::write(to.join("pins.py"), ecad_starter::python::pins(&plan, name)).unwrap();
     std::fs::write(to.join("main.py"), ecad_starter::python::main(name)).unwrap();
+    let ino = to.parent().unwrap().join("ino").join(name);
+    std::fs::create_dir_all(&ino).unwrap();
+    std::fs::write(ino.join("pins.h"), ecad_starter::arduino::pins(&plan, name)).unwrap();
+    std::fs::write(ino.join(format!("{name}.ino")), ecad_starter::arduino::main(name)).unwrap();
+    println!("{}", ecad_starter::arduino::board(&plan).0);
 }

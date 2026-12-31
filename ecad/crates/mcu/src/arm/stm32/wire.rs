@@ -53,7 +53,7 @@ pub(in crate::arm) struct Wire {
     hears: bool,
     /// A byte that came while the last one wasn't read yet.
     second_byte: Option<u8>,
-    /// What it answers to this byte, and what it was told to answer as the byte began.
+    /// What it answers to this byte, and what it was told to answer as the one before ended.
     answers: bool,
     ahead: bool,
     does: Does,
@@ -168,7 +168,6 @@ impl Wire {
     fn byte(&mut self, value: u8, now: u64) {
         self.status &= !FINISHED;
         self.shift = value;
-        self.ahead = self.controls[0] & ANSWER != 0;
         self.put(0);
         self.go(Does::Low(0), now + self.times().0);
     }
@@ -271,6 +270,8 @@ impl Wire {
         self.clock = false;
         self.line = true;
         if self.hears {
+            // What the program says now about the byte that comes next.
+            self.ahead = self.controls[0] & ANSWER != 0;
             if self.status & HEARD == 0 {
                 self.data = self.shift;
                 self.status |= HEARD;
@@ -291,6 +292,7 @@ impl Wire {
             // The lowest bit of the address says who talks.
             if self.was_for_hearing {
                 self.answers = true;
+                self.ahead = self.controls[0] & ANSWER != 0;
             } else {
                 self.second |= SENDS;
                 self.status |= EMPTY;

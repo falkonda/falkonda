@@ -220,6 +220,12 @@ impl Brain {
         Some(all.map(|r| r.which).collect())
     }
 
+    /// A pin that can be this line of an interface and has nothing else to do.
+    pub fn spare(&self, which: &str, bus: Bus, line: Line, taken: &[Pin]) -> Option<Pin> {
+        let can = |p: &&Pin| self.roles(**p).iter().any(|r| r.bus == bus && r.line == line && r.which == which);
+        self.functions.keys().filter(can).find(|p| !taken.contains(p)).copied()
+    }
+
     /// The converter and its channel at a pin.
     pub fn analog(&self, pin: Pin) -> Option<(u8, u8)> {
         let n = pin.0 as u8;

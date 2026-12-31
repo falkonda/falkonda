@@ -3,6 +3,7 @@
 //! Arduino and MicroPython, and as an overlay for Zephyr.
 
 mod address;
+pub mod arduino;
 mod brain;
 mod circuit;
 mod formula;
