@@ -42,9 +42,9 @@ write their own (`src/tests.rs`). LTspice's own symbols and models belong to its
 - All 249 public schematics that were found come in. In each, the nets are compared with those of the original: no difference.
 - **KiCad 11 has the same nets in all 249**, by the pins that both have. It had no LTspice, so it got our drawings as symbols. 7 of the files
   use LT1010 or LTC1043, which neither has: they are boxes with pins where wires end here, and have no pins there.
-- Of 243 results, `ecad simulate` runs 198 without a word, each with 12 seconds. 24 lack a parameter or a source that is in no file, 6 take longer (oscillators),
-  6 have measurements or signals that are not known, 2 have a formula of Laplace, 3 find no solution. The numbers were not compared with LTspice itself,
-  because there was none to run.
+- Of 243 results, `ecad simulate` runs 202, each within 12 seconds. 28 lack a parameter or a source that is in no file, 5 have measurements or
+  signals that are not known, 4 find no solution, 2 have a formula of Laplace, 2 take longer. The voltages were not compared with LTspice
+  itself, because there was none to run.
 - 65 symbols of people come in as parts.
 - KiCad's check of the wiring finds nothing in most; in the others wires that end nowhere, in the original too.
 
