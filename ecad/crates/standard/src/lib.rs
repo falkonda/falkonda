@@ -68,6 +68,12 @@ pub fn libraries() -> Vec<Library> {
             description: "Diodes that lie on the board",
             footprints: diode::all(),
         },
+        Library { name: "Fuse", description: "Fuses", footprints: chip::fuses() },
+        Library {
+            name: "Inductor_SMD",
+            description: "Inductors that lie on the board",
+            footprints: chip::inductors(),
+        },
         Library {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",

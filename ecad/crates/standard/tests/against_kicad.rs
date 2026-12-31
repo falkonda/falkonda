@@ -49,7 +49,9 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 9] = [
+const PARTLY: [&str; 11] = [
+    "Fuse",
+    "Inductor_SMD",
     "Diode_SMD",
     "Package_TO_SOT_SMD",
     "Package_SO",
@@ -95,8 +97,14 @@ fn pads_are_where_kicad_has_them() {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < by)
             };
             // KiCad's has 6.38 mm where its name says 6.35.
-            let is_chip = library.name.ends_with("_SMD");
-            let by = if is_chip {
+            let is_chip = library.name.ends_with("_SMD") || library.name == "Fuse";
+            let by = if library.name == "Fuse" {
+                // Two makers want the pads of resettable fuses further apart.
+                0.17
+            } else if library.name == "Inductor_SMD" {
+                // KiCad has two that are nearer to each other, or narrower, than Vishay wants them.
+                0.16
+            } else if is_chip {
                 0.13
             } else if name.contains("Pitch6.35mm") {
                 0.031
@@ -117,7 +125,12 @@ fn pads_are_where_kicad_has_them() {
             let is_so = ["Package_SO", "Package_TO_SOT_SMD"].contains(&library.name);
             // KiCad's pads for diodes are not by the leads: SOD-123 is 1.2 mm wide
             // for 0.65 mm, SOD-323 0.6 mm long where leads can lie on 0.8 mm.
-            let size_by = if library.name == "Diode_SMD" { 0.41 } else { 0.21 };
+            let size_by = match library.name {
+                "Diode_SMD" => 0.41,
+                "Fuse" => 0.38,
+                "Inductor_SMD" => 0.26,
+                _ => 0.21,
+            };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
