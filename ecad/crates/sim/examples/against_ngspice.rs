@@ -462,7 +462,8 @@ fn makers(folder: &Path, word: &str) {
             _ => {
                 let common = templates.get(template).map_or("", String::as_str);
                 let file = folder.join(format!("circuit-{}-{at}.cir", std::process::id()));
-                std::fs::write(&file, format!("{name}\n{body}{common}.end\n")).unwrap();
+                // Sources first: in that order ngspice finds the state at rest directly more often.
+                std::fs::write(&file, format!("{name}\n{common}{body}.end\n")).unwrap();
                 file
             }
         };
