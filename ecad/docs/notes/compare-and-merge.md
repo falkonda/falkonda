@@ -15,7 +15,7 @@ State: 31 December 2026.
   clocks and the eyes of fast signals. `shifts` pairs two of them by `ecad_diff::same`, so a renamed part or net stays the same one.
 - Nothing is told below `least.rs`. A test turns a board by 10° on its sheet, so that all squares of copper and heat lie
   otherwise, and nothing may be told. The example `turned` does that with any board. Its largest was 1.1 °C at 83 °C over the air, so
-  heat counts from 1 °C and from 3 % of what a part is warmer than the air.
+  heat counts from 1 °C and from 3 % of what a part is warmer than the air. On four KiCad demos (118 lines) nothing is told, and the nearest is at 0.67 of what counts.
 - `Pace` runs the board for up to 6 s of its own time, but no more than 60,000 steps in each of its three parts. It goes by steps and never by the
   clock of the computer, or two equal versions could differ.
 - Parts that only get warmer with the board around them are one line from the fourth on. A part that makes other heat has its own.
