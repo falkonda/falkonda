@@ -284,10 +284,14 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
 /// stay, because they are on the board and in parts lists.
 fn accept_designators(path: &Path, report: &mut Report) -> io::Result<()> {
     let design = Design::load(path).map_err(io::Error::other)?;
+    // One that is only letters is a name if no other part has it.
+    let is_name = |r: &str| {
+        r.len() > 1 && design.parts.iter().filter(|p| p.reference.eq_ignore_ascii_case(r)).count() == 1
+    };
     let odd = |r: &str| {
         !r.starts_with('#')
-            && r.contains(|c: char| c.is_ascii_digit())
             && r.ends_with(char::is_alphabetic)
+            && (r.contains(|c: char| c.is_ascii_digit()) || is_name(r))
     };
     let names: Vec<&str> =
         design.parts.iter().map(|p| p.reference.as_str()).filter(|r| odd(r)).collect();

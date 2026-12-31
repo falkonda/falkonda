@@ -302,10 +302,10 @@ pub fn symbol(name: &str, d: &Drawing, about: &str, numbers: &[String]) -> Symbo
     out
 }
 
-/// Whether something with this letter for SPICE is a part that one can buy.
+/// Whether something with this letter for SPICE can be a part on a board. Gates and blocks can.
 pub fn is_real(prefix: &str) -> bool {
     let first = prefix.trim().chars().next().map(|c| c.to_ascii_uppercase());
-    matches!(first, Some('R' | 'C' | 'L' | 'D' | 'Q' | 'M' | 'J' | 'Z' | 'X'))
+    matches!(first, None | Some('A' | 'R' | 'C' | 'L' | 'D' | 'Q' | 'M' | 'J' | 'Z' | 'X'))
 }
 
 fn fields(d: &Drawing, name: &str, about: &str) -> Vec<Field> {

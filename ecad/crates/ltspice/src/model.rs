@@ -6,7 +6,7 @@ use crate::shelf::{Files, Known, Origin, field};
 use crate::text;
 use ecad_import::schematic::Field;
 use ecad_import::{Level, Report};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 /// The attributes that go into a netlist, in their order there.
 pub const PARTS: [&str; 5] = ["SpiceModel", "Value", "Value2", "SpiceLine", "SpiceLine2"];
@@ -19,6 +19,8 @@ pub struct About<'a> {
     pub values: [String; 5],
     /// Those of its pins that go anywhere, by their numbers.
     pub connected: BTreeSet<String>,
+    /// Whether it is a coil in a loop without any resistance.
+    pub in_loop: bool,
 }
 
 /// The models of a design.
@@ -29,6 +31,8 @@ pub struct Models<'a> {
     pub made: BTreeMap<String, String>,
     /// The file for them.
     pub file: String,
+    /// The parameters that have a value, in small letters.
+    pub params: HashSet<String>,
     pub report: &'a mut Report,
 }
 
@@ -91,6 +95,10 @@ impl Models<'_> {
             'A' => (None, self.logic(a)),
             _ => {
                 let model = self.joined(a);
+                if model.to_ascii_lowercase().contains("laplace") {
+                    let text = "Sources with a formula of Laplace, which the simulation does not know here. A run stops there and says so";
+                    self.report.item(Level::Lost, text, a.name);
+                }
                 (None, if model.is_empty() { Vec::new() } else { line(letter, &model, &numbers, None) })
             }
         }
@@ -107,6 +115,11 @@ impl Models<'_> {
         let more: Vec<(String, String)> = a.values[2..].iter().flat_map(|v| made::values(v)).filter(|(n, _)| !is_only_said(n)).collect();
         let number = text::number(value);
         let is_named_so = a.name.to_ascii_uppercase().starts_with(letter);
+        if letter == 'L' && a.in_loop && !self.joined(a).to_ascii_lowercase().contains("rser") {
+            let text = "Coils in a loop without any resistance. They have a milliohm for the simulation, as LTspice gives to each";
+            self.report.item(Level::Info, text, a.name);
+            return (None, line(letter, &format!("{} Rser=1m", self.joined(a)), numbers, None));
+        }
         if let Some(number) = number.filter(|_| more.is_empty() && a.values[0].is_empty()) {
             let shown = text::value(number);
             let ends = [(numbers[0], "+"), (numbers[numbers.len() - 1], "-")];
@@ -133,6 +146,7 @@ impl Models<'_> {
             if model.to_ascii_lowercase().contains("wavefile") {
                 let text = "Sources that play a sound file, which the simulation can't do here";
                 self.report.item(Level::Lost, text, a.name);
+                model = "0".to_owned();
             }
         }
         if model.to_ascii_lowercase().contains("hc=") {

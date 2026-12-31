@@ -460,7 +460,11 @@ impl<'a> Flattener<'a> {
         let words = Words::new(&card.items);
         let kind = card.name.as_bytes()[0];
         match kind {
-            b'r' | b'c' | b'l' => self.passive(frame, card, &words, kind),
+            b'r' => self.passive(frame, card, &words, kind),
+            b'c' | b'l' => {
+                let element = self.passive(frame, card, &words, kind)?;
+                self.real(frame, &words, element)
+            }
             b'k' => self.coupling(frame, card, &words),
             b'v' | b'i' => {
                 let nodes = words.nodes(2)?;
@@ -469,7 +473,8 @@ impl<'a> Flattener<'a> {
                     b'v' => Kind::VoltageSource(source),
                     _ => Kind::CurrentSource(source),
                 };
-                self.finish(frame, card, &words, kind, &nodes, None)
+                let element = self.finish(frame, card, &words, kind, &nodes, None)?;
+                self.real(frame, &words, element)
             }
             b'b' => {
                 let nodes = words.nodes(2)?;
@@ -622,6 +627,69 @@ impl<'a> Flattener<'a> {
         }
         for flag in flags {
             element.settings.0.insert(flag.to_string(), Setting::Flag);
+        }
+        Ok(element)
+    }
+
+    /// What a real part has beside its value: LTspice takes it from the line of the part, as in
+    /// `C1 out 0 10u Rser=5m`. In series are `Rser` and `Lser`, around it all `Rpar` and `Cpar`.
+    fn real(&mut self, frame: usize, words: &Words, mut element: Element) -> Result<Element, String> {
+        if !self.scopes.dialect.ltspice {
+            return Ok(element);
+        }
+        let mut of = |name: &str| -> Result<Option<f64>, String> {
+            let Some(value) = words.named(name) else { return Ok(None) };
+            element.settings.0.remove(name);
+            Ok(Some(self.number(frame, value)?).filter(|v| *v != 0.0))
+        };
+        let [rser, lser, shunt, rpar, cpar] = [of("rser")?, of("lser")?, of("rlshunt")?, of("rpar")?, of("cpar")?];
+        let count = element.settings.or("m", 1.0);
+        let whole = [element.nodes[0], element.nodes[1]];
+        let outside = |t: &(usize, usize), at: usize| *t == (at, 0);
+        let (at, name, place) = (self.elements.len(), element.name.clone(), element.place.clone());
+        let mut add = |what: &str, nodes: [usize; 2], value: f64| {
+            let (kind, key, value) = match what.as_bytes()[0] {
+                b'r' => (Kind::Resistor, "r", value / count),
+                b'l' => (Kind::Inductor, "l", value / count),
+                _ => (Kind::Capacitor, "c", value * count),
+            };
+            let mut settings = Settings::default();
+            settings.set(key, value);
+            let name = format!("{name}#{what}");
+            self.extra.push(Element { name, kind, nodes: nodes.to_vec(), model: None, settings, place: place.clone() });
+            self.cards.len() + self.extra.len() - 1
+        };
+        let mut chain: Vec<usize> = Vec::new();
+        let mut from = whole[0];
+        for (what, value) in [("rser", rser), ("lser", lser)] {
+            let Some(value) = value else { continue };
+            self.names.nodes.push(format!("{name}#{what}"));
+            let to = self.names.nodes.len() - 1;
+            chain.push(add(what, [from, to], value));
+            if let Some(shunt) = shunt.filter(|_| what == "lser") {
+                let beside = add("rlshunt", [from, to], shunt);
+                if chain.len() == 1 {
+                    chain.push(beside);
+                }
+            }
+            from = to;
+        }
+        element.nodes[0] = from;
+        let around: Vec<usize> = [("rpar", rpar), ("cpar", cpar)].into_iter().filter_map(|(w, v)| Some(add(w, whole, v?))).collect();
+        // The current into a pin of a subcircuit goes through what is outside now.
+        for port in &mut self.names.ports {
+            if chain.is_empty() && around.is_empty() {
+                break;
+            }
+            let ends = [port.terminals.iter().any(|t| outside(t, at)), port.terminals.contains(&(at, 1))];
+            if ends[0] && !chain.is_empty() {
+                port.terminals.retain(|t| !outside(t, at));
+                let first = if rser.is_some() { &chain[..1] } else { &chain[..] };
+                port.terminals.extend(first.iter().map(|i| (*i, 0)));
+            }
+            for (end, _) in ends.iter().enumerate().filter(|(_, is_there)| **is_there) {
+                port.terminals.extend(around.iter().map(|i| (*i, end)));
+            }
         }
         Ok(element)
     }

@@ -37,9 +37,10 @@ pub fn convert(name: &str, data: &[u8], files: &Files) -> Import {
     let sheets: Vec<&Sheet> = leaves.iter().map(|l| &l.sheet).collect();
     let mut shelf = Shelf::new(&sheets, files, &mut report);
     let ground = shelf.symbols.add(ground());
-    let mut models = Models { files, libraries: Libraries::default(), made: BTreeMap::new(), file: format!("{}-models.lib", ecad_import::file_name(name)), report: &mut report };
+    let mut models = Models { files, libraries: Libraries::default(), made: BTreeMap::new(), file: format!("{}-models.lib", ecad_import::file_name(name)), params: HashSet::new(), report: &mut report };
     for t in sheets.iter().flat_map(|s| &s.texts).filter(|t| t.is_command) {
         models.libraries.learn(&t.note.text);
+        models.params.extend(commands::params(&t.note.text));
     }
     // Commands first: they name the files with the models that parts use.
     let texts: Vec<Vec<(usize, String, bool)>> = sheets.iter().map(|s| {
@@ -57,7 +58,7 @@ pub fn convert(name: &str, data: &[u8], files: &Files) -> Import {
     let mut out: Vec<Page> = Vec::new();
     for (i, leaf) in leaves.iter().enumerate() {
         let mut nets = Nets::new(&leaf.sheet);
-        let mut drawer = Drawer { leaf, index: i, shelf: &shelf, ground, fields: Vec::new(), connected: Vec::new() };
+        let mut drawer = Drawer { leaf, index: i, shelf: &shelf, ground, fields: Vec::new(), connected: Vec::new(), looped: HashSet::new() };
         drawer.look(&mut nets);
         drawer.model(&mut models);
         let mut own = Own { names: &mut names, known: &mut known, by_net: HashMap::new(), common: &mut common };
@@ -262,6 +263,8 @@ struct Drawer<'a> {
     fields: Vec<Vec<Field>>,
     /// The numbers of its pins that go anywhere.
     connected: Vec<BTreeSet<String>>,
+    /// Coils that close a loop without any resistance.
+    looped: HashSet<usize>,
 }
 
 impl Drawer<'_> {
@@ -271,6 +274,7 @@ impl Drawer<'_> {
 
     /// Notes which pins are connected.
     fn look(&mut self, nets: &mut Nets) {
+        let mut looped = HashSet::new();
         let mut count: HashMap<usize, usize> = HashMap::new();
         let mut all = Vec::new();
         for (_, p, known) in self.parts() {
@@ -285,6 +289,30 @@ impl Drawer<'_> {
             own.iter().zip(&known.numbers).filter(|(n, _)| is_used(n)).map(|(_, number)| number.clone()).collect()
         });
         self.connected = connected.collect();
+        // LTspice gives each coil a milliohm, and those in a loop of nothing but coils and voltages need it.
+        let mut whole: HashMap<usize, usize> = HashMap::new();
+        fn root(whole: &HashMap<usize, usize>, mut n: usize) -> usize {
+            while let Some(next) = whole.get(&n) {
+                n = *next;
+            }
+            n
+        }
+        let ground = named.iter().filter(|(_, n)| is_ground(n)).map(|(n, _)| *n).collect::<Vec<_>>();
+        ground.windows(2).for_each(|w| _ = whole.insert(w[1], w[0]));
+        for letter in ['V', 'L'] {
+            for (i, p, known) in self.parts() {
+                let prefix = p.attribute("Prefix").unwrap_or(known.drawing.attribute("Prefix"));
+                let ends = (all[i].first().copied(), all[i].last().copied());
+                let (true, (Some(a), Some(b))) = (prefix.trim().to_uppercase().starts_with(letter), ends) else { continue };
+                let (a, b) = (root(&whole, a), root(&whole, b));
+                if a != b {
+                    whole.insert(a, b);
+                } else if letter == 'L' {
+                    looped.insert(i);
+                }
+            }
+        }
+        self.looped = looped;
     }
 
     /// The fields of all parts, with what they are in the simulation.
@@ -297,7 +325,7 @@ impl Drawer<'_> {
             }
             let of = |name: &str| p.attribute(name).unwrap_or(known.drawing.attribute(name)).trim();
             let name = of("InstName");
-            let about = About { name, known, values: PARTS.map(|n| of(n).to_owned()), connected: self.connected[i].clone() };
+            let about = About { name, known, values: PARTS.map(|n| of(n).to_owned()), connected: self.connected[i].clone(), in_loop: self.looped.contains(&i) };
             let (value, more) = models.of(&about);
             let mut fields = self.words(p, known, value);
             fields.extend(more);
@@ -403,7 +431,38 @@ impl Drawer<'_> {
         for (a, b) in &sheet.taps {
             to.page.entries.push(Wire { from: text::place(*a), to: text::place(*b), bus: false, pen: Pen::default() });
         }
+        // Parts that are not on the board give their nets no names, and a net without a name is none.
+        let mut nameless: BTreeMap<usize, (bool, Pt)> = BTreeMap::new();
+        for (i, p, known) in self.parts() {
+            let prefix = p.attribute("Prefix").unwrap_or(known.drawing.attribute("Prefix"));
+            let is_real = shelf::is_real(prefix) && self.leaf.below[i].is_none();
+            for (pin, _) in known.drawing.pins.iter().zip(&known.numbers).filter(|(_, n)| self.connected[i].contains(*n)) {
+                let at = p.place(pin.at);
+                nameless.entry(nets.at(at)).or_insert((false, at)).0 |= is_real;
+            }
+        }
+        nameless.retain(|net, (is_real, _)| !*is_real && !named.contains_key(net));
+        let taken: HashSet<String> = sheet.flags.iter().map(|f| f.name.to_lowercase()).collect();
+        let mut free = (1..).map(|n| format!("N{n:03}")).filter(|n| !taken.contains(&n.to_lowercase()));
+        let mut to_name: Vec<(String, Vec<Wire>)> = Vec::new();
+        for (net, (_, at)) in nameless {
+            let name = free.next().unwrap_or_default();
+            let own: Vec<Wire> = (0..sheet.wires.len()).filter(|i| nets.of_wire(*i) == net).map(|i| wires[i].clone()).collect();
+            if own.is_empty() {
+                let style = TextStyle::default();
+                to.port(&Port { kind: LabelKind::Local, name, at: text::place(at), way: self.away(at).unwrap_or(Way::Right), direction: Direction::Passive, style });
+            } else {
+                to_name.push((name, own));
+            }
+        }
         to.join(wires, &[]);
+        // Joining cuts wires where others meet them.
+        for (_, own) in &mut to_name {
+            let old = std::mem::take(own);
+            let is_in = |w: &Wire| old.iter().any(|o| crate::nets::is_on(w.from, (o.from, o.to)) && crate::nets::is_on(w.to, (o.from, o.to)));
+            own.extend(to.page.wires.iter().filter(|w| is_in(w)).cloned());
+        }
+        labels::name_wires(&mut to.page, &self.shelf.symbols.all, &to_name);
         to.leave_open(&open);
         let mut page = to.finish(None);
         labels::move_to_ends(&mut page, &self.shelf.symbols.all);
