@@ -163,11 +163,11 @@ fn a_course_follows_the_design() {
     all.extend_from_slice(&wires()[1..]);
     assert_eq!(done(&all)[..9], [true, true, true, true, true, true, true, true, false]);
 
-    // A value that would burn the LED, or that is none, does not finish it.
+    // A value that would burn the LED or leave it dark, or that is none, does not finish it.
     for (value, fits) in [("10k", false), ("1k", true), ("R", false), ("1", false), ("100n", false)] {
         let mut other = all.clone();
         other[1] = part("Device:R", "R1", value, (60.0, 50.0), "");
-        assert_eq!(done(&other)[7], fits, "{value}");
+        assert_eq!(done(&other)[6], fits, "{value}");
     }
 
     // The resistor may just as well be behind the LED.
