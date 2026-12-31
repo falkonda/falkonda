@@ -1062,3 +1062,15 @@ impl Query<'_> {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vias_far_from_the_pads_cost_more() {
+        let costs = Costs { via: 4.0, near: vec![[10.0, 10.0], [90.0, 10.0]], far: (15.0, 30.0), layers: vec![[1.0; 3]], conflict: 1.0, short: f32::INFINITY, least: 1.0, stacks: 0 };
+        assert_eq!([(10, 25), (90, 0), (50, 10), (10, 26)].map(|(x, y)| costs.via_at(x, y)), [4.0, 4.0, 34.0, 34.0]);
+        assert_eq!(Costs { near: Vec::new(), ..costs }.via_at(50, 10), 4.0);
+    }
+}

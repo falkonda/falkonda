@@ -841,11 +841,12 @@ impl<'a> Router<'a> {
         let via = if is_fast { via * FAST_VIA } else { via };
         // What goes down below a chip has to come up at its other end, but nowhere in between.
         let steps = |mm: f64| (mm * MM / self.maps.grid.step) as f32;
-        let env = |n: &str, d: f64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
-        let (near, far) = if goes_down && !self.is_settled && env("NEAR", 0.0) > 0.0 {
+        // Nets with more pads are supplies, whose vias lead to a plane.
+        const MOST: usize = 24;
+        let (near, far) = if goes_down && !self.is_settled && self.task.nets[net as usize].pins.len() <= MOST {
             let grid = &self.maps.grid;
             let pads = self.task.nets[net as usize].pins.iter().map(|&p| self.task.pins[p as usize].center - grid.point(0));
-            (pads.map(|p| [p.x, p.y].map(|v| (v / grid.step) as f32)).collect(), (steps(env("NEAR", 0.0)), steps(env("FAR", 3.0))))
+            (pads.map(|p| [p.x, p.y].map(|v| (v / grid.step) as f32)).collect(), (steps(crate::balls::NEAR), steps(crate::balls::FAR)))
         } else {
             (Vec::new(), (0.0, 0.0))
         };
