@@ -100,7 +100,7 @@ Expect "Next is off until something is picked" (Find "Next*").Current.IsEnabled 
 Press "{ENTER}"
 Expect "and Enter goes nowhere" (Shows "What do you want to make*") "True"
 # the second one
-Press "{DOWN}"; Press " "
+Press "{DOWN}"; Press "{DOWN}"; Press " "
 Picture "2-picked"
 Expect "Next is on now" (Find "Next*").Current.IsEnabled "True"
 Next-Page

@@ -39,5 +39,10 @@ that it can be inside of something. What both need belongs into one of them, nev
   taken back if no window ever shows. The engine is `ecad-renew`, its note is docs/notes/renewing.md in falkonda-ecad; the page is
   `app::renew` of the CAD app. A release needs the tag `v` and the version of `Cargo.toml`, and the file as `cargo xtask package` names it.
   To try it: `ECAD_RENEW_FROM` and the example `pretend` there.
+- 3D parts, circuit boards or both: the setup of Windows asks, else the first start. The answer lies as one word in the file `chosen` beside the
+  program (`chosen.rs`) until the first window reads it; what then shows is up to the CAD app (`uses.rs` there). Everything is always
+  installed. `before` in that file is an update of a program with both, which changes nothing. The workflow `setup` tries the setup alone.
+- Who had the app for circuit boards alone gets this one as its new version: the last release of falkonda-ecad holds the files of a release from here,
+  as `ecad-linux.tar.xz` and `Falkonda-Setup.exe`. On Linux `install.rs` notices that it lies in `ecad/next`, and leaves a link in the place of the old program.
 - The installer (`install.rs`) needs no password. It hides the menu entries of the two apps from before and `--remove` brings
   them back. Settings and projects are those of the two apps, in their own places.

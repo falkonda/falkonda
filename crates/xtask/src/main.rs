@@ -15,7 +15,9 @@ cargo xtask package [READER]
                            Needs zig and cargo-zigbuild
 cargo xtask windows [READER]
                            makes the installer for Windows. On Windows it needs Inno Setup 6; on Linux also mingw-w64, and
-                           ISCC with the path of a script that starts Inno Setup in Wine";
+                           ISCC with the path of a script that starts Inno Setup in Wine
+cargo xtask last-ecad TAG  makes the last release of falkonda-ecad in dist/last-ecad/ out of a release from here, so that the app for
+                           circuit boards alone renews itself to this program. It publishes nothing, and says how to";
 
 /// Where the CAD app comes from.
 const CAD: &str = "https://github.com/falkonda/falkonda-cad";
@@ -39,6 +41,7 @@ fn main() -> ExitCode {
         ["notices"] => notices::run(&root(), false),
         ["windows"] => windows(None),
         ["windows", reader] => windows(Some(Path::new(reader))),
+        ["last-ecad", tag] => last_ecad(tag),
         ["package"] => package(None),
         ["package", reader] => package(Some(Path::new(reader))),
         _ => Err(HELP.into()),
@@ -170,6 +173,31 @@ fn windows(reader: Option<&Path>) -> Result<(), String> {
     let done = Command::new(inno).args(["/Q", &format!("/DVersion={v}"), &format!("/DBuild={v}"), &format!("/DFolder={}", place(&folder)), &format!("/O{}", place(&root.join("dist"))), &place(&root.join("crates/falkonda/windows/setup.iss"))]).status().map_err(|e| format!("Inno Setup: {e}"))?;
     if !done.success() { return Err(format!("Inno Setup: {done}")); }
     println!("dist/Falkonda-Setup.exe");
+    Ok(())
+}
+
+/// The same files under the names that the app for circuit boards alone looks for. What they do there is in `install.rs` and `setup.iss`.
+fn last_ecad(tag: &str) -> Result<(), String> {
+    let io = |e: std::io::Error| e.to_string();
+    let to = root().join("dist/last-ecad");
+    if to.is_dir() { std::fs::remove_dir_all(&to).map_err(io)?; }
+    std::fs::create_dir_all(&to).map_err(io)?;
+    run("gh", &["release", "download", tag, "-R", "falkonda/falkonda", "-D", "dist/last-ecad"])?;
+    // what GitHub built, and nothing that came there in another way
+    let files = || -> Result<Vec<String>, String> {
+        let mut l: Vec<String> = std::fs::read_dir(&to).map_err(io)?.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).filter(|f| f != "SHA256SUMS").collect();
+        l.sort();
+        Ok(l)
+    };
+    for f in files()? { run("gh", &["attestation", "verify", &format!("dist/last-ecad/{f}"), "-R", "falkonda/falkonda"])?; }
+    let _ = std::fs::remove_file(to.join("SHA256SUMS"));
+    std::fs::rename(to.join("falkonda-linux.tar.xz"), to.join("ecad-linux.tar.xz")).map_err(|e| format!("falkonda-linux.tar.xz: {e}"))?;
+    if !to.join("Falkonda-Setup.exe").is_file() { return Err(format!("{tag} has no Falkonda-Setup.exe")); }
+    let files = files()?;
+    let o = Command::new("sha256sum").args(&files).current_dir(&to).output().map_err(|e| format!("sha256sum: {e}"))?;
+    if !o.status.success() { return Err("sha256sum failed".into()); }
+    std::fs::write(to.join("SHA256SUMS"), o.stdout).map_err(io)?;
+    println!("dist/last-ecad has {} and SHA256SUMS. Once the owner has agreed to this release:\n\ngh release create {tag} dist/last-ecad/* -R falkonda/falkonda-ecad --title 'Falkonda {}' --notes-file docs/last-ecad.md --draft\n\nTry the draft, then publish it as the newest one.", files.join(", "), tag.trim_start_matches('v'));
     Ok(())
 }
 
