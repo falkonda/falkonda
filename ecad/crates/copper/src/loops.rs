@@ -8,7 +8,7 @@
 
 use crate::memory::{Digest, Key};
 use crate::mesh::Mesh;
-use crate::net::{Fine, Joints, Layered, Picture, Plan};
+use crate::net::{Meshed, Fine, Joints, Layered, Picture, Plan};
 use crate::pieces::{Node, Pieces};
 use crate::plates::{self, Plate};
 use ecad_board::{Layer, NetId};
@@ -240,8 +240,9 @@ impl Picture<'_> {
         tracks.for_each(|t| _ = key.all(&(t.start, t.end, t.width, t.layer)));
         let key = key.done();
         self.memory.get(key).or_else(|| {
-            let new = Arc::new(self.solve_loops(grounds, net, &plan, &places, most)?);
-            self.memory.keep(key, &new);
+            let (new, made_of) = self.solve_loops(grounds, net, &plan, &places, most)?;
+            let new = Arc::new(new);
+            self.memory.keep_with(key, &new, made_of);
             Some(new)
         })
     }
@@ -253,7 +254,7 @@ impl Picture<'_> {
         plan: &Plan,
         places: &[(Vec<usize>, f64)],
         cells: usize,
-    ) -> Option<Loops> {
+    ) -> Option<(Loops, (Vec<Arc<Meshed>>, Pieces))> {
         let Joints { count, nodes: mut spots, layers, holes, pads } = self.joints(plan, Fine::Side(SIDE));
         let mut links: Vec<(u32, u32, f64)> = Vec::new();
         // The resistances and coils of all squares, for how they compare.
@@ -309,7 +310,8 @@ impl Picture<'_> {
         let size = places.len() + plates.len();
         let stays: Vec<u32> = (count..count + size as u32).collect();
         let mut growth = vec![0.0; size * size];
-        for (a, b, value) in Pieces::new(&spots, &links, &stays, &self.memory).left() {
+        let pieces = Pieces::new(&spots, &links, &stays, &self.memory);
+        for (a, b, value) in pieces.left() {
             let (a, b) = ((a - count) as usize, (b - count) as usize);
             for (a, b) in [(a, b), (b, a)] {
                 growth[a * size + b] = -value;
@@ -317,7 +319,8 @@ impl Picture<'_> {
             }
         }
         let plates = plates.into_iter().map(|p| p.0).collect();
-        Some(Loops { count: size, growth, ratio: all.0 / all.1.max(1e-30), plates })
+        let made_of = (layers.into_iter().map(|l| l.meshed).collect(), pieces);
+        Some((Loops { count: size, growth, ratio: all.0 / all.1.max(1e-30), plates }, made_of))
     }
 
     /// How wide the copper of a net is around each square, in millimetres.

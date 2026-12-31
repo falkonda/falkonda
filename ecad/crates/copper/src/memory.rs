@@ -10,8 +10,8 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// How many runs something is kept that nobody asked for. The one before the last is there for whoever
-/// takes a change back.
+/// How many runs something is kept that nobody asked for and that nothing kept is made of. The one before the
+/// last is there for whoever takes a change back.
 const RUNS: u32 = 2;
 
 /// Stands for everything that went into something. Two that are not the same have the same key once in
@@ -127,6 +127,9 @@ impl Hasher for Digest {
 
 struct Kept {
     value: Arc<dyn Any + Send + Sync>,
+    /// Holds what it was made of. Nobody asks for that as long as the whole is there, but it is needed as soon
+    /// as a part of it is another.
+    _made_of: Option<Box<dyn Any + Send + Sync>>,
     /// The last run that asked for it.
     used: u32,
 }
@@ -167,7 +170,8 @@ impl Memory {
         let mut shelf = self.open();
         shelf.run += 1;
         let run = shelf.run;
-        let old: Vec<_> = shelf.kept.extract_if(|_, k| k.used + RUNS < run).collect();
+        let is_old = |k: &Kept| k.used + RUNS < run && Arc::strong_count(&k.value) == 1;
+        let old: Vec<_> = shelf.kept.extract_if(|_, k| is_old(k)).collect();
         drop(shelf);
         // This can take a while.
         drop(old);
@@ -182,9 +186,18 @@ impl Memory {
     }
 
     pub fn keep<T: Send + Sync + 'static>(&self, key: Key, value: &Arc<T>) {
+        self.put(key, value, None);
+    }
+
+    /// Keeps something, and with it other things of this memory that it was made of.
+    pub fn keep_with<T: Send + Sync + 'static>(&self, key: Key, value: &Arc<T>, made_of: impl Send + Sync + 'static) {
+        self.put(key, value, Some(Box::new(made_of)));
+    }
+
+    fn put<T: Send + Sync + 'static>(&self, key: Key, value: &Arc<T>, made_of: Option<Box<dyn Any + Send + Sync>>) {
         let mut shelf = self.open();
-        let used = shelf.run;
-        shelf.kept.insert((TypeId::of::<T>(), key), Kept { value: Arc::<T>::clone(value), used });
+        let kept = Kept { value: Arc::<T>::clone(value), _made_of: made_of, used: shelf.run };
+        shelf.kept.insert((TypeId::of::<T>(), key), kept);
     }
 
     /// What was made of the same before, or else what is made now.
@@ -243,5 +256,17 @@ mod tests {
         }
         (0..=RUNS).for_each(|_| memory.next());
         assert!(memory.get::<i32>(key).is_none());
+
+        // What something is made of stays as long as it does.
+        let part = memory.or(key, || 7);
+        let whole = Digest::new("whole").done();
+        memory.keep_with(whole, &Arc::new("whole"), part);
+        for _ in 0..5 {
+            memory.next();
+            assert!(memory.get::<&str>(whole).is_some());
+        }
+        assert_eq!(memory.len(), 2);
+        (0..=RUNS + 1).for_each(|_| memory.next());
+        assert!(memory.is_empty());
     }
 }

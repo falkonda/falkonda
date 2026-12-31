@@ -626,14 +626,21 @@ fn together(web: &Sorted, tile: &Tile, number: u32, halves: [Left; 2], memory: &
         let mut ohms = Vec::with_capacity(own.len());
         take_out(&mut table, n, own.len(), &mut ohms);
         let front = Front { count: own.len() as u32, first: 0, others: 0, rest: rim.len() as u32, values: 0 };
-        let parts = (0..own.len()).flat_map(|i| &table[i * n + i + 1..(i + 1) * n]).copied().collect();
-        let left = (own.len()..n).flat_map(|i| &table[i * n + i + 1..(i + 1) * n]).copied().collect();
+        let parts = rows(&table, n, 0..own.len());
+        let left = rows(&table, n, own.len()..n);
         let lists = (own.len() as u32..n as u32).collect();
         Piece { fronts: vec![front], lists, parts, ohms, rim: rim.len(), left }
     };
     let left = Left { key, piece: memory.or(key, make), rim };
     let placed = placed(web, own, &left);
     (left, placed)
+}
+
+/// The half behind the diagonal of some rows of a table, one after the other.
+fn rows(table: &[Part], n: usize, range: std::ops::Range<usize>) -> Vec<Part> {
+    let mut out = Vec::with_capacity(row(n, range.end) - row(n, range.start));
+    range.for_each(|i| out.extend_from_slice(&table[i * n + i + 1..(i + 1) * n]));
+    out
 }
 
 /// Adds what is left of a piece to a table.
@@ -724,7 +731,7 @@ fn make_whole(web: &Sorted, tiles: &[Tile], first: u32, own: &[u32], rim: &[u32]
         for i in 0..count as usize {
             out.parts.extend_from_slice(&table[i * n + i + 1..(i + 1) * n]);
         }
-        let left = (count as usize..n).flat_map(|i| &table[i * n + i + 1..(i + 1) * n]).copied().collect();
+        let left = rows(table, n, count as usize..n);
         if at == last {
             debug_assert_eq!(others.len(), rim.len());
             out.left = left;

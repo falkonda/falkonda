@@ -24,8 +24,10 @@ pub struct Mesh {
     step: f64,
     wide: usize,
     high: usize,
-    /// Which square each of the smallest squares belongs to.
-    owner: Vec<u32>,
+    /// The first square of each block of the size of the largest ones, block by block and row by row, with one
+    /// more at the end. A list of whose each of the smallest squares is would be far larger than all else.
+    blocks: Vec<u32>,
+    /// Block by block, and in each by row and column.
     pub squares: Vec<Square>,
     /// What flows between two squares at one volt, if the resistance of a sheet's square is 1 ohm.
     pub links: Vec<(u32, u32, f64)>,
@@ -134,8 +136,8 @@ impl Mesh {
         let step = f64::from(step.max(1000));
         let block = f64::from(1 << LEVELS) * step;
         if bounds.is_empty() {
-            let (owner, squares, links) = Default::default();
-            return Mesh { corner: (0.0, 0.0), step, wide: 0, high: 0, owner, squares, links };
+            let (blocks, squares, links) = Default::default();
+            return Mesh { corner: (0.0, 0.0), step, wide: 0, high: 0, blocks, squares, links };
         }
         // An odd place, so that edges on a round grid don't lie on the sides of squares. The largest squares
         // lie at the same places on the whole board, so that all squares stay where nothing changes.
@@ -275,7 +277,28 @@ impl Mesh {
             }
         }
         let links = merged(links);
-        Mesh { corner, step, wide, high, owner, squares, links }
+        let block = 1_usize << LEVELS;
+        let count = wide.div_ceil(block) * high.div_ceil(block);
+        let place = |s: &Square| s.y as usize / block * wide.div_ceil(block) + s.x as usize / block;
+        let blocks = (0..=count).map(|b| squares.partition_point(|s| place(s) < b) as u32).collect();
+        Mesh { corner, step, wide, high, blocks, squares, links }
+    }
+
+    /// The number of the first square of a block, and all of them.
+    fn block(&self, x: usize, y: usize) -> (u32, &[Square]) {
+        let at = y * self.wide.div_ceil(1 << LEVELS) + x;
+        let (from, to) = (self.blocks[at], self.blocks[at + 1]);
+        (from, &self.squares[from as usize..to as usize])
+    }
+
+    /// Which square each of the smallest squares belongs to, row by row.
+    fn owners(&self) -> Vec<u32> {
+        let mut out = vec![NONE; self.wide * self.high];
+        for (s, number) in self.squares.iter().zip(0..) {
+            let (x, y, side) = (s.x as usize, s.y as usize, s.side as usize);
+            out.chunks_mut(self.wide).skip(y).take(side).for_each(|row| row[x..x + side].fill(number));
+        }
+        out
     }
 
     /// The side of the smallest squares, in millimetres.
@@ -295,7 +318,14 @@ impl Mesh {
         if x < 0.0 || y < 0.0 || x >= self.wide as f64 || y >= self.high as f64 {
             return None;
         }
-        Some(self.owner[y as usize * self.wide + x as usize]).filter(|&n| n != NONE)
+        let (x, y) = (x as u32, y as u32);
+        let (first, own) = self.block(x as usize >> LEVELS, y as usize >> LEVELS);
+        // Each square lies at a multiple of its side.
+        (0..=LEVELS).find_map(|level| {
+            let corner = (y >> level << level, x >> level << level);
+            let at = own.binary_search_by_key(&corner, |s| (s.y, s.x)).ok()?;
+            (own[at].side >> level > 0).then_some(first + at as u32)
+        })
     }
 
     pub fn center(&self, square: u32) -> Pt {
@@ -333,7 +363,8 @@ impl Mesh {
             }
         }
         let limit = (most / self.step()) as f32;
-        let ways = [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|(x, y)| self.runs(&parts, x, y, limit));
+        let owners = self.owners();
+        let ways = [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|(x, y)| self.runs(&owners, &parts, x, y, limit));
         let own = |n: usize| {
             let s = self.squares[n];
             let middle = (s.y + s.side / 2) as usize * self.wide + (s.x + s.side / 2) as usize;
@@ -348,14 +379,14 @@ impl Mesh {
 
     /// How much copper there is in a row, from each of the smallest squares on in a direction, up to
     /// a limit. `parts` is what each square has of it across and down.
-    fn runs(&self, parts: &[[f32; 2]], dx: i32, dy: i32, limit: f32) -> Vec<f32> {
+    fn runs(&self, owners: &[u32], parts: &[[f32; 2]], dx: i32, dy: i32, limit: f32) -> Vec<f32> {
         let (wide, high) = (self.wide as i32, self.high as i32);
         let way = usize::from(dy != 0);
-        let mut out = vec![0_f32; self.owner.len()];
+        let mut out = vec![0_f32; owners.len()];
         let mut row = |y: i32| {
             let mut square = |x: i32| {
                 let at = (y * wide + x) as usize;
-                let Some(part) = parts.get(self.owner[at] as usize) else { return };
+                let Some(part) = parts.get(owners[at] as usize) else { return };
                 let (nx, ny) = (x + dx, y + dy);
                 let is_inside = (0..wide).contains(&nx) && (0..high).contains(&ny);
                 let next = if is_inside { out[(ny * wide + nx) as usize] } else { 0.0 };
@@ -380,25 +411,20 @@ impl Mesh {
     pub fn under(&self, shape: &Shape) -> Vec<u32> {
         let Rect { min, max } = shape.bounds();
         let place = |at: Nm, from: f64, count: usize| {
-            ((f64::from(at) - from) / self.step).clamp(0.0, count as f64) as usize
+            let last = count.saturating_sub(1) as f64;
+            ((f64::from(at) - from) / self.step).clamp(0.0, last) as usize >> LEVELS
         };
-        let columns = place(min.x, self.corner.0, self.wide)
-            ..(place(max.x, self.corner.0, self.wide) + 1).min(self.wide);
-        let rows = place(min.y, self.corner.1, self.high)
-            ..(place(max.y, self.corner.1, self.high) + 1).min(self.high);
-        let mut out: Vec<u32> = Vec::new();
-        for y in rows {
-            let row = &self.owner[y * self.wide..][columns.clone()];
-            for &n in row.iter().filter(|&&n| n != NONE) {
-                if out.last() != Some(&n) {
-                    out.push(n);
-                }
-            }
+        if self.squares.is_empty() {
+            return Vec::new();
         }
-        out.sort_unstable();
-        out.dedup();
-        out.retain(|&n| shape.contains(self.center(n)));
-        out
+        let columns = place(min.x, self.corner.0, self.wide)..=place(max.x, self.corner.0, self.wide);
+        let rows = place(min.y, self.corner.1, self.high)..=place(max.y, self.corner.1, self.high);
+        let blocks = rows.flat_map(|y| columns.clone().map(move |x| (x, y)));
+        let all = blocks.flat_map(|(x, y)| {
+            let (first, own) = self.block(x, y);
+            first..first + own.len() as u32
+        });
+        all.filter(|&n| shape.contains(self.center(n))).collect()
     }
 
     /// Puts something at the same voltage all over in place of the squares under each of `contacts`,

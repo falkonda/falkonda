@@ -143,7 +143,7 @@ impl Flow {
 
 /// A mesh with the contacts on it.
 #[derive(Debug)]
-struct Meshed {
+pub(crate) struct Meshed {
     mesh: Arc<Mesh>,
     joined: Joined,
 }
@@ -151,7 +151,7 @@ struct Meshed {
 /// The copper of a net on one layer, before it is said what it does to currents.
 pub(crate) struct Layered {
     pub layer: Layer,
-    meshed: Arc<Meshed>,
+    pub meshed: Arc<Meshed>,
     /// The node of each square, and after those of each contact.
     pub nodes: Vec<u32>,
 }
@@ -372,15 +372,20 @@ impl<'a> Picture<'a> {
         key.key(plan.key);
         self.stack.copper.iter().for_each(|c| _ = key.number(c.thickness));
         let key = key.done();
-        let web = self.memory.or(key, || self.web(&plan, key));
+        let web = self.memory.get(key).unwrap_or_else(|| {
+            let (web, made_of) = self.web(&plan, key);
+            let web = Arc::new(web);
+            self.memory.keep_with(key, &web, made_of);
+            web
+        });
         let pads = plan.pads.iter().zip(&web.pads).map(|(p, node)| (p.0, *node)).collect();
         Some(Net { net, pads, celsius, web, memory: self.memory.clone() })
     }
 
-    fn web(&self, plan: &Plan, key: Key) -> Web {
+    fn web(&self, plan: &Plan, key: Key) -> (Web, Vec<Arc<Meshed>>) {
         let Joints { count, nodes: spots, layers, mut holes, pads } = self.joints(plan, Fine::Tracks);
         let mut links: Vec<(u32, u32, f64)> = Vec::new();
-        let mut sheets = Vec::new();
+        let (mut sheets, mut made_of) = (Vec::new(), Vec::new());
         for own in layers {
             let bar = Bar { width: 1.0, thickness: self.stack.thickness(own.layer), is_inner: false };
             let ohms = bar.ohms_per_mm(CELSIUS);
@@ -391,6 +396,7 @@ impl<'a> Picture<'a> {
             nodes.truncate(mesh.squares.len());
             nodes.shrink_to_fit();
             sheets.push(Sheet { layer: own.layer, mesh, ohms, nodes });
+            made_of.push(own.meshed);
         }
         for h in &mut holes {
             h.ohms = h.barrel.ohms(CELSIUS);
@@ -400,7 +406,7 @@ impl<'a> Picture<'a> {
         links.iter().for_each(|l| groups.join(l.0, l.1));
         let part = (0..count).map(|i| groups.of(i)).collect();
         let pieces = Pieces::new(&spots, &links, &[], &self.memory);
-        Web { key, sheets, holes, pads, part, pieces }
+        (Web { key, sheets, holes, pads, part, pieces }, made_of)
     }
 
     /// All that makes up the copper of a net. `None` if there is none.
