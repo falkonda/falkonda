@@ -73,7 +73,7 @@ impl PolySet {
 }
 
 /// Whether two sides of these outlines cross. Those that only touch, as where a hole is joined to its
-/// outline, don't count.
+/// outline, don't count. Outlines that lie on each other too often to be told apart count as crossing.
 pub fn any_cross<'a>(rings: impl IntoIterator<Item = &'a [Pt]>) -> bool {
     let sides = |r: &'a [Pt]| (0..r.len()).map(|i| Segment { a: r[i], b: r[(i + 1) % r.len()] });
     let sides: Vec<Segment> = rings.into_iter().flat_map(sides).collect();
@@ -88,7 +88,12 @@ pub fn any_cross<'a>(rings: impl IntoIterator<Item = &'a [Pt]>) -> bool {
         side(s, t.a) * side(s, t.b) < 0 && side(t, s.a) * side(t, s.b) < 0
     };
     let index = Index::new(&sides);
-    sides.iter().any(|s| index.find(s, |j| cross(s, &sides[j]).then_some(())).is_some())
+    let mut left = 1_000_000 + 100 * sides.len();
+    let mut meets = |s: &Segment, j: usize| {
+        left = left.saturating_sub(1);
+        (left == 0 || cross(s, &sides[j])).then_some(())
+    };
+    sides.iter().any(|s| index.find(s, |j| meets(s, j)).is_some())
 }
 
 /// The points from one corner to another, both included.
