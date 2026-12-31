@@ -63,6 +63,8 @@ $ ecad simulate supply.kicad_sch --supply /VIN=12
 **Power and heat** (`F10`) shows how warm each chip gets, where voltage is lost, and what happens in the first
 microseconds after you plug it in. As a command: `ecad simulate board.kicad_pcb`.
 
+![The same board in 3D, each part in the colour of its inside](../pictures/warmth-in-3d.webp)
+
 **See it in 3D**, or the tick **How warm it gets** in the 3D view, puts the same colours on the board in 3D. There each
 part has the colour of its inside, and the pointer tells its temperature. A grey part can't be simulated yet, so nobody
 knows how warm it gets.
