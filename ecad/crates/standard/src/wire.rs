@@ -106,6 +106,21 @@ const BLOCKS: [Block; 4] = [
     ("Box_L8.4mm_W2.5mm", "Exact resistor, Vishay CNS 020", [8.4, 2.5], "5.08", 0.57, 0.8),
 ];
 
+/// Wound resistors in cement: length, width and height, and how far apart the wires are, lying and standing.
+/// Vitrohm lists the sizes; the wires are those of Yageo SQP, 0.8 mm, up to 0.05 mm more.
+type Cement = (&'static str, &'static str, &'static [&'static str], &'static [&'static str]);
+const CEMENT: [Cement; 9] = [
+    ("20.0", "6.4", &["22.40", "25.40", "30.48"], &["5.08", "7.62"]),
+    ("25.0", "6.4", &["27.94", "30.48"], &[]),
+    ("25.0", "9.0", &["27.94", "30.48"], &["7.62", "10.16"]),
+    ("38.0", "6.4", &["40.64", "45.72"], &[]),
+    ("38.0", "9.0", &["40.64", "45.72"], &[]),
+    ("48.0", "12.5", &["55.88", "60.96"], &["7.62", "10.16"]),
+    ("50.0", "9.0", &["55.88", "60.96"], &[]),
+    ("60.0", "14.0", &["66.04", "71.12"], &["10.16"]),
+    ("75.0", "9.0", &["81.28", "86.36"], &[]),
+];
+
 /// The same, by JEDEC DO-204 (AG, AH, AL, AC). DO-41 also by MCC.
 const DIODES: [Axial; 8] = [
     ("DO-34_SOD68", [3.04, 1.9, 0.55, 0.75], &["7.62", "10.16", "12.70"], &["2.54", "5.08"]),
@@ -313,6 +328,25 @@ const LYING_CANS: [Long; 18] = [
     ("46.0", &["20.0"], "52.00", 1.03, 1.4),
 ];
 
+/// Also electrolytic, Vishay 53D: No. 18 AWG, 1.016 mm, for all sizes.
+const LARGE_CANS: [(&str, &str); 5] = [
+    ("42.0", "45.00"),
+    ("55.0", "60.00"),
+    ("67.0", "75.00"),
+    ("80.0", "85.00"),
+    ("93.0", "100.00"),
+];
+
+/// Polystyrene ones: 0.6 mm where they are longer than 10 mm, by a sheet that has other lengths too.
+const LYING_FILMS: [Long; 6] = [
+    ("12.0", &["6.5", "7.5", "8.5", "9.5", "10.5"], "15.00", 0.6, 0.8),
+    ("12.0", &["6.5", "7.5", "8.5", "9.5", "10.5"], "20.00", 0.6, 0.8),
+    ("17.0", &["6.5", "7.0"], "20.00", 0.6, 0.8),
+    ("17.0", &["6.5", "7.0"], "25.00", 0.6, 0.8),
+    ("19.0", &["7.5", "8.0", "9.0", "9.5"], "25.00", 0.6, 0.8),
+    ("22.0", &["9.5", "10.5"], "27.50", 0.6, 0.8),
+];
+
 /// Ceramic discs: thickness of the disc from the side, its diameters, and pitches. The wires are up to
 /// 0.65 mm thick at Vishay (D series, 561R) and Murata (DE2).
 type Disc = (&'static str, &'static [&'static str], &'static [&'static str]);
@@ -356,6 +390,24 @@ pub(crate) fn resistors() -> Vec<(String, String)> {
         };
         out.extend(lying.iter().map(|p| part(p, "Horizontal", Body::Lying { long, thick })));
         let up = |p: &&str| part(p, "Vertical", Body::Standing { thick, at_second: false });
+        out.extend(standing.iter().map(up));
+    }
+    for (long, wide, lying, standing) in CEMENT {
+        let part = |pitch: &str, way: &str, body: Body| Part {
+            library: "Resistor_THT",
+            name: format!("R_Axial_Power_L{long}mm_W{wide}mm_P{pitch}mm{way}"),
+            about: format!("Wound resistor in cement, {long} x {wide} mm, {pitch} mm apart"),
+            tags: "resistor axial power",
+            body,
+            pitch: number(pitch),
+            wire: 0.85,
+            hole: 1.2,
+            second: 0.0,
+            mark: Mark::None,
+        };
+        let (long, thick) = (number(long), number(wide));
+        out.extend(lying.iter().map(|p| part(p, "", Body::Lying { long, thick })));
+        let up = |p: &&str| part(p, "_Vertical", Body::Standing { thick, at_second: false });
         out.extend(standing.iter().map(up));
     }
     for (name, about, [long, wide], pitch, wire, hole) in BLOCKS {
@@ -625,6 +677,28 @@ pub(crate) fn capacitors() -> Vec<(String, String)> {
             let name = format!("C_Axial_L{long}mm_D{thick}mm_P{pitch}mm_Horizontal");
             let about = format!(
                 "Ceramic capacitor with a wire at each end, {long} x {thick} mm, {pitch} mm apart"
+            );
+            let body = Body::Lying { long: number(long), thick: number(thick) };
+            out.push(part(name, about, body, pitch, wire, hole));
+        }
+    }
+    for (long, pitch) in LARGE_CANS {
+        for thick in ["23.0", "26.0", "29.0", "32.0", "35.0"] {
+            let name = format!("CP_Axial_L{long}mm_D{thick}mm_P{pitch}mm_Horizontal");
+            let about = format!(
+                "Electrolytic capacitor with a wire at each end, {long} x {thick} mm, {pitch} mm \
+                 apart, plus at 1"
+            );
+            let body = Body::Lying { long: number(long), thick: number(thick) };
+            out.push(Part { mark: Mark::Plus, ..part(name, about, body, pitch, 1.016, 1.2) });
+        }
+    }
+    for (long, sizes, pitch, wire, hole) in LYING_FILMS {
+        for thick in sizes {
+            let name = format!("C_Axial_L{long}mm_D{thick}mm_P{pitch}mm_Horizontal");
+            let about = format!(
+                "Polystyrene capacitor with a wire at each end, {long} x {thick} mm, {pitch} mm \
+                 apart"
             );
             let body = Body::Lying { long: number(long), thick: number(thick) };
             out.push(part(name, about, body, pitch, wire, hole));

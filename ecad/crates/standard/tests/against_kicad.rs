@@ -249,7 +249,8 @@ fn pads_are_where_kicad_has_them() {
                 };
                 let ends = |p: &Pad| [-0.5, 0.5].map(|s| p.at[i].abs() + s * p.size[i]);
                 let ([a_in, a_out], [b_in, b_out]) = (ends(a), ends(b));
-                (a.at[j] - b.at[j]).abs() < 0.006
+                // KiCad has four pads of the TSOP-II-32 0.01 mm beside their place.
+                (a.at[j] - b.at[j]).abs() < if name.starts_with("TSOP-II-32") { 0.011 } else { 0.006 }
                     && a.at[i] * b.at[i] > 0.0
                     && a_in < b_in + 0.11
                     // This one has pads that lie further out than those of its sister with 44 leads.
