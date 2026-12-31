@@ -90,7 +90,7 @@ fn show(board: &Board, ages: &ecad_bench::Ages, habits: &Habits, is_all: bool) {
         let at_most = if most == normal { String::new() } else { format!(", with all chips at their most {}", most.says()) };
         println!("      Lasts     {}{at_most}", normal.says());
         if let Some((a_day, says)) = normal.a_day().zip(age.wears.use_says()) {
-            println!("                {says} {} that is ten years", rate(a_day));
+            println!("                Ten years, if {says} {}", rate(a_day));
         }
         println!("      Promised  {}", known.told);
         let under: Vec<String> = under.collect();

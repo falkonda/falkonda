@@ -60,7 +60,7 @@ impl Person {
     }
 
     /// Clicks a row or a field, which may have to be brought into view first.
-    fn finds(&mut self, name: impl std::hash::Hash) {
+    fn finds_age(&mut self, name: impl std::hash::Hash) {
         let name = id(name);
         self.wait(0.05);
         let at = self.app.ui.place(name).expect("its place");
@@ -70,7 +70,7 @@ impl Person {
         self.clicks_at(f64::from(at.x) + 30.0, f64::from(at.y + at.h / 2.0));
     }
 
-    fn field(&self, part: &str, field: &str) -> Option<&str> {
+    fn says_of(&self, part: &str, field: &str) -> Option<&str> {
         self.doc().board.footprints.iter().find(|f| f.reference() == part)?.field(field)
     }
 }
@@ -89,35 +89,35 @@ fn what_a_data_sheet_says_is_typed_where_it_is_missing() {
     let mut p = person();
     assert!(matches!(p.lasts("J2"), Some(Until::Years(years, _)) if (6.0..7.0).contains(&years)), "{:?}", p.lasts("J2"));
     assert_eq!(p.lasts("K1"), None);
-    p.finds(("age", "K1"));
+    p.finds_age(("age", "K1"));
     p.wait(0.5);
     assert_eq!(p.app.ages.picked(), Some("K1"));
     let relay = p.doc().board.footprints.iter().position(|f| f.reference() == "K1").unwrap() as u32;
     assert_eq!(p.doc().selection, [Target::Part(relay)]);
     // Letters go into the field, and are no commands.
-    p.finds(("age field", "Made for K1"));
+    p.finds_age(("age field", "Made for K1"));
     p.types("100000");
     p.presses(Key::Enter);
     p.wait(0.2);
-    assert_eq!(p.field("K1", "Life"), None, "without the amperes it says nothing");
+    assert_eq!(p.says_of("K1", "Life"), None, "without the amperes it says nothing");
     p.types(" at 10 A");
     p.presses(Key::Enter);
     p.waits_for_ages();
-    assert_eq!(p.field("K1", "Life"), Some("100000 at 10 A"));
+    assert_eq!(p.says_of("K1", "Life"), Some("100000 at 10 A"));
     let Some(Until::Times(times)) = p.lasts("K1") else { panic!("{:?}", p.lasts("K1")) };
     assert!(times > 100_000.0, "{times}: it switches far less");
     // How often it is used makes years of it.
-    p.finds(("age field", "Switched K1"));
+    p.finds_age(("age field", "How often K1"));
     p.types("500 a day");
     p.presses(Key::Enter);
     p.waits_for_ages();
-    assert_eq!(p.field("K1", "Used"), Some("500 a day"));
+    assert_eq!(p.says_of("K1", "Used"), Some("500 a day"));
     assert!(matches!(p.lasts("K1"), Some(Until::Years(years, _)) if (years * 365.25 * 500.0 / times - 1.0).abs() < 1e-6));
     // Both can be taken back.
     p.command('z');
     p.command('z');
     p.waits_for_ages();
-    assert_eq!((p.field("K1", "Life"), p.lasts("K1")), (None, None));
+    assert_eq!((p.says_of("K1", "Life"), p.lasts("K1")), (None, None));
 }
 
 #[test]
@@ -128,14 +128,14 @@ fn fewer_hours_a_day_make_it_last_longer() {
         other => panic!("{other:?}"),
     };
     let before = years(&p);
-    p.finds(("age field", "On for"));
+    p.finds_age(("age field", "On for"));
     p.command('a');
     p.types("12");
     p.presses(Key::Enter);
     p.wait(0.2);
     assert!((years(&p) / before - 2.0).abs() < 1e-6 && !p.app.ages.is_busy(), "at once, and twice as long");
     // More hours than a day has are no answer.
-    p.finds(("age field", "On for"));
+    p.finds_age(("age field", "On for"));
     p.command('a');
     p.types("30");
     p.presses(Key::Enter);
@@ -171,11 +171,11 @@ fn the_running_board_says_how_often() {
     p.app.run(Command::Ages);
     p.waits_for_ages();
     assert_eq!(p.app.beside(), [Command::Ages]);
-    p.finds(("age", "K1"));
+    p.finds_age(("age", "K1"));
     p.wait(0.5);
     p.clicks_button("take counted");
     p.waits_for_ages();
-    let used = p.field("K1", "Used").expect("it is written down").to_owned();
+    let used = p.says_of("K1", "Used").expect("it is written down").to_owned();
     let a_day: f64 = used.trim_end_matches(" a day").parse().unwrap();
     // Twice in 2.5 seconds or a little more.
     assert!((2_000.0..=70_000.0).contains(&a_day), "{used}");

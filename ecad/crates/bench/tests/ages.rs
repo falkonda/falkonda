@@ -142,6 +142,7 @@ fn a_part_without_data_is_named() {
         two("Connector_JST:JST_XH", "J2", "Fan", "+12V", "GND"),
         part("Package_SO:SOIC-8", "U2", "24LC256", &pads),
         with(two("Motor:Motor", "M1", "Motor", "+12V", "GND"), &[("Life", "very long")]),
+        two("Motor:Motor", "M2", "Motor", "+12V", "GND"),
     ]);
     let missing = own.unknown();
     let why = |name: &str| {
@@ -152,6 +153,7 @@ fn a_part_without_data_is_named() {
     assert!(why("J2").contains("Life = 50000 h at 40 °C"));
     assert!(why("U2").contains("not for programs"));
     assert!(why("M1").contains("very long"));
+    assert!(why("M2").contains("Life = 1000 h"));
     let text = own.csv(&Habits::default());
     for name in ["K1", "J2", "U2", "M1"] {
         assert!(text.lines().any(|l| l.starts_with(&format!("\"{name}\"")) && l.contains("not known")), "{text}");

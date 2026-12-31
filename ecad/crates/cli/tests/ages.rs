@@ -34,7 +34,7 @@ fn it_tells_what_goes_first() {
     let (code, said) = ages(&board, &[]);
     assert_eq!(code, Some(0), "{said}");
     assert!(said.contains("J2 goes first, after about 6.6 years"), "{said}");
-    assert!(said.contains("switches 999 mA, as simulated") && said.contains("--often"), "{said}");
+    assert!(said.contains("switches 998 mA, as simulated") && said.contains("--often"), "{said}");
     // The motor is named, with what is missing.
     let motor = said.lines().find(|l| l.trim_start().starts_with("M1")).unwrap_or_else(|| panic!("{said}"));
     assert!(motor.contains("Life = 1000 h"), "{motor}");

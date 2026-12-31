@@ -329,7 +329,7 @@ impl Page {
             if ages.all.is_empty() {
                 return y - at.y;
             }
-            self.field(ui, inner, &mut y, ("On for", "hours a day"), Spot::Hours, &format!("{} hours a day", self.habits.hours), &mut pressed);
+            self.field(ui, inner, &mut y, ("On for", "8 hours a day"), Spot::Hours, &format!("{} hours a day", self.habits.hours), &mut pressed);
             let first = ages.first(&self.habits);
             let (sure, open): (Vec<_>, Vec<_>) = first.iter().partition(|(_, u)| !matches!(u[0], Until::Times(_)));
             for (words, all) in [("What goes first", sure), ("How often these can be used", open)] {
@@ -469,14 +469,15 @@ impl Page {
             let label = match *field {
                 "Life" => "Made for",
                 "Capacity" => "Holds",
+                "Switches" => "Current",
                 other => other,
             };
             self.field(ui, at, y, (label, example), Spot::Field(names.to_vec(), wears, field), &now(field), pressed);
         }
-        let Some(use_says) = wears.use_says() else { return };
-        // Longer words would push the field away.
-        let label = capital(use_says.split(' ').next().unwrap_or(use_says));
-        self.field(ui, at, y, (&label, "20 a day, or 3 a week"), Spot::Field(names.to_vec(), wears, USED), &now(USED), pressed);
+        if wears.use_says().is_none() {
+            return;
+        }
+        self.field(ui, at, y, ("How often", "20 a day"), Spot::Field(names.to_vec(), wears, USED), &now(USED), pressed);
         if let Some(counted) = self.counted(&names[0]).filter(|_| names.len() == 1) {
             // The board only does it while it is on.
             let a_day = counted.a_day() * self.habits.hours / 24.0;
@@ -512,7 +513,7 @@ impl Page {
         let shown = wrong.as_deref().unwrap_or(value).to_owned();
         if let Some((_, line)) = self.typing.as_mut().filter(|_| is_now) {
             if line.text().is_empty() {
-                ui.text(inner, Side::Left, example, text(theme::BODY, theme::FAINT));
+                ui.text(inner, Side::Left, &format!("such as {example}"), text(theme::BODY, theme::FAINT));
             }
             ui.typed(id(("age typed", name.trim())), inner, line, 20.0, style);
             // A click elsewhere is an answer, too.
@@ -521,7 +522,7 @@ impl Page {
             }
         } else {
             match shown.is_empty() {
-                true => ui.text(inner, Side::Left, example, text(theme::BODY, theme::FAINT)),
+                true => ui.text(inner, Side::Left, &format!("such as {example}"), text(theme::BODY, theme::FAINT)),
                 false => ui.text(inner, Side::Left, &shown, style),
             };
             if r.clicked {

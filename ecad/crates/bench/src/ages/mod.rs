@@ -103,7 +103,7 @@ impl Wears {
     pub fn fields(self) -> &'static [(&'static str, &'static str)] {
         match self {
             Wears::Capacitor => &[("Life", "2000 h at 105 °C")],
-            Wears::Contacts => &[("Life", "100000 at 10 A"), ("Switches", "3 A, 2 A motor or 0.5 A lamp")],
+            Wears::Contacts => &[("Life", "100000 at 10 A"), ("Switches", "3 A, or 2 A motor")],
             Wears::Fan => &[("Life", "50000 h at 40 °C")],
             Wears::Motor => &[("Life", "1000 h")],
             Wears::Filament => &[("Life", "1500 h at 14 V")],
@@ -534,8 +534,11 @@ impl Bench<'_> {
         let kind = view.part_kind(part);
         let is = |words: &[&str]| has_word(&names, words) || has_word(&reference, words);
         let nets = || view.by_number(part).into_iter().map(|r| view.net(r)).filter(|n| *n != NetId::NONE);
-        // What drives a fan or a motor is none.
-        let is_chip = matches!(kind, Kind::Chip | Kind::Regulator | Kind::Transistor);
+        // What drives a fan or a motor is none. But a motor on the board looks like a chip, or, with the TO in its
+        // name, like a transistor.
+        let letters = reference.trim_end_matches(|c: char| c.is_ascii_digit());
+        let is_mover = nets().count() <= 2 || ["M", "MOT", "MG", "MOTOR", "FAN"].contains(&letters);
+        let is_chip = matches!(kind, Kind::Regulator | Kind::Transistor | Kind::Chip) && !is_mover;
         let is_driver = is_chip || ["DRIVER", "CONTROLLER"].iter().any(|w| names.contains(w));
         let own = match kind {
             Kind::Relay => return (!SOLID.iter().any(|w| names.contains(w))).then_some(Wears::Contacts),
