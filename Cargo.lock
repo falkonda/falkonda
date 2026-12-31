@@ -1379,6 +1379,7 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
@@ -1706,6 +1707,7 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
@@ -2387,6 +2389,27 @@ dependencies = [
  "ecad-schematic",
  "ecad-text",
  "encoding_rs",
+]
+
+[[package]]
+name = "ecad-pairs"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-returns",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-stackup",
+ "ecad-tune",
+ "rayon",
 ]
 
 [[package]]
