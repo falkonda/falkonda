@@ -19,7 +19,6 @@ Being built elsewhere: a page for the rules and net classes.
 
 ## Areas with work of their own
 Each is worked on by itself; take away here what is done.
-- **Simulation:** expected lifetime of parts other than capacitors that dry out: relays, fans, batteries, lamps (Allegro tells it).
 - **Part library:** one library for a team.
 - **Routing by hand:** curved tracks everywhere.
 

@@ -29,6 +29,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
 | `ecad pairs BOARD [NET]` | where one line of a pair falls behind, `--mend` puts it right there; `--zigzag` or `--turn 10` against the glass in the board, `--material` for another one |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
+| `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |

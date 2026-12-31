@@ -18,6 +18,7 @@ experience.
 | Try it before I order it | [Run your board](guide/run.md) |
 | Order it | [Files for the factory](guide/make.md) |
 | See what has changed, or put the work of two people together | [Compare two versions](guide/compare.md) |
+| Know what wears out first, and when | [What ages, and when](guide/run.md#what-ages-and-when) |
 | Protect it from sparks and from its own relays | [Sparks and kicks](guide/run.md#sparks-and-kicks) |
 | Switch the real board on, or find what is broken | [First switch-on](guide/run.md#first-switch-on) |
 | Know what happens when a part breaks | [Break each part once](guide/run.md#break-each-part-once) |
