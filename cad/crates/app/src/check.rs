@@ -58,9 +58,10 @@ impl App {
         if w.pale || w.shown.is_empty() { w.checks = None; return; }
         let no = w.no;
         let trims: HashSet<u32> = w.part.steps.iter().filter(|s| matches!(s.does, Does::Round(_) | Does::Chamfer(_))).map(|s| s.id).collect();
-        // what is right for one screw is right for all that are like it
+        // a surface is open on purpose and has no wall; what is right for one screw is right for all that are like it
         let mut had = HashSet::new();
-        let all: Vec<(Arc<Mesh>, Arc<Vec<Face>>)> = w.shown.iter().filter(|s| had.insert(s.seen.mesh.kin.0)).map(|s| (s.seen.mesh.clone(), s.solid.faces.clone())).collect();
+        let all: Vec<(Arc<Mesh>, Arc<Vec<Face>>)> = w.shown.iter().filter(|s| !s.solid.body.sheet && had.insert(s.seen.mesh.kin.0)).map(|s| (s.seen.mesh.clone(), s.solid.faces.clone())).collect();
+        if all.is_empty() { w.checks = Some(Checks { closed: None, thin: None }); return; }
         self.worker.later(move |_| {
             let skins: Vec<Skin> = all.into_iter().map(|(mesh, names)| Skin { trim: names.iter().map(|f| trims.contains(&f.step)).collect(), mesh, names }).collect();
             let whole = skins.par_iter().with_max_len(1).all(|s| tight(&s.mesh));

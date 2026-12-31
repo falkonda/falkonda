@@ -87,7 +87,7 @@ pub fn rows(t: T, a: &App, step: u32, s: &Seen) -> Vec<El> {
         line("One unit in the file is", body(), t.ink2).margin(9.0, 0.0, 4.0, 0.0), seg_words(t, "mesh unit", units), line("Its faces become", body(), t.ink2).margin(9.0, 0.0, 4.0, 0.0), seg_words(t, "mesh faces", faces)];
     let mut say = vec![];
     if s.from.unit.is_none() && z.x.max(z.y).max(z.z) < 10.0 { say.push("This is very small. The file does not say its unit, and many are in inches.".to_string()); }
-    if now.round && d.round > 0 { say.push("Holes and rounds were found behind the triangles. They are exact again.".to_string()); }
+    if now.round && d.round > 0 { say.push("Holes and fillets were found behind the triangles. They are exact again.".to_string()); }
     if d.gaps > 0 { say.push(format!("{} closed.", many(d.gaps, "gap was", "gaps were"))); }
     if d.skin { say.push("It has no inside, so it is a surface. **Thicken** makes a solid of it.".to_string()); }
     if d.thin > 0 && !d.skin { say.push(format!("{} left out, because it has no inside.", many(d.thin, "skin was", "skins were")).replace("were left out, because it has", "were left out, because they have")); }

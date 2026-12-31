@@ -67,6 +67,11 @@ pub fn bars(v: &mut V<'_>) -> Option<El> {
         let f = (p.at / p.track.seconds().max(1e-9)) as f32;
         return Some(bar(row().kid(line(p.name.clone(), mid(), t.ink)).kid(draw(move |b, n| { let y = n.r.mid().y; b.fill(rect(n.r.x, y - 1.5, n.r.w, 3.0), 1.5, t.line); b.fill(rect(n.r.x, y - 1.5, n.r.w * f.clamp(0.0, 1.0), 3.0), 1.5, t.blue); }).size(180.0, 24.0)).kid(btn(t, Some("halt"), "Stop", Look::Quiet, act(|a| { a.asm_halt(); })))));
     }
+    if let Some(g) = q.run.as_ref().and_then(|r| r.going.as_ref()) {
+        // the page at the right has the same buttons
+        if a.right { return None; }
+        return Some(bar(row().kid(line(if g.seen { super::running::pace(g) } else { "It begins".into() }, mid(), t.ink)).kid(btn(t, Some(if g.still { "play" } else { "pause" }), if g.still { "Go on" } else { "Pause" }, Look::Quiet, act(|a| a.run_pause()))).kid(btn(t, Some("halt"), "Stop", Look::Quiet, act(|a| { a.run_stop(); })))));
+    }
     if q.explode {
         let f = q.apart as f32;
         let e = draw(move |b, n| { let (x0, x1, y) = (n.r.x + 8.0, n.r.right() - 8.0, n.r.mid().y); let x = x0 + (x1 - x0) * f; b.fill(rect(x0, y - 1.5, x1 - x0, 3.0), 1.5, t.line); b.fill(rect(x0, y - 1.5, x - x0, 3.0), 1.5, t.blue); b.panel(rect(x - 7.0, y - 7.0, 14.0, 14.0), 7.0, t.field, 1.5, t.blue); })
@@ -83,9 +88,9 @@ pub fn bars(v: &mut V<'_>) -> Option<El> {
 /// One button of the bar.
 struct Item { ic: &'static str, name: &'static str, key: &'static str, say: &'static str, on: bool, ok: bool, does: Act }
 /// A new group begins with these.
-const BREAKS: &[&str] = &["Joint", "Play", "Section"];
+const BREAKS: &[&str] = &["Joint", "Simulate", "Play", "Section"];
 /// Where there is little room these step aside first.
-const ASIDE: &[&str] = &["Ground", "Start pose", "Stop at contact", "Group", "Picture", "Section", "Play", "Drawing", "Pull apart", "Parts list"];
+const ASIDE: &[&str] = &["Ground", "Start pose", "Stop at contact", "Group", "Picture", "Section", "Play", "Drawing", "Exploded view", "Parts list"];
 type Tool<'a> = &'a dyn Fn(&'static str, String, bool, Act) -> El;
 pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) -> El {
     let a = v.a;
@@ -101,14 +106,18 @@ pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) ->
     put("group", "Group", "G", "Puts what is picked together\nAlso known as Subassembly", false, !q.comps().is_empty(), act(|a| a.group()));
     put("pin", "Ground", "", "What is picked never moves\nAlso known as Fix", q.comp().and_then(|c| q.doc.mech.component(c)).is_some_and(|c| c.ground), q.comp().is_some(), act(|a| if let Some(c) = a.asm().and_then(|q| q.comp()) { let on = a.mech().and_then(|m| m.component(c)).is_some_and(|c| c.ground); a.fix_comp(c, !on); }));
     let joints = !q.doc.mech.joints().is_empty();
+    // only where a joint moves or a part can fall
+    if a.can_run() || q.run.is_some() { put("motor", "Simulate", "", "Parts fall, swing and push each other. The program on a circuit board works and its motors move the joints\nAlso known as Motion study, Physics, Digital twin, Mechatronics simulation", q.run.is_some(), true, act(|a| if a.asm().is_some_and(|q| q.run.is_some()) { a.close_run(); } else { a.open_run(); })); }
     put("play", "Play", "Space", "Goes from pose to pose. Keep some poses on the left first", runs, q.doc.poses.len() > 1 || runs, act(|a| a.play_poses()));
     put("onit", "Start pose", "", "All joints go back to where they begin", false, joints, act(|a| a.start_pose()));
     put("halt", "Stop at contact", "", "Parts you drag stop where they run into another", q.stop, many, act(|a| if let Some(q) = a.asm_mut() { q.stop = !q.stop; }));
     put("section", "Section", "X", "Cut the view open", a.work().is_some_and(|w| w.cut.open), many || !q.pieces.is_empty(), act(|a| a.start("section")));
-    put("explode", "Pull apart", "", "Shows how it goes together\nAlso known as Exploded view", q.explode, many, act(|a| a.explode()));
+    put("explode", "Exploded view", "", "Shows how it goes together\nAlso known as Pull apart", q.explode, many, act(|a| a.explode()));
     put("list", "Parts list", "", "How many of each, with material and mass\nAlso known as Bill of materials, BOM", q.list, !q.doc.comps.is_empty(), act(|a| { let on = a.asm().is_some_and(|q| q.list); a.show_list(!on); }));
     put("drawing", "Drawing", "", "On paper, with a parts list and a number at each part\nAlso known as Assembly drawing, blueprint", false, !q.pieces.is_empty(), act(|a| a.open_paper()));
     put("image", "Picture", "", "A real picture, or a video in which the joints move\nAlso known as Rendering", false, !q.pieces.is_empty(), act(|a| a.open_picture()));
+    // whatever changes something has to wait until it stands still again
+    if q.runs() { for i in &mut all { i.ok &= matches!(i.name, "Simulate" | "Section"); } }
     // what does not fit goes into a menu, from the least used on
     let wide: Vec<f32> = all.iter().map(|i| (v.wide(i.name, size(13.0)) + 12.0).max(52.0) + 1.0).collect();
     let room = v.a.size.x - crate::app::LEFT - 16.0 - BREAKS.len() as f32 * 13.0;
@@ -133,6 +142,7 @@ pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) ->
 pub fn hint(a: &App) -> String {
     let Some(q) = a.asm() else { return String::new() };
     if q.play.is_some() { return "**Esc** stops it".into(); }
+    if let Some(r) = &q.run { return super::running::hint(r.going.as_ref()); }
     if let Some(j) = &q.joining { return if j.first.is_none() { "**Click** a place on one part, **Esc** to leave".into() } else { "**Click** the place on the other part, **Esc** to leave".into() }; }
     if a.norms_aims() { return "**Click** a hole to fill it, **drag** to turn the view, **Esc** when done".into(); }
     if a.fasten_on() { return "**Click** a hole, or a place where two parts touch, **Alt** puts it just there, **Esc** when done".into(); }

@@ -131,6 +131,11 @@ impl General {
         const ALL: [[f64; 8]; 4] = [[0.05, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 0.0], [0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 2.0], [0.2, 0.3, 0.5, 0.8, 1.2, 2.0, 3.0, 4.0], [0.0, 0.5, 1.0, 1.5, 2.5, 4.0, 6.0, 8.0]];
         pick(&UPTO, &ALL[self as usize], d, 0.5)
     }
+    /// The same for sizes in inches with this many decimals, in inches, and for angles in degrees: what most workshops in America write
+    /// into their title blocks. No standard says it.
+    pub fn places(self) -> ([(usize, f64); 3], f64) {
+        match self { General::Fine => ([(2, 0.005), (3, 0.002), (4, 0.0002)], 0.25), General::Medium => ([(2, 0.01), (3, 0.005), (4, 0.0005)], 0.5), General::Coarse => ([(2, 0.03), (3, 0.01), (4, 0.001)], 1.0), General::VeryCoarse => ([(2, 0.06), (3, 0.03), (4, 0.005)], 2.0) }
+    }
     /// The same for the radius of a round and the size of a chamfer.
     pub fn corner(self, r: f64) -> Option<f64> { pick(&[3.0, 6.0, f64::INFINITY], if matches!(self, General::Fine | General::Medium) { &[0.2, 0.5, 1.0] } else { &[0.4, 1.0, 2.0] }, r, 0.5) }
     /// The same for an angle, in degrees, by the length of its shorter side.

@@ -40,6 +40,11 @@ record! {
         /// What new drawings begin with: who draws, and third angle as in America.
         pub drawn_by: String = String::new(),
         pub third: bool = false,
+        /// And whether their sizes are in inches, and whether the other unit stands behind them.
+        pub inches: bool = false,
+        pub both: bool = false,
+        /// The template of a company for new drawings, by its name in the folder. Empty for none.
+        pub template: String = String::new(),
         /// Materials of one's own, each with all its numbers.
         pub materials: Vec<String> = vec![],
         /// Pictures and films: how much longer they took the last time than was thought, for each kind.
@@ -47,6 +52,8 @@ record! {
         /// The printer and the filament used last, what a kilogram of each costs by money and filament, and the money itself, as INR.
         pub printer: String = String::new(),
         pub filament: String = String::new(),
+        /// The machine that milled last.
+        pub mill: String = String::new(),
         pub prices: Vec<(String, f64)> = vec![],
         pub money: String = String::new(),
         /// Where printers were reached: which one, and its address with its key after a space.
@@ -119,7 +126,10 @@ impl Settings {
         // up to 0.6.0 this choice was written as two words. No setting was found again then, for no name had its value any more
         if let Node::List(l) = &mut n && let Some(i) = l.windows(3).position(|w| *w == ["card", "always", "fast"].map(word)) { l.splice(i + 1..i + 3, [word("always-fast")]); }
         let good = n.pairs().ok()?.into_iter().map(|(k, v)| [word(k), v.clone()]).filter(|p| Self::load(&Node::List(p.to_vec())).is_ok()).flatten().collect();
-        Self::load(&Node::List(good)).ok()
+        let mut s = Self::load(&Node::List(good)).ok()?;
+        // with a size of nothing the window is empty, and nobody finds the way back
+        if !(0.5..=4.0).contains(&s.scale) { s.scale = 1.0; }
+        Some(s)
     }
     pub fn to_text(&self) -> String { let mut s = String::new(); self.save().write(&mut s); s.push('\n'); s }
     pub fn keep(&self, h: &Homes) -> Result<(), String> { std::fs::create_dir_all(&h.config).map_err(|e| e.to_string())?; app_doc::file::replace(&h.config.join("settings"), self.to_text().as_bytes())?;
@@ -145,6 +155,7 @@ mod tests {
         assert_eq!(s.recent, ["/a b/c.cad", "/d.cad"]);
         assert_eq!(Settings::from_text(&s.to_text()), Some(s));
         assert_eq!(Settings::from_text("(nonsense"), None);
+        for bad in ["0", "-3", "nan", "1e9", "1e-9"] { assert_eq!(Settings::from_text(&format!("(shade dark scale {bad})")).map(|s| (s.shade, s.scale)), Some((Shade::Dark, 1.0))); }
         let s = Settings::from_text("(steer blender cores much warp 9 shade dark)").unwrap();
         assert_eq!((s.steer, s.shade, s.cores), (Steer::Blender, Shade::Dark, 0));
         for card in [Card::Auto, Card::Fast, Card::Thrifty] {

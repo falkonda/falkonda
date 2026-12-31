@@ -1,6 +1,6 @@
 //! Works out flat shapes from the words of the language, exactly and without a kernel.
 use kern_math::{Aabb3, Frame, Point3, Transform, Vec3};
-use kern_script::kernel::{BoolOp, By, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, KResult, Kernel, Law, Mass, Part, Path, Profile};
+use kern_script::kernel::{BoolOp, By, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, KResult, Kernel, Law, Mass, Part, Path, Profile, Strip};
 use kern_script::{Options, Recorder, Runner, Solid};
 use std::sync::Mutex;
 
@@ -24,6 +24,7 @@ impl Kernel for Pencil {
     fn fillet(&self, cx: &Ctx, b: &Solid, e: &[(usize, f64)]) -> KResult<Solid> { self.hand.fillet(cx, b, e) }
     fn smooth(&self, cx: &Ctx, b: &Solid, e: &[(usize, f64)]) -> KResult<Solid> { self.hand.smooth(cx, b, e) }
     fn swell(&self, cx: &Ctx, b: &Solid, e: &[usize], l: &Law) -> KResult<Solid> { self.hand.swell(cx, b, e, l) }
+    fn alone(&self, cx: &Ctx, b: &Solid, e: &[(usize, Strip)]) -> KResult<Solid> { self.hand.alone(cx, b, e) }
     fn chamfer(&self, cx: &Ctx, b: &Solid, e: &[(usize, Chamfer)]) -> KResult<Solid> { self.hand.chamfer(cx, b, e) }
     fn shell(&self, cx: &Ctx, b: &Solid, open: &[usize], t: f64) -> KResult<Solid> { self.hand.shell(cx, b, open, t) }
     fn offset(&self, cx: &Ctx, b: &Solid, d: f64) -> KResult<Solid> { self.hand.offset(cx, b, d) }

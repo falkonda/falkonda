@@ -57,6 +57,7 @@ impl App {
         if self.session().is_none() { return; }
         self.put_down();
         let Some(id) = id else { return };
+        if let Some(w) = self.session().and_then(|s| super::waits(id, s)) { self.tell(w, None); return; }
         let Some(s) = self.session_mut() else { return };
         let picked = s.sel.clone();
         if !matches!(id, "mirror" | "move" | "repeat") { s.sel.clear(); }

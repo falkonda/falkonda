@@ -18,9 +18,9 @@ impl Rule {
     }
     pub fn icon(self) -> &'static str { match self { Self::Level => "level", Self::Upright => "upright", Self::Equal => "equal", Self::Parallel => "parallel", Self::Square => "square", Self::Tangent => "tangent", Self::Bend => "curvature", Self::Same => "concentric", Self::Inline => "inline", Self::Alike => "alike", Self::Together => "together", Self::On => "onit", Self::Middle => "middle", Self::Fix => "fix" } }
     /// On a button that makes it so.
-    pub fn name(self) -> &'static str { match self { Self::Level => "Level", Self::Upright => "Upright", Self::Equal => "Equal", Self::Parallel => "Parallel", Self::Square => "Square", Self::Tangent => "Tangent", Self::Bend => "Equal curvature", Self::Same => "Same centre", Self::Inline => "In line", Self::Alike => "Mirror each other", Self::Together => "Join", Self::On => "On it", Self::Middle => "In the middle", Self::Fix => "Fixed" } }
+    pub fn name(self) -> &'static str { match self { Self::Level => "Horizontal", Self::Upright => "Vertical", Self::Equal => "Equal", Self::Parallel => "Parallel", Self::Square => "Perpendicular", Self::Tangent => "Tangent", Self::Bend => "Equal curvature", Self::Same => "Concentric", Self::Inline => "Collinear", Self::Alike => "Symmetric", Self::Together => "Coincident", Self::On => "On the line", Self::Middle => "Midpoint", Self::Fix => "Fix" } }
     /// While it holds.
-    pub fn holds(self) -> &'static str { match self { Self::Together => "Joined", Self::On => "On the line", Self::Alike => "Mirrored", r => r.name() } }
+    pub fn holds(self) -> &'static str { match self { Self::Fix => "Fixed", r => r.name() } }
 }
 /// A rule that someone would want to see: not one that only keeps the parts of a helper together.
 pub fn is_rule(sk: &Sketch, c: &Constraint) -> bool {
@@ -234,7 +234,7 @@ fn mirror_of(sk: &Sketch, a: EntityId, b: EntityId, line: Option<EntityId>) -> O
     let (_, m, w) = best?;
     let mut cons: Vec<ConKind> = w.iter().map(|(p, q)| ConKind::Alike(*p, *q, m)).collect();
     if !x.is_line() { cons.push(ConKind::Equal(a, b)); }
-    Some((cons, match m.axis() { Some(Axis::X) => "about the X axis".into(), Some(Axis::Y) => "about the Y axis".into(), None => "about the helper line".into() }))
+    Some((cons, match m.axis() { Some(Axis::X) => "about the X axis".into(), Some(Axis::Y) => "about the Y axis".into(), None => "about the construction line".into() }))
 }
 
 /// What came out of asking for several things at once: all of them, or none.
