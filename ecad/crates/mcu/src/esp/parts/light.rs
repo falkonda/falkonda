@@ -1,4 +1,4 @@
-//! Four counters and six outputs that make pulses of a chosen width (LEDC), for lights, servos and motors.
+//! Four counters and six outputs, or eight in the ESP32-S3, that make pulses of a chosen width (LEDC), for lights, servos and motors.
 
 use super::{Parts, base, due, source};
 
@@ -30,11 +30,13 @@ struct Output {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Light {
     counts: [Count; 4],
-    outputs: [Output; 6],
+    outputs: [Output; 8],
     /// The steps of the changes, 16 for each output.
-    ramps: [[u32; 16]; 6],
+    ramps: [[u32; 16]; 8],
 }
 
+/// The signals of the outputs.
+pub const SIGNALS: [u8; 8] = [0, 1, 2, 3, 4, 5, 163, 164];
 const INTS: u32 = base::LIGHT + 0xC0;
 
 fn channel(k: usize) -> u32 {
@@ -89,13 +91,13 @@ impl Parts {
     /// Whether somebody needs to know of each period of a counter.
     fn is_awaited(&self, t: usize) -> bool {
         self.has(INTS + 8, t as u32)
-            || (0..6).any(|k| {
+            || (0..8).any(|k| {
                 let o = &self.light.outputs[k];
                 self.timer_of(k) == t
                     && (o.waits
                         || o.changes.is_some()
                         || self.has(channel(k), 15)
-                        || self.has(channel(k), 2) && self.is_listened(k as u8))
+                        || self.has(channel(k), 2) && self.is_listened(SIGNALS[k]))
             })
     }
 
@@ -112,9 +114,9 @@ impl Parts {
                 self.period_ends(t);
             }
         }
-        for k in 0..6 {
+        for k in 0..8 {
             let level = self.light_level(k, now);
-            self.put_signal(k as u8, level, now);
+            self.put_signal(SIGNALS[k], level, now);
         }
         self.tell_light();
         self.plan_light(now);
@@ -122,7 +124,7 @@ impl Parts {
 
     fn period_ends(&mut self, t: usize) {
         self.set(INTS, self.get(INTS) | 1 << t);
-        for k in 0..6 {
+        for k in 0..8 {
             if self.timer_of(k) != t {
                 continue;
             }
@@ -202,8 +204,8 @@ impl Parts {
             }
             next = next.min(c.begun + c.step * c.top);
             let after = now as f64 + 0.5;
-            for k in 0..6 {
-                if self.timer_of(k) == t && self.has(channel(k), 2) && self.is_listened(k as u8) {
+            for k in 0..8 {
+                if self.timer_of(k) == t && self.has(channel(k), 2) && self.is_listened(SIGNALS[k]) {
                     let o = &self.light.outputs[k];
                     let until = o.from + f64::from(o.duty >> 4) + o.more;
                     for edge in [o.from, until, until - c.top] {
@@ -234,13 +236,13 @@ impl Parts {
 
     pub(super) fn read_light(&self, k: u32, now: u64) -> u32 {
         match k {
-            0x00..=0x77 if k % 0x14 == 0x10 => self.light.outputs[(k / 0x14) as usize].duty,
+            0x00..=0x9F if k % 0x14 == 0x10 => self.light.outputs[(k / 0x14) as usize].duty,
             0xA4 | 0xAC | 0xB4 | 0xBC => {
                 let t = ((k - 0xA4) / 8) as usize;
                 (self.count_at(t, now) % self.light.counts[t].top.max(1.0)) as u32
             }
             0xC4 => self.get(INTS) & self.get(INTS + 8),
-            0x100..=0x15F if k & 15 == 12 => {
+            0x100..=0x17F if k & 15 == 12 => {
                 let o = ((k - 0x100) / 16) as usize;
                 self.light.ramps[o][(self.get(base::LIGHT + k - 4) & 15) as usize]
             }
@@ -251,7 +253,7 @@ impl Parts {
     pub(super) fn write_light(&mut self, k: u32, value: u32, now: u64) {
         let at = base::LIGHT + k;
         match k {
-            0x00..=0x77 => {
+            0x00..=0x9F => {
                 let o = (k / 0x14) as usize;
                 match k % 0x14 {
                     0 => {
@@ -278,7 +280,7 @@ impl Parts {
             0xC0 => self.set(at, value),
             0xC4 => {}
             0xCC => self.set(INTS, self.get(INTS) & !value),
-            0x100..=0x15F => {
+            0x100..=0x17F => {
                 self.set(at, value);
                 if k & 15 == 0 {
                     let o = ((k - 0x100) / 16) as usize;
