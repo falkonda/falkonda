@@ -321,10 +321,10 @@ fn a_board_that_is_not_in_this_case_is_left_out() {
     assert!(p.boards[2].is_none() && p.boards[0].is_some() && p.runs.is_empty());
     assert_eq!(find(&p, About::Place, "side is not in this case").level, Level::Note);
     assert!(!p.findings.iter().any(|f| f.board == Some(2) && f.finding.about != About::Place));
-    // A name that nobody has is no silent miss.
-    let whole = Whole::new(&set.product, set.members.clone());
-    let wrong = setup(|s| s.outside = vec!["sid".to_owned()]);
-    assert!(Packed::new(case, &whole, &set.bodies, &set.fitted(), &wrong).unwrap_err().contains("no board sid"));
+    // What is said goes by the name of a board, and with it.
+    let mut setup = setup(|s| (s.outside, s.pads) = (vec!["side".to_owned()], vec!["side.J1".to_owned(), "sidecar.J1".to_owned()]));
+    setup.rename("side", "wing");
+    assert_eq!((&setup.outside[..], &setup.pads[..]), (&["wing".to_owned()][..], &["wing.J1".to_owned(), "sidecar.J1".to_owned()][..]));
 }
 
 #[test]

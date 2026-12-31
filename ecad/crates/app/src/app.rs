@@ -1879,6 +1879,9 @@ impl App {
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
                 }
+                if crate::encased::is_case(&path) && self.take_case_of_product(&path) {
+                    return;
+                }
                 if self.shows_encased() && crate::encased::is_case(&path) {
                     return self.take_case(&path);
                 }

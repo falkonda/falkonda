@@ -146,6 +146,17 @@ impl Setup {
         text
     }
 
+    /// A board of the product has another name now.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        let own = |name: &mut String| {
+            if let Some(part) = name.strip_prefix(old).and_then(|n| n.strip_prefix('.')) {
+                *name = format!("{new}.{part}");
+            }
+        };
+        self.pads.iter_mut().chain(self.heat.iter_mut().map(|h| &mut h.0)).for_each(own);
+        self.boards.iter_mut().map(|b| &mut b.0).chain(&mut self.outside).filter(|n| *n == old).for_each(|n| new.clone_into(n));
+    }
+
     /// Writes it beside the board, all or nothing.
     pub fn save(&self, board: &Path) -> Result<(), String> {
         let path = Setup::path(board);

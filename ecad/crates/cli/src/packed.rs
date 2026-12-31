@@ -1,7 +1,7 @@
 //! `ecad case PRODUCT.ecad_product [CASE.step]`: all boards of a product in one case.
 
 use crate::bench::{Options, known, table};
-use crate::case::{ABOUT, Said, as_json, mark, setup, warm_json, warmth};
+use crate::case::{ABOUT, Said, as_json, mark, of, padded, parts, setup, warm_json};
 use ecad_bench::{amps, degrees, three};
 use ecad_compute::{Choice, Compute};
 use ecad_enclosure::{Case, Fitted, Level, Packed, Seat, Setup, Shared, Told, Works, mm, turned};
@@ -184,7 +184,9 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
         None => {}
         Some(Err(why)) => println!("\nHow warm it gets can't be told: {why}. Say what gets warm, such as --load {}.U1=2W", packed.name[0]),
         Some(Ok(h)) => {
-            println!("\nAll boards together make {} W, and the air inside gets {} warm", three(h.watts), degrees(h.air));
+            println!("\nWarmth of all boards together, with {} W", three(h.watts));
+            println!("  The air inside gets {} warm, and the outside of the case {} at its warmest place", degrees(h.air), degrees(h.touch().around.touch));
+            println!("  {}", h.says());
             for f in &h.feeds {
                 println!("  {} gives {} {} V and {} on {}", packed.name[f.from], packed.name[f.to], three(f.volts), amps(f.amps), f.name);
             }
@@ -193,10 +195,11 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
             }
             for (b, w) in h.boards.iter().enumerate() {
                 let (Some(w), Some(f)) = (w, &fitted[b]) else { continue };
-                println!("\n{}", packed.name[b]);
+                println!("\n{} with {} W, {}", packed.name[b], three(w.watts), of(w));
                 let own = format!("{}.", packed.name[b]);
                 let pads: Vec<String> = setup.pads.iter().filter_map(|p| p.strip_prefix(&own).map(str::to_owned)).collect();
-                warmth(w, f, &pads, all);
+                parts(w, f, Vec::new(), all);
+                padded(w, f, &pads);
             }
         }
     }

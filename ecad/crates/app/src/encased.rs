@@ -34,7 +34,7 @@ const FEW: usize = 6;
 /// Parts in the list of the warmth.
 const WARM: usize = 5;
 /// One sees the board through the case.
-const GLASS: f32 = 0.26;
+pub(crate) const GLASS: f32 = 0.26;
 /// So much around a place is seen when one goes there, in millimetres.
 const NEAR: f32 = 13.0;
 /// Seconds after which one looks whether another program has written the file again.
@@ -43,10 +43,10 @@ const AGAIN: f64 = 1.0;
 const STEPS: [f64; 4] = [0.1, 0.5, 1.0, 10.0];
 
 /// A file as it was read.
-struct Read {
-    file: PathBuf,
-    time: Option<SystemTime>,
-    case: Case,
+pub(crate) struct Read {
+    pub(crate) file: PathBuf,
+    pub(crate) time: Option<SystemTime>,
+    pub(crate) case: Case,
 }
 
 /// A board in its case, as it was looked at last.
@@ -157,7 +157,7 @@ pub(crate) fn is_case(path: &Path) -> bool {
     path.extension().is_some_and(|e| ["step", "stp", "stpz"].iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
-fn time_of(file: &Path) -> Option<SystemTime> {
+pub(crate) fn time_of(file: &Path) -> Option<SystemTime> {
     std::fs::metadata(file).ok()?.modified().ok()
 }
 
@@ -565,7 +565,7 @@ impl App {
     }
 }
 
-fn color(level: Level) -> Color {
+pub(crate) fn color(level: Level) -> Color {
     match level {
         Level::Wrong => theme::ERROR,
         Level::Doubt => theme::WARNING,

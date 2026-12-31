@@ -261,19 +261,34 @@ fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Fi
 }
 
 pub(crate) fn warmth(h: &Warm, fitted: &Fitted, pads: &[String], all: bool) {
-    let (around, watts) = (&h.around, h.watts);
-    let of = if h.is_told { "as you said" } else { "at most" };
-    println!("\nWarmth with {} W, {of}", three(watts));
+    println!("\nWarmth with {} W, {}", three(h.watts), of(h));
+    let around = &h.around;
+    let more = vec![
+        vec!["the air inside".to_owned(), String::new(), degrees(around.air)],
+        vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch)],
+    ];
+    parts(h, fitted, more, all);
+    println!("  {}", h.says());
+    padded(h, fitted, pads);
+}
+
+pub(crate) fn of(h: &Warm) -> &'static str {
+    if h.is_told { "as you said" } else { "at most" }
+}
+
+/// How warm the parts of a board get, and what is told below them.
+pub(crate) fn parts(h: &Warm, fitted: &Fitted, more: Vec<Vec<String>>, all: bool) {
     let mut rows = vec![vec![String::new(), "in the open".to_owned(), "in the case".to_owned()]];
     for &(part, open, inside) in h.parts.iter().take(if all { h.parts.len() } else { 8 }) {
         let f = &fitted.board.footprints[part as usize];
         rows.push(vec![format!("{} ({})", f.reference(), f.value()), degrees(open), degrees(inside)]);
     }
     rows.push(vec!["the board, at its warmest place".to_owned(), degrees(h.board[0]), degrees(h.board[1])]);
-    rows.push(vec!["the air inside".to_owned(), String::new(), degrees(around.air)]);
-    rows.push(vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch)]);
+    rows.extend(more);
     table(&rows);
-    println!("  {}", h.says());
+}
+
+pub(crate) fn padded(h: &Warm, fitted: &Fitted, pads: &[String]) {
     for name in pads {
         let of = fitted.board.footprints.iter().position(|f| f.reference() == name);
         match of.and_then(|i| h.about.pad_thick(i)) {

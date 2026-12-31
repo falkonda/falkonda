@@ -47,6 +47,10 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         ["rename", old, new] => {
             product.board(old).ok_or_else(|| no_board(&product, old))?;
             product.rename(old, new)?;
+            if let Some(Ok(mut case)) = ecad_enclosure::Setup::load(path) {
+                case.rename(old, new);
+                case.save(path)?;
+            }
         }
         ["join", a, b, ref options @ ..] => {
             let boards = boards(&product);

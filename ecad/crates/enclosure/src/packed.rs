@@ -52,14 +52,10 @@ fn is_out(setup: &Setup, name: &str) -> bool {
 }
 
 impl Packed {
-    /// `bodies` and `fitted` are in the order of the boards of the product.
+    /// `bodies` and `fitted` are in the order of the boards of the product. What the setup says of boards that the product
+    /// has no more is passed over, so that it is there again if somebody takes such a board back.
     pub fn new(mut case: Case, whole: &Whole, bodies: &[Option<Arc<Body>>], fitted: &[Option<Fitted>], setup: &Setup) -> Result<Packed, String> {
         let boards = &whole.product.boards;
-        for name in setup.outside.iter().chain(setup.boards.iter().map(|b| &b.0)) {
-            if !boards.iter().any(|b| b.name == *name) {
-                return Err(format!("The product has no board {name}. There are: {}", boards.iter().map(|b| b.name.as_str()).collect::<Vec<_>>().join(", ")));
-            }
-        }
         materials(&mut case, setup)?;
         let mut told: Vec<Told> = Vec::new();
         let mut say = |board: Option<usize>, finding: Finding| told.push(Told { board, finding });
@@ -145,7 +141,7 @@ impl Packed {
             let mut all: Vec<Finding> = own.iter().enumerate().map(|(i, m)| of_meeting(m, i)).collect();
             for c in clashes(&bare, f, &p.seat, &[]) {
                 match all.iter_mut().find(|f| f.level == Level::Wrong && f.footprint == c.footprint) {
-                    Some(f) => f.help = format!("{}{}It is {} deep in the case", f.help, if f.help.is_empty() { "" } else { ". " }, mm(c.deep)),
+                    Some(f) => f.help = format!("{}{}It is {} deep in the case", f.help.trim_end_matches('.'), if f.help.is_empty() { "" } else { ". " }, mm(c.deep)),
                     None => all.push(of_clash(&bare, c)),
                 }
             }
