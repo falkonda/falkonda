@@ -4,6 +4,9 @@
 @group(1) @binding(0) var layers: texture_2d<f32>;
 // Holes with copper, holes without, copper that is lit up.
 @group(1) @binding(1) var holes: texture_2d<f32>;
+// Numbers in colours, in place of the look of the board.
+@group(2) @binding(0) var coat: texture_2d<f32>;
+@group(2) @binding(1) var coat_sampler: sampler;
 
 struct Face {
     @builtin(position) clip: vec4<f32>,
@@ -67,7 +70,15 @@ fn fragment(in: Face) -> @location(0) vec4<f32> {
     s.metal = mix(s.metal, 0.6, c.a);
     s.rough = mix(s.rough, 0.65, c.a);
 
-    var light = shade(in.at, up, n, s);
+    // Copper and print can still be made out through it.
+    let on_coat = textureSampleLevel(coat, coat_sampler, (in.at.xy - frame.coat.xy) * frame.coat.zw, 0.0);
+    let told = select(0.0, on_coat.a, frame.coat.z != 0.0);
+    let number = mix(pow(on_coat.rgb, vec3(2.2)) * (1.0 + 0.3 * c.r) + 0.006 * c.r, vec3(0.8), 0.3 * c.b);
+    s.color = mix(s.color, number, told);
+    s.metal *= 1.0 - told;
+    s.rough = mix(s.rough, 0.7, told);
+
+    var light = tell(shade(in.at, up, n, s), number, told);
     light = mix(light, frame.accent.rgb, h.b * 0.55);
     if open > 0.995 {
         discard;

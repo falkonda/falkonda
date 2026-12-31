@@ -143,7 +143,12 @@ pub struct Power {
     pub(crate) losing: Vec<(String, [f64; 2])>,
     /// Where a click changes between the pictures.
     views: Option<[f64; 2]>,
+    /// How many answers have come in, to tell one report from the next.
+    pub(crate) answers: usize,
 }
+
+/// What is under the pointer: its place on the scale, if it has one, and words.
+pub(crate) type Here = Option<(Option<f64>, String)>;
 
 /// What a click in the list asks for.
 pub(crate) enum Goal {
@@ -151,6 +156,8 @@ pub(crate) enum Goal {
     Values(Vec<Change>),
     Part(u32),
     Net(NetId),
+    /// The board in 3D.
+    Space,
 }
 
 impl From<Asked> for Goal {
@@ -260,6 +267,7 @@ impl Power {
     }
 
     fn take(&mut self, answer: Result<Report, String>) {
+        self.answers += 1;
         match answer {
             Ok(mut report) => {
                 self.scenes = Some(report.maps.each_mut().map(|map| {
@@ -311,7 +319,7 @@ fn course_of(report: &Report, net: NetId) -> Option<(&Story, &Course)> {
     Some((story, story.courses.iter().find(|c| c.net == net)?))
 }
 
-fn degrees(celsius: f64) -> String {
+pub(crate) fn degrees(celsius: f64) -> String {
     // Beyond what is real, the number says nothing.
     ecad_bench::degrees(celsius).replace("about ", "").replace("over ", "> ")
 }
@@ -334,6 +342,15 @@ impl App {
             self.run(Command::Fit);
         }
         // The copper under it is drawn in other colours now.
+        self.changed.all();
+    }
+
+    /// Opens the list with the warmth, or closes it.
+    pub(crate) fn warm_or_not(&mut self, warm: bool) {
+        self.power.view = View::Warmth;
+        if self.power.open != warm {
+            self.power_up_or_not();
+        }
         self.changed.all();
     }
 
@@ -549,12 +566,20 @@ impl App {
             return;
         }
         self.dock(area);
-        let (here, lost_here) = (self.warmth_here(), self.loss_here());
+        let in_space = self.in_space();
+        let here = match (in_space, self.power.view) {
+            (true, _) => self.felt_in_space(),
+            (_, View::Warmth) => self.warmth_here().map(|c| (Some(c), format!("{} here", degrees(c)))),
+            (_, View::Lost) => {
+                let lost = self.shown_loss();
+                self.loss_here().zip(lost).map(|(volts, lost)| crate::lost::said(lost, volts))
+            }
+        };
         let before = (self.power.view, self.power.lost.clone(), self.power.layer);
         let mut power = std::mem::take(&mut self.power);
         let mut goal = None;
         if let Some(doc) = &self.doc {
-            goal = power.show(&mut self.ui, doc, area, (here, lost_here));
+            goal = power.show(&mut self.ui, doc, area, in_space, here);
         }
         let was_open = std::mem::replace(&mut self.power, power).open;
         debug_assert!(!was_open);
@@ -565,6 +590,7 @@ impl App {
             Some(Goal::Part(part)) => self.go_to_warm(Target::Part(part)),
             Some(Goal::Values(all)) => self.change_values(&all),
             Some(Goal::Net(net)) => self.select(vec![Target::Net(net)]),
+            Some(Goal::Space) => self.run(Command::Space),
             None => {}
         }
     }
@@ -599,6 +625,9 @@ impl App {
             self.camera.flip();
         }
         self.select(vec![target]);
+        if self.in_space() {
+            return self.look_at_selection();
+        }
         self.camera.fly(place, self.insets(), f64::MAX);
     }
 }
@@ -649,7 +678,7 @@ impl Power {
         }
     }
 
-    fn show(&mut self, ui: &mut Ui, doc: &Document, area: Area, here: (Option<f64>, Option<Option<f64>>)) -> Option<Goal> {
+    fn show(&mut self, ui: &mut Ui, doc: &Document, area: Area, in_space: bool, here: Here) -> Option<Goal> {
         let mut goal = None;
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
@@ -671,15 +700,19 @@ impl Power {
         if let Some(r) = &report {
             let place = |rest: &mut Area| rest.cut_top(52.0).inset(14.0, 0.0);
             match self.view {
-                View::Warmth => scale(ui, place(&mut rest), r.scale, here.0),
+                View::Warmth => {
+                    // Parts get warmer inside than the board.
+                    let ends = ends_of(r, in_space);
+                    scale(ui, place(&mut rest), ends, here);
+                }
                 View::Lost => {
                     if let Some(lost) = crate::lost::picked(r, doc, self.lost.as_deref()) {
-                        Power::scale_of_loss(ui, place(&mut rest), lost, here.1);
+                        Power::scale_of_loss(ui, place(&mut rest), lost, here);
                     }
                 }
             }
         }
-        let list = if self.view == View::Lost { "loss" } else { "power" };
+                let list = if self.view == View::Lost { "loss" } else { "power" };
         ui.scrolled(list, rest, |ui, at| {
             let mut y = at.y;
             let says = |ui: &mut Ui, y: &mut f32, words: &str| {
@@ -698,6 +731,26 @@ impl Power {
                 says(ui, &mut y, &words);
                 return y - at.y;
             };
+            if in_space {
+                let grey = match self.view {
+                    View::Warmth => "Grey ones can't be simulated yet, so nobody knows how warm they get",
+                    View::Lost => "Grey ones take nothing from this supply",
+                };
+                let is_grey = self.view == View::Lost || report.inside.contains(&None);
+                let grey = if is_grey { format!(" {grey}.") } else { String::new() };
+                let own = match self.view {
+                    View::Warmth => "Each part has the colour of its inside.",
+                    View::Lost => "Each part has the colour of what it is short of.",
+                };
+                says(ui, &mut y, &format!("{own}{grey}"));
+            } else {
+                y += GAP / 2.0;
+                let button = Area { y, h: theme::BUTTON, ..at.inset(14.0, 0.0) };
+                y += theme::BUTTON;
+                if ui.side_button("power in 3D", button, "See it in 3D") {
+                    goal = Some(Goal::Space);
+                }
+            }
             if self.view == View::Lost {
                 goal = self.losses(ui, at, &mut y, doc, report);
                 return y - at.y;
@@ -742,7 +795,7 @@ impl Power {
                 }
                 let sign = inner.cut_left(18.0);
                 let dot = Area::new(sign.x, sign.y + sign.h / 2.0 - 5.0, 10.0, 10.0);
-                ui.frame(dot, 2.0, on_scale(h.celsius, report.scale), theme::CONTROL);
+                ui.frame(dot, 2.0, on_scale(h.celsius, ends_of(report, in_space)), theme::CONTROL);
                 let (body, small) =
                     (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
                 ui.text(inner.cut_right(54.0), Side::Right, &degrees(h.celsius), body);
@@ -1235,10 +1288,14 @@ impl Power {
     }
 }
 
+/// From the air to the warmest place. In 3D that may be inside of a part.
+fn ends_of(report: &Report, in_space: bool) -> (f64, f64) {
+    if in_space { crate::dye::scale_of_parts(report) } else { report.scale }
+}
+
 /// The colours with their temperatures, and a mark at that under the pointer.
-pub(crate) fn scale(ui: &mut Ui, area: Area, (low, high): (f64, f64), here: Option<f64>) {
+pub(crate) fn scale(ui: &mut Ui, area: Area, (low, high): (f64, f64), here: Here) {
     let place = |celsius: f64| (celsius - low) / (high - low).max(1e-9);
-    let here = here.map(|c| (Some(c), format!("{} here", degrees(c))));
     let marks = ecad_heat::steps(low, high).into_iter().map(|c| (c, format!("{c:.0}"))).collect();
     bar(ui, area, &|part| on_scale(part, (0.0, 1.0)), &place, here, marks);
 }
@@ -1250,7 +1307,7 @@ pub(crate) fn bar(
     area: Area,
     color: &dyn Fn(f64) -> Color,
     place: &dyn Fn(f64) -> f64,
-    here: Option<(Option<f64>, String)>,
+    here: Here,
     marks: Vec<(f64, String)>,
 ) {
     let mut rest = area;

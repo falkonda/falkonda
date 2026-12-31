@@ -1,10 +1,13 @@
 //! Boards under power, with their warmth drawn on them.
 
 use crate::person::Person;
+use ecad_app::app::Command;
 use ecad_app::document::Document;
 use ecad_app::input::{Button, Event, Key};
+use ecad_app::power::View;
 use ecad_bench::Change;
 use ecad_board::Board;
+use ecad_render3d::glam::{Vec2, vec3};
 
 /// Wide tracks from a connector at the left to a resistor of 25 ohms at the right.
 fn board(value: &str, supply: &str) -> Board {
@@ -244,4 +247,80 @@ fn a_supply_that_is_not_quiet_is_repaired() {
     let own = &p.app.power.report().unwrap().noise.supplies[0];
     let now = own.chips[0].worst.1 / own.chips[0].wanted;
     assert!(now < before, "{now} after {before}");
+}
+
+#[test]
+fn the_lost_voltage_is_shown_along_the_copper() {
+    let mut p = Person::at(Document::new("a.kicad_pcb".into(), board("Power", "+5V")));
+    p.presses(Key::F(10));
+    p.waits_for_power();
+    p.wait(1.0);
+    assert!(p.app.loss_here().is_none());
+    p.presses_at(p.app.power.place_of_view().expect("it can be switched"));
+    p.wait(0.2);
+    assert_eq!(p.app.power.view(), View::Lost);
+    // 0.2 A through 30 mm of copper of 35 µm, 1 mm wide: 0.2 · 1.72e-8 · 0.03 / 3.5e-8 V are 2.9 mV, and a
+    // little more or less at the pads and as it is warmer than 20 °C.
+    let mut lost = |x: f64, y: f64| {
+        p.points(x, y);
+        p.app.loss_here()
+    };
+    let (near, far) = (lost(6.0, 8.5).unwrap().unwrap(), lost(34.0, 8.5).unwrap().unwrap());
+    assert!((0.0..0.0004).contains(&near) && (0.0026..0.0036).contains(&far), "{near} {far}");
+    let half = lost(20.0, 8.5).unwrap().unwrap();
+    assert!((half - (near + far) / 2.0).abs() < 0.03 * far, "{half}");
+    // No copper, and the copper of another net.
+    assert_eq!((lost(20.0, 15.0), lost(20.0, 11.5)), (None, None));
+
+    // The ground is another one of the list.
+    let ground = p.app.power.place_of_loss("GND").expect("the ground carries it back");
+    p.presses_at(ground);
+    p.wait(0.2);
+    p.points(20.0, 11.5);
+    assert!(p.app.loss_here().flatten().is_some_and(|v| (0.001..0.002).contains(&v)), "{:?}", p.app.loss_here());
+    p.points(20.0, 8.5);
+    assert_eq!(p.app.loss_here(), None);
+
+    // Closing the list takes it off the board.
+    p.presses(Key::F(10));
+    p.points(20.0, 11.5);
+    assert_eq!(p.app.loss_here(), None);
+}
+
+#[test]
+fn the_board_in_3d_tells_how_warm_it_is() {
+    let mut p = Person::at(Document::new("a.kicad_pcb".into(), board("Power", "+5V")));
+    p.presses(Key::F(10));
+    p.waits_for_power();
+    p.points(-10.0, -10.0);
+    p.app.run(Command::Space);
+    p.app.run(Command::Front);
+    p.wait(2.0);
+    let report = p.app.power.report().unwrap();
+    let hot = report.hot[0];
+    assert_eq!(report.inside[hot.part as usize], Some(hot.celsius));
+    // Where something is seen from above, with the middle of the board at 20, 10.
+    let mut felt = |x: f32, y: f32| {
+        let size = Vec2::new(1200.0, 800.0);
+        let s = p.app.depth.camera.clip(size, Vec2::ZERO).project_point3(vec3(x - 20.0, 10.0 - y, 0.8));
+        let at = [(s.x + 1.0) / 2.0 * size.x, (1.0 - s.y) / 2.0 * size.y].map(f64::from);
+        p.does(Event::Pointer(at));
+        p.app.felt_in_space()
+    };
+    let (celsius, words) = felt(35.0, 10.0).expect("the resistor is there");
+    assert!((celsius.unwrap() - hot.celsius).abs() < 1e-9 && words.starts_with("R1: ") && words.ends_with(" inside"), "{words}");
+    let (board, words) = felt(20.0, 16.0).expect("the board is there");
+    assert!((25.0..hot.celsius).contains(&board.unwrap()) && words.ends_with(" here"), "{words}");
+    assert_eq!(felt(20.0, 40.0), None);
+
+    // What it loses is told there, too.
+    p.presses_at(p.app.power.place_of_view().unwrap());
+    p.wait(0.2);
+    let size = Vec2::new(1200.0, 800.0);
+    let s = p.app.depth.camera.clip(size, Vec2::ZERO).project_point3(vec3(0.0, 1.5, 0.8));
+    p.does(Event::Pointer([(s.x + 1.0) / 2.0 * size.x, (1.0 - s.y) / 2.0 * size.y].map(f64::from)));
+    let (volts, words) = p.app.felt_in_space().expect("a track is there");
+    assert!((0.001..0.002).contains(&volts.unwrap()) && words.ends_with(" lost here"), "{words}");
+    p.presses(Key::F(10));
+    assert_eq!(p.app.felt_in_space(), None);
 }

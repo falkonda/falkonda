@@ -3,9 +3,11 @@
 use crate::app::{App, Command, Drag};
 use crate::camera::Point;
 use crate::document::Target;
+use crate::dye::Dyed;
 use crate::folding::{Fold, Folding};
 use crate::gpu::Stage;
 use crate::input::{Button, Cursor};
+use crate::power::View;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::{Board, Layer};
@@ -25,6 +27,8 @@ const FLIGHT: f32 = 0.45;
 const ZOOM_RATE: f32 = 28.0;
 /// Seconds without a movement after which the picture gets finer.
 const REST: f64 = 0.12;
+/// The tick that opens "Power and heat", which colours the board.
+const WARMTH: &str = "How warm it gets";
 const MASK: &str = "Solder mask";
 /// The room for one colour to pick.
 const DOT: f32 = 22.0;
@@ -79,6 +83,8 @@ pub struct InSpace {
     touched: f64,
     /// Whether the picture is to become finer after a rest.
     waits: bool,
+    /// The colours of "Power and heat" that are on it.
+    pub(crate) dyed: Option<Dyed>,
     /// What the pointer met, and from where it was asked.
     met: Option<(Point, Camera, Option<Hit>)>,
 }
@@ -109,6 +115,7 @@ impl Default for InSpace {
             renderer: None,
             touched: 0.0,
             waits: false,
+            dyed: None,
             met: None,
         }
     }
@@ -620,7 +627,7 @@ impl App {
         self.depth.bends() && self.depth.framed_fold != self.depth.fold.goal() && !self.ui.is_held()
     }
 
-    fn meets(&mut self, p: Point) -> Option<Hit> {
+    pub(crate) fn meets(&mut self, p: Point) -> Option<Hit> {
         let camera = self.depth.camera;
         if let Some((_, _, hit)) = self.depth.met.filter(|m| (m.0, m.1) == (p, camera)) {
             return hit;
@@ -653,7 +660,7 @@ impl App {
         .filter(|t| matches!(t, Target::Part(f) if (*f as usize) < doc.board.footprints.len()))
     }
 
-    fn under_pointer_at(&self, hit: Hit) -> Option<Point> {
+    pub(crate) fn under_pointer_at(&self, hit: Hit) -> Option<Point> {
         let origin = self.depth.space.as_ref()?.origin;
         let at = hit.flat();
         Some([origin.x as f64 + at.x as f64 * 1e6, origin.y as f64 - at.y as f64 * 1e6])
@@ -756,6 +763,11 @@ impl App {
     }
 
     fn picture_of_space(&mut self, stage: &Stage) -> Option<(wgpu::TextureView, bool)> {
+        // A new board or card has nothing on it yet.
+        if self.depth.board_is_new || self.depth.renderer.is_none() {
+            self.depth.dyed = None;
+        }
+        let dye = self.new_dye(self.depth.dyed.as_ref());
         let doc = self.doc.as_ref()?;
         let s = &mut self.depth;
         let (space, shelf) = (s.space.as_ref()?, s.shelf.as_ref()?);
@@ -788,6 +800,19 @@ impl App {
             None if parts_are_new => renderer.set_parts(space, shelf),
             _ => {}
         }
+        if let Some((dyed, dye)) = dye {
+            s.dyed = dyed;
+            // The first of the boards has the parts, also if it is only plates.
+            let own = [(0, space)].into_iter().filter(|_| plates.is_empty());
+            let boards: Vec<_> = own.chain((1..).zip(plates.iter().map(|p| &p.space))).collect();
+            match dye {
+                Some(dye) => dye.put(renderer, &boards),
+                None => {
+                    renderer.coat(None, &[]);
+                    renderer.tint(0, None);
+                }
+            }
+        }
         let part = |t: &Target| if let Target::Part(f) = t { Some(*f) } else { None };
         let chosen: Vec<u32> = doc.selection.iter().filter_map(part).collect();
         let pointed = doc.hover.as_ref().and_then(part);
@@ -815,7 +840,7 @@ impl App {
     pub(crate) fn space_panel_height(&self) -> f32 {
         let has_note = self.depth.waiting() > 0 || !self.depth.without_model().is_empty();
         let fold = if self.depth.bends() { theme::ROW + 8.0 } else { 0.0 };
-        38.0 + 30.0 + 8.0 + fold + 8.0 * theme::ROW + if has_note { 42.0 } else { 8.0 }
+        38.0 + 30.0 + 8.0 + fold + 9.0 * theme::ROW + if has_note { 42.0 } else { 8.0 }
     }
 
     /// Has the board made with a solder mask of this colour.
@@ -886,6 +911,8 @@ impl App {
             ("Silkscreen", &mut show.silk),
             ("Solder paste", &mut show.paste),
         ];
+        let is_warm = self.power.open && self.power.view == View::Warmth;
+        let mut warm = is_warm;
         let ui = &mut self.ui;
         ui.scrolled("space", rest, |ui, at| {
             let mut left = at;
@@ -926,8 +953,15 @@ impl App {
                     ui.text(row, Side::Right, name.0, text(theme::SMALL, name.1));
                 }
             }
-            8.0 * theme::ROW
+            let row = left.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
+            if ui.check(WARMTH, row, WARMTH, warm) {
+                warm = !warm;
+            }
+            9.0 * theme::ROW
         });
+        if warm != is_warm {
+            self.warm_or_not(warm);
+        }
         if let Some(color) = paint {
             show.mask = true;
             self.paint_mask(color);

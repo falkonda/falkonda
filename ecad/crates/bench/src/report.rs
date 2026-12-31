@@ -107,6 +107,14 @@ impl Bench<'_> {
         out
     }
 
+    /// How warm each part gets, also those that only take on the warmth of others.
+    fn inside(&self, runs: &Runs) -> Vec<Option<f64>> {
+        let celsius = |(i, p): (usize, &crate::Stand)| {
+            (p.grade != Grade::Out).then(|| self.celsius(runs.hardest(i as u32), i as u32))
+        };
+        self.parts.iter().enumerate().map(celsius).collect()
+    }
+
     /// What a person should look at in any of the states.
     pub fn all_notes(&self, runs: &Runs, body: &Body) -> Vec<Note> {
         let mut notes = self.notes(&runs.normal, &runs.most, runs.charging.as_ref());
@@ -192,6 +200,9 @@ pub struct Report {
     pub rails: Vec<Rail>,
     /// The warmest first.
     pub hot: Vec<Hot>,
+    /// How warm each part gets inside, at most, by its number. None for those that have no model, as nobody
+    /// knows what they add to the warmth of the board below them.
+    pub inside: Vec<Option<f64>>,
     /// What already happens in normal use first.
     pub notes: Vec<Note>,
     /// What parts have to bear, the closest to its limit first.
@@ -266,6 +277,7 @@ impl Report {
             fed: bench.fed(&runs),
             rails: bench.rails(&runs),
             hot: bench.hot(&runs),
+            inside: bench.inside(&runs),
             notes,
             strains: bench.strains(&runs.states()),
             choices: bench.choices(&runs.states()),

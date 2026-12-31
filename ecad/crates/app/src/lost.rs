@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::document::Document;
 use crate::plot::volts;
-use crate::power::{Goal, GAP, Power, STEP, View, head, row};
+use crate::power::{Goal, GAP, Here, Power, STEP, View, head, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
 use ecad_bench::{Lost, Mostly, Report, amps, color_of_loss, marks, three};
@@ -131,6 +131,15 @@ impl App {
     }
 }
 
+/// What of a net is lost up to a place, on the scale and in words.
+pub(crate) fn said(lost: &Lost, here: Option<f64>) -> (Option<f64>, String) {
+    match here {
+        None => (None, "Nothing joins this copper to it".to_owned()),
+        Some(v) if lost.volts == 0.0 => (here, format!("{} more here", volts(v))),
+        Some(v) => (here, format!("{} lost here", volts(v))),
+    }
+}
+
 /// Where most of it is lost, in words.
 fn mostly(mostly: Mostly, doc: &Document) -> String {
     match mostly {
@@ -144,10 +153,8 @@ fn mostly(mostly: Mostly, doc: &Document) -> String {
 
 impl Power {
     /// The colours with their volts, and a mark at those under the pointer.
-    pub(crate) fn scale_of_loss(ui: &mut Ui, area: Area, lost: &Lost, here: Option<Option<f64>>) {
+    pub(crate) fn scale_of_loss(ui: &mut Ui, area: Area, lost: &Lost, here: Here) {
         let most = lost.most.max(1e-9);
-        let says = |v: f64| if lost.volts == 0.0 { format!("{} more here", volts(v)) } else { format!("{} lost here", volts(v)) };
-        let here = here.map(|v| v.map_or((None, "Nothing joins this copper to it".to_owned()), |v| (Some(v), says(v))));
         let marks = marks(most).into_iter().map(|v| (v, volts(v))).collect();
         crate::power::bar(ui, area, &|part| on_scale(part, 1.0), &|v| v / most, here, marks);
     }
@@ -203,10 +210,15 @@ impl Power {
                     name(worst.part), volts(worst.volts.abs()), name(lost.from)
                 )
             } else {
+                let left = three(lost.volts + worst.volts);
+                let short = volts(worst.volts.abs());
+                let arrive = match left == three(lost.volts) {
+                    true => format!("{short} less arrive at {}", name(worst.part)),
+                    false => format!("{left} V arrive at {}, {short} less", name(worst.part)),
+                };
                 format!(
-                    "{} gives {} V. Of these {} V arrive at {}: {} less, mostly lost in {place}. The copper gets {} of heat from it.",
-                    name(lost.from), three(lost.volts), three(lost.volts + worst.volts), name(worst.part),
-                    volts(worst.volts.abs()), amps(lost.watts).replace('A', "W")
+                    "{} gives {} V, and {arrive}. Most of it is lost in {place}. The copper gets {} of heat from it.",
+                    name(lost.from), three(lost.volts), amps(lost.watts).replace('A', "W")
                 )
             };
             says(ui, y, &words);
