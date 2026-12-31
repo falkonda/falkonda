@@ -562,3 +562,10 @@ MAX961 chip 1.6 2.6
 ADS78 chip 0.3 1.8
 ADXRS45 chip 6 8
 ADS86 chip 9 12
+MCP794 chip 0.0012 0.4
+DS13 chip 0.0005 0.2
+ISL12 chip 0.0005 0.2
+RV3028 chip 0.00005 0.04
+TMP1 chip 0.007 0.1
+DS75 chip 0.4 1
+MCP980 chip 0.2 0.4
