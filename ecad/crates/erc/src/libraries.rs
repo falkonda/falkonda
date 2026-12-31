@@ -273,8 +273,6 @@ struct Outline {
 
 /// Rounding in old files may have moved a point this far.
 const NEAR: i32 = 200;
-/// The middle of an arc moved further when KiCad turned the arcs in its libraries around.
-const NEAR_BEND: i32 = 3000;
 
 impl Outline {
     fn of(d: &Drawing) -> Option<Outline> {
@@ -331,10 +329,7 @@ impl Outline {
         same(self) == same(o)
             && near(self.width, o.width)
             && self.points.len() == o.points.len()
-            && self.points.iter().zip(&o.points).enumerate().all(|(i, (a, b))| {
-                let most = if self.kind == 3 && i == 1 { NEAR_BEND } else { NEAR };
-                (a.0 - b.0).abs() <= most && (a.1 - b.1).abs() <= most
-            })
+            && self.points.iter().zip(&o.points).all(|(a, b)| near(a.0, b.0) && near(a.1, b.1))
             && self.sizes.len() == o.sizes.len()
             && self.sizes.iter().zip(&o.sizes).all(|(a, b)| near(*a, *b))
     }
@@ -417,14 +412,21 @@ mod tests {
 
     #[test]
     fn arcs_can_go_either_way() {
-        let symbol = |arc: &str| {
-            let text = format!("(symbol \"L\" (symbol \"L_0_1\" (arc {arc} (stroke (width 0) (type default)) (fill (type none)))))");
+        let read = |arc: &str, version: u32| {
+            let text = format!("(kicad_symbol_lib (version {version}) (symbol \"L\" (symbol \"L_0_1\" (arc {arc} (stroke (width 0) (type default)) (fill (type none))))))");
             read_lib_symbol(&Doc::parse(text).unwrap()).unwrap().0
         };
+        let symbol = |arc: &str| read(arc, 20251024);
         let up = symbol("(start 0 -1) (mid 1 0) (end 0 1)");
         assert!(same_figures(&up, &symbol("(start 0 1) (mid 1 0) (end 0 -1)")));
-        assert!(same_figures(&up, &symbol("(start 0 1) (mid 0.9978 0) (end 0 -1)")));
-        assert!(!same_figures(&up, &symbol("(start 0 1) (mid 0.98 0) (end 0 -1)")));
+        assert!(!same_figures(&up, &symbol("(start 0 1) (mid 0.9978 0) (end 0 -1)")));
+        // KiCad reads half circles of old files as a little less, and so they lie in its libraries now.
+        let coil = symbol("(start 0 -1.27) (mid 0.6323 -1.905) (end 0 -2.54)");
+        let old = "(start 0 -2.54) (mid 0.635 -1.905) (end 0 -1.27)";
+        assert!(same_figures(&coil, &read(old, 20211123)));
+        assert!(!same_figures(&coil, &symbol(old)));
+        let gate = symbol("(start -0.6096 -3.81) (mid 2.1842 -2.5851) (end 3.81 0)");
+        assert!(!same_figures(&gate, &symbol("(start 3.81 0) (mid 2.1855 -2.584) (end -0.6096 -3.81)")));
         assert!(!same_figures(&up, &symbol("(start 0 1) (mid -1 0) (end 0 -1)")));
     }
 }
