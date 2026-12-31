@@ -1365,6 +1365,7 @@ dependencies = [
  "ecad-formats",
  "ecad-geom",
  "ecad-guide",
+ "ecad-hand",
  "ecad-heat",
  "ecad-helper",
  "ecad-instead",
@@ -1695,6 +1696,7 @@ dependencies = [
  "ecad-formats",
  "ecad-geom",
  "ecad-guide",
+ "ecad-hand",
  "ecad-heat",
  "ecad-helper",
  "ecad-instead",
@@ -2153,6 +2155,23 @@ dependencies = [
  "ecad-sexpr",
  "ecad-shape",
  "ecad-update",
+]
+
+[[package]]
+name = "ecad-hand"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-drawing",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-paper",
+ "ecad-scene",
+ "ecad-shape",
+ "ecad-space",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
