@@ -70,6 +70,7 @@ mod clip;
 pub mod colors;
 mod compare;
 mod model3d;
+mod order;
 mod tie;
 mod corners;
 mod cuts;

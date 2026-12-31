@@ -292,6 +292,8 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::LineCentre, &[], &["Align vertical centers", "Align horizontally", "Row"]),
     (Command::SpreadAcross, &[], &["Distribute horizontally", "Space evenly"]),
     (Command::SpreadDown, &[], &["Distribute vertically"]),
+    (Command::PushAside, &[], &["Shove parts", "Shove footprints", "Push components", "Make room", "Component push and shove"]),
+    (Command::PushAside, &[Altium], &["Push Component Placement", "Push"]),
     (Command::ToGrid, &[], &["Snap to grid", "Align to grid", "Off grid"]),
     (Command::ToGrid, &[Altium], &["Align To Grid", "Move All Components Origin To Grid"]),
     (Command::TurnView, &[], &["Rotate the view", "Rotate the canvas", "Turn the board around", "Upside down"]),
@@ -433,6 +435,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     ),
     (Command::Around, &[], &["Decoupling", "Pull-up", "Connect chips", "Missing parts"]),
     (Command::Model3d, &[], &["STEP", "Free 3D body", "3D Body", "Insert", "Mechanical part", "Screw", "Standoff", "Display"]),
+    (Command::NumberPages, &[], &["Edit Sheet Page Number", "Number Schematic Sheets", "Annotate sheets", "Renumber pages", "Order of sheets"]),
     (Command::NetTie, &[], &["Star ground", "Star point", "Net short", "Join grounds", "Connect two nets", "Kelvin"]),
     (Command::Feed, &[], &["Power connector", "Power input", "Supply"]),
     (

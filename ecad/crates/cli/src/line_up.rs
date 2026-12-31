@@ -1,7 +1,7 @@
 use crate::around::texts;
 use crate::track::{point, save};
 use ecad_board::Board;
-use ecad_even::{FINE, Move, Thing, Way, bumps, move_all, offsets, order, place_of};
+use ecad_even::{FINE, Move, Thing, Way, bumps, make_way, move_all, offsets, order, place_of, within};
 use ecad_geom::{Pt, Rect, format_mm, parse_mm};
 use ecad_route::Settings;
 use ecad_schematic::Design;
@@ -89,7 +89,7 @@ fn on_board(
         return Ok(ExitCode::SUCCESS);
     }
     let settings = Settings::default();
-    let done = move_all(&old, &moves, label, follow.then_some(&settings), PATIENCE)?;
+    let done = move_all(&old, &moves, label, follow.then_some(&settings), PATIENCE, false)?;
     let open = done.open.iter().map(|(net, at)| format!("no way for a track of {} at {}", old.nets[net.0 as usize], point(*at)));
     let bumps = bumps(&old, &done.board, &nodes).into_iter().map(|(a, b)| format!("{a} would lie on {b}"));
     let trouble: Vec<String> = open.chain(bumps).collect();
@@ -100,6 +100,39 @@ fn on_board(
     let mut board = done.board;
     ecad_draft::Follow::new(&old).go(&mut board, label)?;
     if write { save(&mut board, file) } else { Ok(ExitCode::SUCCESS) }
+}
+
+/// `ecad push-aside BOARD PART... [--leave-tracks] [--try]`: what lies on these parts goes to the nearest free place.
+pub fn push(file: &str, words: &[&str]) -> crate::Outcome {
+    let (options, names): (Vec<&str>, Vec<&str>) = words.iter().partition(|w| w.starts_with("--"));
+    if let Some(other) = options.iter().find(|o| !["--leave-tracks", "--try"].contains(o)) {
+        return Err(format!("unknown option {other}").into());
+    }
+    let old = Board::open(Path::new(file)).map_err(|e| format!("{file}: {e}"))?;
+    let node = |name: &&str| {
+        let f = old.footprints.iter().find(|f| f.reference().eq_ignore_ascii_case(name));
+        f.map(|f| f.node).ok_or(format!("there is no part {name} on the board"))
+    };
+    let nodes: Vec<NodeId> = names.iter().map(node).collect::<Result<_, _>>()?;
+    let pushed = make_way(None, &old, &nodes, within(&old));
+    for m in &pushed.moves {
+        let name = old.footprints.iter().find(|f| f.node == m.node).map_or("", |f| f.reference());
+        println!("{name}: by {}, {} mm", format_mm(m.by.x), format_mm(m.by.y));
+    }
+    pushed.stuck.iter().for_each(|name| println!("{name} is locked or has no free place near it"));
+    if pushed.moves.is_empty() {
+        println!("nothing to do");
+        return Ok(ExitCode::SUCCESS);
+    }
+    let settings = Settings::default();
+    let follow = !options.contains(&"--leave-tracks");
+    let done = move_all(&old, &pushed.moves, "Push aside", follow.then_some(&settings), PATIENCE, false)?;
+    for (net, at) in &done.open {
+        println!("no way for a track of {} at {}", old.nets[net.0 as usize], point(*at));
+    }
+    let mut board = done.board;
+    ecad_draft::Follow::new(&old).go(&mut board, "Push aside")?;
+    if options.contains(&"--try") { Ok(ExitCode::SUCCESS) } else { save(&mut board, file) }
 }
 
 /// What moves on one page.

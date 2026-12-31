@@ -233,6 +233,7 @@ commands! {
     SpreadAcross "Same gaps from left to right" "",
     SpreadDown "Same gaps from top to bottom" "",
     ToGrid "Align to grid" "",
+    PushAside "Push aside: parts make way for the selected ones" "",
     Follow "Take tracks along, or leave them" "T",
     Duplicate "Duplicate" "Ctrl D",
     Copy "Copy" "Ctrl C",
@@ -334,6 +335,7 @@ commands! {
     Around "Draw what a chip needs, or join two" "Shift A",
     Feed "Draw a connector for the power" "",
     NetTie "Net tie: nets that meet at one place" "",
+    NumberPages "Number the pages in their order" "",
     Blocks "Make or place a block" "Shift B",
     Variants "Choose or make a variant" "Shift V",
     Update "Update the board from the schematic" "F8",
@@ -393,7 +395,7 @@ impl Command {
         use Command::*;
         matches!(self, Lock | Returns | Pairs | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
-            || matches!(self, RoundOff | SquareOff | KeepDrawings | Slot | SquareEnds | Model3d)
+            || matches!(self, RoundOff | SquareOff | KeepDrawings | Slot | SquareEnds | Model3d | PushAside)
             || matches!(self, TurnView | Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
             || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
     }
@@ -401,7 +403,7 @@ impl Command {
     pub(crate) fn is_for_schematic(self) -> bool {
         use Command::*;
         matches!(self, Fields | Part | Power | Wire | Bus | Label | Unused | Text)
-            || matches!(self, Number | Tidy | Usual | Around | Feed | NetTie | Signal | Blocks | Plots)
+            || matches!(self, Number | Tidy | Usual | Around | Feed | NetTie | NumberPages | Signal | Blocks | Plots)
     }
 
     /// The name that fits what is open.
@@ -727,6 +729,8 @@ pub struct App {
     loading: Option<Loading>,
     /// The sheet that the list of sheets was last scrolled to.
     pub(crate) listed_sheet: Option<usize>,
+    /// The sheet that is held in the list, and where in the window it was taken.
+    pub(crate) held_sheet: Option<(usize, f32)>,
     pub other: Option<Half>,
     pub(crate) loading_other: Option<LoadingHalf>,
     /// In pixels.
@@ -918,6 +922,7 @@ impl App {
             requests: Vec::new(),
             loading: None,
             listed_sheet: None,
+            held_sheet: None,
             other: None,
             loading_other: None,
             pointer: None,
@@ -1416,6 +1421,7 @@ impl App {
             Command::SpreadAcross => self.line_up(Way::Across),
             Command::SpreadDown => self.line_up(Way::Down),
             Command::ToGrid => self.line_up(Way::Grid),
+            Command::PushAside => self.push_selected(),
             Command::Catch => self.choose_catch(),
             Command::TurnView if self.in_space() => self.tell("In 3D you turn the board with the mouse".to_owned(), false),
             Command::TurnView => self.turn_view(),
@@ -1507,6 +1513,7 @@ impl App {
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
             Command::NetTie => self.choose_tie(),
+            Command::NumberPages => self.number_pages(),
             Command::Model3d => self.ask_for_model(),
             Command::Blocks => self.open_blocks(),
             Command::Variants => self.open_variants(),

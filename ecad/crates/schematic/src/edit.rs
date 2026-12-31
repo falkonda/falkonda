@@ -367,14 +367,14 @@ impl Edit<'_> {
         set_value(doc, symbol, "unit", first.as_deref().unwrap_or("1"))
     }
 
-    fn set_instance(
+    pub(crate) fn set_instance(
         &mut self,
         symbol: NodeId,
         path: &str,
         name: &str,
         value: &str,
     ) -> Result<(), EditError> {
-        self.is_symbol(symbol)?;
+        self.has_instances(symbol)?;
         let doc = &mut self.page.doc;
         let known = instances(doc, symbol);
         let here = known.into_iter().find(|&p| doc.arg(p, 0).is_some_and(|a| doc.text(a) == path));
@@ -398,7 +398,13 @@ impl Edit<'_> {
         reference: &str,
         unit: u32,
     ) -> Result<(), EditError> {
-        self.is_symbol(symbol)?;
+        self.learn_sheet(symbol, path, &format!("(reference \"\") (unit {unit})"))?;
+        self.set_reference(symbol, path, reference)
+    }
+
+    /// Lets a symbol or the box of a sheet know the sheet that it is on, with these words about it.
+    pub(crate) fn learn_sheet(&mut self, symbol: NodeId, path: &str, about: &str) -> Result<(), EditError> {
+        self.has_instances(symbol)?;
         if !self.knows_sheet(symbol, path) {
             let doc = &mut self.page.doc;
             let project = self.uses.iter().find(|(_, p)| p == path).map_or("", |(p, _)| p);
@@ -420,11 +426,11 @@ impl Edit<'_> {
                     ours
                 }
             };
-            let new = format!("(path {} (reference \"\") (unit {unit}))", quoted(path));
+            let new = format!("(path {} {about})", quoted(path));
             let new = doc.new_from_text(&new)?;
             doc.append(ours, new);
         }
-        self.set_reference(symbol, path, reference)
+        Ok(())
     }
 
     /// Names a symbol in the list for all pages that files before KiCad 7 have.
@@ -504,6 +510,10 @@ impl Edit<'_> {
             Some(Found { owner: Some(_), .. }) => Err(EditError::PartOfAnother(node)),
             _ => Ok(()),
         }
+    }
+
+    fn has_instances(&self, node: NodeId) -> Result<(), EditError> {
+        if self.page.doc.head(node) == Some("sheet") { self.whole(node).map(|_| ()) } else { self.is_symbol(node) }
     }
 
     fn is_symbol(&self, node: NodeId) -> Result<(), EditError> {

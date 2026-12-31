@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     let mut design = crate::convert::load_to_change(schematic.as_ref())?;
-    let mut rules = design.project.numbers.clone();
+    let mut rules = design.number_rules();
     let (mut which, mut write) = (Renumber::New, true);
     let mut words = options.iter();
     while let Some(&word) = words.next() {
@@ -14,6 +14,12 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
             "--by-columns" => rules.order = NumberOrder::LeftToRight,
             "--hundreds" => rules.range = NumberRange::Hundreds,
             "--thousands" => rules.range = NumberRange::Thousands,
+            "--dotted" => rules.range = NumberRange::Dotted,
+            "--plain" => (rules.range, rules.digits) = (NumberRange::Whole, 0),
+            "--digits" => {
+                let number = words.next().and_then(|n| n.parse().ok()).filter(|n| (1..=6).contains(n));
+                rules.digits = number.ok_or("--digits needs a number from 1 to 6")?;
+            }
             "--after" => {
                 let number = words.next().and_then(|n| n.parse().ok()).filter(|&n: &i32| n >= 0);
                 rules.after = number.ok_or("--after needs a number")?;

@@ -28,6 +28,8 @@ pub enum Setting {
     /// The words of a text or label.
     Words,
     SheetName,
+    /// The number of a sheet. Others make room.
+    Page,
     X,
     Y,
     Angle,
@@ -126,6 +128,7 @@ impl Setting {
             Setting::Field(name) => name,
             Setting::Words => "text",
             Setting::SheetName => "name of the sheet",
+            Setting::Page => "page number",
             Setting::X | Setting::Y => "position",
             Setting::Angle | Setting::TurnX | Setting::TurnY => "rotation",
             Setting::Rise => "height",
@@ -300,7 +303,7 @@ impl Document {
                 all.extend(own.map(|f| (f.name.clone(), Field(f.name.clone()))));
                 all
             }
-            Meant::Whole(Owner::Sheet(_)) => rows([(TITLE, SheetName)]),
+            Meant::Whole(Owner::Sheet(_)) => rows([(TITLE, SheetName), ("Page", Page)]),
             Meant::Whole(Owner::Label(i)) => match page.labels[i as usize].kind {
                 LabelKind::Local => rows([(TITLE, Words)]),
                 _ => rows([(TITLE, Words), ("Shape", Shape)]),
@@ -509,6 +512,7 @@ impl Document {
                     _ => None,
                 }
             }
+            (Owner::Sheet(_), Setting::Page) => Some(pages.design.sheets[pages.below(o)?].number.clone()),
             (Owner::Sheet(i), Setting::SheetName) => Some(page.sheets[i as usize].name.clone()),
             (Owner::Label(i), Setting::Shape) => {
                 Some(shape_name(page.labels[i as usize].shape).to_owned())
@@ -864,6 +868,15 @@ impl Document {
         label: &str,
     ) -> Result<(), EditError> {
         let Some(pages) = &self.pages else { return Ok(()) };
+        if *s == Setting::Page {
+            let one = targets.iter().find_map(|&t| match self.meant(pages, t) {
+                Meant::Whole(o) | Meant::Field(o, _) => pages.below(o),
+                _ => None,
+            });
+            let Some(sheet) = one else { return Ok(()) };
+            let order = pages.design.sheets_with(sheet, new.text.parse().unwrap_or(2).max(2));
+            return self.order_sheets(&order, label).map(|_| ());
+        }
         let page = pages.page();
         let path = pages.path().to_owned();
         let mut todo: Vec<(NodeId, Pt, bool)> = Vec::new();
@@ -1122,6 +1135,10 @@ impl New {
             Setting::Angle | Setting::TurnX | Setting::TurnY => {
                 let wrong = || format!("“{}” is not an angle", text.trim());
                 new.angle = measure::angle(text).ok_or_else(wrong)?;
+            }
+            Setting::Page => {
+                let number: Option<u32> = text.trim().parse().ok().filter(|n| *n > 1);
+                new.text = number.ok_or("The number of the page is 2 or more, as the top sheet is page 1")?.to_string();
             }
             Setting::Priority => {
                 let number: Option<u32> = text.trim().parse().ok();

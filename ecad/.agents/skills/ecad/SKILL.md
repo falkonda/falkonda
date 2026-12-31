@@ -96,6 +96,8 @@ you leave the rest (it may want feedback on a comparator).
 
 ```sh
 ecad tie FILE.kicad_sch GND AGND   # nets that meet at one place only (net tie); without nets it lists them
+ecad number FILE.kicad_sch --digits 3   # R001; --dotted R2.1 by sheet; new parts keep the style there is
+ecad sheets FILE.kicad_sch     # pages; `in-order` numbers them, `Power 2` makes a sheet page 2
 ecad erc FILE.kicad_sch        # electrical mistakes
 ecad mistakes FILE.kicad_sch   # swapped lines, missing pull-ups, wrong levels, battery plugs
 ecad around FILE.kicad_sch     # what chips still need, such as capacitors; --add draws it

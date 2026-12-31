@@ -140,7 +140,7 @@ fn carry_out(
     if !design.sheets.iter().any(|s| s.path.contains(&mark)) {
         return Err(stop("a page of the block cannot be read"));
     }
-    let rules = design.project.numbers.clone();
+    let rules = design.number_rules();
     // Until they are named, the parts have the numbers of another use.
     let parts: Vec<usize> = (0..design.parts.len()).filter(|i| is_new(design, *i)).collect();
     let mut names: BTreeMap<usize, String> =

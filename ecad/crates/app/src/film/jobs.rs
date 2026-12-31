@@ -47,6 +47,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Model3d => (3.2, "A screw or a display from a file stands on the board.", model),
         Command::Slot => (3.4, "Click where the mill goes in and where it comes out.", slot),
         Command::SquareEnds => (3.0, "The end gets corners, exactly where the track ends.", square_ends),
+        Command::PushAside => (3.2, "What lies on the selected part goes to the nearest free place.", push_aside),
         Command::ToGrid => (3.2, "Parts a little beside the grid go to its next point.", to_grid),
         Command::TurnView => (3.4, "By a quarter, for your eyes only. The board stays as it is.", turn_view),
         Command::Catch => (3.8, "How wide the grid is, and whether the pointer goes to it and to pads.", catch),
@@ -92,6 +93,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Print => (3.4, "On paper, or as a PDF.", print),
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
         Command::Around => (3.8, "The parts that its maker wants beside it.", around),
+        Command::NumberPages => (3.2, "Pages count up as they lie in each other.", number_pages),
         Command::NetTie => (3.2, "Two grounds stay apart, and meet at just one place.", net_tie),
         Command::Feed => (3.6, "One connector for all supplies and ground.", feed),
         Command::Blocks => {
@@ -1392,6 +1394,25 @@ fn around(s: &mut Stage) {
 }
 
 /// A chip, and the connector that brings its power in.
+fn number_pages(s: &mut Stage) {
+    for (i, (x, old)) in [(14.0, "1"), (54.0, "7"), (94.0, "4")].into_iter().enumerate() {
+        s.field([x, 22.0], [x + 28.0, 74.0], 2.0, theme::QUIET.fade(0.25));
+        let since = s.since(0.8 + 0.4 * i as f32, 0.3);
+        let (words, color) = if since > 0.0 { (["1", "2", "3"][i], good()) } else { (old, theme::QUIET) };
+        s.words([x + 14.0, 48.0], words, 16.0, color);
+    }
+}
+
+fn push_aside(s: &mut Stage) {
+    board(s, BOARD);
+    let near = s.since(0.6, 0.6);
+    let x = 22.0 + 24.0 * near;
+    let (b, c) = ((x + 27.0).max(62.0), (x + 54.0).max(88.0));
+    for (x, color) in [(b, front()), (c, front()), (x, good())] {
+        s.field([x - 12.0, 34.0], [x + 12.0, 62.0], 2.0, color);
+    }
+}
+
 fn net_tie(s: &mut Stage) {
     // Two areas of ground with a gap, and the one place where they meet.
     let (back, front) = (front(), front().fade(0.55));

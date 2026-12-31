@@ -378,6 +378,7 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::Repeat,
             Command::Replace,
             Command::Table,
+            Command::NumberPages,
             Command::SquareOff,
             Command::SquareEnds,
             Command::Slot,
@@ -412,6 +413,7 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::SpreadAcross,
             Command::SpreadDown,
             Command::ToGrid,
+            Command::PushAside,
         ],
     ),
     (

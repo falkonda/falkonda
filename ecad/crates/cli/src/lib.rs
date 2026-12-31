@@ -93,6 +93,7 @@ mod panel;
 mod suits;
 mod swap;
 mod model;
+mod sheets;
 mod tidy;
 mod tie;
 mod trace;
@@ -256,6 +257,9 @@ ecad: tools for KiCad boards and schematics
   ecad number SCHEMATIC         give a number to the parts that have none
       --all  --regroup          to all parts, and also decide again which units go together
       --by-rows  --by-columns  --hundreds  --thousands  --after NUMBER  --try
+      --dotted  --digits 3  --plain   R2.1 on sheet 2, or R001; new parts go on like the others
+  ecad sheets SCHEMATIC         all pages with their numbers; `in-order` numbers them as they lie in each other, and
+                                `NAME 3` makes a sheet page 3
   ecad tidy SCHEMATIC           make all pages easier to read; what is connected stays the same
       --try                     only tell what would change
   ecad around SCHEMATIC [CHIP...]
@@ -753,6 +757,8 @@ ecad: tools for KiCad boards and schematics
   ecad track-ends BOARD square|round NET|X,Y|all...   tracks that end square instead of round, where nothing goes on
   ecad slot BOARD X,Y X,Y       a long hole through the board, 1 mm wide or --width MM; --plated NET puts metal inside.
                                 Without places it lists those there are
+  ecad push-aside BOARD PART... parts that lie on these go to the nearest free place, with their tracks, and push others
+                                in turn; --leave-tracks, --try
   ecad model BOARD FILE X,Y     a 3D model that belongs to no part, such as a screw or a display: a STEP or VRML file, kept
                                 inside of the board. Without a file it lists those there are
       --rise MM  --turn X,Y     how far over the board, and turned around x and y; --angle DEGREES, --back
@@ -970,6 +976,8 @@ pub fn run() -> ExitCode {
             }
             Ok(ExitCode::SUCCESS)
         }
+        ["push-aside", board, words @ ..] if !words.is_empty() => line_up::push(board, words),
+        ["sheets", schematic, words @ ..] => sheets::run(schematic, words),
         ["model", board, words @ ..] => model::run(board, words),
         ["tie", schematic, words @ ..] => tie::run(schematic, words),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),

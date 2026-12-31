@@ -1,8 +1,10 @@
 //! Lines things up and spreads them evenly. What comes out never lies on top of each other, if it did not before.
 
 mod board;
+mod push;
 
 pub use board::{Done, Move, bumps, move_all, place_of};
+pub use push::{Pushed, make_way, within};
 
 use ecad_geom::{Nm, Pt, Rect, pt};
 

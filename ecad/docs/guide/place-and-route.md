@@ -317,6 +317,13 @@ whole board: `ecad line-up my-board.kicad_pcb grid all --grid 0.5`.
 - **Snap and grid**: click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to
   points of the grid, and to pads, ends and middles of lines. Hold `Alt` to leave both off for a moment.
 
+## Push parts aside
+
+Put a part where there is no room, select it, and choose **Push aside** in the list of all commands. What lies in the way
+goes just as far as needed, with its tracks. Locked parts stay. Tick **Parts make way for one that is put down** under
+**Grid** and it happens each time you put a part down; one `Ctrl Z` takes both back. As a command:
+`ecad push-aside my-board.kicad_pcb U3`, with `--try` to see it first.
+
 ## Why is it like this?
 
 ![A note at a chip says what it does here and why its capacitor is close enough](../pictures/why-it-is-there.webp)

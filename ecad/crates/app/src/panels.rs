@@ -737,6 +737,8 @@ impl App {
         let rest = area.inset(0.0, 4.0);
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
         let mut go = None;
+        let (mut held, mut dropped) = (self.held_sheet.take(), None);
+        let count = pages.design.sheets.len();
         // Wherever one comes from, the sheet that is shown can be seen in the list.
         if self.listed_sheet.replace(pages.sheet) != Some(pages.sheet) {
             let top = pages.sheet as f32 * theme::ROW;
@@ -769,12 +771,30 @@ impl App {
                 let style = text(theme::BODY, ink);
                 let style = if shown { style.semibold() } else { style };
                 ui.text(inner, Side::Left, pages.sheet_name(i), style);
-                if r.clicked {
+                let pointer = ui.input.pointer.map(|p| p[1]);
+                if r.held && ui.input.pressed.is_some() {
+                    held = pointer.map(|y| (i, y));
+                }
+                // Moved by more than a trembling hand, it is a drag and no click.
+                let moved = held.filter(|h| h.0 == i && s.parent.is_some()).zip(pointer);
+                let moved = moved.filter(|((_, from), now)| (now - from).abs() > theme::ROW * 0.6);
+                if let Some((_, now)) = moved {
+                    let to = (((now - at.y) / theme::ROW).floor().max(1.0) as usize).min(count - 1);
+                    let edge = at.y + (to + usize::from(to > i)) as f32 * theme::ROW;
+                    ui.fill(Area::new(at.x, edge - 1.0, at.w, 2.0), 0.0, theme::TEXT);
+                    if ui.input.released.is_some() {
+                        dropped = Some((i, to));
+                    }
+                } else if r.clicked {
                     go = Some(i);
                 }
             }
-            pages.design.sheets.len() as f32 * theme::ROW
+            count as f32 * theme::ROW
         });
+        self.held_sheet = held.filter(|_| self.ui.input.released.is_none());
+        if let Some((sheet, to)) = dropped {
+            return self.move_sheet(sheet, to);
+        }
         if let Some(sheet) = go {
             self.go_to(Goal::Sheet(sheet));
         }

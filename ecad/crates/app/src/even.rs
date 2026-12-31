@@ -8,7 +8,7 @@ use crate::pages::{Owner, PAGE_GRID, Pages, What};
 use crate::trial::Attempt;
 use ecad_arrange::Wish;
 use ecad_board::Board;
-use ecad_even::{Done, FINE, Move, Thing, Way, bumps, move_all, offsets, order, place_of};
+use ecad_even::{Done, FINE, Move, Thing, Way, bumps, make_way, move_all, offsets, order, place_of, within};
 use ecad_geom::{Nm, Pt, Rect};
 use ecad_scene::Source;
 use ecad_schematic::{Edit, EditError};
@@ -43,6 +43,13 @@ pub(crate) struct Lining {
     version: usize,
     nodes: Vec<NodeId>,
     held: Vec<(NodeId, Wish)>,
+    /// These make way, all at once with the change before or as one of their own.
+    pushed: Option<PushedAside>,
+}
+
+struct PushedAside {
+    joins: bool,
+    stuck: Vec<String>,
 }
 
 /// Symbols and labels that go different ways, with their wires.
@@ -189,13 +196,68 @@ impl App {
         let (send, from) = channel();
         let wake = self.wake.clone();
         std::thread::spawn(move || {
-            let done = move_all(&board, &moves, label, settings.as_ref(), PATIENCE);
+            let done = move_all(&board, &moves, label, settings.as_ref(), PATIENCE, false);
             drop(board);
             if send.send(done).is_ok() {
                 wake();
             }
         });
-        self.lining = Some(Lining { from, label, version, nodes: moved, held });
+        self.lining = Some(Lining { from, label, version, nodes: moved, held, pushed: None });
+    }
+
+    /// What lies on the selected parts goes aside.
+    pub(crate) fn push_selected(&mut self) {
+        if self.refuses() || self.lining.is_some() {
+            return;
+        }
+        self.settle();
+        self.push(None);
+    }
+
+    /// The same after parts were put down, if that is wanted. What lay on each other before may do so.
+    pub(crate) fn push_after(&mut self, before: Option<Arc<Board>>) {
+        if self.prefs.catch.pushes && !self.on_schematic() && self.lining.is_none() && before.is_some() {
+            self.push(before);
+        }
+    }
+
+    fn push(&mut self, before: Option<Arc<Board>>) {
+        let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
+        let parts = doc.selection.iter().filter(|t| matches!(t, Target::Part(_)));
+        let chosen: Vec<NodeId> = parts.map(|t| doc.node(*t)).collect();
+        let joins = before.is_some();
+        if chosen.is_empty() {
+            if !joins {
+                self.tell("Select the parts that stay. All that lies on them makes way".to_owned(), false);
+            }
+            return;
+        }
+        let pushed = make_way(before.as_deref(), &doc.board, &chosen, within(&doc.board));
+        if pushed.moves.is_empty() {
+            match pushed.stuck.as_slice() {
+                [] if joins => {}
+                [] => self.tell("Nothing lies on it".to_owned(), false),
+                stuck => self.tell(stuck_words(stuck), true),
+            }
+            return;
+        }
+        let label = "Push aside";
+        let (board, version) = (doc.board.clone(), doc.versions.now());
+        let moved: Vec<NodeId> = pushed.moves.iter().map(|m| m.node).collect();
+        let held = self.held(&moved);
+        let settings = self.take_tracks.then(|| self.habits.ways.settings());
+        let (send, from) = channel();
+        let wake = self.wake.clone();
+        let moves = pushed.moves;
+        std::thread::spawn(move || {
+            let done = move_all(&board, &moves, label, settings.as_ref(), PATIENCE, joins);
+            drop(board);
+            if send.send(done).is_ok() {
+                wake();
+            }
+        });
+        let pushed = Some(PushedAside { joins, stuck: pushed.stuck });
+        self.lining = Some(Lining { from, label, version, nodes: moved, held, pushed });
     }
 
     /// As one sees it. From the back left is right, and in a turned view up is not up.
@@ -237,10 +299,22 @@ impl App {
         let old: Arc<Board> = doc.board.clone();
         let before = doc.board_to_join();
         let bumps = bumps(&old, &done.board, &lining.nodes);
-        doc.take_moved(done.board, lining.label);
+        match &lining.pushed {
+            Some(p) if p.joins => doc.take_pushed(done.board, lining.label),
+            _ => doc.take_moved(done.board, lining.label),
+        }
         doc.join_again_later(before);
         self.after_change();
         self.keep_up(lining.label, lining.held);
+        if let Some(p) = &lining.pushed {
+            let count = match lining.nodes.len() {
+                1 => "1 part made way".to_owned(),
+                n => format!("{n} parts made way"),
+            };
+            let trouble = if p.stuck.is_empty() { self.open_words(&done.open) } else { Some(stuck_words(&p.stuck)) };
+            let words = trouble.as_ref().map_or(count.clone(), |t| format!("{count}. {t}"));
+            return self.tell(format!("{words}. Ctrl Z takes it back"), trouble.is_some());
+        }
         let words = match (bumps.as_slice(), self.open_words(&done.open)) {
             ([], None) => return,
             ([], Some(words)) => words,
@@ -253,5 +327,12 @@ impl App {
     /// Whether parts are on their way to one line.
     pub fn is_lining_up(&self) -> bool {
         self.lining.is_some()
+    }
+}
+
+fn stuck_words(stuck: &[String]) -> String {
+    match stuck {
+        [one] => format!("{one} is locked or has no free place near it"),
+        all => format!("{} are locked or have no free place near them", all.join(", ")),
     }
 }

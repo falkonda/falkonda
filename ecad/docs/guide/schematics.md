@@ -46,6 +46,15 @@ that chip with all its lines and parts.
 - **Open the file of any sheet** and the whole design opens, at that sheet.
 - **Variants** (`Shift V`) are the same board with other parts on it.
 
+## Numbers of parts and order of pages
+
+**Number the parts** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first
+one on sheet 2. New parts go on in the style that a design has. As a command: `ecad number FILE --digits 3`, `--dotted`.
+
+**Drag a sheet up or down** in the list on the left to change the order of pages. Click a sheet and type under **Page** to
+give one page any name. **Number the pages in order** in the list of all commands makes them 1, 2, 3 again. As a
+command: `ecad sheets FILE`, `ecad sheets FILE in-order`, `ecad sheets FILE Power 2`.
+
 ## Grounds that meet at one place
 
 Choose **Net tie** in the list of **Schematic**. Tick the nets, such as `GND`, `AGND` and the shield, and press **Draw it**.

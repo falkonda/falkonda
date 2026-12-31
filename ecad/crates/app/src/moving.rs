@@ -602,6 +602,7 @@ impl App {
             return self.commit(label, &route, |new| route.copy.then_some(new));
         }
         let held = if m.copy { Vec::new() } else { self.held(&m.nodes) };
+        let before = self.doc.as_ref().map(|d| d.board.clone());
         if let Some(answer) = m.aside.as_ref().and_then(|a| a.at(&m.stand())) {
             self.change(label, |e| {
                 // They are numbered as on the board now, so they come first.
@@ -609,7 +610,8 @@ impl App {
                 m.way().apply(e, &m.found.nodes)?;
                 Ok(None)
             });
-            return self.keep_up(label, held);
+            self.keep_up(label, held);
+            return self.push_after(before);
         }
         self.change(label, |e| {
             m.followers.apply(e, &m.way())?;
@@ -621,6 +623,7 @@ impl App {
             Ok(copies)
         });
         self.keep_up(label, held);
+        self.push_after(before);
     }
 
     /// Makes a change that was tried out, and says what it did to the nets. `chosen` gives what

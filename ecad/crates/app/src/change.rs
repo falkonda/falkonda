@@ -273,6 +273,16 @@ impl Document {
         self.take_board(new);
     }
 
+    /// The same if the last change became more, and is still one.
+    pub(crate) fn take_pushed(&mut self, mut new: Board, label: &str) {
+        take_along(&Follow::new(&self.board), &mut new, label);
+        let kept = self.kept();
+        self.board = Arc::new(new);
+        self.versions.became_another();
+        self.redraw();
+        self.selection = self.found(&kept);
+    }
+
     /// Goes on with a copy of the board that has one more change.
     pub(crate) fn take_board(&mut self, new: Board) {
         let kept = self.kept();

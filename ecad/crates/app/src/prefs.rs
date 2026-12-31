@@ -370,7 +370,7 @@ mod tests {
                 films: Some(Films::Still),
                 shade: Shade::Light,
                 as_system: true,
-                catch: Catch { step: Some(250_000), to_grid: true, to_things: false },
+                catch: Catch { step: Some(250_000), to_things: false, ..Catch::default() },
                 paints: Paints::File("/a b/c d.json".into()),
                 keep_parts: true,
                 new_parts: true,
@@ -384,7 +384,7 @@ mod tests {
             Prefs {
                 shade: Shade::Strong,
                 as_system: true,
-                catch: Catch { step: Some(250_000), to_grid: true, to_things: false },
+                catch: Catch { step: Some(250_000), to_things: false, ..Catch::default() },
                 paints: Paints::KiCad,
                 keep_parts: false,
                 new_parts: false,
