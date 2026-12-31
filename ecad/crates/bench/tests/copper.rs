@@ -196,3 +196,70 @@ fn a_report_has_all_of_it() {
     // Without an outline, or without a supply, there is nothing to tell.
     assert!(Report::of(common::board(&[]), None, &Settings::default()).is_err());
 }
+
+/// A strip of copper loses its current times its resistance: that of copper, times its length, divided by
+/// its width and thickness.
+#[test]
+fn a_strip_loses_what_a_hand_calculation_says() {
+    let board = line(&tracks(1.0));
+    bench(&board, 0.8, |b| {
+        let mut copper = b.copper();
+        let (state, losses) = b.run_in_copper(&mut copper, Work::Normal).unwrap();
+        let all = b.lost(&copper, &state, &losses);
+        let of = |name: &str| all.iter().find(|l| l.net == net(&board, name)).unwrap();
+        let (supply, ground) = (of("+3V3"), of("GND"));
+        let front = [Layer::F_CU];
+        let at = |l: &ecad_bench::Lost, x: f64, y: f64| {
+            let mm = |v: f64| (v * 1e6) as i32;
+            l.at(ecad_geom::pt(mm(x), mm(y)), &front)
+        };
+        let ohms = |mm: f64| mm / 1.0 * SQUARE;
+        let amps = supply.to[0].amps;
+        // Between two places on the straight part, 50 mm from each other, and everywhere in between.
+        let first = at(supply, 45.0, 2.0).unwrap().unwrap();
+        for x in 1..=50 {
+            let more = at(supply, 45.0 + f64::from(x), 2.0).unwrap().unwrap() - first;
+            assert!((more - amps * ohms(f64::from(x))).abs() < 0.002 * amps * ohms(50.0), "{x} mm: {more}");
+        }
+        // As far as the edge of the track, and nothing beside it.
+        assert!(at(supply, 70.0, 2.49).is_some() && at(supply, 70.0, 2.52).is_none());
+        // The most is what the table says of the part at its end.
+        near(supply.most, -supply.to[0].volts, 0.01);
+        near(supply.volts, 3.3, 0.02);
+        // The voltage of the ground grows on the way to the processor.
+        let more = at(ground, 90.0, 4.0).unwrap().unwrap() - at(ground, 50.0, 4.0).unwrap().unwrap();
+        near(more, amps * ohms(40.0), 0.005);
+        assert_eq!(ground.volts, 0.0);
+
+        // The picture has the darkest colour where it comes from and the lightest at its end.
+        let (area, picture) = supply.paint(&front, supply.area(), 600);
+        let dot = |x: f64, y: f64| -> [u8; 4] {
+            let part = |v: f64, from: i32, to: i32, n: usize| {
+                ((v * 1e6 - f64::from(from)) / (f64::from(to) - f64::from(from)) * n as f64) as usize
+            };
+            let x = part(x, area.min.x, area.max.x, picture.width);
+            let y = part(y, area.min.y, area.max.y, picture.height);
+            picture.dots[4 * (y * picture.width + x)..][..4].try_into().unwrap()
+        };
+        let light = |d: [u8; 4]| d[..3].iter().map(|v| u32::from(*v)).sum::<u32>();
+        let along = [42.0, 60.0, 80.0, 100.0].map(|x| dot(x, 2.0));
+        assert!(along.iter().all(|d| d[3] == 255) && along.windows(2).all(|w| light(w[0]) < light(w[1])));
+        assert_eq!(dot(70.0, 0.5)[3], 0);
+    });
+}
+
+#[test]
+fn copper_without_a_way_has_no_number() {
+    let mut copper = tracks(0.5);
+    // A piece of the supply that nothing joins to it.
+    copper.push(track("+3V3", (60.0, 10.0), (70.0, 10.0), 0.5));
+    let board = line(&copper);
+    bench(&board, 0.4, |b| {
+        let mut copper = b.copper();
+        let (state, losses) = b.run_in_copper(&mut copper, Work::Normal).unwrap();
+        let all = b.lost(&copper, &state, &losses);
+        let own = all.iter().find(|l| l.net == net(&board, "+3V3")).unwrap();
+        assert_eq!(own.at(ecad_geom::pt(65_000_000, 10_000_000), &[Layer::F_CU]), Some(None));
+        near(own.most, -own.to[0].volts, 0.02);
+    });
+}

@@ -10,6 +10,7 @@ use ecad_board::{Board, Layer, ViaKind};
 use ecad_geom::{Nm, Pt, format_mm};
 use ecad_sexpr::NodeId;
 use ecad_shape::Stack;
+use std::collections::HashSet;
 
 /// Layers that are pressed together, counted from 0 at the front. Both ends belong to it.
 type Pack = (usize, usize);
@@ -158,6 +159,17 @@ impl Pressing {
         format!("{} to {}", a + 1, b + 1)
     }
 
+    /// Whether laser holes stand on top of each other.
+    fn is_stacked(&self) -> bool {
+        let lasers = || self.holes.iter().filter(|h| h.is_laser);
+        let mut places = HashSet::new();
+        lasers().any(|h| lasers().filter(|o| o.span.0 == h.span.1).any(|below| {
+            places.clear();
+            places.extend(below.vias.iter().map(|v| v.1));
+            h.vias.iter().any(|v| places.contains(&v.1))
+        }))
+    }
+
     /// What a board house has to do for the holes that end inside the board. None if there are none.
     pub fn says(&self) -> Option<String> {
         if self.is_plain() {
@@ -172,6 +184,9 @@ impl Pressing {
             })
         };
         let mut out: Vec<String> = [true, false].into_iter().filter_map(kind).collect();
+        if self.is_stacked() {
+            out.push("Laser holes that stand on others are filled with copper".to_owned());
+        }
         if self.conflicts.is_empty() {
             out.push(match self.presses {
                 1 => "The board is still pressed only once, with one more step for each kind of hole".to_owned(),
@@ -252,9 +267,9 @@ const RING: Nm = 150_000;
 const DRILL: Nm = 200_000;
 
 /// The short vias that a router may use on this board, which all go together: laser holes from both outsides
-/// to the next layer, drilled holes through all layers between, and laser holes one layer further in, which are made
-/// when those between are pressed together and drilled anyway. Empty if the board has only two layers
-/// or no laser gets through its outer sheets; [`for_lasers`](crate::for_lasers) then has another stack.
+/// to the next layer, laser holes one layer further in, which are made when the layers between are pressed
+/// together anyway, and drilled holes through all layers that lie between the laser holes. Empty if the board has
+/// only two layers or no laser gets through its outer sheets; [`for_lasers`](crate::for_lasers) then has another stack.
 pub fn short_vias(board: &Board) -> Vec<ShortVia> {
     let stack = Stack::new(board);
     let mut layers: Vec<Layer> = board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
@@ -266,8 +281,15 @@ pub fn short_vias(board: &Board) -> Vec<ShortVia> {
         stack.suits_laser(top, bottom).then_some(via)
     };
     let (Some(first), Some(last)) = (laser(front, below), laser(above, back)) else { return Vec::new() };
-    let inside = ShortVia { kind: ViaKind::Buried, top: below, bottom: above, drill: DRILL, diameter: DRILL + RING };
-    let mut all = vec![first, inside, last];
+    let inside = |top, bottom| ShortVia { kind: ViaKind::Buried, top, bottom, drill: DRILL, diameter: DRILL + RING };
+    if let [_, a, b, .., c, d, _] = layers[..]
+        && let (Some(second), Some(third)) = (laser(a, b), laser(c, d))
+    {
+        // What is left between them is pressed before, so it can be drilled then. Such a hole leaves the layers free where the
+        // laser holes stand close to each other.
+        return vec![first, inside(b, c), last, second, third];
+    }
+    let mut all = vec![first, inside(below, above), last];
     if let [_, a, b, .., c, d, _] = layers[..] {
         all.extend([laser(a, b), laser(c, d)].into_iter().flatten());
     }
@@ -311,7 +333,7 @@ mod tests {
         let vias = short_vias(&Board::parse(text).unwrap());
         assert_eq!(vias.len(), 5);
         assert!(vias[3..].iter().all(|v| v.kind == ViaKind::Micro));
-        assert_eq!((vias[3].top, vias[4].bottom), (vias[1].top, vias[1].bottom));
+        assert_eq!((vias[3].bottom, vias[4].top), (vias[1].top, vias[1].bottom), "the drilled holes begin where the laser holes end");
         // What is usual for four layers is too thick outside.
         assert_eq!(short_vias(&crate::with_layers(&board, &choice(4))), []);
     }
