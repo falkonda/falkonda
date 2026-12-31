@@ -1388,6 +1388,7 @@ dependencies = [
  "ecad-renew",
  "ecad-repeat",
  "ecad-replace",
+ "ecad-returns",
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
@@ -1652,6 +1653,7 @@ dependencies = [
  "ecad-renew",
  "ecad-repeat",
  "ecad-replace",
+ "ecad-returns",
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
@@ -2477,6 +2479,22 @@ dependencies = [
  "ecad-board",
  "ecad-schematic",
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-returns"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-copper",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-shape",
+ "ecad-signal",
+ "rayon",
 ]
 
 [[package]]
