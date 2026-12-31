@@ -385,6 +385,7 @@ impl Live {
             let senses = brain.joints.iter_mut().map(|j| &mut j.sense);
             senses.chain([&mut brain.power]).chain(&mut brain.reset).chain(&mut brain.boot).for_each(place);
             brain.supply = nodes[brain.supply];
+            brain.givers.iter_mut().for_each(|g| g.1.place(&nodes, &elements));
             if let Some(load) = &mut brain.load {
                 (load.supply, load.ground) = (nodes[load.supply], nodes[load.ground]);
                 load.element = elements[load.element];
@@ -414,10 +415,7 @@ impl Live {
             for node in [&mut device.supply, &mut device.ground].into_iter().flatten() {
                 *node = nodes[*node];
             }
-            for giver in device.sets.iter_mut().flatten() {
-                (giver.supply, giver.ground) = (nodes[giver.supply], nodes[giver.ground]);
-                (giver.source, giver.resistor) = (elements[giver.source], elements[giver.resistor]);
-            }
+            device.sets.iter_mut().flatten().for_each(|g| g.place(&nodes, &elements));
             if let Some(load) = &mut device.load {
                 (load.supply, load.ground) = (nodes[load.supply], nodes[load.ground]);
                 load.element = elements[load.element];

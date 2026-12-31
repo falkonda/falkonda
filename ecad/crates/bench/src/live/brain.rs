@@ -5,7 +5,7 @@
 //! one sees. Then that one goes back to where both were together, and comes again with the new input.
 
 use super::ports::{Drive, Sense};
-use super::world::Load;
+use super::world::{Giver, Load};
 use ecad_mcu::{Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Stop, Tones};
 use std::sync::Arc;
 
@@ -47,6 +47,8 @@ pub(crate) struct Brain {
     /// A pin that makes it run something else than the program while it is high at the start.
     pub boot: Option<Sense>,
     pub joints: Vec<Joint>,
+    /// Pins that can give any voltage, by their joint.
+    pub givers: Vec<(usize, Giver)>,
     /// Pins that sit on the supply or on ground, and whether they are high.
     pub tied: Vec<(usize, bool)>,
     /// The nodes of the pins of its converter, and of its reference.
@@ -69,6 +71,8 @@ pub(crate) struct Brain {
     pub number: u32,
     /// Its current is much more or less from now on.
     pub is_sudden: bool,
+    /// One of its pins gives another voltage from now on.
+    pub gives_anew: bool,
 }
 
 /// Its current is looked at so many seconds after the last time, unless it changes much.
@@ -324,6 +328,8 @@ impl Brain {
             run.lost_power |= !self.power.is_high;
             run.is_other = false;
             run.did.fill(None);
+            self.givers.iter_mut().for_each(|g| g.1.share = None);
+            self.gives_anew = true;
             self.meal.due = now;
             let off = |j: &Joint| j.does(Pin::Free);
             return self.joints.iter().flat_map(off).collect();
@@ -389,11 +395,18 @@ impl Brain {
             Stop::Bytes | Stop::Tones | Stop::Power => Vec::new(),
             Stop::Pins => {
                 let mut out = Vec::new();
-                for (j, did) in self.joints.iter().zip(&mut run.did) {
+                for (k, (j, did)) in self.joints.iter().zip(&mut run.did).enumerate() {
                     let new = Some(core.pin(j.pin));
                     if new != *did {
                         *did = new;
                         out.extend(j.does(core.pin(j.pin)));
+                        if let Some((_, giver)) = self.givers.iter_mut().find(|g| g.0 == k) {
+                            giver.share = match core.pin(j.pin) {
+                                Pin::Part(part) => Some(f64::from(part) / 255.0),
+                                _ => None,
+                            };
+                            self.gives_anew = true;
+                        }
                     }
                 }
                 out

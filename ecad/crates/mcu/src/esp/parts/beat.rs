@@ -3,6 +3,7 @@
 //!
 //! Espressif doesn't describe them, but the ROM has a function for each of their bits.
 
+use super::super::model::Model;
 use super::{HZ, Parts, due, source};
 
 const TIME: u32 = 0x600A_D000;
@@ -111,6 +112,10 @@ impl Parts {
 
     /// Which clocks go by the network with a number.
     pub(super) fn follows(&self, k: usize, network: u32) -> bool {
+        if self.model() == Model::First {
+            // Its first clock is the one of the network that it belongs to.
+            return k == 0 && network == 0;
+        }
         self.get(RUNS + k as u32 * 8) >> (19 + network) & 1 != 0
     }
 

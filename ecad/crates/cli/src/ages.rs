@@ -3,7 +3,6 @@
 use crate::bench::{Options, table};
 use ecad_bench::{Age, Bench, Habits, Often, Until, Work, often, rate};
 use ecad_board::Board;
-use ecad_heat::Body;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -45,6 +44,16 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                 rest.extend([*option, *value]);
                 more
             }
+            ["--case", more @ ..] => {
+                rest.push("--case");
+                match more {
+                    [file, more @ ..] if file.to_ascii_lowercase().ends_with(".step") || file.to_ascii_lowercase().ends_with(".stp") => {
+                        rest.push(file);
+                        more
+                    }
+                    _ => more,
+                }
+            }
             ["--all", more @ ..] => {
                 rest.push("--all");
                 more
@@ -57,8 +66,12 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         return Err("--program needs --run too, with the seconds that it should run".into());
     }
     let options = Options::read(&rest)?;
-    let bench = Bench::new(&board, &roles, &intent, &options.settings(&board, &roles)?);
-    let body = Body::new(&board).ok_or("this board has no outline yet")?;
+    let mut settings = options.settings(&board, &roles)?;
+    if let Some(case) = options.case {
+        crate::case::into(&mut settings, file, case, &board, &roles)?;
+    }
+    let bench = Bench::new(&board, &roles, &intent, &settings);
+    let body = bench.warm_body().ok_or("this board has no outline yet")?;
     if let Some(seconds) = runs_for {
         let (rest, most) = (bench.run(Work::Normal)?, bench.run(Work::Most)?);
         let counted = crate::live::counted(&bench, &board, &roles, file, &programs, &rest, &most, seconds)?;

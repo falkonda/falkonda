@@ -318,6 +318,12 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Simulate, &[Altium], &["Power Analyzer", "PDN"]),
     (Command::Simulate, &[OrCad], &["IR Drop"]),
     (
+        Command::Encase,
+        &[],
+        &["Enclosure", "Housing", "Case", "STEP", "Openings", "Cutouts", "Mechanical check", "Collision", "Does it fit", "Lid", "Vents", "Heat in the case", "Thermal pad", "Fan"],
+    ),
+    (Command::Encase, &[Altium], &["MCAD CoDesigner"]),
+    (
         Command::Ages,
         &[],
         &["Lifetime", "Wear", "MTBF", "Reliability", "Battery life", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
@@ -367,6 +373,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["Return path", "Return current", "Ground loop", "Loop area", "Current", "Way back"],
     ),
     (Command::Returns, &[Altium], &["Return Path"]),
+    (
+        Command::Pairs,
+        &[],
+        &["Skew", "Intra-pair skew", "Phase tuning", "Phase match", "Differential pair", "Fiber weave", "Glass weave", "Laminate", "Material"],
+    ),
     (
         Command::Analyzer,
         &[],
