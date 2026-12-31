@@ -3,13 +3,15 @@
 
 use crate::page::{Line, put_text, style};
 use crate::sink::{Memory, Sink};
-use crate::{Scene, Source, TABLE, Word};
+use crate::{Scene, Source, Surface, TABLE, Word};
 use ecad_board::{HAlign, LayerSet, NetId, VAlign};
 use ecad_geom::{Pt, Vec2};
 
 type P2 = [f64; 2];
 
 pub struct Canvas {
+    /// What the next things are drawn with. It is the ink of the frame until somebody says otherwise.
+    pub ink: Surface,
     sink: Sink,
     words: Vec<Word>,
 }
@@ -61,11 +63,11 @@ impl Canvas {
     pub fn new() -> Canvas {
         let mut sink = Sink::new();
         sink.begin(Source::Frame(0), NetId(0));
-        Canvas { sink, words: Vec::new() }
+        Canvas { ink: TABLE, sink, words: Vec::new() }
     }
 
     pub fn line(&mut self, points: &[P2], pen: f64) {
-        self.sink.polyline(TABLE, points.iter().map(|p| nm(*p)), nm([pen, 0.0]).x);
+        self.sink.polyline(self.ink, points.iter().map(|p| nm(*p)), nm([pen, 0.0]).x);
     }
 
     /// A closed line.
@@ -85,11 +87,11 @@ impl Canvas {
 
     /// Filled.
     pub fn area(&mut self, points: &[P2]) {
-        self.sink.polygon(TABLE, points.iter().map(|p| nm(*p)).collect());
+        self.sink.polygon(self.ink, points.iter().map(|p| nm(*p)).collect());
     }
 
     pub fn text(&mut self, text: &str, at: P2, stand: Stand) {
-        put_text(&mut self.sink, Some(&mut self.words), TABLE, &line(text, at, stand), 0);
+        put_text(&mut self.sink, Some(&mut self.words), self.ink, &line(text, at, stand), 0);
     }
 
     /// How long a text is.

@@ -71,6 +71,7 @@ mod ruled;
 mod scripts;
 mod shapes;
 mod shocks;
+mod sheets;
 mod signal;
 mod sketch;
 mod space;
