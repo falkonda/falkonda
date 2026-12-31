@@ -44,7 +44,7 @@ and what soldering both sides costs more. Plugs, buttons, lamps and large parts 
 Tracks that are there already stay. So lay those that matter to you [by hand](by-hand.md) first, and let the autorouter do the rest. What you wish
 from it, such as layers or an order, stands in [Autorouter settings](routing-rules.md#tell-the-autorouter-more).
 
-**Around supplies** it lays areas of copper on the outer layers where there is room. That carries more current and stays cooler.
+**Around supplies,** it lays areas of copper on the outer layers where there is room. That carries more current and stays cooler.
 
 **Vias that end inside the board:** a via can end at the next layer instead of going through the whole board. The autorouter takes such vias only for
 connections that have no room for one through the whole board, or for all if a dense board is too full without them. It then says how many there are,
@@ -85,7 +85,7 @@ Most jobs of a processor can be done by many of its pins. From the right ones, t
 5. Click the button at the bottom right. It says how many pins change. The schematic and the board change together. Then lay the tracks (`Shift W`).
 6. Click **Write them for the program**. `pins.h` (C, Arduino) and `pins.py` (MicroPython) are then in the folder `program-pins` next to the board.
 
-**Do this before anybody writes the program**, or tell them. The program has to know the new pins.
+**Do this before anybody writes the program,** or tell them. The program has to know the new pins.
 
 Only what surely works on the other pin moves: I2C goes only where the chip has I2C, a voltage is measured only where it can be measured, and a lamp
 that may be dimmed stays on a pin that can do so. Pins for USB, loading the program, the start of the chip and its crystal stay. Each net that stays

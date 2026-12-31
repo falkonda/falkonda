@@ -40,6 +40,10 @@ if (pages) {
   const fold = () => { pages.open = !narrow.matches; };
   narrow.addEventListener('change', fold);
   fold();
+  // The page that is open can be far down in the list.
+  const here = pages.querySelector('[aria-current]');
+  const list = here?.closest('nav');
+  if (here && !narrow.matches) { const box = [pages, list].find((b) => b.scrollHeight > b.clientHeight + 4) ?? pages; box.scrollTop = here.offsetTop - box.clientHeight / 2; }
 }
 
 // On this page: the heading that was passed last.
@@ -65,6 +69,19 @@ for (const pre of document.querySelectorAll('.prose pre')) {
   const box = Object.assign(document.createElement('div'), { className: 'code' });
   pre.replaceWith(box);
   box.append(pre, button);
+}
+
+// A picture opens as large as the window. Small ones, such as a sign in a sentence, stay as they are.
+const large = Object.assign(document.createElement('dialog'), { className: 'large', ariaLabel: 'Picture' });
+large.addEventListener('click', () => large.close());
+document.body.append(large);
+for (const picture of document.querySelectorAll('.prose p > img')) {
+  if (picture.closest('a')) continue;
+  picture.classList.add('opens');
+  picture.tabIndex = 0;
+  const show = () => { large.replaceChildren(Object.assign(new Image(), { src: picture.currentSrc || picture.src, alt: picture.alt })); large.showModal(); };
+  picture.addEventListener('click', show);
+  picture.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); });
 }
 
 // Search: Pagefind, loaded when it is first opened.
@@ -124,6 +141,7 @@ const films = [...document.querySelectorAll('.film video')];
 if (films.length) {
   const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>';
   const STOP = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>';
+  const LARGER = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v5M12 3h5v5M8 17H3v-5M12 17h5v-5"/></svg>';
   const seen = new IntersectionObserver((l) => l.forEach(({ target: v, isIntersecting }) => {
     if (!isIntersecting) v.pause();
     else if (!calm.matches && !v.dataset.stopped) { v.currentTime = 0; v.play().catch(() => {}); }
@@ -140,7 +158,10 @@ if (films.length) {
     v.addEventListener('pause', show);
     v.addEventListener('click', flip);
     button.addEventListener('click', flip);
+    const larger = Object.assign(document.createElement('button'), { type: 'button', className: 'larger', ariaLabel: 'Fill the screen', innerHTML: LARGER });
+    larger.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else box.requestFullscreen(); });
     box.append(bar, button);
+    if (box.requestFullscreen) box.append(larger);
     show();
     seen.observe(v);
   }

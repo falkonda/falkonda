@@ -43,7 +43,7 @@ It is the same file that you would flash: `.hex`, `.elf`, `.bin` or `.uf2`, or `
 **Wi-Fi** needs no setup: your program joins, and you open the web page of the board in your browser. The internet stays closed until you allow it.
 Bluetooth, Zigbee and Thread do not run yet. Programs of other processors do not run yet either: those chips only draw their current.
 
-**Modules plugged onto your board** run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, and Blue Pill. Their colour lamps shine, too. If
+**Modules plugged onto your board run too:** Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, and Blue Pill. Their colour lamps shine as well. If
 nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 *With the next version come many more:*

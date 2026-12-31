@@ -20,7 +20,7 @@ little on the other bends in the oven. Dots of copper that touch nothing help ag
 Dots keep away from tracks and pads, three times as far as a line is wide from fast lines, 10 mm from antennas, and out of the gap between circuits that are isolated from each
 other.
 
-**Ask your board house first** if you order many boards. Some add dots of their own and want to know if you did. Set their numbers under **Numbers as my board house wants them**.
+**Ask your board house first,** if you order many boards. Some add dots of their own and want to know if you did. Set their numbers under **Numbers as my board house wants them**.
 
 In boards of KiCad 11 the dots are areas: they go around whatever you change later. In older files each dot is drawn and stays where it is, so add them last, and after a change
 **Renew the dots**.

@@ -87,7 +87,7 @@ When you have the first board, measure it and drop its file on the page: both cu
 Falkonda chooses the number of layers and says why, under **Copper layers** at the side of the window: "2 layers are best: every connection fits, and nothing
 on this board needs more." If a signal needs a certain impedance, the width of its track follows from the layers.
 
-**Four layers** cost more than two, for a few small boards not by much, and make nearly everything on this page easier: one layer inside is a whole ground. For a board with a radio
+**Take four layers:** they cost more than two, for a few small boards not by much, and make nearly everything on this page easier: one layer inside is a whole ground. For a board with a radio
 or USB 3, begin with four.
 
 ## As a command

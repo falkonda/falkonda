@@ -10,8 +10,8 @@ For five boards that you solder yourself, you don't need it: most board houses d
 ## Make a panel
 
 1. Click **Make** at the top, then **Panelize**.
-2. Falkonda chooses how many boards fit well and what holds them together, shows the sheet, and says why. Change the numbers with **−** and **+**. **Choose the best
-   again** goes back.
+2. Falkonda chooses how many boards fit well and what holds them together, shows the sheet, and says why. Change the numbers with **−** and **+**. **Choose the best again**
+   goes back.
 3. Choose what holds them, see below.
 4. Keep **Strips for the machine that puts parts on** if a factory places the parts. They have three marks for its camera and four holes to hold the sheet.
 5. Click **Make the files**. They are in the folder `fabrication-panel` beside your board, apart from those of the single board. Send only one of the two.
