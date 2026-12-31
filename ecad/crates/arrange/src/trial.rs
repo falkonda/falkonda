@@ -118,7 +118,8 @@ const SMALLER_ROUNDS: u64 = 8;
 /// With more parts than this, a layout and its tracks take minutes, so only one gets tracks.
 const MANY: usize = 400;
 /// The best of so many. How well it can be routed depends a lot on where the search began: of four layouts of a board with 1,507
-/// parts, two had 6 and 7 wires in conflict after 30 rounds of the router, and two others 21 and more than 80. The best estimate is the best guess.
+/// parts, two had 6 and 7 wires in conflict after 30 rounds of the router, and two others 21 and more than 80.
+/// The best estimate is the best guess.
 const STARTS: usize = 3;
 
 /// Boards of up to so many parts are made smaller while everything still gets connected.
@@ -363,6 +364,10 @@ pub fn smallest(
             true => Vec::new(),
             false => try_soon(board, Some(roles), layouts, Some(Race::new(best.as_ref().map_or(u64::MAX, |b| HARDER.saturating_mul(b.steps)))), compute, watch, prepare)?,
         };
+        // Some were only looked at for a short time.
+        if !found.iter().any(Trial::is_good) {
+            take_time(&mut found, compute, watch)?;
+        }
         found.retain(Trial::is_good);
         found.sort_by(|a, b| area(&a.proposal).total_cmp(&area(&b.proposal)));
         match found.into_iter().next() {
