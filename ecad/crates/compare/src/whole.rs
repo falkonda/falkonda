@@ -276,6 +276,13 @@ fn lost(old: &str, new: String, step: &str) -> Result<Option<String>, Failure> {
                     d.remove_where(fill, |d, c| d.raw(c) == "yes");
                 }
             }
+            // Which layers a hole joins is worked out with the copper.
+            let parts: Vec<NodeId> = d.find_all(root, "footprint").collect();
+            let pads = parts.into_iter().flat_map(|f| d.find_all(f, "pad").collect::<Vec<_>>());
+            let holes: Vec<NodeId> = pads.chain(d.find_all(root, "via")).collect();
+            for hole in holes {
+                d.remove_where(hole, |d, c| d.head(c) == Some("zone_layer_connections"));
+            }
         } else if let Some(setup) = d.find(root, "setup") {
             d.remove_where(setup, |d, c| d.head(c) == Some("stackup"));
         }

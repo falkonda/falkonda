@@ -1,0 +1,55 @@
+# Boards of strangers
+
+A hundred public KiCad projects, run through everything the program does. All are on GitLab. Only the list of links and
+versions is here, `crates/compare/strangers.tsv`; the boards belong to others and stay out of this repository.
+
+They are of all kinds: 1 to 16 layers (48 have two, 34 have four), 5 to 2,525 parts, 32 from the time of KiCad 5 and
+before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the board.
+
+## How to do it again
+- `ecad-compare --fetch LIST FOLDER` gets them (3.5 GB).
+- `ecad-compare --whole [--only STEP,STEP] [--at-once N] [--limit SECONDS] LIST FOLDER OUT` runs 49 commands on each and looks
+  for crashes, steps that never end and files that change. What ended badly is told at once; `OUT/results.tsv` has all.
+- `ecad-compare --touch LIST FOLDER` moves one part of each board and changes one value on each page. Nothing else in the
+  file may change, and taking it back has to give the same bytes.
+- Copper: `kicad-cli pcb drc --refill-zones --save-board` on copies, then `ecad-compare --teardrops --saved COPIES BOARDS`.
+- A KiCad 11 with schematic checks and libraries: the packages of its public container image unpacked into a folder, then
+  `chroot`. Give it only those libraries in its tables that a design uses, or each start takes a minute.
+
+## What was wrong and is repaired (2026-12-31)
+| Fault | Boards | Now |
+| --- | --- | --- |
+| Rules and net classes that KiCad 5 kept in the board file were not read, or lost with the first save | 32 | read, and moved to the project as KiCad does |
+| Values and footprints of KiCad 6 schematics stand twice, in the symbol and in a list at the end; only the first was read and changed | 15 | the list counts, both are changed |
+| Libraries in KiCad's own folders were "not found" | many | replaced by the built-in ones |
+| 80 symbols "differ from the library" whose arcs were only drawn the other way round | 11 | 0, 1 other left |
+| Pads of plated holes that name only the outer layers (`F&B.Cu`): inner layers had no ring in checks, copper and factory files | 10 | as in KiCad, up to 36 mm² of copper on one layer were wrong |
+| Copper of zones without a net was never called isolated | 3 | 52 more findings, all as KiCad |
+| Loose wire ends below a dot, nets that enter a bus without a name | 6 | 82 more findings, all as KiCad |
+| `KIPRJMOD` was "unknown" in texts | 1 | known |
+| `ecad rules X=…` and `ecad signals --set` did nothing on boards of KiCad 5 | 32 | saved |
+| `ecad judge` crashed where channels of a panel are not all alike | 1 | judged |
+| `ecad why BOARD` never ended on 24,000 tracks | 1 | 0.3 s |
+
+## Good
+- Opening and saving: all 100 boards and their schematics come back byte for byte. Of 386 files with one changed thing, no other
+  byte changed, and taking it back gave the old file.
+- Connections: of 70 schematics 57 have exactly KiCad's nets. In 12 KiCad 11 rc1 leaves out shield pins (`S1`, `6`), which are
+  joined on the boards themselves. In 1 it no longer joins a global label with the bus of the same name; the board fits ours (3
+  pads differ, 55 with KiCad's).
+- Design checks: for each kind and board the number of findings, 100 boards. Of 825 pairs @@DRCSAME@@ are the same. Schematic
+  checks: @@ERCSAME@@ of 356.
+- Copper: teardrops 3,623 of 3,623 and joined holes 3,733 of 3,733 are the same. Areas: 1,804 of 2,030 are the same to the
+  last corner, @@FILL@@
+
+## Bad, and why it stays
+- KiCad 11 rc1 keeps necks of copper between two round holes that are up to 8 % narrower than the least width of the area, older
+  versions of KiCad 11 and we cut them. That is nearly all that differs: at most 72 mm² on one board, else less than 7 mm².
+  Ours keeps what the width promises.
+- Findings that somebody accepted: KiCad 11 asks again for many (`clearance`, `courtyards_overlap`, `pin_to_pin`), we know them again.
+- KiCad reports pads that share a number, and the field Description, as different from the schematic. We don't.
+- 2 projects name files in other letters than they have (`Power.kicad_sch`, `power.kicad_sch`). KiCad on Linux does not
+  find them, we do.
+- Texts in fonts that the machine lacks are measured with another one.
+- `isolated_pin_label`: 3 are missing on one board, where a bus group comes through the sheet above.
+- 6 old areas lie 6 µm inside of forbidden places. We say so, KiCad does not.

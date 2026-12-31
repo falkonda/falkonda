@@ -273,6 +273,8 @@ struct Outline {
 
 /// Rounding in old files may have moved a point this far.
 const NEAR: i32 = 200;
+/// The middle of an arc moved further when KiCad turned the arcs in its libraries around.
+const NEAR_BEND: i32 = 3000;
 
 impl Outline {
     fn of(d: &Drawing) -> Option<Outline> {
@@ -329,7 +331,10 @@ impl Outline {
         same(self) == same(o)
             && near(self.width, o.width)
             && self.points.len() == o.points.len()
-            && self.points.iter().zip(&o.points).all(|(a, b)| near(a.0, b.0) && near(a.1, b.1))
+            && self.points.iter().zip(&o.points).enumerate().all(|(i, (a, b))| {
+                let most = if self.kind == 3 && i == 1 { NEAR_BEND } else { NEAR };
+                (a.0 - b.0).abs() <= most && (a.1 - b.1).abs() <= most
+            })
             && self.sizes.len() == o.sizes.len()
             && self.sizes.iter().zip(&o.sizes).all(|(a, b)| near(*a, *b))
     }
@@ -418,6 +423,8 @@ mod tests {
         };
         let up = symbol("(start 0 -1) (mid 1 0) (end 0 1)");
         assert!(same_figures(&up, &symbol("(start 0 1) (mid 1 0) (end 0 -1)")));
+        assert!(same_figures(&up, &symbol("(start 0 1) (mid 0.9978 0) (end 0 -1)")));
+        assert!(!same_figures(&up, &symbol("(start 0 1) (mid 0.98 0) (end 0 -1)")));
         assert!(!same_figures(&up, &symbol("(start 0 1) (mid -1 0) (end 0 -1)")));
     }
 }
