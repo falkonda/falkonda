@@ -464,7 +464,14 @@ const CMOS: Family = Family {
 fn family(letters: &str) -> Family {
     let base = match letters {
         "LVC" | "ALVC" | "AC" | "ACT" | "LVT" | "ABT" | "CBT" | "CBTLV" | "LVCH" | "LCX"
-        | "AUC" => Family { ohms: (12.0, 10.0), way: 6.0, delay: 4e-9, ..CMOS },
+        | "AUC" => Family {
+            // onsemi NL27WZ17/D Rev. 16, page 4: 2.5 and 0.38 V with 24 mA at 3 V, turns at 1.9 and 1 V.
+            steady: (0.62, 0.34),
+            ohms: (20.0, 15.0),
+            way: 6.0,
+            delay: 4e-9,
+            ..CMOS
+        },
         "AHC" | "VHC" | "AHCT" | "VHCT" | "LV" | "LVX" | "AUP" => {
             Family { ohms: (30.0, 25.0), delay: 6e-9, ..CMOS }
         }

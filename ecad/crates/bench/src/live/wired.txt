@@ -894,7 +894,7 @@ pulls down
 nand $a>VO1|%7
 nand $b>VO2|%6
 
-= H11L MOCD223 PC900 TLP2200
+= H11L PC900 TLP2200
 on %6 3
 rail p %6 %5
 lamp a %1 %2
@@ -1054,6 +1054,19 @@ lamp a %1 %2
 lamp b %2 %1
 photo a 60 %5 %4 %6
 photo b 60 %5 %4 %6
+
+# onsemi MOCD223M/D, December 2023: pins on page 2; on page 3 it lets through 500 % at least, 1000 % usually.
+= MOCD223
+~ it lets through as much as is usual for its type
+lamp a %1 %2
+lamp b %3 %4
+photo a 1000 %8 %7
+photo b 1000 %6 %5
+
+= MOC223
+~ it lets through as much as is usual for its type
+lamp a %1 %2
+photo a 1000 %6 %5 %7
 
 = MOCD20 MOCD21
 ~ it lets through as much as is usual for its type
