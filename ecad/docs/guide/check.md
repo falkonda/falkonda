@@ -58,8 +58,8 @@ ecad case board.kicad_pcb case.step --keep   # remember the case for this board
 ecad simulate board.kicad_pcb --case         # the whole simulation, in the case
 ```
 
-The air inside was within a few percent to 22 % of what makers of cases publish. **It doesn’t replace a
-thermometer in the first real device**, and it never says that a device is safe.
+The air inside was within a few percent to 22 % of what makers of cases publish. It doesn’t replace a
+thermometer in the first real device, and it never says that a device is safe.
 
 ## Fast signals and radio noise
 

@@ -19,8 +19,8 @@ fn folder(name: &str) -> PathBuf {
 
 fn person(folder: &Path) -> Person {
     let mut p = Person::at(Document::open(&folder.join("device.kicad_pcb")).unwrap());
-    p.does(Event::Mods(Mods { alt: true, ..Default::default() }));
-    p.presses(Key::F(11));
+    p.does(Event::Mods(Mods { shift: true, ..Default::default() }));
+    p.presses(Key::F5);
     p.does(Event::Mods(Default::default()));
     p.wait(0.5);
     p
