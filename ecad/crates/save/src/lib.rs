@@ -53,7 +53,7 @@ pub fn write_all<P: AsRef<Path>, T: AsRef<[u8]>>(files: &[(P, T)]) -> io::Result
     let mut folders: Vec<&Path> = ready.iter().map(|r| folder(&r.path)).collect();
     folders.sort_unstable();
     folders.dedup();
-    folders.iter().for_each(|f| settle(f));
+    folders.iter().for_each(settle);
     ready.iter().for_each(tidy);
     Ok(())
 }

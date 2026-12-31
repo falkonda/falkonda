@@ -342,9 +342,9 @@ fn work_on(reader: &Reader, own: &Path, end: Duration) {
         let _ = fs::remove_file(&now);
         (new, took)
     };
-    for i in 0..all.len() {
+    for (name, data) in &all {
         // Those from the last time that no longer reach anything new can go.
-        let (new, took) = round(&all[i].0, &all[i].1, &mut seen, tried);
+        let (new, took) = round(name, data, &mut seen, tried);
         tried += 1;
         weight.push(if new == 0 && seen.is_counting() { 0.0 } else { 1.0 / (0.002 + took) });
         if begin.elapsed() > end {
