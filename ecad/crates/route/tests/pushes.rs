@@ -28,7 +28,7 @@ impl Dice {
 }
 
 /// Things that are too close or loose.
-fn faults(board: &Board) -> usize {
+fn faults(board: &Board) -> Vec<String> {
     let kinds = [
         Kind::Clearance,
         Kind::ShortingItems,
@@ -39,7 +39,7 @@ fn faults(board: &Board) -> usize {
     ];
     let mut board = board.clone();
     board.zones.clear();
-    ecad_drc::check(board, true).findings.iter().filter(|f| kinds.contains(&f.kind)).count()
+    ecad_drc::check(board, true).findings.iter().filter(|f| kinds.contains(&f.kind)).map(|f| format!("{:?} {}", f.at, f.message)).collect()
 }
 
 #[derive(Default, Debug)]
@@ -76,7 +76,7 @@ fn pushes_round_corners() {
             let (a, b) = (board.tracks[i].start, board.tracks[i].end);
             ((a.x + b.x) / 100_000, (a.y + b.y) / 100_000)
         });
-        let before = if checks { faults(&board) } else { 0 };
+        let before = if checks { faults(&board) } else { Vec::new() };
         let mut own: Vec<Duration> = Vec::new();
         let mut sums = Sums::default();
         for _ in 0..drags {
@@ -121,13 +121,18 @@ fn pushes_round_corners() {
                 }
             }
             if checks {
-                let mut after = board.clone();
-                after.edit("Drag", |e| changes.apply(e).map(|_| ())).unwrap();
-                let after = faults(&after);
-                if after > before {
+                let mut changed = board.clone();
+                changed.edit("Drag", |e| changes.apply(e).map(|_| ())).unwrap();
+                let after = faults(&changed);
+                if after.len() > before.len() {
                     sums.worse += 1;
+                    if let Some(dir) = std::env::var_os("ROUTE_SAVE") {
+                        let to = Path::new(&dir).join(format!("worse-{}.kicad_pcb", sums.drags));
+                        std::fs::write(&to, changed.doc.write(Default::default())).unwrap();
+                    }
                     if std::env::var_os("ROUTE_SHOW").is_some() {
-                        println!("  {:?} on {} by {far:.2}: {before} faults, then {after}", start.at, track.layer.name());
+                        println!("  {:?} on {} by {far:.2}, net {:?}:", start.at, track.layer.name(), track.net);
+                        after.iter().filter(|f| !before.contains(f)).for_each(|f| println!("    {f}"));
                     }
                 }
             }

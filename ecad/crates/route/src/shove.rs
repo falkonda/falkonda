@@ -320,6 +320,16 @@ impl Shove {
         last.is_locked
     }
 
+    /// Lets everything go back to where it was at the start.
+    pub fn start_over(&mut self, world: &mut World) {
+        while self.stages.len() > 1 && self.stages.last().is_some_and(|s| !s.is_locked) {
+            let Some(stage) = self.stages.pop() else { break };
+            self.forget_histories(world, stage.node);
+            world.kill(stage.node);
+        }
+        self.current = self.stages.last().map_or(self.root, |s| s.node);
+    }
+
     /// Throws away the stages that are not needed to make room for the heads.
     fn spring_back(&mut self, world: &mut World, heads: &[HeadShape]) -> NodeId {
         while self.stages.len() > 1 {
