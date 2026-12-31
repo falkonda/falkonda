@@ -6,6 +6,7 @@
 
 mod chips;
 mod draw;
+pub(crate) mod lay;
 mod offers;
 mod power;
 mod sketch;
@@ -14,6 +15,7 @@ mod usb;
 mod values;
 
 pub use offers::{HINT, Offer, Wish, offer_with, offers, read};
+pub use lay::AREA;
 pub use supply::{Figures, HOTTEST, Supply};
 pub use usb::{UsbC, usb_c};
 

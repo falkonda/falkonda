@@ -26,6 +26,9 @@ fn file_of(path: &Path, page: &Page, shelf: Option<&Shelf>) -> Option<PathBuf> {
 #[derive(Default)]
 pub struct Layouts {
     kept: Vec<Kept>,
+    /// Pages without one, as the way and the name of each of their sheets. If one turns out to be a supply, its
+    /// layout is worked out.
+    without: Vec<(String, String)>,
 }
 
 impl Layouts {
@@ -38,17 +41,23 @@ impl Layouts {
                 pages.entry(s.page).or_default().push((way.to_owned(), s.own_name.clone()));
             }
         }
-        let kept = pages.into_iter().filter_map(|(page, sheets)| {
+        let mut out = Layouts::default();
+        for (page, sheets) in pages {
             let (path, page) = &design.pages[page];
-            let file = file_of(path, page, shelf).filter(|f| f != board)?;
-            let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            Some(Kept { name, board: Board::open(&file).ok()?, sheets })
-        });
-        Layouts { kept: kept.collect() }
+            let found = file_of(path, page, shelf).filter(|f| f != board).and_then(|f| Board::open(&f).ok());
+            match found {
+                Some(board) => {
+                    let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                    out.kept.push(Kept { name, board, sheets });
+                }
+                None => out.without.extend(sheets),
+            }
+        }
+        out
     }
 
     pub fn is_empty(&self) -> bool {
-        self.kept.is_empty()
+        self.kept.is_empty() && self.without.is_empty()
     }
 
     /// How many copper layers a board needs at least so that none of their tracks is left out.
@@ -70,8 +79,20 @@ impl Layouts {
 
     /// Lays out what an update brought to the board, as a part of that change. A sheet whose parts are all new lies
     /// like the same sheet elsewhere on the board if that is finished, and else like the layout that is kept with its
-    /// page.
+    /// page. That of a supply is worked out here if none is kept.
     pub fn lay_out(&self, board: &mut Board, new: &HashSet<NodeId>, wish: Wish) -> Result<Vec<Fresh>, EditError> {
-        lay_new(board, new, &self.kept, wish, "Update from schematic")
+        let mut kept = self.kept.clone();
+        for (way, name) in &self.without {
+            // Only a sheet that is new as a whole gets one.
+            let own = ecad_repeat::on_sheet(board, way);
+            if own.is_empty() || !own.iter().all(|&p| new.contains(&board.footprints[p].node)) {
+                continue;
+            }
+            let Some(parts) = ecad_repeat::only_parts(board, way)? else { continue };
+            if let Some(done) = crate::ready::lay::lay(&parts)? {
+                kept.push(Kept { name: name.clone(), board: done, sheets: vec![(way.clone(), name.clone())] });
+            }
+        }
+        lay_new(board, new, &kept, wish, "Update from schematic")
     }
 }

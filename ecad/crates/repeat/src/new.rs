@@ -4,7 +4,7 @@
 use crate::take::{Layout, MAX_ERROR};
 use crate::wiring::{Circuit, Wiring};
 use crate::{Place, Step, Wish, lay_out};
-use ecad_board::{Board, EditError};
+use ecad_board::{Board, Edit, EditError};
 use ecad_connect::Network;
 use ecad_edit::values::set_point;
 use ecad_roles::Roles;
@@ -64,7 +64,7 @@ fn path(board: &Board, node: NodeId) -> &str {
 }
 
 /// The parts that belong to a sheet, or to one below it.
-fn on_sheet(board: &Board, sheet: &str) -> Vec<usize> {
+pub fn on_sheet(board: &Board, sheet: &str) -> Vec<usize> {
     let is_on = |n: NodeId| path(board, n).strip_prefix(sheet).is_some_and(|rest| rest.starts_with('/'));
     (0..board.footprints.len()).filter(|&i| is_on(board.footprints[i].node)).collect()
 }
@@ -94,12 +94,7 @@ pub fn cut_out(board: &Board, sheet: &str) -> Result<Option<Board>, EditError> {
             })?;
         }
         for &part in &own {
-            let way = path(board, part)[sheet.len()..].to_owned();
-            e.change(part, |doc| {
-                if let Some(n) = doc.find(part, "path").and_then(|n| doc.arg(n, 0)) {
-                    doc.set_str(n, &way);
-                }
-            })?;
+            from_sheet(e, part, &path(board, part)[sheet.len()..])?;
         }
         // What fills an area is worked out anew wherever it goes.
         for &(area, ..) in &layout.areas {
@@ -200,4 +195,25 @@ pub fn lay_new(board: &mut Board, new: &HashSet<NodeId>, kept: &[Kept], wish: Wi
         };
         *board = done.board;
     }
+}
+
+/// The parts of a sheet as a board of their own, without any copper: what a layout for them can be made from.
+/// `None` if there are none.
+pub fn only_parts(board: &Board, sheet: &str) -> Result<Option<Board>, EditError> {
+    let own: Vec<NodeId> = on_sheet(board, sheet).iter().map(|&p| board.footprints[p].node).collect();
+    if own.is_empty() {
+        return Ok(None);
+    }
+    let mut cut = board.clone();
+    cut.edit("Cut out", |e| own.iter().try_for_each(|&part| from_sheet(e, part, &path(board, part)[sheet.len()..])))?;
+    let cannot = |_| EditError::Unsupported(board.doc.root(), "a part of this board cannot be read by itself");
+    Board::parse(cut.excerpt(&own)).map(Some).map_err(cannot)
+}
+
+fn from_sheet(e: &mut Edit, part: NodeId, way: &str) -> Result<(), EditError> {
+    e.change(part, |doc| {
+        if let Some(n) = doc.find(part, "path").and_then(|n| doc.arg(n, 0)) {
+            doc.set_str(n, way);
+        }
+    })
 }
