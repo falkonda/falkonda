@@ -46,6 +46,11 @@ fn keywords(kind: &str) -> &'static str {
         "tvs" => "diode TVS transient suppressor ESD protection",
         "tvs2" => "diode TVS transient suppressor ESD protection both ways bidirectional",
         "diac" => "diode trigger both ways DIAC",
+        "led" => "LED light diode",
+        "ledir" => "LED infrared IR light diode remote control",
+        "rgb" => "LED light diode RGB colour color",
+        "smart" => "LED RGB NeoPixel addressable colour color light diode",
+        "bar" => "LED bar graph display light diode",
         _ => panic!("no kind {kind}"),
     }
 }
@@ -129,7 +134,12 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
                 true => String::new(),
                 false => format!("way={kind} {figures}"),
             },
-            ..Kind::new("D", about(kind, what, case, &figures), keywords(kind), filters)
+            ..Kind::new(
+                if kind == "bar" { "BAR" } else { "D" },
+                about(kind, what, case, &figures),
+                keywords(kind),
+                filters,
+            )
         };
         out.push(sign(name.to_owned(), kind, shape, pins, others));
     }

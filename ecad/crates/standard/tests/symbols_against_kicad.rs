@@ -127,7 +127,7 @@ fn pins_are_where_kicad_has_them() {
             if ["LED_Dual_KAK", "LED_Dual_KKA"].contains(&name.as_str()) {
                 kicads.silent = [true, false];
             }
-            let is_named = library.name == "Diode";
+            let is_named = ["Diode", "LED"].contains(&library.name);
             if ours != kicads && (is_named || MISNAMED.iter().any(|m| name.starts_with(m))) {
                 // All but the names has to be the same.
                 for (theirs, our) in kicads.pins.iter_mut().zip(&ours.pins) {

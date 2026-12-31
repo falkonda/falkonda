@@ -54,6 +54,11 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("jumper.txt")),
         },
         Symbols {
+            name: "LED",
+            description: "Light emitting diodes by their order numbers",
+            symbols: named::read(include_str!("led.txt")),
+        },
+        Symbols {
             name: "Switch",
             description: "Switches and push buttons",
             symbols: switch::all(),
