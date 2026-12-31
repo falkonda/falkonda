@@ -142,6 +142,42 @@ the stiffeners are made of. ODB++ as we write it has one stack of layers for the
 
 As commands: `ecad ipc2581 board.kicad_pcb board.xml` and `ecad odb board.kicad_pcb board.tgz`.
 
+## Solder it by hand
+
+This comes with the version after 0.7.0.
+
+**Interactive BOM** makes one page for the browser that lies open beside the soldering iron. It shows where each part goes,
+which way round, and what is done already.
+
+1. Open the board, click **Make** at the top and then **Interactive BOM**. The file `NAME soldering.html` lies beside your
+   board and opens in your browser. It needs no network, so you can also send it to somebody.
+2. Click a line, such as *14 × 100 nF*. All of its places light up on the board.
+3. Put the parts on and tick them: the first box is for placed, the second for soldered. **Done, next** ticks the line and goes on
+   to the next one.
+
+- **Which way round:** pin 1, or the cathode or plus of a part with two legs, is red and has its sign on it. Where the design
+  doesn't name its pins, the page says that it only goes by what is usual. Look at the part and its data sheet then.
+- **The order** makes it easy: first what needs hot air because pads lie below the part, then fine legs, then low parts, and
+  at the end what goes through the board.
+- **Do not fit** are places that stay empty. They stand at the end of the list, crossed out on the board. If the design has
+  variants, choose yours at the top.
+- **Find** takes a value, a name such as `R12`, or a net. A click on a pad shows everything it is joined to.
+- **Your ticks stay** in this browser. **Save a copy** makes a file with the ticks inside, for another
+  computer. If you make the page again after a change, the ticks stay too. A part that has another value now says
+  **Look again**.
+- **Several boards of the same kind:** the arrows at the top give each its own ticks.
+- On a phone, open the file in a browser. The file preview of an iPhone does not run the page.
+
+| Key | What it does |
+| --- | --- |
+| `↓` `↑` | the next line, the one before |
+| `P` `S` | placed, soldered |
+| `N` | the next part that is open |
+| `F` `R` `0` | front or back, turn the board, see all of it |
+| `/` | find |
+
+As a command: `ecad build board.kicad_pcb`. `--variant NAME` makes the page for one variant only.
+
 ## Copper spread evenly
 
 Where a layer has little copper, two things go wrong. In the bath that makes copper thicker, lonely tracks grow more than

@@ -515,7 +515,7 @@
           pen.strokeStyle = color.pick;
           pen.lineWidth = 2.5 * devicePixelRatio;
           pen.stroke();
-        } else if (parts.length < 200) this.write(pen, part, part.name, color.name);
+        } else if (parts.length < 200 && !(part.printed && look.print)) this.write(pen, part, part.name, color.name);
       }
       const smallest = 11 * devicePixelRatio;
       for (const [part, pad] of signs) {
@@ -710,7 +710,7 @@
         act.append(soldered);
       }
       act.append(button('Done, next', finish));
-      if (one) act.append(button('Closer', () => views[one.side].isShown && views[one.side].closer(parts[0])));
+      if (one) act.append(button('Closer', () => views.forEach((v) => v.isShown && v.closer(parts[0]))));
       out.push(act);
     }
     if (all.length > 1) {

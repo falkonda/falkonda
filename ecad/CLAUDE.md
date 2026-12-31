@@ -63,7 +63,7 @@ How to get a KiCad 11 to compare with: [build-kicad-11](docs/notes/build-kicad-1
 | Remarks and review | [remarks](docs/notes/remarks.md) |
 | Several boards in one product, cables | [products](docs/notes/products.md) |
 | Boards that bend | [rigid-flex](docs/notes/rigid-flex.md) |
-| Factory files, PDF | [schematic-to-factory](docs/notes/schematic-to-factory.md), [panels](docs/notes/panels.md), [probes](docs/notes/probes.md), [copper-balance](docs/notes/copper-balance.md), [back-drilling](docs/notes/back-drilling.md), [fabrication-output](docs/notes/fabrication-output.md) |
+| Factory files, PDF | [schematic-to-factory](docs/notes/schematic-to-factory.md), [panels](docs/notes/panels.md), [probes](docs/notes/probes.md), [copper-balance](docs/notes/copper-balance.md), [back-drilling](docs/notes/back-drilling.md), [fabrication-output](docs/notes/fabrication-output.md), [soldering-page](docs/notes/soldering-page.md) |
 | New versions of the app | [renewing](docs/notes/renewing.md) |
 | Windows | [windows](docs/notes/windows.md) |
 | 3D, the case | [board-3d](docs/notes/board-3d.md), [real-case](docs/notes/real-case.md) |

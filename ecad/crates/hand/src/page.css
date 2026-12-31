@@ -89,7 +89,8 @@ noscript p { padding: 14px; }
   #card h2 { font-size: 17px; }
   #tools { left: 6px; right: 6px; bottom: 6px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
   #tools > * { flex: none; }
-  #tools button { padding: 4px 9px; }
+  #tools { font-size: 13px; gap: 4px; }
+  #tools button { padding: 4px 6px; }
   #find { padding: 7px 10px; }
   .tick, .heads span { width: 48px; }
   .chips { flex-wrap: nowrap; overflow-x: auto; }

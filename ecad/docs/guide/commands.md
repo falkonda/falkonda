@@ -53,6 +53,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad remarks PROJECT` | what people say about the design and what is open; also adds, answers and ticks off |
 | `ecad review PROJECT` | the list to go through before a board is made |
 | `ecad fab BOARD FOLDER` | files for the factory |
+| `ecad build BOARD [OUT.html]` | a page for the browser for soldering by hand: where each part goes, and what is done (after 0.7.0) |
 | `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader |
 | `ecad parts buy SCHEMATIC` | what the parts cost and who has them, and a list to order by |
 | `ecad parts instead SCHEMATIC U1` | other parts that fit in its place, and what is worse about them |

@@ -999,6 +999,7 @@ dependencies = [
  "ecad-formats",
  "ecad-geom",
  "ecad-guide",
+ "ecad-hand",
  "ecad-heat",
  "ecad-helper",
  "ecad-instead",

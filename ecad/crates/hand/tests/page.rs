@@ -126,7 +126,7 @@ fn names_of_the_design_stay_names() {
     assert_eq!(count(&html, "<!--"), 0);
     assert_eq!(count(&html, "'use strict'"), count(&plain, "'use strict'"));
     assert!(html.contains("default-src 'none'; script-src 'sha256-"));
-    assert!(!html.contains("http://") && !html.contains("src="), "nothing comes from elsewhere");
+    assert!(!plain.contains("http://") && !plain.contains("src="), "nothing comes from elsewhere");
     // What is read out of it is what was put in.
     let data = html.split("id=\"plan\">").nth(1).unwrap().split("</script>").next().unwrap();
     let read: serde_json::Value = serde_json::from_str(data).unwrap();
