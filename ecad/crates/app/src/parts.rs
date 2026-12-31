@@ -21,7 +21,7 @@ use crate::theme::{self, Color};
 use crate::trial::Attempt;
 use crate::ui::{Area, Side, id, text};
 use ecad_compute::Compute;
-use ecad_geom::{Pt, pt};
+use ecad_geom::{Pt, Rect, pt};
 use ecad_library::Symbol;
 use ecad_library::passive::Passive;
 use ecad_parts::sheet;
@@ -35,6 +35,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 const ROW: f32 = 42.0;
 /// How far beside the pin that a course shows a part goes, in nanometres.
 const BESIDE: i32 = 10_160_000;
+const GRID: i32 = 2_540_000;
 
 /// What the window lets one choose.
 enum Kind {
@@ -850,11 +851,33 @@ impl App {
     }
 
     /// Puts down the part that hangs on the pointer, and holds the next one.
+    /// Where there is room for the part in hand, away from a pin in the direction that it leads.
+    fn free_beside(&self, pin: Pt, out: Pt) -> Pt {
+        let usual = pin + pt(out.x * BESIDE, out.y * BESIDE);
+        let pages = self.doc.as_ref().and_then(|d| d.pages.as_ref());
+        let held = self.drawing.as_ref().and_then(|d| d.part.as_ref());
+        let (Some(pages), Some(held)) = (pages, held) else { return usual };
+        let pins = held.sample.pins.get(held.unit as usize - 1).map_or(&[][..], |p| p);
+        let half = pins.iter().fold(pt(0, 0), |m, p| pt(m.x.max(p.x.abs()), m.y.max(p.y.abs())));
+        let half = if held.steps.len() % 2 == 1 { pt(half.y, half.x) } else { half };
+        // Its name and value stand beside it.
+        let half = half + pt(2 * GRID, GRID);
+        let room = ecad_helper::room::Room::new(&pages.design, pages.sheet);
+        let places = (0..16).flat_map(|k| (-16..=16).map(move |j| (k, j)));
+        let places = places.filter_map(|(k, j)| {
+            let across = pt(out.y * j * GRID, out.x * j * GRID);
+            let at = usual + pt(out.x * k * GRID, out.y * k * GRID) + across;
+            let shape = ecad_helper::room::Shape { boxes: vec![Rect::of([at - half, at + half])], ..Default::default() };
+            Some((room.cost(&shape)? as i32 + 3 * k + 3 * j.abs(), k, j, at))
+        });
+        places.min_by_key(|p| (p.0, p.1, p.2)).map_or(usual, |p| p.3)
+    }
+
     pub(crate) fn put_part(&mut self, at: Spot) {
         let out = self.way_out(at.at);
         // On the ring of a course lies a pin, and a wire joins the two later.
         let place = match out {
-            Some(out) if self.guide.marks_place_beside(at.at) => at.at + pt(out.x * BESIDE, out.y * BESIDE),
+            Some(out) if self.guide.marks_place_beside(at.at) => self.free_beside(at.at, out),
             _ => at.at,
         };
         let Some(held) = self.drawing.as_mut().and_then(|d| d.part.as_mut()) else { return };

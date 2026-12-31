@@ -317,9 +317,9 @@ fn a_beginner_can_make_a_lamp_blink() {
         "C1.2 C2.1 C3.1 D1.1 J1.2 U1.1",
         "C2.2 J1.1 R1.1 U1.4 U1.8",
         "C3.2 U1.5",
-        "D1.2 R3.1",
+        "D1.2 R3.2",
         "R1.2 R2.1 U1.7",
-        "R3.2 U1.3",
+        "R3.1 U1.3",
     ];
     plays("blinker", &[&parts[..], &timing, &others].concat(), &nets);
 }

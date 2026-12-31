@@ -290,7 +290,8 @@ fn a_motor_driver_and_a_processor_get_their_plugs_by_a_click() {
     let mut p = with_parts(&[("Driver_Motor:DRV8833PW", 127.0)]);
     takes(&mut p, "open-pin", "Draw the plugs");
     let words = p.app.notice.as_ref().map(|n| n.text.clone());
-    assert_eq!(p.parts().len(), 4, "{:?} {words:?}", p.parts());
+    // The chip, three plugs and a ground.
+    assert_eq!(p.parts().len(), 5, "{:?} {words:?}", p.parts());
     for (plug, name) in [("Motor 1", "AOUT1"), ("Motor 2", "BOUT2"), ("Control", "SLEEP")] {
         assert!(p.parts().iter().any(|n| n.ends_with(plug)), "{plug}");
         let pages = p.doc().pages.as_ref().unwrap();

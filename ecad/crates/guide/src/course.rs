@@ -205,13 +205,22 @@ impl<'a> Facts<'a> {
     }
 
     fn joins(&self, net: &Net, a: &str, b: &str) -> bool {
-        match (self.on(net, a), self.on(net, b)) {
+        let ends = (self.on(net, a), self.on(net, b));
+        match ends {
             (Some(a), Some(b)) if a.is_empty() || b.is_empty() => true,
-            // A part is not joined to itself.
+            // A part is not joined to itself, but two pins of it may be.
+            (Some(_), Some(_)) if are_two_pins(a, b) => true,
             (Some(a), Some(b)) => a.iter().any(|x| b.iter().any(|y| x != y)),
             _ => false,
         }
     }
+}
+
+/// Whether a goal speaks of two pins of the same part, such as `Timer:*555*.6` and `Timer:*555*.2`.
+fn are_two_pins(a: &str, b: &str) -> bool {
+    let is_one = |pin: &str| !pin.contains(['*', '|']);
+    let ends = a.rsplit_once('.').zip(b.rsplit_once('.'));
+    ends.is_some_and(|((p, x), (q, y))| p == q && x != y && is_one(x) && is_one(y))
 }
 
 /// Where a wire is missing: from one pin to another on the same sheet.
@@ -409,11 +418,12 @@ impl Course {
                 return ways.min_by_key(|w| w.0).map(|w| w.1);
             }
             let Goal::Joined(a, b) = goal else { return None };
+            let is_one_part = are_two_pins(a, b);
             let (from, to) = (ends(design, nets, a), ends(design, nets, b));
             let pairs = from.iter().flat_map(|a| to.iter().map(move |b| (a, b)));
             let is_joined = |a: &End, b: &End| a.net.is_some() && a.net == b.net;
             let new = pairs.filter(|(a, b)| {
-                let are_two = a.part != b.part && !is_joined(a, b);
+                let are_two = (a.part != b.part || is_one_part && a.at != b.at) && !is_joined(a, b);
                 is_new(a) && is_new(b) && a.sheet == b.sheet && are_two
             });
             let (a, b) = new.min_by_key(|(a, b)| {

@@ -79,7 +79,7 @@ lesson: ground
 Place a capacitor from THRES to GND. The chip lets it fill to two thirds of the supply, then empties it to one third.
 
 ## Join both inputs
-goal: joined Device:C*.* Timer:*555*.2
+goal: joined Timer:*555*.6 Timer:*555*.2
 do: wire
 lesson: net
 TRIG looks for one third, THRES for two thirds. Both watch the same capacitor, so wire them together.
