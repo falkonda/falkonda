@@ -942,6 +942,8 @@ pub(crate) struct Plan {
     pub things: Vec<Thing>,
     /// Pins, by part and place in its symbol, that the drawing connects.
     pub joins: Vec<Vec<(usize, usize)>>,
+    /// Pins that leave their net, and are one of their own afterwards.
+    pub splits: Vec<Vec<(usize, usize)>>,
     /// Parts whose names are put anew.
     pub names: BTreeSet<usize>,
 }
@@ -968,7 +970,7 @@ pub fn add(design: &mut Design, advice: &[Advice]) -> Result<Added, EditError> {
         let mut drawer = Drawer::new(design, &nets);
         left.extend(drawer.draw(&own).into_iter().map(|(i, why)| (all[i], why)));
         runs.append(&mut drawer.runs);
-        plans.push(Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names });
+        plans.push(Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names });
     }
     left.sort();
     plans.retain(|p| p.things.iter().any(|t| matches!(t, Thing::Part { .. })));
@@ -996,11 +998,21 @@ pub(crate) fn carry_out(
         .filter(|(sheet, node)| !is_gone(*sheet, *node))
         .collect();
     let mut before = joined(nets, design, &old);
-    for join in plans.iter().flat_map(|p| &p.joins).filter(|j| j.len() > 1) {
-        let item = |(part, pin): (usize, usize)| {
-            let p = &design.parts[part];
-            (p.sheet, design.symbol(p).node, pin as u32)
+    let item = |(part, pin): (usize, usize)| {
+        let p = &design.parts[part];
+        (p.sheet, design.symbol(p).node, pin as u32)
+    };
+    for split in plans.iter().flat_map(|p| &p.splits) {
+        let mut pins: Vec<_> = split.iter().map(|s| item(*s)).collect();
+        pins.sort();
+        let without = |mut n: Vec<_>| {
+            n.retain(|p| !pins.contains(p));
+            n
         };
+        before = before.into_iter().map(without).filter(|n| !n.is_empty()).collect();
+        before.insert(pins);
+    }
+    for join in plans.iter().flat_map(|p| &p.joins).filter(|j| j.len() > 1) {
         let pins: Vec<_> = join.iter().map(|j| item(*j)).collect();
         let (own, mut rest): (Vec<_>, Vec<_>) =
             before.into_iter().partition(|n| pins.iter().any(|p| n.contains(p)));

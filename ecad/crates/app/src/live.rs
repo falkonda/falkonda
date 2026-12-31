@@ -9,6 +9,7 @@ mod marks;
 mod programs;
 mod run;
 mod scope;
+pub(crate) mod shine;
 mod sound;
 mod turns;
 mod phone;

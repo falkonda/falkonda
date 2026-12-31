@@ -10,6 +10,7 @@ use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_bench::{Edge, Feel, Screen, three};
 use ecad_board::Layer;
+use ecad_geom::Rect;
 
 /// Glass without light.
 const GLASS: Color = Color::of([0.012, 0.013, 0.016, 1.0]);
@@ -305,7 +306,7 @@ impl App {
             }
             let body = self.on_screen(own);
             let room = body.inset(body.w * (1.0 - COVERS) / 2.0, body.h * (1.0 - COVERS) / 2.0);
-            let screen = screen.turned(self.up(doc, *part, body, screen));
+            let screen = screen.turned(self.up(doc, *part, screen));
             let area = fitted(room, screen.width, screen.height);
             self.ui.clipped(design, |ui| draw(ui, area, &screen));
         }
@@ -313,30 +314,44 @@ impl App {
 
     /// Where the upper edge of a display is: small boards have their pins there, and the foil of
     /// bare glass is at the lower one. Pins on all sides say nothing, so the part's own turn does.
-    fn up(&self, doc: &Document, part: u32, body: Area, screen: &Screen) -> Edge {
-        let footprint = &doc.board.footprints[part as usize];
-        let mut sum = [0.0; 2];
-        for pad in 0..footprint.pads.len() as u32 {
-            let Some(item) = doc.pad_item(part, pad) else { continue };
-            let r = self.on_screen(doc.bounds_of(&[Target::Item(item)]));
-            sum[0] += r.x + r.w / 2.0 - body.x - body.w / 2.0;
-            sum[1] += r.y + r.h / 2.0 - body.y - body.h / 2.0;
-        }
-        let count = footprint.pads.len().max(1) as f32;
-        let [x, y] = [sum[0] / count / body.w.max(1.0), sum[1] / count / body.h.max(1.0)];
-        // Holes are those of a small board with its pins; bare glass is soldered flat.
-        let is_glass = footprint.pads.iter().all(|p| p.drill.is_none());
-        let way = if is_glass { -1.0 } else { 1.0 };
-        if x.abs().max(y.abs()) < 0.15 {
-            let is_wide = (body.w >= body.h) == (screen.width >= screen.height);
-            return if is_wide { Edge::Top } else { Edge::Right };
-        }
-        match (x.abs() > y.abs(), x * way > 0.0, y * way > 0.0) {
-            (true, true, _) => Edge::Right,
-            (true, false, _) => Edge::Left,
-            (false, _, true) => Edge::Bottom,
-            (false, _, false) => Edge::Top,
-        }
+    fn up(&self, doc: &Document, part: u32, screen: &Screen) -> Edge {
+        edge_up(doc, part, screen, |r| self.on_screen(r))
+    }
+}
+
+/// The same for whoever looks straight at the side of the board that the part is on.
+pub(super) fn up_of(doc: &Document, part: u32, is_back: bool, screen: &Screen) -> Edge {
+    let mm = |v: i32| v as f32 * 1e-6;
+    edge_up(doc, part, screen, |r| {
+        let x = if is_back { -r.max.x } else { r.min.x };
+        Area::new(mm(x), mm(r.min.y), mm(r.max.x - r.min.x), mm(r.max.y - r.min.y))
+    })
+}
+
+fn edge_up(doc: &Document, part: u32, screen: &Screen, seen: impl Fn(Rect) -> Area) -> Edge {
+    let body = seen(doc.body(part));
+    let footprint = &doc.board.footprints[part as usize];
+    let mut sum = [0.0; 2];
+    for pad in 0..footprint.pads.len() as u32 {
+        let Some(item) = doc.pad_item(part, pad) else { continue };
+        let r = seen(doc.bounds_of(&[Target::Item(item)]));
+        sum[0] += r.x + r.w / 2.0 - body.x - body.w / 2.0;
+        sum[1] += r.y + r.h / 2.0 - body.y - body.h / 2.0;
+    }
+    let count = footprint.pads.len().max(1) as f32;
+    let [x, y] = [sum[0] / count / body.w.max(1.0), sum[1] / count / body.h.max(1.0)];
+    // Holes are those of a small board with its pins; bare glass is soldered flat.
+    let is_glass = footprint.pads.iter().all(|p| p.drill.is_none());
+    let way = if is_glass { -1.0 } else { 1.0 };
+    if x.abs().max(y.abs()) < 0.15 {
+        let is_wide = (body.w >= body.h) == (screen.width >= screen.height);
+        return if is_wide { Edge::Top } else { Edge::Right };
+    }
+    match (x.abs() > y.abs(), x * way > 0.0, y * way > 0.0) {
+        (true, true, _) => Edge::Right,
+        (true, false, _) => Edge::Left,
+        (false, _, true) => Edge::Bottom,
+        (false, _, false) => Edge::Top,
     }
 }
 

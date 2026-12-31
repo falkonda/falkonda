@@ -44,11 +44,11 @@ struct Asked {
 }
 
 /// The pages that changed, what to say, and what to show.
-struct Outcome {
-    pages: Vec<usize>,
-    words: String,
+pub(crate) struct Outcome {
+    pub pages: Vec<usize>,
+    pub words: String,
     /// References of new parts.
-    parts: Vec<String>,
+    pub parts: Vec<String>,
 }
 
 type Done = Result<(Design, Outcome), EditError>;
@@ -489,7 +489,7 @@ impl App {
         });
     }
 
-    fn draw_with(
+    pub(crate) fn draw_with(
         &mut self,
         draw: impl FnOnce(&mut Design) -> Result<Outcome, EditError> + Send + 'static,
     ) {

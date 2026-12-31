@@ -153,7 +153,7 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
     let Some((body, grid)) = near.or(ports.first().map(|p| (Rect::of([p.0.at]), p.0.at))) else {
         // Ground alone brings no power in.
         if is_grounded || !runs.is_empty() {
-            let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+            let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names };
             let title = if runs.is_empty() { "Connect to ground" } else { "Connect the power" };
             carry_out(design, title, &nets, &[plan])?;
         }
@@ -177,7 +177,7 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
     if !drawer.draw_plug(sheet, "Power", tips, Some(ground), near, grid) {
         return Ok(Fed { left: Some("there is no room on the page"), ..Fed::default() });
     }
-    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names };
     let parts = carry_out(design, "Add a connector for the power", &nets, &[plan])?;
     Ok(Fed { part: parts.into_iter().next(), is_grounded, left: None, runs, notes, sheet })
 }
