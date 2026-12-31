@@ -121,6 +121,8 @@ const KINDS: &[(&str, &str)] = &[
     ("clamps", "0011 0011 rrrr ssss iiii 0000"),
     ("min", "0100 0011 rrrr ssss tttt 0000"),
     ("max", "0101 0011 rrrr ssss tttt 0000"),
+    ("saltu", "0110 0010 rrrr ssss tttt 0000"),
+    ("salt", "0111 0010 rrrr ssss tttt 0000"),
     ("minu", "0110 0011 rrrr ssss tttt 0000"),
     ("maxu", "0111 0011 rrrr ssss tttt 0000"),
     ("moveqz", "1000 0011 rrrr ssss tttt 0000"),

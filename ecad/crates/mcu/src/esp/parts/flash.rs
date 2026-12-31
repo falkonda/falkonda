@@ -225,7 +225,8 @@ impl Parts {
             0x37C => {
                 let row = &mut space.table[(self.flash.row & 0xFF) as usize];
                 // Above the place are only the marks for a valid row and an encrypted one.
-                let value = value as u16 & (VALID | VALID - 1);
+                let place = value as u16 & 0x1FF;
+                let value = if value >> 9 & 1 != 0 { VALID | place } else { place };
                 space.other_table |= *row != value;
                 *row = value;
             }

@@ -134,7 +134,7 @@ impl Parts {
 
     /// How much of its parts has a clock.
     fn awake_parts(&self) -> f64 {
-        if self.model() == Model::C3 {
+        if self.model().is_like_c3() {
             // Bits of the chip itself, without those of its memories and of what always runs.
             const ALL: [(u32, u32); 2] = [(0x600C_0010, 0x3088_ABF4), (0x600C_0014, 0x47E)];
             let on: u32 = ALL.iter().map(|(at, bits)| (self.own(*at) & bits).count_ones()).sum();
@@ -149,7 +149,7 @@ impl Parts {
     pub fn need(&self) -> Need {
         let f = match self.model() {
             Model::C6 => &C6,
-            Model::C3 => &C3,
+            Model::C3 | Model::S3 => &C3,
             Model::H2 => &H2,
         };
         match self.rest.sleep {
@@ -162,7 +162,7 @@ impl Parts {
         let hz = HZ as f64 / f64::from(self.step);
         let parts = f.parts * self.awake_parts();
         let is_on = match self.model() {
-            Model::C3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
             // Its radio doesn't run here.
             Model::H2 => false,
             Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,

@@ -43,7 +43,7 @@ const LEVELS: [u8; 32] = [
 const ALARMS: [u32; 3] = [6, 15, 16];
 /// Those that stay until the program clears them: from a program, from an edge, and the one that nothing holds back.
 const STAYS: u32 = 0x2000_0080 | EDGES;
-pub const EDGES: u32 = 0x5040_4400;
+const EDGES: u32 = 0x5040_4400;
 
 /// Cycles more, if it doesn't go on with the next instruction.
 const JUMP: u32 = 2;
@@ -76,14 +76,13 @@ pub struct Code {
 
 impl Default for Code {
     fn default() -> Code {
-        let slots = vec![NONE; SLOTS].into();
-        Code { slots, ops: Vec::new(), before: Vec::new(), ends: BTreeSet::new(), is_stale: false }
+        Code { slots: Box::default(), is_stale: true, ops: Vec::new(), before: Vec::new(), ends: BTreeSet::new() }
     }
 }
 
 impl Clone for Code {
     fn clone(&self) -> Code {
-        Code { slots: Box::default(), is_stale: true, ops: Vec::new(), before: Vec::new(), ends: BTreeSet::new() }
+        Code::default()
     }
 }
 
@@ -207,6 +206,8 @@ pub struct Cpu {
     thread: u32,
     who: u32,
     others: Vec<(u16, u32)>,
+    /// The lines from the parts as it saw them last.
+    outside: u32,
     pub sleeps: bool,
 }
 
@@ -247,6 +248,7 @@ impl Cpu {
             thread: 0,
             who: if is_second { 0xABAB } else { 0xCDCD },
             others: Vec::new(),
+            outside: 0,
             sleeps: false,
         };
         cpu.see_alarms();
@@ -284,7 +286,7 @@ impl Cpu {
     }
 
     /// Raises what its clocks have to say by now.
-    pub fn ring(&mut self) {
+    fn ring(&mut self) {
         for (k, line) in ALARMS.iter().enumerate() {
             if self.rings[k] <= self.now {
                 self.raised |= 1 << line;
@@ -313,9 +315,31 @@ impl Cpu {
         is_there.then_some(best)
     }
 
-    /// An edge came on these lines.
-    pub fn edge(&mut self, lines: u32) {
-        self.raised |= lines & EDGES;
+    /// Looks at the lines from the parts and at its own clocks.
+    #[inline]
+    pub fn see(&mut self, outside: u32) {
+        self.raised |= outside & !self.outside & EDGES;
+        self.outside = outside;
+        if self.next <= self.now {
+            self.ring();
+        }
+    }
+
+    pub fn state(&self) -> String {
+        let all: Vec<String> = (0..16).map(|k| format!("{:08x}", self.register(k))).collect();
+        format!(
+            "pc {:08x} cause {} value {:08x} back {:08x} state {:x} window {} raised {:x} heard {:x}{}\n{}",
+            self.pc,
+            self.cause,
+            self.value,
+            self.back[1],
+            self.state,
+            self.window,
+            self.raised,
+            self.heard,
+            if self.sleeps { " waits" } else { "" },
+            all.chunks(8).map(|r| r.join(" ")).collect::<Vec<_>>().join("\n")
+        )
     }
 
     /// Goes to where interrupts of a level are handled.
@@ -392,7 +416,7 @@ impl Cpu {
         Some(self.table.wrapping_add((n - 1) * 0x80 + 0x40))
     }
 
-    fn read(&mut self, number: u8, now: u64, parts: &Parts) -> u32 {
+    fn read(&mut self, number: u8, now: u64) -> u32 {
         use special::*;
         match number {
             LOOP_BEGIN..=LOOP_COUNT => self.loops[usize::from(number)],
@@ -408,7 +432,7 @@ impl Cpu {
             DOUBLE => self.double,
             STATES..200 => self.states[usize::from(number - STATES) + 2],
             ENABLED => self.parts,
-            RAISED => self.raised | parts.outside(self.who == 0xABAB),
+            RAISED => self.raised | self.outside & !EDGES,
             HEARD => self.heard,
             STATE => self.state,
             TABLE => self.table,
@@ -626,6 +650,8 @@ impl Cpu {
                 Kind::Max => x!(d) = (x!(a) as i32).max(x!(b) as i32) as u32,
                 Kind::Minu => x!(d) = x!(a).min(x!(b)),
                 Kind::Maxu => x!(d) = x!(a).max(x!(b)),
+                Kind::IsBelow => x!(d) = u32::from(x!(a) < x!(b)),
+                Kind::IsLess => x!(d) = u32::from((x!(a) as i32) < x!(b) as i32),
                 Kind::IfZero => {
                     if x!(b) == 0 {
                         x!(d) = x!(a);
@@ -737,7 +763,7 @@ impl Cpu {
                         self.factors[usize::from(d & 3)] = value;
                     }
                 }
-                Kind::Read => x!(d) = self.read(v as u8, at(k), parts),
+                Kind::Read => x!(d) = self.read(v as u8, at(k)),
                 Kind::Write | Kind::WriteNow => {
                     self.write(v as u8, x!(a), at(k));
                     if v as u8 == special::LOOP_END {
@@ -745,7 +771,7 @@ impl Cpu {
                     }
                 }
                 Kind::Swap | Kind::SwapNow => {
-                    let old = self.read(v as u8, at(k), parts);
+                    let old = self.read(v as u8, at(k));
                     self.write(v as u8, x!(a), at(k));
                     x!(d) = old;
                     if v as u8 == special::LOOP_END {

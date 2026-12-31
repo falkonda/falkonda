@@ -4,6 +4,7 @@
 use super::super::model::Model;
 use super::super::space::{Space, VALID};
 use super::front::{Bits, Front, OWN, Row, Wiring, row};
+use super::s3;
 use super::{HZ, Parts, base, reset, source};
 
 const SERIAL: [u32; 2] = [0x6000_0000, 0x6001_0000];
@@ -28,7 +29,7 @@ const CACHE: u32 = 0x600C_4000;
 const TABLE: u32 = 0x600C_5000;
 
 /// Each place of 2 KB, and where the ESP32-C6 has the same.
-const PIECES: [(u32, u32); 48] = [
+pub(super) const PIECES: [(u32, u32); 48] = [
     (SERIAL[0], base::UART),
     (SERIAL[1], base::UART + 0x1000),
     (0x6000_2000, base::FLASH),
@@ -170,7 +171,7 @@ const CONF: &[Bits] = &[
 const IN_INTS: &[Bits] = &[(0, 3, 0), (5, 1, 3), (7, 1, 4), (9, 2, 5)];
 const OUT_INTS: &[Bits] = &[(3, 2, 0), (6, 1, 2), (8, 1, 3), (11, 2, 4)];
 const LIGHT_INTS: &[Bits] = &[(0, 10, 0), (10, 6, 12)];
-const WHOLE: &[Bits] = &[(0, 32, 0)];
+pub(super) const WHOLE: &[Bits] = &[(0, 32, 0)];
 
 /// What can wake it, and the same in the ESP32-C6.
 const WAKERS: [(u32, u32); 6] =
@@ -239,9 +240,45 @@ fn air() -> Vec<Row> {
     rows
 }
 
+/// The rows that the ESP32-S3 has too.
+pub(super) fn shared() -> Vec<Row> {
+    let mut rows = air();
+    for t in 0..4 {
+        let bits = &[(0, 4, 0), (4, 18, 5), (22, 4, 23)];
+        rows.push(row(LIGHT + 0xA0 + t * 8, base::LIGHT + 0xA0 + t * 8, bits));
+    }
+    rows.push(row(LIGHT + 0xD0, base::LIGHT + 0xD0, &[]));
+    rows.push(row(BUS + 0x08, base::BUS + 0x08, &[(0, 23, 0), (25, 1, 23), (26, 1, 25)]));
+    for k in 0..4 {
+        rows.push(row(SYSTEM + 0x28 + k * 4, base::PRIORITY + 0x90 + k * 4, &[(0, 1, 0)]));
+    }
+    // What stays on. Its sleep, its clock and its watchdog tell with one interrupt.
+    for (at, sleep, guard, clock) in
+        [(0x40, 0x164, 0x2C, 0x30), (0x44, 0x15C, 0x24, 0x28), (0x48, 0x160, 0x28, 0x2C), (0x4C, 0x168, 0x30, 0x34)]
+    {
+        rows.push(row(LOW + at, base::POWER + sleep, &[(0, 1, 31), (1, 1, 30)]));
+        rows.push(row(LOW + at, base::LOW_GUARD + guard, &[(3, 1, 31)]));
+        rows.push(row(LOW + at, base::LOW_TIMER + clock, &[(10, 1, 31)]));
+    }
+    rows.extend([
+        row(LOW + 0x04, base::LOW_TIMER, WHOLE),
+        row(LOW + 0x08, base::LOW_TIMER + 0x04, &[(0, 16, 0), (16, 1, 31)]),
+        row(LOW + 0x10, base::LOW_TIMER + 0x14, WHOLE),
+        row(LOW + 0x14, base::LOW_TIMER + 0x18, WHOLE),
+        row(LOW + 0xDC, base::LOW_TIMER + 0x1C, WHOLE),
+        row(LOW + 0xE0, base::LOW_TIMER + 0x20, WHOLE),
+        row(LOW + 0x88, base::ALWAYS + 0x24, &[(31, 1, 0)]),
+        row(LOW + 0x70, base::LOW_CLOCKS, &[(30, 2, 0)]),
+    ]);
+    for k in 0..7 {
+        rows.push(row(LOW + 0x90 + k * 4, base::LOW_GUARD + k * 4, WHOLE));
+    }
+    rows
+}
+
 impl Front {
     pub fn c3() -> Front {
-        let mut rows = Vec::new();
+        let mut rows = shared();
         for (k, at) in SERIAL.into_iter().enumerate() {
             let to = base::UART + k as u32 * 0x1000;
             rows.extend([
@@ -262,15 +299,9 @@ impl Front {
                 rows.push(row(at + k, to + 0x8C, &[]));
             }
         }
-        for t in 0..4 {
-            let bits = &[(0, 4, 0), (4, 18, 5), (22, 4, 23)];
-            rows.push(row(LIGHT + 0xA0 + t * 8, base::LIGHT + 0xA0 + t * 8, bits));
-        }
         for k in (0xC0..0xD0).step_by(4) {
             rows.push(row(LIGHT + k, base::LIGHT + k, LIGHT_INTS));
         }
-        rows.push(row(LIGHT + 0xD0, base::LIGHT + 0xD0, &[]));
-        rows.push(row(BUS + 0x08, base::BUS + 0x08, &[(0, 23, 0), (25, 1, 23), (26, 1, 25)]));
         for way in 0..3 {
             for k in (0..0x10).step_by(4) {
                 let at = CARRIER + way * 0x10 + k;
@@ -281,38 +312,15 @@ impl Front {
         for k in [0x40, 0x44, 0x48] {
             rows.push(row(CARRIER + k, base::CARRIER + 0x64, &[]));
         }
-        for k in 0..4 {
-            rows.push(row(SYSTEM + 0x28 + k * 4, base::PRIORITY + 0x90 + k * 4, &[(0, 1, 0)]));
-        }
-        rows.extend(air());
-        // What stays on. Its sleep, its clock and its watchdog tell with one interrupt.
-        for (at, sleep, guard, clock) in
-            [(0x40, 0x164, 0x2C, 0x30), (0x44, 0x15C, 0x24, 0x28), (0x48, 0x160, 0x28, 0x2C), (0x4C, 0x168, 0x30, 0x34)]
-        {
-            rows.push(row(LOW + at, base::POWER + sleep, &[(0, 1, 31), (1, 1, 30)]));
-            rows.push(row(LOW + at, base::LOW_GUARD + guard, &[(3, 1, 31)]));
-            rows.push(row(LOW + at, base::LOW_TIMER + clock, &[(10, 1, 31)]));
-        }
-        rows.extend([
-            row(LOW + 0x04, base::LOW_TIMER, WHOLE),
-            row(LOW + 0x08, base::LOW_TIMER + 0x04, &[(0, 16, 0), (16, 1, 31)]),
-            row(LOW + 0x10, base::LOW_TIMER + 0x14, WHOLE),
-            row(LOW + 0x14, base::LOW_TIMER + 0x18, WHOLE),
-            row(LOW + 0xDC, base::LOW_TIMER + 0x1C, WHOLE),
-            row(LOW + 0xE0, base::LOW_TIMER + 0x20, WHOLE),
-            row(LOW + 0x88, base::ALWAYS + 0x24, &[(31, 1, 0)]),
-            row(LOW + 0x70, base::LOW_CLOCKS, &[(30, 2, 0)]),
-        ]);
-        for k in 0..7 {
-            rows.push(row(LOW + 0x90 + k * 4, base::LOW_GUARD + k * 4, WHOLE));
-        }
         let wiring = Wiring {
             fast: &[(2, 64), (4, 66), (5, 67), (6, 63), (7, 65), (10, 68)],
+            fast_by: 2,
             held: &[9, 20, 21],
             serial: (21, 20),
             plain: 0xF_FF0F,
+            count: 31,
         };
-        Front::new(Model::C3, wiring, &PIECES, rows, &SIGNALS)
+        Front::new(Model::C3, wiring, &PIECES, rows, &SIGNALS, &SIGNALS)
     }
 }
 
@@ -322,11 +330,21 @@ impl Parts {
         let conf = self.own(SYSTEM + 0x58);
         let by = (conf & 0x3FF) + 1;
         match conf >> 10 & 3 {
+            1 if self.own(SYSTEM + 0x08) & 3 == 2 => (HZ / 240_000_000) as u32,
             1 if self.own(SYSTEM + 0x08) & 3 == 1 => (HZ / 160_000_000) as u32,
             1 => (HZ / 80_000_000) as u32,
             2 => (HZ as f64 / super::FAST) as u32 * by,
             _ => self.quartz() as u32 * by,
         }
+    }
+
+    /// Where the pulses choose their clock.
+    fn c3_pulses_clock(&self) -> u32 {
+        if self.model() == Model::S3 { 0xC0 } else { 0x68 }
+    }
+
+    fn c3_volts_clock(&self) -> u32 {
+        if self.model() == Model::S3 { 0x70 } else { 0x54 }
     }
 
     /// Each part chooses its clock with a register of its own. The ESP32-C6 has them all in one place.
@@ -337,6 +355,7 @@ impl Parts {
         let choice = |c: u32| if c == 1 { bus } else { c };
         let is_quartz = |has: bool| u32::from(!has && is_fast) << 20;
         let own = |at: u32| self.own(at);
+        let pulses = self.c3_pulses_clock();
         let mut all = Vec::with_capacity(16);
         for (k, at) in SERIAL.into_iter().enumerate() {
             let conf = own(at + 0x78);
@@ -345,7 +364,7 @@ impl Parts {
         let conf = own(WIRES + 0x54);
         let by = (conf & 0xFF) << 12 | conf >> 8 & 63 | (conf >> 14 & 63) << 6;
         all.push((0x24, by | (conf >> 20 & 1) << 20 | 1 << 22));
-        let conf = own(PULSES + 0x68);
+        let conf = own(PULSES + pulses);
         let by = (conf >> 4 & 0xFF) << 12 | conf >> 12 & 63 | (conf >> 18 & 63) << 6;
         all.push((0x30, by | choice(conf >> 24 & 3) << 20 | 1 << 22));
         all.push((0x38, choice(own(LIGHT + 0xD0) & 3) << 20 | 1 << 22));
@@ -357,10 +376,13 @@ impl Parts {
         let conf = own(SOUND + 0x34);
         all.push((0x70, (conf & 0xFF) << 12 | (conf >> 27 & 3) << 20 | 1 << 22));
         all.push((0x74, own(SOUND + 0x3C)));
-        let conf = own(VOLTS + 0x54);
+        let conf = own(VOLTS + self.c3_volts_clock());
         let by = (conf & 0xFF) << 12 | conf >> 8 & 63 | (conf >> 14 & 63) << 6;
         all.push((0x84, by | is_quartz(conf >> 21 & 3 != 2) | 1 << 22));
         all.push((0xC4, is_quartz(own(BUS + 0xE8) >> 2 & 1 == 0) | 1 << 22));
+        if self.model() == Model::S3 {
+            all.extend(self.s3_clocks(bus, is_fast));
+        }
         for (k, value) in all {
             if self.get(base::CLOCKS + k) != value {
                 self.write_clocks(k, value, now);
@@ -372,7 +394,7 @@ impl Parts {
     pub(super) fn read_c3(&mut self, at: u32, now: u64, space: &mut Space) -> Option<u32> {
         let k = at & 0xFFF;
         Some(match at & 0xFFFF_F000 {
-            PINS if (0x154..0x354).contains(&k) || (0x554..0x5D0).contains(&k) => self.own(at),
+            PINS if (0x154..0x618).contains(&k) => self.own(at),
             LOW if k < 0x800 => match k {
                 // Both processors of the older chips have a place here.
                 0x38 => self.why | self.why << 6 | 3 << 12,
@@ -478,7 +500,7 @@ impl Parts {
                 self.set_own(at, if k == 0 { value & !(0xF << 28) } else { value });
                 return true;
             }
-            LIGHT if k < 0x78 && k % 0x14 == 0x0C => {
+            LIGHT if k < 0xA0 && k % 0x14 == 0x0C => {
                 // One step of a change, which stands in the register itself.
                 self.set_own(at, value);
                 let o = k / 0x14;
@@ -503,13 +525,14 @@ impl Parts {
         }
         let chooses_clock = SERIAL.contains(&at.wrapping_sub(0x78))
             || at == WIRES + 0x54
-            || at == PULSES + 0x68
+            || at == PULSES + self.c3_pulses_clock()
             || at == LIGHT + 0xD0
             || TIMERS.contains(&at)
             || TIMERS.contains(&at.wrapping_sub(0x48))
             || (SOUND + 0x30..=SOUND + 0x3C).contains(&at)
             || at == BUS + 0xE8
-            || at == VOLTS + 0x54;
+            || at == VOLTS + self.c3_volts_clock()
+            || self.model() == Model::S3 && s3::chooses_clock(at);
         if chooses_clock {
             self.set_own(at, value);
             self.c3_clocks(now);
@@ -525,20 +548,27 @@ impl Parts {
     fn write_c3_pins(&mut self, at: u32, k: u32, value: u32, now: u64) -> bool {
         let Some(front) = self.front else { return false };
         match k {
-            0x154..=0x350 => {
+            0x154..=0x550 => {
                 self.set_own(at, value);
                 let signal = u32::from(front.signals[((k - 0x154) / 4) as usize]);
-                let from = match value & 31 {
-                    0x1E => 0x38,
-                    0x1F => 0x3C,
+                // The ESP32-S3 has a bit more for the number of the pin.
+                let bits = if front.model == Model::S3 { 6 } else { 5 };
+                let from = match value & ((1 << bits) - 1) {
+                    0x1E if bits == 5 => 0x38,
+                    0x1F if bits == 5 => 0x3C,
                     p => p,
                 };
-                self.write_pins(0x154 + signal * 4, from | (value >> 5 & 3) << 6, now);
+                self.write_pins(0x154 + signal * 4, from | (value >> bits & 3) << 6, now);
             }
-            0x554..=0x5CC => {
+            0x554..=0x614 => {
                 self.set_own(at, value);
-                let signal = value & 0xFF;
-                let signal = front.signals.get(signal as usize).map_or(signal, |s| u32::from(*s));
+                // With one bit more its number for the program itself is 256.
+                let (value, signal) = if front.model == Model::S3 {
+                    (value >> 1, value & 0x1FF)
+                } else {
+                    (value, value & 0xFF)
+                };
+                let signal = front.outs.get(signal as usize).map_or(128, |s| u32::from(*s));
                 self.write_pins(k, value & !0xFF | signal, now);
             }
             _ => return false,
@@ -567,7 +597,8 @@ impl Parts {
                     (11, 0x34, LIGHT),
                     (28, 0x80, VOLTS),
                 ];
-                for (bit, part, from) in all {
+                let more = if self.model() == Model::S3 { &s3::RENEWS[..] } else { &[] };
+                for (bit, part, from) in all.into_iter().chain(more.iter().copied()) {
                     if value & !old & 1 << bit != 0 {
                         self.forget_own(from, 0x400);
                         self.renew(part, now);

@@ -33,7 +33,7 @@ struct Slot {
 const NONE: Slot = Slot { pc: !0, after: 0, first: 0, count: 0 };
 
 /// Pieces of the program, taken apart. A copy of a processor begins without them.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Code {
     slots: Box<[Slot]>,
     ops: Vec<Op>,
@@ -47,15 +47,9 @@ fn is_let_go(pc: u32, to: u32) -> bool {
     to == 0 && pc < 0x4005_0000
 }
 
-impl Default for Code {
-    fn default() -> Code {
-        Code { slots: vec![NONE; SLOTS].into(), ops: Vec::new(), before: Vec::new() }
-    }
-}
-
 impl Clone for Code {
     fn clone(&self) -> Code {
-        Code { slots: Box::default(), ops: Vec::new(), before: Vec::new() }
+        Code::default()
     }
 }
 
@@ -189,6 +183,19 @@ impl Cpu {
     fn counted(&self, now: u64) -> u32 {
         let (had, since) = self.count;
         had.wrapping_add(((now - since) / u64::from(self.step)) as u32)
+    }
+
+    pub fn state(&self) -> String {
+        let x: Vec<String> = self.x.iter().map(|x| format!("{x:08x}")).collect();
+        format!(
+            "pc {:08x} cause {:x} value {:08x} back {:08x} status {:x}\n{}",
+            self.pc,
+            self.cause,
+            self.value,
+            self.back,
+            self.status,
+            x.chunks(8).map(|r| r.join(" ")).collect::<Vec<_>>().join("\n")
+        )
     }
 
     /// Runs at another speed from now on.

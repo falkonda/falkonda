@@ -90,7 +90,7 @@ impl Parts {
 
     /// Everything that would wake it now, whether it may or not.
     fn wakers(&self) -> u32 {
-        let levels = self.levels();
+        let levels = self.levels() as u32;
         let first = self.get(base::ALWAYS + 0x40);
         let (chosen, wanted) = (first >> 15 & 0xFF, first >> 23 & 0xFF);
         let mut out = 0;
@@ -134,7 +134,7 @@ impl Parts {
         }
         if why & by::FIRST_PINS != 0 {
             let at = base::ALWAYS + 0x40;
-            let (conf, levels) = (self.get(at), self.levels());
+            let (conf, levels) = (self.get(at), self.levels() as u32);
             let right = conf >> 15 & !(levels ^ conf >> 23) & 0xFF;
             self.set(at, conf & !0xFF | right);
         }
