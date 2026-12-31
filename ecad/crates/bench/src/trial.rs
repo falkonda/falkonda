@@ -1325,7 +1325,7 @@ impl Trials {
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let bench = Bench::new(&board, &roles, &intent, know);
-        let body = Body::new(&board).ok_or("this board has no outline yet")?;
+        let body = bench.warm_body().ok_or("this board has no outline yet")?;
         let runs = bench.run_all(&body)?;
         bench.trials(&runs, &body, &bench.first(&runs)?, ask, goes_on)
     }
