@@ -72,8 +72,8 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
         .collect();
     let all: Vec<At> = chips.iter().filter_map(|(part, n)| drawer.pin_of(*part, n)).collect();
     let is_ground = |at: &At| {
-        let net = at.net.or(at.group);
-        net.is_some_and(|n| drawer.view.kinds.get(n) == Some(&NetKind::Ground))
+        // The current of a motor goes on to ground at pins that have other names.
+        [at.net, at.group].into_iter().flatten().any(|n| drawer.view.kinds.get(n) == Some(&NetKind::Ground))
     };
     let mut takers: Vec<At> = Vec::new();
     let mut ground: Option<At> = None;

@@ -702,18 +702,21 @@ impl Drawer<'_> {
                 done.push(p);
                 continue;
             }
-            if is_ahead(6 * STEP) {
-                continue;
-            }
-            let side = p.tip + steps(p.out, 2);
-            let end = side + steps(way, 1);
-            let shape = Shape {
-                boxes: vec![tip_box(tip, end, way)],
-                lines: vec![[p.tip, side], [side, end]],
-                anchors: vec![p.tip],
-            };
+            // With another pin right below, further out, past the names that such a pin may get.
+            let fars: &[i32] = if is_ahead(6 * STEP) { &[10, 12, 14, 16] } else { &[2] };
             let sheet = self.design.parts[p.part].sheet;
-            let Some(room) = self.rooms.get_mut(&sheet).filter(|r| r.cost(&shape).is_some()) else { continue };
+            let Some(room) = self.rooms.get_mut(&sheet) else { continue };
+            let place = fars.iter().find_map(|far| {
+                let side = p.tip + steps(p.out, *far);
+                let end = side + steps(way, 1);
+                let shape = Shape {
+                    boxes: vec![tip_box(tip, end, way)],
+                    lines: vec![[p.tip, side], [side, end]],
+                    anchors: vec![p.tip],
+                };
+                room.cost(&shape).map(|_| (side, end, shape))
+            });
+            let Some((side, end, shape)) = place else { continue };
             room.take(&shape);
             self.things.push(Thing::Wire(vec![p.tip, side, end]));
             self.things.push(Thing::Tip { tip: tip.clone(), at: end, out: way, ground: way == DOWN });

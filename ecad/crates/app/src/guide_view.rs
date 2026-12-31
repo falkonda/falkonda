@@ -20,6 +20,8 @@ const STEP: f32 = 19.0;
 const PAD: f32 = 10.0;
 /// The first button is at least this wide.
 const FIRST: f32 = 170.0;
+/// So much higher than the padding asks for do buttons below the text stand, and lower those beside it: then all are at one height.
+const HIGHER: f32 = 6.0;
 /// Text narrower than this is hard to read, so the buttons go below it.
 const LEAST: f32 = 280.0;
 
@@ -131,7 +133,7 @@ impl Prompt {
     fn height(&self) -> f32 {
         let lines = 1 + self.says.len() + self.part.is_some() as usize;
         let text = lines as f32 * STEP + 2.0 * PAD;
-        if self.below { text + theme::BUTTON + 6.0 } else { text.max(theme::BUTTON + 2.0 * PAD) }
+        if self.below { text + theme::BUTTON + 6.0 + HIGHER } else { text.max(theme::BUTTON + 2.0 * PAD) }
     }
 }
 
@@ -607,11 +609,12 @@ impl App {
         rest.cut_right(6.0);
         // From the right, so that the button one presses again and again stays under the hand.
         let mut row = if all.below {
+            rest.cut_bottom(HIGHER);
             rest.cut_bottom(theme::BUTTON)
         } else {
+            // As high above the foot as below the text, so that a second click meets the next one too.
             let own = rest.cut_right(all.wide);
-            // Always as high above the foot as beside one line of text.
-            Area { y: own.bottom() - STEP - theme::BUTTON / 2.0, h: theme::BUTTON, ..own }
+            Area { y: own.bottom() - HIGHER - theme::BUTTON, h: theme::BUTTON, ..own }
         };
         let mut line = rest.cut_top(STEP);
         let style = text(theme::BODY, theme::TEXT).semibold();
