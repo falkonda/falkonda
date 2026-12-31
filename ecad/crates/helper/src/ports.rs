@@ -174,7 +174,7 @@ pub fn join_supplies(design: &mut Design, sheet: usize) -> Result<Vec<Runs>, Edi
         }
         if !drawer.things.is_empty() {
             runs.append(&mut drawer.runs);
-            let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+            let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names, splits: Vec::new() };
             carry_out(design, "Connect the supplies", &nets, &[plan])?;
         }
         Ok(runs)
@@ -262,7 +262,7 @@ fn name_ports(design: &mut Design, sheet: usize) -> Result<Vec<Runs>, EditError>
         return Ok(Vec::new());
     }
     let runs = std::mem::take(&mut drawer.runs);
-    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names, splits: Vec::new() };
     carry_out(design, "Connect the supplies", &nets, &[plan])?;
     Ok(runs)
 }

@@ -140,7 +140,7 @@ fn lay(mut drawer: Drawer, part: usize, rows: Vec<Row>) -> (Plugs, Option<Plan>)
     if out.names.is_empty() {
         return (out, None);
     }
-    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names, splits: Vec::new() };
     (out, Some(plan))
 }
 
