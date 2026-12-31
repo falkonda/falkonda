@@ -28,6 +28,8 @@ pub struct Newer {
     pub is_symbol: bool,
     /// The parts of the design, such as `R5`.
     pub places: Vec<String>,
+    /// How many parts. More than there are names if some have none yet.
+    pub count: usize,
     pub news: News,
     /// Who changed it last in the library, and when.
     pub who: String,
@@ -71,6 +73,10 @@ impl<'t> Shelf<'t> {
         let (library, name) = id.split_once(':')?;
         let rows = if is_symbol { &libraries.symbols } else { &libraries.footprints };
         let row = rows.iter().find(|l| l.name == library && l.scope == Scope::Team)?;
+        // The project can have copies from another library of this name. Then those count.
+        if row.kept().is_some_and(|k| k.origin != row.origin) {
+            return None;
+        }
         let team = teams.iter().find(|t| row.path.as_ref().is_some_and(|p| p.starts_with(t.folder())))?;
         let part = part::join(is_symbol, library, &ecad_schematic::unescape(name));
         let now = team.known.parts.get(&part)?.now()?.clone();
@@ -111,6 +117,7 @@ impl<'t> Shelf<'t> {
             id: id.to_owned(),
             is_symbol: part::split(&self.part).is_some_and(|p| p.is_symbol),
             places: vec![place],
+            count: 1,
             news,
             who: self.now.who.clone(),
             when: self.now.when,
@@ -127,7 +134,10 @@ type Key = (String, Option<String>);
 /// Puts those together that are the same part in the same old form.
 fn gather(all: &mut BTreeMap<Key, Newer>, key: Key, place: String, new: impl FnOnce(String) -> Newer) {
     match all.get_mut(&key) {
-        Some(known) => known.places.push(place),
+        Some(known) => {
+            known.places.push(place);
+            known.count += 1;
+        }
         None => drop(all.insert(key, new(place))),
     }
 }

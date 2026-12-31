@@ -199,7 +199,8 @@ impl Team {
         }
         let there = other.list().map_err(away(place))?;
         let new = own.take_from(&other, &self.known.files, &there).map_err(away(place))?;
-        let is_first = self.known.files.is_empty();
+        // All of it is new to somebody who joins, so there is nothing to tell.
+        let is_first = self.synced.is_none();
         let mut ids: HashSet<String> = new.iter().map(|n| n.0.clone()).collect();
         new.into_iter().for_each(|(id, page)| self.known.take(id, page));
         let found = self.take_in(THERE, place, &mut report.notes)?;

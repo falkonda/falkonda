@@ -260,6 +260,12 @@ impl Team {
         }
     }
 
+    /// The same among those that were taken out.
+    pub fn find_gone(&self, name: &str) -> Option<String> {
+        let is_it = |p: &&String| part::id(p) == name || part::split(p).is_some_and(|s| s.name == name) || *p == name;
+        self.known.parts.keys().find(is_it).cloned()
+    }
+
     /// All that was done to a part, the newest first.
     pub fn history(&self, part: &str) -> Vec<Change> {
         let Some(line) = self.known.parts.get(part) else { return Vec::new() };
