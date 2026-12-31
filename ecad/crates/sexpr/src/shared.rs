@@ -12,13 +12,13 @@ const BITS: usize = 11;
 /// The source, which never changes, followed by what was added since.
 #[derive(Clone, Debug)]
 pub(crate) struct Text {
-    source: Arc<str>,
+    source: Arc<String>,
     added: String,
 }
 
 impl Text {
     pub fn new(source: String) -> Text {
-        Text { source: source.into(), added: String::new() }
+        Text { source: Arc::new(source), added: String::new() }
     }
 
     pub fn len(&self) -> usize {
@@ -39,32 +39,45 @@ impl Text {
     }
 }
 
-/// All parts but the last one are full.
+/// The nodes as they were read, which stay as they are, and the parts that were changed or added since. So
+/// reading a file copies nothing, and a copy of the document is a list of pointers.
 #[derive(Clone, Debug)]
-pub(crate) struct Nodes(Vec<Arc<Vec<Node>>>);
+pub(crate) struct Nodes {
+    read: Arc<Vec<Node>>,
+    /// All but the last one are full. `None` is as it was read.
+    parts: Vec<Option<Arc<Vec<Node>>>>,
+    len: usize,
+}
 
 impl Nodes {
     pub fn new(all: Vec<Node>) -> Nodes {
-        Nodes(all.chunks(PART).map(|c| Arc::new(c.to_vec())).collect())
+        Nodes { len: all.len(), parts: vec![None; all.len().div_ceil(PART)], read: Arc::new(all) }
     }
 
     pub fn len(&self) -> usize {
-        self.0.last().map_or(0, |last| (self.0.len() - 1) * PART + last.len())
+        self.len
+    }
+
+    fn part_mut(&mut self, i: usize) -> &mut Vec<Node> {
+        let from = i * PART;
+        let read = || Arc::new(self.read[from..self.read.len().min(from + PART)].to_vec());
+        Arc::make_mut(self.parts[i].get_or_insert_with(read))
     }
 
     pub fn push(&mut self, node: Node) {
-        match self.0.last_mut().filter(|last| last.len() < PART) {
-            Some(last) => Arc::make_mut(last).push(node),
-            None => {
-                let mut last = Vec::with_capacity(PART);
-                last.push(node);
-                self.0.push(Arc::new(last));
-            }
+        if self.len.is_multiple_of(PART) {
+            self.parts.push(Some(Arc::new(Vec::with_capacity(PART))));
         }
+        self.part_mut(self.len >> BITS).push(node);
+        self.len += 1;
     }
 
+    #[inline]
     pub fn get(&self, i: usize) -> Option<&Node> {
-        self.0.get(i >> BITS)?.get(i & (PART - 1))
+        match self.parts.get(i >> BITS)? {
+            None => self.read.get(i),
+            Some(part) => part.get(i & (PART - 1)),
+        }
     }
 }
 
@@ -73,13 +86,16 @@ impl Index<usize> for Nodes {
 
     #[inline]
     fn index(&self, i: usize) -> &Node {
-        &self.0[i >> BITS][i & (PART - 1)]
+        match &self.parts[i >> BITS] {
+            None => &self.read[i],
+            Some(part) => &part[i & (PART - 1)],
+        }
     }
 }
 
 impl IndexMut<usize> for Nodes {
     fn index_mut(&mut self, i: usize) -> &mut Node {
-        &mut Arc::make_mut(&mut self.0[i >> BITS])[i & (PART - 1)]
+        &mut self.part_mut(i >> BITS)[i & (PART - 1)]
     }
 }
 
@@ -90,7 +106,7 @@ mod tests {
     #[test]
     fn copies_do_not_see_each_others_changes() {
         let list = |n: usize| format!("(a {})", (0..n).map(|i| format!("(b {i} \"c d\")")).collect::<Vec<_>>().join(" "));
-        for n in [0, 1, 511, 512, 513, 3000] {
+        for n in [0, 1, 409, 410, 511, 512, 513, 3000] {
             let mut doc = Doc::parse(list(n)).unwrap();
             let before = doc.write(Default::default());
             let kept = doc.clone();
