@@ -1,4 +1,7 @@
-//! A supply comes to the board with its layout: everything is joined, and the loop that is switched is short.
+//! A su.map(|q| {
+                let to = |other| between(f, other, &|p| p.net == q.net);
+                to(body).min(diode.map_or(f64::MAX, to))
+            })ply comes to the board with its layout: everything is joined, and the loop that is switched is short.
 
 use ecad_blocks::Layouts;
 use ecad_blocks::ready::{AREA, Supply, add, offer_with};
@@ -48,13 +51,15 @@ fn supplies_are_laid_as_their_makers_want() {
         assert_eq!(open(&board), 0, "{chip}");
         assert!(board.zones.iter().all(|z| z.name == AREA) && board.zones.len() >= 3, "{chip}");
         let body = board.footprints.iter().find(|f| f.value() == chip).unwrap();
-        // The capacitor in the loop is the closest one at both ends together.
-        let is_chip = |f: &&Footprint| f.value() != chip;
+        // The capacitor in the loop is the closest one at both ends together. With a diode the loop closes there.
+        let diode = board.footprints.iter().find(|f| f.reference().starts_with('D'));
         let shares = |f: &Footprint| {
-            let ends: Vec<f64> = f.pads.iter().map(|q| between(f, body, &|p| p.net == q.net)).collect();
+            let to = |other: &Footprint, q: &Pad| between(f, other, &|p| p.net == q.net);
+            let ends: Vec<f64> = f.pads.iter().map(|q| to(body, q).min(diode.map_or(f64::MAX, |d| to(d, q)))).collect();
             ends.iter().copied().fold(0.0, f64::max)
         };
-        let capacitors = board.footprints.iter().filter(is_chip).filter(|f| f.reference().starts_with('C'));
+        let is_grounded = |f: &&Footprint| f.pads.iter().any(|p| board.nets[p.net.0 as usize] == "GND");
+        let capacitors = board.footprints.iter().filter(|f| f.reference().starts_with('C')).filter(is_grounded);
         let nearest = capacitors.map(shares).fold(f64::MAX, f64::min);
         println!("{chip}: both ends of the closest capacitor within {nearest:.1} mm of the chip's pins");
         assert!(nearest < 4.0, "{chip}: {nearest}");

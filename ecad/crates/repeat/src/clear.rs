@@ -3,7 +3,7 @@
 use crate::lay::{Motion, Nets};
 use crate::take::{self, Layout, is_copper_area};
 use crate::wiring::{Circuit, Wiring};
-use ecad_board::{Board, Layer, NetId, Track, Via};
+use ecad_board::{Board, Layer, LayerSet, NetId, Track, Via};
 use ecad_connect::{Groups, Network};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{Segment, ring_contains};
@@ -269,8 +269,14 @@ pub fn loose_ends(board: &Board, own: &HashSet<NodeId>) -> Vec<NodeId> {
     let items = &network.contacts.items;
     let is_own = |c: &ecad_connect::Conductor| c.item.node().is_some_and(|n| own.contains(&n));
     let ends = (0..items.len() as u32).filter(|&i| is_own(&items[i as usize])).collect();
-    // Others stay in any case, and what lies in an area of its net leads there.
-    let is_kept = |c: &&ecad_connect::Conductor| !is_own(c) || matches!(c.item, Item::Track(_)) && !planes.of(c.item).is_empty();
+    // Others stay in any case, and what lies in an area of its net leads there. A via joins areas of two layers.
+    let layers = |i: Item| planes.of(i).into_iter().fold(LayerSet::EMPTY, |all, z| all | board.zones[z].layers);
+    let leads = |i: Item| match i {
+        Item::Track(_) => !planes.of(i).is_empty(),
+        Item::Via(v) => (layers(i) & v.layers()).len() > 1,
+        _ => false,
+    };
+    let is_kept = |c: &&ecad_connect::Conductor| !is_own(c) || leads(c.item);
     let keep = items.iter().filter(is_kept).filter_map(|c| c.item.node()).collect();
     loose(&network, &planes, &HashSet::new(), ends, &keep)
 }

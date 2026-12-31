@@ -22,6 +22,8 @@ pub struct Kept {
     pub board: Board,
     /// Where the page is used, each as the way that parts on it have on the board, `/uuid/uuid`, and its name.
     pub sheets: Vec<(String, String)>,
+    /// Nobody made it: it was worked out for these parts just now.
+    pub is_worked_out: bool,
 }
 
 /// A new circuit that was laid out.
@@ -32,6 +34,8 @@ pub struct Fresh {
     pub like: String,
     /// That one is not on this board, but was kept with the page.
     pub is_kept: bool,
+    /// Or it was worked out for these parts.
+    pub is_worked_out: bool,
     pub place: Place,
     pub parts: Vec<NodeId>,
     /// Its tracks, vias, areas and what is printed between its parts.
@@ -43,7 +47,11 @@ pub struct Fresh {
 impl Fresh {
     /// What to tell about it, such as "channel3 lies like channel2, in line with it".
     pub fn text(&self) -> String {
-        let like = if self.is_kept { "the layout kept with it" } else { &self.like };
+        let like = match self.is_kept {
+            true if self.is_worked_out => "as its chip needs it".to_owned(),
+            true => "like the layout kept with it".to_owned(),
+            false => format!("like {}", self.like),
+        };
         let place = match self.place {
             Place::InLine => "in line with it",
             Place::Beside => "beside the board",
@@ -53,7 +61,7 @@ impl Fresh {
             [] => String::new(),
             all => format!("; without the tracks of {}, which are wired in another way or have something in the way", all.join(", ")),
         };
-        format!("{} is laid out like {like}, {place}{open}", self.name)
+        format!("{} is laid out {like}, {place}{open}", self.name)
     }
 }
 
@@ -170,15 +178,15 @@ pub fn lay_new(board: &mut Board, new: &HashSet<NodeId>, kept: &[Kept], wish: Wi
             let Some((source, copies)) = next(&wiring, &left, new, kept, &tried) else { return Ok(out) };
             let to: Vec<&Circuit> = copies.iter().collect();
             tried.extend(copies.iter().map(|c| c.all().collect::<Vec<_>>()));
-            let (name, is_kept, done) = match &source {
-                Source::There(c) => (c.name.clone(), false, lay_out(&wiring, c, &wiring, &to, wish, Step::Along(label))?),
+            let (name, is_kept, is_worked_out, done) = match &source {
+                Source::There(c) => (c.name.clone(), false, false, lay_out(&wiring, c, &wiring, &to, wish, Step::Along(label))?),
                 Source::Kept(k) => {
                     let there = Roles::of(&kept[*k].board);
                     let from = Wiring::new(&kept[*k].board, &there);
                     let all = Circuit { name: kept[*k].name.clone(), parts: (0..from.board.footprints.len()).map(Some).collect(), is_sheet: true };
                     // Parts without a symbol, such as holes, belong to the board and not to the circuit.
                     let parts = all.parts.iter().enumerate().map(|(i, p)| p.filter(|_| !from.paths[i].is_empty())).collect();
-                    (all.name.clone(), true, lay_out(&from, &Circuit { parts, ..all }, &wiring, &to, wish, Step::Along(label))?)
+                    (all.name.clone(), true, kept[*k].is_worked_out, lay_out(&from, &Circuit { parts, ..all }, &wiring, &to, wish, Step::Along(label))?)
                 }
             };
             for (copy, laid) in copies.iter().zip(&done.copies) {
@@ -189,7 +197,7 @@ pub fn lay_new(board: &mut Board, new: &HashSet<NodeId>, kept: &[Kept], wish: Wi
                 let others = laid.nodes.iter().copied().filter(|n| !is_part.contains(n)).collect();
                 let mut open: Vec<String> = laid.other_wiring.iter().chain(&laid.blocked).cloned().collect();
                 open.sort_unstable();
-                out.push(Fresh { name: copy.name.clone(), like: name.clone(), is_kept, place: spot.place, parts, others, open });
+                out.push(Fresh { name: copy.name.clone(), like: name.clone(), is_kept, is_worked_out, place: spot.place, parts, others, open });
             }
             done
         };

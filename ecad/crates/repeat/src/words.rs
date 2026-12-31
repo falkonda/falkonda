@@ -18,17 +18,21 @@ pub fn is_or_are(n: usize) -> &'static str {
 
 /// What an update laid out by itself, in one sentence for each finished circuit. Empty if there was nothing.
 pub fn told(fresh: &[Fresh]) -> String {
-    let mut groups: Vec<((&str, bool), Vec<&Fresh>)> = Vec::new();
+    let mut groups: Vec<((&str, bool, bool), Vec<&Fresh>)> = Vec::new();
     for f in fresh {
-        let key = (f.like.as_str(), f.is_kept);
+        let key = (f.like.as_str(), f.is_kept, f.is_worked_out);
         match groups.iter_mut().find(|g| g.0 == key) {
             Some(g) => g.1.push(f),
             None => groups.push((key, vec![f])),
         }
     }
-    let one = |((like, is_kept), all): &((&str, bool), Vec<&Fresh>)| {
+    let one = |((like, is_kept, is_worked_out), all): &((&str, bool, bool), Vec<&Fresh>)| {
         let names: Vec<String> = all.iter().map(|f| f.name.clone()).collect();
-        let like = if *is_kept { "as it was kept with the block".to_owned() } else { format!("like {like}") };
+        let like = match is_kept {
+            true if *is_worked_out => "as its chip needs it".to_owned(),
+            true => "as it was kept with the block".to_owned(),
+            false => format!("like {like}"),
+        };
         let beside = all.iter().filter(|f| f.place == Place::Beside).count();
         let place = match beside {
             0 => "",
@@ -50,6 +54,7 @@ mod tests {
             name: name.into(),
             like: like.into(),
             is_kept,
+            is_worked_out: false,
             place,
             parts: Vec::new(),
             others: Vec::new(),

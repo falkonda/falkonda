@@ -48,7 +48,7 @@ impl Layouts {
             match found {
                 Some(board) => {
                     let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-                    out.kept.push(Kept { name, board, sheets });
+                    out.kept.push(Kept { name, board, sheets, is_worked_out: false });
                 }
                 None => out.without.extend(sheets),
             }
@@ -90,7 +90,7 @@ impl Layouts {
             }
             let Some(parts) = ecad_repeat::only_parts(board, way)? else { continue };
             if let Some(done) = crate::ready::lay::lay(&parts)? {
-                kept.push(Kept { name: name.clone(), board: done, sheets: vec![(way.clone(), name.clone())] });
+                kept.push(Kept { name: name.clone(), board: done, sheets: vec![(way.clone(), name.clone())], is_worked_out: true });
             }
         }
         lay_new(board, new, &kept, wish, "Update from schematic")
