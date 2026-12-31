@@ -122,7 +122,7 @@ const CEMENT: [Cement; 9] = [
 ];
 
 /// The same, by JEDEC DO-204 (AG, AH, AL, AC). DO-41 also by MCC.
-const DIODES: [Axial; 8] = [
+const DIODES: [Axial; 10] = [
     ("DO-34_SOD68", [3.04, 1.9, 0.55, 0.75], &["7.62", "10.16", "12.70"], &["2.54", "5.08"]),
     (
         "DO-35_SOD27",
@@ -136,6 +136,10 @@ const DIODES: [Axial; 8] = [
     ("DO-201", [9.5, 5.3, 1.07, 1.3], &["12.70", "15.24"], &["3.81", "5.08"]),
     ("DO-201AD", [9.5, 5.3, 1.32, 1.6], &["12.70", "15.24"], &["3.81", "5.08"]),
     ("P600_R-6", [9.1, 9.1, 1.32, 1.6], &["12.70", "20.00"], &["7.62"]),
+    // The 5KP series of Vishay (88308) is in the case P600. KiCad has them 10.16 mm apart too, too near for its length.
+    ("5KP", [9.1, 9.1, 1.32, 1.5], &["12.70"], &["7.62"]),
+    // 1N5400 of Bytes. KiCad's holes of 1.2 mm are smaller than the thickest wire.
+    ("DO-27", [9.5, 5.6, 1.3, 1.5], &["12.70", "15.24"], &["5.08"]),
     // 1N4001S to 1N4007S of Hongjiacheng.
     ("A-405", [5.2, 2.7, 0.64, 0.9], &["7.62", "10.16", "12.70"], &["2.54", "5.08"]),
 ];

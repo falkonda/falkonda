@@ -119,6 +119,12 @@
   - `Connector_JAE` LY20 upright (21) in `ly20.rs`. The angled ones are missing: no text says where their plastic begins.
   - More with leads at two sides: light couplers of Toshiba, Broadcom and Vishay, VSO-40 of NXP and others in `coupler.rs`, which take the pads the maker tells; TCMD4000 and TSOP-II with 32, 40 and 44 leads in `so.rs`. KiCad has four pads of `TSOP-II-32` 0.01 mm beside their place. Left out: SOP-32 of 11.3 mm, HTSSOP-28 with an opening of 2.4 mm, SOIC-16W 5.3, as KiCad's pads differ too much and no second sheet decides.
   - In `wire.rs`: lying electrolytic cans of Vishay 53D (25), polystyrene capacitors (18, their wire by one sheet only), cement resistors (sizes by Vitrohm, wires by Yageo).
+  - Fuse clips (17, `Fuse`): the names tell the holes, sheets of Littelfuse 111 and Eaton 1A5601 confirm them. Missing: Keystone 3512 and 3512P, whose holes are slots.
+  - `OptoDevice` light resistors (10; missing: the lying one of 5.2x5.2, cans of laser diodes), `Connector_Pin` (13, complete), Cree XP-G and XQ in `LED_SMD`.
+  - `Diode_SMD` with a pad for heat (10, `DIODES` in `little.rs`): PowerDI-5, SMP, MicroSMP, SMPA, SOD-882, DSN0603, TO-277A, TO-269AA. KiCad's TO-269AA reaches 0.12 mm further than the largest that Vishay gives; ours goes by Vishay.
+  - Bridge rectifiers in `rows.rs`: KBL, KBU, round ones (W005G), square ones with wires or lugs in the corners (GeneSiC, MCC), DIP-4 by Vishay and MCC. Missing: GBU with 5.0 mm, whose lead does not fit into KiCad's hole.
+  - Power transistors: TO-263 with 5 leads, TO-252-2 and TO-263-2 with the tab as pin 1 (`power.rs`), TO-220 with 4 leads, and lying ones with leads in two rows (`tab.rs`). Missing: TO-220-5 and TO-262-5 with straight leads, where too little copper would be left between the holes.
+  - DO-27 and 5KP in `wire.rs`, SOT-416, SC-59 and SOD-323F in `little.rs`. KiCad's hole of 1.2 mm for DO-27 is smaller than its thickest wire (1.3 mm), ours is 1.5 mm. Read without numbers that tell the pins: WAGO 236, 804 and 734 (how far the pins are from each other and from the edge), Molex KK 396, TO-3P, Caddock MP9xx.
 - The value of a footprint is its own name, also where another chip's drawing is used: the test `rules` holds every footprint to that. Before, some SO chips showed the name of a relative.
 - Trap: the text of a maker's drawing often comes without its letters (Vishay). Take tables with letters (MCC, Alpha & Omega) and use the others to confirm them.
 - Trap: the second column of a socket is at the left of pin 1, that of a header at the right.

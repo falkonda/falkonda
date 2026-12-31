@@ -1,5 +1,5 @@
 //! Parts whose wires stand in a row or in a square: bridge rectifiers, shunts, resistors in a row. All by the
-//! sheets of Vishay.
+//! sheets of Vishay, some bridges by those of GeneSiC and MCC.
 
 use crate::draw::{Page, ROOM, mm};
 use std::fmt::Write;
@@ -21,16 +21,34 @@ struct Part {
 }
 
 /// Name, width of the body, depth with room on both sides, as the wires are not in its middle, how far apart the wires are, the thickest wire, hole. GBL005 (88609):
-/// wires of 1.02 x 0.56 mm. G3SBA20 (88606): 1.27 x 0.66 mm. 2KBP (88532): 0.86 mm.
-const BRIDGES: [(&str, f64, f64, f64, f64, f64); 3] = [
+/// wires of 1.02 x 0.56 mm. KBL005 (88655) and KBU8 (88658): 1.3 mm. G3SBA20 (88606): 1.27 x 0.66 mm. 2KBP (88532): 0.86 mm.
+const BRIDGES: [(&str, f64, f64, f64, f64, f64); 5] = [
+    ("KBL", 19.0, 9.1, 5.08, 1.3, 1.6),
     ("GBL", 20.9, 5.1, 5.08, 1.17, 1.6),
     ("GBU", 22.3, 4.6, 5.08, 1.44, 1.6),
+    ("KBU", 23.2, 10.4, 5.08, 1.3, 1.6),
     ("KBPM", 15.2, 5.1, 3.85, 0.86, 1.2),
 ];
 
 /// Name, side of the body, how far apart the wires are, the thickest wire, hole (95250).
 const SQUARES: [(&str, f64, f64, f64, f64); 2] =
     [("KBPC1", 16.7, 10.5, 0.9, 1.1), ("KBPC6", 15.75, 10.4, 1.1, 1.3)];
+
+/// Where the wires are in the corners: what the name says, side of the body, how far apart the wires are, how far
+/// the first is from the corner of their square, the thickest wire, hole. GeneSiC BR-6 and MCC PB-6, GeneSiC BR-10,
+/// GeneSiC KBPC-W and MCC GBPC: there the first wire stands nearer to the second.
+const CORNERS: [([&str; 2], f64, f64, f64, f64, f64); 6] = [
+    (["15.1x15.1x6.3mm_P10.9mm", "PB10"], 15.1, 10.9, 0.0, 1.1, 1.3),
+    (["15.2x15.2x6.3mm_P10.9mm", "KBPC6"], 15.2, 10.9, 0.0, 1.1, 1.3),
+    (["15.7x15.7x6.3mm_P10.8mm", "BR-6, PB-6"], 15.7, 10.8, 0.0, 1.1, 1.3),
+    (["19.0x19.0x6.8mm_P12.7mm", "BR-10"], 19.0, 12.7, 0.0, 1.3, 1.5),
+    (["28.6x28.6x7.3mm_P18.0mm_P11.6mm", "KBPC-W"], 28.6, 18.0, 6.4, 1.07, 1.4),
+    (["GeneSiC_KBPC_W", "KBPC-W"], 28.55, 18.1, 6.7, 1.07, 1.3),
+];
+
+/// Round ones, by the diameter in the name and how far apart the wires are. Diodes and Vishay W005G (88769): 8.84 to
+/// 9.86 mm, wires of 0.71 to 0.81 mm that stand 4.6 to 5.6 mm apart.
+const ROUND: [(&str, f64, f64); 3] = [("8.9", 8.9, 5.08), ("9.0", 9.0, 5.0), ("9.8", 9.8, 5.08)];
 
 /// Vishay CPSL (30217): length and depth of the body, how far apart the inner wires are, the outer ones,
 /// and the power. The wires are 0.914 mm thick.
@@ -72,7 +90,80 @@ pub(crate) fn diodes() -> Vec<(String, String)> {
         let pads = vec![[0.0, 0.0], [0.0, pitch], [pitch, pitch], [pitch, 0.0]];
         out.push(part(name, about, [pitch / 2.0; 2], [side; 2], pads, wire, hole));
     }
-    out.iter().map(Part::file).collect()
+    for ([name, kind], side, pitch, inward, wire, hole) in CORNERS {
+        let about =
+            format!("Bridge rectifier, {kind}, wires in the corners, {pitch} mm apart, plus is 1");
+        let near = pitch - inward;
+        let mut pads = vec![[0.0, 0.0], [0.0, near], [pitch, near], [pitch, -inward]];
+        let middle = [pitch / 2.0, near - pitch / 2.0];
+        if name.starts_with("GeneSiC") {
+            // The two for alternating current the other way round.
+            pads.swap(1, 3);
+        }
+        let mut one = part("", about, middle, [side; 2], pads, wire, hole);
+        one.name = format!("Diode_Bridge_{name}");
+        out.push(one);
+    }
+    // Leads bent down at both sides. Vishay B2M (88898): up to 0.71 x 0.41 mm. MCC DB-1 (DS-353): up to 0.56 mm wide.
+    for (kind, width, pitch, size, wire, hole) in [
+        ("Vishay MBM", 5.08, 2.54, [3.9, 4.69], 0.82, 1.0),
+        ("DB-1", 7.62, 5.08, [6.35, 8.32], 0.65, 0.8),
+    ] {
+        let about = format!(
+            "Bridge rectifier, {kind}, rows {width} mm apart, leads {pitch} mm apart, plus is 1"
+        );
+        let pads = vec![[0.0, 0.0], [0.0, pitch], [width, pitch], [width, 0.0]];
+        let mut one = part("", about, [width / 2.0, pitch / 2.0], size, pads, wire, hole);
+        one.name = format!("Diode_Bridge_DIP-4_W{width:.2}mm_P{pitch:.2}mm");
+        out.push(one);
+    }
+    out.iter().map(Part::file).chain(ROUND.map(round)).collect()
+}
+
+fn round((size, wide, pitch): (&str, f64, f64)) -> (String, String) {
+    let name = format!("Diode_Bridge_Round_D{size}mm");
+    let about = format!(
+        "Bridge rectifier, round, {size} mm wide, wires in a square of {pitch} mm, plus is 1"
+    );
+    let (middle, radius) = (pitch / 2.0, wide / 2.0);
+    let (from, to) = (middle - radius, middle + radius);
+    let mut page =
+        Page::part(&name, &about, "diode bridge rectifier WOB", middle, [from - ROOM, to + ROOM]);
+    let (a, b) = (from - ROOM, to + ROOM);
+    page.shape(&[(a, a), (b, a), (b, b), (a, b)], 0.05, "F.CrtYd");
+    let mut text = String::new();
+    for (radius, width, layer) in [(radius, 0.1, "F.Fab"), (radius + 0.11, 0.12, "F.SilkS")] {
+        let _ = write!(
+            text,
+            "(fp_circle (center {0} {0}) (end {1} {0}) (stroke (width {width}) (type solid)) (fill no) \
+             (layer \"{layer}\"))",
+            mm(middle),
+            mm(middle + radius)
+        );
+    }
+    // A corner outside of the circle, at the first pad.
+    let corner = middle - 0.87 * radius;
+    page.line((corner, corner), (corner + 0.8, corner), 0.12, "F.SilkS");
+    page.line((corner, corner), (corner, corner + 0.8), 0.12, "F.SilkS");
+    for (i, [x, y]) in [[0.0, 0.0], [0.0, pitch], [pitch, pitch], [pitch, 0.0]].iter().enumerate() {
+        let (shape, corners) =
+            if i == 0 { ("roundrect", " (roundrect_rratio 0.15)") } else { ("circle", "") };
+        let _ = write!(
+            text,
+            "(pad \"{}\" thru_hole {shape} (at {} {}) (size 2 2) (drill 1) \
+             (layers \"*.Cu\" \"*.Mask\") (remove_unused_layers no){corners})",
+            i + 1,
+            mm(*x),
+            mm(*y)
+        );
+    }
+    let _ = write!(
+        text,
+        "(model \"${{KICAD10_3DMODEL_DIR}}/Diode_THT.3dshapes/{name}.step\" \
+         (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+    );
+    page.add(&text);
+    (name, page.write())
 }
 
 pub(crate) fn resistors() -> Vec<(String, String)> {
@@ -118,7 +209,8 @@ pub(crate) fn resistors() -> Vec<(String, String)> {
 impl Part {
     fn file(&self) -> (String, String) {
         assert!(self.hole - self.wire > 0.149, "{}: the wire does not fit", self.name);
-        let pad = 2.0 * self.hole;
+        // Less where leads stand near to each other.
+        let pad = if self.name.contains("DIP") { self.hole + 0.6 } else { 2.0 * self.hole };
         let ring = pad / 2.0;
         let ([a, b], [x, y]) = (self.middle, self.size.map(|s| s / 2.0));
         let (left, right, up, down) = (a - x, a + x, b - y, b + y);

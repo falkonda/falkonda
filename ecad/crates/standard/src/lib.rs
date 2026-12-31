@@ -342,7 +342,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Diode_SMD",
             description: "Diodes that lie on the board",
-            footprints: [diode::all(), chip::diodes()].concat(),
+            footprints: [diode::all(), chip::diodes(), little::diodes()].concat(),
         },
         Library {
             name: "Diode_THT",
