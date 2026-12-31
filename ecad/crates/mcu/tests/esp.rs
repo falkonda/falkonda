@@ -6,8 +6,6 @@ use ecad_mcu::{Chip, Core, Pin, Source, Stop, read};
 mod sensor;
 use sensor::Sensor;
 
-const SDA: usize = 3;
-const SCL: usize = 4;
 const MARK: usize = 5;
 const BUTTON: usize = 9;
 
@@ -36,6 +34,8 @@ struct Table {
     kind: Kind,
     core: Core,
     sensor: Option<Sensor>,
+    /// Where it is: its data and its clock.
+    wires: [usize; 2],
     seen: Vec<(f64, usize, Pin)>,
     pins: Vec<Pin>,
     volts: f64,
@@ -48,8 +48,8 @@ impl Table {
     fn ready(kind: Kind) -> Table {
         let core = Chip::of(kind.name).unwrap().start(&read(kind.program).unwrap(), None).unwrap();
         let (seen, sent) = (Vec::new(), Vec::new());
-        let mut t = Table { kind, core, sensor: None, seen, pins: vec![Pin::Free; 31], volts: 0.0, sent };
-        for pin in [t.kind.hears, BUTTON, SDA, SCL] {
+        let mut t = Table { kind, core, sensor: None, wires: [3, 4], seen, pins: vec![Pin::Free; 31], volts: 0.0, sent };
+        for pin in [t.kind.hears, BUTTON, 3, 4, 12, 22] {
             t.core.set_level(pin, true);
         }
         t.core.watch((1 << 31) - 1);
@@ -89,15 +89,16 @@ impl Table {
     }
 
     fn see_wire(&mut self) {
+        let [sda, scl] = self.wires;
         let mut pulls = self.sensor.as_ref().is_some_and(|s| s.pulls);
         for _ in 0..2 {
-            let [clock, line] = [SCL, SDA].map(|p| self.core.pin(p) != Pin::Low);
+            let [clock, line] = [scl, sda].map(|p| self.core.pin(p) != Pin::Low);
             let line = line && !pulls;
             if let Some(sensor) = &mut self.sensor {
                 pulls = sensor.see(clock, line);
             }
-            self.core.set_level(SCL, clock);
-            self.core.set_level(SDA, line && !pulls);
+            self.core.set_level(scl, clock);
+            self.core.set_level(sda, line && !pulls);
         }
     }
 
@@ -137,6 +138,12 @@ fn works(kind: Kind) {
     }
     t.sensor = Some(Sensor::new());
     assert_eq!(t.ask("i"), "true [30, 30] true");
+    if t.kind.name == H2.name {
+        // It has a second bus of that kind.
+        t.wires = [12, 22];
+        t.sensor = Some(Sensor::new());
+        assert_eq!(t.ask("j"), "true [30, 30] true");
+    }
     assert_eq!(t.ask("s"), "sent");
     assert_eq!(t.sent, [0xA5, 0x3C, 0x01]);
     // The first example of FIPS 197 and the first of FIPS 180-2.

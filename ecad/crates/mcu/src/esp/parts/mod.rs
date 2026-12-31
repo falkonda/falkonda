@@ -71,6 +71,8 @@ mod base {
     pub const FLASH_TABLE: u32 = 0x6000_2000;
     pub const FLASH: u32 = 0x6000_3000;
     pub const WIRES: u32 = 0x6000_4000;
+    /// The ESP32-C6 has nothing here, others a second one.
+    pub const MORE_WIRES: u32 = 0x6002_0000;
     pub const PULSES: u32 = 0x6000_6000;
     pub const LIGHT: u32 = 0x6000_7000;
     pub const TIMERS: u32 = 0x6000_8000;
@@ -131,6 +133,8 @@ mod source {
     pub const DIGEST: u8 = 74;
     pub const LONG: u8 = 75;
     pub const CURVE: u8 = 76;
+    /// Not at the ESP32-C6.
+    pub const MORE_WIRES: u8 = 77;
 }
 
 /// Things that happen by themselves at a moment.
@@ -151,7 +155,8 @@ mod due {
     pub const AIR: usize = 18;
     pub const BEAT: usize = 19;
     pub const SOUND: usize = 20;
-    pub const COUNT: usize = 21;
+    pub const MORE_WIRES: usize = 21;
+    pub const COUNT: usize = 22;
 }
 
 /// Why it begins again, as the program can read it.
@@ -192,7 +197,7 @@ pub struct Parts {
     ciphers: Ciphers,
     light: Light,
     pulses: Pulses,
-    wires: Wires,
+    wires: [Wires; 2],
     bus: Bus,
     volts: Volts,
     counts: Counts,
@@ -261,7 +266,7 @@ impl Parts {
             ciphers: Ciphers::default(),
             light: Light::default(),
             pulses: Pulses::default(),
-            wires: Wires::default(),
+            wires: Default::default(),
             bus: Bus::default(),
             volts: Volts::default(),
             counts: Counts::default(),
@@ -375,7 +380,8 @@ impl Parts {
                 due::USB => self.usb_moves(now),
                 due::LIGHT => self.light_moves(now),
                 due::PULSES => self.pulses_move(now),
-                due::WIRES => self.wires_move(now),
+                due::WIRES => self.wires_move(0, now),
+                due::MORE_WIRES => self.wires_move(1, now),
                 due::BUS => self.bus_moves(now, space),
                 due::VOLTS => self.volts_move(now),
                 due::AIR => self.air_moves(now, space),
@@ -458,7 +464,7 @@ impl Parts {
             }
             base::TICKS => self.read_ticks(k, now),
             base::USB => self.read_usb(k, now),
-            base::WIRES => self.read_wires(k),
+            t @ (base::WIRES | base::MORE_WIRES) => self.read_wires(usize::from(t != base::WIRES), k),
             base::PULSES => self.read_pulses(k),
             base::LIGHT => self.read_light(k, now),
             base::VOLTS => self.read_volts(k),
@@ -520,7 +526,9 @@ impl Parts {
                 self.set(at, value);
                 self.see_pins(now);
             }
-            base::WIRES => self.write_wires(k, value, now),
+            t @ (base::WIRES | base::MORE_WIRES) => {
+                self.write_wires(usize::from(t != base::WIRES), k, value, now);
+            },
             base::PULSES => self.write_pulses(k, value, now),
             base::LIGHT => self.write_light(k, value, now),
             base::VOLTS => self.write_volts(k, value, now),
@@ -683,7 +691,10 @@ impl Parts {
         self.start_pins(now);
         self.is_strapped = false;
         self.start_serials(now);
-        self.start_wires(now);
+        self.start_wires(0, now);
+        if self.model() == Model::H2 {
+            self.start_wires(1, now);
+        }
         self.start_bus(now);
         self.start_usb();
         self.start_ticks(now);

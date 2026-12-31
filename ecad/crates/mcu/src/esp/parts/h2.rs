@@ -12,7 +12,8 @@ const RADIOS: [std::ops::Range<u32>; 2] = [0x6004_0000..0x6004_8000, 0x600A_0000
 const WHOLE: &[Bits] = &[(0, 32, 0)];
 
 /// Parts of 4 KB that stand somewhere else, and where the ESP32-C6 has them.
-const MOVED: [(u32, u32); 8] = [
+const MOVED: [(u32, u32); 9] = [
+    (0x6000_5000, base::MORE_WIRES),
     (0x6000_6000, 0x6000_5000),
     (0x6000_7000, base::PULSES),
     (0x6000_8000, base::LIGHT),
@@ -36,7 +37,7 @@ const SAME: [(u32, u32); 9] = [
 ];
 
 /// A source of interrupts, and what the ESP32-C6 has for it.
-const SOURCES: [(u8, u8); 37] = [
+const SOURCES: [(u8, u8); 38] = [
     (0, source::POWER),
     (2, source::LOW_TIMER),
     (4, source::LOW_GUARD),
@@ -56,6 +57,7 @@ const SOURCES: [(u8, u8); 37] = [
     (37, source::USB),
     (38, source::PULSES),
     (39, source::WIRES),
+    (40, source::MORE_WIRES),
     (41, source::TIMERS),
     (42, source::TIMERS + 2),
     (43, source::TIMERS + 3),
@@ -79,7 +81,7 @@ const MORE_SOURCES: [(u8, u8); 3] =
     [(61, source::DIGEST), (62, source::LONG), (63, source::CURVE)];
 
 /// The registers of the clocks, and those of the ESP32-C6.
-const CLOCKS: [(u32, u32); 45] = [
+const CLOCKS: [(u32, u32); 47] = [
     (0x00, 0x00),
     (0x04, 0x04),
     (0x08, 0x08),
@@ -89,6 +91,8 @@ const CLOCKS: [(u32, u32); 45] = [
     (0x18, 0x18),
     (0x20, 0x20),
     (0x24, 0x24),
+    (0x28, 0x1E0),
+    (0x2C, 0x1E4),
     (0x30, 0x28),
     (0x34, 0x2C),
     (0x38, 0x30),
@@ -217,7 +221,8 @@ impl Parts {
             _ if RADIOS.iter().any(|r| r.contains(&at)) => {
                 self.asked.forget();
                 self.set_own(at, value);
-                if value != 0 {
+                // The converter of voltages has a register among them too.
+                if value != 0 && k != 0x810 {
                     self.see_bluetooth();
                 }
             }

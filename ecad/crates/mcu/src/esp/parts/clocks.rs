@@ -56,6 +56,7 @@ impl Parts {
         // Its registers, how many bytes of them, its interrupt, its moment, and its wires with their rest.
         let (at, size, source, moment, wires, rest) = match k {
             0x20 => (base::WIRES, 0x100, source::WIRES, Some(due::WIRES), 45..47, true),
+            0x1E0 => (base::MORE_WIRES, 0x100, source::MORE_WIRES, Some(due::MORE_WIRES), 55..57, true),
             // What is in the memory of the pulses stays.
             0x2C => (base::PULSES, 0x100, source::PULSES, Some(due::PULSES), 71..73, false),
             0x34 => (base::LIGHT, 0x1000, source::LIGHT, Some(due::LIGHT), 0..6, false),
@@ -75,7 +76,8 @@ impl Parts {
             self.set(*word, *value);
         }
         match k {
-            0x20 => self.wires = Default::default(),
+            0x20 => self.wires[0] = Default::default(),
+            0x1E0 => self.wires[1] = Default::default(),
             0x2C => self.pulses = Default::default(),
             0x34 => self.light = Default::default(),
             0x80 => self.volts = Default::default(),
