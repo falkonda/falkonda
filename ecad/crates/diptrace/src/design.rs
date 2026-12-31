@@ -251,3 +251,33 @@ impl Pad {
         self.size.x.max(self.size.y) > 0 || self.corners.len() >= 3
     }
 }
+
+/// Names for nets as they are here. Two nets of one name stay two nets.
+pub fn net_names<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut taken = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for name in names {
+        let name = match name.trim() {
+            "" => format!("Net {}", out.len() + 1),
+            name => ecad_import::letters::net(&barred(name)),
+        };
+        let more = (2..).map(|i| format!("{name}_{i}"));
+        let own = std::iter::once(name.clone()).chain(more).find(|n| !taken.contains(n));
+        let own = own.unwrap_or_default();
+        taken.insert(own.clone());
+        out.push(own);
+    }
+    out
+}
+
+/// `~` switches a bar over the letters on and off.
+pub fn barred(name: &str) -> String {
+    let mut out = String::new();
+    for (i, part) in name.split('~').enumerate() {
+        match i % 2 {
+            1 if !part.is_empty() => out += &format!("~{{{part}}}"),
+            _ => out += part,
+        }
+    }
+    out
+}

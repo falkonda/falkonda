@@ -7,6 +7,53 @@ use ecad_import::board::{self, *};
 use ecad_import::{Level, Report, file_name, letters};
 use ecad_poly::PolySet;
 
+/// The sizes of letters made of lines.
+#[derive(Clone, Copy, Debug)]
+pub struct Letters {
+    /// Of capitals.
+    pub high: Nm,
+    pub pen: Nm,
+    /// Of the room for a line.
+    pub line: Nm,
+    /// How far the middle of capitals is above the middle of the room.
+    pub rise: Nm,
+}
+
+impl Letters {
+    /// `size` is in points.
+    pub fn new(size: f64) -> Letters {
+        let em = size.clamp(0.5, 500.0) * POINT;
+        let of = |k: f64| (em * k).round() as Nm;
+        Letters { high: of(CAPITAL), pen: of(PEN), line: of(LINE), rise: of(RISE) }
+    }
+
+    /// Width and height for a text that is this wide with its pen.
+    pub fn fitted(self, words: &str, width: Option<Nm>) -> Pt {
+        self.scaled(words, width, 1.0)
+    }
+
+    fn scaled(self, words: &str, width: Option<Nm>, scale: f64) -> Pt {
+        let mut wide = f64::from(self.high) * scale;
+        let style = ecad_text::Style {
+            size: pt(wide as Nm, self.high),
+            pen: 0,
+            angle: Angle::ZERO,
+            mirror: false,
+            italic: false,
+            h_align: ecad_text::Align::Center,
+            v_align: ecad_text::Align::Center,
+            line_spacing: 1.0,
+        };
+        let room = ecad_text::bounds(words, Pt::default(), &style);
+        let own = room.max.x - room.min.x;
+        if let Some(width) = width.filter(|w| *w > 0 && own > 0) {
+            // Other letters are a little wider or narrower, but not by much more than this.
+            wide *= (f64::from(width - self.pen) / f64::from(own)).clamp(0.6, 1.6);
+        }
+        pt(wide.round() as Nm, self.high)
+    }
+}
+
 /// Points (1/72 inch) in nanometres.
 const POINT: f64 = 25_400_000.0 / 72.0;
 /// Of letters made of lines: how high capitals are, how thick the pen is and how high the room
@@ -40,39 +87,19 @@ impl Lettering {
 
     /// How high the room for one line is.
     pub fn line(&self) -> Nm {
-        (self.size * POINT * LINE).round() as Nm
+        Letters::new(self.size).line
     }
 
     /// The text around the middle of its room, as wide as it is there.
     pub fn text(&self, middle: Pt, width: Option<Nm>, layer: Layer) -> Text {
-        let em = self.size.clamp(0.5, 500.0) * POINT;
-        let high = (em * CAPITAL).round() as Nm;
+        let l = Letters::new(self.size);
         let words = letters::plain(self.text.trim_end());
-        let mut wide = high as f64 * self.scale.clamp(0.1, 10.0);
-        let longest = |x: Nm| {
-            let style = ecad_text::Style {
-                size: pt(x, high),
-                pen: 0,
-                angle: Angle::ZERO,
-                mirror: false,
-                italic: false,
-                h_align: ecad_text::Align::Center,
-                v_align: ecad_text::Align::Center,
-                line_spacing: 1.0,
-            };
-            let room = ecad_text::bounds(&words, Pt::default(), &style);
-            room.max.x - room.min.x
-        };
-        let own = longest(wide as Nm);
-        if let Some(width) = width.filter(|w| *w > 0 && own > 0) {
-            // Other letters are a little wider or narrower, but not by much more than this.
-            wide *= ((f64::from(width) - em * PEN) / f64::from(own)).clamp(0.6, 1.6);
-        }
-        let rise = pt(0, -(em * RISE).round() as Nm).rotated(self.angle);
+        let size = l.scaled(&words, width, self.scale.clamp(0.1, 10.0));
+        let rise = pt(0, -l.rise).rotated(self.angle);
         Text {
             angle: self.angle,
-            size: pt(wide.round() as Nm, high),
-            thickness: Some((em * PEN).round() as Nm),
+            size,
+            thickness: Some(l.pen),
             mirror: self.mirror.unwrap_or(layer.is_back()),
             knockout: self.inverted,
             h_align: HAlign::Center,

@@ -4,6 +4,7 @@ pub mod binary;
 pub mod board;
 pub mod design;
 pub mod pattern;
+pub mod schematic;
 
 use binary::bytes::Bytes;
 use ecad_import::{Import, Level, Severity};
@@ -40,7 +41,11 @@ pub fn import(name: &str, data: &[u8]) -> Option<Import> {
             let details = binary::details::read(&mut bytes, &file);
             Some(import_board(name, board::convert(&file, &details)))
         }
-        _ => None,
+        FileKind::Schematic => {
+            let file = binary::schematic::read(&mut bytes)?;
+            Some(schematic::convert(name, &file))
+        }
+        FileKind::Library => None,
     }
 }
 

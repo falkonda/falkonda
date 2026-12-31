@@ -1,14 +1,14 @@
 //! Makes one of our boards out of a board file.
 
 mod marks;
-mod parts;
+pub mod parts;
 mod rules;
 mod zones;
 
 use crate::binary::board::{Board as File, Shape as Item};
 use crate::binary::bytes::Row;
 use crate::binary::details::Details;
-use crate::design::{Kind, Lettering, Place, Shape, given, nm, point, real};
+use crate::design::{Kind, Lettering, Place, Shape, given, net_names, nm, point, real};
 use crate::pattern::{Pens, arc, keepout};
 use ecad_geom::{Angle, Geometry, Nm, Pt, pt};
 use ecad_import::board::*;
@@ -82,20 +82,9 @@ impl<'a> Converter<'a> {
                 kind: if is_plane { LayerKind::Power } else { LayerKind::Signal },
             });
         }
-        let nets = file.nets.iter().map(|n| {
-            let name = n.row.text(9).trim();
-            let name = if name.is_empty() { format!("Net {}", board.nets.len()) } else { name.to_owned() };
-            // Two nets of one name stay two nets.
-            let mut own = name.clone();
-            let mut i = 2;
-            while board.nets.contains(&own) {
-                own = format!("{name}_{i}");
-                i += 1;
-            }
-            board.nets.push(own);
-            board.nets.len() - 1
-        });
+        let nets = 1..=file.nets.len();
         let nets = nets.collect();
+        board.nets.extend(net_names(file.nets.iter().map(|n| n.row.text(9))));
         let pattern = given(details.widths.int(0)).map(nm).filter(|w| (1_000..5_000_000).contains(w));
         let inner = copper.iter().copied().filter(|l| *l != Layer::F_CU && *l != Layer::B_CU).collect();
         let pens = Pens { pattern: pattern.unwrap_or(250_000), ..Pens::default() };

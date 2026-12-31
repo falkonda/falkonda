@@ -1,70 +1,173 @@
+//! A schematic file, `.dch`, as the rows in which it is written. What the values mean is in
+//! `schematic/`.
+
+use super::board::{Block, Pad, SHAPE, blocks};
 use super::bytes::{Bytes, Row};
-use super::board::SHAPE;
-fn pts(b: &mut Bytes, k: &str) -> Option<Vec<Row>> { let n = b.int()?; list(b, n, k) }
-fn list(b: &mut Bytes, n: i64, k: &str) -> Option<Vec<Row>> { if !(0..200000).contains(&n) { return None; } (0..n).map(|_| b.row(k)).collect() }
-pub fn read(b: &mut Bytes, log: &mut dyn FnMut(usize, String)) -> Option<()> {
-    let at = |b: &Bytes| b.at;
-    let v = b.int()?;
-    b.wide = v >= 33;
-    let r = b.row("r i3")?; log(at(b), format!("v{v} head {r:?}"));
-    let r = pts(b, "s i")?; log(at(b), format!("sheets {r:?}"));
-    let r = b.row("i5 b r2 s2 b r2")?; log(at(b), format!("settings {r:?}"));
-    let r = pts(b, "s i r2 i")?; log(at(b), format!("classes {r:?}"));
-    let n = b.int()?; log(at(b), format!("parts {n}"));
-    for k in 0..n {
-        let r = b.row("b2 i7 r4 s5 i2 b i2 s2 b i3 r4 s i")?; log(at(b), format!("part {k} {r:?}"));
-        let f = pts(b, "s2 i")?;
-        let r = b.row("i2 b r s i")?; let spice = pts(b, "s")?; let r3 = b.row("s2 b2")?; log(at(b), format!(" {f:?} {r:?} {} {r3:?}", spice.len()));
-        let p = pts(b, "b i4 r3 s2 b2 r4 i b2 s b i r2")?; log(at(b), format!(" pins {}", p.len()));
-        let n = b.int()?; if n > 100000 { return None; }
-        for _ in 0..n {
-            let r = b.row("b i3 c i s2 r")?; let p = pts(b, "r2")?; let q = b.row("b2 r2")?;
-            log(at(b), format!("  shape {r:?} {} {q:?}", p.len()));
-        }
-        let ic = pts(b, "i2")?; let r = b.row("i b4 i2 r2 b r b i r4 i b r2 i")?; let p: Vec<Row> = vec![]; let q = b.row("s r4 b")?; let pf = pts(b, "s2 i")?; let p = pts(b, "r2")?;
-        log(at(b), format!(" pattern {r:?} {} {q:?}", p.len()));
-        let n = b.int()?; if n > 100000 { return None; }
-        for _ in 0..n {
-            let r = b.row("b i r2 s2 r4 i b i b")?; let p = pts(b, "r2")?; let q = b.row("b6 r2")?;
-            log(at(b), format!("  pad {r:?} {} {q:?}", p.len()));
-        }
-        let n = b.int()?; if n > 100000 { return None; }
-        for _ in 0..n {
-            let r = b.row(SHAPE)?; let p = pts(b, "r2")?; log(at(b), format!("  pshape {r:?} {}", p.len()));
-        }
-        let h = pts(b, "b r4 b")?; log(at(b), format!("  holes {}", h.len()));
-        let h = pts(b, "b2 i10 r7 i b s i r2 b r i2 s")?; log(at(b), format!("  dims {}", h.len()));
-        let h = b.row("s r9 b2")?; log(at(b), format!("  model {h:?}"));
-    }
-    let r = pts(b, "b3 r2 i5 s b")?; for r in r { log(at(b), format!("connector {r:?}")); }
-    let n = b.int()?; if n > 100000 { return None; }
-    for _ in 0..n {
-        let r = b.row("b2 i3 c3 i3 r s2 i")?; let p = pts(b, "r2")?; let q = b.row("i2 b2 r2")?;
-        log(at(b), format!("shape {r:?} {} {q:?}", p.len()));
-    }
-    let n = b.int()?; log(at(b), format!("nets {n}")); if n > 100000 { return None; }
-    for _ in 0..n {
-        let r = b.row("b4 i4 s r2 i b")?; let p = pts(b, "i2")?; log(at(b), format!("net {r:?} {}", p.len()));
-        let n = b.int()?; if n > 100000 { return None; }
-        for _ in 0..n { let r = b.row("i12 b")?; let p = pts(b, "r2 i")?; let q = b.row("b i b i")?; log(at(b), format!("  wire {r:?} {} {q:?}", p.len())); }
-        let r = b.row("b2 c")?; log(at(b), format!(" {r:?}"));
-    }
-    let n = b.int()?; log(at(b), format!("buses {n}")); if n > 100000 { return None; }
-    for _ in 0..n {
-        let r = b.row("b2 i5 s")?; let p = pts(b, "i")?; log(at(b), format!("bus {r:?} {}", p.len()));
-        let n = b.int()?; if n > 100000 { return None; }
-        for _ in 0..n { let r = b.row("i12")?; let p = pts(b, "r2 i")?; let q = b.row("b i")?; log(at(b), format!("  buswire {r:?} {} {q:?}", p.len())); }
-        b.row("b")?; pts(b, "i")?;
-    }
-    let r = pts(b, "b2 i r2")?; log(at(b), format!("groups {}", r.len()));
-    let n = b.int()?; if n > 1000 { return None; }
-    for _ in 0..n {
-        let r = b.row("r6")?; log(at(b), format!("sheet {r:?}"));
-        for _ in 0..6 { let r = b.row("s r2 i2")?; let w = list(b, r.int(3) + r.int(4), "r")?; let c = list(b, r.int(3) * r.int(4), "i b4")?; let f = pts(b, "b i3 b3 s2 r4 b r2")?; log(at(b), format!("block {r:?} {} {} {}", w.len(), c.len(), f.len())); }
-        let r = b.row("b i3 s i b r2 i2 r2 i")?; log(at(b), format!("zones {r:?}"));
-    }
-    let n = b.int()?; if n > 1000 { return None; }
-    for _ in 0..n { let r = b.row("b2 i6 c r6 s2")?; let c = pts(b, "r")?; let w = pts(b, "r")?; let x = list(b, (c.len() * w.len()) as i64, "b i3 c s2 r4 b r2")?; let q = b.row("b2 r2 b")?; log(at(b), format!("{q:?} table {r:?} {x:?}")); }
-    log(at(b), format!("END"));
-    Some(())
+
+/// The first version with two bytes for each letter.
+const WIDE: i64 = 33;
+
+#[derive(Debug, Default)]
+pub struct Schematic {
+    pub version: i64,
+    /// Grid, the sheet that is shown, and two switches.
+    pub head: Row,
+    /// Name and kind of each sheet.
+    pub sheets: Vec<Row>,
+    pub settings: Row,
+    pub classes: Vec<Row>,
+    pub parts: Vec<Part>,
+    /// The ends of buses that lead to other sheets.
+    pub connectors: Vec<Row>,
+    pub shapes: Vec<(Row, Vec<Row>, Row)>,
+    pub nets: Vec<Net>,
+    pub buses: Vec<Bus>,
+    pub pages: Vec<Page>,
+    pub tables: Vec<Table>,
+    /// Among others: whether title blocks, the edge of the sheet and its zones are shown.
+    pub shown: Row,
+    pub end: usize,
+}
+
+#[derive(Debug, Default)]
+pub struct Part {
+    pub row: Row,
+    /// Own fields: name, text, kind.
+    pub fields: Vec<Row>,
+    pub source: Row,
+    pub spice: Vec<Row>,
+    pub sheet_of_data: Row,
+    pub pins: Vec<Row>,
+    pub shapes: Vec<(Row, Vec<Row>, Row)>,
+    pub pattern: Pattern,
+}
+
+#[derive(Debug, Default)]
+pub struct Pattern {
+    pub row: Row,
+    pub name: Row,
+    pub fields: Vec<Row>,
+    pub pads: Vec<Pad>,
+    pub shapes: Vec<(Row, Vec<Row>)>,
+    pub holes: Vec<Row>,
+    pub dimensions: Vec<Row>,
+    pub model: Row,
+}
+
+#[derive(Debug, Default)]
+pub struct Net {
+    pub row: Row,
+    /// Part and pin, by their places in the lists.
+    pub pins: Vec<Row>,
+    pub wires: Vec<(Row, Vec<Row>)>,
+}
+
+#[derive(Debug, Default)]
+pub struct Bus {
+    pub row: Row,
+    pub nets: Vec<Row>,
+    pub wires: Vec<(Row, Vec<Row>)>,
+}
+
+#[derive(Debug, Default)]
+pub struct Page {
+    /// Where it is, its size and margins.
+    pub row: Row,
+    pub blocks: Vec<Block>,
+    pub zones: Row,
+}
+
+#[derive(Debug, Default)]
+pub struct Table {
+    pub row: Row,
+    pub columns: Vec<Row>,
+    pub rows: Vec<Row>,
+    pub cells: Vec<Row>,
+    pub end: Row,
+}
+
+pub fn read(b: &mut Bytes) -> Option<Schematic> {
+    let mut out = Schematic { version: b.int()?, ..Schematic::default() };
+    b.wide = out.version >= WIDE;
+    out.head = b.row("r i3")?;
+    out.sheets = b.rows("s i")?;
+    out.settings = b.row("i5 b r2 s2 b r2")?;
+    out.classes = b.rows("s i r2 i")?;
+    out.parts = b.many(part)?;
+    out.connectors = b.rows("b3 r2 i5 s b")?;
+    out.shapes =
+        b.many(|b| Some((b.row("b2 i3 c3 i3 r s2 i")?, b.rows("r2")?, b.row("i2 b2 r2")?)))?;
+    out.nets = b.many(|b| {
+        let (row, pins) = (b.row("b4 i4 s r2 i b")?, b.rows("i2")?);
+        let wires = b.many(|b| {
+            let wire = (b.row("i12 b")?, b.rows("r2 i")?);
+            b.row("b i b i")?;
+            Some(wire)
+        })?;
+        b.row("b2 c")?;
+        Some(Net { row, pins, wires })
+    })?;
+    out.buses = b.many(|b| {
+        let (row, nets) = (b.row("b2 i5 s")?, b.rows("i")?);
+        let wires = b.many(|b| {
+            let wire = (b.row("i12")?, b.rows("r2 i")?);
+            b.row("b i")?;
+            Some(wire)
+        })?;
+        b.row("b")?;
+        b.rows("i")?;
+        Some(Bus { row, nets, wires })
+    })?;
+    b.rows("b2 i r2")?;
+    out.pages = b.many(|b| {
+        Some(Page { row: b.row("r6")?, blocks: blocks(b)?, zones: b.row("b i3 s i b r2 i2 r2 i")? })
+    })?;
+    out.tables = b.many(|b| {
+        let row = b.row("b2 i6 c r6 s2")?;
+        let (columns, rows) = (b.rows("r")?, b.rows("r")?);
+        let count = i64::try_from(columns.len().checked_mul(rows.len())?).ok()?;
+        let cells = b.list(count, |b| b.row("b i3 c s2 r4 b r2"))?;
+        Some(Table { row, columns, rows, cells, end: b.row("b2 r2 b")? })
+    })?;
+    out.end = b.at;
+    // Newer files say more, and the reader for that can fail without a loss of the drawing.
+    out.shown = b.row("r b c i2 b9").unwrap_or_default();
+    Some(out)
+}
+
+/// The drawing of a symbol.
+pub fn drawing(b: &mut Bytes) -> Option<Vec<(Row, Vec<Row>, Row)>> {
+    b.many(|b| Some((b.row("b i3 c i s2 r")?, b.rows("r2")?, b.row("b2 r2")?)))
+}
+
+fn part(b: &mut Bytes) -> Option<Part> {
+    let row = b.row("b2 i7 r4 s5 i2 b i2 s2 b i3 r4 s i")?;
+    let fields = b.rows("s2 i")?;
+    let source = b.row("i2 b r s i")?;
+    let spice = b.rows("s")?;
+    let sheet_of_data = b.row("s2 b2")?;
+    let pins = b.rows("b i4 r3 s2 b2 r4 i b2 s b i r2")?;
+    let shapes = drawing(b)?;
+    b.rows("i2")?;
+    let pattern = Pattern {
+        row: b.row("i b4 i2 r2 b r b i r4 i b r2 i")?,
+        name: b.row("s r4 b")?,
+        fields: b.rows("s2 i")?,
+        pads: {
+            b.rows("r2")?;
+            b.many(|b| {
+                Some(Pad {
+                    row: b.row("b i r2 s2 r4 i b i b")?,
+                    corners: b.rows("r2")?,
+                    spokes: Vec::new(),
+                    end: b.row("b6 r2")?,
+                })
+            })?
+        },
+        shapes: b.many(|b| Some((b.row(SHAPE)?, b.rows("r2")?)))?,
+        holes: b.rows("b r4 b")?,
+        dimensions: b.rows("b2 i10 r7 i b s i r2 b r i2 s")?,
+        model: b.row("s r9 b2")?,
+    };
+    Some(Part { row, fields, source, spice, sheet_of_data, pins, shapes, pattern })
 }
