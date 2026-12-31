@@ -10,6 +10,8 @@ const GONE: f64 = 5.0;
 const PATIENCE: f64 = 5.0;
 /// The longest message that it takes: what fits in one piece on the air.
 const LONGEST: u16 = 247;
+/// The longest value that there may be.
+const MOST: usize = 512;
 /// The channels in one link: questions and answers, the link itself, and secrets.
 const QUESTIONS: u16 = 4;
 const LINK: u16 = 5;
@@ -50,7 +52,7 @@ impl Kind {
     }
 }
 
-const KNOWN: [(u16, &str); 40] = [
+const KNOWN: [(u16, &str); 41] = [
     (0x1800, "About the device"),
     (0x1801, "Changes of the services"),
     (0x1802, "Alarm at once"),
@@ -91,6 +93,7 @@ const KNOWN: [(u16, &str); 40] = [
     (0x2A77, "Brightness of the sun"),
     (0x2AA6, "Can hide its address"),
     (0x2B29, "What the phone can"),
+    (0x2B3A, "What the board can"),
 ];
 
 impl std::fmt::Display for Kind {
@@ -149,12 +152,60 @@ pub struct Value {
     asks_back: bool,
 }
 
+impl Value {
+    /// What to call it: as its program does, or as everybody does, or by its number.
+    pub fn name(&self) -> String {
+        self.says.clone().or(self.kind.name().map(str::to_owned)).unwrap_or_else(|| self.kind.to_string())
+    }
+
+    /// What it is now, in words.
+    pub fn words(&self) -> Option<String> {
+        self.now.as_ref().map(|now| words(&self.kind, now))
+    }
+}
+
+/// Bytes as people read them: by their kind if everybody knows it, or as text, or as they are.
+pub fn words(kind: &Kind, bytes: &[u8]) -> String {
+    match (kind, bytes) {
+        (_, []) => return "empty".into(),
+        (Kind::Known(0x2A19), [percent]) => return format!("{percent} %"),
+        (Kind::Known(0x2A6E), [a, b]) => return format!("{:.2} °C", f64::from(i16::from_le_bytes([*a, *b])) / 100.0),
+        (Kind::Known(0x2A6F), [a, b]) => return format!("{:.2} %", f64::from(u16::from_le_bytes([*a, *b])) / 100.0),
+        (Kind::Known(0x2A6D), [a, b, c, d]) => {
+            return format!("{:.1} hPa", f64::from(u32::from_le_bytes([*a, *b, *c, *d])) / 1000.0);
+        }
+        // The first bit says whether the beats take one byte or two.
+        (Kind::Known(0x2A37), [0 | 6 | 16 | 22, beats, ..]) => return format!("{beats} beats a minute"),
+        _ => {}
+    }
+    // Many programs send the zero at the end of their texts, too.
+    let text = std::str::from_utf8(bytes).ok().map(|t| t.trim_end_matches('\0'));
+    let is_text = |t: &&str| !t.is_empty() && t.chars().all(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'));
+    if let Some(text) = text.filter(is_text) {
+        return format!("\"{}\"", text.trim_end());
+    }
+    let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02X}")).collect();
+    let number = match bytes {
+        [a] => u32::from(*a),
+        [a, b] => u32::from(u16::from_le_bytes([*a, *b])),
+        [a, b, c, d] => u32::from_le_bytes([*a, *b, *c, *d]),
+        _ => return hex.join(" "),
+    };
+    format!("{number} ({})", hex.join(" "))
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Service {
     pub kind: Kind,
     pub values: Vec<Value>,
     first: u16,
     last: u16,
+}
+
+impl Service {
+    pub fn name(&self) -> String {
+        self.kind.name().map_or_else(|| self.kind.to_string(), str::to_owned)
+    }
 }
 
 /// How far it is with a board.
@@ -175,6 +226,8 @@ enum Task {
     Marks(usize, usize, u16),
     Says(usize, usize, u16),
     Read(usize, usize),
+    /// The rest of a long one, from here on.
+    Rest(usize, usize),
     Write(usize, usize, Vec<u8>),
     Tell(usize, usize, bool),
 }
@@ -194,6 +247,8 @@ pub struct Handset {
     size: u16,
     /// Why it isn't joined any more.
     pub gone: Option<&'static str>,
+    /// The board asked for a pairing, which it can't do.
+    pub wants_pairing: bool,
 }
 
 fn pair(b: &[u8]) -> u16 {
@@ -214,6 +269,11 @@ fn trouble(number: u8) -> &'static str {
 impl Handset {
     pub fn stage(&self) -> Option<Stage> {
         self.stage
+    }
+
+    /// Whether it still waits for an answer, or has more to ask.
+    pub fn is_busy(&self) -> bool {
+        self.now.is_some() || !self.tasks.is_empty()
     }
 
     /// Looks around from now on.
@@ -243,6 +303,7 @@ impl Handset {
         self.tasks.clear();
         self.now = None;
         self.size = 23;
+        self.wants_pairing = false;
     }
 
     fn value(&mut self, service: usize, value: usize) -> Option<&mut Value> {
@@ -307,13 +368,21 @@ impl Handset {
             }
             Task::Says(_, _, number) => (with(0x0A, &[*number]), true),
             Task::Read(s, v) => (with(0x0A, &[self.value(*s, *v)?.number]), true),
+            Task::Rest(s, v) => {
+                let value = self.value(*s, *v)?;
+                (with(0x0C, &[value.number, value.now.as_ref()?.len() as u16]), true)
+            }
             Task::Write(s, v, bytes) => {
                 let value = self.value(*s, *v)?;
+                if bytes.len() > size {
+                    value.trouble = Some("That is too long for one message.");
+                    return None;
+                }
                 let code = if value.writes_silently { 0x52 } else { 0x12 };
                 let is_silent = value.writes_silently;
                 value.trouble = None;
                 let mut out = with(code, &[value.number]);
-                out.extend(bytes.iter().take(size));
+                out.extend(bytes);
                 (out, !is_silent)
             }
             Task::Tell(s, v, is_told) => {
@@ -357,7 +426,10 @@ impl Handset {
                         self.say(LINK, &answer);
                     }
                     // It can't keep secrets, and says so.
-                    (SECRETS, [code, ..]) if *code != 0x05 => self.say(SECRETS, &[0x05, 0x05]),
+                    (SECRETS, [code, ..]) if *code != 0x05 => {
+                        self.wants_pairing = true;
+                        self.say(SECRETS, &[0x05, 0x05]);
+                    }
                     _ => {}
                 }
             }
@@ -427,6 +499,7 @@ impl Handset {
         }
         let Some((task, _)) = self.now.take() else { return };
         let is_refused = code == 0x01;
+        let is_full = body.len() == usize::from(self.size);
         let why = trouble(rest.get(3).copied().unwrap_or(0));
         // What comes out of an answer is asked before everything else.
         let mut first = Vec::new();
@@ -513,6 +586,17 @@ impl Handset {
                     if code == 0x0B {
                         value.now = Some(rest.to_vec());
                         value.times = value.times.wrapping_add(1);
+                        if is_full {
+                            first.push(Task::Rest(s, v));
+                        }
+                    }
+                }
+            }
+            Task::Rest(s, v) if code == 0x0D => {
+                if let Some(now) = self.value(s, v).and_then(|v| v.now.as_mut()) {
+                    now.extend(rest);
+                    if is_full && now.len() < MOST {
+                        first.push(Task::Rest(s, v));
                     }
                 }
             }
@@ -552,5 +636,170 @@ impl Handset {
             [marks(value).map(|from| Task::Marks(s, v, from)), read].into_iter().flatten()
         })
         .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WHO: Address = [1, 2, 3, 4, 5, 6];
+    /// Things by their numbers from 1 on: a service, what a value can and where it is, the value, its marks.
+    const BOARD: [(u16, &[u8]); 9] = [
+        (0x2800, &[0x1A, 0x18]),
+        (0x2803, &[0x12, 3, 0, 0x6E, 0x2A]),
+        (0x2A6E, &[0x34, 0x08]),
+        (0x2902, &[0, 0]),
+        (0x2800, &[9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 1, 0, 9, 9]),
+        (0x2803, &[0x0A, 7, 0, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 2, 0, 9, 9]),
+        (0, b"off"),
+        (0x2901, b"Lamp\0"),
+        (0x2902, &[0, 0]),
+    ];
+
+    struct Board {
+        has: Vec<(u16, Vec<u8>)>,
+        size: usize,
+    }
+
+    impl Board {
+        /// Its answer to a question, by the standard.
+        fn answer(&mut self, q: &[u8]) -> Option<Vec<u8>> {
+            let (from, to) = (pair(&q[1..]).max(1), q.get(3..5).map_or(0, pair).min(self.has.len() as u16));
+            let no = |why: u8| Some(vec![0x01, q[0], from as u8, 0, why]);
+            match q[0] {
+                0x02 => {
+                    self.size = 40;
+                    Some(vec![0x03, 40, 0])
+                }
+                // Services with their ends, and values.
+                0x10 | 0x08 => {
+                    let kind = pair(&q[5..]);
+                    let is_end = |n: &usize| *n > self.has.len() || self.has[*n - 1].0 == 0x2800;
+                    let mut rows: Vec<Vec<u8>> = Vec::new();
+                    for n in from..=to {
+                        let (own, bytes) = &self.has[usize::from(n) - 1];
+                        if *own != kind || rows.first().is_some_and(|r| r[r.len() - bytes.len()..].len() != bytes.len()) {
+                            continue;
+                        }
+                        let end = (usize::from(n) + 1..).find(is_end).unwrap() - 1;
+                        let end = if end == self.has.len() { 0xFFFF } else { end as u16 };
+                        let end = if q[0] == 0x10 { end.to_le_bytes().to_vec() } else { Vec::new() };
+                        let row = [&n.to_le_bytes()[..], &end, bytes].concat();
+                        if rows.first().is_some_and(|r| r.len() != row.len()) {
+                            break;
+                        }
+                        rows.push(row);
+                    }
+                    let Some(first) = rows.first() else { return no(0x0A) };
+                    Some([&[q[0] + 1, first.len() as u8][..], &rows.concat()].concat())
+                }
+                0x04 => {
+                    let rows = (from..=to).flat_map(|n| [n.to_le_bytes(), self.has[usize::from(n) - 1].0.to_le_bytes()].concat());
+                    let rows: Vec<u8> = rows.collect();
+                    if rows.is_empty() { no(0x0A) } else { Some([&[0x05, 1][..], &rows].concat()) }
+                }
+                0x0A | 0x0C => {
+                    let from = if q[0] == 0x0C { usize::from(pair(&q[3..])) } else { 0 };
+                    let all = &self.has[usize::from(pair(&q[1..])) - 1].1[from..];
+                    Some([&[q[0] + 1][..], &all[..all.len().min(self.size - 1)]].concat())
+                }
+                0x12 => {
+                    self.has[usize::from(from) - 1].1 = q[3..].to_vec();
+                    Some(vec![0x13])
+                }
+                _ => None,
+            }
+        }
+    }
+
+    /// Lets both talk until the phone has no more questions.
+    fn talk(phone: &mut Handset, board: &mut Board) {
+        for _ in 0..100 {
+            let asks = phone.go_on(1.0);
+            for ask in &asks {
+                if let Ask::Say(message) = ask
+                    && let Some(answer) = board.answer(&message[4..])
+                {
+                    phone.hear(says(&answer), 1.0);
+                }
+            }
+            if asks.is_empty() {
+                return;
+            }
+        }
+        panic!("It asks without end.");
+    }
+
+    fn says(message: &[u8]) -> Told {
+        Told::Says([&(message.len() as u16).to_le_bytes(), &[4, 0][..], message].concat())
+    }
+
+    fn joined() -> (Handset, Board) {
+        let mut phone = Handset::default();
+        phone.look();
+        let says = [&[2, 1, 6, 3, 3, 0x1A, 0x18, 5, 9][..], b"Shed"].concat();
+        phone.hear(Told::Shows(Shown { who: WHO, is_random: false, is_open: true, says, adds: Vec::new() }), 0.0);
+        phone.join(WHO);
+        assert_eq!(phone.go_on(0.5), [Ask::Look(true), Ask::Join(WHO)]);
+        phone.hear(Told::Joined(WHO), 0.6);
+        let has = BOARD.iter().map(|(kind, bytes)| (*kind, bytes.to_vec())).collect();
+        let mut board = Board { has, size: 23 };
+        talk(&mut phone, &mut board);
+        assert_eq!(phone.stage(), Some(Stage::Ready(WHO)));
+        (phone, board)
+    }
+
+    #[test]
+    fn it_finds_all_that_a_board_offers() {
+        let (phone, _) = joined();
+        assert_eq!(phone.near[0].name.as_deref(), Some("Shed"));
+        assert_eq!(phone.near[0].offers, [Kind::Known(0x181A)]);
+        let [air, own] = &phone.services[..] else { panic!("{:?}", phone.services) };
+        assert_eq!(air.name(), "Weather and air");
+        assert_eq!((air.values[0].name(), air.values[0].words()), ("Temperature".into(), Some("21.00 °C".into())));
+        assert_eq!(own.name(), "09090001-0909-0909-0909-090909090909");
+        let lamp = &own.values[0];
+        assert_eq!((lamp.name(), lamp.words()), ("Lamp".into(), Some("\"off\"".into())));
+        assert!(lamp.can_write && !lamp.can_tell && air.values[0].can_tell && !air.values[0].can_write);
+    }
+
+    #[test]
+    fn it_reads_writes_and_listens() {
+        let (mut phone, mut board) = joined();
+        phone.write(1, 0, b"on".to_vec());
+        phone.listen(0, 0, true);
+        talk(&mut phone, &mut board);
+        assert_eq!((&board.has[6].1[..], &board.has[3].1[..]), (&b"on"[..], &[1, 0][..]));
+        assert_eq!(phone.services[1].values[0].words().unwrap(), "\"on\"");
+        phone.hear(says(&[0x1B, 3, 0, 0x0C, 0xFE]), 2.0);
+        assert_eq!(phone.services[0].values[0].words().unwrap(), "-5.00 °C");
+        // One that takes several messages, and one that can't be sent in one.
+        board.has[6].1 = b"0123456789".repeat(12);
+        phone.read(1, 0);
+        talk(&mut phone, &mut board);
+        assert_eq!(phone.services[1].values[0].now.as_ref().unwrap().len(), 120);
+        phone.write(1, 0, vec![b'a'; 60]);
+        talk(&mut phone, &mut board);
+        assert!(phone.services[1].values[0].trouble.is_some());
+    }
+
+    #[test]
+    fn it_says_why_it_is_not_joined_any_more() {
+        let (mut phone, _) = joined();
+        phone.hear(Told::Says(vec![1, 0, 6, 0, 0x0B]), 2.0);
+        assert!(phone.wants_pairing);
+        phone.hear(Told::Gone(0x08), 9.0);
+        assert_eq!((phone.stage(), phone.gone), (None, Some("The board doesn't answer any more.")));
+    }
+
+    #[test]
+    fn values_are_told_in_words() {
+        let words = |kind: u16, bytes: &[u8]| words(&Kind::Known(kind), bytes);
+        assert_eq!(words(0x2A19, &[87]), "87 %");
+        assert_eq!(words(0x2A37, &[0, 72]), "72 beats a minute");
+        assert_eq!(words(0x2A6D, &[0xCD, 0x8B, 0x0F, 0]), "1018.8 hPa");
+        assert_eq!(words(1, &[1, 2]), "513 (01 02)");
+        assert_eq!(words(1, &[1, 2, 3]), "01 02 03");
     }
 }

@@ -54,6 +54,7 @@ mod new;
 mod number;
 mod parts;
 mod line_up;
+mod phone;
 mod pins;
 mod place;
 mod product;
@@ -168,6 +169,9 @@ ecad: tools for KiCad boards and schematics
       serve                     let it run at its real pace until Ctrl+C, so that a browser can open
                                 its web page; serve 60 for a minute
       join                      join the Wi-Fi network that the board opens itself
+      phone                     what a phone near a board with Bluetooth does. It joins the board first:
+                                phone join; phone read NAME; phone write NAME=TEXT, or NAME=\\x01 for a
+                                byte; phone listen NAME, to be told when it changes; phone leave
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,

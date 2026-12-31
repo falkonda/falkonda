@@ -397,6 +397,11 @@ impl Esp {
         self.parts.is_on_air()
     }
 
+    /// Whether it uses Bluetooth, or did since it began.
+    pub fn is_near(&self) -> bool {
+        self.parts.blue.is_used
+    }
+
     /// Somebody near is asked to do something over Bluetooth.
     pub fn ask_near(&mut self, ask: crate::central::Ask) {
         self.parts.blue.central.ask(ask);

@@ -7,8 +7,6 @@ use std::collections::VecDeque;
 
 pub type Address = [u8; 6];
 
-/// Where everybody hears who is there, and what a message begins with there.
-pub(crate) const OPEN_ACCESS: u32 = 0x8E89_BED6;
 /// Between the end of a message and its answer.
 pub(crate) const GAP: u64 = 150;
 /// The longest message that it takes.
@@ -75,7 +73,6 @@ pub enum Ask {
 
 #[derive(Clone, Debug)]
 struct Link {
-    who: Address,
     access: u32,
     /// The next moment at which it speaks, with its number.
     anchor: u64,
@@ -227,11 +224,6 @@ impl Central {
         std::mem::take(&mut self.told)
     }
 
-    /// Whether anybody would notice what a chip says.
-    pub fn is_there(&self) -> bool {
-        self.is_looking || self.wants.is_some() || self.link.is_some()
-    }
-
     fn end(&mut self, why: u8) {
         if self.link.take().is_some() {
             self.told.push(Told::Gone(why));
@@ -245,8 +237,8 @@ impl Central {
         }
     }
 
-    /// Hears a message where all hear, which ended just now, and may answer after the usual gap.
-    pub(crate) fn hear(&mut self, message: &[u8], channel: u8, ends: u64) -> Option<Vec<u8>> {
+    /// Hears a message for all, which ended just now, and may answer after the usual gap.
+    pub(crate) fn hear(&mut self, message: &[u8], ends: u64) -> Option<Vec<u8>> {
         let [head, _, rest @ ..] = message else { return None };
         let who: Address = *rest.first_chunk()?;
         let is_random = head & 0x40 != 0;
@@ -264,7 +256,7 @@ impl Central {
         }
         if kind == 0 && self.link.is_none() && self.wants == Some(who) {
             self.wants = None;
-            return Some(self.join(who, is_random, channel, ends));
+            return Some(self.join(who, is_random, ends));
         }
         if !self.is_looking {
             return None;
@@ -282,7 +274,7 @@ impl Central {
     }
 
     /// Asks somebody to be joined with it.
-    fn join(&mut self, who: Address, is_random: bool, _channel: u8, ends: u64) -> Vec<u8> {
+    fn join(&mut self, who: Address, is_random: bool, ends: u64) -> Vec<u8> {
         self.count += 1;
         let access = 0x5065_4B2A ^ self.count.wrapping_mul(0x0101_0204);
         let mut out = [&[0x45 | u8::from(is_random) << 7, 34][..], &OWN, &who, &access.to_le_bytes()].concat();
@@ -297,7 +289,6 @@ impl Central {
         let ends = ends + GAP + duration(&out);
         let questions = [&[0x0C, 9, 0xFF, 0xFF, 0, 0][..], &[0x08, 0b0010_1110, 0, 0, 0, 0, 0, 0, 0], &[0x14, LONGEST as u8, 0, 0x48, 0x08, LONGEST as u8, 0, 0x48, 0x08]];
         let mut link = Link {
-            who,
             access,
             anchor: ends + 1250 + u64::from(LATER) * 1250 + 600,
             count: 0,

@@ -68,6 +68,10 @@ pub struct Blue {
     /// When that ends, in microseconds.
     at: u64,
     plan: u32,
+    /// When the message that it sends begins, until it does.
+    begins: Option<u64>,
+    /// It has been turned on since the program began.
+    pub is_used: bool,
     pub central: Central,
 }
 
@@ -86,6 +90,16 @@ impl Blue {
     /// The chip begins anew. Those around it notice only that it went silent.
     pub(super) fn stop(&mut self) {
         self.does = Does::Nothing;
+        self.is_used = false;
+    }
+
+    /// Whether it sends now, or None if its radio is off.
+    pub(super) fn sends(&self) -> Option<bool> {
+        match self.does {
+            Does::Nothing | Does::Waits => None,
+            Does::Shows(_) | Does::Answers(_) => Some(self.begins.is_none()),
+            Does::IsAsked(_) | Does::Hears(_) | Does::Ends => Some(false),
+        }
     }
 }
 
@@ -129,11 +143,13 @@ impl Parts {
     }
 
     fn plan_blue(&mut self) {
-        let at = if matches!(self.blue.does, Does::Nothing) { u64::MAX } else { self.blue.at * US };
+        let next = self.blue.begins.unwrap_or(u64::MAX).min(self.blue.at);
+        let at = if matches!(self.blue.does, Does::Nothing) { u64::MAX } else { next * US };
         self.set_due(due::BLUE, at);
     }
 
     fn begin_plans(&mut self, now: u64, space: &mut Space) {
+        self.blue.is_used = true;
         let first = self.get(FIRST) & PLACE;
         if first != 0 && matches!(self.blue.does, Does::Nothing) {
             self.take_plan(first, now / US, space);
@@ -144,6 +160,7 @@ impl Parts {
     fn stop_plans(&mut self) {
         self.set(NOW, 0);
         self.set(NEXT, 0);
+        self.hunger.is_new = true;
         self.blue.does = Does::Nothing;
         self.plan_blue();
     }
@@ -215,10 +232,14 @@ impl Parts {
     }
 
     pub(super) fn blue_moves(&mut self, now: u64, space: &mut Space) {
+        if self.blue.begins.take_if(|b| *b * US <= now).is_some() {
+            self.hunger.is_new = true;
+        }
         while !matches!(self.blue.does, Does::Nothing) && self.blue.at * US <= now {
             let at = self.blue.at;
             let plan = self.blue.plan;
-            if std::env::var("DBG").is_ok() { eprintln!("{at} {plan:x} {:02x?}", self.blue.does); }
+            self.hunger.is_new = true;
+            self.blue.begins = None;
             let megahertz = (word(space, plan + 20) >> 8 & 127) as u8;
             let channel = central::channel(megahertz);
             let link = self.link(space);
@@ -233,7 +254,6 @@ impl Parts {
                     self.set(NOW, 5 << 29 | plan & PLACE);
                     let next = word(space, plan) & PLACE;
                     self.set(NEXT, next);
-                    self.hunger.is_new = true;
                     space.store(plan + 40, 4, 0);
                     let role = word(space, plan + 4) >> 20 & 15;
                     if late > 60 {
@@ -244,6 +264,7 @@ impl Parts {
                         let first = word(space, link);
                         let message = self.shows(first, link, space);
                         self.blue.at = at + READY + central::duration(&message);
+                        self.blue.begins = Some(at + READY);
                         self.blue.does = Does::Shows(message);
                     } else if role == 2 {
                         let wide = word(space, plan + 28);
@@ -260,13 +281,13 @@ impl Parts {
                             None => (self.blue.does, self.blue.at) = (Does::Ends, until),
                         }
                     } else {
-                        eprintln!("role {role} {:08x?}", space.read(plan, 64));
+                        self.see_looking_for_others();
                         let ahead = word(space, plan + 12).wrapping_sub(at as u32) as i32;
                         (self.blue.does, self.blue.at) = (Does::Ends, at + ahead.max(0) as u64);
                     }
                 }
                 Does::Shows(message) => {
-                    match self.blue.central.hear(&message, channel, at) {
+                    match self.blue.central.hear(&message, at) {
                         Some(question) => {
                             self.blue.at = at + GAP + central::duration(&question);
                             self.blue.does = Does::IsAsked(question);
@@ -282,6 +303,7 @@ impl Parts {
                         let next = word(space, first);
                         let message = self.shows(next, link, space);
                         self.blue.at = at + GAP + central::duration(&message);
+                        self.blue.begins = Some(at + GAP);
                         self.blue.does = Does::Shows(message);
                     } else {
                         self.blue.does = Does::Ends;
@@ -307,6 +329,7 @@ impl Parts {
                     }
                     let answer = self.answer(link, space);
                     self.blue.at = at + GAP + central::duration(&answer);
+                    self.blue.begins = Some(at + GAP);
                     self.blue.does = Does::Answers(answer);
                 }
                 Does::Answers(answer) => match self.blue.central.go_on(&answer, at) {
@@ -316,10 +339,7 @@ impl Parts {
                     }
                     None => self.blue.does = Does::Ends,
                 },
-                Does::Ends => {
-                    self.hunger.is_new = true;
-                    self.end_plan(now / US, space);
-                }
+                Does::Ends => self.end_plan(now / US, space),
             }
         }
         // The program may look what is on its way, and where the next goes.
@@ -358,5 +378,134 @@ impl Parts {
         let own = u64::from(self.get(from)) | u64::from(self.get(from + 4)) << 32;
         message[0] = message[0] & !0x40 | (is_random as u8) << 6;
         [&message[..2], &own.to_le_bytes()[..6], &message[2..size]].concat()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::memory::Memory;
+    use super::super::super::model;
+    use super::*;
+    use crate::central::{Ask, Told};
+    use std::sync::Arc;
+
+    const OWN: [u8; 6] = [1, 2, 3, 4, 5, 6];
+    /// Where the test keeps things, below the places of the chip.
+    const PLAN: u32 = 0x1000;
+    const LINK: u32 = 0x1100;
+    const PLACES: u32 = 0x1200;
+    const TEXT: u32 = 0x2000;
+
+    struct Bench {
+        parts: Parts,
+        space: Space,
+        us: u64,
+    }
+
+    impl Bench {
+        fn new() -> Bench {
+            let mut parts = Parts::new(Arc::new([]), None);
+            let mut space = Space::new(model::C6, Arc::new([]), Memory::new(0, 0));
+            parts.set(LIST + 0x80C, u32::from_le_bytes([1, 2, 3, 4]));
+            parts.set(LIST + 0x810, u32::from_le_bytes([5, 6, 0, 0]));
+            parts.set(ENABLED, DONE);
+            // Four buffers, one after the other.
+            for k in 0..4 {
+                let place = PLACES + 0x100 + k * 16;
+                Self::put(&mut space, place, &[if k < 3 { place + 16 } else { 0 }, TEXT + 0x1000 + k * 0x200]);
+            }
+            Self::put(&mut space, LINK + 8, &[PLACES + 0x100]);
+            Self::put(&mut space, LINK + 20, &[FREE]);
+            Bench { parts, space, us: 0 }
+        }
+
+        fn put(space: &mut Space, at: u32, words: &[u32]) {
+            (0u32..).zip(words).for_each(|(k, w)| space.store(RAM | at + 4 * k, 4, *w));
+        }
+
+        fn word(&mut self, at: u32) -> u32 {
+            word(&mut self.space, RAM | at)
+        }
+
+        /// Something to send, at one of the places.
+        fn text(&mut self, k: u32, next: u32, head: u8, size: u8, content: &[u8]) {
+            Self::put(&mut self.space, PLACES + k * 16, &[next, TEXT + k * 0x200]);
+            self.space.write(RAM | TEXT + k * 0x200 + 16, &[&[head, size][..], content].concat());
+        }
+
+        /// Carries out one plan.
+        fn plan(&mut self, role: u32, megahertz: u32, start: u64, window: u32) {
+            Self::put(&mut self.space, PLAN, &[0, role << 20 | LINK, start as u32, 0, 0, megahertz << 8, 0, window]);
+            self.parts.write_blue(CLEARS, DONE, self.us * US, &mut self.space);
+            self.parts.write_blue(FIRST, PLAN, self.us * US, &mut self.space);
+            self.parts.write_blue(START, 1, self.us * US, &mut self.space);
+            while !matches!(self.parts.blue.does, Does::Nothing) {
+                self.us += 1;
+                self.parts.blue_moves(self.us * US, &mut self.space);
+                assert!(self.us < start + 100_000);
+            }
+            assert_eq!(self.parts.get(EVENTS), DONE);
+        }
+
+        fn kept(&mut self, k: u32) -> Vec<u8> {
+            let at = RAM | TEXT + 0x1000 + k * 0x200 + 28;
+            let size = self.space.load(at + 1, 1).unwrap() as usize;
+            self.space.read(at, size + 2)
+        }
+
+        /// It shows itself, and is asked for more or to be joined.
+        fn shows(&mut self, start: u64) {
+            Self::put(&mut self.space, LINK, &[PLACES]);
+            self.text(0, PLACES + 16, 0, 9, &[2, 1, 6]);
+            self.text(1, 0, 4, 8, &[1, 9]);
+            self.plan(6, 24, start, 0);
+        }
+    }
+
+    #[test]
+    fn it_shows_itself_and_tells_more_when_it_is_asked() {
+        let mut b = Bench::new();
+        b.parts.blue.central.ask(Ask::Look(true));
+        b.shows(100);
+        let told = b.parts.blue.central.take_told();
+        let [Told::Shows(shown)] = &told[..] else { panic!("{told:?}") };
+        assert_eq!((shown.who, shown.is_open, shown.is_random), (OWN, true, false));
+        assert_eq!((&shown.says[..], &shown.adds[..]), (&[2, 1, 6][..], &[1, 9][..]));
+        // The question lies in the first buffer, with its beginning: 40 µs until the radio is ready, 19 bytes, and the gap.
+        assert_eq!(b.kept(0)[..2], [0x43, 12]);
+        assert_eq!(b.word(TEXT + 0x1000 + 16), 100 + 40 + 19 * 8 + 150 + 44);
+        // It went on for the question of 22 bytes, another gap and the answer.
+        assert_eq!(b.us, 100 + 40 + 19 * 8 + 150 + 22 * 8 + 150 + 18 * 8 + 150 + 40);
+    }
+
+    #[test]
+    fn it_is_joined_and_talks() {
+        let mut b = Bench::new();
+        b.parts.blue.central.ask(Ask::Join(OWN));
+        b.shows(100);
+        let wish = b.kept(0);
+        assert_eq!((wish[0] & 15, wish[1]), (5, 34));
+        assert_eq!(b.parts.blue.central.take_told(), [Told::Joined(OWN)]);
+        // The first talk comes on the first channel that the wish names, in a window of 2.5 ms.
+        let access = u32::from_le_bytes(wish[14..18].try_into().unwrap());
+        Bench::put(&mut b.space, LINK + 48, &[access]);
+        Bench::put(&mut b.space, LINK, &[PLACES + 0x40]);
+        Bench::put(&mut b.space, PLACES + 0x40, &[PLACES + 0x20]);
+        b.text(2, PLACES + 0x30, 3, 1, &[0x12]);
+        b.text(3, 0, 2, 7, &[3, 0, 4, 0, 7, 8, 9]);
+        let first = b.us - 190 + 1250 + 6 * 1250;
+        let mhz = 2 * (u32::from(wish[35] & 31) + 1);
+        b.parts.blue.central.ask(Ask::Say(vec![1, 0, 4, 0, 0x55]));
+        b.plan(2, mhz, first, 2500);
+        // It has sent both, in one talk, and heard two messages.
+        assert_eq!(b.parts.blue.central.take_told(), [Told::Says(vec![3, 0, 4, 0, 7, 8, 9])]);
+        assert_eq!(b.word(PLAN + 40), 1 << 11);
+        let heard: Vec<Vec<u8>> = (1..3).map(|k| b.kept(k)).collect();
+        assert_eq!((heard[0][0] & 3, heard[0][2]), (3, 0x0C));
+        assert_eq!((heard[1][0] & 3, &heard[1][2..]), (2, &[1, 0, 4, 0, 0x55][..]));
+        // Nothing comes on another channel.
+        let next = first + 30_000;
+        b.plan(2, 2, next, 2500);
+        assert_eq!(b.word(PLAN + 40), 0);
     }
 }
