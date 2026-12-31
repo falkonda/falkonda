@@ -118,7 +118,7 @@ pub fn place(field: &Field, p: Pt) -> Option<(usize, usize)> {
     is_in.then_some((x as usize, y as usize))
 }
 
-/// The part of a board that lies in a rectangle.
+/// A board as dots.
 pub struct Picture {
     pub field: Field,
     /// Where there is board at all.
@@ -129,20 +129,15 @@ pub struct Picture {
 }
 
 impl Picture {
-    /// `None` for a board without any size. Without a rectangle it is all of the board.
-    pub fn new(outlines: &Outlines, stack: &Stack, only: Option<Rect>) -> Option<Picture> {
+    /// `None` for a board without any size.
+    pub fn new(outlines: &Outlines, stack: &Stack) -> Option<Picture> {
         let board = outlines.board;
         let area = board_area_or(board, ERROR, || around(board)).area;
-        let mut all = area.bounds();
-        if let Some(only) = only {
-            let (a, b) = (all, only);
-            all.min = Pt { x: a.min.x.max(b.min.x), y: a.min.y.max(b.min.y) };
-            all.max = Pt { x: a.max.x.min(b.max.x), y: a.max.y.min(b.max.y) };
-        }
+        let all = area.bounds();
         if area.is_empty() || all.min.x >= all.max.x || all.min.y >= all.max.y {
             return None;
         }
-        // The dots stay where they are, whatever part of the board is asked for.
+
         let from = Pt { x: all.min.x.div_euclid(DOT) * DOT, y: all.min.y.div_euclid(DOT) * DOT };
         let count = |a: Nm, b: Nm| ((i64::from(b) - i64::from(a)) as usize).div_ceil(DOT as usize);
         let field =

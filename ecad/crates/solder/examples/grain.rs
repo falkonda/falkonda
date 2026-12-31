@@ -8,7 +8,7 @@ fn main() {
     let all: Vec<String> = std::env::args().skip(1).collect();
     let board = Board::open(std::path::Path::new(&all[0])).unwrap();
     let at = |i: usize| all[i].parse::<f64>().unwrap();
-    let bed = Bed::new(&board, None).unwrap();
+    let bed = Bed::new(&board).unwrap();
     let small: Vec<Small> = Small::all(&board).into_iter().take(150).collect();
     let run = |g| {
         let start = Instant::now();

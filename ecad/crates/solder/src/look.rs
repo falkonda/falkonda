@@ -6,6 +6,7 @@ use ecad_board::{Board, Footprint, Pad};
 use ecad_geom::Pt;
 use ecad_poly::{Fit, PolySet};
 use ecad_rules::Item;
+use ecad_shape::item::Outlines;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -17,8 +18,6 @@ const UNEVEN: f64 = 0.15;
 const NEAR: f64 = 500_000.0;
 /// How far outside of the pad its connections are looked at, in nanometres.
 const RIM: i32 = 60_000;
-/// From this part of its rim on, copper all around a pad counts as solid.
-const SOLID: f64 = 0.6;
 /// A first, quick look is good enough for parts that are this much below their limit.
 const CLEAR: f64 = 0.33;
 /// Boards are hardly ever thicker, in millimetres. Files that say so are often wrong.
@@ -108,7 +107,7 @@ impl Look {
         if small.is_empty() {
             return Look::default();
         }
-        let Some(bed) = Bed::new(board, None) else { return Look::default() };
+        let Some(bed) = Bed::new(board) else { return Look::default() };
         let known = std::mem::take(&mut *memory.0.lock().unwrap());
         let all: Vec<(u64, Seen)> = small
             .par_iter()
@@ -171,10 +170,13 @@ fn short(v: f64) -> String {
 }
 
 impl Hangs {
-    pub fn of(bed: &Bed, f: &Footprint, p: &Pad) -> Hangs {
-        let own = bed.outlines.polygons(Item::Pad(f, p), f.side, 0, Fit::Inside);
-        let rim = bed.outlines.polygons(Item::Pad(f, p), f.side, RIM, Fit::Inside);
-        let zones = bed.board.zones.iter().filter(|z| z.net == p.net && z.keepout.is_none());
+    /// From this part of the rim on, copper all around a pad counts as solid.
+    pub const SOLID: f64 = 0.6;
+
+    pub fn of(outlines: &Outlines, f: &Footprint, p: &Pad) -> Hangs {
+        let own = outlines.polygons(Item::Pad(f, p), f.side, 0, Fit::Inside);
+        let rim = outlines.polygons(Item::Pad(f, p), f.side, RIM, Fit::Inside);
+        let zones = outlines.board.zones.iter().filter(|z| z.net == p.net && z.keepout.is_none());
         let fills: Vec<&ecad_board::ZoneFill> = zones
             .flat_map(|z| &z.fills)
             .filter(|fill| fill.layer == f.side)
@@ -185,9 +187,9 @@ impl Hangs {
         let ends_here = |t: &&ecad_board::Track| {
             t.layer == f.side && t.net == p.net && (own.contains(t.start) || own.contains(t.end))
         };
-        let mut tracks: Vec<f64> = bed.board.tracks.iter().filter(ends_here).map(|t| mm(t.width)).collect();
+        let mut tracks: Vec<f64> = outlines.board.tracks.iter().filter(ends_here).map(|t| mm(t.width)).collect();
         tracks.sort_by(|a, b| b.total_cmp(a));
-        let vias = bed.board.vias.iter().filter(|v| v.net == p.net && v.layers().contains(f.side));
+        let vias = outlines.board.vias.iter().filter(|v| v.net == p.net && v.layers().contains(f.side));
         let edge = |v: &ecad_board::Via| {
             far(&own, v.position)
         };
@@ -200,7 +202,7 @@ impl Hangs {
     fn words(&self) -> String {
         let plural = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
         let area = match self.spokes.len() {
-            _ if self.area >= SOLID => Some("lies solid in a copper area".to_owned()),
+            _ if self.area >= Hangs::SOLID => Some("lies solid in a copper area".to_owned()),
             0 => None,
             1 => Some(format!("hangs on a copper area by a bridge of {} mm", short(self.spokes[0]))),
             n => {
@@ -264,7 +266,7 @@ fn stands(bed: &Bed, seen: &Seen) -> Fault {
     let ends = small.ends(bed.board);
     let late = seen.ends.late();
     let [slow, quick] = [ends[late], ends[1 - late]];
-    let [on_slow, on_quick] = [slow, quick].map(|p| Hangs::of(bed, f, p).words());
+    let [on_slow, on_quick] = [slow, quick].map(|p| Hangs::of(&bed.outlines, f, p).words());
     let apart = seen.ends.apart();
     let high = bed.high();
     let thick = match high > THICK {
@@ -292,13 +294,12 @@ fn three(v: f64) -> String {
 
 /// Whether one pad gets much more paste than the other.
 fn uneven(board: &Board, small: &Small) -> Option<Fault> {
-    let f = &board.footprints[small.part as usize];
     let ends = small.ends(board);
-    let [a, b] = ends.map(|p| crate::paste(board, f, p));
+    let [a, b] = small.pastes(board);
     let pad = usize::from(b > a);
     let (more, less) = (a.max(b), a.min(b));
     // Large parts stay down by their own weight.
-    if small.size >= Size::I0805 || less >= (1.0 - UNEVEN) * more {
+    if small.size >= Size::I0805 || !crate::paste::is_plain(small, board) || less >= (1.0 - UNEVEN) * more {
         return None;
     }
     let text = format!(

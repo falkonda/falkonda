@@ -15,7 +15,7 @@ fn main() {
     }
     let board = Board::open(std::path::Path::new(&path)).unwrap();
     let start = std::time::Instant::now();
-    let bed = Bed::new(&board, None).unwrap();
+    let bed = Bed::new(&board).unwrap();
     let made = start.elapsed();
     let small = Small::all(&board);
     let mut all: Vec<_> = small.par_iter().map(|s| (s, bed.ends(s, &oven, ecad_solder::Grain::FINE))).collect();

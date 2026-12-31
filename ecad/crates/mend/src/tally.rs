@@ -5,7 +5,7 @@ use ecad_sexpr::NodeId;
 use std::collections::BTreeMap;
 
 /// The kind and the things that it is about, whatever their order.
-type Key = (Kind, Vec<NodeId>);
+pub(crate) type Key = (Kind, Vec<NodeId>);
 
 #[derive(Clone, Default)]
 pub(crate) struct Tally(BTreeMap<Key, usize>);
@@ -32,6 +32,7 @@ impl Tally {
         findings.iter().filter(|f| matters(f)).for_each(|f| *all.entry(key(f)).or_default() += 1);
         Tally(all)
     }
+
 
     pub fn count(&self, key: &Key) -> usize {
         self.0.get(key).copied().unwrap_or_default()

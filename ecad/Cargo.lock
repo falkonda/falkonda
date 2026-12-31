@@ -1305,6 +1305,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-simulate",
+ "ecad-solder",
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
@@ -1890,9 +1891,13 @@ dependencies = [
  "ecad-edit",
  "ecad-fill",
  "ecad-geom",
+ "ecad-poly",
  "ecad-rules",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-signal",
+ "ecad-solder",
+ "rayon",
 ]
 
 [[package]]

@@ -117,8 +117,8 @@ pub struct Bed<'a> {
 }
 
 /// All of a board together, which says how hot the air has to be for it.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Whole {
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+struct Whole {
     /// Square millimetres on both sides without parts on them.
     open: f64,
     /// Joules for each degree.
@@ -171,24 +171,16 @@ fn floors(board: &Board, stack: &Stack) -> Vec<Floor> {
 }
 
 impl<'a> Bed<'a> {
-    /// All of a board, or only what matters to one part, if the whole is known already. `None` for a
-    /// board without any size.
-    pub fn new(board: &'a Board, only: Option<(&Small, Whole)>) -> Option<Bed<'a>> {
+    /// `None` for a board without any size.
+    pub fn new(board: &'a Board) -> Option<Bed<'a>> {
         let stack = Stack::of(board);
         let outlines = Outlines::without_rules(board, crate::dots::ERROR);
-        let reach = |s: &Small| {
-            let ends = s.ends(board).map(|p| p.position);
-            Rect::of(ends).grown(((REACH + 2.0) * 1e6) as i32)
-        };
-        let picture = Picture::new(&outlines, &stack, only.map(|o| reach(o.0)))?;
+
+        let picture = Picture::new(&outlines, &stack)?;
         let floors = floors(board, &stack);
         let bulks: Vec<Option<Bulk>> = board.footprints.iter().map(Bulk::of).collect();
-        let whole = only.map_or_else(|| Whole::of(&picture, &stack, &floors, &bulks), |o| o.1);
+        let whole = Whole::of(&picture, &stack, &floors, &bulks);
         Some(Bed { board, outlines, stack, picture, floors, bulks, whole })
-    }
-
-    pub fn whole(&self) -> Whole {
-        self.whole
     }
 
     /// How thick the board is, in millimetres.
@@ -613,7 +605,7 @@ impl<'a, 'b> Window<'a, 'b> {
                 let to = self.node(cell, floor);
                 self.links.push((node, to, PASTE * wide * metal / PRINTED * share));
             }
-            let paste = crate::paste(board, f, ends[i]);
+            let paste = crate::paste::over(board, f, ends[i]);
             let own = self.under(&shapes[i]);
             for &(cell, share) in &own {
                 let at = self.node(cell, floor) as usize;

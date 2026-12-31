@@ -32,7 +32,7 @@ fn main() {
     for (name, x, w, h) in [("C_0201_0603Metric", 0.64, 0.46, 0.4), ("C_0402_1005Metric", 0.96, 0.56, 0.62), ("C_0603_1608Metric", 1.55, 0.9, 0.95), ("C_0805_2012Metric", 1.9, 1.0, 1.45)] {
         for (layers, vias, pour, spokes, thick) in [(2, 0, true, false, 1.6), (2, 0, true, true, 1.6), (2, 2, false, false, 1.6), (2, 4, true, false, 1.6), (4, 0, true, false, 1.6), (4, 1, false, false, 1.6), (4, 4, true, false, 1.6), (4, 4, true, true, 1.6), (8, 4, true, false, 1.6), (12, 4, true, false, 2.4)] {
             let b = board(layers, vias, pour, spokes, name, x, w, h, thick);
-            let bed = Bed::new(&b, None).unwrap();
+            let bed = Bed::new(&b).unwrap();
             let s = Small::of(&b, 0).unwrap();
             let e = |ramp: f64, gives: f64, wind: f64| { let e = bed.ends(&s, &Oven { ramp, gives, wind, ..Oven::default() }, ecad_solder::Grain::FINE); e.apart() };
             let u = bed.ends(&s, &Oven::default(), ecad_solder::Grain::FINE);
