@@ -99,6 +99,9 @@ const FRONT: u32 = 1 << 14;
 /// them away when it switches it on.
 const RADIO_OFF: u32 = 0x600A_0910;
 const IS_OFF: u32 = 0xA00;
+/// The same of the ESP32-C3: the library takes the clocks of the radio away between two notices.
+const C3_RADIO_CLOCKS: u32 = 0x6002_6014;
+const C3_RADIO: u32 = 1;
 
 /// Counts the current.
 #[derive(Clone, Copy, Default, Debug)]
@@ -113,7 +116,7 @@ pub struct Hunger {
 impl Parts {
     /// Whether a place has to do with the current.
     pub(super) fn feeds(at: u32) -> bool {
-        at == RADIO_CLOCKS || at == RADIO_OFF
+        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS)
     }
 
     /// How much of its parts has a clock.
@@ -141,7 +144,10 @@ impl Parts {
         }
         let hz = HZ as f64 / f64::from(self.step);
         let parts = f.parts * self.awake_parts();
-        let is_on = self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0;
+        let is_on = match self.model() {
+            Model::C3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
+        };
         let radio = match self.sends_now() {
             Some(rate) if rate <= 11.0 && rate != 6.0 && rate != 9.0 => f.sends_old,
             Some(_) => f.sends,

@@ -489,6 +489,7 @@ impl Parts {
             self.asked.forget();
         }
         if is_radio(at) {
+            self.hunger.is_new |= Parts::feeds(at);
             self.asked.forget();
             self.set_own(at, value);
             return true;
