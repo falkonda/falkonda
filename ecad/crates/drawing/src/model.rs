@@ -1,7 +1,7 @@
 //! The paper around a model that can be turned.
 
 use crate::sheet::{LARGE, LETTER, P2, PAPERS, Scale, Sheet, room};
-use crate::{Drawing, SheetChange, facts, finished};
+use crate::{Drawing, SheetChange, facts};
 use ecad_board::Board;
 use ecad_scene::Stand;
 
@@ -22,5 +22,5 @@ pub fn for_model(board: &Board, name: &str, date: &str) -> (Drawing, [P2; 2]) {
         s.canvas.text(text, [area.min[0], y], Stand::left(height));
         y += height + 3.5;
     }
-    (finished(s), [area.min, area.max])
+    (s.finish(), [area.min, area.max])
 }

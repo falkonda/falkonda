@@ -47,6 +47,22 @@ Falkonda goes by the names of the nets and the kinds of the pins. What nobody ha
 your plugs, and it finds more. How much a contact carries is a usual value for its kind. Look in the data sheet of the
 maker before a cable carries as much as it can.
 
+## One cable for several boards
+
+Click a cable, or its line at the right. Below the boards you see it with each wire in its colour.
+
+- **Branch from** one of its plugs leads it to one more board. Each pin goes where the net has the same name; a supply, its
+  ground and a bus such as SDA and SCL go to both. Where one wire goes to two boards, a splice joins them at the branch.
+- **Tie together with** another cable makes one bundle of both, such as from two plugs of a main board that part on
+  their way. Every cable keeps its length. **Tie all together** takes all that go the same way.
+- At the right are the lengths, such as `Main.J3 to A`: from each plug to the branch A and from there on. A piece that several
+  cables share makes all of them longer.
+- Click the colour beside a pin to choose another one. By itself ground is black, a supply red, and no two signals look alike.
+- **Save its drawing** writes a PDF for whoever makes the cable: its plugs with every pin, all lengths, how thick each
+  piece is, the wires with colour, copper and the length to cut, the splices, which wires to twist, and what to order.
+
+Falkonda also tells if the pin that feeds several cables carries less than all of them take together.
+
 ## Look at it in 3D
 
 Choose **In 3D** at the top of the page. All boards stand there as they will in the case: those that are plugged together
@@ -64,7 +80,7 @@ lie over each other as far apart as their plugs hold them, and cables go from pl
 
 **Make all files** writes one folder for the whole product: the files for the factory of each board, `parts.csv` with the
 parts of all boards in one list, `cables.csv` with each wire of each cable, and `cable-parts.csv` with the housings,
-contacts and wire to order.
+contacts and wire to order. `cables.pdf` has the drawing of every cable.
 
 ## As a command
 
@@ -74,6 +90,11 @@ ecad product robot.ecad_product                       # what is joined, and what
 ecad product robot.ecad_product join main.J3 eye.J1 --cable 300
 ecad product robot.ecad_product fix                   # cross wires where that helps
 ecad product robot.ecad_product pins main.J3          # what each pin meets, and what to order
+ecad product robot.ecad_product branch main.J3 foot.J1     # the same cable goes to a second board
+ecad product robot.ecad_product bundle main.J3 main.J4     # two cables become one that branches
+ecad product robot.ecad_product way main.J3 A 150          # millimetres from a plug to the branch A
+ecad product robot.ecad_product colour main.J3 2 OG        # orange
+ecad product robot.ecad_product drawing cables.pdf         # for whoever makes them
 ecad product robot.ecad_product begin hat main.J1 main.J2   # a new board that sits on both
 ecad product robot.ecad_product together              # where each board stands, and what is in the way
 ecad product robot.ecad_product gap main.J5 11        # millimetres between two boards that are plugged together
