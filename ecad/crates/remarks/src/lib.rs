@@ -88,13 +88,26 @@ pub fn author(folder: &Path) -> String {
     git.filter(named).or_else(user).unwrap_or_else(|| "Somebody".to_owned())
 }
 
+/// To the microsecond, always with as many digits, so that the texts sort as the times do.
+fn now() -> String {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    format!("{}.{:06}Z", ecad_fab::Stamp::at(since.as_secs()).time, since.subsec_micros())
+}
+
+/// The next microsecond, or nothing at the end of a second.
+fn next(time: &str) -> Option<String> {
+    let (second, part) = time.strip_suffix('Z')?.split_once('.')?;
+    let part = part.parse::<u32>().ok().filter(|p| *p < 999_999)? + 1;
+    Some(format!("{second}.{part:06}Z"))
+}
+
 impl Event {
     pub fn new(by: &str, what: What) -> Event {
         let by = by.trim();
         Event {
             id: ecad_edit::new_id(),
             by: if by.is_empty() { "Somebody".to_owned() } else { by.to_owned() },
-            time: ecad_fab::Stamp::now().time + "Z",
+            time: now(),
             what,
         }
     }
@@ -125,6 +138,20 @@ impl Remarks {
         let key = |e: &Event| (e.time.clone(), e.id.clone());
         let at = self.events.partition_point(|e| key(e) < key(&event));
         self.events.insert(at, event);
+    }
+
+    /// What is said last counts last, also when a clock is behind or two things happen at once: their order would be that
+    /// of their ids, which is chance.
+    fn put_last(&mut self, mut event: Event) {
+        let before = self.events.iter().filter(|e| e.about() == event.about()).map(|e| &e.time).max();
+        if let Some(later) = before.filter(|b| **b >= event.time).and_then(|b| next(b)) {
+            event.time = later;
+        }
+        while self.events.iter().any(|e| e.time == event.time) {
+            let Some(later) = next(&event.time) else { break };
+            event.time = later;
+        }
+        self.put(event);
     }
 
     /// Without those that were taken away. The oldest first.

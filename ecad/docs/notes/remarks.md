@@ -11,6 +11,8 @@ State: 31 December 2026. Crate `ecad-remarks`, commands `ecad remarks` and `ecad
   somebody committed are skipped, and lines of a newer version are kept.
 - `add` reads the file again before it writes, so that two windows don't lose each other's words. The panel looks every two
   seconds if somebody else wrote.
+- What is written last counts last: times go to the microsecond, and `add` moves a time that is not later than what it answers
+  (`put_last`). With whole seconds two commands in one second counted by their random ids, so by chance.
 - The number of a remark counts by time. After a merge numbers can shift; ids don't.
 
 **Places.** A remark on a part keeps the id of the part and the place in its own turn, so it goes along when the part moves,

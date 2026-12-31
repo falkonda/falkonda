@@ -164,7 +164,7 @@ impl Remarks {
     /// Adds something to the file at once, together with what others may have written there since.
     pub fn add(&mut self, design: &Path, event: Event) -> Result<(), Trouble> {
         let mut now = Remarks::load(design)?;
-        now.put(event);
+        now.put_last(event);
         let path = path_for(design);
         let unwritten = |e| Trouble::Write(path.clone(), e);
         if !path.exists() {

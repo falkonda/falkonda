@@ -158,3 +158,31 @@ fn a_tick_gets_old_when_what_it_is_about_changes() {
     assert_eq!(Seen::of(Some(&again), None), Seen::of(Some(&board), None));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn what_is_said_last_counts_also_within_one_moment() {
+    let dir = folder("moment");
+    let design = dir.join("a.kicad_pcb");
+    let mut all = Remarks::default();
+    let now = Event::new("Ann", say("0", None)).time;
+    let mut write = |what, time: &str| {
+        let event = Event { time: time.to_owned(), ..Event::new("Ann", what) };
+        all.add(&design, event).unwrap();
+    };
+    for i in 0..20 {
+        write(say(&i.to_string(), None), &now);
+    }
+    let tick = |how| What::Tick { to: "board-mains".into(), how, seen: String::new(), text: String::new() };
+    for how in [How::Wrong, How::Good].repeat(10) {
+        write(tick(how), &now);
+    }
+    // The clock of this one is an hour behind.
+    write(tick(How::Skip), "2026-01-01T00:00:00.000000Z");
+    let read = Remarks::load(&design).unwrap();
+    let said: Vec<String> = read.all().into_iter().map(|r| r.text).collect();
+    assert_eq!(said, (0..20).map(|i| i.to_string()).collect::<Vec<_>>());
+    let review = read.review(&Seen::default());
+    let point = review.points.iter().find(|p| p.id == "board-mains").unwrap();
+    assert_eq!(point.tick.as_ref().unwrap().how, How::Skip);
+    std::fs::remove_dir_all(dir).unwrap();
+}
