@@ -197,3 +197,7 @@ NE5532* | onsemi NE5532/D, Rev. 2, September 2013 | speed, current, how far its 
 LM78## L78## MC78## LM7805* L7805* LM7812* L7812* | onsemi MC7800/D, Rev. 29, November 2021, the twin of all of them | highest supply, drop, current (pages 2 and 3) | how fast it follows its load
 LM79## L79## MC79## LM7905* L7905* LM7912* L7912* | onsemi MC7900/D, Rev. 21, October 2021, the twin of all of them | highest supply, drop, current (pages 2 and 3) | how fast it follows its load
 NCP163* | onsemi NCP163/D, Rev. 16, June 2024 | highest supply, drop, current (pages 4 and 5) | how fast it follows its load
+
+# What KiCad's library draws and says of a part (example `about` of this crate).
+SN74LVC1G123* 74LVC1G123* | KiCad 11, 74xGxx:74LVC1G123 | pins, and that each trigger starts it anew | how long it stays on, its other figures
+7445* SN7445* | KiCad 11, 74xx_IEEE:7445 | pins, and that its outputs only pull down | how strongly they pull, delay

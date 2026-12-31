@@ -1,6 +1,6 @@
 # Drivers, lines, amplifiers and sensors by their pins
 
-Goal: any chip does its work on the running board, not only those with a program. Chips that only move levels or make a voltage in proportion are lines in tables, read by their pin names. See [board-simulation](board-simulation.md) and, for chips that speak by IÂ²C and SPI, [devices](devices.md).
+Goal: any chip does its work on the running board, not only those with a program. Chips that only move levels or make a voltage in proportion are lines in tables, read by their pin names. See [board-simulation](board-simulation.md) and, for chips that speak by I²C and SPI, [devices](devices.md).
 
 ## State
 - `cargo run --release -p ecad-bench --example known [LIBRARY]` counts how many chips of KiCad's library have a model (`all`: also those of our own): 9,743 of 20,072. With a library it lists those that don't. Regulators 3,232, by tables 1,994, logic 1,580, power modules 1,407, amplifiers and comparators 531, chips on buses 517, with programs 362.
@@ -35,18 +35,18 @@ Counted on 100 open boards of other people from GitLab, 31 December 2026: `cargo
 - What they were compared with stands in the next part.
 
 ## What they were compared with
-Task of 31 December 2026: chips from memory against something real, the most used first. 188 lines in `checked.txt`, most for a whole family: 21 against whole or nearly whole sheets of onsemi, 88 against drivers of Linux 7.4 or Arduino libraries (registers, addresses, commands, values after switch-on), the rest against the figures on the product pages of the shop LCSC, which copies them from the sheets.
+Task of 31 December 2026: chips from memory against something real, the most used first. 190 lines in `checked.txt`, most for a whole family: 21 against whole or nearly whole sheets of onsemi, 88 against drivers of Linux 7.4 or Arduino libraries (registers, addresses, commands, values after switch-on), the rest against the figures on the product pages of the shop LCSC, which copies them from the sheets, or the symbols of KiCad.
 
 | | compared | were wrong |
 | --- | --- | --- |
 | Families whose registers or commands were compared | 88 | 24 |
 | Chips and families whose volts, amperes and times were compared | 84 | 24 |
 
-- **More than one in four was wrong**, so what isn't compared yet will have as many mistakes. Of the 710 chips on the 100 boards that do something, 50 were compared with a sheet, 414 in part with something else, and 246 with nothing.
+- **More than one in four was wrong**, so what isn't compared yet will have as many mistakes. Of the 710 chips on the 100 boards that do something, 50 were compared with a sheet, 420 in part with something else, and 240 with nothing.
 - The worst: an LTC2991 taken for an LTC2990; a TMP75B with the resolution of a TMP75; clocks that didn't say that their time was lost; W25X, MX25U, AT25DF and other flash with wrong numbers; HDC1000 and SH1107 taken for their younger brothers; TS5A23157 with 1 Ω instead of 10; ADuM1201A with 12 ns instead of 50; SN74LV1T and LV4T, whose inputs are made for a lower level, with a limit at half the supply; 74AUP that did nothing below 1.4 V; optocouplers several times too fast at 100 Ω; the AH1902 at 3 mT instead of 4.8.
 - Sources that may be read by programs: onsemi one by one with 10 s between two, kernel.org, downloads.arduino.cc, product pages of LCSC slowly and one by one (not the PDFs of TI, ADI, ST, Nexperia, Microchip and others there, whose makers forbid it). SPICE and IBIS models that may be used cover none of the frequent chips. Facts only were taken, no code.
 - LCSC is a copy: it often doesn't say whether a figure is typical or the most. It never makes a chip count as compared with its sheet.
-- The 75 that stand most often on the 100 boards. "In part" means that `checked.txt` also says what is open. Eight of the first 60 and nine of these have no source that a program may read, so 66 of the most used are compared:
+- The 75 that stand most often on the 100 boards. "In part" means that `checked.txt` also says what is open. Of the first 60 there are 53 compared, of all 75 there are 68. The other seven have no source that a program may read: LT6600-2.5, G3VM-61VR, MAX15053, DIO7527, LTC6241, MP8904 and MPM3840. Whoever has their PDFs can drop them in:
 
 | Chip | On the boards | Compared with | |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ Task of 31 December 2026: chips from memory against something real, the most use
 | SN74AVC2T245RSWR | 4 | LCSC C128418 | in part |
 | SN74LV1T125DCKR | 4 | LCSC C473338 | in part |
 | SN74LV4T125PWR | 4 | LCSC C90755 | in part |
-| SN74LVC1G123DCT | 4 | **not checked** |  |
+| SN74LVC1G123DCT | 4 | KiCad 11, 74xGxx:74LVC1G123 | in part |
 | TCAN337GD | 4 | LCSC C191004 | in part |
 | TLC555QDR | 4 | LCSC C6986 | in part |
 | UCC27517ADBV | 4 | LCSC C2653784 | in part |
@@ -117,7 +117,7 @@ Task of 31 December 2026: chips from memory against something real, the most use
 | TPS7A4901DGNT | 3 | LCSC C16430 | in part |
 | TS3A27518E-Q1 | 3 | LCSC C443721 | in part |
 | ULN2803 | 3 | LCSC C9683 | in part |
-| 7445 | 2 | **not checked** |  |
+| 7445 | 2 | KiCad 11, 74xx_IEEE:7445 | in part |
 | 74AHC1G09GV | 2 | onsemi MC74VHC1G09/D, Rev. 26, December 2026, its twin | in part |
 | 74AHC1G14SE-7 | 2 | onsemi MC74VHC1G14/D, Rev. 30, January 2026, its twin | in part |
 | 74AHCT541 | 2 | LCSC C50989 | in part |
@@ -140,11 +140,11 @@ Task of 31 December 2026: chips from memory against something real, the most use
 ## How it is checked
 - `crates/bench/tests/wired.rs`, `gains.rs`, `relays.rs`: small boards against figures of the data sheets, such as the gain of an INA180 by its name, 1 % for an LT6106, 10 mV for an AD8221, 5 mV for an ACS712, the 200 ms of a MAX809, 2.0 V between the lines of CAN.
 - Compared so far: what `checked.txt` and the top of `facts.txt` list, and the efficiency of the NCP1597A. The pins of the relays were compared with the drawing of each symbol. Unsure: an L9110 with both inputs high.
-- A whole board, made with `ecad make` from a schematic and run with a program: L298N with a load, ACS712, LM35 behind an MCP6001, LM4040 as reference, MAX811 at the reset, PC817, ULN2003A with a relay, MAX485, A1101. The program reads 25.0 Â°C for 25 and 59.8 for 60, and 0.41 A through 22 Î© at 90 % of 12 V less the loss of the L298. It runs 1.25 times faster than real time.
+- A whole board, made with `ecad make` from a schematic and run with a program: L298N with a load, ACS712, LM35 behind an MCP6001, LM4040 as reference, MAX811 at the reset, PC817, ULN2003A with a relay, MAX485, A1101. The program reads 25.0 °C for 25 and 59.8 for 60, and 0.41 A through 22 Ω at 90 % of 12 V less the loss of the L298. It runs 1.25 times faster than real time.
 
 ## Known gaps
 - Few of these yet: chips for batteries, character displays, audio amplifiers, light sensors, USB to serial.
-- 74LVC of all makers have the outputs of onsemi's NL27WZ17 and thresholds between that and the NC7SZ14; 74AHC with hysteresis those of the MC74VHC1G14. A 74ABT pulls up as a bipolar one does, from memory. The outputs of an NB4L52 go from the ground to the supply, by its sheet they stay 1 and 1.8 V below it. The ways of a 74HC4051 have 60 Î© at any supply; at 3 V its sheet shows 60 to 130 Î©.
+- 74LVC of all makers have the outputs of onsemi's NL27WZ17 and thresholds between that and the NC7SZ14; 74AHC with hysteresis those of the MC74VHC1G14. A 74ABT pulls up as a bipolar one does, from memory. The outputs of an NB4L52 go from the ground to the supply, by its sheet they stay 1 and 1.8 V below it. The ways of a 74HC4051 have 60 Ω at any supply; at 3 V its sheet shows 60 to 130 Ω.
 - Relays have no kick of the coil and contacts that don't bounce. The filter pin of an ACS712 does nothing.
 - 3.3 V at an input that asks for more is only told by not working.
 
