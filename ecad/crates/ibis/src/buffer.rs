@@ -22,6 +22,8 @@ const MENDS: f64 = 3.0;
 /// An edge begins when a half has changed by so much.
 const BEGUN: f64 = 0.005;
 /// Up to here tables of currents and of edges count as saying the same.
+/// The power that says how near to its start or its end an edge has to be to count as at rest.
+const AT_REST: i32 = 64;
 const APART: f64 = 0.02;
 /// Low is the lower half alone, high the upper one.
 const RESTS: [[f64; 2]; 2] = [[0.0, 1.0], [1.0, 0.0]];
@@ -30,6 +32,8 @@ const RESTS: [[f64; 2]; 2] = [[0.0, 1.0], [1.0, 0.0]];
 pub enum Side {
     Sends,
     Hears,
+    /// Sends, but only what it holds at rest is asked for, which is quick to know.
+    Still,
 }
 
 /// Why a model can't be used.
@@ -84,16 +88,18 @@ struct Edge {
     /// Seconds that are left out at its start.
     skips: f64,
     on: Vec<[f64; 2]>,
+    /// How much of its way each step has behind it, at the load that has the least and at the one that has the most.
+    gone: Vec<[f64; 2]>,
 }
 
 impl Edge {
-    /// Bends it a little so that it leads from one rest to the other.
-    fn lead(&mut self, start: [f64; 2], end: [f64; 2], which: usize) {
+    /// Bends it a little so that it leads from one rest to the other. Only where the volts are at their start or their end
+    /// already: there it hardly moves them, and on the way it would.
+    fn lead(&mut self, start: [f64; 2], end: [f64; 2]) {
         let (first, last) = (self.on[0], self.on[STEPS]);
-        let whole = last[which] - first[which];
-        for o in &mut self.on {
-            let part = if whole.abs() > 0.2 { ((o[which] - first[which]) / whole).clamp(0.0, 1.0) } else { 0.0 };
-            (0..2).for_each(|k| o[k] += (start[k] - first[k]) * (1.0 - part) + (end[k] - last[k]) * part);
+        for (o, gone) in self.on.iter_mut().zip(std::mem::take(&mut self.gone)) {
+            let (early, late) = ((1.0 - gone[1].clamp(0.0, 1.0)).powi(AT_REST), gone[0].clamp(0.0, 1.0).powi(AT_REST));
+            (0..2).for_each(|k| o[k] += (start[k] - first[k]) * early + (end[k] - last[k]) * late);
         }
         self.on[STEPS] = end;
     }
@@ -164,7 +170,7 @@ impl Buffer {
         b.add_always(model, corner, supply);
         for (name, mode) in &model.adds {
             let mode = mode.to_ascii_lowercase();
-            let counts = mode == "all" || (mode == "driving") == (side == Side::Sends);
+            let counts = mode == "all" || (mode == "driving") == (side != Side::Hears);
             if let Some(sub) = file.submodels.iter().find(|s| s.name.eq_ignore_ascii_case(name)).filter(|_| counts) {
                 b.add_always(sub, corner, supply);
             }
@@ -194,6 +200,9 @@ impl Buffer {
         if b.up.is_none() && b.down.is_none() {
             return Err(Flaw::NoCurrents);
         }
+        if side == Side::Still {
+            return Ok(b);
+        }
         let mut edges = Vec::new();
         let mut apart = 0.0f64;
         for rises in [true, false] {
@@ -217,7 +226,7 @@ impl Buffer {
             b.rests = [mean(rise.on[0], fall.on[STEPS]), mean(rise.on[STEPS], fall.on[0])];
         }
         for (e, rises) in [(&mut rise, true), (&mut fall, false)] {
-            e.lead(b.rest(!rises), b.rest(rises), usize::from(b.up.is_none()));
+            e.lead(b.rest(!rises), b.rest(rises));
         }
         // Both wait until the quicker one begins. What the chip needs to make up its mind is not of the board.
         let begins = |e: &Edge| {
@@ -371,12 +380,39 @@ impl Buffer {
         out
     }
 
-    /// What the pin looks like for small changes while it is high or low, in ohms, with a line of 50 ohms at it.
+    /// A pin of which only the usual values are known: its ohms, the volts it is fed with, how long its edges take from
+    /// 10 % to 90 %, and what it holds.
+    pub fn usual(ohms: f64, volts: f64, edge: f64, farads: f64) -> Buffer {
+        let line = |sign: f64| Curve::new(vec![[0.0, 0.0], [1.0, sign / ohms]]);
+        // An edge like a bell curve summed up, over six times its spread to both sides together.
+        let spread = edge / 2.563;
+        let every = 6.0 * spread / STEPS as f64;
+        let part = |i: usize| {
+            let x = (i as f64 / STEPS as f64 - 0.5) * 6.0;
+            let tail = |x: f64| 1.0 / (1.0 + (-1.5976 * x - 0.070_56 * x.powi(3)).exp());
+            let (first, last) = (tail(-3.0), tail(3.0));
+            (tail(x) - first) / (last - first)
+        };
+        let rise = (0..=STEPS).map(|i| [part(i), 1.0 - part(i)]).collect();
+        let fall = (0..=STEPS).map(|i| [1.0 - part(i), part(i)]).collect();
+        Buffer {
+            farads,
+            supply: volts,
+            up: Some(Pull { curve: line(-1.0), from: Some(volts) }),
+            down: Some(Pull { curve: line(1.0), from: None }),
+            edges: Some([rise, fall].map(|on| Edge { every, skips: 0.0, on, gone: Vec::new() })),
+            always: Vec::new(),
+            ends: [-BEYOND, volts + BEYOND],
+            ..Buffer::resistor(1.0, 0.0)
+        }
+    }
+
+    /// The ohms behind which a source without limits would send the same edge into a line of 50 ohms.
     pub fn ohms(&self, is_high: bool) -> f64 {
         let on = self.rest(is_high);
-        let other = self.volts(self.rest(!is_high), 1e6, 0.0);
-        let volts = self.volts(on, 50.0, other);
-        1.0 / self.amps(volts, on).1.max(1e-9)
+        let other = self.volts(self.rest(!is_high), 1e6, self.supply / 2.0);
+        let (free, volts) = (self.volts(on, 1e6, self.supply / 2.0), self.volts(on, 50.0, other));
+        50.0 * (free - volts).abs() / (volts - other).abs().max(1e-6)
     }
 
     /// How far the volts where an edge begins and ends are from those that the currents lead to.
@@ -471,7 +507,13 @@ impl Buffer {
         let mut last = start;
         let mut on = Vec::with_capacity(STEPS + 1);
         let mut runs: Vec<f64> = seen(0).into_iter().map(|s| s.0).collect();
+        let ways: Vec<[f64; 2]> = seen(0).into_iter().zip(seen(STEPS)).map(|(a, b)| [a.0, b.0 - a.0]).collect();
+        let mut gone = Vec::with_capacity(STEPS + 1);
         for i in 0..=STEPS {
+            let far = runs.iter().zip(&ways).filter(|(_, w)| w[1].abs() > 0.05).map(|(v, w)| (v - w[0]) / w[1]);
+            let all = far.fold([f64::MAX, f64::MIN], |g, p| [g[0].min(p), g[1].max(p)]);
+            let time = i as f64 / STEPS as f64;
+            gone.push(if all[0] > all[1] { [time; 2] } else { all });
             let mut rows: Vec<([f64; 2], f64)> = Vec::with_capacity(2);
             // By load: the amperes that count always and their growth, and how both halves' amperes grow.
             let mut slopes: Vec<(f64, f64, [f64; 2])> = Vec::with_capacity(2);
@@ -534,7 +576,7 @@ impl Buffer {
                 }
             }
         }
-        Edge { every, skips: 0.0, on }
+        Edge { every, skips: 0.0, on, gone }
     }
 }
 

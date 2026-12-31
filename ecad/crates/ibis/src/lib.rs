@@ -18,4 +18,4 @@ pub use curve::Curve;
 pub use file::*;
 pub use meet::{Fault, Meeting, Play, Seat};
 pub use number::number;
-pub use open::{Opened, open, open_bytes};
+pub use open::{Opened, is_inside, open, open_bytes};

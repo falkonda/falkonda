@@ -9,17 +9,20 @@
 //! Not in it: jitter and noise of the chips, tracks on the next signal layer, and holes beside holes.
 
 use crate::channel::{Channel, Without};
+use crate::models::Models;
+use crate::pins::{Die, Ends, Named, step_of, worked};
 use crate::traffic::Traffic;
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_geom::{MM, Nm, Pt, Rect};
+use ecad_ibis::Side;
 use ecad_intent::{Duty, Lane};
 use ecad_roles::Kind;
 use ecad_schematic::PinKind;
 use ecad_shape::Tree;
 use ecad_signal::Place;
 use ecad_wave::beside::{Between, between, silence};
-use ecad_wave::{Beside, Branch, Clocking, Complex, Eye, GROUND, Line, Network, Node, Port, Wave, worst};
+use ecad_wave::{Beside, Branch, Clocking, Complex, Eye, GROUND, Line, Network, Node, Port, STEPS, Wave, worst};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -41,6 +44,8 @@ const PROTECTION: [f64; 2] = [2e-12, 0.5e-12];
 const NOTHING: f64 = 1e-3;
 /// More chips on one signal are not tried each with each.
 const WAYS: usize = 12;
+/// Edges that files tell are sorted into kinds that are apart by this factor, as each kind has to be worked out.
+const KINDS: f64 = 1.25;
 
 /// What a receiver sees of a signal.
 #[derive(Clone, Debug)]
@@ -58,6 +63,13 @@ pub struct Sight {
     pub noises: Vec<(NetId, f64)>,
     /// How much of the way could not be worked out, in millimetres.
     pub unknown: f64,
+    /// The models of the chip that sends and of the one that receives. `None` for usual values.
+    pub models: [Option<Named>; 2],
+    /// Where the volts at the receiver are known: the most of a zero and the least of a one, for the places in the bit
+    /// that the eye has.
+    pub levels: Option<Vec<[f64; 2]>>,
+    /// What the maker of the receiver says it takes for a zero and for a one.
+    pub wants: Option<[f64; 2]>,
     signal: usize,
 }
 
@@ -67,8 +79,23 @@ impl Sight {
         self.eye.height_for(self.traffic.limit.map_or(0.0, |l| l.part))
     }
 
+    /// Volts that zeros and ones have to spare against what the maker of the receiver asks for, if both are known.
+    pub fn spare(&self) -> Option<[f64; 2]> {
+        let ([low, high], levels) = (self.wants?, self.levels.as_ref()?);
+        let part = self.traffic.limit.map_or(0.0, |l| l.part);
+        let count = ((part * STEPS as f64).ceil() as usize).clamp(1, STEPS);
+        let worst = |w: &[[f64; 2]]| {
+            w.iter().fold([f64::INFINITY; 2], |s, l| [s[0].min(low - l[0]), s[1].min(l[1] - high)])
+        };
+        let least = |s: &[f64; 2]| s[0].min(s[1]);
+        levels.windows(count).map(worst).max_by(|a, b| least(a).total_cmp(&least(b)))
+    }
+
     /// Whether the receiver sees enough. `None` where no limit is known.
     pub fn is_open(&self) -> Option<bool> {
+        if let Some(spare) = self.spare() {
+            return Some(spare.iter().all(|s| *s >= 0.0));
+        }
         self.traffic.limit.map(|l| self.height() >= l.volts)
     }
 }
@@ -97,6 +124,9 @@ pub(crate) struct Way {
     /// At the silicon, the positive line first.
     pub ports: Vec<Port>,
     pub nets: Vec<NetId>,
+    /// The traffic of the signal, with what the files of the makers say about both chips.
+    pub traffic: Traffic,
+    pub ends: Ends,
     /// Whether a memory listens. `None` for all that has nothing to do with memories.
     is_write: Option<bool>,
 }
@@ -126,6 +156,7 @@ type Waves = HashMap<(usize, usize), Wave>;
 /// All fast signals of a board, ready to be looked at.
 pub struct Eyes<'a> {
     advisor: &'a Advisor,
+    models: Option<&'a Models>,
     signals: Vec<Signal>,
     beside: Vec<Vec<Near>>,
     /// Lines of all tracks of two signals side by side.
@@ -139,12 +170,22 @@ pub struct Eyes<'a> {
 impl<'a> Eyes<'a> {
     /// `speed` gives other bits per second than the usual ones, where the person knows better.
     pub fn new(advisor: &'a Advisor, board: &Board, speed: impl Fn(NetId) -> Option<f64> + Sync) -> Eyes<'a> {
+        Eyes::with(advisor, board, speed, None)
+    }
+
+    /// The same with the files of chip makers where there are some.
+    pub fn with(
+        advisor: &'a Advisor,
+        board: &Board,
+        speed: impl Fn(NetId) -> Option<f64> + Sync,
+        models: Option<&'a Models>,
+    ) -> Eyes<'a> {
         let traffic = |net: NetId, duty: Option<Duty>| {
             let bus = advisor.intent.line(net).iter().map(|&n| advisor.intent.net(n).bus);
             let traffic = bus.filter_map(|b| Traffic::of(b, duty)).next()?;
             Some(speed(net).map_or(traffic, |s| traffic.at(s)))
         };
-        let signals = Signal::all(advisor, board, &traffic);
+        let signals = Signal::all(advisor, board, &traffic, models);
         let mut lasting: HashMap<(u64, u64), f64> = HashMap::new();
         for s in &signals {
             let one = lasting.entry(kind_of(&s.traffic)).or_default();
@@ -157,7 +198,7 @@ impl<'a> Eyes<'a> {
         let line = |c: &Cut| Some((c.clone(), Line::of(&advisor.lines, &c.0, &c.1, advisor.lines.surface())?));
         let lines: HashMap<Cut, Line> = cuts.par_iter().filter_map(line).collect();
         beside.iter_mut().for_each(|b| b.retain(|n| lines.contains_key(&n.cut)));
-        Eyes { advisor, signals, beside, lines, between: Mutex::default(), lasting }
+        Eyes { advisor, models, signals, beside, lines, between: Mutex::default(), lasting }
     }
 
     /// Only the signals of these nets, and as if they had no neighbours: much quicker, for comparing.
@@ -176,14 +217,14 @@ impl<'a> Eyes<'a> {
             let traffic = line.iter().filter_map(|&n| Traffic::of(advisor.intent.net(n).bus, duty)).next()?;
             Some(speed(net).map_or(traffic, |s| traffic.at(s)))
         };
-        let signals = Signal::all(advisor, board, &traffic);
+        let signals = Signal::all(advisor, board, &traffic, None);
         let mut lasting: HashMap<(u64, u64), f64> = HashMap::new();
         for s in &signals {
             let one = lasting.entry(kind_of(&s.traffic)).or_default();
             *one = one.max(lasts(s));
         }
         let beside = vec![Vec::new(); signals.len()];
-        Eyes { advisor, signals, beside, lines: HashMap::new(), between: Mutex::default(), lasting }
+        Eyes { advisor, models: None, signals, beside, lines: HashMap::new(), between: Mutex::default(), lasting }
     }
 
     fn clocking(&self, traffic: &Traffic) -> Clocking {
@@ -230,7 +271,6 @@ impl<'a> Eyes<'a> {
         let w = &s.ways[way];
         let clocking = self.clocking(&s.traffic);
         let (through, loss) = s.arrives(w, &clocking)?;
-        let own = clocking.pulse(&through);
 
         let mut by_other: BTreeMap<usize, Vec<&Near>> = BTreeMap::new();
         for b in &self.beside[signal] {
@@ -275,9 +315,13 @@ impl<'a> Eyes<'a> {
             }
         }
         noises.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let eye = Eye::of(&clocking, &own, &together, more);
+        let (eye, levels) = s.eye(w, &clocking, &through, &together, more);
         let (nets, unknown) = (w.nets.clone(), s.channel.unknown);
-        Some(Sight { nets, from: w.from, to: w.to, traffic: s.traffic, eye, loss, noises, unknown, signal })
+        // Memories and pairs go by their standards.
+        let is_logic = !s.is_memory && w.nets.len() == 1;
+        let wants = w.ends.wants().filter(|_| is_logic && levels.is_some());
+        let traffic = Traffic { limit: s.traffic.limit, ..w.traffic };
+        Some(Sight { nets, from: w.from, to: w.to, traffic, eye, loss, noises, unknown, models: w.ends.named(), levels, wants, signal })
     }
 
     /// What comes out at the receiver from another signal with such bits.
@@ -322,11 +366,11 @@ impl<'a> Eyes<'a> {
     pub(crate) fn again(&self, board: &Board, sight: &Sight, without: &Without) -> Option<Eye> {
         let old = &self.signals[sight.signal];
         let channel = Channel::with(self.advisor, board, &old.channel.nets, self.advisor.lines.surface(), without);
-        let new = Signal::from(self.advisor, channel, old.traffic, old.beat, old.is_memory)?;
+        let new = Signal::from(self.advisor, channel, old.traffic, old.beat, old.is_memory, self.models)?;
         let way = new.ways.iter().find(|w| (w.from, w.to) == (sight.from, sight.to))?;
         let clocking = self.clocking(&new.traffic);
         let (through, _) = new.arrives(way, &clocking)?;
-        Some(Eye::of(&clocking, &clocking.pulse(&through), &[], sight.eye.noise))
+        Some(new.eye(way, &clocking, &through, &[], sight.eye.noise).0)
     }
 
     pub fn advisor(&self) -> &Advisor {
@@ -367,6 +411,18 @@ impl Signal {
         advisor: &Advisor,
         board: &Board,
         traffic: &(impl Fn(NetId, Option<Duty>) -> Option<Traffic> + Sync),
+        models: Option<&Models>,
+    ) -> Vec<Signal> {
+        Signal::all_with(advisor, board, traffic, models, None)
+    }
+
+    /// `calm` puts a resistor of some ohms right at a chip.
+    pub(crate) fn all_with(
+        advisor: &Advisor,
+        board: &Board,
+        traffic: &(impl Fn(NetId, Option<Duty>) -> Option<Traffic> + Sync),
+        models: Option<&Models>,
+        calm: Option<(u32, f64)>,
     ) -> Vec<Signal> {
         let duties = Duties::of(advisor);
         let mut known: BTreeMap<u32, NetId> = BTreeMap::new();
@@ -380,13 +436,20 @@ impl Signal {
         let signal = |&net: &NetId| {
             let duty = duties.0.get(&net).copied();
             let traffic = traffic(net, duty.map(|d| d.1))?;
-            let channel = Channel::of(advisor, board, net, advisor.lines.surface());
+            let mut channel = Channel::of(advisor, board, net, advisor.lines.surface());
+            if let Some((part, ohms)) = calm {
+                for end in channel.ends.iter_mut().filter(|e| e.pad.part == part) {
+                    let inner = channel.network.point();
+                    channel.network.branch(Branch::resistor(ohms), end.node, inner);
+                    end.node = inner;
+                }
+            }
             let beat = duty.and_then(|(memory, duty, lane, channel)| match duty {
                 Duty::Data | Duty::Strobe => Some(Beat::Lane(memory, lane?)),
                 Duty::Command | Duty::Clock => Some(Beat::Commands(memory, channel)),
                 Duty::Slow => None,
             });
-            Signal::from(advisor, channel, traffic, beat, duty.is_some())
+            Signal::from(advisor, channel, traffic, beat, duty.is_some(), models)
         };
         firsts.par_iter().filter_map(signal).collect()
     }
@@ -394,24 +457,27 @@ impl Signal {
     fn from(
         advisor: &Advisor,
         mut channel: Channel,
-        traffic: Traffic,
+        mut traffic: Traffic,
         beat: Option<Beat>,
         is_memory: bool,
+        models: Option<&Models>,
     ) -> Option<Signal> {
         // The net between the two resistors that end a pair has no partner, but is part of the pair.
         let is_pair = channel.nets.iter().any(|&n| advisor.intent.net(n).partner.is_some());
         let memories: Vec<u32> = advisor.intent.memories.iter().map(|m| m.part).collect();
-        let dies = dies(advisor, &mut channel, &traffic);
-        let mut parts: Vec<(u32, Vec<(NetId, Node)>)> = Vec::new();
+        let dies = dies(advisor, &mut channel, &traffic, models);
+        // Whether the board itself ends the pair with a resistor from line to line.
+        let is_ended = is_pair && ends_pair(advisor, &channel);
+        let mut parts: Vec<(u32, Vec<Die>)> = Vec::new();
         for (part, dies) in dies {
             // Of a pair, both lines have to get there.
             let side = |positive: bool| {
                 let is_side = |n: &ecad_intent::Net| n.partner.is_some() && n.is_positive == positive;
-                dies.iter().find(|d| is_side(advisor.intent.net(d.0)))
+                dies.iter().find(|d| is_side(advisor.intent.net(d.net)))
             };
             let nodes = match is_pair {
-                true => [side(true), side(false)].into_iter().flatten().copied().collect::<Vec<_>>(),
-                false => dies.first().copied().into_iter().collect(),
+                true => [side(true), side(false)].into_iter().flatten().cloned().collect::<Vec<_>>(),
+                false => dies.first().cloned().into_iter().collect(),
             };
             if nodes.len() == if is_pair { 2 } else { 1 } {
                 parts.push((part, nodes));
@@ -420,9 +486,12 @@ impl Signal {
         let is_plug = |part: &u32| advisor.roles.parts[*part as usize].kind == Kind::Connector;
         let has_chip = parts.iter().any(|p| !is_plug(&p.0));
         // A chip that only listens, such as one at the clock of its bus, sends nothing. If all do, nobody knows.
-        let only_hears = |(part, nodes): &(u32, Vec<(NetId, Node)>)| {
+        let only_hears = |(part, nodes): &(u32, Vec<Die>)| {
+            if nodes.iter().any(|n| n.never_sends) {
+                return true;
+            }
             let mut pads = advisor.roles.parts[*part as usize].pads.iter();
-            pads.all(|p| nodes.iter().all(|n| n.0 != p.net) || p.pin == Some(PinKind::Input))
+            pads.all(|p| nodes.iter().all(|n| n.net != p.net) || p.pin == Some(PinKind::Input))
         };
         let has_sender = parts.iter().any(|p| !only_hears(p));
         let mut ways = Vec::new();
@@ -433,20 +502,41 @@ impl Signal {
                 let is_wrong = is_memory && (sends_memory == hears_memory || (beat_is_command(beat) && sends_memory));
                 // Two plugs of a line with a chip are there to choose from.
                 let is_past = has_chip && is_plug(from) && is_plug(to);
-                if from == to || is_past || is_wrong || ways.len() == WAYS {
+                let is_deaf = hears.iter().any(|h| h.never_hears);
+                if from == to || is_past || is_wrong || is_deaf || ways.len() == WAYS {
                     continue;
                 }
-                let load = |n: &(NetId, Node), ohms: f64| Port::new(n.1, ohms);
-                let end = traffic.end.unwrap_or(1e6);
-                let ports = sends.iter().map(|n| load(n, traffic.ohms)).chain(hears.iter().map(|n| load(n, end)));
+                let all = |of: fn(&Die) -> Option<std::sync::Arc<crate::pins::Worked>>, dies: &[Die]| {
+                    dies.iter().map(of).collect::<Option<Vec<_>>>().unwrap_or_default()
+                };
+                let mut ends = Ends {
+                    sends: all(|d| d.sends.clone(), sends),
+                    hears: all(|d| d.hears.clone(), hears),
+                    farads: sends.iter().chain(hears).map(|d| d.farads).collect(),
+                    across: None,
+                };
+                if is_pair && !is_ended && ends.hears.first().is_some_and(|h| h.end.is_none()) {
+                    ends.across = traffic.end.map(|e| 2.0 * e);
+                }
+                let own = ends.traffic(traffic, is_pair);
+                let load = |n: &Die, ohms: f64| Port::new(n.node, ohms);
+                let end = own.end.unwrap_or(1e6);
+                let ports = sends.iter().map(|n| load(n, own.ohms)).chain(hears.iter().map(|n| load(n, end)));
                 ways.push(Way {
                     from: *from,
                     to: *to,
                     ports: ports.collect(),
-                    nets: hears.iter().map(|h| h.0).collect(),
+                    nets: hears.iter().map(|h| h.net).collect(),
+                    traffic: own,
+                    ends,
                     is_write: is_memory.then_some(hears_memory),
                 });
             }
+        }
+        // The whole signal keeps one time, that of its quickest edge, in a few kinds.
+        let quickest = ways.iter().filter(|w| w.ends.has_model()).map(|w| w.traffic.edge).fold(f64::INFINITY, f64::min);
+        if quickest.is_finite() {
+            traffic.edge = KINDS.powf((quickest.ln() / KINDS.ln()).floor());
         }
         (!ways.is_empty()).then(|| Signal { channel, traffic, beat, is_memory, ways })
     }
@@ -460,7 +550,7 @@ impl Signal {
 
     /// What the sender puts into its points, in amperes, from a zero to a one.
     fn feed(&self, way: &Way) -> Vec<(Node, f64)> {
-        let amps = self.traffic.volts / self.traffic.ohms;
+        let amps = way.traffic.volts / way.traffic.ohms;
         match way.ports.as_slice() {
             [p, n, ..] if way.nets.len() == 2 => vec![(p.at, amps / 2.0), (n.at, -amps / 2.0)],
             all => vec![(all[0].at, amps)],
@@ -510,6 +600,29 @@ impl Signal {
         Some((through, loss))
     }
 
+    /// The eye at the end of a way, and the most of a zero and the least of a one there, if its volts are known. Where a
+    /// file tells how a chip drives, both edges are followed as they are, else one stands for the other.
+    fn eye(
+        &self,
+        way: &Way,
+        clocking: &Clocking,
+        through: &[Complex],
+        together: &[Vec<f64>],
+        more: f64,
+    ) -> (Eye, Option<Vec<[f64; 2]>>) {
+        // Senders that make some bits smaller do it to the numbers only.
+        let is_plain = self.traffic.again >= 1.0;
+        if way.ends.has_model() && is_plain {
+            let nodes: Vec<Node> = way.ports.iter().map(|p| p.at).collect();
+            let edges = way.ends.play(&self.channel, &nodes, &way.traffic, step_of(clocking.bit), lasts(self));
+            if let Some(edges) = edges {
+                let (eye, levels) = Eye::of_edges(clocking, &edges, together, more);
+                return (eye, Some(levels));
+            }
+        }
+        (Eye::of(clocking, &clocking.pulse(through), together, more), None)
+    }
+
     fn waves(&self, way: &Way, feed: &[(Node, f64)], needed: &[(usize, usize)], hertz: &[f64]) -> Option<Waves> {
         if needed.is_empty() {
             return Some(Waves::new());
@@ -537,15 +650,28 @@ fn beat_is_command(beat: Option<Beat>) -> bool {
 }
 
 /// Adds the way inside of each chip, and gives its silicon for each part that can send or receive.
-fn dies(advisor: &Advisor, channel: &mut Channel, traffic: &Traffic) -> BTreeMap<u32, Vec<(NetId, Node)>> {
-    let mut out: BTreeMap<u32, Vec<(NetId, Node)>> = BTreeMap::new();
+fn dies(
+    advisor: &Advisor,
+    channel: &mut Channel,
+    traffic: &Traffic,
+    models: Option<&Models>,
+) -> BTreeMap<u32, Vec<Die>> {
+    let mut out: BTreeMap<u32, Vec<Die>> = BTreeMap::new();
     let network: &mut Network = &mut channel.network;
     for (end, inside) in channel.ends.iter().zip(&channel.inside) {
         let kind = advisor.roles.parts[end.pad.part as usize].kind;
         match kind {
             // What is on the other side of a plug goes on as a line that fits.
             Kind::Connector => {
-                out.entry(end.pad.part).or_default().push((end.net, end.node));
+                out.entry(end.pad.part).or_default().push(Die {
+                    net: end.net,
+                    node: end.node,
+                    farads: 0.0,
+                    sends: None,
+                    hears: None,
+                    never_sends: false,
+                    never_hears: false,
+                });
             }
             Kind::Protection | Kind::Diode => {
                 let farads = PROTECTION[usize::from(traffic.speed >= 1e9)];
@@ -553,18 +679,48 @@ fn dies(advisor: &Advisor, channel: &mut Channel, traffic: &Traffic) -> BTreeMap
             }
             // An oscillator sends as chips do.
             Kind::Chip | Kind::Regulator | Kind::Transistor | Kind::Crystal => {
+                let [sends, hears] = [Side::Sends, Side::Hears].map(|side| worked(models, advisor, end.pad, side, traffic));
+                let any = sends.as_ref().or(hears.as_ref());
                 let mut die = end.node;
                 if *inside <= 0.0 {
                     die = network.point();
-                    network.ideal(PACKAGE, traffic.pin.1, end.node, die);
+                    match any.and_then(|w| w.taken.way).filter(|w| w.henries > 0.0) {
+                        Some(way) => {
+                            network.branch(Branch::capacitor(way.farads), end.node, GROUND);
+                            network.branch(Branch { ohms: way.ohms, henries: way.henries, ..Branch::default() }, end.node, die);
+                        }
+                        None => network.ideal(PACKAGE, traffic.pin.1, end.node, die),
+                    }
                 }
-                network.branch(Branch::capacitor(traffic.pin.0), die, GROUND);
-                out.entry(end.pad.part).or_default().push((end.net, die));
+                let farads = any.map_or(traffic.pin.0, |w| w.buffer.farads);
+                network.branch(Branch::capacitor(farads), die, GROUND);
+                let [can_send, can_hear] = models.and_then(|m| m.can(advisor, end.pad)).unwrap_or([true; 2]);
+                out.entry(end.pad.part).or_default().push(Die {
+                    net: end.net,
+                    node: die,
+                    farads,
+                    sends,
+                    hears,
+                    never_sends: !can_send,
+                    never_hears: !can_hear,
+                });
             }
             _ => {}
         }
     }
     out
+}
+
+/// Whether a resistor lies from one line of a pair to the other one.
+fn ends_pair(advisor: &Advisor, channel: &Channel) -> bool {
+    let is_ours = |n: NetId| channel.nets.contains(&n);
+    let mut parts: Vec<u32> = channel.wiring.joints.iter().map(|j| j.pad.part).collect();
+    parts.sort_unstable();
+    parts.dedup();
+    parts.into_iter().map(|p| &advisor.roles.parts[p as usize]).any(|p| {
+        let sides: Vec<bool> = p.pads.iter().filter(|q| is_ours(q.net)).map(|q| advisor.intent.net(q.net).is_positive).collect();
+        p.kind == Kind::Resistor && sides.contains(&true) && sides.contains(&false) && p.value.is_none_or(|v| v < 300.0)
+    })
 }
 
 /// A track of a signal on the board.

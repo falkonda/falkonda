@@ -206,3 +206,117 @@ pub fn random_bits(count: usize) -> Vec<bool> {
         })
         .collect()
 }
+
+/// What a receiver sees after the driver was told to go up, and after it was told to go down, in [`STEPS`] steps for each
+/// bit. Both begin with where the line was at rest. Unlike a pulse this holds for drivers that rise in another way than
+/// they fall.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Edges {
+    pub up: Vec<f64>,
+    pub down: Vec<f64>,
+}
+
+impl Edges {
+    /// Volts at rest, low and high.
+    pub fn rests(&self) -> [f64; 2] {
+        [self.up[0], self.down[0]]
+    }
+
+    /// What an edge has changed so many steps after it began.
+    fn change(&self, is_up: bool, after: usize) -> f64 {
+        let [low, high] = self.rests();
+        match is_up {
+            true => self.up.get(after).map_or(high - low, |v| v - low),
+            false => self.down.get(after).map_or(low - high, |v| v - high),
+        }
+    }
+
+    /// The least volts of a one, or the most of a zero, so many steps after the bit began, with the worst bits before it
+    /// and, if they have begun by then, after it.
+    pub fn worst(&self, is_one: bool, after: usize) -> f64 {
+        let before = self.up.len().max(self.down.len()).div_ceil(STEPS);
+        let better = |a: f64, b: f64| if is_one { a.min(b) } else { a.max(b) };
+        let none = if is_one { f64::INFINITY } else { f64::NEG_INFINITY };
+        // The worst that can be there with the last bit a zero or a one, from bit to bit.
+        let mut worst = self.rests();
+        for age in (0..=before + after / STEPS).rev() {
+            // The bit that is looked at is the one that began `after` steps ago.
+            let ago = age * STEPS + after % STEPS;
+            let up = worst[0] + self.change(true, ago);
+            let down = worst[1] + self.change(false, ago);
+            worst = [better(worst[0], down), better(worst[1], up)];
+            if age == after / STEPS {
+                worst[usize::from(!is_one)] = none;
+            }
+        }
+        better(worst[0], worst[1])
+    }
+
+    /// What a receiver sees of a row of bits, in [`STEPS`] steps for each. The line was at rest at the first one before.
+    pub fn follow(&self, bits: &[bool]) -> Vec<f64> {
+        let long = self.up.len().max(self.down.len());
+        let mut out = Vec::with_capacity(bits.len() * STEPS);
+        let mut begun: std::collections::VecDeque<(usize, bool)> = Default::default();
+        let mut base = self.rests()[usize::from(bits[0])];
+        let mut last = bits[0];
+        for (i, &bit) in bits.iter().enumerate() {
+            if bit != last {
+                begun.push_back((i * STEPS, bit));
+                last = bit;
+            }
+            while let Some(&(at, up)) = begun.front().filter(|b| i * STEPS >= b.0 + long) {
+                base += self.change(up, usize::MAX);
+                begun.pop_front();
+                let _ = at;
+            }
+            for k in 0..STEPS {
+                let now = i * STEPS + k;
+                out.push(base + begun.iter().map(|&(at, up)| self.change(up, now - at)).sum::<f64>());
+            }
+        }
+        out
+    }
+}
+
+impl Eye {
+    /// The same as [`Eye::of`] for a driver whose edges are known. Gives beside the eye the least volts of a one and the
+    /// most of a zero, for the same places in the bit and with noise.
+    pub fn of_edges(clocking: &Clocking, own: &Edges, others: &[Vec<f64>], more: f64) -> (Eye, Vec<[f64; 2]>) {
+        let long = own.up.len().max(own.down.len());
+        // A single one among zeros.
+        let lone: Vec<f64> =
+            (0..long).map(|i| own.change(true, i) + if i < STEPS { 0.0 } else { own.change(false, i - STEPS) }).collect();
+        let window = |start: usize| -> f64 { lone[start..start + STEPS].iter().sum() };
+        let start = (0..=long.saturating_sub(STEPS)).max_by(|&a, &b| window(a).total_cmp(&window(b))).unwrap_or(0);
+        let more = more.max(0.0);
+        let sum = |pulse: &[f64], at: usize| pulse.iter().skip(at).step_by(STEPS).map(|v| v.abs()).sum::<f64>();
+        let each: Vec<([f64; 2], f64, f64)> = (0..STEPS)
+            .map(|i| {
+                let here = start + i;
+                let noise = more + others.iter().map(|o| sum(o, here % STEPS)).sum::<f64>();
+                ([own.worst(false, here), own.worst(true, here)], lone[here.min(long - 1)], noise)
+            })
+            .collect();
+        let open: Vec<f64> = each.iter().map(|(l, _, n)| l[1] - l[0] - n).collect();
+        let best = (0..STEPS).max_by(|&a, &b| open[a].total_cmp(&open[b])).unwrap_or(0);
+        let is_open = |i: &usize| open[*i] > 0.0;
+        let from = (0..=best).rev().take_while(is_open).last().unwrap_or(best);
+        let to = (best..STEPS).take_while(is_open).last().unwrap_or(best);
+        let middle = (from + to) / 2;
+        let (levels, full, noise) = each[middle];
+        let shut = f64::MIN.max(-full.abs());
+        let turned = |i: usize| (i + middle).checked_sub(STEPS / 2).filter(|&at| at < STEPS);
+        let volts = |i: usize| {
+            let at = turned(i).unwrap_or(if i < STEPS / 2 { 0 } else { STEPS - 1 });
+            [each[at].0[0] + each[at].2 / 2.0, each[at].0[1] - each[at].2 / 2.0]
+        };
+        let eye = Eye {
+            open: (0..STEPS).map(|i| turned(i).map_or(shut, |at| open[at])).collect(),
+            full,
+            echoes: full - (levels[1] - levels[0]),
+            noise,
+            delay: (start + middle) as f64 / STEPS as f64 * clocking.bit,
+        };
+        (eye, (0..STEPS).map(volts).collect())
+    }
+}

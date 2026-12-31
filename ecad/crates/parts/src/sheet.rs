@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// How the order numbers of makers begin, where nobody else has the same, and where they are.
-const MAKERS: [(&str, &str); 22] = [
+const MAKERS: [(&str, &str); 25] = [
     ("STM32 STM8 STM6 STSPIN VL53 LSM6 LIS2 LIS3 L78 L99 VN5 VN7", "st.com"),
     (
         "TPS TLV SN74 SN65 SN75 MSP430 MSPM0 DRV8 BQ2 BQ7 CC13 CC25 CC26 UCC INA2 OPA ADS1 TCA9 TMS320 LMR LMZ TXB TXS",
@@ -36,6 +36,9 @@ const MAKERS: [(&str, &str); 22] = [
     ("ACS7 A498 A495 A131", "allegromicro.com"),
     ("ICE40 LCMXO LFE5 LIFCL", "latticesemi.com"),
     ("XC6S XC7 XCZU XCKU", "amd.com"),
+    ("MT40 MT41 MT46 MT47 MT48 MT53 MT60 MT25Q MT29", "micron.com"),
+    ("IS42 IS43 IS45 IS46 IS61 IS62 IS66 IS25", "issi.com"),
+    ("S25F S25H S26K S27K S28H", "infineon.com"),
 ];
 
 /// Whether one asks for a certain part, such as `TPS54331DR`, and not for `opamp` or `100nF`.
@@ -71,6 +74,12 @@ pub fn page(order: &str) -> String {
     }
     let at = maker(order).map_or(String::new(), |m| format!("+site%3A{m}"));
     format!("https://duckduckgo.com/?q={query}+datasheet+filetype%3Apdf{at}")
+}
+
+/// The page to open for the signal model (IBIS) of a part, as [`page`] does it.
+pub fn model_page(order: &str) -> String {
+    let page = page(order);
+    page.replacen("+datasheet+filetype%3Apdf", "+IBIS+model", 1)
 }
 
 /// Where the browser of this user saves files.

@@ -153,7 +153,7 @@ fn a_line_answers_as_it_must() {
     let (near, far) = (n.point(), n.point());
     n.ideal(50.0, 2e-9, near, far);
     let open = Buffer::resistor(1e6, 0.0);
-    let seats = [Seat { at: near, farads: b.farads }, Seat { at: far, farads: 0.0 }];
+    let seats = [Seat { at: near, farads: b.farads, is_in: false }, Seat { at: far, farads: 0.0, is_in: false }];
     let meeting = Meeting::new(&n, &seats, 5e-12, 8192, 20e9).unwrap();
     let play = Play { buffer: &b, starts_high: false, changes: vec![(1e-9, true)] };
     let got = meeting.play(&[play, Play::quiet(&open)]).unwrap();
@@ -172,10 +172,21 @@ fn a_meeting_of_one_is_the_pin_alone() {
     let mut n = Network::default();
     let at = n.point();
     n.branch(Branch::resistor(100.0), at, GROUND);
-    let meeting = Meeting::new(&n, &[Seat { at, farads: b.farads }], 5e-12, 2048, 40e9).unwrap();
+    let meeting = Meeting::new(&n, &[Seat { at, farads: b.farads, is_in: false }], 5e-12, 2048, 40e9).unwrap();
     let changes = vec![(1e-9, true), (5e-9, false)];
     let got = meeting.play(&[Play { buffer: &b, starts_high: false, changes: changes.clone() }]).unwrap();
     let alone = b.alone(100.0, 0.0, 0.0, false, &changes, 5e-12, 2048);
     let far = got[0].iter().zip(&alone).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
     assert!(far < 0.02, "{far}");
+}
+
+/// What nobody gave a file for is as strong and as steep as it was told.
+#[test]
+fn a_usual_pin_is_as_told() {
+    let b = Buffer::usual(50.0, 2.0, 1e-9, 0.0);
+    let got = b.alone(50.0, 0.0, 0.0, false, &[(0.0, true)], 2e-12, 1500);
+    assert!(got[0].abs() < 1e-6 && (got[1499] - 1.0).abs() < 1e-6, "{} {}", got[0], got[1499]);
+    let when = |volts: f64| got.iter().position(|v| *v > volts).unwrap() as f64 * 2e-12;
+    let edge = when(0.9) - when(0.1);
+    assert!((edge - 1e-9).abs() < 0.02e-9, "{edge}");
 }

@@ -23,6 +23,8 @@ const ROUNDS: usize = 60;
 pub struct Seat {
     pub at: Node,
     pub farads: f64,
+    /// Whether the network has these farads already.
+    pub is_in: bool,
 }
 
 /// What a pin does. One that sends no edges stays as it starts, and one that listens has nothing to say.
@@ -82,29 +84,49 @@ pub struct Meeting {
     /// After a long time, as long as nothing on the way holds direct current back, and what really is.
     settled: Vec<f64>,
     direct: Vec<f64>,
+    /// Volts at each seat from the currents that are fed in.
+    lifted: Vec<f64>,
 }
 
 impl Meeting {
     /// `steps` is how many are followed, `highest` the frequency up to which the network is looked at.
     pub fn new(network: &Network, seats: &[Seat], every: f64, steps: usize, highest: f64) -> Result<Meeting, Fault> {
+        Meeting::fed(network, seats, &[], every, steps, highest)
+    }
+
+    /// The same with direct current that flows into the network at some points, in amperes: a resistor to a supply is
+    /// one to ground and such a current.
+    pub fn fed(network: &Network, seats: &[Seat], feeds: &[(Node, f64)], every: f64, steps: usize, highest: f64) -> Result<Meeting, Fault> {
         let steps = steps.next_power_of_two();
         let n = seats.len();
         let mut network = network.clone();
         let farads: Vec<f64> = seats.iter().map(|s| s.farads.max(LEAST)).collect();
-        seats.iter().zip(&farads).for_each(|(s, &c)| network.branch(Branch::capacitor(c), s.at, GROUND));
+        for (s, &c) in seats.iter().zip(&farads) {
+            let more = if s.is_in { c - s.farads } else { c };
+            if more > 0.0 {
+                network.branch(Branch::capacitor(more), s.at, GROUND);
+            }
+        }
         let ports: Vec<Port> = seats.iter().map(|s| Port::new(s.at, HELD)).collect();
         let step = 1.0 / (every * steps as f64);
         let count = ((highest / step).ceil() as usize).clamp(2, steps / 2 - 1);
         let hertz: Vec<f64> = (0..=count).map(|i| i as f64 * step).collect();
         let one = |s: &mut ecad_wave::Solved| -> Vec<Complex> {
-            seats.iter().flat_map(|from| {
+            let mut out = Vec::with_capacity(n * n + n);
+            for from in seats {
                 let volts = s.fed(&[(from.at, 1.0)]);
-                seats.iter().map(move |to| volts[to.at])
-            }).collect()
+                out.extend(seats.iter().map(|to| volts[to.at]));
+            }
+            if !feeds.is_empty() {
+                let volts = s.fed(feeds);
+                out.extend(seats.iter().map(|to| volts[to.at]));
+            }
+            out
         };
         // By frequency, then from, then to.
         let mut all = network.with(&ports).each(&hertz, one).map_err(|_| Fault::Network)?;
         let direct: Vec<f64> = (0..n * n).map(|k| all[0][k % n * n + k / n].re).collect();
+        let lifted = (0..n).map(|k| all[0].get(n * n + k).map_or(0.0, |v| v.re)).collect();
         for k in 0..n * n {
             // Something holds direct current back: codes see to it that it does not matter.
             let (now, next) = (all[0][k], all[1][k]);
@@ -152,7 +174,7 @@ impl Meeting {
             let end = beside * (1.0 - (1.0 - left) / x);
             [left, whole - end, end]
         });
-        Ok(Meeting { every, steps, seats: n, own: own.collect(), rest, settled, direct })
+        Ok(Meeting { every, steps, seats: n, own: own.collect(), rest, settled, direct, lifted })
     }
 
     /// The volts at each seat, step by step. All were at rest for long before the start.
@@ -167,7 +189,7 @@ impl Meeting {
             .zip(&rest_on)
             .map(|(p, on)| if is_held && p.buffer.sends() && !p.changes.is_empty() { [0.5; 2] } else { *on })
             .collect();
-        let anchor = self.at_rest(plays, &middle, &self.direct, &vec![0.0; n])?;
+        let anchor = self.at_rest(plays, &middle, &self.direct, &self.lifted)?;
         let push = |k: usize, volts: f64, on: [f64; 2]| {
             let (amps, siemens) = plays[k].buffer.amps(volts, on);
             (volts / HELD - amps, 1.0 / HELD - siemens)

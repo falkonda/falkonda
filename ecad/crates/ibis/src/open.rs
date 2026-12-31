@@ -101,3 +101,15 @@ fn joined(mut out: Opened) -> Opened {
     out.files = files;
     out
 }
+
+/// Whether a zip has such files, without reading them. Zips in it count as if they had some if they say so in their name.
+pub fn is_inside(path: &Path) -> bool {
+    let Ok(file) = std::fs::File::open(path) else { return false };
+    let Ok(zip) = zip::ZipArchive::new(std::io::BufReader::new(file)) else { return false };
+    let is_one = |name: &str| {
+        let name = name.to_ascii_lowercase();
+        let inner = name.rsplit(['/', '\\']).next().unwrap_or("");
+        !inner.starts_with("._") && (inner.ends_with(".ibs") || inner.ends_with(".zip") && inner.contains("ibis"))
+    };
+    zip.file_names().any(|n| n.is_ok_and(|n| is_one(&n)))
+}

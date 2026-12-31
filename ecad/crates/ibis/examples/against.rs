@@ -68,7 +68,7 @@ fn main() {
         text += &receiver.spice("rx", &format!("n{end}"), false, &[], long);
         let every = long / 16384.0;
         let clock = Instant::now();
-        let seats = [Seat { at: die, farads: sender.farads }, Seat { at: end, farads: receiver.farads }];
+        let seats = [Seat { at: die, farads: sender.farads, is_in: false }, Seat { at: end, farads: receiver.farads, is_in: false }];
         let highest = (6.0 / (sender.lasts() / 4.0)).min(0.45 / every).max(20e9);
         let meeting = Meeting::new(&net, &seats, every, 16384, highest).unwrap();
         let plays = [Play { buffer: &sender, starts_high: false, changes: changes.to_vec() }, Play::quiet(&receiver)];

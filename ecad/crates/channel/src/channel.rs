@@ -61,6 +61,8 @@ pub struct Channel {
     pub stretches: Vec<Option<usize>>,
     /// The point of the circuit for each place of the wiring.
     pub nodes: Vec<Node>,
+    /// Resistors to a net that holds its voltage: where, the ohms, and the volts if they are known.
+    pub held: Vec<(Node, f64, Option<f64>)>,
     /// Stretches that no plane carries, or that could not be worked out, in millimetres.
     pub unknown: f64,
 }
@@ -151,6 +153,7 @@ impl Channel {
             }
             ends.push((End { pad: j.pad, net: j.net, node: at }, j.inside));
         }
+        let mut held = Vec::new();
         for (pads, joints) in small {
             let part = pads[0].part;
             if board.footprints[part as usize].has_attribute("dnp") || without.parts.contains(&part) {
@@ -164,8 +167,12 @@ impl Channel {
                     // Its other side, if that holds its voltage.
                     let other = pads.iter().find(|p| **p != j.pad).map(|p| part.pads[p.pad as usize].net);
                     let holds = |n: NetId| matches!(advisor.roles.kind(n), NetKind::Ground | NetKind::Supply);
-                    if other.is_some_and(holds) {
+                    if let Some(net) = other.filter(|&n| holds(n)) {
                         network.branch(branch, *a, GROUND);
+                        let volts = if advisor.roles.kind(net) == NetKind::Ground { Some(0.0) } else { advisor.intent.net(net).volts };
+                        if branch.ohms > 0.0 && branch.farads.is_none() {
+                            held.push((*a, branch.ohms, volts));
+                        }
                     }
                 }
                 _ => {}
@@ -173,7 +180,7 @@ impl Channel {
         }
         ends.sort_by_key(|e| (e.0.pad.part, e.0.pad.pad));
         let (ends, inside) = ends.into_iter().unzip();
-        Channel { network, nets: nets.to_vec(), ends, inside, wiring, stretches, nodes, unknown }
+        Channel { network, nets: nets.to_vec(), ends, inside, wiring, stretches, nodes, held, unknown }
     }
 }
 
