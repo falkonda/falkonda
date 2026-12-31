@@ -294,7 +294,7 @@ mod tests {
     #[test]
     fn links_lead_from_one_program_to_the_other() {
         let all = [Page { id: "boards/keys.md", group: START, text: "# K" }, Page { id: "parts/case.md", group: START, text: "# C" }, Page { id: "install.md", group: START, text: "# I" }];
-        assert_eq!(leads(&all, "parts/case.md", "../../../ecad/docs/guide/keys.md"), Some(To::Page("boards/keys.md")));
+        assert_eq!(leads(&all, "parts/case.md", "https://github.com/falkonda/falkonda/blob/main/ecad/docs/guide/keys.md"), Some(To::Page("boards/keys.md")));
         assert_eq!(leads(&all, "README.md", "../../cad/docs/guide/case.md#lid"), Some(To::Page("parts/case.md")));
         assert_eq!((leads(&all, "README.md", "install.md"), leads(&all, "boards/keys.md", "install.md"), leads(&all, "install.md", "#a")), (Some(To::Page("install.md")), None, Some(To::Here)));
         assert_eq!(leads(&all, "install.md", "https://rustup.rs"), Some(To::Web("https://rustup.rs")));
