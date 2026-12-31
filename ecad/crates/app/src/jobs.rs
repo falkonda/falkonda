@@ -214,7 +214,7 @@ const CHECK: &[Entry] = &[
     run(
         Command::Product,
         "Several boards in one product",
-        "Which plug goes to which, over which cable, and whether they fit together",
+        "Which plug goes to which, whether they fit together, and the cables between them with their drawings",
     ),
     run(Command::Space, "See the board in 3D", "As it will look when it is made"),
 ];

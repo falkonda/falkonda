@@ -66,7 +66,7 @@ fn from_two_boards_to_a_cable() {
     assert!(ecad(&[&file]).1.contains("1 said to be fine"));
     let (_, says) = ecad(&[&file, "make", &at("out")]);
     assert!(says.contains("wrote"), "{says}");
-    for made in ["out/parts.csv", "out/cables.csv", "out/cable-parts.csv", "out/main", "out/Fan"] {
+    for made in ["out/parts.csv", "out/cables.csv", "out/cable-parts.csv", "out/cables.pdf", "out/main", "out/Fan"] {
         assert!(folder.join(made).exists(), "{made}");
     }
     // All of them in space: beside each other by themselves, and in each other if somebody says so.
@@ -88,5 +88,48 @@ fn from_two_boards_to_a_cable() {
     let (_, says) = ecad(&[&file, "pins", "tail.J1"]);
     assert!(says.contains("SDA"), "{says}");
     assert!(ecad(&[&file, "cut", "Fan.J1"]).0 && ecad(&[&file, "remove", "Fan"]).0);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn one_cable_goes_to_two_boards() {
+    let folder = folder("branches");
+    let at = |name: &str| folder.join(name).to_string_lossy().into_owned();
+    board(&folder.join("main.kicad_pcb"), ["GND", "+3V3", "SDA", "SCL"]);
+    board(&folder.join("eye.kicad_pcb"), ["GND", "+3V3", "SDA", "SCL"]);
+    board(&folder.join("fan.kicad_pcb"), ["+3V3", "GND", "SCL", "SDA"]);
+    let file = at("robot.ecad_product");
+    assert!(ecad(&[&file, "new", &at("main.kicad_pro"), &at("eye.kicad_pro")]).0);
+    assert!(ecad(&[&file, "add", &at("fan.kicad_pro")]).0);
+    let (is_fine, says) = ecad(&[&file, "branch", "main.J1", "fan.J1", "--cable", "300"]);
+    assert!(is_fine && says.contains("bundle H1") && says.contains("main.J1 to A"), "{says}");
+    // Its pins are in another order, and still each meets its like.
+    let (is_fine, says) = ecad(&[&file]);
+    assert!(is_fine && !says.contains("wrong:") && says.contains("cable of 300 mm"), "{says}");
+    let (_, says) = ecad(&[&file, "pins", "main.J1"]);
+    assert!(says.contains("main.J1 – eye.J1") && says.contains("main.J1 – fan.J1") && says.contains("splice"), "{says}");
+    // Every length and every colour can be chosen.
+    let (is_fine, says) = ecad(&[&file, "way", "A", "main.J1", "200"]);
+    assert!(is_fine && says.contains("200 mm"), "{says}");
+    assert!(!ecad(&[&file, "way", "A", "B", "200"]).0 && !ecad(&[&file, "way", "A", "main.J1", "1"]).0);
+    assert!(ecad(&[&file, "colour", "main.J1", "3", "pink"]).0 && !ecad(&[&file, "colour", "main.J1", "3", "ruby"]).0);
+    assert!(!ecad(&[&file, "colour", "main.J1", "9", "pink"]).0);
+    let (is_fine, says) = ecad(&[&file, "bundle", "H1", "--ways", "main.J1:K=100,K:eye.J1=50,K:fan.J1=80", "--name", "Tail", "--bare"]);
+    assert!(is_fine && says.contains("bundle Tail") && !says.contains("sleeve"), "{says}");
+    assert!(!ecad(&[&file, "bundle", "Tail", "--ways", "main.J1:K=100,K:eye.J1=50"]).0);
+    let (_, says) = ecad(&[&file, "--json"]);
+    assert!(says.contains("\"name\":\"Tail\"") && says.contains("\"length_mm\":180.0"), "{says}");
+    assert!(ecad(&[&file, "length", "fan.J1", "150"]).0 && !ecad(&[&file, "length", "main.J1", "150"]).0);
+    // The drawing has it all.
+    assert!(ecad(&[&file, "drawing", &at("tail.pdf"), "eye.J1"]).0 && ecad(&[&file, "drawing", &at("tail.svg")]).0);
+    assert!(std::fs::read(folder.join("tail.pdf")).unwrap().starts_with(b"%PDF"));
+    assert!(std::fs::read_to_string(folder.join("tail.svg")).unwrap().contains("Cable Tail"));
+    assert!(!ecad(&[&file, "drawing", &at("tail.png")]).0 && !ecad(&[&file, "drawing", &at("x.pdf"), "main.J7"]).0);
+    // Which of the two is to go has to be said.
+    let (is_fine, says) = ecad(&[&file, "cut", "main.J1"]);
+    assert!(!is_fine && says.contains("eye.J1, fan.J1"), "{says}");
+    assert!(ecad(&[&file, "cut", "fan.J1"]).0);
+    let kept = std::fs::read_to_string(&file).unwrap();
+    assert!(!kept.contains("bundles") && kept.contains("\"PK\""), "{kept}");
     std::fs::remove_dir_all(&folder).unwrap();
 }

@@ -1547,7 +1547,7 @@ impl<'a> Plan<'a> {
         let wakes = self.wakes(power, 2.7);
         self.devices.push(Device {
             part,
-            act: (model.make)("WS2812"),
+            act: (model.make)(if own.is_red_first { "WS2811" } else { "WS2812" }),
             power: wakes,
             supply: Some(supply),
             ground: Some(ground),

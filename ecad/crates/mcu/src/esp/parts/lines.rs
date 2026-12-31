@@ -1,4 +1,7 @@
-//! The ways of interrupts: 77 sources and one more of the other chips, each led to one of 31 lines, and which of those comes first.
+//! The ways of interrupts: 77 sources and a few more of the other chips, each led to one of 31 lines, and which of those comes first.
+
+/// Sources of all chips together, more than any of them has.
+pub const COUNT: usize = 88;
 
 /// Where the controller has its registers.
 const PRIORITIES: u32 = 0x10;
@@ -9,7 +12,12 @@ pub struct Lines {
     /// The sources that want something now.
     wants: u128,
     /// The line of each source.
-    ways: [u8; 78],
+    ways: [u8; COUNT],
+    /// The same for a second processor.
+    second: [u8; COUNT],
+    seconds_up: u32,
+    /// Line 0 is one like the others.
+    pub has_first: bool,
     /// The lines that are up, before anything holds them back.
     up: u32,
     enabled: u32,
@@ -26,7 +34,10 @@ impl Default for Lines {
     fn default() -> Lines {
         Lines {
             wants: 0,
-            ways: [0; 78],
+            ways: [0; COUNT],
+            second: [0; COUNT],
+            seconds_up: 0,
+            has_first: false,
             up: 0,
             enabled: 0,
             edges: 0,
@@ -45,8 +56,13 @@ impl Lines {
             up |= 1 << self.ways[left.trailing_zeros() as usize];
             left &= left - 1;
         }
-        // Line 0 leads nowhere.
-        up &= !1;
+        if self.has_first {
+            let all = (0..COUNT).filter(|s| self.wants >> s & 1 != 0);
+            self.seconds_up = all.fold(0, |up, s| up | 1 << self.second[s]);
+        } else {
+            // Line 0 leads nowhere.
+            up &= !1;
+        }
         self.latched |= up & !self.up & self.edges;
         self.up = up;
     }
@@ -68,6 +84,18 @@ impl Lines {
             *way = line;
             self.settle();
         }
+    }
+
+    pub fn set_second_way(&mut self, source: usize, line: u8) {
+        if let Some(way) = self.second.get_mut(source) {
+            *way = line;
+            self.settle();
+        }
+    }
+
+    /// The lines that are up for one of two processors, whatever holds them back there.
+    pub fn up(&self, which: usize) -> u32 {
+        if which == 0 { self.up } else { self.seconds_up }
     }
 
     /// Whether a source wants something now.

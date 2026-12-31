@@ -47,13 +47,8 @@ impl Parts {
         if self.usb.goes.is_some_and(|g| g <= now) {
             self.usb.goes = None;
             self.usb.tells |= tells::EMPTY;
-            for byte in std::mem::take(&mut self.usb.out) {
-                self.usb.line.push(byte);
-                if byte == b'\n' {
-                    let line = std::mem::take(&mut self.usb.line);
-                    self.usb.lines.push_back(line);
-                }
-            }
+            let out: Vec<u8> = std::mem::take(&mut self.usb.out).into();
+            self.usb_line(&out);
         }
         if self.usb.comes.is_some_and(|c| c <= now) {
             let u = &mut self.usb;
@@ -73,6 +68,17 @@ impl Parts {
         }
         self.tell_usb();
         self.plan_usb();
+    }
+
+    /// The computer has got this.
+    pub(super) fn usb_line(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.usb.line.push(byte);
+            if byte == b'\n' {
+                let line = std::mem::take(&mut self.usb.line);
+                self.usb.lines.push_back(line);
+            }
+        }
     }
 
     /// Lines of this port that the other one didn't have.

@@ -4,14 +4,11 @@ use crate::plug::Mouth;
 use crate::stand::Stood;
 use ecad_space::vector::{V, add, cross, length, mul, normal, sub};
 use ecad_product::{Whole, family};
-use ecad_roles::NetKind;
 use ecad_solid::{Material, Piece, Solid};
 
 /// The sides of a wire.
 const SIDES: usize = 10;
 const STEPS: usize = 40;
-const COLORS: [[f32; 3]; 6] =
-    [[0.93, 0.78, 0.16], [0.20, 0.58, 0.33], [0.20, 0.42, 0.75], [0.90, 0.90, 0.88], [0.88, 0.47, 0.14], [0.50, 0.34, 0.62]];
 
 /// The way of a wire that is this long, if it has to be longer than the straight way at all.
 fn way(ends: [V; 2], outs: [V; 2], length_mm: f32) -> Vec<V> {
@@ -83,6 +80,7 @@ fn tube(points: &[V], radius: f32, color: [f32; 3]) -> Piece {
 /// All cables of a product as they hang between the boards, with their names.
 pub fn cables(whole: &Whole, stood: &Stood) -> Vec<(String, Solid)> {
     let mut all = Vec::new();
+    let colors = ecad_product::cables::colors(whole);
     for (i, link) in whole.product.links.iter().enumerate() {
         let (Some(cable), Some(mouths)) = (link.cable(), stood.mouths.get(i).and_then(Option::as_ref)) else { continue };
         let mut out = Solid::default();
@@ -96,22 +94,13 @@ pub fn cables(whole: &Whole, stood: &Stood) -> Vec<(String, Solid)> {
         let copper = cable.wire_mm2.unwrap_or(family::WIRES[1].0) as f32;
         // The copper with its insulation, but no thicker than the plug leaves room for.
         let radius = ((copper / std::f32::consts::PI).sqrt() * 1.12 + 0.3).min(0.46 * mouths.iter().map(pitch).fold(9.0, f32::min));
-        let mut next = 0;
-        for w in &seen.wires {
+        for (w, color) in seen.wires.iter().zip(&colors[i]) {
             let ends = [mouths[0].pin(&w.numbers[0]), mouths[1].pin(&w.numbers[1])];
             let [Some(a), Some(b)] = ends else { continue };
-            let nets = whole.nets_of(seen, w);
-            let kind = nets.iter().flatten().filter_map(|n| whole.net(*n)).map(|n| n.kind).find(|k| *k != NetKind::Signal);
-            let color = match kind {
-                Some(NetKind::Ground) => [0.07, 0.07, 0.08],
-                Some(NetKind::Supply) => [0.80, 0.12, 0.10],
-                _ => {
-                    next += 1;
-                    COLORS[(next - 1) % COLORS.len()]
-                }
-            };
+            // Open at both ends, it gets no colour and is not made.
+            let Some(color) = color else { continue };
             let outs = [mouths[0].axes[2], mouths[1].axes[2]];
-            out.pieces.push(tube(&way([a, b], outs, cable.length_mm as f32), radius, color));
+            out.pieces.push(tube(&way([a, b], outs, cable.length_mm as f32), radius, color.looks().0));
         }
         all.push((format!("Cable {}", link.title()), out));
     }
