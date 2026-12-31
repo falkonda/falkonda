@@ -18,6 +18,7 @@ const BUS: u32 = 0x6002_4000;
 const CHANCE: u32 = 0x6002_60B0;
 const SOUND: u32 = 0x6002_D000;
 const CARRIER: u32 = 0x6003_F000;
+const BLUETOOTH: u32 = 0x6003_1000;
 const AIR: u32 = 0x6003_3000;
 const BEAT: u32 = 0x6003_5000;
 const VOLTS: u32 = 0x6004_0000;
@@ -471,6 +472,12 @@ impl Parts {
                 self.is_urgent |= space.other_table;
                 return true;
             }
+            BLUETOOTH => {
+                self.see_bluetooth();
+                // A start from anew is over at once.
+                self.set_own(at, if k == 0 { value & !(0xF << 28) } else { value });
+                return true;
+            }
             LIGHT if k < 0x78 && k % 0x14 == 0x0C => {
                 // One step of a change, which stands in the register itself.
                 self.set_own(at, value);
@@ -485,11 +492,11 @@ impl Parts {
             }
             _ => {}
         }
+        self.hunger.is_new |= Parts::feeds(at);
         if at & !0xFFF == ANALOG {
             self.asked.forget();
         }
         if is_radio(at) {
-            self.hunger.is_new |= Parts::feeds(at);
             self.asked.forget();
             self.set_own(at, value);
             return true;

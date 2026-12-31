@@ -69,6 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             h.page.unwrap_or(0)
         );
     }
+    eprintln!("Not simulated: {:?}", esp.misses());
     eprintln!("Wanted: {:?}", world.net.wants);
     Ok(())
 }
