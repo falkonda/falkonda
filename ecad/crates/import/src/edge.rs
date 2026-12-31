@@ -262,6 +262,8 @@ fn crossing(a: (Pt, Pt), b: (Pt, Pt)) -> Option<Pt> {
     inside.then(|| (a.0.vec() + r.scaled(t)).round())
 }
 
+const MOST_STEPS: usize = 200_000_000;
+
 /// Cuts all pieces where others touch or cross them.
 fn split(pieces: &[Piece]) -> Vec<Piece> {
     let points: Vec<Vec<Pt>> = pieces.iter().map(Piece::points).collect();
@@ -270,7 +272,8 @@ fn split(pieces: &[Piece]) -> Vec<Piece> {
     order.sort_by_key(|i| boxes[*i].min.x);
     let mut cuts: Vec<Vec<Pt>> = vec![Vec::new(); pieces.len()];
     let near = SNAP as Nm;
-    for (at, &i) in order.iter().enumerate() {
+    let mut left = MOST_STEPS;
+    'all: for (at, &i) in order.iter().enumerate() {
         for &j in &order[at + 1..] {
             let (a, b) = (&boxes[i], &boxes[j]);
             if b.min.x > a.max.x + near {
@@ -279,6 +282,10 @@ fn split(pieces: &[Piece]) -> Vec<Piece> {
             if b.min.y > a.max.y + near || a.min.y > b.max.y + near {
                 continue;
             }
+            // Thousands of lines on each other are no edge of a board, and would take hours.
+            let steps = points[i].len() * points[j].len() * (1 + cuts[i].len() + cuts[j].len());
+            let Some(rest) = left.checked_sub(steps) else { break 'all };
+            left = rest;
             let (p, q) = (&pieces[i], &pieces[j]);
             cuts[i].extend([q.from, q.to].into_iter().filter(|e| p.along(*e).is_some()));
             cuts[j].extend([p.from, p.to].into_iter().filter(|e| q.along(*e).is_some()));

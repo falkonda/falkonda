@@ -54,6 +54,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
             job: setup.text(132, 64),
             ..Design::default()
         },
+        left: 100_000 + 4 * (file.count(list::PIECES) + file.count(list::CORNERS)),
         file,
     };
     r.settings(setup);
@@ -82,6 +83,9 @@ struct Reader<'a> {
     /// Where the user put the corner of the board's coordinates.
     origin: Vec2,
     design: Design,
+    /// How many corners and pieces of drawings may still be read. In a damaged file thousands of drawings can say that
+    /// all corners are theirs.
+    left: usize,
 }
 
 fn length(n: i32) -> f64 {
