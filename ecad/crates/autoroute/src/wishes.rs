@@ -63,6 +63,9 @@ pub struct Wishes {
     /// The width of the tracks of some nets in millimetres, within what the rules allow. They are thinner
     /// only where there is no room.
     pub widths: Vec<(String, f64)>,
+    /// So many millimetres that the ways of some nets should have for themselves, though the tracks are as thin as always. Then
+    /// there is room beside them for shapes that make them longer. Not kept in the project.
+    pub room: Vec<(String, f64)>,
     /// No vias of its own between the ground areas of all layers.
     pub no_ground_vias: bool,
     /// Pairs whose lines need not lie side by side.
@@ -391,6 +394,9 @@ impl Wishes {
         for (name, width) in &self.widths {
             widths.extend(all(std::slice::from_ref(name)).into_iter().map(|n| (n, Wide::Asked(width * 1e6))));
         }
+        for (name, width) in &self.room {
+            widths.extend(all(std::slice::from_ref(name)).into_iter().map(|n| (n, Wide::Room(width * 1e6))));
+        }
         let numbers: HashMap<&str, u32> = (1..).zip(&board.nets[1..]).map(|(i, n)| (n.as_str(), i)).collect();
         let is_old = |width: f64| self.before.old_widths.iter().any(|w| (w - width).abs() < 1e-6);
         for (name, width) in self.before.widths.iter().filter(|w| !is_old(w.1)) {
@@ -450,8 +456,11 @@ impl Wishes {
         }
         let (shorts, missing) = Allowed::of(board, rules, &self.short_vias);
         notes.extend(missing);
+        let is_part = nets.is_some() || pads.is_some();
+        let kept = if is_part && self.area.is_none() { whole_planes(board, rules, nets.as_ref()) } else { HashSet::new() };
         let whole = Plan {
             nets,
+            kept,
             pads,
             area: self.area,
             layers,
@@ -486,6 +495,8 @@ impl Wishes {
 pub struct Plan {
     /// The nets that are routed, or all of them.
     nets: Option<HashSet<u32>>,
+    /// Nets that nobody asked for, with planes that join all of them. New tracks must not cut these.
+    kept: HashSet<u32>,
     /// The pads that are to be connected, or all of them.
     pads: Option<HashSet<NodeId>>,
     area: Option<Rect>,
@@ -516,7 +527,7 @@ impl Plan {
 
     /// The largest width that tracks may get because of it.
     pub(crate) fn widest(&self) -> f64 {
-        self.widths.values().map(|(Wide::Asked(w) | Wide::Before(w))| w.min(MOST_WISHED)).fold(0.0, f64::max)
+        self.widths.values().map(|(Wide::Asked(w) | Wide::Before(w) | Wide::Room(w))| w.min(MOST_WISHED)).fold(0.0, f64::max)
     }
 
     /// Whether only some parts are asked for. What else their nets need is not told apart by what is
@@ -535,6 +546,9 @@ impl Plan {
         /// How much worse other layers than the wished ones are.
         const ELSEWHERE: f32 = 8.0;
         for n in 0..task.nets.len() {
+            if self.kept.contains(&(n as u32)) {
+                continue;
+            }
             if self.nets.as_ref().is_some_and(|all| !all.contains(&(n as u32))) {
                 task.nets[n].pins.clear();
             }
@@ -566,6 +580,16 @@ impl Plan {
         out.intersect(&board);
         out
     }
+}
+
+/// The nets with planes that are connected everywhere once these are filled, without those that are routed anyway.
+fn whole_planes(board: &Board, rules: &Rules, routed: Option<&HashSet<u32>>) -> HashSet<u32> {
+    let is_other = |n: &u32| *n > 0 && routed.is_none_or(|all| !all.contains(n));
+    let mut out: HashSet<u32> = board.zones.iter().filter(|z| z.keepout.is_none() && z.teardrop.is_none()).map(|z| z.net.0).filter(is_other).collect();
+    if !out.is_empty() {
+        ecad_fill::filled(board, rules).1.iter().for_each(|g| _ = out.remove(&g.net.0));
+    }
+    out
 }
 
 /// The pins of a net that some pads need: these, and for each the nearest that it is not joined to.

@@ -25,7 +25,7 @@ Programs of other processors may not run yet. Such a chip then only draws its cu
 ## Try it
 
 1. Open your board, a KiCad file or one made in Falkonda.
-2. Press `F11`, **Switch the board on and try it out**.
+2. Press `F11`, **Live simulation**.
 3. Falkonda takes the newest program that lies near the board. Choose another one under *Program*.
 4. Press buttons, turn knobs, pull the plug. Sliders set what the sensors feel.
 

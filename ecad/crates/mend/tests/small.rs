@@ -134,3 +134,19 @@ fn all_at_once_is_one_step() {
     assert_eq!(board.doc.write(Default::default()), old);
     assert_eq!(board.undo(), None);
 }
+
+#[test]
+fn a_part_that_joins_its_pads_can_say_that_it_is_meant() {
+    let jumper = r#"(footprint "x:JP1" (layer "F.Cu") (at 10 5) (uuid "JP1") (property "Reference" "JP1" (at 0 3) (layer "F.Fab")) (attr smd)
+        (fp_line (start -1 0) (end 1 0) (stroke (width 0.3) (type solid)) (layer "F.Cu") (uuid "line"))
+        (pad "1" smd rect (at -1 0) (size 1 1) (layers "F.Cu") (net "A") (uuid "one"))
+        (pad "2" smd rect (at 1 0) (size 1 1) (layers "F.Cu") (net "B") (uuid "two")))"#;
+    let mender = mender(jumper);
+    let done = mend(&mender, Kind::ShortingItems).unwrap();
+    assert_eq!(done.words, "Marks JP1 as a net tie: its own copper joins the pads 1, 2 on purpose.");
+    assert!(is_good(&done.board));
+    // Nobody else decides that.
+    let (after, repaired, left) = mender.mend_all(true, &Compute::new(Choice::default()), &Watch::default());
+    assert!(repaired.is_empty() && left.iter().all(|l| l.1 == Refusal::Tie), "{left:?}");
+    assert!(!is_good(after.board()));
+}

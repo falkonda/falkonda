@@ -115,9 +115,11 @@ const LAST: usize = 2;
 const STAYS: usize = 2;
 /// And so often a smaller board is tried.
 const SMALLER_ROUNDS: u64 = 8;
-/// With more parts than this, a layout and its tracks take minutes. Chance evens out over so many
-/// parts, so that one layout is about as good as the best of several.
+/// With more parts than this, a layout and its tracks take minutes, so only one gets tracks.
 const MANY: usize = 400;
+/// The best of so many. How well it can be routed depends a lot on where the search began: of four layouts of a board with 1,507
+/// parts, two had 6 and 7 wires in conflict after 30 rounds of the router, and two others 21 and more than 80. The estimate knew it.
+const STARTS: usize = 3;
 
 /// Boards of up to so many parts are made smaller while everything still gets connected.
 const SHRINKS: usize = 200;
@@ -207,10 +209,14 @@ fn search_on(
     for round in 0..rounds {
         tried += 1;
         watch.begin_try(tried, most_tries);
-        let count = if count > MANY { 1 } else { options.count };
+        let count = if count > MANY { STARTS } else { options.count };
         let options = Options { seed: options.seed.wrapping_add(round), count, room, area: less.or(options.area), spills, aspect: aspects[shape % aspects.len()], ..options.clone() };
         watch.begin(if less.is_some() { "trying a smaller board" } else { "placing the parts" });
-        let search = || arrange(board, roles.clone(), &options, &|_| !watch.is_stopped());
+        let search = || {
+            let mut all = arrange(board, roles.clone(), &options, &|_| !watch.is_stopped());
+            all.truncate(if board.footprints.len() > MANY { 1 } else { usize::MAX });
+            all
+        };
         let mut layouts = if first.is_empty() { compute.pool.install(search) } else { std::mem::take(&mut first) };
         if layouts.is_empty() {
             break;

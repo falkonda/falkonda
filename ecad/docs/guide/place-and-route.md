@@ -1,10 +1,10 @@
 # Place and route
 
-**Place and route in one go** (`Shift F8`) makes the whole board: the number of layers, the place of each part, the
+**Auto-place and autoroute** (`Shift F8`) makes the whole board: the number of layers, the place of each part, the
 tracks and the copper areas. Nothing has to be set. Or take the two steps one by one:
 
-- **Place all parts** (`Shift M`) moves parts and lays no tracks.
-- **Route all connections** (`Shift W`) lays tracks and moves no part.
+- **Auto-place parts** (`Shift M`) moves parts and lays no tracks.
+- **Autoroute** (`Shift W`) lays tracks and moves no part.
 
 With a command, from the schematic to factory files:
 
@@ -19,7 +19,7 @@ ecad make my-board.kicad_sch
 **Changed the schematic afterwards?** `F8` brings it over: new parts and values, other wires. A part that you deleted
 leaves the board too. If you draw it again, it gets its old place and tracks back.
 
-**Smaller, cheaper or cooler boards** (`Alt F8`) makes several and shows them at the same scale. Beside each stands
+**Compare layouts** (`Alt F8`) makes several and shows them at the same scale. Beside each stands
 what it gains and what it costs. You say what may be given up for a smaller one, such as parts that are easy to
 solder by hand. As a command: `ecad layouts my-board.kicad_sch`.
 
@@ -54,7 +54,7 @@ As a command, before the board is made: `ecad fix my-board.kicad_sch U1B 25.4 fr
 Most jobs of a processor can be done by many of its pins. From the right ones, tracks are short and don't cross.
 
 1. Place the parts first, because where they are decides which pins are best.
-2. Open **Place** and take **Better pins for the processor**.
+2. Open **Place** and take **Pin planner**.
 3. Look at the lines from the processor to the other parts. **Now** and **With better pins** switch between them.
 4. Take the tick away from a net that has to stay. A net below "These stay, unless you say any pin will do" moves too
    if you tick it. That is for nets where the schematic doesn't tell what they need.
@@ -75,7 +75,7 @@ A chip with four gates doesn't care which gate does which job, and a bus driver 
 tracks do: swapped the right way, they are short and cross less.
 
 1. Place the parts first.
-2. Open **Place** and take **Swap gates and pins that do the same**.
+2. Open **Place** and take **Pin and gate swap**.
 3. Look at the lines. **Now** and **Swapped** switch between them. On the right is what changes, part by part.
 4. Take the tick away from a part that has to stay as it is.
 5. Click the button at the bottom right. It says how many swaps it makes. The schematic and the board change together. Then lay the tracks (`Shift W`).
@@ -151,7 +151,7 @@ drawing for assembly has all names in any case. You can decide yourself:
 
 | You want | In the window | As a command |
 | --- | --- | --- |
-| all names, none, or none of small parts | *Make → Choose the names printed on the board* | `ecad names board.kicad_pcb print all` |
+| all names, none, or none of small parts | *Make → Silkscreen names* | `ecad names board.kicad_pcb print all` |
 | the name of one part, or not | select it, *Printed name* | `ecad names board.kicad_pcb R5 always` |
 
 `auto` instead of `all` or `always` leaves it to Falkonda again.
@@ -160,12 +160,12 @@ drawing for assembly has all names in any case. You can decide yourself:
 
 | You want | In the window | As a command |
 | --- | --- | --- |
-| a shape and size | *Place → Shape and size of the board* (`O`) | `ecad shape board.kicad_pcb "circle 30"` |
+| a shape and size | *Place → Board outline* (`O`) | `ecad shape board.kicad_pcb "circle 30"` |
 | the shape of your case | the same, with its drawing (DXF) | `ecad shape board.kicad_pcb case.dxf` |
 | a part at one place | select it, `Shift K` | `ecad fix my-board.kicad_sch J1 left edge` |
 | parts that are not too tall | | `ecad heights my-board.kicad_sch front 5` |
-| wishes for the tracks | *Route → What I want of the tracks* (`I`) | the options of `ecad route` |
-| widths, gaps, vias and net classes | *Route → Rules of this board* (`Shift I`) | `ecad rules board.kicad_pcb` |
+| wishes for the tracks | *Route → Autorouter settings* (`I`) | the options of `ecad route` |
+| widths, gaps, vias and net classes | *Route → Design rules* (`Shift I`) | `ecad rules board.kicad_pcb` |
 
 If something cannot be kept, the check says so and why.
 
@@ -200,7 +200,7 @@ nobody could make.
 The autorouter takes such vias by itself, but only for connections that have no room for one through the whole board, or
 for all if a dense board is too full without them. It then says how many there are, for which connections, what the
 board house has to do for them and roughly what that costs. **The same with normal vias** lays them all once more
-without; `Ctrl Z` goes back to the first. *What I want of the tracks* has the choice: never, at most so
+without; `Ctrl Z` goes back to the first. *Autorouter settings* has the choice: never, at most so
 many, only at some parts, or only in an area.
 
 Around the pads and tracks of a supply it lays an area of copper on the outer layers where there is room for one. That
@@ -213,7 +213,7 @@ instead, also those that you draw with `Q`. The radius is as large as you say, o
 Tracks side by side bend around one middle. Round tracks stay round when others push them, and sharp ones sharp.
 
 For tracks that are there already: select them and press **Round corners** or **Sharp corners** at the right. For all of
-them at once, take **Make the corners of tracks round** in the list **Route**. As a command:
+them at once, take **Fillet tracks** in the list **Route**. As a command:
 
 ```text
 $ ecad curve my-board.kicad_pcb
@@ -223,7 +223,7 @@ $ ecad curve my-board.kicad_pcb --sharp
 
 ## Rows of vias
 
-A row of ground vias keeps radio waves where they belong, and joins the ground of all layers. Take **Rows of vias**
+A row of ground vias keeps radio waves where they belong, and joins the ground of all layers. Take **Via stitching**
 (at the left, or under **Route**), then:
 
 - Click a track: it gets vias on both sides, all the way. Both lines of a pair count as one.
