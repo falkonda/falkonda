@@ -766,11 +766,11 @@ fn shocks(s: &mut Stage) {
     s.line(&[[26.0, 50.0], [26.0 + (end - 26.0) * runs, 50.0]], 3.4, bolt);
     if is_saved {
         s.line(&[[40.0, 50.0], [40.0, 50.0 + 30.0 * s.since(start + 0.4, 0.3)]], 3.4, bolt);
-        s.words([107.0, 78.0], "bears it", 9.0, theme::QUIET.fade(s.since(start + 0.9, 0.3)));
+        s.words([90.0, 78.0], "bears it", 9.0, theme::QUIET.fade(s.since(start + 0.9, 0.3)));
     } else {
         let gone = s.since(start + 0.6, 0.3);
         s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * gone));
-        s.words([107.0, 78.0], "15 A", 11.0, theme::ERROR.fade(gone));
+        s.words([95.0, 78.0], "15 A", 11.0, theme::ERROR.fade(gone));
     }
 }
 

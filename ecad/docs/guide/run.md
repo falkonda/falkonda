@@ -94,7 +94,7 @@ It lists the values that nobody has checked against a data sheet. Give it the on
 
 ## Sparks and kicks
 
-![A spark at a plug: which chip breaks, and the diode that saves it](../pictures/sparks-and-kicks.webp)
+![A spark at a button: which chip breaks, and what saves it](../pictures/sparks-and-kicks.webp)
 
 You walk over a carpet and touch a plug: several thousand volts jump into your board. And each relay or motor that is switched off
 pushes back with hundreds of volts. **Sparks and kicks** (`Shift F12`, or in the list of *Simulate*) tries both.

@@ -91,6 +91,9 @@ impl Bench<'_> {
     pub fn spark_says(&self, rest: &State, sparks: &Sparks, pins: &Pins) -> Says {
         let s: &Spark = &sparks.all[pins.sparks[0]];
         let own = self.part_called(pins.part);
+        // Where some pins of a part fail, the others are named as such.
+        let has_others = sparks.all.iter().any(|o| o.pad.part == pins.part && o.fails != s.fails);
+        let called = if has_others && s.fails.is_none() { format!("{own}, other pins") } else { own.clone() };
         let count = pins.sparks.len();
         let guard = s.guards.first().map(|g| self.part_called(g.part));
         let of = match count {
@@ -98,11 +101,11 @@ impl Bench<'_> {
             _ => format!("pin {} ({}), the weakest of these {count}", self.view().roles.pad(s.pad).number, self.net_called(s.net)),
         };
         let Some(hit) = s.hits.first() else {
-            return Says { head: format!("{own}: a spark reaches no chip"), what: format!("Behind {of} is nothing that a spark breaks, as far as is known."), cure: String::new() };
+            return Says { head: format!("{called}: a spark reaches no chip"), what: format!("Behind {of} is nothing that a spark breaks, as far as is known."), cure: String::new() };
         };
         let to = self.pad_called(hit.pad);
         let sum = match hit.share >= 1.0 {
-            true => format!("{} times", three(hit.share)),
+            true => format!("{:.1} times", hit.share),
             false => format!("{:.0} % of", 100.0 * hit.share),
         };
         let gets = match (hit.limit_volts, hit.limit_amps) {
@@ -122,8 +125,8 @@ impl Bench<'_> {
         }
         let Some(fails) = s.fails else {
             let head = match guard {
-                Some(guard) => format!("{own}: {guard} leads sparks away"),
-                None => format!("{own}: bears it"),
+                Some(guard) => format!("{called}: {guard} leads sparks away"),
+                None => format!("{called}: bears it"),
             };
             return Says { head, what, cure: String::new() };
         };

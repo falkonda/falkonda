@@ -25,7 +25,7 @@ const LEVELS: [f64; 4] = [2.0, 4.0, 6.0, 8.0];
 const NEAR: i32 = 8_000_000;
 /// So much of a spark is shown, in seconds.
 const SHOWN: f64 = 100e-9;
-/// Rows that are fine and shown before one asks for all.
+/// Rows of what isn't urgent that are shown before one asks for all.
 const FEW: usize = 6;
 
 /// How much it matters.
@@ -135,14 +135,15 @@ pub struct Shocks {
     pub picked: Option<usize>,
     /// The line that the view was moved to.
     shown: Option<usize>,
-    is_whole: bool,
+    /// Lists that are shown in full.
+    whole: Vec<Weight>,
 }
 
 impl Default for Shocks {
     fn default() -> Shocks {
         Shocks {
             open: false, kilovolts: USUAL, found: None, trouble: None, seen: Weak::new(), running: None, picked: None,
-            shown: None, is_whole: false,
+            shown: None, whole: Vec::new(),
         }
     }
 }
@@ -302,7 +303,10 @@ impl Shocks {
         let mut rest = area;
         let note = match &self.found {
             Some(f) if !self.is_busy() => match f.count(Weight::Bad) {
-                0 => "Nothing breaks".to_owned(),
+                0 => match f.count(Weight::Maybe) {
+                    0 => "Nothing breaks".to_owned(),
+                    n => format!("{n} to look at"),
+                },
                 n => format!("{n} to cure"),
             },
             _ => String::new(),
@@ -366,7 +370,7 @@ impl Shocks {
             }
             ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), title, &own.len().to_string());
             *y += theme::HEAD_ROW;
-            let is_long = weight == Weight::Fine && !self.is_whole && own.len() > FEW + 1;
+            let is_long = weight != Weight::Bad && !self.whole.contains(&weight) && own.len() > FEW + 1;
             let shown = if is_long { FEW } else { own.len() };
             for (n, &i) in own.iter().enumerate() {
                 if n >= shown && self.picked != Some(i) {
@@ -375,9 +379,11 @@ impl Shocks {
                 self.line(ui, at, y, i, &found.items[i]);
             }
             if is_long {
-                let (row, clicked) = crate::power::row(ui, at, y, theme::ROW, "more sparks");
+                let (row, clicked) = crate::power::row(ui, at, y, theme::ROW, ("more sparks", weight as u8));
                 ui.text(row, Side::Left, &format!("{} more", own.len() - shown), small);
-                self.is_whole |= clicked;
+                if clicked {
+                    self.whole.push(weight);
+                }
             }
             *y += GAP;
         }

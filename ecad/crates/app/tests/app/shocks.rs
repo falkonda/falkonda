@@ -36,7 +36,7 @@ fn board(has_diode: bool) -> Board {
     if has_diode {
         parts.push(part("Diode_SMD:D_SOD-123", "D1", "1N4148W", 47.0, &[("1", "+5V", "K"), ("2", "/COIL", "A")]));
     }
-    Board::parse(&format!(
+    Board::parse(format!(
         r#"(kicad_pcb (version 20260206) (generator "test") (general (thickness 1.6))
         (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (5 "F.SilkS" user) (25 "Edge.Cuts" user))
         (gr_rect (start 0 0) (end 70 25) (stroke (width 0.1) (type solid)) (fill none) (layer "Edge.Cuts"))
