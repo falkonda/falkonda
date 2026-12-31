@@ -35,8 +35,9 @@ each harder than the last. What breaks is mended at its cause, with a test that 
 | `drc`, `advice`, `names`, `judge`, `live`, `shocks`, `simulate`, `first`, `ages`, `broken`, `probes` and `balance` looked at all parts for each part: 5 times the parts took 13 to 25 times as long | round 1 |
 
 ## Rounds
-| Round | Tried | Found |
-| --- | --- | --- |
+| Round | Tried | Found and mended | Faster |
+| --- | --- | --- | --- |
+| 1, 31 December | 159 window commands, all `ecad` commands (9,118 runs with broken files), 64 pages in 3 sizes, a full disk, about 30,000 random steps on 9 small boards, 10,000 parts | 14 kinds: 4 that could lose work, 80 places with an overflow, 12 commands that got slower and slower with more parts, the rest looks and words | On 10,000 parts, seconds before and after (dev build): `advice` 13.3 → 0.7, `names` 13.1 → 0.4, `drc` 15.6 → 3.0, `judge` 16.3 → 3.0, `live` 14.8 → 1.5, `shocks` 12.6 → 0.8, `simulate` 14.5 → 2.8, `first` 18.4 → 3.2, `ages` 16.7 → 2.7, `broken` 16.5 → 2.7, `balance` 9.5 → 3.8, `probes` over 40 → 2.5. Left: `repair` 33 (2.4 GB of memory), `solder` 24 |
 
 ## All there is
 Tests compare these lists with the code (`tests/app/hands.rs`, `crates/cli/tests/hard.rs`): what is new has to be tried, and then stands here.
