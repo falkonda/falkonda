@@ -264,6 +264,7 @@ impl Command {
             Command::Lengths => Tool::Lengths,
             Command::Fanout => Tool::Fanout,
             Command::Rows => Tool::Rows,
+            Command::Pattern => Tool::Pattern,
             Command::Stroke => Tool::Stroke,
             Command::Outline => Tool::Outline,
             Command::Zone => Tool::Zone,
@@ -1192,7 +1193,7 @@ impl App {
             Command::Label | Command::Unused | Command::Text => {}
             Command::Outline | Command::Zone | Command::Line | Command::Arc => {}
             Command::Track | Command::Pair | Command::Lengths | Command::Fanout => {}
-            Command::Rows => {}
+            Command::Rows | Command::Pattern => {}
             Command::RoundOff => self.turn_corners(true),
             Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
@@ -1526,6 +1527,7 @@ impl App {
         self.hear_matcher();
         self.hear_fanout();
         self.hear_rows();
+        self.hear_pattern();
         self.hear_stroke();
         self.hear_corners();
         self.look_for_advice();
@@ -1795,6 +1797,7 @@ impl App {
             || self.sheets.as_ref().is_some_and(|s| s.is_typing())
             || self.live.is_typing()
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.new_part.open
             || self.naming.is_some()
@@ -1941,6 +1944,7 @@ impl App {
         let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.plots.is_typing()
             || self.analyzer.is_typing()

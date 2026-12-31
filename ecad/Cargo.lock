@@ -1018,6 +1018,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pins",
  "ecad-player",
  "ecad-poly",

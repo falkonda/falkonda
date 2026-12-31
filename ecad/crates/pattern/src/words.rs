@@ -41,6 +41,18 @@ pub struct Pattern {
 }
 
 impl Pattern {
+    /// So many rings for so many parts: the outer ones hold more, as they are longer.
+    pub fn in_rings(parts: usize, rings: usize) -> Kind {
+        let rings = rings.clamp(1, parts.max(1));
+        let weights: Vec<f64> = (1..=rings).rev().map(|k| k as f64).collect();
+        let mut counts = crate::spots::shared(parts, &weights);
+        counts.iter_mut().for_each(|c| *c = (*c).max(1));
+        // Whoever got one too many gives it back.
+        let over = counts.iter().sum::<usize>().saturating_sub(parts);
+        counts[0] -= over.min(counts[0] - 1);
+        Kind::Rings(counts)
+    }
+
     /// How many parts it was counted for, if somebody counted.
     pub fn places(&self) -> Option<usize> {
         match &self.kind {

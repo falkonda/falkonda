@@ -105,9 +105,28 @@ pub fn spread_anew(board: &Board, parts: Option<&HashSet<NodeId>>, pattern: Opti
     Ok(out)
 }
 
+/// Another place for parts that would lie under a pattern, on the board that has it already. `None` if there is none.
+pub fn make_way(board: &Board, in_way: &[NodeId]) -> Option<crate::Proposal> {
+    let only: HashSet<NodeId> = in_way.iter().copied().collect();
+    let options = crate::Options { only: Some(only), move_connectors: true, count: 1, ..crate::Options::default() };
+    crate::arrange(board, Roles::of(board), &options, &|_| true).into_iter().next().filter(|p| p.no_room.is_empty())
+}
+
 /// The room that a part needs on its side.
 fn yard(f: &Footprint) -> PolySet {
-    courtyard(f, if f.side == Layer::B_CU { Layer::B_COURTYARD } else { Layer::F_COURTYARD }).area
+    let area = courtyard(f, if f.side == Layer::B_CU { Layer::B_COURTYARD } else { Layer::F_COURTYARD }).area;
+    if !area.is_empty() {
+        return area;
+    }
+    // Nobody drew one, so its pads count.
+    let mut out = PolySet::new();
+    for p in &f.pads {
+        let half = p.stack.on(f.side).size;
+        let half = pt(half.x / 2, half.y / 2);
+        let corners = [pt(-half.x, -half.y), pt(half.x, -half.y), half, pt(-half.x, half.y)];
+        out.append(PolySet::from(corners.map(|c| c.rotated(p.angle) + p.position).to_vec()));
+    }
+    out
 }
 
 impl Spreading {

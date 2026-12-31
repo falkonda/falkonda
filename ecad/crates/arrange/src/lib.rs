@@ -67,7 +67,7 @@ pub use tall::broken;
 pub use wish::{Broken, FIELD, Wish};
 pub use held::old_tracks;
 pub use pattern::Spread;
-pub use spreading::{Spreading, spread_anew};
+pub use spreading::{Spreading, as_it_is, make_way, spread_anew};
 pub use loose::{is_sign, left_out};
 pub use proposal::{PartMove, Proposal};
 pub use trial::{Prepare, Trial, is_shrunk, place_and_route, place_and_route_from, place_and_route_with, smallest, try_out, try_out_with};

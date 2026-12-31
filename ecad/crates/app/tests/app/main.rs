@@ -73,6 +73,7 @@ mod table;
 mod rescue;
 mod pairs;
 mod returns;
+mod pattern;
 mod rows;
 mod schematic;
 mod ruled;

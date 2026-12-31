@@ -523,8 +523,9 @@ impl App {
         let shapes = self.shaping().is_some();
         let fans = self.fanout().is_some();
         let rows = self.rows().is_some();
+        let patterns = self.patterning().is_some();
         let draws = self.drawn().is_some();
-        let lays = matches || fans || rows || draws || shapes || self.laying().is_some() && !self.is_dragging_copper();
+        let lays = matches || fans || rows || patterns || draws || shapes || self.laying().is_some() && !self.is_dragging_copper();
         let auto = !doc.is_schematic()
             && !lays
             && self.shows_auto()
@@ -555,6 +556,8 @@ impl App {
                 self.fanout_panel(rest);
             } else if rows {
                 self.rows_panel(rest);
+            } else if patterns {
+                self.pattern_panel(rest);
             } else if draws {
                 self.stroke_panel(rest);
             } else if lays {

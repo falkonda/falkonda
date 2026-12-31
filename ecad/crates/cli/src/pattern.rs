@@ -1,12 +1,10 @@
 //! Equal parts that are spread evenly, such as the LEDs of a lamp: `ecad pattern`.
 
 use crate::Outcome;
-use ecad_arrange::spreading::{Spreading, as_it_is, spread_anew};
-use ecad_arrange::{Options, Spread, arrange};
+use ecad_arrange::{Spread, Spreading, as_it_is, spread_anew};
 use ecad_board::Board;
 use ecad_compute::{Compute, Watch};
 use ecad_pattern::{Beam, Pattern};
-use ecad_roles::Roles;
 use ecad_sexpr::NodeId;
 use serde_json::json;
 use std::collections::HashSet;
@@ -81,10 +79,7 @@ fn make_way(board: &mut Board, found: &Spreading, moved: &mut HashSet<NodeId>, i
         return Ok(());
     }
     let names = names(board, &found.in_way);
-    let only: HashSet<NodeId> = found.in_way.iter().copied().collect();
-    let options = Options { only: Some(only.clone()), move_connectors: true, count: 1, ..Options::default() };
-    let best = arrange(board, Roles::of(board), &options, &|_| true).into_iter().next();
-    let Some(best) = best.filter(|b| b.no_room.is_empty()) else {
+    let Some(best) = ecad_arrange::make_way(board, &found.in_way) else {
         println!("in the way and without another place: {names}");
         return Ok(());
     };
@@ -93,7 +88,7 @@ fn make_way(board: &mut Board, found: &Spreading, moved: &mut HashSet<NodeId>, i
         e.delete(&old)?;
         best.apply(e)
     })?;
-    moved.extend(only);
+    moved.extend(&found.in_way);
     if !is_json {
         println!("made way for it: {names}");
     }

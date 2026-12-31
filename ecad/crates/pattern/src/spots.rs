@@ -255,7 +255,7 @@ fn rings(pattern: &Pattern, ask: &Ask, wanted: &[usize]) -> Option<Laid> {
 }
 
 /// So many parts shared out by weight, none left over.
-fn shared(n: usize, weights: &[f64]) -> Vec<usize> {
+pub(crate) fn shared(n: usize, weights: &[f64]) -> Vec<usize> {
     let all: f64 = weights.iter().sum();
     let mut out: Vec<usize> = weights.iter().map(|w| (n as f64 * w / all).floor() as usize).collect();
     let mut by_rest: Vec<usize> = (0..weights.len()).collect();
