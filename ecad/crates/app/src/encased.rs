@@ -307,7 +307,7 @@ impl App {
 
     /// Whether the case is still being looked at.
     pub fn is_busy_with_case(&self) -> bool {
-        self.encased.is_busy()
+        self.encased.is_busy() || self.joined.as_ref().is_some_and(|p| p.case.is_busy() || p.case.around.is_busy())
     }
 
     /// Whether the board has a case that is not looked at yet, so that nothing can be told about its warmth.

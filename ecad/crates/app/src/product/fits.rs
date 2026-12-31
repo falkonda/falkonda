@@ -7,7 +7,8 @@ use crate::encased::color;
 use crate::theme;
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_bench::{degrees, three};
-use ecad_enclosure::{Finding, How, Level, Matter, P, Seat, Setup, mm, turned};
+use ecad_enclosure::{About, Finding, How, Level, Matter, P, Seat, Setup, mm, turned};
+use ecad_product::{By, Cable};
 
 /// Of what fits, so many are told at once.
 const FEW: usize = 4;
@@ -71,7 +72,7 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
     for f in &hot {
         found(ui, at, y, usize::MAX, &f.title, f, true);
     }
-    let mut good = 0;
+    let (mut good, mut longer) = (0, None);
     for (i, f) in packed.findings.iter().enumerate() {
         good += usize::from(f.finding.level == Level::Good);
         let is_picked = around.picked == Some(i);
@@ -85,6 +86,16 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
         if found(ui, at, y, i, &words, &f.finding, is_picked) {
             add(Do::Pick(Some(i).filter(|_| !is_picked)));
         }
+        // A cable that is too short is made longer right here.
+        let run = cased.packed.runs.iter().find(|r| f.finding.about == About::Cable && r.wants.is_some() && f.finding.title.contains(&page.product.links[r.link].title()));
+        if let Some((run, long)) = run.and_then(|r| Some((r, r.wants?))) {
+            let place = Area { x: at.x + 20.0, w: at.w - 22.0, ..at };
+            if buttons(ui, place, y, &[(format!("lengthen cable {}", run.link), format!("Make it {} long", mm(long)))]).is_some()
+                && let By::Cable(cable) = &page.product.links[run.link].by
+            {
+                longer = Some(Deed::By(run.link, By::Cable(Cable { length_mm: long, ..cable.clone() })));
+            }
+        }
     }
     if good > FEW {
         let words = if page.is_long { "Show less".to_owned() } else { format!("{} more that fit", good - FEW) };
@@ -94,6 +105,7 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
         }
     }
 
+    deeds.extend(longer);
     section(ui, at, y, "Where each board is");
     for (b, put) in packed.boards.iter().enumerate() {
         let note = match put {

@@ -26,6 +26,8 @@ pub struct Run {
     pub long: f64,
     /// How thick the cable is there.
     pub thick: f64,
+    /// It is too short or pulled tight, and should be this long.
+    pub wants: Option<f64>,
 }
 
 /// How tightly wires may bend, by how thick they are: a bundle to its inner side three times, one wire twice. (NASA
@@ -201,15 +203,15 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
         } else if h.long < long * TIGHT {
             say(
                 Level::Doubt,
-                format!("The cable {} is pulled tight: it has {}, and its shortest way is {}", h.title, mm(h.long), mm(long.round())),
+                format!("The cable {} is pulled tight: it has {}, and its shortest way is {}", h.title, mm(h.long), mm(long.ceil())),
                 format!("Make it {} long, so that the plugs can be put in before the case is closed", mm(wants)),
                 middle,
             );
         } else {
-            say(Level::Good, format!("The cable {} has room: its way is {} long, and it has {}", h.title, mm(long.round()), mm(h.long)), String::new(), middle);
+            say(Level::Good, format!("The cable {} has room: its way is {} long, and it has {}", h.title, mm(long.ceil()), mm(h.long)), String::new(), middle);
         }
         heap += HEAP * c.wires as f64 * std::f64::consts::FRAC_PI_4 * c.one * c.one * h.long;
-        out.push(Run { link: h.link, way: points, long, thick: c.thick });
+        out.push(Run { link: h.link, way: points, long, thick: c.thick, wants: (h.long < long * TIGHT).then_some(wants) });
     }
     if inside > 1.0 && heap > FILLS * inside {
         let title = format!("The cables fill {:.0} % of the free air in the case", (100.0 * heap / inside).min(999.0));

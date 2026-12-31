@@ -178,7 +178,7 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
     }
     if !packed.runs.is_empty() {
         println!("\nCables, on the shortest way that is free");
-        table(&packed.runs.iter().map(|r| vec![whole.product.links[r.link].title(), mm(r.long.round()), format!("about {} thick", mm((r.thick * 10.0).round() / 10.0))]).collect::<Vec<_>>());
+        table(&packed.runs.iter().map(|r| vec![whole.product.links[r.link].title(), mm(r.long.ceil()), format!("about {} thick", mm((r.thick * 10.0).round() / 10.0))]).collect::<Vec<_>>());
     }
     match heat {
         None => {}
