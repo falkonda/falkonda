@@ -139,6 +139,13 @@ fn the_battery_is_what_somebody_says() {
     let d = drained(&[field, lamp.clone()], &asks("LiPo 1200 mAh")).unwrap().drain;
     near(d.mean, 3.7e-3, 0.02);
     assert!(drained(&[plug, lamp.clone()], &asks("a big one")).unwrap_err().contains("LiPo 1200 mAh"));
-    let mains = two("Connector_BarrelJack:BarrelJack", "J1", "12V", "+12V", "GND");
-    assert!(drained(&[mains, lamp.replace("+BATT", "+12V")], &Drains::default()).unwrap_err().contains("looks like a battery"));
+    // Where there is only another supply, a battery can take its place.
+    let jack = two("Connector_BarrelJack:BarrelJack", "J1", "12V", "+12V", "GND");
+    let heavy = lamp.replace("+BATT", "+12V");
+    let told = drained(&[jack.clone(), heavy.clone()], &Drains::default()).unwrap();
+    assert!(told.drain.battery.is_instead && told.drain.lasts().is_none(), "{:?}", told.drain.battery);
+    near(told.drain.mean, 12e-3, 0.02);
+    let d = drained(&[jack, heavy], &asks("8xAA")).unwrap().drain;
+    near(d.lasts().unwrap(), 2.2 / 12e-3 * 3600.0, 0.1);
+    assert!(drained(&[lamp], &Drains::default()).is_ok_and(|t| t.drain.battery.part.is_none()));
 }

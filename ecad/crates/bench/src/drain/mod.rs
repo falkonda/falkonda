@@ -42,6 +42,8 @@ pub struct Battery {
     pub cells: Cells,
     /// Ampere hours, if anything tells them.
     pub ah: Option<f64>,
+    /// The place of another supply, such as a USB plug, which a battery takes here.
+    pub is_instead: bool,
 }
 
 impl Battery {
@@ -112,6 +114,7 @@ impl Battery {
     /// `3.7 V, 1200 mAh`.
     pub fn says(&self) -> String {
         let of = match (self.cells, self.count) {
+            (Cells::Other, _) if self.is_instead => "a supply".to_owned(),
             (Cells::Lithium, 1) => "a lithium cell".to_owned(),
             (Cells::Lithium, n) => format!("{n} lithium cells in a row"),
             (Cells::Coin, 1) => "a coin cell".to_owned(),
@@ -243,7 +246,7 @@ impl Drain {
     /// `41 days`, `7 hours`, `3.2 years`.
     pub fn time(seconds: f64) -> String {
         match seconds / DAY {
-            d if d >= YEARS * 365.0 => format!("more than {YEARS} years"),
+            d if d >= YEARS * 365.0 => format!("{YEARS} years or more"),
             d if d >= 730.0 => format!("{} years", three(d / 365.0)),
             d if d >= 3.0 => format!("{} days", three(d)),
             d if d * 24.0 >= 1.0 => format!("{} hours", three(d * 24.0)),
@@ -277,9 +280,9 @@ impl Drain {
         };
         let how = match self.rhythm {
             Rhythm::Rounds(_, round) => format!("It wakes every {} and is awake {} % of the time.", span(round), three(100.0 * self.seconds[0] / (self.seconds[0] + self.seconds[1]))),
-            Rhythm::Forever => "It sleeps, and nothing on the board wakes it within a day.".to_owned(),
-            Rhythm::Never => "Its program never sleeps.".to_owned(),
-            Rhythm::Plain => "No processor on it runs a program.".to_owned(),
+            Rhythm::Forever => "It sleeps, and nothing on the board woke it while it was watched.".to_owned(),
+            Rhythm::Never => format!("Its program didn't sleep once in the {} that were watched.", span(self.seconds[0])),
+            Rhythm::Plain => "No processor runs a program from it.".to_owned(),
         };
         format!("{takes}, {lasts}. {how}")
     }
@@ -315,7 +318,7 @@ impl Bench<'_> {
         let new = |part: u32, pad: Option<PadRef>, net: NetId, volts: Option<f64>| {
             let (one, count) = crate::input::cells_of(&view.about(part), volts);
             let ah = crate::ages::capacity(&view, part);
-            let mut out = Battery { part: Some(part), pad, net, volts: one * f64::from(count), count, cells: Cells::of(one), ah };
+            let mut out = Battery { part: Some(part), pad, net, volts: one * f64::from(count), count, cells: Cells::of(one), ah, is_instead: false };
             // A value that tells volts, as 5V 2000mAh does.
             let value = view.footprint(part).value().to_owned();
             let has_volts = value.split_whitespace().any(|w| w.trim_end_matches(['V', 'v']).parse::<f64>().is_ok() && w.ends_with(['V', 'v']));
@@ -354,11 +357,18 @@ impl Bench<'_> {
         out
     }
 
+    /// The other supplies that a battery can take the place of.
+    pub fn instead_of(&self) -> Vec<Battery> {
+        let own = self.batteries();
+        let others = self.inputs.iter().filter(|i| !i.is_mains && !own.iter().any(|b| b.net == i.net));
+        others.map(|i| self.battery_at(i.net)).collect()
+    }
+
     /// A battery at any supply, for boards that don't tell where one belongs.
     pub fn battery_at(&self, net: NetId) -> Battery {
         let input = self.inputs.iter().find(|i| i.net == net);
         let volts = input.map_or(3.7, |i| i.volts);
-        Battery { part: input.and_then(|i| i.part), pad: None, net, volts, count: 1, cells: Cells::Other, ah: None }
+        Battery { part: input.and_then(|i| i.part), pad: None, net, volts, count: 1, cells: Cells::Other, ah: None, is_instead: true }
     }
 
     /// From now on only this battery feeds the board. Everything else is pulled out.
@@ -530,8 +540,8 @@ impl Bench<'_> {
                         None => {
                             let is_guess = self.parts[part as usize].grade == Grade::Guess;
                             let says = match is_guess {
-                                true => format!("nothing tells what it takes, so {} by its size", amps(all)),
-                                false => format!("nothing tells what it takes at rest, so {} as if it always worked", amps(all)),
+                                true => format!("nothing tells what it takes, so {} by its size", amps(amount)),
+                                false => format!("nothing tells what it takes at rest, so {} as if it always worked", amps(amount)),
                             };
                             unknown.insert(part, format!("{says}. Its field Load tells it, such as Load = 5 uA"));
                             add(Taker::Chip, vec![part], amount * gain, says);

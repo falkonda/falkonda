@@ -258,9 +258,9 @@ impl App {
                 }
             }
             Some(Pressed::Battery(said)) => {
-                let battery = self.battery.drain().map(|d| (d.battery.part, d.called(d.battery.part.as_slice())));
-                match battery {
-                    Some((Some(_), name)) => self.write_battery("Say which battery it is", &name, BATTERY, said),
+                let own = self.battery.drain().filter(|d| d.battery.part.is_some() && !d.battery.is_instead);
+                match own.map(|d| d.called(d.battery.part.as_slice())) {
+                    Some(name) => self.write_battery("Say which battery it is", &name, BATTERY, said),
                     _ => self.battery.said = Some(said).filter(|s| !s.is_empty()),
                 }
             }
@@ -350,7 +350,7 @@ impl Page {
             };
             let d = &told.drain;
             if let Some(seconds) = d.lasts() {
-                ui.text(Area::new(inner.x, y, inner.w, 32.0), Side::Left, &capital(&format!("about {}", Drain::time(seconds)).replace("about more", "more")), text(theme::LARGE, theme::TEXT).medium());
+                ui.text(Area::new(inner.x, y, inner.w, 32.0), Side::Left, &capital(&format!("about {}", Drain::time(seconds)).replace("about 10 years or more", "10 years or more")), text(theme::LARGE, theme::TEXT).medium());
                 y += 32.0 + GAP;
             }
             says(ui, inner, &mut y, &d.sums_up(), theme::TEXT);
@@ -383,7 +383,7 @@ impl Page {
                 y += theme::ROW;
             }
             if d.stages.is_empty() {
-                says(ui, inner, &mut y, "No processor on it runs a program.", theme::QUIET);
+                says(ui, inner, &mut y, "No processor runs a program from it.", theme::QUIET);
             }
             self.unknown(ui, at, &mut y, doc, d, &mut pressed);
             y += GAP;
@@ -402,11 +402,13 @@ impl Page {
 
     fn battery(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, d: &Drain, pressed: &mut Option<Pressed>) {
         let name = d.called(d.battery.part.as_slice());
-        let part = doc.board.footprints.iter().find(|f| !name.is_empty() && f.reference() == name);
+        let part = doc.board.footprints.iter().find(|f| !d.battery.is_instead && !name.is_empty() && f.reference() == name);
         let written = part.and_then(|f| f.field(BATTERY)).map(ToOwned::to_owned).or_else(|| self.said.clone()).unwrap_or_default();
         self.field(ui, at, y, ("Battery", "LiPo 1200 mAh"), Spot::Battery, &written, pressed);
         let place = if name.is_empty() { String::new() } else { format!(" at {name}") };
-        let missing = if d.battery.ah.is_none() { ". Type what is printed on it, such as LiPo 1200 mAh, CR2032 or 3xAA" } else { "" };
+        let missing = if d.battery.is_instead && self.said.is_none() {
+            ". Nothing on the board looks like a battery. Type which one shall take its place, such as LiPo 1200 mAh, CR2032 or 3xAA"
+        } else if d.battery.ah.is_none() { ". Type what is printed on it, such as LiPo 1200 mAh, CR2032 or 3xAA" } else { "" };
         says(ui, at, y, &format!("Taken as {}{place}{missing}.", Battery::says(&d.battery)), theme::QUIET);
     }
 

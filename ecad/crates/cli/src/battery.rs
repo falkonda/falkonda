@@ -71,13 +71,16 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     asks.folder = Some(Path::new(file).parent().unwrap_or(Path::new("")).to_owned());
     let bench = Bench::new(&board, &roles, &intent, &settings);
     let names = Names { board: &board, roles: &roles };
-    let hint = |e: String| if e.contains("looks like a battery") { format!("{e}. Tell where it goes, as --from VIN --battery 3xAA") } else { e };
-    let told = bench.lasts(&asks, &mut |_| true).map_err(hint)?;
+    let told = bench.lasts(&asks, &mut |_| true)?;
     let drain = &told.drain;
     for (part, path) in &told.ran {
         println!("{} runs {}", names.part(*part), path.display());
     }
     show(&names, drain, options.all);
+    if !told.others.is_empty() {
+        println!("\nIt can run from others, too");
+        table(&told.others.iter().map(|(name, what)| vec![format!("--from {name}"), what.clone()]).collect::<Vec<_>>());
+    }
     if let Some(file) = options.table {
         std::fs::write(file, drain.csv()).map_err(|e| format!("{file}: {e}"))?;
         println!("\nThe whole list is in {file}.");
@@ -89,6 +92,9 @@ fn show(names: &Names, d: &Drain, is_all: bool) {
     let at = names.board.nets[d.battery.net.0 as usize].as_str();
     let place = d.battery.part.map_or(String::new(), |p| format!("{} at ", names.part(p)));
     println!("\nRuns from {place}{at}: {}", d.battery.says());
+    if d.battery.is_instead {
+        println!("Nothing on the board looks like a battery, or another place was asked for. A battery takes the place of that supply, as --battery 3xAA.");
+    }
     println!("{}", d.sums_up());
     if d.battery.ah.is_none() {
         println!("Tell what is in it for the time that it lasts, as --battery \"LiPo 1200 mAh\", or in its field Capacity.");

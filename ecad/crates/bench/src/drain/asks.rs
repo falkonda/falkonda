@@ -51,11 +51,11 @@ impl Bench<'_> {
     pub fn feeding(&self, from: Option<&str>) -> Result<Battery, String> {
         let all = self.batteries();
         let Some(name) = from else {
-            let none = "nothing on this board looks like a battery or a plug for one";
-            return all.into_iter().next().ok_or_else(|| none.to_owned());
+            let none = "nothing on this board looks like a battery, a plug for one or another supply";
+            return all.into_iter().chain(self.instead_of()).next().ok_or_else(|| none.to_owned());
         };
         let is_part = |b: &Battery| b.part.is_some_and(|p| self.roles.parts[p as usize].reference.eq_ignore_ascii_case(name));
-        if let Some(own) = all.iter().find(|b| is_part(b)) {
+        if let Some(own) = all.iter().chain(&self.instead_of()).find(|b| is_part(b)) {
             return Ok(own.clone());
         }
         let is_net = |n: &String| n == name || n.rsplit('/').next() == Some(name);
@@ -74,7 +74,7 @@ impl Bench<'_> {
             Some(p) => self.roles.parts[p as usize].reference.clone(),
             None => self.board.nets[b.net.0 as usize].clone(),
         };
-        let others = self.batteries().iter().filter(|b| b.net != battery.net).map(|b| (name(b), b.says())).collect();
+        let others = self.batteries().iter().chain(&self.instead_of()).filter(|b| b.net != battery.net).map(|b| (name(b), b.says())).collect();
         self.runs_from(&battery);
         let (normal, most) = (self.run(Work::Normal)?, self.run(Work::Most)?);
         let story = self.story(&normal, &most).ok();
