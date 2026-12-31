@@ -2,7 +2,12 @@
 //! values that a program reads, writes, or is told about.
 
 use crate::handset::Kind;
-use ecad_mcu::{Address, Shown};
+use ecad_mcu::{Address, Ask, Did, Shown};
+
+/// So long it shows itself with one service before it tries another that the program may look for, in seconds.
+const TRIES: f64 = 6.0;
+/// The most values that it offers by itself.
+const MANY: usize = 8;
 
 /// The longest message that it takes: what fits in one piece on the air.
 const LONGEST: u16 = 247;
@@ -218,5 +223,195 @@ impl Sensor {
             0x1E => None,
             _ => no(from, NOT_KNOWN),
         }
+    }
+}
+
+/// A sensor that fits a program by itself: its services and values are those whose numbers the program names, and if it
+/// names none, it is a thermometer as everybody knows them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gadget {
+    pub sensor: Sensor,
+    /// It is near. If nobody has said so, it is as long as no other board shows itself.
+    pub is_near: Option<bool>,
+    /// Which service it has and which values nobody has said, so it may try others.
+    is_guess: bool,
+    since: f64,
+}
+
+/// What somebody changes on it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Change {
+    Near(bool),
+    Name(String),
+    Service(Kind),
+    /// Another value, or what a value is, or its content.
+    Add(Kind),
+    Kind(usize, Kind),
+    Now(usize, Vec<u8>),
+}
+
+impl Gadget {
+    /// With a number of its own and the numbers that the program names.
+    pub fn new(number: u8, names: &[Kind], now: f64) -> Gadget {
+        let who = [number, 0x5E, 0x4E, 0x50, 0x12, 0xC4];
+        let sensor = match names {
+            [] => Sensor::new(who, "Thermometer", Kind::Known(0x181A))
+                .offer(Kind::Known(0x2A6E), &2150i16.to_le_bytes(), false)
+                .offer(Kind::Known(0x2A6F), &4500u16.to_le_bytes(), false),
+            [service, values @ ..] => {
+                let sensor = Sensor::new(who, "Sensor", service.clone());
+                values.iter().take(MANY).fold(sensor, |s, kind| s.offer(kind.clone(), b"21.5", true))
+            }
+        };
+        Gadget { sensor, is_near: None, is_guess: names.len() > 1, since: now }
+    }
+
+    /// Another of its numbers becomes the service. The values stay as they are.
+    fn turn(&mut self) {
+        let s = &mut self.sensor;
+        if let Some(first) = s.offers.first_mut() {
+            std::mem::swap(&mut s.service, &mut first.kind);
+            s.offers.rotate_left(1);
+        }
+    }
+
+    /// Tries another service if nobody joins it with this one.
+    pub fn go_on(&mut self, now: f64) {
+        if self.sensor.is_joined {
+            self.since = now;
+        } else if self.is_guess && now - self.since > TRIES {
+            self.since = now;
+            self.turn();
+        }
+    }
+
+    /// The chip did something with it. Gives what it says to that.
+    pub fn hear(&mut self, did: &Did) -> Option<Ask> {
+        match did {
+            Did::Joined => self.sensor.joined(true),
+            Did::Left(_) => self.sensor.joined(false),
+            Did::Said(message) => {
+                let answer = self.sensor.hear(message)?;
+                return Some(Ask::Answer(self.sensor.who, answer));
+            }
+        }
+        None
+    }
+
+    /// Changes it. If the board has joined it and has to look again what it offers, it leaves.
+    pub fn change(&mut self, change: Change) -> Option<Ask> {
+        let who = self.sensor.who;
+        let s = &mut self.sensor;
+        match change {
+            Change::Now(k, now) => return s.set(k, now).map(|says| Ask::Answer(who, says)),
+            Change::Near(is_near) => {
+                self.is_near = Some(is_near);
+                if is_near {
+                    return None;
+                }
+            }
+            Change::Name(name) => s.name = name,
+            Change::Service(kind) => (s.service, self.is_guess) = (kind, false),
+            Change::Add(kind) => {
+                let now = kind.of_words("20").unwrap_or_else(|| b"20".to_vec());
+                s.offers.push(Offer { kind, now, can_write: true, is_told: false });
+                self.is_guess = false;
+            }
+            Change::Kind(k, kind) => {
+                if let Some(o) = s.offers.get_mut(k) {
+                    o.now = kind.of_words("20").unwrap_or_else(|| std::mem::take(&mut o.now));
+                    o.kind = kind;
+                }
+                self.is_guess = false;
+            }
+        }
+        s.is_joined.then_some(Ask::Drop(who))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handset::{Handset, Stage};
+    use ecad_mcu::Told;
+
+    /// A phone joins it and asks until it knows all.
+    fn joined(sensor: &mut Sensor) -> Handset {
+        let mut phone = Handset::default();
+        phone.look();
+        phone.hear(Told::Shows(sensor.shown()), 0.0);
+        phone.join(sensor.who);
+        phone.go_on(0.1);
+        phone.hear(Told::Joined(sensor.who), 0.2);
+        sensor.joined(true);
+        talk(&mut phone, sensor);
+        assert_eq!(phone.stage(), Some(Stage::Ready(sensor.who)));
+        phone
+    }
+
+    fn talk(phone: &mut Handset, sensor: &mut Sensor) {
+        for _ in 0..100 {
+            let asks = phone.go_on(1.0);
+            for ask in &asks {
+                if let Ask::Say(message) = ask
+                    && let Some(answer) = sensor.hear(message)
+                {
+                    phone.hear(Told::Says(answer), 1.0);
+                }
+            }
+            if asks.is_empty() {
+                return;
+            }
+        }
+        panic!("It asks without end.");
+    }
+
+    #[test]
+    fn a_thermometer_is_understood_by_every_app() {
+        let mut g = Gadget::new(1, &[], 0.0);
+        let mut phone = joined(&mut g.sensor);
+        assert_eq!(phone.near[0].name.as_deref(), Some("Thermometer"));
+        let air = phone.services.iter().find(|s| s.name() == "Weather and air").unwrap();
+        let words: Vec<String> = air.values.iter().map(|v| v.words().unwrap()).collect();
+        assert_eq!(words, ["21.50 °C", "45.00 %"]);
+        // It tells what changes only to one who has asked for it.
+        let new = |t: &str| Change::Now(0, Kind::Known(0x2A6E).of_words(t).unwrap());
+        assert_eq!(g.change(new("-3.5 °C")), None);
+        let at = phone.services.iter().position(|s| s.kind == g.sensor.service).unwrap();
+        phone.listen(at, 0, true);
+        talk(&mut phone, &mut g.sensor);
+        let Some(Ask::Answer(_, says)) = g.change(new("-4")) else { panic!() };
+        phone.hear(Told::Says(says), 2.0);
+        assert_eq!(phone.services[at].values[0].words().unwrap(), "-4.00 °C");
+    }
+
+    #[test]
+    fn it_has_what_the_program_names() {
+        let names = ["4fafc201-1fb5-459e-8fcc-c5c9c331914b", "beb5483e-36e1-4688-b7f5-ea07361b26a8"];
+        let names = names.map(|n| Kind::read(n).unwrap());
+        let mut g = Gadget::new(1, &names, 0.0);
+        assert_eq!((&g.sensor.service, &g.sensor.offers[0].kind), (&names[0], &names[1]));
+        // If nobody joins it, it may be the other way round.
+        g.go_on(3.0);
+        assert_eq!(g.sensor.service, names[0]);
+        g.go_on(7.0);
+        assert_eq!((&g.sensor.service, &g.sensor.offers[0].kind), (&names[1], &names[0]));
+        let mut phone = joined(&mut g.sensor);
+        g.go_on(20.0);
+        assert_eq!(g.sensor.service, names[1]);
+        let at = phone.services.iter().position(|s| s.kind == names[1]).unwrap();
+        phone.write(at, 0, b"on".to_vec());
+        talk(&mut phone, &mut g.sensor);
+        assert_eq!(g.sensor.offers[0].now, b"on");
+        assert_eq!(g.change(Change::Service(names[0].clone())), Some(Ask::Drop(g.sensor.who)));
+    }
+
+    #[test]
+    fn kinds_are_read_as_people_write_them() {
+        assert_eq!(Kind::read("0x181A"), Some(Kind::Known(0x181A)));
+        assert_eq!(Kind::read("temperature"), Some(Kind::Known(0x2A6E)));
+        assert_eq!(Kind::read("0000180d-0000-1000-8000-00805f9b34fb"), Some(Kind::Known(0x180D)));
+        assert_eq!(Kind::read("shed"), None);
+        assert_eq!(Kind::read("beb5483e-36e1-4688-b7f5-ea07361b26a8").unwrap().to_string().len(), 36);
     }
 }

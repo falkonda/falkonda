@@ -32,7 +32,7 @@ const NAMES: [&str; 28] = [
     "fast readings of voltages that go to memory by themselves",
     "SDIO as the one that is asked",
     "the wave that the pins for voltages make by themselves",
-    "Bluetooth where the board looks for others and joins them (being found and joined works)",
+    "Bluetooth in ways other than showing itself, looking for others and talking to them",
 ];
 
 impl Parts {
@@ -142,7 +142,7 @@ impl Parts {
         self.missing |= 1 << 12;
     }
 
-    pub(super) fn see_looking_for_others(&mut self) {
+    pub(super) fn see_other_bluetooth(&mut self) {
         self.missing |= 1 << 27;
     }
 

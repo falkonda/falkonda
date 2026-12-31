@@ -629,6 +629,16 @@ impl Core {
         matches!(self, Core::Esp(a) if a.is_near())
     }
 
+    /// Whether its program looks for others over Bluetooth, or did since it began.
+    pub fn has_looked(&self) -> bool {
+        matches!(self, Core::Esp(a) if a.has_looked())
+    }
+
+    /// The long numbers of services and values that are written in its program.
+    pub fn numbers(&self) -> Vec<String> {
+        if let Core::Esp(a) = self { a.numbers() } else { Vec::new() }
+    }
+
     /// Somebody near is asked to do something over Bluetooth.
     pub fn ask_near(&mut self, ask: Ask) {
         if let Core::Esp(a) = self {

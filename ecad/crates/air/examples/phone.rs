@@ -1,8 +1,8 @@
-//! Lets an ESP32 with Bluetooth run its program, and tells what a phone near it finds.
+//! Lets an ESP32 with Bluetooth run its program, with a phone and a sensor near it.
 
 use ecad_air::handset::{Handset, Stage};
-use ecad_air::{handset::Kind, sensor::Sensor};
-use ecad_mcu::{Ask, Did, Esp, EspKind, Stop};
+use ecad_air::{handset::Kind, sensor::{Change, Gadget}};
+use ecad_mcu::{Ask, Told, Esp, EspKind, Stop};
 use std::io::Write;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -13,10 +13,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut esp = Esp::start(&file, kind, kind.model.quartz())?;
     let mut phone = Handset::default();
     phone.look();
-    let own = |b: &str| Kind::Own(u128::from_str_radix(&b.replace('-', ""), 16).unwrap().to_le_bytes());
-    let mut sensor = Sensor::new([1, 2, 3, 4, 5, 0xC0], "Thermometer", own("4fafc201-1fb5-459e-8fcc-c5c9c331914b"));
-    sensor = sensor.offer(own("beb5483e-36e1-4688-b7f5-ea07361b26a8"), b"21.5", true);
-    esp.ask_near(Ask::Near(vec![sensor.shown()]));
+    let names: Vec<Kind> = esp.numbers().iter().filter_map(|n| Kind::read(n)).collect();
+    let mut near = Gadget::new(1, &names, 0.0);
     let mut count = 0;
     let (mut now, mut shown) = (0.0, String::new());
     while now < seconds.parse()? {
@@ -24,24 +22,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         while !matches!(esp.run(now), Stop::Time) {}
         std::io::stdout().write_all(&esp.said())?;
         for told in esp.take_near() {
-            if let ecad_mcu::Told::Did(who, did) = &told {
-                if std::env::var("DBG").is_ok() { println!("{now:.3} {did:02x?}"); }
-                match did {
-                    Did::Joined => sensor.joined(true),
-                    Did::Left(_) => sensor.joined(false),
-                    Did::Said(message) => {
-                        if let Some(answer) = sensor.hear(message) {
-                            if std::env::var("DBG").is_ok() { println!("{answer:02x?}"); }
-                            esp.ask_near(Ask::Answer(*who, answer));
-                        }
-                    }
-                }
+            if let Told::Did(_, did) = &told
+                && let Some(answer) = near.hear(did)
+            {
+                esp.ask_near(answer);
             }
             phone.hear(told, now);
         }
         count += 1;
-        if count % 100 == 0 && let Some(says) = sensor.set(0, format!("{count}").into_bytes()) {
-            esp.ask_near(Ask::Answer(sensor.who, says));
+        near.go_on(now);
+        esp.ask_near(Ask::Near(vec![near.sensor.shown()]));
+        if count % 100 == 0 && let Some(says) = near.change(Change::Now(0, format!("{count}").into_bytes())) {
+            esp.ask_near(says);
         }
         for ask in phone.go_on(now) {
             esp.ask_near(ask);

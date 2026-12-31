@@ -402,6 +402,31 @@ impl Esp {
         self.parts.blue.is_used
     }
 
+    /// Whether its program looks for others over Bluetooth, or did since it began.
+    pub fn has_looked(&self) -> bool {
+        self.parts.blue.has_looked
+    }
+
+    /// The long numbers of services and values that are written in its program, as 8-4-4-4-12 digits.
+    pub fn numbers(&self) -> Vec<String> {
+        const LEN: usize = 36;
+        let is_it = |w: &[u8]| {
+            w.iter().enumerate().all(|(k, b)| if matches!(k, 8 | 13 | 18 | 23) { *b == b'-' } else { b.is_ascii_hexdigit() })
+        };
+        let mut out: Vec<String> = Vec::new();
+        let flash = &self.space.flash.bytes;
+        for k in (0..flash.len().saturating_sub(LEN)).filter(|k| flash[k + 8] == b'-') {
+            let word = &flash[k..k + LEN];
+            if is_it(word) && !flash[k + LEN].is_ascii_hexdigit() {
+                let word = String::from_utf8_lossy(word).to_lowercase();
+                if !out.contains(&word) {
+                    out.push(word);
+                }
+            }
+        }
+        out
+    }
+
     /// Somebody near is asked to do something over Bluetooth.
     pub fn ask_near(&mut self, ask: Ask) {
         let blue = &mut self.parts.blue;

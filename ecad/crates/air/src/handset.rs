@@ -42,6 +42,31 @@ impl Kind {
         }
     }
 
+    /// By its number, short or long, or by the name of a known one.
+    pub fn read(text: &str) -> Option<Kind> {
+        let text = text.trim();
+        let digits = text.trim_start_matches("0x").replace('-', "");
+        match digits.len() {
+            4 if u16::from_str_radix(&digits, 16).is_ok() => u16::from_str_radix(&digits, 16).ok().map(Kind::Known),
+            32 => Kind::new(&u128::from_str_radix(&digits, 16).ok()?.to_le_bytes()),
+            _ => KNOWN.iter().find(|k| k.1.eq_ignore_ascii_case(text)).map(|k| Kind::Known(k.0)),
+        }
+    }
+
+    /// The bytes of a number that somebody writes, for the kinds that everybody writes alike.
+    pub fn of_words(&self, text: &str) -> Option<Vec<u8>> {
+        let end = text.trim().find(|c: char| !matches!(c, '0'..='9' | '.' | '-' | '+')).unwrap_or(text.trim().len());
+        let number: f64 = text.trim()[..end].parse().ok()?;
+        match self {
+            Kind::Known(0x2A19) => Some(vec![number.clamp(0.0, 100.0).round() as u8]),
+            Kind::Known(0x2A6E) => Some(((number * 100.0).round() as i16).to_le_bytes().to_vec()),
+            Kind::Known(0x2A6F) => Some(((number * 100.0).round() as u16).to_le_bytes().to_vec()),
+            Kind::Known(0x2A6D) => Some(((number * 1000.0).round() as u32).to_le_bytes().to_vec()),
+            Kind::Known(0x2A37) => Some(vec![0, number.round() as u8]),
+            _ => None,
+        }
+    }
+
     /// Its name, if it is one of those that the Bluetooth SIG or many programs use.
     pub fn name(&self) -> Option<&'static str> {
         /// The long ones by their first four bytes, as they are written.

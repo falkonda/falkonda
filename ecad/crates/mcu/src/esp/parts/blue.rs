@@ -82,6 +82,8 @@ pub struct Blue {
     begins: Option<u64>,
     /// It has been turned on since the program began.
     pub is_used: bool,
+    /// It has looked for others since then.
+    pub has_looked: bool,
     pub central: Central,
     pub(in crate::esp) neighbours: Neighbours,
 }
@@ -102,6 +104,7 @@ impl Blue {
     pub(super) fn stop(&mut self) {
         self.does = Does::Nothing;
         self.is_used = false;
+        self.has_looked = false;
     }
 
     /// Whether it sends now, or None if its radio is off.
@@ -294,6 +297,7 @@ impl Parts {
                             None => (self.blue.does, self.blue.at) = (Does::Ends, until),
                         }
                     } else if matches!(role, 7 | 8) {
+                        self.blue.has_looked = true;
                         // It listens as long as the link says.
                         let until = at + u64::from(word(space, link + 44) & 0x3FFF_FFFF);
                         match self.blue.neighbours.next(channel, at + READY, until) {
@@ -306,7 +310,7 @@ impl Parts {
                     } else if role == 1 {
                         self.speaks(at + READY, link, space);
                     } else {
-                        self.see_looking_for_others();
+                        self.see_other_bluetooth();
                         let ahead = word(space, plan + 12).wrapping_sub(at as u32) as i32;
                         (self.blue.does, self.blue.at) = (Does::Ends, at + ahead.max(0) as u64);
                     }
