@@ -70,6 +70,11 @@ impl Lines {
         }
     }
 
+    /// Whether a source wants something now.
+    pub fn wants(&self, source: u8) -> bool {
+        self.wants >> source & 1 != 0
+    }
+
     /// The lines that wait, if they are switched on.
     pub fn pending(&self) -> u32 {
         (self.up & !self.edges | self.latched) & self.enabled

@@ -35,6 +35,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `renew` | Finds, fetches and checks new versions of the program, puts them in place, and goes back to the one before |
 | `earlier` | Keeps what a board or schematic was before it is saved over, and goes back to it: in the window and as `ecad earlier` |
 | `diff` | What is different between two boards or schematics, in words, also against a commit of git |
+| `behaviour` | What two versions of a board do differently: both are powered up and run, and voltages, currents, start, lights, heat, limits, noise and fast signals are compared. It knows how much the calculation itself is off, and tells nothing below that |
 | `merge` | Puts what two people changed in the same file into one, by parts and tracks, and says where they disagree |
 | `remarks` | What people say about places of a design, and the list of a review, in a file that git can merge |
 | `guide` | What a design still needs and why: open points as tips, short [lessons](../crates/guide/lessons/en), and courses that build a real board |
@@ -75,7 +76,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `chips` | What chips around a processor do, from their data sheets: displays (dots, letters and colour), lamps with a chip, sensors, memories, clocks, converters, meters, port expanders |
 | `air` | What a simulated board reaches by Wi-Fi: a router that every program finds, addresses, names, time, a way out if it is allowed, a phone that joins the network of a board |
 | `player` | Plays the sound of a running board through the computer |
-| `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32-C6 |
+| `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32-C3 and C6 |
 | `advice` | Tips about signals, power and noise, for a board and for a track that is being drawn, the right widths, and why each part, track and via is as it is |
 | `intent` | What each net carries, and what that asks of its tracks: impedance, speed, current |
 | `stackup` | Which copper layers a board needs, why, what each is for, and how makers build them |
@@ -85,6 +86,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
+| `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
 | `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |
 | `noise` | What a board sends out by accident: which signal or regulator, by which cable, and how that stands to the FCC and CE limits. An estimate, never a pass |
 | `channel` | Fast signals of a finished board as such networks: what each receiver sees, whether that is enough, why, and what would make it better |

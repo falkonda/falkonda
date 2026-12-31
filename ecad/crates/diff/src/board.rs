@@ -38,7 +38,8 @@ fn name(f: &Footprint) -> String {
     if name.is_empty() { f.lib_id.rsplit(':').next().unwrap_or("a part").to_owned() } else { name.to_owned() }
 }
 
-fn parts(old: &Board, new: &Board, out: &mut Vec<Change>) -> Vec<(usize, usize)> {
+/// The parts of both boards that are the same one.
+fn matched(old: &Board, new: &Board) -> Pairs {
     let (a, b) = (&old.footprints, &new.footprints);
     let mut pairs = Pairs::new(a.len(), b.len());
     let key = |board: &Board, f: &Footprint| id(&board.doc, f.node).map(str::to_owned);
@@ -50,6 +51,12 @@ fn parts(old: &Board, new: &Board, out: &mut Vec<Change>) -> Vec<(usize, usize)>
     // Things without a name, such as holes, by their place.
     let place = |f: &Footprint| Some((f.lib_id.clone(), f.transform.translate));
     pairs.by(|i| place(&a[i]), |j| place(&b[j]));
+    pairs
+}
+
+fn parts(old: &Board, new: &Board, out: &mut Vec<Change>) -> Vec<(usize, usize)> {
+    let (a, b) = (&old.footprints, &new.footprints);
+    let pairs = matched(old, new);
     for &(i, j) in &pairs.both {
         let words = part(old, &a[i], new, &b[j]);
         if !words.is_empty() {
@@ -146,6 +153,19 @@ fn part(old: &Board, a: &Footprint, new: &Board, b: &Footprint) -> Vec<String> {
         }
     }
     words
+}
+
+/// What is the same on two boards, however it is called: parts by their places in the lists, and what each old net is
+/// called now.
+pub struct Same {
+    pub parts: Vec<(usize, usize)>,
+    pub nets: HashMap<String, String>,
+}
+
+pub fn same(old: &Board, new: &Board) -> Same {
+    let parts = matched(old, new).both;
+    let nets = connections(old, new, &parts, &mut Vec::new());
+    Same { parts, nets }
 }
 
 /// Gives what each old net is called now.
