@@ -196,7 +196,7 @@ impl Part {
                 Does::Shell(q) => { q.open.retain(|f| !gone.contains(&f.step)); true }
                 Does::Flange(q) => { q.edges.retain(left); !q.edges.is_empty() }
                 Does::Hem(q) => { q.edges.retain(left); !q.edges.is_empty() }
-                Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) => { faces.retain(|f| !gone.contains(&f.step)); !faces.is_empty() }
+                Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) | Does::Push(Push { faces, .. }) => { faces.retain(|f| !gone.contains(&f.step)); !faces.is_empty() }
                 Does::Draft(q) => { q.faces.retain(|f| !gone.contains(&f.step)); !q.faces.is_empty() }
                 Does::Project(q) => { q.onto.retain(|f| !gone.contains(&f.step)); true }
                 Does::Thread(q) => { q.on.retain(|f| !gone.contains(&f.step)); !q.on.is_empty() }

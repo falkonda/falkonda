@@ -603,7 +603,7 @@ impl<'a> Writer<'a> {
                     self.note(s, " has an angle, written as a second size");
                     Some(Val::plain(v))
                 } else { c.other.as_ref().map(|_| self.n(s, "r2")) }; self.edged(now, "chamfer", &r, o, false, None)? }
-            Does::Shell(_) | Does::Draft(_) | Does::Erase(_) | Does::Swap(_) => self.faced(now)?,
+            Does::Shell(_) | Does::Draft(_) | Does::Erase(_) | Does::Swap(_) | Does::Push(_) => self.faced(now)?,
             Does::Thread(q) => { if !q.real { self.note(s, " is only drawn, so nothing is cut"); return Ok(()); } self.wound(now)? }
             Does::Pattern(p) => {
                 let many = |w: &Self, t: &mut Text| match &p.how {
@@ -1057,6 +1057,7 @@ impl<'a> Writer<'a> {
                     t.code("shell(").val(&self.n(s, "t"), 0);
                 }
                 Does::Erase(_) => { t.code("remove("); }
+                Does::Push(_) => { t.code("offset(").val(&self.n(s, "d"), 0); }
                 Does::Swap(q) => {
                     t.code("replace(");
                     if let (Some(by), Some(f)) = (&q.by, now.did.frame) { t.code("rect(1,1)"); let zero = Val::zero(); self.lay(&mut t, &self.place(by, f), &zero, &zero, &zero); }

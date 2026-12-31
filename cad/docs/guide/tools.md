@@ -3,7 +3,12 @@
 Click a tool, click where it should work, type its number, press `Enter`. Every tool becomes a step on the left, which you can change or
 delete later.
 
-Tools without a place in the bar are under **All tools** (`Shift A`). Point at a tool to see what it does.
+The bar holds what you can use right now. In a sketch these are the tools for [drawing](sketches.md). On the part they are **Sketch** and the tools for solids:
+**Revolve**, **Sweep** and **Loft** come once something is drawn, **Combine** with a second body, and the tools for surfaces and sheet metal once the
+part has a surface or a sheet.
+
+Everything else, such as **Project**, **Curve** and **Rib**, is under **All tools** (`Shift A`), in the search (`Ctrl K`) and on its key, if it has one, at any time.
+Pick a sketch in the list of steps, and the right side shows what can be made of it. Point at a tool to see what it does.
 
 ## Shape
 
@@ -133,10 +138,15 @@ leave them out, and say so.
 | **Split** | | cuts a body in two with a plane, a face or a surface |
 | **Move** | `M` | shifts or turns a body, makes it larger or smaller, or leaves a copy |
 | **Pull** | `Q` | drags a face; the step that made it changes with it |
+| **Offset face** | | moves faces out or in by a distance, also on a part from another program |
 | **Delete face** | | takes faces away, and those around them grow until the gap is closed |
 | **Replace face** | | a plane or another face takes the place of a face |
 | **Plane** | | a flat place to draw on, anywhere |
 | **Base picture** | | a photo or a scan in its true size, to [draw over or to trace](sketches.md) |
+
+**Offset face** moves the faces that you click along their own direction, by a number or by the arrow; below zero they go inwards. The faces around grow
+or shrink until they meet them, and rounds beside them keep their radius. On the wall of a hole it makes the hole narrower, or wider below zero. If it goes too far, the card offers
+the largest distance that works. **Pull** changes the step behind a face instead, and offers **Offset face** where there is none.
 
 **Delete face** takes holes, rounds and bosses off a part, also off one that came from another program, where `Del` on a face does the same.
 A hole or a boss goes only as a whole: if some of its faces are missing, the card offers to take all of them.

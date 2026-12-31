@@ -26,7 +26,7 @@ pub fn fields(v: &V<'_>, w: &Work, s: &Step, c: &Case) -> El {
 
     // the board, and the case as a whole
     let mut l = section(t, true).kid(row().gap(8.0).min_h(34.0).kid(col().grow(1.0).kid(line(b.name.clone(), mid(), t.ink)).kid(small_say(format!("{} × {} mm, {}", fmt(b.w, 1), fmt(b.d, 1), count(b.pegs.len(), "screw hole", "screw holes")))))
-        .maybe(a.guests.maker.is_some().then(|| { let p = std::path::PathBuf::from(&b.file); ib(t, "board", false, act(move |a| a.open_guest(Some(&p), false))).tip("Open this board", "", "In a tab beside this one") }))
+        .maybe(a.has_boards().then(|| { let p = std::path::PathBuf::from(&b.file); ib(t, "board", false, act(move |a| a.open_guest(Some(&p), false))).tip("Open this board", "", "In a tab beside this one") }))
         .kid(ib(t, "import", false, { let id = s.id; act(move |a| a.swap_board(id)) }).tip("Another board", "", "The case stays as it is set and follows the other board")));
     match a.lost_board(s.id) {
         Some(why) => { let id = s.id; l = l.kid(note(t, Mood::Warn, &match why { Some(e) if a.has_looks(s.id) => format!("The file changed, but it cannot be read: {e}. The case keeps the board from before."), Some(e) => format!("The board cannot be read: {e}. Boxes stand for its parts."), None => format!("{} is not in its place any more. {}The case is complete.", b.file.rsplit(['/', '\\']).next().unwrap_or(&b.file), if a.has_looks(s.id) { "" } else { "Boxes stand for its parts. " }) }, vec![chip(t, None, "Find it", act(move |a| a.swap_board(id)))]).margin(6.0, 0.0, 0.0, 0.0).tip("The file", "", &b.file)); }
@@ -65,7 +65,7 @@ fn outside(v: &V<'_>, s: &Step, c: &Case, set: &Set, f: &Fit, l: El) -> El {
             let one = |(no, say): (Option<u32>, String)| { let r = para(say, size(14.0), t.ink); match no { Some(no) => r.enter(act(move |a| a.show_part(Some(no)))).leave(act(|a| a.show_part(None))), None => r } };
             let e = col().gap(7.0).pad(11.0, 9.0).round(R2).fill(t.blue_soft).margin(6.0, 0.0, 0.0, 0.0).kid(line("For that the board has to change", bold(), t.ink)).kids(o.says.into_iter().map(one));
             // without the other half somebody does it by hand
-            if a.guests.maker.is_some() { e.kid(row().kid(btn(t, None, "Change the board", Look::Main, act(move |a| a.fit_board(id))).grow(1.0))) } else { e.kid(para("Change it in the program the board was made with. The case follows as soon as it is saved.", small(), t.ink2)) }.kid(row().kid(back()))
+            if a.has_boards() { e.kid(row().kid(btn(t, None, "Change the board", Look::Main, act(move |a| a.fit_board(id))).grow(1.0))) } else { e.kid(para("Change it in the program the board was made with. The case follows as soon as it is saved.", small(), t.ink2)) }.kid(row().kid(back()))
         }
     })
 }

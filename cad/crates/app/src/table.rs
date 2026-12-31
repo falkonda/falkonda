@@ -47,6 +47,7 @@ pub const TOOLS: &[Tool] = &[
     t("split", "split", "Split", "", "Bodies", "Cut a body in two with a plane, a face or a surface", "slice, cut body, trim surface, split with surface, trim body"),
     t("move", "move", "Move", "M", "Bodies", "Shift or turn a body, or leave a copy", "transform, rotate, translate"),
     t("pull", "moveface", "Pull", "Q", "Direct edits", "Drag a face. The step that made it changes with it.", "move face, push pull, offset face"),
+    t("push", "offsetface", "Offset face", "", "Direct edits", "Move faces out or in. Those around them follow.", "move face, push pull, press pull, offset faces, thicken wall, enlarge hole"),
     t("erase", "deleteface", "Delete face", "", "Direct edits", "Take faces away. Those around them close the gap.", "remove face, heal, defeature, fill hole, remove round"),
     t("swap", "replaceface", "Replace face", "", "Direct edits", "A face takes the place of another one", "replace face, substitute, extend to, level"),
     t("plane", "plane", "Plane", "", "Helpers", "A flat place to draw on, anywhere", "datum, work plane, construction plane"),
@@ -55,13 +56,30 @@ pub const TOOLS: &[Tool] = &[
     t("section", "section", "Section", "X", "Look and check", "Cut the view open. The part stays whole.", "section view, clip"),
 ];
 
-/// The strip above the stage, in groups. The first two are always there.
-pub const STRIP: &[&[&str]] = &[&["sketch"], &["extrude", "revolve", "sweep", "loft", "curve", "project", "rib"], &["hole", "thread"], &["round", "chamfer", "shell", "draft"], &["sheet", "thicken", "sew", "extend", "patch", "ruled"], &["plate", "flange", "hem", "fold", "flat"], &["pattern", "mirror"], &["combine", "split", "move"], &["measure", "section"]];
+/// What there is to work on. The bar goes by it: a tool stands there while it has something to do, and never moves while one is in the hand.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct Has { /** Something drawn: a sketch, or a curve in space. */ pub drawn: bool, pub body: bool, /** More than one body. */ pub bodies: bool, /** A surface without thickness. */ pub surface: bool, /** Sheet metal. */ pub metal: bool }
+type Group = (fn(&Has) -> bool, &'static [&'static str]);
+/// The bar above the stage, in groups, each with what it waits for. What belongs to a sketch is not here but in the bar of the sketch, and
+/// what is needed now and then is in "All tools", in the search and beside what is picked.
+const STRIP: &[&[Group]] = &[
+    &[(|_| true, &["sketch"])],
+    &[(|_| true, &["extrude"]), (|h| h.drawn, &["revolve", "sweep", "loft"])],
+    &[(|h| h.body, &["hole", "thread"])],
+    &[(|h| h.body, &["round", "chamfer", "shell", "draft"])],
+    &[(|h| h.surface, &["sheet", "thicken", "sew", "extend", "patch", "ruled"])],
+    &[(|h| h.metal, &["plate", "flange", "hem", "fold", "flat"])],
+    &[(|h| h.body, &["pattern", "mirror"])],
+    &[(|h| h.bodies, &["combine"]), (|h| h.body, &["split", "move"])],
+    &[(|h| h.body, &["measure", "section"])],
+];
+/// The groups of the bar for a part that has this.
+pub fn strip(h: &Has) -> Vec<Vec<&'static str>> { STRIP.iter().map(|g| g.iter().filter(|q| q.0(h)).flat_map(|q| q.1.iter().copied()).collect::<Vec<_>>()).filter(|g| !g.is_empty()).collect() }
 pub const GROUPS: &[&str] = &["Shape", "Ready shapes", "Holes", "Edges", "Surfaces", "Sheet metal", "Copies", "Bodies", "Direct edits", "Helpers", "Look and check"];
 
 pub fn tool(id: &str) -> &'static Tool { TOOLS.iter().find(|t| t.id == id).unwrap_or(&TOOLS[0]) }
 
-/// The tools for sheets. All but the first stand in the strip only while there is a sheet.
+/// The tools that need a sheet.
 pub fn of_metal(id: &str) -> bool { matches!(id, "flange" | "hem" | "fold" | "flat") }
 
 #[cfg(test)]
@@ -79,6 +97,23 @@ mod tests {
             assert!(icons.has(t.icon), "no icon {}", t.icon);
             assert!(GROUPS.contains(&t.group), "{} is in no group", t.id);
         }
-        for id in STRIP.iter().copied().flatten() { assert!(ids.contains(id), "{id} is not a tool"); }
+        for (_, l) in STRIP.iter().copied().flatten() { for id in *l { assert!(ids.contains(id), "{id} is not a tool"); } }
+    }
+
+    #[test]
+    fn the_bar_holds_what_can_be_used() {
+        let all = |h: Has| strip(&h).concat();
+        assert_eq!(all(Has::default()), ["sketch", "extrude"]);
+        assert_eq!(all(Has { drawn: true, ..Has::default() }), ["sketch", "extrude", "revolve", "sweep", "loft"]);
+        // a file of another program: nothing is drawn in it
+        let file = Has { body: true, ..Has::default() };
+        assert_eq!(all(file), ["sketch", "extrude", "hole", "thread", "round", "chamfer", "shell", "draft", "pattern", "mirror", "split", "move", "measure", "section"]);
+        assert!(all(Has { bodies: true, ..file }).contains(&"combine"));
+        assert!(all(Has { surface: true, ..file }).contains(&"sew") && all(Has { metal: true, ..file }).contains(&"flange"));
+        // these begin with a sketch or are rare: never in the bar of the part
+        let most = all(Has { drawn: true, body: true, bodies: true, surface: true, metal: true });
+        for id in ["project", "curve", "rib"] { assert!(!most.contains(&id) && TOOLS.iter().any(|t| t.id == id)); }
+        // every one that can stand there knows when it steps aside
+        for id in &most { assert!(*id == "sketch" || crate::view::bar::ASIDE.contains(id), "{id} never steps aside"); }
     }
 }

@@ -410,6 +410,7 @@ impl<'a> Reader<'a> {
                     ("fillet" | "chamfer", _) => self.blended(&of, &**name == "fillet", args, first.map(|f| f.1)),
                     ("shell" | "draft", _) => self.walls(&of, &**name == "shell", args, first.map(|f| f.1)),
                     ("remove" | "replace", _) => self.gone(&of, &**name == "replace", args, first.map(|f| f.1)),
+                    ("offset", _) => self.moved_faces(&of, args, first.map(|f| f.1)),
                     ("hole", _) => self.hole(&of, args, first.map(|f| f.1)),
                     ("thicken", None) => self.thicker(of, args),
                     ("extend", _) => self.further(of, args, first.map(|f| f.1)),
@@ -417,7 +418,7 @@ impl<'a> Reader<'a> {
                     ("surface", _) => Err(format!("Give it a name: s={}", self.text(e))),
                     ("at" | "rotate", None) => self.moved(of, name, args, None),
                     ("mirror", None) => Err(format!("To keep both halves write {}+={}", self.text(recv), self.text(e))),
-                    ("offset" | "scale" | "section" | "cut" | "union" | "intersect" | "around" | "on", _) => Err(match &**name { "cut" => "Write b-=… to cut something away".into(), "union" => "Write b+=… to add something".into(), "intersect" => "Write b&=… to keep the common part".into(), n => format!("A part has no step for .{n} yet") }),
+                    ("scale" | "section" | "cut" | "union" | "intersect" | "around" | "on", _) => Err(match &**name { "cut" => "Write b-=… to cut something away".into(), "union" => "Write b+=… to add something".into(), "intersect" => "Write b&=… to keep the common part".into(), n => format!("A part has no step for .{n} yet") }),
                     _ => Ok(Said::Ask),
                 };
             }
@@ -653,6 +654,21 @@ impl<'a> Reader<'a> {
         let (from, way) = self.plane(k, &level);
         self.make(Does::Draft(Draft { faces: faces(&hit), from, angle: if way == up { deg } else { neg(&deg) } }));
         Ok(self.ready(format!("{} {} tilted", hit.len(), if hit.len() == 1 { "face" } else { "faces" })))
+    }
+
+    /// Moves faces along their normals. Without any named, all of them.
+    fn moved_faces(mut self, of: &[Name], args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let own = a.rest.iter().position(|e| self.is_number(e)).map(|i| a.rest.remove(i)).or(a.take("d"));
+        let d = self.num(own.ok_or("How far? For example b.offset(2,top)")?)?;
+        let l = self.look(of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, &a)?, first) { (Some(a), Some(b)) => Sel::And(vec![b, a]), (a, b) => a.or(b).unwrap_or(Sel::Word(Word::All)) };
+        let hit = self.fits(&l, &s, What::Faces)?;
+        let n = format!("{} {} moved", hit.len(), if hit.len() == 1 { "face" } else { "faces" });
+        self.make(Does::Push(Push { faces: hit.iter().filter_map(|i| Self::face_of(&l, *i)).collect(), d }));
+        Ok(self.ready(n))
     }
 
     /// Takes faces away, or lets the surface of another face or a plane take their place.

@@ -43,6 +43,8 @@ fn known(ask: &str, list: &str) -> String { list.split(", ").find(|w| score(ask,
 /// What other programs call it, where the table of tools does not say so.
 const OTHER: &[(&str, &str)] = &[("Workplane, datum plane, offset plane, construct", "plane"), ("Press pull, push pull", "pull"), ("Circular pattern, polar array, rectangular pattern", "pattern"), ("Countersink, counterbore", "hole"), ("Section analysis", "section"), ("Inspect", "measure")];
 
+/// The commands that have nothing to do with 3D parts.
+const ALWAYS: [&str; 9] = ["Light look", "Dark look", "More contrast", "Less motion", "Settings", "Speed", "Guides", "About", "Open a file"];
 type Command = (&'static str, &'static str, &'static str, &'static str, fn(&mut App));
 const COMMANDS: &[Command] = &[
     ("sun", "Light look", "Colours, light mode, theme", "", |a| { a.set.shade = crate::set::Shade::Light; a.shade(); a.keep_settings(); }),
@@ -135,12 +137,13 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     }
     // two tools have the same name in a sketch and in the part: the one that works right here is meant
     let here = a.work().is_some_and(|w| w.sketch.is_some());
-    for t in TOOLS.iter().filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)) {
+    let parts = a.has_parts() || a.here.is_some();
+    for t in TOOLS.iter().filter(|_| parts).filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)) {
         let id = t.id;
         let other = [t.also].into_iter().chain(OTHER.iter().filter(|o| o.1 == id).map(|o| o.0)).find(|l| score(raw, l) > 0.0);
         add(of_tool(raw, t), t.icon, t.name.into(), match other { Some(l) if score(raw, t.name) == 0.0 => format!("Known elsewhere as {}", known(raw, l)), _ => t.say.into() }, &t.key(), act(move |a| a.start(id)));
     }
-    for t in crate::sketch::DRAW.iter().filter(|t| here || TOOLS.iter().all(|q| q.name != t.name)) {
+    for t in crate::sketch::DRAW.iter().filter(|_| parts).filter(|t| here || TOOLS.iter().all(|q| q.name != t.name)) {
         let (n, al) = (score(raw, t.name), score_of(raw, t.also));
         let s = (n * if here { 3.0 } else { 2.0 }).max(al * if here { 1.1 } else { 0.9 }).max(score(raw, t.say) * 0.5);
         let id = t.id;
@@ -153,7 +156,7 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
         for b in w.bodies() { let n = w.body_name(b); if w.bodies().len() > 1 { add(score(raw, &n) * 2.2, "part", n, "Body".into(), "", act(move |a| a.pick(Sel::Body(b), false))); } }
     }
     // "m5x20" can only be a screw, and "bearing" is found by its own name
-    if let Some(f) = crate::norms::best(raw).filter(|_| crate::norms::meant(raw)) { let ask = raw.to_string(); add(if a.asm().is_some() { 66.0 } else { 40.0 }, crate::norms::sign(f), format!("{}, {}", f.name, raw.trim()), "Standard part".into(), "Enter", act(move |a| a.open_norms_with(Some(f), &ask))); }
+    if !parts {} else if let Some(f) = crate::norms::best(raw).filter(|_| crate::norms::meant(raw)) { let ask = raw.to_string(); add(if a.asm().is_some() { 66.0 } else { 40.0 }, crate::norms::sign(f), format!("{}, {}", f.name, raw.trim()), "Standard part".into(), "Enter", act(move |a| a.open_norms_with(Some(f), &ask))); }
     else { for f in &app_doc::norms::FAMILIES { let ask = raw.to_string(); add((score(raw, f.name) * 2.0).max(score(raw, f.norm) * 1.5), crate::norms::sign(f), f.name.into(), "Standard part".into(), "", act(move |a| a.open_norms_with(Some(f), &ask))); } }
     for w in a.works.iter().filter(|w| !w.spare) { let id = w.id; if Some(id) != a.here { add(score(raw, &w.part.name) * 2.3, "part", w.part.name.clone(), if a.tabs.contains(&id) { "Open tab".into() } else { "Part of this project".into() }, "", act(move |a| a.go(Some(id)))); } }
     if a.work().is_some() {
@@ -163,7 +166,7 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
             add(s, "image", format!("Ready look: {}", l.name), format!("{}. {}", app_picture::looks::KINDS[k].name, l.say), "", act(move |a| a.pic_look_named(k, i)));
         }
     }
-    if let Some(m) = &a.guests.maker {
+    if let Some(m) = a.maker() {
         let name = format!("New {}", m.what());
         add(score(raw, &name) * 2.2, m.icon(), name, "Schematic, PCB, KiCad".into(), "", act(|a| a.open_guest(None, true)));
         for s in &a.guests.seats { let id = s.id; add(score(raw, &s.guest.name()) * 2.3, m.icon(), s.guest.name(), "Open tab".into(), "", act(move |a| a.go_guest(id))); }
@@ -173,11 +176,15 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
         let (name, also) = ("New versions", "Update, upgrade, look for a new version, what is new, release notes, go back to the version before");
         add((score(raw, name) * 2.1).max(score_of(raw, also) * 0.95), "history", name.into(), a.waits().map_or("Look for one, or go back".into(), |v| format!("{v} is ready")), "", act(|a| a.show_new()));
     }
-    for p in a.guides() {
+    if a.guests.maker.is_some() {
+        let (name, also) = ("Parts and boards", "CAD, ECAD, 3D parts, circuit boards, PCB, show, hide, switch on, add, only");
+        add((score(raw, name) * 2.1).max(score_of(raw, also) * 0.9), "case", name.into(), "Show 3D parts, circuit boards or both".into(), "", act(|a| a.sheet = Some(Sheet::Settings("uses"))));
+    }
+    for p in a.guides_here() {
         let s = (score(raw, p.title()) * 1.2).max(score_of(raw, &p.heads()) * 0.6);
         add(s, "book", format!("Guide: {}", p.title()), "Step by step".into(), "", act(move |a| a.open_guide(p.id)));
     }
-    for (ic, name, also, k, f) in COMMANDS {
+    for (ic, name, also, k, f) in COMMANDS.iter().filter(|c| parts || ALWAYS.contains(&c.1)) {
         let s = (score(raw, name) * 2.1).max(score(raw, also) * 0.9).max(score(raw, &format!("{name}, {also}")) * 0.8);
         let f = *f;
         add(s, ic, (*name).into(), (*also).into(), k, act(f));
@@ -189,6 +196,7 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
 
 /// What stands there before anything is typed: first the tools used last, then examples that work.
 fn begin(a: &App, near: bool) -> Vec<(Option<&'static str>, Vec<Hit>)> {
+    if !a.has_parts() && a.here.is_none() { return vec![(None, ["new circuit board", "open a file", "guides", "settings"].iter().filter_map(|w| answers(a, w).into_iter().next()).collect())]; }
     let hit = |icon: &'static str, name: &str, hint: &str, key: &str, go: Act| Hit { s: 1.0, icon, name: name.into(), hint: hint.into(), key: key.into(), go };
     let write = |s: String| act(move |a| { if let Some(f) = &mut a.find { f.text.clone_from(&s); f.at = 0; } a.refill = true; a.focus = Some(key("finder")); });
     let used = a.used.iter().map(|id| { let t = tool(id); let id = t.id; hit(t.icon, t.name, t.say, &t.key(), act(move |a| a.start(id))) }).collect();

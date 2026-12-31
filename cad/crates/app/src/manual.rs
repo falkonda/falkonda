@@ -112,6 +112,8 @@ impl App {
         l.extend(OWN);
         GROUPS.iter().flat_map(|g| l.iter().filter(move |p| p.group == *g).copied()).collect()
     }
+    /// Those of the half that shows, and what is about the window itself. A link in one of them may still lead to one of the other half.
+    pub fn guides_here(&self) -> Vec<Page> { self.guides().into_iter().filter(|p| ["parts/settings.md", "parts/trouble.md"].contains(&p.id) || !(p.id.starts_with("parts/") && !self.has_parts() || p.id.starts_with("boards/") && !self.has_boards())).collect() }
     /// The guide for what is being done just now.
     pub fn open_manual(&mut self) {
         let id = if self.laid().is_some() || self.tool().is_some_and(|t| t.id == "plate" || crate::table::of_metal(t.id)) { "parts/sheet-metal.md" } else if self.prints().is_some() { "parts/printing.md" } else if self.test().is_some() { "parts/strength-and-heat.md" } else if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
@@ -145,9 +147,10 @@ pub fn sheet(v: &V<'_>) -> Vec<El> {
     let all = a.guides();
     let Some(now) = all.iter().find(|p| p.id == a.manual.now) else { return vec![] };
     let narrow = a.size.x < 760.0;
+    let here = a.guides_here();
     let mut nav = col().id("guides").scroll().w(232.0).shrink(0.0).pads(0.0, 8.0, 14.0, 14.0).gap(1.0);
     for g in GROUPS {
-        let mut l = all.iter().filter(|p| p.group == g).peekable();
+        let mut l = here.iter().filter(|p| p.group == g).peekable();
         if l.peek().is_none() { continue; }
         nav = nav.kid(row().h(30.0).shrink(0.0).pad(10.0, 0.0).margin(4.0, 0.0, 0.0, 0.0).kid(line(g, size(14.0).weight(600), t.ink2)));
         for p in l {

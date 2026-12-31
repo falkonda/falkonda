@@ -316,6 +316,10 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
             if q.len.is_some() { out.push(Mark::Dim { n: num("len"), a: x.o + u * r, b: x.o + u * r + x.d * x.len, out: u, px: 30.0, cut: false }); }
         },
         Does::Draft(_) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num("angle"))], cut: false }); },
+        Does::Push(q) => if let Some((p, d)) = q.faces.last().and_then(|f| w.face_before(f)) {
+            let e = w.eye().x;
+            out.push(Mark::Dim { n: num("d"), a: p, b: p + d * val(&q.d), out: (e - d * e.dot(d)).normalized().unwrap_or(e), px: 34.0, cut: val(&q.d) < 0.0 });
+        },
         Does::Pattern(p) => if let Some(q) = w.bounds().center().is_finite().then(|| w.bounds().center()) {
             let word = |n: &'static str| Word::Told(num(n), |v| format!("{}×", fmt(v, 0)));
             match &p.how { Array::Ring(_) => out.push(Mark::Label { p: nearest_own(w, id).unwrap_or(q), d: pt(-46.0, 40.0), words: vec![word("n")], cut: false }), Array::Grid(_) => out.push(Mark::Label { p: nearest_own(w, id).unwrap_or(q), d: pt(44.0, -40.0), words: vec![word("n"), Word::Num(num("gap"))], cut: false }) }

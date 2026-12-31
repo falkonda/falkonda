@@ -255,6 +255,7 @@ fn every_other_step_meets_a_surface() {
         ("shell", Does::Shell(Shell { open: vec![f], t: 1.0.into(), ..Default::default() }), &[]),
         ("draft", Does::Draft(Draft { faces: vec![f], ..Default::default() }), &[]),
         ("erase", Does::Erase(Erase { faces: vec![f] }), &[200.0]),
+        ("push", Does::Push(Push { faces: vec![f], ..Default::default() }), &[]),
         ("mirror", Does::Mirror(Mirror { bodies: vec![body(e)], about: On::Right, ..Default::default() }), &[500.0, 500.0]),
         ("pattern", Does::Pattern(Pattern { bodies: vec![body(e)], ..Default::default() }), &[500.0, 500.0, 500.0, 500.0]),
         ("move", Does::Move(Move { bodies: vec![body(e)], ..Default::default() }), &[500.0]),

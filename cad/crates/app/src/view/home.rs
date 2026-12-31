@@ -64,8 +64,8 @@ fn places(v: &V<'_>) -> El {
         if on { e.sits(t) } else { e.hover(t.hover).press(t.press) }
     };
     let mut e = col().kid(row().h(40.0).pad(16.0, 0.0).kid(text("Places", size(16.0).weight(600)).ink(t.ink)))
-        .kid(col().pads(0.0, 6.0, 14.0, 6.0).gap(1.0).kid(go("here", "computer", "This computer", s.list.len(), !s.bin, false)).kid(go("bin", "trash", "Deleted", s.gone.len(), s.bin, true)).kid(crate::manual::entry(t)));
-    let starts = a.guests.maker.as_ref().map_or_else(Vec::new, |m| m.starts());
+        .kid(col().pads(0.0, 6.0, 14.0, 6.0).gap(1.0).kid(go("here", "computer", "This computer", s.list.len(), !s.bin, false)).maybe(a.has_parts().then(|| go("bin", "trash", "Deleted", s.gone.len(), s.bin, true))).kid(crate::manual::entry(t)));
+    let starts = a.maker().map_or_else(Vec::new, |m| m.starts());
     if !starts.is_empty() {
         let one = |(i, (ic, name)): (usize, (&'static str, &'static str))| row().id(("start", i)).h(34.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.start_guest(i))).kid(icon(ic, 20.0).ink(t.ink2)).kid(line(name, body(), t.ink).grow(1.0));
         e = e.kid(col().line_top(t.line2).pads(6.0, 6.0, 14.0, 6.0).kid(row().h(32.0).pad(10.0, 0.0).kid(line("Circuit boards", size(14.0).weight(600), t.ink2))).kids(starts.into_iter().enumerate().map(one)));
@@ -75,24 +75,25 @@ fn places(v: &V<'_>) -> El {
         for w in a.works.iter().filter(|w| !w.spare) { let id = w.id; q = q.kid(row().id(("part-of", id)).h(32.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.go(Some(id)))).kid(icon(w.sign(), 19.0).ink(t.ink2)).kid(line(w.part.name.clone(), body(), t.ink).grow(1.0)).kid(text(w.asm.as_ref().map_or_else(|| count(w.part.steps.len(), "step", "steps"), |a| count(a.doc.comps.len(), "component", "components")), small()).ink(t.ink3))); }
         e = e.kid(q);
     }
-    e
+    e.maybe(crate::uses::entry(a, t))
 }
 
 fn shelf(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let s = &a.shelf;
     let room = a.size.x - LEFT - 40.0;
+    let parts = a.has_parts();
     let n = if room >= 760.0 { 3 } else if room >= 430.0 { 2 } else { 1 };
     let head = row().h(62.0).gap(8.0).kid(text(if s.bin { "Deleted" } else { "Projects" }, size(30.0).weight(600)).ink(t.ink)).kid(gap());
     let new = matches!(a.naming.as_ref().map(|q| &q.what), Some(Named::Project(None)));
     // with nothing on the shelf the ways to begin stand in the middle, and only there
-    let head = if s.bin || s.list.is_empty() && s.ready && !new { head } else { head.kid(btn(t, Some("import"), "Open a file", Look::Plain, act(|a| a.open_dialog())).tip("Open a file", "Ctrl O", "A project, a part of Fusion 360 or SolidWorks, a STEP file from any program, or a mesh such as STL")).kid(btn(t, Some("case"), if room >= 640.0 { "Case for a circuit board" } else { "Case" }, Look::Plain, act(|a| a.board_project())).tip("Case for a circuit board", "", "Openings for its plugs, posts for its screws, and a lid. KiCad files")).maybe(new_guest(a, room >= 880.0)).kid(btn(t, Some("plus"), "New project", Look::Main, act(|a| a.name_project()))) };
+    let head = if s.bin || s.list.is_empty() && s.ready && !new { head } else { head.kid(btn(t, Some("import"), "Open a file", Look::Plain, act(|a| a.open_dialog())).tip("Open a file", "Ctrl O", if parts { "A project, a part of Fusion 360 or SolidWorks, a STEP file from any program, or a mesh such as STL" } else { "A project of KiCad, Altium, Eagle, EasyEDA and others" })).maybe(parts.then(|| btn(t, Some("case"), if room >= 640.0 { "Case for a circuit board" } else { "Case" }, Look::Plain, act(|a| a.board_project())).tip("Case for a circuit board", "", "Openings for its plugs, posts for its screws, and a lid. KiCad files"))).maybe(new_guest(a, room >= 880.0)).maybe(parts.then(|| btn(t, Some("plus"), "New project", Look::Main, act(|a| a.name_project())))) };
     let mut e = col().max_w(1480.0).kid(head);
     let list = if s.bin { &s.gone } else { &s.list };
     let mut cards: Vec<Option<&Old>> = if new && !s.bin { vec![None] } else { vec![] };
     cards.extend(list.iter().map(Some));
     if cards.is_empty() && !s.ready { return page_of(e.kid(para("Looking for your projects", body(), t.ink3))); }
-    if cards.is_empty() { return page_of(e.kid(if s.bin { nothing_here(t, "Nothing deleted", "Deleted projects stay here for 30 days before they go for good.", None) } else { nothing_here(t, "Your first project", "Everything you make is kept on this computer. Begin with an empty project, or open a file from another CAD program.", Some(row().wrap().gap(8.0).kid(btn(t, Some("plus"), "New project", Look::Main, act(|a| a.name_project()))).maybe(new_guest(a, true)).kid(btn(t, Some("import"), "Open a file", Look::Plain, act(|a| a.open_dialog()))).kid(btn(t, Some("case"), "Case for a circuit board", Look::Plain, act(|a| a.board_project()))).kid(btn(t, Some("part"), "Open a sample", Look::Plain, act(|a| { a.debut = true; a.open_sample(); }))))) })); }
+    if cards.is_empty() { return page_of(e.kid(if s.bin { nothing_here(t, "Nothing deleted", "Deleted projects stay here for 30 days before they go for good.", None) } else { nothing_here(t, if parts { "Your first project" } else { "Your first board" }, if parts { "Everything you make is kept on this computer. Begin with an empty project, or open a file from another CAD program." } else { "Everything you make is kept on this computer. Begin with an empty board, or open one from KiCad, Altium, Eagle or EasyEDA." }, Some(row().wrap().gap(8.0).maybe(parts.then(|| btn(t, Some("plus"), "New project", Look::Main, act(|a| a.name_project())))).maybe(new_guest(a, true)).kid(btn(t, Some("import"), "Open a file", Look::Plain, act(|a| a.open_dialog()))).maybe(parts.then(|| btn(t, Some("case"), "Case for a circuit board", Look::Plain, act(|a| a.board_project())))).maybe(parts.then(|| btn(t, Some("part"), "Open a sample", Look::Plain, act(|a| { a.debut = true; a.open_sample(); })))))) })); }
     for (i, l) in cards.chunks(n).enumerate() {
         let mut r = row().align(Put::Start);
         for k in 0..n { r = r.kid(match l.get(k) { Some(c) => card(v, *c, (k == 0) as u32 * 0b1001 | (k + 1 == l.len()) as u32 * 0b0110, (room.min(1480.0) / n as f32 * 430.0 / 640.0).round()), None => col().even() }); }
@@ -102,9 +103,9 @@ fn shelf(v: &mut V<'_>) -> El {
 }
 /// Begins something that another program draws, "New circuit board".
 fn new_guest(a: &App, long: bool) -> Option<El> {
-    let m = a.guests.maker.as_ref()?;
+    let m = a.maker()?;
     let name = format!("New {}", m.what());
-    Some(btn(a.t, Some(m.icon()), if long { &name } else { "New board" }, Look::Plain, act(|a| a.open_guest(None, true))).tip(name.clone(), "", "It opens in a tab of its own, beside the parts"))
+    Some(btn(a.t, Some(m.icon()), if long { &name } else { "New board" }, if a.has_parts() { Look::Plain } else { Look::Main }, act(|a| a.open_guest(None, true))).tip(name.clone(), "", if a.has_parts() { "It opens in a tab of its own, beside the parts" } else { "It opens in a tab of its own" }))
 }
 fn page_of(e: El) -> El { col().id("home").scroll().pads(6.0, 28.0, 40.0, 12.0).kid(e) }
 fn nothing_here(t: T, name: &str, say: &str, more: Option<El>) -> El { col().align(Put::Start).pads(54.0, 0.0, 0.0, 0.0).gap(8.0).kid(text(name, size(20.0).weight(600)).ink(t.ink)).kid(para(say, body(), t.ink2).max_w(460.0)).maybe(more.map(|m| m.margin(12.0, 0.0, 0.0, 0.0))) }
@@ -139,12 +140,12 @@ impl App {
     pub fn look_at_shelf(&mut self) {
         self.shelf.no += 1;
         let no = self.shelf.no;
-        let find = (self.guests.maker.as_ref().map(|m| m.recent()), self.set.recent.clone(), self.homes.clone());
+        let find = (self.maker().map(|m| m.recent()), self.has_parts().then(|| self.set.recent.clone()), self.homes.clone());
         let slot = Arc::new(Mutex::new(None));
         let (put, (send, came)) = (slot.clone(), std::sync::mpsc::channel());
         self.worker.later(move |_| {
             let (guests, own, homes) = find;
-            let mut list = crate::files::old_files(&own, &homes.projects());
+            let mut list = own.map_or_else(Vec::new, |own| crate::files::old_files(&own, &homes.projects()));
             if let Some(f) = guests { list.extend(f()); list.sort_by_key(|o| std::cmp::Reverse(o.when)); }
             if let Ok(mut s) = put.lock() { *s = Some(Found { list, gone: gone_files(&homes) }); }
             let _ = send.send(());
@@ -236,7 +237,7 @@ impl App {
         let l = if self.guests.takes(p) {
             let (a1, a2, a3, a4) = (q(), p.with_extension(app_board::END), q(), q());
             let bare = !a2.is_file();
-            vec![entry(Some("board"), "Open", act(move |a| a.open_guest(Some(&a1), false))), entry(Some("case"), "Make a case for it", act(move |a| a.bring_board_to(a2.clone(), true))).off(bare).hint(if bare { "No board yet" } else { "" }), entry(Some("folder"), "Show it in its folder", act(move |a| a.show_file(&a3))), divider(), entry(Some("close"), "Take it off this page", act(move |a| a.forget_guest(&a4))).hint("The files stay")]
+            vec![entry(Some("board"), "Open", act(move |a| a.open_guest(Some(&a1), false))), entry(Some("case"), "Make a case for it", act(move |a| a.bring_board_to(a2.clone(), true))).off(bare).hint(if bare { "No board yet" } else { "" }), entry(Some("folder"), "Show it in its folder", act(move |a| a.show_file(&a3))), divider(), entry(Some("close"), "Take it off this page", act(move |a| a.forget_guest(&a4))).hint("The files stay")].into_iter().filter(|e| self.has_parts() || e.icon != Some("case")).collect()
         } else if self.shelf.bin { let (a1, a2) = (q(), q()); vec![entry(Some("undo"), "Put it back", act(move |a| a.put_back(&a1))), divider(), entry(Some("trash"), "Delete for good", act(move |a| a.ask_away(&a2)))] } else {
             let (a1, a2, a3, a4, a5) = (q(), q(), q(), q(), q());
             vec![entry(Some("part"), "Open", act(move |a| a.open_project(&a1))), entry(Some("text"), "Rename", act(move |a| { let n = Named::Project(Some(a2.clone())); a.rename(n); })), entry(Some("copy"), "Make a copy", act(move |a| a.copy_project(&a3))), entry(Some("folder"), "Show it in its folder", act(move |a| a.show_file(&a4))), divider(), entry(Some("trash"), "Delete", act(move |a| a.delete_project(&a5)))]

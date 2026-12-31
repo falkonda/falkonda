@@ -159,6 +159,7 @@ impl App {
 
     // ---- opening ----
     pub fn open_path(&mut self, p: PathBuf) {
+        if self.asks_for(&p) { return; }
         let end = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         match end.as_str() {
             "step" | "stp" | "p21" => self.bring(p),

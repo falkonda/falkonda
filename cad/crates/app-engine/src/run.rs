@@ -19,7 +19,7 @@ use crate::store::{Got, Key, Mix};
 use crate::shown::{Fine, MANY};
 use crate::{Built, Did, Done, Engine, Flat, Glimpse, Is, Order, Plan, Solid, Tool};
 use app_doc::names::{Body as Name, Edge, Face};
-use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Erase, Extrude, File, Fit, Grid, Head, Hole, Key as Which, Loft, Mirror, Move, Num, On, Outline, Pattern, Plane, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Stands, Swap, Sweep, To};
+use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Erase, Extrude, File, Fit, Grid, Head, Hole, Key as Which, Loft, Mirror, Move, Num, On, Outline, Pattern, Plane, Push, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Stands, Swap, Sweep, To};
 use app_doc::tables::{SCREWS, USUAL, screw};
 use app_doc::{At, Part, Step, Values};
 use app_sketch::{Piece, Point2, Region};
@@ -208,6 +208,7 @@ impl<'a> Run<'a> {
             Does::Draft(q) => self.draft(s, q),
             Does::Erase(q) => self.erase(s, q),
             Does::Swap(q) => self.swap(s, q),
+            Does::Push(q) => self.push(s, q),
             Does::Thread(q) => self.thread(s, q),
             Does::Pattern(p) => self.pattern(s, p),
             Does::Mirror(m) => self.mirror(s, m),
@@ -703,14 +704,16 @@ impl<'a> Run<'a> {
     // ---- edges and walls ----
     /// Like [`Self::one`], for work whose size may be too large: the kernel then knows what would still work.
     fn sized(&self, key: Key, f: u32, id: u32, k: &'static str, why: impl Fn(&str) -> Option<String>, work: impl FnOnce(&Ctx) -> KResult<Body>) -> Do<Made> {
-        self.one(key, f, work).map_err(|e| {
-            let Stop::Fault(mut f) = e else { return e };
-            if let Some(e) = self.eng.store.why(key) {
-                if let Some(w) = why(&e.message) { f.why = w; }
-                if let Some(m) = most(&e) { *f = f.clone().fix(format!("Use {}", if matches!(k, "angle" | "taper") { format!("{}°", app_doc::sums::number(m)) } else { mm(m) }), Mend::Set(at(id, k), m)); }
-            }
-            Stop::Fault(f)
-        })
+        self.one(key, f, work).map_err(|e| self.fitting(key, id, k, why, e))
+    }
+    /// Offers the largest size that works, if the kernel found one.
+    fn fitting(&self, key: Key, id: u32, k: &'static str, why: impl Fn(&str) -> Option<String>, e: Stop) -> Stop {
+        let Stop::Fault(mut f) = e else { return e };
+        if let Some(e) = self.eng.store.why(key) {
+            if let Some(w) = why(&e.message) { f.why = w; }
+            if let Some(m) = most(&e) { *f = f.clone().fix(format!("Use {}", if matches!(k, "angle" | "taper") { format!("{}°", app_doc::sums::number(m)) } else { mm(m) }), Mend::Set(at(id, k), m)); }
+        }
+        Stop::Fault(f)
     }
 
     fn blend_edges(&mut self, s: &Step, picks: &[app_doc::steps::Pick], r: f64, bevel: Option<Second>, smooth: bool, vary: Option<crate::vary::Widths>) -> Do<()> {
@@ -846,6 +849,22 @@ impl<'a> Run<'a> {
             Err(Stop::Cancelled) => Stop::Cancelled,
             Err(_) => Stop::Fault(fault),
         }
+    }
+
+    fn push(&mut self, s: &Step, q: &Push) -> Do<()> {
+        if q.faces.is_empty() { return no("Pick the faces first"); }
+        let d = self.num(&q.d)?;
+        let found = self.faces(s.id, &q.faces)?;
+        self.did.on = found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())).collect();
+        if d.abs() < 1e-9 { return Ok(()); }
+        let f = self.eng.own(s.id, 0);
+        let change = found.par_iter().map(|(b, faces)| {
+            let q = &self.bodies[*b];
+            let key = faces.iter().fold(Mix::new("push").key(q.key).num(d).int(f), |m, i| m.int(number(*i))).done();
+            let more = |w: &str| if w.contains("goes over smoothly") { Some("The face runs smoothly into others that cannot follow. Pick those as well".to_string()) } else if w.contains("used up") { Some("It cannot move that far: a face would vanish".into()) } else { None };
+            Ok((*b, self.op(key, f, |cx| Occt.push(cx, &q.body, faces, d)).map_err(|e| self.fitting(key, s.id, "d", more, e))?))
+        }).collect::<Do<Vec<_>>>()?;
+        self.settle(s.id, change, vec![])
     }
 
     fn swap(&mut self, s: &Step, q: &Swap) -> Do<()> {

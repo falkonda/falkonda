@@ -73,6 +73,7 @@ that made them, so a selection survives a rebuild.
 - `app` is a library with a small program (`main.rs`). `Who` is the name, the version and what the desktop knows the window by.
 - **The case leads** (`app-case/src/order.rs`). "Give it another size" and the places in an opened plug (`Case::wide`, `deep`, `high`, `Own::wall`, `along`) are wishes for the board. The case itself stays around the board as it is, so nothing is shown that does not fit yet. `order` says what the board has to change, or which number would work. "Change the board" gives that to the guest (`Guest::fit`); once the board is saved and fits, the case takes it over by itself (`has_followed`). Any other change of the board is offered as before. Without a guest the list stays, for doing it by hand. Such files are version 5.
 - **Other ways to begin** (`Maker::starts`) stand at the left of the page with all projects, such as the lessons for a first board. `Maker::shown` hears of the first picture, and `app::run` gives a mistake back, for a program that watches over its window itself.
+- **Which half shows** (31 December, `uses.rs`, `set::Uses`): 3D parts, circuit boards or both. Everything is always installed; what is not wanted is only not shown: first page, menus, search, guide, settings. `App::has_parts`, `has_boards` and `maker()` say it, and a new place that offers one of the two asks them. `Maker::told` brings what an installer was told; `Unsaid` from there means a new version over an older one, which always had both. Without it the very first start asks, with nothing chosen beforehand. The other half comes back with the row at the left of the page with all projects, in Settings, Parts and boards, or by opening such a file. Without a `Maker` nothing of it shows. Tests: `walk_uses.rs`.
 - **OpenGL** (`WGPU_BACKEND=gl`) is for computers where nothing else draws. It cannot read depths, so inner corners are not darkened there (`Gpu::plain`).
 - Tests: `walk_guest.rs`, with a guest that only writes down what it is told.
 - New versions of the whole program (`renew.rs`, since 28 December): a `Maker` can bring a `Renewal`, which finds and installs them. This program shows a sign in the bar, "New version 0.3.0", which comes only while nobody points up there, and gives way to its icon after "Later" or in a narrow window. What hangs from it (`Sheet::Ready`) tells up to four points of what is new, those under a heading that begins with "New" or "What", and restarts. Everything is on the page Settings, New versions. `Guest::at_work` can say what a restart would end. To restart, everything closes as usual (`go_close`), and only then the other version is put in place, so a board that is not saved is asked about first. Without a `Renewal` nothing of it shows. Tests: `walk_renew.rs`.
@@ -105,6 +106,11 @@ that made them, so a selection survives a rebuild.
 - When the gap cannot close and only a part of a hole or a boss was picked, the card offers to take all of its faces (`Mend::Erase`).
 - A free-form face beside the gap only goes on within its own surface, an upright wall along its lines. In the console `.replace` reads planes that look along X, Y or Z.
 - `Del` on a face of a file from another program starts the tool, as no step made that face.
+
+**Faces that are offset** (31 December, file version 37). `Push` in `app-doc`, `.offset(d,…)` in the script, `kern-occt/src/grow/push.rs` in the kernel.
+- Rounds beside a moved face go along and keep their radius. Where a face meets others than before, `heal.rs` cuts space anew.
+- A face that runs smoothly into a wall which stays, such as the round end of a slot, only goes together with it. Faces with a free form move only where no rounds are beside them.
+- Moved faces keep the names of the steps that made them. `Pull` offers the tool for faces that no number moves.
 
 **Surfaces** (30 December, file version 20). `Filled::Skin` on extrude, revolve, sweep and loft, `Sheet`, `Thicken` and `Sew` in `app-doc`; `kern-occt/src/skin.rs` and `grow/thick.rs` in the kernel.
 - A body with `Body::sheet` is a surface. It has an area, no volume and no weight. Tools that need an inside say so and point to a thickness.
@@ -217,6 +223,9 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 
 ### How the newer things work
 
+- **The bar of tools** (`table::strip`, `Has` and `Work::bar_ready`): a tool stands there only while it finds something to work on. A sketch has a bar of its own.
+  Project, Curve and Rib are never in the bar of the part: they are in "All tools", in the search, on their keys and beside a picked sketch. With a tool in the
+  hand the bar stays as it is, so nothing moves away under the pointer. A new tool goes into `STRIP` with what it waits for, and into `ASIDE`.
 - **Letters** (`app-ui/src/font.rs`, `crates/app/assets/fonts/`): Ubuntu Sans and Ubuntu Sans Mono lie in the program, so it looks the same on every
   computer. The concept uses Sofia Sans; it may take their place later.
 - **Script** (`app-engine/src/script/`, `crates/app/src/script.rs`): `write` turns steps into lines with their live numbers, `read` turns a typed line

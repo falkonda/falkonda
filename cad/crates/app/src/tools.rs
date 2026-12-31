@@ -85,7 +85,7 @@ impl Tool {
         match &s.does {
             Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => for p in at { if let Pick::Face(f) = p { face(f, t.blue); } },
             Does::Draft(d) => { for f in &d.faces { face(f, t.blue); } if let On::Face(f) = &d.from { face(f, t.orange); } }
-            Does::Erase(Erase { faces }) | Does::Sheet(Sheet { faces, .. }) => for f in faces { face(f, t.blue); },
+            Does::Erase(Erase { faces }) | Does::Sheet(Sheet { faces, .. }) | Does::Push(Push { faces, .. }) => for f in faces { face(f, t.blue); },
             Does::Swap(d) => { for f in &d.faces { face(f, t.blue); } if let Some(On::Face(f)) = &d.by { face(f, t.orange); } }
             Does::Thread(d) => for f in &d.on { face(f, t.blue); },
             Does::Project(d) => for f in &d.onto { face(f, t.blue); },
@@ -119,7 +119,7 @@ pub fn slots(d: &Does) -> Vec<Slot> {
     let mut v = match d {
         Does::Extrude(_) | Does::Rib(_) => vec![Shapes], Does::Revolve(_) => vec![Shapes, Line], Does::Sweep(e) => if e.wire.is_some() { vec![Way] } else { vec![Shapes, Way] }, Does::Curve(c) => if c.how == Bow::Through { vec![Stops, On] } else { vec![On] }, Does::Loft(_) => vec![Through], Does::Project(_) => vec![Drawing, Faces],
         Does::Simple(_) | Does::Solid(_) | Does::Norm(_) => vec![On], Does::Hole(_) => vec![Spots], Does::Letters(_) => vec![Write],
-        Does::Round(_) | Does::Chamfer(_) | Does::Extend(_) | Does::Patch(_) => vec![Edges], Does::Ruled(e) => if e.dir.is_some() { vec![Edges, Dir] } else { vec![Edges] }, Does::Shell(_) => vec![Open], Does::Draft(_) => vec![Faces, Fixed], Does::Erase(_) => vec![Faces], Does::Swap(_) => vec![Faces, By], Does::Sheet(_) => vec![Faces, Shapes], Does::Thicken(_) | Does::Sew(_) => vec![Bodies], Does::Thread(_) => vec![Rounds],
+        Does::Round(_) | Does::Chamfer(_) | Does::Extend(_) | Does::Patch(_) => vec![Edges], Does::Ruled(e) => if e.dir.is_some() { vec![Edges, Dir] } else { vec![Edges] }, Does::Shell(_) => vec![Open], Does::Draft(_) => vec![Faces, Fixed], Does::Erase(_) | Does::Push(_) => vec![Faces], Does::Swap(_) => vec![Faces, By], Does::Sheet(_) => vec![Faces, Shapes], Does::Thicken(_) | Does::Sew(_) => vec![Bodies], Does::Thread(_) => vec![Rounds],
         Does::Pattern(p) => if matches!(p.how, Array::Ring(_)) { vec![What, Dir] } else { vec![What, Dir, Dir2] },
         Does::Mirror(_) => vec![What, About], Does::Combine(_) => vec![To, With], Does::Split(_) => vec![Bodies, By], Does::Move(_) => vec![Bodies, Dir], Does::Plane(_) => vec![From, Dir], Does::Image(_) => vec![On],
         Does::Plate(q) => match q.form { Form::Rect => vec![On], Form::Drawn => vec![Shapes], Form::Path => vec![Drawing] }, Does::Flange(_) | Does::Hem(_) => vec![Edges], Does::Fold(_) => vec![Folds],
@@ -133,7 +133,7 @@ pub fn slots(d: &Does) -> Vec<Slot> {
 pub fn blank(d: &Does) -> bool {
     match d {
         Does::Extrude(e) => e.of == 0, Does::Revolve(e) => e.of == 0, Does::Curve(c) => c.how == Bow::Through && c.stops.len() < 2, Does::Sweep(e) => e.of == 0 && e.wire.is_none() || e.along == 0 && e.edges.is_empty(), Does::Loft(e) => e.through.len() < 2, Does::Project(e) => e.of == 0, Does::Rib(e) => e.of == 0,
-        Does::Hole(h) => h.spots.is_empty(), Does::Letters(l) => l.words.trim().is_empty(), Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => at.is_empty(), Does::Draft(d) => d.faces.is_empty(), Does::Erase(d) => d.faces.is_empty(), Does::Swap(d) => d.faces.is_empty() || d.by.is_none(), Does::Thread(d) => d.on.is_empty(),
+        Does::Hole(h) => h.spots.is_empty(), Does::Letters(l) => l.words.trim().is_empty(), Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => at.is_empty(), Does::Draft(d) => d.faces.is_empty(), Does::Erase(d) => d.faces.is_empty(), Does::Push(d) => d.faces.is_empty(), Does::Swap(d) => d.faces.is_empty() || d.by.is_none(), Does::Thread(d) => d.on.is_empty(),
         Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. }) => what.is_empty() && bodies.is_empty(),
         Does::Combine(c) => c.to.is_empty() || c.with.is_empty(), Does::Move(m) => m.bodies.is_empty(), Does::Sheet(q) => q.of == 0 && q.faces.is_empty(), Does::Thicken(q) => q.bodies.is_empty(), Does::Sew(q) => q.bodies.len() < 2, Does::Extend(Extend { edges, bodies, .. }) | Does::Patch(Patch { edges, bodies, .. }) | Does::Ruled(Ruled { edges, bodies, .. }) => edges.is_empty() && bodies.is_empty(),
         Does::Plate(q) => q.form != Form::Rect && q.of == 0, Does::Flange(Flange { edges, .. }) | Does::Hem(Hem { edges, .. }) => edges.is_empty(), Does::Fold(q) => q.of == 0, _ => false,
@@ -145,6 +145,14 @@ impl Work {
     pub fn unfilled(&self) -> Option<u32> { self.tool.as_ref()?.step.filter(|id| self.part.step(*id).is_some_and(|s| blank(&s.does))) }
     /// The surfaces among the bodies.
     pub fn skins(&self) -> Vec<Name> { self.shown.iter().filter(|s| s.solid.body.sheet).map(|s| s.solid.id).collect() }
+    /// What the bar goes by. Bodies count by the steps, so that a large file has its tools while it is still being read.
+    fn look_over(&self) -> table::Has {
+        let now = || self.part.steps.iter().take(self.part.now).filter(|s| !s.off);
+        let drawn = |d: &Does| matches!(d, Does::Sketch(_) | Does::Curve(_));
+        table::Has { drawn: now().any(|s| drawn(&s.does)), body: now().any(|s| !drawn(&s.does) && !matches!(s.does, Does::Plane(_) | Does::Image(_) | Does::Circuit(_))), bodies: self.shown.len() > 1, surface: self.shown.iter().any(|s| s.solid.body.sheet), metal: self.metal() }
+    }
+    /// Before a view is made. With a tool in the hand the bar stays as it was: nothing moves away under the pointer.
+    pub fn bar_ready(&mut self) { if self.tool.is_none() { self.has = self.look_over(); } }
     /// Something solid stood there before the step in hand.
     pub fn solid_before(&self) -> bool { self.before.iter().any(|s| !s.solid.body.sheet) }
     /// How many steps do not work.
@@ -156,7 +164,7 @@ pub fn tool_of(d: &Does) -> &'static str {
     match d {
         Does::Sketch(_) => "sketch", Does::Extrude(_) => "extrude", Does::Revolve(_) => "revolve", Does::Sweep(_) => "sweep", Does::Loft(_) => "loft", Does::Project(_) => "project", Does::Rib(_) => "rib",
         Does::Simple(s) => if s.shape == Outline::Circle { "cylinder" } else { "block" }, Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" },
-        Does::Hole(_) => "hole", Does::Letters(_) => "text3d", Does::Round(_) => "round", Does::Chamfer(_) => "chamfer", Does::Shell(_) => "shell", Does::Draft(_) => "draft", Does::Erase(_) => "erase", Does::Swap(_) => "swap", Does::Thread(_) => "thread", Does::Pattern(_) => "pattern", Does::Mirror(_) => "mirror",
+        Does::Hole(_) => "hole", Does::Letters(_) => "text3d", Does::Round(_) => "round", Does::Chamfer(_) => "chamfer", Does::Shell(_) => "shell", Does::Draft(_) => "draft", Does::Erase(_) => "erase", Does::Swap(_) => "swap", Does::Push(_) => "push", Does::Thread(_) => "thread", Does::Pattern(_) => "pattern", Does::Mirror(_) => "mirror",
         Does::Sheet(_) => "sheet", Does::Thicken(_) => "thicken", Does::Sew(_) => "sew", Does::Extend(_) => "extend", Does::Patch(_) => "patch", Does::Ruled(_) => "ruled", Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::Curve(_) => "curve", Does::File(_) => "file", Does::Image(_) => "image", Does::Case(_) => "case", Does::Circuit(_) => "circuit", Does::Norm(_) => "norm",
         Does::Plate(_) => "plate", Does::Flange(_) => "flange", Does::Hem(_) => "hem", Does::Fold(_) => "fold",
     }
@@ -444,7 +452,7 @@ impl Work {
             (Slot::Dir, Does::Ruled(e)) => { e.dir = Some(match s { Sel::Plane(On::Top) => Axis::Z, Sel::Plane(On::Front) => Axis::Y, Sel::Plane(On::Right) => Axis::X, s => self.axis_of(s)? }); }
             (Slot::Open, Does::Shell(e)) => faces(&mut e.open, if let Sel::Face(f) = s { f } else { return None }),
             (Slot::Faces, Does::Project(e)) => faces(&mut e.onto, if let Sel::Face(f) = s { f } else { return None }),
-            (Slot::Faces, Does::Draft(Draft { faces: l, .. }) | Does::Erase(Erase { faces: l }) | Does::Swap(Swap { faces: l, .. }) | Does::Sheet(Sheet { faces: l, .. })) => faces(l, if let Sel::Face(f) = s { f } else { return None }),
+            (Slot::Faces, Does::Draft(Draft { faces: l, .. }) | Does::Erase(Erase { faces: l }) | Does::Swap(Swap { faces: l, .. }) | Does::Push(Push { faces: l, .. }) | Does::Sheet(Sheet { faces: l, .. })) => faces(l, if let Sel::Face(f) = s { f } else { return None }),
             // a curved face will do as well
             (Slot::By, Does::Swap(e)) => e.by = Some(match s { Sel::Face(f) if e.faces.contains(f) => return None, Sel::Face(f) => On::Face(*f), s => self.on_of(s)? }),
             (Slot::Fixed, Does::Draft(e)) => e.from = self.on_of(s)?,
@@ -542,7 +550,7 @@ impl App {
         let sel: Vec<Picked> = w.sel.clone();
         let solid = !w.shown.is_empty() || w.asm.as_ref().is_some_and(|a| !a.pieces.is_empty());
         let is = |k: &[&str]| k.contains(&id);
-        if !solid && is(&["project", "rib", "hole", "thread", "round", "chamfer", "shell", "draft", "erase", "swap", "thicken", "sew", "extend", "patch", "ruled", "pattern", "mirror", "combine", "split", "move", "pull", "measure", "section", "flange", "hem", "fold", "flat"]) {
+        if !solid && is(&["project", "rib", "hole", "thread", "round", "chamfer", "shell", "draft", "erase", "swap", "push", "thicken", "sew", "extend", "patch", "ruled", "pattern", "mirror", "combine", "split", "move", "pull", "measure", "section", "flange", "hem", "fold", "flat"]) {
             if table::of_metal(id) { self.tell("Begin with a sheet", Some(("Make one", act(|a| a.start("plate"))))); return; }
             let free = w.free_sketches(true).first().and_then(|i| w.part.step(*i)).map(|s| (s.id, s.name.clone()));
             match free { Some((k, n)) => self.tell(&format!("Pull up {n} first, there is nothing solid yet"), Some(("Pull it up", act(move |a| { a.pick(Sel::Step(k), false); a.start("extrude"); })))), None => self.tell("Begin with a sketch, a block or a cylinder", None) }
@@ -679,6 +687,7 @@ impl App {
             "draft" => Does::Draft(Draft { faces, ..Default::default() }),
             "erase" => Does::Erase(Erase { faces }),
             "swap" => Does::Swap(Swap { faces, by: None }),
+            "push" => Does::Push(Push { faces, ..Default::default() }),
             "pattern" => Does::Pattern(Pattern { what, bodies, ..Default::default() }),
             "mirror" => Does::Mirror(Mirror { what, bodies, ..Default::default() }),
             "combine" => { let all = w.bodies(); let v = if bodies.len() > 1 { bodies } else if all.len() == 2 { all } else { bodies }; Does::Combine(Combine { to: v.first().copied().into_iter().collect(), with: v.into_iter().skip(1).collect(), ..Default::default() }) }
@@ -809,7 +818,10 @@ impl App {
         let Some(u) = w.under_tool(p, t) else { return true };
         match (t.id, &u.what, t.step) {
             ("sketch", s, _) => match (w.on_of(s), s) { (Some(o), _) => self.draw_on(o), (_, Sel::Step(k)) => { let k = *k; self.draw_in(k); } _ => self.tell("A sketch needs a flat face or a plane", None) },
-            ("pull", s, _) => { let what = s.clone(); if let Sel::Face(f) = &what && crate::about::drive(w, f).is_some() { self.leave_tool(true); self.pick_at(Some(Picked { what, at: Some(u.at) }), false); } else { self.tell("No single number moves this face. Pick the step to change it.", None); } }
+            ("pull", s, _) => { let what = s.clone(); if let Sel::Face(f) = &what && crate::about::drive(w, f).is_some() { self.leave_tool(true); self.pick_at(Some(Picked { what, at: Some(u.at) }), false); } else {
+                let offset = matches!(what, Sel::Face(_)).then(|| { let p = Picked { what, at: Some(u.at) }; ("Offset face", act(move |a: &mut App| { a.leave_tool(true); a.pick_at(Some(p.clone()), false); a.start("push"); })) });
+                self.tell("No single number moves this face. Offset it instead, or pick the step to change it.", offset);
+            } }
             (_, Sel::Shape(of, r), None) => { let (of, r, solid) = (*of, r.clone(), !w.shown.is_empty()); let all = w.built.as_ref().and_then(|b| b.flats.get(&of)).is_some_and(|f| usual_marks(&f.plan.regions).len() == 1); let does = Does::Extrude(Extrude { of, shapes: if all { vec![] } else { vec![r] }, result: if solid { Blend::Join } else { Blend::New }, ..Default::default() }); self.open_step("extrude", does, Some(Slot::Shapes)); }
             ("extrude", Sel::Line(of, _), None) => { let of = *of; let result = if w.shown.is_empty() { Blend::New } else { Blend::Join }; let does = Does::Extrude(Extrude { of, thin: Some(Num::from(self.last.wall)), result, ..Default::default() }); self.open_step("extrude", does, Some(Slot::Shapes)); }
             (_, s, Some(_)) => { let s = s.clone(); self.give(&s); }
@@ -867,7 +879,7 @@ impl App {
             (Slot::Through, Does::Loft(e)) => e.through.clear(),
             (Slot::Edges, Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. })) => at.clear(),
             (Slot::Edges, Does::Extend(Extend { edges, bodies, .. }) | Does::Patch(Patch { edges, bodies, .. }) | Does::Ruled(Ruled { edges, bodies, .. })) => { edges.clear(); bodies.clear(); }
-            (Slot::Open, Does::Shell(e)) => e.open.clear(), (Slot::Faces, Does::Draft(Draft { faces, .. }) | Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) | Does::Sheet(Sheet { faces, .. })) => faces.clear(), (Slot::Faces, Does::Project(e)) => e.onto.clear(), (Slot::Drawing, Does::Project(e)) => e.shapes.clear(), (Slot::Rounds, Does::Thread(e)) => e.on.clear(),
+            (Slot::Open, Does::Shell(e)) => e.open.clear(), (Slot::Faces, Does::Draft(Draft { faces, .. }) | Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) | Does::Push(Push { faces, .. }) | Does::Sheet(Sheet { faces, .. })) => faces.clear(), (Slot::Faces, Does::Project(e)) => e.onto.clear(), (Slot::Drawing, Does::Project(e)) => e.shapes.clear(), (Slot::Rounds, Does::Thread(e)) => e.on.clear(),
             (Slot::Edges, Does::Flange(Flange { edges, .. }) | Does::Hem(Hem { edges, .. })) => edges.clear(), (Slot::Folds | Slot::Drawing, Does::Fold(Fold { lines, .. }) | Does::Plate(Plate { lines, .. })) => lines.clear(), (Slot::Shapes, Does::Plate(e)) => e.shapes.clear(),
             (Slot::What, Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. })) => { what.clear(); bodies.clear(); }
             (Slot::To, Does::Combine(e)) => e.to.clear(), (Slot::With, Does::Combine(e)) => e.with.clear(),
@@ -1206,7 +1218,7 @@ pub fn next_slot(d: &Does, now: Option<Slot>) -> Option<Slot> {
 /// What the open tool waits for. A wall takes lines where a solid takes shapes.
 pub fn waits(w: &Work, t: &Tool) -> &'static str { asks(w, t, t.slot) }
 /// What a field of the open tool asks for, in the words of that tool.
-pub fn asks(w: &Work, t: &Tool, s: Option<Slot>) -> &'static str { if s == Some(Slot::Shapes) && t.id == "rib" { "Click the lines that become ribs" } else if t.id == "erase" { "Click the faces that should go" } else if t.id == "thicken" { "Click the surfaces that get a thickness" } else if t.id == "sew" { "Click the surfaces that meet" } else if t.id == "patch" { "Click an edge of the opening, or a surface for all of its openings" } else if t.id == "ruled" && s != Some(Slot::Dir) { "Click edges, a face for all around it, or a surface" } else if t.id == "ruled" { "Click a flat face, a plane or a straight edge" } else if t.id == "extend" { "Click open edges, or a surface for all of its edges" } else if t.id == "sheet" && s == Some(Slot::Faces) { "Click the faces to copy" } else if matches!(s, Some(Slot::Shapes | Slot::Through)) && t.step.and_then(|id| w.part.step(id)).is_some_and(|s| filled(&s.does) == Filled::Skin) { if s == Some(Slot::Through) { "Click the lines, one after the other" } else { "Click the lines that leave a surface" } } else if t.id == "swap" { if s == Some(Slot::By) { "Click the new face or a plane" } else { "Click the face that should give way" } } else if s == Some(Slot::Shapes) && t.step.and_then(|id| w.part.step(id)).is_some_and(|s| is_thin(&s.does)) { "Click the lines that get a wall" } else { wants(s) } }
+pub fn asks(w: &Work, t: &Tool, s: Option<Slot>) -> &'static str { if s == Some(Slot::Shapes) && t.id == "rib" { "Click the lines that become ribs" } else if t.id == "erase" { "Click the faces that should go" } else if t.id == "push" { "Click the faces that should move" } else if t.id == "thicken" { "Click the surfaces that get a thickness" } else if t.id == "sew" { "Click the surfaces that meet" } else if t.id == "patch" { "Click an edge of the opening, or a surface for all of its openings" } else if t.id == "ruled" && s != Some(Slot::Dir) { "Click edges, a face for all around it, or a surface" } else if t.id == "ruled" { "Click a flat face, a plane or a straight edge" } else if t.id == "extend" { "Click open edges, or a surface for all of its edges" } else if t.id == "sheet" && s == Some(Slot::Faces) { "Click the faces to copy" } else if matches!(s, Some(Slot::Shapes | Slot::Through)) && t.step.and_then(|id| w.part.step(id)).is_some_and(|s| filled(&s.does) == Filled::Skin) { if s == Some(Slot::Through) { "Click the lines, one after the other" } else { "Click the lines that leave a surface" } } else if t.id == "swap" { if s == Some(Slot::By) { "Click the new face or a plane" } else { "Click the face that should give way" } } else if s == Some(Slot::Shapes) && t.step.and_then(|id| w.part.step(id)).is_some_and(|s| is_thin(&s.does)) { "Click the lines that get a wall" } else { wants(s) } }
 /// What a field waits for.
 pub fn wants(s: Option<Slot>) -> &'static str {
     match s {
@@ -1279,6 +1291,7 @@ pub fn grips(a: &App) -> Vec<Grip> {
             Does::Extend(e) => one(e.edges.last().and_then(|e| w.rim_of(e)).or_else(|| w.rims(e).first().copied()).and_then(|(b, i)| { let (p, d) = w.before[b].beyond(i)?; let (n, v) = val(id, "d")?; Some(grip(n, p + d * v, d, 1.0, Some(p))) })),
             Does::Ruled(e) => one(e.edges.last().and_then(|e| w.was(e)).or_else(|| w.before.iter().position(|b| e.bodies.contains(&b.solid.id)).and_then(|n| Some((n, (0..w.before[n].seen.mesh.edges.len()).find(|i| w.before[n].is_rim(*i))?)))).and_then(|(b, i)| { let (n, v) = val(id, "d")?; let (p, d) = w.ruling(id, &w.before[b], i, v)?; Some(grip(n, p + d * v, d, 1.0, Some(p))) })),
             Does::Sheet(e) => one(e.faces.last().and_then(|f| w.face_before(f)).or_else(|| { let f = w.built.as_ref()?.flats.get(&e.of)?; let p = app_engine::shape::chosen(&f.plan.regions, &e.shapes)?.first()?.point_inside(); Some((f.frame.to_world(Vec3::new(p.x, p.y, 0.0)), f.frame.z())) }).and_then(|(p, d)| { let (n, v) = val(id, "d")?; Some(grip(n, p + d * v, d, 1.0, Some(p))) })),
+            Does::Push(e) => one(e.faces.last().and_then(|f| w.face_before(f)).and_then(|(p, d)| { let (n, v) = val(id, "d")?; Some(Grip { cut: v < 0.0, ..grip(n, p + d * v, d, 1.0, Some(p)) }) })),
             Does::Curve(e) => w.curve_grips(id, e, t.spot).into_iter().filter_map(|(k, at, dir, gain, zero)| { let n = N::Doc(app_doc::At::Step(id, k)); a.info(&n)?; Some(grip(n, at, dir, gain, zero)) }).collect(),
             Does::Move(e) => {
                 let Some(c) = w.before.iter().filter(|s| e.bodies.contains(&s.solid.id)).map(|s| s.seen.mesh.bounds.center()).next() else { return vec![] };
@@ -1303,7 +1316,7 @@ impl Work {
     /// A face as it was before the step in hand, which may have cut into it.
     pub fn face_was(&self, f: &Face) -> Option<(&Shown, usize)> { Self::face_in(&self.before, f).or_else(|| Self::face_in(&self.shown, f)) }
     /// The middle of a face as it was before the step in hand, and its direction.
-    fn face_before(&self, f: &Face) -> Option<(Vec3, Vec3)> { let (s, i) = Self::face_in(&self.before, f)?; let q = &s.seen.faces[i]; Some((q.spot, q.out)) }
+    pub fn face_before(&self, f: &Face) -> Option<(Vec3, Vec3)> { let (s, i) = Self::face_in(&self.before, f)?; let q = &s.seen.faces[i]; Some((q.spot, q.out)) }
     /// The middle of an edge as it was before the step in hand, and the way out of the material there.
     fn outward(&self, e: &Edge) -> Option<(Vec3, Vec3)> {
         for s in &self.before {

@@ -119,3 +119,51 @@ fn a_wall_follows_a_curved_one() {
     let s: f64 = (0..n).map(|i| { let x = -30.0 + 60.0 * (i as f64 + 0.5) / n as f64; 100.0 + 20.0 - (2500.0 - x * x).sqrt() }).sum::<f64>() * 60.0 / n as f64;
     d.is(post + s * 20.0);
 }
+
+#[test]
+fn a_face_is_offset_by_a_number_and_by_its_arrow() {
+    let mut d = Desk::block("push", 60.0, 40.0, 20.0);
+    d.tool("push");
+    assert!(d.says("Click the faces that should move"));
+    d.hit(0.0, 0.0, 20.0).go("wait 300");
+    d.is(2400.0 * 22.0);
+    d.go("key Ctrl A; type -5; wait 300");
+    d.is(2400.0 * 15.0);
+    d.go("key Ctrl A; type 10; wait 300");
+    d.is(2400.0 * 30.0);
+    // the arrow stands on the moved face
+    let g = crate::tools::grips(d.app()).into_iter().next().expect("no arrow");
+    let m = d.s.f.ui.rect(app_ui::el::key(("grip", g.place))).expect("the arrow is not in the view").mid();
+    let by = d.on(0.0, 0.0, 20.0) - d.on(0.0, 0.0, 30.0);
+    d.go(&format!("drag {} {} {} {}; wait 300", m.x, m.y, by.x, by.y));
+    let z = d.app().work().unwrap().bounds().max.z;
+    assert!((z - 20.0).abs() < 1.01, "pulled to {z}");
+    d.go("key Enter");
+    assert_eq!(d.steps(), ["Block", "Offset face"]);
+    d.go("key Ctrl Z; wait 300");
+    d.is(48000.0);
+}
+
+#[test]
+fn too_far_is_said_and_mended_by_a_click() {
+    let mut d = Desk::block("push far", 60.0, 40.0, 20.0);
+    d.hit(0.0, 0.0, 20.0).tool("push").go("type -30; wait 300");
+    assert_eq!(d.app().work().unwrap().failed(), 1);
+    assert!(d.says("Use -19 mm"), "{:?}", d.app().work().unwrap().built.as_ref().unwrap().steps.last().map(|s| &s.is));
+    d.go("click Use -19 mm; wait 300");
+    d.is(2400.0);
+}
+
+#[test]
+fn pull_offers_to_offset_what_no_number_moves() {
+    let mut a = Desk::block("from push", 60.0, 40.0, 20.0);
+    let data = { let w = a.app().work().unwrap(); let cx = kernel::Ctx::new(1, Default::default()); String::from_utf8(kern_occt::Occt.write(&cx, kernel::Format::Step, &[kernel::Part { name: "t", bodies: &[w.shown[0].solid.body.clone()] }]).unwrap()).unwrap() };
+    a.go("key Esc");
+    let mut d = Desk::new("to push");
+    d.go("click New project; key Enter");
+    d.s.f.app.edit(|q| { q.add(Does::File(File { name: "a.step".into(), data: Arc::new(data) })); Ok(()) }).unwrap();
+    d.go("wait 300; key 0; wait 300; key Q").hit(0.0, 0.0, 20.0);
+    assert!(d.told().starts_with("No single number moves this face"), "{}", d.told());
+    d.go("click Offset face; wait 300; type 4; key Enter");
+    d.is(2400.0 * 24.0);
+}

@@ -63,7 +63,7 @@ impl App {
             At::Step(id, k) => {
                 let s = w.part.step(*id)?;
                 let (name, sign, kind) = if k.0 == "size" { self.size_about(*id, k.1)? } else { let a = s.about(*k); (a.0.to_string(), a.1, a.2) };
-                let (min, max) = match (k.0, kind) { (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge", _) => (1.0, 1000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_)) => (-10000.0, 10000.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
+                let (min, max) = match (k.0, kind) { (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge", _) => (1.0, 1000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_) | app_doc::Does::Push(_)) => (-10000.0, 10000.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
                 Info { value, sign, kind, min, max, sum, drives: w.part.driver(at).map(|d| d.0), name }
             }
         })

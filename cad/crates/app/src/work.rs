@@ -107,7 +107,7 @@ pub struct Work {
     pub sight: crate::sight::Sight,
     pub room: Rect,
     /// Planes that show, and the centre of mass.
-    pub planes: Vec<On>, pub heart: bool,
+    pub planes: Vec<On>, pub heart: bool, /** What the bar of tools goes by. */ pub has: crate::table::Has,
 
     pub checks: Option<Checks>,
     /// Held while the bodies are weighed beside the window. That stops when it is gone.
@@ -177,7 +177,7 @@ impl Work {
         scene.cam = Cam { yaw: -62f64.to_radians(), pitch: if empty { 28f64 } else { 38.0 }.to_radians(), ..Cam::default() };
         Self {
             id, asm: None, clock: 0.0, spare: false, vals: part.values(), part, past: History::default(), links: BTreeMap::new(), with: vec![], no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], early: None, before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, bare: false, dull: None,
-            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, known: Default::default(), film: None, prints: vec![], drawn: vec![], boards: vec![], point: None, laid: None, bed: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None, weighing: None,
+            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, known: Default::default(), film: None, prints: vec![], drawn: vec![], boards: vec![], point: None, laid: None, bed: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, has: Default::default(), checks: None, weighing: None,
         }
     }
 

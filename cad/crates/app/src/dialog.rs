@@ -76,10 +76,11 @@ impl App {
         save(self, "Save as", &name, ("Project", END), |a, p| a.save_to(p));
     }
     pub fn open_dialog(&mut self) {
-        let guests = self.guests.maker.as_ref().map_or(vec![], |m| m.ends());
+        let guests = self.maker().map_or(vec![], |m| m.ends());
         let s = |l: &[&str]| l.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
         let folder = self.set.folder.clone();
-        ask(self, Ask { title: "Open".into(), name: None, kinds: vec![("Everything it can open".into(), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), ("Projects".into(), s(&[END])), ("Circuit boards of KiCad".into(), s(&[app_board::END])), ("Fusion 360".into(), s(&["f3d", "f3z"])), ("SolidWorks".into(), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), ("Meshes".into(), s(&app_mesh::Kind::ENDS)), ("Drawings".into(), s(&app_bring::Kind::ENDS))], folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
+        let boards = (!self.has_parts()).then(|| vec![("Circuit boards".to_string(), guests.clone())]);
+        ask(self, Ask { title: "Open".into(), name: None, kinds: boards.unwrap_or_else(|| vec![("Everything it can open".into(), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), ("Projects".into(), s(&[END])), ("Circuit boards of KiCad".into(), s(&[app_board::END])), ("Fusion 360".into(), s(&["f3d", "f3z"])), ("SolidWorks".into(), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), ("Meshes".into(), s(&app_mesh::Kind::ENDS)), ("Drawings".into(), s(&app_bring::Kind::ENDS))]), folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
     }
     /// Asks for a circuit board and makes a case around it.
     pub fn board_dialog(&mut self) { self.ask_board(|a, p| a.bring_board(p)); }

@@ -252,6 +252,8 @@ const CARDS: &[(&str, Setup)] = &[
     ("draft", |d| { block(d); d.tool("draft").hit(0.0, -20.0, 6.0).go("wait 300"); }),
     ("delete face", |d| { block(d); d.tool("erase"); }),
     ("delete face 2", |d| { hole(d); d.go("key Enter").tool("erase"); seat(d); d.go("wait 300"); }),
+    ("offset face", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("push").go("type 6; wait 300"); }),
+    ("offset face 2", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("push").go("type -200; wait 300"); }),
     ("replace face", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("swap").go("wait 300"); }),
     ("replace face 2", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("swap").hit(15.0, 0.0, 26.0).go("wait 300"); }),
     ("pull", |d| { block(d); d.go("key Q").hit(0.0, 0.0, 12.0).go("wait 300"); }),

@@ -195,7 +195,7 @@ fn face(v: &mut V<'_>, w: &Work, f: &Face) -> Vec<El> {
     if flat && w.metal() { e = e.kid(does(t, "flange", "Fold sides up from it")).kid(does(t, "hem", "Hem its edges")); }
     e = e.kid(does(t, "round", "Round its edges")).kid(does(t, "chamfer", "Chamfer its edges")).kid(does(t, "measure", "Measure from it"));
     if w.part.step(f.step).is_some_and(|s| matches!(s.does, Does::Hole(_) | Does::Pattern(_) | Does::Round(_) | Does::Chamfer(_) | Does::Letters(_))) { e = e.kid(action(t, "trash", "Remove it", "Del", act(|a| a.delete_picked()))); } else { e = e.kid(does(t, "erase", "Delete the face")); }
-    e = e.kid(does(t, "sheet", "Copy it as a surface"));
+    e = e.kid(does(t, "push", "Move it out or in")).kid(does(t, "sheet", "Copy it as a surface"));
     l.push(e.kid(action(t, "straight", "Look at it", "N", act(|a| a.look_at_it()))));
     l
 }
@@ -262,7 +262,13 @@ fn step(v: &mut V<'_>, w: &Work, id: u32) -> (Vec<El>, Option<El>) {
     } else { l.push(numbers(v, s)); }
     let mut e = list(t);
     match &s.does {
-        Does::Sketch(_) => { e = e.kid(action(t, "sketch", "Open the sketch", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "extrude", "Pull it up or cut with it")); }
+        Does::Sketch(_) => {
+            e = e.kid(action(t, "sketch", "Open the sketch", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "extrude", "Pull it up or cut with it"));
+            // what takes a drawing and does not stand in the bar
+            if w.free_sketches(true).contains(&id) { e = e.kid(does(t, "revolve", "Turn it around a line")); }
+            if !w.shown.is_empty() { e = e.kid(does(t, "project", "Put it onto a face")).kid(does(t, "rib", "Make ribs from its lines")); }
+        }
+        Does::Curve(_) => { e = e.kid(action(t, "settings", "Edit", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "sweep", "Lead a wire or a shape along it")); }
         Does::File(_) => {}
         Does::Image(_) => { e = e.kid(action(t, "settings", "Edit", "Enter", act(move |a| a.edit_step(id)))).kid(action(t, "sketch", "Trace it", "", act(move |a| a.trace_image(id)))).kid(does(t, "sketch", "Draw over it")); }
         Does::Circuit(c) => { let p = std::path::PathBuf::from(&c.board.file); e = e.kid(action(t, "case", "Make a case around it", "", act(move |a| a.bring_board(p.clone())))); }
