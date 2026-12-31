@@ -11,11 +11,6 @@ Worked off from the top. One is finished, with window, command, guide and tests,
 | | Tool | Who has it | State here |
 | --- | --- | --- | --- |
 | 1 | Blind, buried and laser vias as a choice, with what they gain and cost | all | Laid by hand and checked, with a choice where they may be; the autorouter's part and the price are in work. See [short-vias](short-vias.md) |
-| 7 | Several different boards on one sheet | Altium, Allegro, Xpedition | Copies of one board work (`ecad panel`); different boards on one sheet don't |
-| 10 | Swap gates and pairs, and pins of any chip, and tell the schematic | all | Pins of processors are chosen by themselves (`ecad pins`); gates, FPGAs and resistor arrays aren't |
-| 12 | Places for test probes: chosen, and how much they reach | Altium, Allegro | Test points are written out, not planned |
-| 13 | Copper spread evenly over a layer | Altium, Allegro | Missing. Rows of vias are done (`ecad vias`) |
-| 14 | Holes drilled back, set in the window | Altium, Allegro, Xpedition | Read, checked and written; can't be set |
 | 15 | Rigid-flex: zones with their own layers, bends, bending radius | Altium, Allegro, Xpedition | Areas with their own layers, bends, stiffeners, checks, folded in 3D and STEP, Gerber and a drawing (`ecad flex`). Hatched copper, and tracks laid straight, beside each other and round by one click. Areas in ODB++ are missing. See [rigid-flex](rigid-flex.md) |
 | 16 | Several boards in one product, and the cables between | Altium, Xpedition | Joined, checked, shown in 3D with what is in the way, a new board begun from the plugs of another one, and made together, with tables of the cables (`ecad product`). Drawings of cables and bundles that branch are missing. See [products](products.md) |
 | 19 | Several people on one board at once | Altium, Allegro (Symphony), Xpedition | Missing. Needs a server, which people would run themselves: only a plan for now |

@@ -55,6 +55,11 @@ impl<'a> Conductor<'a> {
         Conductor { item, net, fixed, layers: item.layers(board), span, bounds: Rect::EMPTY }
     }
 
+    /// Whether it may have copper on a layer.
+    pub fn has_layer(&self, layer: Layer) -> bool {
+        self.layers.contains(layer) && layer.copper_depth().is_some_and(|d| (self.span.0..=self.span.1).contains(&d))
+    }
+
     /// Its first copper layer, counted from the front.
     pub fn first_layer(&self) -> u32 {
         self.span.0
@@ -160,6 +165,11 @@ impl<'a> Contacts<'a> {
         });
         all.links = links;
         all
+    }
+
+    /// The items whose bounds reach into a place.
+    pub fn near(&self, place: &Rect) -> impl Iterator<Item = usize> + use<> {
+        self.tree.find(place).into_iter()
     }
 
     /// The items after `i` that touch it.

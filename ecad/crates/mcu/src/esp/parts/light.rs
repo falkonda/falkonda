@@ -55,7 +55,8 @@ impl Parts {
     }
 
     fn light_clock(&self) -> f64 {
-        self.clock(0x38, [80e6, 80e6, super::FAST, 40e6], false)
+        let s = self.speeds();
+        self.clock(0x38, [s.light, s.light, s.own, s.quartz], false)
     }
 
     /// Takes over what the registers of a counter say.

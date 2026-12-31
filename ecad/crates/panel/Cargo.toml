@@ -1,6 +1,6 @@
 [package]
 name = "ecad-panel"
-description = "Several copies of a board on one sheet, to be made together and broken apart"
+description = "Several boards on one sheet, the same or different ones, to be made together and broken apart"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
