@@ -3,7 +3,7 @@
 
 use super::scope::{SPAN, Seen};
 use super::{Live, brightness, glows, name_of, pin_name, volts};
-use crate::app::{App, Request};
+use crate::app::{App, Command, Request};
 use crate::document::Document;
 use crate::icons::Icon;
 use crate::plot::{self, Plot, seconds};
@@ -106,6 +106,9 @@ impl App {
             }
             self.live = live;
             self.ask_for_program();
+            if std::mem::take(&mut self.live.wants_measured) {
+                self.run(Command::Measured);
+            }
         }
         self.drop_old_live();
         if let Some(doc) = &self.doc {
@@ -180,6 +183,10 @@ impl Live {
             self.feels(ui, doc, at, &mut y);
             self.workers(ui, doc, at, &mut y);
             self.scopes(ui, doc, at, &mut y);
+            let button = Area::new(at.x, y, at.w, theme::BUTTON).inset(14.0, 0.0);
+            y += theme::BUTTON + GAP;
+            self.mark(ui, "measured".to_owned(), button);
+            self.wants_measured |= ui.side_button("compare with a measurement", button, "Compare with a measurement");
             self.pins(ui, doc, at, &mut y);
             self.lights(ui, doc, at, &mut y);
             self.chips(ui, doc, at, &mut y);

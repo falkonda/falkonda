@@ -1,7 +1,7 @@
 use crate::cases::Changes;
 use ecad_schematic::Nets;
 use ecad_measured::beside::Compared;
-use ecad_measured::cause::{causes, of_record};
+use ecad_measured::cause::{explained, of_record};
 use ecad_measured::line_up::{Simulated, same_name};
 use ecad_measured::why::Around;
 use ecad_measured::Measured;
@@ -169,10 +169,10 @@ fn beside(study: &Study, circuit: &Circuit, sources: &Sources, command: &str, me
         let s = signals.iter().position(|s| s.name == *net || same_name(net, &s.name)).ok_or_else(|| format!("There is no signal {net}"))?;
         Ok((c, s))
     }).collect::<Result<Vec<_>, String>>()?;
-    let compared = Compared::of(measured, &signals, &told, &|_| Around::default())?;
-    let causes = match input {
-        None => causes(circuit, sources, command, measured, &signals, &compared.fit, &|_| true)?,
-        Some(_) => Vec::new(),
+    let around = |_| Around::default();
+    let (compared, causes) = match input {
+        None => explained(circuit, sources, command, measured, &signals, &told, &around, &|_| true)?,
+        Some(_) => (Compared::of(measured, &signals, &told, &around)?, Vec::new()),
     };
     crate::measured::compared(measured, &signals, &compared, &causes);
     Ok(true)

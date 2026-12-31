@@ -132,7 +132,7 @@ impl Facts {
     }
 
     fn start(&self) -> Option<f64> {
-        self.find(&["start", "t0", "xorg", "xorigin", "xstart"]).map(|f| f.0)
+        self.find(&["xorg", "xorigin", "xstart", "t0", "start"]).map(|f| f.0)
     }
 
     fn text(&self, name: &str) -> Option<&str> {

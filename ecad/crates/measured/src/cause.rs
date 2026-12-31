@@ -2,7 +2,9 @@
 //! values and with more capacitance at the nets that were measured, until the curves lie over each other.
 
 use crate::curve::{Curve, Measured, Unit};
-use crate::line_up::{Fit, Simulated, least};
+use crate::beside::Compared;
+use crate::line_up::{Fit, Pair, Simulated, least};
+use crate::why::Around;
 use crate::why::with_unit;
 use ecad_simulate::{Case, Circuit, Sources, Study, Vary, node_name};
 use rayon::prelude::*;
@@ -23,6 +25,9 @@ const LEAVES: f64 = 0.45;
 const EQUAL: f64 = 0.12;
 /// Beyond that nobody waits.
 const PATIENCE: Duration = Duration::from_secs(20);
+/// Signals that are as alike as this could be that of the next net, and so many are tried.
+const ALIKE: f64 = 0.8;
+const OTHERS: usize = 3;
 /// What the capacitors at the nets are called in the circuit.
 const OWN: &str = "CFALKONDA_MORE";
 
@@ -57,6 +62,68 @@ fn noise(curve: &Curve) -> f64 {
 pub fn causes(
     circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, signals: &[Simulated], fit: &Fit, progress: &(dyn Fn(f64) -> bool + Sync),
 ) -> Result<Vec<Cause>, String> {
+    Ok(tried(circuit, sources, command, measured, signals, fit, progress)?.0)
+}
+
+/// Compares a measurement with an analysis over time and finds likely causes. `told` are channels with their signals.
+/// A part with another value can make the signal at one net look like that of the next net, so channels of which
+/// nobody said where they were are tried there too.
+#[allow(clippy::too_many_arguments)]
+pub fn explained(
+    circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, signals: &[Simulated], told: &[(usize, usize)],
+    around: &dyn Fn(usize) -> Around, progress: &(dyn Fn(f64) -> bool + Sync),
+) -> Result<(Compared, Vec<Cause>), String> {
+    let first = Compared::of(measured, signals, told, around)?;
+    let (causes, rest) = tried(circuit, sources, command, measured, signals, &first.fit, progress)?;
+    let mut best = (first, causes, rest);
+    if rest < SOME {
+        return Ok((best.0, best.1));
+    }
+    let pairs: Vec<(usize, usize)> = best.0.fit.pairs.iter().map(|p| (p.channel, p.signal)).collect();
+    let limit = 0.5 * rest;
+    for p in best.0.fit.pairs.clone().iter().filter(|p| p.alike.is_some() && !told.iter().any(|t| t.0 == p.channel)) {
+        for other in like(measured, signals, &best.0.fit, p) {
+            let place = |q: &(usize, usize)| if q.0 == p.channel { (q.0, other) } else { *q };
+            let there: Vec<(usize, usize)> = pairs.iter().map(place).collect();
+            let Ok(compared) = Compared::of(measured, signals, &there, around) else { continue };
+            let (causes, rest) = tried(circuit, sources, command, measured, signals, &compared.fit, progress)?;
+            if rest < limit && rest < best.2 && !causes.is_empty() {
+                best = (compared, causes, rest);
+            }
+        }
+    }
+    Ok((best.0, best.1))
+}
+
+/// Other signals that a channel looks like where it lies, the likest first.
+fn like(measured: &Measured, signals: &[Simulated], fit: &Fit, pair: &Pair) -> Vec<usize> {
+    const POINTS: usize = 2000;
+    let own = &measured.channels[pair.channel].curve;
+    let (a, b) = own.span();
+    let (c, d) = signals[pair.signal].curve.span();
+    let (a, b) = (a.max((c - fit.shift) / fit.pace), b.min((d - fit.shift) / fit.pace));
+    let times: Vec<f64> = (0..POINTS).map(|i| a + (b - a) * (i as f64 + 0.5) / POINTS as f64).collect();
+    let bare = |values: Vec<f64>| {
+        let mean = values.iter().sum::<f64>() / POINTS as f64;
+        let values: Vec<f64> = values.into_iter().map(|v| v - mean).collect();
+        let size = values.iter().map(|v| v * v).sum::<f64>().sqrt();
+        (values, size)
+    };
+    let (seen, size) = bare(times.iter().map(|t| own.at(*t)).collect());
+    let alike = |s: &Simulated| {
+        let (other, wide) = bare(times.iter().map(|t| s.curve.at(fit.shift + fit.pace * t)).collect());
+        let sum: f64 = seen.iter().zip(&other).map(|(a, b)| a * b).sum();
+        if size * wide > 0.0 { (sum / size / wide).abs() } else { 0.0 }
+    };
+    let mut all: Vec<(f64, usize)> = signals.iter().enumerate().filter(|(i, _)| *i != pair.signal).map(|(i, s)| (alike(s), i)).collect();
+    all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    all.into_iter().take_while(|a| a.0 > ALIKE).take(OTHERS).map(|a| a.1).collect()
+}
+
+/// Gives the causes, and what is left with the best of them, as a part of the height.
+fn tried(
+    circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, signals: &[Simulated], fit: &Fit, progress: &(dyn Fn(f64) -> bool + Sync),
+) -> Result<(Vec<Cause>, f64), String> {
     let begun = Instant::now();
     let goes = |part: f64| progress(part) && begun.elapsed() < PATIENCE;
     let mut wanted = Vec::new();
@@ -80,7 +147,7 @@ pub fn causes(
         wanted.push(Wanted { points, signal: &signal.name, height });
     }
     if wanted.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), 0.0));
     }
     let mut circuit = circuit.clone();
     for (i, w) in wanted.iter().enumerate() {
@@ -107,12 +174,12 @@ pub fn causes(
         let curves: Vec<Curve> = names.iter().map(|n| of_record(&record.axis, &record.curve(n)?.samples)).collect::<Option<_>>()?;
         Some(judge(&curves))
     };
-    let Some(plain) = run(None) else { return Ok(Vec::new()) };
+    let Some(plain) = run(None) else { return Ok((Vec::new(), 0.0)) };
     // What the instrument adds is there with every cause.
     let bare = |rest: f64| (rest - floor).max(0.0);
     let whole = bare(plain);
     if whole.sqrt() < SOME {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), whole.sqrt()));
     }
     let parts: Vec<Vary> = study.parts(&Default::default())?;
     let is_own = |p: &Vary| p.name.starts_with(OWN);
@@ -159,6 +226,7 @@ pub fn causes(
     closer.sort_by(|a, b| a.0.total_cmp(&b.0));
     let left = |f: f64| (bare(f) / whole).sqrt();
     let best = closer.first().map_or(1.0, |c| left(c.0));
+    let rest = best * whole.sqrt();
     let told = closer.into_iter().filter(|c| left(c.0) < LEAVES && left(c.0) < best + EQUAL).map(|(rest, p, v)| {
         let unit = p.unit.symbol();
         let net = p.name.strip_prefix(OWN).and_then(|i| wanted.get(i.parse::<usize>().ok()?)).map(|w| w.signal);
@@ -168,7 +236,7 @@ pub fn causes(
         };
         Cause { text, part: net.is_none().then(|| (p.name.clone(), v)), leaves: left(rest) }
     });
-    Ok(told.collect())
+    Ok((told.collect(), rest))
 }
 
 /// Curves of an analysis over time.

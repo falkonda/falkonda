@@ -312,6 +312,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["Simulation", "Thermal", "Temperature", "Voltage drop", "Power supply", "Heat map"],
     ),
     (Command::Plots, &[], &["SPICE", "ngspice", "Bode plot", "AC analysis", "DC sweep", "Operating point", "Monte Carlo", "Tolerance", "Frequency response", "Transient analysis", "Filter"]),
+    (
+        Command::Measured,
+        &[],
+        &["Oscilloscope", "Scope", "Logic analyser", "Logic analyzer", "Waveform", "CSV", "VCD", "sigrok", "PulseView", "Saleae", "Import measurement", "Protocol decoder", "Decode I2C", "Decode SPI", "UART", "Measured beside simulated"],
+    ),
     (Command::Plots, &[KiCad], &["Simulator"]),
     (Command::Plots, &[Altium], &["Simulation Dashboard"]),
     (Command::Plots, &[OrCad], &["PSpice", "Edit Simulation Profile"]),

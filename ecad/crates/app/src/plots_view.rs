@@ -29,6 +29,7 @@ const VIEWS: [(&str, View); 4] =
 enum Goal {
     Select(String),
     Drive(String),
+    Measured,
 }
 
 /// The colour of a signal, by its place in the list. One that is only looked at has none.
@@ -105,6 +106,7 @@ impl App {
         match goal {
             Some(Goal::Select(signal)) => self.select_signal(&signal),
             Some(Goal::Drive(net)) => self.drive_net(&net),
+            Some(Goal::Measured) => return self.run(crate::app::Command::Measured),
             None => {}
         }
         if !self.plots.open {
@@ -259,6 +261,11 @@ impl Plots {
         self.supplies(ui, at, y);
         self.also(ui, at, y);
         self.signals(ui, at, y, goal);
+        let button = Area::new(at.x, *y + 4.0, at.w, theme::BUTTON).inset(14.0, 0.0);
+        *y += theme::BUTTON + 2.0 * GAP;
+        if ui.side_button("compare with a measurement", button, "Compare with a measurement") {
+            *goal = Some(Goal::Measured);
+        }
         let Some(f) = &self.found else { return };
         if !f.fed.is_empty() {
             head(ui, at, y, "Supplies, by their names");

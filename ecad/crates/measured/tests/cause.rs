@@ -1,7 +1,7 @@
 //! Circuits with one part that isn't as drawn: the part is found, and what it has.
 
 use ecad_measured::beside::Compared;
-use ecad_measured::cause::{Cause, causes, of_record};
+use ecad_measured::cause::{Cause, causes, explained, of_record};
 use ecad_measured::line_up::Simulated;
 use ecad_measured::why::Around;
 use ecad_measured::{Channel, Curve, Measured, Times, Unit};
@@ -85,4 +85,25 @@ fn nothing_is_blamed_when_all_is_as_drawn() {
     let (compared, all) = found(FILTER, FILTER, ".tran 200n 1m 0 200n", &["in", "a", "c"], &[1], 1.0);
     assert!(all.is_empty(), "{all:?}");
     assert!(compared.rows[0].reasons.is_empty(), "{:?}", compared.rows[0].reasons);
+}
+
+/// With another capacitor the signal behind the first resistor looks like the one behind the second.
+#[test]
+fn a_channel_is_tried_at_the_next_net_too() {
+    const LADDER: &str = "a ladder\nV1 in 0 PULSE(0 5 100u 10n 10n 500u 1m)\nR1 in out 10k\nR2 out 0 20k\nC1 out 0 10n\nR3 out far 4.7k\nC2 far 0 2.2n\n";
+    let command = ".tran 1u 4m";
+    let nets = ["in", "out", "far"];
+    let signals = simulated(LADDER, command, &nets);
+    let truth = simulated(&LADDER.replace("C1 out 0 10n", "C1 out 0 14.7n"), command, &nets);
+    let seen = |i: usize| {
+        let values = (0..20_000).map(|k| truth[i].curve.at(2e-7 * f64::from(k)) as f32).collect();
+        Channel { name: format!("CH{}", i + 1), unit: Unit::Volts, curve: Curve { times: Times::Even { start: -1.234e-3, step: 2e-7 }, values, holds: false } }
+    };
+    let measured = Measured { channels: vec![seen(1), seen(0)], ..Measured::default() };
+    let circuit = Circuit::of_netlist(LADDER);
+    let sources = Sources::beside(Path::new(""));
+    let (compared, all) = explained(&circuit, &sources, command, &measured, &signals, &[], &|_| Around::default(), &|_| true).unwrap();
+    assert_eq!(compared.fit.pairs.iter().find(|p| p.channel == 0).unwrap().signal, 1, "{all:?}");
+    let c1 = all.iter().find(|c| c.part.as_ref().is_some_and(|p| p.0 == "C1")).unwrap_or_else(|| panic!("{all:?}"));
+    assert!((c1.part.as_ref().unwrap().1 / 14.7e-9 - 1.0).abs() < 0.01 && c1.leaves < 0.1, "{all:?}");
 }

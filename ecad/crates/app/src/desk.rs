@@ -303,6 +303,17 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseCurves(folder) => {
+                    let all: Vec<String> = ecad_measured::ENDINGS.iter().flat_map(|e| [(*e).to_owned(), e.to_uppercase()]).collect();
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("What was measured")
+                        .add_filter("Files of oscilloscopes and logic analysers", &all);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseDrawing(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A drawing of the case or the board")

@@ -56,6 +56,11 @@ pub struct Bus {
 }
 
 impl Logic {
+    /// When it changes, and whether it is high then.
+    pub fn edges(&self) -> &[(f64, bool)] {
+        &self.edges
+    }
+
     /// A curve is high above the middle of its two heights.
     pub fn of(name: &str, curve: &Curve) -> Logic {
         let (from, to) = curve.span();
