@@ -51,7 +51,7 @@ impl App {
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
         let folder = doc.path.parent().map(Into::into);
         self.loosely.asked = true;
-        self.requests.push(Request::ChooseModel(folder));
+        self.requests.push(Request::ChooseBody(folder));
     }
 
     /// Whether this file was asked for as a model without a part.

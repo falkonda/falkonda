@@ -126,7 +126,7 @@ What the person wants goes in **before** `arrange`:
 - Do the plugs fit beside the screw holes? With its room an M2 hole takes about 5 mm of an edge and an M3 hole 7,
   a USB-C socket 11 to 14, a pin header 2.54 for each pin and 1 more.
 - Slots, keep-outs, screws: `ecad slot X.kicad_pcb 10,5 10,15 --width 1`, `ecad keep-out X.kicad_pcb 5,5 15,15`,
-  `ecad model X.kicad_pcb screw.step 5,5 --rise 1.6` for a 3D model that is no part.
+  `ecad body X.kicad_pcb screw.step 5,5 --rise 1.6` for a 3D model that is no part.
 - Parts at certain places: `ecad fix X.kicad_sch J1 left edge`, or `at X Y turned 0`, then `update` and `arrange`
   again. X Y are millimetres from the upper left corner of the board (of the square around a round one),
   **y down**, to the origin of the footprint, often pin 1. `top` is the back edge, `bottom` the front one. In scripts y goes up. On round boards an edge may

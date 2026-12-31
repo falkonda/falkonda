@@ -324,7 +324,7 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
-                Request::ChooseModel(folder) => {
+                Request::ChooseBody(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A 3D model for the board")
                         .add_filter("3D models", &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);

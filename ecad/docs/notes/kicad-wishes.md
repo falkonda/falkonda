@@ -27,7 +27,7 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 | 25 | 11158 | Impedance for each layer | Have | Design rules (Shift I), `ecad impedance` |
 | 25 | 5291 | Parts make way for a part | New | Push aside, a tick in Snap and grid, `ecad push-aside` |
 | 24 | 22842 | See what differs between variants | Have | Assembly variants (Shift V) lists it, `ecad variants` |
-| 24 | 12929 | A 3D model without a footprint | New | Insert 3D model, `ecad model` |
+| 24 | 12929 | A 3D model without a footprint | New | Insert 3D model, `ecad body` |
 | 24 | 4581 | Pairs named in the schematic | Half | Known by their names and by what the chips need; two nets with other names can't be called a pair |
 | 23 | 2031 | Keys one after the other | New | Keyboard shortcuts: up to three in a row, for every tool |
 | 22 | 11672 | Turned view | New | Rotate view (Alt R) |

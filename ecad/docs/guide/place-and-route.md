@@ -263,7 +263,7 @@ A screw, a display on a cable or a finger is no part of the circuit, but it need
 far it is over the board and how it is turned. The file stays inside of the board, so nobody misses it, KiCad shows it too,
 and neither the parts list nor the machine sees it.
 
-As a command: `ecad model my-board.kicad_pcb screw.step 110,130 --rise 1.6 --turn 90,0`.
+As a command: `ecad body my-board.kicad_pcb screw.step 110,130 --rise 1.6 --turn 90,0`.
 
 ## Square track ends
 

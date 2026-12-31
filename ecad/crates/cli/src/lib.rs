@@ -96,7 +96,7 @@ mod step;
 mod panel;
 mod suits;
 mod swap;
-mod model;
+mod body;
 mod sheets;
 mod team;
 mod tidy;
@@ -808,7 +808,7 @@ ecad: tools for KiCad boards and schematics
                                 Without places it lists those there are
   ecad push-aside BOARD PART... parts that lie on these go to the nearest free place, with their tracks, and push others
                                 in turn; --leave-tracks, --try
-  ecad model BOARD FILE X,Y     a 3D model that belongs to no part, such as a screw or a display: a STEP or VRML file, kept
+  ecad body BOARD FILE X,Y      a 3D model that belongs to no part, such as a screw or a display: a STEP or VRML file, kept
                                 inside of the board. Without a file it lists those there are
       --rise MM  --turn X,Y     how far over the board, and turned around x and y; --angle DEGREES, --back
   ecad flex BOARD               what of the board bends and how, what would break or can't be made, and what is in
@@ -1029,7 +1029,7 @@ pub fn run() -> ExitCode {
         }
         ["push-aside", board, words @ ..] if !words.is_empty() => line_up::push(board, words),
         ["sheets", schematic, words @ ..] => sheets::run(schematic, words),
-        ["model", board, words @ ..] => model::run(board, words),
+        ["body", board, words @ ..] => body::run(board, words),
         ["tie", schematic, words @ ..] => tie::run(schematic, words),
         ["pair", schematic, plus, minus] => pair::run(schematic, plus, minus, None),
         ["pair", schematic, plus, minus, name] => pair::run(schematic, plus, minus, Some(name)),

@@ -28,7 +28,7 @@ fn a_model_from_a_file_stands_on_the_board_and_is_lifted_and_turned() {
     std::fs::write(&file, screw()).unwrap();
     let before = p.doc().board.footprints.len();
     p.app.run(Command::Model3d);
-    assert!(p.app.requests.iter().any(|r| matches!(r, Request::ChooseModel(_))));
+    assert!(p.app.requests.iter().any(|r| matches!(r, Request::ChooseBody(_))));
     p.does(Event::File(file));
     p.waits_until("the model", |p| p.doc().board.footprints.len() > before);
     let now = |p: &Person| {

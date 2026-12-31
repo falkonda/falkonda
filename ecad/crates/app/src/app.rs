@@ -141,7 +141,7 @@ pub enum Request {
     /// Wants the STEP file of a case, as `Event::File`. Starts in this folder.
     ChooseCase(Option<PathBuf>),
     /// Wants a 3D model that belongs to no part, as `Event::File`. Starts in this folder.
-    ChooseModel(Option<PathBuf>),
+    ChooseBody(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
     /// A file of a network analyzer.
