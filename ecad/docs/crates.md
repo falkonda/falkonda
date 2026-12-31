@@ -105,6 +105,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `cadence` | Reads boards and footprints of Allegro and OrCAD's board program, from version 16 on, and schematics and symbols of OrCAD Capture |
 | `pads` | Reads boards, schematics and libraries of PADS, as text and as PADS saves them |
 | `diptrace` | Reads boards, schematics and libraries of DipTrace |
+| `cadstar` | Reads boards, schematics and libraries of CADSTAR |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |

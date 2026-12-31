@@ -115,8 +115,9 @@ ecad: tools for KiCad boards and schematics
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
   ecad info PATH...             what is on a board, or what we cannot read on many
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
-                                Allegro, OrCAD, PADS, DipTrace, or EasyEDA (.epro, .epro2, or
-                                the .json files that EasyEDA Standard exports, or a zip of them)
+                                Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), or EasyEDA
+                                (.epro, .epro2, or the .json files that EasyEDA Standard exports,
+                                or a zip of them)
   ecad import OLD [FOLDER]      a folder or a zip: all designs in it and below become projects, and
                                 its libraries become your own, for every project
       --no-parts                only the designs
@@ -304,7 +305,7 @@ ecad: tools for KiCad boards and schematics
   ecad parts find WORDS...      look for a part in all libraries, also those inside the program
       --footprints  --project FOLDER
   ecad parts add FILE...        add parts from zips of part sites, and libraries of KiCad, Altium,
-                                Eagle and EasyEDA
+                                Eagle, EasyEDA, PADS, DipTrace and CADSTAR
       --replace                 instead of parts with the same name
       --to FOLDER               and not to the library of your own
   ecad parts read SHEET.pdf...  make parts from data sheets alone: symbol, footprint, 3D body
