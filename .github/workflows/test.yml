@@ -25,17 +25,36 @@ defaults:
     shell: bash
 
 jobs:
+  # A pull request that changes only the boards (`ecad/` and the lists of packages) is tested on Linux, without the importer, which has nothing to do with them.
+  # `boards.yml` tests them by themselves. Windows and the importer follow on main.
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.changes.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        run: |
+          # The first parent is main as it was before. The lists of packages change with the boards.
+          files=$(git diff --name-only HEAD^1)
+          rest=$(grep -vE '^(ecad/.*|Cargo\.lock|cad/Cargo\.lock|NOTICES\.txt)$' <<< "$files" || true)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$rest" ]
+          then echo 'matrix={"os":["ubuntu-24.04"],"part":["both","cad"]}'
+          # The importer reads files of Fusion 360 and SolidWorks. The CAD app leaves it out of a plain build (`default-members`), so it has
+          # a run of its own. Its tests are the same on both systems, one is enough.
+          else echo 'matrix={"os":["ubuntu-24.04","windows-2025"],"part":["both","cad"],"include":[{"os":"ubuntu-24.04","part":"importer"}]}'
+          fi | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: look
     name: ${{ matrix.part }}, ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2025]
-        part: [both, cad]
-        include:
-          # Reads files of Fusion 360 and SolidWorks. The CAD app leaves it out of a plain build (`default-members`), so it has
-          # a run of its own. Its tests are the same on both systems, one is enough.
-          - { os: ubuntu-24.04, part: importer }
+      matrix: ${{ fromJSON(needs.look.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150 # the first time nothing is kept yet
     env:

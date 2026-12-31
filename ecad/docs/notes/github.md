@@ -10,6 +10,7 @@
   much of the code is laid out by hand.
 - The job "Boards passed" stands for all the others there, so that jobs can be renamed.
 - `test.yml` builds the whole of Falkonda and runs with each change here too, as the board app is part of it.
+  A pull request that changes only this folder and the lists of packages runs it on Linux alone and without the importer; Windows and the importer follow on main.
 - The downloads are those of the whole Falkonda (`release.yml`), with the command alone beside them ([windows](windows.md), [user-guide](user-guide.md)).
 - What is published reaches every installed Falkonda within hours of use ([renewing](renewing.md)). The names of the files must stay.
 - Only GitHub's own actions (`actions/...`) are used, the organization allows no others; other programs are fetched by version, with their checksum
