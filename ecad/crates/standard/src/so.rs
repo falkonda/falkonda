@@ -25,7 +25,7 @@ struct Family {
     metal: &'static [(u32, [f64; 2])],
 }
 
-const FAMILIES: [Family; 38] = [
+const FAMILIES: [Family; 47] = [
     Family {
         names: &["SOIC", "SO"],
         more: "",
@@ -598,6 +598,367 @@ const FAMILIES: [Family; 38] = [
         standard: "ISSI IS61C1024AL",
         metal: &[],
     },
+    Family {
+        names: &["TSSOP"],
+        more: "",
+        across: "8",
+        pitch: 0.65,
+        body: [7.9, 8.1],
+        span: [9.8, 10.2],
+        width: [0.19, 0.3],
+        foot: [0.45, 0.75],
+        lengths: &[(28, 9.7), (32, 11.0), (36, 12.5), (40, 14.0)],
+        off: 0.1,
+        standard: "MO-153",
+        metal: &[],
+    },
+    Family {
+        names: &["TSSOP"],
+        more: "",
+        across: "8",
+        pitch: 0.5,
+        body: [7.9, 8.1],
+        span: [9.8, 10.2],
+        width: [0.17, 0.27],
+        foot: [0.45, 0.75],
+        lengths: &[(36, 9.7), (40, 11.0), (48, 12.5), (56, 14.0)],
+        off: 0.1,
+        standard: "MO-153",
+        metal: &[],
+    },
+    Family {
+        names: &["TSSOP"],
+        more: "",
+        across: "8",
+        pitch: 0.4,
+        body: [7.9, 8.1],
+        span: [9.8, 10.2],
+        width: [0.13, 0.23],
+        foot: [0.45, 0.75],
+        lengths: &[(48, 9.7), (52, 11.0), (56, 12.5), (60, 12.5), (64, 14.0), (68, 14.0)],
+        off: 0.1,
+        standard: "MO-153",
+        metal: &[],
+    },
+    Family {
+        names: &["TSSOP"],
+        more: "",
+        across: "4.4",
+        pitch: 0.4,
+        body: [4.3, 4.5],
+        span: [6.2, 6.6],
+        width: [0.13, 0.23],
+        foot: [0.45, 0.75],
+        lengths: &[(56, 11.3)],
+        off: 0.1,
+        standard: "MO-194",
+        metal: &[],
+    },
+    Family {
+        names: &["TSSOP"],
+        more: "",
+        across: "6.1",
+        pitch: 0.4,
+        body: [6.0, 6.2],
+        span: [7.9, 8.3],
+        width: [0.13, 0.23],
+        foot: [0.45, 0.75],
+        lengths: &[(100, 20.8)],
+        off: 0.1,
+        standard: "MO-194",
+        metal: &[],
+    },
+    Family {
+        names: &["SSOP"],
+        more: "",
+        across: "5.3",
+        pitch: 0.65,
+        body: [5.0, 5.6],
+        span: [7.4, 8.2],
+        width: [0.22, 0.38],
+        foot: [0.55, 0.95],
+        lengths: &[(8, 3.0)],
+        off: 0.1,
+        standard: "MO-150",
+        metal: &[],
+    },
+    Family {
+        names: &["SSOP"],
+        more: "",
+        across: "4.4",
+        pitch: 0.65,
+        body: [4.3, 4.5],
+        span: [6.2, 6.6],
+        width: [0.19, 0.3],
+        foot: [0.45, 0.75],
+        lengths: &[(20, 6.5)],
+        off: 0.1,
+        standard: "MO-152",
+        metal: &[],
+    },
+    Family {
+        names: &["TSSOP"],
+        more: "",
+        across: "3",
+        pitch: 0.5,
+        body: [2.9, 3.1],
+        span: [4.75, 5.05],
+        width: [0.17, 0.27],
+        foot: [0.4, 0.8],
+        lengths: &[(10, 3.0)],
+        off: 0.1,
+        standard: "MO-187",
+        metal: &[],
+    },
+    Family {
+        names: &["VSSOP"],
+        more: "",
+        across: "3",
+        pitch: 0.65,
+        body: [2.9, 3.1],
+        span: [4.75, 5.05],
+        width: [0.22, 0.38],
+        foot: [0.4, 0.8],
+        lengths: &[(8, 3.0)],
+        off: 0.1,
+        standard: "MO-187",
+        metal: &[],
+    },
+];
+
+/// The same chips where the lacquer covers the edge of the metal: name, the family it is of, leads, size of the
+/// metal and of the opening in the lacquer. Copper reaches further than the chip's own metal, for its heat.
+type Masked = (&'static str, Key, u32, [f64; 2], [f64; 2]);
+/// Kind, width as names tell it, and pitch.
+type Key = (&'static str, &'static str, f64);
+
+const MASKED: [Masked; 26] = [
+    (
+        "HTSSOP-16-1EP_4.4x5mm_P0.65mm_EP3.4x5mm_Mask2.46x2.31mm",
+        ("TSSOP", "4.4", 0.65),
+        16,
+        [3.4, 5.0],
+        [2.46, 2.31],
+    ),
+    (
+        "HTSSOP-16-1EP_4.4x5mm_P0.65mm_EP3.4x5mm_Mask2.66x2.46mm",
+        ("TSSOP", "4.4", 0.65),
+        16,
+        [3.4, 5.0],
+        [2.66, 2.46],
+    ),
+    (
+        "HTSSOP-16-1EP_4.4x5mm_P0.65mm_EP3.4x5mm_Mask2.78x3.37mm",
+        ("TSSOP", "4.4", 0.65),
+        16,
+        [3.4, 5.0],
+        [2.78, 3.37],
+    ),
+    (
+        "HTSSOP-16-1EP_4.4x5mm_P0.65mm_EP3.4x5mm_Mask3x3mm",
+        ("TSSOP", "4.4", 0.65),
+        16,
+        [3.4, 5.0],
+        [3.0, 3.0],
+    ),
+    (
+        "HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.4x3.7mm",
+        ("TSSOP", "4.4", 0.65),
+        20,
+        [3.4, 6.5],
+        [2.4, 3.7],
+    ),
+    (
+        "HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.75x3.43mm",
+        ("TSSOP", "4.4", 0.65),
+        20,
+        [3.4, 6.5],
+        [2.75, 3.43],
+    ),
+    (
+        "HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.96x2.96mm",
+        ("TSSOP", "4.4", 0.65),
+        20,
+        [3.4, 6.5],
+        [2.96, 2.96],
+    ),
+    (
+        "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.44x3.42mm",
+        ("TSSOP", "4.4", 0.65),
+        24,
+        [3.4, 7.8],
+        [2.44, 3.42],
+    ),
+    (
+        "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x2.98mm",
+        ("TSSOP", "4.4", 0.65),
+        24,
+        [3.4, 7.8],
+        [2.4, 2.98],
+    ),
+    (
+        "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x4.68mm",
+        ("TSSOP", "4.4", 0.65),
+        24,
+        [3.4, 7.8],
+        [2.4, 4.68],
+    ),
+    (
+        "HTSSOP-32-1EP_6.1x11mm_P0.65mm_EP5.2x11mm_Mask4.11x4.36mm",
+        ("TSSOP", "6.1", 0.65),
+        32,
+        [5.2, 11.0],
+        [4.11, 4.36],
+    ),
+    (
+        "HTSSOP-38-1EP_6.1x12.5mm_P0.65mm_EP5.2x12.5mm_Mask3.39x6.35mm",
+        ("TSSOP", "6.1", 0.65),
+        38,
+        [5.2, 12.5],
+        [3.39, 6.35],
+    ),
+    (
+        "HTSSOP-44-1EP_6.1x14mm_P0.635mm_EP5.2x14mm_Mask4.31x8.26mm",
+        ("TSSOP", "6.1", 0.635),
+        44,
+        [5.2, 14.0],
+        [4.31, 8.26],
+    ),
+    (
+        "MSOP-10-1EP_3x3mm_P0.5mm_EP2.2x3.1mm_Mask1.83x1.89mm",
+        ("MSOP", "3", 0.5),
+        10,
+        [2.2, 3.1],
+        [1.83, 1.89],
+    ),
+    (
+        "MSOP-8-1EP_3x3mm_P0.65mm_EP2.5x3mm_Mask1.73x2.36mm",
+        ("MSOP", "3", 0.65),
+        8,
+        [2.5, 3.0],
+        [1.73, 2.36],
+    ),
+    (
+        "SO-20-1EP_7.52x12.825mm_P1.27mm_EP6.045x12.09mm_Mask3.56x4.47mm",
+        ("SOIC", "7.5", 1.27),
+        20,
+        [6.045, 12.09],
+        [3.56, 4.47],
+    ),
+    (
+        "SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.34x2.34mm",
+        ("SOIC", "3.9", 1.27),
+        8,
+        [2.95, 4.9],
+        [2.34, 2.34],
+    ),
+    (
+        "SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.71x3.4mm",
+        ("SOIC", "3.9", 1.27),
+        8,
+        [2.95, 4.9],
+        [2.71, 3.4],
+    ),
+    (
+        "TSSOP-28-1EP_4.4x9.7mm_P0.65mm_EP3.4x9.7mm_Mask3.1x4.05mm",
+        ("TSSOP", "4.4", 0.65),
+        28,
+        [3.4, 9.7],
+        [3.1, 4.05],
+    ),
+    (
+        "Texas_DGN0008B_VSSOP-8-1EP_3x3mm_P0.65mm_EP2x3mm_Mask1.88x1.98mm",
+        ("MSOP", "3", 0.65),
+        8,
+        [2.0, 3.0],
+        [1.88, 1.98],
+    ),
+    (
+        "Texas_DGN0008D_VSSOP-8-1EP_3x3mm_P0.65mm_EP2x2.94mm_Mask1.57x1.89mm",
+        ("MSOP", "3", 0.65),
+        8,
+        [2.0, 2.94],
+        [1.57, 1.89],
+    ),
+    (
+        "Texas_DGN0008G_VSSOP-8-1EP_3x3mm_P0.65mm_EP2x2.94mm_Mask1.846x2.15mm",
+        ("MSOP", "3", 0.65),
+        8,
+        [2.0, 2.94],
+        [1.846, 2.15],
+    ),
+    (
+        "Texas_HTSSOP-14-1EP_4.4x5mm_P0.65mm_EP3.4x5mm_Mask2.94x3.34mm",
+        ("TSSOP", "4.4", 0.65),
+        14,
+        [3.4, 5.0],
+        [2.94, 3.34],
+    ),
+    (
+        "Texas_HTSSOP-14-1EP_4.4x5mm_P0.65mm_EP3.4x5mm_Mask3.155x3.255mm",
+        ("TSSOP", "4.4", 0.65),
+        14,
+        [3.4, 5.0],
+        [3.155, 3.255],
+    ),
+    (
+        "Texas_PWP0028V_TSSOP-28-1EP_4.4x9.7mm_P0.65mm_EP3.4x9.7mm_Mask2.94x5.62mm",
+        ("TSSOP", "4.4", 0.65),
+        28,
+        [3.4, 9.7],
+        [2.94, 5.62],
+    ),
+    (
+        "Texas_R-PDSO-G8_EP2.95x4.9mm_Mask2.4x3.1mm",
+        ("SOIC", "3.9", 1.27),
+        8,
+        [2.95, 4.9],
+        [2.4, 3.1],
+    ),
+];
+
+/// Chips with a name of their own: the family, places for leads, metal below, and the leads that are not there.
+type Named = (&'static str, Key, u32, Option<[f64; 2]>, &'static [u32]);
+
+const NAMED: [Named; 14] = [
+    ("MSOP-12_3x4.039mm_P0.65mm", ("MSOP", "3", 0.65), 12, None, &[]),
+    (
+        "MSOP-12-1EP_3x4.039mm_P0.65mm_EP1.651x2.845mm",
+        ("MSOP", "3", 0.65),
+        12,
+        Some([1.651, 2.845]),
+        &[],
+    ),
+    ("MSOP-16_3x4.039mm_P0.5mm", ("MSOP", "3", 0.5), 16, None, &[]),
+    (
+        "MSOP-16-1EP_3x4.039mm_P0.5mm_EP1.651x2.845mm",
+        ("MSOP", "3", 0.5),
+        16,
+        Some([1.651, 2.845]),
+        &[],
+    ),
+    ("Texas_DGS0020A_TSSOP-20_3x5.1mm_P0.5mm", ("MSOP", "3", 0.5), 20, None, &[]),
+    ("Texas_S-PDSO-G8_3x3mm_P0.65mm", ("MSOP", "3", 0.65), 8, None, &[]),
+    ("Texas_PW0020A_TSSOP-20_4.4x6.5mm_P0.65mm", ("TSSOP", "4.4", 0.65), 20, None, &[]),
+    ("HTSSOP-44_6.1x14mm_P0.635mm_TopEP4.14x7.01mm", ("TSSOP", "6.1", 0.635), 44, None, &[]),
+    (
+        "Texas_DAD0032A_HTSSOP-32_6.1x11mm_P0.65mm_TopEP3.71x3.81mm",
+        ("TSSOP", "6.1", 0.65),
+        32,
+        None,
+        &[],
+    ),
+    ("SOIC-14-16_3.9x9.9mm_P1.27mm", ("SOIC", "3.9", 1.27), 16, None, &[2, 13]),
+    ("SOIC-8-N7_3.9x4.9mm_P1.27mm", ("SOIC", "3.9", 1.27), 8, None, &[7]),
+    ("SOIC-16W-12_7.5x10.3mm_P1.27mm", ("SOIC", "7.5", 1.27), 16, None, &[4, 5, 12, 13]),
+    ("SO-20_12.8x7.5mm_P1.27mm", ("SOIC", "7.5", 1.27), 20, None, &[]),
+    (
+        "Linear_HTSSOP-31-38-1EP_4.4x9.7mm_P0.5mm_EP2.74x4.75mm",
+        ("TSSOP", "4.4", 0.5),
+        38,
+        Some([2.74, 4.75]),
+        &[23, 25, 27, 29, 31, 33, 35],
+    ),
 ];
 
 pub(crate) fn all() -> Vec<(String, String)> {
@@ -614,7 +975,128 @@ pub(crate) fn all() -> Vec<(String, String)> {
             }
         }
     }
+    for &(name, (kind, across, pitch), leads, metal, open) in &MASKED {
+        let (family, long) = family_of((kind, across, pitch), leads);
+        for (made, text) in family.files(kind, leads, long, Some(open)) {
+            // The one with vias has its own ending.
+            let ending = if made.ends_with("_ThermalVias") { "_ThermalVias" } else { "" };
+            let full = format!("{name}{ending}");
+            let text = widened(&text, leads + 1, metal, open);
+            let [is, below] =
+                [open, metal].map(|m| format!("metal of {} x {} mm below", m[0], m[1]));
+            let below = format!("{below}, free of lacquer on {} x {} mm", open[0], open[1]);
+            out.push((full.clone(), text.replacen(&made, &full, 1).replacen(&is, &below, 1)));
+        }
+    }
+    for &(name, key, leads, metal, missing) in &NAMED {
+        let (family, long) = family_of(key, leads);
+        for (made, text) in family.files(key.0, leads, long, metal) {
+            let ending = if made.ends_with("_ThermalVias") { "_ThermalVias" } else { "" };
+            let full = format!("{name}{ending}");
+            let mut text = without(&text, missing).replacen(&made, &full, 1);
+            if !missing.is_empty() {
+                let [all, there] =
+                    [leads, leads - missing.len() as u32].map(|n| format!(", {n} leads"));
+                text = text.replacen(&all, &format!("{there} in {leads} places"), 1);
+            }
+            out.push((full, text));
+        }
+    }
     out
+}
+
+/// Copper below the chip that reaches under the lacquer, and an opening in that.
+fn widened(text: &str, number: u32, metal: [f64; 2], open: [f64; 2]) -> String {
+    let start = format!("(pad \"{number}\" smd rect");
+    let mut parts = text.split(&start);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    let size = |m: [f64; 2]| format!("(size {} {})", crate::draw::mm(m[0]), crate::draw::mm(m[1]));
+    for pad in parts {
+        let both = "\"F.Cu\" \"F.Mask\"";
+        // The copper at the back stays as it is.
+        let at_front = pad.find(both).is_some_and(|at| !pad[..at].contains("(pad "));
+        if at_front {
+            out.push_str(&format!(
+                "(pad \"\" smd rect (at 0 0) {} (layers \"F.Mask\"))\n",
+                size(open)
+            ));
+            let pad = pad.replacen(&size(open), &size(metal), 1).replacen(both, "\"F.Cu\"", 1);
+            out.push_str(&start);
+            out.push_str(&pad);
+        } else {
+            out.push_str(&start);
+            out.push_str(pad);
+        }
+    }
+    out
+}
+
+/// Families that no other name leads to than those in the two lists above.
+const HIDDEN: [Family; 3] = [
+    Family {
+        names: &["TSSOP"],
+        more: "",
+        across: "6.1",
+        pitch: 0.635,
+        body: [6.0, 6.2],
+        span: [7.9, 8.3],
+        width: [0.17, 0.27],
+        foot: [0.45, 0.75],
+        lengths: &[(44, 14.0)],
+        off: 0.1,
+        standard: "Texas Instruments DDW",
+        metal: &[],
+    },
+    Family {
+        names: &["MSOP"],
+        more: "",
+        across: "3",
+        pitch: 0.65,
+        body: [2.9, 3.1],
+        span: [4.75, 5.05],
+        width: [0.22, 0.38],
+        foot: [0.4, 0.8],
+        lengths: &[(12, 4.039)],
+        off: 0.1,
+        standard: "Linear MS12",
+        metal: &[],
+    },
+    Family {
+        names: &["MSOP"],
+        more: "",
+        across: "3",
+        pitch: 0.5,
+        body: [2.9, 3.1],
+        span: [4.75, 5.05],
+        width: [0.17, 0.27],
+        foot: [0.4, 0.8],
+        lengths: &[(16, 4.039), (20, 5.1)],
+        off: 0.1,
+        standard: "Linear MS16",
+        metal: &[],
+    },
+];
+
+/// The family of that kind, width and pitch with so many leads, and how long the body then is.
+fn family_of((kind, across, pitch): Key, leads: u32) -> (&'static Family, f64) {
+    let all = FAMILIES.iter().chain(&HIDDEN).filter(|f| {
+        f.names.contains(&kind) && (f.across, f.pitch) == (across, pitch) && f.metal.is_empty()
+    });
+    all.flat_map(|f| f.lengths.iter().map(move |l| (f, l)))
+        .find_map(|(f, l)| (l.0 == leads).then_some((f, l.1)))
+        .unwrap_or_else(|| panic!("no {kind}-{leads} is {across} wide with a pitch of {pitch}"))
+}
+
+/// Without the pads of these leads, which the chip does not have.
+fn without(text: &str, leads: &[u32]) -> String {
+    let mut text = text.to_owned();
+    for lead in leads {
+        let start = text.find(&format!("(pad \"{lead}\"")).expect("each lead has a pad");
+        let end = start + crate::vias::length(&text[start..]);
+        let end = end + text[end..].len() - text[end..].trim_start().len();
+        text.replace_range(start..end, "");
+    }
+    text
 }
 
 impl Family {
@@ -627,7 +1109,7 @@ impl Family {
         metal: Option<[f64; 2]>,
     ) -> Vec<(String, String)> {
         // Names have one digit after the point and are rounded up, but for SO-14.
-        let told = if ["SO", "TSOP-II"].contains(&first) {
+        let told = if ["SO", "TSOP-II"].contains(&first) || long == 4.039 {
             long
         } else {
             (long * 10.0 - 1e-6).ceil() / 10.0
@@ -675,6 +1157,10 @@ impl Family {
         let body = format!("{family}-{leads}{}{size_of}", self.more);
         // There is no 3D file for these, so the program draws a body by their size.
         let lacks = self.pitch == 0.4 && leads <= 20
+            || self.pitch == 0.635 && leads == 44
+            || self.standard == "MO-194"
+            || (first, self.across, leads) == ("SSOP", "5.3", 8)
+            || (first, leads) == ("MSOP", 20)
             || (first, self.across) == ("SO", "5.3")
             || (first, self.across) == ("SOP", "7.5")
             || (first, leads) == ("SSOP", 4);
