@@ -3,7 +3,7 @@
 
 use super::super::model::Model;
 use super::{HZ, Parts, base, first::START, sleep::Sleep};
-use crate::meter::{Meter, Need};
+use crate::meter::{Meter, Need, Phase};
 
 struct Figures {
     /// The processor with the clocks of all parts off, and what each hertz adds while it works and waits.
@@ -210,10 +210,10 @@ impl Parts {
             Model::H2 => &H2,
         };
         match self.rest.sleep {
-            Sleep::Deep => return Need::flat(f.deep),
+            Sleep::Deep => return Need::flat(f.deep, Phase::Sleeps),
             // Bit 31 takes the power from all but the smallest part.
-            Sleep::Light if self.get(base::POWER + 0x68) >> 31 != 0 => return Need::flat(f.lighter),
-            Sleep::Light => return Need::flat(f.light),
+            Sleep::Light if self.get(base::POWER + 0x68) >> 31 != 0 => return Need::flat(f.lighter, Phase::Naps),
+            Sleep::Light => return Need::flat(f.light, Phase::Naps),
             Sleep::Awake | Sleep::Soon => {}
         }
         let hz = HZ as f64 / f64::from(self.step);
@@ -233,6 +233,11 @@ impl Parts {
             None => 0.0,
         };
         let rest = f.base + parts + radio;
-        Need { works: rest + f.works * hz, waits: rest + f.waits * hz }
+        let phase = match self.sends_now() {
+            Some(_) => Phase::Sends,
+            None if is_on => Phase::Hears,
+            None => Phase::Works,
+        };
+        Need { works: rest + f.works * hz, waits: rest + f.waits * hz, phase }
     }
 }

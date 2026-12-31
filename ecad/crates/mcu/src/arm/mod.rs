@@ -17,7 +17,7 @@ mod program;
 mod stm32;
 
 use crate::esp::Memory;
-use crate::meter::Meter;
+use crate::meter::{Meter, Spent};
 use crate::{Pin, Stop};
 use interrupts::Interrupts;
 use memory::{Guard, Tick};
@@ -995,6 +995,12 @@ impl Arm {
         self.weigh();
         let need = self.meter.need;
         (self.meter.charge(self.now(), self.waited), if self.core.sleeps { need.waits } else { need.works })
+    }
+
+    /// The same by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        self.weigh();
+        self.meter.spent(self.now(), self.waited)
     }
 
     // The world around it.

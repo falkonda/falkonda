@@ -5,6 +5,7 @@
 
 use super::brain::Brain;
 use super::ports::{Chip, Drive, Input, OFF, Output, Place, Scale, Sense};
+use super::tally::Tally;
 use super::web::{Far, Link, Web};
 use ecad_chips::{Act, Change, Drive as Does, Frames, Talk};
 use ecad_mcu::{Kept, Message, Tones};
@@ -842,11 +843,13 @@ pub(crate) type Traced = Vec<Vec<(f64, f64)>>;
 pub(crate) struct Host {
     pub circuit: Circuit,
     pub world: World,
+    /// Counts what everything takes, if somebody wants to know.
+    pub tally: Option<Box<Tally>>,
 }
 
 impl Host {
     pub fn new(circuit: Circuit, world: World) -> Host {
-        Host { circuit, world }
+        Host { circuit, world, tally: None }
     }
 
     /// Lets the circuit know what was switched.
@@ -858,6 +861,9 @@ impl Host {
                     self.circuit.set(element, if is_on { ohms } else { OFF });
                 }
             }
+        }
+        if let Some(tally) = &mut self.tally {
+            tally.meet(&self.circuit, &mut self.world.brains);
         }
         self.world.news = f64::INFINITY;
         let World { devices, brains, around, .. } = &mut self.world;
@@ -888,6 +894,35 @@ impl Host {
         self.world.settle();
     }
 
+    /// From now on it is counted what everything takes.
+    pub fn count(&mut self) {
+        self.tally = Some(Box::new(Tally::new(&self.circuit, &mut self.world.brains)));
+    }
+
+    /// Leaves out the time until the first processor wakes, but no more than `most` seconds, once all of them sleep
+    /// and nothing changes any more. Gives how many seconds that were.
+    pub fn leap(&mut self, most: f64) -> f64 {
+        /// So long before it wakes everything is worked out again.
+        const BEFORE: f64 = 5e-3;
+        if !self.tally.as_mut().is_some_and(|t| t.is_steady()) {
+            return 0.0;
+        }
+        let brains = self.world.brains.iter_mut().filter(|b| b.run.is_some());
+        let rests: Option<Vec<f64>> = brains.map(|b| b.rests(most)).collect();
+        let rests = rests.and_then(|r| r.into_iter().reduce(f64::min)).unwrap_or(0.0);
+        // A clock beside it may be what wakes it.
+        let is_forever = rests >= most;
+        if rests < 0.05 || is_forever && self.world.devices.iter().any(|d| d.due.is_finite()) {
+            return 0.0;
+        }
+        let seconds = rests - BEFORE;
+        self.world.brains.iter_mut().for_each(|b| b.leap(seconds));
+        if let Some(tally) = &mut self.tally {
+            tally.leap(&self.circuit, seconds);
+        }
+        if is_forever { f64::INFINITY } else { seconds }
+    }
+
     /// Goes on until a moment. `each` is called after each step of the circuit, `curves` with what
     /// probes saw between digital pins.
     pub fn run(
@@ -909,6 +944,9 @@ impl Host {
                 let world = &self.world;
                 let has_crossed = self.circuit.step(to, |a, b| kept.0.crosses(a, b))?;
                 each(&self.circuit);
+                if let Some(tally) = &mut self.tally {
+                    tally.follow(&self.circuit);
+                }
                 let volts = self.circuit.all_volts();
                 if to - self.circuit.time() <= near || !(has_crossed || world.has_moved(volts)) {
                     continue;

@@ -16,6 +16,7 @@ mod space;
 pub mod xtensa;
 
 use cores::{Codes, Cores};
+use crate::meter::Spent;
 use crate::{Firmware, Message, Pin, Stop, Tones};
 pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
@@ -325,6 +326,12 @@ impl Esp {
         let need = self.parts.hunger.meter.need;
         let amps = if self.cores.sleeps() { need.waits } else { need.works };
         (self.parts.hunger.meter.charge(self.now(), self.waited()), amps)
+    }
+
+    /// The same by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        self.weigh();
+        self.parts.hunger.meter.spent(self.now(), self.waited())
     }
 
     /// Whether nearly all of it is off until something wakes it.

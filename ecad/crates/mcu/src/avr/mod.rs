@@ -10,7 +10,7 @@ mod ops;
 mod serial;
 mod timer;
 
-use crate::meter::{Meter, Need};
+use crate::meter::{Meter, Need, Phase, Spent};
 use io::{Eeprom, Sampler, Watchdog};
 pub use model::{Model, Place};
 use ops::{Op, decode, is_long};
@@ -376,9 +376,9 @@ impl Avr {
             let is_guarded = !has(0x55, 0x40);
             // On standby the quartz swings on.
             let swings = if self.sleep_kind() >= 6 { 0.2e-3 } else { 0.0 };
-            return Need::flat(rest + swings + if is_guarded { GUARD } else { 0.0 });
+            return Need::flat(rest + swings + if is_guarded { GUARD } else { 0.0 }, Phase::Sleeps);
         }
-        Need { works: rest + GUARD + WORKS * hz, waits: rest + GUARD + WAITS * hz }
+        Need::awake(rest + GUARD + WORKS * hz, rest + GUARD + WAITS * hz)
     }
 
     fn weigh(&mut self) -> bool {
@@ -392,6 +392,12 @@ impl Avr {
         let need = self.meter.need;
         let charge = self.meter.charge(self.now as f64 / self.hz, self.waited as f64 / self.hz);
         (charge, if self.sleeps { need.waits } else { need.works })
+    }
+
+    /// The same by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        self.weigh();
+        self.meter.spent(self.now as f64 / self.hz, self.waited as f64 / self.hz)
     }
 
     fn interrupt(&mut self, reason: u8) {

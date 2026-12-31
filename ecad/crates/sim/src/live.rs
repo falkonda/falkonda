@@ -74,6 +74,15 @@ impl Live {
         self.circuit.elements.iter().position(|e| e.name == name)
     }
 
+    /// How many elements there are, and the name of each.
+    pub fn count(&self) -> usize {
+        self.circuit.elements.len()
+    }
+
+    pub fn name(&self, element: usize) -> &str {
+        &self.circuit.elements[element].name
+    }
+
     /// The nodes that an element is between.
     pub fn ends(&self, element: usize) -> &[usize] {
         &self.circuit.elements[element].nodes

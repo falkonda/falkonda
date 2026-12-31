@@ -1,6 +1,7 @@
 //! All processors of this crate in one form, with what a circuit has to know about them.
 
 use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
+use crate::meter::Spent;
 use crate::esp::{Pad, first_channel, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
@@ -530,6 +531,11 @@ impl Core {
     /// The charge that it has taken since its first start, in ampere seconds, and its current now.
     pub fn charge(&mut self) -> (f64, f64) {
         each!(self, a => a.charge())
+    }
+
+    /// Its seconds and its charge since its first start, by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        each!(self, a => a.spent())
     }
 
     /// Begins again, after it had no power or was held in reset.

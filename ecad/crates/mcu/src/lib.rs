@@ -19,4 +19,5 @@ pub use esp::xtensa::run_bare as run_bare_xtensa;
 pub use esp::{Esp, model::Model as EspModel, Frame, EspKept, EspKind};
 pub use pico::{Pico, PicoKept};
 pub use load::{Firmware, Trouble, open, read};
+pub use meter::{Phase, Spent};
 pub use worn::Worn;
