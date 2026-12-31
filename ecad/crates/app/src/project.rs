@@ -1,5 +1,6 @@
 //! The two halves of a project, its schematic and its board. One is shown, the other waits.
 
+use ecad_say::{say, code};
 use crate::app::{App, Command};
 use crate::camera::Pose;
 use crate::document::{Document, Goal, Target};
@@ -97,7 +98,7 @@ fn has_sheet(top: &Path, sheet: &Path) -> bool {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
-        let names = ["\"Sheetfile\" \"", "\"Sheet file\" \""].map(|key| text.split(key).skip(1));
+        let names = [code("\"Sheetfile\" \""), code("\"Sheet file\" \"")].map(|key| text.split(key).skip(1));
         let folder = file.parent().unwrap_or(Path::new(""));
         let all = names.into_iter().flatten().filter_map(|rest| rest.split('"').next());
         next.extend(all.map(|name| folder.join(name)));
@@ -144,7 +145,7 @@ impl App {
         let Some(loading) = &self.loading_other else { return };
         let result = match loading.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("reading it failed unexpectedly".to_owned()),
+            Err(TryRecvError::Disconnected) => Err(code("reading it failed unexpectedly").to_owned()),
             Ok(r) => r,
         };
         let Some(loading) = self.loading_other.take() else { return };
@@ -158,7 +159,7 @@ impl App {
             Err(e) => {
                 self.stays_lost();
                 let name = loading.path.file_name().unwrap_or_default().to_string_lossy();
-                self.tell(format!("Could not open {name}: {e}"), true);
+                self.tell(say!("Could not open {name}: {e}"), true);
             }
         }
     }
@@ -213,8 +214,8 @@ impl App {
         self.drop_tool();
         let (Some(doc), Some(other)) = (&mut self.doc, &mut self.other) else {
             let what = match self.doc.as_ref().is_some_and(Document::is_schematic) {
-                true => "There is no board next to this schematic",
-                false => "There is no schematic next to this board",
+                true => say!("There is no board next to this schematic"),
+                false => say!("There is no schematic next to this board"),
             };
             return self.tell(what.to_owned(), false);
         };
@@ -236,10 +237,11 @@ impl App {
             self.go_to_all(goals);
         }
         if let Some(first) = missing.first() {
-            let place = if is_schematic { "in the schematic" } else { "on the board" };
-            let text = match missing.len() {
-                1 => format!("{first} is not {place}"),
-                n => format!("{n} of these are not {place}"),
+            let text = match (missing.len(), is_schematic) {
+                (1, true) => say!("{first} is not in the schematic"),
+                (1, false) => say!("{first} is not on the board"),
+                (n, true) => say!("{n} of these are not in the schematic"),
+                (n, false) => say!("{n} of these are not on the board"),
             };
             self.tell(text, false);
         }

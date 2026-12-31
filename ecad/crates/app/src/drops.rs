@@ -212,14 +212,14 @@ impl App {
         }
         rest.cut_top(10.0);
         let [[pads, of_pads], [vias, of_vias]] = [page.counts.pads, page.counts.vias];
-        let mut tick = |name: &str, words: Said, now: &mut bool| {
+        let mut tick = |name: &Said, words: Said, now: &mut bool| {
             let row = rest.cut_top(26.0);
             *now ^= self.ui.check(name, row, words, *now);
         };
-        tick("teardrops at pads", say!("At pads: {pads} of {of_pads} have them switched on"), &mut page.kinds.pads);
-        tick("teardrops at vias", say!("At vias: {vias} of {of_vias} have them switched on"), &mut page.kinds.vias);
+        tick(&say!("teardrops at pads"), say!("At pads: {pads} of {of_pads} have them switched on"), &mut page.kinds.pads);
+        tick(&say!("teardrops at vias"), say!("At vias: {vias} of {of_vias} have them switched on"), &mut page.kinds.vias);
         if page.whole {
-            tick("teardrops at tracks", say!("Where a track goes on as a wider one"), &mut page.kinds.track_ends);
+            tick(&say!("teardrops at tracks"), say!("Where a track goes on as a wider one"), &mut page.kinds.track_ends);
         } else {
             rest.cut_top(26.0);
         }

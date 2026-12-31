@@ -1,6 +1,7 @@
 //! Designs of other programs: they become a project of their own, and a page says what did not
 //! come over as it was.
 
+use ecad_say::say;
 use crate::app::{App, Request};
 use crate::document::Document;
 use crate::input::Key;
@@ -37,7 +38,7 @@ impl App {
     pub(crate) fn arrive(&mut self, new: Imported) {
         let name = new.folder.file_name().unwrap_or_default().to_string_lossy();
         if new.report.notes.is_empty() {
-            let words = format!("Everything came over. The project is in the new folder {name}");
+            let words = say!("Everything came over. The project is in the new folder {name}");
             return self.tell(words, false);
         }
         self.arrival = Some(Arrival(new));
@@ -66,10 +67,10 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
-        let title = format!("Brought over from {}", new.source);
+        let title = say!("Brought over from {}", new.source);
         self.ui.text(rest.cut_top(22.0), Side::Left, &title, head);
         let name = new.folder.file_name().unwrap_or_default().to_string_lossy();
-        let words = format!("The project is in the new folder “{name}”, and these notes too");
+        let words = say!("The project is in the new folder “{name}”, and these notes too");
         let quiet = text(theme::BODY, theme::QUIET);
         self.ui.text(rest.cut_top(22.0), Side::Left, &words, quiet);
         rest.cut_top(14.0);
@@ -78,11 +79,11 @@ impl App {
 
         rest.cut_top(18.0);
         let mut row = rest.cut_top(34.0);
-        close |= self.ui.main_button("Go on", row.cut_right(90.0));
+        close |= self.ui.main_button(say!("Go on"), row.cut_right(90.0));
         row.cut_right(8.0);
         let place = row.cut_right(120.0);
         self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
-        if self.ui.button("Show the folder", place, "Show the folder", false) {
+        if self.ui.button("Show the folder", place, say!("Show the folder"), false) {
             self.requests.push(Request::Show(new.folder.clone()));
         }
         if !close {

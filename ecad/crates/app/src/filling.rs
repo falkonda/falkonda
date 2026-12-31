@@ -1,6 +1,7 @@
 //! Keeps the copper of areas right. After a change it flows around things anew, as a part of that
 //! change. Where that takes long it waits until it is asked for.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::ui::Area;
@@ -16,8 +17,8 @@ use std::time::{Duration, Instant};
 
 /// Copper that takes longer than this does not follow each change by itself.
 const PATIENCE: Duration = Duration::from_secs(2);
-const LABEL: &str = "Fill the copper areas";
-const JOIN: &str = "Join again";
+const LABEL: &str = word!("Fill the copper areas");
+const JOIN: &str = word!("Join again");
 /// How long the router may look for ways to join what an area does not reach any more.
 const JOINING: Duration = Duration::from_secs(1);
 
@@ -194,7 +195,7 @@ impl App {
     pub(crate) fn fill_copper(&mut self) {
         let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic()) else { return };
         if !has_areas(&doc.board) {
-            return self.tell("There is no copper area yet. Press P to draw one".to_owned(), false);
+            return self.tell(say!("There is no copper area yet. Press P to draw one"), false);
         }
         (doc.filling.due, doc.filling.only) = (Some(Wish::Person), None);
         self.look_at_copper();
@@ -205,7 +206,7 @@ impl App {
         let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic()) else { return };
         let some = doc.chosen_areas();
         if some.is_empty() {
-            return self.tell("Select a copper area first. Click its edge".to_owned(), false);
+            return self.tell(say!("Select a copper area first. Click its edge"), false);
         }
         (doc.filling.due, doc.filling.only) = (Some(Wish::Person), Some(some));
         self.look_at_copper();
@@ -213,7 +214,7 @@ impl App {
 
     /// The button at a selected area.
     pub(crate) fn offer_filling(&mut self, row: Area) {
-        if self.ui.side_button("fill only this", row, "Fill only what is selected") {
+        if self.ui.side_button("fill only this", row, say!("Fill only what is selected")) {
             self.run(Command::FillSome);
         }
     }
@@ -251,7 +252,7 @@ impl App {
                 Err(TryRecvError::Empty) => return,
                 Err(TryRecvError::Disconnected) => {
                     (filling.running, filling.due) = (None, None);
-                    return self.tell("The copper areas could not be filled".to_owned(), true);
+                    return self.tell(say!("The copper areas could not be filled"), true);
                 }
                 Ok((new, rejoined, took)) => {
                     let (wish, is_partial) = (running.wish, running.is_partial);
@@ -306,7 +307,7 @@ impl App {
         let asked = wish == Wish::Person;
         if !new.is_empty() {
             if !doc.fill(new, !asked) {
-                return self.tell("The copper areas could not be filled".to_owned(), true);
+                return self.tell(say!("The copper areas could not be filled"), true);
             }
             self.why_again();
             self.changed.all();
@@ -315,15 +316,14 @@ impl App {
         }
         if asked {
             let words = match new.zones.len() {
-                0 if new.changes_teardrops() => "The teardrops are right again".to_owned(),
-                0 => "The copper areas are filled already".to_owned(),
-                1 => "Filled 1 copper area".to_owned(),
-                n => format!("Filled {n} copper areas"),
+                0 if new.changes_teardrops() => say!("The teardrops are right again"),
+                0 => say!("The copper areas are filled already"),
+                n => say!("Filled {n} copper area|Filled {n} copper areas"),
             };
             let words = match new.made_room.len() {
                 0 => words,
-                1 => format!("{words}. One of them only had to make room"),
-                n => format!("{words}. {n} of them only had to make room"),
+                1 => say!("{words}. One of them only had to make room"),
+                n => say!("{words}. {n} of them only had to make room"),
             };
             self.tell(words, false);
         }
@@ -334,7 +334,7 @@ impl App {
         if !new.changes.is_empty() {
             let Some(doc) = &mut self.doc else { return };
             if !doc.add_tracks(&new.changes) {
-                return self.tell("New tracks could not be put on the board".to_owned(), true);
+                return self.tell(say!("New tracks could not be put on the board"), true);
             }
             self.changed.all();
             self.unsettle();
@@ -343,24 +343,24 @@ impl App {
             self.copper_is_old();
         }
         if let Some(words) = self.open_words(&new.left) {
-            self.tell(format!("{words}. Ctrl Z takes it back"), true);
+            self.tell(say!("{words}. Ctrl Z takes it back"), true);
         }
     }
 
     /// What is going on in the background and is worth waiting for.
-    pub(crate) fn work_note(&self) -> Option<String> {
+    pub(crate) fn work_note(&self) -> Option<Said> {
         if let Some(now) = self.whole_progress().filter(|_| !self.guide.shown || !self.panels) {
-            return Some(ecad_say::say!("{}, {}", now.title, now.time).into());
+            return Some(say!("{}, {}", now.title, now.time));
         }
         if self.is_making_boards() && !self.is_comparing() {
-            return Some("Making boards to compare…".to_owned());
+            return Some(say!("Making boards to compare…"));
         }
         if self.tidying.is_some() {
-            return Some("Tidying up the page…".to_owned());
+            return Some(say!("Tidying up the page…"));
         }
         let filling = &self.doc.as_ref()?.filling;
         let running = filling.running.as_ref()?;
         let asked = running.wish == Wish::Person || filling.due == Some(Wish::Person);
-        (asked && !self.has_hands_full()).then(|| "Filling the copper areas…".to_owned())
+        (asked && !self.has_hands_full()).then(|| say!("Filling the copper areas…"))
     }
 }

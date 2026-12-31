@@ -40,7 +40,7 @@ impl Person {
     fn holds_it_at(&mut self, x: f64, y: f64) -> (usize, String) {
         self.points(x, y);
         self.waits_for_clashes();
-        (self.app.clashes().count(), self.app.move_warning().unwrap_or_default())
+        (self.app.clashes().count(), self.app.move_warning().unwrap_or_default().into())
     }
 }
 

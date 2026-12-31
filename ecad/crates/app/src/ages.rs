@@ -32,7 +32,7 @@ const LONG: f64 = 15.0;
 /// What ran for less than this, in seconds, tells nothing about a day.
 const SEEN: f64 = 2.0;
 /// The field of a part that tells how often a day it is used.
-const USED: &str = "Used";
+const USED: &str = ecad_say::code("Used");
 
 /// What can be typed.
 #[derive(Clone, PartialEq, Debug)]
@@ -479,7 +479,7 @@ impl Page {
             let words = say!("The running board did it {} times in {:.0} seconds. That is {}.", counted.count, counted.seconds, Often::AnHour(an_hour).says());
             says(ui, at, y, &words, theme::TEXT);
             if ui.side_button("take counted", Area::new(at.x, *y, 110.0, theme::BUTTON), say!("Take that")) {
-                *pressed = Some(Pressed::Write(names.to_vec(), USED, format!("{an_hour} an hour")));
+                *pressed = Some(Pressed::Write(names.to_vec(), USED, ecad_say::plain!("{an_hour} an hour")));
             }
             *y += theme::BUTTON + GAP;
         } else if matches!(wears, Wears::Contacts | Wears::Memory) && now(USED).is_empty() {

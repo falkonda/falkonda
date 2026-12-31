@@ -1,5 +1,6 @@
 //! Round corners of tracks: for those that are laid from now on, and for those that are there already.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Request};
 use crate::document::{Document, Target};
 use crate::prefs::Prefs;
@@ -40,26 +41,22 @@ fn turn(board: &Board, tracks: Option<&[Place]>, curves: Option<Curves>) -> (Cha
     (router.changes(), done)
 }
 
-fn corners(n: usize) -> String {
-    if n == 1 { "1 corner".to_owned() } else { format!("{n} corners") }
+/// What to say about it.
+fn words(is_round: bool, some: bool, out: Curved) -> Said {
+        match (out.done, out.left, is_round) {
+        (0, 0, true) if some => say!("The selected tracks have no sharp corners"),
+        (0, 0, true) => say!("The tracks have no sharp corners"),
+        (0, 0, false) if some => say!("The selected tracks have no round corners"),
+        (0, 0, false) => say!("The tracks have no round corners"),
+        (0, n, true) => say!("There is no room to make {n} corner round|There is no room to make {n} corners round"),
+        (0, n, false) => say!("There is no room to make {n} corner sharp|There is no room to make {n} corners sharp"),
+        (n, left, true) => with_left(say!("Made {n} corner round|Made {n} corners round"), left),
+        (n, left, false) => with_left(say!("Made {n} corner sharp|Made {n} corners sharp"), left),
+    }
 }
 
-/// What to say about it.
-fn words(is_round: bool, some: bool, out: Curved) -> String {
-    let left = match out.left {
-        0 => String::new(),
-        1 => ". 1 has no room for that".to_owned(),
-        n => format!(". {n} have no room for that"),
-    };
-    let how = if is_round { "round" } else { "sharp" };
-    match (out.done, out.left) {
-        (0, 0) => {
-            let whose = if some { "The selected tracks have" } else { "The tracks have" };
-            format!("{whose} no {} corners", if is_round { "sharp" } else { "round" })
-        }
-        (0, n) => format!("There is no room to make {} {how}", corners(n)),
-        (n, _) => format!("Made {} {how}{left}", corners(n)),
-    }
+fn with_left(words: Said, left: usize) -> Said {
+    if left == 0 { words } else { words.then(say!("{left} has no room for that|{left} have no room for that"), ". ") }
 }
 
 impl Document {
@@ -90,10 +87,10 @@ impl App {
     pub(crate) fn turn_corners(&mut self, is_round: bool) {
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
         if self.turning.is_some() {
-            return self.tell("Still at work on the corners".to_owned(), false);
+            return self.tell(say!("Still at work on the corners"), false);
         }
         if doc.board.tracks.is_empty() {
-            return self.tell("There are no tracks yet".to_owned(), false);
+            return self.tell(say!("There are no tracks yet"), false);
         }
         let tracks = doc.chosen_tracks();
         let curves = is_round.then(|| self.habits.ways.curves.unwrap_or_default());
@@ -117,7 +114,7 @@ impl App {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
                 self.turning = None;
-                return self.tell("The work on the corners stopped unexpectedly".to_owned(), true);
+                return self.tell(say!("The work on the corners stopped unexpectedly"), true);
             }
             Ok(found) => found,
         };
@@ -125,11 +122,11 @@ impl App {
         self.turning = None;
         let Some(doc) = &self.doc else { return };
         if !std::ptr::eq(board.as_ptr(), Arc::as_ptr(&doc.board)) {
-            return self.tell("The board has changed meanwhile, so its corners stay as they are".to_owned(), true);
+            return self.tell(say!("The board has changed meanwhile, so its corners stay as they are"), true);
         }
         let some = !doc.chosen_tracks().is_empty();
         if !changes.is_empty() {
-            let label = if is_round { "Make corners round" } else { "Make corners sharp" };
+            let label = if is_round { word!("Make corners round") } else { word!("Make corners sharp") };
             self.change(label, |e| {
                 changes.apply(e)?;
                 Ok(None)
@@ -147,10 +144,10 @@ impl App {
     /// The buttons at selected tracks.
     pub(crate) fn offer_corners(&mut self, mut row: Area) {
         let left = row.cut_left(row.w / 2.0);
-        if self.ui.side_button("round corners", Area { w: left.w - 3.0, ..left }, "Round corners") {
+        if self.ui.side_button("round corners", Area { w: left.w - 3.0, ..left }, say!("Round corners")) {
             self.turn_corners(true);
         }
-        if self.ui.side_button("sharp corners", Area { x: row.x + 3.0, w: row.w - 3.0, ..row }, "Sharp corners") {
+        if self.ui.side_button("sharp corners", Area { x: row.x + 3.0, w: row.w - 3.0, ..row }, say!("Sharp corners")) {
             self.turn_corners(false);
         }
     }
@@ -159,7 +156,7 @@ impl App {
     pub(crate) fn choose_corners(&mut self, rest: &mut Area, width: Nm) -> bool {
         let now = self.habits.ways.curves;
         let mut new = now;
-        if let Some(i) = self.two(rest, "Corners", ["Sharp, 45°", "Round"], now.is_some()) {
+        if let Some(i) = self.two(rest, say!("Corners"), [say!("Sharp, 45°"), say!("Round")], now.is_some()) {
             new = (i == 1).then(Curves::default);
         }
         if let Some(curves) = now {
@@ -168,12 +165,12 @@ impl App {
             let more = row.cut_right(24.0);
             let shown = self.unit.length(f64::from(radius));
             let style = text(theme::BODY, theme::TEXT);
-            let used = self.ui.text(row, Side::Left, "Radius, at most", text(theme::BODY, theme::QUIET));
+            let used = self.ui.text(row, Side::Left, say!("Radius, at most"), text(theme::BODY, theme::QUIET));
             let value = row.cut_right(self.ui.width(&shown, style) + 8.0);
             let less = row.cut_right(24.0);
             self.ui.text(value, Side::Center, &shown, style);
             row.cut_left(used + 6.0);
-            if curves.radius.is_some() && row.w >= 40.0 && self.ui.button("radius auto", row.cut_left(40.0), "Auto", false) {
+            if curves.radius.is_some() && row.w >= 40.0 && self.ui.button("radius auto", row.cut_left(40.0), say!("Auto"), false) {
                 new = Some(Curves::default());
             }
             if self.ui.button("radius less", less, "−", false) {

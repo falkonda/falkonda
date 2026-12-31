@@ -1,5 +1,6 @@
 //! The layers of a board, drawn as a cut through it: copper in its colours, and what is between.
 
+use ecad_say::{say, word};
 use crate::app::{App, Command};
 use crate::document::LayerRow;
 use crate::icons::Icon;
@@ -49,7 +50,7 @@ impl App {
             let numbers = rest.cut_top(h);
             self.layer_numbers(numbers);
         }
-        self.ui.head(rest.cut_top(theme::HEAD_ROW), "Layers", "click to work on one");
+        self.ui.head(rest.cut_top(theme::HEAD_ROW), say!("Layers"), say!("click to work on one"));
         self.presets(rest.cut_top(TABS));
         let Some(doc) = &self.doc else { return };
         let rows = doc.layers.clone();
@@ -104,14 +105,14 @@ impl App {
         let mut row = area.inset(6.0, 2.0);
         let width = row.w / 4.0;
         let all = [
-            (Command::Front, "Front"),
-            (Command::Back, "Back"),
-            (Command::Copper, "Copper"),
-            (Command::Default, "Usual"),
+            (Command::Front, word!("Front")),
+            (Command::Back, word!("Back")),
+            (Command::Copper, word!("Copper")),
+            (Command::Default, word!("Usual")),
         ];
         for (command, label) in all {
             let place = row.cut_left(width);
-            if self.ui.button(label, place, label, false) {
+            if self.ui.button(label, place, ecad_say::Word(label), false) {
                 self.run(command);
             }
             if self.ui.hovers(place) {

@@ -1,5 +1,6 @@
 //! Changing what is selected: moving it with the pointer, turning, flipping and so on.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Changed, Command};
 use crate::aside::Aside;
 use crate::camera::Point;
@@ -125,14 +126,14 @@ pub(crate) struct Moving {
     is_led: bool,
     /// What the change is called, if that does not follow from how it moved.
     label: Option<&'static str>,
-    pub title: String,
+    pub title: Said,
 }
 
 impl Moving {
     fn new(doc: &Document, found: Editable, copy: bool, follow: bool) -> Moving {
         let title = match found.targets.as_slice() {
-            [one] => doc.brief(*one),
-            all => format!("{} things", all.len()),
+            [one] => Said::from(doc.brief(*one)),
+            all => say!("{} things", all.len()),
         };
         if let Some(pages) = &doc.pages {
             let page = pages.design.sheets[pages.sheet].page;
@@ -332,9 +333,9 @@ impl Moving {
 
     pub fn label(&self) -> &'static str {
         match (self.copy, self.by == pt(0, 0)) {
-            (true, _) => "Duplicate",
-            (false, true) => self.label.unwrap_or("Rotate or flip"),
-            (false, false) => "Move",
+            (true, _) => word!("Duplicate"),
+            (false, true) => self.label.unwrap_or(word!("Rotate or flip")),
+            (false, false) => word!("Move"),
         }
     }
 }
@@ -353,10 +354,10 @@ impl App {
             let found = doc.editable_on_page(&doc.selection, copy);
             let is_sheet = |t: &Target| matches!(*t, Target::Part(p) if matches!(pages.owner(p), Owner::Sheet(_)));
             let problem = match (found.nodes.is_empty(), doc.selection.is_empty()) {
-                (_, true) => "Select something first",
-                (true, _) => "A net has no place of its own. Select parts or wires instead",
+                (_, true) => say!("Select something first"),
+                (true, _) => say!("A net has no place of its own. Select parts or wires instead"),
                 _ if copy && found.targets.iter().any(is_sheet) => {
-                    "Sheets cannot be duplicated yet"
+                    say!("Sheets cannot be duplicated yet")
                 }
                 _ => return Some(found),
             };
@@ -366,11 +367,11 @@ impl App {
         let found = doc.editable(&doc.selection, false);
         let problem = match (found.locked, doc.selection.is_empty()) {
             (0, _) if !found.nodes.is_empty() => return Some(found),
-            (0, true) => "Select something first",
-            (0, false) => "A net has no place of its own. Select parts or tracks instead",
-            (1, _) if found.nodes.is_empty() => "This is locked. Press L to unlock it",
-            (_, _) if found.nodes.is_empty() => "These are locked. Press L to unlock them",
-            _ => "Locked things stay as they are",
+            (0, true) => say!("Select something first"),
+            (0, false) => say!("A net has no place of its own. Select parts or tracks instead"),
+            (1, _) if found.nodes.is_empty() => say!("This is locked. Press L to unlock it"),
+            (_, _) if found.nodes.is_empty() => say!("These are locked. Press L to unlock them"),
+            _ => say!("Locked things stay as they are"),
         };
         self.tell(problem.to_owned(), false);
         (!found.nodes.is_empty()).then_some(found)
@@ -449,7 +450,7 @@ impl App {
         self.changed.all();
         if let Err(e) = tried {
             self.cancel_move();
-            self.tell(format!("This cannot be moved: {e}"), true);
+            self.tell(say!("This cannot be moved: {e}"), true);
         }
     }
 
@@ -502,9 +503,13 @@ impl App {
             self.changed.all();
             self.try_out();
         }
-        let what = if self.on_schematic() { "Wires" } else { "Tracks" };
-        let now = if self.take_tracks { "follow what moves" } else { "stay where they are" };
-        self.tell(format!("{what} {now}"), false);
+        let words = match (self.on_schematic(), self.take_tracks) {
+            (true, true) => say!("Wires follow what moves"),
+            (true, false) => say!("Wires stay where they are"),
+            (false, true) => say!("Tracks follow what moves"),
+            (false, false) => say!("Tracks stay where they are"),
+        };
+        self.tell(words, false);
     }
 
     /// Lets what moves follow the pointer.
@@ -650,7 +655,7 @@ impl App {
         }
         let Some(doc) = &mut self.doc else { return };
         if let Err(e) = doc.change(label, f) {
-            self.tell(format!("{label} did not work: {e}"), true);
+            self.tell(say!("{} did not work: {e}", ecad_say::Word(label)), true);
         }
         self.after_change();
     }
@@ -675,7 +680,7 @@ impl App {
         }
         let Some(doc) = &mut self.doc else { return };
         if let Err(e) = doc.change_design(label, f) {
-            self.tell(format!("{label} did not work: {e}"), true);
+            self.tell(say!("{} did not work: {e}", ecad_say::Word(label)), true);
         }
         self.behind = true;
         self.after_change();
@@ -728,9 +733,9 @@ impl App {
             }
         };
         let label = match step {
-            Step::Flip | Step::Over if doc.is_schematic() => "Mirror",
-            Step::Flip | Step::Over => "Flip",
-            Step::Turn(_) => "Rotate",
+            Step::Flip | Step::Over if doc.is_schematic() => word!("Mirror"),
+            Step::Flip | Step::Over => word!("Flip"),
+            Step::Turn(_) => word!("Rotate"),
         };
         let mut moving = Moving::new(doc, found, false, self.take_tracks);
         moving.anchor = about;
@@ -753,9 +758,9 @@ impl App {
         let is_symbol = |n: &NodeId| pages.page().symbols.iter().any(|s| s.node == *n);
         let nodes: Vec<NodeId> = found.into_iter().filter(is_symbol).collect();
         if nodes.is_empty() {
-            return self.tell("Select a part first".to_owned(), false);
+            return self.tell(say!("Select a part first"), false);
         }
-        self.change_design("Place names and values", |all, page| {
+        self.change_design(word!("Place names and values"), |all, page| {
             ecad_scene::place_fields(all, page, &nodes, true)?;
             Ok(None)
         });
@@ -767,22 +772,22 @@ impl App {
         let wires = nodes.len();
         nodes.extend(doc.editable_on_page(&doc.selection, false).nodes);
         if nodes.is_empty() {
-            return self.tell("This net has no wires on this sheet".to_owned(), false);
+            return self.tell(say!("This net has no wires on this sheet"), false);
         }
-        self.change_page("Delete", |e| {
+        self.change_page(word!("Delete"), |e| {
             e.delete(&nodes)?;
             e.tidy()?;
             Ok(None)
         });
         if wires > 0 {
-            self.tell("Deleted the wires of the net. Ctrl Z brings them back".to_owned(), false);
+            self.tell(say!("Deleted the wires of the net. Ctrl Z brings them back"), false);
         }
     }
 
     pub(crate) fn delete(&mut self) {
         let Some(doc) = &self.doc else { return };
         if doc.selection.is_empty() {
-            return self.tell("Select something first".to_owned(), false);
+            return self.tell(say!("Select something first"), false);
         }
         if doc.is_schematic() {
             return self.delete_on_page();
@@ -793,18 +798,17 @@ impl App {
         nodes.extend(found.nodes);
         if nodes.is_empty() {
             let why = if found.locked > 0 {
-                "This is locked. Press L to unlock it"
+                say!("This is locked. Press L to unlock it")
             } else {
-                "This net has no tracks to delete"
+                say!("This net has no tracks to delete")
             };
             return self.tell(why.to_owned(), false);
         }
-        self.change("Delete", |e| e.delete(&nodes).map(|()| None));
+        self.change(word!("Delete"), |e| e.delete(&nodes).map(|()| None));
         if routes > 0 {
-            let s = if routes == 1 { "track or via" } else { "tracks and vias" };
-            self.tell(format!("Deleted {routes} {s}. Ctrl Z brings them back"), false);
+            self.tell(say!("Deleted {routes} track or via. Ctrl Z brings them back|Deleted {routes} tracks and vias. Ctrl Z brings them back"), false);
         } else if found.locked > 0 {
-            self.tell("Locked things stay as they are".to_owned(), false);
+            self.tell(say!("Locked things stay as they are"), false);
         }
     }
 
@@ -812,24 +816,24 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let found = doc.editable(&doc.selection, true);
         if found.nodes.is_empty() {
-            return self.tell("Select parts or tracks first".to_owned(), false);
+            return self.tell(say!("Select parts or tracks first"), false);
         }
         let lock = !found.targets.iter().all(|t| doc.is_locked(*t));
-        let label = if lock { "Lock" } else { "Unlock" };
+        let label = if lock { word!("Lock") } else { word!("Unlock") };
         self.change(label, |e| {
             for &n in &found.nodes {
                 e.set_locked(n, lock)?;
             }
             Ok(None)
         });
-        self.tell(if lock { "Locked" } else { "Unlocked" }.to_owned(), false);
+        self.tell(if lock { say!("Locked") } else { say!("Unlocked") }.to_owned(), false);
     }
 
     pub(crate) fn undo_or_redo(&mut self, back: bool) {
         let Some(doc) = &mut self.doc else { return };
         let before = doc.pages.as_ref().map(|p| p.path().to_owned());
         let unsure = doc.filling.is_old() || doc.filling.is_busy();
-        let (done, word) = if back { (doc.undo(), "Undone") } else { (doc.redo(), "Done again") };
+        let (done, word) = if back { (doc.undo(), say!("Undone")) } else { (doc.redo(), say!("Done again")) };
         match done {
             Some(label) => {
                 // The change may have been on another sheet.
@@ -841,10 +845,10 @@ impl App {
                 self.places_go_along(&label, back);
                 self.after_change();
                 self.copper_is_back(unsure);
-                self.tell(format!("{word}: {label}"), false);
+                self.tell(say!("{word}: {}", Said::known(label)), false);
             }
             None => {
-                let none = if back { "Nothing to undo" } else { "Nothing to redo" };
+                let none = if back { say!("Nothing to undo") } else { say!("Nothing to redo") };
                 self.tell(none.to_owned(), false);
             }
         }
@@ -879,31 +883,32 @@ impl App {
     }
 
     /// What the change that is tried out would do to the nets, or what is in its way on a board.
-    pub fn move_warning(&self) -> Option<String> {
-        self.trial().map_or_else(|| self.clash_warning(), |t| t.rewired.words(false).map(String::from))
+    pub fn move_warning(&self) -> Option<Said> {
+        self.trial().map_or_else(|| self.clash_warning(), |t| t.rewired.words(false))
     }
 
     /// What is said about the move in the status line.
-    pub(crate) fn moving_note(&self) -> Option<String> {
+    pub(crate) fn moving_note(&self) -> Option<Said> {
         let m = self.moving.as_ref()?;
         if m.lands {
-            return Some(format!("{}   Finding room for the tracks… Esc takes them as they are", m.title));
+            return Some(say!("{}   Finding room for the tracks… Esc takes them as they are", m.title));
         }
         let [x, y] = [m.by.x, m.by.y].map(|v| self.unit.place(v as f64));
-        let what = if m.copy { "Copy of " } else { "" };
-        let on_page = self.on_schematic();
+                let on_page = self.on_schematic();
         let tracks = match (self.take_tracks, m.followers.is_empty()) {
-            _ if on_page && m.copy => "",
-            (true, _) if on_page => "T leaves wires, ",
-            (false, _) if on_page => "T takes wires along, ",
-            (true, false) => "T leaves tracks, ",
-            (false, _) if !m.copy => "T takes tracks along, ",
-            _ => "",
+            _ if on_page && m.copy => Said::default(),
+            (true, _) if on_page => say!("T leaves wires"),
+            (false, _) if on_page => say!("T takes wires along"),
+            (true, false) => say!("T leaves tracks"),
+            (false, _) if !m.copy => say!("T takes tracks along"),
+            _ => Said::default(),
         };
-        let flips = if on_page { "mirrors" } else { "flips" };
         let [turn, flip] = [Command::Turn, Command::Swap].map(|c| self.keys_for(c));
-        let keys = format!("{turn} turns, {flip} {flips}, {tracks}Esc cancels");
-        Some(format!("{what}{}   Δ {x}, {y}   {keys}", m.title))
+        let turns = say!("{turn} turns");
+        let flips = if on_page { say!("{flip} mirrors") } else { say!("{flip} flips") };
+        let keys = Said::join([turns, flips, tracks, say!("Esc cancels")], ", ");
+        let what = if m.copy { say!("Copy of {}", m.title) } else { m.title.clone() };
+        Some(what.then(say!("Δ {x}, {y}"), "   ").then(keys, "   "))
     }
 }
 

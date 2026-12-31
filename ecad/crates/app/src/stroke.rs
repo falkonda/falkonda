@@ -1,6 +1,7 @@
 //! The tool that lays tracks along a line drawn by hand. The line says what to connect and where to
 //! go along. Everything else is found by the router, beside the window.
 
+use ecad_say::{Say, say};
 use crate::app::{App, DOUBLE_CLICK, STEADY};
 use crate::beside::{self, News};
 use crate::camera::Point;
@@ -821,7 +822,7 @@ impl App {
 
         if let Some(is_all) = scope {
             let labels = ["Only from this pad", "All between them"];
-            if let Some(i) = self.two(&mut rest, "What it connects", labels, is_all) {
+            if let Some(i) = self.two(&mut rest, say!("What it connects"), labels, is_all) {
                 if let Some(last) = self.drawn_mut().and_then(|d| d.last.as_mut()) {
                     last.line.is_for_all = i == 1;
                 }
@@ -831,7 +832,7 @@ impl App {
         let mode = self.habits.ways.mode;
         let modes = [(Mode::Shove, "Push"), (Mode::WalkAround, "Go around")];
         let is_around = mode == Mode::WalkAround;
-        if let Some(i) = self.two(&mut rest, "What is in the way", modes.map(|m| m.1), is_around) {
+        if let Some(i) = self.two(&mut rest, say!("What is in the way"), modes.map(|m| m.1), is_around) {
             self.habits.ways.mode = modes[i].0;
             self.lay_again();
         }
@@ -840,7 +841,7 @@ impl App {
         }
         let labels = ["Take other layers", "Leave it open"];
         let stays = !self.habits.along.may_change_layer;
-        if let Some(i) = self.two(&mut rest, "A track without a way on this layer", labels, stays) {
+        if let Some(i) = self.two(&mut rest, say!("A track without a way on this layer"), labels, stays) {
             self.habits.along.may_change_layer = i == 0;
             self.lay_again();
         }
@@ -848,7 +849,7 @@ impl App {
 
     /// Two buttons side by side below a caption. Gives the one that was pressed, if it is not
     /// chosen already.
-    pub(crate) fn two(&mut self, rest: &mut Area, words: &str, labels: [&str; 2], second: bool) -> Option<usize> {
+    pub(crate) fn two(&mut self, rest: &mut Area, words: impl Say, labels: [impl Say; 2], second: bool) -> Option<usize> {
         let row = rest.cut_top(26.0).inset(theme::PADDING, 0.0);
         let row = Area { y: row.y + 3.0, ..row };
         self.ui.text(row, Side::Left, words, text(theme::SMALL, theme::QUIET));
@@ -858,7 +859,7 @@ impl App {
         for (i, label) in labels.into_iter().enumerate() {
             let place = row.cut_left(w).inset(2.0, 0.0);
             let on = second == (i == 1);
-            if self.ui.button(label, place, label, on) && !on {
+            if self.ui.button(label.english(), place, &label, on) && !on {
                 out = Some(i);
             }
         }

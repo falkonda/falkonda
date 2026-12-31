@@ -1,5 +1,6 @@
 //! The panel in which lessons are read, with their drawings.
 
+use ecad_say::{Say, say};
 use crate::app::App;
 use crate::icons::Icon;
 use crate::search::Names;
@@ -33,7 +34,7 @@ impl App {
         } else {
             head.cut_left(PAD - 10.0);
         }
-        self.ui.text(head, Side::Left, "Lesson", text(theme::SMALL, theme::QUIET).medium());
+        self.ui.text(head, Side::Left, say!("Lesson"), text(theme::SMALL, theme::QUIET).medium());
         rest.h -= 8.0;
 
         let time = self.now;
@@ -50,7 +51,7 @@ impl App {
             }
             if !shown.see.is_empty() {
                 let quiet = text(theme::SMALL, theme::QUIET);
-                ui.text(body.cut_top(24.0), Side::Left, "Read on", quiet);
+                ui.text(body.cut_top(24.0), Side::Left, say!("Read on"), quiet);
             }
             for other in shown.see.iter().filter_map(|s| lesson(s)) {
                 let row = body.cut_top(32.0);
@@ -83,8 +84,8 @@ fn draw_block(ui: &mut Ui, at: Area, block: &Block, seen: Area, time: f64, names
     let body = text(theme::BODY, theme::QUIET.mix(theme::TEXT, 0.45));
     match block {
         Block::Text(t) => ui.paragraph(at, &names.with_keys(t), STEP, body),
-        Block::Rule(t) => boxed(ui, at, "Rule of thumb", &names.with_keys(t), theme::WARNING),
-        Block::Try(t) => boxed(ui, at, "Try it", &names.with_keys(t), theme::TEXT),
+        Block::Rule(t) => boxed(ui, at, say!("Rule of thumb"), &names.with_keys(t), theme::WARNING),
+        Block::Try(t) => boxed(ui, at, say!("Try it"), &names.with_keys(t), theme::TEXT),
         Block::Figure(f) => {
             let area = Area { h: f.size[1] + 16.0, ..at };
             if area.bottom() > seen.y && area.y < seen.bottom() {
@@ -97,7 +98,7 @@ fn draw_block(ui: &mut Ui, at: Area, block: &Block, seen: Area, time: f64, names
     }
 }
 
-fn boxed(ui: &mut Ui, at: Area, name: &str, words: &str, color: Color) -> f32 {
+fn boxed(ui: &mut Ui, at: Area, name: impl Say, words: &str, color: Color) -> f32 {
     let style = text(theme::BODY, theme::TEXT);
     let inner = at.w - 28.0;
     let h = ui.wrapped(words, inner, 40, style).len() as f32 * STEP + 38.0;

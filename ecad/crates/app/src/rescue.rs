@@ -5,6 +5,7 @@
 //! was never saved, and the next start offers to bring it back. The files of the project are never
 //! touched.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::change::{Stamp, Versions};
 use crate::document::Document;
@@ -114,15 +115,14 @@ impl Lost {
     }
 
     /// How long ago it was, in words.
-    pub fn age(&self) -> String {
+    pub fn age(&self) -> Said {
         let minutes = self.when.elapsed().unwrap_or_default().as_secs() / 60;
-        let (n, unit) = match minutes {
-            0 => return "less than a minute ago".to_owned(),
-            m if m < 60 => (m, "minute"),
-            m if m < 48 * 60 => (m / 60, "hour"),
-            m => (m / 60 / 24, "day"),
-        };
-        format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
+        match minutes {
+            0 => say!("less than a minute ago"),
+            m if m < 60 => say!("{m} minute ago|{m} minutes ago"),
+            m if m < 48 * 60 => say!("{} hour ago|{} hours ago", m / 60),
+            m => say!("{} day ago|{} days ago", m / 60 / 24),
+        }
     }
 }
 
@@ -130,10 +130,10 @@ impl Lost {
 fn describe(path: &Path, files: &[(Option<Stamp>, PathBuf, String)]) -> Option<String> {
     let line = |p: &Path| p.to_str().filter(|s| !s.contains('\n')).map(str::to_owned);
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    let mut out = format!("time {}\ndoc {}\n", now.as_secs(), line(path)?);
+    let mut out = ecad_say::plain!("time {}\ndoc {}\n", now.as_secs(), line(path)?);
     for (stamp, original, copy) in files {
         let stamp = stamp.map_or("-".to_owned(), |s| s.write());
-        out += &format!("file {copy} {stamp} {}\n", line(original)?);
+        out += &ecad_say::plain!("file {copy} {stamp} {}\n", line(original)?);
     }
     out += "end\n";
     Some(out)
@@ -196,7 +196,7 @@ fn keep(
     let files: Vec<_> =
         files.into_iter().map(|(s, original, copy, _)| (s, original, copy)).collect();
     let about = describe(path, &files)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "this path cannot be kept"))?;
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, ecad_say::code("this path cannot be kept")))?;
     ecad_save::write(folder.join("about"), about)?;
     for old in fs::read_dir(folder)?.flatten() {
         let name = old.file_name();
@@ -375,7 +375,7 @@ impl App {
             && let Some(e) = rescue.trouble()
         {
             rescue.has_warned = true;
-            let words = format!("Unsaved work cannot be kept safe: {e}. Save often");
+            let words = say!("Unsaved work cannot be kept safe: {e}. Save often");
             return self.tell(words, true);
         }
         let has_lost = !rescue.lost.is_empty();
@@ -446,7 +446,7 @@ impl Document {
     pub(crate) fn recover(lost: &LostDoc) -> Result<Document, String> {
         let read = |copy: &Path| fs::read_to_string(copy).map_err(|e| e.to_string());
         if lost.path.extension().is_none_or(|e| e != "kicad_sch") {
-            let (stamp, _, copy) = lost.files.first().ok_or("nothing was kept")?;
+            let (stamp, _, copy) = lost.files.first().ok_or(say!("nothing was kept"))?;
             let mut board = Board::open_as(&lost.path, read(copy)?).map_err(|e| e.to_string())?;
             for (_, original, copy) in &lost.files[1..] {
                 let text = Some(read(copy)?.into());

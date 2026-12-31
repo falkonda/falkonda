@@ -2,6 +2,7 @@
 //! folder. And what has to come first: footprints of packs that are not on this computer yet.
 //! Both may need the network, so they are done in the background.
 
+use ecad_say::say;
 use crate::parts::{FAULT, answered};
 use crate::app::App;
 use crate::question::Next;
@@ -85,8 +86,8 @@ impl App {
             return false;
         }
         let words = match away.len() {
-            1 => "Loading a footprint from its pack".to_owned(),
-            n => format!("Loading {n} footprints from their packs"),
+            1 => say!("Loading a footprint from its pack"),
+            n => say!("Loading {n} footprints from their packs"),
         };
         self.tell(words, false);
         let (send, answer) = channel();
@@ -124,11 +125,11 @@ impl App {
         }
         match kept {
             Err(why) => {
-                self.tell(format!("Saved, but its parts are not in the project: {why}"), true)
+                self.tell(say!("Saved, but its parts are not in the project: {why}"), true)
             }
             Ok(kept) => match (kept.notes.first(), kept.new.is_empty()) {
-                (Some(why), _) => self.tell(format!("Saved, but not all is there: {why}"), true),
-                (None, false) => self.tell("Saved, with its parts in the project", false),
+                (Some(why), _) => self.tell(say!("Saved, but not all is there: {why}"), true),
+                (None, false) => self.tell(say!("Saved, with its parts in the project"), false),
                 (None, true) => {}
             },
         }

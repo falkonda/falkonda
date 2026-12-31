@@ -1,5 +1,6 @@
 //! Lines up what is selected and spreads it evenly. Tracks and wires go along.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -147,24 +148,23 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let (nodes, things): (Vec<NodeId>, Vec<Thing>) = doc.in_line().into_iter().unzip();
         if things.len() < way.least() {
-            let least = if way.is_spread() { "three" } else { "two" };
-            return self.tell(format!("Select at least {least} parts or texts for this"), false);
+            let words = if way.is_spread() { say!("Select at least three parts or texts for this") } else { say!("Select at least two parts or texts for this") };
+            return self.tell(words, false);
         }
         let grid = if doc.is_schematic() { PAGE_GRID as Nm } else { FINE };
         let by = match offsets(&things, way, grid) {
             Ok(by) => by,
             Err(why) => {
-                let why = why.to_string();
-                let words = why[..1].to_uppercase() + &why[1..];
-                return self.tell(format!("{words}. Unlock them, or select others"), true);
+                let words = Said::from(why.to_string()).large();
+                return self.tell(say!("{words}. Unlock them, or select others"), true);
             }
         };
         let moves: Vec<Move> = order(&things, &by).into_iter().map(|i| Move { node: nodes[i], by: by[i] }).collect();
         if moves.is_empty() {
-            let words = if way.is_spread() { "The gaps are the same already" } else { "They are in line already" };
+            let words = if way.is_spread() { say!("The gaps are the same already") } else { say!("They are in line already") };
             return self.tell(words.to_owned(), false);
         }
-        let label = if way.is_spread() { "Spread evenly" } else { "Line up" };
+        let label = if way.is_spread() { word!("Spread evenly") } else { word!("Line up") };
         if doc.is_schematic() {
             let what = Several { moves, follow: self.take_tracks };
             return self.commit(label, &what, |_| None);
@@ -196,8 +196,8 @@ impl App {
         let Some(doc) = self.doc.as_mut().filter(is_same) else { return };
         let done = match done {
             Ok(Ok(done)) => done,
-            Ok(Err(e)) => return self.tell(format!("{} did not work: {e}", lining.label), true),
-            Err(_) => return self.tell("The router stopped, so nothing was moved".to_owned(), true),
+            Ok(Err(e)) => return self.tell(say!("{} did not work: {e}", ecad_say::Word(lining.label)), true),
+            Err(_) => return self.tell(say!("The router stopped, so nothing was moved"), true),
         };
         let old: Arc<Board> = doc.board.clone();
         let before = doc.board_to_join();
@@ -209,10 +209,10 @@ impl App {
         let words = match (bumps.as_slice(), self.open_words(&done.open)) {
             ([], None) => return,
             ([], Some(words)) => words,
-            ([(a, b)], _) => format!("{a} lies on {b} now"),
-            ([(a, b), more @ ..], _) => format!("{a} lies on {b} now, and {} more on others", more.len()),
+            ([(a, b)], _) => say!("{a} lies on {b} now"),
+            ([(a, b), more @ ..], _) => say!("{a} lies on {b} now, and {} more on others", more.len()),
         };
-        self.tell(format!("{words}. Ctrl Z takes it back"), true);
+        self.tell(say!("{words}. Ctrl Z takes it back"), true);
     }
 
     /// Whether parts are on their way to one line.
