@@ -31,7 +31,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let mut rom = vec![0u8; size];
     let parts: Vec<_> = (0..count).map(part).filter(|p| p.1 == 1 && p.4 > 0).collect();
+    // An ESP32-C3 shows the end of it to its data at a place of its own.
+    let whole = |at: u32| if at >> 17 == 0x3FF0_0000 >> 17 { at - 0x3FF0_0000 + 0x4004_0000 } else { at };
     let put = |rom: &mut Vec<u8>, at: u32, bytes: &[u8]| {
+        let at = whole(at);
         if let Some(at) = at.checked_sub(from).map(|a| a as usize).filter(|a| a + bytes.len() <= size)
         {
             rom[at..at + bytes.len()].copy_from_slice(bytes);
@@ -55,8 +58,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let begins = symbol("_data_table_start").or_else(|| symbol("_data_seg_org"));
     let ends = symbol("_bss_start").or_else(|| symbol("_bss_table_start"));
-    if let (Some(begins), Some(ends)) = (begins, ends) {
-        for row in (begins..ends).step_by(12) {
+    // That of an ESP32-C3 has rows of four words.
+    let other = symbol("_rom_store_table").zip(symbol("_data_end")).map(|(a, b)| (a, b, 16));
+    if let Some((begins, ends, step)) = begins.zip(ends).map(|(a, b)| (a, b, 12)).or(other) {
+        for row in (begins..ends).step_by(step) {
             let word = |k: u32| {
                 let at = (row + k - from) as usize;
                 u32::from_le_bytes([rom[at], rom[at + 1], rom[at + 2], rom[at + 3]])

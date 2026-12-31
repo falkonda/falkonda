@@ -65,6 +65,36 @@ nRF52840 and ATmega328.
 
 As a command: `ecad pins my-board.kicad_pcb` shows it, and `--write` does it.
 
+## Swap gates and pins that do the same
+
+A chip with four gates doesn't care which gate does which job, and a bus driver doesn't care which line carries which bit. The
+tracks do: swapped the right way, they are short and cross less.
+
+1. Place the parts first.
+2. Open **Place** and take **Swap gates and pins that do the same**.
+3. Look at the lines. **Now** and **Swapped** switch between them. On the right is what changes, part by part.
+4. Take the tick away from a part that has to stay as it is.
+5. Click the button at the bottom right. It says how many swaps it makes. The schematic and the board change together. Then lay the tracks (`Shift W`).
+
+**Only two of them:** select their two pads on the board first (hold `Shift` for the second one), then open the same page.
+**A chip that Falkonda doesn't know:** select all pads that do the same, open the page, and tick that they do.
+
+It swaps gates and amplifiers, the inputs of a gate, lines of a bus driver or level shifter, resistors in one case, and
+pins and pairs of an FPGA within a bank (Xilinx 7 series and newer, iCE40, ECP5). Pins of plugs stay, and so do clocks, memory and
+everything that Falkonda isn't sure about. Nets that have tracks stay too, unless you tick **Also nets with tracks, which are then laid again**.
+
+For an FPGA, a file with the new pins is written into the folder `program-pins` next to the board: `.xdc`, `.pcf` or `.lpf`.
+
+```text
+$ ecad swap my-board.kicad_pcb
+U1: 4 gates, 4 times 2 inputs of a gate can change places
+  U1A and U1B change places: A1, B1, Q1, A2, B2, Q2
+  U1C and U1D change places: A3, B3, Q3, A4, B4, Q4
+2 swaps: 116 mm with 4 crossings instead of 133 mm with 22 crossings in straight lines
+```
+
+That shows it, and `--write` does it. `ecad swap my-board.kicad_pcb U1A U1C` swaps just these two.
+
 ## Use a finished layout again
 
 Many boards have the same circuit several times: four channels, six drivers, two regulators. Finish one of them, and

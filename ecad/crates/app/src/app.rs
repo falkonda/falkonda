@@ -37,6 +37,7 @@ use crate::mini::Minis;
 use crate::moving::{Moving, Step};
 use crate::neat::Tidying;
 use crate::noise::Signals;
+use crate::returns::Returns;
 use crate::number::Numbering;
 use crate::origin::{Heard, Stroke};
 use crate::pages::is_fill;
@@ -110,7 +111,7 @@ fn watched(choice: Choice, wake: &Wake) -> Compute {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Request {
     ChooseFile,
-    /// Wants another board for a product, as `Event::File`. Starts in this folder.
+    /// Wants another board for a product or a panel, as `Event::File`. Starts in this folder.
     ChooseBoard(Option<PathBuf>),
     /// Wants a name and a place for a new project, as `Event::Create`.
     NameProject,
@@ -305,6 +306,7 @@ commands! {
     Broken "Break each part once: what dies, how hot it gets, and whether your test finds it" "Alt F12",
     Analyzer "Measure antennas and lines, as a network analyzer does" "F12",
     Signals "Check fast signals and radio noise" "Shift F7",
+    Returns "Show where the current of a signal flows" "Shift F12",
     Usual "Choose the usual footprints for all parts" "Shift U",
     Tidy "Tidy up the page" "Shift T",
     Around "Draw what a chip needs, or join two" "Shift A",
@@ -326,6 +328,10 @@ commands! {
     Drawings "Drawings for the board house, assembly and the case" "",
     Product "Several boards in one product" "",
     Pins "Choose better pins for the processor" "",
+    SwapGates "Swap gates and pins that do the same" "",
+    Probes "Places for test probes" "",
+    Balance "Copper spread evenly" "",
+    Backdrill "Holes drilled back for fast signals" "",
     NextLoose "Go to the next open connection" "J",
     Loose "Hide or show open connections" "K",
     Panels "Hide or show panels" "H",
@@ -362,7 +368,7 @@ impl Command {
 
     pub(crate) fn is_for_board(self) -> bool {
         use Command::*;
-        matches!(self, Lock | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
+        matches!(self, Lock | Returns | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
             || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
             || matches!(self, Simulate | Live | FirstOn | Broken | Analyzer | Wanted | Rules | Flex | Signals)
@@ -398,10 +404,10 @@ impl Command {
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
-                || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack)
+                || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | Simulate)
-                || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -418,7 +424,7 @@ impl Command {
     pub(crate) fn only_looks(self) -> bool {
         use Command::*;
         let views = matches!(self, Fit | Flip | Front | Back | Copper | Default | Space | Switch)
-            || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Panels)
+            || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
             || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
@@ -587,6 +593,10 @@ pub struct App {
     /// Where to go on a board once it is open.
     pub(crate) wanted_places: Option<(PathBuf, Vec<ecad_product::Place>)>,
     pub(crate) pins: Option<crate::pins::Pins>,
+    pub(crate) swaps: Option<crate::swap::Swaps>,
+    pub(crate) probes: Option<crate::probes::Probes>,
+    pub(crate) balance: Option<crate::balance::Balance>,
+    pub(crate) backdrill: Option<crate::backdrill::Backdrill>,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -633,6 +643,7 @@ pub struct App {
     pub broken: Broken,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
+    pub(crate) returns: Returns,
     pub(crate) wanted: Wanted,
     pub(crate) ruled: Ruled,
     pub(crate) bends: Bends,
@@ -779,6 +790,10 @@ impl App {
             joined: None,
             wanted_places: None,
             pins: None,
+            swaps: None,
+            probes: None,
+            balance: None,
+            backdrill: None,
             printing: None,
             case_file: None,
             lining: None,
@@ -815,6 +830,7 @@ impl App {
             broken: Broken::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
+            returns: Returns::default(),
             wanted: Wanted::default(),
             ruled: Ruled::default(),
             bends: Bends::default(),
@@ -1042,6 +1058,7 @@ impl App {
         self.forget_broken();
         self.forget_analyzer();
         self.forget_signals();
+        self.forget_returns();
         self.forget_wanted();
         self.forget_ruled();
         self.forget_differs();
@@ -1409,6 +1426,10 @@ impl App {
             Command::Drawings => self.open_sheets(),
             Command::Product => self.open_product(),
             Command::Pins => self.open_pins(),
+            Command::SwapGates => self.open_swaps(),
+            Command::Probes => self.open_probes(),
+            Command::Balance => self.open_balance(),
+            Command::Backdrill => self.open_backdrill(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
@@ -1439,6 +1460,7 @@ impl App {
             Command::Plots => self.plots_or_not(),
             Command::Analyzer => self.analyzer_or_not(),
             Command::Signals => self.signals_or_not(),
+            Command::Returns => self.returns_or_not(),
             Command::Wanted => self.wanted_or_not(),
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
@@ -1691,6 +1713,7 @@ impl App {
         self.look_at_broken();
         self.look_at_analyzer();
         self.look_at_signals();
+        self.look_at_returns();
         self.look_at_live();
         self.look_at_new_parts();
         self.look_at_carried();
@@ -1798,7 +1821,7 @@ impl App {
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
                 self.file_over = false;
-                if self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
+                if self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
                     return;
                 }
                 if self.take_board(&path) {
@@ -1864,6 +1887,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some()
             || self.arrival.is_some()
             || self.bringing.is_some()
@@ -1973,6 +2000,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2022,6 +2053,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
@@ -2227,6 +2262,7 @@ impl App {
             (_, Key::F(10)) => Command::Simulate,
             (_, Key::F(11)) if mods.shift => Command::Plots,
             (_, Key::F(11)) => Command::Live,
+            (_, Key::F(12)) if mods.shift => Command::Returns,
             (_, Key::F(12)) if mods.alt => Command::Broken,
             (_, Key::F(12)) => Command::Analyzer,
             (_, Key::Tab) => Command::Switch,
@@ -2265,8 +2301,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Analyzer, Broken, FirstOn, Live, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Analyzer | Signals) {
+        use Command::{Analyzer, Broken, FirstOn, Live, Returns, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Analyzer | Signals | Returns) {
             if self.lacks_something(command) {
                 return;
             }
@@ -2327,6 +2363,7 @@ impl App {
         self.mark_volts();
         self.mark_tips();
         self.draw_live(window);
+        self.draw_returns(window);
         self.clash_marks();
         self.plan_lines();
         self.cross_out();
@@ -2619,6 +2656,9 @@ impl App {
         if let Some(scene) = self.new_map() {
             stage.set(Part::Map, Some(scene));
         }
+        if let Some(scene) = self.new_glow() {
+            stage.set(Part::Map, Some(&scene));
+        }
         if let Some(doc) = &self.doc {
             let trial = self.trial().map(|t| &t.scene).or(self.repaired().map(|r| r.0));
             if changed.board {
@@ -2665,7 +2705,7 @@ impl App {
                 stage.set(Part::New, new);
             }
             let mut paints = self.paints();
-            let has_map = self.shows_map();
+            let has_map = self.shows_map() || self.shows_glow();
             if has_map {
                 paints = self.over_map(&paints);
             }

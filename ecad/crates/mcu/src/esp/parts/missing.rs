@@ -46,6 +46,10 @@ impl Parts {
         self.missing |= 1 << what;
     }
 
+    pub(super) fn see_bluetooth(&mut self) {
+        self.missing |= 1 << 12;
+    }
+
     pub fn misses(&self) -> Vec<&'static str> {
         let is_there = |k: &usize| self.missing >> k & 1 != 0;
         (0..NAMES.len()).filter(is_there).map(|k| NAMES[k]).collect()

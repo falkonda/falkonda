@@ -8,7 +8,7 @@ Goal: the running board (F11, `ecad live`) runs the real, compiled program of it
 - The same `Arm` is an STM32F4 too, all of them from the F401 to the F479. Cortex-M4 with its instructions for signals and its unit for floating point (`float.rs`, `big.rs`), and around it (`arm/four/`) the clocks, ports with their functions, all timers, serial ports, SPI and I²C as the one that gives the clock, three converters with their groups, DMA with its buffers, edges, both watchdogs, checksum, random numbers, the clock with a battery and its words that stay, flash that programs write themselves, sleep, stop and standby, and the USB port at PA11 and PA12 as a device. Which pin can do what is in `data/stm32f4.pins`, written by the example `legs`.
 - `host.rs` is the computer at the other end of a USB cable, for the RP2040, the STM32F4 and the nRF52: it finds a serial port (CDC) and speaks with it.
 - Again the same `Arm` is an nRF52, see [nrf52](nrf52.md).
-- `Esp`: an ESP32-C6, see [esp32](esp32.md). `Pico`: an RP2040, see [rp2040](rp2040.md).
+- `Esp`: an ESP32-C6 or ESP32-C3, see [esp32](esp32.md). `Pico`: an RP2040, see [rp2040](rp2040.md).
 - `chip.rs`: `Chip::of(name)` finds either, with its pins, `Facts` (resistances, thresholds) and `start(&firmware, quartz)`, which gives a `Core`. All times of a `Core` are in seconds, as an STM32 changes its clock while it runs. A new family is added there, and the board needs nothing new.
 - `crates/bench/src/live/brain.rs` joins it to the circuit. `Live::processors()`, `.load(part, &firmware)`, `.said(part)`, `.say(part, bytes)`.
 - Command: `ecad live BOARD [--program [U1=]FILE] say "text\n" ...`. Examples `avr` and `arm` of `ecad-mcu` run a program without a board.
@@ -48,7 +48,7 @@ Goal: the running board (F11, `ecad live`) runs the real, compiled program of it
 - Speed: alone about 14 times as fast as a real one that never sleeps, some more if it does. A board with six dimmed lights at 1 kHz runs twice as fast as real time without probes. An STM32F4 at 180 MHz that sleeps between its interrupts runs 14 times as fast as real time, a Black Pill that asks its USB port without a pause twice as fast: such a loop changes the stack, so it can't be skipped.
 
 ## Ready modules
-`crates/bench/src/ready.rs`: Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, Blue Pill, Black Pill (F401 and F411), Nucleo-64 (F401, F410, F411, F446, F103), Arduino Nano 33 BLE, XIAO and Feather nRF52840, nice!nano. A table says by which names they are known, the chip and its quartz, how power goes from the USB socket to the pins, their lamps, and which pad leads to which pin of the chip, by name or else by number.
+`crates/bench/src/ready.rs`: Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, Blue Pill, Black Pill (F401 and F411), Nucleo-64 (F401, F410, F411, F446, F103), Arduino Nano 33 BLE, XIAO and Feather nRF52840, nice!nano, and with an ESP32-C3 or C6 XIAO, SuperMini, Zero, DevKit and LOLIN C3 mini. A colour lamp on one (`glows`) is a WS2812 at the pin inside. A table says by which names they are known, the chip and its quartz, how power goes from the USB socket to the pins, their lamps, and which pad leads to which pin of the chip, by name or else by number.
 - The parts inside hang on nodes of their own (`End::Inside`). Regulators, diodes and lamps are real elements, so the +5V of a Nano has the 0.3 V less that its Schottky diode takes.
 - Without another supply, the module's own USB cable feeds the board. If something else feeds it, the cable is left out.
 - The surge at plugging in is not told for them: what is inside is only roughly known, and their makers took care of it.
@@ -61,4 +61,4 @@ Goal: the running board (F11, `ecad live`) runs the real, compiled program of it
 - Of the STM32F4: CAN, DAC, SDIO, I²S and SAI, camera, display controller, FMC and QUADSPI, Ethernet, the second USB port, USB as the host or as anything but a serial port, SPI and I²C where another one gives the clock, the fast I²C, converters that work together, timers that drive each other. None was ever held against a real board.
 
 ## Next
-More chips around them, see [devices](devices.md). Then other families: more ESP32 (in work), STM32G0, ATtiny, ATmega2560 and 32U4. More ready modules: those with an ESP32-C6, Mega, Pico W. For the STM32F4: `main.py` beside the board (MicroPython runs, `python.rs` doesn't know the chip yet), buttons on the modules, then DAC, I²S and CAN.
+More chips around them, see [devices](devices.md). Then other families: more ESP32 (in work), STM32G0, ATtiny, ATmega2560 and 32U4. More ready modules: Mega, Pico W. For the STM32F4: `main.py` beside the board (MicroPython runs, `python.rs` doesn't know the chip yet), buttons on the modules, then DAC, I²S and CAN.

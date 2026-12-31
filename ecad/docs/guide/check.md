@@ -21,6 +21,25 @@ ecad solder board.kicad_pcb            # which parts, and why
 ecad solder board.kicad_pcb --fix all  # change what can be changed
 ```
 
+## Where the current of a fast signal flows
+
+Every signal needs a way back. Fast currents come back in the copper right below their track. A gap there sends
+them around it, and signal and way back become an antenna.
+
+1. Open *Check → Where the current flows* (`Shift F12`). The worst signal of the board is shown first.
+2. The dots show the signal going out and its current coming back. The glow has the colour of the layer it flows in.
+3. An orange mark is a gap that does harm, a grey one is harmless. Click on its line in the panel to look there.
+4. The panel says what cuts the copper and what helps. If Falkonda can repair it, there is a button for that.
+
+Click on any other track to see its current. *If it were slow* shows how different a slow current flows.
+
+```sh
+ecad returns board.kicad_pcb           # signals whose way back does harm, and what to do
+ecad returns board.kicad_pcb SPI_SCK   # one signal, more exactly
+```
+
+It is worked out from the copper as it is filled now. What happens inside the chips it can't know.
+
 ## Fast signals and radio noise
 
 *Check → Signals and radio noise* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the
