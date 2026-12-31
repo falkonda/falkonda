@@ -135,10 +135,7 @@ impl Setup {
     /// Writes it beside the board, all or nothing.
     pub fn save(&self, board: &Path) -> Result<(), String> {
         let path = Setup::path(board);
-        let new = path.with_extension(format!("{ENDING}.new"));
-        let said = |e: std::io::Error| format!("{}: {e}", path.display());
-        std::fs::write(&new, self.write()).map_err(said)?;
-        std::fs::rename(&new, &path).map_err(said)
+        ecad_save::write(&path, self.write()).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     /// The file of the case, for a board in this place.

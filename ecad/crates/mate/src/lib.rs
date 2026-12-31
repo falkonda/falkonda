@@ -86,7 +86,7 @@ pub fn begin(product: &mut Product, file: &Path, from: From, plugs: &[&str], nam
     // Everything is worked out before the first file is written.
     let page = page::draw(member, board, &mut pairs, &libraries)?;
     let schematic = ecad_finish::create(&folder.join(name.trim()))?;
-    let write = |path: &Path, text: String| std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()));
+    let write = |path: &Path, text: String| ecad_save::write(path, text).map_err(|e| format!("{}: {e}", path.display()));
     write(&schematic, page.text)?;
     let path = schematic.with_extension("kicad_pcb");
     let old = project.with_extension("kicad_pcb");

@@ -72,6 +72,25 @@ impl PolySet {
     }
 }
 
+/// Whether two sides of these outlines cross. Those that only touch, as where a hole is joined to its
+/// outline, don't count.
+pub fn any_cross<'a>(rings: impl IntoIterator<Item = &'a [Pt]>) -> bool {
+    let sides = |r: &'a [Pt]| (0..r.len()).map(|i| Segment { a: r[i], b: r[(i + 1) % r.len()] });
+    let sides: Vec<Segment> = rings.into_iter().flat_map(sides).collect();
+    if sides.is_empty() {
+        return false;
+    }
+    let side = |s: &Segment, p: Pt| {
+        let of = |a: i32, b: i32| i128::from(a) - i128::from(b);
+        (of(s.b.x, s.a.x) * of(p.y, s.a.y) - of(s.b.y, s.a.y) * of(p.x, s.a.x)).signum()
+    };
+    let cross = |s: &Segment, t: &Segment| {
+        side(s, t.a) * side(s, t.b) < 0 && side(t, s.a) * side(t, s.b) < 0
+    };
+    let index = Index::new(&sides);
+    sides.iter().any(|s| index.find(s, |j| cross(s, &sides[j]).then_some(())).is_some())
+}
+
 /// The points from one corner to another, both included.
 fn walk(ring: &[Pt], from: usize, to: usize) -> Ring {
     let n = ring.len();

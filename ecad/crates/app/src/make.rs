@@ -234,7 +234,7 @@ impl App {
         self.compute.pool.spawn(move || {
             let write = || {
                 std::fs::create_dir_all(&folder)?;
-                files.iter().try_for_each(|f| std::fs::write(folder.join(&f.name), &f.bytes))
+                files.iter().try_for_each(|f| ecad_save::write(folder.join(&f.name), &f.bytes))
             };
             if send.send(write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))).is_ok() {
                 wake();

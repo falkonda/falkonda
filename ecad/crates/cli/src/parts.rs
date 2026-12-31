@@ -206,7 +206,7 @@ fn share(words: &[&str]) -> Outcome {
     if shared.symbols + shared.footprints == 0 {
         return Err("there are no parts to share".into());
     }
-    std::fs::write(file, &shared.bytes)?;
+    ecad_save::write(file, &shared.bytes)?;
     println!(
         "{}: {} symbols, {} footprints, {} 3D files, {:.2} MB",
         file.display(),
@@ -264,7 +264,7 @@ fn give(words: &[&str]) -> Outcome {
         return Err("repair this first".into());
     }
     let file = to.map_or_else(|| format!("{part}-for-everyone.zip"), str::to_owned);
-    std::fs::write(&file, gift.zip(&store)?)?;
+    ecad_save::write(&file, gift.zip(&store)?)?;
     println!("{file} is ready. Compare the pins with the data sheet, then drop the file on this page:");
     println!("{}", gift.page());
     Ok(ExitCode::SUCCESS)

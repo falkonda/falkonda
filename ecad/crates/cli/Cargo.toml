@@ -14,6 +14,7 @@ name = "ecad"
 path = "src/main.rs"
 
 [dependencies]
+ecad-save.workspace = true
 ecad-sexpr.workspace = true
 ecad-advice.workspace = true
 ecad-arrange.workspace = true

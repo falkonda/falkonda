@@ -254,7 +254,7 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
         accept_designators(&folder.join(format!("{name}.kicad_sch")), &mut report)?;
     }
     if !report.notes.is_empty() {
-        fs::write(folder.join(NOTES), report.to_string())?;
+        ecad_save::write(folder.join(NOTES), report.to_string())?;
     }
     let project = folder.join(format!("{name}.kicad_pro"));
     Ok(Imported { folder: folder.to_owned(), project, source: design.source, report })
@@ -301,7 +301,7 @@ fn pour(path: &Path) -> io::Result<()> {
     let empty = |node| board.zones.iter().any(|z| z.node == node && z.fills.is_empty());
     new.zones.retain(|(node, _)| empty(*node));
     board.edit("Fill zones", |e| new.store(e)).map_err(io::Error::other)?;
-    fs::write(path, board.doc.write(Default::default()))
+    ecad_save::write(path, board.doc.write(Default::default()))
 }
 
 /// A folder that is not there yet.

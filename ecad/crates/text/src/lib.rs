@@ -118,8 +118,12 @@ fn starts<'a>(text: &'a str, at: Pt, style: &Style) -> Vec<(&'a str, Pt)> {
     lines.into_iter().enumerate().map(place).collect()
 }
 
+/// Nobody can read more in one text, and the strokes of a damaged one would fill the memory.
+const MOST_LETTERS: usize = 100_000;
+
 /// Calls `stroke` with each pen stroke of `text`. A stroke of one point is a dot.
 pub fn layout(text: &str, at: Pt, style: &Style, mut stroke: impl FnMut(&[Vec2])) {
+    let text = text.char_indices().nth(MOST_LETTERS).map_or(text, |(end, _)| &text[..end]);
     let mut buffer = Vec::new();
     let mut place = |points: &mut dyn Iterator<Item = Vec2>| {
         buffer.clear();

@@ -330,7 +330,7 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, write_csv(&t.table)) {
+        match ecad_save::write(&file, write_csv(&t.table)) {
             Ok(()) => t.tell(format!("{name} is written. Change it in a spreadsheet, then open it here"), false),
             Err(e) => t.tell(format!("{name} could not be written: {e}"), true),
         }

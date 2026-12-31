@@ -102,7 +102,7 @@ impl Shown {
             .map(|(name, b, place)| ecad_step::Member { name, board: &b.board, space: &b.space, shelf: &b.shelf, place: *place })
             .collect();
         let done = ecad_step::write_all(&members, &self.cables(), &self.product.name, &ecad_fab::Stamp::now().time, Default::default());
-        std::fs::write(file, done.text)?;
+        ecad_save::write(file, done.text)?;
         Ok(done.parts)
     }
 }
