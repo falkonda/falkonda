@@ -147,6 +147,8 @@ pub enum Request {
     ChooseModel(Option<PathBuf>),
     /// A file of a network analyzer.
     ChooseMeasured(Option<PathBuf>),
+    /// Wants the signal model of a chip, as `Event::File`. Starts in this folder.
+    ChooseSignalModel(Option<PathBuf>),
     /// A file with colours of KiCad, as `Event::File`.
     ChooseColors,
     /// Wants files with parts, each as `Event::File`.
@@ -1696,6 +1698,9 @@ impl App {
                 }
                 if ecad_bench::is_program(&path) {
                     return self.take_program(path);
+                }
+                if crate::chip_models::is_model(&path) {
+                    return self.take_signal_model(&path);
                 }
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);

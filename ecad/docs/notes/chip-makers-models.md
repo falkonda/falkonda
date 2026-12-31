@@ -60,7 +60,7 @@ their README), the SG3525A of the project pspice-models on SourceForge, circuits
 | What | Words |
 | --- | --- |
 | A locked file (`$CDNENCSTART`, LTspice's encryption) | it is locked by its maker, so that only one program can read it |
-| IBIS (`.ibs`) | it describes the pins of a chip for fast signals, not what the chip does |
+| IBIS (`.ibs`) given to a whole part | it describes the pins of a chip for fast signals, not what the chip does. Parts of type IBIS do run: [chip-signal-models](chip-signal-models.md) |
 | `FREQ`, `CHEBYSHEV` in a source | named, with what can be used instead |
 | LTspice's cores (`Hc=`, `Br=`, `Bs=`) | named |
 | VBIC, HICUM, BSIM4, PSP, EKV transistors | the level is named as not known |

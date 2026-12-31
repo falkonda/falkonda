@@ -1004,6 +1004,7 @@ dependencies = [
  "ecad-hand",
  "ecad-heat",
  "ecad-helper",
+ "ecad-ibis",
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
@@ -1299,6 +1300,7 @@ dependencies = [
  "ecad-advice",
  "ecad-board",
  "ecad-geom",
+ "ecad-ibis",
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
@@ -1307,6 +1309,7 @@ dependencies = [
  "ecad-signal",
  "ecad-wave",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]
@@ -1373,6 +1376,7 @@ dependencies = [
  "ecad-hand",
  "ecad-heat",
  "ecad-helper",
+ "ecad-ibis",
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
@@ -1946,6 +1950,15 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",
+]
+
+[[package]]
+name = "ecad-ibis"
+version = "0.2.0"
+dependencies = [
+ "ecad-sim",
+ "ecad-wave",
+ "zip",
 ]
 
 [[package]]
@@ -2644,6 +2657,7 @@ dependencies = [
  "ecad-channel",
  "ecad-copper",
  "ecad-geom",
+ "ecad-ibis",
  "ecad-intent",
  "ecad-library",
  "ecad-project",

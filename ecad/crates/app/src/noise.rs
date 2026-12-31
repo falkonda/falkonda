@@ -3,6 +3,7 @@
 
 use ecad_say::{Said, Say, say};
 use crate::app::{App, Command};
+use crate::chip_models::{self, who};
 use crate::document::Target;
 use crate::icons::Icon;
 use crate::input::Key;
@@ -14,7 +15,7 @@ use crate::ui::{Area, Side, Ui, id, text};
 use ecad_advice::Advisor;
 use ecad_bench::three;
 use ecad_board::{Board, NetId};
-use ecad_channel::{Drive, Eyes, Shape, Step, calming, steps};
+use ecad_channel::{Drive, Eyes, Models, Shape, Step, calming_with, steps, steps_with};
 use ecad_intent::Bus;
 use ecad_noise::{Beat, Change, Known, Noise, Setup, What, limits};
 use ecad_rules::Rules;
@@ -50,6 +51,10 @@ struct Edge {
     trace: Vec<[f64; 2]>,
     /// The resistor that calms it, how far it still goes too far, and how it looks then.
     calm: Option<(f64, f64, Vec<[f64; 2]>)>,
+    /// Who tells how both chips behave.
+    who: Said,
+    /// Volts at rest and at most, if a maker tells.
+    volts: Option<[[f64; 2]; 2]>,
 }
 
 /// What a receiver sees of a pair or of a line of a memory.
@@ -60,6 +65,7 @@ struct Way {
     part: Option<f64>,
     says: Said,
     helps: Vec<Said>,
+    who: Said,
 }
 
 struct Loud {
@@ -83,6 +89,7 @@ struct Heard {
 }
 
 enum News {
+    Chips(chip_models::Found),
     Edges(Vec<Edge>),
     Ways(Vec<Way>),
     /// How much of the noise is done.
@@ -129,12 +136,14 @@ pub(crate) struct Signals {
     typing: Option<(String, Line)>,
     /// Where the speed of a signal can be typed, in pixels.
     fields: Vec<(String, [f64; 2])>,
+    pub models: chip_models::Page,
 }
 
 enum Pressed {
     Close,
     Again,
     Net(String),
+    Model(chip_models::Pressed),
 }
 
 /// Plain logic, which has no eye but edges.
@@ -156,7 +165,7 @@ fn worst(all: &[Step], from: u32) -> Option<&Step> {
     all.iter().filter(|s| s.from == from).max_by(|a, b| how(a).total_cmp(&how(b)))
 }
 
-fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
+fn edges(advisor: &Advisor, board: &Board, models: Option<&Models>, stop: &AtomicBool) -> Vec<Edge> {
     // Each line once, also if resistors cut it into several nets.
     let mut lines: BTreeMap<u32, NetId> = BTreeMap::new();
     for net in (0..board.nets.len() as u32).map(NetId) {
@@ -171,7 +180,7 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
             break;
         }
         let drive = Drive::usual(advisor, net);
-        let all = steps(advisor, board, net, Some(drive));
+        let all = steps_with(advisor, board, net, Some(drive), models, None);
         let mut senders: Vec<u32> = all.iter().map(|s| s.from).collect();
         senders.sort_unstable();
         senders.dedup();
@@ -182,15 +191,14 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
         };
         let shape = step.shape();
         let to = (1.6 * shape.calm).max(6.0 * drive.edge);
-        let calm = shape.is_wild().then(|| calming(advisor, board, net, step.from, drive));
+        let calm = shape.is_wild().then(|| calming_with(advisor, board, net, step.from, drive, models));
         let calm = calm.flatten().and_then(|(ohms, left)| {
-            let drive = Drive { ohms: drive.ohms + ohms, ..drive };
-            let all = steps(advisor, board, net, Some(drive));
+            let all = steps_with(advisor, board, net, Some(drive), models, Some((step.from, ohms)));
             let same = all.iter().find(|s| (s.from, s.to) == (step.from, step.to))?;
             Some((ohms, left.over, drawn(same, to)))
         });
         let strong = Drive { ohms: STRONG.0, edge: STRONG.1, ..drive };
-        let is_touchy = !shape.is_wild()
+        let is_touchy = !shape.is_wild() && step.models[0].is_none()
             && steps(advisor, board, net, Some(strong)).iter().any(|s| s.shape().is_wild());
         out.push(Edge {
             is_touchy,
@@ -200,6 +208,8 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
             shape,
             is_wild: shape.is_wild(),
             trace: drawn(step, to),
+            who: who(&step.models),
+            volts: step.real.map(|r| [r.rests, r.peaks]),
             calm,
         });
     }
@@ -207,8 +217,8 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
     out
 }
 
-fn ways(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Way> {
-    let eyes = Eyes::new(advisor, board, |_| None);
+fn ways(advisor: &Advisor, board: &Board, models: Option<&Models>, stop: &AtomicBool) -> Vec<Way> {
+    let eyes = Eyes::with(advisor, board, |_| None, models);
     let mut sights = eyes.sights(|_| !stop.load(Ordering::Relaxed));
     let part = |s: &ecad_channel::Sight| s.traffic.limit.map(|l| s.height() / l.volts);
     let sorted = |s: &ecad_channel::Sight| part(s).unwrap_or(f64::INFINITY);
@@ -220,6 +230,14 @@ fn ways(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Way> {
         }
         let height = 1e3 * s.height();
         let says = match s.traffic.limit {
+            _ if s.wants.is_some() && s.spare().is_some() => {
+                let ([low, high], [zero, one]) = (s.wants.unwrap_or_default(), s.spare().unwrap_or_default());
+                let least = 1e3 * zero.min(one);
+                match least < 0.0 {
+                    true => say!("{height:.0} mV arrive. A zero is below {low:.2} V and a one above {high:.2} V, and {:.0} mV are missing.", -least),
+                    false => say!("{height:.0} mV arrive. A zero is below {low:.2} V and a one above {high:.2} V, and {least:.0} mV are to spare."),
+                }
+            }
             Some(l) => say!("{height:.0} mV arrive, {:.0} mV are needed.", 1e3 * l.volts),
             None => say!("{height:.0} mV arrive. How much it needs is not known."),
         };
@@ -236,6 +254,7 @@ fn ways(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Way> {
             part: part(s),
             says,
             helps,
+            who: who(&s.models),
         });
     }
     out
@@ -314,6 +333,7 @@ fn loud(board: &Board, s: &ecad_noise::Loud) -> Loud {
 /// Works all of it out, the quick things first.
 fn work(
     board: &Board,
+    file: Option<&std::path::Path>,
     older: Option<Arc<Advisor>>,
     told: &[(String, f64)],
     stop: &AtomicBool,
@@ -324,11 +344,15 @@ fn work(
         Some(a) => a.again(board, &rules),
         None => Advisor::new(board, &rules),
     };
-    send(News::Edges(edges(&advisor, board, stop)));
+    let models = file.map(|f| chip_models::models(&advisor, board, f));
+    let models = models.as_ref();
+    let none = Models::default();
+    send(News::Chips(chip_models::found(models.unwrap_or(&none), &advisor, board)));
+    send(News::Edges(edges(&advisor, board, models, stop)));
     if stop.load(Ordering::Relaxed) {
         return;
     }
-    send(News::Ways(ways(&advisor, board, stop)));
+    send(News::Ways(ways(&advisor, board, models, stop)));
     let speed = |n: NetId| {
         let name = &*board.nets[n.0 as usize];
         told.iter().find(|t| t.0 == name).map(|t| 1e6 * t.1)
@@ -381,10 +405,12 @@ impl App {
         if !self.shows_signals() || self.moving.is_some() {
             return;
         }
+        self.look_for_models();
         let Some(doc) = &self.doc else { return };
         let of = &mut self.signals;
         while let Some(running) = &of.running {
             match running.news.try_recv() {
+                Ok(News::Chips(all)) => of.models.found = Some(all),
                 Ok(News::Edges(all)) => of.edges = Some(all),
                 Ok(News::Ways(all)) => of.ways = Some(all),
                 Ok(News::Part(part)) => of.part = part,
@@ -409,6 +435,7 @@ impl App {
         let stop = Arc::new(AtomicBool::new(false));
         (of.board, of.part, of.is_old) = (Arc::downgrade(&board), 0.0, false);
         (of.edges, of.ways, of.heard) = (None, None, None);
+        let file = Some(doc.path.clone()).filter(|p| p.is_file());
         of.running = Some(Running { stop: stop.clone(), news });
         let (compute, wake, told) = (self.compute.clone(), self.wake.clone(), of.told.clone());
         std::thread::spawn(move || {
@@ -422,7 +449,7 @@ impl App {
                     wake();
                 }
             };
-            compute.pool.install(|| work(&own, older, &told, &stop, &send));
+            compute.pool.install(|| work(&own, file.as_deref(), older, &told, &stop, &send));
         });
     }
 
@@ -440,6 +467,7 @@ impl App {
             Some(Pressed::Again) => {
                 (self.signals.board, self.signals.running) = (Weak::new(), None);
             }
+            Some(Pressed::Model(pressed)) => self.model_pressed(pressed),
             Some(Pressed::Net(name)) => {
                 let net = self.doc.as_ref().and_then(|d| d.net_named(&name));
                 self.select(net.map(Target::Net).into_iter().collect());
@@ -479,7 +507,7 @@ pub(crate) fn short(net: &str) -> &str {
 }
 
 /// The green of what carries current, for what a change would make of it.
-fn better() -> Color {
+pub(crate) fn better() -> Color {
     theme::surface(Surface::Ink(Ink::Wire, None)).on_panel()
 }
 
@@ -548,6 +576,11 @@ impl Edge {
         plot.show(ui, at.inset(14.0, 0.0), y, |t, v| {
             say!("{}: {:.0} %", plot::seconds(t), 100.0 * v)
         });
+        if let Some([rests, peaks]) = self.volts {
+            let words = say!("From {:.2} to {:.2} V, and between {:.2} and {:.2} V on the way.", rests[0], rests[1], peaks[0], peaks[1]);
+            says(ui, at, y, &words, theme::TEXT);
+        }
+        says(ui, at, y, &self.who, theme::QUIET);
         if !self.is_wild {
             let words = match self.shape.calm < 1e-12 {
                 true => say!("It gets there from {} without ringing.", self.from),
@@ -645,6 +678,11 @@ impl Loud {
 }
 
 impl Signals {
+    /// Works all of it out anew.
+    pub(crate) fn again(&mut self) {
+        (self.board, self.running) = (Weak::new(), None);
+    }
+
     pub(crate) fn is_typing(&self) -> bool {
         self.open && self.typing.is_some()
     }
@@ -838,6 +876,7 @@ impl Signals {
                     }
                     if is_open {
                         says(ui, at, &mut y, &w.says, theme::TEXT);
+                        says(ui, at, &mut y, &w.who, theme::QUIET);
                         for words in &w.helps {
                             says(ui, at, &mut y, words, better());
                         }
@@ -919,6 +958,9 @@ impl Signals {
                     }
                 }
             }
+            if let Some(p) = self.models.show(ui, at, &mut y) {
+                pressed = Some(Pressed::Model(p));
+            }
             self.sure(ui, at, &mut y);
             y + GAP - at.y
         });
@@ -943,9 +985,9 @@ impl Signals {
             return;
         }
         for words in [
-            say!("Noise: a board that a university measured came out 1.6 dB too high on average, and 9 dB at worst. On yours the speed and the edges of most signals are only what is usual. Only a test house can say that a device passes."),
+            say!("Noise: a board that a university measured came out 1.6 dB too high on average, and 9 dB at worst. On yours the speed and the edges of most signals are only what is usual, also where a maker tells more. Only a test house can say that a device passes."),
             say!("Not in it: supply planes that ring, cables that carry signals themselves, and what goes back into the supply."),
-            say!("Edges: how strong and steep a chip is depends on its settings. Pins at their quickest setting ring more, so leave them at a slower one."),
+            say!("Edges: how strong and steep a chip is depends on its settings. With the file of its maker they are mostly within 2 % of what the maker measured, else only usual. Pins at their quickest setting ring more, so leave them at a slower one."),
             say!("Fast pairs: the worst case of all bits, without the jitter and noise of the chips."),
         ] {
             says(ui, at, y, words, theme::QUIET);

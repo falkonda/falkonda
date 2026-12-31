@@ -17,6 +17,7 @@ mod measure;
 mod model;
 mod nodes;
 mod parameter;
+mod pin;
 mod run;
 mod several;
 mod signal;

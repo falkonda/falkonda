@@ -113,6 +113,7 @@ ecad-say-macro = { path = "crates/say-macro" }
 ecad-arrange = { path = "crates/arrange" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
+ecad-ibis = { path = "crates/ibis" }
 ecad-intent = { path = "crates/intent" }
 ecad-advice = { path = "crates/advice" }
 ecad-script = { path = "crates/script" }

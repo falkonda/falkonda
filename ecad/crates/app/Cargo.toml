@@ -17,6 +17,7 @@ ecad-autoroute.workspace = true
 ecad-advice.workspace = true
 ecad-antenna.workspace = true
 ecad-channel.workspace = true
+ecad-ibis.workspace = true
 ecad-behaviour.workspace = true
 ecad-cli.workspace = true
 ecad-vna.workspace = true

@@ -78,6 +78,7 @@ ecad-neat.workspace = true
 ecad-package.workspace = true
 ecad-project.workspace = true
 ecad-paper.workspace = true
+ecad-ibis.workspace = true
 ecad-parts.workspace = true
 ecad-collection.workspace = true
 ecad-diff.workspace = true

@@ -347,6 +347,16 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseSignalModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The signal model of a chip")
+                        .add_filter("IBIS files and archives", &["ibs", "IBS", "zip", "ZIP"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseColors => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A colour file of KiCad")
