@@ -227,5 +227,8 @@ pub fn in_words(file: &std::sync::Arc<ecad_ibis::File>, model: &ecad_ibis::Model
     if model.has_program {
         out += ". Its program for quick serial lines (AMI) is not run";
     }
+    if model.is_external {
+        out += ". Its own circuit ([External Model]) is not used, only the tables";
+    }
     out
 }

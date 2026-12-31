@@ -139,3 +139,35 @@ fn a_schematic_says_what_has_to_come_first() {
     assert!(p.doc().is_schematic() && p.app.beside().is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[path = "../../../ibis/tests/made/mod.rs"]
+mod made;
+
+/// The file of a chip's maker is taken in with a click, lies beside the board, and changes what the clock does.
+#[test]
+fn a_chip_goes_by_the_file_of_its_maker() {
+    let folder = std::env::temp_dir().join(format!("ecad-app-models-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("downloads")).unwrap();
+    std::fs::write(folder.join("downloads/made_up.ibs"), made::text()).unwrap();
+    let text = board().replacen("\"CHIP\"", "\"MADE1\"", 1).replacen("(pad \"1\"", "(pad \"3\"", 1);
+    let path = folder.join("a.kicad_pcb");
+    std::fs::write(&path, &text).unwrap();
+    let mut p = Person::at(Document::new(path, Board::parse(text).unwrap()));
+    p.asks_for_signals();
+    p.waits_until("edges", |p| p.app.edges_found().is_some() && p.app.models_found().is_some());
+    assert_eq!(p.app.models_found().unwrap(), [("U1", None), ("U2", None)]);
+
+    p.app.take_model(&folder.join("downloads/made_up.ibs"));
+    p.waits_until("the file", |p| p.app.models_found().is_some_and(|m| m[0].1.is_some()));
+    assert_eq!(p.app.models_found().unwrap(), [("U1", Some("made_up.ibs")), ("U2", None)]);
+    assert!(folder.join("ibis/made_up.ibs").exists(), "it goes where the board goes");
+    // 25 ohms without a resistor ring on a line of 50.
+    p.waits_until("edges", |p| p.app.edges_found().is_some_and(|e| e[0].1));
+
+    p.app.take_chips_as("slow");
+    p.wait(0.1);
+    assert_eq!(p.app.chips_are(), Some("slow"));
+    p.waits_until("edges", |p| p.app.edges_found().is_some());
+    let _ = std::fs::remove_dir_all(&folder);
+}

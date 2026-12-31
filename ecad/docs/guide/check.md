@@ -98,6 +98,28 @@ ecad eye board.kicad_pcb      # what the receivers of fast signals see
 ecad noise board.kicad_pcb    # what a test house would hear
 ```
 
+### The chips as their makers describe them
+
+Makers of chips give out signal models, files that end with `.ibs`. They say how hard a pin drives and what it takes.
+Without one, Falkonda goes by usual values, and it says which of the two it used.
+
+1. In *Signals and radio noise*, look at **Chips, by their makers**. Click a chip.
+2. **Find it at its maker** opens the page of the maker. Save the file: Falkonda notices it and puts it into the folder
+   `ibis` beside your board. **Take a file…** does the same with one you already have. You can also drop it on the window.
+3. Some pins have several settings, such as strong and weak. Falkonda takes the one that is nearest to what is usual.
+   Choose another if your program sets it otherwise.
+4. **Slow** and **Fast** show the slowest and the fastest chips that the maker sells. A good board works with both.
+
+```sh
+ecad ibis board.kicad_pcb                          # which chips have a file, and what their pins do
+ecad ibis board.kicad_pcb --take U3=flash.ibs      # give a chip a file
+ecad ibis board.kicad_pcb --chips slow             # then `ecad eye` and `ecad edge` go by slow chips
+```
+
+Falkonda never runs programs that come with such files (AMI). It reads the rest and says so.
+
+This comes with the version after 0.7.0.
+
 ## Remarks
 
 Say something about a place, for yourself or for others who work on the design.
