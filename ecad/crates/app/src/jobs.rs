@@ -194,6 +194,11 @@ const CHECK: &[Entry] = &[
     ),
     run(Command::Repair, "Repair mistakes", "All that the app can put right by itself"),
     run(
+        Command::Returns,
+        "Where the current flows",
+        "Every signal sends a current back. See its way, and whether a gap is in it",
+    ),
+    run(
         Command::Signals,
         "Signals and radio noise",
         "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",

@@ -24,6 +24,7 @@ ecad-text = { path = "crates/text" }
 ecad-teardrop = { path = "crates/teardrop" }
 ecad-scene = { path = "crates/scene" }
 ecad-replace = { path = "crates/replace" }
+ecad-returns = { path = "crates/returns" }
 ecad-render = { path = "crates/render" }
 ecad-remarks = { path = "crates/remarks" }
 ecad-renew = { path = "crates/renew" }
@@ -140,6 +141,12 @@ opt-level = 1
 opt-level = 3
 
 [profile.dev.package.ecad-noise]
+opt-level = 3
+
+[profile.dev.package.ecad-returns]
+opt-level = 3
+
+[profile.dev.package.ecad-copper]
 opt-level = 3
 
 [profile.download]

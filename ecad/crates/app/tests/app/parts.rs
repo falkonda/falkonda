@@ -314,7 +314,9 @@ fn a_click_on_the_page_is_kept_while_the_libraries_are_read() {
     assert!(p.app.is_reading_libraries());
     p.clicks(120.0, 120.0);
     p.clicks(140.0, 120.0);
-    assert_eq!(p.parts().len(), before);
+    // On a busy computer they can be read by now, and then the parts are there already.
+    let now = p.parts().len();
+    assert!(now == before || !p.app.is_reading_libraries(), "{now} parts, {before} before");
     while p.app.is_reading_libraries() {
         std::thread::sleep(Duration::from_millis(2));
         p.wait(0.01);

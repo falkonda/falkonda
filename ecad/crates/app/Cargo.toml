@@ -21,6 +21,7 @@ ecad-behaviour.workspace = true
 ecad-cli.workspace = true
 ecad-vna.workspace = true
 ecad-noise.workspace = true
+ecad-returns.workspace = true
 ecad-wave.workspace = true
 ecad-bench.workspace = true
 ecad-blocks.workspace = true
