@@ -26,7 +26,7 @@ solder by hand. As a command: `ecad layouts my-board.kicad_sch`.
 **Very small boards** may have vias in the pads of parts, which the factory fills, and vias made by laser that end
 inside the board. Both cost more. Falkonda only shows such a board if it is clearly smaller, says what to order, and
 puts the *smallest with usual vias* beside it. *No vias in pads* and *All vias right through* leave them out.
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 **Yours or a new one?** Your board stays until you pick another. When the search is *Finished*, one line says what the
 best new one has over yours, such as *8 % smaller, but 3 more vias*, or that yours is still the best.
