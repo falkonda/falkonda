@@ -1,4 +1,4 @@
-//! How much thnew.edit("Turn", |e| e.rotate(&all, pt(100_000_000, 100_000_000), Angle(10.0))).unwrap(); calculation alone makes of difference: a board against itself, turned by 10° on its sheet so that all
+//! How much the calculation alone makes of difference: a board against itself, turned by 10° on its sheet so that all
 //! squares lie otherwise. `cargo run --release -p ecad-behaviour --example turned -- BOARD...`
 
 use ecad_behaviour::{Behaviour, headline, shifts};

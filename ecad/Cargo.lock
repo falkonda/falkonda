@@ -1129,6 +1129,7 @@ dependencies = [
  "ecad-diff",
  "ecad-geom",
  "ecad-intent",
+ "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
  "ecad-shape",

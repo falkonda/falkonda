@@ -7,8 +7,10 @@
 
 mod behaviour;
 mod least;
+mod pace;
 mod shifts;
 
 pub use behaviour::{Behaviour, Edge, Way};
 pub use least::Least;
+pub use pace::{Beat, Pace, Shine};
 pub use shifts::{Kind, Shift, Turn, headline, shifts};

@@ -1,6 +1,7 @@
 //! The numbers of two versions side by side, and what is different in words.
 
-use crate::{Behaviour, Least};
+use crate::pace::STEADY;
+use crate::{Beat, Behaviour, Least};
 use ecad_bench::{Course, Hot, Note, Rail, Report, Story, Strain, What, amps, three};
 use ecad_board::NetId;
 use ecad_diff::Same;
@@ -11,6 +12,7 @@ pub enum Kind {
     Troubles,
     Supplies,
     Start,
+    Pace,
     Heat,
     Limits,
     Noise,
@@ -23,6 +25,7 @@ impl Kind {
             Kind::Troubles => "Mistakes in simulation",
             Kind::Supplies => "Voltages and currents",
             Kind::Start => "When it is plugged in",
+            Kind::Pace => "What shines and swings",
             Kind::Heat => "Heat",
             Kind::Limits => "What parts bear",
             Kind::Noise => "Noise on supplies",
@@ -431,6 +434,93 @@ fn start(p: &Pair, out: &mut Vec<Shift>) {
     }
 }
 
+fn pace(p: &Pair, out: &mut Vec<Shift>) {
+    let (a, b) = match (&p.old.pace, &p.new.pace) {
+        (Ok(a), Ok(b)) => (a, b),
+        (Err(_), Err(_)) => return,
+        (_, new) => {
+            let is = if new.is_ok() { "can be worked out now" } else { "can't be worked out any more" };
+            out.push(Shift::new(Kind::Pace, "The board", format!("what shines and swings {is}"), ""));
+            return;
+        }
+    };
+    // As often as an eye can count, or in hertz.
+    let often = |hertz: f64| match hertz {
+        h if h < STEADY && (three(h) == "1") => "once a second".to_owned(),
+        h if h < STEADY => format!("{} times a second", three(h)),
+        h => with(h, "Hz"),
+    };
+    let faster = |a: f64, b: f64| format!("{} % {}", three(100.0 * (b / a - 1.0).abs()), if b > a { "faster" } else { "slower" });
+    let (pairs, gone, fresh) = Pair::paired(&a.shines, &b.shines, |s| p.part(s.part), |s| s.part);
+    for (x, y) in pairs {
+        let name = Pair::part_name(p.new, y.part);
+        let (was, is) = both(x.amps, y.amps, "A");
+        let short = if y.amps > x.amps { "shines brighter" } else { "shines weaker" };
+        let shift = Shift::new(Kind::Pace, &*name, short, format!("{is} through it, was {was}"));
+        out.push(p.at_part(shift.numbers(x.amps, y.amps, "A", Least::LIGHT), x.part, y.part));
+        let shift = match (x.blinks, y.blinks) {
+            (Some(s), Some(t)) => {
+                let more = format!("{}, was {}", often(t), often(s));
+                Shift::new(Kind::Pace, name, format!("blinks {}", faster(s, t)), more).numbers(s, t, "Hz", Least::HERTZ)
+            }
+            (None, Some(t)) => Shift::new(Kind::Pace, name, "blinks now", often(t)),
+            (Some(s), None) => Shift::new(Kind::Pace, name, "doesn't blink any more", format!("was {}", often(s))),
+            (None, None) => continue,
+        };
+        out.push(p.at_part(shift, x.part, y.part));
+    }
+    for s in fresh {
+        let shift = Shift::new(Kind::Pace, Pair::part_name(p.new, s.part), "shines now", format!("{} through it", with(s.amps, "A")));
+        let was_part = p.parts.iter().find(|x| *x.1 == s.part).map(|x| *x.0);
+        out.push(Shift { part: Some(s.part), was_part, ..shift });
+    }
+    for s in gone {
+        let part = p.part(s.part);
+        let short = if part.is_some() { "stays dark now" } else { "is gone" };
+        let shift = Shift::new(Kind::Pace, Pair::part_name(p.old, s.part), short, format!("had {}", with(s.amps, "A")));
+        out.push(Shift { part, was_part: Some(s.part), ..shift });
+    }
+
+    // All nets of a circuit swing together, so the one that swings the most speaks for them.
+    let (pairs, gone, fresh) = Pair::paired(&a.beats, &b.beats, |s| p.net(s.net), |s| s.net);
+    let wide = |b: &Beat| b.high - b.low;
+    let is_like = |a: f64, b: f64| (a - b).abs() < 0.01 * a.max(b);
+    let mut rest: Vec<(&Beat, &Beat)> = pairs;
+    rest.sort_by(|a, b| wide(b.1).total_cmp(&wide(a.1)));
+    while !rest.is_empty() {
+        let (x, y) = rest.remove(0);
+        let before = rest.len();
+        rest.retain(|(s, t)| !(is_like(s.hertz, x.hertz) && is_like(t.hertz, y.hertz)));
+        let others = beside(before - rest.len());
+        let more = format!("{}{others}, was {}", often(y.hertz), often(x.hertz));
+        let shift = Shift::new(Kind::Pace, Pair::net_name(p.new, y.net), format!("swings {}", faster(x.hertz, y.hertz)), more);
+        out.push(p.at_net(shift.numbers(x.hertz, y.hertz, "Hz", Least::HERTZ), x.net, y.net));
+    }
+    for (list, all, short, was) in [(fresh, p.new, "swings now", ""), (gone, p.old, "doesn't swing any more", "was ")] {
+        let mut rest = list;
+        rest.sort_by(|a, b| wide(b).total_cmp(&wide(a)));
+        while !rest.is_empty() {
+            let x = rest.remove(0);
+            let before = rest.len();
+            rest.retain(|s| !is_like(s.hertz, x.hertz));
+            let more = format!("{was}{}{}", often(x.hertz), beside(before - rest.len()));
+            let shift = Shift::new(Kind::Pace, Pair::net_name(all, x.net), short, more);
+            let is_new = std::ptr::eq(all, p.new);
+            let net = if is_new { Some(x.net) } else { p.net(x.net) };
+            out.push(Shift { net, was_net: (!is_new).then_some(x.net), ..shift });
+        }
+    }
+}
+
+/// `, and 3 other nets with it`.
+fn beside(count: usize) -> String {
+    match count {
+        0 => String::new(),
+        1 => ", and another net with it".to_owned(),
+        n => format!(", and {n} other nets with it"),
+    }
+}
+
 fn heat(p: &Pair, all: bool, out: &mut Vec<Shift>) {
     let around = (p.a.scale.0, p.b.scale.0);
     let (pairs, gone, fresh) = Pair::paired(&p.a.hot, &p.b.hot, |h: &Hot| p.part(h.part), |h| h.part);
@@ -624,6 +714,7 @@ pub fn shifts(old: &Behaviour, new: &Behaviour, same: &Same, all: bool) -> Vec<S
             troubles(&p, &mut out);
             supplies(&p, &mut out);
             start(&p, &mut out);
+            pace(&p, &mut out);
             heat(&p, all, &mut out);
             limits(&p, &mut out);
             noise(&p, &mut out);
@@ -667,7 +758,7 @@ pub fn headline(all: &[Shift]) -> String {
         (0, n) => out.push(format!("{n} {} less in simulation.", words(n))),
         (n, m) => out.push(format!("{n} new {} in simulation, {m} gone.", words(n))),
     }
-    for kind in [Kind::Heat, Kind::Start, Kind::Supplies, Kind::Signals, Kind::Noise] {
+    for kind in [Kind::Pace, Kind::Heat, Kind::Start, Kind::Supplies, Kind::Signals, Kind::Noise] {
         if out.len() == 3 {
             break;
         }

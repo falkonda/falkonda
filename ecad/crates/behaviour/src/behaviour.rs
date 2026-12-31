@@ -1,5 +1,6 @@
 //! What one version of a board does, kept without the board.
 
+use crate::Pace;
 use ecad_advice::Advisor;
 use ecad_bench::{Report, Settings, filled};
 use ecad_board::{Board, NetId};
@@ -41,6 +42,8 @@ pub struct Behaviour {
     pub report: Result<Report, String>,
     pub ways: Vec<Way>,
     pub edges: Vec<Edge>,
+    /// What blinks and swings by itself, or why that can't be said.
+    pub pace: Result<Pace, String>,
     /// The names of parts, with their values, and of nets.
     pub(crate) parts: Vec<(String, String)>,
     pub(crate) nets: Vec<String>,
@@ -53,7 +56,8 @@ impl Behaviour {
         let is_over = || stop.load(Ordering::Relaxed);
         let parts = board.footprints.iter().map(|f| (f.reference().to_owned(), f.value().to_owned())).collect();
         let nets = board.nets.iter().map(ToString::to_string).collect();
-        let mut out = Behaviour { report: Err(String::new()), ways: Vec::new(), edges: Vec::new(), parts, nets };
+        let pace = Ok(Pace::default());
+        let mut out = Behaviour { report: Err(String::new()), ways: Vec::new(), edges: Vec::new(), pace, parts, nets };
         let board = match filled(board) {
             Ok(board) => board,
             Err(why) => {
@@ -67,6 +71,9 @@ impl Behaviour {
         out.report = Report::of(board.clone(), design, settings);
         if is_over() {
             return None;
+        }
+        if let Ok(report) = &out.report {
+            out.pace = Pace::of(&board, design, settings, report.story.as_ref(), stop)?;
         }
         let advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
         out.edges = edges(&advisor, &board, stop);

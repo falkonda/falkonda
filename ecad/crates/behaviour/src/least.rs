@@ -25,6 +25,9 @@ impl Least {
     pub const RUSH: Least = Least { by: 1e-2, share: 0.05 };
     /// This, and so much of what a part is warmer than the air.
     pub const CELSIUS: Least = Least { by: 1.0, share: 0.03 };
+    /// How often something swings, which is counted, and how bright a light is.
+    pub const HERTZ: Least = Least { by: 0.0, share: 0.02 };
+    pub const LIGHT: Least = Least { by: 1e-5, share: 0.05 };
     pub const NOISE: Least = Least { by: 2e-3, share: 0.1 };
     pub const EYE: Least = Least { by: 5e-3, share: 0.03 };
     /// How far an edge goes past its end, as a part of the step.

@@ -13,6 +13,7 @@ ecad-board.workspace = true
 ecad-channel.workspace = true
 ecad-diff.workspace = true
 ecad-intent.workspace = true
+ecad-roles.workspace = true
 ecad-rules.workspace = true
 ecad-schematic.workspace = true
 ecad-shape.workspace = true
