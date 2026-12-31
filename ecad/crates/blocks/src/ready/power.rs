@@ -14,7 +14,7 @@ pub const ESL: f64 = 0.5e-9;
 /// what is left of theirs: 126.8 of 188 µF at 1.8 V (SGM61184), and 148 of 235 µF at 1.2 V (SGM61060).
 pub const FEW_MILLIVOLTS: f64 = 0.68;
 /// Seconds in which a current jumps from one switch to the next, as the plots of the makers show it.
-const EDGE: f64 = 70e-9;
+pub const EDGE: f64 = 70e-9;
 
 /// What a supply does at one input and its full current.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]

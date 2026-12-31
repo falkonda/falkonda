@@ -48,6 +48,26 @@ pub struct Drawing {
     pub words: (String, At),
 }
 
+/// Lines that fit on the page.
+fn wrapped(words: &str) -> String {
+    const LONG: usize = 180;
+    let mut out: Vec<String> = Vec::new();
+    for line in words.lines() {
+        let mut now = String::new();
+        for word in line.split(' ') {
+            if !now.is_empty() && now.chars().count() + word.chars().count() >= LONG {
+                out.push(std::mem::replace(&mut now, " ".into()));
+            }
+            if !now.is_empty() {
+                now.push(' ');
+            }
+            now.push_str(word);
+        }
+        out.push(now);
+    }
+    out.join("\n")
+}
+
 impl Drawing {
     pub fn part(
         &mut self,
@@ -121,6 +141,9 @@ impl Drawing {
         }
         let far = self.ports.iter().map(|p| p.2.0).chain(self.items.iter().map(|i| i.at.0 + 8)).max().unwrap_or(0);
         let low = self.items.iter().map(|i| i.at.1).max().unwrap_or(0);
+        // Lines of words are 2 mm high, and longer ones than the page is wide go on in the next line.
+        let words = wrapped(&self.words.0);
+        let low = low.max(self.words.1.1 + (words.lines().count() as i32 * 8 + 4) / 5 - 25);
         let paper = if far > 214 || low > 125 { "A3" } else { "A4" };
         head.push_str(&format!("(uuid \"{}\")(paper \"{paper}\")(lib_symbols))", new_id()));
         let page = Page::parse(head).map_err(|e| read(e.to_string()))?;
@@ -200,7 +223,7 @@ impl Drawing {
         let at = place(self.words.1);
         e.add(&format!(
             "(text {} (at {} {} 0) (effects (font (size 1.27 1.27)) (justify left top)))",
-            quoted(&self.words.0),
+            quoted(&wrapped(&self.words.0)),
             format_mm(at.x),
             format_mm(at.y)
         ))?;

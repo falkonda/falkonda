@@ -2,6 +2,7 @@
 
 use super::Ready;
 use super::calm::{CALM, Circuit, Curves, Steady, ceramics};
+use super::pair::{AND, behind};
 use super::chips::{CHIPS, Chip, Limit, Loop, Net, Row, Way};
 use super::control::Parts;
 use super::power::{Coil, FEW_MILLIVOLTS, Point, SIZES, input_ripple, left, point, ripple};
@@ -60,7 +61,10 @@ type No = (f64, String);
 
 /// A supply that was worked out with one chip.
 pub(super) struct Worked {
-    pub chip: &'static Chip,
+    /// Of its chip or chips.
+    pub name: String,
+    /// How it works, in a word or two.
+    pub kind: &'static str,
     pub figures: Figures,
     pub ready: Ready,
 }
@@ -86,7 +90,7 @@ pub(super) fn work_out(ask: &Supply) -> Result<Vec<Worked>, String> {
     let mut all = Vec::new();
     let mut best: No = (0.0, "no chip is known for this".into());
     for chip in CHIPS {
-        match with(chip, ask, false) {
+        match with(chip, ask, false, false) {
             Ok(w) => all.push(w),
             Err(no) if no.0 > best.0 => best = (no.0, format!("{}: {}", chip.name, no.1)),
             Err(_) => {}
@@ -96,7 +100,7 @@ pub(super) fn work_out(ask: &Supply) -> Result<Vec<Worked>, String> {
         return Ok(all);
     }
     // A smaller current may be all that it takes.
-    let works = |part: &f64| CHIPS.iter().any(|c| with(c, &Supply { current: part * ask.current, ..*ask }, false).is_ok());
+    let works = |part: &f64| CHIPS.iter().any(|c| with(c, &Supply { current: part * ask.current, ..*ask }, false, false).is_ok());
     let less = (1..20).rev().map(|n| 0.05 * f64::from(n)).find(works);
     Err(match less {
         Some(part) => format!("{}. {} would work", best.1, text((part * ask.current * 100.0).round() / 100.0, "A")),
@@ -107,23 +111,32 @@ pub(super) fn work_out(ask: &Supply) -> Result<Vec<Worked>, String> {
 /// With the chip that a person names, also if it would get too hot, which is said then.
 pub(super) fn work_out_with(ask: &Supply, name: &str) -> Result<Worked, String> {
     check(ask)?;
-    let chip = CHIPS.iter().find(|c| c.name.eq_ignore_ascii_case(name)).ok_or_else(|| {
+    let find = |name: &str| CHIPS.iter().find(|c| c.name.eq_ignore_ascii_case(name.trim()));
+    if let Some((first, last)) = name.split_once(AND.trim())
+        && let (Some(first), Some(last)) = (find(first), find(last))
+    {
+        let why = || format!("{name}: together they cannot do it");
+        return behind(ask, last, Some(first.name)).ok_or_else(why);
+    }
+    let chip = find(name).ok_or_else(|| {
         let all: Vec<&str> = CHIPS.iter().map(|c| c.name).collect();
         format!("'{name}' is not among the chips with known figures: {}", all.join(", "))
     })?;
-    with(chip, ask, true).map_err(|no| format!("{name}: {}", no.1))
+    with(chip, ask, true, false).map_err(|no| format!("{name}: {}", no.1))
 }
 
-fn volts(v: f64) -> String {
+pub(super) fn volts(v: f64) -> String {
     format!("{} V", (v * 1000.0).round() / 1000.0)
 }
 
-fn range((low, high): (f64, f64)) -> String {
+pub(super) fn range((low, high): (f64, f64)) -> String {
     if low == high { volts(low) } else { format!("{} to {}", (low * 1000.0).round() / 1000.0, volts(high)) }
 }
 
 const RESISTOR: &str = "Resistor_SMD:R_0603_1608Metric";
 const SMALL: &str = "Capacitor_SMD:C_0603_1608Metric";
+/// At the output of one that takes ripple away.
+const FILTERS: f64 = 10e-6;
 /// The room of a small resistor or capacitor on the board, in square millimetres.
 const SMALL_ROOM: f64 = 3.0 * 1.5;
 
@@ -187,10 +200,12 @@ struct Plan<'a> {
     circuit: Option<Circuit>,
     /// Capacitors at the output.
     count: usize,
+    /// Takes the ripple of another supply away.
+    is_filter: bool,
 }
 
-/// `anyway`: also if it gets too hot.
-fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
+/// `anyway`: also if it gets too hot. `is_filter`: a linear one that takes the ripple of another supply away.
+pub(super) fn with(chip: &'static Chip, ask: &Supply, anyway: bool, is_filter: bool) -> Result<Worked, No> {
     let Supply { input: (low, high), output, current, ambient } = *ask;
     let crosses = low < 1.05 * output && high > 0.95 * output;
     match chip.way {
@@ -227,6 +242,7 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
         price: f64::from(chip.price),
         circuit: None,
         count: 0,
+        is_filter,
     };
     let points = match chip.way {
         Way::Linear => plan.linear()?,
@@ -262,18 +278,14 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
         Way::Both => "switching up and down",
         _ => "switching",
     };
-    let (least, most) = (figures.efficiency.0.min(figures.efficiency.1), figures.efficiency.0.max(figures.efficiency.1));
-    let percent = match (100.0 * least).round() == (100.0 * most).round() {
-        true => format!("{:.0}%", 100.0 * most),
-        false => format!("{:.0} to {:.0}%", 100.0 * least, 100.0 * most),
-    };
     let summary = format!(
-        "{} ({:.2} to {:.2} V), {} from {}, {kind}: {percent} efficient",
+        "{} ({:.2} to {:.2} V), {} from {}, {kind}: {} efficient",
         volts(output),
         bounds.0,
         bounds.1,
         text(current, "A"),
         range(ask.input),
+        figures.percent(),
     );
     let mut why = format!("{hot:.0} °C hot in air of {ambient} °C, as it turns up to {} into heat", text(worst, "W"));
     if figures.hertz > 0.0 {
@@ -284,7 +296,7 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     let mut ready = Ready::new(format!("{} supply", volts(output)), summary, plan.check, drawing, words);
     ready.figures = Some(figures);
     ready.curves = curves;
-    Ok(Worked { chip, figures, ready })
+    Ok(Worked { name: chip.name.to_owned(), kind: super::offers::kind(chip.way), figures, ready })
 }
 
 impl Plan<'_> {
@@ -311,8 +323,11 @@ impl Plan<'_> {
         }
         let why = "the value of the datasheet; rated for twice the voltage, as ceramic capacitors lose value near their limit";
         for (volts, between, role) in [(high, (Net::In, Net::Ground), "Input capacitor"), (output, (Net::Out, Net::Ground), "Output capacitor")] {
-            let c = Ceramic::new(chip.at_input.1, (2.0 * volts).clamp(10.0, 50.0)).ok_or((6.0, "no capacitor is rated for this".to_owned()))?;
             let is_input = role.starts_with("In");
+            let is_larger = self.is_filter && !is_input;
+            let farads = if is_larger { chip.at_input.1.max(FILTERS) } else { chip.at_input.1 };
+            let why = if is_larger { "larger than in the datasheet, as it is what holds the ripple back at the speed of the first supply" } else { why };
+            let c = Ceramic::new(farads, (2.0 * volts).clamp(10.0, 50.0)).ok_or((6.0, "no capacitor is rated for this".to_owned()))?;
             *(if is_input { &mut self.figures.at_input } else { &mut self.figures.at_output }) = c.left(volts);
             self.add_all(1, &c, between, role, why);
         }

@@ -16,7 +16,7 @@ pub struct Bit {
     pub why: String,
 }
 
-const GAP: i32 = 14;
+const GAP: i32 = 16;
 const RAIL: i32 = 28;
 const BELOW: i32 = 56;
 

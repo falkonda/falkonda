@@ -208,7 +208,7 @@ fn what_is_wished_comes_first() {
     assert!(cool.figures.loss <= small.figures.loss && small.figures.area < cool.figures.area);
     // What does not switch has no ripple.
     let quiet = first(ask(12.0, 12.0, 5.0, 0.05), Wish::Quiet);
-    assert_eq!((quiet.chip, quiet.figures.ripple), ("SGM2212", 0.0));
+    assert_eq!((quiet.chip.as_str(), quiet.figures.ripple), ("SGM2212", 0.0));
 }
 
 #[test]

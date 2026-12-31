@@ -159,7 +159,7 @@ impl App {
                         (best, _) => capital(&best.join(", ")),
                     };
                     self.ui.text(head.cut_top(18.0), Side::Left, &best, text(theme::BODY, theme::TEXT).semibold());
-                    self.ui.text(head, Side::Left, offer.chip, text(theme::SMALL, theme::QUIET));
+                    self.ui.text(head, Side::Left, &offer.chip, text(theme::SMALL, theme::QUIET));
                     for (_, cells) in &table {
                         let style = text(theme::BODY, theme::TEXT);
                         self.ui.text(inner.cut_top(ROW), Side::Left, &cells[k], if k == s.chosen { style.medium() } else { style });

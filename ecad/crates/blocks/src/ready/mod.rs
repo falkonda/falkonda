@@ -10,6 +10,7 @@ mod control;
 pub(crate) mod draw;
 pub(crate) mod lay;
 mod offers;
+mod pair;
 mod power;
 mod sketch;
 mod supply;
