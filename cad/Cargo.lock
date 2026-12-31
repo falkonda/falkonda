@@ -1311,6 +1311,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
 ]
 
@@ -1369,6 +1370,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
  "serde_json",
 ]
@@ -1442,6 +1444,7 @@ dependencies = [
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -1638,6 +1641,7 @@ dependencies = [
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -1707,6 +1711,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-geom",
+ "ecad-save",
  "ecad-sexpr",
  "image",
  "jiff",
@@ -1770,6 +1775,10 @@ dependencies = [
  "fancy-regex",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-save"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-scene"
@@ -1946,6 +1955,16 @@ dependencies = [
  "ecad-rules",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-shape",
+]
+
+[[package]]
+name = "ecad-ways"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-roles",
  "ecad-shape",
 ]
 

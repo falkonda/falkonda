@@ -102,7 +102,7 @@ impl Subject {
 /// Writes one PDF, or an SVG for each page, whose names tell them apart.
 fn write(file: &Path, all: &[Page], is_svg: bool) -> std::io::Result<Vec<PathBuf>> {
     if !is_svg {
-        std::fs::write(file, pdf(all))?;
+        ecad_save::write(file, pdf(all))?;
         return Ok(vec![file.to_owned()]);
     }
     let name = file.file_stem().unwrap_or_default().to_string_lossy();
@@ -114,7 +114,7 @@ fn write(file: &Path, all: &[Page], is_svg: bool) -> std::io::Result<Vec<PathBuf
             1 => file.to_owned(),
             _ => file.with_file_name(format!("{name} {own}.svg")),
         };
-        std::fs::write(&path, svg(page))?;
+        ecad_save::write(&path, svg(page))?;
         out.push(path);
     }
     Ok(out)

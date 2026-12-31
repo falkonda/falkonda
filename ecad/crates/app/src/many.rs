@@ -161,7 +161,7 @@ impl App {
                 std::fs::create_dir_all(&folder)?;
                 let all: Vec<&Board> = boards.iter().map(|b| &**b).collect();
                 let files = ecad_finish::panel_files(&list.designs(&all, &names), &panel, &name);
-                files.iter().try_for_each(|f| std::fs::write(folder.join(&f.name), &f.bytes))
+                files.iter().try_for_each(|f| ecad_save::write(folder.join(&f.name), &f.bytes))
             };
             if send.send(write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))).is_ok() {
                 wake();

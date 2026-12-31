@@ -144,10 +144,7 @@ impl Decided {
             return Err(io::Error::other("it is not a project file"));
         }
         json[PLACE]["checks"] = json!({ "fine": self.fine, "hidden": self.hidden });
-        // Never leaves half a file behind.
-        let beside = file.with_extension("kicad_pro.new");
-        std::fs::write(&beside, format!("{json:#}\n"))?;
-        std::fs::rename(beside, file)
+        ecad_save::write(file, format!("{json:#}\n"))
     }
 
     /// Puts a finding to those that are open or to those that are fine, or nowhere if its kind is hidden.

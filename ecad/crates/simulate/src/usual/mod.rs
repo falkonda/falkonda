@@ -1,12 +1,15 @@
 //! Usual models for parts that nobody gave one, so that a circuit can be tried out without any setup. KiCad
 //! leaves such parts out. Who asks for these is told which parts got one.
 
+mod logic;
+mod package;
+mod power;
+
 use crate::fields::{DEVICE, LIBRARY, NAME, PARAMS, PINS, SUBTYPE, UNITS};
 use ecad_roles::amps::{self, Amplifier};
-use ecad_roles::names::{N_FIELD, NPN, P_FIELD, PNP, ZENER, has, is_schottky, light, zener_volts};
-use ecad_roles::supply::volts_of_name;
+use ecad_roles::names::{ZENER, has, is_schottky, light, zener_volts};
 use ecad_roles::value;
-use ecad_schematic::{Design, LibPin, PinKind};
+use ecad_schematic::{Design, LibPin, LibSymbol, PinKind};
 
 /// A model for a part, and what it is in words.
 pub(crate) struct StandIn {
@@ -74,23 +77,67 @@ pub(crate) fn of(design: &Design, part: usize) -> Option<StandIn> {
     let part = &design.parts[part];
     let symbol = design.symbol(part);
     let lib = design.page(part.sheet).lib(symbol)?;
-    let name = format!("{} {}", symbol.lib_id, part.value).to_uppercase();
+    let own: Vec<&LibPin> = design.pins(part).map(|p| p.pin).collect();
+    let others = design.parts.iter().filter(|p| p.reference == part.reference);
+    let is_drawn = |number: &str| others.clone().any(|p| design.pins(p).any(|pin| pin.pin.number == number));
+    of_symbol(&symbol.lib_id, lib, [&part.reference, &part.value], own, &is_drawn)
+}
+
+/// The same for a symbol of a library. `own` are the pins of the unit, and `is_drawn` says whether a pin of the
+/// package is on any page.
+fn of_symbol(
+    id: &str,
+    lib: &LibSymbol,
+    [reference, value]: [&str; 2],
+    mut own: Vec<&LibPin>,
+    is_drawn: &dyn Fn(&str) -> bool,
+) -> Option<StandIn> {
+    own.retain(|p| p.kind != PinKind::NoConnect);
+    let name = format!("{id} {value}").to_uppercase();
     let about = About {
         all: format!("{name} {} {}", lib.description, lib.keywords).to_uppercase(),
-        value: part.value.to_uppercase(),
-        reference: part.reference.to_uppercase(),
+        value: value.to_uppercase(),
+        reference: reference.to_uppercase(),
         name,
     };
-    let own: Vec<&LibPin> = design.pins(part).map(|p| p.pin).filter(|p| p.kind != PinKind::NoConnect).collect();
     let is_whole = lib.units <= 1;
     let whole = || {
-        diode(&about, &own)
-            .or_else(|| transistor(&about, &own))
-            .or_else(|| regulator(&about, &own))
+        power::supply(&about, &own)
+            .or_else(|| diode(&about, &own))
             .or_else(|| two_pins(&about, &own))
             .or_else(|| potentiometer(&about, &own))
     };
+    // What sits in one package together is one model, whatever unit is asked.
+    let together = package::drivers(&about, lib)
+        .or_else(|| package::diodes(&about, lib))
+        .or_else(|| package::transistors(&about, lib))
+        .or_else(|| package::resistors(&about, lib))
+        .or_else(|| logic::logic(&about, lib, is_drawn));
+    if together.is_some() {
+        return together;
+    }
     amplifier(&about, &own, is_whole).or_else(|| is_whole.then(whole)?)
+}
+
+/// The usual model of a symbol.
+#[derive(Clone, Debug)]
+pub struct Usual {
+    /// What it is, in words.
+    pub says: String,
+    /// The subcircuit if it is one, which has its own lines.
+    pub subcircuit: Option<String>,
+    /// Its pins, as `number=name of the pin in the model`.
+    pub pins: String,
+}
+
+/// The usual model of a symbol of a library. None if it has none.
+pub fn usual(id: &str, lib: &LibSymbol) -> Option<Usual> {
+    let value = id.rsplit(':').next()?;
+    let unit = |unit: u32| lib.pins.iter().filter(move |p| p.unit == 0 || p.unit == unit).filter(|p| p.body <= 1);
+    let own = (1..=lib.units.max(1)).find_map(|u| of_symbol(id, lib, [&lib.reference, value], unit(u).collect(), &|_| true))?;
+    let made = own.fields.iter().find(|f| f.0 == LIBRARY).and_then(|f| f.1.strip_prefix(MADE));
+    let pins = own.fields.iter().find(|f| f.0 == PINS).map(|f| f.1.clone()).unwrap_or_default();
+    Some(Usual { subcircuit: made.and_then(library), says: own.says, pins })
 }
 
 fn device(device: &str, subtype: &str, pins: String, params: String, says: String) -> StandIn {
@@ -127,37 +174,13 @@ fn diode(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     Some(device("D", "", told(&[("A", &anode), ("K", &cathode)]), params, says))
 }
 
-fn transistor(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
-    let of = |names: &[&str]| number_of(pins, names);
-    if let (Some(b), Some(c), Some(e)) = (of(&["B", "BASE"]), of(&["C", "COLLECTOR"]), of(&["E", "EMITTER"])) {
-        if has(&about.all, &["DIGITAL TRANSISTOR", "DARLINGTON", "PREBIASED", "PRE-BIASED"]) {
-            return None;
-        }
-        let is_pnp = about.is_first(&["PNP"], &["NPN"], [&PNP, &NPN])?;
-        let kind = if is_pnp { "PNP" } else { "NPN" };
-        let pins = told(&[("C", &c), ("B", &b), ("E", &e)]);
-        return Some(device(kind, "GUMMELPOON", pins, BIPOLAR.to_owned(), format!("a common {kind} transistor")));
-    }
-    let (g, d, s) = (of(&["G", "GATE"])?, of(&["D", "DRAIN"])?, of(&["S", "SOURCE"])?);
-    // These conduct while nothing is at their gate.
-    if has(&about.all, &["JFET", "DEPLETION", "GAN"]) {
-        return None;
-    }
-    let (p, n) = (["P-CH", "PMOS", "P-MOS", "P CH"], ["N-CH", "NMOS", "N-MOS", "N CH"]);
-    let is_p = about.is_first(&p, &n, [&P_FIELD, &N_FIELD])?;
-    let (starts, ohms) = match () {
-        () if has(&about.name, &["2N700", "BSS138", "BS170", "BSS84", "BSS123"]) => (1.6, 2.0),
-        () if has(&about.all, &["IRF", "TO-220", "TO-247", "IRLZ", "STP"]) => (3.0, 0.03),
-        () => (1.2, 0.04),
-    };
-    let (kind, sign, letter) = if is_p { ("PMOS", "-", "P") } else { ("NMOS", "", "N") };
-    let params = format!("vto={sign}{starts} kp={} rd={} is=1p", 2.0 / ohms, ohms / 2.0);
-    let pins = told(&[("D", &d), ("G", &g), ("S", &s)]);
-    Some(device(kind, "VDMOS", pins, params, format!("a common {letter}-channel transistor")))
+/// The name of a model as SPICE takes it.
+fn called(name: &str) -> String {
+    name.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
 }
 
 fn made(name: &str, pins: String, says: String) -> StandIn {
-    let fields = vec![(LIBRARY, format!("{MADE}{name}")), (NAME, name.replace([' ', '/', '.', '-'], "_")), (PINS, pins)];
+    let fields = vec![(LIBRARY, format!("{MADE}{name}")), (NAME, called(name)), (PINS, pins)];
     StandIn { fields, says }
 }
 
@@ -199,33 +222,16 @@ fn amplifier(about: &About, pins: &[&LibPin], is_whole: bool) -> Option<StandIn>
     Some(out)
 }
 
-/// Those with three ends that make a fixed voltage above ground.
-fn regulator(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
-    if has(&about.all, &["SWITCHING", "NEGATIVE", "BUCK", "BOOST", "ADJUSTABLE", "REFERENCE"]) {
-        return None;
-    }
-    let of = |names: &[&str]| number_of(pins, names);
-    let input = of(&["VI", "VIN", "IN", "INPUT"])?;
-    let output = of(&["VO", "VOUT", "OUT", "OUTPUT"])?;
-    let ground = of(&["GND", "VSS"])?;
-    let names = ["VI", "VIN", "IN", "INPUT", "VO", "VOUT", "OUT", "OUTPUT", "GND", "VSS", "TAB", "NC"];
-    // What else there is, such as a pin that turns it on, would matter.
-    if pins.iter().any(|p| !names.contains(&&*plain(&p.name))) {
-        return None;
-    }
-    let volts = volts_of_name(&about.value).or_else(|| volts_of_name(&about.name)).filter(|v| *v > 0.0)?;
-    let loses = match () {
-        () if about.all.contains("1117") => 1.1,
-        () if has(&about.all, &["LOW DROP", "LOW-DROP", "LDO"]) => 0.3,
-        () => 2.0,
-    };
-    let says = format!("a common regulator that makes {volts} V and needs {loses} V more");
-    Some(made(&format!("regulator/{volts}/{loses}"), told(&[("in", &input), ("out", &output), ("gnd", &ground)]), says))
-}
-
 /// Parts that pass current from one pin to the other, but have letters that SPICE knows nothing of.
 fn two_pins(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let [a, b] = pins else { return None };
+    if about.is_called(&["BATTERY", "CELL"]) || about.reference.starts_with("BT") {
+        let plus = number_of(pins, &["+"]).unwrap_or(a.number.clone());
+        let minus = if plus == a.number { &b.number } else { &a.number };
+        let (volts, ohms) = battery(&about.value)?;
+        let says = format!("a battery of {volts} V with {ohms} Ω inside");
+        return Some(made(&format!("battery/{volts}/{ohms}"), told(&[("plus", &plus), ("minus", minus)]), says));
+    }
     let resistor = |ohms: f64, says: String| {
         device("R", "", told(&[("+", &a.number), ("-", &b.number)]), format!("r={ohms}"), says)
     };
@@ -239,8 +245,47 @@ fn two_pins(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
         let ohms = value::number(&about.value).filter(|v| *v > 0.0)?;
         return Some(resistor(ohms, format!("a resistor of {ohms} Ω, as it is at 25 °C")));
     }
+    let by_light = BY_LIGHT.iter().find(|l| about.value.strip_prefix("GL").is_some_and(|v| v.starts_with(l.0)));
+    if by_light.is_some() || about.is_called(&["LDR", "PHOTORESISTOR"]) || about.all.contains("LIGHT DEPENDENT") {
+        let ohms = by_light.map(|l| l.1).or(value::number(&about.value).filter(|v| *v > 0.0)).unwrap_or(15e3);
+        return Some(resistor(ohms, format!("a resistor of {} kΩ, as it is in dim light of ten lux", ohms / 1e3)));
+    }
     None
 }
+
+/// The voltage of a battery and the resistance inside of a fresh one, by its usual name or the voltage that its
+/// value says. One that says nothing is taken for a lithium cell, as when a board is simulated.
+fn battery(value: &str) -> Option<(f64, f64)> {
+    const KINDS: [(&[&str], f64, f64); 9] = [
+        (&["CR123", "CR2"], 3.0, 0.3),
+        (&["CR", "ML", "VL", "BR"], 3.0, 12.0),
+        (&["LR44", "AG13", "SR44", "LR41"], 1.5, 5.0),
+        (&["6LR61", "PP3", "9V"], 9.0, 1.7),
+        (&["LR6", "LR03", "AAA", "AA", "MIGNON", "ALKALI"], 1.5, 0.15),
+        (&["LIFEPO"], 3.2, 0.05),
+        (&["NIMH", "NICD"], 1.2, 0.05),
+        (&["LIPO", "LI-PO", "LI-ION", "LIION", "18650", "21700", "14500", "16340", "LP"], 3.7, 0.05),
+        (&["BATTERY", "CELL"], 3.7, 0.05),
+    ];
+    // `2xAA` are two in a row.
+    let several = value.split_once('X').and_then(|(n, rest)| Some((n.trim().parse::<u32>().ok()?, rest.trim())));
+    let (count, value) = several.filter(|s| (1..=24).contains(&s.0)).unwrap_or((1, value));
+    let count = f64::from(count);
+    // `CR20…` are flat cells, and a `CR2` is a thick one.
+    let is_flat = value.starts_with("CR2") && value.as_bytes().get(3).is_some_and(u8::is_ascii_digit);
+    let kinds = KINDS.iter().filter(|k| !(is_flat && k.1 == 3.0 && k.2 < 1.0 && !value.starts_with("CR123")));
+    let named = kinds.clone().find(|k| k.0.iter().any(|n| value.split_whitespace().any(|w| w.starts_with(n))));
+    let volts = value::number(value).filter(|v| *v > 0.0 && *v < 1000.0);
+    match (named, volts) {
+        (Some(k), _) => Some((count * k.1, count * k.2)),
+        (None, Some(v)) => Some((v, 0.05)),
+        _ => None,
+    }
+}
+
+/// Light dependent resistors in dim light, ten lux, from the middle of what their data sheet allows.
+const BY_LIGHT: [(&str, f64); 6] =
+    [("5506", 3.5e3), ("5516", 7.5e3), ("5528", 15e3), ("5537", 25e3), ("5539", 75e3), ("5549", 150e3)];
 
 fn potentiometer(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let [_, _, _] = pins else { return None };
@@ -258,7 +303,7 @@ fn potentiometer(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
 /// A library that is made here, by its name behind [`MADE`].
 pub(crate) fn library(name: &str) -> Option<String> {
     let words: Vec<&str> = name.split('/').collect();
-    let called = name.replace([' ', '/', '.', '-'], "_");
+    let called = called(name);
     let (pins, body) = match words[..] {
         ["amplifier", kind] => {
             let known = amps::AMPLIFIERS.iter().find(|a| a.0 == kind).map(|a| a.1);
@@ -274,19 +319,48 @@ pub(crate) fn library(name: &str) -> Option<String> {
             let body = "B1 x 0 V=v(low)+v(high,low)*(0.5+0.5*tanh(1e4*v(plus,minus)))\nR1 x out 50\n";
             ("plus minus out high low", body.to_owned())
         }
-        ["regulator", volts, loses] => {
-            // It takes at its input what it gives, and 5 mA for itself.
-            let body = format!(
-                "B1 x gnd V=max(0,min({volts},v(in,gnd)-{loses}))\nV1 x y 0\nR1 y out 0.05\n\
-                 B2 in gnd I=max(0,i(V1))+5m*tanh(v(in,gnd))\n"
-            );
-            ("in out gnd", body)
-        }
+        ["battery", volts, ohms] => ("plus minus", format!("V1 x minus {volts}\nR1 plus x {ohms}\n")),
         ["potentiometer", ohms] => {
             let half = ohms.parse::<f64>().ok()? / 2.0;
             ("a wiper b", format!("R1 a wiper {half}\nR2 wiper b {half}\n"))
         }
+        ["package", words] => {
+            let (pins, body) = package::body(words)?;
+            return Some(format!(".subckt {called} {pins}\n{body}.ends\n"));
+        }
+        ["logic", name, ends] => {
+            let (pins, body) = logic::body(name, ends)?;
+            return Some(format!(".subckt {called} {pins}\n{body}.ends\n"));
+        }
+        ["power", kind, ref words @ ..] => {
+            let (pins, body) = power::body(kind, words)?;
+            return Some(format!(".subckt {called} {pins}\n{body}.ends\n"));
+        }
         _ => return None,
     };
     Some(format!(".subckt {called} {pins}\n{body}.ends\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::battery;
+
+    #[test]
+    fn batteries_are_known_by_their_names() {
+        for (name, wanted) in [
+            ("CR2032", Some((3.0, 12.0))),
+            ("CR2", Some((3.0, 0.3))),
+            ("CR123A", Some((3.0, 0.3))),
+            ("ML2020", Some((3.0, 12.0))),
+            ("2X AA", Some((3.0, 0.3))),
+            ("9V", Some((9.0, 1.7))),
+            ("18650", Some((3.7, 0.05))),
+            ("LIPO 500MAH", Some((3.7, 0.05))),
+            ("BATTERY_CELL", Some((3.7, 0.05))),
+            ("12V", Some((12.0, 0.05))),
+            ("KEYSTONE", None),
+        ] {
+            assert_eq!(battery(name), wanted, "{name}");
+        }
+    }
 }

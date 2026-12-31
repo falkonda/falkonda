@@ -24,7 +24,7 @@ fn in_text(e: &ecad_sexpr::Error) -> Said {
         ErrorKind::UnclosedList | ErrorKind::UnterminatedString => {
             say!("its end is missing, as if it was not copied or saved completely")
         }
-        ErrorKind::TooLarge | ErrorKind::TrailingText => e.to_string().into(),
+        ErrorKind::TooLarge | ErrorKind::TooDeep | ErrorKind::TrailingText => e.to_string().into(),
     }
 }
 

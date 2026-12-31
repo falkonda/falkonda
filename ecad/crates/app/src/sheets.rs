@@ -1377,7 +1377,7 @@ impl App {
                 let (send, writing) = channel();
                 self.compute.pool.spawn(move || {
                     let all: Vec<Drawing> = all.into_iter().map(Arc::unwrap_or_clone).collect();
-                    let done = std::fs::write(&file, ecad_drawing::as_pdf(&all)).map(|()| file);
+                    let done = ecad_save::write(&file, ecad_drawing::as_pdf(&all)).map(|()| file);
                     if send.send(done.map_err(|e| crate::unread::unwritten(&e))).is_ok() {
                         wake();
                     }

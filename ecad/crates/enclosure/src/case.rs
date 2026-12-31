@@ -19,6 +19,8 @@ pub struct Piece {
     pub is_guess: bool,
     /// One sees through it.
     pub is_clear: bool,
+    /// It is no case, but belongs to this board, by its number in the product.
+    pub guest: Option<usize>,
 }
 
 /// A case, in the coordinates of its file, in millimetres.
@@ -61,7 +63,7 @@ impl Case {
                 None => format!("piece {}", pieces.len() + 1),
             };
             let is_clear = b.solid.pieces.iter().all(|p| p.material.opacity < 0.95);
-            pieces.push(Piece { name, room, volume: volume.abs(), matter: known.unwrap_or(PLASTIC), is_guess: known.is_none(), is_clear, solid: b.solid });
+            pieces.push(Piece { name, room, volume: volume.abs(), matter: known.unwrap_or(PLASTIC), is_guess: known.is_none(), is_clear, guest: None, solid: b.solid });
         }
         if pieces.is_empty() {
             return Err(Error::Empty);
@@ -82,6 +84,13 @@ impl Case {
     pub fn without(self, out: &[usize]) -> Case {
         let own = self.pieces.into_iter().enumerate();
         let pieces = own.filter(|(i, _)| !out.contains(i)).map(|(_, p)| p).collect();
+        Case::of(pieces, self.warnings)
+    }
+
+    /// The same with things that stand in it.
+    pub(crate) fn with(self, guests: impl IntoIterator<Item = Piece>) -> Case {
+        let mut pieces = self.pieces;
+        pieces.extend(guests);
         Case::of(pieces, self.warnings)
     }
 
@@ -128,7 +137,7 @@ pub(crate) fn triangles(solid: &Solid, of: u32) -> impl Iterator<Item = Triangle
 }
 
 /// The box around a body, and its volume.
-fn about(solid: &Solid) -> (Room, f64) {
+pub(crate) fn about(solid: &Solid) -> (Room, f64) {
     let mut room = NOWHERE;
     let all: Vec<Triangle> = triangles(solid, 0).collect();
     room = all.iter().fold(room, |r, t| both(r, t.room()));

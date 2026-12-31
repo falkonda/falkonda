@@ -14,6 +14,7 @@ use ecad_guide::{Basis, Fix, Level, Mark, Tip};
 use ecad_roles::{BondKind, Kind, NetKind, Pad, PadRef};
 use ecad_schematic::PinKind;
 use ecad_sexpr::NodeId;
+use ecad_ways::Ways;
 use ecad_signal::current::{Barrel, loop_over_plane};
 use std::collections::HashMap;
 
@@ -335,5 +336,87 @@ impl Advisor {
         );
         let change = move |e: &mut ecad_board::Edit| shift.apply(e);
         Some(Fix::board(&label, change).with_ghost(vec![Mark::point(moved)]))
+    }
+}
+
+/// The way from a supply pin of a chip to the capacitor with the shortest one, and on to ground, as the copper goes.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Loop {
+    pub pin: PadRef,
+    /// The pad of the capacitor on the supply.
+    pub capacitor: PadRef,
+    pub is_switching: bool,
+    /// To the nearest capacitor straight on, in millimetres.
+    pub straight: f64,
+    /// Along the copper. None if it is open.
+    pub way: Option<f64>,
+    /// From the capacitor to the next copper area or hole of the ground, or to a ground pin of the chip.
+    pub to_ground: Option<f64>,
+    /// Of the whole loop, in nanohenries, and the least that it can have with the parts where they are.
+    pub inductance: Option<f64>,
+    pub least: f64,
+}
+
+impl Loop {
+    fn limit(&self) -> f64 {
+        1.1 * if self.is_switching { FAR_FOR_SWITCHING } else { FAR }
+    }
+
+    /// Whether the tracks make it too long, and not already the places of the parts. Open ones are not counted.
+    pub fn is_spoiled(&self) -> bool {
+        self.least <= self.limit() && self.inductance.is_some_and(|i| i > self.limit().max(1.5 * self.least))
+    }
+}
+
+impl Advisor {
+    /// The loops of all supply pins that have a capacitor. `board` is the one that this was made for.
+    pub fn loops(&self, board: &Board) -> Vec<Loop> {
+        let at = |r: PadRef| board.footprints[r.part as usize].pads[r.pad as usize].position;
+        let height = match self.picture.layers[..] {
+            [] | [_] | [_, _] => self.lines.stack.height(),
+            [a, b, ..] => self.lines.stack.distance(a, b).unwrap_or(1.0),
+        };
+        let mut nets: HashMap<NetId, Ways> = HashMap::new();
+        let pads_of = |net: NetId| &self.roles.nets[net.0 as usize].pads;
+        let mut out = Vec::new();
+        for rail in self.rails(board, &at) {
+            let Some(near) = &rail.nearest else { continue };
+            let back = self.other_pad(near.pad).map(|g| self.net_of(g));
+            let is_back = |n: NetId| Some(n) == back || self.roles.kind(n) == NetKind::Ground;
+            let of_chip = |net: NetId| pads_of(net).iter().copied().filter(|r| r.part == rail.pin.part).collect::<Vec<_>>();
+            // The current takes the capacitor with the shortest way, which need not be the nearest one.
+            let all = pads_of(rail.net).iter().filter_map(|&r| Some((r, self.other_pad(r).filter(|&g| is_back(self.net_of(g)))?)));
+            let (caps, grounds): (Vec<PadRef>, Vec<PadRef>) = all.unzip();
+            let ways = nets.entry(rail.net).or_insert_with(|| Ways::of(board, rail.net, pads_of(rail.net)));
+            let ways = ways.between(&of_chip(rail.net), &caps);
+            let mut found: Vec<(f64, usize)> = ways.iter().enumerate().filter_map(|(i, w)| Some(((*w)?, i))).collect();
+            found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let mut best: Option<(f64, f64, usize)> = None;
+            for (way, i) in found {
+                if best.is_some_and(|b| b.0 + b.1 <= way) {
+                    break;
+                }
+                let net = self.net_of(grounds[i]);
+                let copper = nets.entry(net).or_insert_with(|| Ways::of(board, net, pads_of(net)));
+                let Some(down) = copper.down(grounds[i], &of_chip(net)) else { continue };
+                if best.is_none_or(|b| way + down < b.0 + b.1) {
+                    best = Some((way, down, i));
+                }
+            }
+            let least = near.inductance;
+            // What the tracks take more than the straight way lies over ground like that.
+            let more = best.map(|(w, g, _)| ((w - near.away).max(0.0) + g) * loop_over_plane(WIDTH, height));
+            out.push(Loop {
+                pin: rail.pin,
+                capacitor: best.map_or(near.pad, |b| caps[b.2]),
+                is_switching: rail.is_switching,
+                straight: near.away,
+                way: best.map(|b| b.0),
+                to_ground: best.map(|b| b.1),
+                inductance: more.map(|m| least + m),
+                least,
+            });
+        }
+        out
     }
 }

@@ -8,7 +8,7 @@ there twice under another name, and all are open designs: phones and the like, w
 | What | 2 layers (19) | More (28) | Can we? |
 | --- | --- | --- | --- |
 | Areas of copper for supplies on outer layers | 8 | 17 | Yes (`supply-areas.md`). Not yet for the switched node of a converter |
-| Tracks side by side, at least 15 % of all length | 9 | 21 | By chance: 21 % of our length lies so, 23 % of theirs. No bus is laid as one |
+| Tracks side by side, at least 15 % of all length | 9 | 21 | Yes (`buses.rs`): of groups of four lines or more 65 % lie so, 52 % of theirs. On BeagleBone Black less than theirs |
 | Curved tracks | 3 | 11 | No. Mostly in evened lengths |
 | Thin necks at pads | 4 | 9 | Yes |
 | Three or more sizes of vias | 1 | 8 | Two for each class |
@@ -28,7 +28,7 @@ of `quality` and the ground vias of `stitch.rs` look after that).
 By how often it matters, and how much worse a board is without it:
 1. Blind, buried and laser vias. Done where a connection has no way otherwise. Next: fewer layers or a smaller board because of them, and one laser through two sheets.
 2. Areas of copper for supplies. Done after routing, where room is left. Next: planned before the tracks, so that these leave room, and where many vias have to lead into them.
-3. Buses as one: lines of the same bus side by side, in order, changing layers together.
+3. Buses as one: side by side is done where a better way of each line is looked for. Next: in order, changing layers together, and already in the plan, as on full boards most layers are settled there.
 4. Equal circuits laid alike (channels, phases, memories).
 5. Gaps and widths for each rule area. Gaps are done, also for tracks that only reach into one. Next: wider tracks where an area asks for them.
 6. Curves in evened lengths, room for teardrops, vias drilled out from behind.

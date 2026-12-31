@@ -144,7 +144,7 @@ impl App {
         if is_low && self.ready_button(Area { h: 36.0, y: rest.y + 4.0, ..rest }) {
             return click;
         }
-        let hint = say!("Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS or DipTrace");
+        let hint = say!("Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, or Gerber files");
         self.ui.paragraph(rest.cut_top(38.0), hint, 17.0, text(theme::SMALL, theme::QUIET));
         if let Some(name) = self.doc.as_ref().map(|d| d.name()) {
             rest.cut_top(8.0);

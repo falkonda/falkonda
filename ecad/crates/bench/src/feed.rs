@@ -637,15 +637,18 @@ impl Builder<'_> {
         } else if let (Some(volts), &[input]) = (rails.volts(o.sense), &o.inputs[..]) {
             rails.learn(v.net(input), volts);
         }
+        let told = v.regulator(o.part).and_then(|r| r.ohms);
+        let ohms = told.unwrap_or(0.06);
         match o.inputs[..] {
-            [input] => self.add(o.part, Does::Switch { ohms: 0.06 }, [End::Pad(input), o.out]),
+            [input] => self.add(o.part, Does::Switch { ohms }, [End::Pad(input), o.out]),
             _ => {
                 for &input in &o.inputs {
                     self.add(o.part, Does::Diode(Curve::Ideal(0.05)), [End::Pad(input), o.out]);
                 }
             }
         }
-        self.say(o.part, Grade::Guess, "a switch for a supply, taken as on, with 0.06 Ω");
+        let grade = if told.is_some() { Grade::Known } else { Grade::Guess };
+        self.say(o.part, grade, format!("a switch for a supply, taken as on, with {ohms} Ω"));
         true
     }
 }

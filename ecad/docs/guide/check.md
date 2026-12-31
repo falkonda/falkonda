@@ -40,6 +40,19 @@ ecad returns board.kicad_pcb SPI_SCK   # one signal, more exactly
 
 It is worked out from the copper as it is filled now. What happens inside the chips it can't know.
 
+## Are the tracks good, not only allowed?
+
+A board can keep every rule and still work badly: a supply track that gets warm, a capacitor that is close to its chip but far
+away along the copper, a pair whose lines go separate ways. When all is joined, *Route* looks for such things by itself and
+lists them in the panel at the side.
+
+```sh
+ecad quality board.kicad_pcb                   # any board, also one that somebody laid by hand
+ecad quality mine.kicad_pcb theirs.kicad_pcb   # numbers of both side by side
+```
+
+This comes with the next version. Behind each line stands where its limit comes from: a rule of your board, a calculation, or our opinion.
+
 ## Does it fit its case, and how warm does it get inside?
 
 1. Open *Check → Check in enclosure* (`Shift F5`) and choose the case as a STEP file. Every mechanical program can save one.
@@ -51,6 +64,7 @@ It is worked out from the copper as it is filled now. What happens inside the ch
    a table, which side is up, and whether a fan blows through it. Select a part to lead its heat to the case with a pad.
 
 Save the case again in the other program, and the list follows by itself. What you said is kept beside the board.
+More boards in the same case? See [several boards](several-boards.md#do-all-boards-fit-into-one-case).
 
 ```sh
 ecad case board.kicad_pcb case.step          # what doesn’t fit, and how warm it gets
@@ -97,6 +111,28 @@ ecad advice board.kicad_pcb   # tips about signals, power and noise
 ecad eye board.kicad_pcb      # what the receivers of fast signals see
 ecad noise board.kicad_pcb    # what a test house would hear
 ```
+
+### The chips as their makers describe them
+
+Makers of chips give out signal models, files that end with `.ibs`. They say how hard a pin drives and what it takes.
+Without one, Falkonda goes by usual values, and it says which of the two it used.
+
+1. In *Signal integrity and EMC*, look at **Chips, by their makers**. Click a chip.
+2. **Find it at its maker** searches the site of the maker in your browser. Save the file: Falkonda notices it and puts it into the folder
+   `ibis` beside your board. **Take a file…** does the same with one you already have. You can also drop it on the window.
+3. Some pins have several settings, such as strong and weak. Falkonda takes the one that is nearest to what is usual.
+   Choose another if your program sets it otherwise.
+4. **Slow** and **Fast** show the slowest and the fastest chips that the maker sells. A good board works with both.
+
+```sh
+ecad ibis board.kicad_pcb                          # which chips have a file, and what their pins do
+ecad ibis board.kicad_pcb --take U3=flash.ibs      # give a chip a file
+ecad ibis board.kicad_pcb --chips slow             # then `ecad eye` and `ecad edge` go by slow chips
+```
+
+Falkonda never runs programs that come with such files (AMI). It reads the rest and says so.
+
+This comes with the version after 0.7.0.
 
 ## Remarks
 

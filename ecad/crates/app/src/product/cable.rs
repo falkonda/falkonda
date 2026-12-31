@@ -249,7 +249,7 @@ impl App {
                 let Some(h) = harnesses(&whole).into_iter().find(|h| h.links.contains(&link)) else { return };
                 let stem = page.file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
                 let file = page.file.with_file_name(format!("{stem} cable {}.pdf", h.name));
-                match std::fs::write(&file, ecad_drawing::as_pdf(&plan::sheets(&whole, &h, &plan::today()))) {
+                match ecad_save::write(&file, ecad_drawing::as_pdf(&plan::sheets(&whole, &h, &plan::today()))) {
                     Ok(()) => {
                         self.tell(format!("The drawing of {} is written next to the product", h.name), false);
                         self.requests.push(Request::Show(file));

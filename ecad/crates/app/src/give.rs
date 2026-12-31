@@ -150,7 +150,7 @@ pub(crate) fn ready(store: &Store, gift: &Gift, folder: Option<PathBuf>) -> Give
     let name = gift.part.replace(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c), "_");
     let path = folder.join(format!("{name}-for-everyone.zip"));
     let made = gift.zip(store).map_err(|e| e.to_string());
-    let made = made.and_then(|zip| std::fs::write(&path, zip).map_err(|e| crate::unread::unwritten(&e).into()));
+    let made = made.and_then(|zip| ecad_save::write(&path, zip).map_err(|e| crate::unread::unwritten(&e).into()));
     Given::Ready(made.map(|()| (path, gift.page())))
 }
 

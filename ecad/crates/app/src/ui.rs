@@ -574,7 +574,7 @@ impl Ui {
 
     pub fn width(&mut self, text: impl Say, style: TextStyle) -> f32 {
         let language = self.language.clone();
-        self.layout(&names::read(&text.shown(&language)).text, style).width / self.scale
+        self.layout(&names::read(&ecad_keys::here(&text.shown(&language))).text, style).width / self.scale
     }
 
     fn note(&mut self, text: &impl Say, shown: &str, over: f32) {
@@ -594,7 +594,7 @@ impl Ui {
     pub fn text(&mut self, area: Area, side: Side, text: impl Say, style: TextStyle) -> f32 {
         let language = self.language.clone();
         let shown = text.shown(&language);
-        let name = names::read(&shown);
+        let name = names::read(&ecad_keys::here(&shown));
         let mut run = self.layout(&name.text, style);
         let room = area.w * self.scale;
         self.note(&text, &shown, (run.width - room - 0.5) / self.scale);

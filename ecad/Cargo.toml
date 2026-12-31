@@ -10,8 +10,11 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 ecad-diptrace = { path = "crates/diptrace" }
+ecad-cadstar = { path = "crates/cadstar" }
+ecad-pcad = { path = "crates/pcad" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
+ecad-gerber = { path = "crates/gerber" }
 ecad-outline = { path = "crates/outline" }
 ecad-edit = { path = "crates/edit" }
 ecad-project = { path = "crates/project" }
@@ -28,6 +31,7 @@ ecad-replace = { path = "crates/replace" }
 ecad-pairs = { path = "crates/pairs" }
 ecad-returns = { path = "crates/returns" }
 ecad-render = { path = "crates/render" }
+ecad-quality = { path = "crates/quality" }
 ecad-remarks = { path = "crates/remarks" }
 ecad-renew = { path = "crates/renew" }
 ecad-fab = { path = "crates/fab" }
@@ -44,12 +48,14 @@ ecad-draft = { path = "crates/draft" }
 ecad-collection = { path = "crates/collection" }
 ecad-casing = { path = "crates/casing" }
 ecad-earlier = { path = "crates/earlier" }
+ecad-save = { path = "crates/save" }
 ecad-solid = { path = "crates/solid" }
 ecad-models = { path = "crates/models" }
 ecad-space = { path = "crates/space" }
 ecad-step = { path = "crates/step" }
 ecad-u3d = { path = "crates/u3d" }
 ecad-drawing = { path = "crates/drawing" }
+ecad-hand = { path = "crates/hand" }
 ecad-even = { path = "crates/even" }
 ecad-repeat = { path = "crates/repeat" }
 ecad-exchange = { path = "crates/exchange" }
@@ -102,11 +108,13 @@ ecad-package = { path = "crates/package" }
 ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
 ecad-roles = { path = "crates/roles" }
+ecad-keys = { path = "crates/keys" }
 ecad-say = { path = "crates/say" }
 ecad-say-macro = { path = "crates/say-macro" }
 ecad-arrange = { path = "crates/arrange" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
+ecad-ibis = { path = "crates/ibis" }
 ecad-intent = { path = "crates/intent" }
 ecad-advice = { path = "crates/advice" }
 ecad-script = { path = "crates/script" }
@@ -124,6 +132,7 @@ ecad-table = { path = "crates/table" }
 ecad-tune = { path = "crates/tune" }
 ecad-helper = { path = "crates/helper" }
 ecad-blocks = { path = "crates/blocks" }
+ecad-ways = { path = "crates/ways" }
 ecad-wave = { path = "crates/wave" }
 ecad-link = { path = "crates/link" }
 # The language of the scripts, without its modelling kernel.
