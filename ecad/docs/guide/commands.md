@@ -12,6 +12,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad rules BOARD` | widths, gaps, vias, net classes, and who can make them |
 | `ecad route BOARD` | lay the missing tracks |
 | `ecad along BOARD U1 20,8 40,8 J1` | lay all tracks between two parts along a rough line |
+| `ecad curve BOARD` | makes the corners of tracks round, or sharp again with `--sharp`; `--curved` does it for new tracks |
 | `ecad vias BOARD beside NET` | a wall of vias beside tracks; also at the `edge`, `along` a line or all over an area (`in`) |
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
 | `ecad measure BOARD` | writes the sizes of the board on it, or how far any two places are apart |

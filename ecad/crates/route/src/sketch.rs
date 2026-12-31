@@ -114,11 +114,11 @@ pub struct Thinner {
 }
 
 /// Widths that a line is tried with if its tracks find no room.
-const THINNER: [Nm; 9] = [500_000, 400_000, 300_000, 250_000, 200_000, 150_000, 125_000, 100_000, 75_000];
+const THINNER: [Nm; 9] = [75_000, 100_000, 125_000, 150_000, 200_000, 250_000, 300_000, 400_000, 500_000];
 
 impl Sketched {
-    /// Looks for the largest width with which more of the tracks have a way, if some found none.
-    /// The more tracks it is good for, the better. `new` makes a router for the board without them.
+    /// Looks for a width with which more of the tracks have a way, if some found none: the largest one that
+    /// is as good as the thinnest. That one comes first, as it is soon known what has room. `new` makes a router for the board without them.
     pub fn thinner<'a>(
         &self,
         new: &dyn Fn() -> Router<'a>,
@@ -151,12 +151,10 @@ impl Sketched {
             }
             let thin = |net: NetId, layer: Layer| Wish { width: Some(width), ..wish(net, layer) };
             let laid = router.follow_sketch(ties, sketch, &thin, left).laid.len();
-            if laid > best.map_or(self.laid.len(), |b| b.laid) {
-                best = Some(Thinner { width, laid });
-            }
-            if laid == ties.len() {
+            if laid < best.map_or(self.laid.len() + 1, |b| b.laid) {
                 break;
             }
+            best = Some(Thinner { width, laid });
             router = new();
         }
         best

@@ -12,7 +12,8 @@
 - Length tuning has its own note: [length-tuning](length-tuning.md).
 - All pads of a chip can be led out at once: in the window (X, or the button at a chosen chip) and as `ecad fanout BOARD U1`, see below.
 - Tracks along a line that is drawn roughly: in the window (Q) and as `ecad along BOARD U1 20,8 40,8 J1`, see below.
-- Next: vias to one layer only where pads are led out, and chips of 60 pads and more on full boards (what stays open is in the numbers below).
+- Round corners everywhere, also when tracks are pushed: in the window ("Corners" in the panel) and as `ecad curve BOARD` or `--curved`, see below.
+- Next: vias to one layer only where pads are led out, and more speed for chips of 60 pads and more on full boards (what stays open is in the numbers below).
 - Most votes in KiCad's tracker: thick tracks that enter pads smartly (#8027, done), several tracks side by side (#2186, done), dragging pairs (#2005, done), pushing while parts are placed or dragged (#5291, #4214, done), dragging several tracks (#15766, done), BGA fanout (#9568, done).
 - Not done: filling areas again after a track in the window; new teardrops after a drag; tracks that get narrower in the middle, such as between two pins; vias that are pushed out of the area of their net; tuning the length of a pair's line again after a drag.
 
@@ -105,7 +106,41 @@
 | vme-wren, 30 pads and more | 3 of 8 | 94 | -34 | 1.4 s |
 
 - KiCad 11 checked the 70 large ones before and after: no new short, no new crossing. New too close are 3, all at locked length patterns, and the app names them. Vias still come near each other's holes inside of two modules that lie on each other (CM5 board).
-- Next here: full boards. On a board like tinytapeout or vme-wren a chip of 48 pads and more still leaves tracks open; the time runs out, and there is no room for a bus that has to turn its order.
+- A pad that no place of the search grid can be reached from gets a way straight out (`Look::with_exits`), with a neck as thin as the pad if it is narrower than the track. On tinytapeout, with all the time it wants, 6 ends stay open instead of 17.
+- Large parts once more, on 31 December 2026 (8 demo boards, 39 moves of parts with 20 joined pads and more). "Before" is without these ways out:
+
+| | fine | open ends | more vias | half take |
+| --- | --- | --- | --- | --- |
+| 1.5 s, before | 30 of 39 | 132 | 191 | 0.3 and 0.9 s |
+| 1.5 s | 31 of 39 | 123 | 215 | 0.3 and 0.8 s |
+| 6 s, before | 30 of 39 | 81 | 278 | 0.4 and 1.6 s |
+| 6 s | 31 of 39 | 49 | 344 | 0.4 and 1.0 s |
+
+  "Half take" is for the four boards with small parts and the four with large ones.
+- Next here: full boards. Time is what is missing: the window gives up to 10 s more after a part was put down. Some pads are shut in by the parts around them, and there is no room for a bus that has to turn its order.
+
+## Round corners
+- All tools lay and push tracks with sharp corners of 45 degrees. Arcs are put in at the very end (`curve.rs`), when it is known what stands where. `Settings::curves` is the wish for new tracks. **What was round stays round and what was sharp stays sharp**, whatever the setting is.
+- A round track that is pushed is first laid with its corners (`Bent::sharp`), then pushed and tidied up like any other, and rounded again with its old radii (`Bent::fitted_along`). KiCad's own way (`like_kicad`) is as it was.
+- The radius is 2 mm or three times the width, whichever is more, and less where there is no room, down to half the width. Tracks side by side bend around one middle, so they keep their distance: the outer ones get a larger radius.
+- `Router::round_off` and `square_off` do the same for tracks that are on the board. Locked tracks and length patterns stay as they are. A quarter of a circle becomes two corners of 45 degrees.
+- `Router::shown` gives the changes and the new track together. Whoever shows both has to use it: rounded one by one they would not fit.
+- Trap: a line that folds back on itself, as where two tracks lie on each other, must not be rounded (`Way::of`). It left a loose end behind.
+- Trap: a via at the end of a dragged line that an earlier step pushed away has to go back first (`Shove::start_over`). Otherwise the line left it. That was so with sharp corners too.
+- The autorouter and "pads led out" lay sharp corners; `ecad curve` makes them round afterwards.
+- Checked on 31 December 2026 with KiCad 11: 8 whole demo boards made round, 11,221 corners, 1,834 more had no room, 0.4 to 1 s each. It finds nothing new. Also nothing new on 57 boards with single tracks, groups and drawn lines laid with round corners.
+- Laying with and without round corners takes the same time and gets as many tracks through (397 of 398 single ones, 18 of 28 groups).
+- Pushing, 400 random drags on 10 demo boards (`tests/pushes.rs`), with sharp corners and with the same boards made round (`tests/curves.rs`):
+
+| | half take | 9 in 10 | 99 in 100 | all | worse in the checks | tiny pieces left |
+| --- | --- | --- | --- | --- | --- | --- |
+| sharp, before | 0.19 ms | 3.5 ms | 34 ms | 26.7 s | 3 | 800 |
+| sharp | 0.19 ms | 3.6 ms | 44 ms | 27.5 s | 3 | 563 |
+| round, before | 0.26 ms | 8.4 ms | 251 ms | 85.0 s | 2 | 3753 |
+| round | 0.40 ms | 5.9 ms | 96 ms | 51.2 s | 3 | 504 |
+
+  So pushing round tracks takes 40 % less in all, but a small push takes longer than before, as round tracks are tidied up now. Of the 3 that are worse on round boards, 2 touch the edge of a board whose rule for that is 0 mm, and for the third KiCad 11 finds nothing.
+- Moving parts, 200 moves at 0.5 s: 171 are fine on boards with sharp corners, 160 on the same boards made round.
 
 ## Along a drawn line
 - `Router::meaning` (`sketch.rs`) tells what a line connects. From a whole part to another: all that is open between them, or if nothing is, what is joined already, to lead it anew. From a pad: only that one. Grounds and supplies are left out unless there is nothing else.
@@ -113,8 +148,8 @@
 - `Settings::guide` (`guide.rs`) makes all searches keep near the line: each step costs more the further it is away, up to 10 times. A first try closes places where the way would jump from one leg of the line to another, so a line around a chip is not cut short through it, and those far away. Nothing is shortened afterwards.
 - With a guide, `Maze` first works out what is left to the end from each place, costs included. So it sees at once if there is no way.
 - Where the pads are on another layer than the line, vias are added near them. Where the line changes its layer, there is a row of vias.
-- In the window (`crates/app/src/stroke.rs`): drawn with the button held, or click by click. It is put on the board at once, as one step. A choice in the panel undoes and lays it again, as long as nothing else was changed since. A pad counts for itself only if it is 9 points large on the screen; otherwise its part is meant.
-- Checked with `crates/route/tests/sketch.rs`, which takes tracks off 14 demo boards of KiCad and draws a shaky line where one of them was: 292 of 301 are laid within 40 s each, and the design checks find nothing new. Half of the lines take 5 ms, 9 in 10 under 0.1 s, the slowest 9 s (31 tracks). What is left was mostly drawn narrower than its net class, such as at a crystal.
+- In the window (`crates/app/src/stroke.rs`): drawn with the button held, or click by click. It is put on the board at once, as one step. A choice in the panel undoes and lays it again, as long as nothing else was changed since. If tracks found no room, `Sketched::thinner` tries thinner widths, down to what the rules allow, and a button lays them with the widest one that lets more of them through. The command names it. Signals that need their width are never offered less. A pad counts for itself only if it is 9 points large on the screen; otherwise its part is meant.
+- Checked with `crates/route/tests/sketch.rs`, which takes tracks off 14 demo boards of KiCad and draws a shaky line where one of them was: 292 of 301 are laid within 40 s each, and the design checks find nothing new. Half of the lines take 5 ms, 9 in 10 under 0.1 s, the slowest 9 s (31 tracks). What is left was mostly drawn narrower than its net class, such as at a crystal. With 5 s each and 16 boards 358 of 389 are laid, 361 with the thinner width that is offered. A bus of 31 on the Coldfire board needs more than that: 29 are laid in 8 s.
 - Next here: blind and buried vias, pairs kept together inside of a larger group.
 
 ## Pads led out

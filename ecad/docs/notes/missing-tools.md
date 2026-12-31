@@ -29,7 +29,7 @@ Being built elsewhere: a page for the rules and net classes.
 Each is worked on by itself; take away here what is done.
 - **Simulation:** expected lifetime of parts other than capacitors that dry out: relays, fans, batteries, lamps (Allegro tells it).
 - **Part library:** one library for a team.
-- **Routing by hand:** curved tracks everywhere, zigzag against the weave of the glass.
+- **Routing by hand:** zigzag against the weave of the glass.
 - **Fast signals:** how one line of a pair lags along its way, dielectrics that change with frequency in the stack.
 
 ## What no other program has
