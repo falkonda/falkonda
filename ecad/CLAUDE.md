@@ -82,7 +82,7 @@ What other programs have and we don't, ranked: [missing-tools](docs/notes/missin
 | Router | Whole buses at once when a big chip moves; blind and buried vias where pads are led out |
 | Short vias | The autorouter uses them where they clearly help, with the normal board one click away |
 | Fast signals | Results shown on the running board (next) |
-| Simulation | Circuits: gates, converters and pairs in one package as usual models, plots of a board and its circuit side by side. Boards: Bluetooth of the ESP32-C6, then the other ESP32; seven-segment digits, more speed where motors are switched quickly, more analog switches, converters and LED drivers, models from chip makers; STM32G0 (ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-C3 and ESP32-C6 run); static discharge, lost voltage in colours, digital parts of SPICE |
+| Simulation | Circuits: gates, converters and pairs in one package as usual models, plots of a board and its circuit side by side. Boards: Bluetooth of the ESP32-C6 and H2, the other ESP32; seven-segment digits, more speed where motors are switched quickly, more analog switches, converters and LED drivers, models from chip makers; STM32G0 (ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-C3, C6 and H2 run); static discharge, lost voltage in colours, digital parts of SPICE |
 | Importers | The rest of PADS (its own files, schematics, libraries), then others by use |
 | Factory files | Searchable text on boards |
 | Window | Where the current of a fast signal flows |
