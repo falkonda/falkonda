@@ -185,6 +185,7 @@ mod shelf;
 mod signal;
 mod sheets;
 mod sketch;
+pub mod speed;
 mod smith;
 pub mod shocks;
 pub mod space;

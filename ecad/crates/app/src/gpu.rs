@@ -137,6 +137,9 @@ pub struct Stage {
     letters: wgpu::Texture,
     quads_bind: wgpu::BindGroup,
     quad_buffer: wgpu::Buffer,
+    /// How long the card was given pictures to draw, all together. A card of its own takes them at once, one that is
+    /// only a program draws them meanwhile.
+    given: std::cell::Cell<Duration>,
 }
 
 impl Stage {
@@ -316,6 +319,7 @@ impl Stage {
             letters,
             quads_bind,
             quad_buffer,
+            given: Default::default(),
         }
     }
 
@@ -351,6 +355,15 @@ impl Stage {
             model.hide(scene, items);
             picture.drawn = None;
         }
+    }
+
+    /// Has something drawn.
+    pub(crate) fn give(&self, encoder: wgpu::CommandEncoder) {
+        give(self.queue(), &self.given, encoder);
+    }
+
+    pub(crate) fn time_given(&self) -> Duration {
+        self.given.get()
     }
 
     /// How long the board took to draw last time.
@@ -452,7 +465,7 @@ impl Stage {
             }
             quads(&mut pass, below..all);
         }
-        self.queue().submit([encoder.finish()]);
+        self.give(encoder);
         blurred
     }
 
@@ -526,7 +539,7 @@ impl Stage {
             let mut encoder = self.renderer.device.create_command_encoder(&Default::default());
             self.renderer.draw(&mut encoder, &texture, model, view, [0.0; 4], paints);
             // Sent on its own, as the next part uses the renderer's buffers again.
-            self.renderer.queue.submit([encoder.finish()]);
+            give(&self.renderer.queue, &self.given, encoder);
             let (at, cost) = (Instant::now(), Arc::new(AtomicU64::new(0)));
             let report = cost.clone();
             self.renderer.queue.on_submitted_work_done(move || {
@@ -588,6 +601,13 @@ impl Drawn {
             us => Some(Duration::from_micros(us)),
         }
     }
+}
+
+fn give(queue: &wgpu::Queue, given: &std::cell::Cell<Duration>, encoder: wgpu::CommandEncoder) {
+    let commands = encoder.finish();
+    let from = Instant::now();
+    queue.submit([commands]);
+    given.set(given.get() + from.elapsed());
 }
 
 /// Where the pixels of a picture made for one view go in another.

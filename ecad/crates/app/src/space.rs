@@ -218,6 +218,11 @@ impl InSpace {
         self.motion != Motion::Still || (self.folding.is_some() && self.fold.is_moving())
     }
 
+    /// Whether the board is there, and not a state before the last change.
+    pub(crate) fn has_board(&self) -> bool {
+        self.space.is_some() && !self.stale
+    }
+
     /// Models that are still being read.
     pub fn waiting(&self) -> usize {
         self.shelf.as_ref().map_or(0, Shelf::waiting)
@@ -846,7 +851,7 @@ impl App {
         let [w, h] = self.camera.size().map(|v| v as u32);
         let mut encoder = stage.device().create_command_encoder(&Default::default());
         let more = renderer.draw(&mut encoder, &s.camera, (w, h), &show);
-        stage.queue().submit([encoder.finish()]);
+        stage.give(encoder);
         s.waits = !rests;
         Some((renderer.picture()?.clone(), more || s.is_moving()))
     }

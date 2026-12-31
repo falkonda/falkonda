@@ -111,6 +111,9 @@ ecad: tools for KiCad boards and schematics
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
   ecad info PATH...             what is on a board, or what we cannot read on many
+  ecad speed BOARD              how fast the window is on this board: opening, moving, dragging a part with live
+                                checks, undo, copper, 3D. Marks where one would feel a wait; --json; --no-card
+                                without a graphics card. Nothing is changed
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
                                 Allegro, OrCAD, PADS, or EasyEDA (.epro, .epro2, or
                                 the .json files that EasyEDA Standard exports, or a zip of them)
@@ -938,6 +941,7 @@ pub fn run() -> ExitCode {
             print!("{}", ecad_script::SHEET_GUIDE);
             Ok(ExitCode::SUCCESS)
         }
+        ["speed", ..] => Err("this is about the window, which this small download has not. Get Falkonda itself: its command `ecad` can do it".into()),
         ["script", board, script, options @ ..] => script::run(board, script, options),
         ["tidy", schematic, options @ ..] => tidy::run(schematic, options),
         ["around", schematic, words @ ..] => around::run(schematic, words),
