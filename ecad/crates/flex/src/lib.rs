@@ -31,5 +31,5 @@ pub use fold::{Fold, Home, Piece, Strip};
 pub use limits::{Limits, limits};
 pub use motion::Motion;
 pub use names::{Free, MOST_ANGLE, Material, Way, explain, heading, is_area, is_edge};
-pub use sheets::{Layup, Sheet};
+pub use sheets::{Layup, Sheet, film_and_glue, is_film};
 pub use stacks::{FILMS, Film, STIFF, thinnest};

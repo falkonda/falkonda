@@ -35,7 +35,10 @@ Crate `ecad-flex`, command `ecad flex`, page `crates/app/src/bends.rs` (`Command
 - Gerber: `crates/fab/src/gerber/flex.rs`. The function of these files is `Other,…`, as Gerber knows no names for them.
 - Drawing: `crates/drawing/src/bends.rs`, a sheet of its own.
 - ODB++: film has `FORM=FLEX`. Version 8.1 also knows areas, bends and stiffeners as kinds of layers, but that part of its
-  description could not be read, so they are not written. IPC-2581 has one stack for the whole board; its zones are missing, too.
+  description could not be read, so they are not written. For a rigid-flex board send IPC-2581 or the Gerber files.
+- IPC-2581: `crates/exchange/src/zones.rs`. Each area with other layers gets a `Stackup` and a `StackupZone` of its own, with cover films
+  (film and glue apart, open where the mask is open), stiffeners and a `BendArea` for each bend. Built like the consortium's own rigid-flex
+  files (test cases 11 and 12 of ipc2581.com) and checked with the published schema. No other program has read one yet.
 
 ## Not proven, and missing
 - No factory has made a board from these files yet, and none of the public ones was tried
