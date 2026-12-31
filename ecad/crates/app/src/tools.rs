@@ -142,7 +142,7 @@ commands! {
     Arrange "Auto-place parts" "Shift M" Draw Arrange Any SomeParts "Finds the best place for each one, or for the selected ones. Lays no tracks",
     Whole "Auto-place and autoroute" "Shift F8" Draw Whole Any Pages "Places the parts, lays the tracks and checks the board, all in one go",
     Update "Update board from schematic" "F8" Draw Update Any Pages "Brings over what changed. New parts wait beside the board",
-    Outline "Board outline" "O" Draw Outline Board Board "Its shape and size: round, square or any other, also from a drawing of the case",
+    Outline "Board outline" "O" Draw Outline Board Board "Its shape and size, typed, drawn or taken from a drawing of the case",
     Compare "Compare layouts" "Alt F8" Draw Compare Any SomeParts "Makes smaller, cheaper and cooler boards and shows them side by side",
     Flex "Rigid-flex" "" Draw Flex Board Board "Rigid boards joined by film that bends, or a board that is film all over",
     Line "Line" "D" Draw Line Board Board "On any layer: print, edge or copper",
@@ -163,6 +163,7 @@ commands! {
     Turn "Rotate" "R" Change Turn Any Selected "A quarter turn, also while it moves",
     TurnBack "Rotate back" "Shift R" Change TurnBack Any Selected "A quarter turn back",
     Swap "Flip to the other side" "F" Change OtherSide Any Selected "From the front of the board to its back",
+    MirrorDown "Mirror vertically" "Shift F" Change Flip Page Selected "Its upper side goes down",
     Delete "Delete" "Del" Change Delete Any Selected "Takes away what is selected",
     Edit "Edit name or text" "E" Change Pencil Any Selected "R1 becomes R5, or other words",
     Value "Edit value" "V" Change Ohm Any Selected "10k becomes 4k7",
@@ -173,7 +174,7 @@ commands! {
     Paste "Paste" "Ctrl V" Change Paste Any Design "What was copied, at the pointer",
     Lock "Lock or unlock" "Shift L" Change Lock Board Selected "Nothing moves it by accident",
     Keep "Fix in place" "Shift K" Change Pin Board PartOnBoard "The part stays here and all others go around it. Once more lets it go",
-    Follow "Drag tracks along" "T" Change Follow Any Design "Whether they stay joined to a part when it moves. Once more leaves them where they are",
+    Follow "Drag tracks along" "T" Change Follow Any Design "They stay joined to a part when it moves. Once more leaves them behind",
     SelectAll "Select all" "Ctrl A" Change SelectAll Any Design "All that can be seen",
     SelectNet "Select net" "N" Change Net Any NetSelected "Everything that is joined to it",
     Alike "Select similar" "Ctrl Shift A" Change Alike Any Selected "The same value, width or kind, to change them at once",
@@ -183,9 +184,9 @@ commands! {
     Tidy "Tidy up page" "Shift T" Change Tidy Page Symbols "Parts and wires in good order",
     Fields "Autoplace fields" "O" Change Beside Page PartSelected "Puts name and value beside the part, where they are easy to read",
     Usual "Assign usual footprints" "Shift U" Change Usual Page Symbols "For all parts that have none yet",
-    Pins "Pin planner" "" Change Chip Any Parts "Better pins for the processor, so that tracks get short. Writes them down for the program",
-    SwapGates "Pin and gate swap" "" Change Cross Any Parts "Gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same, so that tracks get short",
-    Names "Silkscreen names" "" Change Names Board Parts "All names of parts on the board, or without those of small ones where there is no room",
+    Pins "Pin planner" "" Change Chip Any Parts "Better pins for the processor, so that tracks get short",
+    SwapGates "Pin and gate swap" "" Change Cross Any Parts "Gates and pins that do the same change places, so that tracks get short",
+    Names "Silkscreen names" "" Change Names Board Parts "All names of parts, or without those of small ones where it is tight",
     LineLeft "Align left" "" Change LineLeft Any Two "Their left edges on one line",
     LineMiddle "Align in a column" "" Change LineMiddle Any Two "One below the other, by their middles",
     LineRight "Align right" "" Change LineRight Any Two "Their right edges on one line",
@@ -197,7 +198,7 @@ commands! {
 
     // Repeat and reuse
     Duplicate "Duplicate" "Ctrl D" Reuse Duplicate Any Selected "One more of it, on the pointer",
-    Repeat "Replicate layout" "" Reuse Repeat Board PartOnBoard "Select a part of the finished circuit. Equal ones get the same places and tracks",
+    Repeat "Replicate layout" "" Reuse Repeat Board PartOnBoard "Select a part of the finished circuit. Equal ones get the same layout",
     Blocks "Design blocks" "Shift B" Reuse Block Page Pages "A circuit to use again, such as a USB plug with all it needs",
     Variants "Assembly variants" "Shift V" Reuse Variants Any Design "The same board with other parts on it",
     MakePart "Part from datasheet" "" Reuse FromSheet Any Nothing "Reads pins and size from the PDF",
@@ -213,14 +214,14 @@ commands! {
     Bus "Bus" "B" Connect Bus Page Symbols "One thick line for many wires",
     Unused "No connect" "X" Connect Unused Page Symbols "A pin that stays open on purpose",
     Route "Autoroute" "Shift W" Connect Route Board Parts "Lays the tracks that are missing. Moves no part",
-    Wanted "Autorouter settings" "I" Connect Wishes Board Parts "What you want of the tracks: layers, order, nets to leave alone. Nothing has to be set",
+    Wanted "Autorouter settings" "I" Connect Wishes Board Parts "Layers, order, nets to leave alone. Nothing has to be set",
     Rules "Design rules" "Shift I" Connect Rules Board Board "Track widths, gaps, vias, net classes, and who can make it",
     Track "Route track" "W" Connect Track Board Parts "By hand: click on a pad and lead the track to the other one",
     Pair "Route differential pair" "Alt W" Connect Pair Board Parts "By hand: two lines side by side, as USB needs them",
     Zone "Copper zone" "P" Connect Zone Board Board "Fills an area with copper, mostly for ground",
     Stroke "Sketch route" "Q" Connect Stroke Board Parts "Draw one line from part to part. All tracks that connect them go along it",
     Fanout "Fanout" "X" Connect Fanout Board Parts "Leads all pads of a chip out. For chips with rows of pads below them",
-    Rows "Via stitching" "" Connect Rows Board Board "Rows of vias as a wall beside a fast track or at the board's edge, or all over an area",
+    Rows "Via stitching" "" Connect Rows Board Board "A wall beside a fast track or at the board's edge, or all over an area",
     Lengths "Tune length" "L" Connect Lengths Board Tracks "For signals that have to arrive together",
     Fill "Refill all zones" "B" Connect Fill Board Areas "After tracks or parts have moved",
     FillSome "Refill selected zones" "" Connect FillSome Board AreaSelected "The others keep their copper. Quicker on large boards",
@@ -229,24 +230,24 @@ commands! {
     SquareOff "Remove track fillets" "" Connect SquareOff Board Tracks "Makes round corners sharp again: of the selected tracks, or of all",
 
     // Check
-    Check "Design rule check (DRC)" "F7" Check Mistake Any Design "Looks for mistakes in distances, holes, connections and solder, with a way to put them right",
+    Check "Design rule check (DRC)" "F7" Check Mistake Any Design "Distances, holes, connections and solder, with a way to put them right",
     Repair "Fix errors" "" Check Repair Board Parts "All that the app can put right by itself",
     What "Inspect: what is this, and why?" "?" Check What Any Design "For the part, track or place under the pointer",
-    Returns "Return current path" "Shift F12" Check Returns Board Tracks "Every signal sends a current back. See where it flows, and whether a gap is in its way",
-    Pairs "Differential pair check" "Alt F7" Check Pairs Board Parts "Where one line of a pair falls behind, what the glass in the board adds, and buttons that mend it",
+    Returns "Return current path" "Shift F12" Check Returns Board Tracks "Where the current of a signal flows back, and whether a gap is in its way",
+    Pairs "Differential pair check" "Alt F7" Check Pairs Board Parts "Where one line of a pair falls behind, and buttons that mend it",
     Signals "Signal integrity and EMC" "Shift F7" Check Radio Board Parts "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
-    Encase "Check in enclosure" "Shift F5" Check Encase Board Parts "Do plugs and buttons meet their openings, is a part in the way, and how warm does it get inside",
-    Product "Multi-board assembly" "" Check Product Any Design "Which plug goes to which, whether they fit together, and the cables between them with their drawings",
+    Encase "Check in enclosure" "Shift F5" Check Encase Board Parts "Do plugs meet their openings, is a part in the way, how warm does it get",
+    Product "Multi-board assembly" "" Check Product Any Design "Which plug goes to which board, and the cables between them",
     Remarks "Comments" "Shift F9" Check Remark Any Design "Say something about a place. Others answer there, and tick it off",
     Review "Design review" "" Check Review Any Design "The list to go through before the board is made: what no program can see",
-    Differs "Compare versions" "" Check Differs Any Design "What has changed against an earlier version or another file: parts, tracks, and what the board does",
+    Differs "Compare versions" "" Check Differs Any Design "What has changed against an earlier version or another file",
 
     // Simulate
-    Live "Live simulation" "F11" Simulate SwitchOn Board Parts "Switch the board on and try it out: press its buttons, see its lights, measure its voltages",
+    Live "Live simulation" "F11" Simulate SwitchOn Board Parts "Switch the board on and try it out: buttons, lights, voltages",
     Plots "SPICE simulation" "Shift F11" Simulate Plots Page Symbols "The circuit in plots: voltages and currents over time and frequency",
     Simulate "Power and thermal analysis" "F10" Simulate Heat Board Parts "How warm it gets, and where voltage is lost",
-    Shocks "ESD and surge" "Alt F11" Simulate Spark Board Parts "What a hand at a plug or a coil that is switched off breaks, and what protects it",
-    Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, how hot it gets, and whether your test finds it",
+    Shocks "ESD and surge" "Alt F11" Simulate Spark Board Parts "What a static spark or a coil that is switched off breaks, and the cure",
+    Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",
     Ages "Lifetime" "Alt A" Simulate Hourglass Board Parts "What ages, and when: relays, fans, batteries, lamps, memories",
     Analyzer "Network analyzer" "F12" Simulate Analyzer Board Parts "Measures antennas, coils and fast lines",
 
@@ -256,7 +257,7 @@ commands! {
     ZoomToSelection "Zoom to selection" "Z" Look ZoomTo Any Selected "Close to what is selected",
     Closer "Zoom in" "+" Look Closer Any Design "Also with the wheel of the mouse",
     Further "Zoom out" "-" Look Further Any Design "Also with the wheel of the mouse",
-    Flip "Flip board view" "Shift F" Look Flip Any Design "Look at its back as if you held it",
+    Flip "Flip board view" "Shift F" Look Flip Board Board "Look at its back as if you held it",
     Switch "Switch to schematic" "Tab" Look Switch Any Design "The other half of the project",
     Signal "Trace signal" "S" Look Signal Page Symbols "Follow it through all sheets, from its source to its end",
     NextLoose "Next unrouted connection" "J" Look NextLoose Board Parts "What is not joined yet",
@@ -279,12 +280,12 @@ commands! {
     Drawings "Fabrication drawings" "" Make Drawing Board Parts "For the board house and assembly: sizes, holes, layers and parts on paper",
     Print "Print or export a PDF" "Ctrl P" Make Print Any Design "The schematic, or layers of the board",
     Many "Panelize" "" Make Panel Board Parts "Several boards on one sheet, the same or different ones, to break apart later",
-    Balance "Copper balancing" "" Make Balance Any Tracks "Shows where a layer has too little, and fills it with dots, so that the board stays flat",
+    Balance "Copper balancing" "" Make Balance Any Tracks "Dots where a layer has too little copper, so that the board stays flat",
     Backdrill "Backdrilling" "" Make Backdrill Any Tracks "Finds holes whose unused ends harm fast signals, and has those drilled away",
-    Probes "Test points" "" Make Probes Any Tracks "Which nets the needles of a factory reach, new spots for the others, and a list for the frame",
+    Probes "Test points" "" Make Probes Any Tracks "What the needles of a factory reach, and new spots for the rest",
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
-    Turning "Export 3D PDF" "" Make Turning Board Parts "To show it to somebody without a program for boards: they turn it in Adobe Acrobat Reader",
-    FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "The real board is here and is switched on for the first time: where to measure, and what is broken",
+    Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
+    FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
 
     // File
     New "New project…" "Ctrl N" File NewFile Any Nothing "An empty schematic and its board",
@@ -342,8 +343,7 @@ impl Command {
         match self {
             Command::Switch => "Switch to board",
             Command::Check => "Electrical rule check (ERC)",
-            Command::Swap => "Mirror left to right",
-            Command::Flip => "Mirror top to bottom",
+            Command::Swap => "Mirror horizontally",
             Command::Follow => "Drag wires along",
             _ => self.name(),
         }
@@ -356,7 +356,6 @@ impl Command {
         }
         match self {
             Command::Swap => "Its left side goes to the right",
-            Command::Flip => "Its upper side goes down",
             Command::Check => "Looks for pins and wires that are open, joined wrongly or without a name",
             Command::Pointer => "Click a part or wire, or pull a box around several",
             _ => self.says(),
@@ -372,7 +371,7 @@ pub(crate) mod on {
         Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
     ];
     pub const SYMBOL: &[Command] = &[
-        Around, Move, Turn, Swap, Flip, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, OpenSheet, ZoomToSelection,
+        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, ZoomToSelection, OpenSheet,
     ];
     pub const PAD: &[Command] = &[SelectNet, Track, Pair, Fanout, What, Returns, ZoomToSelection];
     pub const TRACK: &[Command] = &[
@@ -413,7 +412,7 @@ mod tests {
             assert!(!c.name().is_empty() && c.name().chars().count() <= 42, "{c:?} has no name, or a long one");
             assert!(!names.contains(&c.name()), "{} is there twice", c.name());
             names.push(c.name());
-            assert!(c.says().chars().count() > 10 && !c.says().ends_with('.'), "{c:?} doesn't say when one needs it");
+            assert!((10..=78).contains(&c.says().chars().count()) && !c.says().ends_with('.'), "{c:?} doesn't say when one needs it, or in too many words");
             assert!(Word::all().any(|w| w.command == c), "{c:?} has no other word in `origin.rs` to find it by");
         }
         for group in Group::OF_TOOLS.into_iter().chain(Group::OF_FILES) {

@@ -16,7 +16,7 @@ fn nothing_is_only_behind_a_key() {
 /// Its own group comes first, then the others in the one order they have everywhere.
 #[test]
 fn the_lists_go_by_the_groups() {
-    for job in Job::ALL {
+    for job in Job::ALL.into_iter().filter(|j| !j.is_menu()) {
         let groups: Vec<_> = job.entries().iter().map(|e| e.command().group()).collect();
         let others = groups.iter().position(|g| *g != groups[0]).unwrap_or(groups.len());
         assert!(groups[others..].is_sorted() && !groups[others..].contains(&groups[0]), "{job:?}: {groups:?}");

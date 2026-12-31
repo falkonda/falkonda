@@ -1080,6 +1080,9 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        // Its key does the like on a page.
+        let is_mirrored = command == Command::Flip && self.on_schematic();
+        let command = if is_mirrored { Command::MirrorDown } else { command };
         if !command.fits(self.doc.as_ref()) {
             return self.run_on_board(command);
         }
@@ -1098,7 +1101,7 @@ impl App {
         if command.is_flat() {
             self.leave_space();
         }
-        let turns = matches!(command, Command::Turn | Command::TurnBack | Command::Swap);
+        let turns = matches!(command, Command::Turn | Command::TurnBack | Command::Swap | Command::MirrorDown);
         if self.moving.is_some() && command.edits() && !turns {
             self.cancel_move();
         }
@@ -1201,7 +1204,7 @@ impl App {
             Command::OnBack => self.activate(Layer::B_CU),
             Command::Footprint => self.choose_footprint(),
             Command::Fields => self.place_fields(),
-            Command::Flip if self.on_schematic() => self.turn_or_flip(Step::Over),
+            Command::MirrorDown => self.turn_or_flip(Step::Over),
             Command::Flip if self.in_space() => self.flip_space(),
             Command::Flip => self.flip(),
             Command::SelectNet => self.select_net(),

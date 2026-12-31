@@ -19,7 +19,7 @@ a colleague sent.
 
 ## See what the board does differently
 
-For a board, **What it does** stands above that list. *Simulate → Compare with an earlier version* leads there, too. Falkonda powers up both versions in simulation and says what is different:
+For a board, **What it does** stands above that list. *Simulate → Compare versions* leads there, too. Falkonda powers up both versions in simulation and says what is different:
 
 - **Supplies:** "VPP: 1.11 V lower: 11.7 V, was 12.9 V", and what each gives and loses in the copper.
 - **Start:** "+3V3: starts 395 µs later", and what it takes at first.

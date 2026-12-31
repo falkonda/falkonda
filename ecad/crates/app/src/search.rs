@@ -113,6 +113,8 @@ pub fn find(
         let action = if is_here { Action::Run(c) } else { Action::There(c) };
         let entry = Entry { kind: "Command", title, also, note: keys.to_owned(), action };
         match score {
+            // Its whole name was typed, so it is meant, wherever it works.
+            Some(score) if !is_here && own == Some(1000) => found.push((score - 30, entry)),
             Some(score) => found.push((if is_here { score } else { score - 200 }, entry)),
             None => by_words.push((c, is_here, entry)),
         }
@@ -272,7 +274,8 @@ fn other_word(query: &str, command: Command, origin: Origin) -> Option<(i32, Str
     let words = Word::all().filter(|w| w.command == command);
     let scored = words.filter_map(|w| {
         let less = match w.is_from(origin) {
-            true => 20,
+            // Their word for it, also where something else has that name here.
+            true => -10,
             false if w.is_common() => 60,
             false => 250,
         };

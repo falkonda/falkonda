@@ -2,8 +2,8 @@
 
 ![The weather station running](../pictures/station-runs.webp)
 
-**Live simulation** (`F11`). Press its buttons, turn its knobs, pull its plug, and watch its lamps
-and displays. Sliders set what its sensors feel. There is nothing to set up.
+**Live simulation** (`F11`) switches the board on. Press its buttons, turn its knobs, pull its plug, and watch its
+lamps and displays. Sliders set what its sensors feel. There is nothing to set up.
 
 ## With your program
 

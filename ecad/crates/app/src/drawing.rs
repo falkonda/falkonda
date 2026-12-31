@@ -890,7 +890,7 @@ impl App {
             Command::Turn => Step::Turn(1),
             Command::TurnBack => Step::Turn(-1),
             Command::Swap => Step::Flip,
-            Command::Flip => Step::Over,
+            Command::Flip | Command::MirrorDown => Step::Over,
             _ => return false,
         };
         if self.is_laying() {

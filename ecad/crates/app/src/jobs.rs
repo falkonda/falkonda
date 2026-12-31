@@ -107,7 +107,7 @@ const GUTTER: f32 = 112.0;
 const SIGNS: f32 = 28.0;
 const WIDE: f32 = GUTTER + SIGNS + 448.0;
 /// A column of all tools.
-const COLUMN: f32 = 236.0;
+const COLUMN: f32 = 232.0;
 const WIDEST_COLUMN: f32 = 300.0;
 /// What the line under the pointer is for, below all of them.
 const FOOT: f32 = 30.0;
@@ -119,7 +119,8 @@ enum Cell {
     Tool(usize),
 }
 
-/// The groups one after the other, in as many columns as there may be. A head never stands alone at the end.
+/// The groups one after the other, in as many columns as there may be. A head never stands alone at the end, and
+/// stands again over a group that goes on in the next column.
 fn in_columns(groups: &[(Group, Vec<Command>)], most: usize) -> Vec<Vec<Cell>> {
     let mut all = Vec::new();
     let mut i = 0;
@@ -130,11 +131,18 @@ fn in_columns(groups: &[(Group, Vec<Command>)], most: usize) -> Vec<Vec<Cell>> {
     }
     let split = |tall: usize| {
         let mut columns: Vec<Vec<Cell>> = vec![Vec::new()];
+        let mut head = None;
         for (n, cell) in all.iter().enumerate() {
             let full = columns.last().map_or(0, Vec::len);
             let is_last_head = matches!(cell, Cell::Head(_)) && full + 2 >= tall && n > 0;
             if full >= tall || is_last_head {
-                columns.push(Vec::new());
+                columns.push(match cell {
+                    Cell::Tool(_) => head.into_iter().collect(),
+                    Cell::Head(_) => Vec::new(),
+                });
+            }
+            if matches!(cell, Cell::Head(_)) {
+                head = Some(*cell);
             }
             columns.last_mut().expect("one at least").push(*cell);
         }
@@ -494,7 +502,7 @@ impl App {
             Need::Parts => (has_parts || waits, "Place the parts first"),
             Need::Tracks | Need::Areas if board.is_none() => (waits, no_board),
             Need::Tracks => (board.is_some_and(|d| !d.board.tracks.is_empty()), "There are no tracks yet"),
-            Need::Areas => (board.is_some_and(|d| !d.board.zones.is_empty()), "There is no copper area yet"),
+            Need::Areas => (board.is_some_and(|d| !d.board.zones.is_empty()), "There is no copper zone yet"),
             Need::Selected => (doc.is_some_and(|d| !d.selection.is_empty()), "Select something first"),
             Need::PartSelected => (picked(&is_part), "Select a part first"),
             Need::PartOnBoard => (!self.on_schematic() && picked(&is_part), "Select one on the board first"),
@@ -504,7 +512,7 @@ impl App {
                 let has_width = |d: &Document, t: &Target| d.settings(*t).iter().any(|s| s.1 == Setting::Width);
                 (!self.on_schematic() && picked(&has_width), "Select a track or line on the board first")
             }
-            Need::AreaSelected => (doc.is_some_and(|d| !d.chosen_areas().is_empty()), "Select a copper area first. Click its edge"),
+            Need::AreaSelected => (doc.is_some_and(|d| !d.chosen_areas().is_empty()), "Select a copper zone first. Click its edge"),
             Need::NetSelected => (picked(&|d, t| d.net_of(*t) != NetId::NONE), "Select something that is connected first"),
             Need::Sheets => (pages.is_some_and(|p| p.design.sheets.len() > 1), "There is only one sheet"),
             Need::SheetSelected => (self.on_sheet_symbol().is_some(), "Select a sheet first"),
