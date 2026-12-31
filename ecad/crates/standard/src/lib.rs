@@ -9,6 +9,7 @@ mod bite;
 mod can;
 mod chip;
 mod choke;
+mod coil;
 mod diode;
 mod dip;
 mod draw;
@@ -34,6 +35,7 @@ mod so;
 mod son;
 mod sot;
 mod sot89;
+mod spacer;
 mod tab;
 mod tantalum;
 mod terminal;
@@ -118,6 +120,11 @@ pub fn libraries() -> Vec<Library> {
             name: "MountingHole",
             description: "Holes for screws, with and without copper",
             footprints: hole::all(),
+        },
+        Library {
+            name: "Mounting_Wuerth",
+            description: "Spacers of steel that are soldered to the board",
+            footprints: spacer::all(),
         },
         Library {
             name: "NetTie",
@@ -205,7 +212,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Inductor_SMD",
             description: "Inductors that lie on the board",
-            footprints: chip::inductors(),
+            footprints: [chip::inductors(), coil::all()].concat(),
         },
         Library {
             name: "LED_SMD",

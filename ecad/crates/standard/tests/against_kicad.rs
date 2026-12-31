@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 39] = [
+const PARTLY: [&str; 40] = [
+    "Mounting_Wuerth",
     "TerminalBlock_Phoenix",
     "Connector_Phoenix_GMSTB",
     "Connector_Phoenix_MC",
@@ -116,6 +117,9 @@ fn pads_are_where_kicad_has_them() {
                 let mut all = pads(&Doc::parse(t).unwrap());
                 // Openings for paste alone, in a large pad.
                 all.retain(|p| !(p.number.is_empty() && p.layers.iter().eq(["F.Paste"])));
+                // Dots in the ring for tracks to end on. The ring itself is one pad that covers them.
+                let is_dot = |p: &Pad| p.kind == "smd" && p.layers.iter().eq(["F.Cu"]);
+                all.retain(|p| !(library.name == "Mounting_Wuerth" && is_dot(p)));
                 // One of KiCad's has a single opening as large as the metal, ours are always divided.
                 for p in all.iter_mut().filter(|p| name.contains("-1EP") && p.at == [0.0; 2]) {
                     p.layers.remove("F.Paste");
@@ -149,6 +153,12 @@ fn pads_are_where_kicad_has_them() {
             let by = if library.name == "Fuse" {
                 // Two makers want the pads of resettable fuses further apart.
                 0.17
+            } else if name.starts_with("L_Taiyo") && name.ends_with("_HandSoldering") {
+                // How much longer they are is ours to say.
+                0.21
+            } else if name == "L_Vishay_IHLP-5050" {
+                // No sheet of Vishay has the pads as near as KiCad.
+                0.35
             } else if library.name == "Inductor_SMD" {
                 // KiCad has two that are nearer to each other, or narrower, than Vishay wants them.
                 0.16
@@ -223,6 +233,12 @@ fn pads_are_where_kicad_has_them() {
                 // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
                 "Package_BGA" => 0.101,
                 "Fuse" => 0.38,
+                // The makers say 1.65 mm for contacts of 1.6 mm, and 2.1 for all that are 2 mm wide.
+                "Inductor_SMD" if name == "L_Taiyo-Yuden_MD-1616" => 1.01,
+                "Inductor_SMD" if name == "L_Vishay_IHLP-5050" => 0.31,
+                "Inductor_SMD" if name == "L_Changjiang_FTC252012S" => 0.41,
+                "Inductor_SMD" if name.starts_with("L_Taiyo") => 0.41,
+                "Inductor_SMD" if name.starts_with("L_Cenker_CKCS2") => 0.51,
                 "Inductor_SMD" => 0.26,
                 _ => 0.21,
             };
