@@ -54,7 +54,8 @@ real chip is stable; that rests on staying near the coil and capacitors of its s
 **The layout** (`lay.rs`): what a wire costs grows with how hard it is switched. The capacitor at the switches comes first, then the coil,
 the divider at its pin and away from the coil, then the rest, in 24 orders at once on a grid of 0.5 mm, then 0.1 mm. The 8 best are drawn
 with copper areas, tracks and ground vias; the best of them stays. 0.1 to 3 s.
-- Both ends of the closest capacitor lie 1.8 to 3.6 mm from the pins of the chip (middle to middle).
+- Both ends of the capacitor in the loop lie 0.7 to 3.1 mm from the pins of the switches, copper to copper. The larger figures are chips
+  with input and ground on opposite sides (AP63203, SGM66051).
 - Ten whole boards made by `ecad make` from one supply each, about 10 s a board: KiCad 11 finds no fault and nothing open, only words
   over a hole in the mask on three.
 - Loose ends of a layout are looked for with the copper that is filled, not with what is drawn, and a via that joins areas of two

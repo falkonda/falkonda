@@ -15,7 +15,7 @@ const WIDE: f32 = 680.0;
 const FIELD: f32 = 34.0;
 const ROW: f32 = 22.0;
 /// For what the lines are called.
-const NAMES: f32 = 124.0;
+const NAMES: f32 = 136.0;
 const HEAD: f32 = 40.0;
 const LINE: f32 = 18.0;
 /// What stands there at first, so that one sees at once how to ask.
