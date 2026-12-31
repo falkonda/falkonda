@@ -38,7 +38,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad repeat BOARD U1` | lays all equal circuits out like the finished one that `U1` is in, with their tracks |
 | `ecad replace SCHEMATIC SDA SCL` | find and replace on all sheets, or in the texts of a board |
 | `ecad table SCHEMATIC parts.csv` | all parts with their fields for a spreadsheet; `--from parts.csv --write` takes the changes back |
-| `ecad diff BOARD` | what has changed since the last commit or save, or between two files, in words |
+| `ecad diff BOARD` | what has changed since the last commit or save, or between two files, in words; `--does` also says what the board does differently: volts, heat, start, lights, fast signals |
 | `ecad merge BEFORE MINE THEIRS` | puts the work of two people into one file; `ecad merge --git` teaches git to do it |
 | `ecad remarks PROJECT` | what people say about the design and what is open; also adds, answers and ticks off |
 | `ecad review PROJECT` | the list to go through before a board is made |

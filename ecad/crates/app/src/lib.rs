@@ -160,6 +160,7 @@ mod ready;
 pub mod recent;
 mod alike;
 mod differs;
+mod doing;
 mod repair;
 mod repeats;
 mod replace;

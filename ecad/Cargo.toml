@@ -57,6 +57,7 @@ ecad-pins = { path = "crates/pins" }
 ecad-render3d = { path = "crates/render3d" }
 ecad-compute = { path = "crates/compute" }
 ecad-channel = { path = "crates/channel" }
+ecad-behaviour = { path = "crates/behaviour" }
 ecad-cli = { path = "crates/cli" }
 ecad-fields = { path = "crates/fields" }
 ecad-air = { path = "crates/air" }
