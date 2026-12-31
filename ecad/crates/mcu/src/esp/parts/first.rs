@@ -8,20 +8,20 @@ use super::c3::WHOLE;
 use super::first_ciphers::{CIPHER, DIGEST, LONG};
 use super::front::{Bits, Front, Row, Wiring, row};
 use super::s3::{Second, signals};
-use super::{HZ, Parts, base, reset, source};
+use super::{HZ, Parts, base, older, reset, source};
 
 /// What is at 0x3FF0_0000 stands from here on.
-const START: u32 = 0x6000_0000;
+pub(super) const START: u32 = 0x6000_0000;
 const SYSTEM: u32 = START;
 const TABLE: u32 = START + 0x1_0000;
 const SERIAL: [u32; 3] = [START + 0x4_0000, START + 0x5_0000, START + 0x6_E000];
 const FLASH: u32 = START + 0x4_2000;
-const PINS: u32 = START + 0x4_4000;
-const LOW: u32 = START + 0x4_8000;
+pub(super) const PINS: u32 = START + 0x4_4000;
+pub(super) const LOW: u32 = START + 0x4_8000;
 const MUX: u32 = START + 0x4_9000;
 const FUSES: u32 = START + 0x5_A000;
 const TIMERS: [u32; 2] = [START + 0x5_F000, START + 0x6_0000];
-const BUS_CLOCK: u32 = START + 0x6_6000;
+pub(super) const BUS_CLOCK: u32 = START + 0x6_6000;
 const CHANCE: u32 = START + 0x7_5144;
 
 /// Parts of the chip are seen at two places.
@@ -49,10 +49,6 @@ const ORDER: [u32; 36] = [
     36, 37, 38, 39, 34, 35, 32, 33, 25, 26, 27, 14, 12, 13, 15, 2, 0, 4, 16, 17, 9, 10, 11, 6, 7, 8, 5, 18, 19, 20,
     21, 22, 3, 1, 23, 24,
 ];
-
-const BOTH: [(u8, u8, u8); 5] = [(14, 1, 6), (17, 1, 9), (198, 1, 129), (29, 2, 45), (95, 2, 55)];
-const INTO: [(u8, u8, u8); 0] = [];
-const OUT: [(u8, u8, u8); 0] = [];
 
 /// The sources of interrupts, and what the parts call them. Each processor hears the pins on its own.
 const SOURCES: [(u8, u8); 42] = [
@@ -188,6 +184,7 @@ impl Front {
         rows.extend(timer_rows());
         rows.extend(low_rows());
         rows.extend(flash_rows());
+        rows.extend(older::rows());
         rows.extend((0..40).map(|p| row(PINS + 0x88 + p * 4, base::PINS + 0x74 + p * 4, LISTENS)));
         // Which pins have told, for the first processor and for the second.
         for (at, to) in [(0x68, 0x5C), (0x60, 0x60), (0x7C, 0x68), (0x74, 0x6C)] {
@@ -195,7 +192,20 @@ impl Front {
         }
         rows.extend([0x64, 0x6C, 0x70, 0x78, 0x80, 0x84].map(|k| row(PINS + k, base::PINS + 0x70, &[])));
         let wiring = Wiring {
-            fast: &[(14, 66), (12, 64), (13, 65), (15, 68), (18, 130), (19, 131), (23, 132), (5, 135)],
+            fast: &[
+                (14, 63),
+                (12, 64),
+                (13, 65),
+                (4, 66),
+                (2, 67),
+                (15, 68),
+                (18, 130),
+                (19, 131),
+                (23, 132),
+                (21, 133),
+                (22, 134),
+                (5, 135),
+            ],
             fast_by: 2,
             held: &[0, 1, 3, 5, 15],
             serial: (1, 3),
@@ -203,8 +213,9 @@ impl Front {
             plain: 0xFF_FFFF_FFFF & !(0b1111_1100_1010 | 0b1111 << 12),
             count: 40,
         };
-        let (into, out) = (signals(&[&BOTH[..], &INTO].concat()), signals(&[&BOTH[..], &OUT].concat()));
-        Front::new(Model::First, wiring, &PIECES, rows, &into, &out)
+        let (into, out) = (signals(&[&older::BOTH[..], &older::INTO].concat()), signals(&[&older::BOTH[..], &older::OUT].concat()));
+        let pieces = [&PIECES[..], &older::PIECES].concat();
+        Front::new(Model::First, wiring, &pieces, rows, &into, &out)
     }
 }
 
@@ -240,12 +251,15 @@ impl Parts {
             let is_bus = self.own(at + 0x20) >> 27 & 1 != 0;
             all.push((to, if is_bus { bus } else { 39 << 12 | 1 << 22 }));
         }
-        all.extend([0x40, 0x44, 0x4C, 0x50].map(|k| (k, bus)));
+        all.extend([0x40, 0x44, 0x4C, 0x50, 0xC4, 0x218].map(|k| (k, bus)));
+        // What drives motors always has its 160 MHz.
+        all.extend([(0xA0, 1 << 22), (0x208, 1 << 22)]);
         for (k, value) in all {
             if self.get(base::CLOCKS + k) != value {
                 self.write_clocks(k, value, now);
             }
         }
+        self.see_light(now);
         self.see_step();
     }
 
@@ -269,14 +283,14 @@ impl Parts {
                     why | why << 6 | 3 << 12
                 }
                 0xC0 => self.own(at) | 1 << 19,
-                _ => return None,
+                _ => return self.read_older(at),
             },
             PINS if (0x130..0x5D0).contains(&k) => self.own(at),
             // What is burnt in is read anew for a moment, and the start looks for that.
             FUSES if k == 0x104 => u32::from(now < self.fuses_ready),
             _ if at == CHANCE => self.any_number(now),
             FLASH if k == 0 => return Some(self.read_flash(0, now)),
-            _ => return None,
+            _ => return self.read_older(at),
         })
     }
 
@@ -331,6 +345,7 @@ impl Parts {
                 self.set(base::FLASH + 4, if is_plain { address } else { address >> 8 });
                 self.write_flash(0, value, now, space);
             }
+            _ if self.write_older(at, value, now, space) => {}
             _ => {
                 if at == BUS_CLOCK || SERIAL.contains(&at.wrapping_sub(0x20)) {
                     self.set_own(at, value);
@@ -463,9 +478,12 @@ impl Parts {
         let sum = mac.iter().fold(0u8, |sum, b| {
             (0..8).fold(sum ^ b, |s, _| s >> 1 ^ if s & 1 != 0 { 0x8C } else { 0 })
         });
+        self.older_carriers();
         self.set_own(FUSES + 0x04, low);
         self.set_own(FUSES + 0x08, 0x0242 | u32::from(sum) << 16);
         self.set_own(FUSES + 0x0C, 1 << 15 | 1 << 13 | 1 << 9);
+        // How fast its own clock is, in 100 kHz, by which the start finds out which quartz it has.
+        self.set_own(FUSES + 0x10, 85 | 0x10 << 8);
         self.set_own(FUSES + 0x14, 1 << 20 | 1 << 24);
         self.set_own(BUS_CLOCK + 0x7C, self.own(BUS_CLOCK + 0x7C) | 1 << 31);
     }

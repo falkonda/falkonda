@@ -113,18 +113,27 @@ impl Parts {
     pub(super) fn begin_measure(&mut self, group: usize, value: u32, now: u64) {
         if value >> 31 != 0 {
             let at = base::TIMERS + group as u32 * 0x1000;
-            let hz = [SLOW, self.speeds().own / 256.0, WATCH, SLOW][(value >> 13 & 3) as usize];
-            let count = f64::from(value >> 16 & 0x7FFF);
-            let ends = now + ticks_of(count, hz);
-            let found = (count * self.speeds().quartz / hz) as u32;
-            self.measured[group] = (ends, found);
+            let (count, hz) = self.measures(value);
+            self.measured[group] = (now + ticks_of(count, hz), (count * self.speeds().quartz / hz) as u32);
             self.set(at + 0x68, value);
         }
     }
 
+    /// How many cycles of which slow clock are measured.
+    fn measures(&self, conf: u32) -> (f64, f64) {
+        let hz = [SLOW, self.speeds().own / 256.0, WATCH, SLOW][(conf >> 13 & 3) as usize];
+        (f64::from(conf >> 16 & 0x7FFF), hz)
+    }
+
     pub(super) fn read_measure(&self, group: usize, k: u32, now: u64) -> u32 {
-        let value = self.get(base::TIMERS + group as u32 * 0x1000 + k);
-        let (ends, found) = self.measured[group];
+        let conf = base::TIMERS + group as u32 * 0x1000 + 0x68;
+        let value = self.get(conf - 0x68 + k);
+        let (ends, mut found) = self.measured[group];
+        if self.has(conf, 12) && !self.has(conf, 31) {
+            // It measures again and again by itself, from the start of the chip on.
+            let (count, hz) = self.measures(self.get(conf));
+            found = (count * self.speeds().quartz / hz) as u32;
+        }
         let is_ready = now >= ends;
         match k {
             0x68 => value & !(1 << 15) | u32::from(is_ready) << 15,

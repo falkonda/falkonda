@@ -45,6 +45,8 @@ pub enum Pin {
     Down,
     Low,
     High,
+    /// A voltage between ground and the supply, in parts of 255 of it, which a converter makes.
+    Part(u8),
 }
 
 /// What a voltage is asked of.

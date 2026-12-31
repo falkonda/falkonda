@@ -2,6 +2,7 @@
 //! wire that says which side is meant, and one with the numbers, which it takes from memory by itself.
 //! Listening and quick pulses (PDM) are missing.
 
+use super::super::model::Model;
 use super::{HZ, Parts, base, carrier, due};
 use crate::esp::space::Space;
 use crate::{Stop, Tones};
@@ -47,6 +48,12 @@ pub struct Sound {
     last: bool,
 }
 
+impl Sound {
+    pub(super) fn runs(&self) -> bool {
+        self.runs
+    }
+}
+
 impl Parts {
     fn has_sound(&self, u: usize, bit: u32) -> bool {
         self.has(BASES[u] + 0x24, bit)
@@ -54,6 +61,9 @@ impl Parts {
 
     /// Ticks of its clock, from the source and a division that isn't whole.
     fn sound_clock(&self, u: usize) -> f64 {
+        if self.model() == Model::First {
+            return self.older_sound_clock(u);
+        }
         let conf = self.get(base::CLOCKS + CLOCKS[u]);
         let hz = self.speeds().sound[(conf >> 20 & 3) as usize];
         let parts = self.get(base::CLOCKS + CLOCKS[u] + 4);
@@ -91,7 +101,10 @@ impl Parts {
         let skips = self.has(BASES[u] + 0x54, 20);
         // With one number for all, the others are only told what the first one is.
         let takes = |k: u32| if is_mono { k == enabled.trailing_zeros() } else { skips || is_on(k) };
+        let is_first = self.model() == Model::First;
         let size = match shape.bits {
+            0..=16 if is_first => 2,
+            _ if is_first => 4,
             0..=8 => 1,
             9..=16 => 2,
             17..=24 if !self.has_sound(u, 16) => 3,
@@ -100,12 +113,16 @@ impl Parts {
         let count = (0..shape.slots).filter(|k| takes(*k)).count() * size * FRAMES as usize;
         let mut bytes = self.fetch(carrier::SOUND + u as u32, count, space).unwrap_or_default();
         bytes.resize(count, 0);
+        if is_first && size == 2 && self.older_sound_turns(u) {
+            bytes.chunks_exact_mut(4).for_each(|word| word.rotate_left(2));
+        }
         let mut bytes = bytes.chunks_exact(size);
         let single = self.get(BASES[u] + 0x68);
         let (is_big, is_low_first) = (self.has_sound(u, 7), self.has_sound(u, 18));
         let is_left = self.has_sound(u, 15);
         let raise = |value: u32| {
-            let value = value << (32 - shape.bits);
+            // Numbers that don't fill their place stand at its upper end in the first ESP32.
+            let value = value << (32 - if is_first { size as u32 * 8 } else { shape.bits });
             let value = if is_low_first { value.reverse_bits() << (32 - shape.bits) } else { value };
             if is_left { value } else { value >> (shape.room - shape.bits) }
         };

@@ -31,7 +31,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => Esp::new(model, &file, size, model.quartz()),
     };
     if shows {
-        esp.watch(u128::MAX);
+        // Nobody holds up the pin that asks for a program at the start.
+        esp.watch(if model == EspModel::First { !1 } else { u128::MAX });
     }
     let mut typed = args.iter().position(|a| a == "say").and_then(|k| args.get(k + 1));
     let mut pins = [ecad_mcu::Pin::Free; 49];
