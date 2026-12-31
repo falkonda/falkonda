@@ -17,6 +17,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let board = Board::open(file.as_ref())?;
         println!("== {file} {} parts {} nets", board.footprints.len(), board.nets.len());
+        let memory = std::sync::Arc::new(Memory::default());
+        for _ in 0..2 {
+        memory.next();
+        let t = Instant::now();
         lap("open");
         let board = Board::clone(&board);
         lap("clone");
@@ -30,9 +34,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         lap("rules");
         let intent = Intent::of(&board, &roles, &rules);
         lap("intent");
-        let bench = Bench::new(&board, &roles, &intent, &Settings::default());
+        let bench = Bench::new(&board, &roles, &intent, &Settings::default()).with_memory(memory.clone());
         lap("bench");
-        let Some(body) = Body::new(&board) else { println!("  no outline"); continue };
+        let Some(body) = Body::with(&board, memory.clone()) else { println!("  no outline"); continue };
         lap("body");
         if bench.inputs.is_empty() { println!("  no supply"); continue }
         let mut copper = bench.copper();
@@ -57,7 +61,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = [Layer::F_CU, Layer::B_CU].map(|l| warmth.warmest(&body, l));
         drop((copper, warmth));
         lap("drop");
-        println!("\n  sum {:.0}", t.elapsed().as_secs_f64() * 1e3);
+        println!("\n  sum {:.0}, {} kept", t.elapsed().as_secs_f64() * 1e3, memory.len());
+        }
         let own = Board::clone(&board);
         let t = Instant::now();
         let r = Report::of(own, None, &Settings::default());

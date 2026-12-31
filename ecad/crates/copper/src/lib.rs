@@ -11,4 +11,4 @@ pub mod solve;
 pub use loops::{Grounds, Loops};
 pub use ecad_poly::PolySet;
 pub use plates::Plate;
-pub use net::{Flow, Hole, Net, Picture, Sheet};
+pub use net::{Flow, Hole, Net, Picture, Sheet, describe_all};

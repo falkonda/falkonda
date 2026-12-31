@@ -261,7 +261,8 @@ fn describe(shape: &Shape, to: &mut Digest) {
     }
 }
 
-fn describe_all(polygons: &PolySet, to: &mut Digest) {
+/// Puts the places of all corners into a key.
+pub fn describe_all(polygons: &PolySet, to: &mut Digest) {
     for p in &polygons.polygons {
         to.word(p.holes.len() as u64);
         for ring in p.rings() {

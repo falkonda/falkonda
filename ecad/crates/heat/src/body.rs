@@ -2,6 +2,8 @@
 
 use crate::dots::{Dots, Field};
 use ecad_board::{Board, Drill, Footprint, Layer, Pad};
+use ecad_copper::describe_all;
+use ecad_copper::memory::{Digest, Key, Memory};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{Fit, PolySet};
 use ecad_rules::Item;
@@ -11,6 +13,7 @@ use ecad_shape::item::Outlines;
 use ecad_signal::Stack;
 use ecad_signal::current::PLATING;
 use rayon::prelude::*;
+use std::sync::Arc;
 
 /// How far a curve may be off.
 const ERROR: Nm = 5000;
@@ -89,6 +92,9 @@ pub struct Body<'a> {
     /// How much of the board lies in each numbered cell, in square millimetres, and how long the
     /// edge of the board in it is.
     pub(crate) areas: Vec<(f64, f64)>,
+    pub(crate) memory: Arc<Memory>,
+    /// Stands for all links.
+    pub(crate) key: Key,
 }
 
 fn passes(material: &str) -> Passes {
@@ -208,15 +214,20 @@ impl<'a> Body<'a> {
 
     /// `None` for a board without any size.
     pub fn new(board: &'a Board) -> Option<Body<'a>> {
-        Body::of(board, CELLS, LARGEST)
+        Body::with(board, Arc::default())
+    }
+
+    /// Takes what didn't change since the last time from `memory`.
+    pub fn with(board: &'a Board, memory: Arc<Memory>) -> Option<Body<'a>> {
+        Body::of(board, CELLS, LARGEST, memory)
     }
 
     /// With far fewer cells, for a board that is worked out hundreds of times.
     pub fn rough(board: &'a Board) -> Option<Body<'a>> {
-        Body::of(board, ROUGH, COARSE)
+        Body::of(board, ROUGH, COARSE, Arc::default())
     }
 
-    fn of(board: &'a Board, cells: f64, largest: f64) -> Option<Body<'a>> {
+    fn of(board: &'a Board, cells: f64, largest: f64, memory: Arc<Memory>) -> Option<Body<'a>> {
         let stack = Stack::of(board);
         let outlines = Outlines::without_rules(board, ERROR);
         let around = || {
@@ -254,21 +265,40 @@ impl<'a> Body<'a> {
             links: Vec::new(),
             areas: Vec::new(),
             area,
+            memory,
+            key: Key::default(),
         };
         body.number(&inside);
-        let along: Vec<Vec<(u32, u32, f64)>> = (0..body.floors.len())
+        let mut same = Digest::new("body");
+        same.shown(&(field, dots, &body.floors));
+        describe_all(&body.area, &mut same);
+        let same = same.done();
+        let (keys, along): (Vec<Key>, Vec<Arc<Vec<(u32, u32, f64)>>>) = (0..body.floors.len())
             .into_par_iter()
             .map(|floor| {
-                let mut copper = Dots::new(field);
-                if let Some(layer) = body.floors[floor].layer {
-                    cover(board, &body.outlines, layer, &mut copper);
-                }
-                body.along(floor, &inside, &copper)
+                let layer = body.floors[floor].layer;
+                let drawn = layer.map_or_else(PolySet::new, |layer| drawn(board, &body.outlines, layer));
+                let mut key = Digest::new("floor");
+                key.key(same).word(floor as u64);
+                describe_all(&drawn, &mut key);
+                let key = key.done();
+                let links = body.memory.or(key, || {
+                    let mut copper = Dots::new(field);
+                    drawn.polygons.iter().for_each(|p| copper.cover(p));
+                    body.along(floor, &inside, &copper)
+                });
+                (key, links)
             })
-            .collect();
-        body.links = along.into_iter().flatten().collect();
+            .unzip();
+        body.links.reserve(along.iter().map(|l| l.len()).sum::<usize>() * 3 / 2);
+        along.iter().for_each(|l| body.links.extend_from_slice(l));
         body.through();
+        let first = body.links.len();
         body.barrels();
+        let mut key = Digest::new("links");
+        keys.iter().for_each(|k| _ = key.key(*k));
+        body.links[first..].iter().for_each(|l| _ = key.word(u64::from(l.0) << 32 | u64::from(l.1)).number(l.2));
+        body.key = key.done();
         Some(body)
     }
 
@@ -484,15 +514,20 @@ impl<'a> Body<'a> {
     }
 }
 
-/// All that is on a layer but texts, which are too thin to matter.
-pub(crate) fn cover(board: &Board, outlines: &Outlines, layer: Layer, dots: &mut Dots) {
+/// All that is on a layer but texts, which are too thin to matter. Polygons overlap.
+pub(crate) fn drawn(board: &Board, outlines: &Outlines, layer: Layer) -> PolySet {
+    let mut all = PolySet::new();
     for item in Item::all(board).filter(|i| i.layers(board).contains(layer)) {
         let can_lack = matches!(item, Item::Pad(..) | Item::Via(_)) && layer.is_copper();
         let is_text = matches!(item, Item::Text(..) | Item::TextBox(..));
         if is_text || can_lack && !outlines.has_copper(item, layer) {
             continue;
         }
-        let area: PolySet = outlines.polygons(item, layer, 0, Fit::Inside);
-        area.polygons.iter().for_each(|p| dots.cover(p));
+        all.append(outlines.polygons(item, layer, 0, Fit::Inside));
     }
+    all
+}
+
+pub(crate) fn cover(board: &Board, outlines: &Outlines, layer: Layer, dots: &mut Dots) {
+    drawn(board, outlines, layer).polygons.iter().for_each(|p| dots.cover(p));
 }
