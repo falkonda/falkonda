@@ -49,17 +49,28 @@ impl Expr {
         let (expr, end) = Expr::prefix(text)?;
         match text[end..].trim() {
             "" => Ok(expr),
-            rest => Err(format!("expected an operator before `{rest}`")),
+            rest => Err(format!("expected an operator before `{}`", short(rest))),
         }
     }
 
     /// Parses the expression at the start of `text` and says where it ends. It ends where no
     /// operator follows, as before `b` in `a=1 b=2`.
     pub fn prefix(text: &str) -> Result<(Expr, usize), String> {
-        let mut parser = Parser { text, at: 0, depth: 0, links: 0 };
-        let expr = parser.choice()?;
-        Ok((expr, parser.at))
+        Expr::prefix_after(text, &mut 0)
     }
+
+    /// The same, and adds to `work` how much of the text it had to read, also if in vain.
+    pub(crate) fn prefix_after(text: &str, work: &mut usize) -> Result<(Expr, usize), String> {
+        let mut parser = Parser { text, at: 0, depth: 0, links: 0 };
+        let expr = parser.choice();
+        *work += parser.at;
+        Ok((expr?, parser.at))
+    }
+}
+
+/// The start of a text, to be shown to somebody.
+fn short(text: &str) -> &str {
+    text.char_indices().nth(60).map_or(text, |(end, _)| &text[..end])
 }
 
 /// Deep enough for real models, and low enough to keep the stack safe.
@@ -126,7 +137,7 @@ impl<'a> Parser<'a> {
 
     fn unexpected(&self, wanted: &str) -> String {
         match self.rest().split_whitespace().next() {
-            Some(found) => format!("expected {wanted}, found `{found}`"),
+            Some(found) => format!("expected {wanted}, found `{}`", short(found)),
             None => format!("expected {wanted} at the end of the expression"),
         }
     }

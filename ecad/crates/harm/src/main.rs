@@ -66,7 +66,8 @@ fn main() -> ExitCode {
                 let begin = Instant::now();
                 let end = one(&reader_of(Path::new(file), reader.as_deref()), Path::new(file));
                 bad += usize::from(end.is_some());
-                println!("{file}: {} ({:.1} s)", end.unwrap_or("fine".into()), begin.elapsed().as_secs_f64());
+                let end = end.as_deref().map_or("fine", |e| e.lines().next().unwrap_or(""));
+                println!("{file}: {end} ({:.1} s)", begin.elapsed().as_secs_f64());
             }
             println!("{bad} of {} fail", files.len());
             ExitCode::from(u8::from(bad > 0))

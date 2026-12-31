@@ -27,7 +27,9 @@ pub struct Design {
     pub(crate) variant: String,
     tops: Vec<Top>,
     /// Pages that are not read from their files. Only while loading.
-    known: Vec<(PathBuf, Page)>,
+    known: HashMap<PathBuf, Page>,
+    /// Where in `pages` a file was put. Only while loading.
+    opened: HashMap<PathBuf, usize>,
     /// Which pages each change was made on, for undo and redo.
     pub(crate) undo: Vec<Vec<usize>>,
     pub(crate) redo: Vec<Vec<usize>>,
@@ -138,7 +140,8 @@ impl Design {
             is_converted: false,
             variant: String::new(),
             tops: Vec::new(),
-            known: Vec::new(),
+            known: HashMap::new(),
+            opened: HashMap::new(),
             undo: Vec::new(),
             redo: Vec::new(),
             made: Vec::new(),
@@ -188,7 +191,8 @@ impl Design {
         known: Vec<(PathBuf, Page)>,
     ) -> Result<Design, LoadError> {
         let mut d = Design::empty(project);
-        d.known = known;
+        // The first counts if a path is there twice.
+        d.known = known.into_iter().rev().collect();
         let folder = path.parent().unwrap_or(Path::new("")).to_owned();
         let file = path.file_name().unwrap_or_default();
         // The other top pages only belong to it if the project knows this page at all.
@@ -197,7 +201,7 @@ impl Design {
         if tops.len() > 1 && named.is_some() {
             for top in tops {
                 let path = folder.join(&top.file);
-                if path.exists() || d.known.iter().any(|(known, _)| *known == path) {
+                if path.exists() || d.known.contains_key(&path) {
                     d.add_top(&path, &top.name, &top.uuid, true)?;
                 }
             }
@@ -208,7 +212,8 @@ impl Design {
         d.arrange();
         let docs: Vec<_> = d.tops.iter().map(|t| &d.pages[t.page].1.doc).collect();
         d.frame = Frame::load(&d.project.page_frame, &folder, &d.project, &docs);
-        d.known.clear();
+        d.known = HashMap::new();
+        d.opened = HashMap::new();
         Ok(d)
     }
 
@@ -328,13 +333,18 @@ impl Design {
         // A page that is only known and in no file still has its folder.
         let by_folder = || Some(dunce::canonicalize(path.parent()?).ok()?.join(path.file_name()?));
         let path = dunce::canonicalize(path).ok().or_else(by_folder).unwrap_or(path.to_owned());
-        if let Some(i) = self.pages.iter().position(|(p, _)| *p == path) {
+        let is_it = |i: &usize| self.pages.get(*i).is_some_and(|(p, _)| *p == path);
+        // While loading all are noted there, and a damaged file can have ten thousands.
+        let find = || (0..self.pages.len()).find(is_it);
+        let all_noted = self.opened.len() == self.pages.len();
+        if let Some(i) = if all_noted { self.opened.get(&path).copied() } else { find() } {
             return Ok(i);
         }
-        let page = match self.known.iter().position(|(p, _)| *p == path) {
-            Some(i) => self.known.swap_remove(i).1,
+        let page = match self.known.remove(&path) {
+            Some(page) => page,
             None => load(&path)?,
         };
+        self.opened.insert(path.clone(), self.pages.len());
         self.pages.push((path, page));
         Ok(self.pages.len() - 1)
     }

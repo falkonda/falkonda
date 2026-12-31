@@ -41,7 +41,7 @@ impl Value {
 
 /// Reads the words of a statement. Parentheses and commas separate words, as spaces do.
 pub(crate) fn scan(text: &str) -> Vec<Item> {
-    let mut scanner = Scanner { text, at: 0 };
+    let mut scanner = Scanner { text, at: 0, left: 100_000 + 4 * text.len() };
     let mut items = Vec::new();
     while let Some(item) = scanner.item() {
         items.push(item);
@@ -52,6 +52,8 @@ pub(crate) fn scan(text: &str) -> Vec<Item> {
 struct Scanner<'a> {
     text: &'a str,
     at: usize,
+    /// So much may still be read in vain. In a line of open brackets each word looks like a long expression.
+    left: usize,
 }
 
 fn separates(c: char) -> bool {
@@ -136,7 +138,16 @@ impl<'a> Scanner<'a> {
             self.at = from + end;
             return Value::word(&rest[..end]);
         }
-        match Expr::prefix(rest) {
+        if self.left == 0 {
+            self.at = from + end.max(word.len());
+            return Value::word(if word.is_empty() { &rest[..end] } else { word });
+        }
+        let mut work = 0;
+        let found = Expr::prefix_after(rest, &mut work);
+        if !matches!(&found, Ok((_, end)) if *end >= word.len()) {
+            self.left = self.left.saturating_sub(work);
+        }
+        match found {
             Ok((expr, end)) if end >= word.len() => {
                 self.at = from + end;
                 Value { text: rest[..end].to_string(), expr: Ok(expr), more: Vec::new() }
