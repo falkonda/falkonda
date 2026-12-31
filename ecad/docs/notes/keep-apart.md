@@ -32,13 +32,24 @@ what that costs, in dB, °C, µT or years, and never does it silently.
 What is lost: a field falls with the third power of the distance from the middle of the coil (60 dB for ten times as far). µT at a
 compass are those of a straight wire, 0.2 µT·m/A ([NXP AN4247](https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/sensors/2925/2/AN4247.pdf)), so more than a coil in metal really leaks: "up to".
 
-CHECKED
+## Checked (31 December 2026)
+- **The board of the task**, a buck converter with a filter, by `ecad make`: the filter was 5 mm from the converter and the cable 12 dB over
+  the limit. Now they are 11 mm apart and it is 7 dB under it, at 15 x 15 mm, with every connection. Forced onto 14 x 9 mm it says
+  that L2 is 8.0 mm away instead of 9.2 and what is left to the limit. Calculated, never measured on a real board.
+- **120 real boards**, 100 public ones from GitLab and 20 of KiCad: no crash. Only 6 have one of the four searched distances. The people who
+  drew them keep nearly all of them; one antenna has 9.2 mm to a coil instead of 15.
+- **These 6 placed before and after**, connections by the example `score --drawn` (4 to 12 tries): 4024 to 3970, 9848 to 9493, 3163 to 3207,
+  7579 to 7579, 34758 to 34901 mm, and ssl-main-pcb 1118 to 1119 (24 tries). With 4 tries only one of them looked 9 % longer: chance, use 12.
+- **Routed too**, no errors and nothing open before or after: Charge_Amplifier_Unit 3317 to 3350 mm; ssl-main-pcb 3242 to 3386 mm in the sum
+  of 4 tries (+4 %, and 3 % less area), of which the single ones differ by 14 % among themselves. The other four were not routed.
+- **What a missed distance costs** in the search (`LOUD` 0, 24 or 48) changed nothing that could be measured on ssl-main-pcb.
 
 ## Good to know
 - A coil whose converter is the chip itself is left out: nothing can be far from its own coil.
 - Boards without one of the four searched distances come out the same as before.
 - `Bench` has parts beyond the footprints, for what hangs on a plug. Ask for `part < footprints.len()` first; 25 of 120 real boards crashed.
 - The search wants 1 mm more for filters (`TRACKS`), as tracks lead nearer than pads.
+- Load resistors that only stand in for a load get hundreds of °C; above 200 °C (`UNBELIEVABLE`) warmth asks for no distance.
 - Modules with a plug instead of an antenna (`-32U`, `-1U`) have no antenna (`edge::antenna`).
 
 ## Missing
