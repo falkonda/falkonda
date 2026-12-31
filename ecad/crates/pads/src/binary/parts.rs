@@ -24,12 +24,12 @@ impl Reader<'_> {
             plated: r.int(9 - old) & 2 == 0,
             ..Stack::default()
         };
-        let mark = 8 - old;
+        let mark = 9 - old;
         if r.int(mark) & SLOT != 0 {
             out.slot = Some(Slot {
-                length: length(r.int(mark + 3)),
-                angle: angle(r.int(mark + 4)),
-                offset: length(r.int(mark + 5)),
+                length: length(r.int(mark + 2)),
+                angle: angle(r.int(mark + 3)),
+                offset: length(r.int(mark + 4)),
             });
         }
         let packed = r.int(7 - old).to_le_bytes();

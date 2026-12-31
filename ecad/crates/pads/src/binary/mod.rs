@@ -10,6 +10,7 @@ mod file;
 mod layers;
 mod parts;
 mod pours;
+mod rules;
 mod tracks;
 
 use crate::design::{Design, Unit};
@@ -67,6 +68,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
     let nodes = r.nodes(None, 0);
     Tree { design: &mut r.design, unit: BASIC }.read(&nodes);
     r.clusters();
+    r.rules();
     // There is always one net for what has none.
     r.design.nets.retain(|n| !n.pins.is_empty() || !n.routes.is_empty());
     Some(r.design)

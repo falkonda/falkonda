@@ -32,8 +32,9 @@ impl Reader<'_> {
                 3 => ItemKind::Copper,
                 8 => ItemKind::CopperHole,
                 10 => ItemKind::Keepout,
-                // Those of footprints are read with them.
-                2 => continue,
+                // Those of footprints are read with them, and circles around groups of parts are
+                // only for the screen.
+                2 | 11 => continue,
                 other => {
                     self.skip(&format!("drawings of the kind {other}"));
                     continue;
@@ -85,6 +86,8 @@ impl Reader<'_> {
                 14 | 15 => (PieceKind::ArrowHead, false, false),
                 16 | 17 => (PieceKind::Extension, false, false),
                 18 => (PieceKind::Base, false, false),
+                // Nothing is in it.
+                _ if count == 0 => continue,
                 _ => {
                     *self.design.skipped.entry(format!("lines of the kind {code}")).or_default() += 1;
                     corner = corner.saturating_add(count);

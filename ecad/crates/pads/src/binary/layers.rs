@@ -17,7 +17,7 @@ const OTHERS: [(usize, LayerKind); 4] = [
 const PARTS: i32 = 0x40;
 const POURED: i32 = 0x20;
 /// Seen everywhere, or only about what the screen shows.
-const HARMLESS: i32 = 0x87;
+const HARMLESS: i32 = 0x8000_008f_u32 as i32;
 /// The layers on which a net has areas of its own, one bit for each.
 const NET_ON: usize = 32;
 

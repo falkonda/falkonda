@@ -12,6 +12,12 @@ const POURED: u8 = 0x33;
 const HOLE: u8 = 0x34;
 const SPOKES: [u8; 2] = [0x35, 0x36];
 
+/// The form of a piece.
+const CIRCLE: u8 = 0x33;
+const LINE: u8 = 0x34;
+/// Set in the flags of every area.
+const ALWAYS: u8 = 0x80;
+
 impl Reader<'_> {
     pub fn pours(&mut self) {
         let count = self.file.count(list::POURS);
@@ -33,34 +39,39 @@ impl Reader<'_> {
             };
             let net = self.file.of(list::NETS, r, 3).filter(|_| kind == PourKind::Border);
             let parent = self.parent(r, kind, count);
-            let name = |r: Record| r.text(70, 17);
+            // Only the names of borders are there once.
+            let name = |i: usize| match self.file.get(list::POURS, i) {
+                Some(r) if r.byte(87) == BORDER => r.text(70, 17),
+                _ => format!("area {i}"),
+            };
             let pour = Pour {
-                name: name(r),
+                name: name(i),
                 kind,
                 pieces: self.pour_pieces(r, origin),
-                owner: parent.map_or_else(|| Some(name(r)), |p| Some(name(p))),
+                owner: Some(name(parent.unwrap_or(i))),
                 net: net.map(super::net_name),
-                grid: 0.0,
-                priority: 0,
-                flags: u32::from(u16::from_le_bytes([r.byte(68), r.byte(69)])),
+                grid: length(r.int(15).max(0)),
+                priority: i32::from(r.byte(69)),
+                flags: u32::from(r.byte(68) & !ALWAYS),
             };
             self.design.pours.push(pour);
         }
     }
 
     /// What an area lies in. The last one of a row says it.
-    fn parent(&self, r: Record, kind: PourKind, count: usize) -> Option<Record<'_>> {
+    fn parent(&self, r: Record, kind: PourKind, count: usize) -> Option<usize> {
         let link = match kind {
             PourKind::Border => return None,
             PourKind::Poured => 4,
-            PourKind::Hole | PourKind::Spokes => 5,
+            PourKind::Hole => 3,
+            PourKind::Spokes => 5,
         };
         let mut next = r.int(link);
         for _ in 0..count {
             let Ok(i) = usize::try_from(next) else { break };
             next = self.file.get(list::POURS, i)?.int(link);
         }
-        self.file.get(list::POURS, usize::try_from(-1 - i64::from(next)).ok()?)
+        usize::try_from(-1 - i64::from(next)).ok()
     }
 
     fn pour_pieces(&self, r: Record, origin: Vec2) -> Vec<Piece> {
@@ -75,20 +86,17 @@ impl Reader<'_> {
                 .some(list::POUR_CORNERS, Some(corner), Some(corners))
                 .map(|c| Corner { at: origin + super::offset(c, 0), arc: None })
                 .collect();
-            for (before, a) in self.file.some(list::POUR_ARCS, Some(arc), Some(arcs)).enumerate() {
-                // Its place among corners and arcs together.
-                let at = a.index(2).unwrap_or_default().checked_sub(before + 1);
-                if let Some(c) = at.and_then(|i| points.get_mut(i)) {
+            for a in self.file.some(list::POUR_ARCS, Some(arc), Some(arcs)) {
+                if let Some(c) = a.index(2).and_then(|i| points.get_mut(i)) {
                     let sweep = super::sweep(a.int(3));
                     c.arc = Some(Arc { center: origin + super::offset(a, 0), sweep });
                 }
             }
             corner = corner.saturating_add(corners);
             arc = arc.saturating_add(arcs);
-            let circle = form == 0x33;
             out.push(Piece {
                 kind: PieceKind::Copper,
-                shape: shape(points, circle, true),
+                shape: shape(points, form == CIRCLE, form != LINE),
                 width: length(p.int(2)),
                 style: 0,
                 layer,

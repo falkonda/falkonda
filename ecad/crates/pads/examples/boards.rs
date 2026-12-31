@@ -145,9 +145,9 @@ fn things(d: &Design) -> Things {
             let mut i = 0;
             while i + 1 < r.len() {
                 let (a, mut b) = (&r[i], &r[i + 1]);
-                let mut arc = String::new();
+                let mut arc = None;
                 if let Some(left) = b.center {
-                    arc = format!("arc {} {left}", at(b.at));
+                    arc = Some((b.at, left));
                     i += 1;
                     let Some(next) = r.get(i + 1) else { break };
                     b = next;
@@ -157,7 +157,11 @@ fn things(d: &Design) -> Things {
                     continue;
                 }
                 let mut ends = [(at(a.at), a.drops.1), (at(b.at), b.drops.0)];
-                ends.sort_by(|a, b| a.0.cmp(&b.0));
+                if ends[0].0 > ends[1].0 {
+                    ends.swap(0, 1);
+                    arc = arc.map(|a| (a.0, !a.1));
+                }
+                let arc = arc.map(|a| format!("arc {} {}", at(a.0), a.1)).unwrap_or_default();
                 lines.insert(format!("{} l{} w{} fixed {} {ends:?} {arc}", n.name, a.layer, um(a.width), a.fixed));
             }
         }
@@ -188,12 +192,25 @@ fn things(d: &Design) -> Things {
     d.clusters.iter().for_each(|t| add("clusters", format!("{t:?}")));
     d.classes.iter().for_each(|t| add("classes", format!("{t:?}")));
     d.groups.iter().for_each(|t| add("groups", format!("{t:?}")));
-    d.twins.iter().for_each(|t| add("twins", format!("{t:?}")));
+    d.twins.iter().for_each(|t| add("twins", format!("{:?} {:?}", BTreeSet::from([&t.nets.0, &t.nets.1]), t.layers)));
     d.values.iter().for_each(|t| add("values", format!("{t:?}")));
     d.layers.iter().for_each(|t| add("layers", format!("{t:?}")));
     d.films.iter().for_each(|t| add("films", format!("{t:?}")));
     for r in &d.rules {
-        add("rules", format!("{:?} {:?} l{} {:?} {:?}", r.of, r.against, r.layer, r.kind, r.values));
+        let one = |v: &Value| match v {
+            Value::Number(n, _) if r.kind == RuleKind::Route => n.to_string(),
+            Value::Number(_, nm) => um(*nm),
+            Value::Word(w) => w.clone(),
+        };
+        // Not read from binary files: how to route, and nets to shield with.
+        let known = |k: &str| {
+            let route = ["VALID_LAYER", "ROUTE_PRIORITY"].contains(&k);
+            if r.kind == RuleKind::Route { route } else { k != "SHIELD_NET" }
+        };
+        let mut values: Vec<String> =
+            r.values.iter().filter(|v| known(&v.0)).map(|(k, v)| format!("{k} {}", one(v))).collect();
+        values.sort();
+        add("rules", format!("{:?} {:?} l{} {:?} {values:?}", r.of, r.against, r.layer, r.kind));
     }
     out
 }

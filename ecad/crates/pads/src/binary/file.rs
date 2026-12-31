@@ -1,5 +1,6 @@
 //! The lists that a board file is made of.
 
+use super::rules::CLASS;
 use ecad_import::letters::latin;
 
 /// `00 FF`, then the version.
@@ -11,8 +12,6 @@ const TABLE: usize = 6;
 const ENTRY: usize = 16;
 /// The list that begins behind the ones about rules, which the table does not count.
 const BEHIND_RULES: usize = 49;
-/// The bytes of a class of nets, which the table does not count either.
-const CLASS: usize = 280;
 /// How many bytes of rules there can be at most.
 const MOST_RULES: usize = 4_000_000;
 
@@ -39,6 +38,8 @@ pub mod list {
     pub const PARTS: usize = 22;
     pub const NETS: usize = 23;
     pub const LINKS: usize = 24;
+    /// The pages of memory that things lay on.
+    pub const PAGES: usize = 26;
     /// How many ends of tracks each layer has, and where they are.
     pub const LAYER_ENDS: usize = 27;
     pub const ENDS_ON_LAYERS: usize = 29;
@@ -93,6 +94,9 @@ impl Record<'_> {
 pub struct File<'a> {
     pub version: u16,
     lists: Vec<(&'a [u8], usize)>,
+    /// The rules and the classes of nets, which the table does not count.
+    pub rules: &'a [u8],
+    pub classes: &'a [u8],
 }
 
 pub fn version(data: &[u8]) -> u16 {
@@ -156,7 +160,15 @@ impl<'a> File<'a> {
             };
             lists.push(shifted(i, by).unwrap_or_default());
         }
-        Some(File { version, lists })
+        let behind = |list: usize, by: usize| places[list].0 + by;
+        let start = places[BEHIND_RULES].0;
+        let classes_at = behind(list::RULES, rules);
+        Some(File {
+            version,
+            lists,
+            rules: data.get(start..behind(BEHIND_RULES, rules)).unwrap_or_default(),
+            classes: classes.and_then(|c| data.get(classes_at..behind(list::RULES, c))).unwrap_or_default(),
+        })
     }
 
     pub fn all(&self, list: usize) -> impl ExactSizeIterator<Item = Record<'a>> + use<'a> {

@@ -2,7 +2,7 @@
 
 use crate::design::*;
 use crate::text::lines::number;
-use crate::text::unit;
+use crate::text::{BASIC, unit};
 use std::collections::BTreeMap;
 
 #[derive(Default, Debug)]
@@ -155,8 +155,9 @@ impl Tree<'_> {
             })
             .collect()
         };
-        let of = scopes("FOR");
-        let against = scopes("AGAINST");
+        let some = |all: Vec<Scope>| if all.is_empty() { vec![Scope::All] } else { all };
+        let of = some(scopes("FOR"));
+        let against = some(scopes("AGAINST"));
         let layer = node.number("LAYER").map_or(0, |n| n as i32);
         for child in &node.children {
             let kind = match child.key.as_str() {
@@ -176,9 +177,15 @@ impl Tree<'_> {
                 };
                 (c.key.clone(), value)
             });
-            let values = values.collect();
-            let (of, against) = (of.clone(), against.clone());
-            self.design.rules.push(RuleSet { of, against, layer, kind, values });
+            let values: Vec<_> = values.collect();
+            // One for several things is the same as one for each of them.
+            for of in &of {
+                for against in &against {
+                    let (of, against) = (vec![of.clone()], vec![against.clone()]);
+                    let values = Vec::clone(&values);
+                    self.design.rules.push(RuleSet { of, against, layer, kind, values });
+                }
+            }
         }
     }
 
@@ -254,7 +261,8 @@ impl Tree<'_> {
             name: node.value.clone(),
             kind,
             layer: node.number("DOC_FABRICATION_LAYER_NUMBER").map_or(0, |n| n as i32),
-            oversize: node.number("DOC_PAD_OVERSIZE").unwrap_or_default() * self.unit,
+            // Always in units of BASIC, also where the rest of the file is in others.
+            oversize: node.number("DOC_PAD_OVERSIZE").unwrap_or_default() * BASIC,
             layers: layers.collect(),
             outlines: (outline(0), outline(1)),
         }
