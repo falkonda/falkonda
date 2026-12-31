@@ -9,7 +9,7 @@
 //! that are as close to each other as tracks may be, they are shifted to the lines through the pads,
 //! so that tracks can leave all of them side by side.
 
-use crate::areas::{Inside, Nearby};
+use crate::areas::{InArea, Inside, Line, Nearby};
 use crate::cells::{BLOCKED, Cells, FREE, Points, STEP_BITS};
 use crate::cuts::Cuts;
 use crate::shadow::{Is, Shadow, Shadows};
@@ -128,7 +128,10 @@ pub struct Maps {
     pub tracks: Vec<TrackMap>,
     pub sheets: Vec<TrackSheet>,
     pub vias: Vec<ViaMap>,
-    /// For each layer, and then for each map of vias, the points in areas where other distances hold.
+    /// The points in areas where other distances hold, and the largest distance anywhere.
+    areas: Vec<Arc<InArea>>,
+    widest_gap: f64,
+    /// For each layer, and then for each map of vias, those that count there.
     inside: Vec<Vec<Inside>>,
     /// The cells of all sheets of tracks and then of all maps of vias.
     cells: Cells,
@@ -268,7 +271,7 @@ impl Grid {
     }
 }
 
-fn shifted(p: Vec2, shift: [i16; 2]) -> Vec2 {
+pub fn shifted(p: Vec2, shift: [i16; 2]) -> Vec2 {
     p + Vec2::new(shift[0] as f64 * SHIFT_UNIT, shift[1] as f64 * SHIFT_UNIT)
 }
 
@@ -366,6 +369,8 @@ impl Maps {
             tracks,
             sheets,
             vias,
+            areas: Vec::new(),
+            widest_gap: 0.0,
             inside: Vec::new(),
             cells: Cells::default(),
             of_net,
@@ -377,11 +382,24 @@ impl Maps {
         };
         maps.find_shifts(task, old);
         let grid = &maps.grid;
-        let of_layers = (0..layers).map(|l| Inside::all(task, grid, 1 << l, |i| maps.place(l, i)));
-        maps.inside = of_layers.chain((0..maps.vias.len()).map(|v| Inside::all(task, grid, maps.vias[v].layers, |i| maps.via_place(v, i)))).collect();
+        let areas = InArea::all(task, grid);
+        let of_layers = (0..layers).into_par_iter().map(|l| Inside::all(task, grid, &areas, 1 << l, &maps.shift[l]));
+        maps.inside = of_layers.chain(maps.vias.par_iter().map(|v| Inside::all(task, grid, &areas, v.layers, &v.shift))).collect();
+        maps.areas = areas;
+        maps.widest_gap = task.all_between().map(|g| g.track.max(g.via).max(g.vias)).fold(0.0, f64::max);
         maps.find_walls(task);
         maps.find_squares();
         maps
+    }
+
+    /// For the log: what takes how many bytes.
+    pub fn bytes(&self) -> Vec<(&'static str, usize)> {
+        let [cells, tables, lists] = self.cells.bytes();
+        let rough = self.sheets.iter().map(|s| s.rough.len()).chain(self.vias.iter().map(|v| v.rough.len())).sum::<usize>() * size_of::<Rough>();
+        let slots = self.near_slots.lock().unwrap().values().map(|s| std::mem::size_of_val(&s[..]) + 80).sum();
+        let odd = self.inside.iter().flatten().map(|i| i.bytes()[1]).sum();
+        let areas = self.areas.len() * self.grid.sheet / 8;
+        vec![("cells", cells), ("tables", tables), ("lists", lists), ("squares", rough), ("slots", slots), ("areas", areas), ("odd", odd)]
     }
 
     fn find_squares(&mut self) {
@@ -635,18 +653,26 @@ impl Maps {
     /// Marks what is within reach of a line, which depends on the areas that they are in. `classes` are its own and that of the map, or
     /// the other way round if it is `turned`, and `layers` those that both are on.
     #[allow(clippy::too_many_arguments)]
-    fn cover_near(&self, task: &Task, map: usize, inside: &[Inside], shift: &Shifts, line: [Vec2; 2], layers: u32, classes: [usize; 2], turned: bool, reach: &dyn Fn(Gap) -> [f64; 2], out: &mut Vec<Span>) {
+    fn cover_near(&self, task: &Task, map: usize, inside: &[Inside], shift: &Shifts, line: &Line, layers: u32, classes: [usize; 2], turned: bool, reach: &dyn Fn(Gap) -> [f64; 2], out: &mut Vec<Span>) {
+        let ends = line.ends;
         if !inside.is_empty() && let Some(near) = Nearby::new(task, &self.grid, inside, line, layers, classes, turned, &|gap| reach(gap)[0]) {
             let mut wide = Vec::new();
-            self.grid.cover(map as u16, shift, line[0], line[1], near.most, &mut wide);
+            self.grid.cover(map as u16, shift, ends[0], ends[1], near.most, &mut wide);
             let distance = |x: usize, y: usize| {
                 let i = y * self.grid.columns + x;
-                point_to_side(shifted(self.grid.point(i), shift.of(i)), line[0], line[1])
+                point_to_side(shifted(self.grid.point(i), shift.of(i)), ends[0], ends[1])
             };
             return near.keep(&wide, distance, out);
         }
         let [reach, air] = reach(task.usual_gap(classes[0], classes[1], layers));
-        self.cover(task, map, shift, line, reach, air, out);
+        self.cover(task, map, shift, ends, reach, air, out);
+    }
+
+    /// A line, or a via, and the areas around it.
+    fn line_near(&self, task: &Task, ends: [Vec2; 2], half: f64) -> Line {
+        let sheets = self.sheets.iter().map(|s| s.half + s.floor.unwrap_or(0.0));
+        let farthest = sheets.chain(self.vias.iter().map(|v| v.size.width.max(v.size.drill) / 2.0)).fold(0.0, f64::max);
+        Line::new(task, &self.areas, &self.grid, ends, half + farthest + self.widest_gap + task.hole_to_copper + task.hole_gap)
     }
 
     /// Marks what is within `reach` of a line, or only within `air` where a slot is between them.
@@ -673,17 +699,18 @@ impl Maps {
     #[allow(clippy::too_many_arguments)]
     pub fn cover_line(&self, task: &Task, class: usize, half: f64, layer: usize, a: Vec2, b: Vec2, out: &mut Vec<Span>) {
         let is_near = |s: &TrackSheet| s.is_used() && (s.layer == layer || s.floor.is_none() && task.is_apart(class, s.class));
+        let line = self.line_near(task, [a, b], half);
         for (k, s) in self.sheets.iter().enumerate().filter(|s| is_near(s.1)) {
             let shift = &self.shift[s.layer];
             // Fills have rules of their own.
             let inside = if s.floor.is_none() { &self.inside[s.layer][..] } else { &[] };
             let reach = |g: Gap| [g.track, g.air].map(|gap| half + s.half + gap.max(s.floor.unwrap_or(0.0)) - SLACK);
-            self.cover_near(task, k, inside, shift, [a, b], if s.layer == layer { 1 << layer } else { 0 }, [class, s.class], false, &reach, out);
+            self.cover_near(task, k, inside, shift, &line, if s.layer == layer { 1 << layer } else { 0 }, [class, s.class], false, &reach, out);
         }
         for (k, v) in self.vias.iter().enumerate().filter(|(_, v)| v.layers >> layer & 1 == 1 || task.is_apart(class, v.class)) {
             let hole = v.size.drill / 2.0 + task.hole_to_copper;
             let reach = |g: Gap| [g.via, g.air].map(|gap| half + (v.size.width / 2.0 + gap).max(hole) - SLACK);
-            self.cover_near(task, self.number_of_via(k), &self.inside[self.grid.layers + k], &v.shift, [a, b], v.layers & 1 << layer, [v.class, class], true, &reach, out);
+            self.cover_near(task, self.number_of_via(k), &self.inside[self.grid.layers + k], &v.shift, &line, v.layers & 1 << layer, [v.class, class], true, &reach, out);
         }
     }
 
@@ -691,16 +718,17 @@ impl Maps {
     pub fn cover_via(&self, task: &Task, map: usize, class: usize, at: Vec2, out: &mut Vec<Span>) {
         let ViaMap { size, layers, .. } = self.vias[map];
         let is_near = |s: &TrackSheet| s.is_used() && (layers >> s.layer & 1 == 1 || s.floor.is_none() && task.is_apart(class, s.class));
+        let line = self.line_near(task, [at; 2], size.width.max(size.drill) / 2.0);
         for (k, s) in self.sheets.iter().enumerate().filter(|s| is_near(s.1)) {
             let far = |gap: f64| (size.width / 2.0 + gap.max(s.floor.unwrap_or(0.0))).max(size.drill / 2.0 + task.hole_to_copper);
             let reach = |g: Gap| [g.via, g.air].map(|g| s.half + far(g) - SLACK);
             let inside = if s.floor.is_none() { &self.inside[s.layer][..] } else { &[] };
-            self.cover_near(task, k, inside, &self.shift[s.layer], [at; 2], layers & 1 << s.layer, [class, s.class], false, &reach, out);
+            self.cover_near(task, k, inside, &self.shift[s.layer], &line, layers & 1 << s.layer, [class, s.class], false, &reach, out);
         }
         for (k, v) in self.vias.iter().enumerate().filter(|(_, v)| v.layers & layers != 0 || task.is_apart(class, v.class)) {
             let far = |gap: f64| ((size.width + v.size.width) / 2.0 + gap).max((size.drill + v.size.drill) / 2.0 + task.hole_gap) - SLACK;
             let reach = |g: Gap| [far(g.vias), far(g.air)];
-            self.cover_near(task, self.number_of_via(k), &self.inside[self.grid.layers + k], &v.shift, [at; 2], layers & v.layers, [class, v.class], false, &reach, out);
+            self.cover_near(task, self.number_of_via(k), &self.inside[self.grid.layers + k], &v.shift, &line, layers & v.layers, [class, v.class], false, &reach, out);
         }
     }
 

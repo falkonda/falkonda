@@ -245,7 +245,20 @@ impl<'a> Router<'a> {
     fn forget_searches(&self) {
         if self.task.is_huge() {
             self.say(|| format!("{} maps of tracks with {} sheets, and {} of vias, {:.2} GB each", self.maps.tracks.len(), self.maps.sheets.len(), self.maps.vias.len(), self.maps.grid.sheet as f64 * 4e-9));
+            self.say_what_it_holds();
             self.workers.iter().for_each(|w| *w.lock().unwrap() = Worker::default());
+        }
+    }
+
+    /// For the log: what takes most of the memory of a huge board.
+    fn say_what_it_holds(&self) {
+        if self.log && self.task.is_huge() {
+            let mut all = self.maps.bytes();
+            let [steps, others] = self.prices.bytes();
+            let wires = self.routes.iter().flat_map(|r| &r.wires).filter_map(|w| w.spans.get()).map(|s| std::mem::size_of_val(&s[..])).sum();
+            let nets = self.routes.iter().map(|r| std::mem::size_of_val(&r.spans[..])).sum();
+            all.extend([("steps", steps), ("prices", others), ("wires", wires), ("nets", nets)]);
+            self.say(|| all.iter().map(|(what, bytes)| format!("{what} {:.2}", *bytes as f64 * 1e-9)).collect::<Vec<_>>().join(", "));
         }
     }
 
@@ -1311,6 +1324,7 @@ impl<'a> Router<'a> {
                 }
             }
             self.say(|| format!("round {round}: {} nets, {fights} wires in conflict, {} missing, {:.0} mm, {:.0} s of searches", again.len(), self.missing(), self.length(), self.searching));
+            self.say_what_it_holds();
             self.watch.set(self.wanted.saturating_sub(self.missing() + fights as u32), self.wanted);
             if self.is_stopped() {
                 break;

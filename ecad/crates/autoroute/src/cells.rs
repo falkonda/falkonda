@@ -133,6 +133,12 @@ impl Cells {
         self.lists[number] = list;
     }
 
+    /// The bytes of the cells, of the tables, and of the lists.
+    pub fn bytes(&self) -> [usize; 3] {
+        let packed = self.packed.iter().map(|p| p.len() * 8).sum::<usize>();
+        [self.cells.len() * 2 + packed, self.tables.iter().map(|t| t.1.len() * 2).sum(), self.lists.iter().map(|l| l.len() * 8).sum()]
+    }
+
     /// Counts one net more or less at some points, which go on through the sheets.
     pub fn count(&mut self, points: std::ops::Range<usize>, more: bool) {
         let one = if more { ONE_USE } else { ONE_USE.wrapping_neg() };

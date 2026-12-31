@@ -1,11 +1,13 @@
 //! Areas where rules ask for other distances between tracks and vias than elsewhere: mostly less, under chips with many balls and
 //! around narrow plugs. A rule for an area holds for all that reaches into it, so most of them are used if both sides do.
 
-use crate::grid::{Grid, Span};
+use crate::grid::{Grid, Span, shifted};
+use crate::shifts::Shifts;
 use crate::solid::{Outline, Part, Solid};
 use crate::task::{Gap, Task};
 use crate::world::Piece;
 use ecad_geom::{Pt, Rect, Vec2};
+use rayon::prelude::*;
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
@@ -225,41 +227,100 @@ impl Task {
     }
 }
 
-/// The points of a map that are in an area.
-#[derive(Clone, Debug)]
-pub struct Inside {
-    pub area: usize,
+/// The points of the grid that are in an area, if all of them are at their regular places.
+#[derive(Debug)]
+pub struct InArea {
     /// The first column and row, and those after the last ones.
-    pub around: [usize; 4],
+    around: [usize; 4],
     bits: Vec<u64>,
 }
 
-impl Inside {
-    /// Those of a map with some layers.
-    pub fn all(task: &Task, grid: &Grid, layers: u32, place: impl Fn(usize) -> Vec2) -> Vec<Inside> {
-        let of = |(area, a): (usize, &Area)| {
+impl InArea {
+    /// Those of each area.
+    pub fn all(task: &Task, grid: &Grid) -> Vec<Arc<InArea>> {
+        let of = |a: &Area| {
             let around = grid.around(&a.solid.bounds, grid.step);
             let [x0, y0, x1, y1] = around;
             let mut bits = vec![0; ((x1 - x0) * (y1 - y0)).div_ceil(64)];
             let cells = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * grid.columns + x)).enumerate();
-            cells.filter(|&(_, i)| a.has(place(i))).for_each(|(k, _)| bits[k / 64] |= 1 << (k % 64));
-            Inside { area, around, bits }
+            cells.filter(|&(_, i)| a.has(grid.point(i))).for_each(|(k, _)| bits[k / 64] |= 1 << (k % 64));
+            Arc::new(InArea { around, bits })
         };
-        task.areas.iter().enumerate().filter(|a| a.1.layers & layers != 0).map(of).collect()
+        task.areas.par_iter().map(of).collect()
+    }
+}
+
+/// The points of a map that are in an area.
+#[derive(Clone, Debug)]
+pub struct Inside {
+    pub area: usize,
+    around: [usize; 4],
+    points: Arc<InArea>,
+    /// Those that are only in it or only out of it because they are not at their regular places.
+    odd: Vec<u32>,
+}
+
+impl Inside {
+    /// Those of a map with some layers.
+    pub fn all(task: &Task, grid: &Grid, areas: &[Arc<InArea>], layers: u32, shift: &Shifts) -> Vec<Inside> {
+        let mut all: Vec<Inside> = areas.iter().enumerate().filter(|a| task.areas[a.0].layers & layers != 0).map(|(area, p)| Inside { area, around: p.around, points: p.clone(), odd: Vec::new() }).collect();
+        for (i, by) in shift.all().take(if all.is_empty() { 0 } else { usize::MAX }) {
+            let (x, y) = (i % grid.columns, i / grid.columns);
+            for a in all.iter_mut().filter(|a| a.is_around(x, y)) {
+                if task.areas[a.area].has(shifted(grid.point(i), by)) != a.has(x, y) {
+                    a.odd.push(a.number(x, y) as u32);
+                }
+            }
+        }
+        all
+    }
+
+    /// The bytes of the points and of the odd ones.
+    pub fn bytes(&self) -> [usize; 2] {
+        [self.points.bits.len() * 8, self.odd.len() * 4]
+    }
+
+    fn is_around(&self, x: usize, y: usize) -> bool {
+        let [x0, y0, x1, y1] = self.around;
+        x >= x0 && x < x1 && y >= y0 && y < y1
+    }
+
+    fn number(&self, x: usize, y: usize) -> usize {
+        let [x0, y0, x1, _] = self.around;
+        (y - y0) * (x1 - x0) + x - x0
     }
 
     #[inline]
     pub fn has(&self, x: usize, y: usize) -> bool {
-        let [x0, y0, x1, y1] = self.around;
-        if x < x0 || x >= x1 || y < y0 || y >= y1 {
+        if !self.is_around(x, y) {
             return false;
         }
-        let k = (y - y0) * (x1 - x0) + x - x0;
-        self.bits[k / 64] >> (k % 64) & 1 == 1
+        let k = self.number(x, y);
+        let is_in = self.points.bits[k / 64] >> (k % 64) & 1 == 1;
+        is_in != (!self.odd.is_empty() && self.odd.binary_search(&(k as u32)).is_ok())
     }
 
     fn is_near(&self, [x0, y0, x1, y1]: [usize; 4]) -> bool {
         self.around[0] < x1 && self.around[2] > x0 && self.around[1] < y1 && self.around[3] > y0
+    }
+}
+
+/// A line, and a bit for each area that it is near to and that it is in.
+pub struct Line {
+    pub ends: [Vec2; 2],
+    near: u64,
+    within: u64,
+}
+
+impl Line {
+    /// `reach` is as far as it may matter to anybody.
+    pub fn new(task: &Task, areas: &[Arc<InArea>], grid: &Grid, ends: [Vec2; 2], reach: f64) -> Line {
+        let bounds = Rect::of(ends.map(|p| p.round()));
+        let [x0, y0, x1, y1] = if areas.is_empty() { [0; 4] } else { grid.around(&bounds, reach + 2.0 * grid.step) };
+        let is_near = |p: &InArea| p.around[0] < x1 && p.around[2] > x0 && p.around[1] < y1 && p.around[3] > y0;
+        let near = areas.iter().enumerate().filter(|a| is_near(a.1)).fold(0, |m, a| m | 1u64 << a.0);
+        let within = task.areas.iter().enumerate().filter(|a| near >> a.0 & 1 == 1 && a.1.has_some_of(ends[0], ends[1])).fold(0, |m, a| m | 1u64 << a.0);
+        Line { ends, near, within }
     }
 }
 
@@ -277,19 +338,22 @@ impl<'a> Nearby<'a> {
     /// `classes` are that of the line and that of the map, or the other way round if it is `turned`, and `reach` is how far it reaches
     /// with some gap. None if no area makes a difference.
     #[allow(clippy::too_many_arguments)]
-    pub fn new(task: &Task, grid: &Grid, inside: &'a [Inside], line: [Vec2; 2], layers: u32, classes: [usize; 2], turned: bool, reach: &dyn Fn(Gap) -> f64) -> Option<Nearby<'a>> {
+    pub fn new(task: &Task, grid: &Grid, inside: &'a [Inside], line: &Line, layers: u32, classes: [usize; 2], turned: bool, reach: &dyn Fn(Gap) -> f64) -> Option<Nearby<'a>> {
+        if line.near == 0 {
+            return None;
+        }
         let with = |of_line: u64, of_point: u64| reach(task.gap_in(classes, layers, if turned { [of_point, of_line] } else { [of_line, of_point] }));
         let usual = with(0, 0);
-        let bounds = Rect::of(line.map(|p| p.round()));
+        let bounds = Rect::of(line.ends.map(|p| p.round()));
         let most = |i: &Inside| {
             let a = &task.areas[i.area];
             reach(a.both[classes[0]][classes[1]]).max(reach(a.one[classes[0]][classes[1]])).max(reach(a.one[classes[1]][classes[0]])).max(usual)
         };
-        let near: Vec<&Inside> = inside.iter().filter(|i| task.areas[i.area].layers & layers != 0 && i.is_near(grid.around(&bounds, most(i) + grid.step))).collect();
+        let near: Vec<&Inside> = inside.iter().filter(|i| line.near >> i.area & 1 == 1 && task.areas[i.area].layers & layers != 0 && i.is_near(grid.around(&bounds, most(i) + grid.step))).collect();
         if near.is_empty() {
             return None;
         }
-        let of_line = near.iter().filter(|i| task.areas[i.area].has_some_of(line[0], line[1])).fold(0, |m, i| m | 1u64 << i.area);
+        let of_line = near.iter().fold(0, |m, i| m | 1u64 << i.area) & line.within;
         // Where only one side is in an area, it only counts if it asks for more: the line may still be cut into pieces.
         let usual_here = with(of_line, 0).max(usual);
         let all: Vec<(&Inside, f64)> = near.into_iter().map(|i| {

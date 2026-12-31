@@ -19,6 +19,12 @@ impl Shifts {
         out
     }
 
+    /// Those that are not at their places, in order.
+    pub fn all(&self) -> impl Iterator<Item = (usize, [i16; 2])> + '_ {
+        let bits = |b: u64| (0..64).filter(move |i| b >> i & 1 == 1);
+        self.blocks.iter().enumerate().flat_map(move |(k, b)| bits(b.0).map(move |i| k * 64 + i)).zip(self.moved.iter().copied())
+    }
+
     #[inline]
     pub fn of(&self, i: usize) -> [i16; 2] {
         let Some(&(bits, before)) = self.blocks.get(i / 64) else { return [0; 2] };
@@ -36,6 +42,7 @@ mod tests {
         let all: Vec<[i16; 2]> = (0..300).map(|i| if i % 7 == 0 || i > 250 { [i, -i] } else { [0; 2] }).collect();
         let shifts = Shifts::new(&all);
         assert!((0..300).all(|i| shifts.of(i) == all[i]));
+        assert!(shifts.all().eq((0..300).filter(|&i| all[i] != [0; 2]).map(|i| (i, all[i]))));
         assert_eq!(Shifts::default().of(5), [0; 2]);
     }
 }

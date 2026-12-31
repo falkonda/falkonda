@@ -56,6 +56,11 @@ pub struct Prices {
 }
 
 impl Prices {
+    pub fn bytes(&self) -> [usize; 2] {
+        let steps = self.steps.iter().map(|s| s.len() * size_of::<Steps>()).sum();
+        [steps, (self.vias.iter().map(Vec::len).sum::<usize>() + self.history.len() + self.via_history.len()) * 4]
+    }
+
     pub fn new(maps: &Maps) -> Prices {
         fn number<T: PartialEq>(list: &mut Vec<T>, item: T) -> u16 {
             let known = list.iter().position(|k| *k == item);
@@ -137,17 +142,23 @@ impl Prices {
         for &i in by_vias {
             self.via_history[i - all] = 1.0 + maps.least_history(grid.layers, i - all);
         }
+        let mut of_map: Vec<Vec<usize>> = vec![Vec::new(); maps.sheets.len() + maps.vias.len()];
+        changed.squares.iter().for_each(|&i| of_map[i as usize / sheet].push(i as usize % sheet));
+        let mut on_layer: Vec<Vec<usize>> = vec![Vec::new(); grid.layers];
+        learned.iter().for_each(|&i| on_layer[i / sheet].push(i % sheet));
         let (mut steps, mut vias) = (std::mem::take(&mut self.steps), std::mem::take(&mut self.vias));
         let this = &*self;
         steps.par_iter_mut().zip(&this.kinds).for_each(|(steps, k)| {
-            let own = changed.squares.iter().map(|&i| (i as usize / sheet, i as usize % sheet)).filter(|s| s.0 == k.wide as usize || s.0 == k.neck as usize);
-            let learned = learned.iter().filter(|&&i| i / sheet == k.layer).map(|i| i % sheet);
-            own.map(|s| s.1).chain(learned).for_each(|i| steps[i] = this.step(maps, k, i));
+            let maps_of = [Some(k.wide), Some(k.neck).filter(|&n| n != k.wide)];
+            let own = maps_of.into_iter().flatten().filter_map(|m| of_map.get(m as usize)).flatten();
+            own.chain(&on_layer[k.layer]).for_each(|&i| steps[i] = this.step(maps, k, i));
         });
         vias.par_iter_mut().zip(&this.via_kinds).for_each(|(vias, k)| {
-            let own = changed.squares.iter().filter_map(|&i| (i as usize).checked_sub(maps.sheets.len() * sheet)).filter(|i| k.maps.contains(&((i / sheet) as u16)));
+            let mut own: Vec<usize> = k.maps.iter().map(|&m| maps.sheets.len() + m as usize).collect();
+            own.sort_unstable();
+            own.dedup();
             let count = k.groups.len();
-            own.map(|i| i % sheet).chain(by_vias.iter().map(|i| i - all)).for_each(|i| this.via(maps, k, i, &mut vias[i * count..(i + 1) * count]));
+            own.iter().flat_map(|&m| &of_map[m]).copied().chain(by_vias.iter().map(|i| i - all)).for_each(|i| this.via(maps, k, i, &mut vias[i * count..(i + 1) * count]));
         });
         (self.steps, self.vias) = (steps, vias);
     }
