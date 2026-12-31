@@ -147,6 +147,28 @@ At the edge, for hands and cables
 
 > It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
 
+## Noise on the supply cable
+
+*Comes with the next version.*
+
+A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else
+hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) shows how much, from 150 kHz to 30 MHz.
+
+- Choose whose limit counts: homes, offices or cars (CISPR 32 and 25, FCC part 15).
+- It offers the smallest filter that is enough, with values and footprints. None is offered that makes the supply swing.
+- **Draw it into the schematic** puts it between the plug and the supply. *Update the board* brings the parts to the board.
+- Place them at the plug, and as far from the converter as it says. Its field goes past a filter that is too near.
+
+```text
+$ ecad conducted board.kicad_pcb
+  J1 (+12V): 38 dB over the limit at 3.3 MHz
+  1. 4.7 µF ceramic, 1.5 µH: 7 dB under the limit
+```
+
+`--limit 25-5` takes the strictest limit for cars, `--draw` draws the first filter, `--table noise.csv` saves all tones.
+
+> An estimate, never a pass. Against published measurements it was 3 to 11 dB off in the mean. Only a laboratory can tell.
+
 ## First switch-on
 
 Your real board is here. **First switch-on** (`Shift F10`, or in the list of *Make*) takes you through it: what to look at, what to

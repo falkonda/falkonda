@@ -523,11 +523,23 @@ mod tests {
         assert!(entry.steady(&calm).is_safe(), "{:?}", entry.steady(&calm));
         assert!(swings(&entry, &calm, 4e-6, CABLES[1]) < 0.1);
         // Far too much power for any filter here: rather none than one that swings.
-        for watts in [30.0, 100.0, 300.0, 1000.0] {
+        let mut tried = 0;
+        for watts in [5.0, 21.0, 30.0, 100.0, 300.0, 1000.0] {
             let entry = Entry { watts, ..entry.clone() };
             for rule in Rule::ALL {
-                assert!(entry.filters(rule, 6.0).iter().all(|t| entry.steady(&t.filter).is_safe()));
+                for Tried { filter, .. } in entry.filters(rule, 6.0) {
+                    assert!(entry.steady(&filter).is_safe());
+                    // The best coil that somebody could buy, on each cable.
+                    let Some(coil) = filter.coil else { continue };
+                    let filter = Filter { coil: Some(Coil { ohms: LEAST + crate::stand::WIRE * coil.henries, ..coil }), ..filter };
+                    for cable in CABLES {
+                        let left = swings(&entry, &filter, 4e-6, cable);
+                        assert!(left < 0.5, "{watts} W, {}: {left} of the push are left", filter.told());
+                        tried += 1;
+                    }
+                }
             }
         }
+        assert!(tried > 0);
     }
 }

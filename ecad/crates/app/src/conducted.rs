@@ -230,8 +230,11 @@ impl App {
         if !self.doc.as_ref().is_some_and(Document::is_schematic) {
             return;
         }
+        let away = entry.away(self.conducted.rule, ROOM);
         self.draw_with(move |design| {
             let roles = Roles::of(&board);
+            let own = entry.senders.first().map(|s| roles.parts[s.part as usize].reference.as_str()).filter(|_| away >= 5.0);
+            let far = own.map_or(String::new(), |own| format!(", {away:.0} mm or more from {own}"));
             let plug = roles.parts[entry.part as usize].reference.clone();
             let page = design.parts.iter().find(|p| p.reference == plug).map(|p| design.sheets[p.sheet].page);
             let put = ecad_finish::add_emi_filter(design, &board, &roles, &entry, &filter)?;
@@ -239,7 +242,7 @@ impl App {
                 (None, Some(page)) => Outcome {
                     pages: vec![page],
                     words: format!(
-                        "Drew {} right behind {plug}. \"Update the board\" brings them there. Ctrl Z takes it back",
+                        "Drew {} behind {plug}. \"Update the board\" brings them there: place them at {plug}{far}. Ctrl Z takes it back",
                         put.parts.join(", ")
                     ),
                     parts: put.parts,
@@ -415,10 +418,6 @@ impl Conducted {
                 *y += STEP;
             }
             *y += 4.0;
-            says(ui, y, &offer.says.what, small);
-            if !offer.says.cure.is_empty() {
-                says(ui, y, &offer.says.cure, small);
-            }
             if has_schematic {
                 let place = Area::new(inner.x, *y, inner.w, theme::BUTTON);
                 *y += theme::BUTTON + GAP;
@@ -427,6 +426,10 @@ impl Conducted {
                 }
             } else {
                 says(ui, y, "There is no schematic beside this board that it could be drawn into.", small);
+            }
+            says(ui, y, &offer.says.what, small);
+            if !offer.says.cure.is_empty() {
+                says(ui, y, &offer.says.cure, small);
             }
         }
         *y += GAP;
@@ -473,7 +476,7 @@ fn spectrum(ui: &mut Ui, at: Area, y: &mut f32, item: &Item, offer: Option<&Offe
         first.1 = format!("{} dBµV", first.1);
     }
     let words = if offer.is_some() { "On the cable, green: with the filter" } else { "On the cable" };
-    let ticks = [(150e3, "150 k"), (1e6, "1 M"), (10e6, "10 M"), (30e6, "30 MHz")];
+    let ticks = [(150e3, "150 k"), (1e6, "1 M"), (5e6, "5 M"), (30e6, "30 MHz")];
     Plot {
         words,
         trace: own,

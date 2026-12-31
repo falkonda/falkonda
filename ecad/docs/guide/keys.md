@@ -41,6 +41,7 @@ Falkonda's own.
 | `Shift F9` | remarks on the design, and the review |
 | `F10` | power and heat |
 | `Shift F10` | first switch-on of the real board |
+| `Alt F10` | noise on the supply cable, and its filter |
 | `F11` | switch the board on |
 | `Shift F11` | what the circuit does, in plots |
 | `Alt F11` | sparks from hands, and the kick of coils |
