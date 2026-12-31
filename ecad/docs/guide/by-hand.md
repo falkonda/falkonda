@@ -61,9 +61,9 @@ A chip with pads all around, or with balls below it, needs a way out for each of
 
 ## Round corners
 
-![The corners of all tracks become round, and sharp again](../pictures/round-corners.webp)
+*Comes with the next version.*
 
-*Round corners for tracks that are there already come with the next version.*
+![The corners of all tracks become round, and sharp again](../pictures/round-corners.webp)
 
 New tracks turn at 45 degrees. Choose **Round** under *Corners* in the panel beside the track, and they bend in arcs instead, also those that you draw with
 `Q`.

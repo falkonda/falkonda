@@ -60,7 +60,7 @@ wait 0.6 shift key w up router wait 1 sleep 1 wait 2
 [board-shape] unrouted/weather-station.kicad_pcb 1240x600 280,0
 do Outline wait 1 at 700 400
 film
-wait 0.5 glide 1058 121 0.8 click sleep 1 wait 1 glide 1097 277 0.8 click sleep 3 wait 1.2 click sleep 3 wait 2
+wait 0.5 glide 1058 159 0.8 click sleep 1 wait 1 glide 1097 315 0.8 click sleep 3 wait 1.2 click sleep 3 wait 2
 
 [better-pins] lamp/lamp.kicad_pcb 960x600 0,0
 do Pins sleep 3 wait 1 at 480 420
@@ -75,7 +75,7 @@ wait 0.4 glide 97 108 0.7 click wait 1.2 glide 193 108 0.5 click wait 1.5
 [equal-circuits] mixer/multichannel_mixer.kicad_pcb 1240x775 0,0,1240,775
 at 700 620
 film
-wait 0.4 glide 340 269 0.7 click wait 0.4 key m wait 0.3 glide 334 285 0.8 wait 0.3 click sleep 2 wait 1 glide 1100 394 0.9 click sleep 5 wait 2
+wait 0.4 glide 350 294 0.7 click wait 0.4 key m wait 0.3 glide 344 310 0.8 wait 0.3 click sleep 2 wait 1 glide 1100 432 0.9 click sleep 5 wait 2
 
 [move-a-part] coldfire/kit-dev-coldfire-xilinx_5213.kicad_pcb 960x600 0,0
 at 400 362 wheel 5 wait 0.5 at 440 480
@@ -105,7 +105,7 @@ wait 0.8 do RoundOff sleep 3 wait 2 do SquareOff sleep 3 wait 1.5
 [rows-of-vias] station/weather-station.kicad_pcb 1240x600 280,0
 at 700 420 do Rows wait 1
 film
-wait 0.4 glide 1094 192 0.8 click sleep 2 wait 1 glide 1094 133 0.6 click sleep 2 wait 1.5
+wait 0.4 glide 1094 230 0.8 click sleep 2 wait 1 glide 1094 171 0.6 click sleep 2 wait 1.5
 
 [keep-out] unrouted/weather-station.kicad_pcb 960x600 0,0
 at 700 420
@@ -125,12 +125,12 @@ wait 0.3 glide 538 332 0.7 click wait 0.2 shift glide 493 397 0.5 click wait 0.2
 [rules-typed] station/weather-station.kicad_pcb 1240x600 0,0
 do Rules sleep 1 wait 0.5 at 480 420
 film
-wait 0.4 glide 290 242 0.7 click wait 0.3 type 0.1 wait 0.3 key enter sleep 2 wait 1.8 ctrl key z up sleep 1 wait 1.5
+wait 0.4 glide 290 280 0.7 click wait 0.3 type 0.1 wait 0.3 key enter sleep 2 wait 1.8 ctrl key z up sleep 1 wait 1.5
 
 [check-and-repair] broken/weather-station.kicad_pcb 1240x600 0,0
 at 500 420
 film
-wait 0.5 key f7 sleep 3 wait 0.8 glide 195 154 0.7 click sleep 2 wait 1.2 glide 195 89 0.7 click sleep 6 wait 2
+wait 0.5 key f7 sleep 3 wait 0.8 glide 195 192 0.7 click sleep 2 wait 1.2 glide 195 127 0.7 click sleep 6 wait 2
 
 [why] station/weather-station.kicad_pcb 960x600 0,0
 at 560 440
@@ -140,32 +140,32 @@ wait 0.4 glide 440 300 0.7 wait 0.2 key ? wait 2.2
 [remark] station/weather-station.kicad_pcb 1240x600 0,0
 do Remarks wait 0.5 at 500 420
 film
-wait 0.4 glide 98 130 0.7 click wait 0.3 glide 700 105 0.8 click wait 0.4 type "Is there " wait 0.2 type "room for " wait 0.2 type "a finger?" wait 0.4 key enter wait 1.5
+wait 0.4 glide 98 168 0.7 click wait 0.3 glide 700 124 0.8 click wait 0.4 type "Is there " wait 0.2 type "room for " wait 0.2 type "a finger?" wait 0.4 key enter wait 1.5
 
 [returns] stickhub/StickHub.kicad_pcb 1240x600 0,0
 do Returns sleep 8 wait 1 at 480 420
 film
-wait 0.8 glide 85 460 0.8 click sleep 8 wait 3
+wait 0.8 glide 85 498 0.8 click sleep 8 wait 3
 
 [pairs] jetson/jetson-agx-thor-baseboard.kicad_pcb 1240x600 0,0
 at 480 420 do Pairs sleep 25 wait 1
 film
-wait 0.4 glide 80 172 0.7 glide 240 172 2.4 wait 1
+wait 0.4 glide 80 210 0.7 glide 240 210 2.4 wait 1
 
 [running] station/weather-station.kicad_pcb 1240x600 0,0
 do Live sleep 4 wait 1 at 480 500
 film
-wait 1 glide 221 465 0.7 drag 255 465 1.2 wait 0.8 glide 268 374 0.8 click wait 1.2 glide 235 407 0.6 click wait 1 glide 300 407 0.5 click wait 2
+wait 1 glide 221 501 0.7 drag 255 501 1.2 wait 0.8 glide 268 412 0.8 click wait 1.2 glide 235 445 0.6 click wait 1 glide 300 445 0.5 click wait 2
 
 [power-and-heat-moves] station/weather-station.kicad_pcb 1240x600 0,0
 do Simulate power wait 1 at 480 420
 film
-wait 0.4 glide 540 135 0.8 wait 0.6 glide 420 235 0.7 wait 0.5 glide 268 89 0.8 click sleep 2 wait 1.2 glide 420 250 0.7 wait 1.2
+wait 0.4 glide 540 154 0.8 wait 0.6 glide 420 254 0.7 wait 0.5 glide 268 127 0.8 click sleep 2 wait 1.2 glide 420 269 0.7 wait 1.2
 
 [first-measure] station/weather-station.kicad_pcb 1240x600 0,0
-do FirstOn sleep 3 wait 1 at 103 214 click sleep 1 wait 0.4 at 480 420
+do FirstOn sleep 3 wait 1 at 103 285 click sleep 1 wait 0.4 at 480 420
 film
-wait 0.8 glide 98 248 0.7 click sleep 1 wait 1.5 glide 90 245 0.3 click sleep 1 wait 1.5 click sleep 1 wait 2
+wait 0.8 glide 98 286 0.7 click sleep 1 wait 1.5 glide 90 283 0.3 click sleep 1 wait 1.5 click sleep 1 wait 2
 
 [factory-files] station/weather-station.kicad_pcb 960x600 0,0
 at 600 330
@@ -195,7 +195,7 @@ wait 0.4 glide 870 157 0.6 click sleep 2 wait 1 glide 668 157 0.6 click sleep 2 
 [fold-it] station/weather-station.kicad_pcb 1240x600 0,0
 do Flex sleep 1 wait 0.5 at 480 420
 film
-wait 0.4 glide 195 296 0.7 click sleep 3 wait 0.6 glide 125 91 0.7 click wait 0.3 glide 588 290 0.8 click sleep 2 wait 1 glide 195 550 0.8 click sleep 2 models wait 1 glide 229 550 0.4 drag 120 550 1.2 drag 229 550 1.2 wait 1.2
+wait 0.4 glide 195 334 0.7 click sleep 3 wait 0.6 glide 125 129 0.7 click wait 0.3 glide 588 309 0.8 click sleep 2 wait 1 glide 195 550 0.8 click sleep 2 models wait 1 glide 229 550 0.4 drag 120 550 1.2 drag 229 550 1.2 wait 1.2
 
 [boards-in-one-product] pair/station/weather-station.kicad_pcb 960x600 0,0
 do Product sleep 2 wait 1 at 480 420
@@ -203,7 +203,7 @@ film
 wait 0.8 glide 850 40 0.8 click sleep 5 models wait 1 glide 380 380 0.4 drag 240 350 1.4 wait 1
 
 [what-has-changed] station/weather-station.kicad_pcb 1240x600 0,0
-at 640 290 click wait 0.3 key m wait 0.3 at 655 300 wait 0.3 click sleep 1 wait 0.5 ctrl key s up sleep 2 wait 1 at 480 460
+at 640 309 click wait 0.3 key m wait 0.3 at 655 319 wait 0.3 click sleep 1 wait 0.5 ctrl key s up sleep 2 wait 1 at 480 460
 film
 wait 0.4 do Differs sleep 3 wait 1.5
 
@@ -218,10 +218,10 @@ film
 wait 0.4 ctrl key k up wait 0.4 type t wait 0.15 type e wait 0.12 type a wait 0.12 type r sleep 1 wait 0.8 key enter sleep 1 wait 1.5
 
 [a-footprint] station/weather-station.kicad_pcb 1240x775 0,0,1240,775
-at 700 390 click wait 0.3 do DrawFootprint sleep 1 wait 0.5 at 600 400 wheel 8 wait 1
+at 700 409 click wait 0.3 do DrawFootprint sleep 1 wait 0.5 at 600 419 wheel 8 wait 1
 
 [a-symbol] pic_programmer/pic_programmer.kicad_sch 1240x775 0,0,1240,775
-at 520 443 wait 0.3 click wait 0.3 do DrawSymbol sleep 1 wait 1
+at 520 462 wait 0.3 click wait 0.3 do DrawSymbol sleep 1 wait 1
 
 [dark-or-light] station/weather-station.kicad_pcb 960x600 0,0
 at 480 440
@@ -245,7 +245,7 @@ film
 wait 0.4 glide 738 480 0.7 click sleep 1 wait 1 glide 614 337 0.8 click sleep 3 wait 2
 
 [the-review] station/weather-station.kicad_pcb 1240x600 0,0,960,600
-do Review sleep 1 wait 0.5 at 150 220 click wait 1
+do Review sleep 1 wait 0.5 at 150 258 click wait 1
 
 [wishes] station/weather-station.kicad_pcb 1240x600 0,0,960,600
 do Wanted sleep 1 wait 1
