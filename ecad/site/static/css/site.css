@@ -140,6 +140,16 @@ html:not(.js) .needs-js { display: none; }
 .prose ul, .prose ol { padding-left: 24px; }
 .prose li + li { margin-top: 8px; }
 .prose li::marker { color: var(--faint); }
+/* The first page of the guide: a picture for each page. */
+.prose > .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 28px 20px; margin-top: 16px; }
+.cards a { display: block; color: var(--soft); text-decoration: none; font-size: 15px; line-height: 1.4; }
+.cards img, .cards i { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); transition: border-color .15s; }
+.cards i { background: var(--raised) radial-gradient(circle, var(--line) 1.5px, transparent 1.6px) 0 0 / 18px 18px; }
+.cards span { display: block; padding-top: 10px; }
+.cards b { display: block; color: var(--text); font-size: 17px; font-weight: 500; }
+.cards a:hover img, .cards a:hover i { border-color: var(--stone); }
+.cards a:hover b { text-decoration: underline; text-decoration-color: var(--stone); text-underline-offset: 3px; }
+
 /* The steps of a job: a number to find again after looking at the program. */
 .prose > ol { list-style: none; counter-reset: step; padding: 0; }
 .prose > ol > li { counter-increment: step; position: relative; padding-left: 44px; min-height: 30px; }
@@ -234,4 +244,9 @@ span.soon { white-space: nowrap; margin-left: 4px; }
 .large { border: 0; padding: 0; margin: auto; max-width: none; max-height: none; background: none; cursor: zoom-out; }
 .large img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; border-radius: 10px; }
 .large::backdrop { background: #0b0b0be0; }
+@media (max-width: 760px) {
+  .prose > .cards { grid-template-columns: 1fr; gap: 16px; }
+  .cards a { display: grid; grid-template-columns: 128px 1fr; gap: 14px; align-items: center; }
+  .cards span { padding: 0; }
+}
 @media (hover: none) { .film button { opacity: .85; } }

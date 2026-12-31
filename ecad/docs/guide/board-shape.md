@@ -32,6 +32,8 @@ Placing keeps to it from now on, and parts that are too tall are named.
 
 ## Keep a part where it is
 
+![A chip gets a pin, and stays where it is](../pictures/fix-its-place.webp)
+
 The plug has to be at the left edge, the button where the case has its hole, the lamp in the middle of the front.
 
 1. Drag the part there, or move it with `M` and click.

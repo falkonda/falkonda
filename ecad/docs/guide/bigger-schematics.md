@@ -7,6 +7,8 @@ to find a signal over many sheets. This page shows the tools for that.
 
 ## Use a circuit again
 
+![A finished USB-C input is chosen and stands on the page](../pictures/a-finished-block.webp)
+
 A supply, a USB-C input, a button with its resistor: you draw them once and need them in every project. A block keeps such a piece.
 
 1. Press `Shift B`. **Design blocks** shows those that are ready-made, and yours.
@@ -72,6 +74,8 @@ A net is renamed on all sheets at once and stays one net. Where the new name is 
 because the two nets would be joined. Afterwards `F8` brings the new names to the board.
 
 ## One board, several versions of it
+
+![A second version is made, and one lamp is left out of it](../pictures/two-versions.webp)
 
 You sell the same board with and without Wi-Fi, or with two sizes of memory. The copper is the same, only other parts are put on.
 

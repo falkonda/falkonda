@@ -23,6 +23,10 @@ struct Page {
     /// Its name in the menu.
     title: String,
     group: String,
+    /// What somebody wants who should read it, as the first page says it, such as "Order it".
+    wish: String,
+    /// The address of its first picture, for the first page. Of a film, the still.
+    picture: String,
 }
 
 /// The folder of the table of contents, from the top of the repository.
@@ -47,7 +51,24 @@ pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
         copy(&top.join(from), &source.join("static").join(to))?;
     }
 
-    let pages = contents(&fs::read_to_string(root.join("docs/SUMMARY.md"))?);
+    let mut pages = contents(&fs::read_to_string(root.join("docs/SUMMARY.md"))?);
+    for at in 0..pages.len() {
+        let text = fs::read_to_string(top.join(&pages[at].source))?;
+        let folder = pages[at].source.parent().unwrap_or(Path::new("")).to_owned();
+        if let Some(picture) = first_picture(&text) {
+            let still = picture.replace(".webp", "-still.webp");
+            let still = if top.join(resolve(&folder, &still)).exists() { still } else { picture.to_owned() };
+            pages[at].picture = point(&still, &pages[at], &pages, base, repository);
+        }
+        if pages[at].name == "_index" {
+            for (wish, link) in wishes(&text) {
+                let target = resolve(&folder, link);
+                if let Some(page) = pages.iter_mut().find(|p| p.source == target && p.wish.is_empty()) {
+                    page.wish = wish.to_owned();
+                }
+            }
+        }
+    }
     let folder = source.join("content/docs");
     fs::create_dir_all(&folder)?;
     for (at, page) in pages.iter().enumerate() {
@@ -102,10 +123,25 @@ fn contents(summary: &str) -> Vec<Page> {
                 name,
                 title: title.to_owned(),
                 group: group.clone(),
+                wish: String::new(),
+                picture: String::new(),
             });
         }
     }
     pages
+}
+
+/// What the first page offers: `| Order it | [Files for the factory](make.md) |`.
+fn wishes(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    text.lines().filter_map(|line| {
+        let (wish, page) = line.strip_prefix("| ")?.split_once(" | [")?;
+        Some((wish, page.split_once("](")?.1.split_once(')')?.0))
+    })
+}
+
+/// The first picture that stands alone on a line.
+fn first_picture(text: &str) -> Option<&str> {
+    text.lines().find_map(|line| line.strip_prefix("![")?.strip_suffix(')')?.split_once("](").map(|(_, picture)| picture))
 }
 
 /// The page with what Zola wants to know about it in front, and with its links changed.
@@ -120,6 +156,7 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, 
         writeln!(out, "weight = {at}").ok()?;
     }
     writeln!(out, "[extra]\nmenu = {:?}\ngroup = {:?}", page.title, page.group).ok()?;
+    writeln!(out, "wish = {:?}\npicture = {:?}", page.wish, page.picture).ok()?;
     writeln!(out, "source = {:?}\n+++", web(&page.source)).ok()?;
 
     let film_of = |picture: &str| is_film(picture).then(|| link(picture));
@@ -290,6 +327,13 @@ mod tests {
         assert!(long.len() < 180 && long.ends_with("here."), "{long}");
         assert_eq!(about("A **sum**: `25.4*3`. More."), "A sum: 25.4*3. More.");
         assert_eq!(about("| a |\n"), "");
+    }
+
+    #[test]
+    fn the_first_page_says_what_a_page_is_for() {
+        let all: Vec<_> = wishes("| I want to | Guide |\n| --- | --- |\n| Order it | [Files](make.md) |\n").collect();
+        assert_eq!(all, [("Order it", "make.md")]);
+        assert_eq!(first_picture("Text\n\n![A board](a.webp)\n![B](b.webp)\n"), Some("a.webp"));
     }
 
     #[test]

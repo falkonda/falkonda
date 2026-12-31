@@ -140,7 +140,9 @@ fn take(root: &Path, boards: &Path, folder: &Path, scene: &Scene) -> Outcome<()>
     let smaller = format!("{cut}scale={WIDTH}:-2:flags=lanczos");
     let to = |end: &str| folder.join(format!("{}{end}", scene.name));
     let ffmpeg = |filter: &str, more: &[&str], to: &Path| {
-        run(Command::new("ffmpeg").args(["-y", "-loglevel", "error", "-i"]).arg(&made).args(["-vf", filter]).args(more).arg(to))
+        // A film stands at its end until it plays: that is what the page is about.
+        let from: &[&str] = if scene.film.is_some() && more.contains(&"-frames:v") { &["-sseof", "-0.12"] } else { &[] };
+        run(Command::new("ffmpeg").args(["-y", "-loglevel", "error"]).args(from).arg("-i").arg(&made).args(["-vf", filter]).args(more).arg(to))
     };
     let still = ["-frames:v", "1", "-c:v", "libwebp", "-quality", "86"];
     if scene.film.is_some() {

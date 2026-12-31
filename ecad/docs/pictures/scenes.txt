@@ -155,7 +155,7 @@ wait 0.4 glide 80 210 0.7 glide 240 210 2.4 wait 1
 [running] station/weather-station.kicad_pcb 1240x600 0,0
 do Live sleep 4 wait 1 at 480 500
 film
-wait 1 glide 221 501 0.7 drag 255 501 1.2 wait 0.8 glide 268 412 0.8 click wait 1.2 glide 235 445 0.6 click wait 1 glide 300 445 0.5 click wait 2
+wait 1 glide 221 450 0.7 drag 255 450 1.2 wait 1 glide 268 362 0.8 click wait 2.5
 
 [power-and-heat-moves] station/weather-station.kicad_pcb 1240x600 0,0
 do Simulate power wait 1 at 480 420
@@ -263,7 +263,7 @@ wait 0.4 key w glide 335 131 0.6 click wait 0.3 glide 335 202 0.6 click wait 0.4
 
 [give-a-value] empty/lamp.kicad_sch 960x600 0,0
 at 849 267 click sleep 1 at 340 130 click wait 0.2 at 700 121 click sleep 1 at 340 230 click wait 0.2 at 847 169 click sleep 1 at 340 340 key r wait 0.3 click wait 0.2 at 710 267 click sleep 1 at 340 450 click wait 0.3 key escape wait 0.3
-key w wait 0.3 at 335 131 click wait 0.3 at 335 202 click wait 0.3 at 335 257 click wait 0.3 at 335 310 click wait 0.3 at 335 365 click wait 0.3 at 335 445 click wait 0.3 key escape key escape wait 0.3 at 500 380
+at 335 131 wait 0.2 key w wait 0.3 at 335 202 click wait 0.3 at 335 257 click wait 0.3 at 335 310 click wait 0.3 at 335 365 click wait 0.3 at 335 445 click wait 0.3 key escape key escape wait 0.3 at 500 380
 film
 wait 0.4 glide 335 232 0.6 click wait 0.5 key v wait 0.4 type 3 wait 0.12 type 3 wait 0.12 type 0 wait 0.3 key enter wait 2
 
@@ -275,7 +275,7 @@ wait 0.4 do Check sleep 1 wait 1 glide 120 177 0.7 click sleep 1 wait 2.5
 [a-finished-block] empty/lamp.kicad_sch 960x600 0,0
 at 480 480
 film
-wait 0.3 do Blocks sleep 1 wait 0.8 glide 270 235 0.7 click sleep 1 wait 0.3 glide 340 300 0.5 click sleep 2 wait 2
+wait 0.3 do Blocks sleep 1 wait 0.8 glide 270 235 0.7 click sleep 2 wait 0.6 key z wait 2.2
 
 [two-versions] pic_programmer/pic_programmer.kicad_sch 960x600 0,0
 at 480 480
@@ -307,5 +307,5 @@ do Lengths sleep 3 wait 0.6 at 480 480
 film
 wait 0.4 glide 905 474 0.8 click sleep 2 wait 1.5 glide 819 556 0.6 click sleep 1 wait 2
 
-[start-screen] empty/lamp.kicad_sch 960x600 0,0,960,600
-do Start sleep 1 wait 1
+[start-screen] - 960x600 0,0,960,600
+wait 0.5

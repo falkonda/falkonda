@@ -9,6 +9,8 @@ Whatever you do, `Ctrl Z` takes it back. So click around, nothing can break.
 
 ## 1. Place the parts
 
+![Each part is taken from the list and put on the page](../pictures/place-the-parts.webp)
+
 1. Click **New circuit board** on the first page, give it a name and click **Begin**. An empty page opens.
 2. Press `A` and type what you look for: a name, a value, or what it does. "Lamp", "usb c" and "10k" all work.
 3. Take one from the list with a click, or with `Enter`. It hangs on the pointer.
@@ -20,6 +22,8 @@ who reads it will thank you, and that is mostly you, in half a year.
 
 ## 2. Join them
 
+![Wires go from pin to pin](../pictures/join-the-parts.webp)
+
 1. Press `W`.
 2. Click one pin, then the other. The wire finds its own way around other parts and wires.
 3. Join the rest the same way.
@@ -30,6 +34,8 @@ A dot shows where wires are joined. Wires that only cross have none, and are not
 Names are worth it anyway: they show in the simulation, on the test list and in the check. "MOTOR_ON" tells you more than "Net-(R7-Pad2)".
 
 ## 3. Say what they are
+
+![The resistor gets its value, 330 ohms](../pictures/give-a-value.webp)
 
 1. Click a part and press `V`. Type its value, such as `330`, `4k7` or `100n`, and press `Enter`.
 2. Press `P` for ground and for supplies, such as +5V. Place one wherever it is needed, instead of long wires.
@@ -75,6 +81,8 @@ A few more things that it does for you:
 3. Press `T` for a title or a note, such as "2 A at most".
 
 ## 6. Look for mistakes
+
+![A click on a finding leads to its place](../pictures/find-mistakes-in-a-circuit.webp)
 
 Press `F7`. It names pins that are open, wires that end nowhere, two outputs on one wire, and parts without a value. Click a line and you are
 at the place.

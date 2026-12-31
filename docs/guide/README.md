@@ -14,7 +14,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Make my first board | [Your first board](../../ecad/docs/guide/first-board.md) |
 | Have a case that fits my board | [A board and its case](board-and-case.md) |
 | Know the whole way first | [From an idea to a finished board](../../ecad/docs/guide/way-of-a-board.md) |
-| Draw a circuit | [Draw a circuit](../../ecad/docs/guide/schematics.md) |
+| Make a schematic | [Draw a circuit](../../ecad/docs/guide/schematics.md) |
 | Use several sheets, blocks and versions | [Bigger schematics](../../ecad/docs/guide/bigger-schematics.md) |
 | Find a part, or buy all of them | [Find and buy parts](../../ecad/docs/guide/parts.md) |
 | Make a part that is nowhere | [Make your own parts](../../ecad/docs/guide/own-parts.md) |

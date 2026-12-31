@@ -77,6 +77,8 @@ signals. And it looks good, which is reason enough.
 
 ## Make tracks equally long
 
+![A track that is too short gets waves until it is long enough](../pictures/equal-lengths.webp)
+
 Lines that belong together, such as the data lines of a memory, have to arrive at the same time. The short ones then get waves.
 
 1. Press `L` and point at a track. It says how long it is and how long it should be.

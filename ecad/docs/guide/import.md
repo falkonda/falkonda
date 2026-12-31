@@ -2,6 +2,8 @@
 
 You have boards already, made in another program. Bring them over: parts, tracks, rules and libraries come along, and your old files are never changed.
 
+![The first page of Falkonda, where files and folders can be dropped](../pictures/start-screen.webp)
+
 ## KiCad
 
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.

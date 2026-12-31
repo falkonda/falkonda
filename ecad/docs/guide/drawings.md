@@ -44,6 +44,8 @@ them.
 
 ## Write sizes on the board itself
 
+![The width and the height of the board are written beside it](../pictures/whole-size.webp)
+
 `Shift S` measures and leaves the size on the board, with arrows:
 
 1. Click two places, then where the line goes. Above or below them it says how far they are apart sideways, beside them how far up and down, and otherwise the straight way.

@@ -7,6 +7,8 @@ three. This page shows how to find one, how to get one that is missing, and how 
 
 ## Find a part
 
+![A USB-C plug is found by its name and put on the page](../pictures/find-a-part.webp)
+
 1. In the schematic press `A`.
 2. Type a name (`BME280`), a value (`10k`), or what it does: "button", "usb c", "terminal block". A plain word shows the part first that most
    people take.

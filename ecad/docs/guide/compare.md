@@ -44,6 +44,8 @@ It goes along with your changes. On large boards that take longer, press **Work 
 
 Click a line, then **Bring this back**. Only that change goes back to how it was, and all else stays. `Ctrl Z` takes that back.
 
+![An earlier version is chosen from the list, and the board is as it was](../pictures/go-back.webp)
+
 For a whole earlier version: *File → Version history*.
 
 ## Put the work of two people together

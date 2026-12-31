@@ -11,7 +11,7 @@ experience.
 | I want to | Page |
 | --- | --- |
 | Know the whole way first | [From an idea to a finished board](guide/way-of-a-board.md) |
-| Draw a circuit | [Draw a circuit](guide/schematics.md) |
+| Make a schematic | [Draw a circuit](guide/schematics.md) |
 | Use several sheets, blocks and versions | [Bigger schematics](guide/bigger-schematics.md) |
 | Find a part, or buy all of them | [Find and buy parts](guide/parts.md) |
 | Make a part that is nowhere | [Make your own parts](guide/own-parts.md) |
