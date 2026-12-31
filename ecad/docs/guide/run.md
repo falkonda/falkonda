@@ -160,7 +160,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 **What ages, and when** (`Alt F11`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
 would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
 
-![What ages, and when: a fan, a relay and a battery of a board](../pictures/what-ages.webp)
+![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-ages.webp)
 
 - **On for** is how many hours a day the board is on.
 - A click on a part shows what its maker promises, what it has to bear here, and what helps.
