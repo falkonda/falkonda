@@ -95,7 +95,7 @@ impl Measured {
         ];
         let kinds =
             [Kind::Clearance, Kind::AnnularWidth, Kind::CopperEdgeClearance, Kind::HoleToHole, Kind::HoleClearance];
-        let sizes = Sizes::of(board)?.only(&limits, &kinds);
+        let sizes = Sizes::of(board).only(&limits, &kinds);
         let mut looked_at = board.clone();
         looked_at.beside = Beside { rules: Some("".into()), ..Beside::default() };
         sizes.set_aside(&mut looked_at);
