@@ -27,11 +27,11 @@
   GitHub account. Signatures do that, see below. They are built in and **switched off**.
 - **Trying it without a release:** `cargo run -p ecad-renew --example pretend -- 9.9.9 FILE` plays GitHub and prints an address; start
   the installed program with `ECAD_RENEW_FROM=<address>`. Give it a home of its own (`HOME`, `XDG_DATA_HOME`). For pictures: `ECAD_RENEW_HOME` of the example `shot`.
-- `windows.yml` renews the installed program on a real Windows, by the command and with the window open.
-- **Two programs:** the combined Falkonda (`falkonda/falkonda`) renews itself from its own repository, with a `Source` of its own. On Windows both
+- The workflow `update` of the whole Falkonda renews the version before on a real Windows.
+- **Two programs:** the one for circuit boards alone had releases until 0.2.0, and has none of its own any more; `falkonda.rs` still knows it. The whole Falkonda (`falkonda/falkonda`) renews itself from its own repository, with a `Source` of its own. On Windows both
   have the same `AppId` and folder. So `Renewal::new` offers nothing that was fetched from another repository, and the setup of this one asks before it takes the
-  place of the combined one, which it knows by `cad-exchange.exe`. Silently it refuses, unless `/ALONE=1` says so. On Linux they have folders of their own.
-  Until a combined version after 0.3.0 is out, this one stays below 0.3.0: the 0.3.0 on Windows would still offer a higher one that lay there.
+  place of the whole one, which it knows by `cad-exchange.exe`. Silently it refuses, unless `/ALONE=1` says so. On Linux they have folders of their own.
+  Its number must stay below 0.3.0: the 0.3.0 on Windows would still offer a higher one that lay there.
 - **Traps:** the names of the files in a release (`ecad-linux.tar.xz`, `Falkonda-Setup.exe`) and what `--install` and the switches of the setup mean
   must stay, as old versions rely on them. Linux adds " (deleted)" to the path of a program that was replaced while it runs. A process
   that is just being started holds the lock for a moment, too.
@@ -49,7 +49,7 @@
      (`-t ecdsa-sk` if the key is too old for that). The secret never leaves the key; the file is only a pointer to it, but keep a copy.
   2. Put the lines of both `.pub` files into `SIGNERS`, and publish that version.
   3. Sign every release from that one on, between the draft and publishing: `cargo run -p xtask -- sign v1.2.3 ~/.ssh/falkonda-release-1`.
-     It fetches the draft, checks where the files were built, asks for the touch and adds both files. The combined app: `--of falkonda/falkonda`,
+     It fetches the draft, checks where the files were built, asks for the touch and adds both files. The whole Falkonda: `--of falkonda/falkonda`,
      and `--built-by-hand` where GitHub did not build it.
 - **Installed apps move over by themselves:** those of before don't ask for a signature, take the version with the keys in it, and ask from then on.
   That one step is as safe as all the steps before it. It does not matter how many versions somebody skipped.
@@ -59,5 +59,6 @@
 - **What it does not do:** it does not help if the source itself or the building on GitHub was changed before the owner signs, and it cannot show that
   someone holds a new version back.
 - **Trying it:** put `signed.txt` and `signed.txt.sig` beside the file that `pretend` serves, and start the program with
-  `ECAD_RENEW_SIGNER="$(cat KEY.pub)"` as well as `ECAD_RENEW_FROM`. `windows.yml` does it with a key that it throws away.
+  `ECAD_RENEW_SIGNER="$(cat KEY.pub)"` as well as `ECAD_RENEW_FROM`. The Windows test of the old repository did it with a key that it threw away; put
+  that into `.github/update.ps1` before signatures are switched on.
   The keys in `crates/renew/tests/signed` came from OpenSSH's stand-in for a hardware key. A real one was never tried.

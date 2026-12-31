@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["cad"]
+exclude = ["cad", "ecad"]
 
 [workspace.package]
 version = "0.7.0"

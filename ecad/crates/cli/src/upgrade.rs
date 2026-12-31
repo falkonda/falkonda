@@ -2,7 +2,7 @@ use crate::Outcome;
 use ecad_renew::{Error, FALKONDA, Place, Source, Version, installed, newest, plain, renew};
 use std::process::ExitCode;
 
-const PAGE: &str = "https://github.com/falkonda/falkonda-ecad/releases/latest";
+const PAGE: &str = "https://github.com/falkonda/falkonda/releases/latest";
 
 /// `ecad upgrade [--look | --back]`
 pub fn run(options: &[&str]) -> Outcome {

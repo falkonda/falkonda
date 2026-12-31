@@ -14,10 +14,11 @@ from this page, it is right.
 
 ```sh
 export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
-cargo install --git https://github.com/falkonda/falkonda-ecad ecad-cli
+git clone --depth 1 https://github.com/falkonda/falkonda
+cargo install --path falkonda/ecad/crates/cli
 ```
 
-In a clone of that repository: `cargo build --release -p ecad-cli`, then `target/release/ecad`.
+In such a clone: `cargo build --release -p ecad-cli` in the folder `ecad`, then `target/release/ecad`.
 If `ecad help` has no `new`, it is too old.
 
 ## Rules

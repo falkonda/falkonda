@@ -16,5 +16,5 @@
 | **Several boards** | One product of several boards: which plug goes to which, over which cable, what is wrong between them, all of them in 3D with what is in the way, a new board that fits the plugs of another one, and all files in one go |
 | **Factory** | Gerbers, drill files, part positions, parts list, electrical test, PDF, which factories can make the board, and several boards on one sheet |
 | **Earlier versions** | What each save replaces is kept, and comes back with one click or `ecad earlier`. What has changed is told in words and shown in colours, also against git or another file, and the work of two people is put together |
-| **Automation** | Scripts in [PartScript](https://github.com/falkonda/PartScript), and a server (MCP) and a [skill](https://github.com/falkonda/falkonda-ecad/blob/main/.agents/skills/ecad/SKILL.md) for language models |
+| **Automation** | Scripts in [PartScript](https://github.com/falkonda/PartScript), and a server (MCP) and a [skill](https://github.com/falkonda/falkonda/blob/main/ecad/.agents/skills/ecad/SKILL.md) for language models |
 

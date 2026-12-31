@@ -7,7 +7,7 @@
   local server. The look is ours, by hand, in `site/`: no theme, no framework, nothing loaded from other servers.
 - The guide's text stays in `docs/README.md` and `docs/guide/`, readable on GitHub. `crates/xtask/src/site.rs` copies
   it and points its links at the website; the menu is `docs/SUMMARY.md`. A page needs a line there.
-- The workflow `guide.yml` builds it on each pull request that touches it, and publishes it once GitHub Pages is
+- The workflow `website.yml` builds it on each pull request that touches it, and publishes it once GitHub Pages is
   switched on for the repository (Settings, Pages, Source: GitHub Actions).
 - The start page shows one board in four states, wiped over each other while scrolling (`site/static/board/`, all of
   the same size and cut). On phones, without scripts and with reduced motion each step has its own picture.
@@ -37,13 +37,10 @@
 
 ## Downloads
 
-`cargo run -p xtask -- linux-download` makes the file; for a GitHub release, always under the same
-name (`ecad-linux.tar.xz`), as the README and the guide link to the newest one.
-Which versions are online: `gh release list`. Try a new one before you publish it:
-install it into an empty home folder and open a board in a real window (`xvfb-run`, needs `libxkbcommon-x11-0`).
-
-Each release has the command alone too, for computers without a screen: `ecad-headless-linux.tar.xz` and
-`ecad-headless-windows.zip`. `ecad-cli` holds no code for windows, graphics cards or sound, its test `headless` sees to
+What people install is made by the whole Falkonda, one folder up. Each of its releases has the command alone too, for computers without a
+screen: `ecad-headless-linux.tar.xz` and `ecad-headless-windows.zip`, always under the same names, as the guide links to the newest one.
+`cargo run -p xtask -- linux-headless` and `windows-headless` make them; `linux-download` and `windows-download` make the window alone too, which
+is not published any more. `ecad-cli` holds no code for windows, graphics cards or sound, its test `headless` sees to
 that. It draws pictures on the processor (`ecad_render::image`); a test compares them with those of the card. The window
 and the command are built one after the other, as Cargo gives both the features of either if they are built together.
 

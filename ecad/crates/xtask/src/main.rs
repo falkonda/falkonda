@@ -17,10 +17,12 @@
 //! `zig` and `cargo-zigbuild`, which link against that old version:
 //!
 //!     cargo run -p xtask -- linux-download
+//!     cargo run -p xtask -- linux-headless          the command alone
 //!
-//! Those for Windows are made on Windows, with Inno Setup 6. The workflow `windows.yml` does it:
+//! Those for Windows are made on Windows, with Inno Setup 6. The whole Falkonda, one folder up, takes the second:
 //!
 //!     cargo run -p xtask -- windows-download
+//!     cargo run -p xtask -- windows-headless        the command alone
 //!
 //! The icon is drawn from the one for Linux:
 //!
@@ -58,8 +60,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             pack(&folder.join("symbols"), &folder.join("footprints"), "sheets.pack")
         }
         ["models", folder] => models(Path::new(folder)),
-        ["linux-download"] => linux_download(),
-        ["windows-download"] => windows_download(),
+        ["linux-download"] => linux_download(true),
+        ["linux-headless"] => linux_download(false),
+        ["windows-download"] => windows_download(true),
+        ["windows-headless"] => windows_download(false),
         ["icon"] => icon(),
         ["notices"] => notices::run(&root(), false),
         ["notices", "--check"] => notices::run(&root(), true),
@@ -68,20 +72,19 @@ fn main() -> Result<(), Box<dyn Error>> {
             site::build(&dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?, rest)
         }
         _ => Err("usage: xtask stroke-font KICAD_SOURCE | pack SYMBOLS FOOTPRINTS | sheets FOLDER | \
-            models MODELS | linux-download | windows-download | icon | notices [--check] | sign TAG KEY... | site"
+            models MODELS | linux-download | linux-headless | windows-download | windows-headless | icon | notices [--check] | sign TAG KEY... | site"
             .into()),
     }
 }
 
-/// Builds the window and packs it with a name that makes it install itself on a double click. Packs the command
-/// alone too.
-fn linux_download() -> Result<(), Box<dyn Error>> {
+/// Packs the command alone, and if asked the `window` too, with a name that makes it install itself on a double click.
+fn linux_download(window: bool) -> Result<(), Box<dyn Error>> {
     const TARGET: &str = "x86_64-unknown-linux-gnu";
     let root = dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?;
     notices::run(&root, true)?;
     let build = last_change(&root)?;
     // One after the other: together, the command would get the graphics code of the window.
-    for package in ["ecad-app", "ecad-cli"] {
+    for &package in if window { &["ecad-app", "ecad-cli"][..] } else { &["ecad-cli"] } {
         run(Command::new("cargo")
             .args(["zigbuild", "--profile", "download", "-p", package])
             .args(["--target", &format!("{TARGET}.2.28")])
@@ -91,8 +94,10 @@ fn linux_download() -> Result<(), Box<dyn Error>> {
 
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or(root.join("target"), |d| root.join(d));
     let (out, programs) = (target.join("linux-download"), target.join(TARGET).join("download"));
-    let window = [(programs.join("ecad-app"), "Install Falkonda"), (root.join("crates/app/linux/Read me.txt"), "Read me.txt")];
-    wrap(&root, &out, "Falkonda", &window, "ecad-linux.tar.xz")?;
+    if window {
+        let files = [(programs.join("ecad-app"), "Install Falkonda"), (root.join("crates/app/linux/Read me.txt"), "Read me.txt")];
+        wrap(&root, &out, "Falkonda", &files, "ecad-linux.tar.xz")?;
+    }
     let command = [(programs.join("ecad"), "ecad"), (root.join("crates/cli/Read me.txt"), "Read me.txt")];
     wrap(&root, &out, "ecad", &command, "ecad-headless-linux.tar.xz")
 }
@@ -144,14 +149,14 @@ fn last_change(root: &Path) -> Result<String, Box<dyn Error>> {
     Ok(String::from_utf8(git.stdout)?.trim().to_owned())
 }
 
-/// Builds the window and the command, and packs both into an installer, and the command alone into a file.
-fn windows_download() -> Result<(), Box<dyn Error>> {
+/// Packs the command alone into a file, and if asked the `window` and the command into an installer.
+fn windows_download(window: bool) -> Result<(), Box<dyn Error>> {
     const TARGET: &str = "x86_64-pc-windows-msvc";
     let root = std::path::absolute(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?;
     notices::run(&root, true)?;
     let build = last_change(&root)?;
     // One after the other, as for Linux.
-    for package in ["ecad-app", "ecad-cli"] {
+    for &package in if window { &["ecad-app", "ecad-cli"][..] } else { &["ecad-cli"] } {
         run(Command::new("cargo")
             .args(["build", "--profile", "download", "-p", package])
             .args(["--target", TARGET])
@@ -163,6 +168,15 @@ fn windows_download() -> Result<(), Box<dyn Error>> {
 
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or(root.join("target"), |d| root.join(d));
     let out = target.join("windows-download");
+    if window {
+        setup(&root, &out, &build, &target.join(TARGET).join("download"))?;
+    }
+    let command = [(target.join(TARGET).join("download/ecad.exe"), "ecad.exe"), (root.join("crates/cli/Read me.txt"), "Read me.txt")];
+    wrap(&root, &out, "ecad", &command, "ecad-headless-windows.zip")
+}
+
+/// The installer for the window and the command in `programs`.
+fn setup(root: &Path, out: &Path, build: &str, programs: &Path) -> Result<(), Box<dyn Error>> {
     let inno = std::env::var_os("ISCC").map_or_else(
         || Path::new(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe").to_owned(),
         Into::into,
@@ -171,13 +185,12 @@ fn windows_download() -> Result<(), Box<dyn Error>> {
         .arg("/Q")
         .arg(format!("/DBuild={build}"))
         .arg(format!("/DVersion={}", env!("CARGO_PKG_VERSION")))
-        .arg(format!("/DPrograms={}", target.join(TARGET).join("download").display()))
+        .arg(format!("/DPrograms={}", programs.display()))
         .arg(format!("/O{}", out.display()))
         .arg(root.join("crates/app/windows/setup.iss")))?;
     let file = out.join("Falkonda-Setup.exe");
     println!("{} ({} MB)", file.display(), std::fs::metadata(&file)?.len() / 1_000_000);
-    let command = [(target.join(TARGET).join("download/ecad.exe"), "ecad.exe"), (root.join("crates/cli/Read me.txt"), "Read me.txt")];
-    wrap(&root, &out, "ecad", &command, "ecad-headless-windows.zip")
+    Ok(())
 }
 
 #[cfg(not(feature = "icon"))]

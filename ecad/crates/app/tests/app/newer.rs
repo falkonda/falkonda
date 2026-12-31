@@ -132,7 +132,7 @@ fn a_copy_that_is_not_installed_shows_where_to_get_it() {
     p.wait(0.05);
     p.app.requests.clear();
     p.presses(Key::Enter);
-    let page = PathBuf::from("https://github.com/falkonda/falkonda-ecad/releases/latest");
+    let page = PathBuf::from("https://github.com/falkonda/falkonda/releases/latest");
     assert_eq!(p.app.requests, [Request::Show(page)]);
 }
 

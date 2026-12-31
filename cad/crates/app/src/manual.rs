@@ -101,7 +101,7 @@ fn leads<'a>(all: &[Page], from: &str, to: &'a str) -> Option<To<'a>> {
     let path = to.split('#').next().unwrap_or(to);
     if path.is_empty() { return Some(To::Here); }
     let name = path.rsplit('/').next().unwrap_or(path);
-    let dir = if path.contains("falkonda-ecad/blob/main/docs/guide/") { "boards/" } else if path.contains("cad/docs/guide/") { "parts/" } else if path.contains("://") { return Some(To::Web(to)); } else { from.rsplit_once('/').map_or("", |d| &from[..=d.0.len()]) };
+    let dir = if path.contains("ecad/docs/guide/") { "boards/" } else if path.contains("cad/docs/guide/") { "parts/" } else if path.contains("://") { return Some(To::Web(to)); } else { from.rsplit_once('/').map_or("", |d| &from[..=d.0.len()]) };
     let id = format!("{dir}{name}");
     all.iter().find(|p| p.id == id).map(|p| To::Page(p.id)).or(path.contains("://").then_some(To::Web(to)))
 }
@@ -294,7 +294,7 @@ mod tests {
     #[test]
     fn links_lead_from_one_program_to_the_other() {
         let all = [Page { id: "boards/keys.md", group: START, text: "# K" }, Page { id: "parts/case.md", group: START, text: "# C" }, Page { id: "install.md", group: START, text: "# I" }];
-        assert_eq!(leads(&all, "parts/case.md", "https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/keys.md"), Some(To::Page("boards/keys.md")));
+        assert_eq!(leads(&all, "parts/case.md", "../../../ecad/docs/guide/keys.md"), Some(To::Page("boards/keys.md")));
         assert_eq!(leads(&all, "README.md", "../../cad/docs/guide/case.md#lid"), Some(To::Page("parts/case.md")));
         assert_eq!((leads(&all, "README.md", "install.md"), leads(&all, "boards/keys.md", "install.md"), leads(&all, "install.md", "#a")), (Some(To::Page("install.md")), None, Some(To::Here)));
         assert_eq!(leads(&all, "install.md", "https://rustup.rs"), Some(To::Web("https://rustup.rs")));

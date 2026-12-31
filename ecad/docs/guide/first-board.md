@@ -39,7 +39,7 @@ Four things to remember:
 
 ## The same with commands
 
-This makes a blinking lamp in about ten seconds. It needs the [source code](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/install.md#build-it-yourself), as the
+This makes a blinking lamp in about ten seconds. It needs the [source code](https://github.com/falkonda/falkonda/blob/main/ecad/docs/guide/install.md#build-it-yourself), as the
 example is part of it.
 
 ```sh

@@ -56,7 +56,7 @@
 ## The public collection (`crates/collection`, repository falkonda/parts, window `give.rs`)
 - One file for each symbol, footprint and 3D body, in libraries named after the maker, so a pull request can be read. 3D files are named by `${FALKONDA_PARTS}/Maker.3dshapes/x.step`; the pack has them inside the footprints.
 - A person gives a part from the window or `ecad parts give`: the same check as in the repository runs first (`Gift::check`), a zip goes to the downloads, and a GitHub form opens. A program there makes the pull request from the form. Nobody needs Git.
-- `ecad-collection check | collect | pack | request` is what the repository's Actions run, built from the commit of this repository that `.github/falkonda.txt` there names. Move that commit when the check changes.
+- `ecad-collection check | collect | pack | request` is what the repository's Actions run, built from the commit of falkonda/falkonda that `.github/falkonda.txt` there names. Move that commit when the check changes.
 - What the check can't see: two pin names that were swapped. That is why the pull request shows the pins as a table to compare.
 - A new pack is made after each merge, with a small file `newest.txt` beside it that names it. `Outside::follow` asks for that at most once in 20 hours, carries over all pieces that are already here (`Packer::growing` cuts them by a hash of the names, so a new part changes only its own piece), and keeps the old pack on any failure.
 - The window follows only when `App.collection` is set, which `desk.rs` does: tests and `shot` never use the network. Taking the collection out of the list of packs switches the preference off as well.

@@ -13,10 +13,10 @@ app-doc = { path = "../../cad/crates/app-doc" }
 app-film = { path = "../../cad/crates/app-film" }
 app-draw = { path = "../../cad/crates/app-draw" }
 app-ui = { path = "../../cad/crates/app-ui" }
-ecad-app = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-cli = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-renew = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-formats = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-app = { path = "../../ecad/crates/app" }
+ecad-cli = { path = "../../ecad/crates/cli" }
+ecad-renew = { path = "../../ecad/crates/renew" }
+ecad-formats = { path = "../../ecad/crates/formats" }
 wgpu = { version = "31", default-features = false }
 winit = { version = "0.30.13", default-features = false }
 

@@ -2,7 +2,7 @@
 ; For one user, without a password. Designs and settings stay when it is taken away.
 
 #define Name "Falkonda"
-#define Home "https://github.com/falkonda/falkonda-ecad"
+#define Home "https://github.com/falkonda/falkonda"
 
 [Setup]
 ; Never change this: by it an older version is found and replaced.

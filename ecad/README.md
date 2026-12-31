@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/falkonda/falkonda-ecad/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/falkonda/falkonda/releases/latest"><b>Download</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-it-does">What it does</a> ·
   <a href="#measured-not-promised">Numbers</a> ·
@@ -106,23 +106,18 @@ board whose own pads break its rules. [How it was measured](docs/notes/autoroute
 
 ## Quick start
 
-> **Which one?** [Falkonda](https://github.com/falkonda/falkonda/releases/latest) is the main app: circuit boards and 3D parts, such as the case, in one
-> window. This one has the same circuit boards alone, and is smaller. New things come to Falkonda first: the newest one here is
-> 0.2.0 of 28 December 2026, so some of what stands above is not in it yet.
-
-[**Download Falkonda for Linux**](https://github.com/falkonda/falkonda-ecad/releases/latest/download/ecad-linux.tar.xz)
-(48 MB), unpack it, and double-click **Install Falkonda**. Or
-[**download Falkonda for Windows**](https://github.com/falkonda/falkonda-ecad/releases/latest/download/Falkonda-Setup.exe) (56 MB) and open it.
-Neither asks for a password. Windows warns about an unknown publisher: click *More info*, then *Run anyway*.
-New versions [come by themselves](docs/guide/install.md#new-versions).
+This is the part of [Falkonda](../README.md) for circuit boards. [Download Falkonda](../README.md#get-it) and install it: circuit boards and
+3D parts, such as the case, are in one window. Neither Linux nor Windows asks for a password, and new versions
+[come by themselves](../docs/guide/install.md#new-versions).
 There is [the command alone](docs/guide/install.md#without-a-window) too, for servers.
 
-The start screen has two courses that go from an empty page to a finished board: an LED (15 minutes) and a
+"Build your first board" on the first page has two courses that go from an empty page to a finished board: an LED (15 minutes) and a
 lamp that blinks (45 minutes). Or open a KiCad project you already have. The [user guide](docs/README.md) shows the rest.
 
-### Build it yourself
+### Build the circuit boards alone
 
-You need [Rust](https://rustup.rs) 1.95 or newer, and on Ubuntu or Debian these packages:
+For work on this part it is quicker to build it without the 3D parts. You need [Rust](https://rustup.rs) 1.95 or newer, and on Ubuntu or
+Debian these packages:
 
 ```sh
 sudo apt install build-essential pkg-config libasound2-dev
@@ -131,8 +126,8 @@ sudo apt install build-essential pkg-config libasound2-dev
 Then, in about 10 minutes on 4 cores (the `export` line keeps it from taking much longer):
 
 ```sh
-git clone https://github.com/falkonda/falkonda-ecad
-cd falkonda-ecad
+git clone https://github.com/falkonda/falkonda
+cd falkonda/ecad
 export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 cargo build --release -p ecad-app -p ecad-cli
 target/release/ecad-app
@@ -184,7 +179,7 @@ commands, to look at its own board, and to say what it guessed. An AI that opens
 
 You don't need to know Rust. What helps most:
 
-- **Open one of your boards** and [tell us](https://github.com/falkonda/falkonda-ecad/issues/new/choose) what is
+- **Open one of your boards** and [tell us](https://github.com/falkonda/falkonda/issues/new/choose) what is
   wrong, ugly or hard to find.
 - **Compare with the real world:** you have a board on your desk that we can simulate? Measure it.
 - **Try it on your Windows PC or on a Mac** and say what happens.

@@ -144,7 +144,7 @@ fn plain(text: &str) -> String {
 }
 
 /// Where a link of the guide leads on the website: to a page of it, to a picture, or to the
-/// repository.
+/// repository, where all of this is below `ecad/`.
 fn point(link: &str, from: &Page, pages: &[Page], base: &str, repository: &str) -> String {
     if link.starts_with('#') || link.contains("://") {
         return link.to_owned();
@@ -165,7 +165,7 @@ fn point(link: &str, from: &Page, pages: &[Page], base: &str, repository: &str) 
     } else if inside.is_some_and(|i| i.starts_with("pictures")) {
         format!("{base}/{}", web(inside.unwrap_or(&target)))
     } else {
-        format!("{repository}/blob/main/{}", web(&target))
+        format!("{repository}/blob/main/ecad/{}", web(&target))
     };
     if let Some(anchor) = anchor {
         write!(to, "#{anchor}").expect("text can be written");
@@ -211,7 +211,7 @@ mod tests {
         assert_eq!(at("install.md#build"), "@/docs/install.md#build");
         assert_eq!(at("../README.md"), "@/docs/_index.md");
         assert_eq!(at("../pictures/a.webp"), "https://a.b/c/pictures/a.webp");
-        assert_eq!(at("../../LICENSE"), "https://g.h/r/blob/main/LICENSE");
+        assert_eq!(at("../../LICENSE"), "https://g.h/r/blob/main/ecad/LICENSE");
         assert_eq!(at("https://x.y"), "https://x.y");
         assert_eq!(at("#here"), "#here");
     }

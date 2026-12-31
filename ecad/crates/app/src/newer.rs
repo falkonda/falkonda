@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Where one gets it by hand.
-const DOWNLOADS: &str = "https://github.com/falkonda/falkonda-ecad/releases/latest";
+const DOWNLOADS: &str = "https://github.com/falkonda/falkonda/releases/latest";
 const LINE: f32 = 19.0;
 
 /// The page while it is open.

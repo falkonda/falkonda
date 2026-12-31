@@ -53,4 +53,4 @@ another key.
 | `X` | helper line |
 | `Alt` | place it freely |
 
-Circuit boards have [keys of their own](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/keys.md).
+Circuit boards have [keys of their own](../../../ecad/docs/guide/keys.md).

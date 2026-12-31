@@ -3,7 +3,8 @@
 use crate::{GITHUB, Place, Source, Version, Way};
 use std::path::PathBuf;
 
-/// Its public releases.
+/// The releases of the program for circuit boards alone, which had this repository of its own until 0.2.0. Today it comes
+/// inside of the whole Falkonda, which says itself where its versions are.
 pub const FALKONDA: Source = Source {
     server: GITHUB,
     repository: "falkonda/falkonda-ecad",

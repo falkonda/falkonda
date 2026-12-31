@@ -1,0 +1,134 @@
+# The circuit boards, `ecad/`, with their own tests: mistakes that clippy is sure of, all tests, the oldest Rust, and the libraries. The
+# workflow `test` builds the whole program with them.
+name: boards
+
+on:
+  push:
+    branches: [main]
+    paths: &paths [ecad/**, .github/workflows/boards.yml]
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boards-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ecad
+
+jobs:
+  # Texts and pictures alone need no build.
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        run: |
+          # The first parent is main as it was before.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || git diff --name-only HEAD^1 | grep -qvE '^ecad/(docs|site)/|\.md$'; then echo code=true; else echo code=false; fi | tee -a "$GITHUB_OUTPUT"
+
+  clippy:
+    needs: look
+    if: needs.look.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -qy libasound2-dev
+      - run: rustup component add clippy
+      # Numbers from data sheets may look like 1/√2.
+      - run: cargo clippy --workspace --all-targets --locked -- -A clippy::approx_constant
+
+  test:
+    needs: look
+    if: needs.look.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        part: [window, the rest]
+        # On Windows only what is on main, and by hand.
+        wanted: ["${{ github.event_name != 'pull_request' }}"]
+        exclude:
+          - { os: windows-2025, wanted: "false" }
+    name: ${{ matrix.part }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy libasound2-dev
+      # A test program that Windows ends takes with it what it had kept to say later, so it says all at once there.
+      - run: |
+          if [ "$RUNNER_OS" = Windows ]; then export RUST_TEST_NOCAPTURE=1; fi
+          cargo test --locked --no-fail-fast ${{ matrix.part == 'window' && '-p ecad-app' || '--workspace --exclude ecad-app' }}
+
+  # The oldest Rust that the README promises.
+  oldest:
+    name: oldest Rust
+    needs: look
+    if: needs.look.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -qy libasound2-dev
+      - run: |
+          oldest=$(grep -m1 -oP '^rust-version = "\K[^"]+' Cargo.toml)
+          rustup toolchain install "$oldest" --profile minimal
+          cargo "+$oldest" check --workspace --locked
+
+  # Known holes, licences and sources of the libraries we use, as deny.toml wants them.
+  libraries:
+    needs: look
+    if: needs.look.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: kept
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-0.22.3
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - run: cargo deny check
+
+  # One name for all of them.
+  passed:
+    name: Boards passed
+    if: always()
+    needs: [look, clippy, test, oldest, libraries]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - working-directory: .
+        run: |
+          echo "look: ${{ needs.look.result }}, clippy: ${{ needs.clippy.result }}, test: ${{ needs.test.result }}, oldest Rust: ${{ needs.oldest.result }}, libraries: ${{ needs.libraries.result }}"
+          test "${{ needs.look.result }}" = success
+          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = false

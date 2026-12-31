@@ -5,6 +5,10 @@ and files keep their names. A native port of KiCad to Rust, with features KiCad 
 and `ecad help` all commands. The notes in `docs/notes/` hold what the code doesn't say: state, decisions, traps, and how
 each part is checked. Read the note of an area before you touch it.
 
+This folder is the part of Falkonda for circuit boards, a build of its own: run Cargo in here. [../CLAUDE.md](../CLAUDE.md) says how the
+other parts join it. Until 31 December 2026 it was the repository falkonda-ecad; numbers of pull requests in the notes (`#123`, "pull request 65") are
+those of that one.
+
 The notes were written on 2026-12-25 and can lag behind the code. Look at `git log` and at the open
 branches (`git branch -r`) before you start something that a note calls "next".
 

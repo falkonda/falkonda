@@ -6,6 +6,19 @@ cd "$(dirname "$0")/.."
 
 die() { echo "kernel/setup.sh: $*" >&2; exit 1; }
 
+# The circuit boards lie beside this folder, in ../ecad. In falkonda/falkonda they are there already. A clone of the CAD app alone gets a
+# clone of that repository, with this one folder in it; `git -C ../falkonda-ecad-only pull` brings what is newer.
+if [ ! -e ../ecad/Cargo.toml ]; then
+    { [ ! -e ../ecad ] && [ ! -L ../ecad ]; } || die "../ecad is there, but not the circuit boards; move it away first"
+    if [ ! -e ../falkonda-ecad-only ]; then
+        echo "Fetching the circuit boards"
+        git clone -q --depth 1 --filter=blob:none --sparse https://github.com/falkonda/falkonda ../falkonda-ecad-only
+        git -C ../falkonda-ecad-only sparse-checkout set ecad
+    fi
+    # Windows gives links only to those who may make them, so nothing is guessed there.
+    ln -s falkonda-ecad-only/ecad ../ecad && [ -e ../ecad/Cargo.toml ] || die "make ../ecad lead to ../falkonda-ecad-only/ecad"
+fi
+
 pin=$(sed -nE 's/^occt-[a-z0-9]+ = \{ git = "([^"]+)", rev = "([0-9a-f]{40})" \}$/\1 \2/p' Cargo.toml | sort -u)
 [ "$(grep -c . <<<"$pin")" = 1 ] || die "Cargo.toml must name one address and one full revision for all occt- crates"
 read -r url rev <<<"$pin"

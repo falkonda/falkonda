@@ -1,8 +1,9 @@
 # Windows
 
-- State 2026-12-27: built, installed, opened and tested on GitHub's Windows Server 2025 only (`windows.yml`). Not tried on
+- State 2026-12-27: built, installed, opened and tested on GitHub's Windows Server 2025 only (the job `try` of the workflow `release`). Not tried on
   a PC of a person: real graphics cards, sound, several screens, Windows on ARM.
-- `cargo run -p xtask -- windows-download` makes `Falkonda-Setup.exe`, and `ecad-headless-windows.zip` with the command alone, on Windows with Inno Setup 6
+- `cargo run -p xtask -- windows-headless` makes `ecad-headless-windows.zip`, the command alone. What people install is made by the whole Falkonda
+  (`cargo xtask windows` one folder up). `windows-download` still makes the setup of circuit boards alone too, which is not published any more, on Windows with Inno Setup 6
   (`crates/app/windows/setup.iss`). For one user, no password: `%LOCALAPPDATA%\Programs\Falkonda`, start menu, "Open with"
   for KiCad files, `bin\ecad.exe` in the PATH. Silent: `/VERYSILENT`. Never change its `AppId`.
 - Two programs, because Windows fixes in the file whether a program has a black window for text: `Falkonda.exe` (window)
@@ -10,9 +11,8 @@
 - What the app keeps is in `%APPDATA%\ecad`, models that were read in `%LOCALAPPDATA%\ecad`. `problem.txt` is there too.
 - It draws with Vulkan or DirectX 12. `start.rs` watches it as on Linux, and shows a message if no way works.
 - The icon: `cargo run -p xtask --features icon -- icon`, after a change of `crates/app/linux/ecad-app.svg`.
-- `windows.yml` runs on main and on pull requests that touch what is only for Windows. Its job `try` installs the setup on
-  a clean machine, makes a board with `ecad`, opens it and keeps a picture of the screen (artifact `picture`), and lets it
-  renew itself ([renewing](renewing.md)).
+- The tests run on Windows on main and by hand (`boards.yml`). The workflow `release` installs the setup on a clean machine, makes a board with `ecad`, opens it
+  and keeps a picture of the screen; `update` lets the version before renew itself ([renewing](renewing.md)).
 - To see quickly whether code fits Windows, on Linux: `apt install gcc-mingw-w64-x86-64`, then
   `cargo check -p ecad-app -p ecad-cli --all-targets --target x86_64-pc-windows-gnu`.
 - Traps: real paths come from `dunce::canonicalize`, as those of `std` begin with `\\?\`, which other programs don't take.

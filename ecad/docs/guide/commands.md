@@ -49,14 +49,14 @@ Many commands take `--try`, which changes nothing and only tells you what would 
 ## Scripts
 
 Scripts are written in [PartScript](https://github.com/falkonda/PartScript). They draw schematics and change boards.
-[blinker.kern](https://github.com/falkonda/falkonda-ecad/blob/main/examples/blinker.kern) draws a whole circuit.
+[blinker.kern](https://github.com/falkonda/falkonda/blob/main/ecad/examples/blinker.kern) draws a whole circuit.
 
 ```sh
 ecad script my-board.kicad_sch my-script.kern --try
 ```
 
 In the window, `F9` opens the page for scripts. The full guides:
-[boards](https://github.com/falkonda/falkonda-ecad/blob/main/crates/script/GUIDE.md) and [schematics](https://github.com/falkonda/falkonda-ecad/blob/main/crates/script/SHEET_GUIDE.md).
+[boards](https://github.com/falkonda/falkonda/blob/main/ecad/crates/script/GUIDE.md) and [schematics](https://github.com/falkonda/falkonda/blob/main/ecad/crates/script/SHEET_GUIDE.md).
 
 ## With a language model
 

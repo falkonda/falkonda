@@ -11,7 +11,7 @@ Thank you for helping. From the quickest to the longest:
 
 | It is about | Send it to |
 | --- | --- |
-| circuit boards alone | [falkonda-ecad](https://github.com/falkonda/falkonda-ecad) |
+| circuit boards alone, `ecad/` | here. [How to build and test only them](ecad/CONTRIBUTING.md) |
 | the script for 3D parts | [PartScript](https://github.com/falkonda/PartScript) |
 | the kernel for 3D shapes | [OCCT-Rust](https://github.com/Thrivima-Labs/OCCT-Rust) |
 | the 3D parts, `cad/` | here. We take it into the CAD app's own repository, and it comes back from there with the next update |
