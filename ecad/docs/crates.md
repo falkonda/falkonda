@@ -20,7 +20,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `compute` | How much of the computer heavy work may use |
 | `connect` | What touches what, the nets that copper takes from pads and zones, and connections that are still missing |
 | `fill` | Pours the copper of zones, with the same points as KiCad |
-| `teardrop` | Copper that widens the ends of tracks towards pads, vias and wider tracks, in the same places and shapes as KiCad |
+| `teardrop` | Copper that widens the ends of tracks towards pads, vias and wider tracks, in the same places and shapes as KiCad, switched on and off for all or for some |
 | `drc` | Finds what breaks the design rules of a board, with KiCad's words and numbers |
 | `isolation` | Finds what carries the mains and which parts isolate, how far apart that has to be by IEC 60664-1, keeps new boards to it, and says where a board has less |
 | `route` | Lays and drags tracks, vias and differential pairs that go around others or push them aside, like KiCad's router; moved parts take their tracks along, and all pads of a chip are led out at once |

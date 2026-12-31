@@ -76,7 +76,7 @@ What other programs have and we don't, ranked: [missing-tools](docs/notes/missin
 
 | Area | Next |
 | --- | --- |
-| Design checks | Teardrops switched on and off by a command and in the window (in work); then refill of only some zones |
+| Design checks | Whether a part is in the position files, against its schematic |
 | Autorouter | Two-layer and small boards judged like an engineer does (in work), no fast tracks over gaps in the ground, memory commands from chip to chip, large boards in steps, fewer rounds on full boards, 12-layer boards, graphics card, then what professionals do and it can not yet: buses as one (in work), equal circuits alike ([list](docs/notes/professional-routing.md)) |
 | Placement | Vias in pads and buried vias for very small boards, names placed alike in equal circuits, vme-wren again once the router is faster |
 | Router | Whole buses at once when a big chip moves; blind and buried vias where pads are led out |

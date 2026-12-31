@@ -196,6 +196,30 @@ At the right you choose what it forbids, also pads or whole parts, and on which 
 
 A copper area has the same ticks for its layers, so one area can fill several of them.
 
+On a large board, filling takes some seconds. Select one area and press **Fill only what is selected** at the right: the
+others keep their copper, but for those that must make room. As a command, with the name of an area, a net or a layer:
+`ecad fill my-board.kicad_pcb --only GND@B.Cu`.
+
+## Teardrops
+
+A teardrop is copper that makes a track wider where it meets a pad or via. The track doesn't tear off there so easily, and
+a hole that is drilled a little beside its place still meets it.
+
+- **Route** > **Teardrops** switches them on for the whole board, or only for the pads, vias and parts that you selected.
+  Sides can be straight or curved, and there are three sizes. **Switch off** takes them away.
+- One pad or via has a tick **Teardrops** at the right when you select it.
+- They follow when you move something. New pads and vias get them too, once they are on for the whole board.
+- `Ctrl Z` takes all of it back.
+
+```sh
+ecad teardrops my-board.kicad_pcb            # how many there are
+ecad teardrops my-board.kicad_pcb on         # the whole board
+ecad teardrops my-board.kicad_pcb on J1 GND  # only this part and this net
+ecad teardrops my-board.kicad_pcb off --only vias
+```
+
+Boards of KiCad 7 and older can't say what wants teardrops. Save them once in a newer KiCad.
+
 ## Line up parts
 
 Select two or more parts. At the right, below their number, is a row of buttons. The first six bring them to one line: left, middle,
