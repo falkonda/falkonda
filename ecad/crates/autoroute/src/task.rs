@@ -100,6 +100,8 @@ pub struct Net {
     pub no_vias: bool,
     /// How much worse each layer is for it than for others. Empty if it is the same.
     pub dear: Vec<f32>,
+    /// The layer that is chosen for it and the other lines of its group.
+    pub lane: Option<usize>,
     /// The layers where a fast signal would have no plane beside it, though it has on others.
     pub alone: u32,
     /// Whether it starts below a chip with so many balls that each should have a via of its own.
@@ -1222,6 +1224,9 @@ impl Task {
         let alone = crate::layers::alone(&task, &roles);
         task.nets.iter_mut().filter(|n| n.edge.is_some()).for_each(|n| n.alone = alone);
         crate::balls::mark(board, &mut task);
+        if std::env::var("LANE").is_ok() {
+            crate::lanes::choose(&mut task);
+        }
         task.keep_planes_whole();
         task.find_chains(board, &intent);
         task.quiet = Quiet::find(board, &task, &roles, &intent);

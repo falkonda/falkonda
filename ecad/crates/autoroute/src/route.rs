@@ -832,7 +832,9 @@ impl<'a> Router<'a> {
         /// A via of a fast signal: it sends back a part of it, and leaves its plane.
         const FAST_VIA: f32 = 2.0;
         let alone = self.task.nets[net as usize].alone;
-        let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 });
+        let lane = self.task.nets[net as usize].lane;
+        let other: f32 = std::env::var("LANE").map_or(1.0, |v| v.parse().unwrap());
+        let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 }) * if lane.is_some_and(|own| own != l) { other } else { 1.0 };
         let layers = self.costs.layers.iter().enumerate().map(|(l, costs)| costs.map(|c| c * times(l))).collect();
         let goes_down = self.task.nets[net as usize].goes_down.is_on(!self.task.shorts.is_empty());
         // Each ball has its place to go down once all have a way, and vias that are not needed for that are as bad as elsewhere.
@@ -850,7 +852,7 @@ impl<'a> Router<'a> {
         } else {
             (Vec::new(), (0.0, 0.0))
         };
-        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, near, far, ..self.costs })
+        (is_fast || !dear.is_empty() || alone != 0 || goes_down || lane.is_some()).then(|| Costs { via, layers, near, far, ..self.costs })
     }
 
     /// Finds what the wires cost with the current costs.
