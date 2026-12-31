@@ -1,7 +1,7 @@
 //! The part of the page about a cable: where it branches, what runs beside it in one bundle, how long each way is, the
 //! colours of its wires, its picture, and its drawing for the workshop.
 
-use ecad_say::{Name, Said, Word, say};
+use ecad_say::{Said, Word, Name, code, say};
 use super::{GAP, Joined, buttons, line, says, section, stepper};
 use crate::app::{App, Request};
 use crate::theme::{self, Color};
@@ -71,7 +71,7 @@ pub(super) fn colour(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: us
         }
     }
     *y += 28.0;
-    if page.product.links[link].colors.contains_key(pin) && buttons(ui, at, y, &[("usual colour".to_owned(), say!("Take the usual one"))]).is_some() {
+    if page.product.links[link].colors.contains_key(pin) && buttons(ui, at, y, &[(code("usual colour").to_owned(), say!("Take the usual one"))]).is_some() {
         deeds.push(super::Deed::Cable(Do::Dye(link, pin.clone(), None)));
     }
     *y -= 20.0;
@@ -88,7 +88,7 @@ pub(super) fn ways(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
     };
     says(ui, at, y, &words, theme::QUIET);
     for (i, w) in bundle.ways.iter().enumerate() {
-        if let Some(way) = stepper(ui, at, y, Name(&w.title()), &format!("{} mm", w.length_mm)) {
+        if let Some(way) = stepper(ui, at, y, Name(&w.title()), say!("{} mm", w.length_mm)) {
             let step = if ui.input.mods.shift { 1.0 } else { 10.0 };
             deeds.push(super::Deed::Cable(Do::Way(b, i, w.length_mm + way * step)));
         }
@@ -128,7 +128,7 @@ pub(super) fn more(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
     }
     let mut all = Vec::new();
     if near.len() > 1 {
-        all.push(("tie all".to_owned(), say!("Tie all together"), Do::Tie(near.iter().copied().chain([link]).collect())));
+        all.push((code("tie all").to_owned(), say!("Tie all together"), Do::Tie(near.iter().copied().chain([link]).collect())));
     }
     if let Some(b) = bundle {
         let is_shared = product.shared().values().any(|s| s.contains(&link));
@@ -148,7 +148,7 @@ pub(super) fn more(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
     }
     section(ui, at, y, say!("For the workshop"));
     says(ui, at, y, say!("One sheet with pins, colours, cut lengths and what to order. All files have it, too"), theme::QUIET);
-    if buttons(ui, at, y, &[("draw the cable".to_owned(), say!("Save its drawing"))]).is_some() {
+    if buttons(ui, at, y, &[(code("draw the cable").to_owned(), say!("Save its drawing"))]).is_some() {
         deeds.push(super::Deed::Cable(Do::Draw(link)));
     }
 }
@@ -287,12 +287,12 @@ pub(super) fn goes_too(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, end: &
     for o in all.iter().take(super::BEST) {
         let other = if o.link.ends[0] == *end { &o.link.ends[1] } else { &o.link.ends[0] };
         let note = if o.named > 0 { say!("{} of {} named pins agree", o.agree, o.named) } else { Said::default() };
-        if line(ui, at, y, "branch to", Name(&other.to_string()), &note, None) {
+        if line(ui, at, y, code("branch to"), Name(&other.to_string()), &note, None) {
             deeds.push(super::Deed::Join(vec![o.link.clone()]));
         }
     }
     *y += 4.0;
-    if buttons(ui, at, y, &[("pick none".to_owned(), say!("Cancel"))]).is_some() {
+    if buttons(ui, at, y, &[(code("pick none").to_owned(), say!("Cancel"))]).is_some() {
         deeds.push(super::Deed::Pick(None));
     }
 }

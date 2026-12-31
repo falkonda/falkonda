@@ -1,6 +1,7 @@
 //! The symbols and footprints there are to choose from: those of the libraries, and those the
 //! design has.
 
+use ecad_say::{code, word};
 use crate::document::{Document, Target, only};
 use crate::update::BLANK as BLANK_BOARD;
 use ecad_board::Board;
@@ -207,7 +208,7 @@ pub fn libraries(folder: &Path, own: Option<&Path>) -> Libraries {
 impl Shelf {
     /// For libraries that could not be read because of a mistake in this program.
     pub(crate) fn unread() -> Shelf {
-        let failed = vec!["The libraries can't be read, as this program has a fault there".to_owned()];
+        let failed = vec![word!("The libraries can't be read, as this program has a fault there").to_owned()];
         Shelf { failed, ..Shelf::default() }
     }
 
@@ -309,13 +310,13 @@ impl Shelf {
             _ => return None,
         };
         Some(match from.scope {
-            Scope::Project => "This project",
-            Scope::User if from.name == OWN_LIBRARY => "Added by you",
-            Scope::User => "Your libraries",
-            Scope::BuiltIn if !is_kicads(&from.name) => "Made from its datasheet, built in",
-            Scope::BuiltIn => "KiCad's library, built in",
-            Scope::Outside => "From a pack that you added",
-            Scope::Team => "Shared with your team",
+            Scope::Project => word!("This project"),
+            Scope::User if from.name == OWN_LIBRARY => word!("Added by you"),
+            Scope::User => word!("Your libraries"),
+            Scope::BuiltIn if !is_kicads(&from.name) => word!("Made from its datasheet, built in"),
+            Scope::BuiltIn => word!("KiCad's library, built in"),
+            Scope::Outside => word!("From a pack that you added"),
+            Scope::Team => word!("Shared with your team"),
         })
     }
 
@@ -342,9 +343,9 @@ impl Shelf {
                 };
                 library.symbol(name).map_err(|e| e.to_string())
             }
-            Origin::Footprint | Origin::Nowhere => Err("no library has it".to_owned()),
+            Origin::Footprint | Origin::Nowhere => Err(word!("no library has it").to_owned()),
             Origin::Page(page, node) => {
-                let gone = || "it is no longer on its page".to_owned();
+                let gone = || word!("it is no longer on its page").to_owned();
                 let (path, page) = design.and_then(|d| d.pages.get(*page)).ok_or_else(gone)?;
                 if !page.library.iter().any(|l| l.node == *node) {
                     return Err(gone());
@@ -577,7 +578,7 @@ pub(crate) fn footprints(design: &Design, of: Option<&str>) -> Vec<(String, usiz
     let mut count: HashMap<&str, usize> = HashMap::new();
     for part in &design.parts {
         let symbol = design.symbol(part);
-        let footprint = symbol.field("Footprint").unwrap_or("").trim();
+        let footprint = symbol.field(code("Footprint")).unwrap_or("").trim();
         if of.is_none_or(|id| symbol.lib_id == id) && footprint.contains(':') {
             *count.entry(footprint).or_default() += 1;
         }

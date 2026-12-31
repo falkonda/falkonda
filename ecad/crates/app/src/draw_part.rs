@@ -1,6 +1,7 @@
 //! The window to draw the symbol of a part, or to change it: pins, box, lines and texts. What it does
 //! is done by `ecad-draft`, as in `ecad parts edit`.
 
+use ecad_say::{Said, code, say, word};
 use crate::app::App;
 use crate::document::Target;
 use crate::icons::Icon;
@@ -54,20 +55,20 @@ enum Tool {
 
 impl Tool {
     /// What to click next, after so many clicks.
-    fn asks(self, done: usize) -> &'static str {
+    fn asks(self, done: usize) -> Said {
         match (self, done) {
-            (Tool::Choose, _) => "Click a pin or a shape to change it. Drag it to move it",
-            (Tool::Pin, _) => "Click an edge of the box, or inside near it",
-            (Tool::Rectangle, 0) => "Click a corner of the box",
-            (Tool::Rectangle, _) => "Click the corner across",
-            (Tool::Line, 0) => "Click where the line starts",
-            (Tool::Line, _) => "Click the next corner. Enter ends the line",
-            (Tool::Circle, 0) => "Click the middle of the circle",
-            (Tool::Circle, _) => "Click a place on the circle",
-            (Tool::Arc, 0) => "Click where the arc starts",
-            (Tool::Arc, 1) => "Click where it ends",
-            (Tool::Arc, _) => "Click a place that it goes through",
-            (Tool::Text, _) => "Click where the text goes",
+            (Tool::Choose, _) => say!("Click a pin or a shape to change it. Drag it to move it"),
+            (Tool::Pin, _) => say!("Click an edge of the box, or inside near it"),
+            (Tool::Rectangle, 0) => say!("Click a corner of the box"),
+            (Tool::Rectangle, _) => say!("Click the corner across"),
+            (Tool::Line, 0) => say!("Click where the line starts"),
+            (Tool::Line, _) => say!("Click the next corner. Enter ends the line"),
+            (Tool::Circle, 0) => say!("Click the middle of the circle"),
+            (Tool::Circle, _) => say!("Click a place on the circle"),
+            (Tool::Arc, 0) => say!("Click where the arc starts"),
+            (Tool::Arc, 1) => say!("Click where it ends"),
+            (Tool::Arc, _) => say!("Click a place that it goes through"),
+            (Tool::Text, _) => say!("Click where the text goes"),
         }
     }
 }
@@ -88,23 +89,23 @@ enum Field {
 impl Field {
     fn name(self) -> &'static str {
         match self {
-            Field::Number => "pin number",
-            Field::Name => "pin name",
-            Field::Length => "pin length",
-            Field::Words => "drawn words",
-            Field::Part => "symbol name",
-            Field::Letter => "symbol letter",
-            Field::What => "symbol about",
-            Field::Sheet => "symbol sheet",
+            Field::Number => code("pin number"),
+            Field::Name => code("pin name"),
+            Field::Length => code("pin length"),
+            Field::Words => code("drawn words"),
+            Field::Part => code("symbol name"),
+            Field::Letter => code("symbol letter"),
+            Field::What => code("symbol about"),
+            Field::Sheet => code("symbol sheet"),
         }
     }
 
     /// The field of the file that it stands for.
     fn in_file(self) -> &'static str {
         match self {
-            Field::Letter => "Reference",
-            Field::What => "Description",
-            _ => "Datasheet",
+            Field::Letter => code("Reference"),
+            Field::What => code("Description"),
+            _ => code("Datasheet"),
         }
     }
 }
@@ -155,7 +156,7 @@ pub(crate) struct Desk {
     typing: Option<(Field, Line)>,
     /// Where the field is that one types in.
     typed_in: Area,
-    why: Option<String>,
+    why: Option<Said>,
     /// Closing would lose what was done, which was said once.
     is_warned: bool,
 }
@@ -167,25 +168,25 @@ enum Pressed {
     Close,
 }
 
-fn kind_name(kind: &str) -> &str {
+fn kind_name(kind: &str) -> Said {
     match kind {
-        "input" => "Input",
-        "output" => "Output",
-        "bidirectional" => "In and out",
-        "tri_state" => "Three-state",
-        "passive" => "Passive",
-        "power_in" => "Power in",
-        "power_out" => "Power out",
-        "open_collector" => "Open drain",
-        "open_emitter" => "Open emitter",
-        "no_connect" => "Not joined",
-        "unspecified" => "Unknown",
-        other => other,
+        "input" => say!("Input"),
+        "output" => say!("Output"),
+        "bidirectional" => say!("In and out"),
+        "tri_state" => say!("Three-state"),
+        "passive" => say!("Passive"),
+        "power_in" => say!("Power in"),
+        "power_out" => say!("Power out"),
+        "open_collector" => say!("Open drain"),
+        "open_emitter" => say!("Open emitter"),
+        "no_connect" => say!("Not joined"),
+        "unspecified" => say!("Unknown"),
+        other => Said::name(other.to_owned()),
     }
 }
 
-const SIDES: [(&str, Beside); 4] =
-    [("Left", Beside::Left), ("Right", Beside::Right), ("Top", Beside::Top), ("Bottom", Beside::Bottom)];
+const SIDES: [(Said, Beside); 4] =
+    [(say!("Left"), Beside::Left), (say!("Right"), Beside::Right), (say!("Top"), Beside::Top), (say!("Bottom"), Beside::Bottom)];
 
 fn ink(i: Ink) -> Color {
     theme::surface(Surface::Ink(i, None))
@@ -411,7 +412,7 @@ impl Open {
             (Tool::Rectangle, &[a, b]) => NewShape::Rectangle(a, b),
             (Tool::Circle, &[a, b]) => NewShape::Circle(a, b),
             (Tool::Arc, &[a, b, m]) => NewShape::Arc(a, m, b),
-            (Tool::Text, &[at]) => NewShape::Text(at, "Text".to_owned()),
+            (Tool::Text, &[at]) => NewShape::Text(at, code("Text").to_owned()),
             (Tool::Choose, _) => {
                 self.corners.clear();
                 return Ok(None);
@@ -726,7 +727,7 @@ impl Desk {
                 Some(done)
             }
             Err(e) => {
-                self.why = Some(e.0);
+                self.why = Some(e.0.into());
                 None
             }
         }
@@ -755,7 +756,7 @@ impl Desk {
                 }
                 Field::Length => match parse_mm(&new) {
                     Some(length) => set(PinChange { length: Some(length), ..PinChange::default() }, o),
-                    None => Err(Wrong("The length is a number of millimetres, such as 2.54".to_owned())),
+                    None => Err(Wrong(say!("The length is a number of millimetres, such as 2.54").into())),
                 },
                 Field::Words => match o.chosen[..] {
                     [node] => o.draft.set_words(node, &new),
@@ -773,7 +774,7 @@ impl Desk {
         self.typed_in = Area::default();
     }
 
-    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: &str) {
+    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: Said) {
         let r = ui.sense(id(field.name()), area);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == field);
         let edge = if is_now { ui.light } else { theme::CONTROL };
@@ -882,16 +883,16 @@ impl Desk {
         let Some(open) = &mut self.open else { return };
         let before = open.tool;
         let choices = [
-            ("Choose", Tool::Choose, 70.0),
-            ("Pin", Tool::Pin, 50.0),
-            ("Box", Tool::Rectangle, 50.0),
-            ("Line", Tool::Line, 50.0),
-            ("Circle", Tool::Circle, 60.0),
-            ("Arc", Tool::Arc, 50.0),
-            ("Text", Tool::Text, 50.0),
+            (say!("Choose"), Tool::Choose, 70.0),
+            (say!("Pin"), Tool::Pin, 50.0),
+            (say!("Box"), Tool::Rectangle, 50.0),
+            (say!("Line"), Tool::Line, 50.0),
+            (say!("Circle"), Tool::Circle, 60.0),
+            (say!("Arc"), Tool::Arc, 50.0),
+            (say!("Text"), Tool::Text, 50.0),
         ];
         for (name, tool, w) in choices {
-            if ui.button(&format!("draw {name}"), row.cut_left(w), name, open.tool == tool) {
+            if ui.button(&format!("draw {}", name.english()), row.cut_left(w), &name, open.tool == tool) {
                 open.tool = tool;
             }
             row.cut_left(2.0);
@@ -921,7 +922,7 @@ impl Desk {
                 (open.unit, open.view) = (open.unit % units + 1, None);
                 open.chosen.clear();
             }
-            let words = format!("Unit {} of {units}", open.unit);
+            let words = say!("Unit {} of {units}", open.unit);
             ui.text(row.cut_right(84.0), Side::Center, &words, text(theme::BODY, theme::QUIET));
         }
     }
@@ -982,7 +983,7 @@ impl Desk {
         let mut rest = area;
         let head = text(theme::BODY, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        let ask = |desk: &mut Desk, ui: &mut Ui, rest: &mut Area, name: &str, field, hint: &str| {
+        let ask = |desk: &mut Desk, ui: &mut Ui, rest: &mut Area, name: Said, field, hint: Said| {
             let mut row = rest.cut_top(theme::BUTTON);
             rest.cut_top(6.0);
             ui.text(row.cut_left(NAMES), Side::Left, name, quiet);
@@ -990,20 +991,20 @@ impl Desk {
         };
         if pins.is_empty() {
             let title = match count {
-                0 => "The part",
-                1 if has_words => "A text",
-                1 => "A shape",
-                _ => "Several shapes",
+                0 => say!("The part"),
+                1 if has_words => say!("A text"),
+                1 => say!("A shape"),
+                _ => say!("Several shapes"),
             };
             ui.text(rest.cut_top(24.0), Side::Left, title, head);
             if count == 0 {
-                ask(self, ui, &mut rest, "Name", Field::Part, "Such as TPS54331");
-                ask(self, ui, &mut rest, "Letter", Field::Letter, "Such as U");
-                ask(self, ui, &mut rest, "What it is", Field::What, "Such as a step-down converter");
-                ask(self, ui, &mut rest, "Datasheet", Field::Sheet, "Its address on the web");
-                let words = [("Names at the pins", Words::Names), ("Numbers at the pins", Words::Numbers)];
+                ask(self, ui, &mut rest, say!("Name"), Field::Part, say!("Such as TPS54331"));
+                ask(self, ui, &mut rest, say!("Letter"), Field::Letter, say!("Such as U"));
+                ask(self, ui, &mut rest, say!("What it is"), Field::What, say!("Such as a step-down converter"));
+                ask(self, ui, &mut rest, say!("Datasheet"), Field::Sheet, say!("Its address on the web"));
+                let words = [(say!("Names at the pins"), Words::Names), (say!("Numbers at the pins"), Words::Numbers)];
                 for ((name, what), on) in words.into_iter().zip(shows) {
-                    if ui.check(name, rest.cut_top(24.0), name, on) {
+                    if ui.check(name.english(), rest.cut_top(24.0), &name, on) {
                         self.change(|o| o.draft.show(what, !on));
                     }
                 }
@@ -1012,30 +1013,30 @@ impl Desk {
                 if !is_box {
                     return;
                 }
-                if ui.side_button("arrange symbol", rest.cut_top(theme::BUTTON), "Arrange the pins for me") {
+                if ui.side_button("arrange symbol", rest.cut_top(theme::BUTTON), say!("Arrange the pins for me")) {
                     self.change(|o| {
                         o.view = None;
                         o.draft.arrange()
                     });
                 }
                 rest.cut_top(4.0);
-                let words = "Supplies go to the top, grounds to the bottom, inputs to the left and outputs to the right.";
+                let words = say!("Supplies go to the top, grounds to the bottom, inputs to the left and outputs to the right.");
                 ui.paragraph(rest, words, LINE, text(theme::SMALL, theme::QUIET));
                 return;
             }
             if has_words && count == 1 {
-                ask(self, ui, &mut rest, "Words", Field::Words, "Text");
+                ask(self, ui, &mut rest, say!("Words"), Field::Words, say!("Text"));
             }
             self.last_buttons(ui, rest);
             return;
         }
-        let title = if pins.len() == 1 { format!("Pin {}", pins[0].number) } else { format!("{} pins", pins.len()) };
+        let title = if pins.len() == 1 { say!("Pin {}", pins[0].number) } else { say!("{} pins", pins.len()) };
         ui.text(rest.cut_top(24.0), Side::Left, &title, head);
         if pins.len() == 1 {
-            ask(self, ui, &mut rest, "Number", Field::Number, "1");
-            ask(self, ui, &mut rest, "Name", Field::Name, "Such as VIN");
+            ask(self, ui, &mut rest, say!("Number"), Field::Number, Said::same("1"));
+            ask(self, ui, &mut rest, say!("Name"), Field::Name, say!("Such as VIN"));
         }
-        ask(self, ui, &mut rest, "Length", Field::Length, if pins.len() == 1 { "2.54" } else { "Not all the same" });
+        ask(self, ui, &mut rest, say!("Length"), Field::Length, if pins.len() == 1 { Said::same("2.54") } else { say!("Not all the same") });
         let same = |f: &dyn Fn(&SymbolPin) -> String| {
             let first = f(&pins[0]);
             pins.iter().all(|p| f(p) == first).then_some(first)
@@ -1044,12 +1045,12 @@ impl Desk {
         if pins.len() == 1 {
             let bare = pins[0].name.strip_prefix("~{").and_then(|n| n.strip_suffix('}'));
             let on = bare.is_some_and(|b| !b.contains('}'));
-            if ui.check("line over name", rest.cut_top(24.0), "Active when low: a line over its name", on) {
+            if ui.check("line over name", rest.cut_top(24.0), say!("Active when low: a line over its name"), on) {
                 change.name = Some(bare.filter(|_| on).map_or_else(|| format!("~{{{}}}", pins[0].name), str::to_owned));
             }
         }
         rest.cut_top(4.0);
-        ui.text(rest.cut_top(20.0), Side::Left, "What it does", quiet);
+        ui.text(rest.cut_top(20.0), Side::Left, say!("What it does"), quiet);
         let kind = same(&|p| p.kind.clone());
         let all: Vec<&str> = Kind::ALL.iter().map(|k| k.in_file()).collect();
         for some in all.chunks(3) {
@@ -1063,28 +1064,28 @@ impl Desk {
             }
         }
         rest.cut_top(6.0);
-        ui.text(rest.cut_top(20.0), Side::Left, "Side of the box", quiet);
+        ui.text(rest.cut_top(20.0), Side::Left, say!("Side of the box"), quiet);
         let now = same(&|p| format!("{:?}", p.side));
         let mut row = rest.cut_top(24.0);
         for (name, side) in SIDES {
             let place = row.cut_left(area.w / 4.0).inset(1.0, 1.0);
-            if ui.button(&format!("pin at {name}"), place, name, now == Some(format!("{side:?}"))) {
+            if ui.button(&format!("pin at {}", name.english()), place, name, now == Some(format!("{side:?}"))) {
                 change.side = Some(side);
             }
         }
         rest.cut_top(6.0);
-        ui.text(rest.cut_top(20.0), Side::Left, "Form", quiet);
+        ui.text(rest.cut_top(20.0), Side::Left, say!("Form"), quiet);
         let look = same(&|p| p.look.clone());
         let mut row = rest.cut_top(24.0);
-        for (name, one) in [("Plain", "line"), ("Circle", "inverted"), ("Clock", "clock")] {
+        for (name, one) in [(say!("Plain"), "line"), (say!("Circle"), "inverted"), (say!("Clock"), "clock")] {
             let place = row.cut_left(area.w / 3.0).inset(1.0, 1.0);
-            if ui.button(&format!("pin form {name}"), place, name, look.as_deref() == Some(one)) {
+            if ui.button(&format!("pin form {}", name.english()), place, &name, look.as_deref() == Some(one)) {
                 change.look = Some(one.to_owned());
             }
         }
         rest.cut_top(4.0);
         let is_hidden = pins.iter().all(|p| p.is_hidden);
-        if ui.check("hidden pin", rest.cut_top(24.0), "Hidden on the page", is_hidden) {
+        if ui.check("hidden pin", rest.cut_top(24.0), say!("Hidden on the page"), is_hidden) {
             change.is_hidden = Some(!is_hidden);
         }
         rest.cut_top(4.0);
@@ -1099,17 +1100,17 @@ impl Desk {
     fn last_buttons(&mut self, ui: &mut Ui, mut rest: Area) {
         let two = self.open.as_ref().map(|o| o.chosen_pins().iter().map(|p| p.node).collect::<Vec<_>>());
         if let Some([a, b]) = two.as_deref() {
-            if ui.side_button("swap pins", rest.cut_top(theme::BUTTON), "Swap their numbers") {
+            if ui.side_button("swap pins", rest.cut_top(theme::BUTTON), say!("Swap their numbers")) {
                 self.change(|o| o.draft.swap(*a, *b));
             }
             rest.cut_top(6.0);
         }
         let mut row = rest.cut_top(theme::BUTTON);
-        if ui.side_button("turn chosen", row.cut_left(row.w / 2.0 - 3.0), "Turn") {
+        if ui.side_button("turn chosen", row.cut_left(row.w / 2.0 - 3.0), say!("Turn")) {
             self.change(|o| o.draft.turn(&o.chosen));
         }
         row.cut_left(6.0);
-        if ui.side_button("delete chosen", row, "Delete") {
+        if ui.side_button("delete chosen", row, say!("Delete")) {
             self.delete();
         }
     }
@@ -1118,17 +1119,17 @@ impl Desk {
     fn ask(&self, ui: &mut Ui, area: Area) -> Option<Pressed> {
         let mut out = None;
         let mut rest = area;
-        let words = "Draw a new symbol, or change one of yours. To change another one, choose it in the schematic first.";
+        let words = say!("Draw a new symbol, or change one of yours. To change another one, choose it in the schematic first.");
         let h = ui.paragraph(rest, words, LINE, text(theme::BODY, theme::QUIET));
         rest.cut_top(h + 10.0);
-        if ui.main_button("Draw a new one", rest.cut_top(30.0).cut_left(160.0)) {
+        if ui.main_button(say!("Draw a new one"), rest.cut_top(30.0).cut_left(160.0)) {
             out = Some(Pressed::New);
         }
         rest.cut_top(14.0);
         if self.own.is_empty() {
             return out;
         }
-        ui.text(rest.cut_top(24.0), Side::Left, "Your parts", text(theme::BODY, theme::TEXT).semibold());
+        ui.text(rest.cut_top(24.0), Side::Left, say!("Your parts"), text(theme::BODY, theme::TEXT).semibold());
         ui.scrolled("own symbols", rest, |ui, at| {
             let mut rest = Area { h: 1e6, ..at };
             for name in &self.own {
@@ -1211,7 +1212,7 @@ impl App {
         let desk = self.desk.as_ref()?;
         let open = desk.open.as_ref()?;
         let all = open.mistakes.iter().filter(|m| m.is_bad).map(|m| m.text.clone());
-        Some(desk.why.iter().cloned().chain(all).collect())
+        Some(desk.why.iter().cloned().map(String::from).chain(all).collect())
     }
 
     /// Where a pin of the open symbol meets its wire, in pixels.
@@ -1255,18 +1256,18 @@ impl App {
         ui.panel(area);
         let mut rest = area.inset(20.0, 16.0);
         let mut row = rest.cut_top(28.0);
-        let title = desk.open.as_ref().map_or("Draw a symbol".to_owned(), |o| o.draft.title());
+        let title = desk.open.as_ref().map_or(say!("Draw a symbol"), |o| Said::name(o.draft.title()));
         let style = text(theme::TITLE, theme::TEXT).semibold();
         let used = ui.text(row, Side::Left, &title, style);
         if let Some(o) = &desk.open {
             row.cut_left(used + 14.0);
             let words = match (&o.origin, o.is_own) {
-                (Some(_), true) => "One of your own parts".to_owned(),
+                (Some(_), true) => say!("One of your own parts"),
                 _ if o.lent.as_ref().is_some_and(|l| l.is_called(&o.draft.name())) => {
-                    "Shared with your team. Your change is for all of you".to_owned()
+                    say!("Shared with your team. Your change is for all of you")
                 }
-                (Some(from), false) => format!("From {}. Your change is saved as a part of your own", from.split(':').next().unwrap_or_default()),
-                (None, _) => "A new part".to_owned(),
+                (Some(from), false) => say!("From {}. Your change is saved as a part of your own", from.split(':').next().unwrap_or_default()),
+                (None, _) => say!("A new part"),
             };
             ui.text(row, Side::Left, &words, text(theme::BODY, theme::QUIET));
         }
@@ -1302,26 +1303,26 @@ impl App {
             desk.list(ui, list.inset(1.0, 1.0));
             desk.facts(ui, facts);
             let can_save = desk.open.as_ref().is_some_and(|o| o.draft.draft.is_changed() && !o.mistakes.iter().any(|m| m.is_bad));
-            if can_save && ui.main_button("Save the symbol", foot.cut_right(140.0)) {
+            if can_save && ui.main_button(say!("Save the symbol"), foot.cut_right(140.0)) {
                 pressed = Some(Pressed::Save);
             }
             foot.cut_right(8.0);
-            let word = if desk.is_warned { "Close without saving" } else { "Close" };
+            let word = if desk.is_warned { say!("Close without saving") } else { say!("Close") };
             if ui.side_button("close symbol", foot.cut_right(if desk.is_warned { 160.0 } else { 80.0 }), word) {
                 pressed = Some(Pressed::Close);
             }
             // The worst thing first, in one line.
             let bad = desk.open.as_ref().and_then(|o| o.mistakes.first());
-            let words = desk.why.as_deref().map(|w| (w, true)).or(bad.map(|m| (&*m.text, m.is_bad)));
+            let words = desk.why.clone().map(|w| (w, true)).or(bad.map(|m| (Said::known(m.text.clone()), m.is_bad)));
             if let Some((words, is_bad)) = words {
                 let color = if is_bad { theme::ERROR } else { theme::WARNING };
                 ui.text(foot, Side::Left, words, text(theme::BODY, color));
             } else {
-                ui.text(foot, Side::Left, "Compare each pin with the datasheet", text(theme::BODY, theme::QUIET));
+                ui.text(foot, Side::Left, say!("Compare each pin with the datasheet"), text(theme::BODY, theme::QUIET));
             }
         } else {
             pressed = desk.ask(ui, rest).or(pressed);
-            if ui.side_button("close symbol", foot.cut_right(80.0), "Close") {
+            if ui.side_button("close symbol", foot.cut_right(80.0), say!("Close")) {
                 pressed = Some(Pressed::Close);
             }
         }
@@ -1348,14 +1349,14 @@ impl App {
                         let id = format!("{}:{}", store.name(), draft.name());
                         desk.open = Some(Open::new(draft, Some(id), true));
                     }
-                    Err(e) => self.tell(format!("{name} could not be opened: {e}"), true),
+                    Err(e) => self.tell(say!("{name} could not be opened: {e}"), true),
                 }
             }
             Pressed::Close => {
                 let is_changed = desk.open.as_ref().is_some_and(|o| o.draft.draft.is_changed());
                 if is_changed && !desk.is_warned {
                     desk.is_warned = true;
-                    desk.why = Some("What you changed is not saved yet".to_owned());
+                    desk.why = Some(say!("What you changed is not saved yet"));
                 } else {
                     self.desk = None;
                 }
@@ -1389,7 +1390,7 @@ impl App {
         let added = match added {
             Ok(added) => added.into_iter().next(),
             Err(e) => {
-                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
+                desk.why = Some(say!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
                 return;
             }
         };
@@ -1413,7 +1414,7 @@ impl App {
         }
         let Some(doc) = self.doc.as_mut().filter(|d| d.is_schematic()) else { return none() };
         let (mut changed, mut kept) = none();
-        let done = doc.change_design("Change a symbol", |all, _| {
+        let done = doc.change_design(word!("Change a symbol"), |all, _| {
             for i in 0..all.design().pages.len() {
                 let page = &all.design().pages[i].1;
                 let mine: Vec<(NodeId, String)> = page
@@ -1436,7 +1437,7 @@ impl App {
             }
             Ok(()) => {}
             Err(e) => {
-                self.tell(format!("The schematic could not be changed: {e}"), true);
+                self.tell(say!("The schematic could not be changed: {e}"), true);
                 return none();
             }
         }
@@ -1445,32 +1446,31 @@ impl App {
 }
 
 /// What is said once a symbol is saved: which parts have it now, and which could not take it.
-fn words_for(id: &str, changed: &[String], kept: &[String]) -> String {
-    let mut words = format!("{id} is saved");
-    if !changed.is_empty() {
-        words += &format!(". {} now {} it", few(changed), if changed.len() == 1 { "has" } else { "have" });
-    }
-    if !kept.is_empty() {
-        words += &format!(
-            ". {} {} the old symbol, as pins moved and wires would end in the open. Place the new one there",
-            few(kept),
-            if kept.len() == 1 { "keeps" } else { "keep" }
-        );
-    }
-    words
+fn words_for(id: &str, changed: &[String], kept: &[String]) -> Said {
+    let now = match changed {
+        [] => Said::default(),
+        [_] => say!("{} now has it", few(changed)),
+        _ => say!("{} now have it", few(changed)),
+    };
+    let old = match kept {
+        [] => Said::default(),
+        [_] => say!("{} keeps the old symbol, as pins moved and wires would end in the open. Place the new one there", few(kept)),
+        _ => say!("{} keep the old symbol, as pins moved and wires would end in the open. Place the new one there", few(kept)),
+    };
+    Said::join([say!("{id} is saved"), now, old], ". ")
 }
 
 fn reference(s: &ecad_schematic::Symbol) -> String {
     s.fields.iter().find(|f| f.name == "Reference").map_or_else(String::new, |f| f.value.clone())
 }
 
-pub(crate) fn few(all: &[String]) -> String {
+pub(crate) fn few(all: &[String]) -> Said {
     let mut all = all.to_vec();
     all.sort();
     all.dedup();
     match all.len() {
-        0..=4 => all.join(", "),
-        n => format!("{} and {} more", all[..4].join(", "), n - 4),
+        0..=4 => Said::name(all.join(", ")),
+        n => say!("{} and {} more", all[..4].join(", "), n - 4),
     }
 }
 

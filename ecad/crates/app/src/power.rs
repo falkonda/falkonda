@@ -1,7 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Said, Say, code, say};
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -1351,7 +1351,7 @@ impl Power {
             (say!("Run a program, which is not simulated"), &report.programs),
         ];
         let is_open = self.whole.contains(&List::Guessed);
-        let (mut inner, clicked) = row(ui, at, y, theme::ROW, "power models");
+        let (mut inner, clicked) = row(ui, at, y, theme::ROW, code("power models"));
         let sign = if is_open { Icon::Below } else { Icon::After };
         ui.icon(inner.cut_left(16.0), sign, 14.0, theme::QUIET);
         let small = text(theme::SMALL, theme::QUIET);

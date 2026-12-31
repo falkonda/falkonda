@@ -156,7 +156,7 @@ impl App {
     pub(crate) fn choose_corners(&mut self, rest: &mut Area, width: Nm) -> bool {
         let now = self.habits.ways.curves;
         let mut new = now;
-        if let Some(i) = self.two(rest, say!("Corners"), [say!("Sharp, 45°"), say!("Round")], now.is_some()) {
+        if let Some(i) = self.two(rest, say!("Corners"), [word!("Sharp, 45°"), word!("Round")], now.is_some()) {
             new = (i == 1).then(Curves::default);
         }
         if let Some(curves) = now {

@@ -1,5 +1,6 @@
 //! The panel that says what the selection is, and where its settings are changed.
 
+use ecad_say::{Said, Say, Word, code, say};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::facts::{Link, Unit};
@@ -22,8 +23,8 @@ const MOST: usize = 2000;
 
 /// One thing said about the selection.
 struct Row {
-    name: String,
-    value: String,
+    name: Said,
+    value: Said,
     set: Option<Setting>,
     /// Without the variant that is shown, if that is something else.
     usual: Option<String>,
@@ -32,13 +33,13 @@ struct Row {
 /// What the panel shows.
 #[derive(Default)]
 struct Card {
-    kind: String,
-    title: String,
+    kind: Said,
+    title: Said,
     title_set: Option<Setting>,
     rows: Vec<Row>,
     /// Fields can be added.
     open: bool,
-    links_title: String,
+    links_title: Said,
     links: Vec<Link>,
 }
 
@@ -115,10 +116,10 @@ impl Document {
 
     fn card(&self, unit: Unit) -> Card {
         let settings = self.shared();
-        let set = |name: &str| settings.iter().find(|s| s.0 == name).map(|s| s.1.clone());
+        let set = |name: &Said| settings.iter().find(|s| *name == s.0).map(|s| s.1.clone());
         if let [target] = *self.selection.as_slice() {
             let facts = self.facts(target, unit);
-            let own = facts.rows.into_iter().map(|(n, v)| (n.to_owned(), v)).chain(facts.fields);
+            let own = facts.rows.into_iter().chain(facts.fields);
             let mut rows: Vec<Row> = own
                 .map(|(name, value)| {
                     let set = set(&name);
@@ -127,12 +128,12 @@ impl Document {
                 })
                 .collect();
             // What one changes most comes first.
-            let first = ["Value", "Footprint"];
+            let first = [code("Value"), code("Footprint")];
             rows.sort_by_key(|r| first.iter().position(|f| r.name == *f).unwrap_or(first.len()));
             return Card {
                 kind: facts.kind,
                 title: facts.title,
-                title_set: set(""),
+                title_set: set(&Said::default()),
                 rows,
                 open: settings.iter().any(|s| s.1 == Setting::InPartsList),
                 links_title: facts.links_title,
@@ -144,30 +145,30 @@ impl Document {
         let nets = count(|t| matches!(t, Target::Net(_)));
         let others = count(|t| matches!(t, Target::Item(_)));
         let (whole, other) = match self.is_schematic() {
-            true => ("Parts and labels", "Wires and others"),
-            false => ("Parts", "Tracks and others"),
+            true => (say!("Parts and labels"), say!("Wires and others")),
+            false => (say!("Parts"), say!("Tracks and others")),
         };
-        let counts = [(whole, parts), ("Nets", nets), (other, others)];
+        let counts = [(whole, parts), (say!("Nets"), nets), (other, others)];
         let counts = counts.into_iter().filter(|c| c.1 > 0);
         let mut rows: Vec<Row> = counts
             .map(|(name, n)| Row {
-                name: name.to_owned(),
-                value: n.to_string(),
+                name,
+                value: Said::measure(n.to_string()),
                 set: None,
                 usual: None,
             })
             .collect();
         rows.extend(settings.into_iter().map(|(name, s)| Row {
-            name: if name.is_empty() { "Layer".to_owned() } else { name },
+            name: if name.is_empty() { say!("Layer") } else { Said::known(name) },
             value: match self.common(&s, unit) {
-                Some(text) if s == Setting::Place => keep::words(&text, unit).into(),
-                Some(text) => text,
-                None => "different".to_owned(),
+                Some(text) if s == Setting::Place => keep::words(&text, unit),
+                Some(text) => Said::known(text),
+                None => say!("different"),
             },
             set: Some(s),
             usual: None,
         }));
-        Card { title: format!("{} selected", self.selection.len()), rows, ..Card::default() }
+        Card { title: say!("{} selected", self.selection.len()), rows, ..Card::default() }
     }
 }
 
@@ -175,7 +176,7 @@ impl App {
     /// Starts to change a setting of the selection, or changes it if a click is enough.
     fn begin(&mut self, what: Setting, under: Area) {
         let Some(doc) = &self.doc else { return };
-        if what == Setting::Field("Footprint".to_owned()) {
+        if what == Setting::Field(code("Footprint").to_owned()) {
             return self.choose_footprint();
         }
         let before = doc.common(&what, self.unit).unwrap_or_default();
@@ -216,8 +217,8 @@ impl App {
         };
         match (first, doc.selection.is_empty()) {
             (Some(s), _) => self.begin(s, Area::default()),
-            (None, true) => self.tell("Select something first".to_owned(), false),
-            (None, false) => self.tell("There is nothing to type here".to_owned(), false),
+            (None, true) => self.tell(say!("Select something first"), false),
+            (None, false) => self.tell(say!("There is nothing to type here"), false),
         }
     }
 
@@ -257,26 +258,26 @@ impl App {
             && matches!(doc.selection.as_slice(), [t] if doc.is_taken(*t, new.trim()));
         let rewired = doc.pages.as_ref().zip(before);
         let rewired = rewired.and_then(|(p, b)| b.compare(&p.design, &p.nets).words(true));
-        let label = format!("Change the {}", what.name());
+        let label = say!("Change the {}", Word(what.name()));
         // A variant is kept with the schematic in its own way.
         let is_plain = self.doc.as_ref().is_some_and(|d| !d.is_schematic() && d.variant().is_empty());
         let said = Told::of(what).filter(|_| is_plain);
         let mut is_told = false;
         if let Some(said) = said {
             let all = self.said_of_picked(what);
-            is_told = self.tell_schematic(&label, &said, &all);
+            is_told = self.tell_schematic(label.english(), &said, &all);
         }
         self.behind |= self.on_schematic();
         self.after_change();
         if shifts {
-            self.keep_up(&label, held);
+            self.keep_up(label.english(), held);
         }
         if let Some(words) = rewired {
-            self.tell(ecad_say::say!("{words}. Ctrl Z takes it back"), true);
+            self.tell(say!("{words}. Ctrl Z takes it back"), true);
         } else if taken {
-            self.tell(format!("Another part is called {} too", new.trim()), true);
+            self.tell(say!("Another part is called {} too", new.trim()), true);
         } else if is_told {
-            self.tell("The schematic says so too now".to_owned(), false);
+            self.tell(say!("The schematic says so too now"), false);
         }
         true
     }
@@ -391,7 +392,7 @@ impl App {
             && card.title_set != typed
             && !card.rows.iter().any(|r| r.set == typed)
         {
-            let (name, value) = (name.clone(), String::new());
+            let (name, value) = (Said::name(name.clone()), Said::default());
             card.rows.push(Row { name, value, set: typed.clone(), usual: None });
         }
         let lines = match &self.typing {
@@ -476,7 +477,7 @@ impl App {
             if lines > 0.0 {
                 let hint = Area { y: field.bottom() + 2.0, h: 18.0, ..field };
                 let quiet = text(theme::SMALL, theme::FAINT);
-                self.ui.text(hint, Side::Left, "Shift Enter starts a new line", quiet);
+                self.ui.text(hint, Side::Left, say!("Shift Enter starts a new line"), quiet);
             }
         } else {
             let mut place = title;
@@ -535,7 +536,7 @@ impl App {
             }
             let area = rest.cut_top(FACT).inset(theme::PADDING, 0.0);
             if let Some(s) = row.set.as_ref().filter(|s| s.is_tick())
-                && matches!(row.value.as_str(), "yes" | "no")
+                && matches!(row.value.english(), "yes" | "no")
             {
                 let mut tick = area;
                 if let Some(usual) = &row.usual
@@ -543,7 +544,7 @@ impl App {
                 {
                     reset = Some((s.clone(), usual.clone()));
                 }
-                if self.ui.check(&row.name, tick, &row.name, row.value == "yes") {
+                if self.ui.check(row.name.english(), tick, &row.name, row.value == "yes") {
                     begin = Some((s.clone(), area));
                 }
                 continue;
@@ -553,12 +554,12 @@ impl App {
             self.ui.text(Area { w: column - 8.0, ..name }, Side::Left, &row.name, quiet);
             let mut field = Area::new(place.x, area.y + 2.0, place.w, FACT - 4.0);
             if is_typed(&row.set) {
-                let hint = if row.set == Some(Setting::Place) { keep::HINT } else { "" };
+                let hint = if row.set == Some(Setting::Place) { Word(keep::HINT) } else { Word("") };
                 self.field(field, hint, theme::BODY);
                 continue;
             }
             let nothing = row.value.is_empty() || row.value == "different";
-            let value = if row.value.is_empty() { "none" } else { &row.value };
+            let value = if row.value.is_empty() { &say!("none") } else { &row.value };
             let style = text(theme::BODY, if nothing { theme::FAINT } else { theme::TEXT });
             if let (Some(s), Some(usual)) = (&row.set, &row.usual)
                 && self.usually(&mut field, usual)
@@ -584,7 +585,7 @@ impl App {
                     | Setting::Digits => {
                         Some(Icon::Below)
                     }
-                    _ if self.on_schematic() && *s == Setting::Field("Footprint".to_owned()) => {
+                    _ if self.on_schematic() && *s == Setting::Field(code("Footprint").to_owned()) => {
                         Some(Icon::Search)
                     }
                     _ => None,
@@ -600,13 +601,13 @@ impl App {
             let row = rest.cut_top(FACT).inset(theme::PADDING, 0.0);
             if self.typing.as_ref().is_some_and(|t| t.what.is_none()) {
                 let field = Area::new(row.x - 6.0, row.y + 1.0, row.w + 12.0, FACT - 2.0);
-                self.field(field, "Name of the field", theme::BODY);
+                self.field(field, say!("Name of the field"), theme::BODY);
             } else {
                 let quiet = text(theme::BODY, theme::FAINT);
-                let label = "Add a field";
-                let w = self.ui.width(label, quiet) + 12.0;
+                let label = say!("Add a field");
+                let w = self.ui.width(&label, quiet) + 12.0;
                 let spot = Area::new(row.x - 6.0, row.y + 1.0, w, FACT - 2.0);
-                if self.live(spot, label) {
+                if self.live(spot, code("add a field")) {
                     let line = Line::default();
                     let before = String::new();
                     self.typing = Some(Typing { what: None, line, before, area: spot });
@@ -634,7 +635,7 @@ impl App {
         if is_edge && rest.h > theme::BUTTON {
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.side_button("board shape", row, "Shape and size") {
+            if self.ui.side_button("board shape", row, say!("Shape and size")) {
                 self.run(Command::Outline);
             }
         }
@@ -643,21 +644,21 @@ impl App {
         {
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.side_button("other parts", row, "Other parts that fit") {
+            if self.ui.side_button("other parts", row, say!("Other parts that fit")) {
                 self.open_stand_ins(reference);
             }
         }
         if is_drawable && rest.h > theme::BUTTON {
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.side_button("change symbol", row, "Change its symbol") {
+            if self.ui.side_button("change symbol", row, say!("Change its symbol")) {
                 self.run(Command::DrawSymbol);
             }
         }
         if has_pads && rest.h > theme::BUTTON {
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.side_button("change footprint", row, "Change its pads") {
+            if self.ui.side_button("change footprint", row, say!("Change its pads")) {
                 self.run(Command::DrawFootprint);
             }
         }
@@ -671,13 +672,13 @@ impl App {
     /// to have that back.
     fn usually(&mut self, row: &mut Area, usual: &str) -> bool {
         let words = match usual {
-            "" => "usually none".to_owned(),
-            usual => format!("usually {usual}"),
+            "" => say!("usually none"),
+            usual => say!("usually {}", Word(usual)),
         };
         let quiet = text(theme::SMALL, theme::QUIET);
         let w = self.ui.width(&words, quiet).min(row.w * 0.5) + 12.0;
         let spot = row.cut_right(w);
-        let is_clicked = self.live(spot, &words);
+        let is_clicked = self.live(spot, words.english());
         self.ui.text(spot.inset(6.0, 0.0), Side::Left, &words, quiet);
         is_clicked
     }
@@ -691,7 +692,7 @@ impl App {
     }
 
     /// The field that is typed in.
-    fn field(&mut self, area: Area, hint: &str, size: f32) {
+    fn field(&mut self, area: Area, hint: impl Say, size: f32) {
         let Some(typing) = &mut self.typing else { return };
         typing.area = area;
         self.ui.frame(area, 4.0, theme::FIELD, self.ui.light.fade(0.8));
@@ -788,7 +789,7 @@ impl App {
             let inner = place.inset(9.0, 0.0);
             if menu.query.text().is_empty() {
                 let hint = text(theme::BODY, theme::FAINT);
-                self.ui.text(inner, Side::Left, "Type to find one", hint);
+                self.ui.text(inner, Side::Left, say!("Type to find one"), hint);
             }
             let style = text(theme::BODY, theme::TEXT);
             self.ui.typed(id("menu query"), inner, &mut menu.query, place.h, style);
@@ -804,7 +805,7 @@ impl App {
                 if r.clicked {
                     (menu.chosen, take) = (i, true);
                 }
-                ui.text(row.inset(9.0, 0.0), Side::Left, option, text(theme::BODY, theme::TEXT));
+                ui.text(row.inset(9.0, 0.0), Side::Left, Word(option), text(theme::BODY, theme::TEXT));
             }
             count as f32 * ROW
         });

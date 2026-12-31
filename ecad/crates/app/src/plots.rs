@@ -2,7 +2,7 @@
 //! with one value swept. It follows each change of the schematic. What is asked and what is found is in
 //! `ecad_simulate::Found`, the panel in `plots_view.rs`.
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::chart::Along;
 use crate::document::{Document, Target};
@@ -484,7 +484,7 @@ impl App {
             // At rest all of them are in the lists.
             let wanted = if half.view == View::Rest { half.all.clone() } else { wanted };
             half.lay(&design, &laid, &wanted, &progress);
-            let on_board = half.on_board.take().unwrap_or_else(|| Err("nothing was found".to_owned()));
+            let on_board = half.on_board.take().unwrap_or_else(|| Err(word!("nothing was found").to_owned()));
             if found.is_none_or(|f| send.send(News::Found(Box::new(f))).is_ok()) && send.send(News::Laid(laid, Box::new(on_board))).is_ok() {
                 wake();
             }

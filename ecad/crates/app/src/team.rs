@@ -415,7 +415,7 @@ impl App {
             }
             _ => {
                 let names: Vec<String> = all.iter().map(|n| n.id.clone()).collect();
-                (say!("{} parts are newer in the shared library", all.len()), say!("{}. ", Said::name(crate::draw_part::few(&names))))
+                (say!("{} parts are newer in the shared library", all.len()), say!("{}. ", crate::draw_part::few(&names)))
             }
         };
         let take = match (all.len(), easy) {
@@ -594,7 +594,7 @@ impl App {
 
     /// Saves a part for all. What somebody else changed on it in the meantime stays, too. If that does not work, it goes into
     /// the own library, so that nothing is lost.
-    pub(crate) fn save_lent(&mut self, lent: Lent, id: &str, new: String, words: String) {
+    pub(crate) fn save_lent(&mut self, lent: Lent, id: &str, new: String, words: Said) {
         let (id, store) = (id.to_owned(), self.own_parts());
         self.ask_team(move |_| {
             let done = || {

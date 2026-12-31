@@ -1,7 +1,7 @@
 //! "Check in its case": the case from a STEP file stands around the board in 3D, and a list says what does not meet its
 //! opening, what is in the way, and how warm it gets inside. What a person says here is kept beside the board.
 
-use ecad_say::{Said, Say, Word, say};
+use ecad_say::{Said, Say, Word, code, say};
 use crate::app::{App, Command, Request};
 use crate::broken::names;
 use crate::document::{Document, Target};
@@ -598,7 +598,7 @@ fn finding(ui: &mut Ui, at: Area, y: &mut f32, i: usize, words: &str, level: Lev
 fn more(ui: &mut Ui, at: Area, y: &mut f32) -> Option<Pressed> {
     *y += GAP;
     says(ui, at, y, say!("Are more boards in the same case? They can be in each other’s way, warm each other, and their cables need room."), theme::QUIET);
-    buttons(ui, at, y, "boards in case", &[say!("Check several boards in one case")]).map(|_| Pressed::More)
+    buttons(ui, at, y, code("boards in case"), &[say!("Check several boards in one case")]).map(|_| Pressed::More)
 }
 
 /// Buttons beside each other, equally wide. Gives the number of the one that was clicked.
@@ -659,7 +659,7 @@ impl Encased {
             let mut y = at.y;
             if let Some(trouble) = &self.trouble {
                 says(ui, at, &mut y, &format!("{}.", trouble.trim_end_matches('.')), theme::ERROR);
-                if buttons(ui, at, &mut y, "case trouble", &[say!("Choose another file…")]).is_some() {
+                if buttons(ui, at, &mut y, code("case trouble"), &[say!("Choose another file…")]).is_some() {
                     pressed = Some(Pressed::Choose);
                 }
             }
@@ -673,7 +673,7 @@ impl Encased {
             }
             pressed = more(ui, at, &mut y).or(pressed.take());
             y += GAP;
-            if buttons(ui, at, &mut y, "no case", &[say!("Take the case away")]).is_some() {
+            if buttons(ui, at, &mut y, code("no case"), &[say!("Take the case away")]).is_some() {
                 pressed = Some(Pressed::Forget);
             }
             y + GAP - at.y
@@ -695,7 +695,7 @@ impl Encased {
             return Some(Pressed::Choose);
         }
         says(ui, area, &mut y, say!("No case yet? Save the board for the program that you draw it with."), theme::QUIET);
-        let board = buttons(ui, area, &mut y, "board for case", &[say!("Save the board as STEP…")]).map(|_| Pressed::Board);
+        let board = buttons(ui, area, &mut y, code("board for case"), &[say!("Save the board as STEP…")]).map(|_| Pressed::Board);
         board.or(more(ui, area, &mut y))
     }
 
@@ -770,12 +770,12 @@ impl Encased {
         let seat = look.found.seat;
         if let Some(by) = look.shift {
             let far = ecad_enclosure::mm(by.iter().map(|v| v * v).sum::<f64>().sqrt());
-            if buttons(ui, at, y, "shift board", &[say!("Move it {far}, so that all openings fit")]).is_some() {
+            if buttons(ui, at, y, code("shift board"), &[say!("Move it {far}, so that all openings fit")]).is_some() {
                 puts(seat.moved(by));
             }
         }
         let next = if look.others.is_empty() { &[say!("Turn it"), say!("Turn it over")][..] } else { &[say!("Turn it"), say!("Turn it over"), say!("Next place")] };
-        match buttons(ui, at, y, "turn board", next) {
+        match buttons(ui, at, y, code("turn board"), next) {
             Some(0) => puts(turned(&seat, seen.middle, 90.0, false)),
             Some(1) => puts(turned(&seat, seen.middle, 0.0, true)),
             Some(_) => {
@@ -789,7 +789,7 @@ impl Encased {
         if self.opens(ui, at, y, List::ByHand, say!("Move it by hand"), "") {
             let place = Area::new(at.x, *y, at.w, theme::BUTTON + 2.0).inset(14.0, 0.0);
             *y += theme::BUTTON + 2.0 + GAP;
-            let all = STEPS.map(|s| (Said::measure(format!("{} mm", three(s))), s));
+            let all = STEPS.map(|s| (say!("{} mm", three(s)), s));
             if let Some(step) = ui.one_of("board step", place, &all, self.step) {
                 self.step = step;
             }
@@ -802,7 +802,7 @@ impl Encased {
             }
             says(ui, at, y, say!("As you see the board when you look at its front."), theme::QUIET);
         }
-        if setup.seat.is_some() && buttons(ui, at, y, "find board", &[say!("Find its place again")]).is_some() {
+        if setup.seat.is_some() && buttons(ui, at, y, code("find board"), &[say!("Find its place again")]).is_some() {
             *pressed = Some(Pressed::Say(setup.with_seat(None)));
         }
     }
@@ -908,10 +908,10 @@ impl Encased {
         let ways = sides.map(|(words, k, sign)| (words, seat.axes[k].map(|v| v * sign)));
         let now = ways.iter().position(|(_, w)| (0..3).map(|k| w[k] * setup.up[k]).sum::<f64>() > 0.9);
         let inner = Area::new(at.x, at.y, at.w, at.h).inset(14.0, 0.0);
-        if let Some(up) = names(ui, inner, y, "case up", &ways, now) {
+        if let Some(up) = names(ui, inner, y, code("case up"), &ways, now) {
             new.up = up;
         }
-        if buttons(ui, at, y, "power in case", &[say!("See the heat on the board")]).is_some() {
+        if buttons(ui, at, y, code("power in case"), &[say!("See the heat on the board")]).is_some() {
             *pressed = Some(Pressed::Power);
         }
         if new != *setup {

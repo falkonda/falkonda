@@ -1,6 +1,7 @@
 //! Gives the selected part the model that its maker offers as a file, at the left of the plots: which model of the
 //! file it is, and which of its pins is which pin of the part.
 
+use ecad_say::{Said, Word, code, say};
 use crate::app::{App, Request};
 use crate::input::Key;
 use crate::line::Line;
@@ -70,7 +71,7 @@ impl App {
     pub(crate) fn choose_model(&mut self) {
         self.look_at_selected();
         let Some(part) = self.plots.picked_part.clone() else {
-            return self.tell(ecad_say::say!("Select a part of the schematic first"), true);
+            return self.tell(say!("Select a part of the schematic first"), true);
         };
         if !self.plots.open {
             self.plots_or_not();
@@ -87,18 +88,18 @@ impl App {
             }
             Wants::Usual(part) => {
                 self.give_fields(&part, |_| no_model());
-                self.tell(format!("{part} has the usual model for its kind again. Ctrl Z takes it back"), false);
+                self.tell(say!("{part} has the usual model for its kind again. Ctrl Z takes it back"), false);
             }
             Wants::Use => {
                 let Some(maker) = self.plots.maker.take() else { return };
                 let Some(folder) = self.doc.as_ref().and_then(|d| d.path.parent()).map(ToOwned::to_owned) else { return };
                 let library = match bring(&maker.file, &folder) {
                     Ok(library) => library,
-                    Err(e) => return self.tell(format!("The file can't be copied into the project: {e}"), true),
+                    Err(e) => return self.tell(say!("The file can't be copied into the project: {e}"), true),
                 };
                 let offer = &maker.all[maker.now];
                 self.give_fields(&maker.part, |unit| offer.fields(&library, unit));
-                self.tell(format!("{} has the model {}. Ctrl Z takes it back", maker.part, offer.name), false);
+                self.tell(say!("{} has the model {}. Ctrl Z takes it back", maker.part, offer.name), false);
             }
         }
     }
@@ -130,7 +131,7 @@ impl Plots {
     pub(crate) fn model_or_not(&self, ui: &mut Ui, at: Area, y: &mut f32) -> Option<Wants> {
         let Some(part) = &self.picked_part else {
             let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
-            ui.text(row, Side::Left, "A maker's model: click a part first", text(theme::BODY, theme::FAINT));
+            ui.text(row, Side::Left, say!("A maker's model: click a part first"), text(theme::BODY, theme::FAINT));
             *y += theme::BUTTON + 4.0;
             return None;
         };
@@ -140,7 +141,7 @@ impl Plots {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW;
             let button = row.cut_right(22.0);
-            ui.text(row, Side::Left, &format!("{part} is {own}"), text(theme::SMALL, theme::QUIET));
+            ui.text(row, Side::Left, &say!("{part} is {own}"), text(theme::SMALL, theme::QUIET));
             if ui.icon_button("usual model", button, crate::icons::Icon::Close, false) {
                 wants = Some(Wants::Usual(part.clone()));
             }
@@ -148,8 +149,8 @@ impl Plots {
         let button = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + 4.0;
         let words = match own {
-            Some(_) => format!("Give {part} another model…"),
-            None => format!("Give {part} its maker's model…"),
+            Some(_) => say!("Give {part} another model…"),
+            None => say!("Give {part} its maker's model…"),
         };
         if ui.side_button("give model", button, &words) {
             wants = Some(Wants::Choose(part.clone()));
@@ -188,17 +189,17 @@ impl Maker {
             *y += h;
             area
         };
-        let title = format!("A model for {}", self.part);
+        let title = say!("A model for {}", self.part);
         ui.text(line(y, theme::ROW), Side::Left, &title, text(theme::BODY, theme::TEXT).medium());
         let file = self.file.file_name().unwrap_or_default().to_string_lossy();
-        let models = if self.all.len() == 1 { "1 model".to_owned() } else { format!("{} models", self.all.len()) };
-        ui.text(line(y, 18.0), Side::Left, &format!("{file}, {models}"), small);
+        let models = say!("{file}, {} model|{file}, {} models", self.all.len());
+        ui.text(line(y, 18.0), Side::Left, models, small);
         *y += 6.0;
         if self.all.len() > 1 {
             self.list(ui, at, y);
         }
         let offer = &self.all[self.now];
-        ui.text(line(y, theme::ROW), Side::Left, "Which pin is which", small.medium());
+        ui.text(line(y, theme::ROW), Side::Left, say!("Which pin is which"), small.medium());
         let mut put = None;
         for (i, joint) in offer.joints.iter().enumerate() {
             let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("model pin", i));
@@ -206,15 +207,15 @@ impl Maker {
                 self.open = if self.open == Some(i) { None } else { Some(i) };
             }
             let (to, color) = match joint.socket {
-                Some(s) => (offer.sockets[s].words(), theme::TEXT),
-                None if joint.is_open => ("stays open".to_owned(), theme::QUIET),
-                None => ("choose".to_owned(), theme::WARNING),
+                Some(s) => (Said::known(offer.sockets[s].words()), theme::TEXT),
+                None if joint.is_open => (say!("stays open"), theme::QUIET),
+                None => (say!("choose"), theme::WARNING),
             };
             let used = ui.text(inner, Side::Right, &to, text(theme::BODY, color));
             inner.cut_right(used + 10.0);
             let own = match joint.says.is_empty() {
-                true => joint.name.clone(),
-                false => format!("{} ({})", joint.says, joint.name),
+                true => Said::name(joint.name.clone()),
+                false => say!("{} ({})", Word(&joint.says), joint.name),
             };
             ui.text(inner, Side::Left, &own, text(theme::BODY, theme::TEXT));
             if self.open != Some(i) {
@@ -224,17 +225,17 @@ impl Maker {
                 let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("part pin", s));
                 inner.cut_left(16.0);
                 let taken = offer.joints.iter().find(|j| j.socket == Some(s));
-                ui.text(inner, Side::Left, &socket.words(), text(theme::BODY, if taken.is_some() { theme::QUIET } else { theme::TEXT }));
+                ui.text(inner, Side::Left, Word(&socket.words()), text(theme::BODY, if taken.is_some() { theme::QUIET } else { theme::TEXT }));
                 if let Some(t) = taken {
-                    ui.text(inner, Side::Right, if t.says.is_empty() { &t.name } else { &t.says }, small);
+                    ui.text(inner, Side::Right, Word(if t.says.is_empty() { &t.name } else { &t.says }), small);
                 }
                 if clicked {
                     put = Some((i, Some(s)));
                 }
             }
-            let (mut inner, clicked) = row(ui, at, y, theme::ROW, "no part pin");
+            let (mut inner, clicked) = row(ui, at, y, theme::ROW, code("no part pin"));
             inner.cut_left(16.0);
-            ui.text(inner, Side::Left, "The part has no such pin", text(theme::BODY, theme::QUIET));
+            ui.text(inner, Side::Left, say!("The part has no such pin"), text(theme::BODY, theme::QUIET));
             if clicked {
                 put = Some((i, None));
             }
@@ -248,9 +249,9 @@ impl Maker {
         }
         let offer = &self.all[self.now];
         let words = match (offer.is_whole(), offer.repeats) {
-            (false, _) => "Click a pin that is still open and choose the one of the part.",
-            (true, true) => "Each unit of the package gets this model. The file is copied into the project.",
-            (true, false) => "Compare them with the data sheet. The file is copied into the project.",
+            (false, _) => say!("Click a pin that is still open and choose the one of the part."),
+            (true, true) => say!("Each unit of the package gets this model. The file is copied into the project."),
+            (true, false) => say!("Compare them with the data sheet. The file is copied into the project."),
         };
         *y += 4.0;
         let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
@@ -260,10 +261,10 @@ impl Maker {
         let cancel = buttons.cut_right(76.0);
         buttons.cut_right(8.0);
         let mut goes = None;
-        if ui.side_button("no model", cancel, "Cancel") {
+        if ui.side_button("no model", cancel, say!("Cancel")) {
             goes = Some(false);
         }
-        if offer.is_whole() && ui.main_button("Use this model", buttons) {
+        if offer.is_whole() && ui.main_button(say!("Use this model"), buttons) {
             goes = Some(true);
         }
         goes
@@ -284,7 +285,7 @@ impl Maker {
                 ui.typed(id("find model line"), inner, &mut self.search, 20.0, body);
                 self.is_searching = ui.input.pressed.is_none() || r.hovered;
             } else if self.search.text().is_empty() {
-                ui.text(inner, Side::Left, "Find a model by its name", text(theme::BODY, theme::FAINT));
+                ui.text(inner, Side::Left, say!("Find a model by its name"), text(theme::BODY, theme::FAINT));
             } else {
                 ui.text(inner, Side::Left, self.search.text(), body);
             }
@@ -295,7 +296,7 @@ impl Maker {
             let style = text(theme::BODY, if i == self.now { theme::TEXT } else { theme::QUIET });
             ui.text(inner, Side::Left, &self.all[i].name, if i == self.now { style.medium() } else { style });
             if i == self.now {
-                ui.text(inner, Side::Right, "this one", text(theme::SMALL, theme::QUIET));
+                ui.text(inner, Side::Right, say!("this one"), text(theme::SMALL, theme::QUIET));
             }
             if clicked {
                 (self.now, self.open) = (i, None);
@@ -303,7 +304,7 @@ impl Maker {
         }
         if fits.len() > LISTED {
             let more = Area::new(at.x, *y, at.w, 18.0).inset(14.0, 0.0);
-            ui.text(more, Side::Left, &format!("and {} more", fits.len() - LISTED), text(theme::SMALL, theme::QUIET));
+            ui.text(more, Side::Left, &say!("and {} more", fits.len() - LISTED), text(theme::SMALL, theme::QUIET));
             *y += 18.0;
         }
         *y += 6.0;

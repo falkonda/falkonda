@@ -1,5 +1,6 @@
 //! What the side panel says about something on a schematic.
 
+use ecad_say::{Said, say, code};
 use crate::document::{Document, Goal, Target};
 use crate::facts::{Facts, Link, Unit, degrees, seen_from};
 use crate::keep;
@@ -20,26 +21,26 @@ impl Document {
                 Owner::Label(i) => {
                     let l = &pages.page().labels[i as usize];
                     let kind = match l.kind {
-                        LabelKind::Local => "Label",
-                        LabelKind::Global => "Global label",
-                        LabelKind::Hierarchical => "Label to the sheet above",
+                        LabelKind::Local => say!("Label"),
+                        LabelKind::Global => say!("Global label"),
+                        LabelKind::Hierarchical => say!("Label to the sheet above"),
                     };
                     let has_shape = l.kind != LabelKind::Local;
-                    let rows = has_shape.then(|| ("Shape", shape_name(l.shape).to_owned()));
+                    let rows = has_shape.then(|| (say!("Shape"), Said::known(shape_name(l.shape))));
                     Facts {
-                        kind: kind.to_owned(),
-                        title: unescape(&l.text),
+                        kind,
+                        title: Said::name(unescape(&l.text)),
                         rows: rows.into_iter().collect(),
                         links: self.up(pages, i).into_iter().chain(self.net_link_of(t)).collect(),
-                        links_title: "Net".to_owned(),
+                        links_title: say!("Net"),
                         ..Facts::default()
                     }
                 }
                 Owner::Directive(i) => {
                     let d = &pages.page().directives[i as usize];
                     Facts {
-                        kind: "Net class flag".to_owned(),
-                        title: d.fields.first().map_or(String::new(), |f| f.value.clone()),
+                        kind: say!("Net class flag"),
+                        title: d.fields.first().map_or(Said::default(), |f| Said::name(f.value.clone())),
                         fields: fields(pages, &d.fields),
                         ..Facts::default()
                     }
@@ -69,8 +70,8 @@ impl Document {
         let pins = &pages.design.page(above).sheets[symbol].pins;
         let pin = pins.iter().find(|p| l.kind == LabelKind::Hierarchical && p.name == l.text)?;
         Some(Link {
-            label: "Sheet above".to_owned(),
-            note: pages.sheet_name(above).to_owned(),
+            label: say!("Sheet above"),
+            note: Said::name(pages.sheet_name(above).to_owned()),
             target: Goal::There(above, Source::Node(pin.node)),
         })
     }
@@ -83,42 +84,41 @@ impl Document {
         let power = lib.is_some_and(|l| l.power != Power::No);
         let (angle, mirror) = s.turn.parts();
         let turn = match mirror {
-            None => degrees(angle as f64),
-            Some(Mirror::UpsideDown) => format!("{}, upside down", degrees(angle as f64)),
-            Some(Mirror::LeftRight) => format!("{}, mirrored", degrees(angle as f64)),
+            None => Said::measure(degrees(angle as f64)),
+            Some(Mirror::UpsideDown) => say!("{}, upside down", degrees(angle as f64)),
+            Some(Mirror::LeftRight) => say!("{}, mirrored", degrees(angle as f64)),
         };
         let yes = |on: bool| {
             if power {
-                ""
+                Said::default()
             } else if on {
-                "yes"
+                say!("yes")
             } else {
-                "no"
+                say!("no")
             }
-            .to_owned()
         };
         let place = match power || !s.on_board {
-            true => String::new(),
-            false => keep::words(s.field(FIELD).unwrap_or_default(), unit).into(),
+            true => Said::default(),
+            false => keep::words(s.field(FIELD).unwrap_or_default(), unit),
         };
         let printed = match power || !s.on_board {
-            true => String::new(),
-            false => printed::choice_of(s.field(names::FIELD)).to_owned(),
+            true => Said::default(),
+            false => Said::known(printed::choice_of(s.field(names::FIELD))),
         };
         let mut rows = vec![
-            ("Value", unescape(&part.value)),
-            ("Symbol", unescape(&s.lib_id)),
-            ("X", unit.length(s.at.x as f64)),
-            ("Y", unit.length(s.at.y as f64)),
-            ("Rotation", turn),
-            ("Place", place),
-            (printed::ROW, printed),
-            ("Fitted", yes(!s.dnp)),
-            ("In the parts list", yes(s.in_bom)),
-            ("On the board", yes(s.on_board)),
+            (say!("Value"), Said::name(unescape(&part.value))),
+            (say!("Symbol"), Said::name(unescape(&s.lib_id))),
+            (Said::same("X"), Said::measure(unit.length(s.at.x as f64))),
+            (Said::same("Y"), Said::measure(unit.length(s.at.y as f64))),
+            (say!("Rotation"), turn),
+            (say!("Place"), place),
+            (Said::known(printed::ROW), printed),
+            (say!("Fitted"), yes(!s.dnp)),
+            (say!("In the parts list"), yes(s.in_bom)),
+            (say!("On the board"), yes(s.on_board)),
         ];
         rows.retain(|r| !r.1.is_empty());
-        let has_row = ["Reference", "Value", FIELD, names::FIELD];
+        let has_row = [code("Reference"), code("Value"), FIELD, names::FIELD];
         let own = |f: &&Field| !has_row.contains(&&*f.name);
         let more: Vec<Field> = s.fields.iter().filter(own).cloned().collect();
         let mut links: Vec<Link> = pages
@@ -135,26 +135,26 @@ impl Document {
                 let on = on.into_iter().flat_map(|n| &n.nodes);
                 let on = on.map(|n| (n.reference.clone(), n.pin.clone()));
                 Link {
-                    label: format!("{}  {}", p.pin.number, plain(p.name)).trim().to_owned(),
-                    note: if is_open { "not connected".to_owned() } else { seen_from(&part.reference, net, on) },
+                    label: Said::name(format!("{}  {}", p.pin.number, plain(p.name)).trim().to_owned()),
+                    note: if is_open { say!("not connected") } else { seen_from(&part.reference, net, on) },
                     target: Goal::There(pages.sheet, source),
                 }
             })
             .collect();
-        links.sort_by(|a, b| ecad_schematic::natural_order(&a.label, &b.label));
+        links.sort_by(|a, b| ecad_schematic::natural_order(a.label.english(), b.label.english()));
         if power {
             let whole = Target::Part(pages.part_number(Owner::Symbol(i)));
             links = self.net_link_of(whole).into_iter().collect();
         }
         Facts {
-            kind: if power { "Power symbol" } else { "Part" }.to_owned(),
+            kind: if power { say!("Power symbol") } else { say!("Part") },
             title: match power {
-                true => unescape(&part.value),
-                false => pages.design.reference_with_unit(part),
+                true => Said::name(unescape(&part.value)),
+                false => Said::name(pages.design.reference_with_unit(part)),
             },
             rows,
             fields: own_fields(pages, &more, !power),
-            links_title: if power { "Net" } else { "Pins" }.to_owned(),
+            links_title: if power { say!("Net") } else { say!("Pins") },
             links,
         }
     }
@@ -164,25 +164,25 @@ impl Document {
         let below = pages.below(Owner::Sheet(i));
         let mut links: Vec<Link> = below
             .map(|sheet| Link {
-                label: "Open this sheet".to_owned(),
-                note: format!("page {}", pages.design.sheets[sheet].number),
+                label: say!("Open this sheet"),
+                note: say!("page {}", pages.design.sheets[sheet].number),
                 target: Goal::Sheet(sheet),
             })
             .into_iter()
             .collect();
         links.extend(s.pins.iter().map(|p| Link {
-            label: unescape(&p.name),
-            note: shape_name(p.shape).to_owned(),
+            label: Said::name(unescape(&p.name)),
+            note: Said::known(shape_name(p.shape)),
             target: Goal::There(pages.sheet, Source::Node(p.node)),
         }));
-        let mut rows = vec![("File", s.file.clone())];
-        rows.extend(s.dnp.then(|| ("Fitted", "no".to_owned())));
-        rows.extend((!s.on_board).then(|| ("On the board", "no".to_owned())));
+        let mut rows = vec![(say!("File"), Said::name(s.file.clone()))];
+        rows.extend(s.dnp.then(|| (say!("Fitted"), say!("no"))));
+        rows.extend((!s.on_board).then(|| (say!("On the board"), say!("no"))));
         Facts {
-            kind: "Sheet".to_owned(),
-            title: s.name.clone(),
+            kind: say!("Sheet"),
+            title: Said::name(s.name.clone()),
             rows,
-            links_title: "Goes to".to_owned(),
+            links_title: say!("Goes to"),
             links,
             ..Facts::default()
         }
@@ -208,26 +208,26 @@ impl Document {
                 false => format!("  {}", pages.sheet_name(sheet)),
             };
             links.push(Link {
-                label: format!("{}  {}", part.reference, p.pin.number),
-                note: format!("{}{there}", plain(p.name)),
+                label: Said::name(format!("{}  {}", part.reference, p.pin.number)),
+                note: Said::name(format!("{}{there}", plain(p.name))),
                 target: pages.pin_goal(part, pin),
             });
         }
-        links.sort_by(|a, b| ecad_schematic::natural_order(&a.label, &b.label));
+        links.sort_by(|a, b| ecad_schematic::natural_order(a.label.english(), b.label.english()));
         let mut sheets: Vec<usize> = net.items.iter().map(|i| i.0).collect();
         sheets.sort_unstable();
         sheets.dedup();
-        let mut rows = vec![("Pins", links.len().to_string())];
-        rows.extend((power > 0).then(|| ("Power symbols", power.to_string())));
-        rows.extend((sheets.len() > 1).then(|| ("Sheets", sheets.len().to_string())));
+        let mut rows = vec![(say!("Pins"), Said::measure(links.len().to_string()))];
+        rows.extend((power > 0).then(|| (say!("Power symbols"), Said::measure(power.to_string()))));
+        rows.extend((sheets.len() > 1).then(|| (say!("Sheets"), Said::measure(sheets.len().to_string()))));
         rows.extend(
-            (!net.members.is_empty()).then(|| ("Nets in it", net.members.len().to_string())),
+            (!net.members.is_empty()).then(|| (say!("Nets in it"), Said::measure(net.members.len().to_string()))),
         );
         Facts {
-            kind: if net.members.is_empty() { "Net" } else { "Bus" }.to_owned(),
-            title: self.net_shown(n),
+            kind: if net.members.is_empty() { say!("Net") } else { say!("Bus") },
+            title: self.net_said(n),
             rows,
-            links_title: "Pins".to_owned(),
+            links_title: say!("Pins"),
             links,
             ..Facts::default()
         }
@@ -235,10 +235,10 @@ impl Document {
 
     fn page_item_facts(&self, pages: &Pages, source: Source, unit: Unit) -> Facts {
         let page = pages.page();
-        let titled = |kind: &str, title: String| Facts {
-            kind: kind.to_owned(),
+        let titled = |kind: Said, title: Said| Facts {
+            kind,
             title,
-            links_title: "Net".to_owned(),
+            links_title: say!("Net"),
             ..Facts::default()
         };
         let what = match source {
@@ -247,11 +247,11 @@ impl Document {
                 let Some(p) = pages.design.pin(part, pin as usize) else {
                     return Facts::default();
                 };
-                let mut rows = vec![("Name", plain(p.name)), ("Kind", kind(p.kind).to_owned())];
+                let mut rows = vec![(say!("Name"), Said::name(plain(p.name))), (say!("Kind"), kind(p.kind))];
                 rows.retain(|r| !r.1.is_empty());
-                let mut facts = titled("Pin", format!("{} {}", part.reference, p.pin.number));
+                let mut facts = titled(say!("Pin"), Said::name(format!("{} {}", part.reference, p.pin.number)));
                 facts.rows = rows;
-                facts.links_title = "Belongs to".to_owned();
+                facts.links_title = say!("Belongs to");
                 facts.links = vec![self.part_link(pages, part)];
                 return facts;
             }
@@ -262,17 +262,17 @@ impl Document {
             Some(What::Line(i)) => {
                 let l = &page.lines[i as usize];
                 let mut facts =
-                    titled(if l.is_bus { "Bus line" } else { "Wire" }, self.net_title(source));
-                facts.rows = vec![("Length", unit.length(l.from.distance(l.to).round()))];
+                    titled(if l.is_bus { say!("Bus line") } else { say!("Wire") }, self.net_title(source));
+                facts.rows = vec![(say!("Length"), Said::measure(unit.length(l.from.distance(l.to).round())))];
                 facts
             }
-            Some(What::BusEntry(_)) => titled("Way into a bus", self.net_title(source)),
-            Some(What::Junction(_)) => titled("Junction", self.net_title(source)),
-            Some(What::NoConnect(_)) => titled("Stays unconnected", String::new()),
+            Some(What::BusEntry(_)) => titled(say!("Way into a bus"), self.net_title(source)),
+            Some(What::Junction(_)) => titled(say!("Junction"), self.net_title(source)),
+            Some(What::NoConnect(_)) => titled(say!("Stays unconnected"), Said::default()),
             Some(What::Field(o, k)) => {
                 let field = &pages.parts_of(o).1[k as usize];
-                let mut facts = titled(&field.name, value(pages, field, o));
-                facts.links_title = "Belongs to".to_owned();
+                let mut facts = titled(Said::name(field.name.clone()), Said::name(value(pages, field, o)));
+                facts.links_title = say!("Belongs to");
                 if let Owner::Symbol(i) = o {
                     facts.links = vec![self.part_link(pages, pages.part(i))];
                 }
@@ -281,9 +281,9 @@ impl Document {
             Some(What::SheetPin(sheet, pin)) => {
                 let s = &page.sheets[sheet as usize];
                 let p = &s.pins[pin as usize];
-                let mut facts = titled("Sheet pin", unescape(&p.name));
+                let mut facts = titled(say!("Sheet pin"), Said::name(unescape(&p.name)));
                 facts.rows =
-                    vec![("Shape", shape_name(p.shape).to_owned()), ("Sheet", s.name.clone())];
+                    vec![(say!("Shape"), Said::known(shape_name(p.shape))), (say!("Sheet"), Said::name(s.name.clone()))];
                 let below = pages.below(Owner::Sheet(sheet)).and_then(|below| {
                     let labels = &pages.design.page(below).labels;
                     let is_it = |l: &&ecad_schematic::Label| {
@@ -291,8 +291,8 @@ impl Document {
                     };
                     let l = labels.iter().find(is_it)?;
                     Some(Link {
-                        label: "Inside the sheet".to_owned(),
-                        note: pages.sheet_name(below).to_owned(),
+                        label: say!("Inside the sheet"),
+                        note: Said::name(pages.sheet_name(below).to_owned()),
                         target: Goal::There(below, Source::Node(l.node)),
                     })
                 });
@@ -302,32 +302,32 @@ impl Document {
             Some(What::Drawing(i)) => {
                 let shown = |text: &str| {
                     let text = pages.design.shown(&unescape(text), pages.sheet, &[]);
-                    text.split_whitespace().collect::<Vec<_>>().join(" ")
+                    Said::name(text.split_whitespace().collect::<Vec<_>>().join(" "))
                 };
                 match &page.drawings[i as usize].kind {
-                    DrawingKind::Note(n) => titled("Text", shown(&n.text)),
-                    DrawingKind::Box(b) => titled("Text box", shown(&b.text)),
+                    DrawingKind::Note(n) => titled(say!("Text"), shown(&n.text)),
+                    DrawingKind::Box(b) => titled(say!("Text box"), shown(&b.text)),
                     DrawingKind::Table(t) => {
                         let rows = t.cells.len() / t.columns.max(1);
-                        titled("Table", format!("{} × {rows}", t.columns))
+                        titled(say!("Table"), Said::measure(format!("{} × {rows}", t.columns)))
                     }
-                    DrawingKind::Figure(_) => titled("Drawing", String::new()),
-                    DrawingKind::RuleArea(_) => titled("Rule area", String::new()),
+                    DrawingKind::Figure(_) => titled(say!("Drawing"), Said::default()),
+                    DrawingKind::RuleArea(_) => titled(say!("Rule area"), Said::default()),
                 }
             }
             Some(What::Whole(_)) | None => Facts::default(),
         }
     }
 
-    fn net_title(&self, source: Source) -> String {
+    fn net_title(&self, source: Source) -> Said {
         let item = self.scene.items.iter().find(|i| i.source == source);
-        item.map_or(String::new(), |i| self.net_shown(i.net))
+        item.map_or(Said::default(), |i| self.net_said(i.net))
     }
 
     fn part_link(&self, pages: &Pages, part: &Part) -> Link {
         Link {
-            label: pages.design.reference_with_unit(part),
-            note: unescape(&part.value),
+            label: Said::name(pages.design.reference_with_unit(part)),
+            note: Said::name(unescape(&part.value)),
             target: pages.part_goal(part),
         }
     }
@@ -357,31 +357,32 @@ fn value(pages: &Pages, f: &Field, o: Owner) -> String {
 }
 
 /// The fields that say something, with their names.
-fn fields(pages: &Pages, all: &[Field]) -> Vec<(String, String)> {
+fn fields(pages: &Pages, all: &[Field]) -> Vec<(Said, Said)> {
     own_fields(pages, all, false)
 }
 
 /// The same, and with `place` also the footprint if there is none yet.
-fn own_fields(pages: &Pages, all: &[Field], place: bool) -> Vec<(String, String)> {
+fn own_fields(pages: &Pages, all: &[Field], place: bool) -> Vec<(Said, Said)> {
     all.iter()
         .map(|f| (f.name.clone(), pages.design.shown(&unescape(&f.value), pages.sheet, all)))
         .filter(|(n, v)| (place && n == "Footprint") || (!v.trim().is_empty() && v != "~"))
+        .map(|(n, v)| (Said::name(n), Said::name(v)))
         .collect()
 }
 
-fn kind(k: PinKind) -> &'static str {
+fn kind(k: PinKind) -> Said {
     match k {
-        PinKind::Input => "input",
-        PinKind::Output => "output",
-        PinKind::Bidirectional => "both ways",
-        PinKind::TriState => "three states",
-        PinKind::Passive => "passive",
-        PinKind::Free => "free",
-        PinKind::Unspecified => "not specified",
-        PinKind::PowerIn => "power input",
-        PinKind::PowerOut => "power output",
-        PinKind::OpenCollector => "open collector",
-        PinKind::OpenEmitter => "open emitter",
-        PinKind::NoConnect => "not connected inside",
+        PinKind::Input => say!("input"),
+        PinKind::Output => say!("output"),
+        PinKind::Bidirectional => say!("both ways"),
+        PinKind::TriState => say!("three states"),
+        PinKind::Passive => say!("passive"),
+        PinKind::Free => say!("free"),
+        PinKind::Unspecified => say!("not specified"),
+        PinKind::PowerIn => say!("power input"),
+        PinKind::PowerOut => say!("power output"),
+        PinKind::OpenCollector => say!("open collector"),
+        PinKind::OpenEmitter => say!("open emitter"),
+        PinKind::NoConnect => say!("not connected inside"),
     }
 }

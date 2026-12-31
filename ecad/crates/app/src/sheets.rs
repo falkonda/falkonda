@@ -1,6 +1,7 @@
 //! The page with the drawings of a board for paper, on which one moves things, adds sizes, notes, views and
 //! tables. What it does is done by `ecad-drawing`, as in `ecad drawing`.
 
+use ecad_say::{Said, code, say};
 use crate::app::{App, Request};
 use crate::beside::{Lane, News};
 use crate::gpu;
@@ -48,30 +49,30 @@ enum Tool {
 }
 
 impl Tool {
-    const ALL: [(Tool, &str, f32); 6] = [
-        (Tool::Choose, "Choose", 62.0),
-        (Tool::Size, "Size", 44.0),
-        (Tool::Round, "Diameter", 72.0),
-        (Tool::Angle, "Angle", 52.0),
-        (Tool::Note, "Note", 46.0),
-        (Tool::Detail, "Detail", 52.0),
+    const ALL: [(Tool, Said, f32); 6] = [
+        (Tool::Choose, say!("Choose"), 62.0),
+        (Tool::Size, say!("Size"), 44.0),
+        (Tool::Round, say!("Diameter"), 72.0),
+        (Tool::Angle, say!("Angle"), 52.0),
+        (Tool::Note, say!("Note"), 46.0),
+        (Tool::Detail, say!("Detail"), 52.0),
     ];
 
     /// What to click next, after so many clicks.
-    fn asks(self, done: usize) -> &'static str {
+    fn asks(self, done: usize) -> Said {
         match (self, done) {
-            (Tool::Choose, _) => "Drag what lies on the sheet to move it. Click it to change it",
-            (Tool::Size, 0) => "Click a corner, a hole or a pad to measure from",
-            (Tool::Size, 1) => "Click the place to measure to",
-            (Tool::Round, 0) => "Click a hole, or a round piece of the edge",
-            (Tool::Round, _) => "Click where its diameter is written",
-            (Tool::Angle, 0) => "Click a place on the first side",
-            (Tool::Angle, 1) => "Click the corner between both sides",
-            (Tool::Angle, 2) => "Click a place on the other side",
-            (Tool::Size | Tool::Angle, _) => "Click where the size goes",
-            (Tool::Note, 0) => "Click what the note is about, or an empty place for one without an arrow",
-            (Tool::Note, _) => "Click where the note goes",
-            (Tool::Detail, _) => "Drag a box around what you want to see larger",
+            (Tool::Choose, _) => say!("Drag what lies on the sheet to move it. Click it to change it"),
+            (Tool::Size, 0) => say!("Click a corner, a hole or a pad to measure from"),
+            (Tool::Size, 1) => say!("Click the place to measure to"),
+            (Tool::Round, 0) => say!("Click a hole, or a round piece of the edge"),
+            (Tool::Round, _) => say!("Click where its diameter is written"),
+            (Tool::Angle, 0) => say!("Click a place on the first side"),
+            (Tool::Angle, 1) => say!("Click the corner between both sides"),
+            (Tool::Angle, 2) => say!("Click a place on the other side"),
+            (Tool::Size | Tool::Angle, _) => say!("Click where the size goes"),
+            (Tool::Note, 0) => say!("Click what the note is about, or an empty place for one without an arrow"),
+            (Tool::Note, _) => say!("Click where the note goes"),
+            (Tool::Detail, _) => say!("Drag a box around what you want to see larger"),
         }
     }
 }
@@ -90,12 +91,12 @@ enum Field {
 impl Field {
     fn name(self) -> &'static str {
         match self {
-            Field::Title => "sheet title",
+            Field::Title => code("sheet title"),
             Field::Words => "words",
-            Field::More => "tolerance more",
-            Field::Less => "tolerance less",
+            Field::More => code("tolerance more"),
+            Field::Less => code("tolerance less"),
             Field::Scale => "scale",
-            Field::Pins => "pins of",
+            Field::Pins => code("pins of"),
         }
     }
 }
@@ -158,7 +159,7 @@ pub(crate) struct Sheets {
     typed_in: Area,
     pins: String,
     shows_layers: bool,
-    why: Option<String>,
+    why: Option<Said>,
     writing: Option<Receiver<Result<PathBuf, ecad_say::Said>>>,
 }
 
@@ -337,7 +338,7 @@ impl Sheets {
                 Ok(News::Done(..)) => {}
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return,
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    (self.lane, self.why) = (None, Some(FAULT.to_owned()));
+                    (self.lane, self.why) = (None, Some(Said::known(FAULT)));
                 }
             }
         }
@@ -373,14 +374,14 @@ impl Sheets {
         match Changes::beside(&self.path) {
             // Nothing of it is lost: it is one step back.
             Ok(theirs) if theirs != self.saved && theirs != self.changes => {
-                self.why = Some("Another program changed the drawings meanwhile. Undo shows what it did".to_owned());
+                self.why = Some(say!("Another program changed the drawings meanwhile. Undo shows what it did"));
                 self.past.push(theirs);
             }
             _ => {}
         }
         match self.changes.save(&self.path) {
             Ok(()) => self.saved = self.changes.clone(),
-            Err(e) => self.why = Some(format!("The drawings could not be saved: {}", crate::unread::unwritten(&e).english())),
+            Err(e) => self.why = Some(say!("The drawings could not be saved: {}", crate::unread::unwritten(&e))),
         }
     }
 
@@ -498,7 +499,7 @@ impl Sheets {
         }
         if self.tool == Tool::Note && (!self.places.is_empty() || self.snapped(facts, at).is_none()) {
             let (to, view) = self.places.first().map(|p| (p.anchor.to_string(), p.view.clone())).unzip();
-            let id = self.add(Thing::Note { words: "Note".to_owned(), to, view, height: None }, at, wake);
+            let id = self.add(Thing::Note { words: code("Note").to_owned(), to, view, height: None }, at, wake);
             self.take(Tool::Choose);
             self.chosen.extend(id);
             self.begin(Field::Words);
@@ -506,16 +507,16 @@ impl Sheets {
         }
         let Some(place) = self.snapped(facts, at) else {
             let what = match self.tool {
-                Tool::Round => "There is no hole and no round edge here",
-                _ if self.places.is_empty() => "There is no corner, hole or pad here to measure from",
-                _ => "There is no corner, hole or pad of the same view here",
+                Tool::Round => say!("There is no hole and no round edge here"),
+                _ if self.places.is_empty() => say!("There is no corner, hole or pad here to measure from"),
+                _ => say!("There is no corner, hole or pad of the same view here"),
             };
             self.why = Some(what.to_owned());
             return;
         };
         let is_same = |p: &Place| (p.at[0] - place.at[0]).hypot(p.at[1] - place.at[1]) < 1e-3;
         if self.places.iter().any(is_same) {
-            self.why = Some("This is the same place again".to_owned());
+            self.why = Some(say!("This is the same place again"));
             return;
         }
         self.places.push(place);
@@ -533,20 +534,20 @@ impl Sheets {
                 self.take(Tool::Choose);
                 self.chosen = id.into_iter().collect();
             }
-            Err(e) => self.why = Some(capital(&e)),
+            Err(e) => self.why = Some(Said::known(capital(&e))),
         }
     }
 
     fn add_detail(&mut self, facts: &Facts, from: P2, to: P2, wake: &crate::app::Wake) {
         let Some((id, v)) = self.view_at(from, None) else {
-            self.why = Some("Begin the box on a view of the board".to_owned());
+            self.why = Some(say!("Begin the box on a view of the board"));
             return;
         };
         let (a, b) = (v.back(from), v.back(to));
         let mm = |v: i32| (f64::from(v) / 1e4).round() / 1e2;
         let area = [a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)].map(mm);
         if area[2] - area[0] < 0.2 || area[3] - area[1] < 0.2 {
-            self.why = Some("Drag a box around what you want to see larger".to_owned());
+            self.why = Some(say!("Drag a box around what you want to see larger"));
             return;
         }
         let Some(on) = self.sheet().cloned() else { return };
@@ -642,11 +643,11 @@ impl Sheets {
             }
             (Field::Scale, Some(id)) => match Scale::parse(&words) {
                 Some(s) => drop(self.change(wake, |c, on| edit::set_scale(c, on, &id, s))),
-                None => self.why = Some(format!("{words} is no scale. Write 2:1 or 1:5")),
+                None => self.why = Some(say!("{words} is no scale. Write 2:1 or 1:5")),
             },
             (Field::More | Field::Less, Some(id)) => {
                 let Some(v) = number(if words.is_empty() { "0" } else { &words }) else {
-                    self.why = Some(format!("{words} is no number"));
+                    self.why = Some(say!("{words} is no number"));
                     return;
                 };
                 let i = usize::from(field == Field::Less);
@@ -664,7 +665,7 @@ impl Sheets {
         self.add_free(ecad_drawing::new_table(facts, &on, of), wake);
     }
 
-    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: &str) {
+    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: Said) {
         let r = ui.sense(id(field.name()), area);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == field);
         ui.frame(area, theme::SMALL_RADIUS, theme::FIELD, if is_now { ui.light } else { theme::CONTROL });
@@ -676,20 +677,20 @@ impl Sheets {
             return;
         }
         let kept = self.kept(field);
-        let (words, style) = if kept.is_empty() { (hint, text(theme::BODY, theme::QUIET)) } else { (&*kept, style) };
+        let (words, style) = if kept.is_empty() { (hint, text(theme::BODY, theme::QUIET)) } else { (Said::name(kept), style) };
         ui.clipped(inner, |ui| ui.text(inner, Side::Left, words, style));
         if r.clicked {
             self.begin(field);
         }
     }
 
-    fn ask(&mut self, ui: &mut Ui, rest: &mut Area, name: &str, fields: &[(Field, &str)]) {
+    fn ask(&mut self, ui: &mut Ui, rest: &mut Area, name: Said, fields: &[(Field, Said)]) {
         let mut row = rest.cut_top(theme::BUTTON);
         rest.cut_top(STEP);
         ui.text(row.cut_left(NAMES), Side::Left, name, text(theme::BODY, theme::QUIET));
         let w = (row.w - STEP * (fields.len() as f32 - 1.0)) / fields.len() as f32;
         for (field, hint) in fields {
-            self.field(ui, row.cut_left(w), *field, hint);
+            self.field(ui, row.cut_left(w), *field, hint.clone());
             row.cut_left(STEP);
         }
     }
@@ -920,7 +921,7 @@ impl Sheets {
 
     fn tools(&mut self, ui: &mut Ui, mut row: Area, wake: &crate::app::Wake) {
         for (tool, name, w) in Tool::ALL {
-            if ui.button(&format!("drawing {name}"), row.cut_left(w), name, self.tool == tool) {
+            if ui.button(&format!("drawing {}", name.english()), row.cut_left(w), name, self.tool == tool) {
                 self.take(tool);
             }
             row.cut_left(1.0);
@@ -948,7 +949,7 @@ impl Sheets {
         ui.scrolled("drawing sheets", area, |ui, at| {
             let mut rest = Area { h: 1e6, ..at };
             let small = text(theme::SMALL, theme::QUIET);
-            ui.head(rest.cut_top(theme::HEAD_ROW), "Sheets", "");
+            ui.head(rest.cut_top(theme::HEAD_ROW), say!("Sheets"), "");
             for d in &all {
                 let row = rest.cut_top(theme::ROW);
                 let is_now = d.key == self.key;
@@ -967,20 +968,20 @@ impl Sheets {
             }
             for (key, name) in &left_out {
                 let mut row = rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
-                if ui.button(&format!("bring back {name}"), row.cut_right(76.0), "Bring back", false) {
+                if ui.button(&format!("bring back {name}"), row.cut_right(76.0), say!("Bring back"), false) {
                     back = Some((*key).to_owned());
                 }
                 ui.text(row, Side::Left, name, text(theme::BODY, theme::FAINT));
             }
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            new = ui.side_button("new sheet", row, "New sheet");
+            new = ui.side_button("new sheet", row, say!("New sheet"));
             rest.cut_top(10.0);
-            ui.head(rest.cut_top(theme::HEAD_ROW), "On this sheet", "");
+            ui.head(rest.cut_top(theme::HEAD_ROW), say!("On this sheet"), "");
             let Some(sheet) = all.iter().find(|d| d.key == self.key) else { return rest.y - at.y };
             if sheet.pieces.is_empty() {
                 let row = rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
-                ui.text(row, Side::Left, "Nothing yet. Add a view on the right", text(theme::BODY, theme::QUIET));
+                ui.text(row, Side::Left, say!("Nothing yet. Add a view on the right"), text(theme::BODY, theme::QUIET));
             }
             for p in &sheet.pieces {
                 let mut row = rest.cut_top(theme::ROW);
@@ -1049,9 +1050,9 @@ impl Sheets {
             match self.only().cloned() {
                 Some(p) => self.about(ui, &mut rest, &p, wake),
                 None if self.chosen.len() > 1 => {
-                    let words = format!("{} things", self.chosen.len());
+                    let words = say!("{} things", self.chosen.len());
                     ui.text(rest.cut_top(24.0), Side::Left, &words, text(theme::BODY, theme::TEXT).semibold());
-                    if ui.side_button("take off", rest.cut_top(theme::BUTTON), "Take them off") {
+                    if ui.side_button("take off", rest.cut_top(theme::BUTTON), say!("Take them off")) {
                         self.take_off(&self.chosen.clone(), wake);
                     }
                 }
@@ -1064,13 +1065,13 @@ impl Sheets {
     fn about(&mut self, ui: &mut Ui, rest: &mut Area, p: &Piece, wake: &crate::app::Wake) {
         let quiet = text(theme::BODY, theme::QUIET);
         let row = rest.cut_top(24.0);
-        let name = if p.sort == Sort::Note && p.is_added { "Note" } else { &*p.name };
+        let name = if p.sort == Sort::Note && p.is_added { say!("Note") } else { Said::known(p.name.clone()) };
         ui.clipped(row, |ui| ui.text(row, Side::Left, name, text(theme::BODY, theme::TEXT).semibold()));
         rest.cut_top(4.0);
         if p.sort == Sort::View {
             let mut row = rest.cut_top(theme::BUTTON);
             rest.cut_top(STEP);
-            ui.text(row.cut_left(NAMES), Side::Left, "Scale", quiet);
+            ui.text(row.cut_left(NAMES), Side::Left, say!("Scale"), quiet);
             let mut to = None;
             if ui.side_button("smaller view", row.cut_left(30.0), "−") {
                 to = Some(false);
@@ -1080,7 +1081,7 @@ impl Sheets {
                 to = Some(true);
             }
             row.cut_right(STEP);
-            self.field(ui, row, Field::Scale, "2:1");
+            self.field(ui, row, Field::Scale, Said::same("2:1"));
             if let Some(is_larger) = to {
                 let next = self.scale_of(p).next(is_larger);
                 self.change(wake, |c, on| edit::set_scale(c, on, &p.id, next));
@@ -1089,15 +1090,15 @@ impl Sheets {
         let has_words = p.is_added || p.sort == Sort::Size;
         if has_words {
             let (name, hint) = match p.sort {
-                Sort::Size => ("Text", "<> is what is measured"),
-                Sort::Note => ("Text", "What one has to know"),
-                _ => ("Title", "As it is now"),
+                Sort::Size => (say!("Text"), say!("<> is what is measured")),
+                Sort::Note => (say!("Text"), say!("What one has to know")),
+                _ => (say!("Title"), say!("As it is now")),
             };
             self.ask(ui, rest, name, &[(Field::Words, hint)]);
             let words = match p.sort {
-                Sort::Size => "Write 2 × <> for “2 × 5”. Without a text it is the number alone",
-                Sort::Note => "Shift Enter begins a new line",
-                _ => "",
+                Sort::Size => say!("Write 2 × <> for “2 × 5”. Without a text it is the number alone"),
+                Sort::Note => say!("Shift Enter begins a new line"),
+                _ => Said::default(),
             };
             if !words.is_empty() {
                 let h = ui.paragraph(*rest, words, LINE, text(theme::SMALL, theme::QUIET));
@@ -1105,15 +1106,14 @@ impl Sheets {
             }
         }
         if p.sort == Sort::Size {
-            self.ask(ui, rest, "May be off", &[(Field::More, "+ more"), (Field::Less, "− less")]);
+            self.ask(ui, rest, say!("May be off"), &[(Field::More, say!("+ more")), (Field::Less, say!("− less"))]);
             if let Some(Thing::Size { how, .. }) = self.thing(&p.id) {
                 let (how, two) = (*how, how.places() == 2);
-                let kinds: &[(&str, How)] = match how {
-                    How::Diameter | How::Radius => &[("Diameter", How::Diameter), ("Radius", How::Radius)],
-                    _ if two => &[("Straight", How::Straight), ("Across", How::Level), ("Upright", How::Upright)],
-                    _ => &[],
+                let kinds: Vec<(Said, How)> = match how {
+                    How::Diameter | How::Radius => vec![(say!("Diameter"), How::Diameter), (say!("Radius"), How::Radius)],
+                    _ if two => vec![(say!("Straight"), How::Straight), (say!("Across"), How::Level), (say!("Upright"), How::Upright)],
+                    _ => Vec::new(),
                 };
-                let kinds: Vec<(String, How)> = kinds.iter().map(|(n, h)| ((*n).to_owned(), *h)).collect();
                 if !kinds.is_empty() {
                     let new = ui.one_of("measured", rest.cut_top(32.0), &kinds, how);
                     rest.cut_top(STEP);
@@ -1125,20 +1125,20 @@ impl Sheets {
         }
         rest.cut_top(STEP);
         let is_changed = !p.is_added && self.own(&p.id).is_some_and(|o| *o != Own::default());
-        if is_changed && ui.side_button("usual again", rest.cut_top(theme::BUTTON), "As it was by itself") {
+        if is_changed && ui.side_button("usual again", rest.cut_top(theme::BUTTON), say!("As it was by itself")) {
             self.change(wake, |c, on| edit::usual_again(c, on, &p.id));
         }
         if is_changed {
             rest.cut_top(STEP);
         }
-        let word = if p.is_added { "Delete" } else { "Take it off the sheet" };
+        let word = if p.is_added { say!("Delete") } else { say!("Take it off the sheet") };
         if ui.side_button("take off", rest.cut_top(theme::BUTTON), word) {
             self.take_off(&[p.id.clone()], wake);
         }
         rest.cut_top(10.0);
         let words = match p.sort {
-            Sort::Size => "It measures again whenever the board changes.",
-            Sort::Table | Sort::View => "It follows the board.",
+            Sort::Size => say!("It measures again whenever the board changes."),
+            Sort::Table | Sort::View => say!("It follows the board."),
             Sort::Note => return,
         };
         let h = ui.paragraph(*rest, words, LINE, quiet);
@@ -1148,8 +1148,8 @@ impl Sheets {
     fn about_sheet(&mut self, ui: &mut Ui, rest: &mut Area, facts: Option<&Facts>, wake: &crate::app::Wake) {
         let Some(on) = self.sheet().cloned() else { return };
         let bold = text(theme::BODY, theme::TEXT).semibold();
-        ui.text(rest.cut_top(24.0), Side::Left, "The sheet", bold);
-        self.ask(ui, rest, "Title", &[(Field::Title, "What it shows")]);
+        ui.text(rest.cut_top(24.0), Side::Left, say!("The sheet"), bold);
+        self.ask(ui, rest, say!("Title"), &[(Field::Title, say!("What it shows"))]);
         let papers = PAPERS.map(|p| (p.0.to_owned(), p.0));
         let paper = ui.one_of("paper", rest.cut_top(32.0), &papers, on.paper);
         rest.cut_top(STEP);
@@ -1168,22 +1168,22 @@ impl Sheets {
         let change = self.changes.sheet(&on.key);
         let (is_own, is_changed) = (change.is_some_and(|c| c.is_own()), change.is_some());
         let w = (row.w - STEP) / 2.0;
-        if ui.side_button("drop sheet", row.cut_right(w), if is_own { "Delete the sheet" } else { "Leave it out" }) {
+        if ui.side_button("drop sheet", row.cut_right(w), if is_own { say!("Delete the sheet") } else { say!("Leave it out") }) {
             self.change(wake, |c, on| edit::drop_sheet(c, &on.key));
             self.view = None;
         }
         row.cut_right(STEP);
-        if !is_own && is_changed && ui.side_button("usual sheet", row, "As by itself") {
+        if !is_own && is_changed && ui.side_button("usual sheet", row, say!("As by itself")) {
             self.change(wake, |c, on| edit::as_usual(c, &on.key));
         }
 
         let Some(facts) = facts else { return };
-        ui.text(rest.cut_top(24.0), Side::Left, "Add a view", bold);
+        ui.text(rest.cut_top(24.0), Side::Left, say!("Add a view"), bold);
         let parts = |l: Layer| facts.board.footprints.iter().any(|f| f.side == l);
-        let mut views = vec![("The board", "board")];
-        views.extend(parts(Layer::F_CU).then_some(("Parts on the front", "front")));
-        views.extend(parts(Layer::B_CU).then_some(("Parts on the back", "back")));
-        views.extend([("The board from its lower edge", "side"), ("The board from its right edge", "right side")]);
+        let mut views = vec![(say!("The board"), "board")];
+        views.extend(parts(Layer::F_CU).then_some((say!("Parts on the front"), "front")));
+        views.extend(parts(Layer::B_CU).then_some((say!("Parts on the back"), "back")));
+        views.extend([(say!("The board from its lower edge"), "side"), (say!("The board from its right edge"), code("right side"))]);
         let mut wanted = None;
         for (name, of) in views {
             if add_row(ui, rest, name, "+", false) {
@@ -1191,12 +1191,12 @@ impl Sheets {
             }
         }
         let sign = if self.shows_layers { "−" } else { "+" };
-        if add_row(ui, rest, "One layer…", sign, false) {
+        if add_row(ui, rest, say!("One layer…"), sign, false) {
             self.shows_layers = !self.shows_layers;
         }
         for def in facts.board.layers.iter().filter(|_| self.shows_layers) {
             let name = def.user_name.clone().unwrap_or_else(|| def.layer.name());
-            if add_row(ui, rest, &name, "+", true) {
+            if add_row(ui, rest, Said::known(name.clone()), "+", true) {
                 wanted = Some(name);
             }
         }
@@ -1204,22 +1204,22 @@ impl Sheets {
             self.add_free(ecad_drawing::new_view(facts, &on, &of, None, None, None), wake);
         }
         rest.cut_top(10.0);
-        ui.text(rest.cut_top(24.0), Side::Left, "Add a table", bold);
-        for (name, of) in [("Layers", "layers"), ("Holes", "holes"), ("Holes for screws, with their places", "screws"), ("All parts", "parts")] {
+        ui.text(rest.cut_top(24.0), Side::Left, say!("Add a table"), bold);
+        for (name, of) in [(say!("Layers"), "layers"), (say!("Holes"), "holes"), (say!("Holes for screws, with their places"), "screws"), (say!("All parts"), "parts")] {
             if add_row(ui, rest, name, "+", false) {
                 self.add_table(facts, of, wake);
             }
         }
         let mut row = rest.cut_top(theme::BUTTON + 4.0).inset(0.0, 2.0);
-        ui.text(row.cut_left(NAMES), Side::Left, "Pins of", text(theme::BODY, theme::TEXT));
-        self.field(ui, row, Field::Pins, "Such as J1, then Enter");
+        ui.text(row.cut_left(NAMES), Side::Left, say!("Pins of"), text(theme::BODY, theme::TEXT));
+        self.field(ui, row, Field::Pins, say!("Such as J1, then Enter"));
     }
 }
 
 /// A line that puts something on the sheet.
-fn add_row(ui: &mut Ui, rest: &mut Area, name: &str, sign: &str, is_inner: bool) -> bool {
+fn add_row(ui: &mut Ui, rest: &mut Area, name: Said, sign: &str, is_inner: bool) -> bool {
     let mut row = rest.cut_top(theme::ROW);
-    let r = ui.sense(id(format!("put on sheet {name}")), row);
+    let r = ui.sense(id(format!("put on sheet {}", name.english())), row);
     if r.hovered {
         ui.fill(row, 0.0, theme::HOVER);
     }
@@ -1257,7 +1257,7 @@ impl App {
                 self.sheets = Some(sheets);
                 self.hover(None);
             }
-            Err(e) => self.tell(format!("The drawings can't be read: {e}"), true),
+            Err(e) => self.tell(say!("The drawings can't be read: {e}"), true),
         }
     }
 
@@ -1279,7 +1279,7 @@ impl App {
 
     /// What the page says is wrong.
     pub fn wrong_with_sheets(&self) -> Option<&str> {
-        self.sheets.as_ref()?.why.as_deref()
+        self.sheets.as_ref()?.why.as_ref().map(Said::english)
     }
 
     pub(crate) fn show_sheets(&mut self, window: Area) {
@@ -1297,10 +1297,10 @@ impl App {
             match done.unwrap_or_else(|| Err(FAULT.into())) {
                 Ok(file) => {
                     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    self.tell(format!("“{name}” is written next to the board"), false);
+                    self.tell(say!("“{name}” is written next to the board"), false);
                     self.requests.push(Request::Show(file));
                 }
-                Err(e) => sheets.why = Some(format!("The PDF could not be written: {}", e.english())),
+                Err(e) => sheets.why = Some(say!("The PDF could not be written: {}", e.english())),
             }
         }
         let board = sheets.board.clone();
@@ -1320,10 +1320,10 @@ impl App {
         ui.panel(area);
         let mut rest = area.inset(20.0, 14.0);
         let mut row = rest.cut_top(28.0);
-        let used = ui.text(row, Side::Left, "Drawings", text(theme::TITLE, theme::TEXT).semibold());
+        let used = ui.text(row, Side::Left, say!("Drawings"), text(theme::TITLE, theme::TEXT).semibold());
         row.cut_left(used + 14.0);
         let quiet = text(theme::BODY, theme::QUIET);
-        ui.text(row, Side::Left, "On paper, for the board house, for assembly and for the case. What you change is kept, and follows the board", quiet);
+        ui.text(row, Side::Left, say!("On paper, for the board house, for assembly and for the case. What you change is kept, and follows the board"), quiet);
         rest.cut_top(8.0);
         let mut foot = rest.cut_bottom(30.0);
         rest.cut_bottom(10.0);
@@ -1346,7 +1346,7 @@ impl App {
                 ui.picture_at = Some(ui.quads.len());
                 ui.clipped(sheets.area, |ui| sheets.draw(ui, facts));
             }
-            None => drop(ui.text(rest, Side::Center, "Drawing the sheets…", quiet)),
+            None => drop(ui.text(rest, Side::Center, say!("Drawing the sheets…"), quiet)),
         }
         ui.text(hint, Side::Left, sheets.tool.asks(sheets.places.len()), text(theme::SMALL, theme::QUIET));
         ui.frame(list, theme::SMALL_RADIUS, theme::FIELD, theme::PANEL_EDGE);
@@ -1355,18 +1355,18 @@ impl App {
 
         let is_ready = !sheets.all.is_empty() && !sheets.is_waiting();
         let place = foot.cut_right(140.0);
-        if sheets.writing.is_none() && is_ready && ui.main_button("Make the PDF", place) {
+        if sheets.writing.is_none() && is_ready && ui.main_button(say!("Make the PDF"), place) {
             pressed = Some(Pressed::Print);
         }
         foot.cut_right(8.0);
-        if ui.side_button("close drawings", foot.cut_right(80.0), "Close") {
+        if ui.side_button("close drawings", foot.cut_right(80.0), say!("Close")) {
             pressed = Some(Pressed::Close);
         }
         foot.cut_right(14.0);
-        let (words, color) = match &sheets.why {
-            Some(why) => (&**why, theme::ERROR),
-            None if sheets.writing.is_some() => ("Writing the PDF…", theme::QUIET),
-            None => ("Kept as you go. The files for the board house have these drawings too", theme::QUIET),
+        let (words, color) = match sheets.why.clone() {
+            Some(why) => (why, theme::ERROR),
+            None if sheets.writing.is_some() => (say!("Writing the PDF…"), theme::QUIET),
+            None => (say!("Kept as you go. The files for the board house have these drawings too"), theme::QUIET),
         };
         ui.text(foot, Side::Left, words, text(theme::BODY, color));
         match pressed {

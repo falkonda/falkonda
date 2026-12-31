@@ -1,5 +1,6 @@
 //! What the side panel says about something on the board.
 
+use ecad_say::{Said, say};
 use crate::document::{Document, Goal, Target, layer_in_words, layer_title, track_length};
 use crate::keep;
 use crate::printed;
@@ -85,19 +86,19 @@ impl Unit {
 /// Something else to look at.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Link {
-    pub label: String,
-    pub note: String,
+    pub label: Said,
+    pub note: Said,
     pub target: Goal,
 }
 
 #[derive(Clone, PartialEq, Default, Debug)]
 pub struct Facts {
-    pub kind: String,
-    pub title: String,
-    pub rows: Vec<(&'static str, String)>,
+    pub kind: Said,
+    pub title: Said,
+    pub rows: Vec<(Said, Said)>,
     /// More rows, under names that people chose.
-    pub fields: Vec<(String, String)>,
-    pub links_title: String,
+    pub fields: Vec<(Said, Said)>,
+    pub links_title: Said,
     pub links: Vec<Link>,
 }
 
@@ -114,23 +115,31 @@ impl Document {
         layer_title(l, user.and_then(|d| d.user_name.as_deref()))
     }
 
-    fn layer_names(&self, set: LayerSet) -> String {
-        let names: Vec<String> = set.iter().map(|l| self.layer_name(l)).collect();
-        names.join(", ")
+    /// The same, for the window.
+    fn layer_said(&self, l: Layer) -> Said {
+        Said::known(self.layer_name(l))
+    }
+
+    fn layer_names(&self, set: LayerSet) -> Said {
+        Said::join(set.iter().map(|l| self.layer_said(l)), ", ")
+    }
+
+    /// A net as people read it.
+    pub(crate) fn net_said(&self, n: NetId) -> Said {
+        net_words(self.net_name(n))
     }
 
     /// A few words for the status bar.
     pub fn brief(&self, t: Target) -> String {
+        self.in_short(t).into()
+    }
+
+    /// The same, for the window.
+    pub(crate) fn in_short(&self, t: Target) -> Said {
         let f = self.facts(t, Unit::Millimetre);
-        let net = self.net_shown(self.net_of(t));
-        match t {
-            Target::Item(_) if !net.is_empty() && net != f.title => {
-                format!("{}  {}  {net}", f.kind, f.title)
-            }
-            _ => format!("{}  {}", f.kind, f.title),
-        }
-        .trim()
-        .to_owned()
+        let net = self.net_said(self.net_of(t));
+        let has_net = matches!(t, Target::Item(_)) && net != f.title;
+        Said::join([f.kind, f.title].into_iter().chain(has_net.then_some(net)), "  ")
     }
 
     pub fn facts(&self, t: Target, unit: Unit) -> Facts {
@@ -144,7 +153,7 @@ impl Document {
                 let item = *self.item(i);
                 let mut facts = self.item_facts(i, item.source, unit);
                 if item.net != NetId::NONE {
-                    facts.links_title = "Net".to_owned();
+                    facts.links_title = say!("Net");
                     facts.links.insert(0, self.net_link(item.net));
                 }
                 facts
@@ -153,32 +162,32 @@ impl Document {
     }
 
     /// A text as it is drawn, on one line.
-    fn words(&self, t: &Text) -> String {
+    fn words(&self, t: &Text) -> Said {
         let text = ecad_scene::shown(&t.text, &self.board, None, &t.layer.name());
-        text.split_whitespace().collect::<Vec<_>>().join(" ")
+        Said::name(text.split_whitespace().collect::<Vec<_>>().join(" "))
     }
 
     pub(crate) fn net_link(&self, n: NetId) -> Link {
         let target = Goal::Here(Target::Net(n));
-        Link { label: self.net_shown(n), note: "Show all of it".to_owned(), target }
+        Link { label: self.net_said(n), note: say!("Show all of it"), target }
     }
 
     fn part_facts(&self, f: u32, unit: Unit) -> Facts {
         let fp = &self.board.footprints[f as usize];
-        let side = if fp.side == Layer::B_CU { "back" } else { "front" };
+        let kind = if fp.side == Layer::B_CU { say!("Part on the back") } else { say!("Part on the front") };
         let at = fp.transform.translate;
         let mut rows = vec![
-            ("Value", fp.value().to_owned()),
-            ("Footprint", fp.lib_id.clone()),
-            ("X", unit.length(at.x as f64)),
-            ("Y", unit.length(at.y as f64)),
-            ("Rotation", degrees(fp.transform.rotate.0)),
-            ("Place", keep::words(keep::field_of(fp), unit).into()),
-            (printed::ROW, printed::words(fp).into()),
-            ("Fitted", if fp.has_attribute("dnp") { "no" } else { "yes" }.to_owned()),
+            (say!("Value"), Said::name(fp.value().to_owned())),
+            (say!("Footprint"), Said::name(fp.lib_id.clone())),
+            (Said::same("X"), Said::measure(unit.length(at.x as f64))),
+            (Said::same("Y"), Said::measure(unit.length(at.y as f64))),
+            (say!("Rotation"), Said::measure(degrees(fp.transform.rotate.0))),
+            (say!("Place"), keep::words(keep::field_of(fp), unit)),
+            (Said::known(printed::ROW), printed::words(fp)),
+            (say!("Fitted"), if fp.has_attribute("dnp") { say!("no") } else { say!("yes") }),
         ];
         if fp.locked {
-            rows.push(("Locked", "yes".to_owned()));
+            rows.push((say!("Locked"), say!("yes")));
         }
         rows.retain(|r| !r.1.is_empty());
         let links = fp
@@ -188,26 +197,26 @@ impl Document {
             .filter(|(_, p)| !p.number.is_empty())
             .filter_map(|(i, p)| {
                 Some(Link {
-                    label: p.number.clone(),
+                    label: Said::name(p.number.clone()),
                     note: seen_from(fp.reference(), self.net_name(p.net), self.pads_on(p.net)),
                     target: Goal::Here(Target::Item(self.pad_item(f, i as u32)?)),
                 })
             })
             .collect();
         Facts {
-            kind: format!("Part on the {side}"),
-            title: fp.reference().to_owned(),
+            kind,
+            title: Said::name(fp.reference().to_owned()),
             rows,
-            links_title: "Pads".to_owned(),
+            links_title: say!("Pads"),
             links,
             ..Facts::default()
         }
     }
 
     /// What can only be on or off about a thing, and whether it is.
-    fn ticks_of(&self, t: Target, unit: Unit) -> Vec<(String, String)> {
+    fn ticks_of(&self, t: Target, unit: Unit) -> Vec<(Said, Said)> {
         let all = self.settings(t).into_iter().filter(|(_, s)| s.is_tick());
-        all.map(|(name, s)| (name, self.setting(t, &s, unit))).collect()
+        all.map(|(name, s)| (Said::known(name), Said::known(self.setting(t, &s, unit)))).collect()
     }
 
     /// The pads on a net, with their parts.
@@ -229,8 +238,8 @@ impl Document {
                 Source::Pad { footprint, pad } => {
                     let fp = &self.board.footprints[footprint as usize];
                     links.push(Link {
-                        label: format!("{}  {}", fp.reference(), fp.pads[pad as usize].number),
-                        note: fp.value().to_owned(),
+                        label: Said::name(format!("{}  {}", fp.reference(), fp.pads[pad as usize].number)),
+                        note: Said::name(fp.value().to_owned()),
                         target: Goal::Here(Target::Item(i)),
                     });
                 }
@@ -240,20 +249,20 @@ impl Document {
                 _ => {}
             }
         }
-        let mut rows = vec![("Pads", links.len().to_string())];
+        let mut rows = vec![(say!("Pads"), Said::measure(links.len().to_string()))];
         let open = self.loose.as_ref().map_or(0, |l| l.count_of(n));
-        rows.extend((open > 0).then(|| ("Still to connect", open.to_string())));
+        rows.extend((open > 0).then(|| (say!("Still to connect"), Said::measure(open.to_string()))));
         if tracks > 0 {
-            rows.push(("Track length", unit.length(self.net_length(n).round())));
-            rows.push(("Tracks", tracks.to_string()));
+            rows.push((say!("Track length"), Said::measure(unit.length(self.net_length(n).round()))));
+            rows.push((say!("Tracks"), Said::measure(tracks.to_string())));
         }
-        rows.extend((vias > 0).then(|| ("Vias", vias.to_string())));
-        rows.extend((zones > 0).then(|| ("Copper areas", zones.to_string())));
+        rows.extend((vias > 0).then(|| (say!("Vias"), Said::measure(vias.to_string()))));
+        rows.extend((zones > 0).then(|| (say!("Copper areas"), Said::measure(zones.to_string()))));
         Facts {
-            kind: "Net".to_owned(),
-            title: self.net_shown(n),
+            kind: say!("Net"),
+            title: self.net_said(n),
             rows,
-            links_title: "Pads".to_owned(),
+            links_title: say!("Pads"),
             links,
             ..Facts::default()
         }
@@ -266,24 +275,24 @@ impl Document {
             (
                 fp,
                 vec![Link {
-                    label: fp.reference().to_owned(),
-                    note: fp.value().to_owned(),
+                    label: Said::name(fp.reference().to_owned()),
+                    note: Said::name(fp.value().to_owned()),
                     target: Goal::Here(Target::Part(f)),
                 }],
             )
         };
         let text_rows = |t: &Text| {
-            vec![("Layer", self.layer_name(t.layer)), ("Size", unit.size_of(t.size.x, t.size.y))]
+            vec![(say!("Layer"), self.layer_said(t.layer)), (say!("Size"), Said::measure(unit.size_of(t.size.x, t.size.y)))]
         };
         match source {
             Source::Track(i) => {
                 let t = &board.tracks[i as usize];
                 Facts {
-                    kind: if t.mid.is_some() { "Track arc" } else { "Track" }.to_owned(),
-                    title: self.layer_name(t.layer),
+                    kind: if t.mid.is_some() { say!("Track arc") } else { say!("Track") },
+                    title: self.layer_said(t.layer),
                     rows: vec![
-                        ("Width", unit.length(t.width as f64)),
-                        ("Length", unit.length(track_length(t).round())),
+                        (say!("Width"), Said::measure(unit.length(t.width as f64))),
+                        (say!("Length"), Said::measure(unit.length(track_length(t).round()))),
                     ],
                     ..Facts::default()
                 }
@@ -291,20 +300,20 @@ impl Document {
             Source::Via(i) => {
                 let v = &board.vias[i as usize];
                 let kind = match v.kind {
-                    ViaKind::Through => "Via",
-                    ViaKind::Blind => "Blind via",
-                    ViaKind::Buried => "Buried via",
-                    ViaKind::Micro => "Micro via",
+                    ViaKind::Through => say!("Via"),
+                    ViaKind::Blind => say!("Blind via"),
+                    ViaKind::Buried => say!("Buried via"),
+                    ViaKind::Micro => say!("Micro via"),
                 };
-                let span = format!("{} to {}", self.layer_name(v.top), self.layer_name(v.bottom));
+                let span = say!("{} to {}", self.layer_said(v.top), self.layer_said(v.bottom));
                 Facts {
-                    kind: kind.to_owned(),
+                    kind,
                     title: span,
                     rows: vec![
-                        ("Diameter", unit.length(v.size_on(v.top) as f64)),
-                        ("Hole", unit.length(v.drill as f64)),
-                        ("X", unit.length(v.position.x as f64)),
-                        ("Y", unit.length(v.position.y as f64)),
+                        (say!("Diameter"), Said::measure(unit.length(v.size_on(v.top) as f64))),
+                        (say!("Hole"), Said::measure(unit.length(v.drill as f64))),
+                        (Said::same("X"), Said::measure(unit.length(v.position.x as f64))),
+                        (Said::same("Y"), Said::measure(unit.length(v.position.y as f64))),
                     ],
                     fields: self.ticks_of(Target::Item(item), unit),
                     ..Facts::default()
@@ -316,46 +325,45 @@ impl Document {
                 let side = if fp.side == Layer::B_CU { Layer::B_CU } else { Layer::F_CU };
                 let copper = p.stack.on(side);
                 let shape = match copper.shape {
-                    PadShape::Circle => "circle",
-                    PadShape::Oval => "oval",
-                    PadShape::Rect => "rectangle",
-                    PadShape::RoundRect { .. } => "rounded rectangle",
-                    PadShape::ChamferedRect { .. } => "rectangle with cut corners",
-                    PadShape::Trapezoid { .. } => "trapezoid",
-                    PadShape::Custom { .. } => "custom",
+                    PadShape::Circle => say!("circle"),
+                    PadShape::Oval => say!("oval"),
+                    PadShape::Rect => say!("rectangle"),
+                    PadShape::RoundRect { .. } => say!("rounded rectangle"),
+                    PadShape::ChamferedRect { .. } => say!("rectangle with cut corners"),
+                    PadShape::Trapezoid { .. } => say!("trapezoid"),
+                    PadShape::Custom { .. } => say!("custom"),
                 };
-                let size = unit.size_of(copper.size.x, copper.size.y);
-                let mut rows = vec![("Size", size), ("Shape", shape.to_owned())];
+                let size = Said::measure(unit.size_of(copper.size.x, copper.size.y));
+                let mut rows = vec![(say!("Size"), size), (say!("Shape"), shape)];
                 if let Some(d) = p.drill {
                     let size = if d.slot {
                         unit.size_of(d.size.x, d.size.y)
                     } else {
                         unit.length(d.size.x as f64)
                     };
-                    rows.push(("Hole", size));
+                    rows.push((say!("Hole"), Said::measure(size)));
                 }
                 Facts {
                     kind: match p.kind {
-                        PadKind::Mechanical => "Hole",
-                        _ => "Pad",
-                    }
-                    .to_owned(),
-                    title: format!("{} {}", fp.reference(), p.number).trim().to_owned(),
+                        PadKind::Mechanical => say!("Hole"),
+                        _ => say!("Pad"),
+                    },
+                    title: Said::name(format!("{} {}", fp.reference(), p.number).trim().to_owned()),
                     rows,
                     fields: self.ticks_of(Target::Item(item), unit),
-                    links_title: "Part".to_owned(),
+                    links_title: say!("Part"),
                     links,
                     ..Facts::default()
                 }
             }
             Source::Zone(i) if board.zones[i as usize].keepout.is_some() => {
                 let z = &board.zones[i as usize];
-                let (kind, title) = ecad_flex::heading(&z.name).unwrap_or_else(|| {
-                    const OTHER: &str = "Keep-out area";
-                    (OTHER, if z.name.is_empty() { OTHER.to_owned() } else { z.name.clone() })
+                let (kind, title) = ecad_flex::heading(&z.name).map(|(kind, title)| (Said::known(kind), Said::name(title))).unwrap_or_else(|| {
+                    let kind = say!("Keep-out area");
+                    (kind.clone(), if z.name.is_empty() { kind } else { Said::name(z.name.clone()) })
                 });
                 Facts {
-                    kind: kind.to_owned(),
+                    kind,
                     title,
                     fields: self.ticks_of(Target::Item(item), unit),
                     ..Facts::default()
@@ -364,23 +372,23 @@ impl Document {
             Source::Zone(i) => {
                 let z = &board.zones[i as usize];
                 let ticks = self.ticks_of(Target::Item(item), unit);
-                let layers = ("Layers", self.layer_names(z.layers));
+                let layers = (say!("Layers"), self.layer_names(z.layers));
                 let net = match z.net {
-                    NetId::NONE => crate::settings::NO_NET.to_owned(),
-                    net => self.net_shown(net),
+                    NetId::NONE => Said::known(crate::settings::NO_NET),
+                    net => self.net_said(net),
                 };
                 Facts {
-                    kind: "Copper area".to_owned(),
+                    kind: say!("Copper area"),
                     title: if z.name.is_empty() {
-                        net.rsplit('/').next().unwrap_or(&net).to_owned()
+                        last_name(&net)
                     } else {
-                        z.name.clone()
+                        Said::name(z.name.clone())
                     },
                     rows: [
-                        ("Net", net),
-                                                ("Priority", z.priority.to_string()),
-                        ("Clearance", unit.length(z.clearance as f64)),
-                        ("Thinnest part", unit.length(z.min_thickness as f64)),
+                        (say!("Net"), net),
+                        (say!("Priority"), Said::measure(z.priority.to_string())),
+                        (say!("Clearance"), Said::measure(unit.length(z.clearance as f64))),
+                        (say!("Thinnest part"), Said::measure(unit.length(z.min_thickness as f64))),
                     ]
                     .into_iter()
                     .chain(ticks.is_empty().then_some(layers))
@@ -392,16 +400,16 @@ impl Document {
             Source::Shape(i) => {
                 let s = &board.shapes[i as usize];
                 Facts {
-                    kind: "Drawing".to_owned(),
+                    kind: say!("Drawing"),
                     title: self.layer_names(s.layers),
-                    rows: vec![("Line width", unit.length(s.width as f64))],
+                    rows: vec![(say!("Line width"), unit.length(s.width as f64).into())],
                     ..Facts::default()
                 }
             }
             Source::Text(i) => {
                 let t = &board.texts[i as usize];
                 Facts {
-                    kind: "Text".to_owned(),
+                    kind: say!("Text"),
                     title: self.words(t),
                     rows: text_rows(t),
                     ..Facts::default()
@@ -410,7 +418,7 @@ impl Document {
             Source::TextBox(i) => {
                 let t = &board.text_boxes[i as usize].text;
                 Facts {
-                    kind: "Text box".to_owned(),
+                    kind: say!("Text box"),
                     title: self.words(t),
                     rows: text_rows(t),
                     ..Facts::default()
@@ -420,9 +428,9 @@ impl Document {
                 let t = &board.tables[i as usize];
                 let rows = t.cells.len() / t.columns.max(1);
                 Facts {
-                    kind: "Table".to_owned(),
-                    title: format!("{} × {rows}", t.columns),
-                    rows: vec![("Layer", self.layer_name(t.layer))],
+                    kind: say!("Table"),
+                    title: Said::measure(format!("{} × {rows}", t.columns)),
+                    rows: vec![(say!("Layer"), self.layer_said(t.layer))],
                     ..Facts::default()
                 }
             }
@@ -430,30 +438,30 @@ impl Document {
             Source::Target(i) => {
                 let t = &board.targets[i as usize];
                 Facts {
-                    kind: "Alignment target".to_owned(),
-                    title: self.layer_name(t.layer),
-                    rows: vec![("Size", unit.length(t.size as f64))],
+                    kind: say!("Alignment target"),
+                    title: self.layer_said(t.layer),
+                    rows: vec![(say!("Size"), unit.length(t.size as f64).into())],
                     ..Facts::default()
                 }
             }
             Source::Barcode(i) => {
                 let b = &board.barcodes[i as usize];
                 let kind = match b.kind {
-                    BarcodeKind::Code39 => "Code 39",
-                    BarcodeKind::Code128 => "Code 128",
-                    BarcodeKind::Qr(_) => "QR",
-                    BarcodeKind::MicroQr(_) => "Micro QR",
-                    BarcodeKind::DataMatrix => "Data Matrix",
+                    BarcodeKind::Code39 => say!("Code 39"),
+                    BarcodeKind::Code128 => say!("Code 128"),
+                    BarcodeKind::Qr(_) => Said::same("QR"),
+                    BarcodeKind::MicroQr(_) => say!("Micro QR"),
+                    BarcodeKind::DataMatrix => say!("Data Matrix"),
                 };
                 let size =
                     format!("{} × {}", unit.length(b.size.x as f64), unit.length(b.size.y as f64));
                 Facts {
-                    kind: "Barcode".to_owned(),
+                    kind: say!("Barcode"),
                     title: self.words(&b.text),
                     rows: vec![
-                        ("Kind", kind.to_owned()),
-                        ("Size", size),
-                        ("Layer", self.layer_name(b.layer)),
+                        (say!("Kind"), kind),
+                        (say!("Size"), Said::measure(size)),
+                        (say!("Layer"), self.layer_said(b.layer)),
                     ],
                     ..Facts::default()
                 }
@@ -461,22 +469,22 @@ impl Document {
             Source::Dimension(i) => {
                 let d = &board.dimensions[i as usize];
                 let is_note = matches!(d.kind, DimensionKind::Leader { .. });
-                let mut rows = vec![("Layer", self.layer_name(d.text.layer))];
+                let mut rows = vec![(say!("Layer"), self.layer_said(d.text.layer))];
                 if d.kind != DimensionKind::Center {
-                    rows.push(("Letters", unit.size_of(d.text.size.x, d.text.size.y)));
+                    rows.push((say!("Letters"), Said::measure(unit.size_of(d.text.size.x, d.text.size.y))));
                 }
                 if !is_note && d.kind != DimensionKind::Center {
-                    let now = |s: Setting| self.setting(Target::Item(item), &s, unit);
-                    rows.push(("Units", now(Setting::Units)));
-                    rows.push(("Digits", now(Setting::Digits)));
-                    rows.push(("Before it", now(Setting::Before)));
-                    rows.push(("After it", now(Setting::After)));
+                    let now = |s: Setting| Said::known(self.setting(Target::Item(item), &s, unit));
+                    rows.push((say!("Units"), now(Setting::Units)));
+                    rows.push((say!("Digits"), now(Setting::Digits)));
+                    rows.push((say!("Before it"), now(Setting::Before)));
+                    rows.push((say!("After it"), now(Setting::After)));
                 }
                 Facts {
-                    kind: if is_note { "Note" } else { "Size" }.to_owned(),
+                    kind: if is_note { say!("Note") } else { say!("Size") },
                     title: match d.kind {
-                        DimensionKind::Center => "Middle".to_owned(),
-                        _ => DimensionDrawing::new(d, str::to_owned).text.text,
+                        DimensionKind::Center => say!("Middle"),
+                        _ => Said::name(DimensionDrawing::new(d, str::to_owned).text.text),
                     },
                     rows,
                     ..Facts::default()
@@ -491,9 +499,9 @@ impl Document {
             | Source::FootprintBarcode { footprint, .. } => {
                 let (fp, links) = part(footprint);
                 Facts {
-                    kind: "Part of".to_owned(),
-                    title: fp.reference().to_owned(),
-                    links_title: "Part".to_owned(),
+                    kind: say!("Part of"),
+                    title: Said::name(fp.reference().to_owned()),
+                    links_title: say!("Part"),
                     links,
                     ..Facts::default()
                 }
@@ -506,39 +514,58 @@ impl Document {
 /// as `Net-(D1-A)`, which reads as "D1 pin A" here, and pins without a wire a long one of their own. The
 /// "/" that stands before a name of the first sheet is on no label, so it is left out.
 pub(crate) fn connected(net: &str) -> Cow<'_, str> {
+    match net_words(net) {
+        said if said == net => net.into(),
+        said => String::from(said).into(),
+    }
+}
+
+/// The same, for the window.
+pub(crate) fn net_words(net: &str) -> Said {
     if net.starts_with("unconnected-(") {
-        return "not connected".into();
+        return say!("not connected");
     }
     let own = net.rsplit_once("Net-(").and_then(|(_, n)| n.strip_suffix(')'));
     let Some((part, pin)) = own.and_then(|n| n.split_once('-')) else {
         let own = net.strip_prefix('/').unwrap_or(net);
-        return if own.contains('{') { ecad_schematic::unescape(own).into() } else { own.into() };
+        return Said::name(ecad_schematic::unescape(own));
     };
     let pin = ecad_schematic::unescape(pin);
     let (name, pad) = match pin.rsplit_once("-Pad") {
-        Some((name, pad)) => (name, format!(" ({pad})")),
-        None => (pin.as_str(), String::new()),
+        Some((name, pad)) => (name, Some(pad)),
+        None => (pin.as_str(), None),
     };
     let bare = name.strip_prefix("Pin_").or(name.strip_prefix("Pad"));
     let name = bare.filter(|n| !n.is_empty()).unwrap_or(name);
-    format!("{part} pin {name}{pad}").into()
+    match pad {
+        Some(pad) => say!("{part} pin {name} ({pad})"),
+        None => say!("{part} pin {name}"),
+    }
 }
 
 /// What a pin of the part `own` is joined to. A net that has its name from this very part says nothing
 /// there, so the other end is named instead. `all` are the pins on the net, with their parts.
-pub(crate) fn seen_from(own: &str, net: &str, all: impl Iterator<Item = (String, String)>) -> String {
+pub(crate) fn seen_from(own: &str, net: &str, all: impl Iterator<Item = (String, String)>) -> Said {
     let is_own = net.rsplit_once("Net-(").is_some_and(|(_, n)| {
         n.strip_prefix(own).is_some_and(|rest| rest.starts_with('-'))
     });
     if !is_own {
-        return connected(net).into_owned();
+        return net_words(net);
     }
     let mut others: Vec<_> = all.filter(|p| p.0 != own && !p.0.starts_with('#')).collect();
     others.sort_by(|a, b| ecad_schematic::natural_order(&a.0, &b.0));
     match &others[..] {
-        [] => connected(net).into_owned(),
-        [(part, pin)] => format!("{part} pin {pin}"),
-        [(part, pin), more @ ..] => format!("{part} pin {pin} and {} more", more.len()),
+        [] => net_words(net),
+        [(part, pin)] => say!("{part} pin {pin}"),
+        [(part, pin), more @ ..] => say!("{part} pin {pin} and {} more", more.len()),
+    }
+}
+
+/// A net on a sheet below, without the names of the sheets.
+fn last_name(net: &Said) -> Said {
+    match net.english().rsplit_once('/') {
+        Some((_, own)) => Said::name(own.to_owned()),
+        None => net.clone(),
     }
 }
 

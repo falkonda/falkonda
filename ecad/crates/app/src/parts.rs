@@ -1,6 +1,7 @@
 //! Putting parts on a page: the window to choose a symbol or a footprint, and the part that
 //! hangs on the pointer.
 
+use ecad_say::{Said, code, say, word};
 use crate::app::{App, Command, Wake};
 use crate::blocks::{Deed, to_use};
 use crate::document::{Document, Target};
@@ -146,10 +147,10 @@ impl Attempt for NewSymbol {
             }
         }
         if let Some(value) = &self.value {
-            e.set_field(node, "Value", value)?;
+            e.set_field(node, code("Value"), value)?;
         }
         if let Some(footprint) = &self.footprint {
-            e.set_field(node, "Footprint", footprint)?;
+            e.set_field(node, code("Footprint"), footprint)?;
         }
         for (name, value) in &self.fields {
             e.set_field(node, name, value)?;
@@ -249,7 +250,7 @@ impl Held {
             let node = e.add_symbol(doc, id, pt(0, 0), self.unit)?;
             // Units only go together if they have the same value.
             if let Some(value) = &self.value {
-                e.set_field(node, "Value", value)?;
+                e.set_field(node, code("Value"), value)?;
             }
             Ok(vec![node])
         };
@@ -262,7 +263,7 @@ impl Held {
     }
 
     /// What it is, in a word for the status line.
-    fn title(&self) -> String {
+    fn title(&self) -> Said {
         let name = &self.sample.info.name;
         let what = match &self.value {
             Some(value) => format!("{name} {value}"),
@@ -270,10 +271,10 @@ impl Held {
         };
         match (self.sample.info.units, self.names.first()) {
             (2.., Some((_, reference))) => {
-                format!("{what}, unit {} of {reference}", self.unit)
+                say!("{what}, unit {} of {reference}", self.unit)
             }
-            (_, Some((_, reference))) if !self.is_power() => format!("{reference}  {what}"),
-            _ => what,
+            (_, Some((_, reference))) if !self.is_power() => say!("{reference}  {what}"),
+            _ => what.into(),
         }
     }
 }
@@ -325,7 +326,7 @@ impl Slot {
 }
 
 /// What a person reads where an answer is missing because of a mistake in this program.
-pub(crate) const FAULT: &str = "this program has a fault there";
+pub(crate) const FAULT: &str = word!("this program has a fault there");
 
 /// What has come from work in the background: `None` while it goes on, `Some(None)` if it ended
 /// without an answer.
@@ -546,23 +547,23 @@ fn fields_of(passive: &Passive) -> Vec<(String, String)> {
     let mut all: Vec<_> =
         passive.fields.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
     if let Some(order) = &passive.order {
-        all.push(("Manufacturer".to_owned(), order.maker.to_owned()));
+        all.push((code("Manufacturer").to_owned(), order.maker.to_owned()));
         all.push(("MPN".to_owned(), order.number.clone()));
-        all.push(("Datasheet".to_owned(), order.datasheet.to_owned()));
+        all.push((code("Datasheet").to_owned(), order.datasheet.to_owned()));
     }
     all
 }
 
 /// Says which pins have no pad.
-fn lost_pins(pins: &[String]) -> String {
+fn lost_pins(pins: &[String]) -> Said {
     let shown = pins[..pins.len().min(4)].join(", ");
     match pins.len() {
-        1 => format!("Pin {shown} has no pad in this footprint. Choose another footprint."),
+        1 => say!("Pin {shown} has no pad in this footprint. Choose another footprint."),
         n @ 2..=4 => {
-            format!("{n} pins have no pad in this footprint: {shown}. Choose another one.")
+            say!("{n} pins have no pad in this footprint: {shown}. Choose another one.")
         }
         n => {
-            format!("{n} pins have no pad in this footprint: {shown} and more. Choose another one.")
+            say!("{n} pins have no pad in this footprint: {shown} and more. Choose another one.")
         }
     }
 }
@@ -671,7 +672,7 @@ impl App {
         let Some(pages) = &doc.pages else {
             let parts = doc.chosen_parts();
             if parts.is_empty() {
-                return self.tell("Select a part first".to_owned(), false);
+                return self.tell(say!("Select a part first"), false);
             }
             let kind = Kind::Footprint(exchange::fit(&doc.board, &parts));
             let counts = exchange::used(&doc.board);
@@ -693,7 +694,7 @@ impl App {
         let parts: Vec<(u32, NodeId)> =
             doc.selection.iter().filter_map(owner).filter_map(symbol).collect();
         if parts.is_empty() {
-            return self.tell("Select a part first".to_owned(), false);
+            return self.tell(say!("Select a part first"), false);
         }
         let nodes: Vec<NodeId> = parts.iter().map(|p| p.1).collect();
         let fit = Fit::new(&pages.design, pages.design.sheets[pages.sheet].page, &nodes);
@@ -770,7 +771,7 @@ impl App {
             let id = &shelf.known(&c.used, h.at).id;
             h.value.as_ref().map_or(id.clone(), |v| format!("{id} {v}"))
         };
-        let blocks = c.blocks.iter().map(|b| b.words().0);
+        let blocks = c.blocks.iter().map(|b| b.words().0.into());
         blocks.chain(c.found.iter().map(name)).collect()
     }
 
@@ -789,7 +790,7 @@ impl App {
         let footprint = footprint.filter(|f| !f.is_empty());
         let taken = chooser.take(&shelf, self.doc.as_ref(), hit);
         match taken {
-            Err(e) => self.tell(format!("This part cannot be used: {e}"), true),
+            Err(e) => self.tell(say!("This part cannot be used: {e}"), true),
             Ok(sample) => {
                 let tool =
                     if matches!(chooser.kind, Kind::Power) { Tool::Power } else { Tool::Part };
@@ -825,12 +826,12 @@ impl App {
     /// Puts down the part that hangs on the pointer, and holds the next one.
     pub(crate) fn put_part(&mut self, at: Spot) {
         if self.guide.marks_place_beside(at.at) {
-            return self.tell("Put it beside the pin, then a wire joins them".to_owned(), false);
+            return self.tell(say!("Put it beside the pin, then a wire joins them"), false);
         }
         let Some(held) = self.drawing.as_ref().and_then(|d| d.part.as_ref()) else { return };
-        let (what, label) = (held.at(at.at), format!("Place {}", held.sample.info.name));
+        let (what, label) = (held.at(at.at), say!("Place {}", held.sample.info.name));
         let mut new = None;
-        self.commit(&label, &*what, |nodes| {
+        self.commit(label.english(), &*what, |nodes| {
             new = nodes.first().copied();
             Some(Vec::new())
         });
@@ -850,11 +851,11 @@ impl App {
         self.changed.all();
     }
 
-    pub(crate) fn part_note(&self) -> Option<String> {
+    pub(crate) fn part_note(&self) -> Option<Said> {
         let held = self.drawing.as_ref()?.part.as_ref()?;
         let [turn, flip] = [Command::Turn, Command::Swap].map(|c| self.keys_for(c));
         let title = held.title();
-        Some(format!("{title}   Click to place it   {turn} turns, {flip} mirrors, Esc ends"))
+        Some(say!("{title}   Click to place it   {turn} turns, {flip} mirrors, Esc ends"))
     }
 
     pub(crate) fn show_chooser(&mut self, window: Area) {
@@ -967,10 +968,10 @@ impl App {
         let mut field = rest.cut_top(52.0);
         let (icon, hint) = match c.kind {
             Kind::Part => {
-                (Icon::Part, "Find a part or a block, such as LM358, 10k 0603 or 12V to 3.3V 1A")
+                (Icon::Part, say!("Find a part or a block, such as LM358, 10k 0603 or 12V to 3.3V 1A"))
             }
-            Kind::Power => (Icon::Power, "Find a power symbol, such as GND or +3V3"),
-            Kind::Footprint(_) => (Icon::Part, "Find a footprint, such as 0603 or SOIC-8"),
+            Kind::Power => (Icon::Power, say!("Find a power symbol, such as GND or +3V3")),
+            Kind::Footprint(_) => (Icon::Part, say!("Find a footprint, such as 0603 or SOIC-8")),
         };
         self.ui.icon(field.cut_left(48.0), icon, 18.0, theme::QUIET);
         field.cut_right(16.0);
@@ -992,26 +993,26 @@ impl App {
             let is_tight = foot.w < 440.0;
             let third = (foot.w - 16.0) / 3.0;
             let fit = |w: f32| if is_tight { third } else { w };
-            let word = |long: &'static str, short: &'static str| if is_tight { short } else { long };
+            let word = |long: Said, short: Said| if is_tight { short } else { long };
             let more = foot.cut_right(fit(150.0));
-            if self.ui.side_button("make part", more, word("Make by hand", "By hand")) {
+            if self.ui.side_button("make part", more, word(say!("Make by hand"), say!("By hand"))) {
                 make = true;
             }
             foot.cut_right(8.0);
             let more = foot.cut_right(fit(110.0));
-            if self.ui.side_button("add parts", more, word("Add from file", "From file")) {
+            if self.ui.side_button("add parts", more, word(say!("Add from file"), say!("From file"))) {
                 self.choose_part_files();
             }
             foot.cut_right(8.0);
             let quiet = text(theme::SMALL, theme::QUIET);
             if let Some(coming) = self.adding.awaited() {
-                let words = format!("Waiting for the datasheet of {coming}");
+                let words = say!("Waiting for the datasheet of {coming}");
                 self.ui.text(foot, Side::Left, &words, quiet);
             } else if is_order && !c.found.is_empty() {
                 let more = foot.cut_left(fit(150.0));
-                find |= self.ui.side_button("get sheet", more, word("Find its datasheet", "Datasheet"));
+                find |= self.ui.side_button("get sheet", more, word(say!("Find its datasheet"), say!("Datasheet")));
             } else {
-                let words = "Not here? Drop its file on the window";
+                let words = say!("Not here? Drop its file on the window");
                 self.ui.text(foot, Side::Left, words, quiet);
             }
         }
@@ -1019,37 +1020,37 @@ impl App {
         if c.found.is_empty() && c.blocks.is_empty() {
             let place = Area { h: ROW, ..list };
             let what = match self.is_reading_libraries() {
-                _ if is_address => "This is an address",
-                true => "Reading the libraries",
-                false if shelf.all.is_empty() => "No libraries on this computer",
-                false => "Nothing found",
+                _ if is_address => say!("This is an address"),
+                true => say!("Reading the libraries"),
+                false if shelf.all.is_empty() => say!("No libraries on this computer"),
+                false => say!("Nothing found"),
             };
             self.ui.text(place, Side::Center, what, text(theme::BODY, theme::QUIET));
             if is_address {
-                let words = "If a pack of parts is there, all its parts can be found here. Only those that you take are loaded.";
+                let words = say!("If a pack of parts is there, all its parts can be found here. Only those that you take are loaded.");
                 let w = 340.0f32.min(list.w - 24.0);
                 let mut more = Area::new(list.x + (list.w - w) / 2.0, place.bottom(), w, 100.0);
                 let style = text(theme::BODY, theme::QUIET);
                 let used = self.ui.paragraph(more, words, 18.0, style);
                 more.cut_top(used + 12.0);
                 let button = Area { w: 130.0, h: 28.0, ..more };
-                fetch |= self.ui.main_button("Add the pack", button);
+                fetch |= self.ui.main_button(say!("Add the pack"), button);
             }
             if is_nowhere && !is_address && !is_order && matches!(c.kind, Kind::Part) {
-                let words = "Drop a file with it on the window: a part, its datasheet or a pack of parts. Or paste the address of a pack above.";
+                let words = say!("Drop a file with it on the window: a part, its datasheet or a pack of parts. Or paste the address of a pack above.");
                 let w = 340.0f32.min(list.w - 24.0);
                 let more = Area::new(list.x + (list.w - w) / 2.0, place.bottom(), w, 80.0);
                 self.ui.paragraph(more, words, 18.0, text(theme::BODY, theme::QUIET));
             }
             if is_order && is_nowhere {
-                let words = "Its datasheet is enough. Save the PDF, and the part is made from it: symbol, footprint and 3D body.";
+                let words = say!("Its datasheet is enough. Save the PDF, and the part is made from it: symbol, footprint and 3D body.");
                 let w = 340.0f32.min(list.w - 24.0);
                 let mut more = Area::new(list.x + (list.w - w) / 2.0, place.bottom(), w, 100.0);
                 let style = text(theme::BODY, theme::QUIET);
                 let used = self.ui.paragraph(more, words, 18.0, style);
                 more.cut_top(used + 12.0);
                 let button = Area { w: 170.0, h: 28.0, ..more };
-                find |= self.ui.main_button("Find its datasheet", button);
+                find |= self.ui.main_button(say!("Find its datasheet"), button);
             }
         }
         let mut chosen = c.chosen;
@@ -1074,7 +1075,7 @@ impl App {
                 let mut inner = row.inset(12.0, 4.0);
                 let mut first = inner.cut_top(18.0);
                 let faint = text(theme::SMALL, theme::FAINT);
-                ui.text(first.cut_right(40.0), Side::Right, "Block", faint);
+                ui.text(first.cut_right(40.0), Side::Right, say!("Block"), faint);
                 ui.text(first, Side::Left, &title, text(theme::BODY, theme::TEXT).medium());
                 let quiet = text(theme::SMALL, theme::QUIET);
                 ui.text(inner.cut_top(16.0), Side::Left, &note, quiet);
@@ -1102,8 +1103,8 @@ impl App {
                 let mut inner = row.inset(12.0, if bare { 12.0 } else { 4.0 });
                 let mut first = inner.cut_top(18.0);
                 let note = match known.used {
-                    0 => known.id.split_once(':').map_or(String::new(), |(l, _)| l.to_owned()),
-                    n => format!("{n} in this design"),
+                    0 => Said::from(known.id.split_once(':').map_or(String::new(), |(l, _)| l.to_owned())),
+                    n => say!("{n} in this design"),
                 };
                 let used = ui.width(&note, text(theme::SMALL, theme::FAINT));
                 let place = first.cut_right(used.min(first.w * 0.5) + 1.0);
@@ -1145,13 +1146,13 @@ impl App {
         }
         if let Some(hit) = came.filter(|_| !close) {
             match &c.pictured {
-                Some((_, Err(e))) => self.tell(format!("This part cannot be loaded: {e}"), true),
+                Some((_, Err(e))) => self.tell(say!("This part cannot be loaded: {e}"), true),
                 _ => go = go.or(Some(hit)),
             }
         }
         if fetch {
             self.adding.fetch(c.query.text());
-            self.tell("Looking for the pack".to_owned(), false);
+            self.tell(say!("Looking for the pack"), false);
         } else if find {
             self.get_sheet(c.query.text().trim());
         } else if make {
@@ -1163,7 +1164,7 @@ impl App {
             if let Kind::Footprint(_) = c.kind {
                 let id = shelf.known(&c.used, hit.at).id.clone();
                 match self.on_schematic() {
-                    true => drop(self.set(&Setting::Field("Footprint".to_owned()), &id)),
+                    true => drop(self.set(&Setting::Field(code("Footprint").to_owned()), &id)),
                     false => self.exchange_footprints(&id),
                 }
             } else {
@@ -1199,7 +1200,7 @@ impl App {
                 self.ui.paragraph(picture.inset(16.0, 16.0), e, 16.0, quiet);
             }
             _ => {
-                let words = if c.waits.is_some() { "Loading, then it is yours" } else { "Loading" };
+                let words = if c.waits.is_some() { say!("Loading, then it is yours") } else { say!("Loading") };
                 let quiet = text(theme::SMALL, theme::QUIET);
                 self.ui.text(picture, Side::Center, words, quiet);
             }
@@ -1219,11 +1220,11 @@ impl App {
         rest.cut_top(used + 8.0);
         let info = &known.info;
         let pins = match (info.pins, info.units) {
-            (n, 1) => n.to_string(),
-            (n, units) => format!("{n} in {units} units, placed one after the other"),
+            (n, 1) => Said::name(n.to_string()),
+            (n, units) => say!("{n} in {units} units, placed one after the other"),
         };
-        let count = if matches!(c.kind, Kind::Footprint(_)) { "Pads" } else { "Pins" };
-        let shown = |s: &str| (!s.is_empty()).then(|| s.to_owned());
+        let count = if matches!(c.kind, Kind::Footprint(_)) { say!("Pads") } else { say!("Pins") };
+        let shown = |s: &str| (!s.is_empty()).then(|| Said::name(s.to_owned()));
         let library = known.id.split_once(':').map(|(l, _)| l.to_owned());
         let passive = hit.passive.as_deref();
         let footprint = passive.and_then(|p| p.footprint.clone());
@@ -1232,15 +1233,15 @@ impl App {
         let lost = fit.filter(|f| !f.pins.is_empty()).map(|f| lost_pins(&f.pins));
         for (label, value) in [
             (count, (!info.is_power).then_some(pins)),
-            ("Library", library),
-            ("Source", shelf.source(known).map(str::to_owned)),
-            ("Footprint", footprint.or_else(|| shown(&info.footprint))),
+            (say!("Library"), library.map(Said::name)),
+            (say!("Source"), shelf.source(known).map(|s| Said::from(s.to_owned()))),
+            (say!("Footprint"), footprint.map(Said::name).or_else(|| shown(&info.footprint))),
             (
-                "Checked",
-                fit.filter(|f| f.pins.is_empty()).map(|_| "Every pin has a pad".to_owned()),
+                say!("Checked"),
+                fit.filter(|f| f.pins.is_empty()).map(|_| say!("Every pin has a pad")),
             ),
-            ("Order as", order.map(|o| format!("{} {}", o.maker, o.number))),
-            ("Datasheet", shown(order.map_or(&*info.datasheet, |o| o.datasheet))),
+            (say!("Order as"), order.map(|o| Said::name(format!("{} {}", o.maker, o.number)))),
+            (say!("Datasheet"), shown(order.map_or(&*info.datasheet, |o| o.datasheet))),
         ] {
             let Some(value) = value else { continue };
             let mut row = rest.cut_top(20.0);
@@ -1262,8 +1263,7 @@ impl App {
             self.ui.paragraph(rest, note, 16.0, text(theme::SMALL, theme::WARNING));
         }
         if shelf.all.is_empty() && !self.is_reading_libraries() {
-            let words = "KiCad's libraries were not found on this computer, so only the \
-                         ones that this design has are listed.";
+            let words = say!("KiCad's libraries were not found on this computer, so only the ones that this design has are listed.");
             rest.cut_top(8.0);
             self.ui.paragraph(rest, words, 16.0, text(theme::SMALL, theme::WARNING));
         }

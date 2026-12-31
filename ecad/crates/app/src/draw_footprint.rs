@@ -1,6 +1,7 @@
 //! The window to draw the footprint of a part, or to change it: pads, holes, lines, texts and the free
 //! room. What it does is done by `ecad-draft`, as in `ecad parts pads`.
 
+use ecad_say::{Said, Say, code, say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -37,15 +38,15 @@ const GRID: Nm = 50_000;
 const STEP: f32 = 6.0;
 
 /// The layers one draws on, by what they are for. Those with a side can be on the back too.
-const LAYERS: [(&str, &str); 8] = [
-    ("Print", "F.SilkS"),
-    ("Body", "F.Fab"),
-    ("Free room", "F.CrtYd"),
-    ("Copper", "F.Cu"),
-    ("Mask open", "F.Mask"),
-    ("Paste", "F.Paste"),
-    ("Board edge", "Edge.Cuts"),
-    ("Notes", "Dwgs.User"),
+const LAYERS: [(Said, &str); 8] = [
+    (say!("Print"), "F.SilkS"),
+    (say!("Body"), "F.Fab"),
+    (say!("Free room"), "F.CrtYd"),
+    (say!("Copper"), "F.Cu"),
+    (say!("Mask open"), "F.Mask"),
+    (say!("Paste"), "F.Paste"),
+    (say!("Board edge"), "Edge.Cuts"),
+    (say!("Notes"), "Dwgs.User"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,24 +65,24 @@ enum Tool {
 
 impl Tool {
     /// What to click next, after so many clicks.
-    fn asks(self, done: usize) -> &'static str {
+    fn asks(self, done: usize) -> Said {
         match (self, done) {
-            (Tool::Choose, _) => "Click a pad or a line to change it. Drag it to move it",
-            (Tool::Pad, _) => "Click where the pad goes. It is like the last one, with the next number",
-            (Tool::Hole, _) => "Click where the hole goes",
-            (Tool::Line, 0) => "Click where the line starts",
-            (Tool::Line, _) => "Click the next corner. Enter ends the line",
-            (Tool::Rectangle, 0) => "Click a corner of the box",
-            (Tool::Rectangle, _) => "Click the corner across",
-            (Tool::Circle, 0) => "Click the middle of the circle",
-            (Tool::Circle, _) => "Click a place on the circle",
-            (Tool::Arc, 0) => "Click where the arc starts",
-            (Tool::Arc, 1) => "Click where it ends",
-            (Tool::Arc, _) => "Click a place that it goes through",
-            (Tool::Shape, 0) => "Click the first corner of the filled shape",
-            (Tool::Shape, _) => "Click the next corner. Enter closes the shape",
-            (Tool::Text, _) => "Click where the text goes",
-            (Tool::Origin, _) => "Click the place that the part is held by",
+            (Tool::Choose, _) => say!("Click a pad or a line to change it. Drag it to move it"),
+            (Tool::Pad, _) => say!("Click where the pad goes. It is like the last one, with the next number"),
+            (Tool::Hole, _) => say!("Click where the hole goes"),
+            (Tool::Line, 0) => say!("Click where the line starts"),
+            (Tool::Line, _) => say!("Click the next corner. Enter ends the line"),
+            (Tool::Rectangle, 0) => say!("Click a corner of the box"),
+            (Tool::Rectangle, _) => say!("Click the corner across"),
+            (Tool::Circle, 0) => say!("Click the middle of the circle"),
+            (Tool::Circle, _) => say!("Click a place on the circle"),
+            (Tool::Arc, 0) => say!("Click where the arc starts"),
+            (Tool::Arc, 1) => say!("Click where it ends"),
+            (Tool::Arc, _) => say!("Click a place that it goes through"),
+            (Tool::Shape, 0) => say!("Click the first corner of the filled shape"),
+            (Tool::Shape, _) => say!("Click the next corner. Enter closes the shape"),
+            (Tool::Text, _) => say!("Click where the text goes"),
+            (Tool::Origin, _) => say!("Click the place that the part is held by"),
         }
     }
 }
@@ -117,30 +118,30 @@ enum Field {
 impl Field {
     fn name(self) -> &'static str {
         match self {
-            Field::Number => "pad number",
-            Field::X => "pad x",
-            Field::Y => "pad y",
-            Field::Width => "pad width",
-            Field::Height => "pad height",
-            Field::HoleWidth => "hole width",
-            Field::HoleHeight => "hole height",
-            Field::Round => "pad corners",
-            Field::Turn => "pad turn",
-            Field::MaskMargin => "mask margin",
-            Field::PasteMargin => "paste margin",
-            Field::Clearance => "pad clearance",
-            Field::Words => "footprint words",
-            Field::Letters => "letter height",
-            Field::Pen => "line width",
+            Field::Number => code("pad number"),
+            Field::X => code("pad x"),
+            Field::Y => code("pad y"),
+            Field::Width => code("pad width"),
+            Field::Height => code("pad height"),
+            Field::HoleWidth => code("hole width"),
+            Field::HoleHeight => code("hole height"),
+            Field::Round => code("pad corners"),
+            Field::Turn => code("pad turn"),
+            Field::MaskMargin => code("mask margin"),
+            Field::PasteMargin => code("paste margin"),
+            Field::Clearance => code("pad clearance"),
+            Field::Words => code("footprint words"),
+            Field::Letters => code("letter height"),
+            Field::Pen => code("line width"),
             Field::Copies => "copies",
-            Field::CopyX => "copies across",
-            Field::CopyY => "copies down",
-            Field::First => "first number",
-            Field::Grid => "footprint grid",
-            Field::Name => "footprint name",
-            Field::About => "footprint about",
-            Field::Tags => "footprint tags",
-            Field::Model => "footprint model",
+            Field::CopyX => code("copies across"),
+            Field::CopyY => code("copies down"),
+            Field::First => code("first number"),
+            Field::Grid => code("footprint grid"),
+            Field::Name => code("footprint name"),
+            Field::About => code("footprint about"),
+            Field::Tags => code("footprint tags"),
+            Field::Model => code("footprint model"),
         }
     }
 
@@ -228,7 +229,7 @@ pub(crate) struct PadDesk {
     typing: Option<(Field, Line)>,
     /// Where the field is that one types in.
     typed_in: Area,
-    why: Option<String>,
+    why: Option<Said>,
     /// Closing would lose what was done, which was said once.
     is_warned: bool,
     /// How many copies, and how far apart.
@@ -257,11 +258,6 @@ fn float(p: Pt) -> [f64; 2] {
     [f64::from(p.x), f64::from(p.y)]
 }
 
-fn capital(name: &str) -> String {
-    let mut all = name.chars();
-    all.next().map_or_else(String::new, |c| c.to_uppercase().chain(all).collect())
-}
-
 /// In a library nobody has a name such as U5 yet.
 fn without_a_name(mut f: FootprintDraft) -> Option<String> {
     let name = f.name();
@@ -276,24 +272,24 @@ fn without_a_name(mut f: FootprintDraft) -> Option<String> {
     Some(f.write())
 }
 
-fn kind_name(kind: PadKind) -> &'static str {
+fn kind_name(kind: PadKind) -> Said {
     match kind {
-        PadKind::Smd => "Flat",
-        PadKind::ThroughHole => "Through",
-        PadKind::Mechanical => "Hole",
-        PadKind::Connector => "Edge",
-        PadKind::NonComponent => "Copper",
+        PadKind::Smd => say!("Flat"),
+        PadKind::ThroughHole => say!("Through"),
+        PadKind::Mechanical => say!("Hole"),
+        PadKind::Connector => say!("Edge"),
+        PadKind::NonComponent => say!("Copper"),
     }
 }
 
-fn shape_name(shape: &str) -> &str {
+fn shape_name(shape: &str) -> Said {
     match shape {
-        "roundrect" => "Rounded",
-        "rect" => "Box",
-        "oval" => "Oval",
-        "circle" => "Round",
-        "trapezoid" => "Slanted",
-        _ => "Own form",
+        "roundrect" => say!("Rounded"),
+        "rect" => say!("Box"),
+        "oval" => say!("Oval"),
+        "circle" => say!("Round"),
+        "trapezoid" => say!("Slanted"),
+        _ => say!("Own form"),
     }
 }
 
@@ -356,11 +352,13 @@ impl Open {
         }
         let missing = self.draft.missing(self.pins.iter().map(String::as_str));
         if !missing.is_empty() && !self.pads.is_empty() {
-            let (few, more) = (missing.iter().take(6).copied().collect::<Vec<_>>().join(", "), missing.len() > 6);
-            let words = if missing.len() == 1 { "Pin" } else { "Pins" };
-            let has = if missing.len() == 1 { "has" } else { "have" };
-            let text = format!("{words} {few}{} of the symbol {has} no pad", if more { " and more" } else { "" });
-            self.mistakes.push(Mistake { text, at: Vec::new(), is_bad: false });
+            let few = missing.iter().take(6).copied().collect::<Vec<_>>().join(", ");
+            let text = match missing.len() {
+                1 => say!("Pin {few} of the symbol has no pad"),
+                2..=6 => say!("Pins {few} of the symbol have no pad"),
+                _ => say!("Pins {few} and more of the symbol have no pad"),
+            };
+            self.mistakes.push(Mistake { text: text.into(), at: Vec::new(), is_bad: false });
             self.mistakes.sort_by_key(|m| !m.is_bad);
         }
     }
@@ -476,7 +474,7 @@ impl Open {
             (Tool::Rectangle, &[a, b]) => NewDrawing::Rect(a, b),
             (Tool::Circle, &[a, b]) => NewDrawing::Circle(a, b),
             (Tool::Arc, &[a, b, m]) => NewDrawing::Arc(a, m, b),
-            (Tool::Text, &[at]) => NewDrawing::Text(at, "Text".to_owned()),
+            (Tool::Text, &[at]) => NewDrawing::Text(at, code("Text").to_owned()),
             (Tool::Choose, _) => {
                 self.corners.clear();
                 return Ok(None);
@@ -513,7 +511,7 @@ impl Open {
         let pen = usual_pen(&self.layer);
         let add = |w: &[Pt]| self.draft.add(&NewDrawing::Line(w[0], w[1]), &self.layer, pen);
         let new: Result<Vec<NodeId>, Wrong> = all.windows(2).map(add).collect();
-        self.chosen = self.draft.draft.as_one(depth, "Draw", new)?;
+        self.chosen = self.draft.draft.as_one(depth, word!("Draw"), new)?;
         Ok(())
     }
 
@@ -785,19 +783,19 @@ impl Open {
     }
 
     /// Where the pointer is, or how far what is dragged goes.
-    fn measures(&self, pointer: Option<[f32; 2]>) -> String {
+    fn measures(&self, pointer: Option<[f32; 2]>) -> Said {
         let mm = |v: Nm| format_mm(v);
-        let Some(at) = pointer.filter(|p| self.area.has(*p)) else { return String::new() };
+        let Some(at) = pointer.filter(|p| self.area.has(*p)) else { return Said::default() };
         match (&self.drag, self.way(at)) {
-            (Some(Drag::Things(_)), Some(by)) => format!("Moved by {}, {} mm", mm(by.x), mm(by.y)),
+            (Some(Drag::Things(_)), Some(by)) => say!("Moved by {}, {} mm", mm(by.x), mm(by.y)),
             _ => {
                 let p = self.on_board(at, self.grid);
                 match self.corners.last() {
                     Some(from) => {
                         let d = p - *from;
-                        format!("{}, {} mm further, {} mm long", mm(d.x), mm(d.y), mm(p.distance(*from).round() as Nm))
+                        say!("{}, {} mm further, {} mm long", mm(d.x), mm(d.y), mm(p.distance(*from).round() as Nm))
                     }
-                    None => format!("{}, {} mm", mm(p.x), mm(p.y)),
+                    None => say!("{}, {} mm", mm(p.x), mm(p.y)),
                 }
             }
         }
@@ -904,7 +902,7 @@ impl PadDesk {
                 Some(done)
             }
             Err(e) => {
-                self.why = Some(e.0);
+                self.why = Some(e.0.into());
                 None
             }
         }
@@ -919,15 +917,15 @@ impl PadDesk {
         }
         let is_place = matches!(field, Field::X | Field::Y | Field::CopyX | Field::CopyY);
         let length = || {
-            let wrong = "This is no length. Write 1.27, 50 mil or 2.54 / 2".to_owned();
-            measure::length(&new, Unit::Millimetre).filter(|l| is_place || field == Field::PasteMargin || *l >= 0).ok_or(Wrong(wrong))
+            let wrong = say!("This is no length. Write 1.27, 50 mil or 2.54 / 2");
+            measure::length(&new, Unit::Millimetre).filter(|l| is_place || field == Field::PasteMargin || *l >= 0).ok_or(Wrong(wrong.into()))
         };
         // These are not part of the footprint.
         match field {
             Field::Copies => {
                 match new.parse::<u32>().ok().filter(|n| (1..=2000).contains(n)) {
                     Some(n) => (self.copies.0, self.why) = (n, None),
-                    None => self.why = Some("Say how many copies, from 1 to 2000".to_owned()),
+                    None => self.why = Some(say!("Say how many copies, from 1 to 2000")),
                 }
                 return;
             }
@@ -942,7 +940,7 @@ impl PadDesk {
                             _ => {}
                         }
                     }
-                    Err(e) => self.why = Some(e.0),
+                    Err(e) => self.why = Some(e.0.into()),
                 }
                 return;
             }
@@ -960,7 +958,7 @@ impl PadDesk {
                 let depth = o.draft.draft.depth();
                 let pads: Vec<DrawnPad> = o.chosen_pads().into_iter().cloned().collect();
                 let done = pads.iter().try_for_each(|p| o.draft.change(&[p.node], &of(p)));
-                o.draft.draft.as_one(depth, "Change a pad", done)
+                o.draft.draft.as_one(depth, word!("Change a pad"), done)
             };
             match field {
                 Field::X | Field::Y if nodes.is_empty() => {
@@ -1009,11 +1007,11 @@ impl PadDesk {
                 }
                 Field::Round => {
                     let percent = new.trim_end_matches('%').trim().replace(',', ".").parse::<f64>();
-                    let percent = percent.map_err(|_| Wrong("Say how round, from 0 to 50 %".to_owned()))?;
+                    let percent = percent.map_err(|_| Wrong(say!("Say how round, from 0 to 50 %").into()))?;
                     o.draft.change(&nodes, &PadChange { round: Some(percent / 100.0), ..none() })
                 }
                 Field::Turn => {
-                    let angle = measure::angle(&new).ok_or(Wrong("This is no angle. Write 90 or 45".to_owned()))?;
+                    let angle = measure::angle(&new).ok_or(Wrong(say!("This is no angle. Write 90 or 45").into()))?;
                     o.draft.change(&nodes, &PadChange { angle: Some(angle), ..none() })
                 }
                 Field::MaskMargin | Field::PasteMargin | Field::Clearance => {
@@ -1051,7 +1049,7 @@ impl PadDesk {
         self.typed_in = Area::default();
     }
 
-    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: &str) {
+    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: impl Say) {
         let r = ui.sense(id(field.name()), area);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == field);
         let edge = if is_now { ui.light } else { theme::CONTROL };
@@ -1074,7 +1072,7 @@ impl PadDesk {
     }
 
     /// A row with a name and one field, or two beside each other.
-    fn ask(&mut self, ui: &mut Ui, rest: &mut Area, name: &str, fields: &[(Field, &str)]) {
+    fn ask(&mut self, ui: &mut Ui, rest: &mut Area, name: Said, fields: &[(Field, Said)]) {
         let mut row = rest.cut_top(theme::BUTTON);
         rest.cut_top(STEP);
         ui.text(row.cut_left(NAMES), Side::Left, name, text(theme::BODY, theme::QUIET));
@@ -1160,18 +1158,18 @@ impl PadDesk {
         let Some(open) = &mut self.open else { return };
         let before = open.tool;
         let choices = [
-            ("Choose", Tool::Choose, 62.0),
-            ("Pad", Tool::Pad, 42.0),
-            ("Hole", Tool::Hole, 46.0),
-            ("Line", Tool::Line, 44.0),
-            ("Box", Tool::Rectangle, 42.0),
-            ("Circle", Tool::Circle, 52.0),
-            ("Arc", Tool::Arc, 42.0),
-            ("Shape", Tool::Shape, 54.0),
-            ("Text", Tool::Text, 44.0),
+            (say!("Choose"), Tool::Choose, 62.0),
+            (say!("Pad"), Tool::Pad, 42.0),
+            (say!("Hole"), Tool::Hole, 46.0),
+            (say!("Line"), Tool::Line, 44.0),
+            (say!("Box"), Tool::Rectangle, 42.0),
+            (say!("Circle"), Tool::Circle, 52.0),
+            (say!("Arc"), Tool::Arc, 42.0),
+            (say!("Shape"), Tool::Shape, 54.0),
+            (say!("Text"), Tool::Text, 44.0),
         ];
         for (name, tool, w) in choices {
-            if ui.button(&format!("footprint {name}"), row.cut_left(w), name, open.tool == tool) {
+            if ui.button(&format!("footprint {}", name.english()), row.cut_left(w), &name, open.tool == tool) {
                 open.tool = tool;
             }
             row.cut_left(1.0);
@@ -1195,7 +1193,7 @@ impl PadDesk {
         }
         row.cut_right(GAP);
         self.field(ui, row.cut_right(52.0), Field::Grid, "0.05");
-        ui.text(row.cut_right(38.0), Side::Left, "Grid", text(theme::BODY, theme::QUIET));
+        ui.text(row.cut_right(38.0), Side::Left, say!("Grid"), text(theme::BODY, theme::QUIET));
     }
 
     /// All pads, by their numbers.
@@ -1229,8 +1227,8 @@ impl PadDesk {
                 let quiet = text(theme::SMALL, theme::QUIET);
                 ui.text(cells.cut_left(62.0), Side::Left, kind_name(p.kind), quiet);
                 let size = match p.hole {
-                    Some(h) if p.kind == PadKind::Mechanical && h.x == h.y => format!("{} mm", format_mm(h.x)),
-                    _ => format!("{} × {}", format_mm(p.size.x), format_mm(p.size.y)),
+                    Some(h) if p.kind == PadKind::Mechanical && h.x == h.y => say!("{} mm", format_mm(h.x)),
+                    _ => say!("{} × {}", format_mm(p.size.x), format_mm(p.size.y)),
                 };
                 ui.text(cells, Side::Right, &size, quiet);
                 if r.clicked {
@@ -1254,7 +1252,7 @@ impl PadDesk {
     /// What is seen, and what one draws on.
     fn layers(&mut self, ui: &mut Ui, mut rest: Area) {
         let Some(open) = &mut self.open else { return };
-        ui.text(rest.cut_top(24.0).inset(10.0, 0.0), Side::Left, "Draw on", text(theme::BODY, theme::TEXT).semibold());
+        ui.text(rest.cut_top(24.0).inset(10.0, 0.0), Side::Left, say!("Draw on"), text(theme::BODY, theme::TEXT).semibold());
         let is_back = open.layer.starts_with("B.");
         let mut toggled = None;
         for (name, layer) in LAYERS {
@@ -1262,7 +1260,7 @@ impl PadDesk {
             let Some(l) = Layer::from_name(&layer) else { continue };
             let mut row = rest.cut_top(22.0);
             let end = row.cut_right(30.0);
-            let r = ui.sense(id(("footprint layer", name)), row);
+            let r = ui.sense(id(("footprint layer", &name)), row);
             let is_now = open.layer == layer;
             if is_now || r.hovered {
                 ui.fill(row, 0.0, if is_now { theme::PRESSED } else { theme::HOVER });
@@ -1272,7 +1270,7 @@ impl PadDesk {
             let color = theme::surface(Surface::Layer(l));
             ui.fill(Area::new(mark.x, mark.y + 6.0, 10.0, 10.0), 2.0, color);
             let style = text(theme::BODY, if is_now { theme::TEXT } else { theme::QUIET });
-            ui.text(cells, Side::Left, name, style);
+            ui.text(cells, Side::Left, &name, style);
             if r.clicked {
                 open.layer = layer;
                 open.hidden.retain(|h| *h != l);
@@ -1280,7 +1278,7 @@ impl PadDesk {
             }
             let is_hidden = open.hidden.contains(&l);
             let icon = if is_hidden { Icon::EyeOff } else { Icon::Eye };
-            if ui.icon_button(&format!("show {name}"), end, icon, false) {
+            if ui.icon_button(&format!("show {}", name.english()), end, icon, false) {
                 match is_hidden {
                     true => open.hidden.retain(|h| *h != l),
                     false => open.hidden.push(l),
@@ -1288,7 +1286,7 @@ impl PadDesk {
                 toggled = Some(());
             }
         }
-        if ui.check("draw on the back", rest.cut_top(26.0).inset(10.0, 0.0), "On the back", is_back) {
+        if ui.check("draw on the back", rest.cut_top(26.0).inset(10.0, 0.0), say!("On the back"), is_back) {
             open.layer = match open.layer.split_once('.') {
                 Some(("F", rest)) => format!("B.{rest}"),
                 Some(("B", rest)) => format!("F.{rest}"),
@@ -1316,43 +1314,42 @@ impl PadDesk {
         });
     }
 
-    fn head(ui: &mut Ui, rest: &mut Area, title: &str) {
+    fn head(ui: &mut Ui, rest: &mut Area, title: impl Say) {
         ui.text(rest.cut_top(24.0), Side::Left, title, text(theme::BODY, theme::TEXT).semibold());
     }
 
     fn about(&mut self, ui: &mut Ui, rest: &mut Area) {
-        PadDesk::head(ui, rest, "The footprint");
-        self.ask(ui, rest, "Name", &[(Field::Name, "Such as SOT-23")]);
-        self.ask(ui, rest, "What it is", &[(Field::About, "Such as SOT-23, 3 pins")]);
-        self.ask(ui, rest, "Found by", &[(Field::Tags, "Words to search for")]);
-        self.ask(ui, rest, "3D model", &[(Field::Model, "A STEP file, if you have one")]);
+        PadDesk::head(ui, rest, say!("The footprint"));
+        self.ask(ui, rest, say!("Name"), &[(Field::Name, say!("Such as SOT-23"))]);
+        self.ask(ui, rest, say!("What it is"), &[(Field::About, say!("Such as SOT-23, 3 pins"))]);
+        self.ask(ui, rest, say!("Found by"), &[(Field::Tags, say!("Words to search for"))]);
+        self.ask(ui, rest, say!("3D model"), &[(Field::Model, say!("A STEP file, if you have one"))]);
         let mounting = self.open.as_ref().map(|o| o.draft.mounting());
-        let choices = [("On top", Mounting::Surface), ("Through", Mounting::Through), ("Neither", Mounting::Other)];
-        let choices = choices.map(|(n, m)| (n.to_owned(), m));
+        let choices = [(say!("On top"), Mounting::Surface), (say!("Through"), Mounting::Through), (say!("Neither"), Mounting::Other)];
         let mut row = rest.cut_top(theme::BUTTON + 2.0);
-        ui.text(row.cut_left(NAMES), Side::Left, "Soldered", text(theme::BODY, theme::QUIET));
+        ui.text(row.cut_left(NAMES), Side::Left, say!("Soldered"), text(theme::BODY, theme::QUIET));
         if let Some(to) = ui.one_of("mounting", row, &choices, mounting.unwrap_or(Mounting::Other)) {
             self.change(|o| o.draft.set_mounting(to));
         }
         rest.cut_top(14.0);
         let small = text(theme::SMALL, theme::QUIET);
-        if ui.side_button("free room", rest.cut_top(theme::BUTTON), "Draw the free room for me") {
+        if ui.side_button("free room", rest.cut_top(theme::BUTTON), say!("Draw the free room for me")) {
             self.change(|o| o.draft.draw_room(ROOM));
         }
         rest.cut_top(4.0);
-        let words = "A line 0.25 mm around pads and body. No other part may stand inside.";
+        let words = say!("A line 0.25 mm around pads and body. No other part may stand inside.");
         let h = ui.paragraph(*rest, words, LINE, small);
         rest.cut_top(h + 10.0);
         let mut row = rest.cut_top(theme::BUTTON);
-        if ui.side_button("origin to the middle", row.cut_left(row.w / 2.0 - 3.0), "Origin in the middle") {
+        if ui.side_button("origin to the middle", row.cut_left(row.w / 2.0 - 3.0), say!("Origin in the middle")) {
             self.change(|o| o.draft.centre());
         }
         row.cut_left(6.0);
-        if ui.side_button("click the origin", row, "Click the origin") {
+        if ui.side_button("click the origin", row, say!("Click the origin")) {
             self.take(Tool::Origin);
         }
         rest.cut_top(4.0);
-        let h = ui.paragraph(*rest, "The machine that puts parts on the board holds it there.", LINE, small);
+        let h = ui.paragraph(*rest, say!("The machine that puts parts on the board holds it there."), LINE, small);
         rest.cut_top(h + 10.0);
         self.counting(ui, rest, true);
     }
@@ -1367,15 +1364,15 @@ impl PadDesk {
 
     /// Numbers for many pads at once.
     fn counting(&mut self, ui: &mut Ui, rest: &mut Area, all: bool) {
-        self.ask(ui, rest, "Count from", &[(Field::First, "1 or A1")]);
-        let ways: &[(&str, Order)] = match all {
-            true => &[("As a chip", Order::Around), ("Row by row", Order::Rows)],
-            false => &[("As chosen", Order::Given), ("As a chip", Order::Around), ("Row by row", Order::Rows)],
+        self.ask(ui, rest, say!("Count from"), &[(Field::First, say!("1 or A1"))]);
+        let ways: &[(Said, Order)] = match all {
+            true => &[(say!("As a chip"), Order::Around), (say!("Row by row"), Order::Rows)][..],
+            false => &[(say!("As chosen"), Order::Given), (say!("As a chip"), Order::Around), (say!("Row by row"), Order::Rows)],
         };
         let mut row = rest.cut_top(theme::BUTTON);
         let w = (row.w - 4.0 * (ways.len() as f32 - 1.0)) / ways.len() as f32;
         for (name, order) in ways {
-            if ui.side_button(&format!("count {name}"), row.cut_left(w), name) {
+            if ui.side_button(&format!("count {}", name.english()), row.cut_left(w), name) {
                 self.settle();
                 let first = self.first.clone();
                 self.change(|o| {
@@ -1389,7 +1386,7 @@ impl PadDesk {
             row.cut_left(4.0);
         }
         rest.cut_top(4.0);
-        let words = "As a chip: down the left side and up the right one.";
+        let words = say!("As a chip: down the left side and up the right one.");
         let h = ui.paragraph(*rest, words, LINE, text(theme::SMALL, theme::QUIET));
         rest.cut_top(h + 10.0);
     }
@@ -1399,27 +1396,27 @@ impl PadDesk {
         let kind = same(&refs, |p| p.kind);
         let shape = same(&refs, |p| p.shape.clone());
         let title = match all {
-            [p] if p.number.is_empty() => if p.kind == PadKind::Mechanical { "A hole" } else { "A pad" }.to_owned(),
-            [p] => format!("Pad {}", p.number),
-            _ => format!("{} pads", all.len()),
+            [p] if p.number.is_empty() => if p.kind == PadKind::Mechanical { say!("A hole") } else { say!("A pad") },
+            [p] => say!("Pad {}", p.number),
+            _ => say!("{} pads", all.len()),
         };
         PadDesk::head(ui, rest, &title);
         let mut change = PadChange::default();
-        let hint = if all.len() > 1 { "Several" } else { "0" };
+        let hint = if all.len() > 1 { say!("Several") } else { Said::same("0") };
         if kind != Some(PadKind::Mechanical) {
-            self.ask(ui, rest, "Number", &[(Field::Number, if all.len() > 1 { "Several" } else { "None" })]);
+            self.ask(ui, rest, say!("Number"), &[(Field::Number, if all.len() > 1 { say!("Several") } else { say!("None") })]);
         }
-        self.ask(ui, rest, "Place", &[(Field::X, hint), (Field::Y, hint)]);
+        self.ask(ui, rest, say!("Place"), &[(Field::X, hint.clone()), (Field::Y, hint.clone())]);
         let is_bare = kind == Some(PadKind::Mechanical);
         if !is_bare {
-            self.ask(ui, rest, "Size", &[(Field::Width, hint), (Field::Height, hint)]);
+            self.ask(ui, rest, say!("Size"), &[(Field::Width, hint.clone()), (Field::Height, hint.clone())]);
         }
         if refs.iter().any(|p| matches!(p.kind, PadKind::ThroughHole | PadKind::Mechanical)) {
-            self.ask(ui, rest, "Hole", &[(Field::HoleWidth, hint), (Field::HoleHeight, hint)]);
+            self.ask(ui, rest, say!("Hole"), &[(Field::HoleWidth, hint.clone()), (Field::HoleHeight, hint.clone())]);
         }
         if let [a, b] = all {
             let d = b.at - a.at;
-            let words = format!("{} mm across and {} mm down from one to the other", format_mm(d.x.abs()), format_mm(d.y.abs()));
+            let words = say!("{} mm across and {} mm down from one to the other", format_mm(d.x.abs()), format_mm(d.y.abs()));
             let h = ui.paragraph(*rest, &words, LINE, text(theme::SMALL, theme::QUIET));
             rest.cut_top(h + STEP);
         }
@@ -1427,7 +1424,7 @@ impl PadDesk {
         let w = row.w / 4.0;
         for k in [PadKind::Smd, PadKind::ThroughHole, PadKind::Mechanical, PadKind::Connector] {
             let place = row.cut_left(w).inset(1.0, 1.0);
-            if ui.button(&format!("pad is {}", kind_name(k)), place, kind_name(k), kind == Some(k)) {
+            if ui.button(&format!("pad is {}", kind_name(k).english()), place, kind_name(k), kind == Some(k)) {
                 change.kind = Some(k);
             }
         }
@@ -1435,28 +1432,28 @@ impl PadDesk {
             let mut row = rest.cut_top(26.0);
             for s in ["roundrect", "rect", "oval", "circle"] {
                 let place = row.cut_left(w).inset(1.0, 1.0);
-                if ui.button(&format!("pad form {}", shape_name(s)), place, shape_name(s), shape.as_deref() == Some(s)) {
+                if ui.button(&format!("pad form {}", shape_name(s).english()), place, shape_name(s), shape.as_deref() == Some(s)) {
                     change.shape = Some(s.to_owned());
                 }
             }
             rest.cut_top(STEP);
             match shape.as_deref() {
-                Some("roundrect") => self.ask(ui, rest, "Corners, turn", &[(Field::Round, "25 %"), (Field::Turn, "0°")]),
-                _ => self.ask(ui, rest, "Turn", &[(Field::Turn, "0°")]),
+                Some("roundrect") => self.ask(ui, rest, say!("Corners, turn"), &[(Field::Round, Said::same("25 %")), (Field::Turn, Said::same("0°"))]),
+                _ => self.ask(ui, rest, say!("Turn"), &[(Field::Turn, Said::same("0°"))]),
             }
         }
         rest.cut_top(2.0);
         if refs.iter().all(|p| matches!(p.kind, PadKind::Smd | PadKind::Connector)) {
             let paste = refs.iter().all(|p| p.has_paste());
-            if ui.check("pad paste", rest.cut_top(24.0), "Solder paste on it", paste) {
+            if ui.check("pad paste", rest.cut_top(24.0), say!("Solder paste on it"), paste) {
                 change.has_paste = Some(!paste);
             }
             let back = refs.iter().all(|p| p.is_back());
-            if ui.check("pad on the back", rest.cut_top(24.0), "On the back of the board", back) {
+            if ui.check("pad on the back", rest.cut_top(24.0), say!("On the back of the board"), back) {
                 change.is_back = Some(!back);
             }
         }
-        let title = if self.more { "Less" } else { "Margins, copper areas" };
+        let title = if self.more { say!("Less") } else { say!("Margins, copper areas") };
         rest.cut_top(4.0);
         if !is_bare && ui.button("more about pads", rest.cut_top(26.0), title, false) {
             self.more = !self.more;
@@ -1464,19 +1461,19 @@ impl PadDesk {
         if self.more && !is_bare {
             rest.cut_top(4.0);
             let open = refs.iter().all(|p| p.is_open());
-            if ui.check("pad open", rest.cut_top(24.0), "Free of solder mask", open) {
+            if ui.check("pad open", rest.cut_top(24.0), say!("Free of solder mask"), open) {
                 change.is_open = Some(!open);
             }
             rest.cut_top(4.0);
-            let usual = "As the board";
-            self.ask(ui, rest, "Mask", &[(Field::MaskMargin, usual)]);
-            self.ask(ui, rest, "Paste", &[(Field::PasteMargin, usual)]);
-            self.ask(ui, rest, "Clearance", &[(Field::Clearance, usual)]);
-            ui.text(rest.cut_top(22.0), Side::Left, "Joined to copper areas", text(theme::BODY, theme::QUIET));
+            let usual = say!("As the board");
+            self.ask(ui, rest, say!("Mask"), &[(Field::MaskMargin, usual.clone())]);
+            self.ask(ui, rest, say!("Paste"), &[(Field::PasteMargin, usual.clone())]);
+            self.ask(ui, rest, say!("Clearance"), &[(Field::Clearance, usual)]);
+            ui.text(rest.cut_top(22.0), Side::Left, say!("Joined to copper areas"), text(theme::BODY, theme::QUIET));
             let join = same(&refs, |p| p.join);
             let mut row = rest.cut_top(26.0);
-            for (name, j) in [("Usual", Join::Usual), ("Spokes", Join::Spokes), ("Full", Join::Solid), ("Not", Join::Apart)] {
-                if ui.button(&format!("pad joined {name}"), row.cut_left(w).inset(1.0, 1.0), name, join == Some(j)) {
+            for (name, j) in [(say!("Usual"), Join::Usual), (say!("Spokes"), Join::Spokes), (say!("Full"), Join::Solid), (say!("Not"), Join::Apart)] {
+                if ui.button(&format!("pad joined {}", name.english()), row.cut_left(w).inset(1.0, 1.0), &name, join == Some(j)) {
                     change.join = Some(j);
                 }
             }
@@ -1490,7 +1487,7 @@ impl PadDesk {
         rest.cut_top(6.0);
         self.last_buttons(ui, rest);
         if let [a, b] = all
-            && ui.side_button("swap pads", rest.cut_top(theme::BUTTON), "Swap their numbers")
+            && ui.side_button("swap pads", rest.cut_top(theme::BUTTON), say!("Swap their numbers"))
         {
             self.change(|o| o.draft.swap(a.node, b.node));
         }
@@ -1498,11 +1495,11 @@ impl PadDesk {
             rest.cut_top(6.0);
         }
         if with_drawn && all.len() == 1 {
-            if ui.side_button("join to a pad", rest.cut_top(theme::BUTTON), "Join with the pad") {
+            if ui.side_button("join to a pad", rest.cut_top(theme::BUTTON), say!("Join with the pad")) {
                 self.change(|o| o.draft.join(&o.chosen));
             }
             rest.cut_top(4.0);
-            let h = ui.paragraph(*rest, "The drawing becomes a part of the pad, which can have any form so.", LINE, text(theme::SMALL, theme::QUIET));
+            let h = ui.paragraph(*rest, say!("The drawing becomes a part of the pad, which can have any form so."), LINE, text(theme::SMALL, theme::QUIET));
             rest.cut_top(h + 8.0);
         }
         rest.cut_top(6.0);
@@ -1514,10 +1511,10 @@ impl PadDesk {
 
     /// Rows of the same thing.
     fn copying(&mut self, ui: &mut Ui, rest: &mut Area) {
-        PadDesk::head(ui, rest, "Copy in a row");
-        self.ask(ui, rest, "Copies", &[(Field::Copies, "1")]);
-        self.ask(ui, rest, "Apart", &[(Field::CopyX, "0"), (Field::CopyY, "1.27")]);
-        if ui.side_button("make copies", rest.cut_top(theme::BUTTON), "Copy, and count on") {
+        PadDesk::head(ui, rest, say!("Copy in a row"));
+        self.ask(ui, rest, say!("Copies"), &[(Field::Copies, Said::same("1"))]);
+        self.ask(ui, rest, say!("Apart"), &[(Field::CopyX, Said::same("0")), (Field::CopyY, Said::same("1.27"))]);
+        if ui.side_button("make copies", rest.cut_top(theme::BUTTON), say!("Copy, and count on")) {
             self.settle();
             let (count, by) = self.copies;
             let more = self.change(|o| {
@@ -1529,56 +1526,55 @@ impl PadDesk {
             }
         }
         rest.cut_top(4.0);
-        let h = ui.paragraph(*rest, "Across and down in mm. Below zero goes left or up.", LINE, text(theme::SMALL, theme::QUIET));
+        let h = ui.paragraph(*rest, say!("Across and down in mm. Below zero goes left or up."), LINE, text(theme::SMALL, theme::QUIET));
         rest.cut_top(h + 10.0);
     }
 
     fn about_drawn(&mut self, ui: &mut Ui, rest: &mut Area, all: &[Drawn]) {
         let title = match all {
             [d] if d.field.is_some() => match d.field.as_deref() {
-                Some("Reference") => "The name of the part, such as R1".to_owned(),
-                _ => format!("The {}", d.field.as_deref().unwrap_or_default().to_lowercase()),
+                Some("Reference") => say!("The name of the part, such as R1"),
+                _ => say!("The field {}", d.field.as_deref().unwrap_or_default()),
             },
             [d] => match &*d.what {
-                "text" => "A text",
-                "line" => "A line",
-                "rect" => "A box",
-                "circle" => "A circle",
-                "arc" => "An arc",
-                "poly" => "A filled shape",
-                "zone" => "An area",
-                _ => "A drawing",
-            }
-            .to_owned(),
-            _ => format!("{} drawings", all.len()),
+                "text" => say!("A text"),
+                "line" => say!("A line"),
+                "rect" => say!("A box"),
+                "circle" => say!("A circle"),
+                "arc" => say!("An arc"),
+                "poly" => say!("A filled shape"),
+                "zone" => say!("An area"),
+                _ => say!("A drawing"),
+            },
+            _ => say!("{} drawings", all.len()),
         };
         PadDesk::head(ui, rest, &title);
         let is_text = all.iter().all(|d| d.text.is_some());
         if let ([d], true) = (all, is_text) {
             // The board fills in what the fields say.
             if d.field.is_none() {
-                self.ask(ui, rest, "Words", &[(Field::Words, "Text")]);
+                self.ask(ui, rest, say!("Words"), &[(Field::Words, say!("Text"))]);
             }
-            self.ask(ui, rest, "Letters", &[(Field::Letters, "1")]);
-            self.ask(ui, rest, "Place", &[(Field::X, "0"), (Field::Y, "0")]);
+            self.ask(ui, rest, say!("Letters"), &[(Field::Letters, Said::same("1"))]);
+            self.ask(ui, rest, say!("Place"), &[(Field::X, Said::same("0")), (Field::Y, Said::same("0"))]);
         }
         if all.iter().any(|d| d.width > 0) || is_text {
-            self.ask(ui, rest, "Line width", &[(Field::Pen, "Several")]);
+            self.ask(ui, rest, say!("Line width"), &[(Field::Pen, say!("Several"))]);
         }
         if all.iter().all(|d| matches!(&*d.what, "rect" | "circle" | "poly")) {
             let on = all.iter().all(|d| d.is_filled);
-            if ui.check("filled drawing", rest.cut_top(24.0), "Filled", on) {
+            if ui.check("filled drawing", rest.cut_top(24.0), say!("Filled"), on) {
                 self.change(|o| o.draft.redraw(&o.chosen, None, None, Some(!on)));
             }
         }
         if is_text {
             let on = all.iter().all(|d| d.is_hidden);
-            if ui.check("hidden text", rest.cut_top(24.0), "Hidden on the board", on) {
+            if ui.check("hidden text", rest.cut_top(24.0), say!("Hidden on the board"), on) {
                 self.change(|o| o.draft.hide(&o.chosen, !on));
             }
         }
         rest.cut_top(4.0);
-        ui.text(rest.cut_top(22.0), Side::Left, "Drawn on", text(theme::BODY, theme::QUIET));
+        ui.text(rest.cut_top(22.0), Side::Left, say!("Drawn on"), text(theme::BODY, theme::QUIET));
         let layer = all.first().map(|d| d.layer.clone()).filter(|l| all.iter().all(|d| d.layer == *l));
         let is_back = layer.as_deref().is_some_and(|l| l.starts_with("B."));
         let mut to = None;
@@ -1588,12 +1584,12 @@ impl PadDesk {
             for (name, l) in some {
                 let l = if is_back { l.replacen("F.", "B.", 1) } else { (*l).to_owned() };
                 let is_it = layer.as_deref() == Some(&l);
-                if ui.button(&format!("drawn on {name}"), row.cut_left(w).inset(1.0, 1.0), name, is_it) {
+                if ui.button(&format!("drawn on {}", name.english()), row.cut_left(w).inset(1.0, 1.0), name, is_it) {
                     to = Some(l);
                 }
             }
         }
-        if ui.check("drawn on the back", rest.cut_top(24.0), "On the back", is_back) {
+        if ui.check("drawn on the back", rest.cut_top(24.0), say!("On the back"), is_back) {
             to = layer.as_deref().and_then(|l| l.split_once('.')).and_then(|(side, l)| match side {
                 "F" => Some(format!("B.{l}")),
                 "B" => Some(format!("F.{l}")),
@@ -1614,15 +1610,15 @@ impl PadDesk {
     fn last_buttons(&mut self, ui: &mut Ui, rest: &mut Area) {
         let mut row = rest.cut_top(theme::BUTTON);
         let w = (row.w - 12.0) / 3.0;
-        if ui.side_button("turn pads", row.cut_left(w), "Turn") {
+        if ui.side_button("turn pads", row.cut_left(w), say!("Turn")) {
             self.change(|o| o.draft.turn(&o.chosen));
         }
         row.cut_left(6.0);
-        if ui.side_button("mirror pads", row.cut_left(w), "Mirror") {
+        if ui.side_button("mirror pads", row.cut_left(w), say!("Mirror")) {
             self.change(|o| o.draft.mirror(&o.chosen, None));
         }
         row.cut_left(6.0);
-        if ui.side_button("delete pads", row, "Delete") {
+        if ui.side_button("delete pads", row, say!("Delete")) {
             self.delete();
         }
         rest.cut_top(6.0);
@@ -1632,19 +1628,17 @@ impl PadDesk {
     fn ask_which(&self, ui: &mut Ui, area: Area) -> Option<Pressed> {
         let mut out = None;
         let mut rest = area;
-        let words = "Draw a new footprint, or change one of yours. To change that of a part, choose the part on the \
-                     board first. If you have the measures of a usual package, \u{201c}Make a part from its \
-                     datasheet\u{201d} is faster.";
+        let words = say!("Draw a new footprint, or change one of yours. To change that of a part, choose the part on the board first. If you have the measures of a usual package, “Make a part from its datasheet” is faster.");
         let h = ui.paragraph(rest, words, LINE, text(theme::BODY, theme::QUIET));
         rest.cut_top(h + 10.0);
-        if ui.main_button("Draw a new one", rest.cut_top(30.0).cut_left(160.0)) {
+        if ui.main_button(say!("Draw a new one"), rest.cut_top(30.0).cut_left(160.0)) {
             out = Some(Pressed::New);
         }
         rest.cut_top(14.0);
         if self.own.is_empty() {
             return out;
         }
-        ui.text(rest.cut_top(24.0), Side::Left, "Your footprints", text(theme::BODY, theme::TEXT).semibold());
+        ui.text(rest.cut_top(24.0), Side::Left, say!("Your footprints"), text(theme::BODY, theme::TEXT).semibold());
         ui.scrolled("own footprints", rest, |ui, at| {
             let mut rest = Area { h: 1e6, ..at };
             for name in &self.own {
@@ -1741,7 +1735,7 @@ impl App {
         all
     }
 
-    fn open_footprint(&self, id: &str) -> Result<Open, String> {
+    fn open_footprint(&self, id: &str) -> Result<Open, Said> {
         let store = self.own_parts();
         let own = store.as_ref().and_then(|s| Some((s, id.strip_prefix(&format!("{}:", s.name()))?)));
         let mine = own.and_then(|(s, name)| std::fs::read_to_string(s.footprint_file(name)).ok());
@@ -1774,7 +1768,7 @@ impl App {
             (Ok(l), Some(b)) if !l.has_same_pads(&b) => (b, true),
             (Ok(l), _) => (l, false),
             (Err(_), Some(b)) => (b, true),
-            (Err(e), None) => return Err(format!("This footprint can't be opened: {e}")),
+            (Err(e), None) => return Err(say!("This footprint can't be opened: {e}")),
         };
         let mut open = Open::new(draft, Some(id.to_owned()), is_own);
         open.is_of_board = is_of_board;
@@ -1791,7 +1785,7 @@ impl App {
     pub fn wrong_with_footprint(&self) -> Option<Vec<String>> {
         let desk = self.pad_desk.as_ref()?;
         let open = desk.open.as_ref()?;
-        Some(desk.why.iter().cloned().chain(open.mistakes.iter().map(|m| m.text.clone())).collect())
+        Some(desk.why.iter().cloned().map(String::from).chain(open.mistakes.iter().map(|m| m.text.clone())).collect())
     }
 
     /// Where a place of the open footprint is on screen, in pixels.
@@ -1825,22 +1819,22 @@ impl App {
         ui.panel(area);
         let mut rest = area.inset(20.0, 16.0);
         let mut row = rest.cut_top(28.0);
-        let title = desk.open.as_ref().map_or("Draw a footprint".to_owned(), |o| o.draft.name());
+        let title = desk.open.as_ref().map_or(say!("Draw a footprint"), |o| Said::name(o.draft.name()));
         let style = text(theme::TITLE, theme::TEXT).semibold();
         let used = ui.text(row, Side::Left, &title, style);
         if let Some(o) = &desk.open {
             row.cut_left(used + 14.0);
             let words = match (&o.origin, o.is_own) {
-                _ if o.is_of_board => "As it is on this board. Your change is saved as a part of your own".to_owned(),
-                (Some(_), true) => "One of your own parts".to_owned(),
+                _ if o.is_of_board => say!("As it is on this board. Your change is saved as a part of your own"),
+                (Some(_), true) => say!("One of your own parts"),
                 _ if o.lent.as_ref().is_some_and(|l| l.is_called(&o.draft.name())) && desk.for_all => {
-                    "Shared with your team. Your change is for all of you".to_owned()
+                    say!("Shared with your team. Your change is for all of you")
                 }
                 (Some(from), false) => {
                     let library = from.split(':').next().unwrap_or_default();
-                    format!("From {library}. Your change is saved as a part of your own")
+                    say!("From {library}. Your change is saved as a part of your own")
                 }
-                (None, _) => "A new footprint".to_owned(),
+                (None, _) => say!("A new footprint"),
             };
             ui.text(row, Side::Left, &words, text(theme::BODY, theme::QUIET));
         }
@@ -1887,17 +1881,17 @@ impl App {
             let can_save = desk.open.as_ref().is_some_and(|o| {
                 o.draft.draft.is_changed() && !o.pads.is_empty() && !o.mistakes.iter().any(|m| m.is_bad)
             });
-            if can_save && ui.main_button("Save the footprint", foot.cut_right(160.0)) {
+            if can_save && ui.main_button(say!("Save the footprint"), foot.cut_right(160.0)) {
                 pressed = Some(Pressed::Save);
             }
             foot.cut_right(8.0);
-            let word = if desk.is_warned { "Close without saving" } else { "Close" };
+            let word = if desk.is_warned { say!("Close without saving") } else { say!("Close") };
             if ui.side_button("close footprint", foot.cut_right(if desk.is_warned { 160.0 } else { 80.0 }), word) {
                 pressed = Some(Pressed::Close);
             }
             if can_save && desk.others > 1 {
                 foot.cut_right(14.0);
-                let words = format!("For all {} parts that have it", desk.others);
+                let words = say!("For all {} parts that have it", desk.others);
                 let w = ui.width(&words, text(theme::BODY, theme::TEXT)) + 30.0;
                 if ui.check("footprint for all", foot.cut_right(w), &words, desk.for_all) {
                     desk.for_all = !desk.for_all;
@@ -1906,17 +1900,17 @@ impl App {
             }
             // The worst thing first, in one line.
             let bad = desk.open.as_ref().and_then(|o| o.mistakes.first());
-            let words = desk.why.as_deref().map(|w| (w, true)).or(bad.map(|m| (&*m.text, m.is_bad)));
+            let words = desk.why.clone().map(|w| (w, true)).or(bad.map(|m| (Said::known(m.text.clone()), m.is_bad)));
             if let Some((words, is_bad)) = words {
                 let color = if is_bad { theme::ERROR } else { theme::WARNING };
-                ui.text(foot, Side::Left, &capital(words), text(theme::BODY, color));
+                ui.text(foot, Side::Left, words.large(), text(theme::BODY, color));
             } else {
-                let words = "Compare it with the drawing in the datasheet";
+                let words = say!("Compare it with the drawing in the datasheet");
                 ui.text(foot, Side::Left, words, text(theme::BODY, theme::QUIET));
             }
         } else {
             pressed = desk.ask_which(ui, rest).or(pressed);
-            if ui.side_button("close footprint", foot.cut_right(80.0), "Close") {
+            if ui.side_button("close footprint", foot.cut_right(80.0), say!("Close")) {
                 pressed = Some(Pressed::Close);
             }
         }
@@ -1951,7 +1945,7 @@ impl App {
                 let is_changed = desk.open.as_ref().is_some_and(|o| o.draft.draft.is_changed());
                 if is_changed && !desk.is_warned {
                     desk.is_warned = true;
-                    desk.why = Some("What you changed is not saved yet".to_owned());
+                    desk.why = Some(say!("What you changed is not saved yet"));
                 } else {
                     self.pad_desk = None;
                 }
@@ -1978,7 +1972,7 @@ impl App {
             self.pad_desk = None;
             self.crew.saved = ecad_sexpr::Doc::parse(new.as_str()).ok().map(|d| (id.clone(), d));
             self.give_footprint(&id, &id, true);
-            let words = self.notice.take().map_or_else(|| format!("{id} is saved"), |n| n.text);
+            let words = self.notice.take().map_or_else(|| say!("{id} is saved"), |n| n.said);
             return self.save_lent(lent, &id, new, words);
         }
         let mut found = ecad_parts::Found::default();
@@ -1988,7 +1982,7 @@ impl App {
         let added = match store.add(&found, same) {
             Ok(added) => added.into_iter().next(),
             Err(e) => {
-                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
+                desk.why = Some(say!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
                 return;
             }
         };
@@ -1998,7 +1992,7 @@ impl App {
         self.shelves.renew(self.own_parts.as_deref(), &self.compute, &self.wake);
         match origin {
             Some(origin) => self.give_footprint(&origin, &id, for_all),
-            None => self.tell(format!("{id} is saved. Choose a part and press Shift P to give it to it"), false),
+            None => self.tell(say!("{id} is saved. Choose a part and press Shift P to give it to it"), false),
         }
     }
 }

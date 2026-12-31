@@ -1,7 +1,7 @@
 //! Several boards that are one product, on one page: the boards with their plugs and what joins them, what is wrong
 //! between them, and what seems to belong together. Every change is in the file at once, and can be undone.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Said, Say, code, say};
 use crate::app::{App, Request};
 use crate::document::{Document, Goal, Target};
 use crate::icons::Icon;
@@ -1042,7 +1042,7 @@ fn dashes(ui: &mut Ui, a: [f32; 2], b: [f32; 2], color: Color) {
 }
 
 fn length(mm: f64) -> Said {
-    if mm >= 1000.0 { Said::measure(format!("{} m", mm / 1000.0)) } else { Said::measure(format!("{mm} mm")) }
+    if mm >= 1000.0 { Said::measure(format!("{} m", mm / 1000.0)) } else { say!("{mm} mm") }
 }
 
 fn section(ui: &mut Ui, at: Area, y: &mut f32, title: impl Say) {
@@ -1098,7 +1098,7 @@ fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut 
         for words in &begun.notes {
             says(ui, at, y, words, theme::QUIET);
         }
-        let all = [("open the new board".to_owned(), say!("Open {}", begun.name)), ("new board read".to_owned(), say!("Good"))];
+        let all = [(code("open the new board").to_owned(), say!("Open {}", begun.name)), (code("new board read").to_owned(), say!("Good"))];
         match buttons(ui, at, y, &all) {
             Some(0) => deeds.extend(page.product.place_of(&begun.name).map(|b| Deed::Open(b, Vec::new()))),
             Some(_) => deeds.push(Deed::Read),
@@ -1111,7 +1111,7 @@ fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut 
         for o in offers {
             pair(ui, at, y, &o.link.title(), o, deeds);
         }
-        if offers.len() > 1 && buttons(ui, at, y, &[("join all".to_owned(), say!("Join all {}", offers.len()))]).is_some() {
+        if offers.len() > 1 && buttons(ui, at, y, &[(code("join all").to_owned(), say!("Join all {}", offers.len()))]).is_some() {
             deeds.push(Deed::Join(offers.iter().map(|o| o.link.clone()).collect()));
         }
     }
@@ -1168,7 +1168,7 @@ fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut 
         says(ui, at, y, say!("No other project is beside this one"), theme::QUIET);
     }
     *y += 4.0;
-    if buttons(ui, at, y, &[("other board".to_owned(), say!("Choose a file…"))]).is_some() {
+    if buttons(ui, at, y, &[(code("other board").to_owned(), say!("Choose a file…"))]).is_some() {
         deeds.push(Deed::AddOther);
     }
 }
@@ -1229,7 +1229,7 @@ fn goes_to(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut Vec<De
         says(ui, at, y, &words, theme::QUIET);
     }
     says(ui, at, y, say!("No board for it yet? A new one gets the plug that fits, with the same nets"), theme::QUIET);
-    let all = [("begin a board".to_owned(), say!("Begin a new board…")), ("pick none".to_owned(), say!("Cancel"))];
+    let all = [(code("begin a board").to_owned(), say!("Begin a new board…")), (code("pick none").to_owned(), say!("Cancel"))];
     match buttons(ui, at, y, &all) {
         Some(0) => deeds.push(Deed::Start(true)),
         Some(_) => deeds.push(Deed::Pick(None)),
@@ -1276,7 +1276,7 @@ fn new_board(ui: &mut Ui, at: Area, y: &mut f32, start: &mut Start, is_busy: boo
     if is_busy {
         return says(ui, at, y, say!("Making the new board…"), theme::QUIET);
     }
-    let all = [("begin it".to_owned(), say!("Begin the board")), ("don't begin".to_owned(), say!("Cancel"))];
+    let all = [(code("begin it").to_owned(), say!("Begin the board")), (code("don't begin").to_owned(), say!("Cancel"))];
     match buttons(ui, at, y, &all) {
         Some(0) => deeds.push(Deed::Begin),
         Some(_) => deeds.push(Deed::Start(false)),
@@ -1344,7 +1344,7 @@ fn stepper(ui: &mut Ui, at: Area, y: &mut f32, name: impl Say, value: impl Say) 
 /// One board in 3D: where it stands, and how it goes elsewhere.
 fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, board: usize, deeds: &mut Vec<Deed>) {
     let used = &page.product.boards[board];
-    if buttons(ui, at, y, &[("all boards".to_owned(), say!("Back to all"))]).is_some() {
+    if buttons(ui, at, y, &[(code("all boards").to_owned(), say!("Back to all"))]).is_some() {
         deeds.push(Deed::ChooseBoard(None));
     }
     section(ui, at, y, &used.name);
@@ -1374,7 +1374,7 @@ fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, board: usize, 
     let step = if ui.input.mods.shift { 0.1 } else { 1.0 };
     let mut to = spot;
     for (axis, name) in [say!("To the right"), say!("To the back"), say!("Height")].into_iter().enumerate() {
-        if let Some(way) = stepper(ui, at, y, name, &format!("{:.1} mm", spot.at[axis] + 0.0)) {
+        if let Some(way) = stepper(ui, at, y, name, say!("{:.1} mm", spot.at[axis] + 0.0)) {
             to.at[axis] = ((spot.at[axis] + way * step) * 100.0).round() / 100.0;
         }
     }
@@ -1382,9 +1382,9 @@ fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, board: usize, 
         to.turn = (spot.turn + way * if step < 1.0 { 1.0 } else { 90.0 }).rem_euclid(360.0);
     }
     says(ui, at, y, say!("With Shift the steps are small"), theme::FAINT);
-    let mut all = vec![("turn over".to_owned(), say!("Turn it over"))];
+    let mut all = vec![(code("turn over").to_owned(), say!("Turn it over"))];
     if is_put {
-        all.push(("find its place".to_owned(), say!("Find its place again")));
+        all.push((code("find its place").to_owned(), say!("Find its place again")));
     }
     match buttons(ui, at, y, &all) {
         Some(0) => to.is_over = !to.is_over,
@@ -1404,7 +1404,7 @@ fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, board: usize, 
 fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds: &mut Vec<Deed>) {
     let link = &page.product.links[i];
     let Some(seen) = page.now.links.get(i) else { return };
-    if buttons(ui, at, y, &[("all links".to_owned(), say!("Back to all"))]).is_some() {
+    if buttons(ui, at, y, &[(code("all links").to_owned(), say!("Back to all"))]).is_some() {
         deeds.push(Deed::Choose(None));
     }
     section(ui, at, y, &link.title());
@@ -1455,7 +1455,7 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
     if let Some(joint) = page.case.shown.as_ref().filter(|_| !is_cable).and_then(|s| *s.stood.joints.get(i)?)
         && let Some(gap) = link.gap_mm.or(joint.gap.map(f64::from))
     {
-        if let Some(way) = stepper(ui, at, y, say!("Between the boards"), &format!("{gap:.1} mm")) {
+        if let Some(way) = stepper(ui, at, y, say!("Between the boards"), say!("{gap:.1} mm")) {
             let step = if ui.input.mods.shift { 0.1 } else { 0.5 };
             deeds.push(Deed::Gap(i, Some(((gap + way * step).max(0.0) * 10.0).round() / 10.0)));
         }
@@ -1465,7 +1465,7 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
             _ => say!("From the 3D models of the plugs"),
         };
         says(ui, at, y, words, theme::QUIET);
-        if link.gap_mm.is_some() && buttons(ui, at, y, &[("usual gap".to_owned(), say!("Take the usual one"))]).is_some() {
+        if link.gap_mm.is_some() && buttons(ui, at, y, &[(code("usual gap").to_owned(), say!("Take the usual one"))]).is_some() {
             deeds.push(Deed::Gap(i, None));
         }
     }
@@ -1498,12 +1498,12 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
     *y += GAP;
     let mut all: Vec<(String, Said, Deed)> = Vec::new();
     if is_cable && let Some(pins) = wires::by_name(&whole, seen) {
-        all.push(("pins by name".to_owned(), say!("Join pins by their names"), Deed::ByName(i, Some(pins))));
+        all.push((code("pins by name").to_owned(), say!("Join pins by their names"), Deed::ByName(i, Some(pins))));
     }
     if is_cable && link.pins.is_some() {
-        all.push(("pins by number".to_owned(), say!("Join pins by their numbers"), Deed::ByName(i, None)));
+        all.push((code("pins by number").to_owned(), say!("Join pins by their numbers"), Deed::ByName(i, None)));
     }
-    all.push(("take apart".to_owned(), say!("Take apart"), Deed::Cut(i)));
+    all.push((code("take apart").to_owned(), say!("Take apart"), Deed::Cut(i)));
     let labels: Vec<(String, Said)> = all.iter().map(|a| (a.0.clone(), a.1.clone())).collect();
     if let Some(k) = buttons(ui, at, y, &labels) {
         deeds.push(all.swap_remove(k).2);

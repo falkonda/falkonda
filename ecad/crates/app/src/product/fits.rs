@@ -1,7 +1,7 @@
 //! The part of the page about the case around all boards: which file it is, what does not fit, how warm it gets, and
 //! where one board stands in it. See `cased.rs` for the work behind it.
 
-use ecad_say::{Said, Say, Word, say};
+use ecad_say::{Said, Say, Word, code, say};
 use super::{Deed, GAP, Joined, STEP, buttons, line, says, section, stepper};
 use crate::broken::names;
 use crate::encased::color;
@@ -43,7 +43,7 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
             says(ui, at, y, why, theme::ERROR);
         }
         let mut all: Vec<_> = around.offers.iter().take(2).map(|o| o.file_name().unwrap_or_default().to_string_lossy()).map(|o| (format!("take {o}"), say!("Take {o}"))).collect();
-        all.push(("choose the case".to_owned(), say!("Choose the case…")));
+        all.push((code("choose the case").to_owned(), say!("Choose the case…")));
         match buttons(ui, at, y, &all) {
             Some(i) if i + 1 < all.len() => add(Do::Take(around.offers[i].clone())),
             Some(_) => add(Do::Choose),
@@ -107,7 +107,7 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
     if good > FEW {
         let words = if page.is_long { say!("Show less") } else { say!("{} more that fit", good - FEW) };
         *y += 2.0;
-        if buttons(ui, at, y, &[("all that fits".to_owned(), words)]).is_some() {
+        if buttons(ui, at, y, &[(code("all that fits").to_owned(), words)]).is_some() {
             add(Do::All(!page.is_long));
         }
     }
@@ -126,7 +126,7 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
                 _ => say!("found"),
             },
         };
-        if line(ui, at, y, "board in case", &packed.name[b], note, None) {
+        if line(ui, at, y, code("board in case"), &packed.name[b], note, None) {
             deeds.push(Deed::ChooseBoard(Some(b)));
         }
     }
@@ -140,7 +140,7 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
     let is_one = first.is_some_and(|f| pieces.all(|p| p.matter.name == f.matter.name));
     let all: Vec<(Word, &str)> = ecad_enclosure::MATTERS.iter().map(|m: &Matter| (Word(m.name), m.name)).collect();
     let now = first.filter(|_| is_one).and_then(|f| all.iter().position(|m| m.1 == f.matter.name));
-    if let Some(matter) = names(ui, at, y, "matter of the case", &all, now) {
+    if let Some(matter) = names(ui, at, y, code("matter of the case"), &all, now) {
         new.say_made_of("", matter);
     }
     if !is_one {
@@ -155,12 +155,12 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
     let ways: [(Said, P); 6] =
         [(say!("Top"), [0.0, 0.0, 1.0]), (say!("Underside"), [0.0, 0.0, -1.0]), (say!("Left"), [-1.0, 0.0, 0.0]), (say!("Right"), [1.0, 0.0, 0.0]), (say!("Front"), [0.0, -1.0, 0.0]), (say!("Back"), [0.0, 1.0, 0.0])];
     let now = ways.iter().position(|w| (0..3).map(|k| w.1[k] * setup.up[k]).sum::<f64>() > 0.9);
-    if let Some(up) = names(ui, at, y, "side that is up", &ways, now) {
+    if let Some(up) = names(ui, at, y, code("side that is up"), &ways, now) {
         new.up = up;
     }
     says(ui, at, y, say!("A fan that blows through it, in m³ an hour"), theme::QUIET);
     let fans = [(say!("None"), 0.0), (Said::same("5"), 5.0), (Said::same("10"), 10.0), (Said::same("30"), 30.0)];
-    if let Some(fan) = names(ui, at, y, "fan of the case", &fans, fans.iter().position(|f| f.1 == setup.fan)) {
+    if let Some(fan) = names(ui, at, y, code("fan of the case"), &fans, fans.iter().position(|f| f.1 == setup.fan)) {
         new.fan = fan;
     }
     says(
@@ -188,7 +188,7 @@ pub(super) fn leads_there(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, dee
         Some(n) => say!("{n} things do not fit, get too warm, or are not sure"),
     };
     says(ui, at, y, &words, theme::QUIET);
-    if buttons(ui, at, y, &[("to the case".to_owned(), if around.has_case() { say!("See it") } else { say!("Check them in their case") })]).is_some() {
+    if buttons(ui, at, y, &[(code("to the case").to_owned(), if around.has_case() { say!("See it") } else { say!("Check them in their case") })]).is_some() {
         deeds.push(Deed::Case(Do::Open));
     }
 }
@@ -272,7 +272,7 @@ pub(super) fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, boa
     let Some(put) = &packed.boards[board] else {
         let is_said = setup.outside.contains(own);
         says(ui, at, y, if is_said { say!("It is not in this case, as you said") } else { say!("It has no board yet, so it is not in the check") }, theme::QUIET);
-        if is_said && buttons(ui, at, y, &[("into the case".to_owned(), say!("It is in this case"))]).is_some() {
+        if is_said && buttons(ui, at, y, &[(code("into the case").to_owned(), say!("It is in this case"))]).is_some() {
             new.outside.retain(|o| o != own);
             deeds.push(Deed::Case(Do::Say(new)));
         }
@@ -294,7 +294,7 @@ pub(super) fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, boa
     let mut to: Option<Seat> = None;
     let step = if ui.input.mods.shift { 0.1 } else { 1.0 };
     for (k, name) in [say!("To the right"), say!("To the back"), say!("Height")].into_iter().enumerate() {
-        if let Some(way) = stepper(ui, at, y, name, &format!("{:.1} mm", seat.origin[k] + 0.0)) {
+        if let Some(way) = stepper(ui, at, y, name, say!("{:.1} mm", seat.origin[k] + 0.0)) {
             to = Some(seat.moved(std::array::from_fn(|i| if i == k { way * step } else { 0.0 })));
         }
     }
@@ -342,9 +342,9 @@ pub(super) fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, boa
         Some(Ok(Some(w))) => {
             let short = |c: f64| degrees(c).replace("about ", "");
             for &(p, open, inside) in w.parts.iter().take(WARM) {
-                line(ui, at, y, "warm part", name(p as usize), &say!("{} in the open, {} in the case", short(open), short(inside)), None);
+                line(ui, at, y, code("warm part"), name(p as usize), &say!("{} in the open, {} in the case", short(open), short(inside)), None);
             }
-            line(ui, at, y, "warm part", say!("The board itself"), &say!("{} in the open, {} in the case", short(w.board[0]), short(w.board[1])), None);
+            line(ui, at, y, code("warm part"), say!("The board itself"), &say!("{} in the open, {} in the case", short(w.board[0]), short(w.board[1])), None);
             for pad in setup.pads.iter().filter_map(|p| p.strip_prefix(own.as_str())?.strip_prefix('.')) {
                 let thick = (0..).map_while(|i| shown.bodies[board].as_ref().ok()?.board.footprints.get(i)).position(|f| f.reference() == pad).and_then(|i| w.about.pad_thick(i));
                 match thick {
@@ -370,7 +370,7 @@ pub(super) fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, boa
             says(ui, at, y, &say!("Heat of {part}"), theme::QUIET);
             let all = [(say!("Known"), None), (Said::from("0.5 W"), Some(0.5)), (Said::same("1 W"), Some(1.0)), (Said::same("2 W"), Some(2.0)), (Said::same("5 W"), Some(5.0))];
             let is = setup.heat.iter().find(|h| h.0 == full).map(|h| h.1);
-            if let Some(heat) = names(ui, at, y, "heat of a part", &all, all.iter().position(|a| a.1 == is)) {
+            if let Some(heat) = names(ui, at, y, code("heat of a part"), &all, all.iter().position(|a| a.1 == is)) {
                 new.heat.retain(|h| h.0 != full);
                 new.heat.extend(heat.map(|h| (full, h)));
             }
