@@ -93,7 +93,14 @@ pub fn spread_anew(board: &Board, parts: Option<&HashSet<NodeId>>, pattern: Opti
     out.in_way = (0..board.footprints.len()).filter(is_free).filter(hits).map(|i| board.footprints[i].node).collect();
     if parts.is_some() || pattern.is_some() {
         // What was open stays open, so that it fits again on another board or with more parts.
-        out.words = Some(pattern.cloned().unwrap_or_else(|| Pattern { kind: out.spreads[0].pattern.kind.clone(), ..Pattern::default() }).to_string());
+        let kind = out.spreads[0].pattern.kind.clone();
+        let words = match pattern {
+            // Rings that were counted for more or fewer parts than there are.
+            Some(p) if p.places().is_some_and(|n| n != out.moves.len()) && matches!(kind, ecad_pattern::Kind::Rings(_)) => Pattern { kind, ..p.clone() },
+            Some(p) => p.clone(),
+            None => Pattern { kind, ..Pattern::default() },
+        };
+        out.words = Some(words.to_string());
     }
     Ok(out)
 }

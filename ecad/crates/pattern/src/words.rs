@@ -40,6 +40,17 @@ pub struct Pattern {
     pub is_upright: bool,
 }
 
+impl Pattern {
+    /// How many parts it was counted for, if somebody counted.
+    pub fn places(&self) -> Option<usize> {
+        match &self.kind {
+            Kind::Rings(counts) => Some(counts.iter().sum()).filter(|n| *n > 0),
+            Kind::Grid { size: Some([columns, rows]), .. } => Some(columns * rows),
+            _ => None,
+        }
+    }
+}
+
 const FILLERS: [&str; 10] = ["the", "of", "in", "a", "an", "mm", "degrees", "and", "with", "at"];
 
 impl FromStr for Pattern {

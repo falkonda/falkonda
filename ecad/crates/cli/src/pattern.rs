@@ -47,6 +47,9 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         return Ok(ExitCode::SUCCESS);
     }
     let found = spread_anew(&board, (!parts.is_empty()).then_some(&parts), pattern.as_ref())?;
+    if let Some(n) = pattern.as_ref().and_then(Pattern::places).filter(|n| *n != found.moves.len() && !is_json) {
+        println!("this pattern is counted for {n} parts and there are {}: spread as {}", found.moves.len(), found.spreads[0].pattern);
+    }
     let before = board.clone();
     let old = found.old_tracks(&board);
     board.edit("Pattern", |e| found.apply(e))?;

@@ -32,7 +32,7 @@ pub use factories::{FACTORIES, Factory, Film, Sort, Verdict};
 pub use facts::{Facts, Warmth};
 pub use files::{Output, archive, files, panel_files};
 pub use ground::add_ground;
-pub use jumpers::{bridge, jumpers};
+pub use jumpers::{bridge, jumpers, told_of_jumpers};
 pub use layers::stacks;
 pub use making::extra_for_back;
 pub use layouts::{Aim, Allowed, Ask, Layout, aims, layouts};
