@@ -7,6 +7,7 @@ mod design;
 mod ipc2581;
 mod odb;
 mod xml;
+mod zones;
 
 pub use ipc2581::ipc2581;
 pub use odb::{odb, odb_files};
