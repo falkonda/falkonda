@@ -316,6 +316,10 @@ impl Team {
         let by = if side == THERE && self.is_git { git::authors(folder, &names) } else { HashMap::new() };
         let mut entries: BTreeMap<(String, u64), Vec<Change>> = BTreeMap::new();
         let newest = found.iter().map(|f| f.3).max().unwrap_or_default().min(now());
+        // Later than all that it follows, even in the same second or if the clock of somebody else is ahead.
+        let next = |part: &str| self.known.parts.get(part).and_then(|l| Some(l.now()?.when + 1)).unwrap_or(0);
+        let ours = found.iter().map(|f| next(&f.0)).max().unwrap_or(0).max(now());
+        let theirs: HashMap<String, u64> = names.iter().map(|n| (n.clone(), next(n))).collect();
         for (part, text, after, _, at_head) in found {
             let text = if side == HERE { self.for_others(&part, text, notes) } else { text };
             let version = ledger.keep_version(&text).map_err(failed(&ledger.root))?;
@@ -325,8 +329,11 @@ impl Team {
             let what = self.told_since(&part, &after, &text);
             let way = if side == HERE { Way::Made } else { Way::Outside };
             let who = match side {
-                HERE => (self.who.clone(), now()),
-                _ => by.get(&part).cloned().unwrap_or((String::new(), newest)),
+                HERE => (self.who.clone(), ours),
+                _ => {
+                    let (who, when) = by.get(&part).cloned().unwrap_or((String::new(), newest));
+                    (who, when.max(theirs[&part]))
+                }
             };
             entries.entry(who).or_default().push(Change { part, version: Some(version), after, way, what, ..Change::default() });
         }
@@ -381,7 +388,8 @@ impl Team {
                 let older = [mine, theirs];
                 let older = older.iter().filter(is_open).flat_map(|c| &c.clashes);
                 older.for_each(|c| if !change.clashes.contains(c) { change.clashes.push(c.clone()) });
-                let entry = Entry { who: String::new(), when: mine.when.max(theirs.when), changes: vec![change], marks: Vec::new() };
+                let entry = Entry { who: String::new(), when: mine.when.max(theirs.when) + 1, changes: vec![change]
+, marks: Vec::new() };
                 let count = line.changes.len();
                 self.write_down(entry, false)?;
                 if self.known.parts[&part].changes.len() == count {
