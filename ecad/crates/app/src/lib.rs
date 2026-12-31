@@ -68,6 +68,7 @@ mod clashes;
 mod clip;
 pub mod colors;
 mod compare;
+mod corners;
 mod course;
 mod create;
 mod decided;

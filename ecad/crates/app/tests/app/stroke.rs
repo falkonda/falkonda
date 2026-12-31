@@ -176,3 +176,48 @@ fn a_line_to_nowhere_says_what_to_do_and_escape_forgets_it() {
     p.presses(Key::Escape);
     assert_eq!(p.app.stroke_note(), "");
 }
+
+#[test]
+fn a_bus_with_round_corners() {
+    let mut p = person();
+    p.presses(Key::Letter('q'));
+    p.clicks_button("Round");
+    draws(&mut p, &[[10.0, 20.0], [20.0, 8.0], [40.0, 8.0], [50.0, 20.0]]);
+    let arcs = |p: &Person| p.doc().board.tracks.iter().filter(|t| t.arc().is_some()).count();
+    assert_eq!(laid(&p).len(), 7);
+    assert!(arcs(&p) >= 14, "{}", arcs(&p));
+    // The same line once more, as it is chosen now.
+    p.clicks_button("Sharp, 45°");
+    p.waits_for_the_router();
+    assert_eq!((laid(&p).len(), arcs(&p)), (7, 0));
+}
+
+#[test]
+fn a_thinner_width_is_offered_where_there_is_no_room() {
+    // Between two walls is room for seven tracks of 0.2 mm, but not of 0.5 mm.
+    let mut board = board();
+    let wall = |a: f64, b: f64| {
+        format!(r#"(segment (start 30 {a}) (end 30 {b}) (width 0.5) (layer "F.Cu") (net "W") (locked yes))"#)
+    };
+    let text = board.doc.write(Default::default());
+    let text = format!("{}{}{})", text.trim_end().trim_end_matches(')'), wall(1.0, 17.9), wall(22.1, 39.0));
+    board = Board::parse(&text).unwrap();
+    let mut p = Person::at(Document::new("board.kicad_pcb".into(), board));
+    p.presses(Key::Letter('q'));
+    p.clicks_button("Leave it open");
+    draws(&mut p, &[[10.0, 20.0], [30.0, 20.0], [50.0, 20.0]]);
+    // The usual width fits, a wide one does not.
+    while p.app.place_of_button("thinner").is_none() {
+        assert_eq!(laid(&p).len(), 8);
+        p.clicks_button("line more");
+        p.waits_for_the_router();
+        p.wait(0.05);
+    }
+    let words = p.app.notice.as_ref().unwrap().text.clone();
+    assert!(laid(&p).len() < 8, "{words} {:?}", laid(&p));
+    p.clicks_button("thinner");
+    p.waits_for_the_router();
+    assert_eq!(p.app.notice.as_ref().unwrap().text, "7 tracks laid along your line");
+    p.wait(0.05);
+    assert!(p.app.place_of_button("thinner").is_none());
+}

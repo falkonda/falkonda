@@ -105,6 +105,62 @@ pub struct Sketched {
     pub left: Vec<NetId>,
 }
 
+/// A thinner width, with which more tracks have a way along a line.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Thinner {
+    pub width: Nm,
+    /// So many tracks can be laid then.
+    pub laid: usize,
+}
+
+/// Widths that a line is tried with if its tracks find no room.
+const THINNER: [Nm; 9] = [75_000, 100_000, 125_000, 150_000, 200_000, 250_000, 300_000, 400_000, 500_000];
+
+impl Sketched {
+    /// Looks for a width with which more of the tracks have a way, if some found none: the largest one that
+    /// is as good as the thinnest. That one comes first, as it is soon known what has room. `new` makes a router for the board without them.
+    pub fn thinner<'a>(
+        &self,
+        new: &dyn Fn() -> Router<'a>,
+        ties: &[Tie],
+        sketch: &Sketch,
+        wish: &dyn Fn(NetId, Layer) -> Wish,
+        patience: Duration,
+    ) -> Option<Thinner> {
+        if self.left.is_empty() {
+            return None;
+        }
+        let until = Instant::now() + patience;
+        let layer = sketch.strokes.first()?.layer;
+        let mut router = new();
+        let number = router.layers.number(layer).unwrap_or(0);
+        let nets: Vec<(NetId, Spot)> = ties.iter().filter_map(|t| Some((router.net_at(t)?, t.from))).collect();
+        let usual = nets.iter().map(|&(net, spot)| {
+            wish(net, layer).width.unwrap_or_else(|| router.sizes(spot, layer).width)
+        });
+        let widest = usual.max()?;
+        let least = nets.iter().map(|&(net, spot)| {
+            router.world.rules.least_width(Net::new(net.0), spot.at, number)
+        });
+        let least = least.max()?;
+        let mut best: Option<Thinner> = None;
+        for width in THINNER.into_iter().filter(|&w| w < widest && w >= least) {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            let thin = |net: NetId, layer: Layer| Wish { width: Some(width), ..wish(net, layer) };
+            let laid = router.follow_sketch(ties, sketch, &thin, left).laid.len();
+            if laid < best.map_or(self.laid.len() + 1, |b| b.laid) {
+                break;
+            }
+            best = Some(Thinner { width, laid });
+            router = new();
+        }
+        best
+    }
+}
+
 /// So many parts a net may have to count as a signal from one part to another.
 const MOST_PARTS: usize = 4;
 

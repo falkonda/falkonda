@@ -222,6 +222,8 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Fanout, &[], &["Fanout", "BGA escape", "Escape routing", "Dog bone", "Breakout"]),
     (Command::Fanout, &[Altium], &["Fanout Component"]),
     (Command::Fanout, &[OrCad], &["Create Fanout"]),
+    (Command::RoundOff, &[], &["Curved tracks", "Arcs", "Rounded traces"]),
+    (Command::RoundOff, &[KiCad], &["Fillet Tracks"]),
     (Command::Rows, &[], &["Via stitching", "Via fence", "Via shielding", "Stitching vias", "Guard ring"]),
     (Command::Label, &[KiCad, Altium, EasyEda], &["Net Label"]),
     (Command::Label, &[OrCad], &["Net Alias"]),
