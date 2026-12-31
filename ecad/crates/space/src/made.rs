@@ -31,6 +31,8 @@ pub(crate) struct Plan {
     /// The true dimensions, if the footprint has them or it is a part that is known, and what is
     /// printed on it.
     casing: Option<(Placed, String)>,
+    /// What stands on the part, also if it has a model.
+    marking: String,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -194,6 +196,45 @@ fn marking(f: &Footprint) -> String {
     own.replace("\\n", "\n").lines().take(4).map(str::trim).collect::<Vec<_>>().join("\n")
 }
 
+/// What the maker prints on this part. Makers print codes on resistors, and nothing on the smallest ones.
+fn printed(f: &Footprint, name: &str) -> String {
+    let own = f.field("Marking").is_some();
+    if own || !name.starts_with("R_") {
+        return marking(f);
+    }
+    let size = name.trim_start_matches("R_").get(..4).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    let digits = if size >= 805 { 3 } else { 2 };
+    if size < 603 { String::new() } else { f.field("Value").and_then(|v| code(v, digits)).unwrap_or_default() }
+}
+
+/// The code for a resistance: its first digits, then how many zeros follow. `4k7` is `472`, and `4R7` stays as it is.
+fn code(value: &str, digits: usize) -> Option<String> {
+    let value = value.split([' ', '/', ',']).next()?.trim_end_matches(['Ω', 'Ω']).trim_end_matches("ohm");
+    let at = value.find(|c: char| !c.is_ascii_digit() && c != '.');
+    let (whole, rest) = value.split_at(at.unwrap_or(value.len()));
+    let mut rest = rest.chars();
+    let unit = match rest.next() {
+        None | Some('R') => 1.0,
+        Some('k' | 'K') => 1e3,
+        Some('M') => 1e6,
+        Some('m') => 1e-3,
+        _ => return None,
+    };
+    let ohms = if rest.as_str().is_empty() { whole.parse::<f64>() } else { format!("{whole}.{}", rest.as_str()).parse() };
+    let ohms = ohms.ok()? * unit;
+    if ohms == 0.0 {
+        return Some("0".repeat(digits + 1));
+    }
+    let least = 10f64.powi(digits as i32 - 1);
+    if ohms < least {
+        let text = format!("{:.*}", digits - 1, ohms);
+        return Some(text.trim_end_matches('0').replacen('.', "R", 1)).filter(|t| t.len() > 1);
+    }
+    let zeros = (ohms / least).log10().floor() as i32;
+    let zeros = zeros + i32::from((ohms / 10f64.powi(zeros)).round() >= least * 10.0);
+    Some(format!("{}{zeros}", (ohms / 10f64.powi(zeros)).round()))
+}
+
 impl Plan {
     /// `None` for footprints that stand for no part.
     pub fn new(f: &Footprint, thickness: f32) -> Option<Plan> {
@@ -293,6 +334,7 @@ impl Plan {
             height,
             thickness,
             casing: casing.map(|c| (c, marking(f))),
+            marking: printed(f, name),
         })
     }
 
@@ -329,15 +371,32 @@ impl Plan {
         )
     }
 
+    /// The same for footprints that would get the same solder and marking. `None` if they get none.
+    pub fn dress_key(&self) -> Option<String> {
+        let r = |p: P2| p.map(|c| (c * 200.0).round() as i32);
+        let pads: Vec<_> = self.lying().into_iter().map(|p| p.map(r)).collect();
+        (!pads.is_empty() || !self.marking.is_empty()).then(|| format!("{:?} {}", pads, self.marking))
+    }
+
+    /// What the board adds to a model of this part.
+    pub fn dress(&self, model: &Solid) -> Solid {
+        ecad_casing::dress(model, &self.lying(), &self.marking.lines().collect::<Vec<_>>())
+    }
+
+    /// The pads that lie on the board, by their middles and halves. They are turned by quarters, or the part does not
+    /// fit them anyway.
+    fn lying(&self) -> Vec<[P2; 2]> {
+        let lying = self.leads.iter().filter(|l| l.hole.is_none());
+        lying.map(|l| {
+            let [a, b] = l.half;
+            [l.at, [a[0].abs() + b[0].abs(), a[1].abs() + b[1].abs()]]
+        }).collect()
+    }
+
     pub fn solid(&self) -> Solid {
         if let Some((casing, marking)) = &self.casing {
-            // Pads are turned by quarters, or the part does not fit them anyway.
-            let pads = self.leads.iter().filter(|l| l.hole.is_none()).map(|l| {
-                let [a, b] = l.half;
-                [l.at, [a[0].abs() + b[0].abs(), a[1].abs() + b[1].abs()]]
-            });
             let marking: Vec<&str> = marking.lines().collect();
-            return casing.solid(&marking, &pads.collect::<Vec<_>>());
+            return casing.solid(&marking, &self.lying());
         }
         let kin = kin(&self.library, &self.name);
         let [low, high] = bounds(&self.outline);
@@ -715,6 +774,17 @@ impl Builder {
 mod tests {
     use super::*;
     use ecad_board::Board;
+
+    #[test]
+    fn resistors_get_their_code() {
+        for (value, digits, want) in [
+            ("10k", 2, "103"), ("4k7", 2, "472"), ("4R7", 2, "4R7"), ("0", 2, "000"), ("100", 2, "101"), ("1M", 2, "105"),
+            ("10k", 3, "1002"), ("49.9k 1%", 3, "4992"), ("330 ohm", 2, "331"), ("99.9", 2, "101"),
+        ] {
+            assert_eq!(code(value, digits).as_deref(), Some(want), "{value}");
+        }
+        assert_eq!(code("DNP", 2), None);
+    }
 
     fn body_of(library: &str, name: &str) -> Solid {
         plan_of(library, name).solid()

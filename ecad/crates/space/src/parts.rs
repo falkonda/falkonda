@@ -19,6 +19,8 @@ pub enum Source {
     BuiltIn(usize),
     /// There is no model, so a body is made from this footprint. The text changes with it.
     Made(u32, String),
+    /// What the board adds to this model of a footprint: solder, and what is printed on the part. The text changes with it.
+    Dress(Box<Source>, u32, String),
 }
 
 /// One model of a footprint.
@@ -94,6 +96,17 @@ pub fn parts(
             {
                 out.push(part(Some(source.clone()), place.after(&m.place), m.opacity));
             }
+        }
+        // Only one that stands as its library made it lies on the board in a known way.
+        if out.len() == before + 1
+            && let Some(source @ (Source::File(_) | Source::BuiltIn(_))) = &out[before].source
+            && out[before].place == place
+            && out[before].opacity == 1.0
+            && let Some(key) = plan.as_ref().and_then(|p| p.dress_key())
+        {
+            let first = *made.entry(format!("{source:?} {key}")).or_insert(i as u32);
+            let dress = Source::Dress(Box::new(source.clone()), first, key);
+            out.push(part(Some(dress), place, 1.0));
         }
         if out.len() == before {
             let key = plan.as_ref().map(|p| p.key());

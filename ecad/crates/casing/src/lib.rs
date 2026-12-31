@@ -4,6 +4,7 @@
 //!
 //! All dimensions are in millimetres. The board is at height 0 and the first pin at the top left.
 
+mod dress;
 mod known;
 mod mesh;
 mod package;
@@ -12,6 +13,7 @@ mod radio;
 mod through;
 mod words;
 
+pub use dress::dress;
 pub use known::{Footing, Land, Placed, recognize};
 pub use package::footprint;
 pub use power::{Back, Tab, Upright};

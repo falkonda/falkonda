@@ -208,6 +208,9 @@ fn one(f: &mut File, zero: Id, board: &Board, space: &Space, shelf: &Shelf, shif
         let footprint = &board.footprints[p.footprint as usize];
         let own = |what: &str| Some(what.trim()).filter(|w| !w.is_empty()).map(str::to_owned);
         let reference = own(footprint.reference()).unwrap_or_else(|| "part".to_owned());
+        if matches!(p.source, Some(Source::Dress(..))) {
+            continue;
+        }
         let Some(source) = &p.source else {
             out.missing.push(reference);
             continue;
@@ -344,7 +347,7 @@ fn title(source: &Source, board: &Board) -> String {
             let name = ecad_models::built_in().names().nth(*i).unwrap_or("part");
             name.rsplit('/').next().unwrap_or(name).to_owned()
         }
-        Source::Made(i, _) => {
+        Source::Made(i, _) | Source::Dress(_, i, _) => {
             let id = &board.footprints[*i as usize].lib_id;
             id.rsplit(':').next().unwrap_or(id).to_owned()
         }
