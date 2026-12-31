@@ -229,6 +229,13 @@ impl<'l> Look<'l> {
         new
     }
 
+    /// The pads that tracks from before join, those of each run by themselves.
+    fn by_hand(&self, layout: &Layout) -> Vec<HashSet<(usize, usize)>> {
+        let is_by_hand = |c: &NodeId| !self.tracks.contains_key(c) && !self.vias.contains_key(c);
+        let runs = layout.runs.iter().filter(|r| r.copper.iter().all(|c| is_by_hand(&c.node)));
+        runs.map(|r| r.pads.iter().map(|p| (layout.parts[p.0], p.1)).collect()).collect()
+    }
+
     /// The runs of a circuit, brought somewhere else. Bows do not go along.
     fn runs(&self, state: &State, layout: &Layout, way: &Way) -> Vec<Run> {
         let board = self.network.contacts.outlines.board;
@@ -288,6 +295,7 @@ fn take<'a>(look: &Look, state: &State, task: &'a Task, world: &mut World<'a>, t
     let mut runs = look.runs(state, &layout, &twin.way);
     let has_partner = |r: &Run| twin.nets.get(&r.net).is_some_and(|n| partner(*n).is_some());
     runs.sort_by_key(|r| !has_partner(r));
+    let by_hand = look.by_hand(&look.layout(all.all().collect()));
     // Lines of pairs that have no room. The other line is of no use then.
     let mut lost: HashSet<NetId> = HashSet::new();
     let mut pairs: Vec<(NetId, Vec<u32>)> = Vec::new();
@@ -302,6 +310,11 @@ fn take<'a>(look: &Look, state: &State, task: &'a Task, world: &mut World<'a>, t
             continue;
         };
         if !task.plan.routes(net) {
+            continue;
+        }
+        // What somebody laid here stays the only way.
+        if by_hand.iter().any(|b| run.pads.iter().all(|p| b.contains(p))) {
+            out.left.extend(run.pads);
             continue;
         }
         if let Some(why) = why_not(net) {
@@ -362,7 +375,7 @@ fn pad_there(board: &Board, twin: &Twin, from: &Twin, slot: usize, pad: usize) -
 }
 
 /// Gives circuits that stand alike the tracks of the best of them. Those of others that are in the way stay for now.
-fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Twins, banned: &Banned, state: &mut State) -> Option<(usize, Alike)> {
+fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Twins, banned: &Banned, state: &mut State) -> Option<((usize, Alike), bool)> {
     let mut with = board.clone();
     state.copper().0.add_to(&mut with).ok()?;
     let outlines = Outlines::without_rules(&with, MAX_ERROR);
@@ -381,8 +394,7 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     let runs: Vec<Vec<Run>> = own.iter().map(|l| look.runs(state, l, &Way::NONE)).collect();
     let costs: Vec<f64> = twins.iter().zip(&runs).map(|(t, r)| cost_of(board, task, t, r)).collect();
     // Who laid tracks in one of them by hand wants the others like that.
-    let is_by_hand = |c: &NodeId| !look.tracks.contains_key(c) && !look.vias.contains_key(c);
-    let by_hand: Vec<usize> = own.iter().map(|l| l.runs.iter().filter(|r| r.copper.iter().all(|c| is_by_hand(&c.node))).map(|r| r.pads.len().saturating_sub(1)).sum()).collect();
+    let by_hand: Vec<usize> = own.iter().map(|l| look.by_hand(l).iter().map(|b| b.len().saturating_sub(1)).sum()).collect();
     let most = by_hand.iter().copied().max().unwrap_or(0);
     let mut order: Vec<usize> = (0..twins.len()).filter(|&i| !runs[i].is_empty() && by_hand[i] == most).collect();
     order.sort_by(|&a, &b| costs[a].total_cmp(&costs[b]).then(a.cmp(&b)));
@@ -447,7 +459,7 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     state.vias.retain(|_| i.next().is_none_or(|i| !no_vias.contains(&i)));
     state.tracks.extend(new.tracks);
     state.vias.extend(new.vias);
-    Some((best, told))
+    Some(((best, told), most > 0))
 }
 
 /// Takes away what is too close to tracks that are alike now, and what hangs loose then.
@@ -666,9 +678,10 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
     let mut cheaper = 0..CHEAPER;
     loop {
         let mut state = State::of(out);
-        let (mut told, mut kept) = (Vec::new(), Vec::new());
+        let (mut told, mut kept, mut by_hand) = (Vec::new(), Vec::new(), false);
         for (i, twins) in groups.iter().enumerate() {
-            if let Some(t) = lay_alike(board, &task, &fixed, i, twins, &banned, &mut state) {
+            if let Some((t, is_by_hand)) = lay_alike(board, &task, &fixed, i, twins, &banned, &mut state) {
+                by_hand |= is_by_hand;
                 told.push(t);
                 kept.push(twins);
             }
@@ -681,7 +694,8 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
             let now = (new.open.len(), cost(&task, &new.copper));
             say(format!("open {} and {}, cost {:.0} and {:.0}, vias {} and {}, {} steps of {steps}", before.0, now.0, before.1, now.1, out.copper.vias.len(), new.copper.vias.len(), own.steps()));
             if now.0 <= before.0 {
-                let is_worth_it = now.1 <= before.1 * WORTH_IT;
+                // Who laid one by hand has a reason for longer ways.
+                let is_worth_it = by_hand || now.1 <= before.1 * WORTH_IT;
                 if !is_worth_it && cheaper.next().is_some() && ban_dear(board, &task, &state, &out.copper, &new.copper, &mut banned) > 0 && !watch.is_late() {
                     say(format!("{} nets of circuits have ways of their own", banned.len()));
                     continue;
