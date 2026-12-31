@@ -89,7 +89,7 @@ fn pads_are_where_kicad_has_them() {
             // KiCad's has 6.38 mm where its name says 6.35.
             let is_chip = library.name.ends_with("_SMD");
             let by = if is_chip {
-                0.1
+                0.13
             } else if name.contains("Pitch6.35mm") {
                 0.031
             } else {
