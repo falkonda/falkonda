@@ -1,10 +1,9 @@
 //! Crystals: those for the surface by the sheets of the makers, and watch crystals in a small can.
 
-use crate::draw::{Page, ROOM, mm};
+use crate::draw::{BY_HAND, Page, ROOM, mm};
 use std::fmt::Write;
 
 /// How much longer pads for soldering by hand are.
-const BY_HAND: f64 = 1.0;
 
 struct Crystal {
     /// Of the name, with the size of the body at its end.

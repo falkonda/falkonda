@@ -312,6 +312,18 @@ fn pads_are_where_kicad_has_them() {
                     && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
                         // How much longer they are, and the copper under a can, is ours to say.
+                        _ if ["Diode_SMD", "Package_TO_SOT_SMD"].contains(&library.name)
+                            && name.to_lowercase().ends_with("_handsoldering") =>
+                        {
+                            // The same leads lie on them: three quarters of the shorter one is shared.
+                            let ends = |p: &Pad| [-0.5, 0.5].map(|s| p.at[0].abs() + s * p.size[0]);
+                            let ([a_in, a_out], [b_in, b_out]) = (ends(a), ends(b));
+                            let shared = a_out.min(b_out) - a_in.max(b_in);
+                            a.at[0] * b.at[0] > 0.0
+                                && (a.at[1] - b.at[1]).abs() < 1e-6
+                                && (a.size[1] - b.size[1]).abs() < 0.41
+                                && shared > 0.75 * a.size[0].min(b.size[0])
+                        }
                         _ if library.name == "Crystal" && name.ends_with("_HandSoldering") => {
                             (0..2).all(|i| {
                                 let inner = |p: &Pad| p.at[i].abs() - p.size[i] / 2.0;
