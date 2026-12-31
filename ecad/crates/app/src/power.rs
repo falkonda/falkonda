@@ -556,7 +556,10 @@ impl App {
         }
         let style = text(theme::SMALL, theme::TEXT).medium();
         let w = self.ui.width(words, style) + 12.0;
-        let label = Area::new(x + 13.0, y - 10.0, w, 20.0);
+        // On the other side where a panel would cover it.
+        let free = (self.camera.size()[0] - self.insets()[2]) as f32 / k;
+        let left = if x + 13.0 + w > free { x - 13.0 - w } else { x + 13.0 };
+        let label = Area::new(left, y - 10.0, w, 20.0);
         self.ui.fill(label, theme::SMALL_RADIUS, theme::PANEL);
         self.ui.text(label, Side::Center, words, style);
     }
