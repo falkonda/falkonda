@@ -797,7 +797,7 @@ fn value_after(text: &str, letter: char) -> Option<&str> {
 }
 
 /// What a shape covers on its way along a path.
-fn swept(stamp: &Stamp, path: &Path) -> PolySet {
+pub fn swept(stamp: &Stamp, path: &Path) -> PolySet {
     let shape = stamp.area();
     let mut out = PolySet::new();
     let mut put = |at: Pt, area: &PolySet| {

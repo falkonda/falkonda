@@ -1,7 +1,7 @@
 //! Makes a board of each folder of Gerber files, makes Gerber files of the board, and compares
 //! both: `cargo run --example again -- OUT FOLDER...`
 
-use ecad_gerber::{compare, drill, set};
+use ecad_gerber::{compare, set};
 use std::path::Path;
 use std::time::Instant;
 
@@ -89,10 +89,8 @@ fn main() {
     for folder in args {
         let mut all = Vec::new();
         files(Path::new(&folder), "", &mut all);
-        for (n, mut set) in set::read("board", &all).into_iter().enumerate() {
+        for (n, set) in ecad_gerber::sets("board", &all).into_iter().enumerate() {
             let start = Instant::now();
-            let again = |name: &str, form| drill::read(&all.iter().find(|f| f.0 == name)?.1, Some(form)).ok();
-            set.align(&again);
             let import = ecad_gerber::build::import(&set);
             let read = start.elapsed().as_millis();
             let written = import.write();

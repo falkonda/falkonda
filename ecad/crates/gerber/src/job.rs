@@ -13,7 +13,7 @@ pub struct Job {
     pub files: Vec<(String, String)>,
     pub thickness: Option<Nm>,
     pub layers: Option<u32>,
-    stack: Vec<Value>,
+    pub(crate) stack: Vec<Value>,
 }
 
 pub fn is_one(head: &[u8]) -> bool {

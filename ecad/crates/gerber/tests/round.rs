@@ -84,3 +84,20 @@ fn a_board_made_of_the_files_makes_the_same_files() {
         }
     }
 }
+
+/// ODB++ and Gerber files of the same board show the same copper, holes, nets and parts.
+#[test]
+fn odb_files_say_the_same_as_gerber_files() {
+    for name in BOARDS {
+        let own = board(name);
+        let stamp = Stamp::at(0);
+        let (file, packed) = ecad_exchange::odb(&Job { board: &own, name: "own", stamp: &stamp });
+        let files = ecad_gerber::pack::unpack(&file, packed).expect("our own archive opens");
+        let sets = ecad_gerber::sets("own", &files);
+        assert_eq!(sets.len(), 1, "{name}");
+        assert!(sets[0].remarks.is_empty(), "{name}: {:?}", sets[0].remarks);
+        for d in compare::compare(&compare::of_board(&own, "own"), &sets[0], compare::FINE) {
+            assert!(d.is_none(), "{name} {}: {:?} {:?}", d.name, d.missing, d.places());
+        }
+    }
+}
