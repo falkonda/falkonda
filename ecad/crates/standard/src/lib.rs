@@ -4,6 +4,7 @@
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod bga;
 mod can;
 mod chip;
 mod diode;
@@ -12,6 +13,9 @@ mod draw;
 mod fiducial;
 mod header;
 mod hole;
+mod jst;
+mod lead;
+mod plug;
 mod power;
 mod probe;
 mod qfn;
@@ -49,6 +53,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: tantalum::all(),
         },
         Library {
+            name: "Connector_JST",
+            description: "Headers of JST for cables",
+            footprints: jst::all(),
+        },
+        Library {
             name: "Connector_PinHeader_1.27mm",
             description: "Pin headers with a pitch of 1.27 mm",
             footprints: header::headers_1_27(),
@@ -74,6 +83,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: header::sockets(),
         },
         Library {
+            name: "Connector_Wire",
+            description: "Places to solder wires to",
+            footprints: lead::all(),
+        },
+        Library {
             name: "Fiducial",
             description: "Marks by which machines find the board",
             footprints: fiducial::all(),
@@ -87,6 +101,11 @@ pub fn libraries() -> Vec<Library> {
             name: "NetTie",
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
+        },
+        Library {
+            name: "Package_BGA",
+            description: "Chips with balls of solder below them",
+            footprints: bga::all(),
         },
         Library {
             name: "Package_DIP",

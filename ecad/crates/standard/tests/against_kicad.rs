@@ -49,7 +49,9 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 24] = [
+const PARTLY: [&str; 26] = [
+    "Connector_JST",
+    "Package_BGA",
     "Crystal",
     "Package_TO_SOT_THT",
     "Resistor_THT",
@@ -116,6 +118,13 @@ fn pads_are_where_kicad_has_them() {
                     let count = all.len();
                     all.retain(|p| !is_via(p));
                     assert!(name.ends_with("Via") == (all.len() < count), "{name}");
+                }
+                all
+            });
+            // KiCad draws pad 1 of these by its corners, and its size is that of a square within.
+            let [ours, kicads] = [ours, kicads].map(|mut all| {
+                if name.contains("-ZESK-") {
+                    all.iter_mut().filter(|p| p.number == "1").for_each(|p| p.size = [1.4, 1.75]);
                 }
                 all
             });
@@ -198,6 +207,8 @@ fn pads_are_where_kicad_has_them() {
             // for 0.65 mm, SOD-323 0.6 mm long where leads can lie on 0.8 mm.
             let size_by = match library.name {
                 "Diode_SMD" => 0.41,
+                // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
+                "Package_BGA" => 0.101,
                 "Fuse" => 0.38,
                 "Inductor_SMD" => 0.26,
                 _ => 0.21,

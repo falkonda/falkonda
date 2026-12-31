@@ -36,6 +36,11 @@ impl Page {
         Page::with("smd", name, about, tags, 0.0, inside, ends)
     }
 
+    /// The same, where the middle of the part is not at 0.
+    pub fn flat_at(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
+        Page::with("smd", name, about, tags, middle, 1.0, ends)
+    }
+
     fn with(
         attr: &str,
         name: &str,
