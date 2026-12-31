@@ -32,6 +32,8 @@ pub(crate) struct Versions {
     pub page_stamps: Vec<Option<Stamp>>,
     /// A name for each change up to the present state, and then for those that were taken back.
     marks: Vec<Mark>,
+    /// The files hold something else that another program wrote and nobody wanted, or could read.
+    is_overwritten: bool,
 }
 
 /// Names one change, so that it can be found again among others. No two documents have the same.
@@ -102,6 +104,7 @@ impl Versions {
 
     /// The present state is what the files say.
     pub fn is_in_files(&mut self) {
+        self.is_overwritten = false;
         self.saved = Saved::At(self.now);
     }
 
@@ -325,7 +328,18 @@ impl Document {
     }
 
     pub fn is_unsaved(&self) -> bool {
+        self.versions.is_overwritten || self.has_changes()
+    }
+
+    /// Whether something was done here since it was saved.
+    pub(crate) fn has_changes(&self) -> bool {
         self.names_changed || !matches!(self.versions.saved, Saved::At(v) if v == self.versions.now)
+    }
+
+    /// Only the window knows this design now, so it has to be saved.
+    pub(crate) fn is_overwritten(&mut self, pages: impl IntoIterator<Item = usize>) {
+        self.touched.extend(pages);
+        self.versions.is_overwritten = true;
     }
 
     pub fn can_undo(&self) -> bool {
@@ -357,7 +371,7 @@ impl Document {
     pub fn save(&mut self) -> std::io::Result<()> {
         if self.is_schematic() {
             self.save_pages()?;
-            self.versions.saved = Saved::At(self.versions.now);
+            self.versions.is_in_files();
             return Ok(());
         }
         // A link stays a link: what it leads to is written.
@@ -370,7 +384,7 @@ impl Document {
             ecad_finish::keep(Arc::make_mut(&mut self.board), &path)?;
         }
         self.versions.stamp = Stamp::of(&path);
-        self.versions.saved = Saved::At(self.versions.now);
+        self.versions.is_in_files();
         Ok(())
     }
 

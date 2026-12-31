@@ -25,7 +25,6 @@ use std::time::{Duration, Instant};
 
 const FACTS: f32 = 280.0;
 const NAMES: f32 = 78.0;
-const GAP: f32 = 8.0;
 const STEP: f32 = 6.0;
 const LINE: f32 = 18.0;
 /// How near the pointer has to be, in points.

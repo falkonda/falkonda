@@ -134,7 +134,7 @@ fn ticks(outline: &[Pt]) -> Vec<(Pt, Pt)> {
 
 /// The part of a line that is in the box.
 fn cut(a: Pt, b: Pt, within: Rect) -> Option<(Pt, Pt)> {
-    let ends = [a, b].map(|p| [(p.x - within.min.x) as f64, (p.y - within.min.y) as f64]);
+    let ends = [a, b].map(|p| [f64::from(p.x) - f64::from(within.min.x), f64::from(p.y) - f64::from(within.min.y)]);
     let (w, h) = within.size();
     let [a, b] = crate::loose::clipped(ends, [w as f64, h as f64])?
         .map(|[x, y]| pt(within.min.x + x.round() as i32, within.min.y + y.round() as i32));

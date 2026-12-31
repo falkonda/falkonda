@@ -72,7 +72,7 @@ impl Advisor {
             all.min_by(|a, b| mm(a.0, a.1).total_cmp(&mm(b.0, b.1))).expect("both have pads")
         };
         let length = |by: f64| lines.iter().map(|l| nearest(l, by)).map(|(a, b)| mm(a, b)).sum::<f64>();
-        let (w, h) = ((around.max.x - around.min.x) as f64, (around.max.y - around.min.y) as f64);
+        let (w, h) = (f64::from(around.max.x) - f64::from(around.min.x), f64::from(around.max.y) - f64::from(around.min.y));
         let quarters: &[f64] = if (w - h).abs() < SQUARE * w.max(h) { &[180.0, 90.0, 270.0] } else { &[180.0] };
         let now = length(0.0);
         let best = quarters.iter().map(|&by| (by, now - length(by)));

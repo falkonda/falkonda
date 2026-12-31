@@ -401,7 +401,9 @@ impl Hand {
             false => "(text \"outside\" (at 20 20 0) (effects (font (size 1.27 1.27))))",
         };
         let _ = std::fs::write(&path, format!("{}{line}\n){}", &text[..end], &text[end + 1..]));
-        self.waits(1.5);
+        // The files are looked at every quarter of a second, and twice.
+        std::thread::sleep(Duration::from_millis(700));
+        self.waits(1.0);
     }
 
     fn runs(&mut self, c: Command) {
@@ -433,7 +435,8 @@ impl Hand {
             return Some(wrong);
         }
         // What was drawn there and is not saved goes only with its own button.
-        for name in ["close footprint", "close symbol"] {
+        // Drawn and not saved, it has to be pressed twice.
+        for name in ["close footprint", "close symbol", "close footprint", "close symbol"] {
             if let Some(at) = self.app.place_of_button(name) {
                 self.clicks(at, Click::Once);
                 // Something else can have lain behind it.
@@ -448,6 +451,11 @@ impl Hand {
         let paths: Vec<PathBuf> = halves(&self.app).map(|d| d.path.clone()).collect();
         let were: Vec<bool> = halves(&self.app).map(|d| d.path.exists() || d.is_unsaved()).collect();
         self.app.run(Command::Save);
+        self.goes_on(1);
+        // Another program wrote the file, and ours is wanted.
+        if let Some(at) = self.app.place_of_button("Save anyway") {
+            self.clicks(at, Click::Once);
+        }
         let from = Instant::now();
         while self.app.is_unsaved() && from.elapsed() < Duration::from_secs(20) {
             self.waits(0.1);
