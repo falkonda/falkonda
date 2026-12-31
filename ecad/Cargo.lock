@@ -1854,6 +1854,7 @@ dependencies = [
  "ecad-gerber",
  "ecad-import",
  "ecad-pads",
+ "ecad-pcad",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2258,6 +2259,16 @@ dependencies = [
  "ecad-sexpr",
  "flate2",
  "zip",
+]
+
+[[package]]
+name = "ecad-pcad"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
 ]
 
 [[package]]
