@@ -194,8 +194,9 @@ ecad: tools for KiCad boards and schematics
       join                      join the Wi-Fi network that the board opens itself
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
-      --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, RP2040,
-                                ESP32-C6), also .elf, .bin, .uf2 or, for the last two, main.py.
+      --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
+                                nRF52, RP2040, ESP32-C6), also .elf, .bin, .uf2 or, for the last three,
+                                main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
