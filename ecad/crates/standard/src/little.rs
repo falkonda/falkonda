@@ -188,7 +188,23 @@ const KINDS: [Kind; 14] = [
 /// Diodes with one large pad for the heat. In each sheet the pads and the room between them add up to the
 /// whole: SMPA 3.1 + 0.92 + 1.5 = 5.52 mm, PowerDI5 4.86 + 0.852 + 1.4 = 7.112 mm. Where the large one is the
 /// cathode it is number 1, else the small one.
-const DIODES: [Kind; 11] = [
+const DIODES: [Kind; 13] = [
+    // Paste 1.1, copper 1.2 and mask 1.4 mm; 1.6 mm between the pads, 2.8 mm from middle to middle.
+    diode(
+        "Nexperia_CFP3_SOD-123W",
+        "Nexperia SOD123W, CFP3",
+        [2.6, 1.7],
+        &[[-1.4, 0.0, 1.2, 1.2], [1.4, 0.0, 1.2, 1.2]],
+        true,
+    ),
+    // Paste 1.2 x 1.9 and copper 1.4 x 2.1 mm, 4.4 mm from middle to middle.
+    diode(
+        "D_SOD-128",
+        "Nexperia SOD128, CFP5",
+        [3.8, 2.5],
+        &[[-2.2, 0.0, 1.4, 2.1], [2.2, 0.0, 1.4, 2.1]],
+        true,
+    ),
     // Diodes SOD323F wants pads that end at the same places, 2.7 mm from end to end.
     diode(
         "D_SOD-323F",

@@ -490,8 +490,9 @@ type Coil = (
     &'static [&'static str],
     &'static [&'static str],
 );
-const COILS: [Coil; 15] = [
-    // Fastron prints the largest body and the wire: 0.6, 0.7, 0.7 and 0.8 mm.
+const COILS: [Coil; 16] = [
+    // Fastron prints the largest body and the wire: 0.6, 0.6, 0.7, 0.7 and 0.8 mm.
+    ("9.5", "4.0", "Fastron_SMCC", 0.65, 1.0, &["12.70", "15.24"], &["2.54", "5.08"]),
     ("14.0", "4.5", "Fastron_LACC", 0.65, 1.0, &["15.24"], &["5.08", "7.62"]),
     ("16.0", "6.3", "Fastron_VHBCC", 0.75, 1.1, &["20.32", "25.40"], &["5.08", "7.62"]),
     ("16.0", "7.5", "Fastron_XHBCC", 0.75, 1.1, &["20.32", "25.40"], &["5.08", "7.62"]),
@@ -512,7 +513,9 @@ const COILS: [Coil; 15] = [
 /// Upright ones: thickness, pitch, maker and series, the thickest wire with this pitch, hole. Vishay 34015
 /// (IHB), Murata KMP_1400C, Fastron 07HCP.
 type Drum = (&'static str, &'static str, &'static str, f64, f64);
-const DRUMS: [Drum; 36] = [
+const DRUMS: [Drum; 37] = [
+    // Murata KMP_1900RC, which prints the hole of 1.6 mm.
+    ("12.0", "6.00", "Murata_1900R", 0.9, 1.6),
     // Fastron 07M; Abracon AISR-01, AIUR-15 and AIRD-02 (without a series in KiCad's name, and with too small a hole).
     ("10.0", "5.00", "Fastron_07M", 0.7, 1.3),
     ("10.5", "5.00", "Abacron_AISR-01", 0.75, 1.3),
@@ -553,7 +556,10 @@ const DRUMS: [Drum; 36] = [
 ];
 
 /// Ring cores that lie: Vishay 34079, Bourns 2300 of 07/09.
-const LYING_RINGS: [Drum; 13] = [
+const LYING_RINGS: [Drum; 15] = [
+    // Bourns 2200: wires of 0.034 and 0.027 inch.
+    ("24.1", "21.80", "Bourns_2200", 0.95, 1.3),
+    ("24.1", "23.10", "Bourns_2200", 0.75, 1.3),
     // Bourns 2100: wires of up to 1.07 mm 19.1 mm apart, and of up to 1.35 mm 19.6 mm apart.
     ("21.8", "19.10", "Bourns_2100", 1.12, 1.5),
     ("21.8", "19.60", "Bourns_2100", 1.4, 1.8),

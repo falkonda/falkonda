@@ -181,9 +181,15 @@ fn pads_are_where_kicad_has_them() {
             };
             // KiCad has one hole for all wires of Pulse and Bourns, 1.5 or 1.8 mm, and 1.0 mm for the wires of
             // 1.0 mm of Abracon.
-            let is_coil = ["_Pulse_", "D21.8mm_P19.10", "L_Radial_D18.0mm", "L_Radial_D21.0mm_P19"]
-                .iter()
-                .any(|part| name.contains(part));
+            let is_coil = [
+                "_Pulse_",
+                "D21.8mm_P19.10",
+                "Bourns_2200",
+                "L_Radial_D18.0mm",
+                "L_Radial_D21.0mm_P19",
+            ]
+            .iter()
+            .any(|part| name.contains(part));
             // KiCad's has 6.38 mm where its name says 6.35.
             let is_chip = library.name.ends_with("_SMD") || library.name == "Fuse";
             let by = if name == "Fuse_Bourns_MF-RHT1300" {
