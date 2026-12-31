@@ -91,6 +91,7 @@ fn kind(way: Way) -> &'static str {
         Way::Down => "Switched, down",
         Way::DownWithDiode => "Switched, diode",
         Way::Up => "Switched, up",
+        Way::Both => "Up and down",
     }
 }
 
@@ -117,6 +118,7 @@ impl Figures {
 pub fn table(all: &[Offer]) -> Vec<(&'static str, Vec<String>)> {
     let row = |name, of: fn(&Figures) -> String| (name, all.iter().map(|o| of(&o.figures)).collect());
     let milli = |v: f64| if v > 0.0 { format!("{:.1} mV", 1e3 * v) } else { "None".to_owned() };
+    let dips = |v: f64| if v > 0.0 { format!("about {:.0} mV", 1e3 * v) } else { "Not known".to_owned() };
     let quiet: Vec<String> = all.iter().map(|o| milli(o.figures.ripple)).collect();
     let before: Vec<String> = all.iter().map(|o| milli(o.figures.input_ripple)).collect();
     vec![
@@ -129,6 +131,8 @@ pub fn table(all: &[Offer]) -> Vec<(&'static str, Vec<String>)> {
         row("Chip gets", |f| format!("{:.0} °C", f.hot)),
         ("Output ripple", quiet),
         ("Input ripple", before),
+        ("Phase margin", all.iter().map(|o| o.figures.steady.words()).collect()),
+        ("Dips if load jumps", all.iter().map(|o| dips(o.figures.dips)).collect()),
         row("Room on the board", |f| format!("{:.0} mm²", f.area)),
         row("Parts", |f| f.parts.to_string()),
         row("Price", |f| f.price_class().to_owned()),

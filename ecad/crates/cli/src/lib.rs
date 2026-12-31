@@ -113,6 +113,12 @@ ecad: tools for KiCad boards and schematics
 
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
+  ecad new FOLDER/NAME --with 'ESP32, battery with charger, temperature, small display, two buttons'
+                                a new project with a schematic of finished blocks that is right and joined, and a first
+                                program for the board; `ecad new --blocks` lists what there is
+      --make                    also the board with its tracks, and the files for the factory
+      --cell 2000               what the battery holds, in mAh, else 1000: it sets how fast it is charged
+      --no-program              without the first program (main.py, for MicroPython)
   ecad info PATH...             what is on a board, or what we cannot read on many
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
                                 Allegro, OrCAD, PADS, DipTrace, or EasyEDA (.epro, .epro2, or
@@ -883,7 +889,7 @@ pub fn run() -> ExitCode {
         ["info", paths @ ..] if !paths.is_empty() => info::run(paths),
         ["import", words @ ..] if !words.is_empty() => import::run(words),
         ["convert", files @ ..] if !files.is_empty() => convert::run(files),
-        ["new", path] => new::run(path),
+        ["new", path, options @ ..] => new::run(path, options),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),

@@ -1,10 +1,12 @@
 //! Works out a supply that makes one voltage out of another, with each chip that can do it.
 
 use super::Ready;
-use super::chips::{CHIPS, Chip, Limit, Net, Row, Way};
-use super::power::{Coil, Point, SIZES, input_ripple, left, point, ripple};
+use super::calm::{CALM, Circuit, Curves, Steady, ceramics};
+use super::chips::{CHIPS, Chip, Limit, Loop, Net, Row, Way};
+use super::control::Parts;
+use super::power::{Coil, FEW_MILLIVOLTS, Point, SIZES, input_ripple, left, point, ripple};
 use super::sketch::{Bit, sketch};
-use super::values::{divider, of_hundred, rating, single, text};
+use super::values::{divider, rating, single, text};
 
 /// What is asked about a supply. Volts, amperes and degrees Celsius.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,7 +29,7 @@ pub struct Figures {
     pub loss: f64,
     /// How hot the chip gets then, in °C.
     pub hot: f64,
-    /// Volts from the lowest to the highest at the output and at the input. Zero if nothing switches.
+    /// Volts from the lowest to the highest at the output and at the input, with the spikes of the switches. Zero if nothing switches.
     pub ripple: f64,
     pub input_ripple: f64,
     /// How often it switches. Zero if it does not.
@@ -35,7 +37,10 @@ pub struct Figures {
     /// Amperes in the coil from its lowest to its highest, and its peak.
     pub swing: f64,
     pub peak: f64,
-    /// What the capacitors at the input and the output still have at their voltage, in farads.
+    /// Whether its control loop is calm, and by how many volts the output dips if half of its current is asked for at once. Zero: not known.
+    pub steady: Steady,
+    pub dips: f64,
+    /// What the capacitors at the input and the output still have at their voltage, in farads. At the output for a wave of a few millivolts.
     pub at_input: f64,
     pub at_output: f64,
     /// Square millimetres on the board, about.
@@ -71,12 +76,6 @@ pub(super) fn check(ask: &Supply) -> Result<(), String> {
     }
     if !(-40.0..=85.0).contains(&ambient) {
         return Err("the chips known here work from -40 to 85 °C".into());
-    }
-    if low <= output && high >= output {
-        return Err(format!(
-            "the input can be below and above {}: that needs a converter that steps up and down, which is not there yet",
-            volts(output)
-        ));
     }
     Ok(())
 }
@@ -184,14 +183,27 @@ struct Plan<'a> {
     /// Of its parts, in square millimetres.
     room: f64,
     price: f64,
+    /// What its control loop sees.
+    circuit: Option<Circuit>,
+    /// Capacitors at the output.
+    count: usize,
 }
 
 /// `anyway`: also if it gets too hot.
 fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     let Supply { input: (low, high), output, current, ambient } = *ask;
-    let is_up = chip.way == Way::Up;
-    if is_up != (output > high) {
-        return Err((0.0, format!("it steps {}", if is_up { "up" } else { "down" })));
+    let crosses = low < 1.05 * output && high > 0.95 * output;
+    match chip.way {
+        // With an input that is far from the output all the time, half of its switches would only be in the way.
+        Way::Both if !crosses && !anyway => return Err((0.0, "it is made for an input that can be below and above the output".into())),
+        Way::Both => {}
+        way => {
+            let is_up = way == Way::Up;
+            if is_up != (output > high) || !is_up && low <= output {
+                let why = if crosses { "the input can be below and above the output, and it steps only" } else { "it steps" };
+                return Err((0.0, format!("{why} {}", if is_up { "up" } else { "down" })));
+            }
+        }
     }
     if output < chip.output.0 - 1e-6 || output > chip.output.1 + 1e-6 {
         return Err((1.0, format!("it makes {} only", range(chip.output))));
@@ -213,6 +225,8 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
         figures: Figures::default(),
         room: chip.size.0 * chip.size.1,
         price: f64::from(chip.price),
+        circuit: None,
+        count: 0,
     };
     let points = match chip.way {
         Way::Linear => plan.linear()?,
@@ -220,6 +234,7 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     };
     let bounds = plan.divider();
     plan.help();
+    let curves = plan.calm();
 
     let worst = points.iter().map(|p| p.chip).fold(0.0, f64::max);
     let hot = ambient + worst * chip.thermal;
@@ -244,6 +259,7 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     let kind = match chip.way {
         Way::Linear => "linear",
         Way::Up => "switching up",
+        Way::Both => "switching up and down",
         _ => "switching",
     };
     let (least, most) = (figures.efficiency.0.min(figures.efficiency.1), figures.efficiency.0.max(figures.efficiency.1));
@@ -267,6 +283,7 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     let (drawing, words) = sketch(chip, why, &plan.bits);
     let mut ready = Ready::new(format!("{} supply", volts(output)), summary, plan.check, drawing, words);
     ready.figures = Some(figures);
+    ready.curves = curves;
     Ok(Worked { chip, figures, ready })
 }
 
@@ -312,7 +329,10 @@ impl Plan<'_> {
         let (chip, row) = (self.chip, self.row);
         let s = chip.switches.as_ref().ok_or((0.0, String::new()))?;
         let is_up = chip.way == Way::Up;
-        if is_up {
+        let is_both = chip.way == Way::Both;
+        if is_both {
+            // It does without its first two switches or its last two, as it needs.
+        } else if is_up {
             if high > s.near * output {
                 return Err((4.0, format!("its input must stay below {:.0}% of the output, {:.2} V", 100.0 * s.near, s.near * output)));
             }
@@ -330,14 +350,21 @@ impl Plan<'_> {
         }
         // Half of the largest current is the most that sheets want in the coil from its lowest to its highest.
         let at = |henries: f64, volts: f64| point(chip, volts, output, current, (henries, Coil::usual_ohms(henries)), ambient);
-        let is_calm = |henries: f64| chip.fixed.is_some() || is_up || at(henries, high).swing <= 0.5 * chip.amps;
+        let is_low = |p: &Point| match s.limit {
+            Limit::Peak(most) => p.peak() <= most,
+            Limit::Valley(_) => true,
+        };
+        let is_calm = |henries: f64| {
+            let p = at(henries, high);
+            chip.fixed.is_some() || is_up || is_both || p.swing <= 0.5 * chip.amps && is_low(&p)
+        };
         let larger = COILS.into_iter().filter(|l| *l >= 0.999 * row.henries && *l <= 1.55 * row.henries);
         let henries = [row.henries].into_iter().chain(larger.clone()).find(|l| is_calm(*l)).or(larger.last()).unwrap_or(row.henries);
 
         let first = [low, high].map(|v| at(henries, v));
         let highest = first.iter().map(Point::peak).fold(0.0, f64::max);
         let steady = first.iter().map(|p| p.coil).fold(0.0, f64::max);
-        if !is_up {
+        if !is_up && !is_both {
             // Both switches when warm, and the time in which the upper one has to be off.
             let resists = 1.4 * s.upper + Coil::usual_ohms(henries);
             let needs = (output + current * resists) / (1.0 - s.off_time * s.hertz);
@@ -364,9 +391,13 @@ impl Plan<'_> {
         let (f, share) = (&mut self.figures, 100.0 * swing / steady);
         (f.hertz, f.swing, f.peak) = (s.hertz, swing, points.iter().map(Point::peak).fold(0.0, f64::max));
 
-        self.at_input(&points, is_up)?;
+        self.at_input(&points)?;
         self.boost(s.boost);
-        let across = if is_up { (Net::In, Net::Switch) } else { (Net::Switch, Net::Out) };
+        let across = match chip.way {
+            Way::Up => (Net::In, Net::Switch),
+            Way::Both => (Net::Switch, Net::Switch2),
+            _ => (Net::Switch, Net::Out),
+        };
         let bit = Bit {
             symbol: "Device:L",
             between: across,
@@ -395,13 +426,26 @@ impl Plan<'_> {
             self.add(bit, 7.3 * 4.6, 0.6);
         }
         self.at_output(&points, is_up)?;
+        let (count, farads) = (self.count, self.figures.at_output);
+        self.circuit = Some(Circuit {
+            way: chip.way,
+            control: s.control,
+            hertz: s.hertz,
+            input: (low, high),
+            output,
+            amps: current,
+            henries,
+            ohms: ohms + if is_up { s.lower } else { s.upper },
+            banks: vec![ceramics(count, farads)],
+            parts: Parts::default(),
+        });
         self.check.push(format!(
             "Inductor: take a shielded one that does not saturate at {} A and resists {} at most. That is usual for this size; all figures here count on it.",
             digits(saturates),
             text(ohms, "ohm")
         ));
         self.check.push("At a small load it leaves out pulses to save power. The output then moves by 20 to 50 mV, more slowly.".into());
-        if share > 60.0 && !is_up {
+        if share > 60.0 && !is_up && !is_both {
             self.check.push(format!("The coil swings by {share:.0}% of the current: more than usual, as this chip is made for {}.", text(chip.amps, "A")));
         }
         if !s.from_curves {
@@ -413,7 +457,7 @@ impl Plan<'_> {
         Ok(points)
     }
 
-    fn at_input(&mut self, points: &[Point; 2], is_up: bool) -> Result<(), No> {
+    fn at_input(&mut self, points: &[Point; 2]) -> Result<(), No> {
         let Supply { input: (low, high), current, .. } = *self.ask;
         let chip = self.chip;
         // Three times the voltage would be too large to be sold, so it is half above.
@@ -427,9 +471,9 @@ impl Plan<'_> {
         }
         self.figures.input_ripple = moves(count);
         self.figures.at_input = count as f64 * c.left(high);
-        let rms = points.iter().map(|p| if is_up { p.swing / 12f64.sqrt() } else { current * (p.on * (1.0 - p.on)).sqrt() }).fold(0.0, f64::max);
+        let rms = points.iter().map(|p| if p.up { p.swing / 12f64.sqrt() } else { current * (p.on * (1.0 - p.on)).sqrt() }).fold(0.0, f64::max);
         let why = format!("carries {} of ripple and lets the input move by {}; rated for 1.5 times the input", text(rms / count as f64, "A"), text(moves(count), "V"));
-        if !is_up {
+        if chip.way != Way::Up {
             self.fast((Net::In, Net::Ground), high);
         }
         self.add_all(count, &c, (Net::In, Net::Ground), "Input capacitor", &why);
@@ -468,11 +512,13 @@ impl Plan<'_> {
         let Supply { output, current, .. } = *self.ask;
         let (chip, row) = (self.chip, self.row);
         let (count, c) = Ceramic::some(row.out.0, row.out.1, 1.9 * output).ok_or((6.0, "no capacitor is rated for this output".to_owned()))?;
-        let farads = count as f64 * c.left(output);
+        // Of a wave as small as this.
+        let farads = count as f64 * FEW_MILLIVOLTS * c.left(output);
+        self.count = count;
         let moves = points.iter().map(|p| ripple(chip, p, current, farads, count)).fold(0.0, f64::max);
         (self.figures.ripple, self.figures.at_output) = (moves, farads);
         let why = format!(
-            "as many as in the datasheet; {} are left of them at {}, so the output moves by {}",
+            "as many as in the datasheet; for small waves {} are left of them at {}, so the output moves by {}",
             text(farads, "F"),
             volts(output),
             text(moves, "V")
@@ -516,6 +562,70 @@ impl Plan<'_> {
         (lowest * (1.0 + upper * 0.99 / (lower * 1.01)), highest * (1.0 + upper * 1.01 / (lower * 0.99)))
     }
 
+    /// What its control loop does, and the parts that make it calm. Gives its curves.
+    fn calm(&mut self) -> Option<Curves> {
+        let jumps = self.chip.switches.as_ref().and_then(|s| s.jumps);
+        let mut circuit = self.circuit.take()?;
+        if matches!(circuit.control, Loop::Open { .. }) {
+            let of = |role: &str| self.bits.iter().find(|b| b.role == role).and_then(|b| ohms_of(&b.value)).unwrap_or(0.0);
+            circuit.parts = Parts { upper: of("Upper divider resistor"), lower: of("Lower divider resistor"), ..Parts::default() };
+            circuit.parts = circuit.calmed()?;
+        }
+        let steady = circuit.steady();
+        let curves = circuit.curves();
+        // A supply that reacts at the same speed dips as much more as its current jumps higher, and its output is higher.
+        let by_plot = |j: super::chips::Jumps| j.volts * (0.5 * circuit.amps / j.amps) * (circuit.output / j.output);
+        self.figures.steady = steady;
+        self.figures.dips = curves.as_ref().map(|c| c.jump.volts).or(jumps.map(by_plot)).unwrap_or(0.0);
+        match steady {
+            Steady::Known { usual, least } => {
+                self.at_amplifier(&circuit.parts, usual.crossing);
+                let word = if least >= CALM { "calm" } else { "NOT calm" };
+                self.check.push(format!(
+                    "Its control loop is {word}: it crosses at {} with {:.0}° left, and {least:.0}° at worst, with its parts cold, hot and old, at each \
+                     input and load. Against seven measured loops this was off by 6° on average and 11° at most.",
+                    text(usual.crossing.round(), "Hz"),
+                    usual.degrees
+                ));
+            }
+            Steady::Crossing(hertz) => self.check.push(format!(
+                "Its control loop is in the chip. By its datasheet it crosses at about {}, but the margin to swinging is not said, so nobody knows it. \
+                 It rests on staying near the coil and capacitors of the datasheet.",
+                text((hertz / 100.0).round() * 100.0, "Hz")
+            )),
+            Steady::Silent => self.check.push(
+                "Its control loop is in the chip, and its datasheet does not say how far it is from swinging, so nobody knows it. It rests on staying near \
+                 the coil and capacitors of the datasheet."
+                    .into(),
+            ),
+            Steady::Linear => {}
+        }
+        if let Some(why) = self.chip.switches.as_ref().map(|s| s.plot).filter(|w| !w.is_empty()) {
+            self.check.push(format!("Ripple: {}{}", why[..1].to_lowercase(), &why[1..]));
+        }
+        curves
+    }
+
+    /// The parts at the end of the amplifier.
+    fn at_amplifier(&mut self, p: &Parts, crossing: f64) {
+        let slow = 1.0 / (std::f64::consts::TAU * p.ohms * p.farads);
+        let fast = 1.0 / (std::f64::consts::TAU * p.ohms * p.small);
+        let mut all = vec![
+            ("Device:R", (Net::Compare, Net::Middle), format!("{} 1%", text(p.ohms, "")), "Loop resistor", format!("sets how fast it answers: it crosses at {}", text(crossing.round(), "Hz"))),
+            ("Device:C", (Net::Middle, Net::Ground), format!("{} 50V X7R", text(p.farads, "F")), "Loop capacitor", format!("holds the output exactly; it works below {}", text(slow.round(), "Hz"))),
+        ];
+        if p.small > 0.0 {
+            all.push(("Device:C", (Net::Compare, Net::Ground), format!("{} 50V C0G", text(p.small, "F")), "Loop filter capacitor", format!("keeps the steps of the switches out, above {}", text(fast.round(), "Hz"))));
+        }
+        if p.forward.0 > 0.0 {
+            all.push(("Device:C", (Net::Out, Net::Feedback), format!("{} 50V C0G", text(p.forward.0, "F")), "Feed-forward capacitor", "brings the correction earlier, so more is left until it swings".into()));
+        }
+        for (symbol, between, value, role, why) in all {
+            let footprint = if symbol.ends_with('R') { RESISTOR } else { SMALL }.to_owned();
+            self.add(Bit { symbol, between, value, footprint, role, why }, SMALL_ROOM, 0.05);
+        }
+    }
+
     /// What only the chip itself needs.
     fn help(&mut self) {
         let has = |net: Net| self.chip.pins.iter().any(|p| p.net == net);
@@ -528,17 +638,29 @@ impl Plan<'_> {
         }
         if has(Net::Rate) {
             let hertz = self.figures.hertz;
-            let kilo = (17700.0 / (hertz / 1000.0)).powf(1.0 / 0.918);
-            more.push(("Device:R", (Net::Rate, Net::Ground), format!("{} 1%", text(of_hundred(1000.0 * kilo), "")), "Frequency resistor", format!("makes it switch at {}", text(hertz, "Hz"))));
+            more.push(("Device:R", (Net::Rate, Net::Ground), format!("{} 1%", text(self.chip.rate, "")), "Frequency resistor", format!("makes it switch at {}", text(hertz, "Hz"))));
         }
         if has(Net::Slow) {
-            more.push(("Device:C", (Net::Slow, Net::Ground), "10nF 50V X7R".into(), "Soft start capacitor", "brings the output up in 2.5 ms, so that the input is not pulled down".into()));
+            more.push(("Device:C", (Net::Slow, Net::Ground), "10nF 50V X7R".into(), "Soft start capacitor", format!("brings the output up in {} ms, so that the input is not pulled down", self.chip.slow)));
         }
         for (symbol, between, value, role, why) in more {
             let footprint = if symbol.ends_with('R') { RESISTOR } else { SMALL }.to_owned();
             self.add(Bit { symbol, between, value, footprint, role, why }, SMALL_ROOM, 0.05);
         }
     }
+}
+
+/// `45.3k 1%`.
+fn ohms_of(value: &str) -> Option<f64> {
+    let word = value.split_whitespace().next()?;
+    let end = word.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(word.len());
+    let size = match &word[end..] {
+        "" => 1.0,
+        "k" => 1e3,
+        "M" => 1e6,
+        _ => return None,
+    };
+    word[..end].parse::<f64>().ok().map(|v| v * size)
 }
 
 /// Two digits, for what a coil has to carry.

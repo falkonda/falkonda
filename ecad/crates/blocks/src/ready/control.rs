@@ -9,11 +9,6 @@ use super::chips::Way;
 use ecad_sim::Complex;
 use std::f64::consts::{PI, TAU};
 
-/// Below this a supply answers with a long ring, and a part that is a little off can let it swing.
-pub const CALM: f64 = 45.0;
-/// Below this it is as good as swinging.
-pub const SWINGS: f64 = 25.0;
-
 const ONE: Complex = Complex::new(1.0, 0.0);
 
 /// Some equal capacitors side by side: farads that are really there, ohms and henries, each for one of them.
@@ -204,7 +199,7 @@ impl Control {
 
     /// The last frequency at which the loop is as large as one, and what is left there.
     pub fn margin(&self) -> Margin {
-        let steps = 800;
+        let steps = 300;
         let (low, high) = (100.0f64, self.hertz);
         let hertz = |i: usize| low * (high / low).powf(i as f64 / steps as f64);
         let between = |a: f64, b: f64, is: &dyn Fn(f64) -> bool| {
