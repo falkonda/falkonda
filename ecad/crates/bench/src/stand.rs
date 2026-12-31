@@ -302,6 +302,9 @@ impl Builder<'_> {
 
     fn switch(&mut self, part: u32, pads: &[PadRef]) {
         let v = self.view;
+        if crate::live::hands::dial(&v, part).is_some() {
+            return self.say(part, Grade::Guess, "taken as at rest between two steps");
+        }
         if is_pushed(&v, part) {
             return self.say(part, Grade::Guess, "taken as not pressed");
         }
