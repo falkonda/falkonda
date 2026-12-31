@@ -7,6 +7,7 @@
 mod around;
 mod big;
 mod float;
+mod four;
 pub(crate) mod interrupts;
 mod memory;
 mod model;
@@ -156,7 +157,12 @@ pub struct Arm {
 impl Arm {
     /// `flash` is the program from its first byte on. `quartz` is what is at its pins for one.
     pub fn new(flash: &[u8], chip: Stm32, quartz: Option<f64>) -> Arm {
-        Arm::build(flash, chip.shape(), Around::One(stm32::Parts::new(quartz, chip)))
+        let parts = if chip.is_big() {
+            Around::Four(Box::new(four::Parts::new(quartz, chip)))
+        } else {
+            Around::One(stm32::Parts::new(quartz, chip))
+        };
+        Arm::build(flash, chip.shape(), parts)
     }
 
     fn build(flash: &[u8], shape: Shape, parts: Around) -> Arm {
@@ -261,11 +267,23 @@ impl Arm {
             if let Some(stop) = self.parts.stop().take() {
                 return stop;
             }
+            if self.parts.wants_reset() {
+                self.reset(Why::Guard);
+                continue;
+            }
             if self.is_deep != self.sleeps_deep() {
                 self.is_deep ^= true;
+                self.parts.sleep_deep(self.is_deep, self.core.now);
+                self.after();
                 if self.weigh() {
                     return Stop::Power;
                 }
+            }
+            if self.is_deep && self.parts.stands() && !self.irq.wakes() {
+                if self.stand(until) {
+                    return Stop::Time;
+                }
+                continue;
             }
             if self.core.now >= self.next {
                 self.look_inside();
@@ -301,6 +319,22 @@ impl Arm {
             }
             self.step();
         }
+    }
+
+    /// Its clock stands still, so only seconds go by and no cycles. Gives whether it got to the end.
+    fn stand(&mut self, until: f64) -> bool {
+        let now = self.now();
+        let wakes = self.parts.next_moment();
+        let to = wakes.min(until).max(now);
+        self.waited += to - now;
+        self.begun = (self.core.now, to);
+        self.parts.set_moment(self.begun);
+        if wakes > until {
+            return true;
+        }
+        self.parts.look_slowly(wakes, self.core.now);
+        self.after();
+        false
     }
 
     fn holds(&self, cond: u8) -> bool {
@@ -868,6 +902,7 @@ impl Arm {
             let now = self.core.now;
             self.begun = (now, self.moment(now));
             self.hz = self.parts.hz();
+            self.parts.set_moment(self.begun);
         }
         self.waits = self.parts.waits();
         self.core.event |= self.parts.event();

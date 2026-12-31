@@ -132,7 +132,7 @@ impl Serial {
         if !self.sends_on() {
             return None;
         }
-        let Some(f) = self.sends else { return Some(true) };
+        let Some(f) = self.sends else { return (!self.is_single()).then_some(true) };
         let k = now.checked_sub(f.begun).map(|c| c / self.bit());
         Some(k.is_none_or(|k| k > 10 || f.bits >> k & 1 != 0))
     }
@@ -289,6 +289,24 @@ impl Serial {
             || flags & OVERRUN != 0 && one & HEARD != 0
             || flags & PARITY != 0 && one & 1 << 8 != 0
             || flags & (OVERRUN | FRAMING) != 0 && three & 1 != 0 && three & 1 << 6 != 0
+    }
+
+    /// One wire for both ways.
+    pub fn is_single(&self) -> bool {
+        self.controls[2] & 1 << 3 != 0
+    }
+
+    /// Back to how it begins, with what is around it.
+    pub fn renew(&mut self) {
+        let old = std::mem::take(self);
+        *self = Serial {
+            slow: old.slow,
+            level: old.level,
+            said: old.said,
+            typed: old.typed,
+            is_watched: old.is_watched,
+            ..Serial::default()
+        };
     }
 
     /// Whether it wants a transfer: out, and in.
