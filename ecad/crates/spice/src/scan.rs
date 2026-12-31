@@ -106,6 +106,9 @@ impl<'a> Scanner<'a> {
             first.more = values.collect();
             return first;
         }
+        if let Some(numbers) = self.numbers() {
+            return numbers;
+        }
         let mut first = self.value();
         loop {
             let ahead = self.text[self.at..].trim_start();
@@ -118,6 +121,22 @@ impl<'a> Scanner<'a> {
             first.more.push(self.value());
         }
         first
+    }
+
+    /// Several numbers in brackets, as in `table=(0 0, 1 2)`.
+    fn numbers(&mut self) -> Option<Value> {
+        let inner = self.text[self.at..].strip_prefix('(')?;
+        let end = inner.find(')')?;
+        let words = || inner[..end].split([' ', '\t', ',']).filter(|word| !word.is_empty());
+        let is_number = |word: &str| number::number(word).is_some_and(|(_, end)| end == word.len());
+        if words().count() < 2 || !words().all(is_number) {
+            return None;
+        }
+        self.at += end + 2;
+        let mut values = words().map(Value::word);
+        let mut first = values.next()?;
+        first.more = values.collect();
+        Some(first)
     }
 
     fn value(&mut self) -> Value {

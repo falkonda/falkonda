@@ -6,15 +6,15 @@ use crate::state::{Goal, Phase, Sim, SmallSignal, State};
 use ecad_spice::{Element, Formula, Input, Moment, Work};
 
 /// A formula with the unknowns it depends on.
-struct Follower {
+pub(super) struct Follower {
     formula: Formula,
-    inputs: Vec<usize>,
+    pub inputs: Vec<usize>,
     /// Quantities of which the formula takes the rate of change.
     rates: Vec<State>,
     values: Vec<f64>,
-    slopes: Vec<f64>,
+    pub slopes: Vec<f64>,
     offsets: Vec<f64>,
-    value: f64,
+    pub value: f64,
     /// Whether the value depends on more than its inputs.
     is_moving: bool,
     /// Whether what was calculated last is for normal rounds.
@@ -26,7 +26,7 @@ struct Follower {
 const STILL: f64 = 1e-8;
 
 impl Follower {
-    fn new(setup: &mut Setup, formula: &Formula) -> Follower {
+    pub fn new(setup: &mut Setup, formula: &Formula) -> Follower {
         let place = |input: &Input| match *input {
             Input::Voltage(node) => node,
             Input::Current(element) => setup.currents[element],
@@ -46,7 +46,7 @@ impl Follower {
     }
 
     /// Calculates the value and the slopes at the voltages of the last iteration.
-    fn follow(&mut self, sim: &mut Sim) {
+    pub fn follow(&mut self, sim: &mut Sim) {
         let is_still = |(old, input): (&f64, &usize)| {
             let new = sim.x[*input];
             (new - old).abs() <= STILL * (1.0 + new.abs())
@@ -96,13 +96,13 @@ impl Follower {
     }
 
     /// The value at voltages of zero, if it went on in a straight line.
-    fn offset(&self) -> f64 {
+    pub fn offset(&self) -> f64 {
         let terms = self.values.iter().zip(&self.slopes).map(|(value, slope)| value * slope);
         self.value - terms.sum::<f64>()
     }
 
     /// Adds the slopes for small signals to the entries.
-    fn small(&self, sim: &Sim, frequency: f64, mut add: impl FnMut(usize, f64, f64)) {
+    pub fn small(&self, sim: &Sim, frequency: f64, mut add: impl FnMut(usize, f64, f64)) {
         let values: Vec<f64> = self.inputs.iter().map(|&input| sim.x[input]).collect();
         let mut work = Work::default();
         let mut moment = Moment { frequency, ..Moment::default() };

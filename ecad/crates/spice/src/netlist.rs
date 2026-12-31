@@ -48,7 +48,16 @@ pub(crate) struct Body {
 pub(crate) struct Card {
     pub name: String,
     pub items: Vec<Item>,
+    /// What stands behind the name, for digital parts and copper only: they have a language of their own.
+    pub text: String,
     pub place: Place,
+}
+
+impl Card {
+    pub fn new(name: String, rest: &str, place: Place) -> Card {
+        let text = if name.starts_with(['a', 'u', 'y']) { rest.to_owned() } else { String::new() };
+        Card { items: scan(rest), text, place, name }
+    }
 }
 
 #[derive(Debug)]
@@ -186,11 +195,7 @@ impl Netlist {
                 ".option" | ".options" | ".opt" => self.options.extend(scan(rest)),
                 _ if command.starts_with('.') => self.commands.push(statement),
                 _ if command.starts_with(|c: char| c.is_ascii_alphabetic()) => {
-                    body.cards.push(Card {
-                        items: scan(rest),
-                        place: place.clone(),
-                        name: command,
-                    });
+                    body.cards.push(Card::new(command, rest, place.clone()));
                 }
                 _ => return Err(fail(format!("`{command}` is neither an element nor a command"))),
             }
