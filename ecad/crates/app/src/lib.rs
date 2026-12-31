@@ -113,6 +113,8 @@ mod link;
 pub mod live;
 pub mod looking;
 mod loose;
+mod lost;
+mod dye;
 pub mod make;
 mod many;
 mod product;
