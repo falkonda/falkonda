@@ -8,7 +8,7 @@ use std::sync::Arc;
 pub const MODELS: &[Model] = &[
     Model {
         names: &["24C##", "24LC", "24AA", "24FC", "24CS", "24CM", "24CW", "AT24C", "AT24M", "M24C", "M24512",
-            "M24256", "M24128", "CAT24", "BR24", "24XX"],
+            "M24256", "M24128", "M24M", "CAT24", "BR24", "24XX", "MB85RC", "FM24", "47C", "47L", "M24"],
         pins: &["SDA|SDA/SCL", "SCL", "A0|E0", "A1|E1", "A2|E2", "WP|WC"],
         numbers: &[(8, &[5, 6, 1, 2, 3, 7]), (5, &[3, 1, 0, 0, 0, 5])],
         listens: &[1, 2, 3, 4, 5],
@@ -17,7 +17,7 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         names: &["W25Q", "W25X", "GD25Q", "MX25L", "MX25R", "AT25SF", "IS25L", "S25FL", "EN25", "ZD25", "XT25",
-            "BY25Q", "P25Q", "MT25QL", "MT25QU", "N25Q", "SST26"],
+            "BY25Q", "P25Q", "MT25QL", "MT25QU", "N25Q", "SST26", "SST25", "IS25WP", "AT25DF", "AT25SL", "M25P", "GD25D"],
         pins: &["CS|S|CE|SS", "CLK|SCK|C|SCLK", "DI|SI|IO0|DQ0|D|SDI", "DO|SO|IO1|DQ1|Q|SDO", "WP|IO2|DQ2|W",
             "HOLD|RESET|IO3|DQ3"],
         numbers: &[(8, &[1, 6, 5, 2, 3, 7]), (9, &[1, 6, 5, 2, 3, 7]), (16, &[7, 16, 15, 8, 9, 1])],
@@ -37,14 +37,14 @@ const PAGE: usize = 256;
 
 /// Bytes that are all ones until somebody writes them. Copies share what is the same.
 #[derive(Clone, Debug, Default)]
-struct Cells(Arc<BTreeMap<u32, Arc<[u8; PAGE]>>>);
+pub struct Cells(Arc<BTreeMap<u32, Arc<[u8; PAGE]>>>);
 
 impl Cells {
-    fn get(&self, at: u32) -> u8 {
+    pub fn get(&self, at: u32) -> u8 {
         self.0.get(&(at / PAGE as u32)).map_or(0xFF, |p| p[at as usize % PAGE])
     }
 
-    fn set(&mut self, at: u32, value: u8) {
+    pub fn set(&mut self, at: u32, value: u8) {
         let pages = Arc::make_mut(&mut self.0);
         let page = pages.entry(at / PAGE as u32).or_insert_with(|| Arc::new([0xFF; PAGE]));
         Arc::make_mut(page)[at as usize % PAGE] = value;
@@ -53,6 +53,20 @@ impl Cells {
     fn erase(&mut self, from: u32, count: u32) {
         let pages = from / PAGE as u32..(from + count) / PAGE as u32;
         Arc::make_mut(&mut self.0).retain(|p, _| !pages.contains(p));
+    }
+}
+
+/// How often each place was written, by its first byte.
+#[derive(Clone, Debug, Default)]
+struct Worn(BTreeMap<u32, u32>);
+
+impl Worn {
+    fn add(&mut self, place: u32) {
+        *self.0.entry(place).or_default() += 1;
+    }
+
+    fn told(&self) -> Option<(u32, usize)> {
+        Some((self.0.values().copied().max().unwrap_or(0), self.0.len()))
     }
 }
 
@@ -69,18 +83,21 @@ struct Eeprom {
     wide: u8,
     straps: u8,
     is_protected: bool,
+    /// Seconds to write. FRAM and the like never wait.
+    takes: f64,
     at: u32,
     told: u8,
     /// Written once the talk ends, by their places.
     new: Vec<(u32, u8)>,
     busy_until: f64,
+    worn: Worn,
 }
 
 impl Eeprom {
     fn new(name: &str) -> Eeprom {
         let upper = name.to_uppercase();
-        let is_large = ["24CM", "AT24M"].iter().any(|n| upper.contains(n));
-        let kilo = match number_behind(name, &["24"]) {
+        let is_large = ["24CM", "24M"].iter().any(|n| upper.contains(n));
+        let kilo = match number_behind(name, &["85RC", "FM24V", "FM24", "24", "47"]) {
             Some(n @ (1 | 2)) if is_large => n * 1024,
             Some(25) => 2,
             Some(1025 | 1026) => 1024,
@@ -102,10 +119,12 @@ impl Eeprom {
             wide: if kilo > 16 { 2 } else { 1 },
             straps: 0,
             is_protected: false,
+            takes: if ["85RC", "FM24", "47C", "47L"].iter().any(|n| upper.contains(n)) { 0.0 } else { WRITES },
             at: 0,
             told: 0,
             new: Vec::new(),
             busy_until: 0.0,
+            worn: Worn::default(),
         }
     }
 
@@ -151,14 +170,20 @@ impl Talks for Eeprom {
         if self.new.is_empty() || self.is_protected {
             return self.new.clear();
         }
+        // A page is written as a whole.
+        self.worn.add(self.new[0].0 / self.page * self.page);
         for (at, byte) in std::mem::take(&mut self.new) {
             self.cells.set(at, byte);
         }
-        self.busy_until = now + WRITES;
+        self.busy_until = now + self.takes;
     }
 }
 
 impl Slave for Eeprom {
+    fn worn(&self) -> Option<(u32, usize)> {
+        self.worn.told()
+    }
+
     fn power(&mut self, _now: f64, _is_on: bool) {
         // What was not yet written is lost.
         self.new.clear();
@@ -204,6 +229,8 @@ struct Memory {
     cells: Cells,
     size: u32,
     maker: [u8; 2],
+    /// The third byte of its number, if it isn't told by its size.
+    own: Option<u8>,
     /// The three bytes of its state.
     state: [u8; 3],
     can_write: bool,
@@ -219,12 +246,13 @@ struct Memory {
     has_wide_addresses: bool,
     may_reset: bool,
     misses: Option<&'static str>,
+    worn: Worn,
 }
 
 impl Flash {
     fn new(name: &str) -> Flash {
         let upper = name.to_uppercase();
-        let starts = ["25Q", "25X", "25L", "25R", "25SF", "25FL", "25"];
+        let starts = ["25Q", "25X", "25L", "25R", "25SF", "25FL", "25VF", "25WF", "25WP", "25DF", "25SL", "25PX", "25P", "25"];
         let megabits = match number_behind(name, &starts) {
             // `MX25L3233`, `S25FL064`, `MT25QU512`.
             Some(n @ (80 | 81)) if !upper.contains("W25Q80") || n == 80 => 8,
@@ -246,6 +274,12 @@ impl Flash {
             () if upper.contains("AT25SF") => [0x1F, 0x84],
             () if upper.contains("S25FL") => [0x01, 0x40],
             () if upper.contains("SST26") => [0xBF, 0x26],
+            () if upper.contains("SST25") => [0xBF, 0x25],
+            () if upper.contains("IS25WP") => [0x9D, 0x70],
+            () if upper.contains("AT25DF") => [0x1F, 0x44],
+            () if upper.contains("AT25SL") => [0x1F, 0x42],
+            () if upper.contains("M25PX") => [0x20, 0x71],
+            () if upper.contains("M25P") => [0x20, 0x20],
             // The kind that works with 1.8 V.
             () if upper.contains("W25Q") && upper.contains("FW") || upper.contains("JW") => [0xEF, 0x60],
             () => [0xEF, 0x40],
@@ -254,6 +288,14 @@ impl Flash {
             cells: Cells::default(),
             size: megabits * (1 << 17),
             maker,
+            own: upper.contains("SST25").then_some(match megabits {
+                2 => 0x8C,
+                4 => 0x8D,
+                8 => 0x8E,
+                16 => 0x41,
+                32 => 0x4A,
+                _ => 0x4B,
+            }),
             state: [0, 0, 0x60],
             can_write: false,
             is_free: true,
@@ -266,6 +308,7 @@ impl Flash {
             has_wide_addresses: false,
             may_reset: false,
             misses: None,
+            worn: Worn::default(),
         };
         Flash { own, bus: Bus::default(), is_held: false }
     }
@@ -299,7 +342,7 @@ impl Memory {
             0x05 => self.state[0] & 0xFC | u8::from(self.can_write) << 1 | u8::from(self.is_busy(now)),
             0x35 => self.state[1],
             0x15 => self.state[2],
-            0x9F => [self.maker[0], self.maker[1], size][k as usize % 3],
+            0x9F => [self.maker[0], self.maker[1], self.own.unwrap_or(size)][k as usize % 3],
             0x90 => [self.maker[0], size - 1][(self.at + k) as usize % 2],
             0xAB => size - 1,
             // A number of its own.
@@ -398,6 +441,7 @@ impl Swaps for Memory {
                 }];
                 if !self.is_protected(at) {
                     self.cells.erase(at / size * size, size);
+                    (0..size).step_by(0x1000).for_each(|k| self.worn.add(at / size * size + k));
                     self.busy_until = now + takes;
                 }
             }
@@ -405,6 +449,7 @@ impl Swaps for Memory {
                 self.can_write = false;
                 if self.state[0] & 0x1C == 0 {
                     self.cells = Cells::default();
+                    (0..self.size).step_by(0x1000).for_each(|k| self.worn.add(k));
                     self.busy_until = now + ERASES_MEGA * f64::from(self.size >> 20);
                 }
             }
@@ -466,6 +511,10 @@ impl Act for Flash {
     fn misses(&self) -> Option<&'static str> {
         self.own.misses
     }
+
+    fn worn(&self) -> Option<(u32, usize)> {
+        self.own.worn.told()
+    }
 }
 
 #[cfg(test)]
@@ -518,6 +567,8 @@ mod tests {
         swap(&mut chip, &mut now, &[0x20, 0, 0x0A, 0]);
         now += 0.05;
         assert_eq!(swap(&mut chip, &mut now, &[0x03, 0, 0, 0, 0])[4], 0xFF);
+        // Only clearing wears it out: one sector, once.
+        assert_eq!(chip.worn(), Some((1, 1)));
     }
 
     #[test]
@@ -556,5 +607,6 @@ mod tests {
         chip.ends(0.0);
         assert!(!chip.answers(1e-3, 0x50), "busy");
         assert_eq!((chip.cells.get(0x31F), chip.cells.get(0x310)), (7, 8));
+        assert_eq!(chip.worn(), Some((1, 1)));
     }
 }

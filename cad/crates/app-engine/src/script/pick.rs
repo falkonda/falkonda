@@ -164,6 +164,21 @@ impl Look {
                 if pick(&sel, &self.topo, self.what).is_ok_and(|v| v == [i]) { return Some(Term { words: vec![word, t.words[0].clone()], sel: vec![Sel::Near(p), t.sel[0].clone()], fits: one, family: 7, by: vec![] }); }
             }
         }
+        // faces around the same middle, such as a disc and the ring about it, differ in how large they are
+        if self.what != What::Faces { return None; }
+        let (a, areas) = (self.topo.faces[i].area, |j: usize| self.topo.faces[j].area);
+        let near = |j: usize| self.mid(j).dist(m) < 0.05;
+        for alone in [true, false] {
+            let gap = (0..self.n).filter(|j| *j != i && (alone || near(*j))).map(|j| (areas(j) - a).abs()).fold(a, f64::min);
+            if gap < 1e-4 * a { continue; }
+            let k = 10f64.powi(1 - gap.log10().floor() as i32);
+            let (lo, hi) = (((a - 0.4 * gap) * k).floor() / k, ((a + 0.4 * gap) * k).ceil() / k);
+            let (word, size) = (format!("area=[{},{}]", num(lo), num(hi)), Sel::Area(lo, hi));
+            let r = |v: f64| (v * 1e3).round() / 1e3 + 0.0;
+            let p = Vec3::new(r(m.x), r(m.y), r(m.z));
+            let (words, sel) = if alone { (vec![word], vec![size]) } else { (vec![format!("near({},{},{})", num(p.x), num(p.y), num(p.z)), word], vec![Sel::Near(p), size]) };
+            if pick(&Sel::And(sel.clone()), &self.topo, self.what).is_ok_and(|v| v == [i]) { return Some(Term { words, sel, fits: one, family: 7, by: vec![] }); }
+        }
         None
     }
 

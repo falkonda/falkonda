@@ -7,7 +7,7 @@ use app_doc::Key;
 use app_doc::steps::*;
 use app_ui::el::{Mods, Side, To, key};
 use app_ui::geom::Pt;
-use kern_math::Vec3;
+use kern_math::{Frame, Vec3};
 
 /// Formulas to begin with: the name, what it is good for, the sums, and from where to where `t` runs.
 pub const LAWS: [(&str, &str, [&str; 3], [&str; 2]); 6] = [
@@ -21,29 +21,103 @@ pub const LAWS: [(&str, &str, [&str; 3], [&str; 2]); 6] = [
 pub fn law_key(i: usize) -> u64 { key(("law", i)) }
 
 /// A point of a curve, with its numbers written out.
-pub fn stop(p: Vec3) -> Stop { Stop { x: whole(p.x), y: whole(p.y), z: whole(p.z) } }
+pub fn stop(p: Vec3) -> Stop { Stop { x: whole(p.x), y: whole(p.y), z: whole(p.z), ..Default::default() } }
+
+/// A place for a point of a line in space, as the plane of the line sees it.
+#[derive(Clone, Debug, Default)]
+pub struct Place { pub at: Vec3, /** The end of something that it holds on to. */ pub tie: Option<Tip>, /** The axis it was found on, from the point before. */ pub guide: Option<[Vec3; 2]> }
+impl Place {
+    /// Puts a point there. How the line goes on from it stays as it was.
+    pub fn put(self, s: &mut Stop) {
+        let n = if self.tie.is_some() { Stop::default() } else { stop(self.at) };
+        (s.x, s.y, s.z, s.tie) = (n.x, n.y, n.z, self.tie);
+    }
+}
+
+/// A curve in space, that something can be led along.
+pub fn is_curve(d: &Does) -> bool { matches!(d, Does::Curve(_) | Does::Meet(_) | Does::Bridge(_)) }
+/// A trail as it is drawn. That of a curve is fine enough as it is, and has straight pieces that must not bend.
+pub fn drawn(d: &Does, l: &[Vec3]) -> Vec<Vec3> { if is_curve(d) { l.to_vec() } else { app_engine::smooth(l) } }
 
 impl Work {
+    /// What a bridge can begin at. Nothing for what has no end, like a circle.
+    pub fn tip_of(&self, s: &Sel) -> Option<(Tip, [Vec3; 2])> {
+        let t = match s {
+            Sel::Edge(e) => Tip { edge: Some(*e), ..Default::default() },
+            Sel::Line(of, line) => Tip { of: *of, line: *line, ..Default::default() },
+            Sel::Step(of) if is_curve(&self.part.step(*of)?.does) => Tip { of: *of, ..Default::default() },
+            _ => return None,
+        };
+        let e = self.tip_ends(&t)?;
+        Some((t, e))
+    }
+    /// The two ends of what a tip belongs to, first the one it begins at.
+    pub fn tip_ends(&self, t: &Tip) -> Option<[Vec3; 2]> {
+        if let Some(e) = &t.edge {
+            // with no tool in the hand nothing stands before it
+            let (s, i) = if let Some((b, i)) = self.was(e) { (&self.before[b], i) } else { let (b, i) = self.find_edge(e)?; (&self.shown[b], i) };
+            return app_engine::ends(&s.solid.body, i);
+        }
+        let b = self.built.as_ref()?;
+        let e = if let Some(f) = b.flats.get(&t.of) {
+            let p = &f.plan.lines.iter().find(|l| l.0 == t.line)?.1;
+            if p.is_full() { return None; }
+            [p.start(), p.end()].map(|q| f.frame.to_world(Vec3::new(q.x, q.y, 0.0)))
+        } else { let l = &b.trails.get(&t.of)?.first()?.1; [*l.first()?, *l.last()?] };
+        (e[0].dist(e[1]) > 1e-6).then_some(e)
+    }
+    /// The whole line that a tip belongs to, as it is seen.
+    pub fn tip_line(&self, t: &Tip) -> Option<Vec<Vec3>> {
+        if let Some(e) = &t.edge { let (b, i) = self.was(e)?; return self.before[b].seen.mesh.edges.get(i).map(|e| e.pts.clone()); }
+        let b = self.built.as_ref()?;
+        if let Some(f) = b.flats.get(&t.of) { return f.plan.lines.iter().find(|l| l.0 == t.line).map(|l| l.1.trace(0.0, 1.0).iter().map(|q| f.frame.to_world(Vec3::new(q.x, q.y, 0.0))).collect()); }
+        b.trails.get(&t.of)?.first().map(|l| l.1.clone())
+    }
+    /// The end that is meant by a click on something: the nearer one. Without a place it is the one closer to the other side. How it
+    /// goes over stays as it was set.
+    pub fn tip_at(&self, s: &Sel, at: Option<Vec3>, now: &Tip, other: &Tip) -> Option<Tip> {
+        let (t, e) = self.tip_of(s)?;
+        let to = at.or_else(|| self.tip_ends(other).map(|e| e[usize::from(other.last)]));
+        let last = to.is_none_or(|p| e[1].dist(p) < e[0].dist(p));
+        let mut t = Tip { last, how: now.how.clone(), pull: now.pull.clone(), ..t };
+        // both ends of one and the same thing close it
+        if t.same(other) { t.last = !last; }
+        Some(t)
+    }
+    /// The end that a click would take, for the open tool.
+    pub fn tip_near(&self) -> Option<Vec3> {
+        let t = self.tool.as_ref().filter(|t| t.id == "bridge")?;
+        let u = self.hot.as_ref()?;
+        let Does::Bridge(q) = &self.part.step(t.step?)?.does else { return None };
+        let (now, other) = if t.slot == Some(crate::tools::Slot::By) { (&q.b, &q.a) } else { (&q.a, &q.b) };
+        let t = self.tip_at(&u.what, Some(u.at), now, other)?;
+        Some(self.tip_ends(&t)?[usize::from(t.last)])
+    }
+
     /// Curves in space that nothing goes along yet, the newest first.
-    pub fn free_curves(&self) -> Vec<u32> { self.part.steps.iter().take(self.part.now).rev().filter(|s| matches!(s.does, Does::Curve(_)) && self.part.users(s.id).is_empty()).map(|s| s.id).collect() }
+    pub fn free_curves(&self) -> Vec<u32> { self.part.steps.iter().take(self.part.now).rev().filter(|s| is_curve(&s.does) && self.unused(s.id)).map(|s| s.id).collect() }
     /// Whether the line of a curve shows: until something goes along it, and whenever it matters.
     pub fn shows_curve(&self, id: u32) -> bool {
         let own = self.tool.as_ref().and_then(|t| t.step);
-        self.part.users(id).is_empty() || own == Some(id) || self.hot_step == Some(id) || self.sel.iter().any(|p| matches!(p.what, Sel::Step(k) if k == id)) || own.and_then(|k| self.part.step(k)).is_some_and(|s| s.uses().contains(&id))
+        // the tool draws its own
+        if own == Some(id) && matches!(self.part.step(id).map(|s| &s.does), Some(Does::Meet(_))) { return false; }
+        self.unused(id) || own == Some(id) || self.hot_step == Some(id) || self.sel.iter().any(|p| matches!(p.what, Sel::Step(k) if k == id)) || own.and_then(|k| self.part.step(k)).is_some_and(|s| s.uses().contains(&id))
     }
     /// A wire that fits a curve: thin enough to stay clear of itself.
     pub fn wire_for(&self, id: u32) -> Num {
         let v = |n: &Num| self.vals.num(n).unwrap_or(0.0);
+        let free = || self.trails(id).map_or(2.0, |l| {
+            let long = l.iter().flat_map(|l| l.1.windows(2)).map(|p| p[0].dist(p[1])).sum::<f64>();
+            // and it has to get round the tightest bend. A corner is no bend.
+            let bend = |p: &[Vec3]| { let (u, v) = (p[1] - p[0], p[2] - p[1]); let w = u.angle(v); if w > 1e-6 && w < 0.5 { (u.norm() + v.norm()) / 2.0 / w } else { f64::INFINITY } };
+            l.iter().flat_map(|l| l.1.windows(3)).map(bend).fold(long / 25.0, f64::min)
+        });
         let d = match self.part.step(id).map(|s| &s.does) {
+            Some(Does::Meet(_) | Does::Bridge(_)) => free(),
             Some(Does::Curve(c)) => match c.how {
                 Bow::Helix => (if c.counted { v(&c.h) / v(&c.n).max(1e-3) } else { v(&c.pitch) }).min(v(&c.d).min(c.d2.as_ref().map_or(f64::INFINITY, v))) * 0.4,
                 Bow::Spiral => v(&c.pitch).min(v(&c.d)) * 0.4,
-                Bow::Through | Bow::Formula => self.trails(id).map_or(2.0, |l| {
-                    let long = l.iter().flat_map(|l| l.1.windows(2)).map(|p| p[0].dist(p[1])).sum::<f64>();
-                    // and it has to get round the tightest bend. A corner is no bend.
-                    let bend = |p: &[Vec3]| { let (u, v) = (p[1] - p[0], p[2] - p[1]); let w = u.angle(v); if w > 1e-6 && w < 0.5 { (u.norm() + v.norm()) / 2.0 / w } else { f64::INFINITY } };
-                    l.iter().flat_map(|l| l.1.windows(3)).map(bend).fold(long / 25.0, f64::min)
-                }),
+                Bow::Through | Bow::Formula => free(),
             },
             _ => 2.0,
         };
@@ -52,18 +126,36 @@ impl Work {
     }
     /// The sketch of a sweep does not lie where its way begins, so it has to be put there.
     pub fn lies_off(&self, e: &Sweep) -> bool {
-        if e.wire.is_some() || !e.edges.is_empty() || !matches!(self.part.step(e.along).map(|s| &s.does), Some(Does::Curve(_))) { return false; }
+        if e.wire.is_some() || !e.edges.is_empty() || !self.part.step(e.along).is_some_and(|s| is_curve(&s.does)) { return false; }
         let Some(b) = &self.built else { return false };
         let (Some(f), Some(p)) = (b.flats.get(&e.of), b.trails.get(&e.along).and_then(|l| l.first()).map(|l| &l.1)) else { return false };
         let (Some(a), Some(z)) = (p.first(), p.get(1)) else { return false };
         f.frame.to_local(*a).z.abs() > 1e-4 || (*z - *a).normalized().is_none_or(|d| d.dot(f.frame.z()).abs() < 0.85)
     }
 
+    /// Whether what goes along it may stand in the plane through its axis: only a helix that stays as wide as it is.
+    pub fn winds(&self, id: u32) -> bool { matches!(self.part.step(id).map(|s| &s.does), Some(Does::Curve(c)) if c.how == Bow::Helix && c.d2.is_none()) }
+    /// How a sweep lays its sketch once that or the way is chosen: put there if it lies elsewhere, and as it is drawn if it is drawn
+    /// through the axis of a helix, like the form of a thread.
+    pub fn lay(&self, e: &mut Sweep) {
+        e.put = self.lies_off(e);
+        let axis = || {
+            let Does::Curve(c) = &self.part.step(e.along)?.does else { return None };
+            let (f, n) = (self.frame(&c.on)?, self.built.as_ref()?.flats.get(&e.of)?.frame);
+            let v = |n: &Num| self.vals.num(n).unwrap_or(0.0);
+            Some(n.z().dot(f.z()).abs() < 1e-6 && n.to_local(f.to_world(Vec3::new(v(&c.x), v(&c.y), 0.0))).z.abs() < 1e-4)
+        };
+        e.axial = e.edges.is_empty() && self.winds(e.along) && (e.axial || !e.put && e.wire.is_none() && axis().unwrap_or(false));
+    }
+
     /// The points of a curve in space.
     pub fn stops(&self, c: &Curve) -> Vec<Vec3> {
         let Some(f) = self.frame(&c.on) else { return vec![] };
         let v = |n: &Num| self.vals.num(n).unwrap_or(0.0);
-        c.stops.iter().map(|s| f.to_world(Vec3::new(v(&s.x), v(&s.y), v(&s.z)))).collect()
+        c.stops.iter().map(|s| {
+            let by = Vec3::new(v(&s.x), v(&s.y), v(&s.z));
+            match s.tie.as_ref().and_then(|t| Some(self.tip_ends(t)?[usize::from(t.last)])) { Some(o) => o + f.dir_to_world(by), None => f.to_world(by) }
+        }).collect()
     }
     /// With nothing else to go by, the plane shows on which points are clicked.
     pub fn stops_on(&self) -> Option<On> {
@@ -74,15 +166,59 @@ impl Work {
     pub fn stop_near(&self, p: Pt, step: Option<u32>) -> Option<usize> {
         self.stops(self.open_curve(step)?).into_iter().enumerate().map(|(i, q)| ((self.seen_at(q) - p).len(), i)).filter(|x| x.0 < 11.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
-    /// Where the pointer means in space, as the plane of the curve sees it: a corner of the part, a place on its skin, or else level with
-    /// the last point. With `of` a point that is there already moves, and stays at its height.
-    pub fn stop_at(&self, p: Pt, free: bool, of: Option<usize>) -> Option<Vec3> {
+    /// The ends that a point can hold on to: corners of the part, and where lines of sketches and curves stop.
+    fn end_near(&self, p: Pt) -> Option<(Vec3, Option<Tip>)> {
+        let step = self.tool.as_ref()?.step?;
+        let off = |q: Vec3| (self.seen_at(q) - p).len();
+        let mut best: Option<(f32, Vec3, Option<Tip>)> = None;
+        let mut take = |q: Vec3, t: &dyn Fn() -> Option<Tip>| { let d = off(q); if d < 9.0 && best.as_ref().is_none_or(|b| d < b.0 - 1e-3) { best = Some((d, q, t())); } };
+        let eye = self.eye();
+        for s in &self.before {
+            for (i, e) in s.seen.mesh.edges.iter().enumerate().filter(|e| e.1.sharp) {
+                for q in e.pts.first().into_iter().chain(e.pts.last()) {
+                    if off(*q) > 9.0 || !self.scene.clear(&eye, *q) { continue; }
+                    take(*q, &|| {
+                        let e = app_engine::ends(&s.solid.body, i)?;
+                        let Some(Pick::Edge(edge)) = app_engine::pick_edge(&s.solid, i) else { return None };
+                        Some(Tip { edge: Some(edge), last: e[1].dist(*q) < e[0].dist(*q), ..Default::default() })
+                    });
+                }
+            }
+        }
+        let b = self.built.as_ref()?;
+        let earlier = |id: u32| self.part.index(id) < self.part.index(step);
+        let drawn = b.flats.iter().filter(|(id, _)| earlier(**id) && self.unused(**id)).flat_map(|(id, f)| f.plan.lines.iter().map(move |l| Tip { of: *id, line: l.0, ..Default::default() }));
+        let bent = self.part.steps.iter().filter(|s| is_curve(&s.does) && earlier(s.id) && self.shows_curve(s.id)).map(|s| Tip { of: s.id, ..Default::default() });
+        for t in drawn.chain(bent) { if let Some(e) = self.tip_ends(&t) { for (k, q) in e.into_iter().enumerate() { take(q, &|| Some(Tip { last: k == 1, ..t.clone() })); } } }
+        best.map(|b| (b.1, b.2))
+    }
+    /// The place on one of the three axes through a point that the pointer is close to, in whole steps from there.
+    fn on_axis(&self, p: Pt, f: &Frame, o: Vec3) -> Option<(Vec3, [Vec3; 2])> {
+        let to_us = self.eye().z;
+        [f.x(), f.y(), f.z()].into_iter().filter_map(|d| {
+            // the sheet through this axis that is seen best. An axis that points at the viewer is only a dot.
+            let n = to_us - d * to_us.dot(d);
+            if n.norm() < 0.2 { return None; }
+            let (q, _) = self.on_flat(p, &Frame::new(o, n, d)?)?;
+            let long = q.x.round();
+            let off = (self.seen_at(o + d * q.x) - p).len();
+            (off < 7.0 && long != 0.0 && long.abs() < 9000.0).then(|| (off, o + d * long, [o, o + d * (long * 1.25)]))
+        }).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| (x.1, x.2))
+    }
+    /// Where the pointer means in space: a corner of the part or the end of a line, a place straight along an axis from the point before,
+    /// a place on the skin of the part, or else level with the last point. With `of` a point that is there already moves, and stays at its height.
+    pub fn stop_at(&self, p: Pt, free: bool, of: Option<usize>) -> Option<Place> {
         let c = self.open_curve(self.tool.as_ref()?.step)?;
         let f = self.frame(&c.on)?;
-        let ends = self.shown.iter().filter(|_| !free).flat_map(|s| s.seen.mesh.edges.iter().filter(|e| e.sharp)).flat_map(|e| e.pts.first().into_iter().chain(e.pts.last()));
-        let eye = self.eye();
-        let corner = ends.map(|q| ((self.seen_at(*q) - p).len(), *q)).filter(|q| q.0 < 9.0 && self.scene.clear(&eye, q.1)).min_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((_, q)) = corner { return Some(f.to_local(q)); }
+        if !free {
+            if let Some((q, tie)) = self.end_near(p) { return Some(Place { at: f.to_local(q), tie, guide: None }); }
+            let all = self.stops(c);
+            let from = match of { None => all.last(), Some(0) => all.get(1), Some(i) => all.get(i - 1) };
+            if let Some((q, g)) = from.and_then(|o| self.on_axis(p, &f, *o)) { return Some(Place { at: f.to_local(q), tie: None, guide: Some(g) }); }
+        }
+        self.stop_level(p, free, of, c, &f).map(|at| Place { at, ..Default::default() })
+    }
+    fn stop_level(&self, p: Pt, free: bool, of: Option<usize>, c: &Curve, f: &Frame) -> Option<Vec3> {
         let step = |v: f64| if free { (v * 10.0).round() / 10.0 } else { v.round() };
         if of.is_none() && let Some(u) = self.under(p, false, false) && let Sel::Face(g) = &u.what {
             let q = f.to_local(u.at);
@@ -93,8 +229,11 @@ impl Work {
                 _ => q,
             });
         }
+        let f = *f;
         let all = self.stops(c);
-        let z = of.and_then(|i| all.get(i)).or(all.last()).map_or(0.0, |q| f.to_local(*q).z);
+        // one that is pulled over a corner or an axis on its way comes back to the height it had
+        let had = self.tool.as_ref().and_then(|t| t.hit).filter(|_| of.is_some());
+        let z = had.as_ref().or(of.and_then(|i| all.get(i))).or(all.last()).map_or(0.0, |q| f.to_local(*q).z);
         let (q, _) = self.on_flat(p, &f.with_origin(f.origin() + f.z() * z))?;
         // near the edge of the horizon a pixel is a kilometre
         (q.x.abs().max(q.y.abs()) < 9000.0).then(|| Vec3::new(step(q.x), step(q.y), z))
@@ -120,20 +259,28 @@ impl App {
         // on the first point again it closes
         let n = self.tool_step().map_or(0, |s| if let Does::Curve(c) = &s.does { if c.closed { 0 } else { c.stops.len() } } else { 0 });
         if near == Some(0) && n > 2 && self.tool().and_then(|t| t.was).is_none_or(|i| i + 1 == n) { self.alter_tool(|d| if let Does::Curve(c) = d { c.closed = true; }); }
-        else if let Some(q) = next { self.alter_tool(|d| if let Does::Curve(c) = d { c.stops.push(stop(q)); }); }
+        else if let Some(q) = next.clone() { self.alter_tool(|d| if let Does::Curve(c) = d { let mut s = Stop::default(); q.put(&mut s); c.stops.push(s); }); }
         let last = self.tool_step().map_or(0, |s| if let Does::Curve(c) = &s.does { c.stops.len() } else { 0 });
-        if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = near.or(if next.is_some() { last.checked_sub(1) } else { t.spot }); t.next = None; }
+        if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = near.or(if next.is_some() { last.checked_sub(1) } else { t.spot }); (t.next, t.hit) = (None, None); t.guides.clear(); }
         self.dirty = true;
     }
     /// One more point, a little further on, for those who type their numbers.
     pub fn stop_more(&mut self) {
+        // where the last one holds on to something the next one still has its own place
+        let held = self.work().zip(self.tool_step()).and_then(|(w, s)| if let Does::Curve(c) = &s.does && c.stops.last()?.tie.is_some() { Some(w.frame(&c.on)?.to_local(*w.stops(c).last()?)) } else { None });
         self.alter_tool(|d| if let Does::Curve(c) = d {
-            let next = c.stops.last().map_or_else(Stop::default, |s| Stop { x: Num(format!("{}+10", s.x.0)), ..s.clone() });
+            if let Some(q) = held { c.stops.push(stop(q + Vec3::X * 10.0)); return; }
+            let next = c.stops.last().map_or_else(Stop::default, |s| Stop { x: Num(format!("{}+10", s.x.0)), y: s.y.clone(), z: s.z.clone(), ..Default::default() });
             let next = Stop { x: next.x.0.strip_suffix("+10").and_then(|x| x.parse::<f64>().ok()).map_or(next.x.clone(), |x| whole(x + 10.0)), ..next };
             c.stops.push(next);
         });
         let n = self.tool_step().map_or(0, |s| if let Does::Curve(c) = &s.does { c.stops.len() } else { 0 });
         if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = n.checked_sub(1); }
+    }
+    /// The point in hand no longer holds on to anything and stays where it is.
+    pub fn stop_free(&mut self, i: usize) {
+        let at = self.work().zip(self.tool_step()).and_then(|(w, s)| if let Does::Curve(c) = &s.does { Some(w.frame(&c.on)?.to_local(*w.stops(c).get(i)?)) } else { None });
+        if let Some(at) = at { self.alter_tool(|d| if let Does::Curve(c) = d && let Some(s) = c.stops.get_mut(i) { Place { at, ..Default::default() }.put(s); }); }
     }
     /// What a sum of a formula says. The curve follows with every key.
     pub fn write_law(&mut self, i: usize, s: &str) {

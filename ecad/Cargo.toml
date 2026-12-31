@@ -24,7 +24,10 @@ ecad-text = { path = "crates/text" }
 ecad-teardrop = { path = "crates/teardrop" }
 ecad-scene = { path = "crates/scene" }
 ecad-replace = { path = "crates/replace" }
+ecad-pairs = { path = "crates/pairs" }
+ecad-returns = { path = "crates/returns" }
 ecad-render = { path = "crates/render" }
+ecad-remarks = { path = "crates/remarks" }
 ecad-renew = { path = "crates/renew" }
 ecad-fab = { path = "crates/fab" }
 ecad-paper = { path = "crates/paper" }
@@ -44,6 +47,7 @@ ecad-solid = { path = "crates/solid" }
 ecad-models = { path = "crates/models" }
 ecad-space = { path = "crates/space" }
 ecad-step = { path = "crates/step" }
+ecad-u3d = { path = "crates/u3d" }
 ecad-drawing = { path = "crates/drawing" }
 ecad-even = { path = "crates/even" }
 ecad-repeat = { path = "crates/repeat" }
@@ -52,9 +56,14 @@ ecad-panel = { path = "crates/panel" }
 ecad-product = { path = "crates/product" }
 ecad-together = { path = "crates/together" }
 ecad-pins = { path = "crates/pins" }
+ecad-swap = { path = "crates/swap" }
+ecad-probes = { path = "crates/probes" }
+ecad-balance = { path = "crates/balance" }
+ecad-backdrill = { path = "crates/backdrill" }
 ecad-render3d = { path = "crates/render3d" }
 ecad-compute = { path = "crates/compute" }
 ecad-channel = { path = "crates/channel" }
+ecad-behaviour = { path = "crates/behaviour" }
 ecad-cli = { path = "crates/cli" }
 ecad-fields = { path = "crates/fields" }
 ecad-air = { path = "crates/air" }
@@ -66,11 +75,14 @@ ecad-chips = { path = "crates/chips" }
 ecad-mcu = { path = "crates/mcu" }
 ecad-copper = { path = "crates/copper" }
 ecad-heat = { path = "crates/heat" }
+ecad-enclosure = { path = "crates/enclosure" }
 ecad-connect = { path = "crates/connect" }
 ecad-congest = { path = "crates/congest" }
 ecad-autoroute = { path = "crates/autoroute" }
+ecad-solder = { path = "crates/solder" }
 ecad-spice = { path = "crates/spice" }
 ecad-stackup = { path = "crates/stackup" }
+ecad-standard = { path = "crates/standard" }
 ecad-classes = { path = "crates/classes" }
 ecad-isolation = { path = "crates/isolation" }
 ecad-finding = { path = "crates/finding" }
@@ -136,6 +148,15 @@ opt-level = 1
 opt-level = 3
 
 [profile.dev.package.ecad-noise]
+opt-level = 3
+
+[profile.dev.package.ecad-returns]
+opt-level = 3
+
+[profile.dev.package.ecad-pairs]
+opt-level = 3
+
+[profile.dev.package.ecad-copper]
 opt-level = 3
 
 [profile.download]

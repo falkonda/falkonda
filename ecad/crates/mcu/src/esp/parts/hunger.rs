@@ -1,25 +1,100 @@
-//! What an ESP32-C6 takes from its supply, by its data sheet (version 1.6, section 5.6), at 3.3 V and 25 °C.
+//! What an ESP32-C6 takes from its supply, by its data sheet (version 1.6, section 5.6), and an ESP32-C3 by the
+//! tables 5-7 to 5-9 of its own, and the others by theirs, at 3.3 V and 25 °C.
 
-use super::{HZ, Parts, base, sleep::Sleep};
+use super::super::model::Model;
+use super::{HZ, Parts, base, first::START, sleep::Sleep};
 use crate::meter::{Meter, Need};
 
-/// The processor at its clock, with the clocks of all parts off: 27 mA at 160 MHz and 19 mA at 80 MHz, and
-/// 17 and 14 mA while it waits.
-const BASE: f64 = 11e-3;
-const WORKS: f64 = 0.1e-9;
-const WAITS: f64 = 0.0375e-9;
-/// What the clocks of all parts add.
-const PARTS: f64 = 11e-3;
-/// The radio with a processor that waits at 160 MHz: listening, and sending at full power as 802.11b and in
-/// the newer ways.
-const WITH: f64 = 17e-3;
-const HEARS: f64 = 78e-3 - WITH;
-const SENDS_OLD: f64 = 354e-3 - WITH;
-const SENDS: f64 = 300e-3 - WITH;
-/// Light sleep with the clocks off, and with nearly all of it without power. Deep sleep with its clock.
-const LIGHT: f64 = 180e-6;
-const LIGHTER: f64 = 35e-6;
-const DEEP: f64 = 7e-6;
+struct Figures {
+    /// The processor with the clocks of all parts off, and what each hertz adds while it works and waits.
+    base: f64,
+    /// For all processors together.
+    works: f64,
+    waits: f64,
+    /// What the clocks of all parts add.
+    parts: f64,
+    /// The radio beside a processor that waits at 160 MHz: listening, and sending at full power as 802.11b and
+    /// in the newer ways.
+    hears: f64,
+    sends_old: f64,
+    sends: f64,
+    /// Light sleep with the clocks off, and with nearly all of it without power. Deep sleep with its clock.
+    light: f64,
+    lighter: f64,
+    deep: f64,
+}
+
+/// 27 mA at 160 MHz and 19 mA at 80 MHz, and 17 and 14 mA while it waits.
+const C6: Figures = Figures {
+    base: 11e-3,
+    works: 0.1e-9,
+    waits: 0.0375e-9,
+    parts: 11e-3,
+    hears: 78e-3 - 17e-3,
+    sends_old: 354e-3 - 17e-3,
+    sends: 300e-3 - 17e-3,
+    light: 180e-6,
+    lighter: 35e-6,
+    deep: 7e-6,
+};
+/// 23 mA and 17 mA, and 16 and 13 mA while it waits.
+const C3: Figures = Figures {
+    base: 10.5e-3,
+    works: 0.077e-9,
+    waits: 0.035e-9,
+    parts: 5e-3,
+    hears: 84e-3 - 16e-3,
+    sends_old: 335e-3 - 16e-3,
+    sends: 285e-3 - 16e-3,
+    light: 130e-6,
+    lighter: 130e-6,
+    deep: 5e-6,
+};
+/// By tables of its own sheet, version 1.3: 10 mA at 96 MHz and 4 mA at 32 MHz, and 6 and 3 mA while it waits.
+const H2: Figures = Figures {
+    base: 1.3e-3,
+    works: 0.0915e-9,
+    waits: 0.049e-9,
+    parts: 7e-3,
+    hears: 24e-3,
+    sends_old: 140e-3,
+    sends: 140e-3,
+    light: 85e-6,
+    lighter: 25e-6,
+    deep: 7e-6,
+};
+
+/// By tables 5-7 to 5-10 of its own sheet, version 2.2: 49.6 mA at 160 MHz and 33.1 mA at 80 MHz with both processors at
+/// work, and 27.6 and 22 mA while they wait. In deep sleep its memory stays on.
+const S3: Figures = Figures {
+    base: 16.6e-3,
+    works: 0.206e-9,
+    waits: 0.069e-9,
+    parts: 14.5e-3,
+    hears: 88e-3 - 27.6e-3,
+    sends_old: 340e-3 - 27.6e-3,
+    sends: 283e-3 - 27.6e-3,
+    light: 240e-6,
+    lighter: 240e-6,
+    deep: 7e-6,
+};
+
+/// By table 4-2 of its own sheet, version 5.3: 20 to 31 mA at 80 MHz, 27 to 44 mA at 160 MHz and 30 to 68 mA at 240 MHz,
+/// from waiting to both processors at work, and 95 to 100 mA while it hears. What it takes at the moment of sending is from
+/// the sheet of the module WROOM-32E, as the one of the chip has only averages with half of the time silent. No sheet tells
+/// what the clocks of its parts take.
+const FIRST: Figures = Figures {
+    base: 15.5e-3,
+    works: 0.205e-9,
+    waits: 0.0625e-9,
+    parts: 0.0,
+    hears: 100e-3 - 25.5e-3,
+    sends_old: 379e-3 - 25.5e-3,
+    sends: 276e-3 - 25.5e-3,
+    light: 800e-6,
+    lighter: 800e-6,
+    deep: 10e-6,
+};
 
 /// The registers of the clocks with a bit for a part, and which bits. Those of the paths of the clock and
 /// of the memories are always on and in the figures of the processor.
@@ -70,12 +145,18 @@ const FRONT: u32 = 1 << 14;
 /// them away when it switches it on.
 const RADIO_OFF: u32 = 0x600A_0910;
 const IS_OFF: u32 = 0xA00;
+/// The same of the ESP32-C3: the library takes the clocks of the radio away between two notices.
+const C3_RADIO_CLOCKS: u32 = 0x6002_6014;
+const C3_RADIO: u32 = 1;
+/// And in the first ESP32, with the bits that its library sets while the radio is on.
+const FIRST_RADIO_CLOCKS: u32 = START + 0xCC;
+const FIRST_RADIO: u32 = 0x3C9;
 
 /// Counts the current.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Hunger {
     pub meter: Meter,
-    /// Ticks in which the processor only waited.
+    /// Ticks in which the processor only waited, or of two half of what each of them did.
     pub waited: u64,
     /// Something may have changed it.
     pub is_new: bool,
@@ -84,29 +165,54 @@ pub struct Hunger {
 impl Parts {
     /// Whether a place has to do with the current.
     pub(super) fn feeds(at: u32) -> bool {
-        at == RADIO_CLOCKS || at == RADIO_OFF
+        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS | FIRST_RADIO_CLOCKS)
+    }
+
+    /// How much of its parts has a clock.
+    fn awake_parts(&self) -> f64 {
+        if self.model().is_like_c3() {
+            // Bits of the chip itself, without those of its memories and of what always runs.
+            const ALL: [(u32, u32); 2] = [(0x600C_0010, 0x3088_ABF4), (0x600C_0014, 0x47E)];
+            let on: u32 = ALL.iter().map(|(at, bits)| (self.own(*at) & bits).count_ones()).sum();
+            let all: u32 = ALL.iter().map(|a| a.1.count_ones()).sum();
+            return f64::from(on) / f64::from(all);
+        }
+        let is_on = |s: &&(u32, u32)| self.get(base::CLOCKS + s.0) & s.1 == s.1;
+        SWITCHES.iter().filter(is_on).count() as f64 / SWITCHES.len() as f64
     }
 
     /// The current that it takes now, in amperes.
     pub fn need(&self) -> Need {
+        let f = match self.model() {
+            Model::C6 => &C6,
+            Model::C3 => &C3,
+            Model::S3 => &S3,
+            Model::First => &FIRST,
+            Model::H2 => &H2,
+        };
         match self.rest.sleep {
-            Sleep::Deep => return Need::flat(DEEP),
+            Sleep::Deep => return Need::flat(f.deep),
             // Bit 31 takes the power from all but the smallest part.
-            Sleep::Light if self.get(base::POWER + 0x68) >> 31 != 0 => return Need::flat(LIGHTER),
-            Sleep::Light => return Need::flat(LIGHT),
+            Sleep::Light if self.get(base::POWER + 0x68) >> 31 != 0 => return Need::flat(f.lighter),
+            Sleep::Light => return Need::flat(f.light),
             Sleep::Awake | Sleep::Soon => {}
         }
         let hz = HZ as f64 / f64::from(self.step);
-        let on = SWITCHES.iter().filter(|(k, bits)| self.get(base::CLOCKS + k) & bits == *bits).count();
-        let parts = PARTS * on as f64 / SWITCHES.len() as f64;
-        let is_on = self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0;
+        let parts = f.parts * self.awake_parts();
+        let is_on = match self.model() {
+            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            // Its radio doesn't run here.
+            Model::H2 => false,
+            Model::First => self.own(FIRST_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,
+            Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
+        };
         let radio = match self.sends_now() {
-            Some(rate) if rate <= 11.0 && rate != 6.0 && rate != 9.0 => SENDS_OLD,
-            Some(_) => SENDS,
-            None if is_on => HEARS,
+            Some(rate) if rate <= 11.0 && rate != 6.0 && rate != 9.0 => f.sends_old,
+            Some(_) => f.sends,
+            None if is_on => f.hears,
             None => 0.0,
         };
-        let rest = BASE + parts + radio;
-        Need { works: rest + WORKS * hz, waits: rest + WAITS * hz }
+        let rest = f.base + parts + radio;
+        Need { works: rest + f.works * hz, waits: rest + f.waits * hz }
     }
 }

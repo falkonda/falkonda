@@ -10,7 +10,7 @@ makes a new project out of them. The file itself is never written to. If it take
 the step it is at and can stop it. Steps that did not come over as steps are listed at the end; the list
 comes back with "What became of the opened file" in the search.
 
-The shapes show first. `glance` in `lib.rs` takes only the stored solids, each in its place, which needs a fraction of the time that
+The shapes show first. What it makes of the solids stays in `Taken`, so the steps after it do not read them again. `glance` in `lib.rs` takes only the stored solids, each in its place, which needs a fraction of the time that
 building and comparing every step does. The program writes them to `OUT.first` and says `first`; the app shows them after 0.4 s
 if the steps are not there yet (`App::glance` in `foreign.rs`). When they are, `refine` puts them in the place of the shapes, part by part: tabs and view
 stay, and a part shows its old shape until the new one is built. If somebody has changed or saved the project meanwhile, it asks.
@@ -65,18 +65,35 @@ as a solid, stands behind such a solid, or is missing, and whether the final sol
 
 ## Materials and colours
 
-`look.rs`. Fusion keeps the numbers of every material in the file. A material of the app is taken if it is a metal or
-a plastic like the one in the file and is as heavy, within 1.5 %. What most bodies are made of becomes the material of the
-part. If nothing fits, the nearest of its kind stands in, and the report gives both.
+The same for every kind of file: the material keeps the name and the numbers of the file (`app_doc::meant`). Numbers that are not there come from the closest
+material of the app, which is named beside it. A colour never decides what something is made of, and where the file says nothing the material stays open
+(`materials::UNKNOWN`) and the app asks for it. What most bodies are made of becomes the material of the part, unless some have none.
 
-A body gets a colour of its own only if the file has one that is not simply the look of its material (`BodyLook.color`). A surface chosen in the app goes out as its colour (`Coat::seen`). In these files colours of single faces are neither read nor written yet.
+**Fusion 360** (`look.rs`): `mass_properties` lead from a body to its `physical_materials`. Its other numbers (strength, stiffness, heat) stand in `appearances` whose names begin
+with the name of its record (`PrismMaterial-018_physmat_aspects…`), in kPa and kg/m³. A body or a face gets a look of its own only if it is not that of its material.
+Colours in there are light, not sRGB, whatever cadmpeg says: 0.7014 is 218. `Generic` is written for old versions, and the look that is meant stands beside it (`…_Post2015`).
+A plain colour is kept exactly. Metal and clear looks become the closest `Coat`, and if that is more than a little off, or a picture is left out, the report says so.
+
+**SolidWorks** (`look.rs`): `swXmlContents/KeyWords` names the material of every configuration, and `Contents/Config-N` has its density behind `moDensityParameter_c`. "Material
+<not specified>" with 1000 kg/m³ counts as nothing, in every language: what ends in `<…>` and weighs as much as water. Files from before 2015 are packed in another way and stay without a material. Faces are painted, not bodies: the colour
+that all or most of them have is that of the body, and the standard colour (202, 209, 238) counts as none. Materials of single bodies, looks in an assembly and pictures are not read.
+
+Faces are matched in two steps (`faces.rs`): the records of the file to the solid that was made of them (`became`: surface and corners), and that solid to the part built here
+(`carried`: kind, place, area, and pieces of one surface that split or grew together). Mostly the order settles it. Else what fits on one alone goes there, and what lies between two
+that are certain follows in order. Where all that could be meant have the same colour, that is certain too. The first step needs the solid where the file has it (`Solid::lay`), not
+where a component stands. What stays open is counted in the report; `EXCHANGE_LOUD=1` says in which body. `FACES_OF=folder cargo test -p app-exchange --lib no_face -- --nocapture`
+gives every face of every file there a colour of its own and says which got lost.
+
+A surface chosen in the app goes out as its colour (`Coat::seen`). SolidWorks files also get the colours of single faces; new Fusion files don't.
 
 **STEP** (`app_doc::stepfile`): the kernel writes no colours, so `paint` adds them to the finished text, for bodies and for single faces, and
 `solids` reads both. Solids and faces are matched by their order. Where the numbers of them differ, the colours of faces are left out, never put on
 a wrong face. A body with a chosen material goes out in its colour. If every face of a foreign file has a colour, the most common one is that of the body.
-SolidWorks paints faces: the colour that most faces have counts, and its standard colour counts as none. The app has
-one colour for a body, so faces painted differently are counted in the report. SolidWorks files do not name a material
-that can be relied on. Colours, not materials, also go into written files.
+Colours stand on faces, shells, solids, whole parts and single copies of a part (`CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM`), and the closest one wins. The material comes as a
+name and a density in two properties of the product, in any unit; `DESCRIPTIVE_REPRESENTATION_ITEM` and `MATERIAL_DESIGNATION` are both read. Autodesk Inventor writes the unit of
+the density with the wrong sign (g·cm³), which `per_volume` puts right, and "Generic" with 1 g/cm³ where nobody chose anything, which counts as nothing. Solids that only have a
+made-up name ("Solid12") get that of their part.
+Materials go into STEP files as well, by name and density.
 
 ## Assemblies
 
@@ -126,10 +143,10 @@ An assembly only counts as the same if every one of its part files is there and 
 none of their part files beside them, and in one `cadmpeg` finds no components. Of the 15 that are not the same, 14 miss part files and one holds a
 screw in another size than its file was saved in. The Fusion file that is not the same is a sample of `cadmpeg` with a thickened form (a T-spline).
 
-The same solid does not mean that every step can be edited. In the SolidWorks parts 3,291 steps come over as steps that give the solid of
-the file, 9 could not be checked, 290 came as exact pieces and 146 as exact solids, and 438 stand behind such a solid, only to look at. Most of the
-last are in eleven large parts of a robot arm and a gripper that run out of time. In the Fusion files it is 1,274 steps, 76 pieces, 70 solids and 61 behind them,
-without the largest design: a robot with 742 solids and 44 MB, of which 96 steps can be edited. It takes about three and a half minutes on 4 cores.
+The same solid does not mean that every step can be edited. In the 373 SolidWorks parts that are more than a mesh, 3,481 steps can be edited,
+261 came as exact pieces and 76 as exact solids, and 308 stand behind such a solid, only to look at. Most of the
+last are in eleven large parts of a robot arm and a gripper that run out of time. In the Fusion files it is 1,279 steps, 67 pieces, 67 solids and 61 behind them,
+without the largest design: a robot with 742 solids and 44 MB, of which 95 steps can be edited. It takes about four minutes on 4 cores.
 The time limits below make these counts differ a little from run to run.
 
 `1WireRGBWController` (Fusion, 76 steps) and the parts of NIST are still the measure for hard single files. The ten SolidWorks samples in
@@ -166,7 +183,7 @@ SolidWorks parts and Fusion designs may hold a mesh, such as an STL file that wa
 lie in one plane (within 0.0001 mm) become one flat face, and all together a closed solid that can be cut, joined and measured. Gaps with
 up to 16 sides are closed. With more than 10,000 faces (4,000 if none is round) the mesh is made coarser in steps that go by its size, until there
 are fewer or the last step is reached. The report names the gaps and the distance. Round faces come back exact where all their corners lie on a
-cylinder, cone, ball or ring (see `docs/APP.md`, "Drawings, pictures and meshes"); all others stay flat.
+cylinder, cone, ball or ring (see `docs/APP.md`, "Drawings, pictures and meshes"); all others stay flat. Round faces are only kept where the solid then has no more faces than with flat ones alone. The kernel looks at every face by itself, and only again when something about it changed. A flat face it does not take becomes triangles, and if a single triangle is still wrong, the round face beside it goes, as it is that one's edge that does not fit. The 39 parts of the test files that are only meshes open in 0.1 to 19 s with three at once; before, seven of them took more than 150 s.
 
 ## Splines in SolidWorks sketches
 
@@ -175,7 +192,8 @@ before the file is read. `change` works on the file as it is.
 
 ## Limits
 
-- **Time.** One step has 6 seconds, a part 90, and a part of an assembly 20. Pieces that fail may take 24 of these seconds. After that the exact solid of the file stands in.
+- **Time.** One step has 6 seconds, a part 90, and a part of an assembly 20. Pieces that fail may take 24 of these seconds; one piece gets 3, 8 or 18, by how many steps would be lost without it. After that the exact solid of the file stands in.
+  These are seconds of a quiet computer (`pace.rs`): a small sum measures every fifth of a second how fast this one works, and the clock goes slower with it, down to a third. So a busy or old computer takes longer but keeps the same steps.
   A way of saying a step that takes longer goes on in its thread until the program ends, because the kernel cannot be stopped in the middle.
 - **Memory.** Fusion keeps the solids of every step. With more than 24 MB of them only the last ones are read (`LARGE` in `lib.rs`):
   a design of 14 MB took over 13 GB before and takes 6 GB now.
@@ -183,14 +201,22 @@ before the file is read. `change` works on the file as it is.
 
 ## What cannot be edited after opening
 
-The app has no such steps, so they come over as exact pieces or solids: coil, rib and web, flange and fold, thicken,
+The app has no such steps, so they come over as exact pieces or solids: flange and fold, thicken, a tapered coil,
 boundary fill, fitted surfaces, patterns along a bent path and drafts from a parting line.
 Surfaces without a volume are shown, but not as steps of their own.
+
+Not in every case:
+
+- **Coils** and springs become a helix and a sweep along it (`steps/winds.rs`). The section of a coil in Fusion stands in the plane through the axis (`Sweep.axial`), that of
+  a sweep in SolidWorks square to the way. SolidWorks gives a helix with a hair of noise: its place and size are taken from the circle it is wound around.
+- **Ribs and webs** come over if they run until they meet the part (`steps/rib.rs`). One that ends at a depth of its own is an exact piece.
+- **Thin walls** are the setting of the extrusion or the turned step (`steps/thin.rs`). Two thicknesses above and below the sketch become two steps. What the setting cannot say,
+  like unequal sides, is drawn as a wall in a sketch of its own. If SolidWorks does not name the thickness, each size of the step is tried.
 
 Ellipses, parabolas, hyperbolas and splines in sketches come over exactly and can be edited.
 SolidWorks keeps a whole ellipse as five points, and only these come out of the file: the ellipse is put back from them.
 
-Not taken over at all: colours of single faces, and what "Assemblies" names.
+Not taken over at all: pictures on looks, and what "Assemblies" names.
 
 ## What a written file keeps
 
@@ -233,10 +259,11 @@ target folder is kept.
 | `sketch.rs` | sketches and their rules |
 | `solid.rs`, `mend.rs` | the stored solids, and where components stand; fills faces that are missing, puts back seams that the formats leave out |
 | `slit.rs`, `turn.rs`, `spline.rs` | draws a seam across a round face; turns a closed spline until it begins at the seam |
-| `look.rs` | materials and colours |
+| `look.rs` | materials, colours and looks |
 | `whole.rs` | assemblies |
 | `steps.rs` | tries the steps and compares |
 | `steps/places.rs`, `again.rs`, `thin.rs` | planes and axes by name; patterns and copies; thin walls |
+| `steps/winds.rs`, `rib.rs` | coils and helixes; ribs and webs |
 | `steps/measured.rs`, `went.rs` | extrusions measured on the solid; how bodies were turned and moved |
 | `steps/piece.rs`, `apart.rs` | steps without a match as an exact piece; where two nearly equal solids differ |
 | `mates.rs`, `joints.rs`, `parts.rs` | mates of SolidWorks, joints of Fusion, and the assembly they go into |

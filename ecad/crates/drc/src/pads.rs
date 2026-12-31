@@ -242,9 +242,6 @@ impl OnePad<'_, '_, '_> {
         let has = |l: Layer| p.layers.contains(l);
         let copper = p.layers & LayerSet::ALL_COPPER;
         let has_outer = !(copper & OUTER).is_empty();
-        if !has_outer && p.kind == PadKind::ThroughHole && !self.has_no_hole() {
-            self.odd("plated through holes normally have a copper pad on at least one outer layer");
-        }
         let name = match p.kind {
             PadKind::ThroughHole | PadKind::Mechanical => {
                 if self.has_no_hole() {

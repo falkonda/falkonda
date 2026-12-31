@@ -60,8 +60,9 @@ pub fn kept(number: usize, m: &Mesh) -> Option<Tessellation> {
 fn own(t: &Tessellation) -> bool { t.state.is_none() && (t.id.as_str().starts_with(ID) || matches!(t.of, Meshed::Definition { .. })) }
 /// Whether a file has such a mesh.
 pub fn any(ir: &CadIr) -> bool { ir.model.tessellations.iter().any(own) }
-/// The solids of one mesh, how many small gaps were closed in it, and how far it was made coarser. A mesh with large gaps is only a skin.
-pub type Body = Result<(Vec<Solid>, usize, Option<f64>), Made>;
+/// The solids of one mesh, how many small gaps were closed in it, how far it was made coarser, and how many of its faces are round. A mesh with
+/// large gaps is only a skin.
+pub type Body = Result<(Vec<Solid>, usize, Option<f64>, usize), Made>;
 /// What the meshes of a file are here.
 pub fn bodies(ir: &CadIr) -> Vec<Body> {
     let all: Vec<_> = ir.model.tessellations.iter().filter(|t| own(t)).collect();
@@ -70,7 +71,7 @@ pub fn bodies(ir: &CadIr) -> Vec<Body> {
         let l = if d.closed { Occt.read(&Ctx::new(0, Default::default()), d.text.as_bytes()).ok() } else { None };
         let Some(l) = l.filter(|l| !l.is_empty() && l.iter().all(|b| !b.sheet)) else { return Some(Err(d)) };
         let (name, hidden) = match &t.of { Meshed::Definition { name, visible, .. } => (name.as_ref().map(|n| n.as_str().to_string()), *visible == Some(false)), _ => (None, false) };
-        Some(Ok((l.into_iter().enumerate().filter_map(|(i, body)| Some(Solid { id: BodyId::mint(format!("exchange:mesh:solid#{n}-{i}")).ok()?, name: name.clone(), hidden, body })).collect(), d.gaps, d.off)))
+        Some(Ok((l.into_iter().enumerate().filter_map(|(i, body)| Some(Solid { id: BodyId::mint(format!("exchange:mesh:solid#{n}-{i}")).ok()?, name: name.clone(), hidden, body, lay: None })).collect(), d.gaps, d.off, d.round)))
     }).collect()
 }
 

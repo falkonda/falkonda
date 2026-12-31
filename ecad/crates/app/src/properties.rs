@@ -409,6 +409,10 @@ impl App {
         if lines_up {
             wanted += ACTIONS;
         }
+        let fills = !looks_only && !doc.chosen_areas().is_empty();
+        if fills {
+            wanted += theme::BUTTON + 8.0;
+        }
         let has_alike = doc.has_alike();
         if has_alike {
             wanted += theme::BUTTON + 8.0;
@@ -426,6 +430,10 @@ impl App {
         }
         let fans = !looks_only && self.is_worth_fanning();
         if fans {
+            wanted += theme::BUTTON + 8.0;
+        }
+        let turns = !looks_only && self.doc.as_ref().is_some_and(Document::has_only_tracks);
+        if turns {
             wanted += theme::BUTTON + 8.0;
         }
         let bends = !looks_only && self.has_bend();
@@ -498,6 +506,16 @@ impl App {
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
             rest.cut_top(8.0);
             self.offer_fanout(row);
+        }
+        if turns {
+            let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
+            rest.cut_top(8.0);
+            self.offer_corners(row);
+        }
+        if fills {
+            let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
+            rest.cut_top(8.0);
+            self.offer_filling(row);
         }
         if bends {
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);

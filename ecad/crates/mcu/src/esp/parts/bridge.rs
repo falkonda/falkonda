@@ -1,11 +1,16 @@
 //! Three counters and three pairs of outputs for the bridges of motors (MCPWM), with a pause between the
 //! two switches of a pair, a stop when something goes wrong, and three inputs that take the time.
 
+use super::super::model::Model;
 use super::{Parts, base, due, source};
 
-const INTS: u32 = base::BRIDGE + 0x114;
-/// Signals: the first output, the inputs that report a fault, and those whose time is taken.
-const FIRST: u8 = 87;
+/// Where each of the two has its registers and its clock. Only the ESP32-S3 has a second one.
+const BASES: [u32; 2] = [base::BRIDGE, base::MORE_BRIDGE];
+const CLOCKS: [u32; 2] = [0xA0, 0x208];
+const SOURCES: [u8; 2] = [source::BRIDGE, source::MORE_BRIDGE];
+const DUES: [usize; 2] = [due::BRIDGE, due::MORE_BRIDGE];
+/// Signals: the first output, and for the first of the two the inputs that report a fault, and those whose time is taken.
+pub const FIRSTS: [u8; 2] = [87, 140];
 pub const FAULT: u8 = 90;
 pub const TIMED: u8 = 93;
 pub const MEETS: u8 = 87;
@@ -48,34 +53,35 @@ pub struct Bridge {
     skipped: [u32; 3],
 }
 
-fn pair_at(p: usize) -> u32 {
-    base::BRIDGE + 0x3C + p as u32 * 0x38
+fn pair_at(u: usize, p: usize) -> u32 {
+    BASES[u] + 0x3C + p as u32 * 0x38
 }
 
 impl Parts {
-    fn bridge_clock(&self) -> f64 {
-        let clock = self.get(base::CLOCKS + 0xA0);
-        let hz = [160e6, 160e6, 40e6, super::FAST][(clock >> 20 & 3) as usize];
+    fn bridge_clock(&self, u: usize) -> f64 {
+        let clock = self.get(base::CLOCKS + CLOCKS[u]);
+        let s = self.speeds();
+        let hz = [s.bridge, s.bridge, s.quartz, s.own][(clock >> 20 & 3) as usize];
         super::HZ as f64 / hz * f64::from((clock >> 12 & 0xFF) + 1)
     }
 
-    fn count_step(&self, t: usize) -> f64 {
-        let pre = self.get(base::BRIDGE) & 0xFF;
-        let own = self.get(base::BRIDGE + 4 + t as u32 * 16) & 0xFF;
-        self.bridge_clock() * f64::from(pre + 1) * f64::from(own + 1)
+    fn count_step(&self, u: usize, t: usize) -> f64 {
+        let pre = self.get(BASES[u]) & 0xFF;
+        let own = self.get(BASES[u] + 4 + t as u32 * 16) & 0xFF;
+        self.bridge_clock(u) * f64::from(pre + 1) * f64::from(own + 1)
     }
 
-    fn count_of(&self, p: usize) -> usize {
-        (self.get(base::BRIDGE + 0x38) >> (p * 2) & 3).min(2) as usize
+    fn count_of(&self, u: usize, p: usize) -> usize {
+        (self.get(BASES[u] + 0x38) >> (p * 2) & 3).min(2) as usize
     }
 
-    fn happens_to_bridge(&mut self, bit: usize) {
-        self.set(INTS, self.get(INTS) | 1 << bit);
+    fn happens_to_bridge(&mut self, u: usize, bit: usize) {
+        self.set(BASES[u] + 0x114, self.get(BASES[u] + 0x114) | 1 << bit);
     }
 
     /// Where a counter is at a moment, without passing an event.
-    fn count_now(&self, t: usize, now: f64) -> u32 {
-        let c = &self.bridge.counts[t];
+    fn count_now(&self, u: usize, t: usize, now: f64) -> u32 {
+        let c = &self.bridges[u].counts[t];
         if c.mode == 0 || c.step == 0.0 {
             return c.value;
         }
@@ -84,13 +90,13 @@ impl Parts {
     }
 
     /// The next value at which something happens, and when.
-    fn next_mark(&self, t: usize) -> Option<(u32, f64)> {
-        let c = &self.bridge.counts[t];
+    fn next_mark(&self, u: usize, t: usize) -> Option<(u32, f64)> {
+        let c = &self.bridges[u].counts[t];
         if c.mode == 0 || c.step == 0.0 {
             return None;
         }
         let marks =
-            (0..3).filter(|p| self.count_of(*p) == t).flat_map(|p| self.bridge.pairs[p].marks);
+            (0..3).filter(|p| self.count_of(u, *p) == t).flat_map(|p| self.bridges[u].pairs[p].marks);
         let value = if c.down {
             marks.chain([0]).filter(|m| *m < c.value).max()
         } else {
@@ -104,31 +110,31 @@ impl Parts {
         Some((value, c.at + f64::from(away) * c.step))
     }
 
-    pub(super) fn bridge_moves(&mut self, now: u64) {
+    pub(super) fn bridge_moves(&mut self, u: usize, now: u64) {
         let until = now as f64 + 0.5;
         for t in 0..3 {
-            while let Some((value, at)) = self.next_mark(t).filter(|m| m.1 <= until) {
-                self.count_reaches(t, value, at);
+            while let Some((value, at)) = self.next_mark(u, t).filter(|m| m.1 <= until) {
+                self.count_reaches(u, t, value, at);
             }
         }
         for p in 0..3 {
             for k in 0..2 {
-                if let Some((at, level)) = self.bridge.pairs[p].late[k]
+                if let Some((at, level)) = self.bridges[u].pairs[p].late[k]
                     && at <= until
                 {
-                    self.bridge.pairs[p].late[k] = None;
-                    self.bridge.pairs[p].delayed[k] = level;
-                    self.show_pair(p, at as u64);
+                    self.bridges[u].pairs[p].late[k] = None;
+                    self.bridges[u].pairs[p].delayed[k] = level;
+                    self.show_pair(u, p, at as u64);
                 }
             }
         }
-        self.tell_bridge();
-        self.plan_bridge(now);
+        self.tell_bridge(u);
+        self.plan_bridge(u, now);
     }
 
     /// It has got to a value. From one end it turns round, or begins again.
-    fn count_reaches(&mut self, t: usize, value: u32, at: f64) {
-        let c = &mut self.bridge.counts[t];
+    fn count_reaches(&mut self, u: usize, t: usize, value: u32, at: f64) {
+        let c = &mut self.bridges[u].counts[t];
         let wraps = c.value == value;
         c.at = at;
         c.value = value;
@@ -151,36 +157,36 @@ impl Parts {
         }
         let (value, down) = (c.value, c.down);
         if is_zero {
-            self.happens_to_bridge(3 + t);
+            self.happens_to_bridge(u, 3 + t);
         }
         if is_peak {
-            self.happens_to_bridge(6 + t);
+            self.happens_to_bridge(u, 6 + t);
         }
-        if is_zero && self.bridge.counts[t].new_peak {
-            self.take_peak(t);
+        if is_zero && self.bridges[u].counts[t].new_peak {
+            self.take_peak(u, t);
         }
-        let stops = self.bridge.counts[t].stops;
+        let stops = self.bridges[u].counts[t].stops;
         if stops == 1 && is_zero || stops == 2 && is_peak {
-            self.bridge.counts[t].mode = 0;
-            self.happens_to_bridge(t);
+            self.bridges[u].counts[t].mode = 0;
+            self.happens_to_bridge(u, t);
         }
         for p in 0..3 {
-            if self.count_of(p) != t {
+            if self.count_of(u, p) != t {
                 continue;
             }
-            self.take_marks(p, is_zero, is_peak);
-            if is_zero && self.bridge.pairs[p].skips {
-                self.bridge.pairs[p].skips = false;
+            self.take_marks(u, p, is_zero, is_peak);
+            if is_zero && self.bridges[u].pairs[p].skips {
+                self.bridges[u].pairs[p].skips = false;
             }
-            let marks = self.bridge.pairs[p].marks;
+            let marks = self.bridges[u].pairs[p].marks;
             for k in 0..2 {
                 if marks[k] == value {
-                    self.happens_to_bridge(15 + p + k * 3);
+                    self.happens_to_bridge(u, 15 + p + k * 3);
                 }
             }
-            let mut raw = self.bridge.pairs[p].raw;
+            let mut raw = self.bridges[u].pairs[p].raw;
             for (k, level) in raw.iter_mut().enumerate() {
-                let acts = self.get(pair_at(p) + 0x14 + k as u32 * 4);
+                let acts = self.get(pair_at(u, p) + 0x14 + k as u32 * 4);
                 let acts = if down { acts >> 12 } else { acts };
                 let mut act = |bit: u32| match acts >> bit & 3 {
                     1 => *level = false,
@@ -197,37 +203,37 @@ impl Parts {
                     }
                 }
             }
-            self.set_pair(p, raw, at);
+            self.set_pair(u, p, raw, at);
         }
     }
 
-    fn take_peak(&mut self, t: usize) {
-        let conf = self.get(base::BRIDGE + 4 + t as u32 * 16);
-        let c = &mut self.bridge.counts[t];
+    fn take_peak(&mut self, u: usize, t: usize) {
+        let conf = self.get(BASES[u] + 4 + t as u32 * 16);
+        let c = &mut self.bridges[u].counts[t];
         c.peak = conf >> 8 & 0xFFFF;
         c.new_peak = false;
         c.value = c.value.min(c.peak);
     }
 
-    fn take_marks(&mut self, p: usize, is_zero: bool, is_peak: bool) {
-        let conf = self.get(pair_at(p));
+    fn take_marks(&mut self, u: usize, p: usize, is_zero: bool, is_peak: bool) {
+        let conf = self.get(pair_at(u, p));
         for k in 0..2 {
             let how = conf >> (k * 4) & 15;
             if how == 0 || how & 1 != 0 && is_zero || how & 2 != 0 && is_peak {
-                self.bridge.pairs[p].marks[k] = self.get(pair_at(p) + 4 + k as u32 * 4) & 0xFFFF;
-                self.set(pair_at(p), self.get(pair_at(p)) & !(1 << (8 + k)));
+                self.bridges[u].pairs[p].marks[k] = self.get(pair_at(u, p) + 4 + k as u32 * 4) & 0xFFFF;
+                self.set(pair_at(u, p), self.get(pair_at(u, p)) & !(1 << (8 + k)));
             }
         }
     }
 
     /// The outputs before their pause have new levels.
-    fn set_pair(&mut self, p: usize, raw: [bool; 2], at: f64) {
-        self.bridge.pairs[p].raw = raw;
-        let conf = self.get(pair_at(p) + 0x1C);
+    fn set_pair(&mut self, u: usize, p: usize, raw: [bool; 2], at: f64) {
+        self.bridges[u].pairs[p].raw = raw;
+        let conf = self.get(pair_at(u, p) + 0x1C);
         let bit = |k: u32| conf >> k & 1 != 0;
-        let step = if bit(17) { self.count_step(self.count_of(p)) } else { self.bridge_clock() };
-        let falls_late = f64::from(self.get(pair_at(p) + 0x20) & 0xFFFF);
-        let rises_late = f64::from(self.get(pair_at(p) + 0x24) & 0xFFFF);
+        let step = if bit(17) { self.count_step(u, self.count_of(u, p)) } else { self.bridge_clock(u) };
+        let falls_late = f64::from(self.get(pair_at(u, p) + 0x20) & 0xFFFF);
+        let rises_late = f64::from(self.get(pair_at(u, p) + 0x24) & 0xFFFF);
         // One of the two waits when it rises, the other when it falls.
         let mut from = [raw[usize::from(bit(11))], raw[usize::from(bit(12))]];
         if bit(8) {
@@ -235,7 +241,7 @@ impl Parts {
             from[1] = from[0];
         }
         for k in 0..2 {
-            let now = self.bridge.pairs[p].late[k].map_or(self.bridge.pairs[p].delayed[k], |l| l.1);
+            let now = self.bridges[u].pairs[p].late[k].map_or(self.bridges[u].pairs[p].delayed[k], |l| l.1);
             if now == from[k] {
                 continue;
             }
@@ -243,18 +249,18 @@ impl Parts {
             let waits = if from[k] { rises_late } else { falls_late };
             let wait = if is_slow_edge { waits * step } else { 0.0 };
             if wait > 0.0 {
-                self.bridge.pairs[p].late[k] = Some((at + wait, from[k]));
+                self.bridges[u].pairs[p].late[k] = Some((at + wait, from[k]));
             } else {
-                self.bridge.pairs[p].late[k] = None;
-                self.bridge.pairs[p].delayed[k] = from[k];
+                self.bridges[u].pairs[p].late[k] = None;
+                self.bridges[u].pairs[p].delayed[k] = from[k];
             }
         }
-        self.show_pair(p, at as u64);
+        self.show_pair(u, p, at as u64);
     }
 
-    fn show_pair(&mut self, p: usize, now: u64) {
-        let pair = self.bridge.pairs[p];
-        let conf = self.get(pair_at(p) + 0x1C);
+    fn show_pair(&mut self, u: usize, p: usize, now: u64) {
+        let pair = self.bridges[u].pairs[p];
+        let conf = self.get(pair_at(u, p) + 0x1C);
         let bit = |k: u32| conf >> k & 1 != 0;
         let rises = pair.delayed[0] != bit(13);
         let falls = pair.delayed[1] != bit(14);
@@ -262,7 +268,7 @@ impl Parts {
         let b = if bit(16) { pair.raw[1] } else { falls };
         let mut out = [if bit(9) { b } else { a }, if bit(10) { a } else { b }];
         // The program holds them at a level.
-        let force = self.get(pair_at(p) + 0x10);
+        let force = self.get(pair_at(u, p) + 0x10);
         for (k, level) in out.iter_mut().enumerate() {
             match force >> (6 + k * 2) & 3 {
                 1 => *level = false,
@@ -271,7 +277,7 @@ impl Parts {
             }
         }
         if pair.fault || pair.skips {
-            let conf = self.get(pair_at(p) + 0x2C);
+            let conf = self.get(pair_at(u, p) + 0x2C);
             for (k, level) in out.iter_mut().enumerate() {
                 let at = 8 + k * 8 + if pair.fault { 4 } else { 0 };
                 match conf >> at & 3 {
@@ -283,28 +289,28 @@ impl Parts {
             }
         }
         for (k, level) in out.into_iter().enumerate() {
-            self.put_signal(FIRST + (p * 2 + k) as u8, level, now);
+            self.put_signal(FIRSTS[u] + (p * 2 + k) as u8, level, now);
         }
     }
 
-    fn plan_bridge(&mut self, now: u64) {
-        let marks = (0..3).filter_map(|t| self.next_mark(t)).map(|m| m.1);
-        let late = self.bridge.pairs.iter().flat_map(|p| p.late).flatten().map(|l| l.0);
+    fn plan_bridge(&mut self, u: usize, now: u64) {
+        let marks = (0..3).filter_map(|t| self.next_mark(u, t)).map(|m| m.1);
+        let late = self.bridges[u].pairs.iter().flat_map(|p| p.late).flatten().map(|l| l.0);
         let next = marks.chain(late).fold(f64::INFINITY, f64::min);
         let next = if next.is_finite() { (next.ceil() as u64).max(now + 1) } else { u64::MAX };
-        self.set_due(due::BRIDGE, next);
+        self.set_due(DUES[u], next);
     }
 
-    fn tell_bridge(&mut self) {
-        let told = self.get(INTS) & self.get(INTS - 4);
-        self.raise(source::BRIDGE, told != 0);
+    fn tell_bridge(&mut self, u: usize) {
+        let told = self.get(BASES[u] + 0x114) & self.get(BASES[u] + 0x110);
+        self.raise(SOURCES[u], told != 0);
     }
 
-    fn see_bridge_count(&mut self, t: usize, now: u64) {
-        let value = self.count_now(t, now as f64);
-        let step = self.count_step(t);
-        let conf = self.get(base::BRIDGE + 8 + t as u32 * 16);
-        let c = &mut self.bridge.counts[t];
+    fn see_bridge_count(&mut self, u: usize, t: usize, now: u64) {
+        let value = self.count_now(u, t, now as f64);
+        let step = self.count_step(u, t);
+        let conf = self.get(BASES[u] + 8 + t as u32 * 16);
+        let c = &mut self.bridges[u].counts[t];
         (c.value, c.at, c.step) = (value, now as f64, step);
         let mode = (conf >> 3 & 3) as u8;
         match conf & 7 {
@@ -324,72 +330,74 @@ impl Parts {
         }
     }
 
-    fn bridge_time(&self, now: u64) -> u32 {
-        // 80 MHz, always.
-        (self.get(base::BRIDGE + 0xEC) as u64 + (now - self.bridge.timed_since) / 6) as u32
+    fn bridge_time(&self, u: usize, now: u64) -> u32 {
+        // The first ones count 80 MHz here, the others what drives all of it.
+        let hz = if self.model() == Model::S3 { 80e6 } else { self.speeds().bridge };
+        let step = (super::HZ as f64 / hz) as u64;
+        (self.get(BASES[u] + 0xEC) as u64 + (now - self.bridges[u].timed_since) / step) as u32
     }
 
     /// One of its inputs changed.
-    pub(super) fn bridge_hears(&mut self, signal: u8, level: bool, now: u64) {
+    pub(super) fn bridge_hears(&mut self, u: usize, signal: u8, level: bool, now: u64) {
         match signal {
             TIMED..=95 => {
                 let k = usize::from(signal - TIMED);
-                let conf = self.get(base::BRIDGE + 0xF0 + k as u32 * 4);
+                let conf = self.get(BASES[u] + 0xF0 + k as u32 * 4);
                 let level = level != (conf >> 11 & 1 != 0);
                 let is_wanted = conf >> if level { 2 } else { 1 } & 1 != 0;
                 if conf & 1 != 0 && is_wanted {
-                    self.bridge.skipped[k] += 1;
-                    if !level || self.bridge.skipped[k] > conf >> 3 & 0xFF {
-                        self.bridge.skipped[k] = 0;
-                        self.bridge.taken[k] = (self.bridge_time(now), !level);
-                        self.happens_to_bridge(27 + k);
+                    self.bridges[u].skipped[k] += 1;
+                    if !level || self.bridges[u].skipped[k] > conf >> 3 & 0xFF {
+                        self.bridges[u].skipped[k] = 0;
+                        self.bridges[u].taken[k] = (self.bridge_time(u, now), !level);
+                        self.happens_to_bridge(u, 27 + k);
                     }
                 }
             }
             FAULT..=92 => {
                 let k = usize::from(signal - FAULT);
-                let conf = self.get(base::BRIDGE + 0xE4);
+                let conf = self.get(BASES[u] + 0xE4);
                 if conf >> k & 1 == 0 {
                     return;
                 }
                 let is_fault = level == (conf >> (3 + k) & 1 != 0);
-                self.happens_to_bridge(if is_fault { 9 } else { 12 } + k);
+                self.happens_to_bridge(u, if is_fault { 9 } else { 12 } + k);
                 let bit = 1 << (6 + k);
-                self.set(base::BRIDGE + 0xE4, if is_fault { conf | bit } else { conf & !bit });
+                self.set(BASES[u] + 0xE4, if is_fault { conf | bit } else { conf & !bit });
                 if is_fault {
                     for p in 0..3 {
-                        let conf = self.get(pair_at(p) + 0x2C);
+                        let conf = self.get(pair_at(u, p) + 0x2C);
                         if conf >> (7 - k) & 1 != 0 {
-                            self.bridge.pairs[p].fault = true;
-                            self.happens_to_bridge(24 + p);
+                            self.bridges[u].pairs[p].fault = true;
+                            self.happens_to_bridge(u, 24 + p);
                         }
                         if conf >> (3 - k) & 1 != 0 {
-                            self.bridge.pairs[p].skips = true;
-                            self.happens_to_bridge(21 + p);
+                            self.bridges[u].pairs[p].skips = true;
+                            self.happens_to_bridge(u, 21 + p);
                         }
-                        self.show_pair(p, now);
+                        self.show_pair(u, p, now);
                     }
                 }
             }
             MEETS..=89 if level => {
                 for t in 0..3 {
-                    let from = self.get(base::BRIDGE + 0x34) >> (t * 3) & 7;
-                    if self.has(base::BRIDGE + 0x0C + t as u32 * 16, 0)
+                    let from = self.get(BASES[u] + 0x34) >> (t * 3) & 7;
+                    if self.has(BASES[u] + 0x0C + t as u32 * 16, 0)
                         && from == u32::from(signal - MEETS) + 4
                     {
-                        self.meet_phase(t, now);
+                        self.meet_phase(u, t, now);
                     }
                 }
             }
             _ => {}
         }
-        self.tell_bridge();
-        self.plan_bridge(now);
+        self.tell_bridge(u);
+        self.plan_bridge(u, now);
     }
 
-    fn meet_phase(&mut self, t: usize, now: u64) {
-        let conf = self.get(base::BRIDGE + 0x0C + t as u32 * 16);
-        let c = &mut self.bridge.counts[t];
+    fn meet_phase(&mut self, u: usize, t: usize, now: u64) {
+        let conf = self.get(BASES[u] + 0x0C + t as u32 * 16);
+        let c = &mut self.bridges[u].counts[t];
         c.value = (conf >> 4 & 0xFFFF).min(c.peak);
         c.at = now as f64;
         if c.mode == 3 {
@@ -397,31 +405,31 @@ impl Parts {
         }
     }
 
-    pub(super) fn read_bridge(&self, k: u32, now: u64) -> u32 {
+    pub(super) fn read_bridge(&self, u: usize, k: u32, now: u64) -> u32 {
         match k {
             0x10 | 0x20 | 0x30 => {
                 let t = (k / 16 - 1) as usize;
-                self.count_now(t, now as f64) | u32::from(self.bridge.counts[t].down) << 16
+                self.count_now(u, t, now as f64) | u32::from(self.bridges[u].counts[t].down) << 16
             }
-            0xFC..=0x104 => self.bridge.taken[((k - 0xFC) / 4) as usize].0,
-            0x108 => (0..3).map(|k| u32::from(self.bridge.taken[k].1) << k).sum(),
-            0x118 => self.get(INTS) & self.get(INTS - 4),
+            0xFC..=0x104 => self.bridges[u].taken[((k - 0xFC) / 4) as usize].0,
+            0x108 => (0..3).map(|k| u32::from(self.bridges[u].taken[k].1) << k).sum(),
+            0x118 => self.get(BASES[u] + 0x114) & self.get(BASES[u] + 0x110),
             0x70 | 0xA8 | 0xE0 => {
-                let p = &self.bridge.pairs[((k - 0x70) / 0x38) as usize];
+                let p = &self.bridges[u].pairs[((k - 0x70) / 0x38) as usize];
                 u32::from(p.skips) | u32::from(p.fault) << 1
             }
-            _ => self.get(base::BRIDGE + k),
+            _ => self.get(BASES[u] + k),
         }
     }
 
-    pub(super) fn write_bridge(&mut self, k: u32, value: u32, now: u64) {
-        let at = base::BRIDGE + k;
+    pub(super) fn write_bridge(&mut self, u: usize, k: u32, value: u32, now: u64) {
+        let at = BASES[u] + k;
         match k {
             0x10 | 0x20 | 0x30 | 0x70 | 0xA8 | 0xE0 | 0xFC..=0x108 | 0x118 => return,
-            0x11C => self.set(INTS, self.get(INTS) & !value),
+            0x11C => self.set(BASES[u] + 0x114, self.get(BASES[u] + 0x114) & !value),
             0xE8 => {
                 if value & 1 != 0 && self.get(at) & 1 == 0 || value >> 5 & 1 != 0 {
-                    self.bridge.timed_since = now;
+                    self.bridges[u].timed_since = now;
                 }
                 self.set(at, value & !(1 << 5));
             }
@@ -429,38 +437,38 @@ impl Parts {
                 self.set(at, value & !(1 << 12));
                 if value >> 12 & 1 != 0 {
                     let i = ((k - 0xF0) / 4) as usize;
-                    self.bridge.taken[i] = (self.bridge_time(now), false);
-                    self.happens_to_bridge(27 + i);
+                    self.bridges[u].taken[i] = (self.bridge_time(u, now), false);
+                    self.happens_to_bridge(u, 27 + i);
                 }
             }
             _ => {
                 let old = self.get(at);
                 self.set(at, value);
                 match k {
-                    0x00 => (0..3).for_each(|t| self.see_bridge_count(t, now)),
+                    0x00 => (0..3).for_each(|t| self.see_bridge_count(u, t, now)),
                     0x04 | 0x14 | 0x24 => {
                         let t = (k / 16) as usize;
-                        self.bridge.counts[t].new_peak = true;
-                        if self.bridge.counts[t].mode == 0 || value >> 24 & 3 == 0 {
-                            self.take_peak(t);
+                        self.bridges[u].counts[t].new_peak = true;
+                        if self.bridges[u].counts[t].mode == 0 || value >> 24 & 3 == 0 {
+                            self.take_peak(u, t);
                         }
-                        self.see_bridge_count(t, now);
+                        self.see_bridge_count(u, t, now);
                     }
-                    0x08 | 0x18 | 0x28 => self.see_bridge_count((k / 16) as usize, now),
+                    0x08 | 0x18 | 0x28 => self.see_bridge_count(u, (k / 16) as usize, now),
                     0x0C | 0x1C | 0x2C => {
                         if (value ^ old) >> 1 & 1 != 0 && value & 1 != 0 {
-                            self.meet_phase((k / 16) as usize, now);
+                            self.meet_phase(u, (k / 16) as usize, now);
                         }
                     }
                     0x3C..=0xE3 => {
                         let p = ((k - 0x3C) / 0x38) as usize;
                         match (k - 0x3C) % 0x38 {
                             0 | 4 | 8 => {
-                                let stands = self.bridge.counts[self.count_of(p)].mode == 0;
-                                self.take_marks(p, stands, stands);
+                                let stands = self.bridges[u].counts[self.count_of(u, p)].mode == 0;
+                                self.take_marks(u, p, stands, stands);
                             }
                             0x10 => {
-                                let mut raw = self.bridge.pairs[p].raw;
+                                let mut raw = self.bridges[u].pairs[p].raw;
                                 for (k, level) in raw.iter_mut().enumerate() {
                                     let by = k * 3 + 10;
                                     if (value ^ old) >> by & 1 != 0 {
@@ -471,21 +479,21 @@ impl Parts {
                                         }
                                     }
                                 }
-                                self.set_pair(p, raw, now as f64);
+                                self.set_pair(u, p, raw, now as f64);
                             }
                             0x30 => {
                                 let turns = value ^ old;
-                                let pair = &mut self.bridge.pairs[p];
+                                let pair = &mut self.bridges[u].pairs[p];
                                 if turns & 1 != 0 {
                                     pair.fault = false;
                                 }
                                 pair.skips |= turns >> 3 & 1 != 0;
                                 pair.fault |= turns >> 4 & 1 != 0;
-                                self.show_pair(p, now);
+                                self.show_pair(u, p, now);
                             }
                             _ => {
-                                let raw = self.bridge.pairs[p].raw;
-                                self.set_pair(p, raw, now as f64);
+                                let raw = self.bridges[u].pairs[p].raw;
+                                self.set_pair(u, p, raw, now as f64);
                             }
                         }
                     }
@@ -493,6 +501,6 @@ impl Parts {
                 }
             }
         }
-        self.bridge_moves(now);
+        self.bridge_moves(u, now);
     }
 }

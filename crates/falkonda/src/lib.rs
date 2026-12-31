@@ -3,6 +3,7 @@
 //! The window and everything about parts is the CAD app (`cad/`). A circuit board stands in it as a tab and is the
 //! board app (`ecad-app`). Neither of them knows the other one; this is where they meet.
 pub mod board;
+pub mod chosen;
 pub mod install;
 pub mod renew;
 

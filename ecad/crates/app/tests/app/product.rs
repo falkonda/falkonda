@@ -193,3 +193,49 @@ fn a_new_board_begins_at_a_plug() {
     waits(&mut p, |a| !a.is_loading() && a.doc.as_ref().is_some_and(|d| d.name().starts_with("gps")));
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn a_cable_branches_and_is_drawn() {
+    let folder = folder("cable");
+    let main = folder.join("main/main.kicad_pcb");
+    board(&main, ["GND", "+3V3", "SDA", "SCL"]);
+    board(&folder.join("eye/eye.kicad_pcb"), ["GND", "+3V3", "SDA", "SCL"]);
+    board(&folder.join("fan/fan.kicad_pcb"), ["+3V3", "GND", "SCL", "SDA"]);
+    let mut p = Person::at(Document::open(&main).unwrap());
+    p.app.run(Command::Product);
+    p.wait(0.2);
+    clicks(&mut p, "add eye");
+    waits(&mut p, |a| a.shown_product().is_some_and(|s| s.0.links.len() == 1));
+    clicks(&mut p, "add fan");
+    waits(&mut p, |a| a.shown_product().is_some_and(|s| s.0.boards.len() == 3));
+    clicks(&mut p, "plug main.J1");
+    clicks(&mut p, "branch at main.J1");
+    clicks(&mut p, "plug fan.J1");
+    let (product, found) = p.app.shown_product().unwrap();
+    assert_eq!((product.links.len(), product.bundles.len()), (2, 1));
+    assert!(found.iter().all(|f| f.level != ecad_product::Level::Wrong), "{found:#?}");
+    let long = |p: &Person| p.app.shown_product().unwrap().0.links.iter().map(|l| l.cable().unwrap().length_mm).collect::<Vec<_>>();
+    assert_eq!(long(&p), [200.0, 200.0]);
+    // The piece that both share makes both longer.
+    let title = p.app.shown_product().unwrap().0.bundles[0].ways[0].title();
+    clicks(&mut p, &format!("more {title}"));
+    assert_eq!(long(&p), [210.0, 210.0]);
+    // A wire in another colour: a click on its colour shows all others.
+    clicks(&mut p, "colour of wire 1 2");
+    clicks(&mut p, "colour pink");
+    let product = p.app.shown_product().unwrap().0;
+    assert_eq!(product.links[1].colors.values().map(|c| c.code()).collect::<Vec<_>>(), ["PK"]);
+    // It stands at the foot of the page.
+    p.app.ui.scroll_by("product side", 1e9);
+    p.wait(0.2);
+    clicks(&mut p, "draw the cable");
+    let name = folder.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(std::fs::read(folder.join(format!("{name} cable H1.pdf"))).unwrap().starts_with(b"%PDF"));
+    // Taken back step by step, the first cable is alone again.
+    for _ in 0..3 {
+        clicks(&mut p, "Undo in the product");
+    }
+    let product = p.app.shown_product().unwrap().0;
+    assert_eq!((product.links.len(), product.bundles.len(), long(&p)), (1, 0, vec![200.0]));
+    std::fs::remove_dir_all(&folder).unwrap();
+}

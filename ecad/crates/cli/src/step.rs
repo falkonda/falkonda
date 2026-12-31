@@ -4,6 +4,12 @@ use ecad_step::Options;
 use std::path::Path;
 use std::process::ExitCode;
 
+/// How far a board is folded, from what stands behind `--fold`.
+pub fn fold(word: Option<&str>) -> Result<f64, &'static str> {
+    let far = word.and_then(|w| w.trim_end_matches('%').parse::<f64>().ok()).filter(|f| (0.0..=100.0).contains(f));
+    Ok(far.ok_or("--fold needs how far, from 0 for flat to 100 for folded")? / 100.0)
+}
+
 /// `ecad step BOARD OUT.step [--no-parts] [--vias] [--all-parts] [--flat] [--fold PERCENT]`
 pub fn run(file: &str, out: &str, words: &[&str]) -> crate::Outcome {
     let (variant, words) = crate::variants::taken(words)?;
@@ -15,11 +21,7 @@ pub fn run(file: &str, out: &str, words: &[&str]) -> crate::Outcome {
             "--vias" => o.vias = true,
             "--all-parts" => o.left_out = true,
             "--flat" => o.fold = 0.0,
-            "--fold" => {
-                let far = words.next().and_then(|w| w.trim_end_matches('%').parse::<f64>().ok());
-                let far = far.filter(|f| (0.0..=100.0).contains(f));
-                o.fold = far.ok_or("--fold needs how far, from 0 for flat to 100 for folded")? / 100.0;
-            }
+            "--fold" => o.fold = fold(words.next())?,
             _ => return Err(format!("unknown option {word}").into()),
         }
     }

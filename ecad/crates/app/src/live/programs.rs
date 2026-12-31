@@ -140,6 +140,9 @@ impl Live {
             let words = if w.is.name == "RP2040" {
                 "Drop its program on the window, as .py, .uf2 or .elf. One in the folder of the \
                  project is taken by itself, and again whenever you save or build it anew."
+            } else if w.is.name.starts_with("nRF") {
+                "Drop its program on the window, as .hex, .uf2, .elf or .bin, or as .py for the nRF52840 and \
+                 nRF52832. One in the folder of the project is taken by itself, and again whenever you change it."
             } else if w.python.is_some() {
                 "Drop its program on the window, as .py, .elf or .bin. One in the folder of the \
                  project is taken by itself, and again whenever you save or build it anew."

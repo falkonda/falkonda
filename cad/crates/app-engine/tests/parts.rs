@@ -456,7 +456,7 @@ fn a_file_comes_in_and_goes_on() {
     let cx = kern_script::kernel::Ctx::new(1, Default::default());
     let bytes = Occt.write(&cx, kern_script::kernel::Format::Step, &[kern_script::kernel::Part { name: "t", bodies: &[b.bodies[0].body.clone()] }]).unwrap();
     let mut p = Part::new("t");
-    let f = p.add(Does::File(File { name: "t.step".into(), data: std::sync::Arc::new(String::from_utf8(bytes).unwrap()) }));
+    let f = p.add(Does::File(File { name: "t.step".into(), data: std::sync::Arc::new(String::from_utf8(bytes).unwrap()), seen: true }));
     let b = fine(&p);
     near(volume(&b), 12000.0);
     let e = edges(&b.bodies[0], |m| m.z > 9.0 && m.x > 19.0);
@@ -528,7 +528,7 @@ fn a_file_with_only_a_surface_is_shown() {
     let shell = open[i..j].rsplit('#').next().unwrap().trim_end_matches([' ', ')']).to_string();
     open.replace_range(i..j, &format!("SHELL_BASED_SURFACE_MODEL ( 'S', ( #{shell} ) )"));
     let mut p = Part::new("t");
-    p.add(Does::File(File { name: "skin.step".into(), data: Arc::new(open) }));
+    p.add(Does::File(File { name: "skin.step".into(), data: Arc::new(open), seen: true }));
     let b = build(&Engine::default(), &p);
     assert_eq!((b.steps[0].is.clone(), b.bodies.len()), (Is::Fine, 1));
 }
@@ -542,7 +542,7 @@ fn a_large_file_is_seen_while_it_is_read() {
     let r = kern_script::Runner::new(Occt).run(&format!("export([{}],\"b.step\")", boxes.join(",")), &kern_script::Options::default());
     assert!(r.ok(), "{r}");
     let mut p = Part::new("t");
-    let f = p.add(Does::File(File { name: "b.step".into(), data: Arc::new(String::from_utf8(r.exports[0].bytes.clone()).unwrap()) }));
+    let f = p.add(Does::File(File { name: "b.step".into(), data: Arc::new(String::from_utf8(r.exports[0].bytes.clone()).unwrap()), seen: true }));
     let met: Arc<std::sync::Mutex<Vec<Glimpse>>> = Arc::default();
     let e = Engine::default();
     let b = e.build(&p, &Order { eyes: Some(Arc::new({ let met = met.clone(); move |g| met.lock().unwrap().push(g) })), ..Order::default() }).unwrap();
@@ -563,4 +563,90 @@ fn a_large_file_is_seen_while_it_is_read() {
     assert_eq!(e.unseen(&b.bodies, e.fine(49.0, 3120)), 0);
     // much smaller or larger things are shown in their own way
     assert_ne!(e.fine(490.0, 3120), e.fine(49.0, 3120));
+}
+
+#[test]
+fn bodies_grow_by_direction() {
+    let mut p = Part::new("t");
+    let a = block(&mut p, 40.0, 30.0, 10.0);
+    let on = top(&fine(&p), a);
+    let c = p.add(Does::Simple(Simple { shape: Outline::Circle, on, d: 12.0.into(), h: 8.0.into(), result: Blend::Join, ..Default::default() }));
+    let b = fine(&p);
+    p.add(Does::Round(Round { at: edges(&b.bodies[0], |m| (m.z - 5.0).abs() < 1e-9 && m.x > 0.0), r: 4.0.into(), ..Default::default() }));
+    let b = fine(&p);
+    p.add(Does::Hole(Hole { on: On::Face(face(&b, c, Side::End(1))), fit: Fit::Plain, head: Head::None, d: 5.0.into(), spots: vec![Spot::default()], ..Default::default() }));
+    let was = fine(&p);
+    let names = |b: &Real| { let mut v: Vec<(u32, u32, Side)> = b.faces.iter().map(|f| (f.step, f.copy, f.side)).collect(); v.sort(); v };
+    let body = Body { step: a, piece: 0 };
+    p.params.push(app_doc::Param { id: "tall".into(), v: 200.0.into(), ..Default::default() });
+    let m = p.add(Does::Move(Move { bodies: vec![body], each: true, sx: 150.0.into(), sz: "tall".into(), ..Default::default() }));
+    let b = fine(&p);
+    near(volume(&b), volume(&was) * 3.0);
+    let mid = |b: &Real| Occt.mass(&b.body).unwrap().center;
+    assert!(mid(&b.bodies[0]).dist(mid(&was.bodies[0])) < 1e-6);
+    // every face is still called what it was
+    assert_eq!(names(&b.bodies[0]), names(&was.bodies[0]));
+    // and carries what comes later
+    let on = face(&b, c, Side::End(1));
+    let r = p.add(Does::Round(Round { at: vec![Pick::Face(on)], r: 1.0.into(), ..Default::default() }));
+    assert!(volume(&fine(&p)) < volume(&b));
+    p.remove(&[r]);
+    let set = |p: &mut Part, f: &dyn Fn(&mut Move)| if let Does::Move(q) = &mut p.step_mut(m).unwrap().does { f(q) };
+    set(&mut p, &|q| { q.turn = 90.0.into(); q.x = 5.0.into(); });
+    let s = Occt.bounds(&fine(&p).bodies[0].body).unwrap().size();
+    assert!((s - Vec3::new(30.0, 60.0, 36.0)).norm() < 1e-6, "{s:?}");
+    // the original of a copy stays, with its names
+    set(&mut p, &|q| { q.copy = true; q.x = 100.0.into(); });
+    let b = fine(&p);
+    assert_eq!((b.bodies.len(), names(&b.bodies[0])), (2, names(&was.bodies[0])));
+    near(volume(&b), volume(&was) * 4.0);
+    assert_eq!(b.bodies[1].faces.iter().map(|f| f.side).collect::<std::collections::BTreeSet<_>>(), b.bodies[0].faces.iter().map(|f| f.side).collect());
+    // the same in all directions is the same as one size
+    set(&mut p, &|q| *q = Move { bodies: vec![body], each: true, sx: 150.0.into(), sy: 150.0.into(), sz: 150.0.into(), ..Default::default() });
+    let even = Occt.bounds(&fine(&p).bodies[0].body).unwrap();
+    set(&mut p, &|q| *q = Move { bodies: vec![body], size: 150.0.into(), ..Default::default() });
+    let one = Occt.bounds(&fine(&p).bodies[0].body).unwrap();
+    assert!((even.min - one.min).norm() + (even.max - one.max).norm() < 1e-9);
+    set(&mut p, &|q| { q.each = true; q.sy = 0.0.into(); });
+    assert_eq!(why(&build(&Engine::default(), &p), m), "The size has to be more than 0 percent");
+}
+
+/// What fits before fits afterwards.
+#[test]
+fn bodies_grow_together_by_direction() {
+    let mut p = Part::new("t");
+    let a = block(&mut p, 40.0, 30.0, 10.0);
+    let s = p.add(Does::Split(Split { by: On::Right, ..Default::default() }));
+    let l = vec![Body { step: a, piece: 0 }, Body { step: s, piece: 0 }];
+    p.add(Does::Move(Move { bodies: l.clone(), each: true, sx: 70.0.into(), sy: 130.0.into(), sz: 200.0.into(), ..Default::default() }));
+    p.add(Does::Combine(Combine { to: vec![l[0]], with: vec![l[1]], ..Default::default() }));
+    let b = fine(&p);
+    assert_eq!((b.bodies.len(), b.bodies[0].faces.len()), (1, 6));
+    near(volume(&b), 12000.0 * 0.7 * 1.3 * 2.0);
+}
+
+/// Cut off down to a face that was there before: nothing new is left to see but less of the part.
+#[test]
+fn a_cut_may_end_in_an_old_face() {
+    for beside in [false, true] {
+        let mut p = Part::new("t");
+        block(&mut p, 40.0, 40.0, 10.0);
+        // on the block, or standing beside it on the same floor and only touching it
+        let (x, z, h) = if beside { (30.0, 0.0, 15.0) } else { (0.0, 10.0, 5.0) };
+        let on = p.add(Does::Plane(Plane { d: Num::from(z), ..Default::default() }));
+        p.add(Does::Simple(Simple { on: On::Plane(on), x: x.into(), w: 20.0.into(), l: 20.0.into(), h: h.into(), result: Blend::Join, ..Default::default() }));
+        let was = volume(&fine(&p));
+        let (a, b) = if beside { (Point2::new(20.0, -5.0), Point2::new(50.0, 20.0)) } else { (Point2::new(-30.0, 10.0), Point2::new(30.0, 20.0)) };
+        let mut d = Paper::new();
+        let c = [a, Point2::new(b.x, a.y), b, Point2::new(a.x, b.y)].map(|q| d.add_point(q).unwrap());
+        for i in 0..4 { d.line(c[i], c[(i + 1) % 4]).unwrap(); }
+        let s = p.add(Does::Sketch(Sketch { on: On::Front, draw: Drawing(d), ..Default::default() }));
+        let cut = p.add(Does::Extrude(Extrude { of: s, to: To::Both, h: 100.0.into(), result: Blend::Cut, ..Default::default() }));
+        let b = fine(&p);
+        near(volume(&b), 16000.0);
+        assert!(was > 17000.0 && b.bodies.len() == 1 && b.bodies[0].faces.len() == 6 && b.step(cut).unwrap().remarks.is_empty(), "{:?}", b.step(cut).unwrap().remarks);
+        // beside the part there is nothing to cut
+        let far = p.add(Does::Simple(Simple { on: On::Top, x: 200.0.into(), w: 5.0.into(), l: 5.0.into(), h: 50.0.into(), to: To::Both, result: Blend::Cut, ..Default::default() }));
+        assert_eq!(why(&build(&Engine::default(), &p), far), "It cuts nothing: the shape lies beside the part");
+    }
 }

@@ -3,6 +3,7 @@
 use crate::who;
 use crate::app::App;
 use crate::kit::act;
+use crate::send::percent;
 use std::backtrace::Backtrace;
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind, set_hook, take_hook};
@@ -62,6 +63,12 @@ pub fn ends() { if let Some(d) = DIR.get() { let _ = std::fs::write(d.join(ENDED
 /// Whether that is what happened last time. Asked once, it is forgotten.
 pub fn ended() -> bool { DIR.get().is_some_and(|d| std::fs::remove_file(d.join(ENDED)).is_ok()) }
 
+/// Where everybody can tell us about a mistake, with what we would ask for first filled in already. Nothing is sent by that.
+pub fn form() -> String {
+    let system = match std::env::consts::OS { "windows" => "Windows", "macos" => "macOS", _ => "Linux" };
+    format!("https://github.com/falkonda/falkonda/issues/new?template=1-problem.yml&version={}&system={system}", percent(&format!("{} {}", who().name, who().version)))
+}
+
 impl App {
     /// Something went wrong in the program. What was under way is put down, and what was made is saved.
     pub fn stumbled(&mut self, report: Option<PathBuf>) {
@@ -75,6 +82,12 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_form_knows_the_version() {
+        let f = form();
+        assert!(f.starts_with("https://github.com/falkonda/falkonda/issues/new?template=1-problem.yml&version=Falkonda%20CAD%20") && f.contains(&percent(who().version)) && !f.contains(' '), "{f}");
+    }
 
     #[test]
     fn dates_are_right() {

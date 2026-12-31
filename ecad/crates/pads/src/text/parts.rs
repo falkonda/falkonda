@@ -149,7 +149,7 @@ impl Reader {
         out
     }
 
-    fn pin(&mut self, index: usize) -> Option<Pin> {
+    pub fn pin(&mut self, index: usize) -> Option<Pin> {
         let line = self.lines.peek()?.strip_prefix('T')?.to_owned();
         let mut w = Words::new(&line);
         let (x, y) = (w.number()?, w.number()?);

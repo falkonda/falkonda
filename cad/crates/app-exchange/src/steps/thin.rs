@@ -9,7 +9,61 @@ type RowOf = Vec<EntityId>;
 /// How far the wall reaches to one side and to the other.
 type Reach = (Option<Said>, Option<Said>);
 
+/// Which walls an extrude is looked at with.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Walls { /** Thin by the setting of the step. */ Own, /** Drawn as a wall where the file says there is one. */ Told, /** Drawn as one although it does not. */ Guessed }
+
+/// How a step stands to its lines when it is a thin wall.
+#[derive(Clone)]
+pub(super) struct Thin { t: Num, stands: st::Stands, lines: Vec<u32> }
+impl Thin {
+    pub(super) fn put(&self, e: &mut st::Extrude) { (e.thin, e.stands, e.lines, e.shapes) = (Some(self.t.clone()), self.stands.clone(), self.lines.clone(), vec![]); }
+    pub(super) fn turn(&self, e: &mut st::Revolve) { (e.thin, e.stands, e.lines, e.shapes) = (Some(self.t.clone()), self.stands.clone(), self.lines.clone(), vec![]); }
+}
+/// The setting that is meant by a reach. What reaches unlike to both sides has none.
+fn setting(r: &Reach, rows: &[RowOf]) -> Option<Thin> {
+    let (t, stands) = match r {
+        (Some(a), None) => (a.clone(), st::Stands::In),
+        (None, Some(b)) => (b.clone(), st::Stands::Out),
+        (Some(a), Some(b)) if (a.v - b.v).abs() < 1e-9 => (a.times(2.0), st::Stands::Middle),
+        _ => return None,
+    };
+    (t.v > 1e-6).then(|| Thin { t: t.num(), stands, lines: rows.iter().flatten().map(|l| l.number()).collect() })
+}
+
 impl Maker<'_> {
+    /// The drawing of an extrude with each setting that its wall may have.
+    pub(super) fn own_walls(&mut self, e: &Extrude, name: &str, id: &FeatureId) -> Vec<(Sit, Option<Vec<st::Region>>, Option<Thin>)> {
+        let thick = match self.thick(e) { Some(t) => t, None if self.marked(e, name) && e.output.body.is_none() => self.maybe(e, name, id, false), None => return vec![] };
+        let Some((sit, rows)) = self.rows_of(target(&e.profile)) else { return vec![] };
+        thick.iter().filter_map(|r| setting(r, &rows)).map(|t| (sit.clone(), None, Some(t))).collect()
+    }
+    /// The same for lines that are turned.
+    pub(super) fn turned_walls(&mut self, of: &[Picked], t: &Thickness) -> Vec<(Sit, Thin)> {
+        let thick = self.reaches(t);
+        let Some((sit, rows)) = self.rows_of(of) else { return vec![] };
+        thick.iter().filter_map(|r| setting(r, &rows)).map(|t| (sit.clone(), t)).collect()
+    }
+    /// Above its sketch and below it a wall may have two thicknesses: that takes two steps.
+    pub(super) fn two_walls(&mut self, e: &Extrude) -> Vec<Way> {
+        let Some(BodyForm::Thin(ThinWall { thickness, start: Some(back), .. })) = &e.output.body else { return vec![] };
+        let Some(Span::Between { start, end }) = &e.span else { return vec![] };
+        let far = |l: &Limit<cadmpeg_ir::scalar::Length>| if let Limit::Amount(a) = l { self.sums.len(a) } else { None };
+        let (Some(lo), Some(hi)) = (far(start), far(end)) else { return vec![] };
+        let (a, b) = (self.reaches(thickness), self.reaches(back));
+        let Some((sit, rows)) = self.rows_of(target(&e.profile)) else { return vec![] };
+        let mut up = vec3(sit.plane.z_axis.as_raw()).dot(sit.frame.z()) > 0.0;
+        if let Some(ExtrudeDirection::ProfileNormal { reversed: Some(r) }) = &e.direction && self.sums.is(r) { up = !up; }
+        let result = self.result(&e.output);
+        let one = |t: &Thin, h: &Said, up: bool, result: Blend| { let mut x = st::Extrude { of: sit.step, h: h.num(), flip: (result == Blend::Cut) == up, result, ..Default::default() }; t.put(&mut x); Does::Extrude(x) };
+        let mut ways = vec![];
+        for x in a.iter().filter_map(|r| setting(r, &rows)) { for y in b.iter().filter_map(|r| setting(r, &rows)) { for second in if result == Blend::New { vec![Blend::Join, Blend::New] } else { vec![result.clone()] } {
+            ways.push(vec![one(&x, &hi, up, result.clone()), one(&y, &lo, !up, second)]);
+        } } }
+        ways
+    }
+    /// Whether SolidWorks says that it is a thin step.
+    fn marked(&self, e: &Extrude, name: &str) -> bool { e.native_options.iter().any(|o| o.0.as_str().contains("thin")) || name.contains("薄壁") || name.to_lowercase().contains("thin") }
     /// The readings of how thick a wall is, `None` if there is no wall.
     fn thick(&self, e: &Extrude) -> Option<Vec<Reach>> {
         let old = || match e.native_options.iter().find(|(k, _)| k.as_str().ends_with("Side1WallThickness"))?.1 { NativeOption::Length(d) => self.sums.len(d), _ => None };
@@ -18,12 +72,16 @@ impl Maker<'_> {
             None if !target(&e.profile).is_empty() && target(&e.profile).iter().all(|p| matches!(p.target, PickTarget::SketchEntity(_))) => return old().map(|t| vec![(Some(t.clone()), None), (None, Some(t))]),
             _ => return None,
         };
-        Some(match t {
-            Thickness::OneSide { value, .. } => { let Some(t) = value.as_ref().and_then(|v| self.sums.len(v)).or_else(old) else { return Some(vec![]) }; vec![(Some(t.clone()), None), (None, Some(t))] }
-            Thickness::Symmetric(v) => { let Some(t) = self.sums.len(v) else { return Some(vec![]) }; let h = t.times(0.5); vec![(Some(h.clone()), Some(h)), (Some(t.clone()), Some(t))] }
+        if let Thickness::OneSide { value: None, .. } = t { return Some(old().map_or(vec![], |t| vec![(Some(t.clone()), None), (None, Some(t))])); }
+        Some(self.reaches(t))
+    }
+    pub(super) fn reaches(&self, t: &Thickness) -> Vec<Reach> {
+        match t {
+            Thickness::OneSide { value, .. } => { let Some(t) = value.as_ref().and_then(|v| self.sums.len(v)) else { return vec![] }; vec![(Some(t.clone()), None), (None, Some(t))] }
+            Thickness::Symmetric(v) => { let Some(t) = self.sums.len(v) else { return vec![] }; let h = t.times(0.5); vec![(Some(h.clone()), Some(h)), (Some(t.clone()), Some(t))] }
             Thickness::Offsets { outside, inside } => { let (a, b) = (outside.as_ref().and_then(|v| self.sums.len(v)), inside.as_ref().and_then(|v| self.sums.len(v))); vec![(a.clone(), b.clone()), (b, a)] }
             Thickness::Native(_) => vec![],
-        })
+        }
     }
     /// Drawings of the wall of a thin extrude. `None` if it is an extrude like others.
     pub(super) fn walls(&mut self, e: &Extrude, name: &str) -> Option<Vec<Sit>> {
@@ -33,7 +91,11 @@ impl Maker<'_> {
     /// SolidWorks has a mark for thin steps, but the file does not say what it stands for. The thickness is one of the sizes
     /// of the step, so each is tried: the solid of the file shows whether it is right.
     pub(super) fn maybe_walls(&mut self, e: &Extrude, name: &str, id: &FeatureId, any: bool) -> Vec<Sit> {
-        if !any && !e.native_options.iter().any(|o| o.0.as_str().contains("thin")) && !name.contains("薄壁") && !name.to_lowercase().contains("thin") { return vec![]; }
+        if !any && !self.marked(e, name) { return vec![]; }
+        let thick = self.maybe(e, name, id, any);
+        self.walled(e, name, thick)
+    }
+    fn maybe(&mut self, e: &Extrude, name: &str, id: &FeatureId, any: bool) -> Vec<Reach> {
         let mut sizes = self.own(id).1;
         if !sizes.is_empty() { sizes.remove(0); }
         if any && sizes.is_empty() { sizes = self.apart_by(e); }
@@ -44,7 +106,7 @@ impl Maker<'_> {
             thick.extend([(Some(t.clone()), None), (None, Some(t.clone())), (Some(t.times(0.5)), Some(t.times(0.5)))]);
             if thick.len() >= 9 { break; }
         }
-        self.walled(e, name, thick)
+        thick
     }
     /// How far the flat faces of the solid that comes out stand from the lines of the drawing: one of these is the wall.
     fn apart_by(&mut self, e: &Extrude) -> Vec<Said> {
@@ -80,7 +142,7 @@ impl Maker<'_> {
         }
         out
     }
-    fn rows_of(&mut self, p: &[Picked]) -> Option<(Sit, Vec<RowOf>)> {
+    pub(super) fn rows_of(&mut self, p: &[Picked]) -> Option<(Sit, Vec<RowOf>)> {
         let mut rows: Vec<RowOf> = vec![];
         let mut loose: RowOf = vec![];
         let (mut id, mut lines) = (None, vec![]);

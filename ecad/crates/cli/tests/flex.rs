@@ -51,6 +51,14 @@ fn a_rigid_board_gets_a_neck_that_bends() {
     assert!(!is_fine && says.contains("[bend_too_sharp]"), "{says}");
     let (is_fine, says) = flex(&["fix"]);
     assert!(is_fine && says.contains("Bend it wider") && says.contains("radius 1.5 mm, takes 2.47 mm of the board"), "{says}");
+    // It can be shown half folded to somebody without a program for boards.
+    let [flat, half] = ["0", "50"].map(|fold| {
+        let pdf = folder.join(format!("{fold}.pdf"));
+        let (is_fine, says) = ecad(&["pdf3d", &file, &pdf.to_string_lossy(), "--fold", fold]);
+        assert!(is_fine, "{says}");
+        std::fs::read(pdf).unwrap()
+    });
+    assert!(flat.starts_with(b"%PDF-1.7") && flat != half);
     let (is_fine, says) = flex(&["change", "bend 1", "--angle", "45", "--up"]);
     assert!(is_fine && says.contains("45° up, radius 1.5 mm"), "{says}");
     let (is_fine, says) = flex(&["--json"]);
@@ -59,11 +67,43 @@ fn a_rigid_board_gets_a_neck_that_bends() {
     let (_, says) = ecad(&["route", &file]);
     let (is_fine, all) = ecad(&["drc", &file, "--no-schematic", "--errors"]);
     assert!(is_fine, "{says}{all}");
-    assert!(flex(&[]).0);
+    let (is_fine, says) = flex(&[]);
+    assert!(is_fine && !says.contains("goes over Bend 1 at"), "the program lays its own tracks well: {says}");
+    let (is_fine, says) = flex(&["change", "Bend 1", "--hatched"]);
+    assert!(is_fine, "{says}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("radius 1.5 mm, hatched copper"));
+    let (is_fine, says) = flex(&["change", "Flex 1", "--hatched"]);
+    assert!(is_fine, "{says}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("\"Flex 1: hatched copper\""));
+    let (is_fine, says) = ecad(&["drc", &file, "--no-schematic", "--errors"]);
+    assert!(is_fine, "{says}");
+    assert!(!flex(&["tracks", "Bend 7"]).0);
     assert!(!flex(&["bend", "10,10"]).0, "that is rigid");
     assert!(!flex(&["remove", "Bend 7"]).0);
     let (is_fine, says) = flex(&["remove", "Bend 1"]);
     assert!(is_fine && !says.contains("Bend 1"), "{says}");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_crooked_track_is_laid_well_by_one_word() {
+    let folder = std::env::temp_dir().join(format!("ecad-tracks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("neck.kicad_pcb").to_string_lossy().into_owned();
+    board(Path::new(&file), "(4 \"In1.Cu\" signal) (6 \"In2.Cu\" signal) ");
+    let flex = |words: &[&str]| ecad(&[&["flex", &file], words].concat());
+    assert!(flex(&["area", "20,0", "40,20", "--hatched"]).0);
+    assert!(flex(&["bend", "30,10"]).0);
+    let text = std::fs::read_to_string(&file).unwrap();
+    let line = |a: &str, b: &str| format!("(segment (start {a}) (end {b}) (width 0.2) (layer \"In1.Cu\") (net 1))");
+    let way = line("15 6", "28 6") + &line("28 6", "32 10") + &line("32 10", "45 10");
+    std::fs::write(&file, format!("{}{way})", text.trim_end().strip_suffix(')').unwrap())).unwrap();
+    let is_slanted = || flex(&[]).1.contains("straight");
+    assert!(is_slanted(), "{}", flex(&[]).1);
+    let (is_fine, says) = flex(&["tracks"]);
+    assert!(is_fine && !is_slanted(), "{says}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("(arc"), "its corners are round");
     std::fs::remove_dir_all(folder).unwrap();
 }
 

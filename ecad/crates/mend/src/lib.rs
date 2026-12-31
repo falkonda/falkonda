@@ -6,6 +6,7 @@
 
 mod change;
 mod lay;
+mod stand;
 mod strand;
 mod tally;
 
@@ -22,6 +23,7 @@ use ecad_sexpr::NodeId;
 use ecad_shape::Places;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
+pub use stand::Settled;
 use tally::{Tally, key, matters};
 
 /// What a repair is called where one can take it back.
@@ -62,6 +64,12 @@ pub enum Refusal {
     Tie,
     /// All that was tried left the mistake, or made another one.
     NoWay,
+    /// The two ends of a small part still melt too far apart.
+    Heat,
+    /// The openings for paste are drawn by hand.
+    Paste,
+    /// A hole in a pad.
+    Hole,
 }
 
 impl Refusal {
@@ -73,6 +81,9 @@ impl Refusal {
             Refusal::Pair => "These tracks are a pair that has to stay together. Lay it by hand.",
             Refusal::Tie => "The part joins these pads with copper of its own. If that is meant, repair it alone: that marks it as a net tie.",
             Refusal::NoWay => "No repair was found that does not cause another mistake.",
+            Refusal::Heat => "Bridges and narrower tracks are not enough here, or have no room. Move vias away from this pad, or ask the factory to warm the board more slowly.",
+            Refusal::Paste => "The openings for solder paste are drawn by hand in this footprint. Make them equal there.",
+            Refusal::Hole => "Move the via beside the pad, or have the factory fill and cap it.",
         }
     }
 }

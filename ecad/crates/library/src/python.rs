@@ -19,7 +19,7 @@ pub struct Python {
     sha256: &'static str,
 }
 
-const ALL: [Python; 2] = [
+const ALL: [Python; 10] = [
     Python {
         chip: "ESP32-C6",
         version: "1.29.0",
@@ -28,16 +28,80 @@ const ALL: [Python; 2] = [
         sha256: "3688ba4e2c3949e639f5772e99fdb0efa1258b162a496133f78c108434195c89",
     },
     Python {
+        chip: "ESP32-C3",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_C3-20260824-v1.29.0.bin",
+        size: 1_754_736,
+        sha256: "bf72ed9eb88ad3a8f49d02c3d371f9ea34c90a8a303aeb9e324d8efd4a2a655a",
+    },
+    Python {
+        chip: "ESP32-S3",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_S3-20260824-v1.29.0.bin",
+        size: 1_783_296,
+        sha256: "1dd9dcd27ba2d6a1cb7f7b49a063f46d3d807d68b0151161233920228285e300",
+    },
+    // For the memory with eight lines.
+    Python {
+        chip: "ESP32-S3R8",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin",
+        size: 1_786_704,
+        sha256: "ab24eadfe3ef0e6ee38834d730e648def7cd82f3fa51ee0bbc59c29a6e1bd176",
+    },
+    Python {
+        chip: "ESP32",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC-20260824-v1.29.0.bin",
+        size: 1_790_544,
+        sha256: "e67ad6015a0a504c1fec9aa9bbf589d0432ed28e62546f4f8dd8a147f8bd95f6",
+    },
+    // For memory beside the chip, and for the one with a single processor.
+    Python {
+        chip: "ESP32-WROVER",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC-SPIRAM-20260824-v1.29.0.bin",
+        size: 1_612_336,
+        sha256: "a8dc95b75cbbda9e5702a37166f94d08469f5b9046262be7187b1911ac07a358",
+    },
+    Python {
+        chip: "ESP32-S0WD",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC-UNICORE-20260824-v1.29.0.bin",
+        size: 1_781_136,
+        sha256: "464bb3226879a5a37dcf450c867e55682db79dfeff8d7d229cf4eb017896b703",
+    },
+    Python {
         chip: "RP2040",
         version: "1.29.0",
         address: "https://micropython.org/resources/firmware/RPI_PICO-20260824-v1.29.0.uf2",
         size: 680_960,
         sha256: "e1160e602e277d85920adb5fe741435edccba9ba6ecadc85fdab75252eeff4e9",
     },
+    Python {
+        chip: "nRF52840",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/PCA10056-20260824-v1.29.0.hex",
+        size: 725_723,
+        sha256: "8067ac11b3a8a6aace7ca66b72a3cac27dff6a1255f0f22e8234908f6f69be2f",
+    },
+    Python {
+        chip: "nRF52832",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/PCA10040-20260824-v1.29.0.hex",
+        size: 548_263,
+        sha256: "d4338097c0dff153dd6650b1f08df6bef343fa05e4576e87bc6b9bd2b54ab3aa",
+    },
 ];
 
 impl Python {
     pub fn of(chip: &str) -> Option<&'static Python> {
+        let chip = match chip {
+            "ESP32-S3R2" => "ESP32-S3",
+            "ESP32-D0WDR2" => "ESP32-WROVER",
+            "ESP32-S3R16" => "ESP32-S3R8",
+            _ => chip,
+        };
         ALL.iter().find(|p| p.chip == chip)
     }
 

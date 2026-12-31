@@ -9,7 +9,6 @@ use crate::line::Line;
 use crate::settings::Setting;
 use crate::theme;
 use crate::ui::Area;
-use ecad_arrange::names;
 use ecad_arrange::plugged::{self, ALONE, Apart};
 use ecad_arrange::wish::{Spot, wish};
 use ecad_arrange::{FIELD, Here, Wish};
@@ -211,9 +210,9 @@ impl Document {
             let Some(part) = design.parts.iter().find(is_it) else { continue };
             // Somebody may have said something else meanwhile.
             if c.said.now(design, part) == *from {
+                // Each part has a value, if only an empty one. Other fields go when nothing is said in them.
                 let own = |f: &&ecad_schematic::Field| {
-                    let mut goes = [FIELD, plugged::FIELD, names::FIELD].into_iter();
-                    goes.any(|name| c.said == Said::Field(name) && f.name == name)
+                    matches!(c.said, Said::Field(name) if name != "Value" && f.name == name)
                 };
                 let field = design.symbol(part).fields.iter().find(own).map(|f| f.node);
                 todo.push((c, field, to));
@@ -454,8 +453,8 @@ impl App {
         self.write_fields(label, FIELD, all, along);
     }
 
-    /// The same for any field that is about where parts are.
-    fn write_fields(
+    /// The same for any field, such as `Life`.
+    pub(crate) fn write_fields(
         &mut self,
         label: &str,
         name: &'static str,

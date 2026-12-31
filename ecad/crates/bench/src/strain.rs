@@ -57,7 +57,7 @@ impl Strain {
         }
     }
 
-    fn amount(&self, value: f64) -> String {
+    pub(crate) fn amount(&self, value: f64) -> String {
         match self.what {
             What::Amps | What::Contact => amps(value),
             What::Watts => crate::note::watts(value),
@@ -110,17 +110,17 @@ fn enough(what: What, make: Option<Make>) -> f64 {
 impl Bench<'_> {
     /// The states with the highest and the lowest voltage at each input, if any of them has more than one:
     /// batteries full and empty, or what a connector says.
-    pub fn extremes(&self) -> Result<Vec<State>, String> {
+    pub fn extremes(&self, near: &State) -> Result<Vec<State>, String> {
         let cells = |i: usize| Some(f64::from(self.inputs[i].cells)).filter(|c| *c > 0.0);
         let high = |i: usize| cells(i).map(|c| c * crate::cell::FULL);
         let low = |i: usize| cells(i).map(|c| c * crate::cell::EMPTY).or(self.inputs[i].span.map(|s| s.0));
         let any = |of: &dyn Fn(usize) -> Option<f64>| (0..self.inputs.len()).any(|i| of(i).is_some());
         let mut out = Vec::new();
         if any(&high) {
-            out.push(self.run_changed(crate::Work::Normal, &self.fed_with(high))?);
+            out.push(self.run_changed(crate::Work::Normal, &self.fed_with(high), Some(near))?);
         }
         if any(&low) {
-            out.push(self.run_changed(crate::Work::Most, &self.fed_with(low))?);
+            out.push(self.run_changed(crate::Work::Most, &self.fed_with(low), Some(near))?);
         }
         Ok(out)
     }

@@ -86,7 +86,7 @@ fn neck() -> Board {
     };
     let plan = ecad_flex::add_area(&board, &corners, &ecad_flex::usual_layers(&board));
     take(plan, &mut board);
-    let way = ecad_flex::Way { angle: 90.0, radius: Some(3_000_000), moves: false };
+    let way = ecad_flex::Way { angle: 90.0, radius: Some(3_000_000), moves: false, is_hatched: false };
     let plan = ecad_flex::add_bend(&board, [mm(30, 0), mm(30, 20)], way);
     take(plan, &mut board);
     board
@@ -102,4 +102,13 @@ fn a_board_that_bends_has_a_sheet_for_that() {
     assert!(missing.is_empty(), "{missing:?} in {:?}", d.texts().collect::<Vec<_>>());
     // What ends at the film is not among its layers.
     assert!(!has(d, "FR4") && !has(d, "F.Cu"));
+}
+
+#[test]
+fn asks_the_factory_to_turn_the_board() {
+    let mut board = Board::parse(BOARD).unwrap();
+    let says = |b: &Board| has(&drawings(b, "a", "2026-12-28")[0], "Turn the board by 10 degrees");
+    assert!(!says(&board));
+    board.edit("Turn", |e| ecad_stackup::turn(e, 10.0)).unwrap();
+    assert!(says(&board));
 }

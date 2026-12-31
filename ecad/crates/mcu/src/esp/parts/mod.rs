@@ -1,23 +1,32 @@
-//! What is around the processor in an ESP32-C6. Registers that nothing special happens at only keep what
+//! What is around the processor in an ESP32-C6. The others of its family are led to the same parts
+//! (`front`). Registers that nothing special happens at only keep what
 //! is written, from the values on that they have after a reset.
 
 pub mod air;
 pub mod beat;
 mod bridge;
 mod bus;
+mod c3;
+mod h2;
 mod carrier;
 mod ciphers;
 mod clocks;
 mod counts;
+pub mod first;
+mod first_ciphers;
+mod older;
 mod flash;
+pub mod front;
 mod guard;
 mod hunger;
 mod light;
 mod lines;
 mod missing;
+mod otg;
 mod pins;
 mod pulses;
 mod radio;
+pub mod s3;
 mod serial;
 pub mod sleep;
 mod sound;
@@ -27,6 +36,7 @@ mod volts;
 mod wires;
 
 use super::memory::Memory;
+use super::model::{Model, Processors, Speeds};
 use super::space::Space;
 use crate::{Pin, Stop};
 use bridge::Bridge;
@@ -35,6 +45,7 @@ use carrier::Carrier;
 use ciphers::Ciphers;
 use counts::Counts;
 use flash::Flash;
+use front::{Front, OWN};
 use guard::Guard;
 use light::Light;
 use lines::Lines;
@@ -45,17 +56,19 @@ use sound::Sound;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use ticks::{General, Ticks};
+use otg::OTG;
 use usb::Usb;
 use volts::Volts;
 use wires::Wires;
 
 /// Ticks in a second. Each clock of the chip that comes from its quartz is a whole part of it.
-pub const HZ: u64 = 480_000_000;
-/// Ticks of a cycle of the quartz.
-pub const QUARTZ: u64 = 12;
-/// The clocks that it makes without a quartz.
+pub const HZ: u64 = 960_000_000;
+/// The clocks that the ESP32-C6 and C3 make without a quartz.
 pub const FAST: f64 = 17.5e6;
 pub const SLOW: f64 = 136e3;
+
+/// The lines of an Xtensa processor that come from the parts. The others are its own.
+const OUTSIDE: u32 = !(1 << 6 | 1 << 7 | 1 << 11 | 1 << 15 | 1 << 16 | 1 << 29);
 
 /// Where the registers begin and end.
 const FROM: u32 = 0x6000_0000;
@@ -67,6 +80,12 @@ mod base {
     pub const FLASH_TABLE: u32 = 0x6000_2000;
     pub const FLASH: u32 = 0x6000_3000;
     pub const WIRES: u32 = 0x6000_4000;
+    /// The ESP32-C6 has nothing in these, others a second or third one.
+    pub const MORE_WIRES: u32 = 0x6002_0000;
+    pub const MORE_SERIAL: u32 = 0x6002_1000;
+    pub const MORE_BUS: u32 = 0x6002_2000;
+    pub const MORE_SOUND: u32 = 0x6002_3000;
+    pub const MORE_BRIDGE: u32 = 0x6002_4000;
     pub const PULSES: u32 = 0x6000_6000;
     pub const LIGHT: u32 = 0x6000_7000;
     pub const TIMERS: u32 = 0x6000_8000;
@@ -122,11 +141,20 @@ mod source {
     pub const COUNTS: u8 = 62;
     pub const CARRIER_IN: u8 = 66;
     pub const CARRIER_OUT: u8 = 69;
+    pub const CARRIER_INS: [u8; 5] = [66, 67, 68, 78, 79];
+    pub const CARRIER_OUTS: [u8; 5] = [69, 70, 71, 80, 81];
     pub const BUS: u8 = 72;
     pub const CIPHER: u8 = 73;
     pub const DIGEST: u8 = 74;
     pub const LONG: u8 = 75;
     pub const CURVE: u8 = 76;
+    /// Not at the ESP32-C6.
+    pub const MORE_WIRES: u8 = 77;
+    pub const MORE_SERIAL: u8 = 82;
+    pub const MORE_BUS: u8 = 83;
+    pub const MORE_BRIDGE: u8 = 85;
+    pub const OTG: u8 = 86;
+    pub const LONG_TIMERS: u8 = 88;
 }
 
 /// Things that happen by themselves at a moment.
@@ -147,7 +175,15 @@ mod due {
     pub const AIR: usize = 18;
     pub const BEAT: usize = 19;
     pub const SOUND: usize = 20;
-    pub const COUNT: usize = 21;
+    pub const MORE_WIRES: usize = 21;
+    pub const MORE_TIMERS: usize = 22;
+    pub const MORE_SERIAL: usize = 24;
+    pub const MORE_BUS: usize = 25;
+    pub const MORE_SOUND: usize = 26;
+    pub const MORE_BRIDGE: usize = 27;
+    pub const OTG: usize = 28;
+    pub const LONG_TIMERS: usize = 29;
+    pub const COUNT: usize = 31;
 }
 
 /// Why it begins again, as the program can read it.
@@ -170,28 +206,43 @@ pub struct Parts {
     /// What the registers hold, and what they hold after a reset.
     raw: Memory,
     resets: Arc<[(u32, u32)]>,
+    /// How the registers of another chip lead to these.
+    front: Option<&'static Front>,
     due: [u64; due::COUNT],
     /// The first of those moments.
     pub next: u64,
+    /// The last moment at which a processor came by. One of two may be a little behind the other, and the parts don't
+    /// go back for it.
+    pub latest: u64,
+    /// What the first processor does with the second.
+    second: s3::Second,
+    /// It has two processors of the older kind, whose lines for interrupts lead there directly.
+    has_lines: bool,
     lines: Lines,
     pins: Pins,
     ticks: Ticks,
-    timers: [General; 2],
+    timers: [General; 6],
     guards: [Guard; 2],
     low_guard: Guard,
-    serials: [Serial; 2],
+    serials: [Serial; 3],
     usb: Usb,
-    flash: Flash,
+    /// The port with which it can be any device.
+    otg: Option<crate::otg::Usb>,
+    pub flash: Flash,
     carrier: Carrier,
     ciphers: Ciphers,
+    digests: first_ciphers::Digests,
     light: Light,
     pulses: Pulses,
-    wires: Wires,
-    bus: Bus,
+    wires: [Wires; 2],
+    buses: [Bus; 2],
     volts: Volts,
     counts: Counts,
-    bridge: Bridge,
-    sound: Sound,
+    bridges: [Bridge; 2],
+    sounds: [Sound; 2],
+    /// Which of two has bytes or tones for somebody outside.
+    message_of: usize,
+    tones_of: usize,
     air: air::Air,
     beats: [beat::Clock; 4],
     /// Degrees of the chip.
@@ -224,22 +275,31 @@ pub struct Parts {
     asked_analog: radio::Asked,
     /// What it has turned on that isn't simulated, bit by bit.
     missing: u32,
+    /// What is burnt into the first ESP32 about its case and its processors.
+    case: u32,
     /// Which one of several chips it is.
     number: u32,
+    /// When the first ESP32 has read what is burnt in.
+    fuses_ready: u64,
     is_strapped: bool,
 }
 
 impl Parts {
-    pub fn new(resets: Arc<[(u32, u32)]>) -> Parts {
-        let mut raw = Memory::new((TO - FROM) as usize, 0);
+    pub fn new(resets: Arc<[(u32, u32)]>, front: Option<&'static Front>) -> Parts {
+        let own = if front.is_some() { OWN + 0x1000 } else { 0 };
+        let mut raw = Memory::new((TO - FROM + own) as usize, 0);
         for (at, value) in resets.iter() {
             raw.set_word((at - FROM) as usize, *value);
         }
         let mut parts = Parts {
             raw,
             resets,
+            front,
             due: [u64::MAX; due::COUNT],
             next: u64::MAX,
+            latest: 0,
+            second: Default::default(),
+            has_lines: false,
             lines: Lines::default(),
             pins: Pins::default(),
             ticks: Ticks::default(),
@@ -248,22 +308,26 @@ impl Parts {
             low_guard: Guard::default(),
             serials: Default::default(),
             usb: Usb::default(),
+            otg: front.is_some_and(|f| f.model == Model::S3).then(otg::port),
             flash: Flash::default(),
             carrier: Carrier::default(),
             ciphers: Ciphers::default(),
+            digests: Default::default(),
             light: Light::default(),
             pulses: Pulses::default(),
-            wires: Wires::default(),
-            bus: Bus::default(),
+            wires: Default::default(),
+            buses: Default::default(),
             volts: Volts::default(),
             counts: Counts::default(),
-            bridge: Bridge::default(),
-            sound: Sound::default(),
+            bridges: Default::default(),
+            sounds: Default::default(),
+            message_of: 0,
+            tones_of: 0,
             air: Default::default(),
             beats: Default::default(),
             warmth: 25.0,
             analog: Vec::new(),
-            step: QUARTZ as u32,
+            step: 1,
             is_urgent: false,
             stop: None,
             changed: 0,
@@ -281,11 +345,30 @@ impl Parts {
             asked: Default::default(),
             asked_analog: Default::default(),
             missing: 0,
+            case: 0,
             number: 0,
+            fuses_ready: 0,
             is_strapped: false,
         };
+        parts.has_lines = parts.model().processors() != Processors::Risc;
+        parts.lines.has_first = parts.has_lines;
+        parts.step = parts.quartz() as u32;
         parts.burn_fuses();
         parts
+    }
+
+    pub fn speeds(&self) -> &'static Speeds {
+        self.model().speeds()
+    }
+
+    /// Ticks of a cycle of the quartz.
+    fn quartz(&self) -> u64 {
+        (HZ as f64 / self.speeds().quartz) as u64
+    }
+
+    /// Ticks of a cycle of a clock that a part takes, if it isn't the usual one.
+    fn odd_step(&self, from: u32) -> u64 {
+        if from == 2 { (HZ as f64 / self.speeds().own) as u64 } else { self.quartz() }
     }
 
     pub fn memory(&mut self) -> &mut Memory {
@@ -345,6 +428,9 @@ impl Parts {
             match k {
                 due::TICKS..due::TIMERS => self.tick(k - due::TICKS, now),
                 due::TIMERS..due::GUARDS => self.timer_rings(k - due::TIMERS, now),
+                due::MORE_TIMERS..due::MORE_SERIAL => self.timer_rings(k - due::MORE_TIMERS + 2, now),
+                due::LONG_TIMERS..due::COUNT => self.timer_rings(k - due::LONG_TIMERS + 4, now),
+                due::MORE_SERIAL => self.serial_moves(2, now),
                 due::GUARDS..due::LOW_GUARD => self.guard_bites(k - due::GUARDS, now),
                 due::LOW_GUARD => self.low_guard_bites(now),
                 due::LOW_TIMER => self.low_timer_rings(now),
@@ -352,13 +438,18 @@ impl Parts {
                 due::USB => self.usb_moves(now),
                 due::LIGHT => self.light_moves(now),
                 due::PULSES => self.pulses_move(now),
-                due::WIRES => self.wires_move(now),
-                due::BUS => self.bus_moves(now, space),
+                due::WIRES => self.wires_move(0, now),
+                due::MORE_WIRES => self.wires_move(1, now),
+                due::BUS => self.bus_moves(0, now, space),
+                due::MORE_BUS => self.bus_moves(1, now, space),
                 due::VOLTS => self.volts_move(now),
                 due::AIR => self.air_moves(now, space),
                 due::BEAT => self.beat(now),
-                due::SOUND => self.sound_moves(now, space),
-                _ => self.bridge_moves(now),
+                due::SOUND => self.sound_moves(0, now, space),
+                due::MORE_SOUND => self.sound_moves(1, now, space),
+                due::BRIDGE => self.bridge_moves(0, now),
+                due::MORE_BRIDGE => self.bridge_moves(1, now),
+                _ => self.otg_moves(now),
             }
         }
         self.next = self.due.iter().copied().min().unwrap_or(u64::MAX);
@@ -366,12 +457,28 @@ impl Parts {
 
     /// None if nothing is at this address.
     pub fn load(&mut self, at: u32, size: u32, now: u64, space: &mut Space) -> Option<u32> {
-        let word = self.read(at & !3, now, space)? >> (at & 3) * 8;
+        self.latest = self.latest.max(now);
+        let word = if self.otg.is_some() && OTG.contains(&at) {
+            self.read_otg(at - OTG.start & !3, self.latest)
+        } else {
+            let at = self.place(at);
+            self.read(at & !3, self.latest, space)?
+        } >> (at & 3) * 8;
         Some(match size {
             1 => word & 0xFF,
             2 => word & 0xFFFF,
             _ => word,
         })
+    }
+
+    /// Where the registers of an address stand here.
+    #[inline]
+    fn place(&self, at: u32) -> u32 {
+        match self.front {
+            Some(f) if f.model == Model::S3 => s3::as_c3(at),
+            Some(f) if f.model == Model::First => first::as_own(at),
+            _ => at,
+        }
     }
 
     pub fn store(
@@ -382,18 +489,51 @@ impl Parts {
         now: u64,
         space: &mut Space,
     ) -> Option<()> {
+        if self.has_lines && self.model() == Model::S3 {
+            self.see_missing_s3(at, value);
+        }
+        if self.otg.is_some() && OTG.contains(&at) {
+            self.latest = self.latest.max(now);
+            self.write_otg(at - OTG.start & !3, value, self.latest);
+            return Some(());
+        }
+        let at = self.place(at);
         let whole = at & !3;
         let value = if size == 4 {
             value
         } else {
             let mask = ((1 << (size * 8)) - 1) << ((at & 3) * 8);
-            let old = if whole >= FROM && whole < TO { self.get(whole) } else { 0 };
+            let old = match self.front {
+                Some(_) if (FROM..TO + 0x1000).contains(&whole) => self.own(whole),
+                None if (FROM..TO).contains(&whole) => self.get(whole),
+                _ => 0,
+            };
             old & !mask | value << ((at & 3) * 8) & mask
         };
-        self.write(whole, value, now, space)
+        self.latest = self.latest.max(now);
+        self.write(whole, value, self.latest, space)
     }
 
     fn read(&mut self, at: u32, now: u64, space: &mut Space) -> Option<u32> {
+        match self.front {
+            Some(f) if f.model == Model::H2 && at >> 13 == 0x2000_0000 >> 13 => self.read_here(at, now, space),
+            Some(_) if !(FROM..TO + 0x1000).contains(&at) => None,
+            Some(front) => self.read_front(front, at, now, space),
+            None => self.read_here(at, now, space),
+        }
+    }
+
+    fn write(&mut self, at: u32, value: u32, now: u64, space: &mut Space) -> Option<()> {
+        match self.front {
+            Some(f) if f.model == Model::H2 && at >> 13 == 0x2000_0000 >> 13 => self.write_here(at, value, now, space),
+            Some(_) if !(FROM..TO + 0x1000).contains(&at) => None,
+            Some(front) => self.write_front(front, at, value, now, space),
+            None => self.write_here(at, value, now, space),
+        }
+    }
+
+    /// As the ESP32-C6 has its registers.
+    fn read_here(&mut self, at: u32, now: u64, space: &mut Space) -> Option<u32> {
         if at & 0xFFFF_E000 == 0x2000_0000 {
             return Some(self.lines.read(at));
         }
@@ -405,6 +545,7 @@ impl Parts {
             t @ (base::UART | 0x6000_1000) => {
                 self.read_serial(usize::from(t != base::UART), k, now)
             }
+            base::MORE_SERIAL => self.read_serial(2, k, now),
             base::FLASH_TABLE => self.read_table(k, space),
             base::FLASH => self.read_flash(k, now),
             t @ (base::TIMERS | 0x6000_9000) => {
@@ -412,14 +553,16 @@ impl Parts {
             }
             base::TICKS => self.read_ticks(k, now),
             base::USB => self.read_usb(k, now),
-            base::WIRES => self.read_wires(k),
+            t @ (base::WIRES | base::MORE_WIRES) => self.read_wires(usize::from(t != base::WIRES), k),
             base::PULSES => self.read_pulses(k),
             base::LIGHT => self.read_light(k, now),
             base::VOLTS => self.read_volts(k),
             base::COUNTS => self.read_counts(k),
-            base::BRIDGE => self.read_bridge(k, now),
-            base::BUS => self.read_bus(k),
-            base::SOUND => self.read_sound(k),
+            t @ (base::BRIDGE | base::MORE_BRIDGE) => {
+                self.read_bridge(usize::from(t != base::BRIDGE), k, now)
+            },
+            t @ (base::BUS | base::MORE_BUS) => self.read_bus(usize::from(t != base::BUS), k),
+            t @ (base::SOUND | base::MORE_SOUND) => self.read_sound(usize::from(t != base::SOUND), k),
             base::CARRIER => self.read_carrier(k),
             // It is ready at once.
             base::LONG if k == 0x818 || k == 0x808 => 1,
@@ -437,7 +580,13 @@ impl Parts {
         })
     }
 
-    fn write(&mut self, at: u32, value: u32, now: u64, space: &mut Space) -> Option<()> {
+    fn write_here(
+        &mut self,
+        at: u32,
+        value: u32,
+        now: u64,
+        space: &mut Space,
+    ) -> Option<()> {
         if at & 0xFFFF_E000 == 0x2000_0000 {
             self.lines.write(at, value);
             self.is_urgent = true;
@@ -452,6 +601,7 @@ impl Parts {
             t @ (base::UART | 0x6000_1000) => {
                 self.write_serial(usize::from(t != base::UART), k, value, now);
             }
+            base::MORE_SERIAL => self.write_serial(2, k, value, now),
             base::FLASH_TABLE => self.write_table(k, value, space),
             base::FLASH => self.write_flash(k, value, now, space),
             t @ (base::TIMERS | 0x6000_9000) => {
@@ -468,14 +618,22 @@ impl Parts {
                 self.set(at, value);
                 self.see_pins(now);
             }
-            base::WIRES => self.write_wires(k, value, now),
+            t @ (base::WIRES | base::MORE_WIRES) => {
+                self.write_wires(usize::from(t != base::WIRES), k, value, now);
+            },
             base::PULSES => self.write_pulses(k, value, now),
             base::LIGHT => self.write_light(k, value, now),
             base::VOLTS => self.write_volts(k, value, now),
             base::COUNTS => self.write_counts(k, value),
-            base::BRIDGE => self.write_bridge(k, value, now),
-            base::BUS => self.write_bus(k, value, now, space),
-            base::SOUND => self.write_sound(k, value, now, space),
+            t @ (base::BRIDGE | base::MORE_BRIDGE) => {
+                self.write_bridge(usize::from(t != base::BRIDGE), k, value, now);
+            },
+            t @ (base::BUS | base::MORE_BUS) => {
+                self.write_bus(usize::from(t != base::BUS), k, value, now, space);
+            },
+            t @ (base::SOUND | base::MORE_SOUND) => {
+                self.write_sound(usize::from(t != base::SOUND), k, value, now, space);
+            },
             base::CARRIER => self.write_carrier(k, value, space),
             base::CIPHER => self.write_cipher(k, value, space),
             base::DIGEST => self.write_digest(k, value, space),
@@ -524,20 +682,30 @@ impl Parts {
         self.lines.first()
     }
 
+    /// The lines that are up for an Xtensa processor, for the first one of the chip or the second.
+    pub fn outside(&self, which: usize) -> u32 {
+        self.lines.up(which) & OUTSIDE
+    }
+
+    pub fn second(&mut self) -> &mut s3::Second {
+        &mut self.second
+    }
+
     pub fn lines(&self) -> u32 {
         self.lines.pending()
     }
 
     pub fn wakes(&self) -> bool {
-        self.lines.pending() != 0
+        self.lines.pending() != 0 || self.lines.has_first && self.outside(0) | self.outside(1) != 0
     }
 
     pub fn pin(&self, pin: usize) -> Pin {
         self.pins.does(pin)
     }
 
-    pub fn watch(&mut self, pins: u128) {
-        self.pins.watched = pins as u32;
+    pub fn watch(&mut self, pins: u128, now: u64) {
+        self.pins.watched = pins as u64;
+        self.see_levels(now);
     }
 
     /// Takes a line of the other port, if this one didn't have it.
@@ -583,15 +751,21 @@ impl Parts {
                 | reset::PROCESSOR_LOW_GUARD
         );
         if !is_all {
-            return self.write_clocks(0x110, self.get(base::CLOCKS + 0x110), now);
+            return self.see_step();
         }
         let had_power = why != reset::POWER;
+        let model = self.model();
         let stays = |at: u32| {
-            had_power
-                && (base::POWER..base::POWER + 0x4000).contains(&at)
+            had_power && model.is_like_c3() && c3::stays(at)
+                || had_power && model == Model::S3 && s3::stays(at)
+                || had_power && model == Model::First && first::stays(at)
+                || had_power && model == Model::H2 && h2::stays(at)
+                || had_power
+                    && (base::POWER..base::POWER + 0x4000).contains(&at)
                 && at & !0x3FF != base::LOW_GUARD
         };
-        for at in (FROM..TO).step_by(4).filter(|at| !stays(*at)) {
+        let end = FROM + self.raw.len() as u32;
+        for at in (FROM..end).step_by(4).filter(|at| !stays(*at)) {
             if self.get(at) != 0 {
                 self.set(at, 0);
             }
@@ -600,8 +774,11 @@ impl Parts {
         for (at, value) in resets.iter().filter(|r| !stays(r.0)) {
             self.set(*at, *value);
         }
-        if !had_power {
+        // In the first ESP32 what is burnt in lies among what goes off in sleep.
+        if !had_power || model == Model::First {
             self.burn_fuses();
+        }
+        if !had_power {
             self.analog.clear();
             self.low_begun = (0, now + self.rest.slept);
             self.low_rang = 0;
@@ -609,6 +786,8 @@ impl Parts {
         self.due = [u64::MAX; due::COUNT];
         self.next = u64::MAX;
         self.lines = Lines::default();
+        self.lines.has_first = self.has_lines;
+        self.second = Default::default();
         self.timers = Default::default();
         self.guards = Default::default();
         self.low_guard = Guard::default();
@@ -619,47 +798,73 @@ impl Parts {
         self.pulses = Pulses::default();
         self.volts = Volts::default();
         self.counts = Counts::default();
-        self.bridge = Bridge::default();
-        self.stop_sound();
+        self.bridges = Default::default();
+        self.stop_sound(0);
+        self.stop_sound(1);
         self.air = Default::default();
         self.beats = Default::default();
         self.measured = [(0, 0); 2];
         self.start_pins(now);
         self.is_strapped = false;
         self.start_serials(now);
-        self.start_wires(now);
-        self.start_bus(now);
+        self.start_wires(0, now);
+        if matches!(self.model(), Model::H2 | Model::S3 | Model::First) {
+            self.start_wires(1, now);
+        }
+        self.start_bus(0, now);
+        self.start_bus(1, now);
         self.start_usb();
+        self.renew_otg();
         self.start_ticks(now);
         self.feed(0, now);
         self.feed_low(now);
         self.look_at_low_timer(now);
-        self.step = QUARTZ as u32;
+        self.step = self.quartz() as u32;
+        if self.model().is_like_c3() {
+            self.c3_clocks(now);
+        }
+        if self.model() == Model::First {
+            self.first_clocks(now);
+        }
     }
 
     /// The pins that say at the start where the program comes from: 8 and 9, the second one high for the
-    /// flash. They are looked at when the program first asks, so that weak resistors have pulled by then.
+    /// flash, and in the ESP32-S3 pin 0. They are looked at when the program first asks, so that weak resistors have pulled by then.
     fn start_strap(&mut self) {
         let levels = self.levels();
         let is_seen = |p: u32| self.pins.watched >> p & 1 != 0;
         let is_high = |p: u32| !is_seen(p) || levels >> p & 1 != 0;
         self.is_strapped = true;
-        let strap = u32::from(is_high(8)) << 2 | u32::from(is_high(9)) << 3;
+        let strap = if self.model() == Model::First {
+            self.first_strap()
+        } else if self.model() == Model::S3 {
+            // Pin 0 is held high, 45 and 46 low.
+            let is_up = |p: u32| is_seen(p) && is_high(p);
+            u32::from(is_up(46)) << 2 | u32::from(is_high(0)) << 3 | u32::from(is_up(45)) << 4
+        } else {
+            // The ESP32-C3 shows its pin 2, too.
+            let two = self.model().is_like_c3() && is_high(2);
+            u32::from(two) << 1 | u32::from(is_high(8)) << 2 | u32::from(is_high(9)) << 3
+        };
         self.set(base::PINS + 0x38, strap);
     }
 
     pub fn is_for_download(&self) -> bool {
-        self.is_strapped && !self.has(base::PINS + 0x38, 3)
+        let bit = if self.model() == Model::First { 4 } else { 3 };
+        self.is_strapped && !self.has(base::PINS + 0x38, bit)
     }
 
     pub fn take_said(&mut self) -> Vec<u8> {
+        self.otg_says();
         self.usb_says();
         std::mem::take(&mut self.said)
     }
 
     /// Types to the port over which the program talks.
     pub fn hear(&mut self, bytes: &[u8], now: u64) {
-        if self.usb.is_console {
+        if self.usb.is_console && self.has_otg_port() {
+            self.type_to_otg(bytes, now);
+        } else if self.usb.is_console {
             self.type_to_usb(bytes, now);
         } else {
             self.type_to_serial(bytes, now);

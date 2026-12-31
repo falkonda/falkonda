@@ -13,6 +13,7 @@ mod bends;
 mod changes;
 pub mod edit;
 mod facts;
+mod model;
 mod parts;
 mod pen;
 mod plate;
@@ -24,16 +25,19 @@ mod views;
 pub use added::{around_part, from_corner, measured, new_table, new_view, usual_scale};
 pub use anchor::{Anchor, near_round};
 pub use changes::{Added, Changes, ENDING, How, Own, SheetChange, Thing};
+pub use facts::About;
+pub use pen::{Pen, around};
 pub use plate::{Facts, Outline, View};
-pub use sheet::{Area, P2, PAPERS, Piece, Scale, Sort, paper_of, room};
+pub use sheet::{Area, P2, PAPERS, Piece, Scale, Sheet, Sort, paper_of, room};
 pub use size::{Measured, away, placing, value};
+pub use table::{Notes, Table};
 pub use views::Shows;
 
 use ecad_board::{Board, Layer};
 use ecad_paper::{Page, pdf, svg};
+pub use model::for_model;
 use ecad_scene::{Scene, Surface, TABLE, Word};
 use pen::PALE;
-use sheet::Sheet;
 use std::sync::Arc;
 
 /// Copper is grey, and all else black.
@@ -156,9 +160,7 @@ fn one(facts: &Facts, change: &SheetChange, number: [usize; 2]) -> Drawing {
     }
     .unwrap_or_else(|| empty(facts, number, change));
     added::draw(&mut sheet, facts);
-    let Sheet { key, canvas, title, paper, size, scale, pieces, hidden, doubts, .. } = sheet;
-    let (scene, words) = canvas.finish();
-    Drawing { key, title, paper, size, scale, pieces, hidden, doubts, scene, words }
+    sheet.finish()
 }
 
 /// A sheet of a person, on which only their own things are.
@@ -174,7 +176,8 @@ fn empty(facts: &Facts, number: [usize; 2], change: &SheetChange) -> Sheet {
 }
 
 impl Drawing {
-    fn page(&self) -> Page<'_> {
+    /// Ready to be written.
+    pub fn page(&self) -> Page<'_> {
         let [w, h] = self.size.map(|v| ecad_geom::round(v * 1e6));
         Page {
             scene: &self.scene,

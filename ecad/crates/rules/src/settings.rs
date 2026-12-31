@@ -97,6 +97,7 @@ impl Severity {
 
 /// Violations that are only warnings unless the project says otherwise.
 const WARNINGS: &[&str] = &[
+    "generic_warning",
     "holes_co_located",
     "hole_to_hole",
     "track_dangling",
@@ -481,11 +482,6 @@ impl OldBoard {
             for n in doc.args(node) {
                 let head = doc.head(n).unwrap_or_default();
                 let to = match head {
-                    // These are still in the board.
-                    "stackup" | "aux_axis_origin" | "grid_origin" | "visible_elements" | "tenting"
-                    | "covering" | "plugging" | "capping" | "filling" | "pcbplotparams"
-                    | "filled_areas_thickness" | "zone_defaults" | "drill_symbol_profile"
-                    | "last_trace_width" => continue,
                     "pad_to_mask_clearance" => {
                         setup.mask_expansion = size(n).unwrap_or(0);
                         continue;
@@ -508,6 +504,7 @@ impl OldBoard {
                         setup.mask_bridges_in_footprints = word.as_deref() == Some("yes");
                         continue;
                     }
+                    _ if crate::stays_in_board(head) => continue,
                     "clearance_min" => &mut setup.clearance,
                     "trace_min" => &mut setup.track_width,
                     "via_min_annulus" => &mut setup.annular_width,

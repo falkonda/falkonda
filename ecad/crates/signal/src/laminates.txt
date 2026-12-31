@@ -1,0 +1,16 @@
+# Laminates for fast boards: what their makers publish, read in December 2026.
+#
+# name | other ways to write it | copper foil it mostly comes with | how permittivity was measured | GHz permittivity loss, ...
+# `bare`: without foil, as most data sheets do it. `whole`: as a finished line shows it.
+# Isola: data sheets of FR408HR, 370HR, I-Speed, I-Tera MT40, Tachyon 100G. Panasonic: Megtron 6 R-5775, cloth
+# 3313 of 0.1 mm. Rogers: RO4350B and RO4003C, loss at 2.5 and 10 GHz, permittivity as they say to design with.
+# Nelco: N4000-13 EP. The foil is what is usual for such a material and no promise of its maker.
+370HR | 370-HR | rtf | bare | 0.1 4.24 0.0150, 1 4.17 0.0161, 2 4.04 0.0210, 5 3.92 0.0250, 10 3.92 0.0250
+FR408HR | FR408-HR, FR-408HR | rtf | bare | 0.1 3.72 0.0072, 1 3.69 0.0091, 2 3.68 0.0092, 5 3.64 0.0098, 10 3.65 0.0095
+N4000-13 EP | N4000-13EP, N4000-13 | vlp | bare | 1 3.7 0.0085, 2.5 3.7 0.0090, 10 3.65 0.0085
+I-Speed | ISPEED | rtf | bare | 1 3.65 0.0057, 2 3.64 0.0059, 5 3.63 0.0059, 10 3.63 0.0060
+I-Tera MT40 | ITERA, ITERAMT40 | vlp | bare | 2 3.45 0.0031, 5 3.45 0.0031, 10 3.45 0.0031
+Megtron 6 | MEGTRON6, R-5775, R5775 | hvlp | bare | 1 3.71 0.002, 6 3.64 0.004, 12 3.63 0.004, 26 3.62 0.005, 45 3.62 0.006
+Tachyon 100G | TACHYON | hvlp | bare | 2 3.04 0.0021, 5 3.02 0.0021, 10 3.02 0.0021
+RO4350B | 4350B | std | whole | 2.5 3.66 0.0031, 10 3.66 0.0037
+RO4003C | 4003C | std | whole | 2.5 3.55 0.0021, 10 3.55 0.0027

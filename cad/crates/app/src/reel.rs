@@ -64,8 +64,8 @@ impl App {
         let b = seen.iter().fold(Aabb3::EMPTY, |a, (i, s)| { let b = s.seen.mesh.bounds; a.union(Aabb3::from_points((0..8).map(|k| place(*i).point(kern_math::Vec3::new(if k & 1 == 0 { b.min.x } else { b.max.x }, if k & 2 == 0 { b.min.y } else { b.max.y }, if k & 4 == 0 { b.min.z } else { b.max.z }))))) });
         let size = if b.is_empty() { String::new() } else { let s = b.size(); format!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1)) };
         let of: Vec<_> = seen.iter().map(|(_, s)| material(w.part.material_of(s.solid.id))).collect();
-        let g: Option<f64> = seen.iter().zip(&of).map(|((_, s), m)| Some(m.grams(s.solid.body.mass().ok()?.volume))).sum();
-        let one = of.first().filter(|m| of.iter().all(|n| n.id == m.id)).map(|m| m.name);
+        let g: Option<f64> = seen.iter().zip(&of).map(|((_, s), m)| Some(m.grams(s.solid.body.mass().ok()?.volume)).filter(|_| m.known())).sum();
+        let one = of.first().filter(|m| m.known() && of.iter().all(|n| n.id == m.id)).map(|m| m.name);
         let made = match (one, g) { (Some(n), Some(g)) => format!("{n}, {}", grams(g)), (None, Some(g)) => grams(g), (Some(n), None) => n.into(), _ => String::new() };
         Facts { name: w.part.name.clone(), size, made, bodies: seen.len(), ..Facts::default() }
     }

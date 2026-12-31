@@ -5,12 +5,15 @@ use app_doc::{choice, record};
 use std::path::{Path, PathBuf};
 
 choice! { #[derive(Copy, Eq)] pub enum Shade { /** As the computer is set. */ Auto = "auto", Light = "light", Dark = "dark" } }
+// which half of the program shows, see `uses.rs`
+choice! { #[derive(Copy, Eq)] pub enum Uses { /** Nobody was asked yet, so all of it does. */ Unsaid = "unsaid", Both = "both", Parts = "parts", Boards = "boards" } }
 choice! { #[derive(Copy, Eq)] pub enum Steer { Fusion = "fusion", Own = "own", SolidWorks = "solidworks", Onshape = "onshape", FreeCad = "freecad", Blender = "blender" } }
 choice! { #[derive(Copy, Eq)] pub enum Card { /** The faster one, unless it sleeps: waking it takes two seconds. Written as "fast", which is what everybody had before there was a choice of three. */ Auto = "fast", /** Always the faster one. */ Fast = "always-fast", /** The one that uses less power. */ Thrifty = "thrifty" } }
 
 record! {
     pub struct Settings {
         pub shade: Shade = Shade::Auto,
+        pub uses: Uses = Uses::Unsaid,
         pub steer: Steer = Steer::Fusion,
         pub card: Card = Card::Auto,
         /// How many threads build parts. 0 means all.

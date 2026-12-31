@@ -30,7 +30,7 @@ fn main() {
         println!("{name}");
         for (w, width) in [4.0, 6.0, 8.0, 10.0, 12.0].into_iter().enumerate() {
             let section = |height: f64| {
-                let sheet = Sheet { permittivity, loss, height };
+                let sheet = Sheet::new(permittivity, loss, height);
                 Section {
                     below: vec![sheet],
                     above: vec![Sheet { height: height + copper, ..sheet }],

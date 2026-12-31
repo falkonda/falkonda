@@ -173,7 +173,7 @@ fn an_assembly_goes_out_as_one_step_file_with_every_part_in_its_place() {
     assert!(t.contains("'Project 1'") && t.contains("'Part 2'"));
     // read back it is as large as it was
     let mut e = Desk::empty("asm-step-back");
-    e.s.f.app.edit(|q| { q.add(app_doc::steps::Does::File(app_doc::steps::File { name: "a.step".into(), data: std::sync::Arc::new(t) })); Ok(()) }).unwrap();
+    e.s.f.app.edit(|q| { q.add(app_doc::steps::Does::File(app_doc::steps::File { name: "a.step".into(), data: std::sync::Arc::new(t), seen: true })); Ok(()) }).unwrap();
     e.go("wait 1500");
     let b = e.app().work().unwrap().bounds();
     assert!((b.size() - all.size()).norm() < 1e-3, "{:?} {:?}", b.size(), all.size());
@@ -480,7 +480,7 @@ fn no_ready_look_covers_a_component() {
     // the plate is made of steel, in its own tab
     let (asm, plate) = (d.app().here, d.app().works.iter().find(|w| w.asm.is_none() && w.part.name != "Part 2").unwrap().id);
     d.s.f.app.here = Some(plate);
-    d.s.f.app.set_material(None, "steel");
+    d.s.f.app.set_material(&[], "steel");
     d.s.f.app.here = asm;
     d.go("wait 500; key Esc; key Esc; wait 100");
     (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (1, true);

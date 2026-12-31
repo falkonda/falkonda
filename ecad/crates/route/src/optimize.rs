@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Straightens lines: fewer corners, better ways out of pads.
 
+use crate::bent::Bent;
 use crate::chain::Chain;
 use crate::dir::{CornerMode, Dir, Turn, is_one_of};
 use crate::item::{Item, Kinds, Net};
@@ -29,6 +30,8 @@ pub struct Effort {
     /// No right or acute angles near the dragged point.
     pub only_obtuse: bool,
     pub corners: CornerMode,
+    /// Leave lines with arcs as they are, as KiCad does.
+    pub only_sharp: bool,
 }
 
 pub struct Optimizer<'a> {
@@ -107,6 +110,23 @@ impl<'a> Optimizer<'a> {
     /// linked to tracks on the board.
     pub fn run(&self, line: &mut Line) -> bool {
         line.links.clear();
+        let is_mitered = matches!(self.effort.corners, CornerMode::Mitered45 | CornerMode::Mitered90);
+        if is_mitered && !self.effort.only_sharp
+            && let Some((bent, corners)) = Bent::sharp(&line.chain)
+        {
+            // It is made better as if it had corners, and those are round again after that.
+            let mut sharp = line.clone();
+            sharp.chain = corners;
+            if !self.run(&mut sharp) {
+                return false;
+            }
+            let is_free = |chain: &Chain| self.is_free(line, chain);
+            let Some(chain) = bent.fitted_along(&sharp.chain, line.width, is_free) else {
+                return false;
+            };
+            line.chain = chain;
+            return true;
+        }
         let has_arcs = !line.chain.arcs().is_empty();
         let effort = &self.effort;
         let mut any = effort.only_obtuse && self.fix_corners(line);

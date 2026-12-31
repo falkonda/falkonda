@@ -7,7 +7,7 @@ use crate::fine::{STEPS, fits, sizes_beside};
 use ecad_board::{Board, LayerSet, NetId};
 use ecad_geom::Rect;
 use ecad_roles::Roles;
-use ecad_rules::Settings;
+use ecad_rules::{Settings, stays_in_board};
 use ecad_shape::{Shape, item::pad_copper};
 use ecad_stackup::fields;
 use serde_json::{Value, json};
@@ -235,14 +235,12 @@ fn mm(value: f64) -> String {
 }
 
 impl Sizes {
-    /// Those that a board goes by now. Fails with words if it keeps them where they can't be changed.
-    pub fn of(board: &Board) -> Result<Sizes, String> {
-        if Settings::are_in(board) {
-            return Err("This board keeps its rules in the board file, as KiCad 5 did. \
-                Open and save it once in a newer KiCad, then they can be changed here"
-                .to_owned());
-        }
+    /// Those that a board goes by now, also if it keeps them itself, as up to KiCad 5.
+    pub fn of(board: &Board) -> Sizes {
         let mut json: Value = serde_json::from_str(&sizes_beside(board)).unwrap_or_default();
+        if Settings::are_in(board) {
+            Settings::of(board).move_into(board, &mut json);
+        }
         ecad_classes::up_to_date(&mut json);
         let classes = json["net_settings"]["classes"].as_array_mut();
         if let Some(all) = classes.filter(|c| c.iter().all(|c| c["name"] != ALL_NETS)) {
@@ -250,16 +248,16 @@ impl Sizes {
             Size::ALL.iter().for_each(|s| class[s.key()] = s.usual().into());
             all.insert(0, class);
         }
-        Ok(Sizes { json })
+        Sizes { json }
     }
 
-    /// Lets the board go by them, as one change that can be undone.
+    /// Lets the board go by them, as one change that can be undone. If it kept its rules itself, as up to KiCad 5,
+    /// they go to the project, as KiCad does it.
     pub fn put(&self, board: &mut Board, label: &str) {
         let mut new = self.clone();
-        if let Ok(old) = Sizes::of(board) {
-            new.remember(&old);
-        }
+        new.remember(&Sizes::of(board));
         board.set_beside(label, new.json.to_string());
+        board.drop_own_rules(label, stays_in_board);
     }
 
     /// Writes down the sizes that nets had until now. Otherwise the autorouter takes tracks from before a
@@ -418,6 +416,7 @@ impl Sizes {
     /// Lets a copy of a board that nobody keeps go by them.
     pub(crate) fn set_aside(&self, board: &mut Board) {
         board.beside.settings = Some(self.json.to_string().into());
+        board.drop_own_rules("", stays_in_board);
     }
 
     /// Only the limits of a factory: no sizes of net classes, and nothing but these kinds of findings.

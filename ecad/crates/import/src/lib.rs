@@ -23,6 +23,7 @@ pub mod models;
 mod motion;
 pub mod outline;
 mod page;
+pub mod pair;
 mod pictures;
 mod present;
 mod rank;

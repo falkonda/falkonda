@@ -29,5 +29,5 @@ schematic afterwards, and nothing that wasn't there before.
 ## Not done
 - STM32F1: moving a whole interface to its other set of pins. Another interface of the same kind on other STM32.
 - Whether two pulses share one timer channel on an STM32.
-- FPGAs, resistor arrays, gates. Pins between pages of one chip move only within a page.
+- FPGAs, resistor arrays and gates are done elsewhere, see [swapping](swapping.md). Pins between pages of one chip move only within a page.
 - Placement and pins chosen together, in turns.

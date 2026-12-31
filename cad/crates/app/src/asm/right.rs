@@ -50,7 +50,10 @@ fn facts(t: T, a: &Asm, of: Option<CompId>) -> Vec<El> {
     if vol <= 0.0 { return vec![]; }
     let s = a.bounds(of).size();
     let mm = |x: f64| fmt(x, if x.abs() < 10.0 { 2 } else { 1 });
-    vec![kv(t, "Mass", value(t, grams(g))), kv(t, "Size", value(t, format!("{} × {} × {}", mm(s.x), mm(s.y), mm(s.z))))]
+    let open = a.open(of);
+    let mass = if g <= 0.0 && open > 0 { value(t, "needs a material") } else { value(t, grams(g)) };
+    let row = kv(t, if open > 0 && g > 0.0 { "Mass so far" } else { "Mass" }, mass);
+    vec![if open > 0 { row.tip("Mass", "", "A part without a material does not count. The parts list says which") } else { row }, kv(t, "Size", value(t, format!("{} × {} × {}", mm(s.x), mm(s.y), mm(s.z))))]
 }
 
 fn whole(v: &mut V<'_>, w: &Work, a: &Asm) -> Vec<El> {

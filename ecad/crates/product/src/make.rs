@@ -1,7 +1,7 @@
 //! All that has to be ordered for a product, in one folder: the files for the factory of each board, one list of
 //! the parts of all boards, and the tables of the cables.
 
-use crate::cables::{cables, orders_csv, row, wires_csv};
+use crate::cables::{harnesses, orders_csv, row, wires_csv};
 use crate::file::Product;
 use crate::member::Member;
 use crate::whole::Whole;
@@ -72,13 +72,15 @@ pub fn make(product: &Product, members: &[Option<Arc<Member>>], file: &Path, fol
         }
     }
     let whole = Whole::new(product, members.to_vec());
-    let made = cables(&whole);
+    let made = harnesses(&whole);
     write("parts.csv", parts(&all).as_bytes())?;
     out.files += 1;
     if !made.is_empty() {
-        write("cables.csv", wires_csv(&whole, &made).as_bytes())?;
+        write("cables.csv", wires_csv(&made).as_bytes())?;
         write("cable-parts.csv", orders_csv(&made).as_bytes())?;
-        out.files += 2;
+        let sheets: Vec<_> = made.iter().flat_map(|h| crate::plan::sheets(&whole, h, &crate::plan::today())).collect();
+        write("cables.pdf", &ecad_drawing::as_pdf(&sheets))?;
+        out.files += 3;
     }
     Ok(out)
 }

@@ -152,13 +152,15 @@ pub struct Reference {
     pub volts: f64,
 }
 
+static REFERENCES: LazyLock<Vec<Vec<&'static str>>> = LazyLock::new(|| entries(include_str!("references.txt")).collect());
+
 /// What is known of a reference of voltage, by its name. None also if that doesn't tell which of its
 /// family it is.
 pub fn reference(name: &str) -> Option<Reference> {
     let name = name.to_uppercase();
     let is_edge = |c: char| c.is_whitespace() || matches!(c, '_' | '/' | '(' | ')' | ',');
     let of = |word: &str| {
-        let fits = entries(include_str!("references.txt")).filter_map(|line| {
+        let fits = REFERENCES.iter().filter_map(|line| {
             let [way, drop, start, ends @ ..] = &line[..] else { return None };
             let rest = word.strip_prefix(start)?;
             let place = |own: &&str| match own.split_once('=') {
@@ -224,6 +226,20 @@ pub fn is_module(name: &str) -> bool {
     MODULES.iter().any(|m| name.contains(m))
 }
 
+/// Behind the number that a shop puts in front of the name of a part: `863-LM339DR2G`.
+fn unpack(word: &str) -> &str {
+    match word.split_once('-') {
+        Some((shop, rest))
+            if shop.len() == 3
+                && shop.bytes().all(|b| b.is_ascii_digit())
+                && rest.starts_with(|c: char| c.is_ascii_alphabetic()) =>
+        {
+            rest
+        }
+        _ => word,
+    }
+}
+
 /// The entry with the longest name that a word of the text starts with. Names of makers in front of
 /// the type, as in `SN74LVC1G14`, are looked behind as well.
 fn find<T: Copy>(table: &HashMap<&'static str, T>, text: &str) -> Option<T> {
@@ -233,7 +249,7 @@ fn find<T: Copy>(table: &HashMap<&'static str, T>, text: &str) -> Option<T> {
         let ends = (2..=word.len()).rev().filter(|&end| word.is_char_boundary(end));
         ends.filter_map(|end| table.get(&word[..end])).next().copied()
     };
-    words.into_iter().find_map(|word| {
+    words.into_iter().map(unpack).find_map(|word| {
         let bare = ["SN", "MM", "CY", "NC"].iter().find_map(|maker| word.strip_prefix(maker));
         longest(word).or_else(|| longest(bare?))
     })

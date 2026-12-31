@@ -507,3 +507,40 @@ fn the_keyboard_reaches_everything() {
     let (all, off) = (PI * 100.0 * 30.0, (4.0 - PI) * TAU * (10.0 - 2.0 * (10.0 - 3.0 * PI) / (12.0 - 3.0 * PI)));
     assert!((all - d.volume() - off).abs() < 0.01, "{} went off instead of {off}: {}", all - d.volume(), d.told());
 }
+
+/// The bar holds what can be used right now: sketch tools in a sketch, and on the part those that find something to work on.
+#[test]
+fn the_bar_follows_the_work() {
+    use app_ui::el::key;
+    let bar = |d: &Desk| -> Vec<&'static str> { crate::table::TOOLS.iter().map(|t| t.id).filter(|id| d.s.f.ui.tree.n.iter().any(|e| e.key == key(("tool", *id)))).collect() };
+    let draws = |d: &Desk| crate::sketch::DRAW.iter().filter(|p| d.s.f.ui.tree.n.iter().any(|e| e.key == key(("draw", p.id)))).count();
+    let mut d = Desk::empty("bar");
+    d.go("size 2560x1200; wait 50");
+    assert_eq!(bar(&d), ["sketch", "extrude"]);
+    // L begins a sketch, with the line in the hand
+    d.go("key L; key 1; wait 50");
+    assert_eq!(d.app().session().and_then(|s| s.tool.as_ref()).map(|t| t.id()), Some("line"));
+    assert_eq!((bar(&d).len(), draws(&d)), (0, crate::sketch::DRAW.len()));
+    d.go("key Esc; key R").click(-10.0, -10.0).click(10.0, 10.0).go("key Esc; key Esc; click Done; wait 600");
+    assert_eq!((bar(&d), draws(&d)), (vec!["sketch", "extrude", "revolve", "sweep", "loft"], 0));
+    // while a tool is in the hand nothing moves, afterwards the tools for solids are there
+    d.go("key E; type 8; wait 300");
+    assert_eq!(bar(&d).len(), 5);
+    d.go("key Enter; wait 100");
+    let one = bar(&d);
+    assert!(["hole", "round", "pattern", "split", "measure"].iter().all(|t| one.contains(t)), "{one:?}");
+    assert!(["project", "curve", "rib", "combine", "sheet", "sew", "plate", "flange"].iter().all(|t| !one.contains(t)), "{one:?}");
+    // what is not in the bar still comes by its key, and beside a sketch that is picked
+    d.go("key Shift P");
+    assert_eq!(d.app().tool().map(|t| t.id), Some("project"));
+    d.go("key Esc; wait 100");
+    let sketch = d.steps()[0].to_string();
+    d.go(&format!("step {sketch}; wait 50"));
+    assert!(d.says("Put it onto a face") && d.says("Make ribs from its lines"));
+    // a second body brings Combine, a sheet its own tools, and going back takes them away
+    d.go("key Esc");
+    d.tool("ball").go("type 5; click New body; key Enter; wait 100");
+    assert!(d.app().work().unwrap().shown.len() == 2 && bar(&d).contains(&"combine"), "{:?}", bar(&d));
+    d.go("key Ctrl Z; wait 100");
+    assert_eq!(bar(&d), one);
+}

@@ -7,6 +7,7 @@ use crate::input::Key;
 use crate::shelf::Sample;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
+use ecad_formats::PIECES;
 use ecad_compute::Compute;
 use ecad_library::outside::Outside;
 use ecad_library::pack::PackedLibrary;
@@ -88,7 +89,12 @@ struct Outcome {
 /// Whether a file is something for the library, and not a design.
 pub(crate) fn is_part(path: &Path) -> bool {
     let ending = path.extension().unwrap_or_default();
-    ENDINGS.iter().any(|e| ending.eq_ignore_ascii_case(e)) && !ecad_formats::is_design(path)
+    if ENDINGS.iter().any(|e| ending.eq_ignore_ascii_case(e)) {
+        return !ecad_formats::is_design(path);
+    }
+    // Libraries of PADS. Programs in C and texts have such endings too.
+    let is_one = |data: Vec<u8>| ecad_formats::is_piece(&path.to_string_lossy(), &data);
+    PIECES.iter().any(|e| ending.eq_ignore_ascii_case(e)) && std::fs::read(path).is_ok_and(is_one)
 }
 
 /// Adds a pack, and tells what it has. One that is a file is copied, as people tidy up where they

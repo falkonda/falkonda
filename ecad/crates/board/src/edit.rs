@@ -130,6 +130,21 @@ impl Board {
         self.swaps.after = None;
     }
 
+    /// Takes the limits and net classes out of the file, where they were up to KiCad 5. Lines of the setup that
+    /// `stays` stay. This is a part of the change before, which put them into the project.
+    pub fn drop_own_rules(&mut self, label: impl Into<String>, stays: impl Fn(&str) -> bool) {
+        let done = self.edit_along(label, |e| {
+            let doc = &mut e.board.doc;
+            let root = doc.root();
+            doc.remove_where(root, |d, n| d.head(n) == Some("net_class"));
+            if let Some(setup) = doc.find(root, "setup") {
+                doc.remove_where(setup, |d, n| d.head(n).is_some_and(|h| !stays(h)));
+            }
+            Ok(())
+        });
+        debug_assert!(done.is_ok());
+    }
+
     fn exchange_beside(&mut self, numbers: &[usize]) {
         for &i in numbers {
             // The files may have been written since, so it counts what they say now.
@@ -789,6 +804,16 @@ impl Edit<'_> {
         layers.sort_by_key(|l| l.copper_depth());
         let names: Vec<String> = layers.into_iter().map(|l| quoted(&self.layer_name(l))).collect();
         set_value(&mut self.board.doc, hole, "zone_layer_connections", &names.join(" "))
+    }
+
+    /// Takes the word out of the file that its teardrops were made by an older program. Then new ones may take
+    /// their place.
+    pub fn forget_old_teardrops(&mut self) {
+        const WORD: &str = "legacy_teardrops";
+        let doc = &mut self.board.doc;
+        if let Some(general) = doc.find(doc.root(), "general") {
+            doc.remove_where(general, |doc, n| doc.head(n) == Some(WORD));
+        }
     }
 
     /// Changes anything else about an item, directly in the file's tree.
