@@ -10,6 +10,7 @@ pub mod model;
 pub mod names;
 pub mod nets;
 pub mod odb;
+pub mod open;
 pub mod pack;
 pub mod plot;
 pub mod points;
@@ -28,15 +29,15 @@ pub fn sets(name: &str, files: &[(String, Vec<u8>)]) -> Vec<set::Set> {
         s.align(&again);
         s
     }));
-    all.retain(|s| !s.sheets.is_empty() || !s.bores.is_empty());
+    // Those of which nothing could be read still say why.
+    all.retain(|s| !s.sheets.is_empty() || !s.bores.is_empty() || !s.remarks.is_empty());
     all
 }
 
-/// Boards from files with their names, one for each that is among them. `None` if none of them is
-/// for a factory.
-pub fn import(name: &str, files: &[(String, Vec<u8>)]) -> Option<Import> {
-    let mut all = sets(name, files).into_iter();
-    let mut first = build::import(&all.next()?);
-    first.more = all.map(|s| build::import(&s)).collect();
+/// All boards as one import: the first with the others in it.
+pub fn import(sets: &[set::Set]) -> Option<Import> {
+    let (first, more) = sets.split_first()?;
+    let mut first = build::import(first);
+    first.more = more.iter().map(build::import).collect();
     Some(first)
 }

@@ -1811,6 +1811,7 @@ version = "0.2.0"
 name = "ecad-gerber"
 version = "0.2.0"
 dependencies = [
+ "dunce",
  "ecad-board",
  "ecad-connect",
  "ecad-exchange",
