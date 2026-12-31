@@ -11,6 +11,7 @@ mod draw_pads;
 mod draw_part;
 mod instead;
 mod arrange;
+mod conducted;
 mod convert;
 mod curve;
 mod coil;
@@ -92,6 +93,7 @@ mod step;
 mod panel;
 mod suits;
 mod swap;
+mod team;
 mod tidy;
 mod trace;
 mod track;
@@ -203,6 +205,16 @@ ecad: tools for KiCad boards and schematics
       --load U1=2W              and --supply, --around, --wind and --variant, as for `ecad simulate`
       --no-warmth  --all        only what fits; also all pieces, places and parts
       --keep  --json            keep it beside the board (BOARD.ecad_case); all of it for other programs
+  ecad conducted BOARD          noise that switching converters send back into the supply cable, from 150 kHz to
+                                30 MHz, against the limits of CISPR 32 and 25, and the smallest EMI filter that
+                                brings it below without making the supply unstable. An estimate, never a pass
+      --limit b                 for homes (also FCC part 15 class B); a for offices, 25-1 to 25-5 for cars
+      --room 6                  so many dB below the limit a filter has to bring it
+      --draw  --draw 2          draws the first or second filter into the schematic, at the plug. The schematic
+                                lies beside the board with the same name, or comes with --into SCHEMATIC
+      --at J1                   only what comes in at this plug
+      --supply VIN=12           a voltage that you know better
+      --all  --table FILE.csv   every tone; before and after the filter as a table
   ecad shocks BOARD             sparks from hands and cables at every plug and button, and the kick of relays, motors and
                                 other coils that are switched off: what breaks, which protection is missing, too weak
                                 or too far away, and the smallest thing that helps. No test in a laboratory
@@ -339,6 +351,20 @@ ecad: tools for KiCad boards and schematics
       --room [MM]               draws the free room around it; --middle puts the origin in the middle
       --mount surface|through|other  --description TEXT  --keywords WORDS  --model FILE
       --rename NAME  --try
+  ecad parts team               parts that several people share through a folder or git, without a server
+                            and without an account. Each has a copy, so nothing waits for the others
+      join FOLDER-OR-GIT-ADDRESS [--name NAME] [--as YOUR-NAME]   takes part, or starts one there
+      sync [NAME...]            brings your changes to the others and theirs to you. Two changes of
+                                one part are put together
+      parts [WORD]              all parts: who changed them last, and which are approved
+      put LIBRARY:NAME...       gives parts to the others, with footprint and 3D files
+              [--replace | --both] [--to LIBRARY] [--from PROJECT-FOLDER]
+      approve PART... [--note TEXT] [--no]   says that a part is good, until it is changed
+      history PART              who changed what, and when; take PART VERSION goes back to one
+      settle PART [--other]     decides where two people changed the same thing
+      newer DESIGN [LIBRARY:NAME...] [--write]   parts of a design that are newer in the library,
+                                and takes them in
+      remove PART...  name YOUR-NAME  leave NAME [--even-so]   --team NAME if there are several
   ecad parts give NAME --maker WHO   checks an own part and packs it for everyone, for falkonda/parts
       [--datasheet ADDRESS] [--description TEXT] [--to FILE.zip]
   ecad parts follow             looks for new parts in that collection now
@@ -857,6 +883,7 @@ pub fn run() -> ExitCode {
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
+        ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),

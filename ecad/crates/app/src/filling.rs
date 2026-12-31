@@ -226,6 +226,7 @@ impl App {
             || self.drag.is_some()
             || self.typing.is_some()
             || self.menu.is_some()
+            || self.offers.is_some()
             || self.review.is_some()
             || self.question.is_some()
     }
