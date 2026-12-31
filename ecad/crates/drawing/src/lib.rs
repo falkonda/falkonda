@@ -86,6 +86,17 @@ pub fn drawings(board: &Board, name: &str, date: &str) -> Vec<Drawing> {
     all
 }
 
+/// What on the drawings can't be drawn as a person asked for it, mostly as something on the board is gone. Costs nothing
+/// where nobody changed them.
+pub fn doubts(board: &Board) -> Vec<String> {
+    let name = board.path.file_stem().unwrap_or_default().to_string_lossy();
+    if name.is_empty() || !Changes::file(&board.path).exists() {
+        return Vec::new();
+    }
+    let told = |d: Drawing| d.doubts.into_iter().map(move |why| format!("Drawing \u{201c}{}\u{201d}: {why}", d.title));
+    drawings(board, &name, "").into_iter().flat_map(told).collect()
+}
+
 pub fn drawings_with(facts: &Facts, changes: &Changes) -> Vec<Drawing> {
     let all = Kept::default().drawings(facts, changes);
     all.into_iter().map(Arc::unwrap_or_clone).collect()

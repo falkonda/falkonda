@@ -1178,7 +1178,7 @@ impl Sheets {
         }
 
         let Some(facts) = facts else { return };
-        ui.text(rest.cut_top(24.0), Side::Left, "Put on it: a view", bold);
+        ui.text(rest.cut_top(24.0), Side::Left, "Add a view", bold);
         let parts = |l: Layer| facts.board.footprints.iter().any(|f| f.side == l);
         let mut views = vec![("The board", "board")];
         views.extend(parts(Layer::F_CU).then_some(("Parts on the front", "front")));
@@ -1186,17 +1186,17 @@ impl Sheets {
         views.extend([("The board from its lower edge", "side"), ("The board from its right edge", "right side")]);
         let mut wanted = None;
         for (name, of) in views {
-            if add_row(ui, rest, name, Icon::After, false) {
+            if add_row(ui, rest, name, "+", false) {
                 wanted = Some(of.to_owned());
             }
         }
-        let icon = if self.shows_layers { Icon::Below } else { Icon::After };
-        if add_row(ui, rest, "One layer…", icon, false) {
+        let sign = if self.shows_layers { "−" } else { "+" };
+        if add_row(ui, rest, "One layer…", sign, false) {
             self.shows_layers = !self.shows_layers;
         }
         for def in facts.board.layers.iter().filter(|_| self.shows_layers) {
             let name = def.user_name.clone().unwrap_or_else(|| def.layer.name());
-            if add_row(ui, rest, &name, Icon::After, true) {
+            if add_row(ui, rest, &name, "+", true) {
                 wanted = Some(name);
             }
         }
@@ -1204,9 +1204,9 @@ impl Sheets {
             self.add_free(ecad_drawing::new_view(facts, &on, &of, None, None, None), wake);
         }
         rest.cut_top(10.0);
-        ui.text(rest.cut_top(24.0), Side::Left, "Or a table", bold);
+        ui.text(rest.cut_top(24.0), Side::Left, "Add a table", bold);
         for (name, of) in [("Layers", "layers"), ("Holes", "holes"), ("Holes for screws, with their places", "screws"), ("All parts", "parts")] {
-            if add_row(ui, rest, name, Icon::After, false) {
+            if add_row(ui, rest, name, "+", false) {
                 self.add_table(facts, of, wake);
             }
         }
@@ -1217,7 +1217,7 @@ impl Sheets {
 }
 
 /// A line that puts something on the sheet.
-fn add_row(ui: &mut Ui, rest: &mut Area, name: &str, icon: Icon, is_inner: bool) -> bool {
+fn add_row(ui: &mut Ui, rest: &mut Area, name: &str, sign: &str, is_inner: bool) -> bool {
     let mut row = rest.cut_top(theme::ROW);
     let r = ui.sense(id(format!("put on sheet {name}")), row);
     if r.hovered {
@@ -1227,7 +1227,7 @@ fn add_row(ui: &mut Ui, rest: &mut Area, name: &str, icon: Icon, is_inner: bool)
         row.cut_left(16.0);
     }
     let mark = row.cut_right(20.0);
-    ui.icon(mark, icon, 12.0, theme::QUIET);
+    ui.text(mark, Side::Center, sign, text(theme::BODY, theme::QUIET));
     ui.text(row, Side::Left, name, text(theme::BODY, theme::TEXT));
     r.clicked
 }
