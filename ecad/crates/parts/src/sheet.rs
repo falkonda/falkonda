@@ -183,6 +183,12 @@ mod tests {
     }
 
     #[test]
+    fn signal_models_are_looked_for_at_the_maker() {
+        let page = model_page("MT41K256M16TW-107");
+        assert!(page.contains("+IBIS+model") && page.contains("micron.com") && !page.contains("pdf"), "{page}");
+    }
+
+    #[test]
     fn folders_have_names_in_the_language_of_the_user() {
         let text = "# x\nXDG_DOWNLOAD_DIR=\"$HOME/Téléchargements\"\n";
         assert_eq!(folder_in(text, Path::new("/h")), Some(PathBuf::from("/h/Téléchargements")));
