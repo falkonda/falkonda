@@ -16,10 +16,17 @@ pub struct Table {
 
 impl Table {
     pub fn new(parts: &[String]) -> Table {
+        Table::joined(parts, &[])
+    }
+
+    /// With motors whose shafts move something outside.
+    pub fn joined(parts: &[String], joined: &[&str]) -> Table {
         let board: Board = board(parts);
         let roles = Roles::of(&board);
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
-        let bench = Bench::new(&board, &roles, &intent, &Settings::default());
+        let mut bench = Bench::new(&board, &roles, &intent, &Settings::default());
+        let part = |n: &&str| roles.parts.iter().position(|p| p.reference == **n).unwrap() as u32;
+        bench.joined = joined.iter().map(part).collect();
         let (rest, most) = (bench.run(Work::Normal).unwrap(), bench.run(Work::Most).unwrap());
         let story = bench.story(&rest, &most).ok();
         let live = bench.live(&rest, &most, story.as_ref());
