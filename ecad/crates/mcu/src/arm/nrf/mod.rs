@@ -639,8 +639,13 @@ impl Parts {
     }
 
     pub fn store_flash(&mut self, at: usize, count: usize, value: u32, now: u64) -> bool {
-        if self.burns & 1 == 0 || count != 4 || at & 3 != 0 || at >= self.chip.flash {
+        if count != 4 || at & 3 != 0 || at >= self.chip.flash {
             return false;
+        }
+        // Nothing comes of a word that is written while that is off. The usual MicroPython does so before it uses I2C,
+        // as it sets the pins of a bus that has none yet, and it runs on real boards.
+        if self.burns & 1 == 0 {
+            return true;
         }
         self.burning.push_back(Burn::Bytes { at, value, count });
         self.busy = now + 41 * US;

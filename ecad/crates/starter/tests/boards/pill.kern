@@ -18,6 +18,32 @@ up("NRST",100,130,"10k")
 label("NRST",u.pin("NRST"))
 for x in [30,40,50]:
     cap(x,60,"100nF")
+# USB for power and for the program
+x=add("Connector:USB_C_Receptacle_USB2.0_16P","J?",20,170,footprint="Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12")
+for p in x.pins("VBUS"):
+    power("+5V",p)
+for p in x.pins("GND")+x.pins("SHIELD"):
+    power("GND",p)
+for p in x.pins("D+"):
+    label("USB_DP",p)
+for p in x.pins("D-"):
+    label("USB_DM",p)
+label("USB_DP",u.pin("PA12"))
+label("USB_DM",u.pin("PA11"))
+for i,n in enumerate(["CC1","CC2"]):
+    r=add("Device:R","R?",50+10*i,170,value="5.1k",footprint="Resistor_SMD:R_0603_1608Metric")
+    label(n,x.pin(n),r.pin(1))
+    power("GND",r.pin(2))
+nc(x.pin("SBU1"))
+nc(x.pin("SBU2"))
+v=add("Regulator_Linear:AMS1117-3.3","U?",90,170)
+power("+5V",v.pin("VI"))
+power("+3V3",v.pin("VO"))
+power("GND",v.pin("GND"))
+cap(110,170,"22uF")
+k=add("Device:C","C?",120,170,value="10uF",footprint="Capacitor_SMD:C_0805_2012Metric")
+power("+5V",k.pin(1))
+power("GND",k.pin(2))
 j=add("Connector_Generic:Conn_01x04","J?",20,90,value="Serial",footprint="Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical")
 power("+3V3",j.pin(1))
 label("UART_TX",j.pin(2),u.pin("PA9"))

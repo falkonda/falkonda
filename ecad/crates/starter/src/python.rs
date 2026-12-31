@@ -15,7 +15,7 @@ fn bytes(all: &[u8]) -> String {
 fn pin(plan: &Plan, u: &Use) -> String {
     let n = u.pin.0;
     match plan.brain.family {
-        Family::Stm32 => format!("\"{}\"", plan.brain.call(u.pin)),
+        Family::Stm32 => format!("\"{}\"", &plan.brain.call(u.pin)[1..]),
         _ => n.to_string(),
     }
 }
@@ -29,6 +29,28 @@ fn call(bus: &Bus) -> String {
 fn number(bus: &Bus) -> String {
     bus.which.chars().filter(char::is_ascii_digit).skip(usize::from(bus.kind == Kind::I2c)).collect()
 }
+
+const SIGNAL: &str = r#"
+
+class Signal:
+    """A pin that is on or off, also where low means on."""
+
+    def __init__(self, pin, invert=False):
+        self.pin = pin
+        self.invert = invert
+
+    def value(self, to=None):
+        if to is None:
+            return self.pin.value() ^ self.invert
+        self.pin.value(bool(to) ^ self.invert)
+
+    def on(self):
+        self.value(1)
+
+    def off(self):
+        self.value(0)
+
+"#;
 
 fn is_messages_already(plan: &Plan) -> bool {
     // What the usual firmware for this chip talks over already.
@@ -47,7 +69,10 @@ pub fn pins(plan: &Plan, name: &str) -> String {
     if has(&|j| matches!(j, Job::Voltage { .. })) {
         from.push("ADC");
     }
-    if has(&|j| matches!(j, Job::Light { .. } | Job::Button { .. })) {
+    let has_signals = has(&|j| matches!(j, Job::Light { .. } | Job::Button { .. }));
+    // That of the usual firmware for nRF52 falls over its own feet.
+    let is_own = has_signals && matches!(plan.brain.family, Family::Nrf { .. });
+    if has_signals && !is_own {
         from.push("Signal");
     }
     if plan.buses.iter().any(|b| b.kind == Kind::I2c) {
@@ -64,6 +89,9 @@ pub fn pins(plan: &Plan, name: &str) -> String {
     p.line("import time");
     if has(&|j| matches!(j, Job::Pixels { .. })) {
         p.line("from neopixel import NeoPixel");
+    }
+    if is_own {
+        p.text.push_str(SIGNAL);
     }
     p.line("");
     for u in &plan.uses {
