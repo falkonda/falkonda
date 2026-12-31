@@ -270,6 +270,7 @@ impl Chip {
             (Chip::Stm32(c), Leg::Pin(k @ 83..=90)) if c.is_big() => Some(20 + [9, 14, 15, 4, 5, 6, 7, 8][k - 83]),
             (Chip::Esp(c), Leg::Pin(k @ 0..=5)) if c.model == EspModel::C3 => Some(k),
             (Chip::Esp(c), Leg::Pin(k @ 0..=6)) if c.model == EspModel::C6 => Some(k),
+            (Chip::Esp(c), Leg::Pin(k @ 1..=5)) if c.model == EspModel::H2 => Some(k - 1),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
         }
@@ -304,7 +305,7 @@ impl Chip {
             Chip::Stm32(c) => (IS_ARM, FLASH, c.flash),
             Chip::Nrf(c) => (IS_ARM, 0, c.flash),
             Chip::Esp(kind) => {
-                let esp = Esp::start(firmware, *kind, quartz.unwrap_or(ESP32C6.usual))?;
+                let esp = Esp::start(firmware, *kind, quartz.unwrap_or(kind.model.quartz()))?;
                 return Ok(Core::Esp(Box::new(esp)));
             }
             Chip::Pico => {

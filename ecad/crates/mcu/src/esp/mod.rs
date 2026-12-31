@@ -19,7 +19,7 @@ pub use legs::{Pad, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
 use parts::sleep::Sleep;
-use parts::{HZ, Parts, QUARTZ, reset};
+use parts::{HZ, Parts, reset};
 use model::Model;
 use space::Space;
 use std::sync::Arc;
@@ -39,7 +39,7 @@ impl EspKind {
         let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
         let (_, rest) = word.split_once("ESP32")?;
         let rest = rest.trim_start_matches(['-', '_']);
-        let models = [("C6", Model::C6), ("C3", Model::C3)];
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2)];
         let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
         // The C61 is another one.
         if rest.starts_with(|c: char| c.is_ascii_digit()) {
@@ -85,7 +85,7 @@ impl Esp {
         memory.put(0, flash);
         let (burnt, map) = (model.burnt(), model.map());
         let mut esp = Esp {
-            cpu: Cpu::new(map.rom, 0, QUARTZ as u32),
+            cpu: Cpu::new(map.rom, 0, (HZ as f64 / model.speeds().quartz) as u32),
             code: Code::default(),
             space: Space::new(map, burnt.rom.clone(), memory),
             parts: Parts::new(burnt.resets.clone(), burnt.front),
@@ -176,7 +176,7 @@ impl Esp {
     }
 
     fn speed(&self) -> f64 {
-        HZ as f64 * self.quartz / 40e6
+        HZ as f64 * self.quartz / self.parts.speeds().quartz
     }
 
     pub fn now(&self) -> f64 {

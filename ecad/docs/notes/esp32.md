@@ -3,20 +3,21 @@
 Goal: a board with an ESP32 runs the program that would be flashed, unchanged, from the first instruction on. See [processors](processors.md) for what all processors share.
 
 ## State
-- `Esp` in `crates/mcu/src/esp`: the ESP32-C6 and the ESP32-C3, as bare chips or as WROOM or MINI modules, and ready boards with them (XIAO, SuperMini, Zero, DevKit, `ready.rs` of `ecad-bench`) with their colour lamps. RISC-V with compressed, multiplying and atomic instructions, interrupts by priority, memory guards (`core.rs`, `ops.rs`), the flash through its table (`space.rs`).
+- `Esp` in `crates/mcu/src/esp`: the ESP32-C6, the ESP32-C3 and the ESP32-H2, as bare chips or as WROOM or MINI modules, and ready boards with them (XIAO, SuperMini, Zero, DevKit, `ready.rs` of `ecad-bench`) with their colour lamps. RISC-V with compressed, multiplying and atomic instructions, interrupts by priority, memory guards (`core.rs`, `ops.rs`), the flash through its table (`space.rs`).
 - It runs the program that is really burnt into the chip, then the bootloader, then the program. So start-up messages, checksums, `BOOT` and resets are the real ones, not made up.
 - Parts (`parts/`): pins with their matrix, PWM (LEDC), both serial ports and USB serial, converter, I²C, SPI, RMT, pulse counters, motor outputs (MCPWM), DMA, timers, watchdogs, clocks, fuses, temperature, AES, SHA, RSA, elliptic curves.
 - Programs: one whole `.bin`, the `.bin` of the program alone, or `.elf` (`image.rs`). What lies beside it is used: `flasher_args.json`, `bootloader.bin`, `partitions.bin`, file systems. What is missing is filled in with a usual bootloader and table.
 - What a program turns on that isn't simulated is named (`missing.rs`), so nobody takes its silence for the real thing.
 - MicroPython runs, see [python](python.md).
 - Sleep (`sleep.rs`): in light sleep all stands still but the small part that stays on, and goes on as if nothing had been; from deep sleep the program begins anew with what was kept. Its clock, levels of pins, the first eight pins (EXT1) and the serial port wake it. The time asleep is counted apart (`Rest::slept`), so no other part has to know of it.
-- Its current follows its work (`parts/hunger.rs`), by section 5.6 of the data sheet: 27 mA at work and 17 mA waiting at 160 MHz, up to 11 mA for the clocks of its parts by how many are on, 78 mA while the radio listens, 300 and 354 mA while it sends, 180 or 35 µA in light sleep, 7 µA in deep sleep. The ESP32-C3 by tables 5-7 to 5-9 of its sheet: 23 and 16 mA, 84 mA listening, 285 to 335 mA sending, 130 and 5 µA asleep; joined to a router and idle 20 mA. The library switches the radio on for about 4 ms at each notice of the router, 102 ms apart; that shows in a register that nobody describes (`RADIO_OFF`). On the C3 the library takes the clocks of the radio away instead (`C3_RADIO_CLOCKS`).
+- Its current follows its work (`parts/hunger.rs`), by section 5.6 of the data sheet: 27 mA at work and 17 mA waiting at 160 MHz, up to 11 mA for the clocks of its parts by how many are on, 78 mA while the radio listens, 300 and 354 mA while it sends, 180 or 35 µA in light sleep, 7 µA in deep sleep. The ESP32-C3 by tables 5-7 to 5-9 of its sheet: 23 and 16 mA, 84 mA listening, 285 to 335 mA sending, 130 and 5 µA asleep; joined to a router and idle 20 mA. The ESP32-H2 by its sheet too: 10 and 6 mA at 96 MHz, 7 mA for its parts, 24 mA listening, 140 mA sending, 85 or 25 µA and 7 µA asleep. The library switches the radio on for about 4 ms at each notice of the router, 102 ms apart; that shows in a register that nobody describes (`RADIO_OFF`). On the C3 the library takes the clocks of the radio away instead (`C3_RADIO_CLOCKS`).
 - Wi-Fi works, see [wifi](wifi.md). The radio (`parts/air.rs`) sends and hears frames with their WPA2 protection, its calibration ends without a mistake (`radio.rs`), and the clocks of its networks wake it (`beat.rs`).
 
-## Two chips, one set of parts
+## Three chips, one set of parts
 - What differs is in `Model` (`model.rs`): maps of the memory, what is burnt in, names. The parts are written once, with the addresses of the ESP32-C6.
 - The ESP32-C3 has the same parts at other places, some with other bits. `parts/c3.rs` is a table of what lies where (`Front`, `Row`): whole pieces, single registers, and bits that moved. What is really different is written out: clocks, sleep, fuses, pins of the matrix, the table of the flash. Its RISC-V has no atomic instructions.
 - The part for Wi-Fi is not described anywhere. That of the C3 is the same with its registers closer together (`air()`), found by reading what Espressif's library writes on both chips, function by function. The head of a frame has another form (`Form` in `air.rs`).
+- The ESP32-H2 (`parts/h2.rs`) is a C6 without Wi-Fi: whole pieces moved, other numbers for interrupts and clocks, a quartz of 32 MHz, at most 96 MHz, a second I²C (`WAYS` in `wires.rs`). Its second start program is the one that espflash 4.7.0 brings, built from ESP-IDF 6.1. There is no official MicroPython for it.
 - A next chip of this family needs a table like that, its files and its pins.
 
 ## How it works
@@ -37,9 +38,9 @@ Goal: a board with an ESP32 runs the program that would be flashed, unchanged, f
 - What is burnt in writes to address 0 before light sleep, and real chips let that pass although the memory there is closed (`is_let_go`).
 
 ## How it is checked
-- Instructions against QEMU (`qemu-system-riscv32`): the example `against_rv` puts random registers into random instructions, `against_rv c3|c6 60 100`: 3,960 (C3) and 4,680 (C6) instructions with 100 states each, 0 differ.
-- `crates/mcu/tests/esp.rs`, one program in Rust built with `esp-hal` 1.3 for each chip (`tests/programs/esp`): serial port, a wave of 1 kHz, millivolts within 12 mV with the corrections that are burnt in, I²C, SPI, 24 bits for a colour lamp right to 1 %, AES, SHA, button, 10 ms of light sleep, deep sleep. It found three mistakes that ESP-IDF doesn't notice. `crates/bench/tests/esp.rs`: the same on a XIAO and a Zero.
-- MicroPython 1.29 and programs of the Arduino core 4.0 (not in the repository) on the ESP32-C3: blink, dim, `analogRead`, scan, join, time from the internet, a page of 30 kB in the browser in 43 ms, a set-up network that a phone joins, sleep. 10 to 25 times as fast as real.
+- Instructions against QEMU (`qemu-system-riscv32`): the example `against_rv` puts random registers into random instructions, `against_rv c3|c6|h2 60 100`: 3,960 (C3) and 4,680 (C6, H2) instructions with 100 states each, 0 differ.
+- `crates/mcu/tests/esp.rs`, one program in Rust built with `esp-hal` 1.3 for each chip (`tests/programs/esp`): serial port, a wave of 1 kHz, millivolts within 12 mV with the corrections that are burnt in, I²C, SPI, 24 bits for a colour lamp right to 1 %, AES, SHA, button, 10 ms of light sleep, deep sleep. It found three mistakes that ESP-IDF doesn't notice. `crates/bench/tests/esp.rs`: the same on a XIAO and a Zero, and on a DevKit with an H2. The clock of the H2 has steps of 31 ns, so the bits for its lamp are only right to 8 %.
+- MicroPython 1.29 and programs of the Arduino core 4.0 (not in the repository) on the ESP32-C3: blink, dim, `analogRead`, scan, join, time from the internet, a page of 30 kB in the browser in 43 ms, a set-up network that a phone joins, sleep. 10 to 25 times as fast as real. On the ESP32-H2 only one that blinks, dims, prints and reads: 15 times as fast.
 - Programs built with ESP-IDF 5.4.1, not in the repository: AES, SHA and curve results against their published values, SPI, RMT and UART joined to themselves, PWM that fades, pulses counted, a converter row by DMA.
 - Tasmota 16.1.0 for the ESP32-C6, as it is downloaded: starts, mounts its files, and opens its set-up. After that it polls all the time and is slower than real. Why isn't known.
 - A board with an ESP32-C6-MINI-1, an SHT31, an SSD1306, four WS2812B, a lamp, a knob and a button: the program shows 25.0 °C, 45 % and the voltage of the knob. It runs at 1.2 times real time (example `pace` of `ecad-bench`).
@@ -50,8 +51,9 @@ Goal: a board with an ESP32 runs the program that would be flashed, unchanged, f
 ## Known gaps
 - Bluetooth, 802.15.4; microphones over I2S, CAN, PARLIO, sleep in step with the router, the small processor, SPI and I²C as the one that is asked, sigma-delta, glitch filters, events between parts, HMAC and signatures.
 - Its current: the power at which a program lets the radio send is not read, so it is always the full one. Answers that the radio gives by itself (ACK), writing to the flash and the 40 MHz clock alone are not in it.
+- ESP32-H2: its radio is named as missing as soon as a program uses it, and a program for Bluetooth restarts over and over. Its current and converter are typical figures from the sheet. The lamp of the Glyph H2 is left out, as which way round it is isn't known.
 - ESP32-C3: its second converter (GPIO5), of which Espressif itself says that it doesn't work well; its current is by the sheet and not measured. The pins of the LOLIN C3 mini that its maker names only in a picture lead nowhere.
 - Never held against a real chip.
 
 ## Next
-The H2, then S3, S2 and the first ESP32, whose processor is another one (Xtensa), then Bluetooth and the gaps.
+The S3, S2 and the first ESP32, whose processor is another one (Xtensa), then Bluetooth and the gaps.
