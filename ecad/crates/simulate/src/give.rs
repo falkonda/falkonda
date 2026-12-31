@@ -362,7 +362,10 @@ pub fn fields(design: &Design, part: usize, with: impl Fn(u32) -> Vec<(&'static 
 pub fn write(edit: &mut EditAll, all: Vec<Fields>) -> Result<(), EditError> {
     for (page, node, fields) in all {
         for (name, value) in fields {
-            edit.page(page).set_field(node, name, &value)?;
+            match value.is_empty() {
+                true => edit.page(page).drop_field(node, name)?,
+                false => edit.page(page).set_field(node, name, &value)?,
+            }
         }
     }
     Ok(())
