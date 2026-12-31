@@ -365,6 +365,7 @@ impl App {
             (self.power.open, Command::Simulate),
             (self.live.open, Command::Live),
             (self.switch_on.open, Command::FirstOn),
+            (self.broken.open, Command::Broken),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.aide.open, Command::Aide),
@@ -383,6 +384,9 @@ impl App {
             self.bends_or_not();
         }
         self.switch_on.open &= keep == Command::FirstOn;
+        if self.broken.open && keep != Command::Broken {
+            self.broken_or_not();
+        }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();
             self.changed.all();

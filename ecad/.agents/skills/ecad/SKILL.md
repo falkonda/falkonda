@@ -179,6 +179,9 @@ ecad live X.kicad_pcb press SW1 wait 0.5           # runs the board: buttons, kn
 ecad live X.kicad_pcb --watch OUT --table out.csv wait 3
 ```
 
+`ecad broken X.kicad_pcb` breaks each part once (open, shorted, turned round) and lists what dies, how hot it gets and whether the test
+of the board finds it (`--test NET,NET` for where it measures, `--table FILE.csv`). A start for a review by a person, no proof of safety.
+
 When the real board is there, `ecad first X.kicad_pcb` says step by step where to measure and what it should be, and
 `ecad first X.kicad_pcb +5V=5.02 +3V3=1.1` what is probably broken. It is a simulation, no proof: never call a board safe because of it.
 

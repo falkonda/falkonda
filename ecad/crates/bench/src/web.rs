@@ -189,6 +189,11 @@ impl Web {
         (0..self.places.len()).map(|i| brings[top(&mut of, i)]).collect()
     }
 
+    /// What is between a place and ground.
+    pub(crate) fn to_ground(&self, place: usize) -> Vec<Link> {
+        self.links.iter().filter(|l| l.0 == place && l.1.is_none()).map(|l| l.2).collect()
+    }
+
     /// The voltages at `at` for a current of 1 A into each of `from`, one row for each of these.
     /// The current goes up and down `hertz` times a second, for ever or only some times in a row.
     pub fn solve(&self, hertz: f64, fades: bool, from: &[usize], at: &[usize]) -> Vec<Vec<Complex>> {

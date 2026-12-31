@@ -68,6 +68,7 @@ mod roundtrip;
 mod script;
 pub mod serve;
 mod bench;
+mod broken;
 mod impedance;
 mod live;
 mod shift;
@@ -174,6 +175,13 @@ ecad: tools for KiCad boards and schematics
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
       --netlist --over-time     that of the board when it is plugged in
+  ecad broken BOARD [PART...]   break each part once, open, shorted and turned round: what dies, how hot it gets,
+                                and whether the test of the board finds it. It doesn't make a board safe
+      --test +3V3,+5V           where your test measures; else at the test points, or at the supplies
+      --limit 1A                the most that the supply of the board gives
+      --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
+      --all                     also the faults that nobody sees
+      --table FILE.csv          the whole list, with an empty column for who has checked each line
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1
@@ -700,6 +708,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
             simulate::run_netlist(file, options)

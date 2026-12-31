@@ -215,6 +215,11 @@ const SIMULATE: &[Entry] = &[
     ),
     run(Command::Plots, "The circuit, in plots", "Voltages and currents over time and frequency, from the schematic"),
     run(Command::Simulate, "Power and heat", "How warm it gets, and where voltage is lost"),
+    run(
+        Command::Broken,
+        "Break each part once",
+        "What dies, how hot it gets, and whether your test finds it",
+    ),
     run(Command::Analyzer, "Network analyzer", "Measures antennas, coils and fast lines"),
 ];
 
