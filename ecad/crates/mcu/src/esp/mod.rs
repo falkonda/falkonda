@@ -17,13 +17,13 @@ pub mod xtensa;
 
 use cores::{Codes, Cores};
 use crate::{Firmware, Message, Pin, Stop, Tones};
-pub use legs::{Pad, numbered, pad_of};
+pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
 use parts::sleep::Sleep;
 use parts::{HZ, Parts, reset};
 use model::Model;
-use space::{Space, Table};
+use space::{ROWS, Space, Table};
 use std::sync::Arc;
 
 /// A kind of chip, or a module with it.
@@ -43,10 +43,16 @@ impl EspKind {
         let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
         let (_, rest) = word.split_once("ESP32")?;
         let rest = rest.trim_start_matches(['-', '_']);
-        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3)];
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3), ("", Model::First)];
         let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
-        // The C61 is another one.
-        if rest.starts_with(|c: char| c.is_ascii_digit()) {
+        // The C61 is another one, and so are the S2 and the P4. The one with the single processor is an S0WD.
+        let mut letters = rest.chars();
+        let is_other = match (letters.next(), letters.next()) {
+            (Some('0'..='9'), _) => true,
+            (Some('C' | 'E' | 'H' | 'P' | 'S'), Some('1'..='9')) => model == Model::First,
+            _ => false,
+        };
+        if is_other {
             return None;
         }
         let size = |w: &str| {
@@ -55,7 +61,10 @@ impl EspKind {
                 w.strip_prefix(['N', 'H'])?.chars().take_while(char::is_ascii_digit).collect();
             digits.parse().ok().filter(|n| [2, 4, 8, 16, 32].contains(n))
         };
-        let flash = rest.split(['-', '_']).find_map(size).map(|n: usize| n << 20);
+        let is = |w: &str| rest.contains(w);
+        // Those with the flash in their case.
+        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") { 8 } else { 4 });
+        let flash = rest.split(['-', '_']).find_map(size).or_else(own).map(|n: usize| n << 20);
         // `N16R8`, `R2` or `FH4R2`, with the megabytes behind the R.
         let beside = |w: &str| {
             let (before, w) = w.split_once('R')?;
@@ -63,10 +72,20 @@ impl EspKind {
             let digits: String = w.chars().take_while(char::is_ascii_digit).collect();
             digits.parse().ok().filter(|n| is_size(before) && [2, 4, 8, 16, 32].contains(n))
         };
-        let beside = if model == Model::S3 { rest.split(['-', '_']).find_map(beside).unwrap_or(0) } else { 0 };
+        let told = rest.split(['-', '_']).find_map(beside);
+        let beside = match model {
+            Model::S3 => told.unwrap_or(0),
+            // The one with memory in its case, two modules with the same, and the large module, which always has some.
+            Model::First if is("R2") || is("V3-02") || is("MINI-02") => 2,
+            Model::First if is("WROVER") => told.unwrap_or(8),
+            _ => 0,
+        };
         // The memory beside it is a part of the name, as its maker has it.
         let name = match beside {
+            0 if is("S0WD") || is("SOLO") => "ESP32-S0WD",
             0 => model.name(),
+            ..=2 if model == Model::First => "ESP32-D0WDR2",
+            _ if model == Model::First => "ESP32-WROVER",
             ..=4 => "ESP32-S3R2",
             ..=8 => "ESP32-S3R8",
             _ => "ESP32-S3R16",
@@ -110,6 +129,10 @@ impl Esp {
             parts: Parts::new(burnt.resets.clone(), burnt.front),
             quartz,
         };
+        if model == Model::First {
+            // Its table is for the memory beside it, too, which has smaller pages.
+            esp.space.page = 15;
+        }
         esp.reset(reset::POWER);
         esp
     }
@@ -124,6 +147,10 @@ impl Esp {
         let flash = image::image(firmware, &kind.model.files(), size)?;
         let mut esp = Esp::new(kind.model, &flash, size, quartz);
         esp.space.beside = Memory::new(kind.beside, 0);
+        if kind.model == Model::First {
+            // Which case it comes in is burnt in, and whether it has a single processor.
+            esp.parts.burn_case(if kind.name == "ESP32-D0WDR2" { 7 } else { 1 }, kind.name == "ESP32-S0WD");
+        }
         Ok(esp)
     }
 
@@ -165,7 +192,7 @@ impl Esp {
     fn reset(&mut self, why: u32) {
         let now = self.moment();
         self.parts.reset(why, now);
-        self.space.table = [0; 512];
+        self.space.table = [0; ROWS];
         self.space.other_table = true;
         if why == reset::POWER {
             for m in [&mut self.space.ram, &mut self.space.low] {

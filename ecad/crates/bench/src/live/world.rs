@@ -87,7 +87,7 @@ impl Device {
 
 /// A pin that gives a voltage: a source, and what the pin resists.
 #[derive(Clone, Debug)]
-pub(super) struct Giver {
+pub(crate) struct Giver {
     pub supply: usize,
     pub ground: usize,
     pub source: usize,
@@ -99,6 +99,14 @@ pub(super) struct Giver {
     pub is_smooth: bool,
     /// What the circuit was told last.
     pub told: (bool, f64),
+}
+
+impl Giver {
+    /// Puts the places in the circuit in for those of the plan.
+    pub fn place(&mut self, nodes: &[usize], elements: &[usize]) {
+        (self.supply, self.ground) = (nodes[self.supply], nodes[self.ground]);
+        (self.source, self.resistor) = (elements[self.source], elements[self.resistor]);
+    }
 }
 
 /// The current of a chip, as a resistor from its supply to its ground.
@@ -447,9 +455,17 @@ impl World {
             for (output, drive) in brains[i].meet(*time, &volts) {
                 self.drive(output, drive);
             }
+            self.pass_on(i);
             self.weigh(i);
         }
         true
+    }
+
+    /// The circuit hears at once of a new voltage that a processor gives.
+    fn pass_on(&mut self, i: usize) {
+        if std::mem::take(&mut self.brains[i].gives_anew) {
+            self.news = self.time;
+        }
     }
 
     /// The circuit hears of it if a processor takes more or less now.
@@ -760,6 +776,7 @@ impl World {
             for (output, drive) in self.brains[i].look(self.time, &around, nodes) {
                 self.drive(output, drive);
             }
+            self.pass_on(i);
         }
         for i in 0..self.devices.len() {
             let device = &mut self.devices[i];
@@ -850,21 +867,20 @@ impl Host {
                 load.ohms = ohms;
             }
         }
-        for device in devices {
-            for giver in device.sets.iter_mut().flatten() {
-                let volts = around[giver.supply] - around[giver.ground];
-                let new = (giver.share.is_some(), giver.share.unwrap_or(0.0) * volts.max(0.0));
-                if new.0 != giver.told.0 {
-                    self.circuit.set(giver.resistor, if new.0 { giver.ohms } else { OFF });
+        let givers = devices.iter_mut().flat_map(|d| d.sets.iter_mut().flatten());
+        for giver in givers.chain(brains.iter_mut().flat_map(|b| b.givers.iter_mut().map(|g| &mut g.1))) {
+            let volts = around[giver.supply] - around[giver.ground];
+            let new = (giver.share.is_some(), giver.share.unwrap_or(0.0) * volts.max(0.0));
+            if new.0 != giver.told.0 {
+                self.circuit.set(giver.resistor, if new.0 { giver.ohms } else { OFF });
+            }
+            // It follows its supply to a tenth of a millivolt.
+            if new.0 != giver.told.0 || (new.1 - giver.told.1).abs() > 1e-4 {
+                match giver.is_smooth {
+                    true => self.circuit.nudge(giver.source, new.1),
+                    false => self.circuit.set(giver.source, new.1),
                 }
-                // It follows its supply to a tenth of a millivolt.
-                if new.0 != giver.told.0 || (new.1 - giver.told.1).abs() > 1e-4 {
-                    match giver.is_smooth {
-                        true => self.circuit.nudge(giver.source, new.1),
-                        false => self.circuit.set(giver.source, new.1),
-                    }
-                    giver.told = new;
-                }
+                giver.told = new;
             }
         }
         self.world.settle();

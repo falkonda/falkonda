@@ -15,6 +15,7 @@ impl Parts {
             Model::C6 => {}
             Model::C3 | Model::S3 => return self.c3_step(),
             Model::H2 => return self.h2_step(),
+            Model::First => return self.first_step(),
         }
         let from = self.bits(base::CLOCKS + 0x110, 16, 2);
         let by = self.get(base::CLOCKS + 0x118);
@@ -102,8 +103,8 @@ impl Parts {
     pub(super) fn slow(&self) -> f64 {
         match self.bits(base::LOW_CLOCKS, 0, 2) {
             1 => WATCH,
-            // The ESP32-C3 can take a part of its fast one.
-            2 if self.model().is_like_c3() => FAST / 256.0,
+            // The older ones can take a part of their fast one.
+            2 if self.model().is_like_c3() || self.has_lines => self.speeds().own / 256.0,
             _ => SLOW,
         }
     }
@@ -112,18 +113,27 @@ impl Parts {
     pub(super) fn begin_measure(&mut self, group: usize, value: u32, now: u64) {
         if value >> 31 != 0 {
             let at = base::TIMERS + group as u32 * 0x1000;
-            let hz = [SLOW, self.speeds().own / 256.0, WATCH, SLOW][(value >> 13 & 3) as usize];
-            let count = f64::from(value >> 16 & 0x7FFF);
-            let ends = now + ticks_of(count, hz);
-            let found = (count * self.speeds().quartz / hz) as u32;
-            self.measured[group] = (ends, found);
+            let (count, hz) = self.measures(value);
+            self.measured[group] = (now + ticks_of(count, hz), (count * self.speeds().quartz / hz) as u32);
             self.set(at + 0x68, value);
         }
     }
 
+    /// How many cycles of which slow clock are measured.
+    fn measures(&self, conf: u32) -> (f64, f64) {
+        let hz = [SLOW, self.speeds().own / 256.0, WATCH, SLOW][(conf >> 13 & 3) as usize];
+        (f64::from(conf >> 16 & 0x7FFF), hz)
+    }
+
     pub(super) fn read_measure(&self, group: usize, k: u32, now: u64) -> u32 {
-        let value = self.get(base::TIMERS + group as u32 * 0x1000 + k);
-        let (ends, found) = self.measured[group];
+        let conf = base::TIMERS + group as u32 * 0x1000 + 0x68;
+        let value = self.get(conf - 0x68 + k);
+        let (ends, mut found) = self.measured[group];
+        if self.has(conf, 12) && !self.has(conf, 31) {
+            // It measures again and again by itself, from the start of the chip on.
+            let (count, hz) = self.measures(self.get(conf));
+            found = (count * self.speeds().quartz / hz) as u32;
+        }
         let is_ready = now >= ends;
         match k {
             0x68 => value & !(1 << 15) | u32::from(is_ready) << 15,
@@ -186,6 +196,7 @@ impl Parts {
             Model::C3 => return self.burn_c3(),
             Model::S3 => return self.burn_s3(),
             Model::H2 => return self.burn_h2(),
+            Model::First => return self.burn_first(),
         }
         self.set(base::FUSES + 0x48, 0xFFFE_0242);
         // Revision 0.2 of the chip, 4 MB of flash not inside.

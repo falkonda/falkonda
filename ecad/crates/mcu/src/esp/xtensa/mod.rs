@@ -15,7 +15,7 @@ pub use core::{Code, Cpu};
 /// back the memory. It is there to hold the processor against others.
 pub fn run_bare(at: u32, memory: &[u8], pc: u32, cycles: u64) -> Vec<u8> {
     let ram = (at, at + memory.len() as u32);
-    let map = Map { rom: 0, ram, start: 0, low: (0, 0), flash: (0, 0), also: &[], has_atomics: false };
+    let map = Map { rom: 0, ram, start: 0, low: (0, 0), flash: (0, 0), also: &[], inner: (0, 0), turned: (0, 0), apart: (0, 0, 0), has_atomics: false };
     let mut space = Space::new(map, Vec::new().into(), Memory::new(0, 0));
     space.ram.put(0, memory);
     let mut parts = Parts::new(Model::C6.burnt().resets.clone(), None);

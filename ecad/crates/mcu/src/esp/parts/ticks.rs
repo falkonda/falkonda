@@ -1,5 +1,6 @@
 //! The clocks that programs count with: the system timer at 16 MHz, and one general timer in each group.
 
+use super::super::model::Model;
 use super::{HZ, Parts, base, due, source};
 
 /// Ticks of the system timer, which counts at 16 MHz.
@@ -166,7 +167,8 @@ pub struct General {
 }
 
 /// Where the moments of the general timers are kept.
-const TIMER_DUES: [usize; 4] = [due::TIMERS, due::TIMERS + 1, due::MORE_TIMERS, due::MORE_TIMERS + 1];
+const TIMER_DUES: [usize; 6] =
+    [due::TIMERS, due::TIMERS + 1, due::MORE_TIMERS, due::MORE_TIMERS + 1, due::LONG_TIMERS, due::LONG_TIMERS + 1];
 
 /// It has 54 bits.
 const ALL: u64 = (1 << 54) - 1;
@@ -174,10 +176,23 @@ const ALL: u64 = (1 << 54) - 1;
 /// Of the general timers the first two are the first ones of both groups. Some chips have a second one in each,
 /// whose registers follow.
 const NEXT: u32 = 0x24;
+/// The first ESP32 has a third one in each, which stands here.
+pub const LONG: u32 = 0x100;
+/// How much those behind the first two are further on.
+const BEHIND: [u32; 3] = [0, NEXT, LONG];
+
+/// Whether a register is of the first, the second or the third one of its group.
+fn which(k: u32) -> usize {
+    match k {
+        NEXT..0x48 => 1,
+        LONG.. => 2,
+        _ => 0,
+    }
+}
 
 impl Parts {
     fn at(&self, timer: usize) -> u32 {
-        base::TIMERS + (timer as u32 & 1) * 0x1000 + (timer as u32 >> 1) * NEXT
+        base::TIMERS + (timer as u32 & 1) * 0x1000 + BEHIND[timer >> 1]
     }
 
     /// Ticks of a step of the general timer.
@@ -238,7 +253,7 @@ impl Parts {
 
     pub(super) fn timer_rings(&mut self, group: usize, now: u64) {
         let at = self.at(group);
-        self.timers[group & 1].rang |= if group < 2 { 1 } else { 4 };
+        self.timers[group & 1].rang |= [1, 4, 8][group >> 1];
         // The alarm switches itself off, and can begin anew with the value that is laid ready.
         let conf = self.get(at);
         if conf >> 29 & 1 != 0 {
@@ -255,15 +270,19 @@ impl Parts {
         self.raise(source::TIMERS + group as u8 * 3, on & 1 != 0);
         self.raise(source::TIMERS + group as u8 * 3 + 2, on & 2 != 0);
         self.raise(source::TIMERS + group as u8 * 3 + 1, on & 4 != 0);
+        if self.model() == Model::First {
+            self.raise(source::LONG_TIMERS + group as u8, on & 8 != 0);
+        }
     }
 
     pub(super) fn read_timer(&mut self, group: usize, k: u32, now: u64) -> u32 {
         let t = &self.timers[group];
-        let read = self.timers[group + 2 * usize::from(k >= NEXT)].read;
-        match k {
+        let read = self.timers[group + 2 * which(k)].read;
+        match if k >= LONG { k - LONG } else { k } {
             0x04 | 0x28 => read as u32,
             0x08 | 0x2C => (read >> 32) as u32,
             0x0C | 0x30 => 0,
+            _ if k >= LONG => self.get(self.at(group) + k),
             0x68 | 0x6C => self.read_measure(group, k, now),
             0x74 => t.rang,
             0x78 => t.rang & self.get(self.at(group) + 0x70),
@@ -272,7 +291,7 @@ impl Parts {
     }
 
     pub(super) fn write_timer(&mut self, group: usize, k: u32, value: u32, now: u64) {
-        let (group, k) = if (NEXT..0x48).contains(&k) { (group + 2, k - NEXT) } else { (group, k) };
+        let (group, k) = (group + 2 * which(k), k - BEHIND[which(k)]);
         let at = self.at(group);
         match k {
             0x00 => {
