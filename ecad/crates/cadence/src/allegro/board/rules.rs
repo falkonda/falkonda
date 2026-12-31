@@ -493,7 +493,7 @@ impl<'a> Converter<'a> {
             }
         }
         self.distance_rules(&sets, &by_distances, &base, &used, &mut out.custom, &mut lowest);
-        self.length_rules(&lengths, &phases, &mut out.custom);
+        self.length_rules(&lengths, &phases, &pairs, &mut out.custom);
         for key in matched {
             if let Some(Block::Table(t)) = file.get(key) {
                 let text = "Groups of nets that were to have the same length. Please tell the lengths again";
@@ -743,6 +743,7 @@ impl<'a> Converter<'a> {
         &mut self,
         lengths: &BTreeMap<String, BTreeSet<String>>,
         phases: &BTreeMap<String, BTreeSet<String>>,
+        pairs: &BTreeMap<Key, Vec<String>>,
         out: &mut Vec<Rule>,
     ) {
         let mut pads: HashMap<&str, usize> = HashMap::new();
@@ -782,6 +783,12 @@ impl<'a> Converter<'a> {
         for (said, nets) in phases {
             let Some(max) = length(said).filter(|v| *v > 0) else { continue };
             let mut skew = Constraint::range("skew", None, None, Some(max));
+            out.extend(pairs.values().flat_map(|p| odd_couples(p)).filter(|p| p.iter().all(|n| nets.contains(*n))).map(|[a, b]| Rule {
+                name: format!("{a} as long as {b} to {}", said.to_lowercase()),
+                condition: format!("A.NetName == {} || A.NetName == {}", quoted(a), quoted(b)),
+                constraints: vec![skew.clone()],
+                ..Rule::default()
+            }));
             skew.words = vec!["(within_diff_pairs)".to_owned()];
             out.push(Rule {
                 name: format!("Pairs as long as each other to {}", said.to_lowercase()),
@@ -881,6 +888,11 @@ fn couples(nets: &[String]) -> Vec<[&str; 2]> {
         }
     }
     out
+}
+
+/// Those that KiCad does not take for pairs, because of their names. It needs a rule for each of them to compare their lengths.
+fn odd_couples(nets: &[String]) -> impl Iterator<Item = [&str; 2]> {
+    couples(nets).into_iter().filter(|[a, b]| !is_pair(a, b))
 }
 
 /// How far apart the lines of a pair are on the board.
@@ -1129,6 +1141,13 @@ mod tests {
         // Two that the file calls a pair are one, by any name.
         assert_eq!(couples(&names(&["A", "OTHER"])), [["A", "OTHER"]]);
         assert!(couples(&names(&["A"])).is_empty());
+    }
+
+    #[test]
+    fn pairs_by_other_names_are_told_apart() {
+        let nets = |all: &[&str]| all.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(odd_couples(&nets(&["DDR_CLK", "DDR_CLKN"])).collect::<Vec<_>>(), [["DDR_CLK", "DDR_CLKN"]]);
+        assert_eq!(odd_couples(&nets(&["USB_P", "USB_N"])).count(), 0);
     }
 
     #[test]

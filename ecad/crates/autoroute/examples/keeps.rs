@@ -17,6 +17,13 @@ fn main() {
     let rules = Rules::load(&bare, &places);
     let task = Task::new(&bare, &rules, &places);
     let number = |l: ecad_board::Layer| task.layers.iter().position(|&o| o == l);
+    // By their numbers, as they are in the log.
+    let numbers: Vec<usize> = std::env::args().skip(2).filter_map(|n| n.parse().ok()).collect();
+    for &n in &numbers {
+        let pins = task.nets[n].pins.iter().map(|&p| &task.pins[p as usize]);
+        let at = pins.map(|p| format!("{:.2} {:.2} on {:b}", p.center.x / 1e6, p.center.y / 1e6, p.copper.iter().fold(0, |all, c| all | c.0))).collect::<Vec<_>>();
+        println!("{n}: {} {:?}, pins {}", board.nets[n], task.classes[task.nets[n].class].name, at.join("; "));
+    }
     if let Some(only) = std::env::args().nth(2).filter(|n| board.nets.iter().any(|b| b == n)) {
         let n = &task.nets[board.nets.iter().position(|b| *b == only).unwrap()];
         let of = task.pairs.iter().find(|p| p.nets.iter().any(|&o| board.nets[o as usize] == only));
@@ -42,6 +49,16 @@ fn main() {
     let only = std::env::args().nth(2);
     let mut nets: BTreeMap<String, (usize, f64, f64, (f64, f64))> = BTreeMap::new();
     let mut of: BTreeMap<(String, String), ([usize; 5], f64, usize)> = BTreeMap::new();
+    for &n in &numbers {
+        for (p, (missing, beside)) in all.iter().zip(&found).filter(|(p, _)| p.net as usize == n) {
+            let kind = if p.drill > 0.0 { format!("via {:.3}/{:.3}", 2e-6 * p.half, p.drill / 1e6) } else { format!("track {:.3}", 2e-6 * p.half) };
+            let beside = if *missing > STEPS[0] { beside.as_str() } else { "" };
+            println!("{n} {kind} on {:b}: {:.3} {:.3} to {:.3} {:.3}, {missing:.0} um missing {beside}", p.layers, p.a.x / 1e6, p.a.y / 1e6, p.b.x / 1e6, p.b.y / 1e6);
+        }
+    }
+    if !numbers.is_empty() {
+        return;
+    }
     let class = |net: u32| task.classes[task.nets[net as usize].class].name.clone();
     for (p, (missing, beside)) in all.iter().zip(&found) {
         let what = match beside.split_once("net: ").or_else(|| beside.split_once("of net ")).map(|r| r.1.split(|c: char| !c.is_ascii_digit()).next().unwrap_or("").parse::<u32>()) {

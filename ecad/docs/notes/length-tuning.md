@@ -4,7 +4,7 @@ Makes tracks longer for signals that have to arrive together. The shapes are lai
 
 ## State
 - Done: accordion, trombone and sawtooth for single tracks and pairs, rounded or chamfered; KiCad's shapes are read, taken off and laid anew; whole boards by their rules (length, skew, skew in pairs, as length or time) and for pairs of fast buses that have no rule; nets that are named; a shorter way for what is too long even when straight; the command; the tool in the window.
-- Not done: pushing others aside while a whole board is planned (nets that have a wanted length must be held then; a single `Tuner` can push); rules about net chains; a shorter way for one connection where a person points ("Match all" does it); shorter ways that change layers or move others.
+- Not done: pairs that have no room for shapes are not laid anew; pushing others aside while a whole board is planned (nets that have a wanted length must be held then; a single `Tuner` can push); rules about net chains; a shorter way for one connection where a person points ("Match all" does it); shorter ways that change layers or move others.
 - Memories that have no rule get their groups from `ecad-classes`, see [fast-signals](fast-signals.md).
 
 ## In the window
@@ -35,6 +35,9 @@ Makes tracks longer for signals that have to arrive together. The shapes are lai
 - After routing, `tune_new` does the same for the new tracks alone: only nets that got any (`Options.only`), and as part of the step that the routing is (`Options.along`), so one undo takes both back. `ecad route`, "Route all" and `ecad make` call it. Tracks that were there before stay as they are.
 - A shape can close the narrow place where an area of copper joined two of its parts. So the areas are poured once after the shapes are laid (`areas.rs`), and if something is open that was not before, the shapes next to it go again: the closest one, then the 2 closest, 4 and so on, since the place that is told may be far from the cut. Takes 10 s for each look on vme-wren. Not done: laying such a shape somewhere else instead.
 - What is still too long gets a shorter way first (`shorter.rs`): the router lays a stretch between two corners on one layer anew, the shortest stretch first, until the length fits. Nothing else moves, and the width stays. Too short after that is what shapes are for.
+- What has no room for shapes is laid anew where there is some (`room.rs`, only after routing): the router takes a corridor of 1.6 mm, then 1.0 and 0.6, all such nets at once and then each alone, and what comes out only stays if more lengths are right. Single lines only so far. The BeagleBone Black went from 28 to 35 of 36, in under 3 minutes.
+- Tiny misses of very short tracks: a piece is moved aside by the hand router (`bend.rs`), since the smallest shape is too large there. It moves again up to three times, because KiCad counts what lies in a pad as straight. The last one of the BeagleBone Black, 2.37 mm instead of 2.44, is right by this.
+- Example `room BOARD [OUT]` does all this to a routed board.
 
 ## Checked
 `TUNE_BOARDS=… TUNE_CHECK=1 cargo test --release -p ecad-tune --test boards -- --ignored --nocapture` takes all shapes off, lays new ones, and runs the design checks before and after. On KiCad's demo boards:
