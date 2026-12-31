@@ -50,7 +50,7 @@ pub struct Ways {
 #[derive(Clone, Debug, Default)]
 pub struct NetRoute {
     pub wires: Vec<Wire>,
-    spans: Vec<Span>,
+    pub(crate) spans: Vec<Span>,
     /// Connections that were not found.
     pub missing: u32,
     /// For each pin of the net, which others it can be joined with at all. Pins with different
@@ -59,7 +59,7 @@ pub struct NetRoute {
     /// Pieces of planes without pins that cannot be joined with the others at all.
     stranded: u32,
     /// Points of the grid whose vias are elsewhere by now, and the points that are closest to them.
-    moved: ByNode<u32>,
+    pub(crate) moved: ByNode<u32>,
 }
 
 impl Wire {
@@ -2347,6 +2347,11 @@ impl<'a> Router<'a> {
         }
     }
 
+    /// The planes of a net, layer by layer.
+    pub fn sheets_of(&self, net: u32) -> &[Sheet] {
+        &self.sheets[net as usize]
+    }
+
     /// The pieces of a net's planes where all copper is now.
     pub fn islands_now(&self, net: u32) -> Option<Islands> {
         let sheets = &self.sheets[net as usize];
@@ -2399,13 +2404,13 @@ impl<'a> Router<'a> {
 
     /// Learns where the planes of a net really have copper. `real` tells it for a zone and a layer. If that
     /// is nothing new, the net lost its plane when its tracks were drawn, so from now on they stay on the grid.
-    pub fn correct(&mut self, net: u32, real: impl Fn(usize, Layer) -> Outline) {
+    pub fn correct(&mut self, net: u32, real: impl Fn(usize, Layer) -> Vec<Outline>) {
         let spans = self.routes[net as usize].spans.clone();
         self.maps.count(&spans, false);
         let mut count = 0;
         for s in &mut self.sheets[net as usize] {
-            let outline = real(self.task.planes[s.plane as usize].zone, self.task.layers[s.layer]);
-            count += s.correct(&self.maps, &outline);
+            let pieces = real(self.task.planes[s.plane as usize].zone, self.task.layers[s.layer]);
+            count += s.correct(&self.maps, &pieces);
         }
         self.maps.count(&spans, true);
         if count == 0 {

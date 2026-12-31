@@ -44,6 +44,7 @@ pub mod polish;
 mod real;
 pub mod route;
 pub mod search;
+mod severed;
 pub mod shadow;
 pub mod solid;
 pub mod split;

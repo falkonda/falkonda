@@ -92,44 +92,66 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// Takes away the points and spokes where the real copper is not, though nothing is in its way.
-    /// Gives how many there were. The net itself must not be counted in the maps.
-    pub fn correct(&mut self, maps: &Maps, real: &Outline) -> usize {
+    /// Takes away the points and spokes where the real copper is not, though nothing is in its way, and points between two of
+    /// its pieces that are closer to each other than a step. Gives how many there were. The net itself must not be counted in
+    /// the maps.
+    pub fn correct(&mut self, maps: &Maps, real: &[Outline]) -> usize {
         let grid = &maps.grid;
+        let cells = maps.on(self.map, self.layer);
+        let is_free = |n: usize| {
+            let owner = cells[n] & BLOCKED;
+            (owner == FREE || owner == self.net) && cells[n] >> USE_BITS == 0
+        };
+        let heights: Vec<(f64, f64)> = real.iter().map(Outline::heights).collect();
         let mut count = 0;
+        // The number of the piece at each point of a row, or 0, and the same for those that are left of the row above.
+        let [mut here, mut above, mut left] = [(); 3].map(|_| vec![0u32; grid.columns]);
         for (i, row) in self.rows.rows.iter_mut().enumerate() {
-            let y = self.rows.first + i;
-            let cells = &maps.on(self.map, self.layer)[y * grid.columns..];
-            let sides = real.crossings(grid.point(y * grid.columns).y);
-            let has_copper = |x: u16| sides.partition_point(|&s| s <= grid.point(x as usize).x) % 2 == 1;
-            let is_free = |x: u16| {
-                let owner = cells[x as usize] & BLOCKED;
-                (owner == FREE || owner == self.net) && cells[x as usize] >> USE_BITS == 0
-            };
+            let start = (self.rows.first + i) * grid.columns;
+            let y = grid.point(start).y;
+            here.fill(0);
+            left.fill(0);
+            for (k, piece) in real.iter().enumerate().filter(|(k, _)| heights[*k].0 <= y && y <= heights[*k].1) {
+                for side in piece.crossings(y).as_chunks::<2>().0 {
+                    let [from, to] = side.map(|x| ((x - grid.corner.x) / grid.step).ceil().clamp(0.0, grid.columns as f64) as usize);
+                    here[from..to.max(from)].fill(k as u32 + 1);
+                }
+            }
             let mut runs: Vec<(u16, u16)> = Vec::new();
             for x in row.iter().flat_map(|r| r.0..r.1) {
-                if is_free(x) && !has_copper(x) {
+                let own = here[x as usize];
+                let is_other = |piece: u32| own != 0 && piece != 0 && piece != own;
+                let is_apart = is_other(above[x as usize]) || x > 0 && is_other(left[x as usize - 1]);
+                if (own == 0 || is_apart) && is_free(start + x as usize) {
                     count += 1;
                     continue;
                 }
+                left[x as usize] = own;
                 match runs.last_mut() {
                     Some(r) if r.1 == x => r.1 += 1,
                     _ => runs.push((x, x + 1)),
                 }
             }
             *row = runs;
+            std::mem::swap(&mut above, &mut left);
         }
-        let cells = maps.on(self.map, self.layer);
         self.spokes.retain(|s| {
-            let is_free = |&n: &u32| {
-                let owner = cells[n as usize] & BLOCKED;
-                (owner == FREE || owner == self.net) && cells[n as usize] >> USE_BITS == 0
-            };
-            let is_there = !s.nodes.iter().all(is_free) || s.nodes.iter().all(|&n| real.contains(grid.point(n as usize)));
+            let has_copper = |&n: &u32| real.iter().any(|r| r.contains(grid.point(n as usize)));
+            let is_there = !s.nodes.iter().all(|&n| is_free(n as usize)) || s.nodes.iter().all(has_copper);
             count += !is_there as usize;
             is_there
         });
         count
+    }
+
+    /// Whether it would have copper at a point if nothing else was in the way.
+    pub fn covers(&self, x: usize, y: usize) -> bool {
+        self.rows.contains(x, y)
+    }
+
+    /// The points of the spokes of a pin on the layer.
+    pub fn spokes_of(&self, pin: u32) -> impl Iterator<Item = &[u32]> {
+        self.spokes.iter().filter(move |s| s.pin == pin).map(|s| &s.nodes[..])
     }
 
     /// The points that spokes need: layer, column and row.

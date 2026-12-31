@@ -41,12 +41,12 @@ pub fn look<'a>(router: &mut Router<'a>, tidy: &Tidy<'a>, board: &Board, rules: 
     }
     let nets: BTreeSet<NetId> = gaps.iter().map(|g| g.net).collect();
     for net in nets {
-        let outline = |zone: usize, layer| {
+        let pieces = |zone: usize, layer| {
             let fills = board.zones[zone].fills.iter().filter(|f| f.layer == layer);
             let polygons = fills.map(|f| Polygon { outline: ecad_shape::item::ring_of(&f.outline), holes: Vec::new() });
-            Outline::new(&PolySet { polygons: polygons.collect() })
+            polygons.map(|p| Outline::new(&PolySet { polygons: vec![p] })).collect()
         };
-        router.correct(net.0, outline);
+        router.correct(net.0, pieces);
     }
     gaps.retain(|g| task.plan.counts(g.ends[0].at, g.ends[1].at));
     Seen { gaps, bridges: bridges(router.task, &board, tidy) }
