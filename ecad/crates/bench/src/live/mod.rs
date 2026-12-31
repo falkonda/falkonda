@@ -9,7 +9,7 @@ mod brain;
 mod build;
 mod find;
 mod formula;
-mod hands;
+pub(crate) mod hands;
 mod logic;
 mod mark;
 pub(crate) mod motor;
@@ -28,7 +28,7 @@ pub use ecad_air::Settings as Wifi;
 pub use near::{Address, Adjust, Beside, Nearby, Phone, Service, Stage, Tap, Value, typed};
 pub use ecad_air::handset::Kind as BlueKind;
 pub use find::{is_program, programs_near};
-pub use hands::Touch;
+pub use hands::{STEPS, Touch};
 pub(crate) use wired::is_known as is_wired;
 pub use mark::{Likeness, Mark};
 pub use motor::{Sort, Turning};
@@ -70,6 +70,8 @@ const LONGEST: f64 = 1.0 / 60.0;
 /// take one to two milliseconds (Ganssle, A Guide to Debouncing).
 const BOUNCES: [f64; 6] = [1.1e-4, 2.9e-4, 3.8e-4, 7.2e-4, 8.0e-4, 1.4e-3];
 const SETTLED: f64 = 1.5e-3;
+/// A dial that is turned quickly takes so many seconds for a quarter of a step.
+const QUARTER: f64 = 5e-3;
 /// Cables ring with the capacitors behind them at every edge. As long as nobody looks at a supply, so
 /// many times the error of others is good enough there. That makes boards with quick pins five times
 /// as fast.
@@ -366,8 +368,10 @@ impl Live {
             lamp.element = elements[lamp.element];
         }
         for handle in &mut plan.handles {
-            if let Moves::Halves(halves, _) = &mut handle.moves {
-                *halves = halves.map(|h| elements[h]);
+            match &mut handle.moves {
+                Moves::Halves(halves, _) => *halves = halves.map(|h| elements[h]),
+                Moves::Lit(one) => *one = elements[*one],
+                _ => {}
             }
         }
         let view = bench.view();
@@ -469,7 +473,7 @@ impl Live {
         };
         live.watch(&[]);
         for k in 0..live.handles.len() {
-            if matches!(live.handles[k].moves, Moves::Halves(..)) {
+            if matches!(live.handles[k].moves, Moves::Halves(..) | Moves::Lit(_)) {
                 live.set(k, live.handles[k].value);
             }
         }
@@ -512,12 +516,31 @@ impl Live {
         let now = self.time();
         let handle = &mut self.handles[hand];
         let value = value.clamp(0.0, 1.0);
-        match &handle.moves {
+        match &mut handle.moves {
             Moves::Halves([a, b], ohms) => {
                 let part = value.clamp(END, 1.0 - END);
-                self.host.circuit.set(*a, ohms * part);
-                self.host.circuit.set(*b, ohms * (1.0 - part));
+                self.host.circuit.set(*a, *ohms * part);
+                self.host.circuit.set(*b, *ohms * (1.0 - part));
                 handle.value = value;
+            }
+            Moves::Lit(one) => {
+                self.host.circuit.set(*one, crate::stand::lit_ohms(value));
+                handle.value = value;
+            }
+            Moves::Steps(contacts, ends) => {
+                let place = |value: f64| (value * STEPS).round();
+                let steps = place(value) - place(handle.value);
+                handle.value = value;
+                // The one that is first closes, then the other, and they open in the same order.
+                let order = if steps > 0.0 { *contacts } else { [contacts[1], contacts[0]] };
+                let mut at = ends.max(now);
+                for _ in 0..steps.abs() as usize {
+                    for (output, drive) in [(0, Drive::High), (1, Drive::High), (0, Drive::Off), (1, Drive::Off)] {
+                        at += QUARTER;
+                        self.host.world.plan(at, order[output], drive);
+                    }
+                }
+                *ends = at;
             }
             Moves::Motor(k) => {
                 handle.value = f64::from(u8::from(value >= 0.5));
@@ -541,7 +564,7 @@ impl Live {
                         }
                     }
                 };
-                for &output in outputs {
+                for &mut output in outputs {
                     self.host.world.forget(output);
                     if handle.touch == Touch::Plug {
                         self.host.world.drive(output, new);

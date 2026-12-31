@@ -1116,3 +1116,62 @@ fn a_pulse_lasts_as_its_capacitor_takes() {
         close(period(&up), std::f64::consts::LN_2 * 104e3 * 100e-9, 0.01);
     }
 }
+
+/// A dial closes one contact before the other, by its way, and once in each step.
+#[test]
+fn a_dial_turns_in_steps_both_ways() {
+    let pads = [
+        ("A", "/A", "A", "passive"),
+        ("B", "/B", "B", "passive"),
+        ("C", "GND", "C", "passive"),
+        ("S1", "/PRESS", "S1", "passive"),
+        ("S2", "GND", "S2", "passive"),
+    ];
+    let mut t = Table::new(&[
+        plug("5V"),
+        part("Rotary_Encoder:RotaryEncoder_Alps_EC11E-Switch_Vertical_H20mm", "SW1", "EC11E", &pads),
+        resistor("R1", "10k", "+5V", "/A"),
+        resistor("R2", "10k", "+5V", "/B"),
+        resistor("R3", "10k", "+5V", "/PRESS"),
+    ]);
+    t.run(0.01);
+    let (dial, button) = (t.hand(Touch::Dial), t.hand(Touch::Button));
+    assert!(t.volts("/A") > 4.9 && t.volts("/B") > 4.9);
+    // Three steps to the right, then one to the left.
+    for (value, steps, first) in [(0.65, 3, true), (0.6, 1, false)] {
+        t.live.set(dial, value);
+        t.live.watch(&[t.net("/A"), t.net("/B")]);
+        t.run(0.1);
+        let seen = t.live.seen();
+        let falls = |k: usize| {
+            let v = &seen.volts[k];
+            (1..v.len()).filter(|&i| v[i - 1] > 2.5 && v[i] <= 2.5).collect::<Vec<_>>()
+        };
+        let (a, b) = (falls(0), falls(1));
+        assert!(a.len() == steps && b.len() == steps, "{a:?} {b:?}");
+        assert!(a.iter().zip(&b).all(|(a, b)| (a < b) == first), "{a:?} {b:?}");
+        assert!(t.volts("/A") > 4.9 && t.volts("/B") > 4.9, "it rests with both open");
+    }
+    t.live.set(button, 1.0);
+    t.run(0.01);
+    assert!(t.volts("/PRESS") < 0.1);
+}
+
+/// The more light, the less a photoresistor resists: 1 Mohm in the dark, 5 kohm in a room.
+#[test]
+fn light_falls_on_a_photoresistor() {
+    let mut t = Table::new(&[
+        plug("5V"),
+        two("OptoDevice:R_LDR_5.0x4.1mm_P3mm_Vertical", "R1", "GL5528", "+5V", "/L"),
+        resistor("R2", "10k", "/L", "GND"),
+    ]);
+    let light = t.hand(Touch::Light);
+    t.run(0.01);
+    close(t.volts("/L"), 5.0 * 10.0 / 15.0, 0.02);
+    t.live.set(light, 0.0);
+    t.run(0.01);
+    close(t.volts("/L"), 5.0 * 10.0 / 1010.0, 0.02);
+    t.live.set(light, 1.0);
+    t.run(0.01);
+    assert!(t.volts("/L") > 4.9);
+}

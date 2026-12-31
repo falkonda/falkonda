@@ -78,6 +78,17 @@ fn usual_pins(about: &str, count: usize) -> &'static [(&'static str, &'static st
 pub(crate) const RESISTORS: [&str; 4] =
     ["R_ARRAY", "R_NETWORK", "RESISTOR NETWORK", "RESISTOR ARRAY"];
 
+/// Whether a resistor tells how bright it is.
+pub(crate) fn feels_light(v: &View, part: u32) -> bool {
+    has(&v.about(part), &["R_LDR", "R_PHOTO", "GL55", "GL125", "PHOTORESISTOR"])
+}
+
+/// What the common kind of such a cell (GL5528) resists, from the dark (0) to the sun (1): 10 to 20 kohm at 10 lux and a
+/// hundred times as much in the dark. In a lit room, in the middle, it is about 5 kohm.
+pub(crate) fn lit_ohms(light: f64) -> f64 {
+    1e6 * 2.5e-5f64.powf(light.clamp(0.0, 1.0))
+}
+
 const PUSHED: [&str; 19] = [
     "PUSH", "TACT", "KEY", "BUTTON", "BTN", "RESET", "RST", "BOOT", "KMR", "SKRK", "EVQ", "PTS",
     "B3F", "B3U", "434", "430", "FSM", "TS-1", "SKQ",
@@ -228,6 +239,10 @@ impl Builder<'_> {
 
     fn resistor(&mut self, part: u32, value: &str, pads: &[PadRef]) {
         let v = self.view;
+        if let (&[a, b], true, None) = (pads, feels_light(&v, part), ohms(value)) {
+            self.join(part, a, b, lit_ohms(0.5));
+            return self.say(part, Grade::Guess, "a cell that conducts better in the light, taken as one of the common kind");
+        }
         // One to turn often has a label instead of a value.
         let turns = pads.iter().filter(|&&r| v.net(r) != NetId::NONE).count() == 3;
         let Some(ohms) = ohms(value).or(turns.then_some(1e4)) else {
@@ -287,6 +302,9 @@ impl Builder<'_> {
 
     fn switch(&mut self, part: u32, pads: &[PadRef]) {
         let v = self.view;
+        if crate::live::hands::dial(&v, part).is_some() {
+            return self.say(part, Grade::Guess, "taken as at rest between two steps");
+        }
         if is_pushed(&v, part) {
             return self.say(part, Grade::Guess, "taken as not pressed");
         }

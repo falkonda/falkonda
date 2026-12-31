@@ -380,7 +380,7 @@ fn draw_hand(ui: &mut Ui, area: Area, hand: &Hand, key: Option<&str>, is_near: b
             let to = if is_on { area.right() - half } else { area.x + half };
             ui.fill(Area::new(to - r, y - r, 2.0 * r, 2.0 * r), r, own);
         }
-        Touch::Knob => {
+        Touch::Knob | Touch::Dial | Touch::Light => {
             ui.frame(area, r, back, edge);
             // From half past seven to half past four.
             let turn = (hand.value as f32 * 270.0 - 135.0).to_radians();
@@ -408,7 +408,8 @@ fn says(doc: &Document, hand: &Hand, key: Option<&str>) -> String {
         Touch::Switch if is_on => format!("Open {name}"),
         Touch::Switch => format!("Close {name}"),
         Touch::Choice => format!("Switch {name}"),
-        Touch::Knob => format!("Turn {name}: {:.0} %", hand.value * 100.0),
+        Touch::Knob | Touch::Dial => format!("Turn {name}: {:.0} %", hand.value * 100.0),
+        Touch::Light => format!("Light on {name}: {:.0} %", hand.value * 100.0),
         Touch::Plug if is_on => format!("Pull out {name}"),
         Touch::Plug => format!("Plug in {name}"),
     }
@@ -636,7 +637,7 @@ impl App {
             }
             match hand.touch {
                 Touch::Button => live.hold(&doc, i, r.held, r.clicked),
-                Touch::Knob => {
+                Touch::Knob | Touch::Dial | Touch::Light => {
                     if r.hovered {
                         live.knob = Some(i);
                     }

@@ -2,7 +2,7 @@
 
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
-    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
+    Bench, Doing, Drive, Hand, Heard, Joins, Likeness, Live, Loose, Processor, STEPS, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
@@ -40,18 +40,22 @@ impl Names<'_> {
     }
 
     /// `SW1`, or `SW1.3` for the third of several.
-    fn hand(&self, live: &Live, name: &str) -> Result<usize, String> {
+    /// Of a part with several, such as a dial with a button in it, that which `turns` or not.
+    fn hand(&self, live: &Live, name: &str, turns: bool) -> Result<usize, String> {
         let (reference, place) = match name.split_once('.') {
             Some((r, n)) => (r, Some(n.parse().map_err(|_| format!("`{n}` is no number"))?)),
             None => (name, None),
         };
-        let found = live.hands().iter().position(|h| match h.part {
+        let hands = live.hands();
+        let is_it = |h: &Hand| match h.part {
             Some(p) => {
                 self.roles.parts[p as usize].reference.eq_ignore_ascii_case(reference)
                     && (place.is_none() || h.place == place)
             }
             None => h.net.is_some_and(|n| self.board.nets[n.0 as usize] == *name),
-        });
+        };
+        let fits = |h: &Hand| is_it(h) && matches!(h.touch, Touch::Knob | Touch::Dial | Touch::Light) == turns;
+        let found = hands.iter().position(fits).or_else(|| hands.iter().position(is_it));
         found.ok_or_else(|| format!("{name} is nothing to press, switch, turn or plug in"))
     }
 
@@ -291,11 +295,11 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
     loop {
         steps = match steps {
             ["press" | "on" | "plug", name, rest @ ..] => {
-                live.set(names.hand(live, name)?, 1.0);
+                live.set(names.hand(live, name, false)?, 1.0);
                 rest
             }
             ["release" | "off" | "pull", name, rest @ ..] => {
-                live.set(names.hand(live, name)?, 0.0);
+                live.set(names.hand(live, name, false)?, 0.0);
                 rest
             }
             ["say", text, rest @ ..] => {
@@ -351,7 +355,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
                     }
                     Err(no_pin) => {
                         let hand =
-                            names.hand(live, name).map_err(|e| format!("{no_pin}, and {e}"))?;
+                            names.hand(live, name, true).map_err(|e| format!("{no_pin}, and {e}"))?;
                         let value =
                             value.parse().map_err(|_| format!("`{value}` is not from 0 to 1"))?;
                         live.set(hand, value);
@@ -643,6 +647,8 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             (Touch::Choice, true) => "on the second side".to_owned(),
             (Touch::Choice, false) => "on the first side".to_owned(),
             (Touch::Knob, _) => format!("turned to {} %", three(100.0 * h.value)),
+            (Touch::Dial, _) => format!("at step {:.0} of {STEPS}", h.value * STEPS),
+            (Touch::Light, _) => format!("in light of {} %, from dark to sun", three(100.0 * h.value)),
             (Touch::Plug, true) => "plugged in".to_owned(),
             (Touch::Plug, false) => "pulled out".to_owned(),
         };
