@@ -429,6 +429,12 @@ fn pads_are_where_kicad_has_them() {
                     && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
                         _ if is_array => shares(a, b),
+                        // By MCC, and by the smallest pads that Vishay wants.
+                        _ if name == "D_SOD-123F"
+                            || name.starts_with("Diode_Bridge_Vishay_DFS") =>
+                        {
+                            shares(a, b)
+                        }
                         // How much longer they are, and the copper under a can, is ours to say.
                         _ if ["Diode_SMD", "Package_TO_SOT_SMD"].contains(&library.name)
                             && name.to_lowercase().ends_with("_handsoldering") =>

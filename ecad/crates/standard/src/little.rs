@@ -188,7 +188,26 @@ const KINDS: [Kind; 14] = [
 /// Diodes with one large pad for the heat. In each sheet the pads and the room between them add up to the
 /// whole: SMPA 3.1 + 0.92 + 1.5 = 5.52 mm, PowerDI5 4.86 + 0.852 + 1.4 = 7.112 mm. Where the large one is the
 /// cathode it is number 1, else the small one.
-const DIODES: [Kind; 13] = [
+/// Vishay 88573 and 88874 want pads of at least 1.52 by 1.2 mm, 10.26 mm from end to end at most, with
+/// leads 5.1 mm apart.
+const DFS: &[Land] = &[
+    [-4.37, -2.55, 1.52, 1.2],
+    [-4.37, 2.55, 1.52, 1.2],
+    [4.37, 2.55, 1.52, 1.2],
+    [4.37, -2.55, 1.52, 1.2],
+];
+
+const DIODES: [Kind; 16] = [
+    diode("Diode_Bridge_Vishay_DFS", "Vishay DFS", [6.35, 8.32], DFS, true),
+    diode("Diode_Bridge_Vishay_DFSFlat", "Vishay DFS low profile", [6.35, 8.32], DFS, true),
+    // MCC: pads of 0.91 by 1.22 mm with 2.36 mm between them.
+    diode(
+        "D_SOD-123F",
+        "MCC SOD-123FL",
+        [2.75, 1.75],
+        &[[-1.635, 0.0, 0.91, 1.22], [1.635, 0.0, 0.91, 1.22]],
+        true,
+    ),
     // Paste 1.1, copper 1.2 and mask 1.4 mm; 1.6 mm between the pads, 2.8 mm from middle to middle.
     diode(
         "Nexperia_CFP3_SOD-123W",
@@ -322,7 +341,8 @@ pub(crate) fn diodes() -> Vec<(String, String)> {
 impl Kind {
     fn file(&self) -> (String, String) {
         let [across, along] = self.body.map(|v| v / 2.0);
-        let is_diode = self.library == DIODE;
+        let is_bridge = self.name.contains("Bridge");
+        let is_diode = self.library == DIODE && !is_bridge;
         let mut pads: Vec<Pad> = (self.pads.iter().enumerate())
             .map(|(i, &[x, y, w, h])| Pad {
                 // Both contacts of an anode are number 2.
@@ -347,7 +367,11 @@ impl Kind {
             library: self.library,
             name: self.name.to_owned(),
             about: format!("{name}, {} leads, pads by the maker: {}", self.pads.len(), self.source),
-            tags: if is_diode { "diode" } else { "transistor SOT" },
+            tags: match (is_bridge, is_diode) {
+                (true, _) => "diode bridge rectifier",
+                (_, true) => "diode",
+                _ => "transistor SOT",
+            },
             body: [(-across, -along), (across, along)],
             pads,
             has_model: self.has_model,
