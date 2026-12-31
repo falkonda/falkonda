@@ -84,7 +84,7 @@ impl Relay {
 }
 
 /// The rest of a name behind that of a family, from its first free digit on.
-fn find<'t>(names: &'t str, name: &str) -> Option<&'t str> {
+pub(crate) fn find<'t>(names: &'t str, name: &str) -> Option<&'t str> {
     let bytes = names.as_bytes();
     let fits = |at: usize| {
         let is_edge = at == 0 || !bytes[at - 1].is_ascii_alphanumeric() && bytes[at - 1] != b'.';

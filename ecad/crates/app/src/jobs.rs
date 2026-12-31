@@ -242,6 +242,11 @@ const SIMULATE: &[Entry] = &[
         "Break each part once",
         "What dies, how hot it gets, and whether your test finds it",
     ),
+    run(
+        Command::Ages,
+        "What ages, and when",
+        "Relays, fans, batteries, lamps, memories: what goes first, after how many years",
+    ),
     run(Command::Analyzer, "Network analyzer", "Measures antennas, coils and fast lines"),
 ];
 

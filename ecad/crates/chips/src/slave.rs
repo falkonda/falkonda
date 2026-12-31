@@ -48,6 +48,10 @@ pub trait Slave: Talks + Debug + Clone + Send + Sync + 'static {
         None
     }
 
+    fn worn(&self) -> Option<(u32, usize)> {
+        None
+    }
+
     fn warns(&self) -> Option<&'static str> {
         None
     }
@@ -132,6 +136,10 @@ impl<T: Slave> Act for On<T> {
 
     fn misses(&self) -> Option<&'static str> {
         self.chip.misses()
+    }
+
+    fn worn(&self) -> Option<(u32, usize)> {
+        self.chip.worn()
     }
 
     fn warns(&self) -> Option<&'static str> {
