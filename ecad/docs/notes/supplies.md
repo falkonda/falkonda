@@ -118,6 +118,10 @@ Nine of twelve are within 30 %; `Chip::plot` holds the reason for the other thre
 bounded by its capacitor against its resistance, as its sheet stops at 100 kHz. 24 V to 5 V at 0.5 A: 9.8 mV become 1.1, efficiency
 81 %. A page with two known chips gets no layout of its own yet; its parts are placed like others.
 
+**The new kinds in KiCad 11:** a whole board by `ecad make` from each of SGM61060, SGM61162, SGM62112 and AP63200 with SGM2212: no fault,
+nothing open; the last has one loose track end. All three new chips start up in the simulation (`tests/laid.rs`). Our electrical check finds
+no mistake in the pages (`crates/cli/tests/supply.rs`); KiCad's own check of schematics was not run.
+
 **Limits:** SGM61162 gives 6 A by its sheet, but in air of 40 °C it gets too hot above about 4.3 A at 3.3 V, and is then refused with
 that figure. SGM61060 is the only one with 6 A whose loop we know. The simulation still takes a regulator as a source.
 
