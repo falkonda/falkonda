@@ -17,6 +17,7 @@
 //!
 //! All `goal:` lines of a task must hold, and of the parts of a line between ` or ` one:
 //! `part PATTERN`, `joined END END` where an end is `PATTERN.PIN` or `net:NAME`, `valued PATTERN`,
+//! `sized PART END END VALUE` (the part between these ends has about this value),
 //! `between PART END END` (one part leads from one end to the other), `net NAME`,
 //! `apart END END` (no net has both, also of one part) and `stage NAME`. Patterns take `*` for
 //! anything and `|` between choices.
@@ -25,6 +26,7 @@ use crate::figure::Figure;
 use crate::on_page::{is_open_pin, short};
 use crate::path::{Path, Stage, State};
 use ecad_geom::Pt;
+use ecad_sexpr::NodeId;
 use ecad_schematic::{Design, Net, Nets, Part, unescape};
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -54,6 +56,8 @@ pub enum Goal {
     /// These are not on one net.
     Apart(String, String),
     Valued(String),
+    /// The part between these ends has about this value.
+    Sized(String, String, String, String),
     Net(String),
     Stage(Stage),
 }
@@ -111,6 +115,12 @@ fn fits(pattern: &str, text: &str) -> bool {
     pattern.split('|').any(|p| one(p.as_bytes(), text.as_bytes()))
 }
 
+/// Whether a value is this one or not far from it. People may choose another; ten times as much is a mistake.
+fn is_about(value: &str, wanted: &str) -> bool {
+    let [own, wanted] = [value, wanted].map(ecad_roles::value::number);
+    own.zip(wanted).is_some_and(|(a, b)| a > b / 5.0 && a < b * 5.0)
+}
+
 /// What goals ask about, looked up once.
 struct Facts<'a> {
     path: &'a Path,
@@ -147,10 +157,10 @@ impl<'a> Facts<'a> {
             }
             Goal::Net(name) => nets().any(|n| n.nodes.len() > 1 && fits(name, &short(&n.name))),
             Goal::Joined(a, b) => nets().any(|n| self.joins(n, a, b)),
-            Goal::Between(part, a, b) => self.parts.iter().any(|(reference, (id, _))| {
-                let [a, b] = [a, b].map(|end| self.nets_at(reference, end));
-                fits(part, id) && a.iter().any(|x| b.iter().any(|y| x != y))
-            }),
+            Goal::Between(part, a, b) => self.between(part, a, b).next().is_some(),
+            Goal::Sized(part, a, b, value) => {
+                self.between(part, a, b).any(|r| self.parts.get(r).is_some_and(|p| is_about(p.1, value)))
+            }
             Goal::Apart(a, b) => {
                 !nets().any(|n| self.on(n, a).is_some() && self.on(n, b).is_some())
             }
@@ -158,6 +168,15 @@ impl<'a> Facts<'a> {
                 matches!(self.path.step(*stage).state, State::Done | State::Missing)
             }
         }
+    }
+
+    /// The parts like this that have one pin at each of these ends.
+    fn between<'b>(&'b self, part: &'b str, a: &'b str, b: &'b str) -> impl Iterator<Item = &'a str> + 'b {
+        let is_it = move |reference: &str, id: &str| {
+            let [a, b] = [a, b].map(|end| self.nets_at(reference, end));
+            fits(part, id) && a.iter().any(|x| b.iter().any(|y| x != y))
+        };
+        self.parts.iter().filter(move |(r, (id, _))| is_it(r, id)).map(|(r, _)| *r)
     }
 
     /// The parts of an end that are on this net. An empty list stands for the net itself.
@@ -214,6 +233,17 @@ pub struct Ask {
     pub gap: Option<Gap>,
     /// The sheet and the pin that the new part or power symbol goes to.
     pub pin: Option<(usize, Pt)>,
+    /// The part that gets a value now, and which.
+    pub value: Option<Wanted>,
+}
+
+/// A value for a part.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Wanted {
+    pub sheet: usize,
+    pub node: NodeId,
+    pub reference: String,
+    pub value: String,
 }
 
 /// A pin that may be an end of a wire.
@@ -336,10 +366,10 @@ impl Course {
             // Far from a power symbol, another one is better than a long wire.
             if to.is_power && to.is_whole && far(from, to) > FAR {
                 let act = Do::Power(to.value.to_owned());
-                return Ask { act, gap: None, pin: Some((from.sheet, from.at)) };
+                return Ask { act, gap: None, pin: Some((from.sheet, from.at)), value: None };
             }
             let gap = Gap { sheet: from.sheet, from: from.at, to: to.at };
-            Ask { act: Do::Wire, gap: Some(gap), pin: None }
+            Ask { act: Do::Wire, gap: Some(gap), pin: None, value: None }
         };
         let of_way = |goal: &Goal| {
             if let Goal::Between(part, a, b) = goal {
@@ -389,6 +419,17 @@ impl Course {
             let ask = link(a, b);
             Some(Ask { gap: ask.gap.map(gap), ..ask })
         };
+        // Each part gets a value of its own.
+        let value = ways.iter().find_map(|goal| {
+            let Goal::Sized(part, a, b, value) = goal else { return None };
+            let reference = facts.between(part, a, b).min()?;
+            let own = design.parts.iter().find(|p| p.reference == reference)?;
+            let (sheet, node) = (own.sheet, design.symbol(own).node);
+            Some(Wanted { sheet, node, reference: reference.to_owned(), value: value.clone() })
+        });
+        if value.is_some() {
+            return Some(Ask { act, gap: None, pin: None, value });
+        }
         // While a part is missing, it comes before the other ways to get there.
         let ways = if matches!(act, Do::Place(_)) { &ways[..1] } else { &ways[..] };
         if let Some(ask) = ways.iter().find_map(of_way) {
@@ -413,7 +454,7 @@ impl Course {
             Do::Place(_) => ways.iter().filter(|g| matches!(g, Goal::Between(..))).find_map(bare),
             _ => None,
         };
-        Some(Ask { act, gap: None, pin })
+        Some(Ask { act, gap: None, pin, value: None })
     }
 
     /// Which tasks are done.
@@ -431,6 +472,7 @@ fn goal(text: &str) -> Result<Goal, String> {
     Ok(match kind {
         "part" => Goal::Part(next()?),
         "valued" => Goal::Valued(next()?),
+        "sized" => Goal::Sized(next()?, next()?, next()?, next()?),
         "net" => Goal::Net(next()?),
         "joined" => Goal::Joined(next()?, next()?),
         "between" => Goal::Between(next()?, next()?, next()?),

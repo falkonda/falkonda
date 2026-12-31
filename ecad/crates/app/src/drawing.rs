@@ -162,6 +162,11 @@ struct NewWire {
 
 impl Attempt for NewWire {
     fn apply(&self, e: &mut Edit) -> Result<Vec<NodeId>, EditError> {
+        // What a wire goes to is used from now on.
+        let ends = [self.points.first(), self.points.last()];
+        let marks = e.page().no_connects.iter().filter(|m| !self.is_bus && ends.contains(&Some(&m.at)));
+        let marks: Vec<NodeId> = marks.map(|m| m.node).collect();
+        e.delete(&marks)?;
         let mut new = e.add_wire(&self.points, self.is_bus)?;
         for [from, to] in &self.entries {
             let xy = |p: Pt| format!("{} {}", format_mm(p.x), format_mm(p.y));
@@ -185,7 +190,9 @@ impl Attempt for NewWire {
 /// Joining is what wires and labels are for. Only two nets with names of their own are worth a
 /// word.
 pub(crate) fn only_named(mut r: Rewired) -> Rewired {
-    let named = |n: &&String| !n.starts_with("Net-(") && !n.starts_with("unconnected-(");
+    // The pin of a box gives its net a path as a name, which nobody chose for this wire.
+    let is_of_box = |n: &str| n.rfind('/').is_some_and(|i| i > 0);
+    let named = |n: &&String| !n.starts_with("Net-(") && !n.starts_with("unconnected-(") && !is_of_box(n);
     r.joined.retain(|names| names.iter().filter(named).count() > 1);
     r
 }

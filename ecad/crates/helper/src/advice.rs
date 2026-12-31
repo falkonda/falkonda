@@ -101,6 +101,10 @@ impl Helper {
             if s.proof.of < 2 && s.why.is_none() && !on_supply {
                 continue;
             }
+            // Without a resistor there it goes to ground at once, as `ground_pins` draws it.
+            if pin.returns && pin.net.is_none_or(|n| n >= nets.all.len()) {
+                continue;
+            }
             if pin.crossed || pin.kind == PinKind::NoConnect || !there.is_missing(&view, &s) {
                 continue;
             }

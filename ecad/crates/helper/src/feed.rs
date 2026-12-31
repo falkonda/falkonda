@@ -1,7 +1,7 @@
 //! Draws the connector that power comes in through, for supplies that nothing feeds.
 
 use crate::place::{At, DOWN, Drawer, LEFT, Plan, Thing, RIGHT, Tip, UP, carry_out, steps, width_of};
-use crate::room::{Room, STEP};
+use crate::room::{Room, STEP, Shape};
 use ecad_edit::EditError;
 use ecad_geom::{Nm, Pt, Rect, pt};
 use crate::ports::{Port, join_supplies, port_of};
@@ -172,61 +172,83 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
     tips.sort_by_key(|t| matches!(t, Tip::Label(..)));
     let ground = ground.map_or(Tip::Power(drawer.ground.clone()), |g| drawer.tip(g));
 
-    // How far to the left the wire of each symbol goes, by its place.
-    let mut outs: Vec<i32> = Vec::new();
-    let mut wide = 2 * STEP;
-    for (i, t) in tips.iter().enumerate() {
-        if let Tip::Power(_) = t {
-            let half = width_of(t) / 2;
-            let before = i.checked_sub(1).map_or(0, |b| outs[b] * STEP + width_of(&tips[b]) / 2);
-            let free = if i == 0 { 2 * STEP } else { before + half + STEP };
-            let out = even(free);
-            outs.push(out);
-            wide = wide.max(out * STEP + half);
-        } else {
-            wide = wide.max(width_of(t));
-        }
-    }
-    let wide = even(wide.max(2 * STEP + width_of(&ground) / 2)) * STEP;
-    let count = tips.len() as i32 + 1;
-    let size = pt(wide + BODY * STEP, (6 + 2 * count + 6) * STEP);
     // To the left of the part, as power comes from the left on most pages.
-    let near = pt(body.min.x - size.x / 2 - 6 * STEP, body.min.y / 2 + body.max.y / 2);
-    let Some(corner) = drawer.rooms[&sheet].place(size, near, grid) else {
+    let near = |size: Pt| pt(body.min.x - size.x / 2 - 6 * STEP, body.min.y / 2 + body.max.y / 2);
+    if !drawer.draw_plug(sheet, "Power", tips, Some(ground), near, grid) {
         return Ok(Fed { left: Some("there is no room on the page"), ..Fed::default() });
-    };
-    let pin = |i: i32| corner + pt(wide, (6 + 2 * i) * STEP);
-
-    // The symbol of the library has its pins around its middle.
-    let middle = pin((count - 1) / 2) + steps(RIGHT, 4);
-    drawer.things.push(Thing::Part {
-        lib: format!("Connector_Generic:Conn_01x{count:02}"),
-        at: middle,
-        quarters: 0,
-        value: "Power".to_owned(),
-        footprint: String::new(),
-    });
-    for (i, tip) in tips.into_iter().enumerate() {
-        let from = pin(i as i32);
-        if let Tip::Label(..) = tip {
-            drawer.things.push(Thing::Tip { tip, at: from, out: LEFT, ground: false });
-            continue;
-        }
-        let side = from + steps(LEFT, outs[i]);
-        let end = pt(side.x, pin(0).y) + steps(UP, 2);
-        drawer.things.push(Thing::Wire(vec![from, side, end]));
-        drawer.things.push(Thing::Tip { tip, at: end, out: UP, ground: false });
-    }
-    let from = pin(count - 1);
-    if let Tip::Label(..) = ground {
-        drawer.things.push(Thing::Tip { tip: ground, at: from, out: LEFT, ground: false });
-    } else {
-        let side = from + steps(LEFT, 2);
-        let end = side + steps(DOWN, 2);
-        drawer.things.push(Thing::Wire(vec![from, side, end]));
-        drawer.things.push(Thing::Tip { tip: ground, at: end, out: DOWN, ground: true });
     }
     let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
     let parts = carry_out(design, "Add a connector for the power", &nets, &[plan])?;
     Ok(Fed { part: parts.into_iter().next(), is_grounded, left: None, runs, notes, sheet })
+}
+
+impl Drawer<'_> {
+    /// Draws a connector with one pin for each of these, from the top, and ground at the last one. `near` says
+    /// where its middle should be for a size. Gives `false` if there is no room.
+    pub(crate) fn draw_plug(
+        &mut self,
+        sheet: usize,
+        value: &str,
+        tips: Vec<Tip>,
+        ground: Option<Tip>,
+        near: impl Fn(Pt) -> Pt,
+        grid: Pt,
+    ) -> bool {
+        // How far to the left the wire of each symbol goes, by its place.
+        let mut outs: Vec<i32> = Vec::new();
+        let mut wide = 2 * STEP;
+        for (i, t) in tips.iter().enumerate() {
+            if let Tip::Power(_) = t {
+                let half = width_of(t) / 2;
+                let before = i.checked_sub(1).map_or(0, |b| outs[b] * STEP + width_of(&tips[b]) / 2);
+                let free = if i == 0 { 2 * STEP } else { before + half + STEP };
+                let out = even(free);
+                outs.push(out);
+                wide = wide.max(out * STEP + half);
+            } else {
+                wide = wide.max(width_of(t));
+            }
+        }
+        let beside = ground.as_ref().map_or(0, |g| 2 * STEP + width_of(g) / 2);
+        let wide = even(wide.max(beside)) * STEP;
+        let count = tips.len() as i32 + i32::from(ground.is_some());
+        let size = pt(wide + BODY * STEP, (6 + 2 * count + 6) * STEP);
+        let Some(room) = self.rooms.get_mut(&sheet) else { return false };
+        let Some(corner) = room.place(size, near(size), grid) else { return false };
+        room.take(&Shape { boxes: vec![Rect { min: corner, max: corner + size }], ..Shape::default() });
+        let pin = |i: i32| corner + pt(wide, (6 + 2 * i) * STEP);
+
+        // The symbol of the library has its pins around its middle.
+        let middle = pin((count - 1) / 2) + steps(RIGHT, 4);
+        self.things.push(Thing::Part {
+            lib: format!("Connector_Generic:Conn_01x{count:02}"),
+            at: middle,
+            quarters: 0,
+            value: value.to_owned(),
+            footprint: String::new(),
+        });
+        for (i, tip) in tips.into_iter().enumerate() {
+            let from = pin(i as i32);
+            if let Tip::Label(..) = tip {
+                self.things.push(Thing::Tip { tip, at: from, out: LEFT, ground: false });
+                continue;
+            }
+            let side = from + steps(LEFT, outs[i]);
+            let end = pt(side.x, pin(0).y) + steps(UP, 2);
+            self.things.push(Thing::Wire(vec![from, side, end]));
+            self.things.push(Thing::Tip { tip, at: end, out: UP, ground: false });
+        }
+        let from = pin(count - 1);
+        match ground {
+            Some(tip @ Tip::Label(..)) => self.things.push(Thing::Tip { tip, at: from, out: LEFT, ground: false }),
+            Some(tip) => {
+                let side = from + steps(LEFT, 2);
+                let end = side + steps(DOWN, 2);
+                self.things.push(Thing::Wire(vec![from, side, end]));
+                self.things.push(Thing::Tip { tip, at: end, out: DOWN, ground: true });
+            }
+            None => {}
+        }
+        true
+    }
 }

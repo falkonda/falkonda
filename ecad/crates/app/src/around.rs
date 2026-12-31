@@ -227,6 +227,10 @@ impl App {
         if self.guide.run.as_ref().is_some_and(|r| r.task().is_some()) {
             return;
         }
+        // The card says it, with a button.
+        if self.panels && self.guide.is_open() {
+            return;
+        }
         if self.has_selection() || std::mem::replace(&mut self.around.is_said, true) {
             return;
         }
@@ -257,6 +261,34 @@ impl App {
         self.tell(text.to_owned(), false);
     }
 
+    /// The one chip of the page that is shown, and its sheet.
+    fn only_chip(&self) -> Option<(usize, NodeId)> {
+        let pages = self.doc.as_ref()?.pages.as_ref()?;
+        let page = pages.page();
+        let is_chip = |s: &&ecad_schematic::Symbol| page.lib(s).is_some_and(|l| l.pins.len() > 2 && l.power == ecad_schematic::Power::No);
+        let mut all = page.symbols.iter().filter(is_chip);
+        let only = all.next().filter(|_| all.next().is_none())?;
+        Some((pages.sheet, only.node))
+    }
+
+    /// The chip that was just put down, and how many parts it usually has around it that are not there.
+    pub(crate) fn lacks_around(&self) -> Option<(String, usize)> {
+        let in_course = self.guide.run().is_some_and(|r| r.task().is_some());
+        if in_course || self.has_selection() || self.looks_only() || self.around.drawn.is_some() {
+            return None;
+        }
+        let pages = self.doc.as_ref()?.pages.as_ref()?;
+        let chips = self.chips()?;
+        let Found::Parts(all) = &self.around.known_for(pages, &chips)?.found else { return None };
+        let count: usize = all.iter().filter(|a| a.1).map(|a| a.0.count).sum();
+        (count > 0).then(|| (pages.design.parts[chips[0]].reference.clone(), count))
+    }
+
+    /// Nobody wants to hear about the parts around this chip again.
+    pub(crate) fn leave_around(&mut self) {
+        self.around.fresh = None;
+    }
+
     /// Draws what most engineers would put around the selected chip, or joins the two that are
     /// selected.
     pub(crate) fn draw_around(&mut self) {
@@ -276,6 +308,9 @@ impl App {
                 parts.dedup();
                 self.select(parts);
             }
+        }
+        if !self.has_selection() && self.chips().is_none() {
+            self.around.fresh = self.only_chip();
         }
         if self.chips().is_none() {
             let text = "Select a chip to draw the parts it needs, or two chips to join them";
@@ -392,6 +427,43 @@ impl App {
                     words: format!("There is no room for it on this page, or pins of {chip} are in use already"),
                     parts: Vec::new(),
                 },
+            })
+        });
+    }
+
+    /// Draws the plugs that a tip offers.
+    pub(crate) fn draw_plugs(&mut self, tip: usize) {
+        self.show_tip(tip);
+        let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
+        let Some((plug, sheet, nodes)) = self.tip_at(tip).and_then(|t| Some((t.plug?, t.sheet?, t.nodes.clone()))) else { return };
+        let is_it = |p: &ecad_schematic::Part| p.sheet == sheet && nodes.contains(&pages.design.symbol(p).node);
+        let Some(part) = pages.design.parts.iter().position(is_it) else { return };
+        self.draw_with(move |design| {
+            use ecad_helper::plugs::{bring_out, program_plug};
+            let chip = design.parts[part].reference.clone();
+            let plugs = match plug {
+                ecad_guide::Plug::Program => program_plug(design, part)?,
+                _ => bring_out(design, part)?,
+            };
+            let list = match &plugs.parts[..] {
+                [] => return Ok(Outcome {
+                    pages: Vec::new(),
+                    words: format!("There is no room for it on this page. Move something away from {chip}"),
+                    parts: Vec::new(),
+                }),
+                [one] => one.clone(),
+                [first @ .., last] => format!("{} and {last}", first.join(", ")),
+            };
+            let what = match plug {
+                ecad_guide::Plug::Program => format!("Drew {list}, where the program goes into {chip}"),
+                ecad_guide::Plug::Motors => format!("Drew {list} for the motors and for what steers them"),
+                ecad_guide::Plug::Pins(_) => format!("Drew {list} with all open pins of {chip}"),
+            };
+            let short = if plugs.is_short { ". There was no room for the rest" } else { "" };
+            Ok(Outcome {
+                pages: vec![design.sheets[plugs.sheet].page],
+                words: format!("{what}{short}. Ctrl Z takes it back"),
+                parts: plugs.parts,
             })
         });
     }

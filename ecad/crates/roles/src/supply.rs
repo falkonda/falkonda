@@ -302,6 +302,13 @@ fn is_main(pin: &str) -> bool {
     MAIN.contains(&&*level(pin).to_uppercase())
 }
 
+/// Whether a chip makes the voltage at this pin itself, so that it wants a capacitor there and nobody may feed it,
+/// though its symbol says that it takes power.
+pub fn makes_itself(pin: &str) -> bool {
+    const OWN: [&str; 10] = ["VINT", "VCP", "CP1", "CP2", "INTVCC", "VCAP", "VCAP1", "VCAP2", "VCAP_1", "VCAP_2"];
+    OWN.contains(&&*level(pin).to_uppercase())
+}
+
 /// Regulators that make a voltage below ground, though their names don't say so.
 const BELOW: [&str; 8] = ["ADP718", "LT1964", "LT3015", "LT3090", "LT3091", "TPS723", "TPS7A30", "TPS7A33"];
 

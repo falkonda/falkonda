@@ -229,7 +229,10 @@ fn follows(p: &mut Person, places: &[(f64, f64)]) {
             }
             Do::Value => {
                 p.app.do_task();
-                p.types("10k");
+                // The course knows what fits here, and has typed it already.
+                if ask.value.is_none() {
+                    p.types("10k");
+                }
                 p.presses(Key::Enter);
             }
             act => panic!("{act:?}"),

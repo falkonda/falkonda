@@ -87,7 +87,10 @@ impl Blocks {
 /// The blocks that can be put on the page and go with what is typed.
 pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
     let typed = typed.trim().to_lowercase();
-    let fits = |name: &str| name.to_lowercase().contains(&typed);
+    // "usb c" means "USB-C input".
+    let plain = |t: &str| t.to_lowercase().replace(['-', '_', ' '], "");
+    let wanted = plain(&typed);
+    let fits = |name: &str| plain(name).contains(&wanted);
     let mut out = Vec::new();
     let mut again: Vec<(usize, String, usize)> = Vec::new();
     for (i, s) in pages.design.sheets.iter().enumerate().skip(1) {
@@ -353,7 +356,7 @@ impl App {
         let new = doc.nodes_on_page(symbol.as_slice());
         let bounds = doc.bounds_of(&new);
         self.select(new);
-        if !bounds.is_empty() && !self.sees(bounds) {
+        if !bounds.is_empty() && !self.sees_whole(bounds) {
             self.zoom_to_selection();
         }
     }

@@ -221,6 +221,13 @@ impl App {
         }
     }
 
+    /// Fills in what is likely, all of it picked, so that typing replaces it. Enter takes it.
+    pub(crate) fn offer_value(&mut self, value: String) {
+        if let Some(t) = self.typing.as_mut().filter(|t| t.what == Some(Setting::Value)) {
+            t.line = Line::new(value);
+        }
+    }
+
     /// Changes a setting of the selection. Gives `false` if that cannot be done.
     pub(crate) fn set(&mut self, what: &Setting, new: &str) -> bool {
         match what {

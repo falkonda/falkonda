@@ -104,11 +104,15 @@ lesson: ground
 Pin 5, CONT, holds the level that the timer compares with. A small capacitor from there to GND keeps it steady.
 
 ## Set the values
-goal: valued Device:R*
-goal: valued Device:C*
+goal: sized Device:R* Timer:*555*.7 net:+*|VCC|VDD 10k
+goal: sized Device:R* Timer:*555*.7 Timer:*555*.6 68k
+goal: sized Device:C* Timer:*555*.6 net:GND* 10u
+goal: sized Device:R* Timer:*555*.3 Device:LED*.A 330 or sized Device:R* Device:LED*.K net:GND* 330
+goal: sized Device:C* net:+*|VCC|VDD net:GND* 100n
+goal: sized Device:C* Timer:*555*.5 net:GND* 10n
 do: value
 lesson: value
-R1 gets 10k and R2 68k. With 10u at C1 that blinks about once a second. R3 gets 330 for the LED, C2 at the supply 100n, and C3 at CONT 10n.
+Each part gets its own value, one after the other. With 10k, 68k and 10u the lamp blinks about once a second. Larger ones make it slower.
 
 ## Leave no pin open
 goal: stage Schematic

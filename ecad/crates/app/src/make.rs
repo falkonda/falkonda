@@ -57,6 +57,8 @@ pub struct Making {
     writing: Option<Receiver<Result<(), String>>>,
     /// They are on the disk.
     written: bool,
+    /// The design had changes, and is saved with them.
+    saved: bool,
     /// The factory that a person opened, or none if all were closed.
     opened: Option<Option<&'static str>>,
 }
@@ -164,7 +166,7 @@ impl App {
         let folder = doc.path.parent().map_or(PathBuf::new(), |p| p.join(FOLDER));
         self.palette = None;
         let (order, looking, writing) = (None, None, None);
-        self.making = Some(Making { folder, order, looking, writing, written: false, opened: None });
+        self.making = Some(Making { folder, order, looking, writing, written: false, saved: false, opened: None });
     }
 
     /// Works out in the background what belongs on the page, once the copper is as it will be.
@@ -279,6 +281,11 @@ impl App {
                 return self.tell(format!("The files could not be written: {e}"), true);
             }
             making.written = true;
+            // A design that is lost while its files are ordered can't be mended any more.
+            if self.is_unsaved() {
+                self.save(None);
+                making.saved = !self.is_unsaved();
+            }
             self.made = self.doc.as_ref().map(|d| Arc::downgrade(&d.board));
             self.unsettle();
         }
@@ -430,7 +437,8 @@ impl App {
         rest.cut_top(10.0);
         let place = rest.cut_top(20.0);
         let words = if making.written { "They are in" } else { "They go to" };
-        let words = format!("{words} the folder “{FOLDER}” next to the board");
+        let saved = if making.saved { ". Your design is saved too" } else { "" };
+        let words = format!("{words} the folder “{FOLDER}” next to the board{saved}");
         self.ui.text(place, Side::Left, &words, small);
         let words = "Some kinds of mistakes are not checked yet";
         let faint = text(theme::SMALL, theme::FAINT);

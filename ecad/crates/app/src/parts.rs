@@ -33,6 +33,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 const ROW: f32 = 42.0;
+/// How far beside the pin that a course shows a part goes, in nanometres.
+const BESIDE: i32 = 10_160_000;
 
 /// What the window lets one choose.
 enum Kind {
@@ -226,6 +228,20 @@ impl Held {
 
     pub fn is_power(&self) -> bool {
         self.sample.info.is_power
+    }
+
+    /// A part with many pins, of which one wants one and not a second one right after it.
+    fn is_single(&self) -> bool {
+        let info = &self.sample.info;
+        info.pins > 2 && info.units == 1 && !info.is_power
+    }
+
+    /// Where a power symbol is, as seen from its end.
+    fn way_in(&self) -> Pt {
+        let name = self.value.as_ref().unwrap_or(&self.sample.info.name);
+        // A pin that leads this way has its part on the other side.
+        let is_ground = ecad_roles::NetKind::of_name(name) == Some(ecad_roles::NetKind::Ground);
+        pt(0, if is_ground { -1 } else { 1 })
     }
 
     pub fn turn(&mut self, step: Step) {
@@ -822,20 +838,43 @@ impl App {
         }
     }
 
+    /// Away from the part whose pin ends there.
+    fn way_out(&self, at: Pt) -> Option<Pt> {
+        let pages = self.doc.as_ref()?.pages.as_ref()?;
+        let parts = pages.design.parts.iter().filter(|p| p.sheet == pages.sheet);
+        let mut pins = parts.flat_map(|p| pages.design.pins(p).map(move |q| (p, q)));
+        let (part, pin) = pins.find(|(p, q)| q.at == at && !p.reference.starts_with('#'))?;
+        // The angle leads from the end of the pin to the body.
+        let (x, y) = [(-1, 0), (0, 1), (1, 0), (0, -1)][usize::from(pin.pin.angle / 90 % 4)];
+        Some(pages.design.symbol(part).turn.apply(pt(x, y)))
+    }
+
     /// Puts down the part that hangs on the pointer, and holds the next one.
     pub(crate) fn put_part(&mut self, at: Spot) {
-        if self.guide.marks_place_beside(at.at) {
-            return self.tell("Put it beside the pin, then a wire joins them".to_owned(), false);
+        let out = self.way_out(at.at);
+        // On the ring of a course lies a pin, and a wire joins the two later.
+        let place = match out {
+            Some(out) if self.guide.marks_place_beside(at.at) => at.at + pt(out.x * BESIDE, out.y * BESIDE),
+            _ => at.at,
+        };
+        let Some(held) = self.drawing.as_mut().and_then(|d| d.part.as_mut()) else { return };
+        // Upside down it stands beside the part, and else on top of it.
+        let is_over = held.is_power() && held.steps.is_empty() && out == Some(held.way_in());
+        if is_over {
+            held.steps = vec![Step::Turn(2)];
         }
-        let Some(held) = self.drawing.as_ref().and_then(|d| d.part.as_ref()) else { return };
-        let (what, label) = (held.at(at.at), format!("Place {}", held.sample.info.name));
+        let (what, label) = (held.at(place), format!("Place {}", held.sample.info.name));
         let mut new = None;
         self.commit(&label, &*what, |nodes| {
             new = nodes.first().copied();
             Some(Vec::new())
         });
         self.has_put(new);
-        if self.drawing.as_ref().is_some_and(|d| d.once) {
+        if is_over && let Some(held) = self.drawing.as_mut().and_then(|d| d.part.as_mut()) {
+            held.steps.clear();
+        }
+        // Of chips one wants one, of resistors many.
+        if self.drawing.as_ref().is_some_and(|d| d.once || d.part.as_ref().is_some_and(Held::is_single)) {
             self.drop_tool();
         }
         let pages = self.doc.as_ref().and_then(|d| d.pages.as_ref());
@@ -982,7 +1021,17 @@ impl App {
         self.ui.fill(Area::new(area.x + 1.0, rest.y, area.w - 2.0, 1.0), 0.0, theme::PANEL_EDGE);
         rest = rest.inset(0.0, 6.0);
 
-        let side = rest.cut_right(if w > 620.0 { 340.0 } else { 0.0 });
+        let mut side = rest.cut_right(if w > 620.0 { 340.0 } else { 0.0 });
+        if side.w > 0.0 && (c.hit().is_some() || c.blocks.get(c.chosen).is_some()) {
+            let label = match c.kind {
+                Kind::Footprint(_) => "Take this one",
+                _ => "Place it",
+            };
+            let place = side.cut_bottom(44.0).inset(12.0, 8.0);
+            if self.ui.main_button(label, place) {
+                (go, block) = (c.hit().cloned(), c.blocks.get(c.chosen).cloned());
+            }
+        }
         if matches!(c.kind, Kind::Part) {
             let mut foot = rest.cut_bottom(34.0);
             self.ui.fill(Area { h: 1.0, ..foot }, 0.0, theme::PANEL_EDGE);

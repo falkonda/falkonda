@@ -1,9 +1,10 @@
 //! What a schematic still needs before a board can be made from it.
 
-use crate::tip::{Basis, Fix, Level, Mark, Tip};
+use crate::tip::{Basis, Fix, Level, Mark, Plug, Tip};
 use ecad_geom::{Pt, Rect, format_mm, pt};
 use ecad_roles::NetKind;
-use ecad_roles::supply::{Source, rails, source};
+use ecad_roles::supply::{Source, makes_itself, rails, source};
+use ecad_roles::{driver, program};
 use ecad_schematic::{Component, Design, Item, Net, Nets, Node, Part, PinKind, Power, stacked_numbers, unescape};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -102,12 +103,42 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
     let open = nets.all.iter().filter_map(is_open_pin);
     let open: Vec<&Node> = open.take(MOST).collect();
     let mut pins: Vec<Tip> = open.iter().map(|n| open_pin(n, &places)).collect();
-    mark_all(&open, &mut pins, design);
+    let unprogrammed = without_program(design, nets);
+    // Whoever marks many pins at once would mark those, too, and then nothing ever works.
+    let is_kept = |n: &Node| {
+        let Some((part, _)) = places.of(n) else { return false };
+        unprogrammed.iter().any(|(p, names)| *p == part && names.contains(&n.name)) || driver::sleeps(chip_name(design, part), &n.name)
+    };
+    mark_all(&open, &mut pins, design, is_kept);
     for (n, tip) in open.iter().zip(&mut pins) {
+        let Some((part, _)) = places.of(n) else { continue };
+        let is_driver = driver::is_driver(library(design, part));
+        if is_driver && !steers(design, nets, part) {
+            // No motor yet, so none of this is unused.
+            (tip.plug, tip.fix_all) = (Some(Plug::Motors), None);
+            tip.says = match driver::is_output(&n.name, n.kind) {
+                true => "The motor goes here, and nothing is connected yet. One click draws a plug for each motor, and one for the wires that steer them.".to_owned(),
+                false => "One click draws a plug for each motor, and one for the wires that steer them.".to_owned(),
+            };
+        } else if let Some(fix) = &tip.fix_all {
+            tip.plug = Some(Plug::Pins(fix.ghost.len()));
+        }
+    }
+    for (n, tip) in open.iter().zip(&mut pins) {
+        if makes_itself(&n.name) {
+            tip.key = "own-voltage";
+            tip.says = "The chip makes the voltage at this pin itself. It wants a capacitor here and nothing else.".to_owned();
+            (tip.fix, tip.fix_all, tip.plug, tip.lesson) = (None, None, None, Some("power"));
+            continue;
+        }
         if to_feed(n, nets, &places) {
             tip.key = "open-power";
-            tip.says = "The chip takes its power there, and nothing is connected to it.".to_owned();
-            tip.fix = None;
+            let is_return = places.of(n).is_some_and(|(p, _)| driver::returns(chip_name(design, p), &n.name));
+            tip.says = match is_return {
+                true => "The current of the motor goes on to ground here, and nothing is connected to it.".to_owned(),
+                false => "The chip takes its power there, and nothing is connected to it.".to_owned(),
+            };
+            (tip.fix, tip.fix_all, tip.plug) = (None, None, None);
             tip.lesson = Some(if is_ground(n, nets) { "ground" } else { "power" });
         } else if let Some(why) = places.source(n, nets).why_not(&n.reference).filter(|_| n.kind == PinKind::PowerIn) {
             tip.says = format!("The chip takes its power there. {why}.");
@@ -125,22 +156,107 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
         let tip = Tip::new("no-memory", Level::Problem, title).says(says);
         tip.about([design.symbol(p).node]).on_sheet(p.sheet).at(design.symbol(p).at)
     }));
+    tips.extend(unprogrammed.iter().map(|(part, names)| {
+        let p = &design.parts[*part];
+        let tool = program::family(chip_name(design, *part)).map_or("", |f| f.tool);
+        let title = format!("No program can get into {}", p.reference);
+        let says = format!("It comes in through {}, and nothing is connected there. A small plug is enough, for {tool}.", names.join(" and "));
+        let mut tip = Tip::new("no-program-way", Level::Problem, title).says(says);
+        tip.plug = Some(Plug::Program);
+        tip.fix = leave_out(design, *part, names);
+        tip.about([design.symbol(p).node]).on_sheet(p.sheet).at(design.symbol(p).at)
+    }));
+    tips.extend(asleep(nets, &places));
     tips.extend(without_power_unit(design));
     tips.extend(pins);
     tips.extend(bridged(design, nets));
+    tips.extend(unfit_value(design));
     tips.extend(without_value(design));
     tips
+}
+
+/// The library of a part.
+fn library(design: &Design, part: usize) -> &str {
+    design.symbol(&design.parts[part]).lib_id.split(':').next().unwrap_or("")
+}
+
+/// The name of the symbol of a part, without its library.
+fn chip_name(design: &Design, part: usize) -> &str {
+    let id = &design.symbol(&design.parts[part]).lib_id;
+    id.rsplit(':').next().unwrap_or(id)
+}
+
+/// Whether a motor is connected to a driver.
+fn steers(design: &Design, nets: &Nets, part: usize) -> bool {
+    let reference = &design.parts[part].reference;
+    let is_it = |n: &Node| n.reference == *reference && driver::is_output(&n.name, n.kind);
+    nets.all.iter().any(|net| net.nodes.iter().any(|n| is_it(n)) && net.nodes.iter().any(|n| n.reference != *reference))
+}
+
+/// Processors that no program can get into, as nothing is on the pins that it comes in through, with the names of
+/// these. Where somebody marked them as unused, that is meant. Places in `Design::parts`.
+pub fn without_program(design: &Design, nets: &Nets) -> Vec<(usize, Vec<String>)> {
+    let mut out: Vec<(usize, Vec<String>)> = Vec::new();
+    for (i, part) in design.parts.iter().enumerate() {
+        let Some(family) = program::family(chip_name(design, i)).filter(|_| !part.reference.ends_with('?')) else { continue };
+        if out.iter().any(|(o, _)| design.parts[*o].reference == part.reference) {
+            continue;
+        }
+        let mut names: Vec<&str> = Vec::new();
+        let mut used: HashSet<&str> = HashSet::new();
+        for net in &nets.all {
+            let is_open = is_open_pin(net).is_some();
+            for n in net.nodes.iter().filter(|n| n.reference == part.reference) {
+                names.push(&n.name);
+                used.extend((!is_open).then_some(n.name.as_str()));
+            }
+        }
+        let is_marked = |p: &str| {
+            let is_it = |n: &Node| n.reference == part.reference && n.name == p;
+            nets.all.iter().any(|net| net.nodes.iter().any(is_it) && net.nodes.iter().any(|n| n.no_connect))
+        };
+        let lacks = family.lacks(&names, |p| used.contains(p));
+        out.extend(lacks.filter(|l| !l.iter().any(|p| is_marked(p))).map(|l| (i, l)));
+    }
+    out
+}
+
+/// Marks the pins that a program would come in through.
+fn leave_out(design: &Design, part: usize, names: &[String]) -> Option<Fix> {
+    let own = &design.parts[part];
+    let places: Vec<Pt> = design.pins(own).filter(|p| names.iter().any(|n| n == p.name)).map(|p| p.at).collect();
+    let marks: Vec<String> = places.iter().map(|at| cross(*at)).collect();
+    let change = move |e: &mut ecad_schematic::Edit| marks.iter().try_for_each(|m| e.add(m).map(drop));
+    (!places.is_empty()).then(|| Fix::page("It needs none", design.sheets[own.sheet].page, change))
+}
+
+/// Drivers that nobody can wake up, as the pin for that is marked as unused.
+fn asleep(nets: &Nets, places: &Places) -> Vec<Tip> {
+    let of = |net: &Net| {
+        let n = net.nodes.iter().find(|n| n.no_connect)?;
+        let (part, _) = places.of(n)?;
+        if !driver::sleeps(chip_name(places.design, part), &n.name) || net.nodes.iter().any(|o| o.reference != n.reference) {
+            return None;
+        }
+        let title = format!("{} never wakes up", n.reference);
+        let says = format!("Its pin {} has to be high, or no motor ever turns. Join it to the supply of the logic, or to a pin that steers it.", ecad_sexpr::markup::level(&unescape(&n.name)).replace(['~', '{', '}'], ""));
+        let tip = Tip::new("asleep", Level::Problem, title).says(says);
+        Some(places.point(tip, n))
+    };
+    nets.all.iter().filter_map(of).collect()
 }
 
 /// More open pins of one part than this can be marked in one go.
 const FEW: usize = 2;
 
 /// Chips have many pins that nobody needs. Those that take power are not among them.
-fn mark_all(open: &[&Node], tips: &mut [Tip], design: &Design) {
+fn mark_all(open: &[&Node], tips: &mut [Tip], design: &Design, is_kept: impl Fn(&Node) -> bool) {
     let mut parts: HashMap<(usize, ecad_sexpr::NodeId), Vec<usize>> = HashMap::new();
     for (i, (n, tip)) in open.iter().zip(&*tips).enumerate() {
         if let (Some(sheet), [node], Some(_)) = (tip.sheet, &tip.nodes[..], tip.at)
             && n.kind != PinKind::PowerIn
+            && !makes_itself(&n.name)
+            && !is_kept(n)
         {
             parts.entry((sheet, *node)).or_default().push(i);
         }
@@ -197,7 +313,7 @@ fn fight(net: &Net, places: &Places) -> Option<Tip> {
 
 /// A supply that parts take from, but nothing gives to.
 fn unfed(net: &Net, nets: &Nets, places: &Places) -> Option<Tip> {
-    let taker = net.nodes.iter().find(|n| n.kind == PinKind::PowerIn)?;
+    let taker = net.nodes.iter().find(|n| n.kind == PinKind::PowerIn && !makes_itself(&n.name))?;
     if net.nodes.iter().any(|n| n.no_connect) || is_open_pin(net).is_some() {
         // It is not used, or an open pin, which says more.
         return None;
@@ -327,7 +443,11 @@ fn is_ground(n: &Node, nets: &Nets) -> bool {
 /// outside goes to the only one that takes it. Behind a regulator it is clear if its voltage fits the chip;
 /// otherwise only a person knows which supply is meant.
 fn to_feed(open: &Node, nets: &Nets, places: &Places) -> bool {
-    if open.kind != PinKind::PowerIn {
+    let is_return = places.of(open).is_some_and(|(p, _)| driver::returns(chip_name(places.design, p), &open.name));
+    if is_return {
+        return true;
+    }
+    if open.kind != PinKind::PowerIn || makes_itself(&open.name) {
         return false;
     }
     if is_ground(open, nets) || matches!(places.source(open, nets), Source::From(..)) {
@@ -530,6 +650,34 @@ fn without_value(design: &Design) -> Vec<Tip> {
             .on_sheet(part.sheet)
     };
     design.parts.iter().filter(lacks).take(MOST).map(tip).collect()
+}
+
+/// Values that can't belong to the part they stand at, such as 10u at a resistor. The board could be ordered with
+/// them and would never work.
+fn unfit_value(design: &Design) -> Vec<Tip> {
+    let tip = |part: &Part| {
+        let symbol = design.symbol(part);
+        let of = |stem| is_stem(&part.reference, stem) && symbol.lib_id.starts_with(&format!("Device:{stem}"));
+        let value = part.value.trim();
+        let v = ecad_roles::value::number(value).filter(|v| *v > 0.0 && !symbol.dnp)?;
+        let is_bare = value.chars().all(|c| c.is_ascii_digit());
+        let name = &part.reference;
+        let (level, title, says) = if of("R") && v < 1e-4 {
+            let says = "A resistor is counted in ohms, such as 330 or 10k. Values with u, n or p belong to a capacitor or a coil.";
+            (Level::Problem, format!("{name} is a resistor, and {value} is no value for one"), says.to_owned())
+        } else if of("C") && !is_bare && v >= 1e3 {
+            let says = "A capacitor is counted in farads, such as 100n or 10u. Values with k or M belong to a resistor.";
+            (Level::Problem, format!("{name} is a capacitor, and {value} is no value for one"), says.to_owned())
+        } else if of("C") && is_bare {
+            let says = format!("Capacitors are tiny, so a letter says how small: {value}p, {value}n or {value}u. Without one it is read as {value}p.");
+            (Level::Advice, format!("{name} has {value} without a letter behind it"), says)
+        } else {
+            return None;
+        };
+        let tip = Tip::new("unfit-value", level, title).says(says).lesson("value");
+        Some(tip.about([symbol.node]).on_sheet(part.sheet))
+    };
+    design.parts.iter().filter_map(tip).take(MOST).collect()
 }
 
 /// Parts without a footprint cannot be on the board.
