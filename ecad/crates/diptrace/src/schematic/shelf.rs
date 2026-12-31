@@ -184,7 +184,7 @@ impl Kind {
         let name = symbol_name(p);
         Kind {
             units: Vec::new(),
-            prefix: if is_sign(p) { "#PWR" } else { prefix }.to_owned(),
+            prefix: prefix.to_owned(),
             value: Some(p.row.text(13).trim()).filter(|n| !n.is_empty()).unwrap_or(&name).to_owned(),
             numbers_hidden: p.row.int(28) == HIDE,
             is_sign: is_sign(p),
@@ -211,41 +211,60 @@ impl Kind {
     }
 
     fn symbol(&self, numbers: &[u32]) -> Symbol {
-        let count = numbers.iter().copied().max().unwrap_or(1).max(1);
-        let mut out = Symbol {
-            name: self.name.clone(),
-            description: String::new(),
-            units: count,
-            names_hidden: self.is_sign,
+        symbol(Look {
+            name: &self.name,
+            prefix: &self.prefix,
+            value: &self.value,
             numbers_hidden: self.numbers_hidden,
-            power: if self.is_sign { Power::Global } else { Power::No },
-            name_offset: Some(NAME_OFFSET),
-            ..Symbol::default()
-        };
-        for (unit, number) in self.units.iter().zip(numbers) {
-            let own = if count > 1 { *number } else { 0 };
-            let things = unit.drawing.things().into_iter();
-            out.items.extend(things.map(|mut thing| {
-                if let (true, SymbolThing::Pin(p)) = (self.is_sign, &mut thing) {
-                    // Only these give their net the name.
-                    p.kind = PinKind::PowerIn;
-                }
-                SymbolItem { unit: own, style: 0, thing }
-            }));
-        }
-        let field = |name: &str, value: &str, hidden: bool| Field {
-            name: name.to_owned(),
-            value: value.to_owned(),
-            hidden,
-            ..Field::default()
-        };
-        out.fields = vec![
-            field("Reference", &self.prefix, self.is_sign),
-            field("Value", &plain(&self.value), false),
-        ];
-        out.hide_together();
-        out
+            is_sign: self.is_sign,
+            units: self.units.iter().map(|u| &u.drawing).zip(numbers.iter().copied()).collect(),
+        })
     }
+}
+
+/// What a symbol is made of.
+pub struct Look<'a> {
+    pub name: &'a str,
+    pub prefix: &'a str,
+    pub value: &'a str,
+    pub numbers_hidden: bool,
+    /// Whether it only names its net.
+    pub is_sign: bool,
+    /// Each with its number.
+    pub units: Vec<(&'a Drawing, u32)>,
+}
+
+pub fn symbol(look: Look) -> Symbol {
+    let count = look.units.iter().map(|u| u.1).max().unwrap_or(1).max(1);
+    let mut out = Symbol {
+        name: look.name.to_owned(),
+        units: count,
+        names_hidden: look.is_sign,
+        numbers_hidden: look.numbers_hidden,
+        power: if look.is_sign { Power::Global } else { Power::No },
+        name_offset: Some(NAME_OFFSET),
+        ..Symbol::default()
+    };
+    for (drawing, number) in look.units {
+        let own = if count > 1 { number } else { 0 };
+        out.items.extend(drawing.things().into_iter().map(|mut thing| {
+            if let (true, SymbolThing::Pin(p)) = (look.is_sign, &mut thing) {
+                // Only these give their net the name.
+                p.kind = PinKind::PowerIn;
+            }
+            SymbolItem { unit: own, style: 0, thing }
+        }));
+    }
+    let field = |name: &str, value: &str, hidden: bool| Field {
+        name: name.to_owned(),
+        value: value.to_owned(),
+        hidden,
+        ..Field::default()
+    };
+    let prefix = if look.is_sign { "#PWR" } else { look.prefix };
+    out.fields = vec![field("Reference", prefix, look.is_sign), field("Value", &plain(look.value), false)];
+    out.hide_together();
+    out
 }
 
 /// From the end of a pin to its name.

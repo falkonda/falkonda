@@ -1,9 +1,9 @@
 //! Turns a schematic of DipTrace into one of ours.
 
-mod drawing;
+pub mod drawing;
 mod marks;
 mod nets;
-mod shelf;
+pub mod shelf;
 mod sheet;
 
 pub use drawing::Drawing;
@@ -11,7 +11,7 @@ pub use drawing::Drawing;
 use crate::PROGRAM;
 use crate::binary::bytes::Row;
 use crate::binary::schematic::{Net, Part, Schematic as File};
-use crate::board::parts::field_name;
+use crate::rows::field_name;
 use crate::design::{barred, nm};
 use crate::pattern::Letters;
 use drawing::{figures, here, raws, step};

@@ -1,10 +1,11 @@
 //! Parts of a board as footprints.
 
-use super::{Converter, quarters};
+use super::Converter;
 use crate::binary::board::Part;
 use crate::binary::details::PadDetail;
-use crate::design::{Bore, Kind, Lettering, Model, Pad, PadForm, Pattern, Place, Shape, given, nm, point, real};
+use crate::design::{Pad, Pattern, given, nm, point, real};
 use crate::pattern;
+use crate::rows::{self, bores, field_name, form, model, quarters, radians};
 use ecad_geom::{Angle, pt};
 use ecad_import::board::*;
 use ecad_import::{Level, letters, map_chain, map_geometry};
@@ -14,14 +15,6 @@ const PAD: i64 = 14;
 const HOLE: i64 = 15;
 const VIA: i64 = 16;
 const FIDUCIAL: i64 = 20;
-
-/// Radians with four digits behind the point.
-pub fn radians(v: i64) -> Angle {
-    let degrees = real(v).to_degrees();
-    // The last digit is some thousandths of a degree.
-    let near = (degrees * 2.0).round() / 2.0;
-    Angle(if (degrees - near).abs() < 0.004 { near } else { (degrees * 1000.0).round() / 1000.0 }).normalized()
-}
 
 impl Converter<'_> {
     pub fn parts(&mut self) {
@@ -103,18 +96,8 @@ impl Converter<'_> {
     }
 }
 
-/// The name of a field. Those of the libraries of DipTrace can be without one.
-pub fn field_name(name: &str, i: usize) -> String {
-    match name.trim() {
-        "" => format!("Field {}", i + 1),
-        name => name.to_owned(),
-    }
-}
-
 /// What a part looks like before it is turned. `size` is the size of the pattern.
 fn pattern_of(p: &Part, size: (i64, i64), details: &[PadDetail]) -> Pattern {
-    let scaled = |v: i64, size: i64| (v as f64 * size as f64 / 10_000.0).round() as i64;
-    let at = |x: i64, y: i64| point(scaled(x, size.0), scaled(y, size.1));
     // The first and the last one are none.
     let count = p.pads.len().saturating_sub(1);
     let pads = p.pads.iter().enumerate().take(count).skip(1).map(|(i, q)| {
@@ -132,92 +115,26 @@ fn pattern_of(p: &Part, size: (i64, i64), details: &[PadDetail]) -> Pattern {
             corner: more.map_or(0.0, |m| real(m.int(0)) / 100.0),
             angle: more.map_or(own_turn, |m| radians(m.int(1)) + own_turn),
             offset: more.map_or(pt(0, 0), |m| point(m.int(2), m.int(3))),
-            corners: q.corners.iter().map(|c| point(c.int(0), c.int(1))).collect(),
+            corners: rows::corners(&q.corners),
             is_smd: r.flag(12),
             mask: given(q.end.int(5)).filter(|v| *v != 0).map(nm),
             paste: given(q.end.int(6)).filter(|v| *v != 0).map(nm),
+            other_side: q.end.flag(7) && !p.row.flag(18),
+            covered: [q.end.flag(1), q.end.flag(2)],
+            no_paste: q.end.flag(3),
             ..Pad::default()
         }
-    });
-    let shapes = p.shapes.iter().filter_map(|(r, points)| {
-        let own: Vec<_> = points.iter().map(|q| at(q.int(0), q.int(1))).collect();
-        let fixed = [at(r.int(1), r.int(2)), at(r.int(3), r.int(4)), at(r.int(5), r.int(6))];
-        pattern_shape(r.int(0), own, fixed, r)
     });
     Pattern {
         name: p.place.text(14).trim().to_owned(),
         pads: pads.collect(),
-        shapes: shapes.collect(),
-        bores: p.holes.iter().map(bore).collect(),
+        shapes: rows::shapes(&p.shapes, size),
+        bores: bores(&p.holes),
         dimensions: p.dimensions.len(),
         model: model(&p.model),
         fields: p.fields.iter().enumerate().map(|(i, f)| (field_name(f.text(0), i), f.text(1).to_owned())).collect(),
         ..Pattern::default()
     }
-}
-
-/// A hole. The larger circle only counts where it is switched on: there it keeps copper away and
-/// opens the solder mask.
-pub fn bore(h: &crate::binary::bytes::Row) -> Bore {
-    let size = nm(h.int(4));
-    let outer = if h.flag(0) { nm(h.int(3)) } else { size };
-    Bore { at: point(h.int(1), h.int(2)), outer, size }
-}
-
-pub fn form(n: i64) -> PadForm {
-    match n {
-        1 => PadForm::Obround,
-        2 => PadForm::Rect,
-        3 => PadForm::Polygon,
-        4 => PadForm::D,
-        _ => PadForm::Ellipse,
-    }
-}
-
-pub fn model(r: &crate::binary::bytes::Row) -> Option<Model> {
-    let three = |from: usize| [0, 1, 2].map(|i| r.int(from + i));
-    let file = r.text(0).trim();
-    (!file.is_empty()).then(|| Model {
-        file: file.to_owned(),
-        offset: three(1).map(|v| f64::from(nm(v)) / 1e6),
-        turn: three(4).map(real),
-        scale: three(7).map(real),
-    })
-}
-
-/// A shape of a pattern on a board or of an older library. Shapes with a set number of points
-/// have them in the row, newer ones in a list as well.
-pub fn pattern_shape(kind: i64, own: Vec<ecad_geom::Pt>, fixed: [ecad_geom::Pt; 3], r: &crate::binary::bytes::Row) -> Option<Shape> {
-    let (kind, count) = match kind {
-        1 => (Kind::Line, 2),
-        2 => (Kind::Rect, 2),
-        3 => (Kind::Round, 2),
-        4 => (Kind::FilledRect, 2),
-        5 => (Kind::FilledRound, 2),
-        6 => (Kind::Arc, 3),
-        7 => (Kind::Text, 2),
-        8 => (Kind::Polyline, 0),
-        9 => (Kind::Polygon, 0),
-        _ => return None,
-    };
-    let is_text = kind == Kind::Text;
-    let points = if own.len() >= count.max(1) || (is_text && !own.is_empty()) || count == 0 { own } else { fixed[..count].to_vec() };
-    Some(Shape {
-        kind,
-        place: Place::in_pattern(r.int(8)),
-        points,
-        width: given(r.int(16)).filter(|w| *w > 0).map(nm),
-        text: Lettering {
-            text: r.text(9).to_owned(),
-            font: r.text(10).to_owned(),
-            is_vector: r.flag(11),
-            size: r.int(12) as f64,
-            scale: real(r.int(13)),
-            angle: Angle::ZERO,
-            inverted: false,
-            mirror: None,
-        },
-    })
 }
 
 /// The same part with its own frame turned by half.

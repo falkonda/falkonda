@@ -82,6 +82,27 @@ impl Drawing {
         Drawing { pins: pins.collect(), lines: shapes.iter().map(Line::of).collect() }
     }
 
+    /// Of a part in a library. What was taken away is still in the file, but switched off.
+    pub fn of_library(pins: &[Row], shapes: &[(Row, Vec<Row>, Row)]) -> Drawing {
+        let pins = pins.iter().filter(|p| p.flag(0)).map(|p| Pin {
+            look: p.int(1),
+            way: p.int(2),
+            at: raw(p.int(4), p.int(5)),
+            length: p.int(6),
+            name: p.text(7).trim().to_owned(),
+            number: p.text(8).trim().to_owned(),
+            shows_name: p.flag(9),
+            electric: p.int(14),
+            size: p.int(17),
+        });
+        Drawing { pins: pins.collect(), lines: shapes.iter().filter(|s| s.0.flag(0)).map(Line::of).collect() }
+    }
+
+    pub fn shift(&mut self, by: Pt) {
+        self.pins.iter_mut().for_each(|p| p.at = p.at + by);
+        self.lines.iter_mut().flat_map(|l| &mut l.points).for_each(|p| *p = *p + by);
+    }
+
     /// The same turned on the page.
     pub fn turned(&self, turn: Turn) -> Drawing {
         let quarters = i64::from(turn.parts().0 / 90);

@@ -155,6 +155,8 @@ pub struct Lettering {
     pub inverted: bool,
     /// Reads from the other side. Without it texts go by their layer.
     pub mirror: Option<bool>,
+    /// On which side of its room the point is: -1 left or top, 0 in the middle.
+    pub side: [i64; 2],
 }
 
 impl Default for Lettering {
@@ -168,6 +170,7 @@ impl Default for Lettering {
             angle: Angle::ZERO,
             inverted: false,
             mirror: None,
+            side: [0, 0],
         }
     }
 }
@@ -205,10 +208,15 @@ pub struct Pad {
     pub mask: Option<Nm>,
     /// How much smaller the paste is.
     pub paste: Option<Nm>,
-    pub no_mask_opening: bool,
+    /// No opening in the mask on the side of the part, and on the other one.
+    pub covered: [bool; 2],
+    /// The mask has the openings of the paste.
+    pub mask_by_paste: bool,
     pub no_paste: bool,
-    /// Openings of another form, by their corners.
-    pub paste_parts: Vec<Vec<Pt>>,
+    /// Openings of the paste in pieces, by two corners from the middle of the pad.
+    pub paste_parts: Vec<[Pt; 2]>,
+    /// How far other copper has to be away.
+    pub room: Option<Nm>,
 }
 
 /// A hole without copper.

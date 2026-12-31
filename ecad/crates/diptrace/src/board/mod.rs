@@ -10,7 +10,8 @@ use crate::binary::bytes::Row;
 use crate::binary::details::Details;
 use crate::design::{Kind, Lettering, Place, Shape, given, net_names, nm, point, real};
 use crate::pattern::{Pens, arc, keepout};
-use ecad_geom::{Angle, Geometry, Nm, Pt, pt};
+use crate::rows::quarters;
+use ecad_geom::{Geometry, Nm, Pt, pt};
 use ecad_import::board::*;
 use ecad_import::{Level, Report, Rules};
 use std::collections::{HashMap, HashSet};
@@ -32,11 +33,6 @@ pub struct Converter<'a> {
     /// Our nets by theirs.
     nets: Vec<Net>,
     pens: Pens,
-}
-
-/// Quarter turns counter-clockwise.
-pub fn quarters(n: i64) -> Angle {
-    Angle(90.0 * n.rem_euclid(4) as f64)
 }
 
 pub fn convert(file: &File, details: &Details) -> Converted {
@@ -372,6 +368,7 @@ fn free_shape(s: &Item) -> Option<Shape> {
             angle: quarters(s.row.int(2)),
             mirror: Some(s.row.int(5) != 0),
             inverted: s.text.flag(2),
+            side: [0, 0],
         },
     })
 }

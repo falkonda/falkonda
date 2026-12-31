@@ -7,6 +7,9 @@ use super::bytes::{Bytes, Row};
 /// The first version with two bytes for each letter.
 const WIDE: i64 = 33;
 
+/// A shape with its points and how a text stands.
+pub type Drawn = (Row, Vec<Row>, Row);
+
 #[derive(Debug, Default)]
 pub struct Schematic {
     pub version: i64,
@@ -19,7 +22,7 @@ pub struct Schematic {
     pub parts: Vec<Part>,
     /// The ends of buses that lead to other sheets.
     pub connectors: Vec<Row>,
-    pub shapes: Vec<(Row, Vec<Row>, Row)>,
+    pub shapes: Vec<Drawn>,
     pub nets: Vec<Net>,
     pub buses: Vec<Bus>,
     pub pages: Vec<Page>,
@@ -38,7 +41,7 @@ pub struct Part {
     pub spice: Vec<Row>,
     pub sheet_of_data: Row,
     pub pins: Vec<Row>,
-    pub shapes: Vec<(Row, Vec<Row>, Row)>,
+    pub shapes: Vec<Drawn>,
     pub pattern: Pattern,
 }
 
@@ -136,7 +139,7 @@ pub fn read(b: &mut Bytes) -> Option<Schematic> {
 }
 
 /// The drawing of a symbol.
-pub fn drawing(b: &mut Bytes) -> Option<Vec<(Row, Vec<Row>, Row)>> {
+pub fn drawing(b: &mut Bytes) -> Option<Vec<Drawn>> {
     b.many(|b| Some((b.row("b i3 c i s2 r")?, b.rows("r2")?, b.row("b2 r2")?)))
 }
 

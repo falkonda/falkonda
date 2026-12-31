@@ -5,7 +5,7 @@ use crate::design::{Bore, Kind, Lettering, Pad, PadForm, Pattern, Place, Shape};
 use ecad_geom::{Angle, Arc, Chain, Fill, Geometry, HAlign, Nm, Pt, VAlign, pt};
 use ecad_import::board::{self, *};
 use ecad_import::{Level, Report, file_name, letters};
-use ecad_poly::PolySet;
+use ecad_poly::{Polygon, Segment};
 
 /// The sizes of letters made of lines.
 #[derive(Clone, Copy, Debug)]
@@ -90,21 +90,28 @@ impl Lettering {
         Letters::new(self.size).line
     }
 
-    /// The text around the middle of its room, as wide as it is there.
-    pub fn text(&self, middle: Pt, width: Option<Nm>, layer: Layer) -> Text {
+    /// The text at a place in its room, which is the middle unless it says so. As wide as it is
+    /// there.
+    pub fn text(&self, at: Pt, width: Option<Nm>, layer: Layer) -> Text {
         let l = Letters::new(self.size);
         let words = letters::plain(self.text.trim_end());
         let size = l.scaled(&words, width, self.scale.clamp(0.1, 10.0));
-        let rise = pt(0, -l.rise).rotated(self.angle);
+        let lines = words.lines().count().max(1) as Nm;
+        let half = (l.line + (lines - 1) * l.line * 6 / 5) / 2;
+        let rise = pt(0, -l.rise - half * self.side[1] as Nm).rotated(self.angle);
         Text {
             angle: self.angle,
             size,
             thickness: Some(l.pen),
             mirror: self.mirror.unwrap_or(layer.is_back()),
             knockout: self.inverted,
-            h_align: HAlign::Center,
+            h_align: match self.side[0] {
+                0 => HAlign::Center,
+                1.. => HAlign::Right,
+                _ => HAlign::Left,
+            },
             v_align: VAlign::Center,
-            ..Text::new(words, middle + rise, layer)
+            ..Text::new(words, at + rise, layer)
         }
     }
 }
@@ -213,31 +220,53 @@ pub fn keepout(place: Place, area: Chain, layers: LayerSet) -> Zone {
     }
 }
 
+/// The line around a round or half round pad.
+pub fn copper_ring(form: PadForm, size: Pt) -> Vec<Pt> {
+    let (w, h) = (size.x, size.y);
+    match form {
+        PadForm::D => {
+        // Half round, half square.
+        let r = w.min(h) / 2;
+        let (x, y) = (w / 2, h / 2);
+        let mut c = Chain::default();
+        if w >= h {
+            c.push(pt(-x, y));
+            c.push(pt(-x, -y));
+            c.push_arc(Arc { start: pt(x - r, -y), mid: pt(x, 0), end: pt(x - r, y) });
+        } else {
+            c.push(pt(x, y));
+            c.push(pt(-x, y));
+            c.push_arc(Arc { start: pt(-x, r - y), mid: pt(0, -y), end: pt(x, r - y) });
+        }
+            c.flat(ERROR)
+        }
+        PadForm::Obround => match round(pt(-w / 2, -h / 2), pt(w / 2, h / 2)) {
+            Some(Geometry::Polygon(c)) => c.flat(ERROR),
+            _ => copper_ring(PadForm::Ellipse, size),
+        },
+        _ => {
+            let at = |i: i32| {
+                let (y, x) = (f64::from(i) * std::f64::consts::TAU / 48.0).sin_cos();
+                pt((x * f64::from(w) / 2.0) as Nm, (y * f64::from(h) / 2.0) as Nm)
+            };
+            (0..48).map(at).collect()
+        }
+    }
+}
+
 /// The copper of a pad around its own middle.
 fn copper(p: &Pad) -> Copper {
     let filled = |ring: Vec<Pt>| {
         let shape = Drawing::filled(Geometry::Polygon(Chain::from_points(ring)), Layer::F_CU);
         PadShape::Custom { round_anchor: true, shapes: vec![shape] }
     };
-    // A custom shape has an anchor that lies inside of it.
-    let anchor = |ring: &[Pt]| {
-        let mut area = PolySet::new();
-        area.push(ring.to_vec());
-        let (_, room) = area.polygons.first().map(ecad_import::outline::deepest)?;
-        area.contains(Pt::default()).then_some(room)
-    };
-    let small = pt(1_000, 1_000);
     let (w, h) = (p.size.x.max(1_000), p.size.y.max(1_000));
     let mut size = pt(w, h);
     let shape = match p.form {
         PadForm::Ellipse if (w - h).abs() <= 2 => PadShape::Circle,
         PadForm::Ellipse => {
             size = pt(w.min(h), w.min(h));
-            let at = |i: i32| {
-                let (y, x) = (f64::from(i) * std::f64::consts::TAU / 48.0).sin_cos();
-                pt((x * f64::from(w) / 2.0) as Nm, (y * f64::from(h) / 2.0) as Nm)
-            };
-            filled((0..48).map(at).collect())
+            filled(copper_ring(p.form, pt(w, h)))
         }
         PadForm::Obround if (w - h).abs() <= 2 => PadShape::Circle,
         PadForm::Obround => PadShape::Oval,
@@ -246,30 +275,36 @@ fn copper(p: &Pad) -> Copper {
         }
         PadForm::Rect => PadShape::Rect,
         PadForm::Polygon if p.corners.len() > 2 => {
-            size = small;
-            anchor(&p.corners);
+            let ring = p.corners.iter().zip(p.corners.iter().cycle().skip(1));
+            let room = ring.map(|(a, b)| Segment { a: *a, b: *b }.distance_to(Pt::default())).min();
+            // The round piece that ours begins with stays inside of the form.
+            let wide = (2 * (room.unwrap_or(0) - 1_000)).max(1_000);
+            size = pt(wide, wide);
             filled(p.corners.clone())
         }
         PadForm::Polygon => PadShape::Rect,
         PadForm::D => {
-            // Half round, half square.
-            let r = w.min(h) / 2;
-            let (x, y) = (w / 2, h / 2);
-            let mut c = Chain::default();
-            if w >= h {
-                c.push(pt(-x, y));
-                c.push(pt(-x, -y));
-                c.push_arc(Arc { start: pt(x - r, -y), mid: pt(x, 0), end: pt(x - r, y) });
-            } else {
-                c.push(pt(x, y));
-                c.push(pt(-x, y));
-                c.push_arc(Arc { start: pt(-x, r - y), mid: pt(0, -y), end: pt(x, r - y) });
-            }
             size = pt(w.min(h), w.min(h));
-            filled(c.flat(ERROR))
+            filled(copper_ring(p.form, pt(w, h)))
         }
     };
     Copper { shape, size, offset: p.offset }
+}
+
+/// The same pad with its place inside of its copper, which tracks need. `None` if it is there.
+fn middle_inside(p: &Pad) -> Option<Pad> {
+    if p.form != PadForm::Polygon || p.corners.len() < 3 || (!p.is_smd && p.hole.x > 0) {
+        return None;
+    }
+    let area = Polygon::new(p.corners.clone());
+    if area.contains(-p.offset) {
+        return None;
+    }
+    let (to, _) = ecad_import::outline::deepest(&area);
+    let corners = p.corners.iter().map(|c| *c - to).collect();
+    let paste_parts = p.paste_parts.iter().map(|q| q.map(|c| c - to)).collect();
+    let at = p.at + (to + p.offset).rotated(p.angle);
+    Some(Pad { at, corners, paste_parts, offset: Pt::default(), ..p.clone() })
 }
 
 /// Our pad for one of theirs. `None` for the places that lists of theirs begin and end with.
@@ -277,6 +312,8 @@ pub fn pad(p: &Pad, back: bool, inner: LayerSet) -> Option<board::Pad> {
     if !p.is_there() {
         return None;
     }
+    let moved = middle_inside(p);
+    let p = moved.as_ref().unwrap_or(p);
     let is_back = back != p.other_side;
     let side = |front: Layer, back: Layer| if is_back { back } else { front };
     let has_hole = !p.is_smd && p.hole.x.max(p.hole.y) > 0;
@@ -284,16 +321,14 @@ pub fn pad(p: &Pad, back: bool, inner: LayerSet) -> Option<board::Pad> {
         let mut all = inner;
         all.insert(Layer::F_CU);
         all.insert(Layer::B_CU);
-        if !p.no_mask_opening {
-            all.insert(Layer::F_MASK);
-            all.insert(Layer::B_MASK);
-        }
+        let sides = [side(Layer::F_MASK, Layer::B_MASK), side(Layer::B_MASK, Layer::F_MASK)];
+        sides.into_iter().zip(p.covered).filter(|(_, covered)| !covered).for_each(|(l, _)| all.insert(l));
         all
     } else {
         LayerSet::of(&[side(Layer::F_CU, Layer::B_CU)])
     };
     if !has_hole {
-        if !p.no_mask_opening {
+        if !p.covered[0] && !p.mask_by_paste {
             layers.insert(side(Layer::F_MASK, Layer::B_MASK));
         }
         if !p.no_paste {
@@ -309,7 +344,23 @@ pub fn pad(p: &Pad, back: bool, inner: LayerSet) -> Option<board::Pad> {
         mask_margin: p.mask,
         paste_margin: p.paste.map(|v| -v),
         pin_name: p.name.clone(),
+        clearance: p.room,
         ..board::Pad::smd(p.number.trim(), p.at, p.size, layers)
+    })
+}
+
+/// The pieces of an opening in the paste, each a pad without copper.
+fn pieces(p: &Pad, back: bool) -> impl Iterator<Item = board::Pad> {
+    let is_back = back != p.other_side;
+    let mut layers = LayerSet::of(&[if is_back { Layer::B_PASTE } else { Layer::F_PASTE }]);
+    if p.mask_by_paste {
+        layers.insert(if is_back { Layer::B_MASK } else { Layer::F_MASK });
+    }
+    p.paste_parts.iter().map(move |[a, b]| {
+        let [from, _, to, _] = corners(*a, *b);
+        let middle = pt((from.x + to.x) / 2, (from.y + to.y) / 2);
+        let at = p.at + (middle + p.offset).rotated(p.angle);
+        board::Pad { angle: p.angle, ..board::Pad::smd("", at, to - from, layers) }
     })
 }
 
@@ -336,6 +387,7 @@ pub fn footprint(p: &Pattern, back: bool, inner: LayerSet, pens: Pens, report: &
     let name = if name.is_empty() { "Unnamed".to_owned() } else { name };
     let mut f = Footprint { name, back, description: p.description.clone(), ..Footprint::default() };
     f.pads = p.pads.iter().filter_map(|p| pad(p, back, inner)).collect();
+    f.pads.extend(p.pads.iter().flat_map(|p| pieces(p, back)));
     f.pads.extend(p.bores.iter().filter(|b| b.size > 0).map(bore));
     let copper: LayerSet = [Layer::F_CU, Layer::B_CU].into_iter().chain(inner.iter()).collect();
     for s in &p.shapes {

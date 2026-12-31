@@ -3,11 +3,13 @@
 pub mod binary;
 pub mod board;
 pub mod design;
+pub mod library;
 pub mod pattern;
+pub mod rows;
 pub mod schematic;
 
 use binary::bytes::Bytes;
-use ecad_import::{Import, Level, Severity};
+use ecad_import::{Import, Level, Library, Severity};
 
 pub const PROGRAM: &str = "DipTrace";
 
@@ -16,7 +18,10 @@ pub const PROGRAM: &str = "DipTrace";
 pub enum FileKind {
     Board,
     Schematic,
-    Library,
+    /// A library of parts with their patterns, `.eli`.
+    Parts,
+    /// A library of patterns alone, `.lib`.
+    Patterns,
 }
 
 /// The kind of a file and where its head ends.
@@ -25,7 +30,8 @@ pub fn kind(data: &[u8]) -> Option<(FileKind, usize)> {
     let kind = match word {
         b"DTBOARD" => FileKind::Board,
         b"DTSCHEM" => FileKind::Schematic,
-        b"DTCLIB" => FileKind::Library,
+        b"DTELIB" => FileKind::Parts,
+        b"DTCLIB" => FileKind::Patterns,
         _ => return None,
     };
     Some((kind, 1 + word.len()))
@@ -45,7 +51,18 @@ pub fn import(name: &str, data: &[u8]) -> Option<Import> {
             let file = binary::schematic::read(&mut bytes)?;
             Some(schematic::convert(name, &file))
         }
-        FileKind::Library => None,
+        FileKind::Parts | FileKind::Patterns => None,
+    }
+}
+
+/// A library of parts or of footprints. `None` if the file is something else.
+pub fn import_library(data: &[u8]) -> Option<Library> {
+    let (kind, at) = kind(data)?;
+    let mut bytes = Bytes { data, at, wide: true };
+    match kind {
+        FileKind::Parts => Some(library::parts(&binary::library::parts(&mut bytes)?)),
+        FileKind::Patterns => Some(library::patterns(&binary::library::patterns(&mut bytes)?)),
+        FileKind::Board | FileKind::Schematic => None,
     }
 }
 
