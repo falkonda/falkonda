@@ -12,8 +12,6 @@ What counts is not how often a signal changes, but how quickly. A line that swit
 
 ## Where the current comes back
 
-*Comes with the next version.*
-
 Every signal needs a way back. Fast currents come back in the copper right below their track. A gap there sends them around it, and signal and way back
 become an antenna.
 
@@ -47,8 +45,6 @@ edges that the program can set, and a filter where a cable leaves the board.
 
 ## Noise on the supply cable
 
-*Comes with the next version.*
-
 A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else hangs on it.
 
 1. Click **Simulate** at the top, then **Conducted emissions** (`Alt F10`). It shows how loud the cable is, from 150 kHz to 30 MHz.
@@ -60,8 +56,6 @@ A switching supply takes its current in blocks. What its capacitors don't delive
 > An estimate, never a pass. Against published measurements it was 3 to 11 dB off in the mean. Only a laboratory can tell.
 
 ## Pairs, side by side
-
-*Comes with the next version.*
 
 ![A curve shows how far one line of a pair is behind, from chip to chip](../pictures/pairs.webp)
 
@@ -104,6 +98,24 @@ on this board needs more." If a signal needs a certain impedance, the width of i
 **Take four layers:** they cost more than two, for a few small boards not by much, and make nearly everything on this page easier: one layer inside is a whole ground. For a board with a radio
 or USB 3, begin with four.
 
+## The chips as their makers describe them
+
+*Comes after 0.8.0.*
+
+Makers of chips give out signal models, files that end with `.ibs`. They say how hard a pin drives, and what it takes. Without one, Falkonda goes by usual
+values, and it says which of the two it used.
+
+1. In *Signal integrity and EMC* look at **Chips, by their makers**, and click a chip.
+2. **Find it at its maker** searches the site of the maker in your browser. Save the file: Falkonda notices it and puts it into the folder `ibis` beside your
+   board. **Take a file…** does the same with one that you already have, and so does dropping it on the window.
+3. Some pins have several settings, such as strong and weak. Falkonda takes the one that is nearest to what is usual. Choose another if your program sets it
+   otherwise.
+4. **Slow** and **Fast** show the slowest and the fastest chips that the maker sells. A good board works with both.
+
+**When it pays:** for memory, HDMI, or any line that the usual values call tight. A clock of 1 MHz doesn't need it.
+
+Falkonda never runs programs that come with such files (AMI). It reads the rest, and says so.
+
 ## As a command
 
 ```sh
@@ -118,6 +130,13 @@ ecad advice board.kicad_pcb
 
 # what the receivers of fast signals see
 ecad eye board.kicad_pcb
+
+# which chips have a file of their maker, then give one to a chip
+ecad ibis board.kicad_pcb
+ecad ibis board.kicad_pcb --take U3=flash.ibs
+
+# `ecad eye` and `ecad edge` then go by the slowest chips
+ecad ibis board.kicad_pcb --chips slow
 
 # what a test house would hear
 ecad noise board.kicad_pcb

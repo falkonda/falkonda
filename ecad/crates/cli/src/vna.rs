@@ -165,7 +165,7 @@ fn save(
     over: Option<&Touchstone>,
 ) -> Result<()> {
     if let Some(path) = wanted.to {
-        std::fs::write(path, seen.write(&[title, "Calculated by ecad vna, not measured"]))?;
+        ecad_save::write(path, seen.write(&[title, "Calculated by ecad vna, not measured"]))?;
         println!("  Wrote {path}");
     }
     if let Some(path) = wanted.picture {
@@ -177,7 +177,7 @@ fn save(
         if let Some(m) = over {
             curves.push(Curve { name: "measured", hertz: &m.hertz, back: &measured });
         }
-        std::fs::write(path, picture(title, &curves, band))?;
+        ecad_save::write(path, picture(title, &curves, band))?;
         println!("  Drew {path}");
     }
     Ok(())
@@ -207,7 +207,7 @@ fn antennas(advisor: &Advisor, board: &Board, wanted: &Wanted, over: Option<&Tou
                 ];
                 let measured: Vec<Complex> = over.iter().flat_map(|m| &m.values).map(|s| s.at(0, 0)).collect();
                 curves.extend(over.map(|m| Curve { name: "measured", hertz: &m.hertz, back: &measured }));
-                std::fs::write(path, ringing(&title, &curves, band))?;
+                ecad_save::write(path, ringing(&title, &curves, band))?;
                 println!("  Drew {path}");
             }
         }

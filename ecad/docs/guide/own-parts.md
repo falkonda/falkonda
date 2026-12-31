@@ -81,8 +81,6 @@ Falkonda, since files of part sites and makers may not be handed on.
 
 ## One library for a team
 
-*Comes with the next version.*
-
 Several people use the same parts, without a server and without an account. All it needs is a folder that all of you can open, or a git repository.
 
 1. Click **Schematic** at the top, then **Team library**. Choose the folder or paste the address, and write your name. The first one gives the library a name, such as

@@ -176,17 +176,25 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, 
                 write!(out, "{before}]({})", link(target)).ok()?;
                 rest = after;
             }
-            out.push_str(&rest.replace(" *Next version*", " <span class=\"soon\">Next version</span>"));
+            match rest.split_once(" *After ").and_then(|(before, after)| Some((before, after.split_once('*')?))) {
+                Some((before, (version, after))) if is_version(version) => write!(out, "{before} <span class=\"soon\">After {version}</span>{after}").ok()?,
+                _ => out.push_str(rest),
+            }
         }
         out.push('\n');
     }
     Some(out)
 }
 
-/// `*Comes with the next version.*` on a line of its own: what the last release does not have yet gets a mark that is seen at once.
+/// `*Comes after 0.8.0.*` on a line of its own: what the last release does not have yet gets a mark that is seen at once.
 fn not_yet(line: &str) -> Option<&str> {
     let says = line.strip_prefix('*')?.strip_suffix(".*")?;
-    (says.ends_with("next version") && !says.contains(['*', '<', '['])).then_some(says)
+    let (words, version) = says.rsplit_once(" after ")?;
+    (is_version(version) && !words.contains(['*', '<', '['])).then_some(says)
+}
+
+fn is_version(text: &str) -> bool {
+    text.split('.').count() == 3 && text.split('.').all(|n| n.parse::<u32>().is_ok())
 }
 
 /// A picture that has a film of the same name beside it becomes that film. GitHub and the window, which show no films, keep the
@@ -352,8 +360,9 @@ mod tests {
         assert!(page.contains("title = \"Install it\"\ndescription = \"Runs on Linux.\""), "{page}");
         assert!(page.contains("group = \"Start\""));
         assert!(page.contains("[Linux](x)") && page.contains("echo [a](b)"));
-        assert_eq!(not_yet("*Comes with the next version.*"), Some("Comes with the next version"));
-        assert_eq!(not_yet("**Bold** and the next version.*"), None);
+        assert_eq!(not_yet("*Comes after 0.8.0.*"), Some("Comes after 0.8.0"));
+        assert_eq!(not_yet("**Bold** and after 0.8.0.*"), None);
+        assert_eq!(not_yet("*Look at it after lunch.*"), None);
         assert!(page.contains("src=\"p/cut.mp4\" poster=\"p/cut-still.webp\"") && page.contains("aria-label=\"A &quot;cut&quot;\""), "{page}");
     }
 }

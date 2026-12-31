@@ -53,8 +53,6 @@ maker before a cable carries as much as it can.
 
 ## One cable for several boards
 
-*Comes with the next version.*
-
 Click a cable, or its line at the right. Below the boards you see it with each wire in its colour.
 
 - **Branch from** one of its plugs leads it to one more board. Each pin goes where the net has the same name; a supply, its
@@ -84,7 +82,7 @@ lie over each other as far apart as their plugs hold them, and cables go from pl
 
 ## Do all boards fit into one case?
 
-*Comes with the next version.*
+*Comes after 0.8.0.*
 
 1. Below the plugs choose **Check them in their case**, then the case as a STEP file. If you checked one of the boards in its case before, that file is offered.
 2. Each board finds its place by its screw holes. If one belongs elsewhere, click it, then drag it. **It is not in this case** leaves one out.

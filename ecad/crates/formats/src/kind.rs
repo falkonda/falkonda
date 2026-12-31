@@ -39,7 +39,7 @@ pub struct Files {
 
 /// The endings of parts libraries.
 const LIBRARIES: &[&str] =
-    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli"];
+    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia"];
 
 /// Endings that only one program has, or that say something else in the files we know.
 const OTHERS: &[(&str, &str)] = &[
@@ -62,8 +62,8 @@ const STARTS: &[(&[u8], &str)] = &[
     (b"!PADS-", "PADS"),
     (b"*PADS", "PADS"),
     (b"\0\xfe", "PADS"),
-    (b"ACCEL_ASCII", "P-CAD"),
-    (b"Personal CAD Systems", "P-CAD"),
+
+
     (b"v 19", "gEDA"),
     (b"v 20", "gEDA"),
     (b"PCB FILE", "Protel Autotrax"),
@@ -105,6 +105,8 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
                 Kind::Design(Files { with: with.into_iter().collect(), order: 2 })
             } else if ecad_pads::is_one(&head) {
                 pads(path, &fs::read(path)?)
+            } else if ecad_pcad::is_one(&head) {
+                pcad(path, 2)?
             } else if ecad_eagle::is_one(&head) {
                 let twin = path.with_extension("sch");
                 let twin = twin.file_name().filter(|_| is_board).unwrap_or_default();
@@ -181,6 +183,7 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
             }
         }
         "pcb" if ecad_pads::is_one(&head()?) => pads(path, &fs::read(path)?),
+        "pcb" if ecad_pcad::is_one(&head()?) => pcad(path, 1)?,
         "pcb" | "asc" | "txt" => match other(&ending, &head()?) {
             Some(program) => Kind::Other(program),
             None if ending == "pcb" => Kind::Other("another program"),
@@ -206,6 +209,12 @@ fn pads(path: &Path, data: &[u8]) -> Kind {
     Kind::Design(Files { with, order: if is_text { 1 } else { 2 } })
 }
 
+/// A design of P-CAD, whose board and schematic do not name each other.
+fn pcad(path: &Path, order: u8) -> io::Result<Kind> {
+    let with = partner(path, &fs::read(path)?).map(|p| p.0);
+    Ok(Kind::Design(Files { with: with.into_iter().collect(), order }))
+}
+
 /// Of files that can hold designs or parts.
 fn both(path: &Path) -> io::Result<Option<Kind>> {
     let data = fs::read(path)?;
@@ -220,5 +229,6 @@ fn both(path: &Path) -> io::Result<Option<Kind>> {
 fn other(ending: &str, head: &[u8]) -> Option<&'static str> {
     let start = STARTS.iter().find(|(s, _)| head.starts_with(s)).map(|(_, program)| *program);
     let by_ending = || OTHERS.iter().find(|(e, _)| *e == ending).map(|(_, program)| *program);
-    start.or_else(by_ending)
+    // Most of its files are not texts.
+    start.or_else(|| ecad_pcad::trouble(head).map(|_| ecad_pcad::PROGRAM)).or_else(by_ending)
 }

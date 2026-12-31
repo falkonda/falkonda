@@ -9,6 +9,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `sexpr` | Reads and writes KiCad files without losing anything |
 | `geom` | Points, arcs and outlines in whole nanometres |
 | `board` | The board data model |
+| `save` | Writes files so that the power can go off at any point |
+| `harm` | Damages files in many ways and looks whether a reader falls over; not part of the app |
 | `edit` | Undo and other things that all editors share |
 | `schematic` | Schematic pages and their editing, the sheet hierarchy, and nets under KiCad's names |
 | `rules` | Net classes and design rules, and what they mean for actual items |
@@ -93,6 +95,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `classes` | Finds the fast signals of a board, works out width and gap of their tracks on each layer and which are equally long, and writes net classes, tuning profiles and rules |
 | `signal` | Impedance, delay, crosstalk, current and voltage drop of copper, with a field solver |
 | `wave` | Lines, holes and parts as a network at each frequency: scattering (Touchstone files too), loss, crosstalk between lines, and the eye at the end |
+| `ibis` | Signal models of chip makers (.ibs files): reads them, and lets a pin drive a line or listen as its tables say |
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
@@ -112,6 +115,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `gerber` | Reads Gerber files, drill files, IPC-D-356 and ODB++, makes a board of them, and compares them with each other or with a board |
 | `diptrace` | Reads boards, schematics and libraries of DipTrace |
 | `cadstar` | Reads boards, schematics and libraries of CADSTAR |
+| `pcad` | Reads boards, schematics and libraries of P-CAD, as text |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |

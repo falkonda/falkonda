@@ -36,9 +36,9 @@ It is the same file that you would flash: `.hex`, `.elf`, `.bin` or `.uf2`, or `
 | STM32F103 | yes | | |
 | RP2040 | yes | yes | |
 | ESP32-C6 | yes | yes | yes |
-| ESP32, ESP32-S2, S3 and C3 | with the next version | yes | yes |
-| ESP32-H2, STM32F4 | with the next version | | |
-| nRF52840, nRF52832 | with the next version | yes | |
+| ESP32, ESP32-S2, S3 and C3 | yes | yes | yes |
+| ESP32-H2, STM32F4 | yes | | |
+| nRF52840, nRF52832 | yes | yes | |
 
 **Wi-Fi** needs no setup: your program joins, and you open the web page of the board in your browser. The internet stays closed until you allow it.
 Zigbee and Thread do not run yet. Programs of other processors do not run yet either: those chips only draw their current.
@@ -46,7 +46,7 @@ Zigbee and Thread do not run yet. Programs of other processors do not run yet ei
 **Modules plugged onto your board run too:** Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, and Blue Pill. Their colour lamps shine as well. If
 nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
-*With the next version come many more:*
+And many more:
 
 | With | Modules |
 | --- | --- |
@@ -57,8 +57,6 @@ nothing else brings power, their own USB cable does. Pull it out and plug it in 
 | ESP32 | DevKitC, DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2, PICO-KIT |
 
 ### Bluetooth, with a phone beside the board
-
-*Comes with the next version.*
 
 For the ESP32-C6 and ESP32-H2 a phone lies beside your board.
 
@@ -93,12 +91,12 @@ You want to know if a filter filters, long before you place a single part.
 **Which value is best?** **Values** tries several values of a part at once and draws all curves. **Tolerances** shows how far real parts move the result, and
 which one matters. So you pay for one good resistor, and not for ten.
 
-Parts without a model get a usual one: diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators. With the next version also logic,
+Parts without a model get a usual one: diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators. After 0.8.0 also logic,
 converters, batteries, and several transistors in one package. The list at the left says which, and what is not simulated.
 
 ### The model of the maker
 
-*Comes with the next version.*
+*Comes after 0.8.0.*
 
 A usual amplifier is good enough to see whether a filter filters. How near to the supply its output comes, only its maker knows, and many offer a file with
 that (`.lib`, `.mod`, `.cir`, `.sub`).
@@ -109,9 +107,11 @@ that (`.lib`, `.mod`, `.cir`, `.sub`).
 
 The file is copied into your project. One that is locked for a single other program can't be read.
 
+Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a chip that holds a level, sends waves or bits, or listens.
+
 ### The same on its board
 
-*Comes with the next version.*
+*Comes after 0.8.0.*
 
 Copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same circuit with the copper of the board.
 The list says how far each signal is off, at which pin, and why.

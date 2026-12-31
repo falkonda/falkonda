@@ -12,7 +12,7 @@ to find a signal over many sheets. This page shows the tools for that.
 A supply, a USB-C input, a button with its resistor: you draw them once and need them in every project. A block keeps such a piece.
 
 1. Press `Shift B`. **Design blocks** shows those that are ready-made, and yours.
-2. Type what you need. For a supply, its numbers are enough: `12V to 3.3V 1A`. Falkonda works out the parts and their values. With the next version you can
+2. Type what you need. For a supply, its numbers are enough: `12V to 3.3V 1A`. Falkonda works out the parts and their values. After 0.8.0 you can
    [compare several supplies](power-supply.md) first.
 3. Press `Enter` and click where it goes.
 

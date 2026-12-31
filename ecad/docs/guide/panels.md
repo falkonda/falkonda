@@ -20,13 +20,11 @@ For five boards that you solder yourself, you don't need it: most board houses d
 | --- | --- |
 | **Grooves** (V-cut) | rectangular boards with nothing close to the edge. Straight lines along which the sheet breaks, with a clean edge |
 | **Bridges** | any other shape. Small pieces with a row of holes, which leave a rough spot |
-| **Uncut** | sawing it yourself. Lines are printed around the boards, and for the board house it is one board. *Comes with the next version.* |
+| **Uncut** | sawing it yourself. Lines are printed around the boards, and for the board house it is one board. |
 
 **Keep parts away from grooves.** The board bends a little when it breaks, and a ceramic capacitor close by cracks without anybody seeing it. 5 mm are safe.
 
 ## Different boards on it
-
-*Comes with the next version.*
 
 The main board, its display and three small sensors in one order.
 

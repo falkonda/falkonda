@@ -112,7 +112,7 @@ Press `Ctrl ,` for the **Preferences**. There you also choose the colours, the s
 
 ## New names
 
-From the version after 0.7.0 on, tools have the names that other CAD programs use, and their note says in plain words what
+Since 0.8.0 tools have the names that other CAD programs use, and their note says in plain words what
 they do. The search finds the names from before, too.
 
 | Before | Now |

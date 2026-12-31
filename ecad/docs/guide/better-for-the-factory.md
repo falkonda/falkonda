@@ -1,7 +1,5 @@
 # Better for the factory
 
-*This page comes with the next version.*
-
 These three tools are for boards that are made in numbers, or that carry very fast signals. They keep a board flat in the oven, let a machine test each one, and take away the
 ends of holes that send an echo. For your first five boards, skip this page.
 

@@ -9,7 +9,7 @@ You have boards already, made in another program. Bring them over: parts, tracks
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD
 
 1. Drop a file or a whole folder on the start screen, or press **Bring over a folder**.
 2. Every design in it becomes a project, and its libraries become your own.
@@ -20,8 +20,6 @@ What Falkonda does not understand, it keeps and writes back. For files of KiCad 
 As a command: `ecad import design.zip my-folder`.
 
 ### PADS
-
-*Boards as text come in with 0.7.0. The rest comes with the next version.*
 
 | | As text | As PADS saves it |
 | --- | --- | --- |
@@ -38,8 +36,6 @@ says what could not be read.
 
 ### DipTrace
 
-*Comes with the next version.*
-
 Boards (`.dip`), schematics (`.dch`), libraries of parts (`.eli`) and of footprints (`.lib`), as DipTrace saves them. Its export as
 XML is not read, so take the file itself.
 
@@ -50,7 +46,7 @@ footprints along. Add a library by dropping it on the window, or with `ecad part
 
 ### CADSTAR
 
-*Comes with the next version.*
+*Comes after 0.8.0.*
 
 Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
 *CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.
@@ -59,9 +55,21 @@ Keep the board and the schematic in one folder: open one of them, and Falkonda f
 the list of parts (`.lib`), its symbols (`.csa`) and its footprints (`.cpa`). Leave them together and drop the list on the
 window, or add it with `ecad parts add parts.lib`.
 
+### P-CAD
+
+*Comes after 0.8.0.*
+
+Falkonda reads the text files of P-CAD, not those that it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type, for boards (`.pcb`) and
+schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
+
+Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. Add a library by dropping it on the window, or with
+`ecad parts add parts.lia`.
+
+Supply pins that a schematic of P-CAD does not show stand below the drawing, each with the name of its net.
+
 ## Only the factory files are left: Gerber and ODB++
 
-*Comes with the next version.*
+*Comes after 0.8.0.*
 
 The board was made years ago, its design is lost, and only the zip for the factory is there. That is enough for a board that you can open, measure and turn in 3D.
 

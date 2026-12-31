@@ -1,0 +1,15 @@
+[package]
+name = "ecad-ibis"
+description = "What chip makers say about the pins of their chips (IBIS): how hard they drive, how they take a signal, and their packages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-sim.workspace = true
+ecad-wave.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+[lints]
+workspace = true

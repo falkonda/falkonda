@@ -155,7 +155,7 @@ pub fn buy(words: &[&str]) -> Outcome {
     if let Some(out) = out {
         let shop = if let Way::Only(shop) = &way { Some(shop) } else { None };
         let (text, left_out) = order::list(&needs, &plan, shop);
-        std::fs::write(out, text)?;
+        ecad_save::write(out, text)?;
         println!("{out}: upload it at a shop, and give its answer back with --prices");
         if !left_out.is_empty() {
             eprintln!("not in the list, as they have no order number: {}", left_out.join(" "));

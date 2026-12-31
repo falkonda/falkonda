@@ -25,16 +25,12 @@ where the film begins.
 
 ### Tracks that last
 
-*Comes with the next version.*
-
 Tracks last longest when they go straight over a bend, don't lie above each other on both sides of the film, and turn in round
 corners. Click a bend or a flexible part in the list, then **Lay its tracks well**: all of that is done at once, and nothing
 else on the board moves. What finds no room stays as it was, and you are told which tracks and what is in their way. The
 autorouter does it by itself with the tracks that it lays.
 
 ### Copper areas that bend
-
-*Comes with the next version.*
 
 Solid copper makes film stiff. Tick **hatched copper** at a bend, or at the flexible part for all of it, and the copper areas there
 become crossed lines at 45° to the bend. The areas that do it are copper areas of their own (`Bend 1 copper: hatched`), so you can

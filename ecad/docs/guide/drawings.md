@@ -20,8 +20,6 @@ Name, company, revision and date come from the title block of the board.
 
 ## Change the drawings
 
-*Comes with the next version.*
-
 1. Click **Make** at the top and then **Fabrication drawings**. All sheets are there already.
 2. Add a size: click two corners, holes or pads, then where the line goes. Below or above them it is measured across, beside them upright, and else straight.
 3. Drag what is in the way. The arrow keys move it by 1 mm, with `Shift` by 10. `Delete` takes it off, and the eye beside its name in the list brings it back.
@@ -79,8 +77,6 @@ never over one from another program.
 Falkonda can make the case itself, too: [A board and its case](../../../docs/guide/board-and-case.md).
 
 ## To show it to somebody: 3D PDF
-
-*Comes with the next version.*
 
 People without a program for boards can turn it, come closer and hide parts.
 

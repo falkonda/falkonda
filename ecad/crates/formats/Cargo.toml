@@ -7,12 +7,14 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+ecad-save.workspace = true
 dunce.workspace = true
 ecad-altium.workspace = true
 ecad-cadence.workspace = true
 ecad-pads.workspace = true
 ecad-diptrace.workspace = true
 ecad-cadstar.workspace = true
+ecad-pcad.workspace = true
 ecad-eagle.workspace = true
 ecad-easyeda.workspace = true
 ecad-board.workspace = true

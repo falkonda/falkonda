@@ -27,8 +27,6 @@ the power: that is work for somebody who is trained.
 
 ## Sparks and kicks
 
-*Comes with the next version.*
-
 ![A spark at a button: which chip breaks, and what saves it](../pictures/sparks-and-kicks.webp)
 
 You walk over a carpet and touch a plug: several thousand volts jump into your board. And each relay or motor that is switched off pushes back with hundreds of
@@ -48,8 +46,6 @@ How much a chip bears is taken as usual for chips. If its data sheet says more, 
 
 ## Break each part once
 
-*Comes with the next version.*
-
 ![What a chip that sits the wrong way round does](../pictures/broken-parts.webp)
 
 What happens if this resistor breaks? Does only a lamp stay dark, or does the battery get 9 V? Somebody who builds devices for others has to know.
@@ -68,8 +64,6 @@ What happens if this resistor breaks? Does only a lamp stay dark, or does the ba
 rest: what a program does, tracks that burn, and what a dying part does to others is not in it. What hangs on the mains is not tried at all.
 
 ## What ages, and when
-
-*Comes with the next version.*
 
 ![A motor, a fan, a plug and a button of a board, and how long each lasts](../pictures/what-wears-out.webp)
 

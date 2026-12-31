@@ -47,7 +47,7 @@ GitLab or any other place. `--json` gives the list to another program.
 ecad erc my-board.kicad_sch && ecad drc my-board.kicad_pcb --json > findings.json
 ```
 
-`ecad review` does the same for your list of things to look at before a board is ordered: it fails while something is open. *Next version*
+`ecad review` does the same for your list of things to look at before a board is ordered: it fails while something is open.
 
 ## 4. Write a script
 
@@ -82,7 +82,7 @@ Look through what it makes, as you would with your own work.
 
 ## Every command
 
-Words in capitals are yours to fill in. What says *next version* is not in 0.7.0 yet.
+Words in capitals are yours to fill in. What says *After 0.8.0* comes with the version after that one.
 
 ### Start, and other programs
 
@@ -90,7 +90,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | --- | --- |
 | `ecad new FOLDER/NAME` | a new project: an empty schematic, and an empty board beside it |
 | `ecad info PATH` | what is on a board |
-| `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace or CADSTAR, of Gerber files, or of a whole folder of them |
+| `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, of Gerber files, or of a whole folder of them |
 | `ecad convert FILE` | files of today from those of KiCad 5 and older |
 | `ecad show FILE` | shows it in the window, which goes along with each change |
 | `ecad roundtrip PATH` | reads and writes files, and checks that nothing changes |
@@ -106,7 +106,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad join SCHEMATIC U1 U2` | which pins of two chips belong together, such as I2C or USB; `--add` connects them |
 | `ecad feed SCHEMATIC` | which supplies nothing feeds |
 | `ecad block SCHEMATIC ready usb-c` | adds a finished block, such as a USB-C input or a supply; `make`, `keep` and `put` are for blocks of your own |
-| `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. *Next version* |
+| `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. *After 0.8.0* |
 | `ecad number SCHEMATIC` | gives a number to the parts that have none |
 | `ecad tidy SCHEMATIC` | makes the pages easier to read; what is connected stays the same |
 | `ecad trace SCHEMATIC NET PAGE.kicad_sch` | one signal through all sheets, on a page of its own |
@@ -129,7 +129,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad parts edit NAME` | the pins of a symbol: shows, adds, changes, swaps and arranges them |
 | `ecad parts pads NAME` | the pads of a footprint: shows, changes, adds, copies and counts them |
 | `ecad parts give NAME --maker WHO` | checks a part of yours and packs it for everyone |
-| `ecad parts team` | one part library for several people, through a folder or git. *Next version* |
+| `ecad parts team` | one part library for several people, through a folder or git. |
 | `ecad parts follow` | looks for new parts in the public collection |
 | `ecad parts packs`, `ecad parts share` | packs of parts, and making one |
 | `ecad parts check FOLDER`, `ecad parts collect` | for people who look after a collection of parts |
@@ -159,7 +159,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad repeat BOARD U1` | lays equal circuits out like the finished one that `U1` is in |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
-| `ecad swap BOARD` | swaps gates, resistors in one case and pins of an FPGA, so that tracks get short. *Next version* |
+| `ecad swap BOARD` | swaps gates, resistors in one case and pins of an FPGA, so that tracks get short. |
 | `ecad names BOARD` | printed names that are wrong, missing or beside another part |
 | `ecad measure BOARD` | writes the sizes of the board on it, or how far two places are apart |
 
@@ -175,11 +175,11 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad drag BOARD FROM TO` | drags a track or via, and pushes others aside |
 | `ecad fanout BOARD U1` | leads all pads of a chip out |
 | `ecad tune BOARD` | makes tracks as long as fast signals need them |
-| `ecad curve BOARD` | makes the corners of tracks round; `--sharp` makes them sharp again. *Next version* |
+| `ecad curve BOARD` | makes the corners of tracks round; `--sharp` makes them sharp again. |
 | `ecad vias BOARD beside NET` | a wall of vias beside tracks; also at the `edge`, `along` a line or all over an area (`in`) |
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
 | `ecad fill BOARD` | fills the copper areas again; `--only NAME` for one area, net or layer |
-| `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets. *Next version* |
+| `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets. |
 
 ### Check and repair
 
@@ -189,15 +189,15 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad repair BOARD` | repairs what tracks and vias can repair |
 | `ecad why BOARD PLACE` | why things are as they are; without a place, what could be better |
 | `ecad advice BOARD` | tips about signals, power and noise |
-| `ecad quality BOARD` | whether the tracks are good for currents and signals, and not only allowed; with a second board both side by side. *Next version* |
-| `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all`. *Next version* |
-| `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, and how warm it gets in the case. *Next version* |
-| `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other. *Next version* |
+| `ecad quality BOARD` | whether the tracks are good for currents and signals, and not only allowed; with a second board both side by side. *After 0.8.0* |
+| `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all`. |
+| `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, and how warm it gets in the case. |
+| `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other. *After 0.8.0* |
 | `ecad diff BOARD` | what has changed since the last commit or save, or between two files, also Gerber files; `--does` also says what the board does differently |
 | `ecad merge BEFORE MINE THEIRS` | puts the work of two people into one file; `ecad merge --git` teaches git to do it |
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
-| `ecad remarks PROJECT` | what people say about the design and what is open. *Next version* |
-| `ecad review PROJECT` | the list to go through before a board is made. *Next version* |
+| `ecad remarks PROJECT` | what people say about the design and what is open. |
+| `ecad review PROJECT` | the list to go through before a board is made. |
 
 ### Fast signals and radio
 
@@ -207,11 +207,12 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad signals BOARD` | how wide the tracks of fast signals have to be, and why |
 | `ecad edge BOARD` | how clocks and other plain logic arrive: how late, and how much they ring |
 | `ecad eye BOARD` | what each receiver sees of the fast signals, and whether that is enough |
-| `ecad returns BOARD` | where the current of fast signals comes back, and which gaps send it around. *Next version* |
-| `ecad pairs BOARD` | where one line of a pair falls behind; `--mend` puts it right there. *Next version* |
+| `ecad ibis BOARD` | which chips have a signal model of their maker, and what their pins do; `--take U3=flash.ibs` gives a chip one. *After 0.8.0* |
+| `ecad returns BOARD` | where the current of fast signals comes back, and which gaps send it around. |
+| `ecad pairs BOARD` | where one line of a pair falls behind; `--mend` puts it right there. |
 | `ecad impedance BOARD` | how quiet the supply of each chip is, and which capacitor is missing |
 | `ecad noise BOARD` | which signals and regulators a test house would hear |
-| `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. *Next version* |
+| `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. |
 | `ecad vna BOARD` | what a network analyzer would see of antennas and lines |
 
 ### Try it before you order
@@ -219,12 +220,12 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | Command | What it does |
 | --- | --- |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values |
-| `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together. *Next version* |
+| `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together. *After 0.8.0* |
 | `ecad simulate BOARD` | volts, amps and heat of the whole board; `--lost NET` tells where a supply loses voltage |
 | `ecad live BOARD STEP` | runs the board as if it lay on the table: which lamps shine, what turns |
-| `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. *Next version* |
-| `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. *Next version* |
-| `ecad ages BOARD` | what wears out first, and when. *Next version* |
+| `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. |
+| `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. |
+| `ecad ages BOARD` | what wears out first, and when. |
 | `ecad first BOARD` | the first switch-on of the real board: where to measure, and what is broken |
 
 ### Files for the factory
@@ -233,16 +234,16 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | --- | --- |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
 | `ecad fab BOARD FOLDER` | Gerbers, drill files, positions of the parts and the list to order by |
-| `ecad build BOARD` | a page for the browser for soldering by hand: where each part goes, and what is done. *Next version* |
+| `ecad build BOARD` | a page for the browser for soldering by hand: where each part goes, and what is done. *After 0.8.0* |
 | `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory |
 | `ecad drawing BOARD OUT.pdf` | drawings for the board house and for assembly |
-| `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing. *Next version* |
-| `ecad backdrill BOARD` | which holes have ends that harm fast signals, and drilling those away. *Next version* |
-| `ecad probes BOARD` | which nets needles reach to test the finished board, and new spots for the others. *Next version* |
+| `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing. |
+| `ecad backdrill BOARD` | which holes have ends that harm fast signals, and drilling those away. |
+| `ecad probes BOARD` | which nets needles reach to test the finished board, and new spots for the others. |
 | `ecad ipc2581 BOARD OUT.xml` | the whole board in one file, as IPC-2581 |
 | `ecad odb BOARD OUT.tgz` | the same as ODB++ |
 | `ecad step BOARD OUT.step` | the board with its parts for mechanical programs |
-| `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader. *Next version* |
+| `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader. |
 | `ecad print FILE OUT.pdf` | all pages of a schematic, or all layers of a board in true size |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them |

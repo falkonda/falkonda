@@ -1,4 +1,4 @@
-//! Headers of JST for cables: XH, PH, EH, ZH, VH, XA, ZE, PHD, PUD, GH, SH.
+//! Headers of JST for cables: XH, PH, EH, ZH, VH, XA, ZE, PHD, PUD, GH, SH, SUR, SHL.
 //!
 //! All sizes are those that JST prints in the sheet of the series (eXH, ePH, ...): the tables with A, from
 //! the first contact to the last, and B, the length of the body, the drawings for its depth, and the
@@ -303,6 +303,7 @@ impl Through {
 struct Flat {
     series: &'static str,
     part: [&'static str; 2],
+    digits: usize,
     places: RangeInclusive<usize>,
     more: &'static [usize],
     pitch: f64,
@@ -311,7 +312,7 @@ struct Flat {
     layout: [f64; 3],
     /// How wide these are, and from the middle of the last contact to the tab.
     wide: [f64; 3],
-    /// How deep the body is, and how far the tabs stand out of it.
+    /// How deep the body is, and how far the tabs stand out of it (less than nothing if they lie within).
     body: [f64; 2],
     is_flat: bool,
     /// Up to how many contacts there is a 3D body.
@@ -321,6 +322,7 @@ struct Flat {
 const GH: Flat = Flat {
     series: "GH",
     part: ["BM", "B-GHS-TBT"],
+    digits: 2,
     places: 2..=15,
     more: &[],
     pitch: 1.25,
@@ -344,7 +346,106 @@ const SH: Flat = Flat {
     ..GH
 };
 
-const FLAT: [Flat; 4] = [
+/// The next ones have no 3D body.
+const ZE_FLAT: Flat = Flat {
+    series: "ZE",
+    part: ["BM", "B-ZESS-TBT"],
+    places: 2..=16,
+    pitch: 1.5,
+    longer: 6.0,
+    layout: [7.9, 2.4, 3.3],
+    wide: [0.8, 1.8, 1.7],
+    body: [5.8, 0.4],
+    models: 0,
+    ..GH
+};
+
+/// The sheet leaves out some counts that others name, for the upright ones above all.
+const SUR: Flat = Flat {
+    series: "SUR",
+    part: ["BM", "B-SURS-TF"],
+    places: 2..=6,
+    more: &[8, 10, 12, 14, 15, 16, 17, 20],
+    pitch: 0.8,
+    longer: 3.0,
+    layout: [2.8, 1.1, 1.7],
+    wide: [0.5, 1.2, 0.7],
+    body: [2.0, 0.3],
+    models: 0,
+    ..GH
+};
+
+/// JST measures these from the edge of the header: the pads end 7.5 and 9 mm behind it.
+const PH_FLAT: Flat = Flat {
+    series: "PH",
+    part: ["B", "B-PH-SM4-TB"],
+    digits: 1,
+    places: 2..=16,
+    pitch: 2.0,
+    longer: 5.95,
+    layout: [6.5, 5.5, 3.0],
+    wide: [1.0, 1.6, 1.6],
+    body: [5.0, -1.0],
+    models: 0,
+    ..GH
+};
+
+const FLAT: [Flat; 12] = [
+    ZE_FLAT,
+    Flat {
+        part: ["SM", "B-ZESS-TB"],
+        layout: [8.05, 2.9, 3.8],
+        body: [7.5, -1.45],
+        is_flat: true,
+        ..ZE_FLAT
+    },
+    SUR,
+    Flat {
+        part: ["SM", "B-SURS-TF"],
+        more: &[8, 10, 12, 14, 15, 16, 17, 20, 22],
+        layout: [3.3, 1.0, 1.7],
+        body: [2.7, 0.35],
+        is_flat: true,
+        ..SUR
+    },
+    Flat {
+        series: "SHL",
+        part: ["SM", "B-SHLS-TF"],
+        places: 5..=8,
+        more: &[2, 10, 11, 12, 14, 16, 20, 22, 26, 30],
+        pitch: 1.0,
+        longer: 3.8,
+        layout: [4.6, 1.25, 1.7],
+        wide: [0.6, 0.9, 1.0],
+        body: [4.1, -0.7],
+        is_flat: true,
+        models: 0,
+        ..GH
+    },
+    PH_FLAT,
+    Flat {
+        part: ["S", "B-PH-SM4-TB"],
+        places: 2..=15,
+        longer: 5.9,
+        layout: [9.2, 3.5, 3.4],
+        wide: [1.0, 1.5, 1.6],
+        body: [7.6, 0.2],
+        is_flat: true,
+        ..PH_FLAT
+    },
+    Flat {
+        series: "ZH",
+        part: ["B", "B-ZR-SM4-TF"],
+        digits: 1,
+        places: 2..=13,
+        pitch: 1.5,
+        longer: 4.5,
+        layout: [5.1, 3.7, 2.3],
+        wide: [0.7, 1.5, 1.3],
+        body: [3.7, -0.6],
+        models: 0,
+        ..GH
+    },
     GH,
     Flat {
         part: ["SM", "B-GHS-TB"],
@@ -367,7 +468,8 @@ const FLAT: [Flat; 4] = [
 impl Flat {
     fn plug(&self, count: usize) -> Plug {
         let &Flat { series, part, pitch, longer, layout, wide, body, is_flat, .. } = self;
-        let part = format!("{}{count:02}{}", part[0], part[1]);
+        let digits = self.digits;
+        let part = format!("{}{count:0digits$}{}", part[0], part[1]);
         let side = if is_flat { "Horizontal" } else { "Vertical" };
         let name = format!("JST_{series}_{part}_1x{count:02}-1MP_P{pitch:.2}mm_{side}");
         let long = (count - 1) as f64 * pitch;

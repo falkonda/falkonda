@@ -6,7 +6,7 @@ is called.
 ![A tool is found by saying what it should do](../pictures/find-anything.webp)
 
 **Three ways to every tool:** press `Ctrl K` and say it in your own words, click **All tools**, or click a part with the right button. A grey tool says what it needs
-first. What says *next version* is not in 0.7.0 yet, and 0.7.0 has [other names](keys.md#new-names) for some.
+first. What says *After 0.8.0* comes with the version after that one. Before 0.8.0 some had [other names](keys.md#new-names).
 
 ## Draw and place
 
@@ -18,7 +18,7 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Application circuit** | `Shift A` | What a chip needs around it: its capacitors and resistors, with their wires |
 | **Place power symbol** | `P` | Ground, 3V3 and other supplies |
 | **Power connector** |  | For each supply that nothing feeds yet |
-| **Power supply designer** |  | Say what goes in and what comes out, and choose among finished supplies. *Next version* |
+| **Power supply designer** |  | Say what goes in and what comes out, and choose among finished supplies. *After 0.8.0* |
 | **Text** | `T` | A title, or what somebody has to know |
 | **Auto-place parts** | `Shift M` | Finds the best place for each one, or for the selected ones. Lays no tracks |
 | **Auto-place and autoroute** | `Shift F8` | Places the parts, lays the tracks and checks the board, all in one go |
@@ -71,7 +71,7 @@ For what is there already. Select it first, then a right click offers all that f
 | **Autoplace fields** | `O` | Puts name and value beside the part, where they are easy to read |
 | **Assign usual footprints** | `Shift U` | For all parts that have none yet |
 | **Pin planner** |  | Better pins for the processor, so that tracks get short |
-| **Pin and gate swap** |  | Gates and pins that do the same change places, so that tracks get short. *Next version* |
+| **Pin and gate swap** |  | Gates and pins that do the same change places, so that tracks get short. |
 | **Silkscreen names** |  | All names of parts, or without those of small ones where it is tight |
 | **Align left** |  | Their left edges on one line |
 | **Align in a column** |  | One below the other, by their middles |
@@ -97,8 +97,8 @@ Do it well once, then never again. How to use them: [Bigger schematics](bigger-s
 | **Footprint editor** |  | Its pads, holes and print, or a new one |
 | **Import parts** |  | Files from a maker or a library site |
 | **Part libraries** |  | What you added, packs from others, and sharing your own |
-| **Team library** |  | The same parts for all of you, through a folder or git. Who changed what. *Next version* |
-| **Update from library** |  | What was changed in your team's library since you took a part from it. *Next version* |
+| **Team library** |  | The same parts for all of you, through a folder or git. Who changed what. |
+| **Update from library** |  | What was changed in your team's library since you took a part from it. |
 | **Share a part** |  | It goes into Falkonda's collection for everyone, once it was checked |
 
 ## Connect
@@ -122,10 +122,10 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Via stitching** |  | A wall beside a fast track or at the board's edge, or all over an area |
 | **Tune length** | `L` | For signals that have to arrive together |
 | **Refill all zones** | `B` | After tracks or parts have moved |
-| **Refill selected zones** |  | The others keep their copper. Quicker on large boards. *Next version* |
-| **Teardrops** |  | Tracks get wider at pads and vias, so they don't tear off there. *Next version* |
-| **Fillet tracks** |  | Makes the corners round: of the selected tracks, or of all. *Next version* |
-| **Remove track fillets** |  | Makes round corners sharp again: of the selected tracks, or of all. *Next version* |
+| **Refill selected zones** |  | The others keep their copper. Quicker on large boards. |
+| **Teardrops** |  | Tracks get wider at pads and vias, so they don't tear off there. |
+| **Fillet tracks** |  | Makes the corners round: of the selected tracks, or of all. |
+| **Remove track fillets** |  | Makes round corners sharp again: of the selected tracks, or of all. |
 
 ## Check
 
@@ -136,13 +136,13 @@ What a program can find before the factory does. How to use them: [Check and rep
 | **Design rule check (DRC)** | `F7` | Distances, holes, connections and solder, with a way to put them right |
 | **Fix errors** |  | All that the app can put right by itself |
 | **Inspect: what is this, and why?** | `?` | For the part, track or place under the pointer |
-| **Return current path** | `Shift F12` | Where the current of a signal flows back, and whether a gap is in its way. *Next version* |
-| **Differential pair check** | `Alt F7` | Where one line of a pair falls behind, and buttons that mend it. *Next version* |
+| **Return current path** | `Shift F12` | Where the current of a signal flows back, and whether a gap is in its way. |
+| **Differential pair check** | `Alt F7` | Where one line of a pair falls behind, and buttons that mend it. |
 | **Signal integrity and EMC** | `Shift F7` | Do clocks ring, does fast data arrive, and how loud is it for FCC and CE |
-| **Check in enclosure** | `Shift F5` | Do plugs meet their openings, is a part in the way, how warm does it get. *Next version* |
+| **Check in enclosure** | `Shift F5` | Do plugs meet their openings, is a part in the way, how warm does it get. |
 | **Multi-board assembly** |  | Which plug goes to which board, the cables between them, and whether all fit into one case |
-| **Comments** | `Shift F9` | Say something about a place. Others answer there, and tick it off. *Next version* |
-| **Design review** |  | The list to go through before the board is made: what no program can see. *Next version* |
+| **Comments** | `Shift F9` | Say something about a place. Others answer there, and tick it off. |
+| **Design review** |  | The list to go through before the board is made: what no program can see. |
 | **Compare versions** |  | What has changed against an earlier version or another file |
 
 ## Simulate
@@ -153,12 +153,12 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | --- | --- | --- |
 | **Live simulation** | `F11` | Switch the board on and try it out: buttons, lights, voltages |
 | **SPICE simulation** | `Shift F11` | The circuit in plots: voltages and currents over time and frequency |
-| **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *Next version* |
+| **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *After 0.8.0* |
 | **Power and thermal analysis** | `F10` | How warm it gets, and where voltage is lost |
-| **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. *Next version* |
-| **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. *Next version* |
-| **Failure analysis** | `Alt F12` | Breaks each part once: what dies, and whether your test finds it. *Next version* |
-| **Lifetime** | `Alt A` | What ages, and when: relays, fans, batteries, lamps, memories. *Next version* |
+| **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. |
+| **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. |
+| **Failure analysis** | `Alt F12` | Breaks each part once: what dies, and whether your test finds it. |
+| **Lifetime** | `Alt A` | What ages, and when: relays, fans, batteries, lamps, memories. |
 | **Network analyzer** | `F12` | Measures antennas, coils and fast lines |
 
 ## Look
@@ -197,15 +197,15 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | --- | --- | --- |
 | **Fabrication files (Gerber)** | `Ctrl M` | Copper, holes, mask and part places in one folder |
 | **Bill of materials (BOM)** |  | Parts to buy: what they cost, who has them, and lists to order by |
-| **Interactive BOM** |  | For soldering by hand: a page that shows where each part goes. *Next version* |
+| **Interactive BOM** |  | For soldering by hand: a page that shows where each part goes. *After 0.8.0* |
 | **Fabrication drawings** |  | For the board house and assembly: sizes, holes, layers and parts on paper |
 | **Print or export a PDF** | `Ctrl P` | The schematic, or layers of the board |
 | **Panelize** |  | Several boards on one sheet, the same or different ones, to break apart later |
-| **Copper balancing** |  | Dots where a layer has too little copper, so that the board stays flat. *Next version* |
-| **Backdrilling** |  | Finds holes whose unused ends harm fast signals, and has those drilled away. *Next version* |
-| **Test points** |  | What the needles of a factory reach, and new spots for the rest. *Next version* |
+| **Copper balancing** |  | Dots where a layer has too little copper, so that the board stays flat. |
+| **Backdrilling** |  | Finds holes whose unused ends harm fast signals, and has those drilled away. |
+| **Test points** |  | What the needles of a factory reach, and new spots for the rest. |
 | **Export STEP** |  | The board with all parts, for whoever draws its case |
-| **Export 3D PDF** |  | For somebody without a program for boards: they turn it in Acrobat. *Next version* |
+| **Export 3D PDF** |  | For somebody without a program for boards: they turn it in Acrobat. |
 | **Board bring-up** | `Shift F10` | Your real board is here: where to measure, and what is broken |
 
 ## File

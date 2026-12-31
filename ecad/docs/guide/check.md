@@ -28,7 +28,7 @@ it is so wide or so close, and what would be better.
 
 ## Are the tracks good, not only allowed?
 
-*Comes with the next version.*
+*Comes after 0.8.0.*
 
 A board can keep every rule and still work badly: a supply track that gets warm, a capacitor that is close to its chip but far away along the copper, a pair
 whose lines go separate ways.
@@ -40,8 +40,6 @@ your board, a calculation, or our opinion.
 
 ## Will it solder?
 
-*Comes with the next version.*
-
 In the oven, the solder at one end of a tiny part can melt first and pull the part upright. The list of mistakes names such parts, says why, and offers a
 repair: thin bridges to the copper area, another track width at the pad, or equal paste. If all is well, a line at its end says how fast the oven may warm
 up. This is an estimate, not a promise.
@@ -49,8 +47,6 @@ up. This is an estimate, not a promise.
 **When it matters:** for parts of size 0402 and smaller, if a factory puts them on. By hand you would notice.
 
 ## Does it fit its case?
-
-*Comes with the next version.*
 
 You have the case as a drawing, and you want to know if the plug meets its hole.
 
@@ -73,8 +69,6 @@ No case yet? Falkonda makes one around your board: [A board and its case](../../
 
 ## Say something about a place
 
-*Comes with the next version.*
-
 ![A question is written at a button, and stays there with a number](../pictures/remark.webp)
 
 "Is there room for a finger?" belongs at the button, not into an e-mail.
@@ -87,8 +81,6 @@ Anyone can answer, or press **Done**. **About everything** is for what has no pl
 are still open.
 
 ## Go through the list, with somebody else
-
-*Comes with the next version.*
 
 ![A list of points to look at before the board is ordered](../pictures/the-review.webp)
 

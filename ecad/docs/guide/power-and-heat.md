@@ -24,16 +24,12 @@ should stay below 60.
 
 ### In 3D
 
-*Comes with the next version.*
-
 ![The same board in 3D, each part in the colour of its inside](../pictures/warmth-in-3d.webp)
 
 Click **See it in 3D**, or the tick **How warm it gets** in the 3D view. Each part has the colour of its inside, and the pointer tells its temperature. A grey
 part can't be simulated yet, so nobody knows how warm it gets.
 
 ## Where voltage is lost
-
-*The colours come with the next version. 0.7.0 tells it in the list.*
 
 ![The copper of a supply in the colours of what is lost along it](../pictures/lost-voltage.webp)
 
@@ -73,8 +69,6 @@ How much its current changes at once is a guess. Your data sheet knows better: t
 **What to learn from it:** a capacitor right at the pin does more than a large one that is 20 mm away.
 
 ## How long capacitors last
-
-*Comes with the next version.*
 
 Electrolytic capacitors dry out, twice as fast for every 10 °C more. **How long capacitors last** tells the years for each of them if the board is always on, from
 its simulated warmth and the hours that its maker promises. These hours have to be on the board, in a field `Life` such as `2000 h at 105 °C`, or in the value or

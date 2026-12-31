@@ -21,7 +21,7 @@ You changed a lot and want to know what. Or two people worked on the same board,
 
 ## Compare it with what the factory got
 
-*Comes with the next version.*
+*Comes after 0.8.0.*
 
 Is the board that lies here the one that was ordered?
 
@@ -35,8 +35,6 @@ programs round.
 **When you need it:** somebody wants to order the board again after a year, and nobody knows which file it was.
 
 ## See what the board does differently
-
-*Comes with the next version.*
 
 For a board, **What it does** stands above that list. *Simulate → Compare versions* leads there, too. Falkonda powers up both versions in simulation and says what is different:
 

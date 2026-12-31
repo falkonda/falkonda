@@ -93,8 +93,6 @@ says why. Falkonda knows STM32, RP2040, RP2350, ESP32 (also S2, S3, C3 and C6), 
 
 ## Swap gates and pins that do the same
 
-*Comes with the next version.*
-
 ![Gates of a chip change places, and the lines between the parts stop crossing](../pictures/swap-gates.webp)
 
 A chip with four gates doesn't care which gate does which job, and a bus driver doesn't care which line carries which bit. The tracks do: swapped the

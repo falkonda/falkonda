@@ -1,6 +1,6 @@
 //! Transistors and small chips with 3 to 6 bent leads. Pads by IPC-7351B.
 
-use crate::draw::renamed;
+use crate::draw::{longer, renamed};
 use ecad_package::{Density, Package, Pins, Size};
 
 struct Family {
@@ -77,7 +77,23 @@ const FAMILIES: [Family; 5] = [
 
 pub(crate) fn all() -> Vec<(String, String)> {
     let each = |f: &'static Family| f.names.iter().map(|&(leads, name)| f.file(leads, name));
-    FAMILIES.iter().flat_map(each).collect()
+    let mut out: Vec<_> = FAMILIES.iter().flat_map(each).collect();
+    // KiCad writes the word in two ways.
+    for (name, by_hand) in [
+        ("SOT-23", "_Handsoldering"),
+        ("SOT-23-5", "_HandSoldering"),
+        ("SOT-23-6", "_Handsoldering"),
+        ("TSOT-23", "_HandSoldering"),
+        ("TSOT-23-5", "_HandSoldering"),
+        ("TSOT-23-6", "_HandSoldering"),
+    ] {
+        let (_, text) = out.iter().find(|(n, _)| n == name).expect("it is one of those above");
+        let full = format!("{name}{by_hand}");
+        let text = longer(text).replace(&format!("\"{name}\""), &format!("\"{full}\""));
+        let text = text.replace("IPC-7351B\"", "IPC-7351B, longer for soldering by hand\"");
+        out.push((full, text));
+    }
+    out
 }
 
 impl Family {

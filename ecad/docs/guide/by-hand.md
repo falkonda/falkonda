@@ -61,8 +61,6 @@ A chip with pads all around, or with balls below it, needs a way out for each of
 
 ## Round corners
 
-*Comes with the next version.*
-
 ![The corners of all tracks become round, and sharp again](../pictures/round-corners.webp)
 
 New tracks turn at 45 degrees. Choose **Round** under *Corners* in the panel beside the track, and they bend in arcs instead, also those that you draw with
@@ -113,7 +111,7 @@ They need ground on two layers to join: draw it with `P` first.
 A new board has a ground area already.
 
 **Large boards** take some seconds to fill. Select one area and press **Fill only what is selected** at the right: the others keep their copper, but for
-those that must make room. *This comes with the next version.*
+those that must make room.
 
 ## Keep an area free
 
@@ -127,8 +125,6 @@ those that must make room. *This comes with the next version.*
 anything.
 
 ## Teardrops
-
-*Comes with the next version.*
 
 ![Tracks get wider where they meet pads and vias](../pictures/teardrops.webp)
 
