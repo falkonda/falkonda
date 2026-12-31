@@ -30,7 +30,7 @@ board and files go the same way. `ecad-diff`'s `factory.rs` turns that into chan
   554 within 0.5 % of the area in KiCad 11 rc1's viewer (`kicad-cli gerber diff`), 110 more the same as gerbv to a few pixels. The other 9: five
   printings within 1.5 % of KiCad where gerbv draws cleared macros dark; two with lines of no width; two assembly drawings where KiCad gave no answer in 40 s.
 - Where KiCad and gerbv disagree, it is mostly macros: rc1's command line draws them upside down (Flashpads test, up to 22 % off). We do as gerbv and the description.
-- Files → board → files: 35 of 41 sets without a difference above 0.005 mm. Left: via rings inside the 14-layer LimeSDR (up to 2.7 mm² a layer), a
+- Files → board → files: 32 of 38 sets without a difference above 0.005 mm. Left: via rings inside the 14-layer LimeSDR (up to 2.7 mm² a layer), a
   missing mask file in two of DipTrace (ours opens the mask), rounded mask corners in P-CAD, below 0.1 mm² in OrCAD and Siemens.
 - Damaged: 1,800 own and thousands of foreign files cut, shifted and with wrong bytes: no crash (`tests/damaged.rs`; `DAMAGED=FOLDER TIMES=40` for others).
 - Largest: LimeSDR, 14 layers, in 7.7 s; most in well below 0.1 s.
