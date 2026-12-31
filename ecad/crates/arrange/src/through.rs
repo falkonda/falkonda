@@ -22,8 +22,9 @@ const FIELD: usize = 40;
 /// What a pad costs right beside a chip with so many signals for each millimetre of its sides, or more. They all have
 /// to get out there, on every layer, and each pad beside it stands in the way with its via. It falls to nothing over
 /// so many millimetres for each signal per millimetre, up to the last number. On a board of professionals with a chip of
-/// 784 pins, 46 pads were on 6 mm around it, and 110 to 170 on ours, which could not be connected.
-const BESIDE: f64 = 15.0;
+/// 784 pins, 46 pads were on 6 mm around it, and 110 to 170 on ours, which could not be connected. With 15 instead of 40 one start
+/// in four still left 134 there, and after 12 rounds of the router 383 wires were in conflict instead of 133.
+const BESIDE: f64 = 40.0;
 const CROWD: f64 = 2.0;
 const WIDE: f64 = 1.7;
 const WIDEST: f64 = 6.0;
