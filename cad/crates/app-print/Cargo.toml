@@ -1,0 +1,15 @@
+# 3D printing: cuts a part into layers, fills them with real tool paths, says which side goes down and what to look out for, and writes
+# the G-code. Knows nothing of the window: it takes triangles and gives numbers, lines and strands.
+[package]
+name = "app-print"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rayon = "1"
+spade = "2"

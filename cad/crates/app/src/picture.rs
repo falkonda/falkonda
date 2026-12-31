@@ -230,6 +230,8 @@ impl App {
         self.show_table(false);
         self.close_picture();
         self.close_trial();
+        self.close_flat();
+        self.close_print();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
         if w.models().iter().all(|m| m.hide) { self.tell("There is nothing solid to take a picture of yet", None); return; }

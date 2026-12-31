@@ -11,7 +11,7 @@ use app_ui::geom::Pt;
 use std::path::PathBuf;
 
 /// A desk with an empty drawer: settings and projects of its own, gone when the test is over.
-pub struct Desk { pub s: Script, home: PathBuf }
+pub struct Desk { pub s: Script, pub home: PathBuf }
 impl Drop for Desk { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.home); } }
 impl Desk {
     pub fn new(name: &str) -> Self {

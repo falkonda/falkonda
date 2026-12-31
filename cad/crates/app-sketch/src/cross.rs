@@ -97,8 +97,10 @@ pub fn meetings(c: &Curve, [a, b]: [f64; 2], d: &Curve, [e, f]: [f64; 2], tol: f
 pub fn own(c: &Curve, [a, b]: [f64; 2], tol: f64) -> Vec<Meeting> {
     let l = legs(c, c.beads_in(a, b));
     let ring = c.at(a).dist(c.at(b)) <= tol;
-    // neighbours only share an end: they hardly bend
-    let far = |i: usize, j: usize| j > i + 1 && !(ring && i == 0 && j + 1 == l.len());
+    // neighbours only share an end: they hardly bend. What lies between them can be next to nothing
+    let long: Vec<f64> = std::iter::once(0.0).chain(l.iter().scan(0.0, |s, g| { *s += g.long(); Some(*s) })).collect();
+    let all = long[l.len()];
+    let far = |i: usize, j: usize| j > i && long[j] - long[i + 1] > 4.0 * tol && !(ring && long[i] + all - long[j + 1] <= 4.0 * tol);
     let todo: Vec<(Leg, Leg)> = (0..l.len()).flat_map(|i| (0..l.len()).map(move |j| (i, j))).filter(|&(i, j)| far(i, j) && !apart(&l[i], &l[j], tol)).map(|(i, j)| (l[i], l[j])).collect();
     if todo.is_empty() { return vec![]; }
     settle(c, [a, b], c, [a, b], todo, tol)
@@ -143,9 +145,12 @@ fn settle(c: &Curve, [a, b]: [f64; 2], d: &Curve, [e, f]: [f64; 2], mut todo: Ve
     }
     out.sort_by(|a, b| a.t.total_cmp(&b.t));
     // what lies on the other one all the way between two of them is one touch
+    let own = std::ptr::eq(c, d);
     let same = |m: &Meeting, n: &Meeting| m.p.dist(n.p) <= 2.0 * tol && (m.s - n.s).abs() < 0.5 * (f - e) || {
+        // a curve always lies on itself: what counts is the other part of it that runs along there
+        let [e, f] = if own { [m.s.min(n.s), m.s.max(n.s)] } else { [e, f] };
         let near = |k: f64| { let p = c.at(m.t + (n.t - m.t) * k); p.dist(d.at(d.nearest(p, e, f))) <= tol };
-        [0.25, 0.5, 0.75].into_iter().all(near)
+        !(own && e < n.t && f > m.t) && [0.25, 0.5, 0.75].into_iter().all(near)
     };
     let mut runs: Vec<Vec<Meeting>> = vec![];
     for m in out {
@@ -195,7 +200,7 @@ mod tests {
         let mut dice = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed >> 11) as f64 / (1u64 << 53) as f64 };
         let mut some = 0;
         for i in 0..60 {
-            let mut wild = |n: usize| { let p: Vec<Point2> = (0..n).map(|_| Point2::new(dice() * 100.0, dice() * 100.0)).collect(); Recipe::Through { n, handle: vec![None; n], closed: i % 2 == 0 }.curve(&p) };
+            let mut wild = |n: usize| { let p: Vec<Point2> = (0..n).map(|_| Point2::new(dice() * 100.0, dice() * 100.0)).collect(); Recipe::Through { n, handle: vec![None; n], bend: [None; 2], closed: i % 2 == 0 }.curve(&p) };
             let (c, d) = (wild(3 + i % 5), wild(3 + i % 4));
             let l = all(&c, &d);
             let poly = |c: &Curve| { let [a, b] = c.domain(); (0..=3000).map(|i| c.at(a + (b - a) * f64::from(i) / 3000.0)).collect::<Vec<_>>() };
@@ -215,12 +220,15 @@ mod tests {
     #[test]
     fn a_loop_crosses_itself() {
         let p = [(0.0, 0.0), (30.0, 20.0), (15.0, 35.0), (0.0, 20.0), (30.0, 0.0)].map(|(x, y)| Point2::new(x, y));
-        let c = Recipe::Through { n: 5, handle: vec![None; 5], closed: false }.curve(&p);
+        let c = Recipe::Through { n: 5, handle: vec![None; 5], bend: [None; 2], closed: false }.curve(&p);
         let l = own(&c, c.domain(), 1e-6);
         assert_eq!(l.len(), 1);
         assert!(c.at(l[0].t).dist(c.at(l[0].s)) < 1e-9 && l[0].s - l[0].t > 10.0 && (l[0].p.x - 15.0).abs() < 1e-9);
-        let ring = Recipe::Through { n: 4, handle: vec![None; 4], closed: true };
+        let ring = Recipe::Through { n: 4, handle: vec![None; 4], bend: [None; 2], closed: true };
         assert!({ let c = ring.curve(&p[..4]); own(&c, c.domain(), 1e-6) }.is_empty());
+        // a waist that is too narrow: both sides cross each other twice
+        let waist = [[0.0, 0.0], [30.0, 21.0], [60.0, 0.0], [80.0, 20.0], [60.0, 40.0], [30.0, 19.0], [0.0, 40.0], [-20.0, 20.0]].map(|[x, y]| Point2::new(x, y));
+        assert_eq!({ let c = Recipe::Through { n: 8, handle: vec![None; 8], bend: [None; 2], closed: true }.curve(&waist); own(&c, c.domain(), 1e-6).len() }, 2);
         let eight = [p[0], p[2], Point2::new(30.0, 0.0), Point2::new(0.0, 35.0)];
         assert_eq!({ let c = ring.curve(&eight); own(&c, c.domain(), 1e-6).len() }, 1);
     }

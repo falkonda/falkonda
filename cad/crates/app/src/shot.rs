@@ -43,7 +43,7 @@ impl Script {
             moves = self.f.tick();
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
-            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.print_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
         }
         Ok(())
     }
@@ -128,6 +128,11 @@ impl Script {
             "size" => { let s = size_of(w.first().unwrap_or(&"")).ok_or("size wants 1600x940")?; self.size = s; self.f.resize(s, self.scale); }
             "words" => { self.rest()?; for e in &self.f.ui.tree.n { if let Kind::Text(q) = &e.kind && !e.r.meet(e.seen).is_empty() { println!("{:5.0} {:5.0} {:5.0} {:4.0}  {}", e.r.x, e.r.y, e.r.w, e.r.h, q.spans.iter().map(|s| s.text.as_str()).collect::<String>()); } } }
             "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
+            "flat" => { self.rest()?; if self.f.app.laid().is_none() { self.f.app.open_flat(None); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.flat_write(PathBuf::from(p)); } println!("{}", crate::metal::report(&self.f.app)?); }
+            "print" => { self.rest()?; if self.f.app.prints().is_none() { self.f.app.open_print(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { let p = PathBuf::from(p); let steps = p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("3mf")); crate::print::report(&self.f.app)?; let make = self.f.app.print_bytes(steps).ok_or("nothing is sliced")?; app_doc::file::replace(&p, &make()).map_err(|e| format!("{}: {e}", p.display()))?; } }
+            "printer" => { self.rest()?; let id = w.join(" "); let p = app_print::PRINTERS.iter().find(|p| p.id == id).ok_or_else(|| format!("no printer {id}. There are: {}", app_print::PRINTERS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.printer = p.id.into()); }
+            "filament" => { self.rest()?; let id = w.join(" "); let p = app_print::FILAMENTS.iter().find(|p| p.id == id).ok_or_else(|| format!("no filament {id}. There are: {}", app_print::FILAMENTS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.filament = p.id.into()); }
+            "printed" => { self.rest()?; println!("{}", crate::print::report(&self.f.app)?); }
             "stands" => { self.rest()?; println!("{}", crate::trial::report(self.f.app.work().ok_or("no part is open")?)); }
             "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
             "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
@@ -186,10 +191,11 @@ impl Script {
                 std::fs::write(to.join(format!("{pictures:02}.png")), png(&px, size.w, size.h).ok_or("no picture")?).map_err(|e| format!("{}: {e}", to.display()))?;
                 pictures += 1;
             }
-            if self.f.app.worker.busy() || self.f.app.coming.is_some() || moves { still = 0; } else { still += 1; }
+            if self.f.app.worker.works() || self.f.app.coming.is_some() || moves { still = 0; } else { still += 1; }
         }
+        let done = ms(from);
         let say = |t: Option<f64>| t.map_or("never".into(), |t| format!("{:.1} s", t / 1e3));
-        println!("first part {}, all shapes {}, fine {}, all done {:.1} s (with every step, where a file has them); the window stood still for {:.0} ms at most, {:.1} s after the start", say(part), say(first), say(shape), ms(from) / 1e3, worst.0, worst.1 / 1e3);
+        println!("first part {}, all shapes {}, fine {}, all done {:.1} s (with every step, where a file has them); the window stood still for {:.0} ms at most, {:.1} s after the start", say(part), say(first), say(shape), done / 1e3, worst.0, worst.1 / 1e3);
         Ok(())
     }
 

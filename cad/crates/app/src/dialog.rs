@@ -40,6 +40,18 @@ pub fn photo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static)
     ask(a, Ask { title: "Choose a photo".into(), name: None, kinds: vec![("Photos".into(), crate::files::PHOTOS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
+/// Asks for a drawing that goes into a sketch.
+pub fn drawing(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose a drawing".into(), name: None, kinds: vec![("Drawings".into(), app_bring::Kind::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
+/// Asks for a picture to draw over.
+pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose a picture".into(), name: None, kinds: vec![("Pictures".into(), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
 /// Asks for music.
 pub fn music(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
@@ -67,7 +79,7 @@ impl App {
         let guests = self.guests.maker.as_ref().map_or(vec![], |m| m.ends());
         let s = |l: &[&str]| l.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
         let folder = self.set.folder.clone();
-        ask(self, Ask { title: "Open".into(), name: None, kinds: vec![("Everything it can open".into(), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "step", "stp", "p21", app_board::END]), guests].concat()), ("Projects".into(), s(&[END])), ("Circuit boards of KiCad".into(), s(&[app_board::END])), ("Fusion 360".into(), s(&["f3d", "f3z"])), ("SolidWorks".into(), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"]))], folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
+        ask(self, Ask { title: "Open".into(), name: None, kinds: vec![("Everything it can open".into(), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), ("Projects".into(), s(&[END])), ("Circuit boards of KiCad".into(), s(&[app_board::END])), ("Fusion 360".into(), s(&["f3d", "f3z"])), ("SolidWorks".into(), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), ("Meshes".into(), s(&app_mesh::Kind::ENDS)), ("Drawings".into(), s(&app_bring::Kind::ENDS))], folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
     }
     /// Asks for a circuit board and makes a case around it.
     pub fn board_dialog(&mut self) { self.ask_board(|a, p| a.bring_board(p)); }

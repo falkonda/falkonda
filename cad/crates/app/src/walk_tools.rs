@@ -115,11 +115,26 @@ fn an_edge_is_rounded_or_cut_whatever_comes_first() {
     d.holds(28800.0 - 2.0 * 60.0);
     // two sizes, then the other way round
     let mut d = Desk::block("chamfer-two", 60.0, 40.0, 12.0);
-    d.go("key Shift F").hit(0.0, -20.0, 12.0).go("type 2; click Two sizes; type 5");
+    d.go("key Shift F").hit(0.0, -20.0, 12.0).go("type 2; click Two; type 5");
     let sizes = |d: &Desk| { let w = d.app().work().unwrap(); let Some(Does::Chamfer(c)) = w.part.steps.last().map(|s| &s.does) else { panic!("no chamfer") }; (c.r.0.clone(), c.other.clone().map_or(String::new(), |o| o.0)) };
     d.go("click Swap sides; key Enter");
     assert_eq!(sizes(&d), ("2".into(), "5".into()));
     d.holds(28800.0 - 0.5 * 2.0 * 5.0 * 60.0);
+    // a size and an angle: on the face that was picked, then on the other one
+    let mut d = Desk::block("chamfer-angle", 60.0, 40.0, 12.0);
+    d.go("key Shift F").hit(0.0, -20.0, 12.0).go("type 2; click Angle; key Tab; type 60; key Enter");
+    let a = 60f64.to_radians().tan();
+    d.holds(28800.0 - 0.5 * 2.0 * 2.0 * a * 60.0);
+    let turn = |d: &Desk| matches!(d.app().work().unwrap().part.steps.last().map(|s| &s.does), Some(Does::Chamfer(c)) if c.turn);
+    assert!(!turn(&d));
+    let mut d = Desk::block("chamfer-angle-swap", 60.0, 40.0, 12.0);
+    d.go("key Shift F").hit(0.0, -20.0, 12.0).go("type 2; click Angle; key Tab; type 30; click Swap sides; key Enter");
+    assert!(turn(&d));
+    d.holds(28800.0 - 0.5 * 2.0 * 2.0 / a * 60.0);
+    // back to one size, the angle is gone
+    let mut d = Desk::block("chamfer-angle-back", 60.0, 40.0, 12.0);
+    d.go("key Shift F").hit(0.0, -20.0, 12.0).go("type 2; click Angle; key Tab; type 30; click One size; key Enter");
+    d.holds(28800.0 - 2.0 * 60.0);
 }
 
 #[test]

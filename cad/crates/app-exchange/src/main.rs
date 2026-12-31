@@ -3,6 +3,7 @@
 //!
 //! ```text
 //! cad-exchange open part.f3d part.cad
+//! cad-exchange open part.stl part.cad [mm|cm|m|inch] [flat]
 //! cad-exchange save fusion|solidworks part.cad part.f3d
 //! ```
 //! What it says while it works are lines with tabs between their words: `first` (the shapes alone are in this file already), `at` (step, of how many, its name), `step` (what became
@@ -19,7 +20,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-const HELP: &str = "cad-exchange open part.f3d|all.f3z|part.sldprt|all.sldasm part.cad\ncad-exchange save fusion|solidworks part.cad part.f3d|part.sldprt";
+const HELP: &str = "cad-exchange open part.f3d|all.f3z|part.sldprt|all.sldasm part.cad\ncad-exchange open part.stl|part.obj|part.3mf|part.ply part.cad [mm|cm|m|inch] [flat]\ncad-exchange save fusion|solidworks part.cad part.f3d|part.sldprt";
 
 /// One line. When nobody listens any more, the work is of no use.
 fn say(words: &[&str]) {
@@ -60,6 +61,30 @@ fn read_both(from: &str, to: &str, early: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Triangles: solids with exact round faces behind them, or with `flat` only flat ones.
+fn mesh(from: &str, to: &str, how: &[&str]) -> Result<(), String> {
+    let end = Path::new(from).extension().map_or(String::new(), |e| e.to_string_lossy().into_owned());
+    let kind = app_mesh::Kind::of(&end).ok_or(HELP)?;
+    let (mut unit, mut round) = (None, true);
+    for h in how { if *h == "flat" { round = false; } else { unit = Some(app_mesh::UNITS.iter().position(|u| u.0 == *h).ok_or(HELP)?); } }
+    let m = app_mesh::read(kind, &std::fs::read(from).map_err(|e| e.to_string())?)?;
+    let unit = app_mesh::UNITS[unit.unwrap_or_else(|| m.guess())];
+    let d = app_mesh::open(&m, unit.1, round).ok_or("There is no shape in it.")?;
+    let file = Path::new(from);
+    let name = file.file_stem().map_or("Part".into(), |s| s.to_string_lossy().into_owned());
+    let mut p = app_doc::Part::new(&name);
+    let step = p.add(app_doc::Does::File(app_doc::steps::File { name: file.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned()), data: std::sync::Arc::new(d.text.clone()) }));
+    p.name_solids(step, &d.solids.iter().map(|(b, count)| app_doc::stepfile::Said { name: m.bodies[*b].name.clone(), color: m.bodies[*b].color, faces: vec![], count: *count }).collect::<Vec<_>>());
+    let mut all = Project::new(&name);
+    all.add(What::Part(p));
+    replace(Path::new(to), all.write().as_bytes())?;
+    if d.gaps > 0 { say(&["note", &format!("Gaps closed: {}.", d.gaps)]); }
+    if d.skin { say(&["note", "It has no inside, so it is a surface."]); } else if d.thin > 0 { say(&["note", &format!("Skins without an inside, left out: {}.", d.thin)]); }
+    if let Some(o) = d.off { say(&["note", &format!("Made simpler by up to {o:.3} mm.")]); }
+    say(&["done", if d.off.is_none() && d.thin == 0 { "yes" } else { "no" }, &format!("{}: {}, faces: {}, round ones: {}, from {} triangles in {}.", if d.skin { "Surfaces" } else { "Solids" }, d.solids.len(), d.faces(), d.round, d.triangles, unit.0)]);
+    Ok(())
+}
+
 fn write(kind: &str, from: &str, to: &str) -> Result<(), String> {
     let kind = [Kind::Fusion, Kind::SolidWorks].into_iter().find(|k| k.word() == kind).ok_or(HELP)?;
     let p = Project::read(&std::fs::read_to_string(from).map_err(|e| e.to_string())?)?;
@@ -78,6 +103,7 @@ fn main() {
     static OVER: AtomicBool = AtomicBool::new(false);
     std::thread::spawn(|| while !OVER.load(Ordering::Relaxed) { std::thread::sleep(Duration::from_millis(200)); say(&["alive"]); });
     let run = move || match &a.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["open", from, to, how @ ..] if Path::new(from).extension().is_some_and(|e| app_mesh::Kind::of(&e.to_string_lossy()).is_some()) => mesh(from, to, how),
         ["open", from, to] => read(from, to),
         ["save", kind, from, to] => write(kind, from, to),
         _ => Err(HELP.into()),

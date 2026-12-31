@@ -79,15 +79,17 @@ pub struct Item {
     pub ghost: bool, /** Can be picked, but something else shows what is there. */ pub veil: bool, /** Hidden edges shine through this much. */ pub hidden: f32,
     /// How it bends, how many times larger that is shown, and the values where the colours begin and end.
     pub bent: Option<Arc<Bent>>, pub swell: f32, pub low: f32, pub top: f32,
+    /// Only these corners of its list of triangles are drawn. None = all.
+    pub parts: Option<Vec<std::ops::Range<u32>>>,
 }
 
 impl Item {
     pub fn new(mesh: Arc<Mesh>) -> Self {
         let (f, e) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len()));
-        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), skins: None, mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, faint: false, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, veil: false, hidden: 0.0, bent: None, swell: 0.0, low: 0.0, top: 1.0 }
+        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), skins: None, mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, faint: false, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, veil: false, hidden: 0.0, bent: None, swell: 0.0, low: 0.0, top: 1.0, parts: None }
     }
     /// Another shape in the same place; its faces start without colours.
-    pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); (self.bent, self.skins) = (None, None); self.mesh = mesh; }
+    pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); (self.bent, self.skins, self.parts) = (None, None, None); self.mesh = mesh; }
     pub fn bounds(&self) -> Aabb3 { if self.mesh.bounds.is_empty() || self.place == Transform::IDENTITY { self.mesh.bounds } else { Aabb3::from_points(corners(self.mesh.bounds).map(|p| self.place.point(p))) } }
     /// How much of it shows once nothing fades any more.
     pub fn goal(&self) -> f32 { if self.faint { self.alpha_goal * 0.16 } else { self.alpha_goal } }
@@ -107,9 +109,16 @@ impl Look {
 #[derive(Clone, Debug, Default)]
 pub struct Tris { pub v: Vec<[f32; 7]>, /** Drawn above everything. */ pub top: bool }
 
-pub struct Scene { pub cam: Cam, pub items: Vec<Item>, pub look: Look, pub cut: Option<Cut>, pub mode: Mode, pub floor: bool, pub edges: bool, pub pull: Point3, pub tris: Vec<Tris>, pub scale: f64 }
+/// A picture as the card takes it: its points, then half as many across, and so on. The number never changes and stands for it.
+#[derive(Debug)]
+pub struct Print { pub id: u64, pub levels: Vec<(u32, u32, Vec<u8>)> }
+/// A picture that lies in space, from its lower left corner around to the upper left one.
+#[derive(Clone, Debug)]
+pub struct Sheet { pub print: Arc<Print>, pub at: [Point3; 4], pub alpha: f32, /** Also in front of what hides it. */ pub over: bool }
 
-impl Default for Scene { fn default() -> Self { Self { cam: Cam::default(), items: vec![], look: Look::LIGHT, cut: None, mode: Mode::Normal, floor: true, edges: true, pull: Point3::Z, tris: vec![], scale: 1.0 } } }
+pub struct Scene { pub cam: Cam, pub items: Vec<Item>, pub look: Look, pub cut: Option<Cut>, pub mode: Mode, pub floor: bool, pub edges: bool, pub pull: Point3, pub tris: Vec<Tris>, pub sheets: Vec<Sheet>, pub scale: f64 }
+
+impl Default for Scene { fn default() -> Self { Self { cam: Cam::default(), items: vec![], look: Look::LIGHT, cut: None, mode: Mode::Normal, floor: true, edges: true, pull: Point3::Z, tris: vec![], sheets: vec![], scale: 1.0 } } }
 
 #[derive(Clone, Copy, Debug)]
 pub struct PickedEdge { pub item: usize, pub edge: usize, pub p: Point3, /** Distance from the pointer in pixels. */ pub off: f64 }

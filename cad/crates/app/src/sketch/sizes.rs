@@ -42,6 +42,9 @@ pub fn gap(p: Pt, a: Pt, b: Pt) -> f32 { let d = b - a; let t = ((p - a).dot(d) 
 #[derive(Clone, Copy, Debug)]
 pub struct Span { pub a: Vec2, pub b: Vec2, pub a2: Vec2, pub b2: Vec2, pub n: Vec2, pub ea: Vec2, pub eb: Vec2 }
 
+/// A free curve and its copy at a distance, that one last.
+fn twins(sk: &Sketch, a: EntityId, b: EntityId) -> Option<(EntityId, EntityId)> { sk.beside_each_other(a, b)?; Some(if sk.entity(b)?.beside().is_some() { (a, b) } else { (b, a) }) }
+
 fn span_of(k: &ConKind, q: &Sketch, at: &Put, u: f64, more: f64) -> Option<Span> {
     let o = at.off.unwrap_or(26.0) * u;
     let ends = |e: EntityId| { let g = curve(q, e)?; Some((g.start(), g.end())) };
@@ -64,6 +67,12 @@ fn span_of(k: &ConKind, q: &Sketch, at: &Put, u: f64, more: f64) -> Option<Span>
                 let d = polar(at.ang.unwrap_or(45.0));
                 let mid = |e| q.entity(e).and_then(|x| x.centre()).and_then(|c| q.point(c));
                 let (a, b) = (mid(e)? + d * r1, mid(f)? + d * r2);
+                let (n, ..) = side(a, b, 0.0);
+                Span { a, b, a2: a, b2: b, n, ea: a, eb: b }
+            } else if let Some((e, f)) = twins(q, e, f) {
+                // from a place of the copy straight to the other one
+                let b = curve(q, f)?.at((at.ang.unwrap_or(45.0) / 360.0).clamp(0.0, 1.0)).0;
+                let a = curve(q, e)?.foot(b);
                 let (n, ..) = side(a, b, 0.0);
                 Span { a, b, a2: a, b2: b, n, ea: a, eb: b }
             } else {
@@ -194,6 +203,12 @@ pub fn placed(c: &Constraint, sk: &Sketch, at: &Put, p: Point2, f: &Flat) -> Opt
         }
         ConKind::Angle(a, b) => { let b = corner(sk, a, b, value(sk, c, false))?; Put { off: Some((p.dist(b.c) / u).clamp(18.0, 600.0).round()), ..new } }
         ConKind::Apart(e, g) if sk.radius(e).is_some() && sk.radius(g).is_some() => { let m = sk.point(sk.entity(e)?.centre()?)?; Put { off: Some(0.0), ang: Some((p.y - m.y).atan2(p.x - m.x).to_degrees().round()), ..new } }
+        ConKind::Apart(e, g) if let Some((_, g)) = twins(sk, e, g) => {
+            // it goes along the curve with the hand, and its number to the side where that is
+            let ang = Some((curve(sk, g)?.nearest(p) * 360.0).round());
+            let w = span(&c.kind, sk, None, &Put { ang, ..new.clone() }, u)?;
+            Put { off: Some(0.0), ang, flip: (p - mid(w.a, w.b)).dot(w.b - w.a) < 0.0, ..new }
+        }
         ConKind::Dist { along: Some(x), .. } => {
             let w = span(&c.kind, sk, None, at, u)?;
             let (get, run): (fn(Vec2) -> f64, fn(Vec2) -> f64) = if x == Axis::X { (|v| v.y, |v| v.x) } else { (|v| v.x, |v| v.y) };
@@ -325,7 +340,7 @@ pub fn layout(q: &Ask<'_>) -> (HashMap<ConId, Put>, Option<Put>) {
                 for off in if fix.is_some() { &one[..] } else { &[36.0, 50.0, 68.0, 90.0][..] } { offer(Put { off: Some(*off), ..new.clone() }, [m.x + d.cos() * off, m.y + d.sin() * off, w, 11.0], None, off * 0.1, vec![], false); }
             }
             _ => {
-                let two = matches!(c.kind, ConKind::Apart(a, b) if sk.radius(a).is_some() && sk.radius(b).is_some());
+                let two = matches!(c.kind, ConKind::Apart(a, b) if sk.radius(a).is_some() && sk.radius(b).is_some() || twins(sk, a, b).is_some());
                 let Some(s0) = span(&c.kind, sk, None, was.unwrap_or(&usual), u) else { continue };
                 let on = |p: Vec2| p.dot(s0.n) / u;
                 let (hi, lo) = (on(s0.a).max(on(s0.b)), on(s0.a).min(on(s0.b)));

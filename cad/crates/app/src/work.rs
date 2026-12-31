@@ -58,6 +58,8 @@ pub struct Work {
     /** Made for an assembly by itself, like a screw: it shows in no list and goes when nothing uses it. */ pub spare: bool,
     pub vals: Values,
     pub past: History<Snap>,
+    /// Of an assembly: other parts that got a step together with one of its own, by how deep that one is, with how deep theirs is. They go back and forward as one.
+    pub links: BTreeMap<usize, Vec<(u32, usize)>>, /** The same for a step that is still to come. */ pub with: Vec<(u32, usize)>,
     /// Counts the changes of the document, and which of them was ordered and built last.
     pub no: u64, pub asked: u64, pub have: u64,
     /// What is shown came from a quick build, or the last build was ordered as one.
@@ -113,16 +115,31 @@ pub struct Work {
     /// Circuit boards in their cases, and the part of one that is pointed at in a list.
     /** What is drawn for boards that are parts: the body it is for, and which things on the stage. */ pub drawn: Vec<(usize, std::ops::Range<usize>)>,
     pub boards: Vec<crate::cases::Stand>, pub point: Option<u32>,
+    /// A sheet that is shown flat in place of everything else.
+    pub laid: Option<Laid>,
+    /// The plate of a printer stands there instead of the part.
+    pub bed: Option<Bed>,
     /// The lid of a case is lifted, and how far it is on its way.
     pub open: bool, pub lift: f32,
     /// The part as a script, and what was typed below it.
     pub code: crate::script::Code,
     /// How the part came to be, while that is shown.
     pub film: Option<crate::play::Film>,
+    /// Base pictures that are read already.
+    pub prints: crate::base::Prints,
+    /// The runs of edges of a round that changes its size.
+    pub known: crate::rounds::Known,
 }
 
 /// Room at the right that the view cube and its buttons take.
 pub const TOOLS: Pt = pt(116.0, 272.0);
+
+/// The thing on the stage that shows a sheet flat, and the room it takes.
+#[derive(Clone, Copy, Debug)]
+pub struct Laid { pub item: usize, pub reach: Aabb3 }
+
+/// Everything of the stage that was put aside while the part stands on the plate of a printer, see `print`.
+pub struct Bed { pub items: Vec<Item>, cut: Option<app_stage::Cut>, mode: app_stage::Mode, floor: bool, edges: bool, cam: Cam, own_view: bool, /** What the view shows. */ pub reach: Aabb3, /** How much room it leaves at the right, in pixels, and all around, 1 = none. */ pub free: f64, pub pad: f64, /** What is written on the plate. */ pub words: Vec<[f32; 7]> }
 
 /// What a material shows on the stage. The usual ones are tuned for it by hand.
 pub fn surface(m: &str) -> Surface {
@@ -159,8 +176,8 @@ impl Work {
         let mut scene = Scene::default();
         scene.cam = Cam { yaw: -62f64.to_radians(), pitch: if empty { 28f64 } else { 38.0 }.to_radians(), ..Cam::default() };
         Self {
-            id, asm: None, clock: 0.0, spare: false, vals: part.values(), part, past: History::default(), no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], early: None, before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, bare: false, dull: None,
-            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, film: None, drawn: vec![], boards: vec![], point: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None, weighing: None,
+            id, asm: None, clock: 0.0, spare: false, vals: part.values(), part, past: History::default(), links: BTreeMap::new(), with: vec![], no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], early: None, before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, bare: false, dull: None,
+            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, known: Default::default(), film: None, prints: vec![], drawn: vec![], boards: vec![], point: None, laid: None, bed: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None, weighing: None,
         }
     }
 
@@ -173,14 +190,18 @@ impl Work {
     pub fn bounds(&self) -> Aabb3 { if let Some(a) = &self.asm { return if a.apart > 0.0 { self.scene.bounds() } else { a.bounds(None) }; } self.shown.iter().filter(|s| !self.part.look(s.solid.id).hide).fold(Aabb3::EMPTY, |b, s| b.union(s.seen.mesh.bounds)) }
     /// What a view shows when it shows everything.
     pub fn whole(&self) -> Aabb3 {
+        if let Some(b) = &self.bed { return b.reach; }
+        if let Some(l) = &self.laid { return l.reach; }
         let mut b = self.bounds();
         if let Some(q) = &self.built { for f in q.flats.values() { for l in f.plan.lines.iter() { for p in l.1.trace(0.0, 1.0) { b = b.include(f.frame.to_world(Vec3::new(p.x, p.y, 0.0))); } } } }
+        for p in self.image_corners() { b = b.include(p); }
         if let Some(e) = &self.early { b = b.union(e.reach); }
         if b.is_empty() { Aabb3 { min: Vec3::new(-70.0, -70.0, -30.0), max: Vec3::new(70.0, 70.0, 40.0) } } else { b }
     }
 
     /// The same with the other sizes beside it, and with the plane that is being placed, which may lie far from all else.
     fn in_view(&self) -> Aabb3 {
+        if let Some(b) = &self.bed { return b.reach; }
         let mut b = self.boxes_beside().fold(self.whole(), |b, s| b.union(s.1));
         if !b.is_empty() { b.max.z += self.lid_room(); }
         let Some(id) = self.tool.as_ref().and_then(|t| t.step) else { return b };
@@ -229,7 +250,7 @@ impl Work {
 
     /// Shows what is ready of a large file while the rest is being read. The view shows all the room that it will take from the start.
     pub fn glimpse(&mut self, all: Vec<Glimpse>, t: T) {
-        if !self.shown.is_empty() || self.asm.is_some() || self.film.is_some() { return; }
+        if !self.shown.is_empty() || self.asm.is_some() || self.film.is_some() || self.bed.is_some() { return; }
         for g in all {
             match g {
                 Glimpse::All(reach) => { self.early = Some(Early { reach, items: vec![] }); if self.own_view && self.room.w > 0.0 { self.fit(true); } }
@@ -249,12 +270,13 @@ impl Work {
     /// The bodies on the stage, with their materials. Colours laid over them stay where the shape is the same.
     pub fn dress(&mut self, t: T) {
         if self.asm.is_some() { self.dress_asm(t); return; }
-        if self.film.is_some() { return; }
+        if self.film.is_some() || self.bed.is_some() { return; }
+        self.laid = None;
         let mut old = std::mem::take(&mut self.scene.items);
         for s in &self.shown {
             let i = old.iter().position(|i| i.mesh.id == s.seen.mesh.id);
             let mut i = i.map_or_else(|| Item::new(s.seen.mesh.clone()), |i| old.swap_remove(i));
-            (i.place, i.veil) = (kern_math::Transform::IDENTITY, false);
+            (i.place, i.veil, i.cap) = (kern_math::Transform::IDENTITY, false, !s.solid.body.sheet);
             put_on(&mut i, &self.part, &s.solid);
             crate::wear::see_through(&mut i, shows(&self.part, s.solid.id), self.cut.open);
             i.visible = !self.part.look(s.solid.id).hide;
@@ -274,9 +296,27 @@ impl Work {
         if let Some(e) = &self.early { let new: Vec<Item> = e.items.iter().map(|(n, m, at)| glimpsed(&self.part, *n, m, *at)).collect(); self.scene.items.extend(new); }
     }
 
+    /// The stage is emptied for the plate of a printer.
+    pub fn lay_bed(&mut self) {
+        if self.bed.is_some() { return; }
+        let s = &mut self.scene;
+        self.bed = Some(Bed { items: std::mem::take(&mut s.items), cut: s.cut.take(), mode: s.mode, floor: s.floor, edges: s.edges, cam: self.flight.take().map_or(s.cam, |f| f.to), own_view: self.own_view, reach: Aabb3::EMPTY, free: 0.0, pad: 1.0, words: vec![] });
+        (s.mode, s.floor, s.edges) = (app_stage::Mode::Normal, true, true);
+        self.moved = true;
+    }
+    /// The part comes back as it stood.
+    pub fn clear_bed(&mut self, t: T) {
+        let Some(b) = self.bed.take() else { return };
+        let s = &mut self.scene;
+        (s.items, s.cut, s.mode, s.floor, s.edges, s.cam) = (b.items, b.cut, b.mode, b.floor, b.edges, b.cam);
+        (self.flight, self.own_view, self.moved) = (None, b.own_view, true);
+        self.dress(t);
+        self.paint(t, true);
+    }
+
     // ---- finding ----
 
-    fn nearest(&self, near: [f64; 3], it: impl Iterator<Item = ((usize, usize), Vec3)>) -> Option<(usize, usize)> { it.min_by(|a, b| a.1.dist(vec(near)).total_cmp(&b.1.dist(vec(near)))).map(|a| a.0) }
+    pub fn nearest(&self, near: [f64; 3], it: impl Iterator<Item = ((usize, usize), Vec3)>) -> Option<(usize, usize)> { it.min_by(|a, b| a.1.dist(vec(near)).total_cmp(&b.1.dist(vec(near)))).map(|a| a.0) }
     pub fn find_face(&self, f: &Face) -> Option<(usize, usize)> { self.nearest(f.near, self.shown.iter().enumerate().flat_map(|(b, s)| s.solid.faces.iter().enumerate().filter(|(_, g)| *g == f).map(move |(i, g)| ((b, i), vec(g.near))))) }
     pub fn find_edge(&self, e: &Edge) -> Option<(usize, usize)> {
         self.nearest(e.near, self.shown.iter().enumerate().flat_map(|(b, s)| {
@@ -325,7 +365,7 @@ impl Work {
     pub fn eye(&self) -> app_stage::Eye { self.scene.eye(self.room.w as f64, self.room.h as f64) }
     pub fn local(&self, p: Pt) -> (f64, f64) { ((p.x - self.room.x) as f64, (p.y - self.room.y) as f64) }
     pub fn under(&self, p: Pt, edges: bool, smooth: bool) -> Option<Under> {
-        if self.pale || self.film.is_some() || self.asm.is_some() { return None; }
+        if self.pale || self.film.is_some() || self.asm.is_some() || self.bed.is_some() { return None; }
         let ((x, y), eye) = (self.local(p), self.eye());
         if edges && let Some(e) = self.scene.edge(&eye, x, y, 7.0, smooth) && let Some(n) = self.edge_name(e.item, e.edge) { return Some(Under { what: Sel::Edge(n), at: e.p, body: e.item, face: None, edge: Some(e.edge) }); }
         let f = self.scene.face(&eye, x, y)?;
@@ -344,6 +384,7 @@ impl Work {
     pub fn best(&self, yaw: f64, pitch: f64, fov: f64) -> Cam {
         let (b, w, h) = (self.in_view(), self.room.w as f64, self.room.h as f64);
         let from = Cam { yaw, pitch, fov, ..self.scene.cam };
+        if let Some(q) = &self.bed { return from.fit(b, w, h, [0.0, 0.0, q.free, 0.0], q.pad); }
         let mut free = 0.0;
         let mut cam = from.fit(b, w, h, [0.0; 4], 1.28);
         // nothing of the part may lie behind the cube and its buttons
@@ -351,9 +392,9 @@ impl Work {
             let eye = cam.eye(w, h, b);
             let past = |p: Vec3| { let (x, y, _) = eye.project(p); if y < TOOLS.y as f64 { x - (w - TOOLS.x as f64) } else { 0.0 } };
             // (a whole machine has millions of these points)
-            let mut over = self.shown.par_iter().map(|s| s.seen.mesh.edges.iter().flat_map(|e| &e.pts).fold(0.0, |m: f64, p| m.max(past(*p)))).reduce(|| 0.0, f64::max);
+            let mut over = if self.laid.is_some() { 0.0 } else { self.shown.par_iter().map(|s| s.seen.mesh.edges.iter().flat_map(|e| &e.pts).fold(0.0, |m: f64, p| m.max(past(*p)))).reduce(|| 0.0, f64::max) };
             let mut look = |p: Vec3| over = over.max(past(p));
-            if self.asm.is_some() { for i in self.scene.items.iter().filter(|i| i.visible && !i.ghost) { for e in &i.mesh.edges { for p in &e.pts { look(i.place.point(*p)); } } } }
+            if self.asm.is_some() || self.laid.is_some() { for i in self.scene.items.iter().filter(|i| i.visible && !i.ghost) { for e in &i.mesh.edges { for p in &e.pts { look(i.place.point(*p)); } } } }
             for (_, b) in self.boxes_beside() { for i in 0..8 { let f = |k: usize, a: f64, b: f64| if i >> k & 1 == 0 { a } else { b }; look(Vec3::new(f(0, b.min.x, b.max.x), f(1, b.min.y, b.max.y), f(2, b.min.z, b.max.z))); } }
             if over <= 0.0 { break; }
             free += over + 3.0;
@@ -386,7 +427,7 @@ impl Work {
 
     pub fn paint(&mut self, t: T, at_once: bool) {
         if self.asm.is_some() { self.paint_asm(t, at_once); return; }
-        if self.film.is_some() { return; }
+        if self.film.is_some() || self.bed.is_some() { return; }
         let n = self.shown.len().min(self.scene.items.len());
         let mut faces: Vec<Vec<[f32; 4]>> = self.shown.iter().map(|s| vec![[0.0; 4]; s.seen.mesh.faces]).collect();
         let mut edges: Vec<Vec<[f32; 4]>> = self.shown.iter().map(|s| vec![[0.0; 4]; s.seen.mesh.edges.len()]).collect();

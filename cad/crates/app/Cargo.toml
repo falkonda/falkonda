@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 rayon = "1"
 app-board = { path = "../app-board" }
+app-bring = { path = "../app-bring" }
+app-mesh = { path = "../app-mesh" }
 app-case = { path = "../app-case" }
 app-doc = { path = "../app-doc" }
 app-draw = { path = "../app-draw" }
@@ -15,6 +17,7 @@ app-engine = { path = "../app-engine" }
 app-film = { path = "../app-film" }
 app-paper = { path = "../app-paper" }
 app-picture = { path = "../app-picture" }
+app-print = { path = "../app-print" }
 app-sketch = { path = "../app-sketch" }
 app-stage = { path = "../app-stage" }
 app-trial = { path = "../app-trial" }
@@ -23,6 +26,7 @@ kern-math.workspace = true
 kern-occt.workspace = true
 kern-script.workspace = true
 arboard = { version = "3.7", default-features = false }
+jiff = "0.2"
 miniz_oxide = "0.8"
 png = "0.18"
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"] }

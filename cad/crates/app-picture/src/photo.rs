@@ -18,7 +18,7 @@ fn bright(p: [f32; 3]) -> [f32; 3] {
 }
 
 /// How a phone was held: 1 to 8, as the photo says it itself.
-fn held(jpeg: &[u8]) -> u8 {
+pub(crate) fn held(jpeg: &[u8]) -> u8 {
     let find = || -> Option<u8> {
         let mut at = 2;
         loop {
@@ -36,6 +36,9 @@ fn held(jpeg: &[u8]) -> u8 {
     };
     if jpeg.starts_with(&[0xff, 0xd8]) { find().filter(|v| (1..=8).contains(v)).unwrap_or(1) } else { 1 }
 }
+
+/// Where a point of it lies in the file.
+pub(crate) fn turned(held: u8, x: usize, y: usize, w: usize, h: usize) -> (usize, usize) { match held { 2 => (w - 1 - x, y), 3 => (w - 1 - x, h - 1 - y), 4 => (x, h - 1 - y), 5 => (y, x), 6 => (y, h - 1 - x), 7 => (w - 1 - y, h - 1 - x), 8 => (w - 1 - y, x), _ => (x, y) } }
 
 /// The photo in the file. Any photo will do; one of all directions, twice as wide as high, is the best.
 pub fn read(file: &Path) -> Result<Photo, String> {
@@ -65,7 +68,7 @@ fn made(data: &[u8]) -> Result<Photo, String> {
     let held = held(data);
     let (tw, th) = if held > 4 { (h, w) } else { (w, h) };
     // as it was held
-    let turned = |x: usize, y: usize| match held { 2 => at(w - 1 - x, y), 3 => at(w - 1 - x, h - 1 - y), 4 => at(x, h - 1 - y), 5 => at(y, x), 6 => at(y, h - 1 - x), 7 => at(w - 1 - y, h - 1 - x), 8 => at(w - 1 - y, x), _ => at(x, y) };
+    let turned = |x: usize, y: usize| { let (u, v) = turned(held, x, y, w, h); at(u, v) };
     // a usual photo is half of the room, and the other half is its mirror picture: so there is no seam
     let all = (tw as f64 / th as f64 - 2.0).abs() < 0.05;
     let half = if all { WIDE } else { WIDE / 2 };
@@ -115,10 +118,11 @@ pub(crate) fn to_text(d: &[u8]) -> String {
     s
 }
 pub(crate) fn from_text(s: &str) -> Option<Vec<u8>> {
+    static BACK: [u8; 256] = { let mut b = [255; 256]; let mut i = 0; while i < 64 { b[SIGNS[i] as usize] = i as u8; i += 1; } b };
     let mut out = Vec::with_capacity(s.len() / 4 * 3 + 2);
     for c in s.as_bytes().chunks(4) {
         let mut v = 0u32;
-        for (i, b) in c.iter().enumerate() { v |= (SIGNS.iter().position(|q| q == b)? as u32) << (18 - 6 * i); }
+        for (i, b) in c.iter().enumerate() { let k = BACK[usize::from(*b)]; if k == 255 { return None; } v |= u32::from(k) << (18 - 6 * i); }
         out.extend((1..c.len()).map(|i| (v >> (24 - 8 * i)) as u8));
     }
     Some(out)

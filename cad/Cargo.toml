@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # All but app-exchange: compiling it takes more than 5 GB of memory. `cargo build -p app-exchange` builds it when it is needed.
-default-members = ["crates/app", "crates/app-board", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-joint", "crates/app-paper", "crates/app-picture", "crates/app-sketch", "crates/app-solve", "crates/app-stage", "crates/app-trial", "crates/app-ui"]
+default-members = ["crates/app", "crates/app-board", "crates/app-bring", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-joint", "crates/app-paper", "crates/app-picture", "crates/app-print", "crates/app-sketch", "crates/app-solve", "crates/app-stage", "crates/app-trial", "crates/app-ui"]
 exclude = [".kernel", "tools", "renderer"]
 
 # The name of the command and of the package. What people read is `NAME` in crates/app/src/lib.rs.
@@ -25,9 +25,9 @@ occt-topo = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace758
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "956697286ef70492aae23460410927f4f42c201c" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "956697286ef70492aae23460410927f4f42c201c" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "956697286ef70492aae23460410927f4f42c201c" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "a90014be06c614b7fe821af6bb72b92b1faa99cb" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "a90014be06c614b7fe821af6bb72b92b1faa99cb" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "a90014be06c614b7fe821af6bb72b92b1faa99cb" }
 
 # Falkonda, our program for circuit boards. Only app-board uses it, to read boards and their parts. Its commit stands in Cargo.lock, one for all of it: `cargo update -p ecad-board` takes the newest.
 ecad-board = { git = "https://github.com/falkonda/falkonda-ecad" }
@@ -57,6 +57,7 @@ occt-io = { path = ".kernel/crates/occt-io" }
 occt-mesh = { path = ".kernel/crates/occt-mesh" }
 occt-offset = { path = ".kernel/crates/occt-offset" }
 occt-parallel = { path = ".kernel/crates/occt-parallel" }
+occt-sewing = { path = ".kernel/crates/occt-sewing" }
 occt-prim = { path = ".kernel/crates/occt-prim" }
 occt-shapefix = { path = ".kernel/crates/occt-shapefix" }
 occt-topo = { path = ".kernel/crates/occt-topo" }

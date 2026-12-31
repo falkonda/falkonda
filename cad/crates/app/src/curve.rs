@@ -1,12 +1,24 @@
 //! Curves in space at the desk: a helix, a spiral, or a line through points that are clicked and dragged; and what is led along them.
 use crate::app::App;
+use crate::kit::{act, divider, entry, fmt};
 use crate::tools::whole;
 use crate::work::{Sel, Work};
 use app_doc::Key;
 use app_doc::steps::*;
-use app_ui::el::Mods;
+use app_ui::el::{Mods, Side, To, key};
 use app_ui::geom::Pt;
 use kern_math::Vec3;
+
+/// Formulas to begin with: the name, what it is good for, the sums, and from where to where `t` runs.
+pub const LAWS: [(&str, &str, [&str; 3], [&str; 2]); 6] = [
+    ("Wave", "a sine", ["t / 5", "10 * sin(2 * t)", "0"], ["0", "360"]),
+    ("Coil around a ring", "a spring that closes", ["(30 + 5*cos(12*t)) * cos(t)", "(30 + 5*cos(12*t)) * sin(t)", "5 * sin(12*t)"], ["0", "360"]),
+    ("Tooth flank", "the involute of a circle", ["20 * (cos(t) + t*pi/180 * sin(t))", "20 * (sin(t) - t*pi/180 * cos(t))", "0"], ["0", "60"]),
+    ("Rolling wheel", "a cycloid", ["10 * (t*pi/180 - sin(t))", "10 * (1 - cos(t))", "0"], ["0", "360"]),
+    ("Mirror dish", "a parabola", ["t", "t^2 / 40", "0"], ["-30", "30"]),
+    ("Hanging chain", "a catenary", ["t", "20 * (cosh(t/20) - 1)", "0"], ["-30", "30"]),
+];
+pub fn law_key(i: usize) -> u64 { key(("law", i)) }
 
 /// A point of a curve, with its numbers written out.
 pub fn stop(p: Vec3) -> Stop { Stop { x: whole(p.x), y: whole(p.y), z: whole(p.z) } }
@@ -26,7 +38,12 @@ impl Work {
             Some(Does::Curve(c)) => match c.how {
                 Bow::Helix => (if c.counted { v(&c.h) / v(&c.n).max(1e-3) } else { v(&c.pitch) }).min(v(&c.d).min(c.d2.as_ref().map_or(f64::INFINITY, v))) * 0.4,
                 Bow::Spiral => v(&c.pitch).min(v(&c.d)) * 0.4,
-                Bow::Through => self.trails(id).map_or(2.0, |l| l.iter().flat_map(|l| l.1.windows(2)).map(|p| p[0].dist(p[1])).sum::<f64>() / 25.0),
+                Bow::Through | Bow::Formula => self.trails(id).map_or(2.0, |l| {
+                    let long = l.iter().flat_map(|l| l.1.windows(2)).map(|p| p[0].dist(p[1])).sum::<f64>();
+                    // and it has to get round the tightest bend. A corner is no bend.
+                    let bend = |p: &[Vec3]| { let (u, v) = (p[1] - p[0], p[2] - p[1]); let w = u.angle(v); if w > 1e-6 && w < 0.5 { (u.norm() + v.norm()) / 2.0 / w } else { f64::INFINITY } };
+                    l.iter().flat_map(|l| l.1.windows(3)).map(bend).fold(long / 25.0, f64::min)
+                }),
             },
             _ => 2.0,
         };
@@ -88,7 +105,7 @@ impl Work {
         let v = |n: &Num| self.vals.num(n).unwrap_or(0.0);
         match c.how {
             Bow::Helix => { let o = f.to_world(Vec3::new(v(&c.x), v(&c.y), 0.0)); let up = if c.flip { -f.z() } else { f.z() }; vec![(Key::new("h"), o + up * v(&c.h), up, 1.0, Some(o))] }
-            Bow::Spiral => vec![],
+            Bow::Spiral | Bow::Formula => vec![],
             Bow::Through => { let Some((i, p)) = spot.and_then(|i| Some((i, *self.stops(c).get(i)?))) else { return vec![] }; [("x", f.x()), ("y", f.y()), ("z", f.z())].map(|(k, d)| (Key(k, i as u32), p, d, 1.0, None)).to_vec() }
         }
     }
@@ -117,6 +134,33 @@ impl App {
         });
         let n = self.tool_step().map_or(0, |s| if let Does::Curve(c) = &s.does { c.stops.len() } else { 0 });
         if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = n.checked_sub(1); }
+    }
+    /// What a sum of a formula says. The curve follows with every key.
+    pub fn write_law(&mut self, i: usize, s: &str) {
+        self.alter_tool(|d| if let Does::Curve(c) = d { *[&mut c.fx, &mut c.fy, &mut c.fz][i] = Num(s.into()); });
+        self.dirty = true;
+    }
+    /// One of the ready formulas.
+    pub fn take_law(&mut self, i: usize) {
+        let (_, _, [x, y, z], [a, b]) = LAWS[i];
+        self.alter_tool(|d| if let Does::Curve(c) = d { (c.fx, c.fy, c.fz, c.low, c.high) = (x.into(), y.into(), z.into(), a.into(), b.into()); });
+        self.focus = None;
+        self.dirty = true;
+    }
+    pub fn laws_menu(&mut self) {
+        let l = LAWS.iter().enumerate().map(|(i, l)| entry(None, l.0, act(move |a: &mut App| a.take_law(i))).value(l.1)).collect();
+        self.open_menu(To::Key(key("laws")), Side::BelowEnd, l);
+    }
+    /// What can stand in a sum: what runs, the parameters, and what it can work out.
+    pub fn law_menu(&mut self, i: usize) {
+        let Some(w) = self.work() else { return };
+        let put = |s: String| act(move |a: &mut App| { a.insert = Some((law_key(i), s.clone())); a.dirty = true; });
+        let mut l = vec![entry(None, RUNS, put(RUNS.into())).value("runs along the curve")];
+        for p in &w.part.params { l.push(entry(None, &p.id, put(p.id.clone())).value(w.vals.get(&p.id).map_or(String::new(), |v| fmt(v, 2)))); }
+        l.push(divider());
+        for (f, say) in [("sin", "angles in degrees"), ("cos", ""), ("sqrt", "root"), ("abs", "without its sign"), ("exp", "e to the power of"), ("ln", "natural logarithm")] { l.push(entry(None, format!("{f}( )"), put(format!("{f}("))).value(say)); }
+        l.push(entry(None, "pi", put("pi".into())).value("3.1416"));
+        self.open_menu(To::Key(key(("law more", i))), Side::BelowEnd, l);
     }
     /// Another kind of curve, with the numbers it had.
     pub fn bend_as(&mut self, how: Bow) {

@@ -262,6 +262,7 @@ impl Pen<'_> {
             R::Parallel { a, b } => { let (E(a), E(b)) = (self.thing(a)?, self.thing(b)?) else { return None }; K::Parallel(a, b) }
             R::Perpendicular { a, b } => { let (E(a), E(b)) = (self.thing(a)?, self.thing(b)?) else { return None }; K::Square(a, b) }
             R::Tangent { a, b, .. } => { let (E(a), E(b)) = (self.thing(a)?, self.thing(b)?) else { return None }; K::Tangent(a, b) }
+            R::Curvature { a, b, .. } => { let (E(a), E(b)) = (self.thing(a)?, self.thing(b)?) else { return None }; K::Curvature(a, b) }
             R::Horizontal { a, b } => flat(self, true, self.thing(a)?, b.as_ref().and_then(|b| self.thing(b)))?,
             R::Vertical { a, b } => flat(self, false, self.thing(a)?, b.as_ref().and_then(|b| self.thing(b)))?,
             R::Midpoint { point, of } => { let (P(p), E(e)) = (self.entity(point)?, self.thing(of)?) else { return None }; K::Middle(p, e) }

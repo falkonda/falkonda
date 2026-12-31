@@ -149,14 +149,18 @@ fn said(kind: Kind, text: &str, v: f64, angle: bool, ids: &HashMap<String, Param
 /// Makes a file for another program out of a part.
 pub fn save(part: &Part, kind: Kind) -> Res<Saved> {
     let engine = Engine::default();
-    let built = engine.build(part, &Order::default()).ok_or_else(|| bad("The part could not be built."))?;
+    let mut built = engine.build(part, &Order::default()).ok_or_else(|| bad("The part could not be built."))?;
     if let Some(d) = built.steps.iter().find(|s| matches!(s.is, Is::Fails(_) | Is::Waits(_))) { return Err(bad(format!("{} does not work yet, so the part cannot be written.", part.step(d.id).map_or("A step", |s| &s.name)))); }
-    if built.bodies.is_empty() { return Err(bad("There is no solid to write yet.")); }
+    // These files hold solids here, so what has no thickness stays behind.
+    let all = built.bodies.len();
+    built.bodies.retain(|b| !b.body.sheet);
+    let left = all - built.bodies.len();
+    if built.bodies.is_empty() { return Err(bad(if left > 0 { "There are only surfaces. Give them a thickness first." } else { "There is no solid to write yet." })); }
     // With steps if they all can be, else with the sketches in front of one exact solid.
     let mut why = None;
     for steps in [true, false] {
         let mut s = match Sheet::new(kind, part, &built, steps) { Ok(s) => s, Err(e) => { why.get_or_insert(e); continue; } };
-        match s.write(&built) { Ok(w) => return Ok(w), Err(e) => { why.get_or_insert(e); } }
+        match s.write(&built) { Ok(mut w) => { if left > 0 { w.notes.push(if left == 1 { "One surface without a thickness was left out.".into() } else { format!("{left} surfaces without a thickness were left out.") }); } return Ok(w); } Err(e) => { why.get_or_insert(e); } }
     }
     Err(why.unwrap_or_else(|| bad("The part could not be written.")))
 }
@@ -173,8 +177,8 @@ fn entity_id(n: u32, k: &str) -> Res<SketchEntityId> { id(SketchEntityId::mint(f
 impl<'a> Sheet<'a> {
     fn new(kind: Kind, part: &'a Part, built: &Built, steps: bool) -> Res<Self> {
         let live: Vec<_> = part.steps.iter().take(part.now).filter(|s| !s.off).collect();
-        let fresh = |s: &app_doc::Step, first: bool| match &s.does { Does::Extrude(e) => (e.result == Blend::New || first) && matches!(e.to, To::Far) && built.values.num(&e.taper).is_ok_and(|t| t.abs() < 1e-9), _ => false };
-        let solid: Vec<_> = live.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_))).collect();
+        let fresh = |s: &app_doc::Step, first: bool| match &s.does { Does::Extrude(e) => (e.result == Blend::New || first && e.result != Blend::Skin) && matches!(e.to, To::Far) && e.thin.is_none() && [&e.taper, &e.start].into_iter().all(|n| built.values.num(n).is_ok_and(|t| t.abs() < 1e-9)), _ => false };
+        let solid: Vec<_> = live.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_))).collect();
         if steps && !solid.iter().enumerate().all(|(i, s)| fresh(s, i == 0)) { return Err(bad("Not all steps have a match in a new file.")); }
         // SolidWorks files made here hold one pulled body at most.
         if steps && kind == Kind::SolidWorks && solid.len() != 1 { return Err(bad("Only a single extrude can be a step in a new SolidWorks file.")); }
@@ -250,6 +254,7 @@ impl<'a> Sheet<'a> {
         // the library drops a sketch without a single curve, and says nothing
         if s.entities().iter().all(|e| matches!(e.what, Entity::Dot { .. })) { return Err(bad("it has no lines, only points.")); }
         if s.entities().iter().any(|e| e.what.is_curve() && !e.help) { return Err(bad("it has a free curve, which a new file cannot have yet.")); }
+        if !flat.plan.texts.is_empty() { return Err(bad("it has a text, which a new file cannot have yet.")); }
         let (sid, fid) = (sketch_id(q.id)?, feature_id(q.id)?);
         let (plane, frame, turn) = seat(&flat.frame).ok_or_else(|| bad("it lies on a leaning plane, which a new file cannot have yet."))?;
         let at = |p: PointId| -> Res<_> { let p = s.point(p).ok_or_else(|| bad("a point is gone."))?; point2(turn.0[0] * p.x + turn.1[0] * p.y, turn.0[1] * p.x + turn.1[1] * p.y) };
@@ -301,6 +306,7 @@ impl<'a> Sheet<'a> {
                 K::Square(a, b) => two(a, b).map(|(a, b)| SketchRelation::Perpendicular { a, b }),
                 K::Inline(a, b) => two(a, b).map(|(a, b)| SketchRelation::Collinear { a, b }),
                 K::Tangent(a, b) => two(a, b).map(|(a, b)| SketchRelation::Tangent { a, b, contact: None }),
+                K::Curvature(a, b) => two(a, b).map(|(a, b)| SketchRelation::Curvature { a, b, contact: None }),
                 K::Concentric(a, b) => two(a, b).map(|(a, b)| SketchRelation::Concentric { a, b }),
                 K::Equal(a, b) => en(a).zip(en(b)).map(|(a, b)| SketchRelation::Equal { members: vec![Operand::Entity(a), Operand::Entity(b)] }),
                 K::Alike(a, b, l) => match (pt(a), pt(b), eo(l)) { (Some(a), Some(b), Some(about)) => Some(SketchRelation::Symmetric { a, b, about }), _ => None },

@@ -92,7 +92,7 @@ impl Work {
 impl App {
     /// Goes to what was clicked in the list. It has to be picked already.
     pub fn find_on_stage(&mut self, g: Goal) {
-        if self.page().is_some() || self.paper().is_some() || self.test().is_some() { return; }
+        if self.page().is_some() || self.paper().is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() { return; }
         let (now, ms, t) = (self.clock, self.flight(), self.t);
         let Some(w) = self.work_mut().filter(|w| w.film.is_none() && w.still_picked(g)) else { return };
         let own = w.things_of(g);

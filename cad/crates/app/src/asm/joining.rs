@@ -83,7 +83,7 @@ pub fn places(f: &Form, w: What) -> Vec<Place> {
 }
 fn pick_of(f: &Form, w: What) -> Option<Pick> { match w { What::Face(i) => f.shown.solid.faces.get(i).map(|f| Pick::Face(*f)), What::Edge(i) => app_engine::pick_edge(&f.shown.solid, i) } }
 /// Finds a face or an edge again in the part as it is now.
-fn found(forms: &[Form], g: &Grip) -> Option<(usize, What)> {
+pub(super) fn found(forms: &[Form], g: &Grip) -> Option<(usize, What)> {
     let v = crate::work::vec;
     let mut best: Option<(bool, f64, usize, What)> = None;
     let mut look = |b: usize, w: What, off: f64| { let own = g.body.is_some_and(|q| q == forms[b].shown.solid.id); if best.is_none_or(|o| (own, -off) > (o.0, -o.1)) { best = Some((own, off, b, w)); } };

@@ -7,11 +7,13 @@ use crate::kit::*;
 use crate::num::{How, N, doc};
 use crate::table;
 use crate::theme::*;
-use crate::tools::{Slot, blank, ink_of, wants};
+use crate::tools::{Filled, Slot, blank, filled, ink_of, asks, waits, wants};
+use crate::curve::law_key;
 use crate::words::line_key;
 use crate::work::Work;
 use app_doc::app_sketch::EntityId;
 use app_doc::names;
+use app_doc::metal::{Corner, Curl, Flange, Fold, Form, Hem, Relief, Seat, Plate};
 use app_doc::steps::*;
 use app_doc::tables::{SCREWS, Screw, screw};
 use app_doc::Step;
@@ -42,7 +44,7 @@ pub fn card(v: &mut V<'_>, w: &Work) -> El {
         },
         Some(s) => {
             let empty = blank(&s.does);
-            l.push(head_of(t, s.icon(), if tool.edit { &s.name } else { q.name }, if empty && tool.id == "text3d" { "Type what it should say" } else if empty { wants(tool.slot) } else if tool.id == "case" { "Posts, openings and lid follow the board." } else if tool.edit { "Changed live. Cancel puts everything back." } else { q.say }));
+            l.push(head_of(t, s.icon(), if tool.edit { &s.name } else { q.name }, if empty && tool.id == "text3d" { "Type what it should say" } else if empty { waits(w, tool) } else if tool.id == "case" { "Posts, openings and lid follow the board." } else if tool.edit { "Changed live. Cancel puts everything back." } else { q.say }));
             if !empty && let Some(d) = w.built.as_ref().filter(|_| w.have == w.no).and_then(|b| b.step(s.id)) {
                 let own = |n: El| col().pads(0.0, 16.0, 10.0, 16.0).kid(n);
                 if let Is::Fails(f) = &d.is {
@@ -61,6 +63,7 @@ pub fn card(v: &mut V<'_>, w: &Work) -> El {
         ("measure", _) => two("Done", true, "Start again", act(|a| a.measure_again())),
         ("section", _) => two("Keep open", true, "Close cut", back()),
         ("hole", on) => two("Done", on && ready, "Cancel", back()),
+        ("image", _) => Some(row().kid(btn_key(t, "OK", "Enter", act(|a| a.image_done(true))).grow(1.0)).kid(btn(t, None, "Cancel", Look::Plain, act(|a| a.image_done(false))).id("tool back"))),
         (_, on) => two("OK", on && ready, "Cancel", back()),
     };
     frame(t, ("tool", tool.turn), l, foot)
@@ -94,25 +97,30 @@ fn holds(w: &Work, d: &Does, s: Slot) -> Option<String> {
     let step = |k: u32| w.part.step(k).map(|s| s.name.clone());
     let faces = |n: usize| (n > 0).then(|| count(n, "face", "faces"));
     match (s, d) {
-        (Slot::Shapes, Does::Extrude(Extrude { of, shapes, .. }) | Does::Revolve(Revolve { of, shapes, .. }) | Does::Sweep(Sweep { of, shapes, .. })) => { let n = step(*of)?; Some(if shapes.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(shapes.len(), "shape", "shapes")) }) }
+        (Slot::Edges, Does::Flange(Flange { edges, .. }) | Does::Hem(Hem { edges, .. })) => (!edges.is_empty()).then(|| count(edges.len(), "edge", "edges")),
+        (Slot::Drawing, Does::Plate(Plate { of, lines, .. })) | (Slot::Folds, Does::Fold(Fold { of, lines, .. })) => { let n = step(*of)?; Some(if lines.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(lines.len(), "line", "lines")) }) }
+        (Slot::Shapes, Does::Rib(e)) => { let n = step(e.of)?; Some(if e.lines.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(e.lines.len(), "line", "lines")) }) }
+        (Slot::Shapes, Does::Extrude(Extrude { of, shapes, lines, .. }) | Does::Revolve(Revolve { of, shapes, lines, .. })) if crate::tools::is_thin(d) => { let n = step(*of)?; Some(if shapes.is_empty() && lines.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(w.lines_of(*of, shapes, lines).len(), "line", "lines")) }) }
+        (Slot::Shapes, Does::Extrude(Extrude { of, shapes, .. }) | Does::Revolve(Revolve { of, shapes, .. }) | Does::Sweep(Sweep { of, shapes, .. }) | Does::Sheet(Sheet { of, shapes, .. }) | Does::Plate(Plate { of, shapes, .. })) => { let n = step(*of)?; Some(if shapes.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(shapes.len(), "shape", "shapes")) }) }
         (Slot::Drawing, Does::Project(Project { of, shapes, .. })) => { let n = step(*of)?; Some(if shapes.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(shapes.len(), "shape", "shapes")) }) }
         (Slot::Faces, Does::Project(e)) => faces(e.onto.len()).or(Some(FIRST.into())),
         (Slot::Line, Does::Revolve(e)) => Some(axis_name(w, &e.axis)),
         (Slot::Way, Does::Sweep(e)) => if e.along != 0 { step(e.along) } else { (!e.edges.is_empty()).then(|| count(e.edges.len(), "edge", "edges")) },
         (Slot::Through, Does::Loft(e)) => (!e.through.is_empty()).then(|| e.through.iter().filter_map(|k| step(*k)).collect::<Vec<_>>().join(", ")),
         (Slot::Edges, Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. })) => { let e = at.iter().filter(|p| matches!(p, Pick::Edge(_))).count(); let f = at.len() - e; match (e, f) { (0, 0) => None, (e, 0) => Some(count(e, "edge", "edges")), (0, f) => Some(format!("All edges of {}", count(f, "face", "faces"))), (e, f) => Some(format!("{} and {}", count(e, "edge", "edges"), count(f, "face", "faces"))) } }
-        (Slot::Open, Does::Shell(e)) => faces(e.open.len()), (Slot::Faces, Does::Draft(e)) => faces(e.faces.len()),
+        (Slot::Edges, Does::Extend(Extend { edges, bodies, .. }) | Does::Patch(Patch { edges, bodies, .. }) | Does::Ruled(Ruled { edges, bodies, .. })) => { let all = body_names(w, bodies).map(|n| format!("All {} of {n}", if matches!(d, Does::Patch(_)) { "openings" } else { "edges" })); let some = (!edges.is_empty()).then(|| count(edges.len(), "edge", "edges")); match (some, all) { (Some(a), Some(b)) => Some(format!("{a}, and {}", b.to_lowercase())), (a, b) => a.or(b) } }
+        (Slot::Open, Does::Shell(e)) => faces(e.open.len()), (Slot::Faces, Does::Draft(Draft { faces: l, .. }) | Does::Erase(Erase { faces: l }) | Does::Swap(Swap { faces: l, .. }) | Does::Sheet(Sheet { faces: l, .. })) => match &l[..] { [f] if w.find_face(f).is_some() => Some(up(&about::face_name(w, f))), l => faces(l.len()) },
         (Slot::Rounds, Does::Thread(e)) => match &e.on[..] { [] => None, [f] => Some(up(&about::face_name(w, f))), l => Some(format!("{} round faces", l.len())) },
         (Slot::Fixed, Does::Draft(e)) => Some(up(&about::plane_name(w, &e.from))),
         (Slot::What, Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. })) => { let mut l: Vec<String> = what.iter().filter_map(|k| step(*k)).collect(); l.extend(bodies.iter().map(|b| w.body_name(*b))); match l.len() { 0 => None, 1..3 => Some(l.join(", ")), n => Some(format!("{n} things")) } }
         (Slot::Dir, Does::Pattern(p)) => Some(axis_name(w, match &p.how { Array::Ring(r) => &r.axis, Array::Grid(g) => &g.a })),
         (Slot::Dir2, Does::Pattern(Pattern { how: Array::Grid(g), .. })) => Some(axis_name(w, &g.b)),
-        (Slot::Dir, Does::Move(e)) => Some(axis_name(w, &e.axis)), (Slot::Dir, Does::Plane(e)) => Some(axis_name(w, &e.about)),
+        (Slot::Dir, Does::Move(e)) => Some(axis_name(w, &e.axis)), (Slot::Dir, Does::Plane(e)) => Some(axis_name(w, &e.about)), (Slot::Dir, Does::Ruled(e)) => e.dir.as_ref().map(|a| axis_name(w, a)),
         (Slot::About, Does::Mirror(e)) => Some(up(&about::plane_name(w, &e.about))),
         (Slot::To, Does::Combine(e)) => body_names(w, &e.to), (Slot::With, Does::Combine(e)) => body_names(w, &e.with),
-        (Slot::Bodies, Does::Split(Split { bodies, .. })) => body_names(w, bodies).or(Some("Everything".into())), (Slot::Bodies, Does::Move(Move { bodies, .. })) => body_names(w, bodies),
-        (Slot::By, Does::Split(e)) => Some(up(&about::plane_name(w, &e.by))), (Slot::From, Does::Plane(e)) => Some(up(&about::plane_name(w, &e.from))),
-        (Slot::On, Does::Simple(Simple { on, .. }) | Does::Solid(Solid { on, .. }) | Does::Norm(app_doc::norms::Norm { on, .. }) | Does::Curve(Curve { on, .. })) => Some(up(&about::plane_name(w, on))),
+        (Slot::Bodies, Does::Split(Split { bodies, .. })) => body_names(w, bodies).or(Some("Everything".into())), (Slot::Bodies, Does::Move(Move { bodies, .. }) | Does::Thicken(Thicken { bodies, .. }) | Does::Sew(Sew { bodies, .. })) => body_names(w, bodies),
+        (Slot::By, Does::Split(e)) => Some(e.with.map_or_else(|| up(&about::plane_name(w, &e.by)), |b| w.body_name(b))), (Slot::By, Does::Swap(e)) => e.by.as_ref().map(|o| up(&about::plane_name(w, o))), (Slot::From, Does::Plane(e)) => Some(up(&about::plane_name(w, &e.from))),
+        (Slot::On, Does::Image(e)) => Some(up(&about::plane_name(w, &e.on))), (Slot::On, Does::Simple(Simple { on, .. }) | Does::Solid(Solid { on, .. }) | Does::Norm(app_doc::norms::Norm { on, .. }) | Does::Curve(Curve { on, .. }) | Does::Plate(Plate { on, .. })) => Some(up(&about::plane_name(w, on))),
         (Slot::Write, Does::Letters(l)) => Some(up(&about::plane_name(w, &l.on))),
         (Slot::Until, Does::Extrude(Extrude { to: To::Face(f), .. }) | Does::Simple(Simple { to: To::Face(f), .. })) => Some(up(&about::face_name(w, f))),
         _ => None,
@@ -124,17 +132,30 @@ fn slot(v: &V<'_>, w: &Work, d: &Does, s: Slot, name: &str) -> El {
     let has = holds(w, d, s);
     let on = w.tool.as_ref().and_then(|t| t.slot) == Some(s);
     // only lists can be emptied, a field for one thing is simply filled anew
-    let list = matches!(s, Slot::Shapes | Slot::Drawing | Slot::Way | Slot::Through | Slot::Edges | Slot::Open | Slot::Faces | Slot::Rounds | Slot::What | Slot::To | Slot::With | Slot::Bodies);
-    let clear = (list && has.is_some() && !matches!(has.as_deref(), Some("Everything" | FIRST)) && !(s == Slot::Drawing && has.as_deref().is_some_and(|h| h.starts_with("All of")))).then(|| act(move |a| a.clear_slot(s)));
+    let list = matches!(s, Slot::Shapes | Slot::Drawing | Slot::Folds | Slot::Way | Slot::Through | Slot::Edges | Slot::Open | Slot::Faces | Slot::Rounds | Slot::What | Slot::To | Slot::With | Slot::Bodies);
+    let clear = (list && has.is_some() && !matches!(has.as_deref(), Some("Everything" | FIRST)) && !(matches!(s, Slot::Drawing | Slot::Folds) && has.as_deref().is_some_and(|h| h.starts_with("All of")))).then(|| act(move |a| a.clear_slot(s)));
     let empty = has.is_none();
-    col().kid(label(t, name)).kid(pick_field(t, ("slot", s), ink_of(t, Some(s)), has.as_deref().unwrap_or(wants(Some(s))), empty, on, act(move |a| a.set_slot(s)), clear))
+    col().kid(label(t, name)).kid(pick_field(t, ("slot", s), ink_of(t, Some(s)), has.as_deref().unwrap_or(w.tool.as_ref().map_or(wants(Some(s)), |t| asks(w, t, Some(s)))), empty, on, act(move |a| a.set_slot(s)), clear))
 }
 
 fn result(v: &V<'_>, w: &Work, now: &Blend) -> Option<El> {
     // with nothing solid before it there is nothing to choose
-    if w.before.is_empty() && !matches!(now, Blend::Cut | Blend::Common) { return None; }
+    if !w.solid_before() && !matches!(now, Blend::Cut | Blend::Common) || *now == Blend::Skin { return None; }
     let b = |name: &str, r: Blend| { let on = *now == r; (None, name.to_string(), on, set(move |d| { if let Some(x) = d.blend_mut() { *x = r.clone(); } })) };
     Some(col().kid(label(v.t, "Result")).kid(seg(v.t, "result", true, vec![b("Join", Blend::Join), b("Cut", Blend::Cut), b("Overlap", Blend::Common), b("New body", Blend::New)])))
+}
+/// Whether what is drawn is filled, gets a wall along its lines, or leaves only a surface.
+fn makes(t: T, d: &Does) -> El {
+    let now = filled(d);
+    let b = |name: &str, q: Filled| (None, name.to_string(), now == q, act(move |a: &mut App| a.fill(q)));
+    let mut l = vec![b("Solid", Filled::Solid), b("Surface", Filled::Skin)];
+    if matches!(d, Does::Extrude(_) | Does::Revolve(_)) { l.insert(1, b("Wall", Filled::Wall)); }
+    seg(t, "filled", true, l).margin(8.0, 0.0, 0.0, 0.0)
+}
+/// On which side of its lines a wall stands.
+fn stands(t: T, say: &str, now: &Stands) -> El {
+    let b = |name: &str, q: Stands| { let on = *now == q; (None, name.to_string(), on, set(move |d| if let Does::Extrude(Extrude { stands, .. }) | Does::Revolve(Revolve { stands, .. }) | Does::Rib(Rib { stands, .. }) | Does::Thicken(Thicken { stands, .. }) = d { *stands = q.clone(); })) };
+    col().kid(label(t, say)).kid(seg(t, "stands", true, vec![b("Middle", Stands::Middle), b("Inside", Stands::In), b("Outside", Stands::Out)]))
 }
 /// How far something is pulled.
 fn far(v: &V<'_>, w: &Work, s: &Step, to: &To, cut: bool) -> El {
@@ -169,18 +190,27 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
     let main = |k: &'static str, more: Option<El>| big(v, s.about(Key::new(k)).0, n(k), more).margin(8.0, 0.0, 0.0, 0.0);
     let place = |e: El, three: bool| e.kid(label(t, "Middle")).kid(row().gap(8.0).kids(["x", "y", "z"].into_iter().take(if three { 3 } else { 2 }).map(|k| row().even().gap(6.0).kid(text(k.to_uppercase(), size(14.0)).ink(t.ink3)).kid(a.num(n(k), "tool", How::Plain).grow(1.0)))));
     match d {
-        Does::Extrude(x) => { e = e.kid(slot(v, w, d, Slot::Shapes, "Shapes")).kid(col().margin(8.0, 0.0, 0.0, 0.0).kid(far(v, w, s, &x.to, s.cuts()))); e = e.kid(num("taper").margin(8.0, 0.0, 0.0, 0.0)).maybe(result(v, w, &x.result)); }
-        Does::Revolve(x) => { let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", ""); e = e.kid(slot(v, w, d, Slot::Shapes, "Shapes")).kid(slot(v, w, d, Slot::Line, "Axis")).kid(main("angle", (w.vals.num(&x.angle).unwrap_or(360.0) < 360.0).then_some(flip))).maybe(result(v, w, &x.result)); }
+        Does::Extrude(x) => { let skin = filled(d) == Filled::Skin; e = e.kid(makes(t, d)).kid(slot(v, w, d, Slot::Shapes, if x.thin.is_some() || skin { "Lines" } else { "Shapes" })); e = e.kid(col().margin(8.0, 0.0, 0.0, 0.0).kid(far(v, w, s, &x.to, s.cuts()))); if x.thin.is_some() { e = e.kid(num("t").margin(8.0, 0.0, 0.0, 0.0)).kid(stands(t, "Side of the line", &x.stands)); } e = e.kid(num("start").margin(8.0, 0.0, 0.0, 0.0)); if !skin { e = e.kid(num("taper")); } e = e.maybe(result(v, w, &x.result)); }
+        Does::Revolve(x) => { let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", ""); e = e.kid(makes(t, d)).kid(slot(v, w, d, Slot::Shapes, if x.thin.is_some() || filled(d) == Filled::Skin { "Lines" } else { "Shapes" })); e = e.kid(slot(v, w, d, Slot::Line, "Axis")).kid(main("angle", (w.vals.num(&x.angle).unwrap_or(360.0) < 360.0).then_some(flip))); if x.thin.is_some() { e = e.kid(num("t").margin(8.0, 0.0, 0.0, 0.0)).kid(stands(t, "Side of the line", &x.stands)); } e = e.maybe(result(v, w, &x.result)); }
         Does::Sweep(x) => {
             let (wire, tube) = (x.wire.is_some(), x.wall.is_some());
             let b = |name: &str, on: bool, q: (bool, bool)| (None, name.to_string(), on, act(move |a: &mut App| a.sweep_what(q.0, q.1)));
             e = e.kid(seg(t, "what", true, vec![b("Sketch", !wire, (false, false)), b("Wire", wire && !tube, (true, false)), b("Tube", tube, (true, true))]).margin(8.0, 0.0, 0.0, 0.0));
-            if wire { e = e.kid(main("d", None)); if tube { e = e.kid(num("t")); } } else { e = e.kid(slot(v, w, d, Slot::Shapes, "Shape")); }
+            // a tube has a thickness, so it is never only a surface
+            if !tube { e = e.kid(makes(t, d)); }
+            if wire { e = e.kid(main("d", None)); if tube { e = e.kid(num("t")); } } else { e = e.kid(slot(v, w, d, Slot::Shapes, if filled(d) == Filled::Skin { "Lines" } else { "Shape" })); }
             e = e.kid(slot(v, w, d, Slot::Way, "Path"));
             if !wire { let on = x.put; e = e.kid(switch(t, "Put it at the start of the path", on, set(move |d| if let Does::Sweep(x) = d { x.put = !on; })).margin(8.0, 0.0, 0.0, 0.0)); }
             e = e.maybe(result(v, w, &x.result));
         }
         Does::Curve(c) => e = curve(v, w, s, c),
+        Does::Rib(x) => {
+            let b = |name: &str, q: Grows| { let on = x.grows == q; (None, name.to_string(), on, set(move |d| if let Does::Rib(x) = d { x.grows = q.clone(); })) };
+            let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", "");
+            e = e.kid(slot(v, w, d, Slot::Shapes, "Lines")).kid(main("t", None)).kid(stands(t, "Side of the line", &x.stands));
+            e = e.kid(label(t, "Grows")).kid(row().gap(8.0).kid(seg(t, "grows", true, vec![b("In the sketch", Grows::Along), b("Away from it", Grows::Down)]).grow(1.0)).kid(flip));
+            e = e.kid(num("taper").margin(8.0, 0.0, 0.0, 0.0));
+        }
         Does::Project(x) => {
             let b = |name: &str, q: Print| { let on = x.how == q; (None, name.to_string(), on, set(move |d| if let Does::Project(x) = d { x.how = q.clone(); })) };
             let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", "");
@@ -188,7 +218,7 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
             e = e.kid(label(t, "Leaves")).kid(seg(t, "print", true, vec![b("Lines", Print::Lines), b("Engraved", Print::In), b("Raised", Print::Out)]));
             if x.how != Print::Lines { e = e.kid(main("h", None)); }
         }
-        Does::Loft(x) => { let on = x.ruled; e = e.kid(slot(v, w, d, Slot::Through, "Shapes in order")).kid(switch(t, "Straight walls", on, set(move |d| if let Does::Loft(l) = d { l.ruled = !on; })).margin(8.0, 0.0, 0.0, 0.0)).maybe(result(v, w, &x.result)); }
+        Does::Loft(x) => { let on = x.ruled; e = e.kid(makes(t, d)).kid(slot(v, w, d, Slot::Through, if filled(d) == Filled::Skin { "Lines in order" } else { "Shapes in order" })).kid(switch(t, "Straight walls", on, set(move |d| if let Does::Loft(l) = d { l.ruled = !on; })).margin(8.0, 0.0, 0.0, 0.0)).maybe(result(v, w, &x.result)); }
         Does::Simple(x) => {
             e = e.kid(slot(v, w, d, Slot::On, "Placed on")).kid(col().margin(8.0, 0.0, 0.0, 0.0).kid(far(v, w, s, &x.to, s.cuts())));
             let b = |ic: &'static str, name: &str, q: Outline| { let on = x.shape == q; (Some(ic), name.to_string(), on, set(move |d| if let Does::Simple(x) = d { x.shape = q.clone(); })) };
@@ -208,19 +238,52 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
             let many = |name: &str, out: bool| low(t, name, act(move |a: &mut App| a.all_edges(out)));
             e = e.kid(row().wrap().gap(2.0).margin(6.0, -8.0, 2.0, -8.0).kid(many("All outside edges", true)).kid(many("All inside edges", false)));
             if let Does::Round(q) = d {
-                let kind = |name: &str, smooth: bool| (None, name.to_string(), q.smooth == smooth, set(move |d| if let Does::Round(q) = d { q.smooth = smooth; }));
-                e = e.kid(seg(t, "curve", true, vec![kind("Round", false), kind("Smooth", true)]).margin(8.0, 0.0, 0.0, 0.0));
+                let kind = |name: &str, smooth: bool| (None, name.to_string(), q.vary.is_none() && q.smooth == smooth, set(move |d| if let Does::Round(q) = d { q.smooth = smooth; q.vary = None; }));
+                e = e.kid(seg(t, "curve", true, vec![kind("Round", false), kind("Smooth", true), (None, "Changing".into(), q.vary.is_some(), act(|a: &mut App| a.round_varies()))]).margin(8.0, 0.0, 0.0, 0.0));
                 if q.smooth { e = e.kid(para("Reflections run across it without a break. The size is how far it reaches from the edge.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)); }
             }
             e = e.kid(main("r", None).margin(4.0, 0.0, 0.0, 0.0));
+            if let Does::Round(Round { at, vary: Some(q), .. }) = d { e = changing(e, v, w, s.id, at, q); }
             if let Does::Chamfer(c) = d {
-                let on = c.other.is_some();
-                e = e.kid(switch(t, "Two sizes", on, set(move |d| if let Does::Chamfer(c) = d { c.other = if on { None } else { Some(c.r.clone()) }; })));
-                if on { e = e.kid(num("r2")).kid(row().margin(8.0, 0.0, 0.0, 0.0).kid(chip(t, Some("flip"), "Swap sides", set(|d| if let Does::Chamfer(c) = d && let Some(o) = &mut c.other { std::mem::swap(&mut c.r, o); })))); }
+                let kind = |name: &str, on: bool, f: fn(&mut Chamfer)| (None, name.to_string(), on, set(move |d| if let Does::Chamfer(c) = d { f(c); }));
+                e = e.kid(seg(t, "slant", true, vec![
+                    kind("One size", c.other.is_none() && c.angle.is_none(), |c| (c.other, c.angle, c.turn) = (None, None, false)),
+                    kind("Two", c.other.is_some(), |c| if c.other.is_none() { (c.other, c.angle, c.turn) = (Some(c.r.clone()), None, false); }),
+                    kind("Angle", c.angle.is_some(), |c| if c.angle.is_none() { (c.other, c.angle) = (None, Some(Num::from(30.0))); }),
+                ]).margin(8.0, 0.0, 8.0, 0.0));
+                let swap = |e: El| e.kid(row().margin(8.0, 0.0, 0.0, 0.0).kid(chip(t, Some("flip"), "Swap sides", set(|d| if let Does::Chamfer(c) = d { if c.angle.is_some() { c.turn = !c.turn; } else if let Some(o) = &mut c.other { std::mem::swap(&mut c.r, o); } }))));
+                if c.other.is_some() { e = swap(e.kid(num("r2"))); }
+                if c.angle.is_some() { e = swap(e.kid(num("angle"))); }
             }
         }
         Does::Shell(_) => e = e.kid(slot(v, w, d, Slot::Open, "Open faces")).kid(main("t", None)),
         Does::Draft(_) => e = e.kid(slot(v, w, d, Slot::Faces, "Faces")).kid(slot(v, w, d, Slot::Fixed, "Fixed at")).kid(main("angle", None)),
+        Does::Erase(_) => e = e.kid(slot(v, w, d, Slot::Faces, "Faces")),
+        Does::Swap(_) => e = e.kid(slot(v, w, d, Slot::Faces, "Faces")).kid(slot(v, w, d, Slot::By, "Replace with")),
+        Does::Sheet(_) => e = e.kid(slot(v, w, d, Slot::Faces, "Faces")).kid(slot(v, w, d, Slot::Shapes, "Closed shapes")).kid(num("d").margin(8.0, 0.0, 0.0, 0.0)),
+        Does::Thicken(q) => e = e.kid(slot(v, w, d, Slot::Bodies, "Surfaces")).kid(main("t", None)).kid(stands(t, "Side", &q.stands)).maybe(result(v, w, &q.result)),
+        Does::Sew(_) => e = e.kid(slot(v, w, d, Slot::Bodies, "Surfaces")).kid(num("gap").margin(8.0, 0.0, 0.0, 0.0)).kid(para("What closes all round becomes solid.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)),
+        Does::Extend(_) => e = e.kid(slot(v, w, d, Slot::Edges, "Open edges")).kid(main("d", None)).kid(para("Below zero it ends that much earlier.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)),
+        Does::Patch(q) => {
+            let kind = |name: &str, smooth: bool| (None, name.to_string(), q.smooth == smooth, set(move |d| if let Does::Patch(q) = d { q.smooth = smooth; }));
+            e = e.kid(slot(v, w, d, Slot::Edges, "Opening")).kid(seg(t, "meets", true, vec![kind("Tight", false), kind("Smooth", true)]).margin(8.0, 0.0, 0.0, 0.0));
+            if q.smooth { e = e.kid(main("bulge", None).margin(8.0, 0.0, 0.0, 0.0)); }
+            e = e.kid(para(if q.smooth { "It runs on from the faces around it without a kink. More bulge makes it higher." } else { "Like a skin of soap: flat where the edges lie in one plane." }, size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0));
+            let on = q.sew;
+            if w.before.iter().any(|b| b.solid.body.sheet) { e = e.kid(switch(t, "Sew it in", on, set(move |d| if let Does::Patch(q) = d { q.sew = !on; })).margin(8.0, 0.0, 0.0, 0.0)); }
+        }
+        Does::Ruled(q) => {
+            let led = q.dir.is_some();
+            let (between, open) = w.stands_on(q);
+            let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", "");
+            e = e.kid(slot(v, w, d, Slot::Edges, "Edges")).kid(main("d", None));
+            e = e.kid(label(t, "Goes by")).kid(seg(t, "goes", true, vec![(None, "The face".into(), !led, act(|a: &mut App| { a.alter_tool(|d| if let Does::Ruled(q) = d { q.dir = None; q.flip = false; }); a.set_slot(Slot::Edges); })), (None, "A direction".into(), led, act(|a: &mut App| { a.alter_tool(|d| if let Does::Ruled(q) = d { q.dir.get_or_insert(Axis::Z); }); a.set_slot(Slot::Dir); }))]));
+            if led { e = e.kid(row().gap(8.0).align(Put::End).kid(slot(v, w, d, Slot::Dir, "Direction").grow(1.0)).kid(flip)); }
+            e = e.kid(num("angle").margin(8.0, 0.0, 0.0, 0.0)).kid(para(if led { "At 0° it goes straight that way. More makes it lean outward." } else { "At 0° it goes on like the face beside it, at 90° it stands upright on that." }, size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0));
+            let (other, sew) = (q.other, q.sew);
+            if between { e = e.kid(switch(t, "Take the other face", other, set(move |d| if let Does::Ruled(q) = d { q.other = !other; })).margin(8.0, 0.0, 0.0, 0.0)); }
+            if open { e = e.kid(switch(t, "Sew it on", sew, set(move |d| if let Does::Ruled(q) = d { q.sew = !sew; })).margin(8.0, 0.0, 0.0, 0.0)); }
+        }
         Does::Thread(q) => e = thread(v, w, s, q),
         Does::Letters(l) => e = words(v, w, Some(s), l),
         Does::Pattern(p) => {
@@ -242,11 +305,95 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
         }
         Does::Move(m) => { let on = m.copy; e = e.kid(slot(v, w, d, Slot::Bodies, "Bodies")).kid(col().h(8.0)).kid(num("x")).kid(num("y")).kid(num("z")).kid(slot(v, w, d, Slot::Dir, "Axis")).kid(num("turn").margin(6.0, 0.0, 0.0, 0.0)).kid(num("scale")).kid(switch(t, "Leave a copy", on, set(move |d| if let Does::Move(m) = d { m.copy = !on; }))); }
         Does::Plane(_) => e = e.kid(slot(v, w, d, Slot::From, "From")).kid(main("d", None)).kid(slot(v, w, d, Slot::Dir, "Axis")).kid(num("angle").margin(6.0, 0.0, 0.0, 0.0)),
+        Does::Image(q) => {
+            let (id, flip, over) = (s.id, q.flip, q.over);
+            let file = row().min_h(34.0).gap(10.0).kid(line(q.name.clone(), mid(), t.ink).grow(1.0)).kid(chip(t, None, "Another", act(move |a| crate::dialog::base(a, move |a, p| a.bring_image(p, Some(id))))));
+            let size = crate::base::size_card(v, w);
+            let mut f = section(t, false).kid(slot(v, w, d, Slot::On, "Lies on")).kid(num("w").margin(8.0, 0.0, 0.0, 0.0)).kid(small_num(v, "Height", N::Own(crate::base::HIGH)));
+            f = place(f, false).kid(num("turn").margin(6.0, 0.0, 0.0, 0.0)).kid(switch(t, "Mirrored", flip, set(move |d| if let Does::Image(q) = d { q.flip = !flip; })));
+            f = f.kid(label(t, "See-through")).kid(crate::base::clear_seg(t, q.clear)).kid(switch(t, "In front of the part", over, set(move |d| if let Does::Image(q) = d { q.over = !over; })).margin(6.0, 0.0, 0.0, 0.0));
+            let trace = section(t, false).kid(row().margin(4.0, 0.0, 0.0, 0.0).kid(btn(t, Some("sketch"), "Trace it", Look::Plain, act(move |a| a.trace_image(id))).id("base trace"))).kid(para("Its outlines become a sketch, with exact lines, arcs and curves.", small(), t.ink3).margin(6.0, 0.0, 0.0, 0.0));
+            e = col().kid(e.kid(file)).kid(size).kid(trace).kid(f);
+        }
         Does::Case(c) => e = super::case::fields(v, w, s, c),
         Does::Norm(n) => { let len = w.vals.num(&n.len).unwrap_or(0.0); e = crate::norms::fields(v, s, n, len, slot(v, w, d, Slot::On, "On")); }
+        Does::Plate(q) => e = sheet(v, w, s, q),
+        Does::Flange(q) => {
+            e = e.kid(slot(v, w, d, Slot::Edges, "Edges")).kid(row().margin(6.0, -8.0, 2.0, -8.0).kid(low(t, "All sides", act(|a| a.all_sides()))));
+            e = e.kid(main("h", Some(turned(t)))).kid(num("angle"));
+            let b = |name: &str, k: Seat| (None, name.to_string(), q.seat == k, set(move |d| if let Does::Flange(q) = d { q.seat = k.clone(); }));
+            e = e.kid(label(t, "Stands")).kid(seg(t, "seat", true, vec![b("Flush", Seat::Inside), b("Outside", Seat::Outside), b("Added", Seat::Beyond)]));
+            e = e.kid(small_words(t, match q.seat { Seat::Inside => "The part stays as long as it is", Seat::Outside => "The inner face stands where the edge was", Seat::Beyond => "The bend begins at the edge" }));
+            if q.edges.len() > 1 {
+                let b = |name: &str, k: Corner| (None, name.to_string(), q.corner == k, set(move |d| if let Does::Flange(q) = d { q.corner = k.clone(); }));
+                e = e.kid(label(t, "Corners")).kid(seg(t, "corner", true, vec![b("Overlap", Corner::Over), b("Mitred", Corner::Mitre), b("Open", Corner::Open)]));
+            }
+            e = e.kid(num("from").margin(8.0, 0.0, 0.0, 0.0)).kid(num("upto"));
+            let own = q.r.is_some();
+            e = e.kid(own_radius(v, w, own)).maybe(own.then(|| num("r")));
+        }
+        Does::Hem(q) => {
+            e = e.kid(slot(v, w, d, Slot::Edges, "Edges")).kid(row().margin(6.0, -8.0, 2.0, -8.0).kid(low(t, "All sides", act(|a| a.all_sides()))));
+            let b = |name: &str, k: Curl| (None, name.to_string(), q.curl == k, set(move |d| if let Does::Hem(q) = d { q.curl = k.clone(); }));
+            e = e.kid(seg(t, "curl", true, vec![b("Closed", Curl::Closed), b("Open", Curl::Open), b("Drop", Curl::Drop), b("Rolled", Curl::Rolled)]).margin(8.0, 0.0, 0.0, 0.0));
+            e = e.kid(small_words(t, match q.curl { Curl::Closed => "Folded flat onto the sheet", Curl::Open => "Folded back with a gap", Curl::Drop => "Round, with its end on the sheet", Curl::Rolled => "Rolled up like a tube" }));
+            e = match q.curl { Curl::Rolled => e.kid(main("d", Some(turned(t)))).kid(num("angle")), Curl::Closed => e.kid(main("l", Some(turned(t)))), _ => e.kid(main("l", Some(turned(t)))).kid(num("d")) };
+        }
+        Does::Fold(q) => {
+            let step = q.jog.is_some();
+            e = e.kid(slot(v, w, d, Slot::Folds, "Lines"));
+            let b = |name: &str, on: bool| (None, name.to_string(), step == on, set(move |d| if let Does::Fold(q) = d && q.jog.is_some() != on { q.jog = on.then(|| Num::from(10.0)); }));
+            e = e.kid(seg(t, "fold", true, vec![b("One bend", false), b("Step", true)]).margin(8.0, 0.0, 0.0, 0.0));
+            let over = ib(t, "flip", false, set(|d| if let Does::Fold(q) = d { q.down = !q.down; })).tip("Bend the other way", "", "");
+            e = if step { e.kid(main("jog", Some(over))).kid(num("angle")) } else { e.kid(main("angle", Some(over))) };
+            let own = q.r.is_some();
+            e = e.kid(own_radius(v, w, own)).maybe(own.then(|| num("r"))).kid(row().margin(8.0, 0.0, 0.0, 0.0).kid(chip(t, Some("flip"), "Move the other side", set(|d| if let Does::Fold(q) = d { q.flip = !q.flip; }))));
+        }
         Does::Sketch(_) | Does::File(_) | Does::Circuit(_) => {}
     }
     e
+}
+
+// ---- sheet metal ----
+
+fn small_words(t: T, s: &str) -> El { para(s, size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0) }
+fn turned(t: T) -> El { ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", "") }
+/// A bend that is rounder or sharper than the others of its sheet.
+fn own_radius(v: &V<'_>, w: &Work, on: bool) -> El {
+    // it begins with what the sheet has, so that nothing jumps
+    let now = w.built.as_ref().and_then(|b| b.metals.values().next()).map_or(2.0, |m| m.r);
+    switch(v.t, "Its own bend radius", on, set(move |d| if let Does::Flange(Flange { r, .. }) | Does::Fold(Fold { r, .. }) = d { *r = (!on).then(|| Num::from(now)); }))
+}
+fn sheet(v: &V<'_>, w: &Work, s: &Step, q: &Plate) -> El {
+    let t = v.t;
+    let n = |k: &'static str| doc(s.id, Key::new(k));
+    let num = |k: &'static str| small_num(v, s.about(Key::new(k)).0, n(k));
+    let form = |name: &str, f: Form| (None, name.to_string(), q.form == f, act(move |a: &mut App| {
+        let f = f.clone();
+        a.alter_tool(|d| if let Does::Plate(q) = d && q.form != f { q.form = f; (q.shapes, q.lines) = (vec![], vec![]); });
+        if let Some(k) = a.tool_step().and_then(|s| crate::tools::slots(&s.does).first().copied()) { a.set_slot(k); }
+    }));
+    let mut e = section(t, true).kid(seg(t, "form", true, vec![form("Rectangle", Form::Rect), form("Sketch", Form::Drawn), form("Bent line", Form::Path)]).margin(8.0, 0.0, 0.0, 0.0));
+    e = match q.form {
+        Form::Rect => e.kid(slot(v, w, &s.does, Slot::On, "Placed on")),
+        Form::Drawn => e.kid(slot(v, w, &s.does, Slot::Shapes, "Shapes")),
+        Form::Path => e.kid(slot(v, w, &s.does, Slot::Drawing, "Open line")).kid(small_words(t, "Every corner of the line becomes a bend")),
+    };
+    e = e.kid(big(v, s.about(Key::new("t")).0, n("t"), Some(turned(t))).margin(8.0, 0.0, 0.0, 0.0));
+    e = match q.form {
+        Form::Rect => e.kid(num("w")).kid(num("l")).kid(label(t, "Middle")).kid(row().gap(8.0).kids(["x", "y"].into_iter().map(|k| row().even().gap(6.0).kid(text(k.to_uppercase(), size(14.0)).ink(t.ink3)).kid(v.a.num(n(k), "tool", How::Plain))))),
+        Form::Path => e.kid(num("wide")), Form::Drawn => e,
+    };
+    let b = |name: &str, k: Relief| (None, name.to_string(), q.rule.relief == k, set(move |d| if let Does::Plate(q) = d { q.rule.relief = k.clone(); }));
+    let own = q.rule.slot.is_some();
+    let thick = w.vals.num(&q.rule.t).unwrap_or(2.0);
+    let bends = section(t, false).kid(head(t, "For all bends")).kid(num("r"))
+        .kid(row().min_h(30.0).gap(10.0).justify(Put::Between).kid(line("K factor", body(), t.ink2)).kid(v.a.num(n("k"), "tool", How::Plain)).tip("K factor", "", "How the metal stretches in a bend. 0.44 fits most steel and aluminium. Unfold finds it from a test strip"))
+        .kid(num("gap"))
+        .kid(label(t, "Relief beside a bend")).kid(seg(t, "relief", true, vec![b("Round", Relief::Round), b("Square", Relief::Square), b("Slit", Relief::Tear)]))
+        .maybe((q.rule.relief != Relief::Tear).then(|| switch(t, "Its own width", own, set(move |d| if let Does::Plate(q) = d { q.rule.slot = (!own).then(|| Num::from(thick)); }))))
+        .maybe((own && q.rule.relief != Relief::Tear).then(|| num("slot")));
+    col().kid(e).kid(bends)
 }
 
 /// A button that stays in the background.
@@ -254,16 +401,51 @@ fn low(t: T, name: &str, does: Act) -> El { row().h(28.0).pad(8.0, 0.0).round(R2
 
 // ---- curves in space ----
 
+/// The radii of a round that changes its size: at the end and between, each with its place.
+fn changing(mut e: El, v: &V<'_>, w: &Work, id: u32, at: &[Pick], q: &Vary) -> El {
+    let (t, a) = (v.t, v.a);
+    let to = |f: fn(&mut Round)| set(move |d| if let Does::Round(q) = d { f(q); });
+    let end = w.has_end(at);
+    if end { e = e.kid(small_num(v, "At the end", doc(id, Key::new("r2")))); }
+    let now = w.tool.as_ref().and_then(|t| t.spot);
+    if !q.by.is_empty() { e = e.kid(label(t, "Between: place, radius")); }
+    for i in 0..q.by.len() {
+        let k = |x: &'static str| doc(id, Key(x, i as u32));
+        let r = row().id(("wide", i)).min_h(32.0).pads(0.0, 0.0, 0.0, 6.0).margin(0.0, -6.0, 0.0, -6.0).gap(4.0).round(R2).cursor(Cursor::Hand).click(act(move |a| if let Some(t) = a.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = Some(i); }))
+            .kid(text((i + 1).to_string(), small().even()).ink(t.ink3).w(16.0)).kids(["at", "wide"].map(|x| a.num(k(x), "tool", How::Plain).grow(1.0)))
+            .kid(ib_small(t, "close", false, act(move |a| { a.alter_tool(|d| if let Does::Round(Round { vary: Some(q), .. }) = d && i < q.by.len() { q.by.remove(i); }); if let Some(t) = a.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = None; } })).tip("Take it out", "Del", ""));
+        e = e.kid(if now == Some(i) { r.fill(t.blue_soft) } else { r.hover(t.hover) });
+    }
+    let on = q.soft;
+    e = e.kid(row().wrap().gap(6.0).margin(6.0, 0.0, 2.0, 0.0).kid(chip(t, None, "One more radius", act(|a: &mut App| a.round_more()))).maybe(end.then(|| chip(t, Some("flip"), "Other way", to(crate::rounds::turned)))));
+    e = e.kid(switch(t, "Soft changes", on, if on { to(|q| if let Some(v) = &mut q.vary { v.soft = false; }) } else { to(|q| if let Some(v) = &mut q.vary { v.soft = true; }) }));
+    if end { e } else { e.kid(para("A rim comes back to its start, so it has no end. Tell the radii between.", size(13.0), t.ink3).margin(4.0, 0.0, 0.0, 0.0)) }
+}
 fn curve(v: &V<'_>, w: &Work, s: &Step, c: &Curve) -> El {
     let (a, t) = (v.a, v.t);
     let n = |k: &'static str| doc(s.id, Key::new(k));
     let num = |k: &'static str| small_num(v, s.about(Key::new(k)).0, n(k));
     let to = |f: fn(&mut Curve)| set(move |d| if let Does::Curve(c) = d { f(c) });
     let kind = |name: &str, how: Bow| { let on = c.how == how; (None, name.to_string(), on, act(move |a: &mut App| a.bend_as(how.clone()))) };
-    let mut e = section(t, true).kid(seg(t, "bow", true, vec![kind("Helix", Bow::Helix), kind("Spiral", Bow::Spiral), kind("Points", Bow::Through)]).margin(4.0, 0.0, 0.0, 0.0)).kid(slot(v, w, &s.does, Slot::On, if c.how == Bow::Through { "Measured from" } else { "Around the middle of" }));
+    let mut e = section(t, true).kid(seg(t, "bow", true, vec![kind("Helix", Bow::Helix), kind("Spiral", Bow::Spiral), kind("Points", Bow::Through), kind("Formula", Bow::Formula)]).margin(4.0, 0.0, 0.0, 0.0)).kid(slot(v, w, &s.does, Slot::On, if matches!(c.how, Bow::Through | Bow::Formula) { "Measured from" } else { "Around the middle of" }));
     // how long it is, once it is there
     let long = w.built.as_ref().filter(|_| w.have == w.no).and_then(|b| b.step(s.id)).filter(|d| d.is == Is::Fine).and_then(|d| d.did.way.as_ref()).map(app_engine::length);
     let long = long.map(|l| kv(t, "Length", value(t, format!("{} mm", fmt(l, 2)))));
+    if c.how == Bow::Formula {
+        e = e.kid(row().justify(Put::Between).align(Put::End).kid(label(t, "Where it is for every t")).kid(chip(t, None, "Examples", act(|a: &mut App| a.laws_menu())).id("laws")));
+        for (i, (name, n)) in s.laws().into_iter().enumerate() {
+            let typed = field(Field {
+                text: n.0.clone(), hint: "A sum with t".into(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start,
+                change: Some(Rc::new(move |s| act(move |a| a.write_law(i, &s)))), enter: Some(Rc::new(|_| act(|a| { a.tool_key("Enter"); }))),
+                leave: None, cancel: Some(nothing()),
+            }).id(law_key(i)).h(32.0).grow(1.0);
+            let more = ib_small(t, "params", false, act(move |a| a.law_menu(i))).id(("law more", i)).no_focus().tip("Put something in", "", "t, a parameter, or something to work out");
+            e = e.kid(row().h(34.0).pads(0.0, 4.0, 0.0, 10.0).gap(6.0).margin(if i == 0 { 4.0 } else { 6.0 }, 0.0, 0.0, 0.0).round(R2).fill(t.field).ring(0.5, t.line).hover_ring(1.0, t.blue_line).cursor(Cursor::Text)
+                .click(act(move |a| { a.focus = Some(law_key(i)); a.dirty = true; })).no_focus().kid(text(name, size(14.0)).ink(t.ink3)).kid(typed).kid(more));
+        }
+        e = e.kid(num("low").margin(8.0, 0.0, 0.0, 0.0)).kid(num("high"));
+        return e.kid(para("t is an angle in sin and cos, in degrees.", small(), t.ink3).margin(4.0, 0.0, 0.0, 0.0)).maybe(long);
+    }
     if c.how == Bow::Through {
         e = e.kid(label(t, "Between them")).kid(seg(t, "straight", true, vec![(None, "Smooth".into(), !c.straight, to(|c| c.straight = false)), (None, "Straight".into(), c.straight, to(|c| c.straight = true))]));
         if c.straight { e = e.kid(num("r").margin(4.0, 0.0, 0.0, 0.0)); }
@@ -409,21 +591,19 @@ fn thread(v: &V<'_>, w: &Work, s: &Step, q: &Thread) -> El {
 
 /// Writes into the text of the open tool, or into the one the next click puts down.
 fn write(f: impl Fn(&mut Letters) + 'static) -> Act { act(move |a| a.write(|l| f(l))) }
-fn words(v: &V<'_>, w: &Work, s: Option<&Step>, l: &Letters) -> El {
-    let (a, t) = (v.a, v.t);
-    let n = |k: &'static str, own: &'static str| s.map_or(N::Own(own), |s| doc(s.id, Key::new(k)));
-    let c = |name: &str, on: bool, does: Act| (None, name.to_string(), on, does);
-    // what it says comes first, with a field for every line
-    let lines: Vec<&str> = l.words.split('\n').collect();
+/// What a text says: a field for every line, and what sums in it come to.
+pub fn word_lines(v: &V<'_>, w: &Work, words: &str) -> El {
+    let t = v.t;
+    let lines: Vec<&str> = words.split('\n').collect();
     let many = lines.len() > 1;
     let mut e = section(t, true).kid(label(t, if many { "Lines" } else { "Words" }));
     for (i, q) in lines.iter().enumerate() {
         let typed = field(Field {
             text: q.to_string(), hint: if i == 0 { "Type the words" } else { "Next line" }.into(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start,
             change: Some(Rc::new(move |s| act(move |a| a.write_line(i, &s)))),
-            enter: Some(Rc::new(|_| act(|a| if a.mods.shift { a.more_lines() } else { a.tool_key("Enter"); }))),
+            enter: Some(Rc::new(|_| act(|a| if a.mods.shift { a.more_lines() } else if a.session().is_some() { a.words_done(); a.focus = Some(app_ui::el::key("stage")); } else { a.tool_key("Enter"); }))),
             // Esc leaves the field first, and only then the tool
-            leave: None, cancel: Some(nothing()),
+            leave: Some(Rc::new(|_| act(|a| a.words_done()))), cancel: Some(nothing()),
         }).id(line_key(i)).h(32.0).grow(1.0);
         let more = ib_small(t, "params", false, act(move |a| a.words_menu(i))).id(("values", i)).no_focus().tip("Put in a value", "", "The name of the part, the variant or a parameter. The letters follow when it changes.");
         let out = many.then(|| ib_small(t, "close", false, act(move |a| a.drop_line(i))).no_focus().tip("Take it out", "", ""));
@@ -431,11 +611,18 @@ fn words(v: &V<'_>, w: &Work, s: Option<&Step>, l: &Letters) -> El {
             .click(act(move |a| { a.focus = Some(line_key(i)); a.dirty = true; })).no_focus().kid(typed).kid(more).maybe(out));
     }
     // a sum in braces shows what it comes to
-    if l.words.contains('{') {
-        let (say, c) = match w.part.say(&w.vals, &l.words) { Ok(q) => (format!("Reads \u{201c}{}\u{201d}", q.replace('\n', " / ")), t.ink2), Err(e) => (e, t.red) };
+    if words.contains('{') {
+        let (say, c) = match w.part.say(&w.vals, &words) { Ok(q) => (format!("Reads \u{201c}{}\u{201d}", q.replace('\n', " / ")), t.ink2), Err(e) => (e, t.red) };
         e = e.kid(para(say, small(), c).margin(6.0, 0.0, 0.0, 0.0));
     }
-    e = e.kid(row().margin(8.0, 0.0, 2.0, 0.0).kid(link(t, "Add a line", act(|a| a.more_lines())).tip("Add a line", "Shift Enter", "")));
+    e.kid(row().margin(8.0, 0.0, 2.0, 0.0).kid(link(t, "Add a line", act(|a| a.more_lines())).tip("Add a line", "Shift Enter", "")))
+}
+fn words(v: &V<'_>, w: &Work, s: Option<&Step>, l: &Letters) -> El {
+    let (a, t) = (v.a, v.t);
+    let n = |k: &'static str, own: &'static str| s.map_or(N::Own(own), |s| doc(s.id, Key::new(k)));
+    let c = |name: &str, on: bool, does: Act| (None, name.to_string(), on, does);
+    // what it says comes first
+    let mut e = word_lines(v, w, &l.words);
     if let Some(s) = s { e = e.kid(slot(v, w, &s.does, Slot::Write, "Placed on")); }
     e = e.kid(big(v, "Letter height", n("tall", "tall"), None).margin(8.0, 0.0, 6.0, 0.0));
     // with nothing solid beside it there is nothing to engrave

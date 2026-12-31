@@ -1,9 +1,11 @@
 //! From constraints to equations: what has to become zero, and how fast it changes with every unknown.
 
+use crate::beside::tip;
 use crate::geom::{DEG, wrap};
 use crate::curve::Recipe;
 use crate::model::{Axis, ConKind as K, EntityId, Entity, PointId, Sketch, Span};
-use crate::wide::{Bow, Dir, Spot, Wide, Wish};
+use crate::curve::Curve;
+use crate::wide::{Arch, Bow, Dir, Spot, Wide, Wish};
 use kern_math::Point2;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -306,11 +308,15 @@ impl System {
             self.things.push(match e.what {
                 Entity::Ellipse { c, a, b, ends } => {
                     let ends = ends.map(|l| l.map(|p| p.0));
-                    self.bows.push(Bow { recipe: Recipe::Ellipse, pts: [c.0, a.0, b.0].into_iter().chain(ends.into_iter().flatten()).collect(), own: 3, ends });
+                    self.bows.push(Bow { recipe: Recipe::Ellipse, pts: [c.0, a.0, b.0].into_iter().chain(ends.into_iter().flatten()).collect(), own: 3, ends, r: NONE });
                     self.bow()
                 }
                 Entity::Spline(ref s) => {
-                    self.bows.push(Bow { recipe: s.recipe.clone(), pts: s.pts.iter().map(|p| p.0).collect(), own: s.pts.len(), ends: e.what.ends().map(|l| l.map(|p| p.0)) });
+                    self.bows.push(Bow { recipe: s.recipe.clone(), pts: s.pts.iter().map(|p| p.0).collect(), own: s.pts.len(), ends: e.what.ends().map(|l| l.map(|p| p.0)), r: NONE });
+                    self.bow()
+                }
+                Entity::Beside(ref b) => {
+                    self.bows.push(Bow { recipe: b.base.recipe.clone(), pts: b.points().iter().map(|p| p.0).collect(), own: b.base.pts.len(), ends: b.ends.map(|l| l.map(|p| p.0)), r: (r0 + i) as u32 });
                     self.bow()
                 }
                 Entity::Line { a, b } => Thing::Line { a: a.0, b: b.0 },
@@ -320,7 +326,7 @@ impl System {
                 Entity::Axis(_) => Thing::Dot { p: 0 },
             });
             self.x[r0 + i] = job.now.map_or_else(|| sk.radius_of(&e.what), |x| x[r0 + i]);
-            self.given[r0 + i] = !e.what.is_round();
+            self.given[r0 + i] = !e.what.is_round() && e.what.beside().is_none();
         }
         let o = np as u32;
         self.things.extend([Thing::Line { a: o, b: o + 1 }, Thing::Line { a: o, b: o + 2 }]);
@@ -334,8 +340,19 @@ impl System {
             let (l, ends) = (self.bows[k].pts.clone(), self.bows[k].ends);
             let w = self.turn([l[0], l[1]], [l[0], l[2]]);
             self.angle(Owner::Own, [l[0], l[1]], [l[0], l[2]], if w < 0.0 { -FRAC_PI_2 } else { FRAC_PI_2 });
+            // the original of a copy says so as well
+            if self.bows[k].r != NONE { if let Some(e) = self.eqs.last_mut() { e.quiet = true; } continue; }
             let Some([p, q]) = ends else { continue };
             for p in [Some(p), Some(q).filter(|&q| q != p)].into_iter().flatten() { self.wish(Owner::Own, Wish::Gap { curve: k as u32, p, side: 1.0, v: 0.0 }); }
+        }
+        for (i, e) in sk.ents.iter().enumerate() {
+            let (Some(b), Thing::Curve { k: curve, .. }) = (e.what.beside(), self.things[i]) else { continue };
+            for (p, level) in b.ends.into_iter().flatten().zip(b.level) {
+                match level {
+                    Some(e) => { let tip = tip(&b.base.recipe, &b.base.pts, &e); for y in [false, true] { self.wish(Owner::Own, Wish::Level { curve, e: e.0, p: p.0, y, tip }); } }
+                    None => self.wish(Owner::Own, Wish::Gap { curve, p: p.0, side: 1.0, v: 0.0 }),
+                }
+            }
         }
         for i in 0..self.arcs.len() {
             let e = self.arcs[i];
@@ -437,10 +454,15 @@ impl System {
             j.known = true;
             self.joins = j;
         }
+        self.meet(e, f)
+    }
+    /// The same, once [`Self::shared`] was asked for anything.
+    pub(crate) fn meet(&self, e: u32, f: u32) -> Option<u32> {
         let j = &self.joins;
+        if !j.known { return None; }
         let of = |e: u32| &j.on[j.start[e as usize] as usize..j.start[e as usize + 1] as usize];
         // a point that only pulls a curve is not on it
-        let on = |e: u32, p: u32| self.things[e as usize].curve().is_none_or(|k| { let b = &self.bows[k as usize]; b.pts.iter().position(|&q| q == p).is_none_or(|i| i >= b.own || b.recipe.runs_through(i, b.own)) });
+        let on = |e: u32, p: u32| self.things[e as usize].curve().is_none_or(|k| { let b = &self.bows[k as usize]; b.pts.iter().position(|&q| q == p).is_none_or(|i| b.through(i)) });
         of(e).iter().copied().find(|&p| on(e, p) && of(f).iter().any(|&q| j.root(p) == j.root(q) && on(f, q)))
     }
 
@@ -507,27 +529,72 @@ impl System {
             Thing::Circle { .. } | Thing::Arc { .. } | Thing::Dot { .. } => (Dir::Line([self.centre(t), h]), FRAC_PI_2, end),
             Thing::Curve { k, .. } => {
                 let b = &self.bows[k as usize];
-                let Some(i) = b.pts[..b.own].iter().position(|&p| same(p)).filter(|&i| b.recipe.runs_through(i, b.own)) else { return (Dir::Curve(k, Spot::At(h)), 0.0, if self.left_round(b) { -end } else { end }) };
+                let Some(i) = b.pts[..b.own].iter().position(|&p| same(p)).filter(|&i| b.r == NONE && b.recipe.runs_through(i, b.own)) else { return (Dir::Curve(k, Spot::At(h)), 0.0, if self.left_round(b) { -end } else { end }) };
                 match b.recipe.stem(i, b.own) { Some([p, q]) => (Dir::Line([b.pts[p], b.pts[q]]), 0.0, end), None => (Dir::Curve(k, Spot::Own(i)), 0.0, end) }
             }
         }
     }
     /// Whether an ellipse runs clockwise by itself. A part of it still goes the other way.
-    fn left_round(&self, b: &Bow) -> bool { b.recipe == Recipe::Ellipse && self.turn([b.pts[0], b.pts[1]], [b.pts[0], b.pts[2]]) < 0.0 }
+    fn left_round(&self, b: &Bow) -> bool { b.r == NONE && b.recipe == Recipe::Ellipse && self.turn([b.pts[0], b.pts[1]], [b.pts[0], b.pts[2]]) < 0.0 }
+    /// A free curve as it lies now, where a spot is on it, and how far to its left the real one runs.
+    fn place(&self, k: u32, spot: Spot) -> (Curve, f64, f64) {
+        let b = &self.bows[k as usize];
+        let p: Vec<Point2> = b.pts[..b.own].iter().map(|&p| self.at(p)).collect();
+        let c = b.recipe.curve(&p);
+        let [lo, hi] = c.domain();
+        let t = match spot { Spot::Own(i) => b.recipe.knot(&p, i).unwrap_or(lo), Spot::At(p) => c.nearest(self.at(p), lo, hi) };
+        (c, t, if b.r == NONE { 0.0 } else { self.x[b.r as usize] })
+    }
     /// Which way a direction points now.
     fn points_to(&self, d: Dir) -> f64 {
         let v = match d {
             Dir::Line([a, b]) => self.at(b) - self.at(a),
-            Dir::Curve(k, spot) => {
-                let b = &self.bows[k as usize];
-                let p: Vec<Point2> = b.pts[..b.own].iter().map(|&p| self.at(p)).collect();
-                let c = b.recipe.curve(&p);
-                let [lo, hi] = c.domain();
-                c.way(match spot { Spot::Own(i) => b.recipe.knot(&p, i).unwrap_or(lo), Spot::At(p) => c.nearest(self.at(p), lo, hi) })
-            }
+            Dir::Curve(k, spot) => { let (c, t, _) = self.place(k, spot); c.way(t) }
         };
         v.y.atan2(v.x)
     }
+    /// How much a thing bends at a point that lies on it, seen along its [`Self::heading`].
+    fn arch(&self, t: Thing, i: u32, h: u32) -> Arch {
+        match t {
+            Thing::Line { .. } => Arch::Flat,
+            Thing::Curve { k, .. } => {
+                let b = &self.bows[k as usize];
+                let own = b.pts[..b.own].iter().position(|&p| self.joins.root(p) == self.joins.root(h)).filter(|&i| b.r == NONE && b.recipe.runs_through(i, b.own));
+                Arch::Curve(k, own.map_or(Spot::At(h), Spot::Own))
+            }
+            _ => Arch::Round(self.r0 as u32 + i),
+        }
+    }
+    /// A free curve that ends in the point `h` can have the direction and the bend it needs there by turning its handle and moving the
+    /// point after it. Where all points are then; `None` if this one cannot.
+    pub(crate) fn bent(&self, i: usize, other: usize, h: u32, side: f64) -> Option<Vec<f64>> {
+        let (Thing::Curve { k, .. }, u) = (self.things[i], self.things[other]) else { return None };
+        let b = &self.bows[k as usize];
+        let ends = (b.r == NONE).then(|| b.recipe.last(b.own)).flatten()?;
+        let same = |p: u32| self.joins.root(p) == self.joins.root(h);
+        let end = ends.into_iter().find(|e| same(b.pts[e[0]]))?;
+        let mut p: Vec<Point2> = b.pts[..b.own].iter().map(|&p| self.at(p)).collect();
+        let last = end[0] != 0;
+        let (d, v, _) = self.heading(u, h);
+        let w = Point2::new((self.points_to(d) + v).cos(), (self.points_to(d) + v).sin()) * side;
+        let want = side * match self.arch(u, other as u32, h) { Arch::Flat => 0.0, Arch::Round(r) => 1.0 / self.x[r as usize], Arch::Curve(k, spot) => { let (c, t, r) = self.place(k, spot); let k = c.bend(t); k / (1.0 - r * k) } };
+        let l = p[end[1]].dist(p[end[0]]);
+        // a handle always points on along the curve, the points that pull one lie inside of it
+        p[end[1]] = p[end[0]] + w * if last && matches!(b.recipe, Recipe::Pulled { .. }) { -l } else { l };
+        let bend = |p: &[Point2]| { let c = b.recipe.curve(p); c.bend(c.domain()[usize::from(last)]) };
+        // the bend goes with how far that point is to the side
+        let k = bend(&p);
+        let was = p[end[2]];
+        p[end[2]] = was + w.perp() * l;
+        let more = bend(&p) - k;
+        let far = l * (want - k) / more;
+        if !far.is_finite() { return None; }
+        p[end[2]] = was + w.perp() * far;
+        let mut x = self.x.clone();
+        for j in [end[1], end[2]] { let q = 2 * b.pts[j] as usize; (x[q], x[q + 1]) = (p[j].x, p[j].y); }
+        Some(x)
+    }
+
     /// A tangent with a free curve in it.
     fn graze(&mut self, owner: Owner, (e, te): (u32, Thing), (f, tf): (u32, Thing), shared: Option<u32>, side: Option<i8>) -> Option<i8> {
         let r0 = self.r0 as u32;
@@ -626,6 +693,20 @@ impl System {
                     if inline && !le.iter().any(|&p| lf.iter().any(|&q| j.root(p) == j.root(q))) { self.row(Form::MidLeft, owner, [lf[0], lf[1], le[0], le[1]], [1.0, 0.0, 0.0], none); }
                 }
             }
+            K::Curvature(..) => {
+                // without a common end nothing is known to bend anywhere: no such thing is let in
+                if let Some(h) = self.shared(sk, only, e, f) {
+                    let s = self.graze(owner, (e, te), (f, tf), Some(h), c.side);
+                    self.side[i] = s;
+                    let long = |s: &Self, t: Thing| match t {
+                        Thing::Line { a, b } => s.span(a, b),
+                        Thing::Curve { k, .. } => { let b = &s.bows[k as usize]; b.pts[..b.own].windows(2).map(|p| s.span(p[0], p[1])).sum() }
+                        t => t.ends().map_or(f64::INFINITY, |[a, b]| s.span(a, b)),
+                    };
+                    let reach = long(self, te).min(long(self, tf)).max(1e-3);
+                    self.wish(owner, Wish::Bend { a: self.arch(te, e, h), b: self.arch(tf, f, h), side: f64::from(s.unwrap_or(1)), reach });
+                }
+            }
             K::Tangent(..) => {
                 let shared = self.shared(sk, only, e, f);
                 if te.curve().or(tf.curve()).is_some() {
@@ -656,7 +737,11 @@ impl System {
                 }
             }
             K::Equal(..) => {
-                if te.is_line() { self.row(Form::Equal, owner, [le[0], le[1], lf[0], lf[1]], [0.0; 3], none); } else { self.linear(owner, [(r0 + e, 1.0), (r0 + f, -1.0)], 0.0); }
+                if te.is_line() { self.row(Form::Equal, owner, [le[0], le[1], lf[0], lf[1]], [0.0; 3], none); } else {
+                    // the mirror image of a copy runs on the other side
+                    let s = if self.x[(r0 + e) as usize] * self.x[(r0 + f) as usize] < 0.0 { 1.0 } else { -1.0 };
+                    self.linear(owner, [(r0 + e, 1.0), (r0 + f, s)], 0.0);
+                }
             }
             K::Concentric(..) => for o in 0..2 { self.linear(owner, [(2 * self.centre(te) + o, 1.0), (2 * self.centre(tf) + o, -1.0)], 0.0); },
             K::Alike(p, q, _) => {
@@ -769,7 +854,8 @@ impl Sketch {
         Some(match *kind {
             K::Len(e) => { let Entity::Line { a, b } = thing(e)? else { return None }; self.pt(a).dist(self.pt(b)) }
             K::Dist { p, q, along } => { let d = point(p)? - point(q)?; match along { None => d.norm(), Some(Axis::X) => d.x.abs(), Some(Axis::Y) => d.y.abs() } }
-            K::Gap(p, e) => left(point(p)?, line(e)?).abs(),
+            K::Gap(p, e) => match line(e) { Some(l) => left(point(p)?, l).abs(), None => self.piece(e).filter(|g| g.is_free())?.left_of(point(p)?).abs() },
+            K::Apart(e, f) if thing(e)?.is_curve() || thing(f)?.is_curve() => self.beside_each_other(e, f)?.abs(),
             K::Apart(e, f) => match (self.radius(e), self.radius(f)) {
                 (Some(r), Some(s)) => (s - r).abs(),
                 _ => { let (l, [u, v]) = (line(e)?, line(f)?); (left(u, l) + left(v, l)).abs() / 2.0 }

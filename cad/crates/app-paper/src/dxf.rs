@@ -14,10 +14,11 @@ const CLOSE: f64 = 0.002;
 
 /// A layer of the file: its name, its color and its sort of line.
 struct Sheet { name: &'static str, color: u32, line: &'static str }
-const LAYERS: [Sheet; 9] = [
+const LAYERS: [Sheet; 11] = [
     Sheet { name: "VISIBLE", color: 7, line: "CONTINUOUS" }, Sheet { name: "HIDDEN", color: 8, line: "HIDDEN" }, Sheet { name: "THIN", color: 8, line: "CONTINUOUS" }, Sheet { name: "CENTRE", color: 1, line: "CENTRE" },
     Sheet { name: "HATCH", color: 8, line: "CONTINUOUS" }, Sheet { name: "SIZES", color: 5, line: "CONTINUOUS" }, Sheet { name: "FRAME", color: 7, line: "CONTINUOUS" },
     Sheet { name: "OUTSIDE", color: 7, line: "CONTINUOUS" }, Sheet { name: "HOLES", color: 1, line: "CONTINUOUS" },
+    Sheet { name: "BEND_UP", color: 3, line: "HIDDEN" }, Sheet { name: "BEND_DOWN", color: 6, line: "HIDDEN" },
 ];
 fn layer(l: Layer) -> &'static str { match l { Layer::Visible => "VISIBLE", Layer::Hidden => "HIDDEN", Layer::Thin | Layer::Shade => "THIN", Layer::Centre => "CENTRE", Layer::Hatch => "HATCH", Layer::Sizes => "SIZES", Layer::Frame => "FRAME" } }
 
@@ -226,15 +227,16 @@ pub fn view_dxf(f: &Flat, hidden: bool, thin: bool) -> String {
 
 /// A flat shape to be cut out of a sheet: the line around it and the lines around its holes, in millimetres with y upwards.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Outline { pub outside: Vec<Vec<Trace>>, pub holes: Vec<Vec<Trace>> }
+pub struct Outline { pub outside: Vec<Vec<Trace>>, pub holes: Vec<Vec<Trace>>, /** The middles of its bends, and whether they go up. */ pub bends: Vec<(Vec2, Vec2, bool)> }
 
 impl Outline {
     /// Ready for a laser or a water jet: every line closed and in one piece, the outside on the layer OUTSIDE, everything else on HOLES.
-    /// Holes come first, as they are cut first.
+    /// Holes come first, as they are cut first. Bends are no cuts, so they stand on the layers BEND_UP and BEND_DOWN.
     pub fn dxf(&self) -> String {
         let mut w = Writer::new(0.0);
         let up = crate::trace::Put { o: Vec2::ZERO, x: 1.0, y: -1.0 };
         for (on, all) in [("HOLES", &self.holes), ("OUTSIDE", &self.outside)] { for l in all { w.ring(on, &l.iter().map(|t| t.moved(&up)).collect::<Vec<_>>()); } }
+        for (a, b, rises) in &self.bends { w.trace(if *rises { "BEND_UP" } else { "BEND_DOWN" }, &Trace::Line { a: *a, b: *b }.moved(&up)); }
         w.done()
     }
     /// How much of the sheet stays.
@@ -265,5 +267,16 @@ mod tests {
         // points in one line are one line, and a circle one or two arcs
         assert_eq!(arcs(&(0..50).map(|i| Vec2::new(i as f64, 2.0 * i as f64)).collect::<Vec<_>>(), 1e-3).len(), 2);
         assert!(arcs(&Trace::circle(Vec2::ZERO, 5.0).points(1e-4), 1e-3).len() <= 3);
+    }
+
+    #[test]
+    fn bends_stand_on_their_own_layers() {
+        let p = [[0.0, 0.0], [50.0, 0.0], [50.0, 30.0], [0.0, 30.0]].map(|p| Vec2::new(p[0], p[1]));
+        let mut o = Outline { outside: vec![(0..4).map(|i| Trace::Line { a: p[i], b: p[(i + 1) % 4] }).collect()], ..Default::default() };
+        assert!(!o.dxf().contains("BEND"));
+        o.bends = vec![(Vec2::new(0.0, 10.0), Vec2::new(50.0, 10.0), true), (Vec2::new(0.0, 20.0), Vec2::new(50.0, 20.0), false)];
+        let t = o.dxf().replace("\r\n", "|");
+        // up is up in the file
+        assert!(t.contains("|LINE|  8|BEND_UP| 10|0.0| 20|10.0| 30|0.0| 11|50.0| 21|10.0|") && t.contains("|LINE|  8|BEND_DOWN| 10|0.0| 20|20.0|"), "{t}");
     }
 }

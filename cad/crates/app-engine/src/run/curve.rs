@@ -4,7 +4,9 @@ use super::{Fault, Mend, Run, at, mm, no};
 use crate::Did;
 use crate::fault::Do;
 use app_doc::Step;
-use app_doc::steps::{Bow, Curve};
+use super::formula::{Lost, follow};
+use app_doc::steps::{Bow, Curve, RUNS};
+use app_doc::sums::evaluate;
 use kern_math::{Frame, Vec3};
 use kern_script::kernel::{Nurbs, Path, Seg3, wound};
 use std::f64::consts::TAU;
@@ -58,20 +60,41 @@ fn places(s: &Seg3, m: usize) -> Vec<Vec3> {
     match s {
         Seg3::Line { a, b } => vec![*a, *b],
         Seg3::Arc { a, mid, b } => {
-            let (u, v) = (*mid - *a, *b - *a);
-            let n = u.cross(v);
-            let c = *a + (n.cross(u) * v.norm2() + v.cross(n) * u.norm2()) / (2.0 * n.norm2());
-            let k = n.normalized().unwrap_or(Vec3::Z);
-            let (x, r) = (*a - c, a.dist(c));
-            let y = k.cross(x);
-            let w = y.dot(*b - c).atan2(x.dot(*b - c)).rem_euclid(TAU);
+            let (c, x, y, w) = round(*a, *mid, *b);
+            let r = x.norm();
             let n = (w / TAU * 48.0).ceil().max(2.0) as usize * m;
             if r > 1e6 { vec![*a, *mid, *b] } else { (0..=n).map(|i| { let (s, k) = (w * i as f64 / n as f64).sin_cos(); c + x * k + y * s }).collect() }
         }
-        Seg3::Spline(p) => p.clone(),
+        Seg3::Spline(p) | Seg3::Through(p) => p.clone(),
         Seg3::Nurbs(c) => c.points(12 * m),
         Seg3::Helix { frame, r, pitch, turns, grow } => { let n = (turns * 32.0).ceil().max(2.0) as usize * m; (0..=n).map(|i| frame.to_world(wound(*r, *pitch, *grow, TAU * turns * i as f64 / n as f64)[0])).collect() }
     }
+}
+
+/// The arc from `a` through `mid` to `b`: its centre, from there to `a` and square to that, and how far it turns.
+pub fn round(a: Vec3, mid: Vec3, b: Vec3) -> (Vec3, Vec3, Vec3, f64) {
+    let (u, v) = (mid - a, b - a);
+    let n = u.cross(v);
+    let c = a + (n.cross(u) * v.norm2() + v.cross(n) * u.norm2()) / (2.0 * n.norm2());
+    let x = a - c;
+    let y = n.normalized().unwrap_or(Vec3::Z).cross(x);
+    (c, x, y, y.dot(b - c).atan2(x.dot(b - c)).rem_euclid(TAU))
+}
+
+/// A helix or a spiral as one smooth line, as its own frame sees it, never more than `formula::OFF` beside it. `None` if that takes too much.
+pub fn coil(r: f64, pitch: f64, turns: f64, grow: f64) -> Option<Nurbs<Vec3>> {
+    // a line of the third degree with the right places is off by the fourth derivative times h^4 / 384
+    let wide = r.max(r + grow * turns) + 4.0 * grow.abs() / TAU;
+    let h = (super::formula::OFF * 200.0 / wide).powf(0.25).min(0.4);
+    let n = (TAU * turns / h).ceil().max(4.0);
+    if n > super::formula::MOST as f64 { return None; }
+    let n = n as usize;
+    let h = TAU * turns / n as f64;
+    let at = |i: usize| wound(r, pitch, grow, h * i as f64);
+    let p: Vec<Vec3> = (0..=n).map(|i| at(i)[0]).collect();
+    let h = vec![h; n];
+    let d = super::formula::clamped(&p, &h, [at(0)[1], at(n)[1]]);
+    Some(curve(&p, &h, &d, 0, n))
 }
 
 /// The speeds at the places of the smoothest line through them, where each span takes as long as it is straight.
@@ -95,7 +118,7 @@ fn speeds(p: &[Vec3], h: &[f64], closed: bool) -> Vec<Vec3> {
 }
 
 /// Some spans of that line as one curve. Its bend goes on over every place, so each of them is a single knot.
-fn curve(p: &[Vec3], h: &[f64], d: &[Vec3], from: usize, to: usize) -> Nurbs<Vec3> {
+pub(super) fn curve(p: &[Vec3], h: &[f64], d: &[Vec3], from: usize, to: usize) -> Nurbs<Vec3> {
     let n = p.len();
     let mut ends = vec![0.0];
     for i in from..to { ends.push(ends[i - from] + h[i]); }
@@ -196,11 +219,36 @@ impl Run<'_> {
                 } else { through(&p, c.closed) };
                 Way { path, up: on.z(), out: None }
             }
+            Bow::Formula => Way { path: self.formula(s, c, &on)?, up: on.z(), out: None },
         };
         self.did = Did { frame: Some(on), way: Some(way.path.clone()), ..Did::default() };
         self.trails.insert(s.id, Arc::new(vec![(0, seen(&way.path))]));
         self.ways.insert(s.id, Arc::new(way));
         Ok(())
+    }
+
+    /// The line that the sums of a formula describe.
+    fn formula(&self, s: &Step, c: &Curve, on: &Frame) -> Do<Path> {
+        let (a, b) = (self.num(&c.low)?, self.num(&c.high)?);
+        if (b - a).abs() < 1e-9 { return no("It begins and ends at the same t. Give it a way to run"); }
+        let laws = s.laws();
+        let one = |t: f64| -> Result<Vec3, (&'static str, String)> {
+            let mut p = [0.0; 3];
+            for ((name, n), v) in laws.iter().zip(&mut p) { *v = evaluate(&n.0, &|n| if n == RUNS { Some(t) } else { self.v.get(n) }).map_err(|e| (*name, e))?; }
+            Ok(on.to_world(Vec3::new(p[0], p[1], p[2])))
+        };
+        // what is wrong everywhere is wrong with the sum, and not with a place on the curve
+        if let [Err(x), Err(y), Err(z)] = [a, a + (b - a) * 0.37, b].map(one) && x == y && y == z { return no(format!("{}: {}", x.0, x.1)); }
+        let number = app_doc::sums::number;
+        let f = |t: f64| one(t).map_err(|(name, e)| format!("{name} does not work at t = {}: {e}", number(t)));
+        follow(&f, a, b, &|| self.how.cancel.is_cancelled()).map_err(|e| match e {
+            Lost::Stopped => super::Stop::Cancelled,
+            Lost::Sum(e) => Fault::new(e).into(),
+            Lost::Still => Fault::new("It stays at one place, whatever t is").into(),
+            Lost::Far(t) => Fault::new(format!("It runs away at t = {}", number(t))).into(),
+            Lost::Jumps(t, p) => Fault::new(format!("It jumps at t = {}", number(t))).at(p).into(),
+            Lost::Fine => Fault::new("It has too much detail to be made. Let t run less far").into(),
+        })
     }
 }
 
@@ -230,6 +278,18 @@ mod tests {
             assert!(p.iter().all(|p| on.iter().any(|q| p.dist(*q) < 1e-9)));
             if closed { let (a, b) = (all[0], all[1]); assert!((a.ahead() - a.poles[0]).normalized().unwrap().dist((b.poles[b.poles.len() - 1] - b.poles[b.poles.len() - 2]).normalized().unwrap()) < 1e-9); }
         }
+    }
+
+    #[test]
+    fn a_coil_is_as_exact_as_a_formula() {
+        for (r, pitch, turns, grow) in [(10.0, 5.0, 3.5, 0.0), (200.0, -30.0, 0.1, 0.0), (20.0, 0.0, 6.0, -3.0), (0.5, 1.0, 40.0, 2.0)] {
+            let c = coil(r, pitch, turns, grow).unwrap();
+            assert!(c.wrong().is_none());
+            let all = TAU * turns;
+            let off = (0..=5000).map(|i| { let t = all * i as f64 / 5000.0; c.at(c.domain().0 + t).dist(wound(r, pitch, grow, t)[0]) }).fold(0.0, f64::max);
+            assert!(off < super::super::formula::OFF, "{off} at {r}");
+        }
+        assert!(coil(1000.0, 5.0, 400.0, 0.0).is_none());
     }
 
     #[test]

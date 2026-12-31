@@ -10,9 +10,23 @@
 | Any CAD program | STEP: `.step`, `.stp` |
 | Fusion 360 | `.f3d`, and `.f3z` for an assembly with linked designs |
 | SolidWorks | `.sldprt`, and `.sldasm` for an assembly: keep its part files beside it |
+| A drawing | `.dxf`, `.svg`: goes [into a sketch](sketches.md) |
+| A picture | `.png`, `.jpg`: to [draw over or to trace](sketches.md) |
+| A mesh, as for 3D printers | `.stl`, `.3mf`, `.obj`, `.ply` |
 | A circuit board | `.kicad_pcb`, gets [a case](case.md) |
 
 A STEP file has exact faces, but no steps. From Fusion 360 and SolidWorks, Falkonda also takes over what it understands of the steps. What it cannot take over it says, and shows as an exact piece or the exact solid of the file, or as a surface if the file has no closed solid. A SolidWorks part that is only a mesh of triangles becomes a solid with flat faces. The shapes show first; the steps follow by themselves, and you can look around or change something until then. An assembly opens [as an assembly](assemblies.md#files-of-other-programs).
+
+## Open a mesh
+
+A mesh is only triangles. Falkonda makes a real solid of it: it closes gaps, and finds the exact holes, rounds, balls and cones behind the
+triangles. You can cut it, round it, measure it and export it as STEP.
+
+- Look at its **Size** on the right. An STL file doesn't say its unit, so choose there what **One unit in the file is**.
+- **Only flat** keeps every triangle edge of round faces. Take it if a round face came out wrong.
+- These choices are there until you close Falkonda. After that, open the file again to change them.
+- A scan or a figure has no simple faces behind it. It becomes many small flat ones, and very fine ones are made simpler. The card says by how much.
+- A mesh without an inside, such as one side of a scan, becomes a surface. **Thicken** makes a solid of it.
 
 ## Export a part
 
@@ -31,9 +45,9 @@ Click **Export**, or press `Ctrl E`, and choose what it is for:
 
 ## Print a part
 
-1. Look at **Checks** on the right. Is it closed? Is the thinnest wall at least as thick as your printer can make, often 0.8 mm?
-2. **Export**, **3D printing**, **Save file**.
-3. Open the file in the program of your printer and slice it there.
+Click **Print it** and Falkonda makes everything ready for your printer: [3D printing](printing.md).
+
+To slice it in another program instead: **Export**, **3D printing**, **Save file**, and open the file there. Look at **Checks** on the right before: is it closed?
 
 **Put it on its best side** lays the part so that it needs little support. **Finest** is only worth it for large round shapes.
 Measure a printed part before you print ten: every printer is off by a little.

@@ -3,9 +3,10 @@ use crate::kit::fmt;
 use crate::num::N;
 use crate::work::{Sel, Work};
 use app_doc::case::{Case, Kind};
-use app_doc::app_sketch::{ConId, ConKind, Constraint, EntityId, PointId, Sketch};
+use app_doc::app_sketch::{ConId, ConKind, Constraint, EntityId, Flank, PointId, Sketch};
 use app_doc::names::{Edge, Face, Side};
-use app_doc::steps::{Blend, Does, Fit, Head, Key, On, Outline, To};
+use app_doc::metal::Form;
+use app_doc::steps::{Blend, Does, Extrude, Fit, Grows, Head, Key, On, Outline, Revolve, Rib, Stands, To};
 use app_doc::At;
 use kern_math::Vec3;
 use kern_occt::show::Sits;
@@ -52,7 +53,7 @@ pub fn main_size(w: &Work, k: &Sketch) -> Option<ConId> {
 }
 
 /// The sketch a step pulls its shape from.
-pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => (e.of != 0).then_some(e.of), Does::Project(e) => Some(e.of), Does::Loft(l) => l.through.first().copied(), _ => None } }
+pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => (e.of != 0).then_some(e.of), Does::Project(e) => Some(e.of), Does::Rib(e) => Some(e.of), Does::Sheet(e) => (e.of != 0).then_some(e.of), Does::Loft(l) => l.through.first().copied(), Does::Plate(e) => (e.of != 0).then_some(e.of), Does::Fold(e) => Some(e.of), _ => None } }
 
 pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
     let s = w.part.step(f.step)?;
@@ -67,7 +68,23 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
         (Does::Simple(e), Side::End(_)) => pull(&e.to),
         (Does::Simple(e), Side::Start(_)) if !s.cuts() && matches!(e.to, To::Far) => own("h", 0.0),
         (Does::Simple(e), Side::Wall(_)) => match e.shape { Outline::Circle => own("d", 2.0), Outline::Rect => { let q = w.frame(&e.on)?; let n = w.find_face(f).map(|(b, i)| w.shown[b].seen.faces[i].out)?; if n.dot(q.x()).abs() > 0.99 { own("w", 2.0) } else if n.dot(q.y()).abs() > 0.99 { own("l", 2.0) } else { own("r", 0.0) } } Outline::Slot => own("d", 2.0) },
-        (Does::Extrude(_) | Does::Revolve(_), Side::Wall(l)) => { let of = sketch_of(&s.does)?; size_of_line(w, of, l).map(|(k, gain, say)| Drive { n: N::Doc(At::Step(of, k)), gain, say: up(&say) }) }
+        // the sides of a wall set how thick it is, its ends come from the sketch
+        (Does::Extrude(Extrude { thin: Some(_), stands, .. }) | Does::Revolve(Revolve { thin: Some(_), stands, .. }) | Does::Rib(Rib { grows: Grows::Down, stands, .. }), Side::Wall(l)) => match (Flank::read(l)?.1, stands) {
+            (Flank::Start | Flank::End, _) => None,
+            (_, Stands::Middle) => own("t", 2.0 * deep),
+            (Flank::Left, Stands::In) | (Flank::Right, Stands::Out) => own("t", deep),
+            _ => own("t", 0.0),
+        },
+        (Does::Extrude(_) | Does::Revolve(_), Side::Wall(l)) => { let of = sketch_of(&s.does)?; let l = w.part.step(of).and_then(|s| app_engine::repeat::origin(l, crate::sketch::many::repeats_of(s))).unwrap_or(l); if let Some(t) = app_engine::lettering::text_of(l) { return Some(Drive { n: N::Doc(At::Step(of, Key("tall", t))), gain: 0.0, say: "Letter height".into() }); } size_of_line(w, of, l).map(|(k, gain, say)| Drive { n: N::Doc(At::Step(of, k)), gain, say: up(&say) }) }
+        (Does::Plate(e), Side::Wall(_)) if e.form == Form::Rect => { let q = w.frame(&e.on)?; let n = w.find_face(f).map(|(b, i)| w.shown[b].seen.faces[i].out)?; own(if n.dot(q.x()).abs() > 0.7 { "w" } else { "l" }, 2.0) }
+        (Does::Plate(e), Side::Start(_) | Side::End(_)) => if e.form == Form::Path { own("wide", 2.0) } else { own("t", 0.0) },
+        (Does::Plate(_), _) => own("t", 0.0),
+        (Does::Flange(_), Side::Wall(3)) => own("h", 1.0),
+        (Does::Flange(_), Side::Wall(1 | 5)) => own("r", 0.0).or_else(|| own("angle", 0.0)),
+        (Does::Flange(_), _) => own("h", 0.0),
+        (Does::Hem(_), _) => own("l", 0.0).or_else(|| own("d", 0.0)),
+        (Does::Fold(_), _) => own("jog", 0.0).or_else(|| own("angle", 0.0)),
+        (Does::Rib(e), Side::Start(_) | Side::End(_)) if e.grows == Grows::Along => own("t", if e.stands == Stands::Middle { 2.0 } else { 1.0 }),
         (Does::Solid(_), _) => own("d", 2.0),
         (Does::Sweep(e), Side::Wall(1)) if e.wire.is_some() => own("d", 2.0),
         (Does::Hole(h), Side::Bore) if h.fit == Fit::Plain => own("d", -2.0),
@@ -127,7 +144,9 @@ pub fn face_name(w: &Work, f: &Face) -> String {
         (Does::Round(_), _) => "Round".into(), (Does::Chamfer(_), _) => "Chamfer".into(),
         (Does::Letters(_), Side::End(_)) => if cut { "Floor of a letter" } else { "Top of a letter" }.into(), (Does::Letters(_), _) => "Side of a letter".into(),
         (Does::Project(_), _) if f.copy != 0 => if cut { "Engraved floor" } else { "Raised face" }.into(), (Does::Project(_), _) => "Side of the shape".into(),
+        (_, Side::Wall(l)) if app_engine::lettering::is_letter(l) => "Side of a letter".into(),
         (_, Side::End(_)) if cut => "Pocket floor".into(), (_, Side::Wall(_)) if cut && matches!(sits, Sits::Plane { .. }) => "Pocket wall".into(),
+        (Does::Flange(_) | Does::Hem(_) | Does::Fold(_), _) if matches!(sits, Sits::Cylinder { .. }) => "Bend".into(), (Does::Flange(_), Side::Wall(3)) => "End of the side".into(),
         (Does::Shell(_), Side::Inside(_)) => "Inner wall".into(), (Does::Split(_), _) => "Cut face".into(),
         _ => round(hollow),
     }

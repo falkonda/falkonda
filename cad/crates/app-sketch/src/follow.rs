@@ -158,6 +158,8 @@ impl Follow {
                 v.norm() > 0.02 * u.norm() && (self.about.is_some() || !s.aims[i as usize] || u.dot(v) > -0.2 * u.norm() * v.norm())
             }
             Thing::Dot { .. } => true,
+            // a copy at a distance stays on its side, another curve has no radius
+            Thing::Curve { .. } => { let (r, r0) = (s.x[s.r0 + i as usize], self.x0[s.r0 + i as usize]); r0 == 0.0 || r / r0 > 0.02 }
             _ => s.x[s.r0 + i as usize] > 0.02 * self.x0[s.r0 + i as usize],
         })
     }

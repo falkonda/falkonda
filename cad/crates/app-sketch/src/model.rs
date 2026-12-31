@@ -1,5 +1,6 @@
 //! The sketch itself: its points, the things drawn with them, and the constraints that hold them.
 
+use crate::beside::Beside;
 use crate::curve::{Curve, Recipe};
 use crate::geom::Free;
 use crate::words::{Refusal, say};
@@ -23,6 +24,8 @@ pub struct ConId(pub(crate) u32);
 impl PointId {
     /// The middle of the sketch. It is always there and never moves.
     pub const ORIGIN: Self = Self(0);
+    /// Its place in the list of all points.
+    pub fn index(self) -> usize { self.0 as usize }
 }
 
 impl EntityId {
@@ -99,6 +102,8 @@ pub enum Entity {
     Ellipse { c: PointId, a: PointId, b: PointId, ends: Option<[PointId; 2]> },
     /// A free curve through points or pulled by them, also a conic.
     Spline(Arc<Spline>),
+    /// All places at some distance from an ellipse or a spline.
+    Beside(Arc<Beside>),
     /// A single point that was drawn on purpose.
     Dot { p: PointId },
     /// One of the two axes: a line without ends.
@@ -117,6 +122,18 @@ impl Spline {
     /// How many of the points it runs through, or is pulled by.
     pub fn count(&self) -> usize { if let Recipe::Through { n, .. } = self.recipe { n } else { self.pts.len() } }
     pub fn is_closed(&self) -> bool { matches!(self.recipe, Recipe::Through { closed: true, .. } | Recipe::Pulled { closed: true, .. }) }
+    /// Puts what says how it runs in the order of its points, as it is written.
+    pub(crate) fn in_order(&mut self) {
+        let Recipe::Through { n, handle, bend, .. } = &mut self.recipe else { return };
+        let mut pts = self.pts[..*n].to_vec();
+        for i in 0..*n {
+            let ends = [(0, 0), (1, *n - 1)].into_iter().filter(|e| e.1 == i).map(|e| e.0);
+            let mut put = |k: &mut Option<usize>| if let Some(k) = k { pts.push(self.pts[*k]); *k = pts.len() - 1; };
+            put(&mut handle[i]);
+            for e in ends { put(&mut bend[e]); }
+        }
+        self.pts = pts;
+    }
     /// Whether it runs through its points.
     pub fn is_through(&self) -> bool { matches!(self.recipe, Recipe::Through { .. }) }
     /// Three points and a weight: a part of an ellipse, a parabola or a hyperbola.
@@ -132,22 +149,34 @@ impl Spline {
         let l: &[Option<usize>] = if let Recipe::Through { handle, .. } = &self.recipe { handle } else { &[] };
         l.iter().enumerate().filter_map(|(i, k)| k.map(|k| [self.pts[i], self.pts[k]]))
     }
+    /// The point that says how much it bends at this end, if there is one.
+    pub fn bend(&self, p: PointId) -> Option<PointId> { self.bends().find(|b| b[0] == p).map(|b| b[2]) }
+    /// At each end where the bend is set: the point there, the end of its handle, and the point for the bend.
+    pub fn bends(&self) -> impl Iterator<Item = [PointId; 3]> + '_ {
+        let (n, bend) = if let Recipe::Through { n, bend, .. } = &self.recipe { (*n, *bend) } else { (0, [None; 2]) };
+        [(0, bend[0]), (n.max(1) - 1, bend[1])].into_iter().filter_map(move |(i, b)| Some([self.pts[i], self.handle(self.pts[i])?, self.pts[b?]]))
+    }
+    /// What its helper lines join: each point and the end of its handle, and that and the point for the bend.
+    pub(crate) fn stems(&self) -> Vec<[PointId; 2]> { self.handles().chain(self.bends().map(|[_, t, b]| [t, b])).collect() }
     /// The same with other points.
     pub fn map(&self, f: impl FnMut(PointId) -> PointId) -> Self { Self { pts: self.pts.iter().copied().map(f).collect(), recipe: self.recipe.clone() } }
 }
 
 impl Entity {
-    /// Takes the handle between these two points off a spline. Tells whether there was one.
+    /// Takes the handle between these two points off a spline, and with it what sets the bend there, or only that. Tells whether there was one.
     pub(crate) fn let_go(&mut self, ends: [PointId; 2]) -> bool {
         let Self::Spline(s) = self else { return false };
-        if !s.handles().any(|h| h == ends) { return false; }
+        if !s.stems().contains(&ends) { return false; }
+        let all: Vec<[PointId; 3]> = s.bends().collect();
         let s = Arc::make_mut(s);
-        let Recipe::Through { n, handle, .. } = &mut s.recipe else { return false };
-        for i in 0..*n {
-            let Some(k) = handle[i].filter(|&k| s.pts[i] == ends[0] && s.pts[k] == ends[1]) else { continue };
-            handle[i] = None;
+        let Recipe::Through { n, handle, bend, .. } = &mut s.recipe else { return false };
+        let mut gone = vec![];
+        for (k, i) in [(0, 0), (1, *n - 1)] { if let Some(q) = bend[k] && all.iter().any(|b| b[2] == s.pts[q] && b[0] == s.pts[i] && ([b[0], b[1]] == ends || [b[1], b[2]] == ends)) { bend[k] = None; gone.push(q); } }
+        for i in 0..*n { if let Some(k) = handle[i].filter(|&k| s.pts[i] == ends[0] && s.pts[k] == ends[1]) { handle[i] = None; gone.push(k); } }
+        gone.sort_unstable();
+        for k in gone.into_iter().rev() {
             s.pts.remove(k);
-            for h in handle.iter_mut().flatten() { if *h > k { *h -= 1; } }
+            for h in handle.iter_mut().chain(bend.iter_mut()).flatten() { if *h > k { *h -= 1; } }
         }
         true
     }
@@ -156,8 +185,9 @@ impl Entity {
     pub fn is_line(&self) -> bool { matches!(self, Self::Line { .. } | Self::Axis(_)) }
     /// A circle or an arc.
     pub fn is_round(&self) -> bool { matches!(self, Self::Circle { .. } | Self::Arc { .. }) }
-    /// An ellipse, a part of one, or a spline.
-    pub fn is_curve(&self) -> bool { matches!(self, Self::Ellipse { .. } | Self::Spline(_)) }
+    /// An ellipse, a part of one, a spline, or a copy of these at a distance.
+    pub fn is_curve(&self) -> bool { matches!(self, Self::Ellipse { .. } | Self::Spline(_) | Self::Beside(_)) }
+    pub fn beside(&self) -> Option<&Beside> { if let Self::Beside(b) = self { Some(b) } else { None } }
 
     /// The points it is drawn with, the centre first.
     pub fn points(&self) -> impl Iterator<Item = PointId> + Clone + use<> {
@@ -167,10 +197,11 @@ impl Entity {
             Self::Arc { c, a, b } => [Some(c), Some(a), Some(b), None, None],
             Self::Ellipse { c, a, b, ends } => [Some(c), Some(a), Some(b), ends.map(|l| l[0]), ends.map(|l| l[1])],
             Self::Dot { p } => [Some(p), None, None, None, None],
-            Self::Axis(_) | Self::Spline(_) => [None; 5],
+            Self::Axis(_) | Self::Spline(_) | Self::Beside(_) => [None; 5],
         };
+        let far = if let Self::Beside(b) = self { b.points() } else { vec![] };
         let free = if let Self::Spline(s) = self { Some(s.clone()) } else { None };
-        l.into_iter().flatten().chain((0..free.as_ref().map_or(0, |s| s.pts.len())).filter_map(move |i| free.as_ref().map(|s| s.pts[i])))
+        l.into_iter().flatten().chain((0..free.as_ref().map_or(0, |s| s.pts.len())).filter_map(move |i| free.as_ref().map(|s| s.pts[i]))).chain(far)
     }
 
     /// Both ends of a line, an arc or an open curve.
@@ -178,6 +209,7 @@ impl Entity {
         match *self {
             Self::Line { a, b } | Self::Arc { a, b, .. } => Some([a, b]),
             Self::Ellipse { ends, .. } => ends,
+            Self::Beside(ref b) => b.ends,
             Self::Spline(ref s) if !s.is_closed() => Some([s.pts[0], s.pts[s.count() - 1]]),
             _ => None,
         }
@@ -186,6 +218,7 @@ impl Entity {
     pub(crate) fn set_end(&mut self, begins: bool, p: PointId) {
         match self {
             Self::Line { a, b } | Self::Arc { a, b, .. } | Self::Ellipse { ends: Some([a, b]), .. } => *if begins { a } else { b } = p,
+            Self::Beside(b) => { let b = Arc::make_mut(b); let k = usize::from(!begins); if let Some(l) = &mut b.ends { l[k] = p; b.level[k] = None; } }
             Self::Spline(s) if !s.is_closed() => { let i = if begins { 0 } else { s.count() - 1 }; Arc::make_mut(s).pts[i] = p; }
             _ => {}
         }
@@ -203,13 +236,14 @@ impl Entity {
             Self::Arc { c, a, b } => Self::Arc { c: f(c), a: f(a), b: f(b) },
             Self::Ellipse { c, a, b, ends } => Self::Ellipse { c: f(c), a: f(a), b: f(b), ends: ends.map(|l| l.map(f)) },
             Self::Spline(ref s) => Self::Spline(Arc::new(s.map(f))),
+            Self::Beside(ref b) => Self::Beside(Arc::new(b.map(f))),
             Self::Dot { p } => Self::Dot { p: f(p) },
             Self::Axis(a) => Self::Axis(a),
         }
     }
 
     /// What it is in one word.
-    pub(crate) fn word(&self) -> &'static str { match self { Self::Line { .. } | Self::Axis(_) => "line", Self::Circle { .. } => "circle", Self::Arc { .. } => "arc", Self::Ellipse { .. } => "ellipse", Self::Spline(s) => if s.is_conic() { "conic" } else { "spline" }, Self::Dot { .. } => "point" } }
+    pub(crate) fn word(&self) -> &'static str { match self { Self::Line { .. } | Self::Axis(_) => "line", Self::Circle { .. } => "circle", Self::Arc { .. } => "arc", Self::Ellipse { .. } => "ellipse", Self::Spline(s) => if s.is_conic() { "conic" } else { "spline" }, Self::Beside(_) => "offset curve", Self::Dot { .. } => "point" } }
 
     /// The ends of a line, an arc or a curve, or the place of a dot.
     pub(crate) fn tips(&self) -> impl Iterator<Item = PointId> + Clone + use<> {
@@ -256,6 +290,8 @@ pub enum ConKind<P = PointId, E = EntityId> {
     Inline(E, E),
     /// Two round things or curves touch, or a line and one of them.
     Tangent(E, E),
+    /// Two curves that meet at an end run on smoothly there and bend equally. One of them is a free curve.
+    Curvature(E, E),
     /// Two lines are equally long, or two round things equally big.
     Equal(E, E),
     Concentric(E, E),
@@ -298,7 +334,7 @@ impl<P: Copy, E: Copy> ConKind<P, E> {
         let l = match *self {
             Self::Level(Span::Line(e)) | Self::Upright(Span::Line(e)) | Self::On(_, e) | Self::Middle(_, e) | Self::Alike(_, _, e) => [Some(e), None],
             Self::Len(e) | Self::Gap(_, e) | Self::Dia(e) | Self::Rad(e) => [Some(e), None],
-            Self::Parallel(a, b) | Self::Square(a, b) | Self::Inline(a, b) | Self::Tangent(a, b) | Self::Equal(a, b) => [Some(a), Some(b)],
+            Self::Parallel(a, b) | Self::Square(a, b) | Self::Inline(a, b) | Self::Tangent(a, b) | Self::Curvature(a, b) | Self::Equal(a, b) => [Some(a), Some(b)],
             Self::Concentric(a, b) | Self::Apart(a, b) | Self::Angle(a, b) => [Some(a), Some(b)],
             _ => [None, None],
         };
@@ -323,6 +359,7 @@ impl<P: Copy, E: Copy> ConKind<P, E> {
             Self::Square(a, b) => K::Square(e(a)?, e(b)?),
             Self::Inline(a, b) => K::Inline(e(a)?, e(b)?),
             Self::Tangent(a, b) => K::Tangent(e(a)?, e(b)?),
+            Self::Curvature(a, b) => K::Curvature(e(a)?, e(b)?),
             Self::Equal(a, b) => K::Equal(e(a)?, e(b)?),
             Self::Concentric(a, b) => K::Concentric(e(a)?, e(b)?),
             Self::Alike(a, b, l) => K::Alike(p(a)?, p(b)?, e(l)?),
@@ -473,6 +510,7 @@ impl Sketch {
     pub(crate) fn radius_of(&self, e: &Entity) -> f64 {
         match *e {
             Entity::Circle { r, .. } => r,
+            Entity::Beside(ref b) => b.r,
             Entity::Arc { c, a, b } => (self.pt(a).dist(self.pt(c)) + self.pt(b).dist(self.pt(c))) / 2.0,
             _ => 0.0,
         }
@@ -482,10 +520,12 @@ impl Sketch {
         Some(match e {
             Entity::Ellipse { c, a, b, .. } => Recipe::Ellipse.curve(&[self.pt(*c), self.pt(*a), self.pt(*b)]),
             Entity::Spline(s) => s.recipe.curve(&s.pts.iter().map(|&p| self.pt(p)).collect::<Vec<_>>()),
+            Entity::Beside(b) => self.beside_of(b).curve.as_ref().clone(),
             _ => return None,
         })
     }
     pub(crate) fn free_of(&self, e: &Entity) -> Option<Free> {
+        if let Entity::Beside(b) = e { return Some(self.beside_of(b)); }
         let mut f = Free::whole(self.curve_of(e)?);
         if let Entity::Ellipse { ends: Some([p, q]), .. } = *e { f.cut_round(self.pt(p), self.pt(q), p == q); }
         Some(f)
@@ -591,10 +631,18 @@ impl Sketch {
     /// changes, and the sketch is solved again.
     pub fn remove(&mut self, ents: &[EntityId], cons: &[ConId]) -> Vec<ConId> {
         let (mut ents, mut bent) = (ents.to_vec(), false);
-        for i in 0..ents.len() {
-            let Some(e) = self.entity(ents[i]) else { continue };
+        let mut i = 0;
+        while let Some(&id) = ents.get(i) {
+            i += 1;
+            let Some(e) = self.entity(id) else { continue };
             for id in self.help_of(&e) { if !ents.contains(&id) { ents.push(id); } }
-            if let Entity::Line { a, b } = e { for e in self.ents.iter_mut().filter(|e| !ents.contains(&e.id)) { bent |= e.what.let_go([a, b]); } }
+            if let Entity::Line { a, b } = e {
+                let to = [a, b];
+                // without a direction no bend can be set
+                let l: Vec<[PointId; 2]> = self.ents.iter().filter_map(|e| if let Entity::Spline(s) = &e.what { Some(s) } else { None }).flat_map(|s| s.bends()).filter(|b| [b[0], b[1]] == to).map(|b| [b[1], b[2]]).collect();
+                for o in &self.ents { if o.help && matches!(o.what, Entity::Line { a, b } if l.contains(&[a, b])) && !ents.contains(&o.id) { ents.push(o.id); } }
+                for e in self.ents.iter_mut().filter(|e| !ents.contains(&e.id)) { bent |= e.what.let_go(to); }
+            }
         }
         self.ents.retain(|e| !ents.contains(&e.id));
         let mut left = vec![false; self.pts.len()];
@@ -612,15 +660,40 @@ impl Sketch {
                 out.push(c.id);
             }
             self.cons = kept;
-            if !more { if bent && !self.cons.is_empty() { self.solve(); } return out; }
+            if !more { self.part_ways(); if bent && !self.cons.is_empty() { self.solve(); } else { self.follow_bases(); } return out; }
         }
     }
 
     // ---- inside ----
 
+    /// Whether anything in it says how much a curve bends: equal curvature, or an end of a spline.
+    pub fn bends(&self) -> bool {
+        self.cons.iter().any(|c| matches!(c.kind, ConKind::Curvature(..))) || self.ents.iter().any(|e| match &e.what { Entity::Spline(s) => s.bends().next().is_some(), Entity::Beside(b) => b.base.bends().next().is_some(), _ => false })
+    }
+    /// The points where two things meet: ends of theirs, and points that are held on them.
+    pub fn meeting(&self, a: EntityId, b: EntityId) -> Vec<PointId> {
+        let of = |id: EntityId| -> Vec<PointId> {
+            let l: Vec<PointId> = self.entity(id).into_iter().flat_map(|e| e.tips().collect::<Vec<_>>()).chain(self.cons.iter().filter_map(|c| match c.kind { ConKind::On(p, e) if e == id && !c.driven => Some(p), _ => None })).collect();
+            l.into_iter().flat_map(|p| self.joined(p)).collect()
+        };
+        let other = of(b);
+        let mut l = of(a);
+        l.retain(|p| other.contains(p));
+        l
+    }
+    /// Two curves that don't meet any more cannot bend equally there, nor can a spline whose end was let go: what is left is that they touch.
+    pub(crate) fn part_ways(&mut self) {
+        for i in 0..self.cons.len() {
+            let ConKind::Curvature(a, b) = self.cons[i].kind else { continue };
+            let l = self.meeting(a, b);
+            let loose = |e: EntityId| matches!(self.entity(e), Some(Entity::Spline(s)) if s.is_through() && !s.is_closed() && [s.pts[0], s.pts[s.count() - 1]].iter().any(|&p| l.contains(&p) && s.bend(p).is_none()));
+            if l.is_empty() || loose(a) || loose(b) { self.cons[i].kind = ConKind::Tangent(a, b); }
+        }
+    }
+
     /// The helper lines along the axes of an ellipse and the handles of a spline.
     pub(crate) fn help_of(&self, e: &Entity) -> Vec<EntityId> {
-        let l: Vec<[PointId; 2]> = match e { Entity::Ellipse { c, a, b, .. } => vec![[*c, *a], [*c, *b]], Entity::Spline(s) => s.handles().collect(), _ => return vec![] };
+        let l: Vec<[PointId; 2]> = match e { Entity::Ellipse { c, a, b, .. } => vec![[*c, *a], [*c, *b]], Entity::Spline(s) => s.stems(), _ => return vec![] };
         self.ents.iter().filter(|o| o.help && matches!(o.what, Entity::Line { a, b } if l.contains(&[a, b]))).map(|o| o.id).collect()
     }
 

@@ -119,7 +119,7 @@ impl Drag {
         let held = if let Grip::Entity { id, .. } = self.grip { sk.index(id) } else { None };
         let was = held.map(|i| sk.ents[i].what.clone());
         self.pull(sk, only, to);
-        if !self.now.is_whole(sk) { // no way to go there: stay
+        if !self.now.is_whole(sk) || self.now.pointed(sk) { // no way to go there: stay
             if let (Some(i), Some(was)) = (held, was) { sk.ents[i].what = was; }
             if !self.now.ready(sk, &as_is) { return None; }
         }
@@ -156,6 +156,9 @@ impl Drag {
             Thing::Circle { .. } | Thing::Arc { .. } => self.pull_rim(sk, only, to, thing, from),
             // a free curve comes along as it is; its shape is changed at its points
             Thing::Curve { k, .. } => {
+                // a copy at a distance changes that if it may
+                let r = self.now.bows[k as usize].r;
+                if r != NONE && self.now.red.col[r as usize] != NONE && let Some(b) = self.now.free_way(k, to) { self.run(sk, only, to, Goal::Far { k, r, v: b }); return; }
                 let p = self.now.bows[k as usize].pts[0];
                 let was = Point2::new(self.base[2 * p as usize], self.base[2 * p as usize + 1]);
                 self.run(sk, only, was + (to - from), Goal::Body { p, k });
@@ -181,7 +184,7 @@ impl Drag {
                 let round = through(p, q, to).filter(|m| m.dist(to) < 8.0 * self.size);
                 if self.free && round.is_none() { return; } // in line with its ends the circle would be endless: wait there
                 let over = left_of(to, p, q) > 0.0;
-                let tied = || sk.cons.iter().any(|k| !k.driven && matches!(k.kind, ConKind::Tangent(e, f) if e == id || f == id));
+                let tied = || sk.cons.iter().any(|k| !k.driven && matches!(k.kind, ConKind::Tangent(e, f) | ConKind::Curvature(e, f) if e == id || f == id));
                 if let Some(m) = round && !(over && tied()) {
                     let l = m.dist(to);
                     let its = [2 * a as usize, 2 * a as usize + 1, 2 * b as usize, 2 * b as usize + 1, cx, cx + 1, r];
@@ -289,6 +292,8 @@ enum Goal {
     Line { a: u32, b: u32, h: f64 },
     /// The rim at the pointer, by its radius.
     Rim { c: u32, r: usize, ends: Option<[u32; 2]> },
+    /// A copy of a curve so far from it.
+    Far { k: u32, r: u32, v: f64 },
     /// The spot of the rim in direction `h` at the pointer, by moving all of it.
     Whole { c: u32, r: usize, h: Vec2, ends: Option<[u32; 2]> },
 }
@@ -334,7 +339,14 @@ impl Pull {
                 // the handle of a point of a curve, and all of an ellipse about its centre
                 for b in &s.bows {
                     if b.recipe == Recipe::Ellipse && b.pts[0] == p { for &e in &b.pts[1..] { if !self.along.contains(&e) { self.along.push(e); } } }
-                    if let Recipe::Through { n, handle, .. } = &b.recipe && let Some(i) = b.pts[..*n].iter().position(|&q| q == p) && let Some(h) = handle[i].map(|h| b.pts[h]) && !self.along.contains(&h) { self.along.push(h); }
+                    if let Recipe::Through { n, handle, bend, .. } = &b.recipe {
+                        let own = |i: usize| [(0, 0), (1, *n - 1)].into_iter().filter(move |e| e.1 == i).filter_map(|e| bend[e.0]);
+                        for i in 0..*n {
+                            // its handle, and with that or with its end what sets the bend
+                            let (at, tip) = (b.pts[i] == p, handle[i].is_some_and(|h| b.pts[h] == p));
+                            if at || tip { for h in handle[i].filter(|_| at).into_iter().chain(own(i)).map(|h| b.pts[h]) { if !self.along.contains(&h) { self.along.push(h); } } }
+                        }
+                    }
                 }
                 for o in 0..2 { row([2 * p + o, NONE, NONE], [1.0, 0.0, 0.0]); }
                 to - was(p)
@@ -360,6 +372,15 @@ impl Pull {
                     rest[r] = to.dist(was(c));
                     for o in 0..2 { s.red.weigh(cx + o, 1e5); }
                 }
+                Vec2::ZERO
+            }
+            Goal::Far { k, r, v } => {
+                // what it is a copy of stays if it can
+                let b = &s.bows[k as usize];
+                for p in b.pts[..b.own].to_vec() { for o in 0..2 { s.red.weigh(2 * p as usize + o, 1e5); } }
+                row([r, NONE, NONE], [1.0, 0.0, 0.0]);
+                s.red.weigh(r as usize, 1.0 / RADIUS);
+                self.rest[r as usize] = v;
                 Vec2::ZERO
             }
             Goal::Whole { c, r, h, ends } => {
@@ -390,6 +411,7 @@ impl Pull {
             Some(Goal::Point { p } | Goal::Body { p, .. }) => to - at(p),
             Some(Goal::Line { a, b, h }) => to - at(a) * (1.0 - h) - at(b) * h,
             Some(Goal::Whole { c, r, h, .. }) => to - at(c) - h * x[r],
+            Some(Goal::Far { r, v, .. }) => { self.d[0] = v - x[r as usize]; return; }
             Some(Goal::Rim { c, r, .. }) => {
                 let u = to - at(c);
                 let l = u.norm();

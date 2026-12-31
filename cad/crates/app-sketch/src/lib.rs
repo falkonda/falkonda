@@ -34,7 +34,7 @@
 //! # What there is
 //! - Drawing: [`Sketch::line`], [`circle`](Sketch::circle), [`arc`](Sketch::arc), [`rect`](Sketch::rect), [`slot`](Sketch::slot),
 //!   [`polygon`](Sketch::polygon), with [`snap`](Sketch::snap) for the next place and [`guess`](Sketch::guess) for what was meant.
-//! - Changing: [`Sketch::fillet`], [`trim`](Sketch::trim), [`offset`](Sketch::offset), [`mirror`](Sketch::mirror), [`remove`](Sketch::remove).
+//! - Changing: [`Sketch::fillet`], [`bevel`](Sketch::bevel), [`corner`](Sketch::corner), [`extend`](Sketch::extend), [`split`](Sketch::split), [`trim`](Sketch::trim), [`offset`](Sketch::offset), [`mirror`](Sketch::mirror), [`shift`](Sketch::shift), [`remove`](Sketch::remove).
 //! - Holding: [`Sketch::add`] for a constraint, [`set`](Sketch::set) for a new number, [`measure`](Sketch::measure).
 //! - Moving: [`Drag`] for the pointer, one object from pressing the button to letting go.
 //! - Looking: [`Sketch::state`] tells what is loose and what clashes, [`ways`](Sketch::ways) how it can still move, and [`Follow`] shows
@@ -55,9 +55,11 @@
 
 #![allow(clippy::neg_cmp_op_on_partial_ord)] // `!(a > b)` is on purpose: it also says no to what is not a number
 
+mod beside;
 mod bites;
 mod change;
 mod clash;
+mod corner;
 mod cross;
 mod curve;
 mod drag;
@@ -73,30 +75,37 @@ mod model;
 mod names;
 mod reduce;
 mod regions;
+pub mod rib;
 mod shapes;
+mod shift;
 mod snap;
 mod solve;
 mod state;
 mod tell;
 mod text;
 mod ways;
+mod wall;
 mod wide;
 mod words;
 
+pub use beside::Beside;
 pub use change::Trimmed;
+pub use corner::{Bevel, Other, Reached};
 pub use drag::Drag;
 pub use edit::Added;
 pub use follow::Follow;
 pub use curve::Recipe;
-pub use geom::{Exact, Free, Piece};
+pub use geom::{Exact, Free, Piece, area, inside as within};
 pub use guess::{Guess, GuessJob};
 pub use kern_math::Point2;
 pub use regions::{Gap, Outline, Region, Regions, Side};
 pub use model::{Ask, Axis, ConId, ConKind, Constraint, Drawn, Entity, EntityId, FAR, Place, PointId, Sketch, Span, Spline};
 pub use names::Names;
 pub use shapes::Made;
+pub use shift::{Shift, Shifted};
 pub use snap::{Draw, Hold, Pen, Placed, Ref, Snap};
 pub use solve::Solved;
 pub use state::State;
+pub use wall::{Flank, wall};
 pub use ways::{Motion, Way, WaysJob};
 pub use words::Refusal;

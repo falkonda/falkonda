@@ -92,7 +92,7 @@ impl Scene {
                     Who { name, size: l * shows * held, at: a.lerp(b, 0.5), one: Some(i), row, whole: false }
                 }
                 (&Entity::Circle { c, r }, _) => Who { name, size: 1.6 * r, at: self.place(c), one: Some(i), row, whole: true },
-                (Entity::Ellipse { .. } | Entity::Spline(_), _) => {
+                (Entity::Ellipse { .. } | Entity::Spline(_) | Entity::Beside(_), _) => {
                     let Some((lo, hi)) = self.sk.piece_of(&e.what).map(|g| g.bounds()) else { continue };
                     Who { name, size: 0.8 * lo.dist(hi), at: lo.lerp(hi, 0.5), one: Some(i), row, whole: true }
                 }

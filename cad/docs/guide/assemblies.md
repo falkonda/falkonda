@@ -24,6 +24,19 @@ The part jumps into its place. Falkonda looks at both places and picks the joint
 
 Is it the wrong way round? **Turn over**, or **Quarter** for a quarter turn. **Distance** leaves a gap between the two places.
 
+## Screw it together
+
+Press `F`, or click **Fasten** in the bar.
+
+- **Empty holes** lists every hole that waits for a screw, with the right one for it. Blue lines show them all. **Fill 5 holes** puts them in at once.
+- Switch a line off to leave its holes empty. The arrow beside it gives them another kind of screw. Holes that go **Through one part only** hold nothing together, so they start switched off.
+- **No hole yet?** Click where two parts touch. Both are drilled, and the screw goes in. It lands on half millimetres from the middle, or just where you point with `Alt` held down.
+- **How many** drills one hole, two across from each other, or all four corners.
+- **It holds in** a thread, a brass insert or a nut. **Auto** takes a thread where the part is thick enough, and otherwise a nut.
+- `Ctrl Z` takes the screws and their holes back together.
+
+Make a plate thicker or a hole larger, and its screws change with it. Only a size that you chose yourself stays. Under **Checks** you see empty holes, screws that hold in too little thread and screws that are too long. **Fit it** puts that right.
+
 ## Screws, bearings and profiles
 
 Click **Standard parts** in the bar, type what you need, such as `M5 x 20`, `6204` or `2020`, and press `Enter`. Then click a hole.

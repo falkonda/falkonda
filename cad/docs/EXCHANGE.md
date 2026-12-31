@@ -162,10 +162,11 @@ solids are those of the file. `EXCHANGE_LOUD=1` shows the measures of every way 
 
 ## Parts of triangles
 
-SolidWorks parts and Fusion designs may hold a mesh, such as an STL file that was brought in. `cadmpeg` does not read those of SolidWorks, `mesh.rs` does. Triangles that
+SolidWorks parts and Fusion designs may hold a mesh, such as an STL file that was brought in. `cadmpeg` does not read those of SolidWorks, `mesh.rs` does. The crate `app-mesh` makes solids of them, as it does for STL, OBJ, 3MF and PLY files. Triangles that
 lie in one plane (within 0.0001 mm) become one flat face, and all together a closed solid that can be cut, joined and measured. Gaps with
-up to 16 sides are closed. With more than 2,500 faces the mesh is made coarser in steps from 0.005 to 0.05 mm, until there
-are fewer or the last step is reached. The report names the gaps and the distance. Round faces stay many flat ones.
+up to 16 sides are closed. With more than 10,000 faces (4,000 if none is round) the mesh is made coarser in steps that go by its size, until there
+are fewer or the last step is reached. The report names the gaps and the distance. Round faces come back exact where all their corners lie on a
+cylinder, cone, ball or ring (see `docs/APP.md`, "Drawings, pictures and meshes"); all others stay flat.
 
 ## Splines in SolidWorks sketches
 
@@ -198,7 +199,7 @@ Not taken over at all: colours of single faces, and what "Assemblies" names.
 | Other numbers in an opened file | yes, all else stays byte for byte | yes, all else stays |
 | New file: parameters and sketches | yes | sketches on the three main planes |
 | New file: steps | sketch and extrude (new body, one side) | one extrude |
-| New file: a sketch with an ellipse, a spline or a conic | one exact solid | one exact solid |
+| New file: a sketch with a text, an ellipse, a spline or a conic | one exact solid | one exact solid |
 | New file: anything else | one exact solid | one exact solid |
 
 Every written file is read back and compared before it is handed out. **None has been opened in Fusion 360

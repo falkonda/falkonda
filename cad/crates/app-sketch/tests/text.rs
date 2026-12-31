@@ -95,7 +95,7 @@ fn damage_is_told_in_a_sentence() {
     assert!(Sketch::from_text(good).is_ok());
     for (from, to, why) in [
         (good, "", "This sketch is empty: not even its first line is there."),
-        ("sketch 1", "sketch 3", "This sketch was saved by a newer version, which writes things this one does not know."),
+        ("sketch 1", "sketch 5", "This sketch was saved by a newer version, which writes things this one does not know."),
         ("sketch 1", "drawing 1", "This is not the text of a sketch."),
         ("last 9", "last 4294967295", "Line 1 of this sketch is damaged: the number 4294967295 was never given."),
         ("last 9", "last -1", "Line 1 of this sketch is damaged: “-1” is not a whole number."),

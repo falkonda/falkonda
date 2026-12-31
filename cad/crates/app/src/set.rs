@@ -41,6 +41,13 @@ record! {
         pub materials: Vec<String> = vec![],
         /// Pictures and films: how much longer they took the last time than was thought, for each kind.
         pub paces: Vec<(String, f64)> = vec![],
+        /// The printer and the filament used last, what a kilogram of each costs by money and filament, and the money itself, as INR.
+        pub printer: String = String::new(),
+        pub filament: String = String::new(),
+        pub prices: Vec<(String, f64)> = vec![],
+        pub money: String = String::new(),
+        /// Where printers were reached: which one, and its address with its key after a space.
+        pub links: Vec<(String, String)> = vec![],
         /// Files opened lately, the newest first.
         pub recent: Vec<String> = vec![],
     }
@@ -110,7 +117,13 @@ impl Settings {
         Self::load(&Node::List(good)).ok()
     }
     pub fn to_text(&self) -> String { let mut s = String::new(); self.save().write(&mut s); s.push('\n'); s }
-    pub fn keep(&self, h: &Homes) -> Result<(), String> { std::fs::create_dir_all(&h.config).map_err(|e| e.to_string())?; app_doc::file::replace(&h.config.join("settings"), self.to_text().as_bytes()) }
+    pub fn keep(&self, h: &Homes) -> Result<(), String> { std::fs::create_dir_all(&h.config).map_err(|e| e.to_string())?; app_doc::file::replace(&h.config.join("settings"), self.to_text().as_bytes())?;
+        // the keys of printers are nobody else's business
+        #[cfg(unix)]
+        if !self.links.is_empty() { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(h.config.join("settings"), std::fs::Permissions::from_mode(0o600)).ok(); }
+        Ok(())
+    
+}
     pub fn opened(&mut self, p: &str) { self.recent.retain(|r| r != p); self.recent.insert(0, p.into()); self.recent.truncate(20); }
     pub fn threads(&self) -> usize { let all = std::thread::available_parallelism().map_or(4, |n| n.get()); if self.cores == 0 { all } else { (self.cores as usize).min(all) } }
 }

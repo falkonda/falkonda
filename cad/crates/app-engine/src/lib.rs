@@ -2,7 +2,10 @@
 //! what would help, and the other steps go on without it.
 pub mod fault;
 mod knows;
+pub mod lettering;
 pub mod letters;
+pub mod repeat;
+pub mod metal;
 mod place;
 mod run;
 pub mod script;
@@ -13,6 +16,7 @@ pub mod store;
 pub mod thread;
 pub mod ties;
 pub mod words;
+mod vary;
 
 pub use fault::{Fault, Fix, Mend};
 pub use knows::{Lines, mark};
@@ -52,20 +56,36 @@ pub struct Flat { pub frame: Frame, pub plan: Arc<Plan> }
 
 /// A sketch with all its sums worked out.
 pub struct Plan {
+    /// With the copies of its patterns as lines like all others.
     pub sketch: Sketch,
+    /// The same without them, as it was drawn.
+    pub drawn: Sketch,
+    pub repeats: Vec<repeat::Copies>,
     pub regions: Regions,
     /// What is drawn, without helper lines.
     pub lines: Lines,
     /// Helper lines and the two axes as well.
     pub every: Vec<(u32, Piece)>,
+    /// Its texts, and the letters of each.
+    pub texts: Vec<(lettering::Want, Vec<letters::Letter>)>,
 }
 
 impl Plan {
-    pub fn of(sketch: Sketch) -> Self {
-        let regions = sketch.regions();
+    pub fn of(sketch: Sketch) -> Self { Self::with(sketch.clone(), sketch, vec![], vec![]) }
+    /// With the texts that stand on it, and its patterns.
+    pub fn written(sketch: Sketch, texts: impl IntoIterator<Item = lettering::Want>, repeats: Vec<repeat::Copies>) -> Result<Self, String> {
+        let texts = texts.into_iter().map(|w| lettering::set(&sketch, &w).map(|l| (w, l))).collect::<Result<_, _>>()?;
+        let full = if repeats.is_empty() { sketch.clone() } else { repeat::full(&sketch, &repeats).map_err(|e| format!("A pattern does not work: {e}"))? };
+        Ok(Self::with(full, sketch, texts, repeats))
+    }
+    fn with(sketch: Sketch, drawn: Sketch, texts: Vec<(lettering::Want, Vec<letters::Letter>)>, repeats: Vec<repeat::Copies>) -> Self {
+        let ink: Vec<(u32, Piece)> = texts.iter().flat_map(|t| &t.1).flat_map(|l| &l.shapes).flat_map(shape::Shape::all).cloned().collect();
+        let mut regions = lettering::regions(&sketch, texts.iter().map(|t| (t.0.of.id, &t.1[..])));
+        let sets = repeat::sets(&regions, &repeats);
+        regions.sets.extend(sets);
         let every: Vec<(u32, Piece)> = sketch.entities().iter().filter_map(|e| Some((e.id.number(), sketch.piece(e.id)?))).chain([(EntityId::X.number(), Piece::Line { a: Point2::ZERO, b: Point2::new(1.0, 0.0) }), (EntityId::Y.number(), Piece::Line { a: Point2::ZERO, b: Point2::new(0.0, 1.0) })]).collect();
-        let lines = Arc::new(sketch.entities().iter().filter(|e| !e.help).filter_map(|e| Some((e.id.number(), sketch.piece(e.id)?))).collect());
-        Self { sketch, regions, lines, every }
+        let lines = Arc::new(sketch.entities().iter().filter(|e| !e.help).filter_map(|e| Some((e.id.number(), sketch.piece(e.id)?))).chain(ink).collect());
+        Self { sketch, drawn, repeats, regions, lines, every, texts }
     }
 }
 
@@ -114,6 +134,10 @@ pub struct Did {
     pub on: Vec<(Name, Vec<usize>)>,
     /// The faces that the first of two sizes is measured on.
     pub sides: Vec<(Name, Vec<usize>)>,
+    /// With an angle: how far each edge was cut back on its other side.
+    pub backs: Vec<f64>,
+    /// What lies before the surface that split it; the names are those from after it.
+    pub before: Vec<Name>,
     /// Every time it joined, cut or overlapped: how, and with which bodies.
     pub met: Vec<(Blend, Vec<Name>)>,
     /// Where threads run, in the order of `on`.
@@ -122,6 +146,8 @@ pub struct Did {
     pub copies: Vec<(u32, u32)>,
     /// The letters on a round face. Those on a flat one are only `shapes`.
     pub letters: Vec<Stood>,
+    /// What sheets were cut and grown by, in this order, each with its body.
+    pub prisms: Vec<(Name, run::metal::Prism)>,
 }
 
 /// A letter on a round face: its shapes are drawn flat in `frame`, and it fills the space `under` them.
@@ -137,6 +163,8 @@ pub struct Built {
     /// Lines of drawings that were projected onto the part.
     pub trails: BTreeMap<u32, Arc<Vec<Trail>>>,
     pub tools: BTreeMap<u32, Vec<Tool>>,
+    /// The bodies that are bent from sheet, and what holds for them.
+    pub metals: BTreeMap<Name, metal::Metal>,
     pub values: Values,
     pub ms: f64,
 }
@@ -152,7 +180,7 @@ impl Built {
             let far = |a: Pos, b: Pos| (0..3).any(|i| (a[i] - b[i]).abs() > 1e-3);
             let face = |f: &Face| d.found.iter().find_map(|q| match q { Found::Face(a, b) if a == f && !far(a.near, f.near) => Some(*b), _ => None }).filter(|b| b != f || far(b.near, f.near));
             let edge = |e: &app_doc::Edge| d.found.iter().find_map(|q| match q { Found::Edge(a, b) if a == e => Some(*b), _ => None }).filter(|b| b != e);
-            let plan = self.flats.get(&d.id).map(|f| &f.plan.sketch);
+            let plan = self.flats.get(&d.id).map(|f| &f.plan.drawn);
             let Some(s) = part.step(d.id) else { continue };
             let news = s.refs().iter().any(|r| match r { app_doc::steps::Ref::Face(f) => face(f).is_some(), app_doc::steps::Ref::Edge(e) => edge(e).is_some(), _ => false }) || plan.is_some_and(|p| s.sketch().is_some_and(|q| q != p));
             if !news { continue; }
@@ -299,15 +327,17 @@ impl Engine {
     fn name(&self, tag: u32) -> (u32, u32) { self.tags.lock().ok().and_then(|t| t.names.get((tag as usize).checked_sub(1)?).copied()).unwrap_or((0, 0)) }
 
     /// A sketch with its sums worked out and solved again where one changed.
-    fn plan(&self, s: &Sketch, v: &Values) -> Result<Arc<Plan>, Fault> {
+    fn plan(&self, s: &Sketch, v: &Values, texts: Vec<lettering::Want>, repeats: Vec<repeat::Copies>) -> Result<Arc<Plan>, Fault> {
         let mut change: Vec<(ConId, f64)> = vec![];
         for c in s.constraints() { if let Some(t) = &c.text { let x = v.of(t).map_err(|e| Fault::new(format!("A size of its sketch does not work: {e}")))?; if (x - c.value).abs() > 1e-9 { change.push((c.id, x)); } } }
-        let key = change.iter().fold(Mix::new("plan").text(&s.to_text()), |m, c| m.int(c.0.number()).num(c.1)).done();
+        let key = change.iter().fold(Mix::new("plan").text(&s.to_text()), |m, c| m.int(c.0.number()).num(c.1));
+        let key = texts.iter().fold(key, |m, t| m.text(&t.key()));
+        let key = repeats.iter().fold(key, |m, r| m.text(&r.key())).done();
         if let Some(p) = self.plans.lock().ok().and_then(|p| p.get(&key).cloned()) { return p; }
         let work = || {
             let mut sketch = s.clone();
             if !change.is_empty() { sketch.set_all(&change).map_err(|e| Fault::new(e.why))?; }
-            Ok(Arc::new(Plan::of(sketch)))
+            Plan::written(sketch, texts, repeats).map(Arc::new).map_err(Fault::new)
         };
         let p = work();
         if let Ok(mut all) = self.plans.lock() { if all.len() > 4000 { all.clear(); } all.insert(key, p.clone()); }

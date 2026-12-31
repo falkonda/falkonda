@@ -52,7 +52,7 @@ impl Sketch {
             K::Fix(_) => ["a fixed point", "fixed points"],
             K::On(_, e) => match self.entity(e) {
                 Some(Entity::Axis(_)) => ["a point on an axis", "points on an axis"],
-                Some(Entity::Ellipse { .. } | Entity::Spline(_)) => ["a point on a curve", "points on curves"],
+                Some(Entity::Ellipse { .. } | Entity::Spline(_) | Entity::Beside(_)) => ["a point on a curve", "points on curves"],
                 Some(Entity::Circle { .. } | Entity::Arc { .. }) => ["a point on a circle", "points on circles"],
                 Some(Entity::Dot { .. }) => ["two joined points", "joined points"],
                 Some(Entity::Line { .. }) | None => ["a point on a line", "points on lines"],
@@ -62,6 +62,7 @@ impl Sketch {
             K::Square(..) => ["a right angle", "right angles"],
             K::Inline(..) => ["two lines in a row", "lines in a row"],
             K::Tangent(..) => ["a tangent", "tangents"],
+            K::Curvature(..) => ["equal curvature", "equal curvatures"],
             K::Equal(..) => ["equal sizes", "equal sizes"],
             K::Concentric(..) => ["a shared centre", "shared centres"],
             K::Alike(..) => ["a mirrored pair", "mirrored pairs"],

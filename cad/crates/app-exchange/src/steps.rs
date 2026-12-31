@@ -841,7 +841,7 @@ impl Maker<'_> {
                 let up = *along == up;
                 // A cut goes down by itself, everything else up.
                 let flip = if result == Blend::Cut { up } else { !up };
-                ways.push(vec![Does::Extrude(st::Extrude { of: sit.step, shapes: s.clone(), h: h.clone(), to: to.clone(), flip, taper: t.clone(), result: result.clone() })]);
+                ways.push(vec![Does::Extrude(st::Extrude { of: sit.step, shapes: s.clone(), h: h.clone(), to: to.clone(), flip, taper: t.clone(), result: result.clone(), ..Default::default() })]);
             } } }
             // Two sides with a draft or an end of their own are two shapes.
             if both || other.is_some() {
@@ -849,7 +849,7 @@ impl Maker<'_> {
                 if let [a, b] = &sides[..] {
                     let mut pairs = vec![];
                     for s in &shapes { for (k, m) in [(1.0, 1.0), (-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0)] {
-                        let one = |(h, to, along): &(Num, To, bool), t: &Option<Said>, k: f64, result: Blend| { let up = *along == up; Does::Extrude(st::Extrude { of: sit.step, shapes: s.clone(), h: h.clone(), to: to.clone(), flip: if result == Blend::Cut { up } else { !up }, taper: t.as_ref().map_or(Num::from(0.0), |t| if k < 0.0 { t.minus() } else { t.clone() }.num()), result }) };
+                        let one = |(h, to, along): &(Num, To, bool), t: &Option<Said>, k: f64, result: Blend| { let up = *along == up; Does::Extrude(st::Extrude { of: sit.step, shapes: s.clone(), h: h.clone(), to: to.clone(), flip: if result == Blend::Cut { up } else { !up }, taper: t.as_ref().map_or(Num::from(0.0), |t| if k < 0.0 { t.minus() } else { t.clone() }.num()), result, ..Default::default() }) };
                         pairs.push(vec![one(a, &taper, k, result.clone()), one(b, &other, m, if result == Blend::New { Blend::Join } else { result.clone() })]);
                         if taper.is_none() && other.is_none() { break; }
                     } }
@@ -877,7 +877,7 @@ impl Maker<'_> {
             if !guess.is_empty() && !shapes.contains(&guess) { shapes.push(guess); }
             shapes.push(vec![]);
             let full = angle.v.abs() >= 360.0 - 1e-9;
-            for axis in &axes { for shapes in &shapes { for flip in if full { &[false][..] } else { &[false, true] } { ways.push(vec![Does::Revolve(st::Revolve { of: sit.step, shapes: shapes.clone(), axis: axis.clone(), angle: angle.num(), flip: *flip, result: result.clone() })]); } } }
+            for axis in &axes { for shapes in &shapes { for flip in if full { &[false][..] } else { &[false, true] } { ways.push(vec![Does::Revolve(st::Revolve { of: sit.step, shapes: shapes.clone(), axis: axis.clone(), angle: angle.num(), flip: *flip, result: result.clone(), ..Default::default() })]); } } }
         }
         ways
     }
@@ -957,26 +957,32 @@ impl Maker<'_> {
             let FilletSet::Edges { edges, section, .. } = s else { return vec![] };
             let Some(FilletSize::Radius(r)) = &section.size else { return vec![] };
             let Some(r) = self.sums.len(r) else { return vec![] };
-            sets.push((self.edges(target(edges)), r.num(), None));
+            sets.push((self.edges(target(edges)), Does::Round(st::Round { r: r.num(), ..Default::default() }), None));
         }
-        self.blends(sets, want, |at, r, _| Does::Round(st::Round { at, r, ..Default::default() }))
+        self.blends(sets, want)
     }
     fn chamfer(&mut self, e: &Chamfer, want: Option<&[Solid]>) -> Vec<Way> {
         let mut sets = vec![];
         for s in &e.sets {
-            let (r, o) = match &s.size {
-                Some(ChamferSize::Distance(d)) => (self.sums.len(d), None),
-                Some(ChamferSize::Distances { first: Some(a), second: Some(b) }) => (self.sums.len(a), self.sums.len(b)),
-                Some(ChamferSize::DistanceAngle { distance: Some(d), angle: Some(a) }) => { let (d, a) = (self.sums.len(d), self.sums.angle(a)); let o = d.as_ref().zip(a.as_ref()).map(|(d, a)| Said { v: d.v * a.v.to_radians().tan(), sum: (d.sum.is_some() || a.sum.is_some()).then(|| format!("({}) * tan({})", d.num().0, a.num().0)) }); (d, o) }
-                _ => (None, None),
+            let make = |r: Num, other: Option<Num>, angle: Option<Num>, turn: bool| Does::Chamfer(st::Chamfer { r, other, angle, turn, ..Default::default() });
+            // the file does not always tell which side is which
+            let (one, two) = match &s.size {
+                Some(ChamferSize::Distance(d)) => { let Some(d) = self.sums.len(d) else { return vec![] }; (make(d.num(), None, None, false), None) }
+                Some(ChamferSize::Distances { first: Some(a), second: Some(b) }) => { let (Some(a), Some(b)) = (self.sums.len(a), self.sums.len(b)) else { return vec![] }; (make(a.num(), Some(b.num()), None, false), Some(make(b.num(), Some(a.num()), None, false))) }
+                Some(ChamferSize::DistanceAngle { distance: Some(d), angle: Some(a) }) => {
+                    let (Some(d), Some(a)) = (self.sums.len(d), self.sums.angle(a)) else { return vec![] };
+                    let of = |turn: bool| make(d.num(), None, Some(a.num()), turn);
+                    if (a.v - 45.0).abs() < 1e-9 && a.sum.is_none() { (make(d.num(), None, None, false), Some(of(false))) } else { (of(false), Some(of(true))) }
+                }
+                _ => return vec![],
             };
-            let Some(r) = r else { return vec![] };
-            sets.push((self.edges(target(&s.edges)), r.num(), o.map(|o| o.num())));
+            sets.push((self.edges(target(&s.edges)), one, two));
         }
-        self.blends(sets, want, |at, r, other| Does::Chamfer(st::Chamfer { at, r, other }))
+        self.blends(sets, want)
     }
     /// Rounds and chamfers: with the edges the file names, with those that go on from them, and with those that vanish.
-    fn blends(&mut self, sets: Vec<(Vec<Pick>, Num, Option<Num>)>, want: Option<&[Solid]>, make: impl Fn(Vec<Pick>, Num, Option<Num>) -> Does) -> Vec<Way> {
+    fn blends(&mut self, sets: Vec<(Vec<Pick>, Does, Option<Does>)>, want: Option<&[Solid]>) -> Vec<Way> {
+        let make = |on: Vec<Pick>, d: &Does| { let mut d = d.clone(); if let Does::Round(st::Round { at, .. }) | Does::Chamfer(st::Chamfer { at, .. }) = &mut d { *at = on; } d };
         let mut ways = vec![];
         let worn = self.worn(want);
         let mut kinds: Vec<Vec<Vec<Pick>>> = vec![sets.iter().map(|s| s.0.clone()).collect(), sets.iter().map(|s| self.chained(&s.0)).collect()];
@@ -985,17 +991,17 @@ impl Maker<'_> {
             if let [_] = &sets[..] { kinds.push(vec![worn]); }
         }
         // Edges that do not touch can also be done one row after the other, where all at once is too much.
-        let apart: Option<Way> = if let [(at, r, o)] = &sets[..] {
+        let apart: Option<Way> = if let [(at, d, _)] = &sets[..] {
             let mut left = self.chained(at);
             let mut rows = vec![];
-            while let Some(e) = left.first().cloned() { let row = self.touching(&e, &left); left.retain(|e| !row.contains(e)); rows.push(make(row, r.clone(), o.clone())); }
+            while let Some(e) = left.first().cloned() { let row = self.touching(&e, &left); left.retain(|e| !row.contains(e)); rows.push(make(row, d)); }
             (2..=40).contains(&rows.len()).then_some(rows)
         } else { None };
         for k in kinds {
             if k.iter().any(Vec::is_empty) { continue; }
             for swap in [false, true] {
                 if swap && sets.iter().all(|s| s.2.is_none()) { continue; }
-                ways.push(k.iter().zip(&sets).map(|(at, (_, r, o))| match o { Some(o) if swap => make(at.clone(), o.clone(), Some(r.clone())), _ => make(at.clone(), r.clone(), o.clone()) }).collect());
+                ways.push(k.iter().zip(&sets).map(|(at, (_, d, o))| make(at.clone(), o.as_ref().filter(|_| swap).unwrap_or(d))).collect());
             }
         }
         ways.extend(apart);
@@ -1145,8 +1151,8 @@ impl Maker<'_> {
         };
         let Some((on, _)) = by.and_then(|(o, n)| self.on(o, n)) else { return vec![] };
         let bodies = targets.as_ref().map(|t| self.named(target(t))).unwrap_or_default();
-        let mut ways = vec![vec![Does::Split(st::Split { bodies, by: on.clone(), one: false, flip: false })]];
-        for b in self.bodies().iter().map(|b| b.id) { ways.push(vec![Does::Split(st::Split { bodies: vec![b], by: on.clone(), one: false, flip: false })]); }
+        let mut ways = vec![vec![Does::Split(st::Split { bodies, by: on.clone(), one: false, flip: false, with: None })]];
+        for b in self.bodies().iter().map(|b| b.id) { ways.push(vec![Does::Split(st::Split { bodies: vec![b], by: on.clone(), one: false, flip: false, with: None })]); }
         ways
     }
 

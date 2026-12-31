@@ -87,18 +87,22 @@ name = "app"
 version = "0.0.1"
 dependencies = [
  "app-board",
+ "app-bring",
  "app-case",
  "app-doc",
  "app-draw",
  "app-engine",
  "app-film",
+ "app-mesh",
  "app-paper",
  "app-picture",
+ "app-print",
  "app-sketch",
  "app-stage",
  "app-trial",
  "app-ui",
  "arboard",
+ "jiff",
  "kern-math",
  "kern-occt",
  "kern-script",
@@ -126,6 +130,15 @@ dependencies = [
  "ecad-roles",
  "ecad-space",
  "kern-math",
+]
+
+[[package]]
+name = "app-bring"
+version = "0.0.1"
+dependencies = [
+ "app-sketch",
+ "kern-math",
+ "roxmltree",
 ]
 
 [[package]]
@@ -180,6 +193,7 @@ version = "0.0.1"
 dependencies = [
  "app-doc",
  "app-engine",
+ "app-mesh",
  "app-sketch",
  "cadmpeg-codec-f3d",
  "cadmpeg-codec-sldprt",
@@ -220,6 +234,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-mesh"
+version = "0.0.1"
+dependencies = [
+ "flate2",
+ "kern-math",
+ "kern-occt",
+ "kern-script",
+ "rayon",
+ "roxmltree",
+ "zip",
+]
+
+[[package]]
 name = "app-paper"
 version = "0.0.1"
 dependencies = [
@@ -241,6 +268,14 @@ dependencies = [
  "rusty_h264-common",
  "rusty_h264-decoder",
  "rusty_h264-encoder",
+]
+
+[[package]]
+name = "app-print"
+version = "0.0.1"
+dependencies = [
+ "rayon",
+ "spade",
 ]
 
 [[package]]
@@ -2553,12 +2588,12 @@ dependencies = [
 [[package]]
 name = "kern-math"
 version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=956697286ef70492aae23460410927f4f42c201c#956697286ef70492aae23460410927f4f42c201c"
+source = "git+https://github.com/falkonda/PartScript?rev=a90014be06c614b7fe821af6bb72b92b1faa99cb#a90014be06c614b7fe821af6bb72b92b1faa99cb"
 
 [[package]]
 name = "kern-occt"
 version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=956697286ef70492aae23460410927f4f42c201c#956697286ef70492aae23460410927f4f42c201c"
+source = "git+https://github.com/falkonda/PartScript?rev=a90014be06c614b7fe821af6bb72b92b1faa99cb#a90014be06c614b7fe821af6bb72b92b1faa99cb"
 dependencies = [
  "kern-math",
  "kern-script",
@@ -2578,6 +2613,7 @@ dependencies = [
  "occt-offset",
  "occt-parallel",
  "occt-prim",
+ "occt-sewing",
  "occt-topo",
  "rayon",
 ]
@@ -2585,7 +2621,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=956697286ef70492aae23460410927f4f42c201c#956697286ef70492aae23460410927f4f42c201c"
+source = "git+https://github.com/falkonda/PartScript?rev=a90014be06c614b7fe821af6bb72b92b1faa99cb#a90014be06c614b7fe821af6bb72b92b1faa99cb"
 dependencies = [
  "kern-math",
  "rayon",
@@ -4347,6 +4383,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "robust"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
+
+[[package]]
 name = "roxmltree"
 version = "0.21.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4724,6 +4766,18 @@ dependencies = [
  "heapless",
  "log",
  "managed",
+]
+
+[[package]]
+name = "spade"
+version = "2.15.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9699399fd9349b00b184f5635b074f9ec93afffef30c853f8c875b32c0f8c7fa"
+dependencies = [
+ "hashbrown 0.16.1",
+ "num-traits",
+ "robust",
+ "smallvec",
 ]
 
 [[package]]

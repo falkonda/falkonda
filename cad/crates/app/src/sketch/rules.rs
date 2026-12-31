@@ -8,17 +8,17 @@ use kern_math::Vec2;
 
 /// Everything two or three things can be to each other, in the order it is asked for most.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub enum Rule { Level, Upright, Equal, Parallel, Square, Tangent, Same, Inline, Alike, Together, On, Middle, Fix }
+pub enum Rule { Level, Upright, Equal, Parallel, Square, Tangent, Bend, Same, Inline, Alike, Together, On, Middle, Fix }
 impl Rule {
     pub fn of(k: &ConKind) -> Option<Self> {
         Some(match k {
-            ConKind::Level(_) => Self::Level, ConKind::Upright(_) => Self::Upright, ConKind::Equal(..) => Self::Equal, ConKind::Parallel(..) => Self::Parallel, ConKind::Square(..) => Self::Square, ConKind::Tangent(..) => Self::Tangent, ConKind::Concentric(..) => Self::Same,
+            ConKind::Level(_) => Self::Level, ConKind::Upright(_) => Self::Upright, ConKind::Equal(..) => Self::Equal, ConKind::Parallel(..) => Self::Parallel, ConKind::Square(..) => Self::Square, ConKind::Tangent(..) => Self::Tangent, ConKind::Curvature(..) => Self::Bend, ConKind::Concentric(..) => Self::Same,
             ConKind::Inline(..) => Self::Inline, ConKind::Alike(..) => Self::Alike, ConKind::Together(..) => Self::Together, ConKind::On(..) => Self::On, ConKind::Middle(..) => Self::Middle, ConKind::Fix(_) => Self::Fix, _ => return None,
         })
     }
-    pub fn icon(self) -> &'static str { match self { Self::Level => "level", Self::Upright => "upright", Self::Equal => "equal", Self::Parallel => "parallel", Self::Square => "square", Self::Tangent => "tangent", Self::Same => "concentric", Self::Inline => "inline", Self::Alike => "alike", Self::Together => "together", Self::On => "onit", Self::Middle => "middle", Self::Fix => "fix" } }
+    pub fn icon(self) -> &'static str { match self { Self::Level => "level", Self::Upright => "upright", Self::Equal => "equal", Self::Parallel => "parallel", Self::Square => "square", Self::Tangent => "tangent", Self::Bend => "curvature", Self::Same => "concentric", Self::Inline => "inline", Self::Alike => "alike", Self::Together => "together", Self::On => "onit", Self::Middle => "middle", Self::Fix => "fix" } }
     /// On a button that makes it so.
-    pub fn name(self) -> &'static str { match self { Self::Level => "Level", Self::Upright => "Upright", Self::Equal => "Equal", Self::Parallel => "Parallel", Self::Square => "Square", Self::Tangent => "Tangent", Self::Same => "Same centre", Self::Inline => "In line", Self::Alike => "Mirror each other", Self::Together => "Join", Self::On => "On it", Self::Middle => "In the middle", Self::Fix => "Fixed" } }
+    pub fn name(self) -> &'static str { match self { Self::Level => "Level", Self::Upright => "Upright", Self::Equal => "Equal", Self::Parallel => "Parallel", Self::Square => "Square", Self::Tangent => "Tangent", Self::Bend => "Equal curvature", Self::Same => "Same centre", Self::Inline => "In line", Self::Alike => "Mirror each other", Self::Together => "Join", Self::On => "On it", Self::Middle => "In the middle", Self::Fix => "Fixed" } }
     /// While it holds.
     pub fn holds(self) -> &'static str { match self { Self::Together => "Joined", Self::On => "On the line", Self::Alike => "Mirrored", r => r.name() } }
 }
@@ -32,7 +32,7 @@ pub fn rules(sk: &Sketch) -> impl Iterator<Item = &Constraint> { sk.constraints(
 pub fn touches(sk: &Sketch, c: &Constraint, q: &Thing) -> bool {
     match q {
         Thing::Ent(id) => c.kind.entities().any(|e| e == *id),
-        Thing::Point(p) => c.kind.points().any(|x| x == *p) || matches!(c.kind, ConKind::Tangent(..) | ConKind::Concentric(..)) && c.kind.entities().filter_map(|e| sk.entity(e)).any(|e| e.points().any(|x| x == *p)),
+        Thing::Point(p) => c.kind.points().any(|x| x == *p) || matches!(c.kind, ConKind::Tangent(..) | ConKind::Curvature(..) | ConKind::Concentric(..)) && c.kind.entities().filter_map(|e| sk.entity(e)).any(|e| e.points().any(|x| x == *p)),
         _ => false,
     }
 }
@@ -51,7 +51,7 @@ pub fn slot_end(sk: &Sketch, id: EntityId) -> Option<EntityId> {
     let next = |p: PointId| sk.entities().iter().find_map(|o| {
         let Entity::Line { a: x, b: y } = o.what else { return None };
         let far = if x == p { y } else if y == p { x } else { return None };
-        (!o.help && sk.constraints().iter().any(|c| matches!(c.kind, ConKind::Tangent(e, f) if e == id && f == o.id || f == id && e == o.id))).then_some((o.id, far))
+        (!o.help && sk.constraints().iter().any(|c| matches!(c.kind, ConKind::Tangent(e, f) | ConKind::Curvature(e, f) if e == id && f == o.id || f == id && e == o.id))).then_some((o.id, far))
     });
     let (l, r) = (next(a)?, next(b)?);
     if l.0 == r.0 { return None; }
@@ -88,10 +88,12 @@ pub fn line_of(sk: &Sketch, c: &Constraint) -> Option<EntityId> {
 /// The size that a thing has by itself: the length of a line, how big a circle is.
 pub fn size_of(sk: &Sketch, id: EntityId) -> Option<&Constraint> {
     let all = || sk.constraints().iter().filter(|c| is_size(c));
-    all().find(|c| matches!(c.kind, ConKind::Len(e) | ConKind::Dia(e) | ConKind::Rad(e) if e == id)).or_else(|| if is_line(sk, id) { all().find(|c| line_of(sk, c) == Some(id)) } else { None })
+    all().find(|c| matches!(c.kind, ConKind::Len(e) | ConKind::Dia(e) | ConKind::Rad(e) if e == id))
+        .or_else(|| if sk.entity(id).is_some_and(|e| e.beside().is_some()) { all().find(|c| matches!(c.kind, ConKind::Apart(a, b) if a == id || b == id)) } else { None })
+        .or_else(|| if is_line(sk, id) { all().find(|c| line_of(sk, c) == Some(id)) } else { None })
 }
 /// That size, whether it is held or not.
-pub fn as_size(sk: &Sketch, id: EntityId) -> Option<ConKind> { match sk.entity(id)? { Entity::Line { .. } => Some(ConKind::Len(id)), Entity::Circle { .. } => Some(ConKind::Dia(id)), Entity::Arc { .. } => Some(ConKind::Rad(id)), _ => None } }
+pub fn as_size(sk: &Sketch, id: EntityId) -> Option<ConKind> { match sk.entity(id)? { Entity::Line { .. } => Some(ConKind::Len(id)), Entity::Circle { .. } => Some(ConKind::Dia(id)), Entity::Arc { .. } => Some(ConKind::Rad(id)), /* how far a copy of a curve is from that */ Entity::Beside(b) => Some(ConKind::Apart(b.of?, id)), _ => None } }
 
 /// What a size is called in lists and sentences.
 pub fn long_name(sk: &Sketch, n: &Names, c: &Constraint) -> String {
@@ -103,7 +105,7 @@ pub fn long_name(sk: &Sketch, n: &Names, c: &Constraint) -> String {
     match c.kind {
         ConKind::Len(e) | ConKind::Dia(e) | ConKind::Rad(e) => thing(n, e),
         ConKind::Gap(p, e) => format!("{} to {}", brief(p), low(n.of(e))),
-        ConKind::Apart(a, b) => if is_line(sk, a) { format!("{} to {}", thing(n, a), low(n.of(b))) } else { "Ring".into() },
+        ConKind::Apart(a, b) => if is_line(sk, a) { format!("{} to {}", thing(n, a), low(n.of(b))) } else if sk.radius(a).is_none() { "Offset".into() } else { "Ring".into() },
         ConKind::Angle(a, b) => if a.axis().is_some() { format!("{}, angle", thing(n, b)) } else { format!("{} to {}", thing(n, a), low(n.of(b))) },
         ConKind::Dist { along: Some(_), .. } => line_of(sk, c).map_or_else(|| kind_name(&c.kind).into(), |e| thing(n, e)),
         ConKind::Dist { p, q, along: None } => {
@@ -131,6 +133,8 @@ pub fn say(sk: &Sketch, n: &Names, list: &[Region], keys: &[app_doc::steps::Regi
         Thing::Point(p) => spot(n, *p),
         Thing::Shape(k) => keys.iter().position(|x| x.lines == k.lines).and_then(|i| list.get(i)).map_or(String::new(), |r| format!("Closed shape, {}", area(r.area))),
         Thing::Cons(_) => String::new(),
+        Thing::Text(_) => "Text".into(),
+        Thing::Repeat(_) => "Pattern".into(),
         Thing::Con(id) => sk.constraint(*id).map_or(String::new(), |c| if is_size(c) { format!("{} {}", long_name(sk, n, c), words(&c.kind, value(sk, c, false))) } else { let m = members(n, c, None); format!("{}{}", Rule::of(&c.kind).map_or("", Rule::holds), if m.is_empty() { m } else { format!(", {}", low(&m)) }) }),
         Thing::Ent(id) => {
             if id.axis().is_some() { return format!("The {}", n.of(*id)); }
@@ -161,16 +165,17 @@ pub fn asks(sk: &Sketch, sel: &[Thing]) -> Vec<Wish> {
     }
     let real = l.iter().all(|e| e.axis().is_none());
     if let Some((f, e)) = free.first() {
-        let smooth = |o: EntityId| wish(Rule::Tangent, vec![ConKind::Tangent(o, *f)]);
+        // where they meet they can also bend equally
+        let smooth = |o: EntityId| std::iter::once(wish(Rule::Tangent, vec![ConKind::Tangent(o, *f)])).chain((!sk.meeting(o, *f).is_empty()).then(|| wish(Rule::Bend, vec![ConKind::Curvature(o, *f)])));
         let same = |o: EntityId| wish(Rule::Same, vec![ConKind::Concentric(o, *f)]);
         match (&p[..], &l[..], &r[..], &free[1..]) {
             ([a], [], [], []) if !e.points().any(|q| q == *a) => {
                 out.push(wish(Rule::On, vec![ConKind::On(*a, *f)]));
                 if let Some(c) = e.centre() { out.push(Wish { name: "At its centre", ..wish(Rule::Together, vec![ConKind::Together(*a, c)]) }); }
             }
-            ([], [o], [], []) => { out.push(smooth(*o)); if let Some(c) = e.centre() { out.push(Wish { name: "Centre on it", ..wish(Rule::On, vec![ConKind::On(c, *o)]) }); } }
-            ([], [], [(o, _)], []) => { out.push(smooth(*o)); if e.centre().is_some() { out.push(same(*o)); } }
-            ([], [], [], [(o, w)]) => { out.push(smooth(*o)); if e.centre().is_some() && w.centre().is_some() { out.push(same(*o)); } }
+            ([], [o], [], []) => { out.extend(smooth(*o)); if let Some(c) = e.centre() { out.push(Wish { name: "Centre on it", ..wish(Rule::On, vec![ConKind::On(c, *o)]) }); } }
+            ([], [], [(o, _)], []) => { out.extend(smooth(*o)); if e.centre().is_some() { out.push(same(*o)); } }
+            ([], [], [], [(o, w)]) => { out.extend(smooth(*o)); if e.centre().is_some() && w.centre().is_some() { out.push(same(*o)); } }
             _ => {}
         }
         return out;
@@ -289,6 +294,7 @@ fn fact(sk: &Sketch, n: &Names, c: &Constraint) -> String {
         ConKind::Square(a, b) => format!("{} and {} are square", e(a), e(b)),
         ConKind::Inline(a, b) => format!("{} and {} are in line", e(a), e(b)),
         ConKind::Tangent(a, b) => format!("{} and {} touch smoothly", e(a), e(b)),
+        ConKind::Curvature(a, b) => format!("{} and {} bend equally where they meet", e(a), e(b)),
         ConKind::Equal(a, b) => format!("{} and {} are equal", e(a), e(b)),
         ConKind::Concentric(a, b) => format!("{} and {} share a centre", e(a), e(b)),
     }
@@ -310,7 +316,7 @@ fn alike(a: &ConKind, b: &ConKind) -> bool {
     if a == b { return true; }
     use ConKind as K;
     match (*a, *b) {
-        (K::Parallel(a, b), K::Parallel(c, d)) | (K::Square(a, b), K::Square(c, d)) | (K::Inline(a, b), K::Inline(c, d)) | (K::Tangent(a, b), K::Tangent(c, d)) | (K::Equal(a, b), K::Equal(c, d)) | (K::Concentric(a, b), K::Concentric(c, d)) | (K::Apart(a, b), K::Apart(c, d)) | (K::Angle(a, b), K::Angle(c, d)) => a == d && b == c,
+        (K::Parallel(a, b), K::Parallel(c, d)) | (K::Square(a, b), K::Square(c, d)) | (K::Inline(a, b), K::Inline(c, d)) | (K::Tangent(a, b), K::Tangent(c, d)) | (K::Curvature(a, b), K::Curvature(c, d)) | (K::Equal(a, b), K::Equal(c, d)) | (K::Concentric(a, b), K::Concentric(c, d)) | (K::Apart(a, b), K::Apart(c, d)) | (K::Angle(a, b), K::Angle(c, d)) => a == d && b == c,
         (K::Together(a, b), K::Together(c, d)) | (K::Level(Span::Points(a, b)), K::Level(Span::Points(c, d))) | (K::Upright(Span::Points(a, b)), K::Upright(Span::Points(c, d))) => a == d && b == c,
         (K::Alike(a, b, l), K::Alike(c, d, m)) => a == d && b == c && l == m,
         (K::Dist { p: a, q: b, along: x }, K::Dist { p: c, q: d, along: y }) => a == d && b == c && x == y,
@@ -366,9 +372,9 @@ pub fn anchors(sk: &Sketch, c: &Constraint, side: &dyn Fn(EntityId) -> f64) -> V
         ConKind::Fix(p) | ConKind::On(p, _) | ConKind::Middle(p, _) => many(&[at(p)]),
         ConKind::Level(Span::Line(e)) | ConKind::Upright(Span::Line(e)) => many(&[on(e)]),
         ConKind::Concentric(a, _) => many(&[sk.entity(a).and_then(|e| e.centre()).and_then(at)]),
-        ConKind::Tangent(a, b) | ConKind::Square(a, b) => {
+        ConKind::Tangent(a, b) | ConKind::Curvature(a, b) | ConKind::Square(a, b) => {
             let (Some(x), Some(y)) = (sk.entity(a), sk.entity(b)) else { return vec![] };
-            let smooth = matches!(c.kind, ConKind::Tangent(..));
+            let smooth = !matches!(c.kind, ConKind::Square(..));
             // at the corner where both meet
             let joint = x.ends().and_then(|l| l.into_iter().find(|p| y.ends().is_some_and(|m| m.contains(p))));
             if let Some(p) = joint && let Some(z) = sk.point(p) {

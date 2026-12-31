@@ -30,6 +30,7 @@ struct Known {
 }
 
 const AXES_STAY: &str = "The axes stay where they are.";
+const JOINT: &str = "Pick two curves that meet at an end. One of them has to be a free curve, like a spline.";
 const TWO_POINTS: &str = "Pick two different points.";
 
 impl Sketch {
@@ -40,6 +41,9 @@ impl Sketch {
         let line = |id| e(id).is_some_and(|e| e.is_line());
         let round = |id| e(id).is_some_and(|e| e.is_round());
         let curve = |id| e(id).is_some_and(|e| e.is_curve());
+        // of a copy only its ends are on it, not the points of the original
+        let own = |id, p: PointId| e(id).is_some_and(|e| if e.beside().is_some() { e.tips().any(|q| q == p) } else { e.points().any(|q| q == p) });
+        let copy = |id| e(id).is_some_and(|e| e.beside().is_some());
         let centred = |id| e(id).is_some_and(|e| e.centre().is_some());
         let axis = |id: EntityId| id.axis().is_some();
         let point = |p: PointId| (p.0 as usize) < self.pts.len();
@@ -50,7 +54,7 @@ impl Sketch {
             K::Level(Span::Points(p, q)) | K::Upright(Span::Points(p, q)) => no(!two(p, q), "Pick a line or two points."),
             K::Together(p, q) => no(!two(p, q), TWO_POINTS),
             K::Fix(p) => no(!point(p), "Pick a point."),
-            K::On(p, l) if curve(l) => if !point(p) { Some("Pick a point and a line or a circle.") } else { no(e(l).is_some_and(|e| e.points().any(|q| q == p)), "That point belongs to the curve already.") },
+            K::On(p, l) if curve(l) => if !point(p) { Some("Pick a point and a line or a circle.") } else { no(own(l, p), "That point belongs to the curve already.") },
             K::On(p, l) => if point(p) { no(e(l).and_then(|e| e.centre()) == Some(p), "The centre of a circle cannot lie on the circle.") } else { Some("Pick a point and a line or a circle.") },
             K::Middle(_, l) if curve(l) => Some("Pick a point and a line."),
             K::Middle(p, l) => if !point(p) || axis(l) { Some("Pick a point and a line.") } else {
@@ -61,13 +65,16 @@ impl Sketch {
             K::Tangent(a, b) => if a != b && (round(a) && (round(b) || line(b)) || line(a) && round(b)) { None } else {
                 Some(if line(a) && line(b) && a != b { "Two lines can only be in a row. Tangent needs a circle or an arc." } else { "Pick a circle or an arc, and a line or another circle." })
             },
+            K::Curvature(a, b) => no(a == b || !curve(a) && !curve(b) || !(curve(a) || round(a) || line(a)) || !(curve(b) || round(b) || line(b)), JOINT),
+            K::Equal(a, b) if a != b && copy(a) && copy(b) => None,
             K::Equal(a, b) => no(a == b || !(line(a) && line(b) && !axis(a) && !axis(b) || round(a) && round(b)), "Pick two lines, or two circles."),
             K::Concentric(a, b) => no(a == b || !centred(a) || !centred(b), "Pick two circles or arcs."),
             K::Alike(p, q, l) => no(!two(p, q) || !line(l), "Pick two points and the line between them."),
             K::Len(l) => no(!line(l) || axis(l), "Pick a line."),
             K::Dist { p, q, .. } => no(!two(p, q), TWO_POINTS),
-            K::Gap(p, l) if curve(l) => no(!point(p) || e(l).is_some_and(|e| e.points().any(|q| q == p)), "Pick a point and a line, or two lines."),
+            K::Gap(p, l) if curve(l) => no(!point(p) || own(l, p), "Pick a point and a line, or two lines."),
             K::Gap(p, l) => no(!point(p) || !line(l), "Pick a point and a line, or two lines."),
+            K::Apart(a, b) if a != b && (copy(a) || copy(b)) => no(self.beside_each_other(a, b).is_none(), "The distance between two curves can only be set where one is a copy of the other."),
             K::Apart(a, b) => no(a == b || !(line(a) && line(b) || round(a) && round(b)), "Pick a point and a line, or two lines."),
             K::Dia(l) | K::Rad(l) => no(!round(l), "Pick a circle or an arc."),
             K::Angle(a, b) => no(!line(a) || !line(b) || a == b || axis(a) && axis(b), "Pick two lines."),
@@ -112,6 +119,8 @@ impl Sketch {
             (ask.value, ask.text) = (Some(l.value), None);
         }
         if let Some(why) = self.refuse(&ask.kind, ask.value) { return Err(say(why)); }
+        // whether two things meet only other constraints can tell, which may still be missing where a text is read
+        if let K::Curvature(a, b) = ask.kind { if self.meeting(a, b).is_empty() { return Err(say(JOINT)); } self.ready_for(&ask.kind); }
         let mut flip = false;
         if let Some(v) = ask.value {
             let (v, side, turned) = self.tidy(&ask, v);
@@ -162,6 +171,15 @@ impl Sketch {
 
     /// A spline that is to be tangent to something at one of its points gets a handle there: then only that turns, and no point has to give way.
     fn ready_for(&mut self, kind: &K) {
+        if let K::Curvature(a, b) = *kind {
+            // it says all a tangent says and more
+            self.cons.retain(|c| !matches!(c.kind, K::Tangent(e, f) if [e, f] == [a, b] || [f, e] == [a, b]));
+            for (one, other) in [(a, b), (b, a)] {
+                let Some(Entity::Spline(s)) = self.entity(one) else { continue };
+                if s.is_through() && !s.is_closed() && let Some(p) = [s.pts[0], s.pts[s.count() - 1]].into_iter().find(|p| self.meeting(one, other).contains(p)) { let _ = self.set_bend(one, p, true); }
+            }
+            return;
+        }
         let K::Tangent(a, b) = *kind else { return };
         for (one, other) in [(a, b), (b, a)] {
             let (Some(Entity::Spline(s)), Some(o)) = (self.entity(one), self.entity(other)) else { continue };

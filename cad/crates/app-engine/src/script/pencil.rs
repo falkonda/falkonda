@@ -1,6 +1,6 @@
 //! Works out flat shapes from the words of the language, exactly and without a kernel.
 use kern_math::{Aabb3, Frame, Point3, Transform, Vec3};
-use kern_script::kernel::{BoolOp, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, KResult, Kernel, Mass, Part, Path, Profile};
+use kern_script::kernel::{BoolOp, By, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, KResult, Kernel, Law, Mass, Part, Path, Profile};
 use kern_script::{Options, Recorder, Runner, Solid};
 use std::sync::Mutex;
 
@@ -23,10 +23,24 @@ impl Kernel for Pencil {
     fn section(&self, cx: &Ctx, b: &Solid, f: &Frame) -> KResult<Vec<Solid>> { self.hand.section(cx, b, f) }
     fn fillet(&self, cx: &Ctx, b: &Solid, e: &[(usize, f64)]) -> KResult<Solid> { self.hand.fillet(cx, b, e) }
     fn smooth(&self, cx: &Ctx, b: &Solid, e: &[(usize, f64)]) -> KResult<Solid> { self.hand.smooth(cx, b, e) }
-    fn swell(&self, cx: &Ctx, b: &Solid, e: &[usize], r: [f64; 2]) -> KResult<Solid> { self.hand.swell(cx, b, e, r) }
+    fn swell(&self, cx: &Ctx, b: &Solid, e: &[usize], l: &Law) -> KResult<Solid> { self.hand.swell(cx, b, e, l) }
     fn chamfer(&self, cx: &Ctx, b: &Solid, e: &[(usize, Chamfer)]) -> KResult<Solid> { self.hand.chamfer(cx, b, e) }
     fn shell(&self, cx: &Ctx, b: &Solid, open: &[usize], t: f64) -> KResult<Solid> { self.hand.shell(cx, b, open, t) }
     fn offset(&self, cx: &Ctx, b: &Solid, d: f64) -> KResult<Solid> { self.hand.offset(cx, b, d) }
+    fn split(&self, cx: &Ctx, b: &Solid, by: &By<'_, Solid>) -> KResult<[Vec<Solid>; 2]> { self.hand.split(cx, b, by) }
+    fn extend(&self, cx: &Ctx, b: &Solid, e: &[usize], d: f64) -> KResult<Solid> { self.hand.extend(cx, b, e, d) }
+    fn patch(&self, cx: &Ctx, e: &[(&Solid, &[usize])], l: &[Path], smooth: bool, full: f64) -> KResult<Vec<Solid>> { self.hand.patch(cx, e, l, smooth, full) }
+    fn ruled(&self, cx: &Ctx, b: &Solid, e: &[usize], along: Option<Vec3>, d: f64, angle: f64, other: bool) -> KResult<Vec<Solid>> { self.hand.ruled(cx, b, e, along, d, angle, other) }
+    fn remove(&self, cx: &Ctx, b: &Solid, f: &[usize]) -> KResult<Vec<Solid>> { self.hand.remove(cx, b, f) }
+    fn replace(&self, cx: &Ctx, b: &Solid, f: &[usize], by: &By<'_, Solid>) -> KResult<Vec<Solid>> { self.hand.replace(cx, b, f, by) }
+    fn pull(&self, cx: &Ctx, l: &Path, d: Vec3) -> KResult<Solid> { self.hand.pull(cx, l, d) }
+    fn spin(&self, cx: &Ctx, l: &Path, o: Point3, axis: Vec3, angle: f64) -> KResult<Solid> { self.hand.spin(cx, l, o, axis, angle) }
+    fn carry(&self, cx: &Ctx, l: &Path, way: &Path) -> KResult<Solid> { self.hand.carry(cx, l, way) }
+    fn stretch(&self, cx: &Ctx, l: &[Path], ruled: bool) -> KResult<Solid> { self.hand.stretch(cx, l, ruled) }
+    fn flat(&self, cx: &Ctx, p: &Profile) -> KResult<Solid> { self.hand.flat(cx, p) }
+    fn take(&self, cx: &Ctx, b: &Solid, f: &[usize]) -> KResult<Vec<Solid>> { self.hand.take(cx, b, f) }
+    fn thicken(&self, cx: &Ctx, b: &Solid, front: f64, back: f64) -> KResult<Solid> { self.hand.thicken(cx, b, front, back) }
+    fn sew(&self, cx: &Ctx, b: &[&Solid], gap: f64) -> KResult<Vec<Solid>> { self.hand.sew(cx, b, gap) }
     fn draft(&self, cx: &Ctx, b: &Solid, f: &[usize], n: &Frame, angle: f64) -> KResult<Solid> { self.hand.draft(cx, b, f, n, angle) }
     fn transform(&self, cx: &Ctx, b: &Solid, t: &Transform, l: &[(u32, u32)]) -> KResult<Solid> { self.hand.transform(cx, b, t, l) }
     fn faces(&self, b: &Solid) -> KResult<Vec<FaceInfo>> { self.hand.faces(b) }

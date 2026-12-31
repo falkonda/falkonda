@@ -30,14 +30,17 @@ pub fn right(v: &mut V<'_>, w: &Work, s: &Session) -> El {
     let shapes = !s.know.regions.list.is_empty();
     let done = |main: bool| btn(t, None, "Done", if main { Look::Main } else { Look::Plain }, act(|a| a.leave_sketch(true))).id("sk done").tip("Done", "Enter", "Back to the part");
     // what is solid already needs no second pull, unless another shape of it is picked
-    let new = w.part.users(s.step).is_empty() || s.sel.iter().any(|q| q.shape().is_some());
+    let new = w.part.users(s.step).is_empty() || s.sel.iter().any(|q| q.solid());
     let both = || {
         if !new { return row().kid(done(true).grow(1.0)); }
         let pull = btn(t, Some("extrude"), "Extrude", if shapes { Look::Main } else { Look::Plain }, act(|a| a.pull_up())).id("sk extrude").tip("Extrude", "E", if shapes { "Pulls the shape up into a solid, or cuts with it" } else { "Needs a closed shape" });
-        if shapes { row().kid(pull.grow(1.0)).kid(done(false)) } else { row().kid(off(pull, true)).kid(done(!s.empty()).grow(1.0)) }
+        if shapes { row().kid(pull.grow(1.0)).kid(done(false)) } else if s.lines() {
+            // lines alone can still carry a wall
+            row().kid(done(true).grow(1.0)).kid(btn(t, None, "Make a wall", Look::Plain, act(|a| a.wall_up())).id("sk wall").tip("Make a wall", "", "Gives the lines a thickness and pulls them up"))
+        } else { row().kid(off(pull, true)).kid(done(!s.empty()).grow(1.0)) }
     };
-    let (id, mut list, foot) = if s.tool.is_some() { ("sk tool", tool_card(v, s), row().kid(done(false))) }
-        else if !s.sel.is_empty() { ("sk picked", picked(v, s), both()) }
+    let (id, mut list, foot) = if s.tool.is_some() { ("sk tool", tool_card(v, s), super::bring::foot(t, s).or_else(|| super::moving::foot(t, s)).or_else(|| super::many::foot(t, s)).unwrap_or_else(|| row().kid(done(false)))) }
+        else if !s.sel.is_empty() { ("sk picked", picked(v, w, s), both()) }
         else if s.empty() { ("sk empty", empty(v, w, s), row().kid(done(false))) }
         else { ("sk whole", whole(v, w, s), both()) };
     // the sketch itself has lost what it stands on, or a size that comes from outside does not work
@@ -49,7 +52,7 @@ pub fn right(v: &mut V<'_>, w: &Work, s: &Session) -> El {
 }
 
 fn says(t: T, s: impl Into<String>) -> Option<El> { Some(para(s, body(), t.ink2)) }
-fn small_para(t: T, s: impl Into<String>) -> El { para(s, small(), t.ink3) }
+pub fn small_para(t: T, s: impl Into<String>) -> El { para(s, small(), t.ink3) }
 fn list(t: T) -> El { col().pads(6.0, 7.0, 10.0, 7.0).line_top(t.line2) }
 fn free_words(n: usize) -> String { if n == 1 { "One thing can still move".into() } else { format!("{n} things can still move") } }
 /// A line that reaches a little over both edges, so that its words stay in line with the rest.
@@ -66,7 +69,7 @@ fn empty(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
             .kid(icon(q.icon, 29.0)).kid(col().grow(1.0).kid(line(q.name, bold(), t.ink)).kid(line(say, small(), t.ink3))).kid(keys(t, &q.key()))
     };
     vec![title(t, None, &w.part.step(s.step).map_or(String::new(), |s| s.name.clone()), says(t, format!("{}. Draw a closed shape, then pull it up.", v.a.sketch_host()))),
-        col().pads(4.0, 8.0, 12.0, 8.0).kid(start("line", "Point by point, with arcs")).kid(start("circle", "Centre and size")).kid(start("rect", "Corner to corner")),
+        col().pads(4.0, 8.0, 12.0, 8.0).kid(start("line", "Point by point, with arcs")).kid(start("circle", "Centre and size")).kid(start("rect", "Corner to corner")).kid(start("bring", "A DXF or SVG file")),
         section(t, false).kid(head(t, "Good to know")).kid(small_para(t, "Numbers can be typed at any time while you draw. What you type stays as a size."))]
 }
 
@@ -77,6 +80,7 @@ fn tool_card(v: &mut V<'_>, s: &Session) -> Vec<El> {
         Tool::Draw(d) => (pencil(d.id()).name, "", d.hints()),
         Tool::Alter(c) => (c.rule().map_or_else(|| pencil(c.id()).name, Rule::name), c.about(), c.hints()),
     };
+    if let Some(b) = s.bring() { return super::bring::card(v, b); }
     let mut out = vec![row().min_h(44.0).pads(6.0, 10.0, 4.0, 16.0).kid(line(name, size(20.0).weight(600), t.ink).grow(1.0)).kid(ib(t, "close", false, act(|a| a.pencil(None))).id("sk close").tip("Put it down", "Esc", ""))];
     let mut e: Vec<El> = vec![];
     if !about.is_empty() { e.push(para(about, body(), t.ink2)); }
@@ -92,8 +96,13 @@ fn tool_card(v: &mut V<'_>, s: &Session) -> Vec<El> {
         "spline" => { e.push(label(t, "The curve")); e.push(pick("pulled", [("Runs through", !a.habits.pulled, |a| { a.habits.pulled = false; a.tool_renew(); }), ("Is pulled", a.habits.pulled, |a| { a.habits.pulled = true; a.tool_renew(); })])); e.push(small_para(t, if a.habits.pulled { "The points pull the curve towards them. Only its ends lie on it." } else { "The curve runs smoothly through every point you click." })); }
         "edges" => {
             let none = matches!(tool, Tool::Alter(c) if matches!(&c.job, super::alter::Job::Edges(q) if q.all.is_empty()));
-            if none { e.push(small_para(t, "There is nothing solid and no other sketch before this one yet.")); } else { e.push(label(t, "One click takes")); e.push(pick("takes", [("The whole outline", a.habits.whole, |a| a.habits.whole = true), ("One line", !a.habits.whole, |a| a.habits.whole = false)])); }
+            e.push(label(t, "Lines of the part"));
+            e.push(pick("cut", [("Seen from above", !a.habits.cut, |a| { a.habits.cut = false; a.pencil(Some("edges")); }), ("Cut through", a.habits.cut, |a| { a.habits.cut = true; a.pencil(Some("edges")); })]));
+            if none { e.push(small_para(t, if a.habits.cut { "This sketch does not cut through anything solid." } else { "There is nothing solid, no curve and no other sketch before this one yet." })); } else { e.push(label(t, "One click takes")); e.push(pick("takes", [("The whole outline", a.habits.whole, |a| a.habits.whole = true), ("One line", !a.habits.whole, |a| a.habits.whole = false)])); }
         }
+        "move" => if let Some(m) = s.moving() { e.extend(super::moving::card(v, s, m)); },
+        "repeat" => if let Tool::Alter(super::alter::Changer { job: super::alter::Job::Repeat(_), .. }) = tool { e.extend(super::many::choose_card(a, t, s)); },
+        "chamfer" => e.extend(super::reach::slant_card(a, t)),
         _ => {}
     }
     let draws = matches!(tool, Tool::Draw(_)) || tool.id() == "edges";
@@ -140,11 +149,13 @@ fn whole(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
             out.push(row().pads(4.0, 16.0, 14.0, 55.0).kid(e));
         }
     }
-    let l = &s.know.regions.list;
+    out.extend(super::text::list(v, s));
+    out.extend(super::many::list(v, s));
+    let l: Vec<(usize, &Region)> = s.know.regions.list.iter().enumerate().filter(|q| !super::text::of_letters(q.1) && !super::many::of_copies(q.1)).collect();
     if !l.is_empty() {
         let n = l.len();
         let mut e = section(t, false).kid(head(t, &if n > 1 { format!("{n} closed shapes") } else { "Closed shape".into() }));
-        for (i, r) in l.iter().enumerate().take(7) {
+        for (i, r) in l.iter().copied().take(7) {
             let Some(m) = s.know.keys.get(i).cloned() else { continue };
             let q = Thing::Shape(m);
             let (hot, k) = (s.hot.as_ref() == Some(&q), q.clone());
@@ -153,7 +164,7 @@ fn whole(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
         }
         if n > 7 { e = e.kid(small_para(t, format!("and {} more", n - 7)).margin(4.0, 0.0, 0.0, 42.0)); }
         out.push(e);
-    } else if gaps.is_empty() && s.sk.entities().iter().any(|d| !d.help && !matches!(d.what, Entity::Dot { .. })) {
+    } else if s.know.regions.list.is_empty() && gaps.is_empty() && s.sk.entities().iter().any(|d| !d.help && !matches!(d.what, Entity::Dot { .. })) {
         out.push(section(t, false).pads(12.0, 16.0, 14.0, 16.0).kid(small_para(t, "No closed shape yet. Only closed shapes can become solid.")));
     }
     let used: Vec<String> = w.part.users(s.step).into_iter().filter_map(|id| w.part.step(id)).map(|s| s.name.clone()).collect();
@@ -195,6 +206,11 @@ fn picture(t: T, s: &Session, i: usize, r: &Region) -> El {
     }).size(32.0, 32.0).shrink(0.0)
 }
 
+/// A text by its first words. Red if it does not work.
+pub fn text_row(t: T, s: &Session, q: Thing, sign: &'static str, words: String, bad: bool) -> El {
+    let (hot, sel, k) = (s.hot.as_ref() == Some(&q), s.is_picked(&q), q.clone());
+    points_at(lit(wide_row(36.0).id((sign, q.text().or(if let Thing::Repeat(id) = &q { Some(*id) } else { None }))).click(act(move |a| { let add = a.mods.shift; a.pick_thing(Some(k.clone()), add, None); })).kid(icon(sign, 18.0).ink(if bad { t.red } else { t.ink2 })).kid(line(words, body(), if bad { t.red } else { t.ink }).grow(1.0)), t, hot, sel), q)
+}
 fn rule_row(v: &V<'_>, s: &Session, c: &Constraint, with: Option<&Thing>) -> El {
     let t = v.t;
     let id = c.id;
@@ -223,7 +239,7 @@ fn size_row(v: &V<'_>, s: &Session, c: &Constraint, name: String, at: &'static s
     points_at(lit(e, t, me || near, sel), q)
 }
 
-fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
+fn picked(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
     let (a, t) = (v.a, v.t);
     let n = &s.know.names;
     let st = &s.know.state;
@@ -254,7 +270,7 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
                 out.extend(parts(v, q, None, "Sizes"));
             } else if let Some(d) = s.sk.drawn(*e) {
                 let round = d.what.is_round();
-                let ic = if d.help { "helper" } else { match d.what { Entity::Dot { .. } => "fix", Entity::Circle { .. } => "circle", Entity::Arc { .. } => "arc", Entity::Ellipse { .. } => "ellipse", Entity::Spline(_) => if s.sk.rho(*e).is_some() { "conic" } else { "spline" }, _ => "line" } };
+                let ic = if d.help { "helper" } else { match d.what { Entity::Dot { .. } => "fix", Entity::Circle { .. } => "circle", Entity::Arc { .. } => "arc", Entity::Ellipse { .. } => "ellipse", Entity::Beside(_) => "offset", Entity::Spline(_) => if s.sk.rho(*e).is_some() { "conic" } else { "spline" }, _ => "line" } };
                 let tied = s.is_tied(*e);
                 out.push(title(t, Some(ic), &thing(n, *e), says(t, format!("{}{}{}", if d.help { "Helper line. " } else { "" }, curves::sort(&s.sk, *e), if tied { "Projected. It goes where the original goes." } else { state(st.loose.contains(e)) }))));
                 let mut l: Vec<El> = vec![];
@@ -264,14 +280,15 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
                 if s.sk.rho(*e).is_some() { l.push(kv(t, "Fullness", soft_num(a, N::Own(curves::FULLNESS), "right"))); }
                 let free = curves::spline(&s.sk, *e);
                 if let Some(q) = free.as_ref().filter(|_| s.sk.rho(*e).is_none()) { l.push(kv(t, "Points", value(t, q.count().to_string()))); }
+                if s.comb && d.what.is_curve() && let Some(r) = s.sk.piece(*e).and_then(|g| super::comb::tightest(&g)) { l.push(kv(t, "Tightest radius", value(t, crate::trial::mm(r)))); }
                 let straight = s.sk.constraints().iter().any(|c| matches!(c.kind, ConKind::Level(_) | ConKind::Upright(_)) && touches(&s.sk, c, q));
                 if matches!(d.what, Entity::Line { .. }) && !straight { l.push(kv(t, "Angle to level", sized(ConKind::Angle(EntityId::X, *e), "sk level"))); }
                 if (round || d.what.is_curve()) && let Some(c) = d.what.centre() { l.extend(from_zero(c, ["Centre, sideways", "Centre, up"])); }
                 if let Entity::Dot { p } = d.what { l.extend(from_zero(p, ["From zero, sideways", "From zero, up"])); }
                 if !l.is_empty() { out.push(section(t, true).kids(l)); }
                 out.extend(parts(v, q, own, "Other sizes"));
-                acts = vec![action(t, "helper", if d.help { "Make it a real line" } else { "Make it a helper line" }, "X", act(|a| a.flip_helper())), tool("Copy at a distance", "offset"), tool("Mirror", "mirror"), bin("Delete")];
-                if d.what.is_curve() { acts.remove(1); }
+                acts = vec![action(t, "helper", if d.help { "Make it a real line" } else { "Make it a helper line" }, "X", act(|a| a.flip_helper())), tool("Copy at a distance", "offset"), tool("Move or copy", "move"), tool("Repeat it", "repeat"), tool("Mirror", "mirror"), bin("Delete")];
+                if d.what.is_curve() { acts.insert(0, action(t, "curvature", if s.comb { "Hide the curvature comb" } else { "Show the curvature comb" }, "", act(|a| { if let Some(s) = a.session_mut() { s.comb = !s.comb; } }))); }
                 if free.is_some_and(|q| q.is_through()) && !tied { acts.insert(0, action(t, "plus", "Add a point here", "", act(|a| a.add_curve_point()))); }
                 if matches!(d.what, Entity::Dot { .. }) { acts.drain(0..2); }
                 if tied { acts.insert(0, action(t, "takeover", "Let go of the original", "", act(|a| a.untie()))); }
@@ -285,10 +302,13 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
             if let Some((c, through)) = curves::curve_of(&s.sk, *p) {
                 let has = curves::spline(&s.sk, c).is_some_and(|q| q.handle(*p).is_some());
                 if through { acts.push(action(t, "tangent", if has { "Let the direction go" } else { "Set the direction here" }, "", act(|a| a.flip_direction()))); }
+                if let Some(q) = curves::spline(&s.sk, c).filter(|q| through && !q.is_closed() && [0, q.count() - 1].iter().any(|&i| q.pts[i] == *p)) {
+                    acts.push(action(t, "curvature", if q.bend(*p).is_some() { "Let the bend go" } else { "Set the bend here" }, "", act(|a| a.flip_bend())));
+                }
                 if s.sk.rho(c).is_none() { acts.push(bin("Take it off the curve")); }
-            } else if curves::handle_of(&s.sk, *p).is_some() { acts.push(bin("Let the direction go")); }
+            } else if curves::handle_of(&s.sk, *p).is_some() { acts.push(bin(if curves::bend_of(&s.sk, *p).is_some() { "Let the bend go" } else { "Let the direction go" })); }
             let at = s.sk.point(*p);
-            if corners(&s.sk).iter().any(|c| c.p == *p || s.sk.point(c.p).zip(at).is_some_and(|(a, b)| a.dist(b) < 1e-4)) { acts.push(tool("Round this corner", "round")); }
+            if corners(&s.sk).iter().any(|c| c.p == *p || s.sk.point(c.p).zip(at).is_some_and(|(a, b)| a.dist(b) < 1e-4)) { acts.push(tool("Round this corner", "round")); acts.push(tool("Chamfer this corner", "chamfer")); }
         }
         [Thing::Con(id)] => if let Some(c) = s.con(*id) {
             let id = *id;
@@ -305,6 +325,11 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
                 acts.push(bin("Take it out"));
             }
         },
+        [Thing::Text(id)] => out.extend(super::text::card(v, w, s, *id)),
+        [Thing::Repeat(id)] => out.extend(super::many::card(v, s, *id)),
+        l if l.iter().all(Thing::solid) && l.iter().any(|q| q.text().is_some()) => {
+            out.push(title(t, None, &format!("{} shapes and texts", l.len()), says(t, "Pull them up, or cut with them.")));
+        }
         l if l.iter().all(|q| q.shape().is_some()) => {
             let l: Vec<(usize, &Region)> = l.iter().filter_map(|q| { let i = s.know.shape(q.shape()?)?; Some((i, s.know.regions.list.get(i)?)) }).collect();
             let many = l.len() > 1;
@@ -314,7 +339,7 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
             out.push(e);
         }
         l => {
-            let kind = |q: &Thing| match q { Thing::Point(_) => "points", Thing::Ent(e) => match s.sk.entity(*e) { Some(Entity::Circle { .. }) => "circles", Some(Entity::Arc { .. }) => "arcs", Some(Entity::Ellipse { .. } | Entity::Spline(_)) => "curves", Some(Entity::Dot { .. }) => "points", _ => "lines" }, _ => "things" };
+            let kind = |q: &Thing| match q { Thing::Point(_) => "points", Thing::Ent(e) => match s.sk.entity(*e) { Some(Entity::Circle { .. }) => "circles", Some(Entity::Arc { .. }) => "arcs", Some(Entity::Ellipse { .. } | Entity::Spline(_) | Entity::Beside(_)) => "curves", Some(Entity::Dot { .. }) => "points", _ => "lines" }, _ => "things" };
             let first = kind(&l[0]);
             out.push(title(t, None, &format!("{} {}", l.len(), if l.iter().all(|q| kind(q) == first) { first } else { "things" }), says(t, "What should be true for them?")));
             let mut e = section(t, true);
@@ -326,7 +351,7 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
                 e = e.kid(g);
             }
             out.push(e);
-            if l.iter().any(|q| q.ent().is_some_and(|e| s.sk.drawn(e).is_some())) { acts = vec![action(t, "helper", "Helper lines", "X", act(|a| a.flip_helper())), tool("Mirror", "mirror"), bin("Delete")]; }
+            if l.iter().any(|q| q.ent().is_some_and(|e| s.sk.drawn(e).is_some())) { acts = vec![action(t, "helper", "Helper lines", "X", act(|a| a.flip_helper())), tool("Move or copy", "move"), tool("Repeat it", "repeat"), tool("Mirror", "mirror"), bin("Delete")]; }
             else if l.iter().all(|q| q.con().is_some()) { acts = vec![bin("Delete")]; }
         }
     }
@@ -385,7 +410,7 @@ impl App {
         let one = |r: Rule| entry(Some(r.icon()), match r { Rule::Together => "Join two points", Rule::On => "Point on a line or circle", Rule::Middle => "Point in the middle", r => r.name() }, act(move |a| a.rule_tool(r)));
         let mut l: Vec<Entry> = [Rule::Level, Rule::Upright, Rule::Parallel, Rule::Square, Rule::Inline].map(one).into();
         l.push(divider());
-        l.extend([Rule::Equal, Rule::Tangent, Rule::Same, Rule::Alike].map(one));
+        l.extend([Rule::Equal, Rule::Tangent, Rule::Bend, Rule::Same, Rule::Alike].map(one));
         l.push(divider());
         l.extend([Rule::Together, Rule::On, Rule::Middle, Rule::Fix].map(one));
         self.open_menu(To::Key(key("add rule")), Side::BelowEnd, l);

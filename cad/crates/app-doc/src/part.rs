@@ -2,6 +2,7 @@
 use crate::braces;
 use crate::names::{Body, Edge, Face, Side};
 use crate::pic::{Coat, Pic, Wear};
+use crate::print::Print;
 use crate::trial::Trial;
 use crate::record;
 use crate::steps::*;
@@ -45,9 +46,11 @@ pub struct Part {
     pub sheets: Vec<Arc<app_paper::Sheet>>,
     /// What it has to stand.
     pub trial: Trial,
+    /// How it is printed.
+    pub print: Print,
 }
 impl Default for Part {
-    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), faces: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), sheets: vec![] } }
+    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), faces: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), print: Print::default(), sheets: vec![] } }
 }
 
 /// A number in a part.
@@ -141,7 +144,7 @@ impl Part {
         let typed = self.typed();
         while let Some((n, _)) = typed.iter().find(|(n, t)| !all.contains(*n) && names_in(t).iter().any(|n| all.contains(n))) { all.insert(n.clone()); }
         let hit = |t: &str| names_in(t).iter().any(|n| all.contains(n));
-        self.steps.iter().filter(|s| s.numbers().iter().any(|n| hit(&n.1.0)) || s.words().is_some_and(|t| braces::names(t).iter().any(|n| all.contains(n))) || s.sketch().is_some_and(|k| k.constraints().iter().any(|c| c.text.as_deref().is_some_and(hit)))).map(|s| s.id).collect()
+        self.steps.iter().filter(|s| s.sum_names().iter().any(|n| all.contains(n)) || s.texts().any(|t| braces::names(t).iter().any(|n| all.contains(n))) || s.sketch().is_some_and(|k| k.constraints().iter().any(|c| c.text.as_deref().is_some_and(hit)))).map(|s| s.id).collect()
     }
 
     /// Between which places in the list a step can stand, and what is in the way on both sides.
@@ -191,10 +194,18 @@ impl Part {
                 Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => { at.retain(|p| match p { Pick::Edge(e) => left(e), Pick::Face(f) => !gone.contains(&f.step) }); !at.is_empty() }
                 Does::Sketch(q) => { q.ties.retain(|t| t.1.without(&gone)); true }
                 Does::Shell(q) => { q.open.retain(|f| !gone.contains(&f.step)); true }
+                Does::Flange(q) => { q.edges.retain(left); !q.edges.is_empty() }
+                Does::Hem(q) => { q.edges.retain(left); !q.edges.is_empty() }
+                Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) => { faces.retain(|f| !gone.contains(&f.step)); !faces.is_empty() }
                 Does::Draft(q) => { q.faces.retain(|f| !gone.contains(&f.step)); !q.faces.is_empty() }
                 Does::Project(q) => { q.onto.retain(|f| !gone.contains(&f.step)); true }
                 Does::Thread(q) => { q.on.retain(|f| !gone.contains(&f.step)); !q.on.is_empty() }
                 Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. }) => { what.retain(|w| !gone.contains(w)); bodies.retain(|b| !gone.contains(&b.step)); !what.is_empty() || !bodies.is_empty() }
+                Does::Sheet(q) => { q.faces.retain(|f| !gone.contains(&f.step)); if gone.contains(&q.of) { q.of = 0; } q.of != 0 || !q.faces.is_empty() }
+                Does::Thicken(Thicken { bodies, .. }) | Does::Sew(Sew { bodies, .. }) => { bodies.retain(|b| !gone.contains(&b.step)); !bodies.is_empty() }
+                Does::Ruled(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
+                Does::Patch(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
+                Does::Extend(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
                 Does::Loft(q) => { q.through.retain(|w| !gone.contains(w)); q.through.len() > 1 }
                 _ => false,
             } && s.uses().is_disjoint(&gone);
@@ -272,12 +283,14 @@ impl Part {
         if from == to { return Ok(()); }
         good_name(to)?;
         if let Some(a) = self.named(to) { return Err(if matches!(a, At::Param(_)) { format!("There is a parameter called {to} already") } else { format!("A size in a sketch is called {to} already") }); }
+        if to == RUNS && let Some(s) = self.steps.iter().find(|s| s.laws().iter().any(|l| names_in(&l.1.0).contains(from))) { return Err(format!("{} uses {from}, and {RUNS} is what runs along it", s.name)); }
         for p in &mut self.params { if p.id == from { p.id = to.into(); } p.v.0 = rename(&p.v.0, from, to); }
         for s in &mut self.steps {
-            if !s.numbers().iter().any(|n| names_in(&n.1.0).contains(from)) && !s.words().is_some_and(|t| braces::names(t).contains(from)) && !s.sketch().is_some_and(|k| k.constraints().iter().any(|c| c.name.as_deref() == Some(from) || c.text.as_deref().is_some_and(|t| names_in(t).contains(from)))) { continue; }
+            if !s.sum_names().contains(from) && !s.texts().any(|t| braces::names(t).contains(from)) && !s.sketch().is_some_and(|k| k.constraints().iter().any(|c| c.name.as_deref() == Some(from) || c.text.as_deref().is_some_and(|t| names_in(t).contains(from)))) { continue; }
             let s = Arc::make_mut(s);
             for (_, n) in s.numbers_mut() { n.0 = rename(&n.0, from, to); }
-            if let Some(t) = s.words_mut() { *t = braces::renamed(t, from, to); }
+            if from != RUNS { for n in s.laws_mut() { n.0 = rename(&n.0, from, to); } }
+            for t in s.texts_mut() { *t = braces::renamed(t, from, to); }
             if let Some(k) = s.sketch_mut() { for (id, t) in k.constraints().iter().filter_map(|c| Some((c.id, rename(c.text.as_deref()?, from, to)))).collect::<Vec<_>>() { k.set_text(id, Some(t)); } for id in k.constraints().iter().filter(|c| c.name.as_deref() == Some(from)).map(|c| c.id).collect::<Vec<_>>() { k.set_name(id, Some(to.into())); } }
         }
         for q in &mut self.variants { if let Some(x) = q.v.remove(from) { q.v.insert(to.into(), x); } for n in q.v.values_mut() { n.0 = rename(&n.0, from, to); } }

@@ -245,3 +245,27 @@ fn more_than_there_is_can_be_asked_for() {
     let _ = d.gpu.device.create_buffer(&much);
     assert!(d.gpu.was_full() && !d.gpu.was_full() && !d.gpu.lost());
 }
+
+/// Of a long list of triangles only some stretches are drawn, as for a print that is not finished.
+#[test]
+fn a_thing_can_be_drawn_in_part() {
+    let Some(mut d) = card() else { return };
+    let (s, mut st) = (Size { w: 320, h: 240 }, studio());
+    let whole = Arc::new(washer(20.0, 8.0, 10.0, 48));
+    let n = whole.tri.len() as u32 * 3;
+    let mut shot = |parts: Option<Vec<std::ops::Range<u32>>>| {
+        let mut sc = Scene { floor: false, ..Scene::default() };
+        sc.items.push(Item { parts, show_edges: false, shadow: false, ..Item::new(whole.clone()) });
+        sc.cam = sc.cam.fit(sc.bounds(), 320.0, 240.0, [0.0; 4], 1.2);
+        let mut q = vec![];
+        Brush::new(&mut q, &mut st, 1.0).stage(rect(0.0, 0.0, 320.0, 240.0), 0.0);
+        d.picture(s, &q, &mut st.atlas, Behind::Scene(&sc, s, true)).unwrap()
+    };
+    let (all, none) = (shot(None), shot(Some(vec![])));
+    let off = |a: &[u8], b: &[u8]| a.chunks(4).zip(b.chunks(4)).filter(|(a, b)| (0..3).any(|k| a[k].abs_diff(b[k]) > 6)).count();
+    assert!(off(&all, &none) > 5000);
+    // the upper face is the first eighth of the list, and both halves together are the whole again
+    let top = off(&shot(Some(vec![0..n / 4])), &none);
+    assert!(top > 1000 && top < off(&all, &none));
+    assert_eq!(off(&shot(Some(vec![0..n / 2, n / 2..n])), &all), 0);
+}

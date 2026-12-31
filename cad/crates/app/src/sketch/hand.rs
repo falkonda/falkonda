@@ -3,6 +3,8 @@
 use super::flat::{Flat, ahead, curve, is_dot};
 use super::rules::{self, Fight, Rule, Tried};
 use super::sizes::{self, is_angle, is_size, words};
+use super::many::Spread;
+use super::text::Slide;
 use super::{Session, Slip, Thing, Tone};
 use crate::app::App;
 use crate::kit::{act, entry};
@@ -30,6 +32,10 @@ pub enum Hand {
     SizeLine(ConId),
     Carry(Box<Carry>),
     Lever(Box<Lever>),
+    /// A text that is pulled along its line.
+    Slide(Box<Slide>),
+    /// A copy that is pulled along its row.
+    Spread(Box<Spread>),
     /// Nothing comes of this one.
     Idle,
 }
@@ -54,8 +60,10 @@ pub fn hit(s: &Session, f: &Flat, p: Pt, o: Look4) -> Option<Thing> {
             let meant = s.hot == Some(Thing::Ent(e.id)) || s.is_picked(&Thing::Ent(e.id)) || s.know.state.loose.contains(&e.id);
             match &e.what {
                 Entity::Arc { a, b, .. } if !meant => shown.extend([*a, *b]),
-                // points that only pull a curve are not on it
-                Entity::Spline(q) if !meant && !q.is_through() => shown.extend(e.what.ends().into_iter().flatten()),
+                // points that only pull a curve are not on it, and those of one that follows something are nobody's to move
+                Entity::Spline(q) if (!meant || s.ties.iter().any(|t| t.0 == e.id.number())) && !q.is_through() => shown.extend(e.what.ends().into_iter().flatten()),
+                // a copy shows its ends, and what pulls it only if its original is gone
+                Entity::Beside(q) if !meant || q.of.is_some() => shown.extend(e.what.ends().into_iter().flatten()),
                 w => shown.extend(w.points()),
             }
         }
@@ -66,7 +74,9 @@ pub fn hit(s: &Session, f: &Flat, p: Pt, o: Look4) -> Option<Thing> {
     let line = sk.entities().iter().filter_map(|e| { let g = sk.piece(e.id)?; Some((e.id, g.distance(at) / f.u + if e.help { 0.6 } else { 0.0 })) }).filter(|q| q.1 < TOL as f64 - 1.0).min_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((id, _)) = line { return Some(Thing::Ent(id)); }
     if !o.lines && let Some(i) = s.items.iter().filter(|i| i.id.is_some() && i.gap(p) < 5.0).min_by(|a, b| a.gap(p).total_cmp(&b.gap(p))) { return i.id.map(Thing::Con); }
-    if o.axes.unwrap_or_else(|| s.sel.iter().any(|q| q.shape().is_none())) {
+    if !o.lines && let Some(id) = s.text_at(at, 3.0 * f.u) { return Some(Thing::Text(id)); }
+    if !o.lines && let Some((id, _)) = s.copy_at(f, p) { return Some(Thing::Repeat(id)); }
+    if o.axes.unwrap_or_else(|| s.sel.iter().any(|q| !q.solid())) {
         if at.y.abs() / f.u < 6.0 { return Some(Thing::Ent(EntityId::X)); }
         if at.x.abs() / f.u < 6.0 { return Some(Thing::Ent(EntityId::Y)); }
     }
@@ -92,6 +102,8 @@ pub fn centre(s: &Session, q: &Thing) -> Option<Point2> {
             c.kind.entities().next().and_then(|e| centre(s, &Thing::Ent(e))).or_else(|| c.kind.points().next().and_then(|p| sk.point(p)))
         }
         Thing::Cons(_) => None,
+        Thing::Text(id) => { let l = s.letters(*id)?; let n = l.len(); l.get(n / 2).map(|l| l.mid) }
+        Thing::Repeat(id) => { let r = s.repeat(*id)?; r.of.iter().rev().find_map(|n| centre(s, &Thing::Ent(EntityId::new(*n)))) }
         Thing::Shape(m) => Some(s.know.regions.list.get(s.know.shape(m)?)?.point_inside()),
     }
 }
@@ -126,7 +138,7 @@ impl Session {
     pub fn reach(&self, l: &[Thing]) -> Reach {
         let mut r = Reach::default();
         let con = |r: &mut Reach, id: &ConId| if let Some(c) = self.con(*id) { r.ents.extend(c.kind.entities()); r.points.extend(c.kind.points()); };
-        for q in l { match q { Thing::Ent(e) => r.ents.push(*e), Thing::Point(p) => r.points.push(*p), Thing::Con(c) => con(&mut r, c), Thing::Cons(l) => l.iter().for_each(|c| con(&mut r, c)), Thing::Shape(m) => r.shapes.extend(self.know.shape(m)) } }
+        for q in l { match q { Thing::Ent(e) => r.ents.push(*e), Thing::Point(p) => r.points.push(*p), Thing::Con(c) => con(&mut r, c), Thing::Cons(l) => l.iter().for_each(|c| con(&mut r, c)), Thing::Shape(m) => r.shapes.extend(self.know.shape(m)), Thing::Text(id) => r.shapes.extend(self.ink(*id)), Thing::Repeat(id) => { r.shapes.extend(self.repeated(*id)); if let Some(q) = self.repeat(*id) { r.ents.extend(q.of.iter().map(|n| EntityId::new(*n))); } } } }
         r
     }
 }
@@ -147,9 +159,9 @@ impl App {
         (s.fight, s.slip, s.ghost, s.at) = (None, None, None, at);
         let Some(q) = q else { if !add { s.sel.clear(); } return };
         // shapes are added one after the other without a key held down
-        if add || q.shape().is_some() && !s.sel.is_empty() && s.sel.iter().all(|x| x.shape().is_some()) {
+        if add || q.solid() && s.sel.iter().any(|x| x.shape().is_some()) && s.solids() {
             if let Some(i) = s.sel.iter().position(|x| *x == q) { s.sel.remove(i); }
-            else { let shape = q.shape().is_some(); s.sel.retain(|x| x.shape().is_some() == shape && x.con().is_none()); s.sel.push(q); }
+            else { let shape = q.solid(); s.sel.retain(|x| x.solid() == shape && x.con().is_none()); s.sel.push(q); }
         } else { s.sel = vec![q]; }
     }
 
@@ -216,6 +228,7 @@ impl App {
             Hand::SizeLine(id) => { let put = self.session().map(|s| s.put_of(id)); if let Some(p) = put { self.put_size(p, true); } }
             Hand::Carry(c) => self.let_go(*c),
             Hand::Lever(l) => self.lever_done(*l),
+            Hand::Slide(_) | Hand::Spread(_) => { if let Some(s) = self.session_mut() { s.word = None; } self.settle(); if let Some(s) = self.session_mut() { s.learn(true); } }
         }
     }
     /// The hand is taken away in the middle of it, for example by Escape or because the window lost the pointer.
@@ -224,7 +237,7 @@ impl App {
         match std::mem::take(&mut s.hand) {
             Hand::Window { old, .. } => s.sel = old,
             Hand::Tool => self.tool_stop(),
-            Hand::Carry(_) | Hand::Lever(_) | Hand::SizeLine(_) => { let w = self.work_mut(); if let Some(w) = w && let Some(old) = w.past.cancel() { w.part = old.part; w.changed(); self.ask(false); } if let Some(s) = self.session_mut() { s.word = None; let sk = s.base().clone(); s.show(sk); } }
+            Hand::Carry(_) | Hand::Lever(_) | Hand::SizeLine(_) | Hand::Slide(_) | Hand::Spread(_) => { let w = self.work_mut(); if let Some(w) = w && let Some(old) = w.past.cancel() { w.part = old.part; w.changed(); self.ask(false); } if let Some(s) = self.session_mut() { s.word = None; let sk = s.base().clone(); s.show(sk); } }
             _ => {}
         }
         self.dirty = true;
@@ -250,6 +263,8 @@ impl App {
                 if let Some(id) = own { self.type_size(id, None); } else { self.pick_thing(Some(Thing::Ent(e)), false, None); self.type_own("sk loose", "bar", None); }
                 true
             }
+            Some(Thing::Text(id)) => { self.pick_thing(Some(Thing::Text(*id)), false, Some(at)); self.write_words(); true }
+            Some(Thing::Repeat(id)) => { let id = *id; let c = self.flat().and_then(|f| s.copy_at(&f, f.px(at))); if let Some((i, at)) = c && i == id { self.flip_copy(id, at); } true }
             _ => false,
         }
     }
@@ -257,6 +272,8 @@ impl App {
     // ---- pulling ----
     /// What pulling at a thing does.
     fn grip(&self, q: Thing, from: Point2, to: Point2) -> Hand {
+        if let Thing::Text(id) = q { return match self.grip_text(id, from) { Ok(p) => self.grip(p, from, to), Err(l) => l.map_or(Hand::Idle, |l| Hand::Slide(Box::new(l))) }; }
+        if let Thing::Repeat(id) = q { return self.grip_copy(id, from).map_or(Hand::Idle, |l| Hand::Spread(Box::new(l))); }
         let Some(s) = self.session() else { return Hand::Idle };
         let st = &s.know.state;
         let loose = match &q { Thing::Con(id) => return if s.con(*id).is_some_and(is_size) { Hand::SizeLine(*id) } else { Hand::Idle }, Thing::Point(p) => st.loose_points.contains(p), Thing::Ent(e) => st.loose.contains(e), _ => return Hand::Idle };
@@ -302,6 +319,8 @@ impl App {
                 s.hand = Hand::Carry(c);
                 if live { self.commit(sk, false); } else { s.sk = sk; s.learn(false); }
             }
+            Hand::Slide(l) => { self.slide_text(&l, f, p); if let Some(s) = self.session_mut() { s.hand = Hand::Slide(l); } }
+            Hand::Spread(l) => { self.spread(&l, f, p); if let Some(s) = self.session_mut() { s.hand = Hand::Spread(l); } }
             Hand::Lever(mut l) => {
                 if let Some((id, gain, v0)) = l.by {
                     let goal = v0 + (at - l.from).dot(l.n) / gain;
@@ -547,11 +566,16 @@ impl App {
     /// Takes things out: what is given, or what is picked.
     pub fn wipe(&mut self, what: Option<Vec<ConId>>) {
         let Some(s) = self.session() else { return };
-        let (ents, cons): (Vec<EntityId>, Vec<ConId>) = match what {
+        let all = what.is_none();
+        let (mut ents, cons): (Vec<EntityId>, Vec<ConId>) = match what {
             Some(l) => (vec![], l),
             None => (s.sel.iter().filter_map(Thing::ent).filter(|e| e.axis().is_none()).collect(), s.sel.iter().filter_map(Thing::con).collect()),
         };
-        if ents.is_empty() && cons.is_empty() {
+        // a text goes with the point that was there only for it
+        let texts: Vec<u32> = if all { s.sel.iter().filter_map(Thing::text).collect() } else { vec![] };
+        let many: Vec<u32> = if all { s.sel.iter().filter_map(|q| if let Thing::Repeat(id) = q { Some(*id) } else { None }).collect() } else { vec![] };
+        ents.extend(texts.iter().filter(|id| super::text::lonely(s, **id)).filter_map(|id| Some(EntityId::new(s.text(*id)?.on))));
+        if ents.is_empty() && cons.is_empty() && texts.is_empty() && many.is_empty() {
             if self.drop_curve_points() { return; }
             let Some(s) = self.session() else { return };
             if s.sel.iter().any(|q| q.shape().is_some()) { self.tell("Pick the lines around the shape to delete them", None); } else if !s.sel.is_empty() { self.tell("Points go with their lines", None); }
@@ -560,7 +584,7 @@ impl App {
         let n = ents.len();
         let mut t = s.sk.clone();
         t.remove(&ents, &cons);
-        if let Some(s) = self.session_mut() { s.sel.clear(); s.fight = None; s.hot = None; }
+        if let Some(s) = self.session_mut() { s.sel.clear(); s.fight = None; s.hot = None; s.texts.retain(|t| !texts.contains(&t.id)); s.repeats.retain(|r| !many.contains(&r.id)); }
         self.commit(t, true);
         if n > 3 { self.tell(&format!("{n} things are gone"), Self::undo_act()); }
     }

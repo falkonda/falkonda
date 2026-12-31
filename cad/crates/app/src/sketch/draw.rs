@@ -28,8 +28,8 @@ impl What {
 
 /// What was chosen the last time and is the same again.
 #[derive(Clone, Debug)]
-pub struct Habits { pub middle: bool, pub flats: bool, pub sides: u32, pub radius: f64, pub apart: f64, /** A click on an edge of the part takes the whole outline. */ pub whole: bool, /** Points pull a spline, and it does not run through them. */ pub pulled: bool, /** Only a part of an ellipse. */ pub part: bool }
-impl Default for Habits { fn default() -> Self { Self { middle: false, flats: true, sides: 6, radius: 5.0, apart: 5.0, whole: true, pulled: false, part: false } } }
+pub struct Habits { pub middle: bool, pub flats: bool, pub sides: u32, pub radius: f64, pub apart: f64, /** A click on an edge of the part takes the whole outline. */ pub whole: bool, /** Project takes what the sketch cuts through, not what is seen from above. */ pub cut: bool, /** Points pull a spline, and it does not run through them. */ pub pulled: bool, /** Only a part of an ellipse. */ pub part: bool, pub slant: super::reach::Slant }
+impl Default for Habits { fn default() -> Self { Self { middle: false, flats: true, sides: 6, radius: 5.0, apart: 5.0, whole: true, cut: false, pulled: false, part: false, slant: Default::default() } } }
 
 /// What a tool may look at.
 pub struct Ctx<'a> { pub sk: &'a Sketch, pub names: &'a Names, pub f: &'a Flat, pub h: &'a Habits, /** What is drawn becomes helper lines. */ pub help: bool, /** The number that is being typed. */ pub typing: Option<usize> }
@@ -117,7 +117,7 @@ impl Ctx<'_> {
 fn dir_rule(k: &Hold) -> bool {
     use ConKind as K;
     let new = |e: &Ref<EntityId>| *e == Ref::New;
-    match k { K::Level(Of::Line(e)) | K::Upright(Of::Line(e)) => new(e), K::Parallel(a, b) | K::Square(a, b) | K::Inline(a, b) | K::Tangent(a, b) | K::Equal(a, b) | K::Concentric(a, b) => new(a) || new(b), _ => false }
+    match k { K::Level(Of::Line(e)) | K::Upright(Of::Line(e)) => new(e), K::Parallel(a, b) | K::Square(a, b) | K::Inline(a, b) | K::Tangent(a, b) | K::Curvature(a, b) | K::Equal(a, b) | K::Concentric(a, b) => new(a) || new(b), _ => false }
 }
 fn before_comma(s: &str) -> String { s.split(',').next().unwrap_or("").into() }
 /// The way a line goes on beyond its end at `p`.

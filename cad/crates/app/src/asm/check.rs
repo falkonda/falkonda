@@ -30,6 +30,7 @@ pub struct Checking {
 impl Checking {
     pub fn forget(&mut self) { self.known.clear(); self.hits.clear(); self.gap = None; self.turn += 1; self.want = true; self.done = false; }
     pub fn pieces(&self) -> BTreeSet<usize> { self.hits.iter().flat_map(|h| [h.a, h.b]).collect() }
+    pub fn turn(&self) -> u64 { self.turn }
     pub fn waits(&self) -> bool { self.want || self.busy }
 }
 
@@ -44,6 +45,8 @@ fn boxed(s: &Skin, t: &Transform) -> Aabb3 { if s.mesh.bounds.is_empty() { Aabb3
 fn alike(a: &Transform, b: &Transform) -> bool { [Vec3::ZERO, Vec3::X * 100.0, Vec3::Y * 100.0, Vec3::Z * 100.0].iter().all(|p| a.point(*p).dist(b.point(*p)) < 1e-6) }
 
 impl Asm {
+    /// A surface takes no room, so nothing runs into it.
+    fn flat(&self, i: usize) -> bool { self.pieces[i].is().shown.solid.body.sheet }
     fn world_of(&self, i: usize, m: &joint::Assembly) -> Transform { let p = &self.pieces[i]; p.local.then(&m.world(p.comp).transform()) }
     /// The first pair that runs into each other because something moved since `was`, leaving out those of `before`.
     pub fn runs_into(&self, was: &joint::Assembly, before: &BTreeSet<(usize, usize)>) -> Option<(usize, usize)> {
@@ -51,7 +54,7 @@ impl Asm {
         let moved: BTreeSet<CompId> = mech.components().iter().map(|c| c.id).filter(|c| !alike(&mech.world(*c).transform(), &was.world(*c).transform())).collect();
         if moved.is_empty() { return None; }
         let ok = meant(&self.doc);
-        let all: Vec<(usize, Transform, Aabb3)> = (0..self.pieces.len()).filter(|i| !self.pieces[*i].is().hide && !self.doc.hidden(self.pieces[*i].comp)).map(|i| { let t = self.world_of(i, mech); (i, t, boxed(&self.pieces[i].is().skin, &t)) }).collect();
+        let all: Vec<(usize, Transform, Aabb3)> = (0..self.pieces.len()).filter(|i| !self.flat(*i) && !self.pieces[*i].is().hide && !self.doc.hidden(self.pieces[*i].comp)).map(|i| { let t = self.world_of(i, mech); (i, t, boxed(&self.pieces[i].is().skin, &t)) }).collect();
         for (k, a) in all.iter().enumerate() {
             for b in &all[k + 1..] {
                 let (ca, cb) = (self.pieces[a.0].comp, self.pieces[b.0].comp);
@@ -66,7 +69,7 @@ impl Asm {
 }
 
 /// Everything a look needs, away from the window.
-struct Look { turn: u64, work: u32, pieces: Vec<(usize, CompId, Skin, Transform)>, ok: BTreeSet<(CompId, CompId)>, known: Known, mech: Option<joint::Assembly>, two: Option<(CompId, CompId)> }
+struct Look { turn: u64, work: u32, pieces: Vec<(usize, CompId, Skin, Transform)>, ok: BTreeSet<(CompId, CompId)>, known: Known, mech: Option<joint::Assembly>, flat: BTreeSet<usize>, two: Option<(CompId, CompId)> }
 struct Found { hits: Vec<Hit>, known: Known, state: Option<(State, Vec<Way>)>, gap: Option<Gap> }
 
 fn look(l: Look) -> Found {
@@ -79,7 +82,7 @@ fn look(l: Look) -> Found {
         for &j in order[k + 1..].iter().take_while(|j| boxes[**j].min.x <= boxes[i].max.x) {
             let (a, b) = (i.min(j), i.max(j));
             let (ca, cb) = (l.pieces[a].1, l.pieces[b].1);
-            if ca != cb && boxes[a].intersects(&boxes[b]) && !l.ok.contains(&(ca.min(cb), ca.max(cb))) { pairs.push((a, b)); }
+            if ca != cb && ![a, b].iter().any(|k| l.flat.contains(&l.pieces[*k].0)) && boxes[a].intersects(&boxes[b]) && !l.ok.contains(&(ca.min(cb), ca.max(cb))) { pairs.push((a, b)); }
         }
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -110,7 +113,7 @@ fn look(l: Look) -> Found {
 
 impl App {
     /// Something moved or changed: it is looked at again as soon as nobody else is looking.
-    pub fn check_soon(&mut self) { if let Some(a) = self.asm_mut() { a.check.want = true; a.check.done = false; } }
+    pub fn check_soon(&mut self) { if let Some(a) = self.asm_mut() { a.check.want = true; a.check.done = false; a.fast.again(); } }
     pub fn check_tick(&mut self) {
         let Some(w) = self.work_mut() else { return };
         let (id, moving) = (w.id, w.past.is_open());
@@ -121,7 +124,7 @@ impl App {
         let still = !moving && a.play.is_none() && a.glide.is_none();
         let two = if let [x, y] = a.comps()[..] { Some((x, y)) } else { None };
         let pieces = (0..a.pieces.len()).filter(|i| !a.pieces[*i].is().hide && !a.doc.hidden(a.pieces[*i].comp)).map(|i| (i, a.pieces[i].comp, a.pieces[i].is().skin.clone(), a.world_of(i, &a.doc.mech))).collect();
-        let l = Look { turn: a.check.turn, work: id, pieces, ok: meant(&a.doc), known: std::mem::take(&mut a.check.known), mech: still.then(|| a.doc.mech.clone()), two };
+        let l = Look { turn: a.check.turn, work: id, pieces, ok: meant(&a.doc), known: std::mem::take(&mut a.check.known), mech: still.then(|| a.doc.mech.clone()), flat: (0..a.pieces.len()).filter(|i| a.flat(*i)).collect(), two };
         (a.check.want, a.check.busy) = (!still, true);
         let (turn, work) = (l.turn, l.work);
         self.worker.later(move |_| { let f = look(l); move |a: &mut App| a.checked(turn, work, f, still) });

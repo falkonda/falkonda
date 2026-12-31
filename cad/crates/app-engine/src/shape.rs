@@ -50,6 +50,8 @@ impl Shape {
     /// Stays the same as long as the lines around it do.
     pub fn number(&self) -> u32 { self.outer.iter().map(|p| p.0).min().unwrap_or(0) }
     pub fn profile(&self, frame: Frame) -> Profile { Profile { frame, outer: self.outer.iter().map(|p| seg(&p.1)).collect(), holes: self.holes.iter().map(|h| h.iter().map(|p| seg(&p.1)).collect()).collect() } }
+    /// Its outline as a line in space.
+    pub fn line(&self, frame: &Frame) -> Path { way(frame, &self.outer.iter().map(|p| p.1.clone()).collect::<Vec<_>>()) }
     pub fn mix(&self, m: Mix) -> Mix {
         [&self.outer].into_iter().chain(&self.holes).fold(m, |m, row| row.iter().fold(m.int(row.len() as u32), |m, (n, p)| {
             mix(p, m.int(*n))
@@ -102,21 +104,33 @@ pub fn extent(all: &[Shape]) -> (Point2, Point2) {
 
 /// The shapes a sketch gives when none was picked: what is inside of a shape is a hole in it, what is inside of the
 /// hole is solid again.
-pub fn usual(r: &Regions) -> Vec<Region> {
+pub fn usual(r: &Regions) -> Vec<Region> { r.merge(&even(r)) }
+fn even(r: &Regions) -> Vec<usize> {
     let inside: Vec<Point2> = r.list.iter().map(Region::point_inside).collect();
     let depth = |i: usize| r.list.iter().enumerate().filter(|(j, q)| *j != i && q.outline.area > r.list[i].outline.area && q.outline.contains(inside[i]) && !q.contains(inside[i])).count();
-    r.merge(&(0..r.list.len()).filter(|i| depth(*i) % 2 == 0).collect::<Vec<_>>())
+    (0..r.list.len()).filter(|i| depth(*i) % 2 == 0).collect()
 }
+/// The same, as they are remembered. A text that is solid as a whole is one of them.
+pub fn usual_marks(r: &Regions) -> Vec<Wanted> {
+    let mut all = even(r);
+    let sets: Vec<&(u32, Vec<usize>)> = r.sets.iter().filter(|s| !s.1.is_empty() && s.1.iter().all(|i| all.contains(i))).collect();
+    all.retain(|i| !sets.iter().any(|s| s.1.contains(i)));
+    r.merge(&all).iter().map(remember).chain(sets.into_iter().map(|s| set(s.0))).collect()
+}
+fn set(n: u32) -> Wanted { Wanted { lines: vec![n], at: [0.0; 2] } }
+/// How the area at this place in the list is remembered. A letter stands for its whole text.
+pub fn mark(r: &Regions, i: usize) -> Wanted { r.sets.iter().find(|s| s.1.contains(&i)).map_or_else(|| remember(&r.list[i]), |s| set(s.0)) }
 
 /// Finds the picked shapes again after the sketch has changed: by the lines around them, and by the place where several
 /// have the same lines. `None` when one of them is gone.
 pub fn again(r: &Regions, wanted: &[Wanted]) -> Option<Vec<Region>> {
     let mut hit = vec![];
     for w in wanted {
-        let want: BTreeSet<u32> = w.lines.iter().copied().collect();
+        if let [n] = w.lines[..] && let Some(s) = r.sets.iter().find(|s| s.0 == n) { if s.1.is_empty() { return None; } hit.extend(&s.1); continue; }
+        let want: BTreeSet<u32> = w.lines.iter().map(|n| crate::repeat::kin(*n)).collect();
         let at = Point2::new(w.at[0], w.at[1]);
         let score = |q: &Region| {
-            let has: BTreeSet<u32> = q.ents.iter().map(|e| e.number()).collect();
+            let has: BTreeSet<u32> = q.ents.iter().map(|e| crate::repeat::kin(e.number())).collect();
             let both = want.intersection(&has).count() as f64;
             both / (want.len() as f64 + has.len() as f64 - both).max(1.0) + if q.contains(at) { 0.02 } else { 0.0 }
         };
@@ -129,10 +143,10 @@ pub fn again(r: &Regions, wanted: &[Wanted]) -> Option<Vec<Region>> {
 }
 
 /// The shapes a step works on: those that were picked for it, or the usual ones when none was. If the picked one is gone
-/// and there is just one shape now, nothing else can be meant.
+/// and there is just one shape now, nothing else can be meant, unless it was a text.
 pub fn chosen(r: &Regions, wanted: &[Wanted]) -> Option<Vec<Region>> {
     if wanted.is_empty() { return Some(usual(r)); }
-    again(r, wanted).or_else(|| Some(usual(r)).filter(|u| u.len() == 1 && wanted.len() == 1))
+    again(r, wanted).or_else(|| Some(usual(r)).filter(|u| u.len() == 1 && wanted.len() == 1 && !matches!(wanted[0].lines[..], [n] if crate::lettering::text_of(n).is_some_and(|t| n == crate::lettering::whole(t)))))
 }
 
 /// How a picked shape is remembered.
@@ -156,6 +170,26 @@ pub fn chain(pieces: &[Piece], from: impl Fn(Point2) -> f64) -> Option<Vec<Piece
         row.push(p);
     }
     Some(row)
+}
+
+/// Lines so that each runs on into the next: round a closed row with the inside to the left, along an open one the way its first line was
+/// drawn. `None` where some branch.
+pub fn rows(lines: &[(u32, Piece)]) -> Option<Vec<(u32, Piece)>> {
+    let near = |p: Point2, q: Point2| p.dist(q) < 1e-6;
+    let mut left: Vec<(u32, Piece)> = lines.to_vec();
+    let mut out: Vec<(u32, Piece)> = vec![];
+    while !left.is_empty() {
+        let mut one = vec![left.remove(0)];
+        while let Some(i) = left.iter().position(|l| !l.1.is_full() && one.iter().any(|o| !o.1.is_full() && [o.1.start(), o.1.end()].iter().any(|p| near(*p, l.1.start()) || near(*p, l.1.end())))) { one.push(left.remove(i)); }
+        let pieces: Vec<Piece> = one.iter().map(|l| l.1.clone()).collect();
+        let row = chain(&pieces, |_| 0.0)?;
+        let first = one.iter().min_by_key(|l| l.0)?;
+        let closed = near(row[0].start(), row[row.len() - 1].end());
+        let back = if closed { app_sketch::area(row.iter()) < 0.0 } else { !row.contains(&first.1) };
+        let row: Vec<Piece> = if back { row.iter().rev().map(Piece::flip).collect() } else { row };
+        for p in row { let n = one.iter().find(|l| l.1 == p || l.1.flip() == p)?.0; out.push((n, p)); }
+    }
+    Some(out)
 }
 
 /// Pieces of a drawing as a way in space.

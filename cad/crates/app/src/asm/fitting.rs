@@ -6,13 +6,15 @@ use super::{Asm, Piece};
 use crate::work::Work;
 use app_doc::app_joint::CompId;
 use app_doc::norms::{Family, Long, Make, Norm, family};
-use app_doc::steps::Num;
+use app_doc::steps::{Fit, Num};
 use app_doc::tables::Screw;
 use app_stage::Ray;
 use app_ui::geom::Pt;
-use kern_math::{Transform, Vec3};
+use kern_math::{Aabb3, Transform, Vec3};
 use kern_occt::show::Sits;
 use kern_script::kernel::EdgeKind;
+use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 
 /// Parts that do not quite touch each other still belong together, in mm.
 const TOUCH: f64 = 0.05;
@@ -29,7 +31,7 @@ pub struct End { pub piece: usize, pub face: usize, pub spot: u32 }
 pub struct Item { pub norm: Norm, pub end: End, pub lift: f64 }
 /// What a click would do.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Plan { pub items: Vec<Item>, /** Which items lie in which others, or in which components: a thread in its thread. */ pub meant: Vec<(usize, In)>, pub say: String, /** How far its size is from the hole. */ off: f64 }
+pub struct Plan { /** The family of what was asked for. */ pub of: &'static str, pub items: Vec<Item>, /** Which items lie in which others, or in which components: a thread in its thread. */ pub meant: Vec<(usize, In)>, pub say: String, /** How far its size is from the hole. */ pub(super) off: f64 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum In { Item(usize), Comp(CompId) }
 
@@ -42,31 +44,58 @@ pub struct Aim { pub piece: usize, pub face: usize, pub axis: Axis }
 
 /// A round face on the axis: from where to where, and how wide it is there.
 #[derive(Clone, Copy, Debug)]
-struct Turned { piece: usize, face: usize, comp: CompId, hollow: bool, cone: bool, lo: f64, hi: f64, dlo: f64, dhi: f64, top: u32, foot: u32 }
+pub(super) struct Turned { pub piece: usize, pub face: usize, pub comp: CompId, pub hollow: bool, pub cone: bool, pub lo: f64, pub hi: f64, pub dlo: f64, pub dhi: f64, pub top: u32, pub foot: u32 }
 impl Turned {
     fn up(&self) -> End { End { piece: self.piece, face: self.face, spot: self.top } }
     fn down(&self) -> End { End { piece: self.piece, face: self.face, spot: self.foot } }
 }
 /// A stretch of the hole in which one face is the narrowest.
 #[derive(Clone, Copy, Debug)]
-struct Seg { hi: f64, lo: f64, d: f64, of: Turned }
+pub(super) struct Seg { pub hi: f64, pub lo: f64, pub d: f64, pub of: Turned }
 
 fn turned_d(s: &Sits, at: f64) -> f64 { match *s { Sits::Cylinder { r, .. } => 2.0 * r, Sits::Cone { half, .. } => 2.0 * at.abs() * half.tan(), _ => 0.0 } }
 
+/// What holes were made for, by part and step: only a file of another program leaves that to be guessed from their size.
+pub type Known = HashMap<(u32, u32), (Fit, &'static str)>;
+
+/// A round face where it stands.
+#[derive(Clone, Copy)]
+pub struct Round { pub piece: usize, pub face: usize, pub comp: CompId, pub hollow: bool, pub o: Vec3, pub z: Vec3 }
+/// What stands in an assembly, looked at as holes, shafts and material. Some components can be left out, as if they were not there.
+#[derive(Clone)]
+pub struct Field<'a> { pub a: &'a Asm, known: &'a Known, pub rounds: Rc<Vec<Round>>, pub(super) boxes: Rc<Vec<(usize, Aabb3, Transform)>>, skip: BTreeSet<CompId>, /** A hole ends where this much air follows. */ gap: f64 }
+
 impl Asm {
-    fn stands(&self, p: &Piece) -> Transform { p.local.then(&self.doc.mech.world(p.comp).transform()) }
+    pub fn stands(&self, p: &Piece) -> Transform { p.local.then(&self.doc.mech.world(p.comp).transform()) }
     fn seen(&self) -> impl Iterator<Item = (usize, &Piece)> { self.pieces.iter().enumerate().filter(|(_, p)| !p.is().hide && !self.doc.hidden(p.comp)) }
-    /// Everything round on an axis.
-    fn on_axis(&self, x: &Axis) -> Vec<Turned> {
-        let mut out = vec![];
+    pub fn field<'a>(&'a self, known: &'a Known) -> Field<'a> {
+        let (mut rounds, mut boxes) = (vec![], vec![]);
         for (piece, p) in self.seen() {
             let t = self.stands(p);
+            let b = p.is().shown.seen.mesh.bounds;
+            if !b.is_empty() { boxes.push((piece, Aabb3::from_points(app_stage::corners(b).map(|p| t.point(p))), t.inverse())); }
             for (face, s) in p.is().shown.seen.faces.iter().enumerate() {
-                let (o, axis, tip) = match s.sits { Sits::Cylinder { o, axis, .. } => (o, axis, None), Sits::Cone { tip, axis, .. } => (tip, axis, Some(tip)), _ => continue };
-                let (w, d) = (t.point(o), t.vector(axis));
-                if d.cross(x.z).norm() > 2e-4 { continue; }
-                let off = w - x.o;
-                if (off - x.z * off.dot(x.z)).norm() > TOUCH { continue; }
+                let (o, z) = match s.sits { Sits::Cylinder { o, axis, .. } => (o, axis), Sits::Cone { tip, axis, .. } => (tip, axis), _ => continue };
+                rounds.push(Round { piece, face, comp: p.comp, hollow: s.hollow, o: t.point(o), z: t.vector(z) });
+            }
+        }
+        Field { a: self, known, rounds: Rc::new(rounds), boxes: Rc::new(boxes), skip: BTreeSet::new(), gap: f64::INFINITY }
+    }
+}
+impl Field<'_> {
+    /// The same without these.
+    pub fn without(&self, skip: BTreeSet<CompId>) -> Self { Self { skip, ..self.clone() } }
+    /// The same, but what lies behind so much air is another hole.
+    pub fn up_to(&self, gap: f64) -> Self { Self { gap, ..self.clone() } }
+    /// Everything round on an axis.
+    pub(super) fn on_axis(&self, x: &Axis) -> Vec<Turned> {
+        let mut out = vec![];
+        for q in self.rounds.iter() {
+                let off = q.o - x.o;
+                if q.z.cross(x.z).norm() > 2e-4 || (off - x.z * off.dot(x.z)).norm() > TOUCH || self.skip.contains(&q.comp) { continue; }
+                let (piece, face, p) = (q.piece, q.face, &self.a.pieces[q.piece]);
+                let (t, s) = (self.a.stands(p), &p.is().shown.seen.faces[face]);
+                let tip = if let Sits::Cone { tip, .. } = s.sits { Some(tip) } else { None };
                 let l = places(p.is(), What::Face(face));
                 let [_, a, b] = l[..] else { continue };
                 let h = |q: Vec3| (t.point(q) - x.o).dot(x.z);
@@ -74,15 +103,16 @@ impl Asm {
                 let (a, b) = ((h(a.at), wide(a.at), a.n), (h(b.at), wide(b.at), b.n));
                 let (hi, lo) = if a.0 > b.0 { (a, b) } else { (b, a) };
                 out.push(Turned { piece, face, comp: p.comp, hollow: s.hollow, cone: tip.is_some(), lo: lo.0, hi: hi.0, dlo: lo.1, dhi: hi.1, top: hi.2, foot: lo.2 });
-            }
         }
         out
     }
     /// Whether there is material at a point.
-    fn filled(&self, at: Vec3) -> bool { self.seen().any(|(_, p)| { let q = self.stands(p).inverse().point(at); let b = p.is().shown.seen.mesh.bounds; !b.is_empty() && q.x >= b.min.x && q.y >= b.min.y && q.z >= b.min.z && q.x <= b.max.x && q.y <= b.max.y && q.z <= b.max.z && p.is().skin.inside(q) }) }
+    pub(super) fn filled(&self, at: Vec3) -> bool {
+        self.boxes.iter().any(|(i, b, back)| at.x >= b.min.x && at.y >= b.min.y && at.z >= b.min.z && at.x <= b.max.x && at.y <= b.max.y && at.z <= b.max.z && !self.skip.contains(&self.a.pieces[*i].comp) && self.a.pieces[*i].is().skin.inside(back.point(at)))
+    }
 
     /// The hole through all parts that lie on each other, from the side that was pointed from down to its end.
-    fn hole(&self, aim: &Aim) -> Vec<Seg> {
+    pub(super) fn hole(&self, aim: &Aim) -> Vec<Seg> {
         let all: Vec<Turned> = self.on_axis(&aim.axis).into_iter().filter(|r| r.hollow && r.hi - r.lo > 1e-6).collect();
         let Some(own) = all.iter().find(|r| r.piece == aim.piece && r.face == aim.face) else { return vec![] };
         // up to where nothing lies on it any more
@@ -98,13 +128,15 @@ impl Asm {
             let at = |r: &Turned| { let k = ((mid - r.lo) / (r.hi - r.lo)).clamp(0.0, 1.0); r.dlo + (r.dhi - r.dlo) * k };
             let Some(r) = all.iter().filter(|r| r.lo < mid && r.hi > mid).min_by(|a, b| at(a).total_cmp(&at(b))) else {
                 // a gap between two parts is no end, as long as it is empty
-                if self.filled(aim.axis.o + aim.axis.z * mid) { break; }
+                if hi - lo > self.gap || self.filled(aim.axis.o + aim.axis.z * mid) { break; }
                 continue;
             };
             match out.last_mut() { Some(s) if s.of.piece == r.piece && s.of.face == r.face && (s.lo - hi).abs() < 1e-6 => s.lo = lo, _ => out.push(Seg { hi, lo, d: at(r), of: *r }) }
         }
         out
     }
+}
+impl Asm {
     /// Where what was pointed at has company of its own kind: other holes of the same width that begin at the same height in the same component.
     pub fn holes_like(&self, aim: &Aim) -> Vec<Aim> {
         let of = |piece: usize, face: usize| -> Option<(f64, f64, f64, Vec3, Vec3)> {
@@ -132,15 +164,19 @@ impl Asm {
     }
 
     /// The first round wall of a hole that was pointed at, in the same component.
-    pub fn wall_of(&self, aim: &Aim) -> Option<(usize, usize)> { let c = self.pieces.get(aim.piece)?.comp; if self.pieces[aim.piece].is().shown.seen.faces.get(aim.face).is_some_and(|s| matches!(s.sits, Sits::Cylinder { .. })) { return Some((aim.piece, aim.face)); } self.hole(aim).iter().find(|s| !s.of.cone && s.of.comp == c).map(|s| (s.of.piece, s.of.face)) }
+    pub fn wall_of(&self, aim: &Aim) -> Option<(usize, usize)> { let c = self.pieces.get(aim.piece)?.comp; if self.pieces[aim.piece].is().shown.seen.faces.get(aim.face).is_some_and(|s| matches!(s.sits, Sits::Cylinder { .. })) { return Some((aim.piece, aim.face)); } self.field(&Known::new()).hole(aim).iter().find(|s| !s.of.cone && s.of.comp == c).map(|s| (s.of.piece, s.of.face)) }
     /// Where a hole opens towards whoever looks.
     pub fn mouth(&self, aim: &Aim) -> Option<Vec3> { let p = self.pieces.get(aim.piece)?; let t = self.stands(p); places(p.is(), What::Face(aim.face)).iter().skip(1).map(|q| t.point(q.at)).max_by(|a, b| a.dot(aim.axis.z).total_cmp(&b.dot(aim.axis.z))) }
 
+}
+impl Field<'_> {
     /// What goes into a hole or onto a shaft, or why nothing does.
     pub fn fit(&self, aim: &Aim, c: &Choice) -> Result<Plan, String> {
         let f = c.norm.family().ok_or("There is no such part")?;
         let site = Site { a: self, aim: *aim, rounds: self.on_axis(&aim.axis), segs: self.hole(aim) };
         if !c.auto { return site.place(f, &c.norm.size, c); }
+        // who made the hole for a screw said for which
+        if f.make(f.usual).is_some_and(|m| m.thread().is_some()) && let Some((_, s)) = site.known() && f.make(s).is_some() { return site.place(f, s, c); }
         // the size that comes nearest. What is wrong with that one is said, not with the others.
         let mut best: Option<(f64, Result<Plan, String>)> = None;
         for s in f.sizes() {
@@ -152,9 +188,9 @@ impl Asm {
 }
 
 /// A place that is looked at.
-struct Site<'a> { a: &'a Asm, aim: Aim, rounds: Vec<Turned>, segs: Vec<Seg> }
+pub(super) struct Site<'a> { pub a: &'a Field<'a>, pub aim: Aim, pub rounds: Vec<Turned>, pub segs: Vec<Seg> }
 /// Where a shank goes after its head: where a thread takes it, and where the hole ends.
-struct Way { grips: Option<(f64, f64, Vec<CompId>)>, end: f64, blind: bool, /** Where a nut would sit. */ foot: Option<(End, f64, f64)>, last: Option<Seg> }
+pub(super) struct Way { pub grips: Option<(f64, f64, Vec<CompId>)>, pub end: f64, pub blind: bool, /** Where a nut would sit. */ foot: Option<(End, f64, f64)>, last: Option<Seg> }
 
 /// How wide a head or a nut is that has to lie on something.
 fn rests(m: &Make) -> Option<f64> { Some(match *m { Make::Cap { q, .. } => q.head.0, Make::Button { w, .. } => w, Make::Hex { s, .. } | Make::Nut { s, .. } | Make::Lock { s, .. } | Make::Square { s, .. } | Make::Spacer { s, .. } => s, Make::Washer { w, .. } => w, _ => return None }) }
@@ -175,11 +211,16 @@ impl Site<'_> {
             _ => format!("No size fits a hole of ⌀{}", crate::kit::fmt(d, 2)),
         }
     }
+    /// What the hole was made for. The thread counts before what only lets it through.
+    pub(super) fn known(&self) -> Option<(Fit, &'static str)> {
+        let rank = |f: &Fit| match f { Fit::Thread => 0, Fit::Insert => 1, _ => 2 };
+        self.segs.iter().filter_map(|s| { let p = &self.a.a.pieces[s.of.piece]; let n = p.is().shown.solid.faces.get(s.of.face)?; self.a.known.get(&(p.which.0, n.step)).cloned() }).min_by_key(|k| rank(&k.0))
+    }
     fn own(&self) -> Option<&Turned> { self.rounds.iter().find(|r| r.piece == self.aim.piece && r.face == self.aim.face) }
     /// The first stretch that is narrower than this: what is so wide lies on it.
-    fn floor(&self, w: f64) -> Option<usize> { self.segs.iter().position(|s| (if s.of.cone { s.of.dlo.min(s.of.dhi) } else { s.d }) < w - 1e-6) }
+    pub(super) fn floor(&self, w: f64) -> Option<usize> { self.segs.iter().position(|s| (if s.of.cone { s.of.dlo.min(s.of.dhi) } else { s.d }) < w - 1e-6) }
     /// The stretch a screw is measured by: the first one after its head that is no cone.
-    fn neck(&self, from: usize) -> Option<&Seg> { self.segs[from..].iter().find(|s| !s.of.cone) }
+    pub(super) fn neck(&self, from: usize) -> Option<&Seg> { self.segs[from..].iter().find(|s| !s.of.cone) }
 
     /// How far a size is from what is there. None if it does not go in at all.
     fn off(&self, m: &Make) -> Option<f64> {
@@ -211,7 +252,7 @@ impl Site<'_> {
         }
     }
 
-    fn way(&self, from: usize, t0: f64, q: &Screw, nut: f64) -> Way {
+    pub(super) fn way(&self, from: usize, t0: f64, q: &Screw, nut: f64) -> Way {
         let mut w = Way { grips: None, end: t0, blind: false, foot: None, last: None };
         let mut closed = false;
         let mut to = t0;
@@ -228,14 +269,14 @@ impl Site<'_> {
         w
     }
     /// Something is in the hole already.
-    fn taken(&self, from: f64, to: f64) -> Option<String> { self.rounds.iter().find(|r| !r.hollow && r.hi.min(from) - r.lo.max(to) > 0.3).map(|r| format!("{} is in this hole already", self.a.name(self.a.top(r.comp)))) }
+    fn taken(&self, from: f64, to: f64) -> Option<String> { self.rounds.iter().find(|r| !r.hollow && r.hi.min(from) - r.lo.max(to) > 0.3).map(|r| format!("{} is in this hole already", self.a.a.name(self.a.a.top(r.comp)))) }
 
-    fn place(&self, f: &'static Family, size: &str, c: &Choice) -> Result<Plan, String> {
+    pub(super) fn place(&self, f: &'static Family, size: &str, c: &Choice) -> Result<Plan, String> {
         let m = f.make(size).ok_or("There is no such size")?;
         let own = *self.own().ok_or("Point at a hole")?;
         let norm = |f: &Family, size: &str, len: f64| Norm { of: f.id.into(), size: size.into(), len: Num::from(len), real: c.norm.real && f.winds(), open: c.norm.open && f.is_ball(), ..Norm::default() };
         let off = self.off(&m);
-        let one = |n: Norm, end: End, lift: f64, len: f64, meant: Vec<(usize, In)>| { let say = n.short(Some(len)); Ok(Plan { items: vec![Item { norm: n, end, lift }], meant, say, off: off.unwrap_or(0.0) }) };
+        let one = |n: Norm, end: End, lift: f64, len: f64, meant: Vec<(usize, In)>| { let say = n.short(Some(len)); Ok(Plan { of: f.id, items: vec![Item { norm: n, end, lift }], meant, say, off: off.unwrap_or(0.0) }) };
         match m {
             Make::Ball { b: wide, .. } | Make::Linear { l: wide, .. } => {
                 if off.is_none() { return Err(self.none(f)); }
@@ -311,7 +352,7 @@ impl Site<'_> {
         };
         let lift = |t: f64, s: &Seg| t - s.of.hi;
         let t0 = if matches!(m, Make::Rod { .. }) { t0 + ((len - (t0 - w.end)) / 2.0).max(0.0) } else { t0 };
-        let mut p = Plan { items: vec![Item { norm: norm(f, size, len), end: base.of.up(), lift: lift(t0, &base) }], meant: vec![], say: norm(f, size, len).short(Some(len)), off };
+        let mut p = Plan { of: f.id, items: vec![Item { norm: norm(f, size, len), end: base.of.up(), lift: lift(t0, &base) }], meant: vec![], say: norm(f, size, len).short(Some(len)), off };
         if let Some(g) = &w.grips { for comp in &g.2 { if !p.meant.contains(&(0, In::Comp(*comp))) { p.meant.push((0, In::Comp(*comp))); } } }
         let mut with = vec![];
         if let Some((f, _)) = washer { p.items.push(Item { norm: norm(f, size, 0.0), end: base.of.up(), lift: lift(seat, &base) }); with.push(if nut.is_some() { "washers" } else { "washer" }.to_string()); }

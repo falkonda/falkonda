@@ -145,9 +145,9 @@ impl App {
         let was = w.asm.as_ref().map_or(0, |a| a.pieces.len());
         if let Some(a) = &mut w.asm {
             a.missing = missing;
-            if !same { a.pieces = pieces; a.check.forget(); }
+            if !same { a.pieces = pieces; a.check.forget(); a.fast.again(); }
             // a part that changed takes its joints along
-            if news.iter().any(|(w, no)| a.seen.get(w).is_some_and(|n| n != no)) { a.regrip(); }
+            if news.iter().any(|(w, no)| a.seen.get(w).is_some_and(|n| n != no)) { a.regrip(); a.fast.shaped = true; }
             a.seen = news.into_iter().collect();
         }
         self.stand_beside(id);
@@ -191,7 +191,7 @@ impl App {
         let Some(p) = w.asm.as_mut().and_then(|a| a.play.take()) else { return };
         if !p.stay && let Some(a) = &mut w.asm { a.doc.mech = p.was; } else {
             let now = w.mark();
-            if w.past.end(&now) { self.file.touch(clock); }
+            if w.past.end(&now) { let d = w.past.depth(); w.links.retain(|k, _| *k < d); self.file.touch(clock); }
         }
         self.asm_again(false);
     }
@@ -277,7 +277,7 @@ impl App {
         if self.asm().is_none() || self.page().is_some() || self.tool().is_some() { return false; }
         match r {
             Raw::Move(p, m) => { self.at = Some(*p); self.asm_hover(*p, *m); true }
-            Raw::Leave => { let t = self.t; self.norms_leave(); self.at = None; if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.hot = None; if let Some(j) = &mut a.joining { j.hot = None; } } w.paint_asm(t, false); } true }
+            Raw::Leave => { let t = self.t; self.norms_leave(); self.fasten_leave(); self.at = None; if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.hot = None; if let Some(j) = &mut a.joining { j.hot = None; } } w.paint_asm(t, false); } true }
             Raw::Down(d) if d.button == 0 => { self.menu = None; self.live = None; self.asm_take(d.at) }
             Raw::Drag(d) if self.asm().is_some_and(|a| a.pull.is_some()) => {
                 if !d.moved { return true; }
@@ -310,10 +310,10 @@ impl App {
         self.asm_again(false);
     }
     fn asm_hover(&mut self, p: Pt, m: Mods) {
-        let _ = m;
+        let free = m.alt;
         self.still = true;
         let t = self.t;
-        if self.joining_hover(p) || self.norms_hover(p) { self.still = false; return; }
+        if self.joining_hover(p) || self.norms_hover(p) || self.fasten_hover(p, free) { self.still = false; return; }
         let Some(w) = self.work_mut() else { return };
         if w.flight.is_some() { return; }
         let hot = w.comp_under(p).and_then(|(c, ..)| Some(On::Comp(w.asm.as_ref()?.shown_as(c))));
@@ -325,7 +325,7 @@ impl App {
     }
     /// Takes hold of what can move. What stands still lets the view turn instead.
     fn asm_take(&mut self, p: Pt) -> bool {
-        if self.norms_aims() { return false; }
+        if self.norms_aims() || self.fasten_on() { return false; }
         let Some(w) = self.work() else { return false };
         let Some(a) = &w.asm else { return false };
         if a.joining.is_some() || a.apart > 0.0 || a.play.is_some() { return false; }
@@ -376,7 +376,7 @@ impl App {
         self.dirty = true;
     }
     fn asm_click(&mut self, p: Pt, m: Mods) {
-        if self.joining_click(p) || self.norms_click(p) { return; }
+        if self.joining_click(p) || self.norms_click(p) || self.fasten_click(p, m.alt) { return; }
         let under = self.work().and_then(|w| w.comp_under(p)).map(|u| u.0);
         if let (Some(c), false, Some(a)) = (under, m.shift || m.ctrl, self.asm_mut()) { a.step_into(c); }
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
@@ -389,7 +389,7 @@ impl App {
         if let Some(On::Comp(c)) = self.asm().and_then(|a| a.sel.last()) { self.reveal = Some(app_ui::el::key(("comp", c.number()))); }
     }
     fn asm_double(&mut self, p: Pt) {
-        if self.norms_aims() { return; }
+        if self.norms_aims() || self.fasten_on() { return; }
         // a standard part is not opened, it gets another size
         if let Some((c, ..)) = self.work().and_then(|w| w.comp_under(p)) { if self.norm_of(c).is_some() { self.norms_edit(c); } else { self.open_comp(c); } }
     }
@@ -420,6 +420,7 @@ impl App {
         let (c, j) = self.asm().map(|a| (a.comps(), a.joint()))?;
         Some(match k {
             "J" => { self.join_start(); true }
+            "F" => { if !self.close_fasten() { self.open_fasten(); } true }
             "I" | "Shift I" => { let at = self.at.unwrap_or(self.stage().mid()); self.insert_menu(app_ui::el::To::Box(app_ui::geom::rect(at.x, at.y, 0.0, 0.0)), app_ui::el::Side::Below); true }
             "Del" | "Backspace" => { self.asm_delete(); true }
             "F2" => { match (&c[..], j) { ([c], _) => self.rename(crate::app::Named::Comp(c.number())), (_, Some(j)) => self.rename(crate::app::Named::Joint(j.number())), _ => self.rename(crate::app::Named::Part) } true }

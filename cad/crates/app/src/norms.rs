@@ -12,12 +12,12 @@ use crate::view::marks::{Ink, Plate};
 use crate::view::right::{frame, title};
 use crate::work::{Sel, Work};
 use app_doc::app_joint::{CompId, Connector, Kind, Place};
-use app_doc::assembly::{Comp, Grip, Of, plain_name};
+use app_doc::assembly::{Assembly, Comp, Grip, Of, plain_name};
 use app_doc::norms::{FAMILIES, Family, Group, Long, Norm};
-use app_doc::steps::{Does, Key, Kind as Sort, Num, On as Flat};
+use app_doc::steps::{Does, Fit, Key, Kind as Sort, Num, On as Flat};
 use app_doc::{Part, Step};
 use app_ui::el::{Cursor, Field, Put, Side, To, col, field, icon, key, row};
-use app_ui::geom::{Pt, pt};
+use app_ui::geom::{Color, Pt, pt};
 use kern_math::{Frame, Vec2, Vec3};
 use kern_occt::show::Sits;
 use kern_script::kernel::EdgeKind;
@@ -100,8 +100,11 @@ impl App {
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_flat();
+        self.close_print();
         self.close_wear();
         self.close_stock();
+        self.close_fasten();
         if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
         if self.tool().is_some() { self.leave_tool(true); }
         self.asm_halt();
@@ -134,7 +137,7 @@ impl App {
         let Some(n) = &self.norms else { return };
         let gone = self.work().is_none_or(|w| w.id != n.work || w.sketch.is_some() || w.tool.as_ref().is_some_and(|t| t.id != "norm") || w.asm.as_ref().is_some_and(|a| a.joining.is_some() || a.list || a.play.is_some() || a.explode));
         let lost = n.edit.is_some_and(|c| !self.asm().is_some_and(|a| a.doc.mech.component(c).is_some() && a.sel[..] == [On::Comp(c)]));
-        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
+        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
         if n.late && self.live.as_ref().is_none_or(|l| !l.moving) && self.typing.is_none() { self.norms_late(); }
     }
     /// The sheet waits for a click on the stage.
@@ -179,7 +182,7 @@ impl App {
     fn norms_late(&mut self) { if let Some(n) = &mut self.norms && std::mem::take(&mut n.late) { self.norms_swap(); } }
 
     /// The part of the project that is this standard part. One that is there already is taken again, so that the parts list counts it.
-    fn norm_part(&mut self, n: &Norm) -> u32 {
+    pub(crate) fn norm_part(&mut self, n: &Norm) -> u32 {
         if let Some(w) = self.works.iter().find(|w| w.asm.is_none() && w.part.is_norm().is_some_and(|(_, q)| same(q, n)) && w.part.bodies.is_empty() && w.part.own_norm_name().as_deref() == Some(&w.part.name)) { return w.id; }
         let id = self.add_work(Part::of_norm(Norm { on: Flat::Top, x: Num::from(0.0), y: Num::from(0.0), flip: false, ..n.clone() }));
         if let Some(w) = self.works.last_mut() { w.spare = true; }
@@ -226,13 +229,18 @@ impl App {
     /// The standard part that a component is.
     pub fn norm_of(&self, c: CompId) -> Option<&Norm> { let Of::Part(p) = *self.asm()?.doc.of(c) else { return None }; self.works.iter().find(|w| w.id == p)?.part.is_norm().map(|q| q.1) }
 
+    /// What the holes of all parts were made for.
+    pub fn known(&self) -> fitting::Known {
+        self.works.iter().filter(|w| w.asm.is_none()).flat_map(|w| w.part.steps.iter().filter_map(move |s| if let Does::Hole(h) = &s.does && h.fit != Fit::Plain { Some(((w.id, s.id), (h.fit.clone(), app_doc::tables::SCREWS.iter().find(|q| q.name == h.screw)?.name))) } else { None })).collect()
+    }
+
     // ---- on the stage of an assembly ----
     fn norms_look(&self, p: Pt) -> Option<(Aim, Result<Plan, String>)> {
         let (w, n) = (self.work()?, self.norms.as_ref()?);
         let aim = w.aim(p)?;
         // the same hole from the same side has the same answer
         if let Some((o, r)) = &n.hot && (o.piece, o.face) == (aim.piece, aim.face) && o.axis.z.dot(aim.axis.z) > 0.0 { return Some((*o, r.clone())); }
-        Some((aim, w.asm.as_ref()?.fit(&aim, &n.now)))
+        Some((aim, w.asm.as_ref()?.field(&self.known()).fit(&aim, &n.now)))
     }
     pub fn norms_hover(&mut self, p: Pt) -> bool {
         if !self.norms_aims() { return false; }
@@ -263,35 +271,24 @@ impl App {
         let Some(q) = &mut self.norms else { return };
         let (aims, now) = (std::mem::take(&mut q.more), q.now.clone());
         let Some(a) = self.asm() else { return };
-        let plans: Vec<Plan> = aims.iter().filter_map(|x| a.fit(x, &now).ok()).collect();
+        let known = self.known();
+        let f = a.field(&known);
+        let plans: Vec<Plan> = aims.iter().filter_map(|x| f.fit(x, &now).ok()).collect();
         if plans.is_empty() { self.tell("These holes are full already", None); return; }
         let n = plans.len();
         if self.norms_place(plans).is_some() { self.tell_done(&format!("{} filled", count(n, "more hole is", "more holes are"))); }
     }
     /// Puts parts where a plan says, held there for good.
-    fn norms_place(&mut self, plans: Vec<Plan>) -> Option<()> {
+    pub(crate) fn norms_place(&mut self, plans: Vec<Plan>) -> Option<()> { let l = self.norms_ready(&plans)?; self.asm_edit(|d| { set(d, l)?; crate::asm::joining::holds(d) }) }
+    /// The same made ready while the pieces are still there that the plans tell of.
+    pub(crate) fn norms_ready(&mut self, plans: &[Plan]) -> Option<Vec<Ready>> {
         let mut todo = vec![];
-        for p in &plans {
+        for p in plans {
             let mut l = vec![];
             for i in &p.items { let id = self.norm_part(&i.norm); let a = self.asm()?; l.push((id, i.norm.short(i.norm.len.0.parse().ok()), a.put(i)?)); }
-            todo.push((l, p.meant.clone()));
+            todo.push((l, p.clone()));
         }
-        self.asm_edit(|d| {
-            for (l, meant) in todo {
-                let mut new: Vec<CompId> = vec![];
-                for (id, name, (at, hold, grip, lift)) in l {
-                    let c = d.insert(&name, Comp { of: Of::Part(id), ..Comp::default() }, at);
-                    // where the parts meet the new one looks the same way as the hole: out of the material
-                    let own = Connector::new(c, Vec3::new(0.0, 0.0, -lift), Vec3::Z, Vec3::X);
-                    let name = d.free_joint(crate::asm::kind_name(&Kind::Rigid));
-                    let j = d.mech.tie(Kind::Rigid.between(hold, own).flip(false).start(0.0).name(name)).map_err(|e| e.why)?;
-                    d.grips.insert(j.number(), [grip, Grip::default()]);
-                    new.push(c);
-                }
-                for (i, o) in meant { let (a, b) = (new[i].number(), match o { In::Item(k) => new[k], In::Comp(c) => c }.number()); if a != b { d.meant.insert((a.min(b), a.max(b))); } }
-            }
-            crate::asm::joining::holds(d)
-        })
+        Some(todo)
     }
 
     // ---- as a step of a part ----
@@ -345,11 +342,32 @@ impl Work {
         Some((on, Vec2::new(q.x, q.y), Some(2.0 * r)))
     }
 }
+/// Parts with their names and places, and the plan they come from.
+pub(crate) type Ready = (Vec<(u32, String, (Place, Connector, Grip, f64))>, Plan);
+/// Puts them in, each held where it belongs.
+pub(crate) fn set(d: &mut Assembly, todo: Vec<Ready>) -> Result<(), String> {
+    for (l, plan) in todo {
+        let mut new: Vec<CompId> = vec![];
+        for (id, name, (at, hold, grip, lift)) in l {
+            let c = d.insert(&name, Comp { of: Of::Part(id), ..Comp::default() }, at);
+            // where the parts meet the new one looks the same way as the hole: out of the material
+            let own = Connector::new(c, Vec3::new(0.0, 0.0, -lift), Vec3::Z, Vec3::X);
+            let name = d.free_joint(crate::asm::kind_name(&Kind::Rigid));
+            let j = d.mech.tie(Kind::Rigid.between(hold, own).flip(false).start(0.0).name(name)).map_err(|e| e.why)?;
+            d.grips.insert(j.number(), [grip, Grip::default()]);
+            new.push(c);
+        }
+        mean(d, &plan, &new);
+    }
+    Ok(())
+}
+/// A thread lies in its thread: that is no clash.
+pub(crate) fn mean(d: &mut Assembly, plan: &Plan, new: &[CompId]) { for (i, o) in &plan.meant { let (a, b) = (new[*i].number(), match o { In::Item(k) => new[*k], In::Comp(c) => *c }.number()); if a != b { d.meant.insert((a.min(b), a.max(b))); } } }
 impl Asm {
     /// The round wall of a hole that was pointed at by its cone.
     fn cylinder(&self, aim: &Aim) -> Aim { self.wall_of(aim).map_or(*aim, |(piece, face)| Aim { piece, face, ..*aim }) }
     /// Where an item of a plan stands, what it is held at, and how far above that.
-    fn put(&self, i: &Item) -> Option<(Place, Connector, Grip, f64)> {
+    pub(crate) fn put(&self, i: &Item) -> Option<(Place, Connector, Grip, f64)> {
         let End { piece, face, spot } = i.end;
         let p = self.pieces.get(piece)?;
         let h = self.held(piece, What::Face(face), places(p.is(), What::Face(face)).iter().find(|q| q.n == spot)?)?;
@@ -358,11 +376,30 @@ impl Asm {
     }
 }
 
+/// A standard part that is not there yet, as thin lines.
+pub(crate) fn cylinders(w: &Work, o: Vec3, z: Vec3, n: &Norm, plate: &mut Plate, c: Color, wide: f32) {
+    let x = z.any_perp().unwrap_or(Vec3::X);
+    let y = z.cross(x);
+    let ring = |o: Vec3, r: f64| -> Vec<Pt> { (0..=40).map(|i| { let a = f64::from(i) / 40.0 * std::f64::consts::TAU; w.seen_at(o + x * (r * a.cos()) + y * (r * a.sin())) }).collect() };
+    // the two lines at the side stand square to the way one looks
+    let p = w.local(w.seen_at(o));
+    let side = z.cross(w.eye().ray(p.0, p.1).d).normalized().unwrap_or(x);
+    for (lo, hi, d) in fitting::ghost(n) {
+        for h in [lo, hi] { plate.line(ring(o + z * h, d / 2.0), wide, c, false); }
+        for s in [side, -side] { plate.line(vec![w.seen_at(o + z * lo + s * (d / 2.0)), w.seen_at(o + z * hi + s * (d / 2.0))], wide, c, false); }
+    }
+}
+/// Everything a plan would put in.
+pub(crate) fn ghosts(w: &Work, q: &Asm, p: &Plan, plate: &mut Plate, c: Color, wide: f32) {
+    for i in &p.items {
+        let Some(f) = q.put(i).and_then(|(_, h, ..)| q.doc.mech.connector_frame(&h)) else { continue };
+        cylinders(w, f.origin() + f.z() * i.lift, f.z(), &i.norm, plate, c, wide);
+    }
+}
 /// What the pointer would put in, drawn as thin lines, with its name.
 pub fn overlay(v: &mut V<'_>, w: &Work, q: &Asm, plate: &mut Plate) {
     let (a, t) = (v.a, v.t);
     let Some(n) = a.norms.as_ref().filter(|_| a.norms_aims()) else { return };
-    let ring = |o: Vec3, z: Vec3, r: f64| -> Vec<Pt> { let x = z.any_perp().unwrap_or(Vec3::X); let y = z.cross(x); (0..=40).map(|i| { let a = f64::from(i) / 40.0 * std::f64::consts::TAU; w.seen_at(o + x * (r * a.cos()) + y * (r * a.sin())) }).collect() };
     // the holes that a click on the button would fill as well
     if n.hot.is_none() { for m in &n.more { if let Some(p) = q.mouth(m) { plate.inks.push(Ink::Dot(w.seen_at(p), 4.5, t.blue)); } } }
     let Some((_, r)) = &n.hot else { return };
@@ -370,18 +407,7 @@ pub fn overlay(v: &mut V<'_>, w: &Work, q: &Asm, plate: &mut Plate) {
     match r {
         Err(e) => crate::view::stage::tag(v, plate, by, e),
         Ok(p) => {
-            for i in &p.items {
-                let Some((_, h, ..)) = q.put(i) else { continue };
-                let Some(f) = q.doc.mech.connector_frame(&h) else { continue };
-                let (o, z) = (f.origin() + f.z() * i.lift, f.z());
-                // the two lines at the side stand square to the way one looks
-                let look = w.eye().ray(w.local(w.seen_at(o)).0, w.local(w.seen_at(o)).1).d;
-                let side = z.cross(look).normalized().or_else(|| z.any_perp()).unwrap_or(Vec3::X);
-                for (lo, hi, d) in fitting::ghost(&i.norm) {
-                    for h in [lo, hi] { plate.line(ring(o + z * h, z, d / 2.0), 1.75, t.blue, false); }
-                    for s in [side, -side] { plate.line(vec![w.seen_at(o + z * lo + s * (d / 2.0)), w.seen_at(o + z * hi + s * (d / 2.0))], 1.75, t.blue, false); }
-                }
-            }
+            ghosts(w, q, p, plate, t.blue, 1.75);
             crate::view::stage::tag(v, plate, by, &p.say);
         }
     }

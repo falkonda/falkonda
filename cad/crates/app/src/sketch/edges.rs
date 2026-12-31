@@ -7,16 +7,18 @@ use crate::work::Sel;
 use app_doc::app_sketch::{EntityId, Piece, Point2, PointId};
 use app_doc::names::Face;
 use app_doc::steps::{Cast, Pick, Source};
-use app_engine::ties::{Shadow, of_edge, of_line, of_rim, take};
+use app_engine::ties::{Cuts, Shadow, of_edge, of_line, of_rim, of_way, take};
 use app_ui::geom::Pt;
+use kern_script::kernel::{Cancel, Ctx};
+use rayon::prelude::*;
 
-/// Something that can be projected, as it lies on the paper: one line, or a row of arcs for any other curve.
+/// Something that can be projected, as it lies on the paper: one line or curve, or both sides of a wall.
 #[derive(Clone, Debug)]
 pub struct Seen { pub lines: Vec<(Piece, Source)>, /** How far above the paper it lies. */ high: f64, /** Its body, or the step of its sketch. */ of: Of, /** Its flat faces on both sides that lie like the paper. */ level: [Option<usize>; 2], /** All faces that have this line as their border. */ faces: Vec<Face> }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Of { Body(usize), Sketch(u32) }
+enum Of { Body(usize), Sketch(u32), Cut(usize) }
 #[derive(Default)]
-pub struct Edges { pub all: Vec<Seen>, /** What a click would take. */ pub hot: Vec<usize> }
+pub struct Edges { pub all: Vec<Seen>, /** It takes what the sketch cuts through. */ pub cut: bool, /** What a click would take. */ pub hot: Vec<usize> }
 
 impl Seen {
     fn ends(&self) -> [Point2; 2] { match (self.lines.first(), self.lines.last()) { (Some(a), Some(b)) => [a.0.start(), b.0.end()], _ => [Point2::ZERO; 2] } }
@@ -26,6 +28,8 @@ impl Seen {
     fn same(&self, o: &Self) -> bool {
         let ([p, q], [u, v]) = (self.ends(), o.ends());
         let mid = |s: &Self| { let l = s.lines.len(); if l % 2 == 0 { s.lines[l / 2].0.start() } else { s.lines[l / 2].0.at(0.5).0 } };
+        // all the way round there is no first place that both would have to share
+        if let ([(a, _)], [(b, _)]) = (&self.lines[..], &o.lines[..]) && self.round() && o.round() { return (0..7).all(|i| { let t = i as f64 / 7.0; a.distance(b.at(t).0) < 1e-6 && b.distance(a.at(t).0) < 1e-6 }); }
         !self.lines.is_empty() && !o.lines.is_empty() && self.lines.len() == o.lines.len() && (p.dist(u) < 1e-6 && q.dist(v) < 1e-6 || p.dist(v) < 1e-6 && q.dist(u) < 1e-6) && mid(self).dist(mid(o)) < 1e-6
     }
 }
@@ -54,14 +58,22 @@ impl Edges {
         let (Some(w), Some(s)) = (a.work(), a.session()) else { return Self::default() };
         let Some(built) = w.built.as_ref() else { return Self::default() };
         let mut put = |x: Option<Shadow>, of: Of, level: [Option<usize>; 2], faces: Vec<Face>| if let Some((lines, high)) = x { all.push(Seen { lines, high, of, level, faces }); };
+        if a.habits.cut {
+            for (b, q) in built.step(s.step).iter().flat_map(|d| d.bodies.iter().enumerate()) {
+                let Ok(cuts) = Cuts::new(&Ctx::new(0, Cancel::default()), q, &s.frame) else { continue };
+                all.extend(cuts.seen(&q.faces, &s.frame).into_iter().map(|(i, (lines, high))| Seen { lines, high, of: Of::Cut(b), level: [None; 2], faces: vec![q.faces[i]] }));
+            }
+            return Self { all, cut: true, hot: vec![] };
+        }
         for (b, q) in built.step(s.step).iter().flat_map(|d| d.bodies.iter().enumerate()) {
             let (Ok(edges), Ok(faces)) = (q.body.edges(), q.body.faces()) else { continue };
             let level = |i: usize| matches!(faces.get(i).map(|f| f.kind), Some(kern_script::kernel::FaceKind::Flat { normal }) if normal.cross(s.frame.z()).norm() < 1e-9).then_some(i);
-            for (i, e) in edges.iter().enumerate() {
-                let Some(Pick::Edge(name)) = app_engine::pick_edge(q, i) else { continue };
-                put(of_edge(q, i, name, &s.frame).ok().flatten(), Of::Body(b), e.faces.map(level), vec![name.a, name.b]);
-            }
-            for (i, f) in q.faces.iter().enumerate() { put(of_rim(q, i, *f, &s.frame).ok().flatten(), Of::Body(b), [None; 2], vec![*f]); }
+            // where many walls cross this takes a while
+            let f = &s.frame;
+            let shadows: Vec<_> = (0..edges.len()).into_par_iter().map(|i| { let Some(Pick::Edge(name)) = app_engine::pick_edge(q, i) else { return None }; Some((name, of_edge(q, i, name, f).ok()??)) }).collect();
+            for (x, e) in shadows.into_iter().zip(edges) { if let Some((name, x)) = x { put(Some(x), Of::Body(b), e.faces.map(level), vec![name.a, name.b]); } }
+            let rims: Vec<_> = q.faces.par_iter().enumerate().map(|(i, name)| of_rim(q, i, *name, f).ok().flatten()).collect();
+            for (x, name) in rims.into_iter().zip(q.faces.iter()) { put(x, Of::Body(b), [None; 2], vec![*name]); }
         }
         // both sides of a round wall are taken on their own
         all = all.into_iter().flat_map(|x| if matches!(x.lines.first(), Some((_, Source::Cast(Cast::Rim(_))))) { x.lines.iter().map(|l| Seen { lines: vec![l.clone()], ..x.clone() }).collect() } else { vec![x] }).collect();
@@ -79,7 +91,10 @@ impl Edges {
                 if let Some((lines, high)) = of_line(id, d.id.number(), &g, &q.frame, &s.frame) { add(Seen { lines, high, of: Of::Sketch(id), level: [None; 2], faces: vec![] }); }
             }
         }
-        Self { all: own, hot: vec![] }
+        for (id, way) in w.bows().into_iter().filter(|q| w.part.index(q.0) < here) {
+            if let Some((lines, high)) = of_way(id, way, &s.frame) { add(Seen { lines, high, of: Of::Sketch(id), level: [None; 2], faces: vec![] }); }
+        }
+        Self { all: own, cut: false, hot: vec![] }
     }
 
     /// The whole outline that a line belongs to: everything that runs on from it around the same flat face, or in the same sketch.
@@ -110,7 +125,7 @@ impl Edges {
         };
         let name = |id: u32| w.part.step(id).map_or(String::new(), |s| s.name.clone());
         let say = match (near.map(|i| &self.all[i]), face) {
-            (Some(e), _) => match (e.of, e.faces.iter().take(2).map(|f| f.step).max_by_key(|s| w.part.index(*s))) { (Of::Sketch(id), _) => format!("Line of {}", name(id)), (_, Some(s)) => format!("Edge of {}", name(s)), _ => String::new() },
+            (Some(e), _) => match (e.of, e.faces.iter().take(2).map(|f| f.step).max_by_key(|s| w.part.index(*s))) { (Of::Sketch(id), _) if w.part.step(id).is_some_and(|s| s.sketch().is_none()) => name(id), (Of::Sketch(id), _) => format!("Line of {}", name(id)), (Of::Cut(_), Some(s)) => format!("Cut through {}", name(s)), (_, Some(s)) => format!("Edge of {}", name(s)), _ => String::new() },
             (None, Some(f)) if !self.hot.is_empty() => format!("Face of {}", name(f.step)),
             _ => String::new(),
         };

@@ -139,7 +139,7 @@ impl Came {
     /// The first version says `points on lines` also for circles and axes, and calls everything a line that would shrink to nothing.
     fn no(e: &Refusal) -> Self {
         let mut words = format!("no {}: {}", e.clash.iter().map(|c| format!("{c} ")).collect::<String>(), e.why);
-        for (new, old) in [("points on circles", "points on lines"), ("points on an axis", "points on lines"), ("The circle would shrink", "The line would shrink"), ("The arc would shrink", "The line would shrink")] { words = words.replace(new, old); }
+        for (new, old) in [("Pick lines, arcs and curves that run", "Pick lines and arcs that run"), ("points on circles", "points on lines"), ("points on an axis", "points on lines"), ("The circle would shrink", "The line would shrink"), ("The arc would shrink", "The line would shrink")] { words = words.replace(new, old); }
         Self { words, num: vec![], off: 0.0 }
     }
     fn differs(&self, there: &Self) -> Option<String> {

@@ -1,7 +1,7 @@
 //! Bodies from free curves, against volumes that are known exactly. Each is also written as a script and read back.
 use app_doc::names::Side;
 use app_doc::steps::*;
-use app_doc::Part;
+use app_doc::{At, Key, Part};
 use app_engine::{Built, Engine, Is, Order, pick_edge};
 use app_sketch::{Place, Point2, Sketch as Paper};
 use kern_occt::Occt;
@@ -165,4 +165,92 @@ fn edges_of_curves_are_rounded() {
         let v = volume(&fine(&p));
         assert!(v < area * 10.0 - 5.0 && v > area * 9.0, "{v} of {}", area * 10.0);
     }
+}
+
+/// Rims between a curve and its copy at a distance: as large as they should be, with one wall for each curve, and one number changes them.
+#[test]
+fn copies_at_a_distance() {
+    let l = [[0.0, 0.0], [30.0, -4.0], [42.0, 14.0], [25.0, 24.0], [6.0, 19.0]];
+    type Drawn = Box<dyn Fn(&mut Paper) -> Vec<app_sketch::EntityId>>;
+    let all: [(Drawn, usize, bool); 4] = [
+        (Box::new(|s| s.ellipse([0.0, 0.0], [20.0, 0.0], 12.0).unwrap().ents), 4, false),
+        (Box::new(move |s| s.spline(&places(&l), true).unwrap().ents), 4, false),
+        (Box::new(move |s| s.spline_pulled(&places(&l), 3, true).unwrap().ents), 4, false),
+        // a curve and the line that closes it: the corners are sharp, and the curve is led on to them
+        (Box::new(|s| { let m = s.spline(&places(&[[0.0, 0.0], [20.0, 14.0], [40.0, 0.0]]), false).unwrap(); let c = s.line(m.pts[2], m.pts[0]).unwrap(); vec![m.ents[0], c] }), 6, true),
+    ];
+    for (i, (f, faces, more)) in all.into_iter().enumerate() {
+        for d in [1.5, -1.5] {
+            let (mut p, mut size, mut long) = (Part::new("t"), None, 0.0);
+            let (of, _) = sketch(&mut p, On::Front, |s| {
+                let row = f(s).into_iter().filter(|e| !s.drawn(*e).unwrap().help).collect::<Vec<_>>();
+                long = row.iter().map(|e| s.piece(*e).unwrap().length()).sum();
+                size = s.offset(&row, d, None).unwrap().size;
+            });
+            p.add(Does::Extrude(Extrude { of, h: 10.0.into(), ..Default::default() }));
+            let size = size.unwrap().number();
+            for w in [1.5, 2.5, 0.8] {
+                p.set_text(&At::Step(of, Key("size", size)), &w.to_string()).unwrap();
+                let b = fine(&p);
+                let area = b.flats[&of].plan.regions.list.iter().find(|r| !r.holes.is_empty()).expect("no rim").area;
+                near(volume(&b), area * 10.0);
+                // straight pieces give their length, bends a part of a circle, and corners a bit more or less
+                let want = long * w + if d > 0.0 { PI * w * w } else { -PI * w * w };
+                if more { assert!((area - want).abs() < 6.0 * w * w && area != want, "{i} {d} {w}: {area} and not about {want}"); } else { near(area, want); }
+                // outside, two short lines lead the curve on to its corners
+                assert_eq!(b.bodies[0].faces.len(), if more && d > 0.0 { faces + 2 } else { faces }, "{i} {d}");
+                assert!(b.bodies[0].faces.iter().all(|f| f.step > of));
+            }
+            let mut file = app_doc::Project::new("t");
+            file.add(app_doc::What::Part(p.clone()));
+            let text = file.write();
+            assert!(text.starts_with("(cad-project 33 ") && app_doc::Project::read(&text).unwrap() == file);
+        }
+    }
+}
+
+/// Lines that run into a spline without a step in the bend, and a wall and a copy along them.
+#[test]
+fn lines_that_run_into_a_curve() {
+    use app_sketch::ConKind as K;
+    let drawn = |s: &mut Paper| {
+        let l = s.line([0.0, 0.0], [20.0, 0.0]).unwrap();
+        let a = s.entity(l).unwrap().ends().unwrap()[1];
+        let m = s.spline(&[a.into(), q(35.0, 6.0).into(), q(50.0, 12.0).into()], false).unwrap();
+        let r = s.line(m.pts[2], [70.0, 12.0]).unwrap();
+        for e in [l, r] { s.add(K::Curvature(e, m.ents[0])).unwrap(); }
+        let [z, y] = [s.entity(l).unwrap().ends().unwrap()[0], s.entity(r).unwrap().ends().unwrap()[1]];
+        (vec![l, m.ents[0], r], z, y)
+    };
+    // filled down to a floor
+    let mut p = Part::new("t");
+    let (of, _) = sketch(&mut p, On::Front, |s| {
+        let (_, z, y) = drawn(s);
+        let (a, b) = (s.add_point(q(0.0, -10.0)).unwrap(), s.add_point(q(70.0, -10.0)).unwrap());
+        for (u, v) in [(y, b), (b, a), (a, z)] { s.line(u, v).unwrap(); }
+    });
+    p.add(Does::Extrude(Extrude { of, h: 8.0.into(), ..Default::default() }));
+    let b = fine(&p);
+    let area = b.flats[&of].plan.regions.list[0].area;
+    near(volume(&b), area * 8.0);
+    assert!(area > 700.0 && area < 1540.0, "{area}");
+    assert_eq!(b.bodies[0].faces.len(), 8);
+    let mut file = app_doc::Project::new("t");
+    file.add(app_doc::What::Part(p.clone()));
+    let text = file.write();
+    assert!(text.starts_with("(cad-project 34 ") && app_doc::Project::read(&text).unwrap() == file);
+    // a band between it and its copy: as long as the line in its middle, but for what the turns give and take, which is nothing in all
+    let mut p = Part::new("t");
+    let mut long = 0.0;
+    let (of, _) = sketch(&mut p, On::Front, |s| {
+        let (row, ..) = drawn(s);
+        long = row.iter().map(|e| s.piece(*e).unwrap().length()).sum();
+        let o = s.offset(&row, 2.0, None).unwrap();
+        let ends = |s: &Paper, l: &[app_sketch::EntityId]| { let all: Vec<_> = l.iter().flat_map(|e| s.entity(*e).unwrap().ends().unwrap()).collect(); let f = |x: bool| *all.iter().max_by(|a, b| { let v = |p| s.point(p).unwrap().x * if x { 1.0 } else { -1.0 }; v(**a).total_cmp(&v(**b)) }).unwrap(); [f(false), f(true)] };
+        let (u, v) = (ends(s, &row), ends(s, &o.ents));
+        for i in 0..2 { s.line(u[i], v[i]).unwrap(); }
+    });
+    p.add(Does::Extrude(Extrude { of, h: 8.0.into(), ..Default::default() }));
+    let b = fine(&p);
+    near(volume(&b), long * 2.0 * 8.0);
 }

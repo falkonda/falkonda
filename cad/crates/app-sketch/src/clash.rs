@@ -142,6 +142,18 @@ fn starts(sk: &Sketch, s: &System, new: usize, last: bool) -> Vec<Vec<f64>> {
                 }
             }
         }
+        // the end of the second one, or else of the first, bends as it has to, and everything else stays
+        K::Curvature(a, b) => {
+            let (i, j) = two(a, b);
+            let Some(h) = s.meet(i as u32, j as u32) else { return out };
+            for (i, j) in [(j, i), (i, j)] {
+                if let Some(mut x) = s.bent(i, j, h, side(1)) {
+                    for p in of(i) { if fixed(p) { for q in [2 * p as usize, 2 * p as usize + 1] { x[q] = s.x[q]; } } }
+                    out.push(x);
+                    break;
+                }
+            }
+        }
         // the second one slides straight towards the first until they touch
         K::Tangent(a, b) => {
             let (i, j) = two(a, b);
@@ -231,7 +243,8 @@ pub fn best(sk: &Sketch, only: Option<&[bool]>, i: usize, ask: bool) -> Result<S
             q += match *t { Thing::Line { a, b } => (len(&s.x, a, b) - len(x0, a, b)).abs(), Thing::Dot { .. } => 0.0, _ => 2.0 * (s.x[s.r0 + i] - x0[s.r0 + i]).abs() };
         }
         for p in 0..s.np { q += 0.1 * Point2::new(s.x[2 * p] - x0[2 * p], s.x[2 * p + 1] - x0[2 * p + 1]).norm(); }
-        if !first { q *= 0.98; }
+        // that only the end of one curve bends is worth more than less way for all
+        if !first { q *= if matches!(sk.cons[i].kind, K::Curvature(..)) { 1e-3 } else { 0.98 }; }
         if q < low { low = q; win = Some(s); }
         true
     };
@@ -403,7 +416,7 @@ pub fn cannot(sk: &Sketch, q: &Quarrel, tried: Option<usize>) -> Refusal {
     let (me, rest) = (if tried { "This".into() } else { cap(&sk.name_of(w)) }, sk.listed(by()));
     let (reach, mend) = (q.far && w.kind.is_size(), if tried { "" } else { MEND });
     let why = if let Some(what) = q.flat {
-        let gone = format!("The {what} would shrink to nothing.");
+        let gone = if what == crate::solve::TIGHT { "A curve is too tight for this distance.".into() } else { format!("The {what} would shrink to nothing.") };
         if q.by.is_empty() { gone } else { format!("This does not fit with {rest}. {gone}") }
     } else if q.by.is_empty() {
         format!("{me} is not possible here.")

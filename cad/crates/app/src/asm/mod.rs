@@ -4,6 +4,7 @@ pub mod act;
 pub mod apart;
 pub mod bodies;
 pub mod check;
+pub mod fasten;
 pub mod film;
 pub mod fitting;
 pub mod insert;
@@ -63,6 +64,7 @@ pub struct Asm {
     /// Which way each piece goes when it is pulled apart.
     pub ways: Vec<Vec3>,
     pub check: check::Checking,
+    pub fast: fasten::Fast,
     /// Parts that run into each other do not go on.
     pub stop: bool,
     /// The parts list covers the stage.
@@ -81,7 +83,7 @@ pub struct Asm {
 }
 
 impl Asm {
-    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), fresh: vec![], shot: None } }
+    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), fast: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), fresh: vec![], shot: None } }
     /// The same out of a file. In a long list the groups are folded, so that it begins with an overview.
     pub fn opened(doc: Assembly) -> Self {
         let many = doc.mech.components().len() > 20;
@@ -170,7 +172,7 @@ impl Work {
             i.skins.clone_from(&f.skins);
             crate::wear::see_through(&mut i, a.seen_as(p), self.cut.open);
             i.visible = !f.hide && !a.doc.hidden(p.comp);
-            (i.alpha, i.alpha_goal, i.ghost, i.edge_alpha) = (1.0, 1.0, false, 1.0);
+            (i.alpha, i.alpha_goal, i.ghost, i.edge_alpha, i.cap) = (1.0, 1.0, false, 1.0, !f.shown.solid.body.sheet);
             self.scene.items.push(i);
         }
         self.scene.look = if t.dark { Look::DARK } else { Look::LIGHT };

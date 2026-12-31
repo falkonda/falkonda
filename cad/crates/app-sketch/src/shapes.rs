@@ -1,7 +1,7 @@
 //! Ready-made shapes: rectangles, slots, polygons, and an arc through three places. Each is held together by constraints.
 
 use crate::curve::{DEGREE, Recipe, even_knots};
-use crate::geom::{Exact, left_of, through};
+use crate::geom::{Piece, Exact, left_of, through};
 use crate::model::{Ask, ConId, ConKind as K, Entity, EntityId, LEAST, NO_NUMBER, Place, PointId, Sketch, Span, Spline, check_size};
 use crate::words::{Refusal, say};
 use kern_math::{Point2, Vec2};
@@ -158,7 +158,7 @@ impl Sketch {
     pub fn spline(&mut self, through: &[Place], closed: bool) -> Result<Made, Refusal> {
         let n = through.len();
         if n < if closed { 3 } else { 2 } { return Err(say(if closed { "A closed curve needs three points." } else { "A curve needs two points." })); }
-        self.free(through, Recipe::Through { n, handle: vec![None; n], closed })
+        self.free(through, Recipe::Through { n, handle: vec![None; n], bend: [None; 2], closed })
     }
     /// A smooth curve pulled by points: it begins at the first and ends at the last one, and only leans towards the others. `degree` tells how many
     /// of them have a say in each place, less one: 3 is usual. `pts` are these points.
@@ -197,6 +197,47 @@ impl Sketch {
                 self.nurbs(&p, *degree, knots, weights)
             }
         }
+    }
+
+    /// Gives a spline that only follows something the form that this has now. An end that was cut off since, and so is not fixed any more, stays
+    /// as near as it can to where it is. Tells whether anything changed.
+    pub fn follow_curve(&mut self, id: EntityId, e: &Exact) -> Result<bool, Refusal> {
+        let gone = || say("The curve cannot follow any more.");
+        let (Some(i), Some(Entity::Spline(old)), Exact::Spline { .. }) = (self.index(id), self.entity(id), e) else { return Err(gone()) };
+        if old.is_through() || old.is_closed() { return Err(gone()); }
+        let (p, q) = (old.pts[0], old.pts[old.pts.len() - 1]);
+        let whole = e.piece();
+        let held = |p: PointId| p != PointId::ORIGIN && self.fixed.binary_search(&p).is_ok();
+        let (a, b) = (if held(p) { 0.0 } else { whole.nearest(self.pt(p)) }, if held(q) { 1.0 } else { whole.nearest(self.pt(q)) });
+        if b - a < 1e-9 { return Err(gone()); }
+        let now = if (a, b) == (0.0, 1.0) { e.clone() } else {
+            let g = whole.part(a, b, whole.at(a).0, whole.at(b).0);
+            let Piece::Free(f) = g else { return Err(gone()) };
+            f.exact()
+        };
+        let Exact::Spline { degree, knots, poles, weights } = now else { return Err(gone()) };
+        let recipe = Recipe::Pulled { degree, knots, weights, closed: false };
+        if let Some(why) = recipe.wrong(poles.len()) { return Err(say(why)); }
+        for p in &poles { self.check(*p)?; }
+        let n = poles.len();
+        let closes = poles[0].dist(poles[n - 1]) < 1e-7;
+        // the points between the ends are used again as far as they go
+        let mut spare = old.pts[1..old.pts.len() - 1].iter().copied();
+        // a cut is found anew each time, and never quite the same
+        let like = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| (p - q).abs() < 1e-7 * (1.0 + p.abs()));
+        let mut moved = !matches!((&old.recipe, &recipe), (Recipe::Pulled { degree: d, knots: k, weights: w, .. }, Recipe::Pulled { degree, knots, weights, .. }) if d == degree && like(k, knots) && like(w, weights));
+        let mut pts = Vec::with_capacity(n);
+        for (k, at) in poles.into_iter().enumerate() {
+            let id = if k == 0 { Some(p) } else if k + 1 < n { spare.next() } else if closes { pts.push(p); break; } else { Some(q).filter(|q| *q != p) };
+            let id = match id {
+                Some(id) => { if self.pt(id).dist(at) > 1e-7 { self.pts[id.0 as usize] = at; moved = true; } id }
+                None => { moved = true; let id = self.push(at); self.set_fixed(id, true); id }
+            };
+            pts.push(id);
+        }
+        moved |= pts != old.pts;
+        if moved { self.ents[i].what = Entity::Spline(Arc::new(Spline { pts, recipe })); }
+        Ok(moved)
     }
 
     /// A conic from `a` to `b`: it leaves both straight towards `tip`. `rho` between 0 and 1 tells how near it comes to that: below a half it is a part
@@ -247,9 +288,12 @@ impl Sketch {
             (Some(h), true) => Ok(self.ents.iter().find(|e| e.what == Entity::Line { a: p, b: h }).map(|e| e.id)),
             (None, false) => Ok(None),
             (Some(h), false) => {
+                self.set_bend(id, p, false)?;
+                let Some(i) = self.index(id) else { return Err(no()) };
                 let line: Vec<EntityId> = self.ents.iter().filter(|e| e.help && e.what == Entity::Line { a: p, b: h }).map(|e| e.id).collect();
                 self.ents[i].what.let_go([p, h]);
                 self.remove(&line, &[]);
+                if !self.cons.is_empty() { self.solve(); }
                 Ok(None)
             }
             (None, true) => {
@@ -260,10 +304,42 @@ impl Sketch {
                     s.pts.push(h);
                     let l = s.pts.len() - 1;
                     if let Recipe::Through { handle, .. } = &mut s.recipe { handle[k] = Some(l); }
+                    s.in_order();
                 }
                 Ok(Some(self.put(Entity::Line { a: p, b: h }, true)))
             }
         }
+    }
+    /// Lets a point say how much a spline bends at its end `p`, or takes that away. Where there is no handle it gets one. A new one changes
+    /// nothing. Gives the helper line from the end of the handle to it.
+    pub fn set_bend(&mut self, id: EntityId, p: PointId, on: bool) -> Result<Option<EntityId>, Refusal> {
+        let no = || say("Pick an end of a spline that runs through its points.");
+        let (Some(i), Some(Entity::Spline(s))) = (self.index(id), self.entity(id)) else { return Err(no()) };
+        if !s.is_through() { return Err(no()); }
+        let last = match s.pts[..s.count()].iter().position(|&q| q == p) { Some(_) if s.is_closed() && on => return Err(no()), Some(0) => false, Some(k) if k + 1 == s.count() => true, _ => return if on { Err(no()) } else { Ok(None) } };
+        if !on {
+            let Some([_, h, b]) = s.bends().find(|b| b[0] == p) else { return Ok(None) };
+            let line: Vec<EntityId> = self.ents.iter().filter(|e| e.help && e.what == Entity::Line { a: h, b }).map(|e| e.id).collect();
+            self.ents[i].what.let_go([h, b]);
+            self.remove(&line, &[]);
+            return Ok(None);
+        }
+        self.set_handle(id, p, true)?;
+        let Some(Entity::Spline(s)) = self.entity(id) else { return Err(no()) };
+        let Some(h) = s.handle(p) else { return Err(no()) };
+        let line = |t: &Self, b: PointId| t.ents.iter().find(|e| e.what == Entity::Line { a: h, b }).map(|e| e.id);
+        if let Some(b) = s.bend(p) { return Ok(line(self, b)); }
+        let at: Vec<Point2> = s.pts.iter().map(|&q| self.pt(q)).collect();
+        let Some(at) = s.recipe.bend_at(&at, last) else { return Err(no()) };
+        let b = self.push(at);
+        if let Entity::Spline(s) = &mut self.ents[i].what {
+            let s = Arc::make_mut(s);
+            s.pts.push(b);
+            let l = s.pts.len() - 1;
+            if let Recipe::Through { bend, .. } = &mut s.recipe { bend[usize::from(last)] = Some(l); }
+            s.in_order();
+        }
+        Ok(Some(self.put(Entity::Line { a: h, b }, true)))
     }
     /// Puts one more point on a spline through points, where the curve is nearest to `at`. Without handles the curve gives a little there.
     pub fn insert_point(&mut self, id: EntityId, at: Point2) -> Result<PointId, Refusal> {
@@ -282,7 +358,7 @@ impl Sketch {
         if let Entity::Spline(s) = &mut self.ents[i].what {
             let s = Arc::make_mut(s);
             s.pts.insert(k, new);
-            if let Recipe::Through { n, handle, .. } = &mut s.recipe { *n += 1; handle.insert(k, None); for h in handle.iter_mut().flatten() { *h += 1; } }
+            if let Recipe::Through { n, handle, bend, .. } = &mut s.recipe { *n += 1; handle.insert(k, None); for h in handle.iter_mut().chain(bend).flatten() { *h += 1; } }
         }
         Ok(new)
     }
@@ -298,7 +374,7 @@ impl Sketch {
             s.pts.remove(k);
             let left = s.pts.len();
             match &mut s.recipe {
-                Recipe::Through { n, handle, .. } => { *n -= 1; handle.remove(k); for h in handle.iter_mut().flatten() { *h -= 1; } }
+                Recipe::Through { n, handle, bend, .. } => { *n -= 1; handle.remove(k); for h in handle.iter_mut().chain(bend).flatten() { *h -= 1; } }
                 Recipe::Pulled { degree, knots, weights, closed } => {
                     if !weights.is_empty() { weights.remove(k); }
                     *degree = (*degree).min(left - 1);
@@ -314,7 +390,7 @@ impl Sketch {
 
     /// Draws the helper lines that are still missing: along the half axes of an ellipse, and along the handles of a spline.
     pub(crate) fn dress(&mut self, id: EntityId) {
-        let l: Vec<[PointId; 2]> = match self.entity(id) { Some(Entity::Ellipse { c, a, b, .. }) => vec![[c, a], [c, b]], Some(Entity::Spline(s)) => s.handles().collect(), _ => return };
+        let l: Vec<[PointId; 2]> = match self.entity(id) { Some(Entity::Ellipse { c, a, b, .. }) => vec![[c, a], [c, b]], Some(Entity::Spline(s)) => s.stems(), _ => return };
         for [a, b] in l { if !self.ents.iter().any(|e| e.what == Entity::Line { a, b }) { self.put(Entity::Line { a, b }, true); } }
     }
 }

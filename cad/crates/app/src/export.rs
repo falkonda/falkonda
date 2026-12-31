@@ -102,6 +102,7 @@ fn rests(at: &[Vec3], tri: &[[u32; 3]], face: &[u32], sits: &[Option<(Vec3, Vec3
 }
 
 /// A body that goes out.
+#[derive(Clone)]
 struct Goes { name: String, material: String, color: Option<[u8; 3]>, /** Faces that look different, and how many there are. */ faces: Vec<(usize, [u8; 3])>, count: usize, body: kern_occt::Body, /** Where it still has to be moved to. */ place: Option<kern_math::Transform> }
 
 fn skins(bodies: &[Goes], chord: f64, turn: f64) -> Result<Vec<Skin>, String> {
@@ -124,6 +125,13 @@ fn stl(skins: &[Skin], to: &[Place]) -> Vec<u8> {
         out.extend([0, 0]);
     } }
     out
+}
+
+/// One body as 3MF, just as it lies on the plate of a printer.
+pub fn placed(name: &str, material: &str, color: Option<[u8; 3]>, s: app_print::Shape, m: &app_print::Place) -> Vec<u8> {
+    let skin = Skin { name: name.into(), material: material.into(), color, at: s.points.iter().map(|p| Vec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))).collect(), tri: s.tri.to_vec(), rests: vec![] };
+    let row = |k: usize| Vec3::new(m[k], m[k + 1], m[k + 2]);
+    three_mf(name, &[skin], &[([row(0), row(4), row(8)], Vec3::new(-m[3], -m[7], -m[11]))])
 }
 
 fn xml(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
@@ -213,6 +221,8 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
             Some(Err(why)) => side.kid(note(t, Mood::Bad, why, vec![])),
             None => side.kid(kv(t, "Triangles", text("Counting", body()).ink(t.ink3))),
         };
+        let out = bodies(w).iter().filter(|g| g.body.sheet).count();
+        if out > 0 && matches!(e.skins, Some(Ok(_))) { side = side.kid(note(t, Mood::Warn, &if out == 1 { "The surface is left out, it has no thickness".to_string() } else { format!("{out} surfaces are left out, they have no thickness") }, vec![])); }
         side = side.kid(kv(t, "Off by at most", value(t, format!("{} mm", fmt(FINE[e.fine].1, 3)))));
     }
     if way.id != "picture" && way.id != "text" { let n = w.asm.as_ref().map_or_else(|| bodies(w).len(), |a| a.pieces.len()); if n > 1 { side = side.kid(kv(t, "Bodies", value(t, n.to_string()))); } let s = w.bounds().size(); side = side.kid(kv(t, "Size", value(t, format!("{} × {} × {}", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))))); }
@@ -277,7 +287,10 @@ impl App {
         let Some(e) = &self.export else { return };
         let now = (w.id, w.no, e.fine);
         if !matches!(WAYS[e.way].id, "print" | "stl") || e.asked == Some(now) { return; }
-        let (list, fine) = (bodies(w), FINE[e.fine]);
+        // a surface has no thickness, so there is nothing of it to print
+        let (all, fine) = (bodies(w), FINE[e.fine]);
+        let list: Vec<Goes> = all.iter().filter(|g| !g.body.sheet).cloned().collect();
+        if list.is_empty() && !all.is_empty() { if let Some(e) = &mut self.export { (e.asked, e.skins) = (Some(now), Some(Err("A surface cannot be printed. Give it a thickness first.".into()))); } return; }
         if let Some(e) = &mut self.export { (e.asked, e.skins) = (Some(now), None); }
         self.worker.later(move |_| { let r = settle(&list).and_then(|l| skins(&l, fine.1, fine.2)).map(Arc::new); move |a: &mut App| if let Some(e) = &mut a.export && e.asked == Some(now) { e.skins = Some(r); a.dirty = true; } });
     }

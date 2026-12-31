@@ -385,7 +385,7 @@ fn curves_that_cannot_be() {
 /// Whatever is done to random curves: nothing breaks, what is refused changes nothing, and what is left holds.
 #[test]
 fn anything_with_curves() {
-    let (mut ok, mut no) = ([0; 6], [0; 6]);
+    let (mut ok, mut no) = ([0; 7], [0; 7]);
     for seed in 1..=60 {
         let mut r = Rnd(seed * 7919);
         let mut s = Sketch::new();
@@ -401,14 +401,15 @@ fn anything_with_curves() {
             let p = PointId::new(1 + r.below(s.points().len() - 1) as u32);
             let q = PointId::new(1 + r.below(s.points().len() - 1) as u32);
             let before = s.clone();
-            let what = r.below(6);
+            let what = r.below(7);
             let mut said = String::new();
             let done = match what {
-                0 => { let k: Ask = match r.below(6) { 0 => K::On(p, e).into(), 1 => K::Together(p, q).into(), 2 => K::Concentric(e, f).into(), 3 => K::Gap(p, e).value(r.between(2.0, 20.0)), _ => K::Tangent(e, f).into() }; said = format!("{k:?}"); s.add(k).is_ok() }
+                0 => { let k: Ask = match r.below(9) { 6.. => K::Curvature(e, f).into(), 0 => K::On(p, e).into(), 1 => K::Together(p, q).into(), 2 => K::Concentric(e, f).into(), 3 => K::Gap(p, e).value(r.between(2.0, 20.0)), _ => K::Tangent(e, f).into() }; said = format!("{k:?}"); s.add(k).is_ok() }
                 1 => s.trim(e, r.place(40.0)).is_ok(),
                 2 => s.fillet(&[p], r.between(1.0, 6.0)).is_ok(),
                 3 => s.mirror(&[e], if r.next() < 0.5 { X } else { f }).is_ok(),
                 4 => { let mut d = if r.next() < 0.5 { Drag::point(p) } else { let g = s.piece(e).unwrap().at(r.next()).0; Drag::entity(e, g) }; let (a, b) = (r.place(50.0), r.place(50.0)); d.step(&mut s, a).ok && d.step(&mut s, b).ok }
+                5 => s.set_bend(e, p, r.next() < 0.8).is_ok(),
                 _ => { s.remove(&[e], &[]); true }
             };
             if done { ok[what] += 1; } else { no[what] += 1; }

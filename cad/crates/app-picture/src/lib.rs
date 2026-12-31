@@ -1,6 +1,7 @@
 //! A part in real light: turns what is chosen for a picture into lamps, ground, surfaces and a camera for the renderer.
 //! Knows neither the window nor the kernel.
 pub mod apart;
+pub mod base;
 pub mod film;
 pub mod label;
 pub mod letters;

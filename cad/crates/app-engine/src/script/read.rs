@@ -47,6 +47,7 @@ pub fn read(eng: &Engine, part: &Part, built: &Built, script: &Script, line: &st
     let r = Reader { eng, part, built, script, src: line, copied: copies(eng, built), next: part.clone(), made: vec![], on: vec![], name: None };
     match &s.kind {
         StmtKind::Assign { vars, value } if vars.len() == 1 => r.assign(&vars[0], value),
+        StmtKind::Assign { vars, value } if vars.len() == 2 && split_of(value).is_some() => r.halves(value, None),
         StmtKind::Aug { var, op, value } => r.change(var, *op, value),
         StmtKind::Expr(e) => r.call(e),
         StmtKind::For { .. } | StmtKind::While { .. } => Err("A loop has no step of its own. ring(6,20) and grid(3,2,10,10) give many places at once, and Pattern repeats a step.".into()),
@@ -255,7 +256,7 @@ impl<'a> Reader<'a> {
         Some(match &**name {
             "volume" => Fact::Volume(mass()?.iter().map(|m| m.volume).sum()),
             "area" => Fact::Area(mass()?.iter().map(|m| m.area).sum()),
-            "center" => { let l = mass()?; let v: f64 = l.iter().map(|m| m.volume).sum(); Fact::Center(l.iter().fold(Vec3::ZERO, |p, m| p + m.center * (m.volume / v))) }
+            "center" => { let l = mass()?; let much = |m: &kern_script::kernel::Mass| if l.iter().all(|m| m.volume == 0.0) { m.area } else { m.volume }; let v: f64 = l.iter().map(much).sum(); Fact::Center(l.iter().fold(Vec3::ZERO, |p, m| p + m.center * (much(m) / v))) }
             "size" => Fact::Size(all()?.size()),
             "box" => Fact::Box(all()?),
             "solids" => Fact::Solids(of.len()),
@@ -269,6 +270,9 @@ impl<'a> Reader<'a> {
         let own = self.own(word);
         // `b=b.fillet(2,Z)` is the same as the call alone
         if self.body(word).is_some() {
+            if let Ex::Index(l, i) = &e.kind && split_of(l).is_some_and(|b| matches!(&b.kind, Ex::Name(n) if &**n == word)) { let i = self.value(i)?; if i != 0.0 && i != 1.0 { return Err("A split gives two parts, [0] and [1]".into()); } return self.halves(l, Some(i == 1.0)); }
+            // `b=sew(b,...)` keeps its name too
+            if let Ex::Call { name, args } = &e.kind && &**name == "sew" && args.iter().any(|a| matches!(&a.value.kind, Ex::Name(n) if &**n == word)) { return self.sewn(args); }
             let mut at = e;
             while let Ex::Method { recv, .. } = &at.kind { at = recv; }
             if !matches!(&at.kind, Ex::Name(n) if &**n == word) { return Err(format!("{word} is a body already. Give the new one another name.")); }
@@ -291,6 +295,45 @@ impl<'a> Reader<'a> {
         self.name = (word != "b").then(|| word.replace('_', " "));
         // a copy of a body that is moved
         if let Ex::Method { recv, name, args } = &e.kind && let Some(of) = self.bodies(recv) && matches!(&**name, "at" | "rotate") { return self.moved(of, name, args.as_deref().unwrap_or(&[]), Some(word)); }
+        // a surface aside of another one
+        if let Ex::Method { recv, name, args } = &e.kind && &**name == "offset" && (matches!(&recv.kind, Ex::Method { name, .. } if &**name == "surface") || self.bodies(recv).is_some_and(|l| self.solids(&l).iter().all(|b| b.body.sheet))) {
+            let mut a = Args::new(args.as_deref().unwrap_or(&[]));
+            let d = self.num(a.next("d").ok_or("How far? For example s.offset(2)")?)?;
+            a.end("offset")?;
+            let faces = match &recv.kind {
+                Ex::Method { recv: r, name, args } if &**name == "surface" => {
+                    if args.as_ref().is_some_and(|a| !a.is_empty()) { return Err(".surface() takes nothing".into()); }
+                    match &r.kind { Ex::Method { recv, name, args } if &**name == "faces" => self.some_faces(recv, args.as_deref().unwrap_or(&[]))?, _ => return Err("Only faces that are there already go aside here, such as b.faces(top).surface().offset(2)".into()) }
+                }
+                _ => self.some_faces(recv, &[])?,
+            };
+            self.make(Does::Sheet(Sheet { faces, d, ..Sheet::default() }));
+            self.christen(word);
+            return Ok(self.ready(format!("New surface, {word}")));
+        }
+        // surfaces out of faces or shapes, and surfaces sewn together
+        match &e.kind {
+            Ex::Method { recv, name, args } if &**name == "surface" && args.as_ref().is_none_or(|a| a.is_empty()) && let Ex::Method { recv, name, args } = &recv.kind && &**name == "faces" && self.bodies(recv).is_some() => {
+                let faces = self.some_faces(recv, args.as_deref().unwrap_or(&[]))?;
+                self.make(Does::Sheet(Sheet { faces, ..Sheet::default() }));
+                self.christen(word);
+                return Ok(self.ready(format!("New surface, {word}")));
+            }
+            Ex::Call { name, args } if &**name == "patch" => {
+                let q = self.over(args, &[])?;
+                self.make(Does::Patch(Patch { sew: false, ..q }));
+                self.christen(word);
+                return Ok(self.ready(format!("New surface, {word}")));
+            }
+            Ex::Call { name, args } if &**name == "ruled" => {
+                let q = self.strips(args, &[])?;
+                self.make(Does::Ruled(Ruled { sew: false, ..q }));
+                self.christen(word);
+                return Ok(self.ready(format!("New surface, {word}")));
+            }
+            Ex::Call { name, args } if &**name == "sew" => return self.sewn(args),
+            _ => {}
+        }
         if self.bodies(e).is_some() { return Err(format!("{} and {word} would be the same body. Move the copy: {word}={}.at(50,0,0)", self.text(e), self.text(e))); }
         let l = self.lump(e)?;
         self.set(l, Blend::New, &[])?;
@@ -300,7 +343,7 @@ impl<'a> Reader<'a> {
     /// The new body gets the name of its variable as well, unless that is the usual one.
     fn christen(&mut self, word: &str) {
         if word == "b" { return; }
-        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_)))) else { return };
+        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_)))) else { return };
         let b = Name { step: id, piece: 0 };
         let look = app_doc::BodyLook { name: sentence(&word.replace('_', " "), None), ..self.next.look(b) };
         self.next.set_look(b, look);
@@ -366,7 +409,12 @@ impl<'a> Reader<'a> {
                     ("count", Some((_, l))) => match self.chosen(&of, what, l) { Ok(Said::Picks { on, .. }) => Ok(Said::Fact(Fact::Number(on.len() as f64))), Ok(s) => Ok(s), Err(_) => Ok(Said::Ask) },
                     ("fillet" | "chamfer", _) => self.blended(&of, &**name == "fillet", args, first.map(|f| f.1)),
                     ("shell" | "draft", _) => self.walls(&of, &**name == "shell", args, first.map(|f| f.1)),
+                    ("remove" | "replace", _) => self.gone(&of, &**name == "replace", args, first.map(|f| f.1)),
                     ("hole", _) => self.hole(&of, args, first.map(|f| f.1)),
+                    ("thicken", None) => self.thicker(of, args),
+                    ("extend", _) => self.further(of, args, first.map(|f| f.1)),
+                    ("split", None) => Err(format!("Give both parts a name: low,high={}", self.text(e))),
+                    ("surface", _) => Err(format!("Give it a name: s={}", self.text(e))),
                     ("at" | "rotate", None) => self.moved(of, name, args, None),
                     ("mirror", None) => Err(format!("To keep both halves write {}+={}", self.text(recv), self.text(e))),
                     ("offset" | "scale" | "section" | "cut" | "union" | "intersect" | "around" | "on", _) => Err(match &**name { "cut" => "Write b-=… to cut something away".into(), "union" => "Write b+=… to add something".into(), "intersect" => "Write b&=… to keep the common part".into(), n => format!("A part has no step for .{n} yet") }),
@@ -505,6 +553,35 @@ impl<'a> Reader<'a> {
         out
     }
 
+    /// `to=4`, `to=[3,2]` at equal distances, or `to=[[0.3,3],[1,2]]` with places.
+    fn vary(&self, e: &Expr, r: &Num, ease: Option<&Expr>) -> Say<Vary> {
+        let how = "Write to=4, to=[2,3,4] for equal distances, or to=[[0.3,2],[1,4]] with places from 0 to 1";
+        let soft = self.yes(ease)?;
+        let Ex::List(l) = &e.kind else { return Ok(Vary { to: self.more(Some(e), how)?, by: vec![], soft }) };
+        let mut by: Vec<Width> = vec![];
+        for (i, e) in l.iter().enumerate() {
+            let (at, r) = match &e.kind {
+                Ex::List(p) => { let [at, r] = &p[..] else { return Err(how.into()) }; (self.percent(at)?, r) }
+                _ => (exact((i + 1) as f64 * 100.0 / l.len() as f64), e),
+            };
+            by.push(Width { at, r: self.more(Some(r), how)? });
+        }
+        let at: Vec<f64> = by.iter().map(|w| self.v(&w.at)).collect();
+        if at.is_empty() || at[0] <= 0.0 || at.windows(2).any(|w| w[1] <= w[0]) || at[at.len() - 1] > 100.0 + 1e-9 { return Err("The places in to go up from 0 to 1".into()); }
+        // without a place at the end the last radius stays
+        let to = by.last().map_or_else(|| r.clone(), |w| w.r.clone());
+        if at[at.len() - 1] > 100.0 - 1e-9 { by.pop(); }
+        Ok(Vary { to, by, soft })
+    }
+    /// A place from 0 to 1 as the part keeps it.
+    fn percent(&self, e: &Expr) -> Say<Num> {
+        let (v, n) = (self.value(e)? * 100.0, self.num(e)?);
+        if sums::plain(&n.0) { return Ok(exact((v * 1e9).round() / 1e9)); }
+        let fits = |t: &str| self.built.values.of(t).is_ok_and(|x| (x - v).abs() <= 1e-9 * v.abs().max(1.0));
+        let short = n.0.trim_end().strip_suffix("100").and_then(|t| t.trim_end().strip_suffix('/')).map(str::trim).filter(|t| fits(t));
+        Ok(Num(short.map_or_else(|| format!("({})*100", n.0), str::to_string)))
+    }
+
     fn blended(mut self, of: &[Name], round: bool, args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
         let what = if round { "fillet" } else { "chamfer" };
         let mut a = Args::new(args);
@@ -513,6 +590,9 @@ impl<'a> Reader<'a> {
         let own = a.rest.iter().position(|e| self.is_number(e)).map(|i| a.rest.remove(i));
         let r = match (own, a.take(size)) { (Some(_), Some(_)) => return Err(format!("The size is there twice. For edges of one size write: all and {size}=…")), (a, b) => self.more(a.or(b), &format!("How big? For example b.{what}(1,top)"))? };
         let smooth = round && self.yes(a.take("smooth"))?;
+        let (to, ease) = if round { (a.take("to"), a.take("ease")) } else { (None, None) };
+        let vary = match to { Some(e) => Some(self.vary(e, &r, ease)?), None if ease.is_some() => return Err("ease belongs to a radius that changes, such as b.fillet(1,Z,to=4,ease=True)".into()), None => None };
+        if smooth && vary.is_some() { return Err("A smooth round cannot change its size: leave out smooth or to".into()); }
         let (d2, on) = (a.take("d2").filter(|_| !round), a.take("on").filter(|_| !round));
         let l = self.look(of)?;
         let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
@@ -521,12 +601,12 @@ impl<'a> Reader<'a> {
         let at = Self::corners(&l, &hit);
         if at.is_empty() { return Err("There is no corner here: the faces already meet smoothly".into()); }
         let n = hit.iter().filter(|i| l.topo.edges[**i].bend != Bend::Smooth).count();
-        let say = format!("{n} {} {}", if n == 1 { "edge" } else { "edges" }, if smooth { "smoothly rounded" } else if round { "rounded" } else { "chamfered" });
-        if round { self.make(Does::Round(Round { at, r, smooth })); return Ok(self.ready(say)); }
-        let Some(d2) = d2 else { self.make(Does::Chamfer(Chamfer { at, r, other: None })); return Ok(self.ready(say)) };
+        let say = format!("{n} {} {}", if n == 1 { "edge" } else { "edges" }, if vary.is_some() { "rounded with a changing radius" } else if smooth { "smoothly rounded" } else if round { "rounded" } else { "chamfered" });
+        if round { self.make(Does::Round(Round { at, r, smooth, vary })); return Ok(self.ready(say)); }
+        let Some(d2) = d2 else { self.make(Does::Chamfer(Chamfer { at, r, ..Default::default() })); return Ok(self.ready(say)) };
         // two sizes: it counts which side is which
         let other = self.more(Some(d2), "")?;
-        if (self.v(&other) - self.v(&r)).abs() < 1e-12 { self.make(Does::Chamfer(Chamfer { at, r, other: None })); return Ok(self.ready(say)); }
+        if (self.v(&other) - self.v(&r)).abs() < 1e-12 { self.make(Does::Chamfer(Chamfer { at, r, ..Default::default() })); return Ok(self.ready(say)); }
         let on = on.ok_or("With two sizes it has to be said where the first one is measured, such as on=top")?;
         let s = self.sel(&l, on)?;
         let sides = self.fits(&l, &s, What::Faces)?;
@@ -540,8 +620,8 @@ impl<'a> Reader<'a> {
             let lead = if Self::face_of(&l, f[1]) < Self::face_of(&l, f[0]) { f[1] } else { f[0] };
             if side == lead { mine.push(p); } else { turned.push(p); }
         }
-        if !mine.is_empty() { self.make(Does::Chamfer(Chamfer { at: mine, r: r.clone(), other: Some(other.clone()) })); }
-        if !turned.is_empty() { self.make(Does::Chamfer(Chamfer { at: turned, r: other, other: Some(r) })); }
+        if !mine.is_empty() { self.make(Does::Chamfer(Chamfer { at: mine, r: r.clone(), other: Some(other.clone()), ..Default::default() })); }
+        if !turned.is_empty() { self.make(Does::Chamfer(Chamfer { at: turned, r: other, other: Some(r), ..Default::default() })); }
         Ok(self.ready(say))
     }
 
@@ -573,6 +653,179 @@ impl<'a> Reader<'a> {
         let (from, way) = self.plane(k, &level);
         self.make(Does::Draft(Draft { faces: faces(&hit), from, angle: if way == up { deg } else { neg(&deg) } }));
         Ok(self.ready(format!("{} {} tilted", hit.len(), if hit.len() == 1 { "face" } else { "faces" })))
+    }
+
+    /// Takes faces away, or lets the surface of another face or a plane take their place.
+    fn gone(mut self, of: &[Name], swap: bool, args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let what = if swap { Some(a.next("by").ok_or("What takes their place? For example b.replace(c.faces(bottom),top)")?) } else { None };
+        let l = self.look(of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, &a)?, first) { (Some(a), Some(b)) => Sel::And(vec![b, a]), (a, b) => a.or(b).ok_or("Which faces? For example b.remove(round)")? };
+        let hit = self.fits(&l, &s, What::Faces)?;
+        let faces: Vec<Face> = hit.iter().filter_map(|i| Self::face_of(&l, *i)).collect();
+        let n = format!("{} {}", hit.len(), if hit.len() == 1 { "face" } else { "faces" });
+        let Some(what) = what else { self.make(Does::Erase(Erase { faces })); return Ok(self.ready(format!("{n} deleted"))) };
+        let by = match &what.kind {
+            Ex::Method { recv, name, args } if &**name == "faces" => {
+                let other = self.bodies(recv).ok_or_else(|| format!("Nothing is called {}", self.text(recv)))?;
+                let l = self.look(&other)?;
+                let s = self.said(&l, &Args::new(args.as_deref().unwrap_or(&[])))?.unwrap_or(Sel::Word(Word::All));
+                let hit = self.fits(&l, &s, What::Faces)?;
+                let [one] = hit[..] else { return Err(format!("One face takes their place, and these are {}", hit.len())) };
+                On::Face(Self::face_of(&l, one).ok_or("That face is gone")?)
+            }
+            _ => {
+                let (form, at, _, n) = self.flat(what)?;
+                let (k, _) = main(n).ok_or("Draw this plane with Plane first, it leans")?;
+                let base = if let Form::Drawn(l) = &form { l.first().map_or(0.0, |p| part_of(p.frame.origin(), k)) } else { 0.0 };
+                self.plane(k, &if base == 0.0 { at[k].clone() } else { add(&at[k], &exact(base)) }).0
+            }
+        };
+        self.make(Does::Swap(Swap { faces, by: Some(by) }));
+        Ok(self.ready(format!("{n} replaced")))
+    }
+
+    /// The faces of a body that these words choose.
+    fn some_faces(&self, of: &Expr, args: &[Arg]) -> Say<Vec<Face>> {
+        let of = self.bodies(of).ok_or_else(|| format!("Nothing is called {}", self.text(of)))?;
+        let l = self.look(&of)?;
+        let s = self.said(&l, &Args::new(args))?.unwrap_or(Sel::Word(Word::All));
+        Ok(self.fits(&l, &s, What::Faces)?.iter().filter_map(|i| Self::face_of(&l, *i)).collect())
+    }
+
+    /// `b=sew(a,b)`, or `b=sew(b,patch(...))` in one step.
+    fn sewn(mut self, args: &[Arg]) -> Say<Said> {
+        self.name = None;
+        let mut a = Args::new(args);
+        if let Some(i) = a.rest.iter().position(|e| matches!(&e.kind, Ex::Call { name, .. } if matches!(&**name, "patch" | "ruled"))) {
+            let Ex::Call { name, args } = &a.rest.remove(i).kind else { return Err("What should be sewn?".into()) };
+            let mut others = vec![];
+            for e in std::mem::take(&mut a.rest) { others.extend(self.bodies(e).ok_or_else(|| format!("Nothing is called {}", self.text(e)))?); }
+            a.end("sew")?;
+            let does = if &**name == "patch" { Does::Patch(self.over(args, &others)?) } else { Does::Ruled(self.strips(args, &others)?) };
+            let said = if matches!(does, Does::Patch(_)) { "Patched" } else { "A strip stands on it" };
+            self.on = others;
+            self.make(does);
+            return Ok(self.ready(said));
+        }
+        let gap = a.take("gap").map(|e| self.more(Some(e), "")).transpose()?;
+        let mut bodies = vec![];
+        for e in &a.rest { for b in self.bodies(e).ok_or_else(|| format!("Nothing is called {}", self.text(e)))? { if !bodies.contains(&b) { bodies.push(b); } } }
+        a.rest.clear();
+        a.end("sew")?;
+        self.on = bodies.clone();
+        self.make(Does::Sew(Sew { bodies, gap: gap.unwrap_or(Sew::default().gap) }));
+        Ok(self.ready("Sewn together"))
+    }
+
+    /// Edges, or a whole surface for all of its open ones. `around` are the bodies they are on.
+    fn rims(&self, e: &Expr, say: &str, edges: &mut Vec<app_doc::Edge>, bodies: &mut Vec<Name>, around: &mut Vec<Name>) -> Say<()> {
+        if let Ex::Method { recv, name, args } = &e.kind && &**name == "edges" {
+            let of = self.bodies(recv).ok_or_else(|| format!("Nothing is called {}", self.text(recv)))?;
+            let l = self.look(&of)?;
+            let s = self.said(&l, &Args::new(args.as_deref().unwrap_or(&[])))?.unwrap_or(Sel::Word(Word::All));
+            for i in self.fits(&l, &s, What::Edges)? {
+                let (b, k) = Self::there(&l, What::Edges, i);
+                if let Some(Pick::Edge(e)) = pick_edge(l.of[b], k) { edges.push(e); if !around.contains(&l.of[b].id) { around.push(l.of[b].id); } }
+            }
+        } else {
+            for b in self.bodies(e).ok_or(say)? { if !bodies.contains(&b) { bodies.push(b); } if !around.contains(&b) { around.push(b); } }
+        }
+        Ok(())
+    }
+
+    /// What `ruled(...)` makes. `others` are the surfaces it is sewn to: those that it stands on, and no more.
+    fn strips(&mut self, args: &[Arg], others: &[Name]) -> Say<Ruled> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let mut q = Ruled::default();
+        let mut around = vec![];
+        let of = a.next("edges").ok_or("On which edges? For example ruled(b.edges(top),10)")?;
+        self.rims(of, "It takes edges or a whole surface, such as ruled(b.edges(top),10)", &mut q.edges, &mut q.bodies, &mut around)?;
+        q.d = self.num(a.next("d").ok_or("How long? For example ruled(b.edges(top),10)")?)?;
+        if let Some(e) = a.next("angle") { q.angle = self.num(e)?; }
+        if let Some(e) = a.next("along") {
+            let (k, up) = main(self.dir(e)?).ok_or("It goes along X, Y or Z here. Any other direction is picked in the window, from an edge or a face")?;
+            (q.dir, q.flip) = (Some([Axis::X, Axis::Y, Axis::Z][k].clone()), !up);
+        }
+        q.other = self.yes(a.next("other"))?;
+        a.end("ruled")?;
+        if !others.is_empty() && (around.iter().any(|b| !others.contains(b)) || others.iter().any(|b| !around.contains(b))) { return Err("It is sewn to the surface it stands on. Make it first, p=ruled(...), and sew the rest afterwards".into()); }
+        Ok(q)
+    }
+
+    /// What `patch(...)` fills. `others` are the surfaces it is sewn to: those around it, and no more.
+    fn over(&mut self, args: &[Arg], others: &[Name]) -> Say<Patch> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let mut q = Patch { smooth: self.yes(a.take("smooth"))?, ..Patch::default() };
+        if let Some(e) = a.take("bulge") { let n = self.num(e)?; q.bulge = times(&n, 100.0); }
+        let mut around: Vec<Name> = vec![];
+        for e in std::mem::take(&mut a.rest) { self.rims(e, "A patch takes open edges or a whole surface here, such as patch(b.edges(top))", &mut q.edges, &mut q.bodies, &mut around)?; }
+        a.end("patch")?;
+        if q.edges.is_empty() && q.bodies.is_empty() { return Err("What should it fill? For example patch(b.edges(top))".into()); }
+        if !others.is_empty() && (around.iter().any(|b| !others.contains(b)) || others.iter().any(|b| !around.contains(b))) { return Err("A patch is sewn to the surfaces around it. Make the patch first, p=patch(...), and sew the rest afterwards".into()); }
+        Ok(q)
+    }
+
+    /// Lets surfaces go on beyond open edges.
+    fn further(mut self, of: Vec<Name>, args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let d = match a.take("d") { Some(e) => e, None => { let i = a.rest.iter().position(|e| self.is_number(e)).ok_or("How far? For example s.extend(5)")?; a.rest.remove(i) } };
+        let d = self.num(d)?;
+        let l = self.look(&of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, &a)?, first) { (Some(a), Some(b)) => Some(Sel::And(vec![b, a])), (a, b) => a.or(b) };
+        let Some(s) = s else { self.make(Does::Extend(Extend { bodies: of, d, ..Extend::default() })); return Ok(self.ready("It goes on beyond all its open edges")) };
+        let hit = self.fits(&l, &s, What::Edges)?;
+        let edges: Vec<app_doc::Edge> = hit.iter().filter_map(|i| { let (b, k) = Self::there(&l, What::Edges, *i); pick_edge(l.of[b], k) }).filter_map(|p| if let Pick::Edge(e) = p { Some(e) } else { None }).collect();
+        let n = edges.len();
+        self.make(Does::Extend(Extend { edges, d, ..Extend::default() }));
+        Ok(self.ready(format!("It goes on beyond {n} {}", if n == 1 { "edge" } else { "edges" })))
+    }
+
+    /// `low,high=b.split(Z,5)` or `b.split(s)` with a surface, or only one of both parts.
+    fn halves(mut self, e: &Expr, front: Option<bool>) -> Say<Said> {
+        let Ex::Method { recv, args, .. } = &e.kind else { return Ok(Said::Ask) };
+        let bodies = self.bodies(recv).ok_or_else(|| format!("Nothing is called {}", self.text(recv)))?;
+        let mut a = Args::new(args.as_deref().unwrap_or(&[]));
+        self.called(&mut a)?;
+        let by = a.next("normal").ok_or("With what? For example low,high=b.split(Z,5) or b.split(s) with a surface s")?;
+        let mut q = Split { bodies: bodies.clone(), one: front.is_some(), flip: front == Some(false), ..Split::default() };
+        if let Some(with) = self.bodies(by) {
+            let [one] = with[..] else { return Err("One surface can split, and these are several".into()) };
+            q.with = Some(one);
+        } else if let Ex::Method { recv, name, args } = &by.kind && &**name == "faces" {
+            let [one] = self.some_faces(recv, args.as_deref().unwrap_or(&[]))?[..] else { return Err("One face can split. For more of them make a surface of its own: s=….surface()".into()) };
+            q.by = On::Face(one);
+        } else {
+            let n = self.dir(by)?;
+            let at = a.next("pos").map(|e| self.num(e)).transpose()?.unwrap_or_else(|| exact(0.0));
+            let (k, up) = main(n).ok_or("Draw this plane with Plane first, it leans")?;
+            let (on, looks) = self.plane(k, &if up { at } else { neg(&at) });
+            q.by = on;
+            q.flip ^= q.one && looks != up;
+        }
+        a.end("split")?;
+        self.on = bodies;
+        self.make(Does::Split(q));
+        Ok(self.ready(if front.is_some() { "One part is left" } else { "Split in two" }))
+    }
+
+    /// Gives surfaces a thickness.
+    fn thicker(mut self, of: Vec<Name>, args: &[Arg]) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let both = self.yes(a.take("center"))?;
+        let t = self.num(a.next("t").ok_or("How thick? For example s.thicken(2)")?)?;
+        a.end("thicken")?;
+        let back = self.v(&t) < 0.0;
+        let stands = if both { Stands::Middle } else if back { Stands::In } else { Stands::Out };
+        self.make(Does::Thicken(Thicken { bodies: of, t: if back { neg(&t) } else { t }, stands, ..Thicken::default() }));
+        Ok(self.ready("It is solid now"))
     }
 
     /// Moves bodies, or with a name for it a copy of them.
@@ -1192,3 +1445,6 @@ impl Reader<'_> {
     }
 }
 fn add_spot(groups: &mut Vec<(f64, Option<Face>, Vec<Spot>, Option<Circle>)>, z: f64, face: Option<Face>, s: Spot) { match groups.iter_mut().find(|g| (g.0 - z).abs() < 1e-7 && g.1.is_some() == face.is_some()) { Some(g) => g.2.push(s), None => groups.push((z, face, vec![s], None)) } }
+
+/// What `….split(…)` cuts in two.
+fn split_of(e: &Expr) -> Option<&Expr> { match &e.kind { Ex::Method { recv, name, .. } if &**name == "split" => Some(recv), _ => None } }

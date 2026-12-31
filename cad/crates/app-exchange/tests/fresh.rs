@@ -84,3 +84,28 @@ fn what_goes_along_a_curve_in_space_goes_out() {
         }
     }
 }
+
+/// Walls and pulls that begin away from their sketch have no step in the new file yet, and must not turn into something else.
+#[test]
+fn walls_and_late_starts_go_out_as_solids() {
+    let ex = |e: Extrude| { let mut p = part(On::Top, false); let id = p.steps[1].id; if let Does::Extrude(x) = &mut p.step_mut(id).unwrap().does { *x = Extrude { of: x.of, h: x.h.clone(), result: x.result.clone(), ..e }; } p };
+    for e in [Extrude { thin: Some(2.0.into()), ..Default::default() }, Extrude { start: 7.0.into(), ..Default::default() }] {
+        let p = ex(e);
+        for kind in [Kind::SolidWorks, Kind::Fusion] { let l = save(&p, kind).unwrap().notes; assert!(l.iter().any(|n| n.contains("exact solid")), "{l:?}"); }
+    }
+}
+
+/// A surface has no match in these files, so it stays behind, and that is said.
+#[test]
+fn surfaces_stay_behind() {
+    let mut p = part(On::Top, false);
+    let s = p.add(Does::Sketch(Sketch { draw: Drawing({ let mut s = Paper::new(); s.line(q(-30.0, 0.0), q(-30.0, 20.0)).unwrap(); s }), ..Default::default() }));
+    p.add(Does::Extrude(Extrude { of: s, result: Blend::Skin, ..Default::default() }));
+    let w = save(&p, Kind::Fusion).unwrap();
+    assert!(w.notes.iter().any(|n| n.contains("One surface")), "{:?}", w.notes);
+    let o = open(&w.bytes, "Plate").unwrap();
+    assert!((volume(&o.part) - volume(&p)).abs() < 1e-6 * volume(&p));
+    p.steps.drain(1..2);
+    p.now = p.steps.len();
+    assert!(save(&p, Kind::Fusion).err().unwrap().to_string().contains("Give them a thickness"));
+}
