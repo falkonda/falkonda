@@ -125,6 +125,9 @@ impl Battery {
     }
 }
 
+/// The field of a battery or its plug that tells what it is, such as `LiPo 1200 mAh`.
+pub const FIELD: &str = "Battery";
+
 /// What takes something from the battery.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Taker {
@@ -312,7 +315,12 @@ impl Bench<'_> {
         let new = |part: u32, pad: Option<PadRef>, net: NetId, volts: Option<f64>| {
             let (one, count) = crate::input::cells_of(&view.about(part), volts);
             let ah = crate::ages::capacity(&view, part);
-            Battery { part: Some(part), pad, net, volts: one * f64::from(count), count, cells: Cells::of(one), ah }
+            let mut out = Battery { part: Some(part), pad, net, volts: one * f64::from(count), count, cells: Cells::of(one), ah };
+            // Somebody has said it, and it stays with the design.
+            if let Some(said) = view.footprint(part).field(FIELD) {
+                let _ = out.told(said);
+            }
+            out
         };
         let is_battery = |part: u32| view.part(part).kind == Kind::Battery;
         let mut out: Vec<Battery> = Vec::new();
