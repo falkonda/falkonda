@@ -23,7 +23,6 @@ estimate counted missing room too much and crossings too little. Two better numb
   | all at once | -2.6 % | 84 | -1.0 % | +2.8 % | +94 % |
 
   So no choice beats luck by more than 0.6 %. For which net room is made first (`rescue`) never matters, as nothing is left open there.
-CLIMB
 
 ## The placement
 - `layouts run LIST EFFORTS SEEDS BOARDS` (example of `ecad-arrange`) places a board many times within its edge and routes each layout. `table` and `judge` say what came out,
@@ -60,7 +59,17 @@ CLIMB
   | 17 large ones | 3 each | -3.4 % | -3.7 % | 11 of 17 | 10 (13) | 1,895 (1,850) | 80.7 m (83.8) |
 
   In brackets as it was before. Two of the 56 have nothing that moves. Points went from 9.22 to 9.26 and from 9.21 to 9.25. The router needed a quarter fewer steps on the middle ones. On the large ones it needed 70 % more, all of it in one layout of one board (0609) that left 3 open.
-WHOLE
+- **Whole boards**, as the command makes them (placed within their edge, routed, finished), 54 of the 56, at most 40 s for the search, four boards at once on four busy processors:
+
+  | | Left open | Vias | Track | Points | Time for all | Unconnected in KiCad 11 | Copper, 45 whole ones |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | before | 27 | 472 | 18.80 m | 9.26 | 311 s | 3 | 0 |
+  | learned weights | 26 | 440 | 18.19 m | 9.28 | 321 s | 2 | -2.5 % |
+  | and up to 3 more rounds (`MORE_ROUNDS`) | 26 | 422 | 17.90 m | 9.31 | 863 s | 2 | -5.4 % |
+
+  What is left open is the same few boards each time, where a part has no room within the edge. KiCad's other findings are there too: pads of parts that lie on others
+  (shorts 9, 13 and 13, clearance 6, 5 and 5). The more rounds end by themselves on boards that take long to route (`QUICK`).
+
 
 ## Boards
 - Public boards with a free licence, the list is in [autorouter-contest](autorouter-contest.md). They are not in this repository. Learned from every fourth of the 112 middle ones

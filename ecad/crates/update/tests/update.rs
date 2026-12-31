@@ -473,3 +473,22 @@ fn holes_and_test_points_stay_out_of_the_position_files() {
     assert!(report.is_empty(), "{:?}", texts(&report));
     assert!(text(&board).contains(words));
 }
+
+/// Parts that a person or the placement put under each other stand in no row of new parts.
+#[test]
+fn only_parts_that_were_never_placed_wait() {
+    let new = |x: f64, y: f64| {
+        footprint("Small", "1").replace(r#"(layer "F.Cu")
+"#, &format!("(layer \"F.Cu\") (at {x} {y})\n"))
+    };
+    let waits = |places: &[(f64, f64)]| {
+        let parts: String = places.iter().map(|&(x, y)| new(x, y)).collect();
+        let board = Board::parse(&EMPTY.trim_end().strip_suffix(')').map(|t| format!("{t}{parts})")).unwrap()).unwrap();
+        assert_eq!(board.footprints.len(), places.len());
+        ecad_update::wait(&board)
+    };
+    // Each is 3 mm wide and 1 mm high, and rows are 2 mm apart.
+    assert!(waits(&[(10.0, 10.0), (15.0, 10.0), (10.0, 13.0), (15.0, 13.0)]));
+    assert!(waits(&[(10.0, 10.0), (10.0, 13.0), (10.0, 19.0)]));
+    assert!(!waits(&[(10.0, 10.0), (10.0, 30.0)]));
+}
