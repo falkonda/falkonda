@@ -307,7 +307,7 @@ impl Converter<'_> {
         for r in design.rules.iter().filter(|r| r.kind == RuleKind::Clearance) {
             let Some(who) = self.reach(r) else {
                 let text = "Distances for groups of pins, connections or footprints";
-                let what = format!("{:?} to {:?}", r.of, r.against);
+                let what = format!("{} against {}", Scope::words(&r.of), Scope::words(&r.against));
                 self.report.item(Level::Lost, text, what);
                 continue;
             };
@@ -439,7 +439,7 @@ impl Converter<'_> {
             let max = r.length("MAX_LENGTH").filter(|v| *v > 0.0 && *v < LONGEST).map(length);
             let Some(who) = self.reach(r) else {
                 let text = "Rules for lengths and speed of groups of pins, connections or footprints";
-                self.report.item(Level::Lost, text, format!("{:?}", r.of));
+                self.report.item(Level::Lost, text, Scope::words(&r.of));
                 continue;
             };
             if min.is_some() || max.is_some() {

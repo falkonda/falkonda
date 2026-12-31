@@ -115,7 +115,7 @@ the way round, File > Export. Both are in the tail of the file, in serialised ob
   high byte and the index in the low 24 bits.
 - List 3 is the setup ([1] layers), 4 and 5 pad stacks (0 oval finger, 1 rectangular finger, 2 round, 3 square, 6 and 7
   thermal, 8 anti pad), 8 texts, 10 drawings (upper half of word 10: how many
-  texts, the first in word 18, which is left over if there are none), 11 their pieces, 13 arcs, 14 footprints ([23] bit 0: a via), 17 types
+  texts, the first in word 18, where copper without texts has its net), 11 their pieces, 13 arcs, 14 footprints ([23] bit 0: a via), 17 types
   (footprints in [14..45], each twice), 22 parts (word 16: cluster), 52 to 55 poured copper, 56 and 57 films, 27, 29, 60, 61, 62 and 64 tracks,
   68 clusters, 69 layers (31 records: [0] flags, [2] kind, name at 12, [11] direction, [12] to [15] silk, paste, mask,
   assembly, [16] thickness, [17] copper, [18] epsilon as f32).

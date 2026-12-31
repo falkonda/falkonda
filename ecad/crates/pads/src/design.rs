@@ -466,6 +466,29 @@ pub enum Scope {
     Other(String),
 }
 
+/// In plain words, for the report.
+impl std::fmt::Display for Scope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Scope::All => f.write_str("all"),
+            Scope::Class(n) => write!(f, "the net class {n}"),
+            Scope::Net(n) => write!(f, "the net {n}"),
+            Scope::Pair(a, b) => write!(f, "the connection {a} to {b}"),
+            Scope::Group(n) => write!(f, "the group {n}"),
+            Scope::Part(n) => write!(f, "the part {n}"),
+            Scope::Decal(n) => write!(f, "the footprint {n}"),
+            Scope::Other(n) => f.write_str(n),
+        }
+    }
+}
+
+impl Scope {
+    pub fn words(all: &[Scope]) -> String {
+        let all: Vec<String> = all.iter().map(Scope::to_string).collect();
+        all.join(", ")
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct RuleSet {
     pub of: Vec<Scope>,

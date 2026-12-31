@@ -66,7 +66,7 @@ pub fn convert(design: &Design) -> Converted {
     }
     for (what, n) in &design.skipped {
         let text = "Things in the file that are not known, so they are missing";
-        c.report.item(Level::Lost, text, format!("{n} {what}"));
+        c.report.item(Level::Lost, text, format!("{what} ({n})"));
     }
     let defs = c.layers.defs(design, &mut c.report);
     c.board.layers = defs;

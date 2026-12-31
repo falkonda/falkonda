@@ -229,15 +229,18 @@ fn board_file() -> Vec<u8> {
     lists[3] = list(vec![Row::new(2_500).ints(1, &[2])]);
     // Round and through all layers, 0.9 mm wide with a hole of 0.4 mm.
     lists[4] = list(vec![Row::new(60).ints(0, &[units(90), units(40)]).put(28, &[0xfe, 2, 0, 0])]);
-    // A text on its own, and a drawing without texts that still has a number for its first one.
+    // A text on its own, and copper that has its net where others have their first text.
     let text = Row::new(72).ints(0, &[units(100), units(10)]).ints(2, &at(500, 600)).put(58, &[2, 0, 1]);
     lists[8] = list(vec![text]);
     lists[9] = (b"Hi\0".to_vec(), 1);
     lists[10] = list(vec![
-        Row::new(100).ints(11, &at(300, 300)).ints(18, &[0, 0, 0, 0, 0, 0, 3]),
+        Row::new(100).ints(11, &at(300, 300)).ints(18, &[0, 0, 0, 0, 0, 1, 3]),
     ]);
+    lists[11] = list(vec![Row::new(20).ints(1, &[3]).put(8, &[4, 1])]);
+    lists[12] = list([(0, 0), (50, 0), (0, 50)].map(|c| Row::new(12).ints(0, &at(c.0, c.1)).ints(2, &[-1])).into());
     lists[14] = list(vec![
         Row::new(96).text(0, "R0603").ints(11, &[0]).ints(17, &[0, 2, -1, -1]).ints(22, &[1]),
+        Row::new(96).text(0, "STANDARDVIA").ints(11, &[0]).ints(17, &[2, 1, -1, -1]).ints(22, &[1, 1]),
     ]);
     lists[15] = list(vec![
         Row::new(36).ints(0, &at(-80, 0)).text(20, "1"),
@@ -252,6 +255,9 @@ fn board_file() -> Vec<u8> {
     lists[22] = list(vec![part("R1", 1000), part("R2", 2000)]);
     lists[23] = list(vec![Row::new(140).text(32, "SIG").ints(4, &[1]).ints(7, &[0])]);
     lists[24] = list(vec![Row::new(52).ints(6, &[0, 1, 2, 1])]);
+    // A via of the net, with a flag that says nothing about what it is.
+    let via = Row::new(64).ints(0, &at(1500, 1000)).ints(6, &[14 << 24 | 1, 23 << 24]).put(32, &[0x22]);
+    lists[60] = list(vec![via]);
     lists[69] = list(vec![layer("", 0), layer("Top", 1), layer("Bottom", 1)]);
 
     let mut out = vec![0x00, 0xff, 0x27, 0x20, 0, 0];
@@ -434,7 +440,17 @@ fn texts_belong_to_a_drawing_only_if_it_counts_them() {
     let design = crate::binary::read(&board_file()).unwrap();
     let texts: Vec<_> = design.texts.iter().map(|t| (t.text.as_str(), t.at.x, t.at.y)).collect();
     assert_eq!(texts, [("Hi", 5_000_000.0, 6_000_000.0)]);
-    assert!(design.items.iter().all(|i| i.texts.is_empty()));
+    let [copper] = &design.items[..] else { panic!("{} drawings", design.items.len()) };
+    assert!(copper.texts.is_empty());
+    assert_eq!((copper.net.as_deref(), copper.pieces.len()), (Some("SIG"), 1));
+}
+
+#[test]
+fn vias_with_other_flags_are_vias() {
+    let design = crate::binary::read(&board_file()).unwrap();
+    let points: Vec<_> = design.nets[0].routes.iter().flatten().collect();
+    let [via] = points[..] else { panic!("{} points", points.len()) };
+    assert_eq!((via.via.as_deref(), via.at.x, via.at.y), (Some("STANDARDVIA"), 15_000_000.0, 10_000_000.0));
 }
 
 #[test]

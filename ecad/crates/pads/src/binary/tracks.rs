@@ -20,13 +20,14 @@ const ARC: i32 = 0x100;
 /// How the angle of an arc is stored.
 const WHOLE: f64 = 648_000_000.0;
 
-/// What a joint is, in the lowest byte of its flags.
+/// What a joint is, in the lowest bits of its flags. Others can be set too, such as 0x20 on some pins and vias.
+const KIND: u8 = 7;
 const PIN: u8 = 1;
 const VIA: u8 = 2;
 
 impl Reader<'_> {
     /// A pin of a part by its number, as it is called in lists of nets.
-    fn pin_name(&self, part: usize, number: usize) -> Option<(String, String)> {
+    pub fn pin_name(&self, part: usize, number: usize) -> Option<(String, String)> {
         let r = self.file.get(list::PARTS, part)?;
         let decal = self.file.of(list::DECALS, r, 19)?;
         let pin = decal.index(17)?.checked_add(number.checked_sub(1)?)?;
@@ -91,7 +92,7 @@ impl Reader<'_> {
         let nets = self.nets_of_pins();
         let mut joints: HashMap<(i32, i32), Vec<Joint>> = HashMap::new();
         for r in self.file.all(list::JOINTS) {
-            let kind = r.byte(32);
+            let kind = r.byte(32) & KIND;
             let (of, index) = target(r.int(if kind == PIN { 6 } else { 7 }));
             let net = match (kind, of) {
                 (PIN, list::PARTS) => r.index(7).and_then(|p| nets.get(&(index, p))).copied(),

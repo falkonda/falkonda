@@ -8,7 +8,7 @@ use ecad_geom::Vec2;
 /// In the byte that says what a label is about.
 const SHOWN: u8 = 0x20;
 /// The word of a drawing with its first text, and the one whose upper half says how many there are.
-/// Without any, the first one can be a number that was left there.
+/// Copper without texts has its net there.
 const TEXTS_OF: usize = 18;
 const TEXT_COUNT: usize = 10;
 
@@ -68,12 +68,14 @@ impl Reader<'_> {
                 }
             };
             let origin = self.place(r.int(11), r.int(12));
+            let net = self.file.of(list::NETS, r, TEXTS_OF);
+            let net = net.filter(|_| kind == ItemKind::Copper && r.int(TEXT_COUNT) as u32 >> 16 == 0);
             let item = Item {
                 name: r.text(0, 40),
                 kind,
                 pieces: self.pieces(r, origin),
                 texts: self.texts_of(r, origin),
-                net: None,
+                net: net.map(super::net_name),
                 reuse: None,
             };
             self.design.items.push(item);

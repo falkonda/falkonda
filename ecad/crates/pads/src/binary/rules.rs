@@ -97,7 +97,7 @@ impl<'a> Reader<'a> {
         let all = self.file.classes.as_chunks::<CLASS>().0.iter().map(|r| Record(r));
         self.design.classes = all.map(|r| (r.text(8, 48), Vec::new())).collect();
         if !self.design.classes.is_empty() {
-            self.skip("the nets of the classes of nets");
+            self.skip("which nets are in a net class");
         }
     }
 
@@ -204,7 +204,17 @@ impl<'a> Reader<'a> {
                 Some(part) => Scope::Part(part.text(0, 16)),
                 None => Scope::Other(format!("part {i}")),
             },
-            LINK => Scope::Other(format!("connection {i}")),
+            LINK => {
+                let link = self.file.get(list::LINKS, i);
+                let pin = |part, pin| {
+                    let (part, pin) = link.and_then(|l| l.index(part).zip(l.index(pin)))?;
+                    self.pin_name(part, pin).map(|(part, pin)| format!("{part}.{pin}"))
+                };
+                match (pin(6, 8), pin(7, 9)) {
+                    (Some(a), Some(b)) => Scope::Pair(a, b),
+                    _ => Scope::Other(format!("connection {i}")),
+                }
+            }
             other => Scope::Other(format!("{i} of the kind {other}")),
         }
     }

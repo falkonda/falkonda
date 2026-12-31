@@ -146,7 +146,7 @@ pub fn convert(name: &str, design: &Design) -> Import {
     }
     for (what, count) in &design.skipped {
         let text = "Things in the file that could not be read";
-        report.item(Level::Lost, text, format!("{count} {what}"));
+        report.item(Level::Lost, text, format!("{what} ({count})"));
     }
     let mut schematic = Schematic {
         tops: (0..pages.len()).collect(),
