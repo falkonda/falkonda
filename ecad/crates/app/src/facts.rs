@@ -306,6 +306,7 @@ impl Document {
                         ("X", unit.length(v.position.x as f64)),
                         ("Y", unit.length(v.position.y as f64)),
                     ],
+                    fields: self.ticks_of(Target::Item(item), unit),
                     ..Facts::default()
                 }
             }
@@ -341,6 +342,7 @@ impl Document {
                     .to_owned(),
                     title: format!("{} {}", fp.reference(), p.number).trim().to_owned(),
                     rows,
+                    fields: self.ticks_of(Target::Item(item), unit),
                     links_title: "Part".to_owned(),
                     links,
                     ..Facts::default()

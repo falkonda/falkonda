@@ -19,6 +19,7 @@ mod colors;
 mod draw_footprint;
 mod draw_part;
 mod drawing;
+mod drops;
 mod elsewhere;
 mod house;
 mod differs;
