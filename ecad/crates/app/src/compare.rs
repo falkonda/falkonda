@@ -2,6 +2,7 @@
 //! cooler ones, which are made in the background. Taking one is a single change: with it go finer
 //! rules, and smaller packages in the schematic, and one undo brings all of that back.
 
+use ecad_say::{Said, say, word, code};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::input::Key;
@@ -21,7 +22,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Instant;
 
 /// What the change is called.
-const LABEL: &str = "Take another board";
+const LABEL: &str = word!("Take another board");
 /// Around the boards and between them.
 const GAP: f32 = 28.0;
 /// A board with its words is at least so wide.
@@ -86,7 +87,7 @@ pub(crate) struct Compared {
     has_others: bool,
     running: Option<Running>,
     /// What there is to say about all of them.
-    notes: Vec<String>,
+    notes: Vec<Said>,
 }
 
 /// Smaller packages that came to the schematic with a version of the board.
@@ -162,17 +163,15 @@ fn share(f: &Facts, than: &Facts) -> Option<String> {
     (part.abs() >= 0.01).then(|| format!("{:.0} % {what}", 100.0 * part.abs()))
 }
 
-fn title(is_first: bool, aims: &[Aim]) -> String {
-    let first = is_first.then_some("Yours");
+fn title(is_first: bool, aims: &[Aim]) -> Said {
+    let first = is_first.then_some(say!("Yours"));
     let words = aims.iter().filter_map(|a| match a {
         Aim::Usual => None,
-        Aim::Smallest => Some("smallest"),
-        Aim::Cheapest => Some("cheapest"),
-        Aim::Coolest => Some("coolest"),
+        Aim::Smallest => Some(say!("Smallest")),
+        Aim::Cheapest => Some(say!("Cheapest")),
+        Aim::Coolest => Some(say!("Coolest")),
     });
-    let all = first.into_iter().chain(words).collect::<Vec<_>>().join(", ");
-    let mut letters = all.chars();
-    letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
+    Said::join(first.into_iter().chain(words), ", ")
 }
 
 /// The settings and rules that a board goes by.
@@ -259,17 +258,17 @@ impl App {
         }
         let pages = self.halves().find_map(|d| Some((d.versions.now(), d.pages.as_ref()?)));
         let Some((pages, design)) = pages.map(|(v, p)| (v, p.design.clone())) else {
-            return self.tell("There is no schematic next to this board".to_owned(), false);
+            return self.tell(say!("There is no schematic next to this board"), false);
         };
         let doc = self.halves().find(|d| !d.is_schematic());
         let Some(doc) = doc.filter(|d| !is_open(&d.board)) else {
             let keys = self.keys_for(Command::Whole);
-            return self.tell(format!("First there has to be a board. {keys} makes it"), false);
+            return self.tell(say!("First there has to be a board. {keys} makes it"), false);
         };
         let kind = ecad_outline::find(&doc.board).map(|f| f.form.map(|f| f.kind()));
         let mut notes = Vec::new();
         if !matches!(kind, None | Some(Some(Kind::Rectangle | Kind::Circle))) {
-            notes.push("The others are rectangles. Yours has a shape of its own.".to_owned());
+            notes.push(say!("The others are rectangles. Yours has a shape of its own."));
         }
         let first = One {
             board: doc.board.clone(),
@@ -321,7 +320,7 @@ impl App {
         if let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic() && d.board.beside.is_set) {
             let path = doc.path.clone();
             if let Err(e) = ecad_finish::keep(Arc::make_mut(&mut doc.board), &path) {
-                return self.tell(format!("The rules could not be kept in the project: {e}"), true);
+                return self.tell(say!("The rules could not be kept in the project: {e}"), true);
             }
         }
         let Some(c) = &mut self.compared else { return };
@@ -386,7 +385,7 @@ impl App {
     /// What those are called, for tests.
     pub fn boards_called(&self) -> Vec<String> {
         let Some(c) = &self.compared else { return Vec::new() };
-        c.seen().iter().map(|s| title(s.0 == 0, &s.1)).collect()
+        c.seen().iter().map(|s| title(s.0 == 0, &s.1).into()).collect()
     }
 
     pub(crate) fn time_to_compare(&self) -> Option<f64> {
@@ -415,7 +414,7 @@ impl App {
                 Ok(Err(failure)) => end = Some(failure),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    end.get_or_insert(Some("this program has a fault there".to_owned()));
+                    end.get_or_insert(Some(Said::into(say!("this program has a fault there"))));
                     break;
                 }
             }
@@ -436,11 +435,11 @@ impl App {
         c.running = None;
         let count = c.seen().len() - 1;
         if let Some(e) = failure {
-            return self.tell(format!("The other boards could not be made: {e}"), true);
+            return self.tell(say!("The other boards could not be made: {e}"), true);
         }
         if !is_seen && count > 0 {
             let keys = self.keys_for(Command::Compare);
-            self.tell(format!("Other boards are ready. {keys} shows them side by side"), false);
+            self.tell(say!("Other boards are ready. {keys} shows them side by side"), false);
         }
     }
 
@@ -557,10 +556,10 @@ impl App {
         if given.is_empty() {
             return;
         }
-        let label = if back { "Take the larger packages back" } else { "Take smaller packages" };
+        let label = if back { word!("Take the larger packages back") } else { word!("Take smaller packages") };
         let done = doc.change_design(label, |all, _| {
             for (page, node, footprint) in given {
-                all.page(page).set_field(node, "Footprint", &footprint)?;
+                all.page(page).set_field(node, code("Footprint"), &footprint)?;
             }
             Ok(None)
         });
@@ -568,7 +567,7 @@ impl App {
             c.pages = doc.versions.now();
         }
         if let Err(e) = done {
-            self.tell(format!("The schematic keeps its packages: {e}"), true);
+            self.tell(say!("The schematic keeps its packages: {e}"), true);
         }
     }
 
@@ -627,8 +626,8 @@ impl App {
             let head = title(*i == 0, aims);
             let than = share(&one.facts, &first.facts).filter(|_| *i > 0);
             let lines = match (head.is_empty(), than) {
-                (true, than) => [than.unwrap_or_default(), String::new()],
-                (false, than) => [head, than.unwrap_or_default()],
+                (true, than) => [than.unwrap_or_default().into(), Said::default()],
+                (false, than) => [head, than.unwrap_or_default().into()],
             };
             let bold = if is_picked { BODY.semibold() } else { BODY.medium() };
             ui.text(words.cut_top(STEP), Side::Center, &lines[0], bold);
@@ -661,7 +660,7 @@ impl App {
         let best_at = title(false, aims);
         let head = if is_own { title(true, &[]) } else { best_at.clone() };
         let than = share(&one.facts, &own.facts).filter(|_| !is_own);
-        let head = if head.is_empty() { than.clone().unwrap_or_default() } else { head };
+        let head = if head.is_empty() { Said::from(than.clone().unwrap_or_default()) } else { head };
         ui.text(row, Side::Left, &head, text(theme::TITLE, theme::TEXT).semibold());
         if is_own && !best_at.is_empty() {
             ui.text(rest.cut_top(STEP), Side::Left, &best_at, QUIET);
@@ -680,7 +679,7 @@ impl App {
                 at.y - top
             });
         } else {
-            ui.text(rest.cut_top(STEP), Side::Left, "Measuring your board", QUIET);
+            ui.text(rest.cut_top(STEP), Side::Left, say!("Measuring your board"), QUIET);
         }
 
         ui.fill(Area { x: area.x, w: area.w, h: 1.0, ..below }, 0.0, theme::PANEL_EDGE);
@@ -688,42 +687,42 @@ impl App {
         let (mut takes, mut searches, mut stops) = (false, false, false);
         let button = below.cut_top(theme::BUTTON);
         if c.on_board(version) == Some(c.picked) {
-            ui.text(button, Side::Center, "This one is on the board", QUIET);
+            ui.text(button, Side::Center, say!("This one is on the board"), QUIET);
         } else {
-            takes = ui.main_button("Take this board", button);
+            takes = ui.main_button(say!("Take this board"), button);
         }
         below.cut_top(12.0);
-        ui.text(below.cut_top(STEP), Side::Left, "May be given up for a smaller one", QUIET);
+        ui.text(below.cut_top(STEP), Side::Left, say!("May be given up for a smaller one"), QUIET);
         below.cut_top(2.0);
         let a = &mut c.allowed;
-        let ticks: [(&str, &mut bool); 4] = [
-            ("Parts easy to solder by hand", &mut a.small_parts),
-            ("All parts on one side", &mut a.both_sides),
-            ("Wide tracks and large vias", &mut a.fine),
-            ("Few copper layers", &mut a.layers),
+        let ticks: [(Said, &mut bool); 4] = [
+            (say!("Parts easy to solder by hand"), &mut a.small_parts),
+            (say!("All parts on one side"), &mut a.both_sides),
+            (say!("Wide tracks and large vias"), &mut a.fine),
+            (say!("Few copper layers"), &mut a.layers),
         ];
         for (label, is) in ticks {
-            if ui.check(label, below.cut_top(theme::ROW), label, *is) {
+            if ui.check(&label, below.cut_top(theme::ROW), &label, *is) {
                 *is = !*is;
             }
         }
         below.cut_top(8.0);
         if let Some(running) = &c.running {
             let s = running.since.elapsed().as_secs();
-            let time = format!("{}:{:02} min", s / 60, s % 60);
+            let time = say!("{}:{:02} min", s / 60, s % 60);
             let mut row = below.cut_top(theme::BUTTON);
             let is_stopped = running.watch.is_stopped();
-            let label = if is_stopped { "Stopping…" } else { "Stop" };
+            let label = if is_stopped { say!("Stopping…") } else { say!("Stop") };
             stops = ui.side_button("stop boards", row.cut_right(76.0), label);
-            ui.text(row.cut_top(14.0), Side::Left, "Making more boards", QUIET);
+            ui.text(row.cut_top(14.0), Side::Left, say!("Making more boards"), QUIET);
             ui.text(row, Side::Left, &time, text(theme::SMALL, theme::FAINT));
         } else if c.allowed != c.asked {
             let row = below.cut_top(theme::BUTTON);
-            searches = ui.side_button("search boards", row, "Look for more");
+            searches = ui.side_button("search boards", row, say!("Look for more"));
         } else {
             let words = match seen.len() {
-                1 => "Nothing better was found: yours is it",
-                _ => "These are the best that were found",
+                1 => say!("Nothing better was found: yours is it"),
+                _ => say!("These are the best that were found"),
             };
             ui.text(below.cut_top(theme::BUTTON), Side::Left, words, QUIET);
         }
@@ -759,32 +758,32 @@ fn scale(ui: &mut Ui, area: Area, k: f32) {
         ui.line([x, y - 4.0], [x, y + 4.0], 1.6, theme::CONTROL);
     }
     let words = Area { x: end + 10.0, w: (area.right() - end - 10.0).max(0.0), ..area };
-    ui.text(words, Side::Left, &format!("{mm} mm, all at the same scale"), QUIET);
+    ui.text(words, Side::Left, &say!("{mm} mm, all at the same scale"), QUIET);
 }
 
 /// The numbers of a board beside those of another one.
 fn table(ui: &mut Ui, at: &mut Area, f: &Facts, own: Option<&Facts>, unit: crate::facts::Unit) {
     let both = |of: &dyn Fn(&Facts) -> f64| of(f) > 0.0 || own.is_some_and(|o| of(o) > 0.0);
     let warm = |f: &Facts| f.warmth.as_ref().map_or(0.0, |w| w.part.max(w.board));
-    type Row<'a> = (&'a str, &'a dyn Fn(&Facts) -> String, bool);
+    type Row<'a> = (Said, &'a dyn Fn(&Facts) -> String, bool);
     let count = |n: usize| n.to_string();
     let rows: [Row; 9] = [
-        ("Size", &|f| size(f, unit), true),
-        ("Copper layers", &|f| count(f.layers), true),
-        ("Tracks", &|f| unit.length((f.length.round() * 1e6).round()), true),
-        ("Vias", &|f| count(f.vias), true),
-        ("Parts on the back", &|f| count(f.on_back), both(&|f| f.on_back as f64)),
-        ("Warmest, above the air", &|f| format!("{:.0} °C", warm(f)), both(&warm)),
-        ("Open connections", &|f| count(f.open), both(&|f| f.open as f64)),
-        ("Broken rules", &|f| count(f.faults), both(&|f| f.faults as f64)),
-        ("Tips about signals", &|f| count(f.tips), both(&|f| f.tips as f64)),
+        (say!("Size"), &|f| size(f, unit), true),
+        (say!("Copper layers"), &|f| count(f.layers), true),
+        (say!("Tracks"), &|f| unit.length((f.length.round() * 1e6).round()), true),
+        (say!("Vias"), &|f| count(f.vias), true),
+        (say!("Parts on the back"), &|f| count(f.on_back), both(&|f| f.on_back as f64)),
+        (say!("Warmest, above the air"), &|f| format!("{:.0} °C", warm(f)), both(&warm)),
+        (say!("Open connections"), &|f| count(f.open), both(&|f| f.open as f64)),
+        (say!("Broken rules"), &|f| count(f.faults), both(&|f| f.faults as f64)),
+        (say!("Tips about signals"), &|f| count(f.tips), both(&|f| f.tips as f64)),
     ];
     for (name, of, _) in rows.into_iter().filter(|r| r.2) {
         let mut row = at.cut_top(22.0);
         // The size is too long to stand beside another one.
-        let than = own.map(of).filter(|o| *o != of(f) && name != "Size");
+        let than = own.map(of).filter(|o| *o != of(f) && name != code("Size"));
         let faint = text(theme::SMALL, theme::FAINT);
-        let than = than.map(|t| format!("not {t}"));
+        let than = than.map(|t| say!("not {t}"));
         let w = than.as_ref().map_or(0.0, |t| ui.width(t, faint) + 8.0);
         let old = row.cut_right(w);
         ui.text(row, Side::Left, name, QUIET);
@@ -796,28 +795,22 @@ fn table(ui: &mut Ui, at: &mut Area, f: &Facts, own: Option<&Facts>, unit: crate
 }
 
 /// What makes a board what it is, and what it costs.
-fn said(ui: &mut Ui, at: &mut Area, one: &One, own: &One, notes: &[String], is_own: bool) {
-    let mut lines: Vec<(bool, String)> = Vec::new();
-    let upper = |s: &str| {
-        let mut letters = s.chars();
-        letters
-            .next()
-            .map_or(String::new(), |c| c.to_uppercase().chain(letters).collect::<String>())
-    };
+fn said(ui: &mut Ui, at: &mut Area, one: &One, own: &One, notes: &[Said], is_own: bool) {
+    let mut lines: Vec<(bool, Said)> = Vec::new();
     if !one.missing.is_empty() {
         let names = few(&one.missing);
-        lines.push((true, format!("Not complete: {names} missing, as there is no footprint.")));
+        lines.push((true, say!("Not complete: {names} missing, as there is no footprint.")));
     }
-    lines.extend(one.why.iter().map(|w| (false, format!("{}.", upper(w)))));
+    lines.extend(one.why.iter().map(|w| (false, Said::from(w.clone()).sentence())));
     if !one.swaps.is_empty() {
         let names: Vec<String> = one.swaps.iter().map(|s| s.reference.clone()).collect();
         let text =
-            format!("{} change in the schematic too. Order them in their new size.", few(&names));
+            say!("{} change in the schematic too. Order them in their new size.", few(&names));
         lines.push((true, text));
     }
     let new = |e: &&String| is_own || !own.extras.contains(e);
     let extras = one.extras.iter().filter(new);
-    lines.extend(extras.map(|e| (true, format!("Costs more: {e}."))));
+    lines.extend(extras.map(|e| (true, say!("Costs more: {e}."))));
     if !is_own {
         let lost = lost(own, one);
         lines.extend(lost.map(|l| (true, l)));
@@ -842,27 +835,27 @@ fn said(ui: &mut Ui, at: &mut Area, one: &One, own: &One, notes: &[String], is_o
 }
 
 /// The first of some names, and how many more there are.
-fn few(names: &[String]) -> String {
+fn few(names: &[String]) -> Said {
     const FEW: usize = 6;
     let more = names.len().saturating_sub(FEW);
-    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
-    format!("{}{more}", names[..names.len().min(FEW)].join(", "))
+    let more = if more > 0 { say!(" and {more} more") } else { Said::default() };
+    say!("{}{more}", names[..names.len().min(FEW)].join(", "))
 }
 
 /// What somebody put on a board and the schematic knows nothing of, so that another one lacks it.
-fn lost(own: &One, other: &One) -> Option<String> {
+fn lost(own: &One, other: &One) -> Option<Said> {
     let missing = &other.missing;
     let (own, other) = (&own.board, &other.board);
     let is_there = |r: &str| other.footprints.iter().any(|f| f.reference() == r);
     let has = |r: &str| is_there(r) || missing.iter().any(|m| m == r);
     let parts = own.footprints.iter().map(|f| f.reference()).filter(|r| !has(r));
-    let mut names: Vec<String> = parts.take(4).map(str::to_owned).collect();
+    let mut names: Vec<Said> = parts.take(4).map(|n| Said::name(n.to_owned())).collect();
     let texts = own.texts.len().saturating_sub(other.texts.len());
     match texts {
         0 => {}
-        1 => names.push("a text".to_owned()),
-        n => names.push(format!("{n} texts")),
+        1 => names.push(say!("a text")),
+        n => names.push(say!("{n} texts")),
     }
     (!names.is_empty())
-        .then(|| format!("Not on it, as the schematic lacks it: {}.", names.join(", ")))
+        .then(|| say!("Not on it, as the schematic lacks it: {}.", Said::join(names, ", ")))
 }

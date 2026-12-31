@@ -1,5 +1,6 @@
 //! The app itself, without a window: takes events, gives frames.
 
+use ecad_say::Said;
 use crate::add_parts::{self, Adding};
 use crate::advice::Advice;
 use crate::aide::Aide;
@@ -312,9 +313,19 @@ struct Loading {
 }
 
 pub struct Notice {
+    /// In English, for scripts and tests.
     pub text: String,
+    pub said: Said,
     pub error: bool,
     pub until: f64,
+}
+
+impl Notice {
+    /// More words behind the others.
+    pub(crate) fn add(&mut self, more: Said) {
+        self.text += more.english();
+        self.said += more;
+    }
 }
 
 /// Which parts of the picture need new shapes.
@@ -923,8 +934,9 @@ impl App {
         }
     }
 
-    pub fn tell(&mut self, text: String, error: bool) {
-        self.notice = Some(Notice { text, error, until: self.now + if error { 8.0 } else { 5.0 } });
+    pub fn tell(&mut self, text: impl Into<Said>, error: bool) {
+        let text = text.into();
+        self.notice = Some(Notice { text: text.english().to_owned(), said: text, error, until: self.now + if error { 8.0 } else { 5.0 } });
     }
 
     /// Room that the panels take from the board, in pixels.
