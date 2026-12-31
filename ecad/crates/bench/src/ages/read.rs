@@ -10,6 +10,8 @@ pub(crate) struct Point {
     pub celsius: Option<f64>,
     pub amps: Option<f64>,
     pub volts: Option<f64>,
+    /// Its volts are of direct current.
+    pub is_direct: bool,
     /// Without any current through the contacts.
     pub is_mechanical: bool,
 }
@@ -40,6 +42,17 @@ impl Figures {
 
     pub fn times_by_amps(&self) -> Vec<(f64, f64)> {
         self.with(|p| p.times, |p| p.amps)
+    }
+
+    /// The same for contacts that switch some volts of direct current. Above `calm` volts it counts only if it is told
+    /// for as many.
+    pub fn times_by_amps_at(&self, volts: f64, calm: f64) -> Vec<(f64, f64)> {
+        let high = |p: &Point| p.is_direct && p.volts.is_some_and(|v| v > calm);
+        if volts > calm {
+            return self.with(|p| p.times.filter(|_| high(p) && p.volts.is_some_and(|v| v >= 0.99 * volts)), |p| p.amps);
+        }
+        let usual = self.with(|p| p.times.filter(|_| !high(p)), |p| p.amps);
+        if usual.is_empty() { self.times_by_amps() } else { usual }
     }
 
     pub fn hours(&self) -> Option<f64> {
@@ -92,6 +105,9 @@ fn numbers(text: &str) -> Vec<(f64, String)> {
         }
         let word: String = chars[i..].iter().take_while(|c| c.is_alphabetic() || **c == '°').collect();
         i += word.chars().count();
+        // `110 V DC` is `110 VDC`.
+        let is_direct = word == "V" && chars[i..].iter().skip_while(|c| **c == ' ').take(2).eq(['D', 'C'].iter());
+        let word = if is_direct { "VDC".to_owned() } else { word };
         out.push((number, word));
     }
     out
@@ -123,7 +139,10 @@ pub(crate) fn figures(text: &str) -> Option<Figures> {
             "°C" | "C" | "°" => out.points.last_mut().unwrap_or(&mut before).celsius = Some(number),
             "A" => out.points.last_mut().unwrap_or(&mut before).amps = Some(number),
             "MA" => out.points.last_mut().unwrap_or(&mut before).amps = Some(1e-3 * number),
-            "V" | "VAC" | "VDC" => out.points.last_mut().unwrap_or(&mut before).volts = Some(number),
+            "V" | "VAC" | "VDC" => {
+                let point = out.points.last_mut().unwrap_or(&mut before);
+                (point.volts, point.is_direct) = (Some(number), word == "VDC");
+            }
             _ => {}
         }
     }
@@ -241,6 +260,10 @@ mod tests {
         let memory = of("100000 times, 20 years");
         assert_eq!((memory.times(), memory.remembers), (Some(1e5), Some(20.0)));
         assert_eq!((of("LiPo 1200mAh 3.7V").capacity, of("2.6 Ah").capacity), (Some(1.2), Some(2.6)));
+        let direct = of("100000 at 10 A 250 V AC, 50000 at 0.3 A 110 V DC, 80000 at 10 A 30VDC");
+        assert_eq!(direct.times_by_amps_at(12.0, 30.0), [(100e3, 10.0), (80e3, 10.0)]);
+        assert_eq!(direct.times_by_amps_at(48.0, 30.0), [(50e3, 0.3)]);
+        assert_eq!(direct.times_by_amps_at(220.0, 30.0), []);
         assert_eq!((figures("long"), figures("100nF")), (None, None));
     }
 
