@@ -3,7 +3,8 @@
 
 use super::chips::{Chip, Net, Pin};
 use super::draw::{At, Drawing};
-use ecad_schematic::Shape;
+use crate::list::plate::Legs;
+use ecad_schematic::{PinKind, Shape};
 
 /// A part beside the chip, between two nets.
 #[derive(Clone, Debug)]
@@ -150,13 +151,17 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
     }
     d.wire(&[(start, RAIL), (x, RAIL)]);
     // A pin that says it is an output does not go together with the sign for a source.
-    if !chip.symbol.contains(":SGM66") && !chip.symbol.contains(":SGM62") && !chip.symbol.contains("Linear") {
+    let legs = Legs::new();
+    let is = |net: Net, kind| chip.pins.iter().any(|p| p.net == net && legs.has(chip.symbol, p.numbers, kind));
+    if !is(Net::Out, PinKind::PowerOut) {
         d.flag((x - 4, RAIL));
     }
     d.ports.push(("VOUT".into(), Shape::Output, (x, RAIL), true));
 
     // What only the chip needs.
     let (mut x, mut below) = (22, BELOW + 16);
+    // The chip makes this one by itself, but its symbol calls the pin an input.
+    let mut waits = is(Net::Own, PinKind::PowerIn) && !is(Net::Own, PinKind::PowerOut);
     for b in bits {
         let (a, z) = b.between;
         match (a, z) {
@@ -177,6 +182,10 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
                 d.wire(&[(x, BELOW), (x, BELOW - 2)]);
                 d.label(name(a), (x, BELOW - 2), (0, -1));
                 b.hang(&mut d, (x, BELOW));
+                if a == Net::Own && std::mem::take(&mut waits) {
+                    d.wire(&[(x, BELOW), (x + 4, BELOW)]);
+                    d.flag((x + 4, BELOW));
+                }
                 x += GAP;
             }
             _ => {

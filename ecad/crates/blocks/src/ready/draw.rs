@@ -141,10 +141,16 @@ impl Drawing {
         }
         let far = self.ports.iter().map(|p| p.2.0).chain(self.items.iter().map(|i| i.at.0 + 8)).max().unwrap_or(0);
         let low = self.items.iter().map(|i| i.at.1).max().unwrap_or(0);
+<<<<<<< HEAD
         // Lines of words are 2 mm high, and longer ones than the page is wide go on in the next line.
         let words = wrapped(&self.words.0);
         let low = low.max(self.words.1.1 + (words.lines().count() as i32 * 8 + 4) / 5 - 25);
         let paper = if far > 214 || low > 125 { "A3" } else { "A4" };
+=======
+        // A line of words is 2.06 mm high.
+        let words = self.words.1.1 + self.words.0.lines().count() as i32 * 165 / 100;
+        let paper = if far > 214 || low > 125 || words > 150 { "A3" } else { "A4" };
+>>>>>>> cbcfece0
         head.push_str(&format!("(uuid \"{}\")(paper \"{paper}\")(lib_symbols))", new_id()));
         let page = Page::parse(head).map_err(|e| read(e.to_string()))?;
         let mut items = self.items.clone();

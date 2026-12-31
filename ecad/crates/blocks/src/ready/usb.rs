@@ -19,7 +19,7 @@ pub fn usb_c(ask: UsbC) -> Ready {
         true => (
             "Connector:USB_C_Receptacle_USB2.0_16P",
             "USB-C 16P",
-            "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+            "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12",
             -8,
             18,
         ),

@@ -99,6 +99,11 @@ impl Legs {
         self.libraries.symbol(symbol).ok().map(|s| s.doc)
     }
 
+    /// Whether a pin of the symbol is of this kind, one of those with these numbers.
+    pub fn has(&self, symbol: &'static str, numbers: &[&str], kind: PinKind) -> bool {
+        self.of(symbol).is_ok_and(|all| all.iter().any(|l| l.kind == kind && numbers.contains(&l.number.as_str())))
+    }
+
     fn of(&self, symbol: &'static str) -> Result<Rc<Vec<Leg>>, Refusal> {
         if let Some(legs) = self.known.borrow().get(symbol) {
             return Ok(legs.clone());
@@ -207,9 +212,12 @@ impl<'a> Plate<'a> {
         }
         let room = |side: i32| {
             let own = pins.iter().filter(|(l, _)| l.out.0 == side);
-            own.map(|(l, to)| l.at.0.abs() + 3 + words(to)).max().unwrap_or(0).max(legs.iter().map(|l| l.at.0 * side).max().unwrap_or(0))
+            let names = own.clone().filter(|(_, to)| !is_sign(to)).map(|(_, to)| words(to)).max().unwrap_or(0);
+            own.map(|(l, to)| l.at.0.abs() + if is_sign(to) { names + 10 } else { 3 + words(to) }).max().unwrap_or(0).max(legs.iter().map(|l| l.at.0 * side).max().unwrap_or(0))
         };
-        let (left, right) = (room(-1), room(1));
+        // Its name stands beside or above its right side.
+        let body = legs.iter().map(|l| l.at.0).max().unwrap_or(0);
+        let (left, right) = (room(-1), room(1).max(body + long(&chip.value)));
         let above = -legs.iter().map(|l| l.at.1).min().unwrap_or(0);
         let under = legs.iter().map(|l| l.at.1).max().unwrap_or(0);
         if self.x > LEFT && self.x + left + right > RIGHT {
@@ -221,19 +229,31 @@ impl<'a> Plate<'a> {
         for out in [(0, -1), (0, 1), (-1, 0), (1, 0)] {
             let mut side: Vec<&(Leg, To)> = pins.iter().filter(|(l, _)| l.out == out).collect();
             side.sort_by_key(|(l, _)| if out.0 == 0 { l.at.0 } else { l.at.1 });
+            // Signs stand across the wires, so beside others they need a place further out.
+            let names = side.iter().filter(|(_, to)| !is_sign(to) && *to != To::Open).map(|(_, to)| words(to)).max();
+            let (mut last, mut stub) = (i32::MIN / 2, 2);
             // Neighbours that go to the same place share one end.
             for same in side.chunk_by(|a, b| a.1 == b.1 && a.1 != To::Open) {
                 if same[0].1 == To::Open {
                     self.d.crosses.push(on(same[0].0.at, out, 0));
                     continue;
                 }
+                stub = match &same[0].1 {
+                    To::Supply(_) | To::Ground if out.0 != 0 => {
+                        let is_near = same[0].0.at.1 - last <= 4;
+                        last = same[same.len() - 1].0.at.1;
+                        let near = 2 + names.unwrap_or(0);
+                        if is_near && stub == near { near + 5 } else { near }
+                    }
+                    _ => 2,
+                };
                 for (leg, _) in same {
-                    self.d.wire(&[on(leg.at, out, 0), on(leg.at, out, 2)]);
+                    self.d.wire(&[on(leg.at, out, 0), on(leg.at, out, stub)]);
                 }
                 for two in same.windows(2) {
-                    self.d.wire(&[on(two[0].0.at, out, 2), on(two[1].0.at, out, 2)]);
+                    self.d.wire(&[on(two[0].0.at, out, stub), on(two[1].0.at, out, stub)]);
                 }
-                self.end(on(same[0].0.at, out, 2), out, &same[0].1);
+                self.end(on(same[0].0.at, out, stub), out, &same[0].1);
             }
         }
         self.low = self.low.max(middle.1 + under + 6);
@@ -282,6 +302,11 @@ impl<'a> Plate<'a> {
                 To::Open => {}
                 To::Ground | To::Supply(_) => self.end((x, y), (0, 1), &below),
                 _ => {
+                    if is_last {
+                        // Away from the words of the part.
+                        self.d.wire(&[(x, y), (x, y + 2)]);
+                        y += 2;
+                    }
                     self.end((x, y), (1, 0), &below);
                     if !is_last {
                         self.d.wire(&[(x, y), (x, y + 2)]);
@@ -312,6 +337,10 @@ impl<'a> Plate<'a> {
         self.low = self.low.max(y + 4);
         self.x += COLUMN.max(words(&to) + 12);
     }
+}
+
+fn is_sign(to: &To) -> bool {
+    matches!(to, To::Supply(_) | To::Ground)
 }
 
 fn words(to: &To) -> i32 {
