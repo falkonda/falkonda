@@ -428,7 +428,7 @@ impl Bench<'_> {
                 let owner = self.owner(name, &seen.pins);
                 if let Is::In(n) = b.is {
                     // What a regulator takes for itself.
-                    let Some(e) = self.elements.get(n) else { continue };
+                    let Some(e) = self.elements.get(n).filter(|e| e.part != crate::input::NOBODY) else { continue };
                     let gain = gains.at(b.ends[0]);
                     if volts(b.ends[0]).abs() < 0.5 || gain <= 0.0 {
                         continue;

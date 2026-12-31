@@ -219,7 +219,11 @@ pub(crate) fn cells_of(text: &str, volts: Option<f64>) -> (f64, u32) {
 /// Whether a battery is plugged in at a connector.
 pub(crate) fn is_cell(v: &View, r: PadRef) -> bool {
     let text = v.about(r.part);
-    v.by_number(r.part).len() <= 3
+    // Some plugs have more pads, which only hold them.
+    let mut nets: Vec<NetId> = v.pads(r.part).map(|p| v.net(p)).filter(|n| *n != NetId::NONE).collect();
+    nets.sort_unstable();
+    nets.dedup();
+    (v.by_number(r.part).len() <= 3 || nets.len() <= 2)
         && (["BATT", "LI-ION", "LIION", "LIPO", "18650", "21700"].iter().any(|w| text.contains(w))
             || is_called(&v.net_name(v.net(r)).to_uppercase(), &["VBAT", "BAT", "BATT", "+BATT"]))
 }
