@@ -30,6 +30,7 @@ mod lead;
 mod led;
 mod metal;
 mod molex;
+mod named;
 mod phoenix;
 mod plug;
 mod power;
@@ -304,7 +305,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_CSP",
             description: "Chips as small as their silicon, with balls below them",
-            footprints: bga::chips(),
+            footprints: [bga::chips(), named::lfcsp()].concat(),
         },
         Library {
             name: "Package_DIP",
@@ -367,7 +368,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_DFN_QFN",
             description: "Flat chips with contacts under their edges",
-            footprints: [qfn::all(), son::dfn()].concat(),
+            footprints: [qfn::all(), son::dfn(), named::flat()].concat(),
         },
         Library {
             name: "Package_QFP",
@@ -382,7 +383,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_SON",
             description: "Flat chips with contacts under two edges",
-            footprints: son::son(),
+            footprints: [son::son(), named::small()].concat(),
         },
         Library {
             name: "Resistor_SMD",

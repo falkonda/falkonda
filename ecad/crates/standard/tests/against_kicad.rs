@@ -387,7 +387,9 @@ fn pads_are_where_kicad_has_them() {
                         _ if name.contains("_1EP_style") && a.number == "3" => {
                             is_near(&a.at, &b.at, 0.31) && is_near(&a.size, &b.size, 0.56)
                         }
-                        _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
+                        _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name)
+                            || name.contains("LFCSP") =>
+                        {
                             lies_under(a, b)
                         }
                         _ if is_power || is_wide => lies_on(a, b),
