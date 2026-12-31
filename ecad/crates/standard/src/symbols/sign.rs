@@ -15,7 +15,11 @@ pub(crate) const USUAL: f64 = 0.0;
 
 /// Lines and areas of a symbol.
 #[derive(Clone, Default)]
-pub(crate) struct Shape(String);
+pub(crate) struct Shape {
+    text: String,
+    /// The points it goes through.
+    points: Vec<Point>,
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Fill {
@@ -41,9 +45,19 @@ impl Shape {
         Shape::default()
     }
 
+    /// The lowest and the highest place in both directions.
+    pub fn bounds(&self) -> (Point, Point) {
+        let mut out = (self.points[0], self.points[0]);
+        for p in &self.points {
+            out.0 = (out.0.0.min(p.0), out.0.1.min(p.1));
+            out.1 = (out.1.0.max(p.0), out.1.1.max(p.1));
+        }
+        out
+    }
+
     fn end(mut self, width: f64, fill: Fill) -> Shape {
         let _ = write!(
-            self.0,
+            self.text,
             "(stroke (width {}) (type default)) (fill (type {})))",
             mm(width),
             fill.word()
@@ -57,17 +71,19 @@ impl Shape {
     }
 
     pub fn area(mut self, points: &[Point], width: f64, fill: Fill) -> Shape {
-        self.0.push_str("(polyline (pts");
+        self.text.push_str("(polyline (pts");
+        self.points.extend(points);
         for &(x, y) in points {
-            let _ = write!(self.0, " (xy {} {})", mm(x), mm(y));
+            let _ = write!(self.text, " (xy {} {})", mm(x), mm(y));
         }
-        self.0.push(')');
+        self.text.push(')');
         self.end(width, fill)
     }
 
     pub fn rect(mut self, a: Point, b: Point, width: f64, fill: Fill) -> Shape {
+        self.points.extend([a, b]);
         let _ = write!(
-            self.0,
+            self.text,
             "(rectangle (start {} {}) (end {} {})",
             mm(a.0),
             mm(a.1),
@@ -78,22 +94,26 @@ impl Shape {
     }
 
     pub fn circle(mut self, at: Point, radius: f64, width: f64, fill: Fill) -> Shape {
+        self.points.extend([(at.0 - radius, at.1 - radius), (at.0 + radius, at.1 + radius)]);
         let _ =
-            write!(self.0, "(circle (center {} {}) (radius {})", mm(at.0), mm(at.1), mm(radius));
+            write!(self.text, "(circle (center {} {}) (radius {})", mm(at.0), mm(at.1), mm(radius));
         self.end(width, fill)
     }
 
     /// From the first point through the second to the third.
     pub fn arc(mut self, [a, b, c]: [Point; 3], width: f64) -> Shape {
+        self.points.extend([a, b, c]);
         let p = |p: Point| format!("{} {}", mm(p.0), mm(p.1));
-        let _ = write!(self.0, "(arc (start {}) (mid {}) (end {})", p(a), p(b), p(c));
+        let _ = write!(self.text, "(arc (start {}) (mid {}) (end {})", p(a), p(b), p(c));
         self.end(width, Fill::None)
     }
 
     pub fn word(mut self, text: &str, at: Point, size: f64) -> Shape {
+        let half = size / 2.0;
+        self.points.extend([(at.0, at.1 - half), (at.0, at.1 + half)]);
         let (x, y, size) = (mm(at.0), mm(at.1), mm(size));
         let _ = write!(
-            self.0,
+            self.text,
             "(text \"{text}\" (at {x} {y} 0) (effects (font (size {size} {size}))))"
         );
         self
@@ -109,13 +129,35 @@ pub(crate) struct Leg {
     pub length: f64,
     pub name: String,
     pub number: String,
+    /// It lies on another one that is seen.
+    pub is_hidden: bool,
+}
+
+impl Leg {
+    fn write(&self, out: &mut String) {
+        let _ = write!(
+            out,
+            "(pin {} line (at {} {} {}) (length {}){} (name \"{}\" (effects (font (size 1.27 1.27)))) \
+             (number \"{}\" (effects (font (size 1.27 1.27)))))",
+            self.kind,
+            mm(self.at.0),
+            mm(self.at.1),
+            self.turn,
+            mm(self.length),
+            if self.is_hidden { " (hide yes)" } else { "" },
+            self.name,
+            self.number
+        );
+    }
 }
 
 /// How pins say their names and numbers.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Tell {
-    /// Only the numbers, or nothing of both.
+    /// Only the numbers, only the names, both or nothing.
     Numbers,
+    Names,
+    All,
     Nothing,
 }
 
@@ -131,8 +173,12 @@ pub(crate) struct Sign {
     pub is_power: bool,
     /// Where the reference and the value stand. `None` hides it.
     pub texts: [Option<(Point, &'static str)>; 2],
+    /// Only copper: nobody buys it.
+    pub is_drawn: bool,
     pub shape: Shape,
     pub legs: Vec<Leg>,
+    /// The second part of several in one case and those after it, each with a place of its own on the schematic.
+    pub others: Vec<(Shape, Vec<Leg>)>,
 }
 
 impl Sign {
@@ -145,9 +191,12 @@ impl Sign {
         }
         out.push_str(match self.tell {
             Tell::Numbers => "(pin_names (offset 1.016) (hide yes))",
+            Tell::Names => "(pin_numbers (hide yes)) (pin_names (offset 0))",
+            Tell::All => "(pin_names (offset 1.016))",
             Tell::Nothing => "(pin_numbers (hide yes)) (pin_names (offset 0) (hide yes))",
         });
-        out.push_str("(exclude_from_sim no) (in_bom yes) (on_board yes)");
+        let bought = if self.is_drawn { "no" } else { "yes" };
+        let _ = write!(out, "(exclude_from_sim no) (in_bom {bought}) (on_board yes)");
         let [reference, value] = self.texts;
         let fields = [
             ("Reference", self.reference, reference),
@@ -178,20 +227,16 @@ impl Sign {
             }
             out.push_str("))");
         }
-        let _ = write!(out, "(symbol \"{name}_0_1\" {}) (symbol \"{name}_1_1\"", self.shape.0);
-        for l in &self.legs {
-            let _ = write!(
-                out,
-                "(pin {} line (at {} {} {}) (length {}) (name \"{}\" (effects (font (size 1.27 1.27)))) \
-                 (number \"{}\" (effects (font (size 1.27 1.27)))))",
-                l.kind,
-                mm(l.at.0),
-                mm(l.at.1),
-                l.turn,
-                mm(l.length),
-                l.name,
-                l.number
-            );
+        if self.others.is_empty() {
+            let _ =
+                write!(out, "(symbol \"{name}_0_1\" {}) (symbol \"{name}_1_1\"", self.shape.text);
+        } else {
+            let _ = write!(out, "(symbol \"{name}_1_1\" {}", self.shape.text);
+        }
+        self.legs.iter().for_each(|l| l.write(&mut out));
+        for (i, (shape, legs)) in self.others.iter().enumerate() {
+            let _ = write!(out, ") (symbol \"{name}_{}_1\" {}", i + 2, shape.text);
+            legs.iter().for_each(|l| l.write(&mut out));
         }
         out.push_str(")))");
         let text = Doc::parse(out).expect("written above").write(Style::Normal);

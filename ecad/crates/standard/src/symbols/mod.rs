@@ -1,6 +1,8 @@
 //! Symbols that need no data sheet. Pins have the same numbers, kinds and places as those of KiCad with the
 //! same name, or the wires of a schematic would end beside them. What is drawn between them is our own.
 
+mod device;
+mod figures;
 mod generic;
 mod power;
 mod sign;
@@ -32,6 +34,11 @@ pub fn symbols() -> Vec<Symbols> {
             name: "Connector_Generic_Shielded",
             description: "Connectors of one and two rows with a shield",
             symbols: generic::all(Extra::Shield),
+        },
+        Symbols {
+            name: "Device",
+            description: "Resistors, capacitors, coils, diodes, transistors and other parts without a maker",
+            symbols: device::all(),
         },
         Symbols { name: "power", description: "Supplies and grounds", symbols: power::all() },
     ]

@@ -36,6 +36,8 @@ fn power(
         tell: Tell::Nothing,
         is_power: true,
         texts: [None, Some(((0.0, value), ""))],
+        is_drawn: false,
+        others: Vec::new(),
         shape,
         legs: vec![Leg {
             kind: if is_flag { "power_out" } else { "power_in" },
@@ -45,6 +47,7 @@ fn power(
             // KiCad's has a name, and lists of nets show it.
             name: if name == "VINT" { name.to_owned() } else { String::new() },
             number: "1".to_owned(),
+            is_hidden: false,
         }],
     }
     .file()

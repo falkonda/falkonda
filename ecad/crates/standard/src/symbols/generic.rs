@@ -93,6 +93,7 @@ fn draw(
                 length: REACH - EDGE + gap,
                 name: format!("Pin_{number}"),
                 number: number.clone(),
+                is_hidden: false,
             });
         }
     }
@@ -122,14 +123,24 @@ fn draw(
         tell: Tell::Numbers,
         is_power: false,
         texts: [Some(((middle, top + EDGE + 1.27), "")), Some(value)],
+        is_drawn: false,
         shape,
         legs,
+        others: Vec::new(),
     }
     .file()
 }
 
 fn leg_below(at: (f64, f64), length: f64, name: &str, number: &str) -> Leg {
-    Leg { kind: "passive", at, turn: 90, length, name: name.to_owned(), number: number.to_owned() }
+    Leg {
+        kind: "passive",
+        at,
+        turn: 90,
+        length,
+        name: name.to_owned(),
+        number: number.to_owned(),
+        is_hidden: false,
+    }
 }
 
 pub(crate) fn all(extra: Extra) -> Vec<(String, String)> {
