@@ -264,6 +264,7 @@ impl Avr {
             let is_high = match pin {
                 Pin::High => true,
                 Pin::Low | Pin::Down => false,
+                Pin::Part(part) => *part > 127,
                 _ if self.is_watched(k) => has(self.around[k / 8], (k % 8) as u8),
                 Pin::Up => true,
                 Pin::Free => false,

@@ -13,6 +13,11 @@
 //!
 //!     cargo run --release -p xtask --features pack -- sheets FOLDER
 //!
+//! Those that follow from standards (`ecad-standard`) take the place of KiCad's with the same names.
+//! `pack` leaves those of KiCad out, so run it too when there are new ones. With a folder, their files are written there as well:
+//!
+//!     cargo run --release -p xtask --features pack -- standard [FOLDER]
+//!
 //! And one makes the downloads for Linux, the window and the command alone, which runs with glibc 2.28 (2018) and newer. It needs
 //! `zig` and `cargo-zigbuild`, which link against that old version:
 //!
@@ -59,6 +64,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let folder = Path::new(folder);
             pack(&folder.join("symbols"), &folder.join("footprints"), "sheets.pack")
         }
+        ["standard", to @ ..] => standard(to.first().map(Path::new)),
         ["models", folder] => models(Path::new(folder)),
         ["linux-download"] => linux_download(true),
         ["linux-headless"] => linux_download(false),
@@ -71,7 +77,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["site", rest @ ..] => {
             site::build(&dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?, rest)
         }
-        _ => Err("usage: xtask stroke-font KICAD_SOURCE | pack SYMBOLS FOOTPRINTS | sheets FOLDER | \
+        _ => Err("usage: xtask stroke-font KICAD_SOURCE | pack SYMBOLS FOOTPRINTS | sheets FOLDER | standard [FOLDER] | \
             models MODELS | linux-download | linux-headless | windows-download | windows-headless | icon | notices [--check] | sign TAG KEY... | site"
             .into()),
     }
@@ -296,11 +302,21 @@ fn pack(symbols: &Path, footprints: &Path, name: &str) -> Result<(), Box<dyn Err
         packer.add_symbols(&library.name, &library.description, &files(folder, "kicad_sym")?)?;
         sources.push(library);
     }
-    let libraries = tables(footprints).footprints;
-    for library in &libraries {
+    let mut libraries = Vec::new();
+    let ours = ecad_standard::libraries();
+    for library in tables(footprints).footprints {
         let folder = library.path.as_ref().ok_or("a library without a folder")?;
-        let files = files(folder, "kicad_mod")?;
+        let mut files = files(folder, "kicad_mod")?;
+        // What we have ourselves is in `standard.pack`.
+        if let Some(ours) = ours.iter().find(|l| l.name == library.name) {
+            let is_ours = |p: &Path| ours.footprints.iter().any(|(n, _)| p.file_stem().is_some_and(|s| s == &**n));
+            files.retain(|p| !is_ours(p));
+            if files.is_empty() {
+                continue;
+            }
+        }
         packer.add_footprints(&library.name, &library.description, &files)?;
+        libraries.push(library);
     }
     let bytes = packer.write(compress);
 
@@ -335,6 +351,33 @@ fn pack(symbols: &Path, footprints: &Path, name: &str) -> Result<(), Box<dyn Err
     let to = Path::new(env!("CARGO_MANIFEST_DIR")).join("../library/data").join(name);
     std::fs::write(&to, &bytes)?;
     println!("{} symbols, {} footprints, {} bytes", counts[0], counts[1], bytes.len());
+    Ok(())
+}
+
+#[cfg(not(feature = "pack"))]
+fn standard(_: Option<&Path>) -> Result<(), Box<dyn Error>> {
+    Err("this needs `--features pack`".into())
+}
+
+/// Packs the footprints that need no data sheet.
+#[cfg(feature = "pack")]
+fn standard(folder: Option<&Path>) -> Result<(), Box<dyn Error>> {
+    let mut packer = ecad_library::pack::Packer::default();
+    let mut count = 0;
+    for library in ecad_standard::libraries() {
+        count += library.footprints.len();
+        if let Some(folder) = folder {
+            let to = folder.join(format!("{}.pretty", library.name));
+            std::fs::create_dir_all(&to)?;
+            for (name, text) in &library.footprints {
+                std::fs::write(to.join(format!("{name}.kicad_mod")), text)?;
+            }
+        }
+        packer.add_footprint_texts(library.name, library.description, library.footprints.into_iter().map(Ok))?;
+    }
+    let bytes = packer.write(compress);
+    std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join("../library/data/standard.pack"), &bytes)?;
+    println!("{count} footprints, {} bytes", bytes.len());
     Ok(())
 }
 

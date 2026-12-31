@@ -9,13 +9,16 @@
 use crate::element::{Curve, Does, Element, End};
 use crate::input::NOBODY;
 use crate::fault::Fault;
+use crate::state::Other;
 use crate::view::View;
 use crate::{Bench, Note, State, Work, three};
 use ecad_board::NetId;
+use ecad_copper::memory::Digest;
 use ecad_roles::value::number;
 use ecad_roles::{Kind, NetKind};
 use rayon::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 /// How a regulator gets the voltage that it makes.
 #[derive(Clone, PartialEq, Debug)]
@@ -217,16 +220,22 @@ impl Bench<'_> {
         causes.sort_by(|a, b| weight(b).total_cmp(&weight(a)));
         let left_out = causes.len().saturating_sub(most);
         causes.truncate(most);
-        let same = self.run_changed(Work::Normal, &|_| None)?;
-        let moves: Vec<Vec<f64>> = causes
-            .par_iter()
-            .map(|c| {
+        let same = self.run_changed(Work::Normal, &|_| None, Some(state))?;
+        let mut key = Digest::new("moves");
+        key.all(&self.to_spice(Work::Normal));
+        same.volts.iter().for_each(|v| _ = key.number(*v));
+        causes.iter().for_each(|c| _ = key.shown(&c.changes));
+        let moves: Arc<Vec<Vec<f64>>> = self.memory.or(key.done(), || {
+            let one = |c: &Cause| {
                 let change = |i: usize| c.changes.iter().find(|n| n.0 == i).map(|n| n.1);
+                let other = Other { near: Some(&same), keeps: false, ..Other::of(&change) };
                 // One that finds no rest is no reason to tell nothing of the others.
-                let Ok(own) = self.run_changed(Work::Normal, &change) else { return Vec::new() };
+                let own = self.run_with(Work::Normal, false, &other, &HashMap::new());
+                let Ok(own) = own else { return Vec::new() };
                 own.volts.iter().zip(&same.volts).map(|(a, b)| a - b).collect()
-            })
-            .collect();
+            };
+            causes.par_iter().map(one).collect()
+        });
         let supplies: Vec<NetId> = self.supplies(state).into_iter().map(|s| s.net).collect();
         let mut nets = Vec::new();
         for (n, &volts) in same.volts.iter().enumerate() {

@@ -82,6 +82,7 @@ impl Form {
             // It has no Wi-Fi, so nothing asks.
             Model::C6 | Model::H2 => Form { bits: 14, before: 8, head: 92, size: 84 },
             Model::C3 | Model::S3 => Form { bits: 12, before: 0, head: 48, size: 44 },
+            Model::First => Form { bits: 12, before: 0, head: 28, size: 24 },
         }
     }
 
@@ -119,6 +120,9 @@ impl Parts {
     pub(super) fn megahertz(&self) -> u16 {
         if self.model().is_like_c3() {
             return 2400 + (self.own(0x6000_E0C4) >> 1 & 127) as u16;
+        }
+        if self.model() == Model::First {
+            return 2400 + (self.own(0x6004_E0C4) >> 1 & 127) as u16;
         }
         let middle = 2400 + (self.get(0x600A_00C0) >> 7 & 127) as u16;
         match self.get(MAC + 0x400) & 3 {
@@ -178,7 +182,7 @@ impl Parts {
         }
     }
 
-    fn last_buffer(&self) -> u32 {
+    pub(super) fn last_buffer(&self) -> u32 {
         self.get(LAST_TOP) & 0xFFF0_0000 | self.get(LAST) & 0xF_FFFF
     }
 
@@ -348,9 +352,15 @@ impl Parts {
         out[0] = frame.dbm as u8;
         out[1] = rate;
         out[3] = whos << 4;
-        out[11] = b[4] & 1 << 7;
         out[12..16].copy_from_slice(&((now / (HZ / 1_000_000)) as u32).to_le_bytes());
-        out[20] = -96i8 as u8;
+        if self.model() == Model::First {
+            // It counts from somewhere else, and the program takes so much away.
+            out[0] = (i16::from(frame.dbm) + 101) as u8;
+            out[8] = -96i8 as u8;
+        } else {
+            out[11] = b[4] & 1 << 7;
+            out[20] = -96i8 as u8;
+        }
         let size = b.len() as u16;
         out[form.size..][..2].copy_from_slice(&(size + 4).to_le_bytes());
         if self.model() == Model::C6 {

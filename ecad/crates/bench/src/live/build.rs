@@ -379,9 +379,14 @@ impl<'a> Plan<'a> {
         }
     }
 
-    /// Whether a pin of a known chip gives a voltage of its own, or belongs to the lamp of a display.
+    /// Whether a pin of a known chip or a processor can give a voltage of its own, or belongs to the lamp of a display.
     fn is_steady(&self, pad: PadRef) -> bool {
         let v = self.view;
+        if let Some(chip) = v.processor(pad.part)
+            && v.leg(chip, pad, v.by_number(pad.part).len()).is_some_and(|leg| chip.gives_volts(leg))
+        {
+            return true;
+        }
         let is_of_motor = self.motors.iter().any(|m| m.part == pad.part && m.pads().any(|p| p == pad));
         if is_of_motor || self.steppers.iter().any(|s| s.is_steady(pad)) {
             return true;
@@ -1500,6 +1505,7 @@ impl<'a> Plan<'a> {
             reset: None,
             boot: None,
             joints: Vec::new(),
+            givers: Vec::new(),
             tied: Vec::new(),
             analog: [None; 40],
             talks: ready.is_some_and(|own| own.talks) || pads.iter().any(|r| is_data(r) && v.on(v.net(*r)).len() > 1),
@@ -1508,6 +1514,7 @@ impl<'a> Plan<'a> {
             load,
             meal: Default::default(),
             is_sudden: false,
+            gives_anew: false,
             lacks: ready.map_or("", |r| r.lacks),
             run: None,
             core: None,
@@ -1532,6 +1539,11 @@ impl<'a> Plan<'a> {
                 Leg::Pin(pin) if v.kind(pad) == NetKind::Signal || v.net(pad) == NetId::NONE => {
                     let output = self.free_pin(pad, &power, wakers, facts.pin);
                     let (pull, pull_down) = self.pulls(&node, chip, &power);
+                    if chip.gives_volts(leg) {
+                        // No sheet tells what it resists then, so it is as strong as a pin.
+                        let giver = self.giver(&format!("{part}x{pin}"), &node, &power, facts.pin);
+                        brain.givers.push((brain.joints.len(), giver));
+                    }
                     let node = self.nodes.at(&node);
                     brain.joints.push(Joint { pin, sense: sense(node), output, pull, pull_down });
                     if let Some(k) = chip.channel(leg) {

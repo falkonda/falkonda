@@ -21,6 +21,8 @@ pub(crate) struct Engine {
     anchor: f64,
     anchored: Vec<f64>,
     held: Vec<Held>,
+    /// Whether to end where all guesses are still true.
+    stays_held: bool,
     /// With how much more of an error each may have than others.
     charges: Vec<(State, f64)>,
     charges_from: Vec<usize>,
@@ -94,6 +96,7 @@ impl Engine {
             held,
             charges,
             charges_from,
+            stays_held: false,
             rounds: 0,
             growth: 2.0,
         })
@@ -228,6 +231,9 @@ impl Engine {
                 }
                 Phase::Fix => {
                     again = true;
+                    if settled && self.stays_held {
+                        return Ok(());
+                    }
                     if settled { Phase::Float } else { Phase::Fix }
                 }
                 Phase::First => {
@@ -246,7 +252,8 @@ impl Engine {
         self.sim.goal = goal;
         self.sim.phase = Phase::Junction;
         let Err(first) = self.iterate(limit) else { return Ok(()) };
-        if self.let_go_slowly(limit).is_ok()
+        if self.held.iter().any(|h| !h.holds) && self.let_go_of_guesses(limit).is_ok()
+            || self.let_go_slowly(limit).is_ok()
             || self.step_conductance(limit, |sim| &mut sim.shunt).is_ok()
             || self.step_conductance(limit, |sim| &mut sim.gmin).is_ok()
             || self.step_sources().is_ok()
@@ -311,14 +318,29 @@ impl Engine {
         self.iterate(limit)
     }
 
+    /// The same from the state in which all guesses are true, which is near to rest if they are good.
+    fn let_go_of_guesses(&mut self, limit: usize) -> Found {
+        self.clear();
+        self.stays_held = true;
+        let found = self.iterate(limit);
+        self.stays_held = false;
+        found?;
+        self.sim.phase = Phase::Float;
+        self.let_go(limit)
+    }
+
     /// Goes from zero volts to rest as over time: a conductance from each node to the voltage that it had
     /// lets it move only so far at once. ngspice has no such way, it is for circuits with many loops
     /// of amplifiers, in which every other way comes to a place where the state jumps.
     fn let_go_slowly(&mut self, limit: usize) -> Found {
+        self.clear();
+        self.let_go(limit)
+    }
+
+    fn let_go(&mut self, limit: usize) -> Found {
         const HARDEST: f64 = 1e6;
         const STEPS: usize = 2000;
         let most = self.sim.options.iterations[1].max(1);
-        self.clear();
         self.anchored = self.sim.x.clone();
         self.anchor = 1.0;
         let mut kept = None;

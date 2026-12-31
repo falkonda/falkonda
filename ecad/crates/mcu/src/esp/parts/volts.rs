@@ -73,7 +73,8 @@ const ERRORS_S3: [[[f64; 5]; 4]; 2] = [
 
 fn marks(model: Model) -> &'static [(f64, f64); 4] {
     match model {
-        Model::S3 => &MARKS_S3,
+        // The first one has lines of its own.
+        Model::S3 | Model::First => &MARKS_S3,
         Model::C6 => &MARKS,
         Model::C3 => &MARKS_C3,
         Model::H2 => &MARKS_H2,
@@ -101,11 +102,14 @@ pub struct Volts {
     count: u32,
     next: f64,
     smooth: [Option<f64>; 2],
+    /// Bits that the first ESP32 was asked to leave out.
+    pub(super) less: u32,
 }
+
 
 fn error(model: Model, is_second: bool, range: usize, line: f64) -> f64 {
     let all = match model {
-        Model::S3 => &ERRORS_S3[usize::from(is_second)],
+        Model::S3 | Model::First => &ERRORS_S3[usize::from(is_second)],
         Model::C6 => &ERRORS,
         Model::C3 => &ERRORS_C3,
         Model::H2 => &ERRORS_H2,
@@ -113,9 +117,59 @@ fn error(model: Model, is_second: bool, range: usize, line: f64) -> f64 {
     all[range].iter().rev().fold(0.0, |sum, e| sum * line + e)
 }
 
+/// The first ESP32 bends its line only in the largest range, from this number on, where the voltage is given every 64. All
+/// figures are for a reference of 1.1 V, the typical one: between two tables of Espressif's, for 1.0 V and 1.2 V.
+const BENT_FROM: f64 = 2880.0;
+const LINES_FIRST: [[(f64, f64); 4]; 2] = [
+    [(57_431.0, 75.0), (76_236.0, 78.0), (105_481.0, 107.0), (196_602.0, 142.0)],
+    [(57_236.0, 63.0), (76_175.0, 66.0), (105_678.0, 89.0), (197_170.0, 128.0)],
+];
+const BENT_FIRST: [[u16; 20]; 4] = [
+    [
+        2240, 2297, 2352, 2405, 2457, 2512, 2564, 2616, 2664, 2709, 2754, 2795, 2832, 2868, 2903, 2937, 2969, 3000,
+        3030, 3060,
+    ],
+    [
+        2667, 2706, 2745, 2780, 2813, 2844, 2873, 2901, 2928, 2956, 2982, 3006, 3032, 3059, 3084, 3110, 3135, 3160,
+        3184, 3209,
+    ],
+    [
+        2238, 2293, 2347, 2399, 2451, 2507, 2561, 2613, 2662, 2710, 2754, 2792, 2831, 2869, 2904, 2937, 2968, 2999,
+        3029, 3059,
+    ],
+    [
+        2657, 2698, 2738, 2774, 2807, 2838, 2867, 2894, 2921, 2946, 2971, 2996, 3020, 3043, 3067, 3092, 3116, 3139,
+        3162, 3185,
+    ],
+];
+
+/// The millivolts that Espressif's own correction makes of a number of the first ESP32.
+fn first_millivolts(is_second: bool, range: usize, raw: f64) -> f64 {
+    let (slope, from) = LINES_FIRST[usize::from(is_second)][range];
+    let line = raw * slope * 1100.0 / 4096.0 / 65_536.0 + from;
+    if range < 3 || raw < BENT_FROM {
+        return line;
+    }
+    let k = (((raw - BENT_FROM) / 64.0) as usize).min(18);
+    let part = (raw - BENT_FROM) / 64.0 - k as f64;
+    let tables = &BENT_FIRST[usize::from(is_second) * 2..][..2];
+    let at = |k: usize| f64::from(tables[0][k] + tables[1][k]) / 2.0;
+    let bent = at(k) + (at(k + 1) - at(k)) * part;
+    // It goes over from one to the other.
+    if k == 0 { line + (bent - line) * part } else { bent }
+}
+
 /// The number that a typical chip gives.
 fn number(model: Model, is_second: bool, millivolts: f64, range: u8) -> u32 {
     let r = usize::from(range & 3);
+    if model == Model::First {
+        let (mut low, mut high) = (0.0, 4095.0);
+        for _ in 0..20 {
+            let middle = (low + high) / 2.0;
+            if first_millivolts(is_second, r, middle) < millivolts { low = middle } else { high = middle }
+        }
+        return f64::round(low) as u32;
+    }
     let (mark, digits) = marks(model)[r];
     let mut line = millivolts;
     for _ in 0..12 {
@@ -179,7 +233,11 @@ impl Parts {
     pub(super) fn ask(&mut self, channel: u8, range: u8, is_row: bool) {
         self.volts.asks = Some((channel, range, is_row));
         let first = if self.volts.is_second { SECOND } else { 0 };
-        let most = if self.model() == Model::S3 { SECOND - 1 } else { 7 };
+        let most = match self.model() {
+            Model::S3 => SECOND - 1,
+            Model::First if self.volts.is_second => SECOND - 1,
+            _ => 7,
+        };
         self.stop = Some(Stop::Sample(Source::Pin(first + channel.min(most)), Reference::Band));
         self.is_urgent = true;
     }
@@ -200,6 +258,10 @@ impl Parts {
             if self.model() == Model::S3 {
                 let second = self.volts.is_second;
                 return self.s3_measured(self.volts.found, second);
+            }
+            if self.model() == Model::First {
+                let second = self.volts.is_second;
+                return self.older_measured(self.volts.found, second);
             }
             self.set(base::VOLTS + 0x2C, self.volts.found);
             self.set(INTS + 4, self.get(INTS + 4) | DONE);
