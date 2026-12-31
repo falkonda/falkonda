@@ -246,7 +246,9 @@ impl Parts {
                         self.wires.byte |= u32::from(level) << (7 - self.wires.bit);
                     }
                     (8, false) => {
-                        self.set(base::WIRES + 8, u32::from(level));
+                        // The manual says 0 for an answer. `esp-hal`, which is tried on real chips, takes a 0 at the
+                        // end for a mistake, so it is the other way round.
+                        self.set(base::WIRES + 8, u32::from(!level));
                         let should = command >> 9 & 1 != 0;
                         self.wires.refused = command >> 8 & 1 != 0 && level != should;
                     }
