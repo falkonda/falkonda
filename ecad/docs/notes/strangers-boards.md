@@ -22,7 +22,7 @@ before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the
 | Rules and net classes that KiCad 5 kept in the board file were not read, or lost with the first save | 32 | read, and moved to the project as KiCad does |
 | Values and footprints of KiCad 6 schematics stand twice, in the symbol and in a list at the end; only the first was read and changed | 15 | the list counts, both are changed |
 | Libraries in KiCad's own folders were "not found" | many | replaced by the built-in ones |
-| 80 symbols "differ from the library" whose arcs were only drawn the other way round | 11 | 0, 1 other left |
+| 90 symbols "differ from the library" whose arcs only run the other way round, or are half circles, which KiCad reads as 179.5° in files before 2023 | 18 | 1 left |
 | Pads of plated holes that name only the outer layers (`F&B.Cu`): inner layers had no ring in checks, copper and factory files | 10 | as in KiCad, up to 36 mm² of copper on one layer were wrong |
 | Copper of zones without a net was never called isolated | 3 | 52 more findings, all as KiCad |
 | Loose wire ends below a dot, nets that enter a bus without a name | 6 | 82 more findings, all as KiCad |
@@ -30,6 +30,7 @@ before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the
 | `ecad rules X=…` and `ecad signals --set` did nothing on boards of KiCad 5 | 32 | saved |
 | `ecad judge` crashed where channels of a panel are not all alike | 1 | judged |
 | `ecad why BOARD` never ended on 24,000 tracks | 1 | 0.3 s |
+| `ecad noise` took over 150 s beside other work | 5 | a third less work, the same numbers to the last digit |
 
 ## Good
 - Opening and saving: all 100 boards and their schematics come back byte for byte. Of 386 files with one changed thing, no other
@@ -37,10 +38,10 @@ before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the
 - Connections: of 70 schematics 57 have exactly KiCad's nets. In 12 KiCad 11 rc1 leaves out shield pins (`S1`, `6`), which are
   joined on the boards themselves. In 1 it no longer joins a global label with the bus of the same name; the board fits ours (3
   pads differ, 55 with KiCad's).
-- Design checks: for each kind and board the number of findings, 100 boards. Of 825 pairs @@DRCSAME@@ are the same. Schematic
-  checks: @@ERCSAME@@ of 356.
+- Design checks: for each kind and board the number of findings, 100 boards. Of 825 pairs 774 are the same. Schematic
+  checks: 333 of 355.
 - Copper: teardrops 3,623 of 3,623 and joined holes 3,733 of 3,733 are the same. Areas: 1,804 of 2,030 are the same to the
-  last corner, @@FILL@@
+  last corner, most others differ by less than 0.1 mm², 8 layers by 1 to 7 mm² and one by 72 mm² (see below).
 
 ## Bad, and why it stays
 - KiCad 11 rc1 keeps necks of copper between two round holes that are up to 8 % narrower than the least width of the area, older
