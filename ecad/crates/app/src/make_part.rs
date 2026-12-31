@@ -368,9 +368,9 @@ impl App {
 
     /// Looks whether the part in the window about a new one can be made: why not, or what to look
     /// at. `None` if that window is closed.
-    pub fn new_part(&self) -> Option<Result<Vec<Said>, Said>> {
+    pub fn new_part(&self) -> Option<Result<Vec<String>, String>> {
         let new = Some(&self.new_part).filter(|n| n.open)?;
-        Some(new.missing().map_or_else(|| Ok(new.hints()), Err))
+        Some(new.missing().map_or_else(|| Ok(new.hints().into_iter().map(String::from).collect()), |why| Err(why.into())))
     }
 
     /// Has the symbol pictured in the background.
