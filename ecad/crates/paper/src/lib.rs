@@ -1,5 +1,5 @@
 //! Writes scenes as PDF and SVG. Lines stay lines and areas stay areas, so both are sharp at any
-//! size, and the text of schematics can be searched and copied.
+//! size, and their text can be searched and copied.
 
 mod color;
 mod drill;

@@ -84,6 +84,39 @@ Name, company, revision and date come from the title block of the board.
 
 As a command: `ecad drawing board.kicad_pcb board.pdf`.
 
+### Change the drawings
+
+Click **Make** at the top and then **Drawings for the board house and assembly**. All sheets are there already, and you
+only add what is missing or move what is in the way:
+
+- **Move and take off.** Drag anything on the paper. The arrow keys move it by 1 mm, with `Shift` by 10. `Delete` takes
+  it off, and the eye beside its name in the list brings it back.
+- **Size:** click two corners, holes or pads, then where the line goes. Below or above them it is measured across, beside
+  them upright, and else straight. **Diameter** needs a hole or a round edge, **Angle** three places. At the right you say
+  how far it may be off, or write a text around the number: `2 × <>`.
+- **Note:** click what it is about, then where it goes, and type.
+- **Detail:** drag a box around a part of the board, and it is drawn larger beside it, with a letter that says where it is.
+- **More views and tables:** they are at the right. The board, its parts, the board from its edge with how tall it is, a single
+  layer, all parts, or the pins of a plug.
+- **New sheet** begins an empty one, for example for whoever makes the case.
+
+**Everything follows the board.** Sizes and arrows hold on to a hole, a pad or a corner, not to a place on the paper. Move
+the plug, and its size says the new distance. If the part is gone, the page tells you, and so does the page with
+the files for the board house.
+
+Your changes lie beside the board in a small file, `my-board.ecad_drawing`. Give it along with the board. Where you
+changed nothing, the drawings stay as the program makes them.
+
+As commands:
+
+```sh
+ecad drawing board.kicad_pcb                                    # what is on each sheet
+ecad drawing board.kicad_pcb add size "edge left bottom" H1 --level --tolerance 0.1
+ecad drawing board.kicad_pcb add note "M3 screw" --to H1
+ecad drawing board.kicad_pcb add sheet For the case
+ecad drawing board.kicad_pcb add view side --sheet "For the case"
+```
+
 ## One file for everything
 
 Large factories often ask for IPC-2581 or ODB++: one file with the copper, the holes, what each layer is made
@@ -162,4 +195,4 @@ ones. The commands `ecad move`, `line-up`, `place` and `shape` take them along t
 ## Print
 
 `Ctrl P` prints, or makes a PDF. As a command: `ecad print my-board.kicad_sch out.pdf`. Boards are printed in their
-true size.
+true size. Names and values can be searched and copied in the PDF, also on boards.

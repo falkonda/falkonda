@@ -22,13 +22,15 @@ pub struct Instance {
     pub rows: [[f32; 4]; 3],
     pub opacity: f32,
     pub glow: f32,
+    /// A colour in place of its own ones, and how much of it. Linear.
+    pub tint: [f32; 4],
 }
 
 impl Instance {
     pub fn new(place: &Place) -> Instance {
         let [a, b, c] = place.axes;
         let row = |i: usize| [a[i], b[i], c[i], place.origin[i]];
-        Instance { rows: [row(0), row(1), row(2)], opacity: 1.0, glow: 0.0 }
+        Instance { rows: [row(0), row(1), row(2)], opacity: 1.0, glow: 0.0, tint: [0.0; 4] }
     }
 
     pub fn point(&self, p: Vec3) -> Vec3 {

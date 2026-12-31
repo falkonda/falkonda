@@ -1,7 +1,7 @@
 //! The paper around a model that can be turned.
 
 use crate::sheet::{LARGE, LETTER, P2, PAPERS, Scale, Sheet, room};
-use crate::{Drawing, facts, finished};
+use crate::{Drawing, SheetChange, facts, finished};
 use ecad_board::Board;
 use ecad_scene::Stand;
 
@@ -10,7 +10,7 @@ pub fn for_model(board: &Board, name: &str, date: &str) -> (Drawing, [P2; 2]) {
     let paper = PAPERS[1];
     let area = room(paper.1);
     let about = facts::About::new(board, name, date);
-    let mut s = Sheet::new(paper, "Board in 3D", &about, Scale::NONE, [1, 1]);
+    let mut s = Sheet::new(paper, "Board in 3D", &about, Scale::NONE, [1, 1], &SheetChange::default());
     let hints = [
         ("Click the picture, then turn it with the mouse.", LARGE),
         ("Works in Adobe Acrobat Reader. If it asks, allow 3D content.", LETTER),

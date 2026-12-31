@@ -32,6 +32,11 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
 - A flaw found by it: the kernel gives the triangles of the largest face first and does not tell which way a face looks. Until then
   hollow round faces of models were lit from the wrong side, and a face that was lost could stand for another one (`cut.rs`).
 
+- Numbers in colours (from 2026-12-31, `render3d/src/coat.rs`): `Renderer::coat` lays a picture on each side of one or many boards by its
+  place in millimetres, also on the plates of a folded one, and `Renderer::tint` gives each part a colour. `tell` in `shade.wgsl` keeps
+  light and shadow so weak that a colour can still be compared with the scale. The app uses it for "Power and heat"
+  (`crates/app/src/dye.rs`); it draws new pictures only for a new report, another view or another supply.
+
 ## Checks
 - 3D PDF: **the 3D picture was not opened in Adobe Acrobat or any other 3D reader yet; none runs in the cloud.** Page and still picture
   were read with poppler. The model is read back in `crates/u3d/tests/read.rs` by a reader of its own, written from the standard: every
@@ -41,6 +46,7 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
 - STEP out: read with Open CASCADE itself (`pip install cadquery-ocp`, a tool for checking only): no invalid solid on a board with 31
   parts, the volume of a test board right to 0.001 mm³. Opened in no mechanical program by hand yet.
 - Mask: `cargo test --release -p ecad-render3d --test mask -- --nocapture` draws a board in seven colours and measures them.
+- Colours: `--test coat` measures that they lie at the right place from both sides and are within 22 of 255 of the wanted ones.
 - Positions: `kicad-cli pcb export glb --subst-models`, then `cargo run --release -p ecad-space --example against_kicad -- BOARD BOARD.glb ...`. 2,275 parts on 19 demo boards the same within 0.12 mm (2026-12-25). KiCad's export puts parts on the back about 0.09 mm lower than we do; accepted.
 - Bodies: `cargo run --release -p ecad-space --example bodies -- BOARD.kicad_pcb`, then `shot3d` of that board. Look at the leads from close by after each change.
 - Models: `--example look` in `solid`. 903 of 907 library models without loss.

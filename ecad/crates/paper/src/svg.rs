@@ -68,8 +68,11 @@ fn part(out: &mut String, p: &Part, page_scale: f64) {
         *out += "<g fill-opacity=\"0\" font-family=\"sans-serif\">\n";
     }
     for word in p.words {
-        let (x, y) = (word.at.x - f64::from(min[0]), word.at.y - f64::from(min[1]));
-        let place = format!("translate({:.1} {:.1}) rotate({})", x / 1e3, y / 1e3, -word.angle.0);
+        let (at, _) = word.seen(p.flipped);
+        let (x, y) = (at.x - f64::from(min[0]), at.y - f64::from(min[1]));
+        let turn = if p.flipped { " scale(-1 1)" } else { "" };
+        let place =
+            format!("translate({:.1} {:.1}) rotate({}){turn}", x / 1e3, y / 1e3, -word.angle.0);
         _ = writeln!(
             out,
             "<text transform=\"{place}\" font-size=\"{:.1}\" textLength=\"{:.1}\" lengthAdjust=\"spacingAndGlyphs\">{}</text>",
