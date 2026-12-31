@@ -121,7 +121,42 @@ const fn vishay(
 }
 
 pub(crate) fn all() -> Vec<(String, String)> {
-    TRIMMERS.iter().map(|t| t.plug().file()).collect()
+    let sliders = SLIDERS.iter().map(|&s| slider(s).file());
+    TRIMMERS.iter().map(|t| t.plug().file()).chain(sliders).collect()
+}
+
+/// Bourns PTA with one track: how far it slides, then of the table A (length), C and D (tabs), and E (from
+/// contact 1 to 3).
+const SLIDERS: [[f64; 5]; 5] = [
+    [15.0, 30.0, 17.8, 20.2, 28.5],
+    [20.0, 35.0, 22.8, 25.2, 33.0],
+    [30.0, 45.0, 32.8, 35.2, 43.5],
+    [45.0, 60.0, 47.8, 50.2, 58.5],
+    [60.0, 75.0, 62.8, 65.2, 73.5],
+];
+
+fn slider([travel, long, rear, front, ends]: [f64; 5]) -> Plug {
+    let pin =
+        |number: &str, at| Pad { number: number.to_owned(), at, size: (2.0, 2.0), hole: Some(1.2) };
+    let mut pads = vec![pin("1", (0.0, 0.0)), pin("2", (0.0, 3.5)), pin("3", (ends, 0.0))];
+    // All lies around one middle: contacts 3.5 mm apart, tabs 8.4 mm, and the body 9 mm.
+    let (x, y) = (ends / 2.0, 1.75);
+    for side in [-0.5, 0.5] {
+        for (apart, y) in [(rear, y - 4.2), (front, y + 4.2)] {
+            let at = (x + side * apart, y);
+            pads.push(Pad { number: "MP".to_owned(), at, size: (2.7, 2.7), hole: Some(1.7) });
+        }
+    }
+    Plug {
+        library: "Potentiometer_THT",
+        name: format!("Potentiometer_Bourns_PTA{travel}43_Single_Slide"),
+        about: format!("Slide potentiometer Bourns PTA{travel}43, slides {travel} mm"),
+        tags: "slide potentiometer fader resistor",
+        body: [(x - long / 2.0, y - 4.5), (x + long / 2.0, y + 4.5)],
+        pads,
+        has_model: false,
+        key: 0.0,
+    }
 }
 
 impl Trimmer {

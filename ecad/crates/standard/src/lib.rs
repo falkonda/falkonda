@@ -7,6 +7,7 @@
 mod battery;
 mod bga;
 mod bite;
+mod buzzer;
 mod can;
 mod chip;
 mod choke;
@@ -56,6 +57,7 @@ mod tantalum;
 mod terminal;
 mod tie;
 mod trimmer;
+mod usb;
 mod varistor;
 mod vias;
 mod wire;
@@ -149,8 +151,14 @@ pub fn libraries() -> Vec<Library> {
         },
         Library {
             name: "Potentiometer_THT",
-            description: "Trimmers with leads through the board",
+            description: "Trimmers and slide potentiometers through the board",
             footprints: trimmer::all(),
+        },
+        Library { name: "Buzzer_Beeper", description: "Buzzers", footprints: buzzer::all() },
+        Library {
+            name: "Connector_USB",
+            description: "USB sockets and plugs",
+            footprints: usb::all(),
         },
         Library {
             name: "Battery",
