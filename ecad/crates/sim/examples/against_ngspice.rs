@@ -285,8 +285,20 @@ fn delays_inside(library: &str) -> String {
     text
 }
 
+/// Goes around two things ngspice stumbles over: `int` in a parameter, and a first line without the star
+/// of a comment.
+fn for_ngspice(library: &str) -> String {
+    let lower = library.to_ascii_lowercase();
+    let lines = lower.replace("(int(", "(floor(").replace("-int(", "-floor(").replace("+int(", "+floor(");
+    let lines = lines.lines().map(|line| match line.starts_with(|c: char| c.is_ascii_digit()) {
+        true => format!("* {line}\n"),
+        false => format!("{line}\n"),
+    });
+    lines.collect()
+}
+
 /// `there` is the file for ngspice if it needs another one.
-fn run(file: &str, home: Option<&Path>, there: Option<&Path>) -> Result<Outcome, String> {
+fn run(file: &str, home: Option<&Path>, there: Option<&Path>, is_logic: bool) -> Result<Outcome, String> {
     let mut outcome = Outcome::default();
     let behaviour = std::env::var("BEHAVIOUR").unwrap_or("ltpsa".to_string());
     let list = std::env::var_os("LIST").is_some();
@@ -395,7 +407,7 @@ fn run(file: &str, home: Option<&Path>, there: Option<&Path>) -> Result<Outcome,
             }
         };
         match plot {
-            Some(plot) if there.is_some() => {
+            Some(plot) if is_logic => {
                 outcome.edges = Some(compare_edges(&results, plot, &places));
             }
             Some(plot) => {
@@ -454,11 +466,12 @@ fn makers(folder: &Path, word: &str) {
                 file
             }
         };
-        let is_newer = body.lines().filter_map(|line| line.strip_prefix(".include ")).any(|name| {
+        let is_strange = body.lines().filter_map(|line| line.strip_prefix(".include ")).any(|name| {
             let library = std::fs::read(folder.join(name)).unwrap_or_default();
-            String::from_utf8_lossy(&library).to_ascii_lowercase().contains("mos level=7")
+            let library = String::from_utf8_lossy(&library).to_ascii_lowercase();
+            library.contains("-int(") || library.starts_with(|c: char| c.is_ascii_digit())
         });
-        let there = (template == "logic" || is_newer).then(|| {
+        let there = (template == "logic" || is_strange).then(|| {
             let there = folder.join(format!("there-{}-{at}.cir", std::process::id()));
             let text = std::fs::read_to_string(&file).unwrap();
             let mut whole = String::new();
@@ -467,11 +480,11 @@ fn makers(folder: &Path, word: &str) {
                     Some(name) => {
                         let bytes = std::fs::read(folder.join(name)).unwrap_or_default();
                         let library = ecad_spice::decode(bytes);
-                        // The same transistor has another number in ngspice.
-                        whole += &match is_newer {
-                            true => library.to_ascii_lowercase().replace("mos level=7", "mos level=8"),
+                        whole += &match is_strange {
+                            true => for_ngspice(&library),
                             false => delays_inside(&library),
                         };
+                        whole += "\n";
                     }
                     None => whole += &format!("{line}\n"),
                 }
@@ -479,7 +492,7 @@ fn makers(folder: &Path, word: &str) {
             std::fs::write(&there, whole.replace("\n.end\n", "\n.param vcc=5\n.end\n")).unwrap();
             there
         });
-        let outcome = run(&file.to_string_lossy(), Some(&home), there.as_deref()).unwrap_or_else(|error| {
+        let outcome = run(&file.to_string_lossy(), Some(&home), there.as_deref(), template == "logic").unwrap_or_else(|error| {
             println!("  {error}");
             Outcome { fault: Some(error), ..Outcome::default() }
         });
@@ -562,7 +575,7 @@ fn main() {
     }
     for file in std::env::args().skip(1) {
         println!("{file}");
-        if let Err(error) = run(&file, None, None) {
+        if let Err(error) = run(&file, None, None, false) {
             println!("  {error}");
         }
     }

@@ -12,7 +12,7 @@ Rload out 0 {rl}
 .save v(out) i(vp) i(vn)
 .op
 .ac dec 10 10 10meg
-.tran 100n 100u
+.tran 100n 100u 0 20n
 
 :pwm
 Vs vs 0 40
@@ -20,7 +20,8 @@ Vcc vcc 0 12
 La a x 100u
 Rl x b 8
 .save v(a) v(b) v(x) i(vs) i(vcc)
-.tran 100n 200u 0 100n
+.options reltol=1e-4
+.tran 100n 200u 0 5n
 
 :logic
 .tran 1n 1u
@@ -88,7 +89,8 @@ Rc cr c2 100
 = amplifier | Apex | PA99 | amp
 .include PA99.lib
 .param vs=1000 a=20 rl=100k
-Xu 0 0 cl vn cc cl out ta tb vp inn 0 PA99
+Xu 0 0 cm vn cc cl out ta tb vp inn 0 PA99
+Rcm cm vn 10k
 Rcl cl out 20
 Cc cc out 50p
 Rta ta 0 1meg
@@ -179,7 +181,8 @@ Rsb sb 0 0.02
 .include SA60.LIB
 Vin in 0 7
 Xu 0 cf 0 in 0 vcc sa a vs b sb SA60
-Cf cf 0 470p ic=0
+Cf cf 0 470p
+.ic v(cf)=0
 Rsa sa 0 0.02
 Rsb sb 0 0.02
 
@@ -187,7 +190,8 @@ Rsb sb 0 0.02
 .include SA160.LIB
 Vin in 0 7
 Xu 0 cf 0 in 0 vcc sa a vs b sb SA160
-Cf cf 0 470p ic=0
+Cf cf 0 470p
+.ic v(cf)=0
 Rsa sa 0 0.02
 Rsb sb 0 0.02
 
@@ -628,7 +632,8 @@ Xl s r q qn srs
 Xd q o dly
 Xi o n inv
 .save v(q) v(qn) v(o) v(n)
-.tran 1n 2u
+.options reltol=1e-5
+.tran 1n 2u 0 0.2n
 
 = comparator | Georgia Tech | cphys200m | none
 .include rin/lib.txt

@@ -6,7 +6,8 @@ use crate::devices::{Device, Setup, Unknown};
 use crate::matrix::{Complex, Entry, Factors, Pattern, Singular};
 use crate::state::{Goal, Options, Phase, Sim, SmallSignal, State, almost_equal};
 use crate::{Error, Failure};
-use ecad_spice::Circuit;
+use ecad_spice::{Circuit, Kind};
+use std::collections::HashSet;
 
 pub(crate) struct Engine {
     pub sim: Sim,
@@ -17,6 +18,8 @@ pub(crate) struct Engine {
     factors: Option<Factors<f64>>,
     /// Each node with its entry in its own equation.
     diagonals: Vec<(usize, Entry)>,
+    /// Those of them whose voltage no source sets.
+    loose: Vec<(usize, Entry)>,
     /// A conductance from each node to the voltage that it had, while it is let go slowly.
     anchor: f64,
     anchored: Vec<f64>,
@@ -42,6 +45,27 @@ struct Held {
     has_currents: bool,
 }
 
+/// The nodes that voltage sources connect to ground, one after another. To pull at them would send
+/// currents through the sources that other parts may multiply.
+fn set_by_sources(circuit: &Circuit) -> HashSet<usize> {
+    let mut set = HashSet::from([0]);
+    let sources = circuit.elements.iter().filter(|e| matches!(e.kind, Kind::VoltageSource(_)));
+    let mut open: Vec<[usize; 2]> = sources.map(|e| [e.nodes[0], e.nodes[1]]).collect();
+    loop {
+        let before = open.len();
+        open.retain(|&[a, b]| {
+            let reaches = set.contains(&a) || set.contains(&b);
+            if reaches {
+                set.extend([a, b]);
+            }
+            !reaches
+        });
+        if open.len() == before {
+            return set;
+        }
+    }
+}
+
 /// How far a search for a solution went.
 type Found = Result<(), Failure>;
 
@@ -57,6 +81,8 @@ impl Engine {
             .filter(|&node| is_node[node])
             .map(|node| (node, setup.entries.at(node, node)))
             .collect();
+        let is_set = set_by_sources(circuit);
+        let loose = diagonals.iter().filter(|(node, _)| !is_set.contains(node)).copied().collect();
         let held = circuit.starts.iter().filter(|start| start.node != 0).map(|start| {
             let row = setup.entries.row(start.node);
             let voltages = row.iter().filter(|(column, _)| is_node[*column]);
@@ -91,6 +117,7 @@ impl Engine {
             pattern,
             factors: None,
             diagonals,
+            loose,
             anchor: 0.0,
             anchored: Vec::new(),
             held,
@@ -119,7 +146,7 @@ impl Engine {
             }
         }
         if self.anchor != 0.0 {
-            for &(node, entry) in &self.diagonals {
+            for &(node, entry) in &self.loose {
                 sim.matrix[entry] += self.anchor;
                 sim.right[node] += self.anchor * self.anchored[node];
             }
@@ -328,10 +355,12 @@ impl Engine {
         self.anchored = self.sim.x.clone();
         self.anchor = 1.0;
         let mut found = Err(Failure::NotSettled(String::new()));
+        let mut kept = None;
         for _ in 0..STEPS {
             let before = self.rounds;
             if self.iterate(most).is_ok() {
                 self.anchored.clone_from(&self.sim.x);
+                kept = Some(self.sim.states[0].clone());
                 self.sim.phase = Phase::Float;
                 if self.anchor <= self.sim.options.gmin {
                     let last = std::mem::take(&mut self.anchor);
@@ -345,7 +374,13 @@ impl Engine {
                 self.anchor /= if is_easy { 4.0 } else { 1.5 };
             } else {
                 self.sim.x.clone_from(&self.anchored);
-                self.sim.phase = Phase::Junction;
+                match &kept {
+                    Some(states) => {
+                        self.sim.states[0].clone_from(states);
+                        self.sim.phase = Phase::Float;
+                    }
+                    None => self.sim.phase = Phase::Junction,
+                }
                 self.anchor *= 8.0;
                 if self.anchor > HARDEST {
                     break;
