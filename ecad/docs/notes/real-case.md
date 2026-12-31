@@ -43,7 +43,7 @@ with 0.3, 0.5, 0.75 and 1 mm of room: 112 of 112 are found, and none of those th
 - An opening that is large on purpose is no mistake: only plugs that can't go in, hidden lamps and rubbing buttons are.
 
 ## Not done
-- A board that bends is looked at flat.
+- A board that bends is looked at flat, and the list says so.
 - Seals, light guides, cables inside, and how the lid is put on.
 - Sun on the case, several boards in one case, wind from outside that goes through the openings.
 - The openings can't be moved from here. The case comes from its own program, and the page reads it again when it is saved.

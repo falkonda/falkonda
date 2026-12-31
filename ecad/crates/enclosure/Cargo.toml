@@ -10,6 +10,7 @@ rust-version.workspace = true
 ecad-bench.workspace = true
 ecad-board.workspace = true
 ecad-compute.workspace = true
+ecad-flex.workspace = true
 ecad-geom.workspace = true
 ecad-heat.workspace = true
 ecad-intent.workspace = true

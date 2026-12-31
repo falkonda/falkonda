@@ -123,3 +123,13 @@ fn cases_that_tell_little() {
     look_at(board(), &[("cube", block([0.0; 3], [5.0; 3]))], &[]);
     assert!(Case::read("case.step", b"nothing").is_err());
 }
+
+#[test]
+fn a_board_that_bends_is_said_to_be_taken_as_flat() {
+    let keepout = "(keepout (tracks allowed) (vias not_allowed) (pads allowed) (copperpour allowed) (footprints allowed)) (fill)";
+    let zone = |name: &str, from: f64, to: f64| {
+        format!("(zone (net 0) (net_name \"\") (layers \"F.Cu\") (name \"{name}\") (hatch edge 0.5) {keepout} (polygon (pts (xy {from} -1) (xy {to} -1) (xy {to} 41) (xy {from} 41))))")
+    };
+    let look = look_at(with(&format!("{} {}", zone("Flex 1", 25.0, 40.0), zone("Bend 1: 90", 30.0, 34.0))), &bodies(&openings(), 0.5), &[]);
+    assert!(about(&look, About::Place).iter().any(|f| f.title.contains("taken as flat")));
+}

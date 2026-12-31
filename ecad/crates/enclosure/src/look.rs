@@ -98,6 +98,10 @@ impl Look {
             let title = "The file doesn't say what the case is made of: taken as plastic".to_owned();
             findings.push(place(Level::Note, title, "Choose the material if it is another. Metal leads warmth away, and keeps radio in".to_owned()));
         }
+        if !ecad_flex::Flex::of(fitted.board).bends.is_empty() {
+            let title = "The bends of this board are not in the check: it is taken as flat".to_owned();
+            findings.push(place(Level::Doubt, title, "What lies beyond a bend is somewhere else in the real case".to_owned()));
+        }
 
         let meetings = meetings(&case, &seat, &wants, &found.own);
         let shift = shift(&meetings);
