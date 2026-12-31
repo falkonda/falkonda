@@ -74,3 +74,17 @@ fn the_pack_is_up_to_date() {
         }
     }
 }
+
+/// A footprint that names a 3D file would have no body if the program lacked that one.
+#[test]
+fn every_named_body_is_there() {
+    let models: HashSet<&str> = ecad_models::built_in().names().collect();
+    let mut count = 0;
+    for (name, text) in ecad_standard::libraries().iter().flat_map(|l| &l.footprints) {
+        let Some((_, model)) = text.split_once("${KICAD10_3DMODEL_DIR}/") else { continue };
+        let (model, _) = model.split_once(".step").unwrap();
+        assert!(models.contains(model), "{name}: {model}");
+        count += 1;
+    }
+    assert!(count >= 240);
+}

@@ -2589,6 +2589,8 @@ version = "0.2.0"
 dependencies = [
  "ecad-draft",
  "ecad-library",
+ "ecad-models",
+ "ecad-package",
  "ecad-sexpr",
 ]
 
