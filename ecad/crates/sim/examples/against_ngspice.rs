@@ -202,9 +202,91 @@ struct Outcome {
     fault: Option<String>,
     fault_there: Option<String>,
     seconds: [f64; 2],
+    /// For digital parts: whether all edges are the same, and how many seconds they are apart at most.
+    edges: Option<(bool, f64)>,
 }
 
-fn run(file: &str, home: Option<&Path>) -> Result<Outcome, String> {
+/// When a voltage goes through the middle, and whether up.
+fn edges(axis: &[f64], values: &[f64]) -> Vec<(f64, bool)> {
+    let most = values.iter().copied().fold(f64::MIN, f64::max);
+    let least = values.iter().copied().fold(f64::MAX, f64::min);
+    let middle = (most + least) / 2.0;
+    if most - least < 0.5 {
+        return Vec::new();
+    }
+    let crossing = |at: usize| {
+        let (a, b) = (values[at - 1], values[at]);
+        let part = (middle - a) / (b - a);
+        ((a > middle) != (b > middle))
+            .then(|| (axis[at - 1] + part * (axis[at] - axis[at - 1]), b > a))
+    };
+    (1..values.len()).filter_map(crossing).collect()
+}
+
+/// Compares only when what goes up and down: the interfaces of ngspice have levels of their own.
+fn compare_edges(results: &Results, plot: &Plot, places: &[usize]) -> (bool, f64) {
+    let axis: Vec<f64> = plot.values[0].iter().map(|v| v[0]).collect();
+    let (mut are_same, mut apart) = (true, 0f64);
+    for (probe, &place) in places.iter().enumerate() {
+        let name = &plot.variables[place];
+        let theirs: Vec<f64> = plot.values[place].iter().map(|v| v[0]).collect();
+        let Samples::Real(mine) = &results.samples[probe] else { continue };
+        let (mine, theirs) = (edges(&results.axis, mine), edges(&axis, &theirs));
+        let is_same = mine.len() == theirs.len() && mine.iter().zip(&theirs).all(|(a, b)| a.1 == b.1);
+        let most = mine.iter().zip(&theirs).map(|(a, b)| (a.0 - b.0).abs()).fold(0.0, f64::max);
+        println!("    {name}: {} edges here, {} there, up to {:.2} ns apart", mine.len(), theirs.len(), 1e9 * most);
+        are_same &= is_same;
+        if is_same {
+            apart = apart.max(most);
+        }
+    }
+    (are_same, apart)
+}
+
+/// Libraries of PSpice have the delays behind the parts, where ngspice doesn't look for them: they have to be
+/// inside.
+fn delays_inside(library: &str) -> String {
+    let mut models = std::collections::HashMap::<String, String>::new();
+    let mut statements: Vec<String> = Vec::new();
+    for line in library.lines().map(|line| line.trim_end().trim_matches('\u{1a}')) {
+        match (line.strip_prefix('+'), statements.last_mut()) {
+            (Some(_), Some(last)) => *last += &format!("\n{line}"),
+            _ => statements.push(line.to_owned()),
+        }
+    }
+    for statement in &statements {
+        let words: Vec<String> =
+            statement.split_whitespace().take(3).map(str::to_ascii_lowercase).collect();
+        if let [command, name, kind] = &words[..]
+            && command == ".model"
+            && ["ugate", "utgate", "ueff", "ugff", "udly"].iter().any(|k| kind.starts_with(k))
+        {
+            models.insert(name.clone(), statement.clone());
+        }
+    }
+    let mut text = String::new();
+    let mut used: Vec<&String> = Vec::new();
+    for statement in &statements {
+        if statement.to_ascii_lowercase().starts_with(".ends") {
+            for model in used.drain(..) {
+                text += &format!("{model}\n");
+            }
+        } else if statement.starts_with(['u', 'U']) {
+            for word in statement.split_whitespace() {
+                if let Some(model) = models.get(&word.to_ascii_lowercase())
+                    && !used.contains(&model)
+                {
+                    used.push(model);
+                }
+            }
+        }
+        text += &format!("{statement}\n");
+    }
+    text
+}
+
+/// `there` is the file for ngspice if it needs another one.
+fn run(file: &str, home: Option<&Path>, there: Option<&Path>) -> Result<Outcome, String> {
     let mut outcome = Outcome::default();
     let behaviour = std::env::var("BEHAVIOUR").unwrap_or("ltpsa".to_string());
     let list = std::env::var_os("LIST").is_some();
@@ -213,7 +295,7 @@ fn run(file: &str, home: Option<&Path>) -> Result<Outcome, String> {
         format!("against-{}-{}.raw", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed))
     });
     let folder = Path::new(file).parent().filter(|p| !p.as_os_str().is_empty());
-    let name = Path::new(file).file_name().unwrap();
+    let name = there.unwrap_or(Path::new(file)).file_name().unwrap();
     let mut command = Command::new(std::env::var("NGSPICE").unwrap_or("ngspice".to_string()));
     if !behaviour.is_empty() {
         command.arg("-D").arg(format!("ngbehavior={behaviour}"));
@@ -301,6 +383,9 @@ fn run(file: &str, home: Option<&Path>) -> Result<Outcome, String> {
             }
         };
         match plot {
+            Some(plot) if there.is_some() => {
+                outcome.edges = Some(compare_edges(&results, plot, &places));
+            }
             Some(plot) => {
                 let away = compare(&analysis, &results, plot, &places, list);
                 outcome.away = Some(outcome.away.map_or(away, |other: f64| other.max(away)));
@@ -357,10 +442,31 @@ fn makers(folder: &Path, word: &str) {
                 file
             }
         };
-        let outcome = run(&file.to_string_lossy(), Some(&home)).unwrap_or_else(|error| {
+        let there = (template == "logic").then(|| {
+            let there = folder.join(format!("there-{}-{at}.cir", std::process::id()));
+            let text = std::fs::read_to_string(&file).unwrap();
+            let mut whole = String::new();
+            for line in text.lines() {
+                match line.strip_prefix(".include ") {
+                    Some(name) => {
+                        let bytes = std::fs::read(folder.join(name)).unwrap_or_default();
+                        whole += &delays_inside(&ecad_spice::decode(bytes));
+                    }
+                    None => whole += &format!("{line}\n"),
+                }
+            }
+            std::fs::write(&there, whole.replace("\n.end\n", "\n.param vcc=5\n.end\n")).unwrap();
+            there
+        });
+        let outcome = run(&file.to_string_lossy(), Some(&home), there.as_deref()).unwrap_or_else(|error| {
             println!("  {error}");
             Outcome { fault: Some(error), ..Outcome::default() }
         });
+        if let Some(there) = &there
+            && std::env::var_os("KEEP").is_none()
+        {
+            let _ = std::fs::remove_file(there);
+        }
         if template != "file" {
             let _ = std::fs::remove_file(&file);
         }
@@ -387,7 +493,12 @@ fn makers(folder: &Path, word: &str) {
     println!("| --- | --- | --- | --- | --- | --- | --- |");
     for (_, kind, maker, name, o) in &rows {
         let says = |fault: &Option<String>| fault.clone().unwrap_or("runs".to_string());
-        let away = o.away.map_or("".to_string(), |away| format!("{:.3} %", 100.0 * away));
+        let away = match (o.away, o.edges) {
+            (Some(away), _) => format!("{:.3} %", 100.0 * away),
+            (_, Some((true, apart))) => format!("same edges, {:.1} ns apart", 1e9 * apart),
+            (_, Some((false, _))) => "other edges".to_string(),
+            _ => String::new(),
+        };
         let [here, there] = o.seconds;
         let (ours, theirs) = (says(&o.fault), says(&o.fault_there));
         println!("| {kind} | {maker} | {name} | {ours} | {theirs} | {away} | {here:.2}, {there:.2} |");
@@ -418,6 +529,9 @@ fn makers(folder: &Path, word: &str) {
         }
     }
     sum("all", &|_| true);
+    let digital = rows.iter().filter(|row| row.4.edges.is_some());
+    let same = digital.clone().filter(|row| row.4.edges.is_some_and(|(is_same, _)| is_same));
+    println!("\nDigital parts with the same edges: {} of {}", same.count(), digital.count());
 }
 
 fn main() {
@@ -427,7 +541,7 @@ fn main() {
     }
     for file in std::env::args().skip(1) {
         println!("{file}");
-        if let Err(error) = run(&file, None) {
+        if let Err(error) = run(&file, None, None) {
             println!("  {error}");
         }
     }

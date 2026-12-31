@@ -3,6 +3,7 @@
 use crate::circuit::{
     Circuit, Element, Kind, Model, Port, Setting, Settings, Shape, Source, Start, Wave,
 };
+use crate::digital::{Bridges, USUAL, is_digital};
 use crate::expr::{Binary, Expr};
 use crate::formula::{Ends, Input, Table};
 use crate::netlist::{Body, Card, Netlist};
@@ -11,43 +12,48 @@ use crate::scan::{Item, Value};
 use crate::scope::{Frame, Quantities, Scopes, polynomial};
 use crate::{Error, Formula};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// How deep subcircuits may contain each other.
 const MAX_LEVELS: usize = 60;
 
-struct Flattener<'a> {
-    scopes: Scopes<'a>,
-    netlist: &'a Netlist,
+pub(crate) struct Flattener<'a> {
+    pub scopes: Scopes<'a>,
+    pub netlist: &'a Netlist,
+    /// What the first round found out about digital parts.
+    pub bridges: &'a Bridges,
+    /// Models of digital parts that nobody has.
+    pub missing: HashSet<String>,
     /// The factor by which each frame's elements are multiplied (`m=` where it is used).
     counts: Vec<f64>,
     /// Lines that are elements, with the frame they are in.
-    cards: Vec<(usize, &'a Card)>,
-    names: Names,
+    pub cards: Vec<(usize, &'a Card)>,
+    pub names: Names,
     /// The elements of `cards`, in the same order.
-    elements: Vec<Element>,
+    pub elements: Vec<Element>,
     /// Further elements that some lines need.
-    extra: Vec<Element>,
-    models: Vec<Model>,
+    pub extra: Vec<Element>,
+    pub models: Vec<Model>,
     known_models: HashMap<(usize, &'a str), usize>,
+    starts: Vec<Start>,
     warnings: Vec<Error>,
 }
 
 /// Nodes and elements by name.
 #[derive(Default)]
-struct Names {
-    nodes: Vec<String>,
+pub(crate) struct Names {
+    pub nodes: Vec<String>,
     node_places: HashMap<String, usize>,
     elements: HashMap<String, usize>,
     globals: Vec<String>,
     /// For each frame, its prefix and what its ports are connected to.
     frames: Vec<(String, HashMap<String, Connection>)>,
     /// The ports of the subcircuits that the netlist itself uses.
-    ports: Vec<Port>,
+    pub ports: Vec<Port>,
 }
 
 #[derive(Clone, Copy)]
-struct Connection {
+pub(crate) struct Connection {
     node: usize,
     /// The port of [`Names::ports`] through which it leads there.
     port: Option<usize>,
@@ -56,13 +62,32 @@ struct Connection {
 impl Netlist {
     /// Expands the netlist for a temperature in degrees Celsius.
     pub fn circuit(&self, temperature: f64) -> Result<Circuit, Error> {
+        let none = Bridges::default();
+        let mut flattener = self.flattener(temperature, &none);
+        flattener.collect()?;
+        let has_digital = |e: &Element| matches!(e.kind, Kind::Logic(_));
+        let bridges = if flattener.elements.iter().any(has_digital) {
+            flattener.bridges()
+        } else {
+            Bridges::default()
+        };
+        if !bridges.cards.is_empty() {
+            flattener = self.flattener(temperature, &bridges);
+            flattener.collect()?;
+        }
+        Ok(flattener.finished())
+    }
+
+    fn flattener<'a>(&'a self, temperature: f64, bridges: &'a Bridges) -> Flattener<'a> {
         let names = Names {
             nodes: vec!["0".to_string()],
             node_places: HashMap::from([("0".to_string(), 0)]),
             globals: self.globals.clone(),
             ..Names::default()
         };
-        let mut flattener = Flattener {
+        Flattener {
+            bridges,
+            missing: HashSet::new(),
             scopes: Scopes {
                 frames: Vec::new(),
                 dialect: self.dialect,
@@ -77,9 +102,9 @@ impl Netlist {
             extra: Vec::new(),
             models: Vec::new(),
             known_models: HashMap::new(),
+            starts: Vec::new(),
             warnings: Vec::new(),
-        };
-        flattener.run()
+        }
     }
 
     /// Calculates an expression with the parameters of the netlist.
@@ -115,9 +140,9 @@ impl Netlist {
 }
 
 /// The words and named values of an element.
-struct Words<'a> {
-    words: Vec<&'a Value>,
-    named: Vec<(&'a str, &'a Value)>,
+pub(crate) struct Words<'a> {
+    pub words: Vec<&'a Value>,
+    pub named: Vec<(&'a str, &'a Value)>,
 }
 
 impl<'a> Words<'a> {
@@ -127,11 +152,11 @@ impl<'a> Words<'a> {
         Words { words: words.collect(), named: named.collect() }
     }
 
-    fn named(&self, name: &str) -> Option<&'a Value> {
+    pub fn named(&self, name: &str) -> Option<&'a Value> {
         self.named.iter().rev().find(|(other, _)| *other == name).map(|(_, value)| *value)
     }
 
-    fn text(&self, at: usize) -> &'a str {
+    pub fn text(&self, at: usize) -> &'a str {
         self.words.get(at).map_or("", |word| &word.text)
     }
 
@@ -144,7 +169,7 @@ impl<'a> Words<'a> {
         Some((self.words.get(at + 1)?, at + 2))
     }
 
-    fn nodes(&self, count: usize) -> Result<Vec<&'a str>, String> {
+    pub fn nodes(&self, count: usize) -> Result<Vec<&'a str>, String> {
         if self.words.len() < count {
             return Err(format!("{count} nodes are needed, but only {} given", self.words.len()));
         }
@@ -153,12 +178,20 @@ impl<'a> Words<'a> {
 }
 
 impl<'a> Flattener<'a> {
-    fn run(&mut self) -> Result<Circuit, Error> {
+    /// Lists all elements.
+    fn collect(&mut self) -> Result<(), Error> {
         self.enter(None, &self.netlist.body, HashMap::new(), HashMap::new(), "", None, 1.0)?;
+        self.scopes.frames[0].bodies.push(&USUAL.body);
         let mut starts = Vec::new();
         let mut frame = 0;
         while frame < self.scopes.frames.len() {
             self.expand(frame, &mut starts)?;
+            if frame == 0 {
+                for card in &self.bridges.cards {
+                    let fail = |message| Error { place: card.place.clone(), message };
+                    self.instance(0, card).map_err(fail)?;
+                }
+            }
             frame += 1;
         }
         for (at, (frame, card)) in self.cards.iter().enumerate() {
@@ -178,6 +211,11 @@ impl<'a> Flattener<'a> {
             self.elements.push(element);
         }
         self.elements.append(&mut self.extra);
+        self.starts = starts;
+        Ok(())
+    }
+
+    fn finished(mut self) -> Circuit {
         self.add_meters();
         let options = Words::new(&self.netlist.options);
         let mut settings = Settings::default();
@@ -188,16 +226,16 @@ impl<'a> Flattener<'a> {
             let value = self.setting(0, value).unwrap_or(Setting::Text(value.text.clone()));
             settings.0.insert(name.to_string(), value);
         }
-        Ok(Circuit {
+        Circuit {
             title: self.netlist.title.clone(),
-            nodes: std::mem::take(&mut self.names.nodes),
-            elements: std::mem::take(&mut self.elements),
-            models: std::mem::take(&mut self.models),
-            starts,
+            nodes: self.names.nodes,
+            elements: self.elements,
+            models: self.models,
+            starts: self.starts,
             options: settings,
-            warnings: std::mem::take(&mut self.warnings),
-            ports: std::mem::take(&mut self.names.ports),
-        })
+            warnings: self.warnings,
+            ports: self.names.ports,
+        }
     }
 
     /// Adds a frame for the content of a subcircuit.
@@ -399,7 +437,7 @@ impl<'a> Flattener<'a> {
         Ok(Setting::List(value.all().map(number).collect::<Result<_, String>>()?))
     }
 
-    fn settings(&self, frame: usize, named: &[(&str, &Value)]) -> Result<Settings, String> {
+    pub(crate) fn settings(&self, frame: usize, named: &[(&str, &Value)]) -> Result<Settings, String> {
         let mut settings = Settings::default();
         for (name, value) in named {
             let value = self.setting(frame, value).map_err(|error| format!("`{name}`: {error}"))?;
@@ -411,12 +449,12 @@ impl<'a> Flattener<'a> {
         Ok(settings)
     }
 
-    fn number(&self, frame: usize, value: &Value) -> Result<f64, String> {
+    pub(crate) fn number(&self, frame: usize, value: &Value) -> Result<f64, String> {
         self.scopes.number(frame, value.expr.as_ref().map_err(String::clone)?)
     }
 
     /// The model with a name, as seen from a frame.
-    fn model(&mut self, frame: usize, name: &str) -> Result<usize, String> {
+    pub(crate) fn model(&mut self, frame: usize, name: &str) -> Result<usize, String> {
         let (at, model) =
             self.scopes.model(frame, name).ok_or_else(|| format!("there is no model `{name}`"))?;
         if let Some(known) = self.known_models.get(&(at, model.name.as_str())) {
@@ -504,6 +542,17 @@ impl<'a> Flattener<'a> {
             b'q' => self.with_model(frame, card, &words, Kind::Bipolar, 3, 5),
             b'j' | b'z' => self.with_model(frame, card, &words, Kind::JunctionFet, 3, 3),
             b'm' => self.with_model(frame, card, &words, Kind::Mosfet, 3, 7),
+            b'u' if is_digital(&words) => self.digital(frame, card, &words),
+            b'n' => self.interface(frame, card, &words, true),
+            b'o' if words.named("dgtlnet").is_some() => {
+                self.interface(frame, card, &words, false)
+            }
+            b'a' if card.text.contains(['[', '%'])
+                || self.scopes.model(frame, last_word(&card.text)).is_some() =>
+            {
+                self.part_of_xspice(frame, card)
+            }
+            b'a' => self.part_of_ltspice(frame, card, &words),
             b'o' => self.with_model(frame, card, &words, Kind::LossyLine, 4, 4),
             b't' => {
                 let nodes = words.nodes(4)?;
@@ -513,7 +562,16 @@ impl<'a> Flattener<'a> {
         }
     }
 
-    fn finish(
+    pub(crate) fn warn(&mut self, frame: usize, message: String) {
+        // Where it is said does not matter much, as it holds for all parts of a kind.
+        let place = self.cards.get(self.elements.len()).map(|(_, card)| card.place.clone());
+        let prefix = self.scopes.frames[frame].prefix.trim_end_matches('.');
+        let message =
+            if prefix.is_empty() { message } else { format!("{prefix}: {message}") };
+        self.warnings.push(Error { place: place.unwrap_or_default(), message });
+    }
+
+    pub(crate) fn finish(
         &mut self,
         frame: usize,
         card: &Card,
@@ -903,6 +961,10 @@ impl<'a> Flattener<'a> {
     }
 }
 
+fn last_word(text: &str) -> &str {
+    text.split_whitespace().next_back().unwrap_or("")
+}
+
 impl Element {
     /// Calls `f` for each element whose current this one uses.
     fn for_currents(&self, mut f: impl FnMut(&usize)) {
@@ -954,7 +1016,7 @@ impl Kind {
 
 impl Names {
     /// The node with a name, as seen from a frame. It is made if it is new.
-    fn node(&mut self, frame: usize, name: &str) -> usize {
+    pub fn node(&mut self, frame: usize, name: &str) -> usize {
         let (prefix, ports) = &self.frames[frame];
         if let Some(to) = ports.get(name) {
             return to.node;
@@ -963,7 +1025,7 @@ impl Names {
             "0" | "gnd" | "gnd!" => return 0,
             _ if self.globals.iter().any(|global| global == name) => name.to_string(),
             // PSpice's own global nodes.
-            _ if name.starts_with("$g_") => name.to_string(),
+            _ if name.starts_with("$g_") || name.starts_with("$d_") => name.to_string(),
             _ => format!("{prefix}{name}"),
         };
         *self.node_places.entry(full).or_insert_with_key(|full| {
@@ -973,7 +1035,7 @@ impl Names {
     }
 
     /// The port of the netlist's own subcircuits through which a node is connected.
-    fn port(&self, frame: usize, name: &str) -> Option<usize> {
+    pub fn port(&self, frame: usize, name: &str) -> Option<usize> {
         self.frames[frame].1.get(name)?.port
     }
 

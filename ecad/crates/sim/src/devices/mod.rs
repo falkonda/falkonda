@@ -11,15 +11,18 @@ mod gain;
 mod jfet;
 mod junction;
 mod line;
+mod logic;
 mod mosfet;
 mod passive;
 mod source;
 mod switch;
 mod vdmos;
 
+use crate::logic::World;
 use crate::matrix::{Complex, Entries, Entry};
 use crate::state::{Options, Sim, SmallSignal, State};
-use ecad_spice::{Circuit, Element, Error, Kind, Settings};
+use ecad_spice::{Circuit, Element, Error, Kind, Level, Settings};
+use std::collections::HashMap;
 
 pub(crate) trait Device: Send {
     /// Adds to the equations at the voltages of the last iteration.
@@ -30,6 +33,9 @@ pub(crate) trait Device: Send {
 
     /// Called when a point in time is final.
     fn accept(&mut self, _sim: &mut Sim) {}
+
+    /// Called after that, once the digital parts know what they say from now on.
+    fn respond(&mut self, _sim: &mut Sim) {}
 
     /// Lowers the next step in time if this device needs it shorter.
     fn limit_step(&self, _sim: &Sim, _step: &mut f64) {}
@@ -82,6 +88,10 @@ pub(crate) struct Setup<'a> {
     /// For each device, where its charges begin among them.
     pub charges_from: Vec<usize>,
     pub warnings: Vec<Error>,
+    pub world: World,
+    /// Digital nodes: the place in the world, the node, and the low and the high supply.
+    pub shown: Vec<(usize, usize, Option<[usize; 2]>)>,
+    nets: HashMap<usize, usize>,
 }
 
 /// The four entries of a conductance between two nodes.
@@ -177,6 +187,9 @@ impl<'a> Setup<'a> {
             charges: Vec::new(),
             charges_from: Vec::new(),
             warnings: Vec::new(),
+            world: World::default(),
+            shown: Vec::new(),
+            nets: HashMap::new(),
         };
         for element in &circuit.elements {
             setup.currents.push(if element.kind.has_current() {
@@ -201,7 +214,30 @@ impl<'a> Setup<'a> {
             })?;
             devices.push(device);
         }
+        if !self.world.is_empty() {
+            self.world.weigh();
+            self.charges_from.push(self.charges.len());
+            devices.push(Box::new(logic::Show::new(self)));
+        }
         Ok(devices)
+    }
+
+    /// The place of a digital node in the world of levels.
+    pub fn net(&mut self, node: usize) -> usize {
+        if let Some(net) = self.nets.get(&node) {
+            return *net;
+        }
+        let net = self.world.add_net();
+        self.nets.insert(node, net);
+        self.shown.push((net, node, None));
+        let level = match self.circuit.nodes[node].as_str() {
+            "$d_hi" => Level::High,
+            "$d_lo" => Level::Low,
+            _ => return net,
+        };
+        let driver = self.world.add_driver(net);
+        self.world.say(net, driver, level);
+        net
     }
 
     fn device(&mut self, at: usize, element: &Element) -> Result<Box<dyn Device>, String> {
@@ -241,6 +277,7 @@ impl<'a> Setup<'a> {
             Kind::CurrentSwitch { through, on } => {
                 Box::new(switch::Switch::new(self, element, Some(*through), *on))
             }
+            Kind::Logic(part) => logic::part(self, element, part),
             _ => return Err("this kind of element is not supported yet".to_string()),
         })
     }

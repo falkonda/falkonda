@@ -76,7 +76,9 @@ impl Engine {
         let (unknowns, warnings) = (setup.unknowns, setup.warnings);
         let charges = setup.charges.into_iter().map(|c| (c, 1.0)).collect();
         let charges_from = setup.charges_from;
+        let world = std::mem::take(&mut setup.world);
         let mut sim = Sim::new(options);
+        sim.world = world;
         sim.x = vec![0.0; size];
         sim.right = vec![0.0; size];
         sim.matrix = vec![0.0; values];
@@ -106,6 +108,9 @@ impl Engine {
         sim.right.fill(0.0);
         for device in &mut self.devices {
             device.load(sim);
+        }
+        if sim.is_dc() && sim.world.settle() {
+            sim.unsettled = true;
         }
         let shunt = sim.shunt + 1.0 / sim.options.rshunt;
         if shunt != 0.0 {
@@ -245,6 +250,7 @@ impl Engine {
     pub fn rest(&mut self, goal: Goal, limit: usize) -> Found {
         self.sim.goal = goal;
         self.sim.phase = Phase::Junction;
+        self.sim.world.search_anew();
         let Err(first) = self.iterate(limit) else { return Ok(()) };
         if self.let_go_slowly(limit).is_ok()
             || self.step_conductance(limit, |sim| &mut sim.shunt).is_ok()
@@ -569,6 +575,15 @@ impl Engine {
     pub fn accept(&mut self) {
         for device in &mut self.devices {
             device.accept(&mut self.sim);
+        }
+        if !self.sim.world.is_empty() {
+            let now = self.sim.time;
+            if let Some(next) = self.sim.world.run(now) {
+                self.sim.breaks.add(next, now);
+            }
+            for device in &mut self.devices {
+                device.respond(&mut self.sim);
+            }
         }
         if self.sim.time > self.sim.breaks.times[0] {
             self.sim.breaks.next();

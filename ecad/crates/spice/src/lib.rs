@@ -6,9 +6,11 @@
 mod analysis;
 mod circuit;
 mod dialect;
+mod digital;
 mod expr;
 mod flatten;
 mod formula;
+mod logic;
 mod netlist;
 mod number;
 mod reader;
@@ -22,6 +24,10 @@ pub use circuit::{
 pub use dialect::Dialect;
 pub use expr::{Binary, Expr};
 pub use formula::{Ends, Formula, Input, Moment, Table, Work};
+pub use logic::{
+    Band, Clock, Delay, Delays, Does, Drive, Gate, Level, Levels, Part, PinDelay, PinDelays, Plays,
+    Sense, Takes, Term,
+};
 pub use netlist::Netlist;
 pub use reader::{Files, Place, decode, statements};
 

@@ -1,6 +1,6 @@
 //! A netlist with its subcircuits expanded and all values known.
 
-use crate::{Error, Formula, Place};
+use crate::{Error, Formula, Part, Place};
 use std::collections::HashMap;
 
 /// All elements of a netlist, those inside subcircuits included.
@@ -99,6 +99,8 @@ pub enum Kind {
     Line,
     /// A line with loss (O).
     LossyLine,
+    /// A digital part.
+    Logic(Part),
 }
 
 /// An independent source.
