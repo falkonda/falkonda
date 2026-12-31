@@ -1,17 +1,22 @@
 //! The part that leads a fast bus (SPI2), over one, two or four wires, from its own registers or straight
 //! from memory. Each edge of its clock is a change of the pins, unless nothing is there that sees them.
 
+use super::super::model::Model;
 use super::{Parts, base, carrier, due, source};
 use crate::esp::space::Space;
 use crate::{Message, Stop};
 
-const CLOCK: u8 = 63;
+/// Where each of the two has its registers and its clock. Only the ESP32-S3 has a second one, for all to use.
+const BASES: [u32; 2] = [base::BUS, base::MORE_BUS];
+const CLOCKS: [u32; 2] = [0xC4, 0x218];
+const DUES: [usize; 2] = [due::BUS, due::MORE_BUS];
+const SOURCES: [u8; 2] = [source::BUS, source::MORE_BUS];
+const CLOCK: [u8; 2] = [63, 130];
 /// The four wires for data: out to the others, in from them, and two more.
-const LINES: [u8; 4] = [65, 64, 67, 66];
-const CHOICES: [u8; 6] = [68, 101, 102, 103, 104, 105];
-const INTS: u32 = base::BUS + 0x3C;
+const LINES: [[u8; 4]; 2] = [[65, 64, 67, 66], [132, 131, 134, 133]];
+/// The second one has only three, and the other numbers lead nowhere.
+const CHOICES: [[u8; 6]; 2] = [[68, 101, 102, 103, 104, 105], [135, 136, 137, 138, 138, 138]];
 const DONE: u32 = 1 << 12;
-const WORDS: u32 = base::BUS + 0x98;
 
 /// What a part of a message is.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -56,14 +61,25 @@ impl Bus {
 }
 
 impl Parts {
-    fn has_bus(&self, k: u32, bit: u32) -> bool {
-        self.has(base::BUS + k, bit)
+    fn has_bus(&self, u: usize, k: u32, bit: u32) -> bool {
+        self.has(BASES[u] + k, bit)
     }
 
-    fn begin_bus(&mut self, now: u64, space: &mut Space) {
-        let user = self.get(base::BUS + 0x10);
-        let ctrl = self.get(base::BUS + 0x08);
-        let length = (self.get(base::BUS + 0x1C) & 0x3_FFFF) + 1;
+    /// Whether the bytes come out of memory or go there by themselves. The first ESP32 does that if a list waits.
+    fn is_carried(&self, u: usize, is_out: bool) -> bool {
+        match self.model() {
+            Model::First => self.carrier.runs(u, is_out),
+            _ => self.has_bus(u, 0x30, if is_out { 28 } else { 27 }),
+        }
+    }
+
+    fn begin_bus(&mut self, u: usize, now: u64, space: &mut Space) {
+        let user = self.get(BASES[u] + 0x10);
+        let ctrl = self.get(BASES[u] + 0x08);
+        let length = (self.get(BASES[u] + 0x1C) & 0x3_FFFF) + 1;
+        // The first ESP32 has another number for what comes in.
+        let is_first = self.model() == Model::First;
+        let length_into = if is_first { (self.get(BASES[u] + 0xF4) & 0x3_FFFF) + 1 } else { length };
         let is = |bit: u32| user >> bit & 1 != 0;
         let lanes = |two: bool, four: bool| {
             if four {
@@ -76,17 +92,17 @@ impl Parts {
         };
         let mut pieces = Vec::new();
         if is(31) {
-            let bits = (self.get(base::BUS + 0x18) >> 28) + 1;
+            let bits = (self.get(BASES[u] + 0x18) >> 28) + 1;
             let lanes = lanes(ctrl >> 8 & 1 != 0, ctrl >> 9 & 1 != 0);
             pieces.push(Piece { part: Part::Command, bits, lanes });
         }
         if is(30) {
-            let bits = (self.get(base::BUS + 0x14) >> 27) + 1;
+            let bits = (self.get(BASES[u] + 0x14) >> 27) + 1;
             let lanes = lanes(ctrl >> 5 & 1 != 0, ctrl >> 6 & 1 != 0);
             pieces.push(Piece { part: Part::Address, bits, lanes });
         }
         if is(29) {
-            let bits = (self.get(base::BUS + 0x14) & 0xFF) + 1;
+            let bits = (self.get(BASES[u] + 0x14) & 0xFF) + 1;
             pieces.push(Piece { part: Part::Nothing, bits, lanes: 1 });
         }
         if is(27) {
@@ -95,36 +111,36 @@ impl Parts {
         }
         if is(28) && !(is(0) && is(27)) {
             let lanes = lanes(ctrl >> 14 & 1 != 0, ctrl >> 15 & 1 != 0);
-            pieces.push(Piece { part: Part::Into, bits: length, lanes });
+            pieces.push(Piece { part: Part::Into, bits: length_into, lanes });
         }
         let bytes = length.div_ceil(8) as usize;
         let out = if !is(27) {
             Vec::new()
-        } else if self.has_bus(0x30, 28) {
-            self.fetch(carrier::BUS, bytes, space).unwrap_or_default()
+        } else if self.is_carried(u, true) {
+            self.fetch(carrier::BUS + u as u32, bytes, space).unwrap_or_default()
         } else {
             let from = if is(25) { 32 } else { 0 };
             let all: Vec<u8> =
-                (0..16).flat_map(|k| self.get(WORDS + k * 4).to_le_bytes()).collect();
+                (0..16).flat_map(|k| self.get(BASES[u] + 0x98 + k * 4).to_le_bytes()).collect();
             all[from..].iter().copied().take(bytes).collect()
         };
-        let clock = self.get(base::BUS + 0x0C);
+        let clock = self.get(BASES[u] + 0x0C);
         let s = self.speeds();
-        let cycle = self.clock(0xC4, [s.quartz, s.usual, s.own, s.quartz], false);
+        let cycle = self.clock(CLOCKS[u], [s.quartz, s.usual, s.own, s.quartz], false);
         let (period, first) = if clock >> 31 != 0 {
             (cycle, cycle / 2.0)
         } else {
-            let pre = f64::from((clock >> 18 & 15) + 1) * cycle;
+            let pre = f64::from((clock >> 18 & 0x1FFF) + 1) * cycle;
             let n = f64::from((clock >> 12 & 63) + 1);
             // The first half lasts as long as the clock is not at rest.
             (pre * n, pre * f64::from((clock >> 6 & 63) + 1).min(n - 0.5))
         };
-        let idle = self.has_bus(0x20, 29);
+        let idle = self.has_bus(u, 0x20, 29);
         let is_second = idle != is(9);
-        let seen = self.is_listened(CLOCK) || LINES.iter().any(|s| self.is_listened(*s));
-        let setup = if is(7) { (self.get(base::BUS + 0x14) >> 17 & 31) + 1 } else { 0 };
-        self.choose(true, now);
-        self.put_signal(CLOCK, idle, now);
+        let seen = self.is_listened(CLOCK[u]) || LINES[u].iter().any(|s| self.is_listened(*s));
+        let setup = if is(7) { (self.get(BASES[u] + 0x14) >> 17 & 31) + 1 } else { 0 };
+        self.choose(u, true, now);
+        self.put_signal(CLOCK[u], idle, now);
         let mut next = now as f64 + f64::from(setup) * period;
         if !is_second {
             next += period / 2.0;
@@ -140,29 +156,29 @@ impl Parts {
             is_second,
             idle,
             out,
-            into: vec![0; if is(28) { bytes } else { 0 }],
+            into: vec![0; if is(28) { length_into.div_ceil(8) as usize } else { 0 }],
             has_asked: false,
         };
-        self.bus = bus;
-        self.skip_empty();
+        self.buses[u] = bus;
+        self.skip_empty(u);
         if !is_second {
-            self.put_data(now);
+            self.put_data(u, now);
         }
         if !seen {
-            let level = self.input(LINES[1]);
-            self.bus.into.fill(if level { 0xFF } else { 0 });
-            self.bus_unseen();
+            let level = self.input(LINES[u][1]);
+            self.buses[u].into.fill(if level { 0xFF } else { 0 });
+            self.bus_unseen(u);
         }
-        self.set_due(due::BUS, (self.bus.next as u64).max(now + 1));
+        self.set_due(DUES[u], (self.buses[u].next as u64).max(now + 1));
     }
 
     /// Whether bytes will do for all that comes now: one wire each way, and a clock whose rising edge
     /// takes the data.
-    fn is_plain(&self) -> bool {
-        let bus = &self.bus;
+    fn is_plain(&self, u: usize) -> bool {
+        let bus = &self.buses[u];
         let bits: u32 = bus.pieces.iter().map(|p| p.bits).sum();
-        let is_low_first = self.has_bus(0x08, 25) || self.has_bus(0x08, 23);
-        let is_one_wire = self.has_bus(0x10, 17);
+        let is_low_first = self.has_bus(u, 0x08, 25) || self.has_bus(u, 0x08, 23);
+        let is_one_wire = self.has_bus(u, 0x10, 17);
         let is_known =
             |p: &Piece| p.lanes == 1 && matches!(p.part, Part::Out | Part::Command | Part::Address);
         // A fast one alone, or with what it needs to know before.
@@ -173,13 +189,13 @@ impl Parts {
             && !is_low_first
             && !is_one_wire
             && bus.pieces[..sends].iter().all(is_known)
-            && self.only_pin(CLOCK).is_some()
-            && self.only_pin(LINES[0]).is_some()
+            && self.only_pin(CLOCK[u]).is_some()
+            && self.only_pin(LINES[u][0]).is_some()
     }
 
     /// The bytes on the wire for data, and the first that is wanted back.
-    fn on_wire(&self) -> (Vec<u8>, Option<usize>) {
-        let bus = &self.bus;
+    fn on_wire(&self, u: usize) -> (Vec<u8>, Option<usize>) {
+        let bus = &self.buses[u];
         if let [Piece { part: Part::Out, .. }] = bus.pieces[..] {
             return (bus.out.clone(), (!bus.into.is_empty()).then_some(0));
         }
@@ -187,8 +203,8 @@ impl Parts {
         let mut from = (!bus.into.is_empty()).then_some(0);
         for piece in &bus.pieces {
             let value = match piece.part {
-                Part::Command => (self.get(base::BUS + 0x18) as u16).to_le_bytes().to_vec(),
-                Part::Address => self.get(base::BUS + 0x04).to_be_bytes().to_vec(),
+                Part::Command => (self.get(BASES[u] + 0x18) as u16).to_le_bytes().to_vec(),
+                Part::Address => self.get(BASES[u] + 0x04).to_be_bytes().to_vec(),
                 Part::Out => bus.out.clone(),
                 Part::Into | Part::Nothing => {
                     from = Some(bits.len() / 8);
@@ -204,55 +220,57 @@ impl Parts {
     }
 
     pub fn message(&self, speed: f64) -> Option<Message> {
-        if !self.bus.has_asked || !self.bus.is_busy() {
+        let u = self.message_of;
+        if !self.buses[u].has_asked || !self.buses[u].is_busy() {
             return None;
         }
-        let (bytes, from) = self.on_wire();
+        let (bytes, from) = self.on_wire(u);
         Some(Message {
-            clock: self.only_pin(CLOCK)?,
-            data: self.only_pin(LINES[0])?,
-            answers: from.map(|_| self.pin_into(LINES[1])).unwrap_or_default(),
+            clock: self.only_pin(CLOCK[u])?,
+            data: self.only_pin(LINES[u][0])?,
+            answers: from.map(|_| self.pin_into(LINES[u][1])).unwrap_or_default(),
             bytes,
-            bit: self.bus.period / speed,
+            bit: self.buses[u].period / speed,
         })
     }
 
     /// Whoever is on the wires has all bytes.
     pub fn reply(&mut self, answers: &[Option<u8>], now: u64) {
-        let (bytes, from) = self.on_wire();
-        let level = if self.input(LINES[1]) { 0xFF } else { 0 };
+        let u = self.message_of;
+        let (bytes, from) = self.on_wire(u);
+        let level = if self.input(LINES[u][1]) { 0xFF } else { 0 };
         if let Some(from) = from {
-            for (into, answer) in self.bus.into.iter_mut().zip(&answers[from..]) {
+            for (into, answer) in self.buses[u].into.iter_mut().zip(&answers[from..]) {
                 *into = answer.unwrap_or(level);
             }
         }
         let last = bytes.last().is_some_and(|b| b & 1 != 0);
-        self.put_signal(LINES[0], last, now);
-        self.bus_unseen();
-        self.set_due(due::BUS, (self.bus.next as u64).max(now + 1));
+        self.put_signal(LINES[u][0], last, now);
+        self.bus_unseen(u);
+        self.set_due(DUES[u], (self.buses[u].next as u64).max(now + 1));
     }
 
     /// Nothing sees the wires, so only the time matters.
-    fn bus_unseen(&mut self) {
-        let cycles: f64 = self.bus.pieces.iter().map(|p| f64::from(p.bits.div_ceil(p.lanes))).sum();
-        self.bus.next += cycles * self.bus.period;
-        self.bus.phase = 3;
+    fn bus_unseen(&mut self, u: usize) {
+        let cycles: f64 = self.buses[u].pieces.iter().map(|p| f64::from(p.bits.div_ceil(p.lanes))).sum();
+        self.buses[u].next += cycles * self.buses[u].period;
+        self.buses[u].phase = 3;
     }
 
     /// The pins that choose another chip.
-    fn choose(&mut self, is_on: bool, now: u64) {
-        let misc = self.get(base::BUS + 0x20);
-        for (k, signal) in CHOICES.into_iter().enumerate() {
+    fn choose(&mut self, u: usize, is_on: bool, now: u64) {
+        let misc = self.get(BASES[u] + 0x20);
+        for (k, signal) in CHOICES[u].into_iter().enumerate() {
             let is_chosen = is_on && misc >> k & 1 == 0;
             let is_high_active = misc >> (7 + k) & 1 != 0;
             self.put_signal(signal, is_chosen == is_high_active, now);
         }
     }
 
-    fn skip_empty(&mut self) {
-        while self.bus.pieces.get(self.bus.piece).is_some_and(|p| self.bus.bit >= p.bits) {
-            self.bus.piece += 1;
-            self.bus.bit = 0;
+    fn skip_empty(&mut self, u: usize) {
+        while self.buses[u].pieces.get(self.buses[u].piece).is_some_and(|p| self.buses[u].bit >= p.bits) {
+            self.buses[u].piece += 1;
+            self.buses[u].bit = 0;
         }
     }
 
@@ -263,34 +281,34 @@ impl Parts {
     }
 
     /// Puts the bits of the cycle that comes on the wires.
-    fn put_data(&mut self, now: u64) {
-        let Some(piece) = self.bus.pieces.get(self.bus.piece).copied() else { return };
-        let low_first = self.has_bus(0x08, 25);
-        let is_one_wire = self.has_bus(0x10, 17);
+    fn put_data(&mut self, u: usize, now: u64) {
+        let Some(piece) = self.buses[u].pieces.get(self.buses[u].piece).copied() else { return };
+        let low_first = self.has_bus(u, 0x08, 25);
+        let is_one_wire = self.has_bus(u, 0x10, 17);
         let mut levels = [None; 4];
         for lane in 0..piece.lanes {
-            let k = self.bus.bit + lane;
+            let k = self.buses[u].bit + lane;
             let level = match piece.part {
                 Part::Command => {
-                    let value = self.get(base::BUS + 0x18) as u16;
+                    let value = self.get(BASES[u] + 0x18) as u16;
                     Some(self.bit_of(&value.to_le_bytes(), k, low_first))
                 }
                 Part::Address => {
-                    let value = self.get(base::BUS + 0x04);
+                    let value = self.get(BASES[u] + 0x04);
                     Some(if low_first {
                         self.bit_of(&value.to_le_bytes(), k, true)
                     } else {
                         self.bit_of(&value.to_be_bytes(), k, false)
                     })
                 }
-                Part::Out => Some(self.bit_of(&self.bus.out, k, low_first)),
+                Part::Out => Some(self.bit_of(&self.buses[u].out, k, low_first)),
                 Part::Nothing | Part::Into => None,
             };
             // The highest bit is on the highest wire.
             levels[(piece.lanes - 1 - lane) as usize] = level;
         }
         let takes_all = piece.part == Part::Into && (piece.lanes > 1 || is_one_wire);
-        for (k, signal) in LINES.into_iter().enumerate() {
+        for (k, signal) in LINES[u].into_iter().enumerate() {
             let is_used = (k as u32) < piece.lanes;
             // The wire for the answers is only driven if data goes out over it too.
             let drives = if k == 1 {
@@ -307,143 +325,144 @@ impl Parts {
         }
     }
 
-    fn take_data(&mut self) {
-        let Some(piece) = self.bus.pieces.get(self.bus.piece).copied() else { return };
-        let both = piece.part == Part::Out && self.has_bus(0x10, 0) && !self.bus.into.is_empty();
+    fn take_data(&mut self, u: usize) {
+        let Some(piece) = self.buses[u].pieces.get(self.buses[u].piece).copied() else { return };
+        let both = piece.part == Part::Out && self.has_bus(u, 0x10, 0) && !self.buses[u].into.is_empty();
         if piece.part != Part::Into && !both {
             return;
         }
-        let low_first = self.has_bus(0x08, 23);
-        let is_one_wire = self.has_bus(0x10, 17);
+        let low_first = self.has_bus(u, 0x08, 23);
+        let is_one_wire = self.has_bus(u, 0x10, 17);
         for lane in 0..piece.lanes {
             let wire = match piece.lanes {
                 1 if is_one_wire => 0,
                 1 => 1,
                 n => n - 1 - lane,
             };
-            if self.input(LINES[wire as usize]) {
-                let k = self.bus.bit + lane;
+            if self.input(LINES[u][wire as usize]) {
+                let k = self.buses[u].bit + lane;
                 let place = if low_first { k % 8 } else { 7 - k % 8 };
-                if let Some(byte) = self.bus.into.get_mut((k / 8) as usize) {
+                if let Some(byte) = self.buses[u].into.get_mut((k / 8) as usize) {
                     *byte |= 1 << place;
                 }
             }
         }
     }
 
-    pub(super) fn bus_moves(&mut self, now: u64, space: &mut Space) {
-        let at = self.bus.next;
-        match self.bus.phase {
-            1 if !self.bus.has_asked && self.stop.is_some() => {
+    pub(super) fn bus_moves(&mut self, u: usize, now: u64, space: &mut Space) {
+        let at = self.buses[u].next;
+        match self.buses[u].phase {
+            1 if !self.buses[u].has_asked && self.stop.is_some() => {
                 // First what else has just happened has to be seen.
-                self.set_due(due::BUS, now + 1);
+                self.set_due(DUES[u], now + 1);
                 return;
             }
-            1 if !self.bus.has_asked && self.is_plain() => {
-                self.bus.has_asked = true;
+            1 if !self.buses[u].has_asked && self.is_plain(u) => {
+                self.buses[u].has_asked = true;
                 self.stop = Some(Stop::Bytes);
+                self.message_of = u;
                 self.is_urgent = true;
                 // Without a reply it goes on by itself.
             }
             1 => {
-                self.put_signal(CLOCK, !self.bus.idle, now);
-                if self.bus.is_second {
-                    self.put_data(now)
+                self.put_signal(CLOCK[u], !self.buses[u].idle, now);
+                if self.buses[u].is_second {
+                    self.put_data(u, now)
                 } else {
-                    self.take_data()
+                    self.take_data(u)
                 }
-                self.bus.phase = 2;
-                self.bus.next = at + self.bus.first;
+                self.buses[u].phase = 2;
+                self.buses[u].next = at + self.buses[u].first;
             }
             2 => {
-                self.put_signal(CLOCK, self.bus.idle, now);
-                if self.bus.is_second {
-                    self.take_data();
+                self.put_signal(CLOCK[u], self.buses[u].idle, now);
+                if self.buses[u].is_second {
+                    self.take_data(u);
                 }
-                self.bus.bit += self.bus.pieces.get(self.bus.piece).map_or(1, |p| p.lanes);
-                self.skip_empty();
-                if !self.bus.is_second {
-                    self.put_data(now);
+                self.buses[u].bit += self.buses[u].pieces.get(self.buses[u].piece).map_or(1, |p| p.lanes);
+                self.skip_empty(u);
+                if !self.buses[u].is_second {
+                    self.put_data(u, now);
                 }
-                self.bus.next = at + self.bus.period - self.bus.first;
-                self.bus.phase = 1;
-                if self.bus.piece >= self.bus.pieces.len() {
-                    let user = self.get(base::BUS + 0x10);
-                    let hold = self.bits(base::BUS + 0x14, 22, 5);
+                self.buses[u].next = at + self.buses[u].period - self.buses[u].first;
+                self.buses[u].phase = 1;
+                if self.buses[u].piece >= self.buses[u].pieces.len() {
+                    let user = self.get(BASES[u] + 0x10);
+                    let hold = self.bits(BASES[u] + 0x14, 22, 5);
                     if user >> 6 & 1 != 0 {
-                        self.bus.next += f64::from(hold) * self.bus.period;
+                        self.buses[u].next += f64::from(hold) * self.buses[u].period;
                     }
-                    self.bus.phase = 3;
+                    self.buses[u].phase = 3;
                 }
             }
             3 => {
-                if !self.has_bus(0x20, 30) {
-                    self.choose(false, now);
+                if !self.has_bus(u, 0x20, 30) {
+                    self.choose(u, false, now);
                 }
-                self.set_drives(LINES[1], false, now);
-                let into = std::mem::take(&mut self.bus.into);
-                self.bus = Bus { phase: 4, idle: self.bus.idle, ..Bus::default() };
+                self.set_drives(LINES[u][1], false, now);
+                let into = std::mem::take(&mut self.buses[u].into);
+                self.buses[u] = Bus { phase: 4, idle: self.buses[u].idle, ..Bus::default() };
                 if !into.is_empty() {
-                    if self.has_bus(0x30, 27) {
-                        self.deliver(carrier::BUS, &into, true, space);
+                    if self.is_carried(u, false) {
+                        self.deliver(carrier::BUS + u as u32, &into, true, space);
                     } else {
-                        let from = if self.has_bus(0x10, 24) { WORDS + 32 } else { WORDS };
-                        let limit = if from == WORDS { 64 } else { 32 };
+                        let from = if self.has_bus(u, 0x10, 24) { BASES[u] + 0x98 + 32 } else { BASES[u] + 0x98 };
+                        let limit = if from == BASES[u] + 0x98 { 64 } else { 32 };
                         self.set_bytes(from, &into[..into.len().min(limit)]);
                     }
                 }
-                self.set(INTS, self.get(INTS) | DONE);
-                self.tell_bus();
-                self.set_due(due::BUS, u64::MAX);
+                self.set(BASES[u] + 0x3C, self.get(BASES[u] + 0x3C) | DONE);
+                self.tell_bus(u);
+                self.set_due(DUES[u], u64::MAX);
                 return;
             }
             _ => return,
         }
-        self.set_due(due::BUS, (self.bus.next as u64).max(now + 1));
+        self.set_due(DUES[u], (self.buses[u].next as u64).max(now + 1));
     }
 
-    fn tell_bus(&mut self) {
-        let told = self.get(INTS) & self.get(base::BUS + 0x34);
-        self.raise(source::BUS, told != 0);
+    fn tell_bus(&mut self, u: usize) {
+        let told = self.get(BASES[u] + 0x3C) & self.get(BASES[u] + 0x34);
+        self.raise(SOURCES[u], told != 0);
     }
 
-    pub(super) fn read_bus(&self, k: u32) -> u32 {
+    pub(super) fn read_bus(&self, u: usize, k: u32) -> u32 {
         match k {
             0x00 => {
-                let sends = self.bus.phase != 4 && self.bus.is_busy();
-                self.get(base::BUS) & !(3 << 23) | u32::from(sends) << 24
+                let sends = self.buses[u].phase != 4 && self.buses[u].is_busy();
+                self.get(BASES[u]) & !(3 << 23) | u32::from(sends) << 24
             }
-            0x40 => self.get(INTS) & self.get(base::BUS + 0x34),
-            _ => self.get(base::BUS + k),
+            0x40 => self.get(BASES[u] + 0x3C) & self.get(BASES[u] + 0x34),
+            _ => self.get(BASES[u] + k),
         }
     }
 
-    pub(super) fn write_bus(&mut self, k: u32, value: u32, now: u64, space: &mut Space) {
-        let at = base::BUS + k;
+    pub(super) fn write_bus(&mut self, u: usize, k: u32, value: u32, now: u64, space: &mut Space) {
+        let at = BASES[u] + k;
         match k {
             0x00 => {
                 self.set(at, value & 0x3_FFFF);
-                if value >> 24 & 1 != 0 && !self.has_bus(0xE0, 26) {
-                    self.begin_bus(now, space);
-                } else if value >> 23 & 1 != 0 && !self.bus.is_busy() {
-                    self.choose(false, now);
-                    self.put_signal(CLOCK, self.has_bus(0x20, 29), now);
+                if value >> 24 & 1 != 0 && !self.has_bus(u, 0xE0, 26) {
+                    self.begin_bus(u, now, space);
+                } else if value >> 23 & 1 != 0 && !self.buses[u].is_busy() {
+                    self.choose(u, false, now);
+                    self.put_signal(CLOCK[u], self.has_bus(u, 0x20, 29), now);
                 }
             }
             0x30 => self.set(at, value & !(7 << 29)),
-            0x38 => self.set(INTS, self.get(INTS) & !value),
+            0x38 => self.set(BASES[u] + 0x3C, self.get(BASES[u] + 0x3C) & !value),
             0x40 => {}
-            0x44 => self.set(INTS, self.get(INTS) | value),
+            0x44 => self.set(BASES[u] + 0x3C, self.get(BASES[u] + 0x3C) | value),
             0xE0 => self.set(at, value & !(1 << 27)),
             _ => self.set(at, value),
         }
-        self.tell_bus();
+        self.tell_bus(u);
     }
 
-    pub(super) fn start_bus(&mut self, now: u64) {
-        self.bus = Bus { phase: 4, ..Bus::default() };
-        self.set_due(due::BUS, u64::MAX);
-        self.set_drives(LINES[1], false, now);
-        self.choose(false, now);
+    pub(super) fn start_bus(&mut self, u: usize, now: u64) {
+        self.buses[u] = Bus { phase: 4, ..Bus::default() };
+        self.set_due(DUES[u], u64::MAX);
+        self.set_drives(LINES[u][1], false, now);
+        self.choose(u, false, now);
     }
 }

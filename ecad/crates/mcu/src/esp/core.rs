@@ -33,7 +33,7 @@ struct Slot {
 const NONE: Slot = Slot { pc: !0, after: 0, first: 0, count: 0 };
 
 /// Pieces of the program, taken apart. A copy of a processor begins without them.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Code {
     slots: Box<[Slot]>,
     ops: Vec<Op>,
@@ -47,15 +47,9 @@ fn is_let_go(pc: u32, to: u32) -> bool {
     to == 0 && pc < 0x4005_0000
 }
 
-impl Default for Code {
-    fn default() -> Code {
-        Code { slots: vec![NONE; SLOTS].into(), ops: Vec::new(), before: Vec::new() }
-    }
-}
-
 impl Clone for Code {
     fn clone(&self) -> Code {
-        Code { slots: Box::default(), ops: Vec::new(), before: Vec::new() }
+        Code::default()
     }
 }
 
@@ -191,6 +185,19 @@ impl Cpu {
         had.wrapping_add(((now - since) / u64::from(self.step)) as u32)
     }
 
+    pub fn state(&self) -> String {
+        let x: Vec<String> = self.x.iter().map(|x| format!("{x:08x}")).collect();
+        format!(
+            "pc {:08x} cause {:x} value {:08x} back {:08x} status {:x}\n{}",
+            self.pc,
+            self.cause,
+            self.value,
+            self.back,
+            self.status,
+            x.chunks(8).map(|r| r.join(" ")).collect::<Vec<_>>().join("\n")
+        )
+    }
+
     /// Runs at another speed from now on.
     pub fn set_step(&mut self, step: u32) {
         if step != self.step {
@@ -240,7 +247,7 @@ impl Cpu {
             // Counters of cycles, also those that Espressif has added.
             0x7E2 | 0x802 | 0xB00 | 0xC00 => self.counted(now),
             0x803 => self.own_pins[0],
-            0x804 => parts.own_inputs(),
+            0x804 => parts.own_inputs(false),
             0x805 => self.own_pins[1],
             0xF11 => 0x612,
             0xF12 if parts.model() == Model::C3 => 0x8000_0001,
@@ -263,7 +270,7 @@ impl Cpu {
             0x7E2 | 0x802 | 0xB00 => self.count = (value, now),
             0x803 | 0x805 => {
                 self.own_pins[usize::from(number == 0x805)] = value;
-                parts.drive_own(self.own_pins, now);
+                parts.drive_own(self.own_pins[1], false, now);
             }
             0x301 | 0x344 | 0xF00.. => {}
             _ => match self.others.iter_mut().find(|o| u32::from(o.0) == number) {

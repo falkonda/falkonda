@@ -22,6 +22,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod ages;
 mod capacitor;
 mod cell;
 mod checked;
@@ -62,6 +63,7 @@ mod triangle;
 mod view;
 mod warm;
 
+pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
 pub use drive::Switched;
@@ -74,7 +76,7 @@ pub use lost::{Along, Lost, color as color_of_loss, marks};
 pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
-    Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning,
+    Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
     work_of, Joins, Own, Visit, Wifi, Wireless,
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
 };
@@ -83,7 +85,7 @@ pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
 pub use note::{During, Note, degrees, watts};
-pub use pins::pins;
+pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};
@@ -92,10 +94,14 @@ pub use strain::{Choice, Strain, What};
 pub use trial::{Ask, Found, GoesOn, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
 
+pub use ecad_copper::memory::Memory;
+
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
 use ecad_roles::{Kind, Roles};
 use stand::Builder;
+use rayon::prelude::*;
+use std::sync::Arc;
 use view::{Rails, View};
 
 /// How sure the model of a part is.
@@ -133,7 +139,7 @@ pub struct Conflict {
 }
 
 /// What the person knows better.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
     /// Voltages of supplies.
     pub volts: Vec<(NetId, f64)>,
@@ -152,6 +158,8 @@ pub struct Settings {
     pub steps: Vec<(u32, f64)>,
     /// The part of its voltage by which a supply may shake.
     pub allowed: f64,
+    /// The case that the board is in. Without one it lies in the open air.
+    pub case: Option<std::sync::Arc<dyn ecad_heat::Enclose>>,
 }
 
 impl Default for Settings {
@@ -165,6 +173,7 @@ impl Default for Settings {
             wind: 0.0,
             steps: Vec::new(),
             allowed: ALLOWED,
+            case: None,
         }
     }
 }
@@ -191,6 +200,7 @@ pub struct Bench<'a> {
     wind: f64,
     steps: Vec<(u32, f64)>,
     allowed: f64,
+    case: Option<std::sync::Arc<dyn ecad_heat::Enclose>>,
     pub elements: Vec<Element>,
     /// In the order of [`Roles::parts`].
     pub parts: Vec<Stand>,
@@ -207,6 +217,10 @@ pub struct Bench<'a> {
     rails: Rails,
     /// What each part is. It is asked for all the time, and takes a while to tell from its names.
     kinds: Vec<Kind>,
+    /// Which nets are the way back into a module.
+    returns: Vec<bool>,
+    /// What was worked out before, maybe for the board as it was before a change.
+    memory: Arc<Memory>,
 }
 
 impl<'a> Bench<'a> {
@@ -216,7 +230,12 @@ impl<'a> Bench<'a> {
         intent: &'a Intent,
         settings: &Settings,
     ) -> Bench<'a> {
-        let view = View { board, roles, intent, kinds: &[] };
+        let first = View { board, roles, intent, kinds: &[], returns: &[] };
+        let kinds: Vec<Kind> = (0..roles.parts.len() as u32).into_par_iter().map(|p| first.part_kind(p)).collect();
+        let first = View { kinds: &kinds, ..first };
+        let nets = (0..board.nets.len() as u32).into_par_iter();
+        let returns: Vec<bool> = nets.map(|n| first.is_return(NetId(n))).collect();
+        let view = View { returns: &returns, ..first };
         let plain = Stand { grade: Grade::Value, says: String::new() };
         let parts = vec![plain; roles.parts.len()];
         let mut b = Builder { view, elements: Vec::new(), parts, off: Vec::new(), heat: Vec::new(), sets: Vec::new(), gated: Vec::new(), leads: Vec::new(), is_loose: false };
@@ -317,6 +336,7 @@ impl<'a> Bench<'a> {
             wind: settings.wind,
             steps: settings.steps.clone(),
             allowed: settings.allowed,
+            case: settings.case.clone(),
             elements,
             parts,
             inputs,
@@ -326,9 +346,16 @@ impl<'a> Bench<'a> {
             heat,
             sets,
             gated,
-            kinds: (0..roles.parts.len() as u32).map(|p| view.part_kind(p)).collect(),
+            kinds,
+            returns,
             rails,
+            memory: Arc::default(),
         }
+    }
+
+    /// Takes everything that is still the same from a memory. What comes out is the same, only sooner.
+    pub fn with_memory(self, memory: Arc<Memory>) -> Bench<'a> {
+        Bench { memory, ..self }
     }
 
     /// Parts that do what their program says, which is not simulated.
@@ -356,7 +383,7 @@ impl<'a> Bench<'a> {
     }
 
     pub(crate) fn view(&self) -> View<'_> {
-        View { board: self.board, roles: self.roles, intent: self.intent, kinds: &self.kinds }
+        View { board: self.board, roles: self.roles, intent: self.intent, kinds: &self.kinds, returns: &self.returns }
     }
 }
 
@@ -427,7 +454,7 @@ pub struct Sides {
 /// The sides of a power module or a relay: its input before its output, its coil before its contacts.
 /// `None` for all others, also if they isolate something.
 pub fn sides(board: &Board, roles: &Roles, intent: &Intent, part: u32) -> Option<Sides> {
-    let view = View { board, roles, intent, kinds: &[] };
+    let view = View { board, roles, intent, kinds: &[], returns: &[] };
     if let Some(own) = view.module(part) {
         let mains = (own.told.takes == module::Takes::Mains).then_some(0);
         return Some(Sides { pads: view.module_sides(part).to_vec(), mains });

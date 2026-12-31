@@ -1,5 +1,6 @@
 //! Uses the app as a person would, without a window.
 
+mod ages;
 mod aide;
 mod add_parts;
 mod analyzer;
@@ -16,6 +17,7 @@ mod checks;
 mod clashes;
 mod clip;
 mod colors;
+mod corners;
 mod draw_footprint;
 mod draw_part;
 mod drawing;
@@ -68,6 +70,7 @@ mod repeats;
 mod replace;
 mod table;
 mod rescue;
+mod pairs;
 mod returns;
 mod rows;
 mod schematic;
@@ -85,6 +88,7 @@ mod space;
 #[cfg(target_os = "linux")]
 mod start;
 mod broken;
+mod encased;
 mod swap;
 mod switch_on;
 mod team;

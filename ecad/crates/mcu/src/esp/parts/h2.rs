@@ -159,11 +159,13 @@ impl Front {
         }
         let wiring = Wiring {
             fast: &[(0, 64), (1, 68), (2, 67), (3, 66), (4, 63), (5, 65), (23, 101), (24, 102), (25, 103), (26, 104), (27, 105)],
+            fast_by: 2,
             held: &[9, 23, 24],
             serial: (24, 23),
             plain: 0x0E60_7FC3,
+            count: 31,
         };
-        Front::new(Model::H2, wiring, &pieces, rows, &[])
+        Front::new(Model::H2, wiring, &pieces, rows, &[], &[])
     }
 }
 

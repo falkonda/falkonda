@@ -320,7 +320,11 @@ impl Outline {
                 sizes.push(*radius);
                 (2, vec![*center])
             }
-            Geometry::Arc(arc) => (3, vec![arc.start, arc.mid, arc.end]),
+            // Newer versions of KiCad turned the arcs in their libraries around. They look the same.
+            Geometry::Arc(arc) => {
+                let (a, b) = if (arc.start.x, arc.start.y) <= (arc.end.x, arc.end.y) { (arc.start, arc.end) } else { (arc.end, arc.start) };
+                (3, vec![a, arc.mid, b])
+            }
             Geometry::Polygon(chain) => (4, chain.points().to_vec()),
             Geometry::Bezier(points) => (5, points.to_vec()),
             Geometry::Ellipse { center, major, minor, rotation, arc } => {
@@ -432,4 +436,29 @@ fn looks_same(a: &Field, b: &Field, rules: &SymbolRules) -> bool {
             || (a.style.hidden, a.show_name) == (b.style.hidden, b.show_name))
         && (!rules.field_styles || style(a) == style(b))
         && (!rules.field_positions || a.at == b.at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arcs_can_go_either_way() {
+        let read = |arc: &str, version: u32| {
+            let text = format!("(kicad_symbol_lib (version {version}) (symbol \"L\" (symbol \"L_0_1\" (arc {arc} (stroke (width 0) (type default)) (fill (type none))))))");
+            read_lib_symbol(&Doc::parse(text).unwrap()).unwrap().0
+        };
+        let symbol = |arc: &str| read(arc, 20251024);
+        let up = symbol("(start 0 -1) (mid 1 0) (end 0 1)");
+        assert!(same_figures(&up, &symbol("(start 0 1) (mid 1 0) (end 0 -1)")));
+        assert!(!same_figures(&up, &symbol("(start 0 1) (mid 0.9978 0) (end 0 -1)")));
+        // KiCad reads half circles of old files as a little less, and so they lie in its libraries now.
+        let coil = symbol("(start 0 -1.27) (mid 0.6323 -1.905) (end 0 -2.54)");
+        let old = "(start 0 -2.54) (mid 0.635 -1.905) (end 0 -1.27)";
+        assert!(same_figures(&coil, &read(old, 20211123)));
+        assert!(!same_figures(&coil, &symbol(old)));
+        let gate = symbol("(start -0.6096 -3.81) (mid 2.1842 -2.5851) (end 3.81 0)");
+        assert!(!same_figures(&gate, &symbol("(start 3.81 0) (mid 2.1855 -2.584) (end -0.6096 -3.81)")));
+        assert!(!same_figures(&up, &symbol("(start 0 1) (mid -1 0) (end 0 -1)")));
+    }
 }

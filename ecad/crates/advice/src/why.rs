@@ -25,7 +25,9 @@ use ecad_schematic::PinKind;
 use ecad_sexpr::NodeId;
 use ecad_signal::current::{Bar, PLATING};
 use rayon::prelude::*;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// What to think of a reason.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -133,7 +135,17 @@ pub struct About<'a> {
     /// The current through each resistor of `web` with all parts at work, in amperes.
     flow: Option<Vec<f64>>,
     runs: Vec<Run>,
+    /// The run of each track, and the place of the track among those of the net.
+    places: HashMap<NodeId, (Option<usize>, usize)>,
+    /// What all tracks of a run share. A coil can be one run of thousands of them.
+    shared: RefCell<HashMap<usize, Rc<Shared>>>,
     tips: Vec<Tip>,
+}
+
+struct Shared {
+    /// What falls apart without the whole run.
+    cut: Option<Cut>,
+    flaws: Vec<Because>,
 }
 
 /// Whether a run could be on another layer, so that a via is not needed.
@@ -232,7 +244,16 @@ impl Advisor {
         tips.extend(self.bare_of(net, tracks));
         tips.extend(self.supply(board, net).map(|t| t.1));
         let runs = runs(tracks);
-        Some(About { advisor: self, board, net, copper, web, loads, flow, runs, tips })
+        let mut places: HashMap<_, _> = tracks.iter().enumerate().map(|(i, t)| (t.node, (None, i))).collect();
+        for (i, run) in runs.iter().enumerate() {
+            for node in &run.tracks {
+                if let Some(place) = places.get_mut(node) {
+                    place.0 = Some(i);
+                }
+            }
+        }
+        let shared = RefCell::default();
+        Some(About { advisor: self, board, net, copper, web, loads, flow, runs, places, shared, tips })
     }
 
     /// The current through all copper of a net, if it is known at more than one of its pads.
@@ -400,20 +421,22 @@ impl About<'_> {
     /// Why a track is as it is. `name` gives the names of layers.
     pub fn track(&self, node: NodeId, name: &dyn Fn(Layer) -> String) -> Vec<Because> {
         let tracks = &self.advisor.picture.tracks[self.net.0 as usize];
-        let Some(track) = tracks.iter().find(|t| t.node == node) else { return Vec::new() };
-        let run = self.runs.iter().find(|r| r.tracks.contains(&node));
-        let own = run.map_or(vec![node], |r| r.tracks.clone());
-        let mut all = Vec::new();
-        let bars = |own: &[NodeId]| -> Vec<usize> {
-            let all = self.copper.iter().flat_map(|c| &c.stretches);
-            all.filter(|s| own.contains(&s.track)).map(|s| s.number).collect()
+        let Some(&(run, place)) = self.places.get(&node) else { return Vec::new() };
+        let track = &tracks[place];
+        let shared = match run {
+            Some(run) => self.shared(run, tracks),
+            None => Rc::new(self.shares(&[node], tracks)),
         };
-        let mut cut = self.cut(&bars(&own), STUB);
-        if cut.as_ref().is_some_and(|c| c.is_loose) {
+        let run = run.map(|i| &self.runs[i]);
+        let mut all = Vec::new();
+        let mut cut = shared.cut.as_ref();
+        let alone;
+        if cut.is_some_and(|c| c.is_loose) {
             // A part of it can still lead somewhere, by a via on its way.
-            cut = self.cut(&bars(&[node]), 0.0);
+            alone = self.cut(&self.bars(&HashSet::from([node])), 0.0);
+            cut = alone.as_ref();
         }
-        all.push(match &cut {
+        all.push(match cut {
             Some(cut) if cut.is_loose => {
                 Because { fix: self.removal(&[node]), ..self.joins(cut) }
             },
@@ -423,14 +446,33 @@ impl About<'_> {
                 self.advisor.called(self.net)
             )),
         });
-        let is_loose = cut.as_ref().is_some_and(|c| c.is_loose);
-        if let Some(cut) = cut.filter(|_| !is_loose) {
-            all.extend(self.way(&cut, track, name));
+        if let Some(cut) = cut.filter(|c| !c.is_loose) {
+            all.extend(self.way(cut, track, name));
         }
         all.extend(self.width(track, run, name));
         all.extend(self.returns(run, name));
-        all.extend(self.flaws(&own, tracks));
+        all.extend(shared.flaws.iter().cloned());
         all
+    }
+
+    fn shared(&self, run: usize, tracks: &[Track]) -> Rc<Shared> {
+        if let Some(known) = self.shared.borrow().get(&run) {
+            return known.clone();
+        }
+        let new = Rc::new(self.shares(&self.runs[run].tracks, tracks));
+        self.shared.borrow_mut().insert(run, new.clone());
+        new
+    }
+
+    fn shares(&self, own: &[NodeId], tracks: &[Track]) -> Shared {
+        let own: HashSet<NodeId> = own.iter().copied().collect();
+        Shared { cut: self.cut(&self.bars(&own), STUB), flaws: self.flaws(&own, tracks) }
+    }
+
+    /// The places in the web of these tracks.
+    fn bars(&self, own: &HashSet<NodeId>) -> Vec<usize> {
+        let all = self.copper.iter().flat_map(|c| &c.stretches);
+        all.filter(|s| own.contains(&s.track)).map(|s| s.number).collect()
     }
 
     /// Why a via is there.
@@ -510,6 +552,7 @@ impl About<'_> {
             }
         }
         let areas: Vec<u32> = copper.areas.iter().map(|&a| left.root(a)).collect();
+        let gone: HashSet<usize> = gone.iter().copied().collect();
         let bare = || sides.iter().filter(|s| s.1.is_empty());
         let is_stub = |e: u32| {
             let own = copper.stretches.iter().filter(|s| gone.contains(&s.number));
@@ -793,7 +836,7 @@ impl About<'_> {
     }
 
     /// What the advice says about tracks. The width is told already.
-    fn flaws(&self, own: &[NodeId], tracks: &[Track]) -> Vec<Because> {
+    fn flaws(&self, own: &HashSet<NodeId>, tracks: &[Track]) -> Vec<Because> {
         let own: Vec<&Track> = tracks.iter().filter(|t| own.contains(&t.node)).collect();
         let is_on = |m: &Mark| {
             let Shape::Line(line) = &m.shape else { return false };

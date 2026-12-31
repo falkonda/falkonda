@@ -76,11 +76,12 @@ pub(super) struct Eeprom {
     /// Until then it may be told to write.
     armed: u64,
     ends: u64,
+    pub worn: crate::Worn,
 }
 
 impl Default for Eeprom {
     fn default() -> Eeprom {
-        Eeprom { bytes: Arc::new(vec![0xFF; 1024]), armed: 0, ends: NEVER }
+        Eeprom { bytes: Arc::new(vec![0xFF; 1024]), armed: 0, ends: NEVER, worn: crate::Worn::default() }
     }
 }
 
@@ -263,6 +264,7 @@ impl Avr {
             let is_high = match pin {
                 Pin::High => true,
                 Pin::Low | Pin::Down => false,
+                Pin::Part(part) => *part > 127,
                 _ if self.is_watched(k) => has(self.around[k / 8], (k % 8) as u8),
                 Pin::Up => true,
                 Pin::Free => false,
@@ -594,6 +596,11 @@ impl Avr {
         &self.eeprom.bytes
     }
 
+    /// How often the program has written it.
+    pub fn worn(&self) -> &crate::Worn {
+        &self.eeprom.worn
+    }
+
     /// Fills the memory that stays without a supply, from its start on.
     pub fn keep(&mut self, bytes: &[u8]) {
         let kept = Arc::make_mut(&mut self.eeprom.bytes);
@@ -616,6 +623,10 @@ impl Avr {
                 _ => (byte, 3.4e-3),
             };
             *place = after;
+            // What only turns ones into zeros erases nothing.
+            if value >> 4 & 3 != 2 {
+                self.eeprom.worn.add(at as u32);
+            }
             self.eeprom.ends = self.now + (seconds * self.hz) as u64;
             self.eeprom.armed = 0;
             self.data[EECR] |= 2;

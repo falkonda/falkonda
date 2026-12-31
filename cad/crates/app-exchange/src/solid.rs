@@ -37,12 +37,12 @@ pub struct Solid {
 
 /// What sets one shape apart from another: close to nothing that is built differently has all of these the same.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Measure { pub volume: f64, pub area: f64, pub center: [f64; 3], pub low: [f64; 3], pub high: [f64; 3], /** How far its edges may lie beside its faces, where that is more than usual. */ pub loose: f64, /** Whether it has free-form faces. How far these reach is only known roughly. */ pub free: bool }
+pub struct Measure { pub volume: f64, pub area: f64, pub center: [f64; 3], pub low: [f64; 3], pub high: [f64; 3], /** How far its edges may lie beside its faces, where that is more than usual. */ pub loose: f64, /** Whether it has free-form faces. How far these reach is only known roughly. */ pub free: bool, /** Whether these stand for what winds around an axis, which no such face can be exactly. */ pub wavy: bool }
 impl Measure {
     pub fn of(b: &Body) -> Res<Self> {
         let (m, x) = (b.mass().map_err(|e| Bad(e.message))?, b.bounds().map_err(|e| Bad(e.message))?);
         let a = |p: kern_math::Vec3| [p.x, p.y, p.z];
-        Ok(Self { volume: m.volume, area: m.area, center: a(m.center), low: a(x.min), high: a(x.max), loose: loose(b), free: b.faces().is_ok_and(|f| f.iter().any(|f| matches!(f.kind, FaceKind::Other))) })
+        Ok(Self { volume: m.volume, area: m.area, center: a(m.center), low: a(x.min), high: a(x.max), loose: loose(b), free: b.faces().is_ok_and(|f| f.iter().any(|f| matches!(f.kind, FaceKind::Other))), wavy: false })
     }
     /// The same shape, as well as two kernels agree about numbers.
     pub fn same(&self, o: &Self) -> bool {
@@ -54,7 +54,9 @@ impl Measure {
         let skin = self.area.max(o.area);
         let spot = |a: f64, b: f64| near(a, b, 10.0 * size, 1.0);
         let end = |a: f64, b: f64| spot(a, b) || self.free && o.free && (a - b).abs() <= 0.05 * size;
-        near(self.volume, o.volume, skin * size, skin) && near(self.area, o.area, skin.max(size * size), skin.max(size * size) / size) && (0..3).all(|i| spot(self.center[i], o.center[i]) && end(self.low[i], o.low[i]) && end(self.high[i], o.high[i]))
+        // The faces of a spring in the file have small waves, and these count as area.
+        let wavy = if self.free && o.free && (self.wavy || o.wavy) { 10.0 } else { 1.0 };
+        near(self.volume, o.volume, skin * size, skin) && near(self.area, o.area, wavy * skin.max(size * size), skin.max(size * size) / size) && (0..3).all(|i| spot(self.center[i], o.center[i]) && end(self.low[i], o.low[i]) && end(self.high[i], o.high[i]))
     }
 }
 const SAME: f64 = 1e-6;
@@ -202,7 +204,7 @@ impl<'a> Past<'a> {
         good.extend(self.meshes().iter().flatten().flat_map(|m| &m.0).cloned());
         (good, lost, sheets + self.meshes().iter().filter(|m| m.is_err()).count())
     }
-    /// The bodies of the file that are only triangles, as solids with flat faces.
+    /// The bodies of the file that are only triangles, as solids.
     pub fn meshes(&self) -> &[crate::mesh::Body] { self.solids.meshes.get_or_init(|| crate::mesh::bodies(self.ir)) }
     pub fn flaws(&self, l: &[Solid]) -> Option<String> { self.solids.flaws(l) }
     /// What there is besides the solids at the end, see [`Solids::skins`].

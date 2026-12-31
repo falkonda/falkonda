@@ -962,6 +962,7 @@ dependencies = [
  "bytemuck",
  "cosmic-text",
  "dunce",
+ "earcut",
  "ecad-advice",
  "ecad-altium",
  "ecad-antenna",
@@ -987,6 +988,7 @@ dependencies = [
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-fab",
@@ -1012,6 +1014,7 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
@@ -1303,6 +1306,7 @@ dependencies = [
 name = "ecad-cli"
 version = "0.2.0"
 dependencies = [
+ "earcut",
  "ecad-advice",
  "ecad-antenna",
  "ecad-arrange",
@@ -1325,6 +1329,7 @@ dependencies = [
  "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-exchange",
@@ -1350,6 +1355,7 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
@@ -1376,6 +1382,7 @@ dependencies = [
  "ecad-sim",
  "ecad-simulate",
  "ecad-solder",
+ "ecad-solid",
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
@@ -1598,6 +1605,28 @@ dependencies = [
  "ecad-geom",
  "ecad-sexpr",
  "uuid",
+]
+
+[[package]]
+name = "ecad-enclosure"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-flex",
+ "ecad-geom",
+ "ecad-heat",
+ "ecad-intent",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-solid",
+ "ecad-space",
+ "ecad-step",
+ "rayon",
+ "serde_json",
 ]
 
 [[package]]
@@ -2077,6 +2106,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-pairs"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-returns",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-stackup",
+ "ecad-tune",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-panel"
 version = "0.2.0"
 dependencies = [
@@ -2170,11 +2220,14 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-connect",
+ "ecad-drawing",
+ "ecad-fab",
  "ecad-finish",
  "ecad-geom",
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
+ "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shops",
@@ -2533,6 +2586,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-standard"
+version = "0.2.0"
+dependencies = [
+ "ecad-draft",
+ "ecad-library",
+ "ecad-sexpr",
+]
+
+[[package]]
 name = "ecad-step"
 version = "0.2.0"
 dependencies = [
@@ -2627,7 +2689,6 @@ dependencies = [
  "ecad-compute",
  "ecad-library",
  "ecad-product",
- "ecad-roles",
  "ecad-solid",
  "ecad-space",
 ]
@@ -6989,6 +7050,7 @@ dependencies = [
  "ecad-renew",
  "ecad-sexpr",
  "ecad-solid",
+ "ecad-standard",
  "rayon",
  "resvg",
  "serde_json",

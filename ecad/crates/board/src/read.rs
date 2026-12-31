@@ -746,13 +746,19 @@ impl<'a> Reader<'a> {
             }
         }
 
+        // As in KiCad, a plated hole has its ring on every copper layer, whatever the file names.
+        let mut layers = self.layer_set(node).unwrap_or_default();
+        if kind == PadKind::ThroughHole {
+            layers = layers | LayerSet::ALL_COPPER;
+        }
+
         Some(Pad {
             node,
             number: self.text(node, 0),
             kind,
             position: fp.apply(position),
             angle,
-            layers: self.layer_set(node).unwrap_or_default(),
+            layers,
             drill,
             net: self.net(node),
             stack,

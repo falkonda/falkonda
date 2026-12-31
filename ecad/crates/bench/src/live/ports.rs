@@ -92,6 +92,8 @@ pub(crate) struct Output {
     pub now: Drive,
     /// How long it stays high and low, if it switches by itself.
     pub clock: Option<[f64; 2]>,
+    /// How often it went low so far.
+    pub fell: u32,
 }
 
 /// The bits of inputs and outputs that are turned around, and whether outputs pull up and down.
@@ -110,12 +112,81 @@ pub(crate) enum Acts {
     Wired(&'static Unit, Memory, Turns),
     /// Threshold, trigger, reset. Gives the output and the way that discharges.
     Timer(bool),
+    /// One pulse for each trigger.
+    Shot(Shot),
     /// Whether the minus is above the plus. The output of most only pulls down.
     Compare,
     /// The coil of a relay. Its contacts are joined to the upper side while it is off.
-    Relay,
+    Relay(Pulled),
     /// A relay that stays: what brings it over, and what back.
-    Latch(bool),
+    Latch(Pulled),
+}
+
+/// Whether the coil of a relay is pulled. Its contacts follow a little later, and not each bounce of a button.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Pulled {
+    pub part: u32,
+    pub is_on: bool,
+}
+
+impl Pulled {
+    fn set(&mut self, is_on: bool) -> Drive {
+        self.is_on = is_on;
+        Drive::of(!is_on)
+    }
+}
+
+/// What starts a pulse.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) enum Starts {
+    /// A is low while B is high. Another trigger makes it longer.
+    #[default]
+    Both,
+    /// The same, but nothing counts before it has ended.
+    Once,
+    /// A is high or B is low.
+    Any,
+}
+
+/// A chip that gives a pulse, as long as a capacitor takes to charge.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) struct Shot {
+    pub rule: Starts,
+    was_told: bool,
+    goes: bool,
+    /// It empties the capacitor first.
+    empties: bool,
+}
+
+impl Shot {
+    pub fn new(rule: Starts) -> Shot {
+        Shot { rule, ..Shot::default() }
+    }
+
+    /// A, B, clear, and whether the capacitor is full. Gives the output, its opposite and the way that
+    /// empties the capacitor.
+    fn react(&mut self, [a, b, clear, is_full]: [bool; 4]) -> Vec<Drive> {
+        let is_told = match self.rule {
+            Starts::Both => !a && b && clear,
+            Starts::Once => !a && b && clear,
+            Starts::Any => a || !b,
+        };
+        let begins = is_told && !self.was_told && !(self.goes && matches!(self.rule, Starts::Once));
+        self.was_told = is_told;
+        if begins {
+            (self.goes, self.empties) = (true, true);
+        }
+        if !clear {
+            (self.goes, self.empties) = (false, false);
+        }
+        if self.empties {
+            self.empties = is_full;
+        } else if is_full {
+            self.goes = false;
+        }
+        let way = if self.empties { Drive::Low } else { Drive::Off };
+        vec![Drive::of(self.goes), Drive::of(!self.goes), way]
+    }
 }
 
 /// A chip, or a part of one that works by itself.
@@ -171,7 +242,8 @@ impl Chip {
             match &mut self.acts {
                 Acts::Logic(_, memory) | Acts::Wired(_, memory, _) => *memory = Memory::default(),
                 Acts::Timer(is_set) => *is_set = false,
-                Acts::Relay | Acts::Latch(_) | Acts::Compare => {}
+                Acts::Shot(shot) => *shot = Shot::new(shot.rule),
+                Acts::Relay(_) | Acts::Latch(_) | Acts::Compare => {}
             }
             return vec![Drive::Off; self.outputs.len()];
         }
@@ -203,12 +275,10 @@ impl Chip {
                 *is_set = now[2] && (!now[1] || *is_set && !now[0]);
                 vec![Drive::of(*is_set), if *is_set { Drive::Off } else { Drive::Low }]
             }
+            Acts::Shot(shot) => shot.react([now[0], now[1], now[2], now[3]]),
             Acts::Compare => vec![if now[0] { Drive::Low } else { Drive::High }],
-            Acts::Relay => vec![Drive::of(!now[0]); self.outputs.len()],
-            Acts::Latch(is_over) => {
-                *is_over = now[0] || *is_over && !now[1];
-                vec![Drive::of(!*is_over); self.outputs.len()]
-            }
+            Acts::Relay(own) => vec![own.set(now[0]); self.outputs.len()],
+            Acts::Latch(own) => vec![own.set(now[0] || own.is_on && !now[1]); self.outputs.len()],
         }
     }
 }

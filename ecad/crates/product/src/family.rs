@@ -140,6 +140,12 @@ pub fn carries(mm2: f64) -> f64 {
     below.map_or(WIRES[0].2 * mm2 / WIRES[0].0, |w| w.2)
 }
 
+/// How thick a wire with so much copper is with its plastic around it, in millimetres: the usual kind inside of cases, for
+/// 300 V.
+pub fn across(mm2: f64) -> f64 {
+    2.0 * (mm2 / std::f64::consts::PI).sqrt() * 1.12 + 0.8
+}
+
 /// `0.22 mm² (AWG 24)`.
 pub fn wire_name(mm2: f64) -> String {
     let near = WIRES.iter().find(|w| (w.0 - mm2).abs() < 0.08 * w.0);

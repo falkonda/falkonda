@@ -65,7 +65,7 @@ pub(crate) struct Ruled {
 
 /// What is known about the board that is open.
 struct Known {
-    sizes: Result<Sizes, String>,
+    sizes: Sizes,
     /// Where the sizes don't fit its parts.
     tight: Vec<String>,
     /// How many nets each class has.
@@ -75,7 +75,7 @@ struct Known {
 impl Known {
     fn of(board: &Board) -> Known {
         let sizes = Sizes::of(board);
-        let tight = sizes.as_ref().map_or(Vec::new(), |s| too_large(board, &Roles::of(board), s));
+        let tight = too_large(board, &Roles::of(board), &sizes);
         let rules = Rules::load(board, &Places::new(board));
         let mut nets: HashMap<String, usize> = HashMap::new();
         for n in (1..board.nets.len() as u32).map(NetId) {
@@ -327,14 +327,7 @@ impl Ruled {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);
-        let sizes = match &known.sizes {
-            Ok(sizes) => sizes.clone(),
-            Err(words) => {
-                ui.paragraph(rest.inset(14.0, 0.0), words, STEP + 2.0, body);
-                self.known = Some(known);
-                return pressed;
-            }
-        };
+        let sizes = known.sizes.clone();
         pressed = self.hear(ui, &sizes, unit).or(pressed);
         let mut foot = rest.cut_bottom(2.0 * theme::BUTTON + 3.0 * GAP).inset(14.0, GAP);
         let main = foot.cut_top(theme::BUTTON);

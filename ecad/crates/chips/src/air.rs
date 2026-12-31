@@ -24,7 +24,7 @@ pub const MODELS: &[Model] = &[
         ..PLAIN
     },
     Model {
-        names: &["LM75", "TMP75", "TMP175", "DS1775", "TCN75", "TMP102", "TMP1075", "CT75", "STLM75", "PCT2075"],
+        names: &["LM75", "TMP75", "TMP175", "DS1775", "TCN75", "TMP102", "TMP112", "TMP1075", "TMP100", "TMP101", "MCP9800", "MCP9801", "DS75", "CT75", "STLM75", "PCT2075"],
         pins: &["SDA", "SCL", "A0|ADD0", "A1", "A2", "OS|ALERT|O.S.|OS/INT|INT/CMPTR"],
         numbers: &[(8, &[1, 2, 7, 6, 5, 3]), (6, &[6, 1, 4, 0, 0, 3])],
         listens: &[1, 2, 3, 4],
@@ -50,6 +50,15 @@ pub const MODELS: &[Model] = &[
         least: 2.15,
         lacks: "its alarm doesn't move its pin",
         make: |_| on(Damp::new()),
+        ..PLAIN
+    },
+    Model {
+        names: &["SHT40", "SHT41", "SHT43", "SHT45", "SHT4X", "SHTC3", "SHTC1", "SHTW2"],
+        pins: &["SDA", "SCL"],
+        numbers: &[(4, &[1, 2]), (5, &[1, 2])],
+        least: 1.1,
+        lacks: "its heater, and no data sheet was read for it",
+        make: |name| on(Short::new(name)),
         ..PLAIN
     },
     Model {
@@ -459,7 +468,7 @@ struct Warmth {
 impl Warmth {
     fn new(name: &str) -> Warmth {
         let is = |names: &[&str]| names.iter().any(|n| name.to_uppercase().contains(n));
-        let is_tmp102 = is(&["TMP102"]);
+        let is_tmp102 = is(&["TMP102", "TMP112"]);
         // Those of 11 bits, those of 12, those that can choose, and the first ones with 9.
         let steps = match () {
             () if is(&["LM75A", "LM75B", "PCT2075", "CT75"]) => 8.0,
@@ -470,7 +479,7 @@ impl Warmth {
             steps,
             takes: if is_tmp102 { 0.25 } else { 0.1 },
             is_tmp102,
-            has_choice: is(&["TMP75", "TMP175", "DS1775", "TCN75A", "STLM75"]),
+            has_choice: is(&["TMP75", "TMP175", "DS1775", "TCN75A", "STLM75", "TMP100", "TMP101", "MCP9800", "MCP9801", "DS75"]),
             straps: 0,
             warm: 25.0,
             noise: Noise::new(75),
@@ -884,6 +893,110 @@ impl Slave for Damp {
     }
 }
 
+/// SHT4x with commands of one byte, SHTC3 with those of two.
+#[derive(Clone, Debug)]
+struct Short {
+    air: Climate,
+    address: u8,
+    has_two: bool,
+    sleeps: bool,
+    command: u16,
+    told: u8,
+}
+
+impl Short {
+    fn new(name: &str) -> Short {
+        let has_two = !name.to_uppercase().contains("SHT4");
+        // The letter behind the number of an SHT4x tells its address.
+        let address = match name.to_uppercase().split_once("SHT4").and_then(|n| n.1.chars().nth(2)) {
+            _ if has_two => 0x70,
+            Some('B') => 0x45,
+            Some('C') => 0x46,
+            _ => 0x44,
+        };
+        Short { air: Climate::new(40), address, has_two, sleeps: false, command: 0, told: 0 }
+    }
+
+    fn words(&mut self, all: [u16; 2]) {
+        self.air.out = all.iter().flat_map(|w| {
+            let [a, b] = w.to_be_bytes();
+            [a, b, check(&[a, b], 0xFF)]
+        }).collect();
+        self.air.sent = 0;
+    }
+
+    fn obey(&mut self, now: f64) {
+        let c = self.command;
+        // The seconds that it takes, and whether the humidity comes first.
+        let measures = match (self.has_two, c) {
+            (false, 0xFD) => Some((6.9e-3, false)),
+            (false, 0xF6) => Some((3.7e-3, false)),
+            (false, 0xE0) => Some((1.3e-3, false)),
+            (true, 0x7866 | 0x7CA2) => Some((10.8e-3, false)),
+            (true, 0x609C | 0x6458) => Some((0.7e-3, false)),
+            (true, 0x58E0 | 0x5C24) => Some((10.8e-3, true)),
+            (true, 0x401A | 0x44DE) => Some((0.7e-3, true)),
+            _ => None,
+        };
+        if let Some((takes, is_turned)) = measures.filter(|_| !self.sleeps) {
+            let [t, h] = self.air.parts(-45.0, 175.0);
+            let h = if self.has_two { h } else { (100.0 * h + 6.0) / 125.0 };
+            let [t, h] = [t, h].map(|p| (p * 65535.0).round() as u16);
+            self.words(if is_turned { [h, t] } else { [t, h] });
+            self.air.ready = now + takes;
+            return;
+        }
+        match (self.has_two, c) {
+            (true, 0xB098) => self.sleeps = true,
+            (true, 0x3517) => (self.sleeps, self.air.ready) = (false, now + 0.2e-3),
+            (true, 0xEFC8) => self.words([0x0887, 0]),
+            (false, 0x89) => self.words([0x0F4A, 0x1C2B]),
+            _ => {}
+        }
+    }
+}
+
+impl Talks for Short {
+    fn answers(&self, now: f64, address: u8) -> bool {
+        address == self.address && now >= self.air.ready
+    }
+
+    fn begins(&mut self, _now: f64, _address: u8, _reads: bool) {
+        (self.told, self.air.sent) = (0, 0);
+    }
+
+    fn takes(&mut self, now: f64, byte: u8) -> bool {
+        self.command = if self.has_two { self.command << 8 | u16::from(byte) } else { u16::from(byte) };
+        self.told += 1;
+        if self.told == if self.has_two { 2 } else { 1 } {
+            self.air.out.clear();
+            self.obey(now);
+        }
+        true
+    }
+
+    fn gives(&mut self, _now: f64) -> u8 {
+        self.air.next()
+    }
+}
+
+impl Slave for Short {
+    fn power(&mut self, now: f64, _is_on: bool) {
+        self.air.out.clear();
+        (self.sleeps, self.air.ready) = (false, now + 0.5e-3);
+    }
+
+    fn edge(&mut self, _now: f64, _pin: usize, _is_high: bool, _out: &mut Vec<Change>) {}
+
+    fn feels(&self) -> Vec<Feel> {
+        self.air.feels()
+    }
+
+    fn feel(&mut self, which: usize, value: f64) {
+        self.air.feel(which, value);
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Second {
     air: Climate,
@@ -1241,6 +1354,17 @@ mod tests {
     fn checks_are_right() {
         // The example of the data sheet.
         assert_eq!(check(&[0xBE, 0xEF], 0xFF), 0x92);
+        for (name, address, tell) in [("SHT40-AD1B", 0x44, &[0xFD][..]), ("SHTC3", 0x70, &[0x78, 0x66])] {
+            let mut line = Line::new(name);
+            line.rests(1e-3);
+            line.write(address, tell);
+            line.rests(0.02);
+            let all = line.read(address, &[], 6);
+            assert_eq!(check(&all[..2], 0xFF), all[2]);
+            let part = |k: usize| f64::from(u16::from_be_bytes([all[k], all[k + 1]])) / 65535.0;
+            let damp = if address == 0x44 { 125.0 * part(3) - 6.0 } else { 100.0 * part(3) };
+            assert!((175.0 * part(0) - 70.0).abs() < 0.2 && (damp - 45.0).abs() < 0.5);
+        }
         let mut line = Line::new("SHT31-DIS");
         line.write(0x44, &[0x24, 0x00]);
         line.rests(0.02);

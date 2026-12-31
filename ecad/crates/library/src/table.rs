@@ -187,9 +187,21 @@ fn in_pack(scope: Scope, pack: &Arc<Pack>, packed: &PackedLibrary, origin: &str)
 fn is_from_kicad(places: &Places, library: &Library) -> bool {
     let variable = library.uri.strip_prefix("${").or_else(|| library.uri.strip_prefix("$("));
     let is_standard = variable.is_some_and(|v| v.starts_with("KICAD") || v.starts_with("KISYSMOD"));
+    let is_standard = is_standard || is_in_a_kicad(&library.uri);
     let installed = &places.installed;
     let is_installed = |p: &PathBuf| !installed.as_os_str().is_empty() && p.starts_with(installed);
     is_standard && library.path.as_ref().is_none_or(|p| is_installed(p) || !p.exists())
+}
+
+/// Whether a full path is one of the places where a KiCad on somebody's computer has its own libraries.
+fn is_in_a_kicad(uri: &str) -> bool {
+    let path = uri.replace('\\', "/").to_lowercase();
+    let Some((folder, _)) = path.rsplit_once('/') else { return false };
+    let ends = [
+        "share/kicad/symbols", "share/kicad/footprints", "share/kicad/library", "share/kicad/modules",
+        "sharedsupport/symbols", "sharedsupport/footprints", "sharedsupport/library", "sharedsupport/modules",
+    ];
+    ends.iter().any(|e| folder.strip_suffix(e).is_some_and(|before| before.is_empty() || before.ends_with('/')))
 }
 
 fn read(

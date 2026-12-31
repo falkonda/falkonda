@@ -61,12 +61,19 @@ struct Port {
     layer: i16,
     /// What it costs to start there.
     cost: u32,
+    /// The pad that a straight way leads to from here, and how wide that is. Between pads that stand
+    /// close together only that has room, not a place of the grid.
+    pad: Option<(Pt, Nm)>,
+    /// How wide a pad is where it is narrow. None for other things.
+    side: Option<Nm>,
 }
 
 /// A way that was found.
 struct Way {
     /// On each layer after the other, with vias in between.
     pieces: Vec<(i16, Chain)>,
+    /// Straight ones at pads, with their widths.
+    necks: Vec<(i16, Chain, Nm)>,
     vias: Vec<Pt>,
 }
 
@@ -285,7 +292,7 @@ impl Mend {
             for layer in 0..self.layers {
                 let here = self.joints.at_point(world, at, layer, net);
                 if here.iter().any(|i| islands.contains(i)) {
-                    out.push(Port { at, layer, cost: 0 });
+                    out.push(Port { at, layer, cost: 0, pad: None, side: None });
                 }
             }
         }
@@ -302,15 +309,21 @@ impl Mend {
             if item.is_track() {
                 let Segment { a, b } = item.ends();
                 let layer = item.layers.start;
-                out.push(Port { at: a, layer, cost: 0 });
-                out.push(Port { at: b, layer, cost: 0 });
+                out.push(Port { at: a, layer, cost: 0, pad: None, side: None });
+                out.push(Port { at: b, layer, cost: 0, pad: None, side: None });
                 if item.kind == Kinds::SEGMENT {
                     let count = distance(a, b) / APART;
-                    out.extend((1..count).map(|i| Port { at: part_way(a, b, i, count), layer, cost: 0 }));
+                    out.extend((1..count).map(|i| Port { at: part_way(a, b, i, count), layer, cost: 0, pad: None, side: None }));
                 }
             } else {
                 let layers = item.layers.iter().filter(|&l| l < self.layers);
-                out.extend(layers.map(|layer| Port { at: item.pos, layer, cost: 0 }));
+                out.extend(layers.map(|layer| {
+                    let area = item.shape_on(layer).bounds();
+                    let side = (area.max.x - area.min.x).min(area.max.y - area.min.y);
+                    // Without marks, which are no pads.
+                    let side = Some(side).filter(|_| item.parent.is_some());
+                    Port { at: item.pos, layer, cost: 0, pad: None, side }
+                }));
             }
         }
         if out.len() > MOST {
@@ -322,9 +335,9 @@ impl Mend {
 
     /// Puts a way on the board, and takes up what is there.
     fn put(&mut self, world: &mut World, node: NodeId, demand: &Demand, way: Way) -> bool {
-        let line = |layer: i16, chain: Chain| Line {
+        let line = |layer: i16, chain: Chain, width: Nm| Line {
             chain,
-            width: demand.width,
+            width,
             net: demand.net,
             layers: Layers::one(layer),
             ..Line::default()
@@ -333,8 +346,10 @@ impl Mend {
         let gap = lenient(world, &demand.too_close);
         let search = Search { clearance: Some(&gap), ..Search::default() };
         let mut hits: Vec<ItemId> = Vec::new();
-        for (layer, chain) in &way.pieces {
-            let line = line(*layer, chain.clone());
+        let pieces = way.pieces.into_iter().map(|(layer, chain)| line(layer, chain, demand.width));
+        let necks = way.necks.into_iter().map(|(layer, chain, width)| line(layer, chain, width));
+        let pieces: Vec<Line> = pieces.chain(necks).collect();
+        for line in &pieces {
             for track in line.tracks() {
                 hits.extend(world.hits(node, &(&track).into(), &search).iter().map(|h| h.item));
             }
@@ -368,9 +383,8 @@ impl Mend {
         }
         let taken = self.lift(world, node, lines, &vias);
         let mut new: Vec<Line> = Vec::new();
-        for (layer, chain) in way.pieces {
+        for mut line in pieces {
             let gap = lenient(world, &demand.too_close);
-            let mut line = line(layer, chain);
             let effort = Effort { merge: true, corners: self.corners, ..Effort::default() };
             let mut optimizer = Optimizer::new(world, node, effort);
             optimizer.clearance = Some(&gap);
@@ -822,6 +836,11 @@ impl Look<'_, '_> {
             floors: (0..self.mend.layers).map(|_| None).collect(),
             drills: self.floor(&grid, 0),
         };
+        let ports = &self.with_exits(&grid, &mut maps, ports);
+        let goals = &Goals {
+            ports: self.with_exits(&grid, &mut maps, &goals.ports),
+            islands: goals.islands.clone(),
+        };
         // Along a drawn line, at first without a way across from one leg of it to another.
         let drawn = match &self.mend.guide {
             Some(guide) => guide.extra(grid.squares()).to_vec(),
@@ -870,7 +889,7 @@ impl Look<'_, '_> {
             let on = goal.layer as usize;
             let is_tight = grid.near(goal.at).any(|cell| cost_at(floors, on, cell) == CLOSED);
             for cell in grid.near(goal.at) {
-                if is_tight && !self.is_linked(goal.at, grid.place(cell), goal.layer) {
+                if is_tight && !self.is_linked(goal.at, grid.place(cell), goal.layer, None) {
                     continue;
                 }
                 let state = goal.layer as usize * count + cell;
@@ -893,7 +912,7 @@ impl Look<'_, '_> {
                 let state = port.layer as usize * count + cell;
                 let extra = cost_at(floors, on, cell);
                 if extra == CLOSED
-                    || (is_tight && !self.is_linked(port.at, grid.place(cell), port.layer))
+                    || (is_tight && !self.is_linked(port.at, grid.place(cell), port.layer, None))
                 {
                     continue;
                 }
@@ -1007,13 +1026,16 @@ impl Look<'_, '_> {
         }
         let (mut state, goal, ends_in_via) = found?;
         // Back to the start.
+        let mut at_pads: Vec<Port> = Vec::new();
         let mut pieces: Vec<(i16, Vec<Pt>)> = vec![((state / count) as i16, Vec::new())];
         let mut vias = Vec::new();
         if ends_in_via {
             vias.push(grid.place(state % count));
         }
         if let Some(goal) = goal {
-            pieces[0].1.push(goals[goal as usize].at);
+            let goal = &goals[goal as usize];
+            at_pads.push(*goal);
+            pieces[0].1.push(goal.at);
         }
         let start = loop {
             let here = grid.place(state % count);
@@ -1027,12 +1049,13 @@ impl Look<'_, '_> {
             }
             let b = before[state];
             if b >= first {
-                break ports[(b - first) as usize].at;
+                break ports[(b - first) as usize];
             }
             state = b as usize;
         };
         if let Some(piece) = pieces.last_mut() {
-            piece.1.push(start);
+            piece.1.push(start.at);
+            at_pads.push(start);
         }
         // Each piece starts where the one before ended.
         let mut out: Vec<(i16, Chain)> = Vec::new();
@@ -1066,15 +1089,74 @@ impl Look<'_, '_> {
             piece.1.simplify(0);
         }
         out.retain(|p| p.1.sides() > 0);
-        Some(Way { pieces: out, vias })
+        let neck = |p: &Port| p.pad.map(|(pad, width)| (p.layer, [pad, p.at].into_iter().collect(), width));
+        let necks = at_pads.iter().filter_map(neck).collect();
+        Some(Way { pieces: out, vias, necks })
     }
 
-    /// Whether nothing fixed is between a port and a place of the grid.
-    fn is_linked(&self, a: Pt, b: Pt, layer: i16) -> bool {
+    /// Adds places straight out from pads that no place of the grid can be reached from.
+    fn with_exits(&self, grid: &Grid, maps: &mut Maps, ports: &[Port]) -> Vec<Port> {
+        const FAR: Nm = 48;
+        const ENOUGH: usize = 2;
+        let mut out = ports.to_vec();
+        for port in ports.iter().filter(|p| grid.area().contains(p.at)) {
+            let Some(side) = port.side else { continue };
+            let floor = &mut maps.floors[port.layer as usize];
+            let mut is_open = |p: Pt| {
+                let floor = floor.get_or_insert_with(|| self.floor(grid, port.layer));
+                grid.near(p).any(|cell| {
+                    self.look_at(grid, Probe::Track(port.layer), floor, cell);
+                    floor.cost[cell] != CLOSED && self.is_linked(p, grid.place(cell), port.layer, None)
+                })
+            };
+            if is_open(port.at) {
+                continue;
+            }
+            // Some pads are too narrow for the whole width.
+            let width = self.demand.width;
+            let least = self.world.rules.least_width(self.demand.net, port.at, port.layer);
+            let neck = Some(side.max(least)).filter(|&w| w < width);
+            for (dir, width) in Dir::all().flat_map(|d| [(d, Some(width)), (d, neck)]) {
+                let Some(width) = width else { continue };
+                let v = dir.vector();
+                let mut found = 0;
+                for k in 1..=FAR {
+                    let at = port.at + pt(v.x * k * grid.step, v.y * k * grid.step);
+                    if !grid.area().contains(at) || !self.is_linked(port.at, at, port.layer, Some(width)) {
+                        break;
+                    }
+                    if is_open(at) {
+                        let cost = distance(port.at, at) as u32 + self.price_along(grid, port.at, at, port.layer, width);
+                        out.push(Port { at, cost: port.cost.saturating_add(cost), pad: Some((port.at, width)), ..*port });
+                        found += 1;
+                    }
+                    if found == ENOUGH {
+                        break;
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// What it costs to take up all that is in the way of a straight track.
+    fn price_along(&self, grid: &Grid, a: Pt, b: Pt, layer: i16, width: Nm) -> u32 {
+        let track = Item::segment(seg(a, b), width, self.demand.net, layer);
+        let gap = lenient(self.world, &self.demand.too_close);
+        let search = Search { clearance: Some(&gap), ..Search::default() };
+        let hits = self.world.hits(self.node, &(&track).into(), &search);
+        // About as many steps as it takes to cross one.
+        let steps = 4 * grid.step as u32;
+        hits.iter().map(|h| self.price(h.item).saturating_mul(steps)).fold(0, u32::saturating_add)
+    }
+
+    /// Whether nothing fixed is between a port and a place of the grid, for a track of
+    /// this or the usual width.
+    fn is_linked(&self, a: Pt, b: Pt, layer: i16, width: Option<Nm>) -> bool {
         let demand = self.demand;
         let line = Line {
             chain: link(a, b),
-            width: demand.width,
+            width: width.unwrap_or(demand.width),
             net: demand.net,
             layers: Layers::one(layer),
             ..Line::default()
@@ -1195,6 +1277,7 @@ impl Look<'_, '_> {
         let gap = lenient(self.world, &demand.too_close);
         let search = Search { clearance: Some(&gap), ..Search::default() };
         let mut priced: HashSet<ItemId> = HashSet::new();
+        let mut crossings: Vec<Nm> = Vec::new();
         for hit in world.hits(self.node, &(&all).into(), &search) {
             let gap = hit.clearance + extra;
             let layer = world.thing(hit.item).layers().shared(layers).start;
@@ -1216,9 +1299,12 @@ impl Look<'_, '_> {
             };
             let columns = range(r.min.x, r.max.x, grid.origin.x, first.x, last.x);
             for y in range(r.min.y, r.max.y, grid.origin.y, first.y, last.y) {
+                hull.crossed_at(grid.origin.y + y * grid.step, &mut crossings);
                 for x in columns.clone() {
                     let i = (y * grid.across + x) as usize;
-                    if floor.cost[i] != CLOSED && hull.contains(grid.place(i)) {
+                    let at = grid.origin.x + x * grid.step;
+                    let is_inside = crossings.iter().filter(|&&c| at < c).count() % 2 == 1;
+                    if is_inside && floor.cost[i] != CLOSED {
                         floor.cost[i] = floor.cost[i].saturating_add(price);
                     }
                 }

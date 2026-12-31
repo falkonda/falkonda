@@ -25,8 +25,8 @@ fn main() {
             let share = 1.0 / pads.len() as f64;
             let takes: Vec<_> = pads.iter().map(|&p| (p, share)).collect();
             let start = Instant::now();
-            let flow = copper.flow(&takes, from, None);
-            let worst = flow.volts.iter().copied().fold(0.0, f64::min);
+            let flow = copper.flow(&takes, from);
+            let worst = (0..copper.size() as u32).map(|n| flow.volts(n)).fold(0.0, f64::min);
             println!(
                 "  {:20} {:7} voltages, {:4} pads, {:4} apart, built in {built:.0?}, solved in {:.0?}, {:.2} mV",
                 board.nets[i as usize],

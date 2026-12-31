@@ -1,6 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{% if page %}{{ page.title }}{% else %}{{ section.title }}{% endif %} · Falkonda{% endblock title %}
-{% block description %}{% if page %}{{ page.description }}{% else %}{{ section.description }}{% endif %}{% endblock description %}
+{% block about %}
+{% if page %}{% set here = page %}{% else %}{% set here = section %}{% endif %}
+{% set name = here.title ~ " · Falkonda guide" %}{% set about = here.description | default(value="") %}
+{% if not about %}{% set about = here.title ~ " in Falkonda. " ~ config.description %}{% endif %}
+{% include "about.html" %}
+{% endblock about %}
 {% block in_docs %} aria-current="true"{% endblock in_docs %}
 {% block main %}
 {% if page %}{% set here = page %}{% else %}{% set here = section %}{% endif %}
@@ -25,7 +29,7 @@
       {% if page and page.higher %}<a class="on" href="{{ page.higher.permalink }}"><span>Next</span>{{ page.higher.extra.menu }}</a>{% endif %}
       {% if section %}{% set first = guide.pages | first %}<a class="on" href="{{ first.permalink }}"><span>Next</span>{{ first.extra.menu }}</a>{% endif %}
     </footer>
-    <p class="edit" data-pagefind-ignore><a href="{{ config.extra.repository }}/edit/main/ecad/docs/{{ here.extra.source }}">Improve this page</a></p>
+    <p class="edit" data-pagefind-ignore><a href="{{ config.extra.repository }}/edit/main/{{ here.extra.source }}">Improve this page</a>. The guide describes the newest state of the source. What your version doesn't have yet comes with the next one.</p>
   </article>
   <aside class="toc">
     {% if here.toc | length > 1 %}

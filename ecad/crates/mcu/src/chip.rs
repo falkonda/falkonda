@@ -1,10 +1,11 @@
 //! All processors of this crate in one form, with what a circuit has to know about them.
 
 use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
-use crate::esp::{Pad, numbered, pad_of};
+use crate::esp::{Pad, first_channel, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
     Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
+    Worn,
 };
 use std::sync::Arc;
 
@@ -109,7 +110,7 @@ const STM32F4: Facts = Facts {
 
 /// From the data sheet of the ESP32-C6, version 1.6. The thresholds lie in the middle between those that are
 /// promised, and the sheet promises none for the supply: the one here is that of its guard, about 2.5 V.
-/// A pin gives 40 mA with 0.66 V lost, and nothing holds its reset pin. The ESP32-C3 promises the same.
+/// A pin gives 40 mA with 0.66 V lost, and nothing holds its reset pin. The ESP32-C3 and S3 promise the same.
 const ESP32C6: Facts = Facts {
     sees: (0.54, 0.46),
     least: (2.55, 2.45),
@@ -193,6 +194,7 @@ impl Chip {
     pub fn button(&self) -> &'static str {
         match self {
             Chip::Pico => "QSPI_SS",
+            Chip::Esp(c) if matches!(c.model, EspModel::S3 | EspModel::First) => "GPIO0",
             _ => "GPIO9",
         }
     }
@@ -271,9 +273,17 @@ impl Chip {
             (Chip::Esp(c), Leg::Pin(k @ 0..=5)) if c.model == EspModel::C3 => Some(k),
             (Chip::Esp(c), Leg::Pin(k @ 0..=6)) if c.model == EspModel::C6 => Some(k),
             (Chip::Esp(c), Leg::Pin(k @ 1..=5)) if c.model == EspModel::H2 => Some(k - 1),
+            // Both its converters, one after the other.
+            (Chip::Esp(c), Leg::Pin(k @ 1..=20)) if c.model == EspModel::S3 => Some(k - 1),
+            (Chip::Esp(c), Leg::Pin(k)) if c.model == EspModel::First => first_channel(k),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
         }
+    }
+
+    /// Whether a pin can give any voltage, from a converter behind it.
+    pub fn gives_volts(&self, leg: Leg) -> bool {
+        matches!((self, leg), (Chip::Esp(c), Leg::Pin(25 | 26)) if c.model == EspModel::First)
     }
 
     /// Seconds from power, or from the end of a reset, until the program begins. An AVR as an Arduino
@@ -508,6 +518,12 @@ impl Core {
     /// Cycles per second. The program can change it.
     pub fn hz(&self) -> f64 {
         each!(self, a => a.hz())
+    }
+
+    /// How often the program has erased or written the places of the memory that stays: that of an AVR which is
+    /// made for it, or the flash of the others.
+    pub fn worn(&self) -> &Worn {
+        each!(self, a => a.worn())
     }
 
     /// The charge that it has taken since its first start, in ampere seconds, and its current now.

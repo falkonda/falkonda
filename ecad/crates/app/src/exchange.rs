@@ -59,7 +59,7 @@ impl Document {
     /// something was connected to them.
     fn exchange(&mut self, parts: &[u32], source: &Doc, id: &str) -> Result<Vec<String>, String> {
         let all = &self.board.footprints;
-        let old: Vec<NodeId> = parts.iter().map(|&p| all[p as usize].node).collect();
+        let old: Vec<(NodeId, bool)> = parts.iter().map(|&p| (all[p as usize].node, all[p as usize].lib_id == id)).collect();
         let joined = |&p: &u32| {
             let f = &all[p as usize];
             let pads = f.pads.iter().filter(|p| p.net != ecad_board::NetId::NONE);
@@ -69,9 +69,14 @@ impl Document {
         let mut new = Vec::new();
         let label = if parts.len() == 1 { ONE } else { MANY };
         self.change(label, |e| {
-            for node in old {
-                new.push(e.replace_footprint(node, source, id)?);
+            for (node, is_same) in old {
+                // The same one in a newer form leaves alone what was done to it here.
+                new.push(match is_same {
+                    true => e.renew_footprint(node, source, None, id)?,
+                    false => e.replace_footprint(node, source, id)?,
+                });
             }
+
             Ok(Some(new.clone()))
         })
         .map_err(|e| format!("This did not work: {e}"))?;

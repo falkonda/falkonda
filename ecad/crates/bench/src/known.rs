@@ -226,6 +226,20 @@ pub fn is_module(name: &str) -> bool {
     MODULES.iter().any(|m| name.contains(m))
 }
 
+/// Behind the number that a shop puts in front of the name of a part: `863-LM339DR2G`.
+fn unpack(word: &str) -> &str {
+    match word.split_once('-') {
+        Some((shop, rest))
+            if shop.len() == 3
+                && shop.bytes().all(|b| b.is_ascii_digit())
+                && rest.starts_with(|c: char| c.is_ascii_alphabetic()) =>
+        {
+            rest
+        }
+        _ => word,
+    }
+}
+
 /// The entry with the longest name that a word of the text starts with. Names of makers in front of
 /// the type, as in `SN74LVC1G14`, are looked behind as well.
 fn find<T: Copy>(table: &HashMap<&'static str, T>, text: &str) -> Option<T> {
@@ -235,7 +249,7 @@ fn find<T: Copy>(table: &HashMap<&'static str, T>, text: &str) -> Option<T> {
         let ends = (2..=word.len()).rev().filter(|&end| word.is_char_boundary(end));
         ends.filter_map(|end| table.get(&word[..end])).next().copied()
     };
-    words.into_iter().find_map(|word| {
+    words.into_iter().map(unpack).find_map(|word| {
         let bare = ["SN", "MM", "CY", "NC"].iter().find_map(|maker| word.strip_prefix(maker));
         longest(word).or_else(|| longest(bare?))
     })
