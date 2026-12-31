@@ -15,5 +15,8 @@ ecad-scene.workspace = true
 ecad-schematic.workspace = true
 flate2 = "1"
 
+[dev-dependencies]
+ecad-datasheet.workspace = true
+
 [lints]
 workspace = true

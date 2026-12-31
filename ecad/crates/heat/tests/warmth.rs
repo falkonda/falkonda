@@ -326,6 +326,11 @@ fn a_map_tells_what_its_cells_do_and_is_clear_beside_the_board() {
     let warm = body.warmth(given(10.0), &[], &[spot]);
     let high = warm.warmest(&body, Layer::F_CU).unwrap().1;
     let [front, back] = warm.maps(&body, 20.0, high);
+    // The same with few dots, and nothing of it is clear.
+    let few = front.colors(40, 20.0, high);
+    assert_eq!(few.dots.len(), 4 * few.width * few.height);
+    assert_eq!(few.width.max(few.height), 40);
+    assert!(few.dots.as_chunks::<4>().0.iter().all(|d| d[3] == 255));
     for (map, layer) in [(&front, Layer::F_CU), (&back, Layer::B_CU)] {
         let (place, warmest) = map.warmest.unwrap();
         near(map.at(place).unwrap(), warmest, 1e-3);

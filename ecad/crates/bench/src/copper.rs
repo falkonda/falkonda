@@ -26,14 +26,14 @@ const DEGREES: f64 = 3.0;
 
 /// The copper of the nets that carry current, made when it is first needed.
 pub struct Copper<'a> {
-    picture: Picture<'a>,
+    pub(crate) picture: Picture<'a>,
     /// How warm nets are taken to be, and those of which that is known better.
     celsius: f64,
     known: HashMap<NetId, f64>,
-    nets: HashMap<NetId, Option<Net>>,
+    pub(crate) nets: HashMap<NetId, Option<Net>>,
     /// What came out last, and for how much current in how much more resistance, as the next will be
     /// close to it.
-    before: HashMap<NetId, (Flow, f64, f64)>,
+    pub(crate) before: HashMap<NetId, (Flow, f64, f64)>,
     /// What pads lose, as it came out last.
     drops: Option<(Work, HashMap<PadRef, f64>)>,
 }
@@ -74,6 +74,8 @@ pub struct Way {
     pub mostly: Mostly,
     /// Parts that should have a current, but that no copper reaches.
     pub apart: Vec<u32>,
+    /// A pad where the current comes from, and the voltage there in the flow that was kept.
+    pub(crate) source: (PadRef, f64),
 }
 
 /// What all nets lose.
@@ -398,6 +400,8 @@ impl Bench<'_> {
         let Solved { takes: t, flow, taken } = solved;
         let at = |pads: &[PadRef]| mean(net, flow, pads);
         let source = t.parts.iter().find(|p| p.part == t.from).map_or(0.0, |p| at(&p.pads));
+        let from = taken.iter().map(|t| t.0).find(|r| r.part == t.from);
+        let from = from.unwrap_or(PadRef { part: t.from, pad: 0 });
         let mut apart: Vec<u32> = flow.apart.iter().map(|r| r.part).collect();
         apart.dedup();
         let others = t.parts.iter().filter(|p| p.part != t.from && !apart.contains(&p.part));
@@ -415,6 +419,7 @@ impl Bench<'_> {
             to,
             mostly: mostly(copper, net, flow, net.watts(taken, flow)),
             apart,
+            source: (from, source),
         }
     }
 }

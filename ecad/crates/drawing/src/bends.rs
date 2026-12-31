@@ -1,10 +1,11 @@
 //! The sheet about what can be bent: where it is flexible and what is left of it there, where it is bent and how,
 //! and the plates that are glued on.
 
-use crate::facts::{About, mm, of};
-use crate::plate::{self, View, bounds, edge, laid, size};
+use crate::changes::SheetChange;
+use crate::facts::{mm, of};
+use crate::plate::{Facts, View, laid, size};
 use crate::sheet::{HAIR, LETTER, P2, Sheet, THICK, THIN};
-use crate::table::{Notes, Table};
+use crate::table::{Notes, Table, words};
 use ecad_board::{Board, Layer};
 use ecad_flex::{Area, Flex};
 use ecad_geom::{Nm, Pt, Rect};
@@ -15,28 +16,29 @@ use ecad_scene::Stand;
 const FINE: f64 = 2.5;
 
 /// `None` for a board that is rigid all over.
-pub fn draw(board: &Board, about: &About, of: [usize; 2]) -> Option<Sheet> {
-    let flex = Flex::of(board);
+pub fn draw(facts: &Facts, of: [usize; 2], change: &SheetChange) -> Option<Sheet> {
+    let flex = Flex::of(facts.board);
     if flex.is_none() {
         return None;
     }
-    let edge = edge(board);
-    let bounds = bounds(board, &edge);
-    let tables = tables(board, &flex, bounds);
+    let tables = tables(facts.board, &flex, facts.bounds);
     let notes = Notes(notes(&flex));
-    let (mut s, v) = laid("Flexible parts, seen from the front", about, bounds, &tables, &notes, of);
+    Some(laid("Flexible parts, seen from the front", facts, &tables, &notes, of, change, |s, v| inside(s, facts, &flex, v)))
+}
+
+fn inside(s: &mut Sheet, facts: &Facts, flex: &Flex, v: &View) {
     for a in flex.areas.iter().filter(|a| a.node.is_some()) {
-        fill(&mut s, &v, &a.area, 45.0, 2.0 * FINE);
+        fill(s, v, &a.area, 45.0, 2.0 * FINE);
         a.area.rings().for_each(|r| s.canvas.ring(&v.all(r), THIN));
     }
     for t in &flex.stiffeners {
-        fill(&mut s, &v, &t.area, -45.0, FINE);
+        fill(s, v, &t.area, -45.0, FINE);
         t.area.rings().for_each(|r| s.canvas.ring(&v.all(r), THIN));
         let r = Rect::of(t.area.rings().flatten().copied());
         let [a, b] = [v.at(r.min.vec()), v.at(r.max.vec())];
         s.canvas.text(&t.name(), [(a[0] + b[0]) / 2.0, b[1] + LETTER], Stand::middle(LETTER));
     }
-    for line in &edge {
+    for line in &facts.edge {
         s.canvas.line(&v.all(line), THICK);
     }
     for b in &flex.bends {
@@ -46,16 +48,12 @@ pub fn draw(board: &Board, about: &About, of: [usize; 2]) -> Option<Sheet> {
         let long = f64::hypot(z[0] - a[0], z[1] - a[1]).max(1e-6);
         let way = [(z[0] - a[0]) / long, (z[1] - a[1]) / long];
         let beyond = |p: P2, by: f64| [p[0] + way[0] * by, p[1] + way[1] * by];
-        dashed(&mut s, beyond(a, -4.0), beyond(z, 4.0));
+        dashed(s, beyond(a, -4.0), beyond(z, 4.0));
         let top = if a[1] < z[1] || (a[1] == z[1] && a[0] > z[0]) { beyond(a, -4.0) } else { beyond(z, 4.0) };
         let is_level = way[1].abs() < 0.3;
         let (at, stand) = if is_level { ([top[0] + 1.0, top[1]], Stand::left(LETTER)) } else { ([top[0], top[1] - LETTER], Stand::middle(LETTER)) };
         s.canvas.text(&b.name(), at, stand);
     }
-    if !edge.is_empty() {
-        plate::sizes(&mut s, &v, bounds);
-    }
-    Some(s)
 }
 
 /// Long and short in turn, as lines in the middle of something are drawn.
@@ -127,17 +125,17 @@ fn layers(board: &Board, flex: &Flex, areas: &[&Area]) -> Option<Table> {
     rows.push(film("back", layup.covers[1]));
     rows.push(vec![String::new(), "All of it".to_owned(), String::new(), mm(of(layup.thickness))]);
     let names: Vec<String> = areas.iter().map(|a| a.name()).collect();
-    Some(Table { title: format!("{}, from the front", names.join(", ")), head: vec!["", "Layer", "Made of", "Thick"], rows })
+    Some(Table { title: format!("{}, from the front", names.join(", ")), head: words(&["", "Layer", "Made of", "Thick"]), rows })
 }
 
-fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<Table> {
-    let mut out = Vec::new();
+fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<(String, Table)> {
+    let mut out: Vec<(String, Table)> = Vec::new();
     let mut done: Vec<&[Layer]> = Vec::new();
     for a in &flex.areas {
         if !done.contains(&&a.kept[..]) {
             done.push(&a.kept);
             let same: Vec<&Area> = flex.areas.iter().filter(|b| b.kept == a.kept).collect();
-            out.extend(layers(board, flex, &same));
+            out.extend(layers(board, flex, &same).map(|t| (format!("area {}", done.len()), t)));
         }
     }
     // From the lower left corner, as on the first sheet.
@@ -156,11 +154,11 @@ fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<Table> {
                 if b.way.moves { "again and again" } else { "once" }.to_owned(),
             ]
         };
-        out.push(Table {
+        out.push(("bends".to_owned(), Table {
             title: "Bends, from the lower left corner".to_owned(),
-            head: vec!["Name", "Angle", "Towards", "Radius inside", "From", "To", "Bent"],
+            head: words(&["Name", "Angle", "Towards", "Radius inside", "From", "To", "Bent"]),
             rows: flex.bends.iter().map(row).collect(),
-        });
+        }));
     }
     if !flex.stiffeners.is_empty() {
         let row = |t: &ecad_flex::Stiffener| {
@@ -178,11 +176,11 @@ fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<Table> {
                 format!("{}, {}", corner[0], corner[1]),
             ]
         };
-        out.push(Table {
+        out.push(("stiffeners".to_owned(), Table {
             title: "Stiffeners, from the lower left corner".to_owned(),
-            head: vec!["Name", "Side", "Made of", "Thick", "With film", "Size", "Corner"],
+            head: words(&["Name", "Side", "Made of", "Thick", "With film", "Size", "Corner"]),
             rows: flex.stiffeners.iter().map(row).collect(),
-        });
+        }));
     }
     out
 }

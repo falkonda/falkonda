@@ -4,7 +4,30 @@
 - `--example quality -- HUMAN ROUTED` compares detours, bends, tiny pieces, odd angles and the tips of `ecad-advice`. People complain about too many vias, clock lines far too long, tracks too thin for their current, long setup, open ends.
 
 - `--example against` lets another router do the same work: it takes the tracks off, KiCad writes a `.dsn` (`kicad-cli pcb export specctra`), and the `.ses` of the other router comes back onto the board. Freerouting is on Maven Central (`app.freerouting:freerouting`, the executable jar, needs Java 25). To be fair, teardrops of the old tracks go away, and outer layers that KiCad calls `power` have to be made `signal` in the `.dsn`, or Freerouting leaves them empty.
+## Where the boards come from
+- KiCad's own source, `https://gitlab.com/kicad/code/kicad.git` (commit ed28852a was used; only `demos` and `qa/data/pcbnew` are needed, so take a sparse checkout). The 41 smaller boards and vme-wren are there.
+- Boards of professionals: `qa/data/pcbnew/plugins/allegro/boards` there, as their makers gave them out: `CutiePi_V2_3_v166`, `EVK_SOM`, `EVK_BaseBoard`, `BeagleBone_Black_RevC`, `BeagleBone-AI`,
+  `ABX00162_UNOQ` (Arduino UNO Q), `VCU118_REV2-0`; not tried yet: `MIMXRT1170_EVKB`, `BeagleBone-AI-64`, `parallella_v163`. `ecad import FILE.brd FOLDER` makes a KiCad board with all rules of it.
+- Rex: `https://gitlab.com/jasuramme/imx6-openrex-kicad-port`; its sheets "dielectric 1" and "dielectric 11" have to say prepreg, then `rules_of`.
+- CERN, Altium files, `ecad import` too: `https://gitlab.com/ohwr/project/NAME/-/raw/HEAD/PATH?inline=false` with `afck` `PCB_AMC_FMC_Carrier%20Kintex/AMC_FMC_Carrier_Kintex_v1.PcbDoc`, `afc`
+  `circuit_board/AMC_FMC_Carrier.PcbDoc`, `amc-cpu-com6` `PCB/PCB_AMC_CPU_COM_EXPRESS%20v2/PCB/AMC_CPU_COM_EXPRESS.PcbDoc`, `cute-wr-dp` `PCB/cutewr_dp_v2.3.PcbDoc`. KiCad files of
+  version 4 (open and save them first): `timiq/timiq-hw` `pcb/CPU/TimIQ_CPU.kicad_pcb` and `pcb/RF/TimIQ_RF.kicad_pcb`.
+- Never take the engineers' tracks as the truth. KiCad finds in them, as imported: amc-cpu 45 open and 209 gaps too small, afck 11 and 499, afc 249 open and 1,193 violations in all, cute 32 and 35; UNO Q 8 tracks too thin,
+  5 gaps too small and a short.
+- Large runs one at a time, on cores of their own (`taskset`), nothing beside them. How far a run gets depends on the time that it has.
+
 ## Numbers
+- 2026-12-31, three boards of professionals again with the newest version, KiCad 11, three cores with nothing beside it, all complete and without a violation of tracks or vias: CutiePi 6.1 m, 665 vias, 50 of 50 lengths,
+  118 s (116 before); BeagleBone Black 7.0 m, 1,475 vias, 28 of 36 lengths, 228 s (320); i.MX8M module 6.3 m, 1,763 vias, 42 of 42 lengths, one gap of a pair out of its range, 147 s (333).
+  The first run of the BeagleBone Black had one violation, a track too close to a pad beside an area: `beside_areas` in `autorouter.md`. None of the 41 boards below has rules for areas, so that repair does not touch them.
+- 2026-12-31, Arduino UNO Q (8 layers, a chip with 0.4 mm from ball to ball, 2,719 connections) with the parts where the engineers put them, KiCad 11, three cores: **1 open, 0 violations** (12) after 1,422 s, 11.7 m of
+  track (16.9), 5,745 vias (9,806), 118 of 134 lengths right. The open one is the pad of the antenna: it lies in an area where the board forbids tracks and vias, and the engineers' own track breaks that rule.
+  How it got there, in connections that fought for room at the end of the plan: 109 when a gap was the largest of all layers, 29 to 54 with gaps for each layer, 23 with buried holes only between the laser holes.
+  With the pairs laid, 35 to 57 of them stayed for as long as it ran; now 1 is left after 13 rounds and 25 s.
+- 2026-12-31, the same state on the 41 smaller boards, two at a time on two cores each, KiCad 11: 6 open (issue21482) as before, 6 violations (5) at the two known places: the solder jumper of bb-ch340t (2) and
+  the antenna of issue24951 (4). 110.8 m of track (110.5), 7,138 vias (7,073), 874 s in all (1,005). Locked tracks of people break rules too (issue22475, issue22826); those are not counted.
+  The UNO Q ran before two small repairs that these 41 boards led to (loose ends at the edge of areas, `far` in `look`) and before the one for pads beside areas, and was not run again with them.
+- 2026-12-31, BeagleBone-AI (12 layers, 2,273 connections), version of the entry below: 0 open (15), 1 violation (148), all 60 lengths right after evening, 12.6 m of track (14.9), 2,364 vias (1,788), 1,447 s.
 - 2026-12-31, vme-wren (12 layers, 5,028 connections) with the parts where `ecad make` put them, KiCad 11, three cores with nothing beside it: **0 open and 0 violations** after 1,566 s,
   52.0 m of track, 6,995 vias (people with their own placement: 62.1 m, 4,374). The day before it was 13 open after 2,529 s, and 79 open that morning. The run itself ended with 2 open: the router had
   connected all, then two shapes for equal lengths cut pieces off the ground area. With that repaired in `ecad-tune`, only this last step was done again (30 s more). 70 lengths are out of their
