@@ -49,7 +49,10 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 45] = [
+const PARTLY: [&str; 48] = [
+    "Connector_Samtec_EdgeRate",
+    "Connector_Samtec_FSI",
+    "Connector_Samtec_HSEC8",
     "Button_Switch_THT",
     "Connector_PinSocket_1.00mm",
     "Connector_PinSocket_2.00mm",
@@ -180,6 +183,8 @@ fn pads_are_where_kicad_has_them() {
             } else if name == "Diode_Bridge_Vishay_KBPC1" {
                 // The sheet has a square; one wire of KiCad's stands 0.1 mm beside it.
                 0.101
+            } else if name.starts_with("Samtec_FSI") {
+                0.0101
             } else if name.contains("Pitch6.35mm") {
                 0.031
             } else {

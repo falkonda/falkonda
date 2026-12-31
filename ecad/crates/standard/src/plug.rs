@@ -36,6 +36,11 @@ impl Pad {
         Pad { number: String::new(), at, size: (hole, hole), hole: Some(hole) }
     }
 
+    /// A hole with metal, for a tab that only holds. The solder comes with that of the pads.
+    pub fn tab(at: Point, size: f64, hole: f64) -> Pad {
+        Pad { number: String::new(), at, size: (size, size), hole: Some(hole) }
+    }
+
     fn write(&self, is_first: bool) -> String {
         let (x, y) = self.at;
         let (w, h) = self.size;
@@ -51,6 +56,16 @@ impl Pad {
                 mm((0.25 / w.min(h)).min(0.25))
             );
         };
+        if self.number.is_empty() && w > hole {
+            return format!(
+                "(pad \"\" thru_hole circle (at {} {}) (size {2} {2}) (drill {3}) \
+                 (layers \"*.Cu\" \"*.Mask\" \"F.Paste\"))",
+                mm(x),
+                mm(y),
+                mm(w),
+                mm(hole)
+            );
+        }
         if self.number.is_empty() {
             return format!(
                 "(pad \"\" np_thru_hole circle (at {} {}) (size {2} {2}) (drill {2}) \
@@ -123,13 +138,25 @@ impl Plug {
         let first = self.pads.iter().find(|p| p.number == "1").expect("all have a contact 1");
         // The mark points at contact 1 from the side, where it is seen beside the body.
         let [(near, up), (_, down)] = first.around(0.0);
-        let (tip, height) = if first.hole.is_some() {
+        let (tip, mut height) = if first.hole.is_some() {
             (left - 0.11 - 0.06 - ROOM / 2.0, first.at.1)
         } else if up < top {
             (near - 0.3, up + 0.3)
         } else {
             (near - 0.3, down - 0.3)
         };
+        // Not on a hole that is there.
+        let is_near = |height: f64| {
+            let holes = self.pads.iter().filter(|p| p.number.is_empty());
+            holes.into_iter().any(|p| {
+                let (x, y) = (p.at.0 - (tip - 0.2), p.at.1 - height);
+                (x.abs() - 0.2).max(0.0).hypot((y.abs() - 0.25).max(0.0)) < p.size.0 / 2.0 + 0.2
+            })
+        };
+        let out = if first.at.1 < (top + bottom) / 2.0 { -0.1 } else { 0.1 };
+        while first.hole.is_none() && is_near(height) {
+            height += out;
+        }
         all[0].0 = all[0].0.min(tip - 0.4 - ROOM);
         let room = 0.5;
         let [(x0, y0), (x1, y1)] =

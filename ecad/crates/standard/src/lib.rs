@@ -32,6 +32,7 @@ mod qfp;
 mod quartz;
 mod rows;
 mod samtec;
+mod samtec_fast;
 mod slide;
 mod small;
 mod so;
@@ -186,6 +187,26 @@ pub fn libraries() -> Vec<Library> {
             name: "Connector_Phoenix_MSTB",
             description: "Headers for plugs with terminals, Phoenix Contact MSTB 2,5",
             footprints: phoenix::all("Connector_Phoenix_MSTB"),
+        },
+        Library {
+            name: "Connector_Samtec_EdgeRate",
+            description: "Connectors from board to board, 0.8 mm, Samtec ERF8 and ERM8",
+            footprints: samtec_fast::edge_rate(),
+        },
+        Library {
+            name: "Connector_Samtec_FSI",
+            description: "Springs that press on another board, 1 mm, Samtec FSI",
+            footprints: samtec_fast::springs(),
+        },
+        Library {
+            name: "Connector_Samtec_HSEC8",
+            description: "Sockets for the edge of a board, 0.8 mm, and the edge itself, Samtec HSEC8",
+            footprints: samtec_fast::edges(),
+        },
+        Library {
+            name: "Connector_Samtec_MicroMate",
+            description: "Headers for cables, 1 mm, Samtec T1M",
+            footprints: samtec_fast::micro_mate(),
         },
         Library {
             name: "Connector_Samtec_HLE_SMD",
