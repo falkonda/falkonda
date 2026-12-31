@@ -53,10 +53,31 @@ This comes with the version after 0.7.0.
 
 All numbers are worked out from the makers' data sheets. The coil is taken as a usual one of its size, so compare the
 one you buy with the two limits that stand there. What can't be done says why, and never offers a chip whose data
-sheet was not read. Input voltages that can be above and below the output are not possible yet.
+sheet was not read.
+
+The next version brings more kinds: up and down in one (`3-5.3 V to 3.3 V 0.8 A`, from a lithium cell), up to 6 A, and with the
+word `quiet` a linear one behind a switched one, which leaves about a tenth of the ripple or less.
 
 ```text
 ecad block my-board.kicad_sch ready supply "12 V battery, 5 V at 3 A, quiet" --try
+```
+
+## Loop stability
+
+*Simulate → Loop stability* looks at each switched supply in your schematic, also at those you drew yourself. It comes with the
+next version.
+
+- A **tick** is calm. A **!** can swing when the load jumps. A **?** means that the chip's data sheet doesn't say enough. Falkonda
+  then says that the margin is not known, and compares coil and capacitors with those in the data sheet.
+- Three curves show the gain, how many degrees are left until it swings, and the output while more current is drawn.
+- **Change these parts** puts in the values that calm it. In green you see what they do, before you click. `Ctrl Z` takes it back.
+- It counts with the whole input range and the highest current of the chip, until you type yours. For a chip it doesn't know,
+  type five numbers of its data sheet.
+
+Against seven loops that others measured it was off by 15 % in frequency and 6° on average. Before you build many, measure one.
+
+```text
+ecad supply my-board.kicad_sch --in 9-15 --current 2
 ```
 
 shows the same table, and without `--try` it puts the first one on the page (`--chip NAME` takes another).

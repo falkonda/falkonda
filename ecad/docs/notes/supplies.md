@@ -14,7 +14,8 @@ State: 31 December 2026. `ecad_blocks::ready`; window *Power supply designer* (`
    that was changed or drawn by hand is laid out too. `Layouts` calls it for a sheet whose parts are all new and that has no
    finished layout (update `F8`, *Make a board*, `ecad make`).
 
-**The chips** (`chips.rs`): AP2112K, SGM2212 (linear); AP63200, AP63203, AP63205, SGM61032A, SGM61137A, SGM61410, SGM61430 (down);
+**The chips** (`chips.rs`): AP2112K, SGM2212 (linear); AP63200, AP63203, AP63205, SGM61032A, SGM61137A, SGM61410, SGM61430, SGM61060, SGM61162 (down, the last two
+up to 6 A); SGM62112-ADJ (up and down in one);
 SGM61630A (down, with a diode, up to 60 V); SGM6603-ADJ, SGM66051-ADJ (up). Every figure has its page of the sheet. A chip whose
 figures we don't surely know is not offered, so most makers are missing: their sites close their sheets to programs.
 A new chip is one entry there; copy its efficiency curves into the test in `power.rs` and let `find_turning` find its two numbers.
@@ -41,8 +42,7 @@ Efficiency and ripple are read from their plots by eye, to about half a point an
 | SGM66051-ADJ | 3.6 V to 5 V, 0.5 A | 2.2 (2.2) | 22 (22) | 9.10 (9.09) | 94.1 (95.5) | 13.4 (20.0) |
 
 - Efficiency: 0.6 points off on average, 1.5 at most.
-- Ripple is too low, by up to a factor of three (SGM61630A). Ours is what coil and capacitors make; a plot also has the spikes of
-  switching and what the probe catches. Take it to compare two supplies, not as a promise.
+- This table is from before the spikes were in the ripple; the newer figures are below.
 - The divider, coil and capacitors are chosen by rules, the same for all chips, and not copied from these circuits.
 - Nothing was built or measured by us.
 
@@ -66,6 +66,61 @@ with copper areas, tracks and ground vias; the best of them stays. 0.1 to 3 s.
 - Parts are known by the chip's value and pin numbers. A new chip needs `Pin::numbers`, or it gets no layout.
 - `bench/src/{limits,regulators,switching}.txt` need a line for each new chip, or it does not start in the simulation.
 
-**Not there:** up and down in one (3 to 4.2 V to 3.3 V is refused with that reason), more than 3 A, a linear one behind a switched one
-for quiet supplies, isolated and mains supplies, a name for the coil: it says what the coil must be able to do, and counts on the
-usual resistance for its size. EMC is not promised; [noise](noise.md) works out what a board does.
+**Does it stay calm** (`control.rs`, `calm.rs`): the loop is Ridley's model of peak current mode, with the parts at COMP or the ones
+inside of the chip. The ramp of the chip is taken as three quarters of its usual peak current in one period; no sheet says it.
+A ceramic capacitor counts with what is left of it at its voltage and for waves of a few millivolts (0.68 of that), 4 mΩ and 0.5 nH.
+A chosen supply is tried cold, hot and old, at each end of its input and at three loads: 45° must stay, 55° is aimed at. A jump of
+half the current is worked out on the same model. Three kinds of chips: `Loop::Open` (parts at COMP or sheet with all figures),
+`Loop::Crossing` (the sheet gives where it crosses, no margin), `Loop::Silent`. The last two say on the page that the margin is not known.
+
+Against measured loops (test in `control.rs`), as crossing and margin:
+
+| Loop | Crossing | Margin |
+| --- | --- | --- |
+| SGM61060, sheet | +17 % | +2° |
+| SGM61184, sheet | 0 % | +1° |
+| SGM61184 with 180 pF more, sheet | 0 % | +1° |
+| Richtek AN028 | −24 % | +8° |
+| Würth, circuit A | +10 % | +9° |
+| Würth, circuit B | +16 % | +10° |
+| Würth, circuits B and C | +38 % | +11° |
+
+15 % and 6° off on average, and the margin always too good, by 11° at most. So 45° here is about 35° at worst on the bench. Left out:
+SGM64200, its plot has a resonance that the listed capacitors can not make.
+
+**Supplies that stand in a schematic** (`found.rs`, command `ecad supply`, window *Loop stability*, `crates/app/src/steady.rs`): a chip
+with a coil at SW and pins VIN, GND and FB, its divider, capacitors and parts at COMP are found by nets and pin names, so also in
+schematics that others drew. Chips of `chips.rs` and four more in the table `KNOWN` are known; for others a person types five
+figures. If one could swing, `changes` has the parts at COMP that calm it, one undo step puts them in. A chip whose loop is
+silent has its coil and capacitors compared with its sheet instead. Only parts that stand there get other values;
+none is added.
+
+**Ripple** (test in `power.rs`), the makers' plots and here, in mV:
+
+| Chip | Plot | Here | Off by |
+| --- | --- | --- | --- |
+| SGM61137A | 7.6 | 6.9 | −9 % |
+| SGM61032A | 5.8 | 6.2 | +7 % |
+| SGM61430 | 6.2 | 7.8 | +26 % |
+| SGM61630A | 11.6 | 4.7 | −59 % |
+| SGM61060 at 3 V | 3.9 | 2.6 | −34 % |
+| SGM61060 at 6 V | 4.5 | 3.9 | −14 % |
+| SGM61162 | 27.2 | 28.4 | +4 % |
+| SGM62112 from 4.2 V | 4.5 | 2.5 | −45 % |
+| SGM62112 from 2.4 V | 25.2 | 19.3 | −24 % |
+| SGM66051 | 31.5 | 28.7 | −9 % |
+| SGM6603, two loads | 14.0, 14.2 | 14.6, 16.1 | +4 %, +13 % |
+
+The spikes of the edges are in it: the step of the current through the capacitors' inductance, 70 ns long as a scope with 20 MHz sees it.
+Nine of twelve are within 30 %; `Chip::plot` holds the reason for the other three, and the page of such a supply tells it.
+
+**A linear one behind a switched one** (`pair.rs`): only for `quiet`. The SGM2212 gets as much voltage more as it needs, its output is
+bounded by its capacitor against its resistance, as its sheet stops at 100 kHz. 24 V to 5 V at 0.5 A: 9.8 mV become 1.1, efficiency
+81 %. A page with two known chips gets no layout of its own yet; its parts are placed like others.
+
+**Limits:** SGM61162 gives 6 A by its sheet, but in air of 40 °C it gets too hot above about 4.3 A at 3.3 V, and is then refused with
+that figure. SGM61060 is the only one with 6 A whose loop we know. The simulation still takes a regulator as a source.
+
+**Not there:** isolated and mains supplies, a name for the coil: it says what the coil must be able to do, and counts on the
+usual resistance for its size. Fixed on-time and voltage mode are not in the loop's model. EMC is not promised;
+[conducted emissions](conducted-emissions.md) and [noise](noise.md) work out what a board does.
