@@ -114,7 +114,12 @@ const FUSES: [Chip; 5] = [
 
 /// Wuerth WL-SMCW: size, and the pads that they want. Vishay's TLMx1100 and VLMx1300 are the same size
 /// as the first. Lead 1 is the cathode.
-const LEDS: [Chip; 3] = [
+const LEDS: [Chip; 4] = [
+    // Vishay VLMW1500: 0.35 mm between pads of 0.6 mm make its 1.55 mm.
+    Chip {
+        contact: [0.15, 0.35],
+        ..fuse("0402_1005", [0.90, 1.10], [0.40, 0.60], [0.35, 0.6, 0.5], [0.77, 0.64])
+    },
     fuse("0603_1608", [1.50, 1.70], [0.70, 0.90], [0.8, 0.8, 0.8], [1.05, 0.95]),
     fuse("0805_2012", [1.90, 2.10], [1.15, 1.35], [1.0, 1.1, 1.3], [1.15, 1.40]),
     fuse("1206_3216", [3.10, 3.30], [1.50, 1.70], [1.6, 1.4, 1.6], [1.42, 1.75]),
