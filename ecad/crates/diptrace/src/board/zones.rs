@@ -5,8 +5,8 @@ use crate::binary::board::Pour;
 use crate::design::{nm, point};
 use ecad_geom::{Angle, Chain, Geometry, Nm, Pt};
 use ecad_import::board::*;
-use ecad_import::{Level, outline};
-use ecad_poly::{Corners, PolySet, ring_contains};
+use ecad_import::{Level, outline, stale};
+use ecad_poly::{Corners, PolySet, edges, ring_area, ring_contains};
 
 /// How round corners of the copper may be off.
 const ERROR: Nm = 5_000;
@@ -21,6 +21,10 @@ impl Converter<'_> {
         }
         self.board.rank_zones();
         self.board.merge_zones();
+        for zone in stale::clear(&mut self.board) {
+            let text = "Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here";
+            self.report.item(Level::Changed, text, zone);
+        }
     }
 
     fn pour(&mut self, p: &Pour) -> Option<Zone> {
@@ -91,8 +95,16 @@ fn poured(p: &Pour, pen: Nm) -> PolySet {
     if p.width.int(0) == 0 {
         // Rings lie in each other: copper, a hole in it, copper in the hole.
         let depth = |i: usize| {
-            let Some(at) = rings[i].first() else { return 0 };
-            rings.iter().enumerate().filter(|(j, r)| *j != i && r.len() > 2 && ring_contains(r, *at)).count()
+            let step = (rings[i].len() / 15).max(1);
+            let some: Vec<Pt> = rings[i].iter().copied().step_by(step).collect();
+            let is_around = |r: &Vec<Pt>| 2 * some.iter().filter(|p| ring_contains(r, **p)).count() > some.len();
+            let others = || rings.iter().enumerate().filter(|(j, r)| *j != i && r.len() > 2).map(|(_, r)| r);
+            let around = others().filter(|r| is_around(r)).count();
+            // A hole that touches another one or reaches over the edge of the copper is still none. It
+            // runs the other way round than copper, but some holes run like copper.
+            let is_hole = ring_area(&rings[i]) > 0.0 && around % 2 == 0;
+            let touches = |r: &Vec<Pt>| rings[i].iter().any(|p| edges(r).any(|e| e.hits(*p, pen / 2)));
+            around + usize::from(is_hole && (around == 0 || others().any(touches)))
         };
         let depths: Vec<usize> = (0..rings.len()).map(depth).collect();
         let deepest = depths.iter().max().map_or(0, |d| d + 1);
@@ -115,4 +127,25 @@ fn poured(p: &Pour, pen: Nm) -> PolySet {
     copper.simplify();
     copper.fracture();
     copper
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::binary::bytes::{Row, Value};
+
+    #[test]
+    fn a_hole_may_reach_over_the_edge() {
+        let ring = |points: &[(i64, i64)]| {
+            let row = |p: &(i64, i64)| Row(vec![Value::Real(p.0 * 30_000), Value::Real(p.1 * 30_000)]);
+            (points.iter().map(row).collect::<Vec<Row>>(), 0)
+        };
+        let copper = ring(&[(0, 0), (0, 20), (20, 20), (20, 0)]);
+        // Its first corner is outside of the copper.
+        let hole = ring(&[(-2, 5), (4, 5), (4, 10), (-2, 10)]);
+        let pour = Pour { regions: vec![copper, hole], width: Row(vec![Value::Int(0)]), ..Pour::default() };
+        let all = poured(&pour, 200_000);
+        let has = |x: i32, y: i32| all.contains(ecad_geom::pt(x * 1_000_000, y * 1_000_000));
+        assert!(has(10, 10) && has(1, 15) && !has(2, 7) && !has(-1, 7));
+    }
 }

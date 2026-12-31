@@ -97,8 +97,13 @@ pub fn import_pair(name: &str, one: &[u8], other: &[u8]) -> Option<Import> {
         return None;
     }
     let (mut out, board) = (import(name, schematic)?, import(name, board)?);
+    let own = out.footprints.take();
     pair::add_board(&mut out, board, PROGRAM);
-    out.footprints = None;
+    if let (Some(own), Some(board)) = (own, &mut out.board) {
+        // Those of parts that are on no board yet.
+        let known: Vec<String> = board.footprints.iter().map(|f| f.name.to_lowercase()).collect();
+        board.templates.extend(own.footprints.into_iter().filter(|f| !known.contains(&f.name.to_lowercase())));
+    }
     Some(out)
 }
 

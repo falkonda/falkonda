@@ -26,6 +26,8 @@ symbols; the head tells them apart.
 - Lists have their count in front. y points down everywhere, angles go against the clock.
 - **What was deleted stays in the file**, switched off: pads with an id of 0 or less, holes, pins and lines whose first flag is not set,
   shapes of kind −1 and 0. The first and last pad of each list are empty.
+- Copper areas are rings, the way of the middle of the pen: copper, holes in it, copper in these. Holes nearly always run clockwise and can touch
+  each other or reach over the edge, so how deep a ring lies does not always tell what it is.
 - Shapes of parts are ten thousandths of the size of the part, but absolute in `.lib` from 21 on. Column 17 has the width of the line,
   15 the quarter turns of a text.
 - Pads: `end` has the side and what mask and paste do (0 as usual, 1 open or paste, 2 covered or none, 3 as drawn, in pieces).
@@ -33,8 +35,9 @@ symbols; the head tells them apart.
 
 ## What the checks showed
 
-- **Boards:** 21 public ones of the versions 37 to 60. All have 0 open connections and 0 shorts in KiCad 11, after their own copper came
-  over as it was poured. Copper, mask and paste were laid over the Gerber files that one of them came with: the same.
+- **Boards:** 21 public ones of the versions 37 to 60. All have 0 open connections and 0 shorts in KiCad 11, with their own copper
+  as it was poured. It is often nearer than the area asks for, such as 0.23 instead of 0.33 mm on z80_board, so design checks
+  list that (up to 499 times) until the areas are filled again. Copper, mask and paste were laid over the Gerber files that one of them came with: the same.
 - **Schematics:** 18 of the versions 31 to 38. All 702 nets are the same in the file, in our schematic and in KiCad 11's list of nets.
 - **Pairs:** 11 designs have both. Neither file names the other, so `formats/partner.rs` goes by names of parts and nets.
 - **Libraries:** 674 files with 141,055 parts and 61,037 footprints, all to the last byte. Where a part has pads, 128,999 of 140,420 have exactly
