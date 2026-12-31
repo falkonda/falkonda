@@ -21,7 +21,7 @@ use ecad_shape::Places;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-const LABEL: &str = "Tracks along a line";
+const LABEL: &str = "Sketch route";
 /// How long the largest buses may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long a frame waits, so that a few tracks are there at once.
