@@ -5,7 +5,7 @@ use ecad_import::Compound;
 pub use ecad_import::{Import, Level, Note, Report};
 use ecad_schematic::Design;
 pub use kind::{Files, Kind, kind};
-pub use library::{Library, PIECES, is_archive, is_library, is_piece, join, join_as_one, read_library, read_piece};
+pub use library::{Library, PIECES, is_archive, is_library, is_piece, join, join_as_one, program_of, read_library, read_piece};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ pub struct Imported {
 pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
     "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt", "dip",
-    "dch",
+    "dch", "cpa", "csa",
 ];
 
 /// The report, in the folder of the project.
@@ -53,7 +53,8 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
         let files = |path: &str| files(path).or_else(|| fs::read(find(there, path)?).ok());
         let pair = ecad_cadence::import_pair(&name, &data, &other, &files)
             .or_else(|| ecad_pads::import_pair(&name, &data, &other))
-            .or_else(|| ecad_diptrace::import_pair(&name, &data, &other));
+            .or_else(|| ecad_diptrace::import_pair(&name, &data, &other))
+            .or_else(|| ecad_cadstar::import_pair(&name, &data, &other));
         if let Some(mut design) = pair {
             let file = partner.file_name().unwrap_or_default().to_string_lossy();
             let text = format!("{file} was brought along, because it has the same parts and nets");
@@ -70,7 +71,11 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_diptrace::import(&name, &data) {
         return Ok(Some(design));
     }
-    if let Some(why) = ecad_pads::trouble(&data).or_else(|| ecad_diptrace::trouble(&data)) {
+    if let Some(design) = ecad_cadstar::import(&name, &data) {
+        return Ok(Some(design));
+    }
+    let trouble = ecad_pads::trouble(&data).or_else(|| ecad_diptrace::trouble(&data));
+    if let Some(why) = trouble.or_else(|| ecad_cadstar::trouble(&data)) {
         return Err(io::Error::other(why));
     }
     if let Some(design) = ecad_eagle::import(&name, &data, &files) {
