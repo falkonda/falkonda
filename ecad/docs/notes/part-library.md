@@ -95,6 +95,11 @@
   - `Potentiometer_THT` in `trimmer.rs` (14): Bourns 3296, 3386 set from the side, 3006 P and Y, Vishay T73. Missing: 3386P and F and 3006W (where the body is from the pins is open), Alps RK09K and RK09L (their pins are proven: 2.5 mm apart, tabs 10.0 and 9.5 mm apart; how deep the body is, is not), Piher and ACP (no numbers).
   - `Battery` in `battery.rs` (8): Keystone's holders for button cells, by its table A to W. The cell touches the pad below itself, so that has no solder paste. Missing: 103 to 107 (where the plastic is from the pins is open), 1057, holders for AA and 18650.
   - The mark for pin 1 stands above or below it if another pin of the same row is at its left (`plug.rs`).
+- After that, 123 more:
+  - `Connector_USB` in `usb.rs` (12): GCT, Samtec, TE, On Shore. Pads of the shell are slots with the same copper all around; print ends 0.5 mm before the edge of the board, which is a line on `Dwgs.User`. Missing for lack of numbers in the text: Amphenol, HRO, XKB, JAE, Würth, Molex, Lumberg.
+  - `Potentiometer_THT`: sliders Bourns PTA (5). `Buzzer_Beeper` in `buzzer.rs` (7): TDK PS.
+  - `Package_BGA` (88) under the names of makers: `MAKERS` have a ball at each place, `CORNERS` lack some at the corners, `XILINX` go by tables 1-1 of UG475 and UG865. Missing: CPG236 and CPG238, a pitch of 0.35 mm, holes in the middle of the grid.
+  - `Package_TO_SOT_THT` in `tab.rs` (11): TO-247 with four leads, TO-264, TO-218 upright. The holes of TO-247-4 are 1.7 mm (Alpha & Omega wants that) and of TO-264 1.8 mm, since its leads are 1.65 mm from corner to corner; KiCad has 1.5 mm for both. Missing: TO-3P, TO-218 that lies, TO-247-5, TO-8.
 - Trap: the text of a maker's drawing often comes without its letters (Vishay). Take tables with letters (MCC, Alpha & Omega) and use the others to confirm them.
 - Trap: the second column of a socket is at the left of pin 1, that of a header at the right.
 - Sizes come from standards and data sheets, each found in two places, never from KiCad's files. KiCad's are only compared with.
