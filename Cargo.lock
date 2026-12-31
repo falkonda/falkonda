@@ -1399,6 +1399,7 @@ dependencies = [
  "ecad-shops",
  "ecad-signal",
  "ecad-simulate",
+ "ecad-solder",
  "ecad-solid",
  "ecad-space",
  "ecad-stackup",
@@ -1664,6 +1665,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-simulate",
+ "ecad-solder",
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
@@ -2212,9 +2214,13 @@ dependencies = [
  "ecad-edit",
  "ecad-fill",
  "ecad-geom",
+ "ecad-poly",
  "ecad-rules",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-signal",
+ "ecad-solder",
+ "rayon",
 ]
 
 [[package]]
@@ -2632,6 +2638,22 @@ dependencies = [
  "ecad-text",
  "rayon",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-solder"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-copper",
+ "ecad-geom",
+ "ecad-heat",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-scene",
+ "ecad-shape",
+ "ecad-signal",
+ "rayon",
 ]
 
 [[package]]
