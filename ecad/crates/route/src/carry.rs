@@ -814,6 +814,10 @@ impl Carry {
             return has_way;
         }
         for group in self.herds(world, holders, held, pose) {
+            // A herd is worth it only as a whole. What is left goes one by one.
+            if Instant::now() > until {
+                break;
+            }
             let half = Instant::now() + until.saturating_duration_since(Instant::now()) / 2;
             let ways = self.herd_ways(world, shove.current(), &group, pose, pushes, half);
             let mut new: Vec<(usize, Line)> = Vec::new();

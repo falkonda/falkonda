@@ -67,6 +67,7 @@ pub mod checks;
 mod clashes;
 mod clip;
 pub mod colors;
+mod coming;
 mod compare;
 mod corners;
 mod course;

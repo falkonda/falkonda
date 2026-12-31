@@ -831,6 +831,13 @@ impl<'a> World<'a> {
         found
     }
 
+    /// What a branch has of a net that the board has not, by age.
+    pub fn new_in_net(&self, node: NodeId, net: Net) -> Vec<ItemId> {
+        let mut found: Vec<ItemId> = if node == ROOT { Vec::new() } else { self.node(node).index.in_net(net).collect() };
+        found.sort_unstable();
+        found
+    }
+
     /// What a branch shows in place of an item: itself, or the part of a cut track that is
     /// nearest to `at`.
     pub fn shown(&self, node: NodeId, id: ItemId, at: Pt) -> Option<ItemId> {

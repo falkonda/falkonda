@@ -7,6 +7,7 @@
 mod ids;
 pub mod markup;
 mod parse;
+mod shared;
 mod string;
 mod write;
 
@@ -15,6 +16,7 @@ pub use parse::{Error, ErrorKind};
 pub use string::{escape, is_atom, unescape};
 pub use write::Style;
 
+use shared::{Nodes, Text};
 use std::borrow::Cow;
 
 /// Index of a node inside its [`Doc`].
@@ -52,8 +54,8 @@ struct Node {
 #[derive(Clone, Debug)]
 pub struct Doc {
     /// The source, followed by the text of every token added since.
-    text: String,
-    nodes: Vec<Node>,
+    text: Text,
+    nodes: Nodes,
     root: NodeId,
     /// `#` lines before the first list, without their line ends.
     comments: Vec<String>,
@@ -129,7 +131,7 @@ impl Doc {
         let n = &self.nodes[id.index()];
         match n.kind {
             Kind::List => "",
-            _ => &self.text[n.start as usize..n.end as usize],
+            _ => self.text.get(n.start, n.end),
         }
     }
 

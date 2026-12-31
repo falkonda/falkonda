@@ -114,7 +114,7 @@ impl Preview {
         let doc = Document::new(path.to_owned(), mend.board.clone());
         let new: Vec<Target> = mend.new.iter().filter_map(|&n| doc.item_at(n)).collect();
         let lit = doc.extract(&new);
-        Preview { board: mend.board, words: mend.words, scene: doc.scene, lit, old }
+        Preview { board: mend.board, words: mend.words, scene: Arc::unwrap_or_clone(doc.scene), lit, old }
     }
 }
 

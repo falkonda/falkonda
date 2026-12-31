@@ -14,6 +14,7 @@ use crate::camera::{Camera, Insets, Point, Pose};
 use crate::carry::Carry;
 use crate::checks::{Checks, is_blank};
 use crate::colors::Colors;
+use crate::coming::Coming;
 use crate::compare::{Along, Compared};
 use crate::corners::Turning;
 use crate::desk::Beside;
@@ -686,6 +687,8 @@ pub struct App {
     /// The whole board is being made in one go.
     pub(crate) whole: Whole,
     pub(crate) moving: Option<Moving>,
+    /// A change of a large board, worked out in the background.
+    pub(crate) coming: Option<Coming>,
     /// About the tracks that are laid.
     pub(crate) advice: Advice,
     /// The tool in use, if things are drawn and not selected.
@@ -876,6 +879,7 @@ impl App {
             behind: false,
             whole: Whole::default(),
             moving: None,
+            coming: None,
             advice: Advice::default(),
             drawing: None,
             habits: Habits::default(),
@@ -1295,6 +1299,7 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        self.settle_change();
         if !command.fits(self.doc.as_ref()) {
             return self.run_on_board(command);
         }
@@ -1356,8 +1361,8 @@ impl App {
             }
             Command::Search => self.palette = Some(Palette::new(self.doc.as_ref(), self.names())),
             Command::Save => self.save(None),
-            Command::Undo => self.undo_or_redo(true),
-            Command::Redo => self.undo_or_redo(false),
+            Command::Undo => self.undo_or_redo_soon(true),
+            Command::Redo => self.undo_or_redo_soon(false),
             Command::Move => self.pick_up(false, None),
             Command::Follow => self.follow_or_not(),
             Command::Duplicate => {
@@ -1668,13 +1673,14 @@ impl App {
         self.finish_loading();
         self.finish_loading_other();
         self.fit_to_case();
-        self.keep_work();
+        crate::speed::tm("keep_work", || self.keep_work());
         self.give_usual();
-        self.follow_path();
+        crate::speed::tm("follow_path", || self.follow_path());
         self.finish_script();
         self.finish_case_file();
         self.finish_line();
         self.finish_repeat();
+        self.look_at_coming();
         self.camera.advance(dt);
         self.keep_hand();
         let pose = self.camera.pose();
@@ -1697,7 +1703,7 @@ impl App {
         }
         self.advance_space(dt as f32);
         let before = self.moved_by();
-        self.pass(dt as f32);
+        crate::speed::tm("pass", || self.pass(dt as f32));
         if self.moved_by() != before {
             // What is said about a move, and its lines, were laid out before it went on.
             self.pass(0.0);
@@ -1720,9 +1726,9 @@ impl App {
         }
         self.watch_scripts();
         self.look_at_nets();
-        self.look_aside();
-        self.look_for_clashes();
-        self.look_for_loose();
+        crate::speed::tm("look_aside", || self.look_aside());
+        crate::speed::tm("look_for_clashes", || self.look_for_clashes());
+        crate::speed::tm("look_for_loose", || self.look_for_loose());
         self.hear_router();
         self.hear_matcher();
         self.hear_fanout();
@@ -1731,7 +1737,7 @@ impl App {
         self.hear_corners();
         self.look_for_advice();
         self.hear_why();
-        self.look_at_copper();
+        crate::speed::tm("look_at_copper", || self.look_at_copper());
         self.save_at_last();
         self.look_at_layouts();
         self.look_at_auto();
@@ -1740,7 +1746,7 @@ impl App {
         self.look_at_layers();
         self.finish_tidying();
         self.look_around();
-        self.look_at_checks();
+        crate::speed::tm("look_at_checks", || self.look_at_checks());
         self.look_at_repairs();
         self.look_at_differs();
         self.look_at_case();
@@ -1764,6 +1770,11 @@ impl App {
     }
 
     fn take(&mut self, e: Event) {
+        // Looking around goes on while a change is on its way.
+        let looks = matches!(e, Event::Pointer(_) | Event::PointerLeft | Event::Wheel(_) | Event::Scroll(_) | Event::Pinch(_));
+        if !looks && !matches!(e, Event::Release(_) | Event::KeyUp(_) | Event::Mods(_) | Event::Resize(_) | Event::Scale(_) | Event::LostFocus) {
+            self.settle_change();
+        }
         let k = self.ui.scale;
         match e {
             Event::Pointer(p) => {

@@ -635,7 +635,7 @@ impl Sample {
         let bounds = doc.bounds_of(&[Target::Part(0)]);
         let paints = doc.paints(false);
         let info = known.info.clone();
-        Ok(Sample { symbol: None, info, scene: doc.scene, paints, bounds, pins: Vec::new() })
+        Ok(Sample { symbol: None, info, scene: Arc::unwrap_or_clone(doc.scene), paints, bounds, pins: Vec::new() })
     }
 
     /// Puts all units of a symbol next to each other on a page of their own.

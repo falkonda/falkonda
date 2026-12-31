@@ -113,6 +113,11 @@ impl Versions {
         }
     }
 
+    /// The last change was taken `back`, or made again.
+    pub fn stepped(&mut self, back: bool) {
+        if back { self.went_back() } else { self.now += 1 }
+    }
+
     /// More was added to the last change.
     pub fn became_another(&mut self) {
         if matches!(self.saved, Saved::At(v) if v == self.now) {
@@ -191,12 +196,12 @@ impl Document {
         f: impl FnOnce(&mut Edit) -> Result<Option<Vec<NodeId>>, EditError>,
     ) -> Result<(), EditError> {
         let kept = self.kept();
-        let sizes = Follow::new(&self.board);
-        let board = Arc::make_mut(&mut self.board);
-        let chosen = board.edit(label, f)?;
-        take_along(&sizes, board, label);
+        let sizes = crate::speed::tm("follow", || Follow::new(&self.board));
+        let board = crate::speed::tm("make_mut", || Arc::make_mut(&mut self.board));
+        let chosen = crate::speed::tm("edit", || board.edit(label, f))?;
+        crate::speed::tm("along", || take_along(&sizes, board, label));
         self.versions.went_on();
-        self.redraw();
+        crate::speed::tm("redraw", || self.redraw());
         self.selection =
             self.found(&chosen.map_or(kept, |c| c.into_iter().map(Kept::Node).collect()));
         Ok(())
@@ -497,7 +502,7 @@ pub(crate) fn middle(r: Rect) -> Pt {
 }
 
 /// Takes the sizes along that measure what was moved, as a part of the last change.
-fn take_along(sizes: &Follow, board: &mut Board, label: &str) {
+pub(crate) fn take_along(sizes: &Follow, board: &mut Board, label: &str) {
     // If it can't be done nothing is changed, and the sizes stay where they were.
     let _ = sizes.go(board, label);
     // What lies around a flexible part and how wide a bend is follows from where they are now.

@@ -93,11 +93,15 @@ struct Run {
     /// The pictures of the step that is being measured.
     pictures: Vec<f64>,
     from: Instant,
+    /// What was done since the last picture.
+    owed: Duration,
     steps: Vec<Step>,
 }
 
 /// Works on a copy of the board in memory: nothing is written beside it.
-pub fn measure(board: &Path, draws: bool) -> Outcome<Report> {
+///
+/// `only` names the groups of steps to take: `look`, `small`, `large`, `fill` and `space`. Empty is all.
+pub fn measure(board: &Path, draws: bool, only: &[&str]) -> Outcome<Report> {
     let scratch = std::env::temp_dir().join(format!("ecad-speed-{}", std::process::id()));
     let mut app = App::new(SIZE, 1.0, Arc::new(|| {}));
     // Unsaved work is kept safe in the real window too, which takes time.
@@ -105,14 +109,14 @@ pub fn measure(board: &Path, draws: bool) -> Outcome<Report> {
     app.depth.folder = crate::space::models_folder();
     let drawer = if draws { Drawer::new().ok() } else { None };
     let now = Instant::now();
-    let run = Run { app, drawer, begin: now, pictures: Vec::new(), from: now, steps: Vec::new() };
-    let result = run.all(board.to_owned());
+    let run = Run { app, drawer, begin: now, pictures: Vec::new(), from: now, owed: Duration::ZERO, steps: Vec::new() };
+    let result = run.all(board.to_owned(), &|group| only.is_empty() || only.contains(&group));
     let _ = std::fs::remove_dir_all(&scratch);
     result
 }
 
 impl Run {
-    fn all(mut self, board: PathBuf) -> Outcome<Report> {
+    fn all(mut self, board: PathBuf, wants: &dyn Fn(&str) -> bool) -> Outcome<Report> {
         self.begin();
         self.app.open(board);
         let read = self.until(|a| !a.is_loading());
@@ -129,28 +133,41 @@ impl Run {
         let found = self.until(App::is_at_rest);
         self.end("arrive", "Open connections, mistakes and next steps after that".to_owned(), Some(found));
 
-        self.look();
+        if wants("look") {
+            self.look();
+        }
         let [small, large] = self.parts_to_move();
         for (part, keys) in [(small, ["small", "small-put", "small-undo"]), (large, ["large", "large-put", "large-undo"])] {
-            if let Some(part) = part {
+            if let Some(part) = part.filter(|_| wants(keys[0])) {
                 self.drag(part, keys);
             }
         }
 
-        self.begin();
-        self.app.run(Command::Fill);
-        let filled = self.until(|a| !a.is_filling());
-        self.end("fill", "Fill all copper areas".to_owned(), Some(filled));
-        self.until(App::is_at_rest);
-
-        self.in_space();
+        if wants("fill") {
+            self.begin();
+            self.run(Command::Fill);
+            let filled = self.until(|a| !a.is_filling());
+            self.end("fill", "Fill all copper areas".to_owned(), Some(filled));
+            self.until(App::is_at_rest);
+        }
+        if wants("space") {
+            self.in_space();
+        }
         let card = self.drawer.as_ref().map(|d| d.name.clone());
         Ok(Report { parts, tracks, vias, layers, steps: self.steps, card })
     }
 
     fn begin(&mut self) {
         self.pictures.clear();
+        self.owed = Duration::ZERO;
         self.from = Instant::now();
+    }
+
+    /// Does what a key would do. The next picture is late by the time that it takes.
+    fn run(&mut self, command: Command) {
+        let from = Instant::now();
+        self.app.run(command);
+        self.owed += from.elapsed();
     }
 
     fn end(&mut self, key: &'static str, title: String, answered: Option<bool>) {
@@ -166,7 +183,7 @@ impl Run {
     /// One turn of the window: what came in, what is laid out for it, and what is sent to the card.
     fn frame(&mut self, events: Vec<Event>) {
         let from = Instant::now();
-        self.app.update(events, self.begin.elapsed().as_secs_f64());
+        tm("== frame", || self.app.update(events, self.begin.elapsed().as_secs_f64()));
         self.app.requests.clear();
         let mut others = Duration::ZERO;
         if let Some(d) = &mut self.drawer {
@@ -177,7 +194,7 @@ impl Run {
                 others = d.stage.time_given() - before;
             }
         }
-        let took = from.elapsed().saturating_sub(others);
+        let took = from.elapsed().saturating_sub(others) + std::mem::take(&mut self.owed);
         self.pictures.push(took.as_secs_f64() * 1e3);
         if let Some(d) = &self.drawer {
             // The card has as long as it wants: this is about the program, not about the card.
@@ -245,14 +262,14 @@ impl Run {
             (name, n) => format!("{name} ({n} pads)"),
         };
         self.app.select(vec![Target::Part(part)]);
-        self.app.run(Command::ZoomToSelection);
+        self.run(Command::ZoomToSelection);
         self.until(App::is_at_rest);
         let [w, h] = SIZE.map(f64::from);
         let from = [w * 0.5, h * 0.5];
         self.frame(vec![Event::Pointer(from)]);
 
         self.begin();
-        self.app.run(Command::Move);
+        self.run(Command::Move);
         for i in 1..=WAY {
             let t = i as f64 / WAY as f64;
             self.frame(vec![Event::Pointer([from[0] + 130.0 * t, from[1] + 70.0 * t])]);
@@ -274,9 +291,9 @@ impl Run {
         self.wait(0.3);
 
         self.begin();
-        self.app.run(Command::Undo);
-        self.frame(Vec::new());
-        self.end(keys[2], format!("Take the move of {name} back"), None);
+        self.run(Command::Undo);
+        let back = self.until(|a| !a.is_landing());
+        self.end(keys[2], format!("Take the move of {name} back"), Some(back));
         self.until(App::is_at_rest);
     }
 
@@ -290,7 +307,7 @@ impl Run {
     fn in_space(&mut self) {
         self.app.select(Vec::new());
         self.begin();
-        self.app.run(Command::Space);
+        self.run(Command::Space);
         let shown = self.until(|a| a.depth.has_board());
         self.end("space", "Show it in 3D".to_owned(), Some(shown));
         self.begin();
@@ -327,16 +344,19 @@ impl App {
 pub fn run(words: &[String]) -> Result<(), String> {
     let mut board = None;
     let (mut json, mut draws) = (false, true);
-    for word in words {
+    let mut only = Vec::new();
+    let mut words = words.iter();
+    while let Some(word) = words.next() {
         match word.as_str() {
             "--json" => json = true,
             "--no-card" => draws = false,
+            "--only" => only = words.next().ok_or(USE)?.split(',').collect(),
             w if !w.starts_with('-') && board.is_none() => board = Some(w),
             w => return Err(format!("{w} is not known here. {USE}")),
         }
     }
     let board = board.ok_or(USE)?;
-    let report = measure(Path::new(board), draws).map_err(|e| format!("{board}: {e}"))?;
+    let report = measure(Path::new(board), draws, &only).map_err(|e| format!("{board}: {e}"))?;
     if json {
         println!("{}", report.json());
     } else {
@@ -345,7 +365,7 @@ pub fn run(words: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-const USE: &str = "ecad speed BOARD [--json] [--no-card]";
+const USE: &str = "ecad speed BOARD [--json] [--no-card] [--only look,small,large,fill,space]";
 
 /// Such as `7 ms` or `1.3 s`.
 fn time(ms: f64) -> String {
@@ -397,4 +417,11 @@ pub fn or_command() -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         }
     }
+}
+pub(crate) fn tm<T>(name: &str, f: impl FnOnce() -> T) -> T { // TEMP
+    let t = Instant::now();
+    let r = f();
+    let d = t.elapsed().as_secs_f64() * 1e3;
+    if d > 9.0 { eprintln!("      {name} {d:.0} ms"); }
+    r
 }

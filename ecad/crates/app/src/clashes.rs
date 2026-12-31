@@ -71,11 +71,11 @@ impl Clashes {
         let own = load.nodes.iter().copied().filter(|_| !load.copy).chain(load.followers.pulled());
         let own = own.collect();
         std::thread::spawn(move || {
-            let Ok(mut bench) = pool.install(|| Bench::new(board, load)) else { return };
+            let Ok(mut bench) = crate::speed::tm("  bench", || pool.install(|| Bench::new(board, load))) else { return };
             while let Ok(first) = asked.recv() {
                 // Where the pointer was in the meantime does not matter any more.
                 let stand = asked.try_iter().last().unwrap_or(first);
-                let found = pool.install(|| bench.look(&stand));
+                let found = crate::speed::tm("  bench look", || pool.install(|| bench.look(&stand)));
                 if send.send((stand, found)).is_err() {
                     break;
                 }
@@ -177,7 +177,7 @@ impl App {
             return false;
         }
         c.told = Some(is_final);
-        c.is_open = *stand != c.asked || !is_final;
+        c.is_open = *stand != c.asked || answer.is_some_and(|a| !a.is_last);
         match found {
             Ok(found) => {
                 let mut found: Vec<&Finding<Kind>> = found.iter().collect();
