@@ -11,6 +11,7 @@ mod draw_part;
 mod instead;
 mod arrange;
 mod convert;
+mod curve;
 mod coil;
 mod drag;
 mod drawing;
@@ -671,6 +672,7 @@ ecad: tools for KiCad boards and schematics
       --one-width               don't get narrower at pads that are smaller than the track
       --layer NAME              where to start if the first pad goes through the board
       --around                  don't push anything
+      --curved [MM]             with round corners, of this radius if there is room
       --short-vias              vias end at the next layer for tracks, or at the one that is named, as
                                 blind, buried or laser vias; the board costs more
       -o FILE  --try            save it there, or nothing
@@ -683,7 +685,15 @@ ecad: tools for KiCad boards and schematics
       --near MM                 how far from the line does not matter, 1 if left out
       --width MM                another width than the signals or currents need
       --same-layer              leave open what has no way on the layers of the line
+      --curved [MM]             with round corners, one around the other
       --around                  don't push anything
+      -o FILE  --try            save it there, or nothing
+  ecad curve BOARD              make the corners of all tracks round, as large as there is room for: tracks side by
+                                side bend around one middle. Or only of some:
+      SIGNAL  U1.3  X,Y         a signal by its name or one of its pads, or the track at a point
+      --radius MM               2 mm or three times the width if left out
+      --layer NAME              only on this layer
+      --sharp                   the other way round: arcs become corners again
       -o FILE  --try            save it there, or nothing
   ecad measure BOARD            write the sizes of the board on it, with arrows: how wide and high it is, and
                                 where its screw holes are from the lower left corner. Or:
@@ -735,6 +745,7 @@ ecad: tools for KiCad boards and schematics
                                 tracks, and push others aside; or by X,Y. Says what has no room
       --turn DEGREES  --flip    turn it too, or take it to the other side; alone also in its place
       --around                  don't push anything
+      --curved [MM]             new tracks get round corners; round ones stay so by themselves
       --anyway                  also if a track has no room or something gets too close
       -o FILE  --try            save it there, or nothing
   ecad fanout BOARD PART...     lead all pads of a chip out, or only some, such as U1.A3: supplies
@@ -881,6 +892,7 @@ pub fn run() -> ExitCode {
         ["keep-out", board, words @ ..] => keep_out::run(board, words),
         ["flex", board, words @ ..] => flex::run(board, words),
         ["along", board, words @ ..] => along::run(board, words),
+        ["curve", board, words @ ..] => curve::run(board, words),
         ["drag", board, words @ ..] => drag::run(board, words),
         ["move", board, words @ ..] => shift::run(board, words),
         ["vias", board, words @ ..] => vias::run(board, words),

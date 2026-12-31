@@ -480,6 +480,7 @@ impl<'a> Router<'a> {
         if let Some(node) = node {
             self.world.remove_doubles(node);
         }
+        let node = node.map(|node| self.rounded(node, &[]).unwrap_or(node));
         let changes = node.map(|node| self.changes_at(node));
         if let Some(node) = node {
             self.commit(node);

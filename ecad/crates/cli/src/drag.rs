@@ -123,7 +123,7 @@ fn off(track: &Track, p: Pt) -> f64 {
 }
 
 /// The via or track at a point.
-fn at(board: &Board, (word, p): Named, layer: Option<Layer>) -> Result<Place, String> {
+pub fn at(board: &Board, (word, p): Named, layer: Option<Layer>) -> Result<Place, String> {
     let is_there = |t: &Track| off(t, p) <= f64::from(t.width) / 2.0 + NEAR;
     let vias = board.vias.iter().enumerate();
     let via = vias.filter(|(_, v)| v.position.distance(p) <= f64::from(v.largest_size()) / 2.0).map(|(i, _)| i);
@@ -206,8 +206,7 @@ fn drag(
             Copper::Via(v) if !is_track && v.net == net => Some(v.position.distance(to)),
             _ => None,
         };
-        let changes = router.changes();
-        let head = router.head();
+        let (changes, head) = router.shown();
         let nearest = head.iter().chain(changes.shown()).filter_map(far).min_by(f64::total_cmp);
         Some(nearest.unwrap_or(start.at.distance(to)))
     };

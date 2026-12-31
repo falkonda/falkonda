@@ -2,9 +2,14 @@
 
 use ecad_board::{Board, LayerSet, NetId};
 use ecad_drc::Kind;
-use ecad_route::{Copper, Place, Pointer, Router, Settings, Wish};
+use ecad_route::{Curves, Copper, Place, Pointer, Router, Settings, Wish};
 use ecad_rules::Rules;
 use ecad_shape::Places;
+
+/// With `ROUTE_CURVES` new tracks are rounded.
+fn curves() -> Option<Curves> {
+    std::env::var_os("ROUTE_CURVES").map(|_| Curves::default())
+}
 
 /// How many things are too close to each other, other than to filled areas.
 fn too_close(board: &Board) -> usize {
@@ -63,7 +68,7 @@ fn leads_tracks_where_some_were() {
             board.edit("Remove", |e| e.delete(&nodes)).unwrap();
             let rules = Rules::load(&board, &Places::new(&board));
             let places = Places::with_rules(&board, &rules);
-            let settings = Settings { necks, ..Settings::default() };
+            let settings = Settings { necks, curves: curves(), ..Settings::default() };
             let mut router = Router::new(rules.on(&board, &places), settings);
             let pad = |router: &Router, place: Place, at| {
                 let shown = LayerSet::ALL_COPPER;

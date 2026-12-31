@@ -506,6 +506,18 @@ impl Carry {
         for mut line in cut_up.rests {
             world.add_line(base, &mut line, false);
         }
+        if !settings.like_kicad {
+            // They get new ways with corners, and are rounded in the end.
+            for strand in &mut strands {
+                let Some((_, corners)) = Bent::sharp(&strand.line.chain) else { continue };
+                let line = strand.line.along(corners);
+                let close = too_close_to(world, base, &line);
+                if close.iter().all(|uid| strand.too_close.contains(uid)) {
+                    strand.bent = Bent::of(&line.chain);
+                    strand.line = line;
+                }
+            }
+        }
         Carry {
             layers,
             joints: Joints::new(layers),

@@ -10,6 +10,7 @@ mod carry;
 mod chain;
 mod changes;
 mod circle;
+mod curve;
 mod cluster;
 mod dir;
 mod drag;
@@ -67,6 +68,7 @@ mod world;
 
 pub use carry::Pose;
 pub use changes::{Added, Changes, Copper};
+pub use curve::{Curved, Curves};
 pub use dir::CornerMode;
 pub use escape::{Escape, Escaped, Fate, Idea, Trouble, What, Why, ideas};
 pub use guide::Guide;
@@ -76,7 +78,7 @@ pub use rejoin::{Rejoined, rejoin, torn};
 pub use row::{Along, Row, Rowed, apart_for, good_to};
 pub use router::{JoinEnd, Refusal, Router, Starts, Wish};
 pub use settings::{Mode, Settings, Sizes, Tidying};
-pub use sketch::{End, Meaning, NoTie, Sketch, Sketched, Stroke, Tie};
+pub use sketch::{End, Meaning, NoTie, Sketch, Sketched, Stroke, Thinner, Tie};
 pub use tune::{
     Corners, Near, Pattern, Purpose, Reason, SavedShape, Shaped, Side, Task, Tuner, Tuning,
 };

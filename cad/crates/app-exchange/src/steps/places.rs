@@ -8,7 +8,7 @@ type Line = (Vec3, Vec3);
 fn named_plane(e: P) -> Option<Line> { match e { P::XyPlane | P::Frame => Some((Vec3::ZERO, Vec3::Z)), P::XzPlane => Some((Vec3::ZERO, Vec3::Y)), P::YzPlane => Some((Vec3::ZERO, Vec3::X)), _ => None } }
 fn named_axis(e: P) -> Option<Line> { match e { P::XAxis => Some((Vec3::ZERO, Vec3::X)), P::YAxis => Some((Vec3::ZERO, Vec3::Y)), P::ZAxis => Some((Vec3::ZERO, Vec3::Z)), _ => None } }
 /// What a place is made from.
-fn picks<K: ConstructionKind>(c: &Construction<K>) -> impl Iterator<Item = &Picked> { c.inputs.iter().filter_map(|i| if let Some(InputReference::Picks(s)) = &i.reference { Some(target(s)) } else { None }).flatten() }
+pub(super) fn picks<K: ConstructionKind>(c: &Construction<K>) -> impl Iterator<Item = &Picked> { c.inputs.iter().filter_map(|i| if let Some(InputReference::Picks(s)) = &i.reference { Some(target(s)) } else { None }).flatten() }
 /// One of the planes, axes or the middle that every part has.
 pub(super) fn given<K: ConstructionKind>(c: &Construction<K>) -> bool { c.resolved.is_none() && picks(c).next().is_some() && picks(c).all(|p| matches!(p.target, PickTarget::Principal { .. })) }
 
