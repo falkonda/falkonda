@@ -196,11 +196,15 @@ pub fn open(path: &Path) -> io::Result<Option<Vec<Set>>> {
             }
         }
     };
+    let itself = files.iter().find(|f| f.0.ends_with(".kicad_pcb")).map(|f| (Remark::Itself, f.0.clone()));
     let is_any = odb::is_among(files.iter().map(|f| f.0.as_str())) || files.iter().any(|f| is_layer(&f.1));
     if !is_any {
         return Ok(None);
     }
-    let found = sets(&name, &files);
+    let mut found = sets(&name, &files);
+    if let Some(set) = found.first_mut() {
+        set.remarks.extend(itself);
+    }
     if found.iter().all(is_empty) {
         let why = found.iter().flat_map(|s| &s.remarks).find(|r| r.0 == Remark::Broken).map(|r| r.1.clone());
         return Err(io::Error::other(why.unwrap_or_else(|| "The files are for a factory, but nothing is drawn in them".to_owned())));

@@ -53,6 +53,8 @@ pub enum Remark {
     /// Its holes miss the pads.
     Astray,
     Unknown,
+    /// The board itself is among the files.
+    Itself,
 }
 
 enum Read {

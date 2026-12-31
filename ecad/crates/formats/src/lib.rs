@@ -31,6 +31,7 @@ pub struct Imported {
 pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
     "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt",
+    "gbr", "gtl", "gbl", "drl", "xln", "gbrjob", "tgz", "gz", "tar",
 ];
 
 /// The report, in the folder of the project.
@@ -79,6 +80,9 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_easyeda::import(&name, &data) {
         return Ok(Some(design));
     }
+    if let Some(sets) = ecad_gerber::open::open(path)? {
+        return Ok(ecad_gerber::import(&sets));
+    }
     if let Some(design) = ecad_altium::import_project(&name, &data, &files) {
         return Ok(Some(design));
     }
@@ -102,7 +106,12 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
 pub fn is_design(path: &Path) -> bool {
     let ending = path.extension().unwrap_or_default().to_ascii_lowercase();
     (ending == "json" || ending == "zip")
-        && fs::read(path).is_ok_and(|data| ecad_easyeda::has_design(&data))
+        && (fs::read(path).is_ok_and(|data| ecad_easyeda::has_design(&data)) || is_for_factory(path))
+}
+
+/// Whether a packed file holds the files of a board for a factory.
+pub fn is_for_factory(path: &Path) -> bool {
+    matches!(ecad_gerber::open::kind(path), Ok(Some(ecad_gerber::open::Kind::Packed)))
 }
 
 /// EasyEDA exports the schematic and the board of a design as `SCH_Name_2023-09-02.json` and

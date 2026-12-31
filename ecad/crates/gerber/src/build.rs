@@ -934,6 +934,7 @@ fn tell(set: &Set, nets: &Nets, board: &Board, is_guess: bool, outline: Option<S
             Remark::Form => (Changed, "The numbers in these drill files are not what they say, as the holes missed all pads. They are read so that they fit"),
             Remark::Moved => (Changed, "These files start at another place than the copper. They were moved to where the pads are"),
             Remark::Astray => (Lost, "The holes in these files don't fit to the pads"),
+            Remark::Itself => (Info, "The board itself is among these files. Unpacked and opened, it has more to say than files for a factory"),
             Remark::Unknown => (Info, "These files are no part of a board"),
         };
         report.item(weight, text, file.as_str());

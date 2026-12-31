@@ -16,6 +16,7 @@ ecad-easyeda.workspace = true
 ecad-board.workspace = true
 ecad-erc.workspace = true
 ecad-fill.workspace = true
+ecad-gerber.workspace = true
 ecad-import.workspace = true
 ecad-schematic.workspace = true
 ecad-sexpr.workspace = true

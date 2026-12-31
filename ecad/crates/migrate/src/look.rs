@@ -83,6 +83,7 @@ impl Plan {
         let kinds: Vec<_> = files.into_par_iter().map(|f| (kind(&f.file), f)).collect();
         let mut designs = Vec::new();
         let mut libraries = Vec::new();
+        let mut factory = Vec::new();
         for (kind, found) in kinds {
             match kind {
                 Ok(None) if has_ending(&found.file, "zip") && has_parts(&found.file) => {
@@ -91,6 +92,7 @@ impl Plan {
                 Ok(None) => {}
                 Ok(Some(Kind::Design(more))) => designs.push((found, more)),
                 Ok(Some(Kind::Library)) => libraries.push(found),
+                Ok(Some(Kind::Factory(kind))) => factory.push((found, kind)),
                 Ok(Some(Kind::Own)) => plan.own.push(found),
                 Ok(Some(Kind::Other(program))) => {
                     plan.others.entry(program).or_default().push(found.shown);
@@ -98,7 +100,11 @@ impl Plan {
                 Err(e) => plan.unreadable.push((found.shown, e.to_string())),
             }
         }
-        plan.designs = with_goals(of_their_own(designs, &mut plan.unreadable));
+        let theirs: Vec<&Path> = designs.iter().map(|(f, _)| f).chain(&plan.own).filter_map(|f| f.shown.parent()).collect();
+        let sets = of_factories(factory, &theirs, &mut plan.unreadable);
+        let mut all = of_their_own(designs, &mut plan.unreadable);
+        all.extend(sets);
+        plan.designs = with_goals(all);
         plan.libraries = grouped(libraries);
         plan.unreadable.sort();
         Ok(plan)
@@ -159,6 +165,48 @@ fn walk(
         }
     }
     Ok(())
+}
+
+/// One file for each board among those for factories. Those that were made of a design that is there
+/// too are left out, as the design knows more.
+fn of_factories(
+    files: Vec<(Found, ecad_gerber::open::Kind)>,
+    designs: &[&Path],
+    left: &mut Vec<(PathBuf, String)>,
+) -> Vec<Found> {
+    use ecad_gerber::open::{self, Kind};
+    let real = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_owned());
+    let mut known: HashSet<PathBuf> = HashSet::new();
+    let mut out = Vec::new();
+    for (found, kind) in files {
+        let folder = |p: &Path| p.parent().unwrap_or(Path::new("")).to_owned();
+        // The folder that stands for the board: the one it lies in, or of ODB++ the one of all.
+        let shown = match kind {
+            Kind::Beside => continue,
+            Kind::Packed => found.shown.clone(),
+            Kind::Part => {
+                if known.contains(&real(&folder(&found.file))) {
+                    continue;
+                }
+                let with = open::with(&found.file).unwrap_or_default();
+                known.extend(with.iter().map(|p| real(&folder(p))));
+                known.insert(real(&folder(&found.file)));
+                folder(&found.shown)
+            }
+            Kind::Matrix => folder(&folder(&found.shown)),
+        };
+        // Programs put these files beside the design, or into folders below or beside it.
+        let above = folder(&shown);
+        let place = if matches!(kind, Kind::Packed) { &above } else { &shown };
+        if designs.iter().any(|d| place.starts_with(d) || (!above.as_os_str().is_empty() && d.starts_with(&above))) {
+            let why = "Files for a factory. The design that they were made of is here too, and knows more";
+            left.push((shown, why.to_owned()));
+        } else {
+            let shown = if shown.as_os_str().is_empty() { found.shown } else { shown };
+            out.push(Found { file: found.file, shown });
+        }
+    }
+    out
 }
 
 /// Leaves out the files that come along with another one, so that every design is there once.
