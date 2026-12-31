@@ -63,6 +63,9 @@ pub struct Skin {
     pub is_shut: bool,
     /// It belongs to another board in the case, so nobody counts it as the outside of the case.
     pub is_other: bool,
+    /// The lump on the other side of the air before it, if one of the two belongs to another board. [`NONE`] between walls
+    /// of the case, which are as warm as each other.
+    pub near: u32,
 }
 
 /// Openings at one height.
@@ -297,6 +300,11 @@ impl Shell {
             let warmer = rise[node] - rise[inside];
             let own = together(moves(s.up, warmer, s.long) * turns(s.gap, warmer), blown(s.long, self.blows));
             out.links.push((node as u32, inside as u32, row(a * own, s.passes)));
+            if s.near != NONE && s.gap < 100.0 {
+                // Still air passes warmth on as well. The face on the other side counts it too, so each has half.
+                let through = 0.5 * a * AIR / (s.gap.max(ROUGH) * 1e-3);
+                out.links.push((node as u32, n.lump(s.near) as u32, row(through, s.passes)));
+            }
             for &to in s.sees.iter().filter(|t| **t != NONE && **t != s.lump) {
                 // Both ends of a ray count it, so each has half.
                 let to = n.lump(to);

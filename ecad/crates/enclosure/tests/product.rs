@@ -298,7 +298,7 @@ fn a_board_in_front_of_a_lamp_is_named() {
     was.say_seat(&mut setup, 2, was.boards[0].as_ref().unwrap().seat.moved([-17.0, 0.0, 15.0]));
     let p = set.look(&case, &setup);
     let f = find(&p, About::Opening, "is in the way of D1");
-    assert!(f.level > Level::Note && f.title.starts_with("side "), "{:?} {}", f.level, f.title);
+    assert!(f.level == Level::Note && f.title.starts_with("side "), "{:?} {}", f.level, f.title);
     // It also hits the board on top, and the product says so.
     assert!(p.findings.iter().any(|f| f.finding.about == About::Boards && f.finding.level == Level::Wrong), "{:#?}", bad(&p));
 }

@@ -424,7 +424,8 @@ fn skins(case: &Case, things: &Tree, grid: &Grid, lumps: &Lumps, up: P, on_table
             }
         }
         let from = along(*p, n, 0.01);
-        let gap = case.tree.first(from, n, f64::INFINITY).map_or(f64::INFINITY, |h| h.far + 0.01);
+        let hit = case.tree.first(from, n, f64::INFINITY);
+        let gap = hit.map_or(f64::INFINITY, |h| h.far + 0.01);
         // Two pieces that touch pass warmth on as one.
         if gap < 0.15 {
             return None;
@@ -445,6 +446,7 @@ fn skins(case: &Case, things: &Tree, grid: &Grid, lumps: &Lumps, up: P, on_table
             sees: [NONE; 4],
             is_shut: false,
             is_other: case.pieces[*of as usize].guest.is_some(),
+            near: NONE,
         };
         match air {
             Air::None => None,
@@ -454,7 +456,12 @@ fn skins(case: &Case, things: &Tree, grid: &Grid, lumps: &Lumps, up: P, on_table
             }
             Air::Inside => {
                 // The board is in the way as much as a wall.
-                out.gap = things.first(from, n, gap).map_or(gap, |h| h.far + 0.01);
+                let own = things.first(from, n, gap);
+                out.gap = own.map_or(gap, |h| h.far + 0.01);
+                let is_guest = |i: u32| case.pieces[i as usize].guest.is_some();
+                if let Some(h) = hit.filter(|h| own.is_none() && (out.is_other || is_guest(h.of))) {
+                    out.near = lumps.at(along(from, n, h.far + 0.1 * lumps.step)).filter(|l| *l != lump).unwrap_or(NONE);
+                }
                 out.sees = sees(case, things, lumps, from, n, TURN, lump).0;
                 Some((true, out))
             }
