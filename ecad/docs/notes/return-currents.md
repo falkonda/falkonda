@@ -4,7 +4,7 @@
 
 ## Two halves, kept apart
 - **What does harm** is said by the tips of `ecad-advice` (`Advisor::troubles`, `signal.rs` and `bare.rs`: gaps, changes of layer, no copper at all), by what a place throws back: 10 % of a signal, 5 % of a clock. `ecad_returns::harm` asks for it and takes no time, so the list and the plain command know all signals at once: 1 s for the 118 of vme-wren with reading it.
-- **How it flows** is worked out for one signal (`Back::of`) and only drawn. It never warns by itself. Keep it so: a field calculation finds something on nearly every finished board (coldfire's TCLK: 13 % more, from small gaps that are harmless one by one).
+- **How it flows** is worked out for one signal (`Back::of`) and only drawn. It never warns by itself. Keep it so: taken over the whole way, small gaps that are harmless one by one add up, and it would name 22 of the 119 signals of vme-wren, a board that works (5 to 56 % by that measure), and TCLK of coldfire (13 %). Example `judge` lists them.
 - `words.rs` puts both into the sentences for the window and the command. `Trouble::cause` names the track or holes that cut the copper, `Trouble::fix` is the button.
 
 ## How it goes together
