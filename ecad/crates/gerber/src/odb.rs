@@ -740,10 +740,12 @@ impl<'a> Odb<'a> {
                         })
                         .collect();
                 }
-                set.sheets.push(Sheet { file, role: Some(role), plot: f.plot });
+                let mut plot = f.plot;
+                plot.keep_near();
+                set.sheets.push(Sheet { file, role: Some(role), plot });
                 continue;
             }
-            let holes = f.plot.objects.iter().zip(&f.drill).filter_map(|(o, d)| hole(o, *d)).collect::<Vec<_>>();
+            let holes = f.plot.objects.iter().zip(&f.drill).filter_map(|(o, d)| hole(o, *d)).filter(Hole::is_near).collect::<Vec<_>>();
             let span = depth(get(r, "START_NAME")).zip(depth(get(r, "END_NAME"))).map(|(a, b)| (a.min(b), a.max(b)));
             let form = Form { inches: false, whole: 4, after: 6, zeros: Zeros::WithoutLeading };
             let is_rout = kind(r) == "ROUT";
@@ -759,7 +761,8 @@ impl<'a> Odb<'a> {
             };
             set.bores.push(Bore { file, drills });
         }
-        if let Some(edge) = self.profile(&base) {
+        if let Some(mut edge) = self.profile(&base) {
+            edge.keep_near();
             // A tool that goes all around cuts out the board itself.
             let around = edge.objects.iter().map(|o| o.what.bounds()).reduce(|a, b| a.union(b));
             if let Some(around) = around {

@@ -475,3 +475,61 @@ fn cut(objects: &mut Vec<Object>, holes: &[Object]) {
         .collect();
     objects.extend(done.into_iter().flatten());
 }
+
+/// No board or panel lies further away from the zero of its files. Beyond twice of it numbers have no room.
+const FAR: i64 = 900_000_000;
+
+fn is_near(p: Pt, size: i64) -> bool {
+    i64::from(p.x).abs() + size < FAR && i64::from(p.y).abs() + size < FAR
+}
+
+impl Path {
+    pub(crate) fn is_near(&self, width: Nm) -> bool {
+        let far = FAR as f64;
+        let mut from = self.start;
+        is_near(from, width.into())
+            && self.steps.iter().all(|s| {
+                // An arc can go to where none of its ends is.
+                let round = s.arc.is_none_or(|(c, _)| {
+                    let r = (Vec2::new(from.x.into(), from.y.into()) - c).length();
+                    c.x.abs() + r < far && c.y.abs() + r < far
+                });
+                from = s.to;
+                round && is_near(s.to, width.into())
+            })
+    }
+}
+
+impl What {
+    fn is_near(&self) -> bool {
+        let is_small = |s: &PolySet| s.polygons.iter().flat_map(|p| &p.outline).all(|p| is_near(*p, 0));
+        match self {
+            What::Flash(at, stamp) => match &stamp.shape {
+                Shape::Free(set) => {
+                    let size = |p: &Pt| i64::from(p.x).abs().max(i64::from(p.y).abs());
+                    is_near(*at, set.polygons.iter().flat_map(|p| p.outline.iter().map(size)).max().unwrap_or(0))
+                }
+                s => is_near(*at, s.width().into()),
+            },
+            What::Line(w, path) => path.is_near(*w),
+            What::Area(path) => path.is_near(0),
+            What::Shape(set) => is_small(set),
+        }
+    }
+}
+
+/// What to say when things were left out for being too far away.
+pub(crate) fn far_away(n: usize) -> String {
+    format!("{n} things lie almost a metre away or more, which no board does, so they are left out")
+}
+
+impl Plot {
+    /// Leaves out what a damaged number put far away.
+    pub(crate) fn keep_near(&mut self) {
+        let before = self.objects.len();
+        self.objects.retain(|o| o.what.is_near());
+        if self.objects.len() < before {
+            self.faults.push(far_away(before - self.objects.len()));
+        }
+    }
+}

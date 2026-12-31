@@ -201,13 +201,16 @@ impl Macro {
 }
 
 /// A place in the macro as one of ours, turned around the origin.
+/// Half a metre. Anything larger comes from damaged numbers, and is left out later on.
+pub const LARGEST: f64 = 500_000_000.0;
+
 fn place(x: f64, y: f64, turn: f64) -> Vec2 {
     Vec2::new(x, -y).rotated(Angle(turn))
 }
 
 fn draw(kind: u32, v: &[f64], unit: f64, seen: &mut Seen) -> Result<(PolySet, bool), String> {
     let at = |i: usize| v.get(i).copied().unwrap_or(0.0);
-    let mm = |i: usize| at(i) * unit;
+    let mm = |i: usize| (at(i) * unit).clamp(-LARGEST, LARGEST);
     let least = match kind {
         1 => 4,
         2 | 20 => 6,
@@ -306,7 +309,7 @@ pub fn bar(a: Vec2, b: Vec2, width: f64) -> PolySet {
 /// Rings around a cross, to line films up.
 fn target(v: &[f64], unit: f64) -> PolySet {
     let at = |i: usize| v.get(i).copied().unwrap_or(0.0);
-    let mm = |i: usize| at(i) * unit;
+    let mm = |i: usize| (at(i) * unit).clamp(-LARGEST, LARGEST);
     let turn = at(8);
     let center = place(mm(0), mm(1), turn);
     let (mut size, line, gap) = (mm(2), mm(3), mm(4));

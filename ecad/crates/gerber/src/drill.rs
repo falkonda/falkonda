@@ -24,6 +24,13 @@ pub struct Hole {
     pub function: Option<Arc<str>>,
 }
 
+impl Hole {
+    pub(crate) fn is_near(&self) -> bool {
+        let at = Path { start: self.at, steps: Vec::new() };
+        at.is_near(self.size) && self.way.as_ref().is_none_or(|w| w.is_near(self.size))
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Zeros {
     /// Zeros in front are left out, so numbers count from the last digit.
@@ -172,6 +179,11 @@ pub fn read(data: &[u8], forced: Option<Form>) -> Result<Drills, String> {
         r.fault("the end of the drill file is missing, so there may be more holes");
     }
     let mut out = r.out;
+    let before = out.holes.len();
+    out.holes.retain(Hole::is_near);
+    if out.holes.len() < before {
+        out.faults.push(crate::model::far_away(before - out.holes.len()));
+    }
     out.is_sure = r.has_unit && r.has_digits && r.has_zeros;
     Ok(out)
 }

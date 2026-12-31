@@ -1,6 +1,6 @@
 //! Reads a Gerber file, also of the kinds before today's: RS-274X with and without attributes.
 
-use crate::macros::{Macro, holed, regular};
+use crate::macros::{LARGEST, Macro, holed, regular};
 use crate::model::{Motion, Object, Part, Path, Plot, Shape, Stamp, Step, Tag, What};
 use ecad_geom::{Nm, Pt, Vec2, pt, round};
 use ecad_poly::PolySet;
@@ -132,7 +132,9 @@ pub fn read(data: &[u8]) -> Result<Plot, String> {
     if !r.has_stopped {
         r.fault("the end of the file is missing, so there may be more to it");
     }
-    r.finish()
+    let mut plot = r.finish()?;
+    plot.keep_near();
+    Ok(plot)
 }
 
 /// Without line ends, which may stand anywhere.
@@ -360,7 +362,7 @@ impl Reader {
         let rest = &text[1 + digits..];
         let (kind, values) = rest.split_once(',').unwrap_or((rest, ""));
         let values: Vec<f64> = values.split(['X', 'x']).filter_map(number).collect();
-        let mm = |i: usize| values.get(i).copied().unwrap_or(0.0).max(0.0) * self.unit;
+        let mm = |i: usize| (values.get(i).copied().unwrap_or(0.0).max(0.0) * self.unit).min(LARGEST);
         let hole = |i: usize| round(mm(i));
         let shape = match kind.trim() {
             "C" => holed(Shape::Circle(round(mm(0))), hole(1)),
