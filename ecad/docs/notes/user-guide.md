@@ -1,6 +1,6 @@
 # README, website, user guide, downloads
 
-- State 2026-12-27. The README shows first and tells second: banner, moving picture, one picture for each job, a chart.
+- State 2026-12-31. The README shows first and tells second: banner, moving picture, one picture for each job, a chart.
   The long list of what works is `docs/what-works.md`.
 - The website is a start page and the user guide. `cargo run -p xtask -- site` makes it in `target/site/html`, with
   Zola 0.23.0 (pages) and Pagefind 1.6.0 (search) in the PATH; `--base http://localhost:PORT` to look at it with a
@@ -33,13 +33,13 @@
 One look for all guides, boards and 3D parts alike:
 
 - **Theme:** dark, as the window comes (`Graphite`), the default size of letters, English. No desktop around it, no names of people or folders.
-- **Piece:** 960 x 600 points of the window, 16:10, taken at scale 2 and made smaller to 1440 x 900 pixels. In a column of 720 points everything
+- **Piece:** 960 x 600 points, mostly the whole window. Where its panels need more room, a window of 1240 x 600 of which 960 are cut out. It is 16:10, taken at scale 2 and made smaller to 1440 x 900 pixels. In a column of 720 points everything
   in it is then readable. Take what the text is about, not the whole window: a panel with the piece of the board it speaks of. A window of
   1280 x 800 points or less fits its panels closely around it. A still may be another shape, but is 1440 pixels wide too.
 - **Film:** 4 to 12 s, 30 pictures a second, one job from the first click to the result. Half a second of rest at the beginning, one to two at the
   end, as it starts anew by itself. The pointer shows as a white arrow with a ring at each click. No sound, no words laid over it: what to press
   stands in the text. What was sped up says so in its caption.
-- **Files:** `NAME.mp4` (H.264, crf 24, `faststart`, below 500 KB), `NAME-still.webp` (the first picture, shown until it plays) and `NAME.webp`
+- **Files:** `NAME.mp4` (H.264, crf 24, `faststart`, below 500 KB), `NAME-still.webp` (the last picture, as it shows the result, shown until it plays) and `NAME.webp`
   (moving, 960 x 600, 12 pictures a second, for GitHub, which plays no films). The page names only `NAME.webp`: `site.rs` puts the film in its
   place. A still is only `NAME.webp`, quality 86, below 150 KB.
 - **On the page:** each page begins with a picture or a film of what one gets. Then one for each job, right below its heading, before the words. The text in the
@@ -49,6 +49,13 @@ One look for all guides, boards and 3D parts alike:
 `docs/pictures/scenes.txt` has the steps of each one. `cargo build --release -p ecad-app --example shot`, then
 `cargo run -p xtask --features pictures -- pictures BOARDS [NAME...]` makes them anew, all in a few minutes. `BOARDS` is a folder with the projects that the scenes name. The steps `film`,
 `cut`, `glide`, `glide-to` and `drag` of the example `shot` record the window.
+
+Traps:
+
+- The moving WebP is made by `moving.rs`: only blocks that changed are sent, always against the picture they were sent from. ffmpeg's own leaves ghosts.
+- A film with a running simulation is recorded alone, with nothing else on the machine: it runs in real time, and under load it stands still.
+- Look at each film after it was made (a sheet of six of its pictures is enough). A renamed button leaves a film in which nothing happens, and no error.
+- A film that ends on an empty page or a closed dialog needs a still from its middle, made by hand with `ffmpeg -ss`: `find-and-replace` has one.
 
 The older ones:
 
@@ -62,6 +69,16 @@ The older ones:
 - `board-running.webp` is still used by the start page of the website, which has its own pictures and numbers.
 - A changed picture gets a new name. GitHub shows the old one from its cache otherwise.
 - No boards of private people, and nothing that a reader could take for a measured or certified product.
+
+## How a guide is written
+
+- A guide is a tutorial: what one gets, then the job in numbered steps, each with its film, then how, **when you need it** and why, then what comes next. One page is one job.
+- `way-of-a-board.md` shows how the pages fit together, and when to go back. The order of the menu is the order of the work.
+- Commands stand at the end of a page, below "As a command". Lines of at most 82 characters: a longer explanation stands above its command.
+- `all-tools.md` names each tool of the window and `commands.md` each command. The test `every_tool_and_command_is_in_a_guide` says what is missing.
+- **What the released version can not do yet** has the line `*Comes with the next version.*` below its heading, or `*Next version*` at the end of a row of
+  a table. The website shows both as a small mark. At each release: take them all away (`grep -rin "next version" docs/guide`), and in `run.md` the words in the table of processors.
+- The first page of the website shows a card for each page: the words come from the tables of `../docs/guide/README.md`, the picture is the first one of the page.
 
 ## Downloads
 

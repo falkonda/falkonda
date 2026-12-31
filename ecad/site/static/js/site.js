@@ -67,6 +67,8 @@ for (const pre of document.querySelectorAll('.prose pre')) {
     setTimeout(() => { button.textContent = 'Copy'; }, 1600);
   });
   const box = Object.assign(document.createElement('div'), { className: 'code' });
+  // Commands wrap on a phone. Those with their explanation beside them don't, as it would come below the wrong line.
+  if (pre.querySelector('[data-lang=sh]') && !/\S {2,}# /.test(pre.textContent)) box.classList.add('wraps');
   pre.replaceWith(box);
   box.append(pre, button);
 }

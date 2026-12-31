@@ -145,7 +145,7 @@ html:not(.js) .needs-js { display: none; }
 .prose > .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 28px 20px; margin-top: 16px; }
 .cards a { display: block; color: var(--soft); text-decoration: none; font-size: 15px; line-height: 1.4; }
 .cards img, .cards i { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); transition: border-color .15s; }
-.cards i { background: var(--raised) radial-gradient(circle, var(--line) 1.5px, transparent 1.6px) 0 0 / 18px 18px; }
+.cards i { background: url(../favicon.svg) center / auto 34% no-repeat, var(--raised) radial-gradient(circle, var(--line) 1.5px, transparent 1.6px) 0 0 / 18px 18px; }
 .cards span { display: block; padding-top: 10px; }
 .cards b { display: block; color: var(--text); font-size: 17px; font-weight: 500; }
 .cards a:hover img, .cards a:hover i { border-color: var(--stone); }
@@ -247,7 +247,7 @@ span.soon { white-space: nowrap; margin-left: 4px; }
 .large::backdrop { background: #0b0b0be0; }
 @media (max-width: 760px) {
   .prose td code { overflow-wrap: break-word; }
-  .prose pre code[data-lang="sh"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .code.wraps code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .prose > .cards { grid-template-columns: 1fr; gap: 16px; }
   .cards a { display: grid; grid-template-columns: 128px 1fr; gap: 14px; align-items: center; }
   .cards span { padding: 0; }

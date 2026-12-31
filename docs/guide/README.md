@@ -63,6 +63,8 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | I want to | Guide |
 | --- | --- |
 | Install, update, go back or remove | [Install and update](install.md) |
+| See what already works, and what not yet | [What works on boards](../../ecad/docs/what-works.md) |
+| Use it on a computer without a screen | [The command alone](../../ecad/docs/guide/install.md) |
 | Look up a key | [Keys for parts](../../cad/docs/guide/keys.md), [keys for boards](../../ecad/docs/guide/keys.md) |
 | Change how it looks or steers | [Settings](../../cad/docs/guide/settings.md) |
 | Get out of trouble | [When something goes wrong](../../cad/docs/guide/trouble.md) |
