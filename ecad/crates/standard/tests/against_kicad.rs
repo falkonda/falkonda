@@ -49,7 +49,12 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 24] = [
+const PARTLY: [&str; 29] = [
+    "LED_THT",
+    "Connector_IDC",
+    "Connector_Molex",
+    "Connector_JST",
+    "Package_BGA",
     "Crystal",
     "Package_TO_SOT_THT",
     "Resistor_THT",
@@ -116,6 +121,13 @@ fn pads_are_where_kicad_has_them() {
                     let count = all.len();
                     all.retain(|p| !is_via(p));
                     assert!(name.ends_with("Via") == (all.len() < count), "{name}");
+                }
+                all
+            });
+            // KiCad draws pad 1 of these by its corners, and its size is that of a square within.
+            let [ours, kicads] = [ours, kicads].map(|mut all| {
+                if name.contains("-ZESK-") {
+                    all.iter_mut().filter(|p| p.number == "1").for_each(|p| p.size = [1.4, 1.75]);
                 }
                 all
             });
@@ -198,6 +210,8 @@ fn pads_are_where_kicad_has_them() {
             // for 0.65 mm, SOD-323 0.6 mm long where leads can lie on 0.8 mm.
             let size_by = match library.name {
                 "Diode_SMD" => 0.41,
+                // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
+                "Package_BGA" => 0.101,
                 "Fuse" => 0.38,
                 "Inductor_SMD" => 0.26,
                 _ => 0.21,
@@ -208,6 +222,10 @@ fn pads_are_where_kicad_has_them() {
                 "Package_TO_SOT_THT" => 0.201,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
                 _ => 1e-6,
+            };
+            // Molex has the pegs of Micro-Fit at 2.15 mm, KiCad at 2.16 mm.
+            let peg = |p: &Pad| -> f64 {
+                if name.contains("Micro-Fit") && p.number.is_empty() { 0.0101 } else { by }
             };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
@@ -221,7 +239,9 @@ fn pads_are_where_kicad_has_them() {
                         }
                         _ if is_power || is_wide => lies_on(a, b),
                         true => covers(a, b),
-                        false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, size_by),
+                        false => {
+                            is_near(&a.at, &b.at, peg(a)) && is_near(&a.size, &b.size, size_by)
+                        }
                     }
             };
             match ours.len() == kicads.len() && ours.iter().zip(&kicads).all(is_same) {
