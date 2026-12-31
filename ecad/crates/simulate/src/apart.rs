@@ -137,7 +137,8 @@ impl Apart {
     pub fn is_nothing(&self, top: f64) -> bool {
         match self.unit {
             Unit::Decibel => self.by.abs() < 0.01,
-            // Less than a microvolt or a microampere comes from the way of counting.
+            // So little comes from the way of counting.
+            Unit::VOLT => self.by.abs() <= (1e-4 * top.abs()).max(1e-5),
             _ => self.by.abs() <= (1e-4 * top.abs()).max(1e-6),
         }
     }

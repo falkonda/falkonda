@@ -426,7 +426,7 @@ impl Plots {
         if !is_nothing {
             let axis = (b.record.axis.len() > 1).then_some(b.record.unit);
             let why = apart.why().map(|w| format!(". Copper: {w}")).unwrap_or_default();
-            let words = format!("{}{why}", apart.says(axis));
+            let words = format!("{}{why}", apart.says(axis)).replace(" u", " µ");
             let place = Area::new(at.x + 30.0, *y, at.w - 44.0, 1e4);
             *y += ui.paragraph(place, &words, 15.0, small) + 3.0;
         }
