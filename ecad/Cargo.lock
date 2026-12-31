@@ -1005,6 +1005,7 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-keys",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
@@ -1216,18 +1217,29 @@ name = "ecad-blocks"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-autoroute",
+ "ecad-bench",
  "ecad-board",
+ "ecad-compute",
+ "ecad-connect",
  "ecad-edit",
+ "ecad-fill",
  "ecad-geom",
  "ecad-helper",
+ "ecad-intent",
  "ecad-library",
  "ecad-neat",
+ "ecad-poly",
  "ecad-project",
  "ecad-repeat",
+ "ecad-roles",
+ "ecad-rules",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-shape",
  "ecad-update",
+ "rayon",
 ]
 
 [[package]]
@@ -1253,6 +1265,16 @@ dependencies = [
  "ecad-schematic",
  "ecad-text",
  "flate2",
+]
+
+[[package]]
+name = "ecad-cadstar"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
 ]
 
 [[package]]
@@ -1811,6 +1833,7 @@ dependencies = [
  "ecad-altium",
  "ecad-board",
  "ecad-cadence",
+ "ecad-cadstar",
  "ecad-diptrace",
  "ecad-eagle",
  "ecad-easyeda",
@@ -1936,6 +1959,10 @@ dependencies = [
  "ecad-signal",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-keys"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-legacy"

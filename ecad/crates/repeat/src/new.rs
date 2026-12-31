@@ -4,7 +4,7 @@
 use crate::take::{Layout, MAX_ERROR};
 use crate::wiring::{Circuit, Wiring};
 use crate::{Place, Step, Wish, lay_out};
-use ecad_board::{Board, EditError};
+use ecad_board::{Board, Edit, EditError};
 use ecad_connect::Network;
 use ecad_edit::values::set_point;
 use ecad_roles::Roles;
@@ -22,6 +22,8 @@ pub struct Kept {
     pub board: Board,
     /// Where the page is used, each as the way that parts on it have on the board, `/uuid/uuid`, and its name.
     pub sheets: Vec<(String, String)>,
+    /// Nobody made it: it was worked out for these parts just now.
+    pub is_worked_out: bool,
 }
 
 /// A new circuit that was laid out.
@@ -32,6 +34,8 @@ pub struct Fresh {
     pub like: String,
     /// That one is not on this board, but was kept with the page.
     pub is_kept: bool,
+    /// Or it was worked out for these parts.
+    pub is_worked_out: bool,
     pub place: Place,
     pub parts: Vec<NodeId>,
     /// Its tracks, vias, areas and what is printed between its parts.
@@ -43,7 +47,11 @@ pub struct Fresh {
 impl Fresh {
     /// What to tell about it, such as "channel3 lies like channel2, in line with it".
     pub fn text(&self) -> String {
-        let like = if self.is_kept { "the layout kept with it" } else { &self.like };
+        let like = match self.is_kept {
+            true if self.is_worked_out => "as its chip needs it".to_owned(),
+            true => "like the layout kept with it".to_owned(),
+            false => format!("like {}", self.like),
+        };
         let place = match self.place {
             Place::InLine => "in line with it",
             Place::Beside => "beside the board",
@@ -53,7 +61,7 @@ impl Fresh {
             [] => String::new(),
             all => format!("; without the tracks of {}, which are wired in another way or have something in the way", all.join(", ")),
         };
-        format!("{} is laid out like {like}, {place}{open}", self.name)
+        format!("{} is laid out {like}, {place}{open}", self.name)
     }
 }
 
@@ -64,7 +72,7 @@ fn path(board: &Board, node: NodeId) -> &str {
 }
 
 /// The parts that belong to a sheet, or to one below it.
-fn on_sheet(board: &Board, sheet: &str) -> Vec<usize> {
+pub fn on_sheet(board: &Board, sheet: &str) -> Vec<usize> {
     let is_on = |n: NodeId| path(board, n).strip_prefix(sheet).is_some_and(|rest| rest.starts_with('/'));
     (0..board.footprints.len()).filter(|&i| is_on(board.footprints[i].node)).collect()
 }
@@ -94,12 +102,7 @@ pub fn cut_out(board: &Board, sheet: &str) -> Result<Option<Board>, EditError> {
             })?;
         }
         for &part in &own {
-            let way = path(board, part)[sheet.len()..].to_owned();
-            e.change(part, |doc| {
-                if let Some(n) = doc.find(part, "path").and_then(|n| doc.arg(n, 0)) {
-                    doc.set_str(n, &way);
-                }
-            })?;
+            from_sheet(e, part, &path(board, part)[sheet.len()..])?;
         }
         // What fills an area is worked out anew wherever it goes.
         for &(area, ..) in &layout.areas {
@@ -175,15 +178,15 @@ pub fn lay_new(board: &mut Board, new: &HashSet<NodeId>, kept: &[Kept], wish: Wi
             let Some((source, copies)) = next(&wiring, &left, new, kept, &tried) else { return Ok(out) };
             let to: Vec<&Circuit> = copies.iter().collect();
             tried.extend(copies.iter().map(|c| c.all().collect::<Vec<_>>()));
-            let (name, is_kept, done) = match &source {
-                Source::There(c) => (c.name.clone(), false, lay_out(&wiring, c, &wiring, &to, wish, Step::Along(label))?),
+            let (name, is_kept, is_worked_out, done) = match &source {
+                Source::There(c) => (c.name.clone(), false, false, lay_out(&wiring, c, &wiring, &to, wish, Step::Along(label))?),
                 Source::Kept(k) => {
                     let there = Roles::of(&kept[*k].board);
                     let from = Wiring::new(&kept[*k].board, &there);
                     let all = Circuit { name: kept[*k].name.clone(), parts: (0..from.board.footprints.len()).map(Some).collect(), is_sheet: true };
                     // Parts without a symbol, such as holes, belong to the board and not to the circuit.
                     let parts = all.parts.iter().enumerate().map(|(i, p)| p.filter(|_| !from.paths[i].is_empty())).collect();
-                    (all.name.clone(), true, lay_out(&from, &Circuit { parts, ..all }, &wiring, &to, wish, Step::Along(label))?)
+                    (all.name.clone(), true, kept[*k].is_worked_out, lay_out(&from, &Circuit { parts, ..all }, &wiring, &to, wish, Step::Along(label))?)
                 }
             };
             for (copy, laid) in copies.iter().zip(&done.copies) {
@@ -194,10 +197,31 @@ pub fn lay_new(board: &mut Board, new: &HashSet<NodeId>, kept: &[Kept], wish: Wi
                 let others = laid.nodes.iter().copied().filter(|n| !is_part.contains(n)).collect();
                 let mut open: Vec<String> = laid.other_wiring.iter().chain(&laid.blocked).cloned().collect();
                 open.sort_unstable();
-                out.push(Fresh { name: copy.name.clone(), like: name.clone(), is_kept, place: spot.place, parts, others, open });
+                out.push(Fresh { name: copy.name.clone(), like: name.clone(), is_kept, is_worked_out, place: spot.place, parts, others, open });
             }
             done
         };
         *board = done.board;
     }
+}
+
+/// The parts of a sheet as a board of their own, without any copper: what a layout for them can be made from.
+/// `None` if there are none.
+pub fn only_parts(board: &Board, sheet: &str) -> Result<Option<Board>, EditError> {
+    let own: Vec<NodeId> = on_sheet(board, sheet).iter().map(|&p| board.footprints[p].node).collect();
+    if own.is_empty() {
+        return Ok(None);
+    }
+    let mut cut = board.clone();
+    cut.edit("Cut out", |e| own.iter().try_for_each(|&part| from_sheet(e, part, &path(board, part)[sheet.len()..])))?;
+    let cannot = |_| EditError::Unsupported(board.doc.root(), "a part of this board cannot be read by itself");
+    Board::parse(cut.excerpt(&own)).map(Some).map_err(cannot)
+}
+
+fn from_sheet(e: &mut Edit, part: NodeId, way: &str) -> Result<(), EditError> {
+    e.change(part, |doc| {
+        if let Some(n) = doc.find(part, "path").and_then(|n| doc.arg(n, 0)) {
+            doc.set_str(n, way);
+        }
+    })
 }
