@@ -14,6 +14,7 @@ mod uses;
 
 pub use choose::Reach;
 pub use code::{Code, code};
+pub use draw::{Spot, Spots, can_go, exchange};
 pub use skill::Family;
 pub use uses::{Job, Pin, Processor};
 
@@ -196,7 +197,20 @@ impl Plan {
                 chosen.entry(to).or_insert(None);
             }
         }
-        draw::apply(design, &self.processor, &self.changes, &chosen)
+        let spot = |p: &Pin| Spot {
+            part: p.part,
+            index: p.index,
+            sheet: p.sheet,
+            number: p.number.clone(),
+            pad: p.pad.clone(),
+            net: p.net,
+            crossed: p.crossed,
+        };
+        let own = Spots {
+            reference: self.processor.reference.clone(),
+            pins: self.processor.pins.iter().map(spot).collect(),
+        };
+        exchange(design, &own, &self.changes, &chosen, "Choose better pins")
     }
 
     /// Tracks and vias of the nets that move, which would lead to the wrong pin. To be asked before the board

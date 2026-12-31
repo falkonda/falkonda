@@ -3,6 +3,7 @@
 //! Espressif doesn't describe it. What is here was found by watching how its open library uses it. A program
 //! puts frames in memory and names them to one of the queues. What comes is put in a chain of buffers.
 
+use super::super::model::Model;
 use super::{HZ, Parts, Space, due, source};
 use crate::ccmp;
 use std::collections::VecDeque;
@@ -63,11 +64,31 @@ const UNHEARD: u32 = 5 << 12;
 
 const OWNED: u32 = 1 << 31;
 const LAST_PIECE: u32 = 1 << 30;
-const LENGTH: u32 = 0x3FFF;
-/// Bytes before a frame that goes out.
-const BEFORE: usize = 8;
-/// Bytes before a frame that say how it came.
-const HEAD: usize = 92;
+
+/// How a chip has frames in its memory.
+struct Form {
+    /// Bits of the size of a buffer, and of what is in it, which stands right above.
+    bits: u32,
+    /// Bytes before a frame that goes out.
+    before: usize,
+    /// Bytes before a frame that say how it came, and where in them stands how long it is.
+    head: usize,
+    size: usize,
+}
+
+impl Form {
+    fn of(model: Model) -> Form {
+        match model {
+            // It has no Wi-Fi, so nothing asks.
+            Model::C6 | Model::H2 => Form { bits: 14, before: 8, head: 92, size: 84 },
+            Model::C3 => Form { bits: 12, before: 0, head: 48, size: 44 },
+        }
+    }
+
+    fn length(&self) -> u32 {
+        (1 << self.bits) - 1
+    }
+}
 
 /// Bits per microsecond by the number that the programs use: with short and long starts, then the others.
 const RATES: [f64; 16] =
@@ -96,6 +117,9 @@ impl Parts {
     /// The middle of its channel. With twice the width it listens around the middle of both halves, and
     /// this is that of the first one.
     pub(super) fn megahertz(&self) -> u16 {
+        if self.model() == Model::C3 {
+            return 2400 + (self.own(0x6000_E0C4) >> 1 & 127) as u16;
+        }
         let middle = 2400 + (self.get(0x600A_00C0) >> 7 & 127) as u16;
         match self.get(MAC + 0x400) & 3 {
             1 => middle + 10,
@@ -165,21 +189,25 @@ impl Parts {
         // The first queue is the one for the most urgent.
         let q = self.air.waits.trailing_zeros();
         self.air.waits &= !(1 << q);
-        let mut link = 0x4080_0000 | self.get(queue(q)) & 0xF_FFFF;
+        let form = Form::of(self.model());
+        let mut link = space.map.ram.0 & 0xFFF0_0000 | self.get(queue(q)) & 0xF_FFFF;
         let mut bytes = Vec::new();
         for _ in 0..64 {
             let word = |k: u32| space.load(link + k, 4).unwrap_or(0);
             let (head, from, next) = (word(0), word(4), word(8));
-            bytes.extend(space.read(from, (head >> 14 & LENGTH) as usize));
+            bytes.extend(space.read(from, (head >> form.bits & form.length()) as usize));
             if head & LAST_PIECE != 0 || next == 0 {
                 break;
             }
             link = next;
         }
-        // Before the frame stands how long it is with its checksum.
-        let size = bytes.first_chunk().map_or(0, |b| u16::from_le_bytes(*b) as usize);
-        bytes.truncate((size + BEFORE - 4).min(bytes.len()));
-        bytes.drain(..BEFORE.min(bytes.len()));
+        // How long it is with its checksum stands before the frame, or beside how quick it is.
+        let size = match bytes.first_chunk() {
+            Some(b) if form.before > 0 => u16::from_le_bytes(*b) as usize,
+            _ => (self.get(RATE - q * 116) & 0xFFF) as usize,
+        };
+        bytes.truncate((size + form.before).saturating_sub(4).min(bytes.len()));
+        bytes.drain(..form.before.min(bytes.len()));
         if bytes.len() > 24 && bytes[1] & 0x40 != 0 {
             bytes = self.protected(&bytes).unwrap_or(bytes);
         }
@@ -315,17 +343,20 @@ impl Parts {
             }
         }
         let rate = RATES.iter().position(|r| *r == frame.rate).unwrap_or(11) as u8;
-        let mut out = vec![0; HEAD];
+        let form = Form::of(self.model());
+        let mut out = vec![0; form.head];
         out[0] = frame.dbm as u8;
         out[1] = rate;
         out[3] = whos << 4;
         out[11] = b[4] & 1 << 7;
         out[12..16].copy_from_slice(&((now / (HZ / 1_000_000)) as u32).to_le_bytes());
         out[20] = -96i8 as u8;
-        out[39] = u8::from(frame.rate > 11.0 || frame.rate == 6.0 || frame.rate == 9.0);
         let size = b.len() as u16;
-        out[84..86].copy_from_slice(&(size + 4).to_le_bytes());
-        out[86..88].copy_from_slice(&size.to_le_bytes());
+        out[form.size..][..2].copy_from_slice(&(size + 4).to_le_bytes());
+        if self.model() == Model::C6 {
+            out[39] = u8::from(frame.rate > 11.0 || frame.rate == 6.0 || frame.rate == 9.0);
+            out[86..88].copy_from_slice(&size.to_le_bytes());
+        }
         out.extend(b.iter());
         out.extend([0; 4]);
         // Long ones take more than one buffer.
@@ -333,11 +364,11 @@ impl Parts {
         loop {
             let word = |k: u32| space.load(link + k, 4).unwrap_or(0);
             let (head, to, next) = (word(0), word(4), word(8));
-            let some = left.len().min((head & LENGTH) as usize);
+            let some = left.len().min((head & form.length()) as usize);
             space.write(to, &left[..some]);
             left = &left[some..];
             let is_last = left.is_empty();
-            let head = head & !(LENGTH << 14 | LAST_PIECE | OWNED) | (some as u32) << 14;
+            let head = head & !(form.length() << form.bits | LAST_PIECE | OWNED) | (some as u32) << form.bits;
             space.store(link, 4, head | if is_last { LAST_PIECE } else { 0 });
             if is_last || next == 0 || some == 0 {
                 self.set(LAST, link & 0xF_FFFF);

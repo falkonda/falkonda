@@ -13,6 +13,16 @@ pub struct About {
     pub date: String,
     /// How many layers, and how thick.
     pub made_of: String,
+    /// What it is a drawing of: a board, or a cable.
+    pub what: &'static str,
+    pub is_to_scale: bool,
+}
+
+impl Default for About {
+    fn default() -> About {
+        let none = String::new;
+        About { name: none(), company: none(), revision: none(), date: none(), made_of: none(), what: "Board", is_to_scale: true }
+    }
 }
 
 impl About {
@@ -30,6 +40,7 @@ impl About {
                 let copper = board.layers.iter().filter(|l| l.layer.is_copper()).count();
                 format!("{copper} layers, {} mm", mm(of(board.thickness)))
             },
+            ..About::default()
         }
     }
 }

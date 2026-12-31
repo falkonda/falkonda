@@ -1,4 +1,4 @@
-//! An ESP32-C6: its processor, its memory, and the parts around it. It begins like the real one, with the
+//! An ESP32 with a RISC-V processor, the ESP32-C6 or the ESP32-C3: its processor, its memory, and the parts around it. It begins like the real one, with the
 //! program that Espressif has burnt in, which then loads the one from the flash.
 //!
 //! Like the [`Avr`](crate::Avr) it runs ahead of the circuit until one of its pins changes or it has to
@@ -8,6 +8,7 @@ mod core;
 pub mod image;
 mod legs;
 pub(crate) mod memory;
+pub mod model;
 mod ops;
 mod parts;
 mod space;
@@ -18,21 +19,16 @@ pub use legs::{Pad, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
 use parts::sleep::Sleep;
-use parts::{HZ, Parts, QUARTZ, reset};
-use space::{Map, Space};
-use std::sync::{Arc, OnceLock};
-
-const C6: Map = Map {
-    rom: 0x4000_0000,
-    ram: (0x4080_0000, 0x4088_0000),
-    low: (0x5000_0000, 0x5000_4000),
-    flash: (0x4200_0000, 0x4300_0000),
-};
+use parts::{HZ, Parts, reset};
+use model::Model;
+use space::Space;
+use std::sync::Arc;
 
 /// A kind of chip, or a module with it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct EspKind {
     pub name: &'static str,
+    pub model: Model,
     /// Bytes of its flash, if the name tells. Otherwise it is as large as the program needs.
     pub flash: Option<usize>,
 }
@@ -40,10 +36,12 @@ pub struct EspKind {
 impl EspKind {
     /// By what a part is called, in capitals: `ESP32-C6-WROOM-1-N8`.
     pub fn of(names: &str) -> Option<EspKind> {
-        let word =
-            names.split_whitespace().find(|w| w.contains("ESP32-C6") || w.contains("ESP32C6"))?;
+        let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
+        let (_, rest) = word.split_once("ESP32")?;
+        let rest = rest.trim_start_matches(['-', '_']);
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2)];
+        let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
         // The C61 is another one.
-        let (_, rest) = word.split_once("C6")?;
         if rest.starts_with(|c: char| c.is_ascii_digit()) {
             return None;
         }
@@ -54,37 +52,8 @@ impl EspKind {
             digits.parse().ok().filter(|n| [2, 4, 8, 16, 32].contains(n))
         };
         let flash = rest.split(['-', '_']).find_map(size).map(|n: usize| n << 20);
-        Some(EspKind { name: "ESP32-C6", flash })
+        Some(EspKind { name: model.name(), model, flash })
     }
-}
-
-/// What the tools have to know of it.
-const FILES: image::Kind = image::Kind {
-    number: 13,
-    ram: C6.ram,
-    low: C6.low,
-    flash: C6.flash,
-    bootloader: include_bytes!("../../data/esp32c6.bootloader.gz"),
-};
-
-/// What Espressif has burnt in, and what the registers hold after a reset.
-struct Burnt {
-    rom: Arc<[u8]>,
-    resets: Arc<[(u32, u32)]>,
-}
-
-fn burnt() -> &'static Burnt {
-    static C6: OnceLock<Burnt> = OnceLock::new();
-    C6.get_or_init(|| {
-        let packed: &[u8] = include_bytes!("../../data/esp32c6.rom.gz");
-        let rom = image::unpack(packed);
-        let row = |line: &str| {
-            let (at, value) = line.split_once(' ')?;
-            Some((u32::from_str_radix(at, 16).ok()?, u32::from_str_radix(value, 16).ok()?))
-        };
-        let resets = include_str!("../../data/esp32c6.registers").lines().filter_map(row).collect();
-        Burnt { rom: rom.into(), resets }
-    })
 }
 
 /// What [`Esp::keep`] gives.
@@ -111,15 +80,15 @@ pub struct Esp {
 
 impl Esp {
     /// `flash` is all that is in the flash, from its first byte on.
-    pub fn new(flash: &[u8], size: usize, quartz: f64) -> Esp {
+    pub fn new(model: Model, flash: &[u8], size: usize, quartz: f64) -> Esp {
         let mut memory = Memory::new(size, 0xFF);
         memory.put(0, flash);
-        let burnt = burnt();
+        let (burnt, map) = (model.burnt(), model.map());
         let mut esp = Esp {
-            cpu: Cpu::new(C6.rom, 0, QUARTZ as u32),
+            cpu: Cpu::new(map.rom, 0, (HZ as f64 / model.speeds().quartz) as u32),
             code: Code::default(),
-            space: Space::new(C6, burnt.rom.clone(), memory),
-            parts: Parts::new(burnt.resets.clone()),
+            space: Space::new(map, burnt.rom.clone(), memory),
+            parts: Parts::new(burnt.resets.clone(), burnt.front),
             quartz,
         };
         esp.reset(reset::POWER);
@@ -133,8 +102,8 @@ impl Esp {
             firmware.beside.iter().chain(&firmware.pieces).map(|p| p.0 as usize + p.1.len());
         let wants = if firmware.machine.is_some() { 0 } else { wants.max().unwrap_or(0) };
         let size = kind.flash.unwrap_or_else(|| wants.next_power_of_two().clamp(4 << 20, 16 << 20));
-        let flash = image::image(firmware, &FILES, size)?;
-        Ok(Esp::new(&flash, size, quartz))
+        let flash = image::image(firmware, &kind.model.files(), size)?;
+        Ok(Esp::new(kind.model, &flash, size, quartz))
     }
 
     fn memories(&mut self) -> [&mut Memory; 4] {
@@ -207,7 +176,7 @@ impl Esp {
     }
 
     fn speed(&self) -> f64 {
-        HZ as f64 * self.quartz / 40e6
+        HZ as f64 * self.quartz / self.parts.speeds().quartz
     }
 
     pub fn now(&self) -> f64 {

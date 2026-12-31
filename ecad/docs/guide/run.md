@@ -7,16 +7,16 @@ and displays. Sliders set what its sensors feel. There is nothing to set up.
 
 ## With your program
 
-An ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
-`.uf2`, and `main.py` on an RP2040, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
+`.uf2`, and `main.py` on an RP2040, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
 
 - What it prints stands below the program, and you can type to its serial port.
-- **Wi-Fi** of the ESP32-C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
+- **Wi-Fi** of the ESP32-C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
-Black Pill, Nucleo-64 with an STM32F4 or STM32F103, and XIAO, Feather and nice!nano with an nRF52840. Bluetooth of the nRF52
-does not run yet.
+Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
+DevKit with an ESP32-C3, C6 or H2. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.
@@ -119,6 +119,32 @@ How much its current changes at once is a guess. Your data sheet knows better: t
 
 It lists the values that nobody has checked against a data sheet. Give it the ones you know:
 `--supply VIN=12`, `--load +3V3=0.5`.
+
+## Sparks and kicks
+
+![A spark at a button: which chip breaks, and what saves it](../pictures/sparks-and-kicks.webp)
+
+You walk over a carpet and touch a plug: several thousand volts jump into your board. And each relay or motor that is switched off
+pushes back with hundreds of volts. **Sparks and kicks** (`Alt F11`, or in the list of *Simulate*) tries both.
+
+- It sends a spark into every pin that a hand or a cable reaches, as the usual test does (IEC 61000-4-2, 4 kV at metal, or choose 2 to 8).
+- It says which chip breaks, whether a protection is missing, too weak or too far away, and the smallest thing that helps.
+- It switches every relay, motor and coil off, and says if the diode for it is missing or the wrong way round.
+- A click on a line shows both places on the board, and the spark over time.
+
+How much a chip bears is taken as usual for chips. If its data sheet says more, write it into its field `ESD`, such as `8kV`.
+
+```text
+$ ecad shocks board.kicad_pcb
+Sparks of 4 kV, as in the test of IEC 61000-4-2 at metal: 5 pins got one of each sign
+
+At the edge, for hands and cables
+  J1: nothing leads sparks away
+```
+
+`--kv 8` takes stronger sparks, `--at J1.2` looks at one pin, `--table spark.csv` saves its curves, `--netlist` prints its circuit for SPICE.
+
+> It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
 
 ## First switch-on
 

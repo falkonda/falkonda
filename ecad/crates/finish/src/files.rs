@@ -3,7 +3,7 @@
 use ecad_board::Board;
 use ecad_fab::{ExcellonOptions, GerberOptions, Job, Stamp};
 use ecad_geom::Pt;
-use ecad_panel::Panel;
+use ecad_panel::{Design, Panel};
 use ecad_sexpr::Style;
 
 /// A finished file that is not written yet.
@@ -78,8 +78,8 @@ pub fn files(board: &Board, name: &str) -> Vec<Output> {
     files
 }
 
-/// The files for a sheet with several boards, and the sheet itself as a board with its settings.
-pub fn panel_files(board: &Board, panel: &Panel, name: &str) -> Vec<Output> {
+/// The files for a sheet with several boards, made of these, and the sheet itself as a board with its settings.
+pub fn panel_files(designs: &[Design], panel: &Panel, name: &str) -> Vec<Output> {
     let name = format!("{name}-panel");
     let mut all = files(&panel.board, &name);
     all.push(Output {
@@ -87,9 +87,17 @@ pub fn panel_files(board: &Board, panel: &Panel, name: &str) -> Vec<Output> {
         about: "The panel itself, to look at or to change",
         bytes: panel.board.doc.write(Style::Normal).into_bytes(),
     });
-    let beside = || std::fs::read_to_string(board.path.with_extension("kicad_pro")).ok();
-    let settings = board.beside.settings.as_deref().map(str::to_owned).or_else(beside);
-    if let Some(text) = settings.and_then(|s| ecad_panel::settings(&s, panel.plan.count())) {
+    let settings = |board: &Board| {
+        let beside = || std::fs::read_to_string(board.path.with_extension("kicad_pro")).ok();
+        board.beside.settings.as_deref().map(str::to_owned).or_else(beside)
+    };
+    let texts: Vec<_> = designs.iter().map(|d| settings(d.board)).collect();
+    let copies = |design: usize| (1..).zip(&panel.plan.copies).filter(move |(_, c)| c.design == design).map(|(n, _)| n).collect();
+    // Those of the first board with settings count for the sheet.
+    let mut of: Vec<_> = (0..designs.len()).map(|i| (designs[i].name, texts[i].as_deref(), copies(i))).collect();
+    let first = of.iter().position(|o| o.1.is_some()).unwrap_or(0);
+    of[..=first].rotate_right(1);
+    if let Some(text) = ecad_panel::settings(&of) {
         all.push(Output { name: format!("{name}.kicad_pro"), about: "Its rules", bytes: text.into_bytes() });
     }
     all

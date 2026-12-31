@@ -158,6 +158,7 @@ Small parts that would stand up in the oven: `ecad solder X.kicad_pcb`, and `--f
 `ecad repair X.kicad_pcb` mends what tracks and vias can mend. Before `route`, `drc` lists all connections as missing; that is normal. Connections still open: `route` again with
 more room (a larger `shape`, or more layers). Fast signals (USB, Ethernet, memory): `ecad signals X.kicad_pcb`
 and `ecad eye X.kicad_pcb`; clocks and other logic that ring: `ecad edge X.kicad_pcb`. Antennas: `ecad vna X.kicad_pcb`.
+Fast signals whose current can't come back below them, and what cuts the copper: `ecad returns X.kicad_pcb`.
 Noise against FCC and CE limits: `ecad noise X.kicad_pcb` (an estimate; never call it a pass). If it is over a limit, say so when you hand over, with the net that it
 names, and look at what `advice` proposes for it.
 
@@ -178,6 +179,9 @@ ecad live X.kicad_pcb press SW1 wait 0.5           # runs the board: buttons, kn
 ecad live X.kicad_pcb --watch OUT --table out.csv wait 3
 ```
 
+Before the board is ordered, `ecad shocks X.kicad_pcb` tells which plugs and buttons need a diode against sparks from hands, and which
+relay or motor has none for its kick. It is no replacement for a test in a laboratory: say so.
+
 `ecad broken X.kicad_pcb` breaks each part once (open, shorted, turned round) and lists what dies, how hot it gets and whether the test
 of the board finds it (`--test NET,NET` for where it measures, `--table FILE.csv`). A start for a review by a person, no proof of safety.
 
@@ -189,10 +193,10 @@ What a part takes is guessed by its size where nobody knows it. Its field `Load`
 heat, on a connector `+5V=2A` is what hangs on it.
 
 `live` shows the lights at the **last** moment only, so for something that blinks look at the table. An
-ATmega328P, STM32F103, STM32F4, RP2040 or ESP32-C6 runs its real program: `--program FILE.hex` (or
-`.elf`, `.bin`, `.uf2`; on an RP2040 or ESP32-C6 also `.py`, for which MicroPython is loaded once from its site).
+ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-C3, C6 or H2 runs its real program: `--program FILE.hex` (or
+`.elf`, `.bin`, `.uf2`; on an RP2040, nRF52, ESP32-C3 or C6 also `.py`, for which MicroPython is loaded once from its site).
 
-Wi-Fi of an ESP32-C6 works without setup: a simulated router takes the name and password that the program has.
+Wi-Fi of an ESP32-C3 or C6 works without setup: a simulated router takes the name and password that the program has.
 `ecad live X.kicad_pcb serve 60` lets the board run for a minute and prints where its web page is. `join serve 60`
 does so for a program that opens a network of its own. The program reaches the internet only with `--internet`:
 ask the user first.

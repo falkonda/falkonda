@@ -17,6 +17,25 @@ the last commit if the project is in git.
 Press **Compare with something else** for any earlier save, any commit of git, or **Another file**, such as the one that
 a colleague sent.
 
+## See what the board does differently
+
+For a board, **What it does** stands above that list. *Simulate → Compare with an earlier version* leads there, too. Falkonda powers up both versions in simulation and says what is different:
+
+- **Supplies:** "VPP: 1.11 V lower: 11.7 V, was 12.9 V", and what each gives and loses in the copper.
+- **Start:** "+3V3: starts 395 µs later", and what it takes at first.
+- **Lights and clocks:** "D1: blinks 55 % faster", or shines brighter.
+- **Heat:** "U1: 24 °C cooler", with the watts that it makes now and made before.
+- **Limits, noise and fast signals:** what comes closer to its limit, shakes its supply more, or doesn't arrive any more.
+- **Mistakes:** those that are new, with an exclamation mark, and those that are gone, with a tick.
+
+Click a line, and the board shows the part or the net. "Does the same as before" means that nothing is different by more than
+the calculation itself can tell.
+
+It goes along with your changes. On large boards that take longer, press **Work it out again**.
+
+> Voltages and loads that you set under *Simulate* count for both versions. "Rests on a guess" says that a part or a load isn't
+> known for sure. It is guessed alike for both, so what is different is surer than the numbers themselves. Programs of processors don't run here.
+
 ## Bring one change back
 
 Click a line, then **Bring this back**. Only that change goes back to how it was, and all else stays. `Ctrl Z` takes that back.
@@ -59,7 +78,9 @@ as it always does: open the design, and *What has changed* shows the other side.
 ecad diff board.kicad_pcb                  # since the last commit, or else since the last save
 ecad diff board.kicad_pcb --git v1.0       # since a commit, a tag or a branch
 ecad diff old.kicad_pcb new.kicad_pcb      # between two files
+ecad diff old.kicad_pcb new.kicad_pcb --does   # and what the new one does differently
 ecad merge before.kicad_pcb mine.kicad_pcb theirs.kicad_pcb -o both.kicad_pcb
 ```
 
-`--json` gives the list to other programs.
+`--does` also works with `--git` and `--back`. `--supply +5V=9`, `--load U1=80m`, `--around 40` and `--wind 1` tell the
+simulation what it can't know, for both versions. `--json` gives the list to other programs, with the numbers before and after.

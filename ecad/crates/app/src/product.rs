@@ -12,6 +12,7 @@ use crate::parts::{FAULT, answered};
 use crate::question::Next;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
+use ecad_product::cables::{Harness, colors, harnesses};
 use ecad_product::{
     By, Cable, End, Finding, Fix, Folder, Level, Link, Member, Place, Product, Seen, Sort, Spot, Suggestion, Whole, family, judge, make, nearby, partners,
     place_for, product_of, suggest, wires,
@@ -20,6 +21,8 @@ use ecad_mate::{Begun, Size};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
+
+mod cable;
 
 /// The column at the right.
 const SIDE: f32 = 372.0;
@@ -62,6 +65,10 @@ pub struct Joined {
     chosen: Option<usize>,
     /// A plug that waits for its other end.
     picked: Option<End>,
+    /// The same plug, if it is a cable there that is to branch.
+    branching: Option<End>,
+    /// The wire that somebody chooses a colour for.
+    dyeing: Option<usize>,
     making: Option<Receiver<Result<Folder, String>>>,
     made: Option<Folder>,
     trouble: Option<String>,
@@ -94,6 +101,9 @@ struct Now {
     links: Vec<Seen>,
     /// For the plug that is picked.
     partners: Vec<Suggestion>,
+    /// Of each wire of each link, and the cables as they are made.
+    colors: Vec<Vec<Option<ecad_product::Color>>>,
+    cables: Vec<Harness>,
 }
 
 /// Something that was clicked.
@@ -111,6 +121,7 @@ enum Deed {
     AddOther,
     By(usize, By),
     ByName(usize, Option<Vec<[String; 2]>>),
+    Cable(cable::Do),
     /// So far two boards are from each other that are plugged together.
     Gap(usize, Option<f64>),
     ChooseBoard(Option<usize>),
@@ -175,7 +186,7 @@ impl Joined {
         let mut findings = judge(&whole);
         findings.extend(self.case.findings(&self.product));
         findings.sort_by_key(|f| f.level);
-        self.now = Now { findings, offers: suggest(&whole), partners, links: whole.links.clone() };
+        self.now = Now { findings, offers: suggest(&whole), partners, links: whole.links.clone(), colors: colors(&whole), cables: harnesses(&whole) };
         self.chosen = self.chosen.filter(|c| *c < self.product.links.len());
         self.board = self.board.filter(|b| *b < self.product.boards.len());
     }
@@ -183,6 +194,7 @@ impl Joined {
     fn change(&mut self, change: impl FnOnce(&mut Product)) {
         let before = self.product.clone();
         change(&mut self.product);
+        self.product.settle();
         if before == self.product {
             return;
         }
@@ -249,6 +261,8 @@ impl App {
             now: Now::default(),
             chosen: None,
             picked: None,
+            branching: None,
+            dyeing: None,
             making: None,
             made: None,
             trouble: None,
@@ -506,6 +520,7 @@ impl App {
         let side = rest.cut_right(SIDE.min(rest.w * 0.5));
         rest.cut_right(16.0);
         let mut deeds: Vec<Deed> = if begins { vec![Deed::Begin] } else { Vec::new() };
+        cable::below(&mut self.ui, &mut rest, &page);
         self.ui.frame(rest, theme::SMALL_RADIUS, theme::GROUND, theme::PANEL_EDGE);
         if page.case.is_open {
             let (board, now) = (page.board, self.now);
@@ -611,6 +626,11 @@ impl App {
     /// Whether the page is done with.
     fn do_in_product(&mut self, page: &mut Joined, deed: Deed) -> bool {
         match deed {
+            Deed::Join(links) if page.branching.is_some() && page.branching == page.picked => {
+                let (Some(from), Some(link)) = (page.picked.clone(), links.into_iter().next()) else { return false };
+                let to = link.ends.into_iter().find(|e| *e != from);
+                to.into_iter().for_each(|to| self.branch_to(page, &from, to));
+            }
             Deed::Join(links) => {
                 page.change(|p| {
                     for link in links {
@@ -625,11 +645,11 @@ impl App {
                 page.change(|p| drop(p.links.remove(i)));
             }
             Deed::Choose(link) => {
-                (page.chosen, page.picked) = (link, None);
+                (page.chosen, page.picked, page.dyeing) = (link, None, None);
                 self.ui.scroll_by("product side", -1e9);
             }
             Deed::Pick(end) => {
-                (page.picked, page.chosen, page.start, page.begun) = (end, None, None, None);
+                (page.picked, page.chosen, page.start, page.begun, page.branching) = (end, None, None, None, None);
                 page.follow();
                 self.ui.scroll_by("product side", -1e9);
             }
@@ -680,6 +700,7 @@ impl App {
             }
             Deed::Begin => self.begin_board(page),
             Deed::Read => page.begun = None,
+            Deed::Cable(what) => self.do_with_cable(page, what),
             Deed::ByName(i, pins) => page.change(|p| p.links[i].pins = pins),
             Deed::TakeOut(name) => {
                 page.chosen = None;
@@ -1099,6 +1120,9 @@ fn pair(ui: &mut Ui, at: Area, y: &mut f32, words: &str, o: &Suggestion, deeds: 
 /// Where a picked plug can go.
 fn goes_to(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut Vec<Deed>) {
     let Some(end) = &page.picked else { return };
+    if page.branching.as_ref() == Some(end) {
+        return cable::goes_too(ui, at, y, page, end, deeds);
+    }
     section(ui, at, y, &format!("Where does {end} go?"));
     if let Some(words) = about_plug(page, end) {
         says(ui, at, y, &words, theme::QUIET);
@@ -1300,7 +1324,8 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
     *y += 30.0 + GAP;
     let whole = Whole::new(&page.product, page.members());
     let body = text(theme::BODY, theme::TEXT);
-    if let Some(cable) = link.cable() {
+    let is_tied = is_cable && cable::ways(ui, at, y, page, i, deeds);
+    if let Some(cable) = link.cable().filter(|_| !is_tied) {
         let mut row = Area { y: *y, h: 30.0, ..at };
         *y += 34.0;
         let other = |up: bool| {
@@ -1315,6 +1340,8 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
             deeds.extend(other(false));
         }
         ui.text(row, Side::Left, "Length", body);
+    }
+    if let Some(cable) = link.cable() {
         if let Some(used) = wires::used(&whole, i) {
             let mut words = used.wire.map(|w| format!("Wires of {}", family::wire_name(w))).unwrap_or_default();
             if cable.wire_mm2.is_none() && !words.is_empty() {
@@ -1356,7 +1383,7 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
     }
     section(ui, at, y, "What each pin meets");
     let wrong: Vec<usize> = page.now.findings.iter().filter(|f| f.link == Some(i) && f.level == Level::Wrong).flat_map(|f| f.wires.clone()).collect();
-    let half = at.w / 2.0;
+    let half = if is_cable { at.w - cable::SWATCH } else { at.w } / 2.0;
     for (k, wire) in seen.wires.iter().enumerate() {
         let nets = whole.nets_of(seen, wire);
         let is_wrong = wrong.contains(&k);
@@ -1368,6 +1395,9 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
                 None => ("open".to_owned(), theme::FAINT),
             };
             ui.clipped(place, |ui| ui.text(place, Side::Left, &words, text(theme::BODY, color)));
+        }
+        if is_cable {
+            cable::colour(ui, at, y, page, i, k, deeds);
         }
         *y += 20.0;
     }
@@ -1383,5 +1413,8 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
     let labels: Vec<(String, String)> = all.iter().map(|a| (a.0.clone(), a.1.clone())).collect();
     if let Some(k) = buttons(ui, at, y, &labels) {
         deeds.push(all.swap_remove(k).2);
+    }
+    if is_cable {
+        cable::more(ui, at, y, page, i, deeds);
     }
 }
