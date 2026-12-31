@@ -12,9 +12,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let shows = args.iter().any(|a| a == "pins");
     let file = std::fs::read(path)?;
     // Which chip it is for stands in the head of the program.
-    let model = if file.get(12) == Some(&5) { EspModel::C3 } else { EspModel::C6 };
+    let model = match file.get(12) {
+        Some(5) => EspModel::C3,
+        Some(16) => EspModel::H2,
+        _ => EspModel::C6,
+    };
     let size = file.len().next_power_of_two().max(4 << 20);
-    let mut esp = Esp::new(model, &file, size, 40e6);
+    let mut esp = Esp::new(model, &file, size, model.quartz());
     if shows {
         esp.watch(0x7FFF_FFFF);
     }

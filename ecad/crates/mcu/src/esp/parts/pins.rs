@@ -1,5 +1,6 @@
 //! The pins, and what leads which signal to which of them.
 
+use super::super::model::Model;
 use super::{Parts, base, pulses, source};
 use crate::{Pin, Stop};
 
@@ -87,7 +88,7 @@ impl Parts {
         let mux = self.get(base::MUX + 4 + k * 4);
         let bit = |parts: &Parts, at: u32| parts.get(at) >> k & 1 != 0;
         // The small part that stays on in sleep can take over the first eight.
-        if k < 8 && bit(self, base::ALWAYS + 0x28) {
+        if k < 8 && self.model() != Model::H2 && bit(self, base::ALWAYS + 0x28) {
             let pull = self.get(base::LOW_PINS + 0x48 + k * 4);
             let is_open = self.has(base::LOW_PINS + 0x28 + k * 4, 2);
             let level = bit(self, base::LOW_PINS);

@@ -32,6 +32,24 @@ const ERRORS_C3: [[f64; 5]; 4] = [
         4.204_6e-12,
     ],
 ];
+/// And for the ESP32-H2.
+const MARKS_H2: [(f64, f64); 4] =
+    [(750.0, 2900.0), (1000.0, 2900.0), (1500.0, 2970.0), (2800.0, 2900.0)];
+const ERRORS_H2: [[f64; 5]; 4] = [
+    [-0.508_199_176_065_888_8, 7.858_995_318_513e-7, 0.0, 0.0, 0.0],
+    [-0.835_923_081_890_127_7, 9.025_419_089_179e-7, 0.0, 0.0, 0.0],
+    [-1.165_668_771_581_976, 8.294_679_249_061e-7, 0.0, 0.0, 0.0],
+    [-0.363_732_962_867_727_3, -1.960_725_973_893_5e-5, 7.871_689_227e-7, 0.0, 0.0],
+];
+
+fn marks(model: Model) -> &'static [(f64, f64); 4] {
+    match model {
+        Model::C6 => &MARKS,
+        Model::C3 => &MARKS_C3,
+        Model::H2 => &MARKS_H2,
+    }
+}
+
 /// The voltage that the answers are given as parts of.
 pub const FULL: f64 = 1.1;
 
@@ -51,14 +69,18 @@ pub struct Volts {
 }
 
 fn error(model: Model, range: usize, line: f64) -> f64 {
-    let all = if model == Model::C3 { &ERRORS_C3 } else { &ERRORS };
+    let all = match model {
+        Model::C6 => &ERRORS,
+        Model::C3 => &ERRORS_C3,
+        Model::H2 => &ERRORS_H2,
+    };
     all[range].iter().rev().fold(0.0, |sum, e| sum * line + e)
 }
 
 /// The number that a typical chip gives.
 fn number(model: Model, millivolts: f64, range: u8) -> u32 {
     let r = usize::from(range & 3);
-    let (mark, digits) = if model == Model::C3 { MARKS_C3[r] } else { MARKS[r] };
+    let (mark, digits) = marks(model)[r];
     let mut line = millivolts;
     for _ in 0..12 {
         line = millivolts + error(model, r, line);
@@ -69,7 +91,8 @@ fn number(model: Model, millivolts: f64, range: u8) -> u32 {
 impl Parts {
     /// Ticks of a cycle of its clock.
     fn volts_clock(&self) -> f64 {
-        self.clock(0x84, [40e6, 80e6, super::FAST, 40e6], true)
+        let s = self.speeds();
+        self.clock(0x84, [s.quartz, s.light, s.own, s.quartz], true)
     }
 
     pub(super) fn write_volts(&mut self, k: u32, value: u32, now: u64) {
@@ -217,14 +240,14 @@ mod tests {
 
     /// What Espressif's own correction makes of a number.
     fn corrected(model: Model, raw: u32, range: usize) -> f64 {
-        let marks = if model == Model::C3 { MARKS_C3 } else { MARKS };
+        let marks = marks(model);
         let line = f64::from(raw) * marks[range].0 / marks[range].1;
         line - error(model, range, line)
     }
 
     #[test]
     fn a_program_that_corrects_finds_the_voltage() {
-        for (model, range) in [Model::C6, Model::C3].into_iter().flat_map(|m| (0..4u8).map(move |r| (m, r))) {
+        for (model, range) in [Model::C6, Model::C3, Model::H2].into_iter().flat_map(|m| (0..4u8).map(move |r| (m, r))) {
             for part in 1..10 {
                 // As far as the sheets say that it can be used.
                 let most = if model == Model::C3 { [750.0, 1050.0, 1300.0, 2500.0] } else { [1000.0, 1300.0, 1900.0, 3300.0] };

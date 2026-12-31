@@ -52,7 +52,7 @@ impl Parts {
     /// Ticks of its clock, from the source and a division that isn't whole.
     fn sound_clock(&self) -> f64 {
         let conf = self.get(base::CLOCKS + 0x70);
-        let hz = [40e6, 240e6, 160e6, 160e6][(conf >> 20 & 3) as usize];
+        let hz = self.speeds().sound[(conf >> 20 & 3) as usize];
         let parts = self.get(base::CLOCKS + 0x74);
         let (z, y, x) = (parts & 0x1FF, parts >> 9 & 0x1FF, parts >> 18 & 0x1FF);
         let part = if z == 0 {
