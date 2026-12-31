@@ -47,7 +47,7 @@ GitLab or any other place. `--json` gives the list to another program.
 ecad erc my-board.kicad_sch && ecad drc my-board.kicad_pcb --json > findings.json
 ```
 
-`ecad review` does the same for your list of things to look at before a board is ordered: it fails while something is open.
+`ecad review` does the same for your list of things to look at before a board is ordered: it fails while something is open. *Next version*
 
 ## 4. Write a script
 
