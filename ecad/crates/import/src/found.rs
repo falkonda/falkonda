@@ -96,7 +96,7 @@ impl Board {
             let r = root(&mut of, i);
             groups.entry(r).or_default().push(all[i].0);
         }
-        let mut count = 0;
+        let (mut count, mut gone) = (0, Vec::new());
         for things in groups.into_values() {
             let mut pads: Vec<(usize, usize)> = things.iter().filter_map(|t| if let Thing::Pad(f, p) = t { Some((*f, *p)) } else { None }).collect();
             pads.dedup();
@@ -121,6 +121,14 @@ impl Board {
             }
             let net = self.net(&name);
             for t in things {
+                // Lines of copper with a net are tracks.
+                if let Thing::Drawing(i) = t
+                    && let Some(track) = track_of(&self.drawings[i], net)
+                {
+                    self.tracks.push(track);
+                    gone.push(i);
+                    continue;
+                }
                 match t {
                     Thing::Pad(f, p) => self.footprints[f].pads[p].net = net,
                     Thing::Track(i) => self.tracks[i].net = net,
@@ -130,8 +138,25 @@ impl Board {
                 }
             }
         }
+        gone.sort_unstable();
+        gone.dedup();
+        for i in gone.into_iter().rev() {
+            self.drawings.remove(i);
+        }
         count
     }
+}
+
+/// A line or an arc on one copper layer as a track.
+fn track_of(d: &Drawing, net: Net) -> Option<Track> {
+    let layer = d.layers.iter().next().filter(|l| l.is_copper() && d.layers.iter().count() == 1)?;
+    let (start, mid, end) = match &d.geometry {
+        Geometry::Line(a, b) => (*a, None, *b),
+        Geometry::Arc(a) => (a.start, Some(a.mid), a.end),
+        _ => return None,
+    };
+    let is_plain = d.fill == ecad_geom::Fill::None && d.width > 0;
+    is_plain.then_some(Track { start, mid, end, width: d.width, layer, net, locked: d.locked, mask_opening: None, group: d.group })
 }
 
 #[cfg(test)]

@@ -44,14 +44,16 @@ impl<'a> Converter<'a> {
             let older = o.all("pcbpoly").filter_map(shape::area).map(Geometry::Polygon);
             self.board.drawings.extend(polygons.chain(older).map(|g| Drawing::line(g, width, layer)));
         }
-        for (t, layer) in self.drawn_on("text") {
+        // Letters on the layer of the edge are no edge.
+        let beside = |l: Layer| if l == Layer::EDGE { Layer::DWGS } else { l };
+        for (t, layer) in self.drawn_on("text").into_iter().map(|(t, l)| (t, beside(l))) {
             let words = plain(t.text(0));
             if !words.trim().is_empty() {
                 let made = text::text(&words, t, t.place(), &self.style(t), layer);
                 self.board.texts.push(made);
             }
         }
-        for (a, layer) in self.drawn_on("attr") {
+        for (a, layer) in self.drawn_on("attr").into_iter().map(|(a, l)| (a, beside(l))) {
             // Those of the board itself, which show their words if they are to be seen.
             if a.is("isvisible") && !a.text(1).trim().is_empty() {
                 let made = text::text(&plain(a.text(1)), a, a.place(), &self.style(a), layer);
@@ -137,6 +139,7 @@ impl<'a> Converter<'a> {
 
     pub fn dimensions(&mut self) {
         for (d, layer) in self.drawn_on("dimension") {
+            let layer = if layer == Layer::EDGE { Layer::DWGS } else { layer };
             match self.measured(d, layer) {
                 Some(made) => self.board.dimensions.push(made),
                 None => self.drawn_dimension(d, layer),

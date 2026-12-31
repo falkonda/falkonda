@@ -7,7 +7,7 @@ use ecad_import::board::{Layer, Text};
 use std::collections::HashMap;
 
 /// How high and wide capitals are, for the height of the letters made of lines.
-const LINES: (f64, f64) = (0.7, 0.7);
+const LINES: (f64, f64) = (0.66, 0.66);
 /// The same for fonts of Windows, whose height is that of a whole line.
 const FONT: (f64, f64) = (0.62, 0.62);
 
