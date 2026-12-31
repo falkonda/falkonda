@@ -53,17 +53,31 @@ Exec={p} --remove
 ")
 }
 
-/// Writes beside the old one first: that may be running, or the disk may be full. And the version before may be kept as
-/// another name of the same file, so it is never written over.
-fn copy(from: &Path, to: &Path) -> io::Result<()> {
-    let new = to.with_extension("new");
-    std::fs::copy(from, &new).and_then(|_| std::fs::rename(&new, to)).inspect_err(|_| { let _ = std::fs::remove_file(&new); })
+/// All files of the program, each written beside the old one first: that may be running, or the disk may be full, and then all
+/// of them stay as they were. And the version before may be kept as another name of the same file, so it is never written over.
+fn copy(files: &[(PathBuf, PathBuf)]) -> io::Result<()> {
+    let new = |to: &Path| { let mut n = to.as_os_str().to_owned(); n.push(".new"); PathBuf::from(n) };
+    let done = files.iter().try_for_each(|(from, to)| {
+        if let Some(f) = to.parent() { std::fs::create_dir_all(f)?; }
+        std::fs::copy(from, new(to)).map(|_| ())
+    }).and_then(|()| files.iter().try_for_each(|(_, to)| std::fs::rename(new(to), to)));
+    if done.is_err() { for (_, to) in files { let _ = std::fs::remove_file(new(to)); } }
+    done
 }
-fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for f in std::fs::read_dir(from)? { let f = f?; let to = to.join(f.file_name()); if f.file_type()?.is_dir() { copy_all(&f.path(), &to)?; } else { copy(&f.path(), &to)?; } }
-    Ok(())
+fn all_in(from: &Path, to: &Path) -> io::Result<Vec<(PathBuf, PathBuf)>> {
+    let mut l = vec![];
+    for f in std::fs::read_dir(from)? { let f = f?; let to = to.join(f.file_name()); if f.file_type()?.is_dir() { l.extend(all_in(&f.path(), &to)?); } else { l.push((f.path(), to)); } }
+    Ok(l)
 }
+/// What went wrong with the files, in words that help.
+fn why(e: &io::Error, data: &Path, size: u64) -> String {
+    match e.kind() {
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => format!("Falkonda could not be installed: the disk is full. It needs {} MB free in {}, also where an older version is replaced.", size.div_ceil(1_000_000), data.display()),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => format!("Falkonda could not be installed: nothing may be written to {}. The folder belongs to somebody else, or its disk is read-only.", data.display()),
+        _ => format!("Falkonda could not be installed in {}: {e}", data.display()),
+    }
+}
+fn size(program: &Path) -> u64 { [Some(program.to_path_buf()), program.parent().map(|p| p.join(BESIDE))].into_iter().flatten().filter_map(|p| p.metadata().ok()).map(|m| m.len()).sum() }
 fn gone(p: &Path) -> io::Result<()> { match std::fs::remove_file(p) { Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e), _ => Ok(()) } }
 
 /// Installs `program`, with what lies beside it, below `data`. The command `ecad` in `commands` leads here from then on, unless
@@ -72,13 +86,17 @@ fn put(program: &Path, data: &Path, commands: Option<&Path>, shared: &[PathBuf])
     let home = data.join(HOME);
     let to = home.join(PROGRAM);
     std::fs::create_dir_all(&home)?;
+    // a double click may start it twice: the second one waits
+    let _alone = std::fs::File::open(&home).and_then(|f| f.lock().map(|()| f));
     let (there, moves) = (to.is_file(), is_from_board_app(program, data));
     // who has this program already gets its new versions from there, and this one may be an older one
     if !(there && moves) && std::fs::canonicalize(program).ok() != std::fs::canonicalize(&to).ok() {
-        copy(program, &to)?;
         let from = program.parent().unwrap_or(Path::new("."));
-        if from.join(BESIDE).is_file() { copy(&from.join(BESIDE), &home.join(BESIDE))?; }
-        if from.join(LICENCES).is_dir() { copy_all(&from.join(LICENCES), &home.join(LICENCES))?; }
+        let mut files = vec![];
+        if from.join(BESIDE).is_file() { files.push((from.join(BESIDE), home.join(BESIDE))); }
+        if from.join(LICENCES).is_dir() { files.extend(all_in(&from.join(LICENCES), &home.join(LICENCES))?); }
+        files.push((program.into(), to.clone()));
+        copy(&files)?;
     }
     let before = BEFORE.iter().any(|b| data.join(b).is_file() || data.join(b).with_extension(ASIDE).is_file() || shared.iter().any(|s| s.join(b).is_file()));
     for (f, text) in FILES.into_iter().chain([(ENTRY, &entry(&to, &data.join(FILES[0].0), before)[..])]) {
@@ -150,7 +168,7 @@ fn take(data: &Path, commands: Option<&Path>) -> io::Result<()> {
     if stands_in(data) {
         gone(&old_board(data))?;
         let kept = data.join("ecad/before/ecad-app");
-        if kept.is_file() { copy(&kept, &old_board(data))?; }
+        if kept.is_file() { copy(&[(kept, old_board(data))])?; }
     }
     for b in BEFORE {
         let own = data.join(b);
@@ -192,7 +210,7 @@ pub fn install() -> Result<PathBuf, String> {
     if !cfg!(target_os = "linux") { return Err("only Linux has this menu".into()); }
     let data = data_folder().ok_or("there is no home folder")?;
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    let to = put(&me, &data, command_folder().as_deref(), &shared()).map_err(|e| format!("Falkonda could not be installed in {}: {e}", data.display()))?;
+    let to = put(&me, &data, command_folder().as_deref(), &shared()).map_err(|e| why(&e, &data, size(&me)))?;
     refresh(&data);
     Ok(to)
 }
@@ -225,6 +243,26 @@ mod tests {
         (t, data, bin, usr)
     }
 
+    /// A double click starts it twice, and a file that cannot be written leaves the version that is there whole.
+    #[test]
+    fn twice_at_once_and_half_a_new_one() {
+        let (t, data, bin, usr) = home("twice");
+        let all = |l: &[&str]| { for (f, s) in ["new/Install Falkonda", "new/cad-exchange", "new/licences/kernel/NOTICE"].iter().zip(l) { write(&t.0.join(f), s); } };
+        let put = || put(&t.0.join("new/Install Falkonda"), &data, Some(&bin), std::slice::from_ref(&usr));
+        std::thread::scope(|s| { for h in (0..8).map(|_| s.spawn(put)).collect::<Vec<_>>() { h.join().unwrap().unwrap(); } });
+        let now = || (read(&data.join("falkonda/falkonda")), read(&data.join("falkonda/cad-exchange")));
+        assert_eq!(now(), ("both".into(), "exchange".into()));
+        all(&["both 2", "exchange 2", "notice 2"]);
+        // something stands where the last file is written first
+        std::fs::create_dir_all(data.join("falkonda/falkonda.new")).unwrap();
+        assert!(put().is_err());
+        assert_eq!(now(), ("both".into(), "exchange".into()));
+        assert!(!data.join("falkonda/cad-exchange.new").exists());
+        std::fs::remove_dir(data.join("falkonda/falkonda.new")).unwrap();
+        put().unwrap();
+        assert_eq!(now(), ("both 2".into(), "exchange 2".into()));
+        assert!(why(&io::ErrorKind::StorageFull.into(), &data, 543_947_536).contains("544 MB free"));
+    }
     #[test]
     fn both_programs_from_before_step_back_and_return() {
         let (t, data, bin, usr) = home("back");
