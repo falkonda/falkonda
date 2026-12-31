@@ -131,16 +131,17 @@ impl Live {
                 near.sensors.push(Beside { part, gadget: Gadget::new(part as u8, &names, now), is_near: false });
             }
         }
-        near.shown.retain(|s| s.2 + GONE > now);
         for phone in &mut near.phones {
             asks.extend(phone.hand.go_on(now).into_iter().map(|ask| (phone.part, ask)));
         }
         for beside in &mut near.sensors {
             // Those that have joined it are not found by others, but it still knows them.
             let is_taken = |part: u32| near.pairs.iter().any(|p| p.to == part && p.from != beside.part);
-            let others = near.shown.iter().filter(|s| s.0 != beside.part && !is_taken(s.0));
+            let others = near.shown.iter().filter(|s| s.0 != beside.part);
+            // Where another chip can be joined, the program is probably meant for that one.
+            beside.is_near = beside.gadget.is_near.unwrap_or(!others.clone().any(|s| s.1.is_open));
+            let others = others.filter(|s| s.2 + GONE > now && !is_taken(s.0));
             let mut shown: Vec<Shown> = others.map(|s| s.1.clone()).collect();
-            beside.is_near = beside.gadget.is_near.unwrap_or(!shown.iter().any(|s| s.is_open));
             if beside.is_near {
                 beside.gadget.go_on(now);
                 shown.push(beside.gadget.sensor.shown());

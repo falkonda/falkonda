@@ -156,3 +156,32 @@ fn boards_with_an_s2_blink_read_and_give_a_voltage() {
     waves_and_says(&mut t, turn);
     assert_eq!(t.live.lights()[0].amps, 0.0);
 }
+
+/// Two boards on one, of which one looks for the other over Bluetooth. The programs are Espressif's examples Client and
+/// Server for the Arduino core, which aren't in the repository: `ECAD_CLIENT` and `ECAD_SERVER` say where they are.
+#[test]
+#[ignore = "needs two programs that aren't in the repository"]
+fn two_chips_find_each_other() {
+    let program = |name: &str| read_firmware(&std::fs::read(std::env::var(name).unwrap()).unwrap()).unwrap();
+    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10"];
+    let numbers: Vec<String> = (1..=names.len()).map(|n| n.to_string()).collect();
+    let net = |name: &str| match name {
+        "GND" => "GND",
+        "3V3" => "+3.3V",
+        _ => "",
+    };
+    let pads: Vec<_> = numbers.iter().zip(names).map(|(n, name)| (&**n, net(name), name, "passive")).collect();
+    let boards = ["U1", "U2"].map(|name| part("Module:Board", name, "XIAO-ESP32-C6", &pads));
+    let [a, b] = boards;
+    let mut t = Table::new(&[a, b, resistor("R1", "10k", "+3.3V", "GND")]);
+    let parts: Vec<u32> = t.live.processors().iter().map(|p| p.part).collect();
+    t.live.load(parts[0], &program("ECAD_CLIENT")).unwrap();
+    t.live.load(parts[1], &program("ECAD_SERVER")).unwrap();
+    t.run(6.0);
+    let said = |t: &mut Table, k: usize| String::from_utf8_lossy(&t.live.said(parts[k])).into_owned();
+    let client = said(&mut t, 0);
+    println!("{client}\n{}", said(&mut t, 1));
+    assert!(client.contains("Connected"));
+    assert_eq!(t.live.joined_chips(), [(parts[0], parts[1])]);
+    assert!(!t.live.sensors()[0].is_near);
+}
