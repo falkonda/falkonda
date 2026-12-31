@@ -46,6 +46,7 @@ mod note;
 mod pins;
 mod ready;
 mod relay;
+mod shock;
 mod sounder;
 mod spread;
 mod report;
@@ -74,6 +75,7 @@ pub use live::{
 };
 pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
+pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, Near, Reach, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
 pub use note::{During, Note, degrees};
 pub use pins::pins;
