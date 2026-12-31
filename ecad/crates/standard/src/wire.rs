@@ -26,6 +26,8 @@ struct Part {
     /// The thickest that the wire can be.
     wire: f64,
     hole: f64,
+    /// Each lead has a second hole so much nearer to the other lead, for parts with a smaller pitch.
+    second: f64,
     /// Lead 1 is the plus of a capacitor or the cathode of a diode.
     mark: Mark,
 }
@@ -62,13 +64,17 @@ const DIODES: [Axial; 4] = [
 /// Thickness, the thickest wire, hole, and how far apart the wires are. Panasonic FC, FR and M: 0.45, 0.5,
 /// 0.6 or 0.8 mm of wire, each up to 0.05 mm more.
 type Can = (&'static str, f64, f64, &'static [&'static str]);
-const CANS: [Can; 7] = [
+const CANS: [Can; 10] = [
     ("4.0", 0.5, 0.7, &["1.50", "2.00"]),
     ("5.0", 0.55, 0.8, &["2.00", "2.50"]),
     ("6.3", 0.55, 0.8, &["2.50"]),
+    // Between two sizes that the makers have: the wire of the thicker one.
+    ("7.5", 0.65, 0.8, &["2.50"]),
     ("8.0", 0.65, 0.8, &["2.50", "3.50", "3.80", "5.00"]),
     ("10.0", 0.65, 1.0, &["2.50", "3.50", "3.80", "5.00", "7.50"]),
     ("12.5", 0.85, 1.2, &["2.50", "5.00", "7.50"]),
+    ("13.0", 0.85, 1.2, &["2.50", "5.00", "7.50"]),
+    ("14.0", 0.85, 1.2, &["5.00", "7.50"]),
     ("16.0", 0.85, 1.2, &["7.50"]),
 ];
 
@@ -114,6 +120,135 @@ const FILMS: [Film; 9] = [
     ),
 ];
 
+/// More of them. MKT: EPCOS B32560 to B32564, wires of 0.5, 0.5, 0.8, 0.8 and 0.8 mm. The others: Wima
+/// FKP 3 (05.25), MKS 02 (02.14) and MKS 4.
+const MORE_FILMS: [Film; 18] = [
+    ("4.6", &["2.0", "3.0", "3.8", "4.6", "5.5"], "2.50", "_MKS02_FKP02", 0.45, 0.7),
+    ("7.0", &["2.0", "2.5", "3.5", "4.5", "6.0"], "5.00", "", 0.55, 0.8),
+    ("7.5", &["6.5"], "5.00", "", 0.55, 0.8),
+    (
+        "9.0",
+        &[
+            "2.5", "2.6", "2.7", "3.2", "3.3", "3.4", "3.6", "3.8", "3.9", "4.0", "4.2", "4.9",
+            "5.1", "5.7", "6.4", "6.7", "7.7", "8.5", "9.5", "9.8",
+        ],
+        "7.50",
+        "_MKT",
+        0.55,
+        0.8,
+    ),
+    ("10.0", &["3.0", "4.0"], "7.50", "_FKS3_FKP3", 0.65, 1.0),
+    (
+        "11.0",
+        &["2.8", "3.4", "3.5", "4.2", "4.3", "5.1", "5.3", "6.3", "6.4", "7.3", "8.8"],
+        "10.00",
+        "_MKT",
+        0.55,
+        0.8,
+    ),
+    (
+        "11.5",
+        &[
+            "2.0", "2.6", "2.8", "3.2", "3.5", "3.6", "4.0", "4.3", "4.5", "5.0", "5.1", "5.2",
+            "5.6", "6.4", "6.6", "6.9", "7.3", "7.5", "7.8", "8.0", "8.8", "9.5", "9.8",
+        ],
+        "10.00",
+        "_MKT",
+        0.55,
+        0.8,
+    ),
+    ("13.0", &["3.0", "8.0"], "10.00", "_FKS3_FKP3_MKS4", 0.65, 1.0),
+    ("13.5", &["4.0", "5.0"], "10.00", "_FKS3_FKP3_MKS4", 0.65, 1.0),
+    (
+        "16.5",
+        &[
+            "4.7", "4.9", "5.0", "6.0", "7.0", "7.3", "8.7", "8.9", "9.0", "9.2", "10.7", "10.9",
+            "11.2", "11.8", "13.5", "13.7", "13.9",
+        ],
+        "15.00",
+        "_MKT",
+        0.85,
+        1.1,
+    ),
+    ("18.0", &["5.0", "6.0", "7.0", "8.0", "9.0", "11.0"], "15.00", "_FKS3_FKP3", 0.85, 1.2),
+    ("19.0", &["11.0"], "15.00", "_MKS4", 0.85, 1.2),
+    (
+        "24.0",
+        &["7.0", "8.3", "8.6", "10.1", "10.3", "10.9", "12.2", "12.6", "12.8"],
+        "22.50",
+        "_MKT",
+        0.85,
+        1.2,
+    ),
+    ("26.5", &["5.0", "11.5"], "22.50", "_MKS4", 0.85, 1.2),
+    ("28.0", &["8.0", "10.0", "12.0"], "22.50", "_MKS4", 0.85, 1.2),
+    (
+        "29.0",
+        &[
+            "7.6", "7.8", "7.9", "9.1", "9.6", "11.0", "11.9", "12.2", "13.0", "13.8", "14.2",
+            "16.0",
+        ],
+        "27.50",
+        "_MKT",
+        0.85,
+        1.2,
+    ),
+    ("33.0", &["13.0", "15.0", "20.0"], "27.50", "_MKS4", 0.85, 1.2),
+    ("41.5", &["9.0", "11.0"], "37.50", "_MKS4", 1.05, 1.4),
+];
+
+/// With two holes for each wire: length, width, the smaller and the larger pitch.
+const TWO_PITCHES: [[&str; 4]; 3] = [
+    ["7.0", "3.5", "2.50", "5.00"],
+    ["10.0", "5.0", "5.00", "7.50"],
+    ["13.0", "6.5", "7.50", "10.00"],
+];
+
+/// Drops of tantalum: Kyocera AVX TAP, wires of 0.5 mm up to 0.05 mm more, 2.5 or 5 mm apart.
+const DROPS: [&str; 8] = ["4.5", "5.0", "5.5", "6.0", "7.0", "8.0", "9.0", "10.5"];
+
+/// Large cans that snap in: thickness. Kemet ELX, Nichicon and Vishay 093 PMG-SI want holes of 2.0 mm,
+/// 10 mm apart; the leads are 1.5 by 0.8 mm.
+const SNAP_IN: [&str; 7] = ["22.0", "24.0", "25.0", "26.0", "30.0", "35.0", "40.0"];
+
+/// Lying: length, thicknesses, pitch, wire and hole.
+type Long = (&'static str, &'static [&'static str], &'static str, f64, f64);
+
+/// Ceramic ones. Kemet Aximax: 0.51 mm, up to 0.025 mm more.
+const LYING_CERAMIC: [Long; 8] = [
+    ("3.8", &["2.6"], "7.50", 0.54, 0.8),
+    ("3.8", &["2.6"], "10.00", 0.54, 0.8),
+    ("3.8", &["2.6"], "12.50", 0.54, 0.8),
+    ("3.8", &["2.6"], "15.00", 0.54, 0.8),
+    ("5.1", &["3.1"], "7.50", 0.54, 0.8),
+    ("5.1", &["3.1"], "10.00", 0.54, 0.8),
+    ("5.1", &["3.1"], "12.50", 0.54, 0.8),
+    ("5.1", &["3.1"], "15.00", 0.54, 0.8),
+];
+
+/// Electrolytic ones. Vishay 021 ASM, 118 AHT and 138 AML have wires of 0.6 mm, 0.8 mm from 18 mm of length
+/// on. Kemet PEG124 and PEG130 have 0.8 mm, and 1.0 mm if the can is 20 mm thick.
+const LYING_CANS: [Long; 18] = [
+    ("10.0", &["4.5", "6.0"], "15.00", 0.65, 1.0),
+    ("11.0", &["8.0"], "15.00", 0.65, 1.0),
+    ("11.0", &["5.0", "6.0"], "18.00", 0.85, 1.2),
+    ("18.0", &["6.5", "8.0", "10.0"], "25.00", 0.85, 1.2),
+    ("20.0", &["10.0", "13.0"], "26.00", 0.85, 1.2),
+    ("21.0", &["8.0"], "28.00", 0.85, 1.2),
+    ("25.0", &["10.0"], "30.00", 0.85, 1.2),
+    ("26.5", &["20.0"], "33.00", 1.03, 1.4),
+    ("29.0", &["10.0", "13.0", "16.0"], "35.00", 0.85, 1.2),
+    ("29.0", &["20.0"], "35.00", 1.03, 1.4),
+    ("30.0", &["10.0", "12.5", "15.0", "18.0"], "35.00", 0.85, 1.2),
+    ("34.5", &["20.0"], "41.00", 1.03, 1.4),
+    ("37.0", &["13.0", "16.0"], "43.00", 0.85, 1.2),
+    ("37.0", &["20.0"], "43.00", 1.03, 1.4),
+    ("38.0", &["18.0", "21.0"], "44.00", 0.85, 1.2),
+    ("40.0", &["16.0"], "48.00", 0.85, 1.2),
+    ("42.5", &["20.0"], "49.00", 1.03, 1.4),
+    ("46.0", &["20.0"], "52.00", 1.03, 1.4),
+];
+
 /// Ceramic discs: thickness of the disc from the side, its diameters, and pitches. The wires are up to
 /// 0.65 mm thick at Vishay (D series, 561R) and Murata (DE2).
 type Disc = (&'static str, &'static [&'static str], &'static [&'static str]);
@@ -152,6 +287,7 @@ pub(crate) fn resistors() -> Vec<(String, String)> {
             pitch: number(pitch),
             wire,
             hole,
+            second: 0.0,
             mark: Mark::None,
         };
         out.extend(lying.iter().map(|p| part(p, "Horizontal", Body::Lying { long, thick })));
@@ -173,6 +309,7 @@ pub(crate) fn crystals() -> Vec<(String, String)> {
         pitch: 4.88,
         wire: 0.48,
         hole: 0.8,
+        second: 0.0,
         mark: Mark::None,
     };
     vec![part.file()]
@@ -193,6 +330,7 @@ pub(crate) fn diodes() -> Vec<(String, String)> {
             pitch: number(pitch),
             wire,
             hole,
+            second: 0.0,
             mark: Mark::Cathode,
         };
         for p in lying {
@@ -207,6 +345,134 @@ pub(crate) fn diodes() -> Vec<(String, String)> {
     out.iter().map(Part::file).collect()
 }
 
+/// Inductors with a wire at each end: length, thickness, maker and series, the thickest wire, hole, and
+/// how far apart the wires are, lying and standing. Vishay 34014 (IHA), 34030 (IM) and 34035 (IM-10).
+type Coil = (
+    &'static str,
+    &'static str,
+    &'static str,
+    f64,
+    f64,
+    &'static [&'static str],
+    &'static [&'static str],
+);
+const COILS: [Coil; 11] = [
+    ("5.3", "2.2", "Vishay_IM-1", 0.55, 0.8, &["7.62", "10.16"], &["2.54"]),
+    ("6.6", "2.7", "Vishay_IM-2", 0.55, 0.8, &["10.16"], &["2.54"]),
+    ("24.0", "7.1", "Vishay_IM-10-28", 0.77, 1.0, &["30.48"], &["5.08"]),
+    ("16.0", "9.5", "Vishay_IM-10-37", 0.77, 1.0, &["20.32"], &["5.08"]),
+    ("17.5", "12.0", "Vishay_IM-10-46", 0.77, 1.0, &["20.32"], &["7.62"]),
+    ("20.3", "12.1", "Vishay_IHA-101", 0.87, 1.2, &["28.50"], &["7.62"]),
+    ("20.3", "12.7", "Vishay_IHA-201", 0.87, 1.2, &["25.40"], &["7.62"]),
+    ("23.4", "12.7", "Vishay_IHA-203", 0.87, 1.2, &["32.00"], &["7.62"]),
+    ("26.7", "12.1", "Vishay_IHA-103", 0.87, 1.2, &["35.00"], &["7.62"]),
+    ("26.7", "14.0", "Vishay_IHA-104", 0.87, 1.2, &["35.00"], &["7.62"]),
+    ("29.9", "14.0", "Vishay_IHA-105", 0.87, 1.2, &["38.00"], &["7.62"]),
+];
+
+/// Upright ones: thickness, pitch, maker and series, the thickest wire with this pitch, hole. Vishay 34015
+/// (IHB), Murata KMP_1400C, Fastron 07HCP.
+type Drum = (&'static str, &'static str, &'static str, f64, f64);
+const DRUMS: [Drum; 32] = [
+    ("16.8", "11.43", "Vishay_IHB-1", 1.15, 1.4),
+    ("16.8", "12.07", "Vishay_IHB-1", 0.723, 1.0),
+    ("16.8", "12.70", "Vishay_IHB-1", 0.644, 1.0),
+    ("21.0", "14.61", "Vishay_IHB-2", 0.912, 1.3),
+    ("21.0", "15.00", "Vishay_IHB-2", 0.51, 0.8),
+    ("21.0", "15.24", "Vishay_IHB-2", 0.912, 1.2),
+    ("21.0", "15.75", "Vishay_IHB-2", 1.29, 1.6),
+    ("27.9", "18.29", "Vishay_IHB-3", 0.912, 1.8),
+    ("27.9", "19.05", "Vishay_IHB-3", 1.45, 1.8),
+    ("27.9", "20.07", "Vishay_IHB-3", 1.83, 2.1),
+    ("40.6", "27.18", "Vishay_IHB-4", 0.573, 1.0),
+    ("40.6", "27.94", "Vishay_IHB-4", 1.83, 2.2),
+    ("40.6", "26.16", "Vishay_IHB-5", 0.912, 1.3),
+    ("40.6", "27.94", "Vishay_IHB-5", 1.83, 2.2),
+    ("40.6", "28.70", "Vishay_IHB-5", 2.05, 2.4),
+    ("50.8", "33.27", "Vishay_IHB-6", 1.15, 1.6),
+    ("50.8", "34.29", "Vishay_IHB-6", 1.45, 1.9),
+    ("50.8", "35.81", "Vishay_IHB-6", 1.83, 2.1),
+    ("50.8", "36.32", "Vishay_IHB-6", 2.59, 2.9),
+    ("50.8", "38.86", "Vishay_IHB-6", 2.59, 2.9),
+    ("24.4", "22.90", "Murata_1400series", 0.34, 0.8),
+    ("24.4", "23.10", "Murata_1400series", 0.54, 1.0),
+    ("24.4", "23.40", "Murata_1400series", 0.76, 1.5),
+    ("24.4", "23.70", "Murata_1400series", 1.08, 2.1),
+    ("24.4", "23.90", "Murata_1400series", 1.3, 2.6),
+    ("29.8", "28.30", "Murata_1400series", 0.34, 0.8),
+    ("29.8", "28.50", "Murata_1400series", 0.54, 1.0),
+    ("29.8", "28.80", "Murata_1400series", 0.79, 1.5),
+    ("29.8", "29.00", "Murata_1400series", 1.02, 2.0),
+    ("29.8", "29.30", "Murata_1400series", 1.3, 2.6),
+    ("7.8", "5.00", "Fastron_07HCP", 0.7, 1.3),
+    ("8.7", "5.00", "Fastron_07HCP", 0.7, 1.3),
+];
+
+/// Ring cores that lie: Vishay 34079, Bourns 2300 of 07/09.
+const LYING_RINGS: [Drum; 11] = [
+    ("16.8", "14.70", "Vishay_TJ3", 0.813, 1.2),
+    ("16.8", "14.70", "Vishay_TJ3_BigPads", 0.813, 1.5),
+    ("22.4", "19.80", "Vishay_TJ4", 0.813, 1.5),
+    ("25.4", "22.90", "Vishay_TJ5", 0.813, 1.2),
+    ("25.4", "22.90", "Vishay_TJ5_BigPads", 0.813, 1.5),
+    ("35.1", "31.00", "Vishay_TJ6", 1.14, 1.5),
+    ("41.9", "37.60", "Vishay_TJ7", 1.14, 1.5),
+    ("49.3", "44.60", "Vishay_TJ8", 1.3, 1.7),
+    ("69.1", "63.20", "Vishay_TJ9", 1.63, 2.0),
+    ("32.5", "28.90", "Bourns_2300", 1.35, 1.5),
+    ("32.5", "30.00", "Bourns_2300", 1.68, 2.0),
+];
+
+pub(crate) fn inductors() -> Vec<(String, String)> {
+    let part = |name, about, body, pitch: &str, wire, hole| Part {
+        library: "Inductor_THT",
+        name,
+        about,
+        tags: "inductor choke",
+        body,
+        pitch: number(pitch),
+        wire,
+        hole,
+        second: 0.0,
+        mark: Mark::None,
+    };
+    let mut out = Vec::new();
+    for (l, d, series, wire, hole, lying, standing) in COILS {
+        let (long, thick, who) = (number(l), number(d), series.replace('_', " "));
+        for (way, pitches) in [("Horizontal", lying), ("Vertical", standing)] {
+            for pitch in pitches {
+                let name = format!("L_Axial_L{l}mm_D{d}mm_P{pitch}mm_{way}_{series}");
+                let about = format!(
+                    "Inductor with a wire at each end, {who}, {l} x {d} mm, wires {pitch} mm apart"
+                );
+                let body = match way {
+                    "Horizontal" => Body::Lying { long, thick },
+                    _ => Body::Standing { thick, at_second: false },
+                };
+                out.push(part(name, about, body, pitch, wire, hole));
+            }
+        }
+    }
+    for (thick, pitch, series, wire, hole) in DRUMS {
+        let name = format!("L_Radial_D{thick}mm_P{pitch}mm_{series}");
+        let about = format!(
+            "Inductor with wires, {}, {thick} mm thick, wires {pitch} mm apart",
+            series.replace('_', " ")
+        );
+        out.push(part(name, about, Body::Can { thick: number(thick) }, pitch, wire, hole));
+    }
+    for (thick, pitch, series, wire, hole) in LYING_RINGS {
+        let name = format!("L_Toroid_Horizontal_D{thick}mm_P{pitch}mm_{series}");
+        let about = format!(
+            "Inductor on a ring core that lies on the board, {}, {thick} mm across, wires {pitch} mm \
+             apart",
+            series.replace("_BigPads", ", large pads").replace('_', " ")
+        );
+        out.push(part(name, about, Body::Can { thick: number(thick) }, pitch, wire, hole));
+    }
+    out.iter().map(Part::file).collect()
+}
+
 pub(crate) fn capacitors() -> Vec<(String, String)> {
     let part = |name: String, about: String, body, pitch: &str, wire, hole| Part {
         library: "Capacitor_THT",
@@ -217,11 +483,12 @@ pub(crate) fn capacitors() -> Vec<(String, String)> {
         pitch: number(pitch),
         wire,
         hole,
+        second: 0.0,
         mark: Mark::None,
     };
     let mut out = Vec::new();
-    let large: Can = ("18.0", 0.85, 1.2, &["7.50"]);
-    for (thick, wire, hole, pitches) in CANS.into_iter().chain([large]) {
+    let large: [Can; 2] = [("17.0", 0.85, 1.2, &["7.50"]), ("18.0", 0.85, 1.2, &["7.50"])];
+    for (thick, wire, hole, pitches) in CANS.into_iter().chain(large) {
         for pitch in pitches {
             // Wires that are bent so near to each other leave no room for a larger ring.
             let hole = if thick == "10.0" && *pitch == "2.50" { 0.8 } else { hole };
@@ -244,8 +511,60 @@ pub(crate) fn capacitors() -> Vec<(String, String)> {
             out.push(part(name, about, Body::Can { thick: number(thick) }, pitch, wire, hole));
         }
     }
+    for thick in DROPS {
+        for pitch in ["2.50", "5.00"] {
+            let name = format!("CP_Radial_Tantal_D{thick}mm_P{pitch}mm");
+            let about = format!(
+                "Tantalum capacitor with wires, {thick} mm thick, {pitch} mm apart, plus at 1"
+            );
+            let body = Body::Can { thick: number(thick) };
+            out.push(Part { mark: Mark::Plus, ..part(name, about, body, pitch, 0.55, 0.8) });
+        }
+    }
+    for thick in SNAP_IN {
+        let name = format!("CP_Radial_D{thick}mm_P10.00mm_SnapIn");
+        let about = format!(
+            "Electrolytic capacitor that snaps in, {thick} mm thick, leads 10 mm apart, plus at 1"
+        );
+        let body = Body::Can { thick: number(thick) };
+        // From corner to corner of the lead.
+        let lead = 1.5_f64.hypot(0.8);
+        out.push(Part { mark: Mark::Plus, ..part(name, about, body, "10.00", lead, 2.0) });
+    }
+    for (long, sizes, pitch, wire, hole) in LYING_CANS {
+        for thick in sizes {
+            let name = format!("CP_Axial_L{long}mm_D{thick}mm_P{pitch}mm_Horizontal");
+            let about = format!(
+                "Electrolytic capacitor with a wire at each end, {long} x {thick} mm, {pitch} mm \
+                 apart, plus at 1"
+            );
+            let body = Body::Lying { long: number(long), thick: number(thick) };
+            out.push(Part { mark: Mark::Plus, ..part(name, about, body, pitch, wire, hole) });
+        }
+    }
+    for (long, sizes, pitch, wire, hole) in LYING_CERAMIC {
+        for thick in sizes {
+            let name = format!("C_Axial_L{long}mm_D{thick}mm_P{pitch}mm_Horizontal");
+            let about = format!(
+                "Ceramic capacitor with a wire at each end, {long} x {thick} mm, {pitch} mm apart"
+            );
+            let body = Body::Lying { long: number(long), thick: number(thick) };
+            out.push(part(name, about, body, pitch, wire, hole));
+        }
+    }
+    for [long, wide, near, far] in TWO_PITCHES {
+        let name = format!("C_Rect_L{long}mm_W{wide}mm_P{near}mm_P{far}mm");
+        let about = format!(
+            "Film capacitor with wires, {long} x {wide} mm, wires {near} or {far} mm apart"
+        );
+        let body = Body::Block { long: number(long), wide: number(wide) };
+        let second = (number(far) - number(near)) / 2.0;
+        out.push(Part { second, ..part(name, about, body, far, 0.55, 0.8) });
+    }
     let widest: Film = ("7.2", &["8.5"], "5.00", "_FKP2_FKP2_MKS2_MKP2", 0.55, 0.8);
-    for (long, widths, pitch, series, wire, hole) in FILMS.into_iter().chain([widest]) {
+    for (long, widths, pitch, series, wire, hole) in
+        FILMS.into_iter().chain(MORE_FILMS).chain([widest])
+    {
         for wide in widths {
             let name = format!("C_Rect_L{long}mm_W{wide}mm_P{pitch}mm{series}");
             let about =
@@ -336,7 +655,11 @@ impl Part {
         }
         self.print_mark(&mut page, at, half, clear);
         let mut text = String::new();
-        for (name, x) in [("1", 0.0), ("2", self.pitch)] {
+        let mut pads = vec![("1", 0.0), ("2", self.pitch)];
+        if self.second > 0.0 {
+            pads.extend([("1", self.second), ("2", self.pitch - self.second)]);
+        }
+        for (name, x) in pads {
             let (shape, round) = match name {
                 "1" if self.mark != Mark::None => ("roundrect", " (roundrect_rratio 0.15)"),
                 _ => ("circle", ""),
@@ -352,7 +675,8 @@ impl Part {
         }
         // KiCad has no body for some that stand. The program then makes one from the drawing.
         let lacks = matches!(self.body, Body::Standing { .. })
-            && ["DO-34", "P3.81"].iter().any(|n| self.name.contains(n));
+            && ["DO-34", "P3.81"].iter().any(|n| self.name.contains(n))
+            || ["_IHA-", "L_Toroid"].iter().any(|n| self.name.contains(n));
         if !lacks {
             let _ = write!(
                 text,
@@ -433,6 +757,18 @@ impl Part {
     /// What shows how a part goes in.
     fn print_mark(&self, page: &mut Page, at: f64, [x, y]: [f64; 2], clear: f64) {
         match (&self.mark, &self.body) {
+            (Mark::Plus, Body::Lying { .. }) => {
+                // Above the hole, or further to the left if the can reaches so far.
+                let a = (at - x - 0.11 - 0.65).min(0.0);
+                let b = -clear - 0.5;
+                let arm = 0.25 * y;
+                for (a, b, arm, width, layer) in
+                    [(a, b, 0.4, 0.12, "F.SilkS"), (at - x + 2.0 * arm, 0.0, arm, 0.1, "F.Fab")]
+                {
+                    page.line((a - arm, b), (a + arm, b), width, layer);
+                    page.line((a, b - arm), (a, b + arm), width, layer);
+                }
+            }
             (Mark::Plus, _) => {
                 // Above lead 1 and outside of the can.
                 let far = x + 0.11 + 0.65;

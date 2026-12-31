@@ -26,6 +26,21 @@ impl Page {
         Page::with(attr, name, about, tags, middle, 1.0, ends)
     }
 
+    /// For holes that are no part: nothing is printed beside them.
+    pub fn silent(name: &str, about: &str, tags: &str, ends: [f64; 2]) -> Page {
+        let attr = "board_only exclude_from_pos_files exclude_from_bom dnp";
+        let mut page = Page::with(attr, name, about, tags, 0.0, 0.5, ends);
+        let printed = "(layer \"F.SilkS\") ";
+        page.text = page.text.replacen(printed, &format!("{printed}(hide yes) "), 1);
+        page
+    }
+
+    /// For pads that solder is meant to join.
+    pub fn bridge(name: &str, about: &str, tags: &str, ends: [f64; 2]) -> Page {
+        let attr = "exclude_from_pos_files exclude_from_bom allow_soldermask_bridges";
+        Page::with(attr, name, about, tags, 0.0, 0.5, ends)
+    }
+
     /// The same for something that is bought and soldered through the board.
     pub fn part(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
         Page::with("through_hole", name, about, tags, middle, 1.0, ends)
