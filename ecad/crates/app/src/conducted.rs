@@ -471,11 +471,8 @@ fn spectrum(ui: &mut Ui, at: Area, y: &mut f32, item: &Item, offer: Option<&Offe
     more.extend(offer.map(|o| (trace(&o.lines), filtered())));
     let up = [(lowest / 20.0).floor() * 20.0, ((highest + 4.0) / 20.0).ceil() * 20.0];
     let levels = (0..).map(|i| up[1] - 20.0 * f64::from(i)).skip(1).take_while(|v| *v > up[0] + 1.0);
-    let mut levels: Vec<(f64, String, Color)> = levels.map(|v| (v, format!("{v:.0}"), theme::PANEL_EDGE)).collect();
-    if let Some(first) = levels.first_mut() {
-        first.1 = format!("{} dBµV", first.1);
-    }
-    let words = if offer.is_some() { "On the cable, green: with the filter" } else { "On the cable" };
+    let levels: Vec<(f64, String, Color)> = levels.map(|v| (v, format!("{v:.0}"), theme::PANEL_EDGE)).collect();
+    let words = if offer.is_some() { "dBµV on the cable, green: with the filter" } else { "dBµV on the cable" };
     let ticks = [(150e3, "150 k"), (1e6, "1 M"), (5e6, "5 M"), (30e6, "30 MHz")];
     Plot {
         words,
