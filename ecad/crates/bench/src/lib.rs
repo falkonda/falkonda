@@ -36,14 +36,14 @@ mod first;
 mod guard;
 mod heat;
 mod input;
-mod known;
+pub mod known;
 mod life;
 mod live;
 /// What logic chips do.
 pub use live::logic;
 mod lost;
 mod made;
-mod module;
+pub mod module;
 mod noise;
 mod web;
 mod note;

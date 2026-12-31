@@ -70,18 +70,18 @@ pub struct Module {
 
 /// A number with its unit in a text.
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Number<'a> {
-    least: f64,
+pub struct Number<'a> {
+    pub least: f64,
     /// Another than `least` if it is a range, as `9-36V`.
-    most: f64,
+    pub most: f64,
     is_both: bool,
-    unit: &'a str,
-    start: usize,
-    end: usize,
+    pub unit: &'a str,
+    pub start: usize,
+    pub end: usize,
 }
 
 /// All numbers with a unit in a text in capitals: `9-36V`, `±5V`, `84MA`, `3V3`, `1.5KVDC`.
-fn numbers(text: &str) -> Vec<Number<'_>> {
+pub fn numbers(text: &str) -> Vec<Number<'_>> {
     let bytes = text.as_bytes();
     // A number from here on, and where it ends.
     let number = |from: usize| -> Option<(f64, usize)> {
@@ -369,6 +369,17 @@ fn find(
     });
     let makes = makes.collect();
     Some((told, input, makes))
+}
+
+/// A supply that a module makes: its pin, what it is measured against, and the volts.
+pub type Out = (usize, usize, f64);
+
+/// The same for others, with the part of the power that comes out.
+pub fn supplies(names: &str, about: &str, pins: &[(String, Option<PinKind>)]) -> Option<(Told, [usize; 2], Vec<Out>, f64)> {
+    let (told, input, makes) = find(names, about, pins)?;
+    let watts = makes.iter().map(|m| m.2.abs() * told.amps).sum();
+    let part = efficiency(told.takes, watts);
+    Some((told, input, makes, part))
 }
 
 /// The same for a chip of a library.

@@ -24,6 +24,10 @@ fn main() {
     let libraries = Libraries::with(&Places { built_in: true, ..Places::default() });
     let (mut all, mut whole) = (Vec::new(), BTreeMap::<String, usize>::new());
     for library in &pack.symbols {
+        if words.first().is_some_and(|w| w == "names") {
+            println!("{} {}", library.name, library.parts.len());
+            continue;
+        }
         if words.first().is_some_and(|only| *only != library.name) {
             continue;
         }

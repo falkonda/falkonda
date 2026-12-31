@@ -1,7 +1,7 @@
 //! Diodes and transistors, one or several in a package, joined as the names of their pins say.
 
 use super::{About, StandIn, made};
-use ecad_roles::names::{N_FIELD, NPN, P_FIELD, PNP, ZENER, has, is_schottky, zener_volts};
+use ecad_roles::names::{light, N_FIELD, NPN, P_FIELD, PNP, ZENER, has, is_schottky, zener_volts};
 use ecad_schematic::{LibPin, LibSymbol, PinKind};
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -134,7 +134,102 @@ fn count(count: usize) -> String {
 }
 
 /// Several diodes in one package.
+/// Rectifiers of four diodes, or of six for three phases.
+fn bridge(about: &About, lib: &LibSymbol) -> Option<StandIn> {
+    let pins: Vec<&LibPin> = lib.pins.iter().filter(|p| p.body <= 1 && p.kind != PinKind::NoConnect).collect();
+    if !about.all.contains("BRIDGE") || !matches!(pins.len(), 4 | 5) || !has(&about.all, &["DIODE", "RECTIFIER"]) {
+        return None;
+    }
+    let one = |name: &str| pins.iter().find(|p| p.name == name).map(|p| p.number.as_str());
+    let (plus, minus) = (one("+")?, one("-")?);
+    let mut words = Vec::new();
+    for pin in pins.iter().filter(|p| p.name != "+" && p.name != "-") {
+        words.push(format!("silicon:{}-{plus}", pin.number));
+        words.push(format!("silicon:{minus}-{}", pin.number));
+    }
+    let says = format!("a rectifier of {} common silicon diodes", count(words.len()));
+    Some(package(&words, &[], says))
+}
+
+/// Lights of several colours, or several of one.
+fn lights(about: &About, lib: &LibSymbol) -> Option<StandIn> {
+    let is_pin = |p: &&LibPin| p.body <= 1 && p.kind != PinKind::NoConnect && !matches!(&*p.name, "NC" | "PAD" | "EP");
+    let pins: Vec<&LibPin> = lib.pins.iter().filter(is_pin).collect();
+    if !about.is_called(&["LED", "LEDS"]) || pins.len() < 3 {
+        return None;
+    }
+    // Which light, whether this is its anode, and its pin. Without a name of its own a pin belongs to all.
+    let mut ends: Vec<((u32, String), bool, &str)> = Vec::new();
+    let has_common = |c: char| pins.iter().any(|p| p.name.eq_ignore_ascii_case(&c.to_string()));
+    for pin in &pins {
+        let name = pin.name.to_uppercase().replace(['_', '-', '+'], "");
+        let (own, side): (String, String) = name.chars().partition(|c| !matches!(c, 'A' | 'K'));
+        let is_anode = match side.as_str() {
+            "A" => true,
+            "K" => false,
+            "" if has_common('A') => false,
+            "" if has_common('K') => true,
+            _ => return None,
+        };
+        let is_light = own.chars().all(|c| matches!(c, 'R' | 'G' | 'B' | 'W' | 'Y') || c.is_ascii_digit());
+        if own.len() > 2 || !is_light {
+            return None;
+        }
+        ends.push(((pin.unit, own), is_anode, &pin.number));
+    }
+    let mut words = Vec::new();
+    let mut names: Vec<&(u32, String)> = ends.iter().map(|e| &e.0).filter(|k| !k.1.is_empty() || lib.units > 1).collect();
+    names.sort();
+    names.dedup();
+    for name in names {
+        let of = |is_anode: bool| {
+            let own = ends.iter().find(|e| &e.0 == name && e.1 == is_anode);
+            own.or_else(|| ends.iter().find(|e| e.0.1.is_empty() && e.1 == is_anode)).map(|e| e.2)
+        };
+        let color = match name.1.chars().next() {
+            Some('R') => "RED LED".to_owned(),
+            Some('G') => "GREEN LED".to_owned(),
+            Some('B') => "BLUE LED".to_owned(),
+            Some('W') => "WHITE LED".to_owned(),
+            Some('Y') => "YELLOW LED".to_owned(),
+            _ => about.all.clone(),
+        };
+        words.push(format!("light,{}:{}-{}", light(&color).0, of(true)?, of(false)?));
+    }
+    if words.is_empty() {
+        return None;
+    }
+    let says = format!("{} common LEDs in one package", count(words.len()));
+    Some(package(&words, &[], says))
+}
+
+/// Several resistors in one package, each by itself or all to one pin.
+pub(super) fn resistors(about: &About, lib: &LibSymbol) -> Option<StandIn> {
+    if !about.reference.starts_with('R') || !has(&about.all, &["RESISTOR NETWORK", "RESISTOR ARRAY", "RESISTOR PACK"]) {
+        return None;
+    }
+    let ohms = ecad_roles::value::number(&about.value).filter(|v| *v > 0.0)?;
+    let pins: Vec<&LibPin> = lib.pins.iter().filter(|p| p.body <= 1 && p.kind != PinKind::NoConnect).collect();
+    let common = pins.iter().find(|p| p.name.eq_ignore_ascii_case("common")).map(|p| p.number.as_str());
+    let mut words = Vec::new();
+    for pin in &pins {
+        if let Some(name) = pin.name.strip_suffix(".1") {
+            let other = pins.iter().find(|p| p.name.strip_suffix(".2") == Some(name))?;
+            words.push(format!("r,{ohms}:{}-{}", pin.number, other.number));
+        } else if let Some(common) = common.filter(|c| *c != pin.number) {
+            words.push(format!("r,{ohms}:{common}-{}", pin.number));
+        } else if common.is_none() && !pin.name.ends_with(".2") {
+            return None;
+        }
+    }
+    let says = format!("{} resistors of {}Ω in one package", count(words.len()), told_ohms(ohms));
+    (!words.is_empty()).then(|| package(&words, &[], says))
+}
+
 pub(super) fn diodes(about: &About, lib: &LibSymbol) -> Option<StandIn> {
+    if let Some(bridge) = bridge(about, lib).or_else(|| lights(about, lib)) {
+        return Some(bridge);
+    }
     if about.is_called(&["TVS", "SURGE", "ESD", "LED", "LEDS", "TRANSIENT", "THYRISTOR", "SCR", "TRIAC", "DIAC"]) {
         return None;
     }
@@ -453,6 +548,11 @@ pub(super) fn body(words: &str) -> Option<(String, String)> {
             ("silicon", [], [_, _]) => _ = writeln!(out, "D{i} {on} {}", model(format!("d({})", super::SILICON))),
             ("schottky", [], [_, _]) => _ = writeln!(out, "D{i} {on} {}", model(format!("d({})", super::SCHOTTKY))),
             ("zener", [volts], [_, _]) => _ = writeln!(out, "D{i} {on} {}", model(format!("d(is=4n n=1.8 rs=1 bv={volts} ibv=5m)"))),
+            ("light", [volts], [_, _]) => {
+                let start = 0.01 / ((volts - 0.05) / 0.0517).exp();
+                _ = writeln!(out, "D{i} {on} {}", model(format!("d(is={start:e} n=2 rs=5)")));
+            }
+            ("r", [ohms], [_, _]) => _ = writeln!(out, "R{i} {on} {ohms}"),
             ("same", [], [first, rest @ ..]) => {
                 for (k, other) in rest.iter().enumerate() {
                     let _ = writeln!(out, "R{i}_{k} {first} {other} 1m");
