@@ -1,4 +1,5 @@
 //! Work on the repository itself. `cargo xtask` lists it.
+mod mac;
 mod notices;
 
 use std::io::Write as _;
@@ -16,6 +17,7 @@ cargo xtask package [READER]
 cargo xtask windows [READER]
                            makes the installer for Windows. On Windows it needs Inno Setup 6; on Linux also mingw-w64, and
                            ISCC with the path of a script that starts Inno Setup in Wine
+cargo xtask mac [READER]   makes the program for Macs with an Apple chip, in dist/. It needs such a Mac
 cargo xtask last-ecad TAG  makes the last release of falkonda-ecad in dist/last-ecad/ out of a release from here, so that the app for
                            circuit boards alone renews itself to this program. It publishes nothing, and says how to";
 
@@ -40,6 +42,8 @@ fn main() -> ExitCode {
         ["notices"] => notices::run(&root(), false),
         ["windows"] => windows(None),
         ["windows", reader] => windows(Some(Path::new(reader))),
+        ["mac"] => mac::make(None),
+        ["mac", reader] => mac::make(Some(Path::new(reader))),
         ["last-ecad", tag] => last_ecad(tag),
         ["package"] => package(None),
         ["package", reader] => package(Some(Path::new(reader))),

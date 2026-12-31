@@ -1,4 +1,4 @@
-use crate::board::{Board, Copper, Pad, PadKind, Stack};
+use crate::board::{Via, Board, Copper, Pad, PadKind, Stack};
 use ecad_board::{Layer, LayerSet};
 use ecad_geom::Nm;
 use std::collections::{BTreeMap, HashMap};
@@ -43,11 +43,16 @@ impl Minimum {
         let pads = || board.footprints.iter().flat_map(|f| &f.pads);
         let ring = |pad: &Pad| {
             let hole = pad.hole.filter(|_| pad.kind == PadKind::ThroughHole)?.size;
-            let Stack::Same(Copper { size, .. }) = &pad.copper else { return None };
-            Some((size.x - hole.x).min(size.y - hole.y) / 2)
+            let least = |c: &Copper| (c.size.x - hole.x).min(c.size.y - hole.y) / 2;
+            match &pad.copper {
+                Stack::Same(c) => Some(least(c)),
+                Stack::FrontInnerBack { front, inner, back } => [front, inner, back].map(least).into_iter().min(),
+                Stack::Custom(all) => all.iter().map(|(_, c)| least(c)).min(),
+            }
         };
         let vias = &board.vias;
-        let rings = vias.iter().map(|v| (v.size - v.hole) / 2).chain(pads().filter_map(ring));
+        let least = |v: &Via| v.sizes.iter().map(|s| s.1).chain([v.size]).min().unwrap_or(v.size);
+        let rings = vias.iter().map(|v| (least(v) - v.hole) / 2).chain(pads().filter_map(ring));
         let holes = pads().filter_map(|p| p.hole).map(|h| h.size.x.min(h.size.y));
         let holes = holes.chain(vias.iter().map(|v| v.hole));
         let lower = |limit: &mut Option<Nm>, usual: Nm, least: Option<Nm>| {
@@ -57,7 +62,7 @@ impl Minimum {
         };
         lower(&mut self.annular_ring, 100_000, rings.min());
         lower(&mut self.hole, 300_000, holes.min());
-        lower(&mut self.via_diameter, 500_000, vias.iter().map(|v| v.size).min());
+        lower(&mut self.via_diameter, 500_000, vias.iter().map(least).min());
     }
 }
 

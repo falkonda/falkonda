@@ -47,8 +47,6 @@ const OTHERS: &[(&str, &str)] = &[
     ("mcm", "Allegro"),
     ("max", "OrCAD Layout"),
     ("ddb", "Protel 99"),
-    ("cpa", "CADSTAR"),
-    ("csa", "CADSTAR"),
     ("t3001", "TARGET 3001!"),
     ("lay", "Sprint-Layout"),
     ("lay6", "Sprint-Layout"),
@@ -123,7 +121,24 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
             let with = partner(path, &fs::read(path)?).map(|p| p.0);
             Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "dip" { 1 } else { 2 } })
         }
-        "lib" if is_library(&head()?) => Kind::Library,
+        "lib" => {
+            let head = head()?;
+            if !is_library(&head) && !is_piece(&path.to_string_lossy(), &head) {
+                return Ok(None);
+            }
+            Kind::Library
+        }
+        "cpa" | "csa" => {
+            let data = fs::read(path)?;
+            if is_piece(&path.to_string_lossy(), &data) {
+                Kind::Library
+            } else if ecad_cadstar::is_one(&data) {
+                let with = partner(path, &data).map(|p| p.0);
+                Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "cpa" { 1 } else { 2 } })
+            } else {
+                Kind::Other("another program")
+            }
+        }
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
         "json" => {
             // Many programs write such files, and some are large.

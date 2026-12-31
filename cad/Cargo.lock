@@ -1311,6 +1311,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
 ]
 
@@ -1369,6 +1370,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
  "serde_json",
 ]
@@ -1395,6 +1397,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1679,6 +1682,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "ecad-simulate",
+ "flate2",
+ "rayon",
+ "zip",
+]
+
+[[package]]
 name = "ecad-models"
 version = "0.2.0"
 dependencies = [
@@ -1946,6 +1959,16 @@ dependencies = [
  "ecad-rules",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-shape",
+]
+
+[[package]]
+name = "ecad-ways"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-roles",
  "ecad-shape",
 ]
 

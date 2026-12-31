@@ -91,6 +91,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Blocks => {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
         }
+        Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
         Command::Signal => (3.6, "Lights the way of a signal, through all it passes.", signal),
@@ -1350,6 +1351,29 @@ fn circuit(s: &mut Stage, [x, y]: At) {
     s.part([x + 20.0, y + 10.0], 0.0, true);
     s.line(&[[x + 38.0, y + 10.0], [x + 46.0, y + 10.0], [x + 46.0, y + 16.0]], WIRE + 0.4, good());
     s.ground([x + 46.0, y + 16.0]);
+}
+
+fn supplies(s: &mut Stage) {
+    let said = "12 V to 5 V, 3 A";
+    let letters = ((s.t / 0.07) as usize).min(said.len());
+    s.words([10.0, 14.0], &said[..letters], 9.0, theme::TEXT);
+    // Three answers, as long bars where more is lost.
+    for (i, lost) in [16.0, 26.0, 34.0].into_iter().enumerate() {
+        let near = s.since(1.3 + 0.15 * i as f32, 0.4);
+        if near > 0.0 {
+            let (x, is_it) = (10.0 + 42.0 * i as f32, i == 0 && s.t > 2.3);
+            s.field([x, 28.0], [x + 36.0, 52.0], 2.0, theme::TEXT.fade(if is_it { 0.25 } else { 0.08 } * near));
+            s.line(&[[x + 4.0, 44.0], [x + 4.0 + lost * 0.8 * near, 44.0]], WIRE + 1.0, theme::TEXT.fade(near));
+        }
+    }
+    let there = s.since(2.8, 0.5);
+    if there > 0.0 {
+        let body = ink(Ink::Body).fade(there);
+        let (a, b) = ([48.0, 62.0], [92.0, 88.0]);
+        s.line(&[a, [b[0], a[1]], b, [a[0], b[1]], a], 1.6, body);
+        s.line(&[[30.0, 74.0], [48.0, 74.0]], WIRE + 0.4, good().fade(there));
+        s.line(&[[92.0, 74.0], [110.0, 74.0]], WIRE + 0.4, good().fade(there));
+    }
 }
 
 fn blocks(s: &mut Stage) {

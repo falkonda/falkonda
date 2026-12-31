@@ -290,8 +290,9 @@ fn with_goals(files: Vec<Found>) -> Vec<Design> {
 }
 
 /// Files that make one library: those of the same name in a folder, such as symbols and
-/// footprints, and all files of a folder that hold a single part each. PADS has a file that says
-/// what belongs together, and if that is the only one in a folder, all pieces there are its own.
+/// footprints, and all files of a folder that hold a single part each. PADS and CADSTAR have a file
+/// that says what belongs together, and if that is the only one in a folder, all pieces there are
+/// its own.
 fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
     let mut groups: BTreeMap<(PathBuf, Option<String>), Vec<Found>> = BTreeMap::new();
     for found in files {
@@ -303,11 +304,11 @@ fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
     }
     let stem_of = |f: &Found| f.shown.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
     let folders: BTreeSet<PathBuf> = groups.keys().map(|k| k.0.clone()).collect();
-    for folder in folders {
-        let own = groups.iter().filter(|(k, _)| k.0 == folder && k.1.is_some());
-        let pieces = own.filter(|(_, all)| all.iter().any(is_piece));
+    for (folder, program) in folders.iter().flat_map(|f| [(f, "PADS"), (f, "CADSTAR")]) {
+        let own = groups.iter().filter(|(k, _)| k.0 == *folder && k.1.is_some());
+        let pieces = own.filter(|(_, all)| all.iter().any(|f| program_of(f) == Some(program)));
         let (main, more): (Vec<_>, Vec<_>) =
-            pieces.partition(|(_, all)| all.iter().any(|f| is_main(&f.shown)));
+            pieces.partition(|(_, all)| all.iter().any(is_main));
         let [(main, _)] = main[..] else { continue };
         let (main, more) = (main.clone(), more.into_iter().map(|m| m.0.clone()).collect::<Vec<_>>());
         let more: Vec<Found> = more.iter().filter_map(|k| groups.remove(k)).flatten().collect();
@@ -315,15 +316,20 @@ fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
     }
     let mut out: Vec<Vec<Found>> = groups.into_values().collect();
     // The first one gives a library its name.
-    out.iter_mut().for_each(|all| all.sort_by_key(|f| (!is_main(&f.shown), stem_of(f))));
+    out.iter_mut().for_each(|all| all.sort_by_key(|f| (!is_main(f), stem_of(f))));
     out
 }
 
-fn is_piece(found: &Found) -> bool {
-    ecad_formats::PIECES.iter().any(|e| has_ending(&found.shown, e))
+/// The program that a piece of a library is of.
+fn program_of(found: &Found) -> Option<&'static str> {
+    let ending = found.shown.extension()?.to_string_lossy();
+    let program = ecad_formats::program_of(&ending)?;
+    (!has_ending(&found.shown, "lib") || is_main(found)).then_some(program)
 }
 
-/// Whether a library file of PADS has the types of parts, which name all the rest.
-pub(crate) fn is_main(path: &Path) -> bool {
-    has_ending(path, "p") || has_ending(path, "pt9")
+/// Whether a library file has the kinds of parts, which name all the rest.
+pub(crate) fn is_main(found: &Found) -> bool {
+    let name = found.shown.to_string_lossy();
+    let is_list = || fs::read(&found.file).is_ok_and(|d| ecad_formats::is_piece(&name, &d));
+    has_ending(&found.shown, "p") || has_ending(&found.shown, "pt9") || has_ending(&found.shown, "lib") && is_list()
 }

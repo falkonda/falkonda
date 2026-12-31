@@ -84,3 +84,24 @@ fn routing_ends_after_the_time_that_was_set() {
     let found = p.app.auto.outcome.as_ref().unwrap();
     assert!(!found.is_stopped() && found.open.is_empty());
 }
+
+#[test]
+fn it_says_what_is_not_good_although_all_is_joined() {
+    // Two lines for one signal that start and end far from each other.
+    let pad = |i: usize, x: i32, y: i32, net: &str| {
+        format!(r#"(footprint "R" (layer "F.Cu") (uuid "r{i}") (at {x} {y}) (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net "{net}") (uuid "p{i}")))"#)
+    };
+    let pads = [(4, 3, "USB_D+"), (14, 3, "USB_D+"), (4, 17, "USB_D-"), (14, 17, "USB_D-")];
+    let pads: String = pads.into_iter().enumerate().map(|(i, (x, y, net))| pad(i, x, y, net)).collect();
+    let board = format!(
+        r#"(kicad_pcb (version 20260710) (generator "test") (general (thickness 1.6))
+        (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
+        (gr_rect (start 0 0) (end 18 20) (stroke (width 0.1) (type solid)) (fill none) (layer "Edge.Cuts") (uuid "d")){pads})"#
+    );
+    let mut p = Person::at(Document::new("a.kicad_pcb".into(), Board::parse(board).unwrap()));
+    p.app.run(Command::Route);
+    p.waits_for_tracks();
+    let found = p.app.auto.outcome.as_ref().unwrap();
+    assert_eq!((found.wanted, found.open.len()), (2, 0));
+    assert!(found.faults.iter().any(|f| f.contains("side by side")), "{:?}", found.faults);
+}
