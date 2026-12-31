@@ -12,12 +12,12 @@ mod formula;
 mod hands;
 mod logic;
 mod mark;
-mod motor;
+pub(crate) mod motor;
 mod ports;
 mod python;
 mod sound;
 mod web;
-mod wired;
+pub(crate) mod wired;
 mod world;
 
 pub use air::{Joins, Own, Visit, Wireless};

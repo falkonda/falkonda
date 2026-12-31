@@ -19,8 +19,8 @@ use std::f64::consts::{FRAC_PI_2, SQRT_2, TAU};
 use std::fmt::Write;
 
 /// How long the current in the coils takes to come, for motors that run and for steppers, in seconds.
-const COILS: f64 = 5e-4;
-const STEP_COILS: f64 = 1.8e-3;
+pub(crate) const COILS: f64 = 5e-4;
+pub(crate) const STEP_COILS: f64 = 1.8e-3;
 /// How long rotors take to come to speed, by themselves and with the blades of a fan.
 const STARTS: f64 = 0.03;
 const FAN_STARTS: f64 = 0.4;
@@ -100,10 +100,10 @@ pub struct Turning {
 
 /// A coil from one node to another, and where in the turn it pulls the rotor to.
 #[derive(Clone, Debug)]
-struct Coil {
-    from: PadRef,
+pub(crate) struct Coil {
+    pub from: PadRef,
     /// The star of three phases has no pad.
-    to: Option<PadRef>,
+    pub to: Option<PadRef>,
     angle: f64,
 }
 
@@ -113,7 +113,7 @@ pub(crate) struct Motor {
     pub part: u32,
     pub sort: Sort,
     pub made: Made,
-    coils: Vec<Coil>,
+    pub coils: Vec<Coil>,
     /// Of a fan: what tells its turns, and what sets its speed.
     tacho: Option<PadRef>,
     pace: Option<PadRef>,

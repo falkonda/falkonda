@@ -9,6 +9,7 @@
 | **Fast signals** | Layer stack chosen with its reason; widths for each impedance; eye diagrams; a network analyzer for antennas; an estimate of radio noise against FCC and CE limits (never a pass) |
 | **Checks** | KiCad's design rules and more, repairs with a preview, gaps for mains voltage, small parts that would stand up in the oven |
 | **Simulation** | Whole boards without setup: supplies, heat, start-up, buttons, lamps, displays, sensors, motors and sound; programs for ATmega328P, STM32F103, STM32F4, ESP32-H2, nRF52, RP2040, ESP32-C3 and ESP32-C6, with MicroPython on the last four and Wi-Fi on the last two; SPICE |
+| **Sparks and kicks** | What a static discharge at a plug or button, or a relay that is switched off, breaks, and the smallest thing that protects it (no replacement for a laboratory) |
 | **First switch-on** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |
 | **In its case** | A case from a STEP file around the board: plugs, buttons, lamps and screens that miss their openings, parts in the way, fingers near the mains, antennas in metal, and how warm it gets inside |

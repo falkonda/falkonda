@@ -146,6 +146,7 @@ impl App {
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);
             self.show_returns(rooms.checks);
+            self.show_shocks(rooms.checks);
             self.show_wanted(rooms.checks);
             self.show_aide(rooms.checks);
             self.show_ruled(rooms.checks);

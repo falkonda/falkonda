@@ -2504,11 +2504,14 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-connect",
+ "ecad-drawing",
+ "ecad-fab",
  "ecad-finish",
  "ecad-geom",
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
+ "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shops",
@@ -2924,7 +2927,6 @@ dependencies = [
  "ecad-compute",
  "ecad-library",
  "ecad-product",
- "ecad-roles",
  "ecad-solid",
  "ecad-space",
 ]

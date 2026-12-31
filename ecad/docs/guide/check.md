@@ -42,7 +42,7 @@ It is worked out from the copper as it is filled now. What happens inside the ch
 
 ## Does it fit its case, and how warm does it get inside?
 
-1. Open *Check → Check it in its case* (`Alt F11`) and choose the case as a STEP file. Every mechanical program can save one.
+1. Open *Check → Check it in its case* (`Shift F5`) and choose the case as a STEP file. Every mechanical program can save one.
 2. The case stands around the board, and one sees through it. The place of the board is found by its screw holes. If it
    is wrong, turn the board, take the next place, or move it by hand.
 3. The list says what doesn’t fit: an opening that is off, with how far and which way, a button that doesn’t reach, a part

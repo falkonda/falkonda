@@ -1,6 +1,6 @@
 # A board in its real case
 
-Crate `ecad-enclosure`, command `ecad case`, page "Check in its case" (`crates/app/src/encased.rs`, `Alt F11`).
+Crate `ecad-enclosure`, command `ecad case`, page "Check in its case" (`crates/app/src/encased.rs`, `Shift F5`).
 `ecad simulate` and `ecad broken` take the case with `--case`; in the window "Power and heat" goes by it by itself.
 
 The case is a STEP file from any program. What a person says about it is in `BOARD.ecad_case` beside the board (`setup.rs`,

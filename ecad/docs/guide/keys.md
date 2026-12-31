@@ -42,9 +42,10 @@ Falkonda's own.
 | `Shift F10` | first switch-on of the real board |
 | `F11` | switch the board on |
 | `Shift F11` | what the circuit does, in plots |
+| `Alt F11` | sparks from hands, and the kick of coils |
 | `F12` | network analyzer |
 | `Shift F12` | where the current of a fast signal flows |
-| `Alt F11` | check the board in its case |
+| `Shift F5` | check the board in its case |
 | `Alt F12` | break each part once |
 | `Ctrl M` | files for the factory |
 | `Ctrl P` | print, or make a PDF |

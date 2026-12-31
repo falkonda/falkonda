@@ -359,7 +359,7 @@ fn about(command: Command) -> Option<&'static str> {
         Arrange | Keep | Repeat => "placement",
         Check => "checks",
         Simulate | Encase => "heat",
-        Live | FirstOn | Broken => "current",
+        Live | FirstOn | Broken | Shocks => "current",
         Make => "files",
         BoardText => "silkscreen",
         Front | Back | Copper | Default | OnFront | OnBack | Flip | Swap => "layers",

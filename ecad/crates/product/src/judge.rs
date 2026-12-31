@@ -3,6 +3,7 @@
 //!
 //! Only what the files show is said. Where names leave it open, nothing is.
 
+use crate::cables::Foot;
 use crate::family::{self, Half, WIRES, carries, family, half, wire_name};
 use crate::file::{By, Link};
 use crate::meet::{Fit, wrong_way_round};
@@ -102,6 +103,7 @@ pub fn judge(whole: &Whole) -> Vec<Finding> {
     j.nets();
     j.grounds();
     j.wires();
+    j.shared();
     j.alone();
     let accepted: BTreeSet<&str> = whole.product.accepted.iter().map(String::as_str).collect();
     for f in &mut j.found {
@@ -158,7 +160,9 @@ impl<'a> Judge<'a, '_> {
     fn halves(&mut self, i: usize, link: &Link, seen: &Seen, [a, b]: [&Part; 2], plugs: &[(usize, Place)]) {
         let counts = [a, b].map(|p| p.contacts().count());
         let names = [0, 1].map(|k| link.ends[k].to_string());
-        if counts[0] != counts[1] {
+        // A cable that branches leaves pins for the others.
+        let is_branch = self.whole.product.links.iter().enumerate().any(|(k, l)| k != i && link.ends.iter().any(|e| l.has(e)));
+        if counts[0] != counts[1] && !is_branch {
             let says = format!("{} has {} pins, {} has {}.", names[0], counts[0], names[1], counts[1]);
             let (level, help) = match link.by {
                 By::Plugged => (Level::Wrong, "Two plugs that sit in each other need the same number of pins. A cable can join these."),
@@ -691,6 +695,25 @@ impl<'a> Judge<'a, '_> {
                 None => "Make the cable shorter, use more wires for the supply and its ground, or a larger plug.".to_owned(),
             };
             self.add(Level::Doubt, "thin-wires", Some(i), says, help).fix = better.map(Fix::Wire);
+        }
+    }
+
+    /// Whether a pin that feeds several cables carries what all of them take.
+    fn shared(&mut self) {
+        let whole = self.whole;
+        for h in crate::cables::harnesses(whole).iter().filter(|h| h.is_bundle()) {
+            for r in h.runs.iter().filter(|r| r.links.len() > 1) {
+                let (Foot::Pin(end, pin), Some(&link)) = (&r.feet[0], r.links.first()) else { continue };
+                let kind = whole.plug(end).ok().and_then(|p| whole.part(p)).and_then(family);
+                let (Some(kind), Some(wire)) = (kind, r.wire_mm2) else { continue };
+                if r.amps > 1.05 * kind.amps {
+                    let says = format!("Pin {pin} of {end} feeds {} cables with {} together, and carries {}.", r.links.len(), amount(r.amps, "A"), amount(kind.amps, "A"));
+                    self.add(Level::Doubt, "weak-shared-pin", Some(link), says, "Use more pins for it, a larger plug, or a plug of its own for one of the cables.");
+                } else if wire > 1.05 * kind.wires[1] {
+                    let says = format!("The wire at pin {pin} of {end} feeds {} cables with {} and needs {}, which doesn’t fit into this plug.", r.links.len(), amount(r.amps, "A"), wire_name(wire));
+                    self.add(Level::Doubt, "thick-shared-wire", Some(link), says, "Use more pins for it, a larger plug, or a plug of its own for one of the cables.");
+                }
+            }
         }
     }
 
