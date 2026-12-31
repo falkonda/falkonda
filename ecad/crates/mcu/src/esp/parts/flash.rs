@@ -200,7 +200,13 @@ impl Parts {
             // The second of its two lines chooses the memory beside the chip.
             let is_beside = self.get(base::FLASH + 0x34) & 3 == 1;
             let answer = if is_beside {
-                self.tell_beside(command, if has(30) { address } else { 0 }, &out, count, space)
+                match address >> 16 {
+                    // At half the pace of the flash, the first ESP32 sends its command as the upper part of a long address.
+                    asked if self.model() == Model::First && length == 32 && command == 0 => {
+                        self.tell_beside(asked as u16, 0, &out, count, space)
+                    }
+                    _ => self.tell_beside(command, if has(30) { address } else { 0 }, &out, count, space),
+                }
             } else {
                 self.tell_flash(command as u8, at, &out, count, now, space)
             };

@@ -152,7 +152,7 @@ impl Parts {
     }
 
     /// A byte has come in.
-    fn take(&mut self, which: usize, byte: u8, now: u64) {
+    pub(super) fn take(&mut self, which: usize, byte: u8, now: u64) {
         let conf = self.get(Self::port(which) + 0x64);
         let quiet = (self.bit(which) * f64::from(conf >> 2 & 0x3FF)) as u64;
         let s = &mut self.serials[which];
@@ -243,6 +243,11 @@ impl Parts {
         s.typed.extend(bytes);
         s.typed_at = s.typed_at.max(now);
         self.plan_serial(0, now);
+    }
+
+    /// Bytes that have come in and nobody has read.
+    pub(super) fn waiting(&self, which: usize) -> u32 {
+        self.serials[which].into.len() as u32
     }
 
     pub(super) fn is_quiet(&self) -> bool {

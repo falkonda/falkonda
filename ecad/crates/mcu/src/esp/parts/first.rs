@@ -345,6 +345,11 @@ impl Parts {
             // What is burnt in is read anew for a moment, and the start looks for that.
             FUSES if k == 0x104 => u32::from(now < self.fuses_ready),
             _ if at == CHANCE => self.any_number(now),
+            // Its library counts the bytes that wait by where they are written and read.
+            _ if SERIAL.contains(&(at.wrapping_sub(0x60))) => {
+                let which = SERIAL.iter().position(|s| s + 0x60 == at)?;
+                (self.waiting(which) & 127) << 13
+            }
             AIR if k == 0xC00 => (now / (HZ / 1_000_000)) as u32,
             AIR if k == 0x90 => self.last_buffer(),
             // Which version of the parts for Bluetooth it has.
@@ -617,3 +622,41 @@ const RENEWS: [(u32, u32); 9] = [
     (18, 0x1E0),
     (20, 0x204),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::esp::{Esp, EspKind};
+
+    /// A module, what it is called here, and the megabytes of its flash and of the memory beside it.
+    #[test]
+    fn modules_with_a_first_esp32_are_known() {
+        for (module, name, flash, beside) in [
+            ("ESP32-WROOM-32E-N16", "ESP32", 16, 0),
+            ("ESP32-WROOM-32E-N8R2", "ESP32-D0WDR2", 8, 2),
+            ("ESP32-WROVER-E-N8R8", "ESP32-WROVER", 8, 8),
+            ("ESP32-SOLO-1", "ESP32-S0WD", 4, 0),
+            ("ESP32-PICO-D4", "ESP32", 4, 0),
+            ("ESP32-PICO-V3-02", "ESP32-D0WDR2", 8, 2),
+        ] {
+            let kind = EspKind::of(module).unwrap_or_else(|| panic!("{module} is unknown"));
+            assert_eq!(kind.model, Model::First, "{module}");
+            assert_eq!((kind.name, kind.flash.unwrap_or(4 << 20) >> 20, kind.beside >> 20), (name, flash, beside), "{module}");
+        }
+    }
+
+    /// Its library counts by where the bytes lie, and not by the number that the part gives.
+    #[test]
+    fn typed_bytes_are_counted_by_their_places() {
+        let mut parts = Esp::new(Model::First, &[], 4 << 20, 40e6).parts;
+        for typed in [1, 127, 128] {
+            while parts.waiting(0) < typed {
+                parts.take(0, b'a', 0);
+            }
+            let places = parts.read_first(SERIAL[0] + 0x60, 0).unwrap();
+            let (read, written) = (places >> 2 & 0x7FF, places >> 13 & 0x7FF);
+            let count = if written == read { 128 } else { written - read };
+            assert_eq!(count, typed);
+        }
+    }
+}
