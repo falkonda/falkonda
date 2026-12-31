@@ -63,12 +63,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
-        part: [window, the rest]
         # On Windows only what is on main, and by hand.
-        wanted: ["${{ github.event_name != 'pull_request' }}"]
-        exclude:
-          - { os: windows-2025, wanted: "false" }
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2025"]') }}
+        part: [window, the rest]
     name: ${{ matrix.part }}, ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
