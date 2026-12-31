@@ -1,6 +1,7 @@
 //! Changes what a board says about its flexible parts.
 
 use crate::flex::{Area, Bend, ERROR, Flex, NOTHING, Stiffener, copper, cut, less, size, strip};
+use crate::hatch::{self, Lines};
 use crate::limits::{FROM_EDGE_COPPER, FROM_EDGE_HOLES};
 use crate::names::{Free, Material, Meaning, Way, write};
 use crate::stacks::{Film, STIFF, all_film, part_film};
@@ -35,6 +36,8 @@ pub(crate) enum Step {
     Name(NodeId, String),
     Shape(NodeId, Ring),
     Layers(NodeId, Vec<Layer>),
+    Priority(NodeId, u32),
+    Hatch(Box<Lines>),
 }
 
 impl Step {
@@ -45,6 +48,8 @@ impl Step {
                 let text = area.text(|l| e.layer_name(l));
                 return e.add(&text).map(Some);
             }
+            Step::Hatch(lines) => return lines.add(e),
+            Step::Priority(node, to) => hatch::set_priority(e, *node, *to)?,
             Step::Layers(node, layers) => e.set_layers(*node, layers)?,
             Step::Name(node, name) => e.change(*node, |doc| {
                 match doc.find(*node, "name").and_then(|n| doc.arg(n, 0)) {
@@ -154,6 +159,7 @@ fn due(board: &Board) -> Vec<Step> {
     let flex = Flex::of(board);
     let mut out = Vec::new();
     if flex.is_none() {
+        hatch::due(board, &flex, &mut out);
         return out;
     }
     // Copies come with the same number.
@@ -167,7 +173,7 @@ fn due(board: &Board) -> Vec<Step> {
             used.push(next);
         }
     };
-    twice(flex.areas.iter().filter_map(|a| Some((a.node?, a.number, Meaning::Area))).collect());
+    twice(flex.areas.iter().filter_map(|a| Some((a.node?, a.number, Meaning::Area(a.is_hatched)))).collect());
     twice(flex.bends.iter().map(|b| (b.node, b.number, Meaning::Bend(b.way))).collect());
     twice(flex.stiffeners.iter().map(|s| (s.node, s.number, Meaning::Stiffener(s.material, s.thickness))).collect());
     if !out.is_empty() {
@@ -201,6 +207,7 @@ fn due(board: &Board) -> Vec<Step> {
     }
     let is_wanted = |e: &crate::flex::Edge| wanted.iter().any(|w| (w.0, w.1) == (e.number, e.free));
     out.extend(flex.edges.iter().filter(|e| !is_wanted(e)).map(|e| Step::Remove(e.node)));
+    hatch::due(board, &flex, &mut out);
     out
 }
 
@@ -274,7 +281,7 @@ pub fn add_area(board: &Board, corners: &[Pt], kept: &[Layer]) -> Result<Plan, S
     let stack = if is_film || on.len() == 1 && all.len() == 1 { None } else { Some(part_film(board, on)?) };
     let number = Flex::free_number(flex.areas.iter().map(|a| a.number));
     let (layers, no) = if ends.is_empty() { (all, NOTHING_FORBIDDEN) } else { (ends, ALL_FORBIDDEN) };
-    let area = KeepOut { corners: ring, layers, no, name: write(number, &Meaning::Area) };
+    let area = KeepOut { corners: ring, layers, no, name: write(number, &Meaning::Area(false)) };
     Ok(Plan { label: "Flexible area", stack, steps: vec![Step::Add(area)] })
 }
 
@@ -292,6 +299,13 @@ pub fn set_area(board: &Board, flex: &Flex, area: &Area, kept: &[Layer]) -> Resu
     let is_film = flex.is_whole || crate::Layup::new(&flex.sheets, board.thickness, kept).is_some_and(|l| l.is_film);
     let stack = if is_film || on.len() == 1 { None } else { Some(part_film(board, on)?) };
     Ok(Plan { label: "Layers of a flexible part", stack, steps: vec![Step::Layers(node, ends)] })
+}
+
+/// Makes crossed lines of all copper areas in a flexible part, or solid ones again.
+pub fn hatch_area(area: &Area, is_hatched: bool) -> Result<Plan, String> {
+    let node = area.node.ok_or("The whole board is flexible. Choose crossed lines for its bends, or for the copper area itself")?;
+    let name = write(area.number, &Meaning::Area(is_hatched));
+    Ok(Plan { label: if is_hatched { "Hatched copper" } else { "Solid copper" }, stack: None, steps: vec![Step::Name(node, name)] })
 }
 
 /// Makes the whole board flexible.

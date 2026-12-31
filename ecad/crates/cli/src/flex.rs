@@ -21,6 +21,7 @@ struct Options<'a> {
     is_down: Option<bool>,
     radius: Option<Nm>,
     moves: Option<bool>,
+    is_hatched: Option<bool>,
     layers: Vec<Layer>,
     side: Option<Layer>,
     material: Option<Material>,
@@ -40,6 +41,8 @@ fn read<'a>(board: &Board, words: &[&'a str]) -> Result<(Vec<&'a str>, Options<'
             "--up" => o.is_down = Some(false),
             "--moves" => o.moves = Some(true),
             "--once" => o.moves = Some(false),
+            "--hatched" => o.is_hatched = Some(true),
+            "--solid" => o.is_hatched = Some(false),
             "--radius" => o.radius = Some(length(value()?)?),
             "--thickness" => o.thickness = Some(length(value()?)?),
             "--angle" => {
@@ -75,7 +78,7 @@ impl Options<'_> {
         let moves = self.moves.unwrap_or(old.moves);
         // The radius that was good for one use is not for the other.
         let old_radius = old.radius.filter(|_| moves == old.moves);
-        Way { angle: if is_down { -angle } else { angle }, radius: self.radius.or(old_radius), moves }
+        Way { angle: if is_down { -angle } else { angle }, radius: self.radius.or(old_radius), moves, is_hatched: self.is_hatched.unwrap_or(old.is_hatched) }
     }
 }
 
@@ -169,7 +172,10 @@ fn named<'a>(flex: &'a Flex, name: &str) -> Result<Item<'a>, String> {
 
 fn change(board: &Board, flex: &Flex, name: &str, o: &Options) -> Result<Plan, String> {
     match named(flex, name)? {
-        Item::Area(..) if o.layers.is_empty() => Err(format!("say which layers go on through {name}, as in --layers In1.Cu,In2.Cu")),
+        Item::Area(area, _) if let (true, Some(is_hatched)) = (o.layers.is_empty(), o.is_hatched) => ecad_flex::hatch_area(area, is_hatched),
+        Item::Area(..) if o.layers.is_empty() => {
+            Err(format!("say which layers go on through {name}, as in --layers In1.Cu,In2.Cu, or how its copper is, --hatched or --solid"))
+        }
         Item::Area(area, _) => ecad_flex::set_area(board, flex, area, &o.layers),
         Item::Bend(b) => Ok(ecad_flex::set_bend(flex, b, o.way(b.way))),
         Item::Stiffener(s) => {

@@ -181,7 +181,7 @@ fn down_goes_down_and_bends_add_up() {
     let plan = add_area(&b, &[at(20.0, 0.0), at(80.0, 20.0)], &usual_layers(&b));
     doit(&mut b, plan);
     for x in [35.0, 65.0] {
-        bent(&mut b, x, Way { angle: -90.0, radius: Some(2 * MM), moves: false });
+        bent(&mut b, x, Way { angle: -90.0, radius: Some(2 * MM), ..Way::default() });
     }
     let flex = Flex::of(&b);
     let mut fold = Fold::new(&flex, Pt::default());
@@ -249,7 +249,7 @@ fn a_strip_follows_what_its_name_says() {
 #[test]
 fn finds_bends_that_break() {
     let mut b = bone("");
-    let way = |radius: &str, moves| Way { angle: 90.0, radius: parse_mm(radius), moves };
+    let way = |radius: &str, moves| Way { angle: 90.0, radius: parse_mm(radius), moves, is_hatched: false };
     bent(&mut b, 30.0, way("0.5", false));
     let found = check(&b);
     assert_eq!((found[0].kind, found[0].severity), (Kind::Radius, Severity::Error));
@@ -445,4 +445,76 @@ fn a_board_without_an_outline_is_told_so() {
     let found = check(&b);
     assert_eq!((found.len(), found[0].severity), (1, Severity::Warning));
     assert!(found[0].text.starts_with("The board has no closed outline yet"), "{}", found[0].text);
+}
+
+fn plane(net: u32, name: &str, layers: &str, priority: u32, [x0, y0, x1, y1]: [f64; 4]) -> String {
+    format!(
+        "(zone (net {net}) (net_name \"{name}\") (layers {layers}) (hatch edge 0.5) (priority {priority}) (connect_pads (clearance 0.2)) \
+         (min_thickness 0.2) (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3)) \
+         (polygon (pts (xy {x0} {y0}) (xy {x1} {y0}) (xy {x1} {y1}) (xy {x0} {y1}))))"
+    )
+}
+
+fn lines(b: &Board) -> Vec<&ecad_board::Zone> {
+    b.zones.iter().filter(|z| ecad_flex::is_hatched(&z.name)).collect()
+}
+
+#[test]
+fn solid_copper_becomes_crossed_lines_where_it_bends() {
+    // An area of another net lies within the ground, one step above it, where the lines have to be.
+    let mut b = bone(&(plane(2, "GND", "\"In1.Cu\" \"In2.Cu\" \"B.Cu\"", 0, [0.0, 0.0, 60.0, 20.0]) + &plane(1, "A", "\"In2.Cu\"", 1, [25.0, 9.0, 35.0, 11.0])));
+    bent(&mut b, 30.0, Way { radius: Some(22 * MM / 10), moves: true, ..Way::default() });
+    let found = check(&b);
+    let solid = found.iter().find(|f| f.kind == Kind::Solid).unwrap();
+    let repair_it = solid.repair.clone().unwrap();
+    assert_eq!(ecad_flex::Repair::named(repair_it.title()), Some("Hatch the copper there"));
+    let plan = repair(&b, &repair_it);
+    doit(&mut b, plan);
+    assert!(!kinds(&b).contains(&Kind::Solid));
+    let flex = Flex::of(&b);
+    assert!(flex.bends[0].way.is_hatched && flex.has_copper_over(&b, 0) && flex.has_copper_in(&b, 0));
+    let all = lines(&b);
+    assert_eq!(all.len(), 2, "one for each net");
+    let ground = all.iter().find(|z| z.net.0 == 2).unwrap();
+    let ecad_board::Pour::Hatch(h) = &ground.pour else { panic!() };
+    assert_eq!((h.line_width, h.gap, h.angle.0), (250_000, 850_000, 45.0));
+    // Only on the layers that go on, and 1.5 mm beyond the bend.
+    assert_eq!(ground.layers.iter().count(), 2);
+    let size = PolySet::from(ground.outline[0].flat(5_000.0)).bounds().size();
+    assert_eq!(size.0, i64::from(flex.bends[0].width + 3 * MM));
+    // The other net stays above it.
+    let steps = |b: &Board, net: u32| -> Vec<u32> { b.zones.iter().filter(|z| z.net.0 == net && z.keepout.is_none()).map(|z| z.priority).collect() };
+    let mut a = steps(&b, 1);
+    a.sort_unstable();
+    assert_eq!(a, [2, 3]);
+    assert_eq!(steps(&b, 2).iter().max(), Some(&1));
+
+    // Lines that somebody made wider stay so when the bend goes elsewhere.
+    let node = ground.node;
+    b.edit("wider", |e| e.change(node, |doc| {
+        let fill = doc.find(node, "fill").unwrap();
+        ecad_edit::values::set_value(doc, fill, "hatch_thickness", "0.4")
+    })).unwrap().unwrap();
+    let flex = Flex::of(&b);
+    let mut moved = flex.bends[0].clone();
+    moved.line = moved.line.map(|p| pt(p.x + 2 * MM, p.y));
+    doit(&mut b, Ok(set_bend(&flex, &moved, moved.way)));
+    let wide = |z: &&ecad_board::Zone| matches!(&z.pour, ecad_board::Pour::Hatch(h) if h.line_width == 400_000);
+    assert!(lines(&b).iter().any(|z| wide(z)));
+
+    // And back.
+    let flex = Flex::of(&b);
+    doit(&mut b, Ok(set_bend(&flex, &flex.bends[0], Way { is_hatched: false, ..flex.bends[0].way })));
+    assert!(lines(&b).is_empty());
+    // For all of the flexible part a bend in it needs none of its own.
+    let plan = ecad_flex::hatch_area(&Flex::of(&b).areas[0], true);
+    doit(&mut b, plan);
+    let flex = Flex::of(&b);
+    doit(&mut b, Ok(set_bend(&flex, &flex.bends[0], Way { is_hatched: true, ..flex.bends[0].way })));
+    assert_eq!(lines(&b).len(), 2);
+    assert!(!kinds(&b).contains(&Kind::Solid));
+    // Without the bend and the flexible part nothing of it stays.
+    let nodes: Vec<_> = Flex::of(&b).areas.iter().filter_map(|a| a.node).chain(Flex::of(&b).bends.iter().map(|b| b.node)).collect();
+    doit(&mut b, Ok(ecad_flex::remove(&nodes)));
+    assert!(lines(&b).is_empty());
 }

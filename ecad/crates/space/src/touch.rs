@@ -378,7 +378,7 @@ mod tests {
         );
         let mut board = Board::parse(text).unwrap();
         let line = [pt(30_000_000, 0), pt(30_000_000, 10_000_000)];
-        let plan = ecad_flex::add_bend(&board, line, Way { angle, radius: Some(2_000_000), moves }).unwrap();
+        let plan = ecad_flex::add_bend(&board, line, Way { angle, radius: Some(2_000_000), moves, is_hatched: false }).unwrap();
         board.edit(plan.label, |e| plan.apply(e)).unwrap();
         let space = Space::new(&board, &mut Finder::default());
         let folded = Folded::new(&board, &space).unwrap();

@@ -165,3 +165,32 @@ fn a_bend_that_is_selected_leads_to_its_page() {
     p.clicks_button("Angle more");
     assert!(flex(&p).bends[0].way.angle.abs() > 90.0);
 }
+
+#[test]
+fn solid_copper_can_be_hatched() {
+    let ground = "(zone (net 1) (net_name \"A\") (layers \"In1.Cu\" \"In2.Cu\") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2) \
+                  (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3)) (polygon (pts (xy 0 0) (xy 60 0) (xy 60 20) (xy 0 20)))) )";
+    let text = format!("{}{ground}", BOARD.trim_end().strip_suffix(')').unwrap());
+    let mut p = Person::at(Document::new("board.kicad_pcb".into(), Board::parse(text).unwrap()));
+    p.app.run(Command::Flex);
+    p.wait(1.0);
+    p.clicks_button("Draw a flexible part");
+    pulls(&mut p, mm(20.0, -2.0), mm(40.0, 22.0));
+    p.clicks_button("pen Bend");
+    clicks(&mut p, mm(30.0, 10.0));
+    let lines = |p: &Person| p.doc().board.zones.iter().filter(|z| ecad_flex::is_hatched(&z.name)).count();
+    p.clicks_button("hatched copper");
+    assert!(flex(&p).bends[0].way.is_hatched);
+    assert_eq!(lines(&p), 1);
+    p.clicks_button("hatched copper");
+    assert_eq!(lines(&p), 0);
+    // A bend that moves is told to need it, with a button.
+    p.clicks_button("moves");
+    let i = ecad_flex::check(&p.doc().board).iter().position(|f| f.kind == ecad_flex::Kind::Solid).unwrap();
+    p.clicks_button(&format!("repair {i}"));
+    assert_eq!(lines(&p), 1);
+    p.clicks_button("flexible Flex 1");
+    p.clicks_button("hatched copper");
+    assert!(flex(&p).areas[0].is_hatched);
+    assert_eq!(lines(&p), 1);
+}

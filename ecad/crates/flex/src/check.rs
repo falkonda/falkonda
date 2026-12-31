@@ -5,9 +5,9 @@ use crate::change::{Plan, across, is_tail, is_unsettled, set_bend, stiffen_all, 
 use crate::flex::{Area, Bend, Flex, NOTHING, copper, cut, less, size, strip};
 use crate::fold::{Fold, Stuck};
 use crate::limits::{FROM_BEND, FROM_EDGE_HOLES, STIFFENER_FROM_BEND};
-use crate::names::Way;
+use crate::names::{Way, is_hatched};
 use crate::stacks::part_film;
-use ecad_board::{Board, Layer, LayerSet, NetId, PadKind, Pour, Track};
+use ecad_board::{Board, Layer, LayerSet, NetId, PadKind, Track};
 pub use ecad_finding::Severity;
 use ecad_geom::{MM, Nm, Pt, Vec2, format_mm};
 use ecad_poly::{Corners, PolySet, Segment};
@@ -96,6 +96,8 @@ pub enum Repair {
     Radius(usize),
     /// A line that reaches from edge to edge.
     Across(usize),
+    /// Crossed lines in place of solid copper, for a bend by its place in [`Flex::bends`].
+    Hatch(usize),
     /// Stiffeners under these footprints.
     Stiffen(Vec<usize>),
 }
@@ -103,7 +105,7 @@ pub enum Repair {
 impl Repair {
     /// One of the titles.
     pub fn named(title: &str) -> Option<&'static str> {
-        let all = [Repair::Settle, Repair::Film(0), Repair::Radius(0), Repair::Across(0), Repair::Stiffen(Vec::new())];
+        let all = [Repair::Settle, Repair::Film(0), Repair::Radius(0), Repair::Across(0), Repair::Hatch(0), Repair::Stiffen(Vec::new())];
         all.iter().map(Repair::title).find(|t| *t == title)
     }
 
@@ -114,6 +116,7 @@ impl Repair {
             Repair::Film(_) => "Use film there",
             Repair::Radius(_) => "Bend it wider",
             Repair::Across(_) => "Make it reach across",
+            Repair::Hatch(_) => "Hatch the copper there",
             Repair::Stiffen(_) => "Add stiffeners",
         }
     }
@@ -154,6 +157,10 @@ pub fn repair(board: &Board, repair: &Repair) -> Result<Plan, String> {
         Repair::Radius(bend) => {
             let b = flex.bends.get(*bend).ok_or(gone)?;
             Ok(set_bend(&flex, b, Way { radius: None, ..b.way }))
+        }
+        Repair::Hatch(bend) => {
+            let b = flex.bends.get(*bend).ok_or(gone)?;
+            Ok(Plan { label: "Hatched copper", ..set_bend(&flex, b, Way { is_hatched: true, ..b.way }) })
         }
         Repair::Across(bend) => {
             let b = flex.bends.get(*bend).ok_or(gone)?;
@@ -221,7 +228,8 @@ pub fn check(board: &Board) -> Vec<Fault> {
         out.extend(slant(board, b, area));
         if b.way.moves {
             out.extend(stacked(board, b, area));
-            out.extend(solid(board, b, area));
+            let is_hatched = b.way.is_hatched || area.is_hatched;
+            out.extend(solid(board, b, area).map(|f| if is_hatched { f } else { f.with(Repair::Hatch(i)) }));
         }
     }
     out.extend(folds(&flex));
@@ -559,11 +567,13 @@ fn solid(board: &Board, b: &Bend, area: &Area) -> Option<Fault> {
             z.fills.iter().filter(|f| area.kept.contains(&f.layer)).for_each(|f| all.push(f.outline.flat(5_000.0)));
             all.simplify();
         }
+        let is_over = |h: &&ecad_board::Zone| h.net == z.net && h.priority > z.priority && h.keepout.is_none() && is_hatched(&h.name);
+        board.zones.iter().filter(is_over).for_each(|h| all.subtract(&crate::hatch::outline(h)));
         // A narrow supply track is no plane.
         size(&cut(&all, &shape)) > whole / 4.0
     };
     let is_plane = |z: &&ecad_board::Zone| {
-        z.keepout.is_none() && z.teardrop.is_none() && z.pour == Pour::Solid && z.layers.iter().any(|l| area.kept.contains(&l))
+        z.keepout.is_none() && z.teardrop.is_none() && z.pour == ecad_board::Pour::Solid && z.layers.iter().any(|l| area.kept.contains(&l))
     };
     let found: Vec<&ecad_board::Zone> = board.zones.iter().filter(is_plane).filter(|z| covers(z)).collect();
     let first = found.first()?;
