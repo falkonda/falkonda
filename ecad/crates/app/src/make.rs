@@ -1,6 +1,7 @@
 //! Writes the files that a board house needs. Shows first what they will hold, and what does not
 //! look finished yet.
 
+use ecad_say::{Said, say};
 use crate::parts::{FAULT, answered};
 use crate::app::{App, Command, Request};
 use crate::facts::Unit;
@@ -101,7 +102,7 @@ fn order(board: &Board, name: &str, old: bool) -> Order {
 
 /// A row with a dot before it and buttons after it, and as many lines as its words need.
 struct Told {
-    lines: Vec<String>,
+    lines: Vec<Said>,
     height: f32,
 }
 
@@ -328,7 +329,7 @@ impl App {
         let pressing = order.and_then(|o| o.pressing.as_deref()).unwrap_or("");
         let small = text(theme::SMALL, theme::QUIET);
         let pressing = self.ui.wrapped(pressing, w - 48.0, MOST, small);
-        let pressing: Vec<String> = pressing.into_iter().filter(|l| !l.is_empty()).collect();
+        let pressing: Vec<Said> = pressing.into_iter().filter(|l| !l.is_empty()).collect();
         // The lists scroll if the window is too low for them.
         let around = 36.0 + 22.0 + 22.0 + pressing.len() as f32 * STEP + 14.0 + 10.0 + 20.0 + 24.0 + 20.0 + 34.0;
         let shown = lists.min((window.h - 16.0 - around).max(ROW));
@@ -371,7 +372,7 @@ impl App {
             if doubts.is_empty() {
                 let row = rest.cut_top(ROW);
                 if order.is_some() {
-                    let lines = vec!["Everything is connected, and the outline is closed".to_owned()];
+                    let lines = vec![say!("Everything is connected, and the outline is closed")];
                     Told { lines, height: ROW }.draw(ui, row, light);
                 }
             }

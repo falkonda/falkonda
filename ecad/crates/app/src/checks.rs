@@ -1,6 +1,7 @@
 //! What is most likely wrong in a schematic, or on a board. It is looked for in the background
 //! after each change, and a click on it goes to the place.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::decided::{Decided, Verdicts};
 use crate::document::{Document, Goal, Target};
@@ -1164,7 +1165,7 @@ impl App {
                     let (i, f) = (from + one, &group[one]);
                     let names = name_of(f);
                     let wide = at.w - 44.0;
-                    let (mut lines, mut help) = (vec![names], Vec::new());
+                    let (mut lines, mut help) = (vec![Said::from(names)], Vec::new());
                     if is_shown {
                         lines = ui.wrapped(&lines[0], wide, 6, body);
                         // On a board the message has the sizes.
@@ -1178,14 +1179,14 @@ impl App {
                         };
                         if these.len() > 1 {
                             let which = one - these.start + 1;
-                            help.push(format!("{which} of {}. Click again for the next.", these.len()));
+                            help.push(say!("{which} of {n}. Click again for the next.", n = these.len()));
                         }
                         help.extend(ui.wrapped(&words, wide, 8, small));
                         for detail in f.details.iter().take(MOST_DETAILS) {
                             help.extend(ui.wrapped(detail, wide, 3, small));
                         }
                         if f.details.len() > MOST_DETAILS {
-                            help.push(format!("And {} more.", f.details.len() - MOST_DETAILS));
+                            help.push(say!("And {n} more.", n = f.details.len() - MOST_DETAILS));
                         }
                         if let Some(theirs) = kind.in_kicad().filter(|t| !words.contains(t)) {
                             help.extend(ui.wrapped(&format!("KiCad: “{theirs}”"), wide, 3, small));
@@ -1194,7 +1195,7 @@ impl App {
                     let own = state.as_ref().filter(|_| is_shown);
                     let repair = match own {
                         Some(State::Ready(words)) => ui.wrapped(words, wide, 8, light),
-                        Some(State::Working) => vec!["Looking for a repair…".to_owned()],
+                        Some(State::Working) => vec![say!("Looking for a repair…")],
                         Some(State::No(why)) => ui.wrapped(why, wide, 4, small),
                         None => Vec::new(),
                     };

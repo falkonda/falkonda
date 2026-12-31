@@ -1034,6 +1034,7 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-script",

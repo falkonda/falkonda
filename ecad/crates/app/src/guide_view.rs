@@ -1,6 +1,7 @@
 //! What the guide shows: a line above the foot of the window
 //! that says what to do next, and marks where something is open.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::guide::{Run, points};
 use crate::icons::Icon;
@@ -97,7 +98,7 @@ struct Prompt {
     moves: bool,
     title: String,
     /// Lines of text.
-    says: Vec<String>,
+    says: Vec<Said>,
     part: Option<String>,
     /// With their widths, and the room for their keys.
     buttons: Vec<(String, Click, &'static str, f32, f32)>,
