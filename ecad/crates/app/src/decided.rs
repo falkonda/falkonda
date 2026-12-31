@@ -17,7 +17,7 @@ const PLACE: &str = "ecad";
 /// All decisions about one half of a project.
 pub enum Verdicts<'a> {
     Pages(&'a Design, Settings, Decided),
-    Board(&'a Board, Decisions, Decided),
+    Board(&'a Board, Box<Decisions>, Decided),
 }
 
 impl Verdicts<'_> {
@@ -25,7 +25,7 @@ impl Verdicts<'_> {
     pub fn of(doc: &Document) -> Verdicts<'_> {
         match &doc.pages {
             Some(p) => Verdicts::Pages(&p.design, Settings::of(&p.design), Decided::of(&p.design)),
-            None => Verdicts::Board(&doc.board, Decisions::of(&doc.board), Decided::at(&doc.board)),
+            None => Verdicts::Board(&doc.board, Box::new(Decisions::of(&doc.board)), Decided::at(&doc.board)),
         }
     }
 
