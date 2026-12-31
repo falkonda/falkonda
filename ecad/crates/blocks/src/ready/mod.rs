@@ -5,6 +5,7 @@
 //! sheet. All numbers about chips are from their datasheets, in `chips.rs`.
 
 mod chips;
+mod control;
 mod draw;
 pub(crate) mod lay;
 mod offers;
