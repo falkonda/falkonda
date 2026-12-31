@@ -19,6 +19,7 @@ mod drag;
 mod drawing;
 mod exchange;
 mod diff;
+mod distances;
 mod draw;
 mod earlier;
 mod drc;
@@ -415,6 +416,7 @@ ecad: tools for KiCad boards and schematics
                                 left, right, top or bottom edge, with the millimetres from its end if
                                 you like; middle; at X Y; front, back; turned ANGLE; or free
                                 (X Y from the upper left corner, y down, to the origin of the footprint).
+                                Or far from U1 20: so many millimetres at least between the two
                                 For two rows of pins that hold one module: 25.4 from U1A, or alone
   ecad heights FILE [front MM] [back MM]
                                 how tall parts may be on a side, and how tall they are. A rule area
@@ -639,6 +641,9 @@ ecad: tools for KiCad boards and schematics
   ecad judge BOARD [OTHER...]   points for the places of the parts, as an engineer would give them who looks
                                 over the board, and what could be better; who placed them does not matter
       --all                     every remark, not only the worst
+      --json                    for other programs
+  ecad distances BOARD          what has to stand away from what, how far and why, such as a filter from its
+                                converter or a coil from an antenna, and what it costs if it is too near
       --json                    for other programs
   ecad mask BOARD COLOR [-o FILE]
                                 the colour of the solder mask: green, red, yellow, blue, white,
@@ -942,6 +947,7 @@ pub fn run() -> ExitCode {
         ["why", board, places @ ..] => why::run(board, places),
         ["arrange", board, options @ ..] => arrange::run(board, options),
         ["judge", options @ ..] => judge::run(options),
+        ["distances", board, options @ ..] => distances::run(board, options),
         ["mask", board, color, options @ ..] => mask::run(board, color, options),
         ["repair", board, options @ ..] => repair::run(board, options),
         ["case", board, options @ ..] => case::run(board, options),

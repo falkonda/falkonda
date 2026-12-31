@@ -159,11 +159,36 @@ drawing for assembly has all names in any case. You can decide yourself:
 | a shape and size | *Place → Board outline* (`O`) | `ecad shape board.kicad_pcb "circle 30"` |
 | the shape of your case | the same, with its drawing (DXF) | `ecad shape board.kicad_pcb case.dxf` |
 | a part at one place | select it, `Shift K` | `ecad fix my-board.kicad_sch J1 left edge` |
+| a part away from another one | select it, *Place → far from another part…* | `ecad fix my-board.kicad_sch L2 far from U1 20` |
 | parts that are not too tall | | `ecad heights my-board.kicad_sch front 5` |
 | wishes for the tracks | *Route → Autorouter settings* (`I`) | the options of `ecad route` |
 | widths, gaps, vias and net classes | *Route → Design rules* (`Shift I`) | `ecad rules board.kicad_pcb` |
 
 If something cannot be kept, the check says so and why.
+
+## What disturbs what
+
+This comes with the version after 0.7.0.
+
+Some parts don't like each other. The placement keeps them apart by itself:
+
+| This | stays away from | because |
+| --- | --- | --- |
+| the filter of a supply cable | its converter | the field goes past the filter |
+| an antenna, a compass, a crystal, a weak signal | the coils of converters | they pick up the noise |
+| a temperature sensor, a wet capacitor | what gets hot | it measures the warmth, or dries out |
+| mains | everything you can touch | your life; somebody trained still has to check it |
+
+There isn't always room for all of it. Then Falkonda says what you lose: decibels, degrees, or years of a capacitor.
+Point at a part and press `?`, or list them all:
+
+```text
+$ ecad distances board.kicad_pcb
+Too near
+  L2 is 4.7 mm from U1 instead of 9.2: the field of U1 goes past the filter, and the noise on the supply cable is about 12 dB over the limit for homes
+```
+
+Each distance names its source, or says that it is our own opinion. If you know better, say so: *far from U1 20* counts more.
 
 Widths, gaps, vias and net classes have [a page of their own](routing-rules.md).
 

@@ -908,14 +908,15 @@ impl Problem {
         };
         problem.add_pulls();
         let mut throughs = quiet(&problem.parts, &problem.pulls);
-        // One part alone goes where it was asked to.
-        if options.only.as_ref().is_none_or(|o| o.len() > 1) {
+        // One part alone goes where it was asked to, but for what a person said about it.
+        let is_alone = options.only.as_ref().is_some_and(|o| o.len() <= 1);
+        let known = if is_alone { Known::nothing(problem.parts.len()) } else { Known::of(board, &problem.roles, &intent) };
+        if !is_alone {
             let bonds: HashSet<[u32; 2]> = problem.pulls.iter().map(|p| p.parts).collect();
-            let known = Known::of(board, &problem.roles, &intent);
             problem.warmings = warmings(board, &problem.roles, &known.watts, &problem.parts, &bonds, options.warmth);
-            problem.distances = crate::distance::all(board, &problem.roles, &problem.parts, &problem.pulls, &known);
-            throughs.extend(far(&problem.distances, &problem.parts));
         }
+        problem.distances = crate::distance::all(board, &problem.roles, &problem.parts, &problem.pulls, &known);
+        throughs.extend(far(&problem.distances, &problem.parts));
         for t in throughs {
             t.parts.iter().for_each(|&p| problem.throughs_of[p as usize].push(problem.throughs.len() as u32));
             problem.throughs.push(t);

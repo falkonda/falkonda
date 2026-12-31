@@ -812,6 +812,12 @@ impl App {
             match menu.what {
                 None => self.select_alike(option),
                 Some(what) if option == keep::TYPED => self.type_setting(what, menu.under),
+                Some(what) if option == keep::FAR => {
+                    self.type_setting(what, menu.under);
+                    if let Some(typing) = &mut self.typing {
+                        typing.line = Line::new("far from ".to_owned());
+                    }
+                }
                 Some(what) => drop(self.set(&what, option)),
             }
         } else if !done && (self.ui.input.pressed.is_none() || self.ui.hovers(area)) {

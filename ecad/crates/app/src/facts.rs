@@ -173,7 +173,7 @@ impl Document {
             ("X", unit.length(at.x as f64)),
             ("Y", unit.length(at.y as f64)),
             ("Rotation", degrees(fp.transform.rotate.0)),
-            ("Place", keep::words(keep::field_of(fp), unit)),
+            ("Place", keep::both(keep::field_of(fp), fp.field(ecad_arrange::distance::FIELD), unit)),
             (printed::ROW, printed::words(fp)),
             ("Fitted", if fp.has_attribute("dnp") { "no" } else { "yes" }.to_owned()),
         ];

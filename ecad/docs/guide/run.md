@@ -162,7 +162,7 @@ hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) s
 - Choose whose limit counts: homes, offices or cars (CISPR 32 and 25, FCC part 15).
 - It offers the smallest filter that is enough, with values and footprints. None is offered that makes the supply swing.
 - **Draw it into the schematic** puts it between the plug and the supply. *Update the board* brings the parts to the board.
-- Place them at the plug, and as far from the converter as it says. Its field goes past a filter that is too near.
+- The automatic placement keeps them far enough from the converter, as its field goes past a filter that is too near. By hand, keep the distance that it says.
 
 ```text
 $ ecad conducted board.kicad_pcb

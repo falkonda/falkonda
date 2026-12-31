@@ -124,6 +124,7 @@ pub struct Distance {
 /// disturbs, and what a person said, once and for each millimetre.
 const DECIBEL: f64 = 2.0;
 const LOUD: f64 = 48.0;
+const TRACKS: f64 = 1.0;
 const SAID: (f64, f64) = (30.0, 10.0);
 
 fn mm(v: i64) -> f64 {
@@ -131,7 +132,7 @@ fn mm(v: i64) -> f64 {
 }
 
 /// Between the edges of two boxes, in millimetres.
-pub(crate) fn gap(a: &Rect, b: &Rect) -> f64 {
+pub fn gap(a: &Rect, b: &Rect) -> f64 {
     let along = |a: (i32, i32), b: (i32, i32)| (i64::from(b.0) - i64::from(a.1)).max(i64::from(a.0) - i64::from(b.1)).max(0);
     let (x, y) = (along((a.min.x, a.max.x), (b.min.x, b.max.x)), along((a.min.y, a.max.y), (b.min.y, b.max.y)));
     mm(x).hypot(mm(y))
@@ -165,11 +166,13 @@ impl Distance {
 
     /// What it costs in the search with so many millimetres between them. Weak signals and warmth have costs of their own.
     pub(crate) fn cost(&self, away: f64) -> f64 {
-        if away >= self.mm {
+        // The copper of a filter also has tracks, and they lead nearer than its pads.
+        let mm = self.mm + if self.why == Why::Filter { TRACKS } else { 0.0 };
+        if away >= mm {
             return 0.0;
         }
         match self.why {
-            Why::Filter => DECIBEL * self.decibels(away),
+            Why::Filter => DECIBEL * 60.0 * (mm / away.max(1.0)).log10(),
             Why::Antenna | Why::Magnet { .. } => LOUD * (1.0 - away / self.mm),
             Why::Said => SAID.0 + SAID.1 * (self.mm - away),
             Why::Weak | Why::Sensor { .. } | Why::Ages { .. } => 0.0,
@@ -259,11 +262,15 @@ pub(crate) struct Known {
 }
 
 impl Known {
+    pub fn nothing(parts: usize) -> Known {
+        Known { watts: vec![0.0; parts], fronts: Vec::new(), switchers: Vec::new(), ages: HashMap::new() }
+    }
+
     /// Nothing is known about a board that cannot be simulated.
     pub fn of(board: &Board, roles: &Roles, intent: &Intent) -> Known {
         let bench = Bench::new(board, roles, intent, &Settings::default());
         let Ok(state) = bench.run(Work::Most) else {
-            return Known { watts: vec![0.0; roles.parts.len()], fronts: Vec::new(), switchers: Vec::new(), ages: HashMap::new() };
+            return Known::nothing(roles.parts.len());
         };
         let own = |part: u32| Some((part, bench.ages_at(part, bench.celsius(&state, part))?.1));
         Known {
