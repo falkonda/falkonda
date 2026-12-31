@@ -56,7 +56,7 @@ Files stay out of the repository. 32 public ones: Alliance Memory, Lattice, Micr
 | v00h_it.ibs | 144 | 0.15 | 0.38 | 144 | 144 |
 | zynq_ddr3_diffpin.ibs | 60 | 0.14 | 0.35 | 60 | 60 |
 
-Most of what is over 2 % are tables that contradict each other, or steps of up to 5 ps in the file, where a table can't say which side it means.
+Of the 15,939 edges 14,111 are within 2 %, and 15,698 if 5 ps of time beside count: steep edges in tables of coarse steps are off by a lot of volts for hardly any time. 241 are left, 24 of them because the tables of the file contradict each other. The others are not explained: 132 lie in machxo3d.ibs, 87 in ecp5u.ibs.
 
 **Against ngspice 42**, with the same pins written as SPICE:
 - Lines as drawn (example `against` of `ecad-ibis`): a Zynq into a terminated receiver at most 0.76 % of the swing apart at the receiver, a DDR3 back to it 0.17 %.
