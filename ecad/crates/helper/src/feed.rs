@@ -100,7 +100,7 @@ pub fn feed(design: &mut Design, pins: &[(usize, Pt)]) -> Result<Fed, EditError>
     let Some(first) = takers.first().copied() else {
         // Ground alone brings no power in.
         if is_grounded || !runs.is_empty() {
-            let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+            let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names };
             let title = if runs.is_empty() { "Connect to ground" } else { "Connect the power" };
             carry_out(design, title, &nets, &[plan])?;
         }
@@ -174,7 +174,7 @@ pub fn feed(design: &mut Design, pins: &[(usize, Pt)]) -> Result<Fed, EditError>
         drawer.things.push(Thing::Wire(vec![from, side, end]));
         drawer.things.push(Thing::Tip { tip: ground, at: end, out: DOWN, ground: true });
     }
-    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names };
     let parts = carry_out(design, "Add a connector for the power", &nets, &[plan])?;
     Ok(Fed { part: parts.into_iter().next(), is_grounded, left: None, runs, notes })
 }
