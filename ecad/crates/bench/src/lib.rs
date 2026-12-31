@@ -216,6 +216,9 @@ pub struct Bench<'a> {
     pub joined: Vec<u32>,
     /// Parts whose heat is told, with their watts normally and at most.
     pub heat: Vec<(u32, f64, f64)>,
+    /// Nets of resistors at digital pins are worked out in the circuit too when the board runs, for whoever wants to
+    /// know each current.
+    is_exact: bool,
     sets: Vec<spread::Set>,
     gated: Vec<drive::Gated>,
     rails: Rails,
@@ -344,6 +347,7 @@ impl<'a> Bench<'a> {
             elements,
             parts,
             inputs,
+            is_exact: false,
             conflicts,
             off,
             switched,

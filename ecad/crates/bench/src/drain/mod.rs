@@ -256,6 +256,12 @@ impl Drain {
         names.join(" + ")
     }
 
+    /// The same without their values: `R1 + R3`.
+    pub fn called(&self, parts: &[u32]) -> String {
+        let bare = |p: &u32| self.names.get(*p as usize)?.split(" (").next();
+        parts.iter().filter_map(bare).collect::<Vec<_>>().join(" + ")
+    }
+
     /// One sentence for all of it.
     pub fn sums_up(&self) -> String {
         let takes = format!("It takes {} on average", amps(self.mean));
@@ -365,6 +371,7 @@ impl Bench<'_> {
             }
         };
         self.inputs = vec![input];
+        self.is_exact = true;
     }
 
     /// The part that an element of the circuit stands for.
@@ -702,7 +709,7 @@ impl Drain {
         };
         let asleep = self.seconds[1] / total;
         for e in &self.eaters {
-            let name = self.named(&e.parts);
+            let name = self.called(&e.parts);
             let is_always = e.amps[1] > 0.3 * e.amps[0] || self.seconds[1] == 0.0;
             match e.sort {
                 Taker::Regulator if e.mean > 1.5 * GOOD => {
@@ -720,7 +727,7 @@ impl Drain {
         let processor = self.eaters.iter().find(|e| e.sort == Taker::Processor);
         let stage = |phase: Phase| self.stages.iter().find(|s| s.phase == phase);
         if let Some(p) = processor {
-            let name = self.named(&p.parts);
+            let name = self.called(&p.parts);
             let rest = self.stages.iter().filter(|s| s.phase.is_asleep()).map(|s| s.amps).reduce(f64::min);
             match self.rhythm {
                 Rhythm::Rounds(_, round) => {

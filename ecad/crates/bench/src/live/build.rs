@@ -291,6 +291,9 @@ impl<'a> Plan<'a> {
     /// Finds the nets where nothing is but digital pins, resistors to other such nets or to supplies,
     /// and capacitors. Their voltages follow from a formula and need no circuit.
     fn find_quiet(&mut self, parts: &[u32], wakers: &[PadRef]) {
+        if self.bench.is_exact {
+            return;
+        }
         let v = self.view;
         let count = self.bench.board.nets.len();
         let mut is_quiet: Vec<bool> = (0..count as u32)
