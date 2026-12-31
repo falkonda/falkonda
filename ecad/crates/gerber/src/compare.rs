@@ -63,16 +63,21 @@ pub fn of_board(board: &Board, name: &str) -> Set {
 }
 
 /// The copper layers in order, then all others that a factory needs.
-fn layers(set: &Set) -> Vec<(Layer, PolySet)> {
+fn layers(set: &Set, drilled: &PolySet) -> Vec<(Layer, PolySet)> {
     let mut depth = 0;
+    let mut before = None;
     let mut out: Vec<(Layer, Vec<usize>)> = Vec::new();
     for (i, s) in set.sheets.iter().enumerate() {
         let side = |b: bool, f: Layer, back: Layer| if b { back } else { f };
         let layer = match s.role {
             Some(Role::Copper(Level::Front)) => Layer::F_CU,
             Some(Role::Copper(Level::Back)) => Layer::B_CU,
-            Some(Role::Copper(_)) => {
-                depth += 1;
+            Some(Role::Copper(own)) => {
+                // Two files with one number are one layer.
+                if own == Level::Somewhere || before != Some(own) {
+                    depth += 1;
+                }
+                before = Some(own);
                 let Some(l) = Layer::inner(depth) else { continue };
                 l
             }
@@ -86,12 +91,6 @@ fn layers(set: &Set) -> Vec<(Layer, PolySet)> {
             None => out.push((layer, vec![i])),
         }
     }
-    // Copper that is drilled away makes no difference.
-    let mut drilled = PolySet::new();
-    holes(set).into_iter().for_each(|h| drilled.append(hole_area(h)));
-    drilled.simplify();
-    // Holes of old files miss the middle of their pads a little.
-    drilled.inflate(set::NEAR as Nm, Corners::RoundAll, 1_000);
     let picture = |(layer, own): (Layer, Vec<usize>)| {
         let mut all = PolySet::new();
         own.iter().for_each(|i| all.append(set.sheets[*i].plot.picture()));
@@ -99,7 +98,7 @@ fn layers(set: &Set) -> Vec<(Layer, PolySet)> {
             all.simplify();
         }
         if layer.is_copper() && !drilled.is_empty() {
-            all.subtract(&drilled);
+            all.subtract(drilled);
         }
         (layer, all)
     };
@@ -167,7 +166,15 @@ pub fn offset(a: &Set, b: &Set) -> Pt {
 /// Every layer that one of them has, also if nothing differs.
 pub fn compare(a: &Set, b: &Set, fine: Nm) -> Vec<Difference> {
     let by = offset(a, b);
-    let (first, mut second) = (layers(a), layers(b));
+    // Copper that is drilled away in one of them makes no difference.
+    let mut drilled = PolySet::new();
+    holes(b).into_iter().for_each(|h| drilled.append(hole_area(h)));
+    drilled.shift(by);
+    holes(a).into_iter().for_each(|h| drilled.append(hole_area(h)));
+    drilled.simplify();
+    let first = layers(a, &drilled);
+    drilled.shift(-by);
+    let mut second = layers(b, &drilled);
     second.iter_mut().for_each(|l| l.1.shift(by));
     let mut all: Vec<Layer> = first.iter().chain(&second).map(|l| l.0).collect();
     all.sort_by_key(|l| (!l.is_copper(), l.copper_depth(), l.index()));

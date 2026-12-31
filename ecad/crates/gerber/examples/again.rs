@@ -20,7 +20,7 @@ fn files(folder: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) {
 }
 
 /// What our board and the files have where the first few differences are.
-fn near(set: &set::Set, board: &ecad_import::Board, d: &compare::Difference) {
+fn near(set: &set::Set, again: &set::Set, board: &ecad_import::Board, d: &compare::Difference) {
     use ecad_gerber::model::{What, overlap};
     let kind = |w: &What| match w {
         What::Flash(at, s) => format!("flash {at:?} {}", format!("{:?}", s.shape).chars().take(60).collect::<String>()),
@@ -32,6 +32,9 @@ fn near(set: &set::Set, board: &ecad_import::Board, d: &compare::Difference) {
     for p in d.only.iter().flat_map(|o| o.polygons.iter().take(2)) {
         let r = ecad_geom::Rect::of(p.outline.iter().copied());
         println!("      {:?} {} points", r, p.outline.len());
+        if p.outline.len() < 12 {
+            println!("        {:?}", p.outline);
+        }
         let sheets = set.sheets.iter().filter(|s| {
             use ecad_gerber::names::{Level, Role};
             match s.role {
@@ -48,12 +51,24 @@ fn near(set: &set::Set, board: &ecad_import::Board, d: &compare::Difference) {
                 println!("        {} {} {}", s.file, if o.dark { "dark" } else { "clear" }, kind(&o.what));
             }
         }
+        let middle = ecad_geom::pt(r.min.x / 2 + r.max.x / 2, r.min.y / 2 + r.max.y / 2);
+        for s in set.sheets.iter().map(|s| (s, "first")).chain(again.sheets.iter().map(|s| (s, "ours"))).filter(|s| s.1 == "first" || s.0.file.contains(&layer.name().replace('.', "_"))) {
+            for o in s.0.plot.objects.iter().filter(|o| overlap(&o.what.bounds(), &r)) {
+                let area = o.what.area();
+                if area.contains(middle) {
+                    println!("        {} {} {} covers it, turns {:?}", s.1, s.0.file, kind(&o.what), area.polygons.iter().map(|p| p.area()).take(3).collect::<Vec<_>>());
+                }
+            }
+        }
         let by = board.origin.unwrap_or_default();
         let r = ecad_geom::Rect { min: r.min + by, max: r.max + by };
         for z in board.zones.iter().filter(|z| z.layers.contains(layer)) {
             let all: Vec<_> = z.fills.iter().filter(|f| overlap(&ecad_geom::Rect::of(f.1.iter().copied()), &r)).map(|f| f.1.len()).collect();
             if !all.is_empty() {
-                println!("        ours: zone with fills of {all:?} points");
+                let middle = ecad_geom::pt(r.min.x / 2 + r.max.x / 2, r.min.y / 2 + r.max.y / 2);
+                let mut own = ecad_poly::PolySet::new();
+                z.fills.iter().for_each(|f| own.push(f.1.clone()));
+                println!("        ours: zone with fills of {all:?} points, {} middle in it {}", ecad_geom::Rect::of(z.fills[0].1.iter().copied()).size().0, own.contains(middle));
             }
         }
         for g in board.drawings.iter().filter(|g| g.layers.contains(layer) && overlap(&ecad_import::geometry_bounds(&g.geometry), &r)).take(4) {
@@ -114,7 +129,7 @@ fn main() {
                     let place = d.places().first().map(|r| r.min);
                     println!("   {} {:?} only first {} ({:.4} mm²), only ours {} ({:.4} mm²) {place:?}", d.name, d.missing, d.only[0].polygons.len(), area(0), d.only[1].polygons.len(), area(1));
                     if is_loud {
-                        near(&set, b, &d);
+                        near(&set, &ours, b, &d);
                     }
                 }
             }

@@ -441,6 +441,7 @@ fn drilled(
                     (_, true) => Unconnected::KeepEnds,
                     _ => Unconnected::Remove,
                 },
+                joined: own.iter().enumerate().filter(|o| o.1.is_some()).map(|(n, _)| stackup[b.from + n]).collect(),
                 group: None,
             });
             return;
@@ -830,13 +831,13 @@ fn draw(what: &What, layer: Layer, net: Net, out: &mut Vec<Drawing>) {
         // A pen without a width leaves nothing on the board, but people can see it.
         What::Line(width, _) if *width <= 0 && !layer.is_user() => {}
         What::Line(width, path) => {
-            let width = &(*width).max(20_000);
+            let width = &if *width > 0 { *width } else { 20_000 };
             let mut has_any = false;
             for (a, mid, b) in path.pieces().filter(|(a, mid, b)| a != b || mid.is_some()) {
                 has_any = true;
                 out.push(own(Drawing::line(geometry(a, mid, b), *width, layer)));
             }
-            if !has_any && *width > 0 {
+            if !has_any {
                 out.push(own(Drawing::filled(Geometry::Circle { center: path.start, radius: width / 2 }, layer)));
             }
         }
