@@ -180,6 +180,7 @@ pub mod space;
 mod spots;
 mod stack;
 mod stand_in;
+pub mod remarks;
 pub mod switch_on;
 pub mod broken;
 pub mod start;

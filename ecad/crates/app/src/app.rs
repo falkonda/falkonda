@@ -63,6 +63,7 @@ use crate::update::Review;
 use crate::variants::Variants;
 use crate::bends::Bends;
 use crate::ruled::Ruled;
+use crate::remarks::Tab;
 use crate::switch_on::SwitchOn;
 use crate::broken::Broken;
 use crate::wanted::Wanted;
@@ -242,6 +243,7 @@ commands! {
     Print "Print or export a PDF" "Ctrl P",
     Names "Names printed on the board" "",
     ForCase "Save as a STEP file for the case" "",
+    Turning "Save as a 3D PDF that everybody can turn" "",
     MakePart "Make a part from its datasheet…" "",
     Power "Place a power symbol" "P",
     Wire "Draw a wire" "W",
@@ -298,6 +300,8 @@ commands! {
     Live "Switch the board on and try it out" "F11",
     Plots "See what the circuit does, in plots" "Shift F11",
     FirstOn "First switch-on: where to measure on the real board, and what is broken" "Shift F10",
+    Remarks "Remarks: say something about a place, answer, tick off" "Shift F9",
+    Review "Review: the list to go through before the board is made" "",
     Broken "Break each part once: what dies, how hot it gets, and whether your test finds it" "Alt F12",
     Analyzer "Measure antennas and lines, as a network analyzer does" "F12",
     Signals "Check fast signals and radio noise" "Shift F7",
@@ -394,8 +398,8 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Many | Drawings | Product | Pins | Simulate)
-                || matches!(self, Live | FirstOn | Broken | Analyzer | Signals | Plots);
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | Simulate)
+                || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -415,7 +419,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -432,6 +436,7 @@ impl Command {
                     | Variants
                     | Print
                     | ForCase
+                    | Turning
                     | Many
                     | Drawings
                     | Product
@@ -581,7 +586,7 @@ pub struct App {
     pub(crate) wanted_places: Option<(PathBuf, Vec<ecad_product::Place>)>,
     pub(crate) pins: Option<crate::pins::Pins>,
     pub(crate) printing: Option<Printing>,
-    /// The board as a STEP file, while it is written.
+    /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
     /// Parts on their way to one line.
     pub(crate) lining: Option<crate::even::Lining>,
@@ -622,6 +627,7 @@ pub struct App {
     pub power: Power,
     pub plots: Plots,
     pub switch_on: SwitchOn,
+    pub remarks: crate::remarks::Panel,
     pub broken: Broken,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
@@ -802,6 +808,7 @@ impl App {
             power: Power::default(),
             plots: Plots::default(),
             switch_on: SwitchOn::default(),
+            remarks: Default::default(),
             broken: Broken::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
@@ -1027,6 +1034,7 @@ impl App {
         self.forget_power();
         self.forget_plots();
         self.forget_switch_on();
+        self.forget_remarks();
         self.forget_broken();
         self.forget_analyzer();
         self.forget_signals();
@@ -1398,7 +1406,8 @@ impl App {
             Command::Product => self.open_product(),
             Command::Pins => self.open_pins(),
             Command::Print => self.print(),
-            Command::ForCase => self.save_for_case(),
+            Command::ForCase => self.save_whole(crate::case_file::As::Step),
+            Command::Turning => self.save_whole(crate::case_file::As::Pdf),
             Command::Number => self.number_parts(),
             Command::Names => self.choose_names(),
             Command::Tidy => self.tidy_page(),
@@ -1419,6 +1428,8 @@ impl App {
             }
             Command::Simulate => self.power_up_or_not(),
             Command::FirstOn => self.switch_on_or_not(),
+            Command::Remarks => self.remarks_or_not(Tab::Remarks),
+            Command::Review => self.remarks_or_not(Tab::Review),
             Command::Broken => self.broken_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
@@ -1670,6 +1681,7 @@ impl App {
         self.look_at_power();
         self.look_at_plots();
         self.look_at_switch_on();
+        self.look_at_remarks();
         self.look_at_broken();
         self.look_at_analyzer();
         self.look_at_signals();
@@ -1886,6 +1898,7 @@ impl App {
             || self.power.is_typing()
             || self.plots.is_typing()
             || self.switch_on.is_typing()
+            || self.remarks.is_typing()
             || self.analyzer.is_typing()
             || self.wanted.is_typing()
             || self.ruled.is_typing()
@@ -2028,7 +2041,7 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.switch_on.is_typing() || self.live.is_typing();
+        let types = self.power.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_size()
@@ -2199,6 +2212,7 @@ impl App {
             (_, Key::F8) if mods.shift => Command::Whole,
             (_, Key::F8) if mods.alt => Command::Compare,
             (_, Key::F8) => Command::Update,
+            (_, Key::F9) if mods.shift => Command::Remarks,
             (_, Key::F9) => Command::Script,
             (_, Key::F(10)) if mods.shift => Command::FirstOn,
             (_, Key::F(10)) => Command::Simulate,
@@ -2217,7 +2231,8 @@ impl App {
             }
             (_, Key::Escape) => {
                 self.drop_hand();
-                if !self.cancel_move()
+                if !self.stop_placing_remark()
+                    && !self.cancel_move()
                     && self.drag.take().is_none()
                     && !self.stop_reading()
                     && !self.close_results()
@@ -2307,6 +2322,7 @@ impl App {
         self.plan_lines();
         self.cross_out();
         self.place_signs(window);
+        self.mark_remarks();
         self.draw_mark();
         self.draw_hand();
         self.guide_marks();
@@ -2343,6 +2359,9 @@ impl App {
         if pressed == Some(Button::Left) && free {
             // What was put down before is not what this click is about.
             self.settle_move();
+        }
+        if pressed == Some(Button::Left) && free && !self.space && self.moving.is_none() && self.drawing.is_none() && self.click_remark(p) {
+            return;
         }
         match pressed {
             Some(Button::Middle | Button::Right) if free => self.drag = Some(Drag::Pan { last: p }),
@@ -2399,6 +2418,7 @@ impl App {
         self.ui.cursor = match self.drag {
             Some(Drag::Pan { .. }) => Cursor::Grabbing,
             _ if held.is_some() && free => Cursor::Grabbing,
+            None if free && self.places_remark() => Cursor::Cross,
             Some(Drag::Box { .. }) => Cursor::Cross,
             None if free && self.space => Cursor::Hand,
             None if free => self.draw_cursor(p).unwrap_or(self.ui.cursor),

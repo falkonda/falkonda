@@ -63,6 +63,9 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
         Command::Names => (3.8, "Where parts crowd, only the names one looks for are left.", printed),
         Command::ForCase => (4.0, "One file that every mechanical program opens.", space),
+        Command::Remarks => (4.2, "Click the place, say what it is, and somebody answers.", remarks),
+        Command::Review => (4.0, "Tick each point. If the design changes, you are told to look again.", review),
+        Command::Turning => (4.0, "They click the picture and turn the board, with nothing to install but a PDF reader.", space),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
         Command::Around => (3.8, "The parts that its maker wants beside it.", around),
@@ -727,6 +730,39 @@ fn heat(s: &mut Stage) {
 }
 
 /// The two tips of a meter find a voltage that is wrong, and the part that is the cause lights up.
+/// A sign on the board, and what somebody says there.
+fn remarks(s: &mut Stage) {
+    board(s, BOARD);
+    for (i, p) in PLACES.iter().enumerate() {
+        put(s, i, p.0);
+    }
+    let [x, y] = PLACES[0].0;
+    if s.t > 0.9 {
+        s.dot([x, y - 14.0], 6.0, theme::TEXT);
+        s.words([x - 2.5, y - 14.0], "1", 9.0, theme::INK);
+        note(s, [20.0, 58.0], [120.0, 94.0], s.since(0.9, 0.3));
+        let typed = s.typed("Too close to the edge?", 1.2).to_owned();
+        s.words([25.0, 68.0], &typed, 9.0, theme::TEXT);
+        s.words([25.0, 84.0], "Moved it 2 mm", 9.0, theme::QUIET.fade(s.since(2.9, 0.4)));
+    }
+    s.hand(&[(0.1, [110.0, 86.0]), (0.7, [x, y - 14.0])], &[0.8]);
+}
+
+/// Points that get their ticks, one after the other.
+fn review(s: &mut Stage) {
+    for (i, words) in ["Plugs are at the edge", "Holes fit the case", "Parts can be bought"].into_iter().enumerate() {
+        let y = 24.0 + 24.0 * i as f32;
+        s.ring(&pulled([16.0, y - 5.0], [26.0, y + 5.0]), 1.0, theme::CONTROL);
+        let near = s.since(0.7 + 0.9 * i as f32, 0.3);
+        if near > 0.0 {
+            s.line(&[[18.0, y], [20.5, y + 3.0], [25.0, y - 4.0]], 1.6, theme::TEXT.fade(near));
+        }
+        s.words([34.0, y], words, 9.0, theme::TEXT);
+    }
+    let at = |i: usize| [21.0, 26.0 + 24.0 * i as f32];
+    s.hand(&[(0.1, [90.0, 88.0]), (0.6, at(0)), (0.8, at(0)), (1.5, at(1)), (1.7, at(1)), (2.4, at(2))], &[0.7, 1.6, 2.5]);
+}
+
 fn first_on(s: &mut Stage) {
     board(s, BOARD);
     for (i, p) in PLACES.iter().enumerate() {

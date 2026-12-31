@@ -1,0 +1,27 @@
+[package]
+name = "ecad-u3d"
+description = "Writes a board with its parts as a PDF in which it can be turned"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+earcut = "0.4"
+ecad-board.workspace = true
+ecad-drawing.workspace = true
+ecad-fab.workspace = true
+ecad-geom.workspace = true
+ecad-paper.workspace = true
+ecad-poly.workspace = true
+ecad-solid.workspace = true
+ecad-space.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+flate2 = "1"
+ecad-compute.workspace = true
+ecad-library.workspace = true
+
+[lints]
+workspace = true

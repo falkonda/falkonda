@@ -38,7 +38,10 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad table SCHEMATIC parts.csv` | all parts with their fields for a spreadsheet; `--from parts.csv --write` takes the changes back |
 | `ecad diff BOARD` | what has changed since the last commit or save, or between two files, in words |
 | `ecad merge BEFORE MINE THEIRS` | puts the work of two people into one file; `ecad merge --git` teaches git to do it |
+| `ecad remarks PROJECT` | what people say about the design and what is open; also adds, answers and ticks off |
+| `ecad review PROJECT` | the list to go through before a board is made |
 | `ecad fab BOARD FOLDER` | files for the factory |
+| `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader |
 | `ecad parts buy SCHEMATIC` | what the parts cost and who has them, and a list to order by |
 | `ecad parts instead SCHEMATIC U1` | other parts that fit in its place, and what is worse about them |
 | `ecad parts edit NAME` | shows the pins of a symbol, adds, changes, swaps and arranges them |
