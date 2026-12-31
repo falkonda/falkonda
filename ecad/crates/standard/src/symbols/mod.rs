@@ -6,6 +6,8 @@ mod figures;
 mod generic;
 mod power;
 mod sign;
+mod switch;
+mod table;
 
 /// A library of symbols.
 #[derive(Clone, Debug)]
@@ -39,6 +41,16 @@ pub fn symbols() -> Vec<Symbols> {
             name: "Device",
             description: "Resistors, capacitors, coils, diodes, transistors and other parts without a maker",
             symbols: device::all(),
+        },
+        Symbols {
+            name: "Jumper",
+            description: "Jumpers of pins and of solder",
+            symbols: table::read(include_str!("jumper.txt")),
+        },
+        Symbols {
+            name: "Switch",
+            description: "Switches and push buttons",
+            symbols: switch::all(),
         },
         Symbols { name: "power", description: "Supplies and grounds", symbols: power::all() },
     ]

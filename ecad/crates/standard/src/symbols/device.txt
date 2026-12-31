@@ -1,5 +1,6 @@
-# Symbols of Device that no rule counts. NAME | REFERENCE and what pins say | PINS | DRAWING | WHAT IT IS | WORDS TO FIND IT | FOOTPRINTS
+# Symbols of Device that no rule counts. NAME | REFERENCE and what pins say, ! if nobody buys it | PINS | DRAWING | WHAT IT IS | WORDS TO FIND IT | FOOTPRINTS
 # A pin: number=name@x,y, the way to the part (r l u d) with the length, then the kind if it is not passive.
+# Several parts in one case stand behind each other in PINS and DRAWING, with a stroke between: `1@… / 2@…`.
 # A NAME that ends with ~ is also made as NAME_Filled, with full areas.
 D~ | D nothing | 1=K@-3.81,0r2.54 2=A@3.81,0l2.54 | @diode 0,0 | Diode | diode | TO-???* *_Diode_* *SingleDiode* D_*
 DIAC~ | D nothing | 1=K@-3.81,0r2.54 2=A@3.81,0l2.54 | @diac 0,0 | Diode that conducts both ways above a voltage | alternating current bidirectional trigger | TO-???* *_Diode_* *SingleDiode* D_*
@@ -213,11 +214,11 @@ RotaryEncoder | SW numbers | A=A@-7.62,2.54r2.54 B=B@-7.62,-2.54r2.54 C=C@-7.62,
 RotaryEncoder_Switch | SW numbers | A=A@-7.62,2.54r2.54 B=B@-7.62,-2.54r2.54 C=C@-7.62,0r2.54 S1=S1@7.62,2.54l2.54 S2=S2@7.62,-2.54l2.54 | @encoder 0,0; @push 0,0 | Knob that says how far it is turned, with a push button | rotary quadrature incremental switch | RotaryEncoder*Switch*
 RotaryEncoder_Switch_MP | SW numbers | A=A@-7.62,2.54r2.54 B=B@-7.62,-2.54r2.54 C=C@-7.62,0r2.54 MP=MP@0,-7.62u2.54 S1=S1@7.62,2.54l2.54 S2=S2@7.62,-2.54l2.54 | @encoder 0,0; @push 0,0 | Knob that says how far it is turned, with a push button and nails that can be connected | rotary quadrature incremental switch | RotaryEncoder*Switch*
 
-NetTie_2 | NT nothing | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 | L -0.254,0 0.254,0 | Joins two nets with copper | net tie short | Net*Tie*
-NetTie_3 | NT nothing | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@-2.54,-2.54r2.54 | L 0,-2.54 0,0 0.254,0 | Joins three nets with copper | net tie short | Net*Tie*
-NetTie_3_Tee | NT nothing | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@0,-2.54u2.54 | O 0,0 | Joins three nets with copper, as a T | net tie short | Net*Tie*
-NetTie_4 | NT nothing | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@-2.54,-2.54r2.54 4=4@2.54,-2.54l2.54 | L 0,-2.54 0,0 | Joins four nets with copper | net tie short | Net*Tie*
-NetTie_4_Cross | NT nothing | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@0,2.54d2.54 4=4@0,-2.54u2.54 | O 0,0 | Joins four nets with copper, as a cross | net tie short | Net*Tie*
+NetTie_2 | NT nothing ! | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 | L -0.254,0 0.254,0 | Joins two nets with copper | net tie short | Net*Tie*
+NetTie_3 | NT nothing ! | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@-2.54,-2.54r2.54 | L 0,-2.54 0,0 0.254,0 | Joins three nets with copper | net tie short | Net*Tie*
+NetTie_3_Tee | NT nothing ! | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@0,-2.54u2.54 | O 0,0 | Joins three nets with copper, as a T | net tie short | Net*Tie*
+NetTie_4 | NT nothing ! | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@-2.54,-2.54r2.54 4=4@2.54,-2.54l2.54 | L 0,-2.54 0,0 | Joins four nets with copper | net tie short | Net*Tie*
+NetTie_4_Cross | NT nothing ! | 1=1@-2.54,0r2.54 2=2@2.54,0l2.54 3=3@0,2.54d2.54 4=4@0,-2.54u2.54 | O 0,0 | Joins four nets with copper, as a cross | net tie short | Net*Tie*
 
 Q_NPN | Q nothing | B=B@-5.08,0r2.54input C=C@2.54,5.08d2.54 E=E@2.54,-5.08u2.54 | @npn 0,0 | NPN transistor | bipolar BJT |
 Q_PNP | Q nothing | B=B@-5.08,0r2.54input C=C@2.54,5.08d2.54 E=E@2.54,-5.08u2.54 | @pnp 0,0 | PNP transistor | bipolar BJT |

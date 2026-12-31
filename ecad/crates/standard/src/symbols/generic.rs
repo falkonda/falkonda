@@ -124,6 +124,8 @@ fn draw(
         is_power: false,
         texts: [Some(((middle, top + EDGE + 1.27), "")), Some(value)],
         is_drawn: false,
+        footprint: "",
+        sheet: "",
         shape,
         legs,
         others: Vec::new(),

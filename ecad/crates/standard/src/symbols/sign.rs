@@ -173,6 +173,9 @@ pub(crate) struct Sign {
     pub is_power: bool,
     /// Where the reference and the value stand. `None` hides it.
     pub texts: [Option<(Point, &'static str)>; 2],
+    /// The footprint it goes with, as `Library:Name`, and its data sheet.
+    pub footprint: &'static str,
+    pub sheet: &'static str,
     /// Only copper: nobody buys it.
     pub is_drawn: bool,
     pub shape: Shape,
@@ -201,8 +204,8 @@ impl Sign {
         let fields = [
             ("Reference", self.reference, reference),
             ("Value", &self.name, value),
-            ("Footprint", "", None),
-            ("Datasheet", "", None),
+            ("Footprint", self.footprint, None),
+            ("Datasheet", self.sheet, None),
             ("Description", &self.about, None),
             ("ki_keywords", self.keywords, None),
             ("ki_fp_filters", self.filters, None),

@@ -2,132 +2,8 @@
 //! families that differ only in the order or number of their pins are counted here.
 
 use super::figures::draw;
-use super::sign::{Leg, STEP, Shape, Sign, Tell};
-
-type Legs = Vec<Leg>;
-
-const KINDS: [&str; 3] = ["input", "power_in", "power_out"];
-
-/// What the pins of a part say besides where they are.
-struct Kind {
-    reference: &'static str,
-    tell: Tell,
-    about: String,
-    keywords: &'static str,
-    filters: &'static str,
-}
-
-/// Reads `number=name@x,y`, the way to the part with the length, and the kind.
-fn leg(word: &str) -> Leg {
-    let read = || {
-        let (who, place) = word.rsplit_once('@')?;
-        let (number, name) = who.split_once('=').unwrap_or((who, ""));
-        let way = place.find(['r', 'l', 'u', 'd'])?;
-        let (x, y) = place[..way].split_once(',')?;
-        let rest = &place[way + 1..];
-        let end = rest.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(rest.len());
-        Some(Leg {
-            kind: match &rest[end..] {
-                "" | "hidden" => "passive",
-                kind => KINDS.into_iter().find(|&k| k == kind)?,
-            },
-            at: (x.parse().ok()?, y.parse().ok()?),
-            turn: match place.as_bytes()[way] {
-                b'r' => 0,
-                b'u' => 90,
-                b'l' => 180,
-                _ => 270,
-            },
-            length: rest[..end].parse().ok()?,
-            name: name.to_owned(),
-            number: number.to_owned(),
-            is_hidden: &rest[end..] == "hidden",
-        })
-    };
-    read().unwrap_or_else(|| panic!("{word:?} is no pin"))
-}
-
-fn legs(words: &str) -> Legs {
-    words.split_whitespace().map(leg).collect()
-}
-
-/// The part with its texts beside it if wires come from above and below, else above and below it.
-fn sign(
-    name: String,
-    kind: Kind,
-    shape: Shape,
-    legs: Legs,
-    others: Vec<(Shape, Legs)>,
-) -> (String, String) {
-    let (low, high) = shape.bounds();
-    let from = |turn: u32| legs.iter().filter(move |l| l.turn == turn);
-    let is_tall = from(270).next().is_some() && legs.iter().all(|l| l.at.0 <= high.0 + 2.54);
-    let texts = if is_tall {
-        let x = high.0 + 1.27;
-        // Over and under a wire that comes from the right.
-        let y = if from(180).any(|l| l.at.1.abs() < 1.27) { 2.54 } else { 1.27 };
-        [Some(((x, y), "left")), Some(((x, -y), "left"))]
-    } else {
-        // Beside the wires.
-        let beside = |turn| match from(turn).map(|l| l.at.0).reduce(f64::max) {
-            Some(x) => (x + 1.27, "left"),
-            None => ((low.0 + high.0) / 2.0, ""),
-        };
-        let (above, below) = (beside(270), beside(90));
-        [Some(((above.0, high.1 + 1.27), above.1)), Some(((below.0, low.1 - 1.27), below.1))]
-    };
-    let is_drawn = kind.reference == "NT";
-    Sign {
-        name,
-        reference: kind.reference,
-        about: kind.about,
-        keywords: kind.keywords,
-        filters: kind.filters,
-        tell: kind.tell,
-        is_power: false,
-        texts,
-        is_drawn,
-        shape,
-        legs,
-        others,
-    }
-    .file()
-}
-
-/// Those that stand in the table.
-fn single() -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    for line in include_str!("device.txt").lines().filter(|l| !l.starts_with('#') && !l.is_empty())
-    {
-        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
-        let [name, kind, pins, drawing, about, keywords, filters] = cells[..] else {
-            panic!("{line:?} has {} cells", cells.len());
-        };
-        let (reference, tell) = kind.split_once(' ').expect("a reference and what pins say");
-        let tell = match tell {
-            "all" => Tell::All,
-            "names" => Tell::Names,
-            "numbers" => Tell::Numbers,
-            _ => Tell::Nothing,
-        };
-        let stem = name.trim_end_matches('~');
-        for is_full in [false, true] {
-            if is_full && stem == name {
-                continue;
-            }
-            let kind = Kind {
-                reference,
-                tell,
-                about: format!("{about}{}", if is_full { ", filled" } else { "" }),
-                keywords,
-                filters,
-            };
-            let name = format!("{stem}{}", if is_full { "_Filled" } else { "" });
-            out.push(sign(name, kind, draw(drawing, is_full), legs(pins), Vec::new()));
-        }
-    }
-    out
-}
+use super::sign::STEP;
+use super::table::{File, Kind, legs, read, sign};
 
 /// All orders of these letters.
 fn orders(letters: &str) -> Vec<String> {
@@ -146,7 +22,7 @@ fn orders(letters: &str) -> Vec<String> {
 }
 
 /// Two diodes in one case. How they are joined, and all orders of the pins.
-fn two_diodes(out: &mut Vec<(String, String)>) {
+fn two_diodes(out: &mut Vec<File>) {
     for (before, figure, what) in [
         ("D", "diode", "diodes"),
         ("D_Schottky", "schottky", "Schottky diodes"),
@@ -257,10 +133,9 @@ fn two_diodes(out: &mut Vec<(String, String)>) {
                             Some(format!("@{f} 0,0; O 1.27,0; T {node} 2.032,0.762 1.016")),
                         ),
                     };
-                    let kind = Kind {
-                        reference: "D",
-                        tell: Tell::Numbers,
-                        about: format!(
+                    let kind = Kind::new(
+                        "D",
+                        format!(
                             "Two {what}, {about}, pins {}{}",
                             order.replace('C', "common ").trim(),
                             match ending {
@@ -269,9 +144,9 @@ fn two_diodes(out: &mut Vec<(String, String)>) {
                                 _ => "",
                             }
                         ),
-                        keywords: "diode dual",
-                        filters: "",
-                    };
+                        "diode dual",
+                        "",
+                    );
                     let others = other.map(|o| (draw(&o, false), legs(&second)));
                     out.push(sign(
                         name,
@@ -287,13 +162,9 @@ fn two_diodes(out: &mut Vec<(String, String)>) {
 }
 
 /// Red, green and blue in one case, in all orders, and other cases with several.
-fn colours(out: &mut Vec<(String, String)>) {
-    let kind = |about: String| Kind {
-        reference: "D",
-        tell: Tell::Numbers,
-        about,
-        keywords: "LED light diode RGB colour",
-        filters: "LED* LED_SMD:* LED_THT:*",
+fn colours(out: &mut Vec<File>) {
+    let kind = |about: String| {
+        Kind::new("D", about, "LED light diode RGB colour", "LED* LED_SMD:* LED_THT:*")
     };
     let height = |c: char| match c {
         'R' => 5.08,
@@ -409,7 +280,7 @@ fn colours(out: &mut Vec<(String, String)>) {
 }
 
 /// Transistors with numbers at their pins, in the orders in which cases have them.
-fn transistors(out: &mut Vec<(String, String)>) {
+fn transistors(out: &mut Vec<File>) {
     // The drawing, what it is, orders, and per letter its name and place.
     let upper = "2.54,5.08d2.54";
     let lower = "2.54,-5.08u2.54";
@@ -450,25 +321,18 @@ fn transistors(out: &mut Vec<(String, String)>) {
             if real.contains('B') {
                 drawing.push_str("; l 0,0 0.635,0");
             }
-            let kind = Kind {
-                reference,
-                tell: Tell::Numbers,
-                about: format!("{what}, pins {real}"),
-                keywords: "transistor",
-                filters: "",
-            };
+            let kind = Kind::new(reference, format!("{what}, pins {real}"), "transistor", "");
             let name = if order.is_empty() { stem.to_owned() } else { format!("{stem}_{order}") };
             out.push(sign(name, kind, draw(&drawing, false), legs(&pins), vec![]));
         }
     }
     for (letter, figure) in [('N', "nujt"), ('P', "pujt")] {
-        let kind = Kind {
-            reference: "Q",
-            tell: Tell::Numbers,
-            about: format!("{letter}-channel unijunction transistor, pins B2, E, B1"),
-            keywords: "transistor UJT",
-            filters: "",
-        };
+        let kind = Kind::new(
+            "Q",
+            format!("{letter}-channel unijunction transistor, pins B2, E, B1"),
+            "transistor UJT",
+            "",
+        );
         let pins = legs(&format!("1=B2@{upper} 2=E@-5.08,0r2.54input 3=B1@{lower}"));
         out.push(sign(
             format!("Q_{letter}UJT_BEB"),
@@ -481,7 +345,7 @@ fn transistors(out: &mut Vec<(String, String)>) {
 }
 
 /// Two coils on one core.
-fn coupled(out: &mut Vec<(String, String)>) {
+fn coupled(out: &mut Vec<File>) {
     for (core, bars, what) in [
         ("", "", ""),
         ("_Ferrite", "ferrite", " on a ferrite core"),
@@ -532,10 +396,9 @@ fn coupled(out: &mut Vec<(String, String)>) {
                     -half * 0.85,
                     0.6 * size - y
                 ));
-                let kind = Kind {
-                    reference: "L",
-                    tell: Tell::Numbers,
-                    about: format!(
+                let kind = Kind::new(
+                    "L",
+                    format!(
                         "Two coupled coils{what}{}{}",
                         if is_small { ", small" } else { "" },
                         if order.is_empty() {
@@ -544,9 +407,9 @@ fn coupled(out: &mut Vec<(String, String)>) {
                             format!(", ends in the order {order}")
                         }
                     ),
-                    keywords: "inductor choke coupled transformer",
-                    filters: "Choke_* *Coil* Inductor_* L_*",
-                };
+                    "inductor choke coupled transformer",
+                    "Choke_* *Coil* Inductor_* L_*",
+                );
                 let name = format!(
                     "L{core}_Coupled{}{}{order}",
                     if is_small { "_Small" } else { "" },
@@ -559,7 +422,7 @@ fn coupled(out: &mut Vec<(String, String)>) {
 }
 
 /// Several resistors or capacitors in one case.
-fn networks(out: &mut Vec<(String, String)>) {
+fn networks(out: &mut Vec<File>) {
     const ONE_ROW: &str = "R?Array?SIP*";
     let words: &'static str = "R network parallel array";
     let row = |n: usize| -STEP * (n / 2) as f64;
@@ -594,16 +457,15 @@ fn networks(out: &mut Vec<(String, String)>) {
                     drawing.push_str(&format!("; O {},1.778", x(i)));
                 }
             }
-            let kind = Kind {
-                reference: "RN",
-                tell: Tell::Numbers,
-                about: format!(
+            let kind = Kind::new(
+                "RN",
+                format!(
                     "{n} resistors with one end on a common pin{}",
                     if zigzag { ", zigzag" } else { "" }
                 ),
-                keywords: words,
-                filters: ONE_ROW,
-            };
+                words,
+                ONE_ROW,
+            );
             out.push(sign(
                 format!("R_Network{n:02}{ending}"),
                 kind,
@@ -617,13 +479,12 @@ fn networks(out: &mut Vec<(String, String)>) {
         first.extend(half(1));
         // The other ones say that their upper end is pin 1.
         let other = "@res 0,0; O 0,2.54; T 1 0.762,3.175 1.016";
-        let kind = Kind {
-            reference: "RN",
-            tell: Tell::Numbers,
-            about: format!("{n} resistors with one end on a common pin, drawn apart"),
-            keywords: words,
-            filters: ONE_ROW,
-        };
+        let kind = Kind::new(
+            "RN",
+            format!("{n} resistors with one end on a common pin, drawn apart"),
+            words,
+            ONE_ROW,
+        );
         let others = (2..=n).map(|k| (draw(other, false), half(k))).collect();
         out.push(sign(
             format!("R_Network{n:02}_Split"),
@@ -652,13 +513,12 @@ fn networks(out: &mut Vec<(String, String)>) {
                 x = x(i)
             ));
         }
-        let kind = Kind {
-            reference: "CN",
-            tell: Tell::Numbers,
-            about: format!("{n} capacitors with one end on a common pin"),
-            keywords: "C network parallel array",
-            filters: "C?Array?SIP*",
-        };
+        let kind = Kind::new(
+            "CN",
+            format!("{n} capacitors with one end on a common pin"),
+            "C network parallel array",
+            "C?Array?SIP*",
+        );
         out.push(sign(
             format!("C_Network{n:02}"),
             kind,
@@ -667,12 +527,8 @@ fn networks(out: &mut Vec<(String, String)>) {
             vec![],
         ));
     }
-    let kind = |about: String, filters| Kind {
-        reference: "RN",
-        tell: Tell::Numbers,
-        about,
-        keywords: "R network parallel isolated array",
-        filters,
+    let kind = |about: String, filters| {
+        Kind::new("RN", about, "R network parallel isolated array", filters)
     };
     for n in 2..=11 {
         let x = |i: usize| row(n) + STEP * i as f64;
@@ -799,13 +655,12 @@ fn networks(out: &mut Vec<(String, String)>) {
             c = a + 2
         ))
     };
-    let kind = Kind {
-        reference: "RV",
-        tell: Tell::Numbers,
-        about: "Two potentiometers on one axis, drawn apart".to_owned(),
-        keywords: "variable resistor stereo",
-        filters: "Potentiometer*",
-    };
+    let kind = Kind::new(
+        "RV",
+        "Two potentiometers on one axis, drawn apart".to_owned(),
+        "variable resistor stereo",
+        "Potentiometer*",
+    );
     let drawing = || draw("@res 0,0; @wiper 0,0", false);
     out.push(sign(
         "R_Potentiometer_Dual_Separate".into(),
@@ -816,8 +671,8 @@ fn networks(out: &mut Vec<(String, String)>) {
     ));
 }
 
-pub(crate) fn all() -> Vec<(String, String)> {
-    let mut out = single();
+pub(crate) fn all() -> Vec<File> {
+    let mut out = read(include_str!("device.txt"));
     two_diodes(&mut out);
     colours(&mut out);
     transistors(&mut out);

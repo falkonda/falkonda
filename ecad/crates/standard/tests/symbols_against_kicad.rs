@@ -14,11 +14,13 @@ const PARTLY: [&str; 0] = [];
 
 /// KiCad's have anode and cathode the wrong way round in the names of their pins, or none for the common one:
 /// their own names, and those of the same symbol for usual diodes, say otherwise. Ours are right.
-const MISNAMED: [&str; 4] = [
+const MISNAMED: [&str; 5] = [
     "D_Dual_Series_AKC_Split",
     "D_Schottky_Dual_Series_",
     "D_Schottky_Dual_CommonCathode_KAA_",
     "D_Zener_Dual_CommonCathode_KAA_",
+    // Its sheet has the LED between pins 2 (-) and 3 (+), as its drawing in KiCad.
+    "SW_MEC_5",
 ];
 
 #[derive(Debug, Clone, PartialEq)]

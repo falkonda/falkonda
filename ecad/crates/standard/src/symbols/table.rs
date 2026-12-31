@@ -1,0 +1,169 @@
+//! Symbols that stand in tables: see `device.txt` for how one is written.
+
+use super::figures::draw;
+use super::sign::{Leg, Shape, Sign, Tell};
+
+pub(crate) type Legs = Vec<Leg>;
+/// Name and file.
+pub(crate) type File = (String, String);
+
+const KINDS: [&str; 5] = ["input", "output", "power_in", "power_out", "no_connect"];
+
+/// What a part says besides its pins and its drawing.
+pub(crate) struct Kind {
+    pub reference: &'static str,
+    pub tell: Tell,
+    pub about: String,
+    pub keywords: &'static str,
+    pub filters: &'static str,
+    pub footprint: &'static str,
+    pub sheet: &'static str,
+    pub is_drawn: bool,
+}
+
+impl Kind {
+    pub fn new(
+        reference: &'static str,
+        about: String,
+        keywords: &'static str,
+        filters: &'static str,
+    ) -> Kind {
+        Kind {
+            reference,
+            tell: Tell::Numbers,
+            about,
+            keywords,
+            filters,
+            footprint: "",
+            sheet: "",
+            is_drawn: false,
+        }
+    }
+}
+
+/// Reads `number=name@x,y`, the way to the part with the length, and the kind.
+fn leg(word: &str) -> Leg {
+    let read = || {
+        let (who, place) = word.rsplit_once('@')?;
+        let (number, name) = who.split_once('=').unwrap_or((who, ""));
+        let way = place.find(['r', 'l', 'u', 'd'])?;
+        let (x, y) = place[..way].split_once(',')?;
+        let rest = &place[way + 1..];
+        let end = rest.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(rest.len());
+        Some(Leg {
+            kind: match rest[end..].trim_end_matches("hidden") {
+                "" => "passive",
+                kind => KINDS.into_iter().find(|&k| k == kind)?,
+            },
+            at: (x.parse().ok()?, y.parse().ok()?),
+            turn: match place.as_bytes()[way] {
+                b'r' => 0,
+                b'u' => 90,
+                b'l' => 180,
+                _ => 270,
+            },
+            length: rest[..end].parse().ok()?,
+            name: name.to_owned(),
+            number: number.to_owned(),
+            is_hidden: rest.ends_with("hidden"),
+        })
+    };
+    read().unwrap_or_else(|| panic!("{word:?} is no pin"))
+}
+
+pub(crate) fn legs(words: &str) -> Legs {
+    words.split_whitespace().map(leg).collect()
+}
+
+/// The part with its texts beside it if wires come from above and below, else above and below it.
+pub(crate) fn sign(
+    name: String,
+    kind: Kind,
+    shape: Shape,
+    legs: Legs,
+    others: Vec<(Shape, Legs)>,
+) -> File {
+    let (low, high) = shape.bounds();
+    let from = |turn: u32| legs.iter().filter(move |l| l.turn == turn && !l.is_hidden);
+    // Beside the drawing, unless a pin with its number is in the way there.
+    let is_free = |l: &Leg| l.is_hidden || l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
+    let is_tall = from(270).next().is_some()
+        && legs.iter().all(|l| l.at.0 <= high.0 + 2.54 && is_free(l));
+    let texts = if is_tall {
+        let x = high.0 + 1.27;
+        // Over and under a wire that comes from the right.
+        let y = if from(180).any(|l| l.at.1.abs() < 1.27) { 2.54 } else { 1.27 };
+        [Some(((x, y), "left")), Some(((x, -y), "left"))]
+    } else {
+        // Beside the wires.
+        let beside = |turn| match from(turn).map(|l| l.at.0).reduce(f64::max) {
+            Some(x) => (x + 1.27, "left"),
+            None => ((low.0 + high.0) / 2.0, ""),
+        };
+        let (above, below) = (beside(270), beside(90));
+        [Some(((above.0, high.1 + 1.27), above.1)), Some(((below.0, low.1 - 1.27), below.1))]
+    };
+    Sign {
+        name,
+        reference: kind.reference,
+        about: kind.about,
+        keywords: kind.keywords,
+        filters: kind.filters,
+        tell: kind.tell,
+        is_power: false,
+        texts,
+        is_drawn: kind.is_drawn,
+        footprint: kind.footprint,
+        sheet: kind.sheet,
+        shape,
+        legs,
+        others,
+    }
+    .file()
+}
+
+/// All symbols of a table.
+pub(crate) fn read(table: &'static str) -> Vec<File> {
+    let mut out = Vec::new();
+    for line in table.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+        let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+        let [name, kind, pins, drawing, about, keywords, filters, ref rest @ ..] = cells[..] else {
+            panic!("{line:?} has {} cells", cells.len());
+        };
+        let mut kind = kind.split(' ');
+        let reference = kind.next().unwrap_or_default();
+        let tell = match kind.next() {
+            Some("all") => Tell::All,
+            Some("names") => Tell::Names,
+            Some("numbers") => Tell::Numbers,
+            Some("nothing") => Tell::Nothing,
+            _ => panic!("{line:?} says not what its pins say"),
+        };
+        let is_drawn = kind.next() == Some("!");
+        let stem = name.trim_end_matches('~');
+        for is_full in [false, true] {
+            if is_full && stem == name {
+                continue;
+            }
+            let kind = Kind {
+                tell,
+                footprint: rest.first().copied().unwrap_or_default(),
+                sheet: rest.get(1).copied().unwrap_or_default(),
+                is_drawn,
+                ..Kind::new(
+                    reference,
+                    format!("{about}{}", if is_full { ", filled" } else { "" }),
+                    keywords,
+                    filters,
+                )
+            };
+            let name = format!("{stem}{}", if is_full { "_Filled" } else { "" });
+            // Several parts in one case.
+            let units = drawing.split(" / ").zip(pins.split(" / "));
+            let mut units = units.map(|(d, p)| (draw(d, is_full), legs(p)));
+            let (shape, pins) = units.next().expect("splitting gives one at least");
+            out.push(sign(name, kind, shape, pins, units.collect()));
+        }
+    }
+    out
+}
