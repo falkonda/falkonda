@@ -11,7 +11,7 @@ use ecad_board::{Layer, Pour};
 use ecad_connect::Joins;
 use ecad_poly::{Corners, PolySet};
 use ecad_rules::Kind;
-use ecad_shape::{Area, Shape};
+use ecad_shape::{Area, Shape, item::poured};
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -23,7 +23,14 @@ pub(crate) type Kept = HashMap<Key, Vec<usize>>;
 
 impl<'a> Site<'a> {
     /// Removes lost pieces, and lets other zones grow into the room they leave.
-    pub fn settle_islands(&self, fills: &mut Fills, drafts: &HashMap<Key, Draft>, joins: &Joins) -> Kept {
+    /// Only zones that `is_new` change.
+    pub fn settle_islands(
+        &self,
+        fills: &mut Fills,
+        drafts: &HashMap<Key, Draft>,
+        joins: &Joins,
+        is_new: &dyn Fn(usize) -> bool,
+    ) -> Kept {
         let own = self.board.zones.len();
         let mut kept = Kept::new();
         let mut contacts = Contacts::new(self);
@@ -38,7 +45,7 @@ impl<'a> Site<'a> {
         };
         let mut unconnected: HashSet<Key> = HashSet::new();
         let mut changed: BTreeSet<Key> = BTreeSet::new();
-        for zone in 0..own {
+        for zone in (0..own).filter(|&z| is_new(z)) {
             let layers: Vec<Key> = all.iter().copied().filter(|k| k.0 == zone).collect();
             let plot = &self.plots[zone];
             if plot.is_teardrop() || matches!(plot.zone.pour, Pour::Thieving(_)) {
@@ -60,7 +67,7 @@ impl<'a> Site<'a> {
         }
         // Zones first leave out the outlines of zones that rank higher in their net. Here they learn
         // which part of those was filled.
-        for &(low, layer) in all.iter().filter(|k| self.copper.contains(k.1)) {
+        for &(low, layer) in all.iter().filter(|k| self.copper.contains(k.1) && is_new(k.0)) {
             let plot = &self.plots[low];
             let ranks_higher = |(i, p): (usize, &Plot<'a>)| {
                 p.is_same_net(plot)
@@ -78,7 +85,8 @@ impl<'a> Site<'a> {
         // that it keeps clear of changes, and that takes much longer to find out by filling it.
         let mut whole: HashMap<Key, PolySet> = HashMap::new();
         for _ in 0..ROUNDS {
-            let again = self.affected(&changed);
+            let mut again = self.affected(&changed);
+            again.retain(|k| is_new(k.0));
             if again.is_empty() {
                 break;
             }
@@ -218,10 +226,41 @@ impl<'a> Site<'a> {
         fill
     }
 
-    /// Removes pieces that lie outside of the board.
-    pub fn drop_outside(&self, fills: &mut Fills, kept: &mut Kept) {
+    /// The zones that kept their copper and should make room now for that of the new ones.
+    pub fn crowded(&self, fills: &Fills, is_new: &(dyn Fn(usize) -> bool + Sync)) -> Vec<usize> {
         let own = self.board.zones.len();
-        let may_leave = |k: &Key| k.0 < own && self.copper.contains(k.1) && self.may_leave_board(&self.plots[k.0]);
+        let is_other = |entry: &(&Key, &PolySet)| {
+            let (&(zone, layer), copper) = *entry;
+            zone < own && is_new(zone) && self.copper.contains(layer) && *copper != poured(&self.board.zones[zone], layer)
+        };
+        let changed: Vec<(&Key, &PolySet)> = fills.iter().filter(is_other).collect();
+        let near = |entry: &(&Key, &PolySet)| {
+            let (&(zone, layer), copper) = *entry;
+            let plot = &self.plots[zone];
+            let is_in_the_way = |&(i, other): &(usize, &Plot<'a>)| {
+                if i >= own || is_new(i) || other.is_same_net(plot) || !self.cuts_into(zone, i) {
+                    return false;
+                }
+                let Some(theirs) = fills.get(&(i, layer)).filter(|c| !c.is_empty()) else { return false };
+                let gap = self.gap(Kind::PhysicalClearance, other, plot.item, layer);
+                let gap = gap.max(self.gap(Kind::Clearance, other, plot.item, layer));
+                let mut room = PolySet::clone(copper);
+                if gap > 0 {
+                    room.inflate(gap, Corners::RoundOutside, self.max_error);
+                }
+                room.intersect(theirs);
+                gap >= 0 && !room.is_empty()
+            };
+            self.neighbours(plot, layer).filter(is_in_the_way).map(|(i, _)| i).collect::<Vec<_>>()
+        };
+        let found: BTreeSet<usize> = changed.par_iter().flat_map_iter(near).collect();
+        found.into_iter().collect()
+    }
+
+    /// Removes pieces that lie outside of the board.
+    pub fn drop_outside(&self, fills: &mut Fills, kept: &mut Kept, is_new: &dyn Fn(usize) -> bool) {
+        let own = self.board.zones.len();
+        let may_leave = |k: &Key| k.0 < own && is_new(k.0) && self.copper.contains(k.1) && self.may_leave_board(&self.plots[k.0]);
         let mut all: Vec<_> = fills.iter_mut().filter(|(k, _)| may_leave(k)).collect();
         let gone = |(key, copper): &mut (&Key, &mut PolySet)| {
             let plot = &self.plots[key.0];
