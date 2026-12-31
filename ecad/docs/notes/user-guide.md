@@ -47,7 +47,7 @@ One look for all guides, boards and 3D parts alike:
 - **Frame:** none in the file. Round corners and the thin edge come from the website.
 
 `docs/pictures/scenes.txt` has the steps of each one. `cargo build --release -p ecad-app --example shot`, then
-`cargo run -p xtask -- pictures BOARDS [NAME...]` makes them anew, all in a few minutes. `BOARDS` is a folder with the projects that the scenes name. The steps `film`,
+`cargo run -p xtask --features pictures -- pictures BOARDS [NAME...]` makes them anew, all in a few minutes. `BOARDS` is a folder with the projects that the scenes name. The steps `film`,
 `cut`, `glide`, `glide-to` and `drag` of the example `shot` record the window.
 
 The older ones:

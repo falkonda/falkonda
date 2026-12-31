@@ -1,8 +1,8 @@
-//! `cargo run -p xtask -- pictures BOARDS [NAME...]`: the pictures and films of the user guide, made anew from
+//! `cargo run -p xtask --features pictures -- pictures BOARDS [NAME...]`: the pictures and films of the user guide, made anew from
 //! `docs/pictures/scenes.txt`, so that they still show the window as it is after a change of its look.
 //!
 //! `BOARDS` is a folder with the projects that the scenes name. It needs `cargo build --release -p ecad-app --example shot`
-//! first, and `ffmpeg` in the PATH. A scene is a line with a name in brackets, the board, the size of the window and which
+//! first, and `ffmpeg` in the PATH, and itself `--features pictures`. A scene is a line with a name in brackets, the board, the size of the window and which
 //! piece of it shows, all in points, then lines with steps for the example `shot`. A line `film` among them begins a film.
 //! Every picture is 1440 pixels wide, and a film is `NAME.mp4`, with `NAME-still.webp` until it plays and the moving
 //! `NAME.webp` for GitHub, which plays no films.
@@ -112,10 +112,9 @@ fn take(root: &Path, boards: &Path, folder: &Path, scene: &Scene) -> Outcome<()>
     let board = if scene.board == "-" {
         PathBuf::from("-")
     } else {
-        let from = boards.join(&scene.board);
-        let project = from.parent().ok_or("a board lies in a folder")?;
-        copy(project, &room.join("board"))?;
-        room.join("board").join(from.file_name().ok_or("a board is a file")?)
+        let project = Path::new(&scene.board).components().next().ok_or("a board lies in a folder")?;
+        copy(&boards.join(project), &room.join(project))?;
+        room.join(&scene.board)
     };
     let [x, y, w, h] = scene.piece;
     let mut shot = Command::new(root.join("target/release/examples/shot"));
@@ -144,12 +143,25 @@ fn take(root: &Path, boards: &Path, folder: &Path, scene: &Scene) -> Outcome<()>
         let film = ["-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"];
         ffmpeg(&smaller, &film, &to(".mp4"))?;
         ffmpeg(&smaller, &still, &to("-still.webp"))?;
-        ffmpeg("fps=12,scale=960:-2:flags=lanczos", &["-c:v", "libwebp_anim", "-quality", "70", "-loop", "0"], &to(".webp"))?;
+        let frames = room.join("frames");
+        fs::create_dir_all(&frames)?;
+        ffmpeg("fps=12,scale=960:-2:flags=lanczos", &[], &frames.join("%05d.png"))?;
+        fs::write(to(".webp"), moving(&frames)?)?;
     } else {
         ffmpeg(&smaller, &still, &to(".webp"))?;
     }
     fs::remove_dir_all(&room)?;
     Ok(())
+}
+
+#[cfg(feature = "pictures")]
+fn moving(frames: &Path) -> Outcome<Vec<u8>> {
+    crate::moving::make(frames, 1000 / 12, 1500, 68.0)
+}
+
+#[cfg(not(feature = "pictures"))]
+fn moving(_: &Path) -> Outcome<Vec<u8>> {
+    Err("films need `--features pictures`".into())
 }
 
 fn copy(from: &Path, to: &Path) -> Outcome<()> {

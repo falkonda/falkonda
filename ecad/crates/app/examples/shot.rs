@@ -7,7 +7,7 @@
 //! it. `button NAME` clicks one by its name. `ai TOOL JSON` calls a tool as an AI program does, through the real
 //! command `ecad serve` in `ECAD_COMMAND`, and `heard` waits for the answer. `strip X Y WIDTH HEIGHT N SECONDS` takes N pictures of a place while something moves, and `sheet FILE` saves
 //! all strips below each other. `film FILE X Y WIDTH HEIGHT` records a place from here on until `cut`, 30 pictures for each second of the app, with the
-//! pointer in them; it needs `ffmpeg`. `glide X Y SECONDS` and `glide-to NAME SECONDS` lead the pointer there as a hand would, and `drag X Y SECONDS` with the button
+//! pointer in them; it needs `ffmpeg`. `fast N` makes what follows N times faster. `glide X Y SECONDS` and `glide-to NAME SECONDS` lead the pointer there as a hand would, and `drag X Y SECONDS` with the button
 //! held. Places are in points.
 
 use ecad_app::app::{App, Command, Request};
@@ -43,6 +43,8 @@ struct Film {
     place: [usize; 4],
     /// When the next picture is due.
     next: f64,
+    /// How many times faster than the app it runs.
+    pace: f64,
 }
 
 /// An AI program, which is another one that runs.
@@ -160,6 +162,10 @@ fn main() -> Outcome<()> {
                 run.film(file, place)?;
             }
             "cut" => run.cut()?,
+            "fast" => {
+                let pace = next()?.parse()?;
+                run.film.as_mut().ok_or("nothing is filmed")?.pace = pace;
+            }
             "middle" => run.send(Event::Press(Button::Middle)),
             "wheel" => run.send(Event::Wheel(next()?.parse()?)),
             "button" => {
@@ -443,7 +449,7 @@ impl Run {
         ffmpeg.args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", "30", "-i", "-"]);
         ffmpeg.args(["-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv444p", file]);
         let program = ffmpeg.stdin(std::process::Stdio::piped()).spawn()?;
-        self.film = Some(Film { program, place, next: self.now });
+        self.film = Some(Film { program, place, next: self.now, pace: 1.0 });
         Ok(())
     }
 
@@ -470,7 +476,7 @@ impl Run {
         let at = [self.hand[0] * self.scale - x as f64, self.hand[1] * self.scale - y as f64];
         draw_hand(&mut part, w, at, self.scale, self.now - self.pressed);
         while film.next <= self.now {
-            film.next += 1.0 / 30.0;
+            film.next += film.pace / 30.0;
             film.program.stdin.as_mut().expect("it reads").write_all(&part).expect("ffmpeg takes the picture");
         }
         self.film = Some(film);

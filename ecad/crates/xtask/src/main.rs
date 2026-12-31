@@ -39,7 +39,7 @@
 //!
 //! The pictures and films of the user guide, see `pictures.rs`:
 //!
-//!     cargo run -p xtask -- pictures BOARDS [NAME...]
+//!     cargo run -p xtask --features pictures -- pictures BOARDS [NAME...]
 //!
 //! A release is signed before it is published, see `sign.rs`:
 //!
@@ -54,6 +54,8 @@ use std::path::Path;
 use std::process::Command;
 
 mod notices;
+#[cfg(feature = "pictures")]
+mod moving;
 mod pictures;
 mod sign;
 mod site;

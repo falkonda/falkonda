@@ -1,2 +1,65 @@
 # The pictures and films of the user guide, see `crates/xtask/src/pictures.rs` and the note `user-guide`.
 # [name] board window piece, all in points. Then the steps for the example `shot`. After `film` they are recorded.
+
+[place-and-route-in-one-go] start/weather-station.kicad_sch 960x600 0,0
+
+[whole] start/weather-station.kicad_sch 960x600 0,0
+at 500 420
+film
+wait 0.6 shift key f8 up wait 0.5
+fast 20 whole fast 1 wait 2
+
+[running] ws/weather-station.kicad_pcb 1230x600 0,0
+do Live sleep 3 wait 1 at 480 500
+film
+wait 1 glide 260 375 0.8 drag 238 375 1.2 wait 0.4 glide 250 399 0.4 drag 235 399 0.8 glide 270 302 0.8 click wait 1.5 click wait 1.5
+
+[turn-in-3d] ws/weather-station.kicad_pcb 960x600 0,0
+do Space models wait 1 at 480 330
+film
+wait 0.4 middle glide 300 300 2 release wait 0.3 wait 1.2
+
+[check-and-repair] ws/weather-station.kicad_pcb 1230x600 0,0
+at 500 420
+film
+wait 0.5 key f7 sleep 2 wait 2
+
+[place-all-parts] start/weather-station.kicad_sch 960x600 0,0
+at 500 420
+film
+wait 0.6 do Arrange fast 12 layouts fast 1 wait 2
+
+[route-all] unrouted/weather-station.kicad_pcb 960x600 0,0
+at 860 340 do Fit wait 0.5
+film
+wait 0.6 shift key w up router wait 1 sleep 1 wait 2
+
+[lay-a-track] unrouted/weather-station.kicad_pcb 960x600 0,0
+at 500 420
+film
+wait 0.3 glide 20 141 0.6 click wait 0.5 glide 321 187 0.8 click glide 370 175 1 click wait 1.5
+
+[factory-files] ws/weather-station.kicad_pcb 960x600 0,0
+at 600 330
+film
+wait 0.4 glide-to "Make the files" 0.8 click sleep 3 wait 2.5
+
+[panel] ws/weather-station.kicad_pcb 960x600 0,0
+do Many sleep 2 wait 0.5 at 800 420
+film
+wait 0.6 glide 936 97 0.8 click sleep 1 wait 1 glide 836 217 0.8 click sleep 1 wait 1.5 glide 756 217 0.8 click sleep 1 wait 1.5
+
+[draw-a-circuit] start/weather-station.kicad_sch 960x600 0,0
+at 340 450
+film
+wait 0.4 key a wait 0.6 type "usb c" sleep 2 wait 1.5
+
+[board-shape] unrouted/weather-station.kicad_pcb 1240x600 280,0
+do Outline wait 1 at 700 400
+film
+wait 0.5 glide 1080 116 0.7 click sleep 1 wait 1.5
+
+[find-anything] ws/weather-station.kicad_pcb 960x600 0,0
+at 480 430
+film
+wait 0.4 glide 530 20 0.8 click wait 0.4 type "t" wait 0.15 type "e" wait 0.12 type "a" wait 0.12 type "r" sleep 1 wait 1 key enter sleep 1 wait 1.5
