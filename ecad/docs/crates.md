@@ -9,6 +9,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `sexpr` | Reads and writes KiCad files without losing anything |
 | `geom` | Points, arcs and outlines in whole nanometres |
 | `board` | The board data model |
+| `save` | Writes files so that the power can go off at any point |
+| `harm` | Damages files in many ways and looks whether a reader falls over; not part of the app |
 | `edit` | Undo and other things that all editors share |
 | `schematic` | Schematic pages and their editing, the sheet hierarchy, and nets under KiCad's names |
 | `rules` | Net classes and design rules, and what they mean for actual items |

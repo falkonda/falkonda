@@ -314,6 +314,9 @@ impl Found {
             return;
         }
         for i in 0..zip.len() {
+            if self.size > MOST_IN_ALL {
+                return self.leave(file, TOO_LARGE);
+            }
             let mut content = Vec::new();
             let entry = zip.by_index(i).and_then(|f| Ok((f.name()?.into_owned(), f)));
             let (name, read) = match entry {
