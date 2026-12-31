@@ -71,6 +71,7 @@ pub mod colors;
 mod compare;
 mod model3d;
 mod order;
+mod name_pair;
 mod tie;
 mod corners;
 mod cuts;

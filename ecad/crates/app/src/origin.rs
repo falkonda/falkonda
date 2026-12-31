@@ -443,6 +443,8 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Around, &[], &["Decoupling", "Pull-up", "Connect chips", "Missing parts"]),
     (Command::Model3d, &[], &["STEP", "Free 3D body", "3D Body", "Insert", "Mechanical part", "Screw", "Standoff", "Display"]),
     (Command::NumberPages, &[], &["Edit Sheet Page Number", "Number Schematic Sheets", "Annotate sheets", "Renumber pages", "Rearrange sheets"]),
+    (Command::DefinePair, &[Altium], &["Differential Pair Directive", "Place Differential Pair"]),
+    (Command::DefinePair, &[], &["Make a differential pair", "USB pair", "Name a pair", "Positive and negative line", "LVDS"]),
     (Command::NetTie, &[], &["Star ground", "Star point", "Net short", "Join grounds", "Short two nets", "Kelvin"]),
     (Command::Feed, &[], &["Power connector", "Power input", "Supply"]),
     (

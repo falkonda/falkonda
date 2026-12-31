@@ -2,7 +2,7 @@
 
 use crate::person::Person;
 use ecad_app::app::Command;
-use ecad_app::input::Key;
+use ecad_app::input::{Event, Key, Mods};
 use ecad_schematic::Nets;
 
 impl Person {
@@ -53,5 +53,28 @@ fn ticked_nets_meet_in_a_new_part() {
         let net = nets.all.iter().find(|n| n.name == *name).unwrap();
         assert!(net.nodes.iter().any(|n| n.reference == "NT1"), "{name}");
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn two_wires_become_a_pair_by_their_names() {
+    let (mut p, dir) = Person::with_schematic("name-pair");
+    p.names_a_wire("CAN_H", 45.72, 76.2);
+    p.names_a_wire("CAN_L", 45.72, 88.9);
+    let labels = |p: &Person| -> Vec<String> {
+        p.doc().pages.as_ref().unwrap().page().labels.iter().rev().take(2).map(|l| l.text.clone()).collect()
+    };
+    p.clicks(45.72, 76.2);
+    p.app.run(Command::DefinePair);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("first"), "one wire is no pair");
+    p.wait(0.6);
+    p.does(Event::Mods(Mods { shift: true, ..Mods::default() }));
+    p.clicks(45.72, 88.9);
+    p.does(Event::Mods(Mods::default()));
+    p.app.run(Command::DefinePair);
+    p.waits_until("the pair", |p| p.app.notice.as_ref().is_some_and(|n| n.text.contains("CAN_P and CAN_N are a pair now")));
+    assert_eq!(labels(&p), ["CAN_N", "CAN_P"]);
+    p.app.run(Command::Undo);
+    assert_eq!(labels(&p), ["CAN_L", "CAN_H"]);
     std::fs::remove_dir_all(dir).unwrap();
 }

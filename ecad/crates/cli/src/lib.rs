@@ -27,6 +27,7 @@ mod edge;
 mod eye;
 mod noise;
 mod quality;
+mod pair;
 mod pairs;
 mod returns;
 mod vna;
@@ -294,6 +295,9 @@ ecad: tools for KiCad boards and schematics
   ecad tie SCHEMATIC NET NET... nets that meet at one place of the board, such as grounds: the first one with all
                                 others. Without nets it lists those that have a name
       --wide  --through         for several amperes, or with holes through the board; --sheet NAME
+  ecad pair SCHEMATIC PLUS MINUS [NAME]
+                                names two nets NAME_P and NAME_N, so that they are a differential pair for the
+                                autorouter, the rules and the checks
   ecad join SCHEMATIC CHIP CHIP [INTERFACE]
                             which pins of two chips belong together, such as I2C or USB
       --add                     also connect them
@@ -1027,6 +1031,8 @@ pub fn run() -> ExitCode {
         ["sheets", schematic, words @ ..] => sheets::run(schematic, words),
         ["model", board, words @ ..] => model::run(board, words),
         ["tie", schematic, words @ ..] => tie::run(schematic, words),
+        ["pair", schematic, plus, minus] => pair::run(schematic, plus, minus, None),
+        ["pair", schematic, plus, minus, name] => pair::run(schematic, plus, minus, Some(name)),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),
         ["repeat", file, options @ ..] => repeat::run(file, options),

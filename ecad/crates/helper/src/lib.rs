@@ -12,6 +12,7 @@ pub mod before;
 pub mod join;
 pub mod feed;
 pub mod memory;
+pub mod pair;
 mod place;
 pub mod rail;
 pub mod room;

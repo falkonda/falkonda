@@ -95,6 +95,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
         Command::Around => (3.8, "The parts that its maker wants beside it.", around),
         Command::NumberPages => (3.2, "Pages count up as they lie in each other.", number_pages),
+        Command::DefinePair => (3.2, "Two wires get names that belong together, and are laid side by side.", name_pair),
         Command::NetTie => (3.2, "Two grounds stay apart, and meet at just one place.", net_tie),
         Command::Feed => (3.6, "One connector for all supplies and ground.", feed),
         Command::Blocks => {
@@ -1436,6 +1437,18 @@ fn push_aside(s: &mut Stage) {
     let (b, c) = ((x + 27.0).max(62.0), (x + 54.0).max(88.0));
     for (x, color) in [(b, front()), (c, front()), (x, good())] {
         s.field([x - 12.0, 34.0], [x + 12.0, 62.0], 2.0, color);
+    }
+}
+
+fn name_pair(s: &mut Stage) {
+    let green = good();
+    s.line(&[[14.0, 34.0], [122.0, 34.0]], WIRE + 0.4, green);
+    s.line(&[[14.0, 62.0], [122.0, 62.0]], WIRE + 0.4, green);
+    for (at, y, name) in [(0.8, 34.0, "USB_P"), (1.5, 62.0, "USB_N")] {
+        let there = s.since(at, 0.4);
+        if there > 0.0 {
+            s.words([68.0, y - 8.0], name, 10.0, theme::TEXT.fade(there));
+        }
     }
 }
 

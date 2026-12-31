@@ -18,6 +18,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad keep-out BOARD --from User.1` | such areas out of all that is drawn on a layer |
 | `ecad slot BOARD X,Y X,Y` | a long hole; `--width`, and `--plated NET` for metal inside |
 | `ecad model BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back` |
+| `ecad pair SCHEMATIC PLUS MINUS NAME` | names two nets `NAME_P` and `NAME_N`, so that they are a differential pair |
 | `ecad tie SCHEMATIC NET NET` | a net tie: nets, such as grounds, that meet at one place; `--wide`, `--through` |
 | `ecad bus 'L[0..3]{+ -}'` | writes a short name of a bus out as KiCad reads it |
 | `ecad sheets SCHEMATIC` | the pages of a design; `in-order` numbers them 1, 2, 3, and `NAME PAGE` moves one |

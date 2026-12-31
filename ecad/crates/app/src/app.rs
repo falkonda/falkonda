@@ -1305,6 +1305,7 @@ impl App {
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
             Command::NetTie => self.choose_tie(),
+            Command::DefinePair => self.define_pair(),
             Command::NumberPages => self.number_pages(),
             Command::Model3d => self.ask_for_model(),
             Command::Blocks => self.open_blocks(),

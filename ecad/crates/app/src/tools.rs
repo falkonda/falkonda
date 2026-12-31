@@ -86,6 +86,8 @@ pub enum Need {
     TrackSelected,
     AreaSelected,
     NetSelected,
+    /// In the schematic.
+    TwoNets,
     Sheets,
     SheetSelected,
     ToUndo,
@@ -222,6 +224,7 @@ commands! {
     Label "Net label" "L" Connect Label Page Symbols "Names a net. Wires with the same name belong together",
     Bus "Bus" "B" Connect Bus Page Symbols "One thick line for many wires",
     Unused "No connect" "X" Connect Unused Page Symbols "A pin that stays open on purpose",
+    DefinePair "Define differential pair" "" Connect DefinePair Page TwoNets "Names two nets alike, NAME_P and NAME_N, so that they are routed side by side",
     NetTie "Net tie" "" Connect NetTie Page Symbols "Grounds or other nets that have to meet, but only at one place",
     Route "Autoroute" "Shift W" Connect Route Board Parts "Lays the tracks that are missing. Moves no part",
     Wanted "Autorouter settings" "I" Connect Wishes Board Parts "Layers, order, nets to leave alone. Nothing has to be set",
@@ -394,8 +397,8 @@ pub(crate) mod on {
     ];
     pub const VIA: &[Command] = &[Move, Delete, Edit, Lock, SelectNet, Alike, What, Returns, ZoomToSelection];
     pub const AREA: &[Command] = &[Move, Delete, SelectNet, Lock, Alike, Fill, FillSome, What, ZoomToSelection];
-    pub const WIRE: &[Command] = &[Move, Delete, SelectNet, Label, What, Signal, ZoomToSelection];
-    pub const LABEL: &[Command] = &[Move, Turn, Delete, Edit, SelectNet, What, Signal, ZoomToSelection];
+    pub const WIRE: &[Command] = &[Move, Delete, SelectNet, Label, DefinePair, What, Signal, ZoomToSelection];
+    pub const LABEL: &[Command] = &[Move, Turn, Delete, Edit, SelectNet, DefinePair, What, Signal, ZoomToSelection];
     pub const SHEET: &[Command] = &[Move, Delete, Edit, What, OpenSheet, ZoomToSelection];
     pub const NET: &[Command] = &[Width, Alike, What, Returns, Signal, ZoomToSelection];
     pub const DRAWN: &[Command] = &[Move, Turn, Swap, Delete, Edit, Lock, Alike, Duplicate, What, ZoomToSelection];

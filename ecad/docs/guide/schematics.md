@@ -81,6 +81,16 @@ Drag a sheet up or down in the list on the left to change the order of pages. Cl
 give one page any name. **Renumber sheets** makes them 1, 2, 3 again. As a
 command: `ecad sheets FILE`, `ecad sheets FILE in-order`, `ecad sheets FILE Power 2`.
 
+## Two nets as a pair
+
+*Comes with the version after 0.7.0.*
+
+USB, CAN, Ethernet and other fast signals run over two lines that belong together. Click a wire of the first net, click
+one of the second while you hold Shift, then choose **Define differential pair** in the list of **Schematic** or with
+a right click. Falkonda names them alike, such as `USB_P` and `USB_N`, and changes every label that has the old name. By these names the
+autorouter lays them side by side, and KiCad knows the pair too. As a command, the positive one first:
+`ecad pair my-board.kicad_sch CANH CANL CAN`.
+
 ## Grounds that meet at one place
 
 *Comes with the version after 0.7.0.*
