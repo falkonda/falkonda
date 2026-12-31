@@ -26,6 +26,8 @@ const NEXT: u32 = LIST + 0x904;
 /// The program keeps the next plan from beginning.
 const LOCK: u32 = LIST + 0x90C;
 const CLOCK: u32 = LIST + 0x924;
+/// The ESP32-H2 asks for the clock with bit 27 here, and waits until that is gone.
+const ASKS_CLOCK: u32 = LIST + 0x928;
 const SENDS: u32 = LIST + 0x960;
 const HEARS: u32 = LIST + 0x964;
 const SECRET: u32 = 0x600A_9400;
@@ -133,6 +135,7 @@ impl Parts {
     pub(super) fn write_blue(&mut self, at: u32, value: u32, now: u64, space: &mut Space) {
         self.set(at, value);
         match at {
+            ASKS_CLOCK => self.set(at, value & !(1 << 27)),
             CLEARS => self.set(EVENTS, self.get(EVENTS) & !value),
             MORE_CLEARS => self.set(MORE_EVENTS, self.get(MORE_EVENTS) & !value),
             START if value & 1 != 0 => self.begin_plans(now, space),

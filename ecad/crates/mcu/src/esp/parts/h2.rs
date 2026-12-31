@@ -192,7 +192,7 @@ impl Parts {
         one * by
     }
 
-    pub(super) fn read_h2(&mut self, at: u32) -> Option<u32> {
+    pub(super) fn read_h2(&mut self, at: u32, now: u64) -> Option<u32> {
         let k = at & 0xFFF;
         Some(match at & 0xFFFF_F000 {
             MATRIX => match k {
@@ -202,6 +202,8 @@ impl Parts {
                 _ => self.own(at),
             },
             base::CLOCKS => self.own(at),
+            // Its Bluetooth has a counter of 24 bits, which goes by the slow clock.
+            0x600B_3000 if k == 0x44 => (now as f64 / HZ as f64 * self.slow()) as u64 as u32 & 0xFF_FFFF,
             // A measurement of the radio is done at once.
             _ if RADIOS.iter().any(|r| r.contains(&at)) => {
                 let value = self.own(at);
