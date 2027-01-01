@@ -12,6 +12,8 @@ rust-version = "1.95"
 ecad-diptrace = { path = "crates/diptrace" }
 ecad-cadstar = { path = "crates/cadstar" }
 ecad-pcad = { path = "crates/pcad" }
+ecad-sprint = { path = "crates/sprint" }
+ecad-geda = { path = "crates/geda" }
 ecad-ltspice = { path = "crates/ltspice" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
@@ -69,6 +71,7 @@ ecad-swap = { path = "crates/swap" }
 ecad-probes = { path = "crates/probes" }
 ecad-balance = { path = "crates/balance" }
 ecad-backdrill = { path = "crates/backdrill" }
+ecad-thrift = { path = "crates/thrift" }
 ecad-render3d = { path = "crates/render3d" }
 ecad-compute = { path = "crates/compute" }
 ecad-channel = { path = "crates/channel" }

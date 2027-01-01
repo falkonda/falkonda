@@ -11,7 +11,7 @@ use crate::power::{head, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
-use ecad_bench::{BATTERY, Battery, Drain, Drained, Drains, Settings, Taker, amps, three};
+use ecad_bench::{BATTERY, Drain, Drained, Drains, Settings, Taker, amps, three};
 use ecad_board::Board;
 use ecad_say::{Said, Say, Word, code, plain, say, word};
 use std::path::{Path, PathBuf};

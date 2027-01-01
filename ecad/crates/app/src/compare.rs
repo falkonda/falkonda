@@ -148,6 +148,8 @@ fn is_within(uses: Allowed, allowed: Allowed) -> bool {
         && (allowed.both_sides || !uses.both_sides)
         && (allowed.fine || !uses.fine)
         && (allowed.layers || !uses.layers)
+        && (allowed.filled || !uses.filled)
+        && (allowed.lasers || !uses.lasers)
 }
 
 /// A size in millimetres or inches.
@@ -168,6 +170,7 @@ fn title(is_first: bool, aims: &[Aim]) -> Said {
     let words = aims.iter().filter_map(|a| match a {
         Aim::Usual => None,
         Aim::Smallest => Some(say!("Smallest")),
+        Aim::Plain => Some(say!("Smallest with usual vias")),
         Aim::Cheapest => Some(say!("Cheapest")),
         Aim::Coolest => Some(say!("Coolest")),
     });
@@ -695,11 +698,13 @@ impl App {
         ui.text(below.cut_top(STEP), Side::Left, say!("May be given up for a smaller one"), QUIET);
         below.cut_top(2.0);
         let a = &mut c.allowed;
-        let ticks: [(Said, &mut bool); 4] = [
+        let ticks: [(Said, &mut bool); TICKS] = [
             (say!("Parts easy to solder by hand"), &mut a.small_parts),
             (say!("All parts on one side"), &mut a.both_sides),
             (say!("Wide tracks and large vias"), &mut a.fine),
             (say!("Few copper layers"), &mut a.layers),
+            (say!("No vias in pads"), &mut a.filled),
+            (say!("All vias right through"), &mut a.lasers),
         ];
         for (label, is) in ticks {
             if ui.check(&label, below.cut_top(theme::ROW), &label, *is) {
@@ -740,9 +745,12 @@ impl App {
     }
 }
 
+/// What may be given up.
+const TICKS: usize = 6;
+
 /// Of the button, the ticks and the progress.
 fn foot_height(_: &Compared) -> f32 {
-    10.0 + theme::BUTTON + 12.0 + STEP + 2.0 + 4.0 * theme::ROW + 8.0 + theme::BUTTON
+    10.0 + theme::BUTTON + 12.0 + STEP + 2.0 + TICKS as f32 * theme::ROW + 8.0 + theme::BUTTON
 }
 
 /// A length that all boards can be measured by.
@@ -767,11 +775,13 @@ fn table(ui: &mut Ui, at: &mut Area, f: &Facts, own: Option<&Facts>, unit: crate
     let warm = |f: &Facts| f.warmth.as_ref().map_or(0.0, |w| w.part.max(w.board));
     type Row<'a> = (Said, &'a dyn Fn(&Facts) -> String, bool);
     let count = |n: usize| n.to_string();
-    let rows: [Row; 9] = [
+    let rows: [Row; 11] = [
         (say!("Size"), &|f| size(f, unit), true),
         (say!("Copper layers"), &|f| count(f.layers), true),
         (say!("Tracks"), &|f| unit.length((f.length.round() * 1e6).round()), true),
         (say!("Vias"), &|f| count(f.vias), true),
+        (say!("Filled, in pads"), &|f| count(f.in_pads), both(&|f| f.in_pads as f64)),
+        (say!("Ending inside"), &|f| count(f.short), both(&|f| f.short as f64)),
         (say!("Parts on the back"), &|f| count(f.on_back), both(&|f| f.on_back as f64)),
         (say!("Warmest, above the air"), &|f| format!("{:.0} °C", warm(f)), both(&warm)),
         (say!("Open connections"), &|f| count(f.open), both(&|f| f.open as f64)),

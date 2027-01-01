@@ -5,7 +5,7 @@ use ecad_say::{Said, say, word};
 use crate::build::{Built, How, Wish, build_with, missing_doubt, missing_parts};
 use crate::doubts::{About, doubts};
 use crate::facts::Facts;
-use crate::fine::{can_be_finer, make_fine};
+use crate::fine::{allow_in_pads, can_be_finer, forbidden, make_fine, no_short};
 use crate::making::{dearness, extras};
 use crate::smaller::{Heat, can_shrink};
 use ecad_arrange::Form;
@@ -15,7 +15,7 @@ use ecad_library::Libraries;
 use ecad_roles::{Drawn, Roles};
 use ecad_schematic::{Audience, Design, Nets};
 use ecad_sexpr::NodeId;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::error::Error;
 use std::path::Path;
 
@@ -27,6 +27,8 @@ pub enum Aim {
     /// Good at everything.
     Usual,
     Smallest,
+    /// The smallest one without vias in pads or such that end inside the board, if the smallest of all has some.
+    Plain,
     Cheapest,
     Coolest,
 }
@@ -42,11 +44,15 @@ pub struct Allowed {
     pub fine: bool,
     /// Two copper layers more.
     pub layers: bool,
+    /// Vias in the pads of parts, which the factory has to fill and cap.
+    pub filled: bool,
+    /// Vias that end inside the board, made by laser and before it is pressed together.
+    pub lasers: bool,
 }
 
 impl Allowed {
-    pub const ALL: Allowed = Allowed { small_parts: true, both_sides: true, fine: true, layers: true };
-    pub const NONE: Allowed = Allowed { small_parts: false, both_sides: false, fine: false, layers: false };
+    pub const ALL: Allowed = Allowed { small_parts: true, both_sides: true, fine: true, layers: true, filled: true, lasers: true };
+    pub const NONE: Allowed = Allowed { small_parts: false, both_sides: false, fine: false, layers: false, filled: false, lasers: false };
 }
 
 /// What boards are asked for.
@@ -86,6 +92,8 @@ pub struct Layout {
 const WORTH: f64 = 0.04;
 const CLOSE: &str = word!("the parts as close as everything still gets connected");
 const BOTH: &str = word!("parts on both sides");
+const FILLED: &str = word!("vias in pads");
+const LASERS: &str = word!("vias that end inside the board");
 /// Boards on which nothing gets warmer than this above the air have no need of a cool layout.
 const WARM: f64 = 20.0;
 /// A layout is only cooler if the difference is more than what the simulation is worth.
@@ -126,7 +134,16 @@ impl Maker<'_> {
         if plan.fine {
             make_fine(&mut settings);
         }
-        ecad_save::write(file.with_extension("kicad_pro"), format!("{settings:#}\n"))?;
+        if plan.how.vias_in_pads {
+            allow_in_pads(&mut settings);
+        }
+        let write = |s: &Value| ecad_save::write(file.with_extension("kicad_pro"), format!("{s:#}\n"));
+        // The small boards without such vias are to be made by any factory. The wish is only for this search.
+        let mut now = settings.clone();
+        if plan.how.small && !plan.how.lasers {
+            no_short(&mut now);
+        }
+        write(&now)?;
         let rules = self.project.with_extension("kicad_dru");
         if rules.exists() {
             std::fs::copy(rules, file.with_extension("kicad_dru"))?;
@@ -141,6 +158,7 @@ impl Maker<'_> {
             return Ok(None);
         }
         ecad_save::write(&file, built.board.doc.write(Default::default()))?;
+        write(&settings)?;
         crate::keep(&mut built.board, &file)?;
         let mut layout = self.judged(&plan.name, built);
         layout.uses.fine = plan.fine;
@@ -149,7 +167,7 @@ impl Maker<'_> {
 
     fn judged(&self, name: &str, built: Built) -> Layout {
         let facts = Facts::of(&built.board, &Roles::with_hints(&built.board, &Drawn::of(self.design)));
-        let uses = Allowed { small_parts: !built.swaps.is_empty(), ..Allowed::NONE };
+        let uses = Allowed { small_parts: !built.swaps.is_empty(), filled: facts.in_pads > 0, lasers: facts.short > 0, ..Allowed::NONE };
         let extras = extras(&facts);
         Layout { name: name.into(), aims: Vec::new(), built, facts, uses, why: Vec::new(), extras }
     }
@@ -244,9 +262,10 @@ pub fn layouts(
     let faults = all[0].facts.faults;
     let mut least = all[0].facts.area;
     let mut plan = Plan { how: How { small: true, ..how }, ..usual };
+    let [no_filled, no_lasers] = forbidden(project);
     let mut why = Vec::new();
     type Step<'a> = (bool, &'static str, &'a dyn Fn(&mut Plan<'a>));
-    let steps: [Step; 5] = [
+    let steps: [Step; 7] = [
         (true, CLOSE, &|_| ()),
         (
             allowed.small_parts && can_shrink(design, libraries, &heat),
@@ -256,6 +275,9 @@ pub fn layouts(
         (allowed.both_sides, BOTH, &|p| p.how.both_sides = true),
         (allowed.fine && can_be_finer(project), word!("tracks of 0.12 mm and vias of 0.45 mm"), &|p| p.fine = true),
         (allowed.layers, word!("two copper layers more"), &|p| p.layers = Some(layers + 2)),
+        (allowed.filled && !no_filled, FILLED, &|p| p.how.vias_in_pads = true),
+        // A laser hole goes from the outer layer to the next one, so there have to be some inside.
+        (allowed.lasers && !no_lasers, LASERS, &|p| (p.how.lasers, p.layers) = (true, Some(p.layers.unwrap_or(layers).max(4)))),
     ];
     let mut count = 1;
     for (_, what, change) in steps.into_iter().filter(|s| s.0) {
@@ -272,9 +294,17 @@ pub fn layouts(
         }
         least = l.facts.area;
         count += 1;
-        // It may have got smaller without anything on the back, just by another try.
-        if what == BOTH && l.facts.on_back <= all[0].facts.on_back {
-            next.how.both_sides = false;
+        // It may have got smaller without anything of the kind, just by another try.
+        let has_none = match what {
+            BOTH => l.facts.on_back <= all[0].facts.on_back,
+            FILLED => l.facts.in_pads == 0,
+            LASERS => l.facts.short == 0 && l.facts.layers == plan.layers.unwrap_or(layers),
+            _ => false,
+        };
+        if has_none {
+            next.how.both_sides &= what != BOTH;
+            next.how.vias_in_pads &= what != FILLED;
+            next.how.lasers &= what != LASERS;
             if why.is_empty() {
                 why.push(Said::known(CLOSE));
             }
@@ -293,6 +323,11 @@ pub fn layouts(
     Ok(all)
 }
 
+/// Whether all its vias are of the kind that every factory makes for the usual price.
+fn is_plain(f: &Facts) -> bool {
+    f.in_pads == 0 && f.short == 0
+}
+
 /// Says what each board is the best at. The first one is the usual one.
 pub fn aims(all: &[&Facts]) -> Vec<Vec<Aim>> {
     let mut out = vec![Vec::new(); all.len()];
@@ -304,7 +339,12 @@ pub fn aims(all: &[&Facts]) -> Vec<Vec<Aim>> {
         let fit = (0..all.len()).filter(|&i| all[i].open <= open);
         fit.min_by(|&a, &b| of(all[a]).total_cmp(&of(all[b]))).unwrap_or(0)
     };
-    out[least(&|f| f.area)].push(Aim::Smallest);
+    let small = least(&|f| f.area);
+    out[small].push(Aim::Smallest);
+    if !is_plain(all[small]) && all.iter().any(|f| is_plain(f)) {
+        // Beside it always stands the best one without such vias.
+        out[least(&|f| if is_plain(f) { f.area } else { f64::INFINITY })].push(Aim::Plain);
+    }
     let cheap = least(&dearness);
     let is_whole = usual.open <= all[cheap].open;
     let is_cheaper = !is_whole || dearness(all[cheap]) < dearness(usual) - CHEAPER;

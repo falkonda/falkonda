@@ -502,6 +502,9 @@ impl App {
             "laying what is still open" => {
                 (say!("Laying the tracks"), say!("Joining what is still open."))
             }
+            "matching the lengths" => {
+                (say!("Matching the lengths"), say!("Fast signals that belong together arrive together."))
+            }
             "filling the copper areas" => {
                 (say!("Filling the copper areas"), say!("Copper flows around tracks and pads."))
             }
