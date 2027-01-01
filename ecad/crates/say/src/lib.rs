@@ -221,7 +221,15 @@ impl Said {
                 if language.is_english() {
                     return Cow::Borrowed(&self.english);
                 }
-                Cow::Owned(all.0.iter().map(|s| s.shown(language)).collect::<Vec<_>>().join(&language.between(&all.1)))
+                let mut whole = String::new();
+                for said in &all.0 {
+                    let next = said.shown(language);
+                    if !whole.is_empty() {
+                        whole += &language.between(&all.1, &whole, &next);
+                    }
+                    whole += &next;
+                }
+                Cow::Owned(whole)
             }
         }
     }
@@ -263,8 +271,9 @@ fn large(text: &str) -> String {
 fn sentence(text: &str) -> String {
     let mut out = large(text.trim_end());
     match out.chars().last() {
-        None | Some('.' | '!' | '?' | ':' | '\u{2026}' | '\u{3002}' | '\u{0964}') => {}
-        Some('\u{3400}'..='\u{9fff}') => out.push('\u{3002}'),
+        None | Some('.' | '!' | '?' | ':' | '\u{2026}' | '\u{3002}' | '\u{0964}' | '\u{ff01}' | '\u{ff1a}' | '\u{ff1f}') => {}
+        // A sentence in Chinese or Japanese may end with a name.
+        Some(_) if out.contains(language::is_wide) => out.push('\u{3002}'),
         Some('\u{0900}'..='\u{097f}') => out.push('\u{0964}'),
         Some(_) => out.push('.'),
     }

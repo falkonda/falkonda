@@ -1,0 +1,1019 @@
+name: Français
+plural: zero-one
+decimal: ,
+
+# A board and its parts
+
+Board
+~ Carte
++ circuit imprimé, PCB
+
+Schematic
+~ Schéma
++ schématique
+
+Part
+~ Composant
+
+Symbol
+~ Symbole
+
+Footprint
+~ Empreinte
+
+Pad
+~ Pastille
++ pad
+
+Pin
+~ Broche
++ pin
+
+Net
+~ Net
++ équipotentielle
+
+Net name
+~ Nom du net
+
+Net class
+~ Classe de nets
++ équipot
+
+Track
+~ Piste
+
+Track width
+~ Largeur de piste
+
+Via
+~ Via
+
+Through via
+~ Via traversant
+
+Blind via
+~ Via borgne
++ aveugle
+
+Buried via
+~ Via enterré
+
+Microvia
+~ Microvia
+
+Hole
+~ Trou
++ perçage
+
+Annular ring
+~ Anneau
++ collerette
+
+Layer
+~ Couche
+
+Copper layer
+~ Couche de cuivre
+
+Front
+~ Dessus
++ avant
+
+Back
+~ Dessous
++ arrière
+
+Stackup
+~ Empilement des couches
+
+Dielectric
+~ Diélectrique
+
+Core
+~ Âme
++ core
+
+Prepreg
+~ Prepreg
++ préimprégné
+
+Silkscreen
+~ Sérigraphie
+
+Solder mask
+~ Vernis épargne
++ masque de soudure
+
+Solder paste
+~ Pâte à souder
++ crème à braser
+
+Copper zone
+~ Zone de cuivre
++ plan de cuivre
+
+Ground
+~ Masse
+
+Ground plane
+~ Plan de masse
+
+Thermal relief
+~ Frein thermique
+
+Keepout area
+~ Zone d’exclusion
++ zone interdite
+
+Board outline
+~ Contour de la carte
+
+Clearance
+~ Isolation
++ espacement
+
+Creepage
+~ Ligne de fuite
+
+Ratsnest
+~ Chevelu
+
+Differential pair
+~ Paire différentielle
+
+Teardrops
+~ Teardrops
++ gouttes
+
+Test point
+~ Point de test
+
+Capacitor
+~ Condensateur
+
+Resistor
+~ Résistance
+
+Impedance
+~ Impédance
+
+Voltage
+~ Tension
+
+Current @electric
+~ Courant
+
+Power supply
+~ Alimentation
+
+Reference designator
+~ Référence
++ repère
+
+Value
+~ Valeur
+
+Library
+~ Bibliothèque
++ librairie
+
+Netlist
+~ Netlist
++ liste des nets
+
+Wire
+~ Fil
+
+Bus
+~ Bus
+
+Net label
+~ Label de net
++ étiquette
+
+Sheet
+~ Feuille
+
+No connect
+~ Non connecté
+
+# Tools for boards
+
+Place part
+~ Placer un composant
+
+Auto-place parts
+~ Placement automatique
+
+Route track
+~ Router une piste
+
+Autoroute
+~ Routage automatique
++ autoroutage
+
+Autorouter settings
+~ Réglages du routage automatique
+
+Route differential pair
+~ Router une paire différentielle
+
+Tune length
+~ Ajuster la longueur
+
+Fanout
+~ Fanout
++ sortance
+
+Via stitching
+~ Couture de vias
+
+Refill all zones
+~ Remplir à nouveau toutes les zones
+
+Design rules
+~ Règles de conception
+
+Design rule check (DRC)
+~ Contrôle des règles de conception (DRC)
+
+Electrical rule check (ERC)
+~ Contrôle des règles électriques (ERC)
+
+Error
+~ Erreur
+
+Warning
+~ Avertissement
+
+Update board from schematic
+~ Mettre à jour la carte depuis le schéma
+
+Annotate
+~ Numéroter les composants
++ annoter
+
+Net inspector
+~ Inspecteur de nets
+
+Symbol editor
+~ Éditeur de symboles
+
+Footprint editor
+~ Éditeur d’empreintes
+
+Part libraries
+~ Bibliothèques de composants
+
+Design blocks
+~ Blocs de conception
+
+Assembly variants
+~ Variantes d’assemblage
+
+Replicate layout
+~ Répliquer le placement-routage
+
+Pin and gate swap
+~ Permutation de broches et de portes
+
+Return current path
+~ Chemin du courant de retour
+
+Signal integrity
+~ Intégrité du signal
+
+Crosstalk
+~ Diaphonie
+
+Power and thermal analysis
+~ Analyse de puissance et thermique
+
+Live simulation
+~ Simulation en direct
+
+Simulation
+~ Simulation
+
+Fabrication files (Gerber)
+~ Fichiers de fabrication (Gerber)
+
+Drill file
+~ Fichier de perçage
+
+Bill of materials (BOM)
+~ Nomenclature (BOM)
+
+Pick and place file
+~ Fichier de placement
++ pick and place
+
+Panelize
+~ Panéliser
++ mettre en panneau
+
+Backdrilling
+~ Backdrill
++ contre-perçage
+
+Copper balancing
+~ Équilibrage du cuivre
+
+Rigid-flex
+~ Flex-rigide
+
+3D view
+~ Vue 3D
+
+Flip to the other side
+~ Passer sur l’autre face
+
+# Tools for 3D parts
+
+Sketch
+~ Esquisse
+
+Extrude
+~ Extruder
+
+Revolve
+~ Révolution
++ pivoter
+
+Sweep
+~ Balayage
+
+Loft
+~ Lissage
+
+Rib
+~ Nervure
+
+Shell
+~ Coque
+
+Draft
+~ Dépouille
+
+Fillet
+~ Congé
++ arrondi
+
+Chamfer
+~ Chanfrein
+
+Hole @tool
+~ Perçage
+
+Thread
+~ Filetage
+
+Counterbore
+~ Lamage
+
+Countersink
+~ Fraisage
++ fraisure
+
+Box
+~ Boîte
++ pavé
+
+Cylinder
+~ Cylindre
+
+Cone
+~ Cône
+
+Sphere
+~ Sphère
+
+Torus
+~ Tore
+
+Standard part
+~ Pièce standard
++ normalisée
+
+Pattern
+~ Répétition
++ réseau
+
+Linear pattern
+~ Répétition linéaire
+
+Circular pattern
+~ Répétition circulaire
+
+Mirror
+~ Miroir
++ symétrie
+
+Combine
+~ Combiner
++ booléen
+
+Split
+~ Scinder
+
+Move
+~ Déplacer
+
+Press pull
+~ Pousser/tirer
+
+Offset face
+~ Décaler la face
+
+Delete face
+~ Supprimer la face
+
+Replace face
+~ Remplacer la face
+
+Split face
+~ Scinder la face
+
+Surface
+~ Surface
+
+Thicken
+~ Épaissir
+
+Stitch
+~ Coudre
+
+Extend
+~ Prolonger
+
+Trim
+~ Ajuster
+
+Patch
+~ Remplissage
++ remplir
+
+Ruled surface
+~ Surface réglée
+
+Intersection curve
+~ Courbe d’intersection
+
+Bridge curve
+~ Courbe de jonction
+
+Helix
+~ Hélice
+
+Project @geometry
+~ Projeter
+
+Sheet metal
+~ Tôlerie
+
+Base flange
+~ Tôle de base
+
+Flange
+~ Bord tombé
++ bride
+
+Hem
+~ Bord rabattu
++ ourlet
+
+Bend
+~ Pli
+
+Flat pattern
+~ État déplié
++ développé, mise à plat
+
+Plane
+~ Plan
+
+Axis
+~ Axe
+
+Section
+~ Coupe
++ vue en coupe
+
+Measure
+~ Mesurer
+
+Body
+~ Corps
+
+Face
+~ Face
+
+Edge
+~ Arête
+
+Assembly
+~ Assemblage
+
+Mate
+~ Liaison
++ contrainte
+
+Drawing
+~ Mise en plan
++ dessin
+
+# Drawing a sketch
+
+Line
+~ Ligne
+
+Arc
+~ Arc
+
+Circle
+~ Cercle
+
+Rectangle
+~ Rectangle
+
+Polygon
+~ Polygone
+
+Slot
+~ Rainure
++ oblong
+
+Spline
+~ Spline
+
+Ellipse
+~ Ellipse
+
+Offset
+~ Décalage
+
+Construction geometry
+~ Géométrie de construction
+
+Constraint
+~ Contrainte
+
+Coincident
+~ Coïncidence
+
+Horizontal
+~ Horizontal
+
+Vertical
+~ Vertical
+
+Parallel
+~ Parallèle
+
+Perpendicular
+~ Perpendiculaire
+
+Tangent
+~ Tangente
+
+Concentric
+~ Concentrique
+
+Equal
+~ Égalité
+
+Symmetric
+~ Symétrique
+
+Dimension
+~ Cote
++ dimension
+
+Fully constrained
+~ Entièrement contrainte
+
+Length
+~ Longueur
+
+Width
+~ Largeur
+
+Height
+~ Hauteur
+
+Depth
+~ Profondeur
+
+Thickness
+~ Épaisseur
+
+Distance
+~ Distance
+
+Radius
+~ Rayon
+
+Diameter
+~ Diamètre
+
+Angle
+~ Angle
+
+Material
+~ Matériau
+
+# Used everywhere
+
+Select
+~ Sélectionner
+
+Select all
+~ Tout sélectionner
+
+Rotate
+~ Pivoter
++ tourner
+
+Copy
+~ Copier
+
+Paste
+~ Coller
+
+Cut
+~ Couper
+
+Duplicate
+~ Dupliquer
+
+Delete
+~ Supprimer
+
+Undo
+~ Annuler
+
+Redo
+~ Rétablir
+
+Lock
+~ Verrouiller
+
+Align left
+~ Aligner à gauche
+
+Grid
+~ Grille
+
+Zoom to fit
+~ Ajuster à la fenêtre
+
+Properties
+~ Propriétés
+
+Preferences
+~ Préférences
+
+Units
+~ Unités
+
+New project
+~ Nouveau projet
+
+Open
+~ Ouvrir
+
+Save
+~ Enregistrer
++ sauvegarder
+
+Close
+~ Fermer
+
+Cancel
+~ Annuler
+
+Apply
+~ Appliquer
+
+Import
+~ Importer
+
+Export
+~ Exporter
+
+Print
+~ Imprimer
+
+Search
+~ Rechercher
+
+Settings
+~ Réglages
++ paramètres
+
+Language
+~ Langue
+
+# More parts and schematics
+
+Inductor
+~ Inductance
++ bobine, self
+
+Ferrite bead
+~ Perle de ferrite
++ ferrite
+
+Crystal
+~ Quartz
++ cristal
+
+Regulator
+~ Régulateur
+
+Switching converter
+~ Convertisseur à découpage
++ alimentation à découpage
+
+Fuse
+~ Fusible
+
+Connector
+~ Connecteur
+
+Battery
+~ Batterie
++ pile, accumulateur
+
+Relay
+~ Relais
+
+Jumper
+~ Cavalier
++ jumper
+
+Net tie
+~ Net tie
++ liaison de nets
+
+Mounting hole
+~ Trou de fixation
+
+Fiducial
+~ Mire
++ fiducial
+
+Shield
+~ Blindage
+
+Power symbol
+~ Symbole d’alimentation
+
+Junction
+~ Jonction
+
+Datasheet
+~ Fiche technique
++ datasheet
+
+Order number
+~ Référence de commande
+
+Unit @part
+~ Unité
+
+Field
+~ Champ
+
+Application circuit
+~ Circuit d’application
+
+Bypass capacitor
+~ Condensateur de découplage
++ capacité de découplage
+
+Input
+~ Entrée
+
+Output
+~ Sortie
+
+Bidirectional
+~ Bidirectionnel
+
+Three-state
+~ 3 états
++ trois états
+
+Passive
+~ Passif
+
+Power input
+~ Entrée d’alimentation
+
+Power output
+~ Sortie d’alimentation
+
+Open collector
+~ Collecteur ouvert
+
+Open emitter
+~ Émetteur ouvert
+
+Short circuit
+~ Court-circuit
+
+# More of the board
+
+Board house
+~ Fabricant de circuits imprimés
+
+Assembly @board
+~ Assemblage
++ câblage
+
+Assembly drawing
+~ Plan d’assemblage
++ plan de câblage
+
+Fabrication drawing
+~ Plan de fabrication
+
+Courtyard
+~ Zone d’occupation
++ courtyard
+
+Unrouted connection
+~ Connexion non routée
+
+Active layer
+~ Couche active
+
+Fitted
+~ Monté
+
+Not fitted
+~ Non monté
++ ne pas monter, DNP
+
+Panel
+~ Panneau
+
+V-groove
+~ Rainure en V
++ V-cut
+
+Tab @panel
+~ Languette de séparation
++ morsures de souris
+
+Panel strip
+~ Bord technique
+
+Stiffener
+~ Raidisseur
++ renfort
+
+Flexible part
+~ Section flexible
++ zone flexible
+
+Bend radius
+~ Rayon de courbure
+
+Hatched copper
+~ Cuivre hachuré
+
+Slot @board
+~ Fente
++ perçage oblong
+
+Layout
+~ Plan
++ layout, placement-routage
+
+# Signals, noise and tests
+
+EMC
+~ CEM
++ compatibilité électromagnétique
+
+Conducted emissions
+~ Émissions conduites
++ perturbations conduites
+
+Radio noise
+~ Émissions rayonnées
++ perturbations rayonnées
+
+Limit
+~ Limite
+
+ESD and surge
+~ ESD et surtension
+
+Ringing
+~ Oscillation
++ ringing
+
+Overtone
+~ Harmonique
+
+Eye diagram
+~ Diagramme de l’œil
+
+Skew
+~ Décalage temporel
++ skew
+
+Accordion
+~ Accordéon
+
+Trombone
+~ Trombone
+
+Sawtooth
+~ Dent de scie
+
+Loss tangent
+~ Tangente de pertes
++ tan delta
+
+Glass weave
+~ Tissu de verre
+
+Matching @impedance
+~ Adaptation d’impédance
+
+Network analyzer
+~ Analyseur de réseau
+
+Ripple
+~ Ondulation
+
+Test needle
+~ Pointe de test
+
+Bring-up
+~ Mise en service
+
+Failure analysis
+~ Analyse de défaillance
+
+Lifetime
+~ Durée de vie
+
+Static spark
+~ Décharge électrostatique
+
+# More of the window
+
+Version history
+~ Historique des versions
+
+Read-only
+~ Lecture seule
+
+Comments
+~ Commentaires
+
+Design review
+~ Revue de conception
+
+Leader
+~ Ligne de repère
++ ligne de référence
+
+Distribute horizontally
+~ Répartir horizontalement
+
+Distribute vertically
+~ Répartir verticalement
+
+Mirror horizontally
+~ Miroir horizontal
+
+Mirror vertically
+~ Miroir vertical
+
+Symbol fields table
+~ Table des champs de symboles
+
+Pin planner
+~ Planificateur de broches
+
+Script console
+~ Console de scripts
+
+Zoom in
+~ Zoom avant
+
+Zoom out
+~ Zoom arrière
+
+Clipboard
+~ Presse-papiers
+
+Tidy up
+~ Ranger

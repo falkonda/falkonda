@@ -1,0 +1,1008 @@
+name: Português (Brasil)
+plural: zero-one
+decimal: ,
+
+# A board and its parts
+
+Board
+~ Placa
++ PCI, PCB
+
+Schematic
+~ Esquema
++ esquemático
+
+Part
+~ Componente
+
+Symbol
+~ Símbolo
+
+Footprint
+~ Footprint
++ pegada
+
+Pad
+~ Pad
++ ilha
+
+Pin
+~ Pino
+
+Net
+~ Rede
+
+Net name
+~ Nome da rede
+
+Net class
+~ Classe de rede
+
+Track
+~ Trilha
+
+Track width
+~ Largura da trilha
+
+Via
+~ Via
+
+Through via
+~ Via passante
+
+Blind via
+~ Via cega
+
+Buried via
+~ Via enterrada
+
+Microvia
+~ Microvia
+
+Hole
+~ Furo
+
+Annular ring
+~ Anel anular
+
+Layer
+~ Camada
+
+Copper layer
+~ Camada de cobre
+
+Front
+~ Frente
++ superior
+
+Back
+~ Verso
++ inferior
+
+Stackup
+~ Empilhamento de camadas
+
+Dielectric
+~ Dielétrico
+
+Core
+~ Núcleo
+
+Prepreg
+~ Prepreg
+
+Silkscreen
+~ Serigrafia
+
+Solder mask
+~ Máscara de solda
+
+Solder paste
+~ Pasta de solda
+
+Copper zone
+~ Zona de cobre
++ preenchimento
+
+Ground
+~ Terra
++ GND
+
+Ground plane
+~ Plano de terra
+
+Thermal relief
+~ Alívio térmico
+
+Keepout area
+~ Área de exclusão
++ keepout
+
+Board outline
+~ Contorno da placa
+
+Clearance
+~ Isolamento
++ espaçamento, folga
+
+Creepage
+~ Distância de escoamento
+
+Ratsnest
+~ Linhas-guia
++ ratsnest
+
+Differential pair
+~ Par diferencial
+
+Teardrops
+~ Teardrops
++ gotas
+
+Test point
+~ Ponto de teste
+
+Capacitor
+~ Capacitor
+
+Resistor
+~ Resistor
+
+Impedance
+~ Impedância
+
+Voltage
+~ Tensão
+
+Current @electric
+~ Corrente
+
+Power supply
+~ Alimentação
++ fonte
+
+Reference designator
+~ Designador de referência
+
+Value
+~ Valor
+
+Library
+~ Biblioteca
+
+Netlist
+~ Netlist
++ lista de redes
+
+Wire
+~ Fio
+
+Bus
+~ Barramento
+
+Net label
+~ Rótulo da rede
++ etiqueta
+
+Sheet
+~ Folha
+
+No connect
+~ Não conectado
+
+# Tools for boards
+
+Place part
+~ Posicionar componente
+
+Auto-place parts
+~ Posicionamento automático
+
+Route track
+~ Rotear trilha
+
+Autoroute
+~ Autorroteamento
++ roteamento automático
+
+Autorouter settings
+~ Configurações do autorroteamento
+
+Route differential pair
+~ Rotear par diferencial
+
+Tune length
+~ Ajustar comprimento
+
+Fanout
+~ Fanout
+
+Via stitching
+~ Costura de vias
+
+Refill all zones
+~ Preencher todas as zonas de novo
+
+Design rules
+~ Regras de projeto
+
+Design rule check (DRC)
+~ Verificação das regras de projeto (DRC)
+
+Electrical rule check (ERC)
+~ Verificação das regras elétricas (ERC)
+
+Error
+~ Erro
+
+Warning
+~ Aviso
+
+Update board from schematic
+~ Atualizar a placa a partir do esquema
+
+Annotate
+~ Numerar componentes
++ anotar
+
+Net inspector
+~ Inspetor de redes
+
+Symbol editor
+~ Editor de símbolos
+
+Footprint editor
+~ Editor de footprints
+
+Part libraries
+~ Bibliotecas de componentes
+
+Design blocks
+~ Blocos de projeto
+
+Assembly variants
+~ Variantes de montagem
+
+Replicate layout
+~ Replicar layout
+
+Pin and gate swap
+~ Troca de pinos e portas
+
+Return current path
+~ Caminho da corrente de retorno
+
+Signal integrity
+~ Integridade de sinal
+
+Crosstalk
+~ Diafonia
+
+Power and thermal analysis
+~ Análise de potência e térmica
+
+Live simulation
+~ Simulação ao vivo
+
+Simulation
+~ Simulação
+
+Fabrication files (Gerber)
+~ Arquivos de fabricação (Gerber)
+
+Drill file
+~ Arquivo de furação
++ perfuração
+
+Bill of materials (BOM)
+~ Lista de materiais (BOM)
+
+Pick and place file
+~ Arquivo de pick and place
+
+Panelize
+~ Painelizar
++ panelizar, painel
+
+Backdrilling
+~ Backdrill
++ retrofuração
+
+Copper balancing
+~ Balanceamento de cobre
+
+Rigid-flex
+~ Rígido-flexível
+
+3D view
+~ Vista 3D
+
+Flip to the other side
+~ Passar para o outro lado
+
+# Tools for 3D parts
+
+Sketch
+~ Esboço
+
+Extrude
+~ Extrudar
+
+Revolve
+~ Revolução
++ revolucionar
+
+Sweep
+~ Varredura
+
+Loft
+~ Loft
+
+Rib
+~ Nervura
+
+Shell
+~ Casca
+
+Draft
+~ Inclinação
+
+Fillet
+~ Filete
++ arredondamento
+
+Chamfer
+~ Chanfro
+
+Hole @tool
+~ Furo
+
+Thread
+~ Rosca
+
+Counterbore
+~ Rebaixo
++ rebaixo cilíndrico
+
+Countersink
+~ Escareado
+
+Box
+~ Caixa
++ bloco
+
+Cylinder
+~ Cilindro
+
+Cone
+~ Cone
+
+Sphere
+~ Esfera
+
+Torus
+~ Toro
++ toroide
+
+Standard part
+~ Peça padronizada
+
+Pattern
+~ Padrão
++ matriz
+
+Linear pattern
+~ Padrão linear
+
+Circular pattern
+~ Padrão circular
+
+Mirror
+~ Espelhar
+
+Combine
+~ Combinar
++ booleana
+
+Split
+~ Dividir
+
+Move
+~ Mover
+
+Press pull
+~ Empurrar/puxar
+
+Offset face
+~ Deslocar face
+
+Delete face
+~ Excluir face
+
+Replace face
+~ Substituir face
+
+Split face
+~ Dividir face
+
+Surface
+~ Superfície
+
+Thicken
+~ Espessar
+
+Stitch
+~ Costurar
+
+Extend
+~ Estender
++ prolongar
+
+Trim
+~ Aparar
+
+Patch
+~ Preencher
++ superfície preenchida
+
+Ruled surface
+~ Superfície regrada
+
+Intersection curve
+~ Curva de interseção
+
+Bridge curve
+~ Curva de ponte
+
+Helix
+~ Hélice
+
+Project @geometry
+~ Projetar
+
+Sheet metal
+~ Chapa metálica
+
+Base flange
+~ Flange-base
+
+Flange
+~ Flange
+
+Hem
+~ Bainha
+
+Bend
+~ Dobra
+
+Flat pattern
+~ Planificação
+
+Plane
+~ Plano
+
+Axis
+~ Eixo
+
+Section
+~ Seção
++ vista de seção
+
+Measure
+~ Medir
+
+Body
+~ Corpo
+
+Face
+~ Face
+
+Edge
+~ Aresta
+
+Assembly
+~ Montagem
+
+Mate
+~ Posicionamento
++ posicionar, junta
+
+Drawing
+~ Desenho
+
+# Drawing a sketch
+
+Line
+~ Linha
+
+Arc
+~ Arco
+
+Circle
+~ Círculo
+
+Rectangle
+~ Retângulo
+
+Polygon
+~ Polígono
+
+Slot
+~ Rasgo
++ ranhura, oblongo
+
+Spline
+~ Spline
+
+Ellipse
+~ Elipse
+
+Offset
+~ Deslocamento
+
+Construction geometry
+~ Geometria de construção
+
+Constraint
+~ Restrição
++ relação
+
+Coincident
+~ Coincidente
+
+Horizontal
+~ Horizontal
+
+Vertical
+~ Vertical
+
+Parallel
+~ Paralelo
+
+Perpendicular
+~ Perpendicular
+
+Tangent
+~ Tangente
+
+Concentric
+~ Concêntrico
+
+Equal
+~ Igual
+
+Symmetric
+~ Simétrico
+
+Dimension
+~ Dimensão
++ cota
+
+Fully constrained
+~ Totalmente restrito
+
+Length
+~ Comprimento
+
+Width
+~ Largura
+
+Height
+~ Altura
+
+Depth
+~ Profundidade
+
+Thickness
+~ Espessura
+
+Distance
+~ Distância
+
+Radius
+~ Raio
+
+Diameter
+~ Diâmetro
+
+Angle
+~ Ângulo
+
+Material
+~ Material
+
+# Used everywhere
+
+Select
+~ Selecionar
+
+Select all
+~ Selecionar tudo
+
+Rotate
+~ Rotacionar
++ girar
+
+Copy
+~ Copiar
+
+Paste
+~ Colar
+
+Cut
+~ Recortar
+
+Duplicate
+~ Duplicar
+
+Delete
+~ Excluir
++ apagar
+
+Undo
+~ Desfazer
+
+Redo
+~ Refazer
+
+Lock
+~ Bloquear
++ travar
+
+Align left
+~ Alinhar à esquerda
+
+Grid
+~ Grade
+
+Zoom to fit
+~ Ajustar à tela
+
+Properties
+~ Propriedades
+
+Preferences
+~ Preferências
+
+Units
+~ Unidades
+
+New project
+~ Novo projeto
+
+Open
+~ Abrir
+
+Save
+~ Salvar
+
+Close
+~ Fechar
+
+Cancel
+~ Cancelar
+
+Apply
+~ Aplicar
+
+Import
+~ Importar
+
+Export
+~ Exportar
+
+Print
+~ Imprimir
+
+Search
+~ Pesquisar
++ buscar
+
+Settings
+~ Configurações
+
+Language
+~ Idioma
+
+# More parts and schematics
+
+Inductor
+~ Indutor
+
+Ferrite bead
+~ Ferrite bead
++ ferrite, conta de ferrite
+
+Crystal
+~ Cristal
+
+Regulator
+~ Regulador
+
+Switching converter
+~ Conversor chaveado
++ fonte chaveada
+
+Fuse
+~ Fusível
+
+Connector
+~ Conector
+
+Battery
+~ Bateria
++ pilha
+
+Relay
+~ Relé
+
+Jumper
+~ Jumper
+
+Net tie
+~ Net tie
++ ligação de redes
+
+Mounting hole
+~ Furo de fixação
++ furo de montagem
+
+Fiducial
+~ Fiducial
++ marca de referência
+
+Shield
+~ Blindagem
+
+Power symbol
+~ Símbolo de alimentação
+
+Junction
+~ Junção
++ nó
+
+Datasheet
+~ Folha de dados
++ datasheet, ficha técnica
+
+Order number
+~ Código de compra
++ número da peça
+
+Unit @part
+~ Unidade
+
+Field
+~ Campo
+
+Application circuit
+~ Circuito de aplicação
+
+Bypass capacitor
+~ Capacitor de desacoplamento
++ bypass
+
+Input
+~ Entrada
+
+Output
+~ Saída
+
+Bidirectional
+~ Bidirecional
+
+Three-state
+~ Tri-State
++ três estados
+
+Passive
+~ Passivo
+
+Power input
+~ Entrada de alimentação
+
+Power output
+~ Saída de alimentação
+
+Open collector
+~ Coletor aberto
+
+Open emitter
+~ Emissor aberto
+
+Short circuit
+~ Curto-circuito
+
+# More of the board
+
+Board house
+~ Fabricante de placas
+
+Assembly @board
+~ Montagem
+
+Assembly drawing
+~ Desenho de montagem
+
+Fabrication drawing
+~ Desenho de fabricação
+
+Courtyard
+~ Courtyard
++ área do componente
+
+Unrouted connection
+~ Conexão não roteada
+
+Active layer
+~ Camada ativa
+
+Fitted
+~ Montado
+
+Not fitted
+~ Não montado
++ não montar, DNP
+
+Panel
+~ Painel
+
+V-groove
+~ V-score
++ sulco em V, V-cut
+
+Tab @panel
+~ Aba de separação
++ mordidas de rato
+
+Panel strip
+~ Borda do painel
++ moldura
+
+Stiffener
+~ Reforço
++ enrijecedor
+
+Flexible part
+~ Seção flexível
+
+Bend radius
+~ Raio de dobra
++ raio de curvatura
+
+Hatched copper
+~ Cobre hachurado
++ preenchimento hachurado
+
+Slot @board
+~ Slot
++ ranhura
+
+Layout
+~ Layout
+
+# Signals, noise and tests
+
+EMC
+~ EMC
++ compatibilidade eletromagnética, CEM
+
+Conducted emissions
+~ Emissões conduzidas
+
+Radio noise
+~ Emissões radiadas
+
+Limit
+~ Limite
+
+ESD and surge
+~ ESD e surto
+
+Ringing
+~ Oscilação
++ ringing
+
+Overtone
+~ Harmônica
++ harmônico
+
+Eye diagram
+~ Diagrama de olho
+
+Skew
+~ Skew
++ diferença de atraso
+
+Accordion
+~ Acordeão
+
+Trombone
+~ Trombone
+
+Sawtooth
+~ Dente de serra
+
+Loss tangent
+~ Tangente de perda
+
+Glass weave
+~ Tecido de vidro
+
+Matching @impedance
+~ Casamento de impedância
+
+Network analyzer
+~ Analisador de redes
+
+Ripple
+~ Ondulação
++ ripple
+
+Test needle
+~ Agulha de teste
+
+Bring-up
+~ Colocação em funcionamento
++ comissionamento
+
+Failure analysis
+~ Análise de falhas
+
+Lifetime
+~ Vida útil
+
+Static spark
+~ Descarga eletrostática
+
+# More of the window
+
+Version history
+~ Histórico de versões
+
+Read-only
+~ Somente leitura
+
+Comments
+~ Comentários
+
+Design review
+~ Revisão do projeto
+
+Leader
+~ Linha de chamada
+
+Distribute horizontally
+~ Distribuir horizontalmente
+
+Distribute vertically
+~ Distribuir verticalmente
+
+Mirror horizontally
+~ Espelhar horizontalmente
+
+Mirror vertically
+~ Espelhar verticalmente
+
+Symbol fields table
+~ Tabela dos campos de símbolos
+
+Pin planner
+~ Planejador de pinos
+
+Script console
+~ Console de scripts
+
+Zoom in
+~ Aproximar
++ aumentar zoom
+
+Zoom out
+~ Afastar
++ diminuir zoom
+
+Clipboard
+~ Área de transferência
+
+Tidy up
+~ Organizar

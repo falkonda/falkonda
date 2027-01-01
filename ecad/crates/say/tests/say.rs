@@ -165,7 +165,7 @@ fn keys_lists_and_the_room_around_a_text_fit_the_language() {
     let n = 3;
     assert_eq!(say!(" and {n} more").shown(&de), " und 3 weitere");
     let (zh, _) = Language::read("zh", "small: and = 和\n\nOpen\n~ 打开\n");
-    assert_eq!(Said::names(["R1", "R2"], " and ").shown(&zh), "R1和R2");
+    assert_eq!(Said::names(["R1", "R2"], " and ").shown(&zh), "R1 和 R2");
 }
 
 #[derive(Debug)]
@@ -199,4 +199,18 @@ fn a_sense_is_not_a_forgotten_text() {
     let q = ecad_say::source::look(r#"fn a() { b(say!("flat", as "a surface that does not bend")); c(say!("{} of {}", f("Left alone"), 2)); }"#).unwrap();
     assert_eq!(q.told[0].sense, "a surface that does not bend");
     assert_eq!(q.forgotten.iter().map(|b| &b.text[..]).collect::<Vec<_>>(), ["Left alone"]);
+}
+
+#[test]
+fn chinese_and_japanese_have_their_own_signs() {
+    let zh = Language::read("zh-Hans", "name: 中文\nplural: same\ndecimal: .\nsmall: and = 和\n\nToo close\n~ 太近\n\nNo ground\n~ 没有接地\n\nAt {net}\n~ 位于 {net}\n").0;
+    let ja = Language::read("ja", "name: 日本語\nplural: same\ndecimal: .\n\nToo close\n~ 近すぎます\n\nNo ground\n~ グランドなし\n").0;
+    let two = |between: &str| Said::join([say!("Too close"), say!("No ground")], between);
+    assert_eq!((&*two(". ").shown(&zh), &*two(". ").shown(&ja)), ("太近。没有接地", "近すぎます。グランドなし"));
+    assert_eq!((&*two(", ").shown(&zh), &*two(", ").shown(&ja)), ("太近，没有接地", "近すぎます、グランドなし"));
+    assert_eq!(Said::names(["R1", "R2"], ", ").shown(&zh), "R1, R2");
+    assert_eq!(Said::names(["R1", "R2"], " and ").shown(&zh), "R1 和 R2");
+    assert_eq!(two(" and ").shown(&zh), "太近和没有接地");
+    let net = "GND";
+    assert_eq!(say!("At {net}").sentence().shown(&zh), "位于 GND。");
 }

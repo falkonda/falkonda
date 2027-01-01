@@ -1,0 +1,1025 @@
+name: 日本語
+plural: same
+decimal: .
+
+# A board and its parts
+
+Board
+~ 基板
++ プリント基板
+
+Schematic
+~ 回路図
+
+Part
+~ 部品
++ コンポーネント
+
+Symbol
+~ シンボル
+
+Footprint
+~ フットプリント
+
+Pad
+~ パッド
++ ランド
+
+Pin
+~ ピン
+
+Net
+~ ネット
+
+Net name
+~ ネット名
+
+Net class
+~ ネットクラス
+
+Track
+~ 配線
++ トラック, パターン
+
+Track width
+~ 配線幅
+
+Via
+~ ビア
+
+Through via
+~ 貫通ビア
+
+Blind via
+~ ブラインドビア
+
+Buried via
+~ ベリードビア
+
+Microvia
+~ マイクロビア
+
+Hole
+~ 穴
++ ホール
+
+Annular ring
+~ 環状リング
++ アニュラリング
+
+Layer
+~ レイヤー
++ 層
+
+Copper layer
+~ 導体レイヤー
++ 銅箔層
+
+Front
+~ 表面
++ 部品面
+
+Back
+~ 裏面
++ はんだ面
+
+Stackup
+~ 層構成
++ 積層構造, スタックアップ
+
+Dielectric
+~ 誘電体
+
+Core
+~ コア
+
+Prepreg
+~ プリプレグ
+
+Silkscreen
+~ シルク
++ シルクスクリーン
+
+Solder mask
+~ ソルダーレジスト
++ ハンダマスク, ソルダーマスク
+
+Solder paste
+~ はんだペースト
+
+Copper zone
+~ 導体ゾーン
++ ベタ
+
+Ground
+~ グランド
++ GND
+
+Ground plane
+~ グランドプレーン
++ グラウンドプレーン, ベタグランド
+
+Thermal relief
+~ サーマルリリーフ
+
+Keepout area
+~ 禁止領域
++ キープアウト
+
+Board outline
+~ 基板外形
+
+Clearance
+~ クリアランス
++ 間隔
+
+Creepage
+~ 沿面距離
+
+Ratsnest
+~ ラッツネスト
+
+Differential pair
+~ 差動ペア
+
+Teardrops
+~ ティアドロップ
+
+Test point
+~ テストポイント
+
+Capacitor
+~ コンデンサ
+
+Resistor
+~ 抵抗
+
+Impedance
+~ インピーダンス
+
+Voltage
+~ 電圧
+
+Current @electric
+~ 電流
+
+Power supply
+~ 電源
+
+Reference designator
+~ リファレンス
++ 部品番号
+
+Value
+~ 値
+
+Library
+~ ライブラリ
+
+Netlist
+~ ネットリスト
+
+Wire
+~ ワイヤー
++ 配線
+
+Bus
+~ バス
+
+Net label
+~ ネットラベル
+
+Sheet
+~ シート
+
+No connect
+~ 未接続
+
+# Tools for boards
+
+Place part
+~ 部品を配置
+
+Auto-place parts
+~ 自動配置
+
+Route track
+~ 配線する
+
+Autoroute
+~ 自動配線
++ オートルーター
+
+Autorouter settings
+~ 自動配線の設定
+
+Route differential pair
+~ 差動ペアの配線
+
+Tune length
+~ 配線長調整
++ 長さの調整, 等長配線, ミアンダ
+
+Fanout
+~ ファンアウト
+
+Via stitching
+~ ビアステッチング
++ ビアスティッチング, スティッチングビア
+
+Refill all zones
+~ すべてのゾーンを再塗りつぶし
+
+Design rules
+~ 設計ルール
++ デザインルール, 設計規則
+
+Design rule check (DRC)
+~ デザインルールチェック (DRC)
+
+Electrical rule check (ERC)
+~ 電気ルールチェック (ERC)
+
+Error
+~ エラー
+
+Warning
+~ 警告
+
+Update board from schematic
+~ 回路図から基板を更新
+
+Annotate
+~ アノテーション
++ 番号付け
+
+Net inspector
+~ ネットインスペクター
+
+Symbol editor
+~ シンボルエディター
+
+Footprint editor
+~ フットプリントエディター
+
+Part libraries
+~ 部品ライブラリ
+
+Design blocks
+~ デザインブロック
++ 設計ブロック
+
+Assembly variants
+~ 実装バリアント
++ 部品実装違い
+
+Replicate layout
+~ レイアウトを複製
+
+Pin and gate swap
+~ ピン・ゲートスワップ
+
+Return current path
+~ リターンパス
++ リターン電流の経路
+
+Signal integrity
+~ シグナルインテグリティ
++ 信号品質
+
+Crosstalk
+~ クロストーク
+
+Power and thermal analysis
+~ 電源・熱解析
+
+Live simulation
+~ ライブシミュレーション
+
+Simulation
+~ シミュレーション
+
+Fabrication files (Gerber)
+~ 製造データ (ガーバー)
+
+Drill file
+~ ドリルファイル
+
+Bill of materials (BOM)
+~ 部品表 (BOM)
+
+Pick and place file
+~ 実装座標データ
++ マウンターデータ
+
+Panelize
+~ 面付け
+
+Backdrilling
+~ バックドリル
+
+Copper balancing
+~ 銅箔バランス
++ ダミーパターン
+
+Rigid-flex
+~ リジッドフレキシブル
++ リジッドフレキ, リジッドフレックス
+
+3D view
+~ 3D ビュー
+
+Flip to the other side
+~ 反対の面へ移す
+
+# Tools for 3D parts
+
+Sketch
+~ スケッチ
+
+Extrude
+~ 押し出し
+
+Revolve
+~ 回転
+
+Sweep
+~ スイープ
+
+Loft
+~ ロフト
+
+Rib
+~ リブ
+
+Shell
+~ シェル
+
+Draft
+~ 抜き勾配
+
+Fillet
+~ フィレット
+
+Chamfer
+~ 面取り
+
+Hole @tool
+~ 穴
+
+Thread
+~ ねじ山
+
+Counterbore
+~ 座ぐり
+
+Countersink
+~ 皿穴
++ 皿もみ
+
+Box
+~ 直方体
+
+Cylinder
+~ 円柱
+
+Cone
+~ 円錐
+
+Sphere
+~ 球
+
+Torus
+~ トーラス
+
+Standard part
+~ 規格部品
+
+Pattern
+~ パターン
+
+Linear pattern
+~ 直線パターン
+
+Circular pattern
+~ 円形パターン
+
+Mirror
+~ ミラー
++ 鏡像
+
+Combine
+~ 結合
++ ブーリアン
+
+Split
+~ 分割
+
+Move
+~ 移動
+
+Press pull
+~ プレス/プル
+
+Offset face
+~ 面をオフセット
+
+Delete face
+~ 面を削除
+
+Replace face
+~ 面を置換
+
+Split face
+~ 面を分割
+
+Surface
+~ サーフェス
+
+Thicken
+~ 厚みつけ
++ 厚み付け
+
+Stitch
+~ ステッチ
++ 縫い合わせ, 編み合わせ
+
+Extend
+~ 延長
+
+Trim
+~ トリム
++ トリミング
+
+Patch
+~ フィル
++ パッチ
+
+Ruled surface
+~ ルールドサーフェス
+
+Intersection curve
+~ 交差曲線
+
+Bridge curve
+~ ブリッジ曲線
+
+Helix
+~ らせん
++ ヘリカル, 螺旋, コイル
+
+Project @geometry
+~ 投影
+
+Sheet metal
+~ 板金
++ シートメタル
+
+Base flange
+~ ベースフランジ
+
+Flange
+~ フランジ
+
+Hem
+~ ヘム
+
+Bend
+~ 曲げ
+
+Flat pattern
+~ 展開図
++ フラットパターン
+
+Plane
+~ 平面
+
+Axis
+~ 軸
+
+Section
+~ 断面表示
+
+Measure
+~ 測定
+
+Body
+~ ボディ
+
+Face
+~ 面
+
+Edge
+~ エッジ
+
+Assembly
+~ アセンブリ
+
+Mate
+~ 合致
+
+Drawing
+~ 図面
+
+# Drawing a sketch
+
+Line
+~ 線
++ 直線
+
+Arc
+~ 円弧
+
+Circle
+~ 円
+
+Rectangle
+~ 長方形
++ 矩形, 四角形
+
+Polygon
+~ 多角形
+
+Slot
+~ スロット
++ 長穴
+
+Spline
+~ スプライン
+
+Ellipse
+~ 楕円
+
+Offset
+~ オフセット
+
+Construction geometry
+~ 作図線
++ 補助線
+
+Constraint
+~ 拘束
+
+Coincident
+~ 一致
+
+Horizontal
+~ 水平
+
+Vertical
+~ 垂直
++ 鉛直
+
+Parallel
+~ 平行
+
+Perpendicular
+~ 直交
++ 直角
+
+Tangent
+~ 接線
++ 正接
+
+Concentric
+~ 同心
+
+Equal
+~ 等しい
++ 等値
+
+Symmetric
+~ 対称
+
+Dimension
+~ 寸法
+
+Fully constrained
+~ 完全拘束
+
+Length
+~ 長さ
+
+Width
+~ 幅
+
+Height
+~ 高さ
+
+Depth
+~ 深さ
+
+Thickness
+~ 厚さ
++ 厚み
+
+Distance
+~ 距離
+
+Radius
+~ 半径
+
+Diameter
+~ 直径
+
+Angle
+~ 角度
+
+Material
+~ 材料
+
+# Used everywhere
+
+Select
+~ 選択
+
+Select all
+~ すべて選択
+
+Rotate
+~ 回転
+
+Copy
+~ コピー
+
+Paste
+~ 貼り付け
+
+Cut
+~ 切り取り
+
+Duplicate
+~ 複製
+
+Delete
+~ 削除
+
+Undo
+~ 元に戻す
+
+Redo
+~ やり直し
+
+Lock
+~ ロック
+
+Align left
+~ 左揃え
+
+Grid
+~ グリッド
+
+Zoom to fit
+~ 全体を表示
+
+Properties
+~ プロパティ
+
+Preferences
+~ 設定
++ 環境設定
+
+Units
+~ 単位
+
+New project
+~ 新規プロジェクト
+
+Open
+~ 開く
+
+Save
+~ 保存
+
+Close
+~ 閉じる
+
+Cancel
+~ キャンセル
+
+Apply
+~ 適用
+
+Import
+~ インポート
+
+Export
+~ エクスポート
+
+Print
+~ 印刷
+
+Search
+~ 検索
+
+Settings
+~ 設定
+
+Language
+~ 言語
+
+# More parts and schematics
+
+Inductor
+~ インダクタ
++ コイル
+
+Ferrite bead
+~ フェライトビーズ
+
+Crystal
+~ 水晶振動子
++ 水晶, クリスタル
+
+Regulator
+~ レギュレータ
+
+Switching converter
+~ スイッチングコンバータ
++ スイッチング電源
+
+Fuse
+~ ヒューズ
+
+Connector
+~ コネクタ
+
+Battery
+~ バッテリー
++ 電池
+
+Relay
+~ リレー
+
+Jumper
+~ ジャンパー
+
+Net tie
+~ ネットタイ
+
+Mounting hole
+~ 取付穴
+
+Fiducial
+~ 認識マーク
++ フィデューシャルマーク, 基準マーク
+
+Shield
+~ シールド
+
+Power symbol
+~ 電源シンボル
+
+Junction
+~ ジャンクション
++ 接続点
+
+Datasheet
+~ データシート
+
+Order number
+~ 注文番号
++ 型番
+
+Unit @part
+~ ユニット
+
+Field
+~ フィールド
+
+Application circuit
+~ アプリケーション回路
++ 応用回路
+
+Bypass capacitor
+~ バイパスコンデンサ
++ パスコン, デカップリングコンデンサ
+
+Input
+~ 入力
+
+Output
+~ 出力
+
+Bidirectional
+~ 双方向
+
+Three-state
+~ トライステート
+
+Passive
+~ パッシブ
++ 受動
+
+Power input
+~ 電源入力
+
+Power output
+~ 電源出力
+
+Open collector
+~ オープンコレクター
+
+Open emitter
+~ オープンエミッター
+
+Short circuit
+~ 短絡
++ ショート
+
+# More of the board
+
+Board house
+~ 基板メーカー
+
+Assembly @board
+~ 実装
+
+Assembly drawing
+~ 実装図
++ 組立図
+
+Fabrication drawing
+~ 製造図面
+
+Courtyard
+~ コートヤード
+
+Unrouted connection
+~ 未配線
+
+Active layer
+~ アクティブレイヤー
+
+Fitted
+~ 実装
+
+Not fitted
+~ 未実装
++ DNP
+
+Panel
+~ 面付け基板
++ パネル
+
+V-groove
+~ Vカット
+
+Tab @panel
+~ ブリッジ
++ ミシン目
+
+Panel strip
+~ 捨て基板
+
+Stiffener
+~ 補強板
+
+Flexible part
+~ フレキシブル部分
++ フレックス領域
+
+Bend radius
+~ 曲げ半径
+
+Hatched copper
+~ ハッチング塗りつぶし
++ メッシュベタ
+
+Slot @board
+~ 長穴
++ スロット
+
+Layout
+~ レイアウト
+
+# Signals, noise and tests
+
+EMC
+~ EMC
++ 電磁両立性
+
+Conducted emissions
+~ 伝導エミッション
++ 伝導ノイズ
+
+Radio noise
+~ 放射ノイズ
++ 放射エミッション
+
+Limit
+~ 限度値
++ 規制値
+
+ESD and surge
+~ 静電気とサージ
+
+Ringing
+~ リンギング
+
+Overtone
+~ 高調波
+
+Eye diagram
+~ アイパターン
++ アイダイアグラム
+
+Skew
+~ スキュー
+
+Accordion
+~ アコーディオン
+
+Trombone
+~ トロンボーン
+
+Sawtooth
+~ のこぎり波形
+
+Loss tangent
+~ 損失正接
++ 誘電正接, tanδ
+
+Glass weave
+~ ガラスクロス
+
+Matching @impedance
+~ インピーダンス整合
++ マッチング
+
+Network analyzer
+~ ネットワークアナライザ
+
+Ripple
+~ リップル
+
+Test needle
+~ テストプローブ
++ プローブピン
+
+Bring-up
+~ 立ち上げ
+
+Failure analysis
+~ 故障解析
+
+Lifetime
+~ 寿命
+
+Static spark
+~ 静電気放電
+
+# More of the window
+
+Version history
+~ 版数履歴
++ バージョン履歴
+
+Read-only
+~ 読み取り専用
+
+Comments
+~ コメント
+
+Design review
+~ 設計レビュー
++ デザインレビュー
+
+Leader
+~ 引き出し線
++ 引出線
+
+Distribute horizontally
+~ 水平方向に均等配置
+
+Distribute vertically
+~ 垂直方向に均等配置
+
+Mirror horizontally
+~ 水平反転
+
+Mirror vertically
+~ 垂直反転
+
+Symbol fields table
+~ シンボルフィールドテーブル
+
+Pin planner
+~ ピンプランナー
+
+Script console
+~ スクリプトコンソール
+
+Zoom in
+~ 拡大
++ ズームイン
+
+Zoom out
+~ 縮小
++ ズームアウト
+
+Clipboard
+~ クリップボード
+
+Tidy up
+~ 整理

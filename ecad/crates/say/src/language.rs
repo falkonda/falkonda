@@ -116,6 +116,11 @@ pub struct Language {
     is_trial: bool,
 }
 
+/// Letters and signs of Chinese and Japanese, which are as wide as high.
+pub(crate) fn is_wide(c: char) -> bool {
+    matches!(c, '\u{3000}'..='\u{9fff}' | '\u{ff01}'..='\u{ff60}')
+}
+
 impl Language {
     pub fn english() -> Language {
         Language { name: "English".to_owned(), ..Language::default() }
@@ -228,11 +233,32 @@ impl Language {
     }
 
     /// What stands between the members of a list: " and " is "und" in German, and needs no room around it in Chinese.
-    pub(crate) fn between<'a>(&self, text: &'a str) -> Cow<'a, str> {
+    /// Chinese and Japanese have signs of their own, except between names in other letters.
+    pub(crate) fn between<'a>(&self, text: &'a str, before: &str, after: &str) -> Cow<'a, str> {
+        if before.ends_with(is_wide) || after.starts_with(is_wide) {
+            let is_japanese = self.id.starts_with("ja");
+            let sign = match text {
+                ". " if before.ends_with(['\u{3002}', '\u{ff1f}', '\u{ff01}', '?', '!']) => "",
+                ". " => "\u{3002}",
+                ", " if is_japanese => "\u{3001}",
+                ", " => "\u{ff0c}",
+                "; " if !is_japanese => "\u{ff1b}",
+                ": " if !is_japanese => "\u{ff1a}",
+                _ => text,
+            };
+            if sign != text {
+                return Cow::Borrowed(sign);
+            }
+        }
         let word = text.trim_matches([' ', ',']);
         let Some(own) = self.small.get(word) else { return Cow::Borrowed(text) };
         let is_wide = own.chars().all(|c| c >= '\u{3000}');
-        Cow::Owned(if is_wide { own.clone() } else { text.replace(word, own) })
+        if !is_wide {
+            return Cow::Owned(text.replace(word, own));
+        }
+        let room = |is_narrow: bool| if is_narrow { " " } else { "" };
+        let narrow = |c: char| c.is_ascii_graphic();
+        Cow::Owned(format!("{}{own}{}", room(before.ends_with(narrow)), room(after.starts_with(narrow))))
     }
 
     /// Keys such as `Ctrl Shift F8` as the keyboards of the language name them.
