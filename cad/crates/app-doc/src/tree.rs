@@ -82,8 +82,9 @@ impl Save for String {
     fn save(&self) -> Node { Node::Text(self.clone()) }
     fn load(n: &Node) -> Read<Self> { n.str().map(Into::into) }
 }
+/// A number without an end cannot be read again, and one of them would take the whole file with it.
 impl Save for f64 {
-    fn save(&self) -> Node { Node::Word(format!("{}", self + 0.0)) }
+    fn save(&self) -> Node { Node::Word(format!("{}", if self.is_finite() { self + 0.0 } else { 0.0 })) }
     fn load(n: &Node) -> Read<Self> { let s = n.str()?; match s.parse::<f64>() { Ok(v) if v.is_finite() => Ok(v), _ => bad(format!("{s} is not a number")) } }
 }
 impl Save for bool {
@@ -169,6 +170,16 @@ mod tests {
     use super::*;
     record! { pub struct Leaf { pub a: f64 = 1.0, pub name: String = String::new(), pub l: Vec<u32> = vec![] } }
     choice! { pub enum Pick { None = "none", One(f64) = "one", Leaf(Leaf) = "leaf" } }
+
+    #[test]
+    fn a_number_without_an_end_does_not_cost_the_file() {
+        for a in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+            let mut t = String::new();
+            vec![Pick::Leaf(Leaf { a, ..Leaf::default() })].save().write(&mut t);
+            let n = Node::read(&t).unwrap();
+            assert_eq!(Vec::<Pick>::load(&n[0].1).unwrap(), vec![Pick::Leaf(Leaf { a: 0.0, ..Leaf::default() })]);
+        }
+    }
 
     #[test]
     fn what_is_written_can_be_read() {

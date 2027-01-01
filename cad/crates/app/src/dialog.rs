@@ -34,6 +34,11 @@ pub fn save(a: &mut App, title: &str, name: &str, kind: (&str, &str), then: impl
     });
 }
 
+/// Asks for the program of a processor, first in this folder.
+pub fn program(a: &mut App, chip: &str, folder: Option<PathBuf>, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    ask(a, Ask { title: format!("Program for {chip}"), name: None, kinds: vec![("Programs".into(), ["elf", "hex", "bin", "uf2", "py"].map(String::from).to_vec())], folder }, then);
+}
+
 /// Asks for a photo.
 pub fn photo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
@@ -50,6 +55,12 @@ pub fn drawing(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'stati
 pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
     ask(a, Ask { title: "Choose a picture".into(), name: None, kinds: vec![("Pictures".into(), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
+/// Asks for the sign of a company.
+pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose the logo".into(), name: None, kinds: vec![("Pictures and drawings".into(), crate::base::ENDS.iter().chain(&app_bring::Kind::ENDS).map(|e| e.to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for music.
@@ -93,12 +104,14 @@ impl App {
     pub fn open_folder(&mut self, p: &Path) { self.show_place(p.to_path_buf(), false); }
     /// Opens a page of the web in the browser.
     pub fn open_page(&mut self, url: &str) {
+        if self.unseen { return; }
         let u = url.to_string();
         self.worker.later(move |_| { let r = system::show(Path::new(&u), false); move |a: &mut App| if let Err(e) = r { a.tell(&format!("The page cannot be opened: {e}"), Some(("Copy its address", act(move |a| a.clip = Some(u.clone()))))); } });
     }
     /// Opens the folder a file lies in, with the file picked.
     pub fn show_file(&mut self, p: &Path) { self.show_place(p.to_path_buf(), true); }
     fn show_place(&mut self, p: PathBuf, file: bool) {
+        if self.unseen { return; }
         self.worker.later(move |_| { let r = system::show(&p, file); move |a: &mut App| if let Err(e) = r { let q = p.clone(); a.tell(&format!("The folder cannot be shown: {e}"), Some(("Copy its path", act(move |a| a.clip = Some(q.to_string_lossy().into_owned()))))); } });
     }
 }
@@ -176,21 +189,21 @@ mod system {
 mod system {
     use super::Ask;
     use std::path::{Path, PathBuf};
-    /// The one of Windows. It runs on the thread that asks and gives nothing when it is cancelled.
-    #[cfg(windows)]
+    /// The one of Windows runs on the thread that asks, that of a Mac on the one of the window. They give nothing when they are cancelled.
+    #[cfg(any(windows, target_os = "macos"))]
     pub fn ask(q: &Ask) -> Result<Option<PathBuf>, String> {
         let mut d = rfd::FileDialog::new().set_title(&q.title);
         for (name, ends) in &q.kinds { d = d.add_filter(name, ends); }
         if let Some(f) = q.folder.as_ref().filter(|f| f.is_dir()) { d = d.set_directory(f); }
         Ok(match &q.name { Some(n) => d.set_file_name(n).save_file(), None => d.pick_file() })
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub fn ask(_: &Ask) -> Result<Option<PathBuf>, String> { Err("it is not built yet for this system".into()) }
     pub fn show(p: &Path, file: bool) -> Result<(), String> {
         // the file manager of Windows opens a folder instead of a page whose address has a "?" in it
         if cfg!(windows) && p.to_str().is_some_and(|u| u.starts_with("https://")) { return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string()); }
         let mut c = std::process::Command::new(if cfg!(windows) { "explorer" } else { "open" });
-        if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
+        if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else if file && cfg!(target_os = "macos") { c.arg("-R").arg(p); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
         c.spawn().map(|_| ()).map_err(|e| e.to_string())
     }
 }

@@ -17,6 +17,8 @@ pub(crate) enum Bit {
     Cells(Vec<String>),
     /// The sign for a surface, with what stands under its bar.
     Finish { text: String, machined: crate::size::Machined },
+    /// The letter of a change in its triangle.
+    Change(String),
 }
 
 /// Rows of words in their places: x to the right from the left end, y up from the line the lowest row stands on.
@@ -55,6 +57,15 @@ impl Block {
                         part.frame(from, -0.5 * h, x - from, 2.0 * h);
                         up = up.max(1.5 * h);
                         low = low.max(0.5 * h);
+                    }
+                    Bit::Change(t) => {
+                        let (w, s) = (2.2 * h, 0.7 * h);
+                        let s = if text_width(t, s) > 0.9 * h { s * 0.9 * h / text_width(t, s) } else { s };
+                        part.lines.push([(0.0, -0.3), (2.2, -0.3), (1.1, 1.6), (0.0, -0.3)].iter().map(|(a, b)| Vec2::new(x + a * h, b * h)).collect());
+                        part.words.push((Vec2::new(x + 0.5 * (w - text_width(t, s)), -0.1 * h), t.clone(), s));
+                        x += w;
+                        up = up.max(1.6 * h);
+                        low = low.max(0.3 * h);
                     }
                     Bit::Finish { text, machined } => {
                         // the sign of ISO 21920 stands on the line with its tip, at 60 degrees

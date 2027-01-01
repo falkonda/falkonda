@@ -11,7 +11,9 @@ const PIECES: usize = 100;
 const BODIES: usize = 24;
 /// So much time is given to pieces of one part that come to nothing, and never more than two fifths of what the whole part has:
 /// in an assembly there are many. After that the solids of the file have to do.
-const LOST: Duration = Duration::from_secs(24);
+const LOST: Duration = Duration::from_secs(12);
+/// With so many steps before it, all of which are lost with the piece, twice that. Then few are left, so it happens only once.
+const MANY: usize = 12;
 pub(super) const NOTE: &str = "What this step changed, as an exact piece from the file. It stays where it is when the steps before it change.";
 
 type Shape = kern_occt::Body;
@@ -24,52 +26,52 @@ enum By { Whole, /** Only where they differ. */ Places, /** Not compared: all go
 enum Act { /** Several bodies become one. */ Merge, Cut(Vec<Shape>), Join(Vec<Shape>), /** Bodies of their own come out of it. */ Split(Vec<Shape>), /** Bodies that touch nothing that was there. */ New(Vec<Shape>), /** Bodies that are not there any more. */ Gone }
 
 fn size(l: &[Shape]) -> f64 { l.iter().filter_map(|b| b.mass().ok()).map(|m| m.volume).sum() }
-fn cx() -> Ctx { Ctx::new(0, Default::default()) }
 /// What `a` has and `b` has not.
-fn beyond(a: &[Shape], b: &[Shape]) -> Option<Vec<Shape>> {
+fn beyond(cx: &Ctx, a: &[Shape], b: &[Shape]) -> Option<Vec<Shape>> {
     let tools: Vec<&Shape> = b.iter().collect();
     let mut out = vec![];
-    for x in a { out.extend(kern_occt::Occt.boolean(&cx(), BoolOp::Difference, &[x], &tools).ok()?); }
+    for x in a { out.extend(kern_occt::Occt.boolean(cx, BoolOp::Difference, &[x], &tools).ok()?); }
     out.retain(|p| p.mass().is_ok_and(|m| m.volume > 1e-7));
     Some(out)
 }
 /// What goes and what comes. The volumes have to agree with that, because a cut can fail without a word.
-fn differ(own: &[Shape], want: &[Shape]) -> Option<(Vec<Shape>, Vec<Shape>)> {
-    let (less, more) = beyond(own, want).zip(beyond(want, own))?;
+fn differ(cx: &Ctx, own: &[Shape], want: &[Shape]) -> Option<(Vec<Shape>, Vec<Shape>)> {
+    let (less, more) = beyond(cx, own, want).zip(beyond(cx, want, own))?;
     let (a, b) = (size(own), size(want));
     ((a - size(&less) + size(&more) - b).abs() <= 1e-4 * a.max(b)).then_some((less, more))
 }
 /// Whether two bodies have room in common.
-fn meet(a: &Shape, b: &Shape) -> bool {
+fn meet(cx: &Ctx, a: &Shape, b: &Shape) -> bool {
     let (Ok(x), Ok(y)) = (a.bounds(), b.bounds()) else { return false };
-    x.intersects(&y) && kern_occt::Occt.boolean(&cx(), BoolOp::Intersection, &[a], &[b]).is_ok_and(|c| size(&c) > 1e-6 * size(std::slice::from_ref(a)).min(size(std::slice::from_ref(b))))
+    x.intersects(&y) && kern_occt::Occt.boolean(cx, BoolOp::Intersection, &[a], &[b]).is_ok_and(|c| size(&c) > 1e-6 * size(std::slice::from_ref(a)).min(size(std::slice::from_ref(b))))
 }
 
 impl Change {
     /// The bodies that hang together before and after the step, by their places in the two lists.
-    fn groups(&self) -> Vec<(Vec<usize>, Vec<usize>)> {
+    fn groups(&self, cx: &Ctx) -> Vec<(Vec<usize>, Vec<usize>)> {
         if self.own.len() == 1 && self.want.len() == 1 { return vec![(vec![0], vec![0])]; }
         let mut out: Vec<(Vec<usize>, Vec<usize>)> = (0..self.own.len()).map(|i| (vec![i], vec![])).collect();
         for (j, w) in self.want.iter().enumerate() {
-            let (hit, mut rest): (Vec<_>, Vec<_>) = out.into_iter().partition(|g| g.0.iter().any(|i| meet(&self.own[*i].1, w)));
+            let (hit, mut rest): (Vec<_>, Vec<_>) = out.into_iter().partition(|g| g.0.iter().any(|i| meet(cx, &self.own[*i].1, w)));
             let mut one = hit.into_iter().fold((vec![], vec![]), |mut a, g| { a.0.extend(g.0); a.1.extend(g.1); a });
             one.1.push(j);
             rest.push(one);
             out = rest;
         }
         // A body that is gone and had room in common with one that stays was used up by it.
-        while let Some(g) = out.iter().position(|g| g.1.is_empty() && out.iter().any(|o| !o.1.is_empty() && self.touch(&g.0, &o.0))) {
+        while let Some(g) = out.iter().position(|g| g.1.is_empty() && out.iter().any(|o| !o.1.is_empty() && self.touch(cx, &g.0, &o.0))) {
             let g = out.remove(g);
-            if let Some(o) = out.iter_mut().find(|o| !o.1.is_empty() && self.touch(&g.0, &o.0)) { o.0.extend(g.0); }
+            if let Some(o) = out.iter_mut().find(|o| !o.1.is_empty() && self.touch(cx, &g.0, &o.0)) { o.0.extend(g.0); }
         }
         out
     }
-    fn touch(&self, a: &[usize], b: &[usize]) -> bool { a.iter().any(|a| b.iter().any(|b| meet(&self.own[*a].1, &self.own[*b].1))) }
+    fn touch(&self, cx: &Ctx, a: &[usize], b: &[usize]) -> bool { a.iter().any(|a| b.iter().any(|b| meet(cx, &self.own[*a].1, &self.own[*b].1))) }
     /// Every order in which the pieces can be put in, and the part that comes of it.
     fn made(&self, engine: &Engine, how: &Order, by: By) -> Vec<(Part, Vec<u32>, Arc<Built>)> {
         if self.own.len().max(self.want.len()) > BODIES { return vec![]; }
         let mut ways: Vec<Vec<(Vec<Name>, Act)>> = vec![vec![]];
-        let groups = self.groups();
+        let cx = &Ctx::new(0, how.cancel.clone());
+        let groups = self.groups(cx);
         // A body that went somewhere else has nothing to do with the steps before it any more.
         if groups.iter().any(|g| g.0.is_empty()) && groups.iter().any(|g| g.1.is_empty()) { loud(|| format!("piece of {}: bodies went elsewhere", self.name)); return vec![]; }
         for (own, want) in groups {
@@ -77,7 +79,7 @@ impl Change {
             let own: Vec<Shape> = own.iter().map(|i| self.own[*i].1.clone()).collect();
             let mut want: Vec<Shape> = want.iter().map(|j| self.want[*j].clone()).collect();
             let each: Vec<Vec<Act>> = if own.is_empty() { vec![vec![Act::New(want)]] } else if want.is_empty() { vec![vec![Act::Gone]] } else {
-                let Some((less, more)) = (match by { By::Whole => differ(&own, &want), By::Places => apart::differ(&own, &want, false), By::Blocks => apart::differ(&own, &want, true) }) else { loud(|| format!("piece of {}: the solids could not be compared, {by:?}", self.name)); return vec![] };
+                let Some((less, more)) = (match by { By::Whole => differ(cx, &own, &want), By::Places => apart::differ(cx, &own, &want, false), By::Blocks => apart::differ(cx, &own, &want, true) }) else { loud(|| format!("piece of {}: the solids could not be compared, {by:?}", self.name)); return vec![] };
                 loud(|| format!("piece of {}: {} taken {:.6}, {} added {:.6}, of {:.3}, {} to {}", self.name, less.len(), size(&less), more.len(), size(&more), size(&want), own.len(), want.len()));
                 if less.len() + more.len() > PIECES || size(&own) - size(&less) < REST * size(&own) { return vec![]; }
                 let some = |a: Act| match &a { Act::Cut(l) | Act::Join(l) | Act::Split(l) if l.is_empty() => vec![], _ => vec![a] };
@@ -91,7 +93,7 @@ impl Change {
                     // The largest body goes on, the others come out of it.
                     want.sort_by(|a, b| size(std::slice::from_ref(b)).total_cmp(&size(std::slice::from_ref(a))));
                     let others = want.split_off(1);
-                    if let Some(more) = beyond(&want, &own) { l.push(first(vec![some(Act::Cut(less)), some(Act::Split(others)), some(Act::Join(more))])); }
+                    if let Some(more) = beyond(cx, &want, &own) { l.push(first(vec![some(Act::Cut(less)), some(Act::Split(others)), some(Act::Join(more))])); }
                 }
                 l
             };
@@ -166,9 +168,11 @@ impl Maker<'_> {
         let begun = self.pace.now();
         // The more steps are lost without it, the longer it is worth to wait. Sketches, planes and solids of the file stay in any case.
         let live = self.part.steps.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::File(_))).count();
-        let most = (match live { 0..=3 => EACH / 2, 4..=7 => EACH * 4 / 3, _ => EACH * 3 }).min(LOST.min(self.most * 2 / 5).saturating_sub(self.lost));
+        let lost = if live < MANY { LOST } else { LOST * 2 };
+        let most = (match live { 0..=3 => EACH / 2, 4..=7 => EACH * 4 / 3, _ => lost }).min(lost.min(self.most * 2 / 5).saturating_sub(self.lost));
         if self.missing > 0 || most.is_zero() { return false; }
         let made = self.pieces(name, want, most);
+        loud(|| format!("piece of {name}: {made} after {:.1} of {:.1} s, lost {:.1}", self.pace.since(begun).as_secs_f64(), most.as_secs_f64(), self.lost.as_secs_f64()));
         if !made { self.lost += self.pace.since(begun); }
         made
     }
@@ -194,7 +198,7 @@ impl Maker<'_> {
         for by in order {
             if ask.send(by).is_err() { break; }
             let made = match self.pace.hear(&hear, most.saturating_sub(self.pace.since(begun))) { Ok(m) => m, Err(e) => { stop.cancel(); if let std::sync::mpsc::RecvTimeoutError::Timeout = e { loud(|| format!("piece of {name}: takes too long")); } break } };
-            for (p, _, b) in made { if self.same(&b, want) { stop.cancel(); self.take(p, b); return true; }
+                for (p, _, b) in made { if self.same(&b, want) { stop.cancel(); self.take(p, b); return true; }
                 loud(|| format!("piece of {name}: another solid: {:?}\n   not {:?}", b.bodies.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>(), want.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>())); }
         }
         false
@@ -205,6 +209,7 @@ impl Maker<'_> {
 mod tests {
     use super::*;
     use kern_math::Frame;
+    fn cx() -> Ctx { Ctx::new(0, Default::default()) }
     fn bar(low: f64, high: f64) -> Shape { kern_occt::Occt.cuboid(&cx(), &Frame::WORLD.with_origin(Vec3::new(low, 0.0, 0.0)), Vec3::new(high - low, 20.0, 5.0)).unwrap() }
     /// The bodies that come out when `own` has to become `want`, by every way of comparing.
     fn becomes(own: &[Shape], want: &[Shape]) {
