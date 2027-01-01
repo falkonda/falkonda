@@ -76,7 +76,8 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     }
     let bench = Bench::new(&board, &roles, &intent, &settings);
     let body = bench.warm_body().ok_or("this board has no outline yet")?;
-    let joints = bench.joints(&body, &bench.run_all(&body)?.normal)?;
+    let runs = bench.run_all(&body);
+    let joints = bench.joints(&body, runs.as_ref().map_err(|e| e.to_string()))?;
     match &how {
         None => overview(&joints, solder),
         Some(how) => {
@@ -101,6 +102,9 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
 fn held(joints: &Joints) {
     let first = joints.plate.modes.first().map_or(0.0, |m| m.hertz);
     println!("The board is {}. It weighs {:.0} g with its parts and swings at {first:.0} Hz.", joints.held.says(), joints.plate.grams);
+    if let Some(why) = &joints.is_cold {
+        println!("The warmth that its parts make by themselves is left out: {why}.");
+    }
 }
 
 fn overview(joints: &Joints, solder: Solder) {

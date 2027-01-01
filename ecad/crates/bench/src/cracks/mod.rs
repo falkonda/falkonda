@@ -131,6 +131,8 @@ pub struct Joints {
     pub all: Vec<Joint>,
     /// How many degrees each of them makes by itself.
     pub own: Vec<f64>,
+    /// Why the warmth that parts make by themselves isn't counted, if it isn't.
+    pub is_cold: Option<String>,
     /// Parts without a number, by why.
     pub unknown: Vec<(&'static str, Vec<u32>)>,
     /// The name and the value of each part of the board.
@@ -225,9 +227,14 @@ fn screws(bench: &Bench) -> Vec<Hold> {
 }
 
 impl Bench<'_> {
-    /// How all parts hang on the board, how it swings, and how warm each part gets by itself. `state` is the board at work.
-    pub fn joints(&self, body: &Body, state: &State) -> Result<Joints, String> {
+    /// How all parts hang on the board, how it swings, and how warm each part gets by itself. `runs` is the board at work;
+    /// if it can't be simulated, it is told and that warmth is left out.
+    pub fn joints(&self, body: &Body, runs: Result<&Runs, String>) -> Result<Joints, String> {
         let view = self.view();
+        let (state, is_cold): (Option<&State>, _) = match runs {
+            Ok(runs) => (Some(&runs.normal), None),
+            Err(why) => (None, Some(why)),
+        };
         let (stuff, grows) = stuff(self.board)?;
         let bounds = body.bounds();
         let (from, to) = (joints::place(bounds.min), joints::place(bounds.max));
@@ -251,7 +258,7 @@ impl Bench<'_> {
             weights.push(Weight { at, half, grams: joints::grams(&view, part, hung) });
             match found {
                 Ok(joint) => {
-                    own.push((state.celsius[part as usize] - self.around).max(0.0));
+                    own.push(state.map_or(0.0, |s| (s.celsius[part as usize] - self.around).max(0.0)));
                     all.push(joint);
                 }
                 Err(why) => match unknown.iter_mut().find(|u| u.0 == why) {
@@ -273,12 +280,7 @@ impl Bench<'_> {
         }
         let plate = Plate::new([from, to], |p| shape.has(p), stuff, &holds, &weights, MODES).ok_or("nothing of this board can swing")?;
         let parts = (0..self.parts.len() as u32).map(|p| (view.footprint(p).reference().to_owned(), view.footprint(p).value().to_owned())).collect();
-        Ok(Joints { all, own, unknown, parts, held, plate, grows, shape, holds, weights, stuff })
-    }
-
-    /// The same for a board that is simulated already.
-    pub fn joints_of(&self, body: &Body, runs: &Runs) -> Result<Joints, String> {
-        self.joints(body, &runs.normal)
+        Ok(Joints { all, own, is_cold, unknown, parts, held, plate, grows, shape, holds, weights, stuff })
     }
 }
 
@@ -414,8 +416,8 @@ impl Joints {
     }
 
     /// A board like this one, but held or made another way.
-    fn other(&self, stuff: Stuff, holds: &[Hold]) -> Option<Plate> {
-        Plate::new([self.shape.from, self.shape.to], |p| self.shape.has(p), stuff, holds, &self.weights, MODES)
+    fn other(&self, stuff: Stuff, holds: &[Hold], weights: &[Weight]) -> Option<Plate> {
+        Plate::new([self.shape.from, self.shape.to], |p| self.shape.has(p), stuff, holds, weights, MODES)
     }
 
     /// What makes this joint last longer against `cause`, the best first. Each is worked out on this board; whether there is
@@ -452,15 +454,21 @@ impl Joints {
             let [a, b] = j.half();
             let fits = |at: [f64; 2]| [[-a, -b], [a, -b], [-a, b], [a, b], [0.0, 0.0]].iter().all(|o| self.shape.has([at[0] + o[0], at[1] + o[1]]));
             let ways = [("to the right", [1.0, 0.0]), ("down", [0.0, 1.0]), ("to the left", [-1.0, 0.0]), ("up", [0.0, -1.0])];
-            let tries: Vec<(f64, f64, &str)> = [5.0, 10.0, 15.0, 20.0, 30.0].into_iter().flat_map(|far| ways.map(|(way, d)| (far, way, d))).filter_map(|(far, way, d)| {
+            let tries: Vec<(f64, f64, &str, [f64; 2])> = [5.0, 10.0, 15.0, 20.0, 30.0].into_iter().flat_map(|far| ways.map(|(way, d)| (far, way, d))).filter_map(|(far, way, d)| {
                 let at = [j.at[0] + far * d[0], j.at[1] + far * d[1]];
-                fits(at).then(|| (here(&Joint { at, ..j.clone() }, own), far, way))
+                fits(at).then(|| (here(&Joint { at, ..j.clone() }, own), far, way, at))
             }).collect();
             // The shortest way that gives most of what can be had.
             let best = tries.iter().map(|t| t.0).fold(0.0, f64::max);
             let enough = (best / 2.0).min(now * 10.0);
-            if let Some((then, far, way)) = tries.iter().filter(|t| t.0 >= enough).min_by(|a, b| a.1.total_cmp(&b.1).then(b.0.total_cmp(&a.0))) {
-                add(format!("move it {far:.0} mm {way}, if there is room"), *then);
+            if let Some((_, far, way, at)) = tries.iter().filter(|t| t.0 >= enough).min_by(|a, b| a.1.total_cmp(&b.1).then(b.0.total_cmp(&a.0))) {
+                // Its weight goes with it.
+                let mut weights = self.weights.clone();
+                weights.iter_mut().filter(|w| w.at == j.at).for_each(|w| w.at = *at);
+                if let Some(plate) = self.other(self.stuff, &self.holds, &weights) {
+                    let moved = self.moved(&plate, how);
+                    add(format!("move it {far:.0} mm {way}, if there is room"), of(&plate, moved.as_deref(), &Joint { at: *at, ..j.clone() }, own));
+                }
             }
             let near = 4.0 + a.max(b);
             let spots = (0..8).map(|k| f64::from(k) * std::f64::consts::FRAC_PI_4).map(|t| [j.at[0] + near * 1.2 * t.cos(), j.at[1] + near * 1.2 * t.sin()]);
@@ -470,7 +478,7 @@ impl Joints {
                     Held::Screws(_) => self.holds.iter().copied().chain([Hold::Screw { at, radius: 2.9 }]).collect(),
                     Held::Sides => return None,
                 };
-                let plate = self.other(self.stuff, &holds)?;
+                let plate = self.other(self.stuff, &holds, &self.weights)?;
                 let moved = self.moved(&plate, how);
                 Some((of(&plate, moved.as_deref(), j, own), at))
             }).max_by(|a, b| a.0.total_cmp(&b.0));
@@ -478,7 +486,7 @@ impl Joints {
                 let ([x, y], [u, v]) = (self.shape.from, self.shape.to);
                 let four = [[x + 4.0, y + 4.0], [u - 4.0, y + 4.0], [x + 4.0, v - 4.0], [u - 4.0, v - 4.0]];
                 let holds: Vec<Hold> = four.into_iter().filter(|p| self.shape.has(*p)).map(|at| Hold::Screw { at, radius: 2.9 }).collect();
-                if let Some(plate) = Some(holds).filter(|h| h.len() >= 3).and_then(|h| self.other(self.stuff, &h)) {
+                if let Some(plate) = Some(holds).filter(|h| h.len() >= 3).and_then(|h| self.other(self.stuff, &h, &self.weights)) {
                     let moved = self.moved(&plate, how);
                     add("screws at the corners of the board".into(), of(&plate, moved.as_deref(), j, own));
                 }
@@ -487,7 +495,7 @@ impl Joints {
                 add(format!("one more screw beside it, at {:.0}, {:.0} mm", at[0], at[1]), then);
             }
             let thick = [1.6, 2.0, 2.4, 3.2].into_iter().find(|t| *t > self.stuff.thick * 1.15);
-            if let Some((thick, plate)) = thick.and_then(|t| Some((t, self.other(Stuff { thick: t, ..self.stuff }, &self.holds)?))) {
+            if let Some((thick, plate)) = thick.and_then(|t| Some((t, self.other(Stuff { thick: t, ..self.stuff }, &self.holds, &self.weights)?))) {
                 let moved = self.moved(&plate, how);
                 add(format!("a board of {thick} mm instead of {:.1} mm", self.stuff.thick), of(&plate, moved.as_deref(), j, own));
             }

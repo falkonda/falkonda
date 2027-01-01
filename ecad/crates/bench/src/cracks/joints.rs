@@ -202,7 +202,7 @@ pub(crate) fn joint(view: &View, part: u32) -> Option<Result<Joint, &'static str
         pads.iter().filter(out).count() * 2 > count
     };
     let is_two = count == 2 || matches!(kind, Kind::Resistor | Kind::Capacitor) && view.by_number(part).len() == 2;
-    let polar = has(&name, &["CP_", "ELEC", "TANTAL", "EIA-", "7343", "CAPAE", "CAEM"]);
+    let polar = has(&name, &["CP_", "ELEC", "TANTAL", "EIA-", "7343", "CAPAE", "CAEM", "TRIMMER"]);
     let hung = match () {
         () if has(&name, &CASES) || kind == Kind::Crystal => Hung::Case,
         () if has(&name, &BARE) => Hung::Bare(ball()),
@@ -224,7 +224,8 @@ pub(crate) fn joint(view: &View, part: u32) -> Option<Result<Joint, &'static str
     }
     let is_brittle = kind == Kind::Capacitor && hung == Hung::Chip && {
         let about = view.about(part);
-        !has(&about, &["C0G", "COG", "NP0", "NPO"]) && !has(&about, &ENDS_THAT_GIVE)
+        // Small ones are made of the other kind of ceramic, which bears much more.
+        ecad_roles::value::farads(f.value()).is_none_or(|farads| farads > 1.1e-9) && !has(&about, &["C0G", "COG", "NP0", "NPO"]) && !has(&about, &ENDS_THAT_GIVE)
     };
     let far = if hung == Hung::Chip { size[0] / 2.0 } else { far.min(size[0].hypot(size[1]) / 2.0) };
     Some(Ok(Joint { part, hung, at: place(on_board), size, along, far, is_brittle }))
