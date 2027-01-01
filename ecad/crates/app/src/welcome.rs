@@ -295,7 +295,7 @@ impl App {
         self.ui.text(line, Side::Left, &folder, quiet);
 
         // Drawn after the tile, so that a click on it is not one on the tile.
-        let cross = say!("forget {}", path.display());
+        let cross = ecad_say::plain!("forget {}", path.display());
         let is_near = r.hovered || self.ui.hovers(whole);
         let has_keys = self.ui.focus().is_some_and(|f| f == own || f == id(&cross));
         if is_near || has_keys {

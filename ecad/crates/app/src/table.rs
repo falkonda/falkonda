@@ -1,6 +1,6 @@
 //! All parts of the schematic as a table. One types in it as in a spreadsheet, and every sheet follows.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{code, Said, Say, say};
 use crate::app::{App, Request};
 use crate::input::{Button, Key};
 use crate::line::Line;
@@ -543,7 +543,7 @@ impl App {
         let field = row.cut_left(240.0f32.min(row.w * 0.4));
         let mut starts = None;
         let filters = t.is_at(Place::Filter);
-        if a_field(ui, say!("table filter"), field, &mut t.filter, filters, say!("Filter, such as 0402 100n")) {
+        if a_field(ui, code("table filter"), field, &mut t.filter, filters, say!("Filter, such as 0402 100n")) {
             starts = Some(Place::Filter);
         }
         if filters {
@@ -553,7 +553,7 @@ impl App {
         if can_change {
             let place = row.cut_right(130.0);
             if let Some((Place::Column, line)) = &mut t.typing {
-                a_field(ui, say!("table column"), place, line, true, say!("Its name"));
+                a_field(ui, code("table column"), place, line, true, say!("Its name"));
                 t.room = place;
             } else if ui.side_button("new column", place, say!("New column…")) {
                 pressed = Some(Pressed::New);
