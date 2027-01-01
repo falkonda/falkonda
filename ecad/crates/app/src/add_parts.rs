@@ -111,10 +111,11 @@ fn add_pack(store: &Store, address: &str) -> Result<Said, Said> {
     }
     let count = |all: &[PackedLibrary]| all.iter().map(|l| l.parts.len()).sum::<usize>();
     let (symbols, footprints) = (count(&added.pack.symbols), count(&added.pack.footprints));
-    let (count, what) = if symbols > 0 { (symbols, "part") } else { (footprints, "footprint") };
-    let s = if count == 1 { "" } else { "s" };
     let about = &added.pack.about;
-    Ok(say!("{count} {what}{s} of {} can be found now. Licence: {}", about.name, about.licence))
+    Ok(match symbols {
+        0 => say!("{footprints} footprint of {} can be found now. Licence: {}|{footprints} footprints of {} can be found now. Licence: {}", about.name, about.licence),
+        _ => say!("{symbols} part of {} can be found now. Licence: {}|{symbols} parts of {} can be found now. Licence: {}", about.name, about.licence),
+    })
 }
 
 /// Whether somebody typed where a pack is.
@@ -388,9 +389,8 @@ impl App {
                     Some(sample) if on_page => self.hang(sample),
                     _ => {}
                 }
-                let words =
-                    if there { say!("was in your library already") } else { say!("is in your library") };
-                self.tell(say!("{name} {words}"), false);
+                let words = if there { say!("{name} was in your library already") } else { say!("{name} is in your library") };
+                self.tell(words, false);
             }
         }
     }

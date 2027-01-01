@@ -150,3 +150,20 @@ fn a_text_becomes_a_sentence_in_every_language() {
     let zh = Language::read("zh-Hans", "name: 中文\n\nthere is no {net}\n= 没有{net}网络\n").0;
     assert_eq!(said.shown(&zh), "没有USB_D+网络。");
 }
+
+#[test]
+fn keys_lists_and_the_room_around_a_text_fit_the_language() {
+    let (de, faults) = Language::read("de", "name: Deutsch\nplural: one\nsmall: and = und, Ctrl = Strg, Shift = Umschalt, Del = Entf, Page Up = Bild auf\n\n{k} draws it\n~ {k} zeichnet es\n\nand {n} more\n~ und {n} weitere\n");
+    assert_eq!(faults, []);
+    let k = "Ctrl Shift F8";
+    assert_eq!(say!("{k} draws it").shown(&de), "Strg Umschalt F8 zeichnet es");
+    assert_eq!(k.shown(&de), "Strg Umschalt F8");
+    assert_eq!("Shift Page Up".shown(&de), "Umschalt Bild auf");
+    assert_eq!("Del".shown(&de), "Entf");
+    assert_eq!("Shift register".shown(&de), "Shift register");
+    assert_eq!(Said::names(["R1", "Del"], " and ").shown(&de), "R1 und Del");
+    let n = 3;
+    assert_eq!(say!(" and {n} more").shown(&de), " und 3 weitere");
+    let (zh, _) = Language::read("zh", "small: and = 和\n\nOpen\n~ 打开\n");
+    assert_eq!(Said::names(["R1", "R2"], " and ").shown(&zh), "R1和R2");
+}

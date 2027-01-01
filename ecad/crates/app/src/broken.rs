@@ -330,7 +330,7 @@ impl Broken {
         // A line stands for several faults, so their number would look wrong beside that of the faults.
         let words = match list {
             _ if left == all => if all == 1 { say!("Show it") } else { say!("Show them") },
-            List::Level(_) => say!("{left} more {}", if left == 1 { "line" } else { "lines" }),
+            List::Level(_) => say!("{left} more line|{left} more lines"),
             _ => say!("{left} more"),
         };
         let (inner, clicked) = row(ui, at, y, theme::ROW, ("more broken", list));
@@ -543,7 +543,7 @@ impl Broken {
             let is_whole = self.whole.contains(&List::Level(trial.level)) || own.trials.len() <= NAMES + 1;
             let shown = if is_whole { own.trials.len() } else { NAMES.max(i + 1) };
             let all: Vec<(&str, usize)> = own.trials[..shown].iter().map(|t| (name(trials.all[*t].part), *t)).collect();
-            if let Some(t) = names(ui, at, y, say!("broken one"), &all, Some(i)) {
+            if let Some(t) = names(ui, at, y, "broken one", &all, Some(i)) {
                 let part = name(trials.all[t].part).to_owned();
                 self.picked = Some((part.clone(), trials.all[t].what.english().to_owned()));
                 *pressed = Some(Pressed::Part(part));
@@ -557,8 +557,11 @@ impl Broken {
         }
         says(ui, at, y, &trial.happens, theme::TEXT);
         if let Some((part, celsius, heat)) = trial.hottest {
-            let from = if heat > 0.0 { say!(", from {}", watts(heat)) } else { Said::default() };
-            says(ui, at, y, &say!("Warmest: {} at {}{from}.", name(part), degrees(celsius)), theme::TEXT);
+            let words = match heat > 0.0 {
+                true => say!("Warmest: {} at {}, from {}.", name(part), degrees(celsius), watts(heat)),
+                false => say!("Warmest: {} at {}.", name(part), degrees(celsius)),
+            };
+            says(ui, at, y, &words, theme::TEXT);
         }
         if trial.level < Level::Unknown {
             let color = if trial.level == Level::Hidden || trial.found.is_by_test() { theme::TEXT } else { theme::WARNING };

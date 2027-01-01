@@ -280,7 +280,7 @@ pub(super) fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, boa
     };
     let mates: Vec<&str> = packed.boards.iter().enumerate().filter(|(b, p)| *b != board && p.as_ref().is_some_and(|p| p.group == put.group)).map(|(b, _)| &*packed.name[b]).collect();
     if !mates.is_empty() {
-        says(ui, at, y, &say!("Plugged to {}, so they move together", mates.join(" and ")), theme::QUIET);
+        says(ui, at, y, &say!("Plugged to {}, so they move together", Said::names(&mates, " and ")), theme::QUIET);
     }
     let how = put.how.says(&packed.case);
     let words = match put.how {

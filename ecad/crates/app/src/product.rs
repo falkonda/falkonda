@@ -1363,7 +1363,7 @@ fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, board: usize, 
         .collect();
     let is_put = (0..page.product.boards.len()).any(|b| shown.stood.groups.get(b) == Some(&group) && page.product.boards[b].spot.is_some());
     if !others.is_empty() {
-        says(ui, at, y, &say!("Plugged to {}, so they move together", others.join(" and ")), theme::QUIET);
+        says(ui, at, y, &say!("Plugged to {}, so they move together", Said::names(&others, " and ")), theme::QUIET);
     }
     let words = if is_put { say!("It stays where it was put") } else { say!("Its place was found by itself. Drag the board to put it elsewhere") };
     says(ui, at, y, words, theme::QUIET);

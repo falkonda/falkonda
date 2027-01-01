@@ -69,7 +69,7 @@ impl Live {
         let chip = doc.board.footprints[part as usize].reference();
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON;
-        self.mark(ui, say!("sensor {chip}"), Area { w: 16.0, ..row });
+        self.mark(ui, ecad_say::plain!("sensor {chip}"), Area { w: 16.0, ..row });
         let words = say!("Something that {chip} can find is near");
         if ui.check(&format!("sensor {part}"), row, &words, sensor.is_near) {
             self.send(Order::Adjust(part, Adjust::Near(!sensor.is_near)));

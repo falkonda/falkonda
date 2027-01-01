@@ -393,12 +393,11 @@ impl Known {
                 said.push(say!("Its best match is at {:.3} GHz, with {back:.1} dB.", at / 1e9));
                 let far = at / middle - 1.0;
                 if far.abs() > 0.02 {
-                    let (is, make) =
-                        if far < 0.0 { ("long", "shorter") } else { ("short", "longer") };
-                    let by = 100.0 * far.abs();
-                    said.push(say!(
-                        "It is too {is} for this band. Make it about {by:.0} % {make}, or match it with parts."
-                    ));
+                                        let by = 100.0 * far.abs();
+                    said.push(match far < 0.0 {
+                        true => say!("It is too long for this band. Make it about {by:.0} % shorter, or match it with parts."),
+                        false => say!("It is too short for this band. Make it about {by:.0} % longer, or match it with parts."),
+                    });
                 }
                 let measured = as_measured(&seen);
                 said.extend(seen.far.first().map(|f| Said::from(radiates(f, &measured)).sentence()));

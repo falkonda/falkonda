@@ -123,16 +123,13 @@ fn clear_layers(board: &mut Board, count: usize) -> Result<Option<Said>, EditErr
         }
         e.delete(&all)
     })?;
-    let count = |n: usize, one: Said, many: Said| match n {
-        0 => None,
-        1 => Some(say!("1 {one}")),
-        n => Some(say!("{n} {many}")),
-    };
+    let some = |n: usize, words: Said| (n > 0).then_some(words);
+    let [t, v, z, o] = [tracks.len(), vias.len(), zones.len(), others.len()];
     let lost = [
-        count(tracks.len(), say!("piece of track"), say!("pieces of track")),
-        count(vias.len(), say!("via"), say!("vias")),
-        count(zones.len(), say!("filled area"), say!("filled areas")),
-        count(others.len(), say!("drawing"), say!("drawings")),
+        some(t, say!("{t} piece of track|{t} pieces of track")),
+        some(v, say!("{v} via|{v} vias")),
+        some(z, say!("{z} filled area|{z} filled areas")),
+        some(o, say!("{o} drawing|{o} drawings")),
     ];
     let lost: Vec<Said> = lost.into_iter().flatten().collect();
     Ok((!lost.is_empty()).then(|| Said::join(lost, ", ")))
@@ -163,10 +160,13 @@ fn says(offer: &Offer, choice: &Choice) -> Vec<Said> {
             None => say!("{n} layers: {}.", choice.why),
         }];
     };
-    let but = if n < offer.best().layers() { say!("cost less") } else { say!("cost more") };
-    let mut rest = first.chars();
+        let mut rest = first.chars();
     let start = rest.next().map(|c| c.to_ascii_lowercase()).into_iter();
-    let first = say!("{n} layers {but}, but {}{}.", start.collect::<String>(), rest.as_str());
+    let first = start.collect::<String>() + rest.as_str();
+    let first = match n < offer.best().layers() {
+        true => say!("{n} layers cost less, but {first}."),
+        false => say!("{n} layers cost more, but {first}."),
+    };
     std::iter::once(first).chain(loses.map(|l| say!("{l}."))).collect()
 }
 

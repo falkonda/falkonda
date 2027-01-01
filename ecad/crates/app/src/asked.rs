@@ -249,7 +249,7 @@ impl App {
                 let mut row = rest.cut_top(BUTTON);
                 row.cut_left(SIGN);
                 let wide = self.ui.width(&fix.label, body) + 28.0;
-                let name = say!("why {i}");
+                let name = ecad_say::plain!("why {i}");
                 if self.ui.side_button(&name, row.cut_left(wide), &fix.label) {
                     settled = Some(i);
                 }

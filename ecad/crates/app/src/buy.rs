@@ -46,15 +46,15 @@ enum Field {
 }
 
 impl Field {
-    fn name(self) -> Said {
+    fn name(self) -> String {
         match self {
-            Field::Boards => say!("how many boards"),
-            Field::Number => say!("order number"),
-            Field::Home(i) => say!("at home {i}"),
-            Field::Country => say!("shop country"),
-            Field::Key => say!("farnell key"),
-            Field::Token => say!("tme token"),
-            Field::Secret => say!("tme secret"),
+            Field::Boards => "how many boards".to_owned(),
+            Field::Number => "order number".to_owned(),
+            Field::Home(i) => ecad_say::plain!("at home {i}"),
+            Field::Country => "shop country".to_owned(),
+            Field::Key => "farnell key".to_owned(),
+            Field::Token => "tme token".to_owned(),
+            Field::Secret => "tme secret".to_owned(),
         }
     }
 }
@@ -432,7 +432,7 @@ impl Buying {
 
         let line = &self.plan.lines[self.chosen];
         let mut tabs = rest.cut_top(24.0);
-        for (is_instead, name, label) in [(false, say!("who has it"), say!("Who has it")), (true, say!("what else fits"), say!("What else fits"))] {
+        for (is_instead, name, label) in [(false, "who has it", say!("Who has it")), (true, "what else fits", say!("What else fits"))] {
             let w = ui.width(&label, body.medium()) + 20.0;
             let is_on = self.stands.is_open == is_instead;
             if ui.button(name, tabs.cut_left(w), label, is_on) && !is_on {
@@ -1035,7 +1035,7 @@ impl App {
             let none = b.plan.without_price();
             let mut top = foot;
             if !sums.is_empty() {
-                let words = say!("Together {}", sums.join(" and "));
+                let words = say!("Together {}", Said::names(&sums, " and "));
                 ui.text(top.cut_top(15.0), Side::Left, &words, body.semibold());
                 let more = match none {
                     0 if b.plan.sums.len() > 1 => say!("from {} shops, without shipping", b.plan.sums.len()),
@@ -1091,8 +1091,9 @@ impl App {
                 let found = of.filter_map(|(_, n)| Some((n.references.clone(), n.suggestion()?.0)));
                 let all: Vec<_> = found.map(|(r, o)| (r, o.number, o.maker.to_owned())).collect();
                 if self.write_numbers(&all) && is_all {
-                    let kinds = if all.len() == 1 { say!("1 kind of part has") } else { say!("{} kinds of parts have", all.len()) };
-                    self.tell(say!("{kinds} an order number now. Undo takes them back"), false);
+                    let n = all.len();
+                    let words = say!("{n} kind of part has an order number now. Undo takes it back|{n} kinds of parts have an order number now. Undo takes them back");
+                    self.tell(words, false);
                 }
             }
             Pressed::Instead(on) => {
@@ -1106,8 +1107,10 @@ impl App {
                     Ok(symbol) => symbol,
                     Err(why) => return self.tell(say!("{} could not be read: {why}", new.name), true),
                 };
-                let is = if references.len() == 1 { "is" } else { "are" };
-                let words = say!("{} {is} {} now. Undo brings the old part back", some(&references), new.name);
+                let words = match references.len() {
+                    1 => say!("{} is {} now. Undo brings the old part back", some(&references), new.name),
+                    _ => say!("{} are {} now. Undo brings the old parts back", some(&references), new.name),
+                };
                 let all = [(references, String::new(), String::new())];
                 if self.change_parts(say!("Take another part"), &all, |page, place, _, _| {
                     ecad_instead::put(page, place.symbol, &new, &source.doc, &place.of_buying)

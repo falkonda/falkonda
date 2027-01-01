@@ -89,8 +89,8 @@ impl App {
             (true, false) if aide.steps.last().is_some_and(|s| s.from == 0) => say!("Another program works on the files. Each time it writes them, you see it here."),
             (true, false) if !aide.steps.is_empty() => say!("The AI program has left. It can come back at any time."),
             (true, false) => say!("No AI program is here yet."),
-            (false, true) => say!("{} is stopped and changes nothing.", names.join(" and ")),
-            (false, false) => say!("{} is here. Write to it what you want.", names.join(" and ")),
+            (false, true) => say!("{} is stopped and changes nothing.", Said::names(&names, " and ")),
+            (false, false) => say!("{} is here. Write to it what you want.", Said::names(&names, " and ")),
         };
         State { words, is_busy: false }
     }

@@ -51,10 +51,6 @@ fn name_of(path: &Path) -> String {
     path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
-fn count(n: usize, one: Said, many: Said) -> Said {
-    say!("{n} {}", if n == 1 { one } else { many })
-}
-
 /// The first few names, and how many more there are.
 fn few<'a>(all: impl ExactSizeIterator<Item = &'a Path>) -> Said {
     let more = all.len().saturating_sub(NAMED);
@@ -277,10 +273,16 @@ impl App {
     fn offer(&mut self, window: Area, name: &str, plan: &Plan) -> (bool, bool) {
         let mut found = Vec::new();
         if !plan.designs.is_empty() {
-            found.push(count(plan.designs.len(), say!("design"), say!("designs")));
+            found.push({
+                let n = plan.designs.len();
+                say!("{n} design|{n} designs")
+            });
         }
         if !plan.libraries.is_empty() {
-            found.push(count(plan.libraries.len(), say!("library of parts"), say!("libraries of parts")));
+            found.push({
+                let n = plan.libraries.len();
+                say!("{n} library of parts|{n} libraries of parts")
+            });
         }
         let title = say!("{} in “{name}”", Said::join(found, " and "));
         let mut says = say!("The old files stay as they are.");
@@ -320,10 +322,10 @@ impl App {
         let (projects, libraries) = (done.projects().count(), done.new_libraries().count());
         let mut all = Vec::new();
         if !done.designs.is_empty() {
-            all.push(count(projects, say!("project"), say!("projects")));
+            all.push(say!("{projects} project|{projects} projects"));
         }
         if libraries > 0 {
-            all.push(count(libraries, say!("library"), say!("libraries")));
+            all.push(say!("{libraries} library|{libraries} libraries"));
         }
         if all.is_empty() {
             all.push(say!("Nothing"));
@@ -337,9 +339,8 @@ impl App {
             notes.insert(0, Note { text, is_bad: true });
         }
         for l in done.libraries.iter().filter(|l| !l.without_footprint.is_empty()) {
-            let n = count(l.without_footprint.len(), say!("symbol names"), say!("symbols name"));
-            let text =
-                say!("Library {}: {n} a footprint that is in none of the libraries", l.name);
+            let n = l.without_footprint.len();
+            let text = say!("Library {}: {n} symbol names a footprint that is in none of the libraries|Library {}: {n} symbols name a footprint that is in none of the libraries", l.name);
             notes.push(Note { text, is_bad: false });
         }
         let yes = if only_project(done).is_some() { say!("Go on") } else { say!("Close") };
@@ -388,8 +389,9 @@ impl App {
                 let mut inner = row.inset(0.0, 4.0);
                 let own = text(theme::BODY, theme::TEXT).medium();
                 ui.text(inner.cut_top(18.0), Side::Left, &say!("Library {}", l.name), own);
-                let symbols = count(l.symbols, say!("symbol"), say!("symbols"));
-                let says = Said::join([symbols, count(l.footprints, say!("footprint"), say!("footprints"))], ", ");
+                let (symbols, footprints) = (l.symbols, l.footprints);
+                let says = [say!("{symbols} symbol|{symbols} symbols"), say!("{footprints} footprint|{footprints} footprints")];
+                let says = Said::join(says, ", ");
                 ui.text(inner, Side::Left, &says, text(theme::SMALL, theme::QUIET));
             }
             y - at.y
@@ -484,7 +486,7 @@ fn came(report: &Report) -> Said {
     let mut missing = report.notes.iter().filter(|n| n.level == Level::Lost);
     match (missing.next(), missing.count(), report.notes.len()) {
         (None, _, 0) => say!("Everything came over"),
-        (None, _, n) => say!("Nothing is missing. {} in its folder", count(n, say!("note"), say!("notes"))),
+        (None, _, n) => say!("Nothing is missing. {n} note in its folder|Nothing is missing. {n} notes in its folder"),
         (Some(first), 0, _) => say!("Missing: {}", first.line()),
         (Some(first), n, _) => say!("Missing, with {n} more in its notes: {}", first.line()),
     }

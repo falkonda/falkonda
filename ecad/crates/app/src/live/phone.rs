@@ -97,7 +97,7 @@ impl Live {
         };
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
-        self.mark(ui, say!("phone {name}"), row);
+        self.mark(ui, ecad_say::plain!("phone {name}"), row);
         if ui.side_button(&format!("phone {name}"), row, words) {
             self.send(Order::Tap(part, tap));
         }
@@ -146,13 +146,13 @@ impl Live {
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         if value.can_tell {
             *y += theme::BUTTON;
-            self.mark(ui, say!("listen {name}"), Area { w: 16.0, ..row });
+            self.mark(ui, ecad_say::plain!("listen {name}"), Area { w: 16.0, ..row });
             if ui.check(&format!("listen {place:?}"), row, say!("Tell when it changes"), value.is_told) {
                 self.send(Order::Tap(part, Tap::Listen(s, v, !value.is_told)));
             }
         } else if value.can_read && !value.can_write && !is_fixed {
             *y += theme::BUTTON + GAP;
-            self.mark(ui, say!("read {name}"), row);
+            self.mark(ui, ecad_say::plain!("read {name}"), row);
             if ui.side_button(&format!("read {place:?}"), row, say!("Read it again")) {
                 self.send(Order::Tap(part, Tap::Read(s, v)));
             }
@@ -166,7 +166,7 @@ impl Live {
     fn write(&mut self, ui: &mut Ui, at: Area, y: &mut f32, what: Typed, name: &str) {
         let field = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
-        self.mark(ui, say!("write {name}"), field);
+        self.mark(ui, ecad_say::plain!("write {name}"), field);
         let r = ui.sense(id(("write", format!("{what:?}"))), field);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == what);
         let edge = if is_now { ui.light } else { theme::CONTROL };

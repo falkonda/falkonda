@@ -148,7 +148,7 @@ impl Live {
         };
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
-        self.mark(ui, say!("join {name}"), row);
+        self.mark(ui, ecad_say::plain!("join {name}"), row);
         if ui.side_button(&format!("join {name}"), row, label) {
             self.visits = Some(part);
             if own.visit == Visit::Not {

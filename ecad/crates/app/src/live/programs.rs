@@ -161,7 +161,7 @@ impl Live {
         if let Some(python) = w.python {
             let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
             *y += theme::BUTTON + GAP;
-            self.mark(ui, say!("python for {name}"), row);
+            self.mark(ui, ecad_say::plain!("python for {name}"), row);
             let megabytes = python.size as f64 / 1e6;
             let words = match (w.is_loading, python.kept_here()) {
                 (true, _) => say!("Loading MicroPython ..."),
@@ -175,7 +175,7 @@ impl Live {
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
         let choose = if w.file.is_some() { row.cut_left(row.w / 2.0 - 3.0) } else { row };
-        self.mark(ui, say!("choose for {name}"), choose);
+        self.mark(ui, ecad_say::plain!("choose for {name}"), choose);
         if ui.side_button(&format!("choose {name}"), choose, say!("Choose a program")) {
             (self.asks, self.wants_file) = (Some(name.clone()), true);
         }
@@ -183,7 +183,7 @@ impl Live {
             return;
         }
         row.cut_left(6.0);
-        self.mark(ui, say!("restart {name}"), row);
+        self.mark(ui, ecad_say::plain!("restart {name}"), row);
         if ui.side_button(&format!("restart {name}"), row, say!("Start again")) {
             self.send(Order::Restart(w.is.part));
         }
@@ -207,7 +207,7 @@ impl Live {
         }
         let field = Area { y: *y, h: theme::BUTTON, ..place };
         *y += theme::BUTTON + GAP;
-        self.mark(ui, say!("say to {name}"), field);
+        self.mark(ui, ecad_say::plain!("say to {name}"), field);
         let r = ui.sense(id(("say", name)), field);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == Typed::Say(w.is.part));
         let edge = if is_now { ui.light } else { theme::CONTROL };

@@ -330,8 +330,10 @@ impl App {
             [] if along && !is_placing => self.tell(DONE.to_owned(), false),
             [] => {}
             all => {
-                let (is, it) = if all.len() == 1 { ("is", "it") } else { ("are", "them") };
-                let text = say!("{} {is} locked. Press Shift L to unlock {it}", all.join(", "));
+                let text = match all.len() {
+                    1 => say!("{} is locked. Press Shift L to unlock it", all[0]),
+                    _ => say!("{} are locked. Press Shift L to unlock them", all.join(", ")),
+                };
                 self.tell(text, true);
             }
         }

@@ -96,11 +96,7 @@ impl Live {
             ui.text(row, Side::Left, kind(m.sort), small);
             let trouble = match m {
                 _ if m.lost > 0 => {
-                    let one = if m.lost == 1 { "step" } else { "steps" };
-                    Some(say!(
-                        "Lost {} {one}: too quick or too much load for its current.",
-                        m.lost
-                    ))
+                    Some(say!("Lost {} step: too quick or too much load for its current.|Lost {} steps: too quick or too much load for its current.", m.lost))
                 }
                 _ if m.is_stuck => {
                     Some(say!("Its load is more than it can move. It only gets hot."))
@@ -117,7 +113,7 @@ impl Live {
                 if k == 0 || is_open {
                     let own = feels_now[*i].1.name;
                     let bar = Area::new(at.x + at.w / 2.0, *y, at.w / 2.0 - 14.0, theme::ROW);
-                    self.mark(ui, say!("feel {name}.{own}"), bar);
+                    self.mark(ui, ecad_say::plain!("feel {name}.{own}"), bar);
                     self.feel_row(ui, doc, at, y, &feels_now, &[*i], [own, ""]);
                 }
             }
@@ -141,7 +137,7 @@ impl Live {
         let row = Area::new(at.x, *y, at.w, theme::ROW);
         *y += theme::ROW;
         let r = ui.sense(id(("motor", part)), row);
-        self.mark(ui, say!("motor {name}"), row);
+        self.mark(ui, ecad_say::plain!("motor {name}"), row);
         if r.hovered {
             ui.fill(row, 0.0, theme::HOVER);
         }
