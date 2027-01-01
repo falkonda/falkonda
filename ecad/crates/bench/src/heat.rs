@@ -37,7 +37,7 @@ pub fn rise(view: &View, part: u32) -> f64 {
         return 85.0 / resistor_watts(name).unwrap_or(0.1);
     }
     // The first that fits counts, so the special ones stand before the general ones.
-    const PACKAGES: [(&str, f64); 39] = [
+    const PACKAGES: [(&str, f64); 40] = [
         ("TO-220", 62.0),
         ("TO-247", 40.0),
         ("TO-263", 45.0),
@@ -53,6 +53,7 @@ pub fn rise(view: &View, part: u32) -> f64 {
         ("SOT-23-8", 160.0),
         ("SOT-25", 190.0),
         ("SOT-583", 110.0),
+        ("SOT-563-6", 122.0),
         ("SOT-563", 200.0),
         ("SOT-23", 300.0),
         ("SC-70", 330.0),

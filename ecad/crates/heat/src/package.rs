@@ -42,7 +42,7 @@ fn bed(f: &Footprint) -> Option<(f64, Vec<usize>)> {
 }
 
 /// What a kind of package has: a part of its name, and the way through its leads.
-const LEADS: [(&str, f64); 45] = [
+const LEADS: [(&str, f64); 46] = [
     // Resistors, from the film to the solder.
     ("R_0201", 130.0),
     ("R_0402", 90.0),
@@ -69,6 +69,8 @@ const LEADS: [(&str, f64); 45] = [
     ("SOT-23-", 130.0),
     ("SOT-23", 140.0),
     ("SOT-583", 40.0),
+    // Regulators, whose chip lies upside down right on its leads: 27.6 to the board and 122 to the air for the SGM61137.
+    ("SOT-563-6", 28.0),
     ("SOT-5", 150.0),
     ("SC-70", 150.0),
     ("SC-59", 140.0),
