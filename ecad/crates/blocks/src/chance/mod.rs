@@ -46,6 +46,8 @@ pub struct Told {
     pub what: String,
     /// More options for `ecad make`.
     pub options: Vec<String>,
+    /// The project, which can hold rules of its own.
+    pub project: String,
 }
 
 /// Which kind a seed is: of ten designs three are lists, six are mixes and one is all power.
@@ -66,17 +68,45 @@ pub fn draw(design: &mut Design, seed: u64) -> Result<Told, Refusal> {
         Kind::Mix => mix(design, &mut luck)?,
         Kind::Supplies => supplies(design, &mut luck)?,
     };
-    Ok(Told { kind, what, options: wishes(&mut luck) })
+    let options = wishes(design.parts.len(), &mut luck);
+    Ok(Told { kind, what, options, project: project(&mut luck) })
 }
 
 /// What a person may ask of the board. Most ask for nothing.
-fn wishes(luck: &mut Luck) -> Vec<String> {
-    let mut out = Vec::new();
+fn wishes(parts: usize, luck: &mut Luck) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
     if luck.percent(10) {
-        let layers = ["2", "4", "6"][luck.below(3)];
-        out.extend(["--layers".into(), layers.into()]);
+        out.extend(["--layers", ["2", "4", "6"][luck.below(3)]].map(str::to_owned));
+    }
+    if luck.percent(8) {
+        // So much room that all parts fit, or nobody could say whose fault it is.
+        let side = (parts as f64 * 160.0 + 3500.0).sqrt().ceil();
+        let (long, short) = ((side * 1.3).ceil(), (side * 0.85).ceil());
+        let shape = match luck.below(4) {
+            0 => format!("circle {}", (side * 1.25).ceil()),
+            1 => format!("{long}x{short} r3"),
+            2 => format!("{}x{}", (side * 1.8).ceil(), (side * 0.65).ceil()),
+            _ => format!("{short}x{long}"),
+        };
+        out.extend(["--shape".to_owned(), shape]);
     }
     out
+}
+
+/// A project file. A few ask for wide tracks and gaps, as people do who etch their boards at home.
+fn project(luck: &mut Luck) -> String {
+    let rules = if luck.percent(6) {
+        r#",
+  "board": { "design_settings": { "rules": { "min_clearance": 0.2, "min_track_width": 0.25 } } },
+  "net_settings": {
+    "classes": [ { "name": "Default", "clearance": 0.2, "track_width": 0.3, "via_diameter": 0.8, "via_drill": 0.4 } ],
+    "meta": { "version": 4 }
+  }"#
+    } else {
+        ""
+    };
+    let head = r#"{ "meta": { "filename": "d.kicad_pro", "version": 1 }"#;
+    format!("{head}{rules} }}\n")
 }
 
 fn list(design: &mut Design, luck: &mut Luck) -> Result<String, Refusal> {
@@ -297,19 +327,29 @@ fn mix(design: &mut Design, luck: &mut Luck) -> Result<String, Refusal> {
     let highest = rails.iter().map(|r| r.volts).fold(0.0, f64::max);
 
     let (mut pieces, from, range, source_says) = source(luck, highest, &legs)?;
+    // Who brings ground says so to the electrical check. Supplies and USB do.
+    let mut is_grounded = false;
     if from == To::Open {
         if !rails.is_empty() {
             pieces.push(piece(fed(&rails, luck, &legs)?, Vec::new(), Column::Power));
         }
     } else {
+        is_grounded = from == power::VBUS;
         for r in &rails {
             let is_same = from == power::VBUS && r.volts == 5.0;
             match if is_same { None } else { supply(range, r.volts, luck) } {
-                Some((ready, _)) => pieces.push(piece(ready, vec![("VIN", from.clone()), ("VOUT", To::Supply(r.sign))], Column::Power)),
+                Some((ready, _)) => {
+                    is_grounded = true;
+                    pieces.push(piece(ready, vec![("VIN", from.clone()), ("VOUT", To::Supply(r.sign))], Column::Power));
+                }
                 None if is_same => pieces.push(piece(link(&from, r, &legs)?, Vec::new(), Column::Power)),
                 None => pieces.push(piece(fed(&[*r], luck, &legs)?, Vec::new(), Column::Power)),
             }
         }
+    }
+
+    if !is_grounded {
+        pieces.push(piece(ground(&legs)?, Vec::new(), Column::Power));
     }
 
     // What waits for what.
@@ -402,6 +442,16 @@ fn mix(design: &mut Design, luck: &mut Luck) -> Result<String, Refusal> {
     pieces.extend(rows(outside, &rails, luck, &legs)?);
     carry_out(design, pieces, &[], &legs)?;
     Ok(format!("{source_says}, small parts {}: {what}", size.0))
+}
+
+/// A place for the clamp of a probe.
+fn ground(legs: &Legs) -> Result<Ready, Refusal> {
+    let mut p = Plate::new(legs);
+    let why = "the clamp of a probe goes here";
+    p.chip(&bit("Connector:TestPoint", "GND", "TestPoint:TestPoint_Loop_D2.50mm_Drill1.0mm", "Test point", why), &[("1", To::Ground)])?;
+    p.flag(To::Ground);
+    let below = p.below();
+    Ok(Ready::new("Ground".into(), "Ground to hold on to".into(), Vec::new(), p.d, below))
 }
 
 /// Joins what comes from USB with the 5 V of the board by a fuse.

@@ -64,6 +64,8 @@ enum Part {
     Chip { symbol: &'static str, value: &'static str, footprint: &'static str, pins: Vec<(String, End)> },
     /// Between two places, drawn from top to bottom.
     Two { kind: &'static str, value: &'static str, top: End, bottom: End },
+    /// A net with a source that the symbols don't tell of.
+    Flag(&'static str),
 }
 
 #[derive(Debug)]
@@ -153,7 +155,9 @@ fn read(text: &'static str) -> Result<Vec<Circuit>, String> {
                 },
             })
         };
-        let part = if let Some(chip) = line.strip_prefix("chip ") {
+        let part = if let Some(name) = line.strip_prefix("FLAG ") {
+            Part::Flag(name)
+        } else if let Some(chip) = line.strip_prefix("chip ") {
             let words: Vec<&'static str> = chip.split(" | ").map(str::trim).collect();
             let [symbol, value, footprint, joins] = words[..] else {
                 return Err(wrong("a chip needs a symbol, a value, a footprint and its pins"));
@@ -184,6 +188,7 @@ impl Circuit {
             .map(|p| match p {
                 Part::Chip { pins, .. } => pins.iter().filter(|(_, e)| is_it(e)).count(),
                 Part::Two { top, bottom, .. } => [top, bottom].into_iter().filter(|e| is_it(e)).count(),
+                Part::Flag(_) => 0,
             })
             .sum()
     }
@@ -216,6 +221,12 @@ impl Circuit {
                     let joins: Vec<(&str, To)> = pins.iter().map(|(n, e)| (n.as_str(), to(*e))).collect();
                     p.chip(&bit(symbol, value, footprint, "Chip", self.source), &joins)?;
                     was_chip = true;
+                }
+                Part::Flag(name) => {
+                    if std::mem::take(&mut was_chip) {
+                        p.next_row();
+                    }
+                    p.flag(net(name));
                 }
                 Part::Two { kind, value, top, bottom } => {
                     if std::mem::take(&mut was_chip) {

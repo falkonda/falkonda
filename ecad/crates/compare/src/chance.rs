@@ -200,8 +200,7 @@ fn write(own: &Path, seed: u64) -> Result<chance::Told, String> {
     let page = BLANK.replace("UUID", &format!("00000000-0000-4000-8000-{seed:012x}"));
     let mut design = Design::new(&first, Page::parse(page).map_err(|e| e.to_string())?);
     let told = chance::draw(&mut design, seed).map_err(|e| e.to_string())?;
-    let project = "{\n  \"meta\": {\n    \"filename\": \"d.kicad_pro\",\n    \"version\": 1\n  }\n}\n";
-    fs::write(first.with_extension("kicad_pro"), project).map_err(|e| e.to_string())?;
+    fs::write(first.with_extension("kicad_pro"), &told.project).map_err(|e| e.to_string())?;
     let mut ids = Ids { luck: chance::Luck::new(!seed), known: HashMap::new() };
     for (_, (path, page)) in design.pages.iter().enumerate().filter(|(i, _)| design.is_used(*i)) {
         let text = ids.again(&page.doc.write(Default::default()).to_string());
@@ -224,7 +223,10 @@ fn one(seed: u64, own: &Path, program: &Path, options: &Options) -> Result<Line,
             return Ok(line);
         }
     };
-    line.what = told.what;
+    line.what = told.what + if told.options.is_empty() { "" } else { "; " } + &told.options.join(" ");
+    if told.project.contains("net_settings") {
+        line.what += "; wide rules";
+    }
     let logs = own.join("logs");
     fs::create_dir_all(&logs)?;
     let [page, board] = ["kicad_sch", "kicad_pcb"].map(|e| own.join("d").with_extension(e).to_string_lossy().into_owned());
@@ -247,7 +249,7 @@ fn one(seed: u64, own: &Path, program: &Path, options: &Options) -> Result<Line,
     let found = ask("erc", words(&["erc", &page, "--errors", "--json"]), Duration::from_secs(60), &mut line.faults)?;
     if found.how == "found faults" || found.how == "refused" {
         let text = fs::read_to_string(logs.join("erc.txt"))?;
-        let kinds = counted(&serde_json::from_str::<Value>(&text).unwrap_or_default()["findings"]);
+        let kinds = counted(&serde_json::from_str::<Value>(&text).unwrap_or_default());
         line.faults.extend(kinds.into_iter().map(|(kind, n)| format!("schematic {kind}: {n}")));
     }
 

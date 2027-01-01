@@ -3,6 +3,7 @@
 #   = Title | supplies it can live on, or - | where it is from
 #   chip SYMBOL | VALUE | FOOTPRINT | 1,2=GND 3=V 4=NAME 5=*PORT:kind 6=-
 #   KIND VALUE top>bottom      R C E(lectrolytic) LED D SS(chottky) SHUNT FUSE KEY
+#   FLAG NET                   says that a net has a source, where the symbol could not know it
 #
 # GND is ground, V the supply, - nothing. A port is named with * where it stands first. Its kind says what it wants:
 # in, out, io, volts, gives, bus or outside.
@@ -16,14 +17,17 @@ chip Memory_EEPROM:24LC256 | 24LC256 | Package_DIP:DIP-8_W7.62mm | 1=V 2,3,4,7=G
 C 100nF V>GND
 
 = Flash memory | 3V3 | the usual circuit of a W25Q32
-chip Memory_Flash:W25Q32JVSS | W25Q32JVSS | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm | 1=*CS:in 2=*MISO:bus 3=WP 4=GND 5=*MOSI:bus 6=*SCK:bus 7=HOLD 8=V
+chip Memory_Flash:W25Q32JVSS | W25Q32JVSS | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm | 1=*CS:in 2=SAYS 3=WP 4=GND 5=*MOSI:bus 6=*SCK:bus 7=HOLD 8=V
+R 100 SAYS>*MISO:bus
 C 100nF V>GND
 R 10k V>CS
 R 10k V>WP
 R 10k V>HOLD
 
 = Eight voltages measured | 3V3 5V | the usual circuit of an MCP3008
-chip Analog_ADC:MCP3008 | MCP3008 | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | 1=*A0:volts 2=*A1:volts 3=*A2:volts 4=*A3:volts 5=*A4:volts 6=*A5:volts 7=*A6:volts 8=*A7:volts 9,14=GND 10=*CS:in 11=*MOSI:bus 12=*MISO:bus 13=*SCK:bus 15=REF 16=V
+chip Analog_ADC:MCP3008 | MCP3008 | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | 1=*A0:volts 2=*A1:volts 3=*A2:volts 4=*A3:volts 5=*A4:volts 6=*A5:volts 7=*A6:volts 8=*A7:volts 9,14=GND 10=*CS:in 11=*MOSI:bus 12=SAYS 13=*SCK:bus 15=REF 16=V
+FLAG REF
+R 100 SAYS>*MISO:bus
 R 10 V>REF
 C 1uF REF>GND
 C 100nF V>GND
@@ -36,6 +40,7 @@ R 10k V>READY
 = Clock with battery | 3V3 5V | the usual circuit of a DS3231M
 chip Timer_RTC:DS3231M | DS3231M | Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm | 1=- 2=V 3=*ALARM:out 4=- 5,6,7,8,9,10,11,12,13=GND 14=CELL 15=*SDA:bus 16=*SCL:bus
 chip Connector:Conn_01x02_Pin | Coin cell | Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical | 1=CELL 2=GND
+FLAG CELL
 C 100nF V>GND
 R 10k V>ALARM
 
@@ -45,7 +50,7 @@ C 100nF V>GND
 R 10k V>CHANGE
 
 = Sixteen more pins | 3V3 5V | the usual circuit of an MCP23017
-chip Interface_Expansion:MCP23017x-x-ML | MCP23017 | Package_DFN_QFN:QFN-28-1EP_6x6mm_P0.65mm_EP4.25x4.25mm | 1=*B4:io 2=*B5:io 3=*B6:io 4=*B7:in 5=V 6,29=GND 8=*SCL:bus 9=*SDA:bus 11,12,13=GND 14=RESET 15=- 16=*CHANGE:out 17=*A0:io 18=*A1:io 19=*A2:io 20=*A3:io 21=*A4:io 22=*A5:io 23=*A6:io 24=- 25=*B0:io 26=*B1:io 27=*B2:io 28=*B3:io
+chip Interface_Expansion:MCP23017x-x-ML | MCP23017 | Package_DFN_QFN:QFN-28-1EP_6x6mm_P0.65mm_EP4.25x4.25mm | 1=*B4:io 2=*B5:io 3=*B6:io 4=*B7:out 5=V 6,29=GND 8=*SCL:bus 9=*SDA:bus 11,12,13=GND 14=RESET 15=- 16=*CHANGE:out 17=*A0:io 18=*A1:io 19=*A2:io 20=*A3:io 21=*A4:io 22=*A5:io 23=*A6:io 24=- 25=*B0:io 26=*B1:io 27=*B2:io 28=*B3:io
 C 100nF V>GND
 R 10k V>RESET
 
@@ -123,6 +128,7 @@ R 0.2 SA>GND
 R 0.2 SB>GND
 C 10nF V>PUMP
 C 2.2uF INSIDE>GND
+FLAG INSIDE
 C 10uF V>GND
 R 10k V>TROUBLE
 R 100k AWAKE>GND
@@ -225,7 +231,8 @@ R 10k V>RESET
 C 100nF V>GND
 
 = Radio for far away | 3V3 | the usual circuit of an RFM95W, with a socket for its antenna
-chip RF_Module:RFM95W-868S2 | RFM95W-868S2 | RF_Module:HOPERF_RFM9XW_SMD | 1,8,10=GND 2=*MISO:bus 3=*MOSI:bus 4=*SCK:bus 5=*CS:in 6=*RESET:in 7,11,12,16=- 9=ANT 13=V 14=*DONE:out 15=*TIMEOUT:out
+chip RF_Module:RFM95W-868S2 | RFM95W-868S2 | RF_Module:HOPERF_RFM9XW_SMD | 1,8,10=GND 2=SAYS 3=*MOSI:bus 4=*SCK:bus 5=*CS:in 6=*RESET:in 7,11,12,16=- 9=ANT 13=V 14=*DONE:out 15=*TIMEOUT:out
+R 100 SAYS>*MISO:bus
 chip Connector:Conn_Coaxial | U.FL | Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical | 1=ANT 2=GND
 C 100nF V>GND
 C 10uF V>GND
