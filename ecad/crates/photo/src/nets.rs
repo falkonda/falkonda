@@ -336,7 +336,8 @@ mod tests {
         row(&mut g, 22, 30, 1.0);
         row(&mut g, 30, 32, 0.1);
         row(&mut g, 32, 40, 1.0);
-        let ends = [3.5, 15.5, 25.5, 35.5].map(|x| (0, x, 2.5));
+        // A pad that is alone takes the best there is, so each piece has two.
+        let ends = [3.5, 7.5, 14.5, 17.5, 24.5, 27.5, 34.5, 37.5].map(|x| (0, x, 2.5));
         let n = join(&[&g], &[], &ends, &[]);
         let net = |x: f64| n.at(&[&g], 0, x, 2.5, 0.0).unwrap();
         assert_eq!(net(3.5), net(15.5));

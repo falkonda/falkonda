@@ -65,6 +65,10 @@ pub fn made(name: &str, mut whole: Whole, answers: &[Answer]) -> Found {
         if let Some(text) = s.iter().find_map(|w| if let What::Name(n) = w { Some(n) } else { None }) {
             // Who had it by mistake loses it.
             labels.retain(|_, l| l.text != *text);
+            labels.remove(&k);
+            if text.is_empty() {
+                continue;
+            }
             labels.insert(k, Label { text: text.clone(), is_sure: true, word: None });
         }
     }

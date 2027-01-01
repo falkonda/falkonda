@@ -68,6 +68,7 @@ mod number;
 mod parts;
 mod line_up;
 mod phone;
+mod photo;
 mod pins;
 mod place;
 mod backdrill;
@@ -133,6 +134,18 @@ ecad: tools for KiCad boards and schematics
                                 its libraries become your own, for every project
       --no-parts                only the designs
       --parts-to FOLDER         keep the libraries there
+  ecad photo FRONT [BACK]       make a board and its schematic from photos or scans of an old board's two sides, and
+                                ask about what isn't certain. Each question has a picture
+      --width MM                how wide the board is on the front. Else rows of pins tell
+      --to FOLDER               where the project goes, else beside the picture
+      --called NAME             what it is called
+      --front-corners X,Y,...   where the corners are if they aren't found: eight numbers, going round from
+      --back-corners X,Y,...    the top left, in points of the picture
+  ecad photo PROJECT            what is still asked about a board that was made so, and answers:
+      --yes N,N  --no N,N       to questions by their numbers
+      --name N=R12              what is printed beside the part
+      --kind N=capacitor        what it is
+      --joined R1.2=U3.7        two pins are connected, or are not with --apart. Also without a question
   ecad convert FILE...          make files of today from .sch and .lib files of KiCad 5 and older
       --replace                 even if there are such files already
   ecad draw FILE PICTURE.png    draw a board or a page of a schematic
@@ -924,6 +937,7 @@ pub fn run() -> ExitCode {
         ["roundtrip", paths @ ..] if !paths.is_empty() => roundtrip::run(paths, false),
         ["info", paths @ ..] if !paths.is_empty() => info::run(paths),
         ["import", words @ ..] if !words.is_empty() => import::run(words),
+        ["photo", words @ ..] if !words.is_empty() => photo::run(words),
         ["convert", files @ ..] if !files.is_empty() => convert::run(files),
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),

@@ -278,6 +278,17 @@ pub fn import(path: &Path, goal: Goal) -> io::Result<Option<Imported>> {
 }
 
 /// What is left to do for a project that was written.
+/// Writes a design that was read elsewhere. Files of the same name are replaced: ask before, if there can be any.
+pub fn keep(design: Import, folder: &Path) -> io::Result<Imported> {
+    let written = design.write();
+    let files: Vec<_> = written.files.iter().map(|(p, c)| (folder.join(p), c)).collect();
+    for parent in files.iter().filter_map(|f| f.0.parent()) {
+        fs::create_dir_all(parent)?;
+    }
+    ecad_save::write_all(&files)?;
+    finish(design, folder, &written.name)
+}
+
 fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
     let mut report = design.report;
     let board = folder.join(format!("{name}.kicad_pcb"));

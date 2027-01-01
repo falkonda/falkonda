@@ -8,12 +8,14 @@ rust-version.workspace = true
 
 [dependencies]
 ecad-board.workspace = true
+ecad-formats.workspace = true
 ecad-geom.workspace = true
 ecad-gerber.workspace = true
 ecad-import.workspace = true
 ecad-library.workspace = true
 ecad-poly.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
+ecad-save.workspace = true
 ecad-scene.workspace = true
 ecad-sexpr.workspace = true
 ecad-text.workspace = true

@@ -45,6 +45,7 @@ ecad-exchange.workspace = true
 ecad-panel.workspace = true
 ecad-product.workspace = true
 ecad-pins.workspace = true
+ecad-photo.workspace = true
 ecad-poly.workspace = true
 ecad-enclosure.workspace = true
 ecad-swap.workspace = true

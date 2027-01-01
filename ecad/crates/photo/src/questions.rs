@@ -39,6 +39,7 @@ pub struct Question {
 pub enum What {
     /// Connected with the pad there, or not.
     Joined { to: (bool, P), is: bool },
+    /// Empty if nothing is printed there.
     Name(String),
     Kind(Kind),
     /// Whether the first pin is where it was taken to be, seen as a turn by half.
@@ -52,7 +53,8 @@ pub struct Answer {
     pub what: What,
 }
 
-const KINDS: [(Kind, &str); 12] = [
+/// What people can call them.
+pub const KINDS: [(Kind, &str); 12] = [
     (Kind::Resistor, "resistor"),
     (Kind::Capacitor, "capacitor"),
     (Kind::Inductor, "inductor"),
@@ -86,7 +88,7 @@ impl Question {
     pub fn say(&self, yes: bool) -> Option<Answer> {
         match &self.ask {
             Ask::Joined { pads, .. } => Some(Answer { back: pads[0].0, at: pads[0].1, what: What::Joined { to: pads[1], is: yes } }),
-            Ask::Name { read, .. } => yes.then(|| self.answer(What::Name(read.clone()))),
+            Ask::Name { read, .. } => Some(self.answer(What::Name(if yes { read.clone() } else { String::new() }))),
             Ask::Turn { .. } => Some(self.answer(What::Turn(!yes))),
             Ask::Kind { .. } => None,
         }
@@ -113,6 +115,7 @@ pub fn written(answers: &[Answer]) -> String {
         let side = if a.back { "back" } else { "front" };
         let what = match &a.what {
             What::Joined { to, is } => format!("{} {} {:.2} {:.2}", if *is { "joined" } else { "apart" }, if to.0 { "back" } else { "front" }, to.1.0, to.1.1),
+            What::Name(n) if n.is_empty() => "name".to_owned(),
             What::Name(n) => format!("name {n}"),
             What::Kind(k) => format!("kind {}", k.word()),
             What::Turn(true) => "turned".to_owned(),
@@ -137,6 +140,7 @@ pub fn parsed(text: &str) -> (Vec<Answer>, Vec<String>) {
             let at = (words.next()?.parse().ok()?, words.next()?.parse().ok()?);
             let what = match (words.next()?, words.next()) {
                 (word @ ("joined" | "apart"), Some(side @ ("front" | "back"))) => What::Joined { to: (side == "back", (words.next()?.parse().ok()?, words.next()?.parse().ok()?)), is: word == "joined" },
+                ("name", None) => What::Name(String::new()),
                 ("name", Some(n)) => What::Name(n.to_owned()),
                 ("kind", Some(k)) => What::Kind(Kind::of_word(k)?),
                 ("turned", None) => What::Turn(true),
@@ -239,6 +243,10 @@ pub fn open(f: &Found, answers: &[Answer]) -> Vec<Question> {
         }
         let taken = w.nets.of(d.pads[0]) == w.nets.of(d.pads[1]);
         let [a, b] = d.pads.map(pad);
+        // Two pads of one pin.
+        if a.1 == b.1 {
+            continue;
+        }
         out.push(Question {
             ask: Ask::Joined { taken, pads: [a.0, b.0], names: [a.1, b.1] },
             back: d.layer == 1,
