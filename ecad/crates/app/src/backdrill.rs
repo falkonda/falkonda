@@ -31,13 +31,13 @@ struct Found {
     /// The part of the board that has pads.
     seen: Rect,
     /// What each layer is called.
-    layers: Vec<(Layer, String)>,
+    layers: Vec<(Layer, Said)>,
     nets: Vec<String>,
 }
 
 impl Found {
-    fn layer(&self, layer: Layer) -> String {
-        self.layers.iter().find(|n| n.0 == layer).map_or_else(|| layer.name(), |n| n.1.clone())
+    fn layer(&self, layer: Layer) -> Said {
+        self.layers.iter().find(|n| n.0 == layer).map_or_else(|| Said::name(layer.name()), |n| n.1.clone())
     }
 
     fn net(&self, net: NetId) -> String {

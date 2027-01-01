@@ -1,6 +1,7 @@
 //! The layers of a board, drawn as a cut through it: copper in its colours, and what is between.
 
 use ecad_say::{say, word};
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::document::LayerRow;
 use crate::icons::Icon;
@@ -146,8 +147,8 @@ impl App {
             let style = text(theme::BODY, if on { theme::TEXT } else { theme::QUIET });
             let style = if on { style.semibold() } else { style };
             let title = row.title();
-            let name = if by_number && !on { (i + 1).to_string() } else { title };
-            let name = name.as_str();
+            let name = if by_number && !on { Said::name((i + 1).to_string()) } else { title };
+            let name = &name;
             let w = self.ui.width(name, style) + if tight { 32.0 } else { 40.0 };
             if rest.w < w {
                 break;

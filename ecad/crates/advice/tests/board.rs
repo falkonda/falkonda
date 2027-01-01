@@ -497,7 +497,7 @@ fn a_capacitor_says_whether_it_is_near_enough() {
         assert_eq!(why(&settled(&far, &says), part)[0].verdict, Verdict::Good);
     }
     // Both tell of the same thing, so the board has one flaw.
-    let judged = advisor(&far).judge(&far, None, None, &|l| l.name());
+    let judged = advisor(&far).judge(&far, None, None, &|l| l.name().into());
     assert_eq!((judged.flawed, judged.flaws.len()), (2, 1));
     assert_eq!(judged.flaws[0].part, Some(0));
 

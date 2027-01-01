@@ -350,7 +350,7 @@ impl Advisor {
         board: &Board,
         currents: Option<&Currents>,
         all: &[Laid<'a>],
-        name: &(dyn Fn(Layer) -> String + Sync),
+        name: &(dyn Fn(Layer) -> Said + Sync),
     ) -> Vec<(Laid<'a>, Vec<Because>)> {
         let mut nets: Vec<Vec<Laid>> = vec![Vec::new(); board.nets.len()];
         all.iter().for_each(|p| nets[p.net().0 as usize].push(*p));
@@ -372,7 +372,7 @@ impl Advisor {
         board: &Board,
         currents: Option<&Currents>,
         watts: Option<&[f64]>,
-        name: &(dyn Fn(Layer) -> String + Sync),
+        name: &(dyn Fn(Layer) -> Said + Sync),
     ) -> Judgement {
         let tracks = board.tracks.iter().map(Laid::Track);
         let every: Vec<Laid> = tracks.chain(board.vias.iter().map(Laid::Via)).collect();
@@ -421,7 +421,7 @@ impl Judgement {
 
 impl About<'_> {
     /// Why a track is as it is. `name` gives the names of layers.
-    pub fn track(&self, node: NodeId, name: &dyn Fn(Layer) -> String) -> Vec<Because> {
+    pub fn track(&self, node: NodeId, name: &dyn Fn(Layer) -> Said) -> Vec<Because> {
         let tracks = &self.advisor.picture.tracks[self.net.0 as usize];
         let Some(&(run, place)) = self.places.get(&node) else { return Vec::new() };
         let track = &tracks[place];
@@ -478,7 +478,7 @@ impl About<'_> {
     }
 
     /// Why a via is there.
-    pub fn via(&self, via: &Via, name: &dyn Fn(Layer) -> String) -> Vec<Because> {
+    pub fn via(&self, via: &Via, name: &dyn Fn(Layer) -> Said) -> Vec<Because> {
         let Some(hole) = self.advisor.picture.via(via) else { return Vec::new() };
         let gone = self.copper.iter().flat_map(|c| &c.vias);
         let gone: Vec<usize> = gone.filter(|v| v.0 == hole.at).map(|v| v.2).collect();
@@ -612,7 +612,7 @@ impl About<'_> {
         &self,
         cut: &Cut,
         track: &Track,
-        name: &dyn Fn(Layer) -> String,
+        name: &dyn Fn(Layer) -> Said,
     ) -> Option<Because> {
         let a = self.advisor;
         let i = self.net.0 as usize;
@@ -675,7 +675,7 @@ impl About<'_> {
         &self,
         track: &Track,
         run: Option<&Run>,
-        name: &dyn Fn(Layer) -> String,
+        name: &dyn Fn(Layer) -> Said,
     ) -> Option<Because> {
         let a = self.advisor;
         let it = a.intent.net(self.net);
@@ -790,7 +790,7 @@ impl About<'_> {
         track: &Track,
         run: &Run,
         wanted: ecad_intent::Ohms,
-        name: &dyn Fn(Layer) -> String,
+        name: &dyn Fn(Layer) -> Said,
     ) -> Option<Because> {
         let a = self.advisor;
         let bus = a.needs(self.net).name;
@@ -837,7 +837,7 @@ impl About<'_> {
     }
 
     /// Where the current of a fast signal comes back.
-    fn returns(&self, run: Option<&Run>, name: &dyn Fn(Layer) -> String) -> Option<Because> {
+    fn returns(&self, run: Option<&Run>, name: &dyn Fn(Layer) -> Said) -> Option<Because> {
         let a = self.advisor;
         if !a.intent.net(self.net).bus.is_fast() {
             return None;
@@ -912,7 +912,7 @@ impl About<'_> {
         &self,
         hole: &Hole,
         here: &[&Run],
-        name: &dyn Fn(Layer) -> String,
+        name: &dyn Fn(Layer) -> Said,
     ) -> Option<Because> {
         let a = self.advisor;
         let layers = &a.picture.layers;
@@ -958,7 +958,7 @@ impl About<'_> {
         run: &Run,
         to: Layer,
         on: &[(Layer, &Run)],
-        name: &dyn Fn(Layer) -> String,
+        name: &dyn Fn(Layer) -> Said,
     ) -> OtherWay {
         let a = self.advisor;
         let from = run.layer;

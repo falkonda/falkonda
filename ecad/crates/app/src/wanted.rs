@@ -675,7 +675,7 @@ impl Wanted {
                 for l in &copper {
                     let own_name = l.name();
                     let given = rules.layer_name(*l);
-                    let label = &*layer_title(*l, Some(given));
+                    let label = &layer_title(*l, Some(given));
                     let w = ui.width(label, body.medium()) + 16.0;
                     if w > row.w {
                         row = Area { y: row.bottom(), h: theme::BUTTON, ..whole };

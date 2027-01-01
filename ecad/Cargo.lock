@@ -1169,6 +1169,7 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "rayon",
 ]

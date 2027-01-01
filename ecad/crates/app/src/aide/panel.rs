@@ -100,7 +100,7 @@ impl App {
         self.aide.steps.iter().map(|s| {
             let stands = self.stands(s);
             let half = if s.on_page { say!("schematic") } else { say!("board") };
-            let mut note = Said::from(s.what.clone());
+            let mut note = s.what.clone();
             if has_both {
                 note = note.then(half, ", ");
             }

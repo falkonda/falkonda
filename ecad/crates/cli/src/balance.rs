@@ -61,7 +61,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
 
 fn show(board: &Board, look: &Look) {
     for s in &look.sheets {
-        let need = s.says(|l| title(board, l)).map_or(String::new(), |n| format!(", {n}"));
+        let need = s.says(|l| title(board, l).into()).map_or(String::new(), |n| format!(", {}", n.english()));
         println!("  {:<10} {:>3.0} % copper{need}", title(board, s.layer), 100.0 * s.share);
     }
 }

@@ -1,5 +1,6 @@
 //! An open board or schematic with everything the window needs to show it and find things on it.
 
+use ecad_say::{Said, code, say};
 use crate::change::{Stamp, Versions, nearest};
 use crate::filling::Filling;
 use crate::index::{Hit, Index};
@@ -40,7 +41,7 @@ pub enum Goal {
 }
 
 /// What a layer is, in plain words, or what a person called it.
-pub(crate) fn layer_title(layer: Layer, own: Option<&str>) -> String {
+pub(crate) fn layer_title(layer: Layer, own: Option<&str>) -> Said {
     // KiCad writes these as if a person had chosen them.
     const USUAL: [&str; 10] = [
         "F.Silkscreen",
@@ -55,44 +56,46 @@ pub(crate) fn layer_title(layer: Layer, own: Option<&str>) -> String {
         "User.Eco2",
     ];
     if let Some(own) = own.filter(|n| *n != layer.name() && !USUAL.contains(n)) {
-        return own.to_owned();
+        return Said::name(own.to_owned());
     }
-    let words = match layer {
-        Layer::F_CU => "Front",
-        Layer::B_CU => "Back",
-        Layer::EDGE => "Board edge",
-        Layer::F_SILK => "Front print",
-        Layer::B_SILK => "Back print",
-        Layer::F_MASK => "Front mask",
-        Layer::B_MASK => "Back mask",
-        Layer::F_PASTE => "Front paste",
-        Layer::B_PASTE => "Back paste",
-        Layer::F_ADHES => "Front glue",
-        Layer::B_ADHES => "Back glue",
-        Layer::F_FAB => "Front assembly",
-        Layer::B_FAB => "Back assembly",
-        Layer::F_COURTYARD => "Front room",
-        Layer::B_COURTYARD => "Back room",
-        Layer::DWGS => "Drawings",
-        Layer::CMTS => "Comments",
-        Layer::ECO1 => "Changes 1",
-        Layer::ECO2 => "Changes 2",
-        Layer::MARGIN => "Room at the edge",
+    match layer {
+        Layer::F_CU => say!("Front"),
+        Layer::B_CU => say!("Back"),
+        Layer::EDGE => say!("Board edge"),
+        Layer::F_SILK => say!("Front print"),
+        Layer::B_SILK => say!("Back print"),
+        Layer::F_MASK => say!("Front mask"),
+        Layer::B_MASK => say!("Back mask"),
+        Layer::F_PASTE => say!("Front paste"),
+        Layer::B_PASTE => say!("Back paste"),
+        Layer::F_ADHES => say!("Front glue"),
+        Layer::B_ADHES => say!("Back glue"),
+        Layer::F_FAB => say!("Front assembly"),
+        Layer::B_FAB => say!("Back assembly"),
+        Layer::F_COURTYARD => say!("Front room"),
+        Layer::B_COURTYARD => say!("Back room"),
+        Layer::DWGS => say!("Drawings"),
+        Layer::CMTS => say!("Comments"),
+        Layer::ECO1 => say!("Changes 1"),
+        Layer::ECO2 => say!("Changes 2"),
+        Layer::MARGIN => say!("Room at the edge"),
         l => match l.copper_depth() {
-            Some(n) => return format!("Inner {n}"),
-            None => return l.name(),
+            Some(n) => say!("Inner {n}"),
+            None => Said::name(l.name()),
         },
-    };
-    words.to_owned()
+    }
 }
 
 /// The same inside of a sentence, as in "free on the front".
-pub(crate) fn layer_in_words(layer: Layer, own: Option<&str>) -> String {
+pub(crate) fn layer_in_words(layer: Layer, own: Option<&str>) -> Said {
     let title = layer_title(layer, own);
-    match title.as_str() {
-        "Front" | "Back" => format!("the {}", title.to_lowercase()),
-        _ if title.starts_with("Inner ") => title.to_lowercase(),
-        _ => title,
+    match title.english() {
+        "Front" => say!("the front"),
+        "Back" => say!("the back"),
+        words => match words.strip_prefix(code("Inner ")).and_then(|n| n.parse::<u8>().ok()) {
+            Some(n) => say!("inner {n}"),
+            None => title,
+        },
     }
 }
 
@@ -108,8 +111,8 @@ pub struct LayerRow {
 
 impl LayerRow {
     /// What it is, in plain words. The name in the file stands beside it.
-    pub fn title(&self) -> String {
-        self.layer().map_or(self.name.clone(), |l| layer_title(l, Some(&self.name)))
+    pub fn title(&self) -> Said {
+        self.layer().map_or_else(|| Said::name(self.name.clone()), |l| layer_title(l, Some(&self.name)))
     }
 
     pub fn color(&self) -> Color {

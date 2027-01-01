@@ -9,6 +9,7 @@ mod room;
 
 pub use dots::{Added, LABEL, NAME, Plan, Way, Wish, clear, plan, put};
 
+use ecad_say::{Said, say};
 use ecad_board::{Board, Layer};
 use ecad_geom::{Nm, Pt, Rect};
 use ecad_poly::Fit;
@@ -64,12 +65,12 @@ pub struct Sheet {
 
 impl Sheet {
     /// What is wrong with it, to go on with after its share. `name` says what a layer is called.
-    pub fn says(&self, name: impl Fn(Layer) -> String) -> Option<String> {
+    pub fn says(&self, name: impl Fn(Layer) -> Said) -> Option<Said> {
         match self.need {
-            Some(Need::Little) => Some("which is little".to_owned()),
-            Some(Need::Unlike(o)) => Some(format!("much less than {} on the other side", name(o))),
-            Some(Need::Bare(part)) => Some(format!("but {:.0} % of the board has hardly any", 100.0 * part)),
-            None => (self.share > LOTS).then(|| "which is a lot".to_owned()),
+            Some(Need::Little) => Some(say!("which is little")),
+            Some(Need::Unlike(o)) => Some(say!("much less than {} on the other side", name(o))),
+            Some(Need::Bare(part)) => Some(say!("but {:.0} % of the board has hardly any", 100.0 * part)),
+            None => (self.share > LOTS).then(|| say!("which is a lot")),
         }
     }
 }

@@ -1,6 +1,6 @@
 //! The panel that says what the selection is, and where its settings are changed.
 
-use ecad_say::{Said, Say, Word, code, say};
+use ecad_say::{Language, Said, Say, Word, code, say};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::facts::{Link, Unit};
@@ -58,7 +58,7 @@ pub(crate) struct Menu {
     under: Area,
     /// `None` if one of [`Document::alike`] is chosen, to select more.
     what: Option<Setting>,
-    options: Vec<String>,
+    options: Vec<Said>,
     chosen: usize,
     /// Leaves only the options with this in them. For long lists.
     query: Line,
@@ -66,7 +66,7 @@ pub(crate) struct Menu {
 
 impl Menu {
     /// Ways to select more.
-    pub fn of_alike(under: Area, options: Vec<String>) -> Menu {
+    pub fn of_alike(under: Area, options: Vec<Said>) -> Menu {
         Menu { under, what: None, options, chosen: 0, query: Line::default() }
     }
 
@@ -77,16 +77,16 @@ impl Menu {
         self.options.len() > Menu::FEW
     }
 
-    fn shown(&self) -> Vec<String> {
+    fn shown(&self, language: &Language) -> Vec<Said> {
         let query = self.query.text().trim().to_lowercase();
-        let fits = |o: &&String| o.to_lowercase().contains(&query);
+        let fits = |o: &&Said| o.shown(language).to_lowercase().contains(&query) || o.english().to_lowercase().contains(&query);
         self.options.iter().filter(fits).cloned().collect()
     }
 }
 
 impl Document {
     /// The settings that all of the selection has.
-    fn shared(&self) -> Vec<(String, Setting)> {
+    fn shared(&self) -> Vec<(Said, Setting)> {
         let Some((&first, others)) = self.selection.split_first() else { return Vec::new() };
         let mut all = self.settings(first);
         if others.is_empty() {
@@ -159,10 +159,10 @@ impl Document {
             })
             .collect();
         rows.extend(settings.into_iter().map(|(name, s)| Row {
-            name: if name.is_empty() { say!("Layer") } else { Said::known(name) },
+            name: if name.is_empty() { say!("Layer") } else { name },
             value: match self.common(&s, unit) {
                 Some(text) if s == Setting::Place => keep::words(&text, unit),
-                Some(text) => Said::known(text),
+                Some(text) => self.value_words(&s, &text),
                 None => say!("different"),
             },
             set: Some(s),
@@ -191,6 +191,7 @@ impl App {
                     _ => &before,
                 };
                 let chosen = options.iter().position(|o| o == now).unwrap_or(0);
+                let options = options.iter().map(|o| doc.value_words(&what, o)).collect();
                 self.menu = Some(Menu { under, what: Some(what), options, chosen, query: Line::default() });
             }
             control => {
@@ -778,7 +779,7 @@ impl App {
         let mut done = false;
         let mut take = false;
         for key in std::mem::take(&mut self.ui.input.keys) {
-            let last = menu.shown().len().saturating_sub(1);
+            let last = menu.shown(&self.ui.language).len().saturating_sub(1);
             match key {
                 Key::Escape => done = true,
                 Key::Enter => take = true,
@@ -790,7 +791,7 @@ impl App {
             let top = menu.chosen as f32 * ROW;
             self.ui.reveal("menu", rows - 10.0, top, top + ROW);
         }
-        let shown = menu.shown();
+        let shown = menu.shown(&self.ui.language);
         let count = shown.len();
         self.ui.panel(area);
         let mut rest = area;
@@ -816,15 +817,15 @@ impl App {
                 if r.clicked {
                     (menu.chosen, take) = (i, true);
                 }
-                ui.text(row.inset(9.0, 0.0), Side::Left, Word(option), text(theme::BODY, theme::TEXT));
+                ui.text(row.inset(9.0, 0.0), Side::Left, option, text(theme::BODY, theme::TEXT));
             }
             count as f32 * ROW
         });
         if take && let Some(option) = shown.get(menu.chosen) {
             match menu.what {
-                None => self.select_alike(option),
-                Some(what) if option == keep::TYPED => self.type_setting(what, menu.under),
-                Some(what) => drop(self.set(&what, option)),
+                None => self.select_alike(option.english()),
+                Some(what) if *option == *keep::TYPED => self.type_setting(what, menu.under),
+                Some(what) => drop(self.set(&what, option.english())),
             }
         } else if !done && (self.ui.input.pressed.is_none() || self.ui.hovers(area)) {
             self.menu = Some(menu);

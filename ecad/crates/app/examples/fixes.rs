@@ -83,7 +83,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let every: Vec<Laid> = tracks.chain(board.vias.iter().map(Laid::Via)).collect();
         let mut told = HashSet::new();
         let mut tried: BTreeMap<String, usize> = BTreeMap::new();
-        for (laid, because) in advisor.reasons(&board, None, &every, &|l: Layer| l.name()) {
+        for (laid, because) in advisor.reasons(&board, None, &every, &|l: Layer| l.name().into()) {
             for b in because {
                 let Some(fix) = &b.fix else { continue };
                 let Change::Board(change) = &fix.change else { continue };

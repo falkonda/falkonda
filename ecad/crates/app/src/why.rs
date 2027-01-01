@@ -91,7 +91,7 @@ pub(crate) fn summary(j: &Judgement) -> Said {
     says
 }
 
-fn layer_name(board: &Board, layer: Layer) -> String {
+fn layer_name(board: &Board, layer: Layer) -> Said {
     let own = board.layers.iter().find(|l| l.layer == layer);
     crate::document::layer_in_words(layer, own.and_then(|l| l.user_name.as_deref()))
 }

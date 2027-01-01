@@ -765,7 +765,7 @@ impl App {
         });
         let resting = d.last.as_ref().filter(|_| d.line.is_none() && d.lays.is_none());
         let (thinner, all) = resting.map_or((None, 0), |l| (l.thinner, l.laid + l.left.len()));
-        let layer = Said::known(doc.layer_name(self.stroke_layer()));
+        let layer = doc.layer_name(self.stroke_layer());
         let width = self.habits.ways.wish.width;
         let shown_width = match width.or(self.usual_width()) {
             Some(w) => Said::measure(self.unit.length(f64::from(w))),

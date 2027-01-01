@@ -99,6 +99,13 @@ fn id_of(locale: &str) -> Option<String> {
     }
 }
 
+/// The one of the preferences, for what is said without a window.
+pub(crate) fn chosen() -> Arc<Language> {
+    let id = crate::prefs::load().language.unwrap_or_default();
+    let found = (!id.is_empty() && id != "en").then(all).into_iter().flatten().find(|t| t.language.id == id);
+    found.map_or_else(|| Arc::new(Language::english()), |t| t.language)
+}
+
 #[derive(Default)]
 pub(crate) struct Tongues {
     /// The page stands in place of the preferences.

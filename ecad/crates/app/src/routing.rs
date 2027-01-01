@@ -1005,10 +1005,10 @@ impl App {
         }
         let name = rest.cut_top(theme::TOOL_TITLE).inset(theme::PADDING, 0.0);
         self.ui.text(name, Side::Left, &title, text(theme::TITLE, theme::TEXT).semibold());
-        let shown = |l: f64| unit.length((l / 1e3).round() * 1e3);
+        let shown = |l: f64| Said::measure(unit.length((l / 1e3).round() * 1e3));
         let rows = [
             Some((say!("Layer"), layer)),
-            Some((say!("Length"), length.map_or("–".to_owned(), shown))),
+            Some((say!("Length"), length.map_or(Said::name("–"), shown))),
             apart.map(|a| (say!("One line is longer by"), shown(a))),
         ];
         for (label, value) in rows.into_iter().flatten() {

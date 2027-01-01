@@ -1,7 +1,7 @@
 //! The panel to write scripts in and run them. A script works on a copy in the background; what
 //! comes of it is taken over as one change, so it can be taken back like any other.
 
-use ecad_say::Said;
+use ecad_say::{Said, say, word};
 use crate::app::{App, Request};
 use crate::book::{Book, Store, plain, read};
 use crate::document::Target;
@@ -90,6 +90,21 @@ sheet()
 print("open pins:",unconnected())
 print("parts that overlap:",overlaps())
 "##,
+];
+
+/// What the examples are called, as the lists above are text that a script can hold in one language only.
+#[cfg(test)]
+const NAMES_OF_EXAMPLES: [&str; 10] = [
+    word!("List the parts"),
+    word!("Put the selected parts in a row"),
+    word!("Give the board round corners"),
+    word!("Measure the nets"),
+    word!("Check the board"),
+    word!("Count the parts by value"),
+    word!("Find parts without a footprint"),
+    word!("Set a field on the selected parts"),
+    word!("Check the schematic"),
+    word!("List the parts"),
 ];
 
 /// A script by its first line, without the sign of a comment.
@@ -472,7 +487,7 @@ enum Click {
     Close,
     Run,
     Stop,
-    Copy(String, &'static str),
+    Copy(String, Said),
     Open,
     Save,
     Take(Pick),
@@ -511,7 +526,7 @@ impl App {
     /// Opens a file in the panel.
     pub(crate) fn open_script(&mut self, file: &Path) {
         if self.doc.is_none() {
-            return self.tell("Open a board or a schematic first".to_owned(), true);
+            return self.tell(say!("Open a board or a schematic first"), true);
         }
         match read(file) {
             Ok(text) => {
@@ -522,7 +537,7 @@ impl App {
                 slot.take(&text, Some(file), true);
                 slot.line.put(0, false);
             }
-            Err(e) => self.tell(format!("The script cannot be read: {e}"), true),
+            Err(e) => self.tell(say!("The script cannot be read: {e}"), true),
         }
     }
 
@@ -537,18 +552,17 @@ impl App {
             if file.exists() && slot.book.file.as_ref() != Some(&file) {
                 let name = stem(&file);
                 return self
-                    .tell(format!("{name}.kern is there already. Choose it to replace it"), true);
+                    .tell(say!("{name}.kern is there already. Choose it to replace it"), true);
             }
         }
         let name = stem(&file).to_owned();
         match slot.book().save(file) {
-            Ok(false) => self.tell(format!("Saved {name}"), false),
+            Ok(false) => self.tell(say!("Saved {name}"), false),
             Ok(true) => {
-                let text =
-                    "Another program had changed it: that text is in the list under Not saved";
-                self.tell(format!("Saved {name}. {text}"), false);
+                let text = say!("Another program had changed it: that text is in the list under Not saved");
+                self.tell(say!("Saved {name}. {text}"), false);
             }
-            Err(e) => self.tell(format!("The script cannot be saved: {}", unwritten(&e).english()), true),
+            Err(e) => self.tell(say!("The script cannot be saved: {}", unwritten(&e)), true),
         }
     }
 
@@ -651,7 +665,7 @@ impl App {
         };
         match std::thread::Builder::new().stack_size(STACK).spawn(run) {
             Ok(_) => self.scripts.running = Some(Running { before, result }),
-            Err(e) => self.tell(format!("The script could not start: {e}"), true),
+            Err(e) => self.tell(say!("The script could not start: {e}"), true),
         }
     }
 
@@ -666,7 +680,7 @@ impl App {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
-                let text = "the script stopped because of a fault in this program\n".to_owned();
+                let text = format!("{}\n", say!("the script stopped because of a fault in this program").shown(&self.ui.language));
                 (Answer { text, ok: false, changed: false }, None)
             }
         };
@@ -680,16 +694,15 @@ impl App {
         drop(before);
         let Some(after) = after else { return self.scripts.slots[slot].new_answer(answer) };
         if !is_same {
-            let text =
-                "the design changed while the script ran, so nothing was done. Run it again\n";
-            let answer = Answer { text: text.to_owned(), ok: false, changed: false };
+            let text = say!("the design changed while the script ran, so nothing was done. Run it again");
+            let answer = Answer { text: format!("{}\n", text.shown(&self.ui.language)), ok: false, changed: false };
             return self.scripts.slots[slot].new_answer(answer);
         }
         self.cancel_move();
         self.drop_tool();
         let Some(doc) = &mut self.doc else { return };
         match after {
-            After::Board(new) => doc.take_moved(*new, "Script"),
+            After::Board(new) => doc.take_moved(*new, word!("Script")),
             After::Sheets(new, changed) => doc.take_design(*new, &changed),
         }
         self.after_change();
@@ -743,8 +756,8 @@ impl App {
         let run = own.cut_right(64.0);
         own.cut_right(8.0);
         let small = text(theme::SMALL, theme::FAINT);
-        let w = ui.width("Ctrl Enter", small);
-        ui.text(own.cut_right(w), Side::Right, "Ctrl Enter", small);
+        let w = ui.width(say!("Ctrl Enter"), small);
+        ui.text(own.cut_right(w), Side::Right, say!("Ctrl Enter"), small);
         own.cut_right(8.0);
         let is_unsaved = slot.book().is_unsaved();
         if ui.icon_button("save script", own.cut_right(26.0), Icon::Save, is_unsaved) {
@@ -756,10 +769,10 @@ impl App {
         own.cut_right(6.0);
         ui.text(own, Side::Left, slot.name(), text(theme::BODY, theme::TEXT).semibold());
         if is_running {
-            if ui.button("stop script", run, "Stop", true) {
+            if ui.button("stop script", run, say!("Stop"), true) {
                 click = Some(Click::Stop);
             }
-        } else if ui.main_button("Run", run) {
+        } else if ui.main_button(say!("Run"), run) {
             click = Some(Click::Run);
         }
         if ui.icon_button("close script", other.cut_right(26.0), Icon::Close, false) {
@@ -768,9 +781,9 @@ impl App {
         let guide = [ecad_script::GUIDE, ecad_script::SHEET_GUIDE][shown];
         let copy = match (slot.view, &slot.answer) {
             (View::Guide, _) => {
-                Some((guide, "The guide is copied. A language model can read it too"))
+                Some((guide, say!("The guide is copied. A language model can read it too")))
             }
-            (View::Answer, Some(a)) => Some((a.text.as_str(), "The answer is copied")),
+            (View::Answer, Some(a)) => Some((a.text.as_str(), say!("The answer is copied"))),
             _ => None,
         };
         if let Some((words, said)) = copy
@@ -779,10 +792,10 @@ impl App {
             click = Some(Click::Copy(words.to_owned(), said));
         }
         for (view, name) in
-            [(View::Answer, "Answer"), (View::Guide, "Guide"), (View::Scripts, "Scripts")]
+            [(View::Answer, say!("Answer")), (View::Guide, say!("Guide")), (View::Scripts, say!("Scripts"))]
         {
-            let w = ui.width(name, text(theme::BODY, theme::TEXT).medium()) + 18.0;
-            if ui.button(name, other.cut_left(w), name, slot.view == view) {
+            let w = ui.width(&name, text(theme::BODY, theme::TEXT).medium()) + 18.0;
+            if ui.button(&name, other.cut_left(w), &name, slot.view == view) {
                 slot.look_at(view);
             }
             other.cut_left(2.0);
@@ -812,7 +825,7 @@ impl App {
                 ui.text(
                     Area { h: 24.0, ..inner },
                     Side::Left,
-                    "Running…",
+                    say!("Running…"),
                     text(theme::BODY, theme::QUIET),
                 );
             }
@@ -826,7 +839,7 @@ impl App {
             Some(Click::Stop) => self.scripts.running = None,
             Some(Click::Copy(words, said)) => {
                 self.requests.push(Request::Copy(words));
-                self.tell(said.to_owned(), false);
+                self.tell(said, false);
             }
             Some(Click::Open) => {
                 let folder = self.script_folder();
@@ -837,7 +850,7 @@ impl App {
                 let slot = &mut self.scripts.slots[shown];
                 match slot.book().file.clone() {
                     _ if slot.book.text.trim().is_empty() => {
-                        self.tell("There is nothing to save yet".to_owned(), false);
+                        self.tell(say!("There is nothing to save yet"), false);
                     }
                     Some(file) => self.save_script(file, false),
                     None => {
@@ -908,7 +921,7 @@ fn editor(ui: &mut Ui, area: Area, slot: &mut Slot, shown: usize, focused: bool,
         }
         let (caret, picked) = (line.caret(), line.picked());
         if all.is_empty() {
-            let hint = "Write a script here, or take an example";
+            let hint = say!("Write a script here, or take an example");
             ui.plain(place.x, top + STEP / 2.0, hint, text(theme::BODY, theme::FAINT));
         }
         let mut start = 0;
@@ -963,14 +976,14 @@ fn scripts(ui: &mut Ui, area: Area, slot: &Slot, examples: &[&str]) -> Option<Cl
     const ROW: f32 = 28.0;
     let mut click = None;
     let book = &slot.book;
-    let files = book.files.iter().enumerate().map(|(i, f)| (Pick::File(i), stem(f)));
-    let aside = book.aside.iter().enumerate().map(|(i, t)| (Pick::Aside(i), name_of(t)));
-    let examples = examples.iter().enumerate().map(|(i, e)| (Pick::Example(i), name_of(e)));
-    let parts: [(&str, Vec<(Pick, &str)>); 4] = [
-        ("", vec![(Pick::New, "New script")]),
-        ("Saved", files.collect()),
-        ("Not saved", aside.collect()),
-        ("Examples", examples.collect()),
+    let files = book.files.iter().enumerate().map(|(i, f)| (Pick::File(i), Said::name(stem(f).to_owned())));
+    let aside = book.aside.iter().enumerate().map(|(i, t)| (Pick::Aside(i), Said::name(name_of(t).to_owned())));
+    let examples = examples.iter().enumerate().map(|(i, e)| (Pick::Example(i), Said::known(name_of(e).to_owned())));
+    let parts: [(Said, Vec<(Pick, Said)>); 4] = [
+        (Said::default(), vec![(Pick::New, say!("New script"))]),
+        (say!("Saved"), files.collect()),
+        (say!("Not saved"), aside.collect()),
+        (say!("Examples"), examples.collect()),
     ];
     ui.scrolled("script list", area, |ui, content| {
         let mut rest = content;
@@ -982,7 +995,8 @@ fn scripts(ui: &mut Ui, area: Area, slot: &Slot, examples: &[&str]) -> Option<Cl
                 let place = rest.cut_top(26.0).inset(10.0, 0.0);
                 ui.text(place, Side::Left, head, text(theme::SMALL, theme::FAINT).medium());
             }
-            for (i, &(pick, name)) in rows.iter().enumerate() {
+            for (i, (pick, name)) in rows.iter().enumerate() {
+                let pick = *pick;
                 let mut row = rest.cut_top(ROW);
                 row.cut_right(8.0);
                 let hovered = ui.hovers(row);
@@ -1037,8 +1051,8 @@ fn pages(ui: &mut Ui, area: Area, slot: &mut Slot, shown: usize, guide: &str) {
             (View::Guide, _) => guide_rows(ui, guide, width),
             (_, Some(answer)) => answer_rows(ui, answer, width),
             _ => {
-                let hint = "What the script says shows up here".to_owned();
-                vec![Row { text: hint.into(), look: Look::Plain(theme::FAINT), h: STEP }]
+                let hint = say!("What the script says shows up here");
+                vec![Row { text: hint, look: Look::Plain(theme::FAINT), h: STEP }]
             }
         };
     }
@@ -1097,11 +1111,11 @@ fn answer_rows(ui: &mut Ui, answer: &Answer, width: f32) -> Vec<Row> {
         rows.extend(cut(line, columns).into_iter().map(row));
     }
     let end = match (answer.ok, answer.changed) {
-        (true, true) => "Done. Ctrl Z takes it back.",
-        (true, false) => "Done. Nothing changed.",
-        (false, _) => "Nothing changed.",
+        (true, true) => say!("Done. Ctrl Z takes it back."),
+        (true, false) => say!("Done. Nothing changed."),
+        (false, _) => say!("Nothing changed."),
     };
-    rows.push(Row { text: end.into(), look: Look::Prose, h: STEP + 4.0 });
+    rows.push(Row { text: end, look: Look::Prose, h: STEP + 4.0 });
     rows
 }
 
@@ -1145,6 +1159,12 @@ mod tests {
         for e in &FOR_SHEETS {
             assert_eq!(ecad_script::check_on_sheets(e), "", "{e}");
         }
+    }
+
+    #[test]
+    fn examples_are_named_in_every_language() {
+        let all: Vec<_> = FOR_BOARDS.iter().chain(&FOR_SHEETS).map(|e| name_of(e)).collect();
+        assert_eq!(all, NAMES_OF_EXAMPLES);
     }
 
     #[test]

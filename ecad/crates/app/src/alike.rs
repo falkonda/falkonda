@@ -166,7 +166,7 @@ impl App {
         }
         let [w, h] = self.camera.size().map(|v| v as f32 / self.ui.scale);
         let middle = Area::new(w / 2.0 + 130.0, h * 0.3, 0.0, 0.0);
-        self.menu = Some(Menu::of_alike(under.unwrap_or(middle), ways.into_iter().map(|w| w.0.into()).collect()));
+        self.menu = Some(Menu::of_alike(under.unwrap_or(middle), ways.into_iter().map(|w| w.0).collect()));
     }
 
     pub(crate) fn select_alike(&mut self, option: &str) {

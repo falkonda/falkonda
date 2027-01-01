@@ -609,7 +609,7 @@ impl View<'_> {
             let row = self.rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
             let on = used.contains(&layer);
             let name = self.doc.layer_name(layer).to_owned();
-            if self.ui.check(&format!("way out on {name}"), row, &name, on) {
+            if self.ui.check(&format!("way out on {}", name.english()), row, &name, on) {
                 let mut layers = used.clone();
                 match on {
                     true => layers.retain(|l| *l != layer),

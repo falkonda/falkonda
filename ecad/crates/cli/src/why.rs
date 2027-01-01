@@ -23,7 +23,7 @@ pub fn run(board: &str, places: &[&str]) -> crate::Outcome {
         all(&board, &advisor, currents.as_ref(), watts);
         return Ok(ExitCode::SUCCESS);
     }
-    let name = |l: Layer| layer(&board, l);
+    let name = |l: Layer| layer(&board, l).into();
     let isolation = ecad_isolation::Reasons::new(&board, &advisor.roles);
     for place in places {
         let mut parts = board.footprints.iter().zip(0..);
@@ -109,7 +109,7 @@ fn shape(copper: &Laid) -> Shape {
 
 /// What could be better anywhere, and how much is fine.
 fn all(board: &Board, advisor: &Advisor, currents: Option<&Currents>, watts: Option<&[f64]>) {
-    let judged = advisor.judge(board, currents, watts, &|l| layer(board, l));
+    let judged = advisor.judge(board, currents, watts, &|l| layer(board, l).into());
     let tracks = board.tracks.iter().map(Laid::Track);
     let every: Vec<Laid> = tracks.chain(board.vias.iter().map(Laid::Via)).collect();
     let mut last = None;

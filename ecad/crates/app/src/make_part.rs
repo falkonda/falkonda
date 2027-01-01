@@ -228,7 +228,7 @@ impl NewPart {
             let name = self.text(Spot::Name).trim();
             let symbol = Symbol {
                 // The picture need not wait for it.
-                name: if name.is_empty() { "New part".to_owned() } else { name.to_owned() },
+                name: if name.is_empty() { say!("New part").english().to_owned() } else { name.to_owned() },
                 pins: table.pins.clone(),
                 reference: self.text(Spot::Letter).trim().to_uppercase(),
                 description: self.text(Spot::About).trim().to_owned(),

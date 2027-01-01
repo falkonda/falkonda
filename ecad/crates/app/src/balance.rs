@@ -24,12 +24,12 @@ struct Found {
     /// How this board gets its dots if nobody chooses.
     usual: Way,
     /// What each layer is called.
-    names: Vec<(Layer, String)>,
+    names: Vec<(Layer, Said)>,
 }
 
 impl Found {
-    fn name(&self, layer: Layer) -> String {
-        self.names.iter().find(|n| n.0 == layer).map_or_else(|| layer.name(), |n| n.1.clone())
+    fn name(&self, layer: Layer) -> Said {
+        self.names.iter().find(|n| n.0 == layer).map_or_else(|| Said::name(layer.name()), |n| n.1.clone())
     }
 }
 
@@ -296,7 +296,7 @@ fn percent(share: f64) -> String {
 }
 
 /// What a layer has now, and what the dots make of it.
-fn told(plan: &Plan, sheet: &Sheet, name: impl Fn(Layer) -> String) -> (Said, Said) {
+fn told(plan: &Plan, sheet: &Sheet, name: impl Fn(Layer) -> Said) -> (Said, Said) {
     let layer = sheet.layer;
     let dots = plan.added.iter().find(|a| a.layer == layer);
     let now = plan.now.as_ref().and_then(|n: &Look| n.sheet(layer)).filter(|s| s.share > sheet.share + 0.005);
@@ -311,7 +311,7 @@ fn told(plan: &Plan, sheet: &Sheet, name: impl Fn(Layer) -> String) -> (Said, Sa
             say!("{} {kind} of {} mm, {} mm apart", a.dots.len(), format_mm(a.size), format_mm(a.gap))
         }
         _ if plan.full.contains(&layer) => say!("No room for dots: tracks, or lines that need room around them"),
-        (None, Some(why)) if sheet.need.is_some() => (why[..1].to_uppercase() + &why[1..]).into(),
+        (None, Some(why)) if sheet.need.is_some() => why.sentence(),
         _ if sheet.share < LOTS => say!("Fine as it is"),
         _ => say!("A lot, as a ground should have"),
     };
@@ -332,7 +332,7 @@ fn list(ui: &mut Ui, area: Area, page: &mut Balance, found: &Found, plan: &Plan,
             let name = found.name(s.layer);
             let on = page.wish.layers.as_ref().unwrap_or(&ticked).contains(&s.layer);
             let mut tick = row.cut_left(26.0);
-            if ui.check(&format!("dots {name}"), tick.cut_top(24.0), "", on) {
+            if ui.check(&format!("dots {}", name.english()), tick.cut_top(24.0), "", on) {
                 let mut all = page.wish.layers.clone().unwrap_or_else(|| ticked.clone());
                 if on { all.retain(|l| *l != s.layer) } else { all.push(s.layer) }
                 page.wish.layers = Some(all);

@@ -2,6 +2,7 @@
 //! so on Linux and Windows the window runs in a process of its own. If it never shows a picture,
 //! other ways to draw are tried, and if none works the user is told why.
 
+use ecad_say::{Language, Said, code, say, word};
 use crate::recent::own_file;
 use crate::window;
 use ecad_tell::Letter;
@@ -89,17 +90,17 @@ fn ways() -> Vec<Way> {
     let has = |name| std::env::var_os(name).is_some_and(|v: std::ffi::OsString| !v.is_empty());
     let way = |name, set, value| Way { name, set, value, without: &[] };
     let mut all = vec![
-        way("The usual way", None, ""),
-        way("The graphics card that needs less power", Some(SMALL_CARD), "1"),
+        way(code("The usual way"), None, ""),
+        way(code("The graphics card that needs less power"), Some(SMALL_CARD), "1"),
     ];
     if has("DISPLAY") && (has("WAYLAND_DISPLAY") || has("WAYLAND_SOCKET")) {
         let without = &["WAYLAND_DISPLAY", "WAYLAND_SOCKET"];
-        all.push(Way { name: "X11 instead of Wayland", set: None, value: "", without });
+        all.push(Way { name: code("X11 instead of Wayland"), set: None, value: "", without });
     }
     if cfg!(windows) {
-        all.push(way("DirectX instead of Vulkan", Some("WGPU_BACKEND"), "dx12"));
+        all.push(way(code("DirectX instead of Vulkan"), Some("WGPU_BACKEND"), "dx12"));
     }
-    all.push(way("OpenGL instead of Vulkan", Some("WGPU_BACKEND"), "gl"));
+    all.push(way(code("OpenGL instead of Vulkan"), Some("WGPU_BACKEND"), "gl"));
     all
 }
 
@@ -127,12 +128,10 @@ fn watched(folder: &Path, args: &[OsString]) -> Result<(), window::Error> {
         let said = last_lines(&String::from_utf8_lossy(&said));
         let _ = write!(tried, "\n{}: {}\n{said}\n", way.name, ending(end));
         if seen.exists() {
-            result = Err("Falkonda had to close because of a mistake in it or in the graphics \
-                driver. Work that was not saved is offered at the next start."
-                .into());
+            result = Err(word!("Falkonda had to close because of a mistake in it or in the graphics driver. Work that was not saved is offered at the next start.").into());
             break;
         }
-        result = Err("Falkonda cannot open its window on this computer.".into());
+        result = Err(word!("Falkonda cannot open its window on this computer.").into());
     }
     let _ = std::fs::remove_file(&log);
     let _ = std::fs::remove_file(&seen);
@@ -142,13 +141,13 @@ fn watched(folder: &Path, args: &[OsString]) -> Result<(), window::Error> {
 fn ending(end: ExitStatus) -> String {
     #[cfg(unix)]
     if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&end) {
-        return format!("ended by the system (signal {signal})");
+        return ecad_say::plain!("ended by the system (signal {signal})");
     }
     match end.code() {
-        Some(101) => "stopped by a mistake".to_owned(),
+        Some(101) => code("stopped by a mistake").to_owned(),
         // Windows gives the reason as a number, such as 0xC0000005 for wrong use of memory.
-        Some(code) if cfg!(windows) && code < 0 => format!("ended by the system ({code:#X})"),
-        _ => "did not work".to_owned(),
+        Some(code) if cfg!(windows) && code < 0 => ecad_say::plain!("ended by the system ({code:#X})"),
+        _ => code("did not work").to_owned(),
     }
 }
 
@@ -198,11 +197,12 @@ pub fn report(problem: &str) {
     }
     let kept = keep(problem);
     let letter = letter(problem);
-    let mut text = asks(problem, &letter);
+    let language = crate::tongue::chosen();
+    let mut text = asks(problem, &letter, &language);
     if let Some(f) = &kept {
-        let _ = write!(text, "\n\nAll of it is on this computer in {}", f.display());
+        let _ = write!(text, "\n\n{}", say!("All of it is on this computer in {}", f.display().to_string()).shown(&language));
     }
-    match ask(&text) {
+    match ask(&text, &language) {
         Some(true) => {
             if let Err(e) = crate::desk::show(Path::new(&letter.link())) {
                 let _ = writeln!(std::io::stderr(), "error: {e}");
@@ -219,14 +219,19 @@ pub fn report(problem: &str) {
 }
 
 /// What happened, and word for word what a report would say.
-fn asks(problem: &str, letter: &Letter) -> String {
+fn asks(problem: &str, letter: &Letter, language: &Language) -> String {
     let first = problem.lines().next().unwrap_or_default();
-    let mut text = format!(
-        "{first}\n\nWould you like to report it, so that it gets repaired? A form on GitHub opens in \
-         the browser with the text below. Nothing is sent before you press the button there, and \
-         everybody can read it then.\n"
-    );
+    let asks = say!("Would you like to report it, so that it gets repaired? A form on GitHub opens in the browser with the text below. Nothing is sent before you press the button there, and everybody can read it then.");
+    let first = Said::known(first.to_owned());
+    let mut text = format!("{}\n\n{}\n", first.shown(language), asks.shown(language));
     for (name, value) in letter.along() {
+        let name = match name {
+            "Version" => say!("Version"),
+            "Computer" => say!("Computer"),
+            "Report" => say!("Report"),
+            other => Said::known(other),
+        };
+        let name = name.shown(language);
         let _ = match value.contains('\n') {
             true => write!(text, "\n\n{name}:\n{value}"),
             false => write!(text, "\n{name}: {value}"),
@@ -236,7 +241,8 @@ fn asks(problem: &str, letter: &Letter) -> String {
 }
 
 /// Yes, no, or no way to ask.
-fn ask(text: &str) -> Option<bool> {
+fn ask(text: &str, language: &Language) -> Option<bool> {
+    let (yes, no) = (say!("Report it").shown(language).into_owned(), say!("Close").shown(language).into_owned());
     if cfg!(any(windows, target_os = "macos")) {
         let dialog = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error);
         let dialog = dialog.set_title(crate::NAME).set_description(text);
@@ -245,10 +251,10 @@ fn ask(text: &str) -> Option<bool> {
     }
     let zenity = [
         "--question", "--no-markup", "--width=640", "--title=Falkonda",
-        "--ok-label=Report it", "--cancel-label=Close", "--text",
+        &format!("--ok-label={yes}"), &format!("--cancel-label={no}"), "--text",
     ];
     let kdialog =
-        ["--title", crate::NAME, "--yes-label", "Report it", "--no-label", "Close", "--warningyesno"];
+        ["--title", crate::NAME, "--yes-label", &yes, "--no-label", &no, "--warningyesno"];
     let mut dialogs = [("zenity", &zenity[..]), ("kdialog", &kdialog[..])];
     if std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.contains("KDE")) {
         dialogs.reverse();

@@ -189,7 +189,7 @@ fn tell(board: &Board, name: &str, a: &Along, w: &Weave, few: usize) {
     if more > 0 {
         println!("  and smaller ones: {more}. The name of the net shows all of them");
     }
-    println!("  {}", w.words(a.needs.bit, |l| l.name().to_string()).english());
+    println!("  {}", w.words(a.needs.bit, |l| l.name().into()).english());
 }
 
 fn tell_mended(name: &str, m: Option<&Mended>) {

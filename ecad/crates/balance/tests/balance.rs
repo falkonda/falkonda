@@ -41,7 +41,7 @@ fn a_bare_layer_is_found() {
     assert!((0.021..0.028).contains(&front.share), "{}", front.share);
     assert_eq!((front.need, back.need), (Some(Need::Little), Some(Need::Little)));
     assert_eq!(back.other, Some(Layer::F_CU));
-    assert_eq!(front.says(|l| l.name()).unwrap(), "which is little");
+    assert_eq!(front.says(|l| l.name().into()).unwrap(), "which is little");
 }
 
 #[test]
