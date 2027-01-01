@@ -120,6 +120,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `cadstar` | Reads boards, schematics and libraries of CADSTAR |
 | `pcad` | Reads boards, schematics and libraries of P-CAD, as text |
 | `ltspice` | Reads schematics and symbols of LTspice, with all that its simulation needs |
+| `sprint` | Reads boards and library parts of Sprint-Layout 6, with its planes as they are |
+| `geda` | Reads boards, schematics, symbols and footprints of gEDA and Lepton EDA |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |

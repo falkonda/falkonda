@@ -32,7 +32,7 @@ pub struct Imported {
 pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
     "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt", "dip",
-    "dch", "cpa", "csa",
+    "dch", "cpa", "csa", "lay6", "lay",
     "gbr", "gtl", "gbl", "drl", "xln", "gbrjob", "tgz", "gz", "tar",
 ];
 
@@ -60,7 +60,8 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
             .or_else(|| ecad_pads::import_pair(&name, &data, &other))
             .or_else(|| ecad_diptrace::import_pair(&name, &data, &other))
             .or_else(|| ecad_cadstar::import_pair(&name, &data, &other))
-            .or_else(|| ecad_pcad::import_pair(&name, &data, &other));
+            .or_else(|| ecad_pcad::import_pair(&name, &data, &other))
+            .or_else(|| ecad_geda::import_pair(&name, (&data, path), (&other, &partner)));
         if let Some(mut design) = pair {
             let file = partner.file_name().unwrap_or_default().to_string_lossy();
             let text = format!("{file} was brought along, because it has the same parts and nets");
@@ -86,10 +87,21 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_ltspice::import(&name, &data, &files) {
         return Ok(Some(design));
     }
+    let file = path.file_name().unwrap_or_default().to_string_lossy();
+    if !ecad_sprint::is_part(&file)
+        && let Some(design) = ecad_sprint::import(&name, &data)
+    {
+        return Ok(Some(design));
+    }
+    if let Some(design) = ecad_geda::import(&name, &data, Some(path)) {
+        return Ok(Some(design));
+    }
     let trouble = ecad_pads::trouble(&data)
         .or_else(|| ecad_diptrace::trouble(&data))
         .or_else(|| ecad_cadstar::trouble(&data))
-        .or_else(|| ecad_pcad::trouble(&data));
+        .or_else(|| ecad_pcad::trouble(&data))
+        .or_else(|| ecad_sprint::trouble(&file, &data))
+        .or_else(|| ecad_geda::trouble(&data));
     if let Some(why) = trouble {
         return Err(io::Error::other(why));
     }

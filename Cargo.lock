@@ -2215,6 +2215,7 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geda",
  "ecad-geom",
  "ecad-gerber",
  "ecad-import",
@@ -2224,6 +2225,17 @@ dependencies = [
  "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-sprint",
+]
+
+[[package]]
+name = "ecad-geda"
+version = "0.2.0"
+dependencies = [
+ "dunce",
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
 ]
 
 [[package]]
@@ -3090,6 +3102,15 @@ dependencies = [
 [[package]]
 name = "ecad-spice"
 version = "0.2.0"
+
+[[package]]
+name = "ecad-sprint"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+]
 
 [[package]]
 name = "ecad-stackup"
