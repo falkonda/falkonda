@@ -19,6 +19,8 @@ pub(crate) enum As {
     Gltf,
     /// Three pictures: from the front, from the back and at an angle.
     Photo,
+    /// Parts, pins and nets, for whoever repairs it.
+    Repair,
     /// For any browser, with the schematic.
     Share,
 }
@@ -32,6 +34,7 @@ impl As {
             As::Page => [" soldering", "html"],
             As::Gltf => ["", "glb"],
             As::Photo => [" picture", "png"],
+            As::Repair => ["", "brd"],
             As::Share => [" design", "html"],
         }
     }
@@ -44,6 +47,7 @@ impl As {
             As::Page => ecad_hand::MARK.as_bytes(),
             As::Gltf => b"\"generator\":\"Falkonda\"",
             As::Photo => b"Software\0Falkonda",
+            As::Repair => ecad_fab::VIEW_MARK.as_bytes(),
             As::Share => ecad_show::MARK.as_bytes(),
         }
     }
@@ -91,6 +95,12 @@ fn save_page(board: &Board, path: &Path) -> std::io::Result<Written> {
 fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: Compute) -> std::io::Result<Written> {
     if kind == As::Page {
         return save_page(board, path);
+    }
+    if kind == As::Repair {
+        let (file, (text, parts)) = (free(path, kind), ecad_fab::board_view(board));
+        ecad_save::write(&file, text)?;
+        let says = vec!["OpenBoardView opens it: click a pin to see its net everywhere. Tracks are not in such files".to_owned()];
+        return Ok(Written { file, parts, says, has_outline: true });
     }
     let mut finder = Finder::new(Places::of_user(path.parent().unwrap_or(Path::new("."))));
     let space = Space::new(board, &mut finder);
@@ -140,7 +150,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
             says.push("Two more show it straight from the front and from the back".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
-        As::Page | As::Share => unreachable!("it needs no bodies"),
+        As::Page | As::Repair | As::Share => unreachable!("it needs no bodies"),
     }
 }
 

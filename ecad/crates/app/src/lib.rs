@@ -74,6 +74,8 @@ mod order;
 mod name_pair;
 mod tie;
 mod motif;
+mod array;
+mod keyboard;
 mod corners;
 mod cuts;
 mod course;

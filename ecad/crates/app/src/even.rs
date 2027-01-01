@@ -175,7 +175,7 @@ impl App {
                 return self.tell(format!("{words}. Unlock them, or select others"), true);
             }
         };
-        let moves: Vec<Move> = order(&things, &by).into_iter().map(|i| Move { node: nodes[i], by: by[i] }).collect();
+        let moves: Vec<Move> = order(&things, &by).into_iter().map(|i| Move::to(nodes[i], by[i])).collect();
         if moves.is_empty() {
             let words = match way {
                 Way::Grid => format!("All of it is on the grid of {} already", self.unit.length(f64::from(grid))),
@@ -189,6 +189,12 @@ impl App {
             let what = Several { moves, follow: self.take_tracks };
             return self.commit(label, &what, |_| None);
         }
+        self.send_moves(moves, label);
+    }
+
+    /// Lets the router move them, with their tracks if that is wanted.
+    pub(crate) fn send_moves(&mut self, moves: Vec<Move>, label: &'static str) {
+        let Some(doc) = &self.doc else { return };
         let (board, version) = (doc.board.clone(), doc.versions.now());
         let moved: Vec<NodeId> = moves.iter().map(|m| m.node).collect();
         let held = self.held(&moved);

@@ -1,6 +1,7 @@
 use crate::around::texts;
 use crate::track::{point, save};
 use ecad_board::Board;
+use ecad_even::array::{Pattern, usual_circle, usual_grid};
 use ecad_even::{FINE, Move, Thing, Way, bumps, make_way, move_all, offsets, order, place_of, within};
 use ecad_geom::{Pt, Rect, format_mm, parse_mm};
 use ecad_route::Settings;
@@ -61,7 +62,7 @@ fn plan(names: &[&str], nodes: &[NodeId], things: &[Thing], way: Way, grid: i32)
     for (name, by) in names.iter().zip(&by).filter(|(_, by)| **by != Pt::default()) {
         println!("{name}: by {}, {} mm", format_mm(by.x), format_mm(by.y));
     }
-    Ok(order.into_iter().map(|i| Move { node: nodes[i], by: by[i] }).collect())
+    Ok(order.into_iter().map(|i| Move::to(nodes[i], by[i])).collect())
 }
 
 fn on_board(
@@ -88,17 +89,23 @@ fn on_board(
     if moves.is_empty() {
         return Ok(ExitCode::SUCCESS);
     }
+    finish(&old, &moves, label, file, [follow, write, anyway])
+}
+
+/// Moves them, if nothing lies on anything afterwards, and writes the board.
+pub(crate) fn finish(old: &Board, moves: &[Move], label: &str, file: &str, [follow, write, anyway]: [bool; 3]) -> crate::Outcome {
+    let nodes: Vec<NodeId> = moves.iter().map(|m| m.node).collect();
     let settings = Settings::default();
-    let done = move_all(&old, &moves, label, follow.then_some(&settings), PATIENCE, false)?;
+    let done = move_all(old, moves, label, follow.then_some(&settings), PATIENCE, false)?;
     let open = done.open.iter().map(|(net, at)| format!("no way for a track of {} at {}", old.nets[net.0 as usize], point(*at)));
-    let bumps = bumps(&old, &done.board, &nodes).into_iter().map(|(a, b)| format!("{a} would lie on {b}"));
+    let bumps = bumps(old, &done.board, &nodes).into_iter().map(|(a, b)| format!("{a} would lie on {b}"));
     let trouble: Vec<String> = open.chain(bumps).collect();
     if !trouble.is_empty() && write && !anyway {
         return Err(format!("this can't be done without trouble:\n  {}\n--anyway takes that", trouble.join("\n  ")).into());
     }
     trouble.iter().for_each(|t| println!("{t}"));
     let mut board = done.board;
-    ecad_draft::Follow::new(&old).go(&mut board, label)?;
+    ecad_draft::Follow::new(old).go(&mut board, label)?;
     if write { save(&mut board, file) } else { Ok(ExitCode::SUCCESS) }
 }
 
@@ -191,4 +198,82 @@ fn on_page(file: &str, way: Way, names: &[&str], follow: bool, write: bool, step
         crate::around::save(&design, &old)?;
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// `ecad array BOARD circle|grid PART... [--radius MM] [--center X Y] [--first DEGREES] [--over DEGREES] [--upright]
+/// [--columns N] [--step X Y] [--leave-tracks] [--try] [--anyway]`. `D1-D12` are all parts from the one to the other.
+pub fn array(file: &str, how: &str, words: &[&str]) -> crate::Outcome {
+    let old = Board::open(Path::new(file)).map_err(|e| format!("{file}: {e}"))?;
+    let (mut names, mut options): (Vec<String>, Vec<(&str, Vec<f64>)>) = Default::default();
+    let mut words = words.iter().peekable();
+    while let Some(word) = words.next() {
+        if !word.starts_with("--") {
+            names.extend(all_of(word));
+            continue;
+        }
+        let count = match *word {
+            "--radius" | "--first" | "--over" | "--columns" => 1,
+            "--center" | "--step" => 2,
+            "--upright" | "--leave-tracks" | "--try" | "--anyway" => 0,
+            _ => return Err(format!("unknown option {word}").into()),
+        };
+        let numbers: Vec<f64> = (0..count).filter_map(|_| words.next_if(|w| w.parse::<f64>().is_ok())?.parse().ok()).filter(|v: &f64| v.is_finite()).collect();
+        if numbers.len() < count {
+            return Err(format!("expected {count} number{} after {word}", if count == 1 { "" } else { "s" }).into());
+        }
+        options.push((word, numbers));
+    }
+    let has = |name: &str| options.iter().any(|o| o.0 == name);
+    let number = |name: &str| options.iter().find(|o| o.0 == name).map(|o| o.1.as_slice());
+    let mm = |v: f64| ecad_geom::round(v * 1e6);
+    let parts = ecad_even::array::named(&old, &names.iter().map(String::as_str).collect::<Vec<_>>())?;
+    if parts.len() < 2 {
+        return Err("this needs at least two parts, such as D1-D12".into());
+    }
+    let pattern = match how {
+        "circle" => {
+            let Pattern::Circle { mut center, mut radius, mut first, mut whole, turns } = usual_circle(&parts) else { unreachable!() };
+            if let Some([x, y]) = number("--center") {
+                center = Pt { x: mm(*x), y: mm(*y) };
+            }
+            number("--radius").iter().for_each(|v| radius = mm(v[0].abs()));
+            number("--first").iter().for_each(|v| first = v[0]);
+            number("--over").iter().for_each(|v| whole = v[0]);
+            println!("a circle of {} mm radius around {}", format_mm(radius), point(center));
+            Pattern::Circle { center, radius, first, whole, turns: turns && !has("--upright") }
+        }
+        "grid" => {
+            let Pattern::Grid { mut columns, mut step } = usual_grid(&parts) else { unreachable!() };
+            number("--columns").iter().for_each(|v| columns = (v[0] as usize).max(1));
+            if let Some([x, y]) = number("--step") {
+                step = [mm(*x), mm(*y)];
+            }
+            println!("{columns} in a row, {} and {} mm from one to the next", format_mm(step[0]), format_mm(step[1]));
+            Pattern::Grid { columns, step }
+        }
+        _ => return Err("expected circle or grid after the board".into()),
+    };
+    let moves = ecad_even::array::moves(&parts, &pattern);
+    if moves.is_empty() {
+        println!("nothing to do: they are there already");
+        return Ok(ExitCode::SUCCESS);
+    }
+    finish(&old, &moves, "Array of parts", file, [!has("--leave-tracks"), !has("--try"), has("--anyway")])
+}
+
+/// `D3-D6` is D3, D4, D5 and D6. Anything else is one name.
+fn all_of(word: &str) -> Vec<String> {
+    let split = |w: &str| {
+        let at = w.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+        Some((w[..at].to_owned(), w[at..].parse::<u32>().ok()?))
+    };
+    if let Some((a, b)) = word.split_once('-')
+        && let (Some((name, from)), Some((other, to))) = (split(a), split(b))
+        && name.eq_ignore_ascii_case(&other)
+        && from <= to
+        && to - from < 10_000
+    {
+        return (from..=to).map(|n| format!("{name}{n}")).collect();
+    }
+    vec![word.to_owned()]
 }

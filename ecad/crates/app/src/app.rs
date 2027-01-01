@@ -149,6 +149,8 @@ pub enum Request {
     ChooseModel(Option<PathBuf>),
     /// A picture or a drawing for the board.
     ChooseArt(Option<PathBuf>),
+    /// The layout of a keyboard.
+    ChooseKeyboard(Option<PathBuf>),
     /// A file of a network analyzer.
     ChooseMeasured(Option<PathBuf>),
     /// Wants the signal model of a chip, as `Event::File`. Starts in this folder.
@@ -208,7 +210,7 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | Keys | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | Photo | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | BoardView | Photo | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
                 || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
@@ -249,6 +251,7 @@ impl Command {
                     | ForCase
                     | Turning
                     | Gltf
+                    | BoardView
                     | Photo
                     | Share
                     | Soldering
@@ -481,6 +484,8 @@ pub struct App {
     pub(crate) tying: Option<crate::tie::Tying>,
     /// The window for logos, labels and codes.
     pub(crate) motifs: crate::motif::Motifs,
+    pub(crate) arrays: crate::array::Arrays,
+    pub(crate) keyboards: crate::keyboard::Keyboards,
     /// The page with all keys is open.
     pub(crate) keying: Option<crate::own_keys::Keying>,
     pub(crate) loosely: crate::model3d::Loosely,
@@ -697,6 +702,8 @@ impl App {
             dropping: None,
             tying: None,
             motifs: Default::default(),
+            arrays: Default::default(),
+            keyboards: Default::default(),
             keying: None,
             loosely: Default::default(),
             naming: None,
@@ -1325,6 +1332,7 @@ impl App {
             Command::Soldering => self.save_whole(crate::case_file::As::Page),
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
             Command::Gltf => self.save_whole(crate::case_file::As::Gltf),
+            Command::BoardView => self.save_whole(crate::case_file::As::Repair),
             Command::Photo => self.save_whole(crate::case_file::As::Photo),
             Command::Share => self.share(),
             Command::Number => self.number_parts(),
@@ -1339,6 +1347,8 @@ impl App {
             Command::Logo => self.design_motif(crate::motif::Of::File),
             Command::BoxedLabel => self.design_motif(crate::motif::Of::Words),
             Command::Barcode => self.design_motif(crate::motif::Of::Code),
+            Command::Array => self.design_array(),
+            Command::KeyLayout => self.choose_keyboard(),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
             Command::Variants => self.open_variants(),
@@ -1448,7 +1458,7 @@ impl App {
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
         let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
-            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Gltf | Photo | Soldering);
+            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Gltf | BoardView | Photo | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1787,6 +1797,9 @@ impl App {
                 if self.takes_script_for_key(&path) {
                     return;
                 }
+                if self.takes_keyboard(&path) {
+                    return;
+                }
                 if self.takes_art(&path) {
                     return;
                 }
@@ -1864,6 +1877,8 @@ impl App {
             || self.dropping.is_some()
             || self.tying.is_some()
             || self.motifs.is_open()
+            || self.arrays.is_open()
+            || self.keyboards.is_open()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -1910,6 +1925,7 @@ impl App {
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
             || self.motifs.is_typing()
+            || self.arrays.is_typing()
             || self.keying.is_some() && !self.chooses_key()
             || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
@@ -1943,7 +1959,7 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
-        let query = query.or(self.motifs.line());
+        let query = query.or(self.motifs.line()).or(self.arrays.line());
         let query = query.or(self.keying.as_mut().and_then(|k| k.line()));
         let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
@@ -1989,6 +2005,8 @@ impl App {
             || self.dropping.is_some()
             || self.tying.is_some()
             || self.motifs.is_open()
+            || self.arrays.is_open()
+            || self.keyboards.is_open()
             || self.arrival.is_some()
             || self.followed.is_some()
             || self.newer.is_some()
@@ -2056,6 +2074,8 @@ impl App {
             || self.dropping.is_some()
             || self.tying.is_some()
             || self.motifs.is_open()
+            || self.arrays.is_open()
+            || self.keyboards.is_open()
             || self.catching
             || self.prefs_open
             || self.about_open

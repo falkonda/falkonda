@@ -1,0 +1,16 @@
+[package]
+name = "ecad-switches"
+description = "Places the switches of a keyboard by its layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-board.workspace = true
+ecad-even.workspace = true
+ecad-geom.workspace = true
+ecad-sexpr.workspace = true
+
+[lints]
+workspace = true

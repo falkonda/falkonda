@@ -58,7 +58,7 @@ pub fn make_way(before: Option<&Board>, now: &Board, moved: &[NodeId], fits: imp
             match free_place(&t, &others, |r| !has_to_fit || fits(r)) {
                 Some(by) => {
                     let there = Thing { room: shift(t.room, by), face: shift(t.face, by), ..t };
-                    out.moves.push(Move { node: n, by });
+                    out.moves.push(Move::to(n, by));
                     settled.push((n, there));
                     pushers.push((n, there));
                 }

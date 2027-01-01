@@ -97,6 +97,7 @@ mod together;
 mod swap;
 mod switch_on;
 mod model3d;
+mod array;
 mod motif;
 mod tie;
 mod own_keys;

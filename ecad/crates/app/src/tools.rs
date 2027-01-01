@@ -163,6 +163,7 @@ commands! {
     Logo "Image or logo" "" Draw Logo Board Board "A picture or a drawing as print, as shining copper or in all colours of the board",
     BoxedLabel "Label in a box" "" Draw BoxedLabel Board Board "Words in a filled box, as beside plugs and buttons",
     Barcode "QR code or barcode" "" Draw Barcode Board Board "A link or a serial number that a phone reads from the board",
+    KeyLayout "Keyboard layout" "" Draw KeyLayout Board Parts "Switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says",
     Model3d "Insert 3D model" "" Draw Model3d Board Board "A screw, a heat sink or a display that belongs to no part",
 
     // Change
@@ -208,6 +209,7 @@ commands! {
     SpreadDown "Distribute vertically" "" Change SpreadDown Any Three "The same gaps from top to bottom. The first and the last one stay",
     ToGrid "Align to grid" "" Change ToGrid Any PartSelected "Each selected part goes to the next point of the grid",
     PushAside "Push aside" "" Change PushAside Board PartOnBoard "Parts that lie in the way of the selected ones make room, with their tracks",
+    Array "Circular or grid array" "" Change Array Board Two "LEDs in a ring, or parts in rows: how many, how far apart, and it shows how they will stand",
 
     // Repeat and reuse
     Duplicate "Duplicate" "Ctrl D" Reuse Duplicate Any Selected "One more of it, on the pointer",
@@ -309,6 +311,7 @@ commands! {
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     Gltf "Export 3D for Blender" "" Make Gltf Board Parts "A glTF file, also for web pages: the board with all parts, each with its name",
+    BoardView "Export board view" "" Make BoardView Board Parts "For OpenBoardView: whoever repairs the board sees each pin and its net, without the design",
     Photo "Render picture" "" Make Photo Board Parts "The finished board from the front, the back and at an angle, for a shop or a guide",
     Share "Share as web page" "" Make Share Any Design "For somebody without a program for boards: all sheets and the board in any browser",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
@@ -395,7 +398,7 @@ pub(crate) mod on {
     use super::Command::{self, *};
 
     pub const PART: &[Command] = &[
-        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, PushAside, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
+        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, PushAside, Array, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
     ];
     pub const SYMBOL: &[Command] = &[
         Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,
@@ -413,7 +416,7 @@ pub(crate) mod on {
     pub const DRAWN: &[Command] = &[Move, Turn, Swap, Delete, Edit, Lock, Alike, Duplicate, What, ZoomToSelection];
     pub const SEVERAL: &[Command] = &[
         Move, Turn, Swap, Delete, Value, Width, Footprint, Lock, Keep, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross,
-        SpreadDown, Duplicate, Blocks, ZoomToSelection,
+        SpreadDown, Array, Duplicate, Blocks, ZoomToSelection,
     ];
     /// Nothing is there.
     pub const BOARD: &[Command] = &[

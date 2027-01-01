@@ -51,6 +51,8 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Slot => (3.4, "Click where the mill goes in and where it comes out.", slot),
         Command::SquareEnds => (3.0, "The end gets corners, exactly where the track ends.", square_ends),
         Command::PushAside => (3.2, "What lies on the selected part goes to the nearest free place.", push_aside),
+        Command::Array => (3.6, "Say how wide, and all of them stand on one circle.", array),
+        Command::KeyLayout => (3.6, "Drop the file of the layout, and each switch finds its key.", key_layout),
         Command::ToGrid => (3.2, "Parts a little beside the grid go to its next point.", to_grid),
         Command::TurnView => (3.4, "By a quarter, for your eyes only. The board stays as it is.", turn_view),
         Command::Catch => (3.8, "How wide the grid is, and whether the pointer goes to it and to pads.", catch),
@@ -95,6 +97,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Review => (4.0, "Tick each point. If the design changes, you are told to look again.", review),
         Command::Turning => (4.0, "They click the picture and turn the board, with nothing to install but a PDF reader.", space),
         Command::Gltf => (4.0, "Blender opens it, and each part can be moved.", space),
+        Command::BoardView => (4.0, "Hold a probe to a pin, and the file says its net and where else it is.", first_on),
         Command::Photo => (4.0, "Three pictures, with nothing behind the board.", space),
         Command::Share => (4.4, "Send the file, or put it on a website. A click finds a net on the sheets and on the board.", signal),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
@@ -1487,6 +1490,32 @@ fn push_aside(s: &mut Stage) {
     let (b, c) = ((x + 27.0).max(62.0), (x + 54.0).max(88.0));
     for (x, color) in [(b, front()), (c, front()), (x, good())] {
         s.field([x - 12.0, 34.0], [x + 12.0, 62.0], 2.0, color);
+    }
+}
+
+fn array(s: &mut Stage) {
+    board(s, BOARD);
+    let near = s.since(0.7, 1.0);
+    for i in 0..8 {
+        let turn = i as f32 * TAU / 8.0;
+        let to = [68.0 + 27.0 * turn.sin(), 48.0 - 27.0 * turn.cos()];
+        let [x, y] = mix([20.0 + 13.7 * i as f32, 76.0], to, near);
+        s.field([x - 4.5, y - 4.5], [x + 4.5, y + 4.5], 1.5, front());
+    }
+}
+
+fn key_layout(s: &mut Stage) {
+    board(s, BOARD);
+    let near = s.since(0.7, 1.0);
+    // Three rows, each a little further to the right, and a long key below.
+    for i in 0..13 {
+        let (row, n) = (i / 4, i % 4);
+        let wide = if row == 3 { 24.0 } else { 7.0 };
+        let to = if row == 3 { [68.0, 76.0] } else { [34.0 + 5.0 * row as f32 + 18.0 * n as f32, 22.0 + 18.0 * row as f32] };
+        let from = [20.0 + 8.0 * i as f32, 48.0];
+        let [x, y] = mix(from, to, near);
+        let w = 3.5 + (wide - 3.5) * near;
+        s.field([x - w, y - 7.0], [x + w, y + 7.0], 2.0, front());
     }
 }
 

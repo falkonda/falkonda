@@ -65,6 +65,8 @@ ecad-product = { path = "crates/product" }
 ecad-together = { path = "crates/together" }
 ecad-pins = { path = "crates/pins" }
 ecad-swap = { path = "crates/swap" }
+ecad-switches = { path = "crates/switches" }
+ecad-winding = { path = "crates/winding" }
 ecad-probes = { path = "crates/probes" }
 ecad-balance = { path = "crates/balance" }
 ecad-backdrill = { path = "crates/backdrill" }

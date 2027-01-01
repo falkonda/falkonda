@@ -1059,6 +1059,7 @@ dependencies = [
  "ecad-stackup",
  "ecad-step",
  "ecad-swap",
+ "ecad-switches",
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
@@ -1454,6 +1455,7 @@ dependencies = [
  "ecad-stackup",
  "ecad-step",
  "ecad-swap",
+ "ecad-switches",
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
@@ -2895,6 +2897,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-switches"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-even",
+ "ecad-geom",
+ "ecad-sexpr",
+]
+
+[[package]]
 name = "ecad-table"
 version = "0.2.0"
 dependencies = [
@@ -3063,6 +3075,16 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-shape",
+]
+
+[[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fields",
+ "ecad-geom",
+ "ecad-sexpr",
 ]
 
 [[package]]

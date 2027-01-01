@@ -1,5 +1,6 @@
 //! Lines things up and spreads them evenly. What comes out never lies on top of each other, if it did not before.
 
+pub mod array;
 mod board;
 mod push;
 

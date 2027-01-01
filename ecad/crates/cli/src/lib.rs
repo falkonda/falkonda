@@ -70,6 +70,7 @@ mod netlist;
 mod new;
 mod number;
 mod parts;
+mod keyboard;
 mod line_up;
 mod phone;
 mod pins;
@@ -116,6 +117,7 @@ mod tune;
 mod update;
 pub mod upgrade;
 mod variants;
+mod view;
 mod vias;
 mod shape;
 mod why;
@@ -190,6 +192,7 @@ ecad: tools for KiCad boards and schematics
       --width 2000  --on white  how many points across; a ground behind it, also as #RRGGBB
   ecad glb BOARD OUT.glb        the board with its parts for Blender and web pages (glTF 2.0), each part by its name
                                 Both take --no-parts, --all-parts, --flat, --fold, --variant NAME
+  ecad board-view BOARD OUT.brd  parts, pins and nets for OpenBoardView, which shows a repairer what a probe touches
   ecad art BOARD PICTURE        puts a logo or a picture on the board: SVG, PNG, JPEG, GIF, BMP or WebP
       --as print                as print, or bare (copper that shines), copper, open (without solder mask), or colors:
                                 each place gets the look of the board that is closest, from print, gold and mask
@@ -638,6 +641,12 @@ ecad: tools for KiCad boards and schematics
       put BOARD X,Y,Z [--turn DEGREES] [--over]    puts a board somewhere, or with free where its plugs want it
       make FOLDER               files for the factory of each board, one parts list, tables and drawings of the cables
       --json                    for programs
+  ecad array BOARD circle PART...   parts in a circle, as LEDs of a clock. D1-D12 are all from the one to the other
+      --radius MM  --center X Y   --first DEGREES  --over 180   from the top clockwise; --upright doesn't turn them
+  ecad array BOARD grid PART...     in rows, as keys or pixels: --columns N  --step X Y
+  ecad keyboard BOARD LAYOUT.json   switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says.
+                                The first switch stays, and if its diode was placed beside it, all others lie alike;
+                                --pitch MM  --leave-diodes  --try
   ecad line-up BOARD|SCHEMATIC HOW PART...
                                 lines parts up or spreads them evenly, with their tracks or wires. HOW is left,
                                 right, top, bottom, column (middles one below the other), row (beside each
@@ -1001,6 +1010,8 @@ pub fn run() -> ExitCode {
         ["panel", file, folder, options @ ..] => panel::run(file, folder, options),
         ["product", file, words @ ..] => product::run(file, words),
         ["line-up", file, options @ ..] => line_up::run(file, options),
+        ["array", file, how, options @ ..] => line_up::array(file, how, options),
+        ["keyboard", file, layout, options @ ..] => keyboard::run(file, layout, options),
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
@@ -1022,6 +1033,7 @@ pub fn run() -> ExitCode {
         ["code", file, text, options @ ..] => art::code(file, text, options),
         ["photo", file, out, options @ ..] => pdf3d::run(pdf3d::To::Photo, file, out, options),
         ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
+        ["board-view", file, out] => view::run(file, out),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),

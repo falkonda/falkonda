@@ -18,10 +18,28 @@ const ROUGH: Nm = 10_000;
 const MARGIN: Nm = 250_000;
 
 /// Something that goes somewhere.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Move {
     pub node: NodeId,
     pub by: Pt,
+    /// A part turns around its own point, counterclockwise as seen on the screen.
+    pub turn: Angle,
+    /// It goes to the other side of the board, with left and right swapped, before it turns.
+    pub flips: bool,
+}
+
+impl Move {
+    pub fn to(node: NodeId, by: Pt) -> Move {
+        Move { node, by, turn: Angle::ZERO, flips: false }
+    }
+
+    pub fn is_none(&self) -> bool {
+        self.by == Pt::default() && self.turn.normalized() == Angle::ZERO && !self.flips
+    }
+
+    fn is_slide(&self) -> bool {
+        !self.flips && self.turn.normalized() == Angle::ZERO
+    }
 }
 
 /// The board afterwards.
@@ -99,8 +117,9 @@ pub fn move_all(
 ) -> Result<Done, EditError> {
     let mut out = Done { board: board.clone(), open: Vec::new() };
     // Neighbours that go the same way go together.
-    for (i, all) in moves.chunk_by(|a, b| a.by == b.by).enumerate() {
-        let (by, nodes) = (all[0].by, all.iter().map(|m| m.node).collect::<Vec<_>>());
+    for (i, all) in moves.chunk_by(|a, b| a.by == b.by && a.is_slide() && b.is_slide()).enumerate() {
+        let (Move { by, turn, flips, .. }, nodes) = (all[0], all.iter().map(|m| m.node).collect::<Vec<_>>());
+        let about = out.board.footprints.iter().find(|f| nodes.contains(&f.node)).map_or(pt(0, 0), |f| f.transform.translate);
         let settings = settings.filter(|_| has_tracks(&out.board, &nodes));
         let mut changes = None;
         if let Some(settings) = settings {
@@ -112,9 +131,8 @@ pub fn move_all(
             let parts = (0..b.footprints.len()).filter(|&i| nodes.contains(&b.footprints[i].node)).map(at);
             let vias = (0..b.vias.len()).filter(|&i| nodes.contains(&b.vias[i].node)).map(at).map(Place::Via);
             let (parts, others): (Vec<u32>, Vec<Place>) = (parts.collect(), vias.collect());
-            let about = b.footprints.iter().find(|f| nodes.contains(&f.node)).map_or(pt(0, 0), |f| f.transform.translate);
             router.start_carry(&parts, &others);
-            router.carry_to(&Pose { about, is_flipped: false, turn: Angle::ZERO, by }, patience);
+            router.carry_to(&Pose { about, is_flipped: flips, turn, by }, patience);
             out.open.extend(router.open_ends());
             changes = Some(router.changes());
         }
@@ -122,6 +140,12 @@ pub fn move_all(
             if let Some(changes) = &changes {
                 // They are numbered as on the board now, so they come first.
                 changes.apply(e)?;
+            }
+            if flips {
+                e.flip(&nodes, about)?;
+            }
+            if turn.normalized() != Angle::ZERO {
+                e.rotate(&nodes, about, turn)?;
             }
             e.translate(&nodes, by)
         };

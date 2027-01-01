@@ -104,6 +104,8 @@ impl App {
             || self.dropping.is_some()
             || self.tying.is_some()
             || self.motifs.is_open()
+            || self.arrays.is_open()
+            || self.keyboards.is_open()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -218,6 +220,8 @@ impl App {
         self.show_drops(window);
         self.show_tie(window);
         self.show_motif(window);
+        self.show_array(window);
+        self.show_keyboard(window);
         self.show_catch(window);
         self.show_naming(window);
         self.show_replace(window);

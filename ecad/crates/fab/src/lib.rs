@@ -10,6 +10,7 @@ mod place;
 mod sorting;
 mod stamp;
 mod tester;
+mod view;
 mod zip;
 
 pub use assembly::{Assembly, assembly};
@@ -25,6 +26,7 @@ pub use place::{PlaceOptions, Side, is_placed, name_of, place, placement_of, une
 pub use sorting::by_number;
 pub use stamp::Stamp;
 pub use tester::test_points;
+pub use view::{VIEW_MARK, board_view};
 pub use zip::zip;
 
 use ecad_board::{Board, Layer};
