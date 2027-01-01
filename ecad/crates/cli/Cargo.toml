@@ -93,6 +93,7 @@ ecad-render.workspace = true
 ecad-renew.workspace = true
 ecad-intent.workspace = true
 ecad-isolation.workspace = true
+ecad-jig.workspace = true
 ecad-link.workspace = true
 ecad-shape.workspace = true
 ecad-starter.workspace = true

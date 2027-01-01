@@ -1401,6 +1401,7 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-jig",
  "ecad-keys",
  "ecad-lamp",
  "ecad-library",
@@ -1773,6 +1774,7 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-jig",
  "ecad-lamp",
  "ecad-library",
  "ecad-link",
@@ -2405,6 +2407,27 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-jig"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-poly",
+ "ecad-probes",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-shape",
+ "ecad-solid",
+ "ecad-space",
+ "ecad-step",
 ]
 
 [[package]]

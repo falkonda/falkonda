@@ -63,7 +63,7 @@ How to get a KiCad 11 to compare with: [build-kicad-11](docs/notes/build-kicad-1
 | Remarks and review | [remarks](docs/notes/remarks.md) |
 | Several boards in one product, cables | [products](docs/notes/products.md) |
 | Boards that bend | [rigid-flex](docs/notes/rigid-flex.md) |
-| Factory files, PDF | [schematic-to-factory](docs/notes/schematic-to-factory.md), [panels](docs/notes/panels.md), [probes](docs/notes/probes.md), [copper-balance](docs/notes/copper-balance.md), [back-drilling](docs/notes/back-drilling.md), [fabrication-output](docs/notes/fabrication-output.md), [soldering-page](docs/notes/soldering-page.md), [cost](docs/notes/cost.md) |
+| Factory files, PDF | [schematic-to-factory](docs/notes/schematic-to-factory.md), [panels](docs/notes/panels.md), [probes](docs/notes/probes.md), [test-frames](docs/notes/test-frames.md), [copper-balance](docs/notes/copper-balance.md), [back-drilling](docs/notes/back-drilling.md), [fabrication-output](docs/notes/fabrication-output.md), [soldering-page](docs/notes/soldering-page.md), [cost](docs/notes/cost.md) |
 | Damaged files, saving without loss | [damaged-files](docs/notes/damaged-files.md) |
 | New versions of the app | [renewing](docs/notes/renewing.md) |
 | Feedback and reports about faults | [telling-us](docs/notes/telling-us.md) |

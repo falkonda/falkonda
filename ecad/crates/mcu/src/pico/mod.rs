@@ -152,16 +152,30 @@ impl World {
         self.take(at, Size::Byte)
     }
 
+    /// A byte that the chip's own program puts somewhere, which may be the memory of the USB port.
+    fn lay(&mut self, at: u32, byte: u8) {
+        if at >> 12 == 0x5_0100 {
+            self.parts.set_usb_byte(at, byte);
+        } else {
+            self.put(at, Size::Byte, byte.into());
+        }
+    }
+
     pub fn fill(&mut self, at: u32, byte: u8, count: u32) {
         for k in 0..count.min(RAM_SIZE) {
-            self.put(at.wrapping_add(k), Size::Byte, byte.into());
+            self.lay(at.wrapping_add(k), byte);
         }
     }
 
     pub fn copy(&mut self, to: u32, from: u32, count: u32) {
         for k in 0..count.min(1 << 24) {
-            let byte = self.take(from.wrapping_add(k), Size::Byte).unwrap_or(0);
-            self.put(to.wrapping_add(k), Size::Byte, byte);
+            let at = from.wrapping_add(k);
+            let byte = match self.take(at, Size::Byte) {
+                Some(byte) => byte as u8,
+                None if at >> 12 == 0x5_0100 => self.parts.usb_byte(at),
+                None => 0,
+            };
+            self.lay(to.wrapping_add(k), byte);
         }
     }
 

@@ -29,6 +29,8 @@ enum Does {
     Nothing,
     Plugged,
     Resets,
+    /// Between two requests, before the one with this number.
+    Rests(usize),
     /// The request with this number: it has asked, gets or gives data, or ends it.
     Asks(usize),
     Gets(usize),
@@ -93,7 +95,7 @@ impl Host {
 
     /// Something is another way at the device, so the computer finds it with its next question.
     pub fn stir(&mut self, now: u64) {
-        if self.has_frames() {
+        if self.has_frames() && !matches!(self.does, Does::Rests(_)) {
             self.at = self.at.min(now + 5 * self.us);
         }
     }
@@ -212,6 +214,7 @@ impl Host {
                 self.packet = 8;
                 self.begin(0, now, device);
             }
+            Does::Rests(k) => self.begin(k, now, device),
             Does::Asks(k) => {
                 let Some((ask, _)) = self.request(k) else { return };
                 let wants = u16::from_le_bytes([ask[6], ask[7]]);
@@ -224,7 +227,7 @@ impl Host {
             }
             Does::Gets(k) => match device.get(0) {
                 Came::Later => {}
-                Came::Refused => self.begin(k + 1, now + ms, device),
+                Came::Refused => (self.does, self.at) = (Does::Rests(k + 1), now + ms),
                 Came::Bytes(bytes) => {
                     let wants = self.request(k).map_or(0, |r| usize::from(u16::from_le_bytes([r.0[6], r.0[7]])));
                     self.answer.extend(&bytes);
@@ -257,8 +260,9 @@ impl Host {
                 if k == 4 {
                     self.find_port();
                 }
-                // A device may take two milliseconds until it has its new address.
-                self.begin(k + 1, now + if k == 1 { 2 * ms } else { 100 * self.us }, device);
+                // A device may take two milliseconds until it has its new address. Libraries count on it: one in Rust
+                // forgets that it is configured if the next request comes together with the end of this one.
+                (self.does, self.at) = (Does::Rests(k + 1), now + if k == 1 { 2 * ms } else { 100 * self.us });
             }
             Does::Open => {
                 let Some([_, from, to]) = self.port else { return };

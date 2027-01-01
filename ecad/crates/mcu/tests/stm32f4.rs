@@ -149,7 +149,8 @@ fn they_blink_write_and_measure() {
         let mut t = Table::ready(board);
         assert_eq!(t.core.hz(), board.hz());
         t.run(0.02);
-        close(period(&t.times(board.lamp(), Pin::High)), 2e-3, 1e-5);
+        // An interrupt of the USB port may come between, so one edge is a few cycles late.
+        close(period(&t.times(board.lamp(), Pin::High)), 2e-3, 1e-4);
         let (up, down) = (t.times(WAVE, Pin::High), t.times(WAVE, Pin::Low));
         close(period(&up), 1e-3, 1e-9);
         close(down.iter().find(|d| **d > up[2]).unwrap() - up[2], 250e-6, 1e-3);

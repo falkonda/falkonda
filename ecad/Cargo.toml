@@ -126,6 +126,7 @@ ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
 ecad-ibis = { path = "crates/ibis" }
 ecad-intent = { path = "crates/intent" }
+ecad-jig = { path = "crates/jig" }
 ecad-advice = { path = "crates/advice" }
 ecad-script = { path = "crates/script" }
 ecad-import = { path = "crates/import" }

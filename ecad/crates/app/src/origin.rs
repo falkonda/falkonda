@@ -747,6 +747,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Balance, &[], &["Copper spread evenly"]),
     (Command::Backdrill, &[], &["Holes drilled back", "Holes drilled back for fast signals"]),
     (Command::Probes, &[], &["Places for test probes"]),
+    (Command::Probes, &[], &["Test frame", "Test jig", "Test fixture", "Pogo pins", "Test my boards", "3D print a tester"]),
     (Command::ForCase, &[], &["3D file", "Export", "STP", "Save it as a STEP file", "Save as a STEP file for the case"]),
     (Command::Turning, &[], &["Save it as a 3D PDF", "Save as a 3D PDF that everybody can turn"]),
     (Command::FirstOn, &[], &["Measure", "Where do I measure", "Broken board", "First switch-on", "My board does not work", "It does not work", "Nothing happens", "Lamp does not light up", "Dead", "It came by mail"]),

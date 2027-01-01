@@ -43,6 +43,7 @@ mod files;
 mod fill;
 mod first;
 mod flex;
+mod frame;
 mod fix;
 mod ibis;
 pub use ibis::shared as shared_models;
@@ -743,6 +744,16 @@ ecad: tools for KiCad boards and schematics
       --price side=40           what your factory wants for one order: kind, side, hand, joint, holes, fine, vias, size,
                                 layers, or currency=euros
       --save-prices             remember these for all boards
+  ecad frame BOARD [FOLDER]     a frame to print at home that tests finished boards: plate for the needles, lid, wiring
+                                list, and the program for a Raspberry Pi Pico that says good or bad
+      --front                   needles at the front instead of the back
+      --needles short|long      cheap ones with 2.65 mm of way, or longer ones for boards with tall pins
+      --wider MM                holes for the sleeves so much wider, as printers make them too narrow (0.2)
+      --without NET,NET         nets that get no needle
+      --programmed              the chips have their programs already, so their pins are told and not judged
+      --supply NET=V            what somebody feeds the board with
+      --settles SECONDS         how long a board needs after switching on (0.5)
+      --all                     all faults that it does not find
   ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
                                 drill from outside; or those of these nets
       --write  -o FILE          put it on the board, instead of what was there; into another file
@@ -1068,6 +1079,7 @@ pub fn run() -> ExitCode {
         ["pins", file, options @ ..] => pins::run(file, options),
         ["program", file, options @ ..] => program::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
+        ["frame", file, options @ ..] => frame::run(file, options),
         ["backdrill", file, options @ ..] => backdrill::run(file, options),
         ["cost", file, options @ ..] => cost::run(file, options),
         ["balance", file, options @ ..] => balance::run(file, options),

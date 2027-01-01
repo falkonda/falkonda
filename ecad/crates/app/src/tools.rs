@@ -309,7 +309,7 @@ commands! {
     Many "Panelize" "" Make Panel Board Parts "Several boards on one sheet, the same or different ones, to break apart later",
     Balance "Copper balancing" "" Make Balance Any Tracks "Dots where a layer has too little copper, so that the board stays flat",
     Backdrill "Backdrilling" "" Make Backdrill Any Tracks "Finds holes whose unused ends harm fast signals, and has those drilled away",
-    Probes "Test points" "" Make Probes Any Tracks "What the needles of a factory reach, and new spots for the rest",
+    Probes "Test points" "" Make Probes Any Tracks "Spots that needles can touch, and a frame to print that tests your boards",
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     Program "Generate code" "" Make Code Any Processor "First program for the processor: its pins, and a loop that tries each part",
