@@ -2378,6 +2378,7 @@ dependencies = [
  "ecad-helper",
  "ecad-intent",
  "ecad-roles",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2888,6 +2889,7 @@ dependencies = [
  "ecad-pins",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",

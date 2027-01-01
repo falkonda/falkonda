@@ -148,7 +148,7 @@ fn two_things_change_places_by_hand() {
     assert_eq!([net(&after, "U1", "1"), net(&after, "U1", "2"), net(&after, "U1", "3")], ["/B2", "/A2", "/Q2"]);
     // An input is no output.
     let no = by_hand(&d, &b, "U1.1", "U1.3", &wish).err().unwrap();
-    assert!(no.contains("nothing says that U1.1 and U1.3 do the same"), "{no}");
+    assert!(no.contains("nothing says that U1.1 and U1.3 do the same"), "{no:?}");
 }
 
 #[test]

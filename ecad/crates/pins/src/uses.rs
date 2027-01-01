@@ -1,5 +1,6 @@
 //! What each pin of a processor is used for, and whether that could be another pin as well.
 
+use ecad_say::{Said, Word, say};
 use crate::skill::{Family, Skill, port, skill};
 use ecad_helper::join::{Bus, Line, links, roles};
 use ecad_helper::view::{Chip, Kind, View};
@@ -13,7 +14,7 @@ pub enum Job {
     /// Nothing is connected.
     Open,
     /// It stays where it is. The words say why. What is not `sure` may move if the engineer says so.
-    Kept { why: String, sure: bool },
+    Kept { why: Said, sure: bool },
     /// Switches or reads something.
     Plain,
     /// May make pulses, as for a lamp that is dimmed or a motor.
@@ -52,12 +53,12 @@ pub struct Processor {
     pub pins: Vec<Pin>,
 }
 
-fn kept(why: impl Into<String>) -> Job {
-    Job::Kept { why: why.into(), sure: true }
+fn kept(why: Said) -> Job {
+    Job::Kept { why, sure: true }
 }
 
-fn unsure(why: impl Into<String>) -> Job {
-    Job::Kept { why: why.into(), sure: false }
+fn unsure(why: Said) -> Job {
+    Job::Kept { why, sure: false }
 }
 
 /// The processors of a design whose pins can be chosen.
@@ -131,16 +132,16 @@ pub fn read(design: &Design, nets: &Nets, view: &View, chip: &Chip) -> Option<Pr
             };
             let others = net.map_or(0, |n| nets.all[n].nodes.iter().filter(|o| o.reference != chip.reference).count());
             if is_power {
-                pin.job = kept("supply");
+                pin.job = kept(say!("supply"));
                 pin.skill = Skill::default();
             } else if uses > 1 {
-                pin.job = kept("its page is used more than once");
+                pin.job = kept(say!("its page is used more than once"));
                 pin.skill.free = false;
             } else if others > 0 {
                 pin.job = Job::Plain;
             } else if !pin.crossed && net.is_some_and(|n| nets.all[n].items.len() > 1) {
                 // A wire or a name without anything else on it.
-                pin.job = kept("nothing else is on its wire yet");
+                pin.job = kept(say!("nothing else is on its wire yet"));
             }
             pins.push(pin);
         }
@@ -155,9 +156,9 @@ pub fn read(design: &Design, nets: &Nets, view: &View, chip: &Chip) -> Option<Pr
         let pin = &own.pins[i];
         let (Job::Plain, Some(n)) = (&pin.job, pin.net) else { continue };
         let job = if view.kinds[n] != NetKind::Signal {
-            kept("supply")
+            kept(say!("supply"))
         } else if twice.contains(&n) {
-            kept("goes to several pins")
+            kept(say!("goes to several pins"))
         } else {
             job(nets, view, chip, family, pin, n, lines.get(&pin.number))
         };
@@ -209,12 +210,12 @@ fn job(
     let upper = pin.name.to_uppercase();
     let is_f1 = family == Family::Stm32 && chip.name.starts_with("STM32F1");
     if is_too_high(nets, view, chip, net) {
-        return kept("works with a higher voltage, which not every pin stands");
+        return kept(say!("works with a higher voltage, which not every pin stands"));
     }
     // What it is connected to beyond resistors in its way.
     let ends = Ends::of(nets, view, chip, net);
     if ends.crystal {
-        return kept("crystal");
+        return kept(say!("crystal"));
     }
     if let Some(chosen) = &pin.chosen {
         let chosen = chosen.to_uppercase();
@@ -222,13 +223,13 @@ fn job(
             return line_job(family, is_f1, pin, role.bus, Some(role.which.clone()), role.line);
         }
         if chosen.starts_with("ADC") && chosen.contains("_IN") {
-            return pin.skill.analog.clone().map_or(kept("measures a voltage"), Job::Analog);
+            return pin.skill.analog.clone().map_or(kept(say!("measures a voltage")), Job::Analog);
         }
         if chosen.contains("EXTI") {
             return Job::Wakes;
         }
         if is_f1 {
-            return kept("this chip moves all lines of a function together");
+            return kept(say!("this chip moves all lines of a function together"));
         }
         return Job::Function(chosen);
     }
@@ -244,30 +245,30 @@ fn job(
     if let Some(r) = roles(name).iter().find(|r| !matches!(r.line, Line::Select | Line::In | Line::Out)) {
         return match pin.skill.any {
             true => line_job(family, is_f1, pin, r.bus, None, r.line),
-            false => kept(format!("{}, which this pin was picked for", r.bus.word())),
+            false => kept(say!("{}, which this pin was picked for", Word(r.bus.word()))),
         };
     }
     if !pin.skill.free && pin.skill.analog.is_none() {
-        return kept("has a job when the chip starts, or can do only this");
+        return kept(say!("has a job when the chip starts, or can do only this"));
     }
     if !name.is_empty() && upper.split('/').any(|t| t == name) {
-        return kept("called like the pin");
+        return kept(say!("called like the pin"));
     }
     if has_word(name, WIDE) || row(name).is_some() || ends.pins.iter().any(|p| has_word(p, WIDE)) {
-        return kept("a line of a wide interface");
+        return kept(say!("a line of a wide interface"));
     }
     let is_pulses = has_word(name, PULSES) || ends.pins.iter().any(|p| has_word(p, PULSES));
     let is_analog = ends.divider || (!ends.digital && (ends.analog || has_word(name, ANALOG)));
     if is_analog {
         return match &pin.skill.analog {
             Some(unit) => Job::Analog(unit.clone()),
-            None => unsure("may be a voltage in between"),
+            None => unsure(say!("may be a voltage in between")),
         };
     }
     if is_pulses {
         return match family {
             Family::Rp | Family::Esp32 | Family::Nrf52 => Job::Pulses,
-            _ => kept("needs a timer, and which one is not in the schematic"),
+            _ => kept(say!("needs a timer, and which one is not in the schematic")),
         };
     }
     // Maybe it only switches, maybe the program dims or steers with it. Then the new pin has to do so too.
@@ -275,11 +276,11 @@ fn job(
         return Job::Pulses;
     }
     if !ends.digital && !has_word(name, DIGITAL) {
-        return unsure("nothing says whether any pin will do");
+        return unsure(say!("nothing says whether any pin will do"));
     }
     if ends.button || has_word(name, WAKES) || ends.pins.iter().any(|p| has_word(p, WAKES)) {
         return match (family, port(&upper)) {
-            (Family::Atmega328, Some(('D', 2 | 3))) => kept("tells the program at once, which only two pins do"),
+            (Family::Atmega328, Some(('D', 2 | 3))) => kept(say!("tells the program at once, which only two pins do")),
             (Family::Stm32, _) => Job::Wakes,
             _ => Job::Plain,
         };
@@ -289,13 +290,13 @@ fn job(
 
 fn line_job(family: Family, is_f1: bool, pin: &Pin, bus: Bus, which: Option<String>, line: Line) -> Job {
     let words = match bus {
-        Bus::Usb | Bus::Swd | Bus::Jtag => format!("{}, which has pins of its own", bus.word()),
+        Bus::Usb | Bus::Swd | Bus::Jtag => say!("{}, which has pins of its own", Word(bus.word())),
         _ if line == Line::Select && pin.skill.free => return Job::Plain,
-        _ if is_f1 => format!("{}, whose lines this chip moves only together", bus.word()),
+        _ if is_f1 => say!("{}, whose lines this chip moves only together", Word(bus.word())),
         Bus::Qspi | Bus::Sd | Bus::I2s if family == Family::Rp || (family != Family::Stm32 && bus != Bus::I2s) => {
-            format!("{}, whose pins belong side by side", bus.word())
+            say!("{}, whose pins belong side by side", Word(bus.word()))
         }
-        _ if !pin.skill.free => format!("{}, on the pins that also load the program", bus.word()),
+        _ if !pin.skill.free => say!("{}, on the pins that also load the program", Word(bus.word())),
         _ => {
             let has = |r: &ecad_helper::join::Role| (r.bus, r.line) == (bus, line);
             let named = which.filter(|w| pin.skill.roles.iter().any(|r| has(r) && r.which == *w));
@@ -304,7 +305,7 @@ fn line_job(family: Family, is_f1: bool, pin: &Pin, bus: Bus, which: Option<Stri
             return match named {
                 Some(w) if !pin.skill.any => Job::Line { bus, which: Some(w), line },
                 _ if pin.skill.any => Job::Line { bus, which: None, line },
-                _ => kept(format!("{} on a pin that has none", bus.word())),
+                _ => kept(say!("{} on a pin that has none", Word(bus.word()))),
             };
         }
     };
@@ -409,7 +410,7 @@ fn keep_together(nets: &Nets, chip: &Chip, pins: &mut [Pin]) {
     for ((reference, stem), all) in to {
         let is_plug = reference.starts_with('J') || reference.starts_with('P');
         if (stem.is_empty() && all.len() > 8 && !is_plug) || (!stem.is_empty() && all.len() > 2) {
-            all.iter().for_each(|i| pins[*i].job = unsure(format!("one of many lines to {reference}")));
+            all.iter().for_each(|i| pins[*i].job = unsure(say!("one of many lines to {reference}")));
         }
     }
 }

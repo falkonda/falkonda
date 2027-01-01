@@ -28,7 +28,7 @@ struct Found {
     mini: Option<Mini>,
 }
 
-type Answer = Result<Box<Found>, String>;
+type Answer = Result<Box<Found>, Said>;
 
 /// The page.
 pub struct Pins {
@@ -81,7 +81,7 @@ impl App {
     /// What the page shows, or why it can't.
     pub fn better_pins(&self) -> Option<Result<&Plan, &str>> {
         let pins = self.pins.as_ref().filter(|p| p.looking.is_none())?;
-        pins.found.as_ref().map(|f| f.as_ref().map(|f| &f.plan).map_err(String::as_str))
+        pins.found.as_ref().map(|f| f.as_ref().map(|f| &f.plan).map_err(Said::english))
     }
 
     fn look_for_pins(&self, pins: &mut Pins) {
@@ -96,7 +96,7 @@ impl App {
                 let known = say!("It knows STM32, RP2040, RP2350, ESP32, nRF52 and ATmega328");
                 let chip = chip.or(all.first().cloned());
                 let chip = chip.ok_or(say!("There is no processor here whose pins the app knows. {known}"))?;
-                let plan = plan(&design, &board, &chip, &wish).map_err(|e| e.replacen("there is", "There is", 1))?;
+                let plan = plan(&design, &board, &chip, &wish).map_err(Said::large)?;
                 let mini = Mini::detailed(&board, STROKES);
                 Ok(Box::new(Found { all, plan, mini }))
             };

@@ -26,7 +26,7 @@ struct Found {
     mini: Option<Mini>,
 }
 
-type Answer = Result<Box<Found>, String>;
+type Answer = Result<Box<Found>, Said>;
 
 /// The page.
 pub struct Swaps {
@@ -98,7 +98,7 @@ impl App {
     /// What the page shows, or why it can't.
     pub fn swaps(&self) -> Option<Result<&Plan, &str>> {
         let swaps = self.swaps.as_ref().filter(|p| p.looking.is_none())?;
-        swaps.found.as_ref().map(|f| f.as_ref().map(|f| &f.plan).map_err(String::as_str))
+        swaps.found.as_ref().map(|f| f.as_ref().map(|f| &f.plan).map_err(Said::english))
     }
 
     fn look_for_swaps(&self, swaps: &mut Swaps) {
@@ -115,7 +115,7 @@ impl App {
             let look = || {
                 let plan = match two {
                     Some([a, b]) => by_hand(&design, &board, &a, &b, &wish)
-                        .map_err(|e| e.replacen("nothing says", "Nothing says", 1))?,
+                        .map_err(Said::large)?,
                     None => plan(&design, &board, &wish),
                 };
                 Ok(Box::new(Found { plan, mini: Mini::detailed(&board, STROKES) }))
@@ -339,7 +339,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
         // Each part once, with all that is alike in it, and what of it changes.
         let mut parts = plan.alike();
         // One that is kept stays in its row.
-        wish.keep.iter().for_each(|k| _ = parts.entry(k).or_insert_with(|| KEPT.to_owned()));
+        wish.keep.iter().for_each(|k| _ = parts.entry(k).or_insert_with(|| Said::known(KEPT)));
         if !parts.is_empty() {
             head(ui, &mut inside, "THESE MAY CHANGE");
         }
@@ -348,7 +348,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
             if ui.check(&format!("part {part}"), inside.cut_top(22.0), part, may) {
                 press = Some(Press::Part(part.to_owned(), !may));
             }
-            let mut below = |words: &str, most: usize, high: f32, style| {
+            let mut below = |words: &Said, most: usize, high: f32, style| {
                 for line in ui.wrapped(words, inside.w - 26.0, most, style) {
                     let mut row = inside.cut_top(high);
                     row.cut_left(26.0);
@@ -358,7 +358,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
             below(&what, 2, 16.0, small);
             for s in plan.swaps.iter().filter(|s| s.part.split(", ").next() == Some(part)) {
                 below(&s.words(), 3, 20.0, body);
-                below(&s.nets.join(", "), 2, 16.0, small);
+                below(&Said::name(s.nets.join(", ")), 2, 16.0, small);
             }
             inside.cut_top(6.0);
         }
@@ -370,17 +370,17 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
             }
         }
         // About tracks and what is kept, the ticks say it already.
-        let is_new = |s: &&(String, &str)| s.1 != ROUTED && s.1 != KEPT;
-        let mut stays: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-        plan.stays.iter().filter(is_new).for_each(|(what, why)| stays.entry(why).or_default().push(what));
+        let is_new = |s: &&(Said, &str)| s.1 != ROUTED && s.1 != KEPT;
+        let mut stays: BTreeMap<&str, Vec<Said>> = BTreeMap::new();
+        plan.stays.iter().filter(is_new).for_each(|(what, why)| stays.entry(why).or_default().push(what.clone()));
         if !stays.is_empty() {
             head(ui, &mut inside, "THESE STAY");
         }
         for (why, what) in stays {
-            for line in ui.wrapped(&what.join(", "), inside.w, 4, body) {
+            for line in ui.wrapped(&Said::join(what, ", "), inside.w, 4, body) {
                 ui.text(inside.cut_top(18.0), Side::Left, &line, body);
             }
-            ui.text(inside.cut_top(16.0), Side::Left, why, small);
+            ui.text(inside.cut_top(16.0), Side::Left, ecad_say::Word(why), small);
             inside.cut_top(4.0);
         }
         inside.y - top

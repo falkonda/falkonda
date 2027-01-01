@@ -39,13 +39,13 @@ pub fn run(path: &str, words: &[&str]) -> Outcome {
     if ecad_update::wait(&board) {
         return Err("place the parts first: where they are decides which pins are best".into());
     }
-    let found = plan(&design, &board, &chip, &wish)?;
+    let found = plan(&design, &board, &chip, &wish).map_err(String::from)?;
     let folder = path.parent().unwrap_or(Path::new("")).join("program-pins");
     if only_code {
         // As they are, without what could be better.
         let keep = found.moves.iter().map(|m| m.from.0.clone());
         let wish = Wish { keep: keep.chain(wish.keep).collect(), ..wish };
-        write_code(&folder, &plan(&design, &board, &chip, &wish)?)?;
+        write_code(&folder, &plan(&design, &board, &chip, &wish).map_err(String::from)?)?;
         return Ok(ExitCode::SUCCESS);
     }
     show(&found);
@@ -84,11 +84,11 @@ fn show(plan: &Plan) {
     let own = &plan.processor;
     println!("{} ({})", own.reference, own.name);
     for m in &plan.moves {
-        println!("  {}: from pin {} {} to pin {} {}, {}", m.net, m.from.0, m.from.1, m.to.0, m.to.1, m.what);
+        println!("  {}: from pin {} {} to pin {} {}, {}", m.net, m.from.0, m.from.1, m.to.0, m.to.1, m.what.english());
     }
     for s in &plan.stays {
         let more = if s.sure { "" } else { " (--free lets it move)" };
-        println!("  {} stays on pin {} {}: {}{more}", s.net, s.pin.0, s.pin.1, s.why);
+        println!("  {} stays on pin {} {}: {}{more}", s.net, s.pin.0, s.pin.1, s.why.english());
     }
     let mm = |r: ecad_pins::Reach| format!("{:.0} mm with {} crossings", r.length as f64 / 1e6, r.crossings);
     match plan.moves.len() {

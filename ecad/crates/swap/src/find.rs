@@ -1,5 +1,6 @@
 //! What on a board can change places without anybody noticing.
 
+use ecad_say::{Said, say, word};
 use crate::Wish;
 use crate::kinds::{self, Channels, Fpga, Free};
 use ecad_board::{Board, NetId};
@@ -11,9 +12,9 @@ use ecad_schematic::{Design, Item, Nets, PinKind, Power};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Why something stays that would have to be routed again.
-pub const ROUTED: &str = "has tracks already";
+pub const ROUTED: &str = word!("has tracks already");
 /// Why something stays that the engineer wants so.
-pub const KEPT: &str = "you keep it";
+pub const KEPT: &str = word!("you keep it");
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum What {
@@ -36,16 +37,17 @@ pub enum What {
 }
 
 impl What {
-    pub fn word(self) -> &'static str {
+    /// `4 gates`. There are always several.
+    pub fn many(self, n: usize) -> Said {
         match self {
-            What::Units => "gates",
-            What::Channels => "channels",
-            What::Inputs => "inputs of a gate",
-            What::Resistors => "resistors in one case",
-            What::Ends => "ends of a resistor",
-            What::Pins => "pins of an FPGA",
-            What::Pairs => "pairs of an FPGA",
-            What::Told => "pins that you named",
+            What::Units => say!("{n} gates"),
+            What::Channels => say!("{n} channels"),
+            What::Inputs => say!("{n} inputs of a gate"),
+            What::Resistors => say!("{n} resistors in one case"),
+            What::Ends => say!("{n} ends of a resistor"),
+            What::Pins => say!("{n} pins of an FPGA"),
+            What::Pairs => say!("{n} pairs of an FPGA"),
+            What::Told => say!("{n} pins that you named"),
         }
     }
 }
@@ -67,7 +69,7 @@ pub(crate) struct Pin {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Member {
     /// `U3C`, `line 4 of U5`.
-    pub name: String,
+    pub name: Said,
     pub(crate) pins: Vec<usize>,
 }
 
@@ -84,7 +86,7 @@ pub(crate) struct Found {
     pub pins: Vec<Pin>,
     pub groups: Vec<Group>,
     /// What stays although it could change places, and why.
-    pub stays: BTreeSet<(String, &'static str)>,
+    pub stays: BTreeSet<(Said, &'static str)>,
     pub fpgas: BTreeMap<String, Fpga>,
 }
 
@@ -214,7 +216,7 @@ pub(crate) fn find(
                     // On a page that is used twice, the id of a symbol is there twice.
                     if uses[&design.sheets[p.sheet].page] > 1 { reference } else { "" },
                 );
-                let name = design.reference_with_unit(p);
+                let name = Said::name(design.reference_with_unit(p));
                 units.entry(key).or_default().push(Member { name, pins: all });
             }
         }
@@ -225,7 +227,7 @@ pub(crate) fn find(
         }
         // Nets go to another pin of the same drawing, which would be so on every sheet that shows it.
         if is_twice && !own.is_empty() {
-            found.stays.insert((reference.to_owned(), "its page is used more than once"));
+            found.stays.insert((Said::name(reference.to_owned()), word!("its page is used more than once")));
             own.clear();
         }
         found.groups.extend(own);
@@ -278,9 +280,9 @@ fn choose(
             } else if !wish.routed_too && all.clone().any(has_track) {
                 ROUTED
             } else if what != What::Units && m.pins.iter().any(|i| !can_go[i]) {
-                "another part touches one of its pins in the schematic"
+                word!("another part touches one of its pins in the schematic")
             } else if what != What::Units && all.any(is_loose) {
-                "nothing else is on its wire yet"
+                word!("nothing else is on its wire yet")
             } else {
                 return true;
             };
@@ -298,8 +300,8 @@ fn choose(
 fn single(pins: &[Pin], i: usize) -> Member {
     let p = &pins[i];
     let name = match p.name.as_str() {
-        "" | "~" => format!("pin {} of {}", p.spot.number, p.reference),
-        n => format!("pin {} ({}) of {}", p.spot.number, n.replace("~{", "/").replace('}', ""), p.reference),
+        "" | "~" => say!("pin {} of {}", p.spot.number, p.reference),
+        n => say!("pin {} ({}) of {}", p.spot.number, n.replace("~{", "/").replace('}', ""), p.reference),
     };
     Member { name, pins: vec![i] }
 }
@@ -339,7 +341,7 @@ fn inside(pins: &[Pin], usable: &[usize], reference: &str, known: &[String]) -> 
                 if count == 2 {
                     out.push(group(What::Ends, e.iter().map(|i| single(pins, *i)).collect()));
                 }
-                members.push(Member { name: format!("resistor {n} in {reference}"), pins: e });
+                members.push(Member { name: say!("resistor {n} in {reference}"), pins: e });
             }
             out.push(group(What::Resistors, members));
         }
@@ -398,8 +400,8 @@ fn inside(pins: &[Pin], usable: &[usize], reference: &str, known: &[String]) -> 
         };
         let kinds = look(&l).iter().map(|l| l.1.name().to_owned()).collect();
         let name = match has_blocks {
-            true => format!("line {line} in block {block} of {reference}"),
-            false => format!("line {line} of {reference}"),
+            true => say!("line {line} in block {block} of {reference}"),
+            false => say!("line {line} of {reference}"),
         };
         blocks.entry((block, kinds)).or_default().push(Member { name, pins: l });
     }
@@ -439,7 +441,7 @@ fn banks(pins: &mut [Pin], usable: &[usize], reference: &str, fpga: Fpga, view: 
         let is_pair = names[0].zip(names[1]).is_some_and(|(a, b)| is_pair(a, b));
         let is_open = |i: usize| pins[i].spot.net.is_none_or(|n| nets.all[n].nodes.len() < 2);
         if is_pair || (is_open(p) && is_open(n)) {
-            let name = format!("pair {pair} in bank {bank} of {reference}");
+            let name = say!("pair {pair} in bank {bank} of {reference}");
             whole.entry(bank).or_default().push(Member { name, pins: vec![p, n] });
         }
         if is_pair {

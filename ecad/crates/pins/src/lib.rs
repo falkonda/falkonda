@@ -18,6 +18,7 @@ pub use draw::{Spot, Spots, can_go, exchange};
 pub use skill::Family;
 pub use uses::{Job, Pin, Processor};
 
+use ecad_say::{Said, Word, say, word};
 use ecad_board::{Board, NetId};
 use ecad_edit::EditError;
 use ecad_geom::Pt;
@@ -27,7 +28,7 @@ use ecad_sexpr::NodeId;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Why a net stays that would have to be routed again.
-pub const ROUTED: &str = "has tracks already";
+pub const ROUTED: &str = word!("has tracks already");
 
 /// What the engineer decided. Pins go by their numbers.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -49,7 +50,7 @@ pub struct Move {
     pub from: (String, String),
     pub to: (String, String),
     /// What it is for, in words.
-    pub what: String,
+    pub what: Said,
 }
 
 /// A net that stays, and why.
@@ -57,7 +58,7 @@ pub struct Move {
 pub struct Stay {
     pub net: String,
     pub pin: (String, String),
-    pub why: String,
+    pub why: Said,
     /// Whether the engineer may say otherwise.
     pub sure: bool,
 }
@@ -92,26 +93,26 @@ pub fn processors(design: &Design, nets: &Nets) -> Vec<String> {
 }
 
 /// Looks for better pins on a board whose parts are placed.
-pub fn plan(design: &Design, board: &Board, reference: &str, wish: &Wish) -> Result<Plan, String> {
+pub fn plan(design: &Design, board: &Board, reference: &str, wish: &Wish) -> Result<Plan, Said> {
     let nets = Nets::new(design);
     let view = View::of(design, &nets);
     let chip = view.chips.iter().find(|c| c.reference == reference);
-    let chip = chip.ok_or(format!("there is no processor {reference}"))?;
-    let known = "It knows STM32, RP2040, RP2350, ESP32, ESP32-S2, S3, C3 and C6, nRF52832, nRF52840 and ATmega328";
+    let chip = chip.ok_or(say!("there is no processor {reference}"))?;
+    let known = || say!("It knows STM32, RP2040, RP2350, ESP32, ESP32-S2, S3, C3 and C6, nRF52832, nRF52840 and ATmega328");
     let mut own = uses::read(design, &nets, &view, chip)
-        .ok_or(format!("the pins of {} ({reference}) are not known. {known}", chip.name))?;
+        .ok_or_else(|| say!("the pins of {} ({reference}) are not known. {}", chip.name, known()))?;
     for pin in &mut own.pins {
         match &pin.job {
             Job::Kept { sure: false, .. } if wish.free.contains(&pin.number) => pin.job = Job::Plain,
             Job::Open | Job::Kept { .. } => {}
             _ if wish.keep.contains(&pin.number) => {
-                pin.job = Job::Kept { why: "you keep it here".to_owned(), sure: false };
+                pin.job = Job::Kept { why: say!("you keep it here"), sure: false };
             }
             _ => {}
         }
     }
     let choice = choose::choose(&own, &nets, board, wish.routed_too)
-        .ok_or(format!("{reference} is not on the board yet"))?;
+        .ok_or(say!("{reference} is not on the board yet"))?;
     let net = |p: usize| own.pins[p].net.map_or(String::new(), |n| short(&nets.all[n].name));
     let spot = |p: usize| (own.pins[p].number.clone(), own.pins[p].name.clone());
     let mut moves: Vec<Move> = (choice.moves.iter())
@@ -130,8 +131,8 @@ pub fn plan(design: &Design, board: &Board, reference: &str, wish: &Wish) -> Res
             Job::Kept { why, sure } => (why.clone(), *sure),
             Job::Open => continue,
             _ if choice.moves.iter().any(|m| m.0 == i) => continue,
-            _ if !wish.routed_too && choice.routed.contains(&i) => (ROUTED.to_owned(), true),
-            _ => ("is on a good pin already".to_owned(), true),
+            _ if !wish.routed_too && choice.routed.contains(&i) => (Said::known(ROUTED), true),
+            _ => (say!("is on a good pin already"), true),
         };
         stays.push(Stay { net: net(i), pin: spot(i), why, sure });
     }
@@ -158,19 +159,19 @@ fn short(name: &str) -> String {
     inner.map_or(name.clone(), str::to_owned)
 }
 
-fn words(job: &Job, new: Option<&String>) -> String {
+fn words(job: &Job, new: Option<&String>) -> Said {
     match job {
-        Job::Plain => "any free pin will do".to_owned(),
-        Job::Pulses => "it can make pulses there too, to dim or steer".to_owned(),
-        Job::Wakes => "any pin with a number of its own can tell the program".to_owned(),
-        Job::Analog(unit) => format!("measured by {unit}"),
-        Job::Function(f) => f.clone(),
+        Job::Plain => say!("any free pin will do"),
+        Job::Pulses => say!("it can make pulses there too, to dim or steer"),
+        Job::Wakes => say!("any pin with a number of its own can tell the program"),
+        Job::Analog(unit) => say!("measured by {unit}"),
+        Job::Function(f) => Said::name(f.clone()),
         Job::Line { bus, which, .. } => match (which, new) {
-            (Some(w), Some(new)) => format!("{new} instead of {w}, which is the same"),
-            (Some(w), None) => format!("{w} has it there too"),
-            (None, _) => format!("{} can be on any free pin", bus.word()),
+            (Some(w), Some(new)) => say!("{new} instead of {w}, which is the same"),
+            (Some(w), None) => say!("{w} has it there too"),
+            (None, _) => say!("{} can be on any free pin", Word(bus.word())),
         },
-        Job::Open | Job::Kept { .. } => String::new(),
+        Job::Open | Job::Kept { .. } => Said::default(),
     }
 }
 
@@ -210,7 +211,7 @@ impl Plan {
             reference: self.processor.reference.clone(),
             pins: self.processor.pins.iter().map(spot).collect(),
         };
-        exchange(design, &own, &self.changes, &chosen, "Choose better pins")
+        exchange(design, &own, &self.changes, &chosen, word!("Choose better pins"))
     }
 
     /// Tracks and vias of the nets that move, which would lead to the wrong pin. To be asked before the board

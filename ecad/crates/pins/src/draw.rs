@@ -1,6 +1,7 @@
 //! Changes the schematic so that nets are on other pins. Nothing that is drawn moves: a name at a pin gets
 //! another text, and a wire to a pin that is no longer the right one becomes a name at both of its ends.
 
+use ecad_say::word;
 use ecad_edit::EditError;
 use ecad_geom::{Pt, format_mm, pt};
 use ecad_schematic::{Design, Item, Label, LabelKind, Nets, Page, Shape};
@@ -273,7 +274,7 @@ pub fn exchange(
             let mut is_named = false;
             match &holds[&p] {
                 Hold::Direct => {
-                    return Err(EditError::Unsupported(page.doc.root(), "another part touches one of the pins"));
+                    return Err(EditError::Unsupported(page.doc.root(), word!("another part touches one of the pins")));
                 }
                 Hold::Nothing => {}
                 Hold::Name(node, kind) => match comes {
@@ -330,7 +331,7 @@ pub fn exchange(
         }
         let now = all.refresh();
         if joined(&Nets::new(now)) != wanted {
-            return Err(EditError::Unsupported(now.pages[0].1.doc.root(), "this would change other nets too"));
+            return Err(EditError::Unsupported(now.pages[0].1.doc.root(), word!("this would change other nets too")));
         }
         Ok(())
     })
