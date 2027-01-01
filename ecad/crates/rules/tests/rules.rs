@@ -180,6 +180,8 @@ fn nets_that_look_alike_need_one_question() {
     assert_eq!([0, 1, 2, 3].map(|i| looks(named, i)), expected.map(Some));
     // Here every two nets can differ.
     assert_eq!(looks("A.NetName != B.NetName", 0), None);
+    // Two nets of a pair are left out, and to all others the answer is the same.
+    assert_eq!(looks("A.Type == 'Track' && !AB.isCoupledDiffPair()", 0), Some(vec![]));
     // Unless it is about something else.
     assert_eq!(looks("A.Type == 'Pad' && B.Type == 'Pad' && A.Parent == B.Parent", 0), Some(vec![]));
 }

@@ -1662,8 +1662,19 @@ fn merge_classes(r: &mut Reader<'_>, nets: &mut [Net]) {
     let inside = r.spaces.iter().flat_map(|s| r.layers.iter().enumerate().filter(|(l, _)| s.layers >> l & 1 == 1).map(|(_, &l)| (l, s.at)));
     let places: Vec<(Layer, [Pt; 2])> = usual.chain(inside.flat_map(|(l, at)| [(l, [at; 2]), (l, [at, Pt::default()])])).collect();
     let checkers: Vec<[Checker<'_>; 3]> = if count > 0 { places.par_iter().map(|&(layer, at)| r.at_places(at, layer)).collect() } else { Vec::new() };
+    // Most areas and layers are the same to all rules.
+    let widths: Vec<Vec<f64>> = (0..r.layers.len()).map(|l| r.classes.iter().map(|c| c.width[l]).collect()).collect();
+    let width_on = |layer: Layer| r.layers.iter().position(|&l| l == layer).map(|l| &widths[l]);
+    let mut differ: Vec<usize> = Vec::new();
+    for i in 0..places.len() {
+        let is_same = |&o: &usize| width_on(places[o].0) == width_on(places[i].0) && checkers[o].iter().zip(&checkers[i]).all(|(a, b)| a.says_the_same(b));
+        if !differ.iter().any(is_same) {
+            differ.push(i);
+        }
+    }
+    let (places, checkers): (Vec<_>, Vec<_>) = differ.into_iter().map(|i| (places[i], &checkers[i])).unzip();
     let between = |a: usize, b: usize| -> Vec<Gap> {
-        let to = |(&(layer, [at, away]), [of_track, of_via, _]): (&(Layer, [Pt; 2]), &[Checker<'_>; 3])| {
+        let to = |(&(layer, [at, away]), [of_track, of_via, _]): (&(Layer, [Pt; 2]), &&[Checker<'_>; 3])| {
             let ((track, via), (other, _)) = (r.planned(a, at, layer), r.planned(b, away, layer));
             r.gap_by([of_track, of_via], Kind::Clearance, &track, &via, Some(Item::Track(&other)), layer)
         };

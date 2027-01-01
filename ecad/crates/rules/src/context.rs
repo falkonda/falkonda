@@ -48,7 +48,7 @@ pub(crate) enum Rest {
 }
 
 /// When a rule holds for two items of known sorts.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Orders {
     Any,
     /// What has to hold for them in one order, or for the other.

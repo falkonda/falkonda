@@ -478,10 +478,14 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
         second.plan_from(router, &nets(&links));
         router = second;
     }
+    // On smaller boards most pairs without a way find one once those in their way go elsewhere.
+    if !whole.is_huge() && !router.is_stopped() {
+        router.improve_plan(&nets(&links));
+    }
     // Pairs that find no way together still need one for each line, and not only once all others lie fast.
     let lost: BTreeSet<usize> = links.iter().filter(|l| router.missing_of(l.net) > 0).map(|l| l.pair).collect();
-    // On smaller boards most of them find one later, when those in their way go elsewhere.
-    if !lost.is_empty() && whole.is_huge() && !router.is_stopped() {
+    let goes_apart = !lost.is_empty() && !router.is_stopped();
+    if goes_apart {
         let mut made = whole.clone();
         thin.iter().chain(&thinner).for_each(|&p| _ = made.pairs[p].slim());
         never.iter().chain(&lost).for_each(|&p| made.pairs[p].is_apart = true);
@@ -501,7 +505,9 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
         plain.run_from(router);
         return Ok((outcome(&mut plain, board, rules), 0));
     }
-    router.improve_plan(&nets(&links));
+    if goes_apart || whole.is_huge() {
+        router.improve_plan(&nets(&links));
+    }
     // What cannot be connected even if nothing else is in the way.
     let hopeless = router.hopeless() as usize;
     // Pairs that only should lie together are not worth a long way around.

@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use crate::context::{Context, Knows, Orders, Rest, zone_name};
 use crate::dru::{self, RuleError};
 use crate::expr::{Expr, Subject, Units};
+use crate::function::Function;
 use crate::implicit;
 use crate::item::Item;
 use crate::kind::Kind;
@@ -47,7 +48,7 @@ pub struct Rules {
     net_ties: HashMap<NodeId, Vec<NetId>>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 struct Entry {
     rule: usize,
     constraint: usize,
@@ -56,7 +57,7 @@ struct Entry {
 }
 
 /// An entry that may apply to two items of some sort.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 struct Left {
     entry: Entry,
     /// What is left of its condition.
@@ -349,6 +350,8 @@ impl Looker<'_, '_> {
                         named.meets(net, rules.coupled_net(net), &mut met);
                         looks.meets.extend(met.into_iter().map(|(n, how)| (count, n, how)));
                     }
+                    // True only between the two nets of a pair.
+                    Expr::Call(_, Function::IsCoupledDiffPair, _) => {}
                     _ => return None,
                 }
             }
@@ -398,6 +401,11 @@ impl<'a> Checker<'a> {
         };
         let at_place = kinds.iter().map(|&k| (k, left(k))).collect();
         Checker { at_place, sieve: Arc::default(), ..self.clone() }
+    }
+
+    /// Whether rules say the same at the places of two that [know](Checker::at_place) theirs.
+    pub fn says_the_same(&self, other: &Checker<'_>) -> bool {
+        self.at_place == other.at_place
     }
 
     /// Whether the hole of an item may be there.

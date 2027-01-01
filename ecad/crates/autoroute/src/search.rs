@@ -252,7 +252,7 @@ impl Scratch {
     /// Gives the room for nodes back from time to time. A few looks at a whole large board would otherwise keep gigabytes that
     /// all others hardly touch, and to take it again costs little next to so many points.
     pub fn give_back(&mut self) {
-        const MANY: u64 = 20_000_000;
+        const MANY: u64 = 5_000_000;
         if self.visited - self.given_back > MANY {
             self.nodes = Nodes::default();
             self.pocket.give_back();
