@@ -14,9 +14,20 @@ use ecad_sexpr::NodeId;
 use ecad_shape::closed::board_area;
 use ecad_stackup::Pressing;
 
+/// What a [`Point`] is about, as far as others ask for it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Of {
+    Track,
+    Gap,
+    Hole,
+    Ring,
+    Other,
+}
+
 /// Something that a factory can't make, or wants more money for.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Point {
+    pub of: Of,
     /// What it is, and what would be right.
     pub text: Said,
     /// Where it is. Empty if it is about the whole board.
@@ -177,7 +188,7 @@ fn under(found: &[Found], least: f64, told: Told, is_free: bool) -> Option<Point
         false => say!("Its limit is {} mm", short(least)),
     };
     let text = say!("{}.", told(small.len(), size)).then(right, " ");
-    Some(Point { text, nodes })
+    Some(Point { of: Of::Other, text, nodes })
 }
 
 /// More places than this at once show nothing any more.
@@ -192,7 +203,7 @@ pub fn suits(board: &Board) -> Result<Vec<Suits>, Said> {
 
 /// Whether it has plates that thick, from the same pages as its other limits for film.
 fn stiffener(factory: &Factory, s: &Stiffener) -> Option<Point> {
-    let point = |text: Said| Some(Point { text, nodes: vec![s.node] });
+    let point = |text: Said| Some(Point { of: Of::Other, text, nodes: vec![s.node] });
     let has: &[f64] = match (factory.name, s.material) {
         ("OSH Park", _) => return point(say!("{} can't be had. It glues on no plates", s.name())),
         ("JLCPCB", Material::Polyimide) => &[0.1, 0.15, 0.2, 0.225, 0.25],
@@ -210,7 +221,7 @@ fn stiffener(factory: &Factory, s: &Stiffener) -> Option<Point> {
 }
 
 fn judge(factory: Factory, m: &Measured) -> Suits {
-    let whole = |text: Said| Point { text, nodes: Vec::new() };
+    let whole = |text: Said| Point { of: Of::Other, text, nodes: Vec::new() };
     if let Some(why) = (factory.refuses)(m.sort) {
         return Suits { factory, is_unknown: false, no: vec![whole(Said::known(why))], dearer: Vec::new() };
     }
@@ -237,7 +248,7 @@ fn judge(factory: Factory, m: &Measured) -> Suits {
         no.push(whole(say!("The board is {a} × {b} mm. The largest is {long} × {wide} mm")));
     }
     no.extend(m.flex.stiffeners.iter().filter_map(|s| stiffener(&factory, s)));
-    let short_vias = |text: Said| Point { text, nodes: m.short_vias.clone() };
+    let short_vias = |text: Said| Point { of: Of::Other, text, nodes: m.short_vias.clone() };
     let mut dearer = Vec::new();
     if !m.short_vias.is_empty() {
         let what = say!("{n} via ends inside the board|{n} vias end inside the board", n = m.short_vias.len());
@@ -263,14 +274,15 @@ fn judge(factory: Factory, m: &Measured) -> Suits {
         under(&above(&m.holes, can.hole), cheap.hole, HOLES, true),
         under(&above(&m.rings, can.ring), cheap.ring, RINGS, true),
     ];
-    dearer.extend(more.into_iter().flatten());
+    let of = [Of::Track, Of::Gap, Of::Hole, Of::Ring];
+    dearer.extend(more.into_iter().zip(of).filter_map(|(p, of)| Some(Point { of, ..p? })));
     if let Some((hole, via)) = cheap.small {
         let small: Vec<_> = m.vias.iter().filter(|(v, h)| !is_less(h.0, cheap.hole) && is_less(h.0, hole) && is_less(*v, via)).collect();
         if !small.is_empty() {
             let n = small.len();
             let what = say!("{n} via is narrower than {via} mm with a hole under {hole} mm.|{n} vias are narrower than {via} mm with a hole under {hole} mm.");
             let text = what.then(say!("A via of {via} mm or a hole of {hole} mm costs nothing extra"), " ");
-            dearer.push(Point { text, nodes: small.iter().flat_map(|v| v.1.1.iter().copied()).take(MOST).collect() });
+            dearer.push(Point { of: Of::Other, text, nodes: small.iter().flat_map(|v| v.1.1.iter().copied()).take(MOST).collect() });
         }
     }
     if m.sides.iter().all(|s| !s.is_empty()) {
@@ -286,7 +298,7 @@ fn judge(factory: Factory, m: &Measured) -> Suits {
             true => say!("If the factory puts the parts on, the second side costs about {:.0} dollars", extra_for_back()),
             false => say!("If the factory puts the parts on, the second side costs extra"),
         };
-        dearer.push(Point { text: what.then(price, " "), nodes: few.clone() });
+        dearer.push(Point { of: Of::Other, text: what.then(price, " "), nodes: few.clone() });
     }
     if factory.name == "PCBWay" && m.sort.film == Film::Some {
         dearer.push(whole(say!("It tells the price of a board with flexible parts only when asked, in 1 or 2 days")));

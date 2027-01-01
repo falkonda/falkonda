@@ -10,6 +10,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+ecad-say.workspace = true
 aes = "0.8"
 ecad-mcu.workspace = true
 sha1 = "0.10"

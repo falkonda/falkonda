@@ -23,6 +23,10 @@ const LIMITS: [(&str, f64); 5] = [
     ("min_via_annular_width", 0.1),
 ];
 
+/// Wishes of a project for the autorouter: whether vias may be in pads, and whether they may end inside the board.
+const IN_PADS: &str = "ROUTE_VIAS_IN_PADS";
+const SHORT: &str = "ROUTE_SHORT_VIAS";
+
 /// Whether [`make_fine`] would change anything for a project.
 pub(crate) fn can_be_finer(project: &Path) -> bool {
     let now = ecad_project::settings_beside(project).unwrap_or_else(|| json!({}));
@@ -34,6 +38,25 @@ pub(crate) fn can_be_finer(project: &Path) -> bool {
 /// Lets tracks and vias be as small as [`FINE`] says. Classes that somebody made stay as they are.
 pub(crate) fn make_fine(settings: &mut Value) {
     shrink_to(settings, FINE);
+}
+
+/// Whether somebody said that no via may be in a pad, or that none may end inside the board.
+pub(crate) fn forbidden(project: &Path) -> [bool; 2] {
+    let now = ecad_project::settings_beside(project).unwrap_or_default();
+    [IN_PADS, SHORT].map(|v| {
+        let word = now["text_variables"][v].as_str().unwrap_or_default().trim().to_lowercase();
+        matches!(word.as_str(), "no" | "0" | "false" | "off")
+    })
+}
+
+/// Lets the autorouter put vias into pads.
+pub(crate) fn allow_in_pads(settings: &mut Value) {
+    settings["text_variables"][IN_PADS] = json!("yes");
+}
+
+/// All vias go through the board, so that every factory can make it.
+pub(crate) fn no_short(settings: &mut Value) {
+    settings["text_variables"][SHORT] = json!("no");
 }
 
 /// The same for any track with its gap, via and hole.
@@ -171,6 +194,10 @@ pub fn keep_sizes(board: &Board, path: &Path) -> io::Result<()> {
             copy(&mut new["text_variables"], &ours["text_variables"], &[crate::sizes::OLD_SIZES]);
         }
     }
+    // Without it, the next tracks would have less room than those that are there.
+    if ours["text_variables"].get(IN_PADS).is_some() || new["text_variables"].is_object() {
+        copy(&mut new["text_variables"], &ours["text_variables"], &[IN_PADS]);
+    }
     let is_default = |c: &&Value| c["name"] == "Default";
     let classes = ours["net_settings"]["classes"].as_array();
     if let Some(from) = classes.and_then(|c| c.iter().find(is_default)) {
@@ -212,6 +239,7 @@ mod tests {
         let usual = sizes_beside(&board);
         let mut fine = json!({ "other": 1 });
         make_fine(&mut fine);
+        allow_in_pads(&mut fine);
         board.beside.settings = Some(fine.to_string().into());
         let theirs = json!({ "net_settings": { "classes": [{ "name": "Default", "track_width": 0.3, "color": "x" }, { "name": "Power", "track_width": 1.0 }] } });
         std::fs::write(&file, theirs.to_string()).unwrap();
@@ -222,12 +250,14 @@ mod tests {
         assert_eq!((&classes[0]["track_width"], &classes[0]["color"]), (&json!(0.12), &json!("x")));
         assert_eq!(classes[1]["track_width"], 1.0);
         assert_eq!(now["board"]["design_settings"]["rules"]["min_via_diameter"], 0.45);
+        assert_eq!(now["text_variables"], json!({ IN_PADS: "yes" }));
         assert!(now.get("other").is_none());
 
         // A board that goes by what was there before brings that back.
         board.beside.settings = Some(theirs.to_string().into());
         keep_sizes(&board, &path).unwrap();
         assert_eq!(read()["net_settings"], theirs["net_settings"]);
+        assert_eq!(read()["text_variables"], json!({}));
         assert_eq!(usual, "{}");
         std::fs::remove_dir_all(folder).unwrap();
     }

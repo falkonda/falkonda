@@ -1,6 +1,7 @@
 //! The AI programs of this computer, and how each one gets to know us. Nothing is changed in any of
 //! them unless a person presses its button.
 
+use ecad_say::{Said, say};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -133,7 +134,7 @@ fn entry(server: &[String]) -> Value {
 }
 
 /// What went wrong, in words for a person.
-type Trouble = String;
+type Trouble = Said;
 
 impl Program {
     /// Whether it lists us, started as `server`.
@@ -160,7 +161,7 @@ impl Program {
         }
         match self.knows(server) {
             true => Ok(()),
-            false => Err(format!("{} did not keep it", self.name)),
+            false => Err(say!("{} did not keep it", self.name)),
         }
     }
 }
@@ -205,13 +206,13 @@ fn run(program: &Path, words: &[&str], server: &[String]) -> Result<(), Trouble>
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
     // Its own list is meant, not that of a project we may stand in.
     command.current_dir(std::env::temp_dir());
-    let done = command.output().map_err(|e| format!("it could not be started: {e}"))?;
+    let done = command.output().map_err(|e| say!("it could not be started: {e}"))?;
     if done.status.success() {
         return Ok(());
     }
     let said = [done.stderr, done.stdout].map(|t| String::from_utf8_lossy(&t).trim().to_owned());
     let line = said.iter().flat_map(|t| t.lines()).find(|l| !l.trim().is_empty());
-    Err(line.unwrap_or("it gave no reason").chars().take(160).collect())
+    Err(line.map_or(say!("it gave no reason"), |l| Said::name(l.chars().take(160).collect::<String>())))
 }
 
 /// Puts us into a list. All else in it stays as it is, letter by letter if that is possible.
@@ -219,14 +220,14 @@ fn write_entry(list: &Path, server: &[String]) -> Result<(), Trouble> {
     let old = match std::fs::read_to_string(list) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(format!("its list cannot be read: {e}")),
+        Err(e) => return Err(say!("its list cannot be read: {e}")),
     };
     let is_toml = list.extension().is_some_and(|e| e == "toml");
     let new = if is_toml { with_toml_entry(&old, server) } else { with_entry(&old, server) };
-    let new = new.ok_or("its list has a form that we don't know, so nothing was changed")?;
+    let new = new.ok_or_else(|| say!("its list has a form that we don't know, so nothing was changed"))?;
     // A link stays a link.
     let list = dunce::canonicalize(list).unwrap_or_else(|_| list.to_owned());
-    ecad_save::write(&list, &new).map_err(|e| format!("its list cannot be written: {e}"))
+    ecad_save::write(&list, &new).map_err(|e| say!("its list cannot be written: {e}"))
 }
 
 /// The same in a list of Codex. Ours stands at the end, as a table of its own may stand anywhere.

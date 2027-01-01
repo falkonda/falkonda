@@ -1,6 +1,6 @@
 //! The phone beside a running board with Bluetooth: it finds the board, joins it, and shows what it offers.
 
-use ecad_say::say;
+use ecad_say::{Said, say};
 use super::list::{GAP, head, note};
 use super::run::Order;
 use super::{Live, Typed};
@@ -84,7 +84,7 @@ impl Live {
             ui.text(row, Side::Left, own, small);
         }
         if let Some(why) = phone.gone {
-            note(ui, at, y, &say!("The phone isn't joined any more. {why}"));
+            note(ui, at, y, &say!("The phone isn't joined any more. {}", Said::known(why)));
         }
         if phone.wants_pairing {
             note(ui, at, y, say!("The program wants a pairing, which isn't simulated yet. What needs it doesn't work."));
@@ -110,7 +110,7 @@ impl Live {
             }
             let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW;
-            ui.text(row, Side::Left, &service.name(), small);
+            ui.text(row, Side::Left, &service.kind.title(), small);
             for (v, value) in service.values.iter().enumerate() {
                 self.value(ui, at, y, (part, s, v), value, service.kind.to_string() == ABOUT);
             }
@@ -131,17 +131,17 @@ impl Live {
         let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
         let words = value.words().unwrap_or_default();
-        let is_short = words.chars().count() <= BESIDE;
+        let is_short = words.english().chars().count() <= BESIDE;
         if is_short {
             let used = ui.text(row, Side::Right, &words, text(theme::BODY, theme::TEXT));
             row.cut_right(used + 8.0);
         }
-        ui.text(row, Side::Left, &name, text(theme::BODY, theme::TEXT));
+        ui.text(row, Side::Left, &value.title(), text(theme::BODY, theme::TEXT));
         if !is_short {
             note(ui, at, y, &words);
         }
         if let Some(trouble) = value.trouble {
-            note(ui, at, y, trouble);
+            note(ui, at, y, &Said::known(trouble));
         }
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         if value.can_tell {

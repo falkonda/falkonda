@@ -467,7 +467,7 @@ impl App {
                     self.tell(say!("“{name}” is written next to the product, with {parts} parts"), false);
                     self.requests.push(Request::Show(file));
                 }
-                Err(why) => page.trouble = Some(say!("The STEP file could not be written: {}", why.english())),
+                Err(why) => page.trouble = Some(say!("The STEP file could not be written: {}", why)),
             }
         }
         if let Some(done) = page.making.as_ref().and_then(answered) {

@@ -150,7 +150,7 @@ impl App {
         };
         match done {
             Ok(_) => self.requests.push(Request::Restart { file, back }),
-            Err(e) => self.tell(e.to_string(), true),
+            Err(e) => self.tell(Said::of(&*e), true),
         }
     }
 

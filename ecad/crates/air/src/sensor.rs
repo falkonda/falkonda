@@ -2,6 +2,7 @@
 //! values that a program reads, writes, or is told about.
 
 use crate::handset::{Kind, words};
+use ecad_say::Said;
 use ecad_mcu::{Address, Ask, Did, Shown};
 
 /// So long it shows itself with one service before it tries another that the program may look for, in seconds.
@@ -58,7 +59,7 @@ fn whole(channel: u16, message: &[u8]) -> Vec<u8> {
 }
 
 impl Offer {
-    pub fn words(&self) -> String {
+    pub fn words(&self) -> Said {
         words(&self.kind, &self.now)
     }
 }
@@ -378,7 +379,7 @@ mod tests {
         let mut phone = joined(&mut g.sensor);
         assert_eq!(phone.near[0].name.as_deref(), Some("Thermometer"));
         let air = phone.services.iter().find(|s| s.name() == "Weather and air").unwrap();
-        let words: Vec<String> = air.values.iter().map(|v| v.words().unwrap()).collect();
+        let words: Vec<String> = air.values.iter().map(|v| v.words().unwrap().into()).collect();
         assert_eq!(words, ["21.50 °C", "45.00 %"]);
         // It tells what changes only to one who has asked for it.
         let new = |t: &str| Adjust::Now(0, Kind::Known(0x2A6E).of_words(t).unwrap());

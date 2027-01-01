@@ -1317,6 +1317,7 @@ version = "0.2.0"
 dependencies = [
  "aes",
  "ecad-mcu",
+ "ecad-say",
  "sha1",
  "smoltcp",
 ]
@@ -1457,6 +1458,7 @@ dependencies = [
  "ecad-team",
  "ecad-teardrop",
  "ecad-tell",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1830,6 +1832,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -2247,6 +2250,7 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geda",
  "ecad-geom",
  "ecad-gerber",
  "ecad-import",
@@ -2257,6 +2261,18 @@ dependencies = [
  "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-sprint",
+]
+
+[[package]]
+name = "ecad-geda"
+version = "0.2.0"
+dependencies = [
+ "dunce",
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-say",
 ]
 
 [[package]]
@@ -2457,6 +2473,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-save",
+ "ecad-say",
  "serde_json",
  "uuid",
 ]
@@ -2510,6 +2527,7 @@ dependencies = [
 name = "ecad-measured"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "flate2",
  "rayon",
  "zip",
@@ -2944,6 +2962,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-sexpr",
  "ecad-shape",
@@ -3164,6 +3183,16 @@ name = "ecad-spice"
 version = "0.2.0"
 
 [[package]]
+name = "ecad-sprint"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-say",
+]
+
+[[package]]
 name = "ecad-stackup"
 version = "0.2.0"
 dependencies = [
@@ -3268,6 +3297,29 @@ version = "0.2.0"
 dependencies = [
  "ecad-geom",
  "memchr",
+]
+
+[[package]]
+name = "ecad-thrift"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-fab",
+ "ecad-finish",
+ "ecad-geom",
+ "ecad-mend",
+ "ecad-outline",
+ "ecad-panel",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-stackup",
+ "ecad-table",
 ]
 
 [[package]]

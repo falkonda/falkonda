@@ -5,14 +5,14 @@ use crate::doubts::{About, Doubt, doubts};
 use crate::ground::add_ground_inside;
 use crate::holes::widen_holes;
 use crate::trim::trim_print;
-use crate::ready::{marked, ready as prepared};
+use crate::ready::{marked, ready_with as prepared};
 use crate::smaller::{Heat, Swap, shrink};
 use ecad_arrange::title::print_title;
 use ecad_arrange::{Form, Options, Trial, fit, names, signs, place_and_route_with, place_art, smallest};
 use ecad_autoroute::wishes::Wishes;
 use ecad_autoroute::{ground_vias, route_as_wished};
 use ecad_blocks::Layouts;
-use ecad_board::{Board, EditError, Footprint};
+use ecad_board::{Board, EditError, Footprint, NetId};
 use ecad_classes::Plan;
 use ecad_compute::{Compute, Watch};
 use ecad_library::Libraries;
@@ -68,6 +68,10 @@ pub struct How<'a> {
     pub below: Option<f64>,
     /// Parts may go to both sides.
     pub both_sides: bool,
+    /// The factory fills and caps vias, so they may be in the pads of parts.
+    pub vias_in_pads: bool,
+    /// The outer sheets are thin enough for a laser, so that vias may end inside the board.
+    pub lasers: bool,
     /// The parts get more room and hot ones keep away from each other.
     pub cool: bool,
     /// Resistors and capacitors get the smallest package that does, by the heat they make.
@@ -88,7 +92,7 @@ impl How<'_> {
             _ => usual.room,
         };
         let warmth = if self.cool { COOL.1 } else { usual.warmth };
-        Options { form: self.form, both_sides: self.both_sides, room, warmth, ..usual }
+        Options { form: self.form, both_sides: self.both_sides, vias_in_pads: self.vias_in_pads, room, warmth, ..usual }
     }
 }
 
@@ -129,7 +133,7 @@ pub fn build_with(
     let variants = design.variants();
     let update = ecad_update::apply(&mut board, &components, &variants, libraries, &wish.update.for_design(design))?;
     if !there.is_empty() {
-        board.edit_along("Print names", ecad_arrange::names::obey)?;
+        board.edit_along(word!("Print names"), ecad_arrange::names::obey)?;
     }
 
     let (mut layers, mut tight, mut signals, mut notes) = (None, None, Plan::default(), Vec::new());
@@ -145,9 +149,9 @@ pub fn build_with(
         // Tracks of a finished layout may lie on inner layers.
         let most = if is_new && wish.layers.is_none() && !wish.how.small { wish.layouts.layers() } else { 0 };
         let first = (most > 2).then(|| board.clone());
-        let mut ready = prepared(board, &drawn, is_new, wish.layers)?;
+        let mut ready = prepared(board, &drawn, is_new, wish.layers, wish.how.lasers)?;
         if let Some(board) = first.filter(|_| copper_layers(&ready.board) < most) {
-            ready = prepared(board, &drawn, is_new, Some(most))?;
+            ready = prepared(board, &drawn, is_new, Some(most), wish.how.lasers)?;
         }
         let bare = ready.board.clone();
         before = bare.clone();
@@ -222,9 +226,9 @@ pub fn build_with(
     let (mut board, homeless) = complete(board, &before, &printed, gets_ground, compute, watch)?;
     let ends = ecad_repeat::loose_ends(&board, &taken);
     if !ends.is_empty() {
-        board.edit("Leave out loose ends", |e| e.delete(&ends))?;
+        board.edit(word!("Leave out loose ends"), |e| e.delete(&ends))?;
         let poured = ecad_fill::refill(board.clone());
-        board.edit("Fill zones", |e| poured.store(e))?;
+        board.edit(word!("Fill zones"), |e| poured.store(e))?;
     }
 
     watch.begin(word!("checking the board"));
@@ -262,12 +266,15 @@ pub fn complete(
         // pads hang on, which get tracks then.
         const ROUNDS: usize = 3;
         let mut laid = HashSet::new();
+        let mut was_open = false;
         for _ in 0..ROUNDS {
             let is_isolated = has_areas && ecad_isolation::free_areas(&mut board)?;
             let rules = Rules::load(&board, &Places::new(&board));
             // Vias between ground areas come at the end, where these are for good.
             let wishes = Wishes { no_ground_vias: true, ..Wishes::of(&board).0 };
-            let copper = route_as_wished(&board, &rules, &wishes, compute, watch).copper;
+            let routed = route_as_wished(&board, &rules, &wishes, compute, watch);
+            was_open |= !routed.open.is_empty() || !routed.copper.tracks.is_empty();
+            let copper = routed.copper;
             let is_done = copper.tracks.is_empty() && copper.vias.is_empty();
             copper.add_to(&mut board)?;
             laid.extend(copper.nets());
@@ -276,7 +283,12 @@ pub fn complete(
             }
         }
         ecad_flex::lay_new(&mut board, &laid)?;
-        if !laid.is_empty() && !watch.is_stopped() && !Wishes::of(&board).0.no_lengths {
+        // While something was open, no track got its length yet. That is worth a little more than the time there was.
+        if was_open {
+            laid.extend(new_tracks(&board, before));
+        }
+        if !laid.is_empty() && !watch.is_given_up() && !Wishes::of(&board).0.no_lengths {
+            watch.begin(word!("matching the lengths"));
             ecad_tune::tune_new(&mut board, laid)?;
         }
         if gets_ground {
@@ -291,7 +303,7 @@ pub fn complete(
     }
     watch.begin(word!("filling the copper areas"));
     let poured = ecad_fill::refill(board.clone());
-    board.edit("Fill zones", |e| poured.store(e))?;
+    board.edit(word!("Fill zones"), |e| poured.store(e))?;
     let is_mended = !watch.is_stopped() && !Wishes::of(&board).0.no_supply_areas && {
         let rules = Rules::load(&board, &Places::new(&board));
         !crate::pools::add_supply_areas(&mut board, &rules, None)?.is_empty()
@@ -306,7 +318,7 @@ pub fn complete(
     let homeless = place_art(&mut board, placed)?;
     let which = names::wanted(before);
     let shown: HashSet<NodeId> = before.footprints.iter().filter(|f| names::is_named(f)).map(|f| f.node).collect();
-    board.edit("Choose the printed names", |e| names::print_names(e, placed, which, Some(&shown)).map(|_| ()))?;
+    board.edit(word!("Choose the printed names"), |e| names::print_names(e, placed, which, Some(&shown)).map(|_| ()))?;
     if gets_ground && which != names::Which::None {
         print_title(&mut board)?;
     }
@@ -317,6 +329,13 @@ pub fn complete(
     let text = say!("There is no free place to print {}, so it lies where the schematic left it", names.join(", "));
     let doubt = (!homeless.is_empty()).then_some(Doubt { about: About::Outline, text, nodes: homeless });
     Ok((board, doubt))
+}
+
+/// The nets that have tracks now and had none `before`.
+fn new_tracks(board: &Board, before: &Board) -> HashSet<NetId> {
+    let name = |b: &Board, n: NetId| b.nets[n.0 as usize].clone();
+    let old: HashSet<String> = before.tracks.iter().map(|t| name(before, t.net)).collect();
+    board.tracks.iter().map(|t| t.net).filter(|&n| !old.contains(&name(board, n))).collect()
 }
 
 /// What became of the names of small parts, if they had to go.
@@ -337,7 +356,7 @@ fn print_words(board: &mut Board, placed: &HashSet<NodeId>) -> Result<(), EditEr
     if words.is_empty() {
         return Ok(());
     }
-    board.edit("Print words at connectors", |e| signs::print(e, &roles, &words).map(|_| ()))
+    board.edit(word!("Print words at connectors"), |e| signs::print(e, &roles, &words).map(|_| ()))
 }
 
 impl Built {

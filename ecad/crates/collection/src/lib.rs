@@ -17,6 +17,7 @@ pub use check::Finding;
 use ecad_library::Libraries;
 use ecad_library::pack::About;
 use ecad_parts::{Added, FOLDER_VARIABLE, Found, Same, Store};
+use ecad_say::{say, word};
 use ecad_sexpr::{Doc, NodeId, Style};
 use sha2::{Digest, Sha256};
 use std::io;
@@ -60,7 +61,7 @@ impl Collection {
     /// Adds parts to the library of a maker, in place of those with the same name.
     pub fn take(&self, found: &Found, maker: &str) -> io::Result<Vec<Added>> {
         let Some(library) = Collection::library_of(maker) else {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "the name of the maker is missing"));
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, word!("the name of the maker is missing")));
         };
         // Two spellings of a maker must not become two libraries.
         let there = self.libraries()?.into_iter().find(|l| l.eq_ignore_ascii_case(&library));
@@ -198,7 +199,7 @@ impl Gift {
     pub fn check(&self, store: &Store, known: &Libraries) -> Result<Vec<Finding>, Box<dyn std::error::Error>> {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
         if Collection::library_of(&self.maker).is_none() {
-            return Err("Say who makes the part".into());
+            return Err(say!("Say who makes the part").into());
         }
         let mut found = Found::default();
         let (zip, notes) = store.give(std::slice::from_ref(&self.part))?;

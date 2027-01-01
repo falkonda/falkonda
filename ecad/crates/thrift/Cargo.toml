@@ -1,0 +1,30 @@
+[package]
+name = "ecad-thrift"
+description = "What makes a board and its assembly dearer than they need to be, and changes that are proven to do no harm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-bench.workspace = true
+ecad-board.workspace = true
+ecad-drc.workspace = true
+ecad-edit.workspace = true
+ecad-fab.workspace = true
+ecad-finish.workspace = true
+ecad-geom.workspace = true
+ecad-mend.workspace = true
+ecad-outline.workspace = true
+ecad-panel.workspace = true
+ecad-roles.workspace = true
+ecad-say.workspace = true
+ecad-save.workspace = true
+ecad-schematic.workspace = true
+ecad-sexpr.workspace = true
+ecad-shape.workspace = true
+ecad-stackup.workspace = true
+ecad-table.workspace = true
+
+[lints]
+workspace = true

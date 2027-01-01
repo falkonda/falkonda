@@ -40,7 +40,9 @@ impl Names {
             a.intersection(b).count() as f64 / a.len().max(b.len()).max(1) as f64
         };
         let (parts, nets) = (share(&self.parts, &other.parts), share(&self.nets, &other.nets));
-        let is_same = if is_named { parts > 0.5 } else { parts > 0.7 && nets > 0.5 };
+        // Some programs give no net a name. Then nearly all parts have to be the same, and many.
+        let is_alike = parts > 0.95 && self.parts.len() >= 10 && (self.nets.is_empty() || other.nets.is_empty());
+        let is_same = if is_named { parts > 0.5 } else { parts > 0.7 && nets > 0.5 || is_alike };
         (self.is_board != other.is_board && is_same).then_some(parts + nets)
     }
 

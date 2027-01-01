@@ -4,7 +4,6 @@
 
 use ecad_say::{Said, say, word};
 use crate::app::App;
-use crate::around::first_large;
 use crate::document::Document;
 use crate::icons::Icon;
 use crate::input::Key;
@@ -415,7 +414,7 @@ impl App {
             }
         };
         if let Err(e) = done {
-            v.trouble = Some(first_large(&e.to_string()).into());
+            v.trouble = Some(Said::of(&e).large());
             self.variants = Some(v);
             return;
         }

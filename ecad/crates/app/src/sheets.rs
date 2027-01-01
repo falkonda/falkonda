@@ -1296,7 +1296,7 @@ impl App {
                     self.tell(say!("“{name}” is written next to the board"), false);
                     self.requests.push(Request::Show(file));
                 }
-                Err(e) => sheets.why = Some(say!("The PDF could not be written: {}", e.english())),
+                Err(e) => sheets.why = Some(say!("The PDF could not be written: {}", e)),
             }
         }
         let board = sheets.board.clone();

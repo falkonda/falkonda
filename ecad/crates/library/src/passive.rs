@@ -3,6 +3,8 @@
 
 mod capacitor;
 
+use ecad_say::{Measure, Said, say};
+
 /// A part that a value and a few words describe.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Passive {
@@ -18,7 +20,7 @@ pub struct Passive {
     /// What the ordered part is where nobody said it: `X7R, 50 V`.
     pub is_like: Option<String>,
     /// What to know before using it.
-    pub note: Option<String>,
+    pub note: Option<Said>,
 }
 
 /// A part of a maker. The number follows the rule in the datasheet, which does not say that
@@ -92,7 +94,7 @@ impl Passive {
             if ohms > 0.0 && is_common && !is_in_series(ohms, is_five) {
                 let series = if is_five { "5 %" } else { "1 %" };
                 let near = written(nearest(ohms, is_five));
-                part.note = Some(format!("Not a usual value at {series}. The nearest is {near}"));
+                part.note = Some(say!("Not a usual value at {}. The nearest is {near}", Measure(series)));
             } else if let Some((inch, ..)) = size
                 && !part.fields.iter().any(|(f, _)| *f == "Power")
             {
@@ -299,9 +301,9 @@ mod tests {
         assert!(read("R", "22M", "0603").order.is_none());
         let odd = read("R", "5k", "0603");
         assert_eq!(odd.order, None);
-        assert_eq!(odd.note.as_deref(), Some("Not a usual value at 1 %. The nearest is 4.99k"));
+        assert_eq!(odd.note.as_ref().unwrap(), "Not a usual value at 1 %. The nearest is 4.99k");
         let five = read("R", "4.99k", "0603 5%");
-        assert_eq!(five.note.as_deref(), Some("Not a usual value at 5 %. The nearest is 5.1k"));
+        assert_eq!(five.note.as_ref().unwrap(), "Not a usual value at 5 %. The nearest is 5.1k");
         assert!(read("C", "120nF", "0402").order.is_none());
         assert!(read("C", "100nF", "").order.is_none());
     }

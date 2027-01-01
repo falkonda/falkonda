@@ -190,7 +190,7 @@ impl Around {
         let kept = match &setup {
             Some(s) => s.save(file),
             None => match std::fs::remove_file(Setup::path(file)) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string().into()),
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Said::of(&e)),
                 _ => Ok(()),
             },
         };

@@ -1,7 +1,7 @@
 # Languages: every word of the window in one place
 
-State: the crate `ecad-say`, its macro and the tool `words` are there. Pages are wrapped one after another; a page that isn't yet
-shows English in every language, and nothing breaks. No language ships yet.
+State: the crate `ecad-say`, its macro and the tool `words` are there. Nearly all pages and engines are wrapped; what isn't shows English
+in every language, and nothing breaks.
 
 ## Saying something
 
@@ -23,6 +23,25 @@ shows English in every language, and nothing breaks. No language ships yet.
   `Said::known(text)` where it is shown.
 - `code("Footprint")` for what only the program reads: words of KiCad in a report, names of fields.
 - Names of buttons for tests (`ui.button("rules start", …)`, the first text) are never shown and stay plain.
+
+## Engines
+
+An engine gives `Said` for everything that the window shows, never a finished `String`. The command and reports print `.english()`.
+
+- An error that is an enum gets `said()`, and its `Display` writes `self.said().english()`. An error that is only words is a `Said`:
+  `Result<_, Said>`. Into a `Box<dyn Error>` it goes by itself with `?`, into a `String` with `.map_err(String::from)?`, and is English then.
+- Through `std::io::Error` or a boxed error a text goes as `Told(say!(…))`. `Said::of(&error)` gives it back, and looks up the words of
+  any other error, so texts of errors that are fixed stand in `word!`. In `say!("… {e}")` errors are taken that way by themselves.
+- A `From<Said> for String` exists, so `?` and `.into()` can lose the language without a word of the compiler. Look where `String`s are kept.
+- A word chosen in the code and put into a sentence (`let side = word!("front")`) counts as a name: `Said::known(side)`. Better is one
+  sentence for each word.
+- Importers: `report.add(level, word!(…))`, and `report.item(level, sentence, thing)`, where the thing may be a name or a `Said`.
+- Comparing two texts of a simulation or a check: compare the English ones.
+
+What stays English on purpose: netlists and messages of SPICE, files and drawings for the factory and for cables, tables as CSV, names of
+rules and the files of rules, KiCad's own words for its findings (`describe.rs` in `drc` and `erc`) and for mistakes in rules, program files with pins,
+everything that is written into a board or schematic, descriptions of footprints and symbols, the file of notes beside an import, the ledger of a team,
+countries of shops, what an AI reads (`ecad-link`, apart from `programs.rs`), and texts that only a command prints.
 
 ## The tool
 

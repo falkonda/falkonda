@@ -420,7 +420,7 @@ fn build(old: &Board, new: &Board, out: &mut Vec<Change>) {
         if a != b {
             let (is_new, is_gone) = (a.is_empty(), b.is_empty());
             let (a, b) = (Said::name(a), Said::name(b));
-            let words = if is_new { say!("{b}, had none") } else if is_gone { say!("{a} taken out") } else { Said::name(format!("{} → {}", a.english(), b.english())) };
+            let words = if is_new { say!("{b}, had none") } else if is_gone { say!("{a} taken out") } else { a.clone().then(b.clone(), " → ") };
             out.push(Change::new(Kind::Build, Did::Changed, name, words));
         }
     };
