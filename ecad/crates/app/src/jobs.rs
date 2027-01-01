@@ -109,6 +109,8 @@ const SIGNS: f32 = 28.0;
 const WIDE: f32 = GUTTER + SIGNS + 448.0;
 /// A column of all tools.
 const COLUMN: f32 = 232.0;
+/// A line of the menu with all tools in a low window. Lower than that, and it scrolls.
+const LEAST_ROW: f32 = 18.0;
 const WIDEST_COLUMN: f32 = 300.0;
 /// What the line under the pointer is for, below all of them.
 const FOOT: f32 = 30.0;
@@ -753,7 +755,7 @@ impl App {
         let most = ((wide - 10.0) / COLUMN).floor().clamp(1.0, 6.0) as usize;
         let columns = in_columns(&groups, most.min(job.groups().len()));
         let rows = columns.iter().map(Vec::len).max().unwrap_or(1) as f32;
-        let each = ((room - FOOT - 14.0) / rows).clamp(20.0, theme::ROW);
+        let each = ((room - FOOT - 14.0) / rows).clamp(LEAST_ROW, theme::ROW);
         let tall = rows * each + 4.0;
         let column = ((wide - 10.0) / columns.len() as f32).min(WIDEST_COLUMN);
         let w = column * columns.len() as f32 + 10.0;
