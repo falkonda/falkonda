@@ -18,7 +18,7 @@ const TIMES: u64 = 2;
 const ROUNDS: usize = 2;
 
 impl Router<'_> {
-    pub(crate) fn trade(&mut self, nets: &[u32]) {
+    fn trade(&mut self, nets: &[u32]) {
         let limit = self.looked * (1 + TIMES);
         let before = self.cost();
         let usual = self.costs.conflict;
@@ -99,9 +99,25 @@ impl Router<'_> {
         false
     }
 
+    /// Better ways that no net finds alone.
+    pub(crate) fn better_together(&mut self, nets: &[u32]) {
+        // Some connections may only have a way by vias that go less deep. They keep the right to them.
+        let short = self.costs.short;
+        if !self.is_full() && self.goes_less_deep && self.task.plan.shorts.most.is_none() && self.short_vias() > 0 {
+            self.costs.short = crate::search::SHORT_VIA;
+            self.price_these(nets);
+        }
+        self.fight_for_better(nets);
+        self.trade(nets);
+        if self.costs.short != short {
+            self.costs.short = short;
+            self.price_these(nets);
+        }
+    }
+
     /// Lets all nets that would have a better way without the others fight for it once more, now that everything has its real price:
     /// the first time, each ball of a large chip went down for nearly nothing. It is kept only if all of it together is better.
-    pub(crate) fn fight_once_more(&mut self, nets: &[u32]) {
+    fn fight_for_better(&mut self, nets: &[u32]) {
         /// Fewer than these are left to [`Router::trade`].
         const LEAST: usize = 20;
         /// What crossing another net costs in the first round.

@@ -484,8 +484,7 @@ impl<'a> Router<'a> {
             }
             changed = Some(places);
         }
-        self.fight_once_more(nets);
-        self.trade(nets);
+        self.better_together(nets);
         self.keep_ground_whole(nets);
         self.keep_together(nets);
         self.is_settled = false;
@@ -1199,7 +1198,7 @@ impl<'a> Router<'a> {
         /// The board gets dearer, so a few wires on a small one are left for [`Router::go_less_deep`].
         const LEAST: usize = 50;
         let bad = bad + self.hopeless() as usize;
-        let may = !self.task.shorts.is_empty() && self.task.plan.shorts.most.is_none() && !self.is_full();
+        let may = !self.is_settled && !self.task.shorts.is_empty() && self.task.plan.shorts.most.is_none() && !self.is_full();
         if !may || bad < LEAST || !is_slow && (bad as f64) < MANY * f64::from(self.wanted) {
             return false;
         }
@@ -1221,7 +1220,7 @@ impl<'a> Router<'a> {
         self.runs(net, w).iter().map(holes).sum()
     }
 
-    fn short_vias(&self) -> usize {
+    pub(crate) fn short_vias(&self) -> usize {
         self.nets().into_iter().map(|n| self.routes[n as usize].wires.iter().map(|w| self.short_vias_of(n, w)).sum::<usize>()).sum()
     }
 
