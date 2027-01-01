@@ -45,8 +45,8 @@ pub const THIN: f64 = 0.075;
 pub const BALL: f64 = 0.8 / 1.2;
 /// How much less than FR4 a package out of plastic grows with the chip in it, in millionths for each degree.
 pub const PLASTIC_LESS: f64 = 5.0;
-/// The same for one with leads, as if they didn't give at all. Against the ceramic cases in the same chamber (Kirkpatrick
-/// and others, IPC APEX E16 S20-03, warm and cold together with shaking, so that it is on the safe side): TQFP-144 last
+/// The same for one with leads, as if they didn't give at all. Against the ceramic cases in the same chamber (J. Bradford
+/// and others, IPC APEX 2006, S20-03, warm and cold together with shaking, so that it is on the safe side): TQFP-144 last
 /// 2.2 times as long, TSOP-50 1.5 times.
 pub const LEADS_LESS: f64 = 3.2;
 pub const TSOP_LESS: f64 = 4.2;
@@ -103,15 +103,15 @@ pub fn swings(solder: Solder, grip: Grip, stretch: f64, thick: f64, long: f64) -
 /// How many falls crack half of such joints. `stretch` is the most in a fall.
 ///
 /// The same rule with the root of the thickness: F. Kraemer and others, "BGA lifetime prediction in JEDEC drop tests",
-/// EuroSimE 2010 (<https://www.ifte.de>), and G. Heaslip, "Reliability of PBGA assemblies under bend and drop",
-/// University of Maryland.
+/// EuroSimE 2010 (<https://www.ifte.de>), and P. B. Gregory, "Comparison of interconnect failures …",
+/// University of Maryland 2010. The number is set so that it is rather too low.
 pub fn falls(grip: Grip, stretch: f64, thick: f64, long: f64) -> f64 {
     let weaker = match grip {
         Grip::Balls | Grip::Ends => 1.0,
         Grip::Leads => 1.26 / 1.75,
         Grip::Ceramic => 2.25 / 1.75,
     };
-    43.0 * (10.0e-3 / (stretch * (long * thick).sqrt() * weaker).max(1e-12)).powf(POWER)
+    31.0 * (10.0e-3 / (stretch * (long * thick).sqrt() * weaker).max(1e-12)).powf(POWER)
 }
 
 /// How much a ceramic capacitor of this length (in mm) lets the board be stretched below it until 1 in 100 cracks, as a part

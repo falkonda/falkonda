@@ -65,6 +65,8 @@ pub struct Plate {
     pub modes: Vec<Mode>,
     /// In grams, with the parts.
     pub grams: f64,
+    /// How each rectangle bends when one of the screws is pulled out of the plane by 1 mm, in the order of the screws.
+    pub lifts: Vec<Vec<Bend>>,
 }
 
 /// Points of Gauss on [-1, 1] with their weights.
@@ -275,6 +277,7 @@ impl Plate {
         }
         // Which unknowns are held.
         let mut is_held = vec![[false; 3]; mass.len()];
+        let mut by_screw: Vec<Vec<usize>> = Vec::new();
         for hold in holds {
             let inside = |from: &[f64; 2], to: &[f64; 2], n: usize| {
                 (0..2).all(|k| place(n)[k] >= from[k] - step[k] / 2.0 && place(n)[k] <= to[k] + step[k] / 2.0)
@@ -284,7 +287,9 @@ impl Plate {
                     let far = |n: &usize| (place(*n)[0] - at[0]).hypot(place(*n)[1] - at[1]);
                     let near: Vec<usize> = (0..mass.len()).filter(|n| used[*n] && far(n) <= *radius).collect();
                     let nearest = (0..mass.len()).filter(|n| used[*n]).min_by(|a, b| far(a).total_cmp(&far(b)));
-                    near.into_iter().chain(nearest).for_each(|n| is_held[n] = [true; 3]);
+                    let own: Vec<usize> = near.into_iter().chain(nearest).collect();
+                    own.iter().for_each(|n| is_held[*n] = [true; 3]);
+                    by_screw.push(own);
                 }
                 Hold::Rests { from, to } => (0..mass.len()).filter(|n| inside(from, to, *n)).for_each(|n| is_held[n][0] = true),
                 Hold::Clamped { from, to } => (0..mass.len()).filter(|n| inside(from, to, *n)).for_each(|n| is_held[n] = [true; 3]),
@@ -329,6 +334,30 @@ impl Plate {
         let shift = (2.0 * std::f64::consts::PI * 3.0).powi(2);
         weight.iter().for_each(|&(u, m)| *band.at(u, u) += shift * m);
         let band = band.cut()?;
+        let lifts = by_screw.iter().map(|own| {
+            let moved = |n: usize| if own.contains(&n) { 1e-3 } else { 0.0 };
+            let mut v = vec![0.0; count];
+            let near = |c: &&usize| corner_nodes(**c).iter().any(|n| own.contains(n));
+            for &c in there.iter().filter(near) {
+                let (u, nodes) = (unknowns(c), corner_nodes(c));
+                for (i, k) in (0..12).filter(|i| u[*i] != usize::MAX).flat_map(|i| (0..4).map(move |k| (i, k))) {
+                    v[u[i]] -= small[i][3 * k] * moved(nodes[k]);
+                }
+            }
+            band.solve(&mut v);
+            (0..is_there.len()).map(|c| {
+                if !is_there[c] {
+                    return [0.0; 3];
+                }
+                let (u, nodes) = (unknowns(c), corner_nodes(c));
+                let high = |k: usize| match u[k] {
+                    usize::MAX if k % 3 == 0 => moved(nodes[k / 3]),
+                    usize::MAX => 0.0,
+                    own => v[own],
+                };
+                bends.map(|row| (0..12).map(|k| row[k] * high(k)).sum())
+            }).collect()
+        }).collect();
         let found = lowest(&band, &weight, count, how_many);
         let modes = found.into_iter().map(|(value, v)| {
             let get = |u: usize| if u == usize::MAX { 0.0 } else { v[u] };
@@ -343,7 +372,7 @@ impl Plate {
             let taken = mass.iter().zip(&high).map(|(m, h)| m * h).sum();
             Mode { hertz: (value - shift).max(0.0).sqrt() / (2.0 * std::f64::consts::PI), taken, high, bend }
         }).collect();
-        Some(Plate { from, step, cells, is_there, stuff, modes, grams: mass.iter().sum::<f64>() * 1e3 })
+        Some(Plate { from, step, cells, is_there, stuff, modes, grams: mass.iter().sum::<f64>() * 1e3, lifts })
     }
 
     /// How much a mode bends an area, given by its middle and half: where it bends most.
@@ -477,6 +506,18 @@ mod tests {
         let stiff = 19e9 * 1.6e-3_f64.powi(3) / (12.0 * 0.91);
         let told = 35.99 / (2.0 * std::f64::consts::PI * 0.01) * (stiff / (1900.0 * 1.6e-3)).sqrt();
         assert!((p.modes[0].hertz / told - 1.0).abs() < 0.01, "{} instead of {told}", p.modes[0].hertz);
+    }
+
+    #[test]
+    fn a_screw_out_of_the_plane_bends_a_strip_as_a_beam() {
+        // Both ends clamped, one of them 1 mm higher: 6 d / L² at the ends, 0 in the middle.
+        let holds = [Hold::Screw { at: [0.0, 5.0], radius: 6.0 }, Hold::Screw { at: [100.0, 5.0], radius: 6.0 }];
+        let p = Plate::new([[0.0; 2], [100.0, 10.0]], |_| true, Stuff { poisson: 0.0, ..FR4 }, &holds, &[], 1).unwrap();
+        let bend = |x: f64| p.lifts[1][p.below([x, 5.0], [0.1; 2])[0]][0];
+        let free = 100.0 - 2.0 * 6.0;
+        let told = 6.0 * 1e-3 / (free * 1e-3_f64).powi(2);
+        assert!(bend(50.0).abs() < 0.03 * told, "{}", bend(50.0));
+        assert!((bend(10.0).abs() / told - 1.0).abs() < 0.25, "{} {told}", bend(10.0));
     }
 
     #[test]

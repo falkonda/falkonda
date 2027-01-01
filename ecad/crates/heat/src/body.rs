@@ -505,6 +505,11 @@ impl<'a> Body<'a> {
         (place != NONE).then_some(place)
     }
 
+    /// Whether there is board at a place.
+    pub fn is_board(&self, at: Pt) -> bool {
+        self.place(at).is_some()
+    }
+
     /// The middle of a cell, given by its column and row.
     pub fn middle(&self, x: usize, y: usize) -> Pt {
         let side = f64::from(self.field.dot) * self.dots as f64;

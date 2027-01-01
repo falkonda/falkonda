@@ -3,3 +3,5 @@
 pub mod plate;
 pub mod rules;
 pub mod shake;
+#[cfg(test)]
+mod proof;
