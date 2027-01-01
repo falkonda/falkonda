@@ -2,7 +2,7 @@
 
 use ecad_autoroute::alike::{Alike, of_routed, told};
 use ecad_autoroute::wishes::Wishes;
-use ecad_autoroute::{NewTrack, Outcome, route_as_wished};
+use ecad_autoroute::{NewTrack, NewVia, Outcome, route_as_wished};
 use ecad_board::Board;
 use ecad_compute::{Compute, Watch};
 use ecad_rules::Rules;
@@ -187,6 +187,24 @@ fn what_only_a_copy_has_stays_as_it_was() {
     assert_eq!((all.len(), &all[0].name[..], faults(&after)), (1, "CH1", 0));
     assert!(is_alike(&after, 1, 2));
     assert_eq!(laid(&after, "/CH2/E"), (6_649, 0));
+}
+
+#[test]
+fn vias_between_areas_are_the_same_too() {
+    let area = r#"(zone (net "GND") (layers "F&B.Cu") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2)
+        (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3)) (polygon (pts (xy 1 1) (xy 59 1) (xy 59 59) (xy 1 59))))"#;
+    let b = board(&FOUR[..2], area);
+    let mut found = routed(&b, &Wishes { no_alike: true, ..Wishes::default() });
+    // One that leads to no pad, in the second channel only.
+    let (x, y) = FOUR[1].place((3.5, 2.0));
+    let at = ecad_geom::Pt { x: (x * 1e6) as i32, y: (y * 1e6) as i32 };
+    let one = NewVia { at, in_pad: None, short: None, ..found.copper.vias[0].clone() };
+    assert_eq!(b.nets[one.net.0 as usize], "GND");
+    found.copper.vias.push(one);
+    let mut after = with(&b, &found);
+    let all = of_routed(&mut after, &HashSet::new(), &Compute::new(Default::default()), &Watch::default()).unwrap();
+    let same = all[0].copies[0].same;
+    assert!(same.vias > 0 && same.same_vias == same.vias, "{same:?}");
 }
 
 #[test]
