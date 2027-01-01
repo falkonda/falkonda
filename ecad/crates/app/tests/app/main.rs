@@ -60,6 +60,7 @@ mod person;
 mod pins;
 mod plots;
 mod product;
+mod program;
 mod power;
 mod prefs;
 mod print;

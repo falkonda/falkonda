@@ -10,7 +10,7 @@ use crate::ui::{Area, Side, Ui, id, text};
 use ecad_say::{Said, say};
 use ecad_schematic::Nets;
 use ecad_starter::files::{Came, Language, folder, steps, write};
-use ecad_starter::{Job, Plan, brains, plan};
+use ecad_starter::{Plan, brains, plan};
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
@@ -71,7 +71,7 @@ impl App {
         let name = match &doc.pages {
             None => doc.board.footprints.get(p as usize)?.reference().to_owned(),
             Some(pages) => match pages.owner(p) {
-                Owner::Symbol(k) => pages.design.parts.get(k as usize)?.reference.clone(),
+                Owner::Symbol(s) => pages.design.parts.get(pages.design.sheets[pages.sheet].parts.start + s as usize)?.reference.clone(),
                 _ => return None,
             },
         };
@@ -211,20 +211,6 @@ impl App {
     }
 }
 
-/// What a pin does.
-fn does(job: &Job) -> Said {
-    match job {
-        Job::Light { .. } => say!("lamp"),
-        Job::Button { .. } => say!("button"),
-        Job::Output { .. } => say!("output"),
-        Job::Input { .. } => say!("input"),
-        Job::Voltage { .. } => say!("voltage"),
-        Job::Pixels { count, .. } => say!("{count} colour lamp|{count} colour lamps"),
-        Job::Line => say!("bus"),
-        Job::Free => say!("free"),
-    }
-}
-
 /// What was read from the schematic. What can't work stands first.
 fn pins(ui: &mut Ui, area: Area, plan: &Plan) {
     let body = text(theme::BODY, theme::TEXT);
@@ -241,13 +227,11 @@ fn pins(ui: &mut Ui, area: Area, plan: &Plan) {
             rest.cut_top(10.0);
         }
         for u in &plan.uses {
-            let mut row = rest.cut_top(LINE);
-            ui.text(row.cut_left(NAME), Side::Left, Said::name(u.name.clone()), body.medium());
-            ui.text(row.cut_left(PIN), Side::Left, Said::name(plan.brain.call(u.pin)), body);
-            ui.text(row, Side::Left, does(&u.job), body);
-            let mut row = rest.cut_top(LINE + 4.0);
-            row.cut_left(NAME);
-            ui.text(row, Side::Left, Said::known(u.to.clone()), small);
+            let mut row = rest;
+            ui.text(Area { h: LINE, ..row.cut_left(NAME) }, Side::Left, Said::name(u.name.clone()), body.medium());
+            ui.text(Area { h: LINE, ..row.cut_left(PIN) }, Side::Left, Said::name(plan.brain.call(u.pin)), body);
+            let used = ui.paragraph(Area { h: 2.0 * LINE, ..row }, Said::known(u.to.clone()), LINE, text(theme::BODY, theme::QUIET));
+            rest.cut_top(used.max(LINE) + 4.0);
         }
         if !plan.devices.is_empty() {
             rest.cut_top(8.0);
