@@ -69,6 +69,7 @@ Others:
 ## Traps
 
 - Words have four digits, so `kept` compares with a tolerance of 0.02 mm.
+- One search runs at a time (`App::coil_search`), also if the designer was closed: many of them held up the copper, and saving with it.
 - While a side is pulled `quick_values` is used, within a few percent; when it is let go the exact ones follow.
 - The data of cores and ferrites is from OpenMagnetics (`crates/winding/NOTICE.md`).
 

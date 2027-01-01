@@ -480,6 +480,8 @@ pub struct App {
     pub(crate) blocks: Option<Blocks>,
     pub(crate) supplies: Option<crate::supplies::Supplies>,
     pub(crate) coils: Option<crate::coils::Coils>,
+    /// Alive while coils are looked for, also for a designer that was closed since.
+    pub(crate) coil_search: std::sync::Weak<()>,
     pub(crate) variants: Option<Variants>,
     pub(crate) followed: Option<Box<Followed>>,
     pub(crate) shelves: Shelves,
@@ -680,6 +682,7 @@ impl App {
             blocks: None,
             supplies: None,
             coils: None,
+            coil_search: std::sync::Weak::new(),
             variants: None,
             followed: None,
             shelves: Shelves::default(),

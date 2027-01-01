@@ -106,3 +106,22 @@ fn what_cannot_be_made_says_why() {
     let why = p.app.no_coil().unwrap().to_owned();
     assert!(!why.is_empty(), "{why}");
 }
+
+#[test]
+fn a_designer_that_is_opened_again_and_again_looks_for_coils_one_at_a_time() {
+    let mut p = start();
+    let from = std::time::Instant::now();
+    p.app.run(Command::Coils);
+    waits(&mut p);
+    let once = from.elapsed();
+    for _ in 0..40 {
+        p.app.run(Command::Coils);
+        p.wait(0.01);
+        p.does(Event::Key(Key::Escape));
+    }
+    let from = std::time::Instant::now();
+    p.app.run(Command::Coils);
+    waits(&mut p);
+    // The last one that was closed, then its own.
+    assert!(from.elapsed() < once * 6, "{:?}, and once {once:?}", from.elapsed());
+}

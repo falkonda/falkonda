@@ -200,7 +200,7 @@ pub fn find(board: &Board) -> Option<Found> {
 /// The bounds as they are in the drawings, as those of a curve made of lines are a little off.
 fn drawn(r: Rect, parts: &[&Shape]) -> Rect {
     let own = Rect::of(parts.iter().flat_map(|s| points(&s.geometry)));
-    let side = |own: Nm, r: Nm| if (own - r).abs() <= NEAR { own } else { r };
+    let side = |own: Nm, r: Nm| if own.abs_diff(r) <= NEAR.unsigned_abs() { own } else { r };
     Rect {
         min: pt(side(own.min.x, r.min.x), side(own.min.y, r.min.y)),
         max: pt(side(own.max.x, r.max.x), side(own.max.y, r.max.y)),
@@ -209,14 +209,14 @@ fn drawn(r: Rect, parts: &[&Shape]) -> Rect {
 
 /// Round sizes as they are in the drawings, as those from an area are a little off.
 fn exact(form: Form, parts: &[&Shape]) -> Form {
-    let is_near = |a: Nm, b: Nm| (a - b).abs() <= MM / 10;
+    let is_near = |a: Nm, b: Nm| a.abs_diff(b) <= MM.unsigned_abs() / 10;
     let radii = parts.iter().filter_map(|s| match &s.geometry {
         Geometry::Circle { radius, .. } | Geometry::Rect { radius, .. } => Some(*radius),
         Geometry::Arc(a) => a.circle().map(|c| tidy(c.radius / f64::from(MM))),
         _ => None,
     });
     let radii: Vec<Nm> = radii.collect();
-    let twice = |d: Nm| radii.iter().map(|r| 2 * r).find(|r| is_near(*r, d)).unwrap_or(d);
+    let twice = |d: Nm| radii.iter().map(|r| r.saturating_mul(2)).find(|r| is_near(*r, d)).unwrap_or(d);
     let once = |r: Nm| radii.iter().copied().find(|o| is_near(*o, r)).unwrap_or(r);
     let exact = match form {
         Form::Circle { diameter } => Form::Circle { diameter: twice(diameter) },

@@ -188,13 +188,21 @@ impl App {
         if words == c.searched {
             return;
         }
+        // The one of a designer that was closed goes on for a moment. Many of them would hold up all other work, such as
+        // the copper that saving waits for.
+        if self.coil_search.strong_count() > 0 {
+            return;
+        }
+        let alive = Arc::new(());
+        self.coil_search = Arc::downgrade(&alive);
         let (send, running) = channel();
         c.running = Some((running, words.clone()));
         let (place, wake) = (c.place.clone(), self.wake.clone());
         self.compute.pool.spawn(move || {
-            if send.send(answer(&words, &place)).is_ok() {
-                wake();
-            }
+            let found = answer(&words, &place);
+            drop(alive);
+            let _ = send.send(found);
+            wake();
         });
     }
 
@@ -293,7 +301,10 @@ impl App {
             let drawn = rest.cut_left((0.46 * rest.w).min(300.0));
             c.draw(&mut self.ui, drawn);
             rest.cut_left(16.0);
-            c.tell(&mut self.ui, rest);
+            c.tell(&mut self.ui, rest, true);
+        } else if below > LINE {
+            // In a small window what one has to know counts more than the drawing.
+            c.tell(&mut self.ui, rest, false);
         }
         if let (Ok(_), false) = (&c.found, is_busy) {
             let label = match &c.part {
@@ -457,8 +468,8 @@ impl Coils {
     }
 
     /// What can be stepped, and what one has to know.
-    fn tell(&mut self, ui: &mut Ui, mut area: Area) {
-        if let Some(offer) = self.offer() {
+    fn tell(&mut self, ui: &mut Ui, mut area: Area, has_steps: bool) {
+        if let Some(offer) = self.offer().filter(|_| has_steps) {
             let c = &offer.coil;
             let steps = [(Step::Turns, say!("Turns"), c.turns.to_string()), (Step::Track, say!("Track"), format!("{:.2} mm", c.width)), (Step::Gap, say!("Gap"), format!("{:.2} mm", c.gap))];
             let mut row = area.cut_top(26.0);

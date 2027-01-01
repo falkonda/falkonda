@@ -297,6 +297,8 @@ others keep their copper, but for those that must make room. As a command, with 
 | `metal sensor 18 mm` | a coil that feels metal, and how much its value changes with the distance |
 | `transformer 24 V to 5 V 3 A 300 kHz` | both windings around a flat ferrite core, with their turns and losses |
 
+![The coil designer: three coils for a charger side by side, and the chosen one with sides to pull](../pictures/coil-designer.webp)
+
 1. Up to three stand side by side, with inductance, resistance, own resonance, quality and how much warmer they get. Click one.
 2. Pull a side of the drawing, or change turns, track and gap. The values follow at once.
 3. **Put it on the board** hangs it on the pointer. If an inductor was selected, the coil takes its place and keeps its nets.

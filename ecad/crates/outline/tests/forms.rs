@@ -102,3 +102,16 @@ fn a_new_shape_has_room_for_the_parts() {
         assert_eq!(form.kind(), kind);
     }
 }
+
+#[test]
+fn a_board_as_wide_as_a_file_can_say_is_looked_at_without_an_overflow() {
+    let far = "2147.483";
+    for shape in [
+        format!("(gr_rect (start -{far} -{far}) (end {far} {far}) (stroke (width 0.1) (type default)) (fill no) (layer \"Edge.Cuts\"))"),
+        format!("(gr_circle (center 0 0) (end {far} 0) (stroke (width 0.1) (type default)) (fill no) (layer \"Edge.Cuts\"))"),
+        format!("(gr_rect (start -{far} 0) (end {far} 10) (stroke (width 0.1) (type default)) (fill no) (layer \"Edge.Cuts\")) (gr_rect (start 0 -{far}) (end 10 {far}) (stroke (width 0.1) (type default)) (fill no) (layer \"Edge.Cuts\"))"),
+    ] {
+        let text = BLANK.strip_suffix(')').unwrap().to_owned() + &shape + ")";
+        assert!(find(&Board::parse(&text).unwrap()).is_some());
+    }
+}
