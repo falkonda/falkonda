@@ -15,6 +15,9 @@
   `menu` under `[extra]`. They take `page.html`, and the foot of every page links to them. They say only what the released version can do:
   look through them at each release.
 - `google` and `bing` in `site/config.toml` take the text with which their webmaster tools check whose website it is.
+- The website compares each page with the newest tag `v*` and writes "This comes with the version after ..." at new pages and new
+  sections (`marked` in `site.rs`). So nobody has to write or take away that line by hand for a whole page or a `##` section; smaller
+  things such as one row of a table still need it. After a release start the workflow `website` once, so that the lines go.
 - The workflow `website.yml` builds it on each pull request that touches it, and publishes it once GitHub Pages is
   switched on for the repository (Settings, Pages, Source: GitHub Actions).
 - The start page shows one board in four states, wiped over each other while scrolling (`site/static/board/`, all of

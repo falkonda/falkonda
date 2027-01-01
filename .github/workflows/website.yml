@@ -24,6 +24,8 @@ jobs:
           get Pagefind/pagefind/releases/download/v1.6.0/pagefind-v1.6.0-x86_64-unknown-linux-musl.tar.gz pagefind
       - run: cargo test -p xtask
         working-directory: ecad
+      # what is newer than the newest release gets a line that says so
+      - run: git fetch --depth 1 origin "refs/tags/v*:refs/tags/v*"
       - run: cargo run -p xtask -- site
         working-directory: ecad
       - if: github.event_name != 'pull_request'

@@ -48,12 +48,16 @@ pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
     }
 
     let pages = contents(&fs::read_to_string(root.join("docs/SUMMARY.md"))?);
+    let released = Released::newest(top);
     let folder = source.join("content/docs");
     fs::create_dir_all(&folder)?;
     for (at, page) in pages.iter().enumerate() {
         let text = fs::read_to_string(top.join(&page.source))?;
         let is_film = |picture: &str| top.join(resolve(page.source.parent().unwrap_or(Path::new("")), picture)).with_extension("mp4").exists();
-        let text = with_head(&text, page, at, |link| point(link, page, &pages, base, repository), is_film)
+        let text = with_head(&text, page, at, |link| point(link, page, &pages, base, repository), is_film, |t| match &released {
+            Some(released) if page.name != "_index" => released.mark(&page.source, t),
+            _ => t.to_owned(),
+        })
             .ok_or_else(|| format!("{}: no title in the first line", page.source.display()))?;
         fs::write(folder.join(format!("{}.md", page.name)), text)?;
     }
@@ -67,6 +71,74 @@ pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
     run(Command::new("pagefind").arg("--site").arg(&html))?;
     println!("{}", html.display());
     Ok(())
+}
+
+/// The texts of the guide as the newest release has them, so that the website says what is only to come.
+struct Released {
+    top: PathBuf,
+    /// Such as `v0.8.1`.
+    tag: String,
+}
+
+impl Released {
+    /// Needs the tags of the repository. Without one, as in a copy without history, nothing gets marked.
+    fn newest(top: &Path) -> Option<Self> {
+        let tags = git(top, &["tag", "--list", "v*", "--sort=-v:refname"])?;
+        let tag = tags.lines().find(|t| t[1..].split('.').all(|n| n.parse::<u32>().is_ok()))?.to_owned();
+        Some(Self { top: top.to_owned(), tag })
+    }
+
+    /// The text with a line wherever something is newer than the release.
+    fn mark(&self, page: &Path, text: &str) -> String {
+        let old = git(&self.top, &["show", &format!("{}:{}", self.tag, web(page))]);
+        marked(text, old.as_deref(), &self.tag[1..])
+    }
+}
+
+fn git(top: &Path, args: &[&str]) -> Option<String> {
+    let out = Command::new("git").arg("-C").arg(top).args(args).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Says so at a new page, and at each new section of an old one. A section is new if its heading is not in the released page and most
+/// of its lines are not either, so a section with only another name gets no mark. One that says it by itself gets no second one.
+fn marked(text: &str, old: Option<&str>, version: &str) -> String {
+    let says = format!("*This comes with the version after {version}.*");
+    let mut sections: Vec<(Option<&str>, Vec<&str>)> = vec![(None, Vec::new())];
+    let mut is_code = false;
+    for line in text.lines() {
+        is_code ^= line.starts_with("```");
+        if !is_code && line.starts_with("## ") {
+            sections.push((Some(line), Vec::new()));
+        } else if let Some((_, lines)) = sections.last_mut() {
+            lines.push(line);
+        }
+    }
+    let known: std::collections::HashSet<&str> = old.unwrap_or_default().lines().map(str::trim).collect();
+    let mut out = String::new();
+    for (heading, lines) in sections {
+        let full = || lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty());
+        let is_new = match (heading, old) {
+            (None, None) => true,
+            (Some(h), Some(_)) => !known.contains(h.trim()) && full().filter(|l| known.contains(l)).count() * 2 < full().count(),
+            _ => false,
+        };
+        let told = lines.iter().any(|l| l.contains("the version after"));
+        if let Some(heading) = heading {
+            out.push_str(heading);
+            out.push('\n');
+            if is_new && !told { let _ = writeln!(out, "\n{says}\n"); }
+        }
+        let body = lines.iter().map(|l| format!("{l}\n")).collect::<String>();
+        if heading.is_none() && is_new && !told {
+            let (title, rest) = body.split_once('\n').unwrap_or((&body, ""));
+            let _ = writeln!(out, "{title}\n\n{says}");
+            out.push_str(rest);
+        } else {
+            out.push_str(&body);
+        }
+    }
+    out
 }
 
 /// Where pictures of the guides lie, and where they go on the website.
@@ -109,7 +181,14 @@ fn contents(summary: &str) -> Vec<Page> {
 }
 
 /// The page with what Zola wants to know about it in front, and with its links changed.
-fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, is_film: impl Fn(&str) -> bool) -> Option<String> {
+fn with_head(
+    text: &str,
+    page: &Page,
+    at: usize,
+    link: impl Fn(&str) -> String,
+    is_film: impl Fn(&str) -> bool,
+    mark: impl Fn(&str) -> String,
+) -> Option<String> {
     let (title, body) = text.strip_prefix("# ")?.split_once('\n')?;
     let mut out = String::from("+++\n");
     let about = about(body);
@@ -124,6 +203,8 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, 
 
     let film_of = |picture: &str| is_film(picture).then(|| link(picture));
     let mut is_code = false;
+    let text = mark(text);
+    let (_, body) = text.split_once('\n')?;
     for line in body.lines() {
         is_code ^= line.starts_with("```");
         if is_code {
@@ -296,10 +377,21 @@ mod tests {
     fn a_page_gets_its_title_and_group() {
         let pages = contents(SUMMARY);
         let text = "# Install it\n\nRuns on [Linux](a.md).\n\n```sh\necho [a](b)\n```\n\n![A \"cut\"](cut.webp)\n";
-        let page = with_head(text, &pages[1], 1, |l| if l == "cut.webp" { "p/cut.webp".into() } else { "x".into() }, |p| p == "cut.webp").unwrap();
+        let page = with_head(text, &pages[1], 1, |l| if l == "cut.webp" { "p/cut.webp".into() } else { "x".into() }, |p| p == "cut.webp", str::to_owned).unwrap();
         assert!(page.contains("title = \"Install it\"\ndescription = \"Runs on Linux.\""), "{page}");
         assert!(page.contains("group = \"Start\""));
         assert!(page.contains("[Linux](x)") && page.contains("echo [a](b)"));
         assert!(page.contains("src=\"p/cut.mp4\" poster=\"p/cut-still.webp\"") && page.contains("aria-label=\"A &quot;cut&quot;\""), "{page}");
+    }
+
+    #[test]
+    fn what_is_newer_than_the_release_says_so() {
+        let says = "*This comes with the version after 0.8.1.*";
+        assert_eq!(marked("# A\n\nText.\n", None, "0.8.1"), format!("# A\n\n{says}\n\nText.\n"));
+        let old = "# A\n\nText.\n\n## One\n\nFirst.\n\nSecond.\n";
+        assert_eq!(marked(old, Some(old), "0.8.1"), old);
+        let new = "# A\n\nOther text.\n\n## Number one\n\nFirst.\n\nSecond.\n\n## Two\n\nNew.\n\n```\n## no heading\n```\n\n## Three\n\nIt comes with the version after 0.8.0.\n";
+        let got = marked(new, Some(old), "0.8.1");
+        assert_eq!(got, new.replace("## Two\n", &format!("## Two\n\n{says}\n\n")));
     }
 }
