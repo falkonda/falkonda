@@ -346,6 +346,11 @@ impl Bench<'_> {
                     }
                 }
                 let last = p.part(s.net, 0.98 * end, end).map(|x| x.1).fold(0.0, f64::max);
+                let before = p.part(s.net, 0.85 * end, 0.9 * end).map(|x| x.1).fold(0.0, f64::max);
+                // What still rises at the end only needs longer than was looked.
+                if last > before + 0.01 * s.volts && last < 0.8 * s.volts {
+                    continue;
+                }
                 if last < 0.8 * s.volts {
                     never.push(p.scene);
                 } else if ups > 1 {

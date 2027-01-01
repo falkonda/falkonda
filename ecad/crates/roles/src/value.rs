@@ -68,9 +68,11 @@ fn prefix(c: char) -> Option<f64> {
     })
 }
 
-/// The capacitance in farads. Old drawings leave out the unit: `100n`, or only `22p`.
+/// The capacitance in farads. Old drawings leave out the unit: `100n`, or only `22p`. A bare `0.22` is in microfarads, as
+/// nobody leaves the unit away from a capacitor of so many farads.
 pub fn farads(value: &str) -> Option<f64> {
-    let own = |text: &str| number(text).filter(|v| (1e-14..1.0).contains(v));
+    let is_bare = |text: &str| text.trim().replace(',', ".").parse::<f64>().is_ok_and(|v| v > 0.0 && v < 1.0) && !text.contains(['e', 'E']);
+    let own = |text: &str| number(text).map(|v| if is_bare(text) { v * 1e-6 } else { v }).filter(|v| (1e-14..1.0).contains(v));
     // One that is turned, `3-10pF`, stands in the middle.
     let turned = || {
         let (least, most) = value.split_once(['-', '…', '~'])?;
@@ -121,6 +123,7 @@ mod tests {
         is("470", 470.0);
         is("0R", 0.0);
         is("6800pF", 6.8e-9);
+        assert!((farads("0.22").unwrap() - 0.22e-6).abs() < 1e-12 && farads("0.22F") == Some(0.22) && farads(".1").is_some_and(|v| v < 1e-6));
         assert!((farads("3-10pF").unwrap() - 6.5e-12).abs() < 1e-18);
         assert!((farads("5pF ~ 20pF").unwrap() - 12.5e-12).abs() < 1e-18);
         is("100NF_16V", 1e-7);
