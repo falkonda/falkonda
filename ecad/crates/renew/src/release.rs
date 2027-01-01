@@ -49,6 +49,8 @@ const ELSEWHERE: &str = "ECAD_RENEW_FROM";
 const SIGNER: &str = "ECAD_RENEW_SIGNER";
 /// No program of ours is as large.
 const MOST: u64 = 2_000_000_000;
+/// So often in a row it goes on with a file without getting any more of it.
+const TRIES: u32 = 5;
 
 impl Source {
     fn server(&self) -> String {
@@ -65,7 +67,8 @@ fn elsewhere() -> Option<String> {
     std::env::var(ELSEWHERE).ok()
 }
 
-fn ask(address: &str, source: &Source, accept: &str) -> Result<ureq::http::Response<ureq::Body>> {
+/// With `from` only the rest of the file is asked for. The server may still give all of it.
+fn ask(address: &str, source: &Source, accept: &str, from: u64) -> Result<ureq::http::Response<ureq::Body>> {
     static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
         let tls = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build();
         let seconds = |s| Some(Duration::from_secs(s));
@@ -73,12 +76,16 @@ fn ask(address: &str, source: &Source, accept: &str) -> Result<ureq::http::Respo
         agent
             .timeout_connect(seconds(10))
             .timeout_recv_response(seconds(30))
-            .timeout_recv_body(seconds(3600))
+            // A slow line gets the rest with the next question, and one that is dead is noticed.
+            .timeout_recv_body(seconds(300))
             .build()
             .into()
     });
     let call = |key: Option<String>| {
         let mut call = AGENT.get(address).header("Accept", accept);
+        if from > 0 {
+            call = call.header("Range", format!("bytes={from}-"));
+        }
         if let Some(key) = key {
             // It is not passed on to the server that a file comes from.
             call = call.header("Authorization", format!("Bearer {key}"));
@@ -119,7 +126,7 @@ fn ask(address: &str, source: &Source, accept: &str) -> Result<ureq::http::Respo
 /// A short text.
 fn short(address: &str, source: &Source, accept: &str) -> Result<String> {
     let mut text = String::new();
-    ask(address, source, accept)?.body_mut().as_reader().take(4_000_000).read_to_string(&mut text)?;
+    ask(address, source, accept, 0)?.body_mut().as_reader().take(4_000_000).read_to_string(&mut text)?;
     Ok(text)
 }
 
@@ -186,28 +193,51 @@ impl Release {
         self.address.contains(&format!("/repos/{}/releases/", source.repository))
     }
 
-    /// Gets the file. `step` is told how much is here, and stops it by saying `false`.
+    /// Gets the file, and goes on where it was if the connection breaks off. `step` is told how much is
+    /// here, and stops it by saying `false`.
     pub(crate) fn fetch(
         &self,
         source: &Source,
         to: &Path,
         mut step: impl FnMut(u64) -> bool,
     ) -> Result<()> {
-        let mut answer = ask(&self.address, source, "application/octet-stream")?;
-        // One more than there should be, to see that it is too long.
-        let mut from = answer.body_mut().as_reader().take(self.bytes + 1);
         let mut file = File::create(to)?;
         let (mut hash, mut piece, mut here) = (Sha256::new(), vec![0; 1 << 16], 0);
-        loop {
-            let n = from
-                .read(&mut piece)
-                .map_err(|_| "The connection broke off while the new version was on its way")?;
-            if n == 0 {
-                break;
+        let (mut tries, mut most) = (0, 0);
+        'whole: loop {
+            let answer = ask(&self.address, source, "application/octet-stream", here);
+            match answer {
+                Ok(mut answer) => {
+                    if here > 0 && answer.status() != 206 {
+                        // All of it comes once more.
+                        (file, hash, here) = (File::create(to)?, Sha256::new(), 0);
+                    }
+                    // One more than there should be, to see that it is too long.
+                    let mut from = answer.body_mut().as_reader().take(self.bytes + 1 - here);
+                    while let Ok(n) = from.read(&mut piece) {
+                        if n == 0 {
+                            break 'whole;
+                        }
+                        hash.update(&piece[..n]);
+                        file.write_all(&piece[..n])?;
+                        here += n as u64;
+                        if here > most {
+                            (most, tries) = (here, 0);
+                        }
+                        if !step(here) {
+                            return Err("stopped".into());
+                        }
+                    }
+                }
+                // Nothing has come yet, so this is no matter of a bad line.
+                Err(e) if here == 0 => return Err(e),
+                Err(_) => {}
             }
-            hash.update(&piece[..n]);
-            file.write_all(&piece[..n])?;
-            here += n as u64;
+            tries += 1;
+            if tries == TRIES {
+                return Err("The connection broke off while the new version was on its way".into());
+            }
+            std::thread::sleep(Duration::from_secs(tries.into()));
             if !step(here) {
                 return Err("stopped".into());
             }
