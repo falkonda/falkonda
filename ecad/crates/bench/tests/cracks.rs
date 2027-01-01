@@ -195,7 +195,13 @@ fn other_boards() {
 #[test]
 fn a_use_in_words_or_numbers() {
     assert_eq!(Use::named("Under the bonnet").unwrap().key, "bonnet");
-    assert!(Use::named("car").unwrap().key == "car" && Use::named("boat").is_none() && Use::named("").is_none());
+    assert!(Use::named("car").unwrap().key == "car" && Use::named("boat").is_none() && Use::named("").is_none() && Use::named("x").is_none());
+    for odd in ["1e6=2/day", "1e999=1/day", "-60=2/day", "60=0/day", "900=1/day", "=", "nan=1/day"] {
+        assert!(Use::nothing().warm(odd).is_err(), "{odd}");
+    }
+    for odd in ["-1", "1e300", "1e-300", "nan", "high"] {
+        assert!(Use::nothing().falls(odd).is_err(), "{odd}");
+    }
     let mut own = Use::nothing();
     own.warm("60=2/day").unwrap();
     let told = own.clone();

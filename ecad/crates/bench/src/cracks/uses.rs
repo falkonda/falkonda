@@ -122,7 +122,7 @@ impl Use {
         let text = text.trim().to_lowercase();
         let all = Use::all();
         let exact = all.iter().find(|u| u.key == text || u.says == text);
-        let mut near = all.iter().filter(|u| !text.is_empty() && u.says.contains(&text));
+        let mut near = all.iter().filter(|u| text.len() > 2 && u.says.contains(&text));
         exact.or_else(|| near.next().filter(|_| near.next().is_none())).cloned()
     }
 
@@ -160,8 +160,12 @@ impl Use {
         let wrong = || format!("`{text}` should look like 60=2/day: how many °C colder and warmer it gets, and how often");
         let end = text.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ' '))).ok_or_else(wrong)?;
         let (degrees, often) = text.split_at(end);
+        // 1e3 is not 1.
+        if often.starts_with(['e', 'E']) {
+            return Err(wrong());
+        }
         let often = often.trim_start_matches(|c: char| !c.is_ascii_digit());
-        let degrees = number(degrees).filter(|d| (0.1..=300.0).contains(d)).ok_or_else(wrong)?;
+        let degrees = number(degrees).filter(|d| (0.1..=200.0).contains(d)).ok_or_else(wrong)?;
         let a_year = crate::often(often).ok_or_else(wrong)?.a_day(24.0) * 365.25;
         // Half of what is left of a turn it stays warm, a minute at least.
         let stays = (365.25 * 1440.0 / a_year / 4.0).clamp(1.0, 480.0);
@@ -194,7 +198,7 @@ impl Use {
 
     /// From so many metres, 0 for never.
     pub fn falls(&mut self, text: &str) -> Result<(), String> {
-        let metres = number(text.trim().trim_end_matches('m')).filter(|m| (0.0..=20.0).contains(m));
+        let metres = number(text.trim().trim_end_matches('m')).filter(|m| *m == 0.0 || (0.01..=20.0).contains(m));
         let metres = metres.ok_or_else(|| format!("`{text}` should be the metres that it falls, such as 1.5"))?;
         self.fall = (metres > 0.0).then_some(metres);
         Ok(())

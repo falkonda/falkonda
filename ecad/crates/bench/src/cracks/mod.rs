@@ -632,7 +632,10 @@ impl Joints {
             n => out.push(format!("{n} ceramic capacitors may break when the board is bent.")),
         }
         if out.is_empty() {
-            return "Nothing on this board has a solder joint that is known here.".to_owned();
+            return match rows.is_empty() {
+                true => "Nothing on this board has a solder joint that is known here.",
+                false => "Nothing was told that could crack a joint: no warmth, no shaking and no fall.",
+            }.to_owned();
         }
         out.join(" ")
     }
