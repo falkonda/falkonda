@@ -58,6 +58,26 @@ fn at(path: PathBuf, board: Board) -> Person {
 }
 
 #[test]
+fn a_turning_picture_lies_beside_the_board() {
+    let dir = std::env::temp_dir().join(format!("ecad-gif-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut p = at(dir.join("t.kicad_pcb"), board(EDGE, TRACK, ""));
+    p.app.run(Command::Gif);
+    let asks = (0..20_000).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(1));
+        p.wait(0.01);
+        p.app.requests.drain(..).find_map(|r| match r {
+            Request::Show(path) => Some(path),
+            _ => None,
+        })
+    });
+    let file = asks.expect("it is written");
+    assert_eq!(file.file_name().unwrap(), "t turning.gif");
+    assert!(std::fs::read(&file).unwrap().starts_with(b"GIF89a"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_finished_board_is_written_as_three_files() {
     let folder = std::env::temp_dir().join(format!("ecad-make-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();

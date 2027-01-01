@@ -309,6 +309,7 @@ commands! {
     Probes "Test points" "" Make Probes Any Tracks "What the needles of a factory reach, and new spots for the rest",
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
+    Gif "Export turning picture (GIF)" "" Make Gif Board Parts "The board turns once around, seen as in the 3D view, for a page or a mail",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
 
     // File

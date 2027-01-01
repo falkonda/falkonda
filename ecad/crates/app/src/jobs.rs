@@ -94,7 +94,7 @@ mod lists {
         Run(Live), Run(Plots), Run(Measured), Run(Loops), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Battery), Run(Ages), Run(Analyzer), Run(Differs),
     ];
     pub const MAKE: &[Does] = &[
-        Run(Make), Run(Cost), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(FirstOn),
+        Run(Make), Run(Cost), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(Gif), Run(FirstOn),
         Run(Measure), Run(Note), Run(Names), Run(Variants), Run(Space),
     ];
 }

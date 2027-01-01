@@ -1,5 +1,5 @@
 //! Saves the board with its parts next to it: as a STEP file for whoever draws its case, as a PDF that can be turned,
-//! or as a page for whoever solders it by hand.
+//! as a moving picture, or as a page for whoever solders it by hand.
 
 use crate::app::{App, Request};
 use ecad_board::Board;
@@ -13,6 +13,8 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 pub(crate) enum As {
     Step,
     Pdf,
+    /// A moving picture that looks at it from this angle, 0 from above, 180 from below.
+    Gif(f32),
     Page,
 }
 
@@ -22,6 +24,7 @@ impl As {
         match self {
             As::Step => ["", "step"],
             As::Pdf => [" 3D", "pdf"],
+            As::Gif(_) => [" turning", "gif"],
             As::Page => [" soldering", "html"],
         }
     }
@@ -31,6 +34,7 @@ impl As {
         match self {
             As::Step => b"'Falkonda','Falkonda'",
             As::Pdf => b"/NM(Falkonda model)",
+            As::Gif(_) => ecad_u3d::MARK.as_bytes(),
             As::Page => ecad_hand::MARK.as_bytes(),
         }
     }
@@ -99,11 +103,25 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
             says.push("Adobe Acrobat Reader turns it. Other programs show a still picture".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
+        As::Gif(tilt) => {
+            let turn = ecad_u3d::Turn { size: [800, 600], tilt, ..Default::default() };
+            let (gif, w) = ecad_u3d::turning(board, &space, &shelf, Default::default(), &turn);
+            ecad_save::write(&file, &gif)?;
+            let mut says = w.says();
+            says.push("It moves in every browser, in mails and in a README".to_owned());
+            Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
+        }
         As::Page => unreachable!("it needs no bodies"),
     }
 }
 
 impl App {
+    /// As one looks at it in 3D now, or a little from above.
+    pub(crate) fn save_gif(&mut self) {
+        let seen = self.in_space().then(|| self.depth.camera.tilt.to_degrees());
+        self.save_whole(As::Gif(seen.unwrap_or(ecad_u3d::Turn::default().tilt)));
+    }
+
     pub(crate) fn save_whole(&mut self, kind: As) {
         self.settle();
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else {

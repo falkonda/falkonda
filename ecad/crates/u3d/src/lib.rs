@@ -3,12 +3,14 @@
 //!
 //! The parts hang in a list by their names, and copper, pads and print of each side can be hidden there.
 
+mod around;
 mod bits;
 mod file;
 mod picture;
 mod plate;
 mod view;
 
+pub use around::{MARK, Turn, gif, turning};
 pub use file::{Model, Node, Paint, Skin, What};
 pub use file::write as u3d;
 pub use picture::draw;

@@ -26,24 +26,26 @@ impl View {
         [left, cross(self.ahead, left), self.ahead]
     }
 
-    /// The usual ones for something with these points and this box around it, on a picture of this shape.
-    pub fn usual(points: &[V], room: [V; 2], [width, height]: [f32; 2]) -> Vec<View> {
+    /// Looks at something with these points and this box around it, as near as a picture of this shape allows.
+    pub fn looking(name: &str, points: &[V], room: [V; 2], [width, height]: [f32; 2], ahead: V, up: V) -> View {
         const ANGLE: f32 = 25.0;
         let middle: V = std::array::from_fn(|i| (room[0][i] + room[1][i]) / 2.0);
-        let one = |name: &str, ahead: V, up: V| {
-            let mut v = View { name: name.to_owned(), middle, ahead: normal(ahead), up, distance: 1.0, angle: ANGLE };
-            let axes = v.axes();
-            let reach = (ANGLE.to_radians() / 2.0).tan();
-            let shape = [width / width.min(height), height / width.min(height)];
-            // As near as every point allows.
-            for p in points {
-                let corner = sub(*p, middle);
-                let [x, y, z] = axes.map(|a| ecad_space::vector::dot(a, corner));
-                let most = (x.abs() / shape[0]).max(y.abs() / shape[1]);
-                v.distance = v.distance.max(most / reach * 1.06 - z);
-            }
-            v
-        };
+        let mut v = View { name: name.to_owned(), middle, ahead: normal(ahead), up, distance: 1.0, angle: ANGLE };
+        let axes = v.axes();
+        let reach = (ANGLE.to_radians() / 2.0).tan();
+        let shape = [width / width.min(height), height / width.min(height)];
+        for p in points {
+            let corner = sub(*p, middle);
+            let [x, y, z] = axes.map(|a| ecad_space::vector::dot(a, corner));
+            let most = (x.abs() / shape[0]).max(y.abs() / shape[1]);
+            v.distance = v.distance.max(most / reach * 1.06 - z);
+        }
+        v
+    }
+
+    /// The usual ones for something with these points and this box around it, on a picture of this shape.
+    pub fn usual(points: &[V], room: [V; 2], size: [f32; 2]) -> Vec<View> {
+        let one = |name: &str, ahead: V, up: V| View::looking(name, points, room, size, ahead, up);
         let high = [0.0, 0.0, 1.0];
         vec![
             one("Front, at an angle", [-0.35, 0.75, -0.85], high),

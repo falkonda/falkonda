@@ -102,6 +102,7 @@ mod shocks;
 mod simulate;
 pub mod skill;
 mod pdf3d;
+mod turning;
 mod remarks;
 mod step;
 mod panel;
@@ -194,6 +195,10 @@ ecad: tools for KiCad boards and schematics
       --flat  --fold 50         a board with bends flat, or half folded, instead of folded as its bends say
   ecad pdf3d BOARD OUT.pdf     the board with its parts in a PDF that can be turned in Adobe Acrobat Reader, and a
                                 still picture of it for all other programs; --no-parts, --all-parts, --flat, --fold
+  ecad turn BOARD OUT.gif       the board as it turns once around, as a moving picture for a page or a mail
+      --over  --tilt 47         turns it over instead, so that both sides are seen; or looks from above (0) to below (180)
+      --size 640x480  --seconds 6  --rate 12.5  --ground black   also a colour such as #1e2226
+      --no-parts  --all-parts  --fold 50   as for step
   ecad netlist SCHEMATIC        what connects to what, under KiCad's net names
   ecad simulate SCHEMATIC       simulate what the schematic or its workbook asks for
       --run \".tran 1u 10m\"     or an analysis of your own: .op, .dc, .ac or .tran
@@ -1060,6 +1065,7 @@ pub fn run() -> ExitCode {
         ["remarks", file, words @ ..] => remarks::run(file, words),
         ["review", file, words @ ..] => remarks::review(file, words),
         ["pdf3d", file, out, options @ ..] => pdf3d::run(file, out, options),
+        ["turn", file, out, options @ ..] => turning::run(file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),

@@ -93,6 +93,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::ForCase => (4.0, "One file that every mechanical program opens.", space),
         Command::Remarks => (4.2, "Click the place, say what it is, and somebody answers.", remarks),
         Command::Review => (4.0, "Tick each point. If the design changes, you are told to look again.", review),
+        Command::Gif => (4.0, "One file that moves wherever pictures are shown.", space),
         Command::Turning => (4.0, "They click the picture and turn the board, with nothing to install but a PDF reader.", space),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),

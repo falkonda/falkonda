@@ -198,6 +198,7 @@ pub enum Icon {
     Coins,
     StepFile,
     Turning,
+    Gif,
     Meter,
     Tools,
 }
@@ -312,6 +313,7 @@ impl Icon {
             Icon::Coins => "M4 7 C4 3.5 14 3.5 14 7 C14 10.5 4 10.5 4 7 Z M4 7 L4 12 C4 15.5 14 15.5 14 12 L14 7 M10 15.5 L10 17.5 C10 21 20 21 20 17.5 L20 12.5 C20 10.5 17 9.7 14 10 M10 17.2 C12 20 20 19 20 15",
             Icon::StepFile => "M5 3.5 L14 3.5 L19 8.5 L19 20.5 L5 20.5 Z M12 9.5 L15.5 11.3 L15.5 15 L12 16.8 L8.5 15 L8.5 11.3 Z M8.5 11.3 L12 13 L15.5 11.3 M12 13 L12 16.8",
             Icon::Soldering => "M20.5 3.5 L14 10 M12.2 8.2 L15.8 11.8 L12.5 15 L9 11.5 Z M10.7 13.3 L6 18 M3.5 20.5 L13 20.5",
+            Icon::Gif => "M3.5 7 L20.5 7 L20.5 17 L3.5 17 Z M7 7 L7 17 M17 7 L17 17 M9.5 12 C10 10.4 11 10 12 10 C13 10 14 10.4 14.5 12 M14.9 10 L14.5 12 L12.7 11.6",
             Icon::Turning => "M12 4 L16.5 6.4 L16.5 11.3 L12 13.7 L7.5 11.3 L7.5 6.4 Z M4 14 C5 18 8.5 19.8 12 19.8 C15.5 19.8 18.5 18.2 19.8 15 M17 15.8 L20 14.3 L21 17.5",
             Icon::Meter => "M6 3.5 L18 3.5 L18 20.5 L6 20.5 Z M8.8 6.5 L15.2 6.5 L15.2 10.5 L8.8 10.5 Z M15 15.5 C15 17.2 13.7 18 12 18 C10.3 18 9 17.2 9 15.5 C9 13.9 10.3 13 12 13 C13.7 13 15 13.9 15 15.5 Z M12 15.5 L13.6 14.2",
             Icon::Tools => "M4 4 L9 4 L9 9 L4 9 Z M15 4 L20 4 L20 9 L15 9 Z M4 15 L9 15 L9 20 L4 20 Z M15 15 L20 15 L20 20 L15 20 Z",
@@ -542,7 +544,7 @@ mod tests {
             Repair, Returns, Pairs, Radio, Encase, Product, Remark, Review, Differs, SwitchOn,
             Plots, Measured, Heat, Spark, Broken, Hourglass, Battery, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
-            Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, Coins, StepFile, Turning,
+            Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, Coins, StepFile, Turning, Gif,
             Meter, Tools, Slot, KeepDrawings, Model3d, NumberPages, PushAside, NetTie, DefinePair, SquareEnds, TurnView, Magnet, Keyboard, Letter,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");

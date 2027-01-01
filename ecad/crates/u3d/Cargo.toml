@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+color_quant = "1.1"
 earcut = "0.4"
 ecad-board.workspace = true
 ecad-drawing.workspace = true
@@ -16,6 +17,7 @@ ecad-paper.workspace = true
 ecad-poly.workspace = true
 ecad-solid.workspace = true
 ecad-space.workspace = true
+gif = "0.14"
 rayon.workspace = true
 
 [dev-dependencies]

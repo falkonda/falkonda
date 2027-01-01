@@ -3039,6 +3039,7 @@ dependencies = [
 name = "ecad-u3d"
 version = "0.2.0"
 dependencies = [
+ "color_quant",
  "earcut",
  "ecad-board",
  "ecad-compute",
@@ -3051,6 +3052,7 @@ dependencies = [
  "ecad-solid",
  "ecad-space",
  "flate2",
+ "gif",
  "rayon",
 ]
 
