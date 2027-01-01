@@ -1,0 +1,8 @@
+# Amplifiers for pictures. How this is written stands in device.txt.
+$triangle1 = G -5.08,5.08 5.08,0 -5.08,-5.08 -5.08,5.08
+$pAD813 = 1=~{DISABLE}@0,-5.08u2.54input 5=+@-7.62,2.54r2.54input 6=-@-7.62,-2.54r2.54input 7=@7.62,0l2.54output / 2=~{DISABLE}@0,-5.08u2.54input 12=+@-7.62,2.54r2.54input 13=-@-7.62,-2.54r2.54input 14=@7.62,0l2.54output / 3=~{DISABLE}@0,-5.08u2.54input 8=@7.62,0l2.54output 9=-@-7.62,-2.54r2.54input 10=+@-7.62,2.54r2.54input / 4=V+@-2.54,7.62d3.81power_in 11=V-@-2.54,-7.62u3.81power_in
+AD813 | U all lock | $pAD813 | $triangle1 / $triangle1 / $triangle1 / P -5.08,3.81 5.08,-3.81 | Three video amplifiers on one supply | current feedback RGB | SOIC*P1.27mm* DIP*W7.62mm*
+$pMAX453 = 1=A0@-15.24,0r2.54input 2=GND@7.62,-10.16u2.54power_in 3=V-@2.54,-10.16u2.54power_in 4=IN0@-15.24,5.08r2.54input 5=IN1@-15.24,2.54r2.54input 6=V+@2.54,10.16d2.54power_in 7=IN-@-15.24,-5.08r2.54input 8=VOUT@15.24,0l2.54output
+MAX453 | U all | $pMAX453 | P -12.7,7.62 12.7,-7.62 | Video amplifier with a switch for two inputs | multiplexer CMOS | DIP*W7.62mm* SOIC*3.9x4.9mm*P1.27mm*
+$pTHS7374 = 1=CH1_IN@-12.7,7.62r2.54input 2=CH2_IN@-12.7,5.08r2.54input 3=CH3_IN@-12.7,2.54r2.54input 4=CH4_IN@-12.7,0r2.54input 5=GND@0,-12.7u2.54power_in 6=DISABLE@-12.7,-5.08r2.54input 7=NC@10.16,-5.08l2.54no_connecthidden 8=NC@10.16,-7.62l2.54no_connecthidden 9=BYPASS@-12.7,-7.62r2.54input 10=V_{S+}@0,12.7d2.54power_in 11=CH4_OUT@12.7,0l2.54output 12=CH3_OUT@12.7,2.54l2.54output 13=CH2_OUT@12.7,5.08l2.54output 14=CH1_OUT@12.7,7.62l2.54output
+THS7374 | U all | $pTHS7374 | P -10.16,10.16 10.16,-10.16 | Four video amplifiers with filters, TSSOP-14 | SDTV buffer low-pass | TSSOP*4.4x5mm*P0.65mm* | Package_SO:TSSOP-14_4.4x5mm_P0.65mm

@@ -1,0 +1,116 @@
+# Sensors for light. How this is written stands in device.txt.
+$box1 = @res 0,0; @ray -3.429,2.286 180; @ray -3.429,0.762 180
+$box2 = P -7.62,5.08 7.62,-5.08
+$box3 = P -7.62,7.62 7.62,-7.62
+$box4 = P -10.16,12.7 10.16,-12.7
+$box5 = E 1.27,0 2.794; @bipolar 0,0; @npnarrow 0,0; @ray -1.397,3.81 180; @ray -2.413,3.175 180; l 0,0 0.635,0
+$box6 = @photodiode -1.27,0
+$box7 = @sipm 0,0 90; l 1.524,0 0,0
+$box8 = @photonpn -2.54,0
+$box9 = E 0,0 3.81; @photodiode 0,0; l -3.81,0 -1.27,0; l 1.27,0 3.81,0
+$box10 = P -10.16,5.08 10.16,-7.62
+$pA1050 = 1=@0,3.81d1.27 2=@0,-3.81u1.27
+A1050 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*D6.4*P3.4* | OptoDevice:R_LDR_D6.4mm_P3.4mm_Vertical
+A1060 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*D6.4*P3.4* | OptoDevice:R_LDR_D6.4mm_P3.4mm_Vertical
+A9013 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*5.0x4.1mm*P3mm* | OptoDevice:R_LDR_5.0x4.1mm_P3mm_Vertical
+A9050 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*5.0x4.1mm*P3mm* | OptoDevice:R_LDR_5.0x4.1mm_P3mm_Vertical
+A9060 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*5.0x4.1mm*P3mm* | OptoDevice:R_LDR_5.0x4.1mm_P3mm_Vertical
+$pAPDS_9251_001 = 1=NC@-7.62,2.54r2.54no_connecthidden 2=VDD@2.54,7.62d2.54power_in 3=GND@2.54,-7.62u2.54power_in 4=NC@-7.62,0r2.54no_connecthidden 5=SCL@10.16,0l2.54input 6=SDA@10.16,2.54l2.54bidirectional 7=INT@10.16,-2.54l2.54open_collector 8=NC@-7.62,-2.54r2.54no_connecthidden
+APDS-9251-001 | U all | $pAPDS_9251_001 | $box2 | Light, colour and infrared, I²C, 1.7V to 3.6V | ambient RGB | Broadcom*LGA*2x2mm*P0.5mm* | OptoDevice:Broadcom_LGA-8_2x2mm_P0.5mm
+$pAPDS_9301 = 1=VDD@0,10.16d2.54power_in 2=GND@0,-10.16u2.54power_in 3=ADR_SEL@-10.16,0r2.54input 4=SCL@10.16,0l2.54input 5=SDA@10.16,2.54l2.54bidirectional 6=INT@10.16,-2.54l2.54open_collector
+APDS-9301 | U all | $pAPDS_9301 | $box3 | Light, I²C, 2.7V to 3.6V | ambient lux | Broadcom*APDS*9301* | OptoDevice:Broadcom_APDS-9301
+$pAPDS_9306 = 1=GND@2.54,-7.62u2.54power_in 2=NC@-7.62,-5.08r2.54no_connecthidden 3=NC@-7.62,5.08r2.54no_connecthidden 4=VDD@2.54,7.62d2.54power_in 5=SCL@10.16,0l2.54input 6=SDA@10.16,2.54l2.54bidirectional 7=INT@10.16,-2.54l2.54open_collector 8=NC@-7.62,2.54r2.54no_connecthidden
+APDS-9306 | U all | $pAPDS_9306 | $box2 | Light, I²C, 1.7V to 3.6V | ambient lux | Broadcom*LGA*2x2mm*P0.53mm* | OptoDevice:Broadcom_LGA-8_2x2mm_P0.53mm
+$pAPDS_9306_065 = 1=SCL@10.16,0l2.54input 2=SDA@10.16,2.54l2.54bidirectional 3=VDD@2.54,7.62d2.54power_in 4=INT@10.16,-2.54l2.54open_collector 5=NC@-7.62,2.54r2.54no_connecthidden 6=GND@2.54,-7.62u2.54power_in
+APDS-9306-065 | U all | $pAPDS_9306_065 | $box2 | Light, I²C, 1.7V to 3.6V, DFN-6 | ambient lux | Broadcom*DFN*2x2mm*P0.65mm* | OptoDevice:Broadcom_DFN-6_2x2mm_P0.65mm
+$pAS7261 = 1=NF@10.16,10.16l2.54no_connecthidden 2=~{RES}@-12.7,10.16r2.54input 3=SCK@12.7,2.54l2.54input 4=MOSI@12.7,5.08l2.54bidirectional 5=MISO@12.7,7.62l2.54bidirectional 6=CSN_EE@-12.7,2.54r2.54input 7=CSN_SD@-12.7,0r2.54input 8=I2C_ENB@12.7,-7.62l2.54input 9=NF@10.16,-10.16l2.54no_connecthidden 10=NF@-12.7,5.08r2.54no_connecthidden 11=RX/SCL_S@12.7,-5.08l2.54input 12=TX/SDA_S@12.7,-2.54l2.54bidirectional 13=INT@-12.7,7.62r2.54input 14=VDD@0,15.24d2.54power_in 15=LED_DRV@-12.7,-5.08r2.54output 16=GND@0,-15.24u2.54power_in 17=VDD@2.54,15.24d2.54power_in 18=LED_IND@-12.7,-7.62r2.54output 19=NF@-10.16,-2.54r2.54no_connecthidden 20=NF@-10.16,-10.16r2.54no_connecthidden
+AS7261 | U all | $pAS7261 | $box4 | Colour as the eye sees it, 6 channels, I²C or UART | spectrometer XYZ spectral | AMS?LGA*4.7x4.5mm*P0.65mm* | Package_LGA:AMS_LGA-20_4.7x4.5mm_P0.65mm
+AS7262 | U all | $pAS7261 | $box4 | Colour of light, 6 channels, I²C or UART | spectrometer spectral | AMS?LGA*4.7x4.5mm*P0.65mm* | Package_LGA:AMS_LGA-20_4.7x4.5mm_P0.65mm
+AS7263 | U all | $pAS7261 | $box4 | Infrared light, 6 channels, I²C or UART | spectrometer spectral NIR | AMS?LGA*4.7x4.5mm*P0.65mm* | Package_LGA:AMS_LGA-20_4.7x4.5mm_P0.65mm
+$pAS72651 = 1=~{SLV1_RES}@-12.7,-5.08r2.54output 2=~{RES}@-12.7,-12.7r2.54input 3=SCK@12.7,-5.08l2.54output 4=MOSI@12.7,0l2.54output 5=MISO@12.7,-2.54l2.54input 6=~{CS}@12.7,-7.62l2.54output 7=NC@10.16,-10.16l2.54no_connecthidden 8=I2C_ENB@-12.7,5.08r2.54input 9=SCL_M@-12.7,0r2.54output 10=SDA_M@-12.7,-2.54r2.54bidirectional 11=RX/SCL_S@-12.7,10.16r2.54input 12=TX/SDA_S@-12.7,7.62r2.54bidirectional 13=INT@-12.7,12.7r2.54output 14=VDD2@2.54,20.32d2.54power_in 15=LED_DRV@12.7,7.62l2.54output 16=GND@0,-20.32u2.54power_in 17=VDD1@-2.54,20.32d2.54power_in 18=LED_IND@12.7,10.16l2.54output 19=NC@10.16,-12.7l2.54no_connecthidden 20=~{SLV2_RES}@-12.7,-7.62r2.54output
+AS72651 | U all | $pAS72651 | P -10.16,17.78 10.16,-17.78 | Colour of light and infrared, 18 channels with two more chips, I²C or UART | spectrometer spectral NIR | AMS?LGA*4.7x4.5mm*P0.65mm* | Package_LGA:AMS_LGA-20_4.7x4.5mm_P0.65mm
+$pAS7341DLG = 1=VDD@0,7.62d2.54power_in 2=SCL@-10.16,0r2.54input 3=GND@0,-7.62u2.54power_in 4=LDR@10.16,2.54l2.54 5=PGND@2.54,-7.62u2.54power_in 6=GPIO@-10.16,-2.54r2.54input 7=INT@10.16,0l2.54open_collector 8=SDA@-10.16,2.54r2.54bidirectional
+AS7341DLG | U all | $pAS7341DLG | $box2 | Colour of light, 11 channels, I²C | spectrometer spectral | AMS*OLGA*2x3.1mm*P0.8mm* | Package_LGA:AMS_OLGA-8_2x3.1mm_P0.8mm
+AS7343xDLG | U all | $pAS7341DLG | $box2 | Colour of light, 14 channels, notices flicker, I²C | spectrometer spectral XYZ | AMS*OLGA*2x3.1mm*P0.8mm* | Package_LGA:AMS_OLGA-8_2x3.1mm_P0.8mm
+$pBP103 = 1=E@2.54,-5.08u2.54 2=B@-5.08,0r5.08input 3=C@2.54,5.08d2.54
+BP103 | Q numbers | $pBP103 | $box5 | Phototransistor, TO-18-3 | light sensor NPN | TO?18*Lens* | Package_TO_SOT_THT:TO-18-3_Lens
+$pBP103B = 1=C@2.54,5.08d2.54 2=E@2.54,-5.08u2.54
+BP103B | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*D5.0mm*Clear* | LED_THT:LED_D5.0mm_Clear
+BP103BF | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor for infrared, blind for daylight | light sensor NPN | LED*D5.0mm*Clear* | LED_THT:LED_D5.0mm_Clear
+$pBP104_SMD = 1=K@-5.08,0r2.54 2=A@2.54,0l2.54
+BP104 | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*DIL2*4.3x4.65mm*P5.08* | OptoDevice:Osram_DIL2_4.3x4.65mm_P5.08mm
+BP104-SMD | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*BP104* | OptoDevice:Osram_BP104-SMD
+$pBPW21 = 1=A@2.54,0l2.54 2=K@-5.08,0r2.54
+BPW21 | D nothing | $pBPW21 | $box6 | Photodiode for the light the eye sees, TO-5-2 | light sensor | TO?5*Window* | Package_TO_SOT_THT:TO-5-2_Window
+BPW34 | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*DIL2*4.3x4.65mm*P5.08* | OptoDevice:Osram_DIL2_4.3x4.65mm_P5.08mm
+BPW34-SMD | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*BPW34S* | OptoDevice:Osram_BPW34S-SMD
+BPW40 | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*D5.0mm*Clear* | LED_THT:LED_D5.0mm_Clear
+BPW42 | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*3.0mm*Clear* | LED_THT:LED_D3.0mm_Clear
+BPW82 | D nothing | $pBP104_SMD | $box6 | Photodiode for infrared, blind for daylight | light sensor PIN | Osram*BPW82* | OptoDevice:Osram_BPW82
+BPW85 | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*3.0mm*Clear* | LED_THT:LED_D3.0mm_Clear
+BPW85A | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*3.0mm*Clear* | LED_THT:LED_D3.0mm_Clear
+BPW85B | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*3.0mm*Clear* | LED_THT:LED_D3.0mm_Clear
+BPW85C | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*3.0mm*Clear* | LED_THT:LED_D3.0mm_Clear
+BPX61 | D nothing | $pBPW21 | $box6 | Photodiode for the light the eye sees, TO-5-2 | light sensor | TO?5*Window* | Package_TO_SOT_THT:TO-5-2_Window
+BPX65 | D nothing | $pBP104_SMD | $box6 | Photodiode, TO-18-2 | light sensor PIN | TO?18*Lens* | Package_TO_SOT_THT:TO-18-2_Lens
+BPY62 | Q numbers | $pBP103 | $box5 | Phototransistor, TO-18-3 | light sensor NPN | TO?18*Lens* | Package_TO_SOT_THT:TO-18-3_Lens
+$pC12880MA = 1=VCC@-5.08,12.7d2.54power_in 2=GND@-2.54,-12.7u2.54power_in 3=VCC@-2.54,12.7d2.54power_in 4=CLK@-10.16,2.54r2.54input 5=CASE@2.54,-12.7u2.54 6=ST@-10.16,0r2.54input 7=TRG@10.16,2.54l2.54output 8=NC@-7.62,-2.54r2.54no_connecthidden 9=EOS@10.16,0l2.54output 10=VIDEO@10.16,-2.54l2.54output
+C12880MA | U all | $pC12880MA | P -7.62,10.16 7.62,-10.16 | Spectrometer as a chip, 340nm to 850nm | spectral Hamamatsu | Hamamatsu*C12880* | OptoDevice:Hamamatsu_C12880
+$pD_SiPM_OnSemi_MicroFJ_300xx = A1=C@0,-2.54u1.27 B1=A@0,2.54d1.27 B3=F@2.54,0l1.016 C3=C@0,-2.54u1.27hidden
+D_SiPM_OnSemi_MicroFJ-300xx | D nothing | $pD_SiPM_OnSemi_MicroFJ_300xx | $box7 | Many photodiodes in one, for single photons, 3x3mm, fast output, BGA-8 | silicon photomultiplier SiPM | *BGA*3.16x3.16mm*Layout3x3*P1.26mm* | Package_CSP:OnSemi_ODCSP8_BGA-8_3.16x3.16mm_Layout3x3_P1.26mm
+$pD_SiPM_OnSemi_MicroFJ_60035 = A1=C@0,-2.54u1.27 C1=A@0,2.54d1.27 C6=F@2.54,0l1.016 D1=A@0,2.54d1.27hidden D6=F@2.54,0l1.016hidden F6=C@0,-2.54u1.27hidden
+D_SiPM_OnSemi_MicroFJ-60035 | D nothing | $pD_SiPM_OnSemi_MicroFJ_60035 | $box7 | Many photodiodes in one, for single photons, 6x6mm, fast output, BGA-36 | silicon photomultiplier SiPM | *BGA*6.13x6.13mm*Layout6x6*P1.0mm* | Package_CSP:OnSemi_ODCSP36_BGA-36_6.13x6.13mm_Layout6x6_P1.0mm
+$pFlir_LEPTON = 1=GND@-12.7,-20.32u2.54power_in 2=GPIO3@17.78,-7.62l2.54bidirectional 3=GPIO2@17.78,-5.08l2.54bidirectional 4=GPIO1@17.78,-2.54l2.54bidirectional 5=GPIO0@17.78,0l2.54bidirectional 6=GND@-10.16,-20.32u2.54power_in 7=VDDC@-2.54,20.32d2.54power_in 8=GND@-7.62,-20.32u2.54power_in 9=GND@-5.08,-20.32u2.54power_in 10=GND@-2.54,-20.32u2.54power_in 11=SPI_MOSI@-17.78,5.08r2.54input 12=SPI_MISO@-17.78,2.54r2.54output 13=SPI_CLK@-17.78,7.62r2.54input 14=SPI_CS_L@-17.78,10.16r2.54input 15=GND@0,-20.32u2.54power_in 16=VDDIO@0,20.32d2.54power_in 17=NC@15.24,-10.16l2.54no_connecthidden 18=GND@2.54,-20.32u2.54power_in 19=VDD@2.54,20.32d2.54power_in 20=GND@5.08,-20.32u2.54power_in 21=SCL@-17.78,0r2.54input 22=SDA@-17.78,-2.54r2.54bidirectional 23=PWR_DWN_L@-17.78,-5.08r2.54input 24=RESET_L@-17.78,-7.62r2.54input 25=GND@7.62,-20.32u2.54power_in 26=MASTER_CLK@-17.78,-10.16r2.54input 27=GND@10.16,-20.32u2.54power_in 28=MIPI_CLK_N@17.78,10.16l2.54output 29=MIPI_CLK_P@17.78,7.62l2.54output 30=GND@12.7,-20.32u2.54power_in 31=MIPI_DATA_N@17.78,5.08l2.54output 32=MIPI_DATA_P@17.78,2.54l2.54output
+Flir_LEPTON | U all | $pFlir_LEPTON | P -15.24,17.78 15.24,-17.78 | Camera for heat, 80x60 dots, SPI | thermal infrared LWIR | *105028*1001* *105028*2011*
+$pISL29035 = 1=VDD@0,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=NC@-7.62,0r2.54no_connecthidden 4=~INT@10.16,-2.54l2.54open_collector 5=SCL@10.16,0l2.54input 6=SDA@10.16,2.54l2.54bidirectional
+ISL29035 | U all | $pISL29035 | $box2 | Light, I²C, 2.25V to 3.63V, DFN-6 | ambient lux | Renesas*DFN*1.5x1.6mm*P0.5mm* | OptoDevice:Renesas_DFN-6_1.5x1.6mm_P0.5mm
+$pKPS_3227 = 1=@0,5.08d2.54 2=@0,-5.08u2.54 3=@0,5.08d2.54hidden 4=@0,-5.08u2.54hidden
+KPS-3227 | Q names | $pKPS_3227 | $box8 | Phototransistor for the light the eye sees | light sensor NPN ambient | Kingbright*KPS?3227* | OptoDevice:Kingbright_KPS-3227
+$pKPS_5130 = 1=AR@-7.62,5.08r2.54 2=AG@-7.62,0r2.54 3=AB@-7.62,-5.08r2.54 4=C@7.62,0l2.54
+KPS-5130 | D numbers | $pKPS_5130 | P -5.08,8.89 5.08,-7.62; l 3.81,5.08 3.81,-5.08; l 3.81,0 5.08,0; O 3.81,0; @photodiode -0.5,5.08 m; l -5.08,5.08 -1.77,5.08; l 0.77,5.08 3.81,5.08; T R -3.9,6.28 1.016; @photodiode -0.5,0 m; l -5.08,0 -1.77,0; l 0.77,0 3.81,0; T G -3.9,1.2 1.016; @photodiode -0.5,-5.08 m; l -5.08,-5.08 -1.77,-5.08; l 0.77,-5.08 3.81,-5.08; T B -3.9,-3.88 1.016 | Three photodiodes for red, green and blue | light sensor colour RGB | Kingbright*KPS?5130* | OptoDevice:Kingbright_KPS-5130
+LDR03 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*10x8.5mm*P7.6mm* | OptoDevice:R_LDR_10x8.5mm_P7.6mm_Vertical
+LDR07 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*5.1x4.3mm*P3.4mm* | OptoDevice:R_LDR_5.1x4.3mm_P3.4mm_Vertical
+$pLPT80A = 1=C@0,5.08d2.54 2=E@0,-5.08u2.54
+LPT80A | Q numbers | $pLPT80A | $box8 | Phototransistor | light sensor NPN | Osram*LPT80A* | OptoDevice:Osram_LPT80A
+$pLTR_303ALS_01 = 1=VDD@0,10.16d2.54power_in 2=NC@7.62,-2.54l2.54no_connecthidden 3=GND@0,-10.16u2.54power_in 4=SCL@-10.16,-2.54r2.54input 5=INT@10.16,0l2.54open_collector 6=SDA@-10.16,2.54r2.54bidirectional
+LTR-303ALS-01 | U all | $pLTR_303ALS_01 | $box3 | Light, I²C, 2.4V to 3.6V | ambient lux | Lite*On*LTR*303ALS*01* | OptoDevice:Lite-On_LTR-303ALS-01
+M9960 | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*5.2x5.2mm*P3.5mm* | OptoDevice:R_LDR_5.2x5.2mm_P3.5mm_Horizontal
+$pNOA1305 = 1=VSS@0,-10.16u2.54power_in 2=NC@-10.16,5.08r2.54no_connecthidden 3=SCL@12.7,0l2.54input 4=SDA@12.7,2.54l2.54bidirectional 5=INT@12.7,-2.54l2.54open_collector 6=VDD@0,10.16d2.54power_in 7=EP@-2.54,-10.16u2.54
+NOA1305 | U all | $pNOA1305 | P -10.16,7.62 10.16,-7.62 | Light, I²C, DFN-6 | ambient lux | DFN*6*P0.65mm* | Package_DFN_QFN:DFN-6-1EP_2x2mm_P0.65mm_EP1x1.6mm
+$pPMTx08Dyn = K=Photocathode@0,30.48d7.62 P=Anode@0,-30.48u7.62 Dy1=Dynode@17.78,17.78l7.62 Dy2=Dynode@17.78,12.7l7.62 Dy3=Dynode@17.78,7.62l7.62 Dy4=Dynode@17.78,2.54l7.62 Dy5=Dynode@17.78,-2.54l7.62 Dy6=Dynode@17.78,-7.62l7.62 Dy7=Dynode@17.78,-12.7l7.62 Dy8=Dynode@17.78,-17.78l7.62
+PMTx08Dyn | PMT all | $pPMTx08Dyn | P -11.43,25.4 11.43,-25.4; V -10.16,20.32 0,22.86 10.16,20.32; l 0,25.4 0,22.86; b -10.16,-22.86 10.16,-22.86; l 0,-25.4 0,-22.86; V -4.400,19.080 -3.300,17.780 -4.400,16.480; V -7.600,14.000 -8.700,12.700 -7.600,11.400; V -4.400,8.920 -3.300,7.620 -4.400,6.320; V -7.600,3.840 -8.700,2.540 -7.600,1.240; V -4.400,-1.240 -3.300,-2.540 -4.400,-3.840; V -7.600,-6.320 -8.700,-7.620 -7.600,-8.920; V -4.400,-11.400 -3.300,-12.700 -4.400,-14.000; V -7.600,-16.480 -8.700,-17.780 -7.600,-19.080; l -5.736,21.406 -4.256,18.633; A -4.02,18.192 -4.103,18.941 -4.597,18.678 -4.02,18.192; l -4.328,17.17 -7.433,13.586; A -7.76,13.208 -7.09,13.554 -7.513,13.92 -7.76,13.208; l -7.672,12.09 -4.567,8.506; A -4.24,8.128 -4.487,8.84 -4.91,8.474 -4.24,8.128; l -4.328,7.01 -7.433,3.426; A -7.76,3.048 -7.09,3.394 -7.513,3.76 -7.76,3.048; l -7.672,1.93 -4.567,-1.654; A -4.24,-2.032 -4.487,-1.32 -4.91,-1.686 -4.24,-2.032; l -4.328,-3.15 -7.433,-6.734; A -7.76,-7.112 -7.09,-6.766 -7.513,-6.4 -7.76,-7.112; l -7.672,-8.23 -4.567,-11.814; A -4.24,-12.192 -4.487,-11.48 -4.91,-11.846 -4.24,-12.192; l -4.328,-13.31 -7.433,-16.894; A -7.76,-17.272 -7.09,-16.926 -7.513,-16.56 -7.76,-17.272; l -7.936,-18.358 -6.428,-21.663; A -6.22,-22.118 -6.256,-21.365 -6.765,-21.597 -6.22,-22.118; l 10.16,18.542 10.16,17.018; l 10.16,13.462 10.16,11.938; l 10.16,8.382 10.16,6.858; l 10.16,3.302 10.16,1.778; l 10.16,-1.778 10.16,-3.302; l 10.16,-6.858 10.16,-8.382; l 10.16,-11.938 10.16,-13.462; l 10.16,-17.018 10.16,-18.542 | Tube for very weak light, 8 stages | photomultiplier PMT vacuum | PMT*
+$pPMTx08Dyn_Shld = E=Electrostatic@-15.24,-2.54r3.81 K=Photocathode@0,30.48d7.62 M=Magnetic@-15.24,0r5.08 P=Anode@0,-30.48u7.62 Dy1=Dynode@17.78,17.78l7.62 Dy2=Dynode@17.78,12.7l7.62 Dy3=Dynode@17.78,7.62l7.62 Dy4=Dynode@17.78,2.54l7.62 Dy5=Dynode@17.78,-2.54l7.62 Dy6=Dynode@17.78,-7.62l7.62 Dy7=Dynode@17.78,-12.7l7.62 Dy8=Dynode@17.78,-17.78l7.62
+PMTx08Dyn_Shld | PMT all | $pPMTx08Dyn_Shld | P -11.43,25.4 11.43,-25.4; V -10.16,20.32 0,22.86 10.16,20.32; l 0,25.4 0,22.86; b -10.16,-22.86 10.16,-22.86; l 0,-25.4 0,-22.86; l 10.16,18.542 10.16,17.018; l 10.16,13.462 10.16,11.938; l 10.16,8.382 10.16,6.858; l 10.16,3.302 10.16,1.778; l 10.16,-1.778 10.16,-3.302; l 10.16,-6.858 10.16,-8.382; l 10.16,-11.938 10.16,-13.462; l 10.16,-17.018 10.16,-18.542; l -10.16,0 -8.382,0 -8.382,-2.54 -11.43,-2.54 | Tube for very weak light, 8 stages, with shield | photomultiplier PMT vacuum | PMT*
+$pS13360_3025CS = 1=A@3.81,0l2.54 2=K@-3.81,0r2.54
+S13360-3025CS | D nothing | $pS13360_3025CS | @sipm 0,0 | Many photodiodes in one, for single photons, 3x3mm, each 25µm | silicon photomultiplier SiPM MPPC Hamamatsu | Hamamatsu*S13360*30CS* | OptoDevice:Hamamatsu_S13360-30CS
+S13360-3050CS | D nothing | $pS13360_3025CS | @sipm 0,0 | Many photodiodes in one, for single photons, 3x3mm, each 50µm | silicon photomultiplier SiPM MPPC Hamamatsu | Hamamatsu*S13360*30CS* | OptoDevice:Hamamatsu_S13360-30CS
+S13360-3075CS | D nothing | $pS13360_3025CS | @sipm 0,0 | Many photodiodes in one, for single photons, 3x3mm, each 75µm | silicon photomultiplier SiPM MPPC Hamamatsu | Hamamatsu*S13360*30CS* | OptoDevice:Hamamatsu_S13360-30CS
+$pS5971 = 1=K@-7.62,0r3.81 2=C@0,-7.62u3.81 3=A@7.62,0l3.81
+S5971 | D numbers | $pS5971 | $box9 | Fast photodiode, up to 100MHz, TO-18-3 | light sensor PIN | TO?18* | Package_TO_SOT_THT:TO-18-3
+S5972 | D numbers | $pS5971 | $box9 | Fast photodiode, up to 500MHz, TO-18-3 | light sensor PIN | TO?18* | Package_TO_SOT_THT:TO-18-3
+S5973 | D numbers | $pS5971 | $box9 | Fast photodiode, up to 1GHz, TO-18-3 | light sensor PIN | TO?18* | Package_TO_SOT_THT:TO-18-3
+SFH203 | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | LED*D5.0mm*IRGrey* | LED_THT:LED_D5.0mm_IRGrey
+SFH203FA | D nothing | $pBP104_SMD | $box6 | Photodiode for infrared, blind for daylight | light sensor PIN | LED*D5.0mm*IRGrey* | LED_THT:LED_D5.0mm_IRGrey
+SFH205F | D nothing | $pBP104_SMD | $box6 | Photodiode for infrared, blind for daylight | light sensor PIN | Osram*SFH205* | OptoDevice:Osram_SFH205
+SFH205FA | D nothing | $pBP104_SMD | $box6 | Photodiode for infrared, blind for daylight | light sensor PIN | Osram*SFH205* | OptoDevice:Osram_SFH205
+SFH206K | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*SFH205* | OptoDevice:Osram_SFH205
+SFH216 | D nothing | $pBP104_SMD | $box6 | Fast photodiode, TO-18-2 | light sensor PIN | TO?18*Window* | Package_TO_SOT_THT:TO-18-2_Window
+SFH225FA | D nothing | $pBP104_SMD | $box6 | Photodiode for infrared, blind for daylight | light sensor PIN | Osram*SFH225* | OptoDevice:Osram_SFH225
+SFH235FA | D nothing | $pBP104_SMD | $box6 | Photodiode for infrared, blind for daylight | light sensor PIN | Osram*SFH225* | OptoDevice:Osram_SFH225
+SFH2400 | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*SMD*SmartDIL* | OptoDevice:Osram_SMD-SmartDIL
+SFH2430 | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*SFH2430* | OptoDevice:Osram_SFH2430
+SFH2440 | D nothing | $pBP104_SMD | $box6 | Photodiode | light sensor PIN | Osram*SFH2440* | OptoDevice:Osram_SFH2440
+SFH2701 | D nothing | $pBP104_SMD | $box6 | Fast photodiode | light sensor PIN | LED*1206* | LED_SMD:LED_1206_3216Metric_Castellated
+SFH300 | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*D5.0mm*Clear* | LED_THT:LED_D5.0mm_Clear
+SFH309 | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED*3.0mm*Clear* | LED_THT:LED_D3.0mm_Clear
+SFH320 | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor | light sensor NPN | LED?SMD:LED?PLCC?2?3.4x3.0mm?KA* | LED_SMD:LED_PLCC-2_3.4x3.0mm_KA
+$pSFH3201 = 3=E@0,-5.08u2.54 4=C@0,5.08d2.54
+SFH3201 | Q numbers | $pSFH3201 | $box8 | Phototransistor | light sensor NPN | Osram*SFH9x0x* | OptoDevice:Osram_SFH9x0x
+TEPT4400 | Q numbers | $pBP103B | @photonpn 0,0 | Phototransistor for the light the eye sees | light sensor NPN ambient | LED*3.0mm*Clear* | LED_THT:LED_D3.0mm_Clear
+$pTSL2550D = 1=VDD@0,7.62d2.54power_in 2=NC@-7.62,2.54r2.54no_connecthidden 3=NC@-7.62,0r2.54no_connecthidden 4=GND@0,-10.16u2.54power_in 5=CLK@12.7,-2.54l2.54input:clock 6=NC@-7.62,-2.54r2.54no_connecthidden 7=NC@-7.62,-5.08r2.54no_connecthidden 8=DAT@12.7,0l2.54bidirectional
+TSL2550D | U all | $pTSL2550D | $box10 | Light, I²C, SOIC-8 | ambient lux SMBus | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pTSL2550T = 1=VDD@0,7.62d2.54power_in 2=GND@0,-10.16u2.54power_in 3=CLK@12.7,-2.54l2.54input:clock 4=DAT@12.7,0l2.54bidirectional
+TSL2550T | U all | $pTSL2550T | $box10 | Light, I²C | ambient lux SMBus | AMS*TSL2550*SMD* | OptoDevice:AMS_TSL2550_SMD
+$pTSL25911FN = 1=SCL@10.16,0l2.54input:clock 2=INT@10.16,-2.54l2.54open_collector 3=GND@2.54,-7.62u2.54power_in 4=NC@-7.62,2.54r2.54no_connecthidden 5=VDD@2.54,7.62d2.54power_in 6=SDA@10.16,2.54l2.54bidirectional
+TSL25911FN | U all | $pTSL25911FN | $box2 | Light from very dark to sunlight, I²C, 2.7V to 3.6V, DFN-6 | ambient lux TSL2591 | AMS*TSL25911FN* | OptoDevice:AMS_TSL25911FN
+VT93xx | R names | $pA1050 | $box1 | Resistor that changes with light | LDR light dependent photoresistor | R*LDR*4.9x4.2mm*P2.54mm* | OptoDevice:R_LDR_4.9x4.2mm_P2.54mm_Vertical

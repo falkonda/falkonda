@@ -1,0 +1,119 @@
+# Microcontrollers. How this is written stands in device.txt.
+$box1 = P -10.16,10.16 10.16,-10.16
+$pPIC12C508_xJW = 1=VDD@0,15.24d5.08power_in 2=GP5@15.24,-2.54l5.08bidirectional 3=GP4@15.24,0l5.08bidirectional 4=GP3@15.24,2.54l5.08input 5=GP2@-15.24,-2.54r5.08bidirectional 6=GP1@-15.24,0r5.08bidirectional 7=GP0@-15.24,2.54r5.08bidirectional 8=VSS@0,-15.24u5.08power_in
+PIC12C508-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12C508-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12C508-xSM | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, SOIC-8 | MCU 8 bit PIC Microchip | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+PIC12C508A-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12C508A-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12C508A-xSM | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, SOIC-8 | MCU 8 bit PIC Microchip | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+PIC12C508A-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12C509-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12C509-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12C509-xSM | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, SOIC-8 | MCU 8 bit PIC Microchip | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+PIC12C509A-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12C509A-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12C509A-xSM | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, SOIC-8 | MCU 8 bit PIC Microchip | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+PIC12C509A-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12C671-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 128B RAM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12C671-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 128B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12C671-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 128B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12C672-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words EPROM, 128B RAM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12C672-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words EPROM, 128B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12C672-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words EPROM, 128B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12CE518-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, 16B EEPROM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12CE518-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, 16B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12CE518-xSM | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, 16B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+PIC12CE518-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words EPROM, 25B RAM, 16B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12CE519-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, 16B EEPROM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12CE519-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, 16B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12CE519-xSM | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, 16B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+PIC12CE519-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 41B RAM, 16B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12CE673-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 128B RAM, 16B EEPROM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12CE673-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words EPROM, 128B RAM, 16B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12CE674-xJW | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words EPROM, 128B RAM, 16B EEPROM, CERDIP-8 | MCU 8 bit PIC Microchip | CERDIP*7.62mm*SideBrazed* | Package_DIP:CERDIP-8_W7.62mm_SideBrazed
+PIC12CE674-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words EPROM, 128B RAM, 16B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12CR509A-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words ROM, 41B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12CR509A-xSM | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words ROM, 41B RAM, SOIC-8 | MCU 8 bit PIC Microchip | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+PIC12CR509A-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words ROM, 41B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pPIC12F1501_xMC = 1=VDD@0,15.24d5.08power_in 2=RA5@15.24,-2.54l5.08bidirectional 3=RA4@15.24,0l5.08bidirectional 4=RA3@15.24,2.54l5.08input 5=RA2@-15.24,-2.54r5.08bidirectional 6=RA1@-15.24,0r5.08bidirectional 7=RA0@-15.24,2.54r5.08bidirectional 8=VSS@0,-15.24u5.08power_in
+PIC12F1501-xMC | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F1501-xMS | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F1501-xP | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F1501-xSN | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F1822-xMC | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F1822-xP | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F1822-xSN | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F1840-xMC | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 4k words flash, 256B RAM, 256B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F1840-xP | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 4k words flash, 256B RAM, 256B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F1840-xSN | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 4k words flash, 256B RAM, 256B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F508-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words flash, 25B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F508-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words flash, 25B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F508-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words flash, 25B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F508-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 512 words flash, 25B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F509-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F509-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F509-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F509-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F510-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 38B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F510-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 38B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F510-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 38B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F510-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 38B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F519-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, 64B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F519-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, 64B EEPROM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F519-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, 64B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F519-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 41B RAM, 64B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F609-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F609-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F609-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F609-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F615-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F615-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F615-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F615-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F617-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F617-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F617-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F617-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F629-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F629-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F629-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F629-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F635-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F635-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F635-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F635-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F675-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F675-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F675-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F675-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, 128B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F683-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F683-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12F683-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F683-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12F752-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12F752-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12F752-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12HV609-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12HV609-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12HV609-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12HV609-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12HV615-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12HV615-xMS | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12HV615-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12HV615-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12HV752-xMC | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12HV752-xP | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12HV752-xSN | U all | $pPIC12C508_xJW | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12LF1501-xMC | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12LF1501-xMS | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, MSOP-8 | MCU 8 bit PIC Microchip | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+PIC12LF1501-xP | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12LF1501-xSN | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 1k words flash, 64B RAM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12LF1822-xMC | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12LF1822-xP | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12LF1822-xSN | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 2k words flash, 128B RAM, 256B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+PIC12LF1840-xMC | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 4k words flash, 256B RAM, 256B EEPROM, DFN-8 | MCU 8 bit PIC Microchip | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC12LF1840-xP | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 4k words flash, 256B RAM, 256B EEPROM, DIP-8 | MCU 8 bit PIC Microchip | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC12LF1840-xSN | U all | $pPIC12F1501_xMC | $box1 | Microcontroller, PIC, 4k words flash, 256B RAM, 256B EEPROM, SOIC-8 | MCU 8 bit PIC Microchip | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pPIC12LF1840T48_xST = 1=VDD@0,17.78d5.08power_in 2=RA5@17.78,-5.08l5.08bidirectional 3=RA4@17.78,-2.54l5.08bidirectional 4=RA3@17.78,0l5.08input 5=VDDRF@-17.78,7.62r5.08power_in 6=CTRL@-17.78,5.08r5.08input 7=RFOUT@-17.78,-5.08r5.08input 8=VSSRF@-17.78,-7.62r5.08power_in 9=DATA@-17.78,2.54r5.08input 10=XTAL@-17.78,-2.54r5.08input 11=RA2@17.78,2.54l5.08bidirectional 12=RA1@17.78,5.08l5.08bidirectional 13=RA0@17.78,7.62l5.08bidirectional 14=VSS@0,-17.78u5.08power_in
+PIC12LF1840T48-xST | U all | $pPIC12LF1840T48_xST | P -12.7,12.7 12.7,-12.7 | Microcontroller, PIC, 4k words flash, 256B RAM, 256B EEPROM, TSSOP-14 | MCU 8 bit PIC Microchip | TSSOP*4.4x5mm*P0.65mm* | Package_SO:TSSOP-14_4.4x5mm_P0.65mm

@@ -1,6 +1,6 @@
 [package]
 name = "ecad-standard"
-description = "Footprints that follow from standards alone, made by the program: holes for screws, fiducials, net ties"
+description = "Footprints and symbols of our own, made by the program from standards and data sheets"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

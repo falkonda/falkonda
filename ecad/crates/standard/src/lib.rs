@@ -12,9 +12,11 @@ mod buzzer;
 mod can;
 mod chip;
 mod choke;
+mod clip;
 mod clock;
 mod coil;
 mod converter;
+mod coupler;
 mod diode;
 mod dip;
 mod draw;
@@ -27,11 +29,16 @@ mod hole;
 mod idc;
 mod jst;
 mod jumper;
+mod lamp;
 mod lead;
 mod led;
+mod light;
 mod little;
+mod ly20;
 mod metal;
+mod milligrid;
 mod molex;
+mod nail;
 mod named;
 mod phoenix;
 mod plcc;
@@ -43,6 +50,7 @@ mod qfn;
 mod qfp;
 mod quartz;
 mod relay;
+mod reset;
 mod rows;
 mod samtec;
 mod samtec_fast;
@@ -56,6 +64,7 @@ mod sot89;
 mod spacer;
 mod strip;
 mod switch;
+mod symbols;
 mod tab;
 mod tantalum;
 mod terminal;
@@ -65,6 +74,8 @@ mod usb;
 mod varistor;
 mod vias;
 mod wire;
+
+pub use symbols::{Symbols, symbols};
 
 /// A library as folders have it.
 #[derive(Clone, Debug)]
@@ -88,6 +99,7 @@ pub fn libraries() -> Vec<Library> {
             description: "Tantalum capacitors that lie on the board",
             footprints: tantalum::all(),
         },
+        Library { name: "Connector_JAE", description: "Headers of JAE", footprints: ly20::all() },
         Library {
             name: "Connector_JST",
             description: "Headers of JST for cables",
@@ -281,6 +293,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: hirose::small(),
         },
         Library {
+            name: "Connector_Molex_Milligrid",
+            description: "Box headers with two rows for the surface, Molex Milli-Grid",
+            footprints: milligrid::all(),
+        },
+        Library {
             name: "Connector_Samtec_HLE_SMD",
             description: "Low sockets with two rows for the surface, Samtec HLE",
             footprints: samtec::sockets(),
@@ -328,7 +345,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Diode_SMD",
             description: "Diodes that lie on the board",
-            footprints: [diode::all(), chip::diodes()].concat(),
+            footprints: [diode::all(), chip::diodes(), little::diodes()].concat(),
         },
         Library {
             name: "Diode_THT",
@@ -356,16 +373,30 @@ pub fn libraries() -> Vec<Library> {
             description: "Capacitors with wires",
             footprints: wire::capacitors(),
         },
-        Library { name: "Fuse", description: "Fuses", footprints: chip::fuses() },
+        Library {
+            name: "Fuse",
+            description: "Fuses",
+            footprints: [chip::fuses(), reset::all(), clip::all()].concat(),
+        },
         Library {
             name: "Inductor_SMD",
             description: "Inductors that lie on the board",
             footprints: [chip::inductors(), coil::all()].concat(),
         },
         Library {
+            name: "OptoDevice",
+            description: "Parts that see light",
+            footprints: light::resistors(),
+        },
+        Library {
+            name: "Connector_Pin",
+            description: "Pins to solder a wire to",
+            footprints: nail::all(),
+        },
+        Library {
             name: "LED_SMD",
             description: "LEDs that lie on the board",
-            footprints: chip::leds(),
+            footprints: [chip::leds(), lamp::all()].concat(),
         },
         Library { name: "LED_THT", description: "LEDs with legs", footprints: led::all() },
         Library {
@@ -391,7 +422,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_SO",
             description: "Chips with two rows of bent leads that lie on the board",
-            footprints: [so::all(), soj::all()].concat(),
+            footprints: [so::all(), soj::all(), coupler::all()].concat(),
         },
         Library {
             name: "Package_SON",

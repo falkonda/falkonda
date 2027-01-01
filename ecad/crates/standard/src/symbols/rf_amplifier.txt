@@ -1,0 +1,93 @@
+# Amplifiers for radio. How this is written stands in device.txt.
+$triangle1 = G 5.08,0 -5.08,5.08 -5.08,-5.08 5.08,0
+$pAD8313xRM = 1=VPOS@-2.54,12.7d2.54power_in 2=INHI@-12.7,2.54r2.54input 3=INLO@-12.7,0r2.54input 4=VPOS@2.54,12.7d2.54power_in 5=PWDN@-12.7,-5.08r2.54input 6=COMM@0,-12.7u2.54power_in 7=VSET@12.7,-2.54l2.54input 8=VOUT@12.7,2.54l2.54output
+AD8313xRM | U all | $pAD8313xRM | P -10.16,10.16 10.16,-10.16 | Measures how strong a radio signal is, 80dB range, 100MHz to 2.5GHz, MSOP-8 | logarithmic detector controller RSSI power | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pADL5541 = 1=@-7.62,0r2.54input 2=G@-2.54,-7.62u3.81power_in 4=CB@0,-7.62u5.08 5=V+@-2.54,7.62d3.81power_in 8=@7.62,0l2.54output
+ADL5541 | U all | $pADL5541 | $triangle1 | Amplifier for radio, 20MHz to 6GHz, 15dB | gain block wideband MMIC | Analog*LFCSP*1EP*3x3mm*P0.5mm*EP1.53x1.85mm* | Package_CSP:Analog_LFCSP-8-1EP_3x3mm_P0.5mm_EP1.53x1.85mm
+ADL5542 | U all | $pADL5541 | $triangle1 | Amplifier for radio, 20MHz to 6GHz, 20dB | gain block wideband MMIC | Analog*LFCSP*1EP*3x3mm*P0.5mm*EP1.53x1.85mm* | Package_CSP:Analog_LFCSP-8-1EP_3x3mm_P0.5mm_EP1.53x1.85mm
+$pADL5610 = 1=@-7.62,0r2.54input 2=GND@-2.54,-7.62u3.81power_in 3=@7.62,0l2.54output
+ADL5610 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 30MHz to 6GHz, 18.4dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+$pBGA2800 = 1=Vcc@-2.54,7.62d3.81power_in 2=G@-2.54,-7.62u3.81power_in 3=@7.62,0l2.54output 4=G@-2.54,-7.62u3.81hidden 5=G@-2.54,-7.62u3.81hidden 6=@-7.62,0r2.54input
+BGA2800 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 20.2dB, 3.3V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2801 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 23dB, 3.3V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2803 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 23.6dB, 3V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2815 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 24.7dB, 3.3V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2817 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 24.4dB, 3.3V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2818 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 30dB, 3.3V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2850 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 24dB, 5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2851 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 24.8dB, 5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2865 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 32.2dB, 5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2866 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 24.3dB, 5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2867 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 26.4dB, 5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2869 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 31.7dB, 5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2870 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 31.1dB, 2.5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+BGA2874 | U all | $pBGA2800 | $triangle1 | Amplifier for radio, up to 2.2GHz, 31dB, 2.5V, SOT-363 | MMIC wideband gain block | SOT*363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+$pCC1190 = 2=PA_OUT@12.7,5.08l2.54output 4=TR_SW@12.7,0l2.54input 5=LNA_IN@12.7,-5.08l2.54input 6=HGM@-12.7,-7.62r2.54input 7=LNA_EN@-12.7,-5.08r2.54input 8=PA_EN@-12.7,-2.54r2.54input 10=LNA_OUT@-12.7,2.54r2.54output 11=PA_IN@-12.7,5.08r2.54input 13=VDD_LNA@5.08,17.78d2.54power_in 14=BIAS@12.7,-10.16l2.54 15=VDD_PA2@-2.54,17.78d2.54power_in 16=VDD_PA1@0,17.78d2.54power_in [1,3,9,12,17]=GND@0,-17.78u2.54power_in
+CC1190 | U all | $pCC1190 | P -10.16,15.24 10.16,-15.24 | Transmit and receive amplifier, 850MHz to 950MHz, VQFN-16 | front end PA LNA range extender | *QFN*1EP?4x4mm?P0.65mm?EP2.1x2.1mm* | Package_DFN_QFN:Texas_RGV0016A_VQFN-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm
+$pCMX901 = 1=VDD1@-5.08,10.16d2.54power_in 2=GND@2.54,-10.16u2.54power_in 3=RFIN@-15.24,0r2.54input 4=GND@2.54,-10.16u2.54hidden 5=RFIN@-15.24,0r2.54inputhidden 6=GND@2.54,-10.16u2.54hidden 7=GND@2.54,-10.16u2.54hidden 8=VGS1@-7.62,-10.16u2.54input 9=GND@2.54,-10.16u2.54hidden 10=GND@2.54,-10.16u2.54hidden 11=GND@2.54,-10.16u2.54hidden 12=GND@2.54,-10.16u2.54hidden 13=GND@2.54,-10.16u2.54hidden 14=VA@0,10.16d2.54power_in 15=GND@2.54,-10.16u2.54hidden 16=RFOUT@12.7,0l2.54output 17=RFOUT@12.7,0l2.54outputhidden 18=RFOUT@12.7,0l2.54outputhidden 19=RFOUT@12.7,0l2.54outputhidden 20=RFOUT@12.7,0l2.54outputhidden 21=GND@2.54,-10.16u2.54hidden 22=GND@2.54,-10.16u2.54hidden 23=GND@2.54,-10.16u2.54hidden 24=VGS3@-2.54,-10.16u2.54input 25=GND@2.54,-10.16u2.54hidden 26=VDD2@-2.54,10.16d2.54power_in 27=GND@2.54,-10.16u2.54hidden 28=VGS2@-5.08,-10.16u2.54input 29=GND@2.54,-10.16u2.54hidden
+CMX901 | U all | $pCMX901 | P -12.7,7.62 10.16,-7.62 | Transmit amplifier, QFN-28 | PA | QFN*28*1EP*5x5mm*P0.5mm*EP3.35x3.35mm* | Package_DFN_QFN:QFN-28-1EP_5x5mm_P0.5mm_EP3.35x3.35mm_ThermalVias
+GALI-1 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 8GHz, 11.8dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-19 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 7GHz, 11.6dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-2 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 8GHz, 14.8dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-21 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 8GHz, 13.1dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-24 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 6GHz, 16.6dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-29 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 7GHz, 19.7dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-3 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 3GHz, 19.1dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-33 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 17.5dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-39 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, up to 7GHz, 19.7dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-4 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 13.5dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-49 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 5GHz, 13.6dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-4F | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 13.4dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-5 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 17.5dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-51 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 16.1dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-51F | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 15.9dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-52 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, up to 2GHz, 17.8dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-55 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 18.5dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-59 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 5GHz, 18.3dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-5F | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 17.4dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-6 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 11.3dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-6F | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 4GHz, 11.6dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-74 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, up to 1GHz, 21.8dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-84 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 6GHz, 16.7dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GALI-S66 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, up to 3GHz, 18.2dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-123 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 10MHz to 12GHz, 16.9dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-60 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 10MHz to 5GHz, 19.8dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-62 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 10MHz to 6GHz, 15.4dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-63 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 10MHz to 6GHz, 20dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-81 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 6GHz, 10dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-82 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 7GHz, 13.8dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-83 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 7GHz, 17.1dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-84 | U all | $pADL5610 | $triangle1 | Amplifier for radio, up to 7GHz, 16dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+GVA-93 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 10MHz to 9GHz, 16.9dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+$pHMC1099PM5E = 1=GND@-2.54,-7.62u3.81power_in 2=GND@-2.54,-7.62u3.81hidden 3=GND@-2.54,-7.62u3.81hidden 4=@-7.62,0r2.54input 5=@-7.62,0r2.54inputhidden 6=GND@-2.54,-7.62u3.81hidden 7=GND@-2.54,-7.62u3.81hidden 8=GND@-2.54,-7.62u3.81hidden 9=GND@-2.54,-7.62u3.81hidden 10=GND@-2.54,-7.62u3.81hidden 11=GND@-2.54,-7.62u3.81hidden 12=GND@-2.54,-7.62u3.81hidden 13=GND@-2.54,-7.62u3.81hidden 14=GND@-2.54,-7.62u3.81hidden 15=GND@-2.54,-7.62u3.81hidden 16=GND@-2.54,-7.62u3.81hidden 17=GND@-2.54,-7.62u3.81hidden 18=GND@-2.54,-7.62u3.81hidden 19=GND@-2.54,-7.62u3.81hidden 20=@7.62,0l2.54output 21=@7.62,0l2.54hidden 22=GND@-2.54,-7.62u3.81hidden 23=GND@-2.54,-7.62u3.81hidden 24=GND@-2.54,-7.62u3.81hidden 25=GND@-2.54,-7.62u3.81hidden 26=GND@-2.54,-7.62u3.81hidden 27=GND@-2.54,-7.62u3.81hidden 28=GND@-2.54,-7.62u3.81hidden 29=GND@-2.54,-7.62u3.81hidden 30=GND@-2.54,-7.62u3.81hidden 31=GND@-2.54,-7.62u3.81hidden 32=GND@-2.54,-7.62u3.81hidden 33=GND@-2.54,-7.62u3.81hidden
+HMC1099PM5E | U all | $pHMC1099PM5E | $triangle1 | Transmit amplifier, 10W, 10MHz to 1.1GHz, LFCSP-32 | PA power GaN | LFCSP*1EP*5x5mm*P0.5mm* | Package_CSP:LFCSP-32-1EP_5x5mm_P0.5mm_EP3.1x3.1mm
+HMC8500PM5E | U all | $pHMC1099PM5E | $triangle1 | Transmit amplifier, 10W, 10MHz to 2.8GHz, LFCSP-32 | PA power GaN | LFCSP*1EP*5x5mm*P0.5mm* | Package_CSP:LFCSP-32-1EP_5x5mm_P0.5mm_EP3.1x3.1mm
+$pMAX2679 = A1=Vcc@-2.54,7.62d3.81power_in A2=@7.62,0l2.54output B1=@-7.62,0r2.54input B2=G@-2.54,-7.62u3.81power_in
+MAX2679 | U all | $pMAX2679 | $triangle1 | Amplifier with little noise, for GPS, 19dB, WLP-4 | LNA GNSS 1.57GHz | WLP*0.83x0.83mm*P0.4mm* | Package_BGA:WLP-4_0.83x0.83mm_P0.4mm
+MAX2679B | U all | $pMAX2679 | $triangle1 | Amplifier with little noise, for GPS, 16.5dB, WLP-4 | LNA GNSS 1.57GHz | WLP*0.83x0.83mm*P0.4mm* | Package_BGA:WLP-4_0.83x0.83mm_P0.4mm
+$pMMZ09332BT1 = 1=VBA1@-15.24,5.08r2.54input 2=VBIAS@-2.54,15.24d2.54power_in 3=RF_IN@-15.24,0r2.54input 4=NC@-5.08,-12.7u2.54no_connecthidden 5=NC@-7.62,-12.7u2.54no_connecthidden 6=PDET@15.24,-7.62l2.54output 7=VCC2/RFOUT@15.24,-2.54l2.54input 8=VCC2/RFOUT@15.24,0l2.54input 9=VCC2/RFOUT@15.24,2.54l2.54input 10=POWER_DOWN@-15.24,-5.08r2.54input 11=VCC1@2.54,15.24d2.54power_in 12=VBA2@-15.24,7.62r2.54input 13=GND@0,-15.24u2.54power_in
+MMZ09332BT1 | U all | $pMMZ09332BT1 | P -12.7,12.7 12.7,-12.7 | Transmit amplifier, QFN-12 | PA InGaP driver | QFN*3x3mm*P0.5mm* | Package_DFN_QFN:QFN-12-1EP_3x3mm_P0.5mm_EP1.6x1.6mm_ThermalVias
+PGA-102 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 50MHz to 6GHz, 15.9dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PGA-1021 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 50MHz to 6GHz, 15.1dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PGA-103 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 50MHz to 4GHz, 11dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PGA-105 | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 40MHz to 2.6GHz, 15.1dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PGA-106-75 | U all | $pADL5610 | $triangle1 | Amplifier for cable TV, 75Ω, 50MHz to 1.5GHz, 16.9dB, SOT-89-3 | CATV | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PGA-106R-75 | U all | $pADL5610 | $triangle1 | Amplifier for cable TV, 75Ω, 5MHz to 250MHz, 17.9dB, SOT-89-3 | CATV | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PGA-122-75 | U all | $pADL5610 | $triangle1 | Amplifier for cable TV, 75Ω, 5MHz to 1.5GHz, 15.5dB, SOT-89-3 | CATV | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PGA-32-75 | U all | $pADL5610 | $triangle1 | Amplifier for cable TV, 75Ω, 5MHz to 300MHz, 15.6dB, SOT-89-3 | CATV | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PHA-1 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 50MHz to 6GHz, 13.5dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PHA-101 | U all | $pADL5610 | $triangle1 | Amplifier for radio, 50MHz to 1.5GHz, 15.2dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PHA-13HLN | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 1MHz to 1GHz, 22.7dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PHA-13LN | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 1MHz to 1GHz, 22.4dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PHA-1H | U all | $pADL5610 | $triangle1 | Amplifier for radio, 50MHz to 6GHz, 13.8dB, SOT-89-3 | gain block wideband MMIC | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PHA-23HLN | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 30MHz to 2GHz, 21.3dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+PHA-23LN | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 30MHz to 2GHz, 21dB, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+$pQPL9547 = 1=Vb@-2.54,7.62d3.81power_in 2=@-7.62,0r2.54input 3=GND@-2.54,-7.62u3.81power_in 4=GND@-2.54,-7.62u3.81hidden 5=GND@-2.54,-7.62u3.81hidden 6=~{EN}@0,-7.62u5.08 7=@7.62,0l2.54output 8=GND@-2.54,-7.62u3.81hidden 9=GND@-2.54,-7.62u3.81hidden
+QPL9547 | U all | $pQPL9547 | $triangle1 | Amplifier for radio, 100MHz to 6GHz, 19.5dB, DFN-8 | gain block wideband MMIC | DFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.6mm
+$pSGL0622Z = 1=@7.62,0l2.54output 2=GND@-2.54,-7.62u3.81power_in 3=GND@-2.54,-7.62u2.54hidden 4=@-7.62,0r2.54input 5=GND@-2.54,-7.62u2.54hidden 6=GND@-2.54,-7.62u2.54hidden 7=GND@-2.54,-7.62u2.54hidden 8=GND@-2.54,-7.62u2.54hidden 9=GND@-2.54,-7.62u5.08hidden
+SGL0622Z | U all | $pSGL0622Z | $triangle1 | Amplifier with little noise, for radio, 5MHz to 4GHz, DFN-8 | LNA low noise receiver | DFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_2x2mm_P0.5mm_EP0.6x1.2mm
+$pSKY65404 = 1=VENABLE@0,7.62d3.81input 2=GND@2.54,-5.08u2.54power_in 3=RFIN@-5.08,0r2.54input 4=RFOUT@10.16,0l2.54output 5=GND@2.54,-5.08u2.54hidden 6=VCC@2.54,7.62d5.08power_in 7=EP@0,-5.08u1.27
+SKY65404 | U all | $pSKY65404 | G 7.62,0 -2.54,5.08 -2.54,-5.08 7.62,0 | Amplifier with little noise, for radio, 4.9GHz to 5.9GHz, 13dB, QFN-6 | LNA low noise receiver | Skyworks*SKY65404* | RF:Skyworks_SKY65404-31
+SPF5189Z | U all | $pADL5610 | $triangle1 | Amplifier with little noise, for radio, 50MHz to 4GHz, SOT-89-3 | LNA low noise receiver | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+$pTRF37A73 = 1=VCC@2.54,7.62d5.08power_in 2=RFIN@-7.62,0r2.54input 3=NC@-7.62,-2.54r2.54no_connect 4=NC@-7.62,2.54r2.54no_connect 5=PWDN@0,7.62d3.81 6=NC@-7.62,5.08r2.54no_connect 7=RFOUT@10.16,0l2.54output 8=NC@-7.62,-5.08r2.54no_connect 9=GND@0,-7.62u3.81power_in
+TRF37A73 | U all | $pTRF37A73 | G 7.62,0 -2.54,5.08 -2.54,-5.08 7.62,0; l -5.08,0 -2.54,0 | Amplifier for radio, 6GHz, 12dB, WSON-8 | gain block wideband MMIC | *WSON*1EP*2x2mm*P0.5mm* | Package_SON:Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm

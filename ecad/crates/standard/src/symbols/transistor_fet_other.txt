@@ -1,0 +1,31 @@
+# Field effect transistors that protect themselves or conduct without a voltage. How this is written stands in device.txt.
+$box1 = P -10.16,7.62 10.16,-7.62; L 5.67,1.6 5.67,-1.6; L 6.12,1.9 6.12,0.9; L 6.12,0.5 6.12,-0.5; L 6.12,-0.9 6.12,-1.9; l 6.12,1.4 7.62,1.4 7.62,7.62; l 6.12,-1.4 7.62,-1.4 7.62,-7.62; l 6.12,0 7.62,0 7.62,-1.4; A 6.27,0 7.12,0.35 7.12,-0.35 6.27,0; O 7.62,-1.4; l 7.62,1.4 8.72,1.4 8.72,-1.4 7.62,-1.4; A 8.32,-0.3 9.12,-0.3 8.72,0.35 8.32,-0.3; l 8.32,0.35 9.12,0.35; O 7.62,1.4; R -7.96,1.5 4.52,-1.5; l -10.16,0 -7.96,0; l 4.52,0 5.67,0; T T I U -1.72,0 1.1
+$box2 = L 0.15,1.6 0.15,-1.6; L 0.6,1.9 0.6,-1.9; l 0.6,1.4 2.54,1.4 2.54,2.54; l 0.6,-1.4 2.54,-1.4 2.54,-2.54; l 0.6,0 2.54,0 2.54,-1.4; A 0.75,0 1.6,0.35 1.6,-0.35 0.75,0; O 2.54,-1.4; l 2.54,1.4 3.64,1.4 3.64,-1.4 2.54,-1.4; A 3.24,-0.3 4.04,-0.3 3.64,0.35 3.24,-0.3; l 3.24,0.35 4.04,0.35; O 2.54,1.4; l -2.54,0 0.15,0; C 1.27,0 2.794
+$box3 = P -15.24,5.08 15.24,-5.08; L -1.95,1.6 -1.95,-1.6; L -1.5,1.9 -1.5,0.9; L -1.5,0.5 -1.5,-0.5; L -1.5,-0.9 -1.5,-1.9; l -1.5,1.4 0,1.4 0,5.08; l -1.5,-1.4 0,-1.4 0,-5.08; l -1.5,0 0,0 0,-1.4; A -1.35,0 -0.5,0.35 -0.5,-0.35 -1.35,0; O 0,-1.4; l 0,1.4 1.1,1.4 1.1,-1.4 0,-1.4; A 0.7,-0.3 1.5,-0.3 1.1,0.35 0.7,-0.3; l 0.7,0.35 1.5,0.35; O 0,1.4; R -13.04,1.5 -3.1,-1.5; l -15.24,0 -13.04,0; l -3.1,0 -1.95,0; T T I U -8.07,0 1.1
+$pBSP75N_v = 1=G@-12.7,0r2.54input 2=D@7.62,10.16d2.54 3=S@7.62,-10.16u2.54 4=SOURCE@7.62,-10.16u2.54hidden
+BSP75N | Q numbers | $pBSP75N_v | $box1 | Protected switch to ground, N-channel MOSFET, SOT-223 | low side self-protected | SOT?223* | Package_TO_SOT_SMD:SOT-223
+BSP76 | Q numbers | $pBSP75N_v | $box1 | Protected switch to ground, N-channel MOSFET, 42V, 1.4A, 200mΩ, SOT-223-3 | low side self-protected | SOT?223* | Package_TO_SOT_SMD:SOT-223-3_TabPin2
+$pBTS4140N = 1=IN@-12.7,0r2.54input 2=V_{bb}@7.62,7.62d2.54 3=OUT@7.62,-7.62u2.54 4=V_{bb}@7.62,7.62d2.54hidden
+BTS4140N | Q numbers | $pBTS4140N | P -10.16,5.08 10.16,-5.08; L 5.67,1.6 5.67,-1.6; L 6.12,1.9 6.12,0.9; L 6.12,0.5 6.12,-0.5; L 6.12,-0.9 6.12,-1.9; l 6.12,1.4 7.62,1.4 7.62,5.08; l 6.12,-1.4 7.62,-1.4 7.62,-5.08; l 6.12,0 7.62,0 7.62,-1.4; A 6.27,0 7.12,0.35 7.12,-0.35 6.27,0; O 7.62,-1.4; l 7.62,1.4 8.72,1.4 8.72,-1.4 7.62,-1.4; A 8.32,-0.3 9.12,-0.3 8.72,0.35 8.32,-0.3; l 8.32,0.35 9.12,0.35; O 7.62,1.4; R -7.96,1.5 4.52,-1.5; l -10.16,0 -7.96,0; l 4.52,0 5.67,0; T T I U -1.72,0 1.1 | Protected switch to the supply, 60V, 200mA, 1Ω, SOT-223 | high side self-protected PROFET | SOT?223* | Package_TO_SOT_SMD:SOT-223
+$pDN2540N3_G = 1=S@2.54,-5.08u2.54 2=G@-5.08,0r2.54input 3=D@2.54,5.08d2.54
+DN2540N3-G | Q numbers | $pDN2540N3_G | $box2 | N-channel MOSFET that conducts without a voltage at its gate, 400V, 150mA, TO-92 | depletion mode NMOS transistor normally on | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+$pDN2540N5_G = 1=G@-5.08,0r2.54input 2=D@2.54,5.08d2.54 3=S@2.54,-5.08u2.54
+DN2540N5-G | Q numbers | $pDN2540N5_G | $box2 | N-channel MOSFET that conducts without a voltage at its gate, 400V, 150mA, TO-220-3 | depletion mode NMOS transistor normally on | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+DN2540N8-G | Q numbers | $pDN2540N5_G | $box2 | N-channel MOSFET that conducts without a voltage at its gate, 400V, 150mA, SOT-89-3 | depletion mode NMOS transistor normally on | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+$pNCV8402xST = 1=G@-12.7,0r2.54input 2=D@7.62,10.16d2.54 3=S@7.62,-10.16u2.54 4=D@7.62,10.16d2.54hidden
+NCV8402xST | Q numbers | $pNCV8402xST | $box1 | Protected switch to ground, N-channel MOSFET, SOT-223 | low side self-protected | SOT?223* | Package_TO_SOT_SMD:SOT-223
+$pQ_NMOS_Depletion_DGS = 1=D@2.54,5.08d2.54 2=G@-5.08,0r2.54input 3=S@2.54,-5.08u2.54
+Q_NMOS_Depletion_DGS | Q numbers | $pQ_NMOS_Depletion_DGS | $box2 | N-channel MOSFET that conducts without a voltage at its gate, pins D, G, S | depletion mode NMOS transistor normally on | 
+$pQ_NMOS_Depletion_DSG = 1=D@2.54,5.08d2.54 2=S@2.54,-5.08u2.54 3=G@-5.08,0r2.54input
+Q_NMOS_Depletion_DSG | Q numbers | $pQ_NMOS_Depletion_DSG | $box2 | N-channel MOSFET that conducts without a voltage at its gate, pins D, S, G | depletion mode NMOS transistor normally on | 
+Q_NMOS_Depletion_GDS | Q numbers | $pDN2540N5_G | $box2 | N-channel MOSFET that conducts without a voltage at its gate, pins G, D, S | depletion mode NMOS transistor normally on | 
+$pQ_NMOS_Depletion_GSD = 1=G@-5.08,0r2.54input 2=S@2.54,-5.08u2.54 3=D@2.54,5.08d2.54
+Q_NMOS_Depletion_GSD | Q numbers | $pQ_NMOS_Depletion_GSD | $box2 | N-channel MOSFET that conducts without a voltage at its gate, pins G, S, D | depletion mode NMOS transistor normally on | 
+$pQ_NMOS_Depletion_SDG = 1=S@2.54,-5.08u2.54 2=D@2.54,5.08d2.54 3=G@-5.08,0r2.54input
+Q_NMOS_Depletion_SDG | Q numbers | $pQ_NMOS_Depletion_SDG | $box2 | N-channel MOSFET that conducts without a voltage at its gate, pins S, D, G | depletion mode NMOS transistor normally on | 
+Q_NMOS_Depletion_SGD | Q numbers | $pDN2540N3_G | $box2 | N-channel MOSFET that conducts without a voltage at its gate, pins S, G, D | depletion mode NMOS transistor normally on | 
+SP010N70T8 | Q numbers | $pDN2540N5_G | L 0.15,1.6 0.15,-1.6; L 0.6,1.9 0.6,0.9; L 0.6,0.5 0.6,-0.5; L 0.6,-0.9 0.6,-1.9; l 0.6,1.4 2.54,1.4 2.54,2.54; l 0.6,-1.4 2.54,-1.4 2.54,-2.54; l 0.6,0 2.54,0 2.54,-1.4; A 0.75,0 1.6,0.35 1.6,-0.35 0.75,0; O 2.54,-1.4; l 2.54,1.4 3.64,1.4 3.64,-1.4 2.54,-1.4; A 3.24,-0.3 4.04,-0.3 3.64,0.35 3.24,-0.3; l 3.24,0.35 4.04,0.35; O 2.54,1.4; l -2.54,0 0.15,0; C 1.27,0 2.794 | N-channel MOSFET, 100V, 6A, 70mΩ at 10V, SOT-89-3 | NMOS transistor | SOT?89* | Package_TO_SOT_SMD:SOT-89-3
+$pVNB35N07xx_E_v = 1=G@-17.78,0r2.54bidirectional 2=D@0,7.62d2.54 3=S@0,-7.62u2.54
+VNB35N07xx-E | Q numbers | $pVNB35N07xx_E_v | $box3 | Protected N-channel MOSFET, 70V, 35A, 28mΩ, tells of faults at its gate, TO-263-2 | OMNIFET autoprotected | *TO*263* | Package_TO_SOT_SMD:TO-263-2
+VNP10N07 | Q numbers | $pVNB35N07xx_E_v | $box3 | Protected N-channel MOSFET, 70V, 10A, TO-220-3 | OMNIFET autoprotected | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+VNP35N07xx-E | Q numbers | $pVNB35N07xx_E_v | $box3 | Protected N-channel MOSFET, 70V, 35A, 28mΩ, tells of faults at its gate, TO-220-3 | OMNIFET autoprotected | *TO*220*Vertical* | Package_TO_SOT_THT:TO-220-3_Vertical

@@ -1,0 +1,10 @@
+# IGBTs. How this is written stands in named.rs; `$` is the drawing of the kind.
+
+% GCE = numbers | 1=G@-5.08,0r5.08input 2=C@2.54,5.08d2.54 3=E@2.54,-5.08u2.54 | l 0,0 0.254,0; $ 0,0
+% GCE_2 = numbers | 1=G@-5.08,0r3.81input 2=C@2.54,5.08d2.54 3=E@2.54,-5.08u2.54 | l -1.27,0 0.254,0; $ 0,0; l 2.54,2.54 5.08,2.54 5.08,-2.54 2.54,-2.54; O 2.54,2.54; O 2.54,-2.54; @diode 5.08,0 -90 *0.6
+
+@ nigbt GCE | IGBT | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | http://www.irf.com/product-info/datasheets/data/irg4pf50w.pdf |
+IRG4PF50W
+
+@ nigbt GCE_2 | IGBT with its diode | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.farnell.com/datasheets/2309889.pdf |
+STGP7NC60HD

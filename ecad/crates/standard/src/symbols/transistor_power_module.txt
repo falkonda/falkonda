@@ -1,0 +1,116 @@
+# Half and full bridges in one case. How this is written stands in named.rs.
+
+% A2C25S12M3-F = all | B=B@12.7,7.62l2.54 N=N@12.7,20.32l2.54 P=P@12.7,22.86l2.54 U=U@12.7,2.54l2.54 V=V@12.7,0l2.54 W=W@12.7,-2.54l2.54 EU=EU@12.7,-7.62l2.54 EV=EV@12.7,-10.16l2.54 EW=EW@12.7,-12.7l2.54 G1=G1@-12.7,10.16r2.54 G2=G2@-12.7,5.08r2.54 G3=G3@-12.7,0r2.54 G4=G4@-12.7,-5.08r2.54 G5=G5@-12.7,-10.16r2.54 G6=G6@-12.7,-15.24r2.54 GB=GB@-12.7,-20.32r2.54 L1=L1@-12.7,22.86r2.54 L2=L2@-12.7,20.32r2.54 L3=L3@-12.7,17.78r2.54 NB=NB@12.7,-15.24l2.54 P1=P1@12.7,15.24l2.54 T1=T1@12.7,-22.86l2.54 T2=T2@12.7,-20.32l2.54 | P -10.16,25.4 10.16,-25.4
+% FS25R12W1T7 = names | P=P@12.7,15.24l2.54 U=U@12.7,2.54l2.54 V=V@12.7,0l2.54 W=W@12.7,-2.54l2.54 EU=EU@12.7,-7.62l2.54 EV=EV@12.7,-10.16l2.54 EW=EW@12.7,-12.7l2.54 G1=G1@-12.7,10.16r2.54 G2=G2@-12.7,5.08r2.54 G3=G3@-12.7,0r2.54 G4=G4@-12.7,-5.08r2.54 G5=G5@-12.7,-10.16r2.54 G6=G6@-12.7,-15.24r2.54 T1=T1@12.7,-22.86l2.54 T2=T2@12.7,-20.32l2.54 | P -10.16,17.78 10.16,-25.4
+% FS75R07N2E4 = all | 1=G1@-12.7,10.16r2.54 2=U@-12.7,7.62r2.54 3=G2@-12.7,5.08r2.54 4=N1@-12.7,-22.86r2.54 5=G3@-12.7,0r2.54 6=V@-12.7,-2.54r2.54 7=G4@-12.7,-5.08r2.54 8=N1@-12.7,-22.86r2.54hidden 9=G5@-12.7,-10.16r2.54 10=W@-12.7,-12.7r2.54 11=G6@-12.7,-15.24r2.54 12=N1@-12.7,-22.86r2.54hidden 13=N1@12.7,12.7l2.54 14=N1@12.7,12.7l2.54hidden 15=P1@12.7,15.24l2.54 16=P1@12.7,15.24l2.54hidden 17=T1@12.7,-22.86l2.54 18=T2@12.7,-20.32l2.54 19=W@12.7,-2.54l2.54 20=W@12.7,-2.54l2.54hidden 21=V@12.7,0l2.54 22=V@12.7,0l2.54hidden 23=U@12.7,2.54l2.54 24=U@12.7,2.54l2.54hidden 25=P1@12.7,15.24l2.54hidden 26=P1@12.7,15.24l2.54hidden 27=N1@12.7,12.7l2.54hidden 28=N1@12.7,12.7l2.54hidden | P -10.16,17.78 10.16,-25.4
+% MG12100W-XN2MM = all | 1=G1@-12.7,12.7r2.54 2=U@-12.7,10.16r2.54 3=G2@-12.7,7.62r2.54 4=N1@-12.7,-20.32r2.54 5=G3@-12.7,2.54r2.54 6=V@-12.7,0r2.54 7=G4@-12.7,-2.54r2.54 8=N1@-12.7,-20.32r2.54hidden 9=G5@-12.7,-7.62r2.54 10=W@-12.7,-10.16r2.54 11=G6@-12.7,-12.7r2.54 12=N1@-12.7,-20.32r2.54hidden 13=N1@12.7,15.24l2.54 14=N1@12.7,15.24l2.54hidden 15=N1@12.7,15.24l2.54hidden 16=P1@12.7,17.78l2.54 17=P1@12.7,17.78l2.54hidden 18=P1@12.7,17.78l2.54hidden 19=T1@12.7,-20.32l2.54 20=T2@12.7,-17.78l2.54 21=W@12.7,0l2.54 22=W@12.7,0l2.54hidden 23=W@12.7,0l2.54hidden 24=V@12.7,2.54l2.54 25=V@12.7,2.54l2.54hidden 26=V@12.7,2.54l2.54hidden 27=U@12.7,5.08l2.54 28=U@12.7,5.08l2.54hidden 29=U@12.7,5.08l2.54hidden 30=P1@12.7,17.78l2.54hidden 31=P1@12.7,17.78l2.54hidden 32=P1@12.7,17.78l2.54hidden 33=N1@12.7,15.24l2.54hidden 34=N1@12.7,15.24l2.54hidden 35=N1@12.7,15.24l2.54hidden | P -10.16,20.32 10.16,-22.86
+% MG1215H-XBN2MM = all | 1=L1@-12.7,22.86r2.54 2=L2@-12.7,20.32r2.54 3=L3@-12.7,17.78r2.54 4=U@12.7,2.54l2.54 5=V@12.7,0l2.54 6=W@12.7,-2.54l2.54 7=B@12.7,7.62l2.54 8=T1@12.7,-22.86l2.54 9=T2@12.7,-20.32l2.54 10=N1@-12.7,-22.86r2.54 11=G6@-12.7,-15.24r2.54 12=G4@-12.7,-5.08r2.54 13=G2@-12.7,5.08r2.54 14=GB@-12.7,-20.32r2.54 15=W@-12.7,-12.7r2.54 16=G5@-12.7,-10.16r2.54 17=V@-12.7,-2.54r2.54 18=G3@-12.7,0r2.54 19=U@-12.7,7.62r2.54 20=G1@-12.7,10.16r2.54 21=P@12.7,22.86l2.54 22=P1@12.7,15.24l2.54 23=N@12.7,20.32l2.54 24=N1@12.7,12.7l2.54 | P -10.16,25.4 10.16,-25.4
+% STGIPS10C60-H = all | 1=OUTU@-12.7,7.62r2.54output 2=VBOOTU@-12.7,20.32r2.54 3=LINU@-12.7,5.08r2.54input 4=HINU@-12.7,10.16r2.54input 5=VCC@0,27.94d2.54power_in 6=OUTV@-12.7,-2.54r2.54output 7=VBOOTV@-12.7,17.78r2.54 8=GND@0,-27.94u2.54power_in 9=LINV@-12.7,-5.08r2.54input 10=HINV@-12.7,0r2.54input 11=OUTW@-12.7,-12.7r2.54output 12=VBOOTW@-12.7,15.24r2.54 13=LINW@-12.7,-15.24r2.54input 14=HINW@-12.7,-10.16r2.54input 15=~{SD}/OD@-12.7,-17.78r2.54input 16=CIN@12.7,-17.78l2.54input 17=NW@12.7,-12.7l2.54 18=W@12.7,-2.54l2.54 19=P@12.7,15.24l2.54 20=NV@12.7,-10.16l2.54 21=V@12.7,0l2.54 22=P@12.7,15.24l2.54hidden 23=NU@12.7,-7.62l2.54 24=U@12.7,2.54l2.54 25=P@12.7,15.24l2.54hidden | P -10.16,25.4 10.16,-25.4
+% STGIPS10K60A = all | 1=OUTU@-12.7,7.62r2.54output 2=VBOOTU@-12.7,20.32r2.54 3=LINU@-12.7,5.08r2.54input 4=HINU@-12.7,10.16r2.54input 5=VCC@0,27.94d2.54power_in 6=OUTV@-12.7,-2.54r2.54output 7=VBOOTV@-12.7,17.78r2.54 8=GND@0,-27.94u2.54power_in 9=LINV@-12.7,-5.08r2.54input 10=HINV@-12.7,0r2.54input 11=OUTW@-12.7,-12.7r2.54output 12=VBOOTW@-12.7,15.24r2.54 13=LINW@-12.7,-15.24r2.54input 14=HINW@-12.7,-10.16r2.54input 15=T1@12.7,-22.86l2.54 16=T2@12.7,-20.32l2.54 17=NW@12.7,-12.7l2.54 18=W@12.7,-2.54l2.54 19=P@12.7,15.24l2.54hidden 20=NV@12.7,-10.16l2.54 21=V@12.7,0l2.54 22=P@12.7,15.24l2.54hidden 23=NU@12.7,-7.62l2.54 24=U@12.7,2.54l2.54 25=P@12.7,15.24l2.54 | P -10.16,25.4 10.16,-25.4
+% STGIPS10K60T = all | 1=OUTU@-12.7,7.62r2.54output 2=VBOOTU@-12.7,20.32r2.54 3=~{LINU}@-12.7,5.08r2.54input 4=HINU@-12.7,10.16r2.54input 5=VCC@0,27.94d2.54power_in 6=OUTV@-12.7,-2.54r2.54output 7=VBOOTV@-12.7,17.78r2.54 8=GND@0,-27.94u2.54power_in 9=~{LINV}@-12.7,-5.08r2.54input 10=HINV@-12.7,0r2.54input 11=OUTW@-12.7,-12.7r2.54output 12=VBOOTW@-12.7,15.24r2.54 13=~{LINW}@-12.7,-15.24r2.54input 14=HINW@-12.7,-10.16r2.54input 15=~{SD}@-12.7,-17.78r2.54input 16=T1@12.7,-22.86l2.54 17=NW@12.7,-12.7l2.54 18=W@12.7,-2.54l2.54 19=P@12.7,15.24l2.54hidden 20=NV@12.7,-10.16l2.54 21=V@12.7,0l2.54 22=P@12.7,15.24l2.54hidden 23=NU@12.7,-7.62l2.54 24=U@12.7,2.54l2.54 25=P@12.7,15.24l2.54 | P -10.16,25.4 10.16,-25.4
+% STGIPS14K60 = all | 1=OUTU@-12.7,7.62r2.54output 2=VBOOTU@-12.7,20.32r2.54 3=~{LINU}@-12.7,5.08r2.54input 4=HINU@-12.7,10.16r2.54input 5=VCC@0,27.94d2.54power_in 6=OUTV@-12.7,-2.54r2.54output 7=VBOOTV@-12.7,17.78r2.54 8=GND@0,-27.94u2.54power_in 9=~{LINV}@-12.7,-5.08r2.54input 10=HINV@-12.7,0r2.54input 11=OUTW@-12.7,-12.7r2.54output 12=VBOOTW@-12.7,15.24r2.54 13=~{LINW}@-12.7,-15.24r2.54input 14=HINW@-12.7,-10.16r2.54input 15=~{SD}/OD@-12.7,-17.78r2.54input 16=CIN@12.7,-17.78l2.54input 17=NW@12.7,-12.7l2.54 18=W@12.7,-2.54l2.54 19=P@12.7,15.24l2.54hidden 20=NV@12.7,-10.16l2.54 21=V@12.7,0l2.54 22=P@12.7,15.24l2.54hidden 23=NU@12.7,-7.62l2.54 24=U@12.7,2.54l2.54 25=P@12.7,15.24l2.54 | P -10.16,25.4 10.16,-25.4
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-1B | Transistor_Power_Module:Infineon_EasyPIM-1B | Infineon*EasyPIM*1B* | https://www.infineon.com/dgdl/Infineon-FP10R06W1E3-DS-v02_01-en_de.pdf?fileId=db3a304412b407950112b43312285a63 |
+FP10R06W1E3
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-1B | Transistor_Power_Module:Infineon_EasyPIM-1B | Infineon*EasyPIM*1B* | https://www.infineon.com/dgdl/Infineon-FP15R06W1E3-DS-v02_01-en_de.pdf?fileId=db3a304412b407950112b43321b15a77 |
+FP15R06W1E3
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-2B | Transistor_Power_Module:Infineon_EasyPIM-2B | Infineon*EasyPIM*2B* | https://www.infineon.com/dgdl/Infineon-FP15R12W2T4-DS-v03_00-en_de.pdf?fileId=db3a30433ba77ced013bae67c3eb3a5e |
+FP15R12W2T4
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-2B | Transistor_Power_Module:Infineon_EasyPIM-2B | Infineon*EasyPIM*2B* | https://www.infineon.com/dgdl/Infineon-FP25R12W2T4-DS-v02_02-EN.pdf?fileId=db3a3043163797a60116389cdaeb0183 |
+FP25R12W2T4
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-2B | Transistor_Power_Module:Infineon_EasyPIM-2B | Infineon*EasyPIM*2B* | https://www.infineon.com/dgdl/Infineon-FP25R12W2T4P-DS-v03_00-EN.pdf?fileId=5546d4625bd71aa0015bfbc806e571fc |
+FP25R12W2T4P
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-2B | Transistor_Power_Module:Infineon_EasyPIM-2B | Infineon*EasyPIM*2B* | https://www.infineon.com/dgdl/Infineon-FP35R12W2T4-DS-v02_02-EN.pdf?fileId=db3a3043163797a6011638a0541501a0 |
+FP35R12W2T4
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-2B | Transistor_Power_Module:Infineon_EasyPIM-2B | Infineon*EasyPIM*2B* | https://www.infineon.com/dgdl/Infineon-FP35R12W2T4P-DS-v03_00-EN.pdf?fileId=5546d4625bd71aa0015bfbbf0d7a71f8 |
+FP35R12W2T4P
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | EasyPIM-2B | Transistor_Power_Module:Infineon_EasyPIM-2B | Infineon*EasyPIM*2B* | https://www.infineon.com/dgdl/Infineon-FP50R06W2E3-DS-v02_02-EN.pdf?fileId=db3a30431b3e89eb011b455c99987d24 |
+FP50R06W2E3
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | ACEPACK-2-CIB | Transistor_Power_Module:ST_ACEPACK-2-CIB | ST*ACEPACK*2*CIB* | https://www.st.com/resource/en/datasheet/a2c25s12m3.pdf |
+A2C25S12M3
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | ACEPACK-2-CIB | Transistor_Power_Module:ST_ACEPACK-2-CIB | ST*ACEPACK*2*CIB* | https://www.st.com/resource/en/datasheet/a2c35s12m3.pdf |
+A2C35S12M3
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | ACEPACK-2-CIB | Transistor_Power_Module:ST_ACEPACK-2-CIB | ST*ACEPACK*2*CIB* | https://www.st.com/resource/en/datasheet/a2c50s65m2.pdf |
+A2C50S65M2
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | ACEPACK-2-CIB PressFIT | Transistor_Power_Module:ST_ACEPACK-2-CIB_PressFIT | ST*ACEPACK*2*CIB*PressFIT* | https://www.st.com/resource/en/datasheet/a2c25s12m3-f.pdf |
+A2C25S12M3-F
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | ACEPACK-2-CIB PressFIT | Transistor_Power_Module:ST_ACEPACK-2-CIB_PressFIT | ST*ACEPACK*2*CIB*PressFIT* | https://www.st.com/resource/en/datasheet/a2c35s12m3-f.pdf |
+A2C35S12M3-F
+
+@ module A2C25S12M3-F | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | ACEPACK-2-CIB PressFIT | Transistor_Power_Module:ST_ACEPACK-2-CIB_PressFIT | ST*ACEPACK*2*CIB*PressFIT* | https://www.st.com/resource/en/datasheet/a2c50s65m2-f.pdf |
+A2C50S65M2-F
+
+@ module FS25R12W1T7 | three-phase bridge of IGBTs with a thermistor | EasyPACK-1B | Transistor_Power_Module:Infineon_EasyPACK-1B | Infineon*EasyPACK?1B* | https://www.infineon.com/dgdl/Infineon-FS25R12W1T7-DataSheet-v02_00-EN.pdf?fileId=5546d46270c4f93e0170f188efca7334 |
+FS25R12W1T7
+
+@ module FS25R12W1T7 | three-phase bridge of IGBTs with a thermistor | EasyPACK-1B | Transistor_Power_Module:Infineon_EasyPACK-1B | Infineon*EasyPACK?1B* | https://www.infineon.com/dgdl/Infineon-FS30R06W1E3-DataSheet-v02_01-EN.pdf?fileId=db3a304313b8b5a60113cecd4c3102c1 |
+FS30R06W1E3
+
+@ module FS25R12W1T7 | three-phase bridge of IGBTs with a thermistor | EasyPACK-1B PressFIT | Transistor_Power_Module:Infineon_EasyPACK-1B_PressFIT | Infineon*EasyPACK?1B*PressFIT* | https://www.infineon.com/dgdl/Infineon-FS25R12W1T7P_B11-DataSheet-v02_00-EN.pdf?fileId=5546d46273a5366f0173e165e5d65778 |
+FS25R12W1T7PB11
+
+@ module FS25R12W1T7 | three-phase bridge of IGBTs with a thermistor | EasyPACK-1B PressFIT | Transistor_Power_Module:Infineon_EasyPACK-1B_PressFIT | Infineon*EasyPACK?1B*PressFIT* | https://www.infineon.com/dgdl/Infineon-FS25R12W1T7_B11-DataSheet-v02_00-EN.pdf?fileId=5546d46270c4f93e0170f186359472e9 |
+FS25R12W1T7B11
+
+@ module FS75R07N2E4 | three-phase bridge of IGBTs with a thermistor | AG-ECONO2 | Transistor_Power_Module:Infineon_AG-ECONO2 | *Infineon*AG*ECONO2* | https://www.infineon.com/dgdl/Infineon-FS75R07N2E4-DS-v02_00-en_de.pdf?fileId=db3a30432f5008fe012f52f916333979 |
+FS75R07N2E4
+
+@ module FS75R07N2E4 | three-phase bridge of IGBTs with a thermistor | Package H XN2MM | Transistor_Power_Module:Littelfuse_Package_H_XN2MM | Littelfuse*Package*H*XN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1225h_xn2mm_datasheet.pdf.pdf |
+MG1225H-XN2MM
+
+@ module FS75R07N2E4 | three-phase bridge of IGBTs with a thermistor | Package H XN2MM | Transistor_Power_Module:Littelfuse_Package_H_XN2MM | Littelfuse*Package*H*XN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1250h_xn2mm_datasheet.pdf.pdf |
+MG1250H-XN2MM
+
+@ module MG12100W-XN2MM | three-phase bridge of IGBTs with a thermistor | Package W XN2MM | Transistor_Power_Module:Littelfuse_Package_W_XN2MM | Littelfuse*Package*W*XN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg12100w_xn2mm_datasheet.pdf.pdf |
+MG12100W-XN2MM
+
+@ module MG12100W-XN2MM | three-phase bridge of IGBTs with a thermistor | Package W XN2MM | Transistor_Power_Module:Littelfuse_Package_W_XN2MM | Littelfuse*Package*W*XN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1275w_xn2mm_datasheet.pdf.pdf |
+MG1275W-XN2MM
+
+@ module MG1215H-XBN2MM | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | Package H XBN2MM | Transistor_Power_Module:Littelfuse_Package_H_XBN2MM | Littelfuse*Package*H*XBN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1215h_xbn2mm_datasheet.pdf.pdf |
+MG1215H-XBN2MM
+
+@ module MG1215H-XBN2MM | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | Package H XBN2MM | Transistor_Power_Module:Littelfuse_Package_H_XBN2MM | Littelfuse*Package*H*XBN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1225h_xbn2mm_datasheet.pdf.pdf |
+MG1225H-XBN2MM
+
+@ module MG1215H-XBN2MM | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | Package H XBN2MM | Transistor_Power_Module:Littelfuse_Package_H_XBN2MM | Littelfuse*Package*H*XBN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1240h_xbn2mm_datasheet.pdf.pdf |
+MG1240H-XBN2MM
+
+@ module MG1215H-XBN2MM | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | Package W XBN2MM | Transistor_Power_Module:Littelfuse_Package_W_XBN2MM | Littelfuse*Package*W*XBN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1250w_xbn2mm_datasheet.pdf.pdf |
+MG1250W-XBN2MM
+
+@ module MG1215H-XBN2MM | three-phase bridge of IGBTs with a rectifier, a brake and a thermistor | Package W XBN2MM | Transistor_Power_Module:Littelfuse_Package_W_XBN2MM | Littelfuse*Package*W*XBN2MM* | https://www.littelfuse.com/~/media/electronics/datasheets/power_semiconductors/littelfuse_power_semiconductor_igbt_module_mg1275w_xbn2mm_datasheet.pdf.pdf |
+MG1275W-XBN2MM
+
+@ module STGIPS10C60-H | three-phase bridge of IGBTs with its drivers | SDIP-25L | Transistor_Power_Module:ST_SDIP-25L | ST*SDIP* | https://www.st.com/resource/en/datasheet/stgips10c60-h.pdf |
+STGIPS10C60-H
+
+@ module STGIPS10K60A | three-phase bridge of IGBTs with its drivers and a thermistor | SDIP-25L | Transistor_Power_Module:ST_SDIP-25L | ST*SDIP* | https://www.st.com/resource/en/datasheet/stgips10k60a.pdf |
+STGIPS10K60A
+
+@ module STGIPS10K60A | three-phase bridge of IGBTs with its drivers and a thermistor | SDIP-25L | Transistor_Power_Module:ST_SDIP-25L | ST*SDIP* | https://www.st.com/resource/en/datasheet/stgips10k60a2.pdf |
+STGIPS10K60A2
+
+@ module STGIPS10K60T | three-phase bridge of IGBTs with its drivers and a thermistor | SDIP-25L | Transistor_Power_Module:ST_SDIP-25L | ST*SDIP* | https://www.st.com/resource/en/datasheet/stgips10k60t.pdf |
+STGIPS10K60T
+
+@ module STGIPS10K60T | three-phase bridge of IGBTs with its drivers and a thermistor | SDIP-25L | Transistor_Power_Module:ST_SDIP-25L | ST*SDIP* | https://www.st.com/resource/en/datasheet/stgips14k60t.pdf |
+STGIPS14K60T
+
+@ module STGIPS14K60 | three-phase bridge of IGBTs with its drivers | SDIP-25L | Transistor_Power_Module:ST_SDIP-25L | ST*SDIP* | https://www.st.com/resource/en/datasheet/stgips14k60.pdf |
+STGIPS14K60
+
+@ module STGIPS14K60 | three-phase bridge of IGBTs with its drivers | SDIP-25L | Transistor_Power_Module:ST_SDIP-25L | ST*SDIP* | https://www.st.com/resource/en/datasheet/stgips20k60.pdf |
+STGIPS20K60

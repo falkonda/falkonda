@@ -1028,6 +1028,20 @@ pub fn facts(figures: &[Figure], way: &'static str, part: &str, others: &[String
             wrong.extend([low, high]);
         }
     }
+    // A converter with a second resistance far above that of its switches: that is the transistor of the
+    // pin that says the output is good, or the one that empties the output.
+    if way.starts_with("buck") || way.starts_with("boost") {
+        let drop = out.all.get("drop").and_then(|d| d.first()).and_then(|f| {
+            let amps = f.at.iter().find(|a| a.0 == "a" && a.1 > 0.0)?.1;
+            Some(f.typical.or(f.max)? / amps)
+        });
+        let of_switch = first("ron_high").into_iter().chain(first("ron_low")).chain(drop);
+        if let Some((ron, most)) = first("ron").zip(of_switch.reduce(f64::max))
+            && ron > 5.0 * most
+        {
+            wrong.push("ron");
+        }
+    }
     for k in wrong {
         out.all.remove(k);
         out.open.push(format!("{k}: doesn't fit the other values"));
@@ -1162,6 +1176,16 @@ mod tests {
         let two = [current("ACME80", 0.001), current("ACME81", 0.002)];
         let all = facts(&two, "linear", "ACME80", &["ACME80".to_owned(), "ACME81".to_owned()]);
         assert_eq!(all.line("X"), "X way=linear iq=-~0.001~-#4");
+    }
+
+    #[test]
+    fn the_pin_that_says_good_is_no_switch() {
+        let ohms = |name: &str, v| row(name, "", [None, Some(v), None], Unit::Ohm);
+        let two = [ohms("Low-Side MOSFET", 0.011), ohms("On-Resistance", 77.0)];
+        let all = facts(&two, "buck", "ACME80", &[]);
+        assert_eq!(all.line("X"), "X way=buck ron_low=-~0.011~-#4");
+        let one = [ohms("On-Resistance", 14.5)];
+        assert_eq!(facts(&one, "buck", "ACME80", &[]).line("X"), "X way=buck ron=-~14.5~-#4");
     }
 
     #[test]

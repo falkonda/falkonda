@@ -210,6 +210,16 @@ mod tests {
             let (own, rest) = line.split_once(' ').expect(line);
             let facts: Facts = rest.parse().unwrap_or_else(|e| panic!("{line}: {e}"));
             assert!(facts.sheet.is_some(), "whose sheet? {line}");
+            // No converter has a switch far worse than its other one, or than what it loses in all.
+            let is_coil = |w: &str| w.starts_with("buck") || w.starts_with("boost");
+            if facts.way.as_deref().is_some_and(is_coil)
+                && let Some(ron) = facts.usual("ron")
+            {
+                let drop = facts.get("drop").and_then(|f| Some(f.value()? / f.at("a")?));
+                let others = [facts.usual("ron_high"), facts.usual("ron_low"), drop];
+                let most = others.into_iter().flatten().reduce(f64::max);
+                assert!(most.is_none_or(|m| ron <= 5.0 * m), "no switch: {line}");
+            }
             for name in own.split('|') {
                 assert!(name.len() >= 4 && *name == name.to_uppercase(), "{line}");
                 assert!(names.insert(name), "{name} is there twice");

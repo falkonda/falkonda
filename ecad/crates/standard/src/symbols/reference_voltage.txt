@@ -1,0 +1,426 @@
+# Voltage references. How this is written stands in device.txt.
+$box1 = P -7.62,5.08 7.62,-7.62
+$box2 = P -5.08,2.54 5.08,-2.54; l -2.54,2.54 -2.54,1.524 -1.778,1.143 -3.302,0.381 -1.778,-0.381 -3.302,-1.143 -2.54,-1.524 -2.54,-2.54; F 2.54,1.016 1.524,-0.762 3.556,-0.762 2.54,1.016; b 1.524,0.508 1.524,1.016 3.556,1.016 3.556,1.524; l 2.54,1.016 2.54,2.54; l 2.54,-0.762 2.54,-2.54
+$box3 = P -5.08,5.08 5.08,-5.08
+$box4 = F -1.27,1.27 -1.27,-1.27 1.27,0 -1.27,1.27; b 0.762,1.27 1.27,1.27 1.27,-1.27 1.778,-1.27; l -1.27,0 1.27,0
+$box5 = F -1.27,1.27 -1.27,-1.27 1.27,0 -1.27,1.27; b 0.762,1.27 1.27,1.27 1.27,-1.27 1.778,-1.27
+$box6 = F -1.27,1.27 -1.27,-1.27 1.27,0 -1.27,1.27; b 0.762,1.27 1.27,1.27 1.27,-1.27 1.778,-1.27; l 0,2.54 0,0.635
+$box7 = P -5.08,5.08 7.62,-5.08
+$box8 = P -7.62,5.08 7.62,-5.08
+$box9 = P -2.54,5.08 2.54,-5.08
+$box10 = P -10.16,5.08 10.16,-5.08
+$box11 = P -7.62,5.08 5.08,-5.08
+$box12 = P -10.16,7.62 10.16,-7.62
+$box13 = F -1.27,1.27 -1.27,-1.27 1.27,0 -1.27,1.27; b 0.762,1.27 1.27,1.27 1.27,-1.27 1.778,-1.27; l 0,1.27 0,0.635
+$box14 = P -7.62,2.54 7.62,-5.08
+$box15 = P -10.16,7.62 10.16,-10.16
+$pAD586 = 1=NC@-7.62,2.54r2.54no_connecthidden 2=V+@0,7.62d2.54power_in 3=NC@-7.62,-5.08r2.54no_connecthidden 4=GND@0,-10.16u2.54power_in 5=TRIM@-10.16,0r2.54input 6=VOUT@10.16,0l2.54power_out 7=NC@7.62,-5.08l2.54no_connecthidden 8=NR@-10.16,-2.54r2.54input
+AD586 | U all | $pAD586 | $box1 | Voltage reference, 5V, precise, DIP-8/SO-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9mm*P1.27mm*
+$pADR1399KEZ = 1=-REFS@2.54,-5.08u2.54 2=-REFF@0,-5.08u2.54 3=HEATER+@-5.08,5.08d2.54power_in 4=NC@-2.54,-2.54u2.54no_connecthidden 5=HEATER-@-5.08,-5.08u2.54power_in 6=+REFF@0,5.08d2.54 7=+REFS@2.54,5.08d2.54 8=NC@-2.54,2.54d2.54no_connecthidden
+ADR1399KEZ | U numbers | $pADR1399KEZ | P -7.62,2.54 7.62,-2.54; l -5.08,2.54 -5.08,1.524 -4.318,1.143 -5.8420000000000005,0.381 -4.318,-0.381 -5.8420000000000005,-1.143 -5.08,-1.524 -5.08,-2.54; F 1.27,1.016 0.254,-0.762 2.286,-0.762 1.27,1.016; b 0.254,0.508 0.254,1.016 2.286,1.016 2.286,1.524; l 1.27,1.016 1.27,2.032; l 0,2.54 0,2.032 2.54,2.032 2.54,2.54; l 1.27,-0.762 1.27,-2.032; l 0,-2.54 0,-2.032 2.54,-2.032 2.54,-2.54 | Shunt voltage reference, held warm by a heater of its own, 7.05V | reference precision VREF | Analog*LCC?8*5x5mm*P1.27mm* | Package_LCC:Analog_LCC-8_5x5mm_P1.27mm
+$pADR1399KHZ = 1=@2.54,5.08d2.54 2=@2.54,-5.08u2.54 3=@-2.54,5.08d2.54power_in 4=@-2.54,-5.08u2.54power_in
+ADR1399KHZ | U numbers | $pADR1399KHZ | $box2 | Shunt voltage reference, held warm by a heater of its own, 7.05V, TO-46-4 | reference precision VREF | Analog*TO?46* | Package_TO_SOT_THT:Analog_TO-46-4_ThermalShield
+$pADR420ARMZ = 1=TP@-5.08,0r2.54no_connecthidden 2=VIN@-2.54,7.62d2.54power_in 3=NC@5.08,0l2.54no_connecthidden 4=GND@-2.54,-7.62u2.54power_in 5=TRIM@7.62,-2.54l2.54 6=OUT@7.62,2.54l2.54output 7=NC@-5.08,2.54r2.54no_connecthidden 8=TP@-5.08,-2.54r2.54no_connecthidden
+ADR420ARMZ | U all | $pADR420ARMZ | $box3 | Voltage reference, 2.048V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR421ARMZ | U all | $pADR420ARMZ | $box3 | Voltage reference, 2.5V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR423ARMZ | U all | $pADR420ARMZ | $box3 | Voltage reference, 3V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR425ARMZ | U all | $pADR420ARMZ | $box3 | Voltage reference, 5V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pADR440ARMZ = 1=NC@-5.08,0r2.54no_connecthidden 2=V_{IN}@-2.54,7.62d2.54power_in 3=NC@5.08,0l2.54no_connecthidden 4=GND@-2.54,-7.62u2.54power_in 5=TRIM@7.62,-2.54l2.54 6=V_{OUT}@7.62,2.54l2.54output 7=NC@-5.08,2.54r2.54no_connecthidden 8=NC@-5.08,-2.54r2.54no_connecthidden
+ADR440ARMZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 2.048V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR440xRZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 2.048V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR441ARMZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 2.5V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR441xRZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 2.5V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR443ARMZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 3V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR443xRZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 3V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR444ARMZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 4.096V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR444xRZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 4.096V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR445ARMZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 5V, low noise, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+ADR445xRZ | U all | $pADR440ARMZ | $box3 | Voltage reference, 5V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pADR4520 = 1=NC@-5.08,2.54r2.54no_connecthidden 2=IN@-2.54,7.62d2.54power_in 3=NC@-5.08,0r2.54no_connecthidden 4=GND@-2.54,-7.62u2.54power_in 5=NC@-5.08,-2.54r2.54no_connecthidden 6=OUT@7.62,0l2.54power_out 7=NC@5.08,2.54l2.54no_connecthidden 8=NC@5.08,-2.54l2.54no_connecthidden
+ADR4520 | U all | $pADR4520 | $box3 | Voltage reference, 2.048V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR4525 | U all | $pADR4520 | $box3 | Voltage reference, 2.5V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR4530 | U all | $pADR4520 | $box3 | Voltage reference, 3V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR4533 | U all | $pADR4520 | $box3 | Voltage reference, 3.3V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR4540 | U all | $pADR4520 | $box3 | Voltage reference, 4.096V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+ADR4550 | U all | $pADR4520 | $box3 | Voltage reference, 5V, low noise, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pCJ432 = 1=REF@0,2.54d2.54 2=K@2.54,0l1.27 3=A@-2.54,0r1.27
+CJ432 | U nothing | $pCJ432 | $box4 | Adjustable shunt regulator and reference, SOT-23 | TL431 shunt regulator zener | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pISL21070CIH320Z_TK = 1=Vin@-2.54,7.62d2.54power_in 2=Vout@7.62,0l2.54power_out 3=GND@-2.54,-7.62u2.54power_in
+ISL21070CIH320Z-TK | U all | $pISL21070CIH320Z_TK | $box3 | Voltage reference, 2V, takes little itself, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+ISL21070CIH325Z-TK | U all | $pISL21070CIH320Z_TK | $box3 | Voltage reference, 2.5V, takes little itself, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+ISL21070DIH306Z-TK | U all | $pISL21070CIH320Z_TK | $box3 | Voltage reference, 0.6V, takes little itself, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pLM285D_1_2 = 4=A@-3.81,0r2.54 8=K@3.81,0l2.54
+LM285D-1.2 | U numbers | $pLM285D_1_2 | $box5 | Shunt voltage reference, 1.235V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LM285D-2.5 | U numbers | $pLM285D_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLM285M_ADJ = 4=A@-3.81,0r2.54 5=FB@0,5.08d2.54input 8=K@3.81,0l2.54
+LM285M-ADJ | U numbers | $pLM285M_ADJ | $box6 | Adjustable shunt voltage reference, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLM285S_1_2 = 4=A@-3.81,0r2.54 6=K@3.81,0l2.54hidden 8=K@3.81,0l2.54
+LM285S-1.2 | U numbers | $pLM285S_1_2 | $box5 | Shunt voltage reference, 1.235V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LM285S-2.5 | U numbers | $pLM285S_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLM285Z_1_2 = 2=K@3.81,0l2.54 3=A@-3.81,0r2.54
+LM285Z-1.2 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 1.235V, takes little itself, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM285Z-2.5 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+$pLM285Z_ADJ = 1=FB@0,5.08d2.54input 2=K@3.81,0l2.54 3=A@-3.81,0r2.54
+LM285Z-ADJ | U numbers | $pLM285Z_ADJ | $box6 | Adjustable shunt voltage reference, takes little itself, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+$pLM329xZ = 1=NC@0,0r2.54no_connecthidden 2=K@3.81,0l2.54 3=A@-3.81,0r2.54
+LM329xZ | U numbers | $pLM329xZ | $box5 | Shunt voltage reference, 6.9V, precise, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+LM385BZ-1.2 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 1.235V, takes little itself, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM385BZ-2.5 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM385D-1.2 | U numbers | $pLM285D_1_2 | $box5 | Shunt voltage reference, 1.235V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LM385D-2.5 | U numbers | $pLM285D_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LM385M-ADJ | U numbers | $pLM285M_ADJ | $box6 | Adjustable shunt voltage reference, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LM385S-1.2 | U numbers | $pLM285S_1_2 | $box5 | Shunt voltage reference, 1.235V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LM385S-2.5 | U numbers | $pLM285S_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, SOIC-8 | zener reference shunt | SOIC?8*3.9x4.9m*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LM385Z-1.2 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 1.235V, takes little itself, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM385Z-2.5 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM385Z-ADJ | U numbers | $pLM285Z_ADJ | $box6 | Adjustable shunt voltage reference, takes little itself, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+LM399 | U numbers | $pADR1399KHZ | $box2 | Shunt voltage reference, held warm by a heater of its own, 6.95V, precise, TO-46-4 | reference precision VREF | Analog*TO?46* | Package_TO_SOT_THT:Analog_TO-46-4_ThermalShield
+$pLM4030_2_5 = 4=K@3.81,0l2.54 5=A@-3.81,0r2.54
+LM4030-2.5 | U numbers | $pLM4030_2_5 | $box5 | Shunt voltage reference, 2.5V, precise, SOT-23-5 | zener reference shunt | SOT?23?5* | Package_TO_SOT_SMD:SOT-23-5
+LM4030-4.096 | U numbers | $pLM4030_2_5 | $box5 | Shunt voltage reference, 4.096V, precise, SOT-23-5 | zener reference shunt | SOT?23?5* | Package_TO_SOT_SMD:SOT-23-5
+$pLM4040DBZ_10 = 1=K@3.81,0l2.54 2=A@-3.81,0r2.54 3=NC@-1.27,0r2.54no_connecthidden
+LM4040DBZ-10 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 10V, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4040DBZ-2.0 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 2.048V, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4040DBZ-2.5 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 2.5V, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4040DBZ-3 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 3V, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4040DBZ-4.1 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 4.096V, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4040DBZ-5 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 5V, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4040DBZ-8.2 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 8.192V, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pLM4040DCK_10 = 1=A@-3.81,0r2.54 2=NC@-1.27,0r2.54no_connecthidden 3=K@3.81,0l2.54 4=NC@0,0r2.54no_connecthidden 5=NC@1.27,0r2.54no_connecthidden
+LM4040DCK-10 | U numbers | $pLM4040DCK_10 | $box5 | Shunt voltage reference, 10V, takes little itself, precise, SOT-353 | zener reference shunt | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM4040DCK-2.0 | U numbers | $pLM4040DCK_10 | $box5 | Shunt voltage reference, 2.048V, takes little itself, precise, SOT-353 | zener reference shunt | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM4040DCK-2.5 | U numbers | $pLM4040DCK_10 | $box5 | Shunt voltage reference, 2.5V, takes little itself, precise, SOT-353 | zener reference shunt | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM4040DCK-3 | U numbers | $pLM4040DCK_10 | $box5 | Shunt voltage reference, 3V, takes little itself, precise, SOT-353 | zener reference shunt | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM4040DCK-4.1 | U numbers | $pLM4040DCK_10 | $box5 | Shunt voltage reference, 4.096V, takes little itself, precise, SOT-353 | zener reference shunt | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM4040DCK-5 | U numbers | $pLM4040DCK_10 | $box5 | Shunt voltage reference, 5V, takes little itself, precise, SOT-353 | zener reference shunt | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM4040DCK-8.2 | U numbers | $pLM4040DCK_10 | $box5 | Shunt voltage reference, 8.192V, takes little itself, precise, SOT-353 | zener reference shunt | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM4040LP-10 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 10V, takes little itself, precise, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM4040LP-2.0 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 2.048V, takes little itself, precise, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM4040LP-2.5 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 2.5V, takes little itself, precise, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM4040LP-3 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 3V, takes little itself, precise, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM4040LP-4.1 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 4.096V, takes little itself, precise, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM4040LP-5 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 5V, takes little itself, precise, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM4040LP-8.2 | U numbers | $pLM285Z_1_2 | $box5 | Shunt voltage reference, 8.192V, takes little itself, precise, TO-92 | zener reference shunt | TO?92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+LM4041LP-ADJ | U numbers | $pLM285Z_ADJ | $box6 | Adjustable shunt voltage reference, takes little itself, precise, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+LM4050xEM3-2.1 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 2.048V, 50ppm/°C, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4050xEM3-2.5 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 2.5V, 50ppm/°C, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4050xEM3-3.0 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 3V, 50ppm/°C, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4050xEM3-3.3 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 3.3V, 50ppm/°C, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4050xEM3-4.1 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 4.096V, 50ppm/°C, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4050xEM3-5.0 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 5V, 50ppm/°C, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4050xEX3-2.1 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 2.048V, 50ppm/°C, takes little itself, precise, SOT-323 | zener reference shunt | *SC?70* | Package_TO_SOT_SMD:SOT-323_SC-70
+LM4050xEX3-2.5 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 2.5V, 50ppm/°C, takes little itself, precise, SOT-323 | zener reference shunt | *SC?70* | Package_TO_SOT_SMD:SOT-323_SC-70
+LM4050xEX3-3.3 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 3.3V, 50ppm/°C, takes little itself, precise, SOT-323 | zener reference shunt | *SC?70* | Package_TO_SOT_SMD:SOT-323_SC-70
+LM4050xEX3-4.1 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 4.096V, 50ppm/°C, takes little itself, precise, SOT-323 | zener reference shunt | *SC?70* | Package_TO_SOT_SMD:SOT-323_SC-70
+LM4050xEX3-5.0 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 5V, 50ppm/°C, takes little itself, precise, SOT-323 | zener reference shunt | *SC?70* | Package_TO_SOT_SMD:SOT-323_SC-70
+LM4051xEM3-1.2 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 1.225V, 50ppm/°C, takes little itself, precise, SOT-23 | zener reference shunt | SOT?23* | Package_TO_SOT_SMD:SOT-23
+LM4051xEX3-1.2 | U numbers | $pLM4040DBZ_10 | $box5 | Shunt voltage reference, 1.225V, 50ppm/°C, takes little itself, precise, SOT-323 | zener reference shunt | *SC?70* | Package_TO_SOT_SMD:SOT-323_SC-70
+$pLM4125AIM5_2_5 = 1=NC@2.54,-5.08u2.54no_connecthidden 2=GND@0,-7.62u2.54power_in 3=NC@5.08,-5.08u2.54no_connecthidden 4=Vin@0,7.62d2.54power_in 5=Vout@7.62,0l2.54power_out
+LM4125AIM5-2.5 | U all | $pLM4125AIM5_2_5 | $box3 | Voltage reference, 2.5V, ±0.2%, takes little itself, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4125IM5-2.0 | U all | $pLM4125AIM5_2_5 | $box3 | Voltage reference, 2V, ±0.5%, takes little itself, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4125IM5-2.5 | U all | $pLM4125AIM5_2_5 | $box3 | Voltage reference, 2.5V, ±0.5%, takes little itself, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pLM4128 = 1=NC@5.08,0l2.54no_connecthidden 2=GND@0,-7.62u2.54power_in 3=EN@-7.62,0r2.54input 4=VIN@-7.62,2.54r2.54power_in 5=VREF@7.62,2.54l2.54power_out
+LM4128 | U all | $pLM4128 | $box3 | Voltage reference, 2.5V, ±0.2%, takes little itself, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4132xMF-1.8 | U all | $pLM4128 | $box3 | Voltage reference, 1.8V, ±0.05%, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4132xMF-2.0 | U all | $pLM4128 | $box3 | Voltage reference, 2.048V, ±0.05%, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4132xMF-2.5 | U all | $pLM4128 | $box3 | Voltage reference, 2.5V, ±0.05%, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4132xMF-3.0 | U all | $pLM4128 | $box3 | Voltage reference, 3V, ±0.05%, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4132xMF-3.3 | U all | $pLM4128 | $box3 | Voltage reference, 3.3V, ±0.05%, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LM4132xMF-4.1 | U all | $pLM4128 | $box3 | Voltage reference, 4.096V, ±0.05%, low dropout, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pLT1009CMS8 = 4=A@-3.81,0r2.54 5=FB@0,5.08d2.54input 6=K@3.81,0l2.54 8=K@3.81,0l2.54hidden
+LT1009CMS8 | U numbers | $pLT1009CMS8 | $box6 | Shunt voltage reference, 2.5V, takes little itself, MSOP-8 | zener reference shunt | *MSOP* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT1009xS8 | U numbers | $pLT1009CMS8 | $box6 | Shunt voltage reference, 2.5V, takes little itself, SOIC-8 | zener reference shunt | *SOIC?8* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1009xZ | U numbers | $pLM285Z_ADJ | $box6 | Shunt voltage reference, 2.5V, takes little itself, TO-92L | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92L_Inline
+$pLT1019xN8 = 1=DNC@-5.08,2.54r2.54no_connecthidden 2=IN@0,7.62d2.54power_in 3=TEMP@-7.62,0r2.54 4=GND@0,-7.62u2.54power_in 5=TRIM@10.16,-2.54l2.54 6=OUT@10.16,2.54l2.54power_out 7=DNC@7.62,0l2.54no_connecthidden 8=DNC@-5.08,-2.54r2.54no_connecthidden
+LT1019xN8 | U all | $pLT1019xN8 | $box7 | Voltage reference, voltage by its order number, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+$pLT1461AxS8_2_5 = 1=DNC@7.62,-2.54l2.54no_connecthidden 2=VIN@0,7.62d2.54power_in 3=~{SHDN}@-10.16,0r2.54input 4=GND@0,-7.62u2.54power_in 5=DNC@-7.62,-2.54r2.54no_connecthidden 6=VOUT@10.16,0l2.54power_out 7=DNC@-7.62,2.54r2.54no_connecthidden 8=DNC@7.62,2.54l2.54no_connecthidden
+LT1461AxS8-2.5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 2.5V, ±0.04%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461AxS8-3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3V, ±0.04%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461AxS8-3.3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3.3V, ±0.04%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461AxS8-4 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 4.096V, ±0.04%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461AxS8-5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 5V, ±0.04%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461BxS8-2.5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 2.5V, ±0.06%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461BxS8-3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3V, ±0.06%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461BxS8-3.3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3.3V, ±0.06%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461BxS8-4 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 4.096V, ±0.06%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461BxS8-5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 5V, ±0.06%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461CxS8-2.5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 2.5V, ±0.08%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461CxS8-3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3V, ±0.08%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461CxS8-3.3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3.3V, ±0.08%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461CxS8-4 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 4.096V, ±0.08%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461CxS8-5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 5V, ±0.08%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461DxS8-2.5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 2.5V, ±0.15%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461DxS8-3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3V, ±0.15%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461DxS8-3.3 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 3.3V, ±0.15%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461DxS8-4 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 4.096V, ±0.15%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LT1461DxS8-5 | U all | $pLT1461AxS8_2_5 | $box8 | Voltage reference, 5V, ±0.15%, gives 100mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLT1634BCMS8_1_25 = 4=A@-3.81,0r2.54 5=Test@0,5.08d2.54input 6=K@3.81,0l2.54
+LT1634BCMS8-1.25 | U numbers | $pLT1634BCMS8_1_25 | $box6 | Shunt voltage reference, 1.25V, takes little itself, precise, MSOP-8 | zener reference shunt | MSOP?8*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT1634BCMS8-2.5 | U numbers | $pLT1634BCMS8_1_25 | $box6 | Shunt voltage reference, 2.5V, takes little itself, precise, MSOP-8 | zener reference shunt | MSOP?8*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pLT1634CCZ_1_25 = 1=Test@0,5.08d2.54input 2=K@3.81,0l2.54 3=A@-3.81,0r2.54
+LT1634CCZ-1.25 | U numbers | $pLT1634CCZ_1_25 | $box6 | Shunt voltage reference, 1.25V, takes little itself, precise, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+LT1634CCZ-2.5 | U numbers | $pLT1634CCZ_1_25 | $box6 | Shunt voltage reference, 2.5V, takes little itself, precise, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+LT1634CCZ-4.096 | U numbers | $pLT1634CCZ_1_25 | $box6 | Shunt voltage reference, 4.096V, takes little itself, precise, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+LT1634CCZ-5 | U numbers | $pLT1634CCZ_1_25 | $box6 | Shunt voltage reference, 5V, takes little itself, precise, TO-92 | zener reference shunt | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+LT1634xxS8-1.25 | U numbers | $pLT1634BCMS8_1_25 | $box6 | Shunt voltage reference, 1.25V, takes little itself, precise, SO-8 | zener reference shunt | SO?8*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+LT1634xxS8-2.5 | U numbers | $pLT1634BCMS8_1_25 | $box6 | Shunt voltage reference, 2.5V, takes little itself, precise, SO-8 | zener reference shunt | SO?8*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+LT1634xxS8-4.096 | U numbers | $pLT1634BCMS8_1_25 | $box6 | Shunt voltage reference, 4.096V, takes little itself, precise, SO-8 | zener reference shunt | SO?8*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+LT1634xxS8-5 | U numbers | $pLT1634BCMS8_1_25 | $box6 | Shunt voltage reference, 5V, takes little itself, precise, SO-8 | zener reference shunt | SO?8*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+$pLT1790_1_25 = 1=GND@0,-7.62u2.54power_in 2=GND@0,-7.62u2.54hidden 3=NC@-2.54,2.54r2.54no_connecthidden 4=Vin@0,7.62d2.54power_in 5=NC@-2.54,-2.54r2.54no_connecthidden 6=Vout@5.08,0l2.54output
+LT1790-1.25 | U all | $pLT1790_1_25 | $box9 | Voltage reference, 1.25V, takes little itself, low dropout, TSOT-23-6 | reference precision VREF | TSOT?23?6* | Package_TO_SOT_SMD:TSOT-23-6
+LT1790-2.048 | U all | $pLT1790_1_25 | $box9 | Voltage reference, 2.048V, takes little itself, low dropout, TSOT-23-6 | reference precision VREF | TSOT?23?6* | Package_TO_SOT_SMD:TSOT-23-6
+LT1790-2.5 | U all | $pLT1790_1_25 | $box9 | Voltage reference, 2.5V, takes little itself, low dropout, TSOT-23-6 | reference precision VREF | TSOT?23?6* | Package_TO_SOT_SMD:TSOT-23-6
+LT1790-3 | U all | $pLT1790_1_25 | $box9 | Voltage reference, 3V, takes little itself, low dropout, TSOT-23-6 | reference precision VREF | TSOT?23?6* | Package_TO_SOT_SMD:TSOT-23-6
+LT1790-3.3 | U all | $pLT1790_1_25 | $box9 | Voltage reference, 3.3V, takes little itself, low dropout, TSOT-23-6 | reference precision VREF | TSOT?23?6* | Package_TO_SOT_SMD:TSOT-23-6
+LT1790-4.096 | U all | $pLT1790_1_25 | $box9 | Voltage reference, 4.096V, takes little itself, low dropout, TSOT-23-6 | reference precision VREF | TSOT?23?6* | Package_TO_SOT_SMD:TSOT-23-6
+LT1790-5 | U all | $pLT1790_1_25 | $box9 | Voltage reference, 5V, takes little itself, low dropout, TSOT-23-6 | reference precision VREF | TSOT?23?6* | Package_TO_SOT_SMD:TSOT-23-6
+$pLT6657AHMS8_2_5 = 1=DNC@7.62,-2.54l2.54no_connecthidden 2=Vin@0,7.62d2.54power_in 3=~{SHDN}@-10.16,-2.54r2.54input 4=GND@0,-7.62u2.54power_in 5=DNC@-7.62,0r2.54no_connecthidden 6=OUT@10.16,0l2.54power_out 7=DNC@-7.62,2.54r2.54no_connecthidden 8=DNC@7.62,2.54l2.54no_connecthidden
+LT6657AHMS8-2.5 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 2.5V, 1.5ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT6657AHMS8-3 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 3V, 1.5ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT6657AHMS8-4.096 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 4.096V, 1.5ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT6657AHMS8-5 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 5V, 1.5ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT6657BHMS8-2.5 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 2.5V, 3ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT6657BHMS8-3 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 3V, 3ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT6657BHMS8-4.096 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 4.096V, 3ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LT6657BHMS8-5 | U all | $pLT6657AHMS8_2_5 | $box8 | Voltage reference, 5V, 3ppm/°C, gives 10mA, precise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pMAX6001 = 1=IN@-2.54,7.62d2.54power_in 2=OUT@7.62,0l2.54power_out 3=GND@-2.54,-7.62u2.54power_in
+MAX6001 | U all | $pMAX6001 | $box3 | Voltage reference, 1.25V, ±1%, 100ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6002 | U all | $pMAX6001 | $box3 | Voltage reference, 2.5V, ±1%, 100ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6003 | U all | $pMAX6001 | $box3 | Voltage reference, 3V, ±1%, 100ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6004 | U all | $pMAX6001 | $box3 | Voltage reference, 4.096V, ±1%, 100ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6005 | U all | $pMAX6001 | $box3 | Voltage reference, 5V, ±1%, 100ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6035xSA25 | U all | $pADR4520 | $box3 | Voltage reference, 2.5V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX6035xxUR25 | U all | $pMAX6001 | $box3 | Voltage reference, 2.5V, precise, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6035xxUR30 | U all | $pMAX6001 | $box3 | Voltage reference, 3V, precise, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6035xxUR50 | U all | $pMAX6001 | $box3 | Voltage reference, 5V, precise, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pMAX6070AAUT12_T = 1=FILTER@-10.16,-2.54r2.54 2=GND@0,-7.62u2.54power_in 3=EN@-10.16,2.54r2.54input 4=VIN@0,7.62d2.54power_in 5=OUTS@10.16,-2.54l2.54input 6=OUTF@10.16,2.54l2.54output
+MAX6070AAUT12+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 1.25V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT18+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 1.8V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT18V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 1.8V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT21+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 2.048V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT25+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 2.5V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT30+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 3V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT33+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 3.3V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT33V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 3.3V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT41+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 4.096V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT50+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 5V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070AAUT50V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 5V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT12+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 1.25V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT12V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 1.25V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT18+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 1.8V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT21+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 2.048V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT21V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 2.048V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT25+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 2.5V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT25V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 2.5V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT30+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 3V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT33+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 3.3V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT33V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 3.3V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT41+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 4.096V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT41V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 4.096V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT50+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 5V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070BAUT50V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 5V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070DAUT12V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 1.25V, ±0.2%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070DAUT25V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 2.5V, ±0.2%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070DAUT30V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 3V, ±0.2%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6070DAUT41V+T | U all | $pMAX6070AAUT12_T | $box8 | Voltage reference, 4.096V, ±0.2%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pMAX6071AAUT12_T = 1=GNDF@-2.54,-7.62u2.54power_in 2=GNDS@0,-7.62u2.54power_in 3=EN@-10.16,2.54r2.54input 4=VIN@0,7.62d2.54power_in 5=OUTS@10.16,-2.54l2.54input 6=OUTF@10.16,2.54l2.54output
+MAX6071AAUT12+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 1.25V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT18+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 1.8V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT21+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 2.048V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT25+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 2.5V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT30+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 3V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT30V+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 3V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT33+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 3.3V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT41+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 4.096V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071AAUT50+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 5V, ±0.04%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT12+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 1.25V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT18+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 1.8V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT21+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 2.048V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT25+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 2.5V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT25V+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 2.5V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT30+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 3V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT33+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 3.3V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT41+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 4.096V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6071BAUT50+T | U all | $pMAX6071AAUT12_T | $box8 | Voltage reference, 5V, ±0.08%, low noise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MAX6100 | U all | $pMAX6001 | $box3 | Voltage reference, 1.8V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6101 | U all | $pMAX6001 | $box3 | Voltage reference, 1.25V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6102 | U all | $pMAX6001 | $box3 | Voltage reference, 2.5V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6103 | U all | $pMAX6001 | $box3 | Voltage reference, 3V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6104 | U all | $pMAX6001 | $box3 | Voltage reference, 4.096V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6105 | U all | $pMAX6001 | $box3 | Voltage reference, 5V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6106 | U all | $pMAX6001 | $box3 | Voltage reference, 2.048V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MAX6107 | U all | $pMAX6001 | $box3 | Voltage reference, 4.5V, ±0.4%, low dropout, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pMAX6225 = 1=NC@-7.62,-2.54r2.54no_connecthidden 2=IN@0,7.62d2.54power_in 3=NR@-10.16,-5.08r2.54 4=GND@0,-10.16u2.54power_in 5=TRIM@10.16,-5.08l2.54 6=OUT@10.16,2.54l2.54power_out 7=NC@7.62,0l2.54no_connecthidden 8=NC@7.62,-2.54l2.54no_connecthidden
+MAX6225 | U all | $pMAX6225 | $box1 | Voltage reference, 2.5V, 1ppm/°C, low noise, precise, SO-8/DIP-8 | reference precision VREF | SOIC*P1.27mm* DIP*W7.62mm*
+MAX6241 | U all | $pMAX6225 | $box1 | Voltage reference, 4.096V, 1ppm/°C, low noise, precise, SO-8/DIP-8 | reference precision VREF | SOIC*P1.27mm* DIP*W7.62mm*
+MAX6250 | U all | $pMAX6225 | $box1 | Voltage reference, 5V, 1ppm/°C, low noise, precise, SO-8/DIP-8 | reference precision VREF | SOIC*P1.27mm* DIP*W7.62mm*
+MAX6325 | U all | $pMAX6225 | $box1 | Voltage reference, 2.5V, 0.5ppm/°C, low noise, SO-8/DIP-8 | reference precision VREF | SOIC*P1.27mm* DIP*W7.62mm*
+MAX6341 | U all | $pMAX6225 | $box1 | Voltage reference, 4.096V, 0.5ppm/°C, low noise, SO-8/DIP-8 | reference precision VREF | SOIC*P1.27mm* DIP*W7.62mm*
+MAX6350 | U all | $pMAX6225 | $box1 | Voltage reference, 5V, 0.5ppm/°C, low noise, SO-8/DIP-8 | reference precision VREF | SOIC*P1.27mm* DIP*W7.62mm*
+$pMAX872 = 1=IC@-10.16,0r2.54no_connecthidden 2=VIN@0,7.62d2.54power_in 3=Temper@12.7,-2.54l2.54output 4=GND@0,-7.62u2.54power_in 5=TRIM@-12.7,-2.54r2.54input 6=Vout@12.7,2.54l2.54power_out 7=IC@-2.54,-5.08u2.54no_connecthidden 8=COMP@12.7,0l2.54
+MAX872 | U all | $pMAX872 | $box10 | Voltage reference, 2.5V, low dropout, precise, SO-8/DIP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9mm*P1.27mm*
+MAX874 | U all | $pMAX872 | $box10 | Voltage reference, 4.096V, low dropout, precise, SO-8/DIP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9mm*P1.27mm*
+$pMCP1501_10xCH = 1=OUT@10.16,0l2.54power_out 2=GND@0,-7.62u2.54power_in 3=GND@0,-7.62u2.54hidden 4=~{SHDN}@-10.16,0r2.54input 5=GND@0,-7.62u2.54hidden 6=VDD@0,7.62d2.54power_in
+MCP1501-10xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 1.024V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pMCP1501_10xRW = 1=VDD@0,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=~{SHDN}@-10.16,0r2.54input 4=GND@0,-7.62u2.54hidden 5=GND@0,-7.62u2.54hidden 6=GND@0,-7.62u2.54hidden 7=OUT@10.16,-2.54l2.54power_out 8=FB@10.16,2.54l2.54input
+MCP1501-10xRW | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 1.024V, ±0.1%, gives 20mA, WDFN-8 | reference precision VREF | WDFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:WDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm
+MCP1501-10xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 1.024V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP1501-12xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 1.25V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MCP1501-12xRW | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 1.25V, ±0.1%, gives 20mA, WDFN-8 | reference precision VREF | WDFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:WDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm
+MCP1501-12xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 1.25V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP1501-18xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 1.8V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MCP1501-18xRW | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 1.8V, ±0.1%, gives 20mA, WDFN-8 | reference precision VREF | WDFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:WDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm
+MCP1501-18xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 1.8V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP1501-20xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 2.048V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MCP1501-20xRW | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 2.048V, ±0.1%, gives 20mA, WDFN-8 | reference precision VREF | WDFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:WDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm
+MCP1501-20xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 2.048V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP1501-25xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 2.5V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MCP1501-25xRW | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 2.5V, ±0.1%, gives 20mA, WDFN-8 | reference precision VREF | WDFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:WDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm
+MCP1501-25xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 2.5V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP1501-30xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 3V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MCP1501-30xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 3V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP1501-33xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 3.3V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MCP1501-33xRW | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 3.3V, ±0.1%, gives 20mA, WDFN-8 | reference precision VREF | WDFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:WDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm
+MCP1501-33xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 3.3V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP1501-40xCH | U all | $pMCP1501_10xCH | $box8 | Voltage reference, 4.096V, ±0.1%, gives 20mA, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+MCP1501-40xRW | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 4.096V, ±0.1%, gives 20mA, WDFN-8 | reference precision VREF | WDFN*1EP*2x2mm*P0.5mm* | Package_DFN_QFN:WDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm
+MCP1501-40xSN | U all | $pMCP1501_10xRW | $box8 | Voltage reference, 4.096V, ±0.1%, gives 20mA, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pMCP1525_TO = 1=Vss@0,-7.62u2.54power_in 2=Vout@10.16,0l2.54power_out 3=Vin@0,7.62d2.54power_in
+MCP1525-TO | U all | $pMCP1525_TO | $box8 | Voltage reference, 2.5V, TO-92 | reference precision VREF | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+$pMCP1525_TT = 1=Vin@0,7.62d2.54power_in 2=Vout@10.16,0l2.54power_out 3=Vss@0,-7.62u2.54power_in
+MCP1525-TT | U all | $pMCP1525_TT | $box8 | Voltage reference, 2.5V, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MCP1541-TO | U all | $pMCP1525_TO | $box8 | Voltage reference, 4.096V, TO-92 | reference precision VREF | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+MCP1541-TT | U all | $pMCP1525_TT | $box8 | Voltage reference, 4.096V, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pREF01CP = 1=NC@2.54,-5.08u2.54no_connecthidden 2=VIN@0,7.62d2.54power_in 3=TEMP@-7.62,0r2.54 4=GND@0,-7.62u2.54power_in 5=TRIM@10.16,-2.54l2.54 6=VOUT@10.16,2.54l2.54power_out 7=NC@-2.54,-5.08u2.54no_connecthidden 8=NC@7.62,0l2.54no_connecthidden
+REF01CP | U all | $pREF01CP | $box7 | Voltage reference, 10V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF01CS | U all | $pREF01CP | $box7 | Voltage reference, 10V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF01EZ | U all | $pREF01CP | $box7 | Voltage reference, 10V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF01HP | U all | $pREF01CP | $box7 | Voltage reference, 10V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF01HZ | U all | $pREF01CP | $box7 | Voltage reference, 10V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02AP | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02AU | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF02AZ | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02BP | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02BU | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF02CP | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02CS | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF02EZ | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02HP | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02HS | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF02HZ | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF02Z | U all | $pREF01CP | $box7 | Voltage reference, 5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF03GP | U all | $pREF01CP | $box7 | Voltage reference, 2.5V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF03GS | U all | $pREF01CP | $box7 | Voltage reference, 2.5V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pREF102AP = 1=NC@-5.08,-5.08u2.54no_connecthidden 2=Vin@-2.54,7.62d2.54power_in 3=TEMP@-10.16,0r2.54 4=GND@-2.54,-7.62u2.54power_in 5=TRIM@7.62,-2.54l2.54 6=Vout@7.62,2.54l2.54power_out 7=NC@0,-5.08u2.54no_connecthidden 8=NR@7.62,0l2.54
+REF102AP | U all | $pREF102AP | $box11 | Voltage reference, 10V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF102AU | U all | $pREF102AP | $box11 | Voltage reference, 10V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF102BP | U all | $pREF102AP | $box11 | Voltage reference, 10V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF102BU | U all | $pREF102AP | $box11 | Voltage reference, 10V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF102CP | U all | $pREF102AP | $box11 | Voltage reference, 10V, precise, DIP-8 | reference precision VREF | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+REF102CU | U all | $pREF102AP | $box11 | Voltage reference, 10V, precise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pREF191 = 1=TP@-7.62,2.54r2.54no_connecthidden 2=Vin@0,7.62d2.54power_in 3=~{Sleep}@-10.16,0r2.54input 4=GND@0,-7.62u2.54power_in 5=TP@-5.08,-5.08u2.54no_connecthidden 6=Vout@7.62,0l2.54power_out 7=NC@-2.54,-5.08u2.54no_connecthidden 8=NC@2.54,-5.08u2.54no_connecthidden
+REF191 | U all | $pREF191 | $box11 | Voltage reference, 2.048V, precise, DIP-8/SO-8/TSSOP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9m*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+REF192 | U all | $pREF191 | $box11 | Voltage reference, 2.5V, precise, DIP-8/SO-8/TSSOP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9m*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+REF193 | U all | $pREF191 | $box11 | Voltage reference, 3V, precise, DIP-8/SO-8/TSSOP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9m*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+REF194 | U all | $pREF191 | $box11 | Voltage reference, 4.5V, precise, DIP-8/SO-8/TSSOP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9m*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+REF195 | U all | $pREF191 | $box11 | Voltage reference, 5V, precise, DIP-8/SO-8/TSSOP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9m*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+REF196 | U all | $pREF191 | $box11 | Voltage reference, 3.3V, precise, DIP-8/SO-8/TSSOP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9m*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+REF198 | U all | $pREF191 | $box11 | Voltage reference, 4.096V, precise, DIP-8/SO-8/TSSOP-8 | reference precision VREF | DIP*W7.62mm* SOIC*3.9x4.9m*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+$pREF2025 = 1=Vbias@7.62,-2.54l2.54output 2=GND@-2.54,-7.62u2.54power_in 3=EN@-7.62,0r2.54input 4=IN@-2.54,7.62d2.54power_in 5=Vref@7.62,0l2.54output
+REF2025 | U? all | $pREF2025 | $box3 | Voltage reference, 2.5V, and half of it, takes little itself, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+REF2030 | U? all | $pREF2025 | $box3 | Voltage reference, 3V, and half of it, takes little itself, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+REF2033 | U? all | $pREF2025 | $box3 | Voltage reference, 3.3V, and half of it, takes little itself, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+REF2041 | U? all | $pREF2025 | $box3 | Voltage reference, 4.096V, and half of it, takes little itself, SOT-23-5 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+REF3012 | U all | $pMAX6001 | $box3 | Voltage reference, 1.25V, 50ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+REF3020 | U all | $pMAX6001 | $box3 | Voltage reference, 2.048V, 50ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+REF3025 | U all | $pMAX6001 | $box3 | Voltage reference, 2.5V, 50ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+REF3030 | U all | $pMAX6001 | $box3 | Voltage reference, 3V, 50ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+REF3033 | U all | $pMAX6001 | $box3 | Voltage reference, 3.3V, 50ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+REF3040 | U all | $pMAX6001 | $box3 | Voltage reference, 4.096V, 50ppm/°C, SOT-23 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pREF3212AMDBVREP = 1=GNDF@0,-10.16u2.54power_in 2=GNDS@-2.54,-10.16u2.54input 3=ENABLE@-10.16,0r2.54input 4=VIN@0,7.62d2.54power_in 5=OUT_S@10.16,-2.54l2.54input 6=OUT_F@10.16,0l2.54output
+REF3212AMDBVREP | U all | $pREF3212AMDBVREP | $box1 | Voltage reference, 1.25V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF3220AMDBVREP | U all | $pREF3212AMDBVREP | $box1 | Voltage reference, 2.048V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF3225AMDBVREP | U all | $pREF3212AMDBVREP | $box1 | Voltage reference, 2.5V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF3230AMDBVREP | U all | $pREF3212AMDBVREP | $box1 | Voltage reference, 3V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF3233AMDBVREP | U all | $pREF3212AMDBVREP | $box1 | Voltage reference, 3.3V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF3240AMDBVREP | U all | $pREF3212AMDBVREP | $box1 | Voltage reference, 4.096V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pREF35102QDBVR = 1=GND@0,-7.62u2.54power_in 2=GND@0,-7.62u2.54hidden 3=EN@-7.62,0r2.54input 4=VIN@0,7.62d2.54power_in 5=NR@7.62,-2.54l2.54output 6=VREF@7.62,0l2.54power_out
+REF35102QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 1.024V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35120QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 1.2V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35125QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 1.25V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35160QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 1.6V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35170QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 1.7V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35180QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 1.8V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35205QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 2.048V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35250QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 2.5V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35300QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 3V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35330QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 3.3V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35360QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 3.6V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35409QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 4.096V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+REF35500QDBVR | U all | $pREF35102QDBVR | $box3 | Voltage reference, 5V, takes little itself, precise, SOT-23-6 | reference precision VREF | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pREF5010AD = 1=DNC@-7.62,2.54r2.54no_connecthidden 2=Vin@-2.54,7.62d2.54power_in 3=Temp@-10.16,0r2.54 4=GND@-2.54,-7.62u2.54power_in 5=Trim/NR@10.16,-2.54l2.54 6=Vout@10.16,2.54l2.54power_out 7=NC@-5.08,-5.08u2.54no_connecthidden 8=DNC@7.62,0l2.54no_connecthidden
+REF5010AD | U all | $pREF5010AD | $box8 | Voltage reference, 10V, ±0.1%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5010ADGK | U all | $pREF5010AD | $box8 | Voltage reference, 10V, ±0.1%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5010ID | U all | $pREF5010AD | $box8 | Voltage reference, 10V, ±0.05%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5010IDGK | U all | $pREF5010AD | $box8 | Voltage reference, 10V, ±0.05%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5020AD | U all | $pREF5010AD | $box8 | Voltage reference, 2.048V, ±0.1%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5020ADGK | U all | $pREF5010AD | $box8 | Voltage reference, 2.048V, ±0.1%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5020ID | U all | $pREF5010AD | $box8 | Voltage reference, 2.048V, ±0.05%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5020IDGK | U all | $pREF5010AD | $box8 | Voltage reference, 2.048V, ±0.05%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5025AD | U all | $pREF5010AD | $box8 | Voltage reference, 2.5V, ±0.1%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5025ADGK | U all | $pREF5010AD | $box8 | Voltage reference, 2.5V, ±0.1%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5025ID | U all | $pREF5010AD | $box8 | Voltage reference, 2.5V, ±0.05%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5025IDGK | U all | $pREF5010AD | $box8 | Voltage reference, 2.5V, ±0.05%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5030AD | U all | $pREF5010AD | $box8 | Voltage reference, 3V, ±0.1%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5030ADGK | U all | $pREF5010AD | $box8 | Voltage reference, 3V, ±0.1%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5030ID | U all | $pREF5010AD | $box8 | Voltage reference, 3V, ±0.05%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5030IDGK | U all | $pREF5010AD | $box8 | Voltage reference, 3V, ±0.05%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5040AD | U all | $pREF5010AD | $box8 | Voltage reference, 4.096V, ±0.1%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5040ADGK | U all | $pREF5010AD | $box8 | Voltage reference, 4.096V, ±0.1%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5040ID | U all | $pREF5010AD | $box8 | Voltage reference, 4.096V, ±0.05%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5040IDGK | U all | $pREF5010AD | $box8 | Voltage reference, 4.096V, ±0.05%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5045AD | U all | $pREF5010AD | $box8 | Voltage reference, 4.5V, ±0.1%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5045ADGK | U all | $pREF5010AD | $box8 | Voltage reference, 4.5V, ±0.1%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5045ID | U all | $pREF5010AD | $box8 | Voltage reference, 4.5V, ±0.05%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5045IDGK | U all | $pREF5010AD | $box8 | Voltage reference, 4.5V, ±0.05%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5050AD | U all | $pREF5010AD | $box8 | Voltage reference, 5V, ±0.1%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5050ADGK | U all | $pREF5010AD | $box8 | Voltage reference, 5V, ±0.1%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+REF5050ID | U all | $pREF5010AD | $box8 | Voltage reference, 5V, ±0.05%, gives 10mA, low noise, SOIC-8 | reference precision VREF | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+REF5050IDGK | U all | $pREF5010AD | $box8 | Voltage reference, 5V, ±0.05%, gives 10mA, low noise, MSOP-8 | reference precision VREF | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pREF6025xDGK = 1=VIN@0,10.16d2.54power_in 2=EN@-12.7,5.08r2.54input 3=SS@-12.7,-5.08r2.54 4=FILT@-12.7,0r2.54 5=OUT_S@12.7,2.54l2.54input 6=OUT_F@12.7,-2.54l2.54output 7=GND_F@2.54,-10.16u2.54power_in 8=GND_S@-2.54,-10.16u2.54power_in
+REF6025xDGK | U all | $pREF6025xDGK | $box12 | Voltage reference, 2.5V, ±0.05%, gives 4mA, low noise, VSSOP-8 | reference precision VREF | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+REF6030xDGK | U all | $pREF6025xDGK | $box12 | Voltage reference, 3V, ±0.05%, gives 4mA, low noise, VSSOP-8 | reference precision VREF | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+REF6033xDGK | U all | $pREF6025xDGK | $box12 | Voltage reference, 3.3V, ±0.05%, gives 4mA, low noise, VSSOP-8 | reference precision VREF | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+REF6041xDGK | U all | $pREF6025xDGK | $box12 | Voltage reference, 4.1V, ±0.05%, gives 4mA, low noise, VSSOP-8 | reference precision VREF | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+REF6045xDGK | U all | $pREF6025xDGK | $box12 | Voltage reference, 4.5V, ±0.05%, gives 4mA, low noise, VSSOP-8 | reference precision VREF | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+REF6050xDGK | U all | $pREF6025xDGK | $box12 | Voltage reference, 5V, ±0.05%, gives 4mA, low noise, VSSOP-8 | reference precision VREF | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+$pTL431D = 1=K@2.54,0l1.27 8=REF@0,2.54d1.27 [2,3,6,7]=A@-2.54,0r1.27
+TL431D | U nothing | $pTL431D | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, SOIC-8 | TL431 shunt regulator zener | SOIC?8*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pTL431DBV = 3=K@2.54,0l1.27 4=REF@0,2.54d1.27 5=A@-2.54,0r1.27
+TL431DBV | U nothing | $pTL431DBV | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, SOT-23-5 | TL431 shunt regulator zener | SOT?23?5* | Package_TO_SOT_SMD:SOT-23-5
+$pTL431DBZ = 1=K@2.54,0l1.27 2=REF@0,2.54d1.27 3=A@-2.54,0r1.27
+TL431DBZ | U nothing | $pTL431DBZ | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, SOT-23 | TL431 shunt regulator zener | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pTL431DCK = 1=K@2.54,0l1.27 3=REF@0,2.54d1.27 6=A@-2.54,0r1.27
+TL431DCK | U nothing | $pTL431DCK | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, SOT-363 | TL431 shunt regulator zener | *SC?70* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+$pTL431KTP = 1=REF@0,2.54d1.27 2=A@-2.54,0r1.27 3=K@2.54,0l1.27
+TL431KTP | U nothing | $pTL431KTP | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, TO-252-2 | TL431 shunt regulator zener | TO*252* | Package_TO_SOT_SMD:TO-252-2
+TL431LP | U nothing | $pTL431KTP | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, TO-92 | TL431 shunt regulator zener | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+$pTL431P = 1=K@2.54,0l1.27 6=A@-2.54,0r1.27 8=REF@0,2.54d1.27
+TL431P | U nothing | $pTL431P | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, DIP-8 | TL431 shunt regulator zener | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+TL431PK | U nothing | $pTL431KTP | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, SOT-89-3 | TL431 shunt regulator zener | SOT*89* | Package_TO_SOT_SMD:SOT-89-3
+TL431PS | U nothing | $pTL431P | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, MSOP-8 | TL431 shunt regulator zener | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pTL431PW = 1=K@2.54,0l1.27 6=A@-2.54,0r1.27 8=REF@0,2.54d1.27 [2,3,4,5,7]=NC@-1.27,1.27u2.54no_connecthidden
+TL431PW | U nothing | $pTL431PW | $box13 | Adjustable shunt regulator and reference, 2.5V to 36V, TSSOP-8 | TL431 shunt regulator zener | *TSSOP*4.4x3mm?P0.65mm* | Package_SO:TSSOP-8_4.4x3mm_P0.65mm
+$pTL432DBV = 2=A@-2.54,0r1.27 4=K@2.54,0l1.27 5=REF@0,2.54d2.54
+TL432DBV | U nothing | $pTL432DBV | $box4 | Adjustable shunt regulator and reference, SOT-23-5 | TL431 shunt regulator zener | SOT?23?5* | Package_TO_SOT_SMD:SOT-23-5
+TL432DBZ | U nothing | $pCJ432 | $box4 | Adjustable shunt regulator and reference, SOT-23 | TL431 shunt regulator zener | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pTL432PK = 1=K@2.54,0l2.54 2=A@-2.54,0r2.54 3=REF@0,2.54d2.54
+TL432PK | U nothing | $pTL432PK | $box4 | Adjustable shunt regulator and reference, SOT-89-3 | TL431 shunt regulator zener | SOT*89* | Package_TO_SOT_SMD:SOT-89-3
+$pTLE2425xD = 1=OUT@10.16,0l2.54power_out 2=COMMON@0,-7.62u2.54power_in 3=IN@-10.16,0r2.54power_in 4=NC@-7.62,-2.54r2.54no_connecthidden 5=NC@-5.08,-5.08u2.54no_connecthidden 6=NC@7.62,2.54l2.54no_connecthidden 7=NC@7.62,-2.54l2.54no_connecthidden 8=NC@-7.62,2.54r2.54no_connecthidden
+TLE2425xD | U all | $pTLE2425xD | $box14 | Makes the middle of a 5V supply, 2.5V, SOIC-8 | rail splitter virtual ground | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pTLE2425xLP = 1=OUT@10.16,0l2.54power_out 2=COMMON@0,-7.62u2.54power_in 3=IN@-10.16,0r2.54power_in
+TLE2425xLP | U all | $pTLE2425xLP | $box14 | Makes the middle of a 5V supply, 2.5V, TO-92 | rail splitter virtual ground | TO?92*
+$pTLE2426xD = 1=OUT@12.7,5.08l2.54power_out 2=COMMON@0,-12.7u2.54power_in 3=IN@-12.7,5.08r2.54power_in 4=NC@-10.16,0r2.54no_connecthidden 5=NC@-10.16,-2.54r2.54no_connecthidden 6=NC@10.16,0l2.54no_connecthidden 7=NC@10.16,-2.54l2.54no_connecthidden 8=NOISE_REDUCTION@-12.7,2.54r2.54
+TLE2426xD | U all | $pTLE2426xD | $box15 | Makes the middle of a supply of 4V to 40V, with a pin against noise, SOIC-8 | rail splitter virtual ground | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+TLE2426xLP | U all | $pTLE2425xLP | $box14 | Makes the middle of a supply of 4V to 40V, TO-92 | rail splitter virtual ground | TO?92*
+TLE2426xP | U all | $pTLE2426xD | $box15 | Makes the middle of a supply of 4V to 40V, with a pin against noise, DIP-8 | rail splitter virtual ground | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm

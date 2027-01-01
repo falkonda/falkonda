@@ -1,0 +1,138 @@
+# Chips that watch supplies and give the reset. How this is written stands in device.txt.
+$box1 = P -7.62,5.08 7.62,-5.08
+$box2 = P -5.08,7.62 5.08,-7.62
+$box3 = P -10.16,30.48 10.16,-30.48
+$box4 = P -7.62,10.16 7.62,-10.16
+$box5 = P -10.16,7.62 10.16,-5.08
+$box6 = P -16.51,12.7 16.51,-15.24
+$box7 = P -6.35,3.81 6.35,-3.81
+$box8 = P -10.16,7.62 10.16,-7.62
+$pCAT811JTBI_GT3 = 1=GND@0,-7.62u2.54power_in 2=~{RESET}@10.16,0l2.54output 3=~{MR}@-10.16,0r2.54input 4=VCC@0,7.62d2.54power_in
+CAT811JTBI-GT3 | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+CAT811LTBI-GT3 | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4.63V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+CAT811MTBI-GT3 | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4.38V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+CAT811RTBI-GT3 | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 2.63V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+CAT811STBI-GT3 | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 2.93V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+CAT811TTBI-GT3 | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 3.08V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+CAT811ZTBI-GT3 | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 2.32V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+$pDIO705 = 1=~{MR}@-10.16,0r2.54 2=V_{CC}@0,7.62d2.54power_in 3=GND@0,-7.62u2.54power_in 4=PFI@-10.16,2.54r2.54input 5=~{PFO}@10.16,2.54l2.54output 6=WDI@10.16,0l2.54input 7=~{RESET}@10.16,-2.54l2.54output 8=~{WDO}@-10.16,-2.54r2.54output
+DIO705 | U all | $pDIO705 | $box1 | Holds a processor in reset while the supply is low, limit 4.65V, SOIC-8 | reset supervisor | SO*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+DIO706 | U all | $pDIO705 | $box1 | Holds a processor in reset while the supply is low, limit 4.4V, SOIC-8 | reset supervisor | SO*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+DIO706J | U all | $pDIO705 | $box1 | Holds a processor in reset while the supply is low, limit 4V, SOIC-8 | reset supervisor | SO*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+DIO706R | U all | $pDIO705 | $box1 | Holds a processor in reset while the supply is low, limit 2.63V, SOIC-8 | reset supervisor | SO*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+DIO706S | U all | $pDIO705 | $box1 | Holds a processor in reset while the supply is low, limit 2.93V, SOIC-8 | reset supervisor | SO*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+DIO706T | U all | $pDIO705 | $box1 | Holds a processor in reset while the supply is low, limit 3.08V, SOIC-8 | reset supervisor | SO*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLM3880 = 1=VCC@0,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=EN@-10.16,0r2.54input 4=FLAG3@10.16,-2.54l2.54open_collector 5=FLAG2@10.16,0l2.54open_collector 6=FLAG1@10.16,2.54l2.54open_collector
+LM3880 | U all | $pLM3880 | $box1 | Switches three supplies on one after the other, SOT-23-6 | power sequencer | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pLM809 = 1=GND@0,-10.16u2.54power_in 2=~{RESET}@7.62,0l2.54output 3=VCC@0,10.16d2.54power_in
+LM809 | U all | $pLM809 | $box2 | Holds a processor in reset while the supply is low, output active low, SOT-23 | reset supervisor voltage detector | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pLM810 = 1=GND@0,-10.16u2.54power_in 2=RESET@7.62,0l2.54output 3=VCC@0,10.16d2.54power_in
+LM810 | U all | $pLM810 | $box2 | Holds a processor in reset while the supply is low, output active high, SOT-23 | reset supervisor voltage detector | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pMAX16050xTI = 1=VCC@0,33.02d2.54power_in 2=GND@0,-33.02u2.54power_in 3=ABP@-12.7,-27.94r2.54 4=EN@-12.7,27.94r2.54input 5=SET4@-12.7,-15.24r2.54input 6=OUT4@12.7,-15.24l2.54open_collector 7=DISC4@-12.7,-17.78r2.54input 8=SET3@-12.7,-7.62r2.54input 9=OUT3@12.7,-7.62l2.54open_collector 10=DISC3@-12.7,-10.16r2.54input 11=SET2@-12.7,0r2.54input 12=OUT2@12.7,0l2.54open_collector 13=DISC2@-12.7,-2.54r2.54input 14=~{EN_HOLD}@-12.7,25.4r2.54input 15=REM@12.7,27.94l2.54open_collector 16=DISC1@-12.7,5.08r2.54input 17=OUT1@12.7,7.62l2.54open_collector 18=SET1@-12.7,7.62r2.54input 19=~{OV_OUT}@12.7,25.4l2.54open_collector 20=~{RESET}@12.7,22.86l2.54open_collector 21=~{FAULT}@12.7,20.32l2.54bidirectional 22=~{SHDN}@-12.7,22.86r2.54input 23=DELAY@-12.7,-25.4r2.54 24=TIMEOUT@-12.7,-22.86r2.54 25=SEQ1@-12.7,17.78r2.54input 26=SEQ2@-12.7,15.24r2.54input 27=SEQ3@-12.7,12.7r2.54input 28=CP_OUT@12.7,-22.86l2.54power_out 29=GND@0,-33.02u2.54hidden
+MAX16050xTI | U all | $pMAX16050xTI | $box3 | Switches five supplies on and off in order and watches them, WQFN-28 | power sequencer monitor | *QFN*4x4mm*P0.4mm*EP2.7x2.7* | Package_DFN_QFN:WQFN-28-1EP_4x4mm_P0.4mm_EP2.7x2.7mm
+$pMAX16051xTI = 1=VCC@0,33.02d2.54power_in 2=GND@0,-33.02u2.54power_in 3=ABP@-12.7,-27.94r2.54 4=EN@-12.7,27.94r2.54input 5=SET4@-12.7,-7.62r2.54input 6=OUT4@12.7,-7.62l2.54open_collector 7=DISC4@-12.7,-10.16r2.54input 8=SET3@-12.7,0r2.54input 9=OUT3@12.7,0l2.54open_collector 10=DISC3@-12.7,-2.54r2.54input 11=SET2@-12.7,7.62r2.54input 12=OUT2@12.7,7.62l2.54open_collector 13=DISC2@-12.7,5.08r2.54input 14=~{EN_HOLD}@-12.7,25.4r2.54input 15=REM@12.7,27.94l2.54open_collector 16=DISC1@-12.7,12.7r2.54input 17=OUT1@12.7,15.24l2.54open_collector 18=SET1@-12.7,15.24r2.54input 19=~{OV_OUT}@12.7,25.4l2.54open_collector 20=~{RESET}@12.7,22.86l2.54open_collector 21=~{FAULT}@12.7,20.32l2.54bidirectional 22=~{SHDN}@-12.7,22.86r2.54input 23=DELAY@-12.7,-25.4r2.54 24=TIMEOUT@-12.7,-22.86r2.54 25=DISC5@-12.7,-17.78r2.54input 26=OUT5@12.7,-15.24l2.54open_collector 27=SET5@-12.7,-15.24r2.54input 28=CP_OUT@12.7,-22.86l2.54power_out 29=GND@0,-33.02u2.54hidden
+MAX16051xTI | U all | $pMAX16051xTI | $box3 | Switches six supplies on and off in order and watches them, WQFN-28 | power sequencer monitor | *QFN*4x4mm*P0.4mm*EP2.7x2.7* | Package_DFN_QFN:WQFN-28-1EP_4x4mm_P0.4mm_EP2.7x2.7mm
+$pMAX6355 = 1=~{RST}@17.78,0l2.54open_collector 2=GND@0,-10.16u2.54power_in 3=~{MR}@-17.78,-5.08r2.54input 4=VCC2@17.78,5.08l2.54power_in 5=RSTIN@-17.78,0r2.54input 6=VCC1@-17.78,5.08r2.54power_in
+MAX6355 | U all | $pMAX6355 | P -15.24,7.62 15.24,-7.62 | Watches two supplies and holds a processor in reset, SOT-23-6 | reset supervisor dual | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pMAX6369 = 1=WDI@-10.16,5.08r2.54input 2=GND@0,-12.7u2.54power_in 3=NC@7.62,-5.08l2.54no_connecthidden 4=SET0@-10.16,0r2.54input 5=SET1@-10.16,-2.54r2.54input 6=SET2@-10.16,-5.08r2.54input 7=~{WDO}@10.16,5.08l2.54open_collector 8=VCC@0,12.7d2.54power_in
+MAX6369 | U all | $pMAX6369 | $box4 | Watchdog, time chosen by three pins, SOT-23-8 | timer WDT | SOT?23* | Package_TO_SOT_SMD:SOT-23-8
+$pMAX6370 = 1=WDI@-10.16,5.08r2.54input 2=GND@0,-12.7u2.54power_in 3=NC@7.62,-5.08l2.54no_connecthidden 4=SET0@-10.16,0r2.54input 5=SET1@-10.16,-2.54r2.54input 6=SET2@-10.16,-5.08r2.54input 7=~{WDO}@10.16,5.08l2.54output 8=VCC@0,12.7d2.54power_in
+MAX6370 | U all | $pMAX6370 | $box4 | Watchdog, time chosen by three pins, SOT-23-8 | timer WDT | SOT?23* | Package_TO_SOT_SMD:SOT-23-8
+MAX6371 | U all | $pMAX6369 | $box4 | Watchdog, time chosen by three pins, SOT-23-8 | timer WDT | SOT?23* | Package_TO_SOT_SMD:SOT-23-8
+MAX6372 | U all | $pMAX6370 | $box4 | Watchdog, time chosen by three pins, SOT-23-8 | timer WDT | SOT?23* | Package_TO_SOT_SMD:SOT-23-8
+MAX6373 | U all | $pMAX6369 | $box4 | Watchdog, time chosen by three pins, SOT-23-8 | timer WDT | SOT?23* | Package_TO_SOT_SMD:SOT-23-8
+MAX6374 | U all | $pMAX6370 | $box4 | Watchdog, time chosen by three pins, SOT-23-8 | timer WDT | SOT?23* | Package_TO_SOT_SMD:SOT-23-8
+$pMAX690ACSA = 1=VOUT@12.7,5.08l2.54power_out 2=VCC@-2.54,10.16d2.54power_in 3=GND@0,-7.62u2.54power_in 4=PFI@-12.7,2.54r2.54input 5=~{PFO}@12.7,-2.54l2.54output 6=WDI@-12.7,5.08r2.54input 7=~{RESET}@12.7,0l2.54output 8=VBATT@0,10.16d2.54power_in
+MAX690ACSA | U all | $pMAX690ACSA | $box5 | Watches a processor: reset at 4.65V, watchdog 1.6s, switches to a battery, warns of a failing supply, SOIC-8 | supervisor battery backup power-fail | *SO*3.9*4.*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX690xPA | U all | $pMAX690ACSA | $box5 | Watches a processor: reset at 4.65V, watchdog 1.6s, switches to a battery, warns of a failing supply, DIP-8 | supervisor battery backup power-fail | *DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+$pMAX691xPE = 1=VBATT@-19.05,-6.35r2.54power_in 2=VOUT@19.05,-7.62l2.54power_out 3=VCC@0,15.24d2.54power_in 4=GND@0,-17.78u2.54power_in 5=BATT_ON@19.05,-5.08l2.54output 6=~{LOW_LINE}@19.05,0l2.54output 7=OSC_IN@-19.05,3.81r2.54input 8=OSC_SEL@-19.05,1.27r2.54input 9=PFI@-19.05,6.35r2.54input 10=~{PFO}@19.05,2.54l2.54output 11=WDI@-19.05,-2.54r2.54input 12=~{CE_OUT}@19.05,-10.16l2.54output 13=~{CE_IN}@-19.05,-10.16r2.54input 14=~{WDO}@19.05,-2.54l2.54output 15=~{RESET}@19.05,7.62l2.54output 16=RESET@19.05,5.08l2.54output
+MAX691xPE | U all | $pMAX691xPE | $box6 | Watches a processor: reset at 4.65V, watchdog 1.6s, switches to a battery, warns of a failing supply, DIP-16 | supervisor battery backup power-fail | DIP*W7.62mm* | Package_DIP:DIP-16_W7.62mm
+MAX691xWE | U all | $pMAX691xPE | $box6 | Watches a processor: reset at 4.65V, watchdog 1.6s, switches to a battery, warns of a failing supply, SOIC-16W | supervisor battery backup power-fail | SOIC*7.5x10.3mm*P1.27mm* | Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm
+MAX692ACSA | U all | $pMAX690ACSA | $box5 | Watches a processor: reset at 4.4V, watchdog 1.6s, switches to a battery, warns of a failing supply, SOIC-8 | supervisor battery backup power-fail | *SO*3.9*4.*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX692xPA | U all | $pMAX690ACSA | $box5 | Watches a processor: reset at 4.4V, watchdog 1.6s, switches to a battery, warns of a failing supply, DIP-8 | supervisor battery backup power-fail | *DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+MAX694xPA | U all | $pMAX690ACSA | $box5 | Watches a processor: reset at 4.65V, watchdog 1.6s, switches to a battery, warns of a failing supply, DIP-8 | supervisor battery backup power-fail | *DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+MAX802LCSA | U all | $pMAX690ACSA | $box5 | Watches a processor: reset at 4.65V, watchdog 1.6s, switches to a battery, warns of a failing supply, SOIC-8 | supervisor battery backup power-fail | *SO*3.9*4.*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pMAX805LCSA = 1=VOUT@12.7,5.08l2.54power_out 2=VCC@-2.54,10.16d2.54power_in 3=GND@0,-7.62u2.54power_in 4=PFI@-12.7,2.54r2.54input 5=~{PFO}@12.7,-2.54l2.54output 6=WDI@-12.7,5.08r2.54input 7=RESET@12.7,0l2.54output 8=VBATT@0,10.16d2.54power_in
+MAX805LCSA | U all | $pMAX805LCSA | $box5 | Watches a processor: reset (active high) at 4.65V, watchdog 1.6s, switches to a battery, warns of a failing supply, SOIC-8 | supervisor battery backup power-fail | *SO*3.9*4.*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX811LEUS-T | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4.63V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MAX811MEUS-T | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4.38V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MAX811REUS-T | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 2.63V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MAX811SEUS-T | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 2.93V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MAX811TEUS-T | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 3.08V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+$pMC34064D = 1=~{RESET}@8.89,1.27l2.54open_collector 2=IN@-8.89,1.27r2.54input 3=NC@6.35,-2.54l2.54no_connecthidden 4=GND@0,-6.35u2.54power_in 5=NC@0,3.81d2.54no_connecthidden 6=NC@2.54,3.81d2.54no_connecthidden 7=NC@-6.35,-2.54r2.54no_connecthidden 8=NC@-2.54,3.81d2.54no_connecthidden
+MC34064D | U all | $pMC34064D | $box7 | Holds a processor in reset while a supply of 5V is low, SOIC-8 | reset undervoltage supervisor | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MC34064DM | U all | $pMC34064D | $box7 | Holds a processor in reset while a supply of 5V is low, MSOP-8 | reset undervoltage supervisor | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pMC34064P = 1=~{RESET}@8.89,1.27l2.54open_collector 2=IN@-8.89,1.27r2.54input 3=GND@0,-7.62u2.54input
+MC34064P | U all | $pMC34064P | P -6.35,3.81 6.35,-5.08 | Holds a processor in reset while a supply of 5V is low, TO-92L | reset undervoltage supervisor | TO?92L?Inline* | Package_TO_SOT_THT:TO-92L_Inline
+$pMC34064SN = 1=GND@0,-6.35u2.54power_in 2=IN@-8.89,1.27r2.54input 3=~{RESET}@8.89,1.27l2.54open_collector 4=NC@-2.54,3.81d2.54no_connecthidden 5=NC@2.54,3.81d2.54no_connecthidden
+MC34064SN | U all | $pMC34064SN | $box7 | Holds a processor in reset while a supply of 5V is low, TSOP-5 | reset undervoltage supervisor | TSOP*1.65x3.05mm*P0.95mm* | Package_SO:TSOP-5_1.65x3.05mm_P0.95mm
+$pMCP100_270D = 1=~{RST}@7.62,0l2.54output 2=VDD@-2.54,10.16d2.54power_in 3=VSS@-2.54,-10.16u2.54power_in
+MCP100-270D | U all | $pMCP100_270D | $box2 | Holds a processor in reset while the supply is low, limit 2.70V, output active low | reset supervisor | SOT?23* TO?92*
+MCP100-300D | U all | $pMCP100_270D | $box2 | Holds a processor in reset while the supply is low, limit 3V, output active low | reset supervisor | SOT?23* TO?92*
+MCP100-315D | U all | $pMCP100_270D | $box2 | Holds a processor in reset while the supply is low, limit 3.15V, output active low | reset supervisor | SOT?23* TO?92*
+MCP100-450D | U all | $pMCP100_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.50V, output active low | reset supervisor | SOT?23* TO?92*
+MCP100-460D | U all | $pMCP100_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.60V, output active low | reset supervisor | SOT?23* TO?92*
+MCP100-475D | U all | $pMCP100_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.75V, output active low | reset supervisor | SOT?23* TO?92*
+MCP100-485D | U all | $pMCP100_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.85V, output active low | reset supervisor | SOT?23* TO?92*
+$pMCP101_270D = 1=RST@7.62,0l2.54output 2=VDD@-2.54,10.16d2.54power_in 3=VSS@-2.54,-10.16u2.54power_in
+MCP101-270D | U all | $pMCP101_270D | $box2 | Holds a processor in reset while the supply is low, limit 2.70V, output active high | reset supervisor | SOT?23* TO?92*
+MCP101-300D | U all | $pMCP101_270D | $box2 | Holds a processor in reset while the supply is low, limit 3V, output active high | reset supervisor | SOT?23* TO?92*
+MCP101-315D | U all | $pMCP101_270D | $box2 | Holds a processor in reset while the supply is low, limit 3.15V, output active high | reset supervisor | SOT?23* TO?92*
+MCP101-450D | U all | $pMCP101_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.50V, output active high | reset supervisor | SOT?23* TO?92*
+MCP101-460D | U all | $pMCP101_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.60V, output active high | reset supervisor | SOT?23* TO?92*
+MCP101-475D | U all | $pMCP101_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.75V, output active high | reset supervisor | SOT?23* TO?92*
+MCP101-485D | U all | $pMCP101_270D | $box2 | Holds a processor in reset while the supply is low, limit 4.85V, output active high | reset supervisor | SOT?23* TO?92*
+$pMCP120_xxxDxTO = 1=~{RST}@7.62,0l2.54open_collector 2=VDD@0,10.16d2.54power_in 3=VSS@0,-10.16u2.54power_in
+MCP120-xxxDxTO | U all | $pMCP120_xxxDxTO | $box2 | Holds a processor in reset while the supply is low, open drain output, TO-92 | reset supervisor | TO*92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+$pMCP120_xxxGxTO = 1=VDD@0,10.16d2.54power_in 2=VSS@0,-10.16u2.54power_in 3=~{RST}@7.62,0l2.54open_collector
+MCP120-xxxGxTO | U all | $pMCP120_xxxGxTO | $box2 | Holds a processor in reset while the supply is low, open drain output, TO-92 | reset supervisor | TO*92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+$pMCP120_xxxHxTO = 1=VDD@0,10.16d2.54power_in 2=~{RST}@7.62,0l2.54open_collector 3=VSS@0,-10.16u2.54power_in
+MCP120-xxxHxTO | U all | $pMCP120_xxxHxTO | $box2 | Holds a processor in reset while the supply is low, open drain output, TO-92 | reset supervisor | TO*92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+$pMCP120_xxxxSN = 1=~{RST}@7.62,0l2.54open_collector 2=VDD@0,10.16d2.54power_in 3=NC@-5.08,5.08r2.54no_connecthidden 4=VSS@0,-10.16u2.54power_in 5=NC@-5.08,2.54r2.54no_connecthidden 6=NC@-5.08,0r2.54no_connecthidden 7=NC@-5.08,-2.54r2.54no_connecthidden 8=NC@-5.08,-5.08r2.54no_connecthidden
+MCP120-xxxxSN | U all | $pMCP120_xxxxSN | $box2 | Holds a processor in reset while the supply is low, open drain output, SOIC-8 | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP120-xxxxTT | U all | $pMCP120_xxxDxTO | $box2 | Holds a processor in reset while the supply is low, open drain output, SOT-23 | reset supervisor | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MCP130-xxxDxTO | U all | $pMCP120_xxxDxTO | $box2 | Holds a processor in reset while the supply is low, open drain output with 5kΩ inside, TO-92 | reset supervisor pull-up | TO*92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+$pMCP130_xxxFxTO = 1=VSS@0,-10.16u2.54power_in 2=~{RST}@7.62,0l2.54open_collector 3=VDD@0,10.16d2.54power_in
+MCP130-xxxFxTO | U all | $pMCP130_xxxFxTO | $box2 | Holds a processor in reset while the supply is low, open drain output with 5kΩ inside, TO-92 | reset supervisor pull-up | TO*92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+MCP130-xxxHxTO | U all | $pMCP120_xxxHxTO | $box2 | Holds a processor in reset while the supply is low, open drain output with 5kΩ inside, TO-92 | reset supervisor pull-up | TO*92*Inline* | Package_TO_SOT_THT:TO-92_Inline
+MCP130-xxxxSN | U all | $pMCP120_xxxxSN | $box2 | Holds a processor in reset while the supply is low, open drain output with 5kΩ inside, SOIC-8 | reset supervisor pull-up | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MCP130-xxxxTT | U all | $pMCP120_xxxDxTO | $box2 | Holds a processor in reset while the supply is low, open drain output with 5kΩ inside, SOT-23 | reset supervisor pull-up | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pMIC2779H_xxM5 = 1=HTH@-10.16,-2.54r2.54input 2=GND@0,-7.62u2.54power_in 3=LTH@-10.16,2.54r2.54input 4=RST@10.16,0l2.54output 5=VDD@0,7.62d2.54power_in
+MIC2779H-xxM5 | U all | $pMIC2779H_xxM5 | $box1 | Watches a voltage, both limits set by resistors, output active high, SOT-23-5 | detector hysteresis battery | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pMIC2779L_xxM5 = 1=HTH@-10.16,-2.54r2.54input 2=GND@0,-7.62u2.54power_in 3=LTH@-10.16,2.54r2.54input 4=~{RST}@10.16,0l2.54output 5=VDD@0,7.62d2.54power_in
+MIC2779L-xxM5 | U all | $pMIC2779L_xxM5 | $box1 | Watches a voltage, both limits set by resistors, output active low, SOT-23-5 | detector hysteresis battery | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MIC811JUY | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MIC811LUY | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4.63V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MIC811MUY | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 4.38V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MIC811RUY | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 2.63V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MIC811SUY | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 2.93V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+MIC811TUY | U all | $pCAT811JTBI_GT3 | $box1 | Holds a processor in reset while the supply is low, limit 3.08V, SOT-143 | reset supervisor voltage detector | SOT*143* | Package_TO_SOT_SMD:SOT-143
+$pTCM809 = 1=GND@-2.54,-10.16u2.54power_in 2=~{RESET}@7.62,0l2.54output 3=V_{DD}@-2.54,10.16d2.54power_in
+TCM809 | U all | $pTCM809 | $box2 | Holds a processor in reset while the supply is low, output active low | reset supervisor voltage detector | SOT?23* *SC?70*
+$pTCM810 = 1=GND@-2.54,-10.16u2.54power_in 2=RESET@7.62,0l2.54output 3=V_{DD}@-2.54,10.16d2.54power_in
+TCM810 | U all | $pTCM810 | $box2 | Holds a processor in reset while the supply is low, output active high | reset supervisor voltage detector | SOT?23* *SC?70*
+$pTL7702A = 1=REF@12.7,-5.08l2.54output 2=~{RESIN}@-12.7,0r2.54input 3=CT@-12.7,-5.08r2.54 4=GND@0,-10.16u2.54power_in 5=~{RESET}@12.7,5.08l2.54open_collector 6=RESET@12.7,0l2.54open_collector 7=SENSE@-12.7,5.08r2.54input 8=VCC@0,10.16d2.54power_in
+TL7702A | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 2.53V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TL7702B | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 2.53V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TL7705A | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 4.55V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TL7705AxPS | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 4.55V, delay set by a capacitor, SOIC-8 | reset supervisor | *SOIC*5.3x6.2mm*P1.27mm* | Package_SO:SOIC-8_5.3x6.2mm_P1.27mm
+TL7705B | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 4.55V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TL7709A | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 7.6V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TL7712A | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 10.8V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TL7715A | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 13.5V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TL7733B | U all | $pTL7702A | $box8 | Holds a processor in reset while the supply is low, limit 3.08V, delay set by a capacitor | reset supervisor | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+TLV810EA29DBZ | U all | $pTCM810 | $box2 | Holds a processor in reset while the supply is low, limit 2.93V, output active high, 200ms longer, SOT-23 | reset supervisor push-pull | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pTPS3430WDRC = 1=VDD1@0,12.7d2.54power_in 2=CWD@-10.16,0r2.54 3=SET0@-10.16,-2.54r2.54input 4=CRST@-10.16,2.54r2.54 5=GND@0,-12.7u2.54power_in 6=SET1@-10.16,-5.08r2.54input 7=WDI@-10.16,7.62r2.54input 8=~{WDO}@10.16,0l2.54open_collector 9=NC@-7.62,-7.62r2.54no_connecthidden 10=VDD2@2.54,12.7d2.54power_in 11=GND@0,-12.7u2.54hidden
+TPS3430WDRC | U all | $pTPS3430WDRC | $box4 | Watchdog that wants its sign neither too early nor too late, time set by a capacitor, VSON-10 | window WDT timer | *VSON*1EP*3x3mm*P0.5mm* | Package_SON:VSON-10-1EP_3x3mm_P0.5mm_EP1.65x2.4mm
+$pTPS3702 = 1=UV@10.16,0l2.54output 2=GND@0,-7.62u2.54power_in 3=SENSE@-10.16,2.54r2.54input 4=SET@-10.16,0r2.54input 5=VDD@0,7.62d2.54power_in 6=OV@10.16,2.54l2.54output
+TPS3702 | U all | $pTPS3702 | $box1 | Watches that a voltage is neither too high nor too low, SOT-23-6 | window overvoltage undervoltage monitor | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pTPS3808DBV = 1=~{RESET}@10.16,0l2.54output 2=GND@0,-7.62u2.54power_in 3=~{MR}@-10.16,0r2.54input 4=CT@-10.16,-2.54r2.54input 5=SENSE@-10.16,2.54r2.54input 6=VDD@0,7.62d2.54power_in
+TPS3808DBV | U all | $pTPS3808DBV | $box1 | Holds a processor in reset while the supply is low, delay set by a capacitor, SOT-23-6 | reset supervisor | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pTPS3823_xxDBV = 1=~{RESET}@10.16,0l2.54output 2=GND@0,-7.62u2.54power_in 3=~{MR}@-10.16,-2.54r2.54input 4=WDI@-10.16,2.54r2.54input 5=V_{DD}@0,7.62d2.54power_in
+TPS3823-xxDBV | U all | $pTPS3823_xxDBV | $box1 | Holds a processor in reset while the supply is low, watchdog, input for a button, SOT-23-5 | reset supervisor WDT push-pull | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pTPS3831 = 1=~{RESET}@10.16,0l2.54output 2=~{MR}@-7.62,0r2.54input 3=GND@0,-7.62u2.54power_in 4=VDD@0,7.62d2.54power_in 5=TP@2.54,-7.62u2.54power_in
+TPS3831 | U all | $pTPS3831 | P -5.08,5.08 7.62,-5.08 | Holds a processor in reset while the supply is low, needs only 150nA, SON-4 | reset supervisor low power | Texas*X2SON*1x1mm*P0.65mm* | Package_SON:Texas_X2SON-4_1x1mm_P0.65mm
+$pTPS3839DBZ = 1=GND@0,-7.62u2.54power_in 2=~{RESET}@10.16,0l2.54output 3=VDD@0,7.62d2.54power_in
+TPS3839DBZ | U all | $pTPS3839DBZ | $box1 | Holds a processor in reset while the supply is low, needs only 150nA, SOT-23 | reset supervisor low power | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pTPS3839DQN = 1=~{RESET}@10.16,0l2.54output 2=NC@-2.54,0r2.54no_connecthidden 3=GND@0,-7.62u2.54power_in 4=VDD@0,7.62d2.54power_in 5=TP@2.54,-7.62u2.54power_in
+TPS3839DQN | U all | $pTPS3839DQN | $box1 | Holds a processor in reset while the supply is low, needs only 150nA, SON-4 | reset supervisor low power | Texas*X2SON*1x1mm*P0.65mm* | Package_SON:Texas_X2SON-4_1x1mm_P0.65mm

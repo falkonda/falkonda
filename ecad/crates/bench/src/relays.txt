@@ -30,7 +30,7 @@ FRT5 | 0.14 | 1 10 | 3/2/4 8/9/7
 AZ850 | 0.14 | 1 10 | 3/2/4 8/9/7
 AZ850P1 | 0.1 | 1 10 turns | 3/2/4 8/9/7
 AZ850P2 | 0.2 | 1 10 5 6 | 3/2/4 8/9/7
-FTR-F1 | 0.53 | 7 8 | 2/3/1 5/6/4
+FTR-F1 | 0.53 | 4 5 | 2/3/1 7/6/8
 HF3 | 0.14 | 1 11 | 6/20/14
 HJR-4102 | 0.36 | 5 8 | 12/7/6
 Y14 | 0.15 | 3 4 | 5/2/1
@@ -60,6 +60,7 @@ FTR-LY | 0.17 | A1 A2 | by number
 32.21 | 0.2 | A1 A2 | by number
 40.11 40.31 40.41 40.51 40.52 41.52 44.52 44.62 | 0.65 | A1 A2 | by number
 G2RL RT1 RT3 RT4 RTE RM84 HF115F | 0.4 | A1 A2 | by number
+RT31#A RT42#A RT42XA RT44#A RTE2#A RTE2XA | 0.4 | A1 A2 turns | by number
 L90 | 0.9 | A1 A2 | by number
 ALFG | 1.4 | A1 A2 | by number
 IM#1 = 3

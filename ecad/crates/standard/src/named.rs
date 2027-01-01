@@ -80,6 +80,48 @@ const FLAT: &[&str] = &[
     "WCH_QFN-16-1EP_3x3mm_P0.5mm_EP1.8x1.8mm",
     "WFDFPN-8-1EP_3x2mm_P0.5mm_EP1.25x1.35mm",
     "WQFN-14-1EP_2.5x2.5mm_P0.5mm_EP1.45x1.45mm",
+    "DFN-14-1EP_3x4mm_P0.5mm_EP1.7x3.3mm",
+    "DFN-16-1EP_3x5mm_P0.5mm_EP1.66x4.4mm",
+    "DFN-18-1EP_3x5mm_P0.5mm_EP1.66x4.4mm",
+    "DFN-18-1EP_4x5mm_P0.5mm_EP2.44x4.34mm",
+    "DFN-22-1EP_5x6mm_P0.5mm_EP3.14x4.3mm",
+    "DFN-24-1EP_4x7mm_P0.5mm_EP2.64x6.44mm",
+    "DFN-32-1EP_4x7mm_P0.4mm_EP2.64x6.44mm",
+    "DFN-14-1EP_3x4.5mm_P0.65mm_EP1.65x4.25mm",
+    "DFN-10-1EP_2x3mm_P0.5mm_EP0.64x2.4mm",
+    "WQFN-38-1EP_5x7mm_P0.5mm_EP2.7x4.7mm",
+    "WQFN-38-1EP_5x7mm_P0.5mm_EP3.15x5.15mm",
+    "WQFN-38-1EP_5x7mm_P0.5mm_EP3.65x5.65mm",
+    "WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm",
+    "WQFN-42-1EP_3.5x9mm_P0.5mm_EP2.05x7.55mm",
+    "DHVQFN-14-1EP_2.5x3mm_P0.5mm_EP1x1.5mm",
+    "DHVQFN-16-1EP_2.5x3.5mm_P0.5mm_EP1x2mm",
+    "DHVQFN-20-1EP_2.5x4.5mm_P0.5mm_EP1x3mm",
+    "DHWQFN-14-1EP_2.5x3mm_P0.5mm_EP1x1.5mm",
+    "Texas_RVE0028A_VQFN-28-1EP_3.5x4.5mm_P0.4mm_EP2.1x3.1mm",
+    "Texas_RNQ0040A_WQFN-40-1EP_6x4mm_P0.4mm_EP4.7x2.7mm",
+    "Texas_RNP0030B_WQFN-30-1EP_4x6mm_P0.5mm_EP1.8x4.5mm",
+    "QFN-16-1EP_1.8x2.6mm_P0.4mm_EP0.7x1.5mm",
+    "Qorvo_TQFN66-48-1EP_6x6mm_P0.4mm_EP4.2x4.2mm",
+    "Diodes_ZL32_TQFN-32-1EP_3x6mm_P0.4mm_EP1.25x3.5mm",
+    "DFN-8_2x2mm_P0.5mm",
+    "UQFN-20_3x3mm_P0.4mm",
+    "UQFN-32_5x5mm_P0.5mm",
+    "QFN-20-1EP_3x3mm_P0.45mm_EP1.6x1.6mm",
+    "QFN-28-1EP_4x4mm_P0.45mm_EP2.4x2.4mm",
+    "QFN-28-1EP_4x4mm_P0.45mm_EP2.6x2.6mm",
+    "VQFN-20-1EP_3x3mm_P0.45mm_EP1.55x1.55mm",
+    "VQFN-28-1EP_4x4mm_P0.45mm_EP2.4x2.4mm",
+    "DFN-12-1EP_3x3mm_P0.45mm_EP1.65x2.38mm",
+    "DFN-16-1EP_3x4mm_P0.45mm_EP1.7x3.3mm",
+    "DFN-12-1EP_2x3mm_P0.45mm_EP0.64x2.4mm",
+    "DFN-8-1EP_2x2mm_P0.45mm_EP0.64x1.37mm",
+    "DFN-8-1EP_3x2mm_P0.45mm_EP1.66x1.36mm",
+    "WDFN-12-1EP_3x3mm_P0.45mm_EP1.7x2.5mm",
+    "W-PDFN-8-1EP_6x5mm_P1.27mm_EP3x3mm",
+    "WDFN-8-1EP_6x5mm_P1.27mm_EP3.4x4mm",
+    "WDFN-8-1EP_8x6mm_P1.27mm_EP6x4.8mm",
+    "QFN-8-1EP_6x5mm_P1.27mm_EP3.4x4.2mm",
 ];
 
 const SMALL: &[&str] = &[
@@ -90,6 +132,7 @@ const SMALL: &[&str] = &[
     "Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm",
     "Texas_R-PUSON-N8_USON-8-1EP_1.6x2.1mm_P0.5mm_EP0.4x1.7mm",
     "Winbond_USON-8-1EP_3x2mm_P0.5mm_EP0.2x1.6mm",
+    "VSON-14-1EP_3x4.45mm_P0.65mm_EP1.6x4.2mm",
 ];
 
 const LFCSP: &[&str] = &[
@@ -128,6 +171,22 @@ const LFCSP: &[&str] = &[
     "LFCSP-VQ-24-1EP_4x4mm_P0.5mm_EP2.642x2.642mm",
     "LFCSP-WD-10-1EP_3x3mm_P0.5mm_EP1.64x2.38mm",
     "LFCSP-WD-8-1EP_3x3mm_P0.65mm_EP1.6x2.44mm",
+];
+
+/// Those with as many contacts at the left as the sizes alone don't tell.
+const ROWS: &[(&str, u32)] = &[
+    ("DHVQFN-14-", 5),
+    ("DHVQFN-16-", 6),
+    ("DHVQFN-20-", 8),
+    ("DHWQFN-14-", 5),
+    ("Diodes_ZL32", 11),
+    ("QFN-16-1EP_1.8x2.6mm", 4),
+    ("Texas_RNP0030B", 11),
+    ("Texas_RNQ0040A", 8),
+    ("Texas_RVE0028A", 9),
+    ("WQFN-28-1EP_3.5x5.5mm", 10),
+    ("WQFN-38-1EP_5x7mm", 12),
+    ("WQFN-42-1EP_3.5x9mm", 17),
 ];
 
 /// 3D files that there are of these.
@@ -181,10 +240,34 @@ const BODIES: &[&str] = &[
     "LFCSP-6-1EP_2x2mm_P0.65mm_EP1x1.6mm",
     "LFCSP-8-1EP_3x3mm_P0.5mm_EP1.45x1.74mm",
     "LFCSP-WD-10-1EP_3x3mm_P0.5mm_EP1.64x2.38mm",
+    "DFN-14-1EP_3x4mm_P0.5mm_EP1.7x3.3mm",
+    "DFN-16-1EP_3x5mm_P0.5mm_EP1.66x4.4mm",
+    "DFN-18-1EP_3x5mm_P0.5mm_EP1.66x4.4mm",
+    "DFN-18-1EP_4x5mm_P0.5mm_EP2.44x4.34mm",
+    "DFN-22-1EP_5x6mm_P0.5mm_EP3.14x4.3mm",
+    "DFN-24-1EP_4x7mm_P0.5mm_EP2.64x6.44mm",
+    "DFN-32-1EP_4x7mm_P0.4mm_EP2.64x6.44mm",
+    "DFN-10-1EP_2x3mm_P0.5mm_EP0.64x2.4mm",
+    "WQFN-38-1EP_5x7mm_P0.5mm_EP3.15x5.15mm",
+    "WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm",
+    "Texas_RVE0028A_VQFN-28-1EP_3.5x4.5mm_P0.4mm_EP2.1x3.1mm",
+    "Texas_RNQ0040A_WQFN-40-1EP_6x4mm_P0.4mm_EP4.7x2.7mm",
+    "Qorvo_TQFN66-48-1EP_6x6mm_P0.4mm_EP4.2x4.2mm",
+    "DFN-8_2x2mm_P0.5mm",
+    "UQFN-32_5x5mm_P0.5mm",
+    "DFN-12-1EP_3x3mm_P0.45mm_EP1.65x2.38mm",
+    "DFN-16-1EP_3x4mm_P0.45mm_EP1.7x3.3mm",
+    "DFN-12-1EP_2x3mm_P0.45mm_EP0.64x2.4mm",
+    "DFN-8-1EP_2x2mm_P0.45mm_EP0.64x1.37mm",
+    "DFN-8-1EP_3x2mm_P0.45mm_EP1.66x1.36mm",
+    "W-PDFN-8-1EP_6x5mm_P1.27mm_EP3x3mm",
+    "WDFN-8-1EP_6x5mm_P1.27mm_EP3.4x4mm",
 ];
 
 pub(crate) fn flat() -> Vec<(String, String)> {
-    all("Package_DFN_QFN", FLAT)
+    let mut out = all("Package_DFN_QFN", FLAT);
+    out.extend(rgy());
+    out
 }
 
 pub(crate) fn small() -> Vec<(String, String)> {
@@ -201,7 +284,15 @@ fn all(library: &'static str, names: &[&'static str]) -> Vec<(String, String)> {
 }
 
 fn read(library: &'static str, name: &'static str) -> Look {
-    let (front, back) = name.split_once("-1EP_").expect("metal in the middle");
+    let (front, back) = name
+        .split_once("-1EP_")
+        .or_else(|| {
+            name.match_indices('_').find_map(|(i, _)| {
+                let is_size = name[i + 1..].starts_with(|c: char| c.is_ascii_digit());
+                is_size.then(|| (&name[..i], &name[i + 1..]))
+            })
+        })
+        .expect("a body");
     let (first, contacts) = front.rsplit_once('-').expect("the count");
     let first = first.rsplit_once('_').map_or(first, |(_, kind)| kind);
     let contacts: u32 = contacts.parse().expect("a count");
@@ -211,17 +302,28 @@ fn read(library: &'static str, name: &'static str) -> Look {
         [number(x), number(y)]
     };
     let mut parts = back.split('_');
-    let mut part = |start: &str| parts.next().and_then(|p| p.strip_prefix(start)).expect("a part");
-    let body @ [across, down] = two(part(""));
-    let pitch = number(part("P").trim_end_matches("mm"));
-    let metal = two(part("EP"));
+    let body = two(parts.next().expect("a body"));
+    let pitch = parts.next().and_then(|p| p.strip_prefix('P')).expect("a pitch");
+    let pitch = number(pitch.trim_end_matches("mm"));
+    let metal = parts.next().map_or([0.0; 2], |p| two(p.strip_prefix("EP").expect("the metal")));
     // Two rows, or contacts all around: LFCSP and MLF are the names for both.
     let is_two = first.contains("DF") || first.contains("SON") || contacts <= 10;
-    let (table, standard) =
-        if is_two { (son::CONTACTS, "MO-229") } else { (qfn::CONTACTS, "MO-220") };
-    let (_, width, length) =
-        table.into_iter().find(|(p, ..)| *p == pitch).expect("a pitch of the standard");
-    let rows = if is_two { contacts / 2 } else { qfn::rows(contacts, [across, down], pitch) };
+    let (table, standard): (&[_], _) =
+        if is_two { (&son::CONTACTS, "MO-229") } else { (&qfn::CONTACTS, "MO-220") };
+    let &(_, width, mut length) =
+        table.iter().find(|(p, ..)| *p == pitch).expect("a pitch of the standard");
+    if pitch == 1.27 && body == [8.0, 6.0] {
+        // Micron again: these are 0.1 mm shorter.
+        length = [0.45, 0.55];
+    }
+    let between = first.starts_with("DH").then_some(0);
+    let known = ROWS.iter().find(|(start, _)| name.starts_with(start));
+    let rows = match known {
+        _ if is_two => contacts / 2,
+        Some((_, rows)) => *rows,
+        None => qfn::rows(contacts, body, pitch),
+    };
+    let standard = if between.is_some() { "MO-241" } else { standard };
     let model = BODIES.contains(&name).then_some((library, name));
     Look {
         first,
@@ -233,7 +335,36 @@ fn read(library: &'static str, name: &'static str) -> Look {
         width,
         length,
         rows,
+        between,
         standard,
         model,
     }
+}
+
+/// Texas Instruments' RGY: contacts, how long it is, and the metal. All are 3.5 mm wide, with two contacts
+/// at each end, 1.5 mm apart.
+const RGY: &[(&str, u32, f64, [f64; 2], bool)] = &[
+    ("Texas_S-PVQFN-N14", 14, 3.5, [2.05, 2.05], true),
+    ("Texas_RGY_R-PVQFN-N16_EP2.05x2.55mm", 16, 4.0, [2.05, 2.55], false),
+    ("Texas_RGY_R-PVQFN-N24_EP2.05x3.1mm", 24, 5.5, [2.05, 3.1], true),
+];
+
+fn rgy() -> impl Iterator<Item = (String, String)> {
+    let (_, width, length) = qfn::CONTACTS[2];
+    RGY.iter().flat_map(move |&(name, contacts, down, metal, has_model)| {
+        files(&Look {
+            first: "VQFN",
+            name: Some(name),
+            contacts,
+            body: [3.5, down],
+            pitch: 0.5,
+            metal,
+            width,
+            length,
+            rows: contacts / 2 - 2,
+            between: Some(2),
+            standard: "MO-241",
+            model: has_model.then_some(("Package_DFN_QFN", name)),
+        })
+    })
 }

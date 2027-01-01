@@ -180,6 +180,21 @@ const COILS: &[Coil] = &[
     coil("Sunlord", "MWSA2213S", [23.5, 22.0], [5.75, 12.5, 19.6]),
     bare("SXN", "SMNR4030", [4.0, 4.0], [1.1, 1.9, 3.7]),
     // Coilcraft documents 806, 1529 and 745; 887 and 801; 804, 812 and 962; 863 and 856; 947 and 891; 1032;
+    // Coilcraft documents 844E, 843, 287 and 1027: 9.4, 5.71 and 10.6 mm from middle to middle.
+    coil("Coilcraft", "MSS1038T-XXX MSS1048T-XXX", [10.0, 10.2], apart(1.78, 9.4, 3.56)),
+    coil("Coilcraft", "MOS6020-XXX", [6.8, 6.0], apart(1.39, 5.71, 2.54)),
+    coil("Coilcraft", "XAL1513-153", [15.2, 16.2], apart(3.18, 10.6, 13.2)),
+    // Sheet SWRB-S of 2022: I, J and H are length, distance and width of the pads.
+    coil("Sunlord", "SWRB1204S SWRB1205S SWRB1207S", [12.5, 12.5], [2.9, 7.0, 5.4]),
+    // Sheet SRR1210A: 7.3 between pads of 2.8 x 5.3.
+    bare("Bourns", "SRR1210A", [12.0, 12.0], [2.8, 7.3, 5.3]),
+    // Sheet P761: 1.9 between pads of 1.1 x 3.7; sheet P821: 12.5 between them, 24 over both, 19.6 wide.
+    coil("Pulse", "PA4332", [4.2, 4.2], [1.1, 1.9, 3.7]),
+    bare("Pulse", "PA4349", [23.5, 22.0], ends(24.0, 12.5, 19.6)),
+    // Sheet SMDRI: F, G and H are length, distance and width of the pads.
+    coil("SXN", "SMDRI62 SMDRI64", [6.8, 6.5], [1.4, 4.6, 1.9]),
+    coil("SXN", "SMDRI73 SMDRI74", [7.5, 7.5], [1.6, 4.8, 2.2]),
+    coil("SXN", "SMDRI124 SMDRI125 SMDRI127", [12.3, 12.3], [2.9, 7.0, 5.4]),
     // 1576.
     coil("Coilcraft", "XAL4020-XXX XAL4030-XXX XAL4040-XXX", [4.0, 4.0], apart(0.98, 2.37, 3.4)),
     bare("Coilcraft", "XxL4020 XxL4030 XxL4040", [4.0, 4.0], apart(0.98, 2.37, 3.4)),
@@ -339,6 +354,7 @@ const COILS: &[Coil] = &[
     coil("Bourns-", "SRN4018", [4.0, 4.0], ends(4.55, 1.55, 3.6)),
     bare("Bourns-", "SRN6028", [6.0, 6.0], ends(6.3, 3.1, 5.7)),
     coil("Bourns", "SRN6045TA", [6.0, 6.0], ends(6.5, 1.8, 5.1)),
+    bare("Bourns", "SRN8040TA", [8.0, 8.0], ends(8.5, 2.8, 6.6)),
     bare("Bourns", "SRP7028A_7.3x6.6mm", [7.3, 6.6], ends(8.4, 2.5, 3.5)),
     bare("Bourns", "SRR1208_12.7x12.7mm", [12.7, 12.7], [4.0, 6.0, 7.0]),
     bare("Bourns-", "SRU8028_8.0x8.0mm", [8.0, 8.0], [2.0, 5.8, 3.2]),

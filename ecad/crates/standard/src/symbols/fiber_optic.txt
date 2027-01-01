@@ -1,0 +1,6 @@
+# Plastic fibers. How this is written stands in device.txt.
+$box1 = P -7.62,7.62 7.62,-7.62
+$pAFBR_1624Z = 1=VCCT@0,10.16d2.54power_in 2=NC@-7.62,5.08r2.54no_connecthidden 3=VEET@0,-10.16u2.54power_in 4=Data_in@-10.16,0r2.54input 5=HP@-2.54,-10.16u2.54 8=HP@-2.54,-10.16u2.54hidden
+AFBR-1624Z | J all | $pAFBR_1624Z | $box1 | Sends into a plastic fiber | fiber optic transmitter Versatile Link | Broadcom*AFBR*16xxZ*
+$pAFBR_2624Z = 1=Data_Out@10.16,0l2.54output 2=VEER@0,-10.16u2.54power_in 3=VCCR@0,10.16d2.54power_in 4=NC@7.62,5.08l2.54no_connecthidden 5=HP@2.54,-10.16u2.54 8=HP@2.54,-10.16u2.54hidden
+AFBR-2624Z | J all | $pAFBR_2624Z | $box1 | Receives from a plastic fiber | fiber optic receiver Versatile Link | Broadcom*AFBR*16xxZ*

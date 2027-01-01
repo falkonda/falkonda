@@ -1,0 +1,102 @@
+# Comparators. How this is written stands in device.txt.
+$triangle1 = G -5.08,5.08 5.08,0 -5.08,-5.08 -5.08,5.08; l 5.08,-2.54 5.08,-1.6 1.88,-1.6; l 5.08,2.54 5.08,1.6 1.88,1.6
+$triangle2 = G -2.54,5.08 7.62,0 -2.54,-5.08 -2.54,5.08; l 3.759,0.6 4.359,0 3.759,-0.6 3.159,0 3.759,0.6; l 3.159,-0.78 4.359,-0.78
+$triangle3 = G -2.54,5.08 7.62,0 -2.54,-5.08 -2.54,5.08
+$triangle4 = G -5.08,5.08 5.08,0 -5.08,-5.08 -5.08,5.08; l 1.219,0.6 1.819,0 1.219,-0.6 0.619,0 1.219,0.6; l 0.619,-0.78 1.819,-0.78
+$box5 = P -5.08,3.81 5.08,-3.81
+$triangle6 = G -5.08,5.08 5.08,0 -5.08,-5.08 -5.08,5.08; l 5.08,2.54 5.08,1.6 1.88,1.6; l 5.08,-2.54 5.08,-1.6 1.88,-1.6
+$triangle7 = G -5.08,5.08 5.08,0 -5.08,-5.08 -5.08,5.08
+$pAD8561 = 1=V+@-2.54,7.62d3.81power_in 2=+@-7.62,2.54r2.54input 3=-@-7.62,-2.54r2.54input 4=V-@-2.54,-7.62u3.81power_in 5=LATCH@2.54,7.62d6.35input 6=GND@0,-7.62u5.08power_in 7=Q@7.62,-2.54l2.54output 8=~{Q}@7.62,2.54l2.54output
+AD8561 | U all | $pAD8561 | $triangle1 | Comparator, 7ns, DIP-8/SOIC-8/TSSOP-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* TSSOP*4.4x3mm*P0.65mm* DIP*W7.62mm*
+$pADCMP350 = 1=VIN@-5.08,0r2.54input 2=GND@0,-7.62u3.81power_in 3=@12.7,0l5.08open_collector 4=VCC@0,7.62d3.81power_in
+ADCMP350 | U all | $pADCMP350 | $triangle2 | Comparator with a reference of its own, open collector | compares voltages supervisor | Analog*KS?4* | Package_TO_SOT_SMD:Analog_KS-4
+ADCMP354 | U all | $pADCMP350 | $triangle2 | Comparator with a reference of its own, open collector | compares voltages supervisor | Analog*KS?4* | Package_TO_SOT_SMD:Analog_KS-4
+$pADCMP356 = 1=VIN@-5.08,0r2.54input 2=GND@0,-7.62u3.81power_in 3=@12.7,0l5.08output 4=VCC@0,7.62d3.81power_in
+ADCMP356 | U all | $pADCMP356 | $triangle3 | Comparator with a reference of its own, push-pull output | compares voltages supervisor | Analog*KS?4* | Package_TO_SOT_SMD:Analog_KS-4
+$pLM2901 = 2=@7.62,0l2.54open_collector 4=-@-7.62,-2.54r2.54input 5=+@-7.62,2.54r2.54input / 1=@7.62,0l2.54open_collector 6=-@-7.62,-2.54r2.54input 7=+@-7.62,2.54r2.54input / 10=-@-7.62,-2.54r2.54input 11=+@-7.62,2.54r2.54input 13=@7.62,0l2.54open_collector / 8=-@-7.62,-2.54r2.54input 9=+@-7.62,2.54r2.54input 14=@7.62,0l2.54open_collector / 3=V+@-2.54,7.62d3.81power_in 12=V-@-2.54,-7.62u3.81power_in
+LM2901 | U all lock | $pLM2901 | $triangle4 / $triangle4 / $triangle4 / $triangle4 / $box5 | Four comparators, open collector, DIP-14/SOIC-14/TSSOP-14 | compares voltages | SOIC*3.9x8.7mm*P1.27mm* DIP*W7.62mm* TSSOP*4.4x5mm*P0.65mm*
+$pLM2903 = 1=@7.62,0l2.54open_collector 2=-@-7.62,-2.54r2.54input 3=+@-7.62,2.54r2.54input / 5=+@-7.62,2.54r2.54input 6=-@-7.62,-2.54r2.54input 7=@7.62,0l2.54open_collector / 4=V-@-2.54,-7.62u3.81power_in 8=V+@-2.54,7.62d3.81power_in
+LM2903 | U all lock | $pLM2903 | $triangle4 / $triangle4 / $box5 | Two comparators, precise, takes little itself, open collector, DIP-8/SOIC-8/TSSOP-8/VSSOP-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm* SOP*5.28x5.23mm*P1.27mm* VSSOP*3x3mm*P0.65mm* TSSOP*4.4x3mm*P0.65mm*
+$pLM311 = 1=GND@0,-7.62u5.08 2=+@-7.62,2.54r2.54input 3=-@-7.62,-2.54r2.54input 4=V-@-2.54,-7.62u3.81power_in 5=BAL@0,7.62d5.08input 6=STRB@2.54,7.62d6.35input 7=@7.62,0l2.54open_collector 8=V+@-2.54,7.62d3.81power_in
+LM311 | U all | $pLM311 | $triangle4 | Comparator, open collector, DIP-8/SOIC-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+$pLM319 = 1=NC@0,-2.54u2.54no_connecthidden 2=NC@0,2.54d2.54no_connecthidden 3=GND@0,-7.62u5.08 4=+@-7.62,2.54r2.54input 5=-@-7.62,-2.54r2.54input 12=@7.62,0l2.54open_collector / 7=@7.62,0l2.54open_collector 8=GND@0,-7.62u5.08 9=+@-7.62,2.54r2.54input 10=-@-7.62,-2.54r2.54input 13=NC@0,-2.54u2.54no_connecthidden 14=NC@0,2.54d2.54no_connecthidden / 6=V-@-2.54,-7.62u3.81power_in 11=V+@-2.54,7.62d3.81power_in
+LM319 | U all lock | $pLM319 | $triangle4 / $triangle4 / $box5 | Two comparators, fast, open collector, DIP-14/SOIC-14 | compares voltages | SOIC*3.9x8.7mm*P1.27mm* DIP*W7.62mm*
+$pLM319H = 1=@7.62,0l2.54open_collector 2=GND@0,-7.62u5.08 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input / 6=@7.62,0l2.54open_collector 7=GND@0,-7.62u5.08 8=+@-7.62,2.54r2.54input 9=-@-7.62,-2.54r2.54input / 5=V-@-2.54,-7.62u3.81power_in 10=V+@-2.54,7.62d3.81power_in
+LM319H | U all lock | $pLM319H | $triangle4 / $triangle4 / $box5 | Two comparators, fast, open collector, TO-100-10 | compares voltages | TO?100* | Package_TO_SOT_THT:TO-100-10
+LM339 | U all lock | $pLM2901 | $triangle4 / $triangle4 / $triangle4 / $triangle4 / $box5 | Four comparators, open collector, SOIC-14/TSSOP-14 | compares voltages | SOIC*3.9x8.7mm*P1.27mm* TSSOP*4.4x5mm*P0.65mm*
+LM393 | U all lock | $pLM2903 | $triangle4 / $triangle4 / $box5 | Two comparators, precise, takes little itself, open collector, DIP-8/SOIC-8/TO-99-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm* SOP*5.28x5.23mm*P1.27mm* VSSOP*3x3mm*P0.65mm* TSSOP*4.4x3mm*P0.65mm*
+$pLM397 = 1=-@-7.62,-2.54r2.54input 2=V-@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=@7.62,0l2.54open_collector 5=V+@-2.54,7.62d3.81power_in
+LM397 | U all | $pLM397 | $triangle4 | Comparator, open collector, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pLMH7324 = 1=VCCO@0,7.62d5.08power_in 2=~{Q}@7.62,-2.54l2.54output 3=Q@7.62,2.54l2.54output 4=VEE@-2.54,-7.62u3.81power_in 29=VEE@-2.54,-7.62u3.81hidden 30=+@-7.62,2.54r2.54input 31=-@-7.62,-2.54r2.54input 32=VCCI@-2.54,7.62d3.81power_in / 5=VEE@-2.54,-7.62u3.81power_in 6=Q@7.62,2.54l2.54output 7=~{Q}@7.62,-2.54l2.54output 8=VCCO@0,7.62d5.08power_in 9=VCCI@-2.54,7.62d3.81power_in 10=-@-7.62,-2.54r2.54input 11=+@-7.62,2.54r2.54input 12=VEE@-2.54,-7.62u3.81hidden / 13=VEE@-2.54,-7.62u3.81power_in 14=+@-7.62,2.54r2.54input 15=-@-7.62,-2.54r2.54input 16=VCCI@-2.54,7.62d3.81power_in 17=VCCO@0,7.62d5.08power_in 18=~{Q}@7.62,-2.54l2.54output 19=Q@7.62,2.54l2.54output 20=VEE@-2.54,-7.62u3.81hidden / 21=VEE@-2.54,-7.62u3.81power_in 22=Q@7.62,2.54l2.54output 23=~{Q}@7.62,-2.54l2.54output 24=VCCO@0,7.62d5.08power_in 25=VCCI@-2.54,7.62d3.81power_in 26=-@-7.62,-2.54r2.54input 27=+@-7.62,2.54r2.54input 28=VEE@-2.54,-7.62u3.81hidden / 33=VEE/EP@0,-2.54u2.54power_in
+LMH7324 | U all lock | $pLMH7324 | $triangle1 / $triangle6 / $triangle1 / $triangle6 / P -5.08,0 5.08,0 | Four comparators, 700ps, fast, WQFN-32 | compares voltages | WQFN*1EP*5x5mm*P0.5mm* | Package_DFN_QFN:WQFN-32-1EP_5x5mm_P0.5mm_EP3.1x3.1mm
+$pLMV331 = 1=+@-7.62,2.54r2.54input 2=V-@-2.54,-7.62u3.81power_in 3=-@-7.62,-2.54r2.54input 4=@7.62,0l2.54open_collector 5=V+@-2.54,7.62d3.81power_in
+LMV331 | U all | $pLMV331 | $triangle4 | Comparator, open collector, SOT-23-5/SC-70-5 | compares voltages | SOT?23* *SC?70*
+LMV339 | U all lock | $pLM2901 | $triangle4 / $triangle4 / $triangle4 / $triangle4 / $box5 | Four comparators, open collector, SOIC-14/TSSOP-14 | compares voltages | SOIC*3.9x8.7mm*P1.27mm* TSSOP*4.4x5mm*P0.65mm*
+LMV393 | U all lock | $pLM2903 | $triangle4 / $triangle4 / $box5 | Two comparators, open collector, SOIC-8/TSSOP-8/VSSOP-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* TSSOP*4.4x3mm*P0.65mm* VSSOP*3x3mm*P0.65mm* VSSOP*2.3x2mm*P0.5mm*
+$pLMV7219M5 = 1=@7.62,0l2.54output 2=V-@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=V+@-2.54,7.62d3.81power_in
+LMV7219M5 | U all | $pLMV7219M5 | $triangle7 | Comparator, takes little itself, fast, push-pull output, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+LMV7219M7 | U all | $pLMV7219M5 | $triangle7 | Comparator, takes little itself, fast, push-pull output, SOT-353 | compares voltages | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pLMV7271 = 1=+@-7.62,2.54r2.54input 2=V-@-2.54,-7.62u3.81power_in 3=-@-7.62,-2.54r2.54input 4=@7.62,0l2.54output 5=V+@-2.54,7.62d3.81power_in
+LMV7271 | U all | $pLMV7271 | $triangle7 | Comparator, rail-to-rail in, takes little itself, push-pull output, SOT-23-5/SC-70-5 | compares voltages | SOT?23* *SC?70*
+$pLMV7272 = A1=@7.62,0l2.54output B1=-@-7.62,-2.54r2.54input C1=+@-7.62,2.54r2.54input / A3=@7.62,0l2.54output B3=-@-7.62,-2.54r2.54input C3=+@-7.62,2.54r2.54input / A2=V+@-2.54,7.62d3.81power_in C2=V-@-2.54,-7.62u3.81power_in
+LMV7272 | U all lock | $pLMV7272 | $triangle7 / $triangle7 / $box5 | Two comparators, rail-to-rail in, takes little itself, push-pull output, DSBGA-8 | compares voltages | Texas*DSBGA*1.5195x1.5195*Layout3x3*P0.5mm* | Package_BGA:Texas_DSBGA-8_1.5195x1.5195mm_Layout3x3_P0.5mm
+LMV7275 | U all | $pLMV331 | $triangle4 | Comparator, rail-to-rail in, takes little itself, open collector, SOT-23-5/SC-70-5 | compares voltages | SOT?23* *SC?70*
+LP2901D | U all lock | $pLM2901 | $triangle4 / $triangle4 / $triangle4 / $triangle4 / $box5 | Four comparators, open collector, SOIC-14 | compares voltages | SOIC*3.9x8.7mm*P1.27mm* | Package_SO:SOIC-14_3.9x8.7mm_P1.27mm
+LT1011 | U all | $pLM311 | $triangle4 | Comparator, open collector, DIP-8/SOIC-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+LT1016 | U all | $pAD8561 | $triangle1 | Comparator, 10ns, precise, DIP-8/SOIC-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+LT1116 | U all | $pAD8561 | $triangle1 | Comparator, 12ns, DIP-8/SOIC-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+LT1711xMS8 | U all | $pAD8561 | $triangle1 | Comparator, 4.5ns, rail-to-rail, MSOP-8 | compares voltages | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pLTC6752xMS8_2 = 1=VCC@-2.54,7.62d3.81power_in 2=+@-7.62,2.54r2.54input 3=-@-7.62,-2.54r2.54input 4=~{SHDN}@2.54,7.62d6.35input 5=~{LE}@0,-7.62u5.08input 6=VEE@-2.54,-7.62u3.81power_in 7=@7.62,0l2.54output 8=VDD@0,7.62d5.08power_in
+LTC6752xMS8-2 | U all | $pLTC6752xMS8_2 | $triangle7 | Comparator, 2.9ns, rail-to-rail in, CMOS, MSOP-8 | compares voltages | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pLTC6752xS5 = 1=@7.62,0l2.54output 2=VEE@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=VCC@-2.54,7.62d3.81power_in
+LTC6752xS5 | U all | $pLTC6752xS5 | $triangle7 | Comparator, 2.9ns, rail-to-rail in, CMOS, TSOT-23-5 | compares voltages | TSOT?23?5* | Package_TO_SOT_SMD:TSOT-23-5
+$pLTC6752xSC6_1 = 1=@7.62,0l2.54output 2=VEE@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=~{LE}@0,-7.62u5.08input 6=VCC@-2.54,7.62d3.81power_in
+LTC6752xSC6-1 | U all | $pLTC6752xSC6_1 | $triangle7 | Comparator, 2.9ns, rail-to-rail in, CMOS, SOT-363 | compares voltages | SOT?363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+$pLTC6752xSC6_4 = 1=@7.62,0l2.54output 2=VEE@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=VDD@0,7.62d5.08power_in 6=VCC@-2.54,7.62d3.81power_in
+LTC6752xSC6-4 | U all | $pLTC6752xSC6_4 | $triangle7 | Comparator, 2.9ns, rail-to-rail in, CMOS, SOT-363 | compares voltages | SOT?363* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+$pLTC6752xUD_3 = 1=VDD@0,7.62d5.08power_in 2=VCC@-2.54,7.62d3.81power_in 3=VEE@-2.54,-7.62u3.81power_in 4=+@-7.62,2.54r2.54input 5=NC@-5.08,0r2.54no_connecthidden 6=-@-7.62,-2.54r2.54input 7=~{SHDN}@2.54,7.62d6.35input 8=~{LE}@0,-7.62u5.08input 9=VEE@-2.54,-7.62u3.81hidden 10=~{Q}@7.62,-2.54l2.54output 11=NC@5.08,0l2.54no_connecthidden 12=Q@7.62,2.54l2.54output 13=VEE@-2.54,-7.62u3.81hidden
+LTC6752xUD-3 | U all | $pLTC6752xUD_3 | $triangle1 | Comparator, 2.9ns, rail-to-rail in, CMOS, QFN-12 | compares voltages | QFN*1EP*3x3mm*P0.5mm* | Package_DFN_QFN:QFN-12-1EP_3x3mm_P0.5mm_EP1.65x1.65mm
+$pLTC6754xSC6 = 1=Q@7.62,2.54l2.54output 2=VEE@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=VCC@-2.54,7.62d3.81power_in 6=~{Q}@7.62,-2.54l2.54output
+LTC6754xSC6 | U all | $pLTC6754xSC6 | G -5.08,4.233 20.32,0 -5.08,-4.233 -5.08,4.233; l 5.08,2.54 5.08,2.54; l 5.08,-2.54 5.08,-2.54 | Comparator, rail-to-rail in, fast, SOT-363 | compares voltages | *SC?70* | Package_TO_SOT_SMD:SOT-363_SC-70-6
+$pLTC6754xUD = 1=VCCO@0,7.62d5.08power_in 2=VCCI@-2.54,7.62d3.81power_in 3=VEE@-2.54,-7.62u3.81power_in 4=+@-7.62,2.54r2.54input 5=NC@-5.08,0r2.54no_connecthidden 6=-@-7.62,-2.54r2.54input 7=~{SHDN}@2.54,7.62d6.35input 8=~{LE}@0,-7.62u5.08input 9=VEE@-2.54,-7.62u3.81hidden 10=~{Q}@7.62,-2.54l2.54output 11=NC@5.08,0l2.54no_connecthidden 12=Q@7.62,2.54l2.54output 13=VEE@-2.54,-7.62u3.81hidden
+LTC6754xUD | U all | $pLTC6754xUD | $triangle1 | Comparator, rail-to-rail in, fast, QFN-12 | compares voltages | QFN*1EP*3x3mm*P0.5mm* | Package_DFN_QFN:QFN-12-1EP_3x3mm_P0.5mm_EP1.65x1.65mm
+MAX9031AU | U all | $pLMV7271 | $triangle7 | Comparator, rail-to-rail, SOT-23-5 | compares voltages | *SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MAX9031AX | U all | $pLMV7271 | $triangle7 | Comparator, rail-to-rail, SOT-353 | compares voltages | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pMAX941xPA = 1=V+@-2.54,7.62d3.81power_in 2=+@-7.62,2.54r2.54input 3=-@-7.62,-2.54r2.54input 4=~{SHDN}@2.54,7.62d6.35input 5=~{LATCH}@0,7.62d5.08input 6=V-@-2.54,-7.62u3.81power_in 7=@7.62,0l2.54output 8=NC@0,-2.54u2.54no_connecthidden
+MAX941xPA | U all | $pMAX941xPA | $triangle7 | Comparator, rail-to-rail, takes little itself, fast, DIP-8 | compares voltages | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+MAX941xSA | U all | $pMAX941xPA | $triangle7 | Comparator, rail-to-rail, takes little itself, fast, SOIC-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX941xUA | U all | $pMAX941xPA | $triangle7 | Comparator, rail-to-rail, takes little itself, fast, MSOP-8 | compares voltages | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+MCP6561-OT | U all | $pLMV7219M5 | $triangle7 | Comparator, takes little itself, push-pull output, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pMCP6561R = 1=@7.62,0l2.54output 2=V+@-2.54,7.62d3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=V-@-2.54,-7.62u3.81power_in
+MCP6561R | U all | $pMCP6561R | $triangle7 | Comparator, takes little itself, push-pull output, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MCP6561U | U all | $pLMV7271 | $triangle7 | Comparator, takes little itself, push-pull output, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MCP6561x-LT | U all | $pLMV7219M5 | $triangle7 | Comparator, takes little itself, push-pull output, SOT-353 | compares voltages | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pMCP6562 = 1=@7.62,0l2.54output 2=-@-7.62,-2.54r2.54input 3=+@-7.62,2.54r2.54input / 5=+@-7.62,2.54r2.54input 6=-@-7.62,-2.54r2.54input 7=@7.62,0l2.54output / 4=V-@-2.54,-7.62u3.81power_in 8=V+@-2.54,7.62d3.81power_in
+MCP6562 | U all lock | $pMCP6562 | $triangle7 / $triangle7 / $box5 | Two comparators, takes little itself, push-pull output, SOIC-8/MSOP-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* MSOP*3x3mm*P0.65mm*
+$pMCP6566 = 1=@7.62,0l2.54open_collector 2=V-@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=V+@-2.54,7.62d3.81power_in
+MCP6566 | U all | $pMCP6566 | $triangle4 | Comparator, takes little itself, open collector, SOT-23-5/SC-70 | compares voltages | SOT?23* *SC*70*
+$pMCP6566R = 1=@7.62,0l2.54open_collector 2=V+@-2.54,7.62d3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=V-@-2.54,-7.62u3.81power_in
+MCP6566R | U all | $pMCP6566R | $triangle4 | Comparator, takes little itself, open collector, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MCP6566U | U all | $pLMV331 | $triangle4 | Comparator, takes little itself, open collector, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MCP6567 | U all lock | $pLM2903 | $triangle4 / $triangle4 / $box5 | Two comparators, takes little itself, open collector, SOIC-8/MSOP-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* MSOP*3x3mm*P0.65mm*
+$pMCP6569 = 1=@7.62,0l2.54open_collector 2=-@-7.62,-2.54r2.54input 3=+@-7.62,2.54r2.54input / 5=+@-7.62,2.54r2.54input 6=-@-7.62,-2.54r2.54input 7=@7.62,0l2.54open_collector / 8=@7.62,0l2.54open_collector 9=-@-7.62,-2.54r2.54input 10=+@-7.62,2.54r2.54input / 12=+@-7.62,2.54r2.54input 13=-@-7.62,-2.54r2.54input 14=@7.62,0l2.54open_collector / 4=V+@-2.54,7.62d3.81power_in 11=V-@-2.54,-7.62u3.81power_in
+MCP6569 | U all lock | $pMCP6569 | $triangle4 / $triangle4 / $triangle4 / $triangle4 / $box5 | Four comparators, takes little itself, open collector, SOIC-14/TSSOP-14 | compares voltages | SOIC*3.9x8.7mm*P1.27mm* TSSOP*4.4x5mm*P0.65mm*
+$pMCP65R41 = 1=@7.62,0l2.54output 2=V-@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=Vref@0,7.62d5.08power_out 6=V+@-2.54,7.62d3.81power_in
+MCP65R41 | U all | $pMCP65R41 | $triangle7 | Comparator, SOT-23-6 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pMCP65R46 = 1=@7.62,0l2.54open_collector 2=V-@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=-@-7.62,-2.54r2.54input 5=Vref@0,7.62d5.08power_out 6=V+@-2.54,7.62d3.81power_in
+MCP65R46 | U all | $pMCP65R46 | $triangle4 | Comparator, open collector, SOT-23-6 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pMIC845H = 1=NIC@-2.54,0r2.54no_connecthidden 2=GND@0,-7.62u3.81power_in 3=+@-5.08,0r2.54input 4=@10.16,0l2.54output 5=V+@0,7.62d3.81power_in
+MIC845H | U all | $pMIC845H | $triangle3 | Comparator with a reference of its own, push-pull output, SOT-353 | compares voltages supervisor | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+MIC845L | U all | $pMIC845H | $triangle3 | Comparator with a reference of its own, push-pull output, SOT-353 | compares voltages supervisor | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pMIC845N = 1=NIC@-2.54,0r2.54no_connecthidden 2=GND@0,-7.62u3.81power_in 3=+@-5.08,0r2.54input 4=@10.16,0l2.54open_collector 5=V+@0,7.62d3.81power_in
+MIC845N | U all | $pMIC845N | $triangle2 | Comparator with a reference of its own, open collector, SOT-353 | compares voltages supervisor | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+TL3116 | U all | $pAD8561 | $triangle1 | Comparator, precise, takes little itself, SOIC-8/TSSOP-8 | compares voltages | SOIC*3.9x4.9mm*P1.27mm* TSSOP*4.4x3mm*P0.65mm*
+TL331 | U all | $pLM397 | $triangle4 | Comparator, open collector, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pTLV3501AID = 1=NC@-5.08,5.08l0no_connecthidden 2=-@-7.62,-2.54r2.54input 3=+@-7.62,2.54r2.54input 4=V-@-2.54,-7.62u3.81power_in 5=NC@-5.08,-5.08l0no_connecthidden 6=@7.62,0l2.54output 7=V+@-2.54,7.62d3.81power_in 8=SHDN@0,-7.62u5.08input
+TLV3501AID | U all | $pTLV3501AID | $triangle7 | Comparator, 4.5ns, rail-to-rail, CMOS, fast, push-pull output, SOIC-8 | compares voltages | SOIC*3.9x4.9mm?P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pTLV3501AIDBV = 1=-@-7.62,-2.54r2.54input 2=V-@-2.54,-7.62u3.81power_in 3=+@-7.62,2.54r2.54input 4=V+@-2.54,7.62d3.81power_in 5=@7.62,0l2.54output 6=SHDN@0,-7.62u5.08input
+TLV3501AIDBV | U all | $pTLV3501AIDBV | $triangle7 | Comparator, 4.5ns, rail-to-rail, CMOS, fast, push-pull output, SOT-23-6 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+TLV7031DBV | U all | $pLMV7219M5 | $triangle7 | Comparator, takes little itself, push-pull output, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TLV7041DBV | U all | $pMCP6566 | $triangle4 | Comparator, takes little itself, open collector, SOT-23-5 | compares voltages | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TLV7041DCK | U all | $pMCP6566 | $triangle4 | Comparator, takes little itself, open collector, SOT-353 | compares voltages | *SC*70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+TLV7041SDCK | U all | $pLMV331 | $triangle4 | Comparator, takes little itself, open collector, SOT-353 | compares voltages | *SC*70* | Package_TO_SOT_SMD:SOT-353_SC-70-5

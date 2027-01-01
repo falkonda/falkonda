@@ -211,6 +211,12 @@ fn fixed(about: &About) -> Option<f64> {
         let is_input = |t: &str| has(t, &["INPUT", "VIN", "UP TO", "MAX", "OVERVOLT", "SWITCH", "INTERNAL"]);
         let is_output = |t: &str| has(t, &["OUTPUT", "VOUT", "FIXED", " OUT"]);
         let is_most = has(before, &["UP TO", "MAX"]);
+        // `3.3V 200mA voltage regulator`: what it makes goes before what it is.
+        let phrase = text[n.end..].split([',', ';', '(']).next().unwrap_or("");
+        let is_first = text[..n.start].trim_end().rsplit([',', ';', '\n']).next().unwrap_or("").trim().is_empty();
+        if is_first && phrase.trim_end().ends_with("VOLTAGE REGULATOR") {
+            return true;
+        }
         !is_most && is_output(before) && !is_input(before) || !is_most && is_output(after) && !is_input(after)
     };
     let named = volts_of_name(&about.value).or_else(|| volts_of_name(&about.name)).map(f64::abs);

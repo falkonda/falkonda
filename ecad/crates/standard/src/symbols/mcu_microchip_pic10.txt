@@ -1,0 +1,30 @@
+# Microcontrollers. How this is written stands in device.txt.
+$box1 = P -10.16,10.16 10.16,-10.16
+$pPIC10F200_IMC = 2=VDD@0,15.24d5.08power_in 3=GP2@15.24,-2.54l5.08bidirectional 4=GP1@-15.24,-2.54r5.08bidirectional 5=GP0@-15.24,2.54r5.08bidirectional 7=VSS@0,-15.24u5.08power_in 8=GP3@15.24,2.54l5.08input
+PIC10F200-IMC | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+$pPIC10F200_IOT = 1=GP0@-15.24,2.54r5.08bidirectional 2=VSS@0,-15.24u5.08power_in 3=GP1@-15.24,-2.54r5.08bidirectional 4=GP2@15.24,-2.54l5.08bidirectional 5=VDD@0,15.24d5.08power_in 6=GP3@15.24,2.54l5.08input
+PIC10F200-IOT | U all | $pPIC10F200_IOT | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F200-IP | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC10F202-IMC | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 512 words flash, 24B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC10F202-IOT | U all | $pPIC10F200_IOT | $box1 | Microcontroller, PIC, 512 words flash, 24B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F202-IP | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 512 words flash, 24B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC10F204-IMC | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC10F204-IOT | U all | $pPIC10F200_IOT | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F204-IP | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC10F206-IMC | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 512 words flash, 24B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC10F206-IOT | U all | $pPIC10F200_IOT | $box1 | Microcontroller, PIC, 512 words flash, 24B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F206-IP | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 512 words flash, 24B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC10F220-IMC | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC10F220-IOT | U all | $pPIC10F200_IOT | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F220-IP | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 256 words flash, 16B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC10F222-IMC | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 512 words flash, 23B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC10F222-IOT | U all | $pPIC10F200_IOT | $box1 | Microcontroller, PIC, 512 words flash, 23B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F222-IP | U all | $pPIC10F200_IMC | $box1 | Microcontroller, PIC, 512 words flash, 23B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+$pPIC10F320_IMC = 2=VDD@0,15.24d5.08power_in 3=RA2@15.24,-2.54l5.08bidirectional 4=RA1@-15.24,-2.54r5.08bidirectional 5=RA0@-15.24,2.54r5.08bidirectional 7=VSS@0,-15.24u5.08power_in 8=RA3@15.24,2.54l5.08input
+PIC10F320-IMC | U all | $pPIC10F320_IMC | $box1 | Microcontroller, PIC, 256 words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+$pPIC10F320_IOT = 1=RA0@-15.24,2.54r5.08bidirectional 2=VSS@0,-15.24u5.08power_in 3=RA1@-15.24,-2.54r5.08bidirectional 4=RA2@15.24,-2.54l5.08bidirectional 5=VDD@0,15.24d5.08power_in 6=RA3@15.24,2.54l5.08input
+PIC10F320-IOT | U all | $pPIC10F320_IOT | $box1 | Microcontroller, PIC, 256 words flash, 64B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F320-IP | U all | $pPIC10F320_IMC | $box1 | Microcontroller, PIC, 256 words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+PIC10F322-IMC | U all | $pPIC10F320_IMC | $box1 | Microcontroller, PIC, 512 words flash, 64B RAM, DFN-8 | MCU 8 bit PIC Microchip | DFN*8*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+PIC10F322-IOT | U all | $pPIC10F320_IOT | $box1 | Microcontroller, PIC, 512 words flash, 64B RAM, SOT-23-6 | MCU 8 bit PIC Microchip | SOT*23*6* | Package_TO_SOT_SMD:SOT-23-6
+PIC10F322-IP | U all | $pPIC10F320_IMC | $box1 | Microcontroller, PIC, 512 words flash, 64B RAM, DIP-8 | MCU 8 bit PIC Microchip | DIP*8*W7.62mm* | Package_DIP:DIP-8_W7.62mm

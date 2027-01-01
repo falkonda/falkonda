@@ -1,6 +1,7 @@
 //! Usual models for parts that nobody gave one, so that a circuit can be tried out without any setup. KiCad
 //! leaves such parts out. Who asks for these is told which parts got one.
 
+mod fitted;
 mod logic;
 mod package;
 mod power;
@@ -8,8 +9,11 @@ mod power;
 use crate::fields::{DEVICE, LIBRARY, NAME, PARAMS, PINS, SUBTYPE, UNITS};
 use ecad_roles::amps::{self, Amplifier};
 use ecad_roles::names::{ZENER, has, is_schottky, light, zener_volts};
+use ecad_library::Facts;
+use ecad_library::facts::{FIELD, facts_of};
 use ecad_roles::value;
 use ecad_schematic::{Design, LibPin, LibSymbol, PinKind};
+use std::borrow::Cow;
 
 /// A model for a part, and what it is in words.
 pub(crate) struct StandIn {
@@ -33,6 +37,8 @@ struct About {
     all: String,
     value: String,
     reference: String,
+    /// What its data sheet says in numbers.
+    facts: Option<Cow<'static, Facts>>,
 }
 
 impl About {
@@ -80,7 +86,7 @@ pub(crate) fn of(design: &Design, part: usize) -> Option<StandIn> {
     let own: Vec<&LibPin> = design.pins(part).map(|p| p.pin).collect();
     let others = design.parts.iter().filter(|p| p.reference == part.reference);
     let is_drawn = |number: &str| others.clone().any(|p| design.pins(p).any(|pin| pin.pin.number == number));
-    of_symbol(&symbol.lib_id, lib, [&part.reference, &part.value], own, &is_drawn)
+    of_symbol(&symbol.lib_id, lib, [&part.reference, &part.value], symbol.field(FIELD), own, &is_drawn)
 }
 
 /// The same for a symbol of a library. `own` are the pins of the unit, and `is_drawn` says whether a pin of the
@@ -89,6 +95,7 @@ fn of_symbol(
     id: &str,
     lib: &LibSymbol,
     [reference, value]: [&str; 2],
+    figures: Option<&str>,
     mut own: Vec<&LibPin>,
     is_drawn: &dyn Fn(&str) -> bool,
 ) -> Option<StandIn> {
@@ -98,6 +105,8 @@ fn of_symbol(
         all: format!("{name} {} {}", lib.description, lib.keywords).to_uppercase(),
         value: value.to_uppercase(),
         reference: reference.to_uppercase(),
+        // Its own number goes before what the symbol is called.
+        facts: facts_of(figures, value).or_else(|| facts_of(None, id.rsplit(':').next().unwrap_or(id))),
         name,
     };
     let is_whole = lib.units <= 1;
@@ -134,7 +143,7 @@ pub struct Usual {
 pub fn usual(id: &str, lib: &LibSymbol) -> Option<Usual> {
     let value = id.rsplit(':').next()?;
     let unit = |unit: u32| lib.pins.iter().filter(move |p| p.unit == 0 || p.unit == unit).filter(|p| p.body <= 1);
-    let own = (1..=lib.units.max(1)).find_map(|u| of_symbol(id, lib, [&lib.reference, value], unit(u).collect(), &|_| true))?;
+    let own = (1..=lib.units.max(1)).find_map(|u| of_symbol(id, lib, [&lib.reference, value], None, unit(u).collect(), &|_| true))?;
     let made = own.fields.iter().find(|f| f.0 == LIBRARY).and_then(|f| f.1.strip_prefix(MADE));
     let pins = own.fields.iter().find(|f| f.0 == PINS).map(|f| f.1.clone()).unwrap_or_default();
     Some(Usual { subcircuit: made.and_then(library), says: own.says, pins })
@@ -300,8 +309,14 @@ fn potentiometer(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     Some(made(&format!("potentiometer/{ohms}"), pins, format!("{} set to the middle", about.value)))
 }
 
+/// The file with the models that symbols of KiCad's call built in.
+pub(crate) const KICADS: &str = "Simulation_SPICE.sp";
+
 /// A library that is made here, by its name behind [`MADE`].
 pub(crate) fn library(name: &str) -> Option<String> {
+    if name == KICADS {
+        return Some(include_str!("built_in.sp").to_owned());
+    }
     let words: Vec<&str> = name.split('/').collect();
     let called = called(name);
     let (pins, body) = match words[..] {

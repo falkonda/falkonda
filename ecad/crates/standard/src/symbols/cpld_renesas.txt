@@ -1,0 +1,43 @@
+# Small programmable chips with logic, comparators and timers in one (GreenPAK). How this is written stands in device.txt.
+$a1 = EXT_CLK:input,IO0
+$a2 = ACMP0+:input,IO1
+$a3 = ACMP1+:input,IO4
+$a4 = IO5:input,RESET:input
+$a5 = EXT_VREF:input,IO6
+$a6 = ACMP2+:input,IO7
+$a7 = ACMP3+:input,IO8
+$a8 = ACMP0H_IN:input
+$a9 = ACMP1H_IN:input
+$a10 = ACMP2L_IN:input
+$a11 = ACMP3L_IN:input
+$a12 = Vref_OUT0:output
+$a13 = Vref_OUT1:output
+$a14 = SLA_3:passive
+$a15 = SLA_2:passive
+$a16 = SLA_1:passive
+$a17 = SLA_0:passive
+$a18 = Vref_IN:input
+$a19 = SPI_~{CS}:input
+$a20 = I2C_SDA,SPI_MOSI:input
+$a21 = I2C_SCL:input,SPI_CLK:input
+$a22 = SLA_0:input,SPI_MISO:output
+$a23 = EXT_OSC1:input,PGA_In0+:input
+$a24 = PGA_In1+
+$a25 = PGA_In2+:input
+$a26 = PGA_In3+:input,SLA_1:input
+$a27 = ACMP_In+:input,CS_Out:output,PGA_In0-:input,SLA_2:input
+$a28 = DAC_Out:output,PGA_In1-:input,SLA_3:output
+$a29 = ACMP_In+:input,PGA_Out+:output
+$a30 = ACMP_In-:input,EXT_OSC0:input,PGA_Out-:output
+$a31 = V_{REF}:passive
+$box1 = P -17.78,17.78 17.78,-20.32
+$pSLG46580 = 12=LDO0,1_VIN@-20.32,12.7r2.54power_in 15=LDO2,3_VIN 1=IO0/EXT_CLK::a1@-20.32,5.08r2.54bidirectional 2=IO1/ACMP0+::a2 3=IO2 4=IO3 5=IO4/ACMP1+::a3 6=IO5::a4@-20.32,-7.62r2.54input 10=IO6/EXT_VREF::a5@-20.32,-10.16r2.54bidirectional 18=IO7/ACMP2+::a6 19=IO8/ACMP3+::a7 11=LDO0_VOUT@20.32,12.7l2.54power_out 13=LDO1_VOUT 14=LDO2_VOUT 16=LDO3_VOUT 8=SCL@20.32,0l2.54input 9=SDA@20.32,-2.54l2.54bidirectional 20=GND@0,-22.86u2.54power_in 17=AGND 7=VDD@0,20.32d2.54power_in
+SLG46580 | U all | $pSLG46580 | $box1 | Small programmable logic with analog parts and four supplies of 150mA, UQFN-20 | GreenPAK LDO Dialog Silego mixed-signal | *QFN*2x3mm*P0.4mm* | Package_DFN_QFN:Renesas_UQFN-20_2x3mm_P0.4mm_LayoutBorder4x6y
+$pSLG46582 = 12=LDO0_VIN@-20.32,12.7r2.54power_in 15=LDO1_VIN 1=IO0/EXT_CLK::a1@-20.32,5.08r2.54bidirectional 2=IO1/ACMP0+::a2 3=IO2 4=IO3 5=IO4/ACMP1+::a3 6=IO5::a4@-20.32,-7.62r2.54input 10=IO6/EXT_VREF::a5@-20.32,-10.16r2.54bidirectional 18=IO7/ACMP2+::a6 19=IO8/ACMP3+::a7 11=LDO0_VOUT@20.32,12.7l2.54power_out 13=LDO0_VOUT@20.32,12.7l2.54hidden 14=LDO1_VOUT@20.32,10.16l2.54power_out 16=LDO1_VOUT@20.32,10.16l2.54hidden 8=SCL@20.32,0l2.54input 9=SDA@20.32,-2.54l2.54bidirectional 20=GND@0,-22.86u2.54power_in 17=AGND 7=VDD@0,20.32d2.54power_in
+SLG46582 | U all | $pSLG46582 | $box1 | Small programmable logic with analog parts and two supplies of 300mA, UQFN-20 | GreenPAK LDO Dialog Silego mixed-signal | *QFN*2x3mm*P0.4mm* | Package_DFN_QFN:Renesas_UQFN-20_2x3mm_P0.4mm_LayoutBorder4x6y
+$pSLG46583 = 12=LDO_VIN@-20.32,12.7r2.54power_in 15=LDO_VIN@-20.32,12.7r2.54hidden 1=IO0/EXT_CLK::a1@-20.32,5.08r2.54bidirectional 2=IO1/ACMP0+::a2 3=IO2 4=IO3 5=IO4/ACMP1+::a3 6=IO5::a4@-20.32,-7.62r2.54input 10=IO6/EXT_VREF::a5@-20.32,-10.16r2.54bidirectional 18=IO7/ACMP2+::a6 19=IO8/ACMP3+::a7 11=LDO_VOUT@20.32,12.7l2.54power_out 13=LDO_VOUT@20.32,12.7l2.54hidden 14=LDO_VOUT@20.32,12.7l2.54hidden 16=LDO_VOUT@20.32,12.7l2.54hidden 8=SCL@20.32,0l2.54input 9=SDA@20.32,-2.54l2.54bidirectional 20=GND@0,-22.86u2.54power_in 17=AGND 7=VDD@0,20.32d2.54power_in
+SLG46583 | U all | $pSLG46583 | $box1 | Small programmable logic with analog parts and a supply of 600mA, UQFN-20 | GreenPAK LDO Dialog Silego mixed-signal | *QFN*2x3mm*P0.4mm* | Package_DFN_QFN:Renesas_UQFN-20_2x3mm_P0.4mm_LayoutBorder4x6y
+$pSLG46826G = 12=SDA@-10.16,10.16r2.54bidirectional 13=SCL 19=IO0@-10.16,2.54r2.54bidirectional 18=IO1::a18 17=IO2::a17 16=IO3::a16 15=IO4::a15 14=IO5::a14 11=IO6@10.16,10.16l2.54output 9=IO7 8=IO8@10.16,5.08l2.54bidirectional 6=IO9::a13 5=IO10::a12 4=IO11::a11 3=IO12::a10 2=IO13::a9 1=IO14::a8 10=GND@0,-17.78u2.54power_in 20=V_{DD}@-2.54,17.78d2.54power_in 7=V_{DD2}@2.54,17.78d2.54power_in
+SLG46826G | U all | $pSLG46826G | P -7.62,15.24 7.62,-15.24 | Small programmable logic with analog parts, programmed in the circuit by I²C, TSSOP-20 | GreenPAK Dialog Silego mixed-signal | TSSOP*4.4x6.5mm*P0.65* | Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+$pSLG47011V = 3=GPI::a19@-15.24,7.62r2.54input 4=GPIO0::a20@-15.24,5.08r2.54bidirectional 5=GPIO1::a21 6=GPIO2::a22 7=GPIO3::a23 8=GPIO4::a24 9=GPIO5::a25 10=GPIO6::a26@15.24,7.62l2.54bidirectional 11=GPIO7::a27 12=GPIO8::a28 13=GPIO9::a29 14=GPIO10::a30 15=GPIO11::a31 16=GPIO12 2=GND@0,-15.24u2.54power_in 1=V_{DD}@0,15.24d2.54power_in
+SLG47011V | U all | $pSLG47011V | P -12.7,12.7 12.7,-12.7 | Small programmable logic with a converter (ADC) of up to 14 bit, 1.71V to 3.6V, UQFN-16 | GreenPAK Dialog Silego mixed-signal SAR | *QFN*2x2mm*P0.4* | Package_DFN_QFN:Renesas_UQFN-16_2x2mm_P0.4mm

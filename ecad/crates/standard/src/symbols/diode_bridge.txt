@@ -1,0 +1,411 @@
+# Bridge rectifiers. How this is written stands in named.rs.
+# The figures: vr the highest voltage backwards that may repeat, if the highest average current, ifsm one surge,
+# vf the voltage of one diode at a current, ir what leaks at a voltage (v), cj the capacitance at a voltage, rja, rjc
+# and tj the heat.
+
+% +-ACAC = all | 1=+@7.62,0l2.54 2=-@-7.62,0r2.54 3=AC@0,-7.62u2.54 4=AC@0,7.62d2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% +AC-AC = all | 1=+@7.62,0l2.54 2=AC@0,-7.62u2.54 3=-@-7.62,0r2.54 4=AC@0,7.62d2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% -ACAC+ = all | 1=-@-7.62,0r2.54 2=AC@0,7.62d2.54 3=AC@0,-7.62u2.54 4=+@7.62,0l2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% -AC+AC = all | 1=-@-7.62,0r2.54 2=AC@0,7.62d2.54 3=+@7.62,0l2.54 4=AC@0,-7.62u2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% +ACACAC- = numbers | 1=+@7.62,10.16l2.54 2=AC@-10.16,2.54r2.54 3=AC@-10.16,0r2.54 4=AC@-10.16,-2.54r2.54 5=-@7.62,-10.16l2.54 | T + -4.064,10.16 1.27; T - -4.064,-10.16 1.27; l 5.08,10.16 -2.54,10.16 -2.54,-10.16 5.08,-10.16 5.08,10.16; l 1.27,10.16 1.27,-10.16; O 1.27,10.16; O 5.08,10.16; O 1.27,-10.16; O 5.08,-10.16; l -7.62,2.54 -2.54,2.54; l -7.62,0 1.27,0; l -7.62,-2.54 5.08,-2.54; O -2.54,2.54; O 1.27,0; O 5.08,-2.54; @diode -2.54,6.35 -90 *0.8; @diode -2.54,-6.35 -90 *0.8; @diode 1.27,6.35 -90 *0.8; @diode 1.27,-6.35 -90 *0.8; @diode 5.08,6.35 -90 *0.8; @diode 5.08,-6.35 -90 *0.8
+% +ACAC- = all | 1=+@7.62,0l2.54 2=AC@0,-7.62u2.54 3=AC@0,7.62d2.54 4=-@-7.62,0r2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% ACAC+- = all | 1=AC@0,-7.62u2.54 2=AC@0,7.62d2.54 3=+@7.62,0l2.54 4=-@-7.62,0r2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% +-ACAC_2 = all | 1=+@7.62,0l2.54 2=-@-7.62,0r2.54 3=AC@0,7.62d2.54 4=AC@0,-7.62u2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% +ACAC-_2 = all | 1=+@7.62,0l2.54 2=AC@0,7.62d2.54 3=AC@0,-7.62u2.54 4=-@-7.62,0r2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+% ACAC-+ = all | 1=AC@0,7.62d2.54 2=AC@0,-7.62u2.54 3=-@-7.62,0r2.54 4=+@7.62,0l2.54 | l 0,5.08 5.08,0 0,-5.08 -5.08,0 0,5.08; @diode 2.54,2.54 135 *0.8; @diode -2.54,2.54 -135 *0.8; @diode 2.54,-2.54 -135 *0.8; @diode -2.54,-2.54 135 *0.8
+
+@ bridge +-ACAC | bridge rectifier | ABS | Diode_SMD:Diode_Bridge_Diotec_ABS | Diode*Bridge*Diotec*ABS* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/abs2.pdf |
+ABS10
+ABS2
+ABS4
+ABS6
+ABS8
+
+@ bridge +-ACAC | bridge rectifier | SDIP-4L | Diode_SMD:Diode_Bridge_OnSemi_SDIP-4L | Diode*Bridge*OnSemi*SDIP*4L* | https://www.onsemi.com/download/data-sheet/pdf/df10s-d.pdf |
+DF005S
+DF01S
+DF02S
+DF04S
+DF06S
+DF08S
+DF10S
+
+@ bridge +-ACAC | bridge rectifier | SDIP-4L | Diode_SMD:Diode_Bridge_OnSemi_SDIP-4L | Diode*Bridge*OnSemi*SDIP*4L* | https://www.onsemi.com/pdf/datasheet/df10s1-d.pdf |
+DF01S1
+
+@ bridge +-ACAC | bridge rectifier | DIP-4 | Diode_THT:Diode_Bridge_DIP-4_W7.62mm_P5.08mm | Diode*Bridge*DIP*W7.62mm*P5.08mm* | http://www.vishay.com/docs/88571/dfm.pdf |
+DF005M
+DF01M
+DF02M
+DF04M
+DF06M
+DF08M
+DF10M
+
+@ bridge +-ACAC | bridge rectifier | DIP-4 | Diode_THT:Diode_Bridge_DIP-4_W7.62mm_P5.08mm | Diode*Bridge*DIP*W7.62mm*P5.08mm* | https://www.vishay.com/docs/88533/800dm.pdf |
+B125C800DM
+B250C800DM
+B380C800DM
+B40C800DM
+B80C800DM
+
+@ bridge +-ACAC | bridge rectifier | TSSOP-4 | Package_SO:TSSOP-4_4.4x5mm_P4mm | TSSOP*4.4x5mm*P4mm* | https://www.onsemi.com/pub/Collateral/MDB8S-D.PDF |
+MDB10S
+MDB6S
+MDB8S
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc15005t.pdf |
+KBPC15005T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1501t.pdf |
+KBPC1501T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1502t.pdf |
+KBPC1502T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1504t.pdf |
+KBPC1504T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1506t.pdf |
+KBPC1506T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1508t.pdf |
+KBPC1508T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1510t.pdf |
+KBPC1510T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc25005t.pdf |
+KBPC25005T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2501t.pdf |
+KBPC2501T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2502t.pdf |
+KBPC2502T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2504t.pdf |
+KBPC2504T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2506t.pdf |
+KBPC2506T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2508t.pdf |
+KBPC2508T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2510t.pdf |
+KBPC2510T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc35005t.pdf |
+KBPC35005T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3501t.pdf |
+KBPC3501T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3502t.pdf |
+KBPC3502T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3504t.pdf |
+KBPC3504T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3506t.pdf |
+KBPC3506T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3508t.pdf |
+KBPC3508T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3510t.pdf |
+KBPC3510T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc50005t.pdf |
+KBPC50005T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5001t.pdf |
+KBPC5001T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5002t.pdf |
+KBPC5002T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5004t.pdf |
+KBPC5004T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5006t.pdf |
+KBPC5006T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5008t.pdf |
+KBPC5008T
+
+@ bridge +AC-AC | bridge rectifier | KBPC-T |  | Diode*Bridge*KBPC?T* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5010t.pdf |
+KBPC5010T
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc15005t.pdf |
+KBPC15005W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1501t.pdf |
+KBPC1501W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1502t.pdf |
+KBPC1502W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1504t.pdf |
+KBPC1504W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1506t.pdf |
+KBPC1506W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1508t.pdf |
+KBPC1508W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc1510t.pdf |
+KBPC1510W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc25005t.pdf |
+KBPC25005W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2501t.pdf |
+KBPC2501W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2502t.pdf |
+KBPC2502W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2504t.pdf |
+KBPC2504W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2506t.pdf |
+KBPC2506W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2508t.pdf |
+KBPC2508W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc2510t.pdf |
+KBPC2510W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc35005t.pdf |
+KBPC35005W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3501t.pdf |
+KBPC3501W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3502t.pdf |
+KBPC3502W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3504t.pdf |
+KBPC3504W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3506t.pdf |
+KBPC3506W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3508t.pdf |
+KBPC3508W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc3510t.pdf |
+KBPC3510W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc50005t.pdf |
+KBPC50005W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5001t.pdf |
+KBPC5001W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5002t.pdf |
+KBPC5002W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5004t.pdf |
+KBPC5004W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5006t.pdf |
+KBPC5006W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5008t.pdf |
+KBPC5008W
+
+@ bridge +AC-AC | bridge rectifier | KBPC W | Diode_THT:Diode_Bridge_GeneSiC_KBPC_W | Diode*Bridge*KBPC?W* | https://www.diodemodule.com/bridge-rectifier/kbpc/kbpc5010t.pdf |
+KBPC5010W
+
+@ bridge +AC-AC | bridge rectifier | Round D9.0mm | Diode_THT:Diode_Bridge_Round_D9.0mm | D*Bridge*Round*D9.0mm* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/b40r.pdf |
+B125R
+B250R
+B380R
+B40R
+B500R
+B80R
+
+@ bridge +AC-AC | bridge rectifier | Round D9.0mm | Diode_THT:Diode_Bridge_Round_D9.0mm | D*Bridge*Round*D9.0mm* | https://www.rectron.com/public/product_datasheets/rb151-rb157.pdf |
+RB151
+RB152
+RB153
+RB154
+RB155
+RB156
+RB157
+
+@ bridge +AC-AC | bridge rectifier | Round D9.8mm | Diode_THT:Diode_Bridge_Round_D9.8mm | D*Bridge*Round*D9.8mm* | https://www.vishay.com/docs/88501/b40c1500g.pdf |
+B125C1500G
+B250C1500G
+B380C1500G
+B40C1500G
+B80C1500G
+
+@ bridge +AC-AC | bridge rectifier | Round D9.8mm | Diode_THT:Diode_Bridge_Round_D9.8mm | D*Bridge*Round*D9.8mm* | https://www.vishay.com/docs/88769/woo5g.pdf |
+W005G
+W01G
+W02G
+W04G
+W06G
+W08G
+W10G
+
+@ bridge +AC-AC | bridge rectifier | KBPC1 | Diode_THT:Diode_Bridge_Vishay_KBPC1 | D*Bridge*Vishay*KBPC1* | http://www.vishay.com/docs/93585/vs-kbpc1series.pdf |
+VS-KBPC1005
+VS-KBPC101
+VS-KBPC102
+VS-KBPC104
+VS-KBPC106
+VS-KBPC108
+VS-KBPC110
+
+@ bridge +AC-AC | bridge rectifier | KBPC6 | Diode_THT:Diode_Bridge_Vishay_KBPC6 | D*Bridge*Vishay*KBPC6* | http://www.vishay.com/docs/93585/vs-kbpc1series.pdf |
+VS-KBPC6005
+VS-KBPC601
+VS-KBPC602
+VS-KBPC604
+VS-KBPC606
+VS-KBPC608
+VS-KBPC610
+
+@ bridge +AC-AC | bridge rectifier | KBPC6 | Diode_THT:Diode_Bridge_Vishay_KBPC6 | D*Bridge*Vishay*KBPC6* | http://www.vishay.com/docs/93586/kbpc8series.pdf |
+VS-KBPC8005
+VS-KBPC801
+VS-KBPC802
+VS-KBPC804
+VS-KBPC806
+VS-KBPC808
+VS-KBPC810
+
+@ bridge -ACAC+ | bridge rectifier | 19.0x3.5x10.0mm | Diode_THT:Diode_Bridge_19.0x3.5x10.0mm_P5.0mm | D*Bridge*19.0x3.5x10.0mm*P5.0mm* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/b40c2300.pdf |
+B125C2300-1500A
+B250C2300-1500A
+B380C2300-1500A
+B40C2300-1500A
+B500C2300-1500A
+B80C2300-1500A
+
+@ bridge -ACAC+ | bridge rectifier | 32.0x5.6x17.0mm | Diode_THT:Diode_Bridge_32.0x5.6x17.0mm_P10.0mm_P7.5mm | D*Bridge*32.0x5.6x17.0mm*P10.0mm*P7.5mm* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/b40c3700 |
+B125C3x00-2200A
+B250C3x00-2200A
+B380C3x00-2200A
+B40C3x00-2200A
+B500C3x00-2200A
+B80C3x00-2200A
+
+@ bridge -ACAC+ | bridge rectifier | 32.0x5.6x17.0mm | Diode_THT:Diode_Bridge_32.0x5.6x17.0mm_P10.0mm_P7.5mm | D*Bridge*32.0x5.6x17.0mm*P10.0mm*P7.5mm* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/b40c500033 |
+B125C5000-3x00A
+B250C5000-3x00A
+B380C5000-3x00A
+B40C5000-3x00A
+B500C5000-3x00A
+B80C5000-3x00A
+
+@ bridge -AC+AC | bridge rectifier | 19.0x3.5x10.0mm | Diode_THT:Diode_Bridge_19.0x3.5x10.0mm_P5.0mm | D*Bridge*19.0x3.5x10.0mm*P5.0mm* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/b40c2300.pdf |
+B125C2300-1500B
+B250C2300-1500B
+B380C2300-1500B
+B40C2300-1500B
+B700C2300-1500B
+B80C2300-1500B
+
+@ bridge +ACACAC- | bridge rectifier for three phases | SCVB-L | Diode_THT:Diode_Bridge_Comchip_SCVB-L | Diode*Bridge*Comchip*SCVB?L* | https://www.comchiptech.com/admin/files/product/SC35VB80S-G%20Thru506369.%20SC35VB160S-G%20RevB.pdf |
+SC35VB160S-G
+SC35VB80S-G
+
+@ bridge +ACACAC- | bridge rectifier for three phases | GUFP | Diode_THT:Diode_Bridge_IXYS_GUFP | Diode*Bridge*IXYS*GUFP* | https://ixapps.ixys.com/DataSheet/GUO40-08NO1.pdf |
+GUO40-08NO1
+
+@ bridge +ACACAC- | bridge rectifier for three phases | GUFP | Diode_THT:Diode_Bridge_IXYS_GUFP | Diode*Bridge*IXYS*GUFP* | https://ixapps.ixys.com/DataSheet/GUO40-12NO1.pdf |
+GUO40-12NO1
+
+@ bridge +ACACAC- | bridge rectifier for three phases | GUFP | Diode_THT:Diode_Bridge_IXYS_GUFP | Diode*Bridge*IXYS*GUFP* | https://ixapps.ixys.com/DataSheet/GUO40-16NO1.pdf |
+GUO40-16NO1
+
+@ bridge +ACACAC- | bridge rectifier for three phases | GUFP | Diode_THT:Diode_Bridge_IXYS_GUFP | Diode*Bridge*IXYS*GUFP* | https://ixapps.ixys.com/Datasheet/DMA40U1800GU.pdf |
+DMA40U1800GU
+
+@ bridge +ACACAC- | bridge rectifier for three phases | GUFP | Diode_THT:Diode_Bridge_IXYS_GUFP | Diode*Bridge*IXYS*GUFP* | https://ixapps.ixys.com/Datasheet/DNA40U2200GU.pdf |
+DNA40U2200GU
+
+@ bridge +ACAC- | bridge rectifier | GBU | Diode_THT:Diode_Bridge_Vishay_GBU | Diode*Bridge*Vishay*GBU* | http://www.vishay.com/docs/88656/gbu4a.pdf |
+GBU4A
+GBU4B
+GBU4D
+GBU4G
+GBU4J
+GBU4K
+GBU4M
+
+@ bridge +ACAC- | bridge rectifier | GBU | Diode_THT:Diode_Bridge_Vishay_GBU | Diode*Bridge*Vishay*GBU* | http://www.vishay.com/docs/88656/gbu6a.pdf |
+GBU6A
+GBU6B
+GBU6D
+GBU6G
+GBU6J
+GBU6K
+GBU6M
+
+@ bridge +ACAC- | bridge rectifier | GBU | Diode_THT:Diode_Bridge_Vishay_GBU | Diode*Bridge*Vishay*GBU* | http://www.vishay.com/docs/88656/gbu8a.pdf |
+GBU8A
+GBU8B
+GBU8D
+GBU8G
+GBU8J
+GBU8K
+GBU8M
+
+@ bridge +ACAC- | bridge rectifier | KBU | Diode_THT:Diode_Bridge_Vishay_KBU | Diode*Bridge*Vishay*KBU* | http://www.vishay.com/docs/88656/kbu4.pdf |
+KBU4A
+KBU4B
+KBU4D
+KBU4G
+KBU4J
+KBU4K
+KBU4M
+
+@ bridge +ACAC- | bridge rectifier | KBU | Diode_THT:Diode_Bridge_Vishay_KBU | Diode*Bridge*Vishay*KBU* | http://www.vishay.com/docs/88656/kbu6.pdf |
+KBU6A
+KBU6B
+KBU6D
+KBU6G
+KBU6J
+KBU6K
+KBU6M
+
+@ bridge +ACAC- | bridge rectifier | KBU | Diode_THT:Diode_Bridge_Vishay_KBU | Diode*Bridge*Vishay*KBU* | http://www.vishay.com/docs/88656/kbu8.pdf |
+KBU8A
+KBU8B
+KBU8D
+KBU8G
+KBU8J
+KBU8K
+KBU8M
+
+@ bridge ACAC+- | bridge rectifier | TO-269AA | Package_TO_SOT_SMD:TO-269AA | TO?269AA* | http://www.vishay.com/docs/88573/dfs.pdf |
+MB6S
+
+@ bridge ACAC+- | bridge rectifier | TO-269AA | Package_TO_SOT_SMD:TO-269AA | TO?269AA* | http://www.vishay.com/docs/88661/mb2s.pdf |
+MB2S
+MB4S
+
+@ bridge ACAC+- | bridge rectifier | TO-269AA | Package_TO_SOT_SMD:TO-269AA | TO?269AA* | http://www.vishay.com/docs/88705/rmbs.pdf |
+RMB2S
+RMB4S
+
+@ bridge +-ACAC_2 | bridge rectifier | 751EP SOIC-4 | Package_SO:OnSemi_751EP_SOIC-4_3.9x4.725mm_P2.54mm | OnSemi?751EP?SOIC*3.9x4.725mm?P2.54mm* | https://www.onsemi.com/pdf/datasheet/mb8s-d.pdf |
+MB8S
+
+@ bridge +ACAC-_2 | bridge rectifier | MBLS | Diode_SMD:Diode_Bridge_Vishay_MBLS | Diode*Bridge*Vishay*MBLS* | http://www.vishay.com/docs/89959/mbl104s.pdf |
+MBL104S
+MBL106S
+MBL108S
+MBL110S
+
+@ bridge ACAC-+ | bridge rectifier | SOT-227 | Package_TO_SOT_THT:SOT-227 | *SOT*227* | https://www.mouser.com/datasheet/2/240/media-3321323.pdf |
+VBO40-08NO6

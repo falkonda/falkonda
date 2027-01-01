@@ -76,8 +76,22 @@ fn a_size_gives_the_footprint_and_the_order_number() {
 /// KiCad's library gives this chip with 16 pins a package with 14.
 #[test]
 fn pins_without_a_pad_are_told() {
-    let (mut p, _) = Person::with_schematic("pads");
-    for (name, pins) in [("MC3486N", &["15", "16"][..]), ("NE555P", &[])] {
+    let (mut p, dir) = Person::with_schematic("pads");
+    // Every part of our own library has all its pads, so this one is made up: four pins on three pads.
+    library(&dir);
+    let pins: String = (1..=4)
+        .map(|n| format!(r#"(pin passive line (at -5.08 {} 0) (length 2.54) (name "P{n}" (effects (font (size 1.27 1.27)))) (number "{n}" (effects (font (size 1.27 1.27)))))"#, -2.54 * n as f64))
+        .collect();
+    let odd = format!(
+        r#"(kicad_symbol_lib (version 20231120) (generator "test")
+  (symbol "Oddlegs" (in_bom yes) (on_board yes)
+    (property "Reference" "U" (at 0 2.54 0) (effects (font (size 1.27 1.27))))
+    (property "Value" "Oddlegs" (at 0 -2.54 0) (effects (font (size 1.27 1.27))))
+    (property "Footprint" "Package_TO_SOT_SMD:SOT-23" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+    (symbol "Oddlegs_1_1" {pins})))"#
+    );
+    std::fs::write(dir.join("Bench.kicad_sym"), odd).unwrap();
+    for (name, pins) in [("Oddlegs", &["4"][..]), ("NE555P", &[])] {
         p.chooses('a', name);
         for _ in 0..200 {
             if p.app.pins_without_pad().is_some() {
