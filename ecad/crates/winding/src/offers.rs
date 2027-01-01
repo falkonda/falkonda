@@ -156,7 +156,7 @@ fn one(ask: &Ask, place: &Place, work: Work, kind: Kind, layers: [usize; 2]) -> 
                 (blank.warmth(|_| ohms * work.amps.powi(2)) < WARM).then_some(())
             };
             for _ in 0..12 {
-                let middle = (low * high as f64).sqrt();
+                let middle = f64::sqrt(low * high);
                 if cool(scale(middle)).is_some() { high = middle } else { low = middle }
             }
             // Whole numbers look better and lose nothing.

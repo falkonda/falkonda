@@ -344,7 +344,7 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
     // All of them together stand in the middle of the first side.
     let shift = if matches!(shape, Shape::Ring(_)) { 0.0 } else { 0.5 * step * (m / 2 + usize::from(odd)) as f64 };
     let along = |i: usize| shift - step * (i / 2 + usize::from(odd && i == m)) as f64;
-    let is_out = |i: usize| (i % 2 == 0) != coil.inside;
+    let is_out = |i: usize| i.is_multiple_of(2) != coil.inside;
     let place = |i: usize, far_in: f64| match &shape {
         Shape::Ring(r) => polar([0.0; 2], r - far_in, CORNER + along(i)),
         Shape::Sides(s) => s.on_first(far_in, along(i)),

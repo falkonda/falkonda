@@ -106,7 +106,7 @@ pub(crate) fn is_coil(doc: &Document, t: &Target) -> Option<(NodeId, String)> {
         _ => return None,
     };
     let f = doc.board.footprints.get(p as usize).filter(|_| !doc.is_schematic())?;
-    let begins = f.reference().starts_with(|c: char| matches!(c, 'L' | 'T'));
+    let begins = f.reference().starts_with(['L', 'T']);
     (f.field(KEPT).is_some() || (begins && (2..=8).contains(&f.pads.len()))).then(|| (f.node, f.reference().to_owned()))
 }
 

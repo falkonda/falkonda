@@ -316,7 +316,7 @@ pub fn transformers(task: Task, place: &Place) -> Result<Vec<Transformer>, Strin
         all.extend(best);
     }
     // The smallest core that stays cool comes first, then the larger ones as long as they lose clearly less.
-    all.sort_by(|a, b| (a.2.warmer > 40.0).cmp(&(b.2.warmer > 40.0)));
+    all.sort_by_key(|a| a.2.warmer > 40.0);
     let Some(first) = all.iter().map(|a| a.0).next() else {
         if large {
             return Err("The flat cores that do this are larger than the board.".into());
