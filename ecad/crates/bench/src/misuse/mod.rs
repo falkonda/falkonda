@@ -15,7 +15,7 @@ use crate::fault::{NOTHING, shown};
 use crate::input::NOBODY;
 use crate::plug::{Plug, Role};
 use crate::report::{all_pins, filled};
-use crate::trial::{BACKWARDS, Change, Event, GoesOn, Ground, How, Job, Level, change, sentences};
+use crate::trial::{GUARDS, BACKWARDS, Change, Event, GoesOn, Ground, How, Job, Level, change, sentences};
 use crate::view::View;
 use crate::{Bench, Settings, State, Work, amps, three};
 use cases::Case;
@@ -155,6 +155,10 @@ const STEPS: [f64; 12] = [5.0, 6.0, 9.0, 12.0, 15.0, 20.0, 24.0, 28.0, 36.0, 48.
 /// From this on a person should not touch it, and no more than that is tried (the limit for extra-low voltage).
 const TOUCH: f64 = 60.0;
 
+/// What gets so hot on a good day already, in °C, is something that the simulation doesn't understand or a fault of the
+/// board. Neither comes from the mistake.
+const HOT_ANYWAY: f64 = 200.0;
+
 /// Whether a fuse comes back by itself.
 fn comes_back(view: &View, part: u32) -> bool {
     let about = view.about(part);
@@ -288,6 +292,11 @@ impl Bench<'_> {
                 if !is_one || e.part == NOBODY || off.contains(i) || warm.now.gone.contains(i) {
                     return false;
                 }
+                // A switch in a chip has a guard against heat, as all of them in common use do.
+                let is_hot = warm.now.state.celsius.get(e.part as usize).is_some_and(|c| *c > GUARDS) && warm.heat_of.celsius.get(e.part as usize).is_none_or(|c| *c < GUARDS);
+                if matches!(e.does, Does::Switch { .. }) && matches!(view.part_kind(e.part), Kind::Chip | Kind::Regulator) && is_hot {
+                    return true;
+                }
                 let volts = self.volts_of(&warm.now.state, e.ends[0]);
                 let usual = self.volts_of(&g.most, e.ends[0]);
                 let cuts = holds(&view, e.part).and_then(|h| h.cuts).map(|c| if c.is_finite() { c } else { 1.3 * usual.abs() });
@@ -314,6 +323,9 @@ impl Bench<'_> {
                 return false;
             }
             let Some(volts) = h.volts else {
+                if h.text.contains(" hot") && warm.heat_of.celsius.get(h.part as usize).is_some_and(|c| *c > HOT_ANYWAY) {
+                    return false;
+                }
                 // What is nearly too hot on a good day isn't the fault of who made the mistake.
                 let at = h.part as usize;
                 let is_same = now.state.watts[at] < 1.1 * g.most.watts[at] + 0.01 && now.state.celsius.get(at).zip(warm.heat_of.celsius.get(at)).is_some_and(|(is, was)| *is < was + 30.0);
@@ -662,6 +674,12 @@ impl Bench<'_> {
         let mut cautions = vec!["This doesn't make a board safe, and replaces no test. It shows what to look at.".to_owned()];
         if !skipped.is_empty() {
             cautions.push("What hangs on the mains or has more than 60 V was not tried: that has to be done by somebody who is trained.".to_owned());
+        }
+        let hot: Vec<String> = (0..self.parts.len() as u32).filter(|p| g.heats.iter().any(|h| h.celsius.get(*p as usize).is_some_and(|c| *c > HOT_ANYWAY))).map(|p| view.name(p)).collect();
+        if !hot.is_empty() {
+            let (few, more) = (hot.iter().take(4).cloned().collect::<Vec<_>>().join(", "), hot.len().saturating_sub(4));
+            let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+            cautions.push(format!("The simulation finds too much heat on a good day already, at {few}{more}. Look into that first: heat there isn't counted here."));
         }
         let mut assumes = vec![
             "One mistake at a time, for as long as nobody notices it. The board is looked at once it is at rest: sparks when something is plugged in are under \"Static sparks\".".to_owned(),

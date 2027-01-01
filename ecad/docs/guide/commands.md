@@ -38,6 +38,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
 | `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
+| `ecad misuse BOARD` | what survives a battery turned round, the wrong supply or a short at each plug, and which small circuit saves it; `--draw` puts it into the schematic. Comes with the version after 0.8.0 |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
