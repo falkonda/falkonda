@@ -55,7 +55,7 @@ pub fn left(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let (Some(p), Some(w)) = (a.paper(), a.work()) else { return row() };
     let all = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
-    let Some(s) = a.sheet_now() else { return all.kid(para("The drawing is being made", body(), t.ink3).margin(10.0, 16.0, 0.0, 16.0)) };
+    let Some(s) = a.sheet_now() else { return all.kid(para(if a.stuck() { "No drawing yet" } else { "The drawing is being made" }, body(), t.ink3).margin(10.0, 16.0, 0.0, 16.0)) };
     let mut e = all;
     let n = w.sheets().len();
     e = e.kid(row().min_h(40.0).pads(6.0, 10.0, 2.0, 16.0).kid(line(if n > 1 { "Sheets" } else { "Drawing" }, size(16.0).weight(600), t.ink).grow(1.0)).kid(ib_small(t, "plus", false, act(|a| a.paper_new())).id("new-sheet").tip("New sheet", "", "One more page of the same drawing")));
@@ -481,7 +481,7 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) ->
 }
 
 /// Everything on the paper. `on` and `hot` are drawn in blue.
-fn paint(b: &mut app_ui::scene::Brush<'_>, r: Rect, k: f32, l: &[Ink], strong: &dyn Fn(&Tag) -> Option<Color>) {
+pub fn paint(b: &mut app_ui::scene::Brush<'_>, r: Rect, k: f32, l: &[Ink], strong: &dyn Fn(&Tag) -> Option<Color>) {
     let seen = b.seen();
     let at = |p: Pt| pt(r.x + p.x * k, r.y + p.y * k);
     for i in l {
@@ -525,7 +525,7 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
                 if first == Some(*of) || matches!((of, sel), (Tag::Table(s), Some(On::Table(q))) if *s == q) || matches!((of, sel), (Tag::Size(s), Some(On::Size(q))) if *s == q) || matches!((of, sel), (Tag::From(s), Some(On::View(q))) if *s == q) || hit(hot) { Some(blue) } else { None }
             });
         }).cover().through());
-    } else { e = e.kid(row().cover().justify(Put::Center).align(Put::Center).kid(text("Making the drawing", body()).ink(t.ink2)).through()); }
+    } else { e = e.kid(row().cover().justify(Put::Center).align(Put::Center).kid(text(if a.stuck() { "The part has no finished shape yet" } else { "Making the drawing" }, body()).ink(t.ink2)).through()); }
     let cursor = if p.hand.is_some() { Cursor::Cross } else { match p.hot.and_then(App::paper_pick) { Some(On::Size(_) | On::View(_) | On::Table(_)) => Cursor::Move, Some(On::Cell(i)) if v.a.sheet_now().is_some_and(|s| writes(s, i)) => Cursor::Text, _ => Cursor::Arrow } };
     e = e.kid(row().cover().id("stage").cursor(cursor).raw(|r, _| Some(act(move |a| a.on_stage(r)))));
     e = e.kid(col().abs(None, Some(12.0), Some(12.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.9)).ring(0.5, t.line).solid().kid(ib_of(t, "fit", 32.0, 19.0, false, act(|a| a.paper_fit())).h(31.0).id("paper-fit").tip("Whole sheet", "F6", "")));

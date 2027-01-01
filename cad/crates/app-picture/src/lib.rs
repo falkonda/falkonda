@@ -2,6 +2,7 @@
 //! Knows neither the window nor the kernel.
 pub mod apart;
 pub mod base;
+pub mod clip;
 pub mod film;
 pub mod label;
 pub mod letters;

@@ -131,6 +131,7 @@ impl App {
     /// Whether there is something to run: a joint that moves, or a part that can fall on another.
     pub fn can_run(&self) -> bool { self.asm().is_some_and(|a| a.doc.mech.joints().iter().any(|j| j.on && j.kind.free() > 0) || a.doc.mech.components().len() > 1 && !a.unheld().is_empty()) }
     pub fn open_run(&mut self) {
+        self.close_howto();
         if self.asm().is_none() { self.tell("Open an assembly first", None); return; }
         if !self.can_run() { self.tell("This needs a joint that moves, or a part that is loose", None); return; }
         self.asm_halt();

@@ -168,7 +168,7 @@ impl Run<'_> {
                 let (r, h, c) = (q.head.0 / 2.0, q.head.1, 0.08 * q.d);
                 let row = [vec![(5, 0.0, h, 0.0), (6, r - c, h, 0.0), (7, r, h - c, 0.0), (8, r, 0.0, 0.0)], shank(q.d, q.pitch, 0.0, -len)].concat();
                 all.push(self.socket(s, &f, &row, (h, q.key, t))?);
-                wound = Some(2.0 * q.d + 12.0);
+                wound = Some(2.0 * q.d + if q.is_inch() { 12.7 } else { 12.0 });
             }
             Make::Button { q, w, k, flat, r, s: key, t } => {
                 let least = 1.15 * q.pitch;
@@ -179,15 +179,15 @@ impl Run<'_> {
                 let bow = -((far / 2.0 / r.max(far / 2.0)).asin() / 2.0).tan();
                 let row = [vec![(5, 0.0, k, 0.0), (6, flat / 2.0, k, bow), (7, w / 2.0, rim, 0.0), (8, w / 2.0, 0.0, 0.0)], shank(q.d, q.pitch, 0.0, -len)].concat();
                 all.push(self.socket(s, &f, &row, (k, key, t))?);
-                wound = Some(2.0 * q.d + 12.0);
+                wound = Some(2.0 * q.d + if q.is_inch() { 12.7 } else { 12.0 });
             }
             Make::Sunk { q, sharp, w, s: key, t } => {
-                let (rim, deep) = ((sharp - w) / 2.0, (sharp - q.d) / 2.0);
+                let (rim, deep) = (q.cone_deep(sharp, w), q.cone_deep(sharp, q.d));
                 let least = deep + 1.15 * q.pitch;
                 if len < least { return Err(short(least).into()); }
                 let row = [vec![(5, 0.0, 0.0, 0.0), (6, w / 2.0, 0.0, 0.0), (7, w / 2.0, -rim, 0.0)], shank(q.d, q.pitch, -deep, -len)].concat();
                 all.push(self.socket(s, &f, &row, (0.0, key, t))?);
-                wound = Some(2.0 * q.d + 12.0);
+                wound = Some(2.0 * q.d + if q.is_inch() { 12.7 } else { 12.0 });
             }
             Make::Hex { q, s: key, k } => {
                 let least = 1.15 * q.pitch;

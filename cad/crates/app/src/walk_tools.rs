@@ -458,7 +458,7 @@ fn holes_for_every_screw() {
 fn a_hole_has_its_numbers_first() {
     let mut d = Desk::block("first", 60.0, 40.0, 12.0);
     let whole = d.volume();
-    d.go("key H; click Sunk; click Stops at; click ⌀");
+    d.go("key H; click Sunk; click Stops at; click Own size");
     let names = ["Bore", "Seat", "Seat depth", "Depth", "Head", "Stops at"];
     for n in names { assert!(d.says(n), "{n} is not there before the first click"); }
     // Tab goes through them in the order they stand in
@@ -516,16 +516,16 @@ fn the_bar_follows_the_work() {
     let draws = |d: &Desk| crate::sketch::DRAW.iter().filter(|p| d.s.f.ui.tree.n.iter().any(|e| e.key == key(("draw", p.id)))).count();
     let mut d = Desk::empty("bar");
     d.go("size 2560x1200; wait 50");
-    assert_eq!(bar(&d), ["sketch", "extrude"]);
+    assert_eq!(bar(&d), ["sketch", "extrude", "form"]);
     // L begins a sketch, with the line in the hand
     d.go("key L; key 1; wait 50");
     assert_eq!(d.app().session().and_then(|s| s.tool.as_ref()).map(|t| t.id()), Some("line"));
     assert_eq!((bar(&d).len(), draws(&d)), (0, crate::sketch::DRAW.len()));
     d.go("key Esc; key R").click(-10.0, -10.0).click(10.0, 10.0).go("key Esc; key Esc; click Done; wait 600");
-    assert_eq!((bar(&d), draws(&d)), (vec!["sketch", "extrude", "revolve", "sweep", "loft"], 0));
+    assert_eq!((bar(&d), draws(&d)), (vec!["sketch", "extrude", "revolve", "sweep", "loft", "form"], 0));
     // while a tool is in the hand nothing moves, afterwards the tools for solids are there
     d.go("key E; type 8; wait 300");
-    assert_eq!(bar(&d).len(), 5);
+    assert_eq!(bar(&d).len(), 6);
     d.go("key Enter; wait 100");
     let one = bar(&d);
     assert!(["hole", "round", "pattern", "split", "measure"].iter().all(|t| one.contains(t)), "{one:?}");
@@ -549,10 +549,11 @@ fn the_bar_follows_the_work() {
 #[test]
 fn a_tool_says_what_it_waits_for() {
     let check = |d: &mut Desk, wanted: &str| {
-        for t in crate::table::TOOLS.iter().filter(|t| !matches!(t.id, "case" | "norm" | "image")) {
+        for t in crate::table::TOOLS.iter().filter(|t| !matches!(t.id, "case" | "norm" | "image" | "nest")) {
             let lacks = d.app().lacks(t.id);
             d.tool(t.id).go("wait 20");
-            let runs = d.app().tool().is_some() || d.app().session().is_some() || d.app().laid().is_some();
+            let runs = d.app().tool().is_some() || d.app().session().is_some() || d.app().shaping().is_some() || d.app().laid().is_some() || d.app().makes().is_some()
+                || d.app().check().is_some() || d.app().work().is_some_and(|w| w.scene.mode != app_stage::Mode::Normal);
             if lacks.is_none() && !runs { panic!("{wanted}: {} does not start: {}", t.id, d.told()); }
             d.go("key Esc; key Esc; key Esc; key Esc; wait 20");
         }
@@ -573,4 +574,47 @@ fn nothing_can_be_cut_open_too() {
     for _ in 0..6 { d.go("key Ctrl Z; wait 50"); }
     assert!(d.app().work().is_some_and(|w| w.shown.is_empty()), "something is left");
     d.go("key X; wait 50; key F6; wait 50; key Ctrl Y; key Ctrl Y; wait 300");
+}
+
+/// The bodies that are joined are gone from the part, but the card still tells them apart.
+#[test]
+fn joined_bodies_keep_their_names() {
+    let mut d = Desk::sketch("combine-names");
+    d.go("key R").click(-10.0, -10.0).go("type 40; key Tab; type 20; key Enter; key Esc; key Enter; key E; type 10; key Enter").tool("split").go("key Enter");
+    let w = d.app().work().unwrap();
+    let names: Vec<String> = w.bodies().iter().map(|b| w.body_name(*b)).collect();
+    assert_eq!(names.len(), 2);
+    let b = w.bodies();
+    d.tool("combine").go("wait 300");
+    let w = d.app().work().unwrap();
+    assert_eq!(w.bodies().len(), 1);
+    assert_eq!(b.iter().map(|b| w.body_name(*b)).collect::<Vec<_>>(), names);
+    assert_ne!(names[0], names[1]);
+}
+
+/// A page that needs the finished shape says what is in its way, instead of working for ever.
+#[test]
+fn pages_say_that_a_step_does_not_fit() {
+    let mut d = Desk::new("stuck");
+    // a wire that is thicker than the way from turn to turn
+    d.go("home; click New project; key Enter; key Shift W; key Enter; key W; wait 300; click 1532 459 +ctrl; key 9; key Enter; wait 300");
+    assert!(d.app().work().unwrap().stuck());
+    for page in ["Strength and heat", "Drawing", "Picture"] {
+        d.go(&format!("key Esc; click {page}; wait 300"));
+        assert!(d.says("Wire does not fit"), "{page}");
+        for never in ["Working it out", "is being made", "Making the drawing", "Getting ready"] { assert!(!d.says(never), "{page}: {never}"); }
+        d.go("click Show the step; wait 300");
+        assert!(d.app().page().is_none() && d.app().paper().is_none() && d.app().test().is_none());
+    }
+    for page in ["Can it be made", "Nest", "3D print", "Mill"] {
+        d.go(&format!("key Esc; key Ctrl K; type {page}; wait 100; key Enter; wait 300"));
+        assert!(d.app().makes().is_some() || d.app().nests().is_some() || d.app().prints().is_some() || d.app().mills().is_some(), "{page}");
+        assert!(d.says("Wire does not fit"), "{page}");
+        d.go("click Show the step; wait 300");
+        assert!(d.app().makes().is_none() && d.app().nests().is_none() && d.app().prints().is_none() && d.app().mills().is_none());
+    }
+    d.go("click Export; wait 200");
+    assert!(d.says("A step does not fit. The file would hold the last shape that worked."));
+    d.go("click Show the step; wait 200");
+    assert!(d.app().sheet.is_none());
 }

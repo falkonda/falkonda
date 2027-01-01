@@ -23,7 +23,7 @@ const LAYERS: [Sheet; 12] = [
 fn layer(l: Layer) -> &'static str { match l { Layer::Visible => "VISIBLE", Layer::Hidden => "HIDDEN", Layer::Thin | Layer::Shade => "THIN", Layer::Centre => "CENTRE", Layer::Hatch => "HATCH", Layer::Sizes => "SIZES", Layer::Frame => "FRAME" } }
 
 /// Pieces of a line, each to the next point: straight, or bent by the tangent of a quarter of its angle, to the left when above zero.
-pub(crate) fn arcs(p: &[Vec2], tol: f64) -> Vec<(Vec2, f64)> {
+pub fn arcs(p: &[Vec2], tol: f64) -> Vec<(Vec2, f64)> {
     let mut out: Vec<(Vec2, f64)> = vec![];
     let mut i = 0;
     // the bend with which one arc follows all points between two of them
@@ -66,10 +66,10 @@ pub(crate) fn arcs(p: &[Vec2], tol: f64) -> Vec<(Vec2, f64)> {
 /// Points so close together that arcs through them are as good as the curve.
 fn dense(t: &Trace) -> Vec<Vec2> { t.points(CLOSE * 0.25) }
 
-struct Writer { out: String, h: f64, bounds: Rect }
+struct Writer { out: String, h: f64, bounds: Rect, own: Vec<Sheet> }
 
 impl Writer {
-    fn new(h: f64) -> Self { Self { out: String::new(), h, bounds: Rect::EMPTY } }
+    fn new(h: f64) -> Self { Self { out: String::new(), h, bounds: Rect::EMPTY, own: vec![] } }
     fn code(&mut self, c: u32, v: &str) { self.out.push_str(&format!("{c:>3}\r\n{v}\r\n")); }
     fn num(&mut self, c: u32, v: f64) { let v = if v.is_finite() { v } else { 0.0 }; let v = if v.abs() < 5e-10 { 0.0 } else { v }; let s = format!("{v:.9}"); let s = s.trim_end_matches('0'); let s = if s.ends_with('.') { format!("{s}0") } else { s.to_string() }; self.code(c, &s); }
     /// Up is up in the file.
@@ -172,7 +172,7 @@ impl Writer {
             for b in bits { w.num(49, *b); }
         }
         // only layers that are used, so that nobody looks for something on an empty one
-        let used: Vec<&Sheet> = LAYERS.iter().filter(|l| self.out.contains(&format!("  8\r\n{}\r\n", l.name))).collect();
+        let used: Vec<&Sheet> = self.own.iter().chain(&LAYERS).filter(|l| self.out.contains(&format!("  8\r\n{}\r\n", l.name))).collect();
         for (c, v) in [(0, "ENDTAB"), (0, "TABLE"), (2, "LAYER"), (70, &(used.len() + 1).to_string())] { w.code(c, v); }
         for l in std::iter::once(&Sheet { name: "0", color: 7, line: "CONTINUOUS" }).chain(used) { for (c, v) in [(0, "LAYER"), (2, l.name), (70, "0"), (62, &l.color.to_string()), (6, l.line)] { w.code(c, v); } }
         for (c, v) in [(0, "ENDTAB"), (0, "TABLE"), (2, "STYLE"), (70, "1"), (0, "STYLE"), (2, "STANDARD"), (70, "0"), (40, "0.0"), (41, "1.0"), (50, "0.0"), (71, "0"), (42, "3.5"), (3, "isocp"), (4, ""), (0, "ENDTAB"), (0, "ENDSEC"), (0, "SECTION"), (2, "BLOCKS"), (0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES")] { w.code(c, v); }
@@ -243,6 +243,28 @@ impl Outline {
     }
     /// How much of the sheet stays.
     pub fn area(&self) -> f64 { let a = |v: &Vec<Vec<Trace>>| v.iter().map(|l| crate::trace::area(l).abs()).sum::<f64>(); a(&self.outside) - a(&self.holes) }
+}
+
+/// A line for a machine: its layer, its places with y upwards, each with the bend to the next one (the tangent of a quarter of its angle, above
+/// zero to the left), and whether it is closed.
+pub struct Bent { pub on: usize, pub at: Vec<(Vec2, f64)>, pub closed: bool }
+/// Lines in the order they are cut, on layers of these names and colours.
+pub fn lines_dxf(layers: &[(&'static str, u32)], lines: &[Bent]) -> String {
+    let mut w = Writer::new(0.0);
+    w.own = layers.iter().map(|l| Sheet { name: l.0, color: l.1, line: "CONTINUOUS" }).collect();
+    let up = |p: &[(Vec2, f64)]| -> Vec<(Vec2, f64)> { p.iter().map(|(p, k)| (Vec2::new(p.x, -p.y), -k)).collect() };
+    for l in lines {
+        let on = layers[l.on].0;
+        let mut at = up(&l.at);
+        match (&l.at[..], l.closed) {
+            // a full circle, as every machine knows it
+            ([a, b], true) if a.1.abs() == 1.0 && a.1 == b.1 => w.trace(on, &Trace::circle((at[0].0 + at[1].0) * 0.5, 0.5 * a.0.dist(b.0))),
+            ([a, _], false) if a.1 == 0.0 => w.trace(on, &Trace::Line { a: at[0].0, b: at[1].0 }),
+            (_, true) => { at.push(at[0]); w.bent(on, &at, true); }
+            _ => w.bent(on, &at, false),
+        }
+    }
+    w.done()
 }
 
 #[cfg(test)]

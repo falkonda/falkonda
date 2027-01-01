@@ -21,15 +21,31 @@ Press `X` to cut the view open. The part stays whole. **Along**, **Across** and 
 Take it to see whether walls are thick enough, whether a screw reaches its thread, and whether two parts touch inside.
 **Look straight at it** turns the view square to the cut. **Keep open** lets you go on working with the open view.
 
+The card also tells the area of the cut, its thinnest wall, and how stiff and strong a beam with this section is.
+
 ## Checks
 
-With nothing chosen the right side shows weight, size and **Checks**:
+With nothing chosen the right side shows weight, size and **Checks**. **Inertia** beside the weight opens the moments of inertia. The checks tell:
 
 - whether every step works,
 - whether the body is closed, without which it can't be printed or made,
 - the thinnest wall. **Show** beside it points at it.
 
-Look here before you print or export. Whether the part holds a load says [Strength and heat](strength-and-heat.md).
+Look here before you print or export. **Can it be made?** beside it goes further: it judges printing, milling, sheet metal and moulding, and
+mends much with one click: [Can it be made?](can-it-be-made.md). Whether the part holds a load says [Strength and heat](strength-and-heat.md).
+
+## Are surfaces smooth?
+
+The button **How it looks** below the cube has four checks. They stand in **All tools** too, and `Esc` ends them.
+
+- **Zebra stripes** break at a corner and have a kink where only the direction is equal.
+- **Reflection lines** show the same, but they stay on the part while it turns. Choose the axis of the lamps and how many there are.
+- **Curvature** colours how strongly the faces bend, with the radius at both ends of the scale. Blue is hollow, red bulges outwards, pale is flat.
+- **Edge joins** measures every edge: the gap in millimetres, the angle, and the jump of the curvature in percent. Teal lines have the same bend,
+  blue ones are smooth, orange ones are corners, and red ones have a gap. The worst places get a red dot.
+
+Click an edge while **Edge joins** is on, and its numbers stand at the right. With **Measure** click two open edges of different surfaces. The numbers
+come from the surfaces themselves, not from the triangles on the screen. An edge counts as **Same bend** below 0.001 mm, 0.05° and 1 %.
 
 ## What it is made of
 

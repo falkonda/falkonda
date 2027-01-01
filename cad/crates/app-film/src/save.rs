@@ -29,6 +29,7 @@ pub fn project(q: &Save, built: &Built) -> Result<Project, String> {
     // whatever a joint holds is in it, too
     let mut bodies = q.bodies.clone();
     for g in q.joints.list.iter().flat_map(|j| j.a.iter().chain(&j.b)) { if place(g, &bodies).is_none() { bodies.push(g.clone()); } }
+    for g in q.joints.cables.iter().flat_map(|c| &c.ends) { if place(g, &bodies).is_none() { bodies.push(g.clone()); } }
     let mut m = q.joints.build(&bodies, built)?;
     let (mut all, mut doc) = (Project::new(&q.name), Assembly::new(&q.name));
     doc.pic = app_doc::pic::Pic { bodies: Default::default(), ..q.pic.clone() };
@@ -51,14 +52,20 @@ pub fn project(q: &Save, built: &Built) -> Result<Project, String> {
     }
     // a copy has its origin where the first one has it, so whatever is said in its own terms changes with it
     let ids: Vec<_> = m.asm.joints().iter().map(|j| j.id).collect();
+    let turned: Vec<(CompId, Place)> = moved.iter().map(|(c, at)| (*c, at.inverse())).collect();
     for (c, at) in moved {
         let world = at.then(&m.asm.world(c));
         let back = at.inverse();
         for j in &ids { m.asm.edit(*j, |j| for s in [&mut j.a, &mut j.b] { if s.on == c { (s.at, s.z, s.x) = (back.point(s.at), back.dir(s.z), back.dir(s.x)); } }).map_err(|e| e.why)?; }
         m.asm.set_world(c, world).map_err(|e| e.why)?;
     }
+    for (k, l) in q.joints.cables.iter().enumerate() { if let Some(c) = l.on(&bodies, &m.comps, &|_| kern_math::Transform::IDENTITY) { doc.cables.insert(k as u32 + 1, c); } }
+    for (c, back) in turned { for s in doc.cables.values_mut().flat_map(|q| &mut q.stops).filter(|s| s.on == c.number()) {
+        let (p, w) = (back.point(s.p()), s.w().map(|w| back.dir(w)));
+        (s.at, s.way) = ([p.x, p.y, p.z], w.map(|w| [w.x, w.y, w.z]));
+    } }
     if !m.asm.solve().ok { return Err("the joints do not hold".into()); }
-    doc.mech = m.asm;
+    (doc.mech, doc.drives) = (m.asm, m.drives);
     all.add(What::Assembly(doc));
     Ok(all)
 }

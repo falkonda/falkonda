@@ -46,11 +46,11 @@ impl Work {
         out
     }
     /// Whether the document shows a body on the stage.
-    fn shows(&self, i: usize) -> bool { match &self.asm { Some(a) => a.pieces.get(i).is_some_and(|p| !p.is().hide && !a.doc.hidden(p.comp)), None => self.shown.get(i).is_some_and(|s| !self.part.look(s.solid.id).hide) } }
+    fn shows(&self, i: usize) -> bool { match &self.asm { Some(a) => a.howto.as_ref().and_then(|h| h.stands(i)).map_or_else(|| a.pieces.get(i).is_some_and(|p| !p.is().hide && !a.doc.hidden(p.comp)), |s| s.0), None => self.shown.get(i).is_some_and(|s| !self.part.look(s.solid.id).hide) } }
     /// A component the list was used for shows as picked, also when it runs into something.
     pub fn is_found(&self, c: CompId) -> bool { matches!((self.sight.goal, &self.asm), (Some(Goal::Comp(g)), Some(a)) if a.sel == [On::Comp(g)] && a.doc.mech.is_in(c, g)) }
     fn still_picked(&self, g: Goal) -> bool {
-        self.tool.is_none() && self.sketch.is_none() && match (g, &self.asm) { (Goal::Comp(c), Some(a)) => a.sel == [On::Comp(c)], (Goal::Body(b), None) => matches!(self.one().map(|p| &p.what), Some(Sel::Body(q)) if *q == b), _ => false }
+        self.tool.is_none() && !self.drawing() && match (g, &self.asm) { (Goal::Comp(c), Some(a)) => a.sel == [On::Comp(c)], (Goal::Body(b), None) => matches!(self.one().map(|p| &p.what), Some(Sel::Body(q)) if *q == b), _ => false }
     }
     /// Shows what was found, also when it is hidden, and lets the others step back. When something else is picked all is as before.
     pub fn sight_paint(&mut self, at_once: bool) {
@@ -84,7 +84,7 @@ impl Work {
     }
     /// The view stands where the list has brought it.
     fn sight_stands(&self) -> bool { self.sight.at == Some(self.flight_end()) }
-    pub fn can_go_back(&self) -> bool { self.sight.was.is_some() && self.tool.is_none() && self.sketch.is_none() }
+    pub fn can_go_back(&self) -> bool { self.sight.was.is_some() && self.tool.is_none() && !self.drawing() }
     /// Another view was chosen: there is nothing to go back to any more.
     pub fn sight_over(&mut self) { (self.sight.was, self.sight.at) = (None, None); }
 }
@@ -92,7 +92,7 @@ impl Work {
 impl App {
     /// Goes to what was clicked in the list. It has to be picked already.
     pub fn find_on_stage(&mut self, g: Goal) {
-        if self.page().is_some() || self.paper().is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() { return; }
+        if self.page().is_some() || self.paper().is_some() || self.test().is_some() || self.makes().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.nests().is_some() { return; }
         let (now, ms, t) = (self.clock, self.flight(), self.t);
         let Some(w) = self.work_mut().filter(|w| w.film.is_none() && w.still_picked(g)) else { return };
         let own = w.things_of(g);

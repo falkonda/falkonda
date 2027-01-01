@@ -54,11 +54,11 @@ Where they meet in several curves the card lets you choose one. The curve follow
 **Bridge curve** closes the gap between two curves. Click a line of a sketch, an edge or a curve near the end where the bridge begins, then
 the second one near its end. For each end you choose how the bridge goes over:
 
-- **Corner**: it only touches.
-- **Smooth**: it goes on in the same direction.
-- **Same bend**: it also bends as much as the curve does there, so that no eye finds the place where one ends.
+- **Position**: it only touches.
+- **Tangent**: it goes on in the same direction.
+- **Curvature**: it also bends as much as the curve does there, so that no eye finds the place where one ends.
 
 More pull keeps it longer in the direction it begins with. With **One curve with both** the bridge and the two it joins become a single
 curve, for example for a pipe or a wire along all of it. Both ends of the same curve close it.
 
-Next: [Surfaces](surfaces.md).
+Next: [Forms](forms.md).

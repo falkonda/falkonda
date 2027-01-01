@@ -11,4 +11,15 @@
 - The names of the fields are those in `.github/ISSUE_TEMPLATE` of falkonda/falkonda. Change both together.
 - A page of the web opens on Windows through `rundll32`; the file manager opens a folder instead if the address has a "?" in it (`desk::show`).
 - **Not tried:** the question on a real Windows and Mac, and the length there.
-- **Not built:** usage numbers. Nothing is counted or sent.
+
+## Usage numbers
+
+- **Switched off for everybody:** `ecad_count::ADDRESS` is empty, so the page with the switch does not show and nothing is counted. It goes
+  online only after a clear go, and when a public privacy page names who is responsible and how to reach them.
+- **Rules:** starts off; no number that stands for a person or computer; no design, name of a file or text. `Show what is sent` shows the
+  message itself. A no deletes what was not sent yet. Without a yes no file is written.
+- **Where:** `ecad-count` counts into `counts/days.json` of the CAD app's data folder, shared by all windows, and sends each day once it is over.
+  Only names that stand in the program can be counted (`tool(&'static str)`). The switch is in the settings of the CAD app (`counts.rs` there), as
+  the board window comes only inside of it. The hook of the CAD app for panics counts faults of both.
+- **Server:** [`counter/`](../../../counter/README.md), sums only.
+- **To try it:** `FALKONDA_COUNT_TO=http://127.0.0.1:8799/` and the server on the own computer. Tried on Linux from the real window to the sums.
