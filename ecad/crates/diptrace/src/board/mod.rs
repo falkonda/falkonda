@@ -213,6 +213,7 @@ impl<'a> Converter<'a> {
             sizes: Vec::new(),
             top,
             bottom,
+            joined: Default::default(),
             micro: false,
             net,
             locked: false,

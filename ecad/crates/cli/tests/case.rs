@@ -48,3 +48,41 @@ fn a_board_in_its_case() {
     assert!(run(&["case", "device.kicad_pcb", "--made-of", "butter"]).1.contains("no material that is known"));
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn all_boards_of_a_product_in_one_case() {
+    let folder = std::env::temp_dir().join(format!("ecad-packed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    device::set::write_set(&folder, 30.0, device::set::RIGHT).unwrap();
+    let run = |options: &[&str]| ecad(options, &folder);
+    let read = |options: &[&str]| -> serde_json::Value {
+        let (_, says) = run(&[&["case", "set.ecad_product", "case.step", "--json"], options].concat());
+        serde_json::from_str(&says).unwrap_or_else(|_| panic!("{says}"))
+    };
+    let (code, says) = run(&["case", "set.ecad_product"]);
+    assert!(code != Some(0) && says.contains("which case?"), "{says}");
+    let (code, says) = run(&["case", "set.ecad_product", "case.step"]);
+    assert_eq!(code, Some(1), "{says}");
+    assert!(says.contains("The cable main.J3 – side.J1 is too short: it has 30 mm"), "{says}");
+    assert!(says.contains("main gives top 5 V and 106 mA on +5V") && says.contains("top itself gets about 2"), "{says}");
+
+    // A longer cable is what it asked for.
+    assert_eq!(run(&["product", "set.ecad_product", "join", "main.J3", "side.J1", "--cable", "80"]).0, Some(0));
+    let all = read(&["--no-warmth"]);
+    let wrong = |all: &serde_json::Value| all["findings"].as_array().unwrap().iter().filter(|f| f["level"] == "wrong").map(|f| f["title"].to_string()).collect::<Vec<_>>();
+    assert!(wrong(&all).is_empty() && all["boards"].as_array().unwrap().iter().all(|b| b["is_in"] == true), "{all:#}");
+    assert!(all["cables"][0]["way_mm"].as_f64().unwrap() > 35.0);
+
+    // Boards are moved and left out by their names, and kept if one asks for it.
+    let moved = read(&["--no-warmth", "--board", "side", "--move", "0,0,2"]);
+    let high = |v: &serde_json::Value, b: usize| v["boards"][b]["at"][2].as_f64().unwrap();
+    assert!((high(&moved, 2) - high(&all, 2) - 2.0).abs() < 1e-6 && high(&moved, 0) == high(&all, 0));
+    let (_, says) = run(&["case", "set.ecad_product", "case.step", "--no-warmth", "--outside", "side", "--keep"]);
+    assert!(says.contains("Kept in"), "{says}");
+    let (_, says) = run(&["case", "set.ecad_product", "--no-warmth", "--json"]);
+    let kept: serde_json::Value = serde_json::from_str(&says).unwrap();
+    assert_eq!((&kept["boards"][2]["is_in"], &kept["boards"][0]["is_in"]), (&false.into(), &true.into()));
+    let (code, says) = run(&["case", "set.ecad_product", "--no-warmth", "--board", "moon", "--move", "0,0,2"]);
+    assert!(code != Some(0) && says.contains("moon"), "{says}");
+    std::fs::remove_dir_all(folder).unwrap();
+}

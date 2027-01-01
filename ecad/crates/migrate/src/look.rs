@@ -83,6 +83,7 @@ impl Plan {
         let kinds: Vec<_> = files.into_par_iter().map(|f| (kind(&f.file), f)).collect();
         let mut designs = Vec::new();
         let mut libraries = Vec::new();
+        let mut factory = Vec::new();
         for (kind, found) in kinds {
             match kind {
                 Ok(None) if has_ending(&found.file, "zip") && has_parts(&found.file) => {
@@ -91,6 +92,7 @@ impl Plan {
                 Ok(None) => {}
                 Ok(Some(Kind::Design(more))) => designs.push((found, more)),
                 Ok(Some(Kind::Library)) => libraries.push(found),
+                Ok(Some(Kind::Factory(kind))) => factory.push((found, kind)),
                 Ok(Some(Kind::Own)) => plan.own.push(found),
                 Ok(Some(Kind::Other(program))) => {
                     plan.others.entry(program).or_default().push(found.shown);
@@ -98,7 +100,11 @@ impl Plan {
                 Err(e) => plan.unreadable.push((found.shown, e.to_string())),
             }
         }
-        plan.designs = with_goals(of_their_own(designs, &mut plan.unreadable));
+        let theirs: Vec<&Path> = designs.iter().map(|(f, _)| f).chain(&plan.own).filter_map(|f| f.shown.parent()).collect();
+        let sets = of_factories(factory, &theirs, &mut plan.unreadable);
+        let mut all = of_their_own(designs, &mut plan.unreadable);
+        all.extend(sets);
+        plan.designs = with_goals(all);
         plan.libraries = grouped(libraries);
         plan.unreadable.sort();
         Ok(plan)
@@ -159,6 +165,48 @@ fn walk(
         }
     }
     Ok(())
+}
+
+/// One file for each board among those for factories. Those that were made of a design that is there
+/// too are left out, as the design knows more.
+fn of_factories(
+    files: Vec<(Found, ecad_gerber::open::Kind)>,
+    designs: &[&Path],
+    left: &mut Vec<(PathBuf, String)>,
+) -> Vec<Found> {
+    use ecad_gerber::open::{self, Kind};
+    let real = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_owned());
+    let mut known: HashSet<PathBuf> = HashSet::new();
+    let mut out = Vec::new();
+    for (found, kind) in files {
+        let folder = |p: &Path| p.parent().unwrap_or(Path::new("")).to_owned();
+        // The folder that stands for the board: the one it lies in, or of ODB++ the one of all.
+        let shown = match kind {
+            Kind::Beside => continue,
+            Kind::Packed => found.shown.clone(),
+            Kind::Part => {
+                if known.contains(&real(&folder(&found.file))) {
+                    continue;
+                }
+                let with = open::with(&found.file).unwrap_or_default();
+                known.extend(with.iter().map(|p| real(&folder(p))));
+                known.insert(real(&folder(&found.file)));
+                folder(&found.shown)
+            }
+            Kind::Matrix => folder(&folder(&found.shown)),
+        };
+        // Programs put these files beside the design, or into folders below or beside it.
+        let above = folder(&shown);
+        let place = if matches!(kind, Kind::Packed) { &above } else { &shown };
+        if designs.iter().any(|d| place.starts_with(d) || (!above.as_os_str().is_empty() && d.starts_with(&above))) {
+            let why = "Files for a factory. The design that they were made of is here too, and knows more";
+            left.push((shown, why.to_owned()));
+        } else {
+            let shown = if shown.as_os_str().is_empty() { found.shown } else { shown };
+            out.push(Found { file: found.file, shown });
+        }
+    }
+    out
 }
 
 /// Leaves out the files that come along with another one, so that every design is there once.
@@ -242,8 +290,9 @@ fn with_goals(files: Vec<Found>) -> Vec<Design> {
 }
 
 /// Files that make one library: those of the same name in a folder, such as symbols and
-/// footprints, and all files of a folder that hold a single part each. PADS has a file that says
-/// what belongs together, and if that is the only one in a folder, all pieces there are its own.
+/// footprints, and all files of a folder that hold a single part each. PADS and CADSTAR have a file
+/// that says what belongs together, and if that is the only one in a folder, all pieces there are
+/// its own.
 fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
     let mut groups: BTreeMap<(PathBuf, Option<String>), Vec<Found>> = BTreeMap::new();
     for found in files {
@@ -255,11 +304,11 @@ fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
     }
     let stem_of = |f: &Found| f.shown.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
     let folders: BTreeSet<PathBuf> = groups.keys().map(|k| k.0.clone()).collect();
-    for folder in folders {
-        let own = groups.iter().filter(|(k, _)| k.0 == folder && k.1.is_some());
-        let pieces = own.filter(|(_, all)| all.iter().any(is_piece));
+    for (folder, program) in folders.iter().flat_map(|f| [(f, "PADS"), (f, "CADSTAR")]) {
+        let own = groups.iter().filter(|(k, _)| k.0 == *folder && k.1.is_some());
+        let pieces = own.filter(|(_, all)| all.iter().any(|f| program_of(f) == Some(program)));
         let (main, more): (Vec<_>, Vec<_>) =
-            pieces.partition(|(_, all)| all.iter().any(|f| is_main(&f.shown)));
+            pieces.partition(|(_, all)| all.iter().any(is_main));
         let [(main, _)] = main[..] else { continue };
         let (main, more) = (main.clone(), more.into_iter().map(|m| m.0.clone()).collect::<Vec<_>>());
         let more: Vec<Found> = more.iter().filter_map(|k| groups.remove(k)).flatten().collect();
@@ -267,15 +316,20 @@ fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
     }
     let mut out: Vec<Vec<Found>> = groups.into_values().collect();
     // The first one gives a library its name.
-    out.iter_mut().for_each(|all| all.sort_by_key(|f| (!is_main(&f.shown), stem_of(f))));
+    out.iter_mut().for_each(|all| all.sort_by_key(|f| (!is_main(f), stem_of(f))));
     out
 }
 
-fn is_piece(found: &Found) -> bool {
-    ecad_formats::PIECES.iter().any(|e| has_ending(&found.shown, e))
+/// The program that a piece of a library is of.
+fn program_of(found: &Found) -> Option<&'static str> {
+    let ending = found.shown.extension()?.to_string_lossy();
+    let program = ecad_formats::program_of(&ending)?;
+    (!has_ending(&found.shown, "lib") || is_main(found)).then_some(program)
 }
 
-/// Whether a library file of PADS has the types of parts, which name all the rest.
-pub(crate) fn is_main(path: &Path) -> bool {
-    has_ending(path, "p") || has_ending(path, "pt9")
+/// Whether a library file has the kinds of parts, which name all the rest.
+pub(crate) fn is_main(found: &Found) -> bool {
+    let name = found.shown.to_string_lossy();
+    let is_list = || fs::read(&found.file).is_ok_and(|d| ecad_formats::is_piece(&name, &d));
+    has_ending(&found.shown, "p") || has_ending(&found.shown, "pt9") || has_ending(&found.shown, "lib") && is_list()
 }

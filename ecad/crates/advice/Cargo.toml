@@ -15,6 +15,7 @@ ecad-guide.workspace = true
 ecad-intent.workspace = true
 ecad-poly.workspace = true
 ecad-roles.workspace = true
+ecad-ways.workspace = true
 rayon.workspace = true
 ecad-rules.workspace = true
 ecad-schematic.workspace = true

@@ -43,7 +43,7 @@ impl Talk {
         board: &Board,
         traffic: impl Fn(NetId, Option<Duty>) -> Option<Traffic> + Sync,
     ) -> Vec<Talk> {
-        Signal::all(advisor, board, &traffic).into_iter().map(|signal| Talk { signal }).collect()
+        Signal::all(advisor, board, &traffic, None).into_iter().map(|signal| Talk { signal }).collect()
     }
 
     /// One net, both of a pair, or several with small parts between them.

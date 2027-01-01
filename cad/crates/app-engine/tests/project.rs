@@ -189,3 +189,24 @@ fn a_drawn_line_keeps_its_corners() {
     assert!(l.iter().all(|p| p.y.abs() < 1e-12 || (p.x - 10.0).abs() < 1e-12), "{l:?}");
     assert_eq!(l.len(), 25);
 }
+
+/// Letters are full of short and tightly bent pieces, and each of them becomes a line on a round part.
+#[test]
+fn the_lines_of_a_text() {
+    let e = Engine::default();
+    for (words, tall) in [("Hello", 6.0), ("Falkonda 0123456789", 2.0), ("&@g§ä", 5.0), ("aeos", 1.5)] {
+        let (mut p, _) = shaft();
+        let on = over(&mut p, 40.0);
+        let mut k = Paper::new();
+        let at = k.add_point(Point2::new(-15.0, 0.0)).unwrap();
+        let at = k.dot(at).unwrap().number();
+        let t = Lettering { id: 1, on: at, words: words.into(), tall: tall.into(), ..Default::default() };
+        let s = p.add(Does::Sketch(Sketch { on, draw: Drawing(k), texts: vec![t], ..Default::default() }));
+        let q = p.add(Does::Project(Project { of: s, ..Default::default() }));
+        let b = build(&e, &p);
+        assert!(b.steps.iter().all(|d| d.is == Is::Fine), "{words}: {:?}", b.steps.iter().map(|d| (&d.is, &d.remarks)).collect::<Vec<_>>());
+        fine(&b);
+        assert!(b.trails[&q].len() > 20, "{words}: {}", b.trails[&q].len());
+        for v in b.trails[&q].iter().flat_map(|l| &l.1) { near(v.x.hypot(v.z), 20.0, 1e-3); }
+    }
+}

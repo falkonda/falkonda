@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// How the order numbers of makers begin, where nobody else has the same, and where they are.
-const MAKERS: [(&str, &str); 22] = [
+const MAKERS: [(&str, &str); 25] = [
     ("STM32 STM8 STM6 STSPIN VL53 LSM6 LIS2 LIS3 L78 L99 VN5 VN7", "st.com"),
     (
         "TPS TLV SN74 SN65 SN75 MSP430 MSPM0 DRV8 BQ2 BQ7 CC13 CC25 CC26 UCC INA2 OPA ADS1 TCA9 TMS320 LMR LMZ TXB TXS",
@@ -36,6 +36,9 @@ const MAKERS: [(&str, &str); 22] = [
     ("ACS7 A498 A495 A131", "allegromicro.com"),
     ("ICE40 LCMXO LFE5 LIFCL", "latticesemi.com"),
     ("XC6S XC7 XCZU XCKU", "amd.com"),
+    ("MT40 MT41 MT46 MT47 MT48 MT53 MT60 MT25Q MT29", "micron.com"),
+    ("IS42 IS43 IS45 IS46 IS61 IS62 IS66 IS25", "issi.com"),
+    ("S25F S25H S26K S27K S28H", "infineon.com"),
 ];
 
 /// Whether one asks for a certain part, such as `TPS54331DR`, and not for `opamp` or `100nF`.
@@ -73,6 +76,12 @@ pub fn page(order: &str) -> String {
     format!("https://duckduckgo.com/?q={query}+datasheet+filetype%3Apdf{at}")
 }
 
+/// The page to open for the signal model (IBIS) of a part, as [`page`] does it.
+pub fn model_page(order: &str) -> String {
+    let page = page(order);
+    page.replacen("+datasheet+filetype%3Apdf", "+IBIS+model", 1)
+}
+
 /// Where the browser of this user saves files.
 pub fn downloads() -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?);
@@ -92,12 +101,13 @@ fn folder_in(text: &str, home: &Path) -> Option<PathBuf> {
     })
 }
 
-/// A data sheet that a person is about to save.
+/// A data sheet or another file that a person is about to save.
 #[derive(Clone, Debug)]
 pub struct Awaited {
     pub order: String,
     pub folder: PathBuf,
-    /// The PDFs in the folder as they were at the last look.
+    endings: &'static [&'static str],
+    /// The files in the folder as they were at the last look.
     seen: HashMap<PathBuf, Seen>,
 }
 
@@ -111,14 +121,19 @@ struct Seen {
 
 impl Awaited {
     pub fn new(order: &str, folder: PathBuf) -> Awaited {
-        let seen = pdfs(&folder).map(|(f, s)| (f, Seen { is_done: true, ..s })).collect();
-        Awaited { order: order.trim().to_owned(), folder, seen }
+        Awaited::of(order, folder, &["pdf"])
     }
 
-    /// The PDFs that have come since the last look. Each is given once, when it no longer grows.
+    /// Files with other endings, in small letters.
+    pub fn of(order: &str, folder: PathBuf, endings: &'static [&'static str]) -> Awaited {
+        let seen = files(&folder, endings).map(|(f, s)| (f, Seen { is_done: true, ..s })).collect();
+        Awaited { order: order.trim().to_owned(), folder, endings, seen }
+    }
+
+    /// The files that have come since the last look. Each is given once, when it no longer grows.
     pub fn look(&mut self) -> Vec<PathBuf> {
         let mut out = Vec::new();
-        for (file, now) in pdfs(&self.folder) {
+        for (file, now) in files(&self.folder, self.endings) {
             let last = self.seen.get(&file).copied();
             let is_same = last.is_some_and(|l| (l.size, l.changed) == (now.size, now.changed));
             let was_done = is_same && last.is_some_and(|l| l.is_done);
@@ -133,10 +148,10 @@ impl Awaited {
     }
 }
 
-fn pdfs(folder: &Path) -> impl Iterator<Item = (PathBuf, Seen)> {
+fn files(folder: &Path, endings: &'static [&'static str]) -> impl Iterator<Item = (PathBuf, Seen)> {
     let all = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path());
-    let pdfs = all.filter(|f| f.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")));
-    pdfs.filter_map(|file| {
+    let right = all.filter(|f| f.extension().is_some_and(|e| endings.iter().any(|o| e.eq_ignore_ascii_case(o))));
+    right.filter_map(|file| {
         let about = std::fs::metadata(&file).ok()?;
         let seen = Seen { size: about.len(), changed: about.modified().ok(), is_done: false };
         Some((file, seen))
@@ -165,6 +180,12 @@ mod tests {
         for no in ["opamp", "100nF", "4k7", "usb c", "10.5V", "R"] {
             assert!(!is_order(no), "{no}");
         }
+    }
+
+    #[test]
+    fn signal_models_are_looked_for_at_the_maker() {
+        let page = model_page("MT41K256M16TW-107");
+        assert!(page.contains("+IBIS+model") && page.contains("micron.com") && !page.contains("pdf"), "{page}");
     }
 
     #[test]

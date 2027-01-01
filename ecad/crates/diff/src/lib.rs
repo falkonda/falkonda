@@ -4,6 +4,7 @@
 //! different, such as a part that moved on its page, is kept apart from what works differently.
 
 mod board;
+mod factory;
 mod gist;
 mod links;
 mod pages;
@@ -11,6 +12,7 @@ mod rules;
 mod state;
 
 pub use board::{Same, boards, same};
+pub use factory::{Beside, beside};
 pub use pages::{designs, same_sheets};
 pub use rules::rules;
 pub use state::{Commit, State, What, between, commits, file_texts, git_texts, other_side};

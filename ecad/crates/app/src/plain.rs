@@ -1,82 +1,83 @@
 //! What the checks find, in words that need no other program to be understood. KiCad's own words stand below
 //! them once a mistake is open, so that one can look them up.
 
+use ecad_say::{Said, say, code};
 use crate::facts::connected;
 use ecad_drc::Kind as OnBoard;
 use ecad_erc::Kind as OnPage;
 
 /// What is wrong on a page.
-pub(crate) fn on_page(kind: OnPage) -> &'static str {
+pub(crate) fn on_page(kind: OnPage) -> Said {
     use OnPage::*;
     match kind {
-        DuplicateSheetNames => "Two sheets have the same name",
-        EndpointOffGrid => "Pin or wire beside the grid",
-        PinNotConnected => "Pin or label is not connected",
-        PinNotDriven => "Input gets no signal",
-        PowerPinNotDriven => "Nothing says where this supply comes from",
-        DuplicatePins => "Two pins with one number are on different nets",
-        WiredImplicitPower => "Hidden supply pin is joined twice, by a wire and by its name",
-        PinToPin => "Two pins work against each other",
-        HierLabelMismatch => "Sheet and page don't have the same connections",
-        FourWayJunction => "Four wires meet in one point",
-        LabelMultipleWires => "Label lies on more than one wire",
-        NoConnectConnected => "Pin is marked as unused, but connected",
-        NoConnectDangling => "“Not used” mark without a pin",
-        LabelDangling => "Label is not on a wire",
-        IsolatedPinLabel => "Nothing else has the name of this label",
-        SimilarLabels => "Two names differ only in capital letters",
-        SimilarPower => "Two supplies differ only in capital letters",
-        SimilarLabelAndPower => "Label and supply differ only in capital letters",
-        SingleGlobalLabel => "Label for all sheets is there only once",
-        SameLocalGlobalLabel => "One name for this sheet and for all sheets",
-        SameLocalGlobalPower => "One supply name for this sheet and for all sheets",
-        DifferentUnitFootprint => "Halves of one part have different footprints",
-        DifferentUnitNet => "Halves of one part put a shared pin on different nets",
-        BusDefinitionConflict => "A bus has different lines on different sheets",
-        MultipleNetNames => "One net has several names",
-        NetNotBusMember => "Net doesn't belong to the bus it is drawn on",
-        BusToBusConflict => "Two buses are joined that have no line in common",
-        BusToNetConflict => "A bus is joined to a single wire",
-        GroundPinNotGround => "Ground pin is not on ground",
-        StackedPinName => "Name of a pin looks like a list of pins",
-        FieldNameWhitespace => "Name of a field begins or ends with a space",
-        EmptyLabelName => "Label without a name",
-        EmptyPowerValue => "Power symbol without a name",
-        DuplicateSheetSuffix => "Copies of a sheet give their parts the same names",
-        RefSuffixMismatch => "Name of a part doesn't fit its sheet",
-        PinMapBadPad => "Pin leads to a pad that the footprint doesn't have",
-        PinMapUnmappedPin => "Connected pin has no pad on the footprint",
-        PinMapDuplicatePad => "Two pins lead to one pad",
-        PinMapStalePin => "A pad is meant for a pin that is gone",
-        UnresolvedVariable => "Text with a variable that nobody knows",
-        UndefinedNetclass => "Net class doesn't exist",
-        SimulationModelIssue => "Model for the simulation has a fault",
-        WireDangling => "Wire leads nowhere",
-        LibSymbolIssues => "Symbol is not in the libraries",
-        LibSymbolMismatch => "Symbol differs from the one in the library",
-        LibPartNotReleased => "Part of the team library is not released",
-        FootprintLinkIssues => "Footprint is not in the libraries",
-        FootprintFilter => "Footprint is none of those that the symbol wants",
-        Unannotated => "Part has no number yet",
-        ExtraUnits => "Part has more units than its symbol",
-        MissingUnit => "A unit of this part is on no page",
-        MissingInputPin => "Inputs of this part are on no page",
-        MissingBidiPin => "Pins of this part are on no page",
-        MissingPowerPin => "Supply pins of this part are on no page",
-        UnitValueMismatch => "Halves of one part have different values",
-        DuplicateReference => "Two parts have the same name",
-        BusEntryNeeded => "Wire and bus need a slanted entry between them",
-        UnconnectedWireEndpoint => "One end of a wire hangs free",
-        VariantSymbolInvalid => "Symbol of a variant is not in the libraries",
-        VariantSymbolIncompatible => "Symbol of a variant has other pins",
-        other => other.title(),
+        DuplicateSheetNames => say!("Two sheets have the same name"),
+        EndpointOffGrid => say!("Pin or wire beside the grid"),
+        PinNotConnected => say!("Pin or label is not connected"),
+        PinNotDriven => say!("Input gets no signal"),
+        PowerPinNotDriven => say!("Nothing says where this supply comes from"),
+        DuplicatePins => say!("Two pins with one number are on different nets"),
+        WiredImplicitPower => say!("Hidden supply pin is joined twice, by a wire and by its name"),
+        PinToPin => say!("Two pins work against each other"),
+        HierLabelMismatch => say!("Sheet and page don't have the same connections"),
+        FourWayJunction => say!("Four wires meet in one point"),
+        LabelMultipleWires => say!("Label lies on more than one wire"),
+        NoConnectConnected => say!("Pin is marked as unused, but connected"),
+        NoConnectDangling => say!("“Not used” mark without a pin"),
+        LabelDangling => say!("Label is not on a wire"),
+        IsolatedPinLabel => say!("Nothing else has the name of this label"),
+        SimilarLabels => say!("Two names differ only in capital letters"),
+        SimilarPower => say!("Two supplies differ only in capital letters"),
+        SimilarLabelAndPower => say!("Label and supply differ only in capital letters"),
+        SingleGlobalLabel => say!("Label for all sheets is there only once"),
+        SameLocalGlobalLabel => say!("One name for this sheet and for all sheets"),
+        SameLocalGlobalPower => say!("One supply name for this sheet and for all sheets"),
+        DifferentUnitFootprint => say!("Halves of one part have different footprints"),
+        DifferentUnitNet => say!("Halves of one part put a shared pin on different nets"),
+        BusDefinitionConflict => say!("A bus has different lines on different sheets"),
+        MultipleNetNames => say!("One net has several names"),
+        NetNotBusMember => say!("Net doesn't belong to the bus it is drawn on"),
+        BusToBusConflict => say!("Two buses are joined that have no line in common"),
+        BusToNetConflict => say!("A bus is joined to a single wire"),
+        GroundPinNotGround => say!("Ground pin is not on ground"),
+        StackedPinName => say!("Name of a pin looks like a list of pins"),
+        FieldNameWhitespace => say!("Name of a field begins or ends with a space"),
+        EmptyLabelName => say!("Label without a name"),
+        EmptyPowerValue => say!("Power symbol without a name"),
+        DuplicateSheetSuffix => say!("Copies of a sheet give their parts the same names"),
+        RefSuffixMismatch => say!("Name of a part doesn't fit its sheet"),
+        PinMapBadPad => say!("Pin leads to a pad that the footprint doesn't have"),
+        PinMapUnmappedPin => say!("Connected pin has no pad on the footprint"),
+        PinMapDuplicatePad => say!("Two pins lead to one pad"),
+        PinMapStalePin => say!("A pad is meant for a pin that is gone"),
+        UnresolvedVariable => say!("Text with a variable that nobody knows"),
+        UndefinedNetclass => say!("Net class doesn't exist"),
+        SimulationModelIssue => say!("Model for the simulation has a fault"),
+        WireDangling => say!("Wire leads nowhere"),
+        LibSymbolIssues => say!("Symbol is not in the libraries"),
+        LibSymbolMismatch => say!("Symbol differs from the one in the library"),
+        LibPartNotReleased => say!("Part of the team library is not released"),
+        FootprintLinkIssues => say!("Footprint is not in the libraries"),
+        FootprintFilter => say!("Footprint is none of those that the symbol wants"),
+        Unannotated => say!("Part has no number yet"),
+        ExtraUnits => say!("Part has more units than its symbol"),
+        MissingUnit => say!("A unit of this part is on no page"),
+        MissingInputPin => say!("Inputs of this part are on no page"),
+        MissingBidiPin => say!("Pins of this part are on no page"),
+        MissingPowerPin => say!("Supply pins of this part are on no page"),
+        UnitValueMismatch => say!("Halves of one part have different values"),
+        DuplicateReference => say!("Two parts have the same name"),
+        BusEntryNeeded => say!("Wire and bus need a slanted entry between them"),
+        UnconnectedWireEndpoint => say!("One end of a wire hangs free"),
+        VariantSymbolInvalid => say!("Symbol of a variant is not in the libraries"),
+        VariantSymbolIncompatible => say!("Symbol of a variant has other pins"),
+        other => Said::known(other.title()),
     }
 }
 
 /// What is wrong on a board. The checks have these words themselves, as the page for the factory and the
 /// commands say them, too.
-pub(crate) fn on_board(kind: OnBoard) -> &'static str {
-    kind.in_words()
+pub(crate) fn on_board(kind: OnBoard) -> Said {
+    Said::known(kind.in_words())
 }
 
 /// The net that a report names with an item, as in "Track [GND] on F.Cu, length 3.2 mm".
@@ -89,151 +90,192 @@ pub(crate) fn net_in(name: &str) -> Option<String> {
 
 /// What a report calls an item, as one would say it: "Symbol U2 Pin 5 [VIN, Power input, Line]" is
 /// "U2, pin 5 VIN".
-pub(crate) fn item(name: &str) -> String {
-    let brackets = |s: &str| {
-        let (before, after) = s.split_once(" [")?;
-        let (inside, after) = after.split_once(']')?;
-        Some((before.to_owned(), inside.to_owned(), after.trim_start().to_owned()))
-    };
+pub(crate) fn item(name: &str) -> Said {
     let quoted = |s: &str| s.trim_matches('\'').to_owned();
     if let Some(rest) = name.strip_prefix("Symbol ") {
-        let Some((before, inside, _)) = brackets(rest) else { return rest.to_owned() };
+        let Some((before, inside, _)) = brackets(rest) else { return Said::name(rest.to_owned()) };
         let mut names = inside.split(", ");
         let Some((part, pin)) = before.split_once(' ') else {
             // Nobody sees the names of power symbols.
-            return if before.starts_with('#') { inside } else { before };
+            return Said::name(if before.starts_with('#') { inside } else { before });
         };
         // The kind and the shape of a pin follow its name, if it has one.
         let own = if inside.matches(", ").count() > 1 { names.next().unwrap_or("") } else { "" };
         if part.starts_with('#') {
-            return format!("Power symbol {own}").trim_end().to_owned();
+            return if own.is_empty() { say!("Power symbol") } else { say!("Power symbol {own}") };
         }
-        let mut pin = pin.to_owned();
-        pin[..1].make_ascii_lowercase();
         let own = if own.is_empty() || own == "~" { String::new() } else { format!(" {own}") };
-        return format!("{part}, {pin}{own}");
+        return match pin.rsplit_once(' ') {
+            Some((kind, number)) if kind.starts_with(code("Hidden")) => say!("{part}, hidden pin {number}{own}"),
+            Some((_, number)) => say!("{part}, pin {number}{own}"),
+            None => say!("{part}, pin{own}"),
+        };
     }
-    for (start, plain) in [
-        ("Global Label ", "Label "),
-        ("Hierarchical Label ", "Label "),
-        ("Label ", "Label "),
-        ("Hierarchical Sheet Pin ", "Sheet pin "),
-        ("Hierarchical Sheet ", "Sheet "),
-    ] {
-        if let Some(rest) = name.strip_prefix(start) {
-            return format!("{plain}{}", quoted(rest));
-        }
+    let after = |start: &[&str]| start.iter().find_map(|s| name.strip_prefix(s)).map(quoted);
+    if let Some(label) = after(&[code("Global Label "), code("Hierarchical Label "), "Label "]) {
+        return say!("Label {label}");
+    }
+    if let Some(pin) = after(&[code("Hierarchical Sheet Pin ")]) {
+        return say!("Sheet pin {pin}");
+    }
+    if let Some(sheet) = after(&[code("Hierarchical Sheet ")]) {
+        return say!("Sheet {sheet}");
     }
     if let Some(rest) = name.strip_prefix("Vertical ").or(name.strip_prefix("Horizontal ")) {
-        return rest.replace("length ", "");
+        return drawn(rest);
     }
     if let Some(part) = name.strip_prefix("Footprint ").filter(|p| !p.contains(' ')) {
-        return part.to_owned();
+        return Said::name(part.to_owned());
     }
     if let Some(rest) = name.strip_prefix("Reference field of ") {
-        return format!("Name of {rest}");
+        return say!("Name of {rest}");
     }
     if let Some((what, rest)) = name.split_once(" field of ") {
-        return format!("{what} of {}", rest.split(" (").next().unwrap_or(rest));
+        return say!("{} of {}", kind_of(what), rest.split(" (").next().unwrap_or(rest));
     }
     let pad = name.strip_prefix("PTH pad ").or(name.strip_prefix("Pad "));
     if let Some((before, net, after)) = pad.and_then(|p| brackets(&format!(" {p}"))) {
         let part = after.strip_prefix("of ").unwrap_or(&after);
         let part = part.split(" on ").next().unwrap_or(part);
         let number = before.trim();
-        let net = if net == "<no net>" { "not connected".to_owned() } else { connected(&net).into_owned() };
-        let pad = if number.is_empty() { "a pad".to_owned() } else { format!("pad {number}") };
+        let net = if net == "<no net>" { say!("not connected") } else { Said::name(connected(&net).into_owned()) };
+        let pad = if number.is_empty() { say!("a pad") } else { say!("pad {number}") };
         // A net that is named after this very pad says nothing more.
-        if net.strip_prefix(part).is_some_and(|n| n.starts_with(" pin ") && n.ends_with(&format!("({number})"))) {
-            return format!("{part}, {pad}");
+        if net.english().strip_prefix(part).is_some_and(|n| n.starts_with(" pin ") && n.ends_with(&format!("({number})"))) {
+            return say!("{part}, {pad}");
         }
-        return format!("{part}, {pad}, {net}");
+        return say!("{part}, {pad}, {net}");
     }
-    for (theirs, ours) in [
-        ("NPTH pad of ", "Hole of "),
-        ("PCB text box ", "Text box "),
-        ("PCB text ", "Text "),
-        ("Footprint text of ", "Text of "),
-        ("Rule Area ", "Keep-out area "),
-        ("Rule area ", "Keep-out area "),
-    ] {
-        if let Some(rest) = name.strip_prefix(theirs) {
-            return format!("{ours}{}", in_plain_layers(rest));
-        }
+    if let Some(part) = name.strip_prefix(code("NPTH pad of ")) {
+        return say!("Hole of {}", in_plain_layers(part));
+    }
+    if let Some(words) = name.strip_prefix(code("PCB text box ")) {
+        return say!("Text box {}", in_plain_layers(words));
+    }
+    if let Some(words) = name.strip_prefix(code("PCB text ")) {
+        return say!("Text {}", in_plain_layers(words));
+    }
+    if let Some(part) = name.strip_prefix(code("Footprint text of ")) {
+        return say!("Text of {}", in_plain_layers(part));
+    }
+    if let Some(rest) = name.strip_prefix("Rule Area ").or(name.strip_prefix("Rule area ")) {
+        return say!("Keep-out area {}", in_plain_layers(rest));
     }
     match name {
-        "PCB" => return "The board".to_owned(),
-        "Reference Image" => return "Picture".to_owned(),
+        "PCB" => return say!("The board"),
+        "Reference Image" => return say!("Picture"),
         _ => {}
     }
+    drawn(name)
+}
+
+fn brackets(s: &str) -> Option<(String, String, String)> {
+    let (before, after) = s.split_once(" [")?;
+    let (inside, after) = after.split_once(']')?;
+    Some((before.to_owned(), inside.to_owned(), after.trim_start().to_owned()))
+}
+
+/// What a report calls the kind of a thing.
+fn kind_of(what: &str) -> Said {
+    let (kind, rest) = what.split_once(' ').unwrap_or((what, ""));
+    let kind = match (kind, rest) {
+        ("Blind", "via") => return say!("Blind via"),
+        ("Micro", "via") => return say!("Micro via"),
+        ("Buried", "via") => return say!("Buried via"),
+        ("Track", _) => say!("Track"),
+        ("Via", _) => say!("Via"),
+        ("Zone", _) => say!("Area"),
+        ("Segment", _) => say!("Line"),
+        ("Line", _) => say!("Line"),
+        ("Wire", _) => say!("Wire"),
+        ("Bus", _) => say!("Bus"),
+        ("Arc", _) => say!("Arc"),
+        ("Circle", _) => say!("Circle"),
+        ("Rectangle", _) => say!("Rectangle"),
+        ("Polygon", _) => say!("Polygon"),
+        ("Curve", _) => say!("Curve"),
+        ("Dimension", _) => say!("Dimension"),
+        ("Junction", _) => say!("Junction"),
+        ("Value", _) => say!("Value"),
+        ("Text", _) => say!("Text"),
+        _ => return Said::from(what.to_owned()),
+    };
+    if rest.is_empty() { kind } else { kind.then(Said::from(rest.to_owned()), " ") }
+}
+
+/// A track, a via, an area or another shape, with its net, where it is, and how long.
+fn drawn(name: &str) -> Said {
     let (what, net, after) = brackets(name).unwrap_or_else(|| {
         let (what, rest) = name.split_once(' ').unwrap_or((name, ""));
         (what.to_owned(), String::new(), rest.to_owned())
     });
-    let what = what.replace("Zone", "Area").replace(" (arc)", "");
-    let what = if what == "Segment" { "Line".to_owned() } else { what };
+    let is_via = what == "Via";
+    let of_net = ["Track", "Via", "Zone"].iter().any(|w| what.starts_with(w));
+    let what = kind_of(&what.replace(" (arc)", ""));
     // A via goes through all layers, mostly.
-    let after = if what == "Via" { "" } else { after.split(", priority").next().unwrap_or("") };
+    let after = if is_via { "" } else { after.split(", priority").next().unwrap_or("") };
     let after = in_plain_layers(&after.replace("length ", "").replace(" - ", " to "));
-    let net = match net.as_str() {
-        "" => String::new(),
-        // Drawings have none, mostly.
-        "<no net>" if ["Track", "Via", "Area"].iter().any(|w| what.starts_with(w)) => {
-            " without a net".to_owned()
-        }
-        "<no net>" => String::new(),
-        // Its end is what matters there, and which one it is.
-        net if net.starts_with("unconnected-(") => String::new(),
-        net => format!(" {}", connected(net)),
+    let what = match net.as_str() {
+        // Drawings have none, mostly. Of others, its end is what matters there, and which one it is.
+        "<no net>" if of_net => say!("{what} without a net"),
+        "" | "<no net>" => what,
+        net if net.starts_with("unconnected-(") => what,
+        net => what.then(Said::name(connected(net).into_owned()), " "),
     };
-    format!("{what}{net} {after}").trim_end().to_owned()
+    if after.is_empty() { what } else { what.then(after, " ") }
 }
 
 /// A layer in the words of the list of layers, and a length without zeros at its end.
-fn plain_layer(name: &str) -> String {
+fn plain_layer(name: &str) -> Said {
     let inner = name.strip_prefix("In").and_then(|l| l.strip_suffix(".Cu"));
     if let Some(n) = inner.filter(|n| n.parse::<u8>().is_ok()) {
-        return format!("inner {n}");
+        return say!("inner {n}");
     }
     if let Some(mm) = name.strip_suffix(" mm").and_then(|n| n.parse::<f64>().ok()) {
         // Nobody looks for a track by its thousandths.
         let mm = if mm >= 0.1 { (mm * 100.0).round() / 100.0 } else { mm };
-        return format!("{mm} mm");
+        return Said::measure(format!("{mm} mm"));
     }
-    let of_side = [("F.", "the front"), ("B.", "the back")]
-        .iter()
-        .find_map(|(sign, side)| Some((side, name.strip_prefix(sign)?)));
-    let kind = of_side.and_then(|(side, kind)| {
-        Some((side, match kind {
-            "Cu" => "",
-            "Silkscreen" => " print",
-            "Mask" => " mask",
-            "Paste" => " paste",
-            "Adhesive" => " glue",
-            "Courtyard" => " room",
-            "Fab" => " assembly",
-            _ => return None,
-        }))
-    });
-    match (kind, name) {
-        (Some((side, kind)), _) => format!("{side}{kind}"),
-        (None, "Edge.Cuts") => "the board edge".to_owned(),
-        _ => name.to_owned(),
+    match name {
+        "F.Cu" => say!("the front"),
+        "B.Cu" => say!("the back"),
+        "F.Silkscreen" => say!("the front print"),
+        "B.Silkscreen" => say!("the back print"),
+        "F.Mask" => say!("the front mask"),
+        "B.Mask" => say!("the back mask"),
+        "F.Paste" => say!("the front paste"),
+        "B.Paste" => say!("the back paste"),
+        "F.Adhesive" => say!("the front glue"),
+        "B.Adhesive" => say!("the back glue"),
+        "F.Courtyard" => say!("the front room"),
+        "B.Courtyard" => say!("the back room"),
+        "F.Fab" => say!("the front assembly"),
+        "B.Fab" => say!("the back assembly"),
+        "Edge.Cuts" => say!("the board edge"),
+        _ => Said::name(name.to_owned()),
     }
 }
 
 /// The layer as in the list of layers: "on F.Cu, 3 mm" is "on the front, 3 mm".
-fn in_plain_layers(text: &str) -> String {
+fn in_plain_layers(text: &str) -> Said {
     let Some(start) = text.find("on ").filter(|i| *i == 0 || text[..*i].ends_with(' ')) else {
-        return text.to_owned();
+        return Said::name(text.to_owned());
     };
-    let (before, rest) = text.split_at(start + 3);
-    let several = |part: &str| {
-        let to = |p: &str| p.split(" to ").map(plain_layer).collect::<Vec<_>>().join(" to ");
-        part.split(" and ").map(to).collect::<Vec<_>>().join(" and ")
+    let (before, rest) = (text[..start].trim_end(), &text[start + 3..]);
+    let one = |part: &str| match part.split_once(" to ") {
+        Some((from, to)) => say!("{} to {}", plain_layer(from), plain_layer(to)),
+        None => part.strip_suffix(code(" more")).map_or_else(|| plain_layer(part), |n| say!("{n} more")),
     };
-    let parts: Vec<String> = rest.split(", ").map(several).collect();
-    format!("{before}{}", parts.join(", "))
+    let several = |part: &str| match part.split_once(" and ") {
+        Some((a, b)) => say!("{} and {}", one(a), one(b)),
+        None => one(part),
+    };
+    let on = say!("on {}", Said::join(rest.split(", ").map(several), ", "));
+    match before.strip_prefix("of ") {
+        _ if before.is_empty() => on,
+        Some(part) => say!("of {part} {on}"),
+        None => Said::name(before.to_owned()).then(on, " "),
+    }
 }
 
 #[cfg(test)]
@@ -288,10 +330,10 @@ mod tests {
     fn no_kind_keeps_the_words_of_a_specialist() {
         let odd = ["violation", "dangling", "Hierarchical", "courtyard", "annular", "Silkscreen"];
         for title in OnBoard::ALL.iter().map(|k| on_board(*k)) {
-            assert!(!odd.iter().any(|w| title.contains(w)), "{title}");
+            assert!(!odd.iter().any(|w| title.english().contains(w)), "{title:?}");
         }
         for title in OnPage::ALL.iter().map(|k| on_page(*k)) {
-            assert!(!odd.iter().any(|w| title.contains(w)), "{title}");
+            assert!(!odd.iter().any(|w| title.english().contains(w)), "{title:?}");
         }
     }
 }

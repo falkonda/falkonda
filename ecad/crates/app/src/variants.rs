@@ -2,6 +2,7 @@
 //! schematic and on the board alike, and makes, renames and deletes them. What is changed about a
 //! part while one is chosen is only for that one.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::around::first_large;
 use crate::document::Document;
@@ -128,14 +129,14 @@ pub(crate) fn title(name: &str) -> &str {
 }
 
 /// What a variant says about a part, in words.
-struct Said<'a> {
+struct Variation<'a> {
     fields: &'a [(String, String)],
     fitted: Option<bool>,
     in_bom: Option<bool>,
     on_board: Option<bool>,
 }
 
-impl Said<'_> {
+impl Variation<'_> {
     /// `usual` is how a field is without the variant.
     fn words(self, usual: impl Fn(&str) -> Option<String>) -> String {
         let mut out = Vec::new();
@@ -166,7 +167,7 @@ fn differences(doc: &Document, variant: &str) -> Vec<(String, String)> {
             for part in &design.parts {
                 let Some(d) = design.difference(part, variant) else { continue };
                 let usual = &design.page(part.sheet).symbols[part.symbol];
-                let said = Said {
+                let said = Variation {
                     fields: &d.fields,
                     fitted: d.dnp.map(|out| !out).filter(|on| *on == usual.dnp),
                     in_bom: d.in_bom.filter(|on| *on != usual.in_bom),
@@ -187,7 +188,7 @@ fn differences(doc: &Document, variant: &str) -> Vec<(String, String)> {
         None => {
             for f in &doc.board.footprints {
                 let Some(d) = f.difference(variant) else { continue };
-                let said = Said {
+                let said = Variation {
                     fields: &d.fields,
                     fitted: d.dnp.map(|out| !out),
                     in_bom: d.in_bom,
@@ -475,18 +476,18 @@ impl App {
     }
 
     /// What is different in the one that is lit.
-    fn different(&mut self, deed: Option<&Deed>, w: f32) -> Vec<(String, String)> {
+    fn different(&mut self, deed: Option<&Deed>, w: f32) -> Vec<(Said, Said)> {
         let Some(Deed::Choose(l)) = deed else { return Vec::new() };
         let style = text(theme::SMALL, theme::TEXT);
-        let mut out: Vec<(String, String)> = Vec::new();
+        let mut out: Vec<(Said, Said)> = Vec::new();
         for (n, (name, words)) in l.parts.iter().enumerate() {
             let lines = self.ui.wrapped(words, w - NAMES, 2, style);
             if out.len() + lines.len() >= LINES && n + 1 < l.parts.len() {
-                out.push((String::new(), format!("and {} more", l.parts.len() - n)));
+                out.push((Said::default(), say!("and {n} more", n = l.parts.len() - n)));
                 break;
             }
             for (i, line) in lines.into_iter().enumerate() {
-                out.push((if i == 0 { name.clone() } else { String::new() }, line));
+                out.push((if i == 0 { name.as_str().to_owned().into() } else { Said::default() }, line));
             }
         }
         out
@@ -531,7 +532,7 @@ impl App {
         let mut details = self.different(deeds.get(v.chosen), w - 36.0);
         if v.all.len() == 1 && v.open && v.typed().is_empty() {
             let lines = self.ui.wrapped(ABOUT, w - 36.0, 3, text(theme::SMALL, theme::TEXT));
-            details = lines.into_iter().map(|l| (String::new(), l)).collect();
+            details = lines.into_iter().map(|l| (Said::default(), l)).collect();
         }
         let names = if details.iter().all(|d| d.0.is_empty()) { 0.0 } else { NAMES };
         let more = if details.is_empty() { 0.0 } else { details.len() as f32 * LINE + 24.0 };

@@ -317,7 +317,7 @@ impl App {
         &mut self,
         name: &str,
         area: Area,
-        choices: &[(String, T)],
+        choices: &[(impl ecad_say::Say, T)],
         now: T,
     ) -> Option<T> {
         self.ui.one_of(name, area, choices, now)

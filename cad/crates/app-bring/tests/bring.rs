@@ -268,3 +268,44 @@ fn what_nobody_sees_stays_out() {
     let d = svg(r##"<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm"><g stroke="#000"><rect width="9" height="9" opacity="0"/><rect width="8" height="8" fill="none" stroke="none"/><rect width="7" height="7"/></g></svg>"##);
     assert_eq!(d.lines.len(), 4);
 }
+
+fn frame(kind: Kind, t: &str) -> Drawing { app_bring::sheet(kind, t.as_bytes()).unwrap() }
+
+#[test]
+fn a_frame_keeps_its_words_and_fields() {
+    let t = "0\nSECTION\n2\nTABLES\n0\nLAYER\n2\nTHICK\n370\n50\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nTB\n10\n0\n20\n0\n\
+0\nLINE\n8\n0\n10\n0\n20\n0\n11\n50\n21\n0\n0\nTEXT\n1\nDrawn %%c by\n10\n1\n20\n2\n40\n2.5\n0\nATTDEF\n2\nDWG_NO\n1\n-\n10\n0\n20\n0\n11\n25\n21\n5\n40\n5\n72\n1\n73\n2\n0\nENDBLK\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nTHICK\n67\n1\n10\n0\n20\n0\n11\n100\n21\n0\n0\nLINE\n10\n7\n20\n7\n11\n8\n21\n8\n\
+0\nINSERT\n67\n1\n2\nTB\n66\n1\n10\n100\n20\n10\n41\n2\n42\n2\n0\nATTRIB\n67\n1\n2\nDWG_NO\n1\n77\n10\n9\n20\n9\n40\n5\n0\nSEQEND\n\
+0\nMTEXT\n67\n1\n10\n0\n20\n100\n40\n3\n41\n60\n71\n2\n1\n{\\fArial|b0;ACME} \\H2x;Ltd.\\PMill {x} \\U+00e4\n0\nENDSEC\n0\nEOF\n";
+    let d = frame(Kind::Dxf, t);
+    // the frame is on the paper, what stands in the model is none of it
+    assert_eq!(d.lines.len(), 2);
+    assert_eq!((d.lines[0].width, d.lines[1].width), (Some(0.5), None));
+    let w: Vec<(&str, Option<&str>)> = d.words.iter().map(|w| (w.text.as_str(), w.tag.as_deref())).collect();
+    assert_eq!(w, [("Drawn ⌀ by", None), ("77", Some("DWG_NO")), ("ACME Ltd.", None), ("Mill {x} ä", None)]);
+    let q = &d.words[0];
+    assert_eq!((q.at, q.h, q.side), (Point2::new(102.0, 14.0), 5.0, 0.0));
+    // in the middle of its place, both ways: the line of the letters is half their height lower
+    let q = &d.words[1];
+    assert_eq!((q.at, q.h, q.side), (Point2::new(150.0, 15.0), 10.0, 0.5));
+    let q = &d.words[2];
+    assert_eq!((q.at, q.h, q.side, q.room), (Point2::new(0.0, 97.0), 3.0, 0.5, 60.0));
+    near(q.at.y - d.words[3].at.y, 5.0, 1e-9);
+    // a sketch takes no words, and says so
+    assert!(read(Kind::Dxf, t.replace("67\n1\n", "").as_bytes()).unwrap().words.is_empty());
+}
+
+#[test]
+fn a_frame_from_an_svg_file_keeps_the_edge_of_its_paper() {
+    let d = frame(Kind::Svg, "<svg width='420mm' height='297mm' viewBox='0 0 420 297'><style>.t{font-size:5px;text-anchor:middle}</style><rect x='10' y='10' width='400' height='277' fill='none' stroke='#000' stroke-width='0.7'/><g class='t'><text x='100' y='280'> {title}\n </text></g><text transform='translate(5 100) rotate(-90)' font-size='4'><tspan x='0'>One</tspan><tspan x='0' dy='6'>Two</tspan></text></svg>");
+    let (a, b) = d.lines.iter().map(|l| l.shape.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).unwrap();
+    assert!(a.dist(Point2::new(10.0, -287.0)) < 1e-6 && b.dist(Point2::new(410.0, -10.0)) < 1e-6, "{a:?} {b:?}");
+    near(d.lines[0].width.unwrap(), 0.7, 1e-6);
+    let q = &d.words[0];
+    assert!(q.text == "{title}" && q.side == 0.5 && q.at.dist(Point2::new(100.0, -280.0)) < 1e-6);
+    near(q.h, 3.6, 0.2);
+    assert_eq!(d.words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(), ["{title}", "One", "Two"]);
+    near(d.words[1].turn, PI / 2.0, 1e-9);
+    assert!(d.words[2].at.dist(Point2::new(11.0, -100.0)) < 1e-6, "{:?}", d.words[2].at);
+}

@@ -1,7 +1,7 @@
 //! Sensors that are a set of registers: motion, magnetism, pressure, warmth, light and angles.
 //!
 //! No data sheet of these was read for this file. The registers are those that the usual programs for
-//! them use, and errors and noise are the usual size of their kind.
+//! them use, compared with the drivers of Linux 7.4 (`checked.txt` of `ecad-bench` says which), and errors and noise are the usual size of their kind.
 
 use crate::air::{damp, warmth};
 use crate::cards::{Card, DIE, Die, Kind, NONE, Regs, Serial, World, card, whole};
@@ -280,8 +280,16 @@ pub const MODELS: &[Model] = &[
         ..PLAIN
     },
     Model {
-        names: &["HDC1080", "HDC1000", "HDC1008", "HDC1010"],
+        names: &["HDC1080"],
         numbers: &[(6, &[1, 6]), (7, &[1, 6])],
+        lacks: "its usual errors, and it answers at once instead of after its measurement",
+        make: |name| card(&HDC, name),
+        ..PLAIN
+    },
+    Model {
+        names: &["HDC1000", "HDC1008", "HDC1010"],
+        pins: &["SDA", "SCL", "ADR0|A0", "ADR1|A1"],
+        listens: &[1, 2, 3],
         lacks: "its usual errors, and it answers at once instead of after its measurement",
         make: |name| card(&HDC, name),
         ..PLAIN
@@ -306,8 +314,16 @@ pub const MODELS: &[Model] = &[
         ..PLAIN
     },
     Model {
-        names: &["VEML7700", "VEML6030"],
+        names: &["VEML7700"],
         numbers: &[(4, &[4, 1])],
+        lacks: "its usual error, and its alarm is missing",
+        make: |name| card(&VEML, name),
+        ..PLAIN
+    },
+    Model {
+        names: &["VEML6030"],
+        pins: &["SDA", "SCL", "ADDR"],
+        listens: &[1, 2],
         lacks: "its usual error, and its alarm is missing",
         make: |name| card(&VEML, name),
         ..PLAIN
@@ -349,14 +365,19 @@ const LIS3: Kind = Kind {
         serial: Serial::Steps,
         is_told_to_step: true,
         at: by_strap!(0x18),
-        start: |r, name| r.put(&[(0x0F, if name.contains("SC7A20") { 0x11 } else { 0x33 }), (0x20, 7), (0x1E, 0x10)]),
+        start: |r, name| {
+            r.put(&[(0x0F, if name.contains("SC7A20") { 0x11 } else { 0x33 }), (0x20, 7), (0x1E, 0x10)]);
+            // These only have 8 bits.
+            r.kept = u64::from(name.contains("LIS2DE") || name.contains("LIS3DE"));
+        },
         is_fixed: |at| matches!(at, 0x07..=0x0F | 0x27..=0x2D),
         rate: |r| [0.0, 1.0, 10.0, 25.0, 50.0, 100.0, 200.0, 400.0, 1620.0, 1344.0][(r.get(0x20) >> 4).min(9) as usize],
         measure: |r, w| {
-            let full = [16384.0, 8192.0, 4096.0, 1365.0][(r.get(0x23) >> 4 & 3) as usize];
+            // 12 mg a step at 16 g, not 8.
+            let full = [16384.0, 8192.0, 4096.0, 4000.0 / 3.0][(r.get(0x23) >> 4 & 3) as usize];
             let mut all = weight(w).map(|g| (g * full).clamp(-32768.0, 32767.0));
             // 12 bits, 10 without the finer way, 8 to save power.
-            let step = if r.has(0x20, 8) { 256.0 } else if r.has(0x23, 8) { 16.0 } else { 64.0 };
+            let step = if r.kept != 0 || r.has(0x20, 8) { 256.0 } else if r.has(0x23, 8) { 16.0 } else { 64.0 };
             for (k, value) in all.iter_mut().enumerate() {
                 *value = if r.has(0x20, 1 << k) { (*value / step).floor() * step } else { 0.0 };
             }
@@ -416,6 +437,7 @@ const LSM6: Kind = Kind {
             let is = |names: &[&str]| names.iter().any(|n| name.contains(n));
             let own = match () {
                 () if is(&["LSM6DSO"]) => 0x6C,
+                () if is(&["LSM6DST"]) => 0x6D,
                 () if is(&["LSM6DSR", "ISM330DH"]) => 0x6B,
                 () if is(&["LSM6DS3"]) && !is(&["TR-C"]) => 0x69,
                 () => 0x6A,
@@ -619,7 +641,11 @@ const INVENSE: Die = Die {
         r.high_first(0x3B, &times(push, full));
         r.high_first(0x43, &times(turns, fast));
         let warm = w.felt[WARM];
-        let raw = if r.kept == 0x68 { (warm - 36.53) * 340.0 } else { (warm - 21.0) * 333.87 };
+        let raw = match r.kept {
+            0x68 => (warm - 36.53) * 340.0,
+            0x71 | 0x73 => (warm - 21.0) * 333.87,
+            _ => (warm - 25.0) * 326.8,
+        };
         r.high_first(0x41, &[raw]);
         r.raise(0x3A, 1);
     },
@@ -917,9 +943,13 @@ const GYRO: Die = Die {
     serial: Serial::Steps,
     is_told_to_step: true,
     at: by_strap!(0x6A),
-    start: |r, name| r.put(&[(0x0F, if name.contains("20H") { 0xD7 } else { 0xD4 }), (0x20, 7)]),
+    start: |r, name| {
+        r.put(&[(0x0F, if name.contains("20H") { 0xD7 } else { 0xD4 }), (0x20, 7)]);
+        // How often it measures at its slowest.
+        r.kept = if name.contains("20H") { 100 } else { 95 };
+    },
     is_fixed: |at| matches!(at, 0x0F | 0x26..=0x2D),
-    rate: |r| if r.has(0x20, 8) { 95.0 * f64::from(1 << (r.get(0x20) >> 6 & 3)) } else { 0.0 },
+    rate: |r| if r.has(0x20, 8) { r.kept as f64 * f64::from(1 << (r.get(0x20) >> 6 & 3)) } else { 0.0 },
     measure: |r, w| {
         let step = [8.75, 17.5, 70.0, 70.0][(r.get(0x23) >> 4 & 3) as usize];
         r.low_first(0x28, &times(turning(w), 1000.0 / step));
@@ -1256,7 +1286,7 @@ const BME680: Kind = Kind {
         at: by_strap!(0x76),
         // Over SPI it has two halves, and only seven bits to say where.
         page: |r, at, is_serial| if !is_serial || at == 0x73 || r.has(0x73, 0x10) { at } else { at | 0x80 },
-        start: |r, _| {
+        start: |r, name| {
             let mut own = [0_u8; 41];
             let mut two = |at: usize, value: f64| own[at..at + 2].copy_from_slice(&(value as i32 as u16).to_le_bytes());
             let [t, p, h] = GAS;
@@ -1281,7 +1311,7 @@ const BME680: Kind = Kind {
                 let at = if k < 25 { 0x89 + k } else { 0xE1 + k - 25 };
                 r.set(at as u8, u64::from(byte));
             }
-            r.put(&[(0xD0, 0x61), (0x00, 45), (0x02, 0x10)]);
+            r.put(&[(0xD0, 0x61), (0x00, 45), (0x02, 0x10), (0xF0, u64::from(name.contains("688")))]);
         },
         is_fixed: |at| matches!(at, 0x00..=0x2F | 0x80..=0xDF | 0xE1..=0xFF),
         wrote: |r, at, _| match at {
@@ -1320,15 +1350,20 @@ const BME680: Kind = Kind {
             if r.has(0x71, 0x10) {
                 // Whichever of its ranges fits, with the exact factor of each.
                 let ohms = w.feels(3, 0.0, 0.05) * 1000.0;
-                let of = |range: i32, raw: f64| {
-                    8e6 / 2f64.powi(range) / ((raw - 512.0) / 1340.0 + 1.0)
+                // The BME688 has another formula, and other registers for it.
+                let is_newer = r.get(0xF0) != 0;
+                let of = |range: i32, raw: f64| match is_newer {
+                    true => 262144e6 / 2f64.powi(range) / (4096.0 + 3.0 * (raw - 512.0)),
+                    false => 8e6 / 2f64.powi(range) / ((raw - 512.0) / 1340.0 + 1.0),
                 };
                 let range = (0..16).rev().find(|k| of(*k, 200.0) >= ohms).unwrap_or(0);
                 let raw = undo(0.0, 1023.0, ohms, |raw| of(range, raw)).round() as u64;
-                r.set(0x2A, raw >> 2);
-                r.set(0x2B, (raw & 3) << 6 | 0x30 | range as u64);
+                let at = if is_newer { 0x2C } else { 0x2A };
+                r.set(at, raw >> 2);
+                r.set(at + 1, (raw & 3) << 6 | 0x30 | range as u64);
             } else {
                 r.set(0x2B, 0);
+                r.set(0x2D, 0);
             }
             r.set(0x1D, 0x80);
             r.clear(0x74, 3);
@@ -1531,7 +1566,7 @@ const HDC: Kind = Kind {
     feels: || vec![warmth(25.0, -40.0, 125.0), damp(45.0)],
     is_meter: false,
     dies: &[Die {
-        at: |_| Some(0x40),
+        at: |c| Some(if c.is_called("1080") { 0x40 } else { 0x40 | u8::from(c.is_high(2)) | u8::from(c.is_high(3)) << 1 }),
         next: |at| if at == 0 { 1 } else { at },
         wakes: 0.015,
         start: |r, name| {
@@ -1617,7 +1652,7 @@ const VEML: Kind = Kind {
     feels: lux,
     is_meter: false,
     dies: &[Die {
-        at: |_| Some(0x10),
+        at: |c| Some(if c.is_called("6030") && c.is_high(2) { 0x48 } else { 0x10 }),
         is_little: true,
         start: |r, _| r.put(&[(0, 1), (7, 0xC481)]),
         is_fixed: |at| at > 3,
@@ -1748,6 +1783,31 @@ mod tests {
     }
 
     #[test]
+    fn like_ones_differ_in_what_the_makers_say() {
+        // At 16 g, with 8 bits only in the last two.
+        for (name, full) in [("LIS3DHTR", 4000.0 / 3.0), ("LIS2DE12TR", 1280.0)] {
+            let mut line = Line::new(name);
+            line.write(0x18, &[0x20, 0x57]);
+            line.write(0x18, &[0x23, 0xB8]);
+            line.rests(0.1);
+            near(low(&line.read(0x18, &[0xA8], 6))[2], full, 40.0);
+        }
+        // 25 °C are zero here, and not 21 °C.
+        let mut line = Line::new("ICM-20602");
+        line.chip.feel(WARM, 25.0);
+        line.write(0x68, &[0x6B, 1]);
+        line.rests(0.1);
+        near(high(&line.read(0x68, &[0x41], 2))[0], 0.0, 40.0);
+        let mut line = Line::new("HDC1010YPAR");
+        line.edge(3, true);
+        assert_eq!(line.chip.addresses(), [0x42]);
+        let mut line = Line::new("VEML6030");
+        line.edge(2, true);
+        assert_eq!(line.chip.addresses(), [0x48]);
+        assert_eq!(Line::new("LSM6DSTTR").read(0x6A, &[0x0F], 1), [0x6D]);
+    }
+
+    #[test]
     fn those_for_motion_feel_the_same() {
         // How to wake each, where its three axes stand, and how many steps a g has.
         type Row = (&'static str, u8, &'static [[u8; 2]], u8, f64);
@@ -1853,6 +1913,9 @@ mod tests {
         // The second half of its registers is reached another way.
         let mut line = Line::new("BME680");
         assert_eq!(swap(&mut line, 3, 2, &[0xD0, 0])[1], 0x61);
+        for (name, own) in [("BME680", 0), ("BME688", 1)] {
+            assert_eq!(Line::new(name).read(0x76, &[0xF0], 1)[0], own);
+        }
     }
 
     #[test]

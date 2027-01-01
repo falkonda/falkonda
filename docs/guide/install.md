@@ -1,7 +1,7 @@
 # Install and update
 
 Falkonda runs on Windows 10 and 11 and on Linux, on 64-bit PCs. It costs nothing and needs no account. On Windows it is new and was hardly
-tried on real computers so far. macOS has never been tried.
+tried on real computers so far. For Macs there is no download yet, but [you can build it](#mac).
 
 ## Windows
 
@@ -27,6 +27,41 @@ If nothing happens on the double click, right-click it and choose **Run as a pro
 
 **Remove it:** right-click Falkonda in the app menu and choose **Remove Falkonda**. Your projects stay. If you had Falkonda for circuit
 boards alone before, the entry is called **Go back to the two programs before**, and brings it back.
+
+## Mac
+
+**No real Mac was tried yet.** Falkonda is built, tested and opened only on the Macs in the data centre of GitHub. There is no download so far:
+you build it yourself, on a Mac with an Apple chip (M1 or newer) and macOS 12 or newer.
+
+1. Get [Rust](https://rustup.rs), and Apple's tools with `xcode-select --install`.
+2. In a terminal:
+   ```sh
+   git clone https://github.com/falkonda/falkonda && cd falkonda
+   if [ -f crates/falkonda/mac/cad.patch ]; then git apply crates/falkonda/mac/cad.patch; fi
+   ./cad/kernel/setup.sh
+   cargo xtask mac
+   ```
+   It takes more than an hour and makes `dist/Falkonda-Mac.dmg`.
+3. Open that file and drag **Falkonda** onto **Applications**.
+
+What you built yourself opens at once. **A copy from somebody else** is stopped by the Mac, because the program is not signed with an account
+at Apple:
+
+1. Open Falkonda. The Mac says that Apple could not verify it. Click **Done**, not **Move to Bin**.
+2. Open **System Settings**, **Privacy & Security**, and scroll down to **Security**.
+3. Click **Open Anyway** beside Falkonda and type in your password. The button is there for about an hour after you tried to open it.
+
+The keys are those of these guides with **Cmd** in place of `Ctrl`. A Mac keeps Cmd H, Cmd M and Cmd Tab for itself, so there you
+press the key Control. A click with Control held is one with the right button.
+
+For the command `ecad` in a terminal:
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo ln -s /Applications/Falkonda.app/Contents/MacOS/ecad /usr/local/bin/ecad
+```
+
+**Remove it:** drag Falkonda from **Applications** to the Bin. Your projects stay.
 
 ## 3D parts, circuit boards or both
 
@@ -83,6 +118,7 @@ Falkonda tries several ways to draw its window by itself. If none works, it says
 | --- | --- |
 | Windows | `%APPDATA%\ecad\problem.txt` |
 | Linux | `~/.local/state/ecad/problem.txt` |
+| Mac | `~/Library/Application Support/ecad/problem.txt`, or a report named Falkonda in the program **Console**, under **Crash Reports** |
 
 [Send it to us](https://github.com/falkonda/falkonda/issues/new) with a word on what you did. If it names `libxkbcommon-x11.so`, that
 library is missing. On Ubuntu or Debian: `sudo apt install libxkbcommon-x11-0`.
