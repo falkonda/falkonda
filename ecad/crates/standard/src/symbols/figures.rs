@@ -98,6 +98,7 @@ fn add(mut shape: Shape, words: &str, place: Place, is_full: bool) -> Shape {
             "L" => shape.line(&points(), body),
             "b" => shape.line(&points(), 1.5 * body),
             "F" => shape.area(&points(), body, if is_full { Fill::Full } else { Fill::None }),
+            "G" => shape.area(&points(), body, Fill::Part),
             "A" => shape.area(&points(), USUAL, Fill::Full),
             "R" | "P" => {
                 let fill = if what == "P" { Fill::Part } else { Fill::None };

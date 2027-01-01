@@ -1,6 +1,7 @@
 //! Symbols. Pins have the same numbers, kinds and places as those of KiCad with the
 //! same name, or the wires of a schematic would end beside them. What is drawn between them is our own.
 
+mod connector;
 mod device;
 mod figures;
 mod generic;
@@ -23,6 +24,11 @@ pub struct Symbols {
 pub fn symbols() -> Vec<Symbols> {
     use generic::Extra;
     vec![
+        Symbols {
+            name: "Connector",
+            description: "Connectors of every kind, jacks, holders for cards, buses, test points",
+            symbols: connector::all(),
+        },
         Symbols {
             name: "Connector_Generic",
             description: "Connectors of one and two rows",

@@ -124,6 +124,8 @@ impl Shape {
 #[derive(Clone)]
 pub(crate) struct Leg {
     pub kind: &'static str,
+    /// How it is drawn: `line`, `inverted`, `clock` and so on.
+    pub look: &'static str,
     pub at: Point,
     pub turn: u32,
     pub length: f64,
@@ -137,9 +139,10 @@ impl Leg {
     fn write(&self, out: &mut String) {
         let _ = write!(
             out,
-            "(pin {} line (at {} {} {}) (length {}){} (name \"{}\" (effects (font (size 1.27 1.27)))) \
+            "(pin {} {} (at {} {} {}) (length {}){} (name \"{}\" (effects (font (size 1.27 1.27)))) \
              (number \"{}\" (effects (font (size 1.27 1.27)))))",
             self.kind,
+            self.look,
             mm(self.at.0),
             mm(self.at.1),
             self.turn,

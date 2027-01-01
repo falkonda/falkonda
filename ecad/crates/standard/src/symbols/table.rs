@@ -22,6 +22,17 @@ const KINDS: [&str; 12] = [
     "open_emitter",
 ];
 
+const LOOKS: [&str; 8] = [
+    "line",
+    "inverted",
+    "clock",
+    "inverted_clock",
+    "input_low",
+    "output_low",
+    "clock_low",
+    "non_logic",
+];
+
 /// What a part says besides its pins and its drawing.
 pub(crate) struct Kind {
     pub reference: &'static str,
@@ -57,7 +68,7 @@ impl Kind {
     }
 }
 
-/// Reads `number=name@x,y`, the way to the part with the length, and the kind.
+/// Reads `number=name@x,y`, the way to the part with the length, the kind, and how it is drawn behind a colon.
 fn leg(word: &str) -> Leg {
     let read = || {
         let (who, place) = word.rsplit_once('@')?;
@@ -65,9 +76,15 @@ fn leg(word: &str) -> Leg {
         let way = place.find(['r', 'l', 'u', 'd'])?;
         let (x, y) = place[..way].split_once(',')?;
         let rest = &place[way + 1..];
-        let end = rest.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(rest.len());
+        let end = rest.find(|c: char| c.is_ascii_alphabetic() || c == ':').unwrap_or(rest.len());
+        let what = rest[end..].trim_end_matches("hidden");
+        let (kind, look) = what.split_once(':').unwrap_or((what, ""));
         Some(Leg {
-            kind: match rest[end..].trim_end_matches("hidden") {
+            look: match look {
+                "" => LOOKS[0],
+                look => LOOKS.into_iter().find(|&l| l == look)?,
+            },
+            kind: match kind {
                 "" => "passive",
                 kind => KINDS.into_iter().find(|&k| k == kind)?,
             },

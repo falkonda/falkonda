@@ -88,6 +88,7 @@ fn draw(
             );
             legs.push(Leg {
                 kind: "passive",
+                look: "line",
                 at: (edge - inwards * (REACH - EDGE), y),
                 turn,
                 length: REACH - EDGE + gap,
@@ -137,6 +138,7 @@ fn draw(
 fn leg_below(at: (f64, f64), length: f64, name: &str, number: &str) -> Leg {
     Leg {
         kind: "passive",
+        look: "line",
         at,
         turn: 90,
         length,

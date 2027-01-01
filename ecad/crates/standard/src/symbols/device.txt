@@ -1,5 +1,6 @@
 # Symbols of Device that no rule counts. NAME | REFERENCE and what pins say, ! if nobody buys it | PINS | DRAWING | WHAT IT IS | WORDS TO FIND IT | FOOTPRINTS
-# A pin: number=name@x,y, the way to the part (r l u d) with the length, then the kind if it is not passive.
+# A pin: number=name@x,y, the way to the part (r l u d) with the length, then the kind if it is not passive,
+# then how it is drawn if it is no plain line (`input:clock`, `output:inverted`).
 # Several parts in one case stand behind each other in PINS and DRAWING, with a stroke between: `1@… / 2@…`.
 # A NAME that ends with ~ is also made as NAME_Filled, with full areas.
 D~ | D nothing | 1=K@-3.81,0r2.54 2=A@3.81,0l2.54 | @diode 0,0 | Diode | diode | TO-???* *_Diode_* *SingleDiode* D_*

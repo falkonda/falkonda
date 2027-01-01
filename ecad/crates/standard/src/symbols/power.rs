@@ -44,6 +44,7 @@ fn power(
         shape,
         legs: vec![Leg {
             kind: if is_flag { "power_out" } else { "power_in" },
+            look: "line",
             at: (0.0, 0.0),
             turn: if up { 90 } else { 270 },
             length: 0.0,

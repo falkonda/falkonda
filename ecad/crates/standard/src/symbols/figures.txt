@@ -1,6 +1,6 @@
 # What symbols are drawn of. Lines: name = words. Each word begins with a letter, points follow as x,y.
 #   l thin line, L line of a body, b thick line, F closed area, filled in symbols that say so, A arrow head (always full),
-#   R empty box, P box in the colour of parts, C empty circle (x,y radius), E circle in the colour of parts,
+#   G closed area in the colour of parts, R empty box, P box in that colour, C empty circle (x,y radius), E circle in the colour of parts,
 #   O dot (x,y), V arc through three points, T text (words at x,y size), @ another figure: x,y [turn] [*size] [m] [v]
 # Parts with two ends lie along x if they have a direction (minus or cathode left), else along y.
 
@@ -135,3 +135,4 @@ litled   = @diode 0,0 *0.8; l -2.54,0 2.54,0; @ray -0.254,-1.27 90 *0.8; @ray 0.
 litlamp  = C 0,0 1.016; L -0.718,-0.718 0.718,0.718; L -0.718,0.718 0.718,-0.718; l -2.54,0 -1.016,0; l 2.54,0 1.016,0
 tube     = L -1.905,1.397 1.905,1.397; L -1.905,-1.397 1.905,-1.397; V -1.905,-1.397 -3.302,0 -1.905,1.397; V 1.905,-1.397 3.302,0 1.905,1.397
 dial     = C 0,0 3.81; C 0,0 0.762; A 0,2.794 -0.508,1.27 0.508,1.27 0,2.794; O 0,3.302; O 3.302,0; O -3.302,0; O 0,-3.302
+trafo    = @coil -1.016,0; @coil 1.016,0 m; l -0.127,2.286 -0.127,-2.286; l 0.127,2.286 0.127,-2.286
