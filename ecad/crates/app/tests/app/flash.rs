@@ -64,7 +64,10 @@ fn a_program_goes_onto_the_chip_and_the_old_one_comes_back() {
     p.flashes("Write lamp.hex to U1 (STM32F103x8)");
     p.until("the writing", |p| !p.app.flash.is_busy());
     let says = p.app.flash.says().unwrap_or_default().to_owned();
-    assert!(says.starts_with("lamp.hex is on U1, 1083 bytes."), "{says}");
+    assert!(says.starts_with("lamp.hex is on U1, 1083 bytes.") && says.ends_with("empty before."), "{says}");
+    // Now there is something to keep.
+    p.flashes("Write lamp.hex to U1 (STM32F103x8)");
+    p.until("the writing", |p| !p.app.flash.is_busy());
     let kept: Vec<_> = std::fs::read_dir(folder.join("kept-programs")).unwrap().flatten().collect();
     assert_eq!(kept.len(), 1);
 
@@ -119,5 +122,27 @@ fn a_click_on_a_wire_goes_to_its_connector() {
     p.wait(0.1);
     assert_eq!(p.has().len(), 1);
     assert!(p.has()[0].contains("J2"), "{:?}", p.has());
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn variables_are_read_out_of_the_chip_by_their_names() {
+    let (folder, mut p) = board("variables");
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../mcu/tests/swing-arm.elf"), folder.join("swing.elf")).unwrap();
+    p.app.run(Command::Flash);
+    p.until("the look at what is plugged in", |p| !p.app.flash.is_busy());
+    p.does(Event::File(folder.join("swing.elf")));
+    p.flashes("flash practice");
+    p.until("the simulated chip", |p| !p.app.flash.is_busy());
+    p.flashes("Write swing.elf to U1 (STM32F103x8)");
+    // Its timer counts milliseconds.
+    let ticks = |p: &Person| -> Option<u32> {
+        let all = p.app.flash.values();
+        let (_, value) = all.iter().find(|v| v.0.ends_with("SEEN"))?;
+        value.split("ticks: ").nth(1)?.trim_end_matches('}').parse().ok()
+    };
+    p.until("a count", |p| ticks(p).is_some_and(|t| t > 0));
+    let before = ticks(&p).unwrap();
+    p.until("a higher count", |p| ticks(p).is_some_and(|t| t > before));
     let _ = std::fs::remove_dir_all(folder);
 }

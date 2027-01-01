@@ -179,6 +179,14 @@ impl Page {
         self.watch.as_ref().map(|w| w.seen().pins.clone()).unwrap_or_default()
     }
 
+    /// The variables of the program and what is in them now.
+    pub fn values(&self) -> Vec<(String, String)> {
+        let (Some(watch), Some((_, all))) = (&self.watch, &self.named) else { return Vec::new() };
+        let seen = watch.seen();
+        let value = |(k, v): (usize, &Variable)| Some((v.name.clone(), v.kind.show(seen.bytes.get(k)?.as_ref()?)));
+        all.iter().enumerate().filter_map(value).collect()
+    }
+
     /// The same text field as in the running board.
     fn keys(&mut self, ui: &mut Ui) {
         if ui.blocked {
@@ -231,7 +239,7 @@ impl App {
     }
 
     /// Lets go of another board. What is being written goes on.
-    pub(crate) fn forget_flash(&mut self) {
+    fn forget_flash(&mut self) {
         let project = self.doc.as_ref().map(|d| d.path.with_extension("")).unwrap_or_default();
         if self.flash.project == project {
             return;
@@ -262,6 +270,7 @@ impl App {
     }
 
     pub(crate) fn look_at_flash(&mut self) {
+        self.forget_flash();
         // What was begun ends, whether somebody looks or not.
         if let Some(work) = &self.flash.work {
             match work.answer.try_recv() {
@@ -321,7 +330,7 @@ impl App {
         }
         let key = (own.name.clone(), of.is_practice());
         if of.scan.as_ref().is_none_or(|s| (&s.0, s.1) != (&key.0, key.1)) {
-            let scan = Scan::open(&own.chip, of.practice.as_ref().map(|p| p.1.clone()), wake);
+            let scan = Scan::open(&own.chip, of.practice.as_ref().map(|p| p.1.clone()), wake.clone());
             of.scan = Some((key.0, key.1, scan));
         }
         // The names of its variables, and where they are read.
@@ -417,10 +426,14 @@ impl App {
             let file = Said::name(load.name());
             let name = Said::name(own.name.clone());
             let bytes = told.bytes;
+            let was_empty = is_kept && told.kept.is_none();
             let good = Ended {
                 kept: told.kept,
                 runs: true,
-                ..Ended::good(say!("{file} is on {name}, {bytes} bytes. It was read back and compared, and it runs."))
+                ..Ended::good(match was_empty {
+                    true => say!("{file} is on {name}, {bytes} bytes. It was read back and compared, and it runs. The chip was empty before."),
+                    false => say!("{file} is on {name}, {bytes} bytes. It was read back and compared, and it runs."),
+                })
             };
             if program.scripts.is_empty() {
                 // Only a port that is the way itself, or that somebody chose, is surely that of this board.
@@ -600,7 +613,7 @@ impl Page {
             self.talks(ui, at, &mut y, &mut pressed);
             self.inside(ui, at, &mut y, board, &own, &mut pressed);
             y += GAP;
-            let words = say!("This was only tried with simulated chips that answer as the real ones should. Nobody here had a real board at hand. Tell us how it went.");
+            let words = say!("So far this was only tried with simulated chips, never on a real board. Tell us how it went.");
             says(ui, inner, &mut y, &words, theme::QUIET);
             y - at.y
         });
@@ -645,6 +658,9 @@ impl Page {
             Some(way) => says(ui, inner, y, Said::from(way.needs(&own.chip)), theme::QUIET),
         }
         self.leads(ui, at, y, board, own, now_way.as_ref(), pressed);
+        if self.is_practice() {
+            says(ui, inner, y, say!("The simulated chip stands alone, without the parts around it."), theme::QUIET);
+        }
         if self.work.is_none() && (self.is_practice() || now_way.is_none()) {
             let row = Area::new(inner.x, *y, inner.w, theme::BUTTON);
             *y += theme::BUTTON + GAP;
@@ -735,10 +751,15 @@ impl Page {
 
     /// What was on the chip before, and the way back.
     fn old_ones(&self, ui: &mut Ui, inner: Area, y: &mut f32, own: &Mounted, kept: Option<PathBuf>, pressed: &mut Option<Pressed>) {
+        let was_it = kept.is_some();
         let Some(path) = kept.or_else(|| job::kept_for(&self.folder(), &own.name).into_iter().next()) else { return };
         let name = Said::name(path.file_name().unwrap_or_default().to_string_lossy().into_owned());
         let folder = Said::name(job::FOLDER);
-        says(ui, inner, y, &say!("What was on it before is kept as {name} in the folder {folder} beside the board."), theme::QUIET);
+        let words = match was_it {
+            true => say!("What was on it before is kept as {name} in the folder {folder} beside the board."),
+            false => say!("An earlier program is kept as {name} in the folder {folder} beside the board."),
+        };
+        says(ui, inner, y, &words, theme::QUIET);
         let row = Area::new(inner.x, *y, inner.w, theme::BUTTON);
         *y += theme::BUTTON + GAP;
         if ui.side_button("flash back", row, say!("Put the old program back")) {
@@ -755,6 +776,9 @@ impl Page {
             Some(How::Jtag) => Cable::Jtag,
             Some(How::Programmer) => Cable::Programmer,
             Some(How::Serial) => Cable::Serial,
+            // The way that most take.
+            None if matches!(own.chip, Chip::Stm32(_) | Chip::Nrf(_)) => Cable::Swd,
+            None if matches!(own.chip, Chip::Avr(_) | Chip::Esp(_)) => Cable::Serial,
             _ => return,
         };
         let name = |r: &ecad_roles::PadRef| {
@@ -818,7 +842,7 @@ impl Page {
             let all: Vec<String> = heard.text.trim_end_matches('\n').rsplit('\n').take(LINES).map(str::to_owned).collect();
             (all, heard.trouble.clone())
         };
-        let h = LINES as f32 * STEP + 2.0 * GAP;
+        let h = words.len().max(3) as f32 * STEP + 2.0 * GAP;
         let frame = Area { y: *y, h, ..inner };
         ui.frame(frame, theme::SMALL_RADIUS, theme::FIELD, theme::CONTROL);
         let is_silent = words.iter().all(|w| w.trim().is_empty());
@@ -913,10 +937,10 @@ impl Page {
             self.is_whole[0] = true;
         }
         let Some((_, all)) = &self.named else { return };
+        *y += GAP;
         if all.is_empty() {
             return says(ui, inner, y, say!("This file brings no names of variables. The .elf of the same program does, if it was built with debug information."), theme::QUIET);
         }
-        *y += GAP;
         let count = if self.is_whole[1] || all.len() <= FEW + 1 { all.len() } else { FEW };
         for (k, v) in all[..count].iter().enumerate() {
             let value = seen.bytes.get(k).cloned().flatten().map_or_else(|| "?".to_owned(), |b| v.kind.show(&b));

@@ -196,6 +196,8 @@ fn go(t: &Table, asks: &Asks, steps: &[&str]) -> crate::Outcome {
             }
             ["look", more @ ..] => {
                 let count = more.iter().take_while(|w| !["write", "back", "keep", "unlock-and-erase", "say", "listen", "look"].contains(w)).count();
+                // It gets a moment to set up its pins.
+                std::thread::sleep(Duration::from_millis(300));
                 look(t, way()?, program.as_deref(), &more[..count])?;
                 &more[count..]
             }

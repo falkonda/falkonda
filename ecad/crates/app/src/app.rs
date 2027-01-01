@@ -909,7 +909,6 @@ impl App {
         self.forget_encased();
         self.forget_ages();
         self.forget_battery();
-        self.forget_flash();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();

@@ -113,7 +113,7 @@ While a debugger holds the board, only the debugger lets it go on. All of this c
 It runs here. Now it goes there: **Put it on the real chip** below the program, or **Flash firmware** in the list of *Make*. This comes
 with the version after 0.8.1.
 
-![The program is on the chip: what was on it is kept, and its text and pins are seen](../pictures/onto-the-chip.webp)
+![The program is on the chip. What was on it before is kept. Below stand its text and its pins](../pictures/onto-the-chip.webp)
 
 1. **Plug it in.** Falkonda lists what leads to this chip, and where each wire goes on your board. A click on a wire shows the connector.
 2. **Look at the big button.** It names the file and the chip, such as *Write lamp.elf to U1 (STM32F103x8)*. Nothing is written before you press it.
