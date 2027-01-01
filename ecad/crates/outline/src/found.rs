@@ -111,7 +111,7 @@ fn between(ring: &Ring, r: &Rect, is_x: bool) -> Option<Nm> {
 pub(crate) fn form_of(ring: &Ring, hole: Option<&Ring>) -> Option<Form> {
     let r = Rect::of(ring.iter().copied());
     let center = middle(&r);
-    let (w, h) = (r.max.x - r.min.x, r.max.y - r.min.y);
+    let (w, h) = (r.max.x.saturating_sub(r.min.x), r.max.y.saturating_sub(r.min.y));
     let (width, height) = (tidy(mm(w)), tidy(mm(h)));
     let area = ring_area(ring).abs() / f64::from(MM) / f64::from(MM);
     if (w - h).abs() <= NEAR {

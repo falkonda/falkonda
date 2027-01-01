@@ -24,7 +24,7 @@ pub struct Grid {
 impl Grid {
     /// With no more than `most` squares along each side, which are no smaller than `least`.
     pub fn new(area: Rect, most: usize, least: f64) -> Grid {
-        let size = [area.max.x - area.min.x, area.max.y - area.min.y].map(f64::from);
+        let size = [f64::from(area.max.x) - f64::from(area.min.x), f64::from(area.max.y) - f64::from(area.min.y)];
         let step = (size[0].max(size[1]) / most as f64).max(least);
         Grid { corner: area.min, step, count: size.map(|s| ((s / step).ceil() as usize).clamp(1, most)) }
     }

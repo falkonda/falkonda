@@ -87,7 +87,7 @@ fn long_side(points: impl Iterator<Item = Pt>) -> f64 {
     if r.min.x > r.max.x {
         return 0.0;
     }
-    f64::from((r.max.x - r.min.x).max(r.max.y - r.min.y)) / f64::from(MM)
+    r.size().0.max(r.size().1) as f64 / f64::from(MM)
 }
 
 /// Whether a footprint has copper that is more than the pads of a part.

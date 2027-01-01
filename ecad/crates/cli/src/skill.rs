@@ -123,7 +123,7 @@ mod tests {
         assert!(!done[0].parent().unwrap().exists());
 
         std::fs::create_dir_all(done[1].parent().unwrap()).unwrap();
-        std::fs::write(&done[1], "my own").unwrap();
+        ecad_save::write(&done[1], "my own").unwrap();
         assert!(install(&[BOARDS], &home, own).unwrap_err().contains("stays"));
         assert!(!done[0].exists(), "half of it was put there");
         assert_eq!(remove(&[BOARDS], &home).unwrap(), 0);

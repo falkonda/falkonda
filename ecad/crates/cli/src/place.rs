@@ -10,7 +10,7 @@ pub fn run(schematic: &str, id: &str, place: &[&str]) -> crate::Outcome {
         place.get(i).map_or(Some(50_800_000), |s| parse_mm(s)).ok_or("expected X Y in mm")
     };
     let start = Pt { x: mm(0)?, y: mm(1)? };
-    if start.x.abs().max(start.y.abs()) > 2_000_000_000 {
+    if start.x.unsigned_abs().max(start.y.unsigned_abs()) > 2_000_000_000 {
         return Err("a page ends at 2000 mm".into());
     }
     let mut design = crate::convert::load_to_change(schematic.as_ref())?;

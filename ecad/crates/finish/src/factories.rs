@@ -37,12 +37,14 @@ pub struct Sort {
     pub film: Film,
     /// The thickest copper, in micrometres.
     pub copper: i32,
+    /// One layer of copper on aluminium.
+    pub is_metal: bool,
 }
 
 /// A rigid board with so many layers of usual copper.
 impl From<usize> for Sort {
     fn from(layers: usize) -> Sort {
-        Sort { layers, film: Film::None, copper: 35 }
+        Sort { layers, film: Film::None, copper: 35, is_metal: false }
     }
 }
 
@@ -59,7 +61,10 @@ impl Sort {
             () => Film::Some,
         };
         let copper = flex.sheets.iter().filter(|s| s.layer.is_some_and(Layer::is_copper)).map(|s| s.thickness / 1_000);
-        Sort { layers, film, copper: copper.max().unwrap_or(35) }
+        let is_metal = ecad_board::is_on_metal(&board.doc);
+        // KiCad always writes a second layer, which such a board has not.
+        let layers = if is_metal { 1 } else { layers };
+        Sort { layers, film, copper: copper.max().unwrap_or(35), is_metal }
     }
 }
 
@@ -111,6 +116,7 @@ pub const FACTORIES: [Factory; 4] = [
         read: READ,
         can: jlcpcb,
         largest: |s| Some(match s.layers {
+            _ if s.is_metal => [602.0, 506.0],
             _ if s.film == Film::All => [490.0, 234.0],
             0..=2 => [670.0, 600.0],
             3..=5 => [663.0, 593.0],
@@ -124,7 +130,8 @@ pub const FACTORIES: [Factory; 4] = [
         page: "www.pcbway.com/capabilities.html",
         read: READ,
         can: pcbway,
-        largest: |s| Some(match s.film {
+        // Its page about aluminium names no size.
+        largest: |s| (!s.is_metal).then_some(match s.film {
             Film::All => [698.0, 220.0],
             Film::Some => [620.0, 500.0],
             Film::None if s.layers > 2 => [1150.0, 560.0],
@@ -170,7 +177,18 @@ fn jlcpcb_film(s: Sort) -> Option<Can> {
     Some(Can { track: least, gap: least, hole, ring: 0.1, edge: 0.3, between_holes: 0.0, hole_to_copper: None, cheap })
 }
 
+/// On aluminium. JLCPCB: jlcpcb.com/pcb-fabrication/metal-core-pcb, PCBWay: www.pcbway.com/aluminum-pcb.html, both on
+/// 2026-12-31. All holes are without copper, so there are no rings. Neither page says how near copper may be to the edge or
+/// to a hole.
+fn metal(track: f64, hole: f64) -> Can {
+    let cheap = Cheap { track, gap: track, hole, ring: 0.0, small: None };
+    Can { track, gap: track, hole, ring: 0.0, edge: 0.0, between_holes: 0.0, hole_to_copper: None, cheap }
+}
+
 fn jlcpcb(s: Sort) -> Option<Can> {
+    if s.is_metal {
+        return (s.copper <= 35).then_some(metal(0.1, 0.65));
+    }
     if s.film != Film::None {
         return jlcpcb_film(s);
     }
@@ -199,6 +217,9 @@ fn pcbway_film(s: Sort) -> Option<Can> {
 }
 
 fn pcbway(s: Sort) -> Option<Can> {
+    if s.is_metal {
+        return Some(metal(0.1016, 0.8));
+    }
     if s.film != Film::None {
         return pcbway_film(s);
     }
@@ -227,7 +248,7 @@ fn pcbway(s: Sort) -> Option<Can> {
 /// nearer to the edge.
 fn osh_park(s: Sort) -> Option<Can> {
     let (track, hole, ring) = match s.layers {
-        _ if s.film == Film::Some || (s.film == Film::All && s.layers > 2) => return None,
+        _ if s.film == Film::Some || (s.film == Film::All && s.layers > 2) || s.is_metal => return None,
         0..=2 => (0.1524, 0.254, 0.127),
         3..=4 => (0.127, 0.254, 0.1016),
         5..=6 => (0.127, 0.2032, 0.1016),
@@ -247,8 +268,8 @@ fn osh_park(s: Sort) -> Option<Can> {
 }
 
 fn aisler(s: Sort) -> Option<Can> {
-    // Nothing on its pages is about film.
-    let layers = if s.film == Film::None { s.layers } else { return None };
+    // Nothing on its pages is about film or metal.
+    let layers = if s.film == Film::None && !s.is_metal { s.layers } else { return None };
     let fine = Cheap { track: 0.125, gap: 0.125, hole: 0.25, ring: 0.1, small: None };
     // Its simple service for two layers has limits of its own.
     let cheap = match layers {
@@ -281,6 +302,15 @@ pub(crate) struct Used {
 }
 
 impl Factory {
+    /// Where its limits for such boards stand, and when they were read.
+    pub fn source(&self, sort: Sort) -> (&'static str, &'static str) {
+        match self.name {
+            "JLCPCB" if sort.is_metal => ("jlcpcb.com/pcb-fabrication/metal-core-pcb", "2026-12-31"),
+            "PCBWay" if sort.is_metal => ("www.pcbway.com/aluminum-pcb.html", "2026-12-31"),
+            _ => (self.page, self.read),
+        }
+    }
+
     /// Whether it can make a board with these sizes, and whether that costs more.
     pub fn judge(&self, sizes: &Sizes, sort: impl Into<Sort>) -> Verdict {
         let sort = sort.into();

@@ -62,6 +62,33 @@ pub fn has_chosen_stack(doc: &Doc) -> bool {
     stackup(doc).is_some_and(|s| doc.find_all(s, "layer").any(|l| doc.find(l, "material").is_some()))
 }
 
+/// Whether a sheet is aluminium, by the name of its material. KiCad calls it `Al`.
+pub fn is_aluminium(material: &str) -> bool {
+    let name = material.trim().to_lowercase();
+    name == "al" || (name.contains("alumin") && !name.contains("alumina") && !name.contains("oxide"))
+}
+
+/// Whether a board is built on a sheet of metal, so that there is copper only on its front.
+pub fn is_on_metal(doc: &Doc) -> bool {
+    let named = |n: NodeId| doc.arg(n, 0).is_some_and(|a| is_aluminium(&doc.text(a)));
+    stackup(doc).is_some_and(|s| doc.find_all(s, "layer").any(|l| doc.find_all(l, "material").any(named)))
+}
+
+/// So far copper stays from holes of a board on metal, in millimetres, as the metal lies bare there. Factories ask for
+/// less: 0.3 mm at a milled edge, 0.5 at a cut one and 0.2 at holes (leiton.de/technology-alu-printed-circuits.html, read
+/// in December 2026). But a burr or a drop of solder has to have no way over.
+pub const METAL_HOLE: f64 = 0.5;
+/// And so far from the edge, where a case or a screwed ring may touch it. Lamps that are sold keep 0.8 to 1.6 mm.
+pub const METAL_EDGE: f64 = 0.8;
+/// A screw presses its head on the mask, which is thin and gets scratched. So a hole of at least the first size gets so
+/// much room around it: for M2.5, M3 and M4 with a washer (DIN 125).
+pub const METAL_HEADS: [(f64, f64); 3] = [(2.6, 1.7), (3.1, 1.9), (4.2, 2.4)];
+
+/// How far copper stays from an unplated hole of this size in a board on metal, both in millimetres.
+pub fn metal_hole_room(size: f64) -> f64 {
+    METAL_HEADS.iter().rev().find(|h| size >= h.0).map_or(METAL_HOLE, |h| h.1)
+}
+
 /// The layers as they are, for a board that says nothing about them.
 fn plain(doc: &Doc, thickness: Nm) -> String {
     let named = |n| doc.arg(n, 0).and_then(|a| Layer::from_name(&doc.text(a)));
@@ -183,4 +210,32 @@ mod tests {
         board.undo();
         assert_eq!((board.thickness, board.doc.write(Default::default())), (1_600_000, before));
     }
+}
+
+/// What a material says about its heat, as in `Thermal prepreg 1.5 W/mK`.
+pub fn conducts(material: &str) -> Option<f64> {
+    let name = material.to_lowercase();
+    let end = name.find("w/m").or_else(|| name.find("w/(m"))?;
+    let words = name[..end].trim_end();
+    let start = words.rfind(|c: char| !c.is_ascii_digit() && c != '.').map_or(0, |i| i + 1);
+    words[start..].parse().ok().filter(|v| *v > 0.0)
+}
+
+/// What a board on metal has not, though KiCad always lists it: everything on the bare side.
+pub const BEHIND_METAL: [Layer; 5] = [Layer::B_CU, Layer::B_MASK, Layer::B_PASTE, Layer::B_SILK, Layer::B_ADHES];
+
+/// The sheets of one entry in the list of layers, each with its height and material.
+pub fn sheets(doc: &Doc, layer: NodeId) -> Vec<(f64, String)> {
+    let mut out = vec![(0.0, String::new())];
+    for a in doc.args(layer).skip(1) {
+        let value = || doc.arg(a, 0).map(|v| doc.text(v).into_owned()).unwrap_or_default();
+        let last = out.last_mut().expect("there is one");
+        match doc.head(a) {
+            None if doc.raw(a) == "addsublayer" => out.push((0.0, String::new())),
+            Some("thickness") => last.0 = value().parse().unwrap_or(0.0),
+            Some("material") => last.1 = value(),
+            _ => {}
+        }
+    }
+    out
 }
