@@ -32,6 +32,8 @@ struct Fed {
     part: u32,
     pad: PadRef,
     by: By,
+    /// The voltage of what holds it.
+    high: f64,
     amps: f64,
 }
 
@@ -58,10 +60,21 @@ const RUNS: f64 = 0.3;
 const THROUGH: f64 = 1e4;
 
 /// Families whose pins bear a voltage without a supply.
-const BEARS: [&str; 24] = [
-    "74LVC", "74AHC", "74VHC", "74LV1T", "74AUP", "74AUC", "74AXP", "74LCX", "NC7S", "NC7W", "TXS0", "TXB0", "LSF0", "PCA9306", "TCA9", "PCA95", "MAX3232", "SP3232",
+const BEARS: [&str; 27] = [
+    "74LVC", "74AHC", "74VHC", "74LV1T", "74AUP", "74AUC", "74AXP", "74AXC", "TXU0", "NL27W", "74LCX", "NC7S", "NC7W", "TXS0", "TXB0", "LSF0", "PCA9306", "TCA9", "PCA95", "MAX3232", "SP3232",
     "ULN20", "TLP", "PC817", "MAX31865", "FXMA", "NLSX",
 ];
+
+/// Connectors with more contacts than this, one of them a supply, join a board with another one that is fed by it.
+const BOARDS: usize = 12;
+
+/// A pin that takes in what a serial port sends. In a long list of all that a pin can do, this one says nothing.
+fn is_receiver(text: &str) -> bool {
+    let list: Vec<&str> = text.split('/').collect();
+    let ends = |w: &&str| matches!(w.rsplit('_').next().unwrap_or(w).trim_end_matches(|c: char| c.is_ascii_digit()), "RX" | "RXD" | "RXI");
+    let first = |w: &&str| w.split('_').next().is_some_and(|w| w.starts_with("RX") && !w.contains("CLK")) && !w.contains("CLK");
+    list.len() <= 4 && list.iter().any(|w| ends(w) || first(w))
+}
 
 /// Nets that are high while nothing is sent.
 fn is_idle_high(text: &str) -> bool {
@@ -72,22 +85,17 @@ impl Bench<'_> {
     /// The supplies that can be there or not, each alone.
     fn cases(&self, rest: &State) -> Vec<Case> {
         let view = self.view();
-        let mut groups: BTreeMap<Option<u32>, Vec<usize>> = BTreeMap::new();
+        let mut groups: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+        // Where these come from nobody knows, so not when they are there either.
+        let mut unknown = Vec::new();
         for input in self.inputs.iter().filter(|i| i.volts != 0.0) {
-            groups.entry(input.part).or_default().push(input.element);
+            input.part.map_or(&mut unknown, |p| groups.entry(p).or_default()).push(input.element);
         }
-        let called = |part: &Option<u32>, own: &[usize]| match part {
-            Some(p) => view.name(*p),
-            None => {
-                let net = self.inputs.iter().find(|i| own.contains(&i.element)).map(|i| i.net);
-                format!("the supply at {}", net.map_or("", |n| view.net_name(n)))
-            }
-        };
         let mut out = Vec::new();
         if groups.len() > 1 {
-            for (part, own) in &groups {
+            for part in groups.keys() {
                 let cut = groups.iter().filter(|g| g.0 != part).flat_map(|g| g.1.iter().copied()).collect();
-                out.push(Case { says: format!("only {}", called(part, own)), cut, is_unplugged: false });
+                out.push(Case { says: format!("only {}", view.name(*part)), cut, is_unplugged: false });
             }
         }
         // What a chip switches on may be off.
@@ -98,9 +106,22 @@ impl Bench<'_> {
                 out.push(Case { says: format!("{} switched off by {}", view.net_name(s.net), view.name(s.by)), cut, is_unplugged: false });
             }
         }
-        let all = groups.values().flatten().copied().collect();
+        let all = groups.values().flatten().chain(&unknown).copied().collect();
         out.push(Case { says: "nothing".into(), cut: all, is_unplugged: true });
         out
+    }
+
+    /// The supplies that hang on something of which nobody knows where it comes from.
+    fn unsure(&self, rest: &State) -> Vec<NetId> {
+        let cut: Vec<usize> = self.inputs.iter().filter(|i| i.part.is_none() && i.volts != 0.0).map(|i| i.element).collect();
+        if cut.is_empty() {
+            return Vec::new();
+        }
+        let list = self.cut(&cut);
+        let other = Other { list: Some(&list), keeps: false, near: None, ..Other::of(&|_| None) };
+        let Ok(now) = self.run_with(Work::Normal, false, &other, &HashMap::new()) else { return Vec::new() };
+        let is_lost = |n: &NetId| now.volts[n.0 as usize].abs() < 0.8 * rest.volts[n.0 as usize].abs();
+        (0..rest.volts.len() as u32).map(NetId).filter(is_lost).collect()
     }
 
     /// The circuit with some elements cut out.
@@ -114,6 +135,18 @@ impl Bench<'_> {
             false => e.clone(),
         };
         self.elements.iter().enumerate().map(of).collect()
+    }
+
+    /// An element as it is while its input is gone.
+    fn at_rest(&self, e: &Element, now: &State, rest: &State) -> Element {
+        let (Does::Linear { .. } | Does::Switching { .. }) = e.does else { return e.clone() };
+        let (had, has) = (self.volts_of(rest, e.ends[0]), self.volts_of(now, e.ends[0]));
+        if had.abs() < 0.5 || has.abs() > GONE * had.abs() {
+            return e.clone();
+        }
+        let steps_up = matches!(e.does, Does::Switching { is_up: true, .. });
+        let does = if had < 0.0 || steps_up { Does::Resistor { ohms: 1e9 } } else { Does::Diode(Curve::Silicon) };
+        Element { part: e.part, does, ends: vec![e.ends[3], e.ends[0]] }
     }
 
     /// Whether the pins of a part have such a diode, as far as its name tells.
@@ -137,6 +170,12 @@ impl Bench<'_> {
         let is_other = is_called(&name, &["DP", "DM", "D+", "D-", "USB_DP", "USB_DM", "UDP", "UDM", "VBUS", "ANT", "EN", "CC"]);
         let is_bus = is_called(&name, &["SDA", "SCL"]) && view.processor(r.part).is_none() && view.known(r.part).is_none_or(|k| k.kind != crate::known::ChipKind::Program);
         is_in && !is_other && !is_bus && view.kind(r) == NetKind::Signal
+    }
+
+    /// Whether a connector carries a supply among many other lines, as between two boards of one product.
+    fn joins_boards(&self, part: u32) -> bool {
+        let view = self.view();
+        view.by_number(part).len() > BOARDS && view.pads(part).any(|r| view.kind(r) == NetKind::Supply)
     }
 
     /// The pins that are on a net, and behind resistors on the way, with what those resist.
@@ -174,6 +213,7 @@ impl Bench<'_> {
                 Some((p, fed.max_by(|a, b| at(a).total_cmp(&at(b)))?))
             })
             .collect();
+        let unsure = self.unsure(rest);
         let mut looked = 0;
         for case in self.cases(rest) {
             let list = self.cut(&case.cut);
@@ -184,11 +224,14 @@ impl Bench<'_> {
             let Ok(now) = run(&list) else { continue };
             let at = |n: NetId| now.volts[n.0 as usize];
             let is_off = |p: u32| supply.get(&p).is_some_and(|n| at(*n) < GONE * rest.volts[n.0 as usize]);
-            let is_on = |p: u32| supply.get(&p).is_some_and(|n| at(*n) > 0.8 * rest.volts[n.0 as usize]);
-            let mut more = list.clone();
-            let mut pins: Vec<(PadRef, By, usize)> = Vec::new();
+            // Of one with several supplies, such as an isolator, nobody here knows which one a pin belongs to.
+            let is_on = |p: u32| self.fed_by(p).iter().filter(|n| rest.volts[n.0 as usize] > 1.0).all(|n| at(*n) > 0.8 * rest.volts[n.0 as usize]) && supply.contains_key(&p);
+            // A regulator without an input holds nothing down. What is at its output goes back through the diode of
+            // its transistor.
+            let mut more: Vec<Element> = list.iter().map(|e| self.at_rest(e, &now, rest)).collect();
+            let mut pins: Vec<(PadRef, By, f64, usize)> = Vec::new();
             let mut lines = 0;
-            let mut off: Vec<u32> = supply.keys().copied().filter(|p| is_off(*p)).collect();
+            let mut off: Vec<u32> = supply.iter().filter(|(p, n)| is_off(**p) && (case.is_unplugged || !unsure.contains(n))).map(|(p, _)| *p).collect();
             off.sort_unstable();
             for &part in &off {
                 let mut seen: Vec<NetId> = Vec::new();
@@ -207,10 +250,13 @@ impl Bench<'_> {
                     let is_line = |q: PadRef| is_idle_high(&view.pin(r)) || is_idle_high(&view.pin(q)) || is_idle_high(&view.net_name(net).to_uppercase());
                     let is_sender = |q: PadRef| is_called(&view.pin(r), &["TX", "TXD", "TXO"]) && !is_called(&view.pin(q), &["TX", "TXD", "TXO"]);
                     let reached = self.seen_through(net);
+                    let is_named = |n: NetId| is_called(&view.net_name(n).to_uppercase(), &["RX", "RXD", "RXI"]);
+                    // Chips between a bus and a processor call the pin by what the processor does with it.
+                    let is_sent = |r: PadRef| view.pads(r.part).any(|q| is_called(&view.pin(q), &["CANH", "CANL", "LIN"]));
                     let found = if case.is_unplugged {
                         // Something with a supply of its own at a connector, such as an adapter for a serial port.
                         let to = reached.iter().find(|(q, _)| view.part(q.part).kind == Kind::Connector && !self.inputs.iter().any(|i| i.part == Some(q.part) && view.about(q.part).contains("USB")));
-                        to.filter(|(q, _)| is_called(&view.pin(r), &["RX", "RXD", "RXI"]) || is_called(&view.net_name(net).to_uppercase(), &["RX", "RXD", "RXI"]) || is_called(&view.net_name(view.net(*q)).to_uppercase(), &["RX", "RXD", "RXI"]))
+                        to.filter(|(q, _)| !is_sent(r) && (is_receiver(&view.pin(r)) || is_named(net) || is_named(view.net(*q))) && !self.joins_boards(q.part))
                             .map(|(q, _)| (By::Outside(q.part), *q, *supply.get(&part).expect("it is a key"), rest.volts[supply[&part].0 as usize]))
                     } else {
                         let on = reached.iter().find(|(q, _)| q.part != part && is_on(q.part) && drives(q) && !is_sender(*q));
@@ -219,19 +265,19 @@ impl Bench<'_> {
                     };
                     let holder = if case.is_unplugged { None } else { self.held_up(net, &now, rest) };
                     let own = supply[&part];
-                    let by = match (found, holder) {
+                    let (by, high) = match (found, holder) {
                         (Some((by, q, _, volts)), _) => {
                             // The output of the other one, as a supply behind a resistor.
                             let source = End::Inside(part, 100 + (pins.len() % 100) as u8);
                             more.push(Element { part: crate::input::NOBODY, does: Does::Source { volts, ohms: 0.1 }, ends: vec![source, End::Ground] });
                             more.push(Element { part: crate::input::NOBODY, does: Does::Resistor { ohms: OUTPUT }, ends: vec![source, End::Net(view.net(q))] });
-                            by
+                            (by, volts)
                         }
-                        (None, Some(p)) => By::Resistor(p),
+                        (None, Some(p)) => (By::Resistor(p), rest.volts[own.0 as usize]),
                         (None, None) => continue,
                     };
                     more.push(Element { part: crate::input::NOBODY, does: Does::Diode(Curve::Silicon), ends: vec![End::Net(net), End::Net(own)] });
-                    pins.push((r, by, more.len() - 1));
+                    pins.push((r, by, high, more.len() - 1));
                 }
             }
             looked += off.len();
@@ -256,7 +302,7 @@ impl Bench<'_> {
                 let own: Vec<Fed> = pins
                     .iter()
                     .filter(|p| p.0.part == part)
-                    .map(|(pad, by, k)| Fed { part, pad: *pad, by: *by, amps: state.amps[*k][0] })
+                    .map(|(pad, by, high, k)| Fed { part, pad: *pad, by: *by, high: *high, amps: state.amps[*k][0] })
                     .filter(|f| f.amps > LITTLE)
                     .collect();
                 let Some(worst) = own.iter().max_by(|a, b| a.amps.total_cmp(&b.amps)) else { continue };
@@ -301,6 +347,8 @@ impl Bench<'_> {
         let who = view.name(worst.part);
         let pin = view.pin(worst.pad);
         let net = view.net_name(view.net(worst.pad));
+        // What holds the pin has about the supply of the chip, or less.
+        let high = worst.high;
         let by = match worst.by {
             By::Chip(p) => view.name(p),
             By::Resistor(p) => format!("the resistor {}", view.name(p)),
@@ -320,13 +368,12 @@ impl Bench<'_> {
             three(volts),
             if is_lifted { ", so it may run without a supply, or not start anew" } else { "" }
         );
-        let through = (view.net_name(supply), 1e-3);
         let cure = match worst.by {
-            By::Resistor(p) => format!("Join {} to {}, the supply of {who}, in place of the one that stays.", view.name(p), through.0),
-            _ => format!("1 kΩ in series in {net} leaves less than {}. To cut it off: a gate of 74LVC with the supply of {who}, which lets nothing in while it is off.", amps(3.0 * through.1)),
+            By::Resistor(p) => format!("Join {} to {}, the supply of {who}, in place of the one that stays.", view.name(p), view.net_name(supply)),
+            _ => format!("1 kΩ in series in {net} leaves less than {}. To cut it off: a gate of 74LVC with the supply of {who}, which lets nothing in while it is off.", amps((high - 0.6) / (1e3 + OUTPUT))),
         };
         Find {
-            weight: if worst.amps > MUCH { Weight::Bad } else { Weight::Look },
+            weight: if worst.amps > MUCH && !case.is_unplugged { Weight::Bad } else { Weight::Look },
             about: About::Fed,
             scenes: if case.is_unplugged { vec![Scene::Off] } else { Vec::new() },
             part: Some(worst.part),

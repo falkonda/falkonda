@@ -6,6 +6,7 @@
 
 mod feeds;
 mod look;
+mod program;
 mod rules;
 mod scene;
 
@@ -302,5 +303,30 @@ impl Cycles {
             p.amps.iter().map(|(i, a)| (*i, a.iter().copied().fold(0.0, f64::max), p.scene)).collect()
         };
         self.played.iter().flat_map(of).max_by(|a, b| a.1.total_cmp(&b.1))
+    }
+}
+
+impl Cycles {
+    /// All curves as a table for a spreadsheet, one scene below the other.
+    pub fn csv(&self) -> String {
+        use std::fmt::Write;
+        let mut out = String::new();
+        for p in &self.played {
+            let _ = write!(out, "{},seconds", p.scene.says());
+            p.volts.keys().for_each(|n| _ = write!(out, ",{} V", self.name(*n).replace(',', " ")));
+            for i in p.amps.keys() {
+                let name = self.plugs.iter().find(|x| x.0 == *i).map_or("", |x| &x.1);
+                let _ = write!(out, ",{} A", name.replace(',', " "));
+            }
+            out.push('\n');
+            for (k, t) in p.times.iter().enumerate() {
+                let _ = write!(out, ",{t:e}");
+                p.volts.values().for_each(|v| _ = write!(out, ",{:.4}", v[k]));
+                p.amps.values().for_each(|v| _ = write!(out, ",{:.4}", v[k]));
+                out.push('\n');
+            }
+            out.push('\n');
+        }
+        out
     }
 }

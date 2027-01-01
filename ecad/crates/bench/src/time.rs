@@ -640,9 +640,10 @@ impl Bench<'_> {
         let is_moved = feed.moved.contains(&i);
         let own = self.cable(i, ohms);
         // What has no cable comes up slowly, as from another board.
-        let usual = if own.is_some() { 0.0 } else { 1e-3 };
+        let own_is = own.is_some();
+        let usual = if own_is { 0.0 } else { 1e-3 };
         let Cable { ohms, henries } = own.unwrap_or(Cable { ohms, henries: 1e-7 });
-        let (ohms, henries) = match is_moved {
+        let (ohms, henries) = match is_moved && own_is {
             true => (ohms + feed.longer.0, henries + feed.longer.1),
             false => (ohms, henries),
         };

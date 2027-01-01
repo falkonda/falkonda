@@ -143,9 +143,9 @@ fn a_chip_that_is_fed_by_a_serial_adapter() {
     };
     let bare = of("/RXI", &[]);
     let fed = bare.finds.iter().find(|f| f.about == About::Fed).expect("it is fed");
-    assert_eq!(fed.weight, Weight::Bad);
+    assert!(fed.text.contains("may run without a supply"));
     let good = of("/RXD", &[resistor("R2", "4.7k", "/RXI", "/RXD")]);
-    assert!(good.finds.iter().filter(|f| f.about == About::Fed).all(|f| f.weight == Weight::Look));
+    assert!(!good.finds.iter().any(|f| f.about == About::Fed && f.text.contains("9.8")));
 }
 
 /// A processor with a battery beside a converter for USB that only has a supply while USB is plugged in: the line that

@@ -15,6 +15,7 @@ mod arrange;
 mod conducted;
 mod convert;
 mod curve;
+mod cycle;
 mod coil;
 mod drag;
 mod build;
@@ -266,6 +267,13 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind, --case and --variant, as for `ecad simulate`
       --all                     also the faults that nobody sees
       --table FILE.csv          the whole list, with an empty column for who has checked each line
+  ecad cycle BOARD              switch it on slowly, live and with a long cable, take its supply away for 10 ms, unplug
+                                it, and plug it in again at the worst moment: current at the plug, jumps, order of the
+                                supplies, chips that start too early or not anew, and chips that are fed through a pin
+      --program FILE            run this through the breaks too (or U3=FILE); else the newest program beside the board
+      --no-program              without any
+      --supply VIN=12           and --load, --variant, as for `ecad simulate`
+      --table FILE.csv          all curves
   ecad ages BOARD               what wears out or gets empty first, in years, and what would help: capacitors,
                                 relays, fans, lamps, batteries, memories, plugs and buttons. A part of which
                                 nothing is known is named
@@ -948,6 +956,7 @@ pub fn run() -> ExitCode {
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
+        ["cycle", board, options @ ..] => cycle::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
             simulate::run_netlist(file, options)

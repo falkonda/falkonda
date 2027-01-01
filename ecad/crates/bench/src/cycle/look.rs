@@ -57,7 +57,7 @@ impl Asked {
 }
 
 /// A time as people say it.
-fn time(seconds: f64) -> String {
+pub(super) fn time(seconds: f64) -> String {
     match seconds {
         s if s >= 1.0 => format!("{} s", three(s)),
         s if s >= 1e-3 => format!("{} ms", three(s * 1e3)),
@@ -68,6 +68,10 @@ fn time(seconds: f64) -> String {
 /// A supply that falls below this part of its voltage has to come again.
 const FALLS: f64 = 0.6;
 const UP: f64 = 0.9;
+/// So much energy in a jump is what the pins of a chip bear from a spark of 2 kV on a human (100 pF), in joules.
+const SPARK: f64 = 2e-4;
+/// A jump with less than this does nothing at all.
+const NOTHING: f64 = 2e-6;
 /// What is over sooner than this is the ringing of a cable, in seconds.
 const RINGS: f64 = 2e-4;
 /// A port of USB is made for so many farads at a plug, and says so as a charge at 5 V.
@@ -233,13 +237,23 @@ impl Bench<'_> {
                 true => "0.47 Ω in series right after the connector and 4.7 µF behind it take the jump away.".to_owned(),
                 false => format!("A capacitor with some resistance of its own, no ceramic one, at the plug: 5 times the {} µF that are there. Or a diode for surges that lets go below {} V.", three(self.farads_at(s.net) * 1e6), three(limit)),
             };
+            // What a tiny capacitor holds does no harm to most chips.
+            let energy = 0.5 * self.farads_at(s.net) * (worst * worst - limit * limit);
+            if energy < NOTHING {
+                continue;
+            }
+            let is_small = energy < 0.25 * SPARK;
             out.push(Find {
-                weight: Weight::Bad,
+                weight: if is_small { Weight::Look } else { Weight::Bad },
                 about: About::Jump,
                 scenes: over.iter().map(|x| x.0).collect(),
                 part: Some(part),
                 net: Some(s.net),
-                text: format!("{name} jumps to {} V, and {} is made for {} V.", three(worst), view.name(part), three(limit)),
+                text: format!(
+                    "{name} jumps to {} V, and {} is made for {} V.{}",
+                    three(worst), view.name(part), three(limit),
+                    if is_small { format!(" There are only {} µJ in it, which most chips bear.", three(energy * 1e6)) } else { String::new() }
+                ),
                 cure,
                 source: "",
             });
@@ -282,8 +296,9 @@ impl Bench<'_> {
                     cure: "A load switch with a slow start behind the plug, and not more than 10 µF before it.".into(),
                     source: "USB 2.0, 7.2.4.1",
                 });
-            } else {
-                fine.push(format!("The current at {called} jumps to {} for a moment, as much as {} µF take.", amps(peak), three(farads * 1e6)));
+            } else if farads > 5e-7 || peak > 2.0 * usual.max(IDLE) {
+                let much = if farads > 5e-7 { format!(", as much as {} µF take", three(farads * 1e6)) } else { String::new() };
+                fine.push(format!("The current at {called} jumps to {} for a moment{much}.", amps(peak)));
             }
         }
         out
