@@ -2082,6 +2082,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-jig"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-poly",
+ "ecad-probes",
+ "ecad-shape",
+ "ecad-solid",
+ "ecad-space",
+ "ecad-step",
+]
+
+[[package]]
 name = "ecad-keys"
 version = "0.2.0"
 

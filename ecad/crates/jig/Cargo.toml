@@ -1,0 +1,25 @@
+[package]
+name = "ecad-jig"
+description = "A frame with needles that tests finished boards: printed at home, with its wiring and the program for a Raspberry Pi Pico"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+earcut = "0.4"
+ecad-board.workspace = true
+ecad-geom.workspace = true
+ecad-poly.workspace = true
+ecad-probes.workspace = true
+ecad-shape.workspace = true
+ecad-solid.workspace = true
+ecad-space.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+ecad-compute.workspace = true
+ecad-library.workspace = true
+ecad-step.workspace = true
