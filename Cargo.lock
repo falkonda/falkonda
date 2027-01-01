@@ -2207,6 +2207,7 @@ dependencies = [
  "ecad-erc",
  "ecad-fill",
  "ecad-gerber",
+ "ecad-geom",
  "ecad-import",
  "ecad-pads",
  "ecad-pcad",
