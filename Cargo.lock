@@ -1447,11 +1447,13 @@ dependencies = [
  "ecad-solid",
  "ecad-space",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-step",
  "ecad-swap",
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-tell",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1803,6 +1805,7 @@ dependencies = [
  "ecad-solder",
  "ecad-space",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-step",
  "ecad-swap",
  "ecad-table",
@@ -3076,6 +3079,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-starter"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-chips",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-mcu",
+ "ecad-roles",
+ "ecad-schematic",
+]
+
+[[package]]
 name = "ecad-step"
 version = "0.2.0"
 dependencies = [
@@ -3151,6 +3167,10 @@ dependencies = [
  "rayon",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-tell"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-text"

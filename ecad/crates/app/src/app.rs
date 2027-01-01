@@ -201,7 +201,7 @@ impl Command {
             matches!(
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+            ) || matches!(self, Units | Colors | Preferences | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
@@ -214,7 +214,7 @@ impl Command {
         use Command::*;
         matches!(
             self,
-            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Newer | Window | What
+            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
         ) || matches!(self, New | Open | Start | Look | Guide)
     }
 
@@ -234,6 +234,7 @@ impl Command {
                     | Colors
                     | Preferences
                     | About
+                    | Problem
                     | Newer
                     | AddParts
                     | Bring
@@ -1259,6 +1260,10 @@ impl App {
             Command::Colors => self.open_colors(),
             Command::Preferences => self.open_prefs(),
             Command::About => self.open_about(),
+            Command::Problem => {
+                let link = crate::start::blank_letter().link();
+                self.requests.push(Request::Show(link.into()));
+            }
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
             Command::Earlier => self.open_earlier(),
