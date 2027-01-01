@@ -9,7 +9,6 @@ displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (
 
 An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
 `.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
-Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others come with the next version.
 
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
@@ -17,7 +16,7 @@ Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others co
 - **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
   values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
   One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
-  on one board find each other. Pairing doesn't work yet. Bluetooth comes with the next version.
+  on one board find each other. Pairing doesn't work yet.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
@@ -56,22 +55,22 @@ one value changes. The voltages stand on the wires, too, and follow each change 
 - Click a wire and choose **Put a signal in** to try out a filter or an amplifier.
 - **Values** tries several values of a part at once, **Tolerances** shows how far real parts move the result, and which one matters.
 - Parts without a model get a usual one: diodes, LEDs, transistors, amplifiers, comparators, regulators, and with the
-  version after 0.7.0 also logic, converters, batteries and several transistors in one package. The list at the left says which, and what
+  version after 0.8.0 also logic, converters, batteries and several transistors in one package. The list at the left says which, and what
   is not simulated.
 
 ### The model of the maker
 
 Many makers offer a file for their chip (`.lib`, `.mod`, `.cir`, `.sub`). Right-click the part and choose **Assign SPICE model…**. The button for it also stands beside the plots.
 The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**. The file is
-copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.7.0.
+copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.8.0.
 
 Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a chip that holds a level, sends waves or bits, or listens. This
-comes with the version after 0.7.0.
+comes with the version after 0.8.0.
 
 ### The same on its board
 
 A board has copper, and copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same
-circuit with the copper of the board. The list says how far each signal is off, at which pin, and why. This comes with the version after 0.7.0.
+circuit with the copper of the board. The list says how far each signal is off, at which pin, and why. This comes with the version after 0.8.0.
 
 ```text
 $ ecad simulate amplifier.kicad_sch --signal /in=10m,1k
@@ -170,8 +169,6 @@ At the edge, for hands and cables
 > It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
 
 ## Conducted emissions: noise on the supply cable
-
-This comes with the version after 0.7.0.
 
 A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else
 hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) shows how much, from 150 kHz to 30 MHz.

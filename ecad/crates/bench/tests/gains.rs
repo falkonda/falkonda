@@ -302,3 +302,14 @@ fn references_hold_their_voltage() {
     near(t.volts("/OUT"), 4.99, 0.02);
     assert!(t.says().starts_with("Sheet"), "{}", t.says());
 }
+
+/// 12 kΩ let 50 mA through the lights, as Infineon tells of its evaluation board, and half of it with twice as much.
+#[test]
+fn a_resistor_sets_the_current_of_lights() {
+    for (ohms, amps) in [("12k", 0.05), ("24k", 0.025)] {
+        let u = chip("BCR430U", "2 GND=GND,3 REXT=/SET,4 VS=+12V,6 OUT=/OUT");
+        let mut t = Table::new(&[plug("12V"), u, resistor("R1", ohms, "/SET", "GND"), resistor("R2", "100", "+12V", "/OUT")]);
+        t.run(5e-3);
+        close((t.volts("+12V") - t.volts("/OUT")) / 100.0, amps, 0.02);
+    }
+}

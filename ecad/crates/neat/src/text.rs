@@ -106,10 +106,10 @@ pub fn place_texts(
             let a = spot.area;
             let x = match spot.align {
                 HAlign::Left => a.min.x,
-                HAlign::Center => a.min.x + (a.max.x - a.min.x) / 2,
+                HAlign::Center => a.min.x + a.max.x.saturating_sub(a.min.x) / 2,
                 HAlign::Right => a.max.x,
             };
-            let at = pt(x, a.min.y + (a.max.y - a.min.y) / 2) - back;
+            let at = pt(x, a.min.y + a.max.y.saturating_sub(a.min.y) / 2) - back;
             puts.insert(field, Put { field, at, vertical, align });
         }
     }

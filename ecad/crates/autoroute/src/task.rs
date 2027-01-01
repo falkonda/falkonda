@@ -879,7 +879,7 @@ impl<'a> Reader<'a> {
         /// No rule asks for more, as far as this matters.
         const FAR: f64 = 1_000_000.0;
         let Rect { min, max } = solid.bounds;
-        let (x, y) = ([min.x as f64, (min.x + max.x) as f64 / 2.0, max.x as f64], [min.y as f64, (min.y + max.y) as f64 / 2.0, max.y as f64]);
+        let (x, y) = ([f64::from(min.x), (f64::from(min.x) + f64::from(max.x)) / 2.0, f64::from(max.x)], [f64::from(min.y), (f64::from(min.y) + f64::from(max.y)) / 2.0, f64::from(max.y)]);
         for s in &self.spaces {
             if s.layers >> l & 1 == 0 || !s.solid.bounds.grown(FAR as Nm).touches(&solid.bounds) {
                 continue;
@@ -1024,6 +1024,9 @@ impl Task {
     /// All that a board and its rules ask for, and what a person wants.
     pub fn planned(board: &Board, rules: &Rules, places: &ecad_shape::Places<'_>, plan: Arc<Plan>) -> Task {
         let mut layers: Vec<Layer> = board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
+        if ecad_board::is_on_metal(&board.doc) {
+            layers.retain(|&l| l == Layer::F_CU);
+        }
         layers.sort_by_key(|l| l.copper_depth());
         let outlines = Outlines::new(board, rules);
         let checker = rules.on(board, places);

@@ -19,7 +19,7 @@ a colleague sent.
 
 ## Compare with what a factory got
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 Is the board that lies here the one that was ordered? Open it, press *Check → Compare versions*, **Compare with something else**,
 then **Another file**, and choose the zip that went to the factory, or one of its Gerber files. The others beside it come along.

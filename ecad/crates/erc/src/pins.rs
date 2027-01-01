@@ -124,7 +124,7 @@ fn conflicts(r: &mut Report, pins: &[OnNet]) {
                 return false;
             }
             let (p, q) = (own.fact.at, pins[other].fact.at);
-            let d = ((p.x - q.x) as f64).hypot((p.y - q.y) as f64);
+            let d = (f64::from(p.x) - f64::from(q.x)).hypot(f64::from(p.y) - f64::from(q.y));
             if distance.is_none_or(|best| d < best) {
                 distance = Some(d);
                 nearest = Some((other, bad));
