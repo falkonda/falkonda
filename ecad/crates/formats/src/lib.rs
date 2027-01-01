@@ -32,7 +32,11 @@ pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
     "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt", "dip",
     "dch", "cpa", "csa",
+    "gbr", "gtl", "gbl", "drl", "xln", "gbrjob", "tgz", "gz", "tar",
 ];
+
+/// The usual endings of files for a factory, alone or packed. Many programs have others.
+pub const FOR_FACTORY: &[&str] = &["gbr", "ger", "gtl", "gbl", "drl", "xln", "gbrjob", "zip", "tgz", "gz", "tar"];
 
 /// The report, in the folder of the project.
 const NOTES: &str = "import-notes.txt";
@@ -99,6 +103,9 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_easyeda::import(&name, &data) {
         return Ok(Some(design));
     }
+    if let Some(sets) = ecad_gerber::open::open(path)? {
+        return Ok(ecad_gerber::import(&sets));
+    }
     if let Some(design) = ecad_altium::import_project(&name, &data, &files) {
         return Ok(Some(design));
     }
@@ -122,7 +129,17 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
 pub fn is_design(path: &Path) -> bool {
     let ending = path.extension().unwrap_or_default().to_ascii_lowercase();
     (ending == "json" || ending == "zip")
-        && fs::read(path).is_ok_and(|data| ecad_easyeda::has_design(&data))
+        && (fs::read(path).is_ok_and(|data| ecad_easyeda::has_design(&data)) || is_for_factory(path))
+}
+
+/// Whether a packed file holds the files of a board for a factory.
+pub fn is_for_factory(path: &Path) -> bool {
+    matches!(ecad_gerber::open::kind(path), Ok(Some(ecad_gerber::open::Kind::Packed)))
+}
+
+/// Whether a file or folder is for a factory: a layer, holes, or all of them packed.
+pub fn goes_to_factory(path: &Path) -> bool {
+    path.is_dir() || matches!(ecad_gerber::open::kind(path), Ok(Some(_)))
 }
 
 /// EasyEDA exports the schematic and the board of a design as `SCH_Name_2023-09-02.json` and
@@ -274,7 +291,7 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
         accept_designators(&folder.join(format!("{name}.kicad_sch")), &mut report)?;
     }
     if !report.notes.is_empty() {
-        fs::write(folder.join(NOTES), report.to_string())?;
+        ecad_save::write(folder.join(NOTES), report.to_string())?;
     }
     let project = folder.join(format!("{name}.kicad_pro"));
     Ok(Imported { folder: folder.to_owned(), project, source: design.source, report })
@@ -325,7 +342,7 @@ fn pour(path: &Path) -> io::Result<()> {
     let empty = |node| board.zones.iter().any(|z| z.node == node && z.fills.is_empty());
     new.zones.retain(|(node, _)| empty(*node));
     board.edit("Fill zones", |e| new.store(e)).map_err(io::Error::other)?;
-    fs::write(path, board.doc.write(Default::default()))
+    ecad_save::write(path, board.doc.write(Default::default()))
 }
 
 /// A folder that is not there yet.

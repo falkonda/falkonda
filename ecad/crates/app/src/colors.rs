@@ -57,7 +57,7 @@ pub(crate) struct Found {
 pub(crate) struct Colors {
     found: Vec<Found>,
     /// Those in use before, for Escape.
-    before: (Shade, Paints),
+    before: (Shade, Paints, bool),
 }
 
 /// Where the app and KiCad keep colour files.
@@ -137,7 +137,7 @@ impl Places {
                 Ok(there) if there == text => return Some(to),
                 // Others of the same name stay.
                 Ok(_) => {}
-                Err(_) => return std::fs::write(&to, &text).ok().map(|()| to),
+                Err(_) => return ecad_save::write(&to, &text).ok().map(|()| to),
             }
         }
         None
@@ -184,6 +184,7 @@ impl App {
     /// Draws everything in the colours of the preferences from now on.
     pub(crate) fn dress(&mut self) {
         let shade = self.shade();
+        self.dressed = Some(shade);
         let look = match &self.prefs.paints {
             Paints::Window => Ok(shade.look()),
             Paints::KiCad => Ok(Look::kicad()),
@@ -204,7 +205,7 @@ impl App {
     pub(crate) fn open_colors(&mut self) {
         self.palette = None;
         self.prefs_open = false;
-        let before = (self.shade(), self.prefs.paints.clone());
+        let before = (self.shade(), self.prefs.paints.clone(), self.prefs.as_system);
         self.colors = Some(Colors { found: self.color_places.look_around(), before });
     }
 
@@ -222,8 +223,28 @@ impl App {
     }
 
     /// The colours of the window: those of the program around it, or those of the preferences.
-    pub(crate) fn shade(&self) -> Shade {
-        self.outer_shade.unwrap_or(self.prefs.shade)
+    pub fn shade(&self) -> Shade {
+        self.outer_shade.unwrap_or_else(|| self.own_shade())
+    }
+
+    /// That of the preferences, or that of the system if it was asked to go with it.
+    fn own_shade(&self) -> Shade {
+        let of_system = self.system_shade.shade().filter(|_| self.prefs.as_system);
+        of_system.unwrap_or(self.prefs.shade)
+    }
+
+    /// Asks the system now and then, and puts on what it says.
+    pub(crate) fn go_with_system(&mut self, now: f64) {
+        if !self.prefs.as_system || self.outer_shade.is_some() {
+            return;
+        }
+        if self.asks_system && now - self.asked_system > crate::dark::LASTS {
+            self.asked_system = now;
+            self.system_shade.ask(self.wake.clone());
+        }
+        if self.dressed != Some(self.shade()) {
+            self.dress();
+        }
     }
 
     /// The program around this app has these colours, so that both look like one.
@@ -245,8 +266,20 @@ impl App {
             self.requests.push(Request::Shade(shade));
         }
         // The own choice stays for when the app runs by itself.
-        let shade = if self.outer_shade.is_some() { self.prefs.shade } else { shade };
-        self.set_prefs(Prefs { shade, paints, ..self.prefs.clone() });
+        let is_other = self.outer_shade.is_none() && shade != self.own_shade();
+        let shade = if self.outer_shade.is_some() || !is_other { self.prefs.shade } else { shade };
+        // Whoever picks one wants that one.
+        let as_system = self.prefs.as_system && !is_other;
+        self.set_prefs(Prefs { shade, paints, as_system, ..self.prefs.clone() });
+        self.requests.push(Request::Prefs);
+    }
+
+    /// Whether the window is dark or light as the system is.
+    pub fn set_as_system(&mut self, on: bool) {
+        // Without an answer it stays as it is.
+        let shade = self.own_shade();
+        self.asked_system = f64::MIN;
+        self.set_prefs(Prefs { shade, as_system: on, ..self.prefs.clone() });
         self.requests.push(Request::Prefs);
     }
 
@@ -276,7 +309,11 @@ impl App {
             all.push((self.prefs.paints.clone(), self.look.name.clone(), self.look.clone()));
         }
         let rows = |n: usize| n.div_ceil(across) as f32 * (CARD[1] + GAP);
-        let wanted = 60.0 + 26.0 + rows(Shade::ALL.len()) + 34.0 + rows(all.len()) + 40.0 + 58.0;
+        // The program around this one goes with the system by itself.
+        let has_system = self.outer_shade.is_none();
+        let line = if has_system { 32.0 } else { 0.0 };
+        let mut as_system = self.prefs.as_system;
+        let wanted = 60.0 + 26.0 + line + rows(Shade::ALL.len()) + 34.0 + rows(all.len()) + 40.0 + 58.0;
         let h = wanted.min(window.h - 16.0);
         let area = Area::new(window.right() - w - 8.0, (window.h - h).max(16.0) / 2.0, w, h);
         let around = self.ui.sense(id("around the colours"), window);
@@ -306,6 +343,11 @@ impl App {
             };
             ui.text(Area::new(at.x, y, at.w, 20.0), Side::Left, "Window", head);
             y += 26.0;
+            if has_system {
+                let row = Area::new(at.x, y - 2.0, at.w, 26.0);
+                as_system ^= ui.check("as the system", row, "Dark or light, as the system is", as_system);
+                y += line;
+            }
             for (i, s) in Shade::ALL.into_iter().enumerate() {
                 if card(ui, place(i, y), s.name(), now.0 == s, |ui, a| window_sample(ui, a, s)) {
                     shade = s;
@@ -326,9 +368,12 @@ impl App {
             y - at.y
         });
         if back {
-            (shade, paints) = page.before.clone();
+            (shade, paints) = (page.before.0, page.before.1.clone());
+            as_system = page.before.2;
         }
-        if (shade, &paints) != (now.0, &now.1) {
+        if as_system != self.prefs.as_system {
+            self.set_as_system(as_system);
+        } else if (shade, &paints) != (now.0, &now.1) {
             self.set_colors(shade, paints);
         }
         if !close && !back {

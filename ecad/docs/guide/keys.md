@@ -4,8 +4,12 @@
 **Track width**. Pointing at a tool shows its key. A right click on a part, track or pin offers what fits it, and
 *All tools* at the top has every tool by what it does. A grey one says what it needs first.
 
+![A tool is found by saying what it should do](../pictures/find-anything.webp)
+
 If you know another program, *Keys and names as in* on the start screen switches to its keys. This page lists
 Falkonda's own.
+
+**Learn five first:** `Ctrl K` finds, `Ctrl Z` takes back, `M` moves, `W` draws a wire or a track, `F7` checks. The others come by themselves, because each tool shows its key.
 
 ## Everywhere
 
@@ -97,12 +101,31 @@ Falkonda's own.
 | `1`, `2`, `3`, `4` | front, back, copper, usual layers |
 | `Page Up`, `Page Down` | work on the front, on the back |
 | `Alt 3` | the board in 3D |
+| `Alt R` | rotate the view by a quarter; the board stays as it is. *After 0.8.0* |
 | `D`, `S`, `C`, `G`, `Shift D` | line, rectangle, circle, polygon, arc |
 | `Shift S` | write a size, with arrows |
 
+## Your own keys
+
+*Comes after 0.8.0.*
+
+1. Open **Keyboard shortcuts** with `Ctrl K` and "keys". It shows the keys of every tool.
+2. Click on them and press others: one, or up to three one after the other, such as `P` and then `W`.
+
+The wheel, when you press it without moving, and the two buttons at the thumb of a mouse can be chosen like keys. It says at once what would lose its key.
+
+*Key for a script…* gives one to a [script](commands.md) of yours, which then runs on what is open.
+
+
+## Dark or light
+
+![The window changes from dark to light](../pictures/dark-or-light.webp)
+
+Press `Ctrl ,` for the **Preferences**. There you also choose the colours, the size of the interface, millimetres or inches, and the keys of another program.
+
 ## New names
 
-From the version after 0.7.0 on, tools have the names that other CAD programs use, and their note says in plain words what
+Since 0.8.0 tools have the names that other CAD programs use, and their note says in plain words what
 they do. The search finds the names from before, too.
 
 | Before | Now |

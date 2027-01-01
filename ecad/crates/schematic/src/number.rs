@@ -72,6 +72,12 @@ fn split(reference: &str) -> (&str, Option<(i32, &str)>) {
     (prefix, (!digits.is_empty()).then_some((number, digits)))
 }
 
+/// `R` for `R2.`, which stands before the number of a part on sheet 2.
+fn without_sheet(prefix: &str) -> &str {
+    let bare = prefix.strip_suffix('.').map(|p| p.trim_end_matches(|c: char| c.is_ascii_digit()));
+    bare.filter(|b| !b.is_empty() && b.len() + 1 < prefix.len()).unwrap_or(prefix)
+}
+
 fn by_prefix(a: &str, b: &str) -> Ordering {
     natural_order(&a.to_uppercase(), &b.to_uppercase()).then_with(|| a.cmp(b))
 }
@@ -124,6 +130,25 @@ impl Design {
         p.reference.starts_with('#') || lib.is_some_and(|l| l.power != Power::No)
     }
 
+    /// The rules of the project, and what they can't say in the file: how the parts are called that have a number.
+    pub fn number_rules(&self) -> NumberRules {
+        let mut rules = self.project.numbers.clone();
+        let (mut all, mut dotted, mut zeros) = (0, 0, 0);
+        for i in self.real_parts() {
+            let (prefix, Some((_, digits))) = split(&self.parts[i].reference) else { continue };
+            all += 1;
+            dotted += usize::from(without_sheet(prefix) != prefix);
+            if digits.starts_with('0') {
+                zeros = zeros.max(digits.len());
+            }
+        }
+        if 2 * dotted > all {
+            rules.range = NumberRange::Dotted;
+        }
+        rules.digits = rules.digits.max(zeros);
+        rules
+    }
+
     /// The parts that people number: all that are not virtual.
     pub fn real_parts(&self) -> Vec<usize> {
         (0..self.parts.len()).filter(|&i| !self.is_virtual(i)).collect()
@@ -133,6 +158,17 @@ impl Design {
     /// Gives only those that get a new one.
     pub fn numbers(&self, parts: &[usize], which: Renumber, rules: &NumberRules) -> Vec<Renamed> {
         let chosen: HashSet<usize> = parts.iter().copied().collect();
+        // What stands before the number. For parts that get another one this is already as it will be.
+        let sheet_of = |sheet: usize| self.sheets[sheet].number.trim().parse().unwrap_or(sheet as i32 + 1);
+        let prefixes: Vec<String> = self.parts.iter().enumerate().map(|(i, p)| {
+            let (prefix, number) = split(&p.reference);
+            let is_new = chosen.contains(&i) && (which != Renumber::New || number.is_none());
+            match rules.range {
+                _ if !is_new || prefix.starts_with('#') => prefix.to_owned(),
+                NumberRange::Dotted => format!("{}{}.", without_sheet(prefix), sheet_of(p.sheet)),
+                _ => without_sheet(prefix).to_owned(),
+            }
+        }).collect();
         let mut items: Vec<Item> = Vec::new();
         // The units that are to stay together, and which of the groups an item is in.
         let mut groups: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -142,7 +178,7 @@ impl Design {
             if lib.is_none() && chosen.contains(&i) {
                 continue;
             }
-            let (prefix, number) = split(&p.reference);
+            let (_, number) = split(&p.reference);
             let has_number = number.is_some();
             let again = has_number && chosen.contains(&i) && which != Renumber::New;
             // Before their variables are replaced, values are the same on all sheets.
@@ -154,7 +190,7 @@ impl Design {
             }
             items.push(Item {
                 part: i,
-                prefix,
+                prefix: &prefixes[i],
                 number: number.map_or(-1, |n| n.0),
                 digits: number.map_or(String::new(), |n| n.1.to_owned()),
                 new: chosen.contains(&i) && (again || !has_number),
@@ -164,7 +200,7 @@ impl Design {
                 value: raw.unwrap_or(&p.value),
                 lib_id: &symbol.lib_id,
                 power: lib.is_some_and(|l| l.power != Power::No),
-                sheet: self.sheets[p.sheet].number.trim().parse().unwrap_or(p.sheet as i32 + 1),
+                sheet: sheet_of(p.sheet),
                 uuid: &symbol.uuid,
             });
         }
@@ -216,7 +252,7 @@ impl Design {
         }
 
         let step = match rules.range {
-            NumberRange::Whole => None,
+            NumberRange::Whole | NumberRange::Dotted => None,
             NumberRange::Hundreds => Some(100),
             NumberRange::Thousands => Some(1000),
         };
@@ -244,7 +280,7 @@ impl Design {
             };
             let number = numbers.free(&items, i, low, &units);
             // Power symbols often are numbered on their own, so they are to look different.
-            let digits = if item.power { format!("0{number}") } else { number.to_string() };
+            let digits = if item.power { format!("0{number}") } else { format!("{number:0width$}", width = rules.digits) };
             items[i].give(number, digits.clone());
             numbers.take(&items, i);
             let Some(group) = group else { continue };
@@ -300,7 +336,7 @@ impl EditAll<'_> {
         which: Renumber,
     ) -> Result<Vec<Renamed>, EditError> {
         let design = self.refresh();
-        let rules = design.project.numbers.clone();
+        let rules = design.number_rules();
         let is_here = |&i: &usize| {
             let p = &design.parts[i];
             design.sheets[p.sheet].page == page && symbols.contains(&design.symbol(p).node)

@@ -1,6 +1,7 @@
 //! One signal on a page of its own, from its source to all that it reaches, however many sheets
 //! it crosses. A click on a part goes to it in the schematic.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::camera::Camera;
 use crate::document::{Document, Goal, Target};
@@ -31,7 +32,7 @@ pub(crate) struct Followed {
     /// For each symbol on it, the part in the real design.
     parts: Vec<usize>,
     title: String,
-    words: String,
+    words: Said,
     camera: Camera,
     /// Where it was drawn last.
     frame: Area,
@@ -44,18 +45,18 @@ pub(crate) struct Followed {
 }
 
 /// `U3`, `U3 and J1`, `U3, J1 and 4 more`.
-fn list(all: &BTreeSet<String>) -> String {
+fn list(all: &BTreeSet<String>) -> Said {
     let names: Vec<&str> = all.iter().map(String::as_str).collect();
     match names[..] {
-        [] => String::new(),
-        [one] => one.to_owned(),
-        [ref first @ .., last] if names.len() <= 4 => format!("{} and {last}", first.join(", ")),
-        _ => format!("{} and {} more", names[..3].join(", "), names.len() - 3),
+        [] => Said::default(),
+        [one] => one.to_owned().into(),
+        [ref first @ .., last] if names.len() <= 4 => say!("{} and {last}", first.join(", ")),
+        _ => say!("{} and {} more", names[..3].join(", "), names.len() - 3),
     }
 }
 
 /// Where it comes from, where it goes, and through what.
-fn words(design: &Design, trace: &Trace) -> String {
+fn words(design: &Design, trace: &Trace) -> Said {
     let nets = || trace.signals.iter().flat_map(|s: &Signal| &s.nets);
     let from: BTreeSet<String> =
         trace.signals.iter().filter_map(|s| Some(s.source.as_ref()?.reference.clone())).collect();
@@ -66,15 +67,15 @@ fn words(design: &Design, trace: &Trace) -> String {
         through.map(|s| design.parts[s.near.part].reference.clone()).collect();
     let sheets: BTreeSet<usize> = trace.parts.iter().map(|&p| design.parts[p].sheet).collect();
     let mut out = match (from.is_empty(), to.is_empty()) {
-        (false, false) => format!("From {} to {}", list(&from), list(&to)),
-        (false, true) => format!("Only on {}", list(&from)),
-        _ => list(&to),
+        (false, false) => say!("From {} to {}", list(&from), list(&to)),
+        (false, true) => say!("Only on {}", list(&from)),
+        _ => list(&to).into(),
     };
     if !through.is_empty() {
-        out += &format!(", through {}", list(&through));
+        out += say!(", through {}", list(&through));
     }
     if sheets.len() > 1 {
-        out += &format!(", on {} sheets", sheets.len());
+        out += say!(", on {} sheets", sheets.len());
     }
     out
 }
@@ -186,8 +187,8 @@ impl App {
             nets.iter().filter_map(|&n| ecad_trace::trace(&pages.design, &pages.nets, n));
         let Some(trace) = traces.next() else {
             let text = match first {
-                None => "Select a wire, a pin or a label to follow its signal".to_owned(),
-                Some(name) => format!("{name} goes nearly everywhere. Select a signal to follow"),
+                None => say!("Select a wire, a pin or a label to follow its signal"),
+                Some(name) => say!("{name} goes nearly everywhere. Select a signal to follow"),
             };
             return self.tell(text, false);
         };
@@ -198,7 +199,7 @@ impl App {
 
     /// What the page of a signal says about it.
     pub fn signal_words(&self) -> Option<&str> {
-        self.followed.as_ref().map(|f| &*f.words)
+        self.followed.as_ref().map(|f| f.words.english())
     }
 
     /// Where a part of it is on screen, in pixels.
@@ -272,7 +273,7 @@ impl App {
         let pages = self.doc.as_ref().and_then(|d| d.pages.as_ref());
         let parts = pages.map(|p| &p.design);
         let real = f.lit.and_then(|i| Some((parts?, *f.parts.get(i)?)));
-        let mut hint = "Click a part to go to it. The wheel zooms, dragging moves".to_owned();
+        let mut hint = say!("Click a part to go to it. The wheel zooms, dragging moves");
         let mut goal = None;
         if let (Some((design, part)), Some(i)) = (real, f.lit) {
             let b = f.doc.bounds_of(&[f.symbol(i)]);
@@ -285,9 +286,9 @@ impl App {
             let symbol = design.symbol(p);
             let value = symbol.fields.iter().find(|f| f.name == "Value");
             let value = value.map_or("", |f| &f.value);
-            hint = format!("{}  {}", p.reference, value);
+            hint = say!("{}  {}", p.reference, value);
             if p.sheet < design.sheets.len() {
-                hint += &format!("  on sheet {}", crate::pages::sheet_name(design, p.sheet));
+                hint += say!("  on sheet {}", crate::pages::sheet_name(design, p.sheet));
             }
             if r.clicked {
                 goal = Some(Goal::There(p.sheet, Source::Node(symbol.node)));

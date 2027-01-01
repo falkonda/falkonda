@@ -3,7 +3,7 @@
 
 use crate::sorting::by_number;
 use crate::{File, Job};
-use ecad_board::{Footprint, Layer, PadKind};
+use ecad_board::{Board, Footprint, Layer, PadKind};
 use ecad_geom::{Angle, Pt};
 use std::fmt::Write;
 
@@ -54,6 +54,11 @@ struct Part<'a> {
 
 /// The positions of all parts that a machine places.
 pub fn place(job: &Job, o: &PlaceOptions) -> File {
+    place_with(job, o, &[])
+}
+
+/// The same, with a column at the end for each of these fields if values are separated by commas.
+pub fn place_with(job: &Job, o: &PlaceOptions, fields: &[String]) -> File {
     let mut parts: Vec<Part> = job
         .board
         .footprints
@@ -61,7 +66,7 @@ pub fn place(job: &Job, o: &PlaceOptions) -> File {
         .filter(|f| wanted(f, o))
         .map(|f| Part {
             footprint: f,
-            reference: one_line(&ecad_scene::shown(f.reference(), job.board, Some(f), "")),
+            reference: name_of(job.board, f),
             value: one_line(&unescape(f.value())),
             package: f.lib_id.split_once(':').map_or(&*f.lib_id, |(_, name)| name),
         })
@@ -77,7 +82,7 @@ pub fn place(job: &Job, o: &PlaceOptions) -> File {
         Side::Both => "all",
     };
     let (name, text) = if o.csv {
-        (format!("{}-{side}-pos.csv", job.name), csv(&parts, o))
+        (format!("{}-{side}-pos.csv", job.name), csv(&parts, o, fields))
     } else {
         (format!("{}-{side}.pos", job.name), columns(job, &parts, o))
     };
@@ -85,7 +90,7 @@ pub fn place(job: &Job, o: &PlaceOptions) -> File {
 }
 
 /// Whether a machine places this part, whatever the options say.
-pub(crate) fn is_placed(f: &Footprint) -> bool {
+pub fn is_placed(f: &Footprint) -> bool {
     !f.has_attribute("exclude_from_pos_files") && !f.has_attribute("virtual")
 }
 
@@ -116,6 +121,17 @@ fn placement(f: &Footprint, o: &PlaceOptions) -> (f64, f64, f64) {
     (p.x as f64 * unit, (-p.y) as f64 * unit, angle)
 }
 
+/// Place in millimetres and angle in degrees, as they are in the file if nothing else is asked for.
+pub fn placement_of(f: &Footprint) -> [f64; 3] {
+    let (x, y, angle) = placement(f, &PlaceOptions::default());
+    [x, y, angle]
+}
+
+/// The name of a part as the lists have it.
+pub fn name_of(board: &Board, f: &Footprint) -> String {
+    one_line(&ecad_scene::shown(f.reference(), board, Some(f), ""))
+}
+
 /// The same direction, above -180° and up to 180°.
 pub(crate) fn half_turn(a: Angle) -> f64 {
     let mut a = a.0 % 360.0;
@@ -131,12 +147,17 @@ fn side_name(f: &Footprint) -> &'static str {
     if f.side == Layer::F_CU { "top" } else { "bottom" }
 }
 
-fn csv(parts: &[Part], o: &PlaceOptions) -> String {
-    let mut out = "Ref,Val,Package,PosX,PosY,Rot,Side\n".to_owned();
+fn csv(parts: &[Part], o: &PlaceOptions, fields: &[String]) -> String {
     let quote = |s: &str| s.replace('"', "\"\"");
+    let mut out = "Ref,Val,Package,PosX,PosY,Rot,Side".to_owned();
+    let more = |out: &mut String, get: &dyn Fn(&str) -> String| {
+        fields.iter().for_each(|f| _ = write!(out, ",\"{}\"", quote(&get(f))));
+        out.push('\n');
+    };
+    more(&mut out, &str::to_owned);
     for p in parts {
         let (x, y, angle) = placement(p.footprint, o);
-        _ = writeln!(
+        _ = write!(
             out,
             "\"{}\",\"{}\",\"{}\",{x:.6},{y:.6},{angle:.6},{}",
             quote(&p.reference),
@@ -144,6 +165,7 @@ fn csv(parts: &[Part], o: &PlaceOptions) -> String {
             quote(p.package),
             side_name(p.footprint)
         );
+        more(&mut out, &|f| one_line(&unescape(p.footprint.field(f).unwrap_or_default())));
     }
     out
 }

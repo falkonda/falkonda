@@ -1,6 +1,7 @@
 //! The parts to buy: what they cost, who has them, what is at home already, and lists to order by.
 //! No shop is asked by itself, only when a person presses the button for it.
 
+use ecad_say::{Said, Say, say};
 use crate::parts::FAULT;
 use crate::app::{App, Request};
 use crate::document::Document;
@@ -28,8 +29,8 @@ const GAP: f32 = 8.0;
 /// The part that is chosen, with its offers.
 const DETAIL: f32 = 178.0;
 /// The columns: how many, at home, price, sum, stock and shop.
-const COLUMNS: [(&str, f32); 6] =
-    [("Needed", 62.0), ("At home", 72.0), ("In stock", 88.0), ("Each", 100.0), ("Together", 100.0), ("Shop", 92.0)];
+const COLUMNS: [(Said, f32); 6] =
+    [(say!("Needed"), 62.0), (say!("At home"), 72.0), (say!("In stock"), 88.0), (say!("Each"), 100.0), (say!("Together"), 100.0), (say!("Shop"), 92.0)];
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Field {
@@ -45,15 +46,15 @@ enum Field {
 }
 
 impl Field {
-    fn name(self) -> String {
+    fn name(self) -> Said {
         match self {
-            Field::Boards => "how many boards".to_owned(),
-            Field::Number => "order number".to_owned(),
-            Field::Home(i) => format!("at home {i}"),
-            Field::Country => "shop country".to_owned(),
-            Field::Key => "farnell key".to_owned(),
-            Field::Token => "tme token".to_owned(),
-            Field::Secret => "tme secret".to_owned(),
+            Field::Boards => say!("how many boards"),
+            Field::Number => say!("order number"),
+            Field::Home(i) => say!("at home {i}"),
+            Field::Country => say!("shop country"),
+            Field::Key => say!("farnell key"),
+            Field::Token => say!("tme token"),
+            Field::Secret => say!("tme secret"),
         }
     }
 }
@@ -91,7 +92,7 @@ pub(crate) struct Buying {
     news: Option<Receiver<News>>,
     /// Questions to shops, those that are answered and all.
     asked: (usize, usize),
-    trouble: Vec<String>,
+    trouble: Vec<Said>,
     /// How high the page of the shops was.
     tall: f32,
     stands: Stands,
@@ -141,22 +142,22 @@ fn pieces(n: u64) -> String {
 }
 
 /// What is to know about an offer before one buys it.
-fn cares(offer: &Offer, line: &Choice) -> Option<String> {
+fn cares(offer: &Offer, line: &Choice) -> Option<Said> {
     let buy = offer.buy(line.missing().max(1));
     let has = buy.and_then(|b| offer.has(b.count));
     let short = (has == Some(false)).then(|| match offer.stock {
-        Some(0) => "none in stock".to_owned(),
-        n => format!("only {} in stock", n.unwrap_or(0)),
+        Some(0) => say!("none in stock"),
+        n => say!("only {} in stock", n.unwrap_or(0)),
     });
     let rough = buy.is_some_and(|b| b.is_rough);
     let all = [
         short,
-        offer.state.says().map(str::to_owned),
-        rough.then(|| "price is for another number of pieces".to_owned()),
-        memory::age(offer, memory::now()),
+        offer.state.says().map(Said::known),
+        rough.then(|| say!("price is for another number of pieces")),
+        memory::age(offer, memory::now()).map(Said::from),
     ];
-    let all: Vec<String> = all.into_iter().flatten().collect();
-    (!all.is_empty()).then(|| all.join(", "))
+    let all = Said::join(all.into_iter().flatten(), ", ");
+    (!all.is_empty()).then_some(all)
 }
 
 impl Buying {
@@ -219,7 +220,7 @@ impl Buying {
                 };
                 drawer.set(&need.key(), count);
                 if let Err(e) = drawer.save() {
-                    self.trouble = vec![format!("What is at home could not be kept: {}", unwritten(&e))];
+                    self.trouble = vec![say!("What is at home could not be kept: {}", unwritten(&e))];
                 }
             }
             Field::Country => self.country = typed,
@@ -232,16 +233,16 @@ impl Buying {
     }
 
     /// A field to type in. Gives whether one wants to.
-    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: &str, side: Side) -> bool {
+    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: impl Say, side: Side) -> bool {
         let name = field.name();
-        let r = ui.sense(id(&*name), area);
+        let r = ui.sense(id(name.english()), area);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == field);
         let edge = if is_now { ui.light } else { theme::CONTROL };
         ui.frame(area, theme::SMALL_RADIUS, theme::FIELD, edge);
         let inner = area.inset(8.0, 0.0);
         let style = text(theme::BODY, theme::TEXT);
         if let Some((_, line)) = self.typing.as_mut().filter(|_| is_now) {
-            ui.typed(id(("buy typed", &*name)), inner, line, 20.0, style);
+            ui.typed(id(("buy typed", name.english())), inner, line, 20.0, style);
             return false;
         }
         let is_secret = matches!(field, Field::Key | Field::Token | Field::Secret);
@@ -257,7 +258,7 @@ impl Buying {
     fn wishes(&mut self, ui: &mut Ui, mut row: Area, can_change: bool, pressed: &mut Option<Pressed>) {
         let known = self.needs.iter().filter(|n| n.suggestion().is_some()).count();
         if known > 0 && can_change {
-            let label = if known == 1 { "Fill in 1 order number".to_owned() } else { format!("Fill in {known} order numbers") };
+            let label = if known == 1 { say!("Fill in 1 order number") } else { say!("Fill in {known} order numbers") };
             let w = ui.width(&label, text(theme::BODY, theme::TEXT).medium()) + 28.0;
             if ui.side_button("fill numbers", row.cut_right(w), &label) {
                 *pressed = Some(Pressed::Fill);
@@ -265,7 +266,7 @@ impl Buying {
             row.cut_right(GAP);
         }
         let body = text(theme::BODY, theme::TEXT);
-        ui.text(row.cut_left(28.0), Side::Left, "For", body);
+        ui.text(row.cut_left(28.0), Side::Left, say!("For"), body);
         if self.field(ui, row.cut_left(64.0), Field::Boards, "1", Side::Left) {
             *pressed = Some(Pressed::Field(Field::Boards));
         }
@@ -279,8 +280,8 @@ impl Buying {
         let ways = std::iter::once(Way::Cheapest).chain(shops.into_iter().map(Way::Only));
         for way in ways {
             let label = match &way {
-                Way::Cheapest => "Cheapest for each part".to_owned(),
-                Way::Only(shop) => format!("All from {shop}"),
+                Way::Cheapest => say!("Cheapest for each part"),
+                Way::Only(shop) => say!("All from {shop}"),
             };
             let w = ui.width(&label, body.medium()) + 20.0;
             if w > row.w {
@@ -331,21 +332,21 @@ impl Buying {
             ui.text(cells[0], Side::Right, &line.count.to_string(), body);
             let last = cells[5].inset(12.0, 0.0);
             if line.missing() == 0 {
-                ui.text(last, Side::Left, "At home", soft);
+                ui.text(last, Side::Left, say!("At home"), soft);
                 continue;
             }
             let Some((offer, buy)) = line.best() else {
                 let has_number = need.number.is_some() || !need.orders.is_empty();
                 let area = Area { x: cells[2].x, w: row.right() - cells[2].x - theme::PADDING, ..cells[2] };
-                let words = if has_number { "No price yet" } else { "Needs an order number" };
+                let words = if has_number { say!("No price yet") } else { say!("Needs an order number") };
                 let color = if has_number { theme::QUIET } else { theme::WARNING };
                 ui.text(area, Side::Right, words, text(theme::SMALL, color));
                 continue;
             };
             let (stock, color) = match (offer.stock, line.is_there) {
-                (None, _) => ("?".to_owned(), theme::QUIET),
-                (Some(n), Some(false)) => (format!("only {}", pieces(n)), theme::WARNING),
-                (Some(n), _) => (pieces(n), theme::TEXT),
+                (None, _) => (Said::same("?"), theme::QUIET),
+                (Some(n), Some(false)) => (say!("only {}", pieces(n)), theme::WARNING),
+                (Some(n), _) => (pieces(n).into(), theme::TEXT),
             };
             ui.text(cells[2], Side::Right, &stock, text(theme::BODY, color));
             ui.text(cells[3], Side::Right, &money(buy.each, ""), body);
@@ -366,26 +367,26 @@ impl Buying {
 
         let title = format!("{}  {}", some(&need.references), need.value);
         let mut head = left.cut_top(22.0);
-        if can_change && ui.button("leave out", head.cut_right(92.0), "Don’t buy it", false) {
+        if can_change && ui.button("leave out", head.cut_right(92.0), say!("Don’t buy it"), false) {
             *pressed = Some(Pressed::LeaveOut);
         }
         head.cut_right(GAP);
         ui.text(head, Side::Left, &title, body.semibold());
         left.cut_top(4.0);
         let mut row = left.cut_top(theme::BUTTON);
-        ui.text(row.cut_left(96.0), Side::Left, "Order number", body);
+        ui.text(row.cut_left(96.0), Side::Left, say!("Order number"), body);
         if can_change {
-            if self.field(ui, row, Field::Number, "Of the maker, such as RC0603FR-0710KL", Side::Left) {
+            if self.field(ui, row, Field::Number, say!("Of the maker, such as RC0603FR-0710KL"), Side::Left) {
                 *pressed = Some(Pressed::Field(Field::Number));
             }
         } else {
-            ui.text(row, Side::Left, need.number.as_deref().unwrap_or("None"), body);
+            ui.text(row, Side::Left, need.number.clone().map_or(say!("None"), Said::name), body);
         }
         left.cut_top(6.0);
         let known = need.suggestion().filter(|_| can_change);
         if let Some((order, like)) = &known {
             let mut row = left.cut_top(theme::BUTTON);
-            if ui.side_button("take number", row.cut_right(64.0), "Use it") {
+            if ui.side_button("take number", row.cut_right(64.0), say!("Use it")) {
                 *pressed = Some(Pressed::Take);
             }
             row.cut_right(GAP);
@@ -395,18 +396,18 @@ impl Buying {
             left.cut_top(6.0);
         }
         let words = match (&need.number, need.is_guess, can_change) {
-            _ if known.is_some() => "Fits value and size. Shops may still not have it.",
-            (Some(_), true, _) => "Taken from the value. Put the whole number here, with its ending.",
-            (Some(_), false, _) => "",
-            (None, _, true) => "Look for the part at a shop, and copy the number of its maker here. It goes into the schematic.",
-            (None, _, false) => "Open the schematic of this board to give it one.",
+            _ if known.is_some() => say!("Fits value and size. Shops may still not have it."),
+            (Some(_), true, _) => say!("Taken from the value. Put the whole number here, with its ending."),
+            (Some(_), false, _) => Said::default(),
+            (None, _, true) => say!("Look for the part at a shop, and copy the number of its maker here. It goes into the schematic."),
+            (None, _, false) => say!("Open the schematic of this board to give it one."),
         };
         if !words.is_empty() {
             let h = ui.paragraph(left, words, LINE, quiet());
             left.cut_top(h + 6.0);
         }
         let mut row = left.cut_top(theme::BUTTON);
-        ui.text(row.cut_left(48.0), Side::Left, "Look at", quiet());
+        ui.text(row.cut_left(48.0), Side::Left, say!("Look at"), quiet());
         let words = need.number.clone().unwrap_or_else(|| {
             let size = need.package.split('_').nth(1).filter(|s| s.bytes().all(|b| b.is_ascii_digit()));
             let kind = match need.references[0].trim_end_matches(|c: char| c.is_ascii_digit()) {
@@ -431,8 +432,8 @@ impl Buying {
 
         let line = &self.plan.lines[self.chosen];
         let mut tabs = rest.cut_top(24.0);
-        for (is_instead, name, label) in [(false, "who has it", "Who has it"), (true, "what else fits", "What else fits")] {
-            let w = ui.width(label, body.medium()) + 20.0;
+        for (is_instead, name, label) in [(false, say!("who has it"), say!("Who has it")), (true, say!("what else fits"), say!("What else fits"))] {
+            let w = ui.width(&label, body.medium()) + 20.0;
             let is_on = self.stands.is_open == is_instead;
             if ui.button(name, tabs.cut_left(w), label, is_on) && !is_on {
                 *pressed = Some(Pressed::Instead(is_instead));
@@ -450,7 +451,7 @@ impl Buying {
             return;
         }
         if line.offers.is_empty() {
-            ui.text(rest.inset(4.0, 0.0).cut_top(LINE), Side::Left, "No shop has told a price yet.", quiet());
+            ui.text(rest.inset(4.0, 0.0).cut_top(LINE), Side::Left, say!("No shop has told a price yet."), quiet());
             return;
         }
         ui.scrolled("offers", rest, |ui, at| {
@@ -476,11 +477,11 @@ impl Buying {
                 let style = if is_taken { body.semibold() } else { body };
                 ui.text(row.cut_left(64.0), Side::Left, offer.shop.name(), style);
                 let buy = offer.buy(line.missing().max(1));
-                let sum = buy.map_or("no price".to_owned(), |b| money(b.sum, &offer.currency));
+                let sum = buy.map_or(say!("no price"), |b| money(b.sum, &offer.currency).into());
                 ui.text(row.cut_right(100.0), Side::Right, &sum, style);
                 let each = buy.map_or(String::new(), |b| format!("{} x {}", b.count, money(b.each, "")));
                 ui.text(row.cut_right(118.0), Side::Right, &each, quiet());
-                let stock = offer.stock.map_or("stock ?".to_owned(), |n| format!("{} there", pieces(n)));
+                let stock = offer.stock.map_or(say!("stock ?"), |n| say!("{} there", pieces(n)));
                 ui.text(row.cut_right(84.0), Side::Right, &stock, quiet());
                 let number = if offer.order.is_empty() { &offer.number } else { &offer.order };
                 ui.text(row, Side::Left, number, quiet());
@@ -495,7 +496,7 @@ impl Buying {
     /// The first time, before any price is known.
     fn begin_here(&self, ui: &mut Ui, area: Area) {
         let rest = area.inset(theme::PADDING, 8.0);
-        let words = "No prices are known yet. Save the list, upload it at a shop, and open here what the shop makes of it. Or connect a shop with its free key, then the prices come by themselves.";
+        let words = say!("No prices are known yet. Save the list, upload it at a shop, and open here what the shop makes of it. Or connect a shop with its free key, then the prices come by themselves.");
         ui.fill(area, 0.0, theme::HEAD);
         ui.paragraph(rest, words, LINE, text(theme::BODY, theme::TEXT));
     }
@@ -504,67 +505,67 @@ impl Buying {
     fn shops(&mut self, ui: &mut Ui, at: Area, pressed: &mut Option<Pressed>) -> f32 {
         let body = text(theme::BODY, theme::TEXT);
         let mut rest = Area { h: 1e6, w: at.w - 8.0, ..at };
-        let words = "Two shops let a program ask for prices with a free key of your own. The key stays on this computer. Only order numbers are sent, and only when you press “Ask the shops”.";
+        let words = say!("Two shops let a program ask for prices with a free key of your own. The key stays on this computer. Only order numbers are sent, and only when you press “Ask the shops”.");
         let h = ui.paragraph(rest, words, LINE, quiet());
         rest.cut_top(h + 14.0);
         let mut row = rest.cut_top(theme::BUTTON);
-        ui.text(row.cut_left(130.0), Side::Left, "Your country", body);
-        if self.field(ui, row.cut_left(260.0), Field::Country, "Such as India or Germany", Side::Left) {
+        ui.text(row.cut_left(130.0), Side::Left, say!("Your country"), body);
+        if self.field(ui, row.cut_left(260.0), Field::Country, say!("Such as India or Germany"), Side::Left) {
             *pressed = Some(Pressed::Field(Field::Country));
         }
         let is_known = accounts::store(&self.country).is_some();
         if !self.country.is_empty() && !is_known {
             row.cut_left(12.0);
-            let words = "No store of its own. Take “Any other country”";
+            let words = say!("No store of its own. Take “Any other country”");
             ui.text(row, Side::Left, words, text(theme::SMALL, theme::WARNING));
         }
         for shop in [Shop::Farnell, Shop::Tme] {
             rest.cut_top(18.0);
             let is_on = self.accounts.shops().contains(&shop);
-            let title = if shop == Shop::Farnell { "Farnell, Newark and element14" } else { "TME" };
+            let title = if shop == Shop::Farnell { say!("Farnell, Newark and element14") } else { say!("TME") };
             let mut head = rest.cut_top(theme::BUTTON);
             if is_on {
-                if ui.side_button(&format!("forget {shop}"), head.cut_right(100.0), "Disconnect") {
+                if ui.side_button(&format!("forget {shop}"), head.cut_right(100.0), say!("Disconnect")) {
                     *pressed = Some(Pressed::Forget(shop.clone()));
                 }
                 head.cut_right(12.0);
-                ui.text(head.cut_right(120.0), Side::Right, "Connected", body);
-            } else if ui.side_button(&format!("get key {shop}"), head.cut_right(130.0), "Get a free key") {
+                ui.text(head.cut_right(120.0), Side::Right, say!("Connected"), body);
+            } else if ui.side_button(&format!("get key {shop}"), head.cut_right(130.0), say!("Get a free key")) {
                 *pressed = accounts::sign_up(&shop).map(|p| Pressed::Page(p.to_owned()));
             }
             ui.text(head, Side::Left, title, body.semibold());
             if is_on {
                 continue;
             }
-            let fields: &[(Field, &str)] = match shop {
-                Shop::Farnell => &[(Field::Key, "Key")],
-                _ => &[(Field::Token, "Token"), (Field::Secret, "Secret")],
+            let fields = match shop {
+                Shop::Farnell => vec![(Field::Key, say!("Key"))],
+                _ => vec![(Field::Token, say!("Token")), (Field::Secret, say!("Secret"))],
             };
             for (i, (field, name)) in fields.iter().enumerate() {
                 rest.cut_top(6.0);
                 let mut row = rest.cut_top(theme::BUTTON);
                 ui.text(row.cut_left(130.0), Side::Left, name, body);
-                if self.field(ui, row.cut_left(420.0), *field, "Paste it here", Side::Left) {
+                if self.field(ui, row.cut_left(420.0), *field, say!("Paste it here"), Side::Left) {
                     *pressed = Some(Pressed::Field(*field));
                 }
                 row.cut_left(12.0);
                 let is_ready = is_known && fields.iter().all(|f| !self.kept(f.0).is_empty() || self.types_in(f.0));
                 if i + 1 == fields.len() && is_ready && self.news.is_none() {
                     let button = row.cut_left(110.0);
-                    if ui.side_button(&format!("connect {shop}"), button, "Connect") {
+                    if ui.side_button(&format!("connect {shop}"), button, say!("Connect")) {
                         *pressed = Some(Pressed::Connect(shop.clone()));
                     }
                 }
             }
         }
         rest.cut_top(22.0);
-        ui.text(rest.cut_top(24.0), Side::Left, "DigiKey, Mouser, LCSC and all others", body.semibold());
-        let words = "They don’t let a program like this one ask. They all take a list, though: press “Save the list” beside your parts, upload it on the page of the shop, and drop the file that you get there on this window. Tables of Excel and CSV files work, also ones you wrote yourself.";
+        ui.text(rest.cut_top(24.0), Side::Left, say!("DigiKey, Mouser, LCSC and all others"), body.semibold());
+        let words = say!("They don’t let a program like this one ask. They all take a list, though: press “Save the list” beside your parts, upload it on the page of the shop, and drop the file that you get there on this window. Tables of Excel and CSV files work, also ones you wrote yourself.");
         let h = ui.paragraph(rest, words, LINE, quiet());
         rest.cut_top(h + 8.0);
         let mut row = rest.cut_top(theme::BUTTON);
         for shop in Shop::KNOWN {
-            let label = format!("{shop}, page for lists");
+            let label = say!("{shop}, page for lists");
             let w = ui.width(&label, body.medium()) + 18.0;
             let Some(page) = shop.list_page().filter(|_| w <= row.w && shop != Shop::Tme && shop != Shop::Farnell) else {
                 continue;
@@ -577,17 +578,17 @@ impl Buying {
         for (shop, count, seen) in self.memory.lists() {
             rest.cut_top(6.0);
             let mut row = rest.cut_top(theme::BUTTON);
-            if ui.side_button(&format!("forget list {shop}"), row.cut_right(100.0), "Forget it") {
+            if ui.side_button(&format!("forget list {shop}"), row.cut_right(100.0), say!("Forget it")) {
                 *pressed = Some(Pressed::Lists(shop.clone()));
             }
             let days = memory::now().saturating_sub(seen) / (24 * 3600);
             let when = match days {
-                0 => "from today".to_owned(),
-                1 => "from yesterday".to_owned(),
-                n => format!("{n} days old"),
+                0 => say!("from today"),
+                1 => say!("from yesterday"),
+                n => say!("{n} days old"),
             };
-            let parts = if count == 1 { "1 part".to_owned() } else { format!("{count} parts") };
-            ui.text(row, Side::Left, &format!("List of {shop}: {parts}, {when}"), body);
+            let parts = if count == 1 { say!("1 part") } else { say!("{count} parts") };
+            ui.text(row, Side::Left, &say!("List of {shop}: {parts}, {when}"), body);
         }
         rest.y - at.y
     }
@@ -624,7 +625,7 @@ impl Buying {
         // A click elsewhere is an answer, too.
         if let Some((field, _)) = &self.typing
             && ui.input.pressed.is_some()
-            && !ui.place(id(&*field.name())).is_some_and(|a| ui.hovers(a))
+            && !ui.place(id(field.name().english())).is_some_and(|a| ui.hovers(a))
         {
             settles = true;
         }
@@ -667,10 +668,10 @@ impl App {
         let folder = self.own_parts().map(|s| s.folder().join("shops"));
         let (accounts, mut trouble) = match Accounts::open(folder.clone()) {
             Ok(all) => (all, Vec::new()),
-            Err(why) => (Accounts::default(), vec![why]),
+            Err(why) => (Accounts::default(), vec![Said::from(why)]),
         };
         let drawer = Drawer::open(folder.clone());
-        trouble.extend(drawer.as_ref().err().cloned());
+        trouble.extend(drawer.as_ref().err().cloned().map(Said::from));
         let store = accounts.farnell.as_ref().and_then(|a| accounts::store(&a.store)).map(|s| s.1);
         let mut buying = Buying {
             needs,
@@ -720,7 +721,7 @@ impl App {
             }
             None => {
                 self.buying = None;
-                self.tell(format!("{reference} is not a part to buy"), false);
+                self.tell(say!("{reference} is not a part to buy"), false);
             }
         }
     }
@@ -768,29 +769,29 @@ impl App {
                     b.asked.0 += 1;
                 }
                 News::Done(wrong) => {
-                    (b.news, b.trouble) = (None, wrong);
+                    (b.news, b.trouble) = (None, wrong.into_iter().map(Said::from).collect());
                     if let Err(e) = b.memory.save() {
-                        b.trouble.push(format!("The prices could not be kept: {}", unwritten(&e)));
+                        b.trouble.push(say!("The prices could not be kept: {}", unwritten(&e)));
                     }
                 }
                 News::Tried(shop, result) => {
                     b.news = None;
-                    match result.and_then(|()| b.accounts.save().map_err(|e| unwritten(&e))) {
+                    match result.and_then(|()| b.accounts.save().map_err(|e| unwritten(&e).into())) {
                         Ok(()) => {
                             (b.key, b.token, b.secret) = Default::default();
                             b.trouble.clear();
-                            said = Some(format!("{shop} is connected"));
+                            said = Some(say!("{shop} is connected"));
                         }
                         Err(why) => {
                             b.accounts.remove(&shop);
-                            b.trouble = vec![why];
+                            b.trouble = vec![why.into()];
                         }
                     }
                 }
             }
         }
         if is_over && b.news.take().is_some() {
-            b.trouble = vec![format!("The shops could not be asked: {FAULT}")];
+            b.trouble = vec![say!("The shops could not be asked: {FAULT}")];
         }
         b.reckon();
         if let Some(words) = said {
@@ -817,24 +818,24 @@ impl App {
     pub(crate) fn take_shop_list(&mut self, file: &Path) -> bool {
         let Some(b) = self.buying.as_mut().filter(|_| table::is_table(file)) else { return false };
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let read = std::fs::read(file).map_err(|e| format!("{name} can't be read: {}", crate::unread::on_disk(&e)));
-        match read.and_then(|bytes| table::read(&name, &bytes, memory::now())) {
+        let read = std::fs::read(file).map_err(|e| say!("{name} can't be read: {}", crate::unread::on_disk(&e)));
+        match read.and_then(|bytes| table::read(&name, &bytes, memory::now()).map_err(Said::from)) {
             Ok(read) => {
                 let shop = read.offers[0].shop.clone();
                 let priced = read.offers.iter().filter(|o| !o.steps.is_empty() || o.stock.is_some()).count();
                 b.memory.take(read.offers);
                 b.trouble.clear();
                 if let Err(e) = b.memory.save() {
-                    b.trouble.push(format!("The prices could not be kept: {}", unwritten(&e)));
+                    b.trouble.push(say!("The prices could not be kept: {}", unwritten(&e)));
                 }
                 b.at_shops = false;
                 b.reckon();
                 let used = b.needs.iter().filter(|n| b.memory.offers(n).any(|o| o.shop == shop)).count();
                 let words = match (priced, used) {
-                    (0, _) => format!("{name} has no prices in it. It is a list to ask for them"),
-                    (_, 0) => format!("{name} was read, but none of its parts are in this design"),
-                    (_, 1) => format!("{shop}: 1 of your parts is in this list"),
-                    (_, n) => format!("{shop}: {n} of your parts are in this list"),
+                    (0, _) => say!("{name} has no prices in it. It is a list to ask for them"),
+                    (_, 0) => say!("{name} was read, but none of its parts are in this design"),
+                    (_, 1) => say!("{shop}: 1 of your parts is in this list"),
+                    (_, n) => say!("{shop}: {n} of your parts are in this list"),
                 };
                 self.tell(words, priced == 0 || used == 0);
             }
@@ -846,7 +847,7 @@ impl App {
     /// Changes the symbols of parts in the schematic, and looks at what is to buy again.
     fn change_parts(
         &mut self,
-        what: &'static str,
+        what: impl Say,
         all: &[(Vec<String>, String, String)],
         change: impl Fn(&mut Edit, &Place, &str, &str) -> Result<(), EditError>,
     ) -> bool {
@@ -857,7 +858,7 @@ impl App {
         let Some(doc) = shown.or(self.other.as_mut().map(|o| &mut o.doc).filter(|d| d.is_schematic())) else {
             return false;
         };
-        let changed = doc.change_design(what, |pages, _| {
+        let changed = doc.change_design(what.english(), |pages, _| {
             for (references, number, maker) in all {
                 for place in need::places(pages.design(), references) {
                     change(&mut pages.page(place.page), &place, number, maker)?;
@@ -871,7 +872,7 @@ impl App {
                 self.behind = true;
                 self.after_change();
             }
-            Err(e) => self.tell(format!("The schematic could not be changed: {e}"), true),
+            Err(e) => self.tell(say!("The schematic could not be changed: {e}"), true),
         }
         let needs = self.says_what_to_buy().map(needs_of).unwrap_or_default();
         if let Some(b) = &mut self.buying {
@@ -887,7 +888,7 @@ impl App {
 
     /// Writes order numbers into the symbols, and their maker where one is known.
     fn write_numbers(&mut self, all: &[(Vec<String>, String, String)]) -> bool {
-        self.change_parts("Give an order number", all, |page, place, number, maker| {
+        self.change_parts(say!("Give an order number"), all, |page, place, number, maker| {
             page.set_field(place.symbol, &place.number, number)?;
             if !maker.is_empty() {
                 page.set_field(place.symbol, &place.maker, maker)?;
@@ -905,15 +906,15 @@ impl App {
         let shop = if let Way::Only(shop) = &b.way { Some(shop) } else { None };
         let (words, left_out) = order::list(&b.needs, &b.plan, shop);
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, words) {
+        match ecad_save::write(&file, words) {
             Ok(()) if left_out.is_empty() => {
-                self.tell(format!("{name} is ready. Upload it on the page of a shop"), false);
+                self.tell(say!("{name} is ready. Upload it on the page of a shop"), false);
             }
             Ok(()) => {
-                let words = format!("{name} is ready, without {}: no order number", some(&left_out));
+                let words = say!("{name} is ready, without {}: no order number", some(&left_out));
                 self.tell(words, false);
             }
-            Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
+            Err(e) => self.tell(say!("{name} could not be written: {}", unwritten(&e)), true),
         }
     }
 
@@ -932,7 +933,7 @@ impl App {
         let most = window.h - 24.0;
         let has_prices = !b.plan.sums.is_empty() || b.plan.lines.iter().any(|l| !l.offers.is_empty());
         let intro = if has_prices || b.needs.is_empty() { 0.0 } else if w >= WIDE { 34.0 } else { 52.0 };
-        let trouble = b.trouble.join(". ");
+        let trouble = Said::join(b.trouble.iter().cloned(), ". ");
         let warn = if trouble.is_empty() { 0.0 } else { 28.0 };
         let list = b.needs.len().max(1) as f32 * (theme::ROW + 4.0);
         // The head, the wishes and the names of the columns, and the foot with the sums.
@@ -944,10 +945,10 @@ impl App {
         ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let body = text(theme::BODY, theme::TEXT);
-        let title = if b.at_shops { "Shops" } else { "Parts to buy" };
+        let title = if b.at_shops { say!("Shops") } else { say!("Parts to buy") };
         let mut row = rest.cut_top(28.0);
         if b.asked.1 > 0 && b.news.is_some() {
-            let words = format!("{} of {} answers", b.asked.0, b.asked.1);
+            let words = say!("{} of {} answers", b.asked.0, b.asked.1);
             ui.text(row.cut_right(200.0), Side::Right, &words, quiet());
         }
         ui.text(row, Side::Left, title, text(theme::TITLE, theme::TEXT).semibold());
@@ -968,11 +969,11 @@ impl App {
                 b.tall = now;
                 ui.moving = true;
             }
-            if ui.side_button("back to parts", foot.cut_left(140.0), "Back to the parts") {
+            if ui.side_button("back to parts", foot.cut_left(140.0), say!("Back to the parts")) {
                 pressed = Some(Pressed::Shops(false));
             }
         } else if b.needs.is_empty() {
-            ui.text(rest, Side::Left, "This design has no parts to buy yet. Place some first.", text(theme::BODY, theme::QUIET));
+            ui.text(rest, Side::Left, say!("This design has no parts to buy yet. Place some first."), text(theme::BODY, theme::QUIET));
         } else {
             let mut row = rest.cut_top(34.0);
             row.cut_bottom(8.0);
@@ -988,8 +989,8 @@ impl App {
                 let (cell, side) = if i == 5 { (cell.inset(12.0, 0.0), Side::Left) } else { (cell, Side::Right) };
                 ui.text(cell, side, name, quiet());
             }
-            ui.text(names.cut_left(118.0), Side::Left, "Parts", quiet());
-            ui.text(names, Side::Left, "Order number or value", quiet());
+            ui.text(names.cut_left(118.0), Side::Left, say!("Parts"), quiet());
+            ui.text(names, Side::Left, say!("Order number or value"), quiet());
             let detail = rest.cut_bottom(DETAIL.min(rest.h * 0.6));
             let before = b.chosen;
             ui.scrolled("parts to buy", rest, |ui, at| b.list(ui, at, &mut pressed));
@@ -1000,30 +1001,30 @@ impl App {
         }
 
         let asks = b.news.is_some();
-        if ui.main_button("Done", foot.cut_right(80.0)) {
+        if ui.main_button(say!("Done"), foot.cut_right(80.0)) {
             pressed = Some(Pressed::Close);
         }
         if !b.at_shops && !b.needs.is_empty() {
             foot.cut_right(GAP);
-            if ui.side_button("save order", foot.cut_right(110.0), "Save the list…") {
+            if ui.side_button("save order", foot.cut_right(110.0), say!("Save the list…")) {
                 pressed = Some(Pressed::Save);
             }
             foot.cut_right(GAP);
-            if ui.side_button("open shop list", foot.cut_right(150.0), "Open a shop’s list…") {
+            if ui.side_button("open shop list", foot.cut_right(150.0), say!("Open a shop’s list…")) {
                 pressed = Some(Pressed::Open);
             }
             foot.cut_right(GAP);
             let has_account = !b.accounts.shops().is_empty();
             if asks {
-                ui.text(foot.cut_right(120.0), Side::Right, "Asking…", text(theme::BODY, theme::QUIET));
+                ui.text(foot.cut_right(120.0), Side::Right, say!("Asking…"), text(theme::BODY, theme::QUIET));
             } else if has_account {
-                if ui.side_button("ask shops", foot.cut_right(110.0), "Ask the shops") {
+                if ui.side_button("ask shops", foot.cut_right(110.0), say!("Ask the shops")) {
                     pressed = Some(Pressed::Ask);
                 }
                 foot.cut_right(GAP);
             }
             if !asks {
-                let label = if has_account { "Shops…" } else { "Connect a shop…" };
+                let label = if has_account { say!("Shops…") } else { say!("Connect a shop…") };
                 let w = if has_account { 70.0 } else { 130.0 };
                 if ui.side_button("shops", foot.cut_right(w), label) {
                     pressed = Some(Pressed::Shops(true));
@@ -1034,12 +1035,12 @@ impl App {
             let none = b.plan.without_price();
             let mut top = foot;
             if !sums.is_empty() {
-                let words = format!("Together {}", sums.join(" and "));
+                let words = say!("Together {}", sums.join(" and "));
                 ui.text(top.cut_top(15.0), Side::Left, &words, body.semibold());
                 let more = match none {
-                    0 if b.plan.sums.len() > 1 => format!("from {} shops, without shipping", b.plan.sums.len()),
-                    0 => "without shipping and tax".to_owned(),
-                    n => format!("{n} of {} kinds have no price yet", b.needs.len()),
+                    0 if b.plan.sums.len() > 1 => say!("from {} shops, without shipping", b.plan.sums.len()),
+                    0 => say!("without shipping and tax"),
+                    n => say!("{n} of {} kinds have no price yet", b.needs.len()),
                 };
                 ui.text(top, Side::Left, &more, quiet());
             }
@@ -1090,8 +1091,8 @@ impl App {
                 let found = of.filter_map(|(_, n)| Some((n.references.clone(), n.suggestion()?.0)));
                 let all: Vec<_> = found.map(|(r, o)| (r, o.number, o.maker.to_owned())).collect();
                 if self.write_numbers(&all) && is_all {
-                    let kinds = if all.len() == 1 { "1 kind of part has".to_owned() } else { format!("{} kinds of parts have", all.len()) };
-                    self.tell(format!("{kinds} an order number now. Undo takes them back"), false);
+                    let kinds = if all.len() == 1 { say!("1 kind of part has") } else { say!("{} kinds of parts have", all.len()) };
+                    self.tell(say!("{kinds} an order number now. Undo takes them back"), false);
                 }
             }
             Pressed::Instead(on) => {
@@ -1103,12 +1104,12 @@ impl App {
                 let references = need.references.clone();
                 let source = match b.stands.symbol(&new) {
                     Ok(symbol) => symbol,
-                    Err(why) => return self.tell(format!("{} could not be read: {why}", new.name), true),
+                    Err(why) => return self.tell(say!("{} could not be read: {why}", new.name), true),
                 };
                 let is = if references.len() == 1 { "is" } else { "are" };
-                let words = format!("{} {is} {} now. Undo brings the old part back", some(&references), new.name);
+                let words = say!("{} {is} {} now. Undo brings the old part back", some(&references), new.name);
                 let all = [(references, String::new(), String::new())];
-                if self.change_parts("Take another part", &all, |page, place, _, _| {
+                if self.change_parts(say!("Take another part"), &all, |page, place, _, _| {
                     ecad_instead::put(page, place.symbol, &new, &source.doc, &place.of_buying)
                 }) {
                     self.tell(words, false);
@@ -1117,9 +1118,9 @@ impl App {
             Pressed::LeaveOut => {
                 let Some(need) = b.needs.get(b.chosen) else { return };
                 let references = need.references.clone();
-                let words = format!("{} left out of the parts list. Undo brings it back", some(&references));
+                let words = say!("{} left out of the parts list. Undo brings it back", some(&references));
                 let all = [(references, String::new(), String::new())];
-                if self.change_parts("Leave out of the parts list", &all, |page, place, _, _| {
+                if self.change_parts(say!("Leave out of the parts list"), &all, |page, place, _, _| {
                     page.change(place.symbol, |doc| set_value(doc, place.symbol, "in_bom", "no"))?
                 }) {
                     self.tell(words, false);
@@ -1169,7 +1170,7 @@ impl App {
                 };
                 let all: usize = b.accounts.shops().iter().map(count).sum();
                 if all == 0 {
-                    return self.tell("The shops were asked today already, or no part has an order number".to_owned(), false);
+                    return self.tell(say!("The shops were asked today already, or no part has an order number"), false);
                 }
                 (b.asked, b.trouble) = ((0, all), Vec::new());
                 let (needs, accounts, memory) = (b.needs.clone(), b.accounts.clone(), b.memory.clone());
@@ -1184,4 +1185,3 @@ impl App {
         }
     }
 }
-

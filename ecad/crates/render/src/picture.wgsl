@@ -3,6 +3,7 @@ struct View {
     scale: vec2<f32>,
     size: vec2<f32>,
     pad: vec2<f32>,
+    right: vec2<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -27,7 +28,8 @@ fn vertex(
 ) -> Corner {
     let at = vec2(f32(index & 1u), f32(index >> 1u));
     let way = at * 2.0 - 1.0;
-    let p = (vec2<f32>(center - view.center) + across * way.x + down * way.y) * view.scale;
+    let q = (vec2<f32>(center - view.center) + across * way.x + down * way.y) * view.scale;
+    let p = q.x * view.right + q.y * vec2(-view.right.y, view.right.x);
     var out: Corner;
     out.clip = vec4(p.x * 2.0 / view.size.x, -p.y * 2.0 / view.size.y, 0.0, 1.0);
     out.at = at;

@@ -1,6 +1,7 @@
 //! "Sparks and kicks": what a spark from a hand does at each plug and button, and the coils that are switched
 //! off. The worst comes first, with what helps, and a click shows it on the board and over time.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::icons::Icon;
@@ -46,7 +47,7 @@ pub struct Item {
     pub part: u32,
     pub says: Says,
     /// Pads that are marked on the board, with a few words.
-    pub marks: Vec<(PadRef, String)>,
+    pub marks: Vec<(PadRef, Said)>,
     pub flash: Option<Flash>,
     pub jump: Option<Jump>,
     /// What the switch of a coil is made for, in volts.
@@ -83,15 +84,15 @@ impl Found {
                 (Some(_), Reach::Outside) => Weight::Bad,
                 _ => Weight::Maybe,
             };
-            let mut marks = vec![(s.pad, format!("{} kV", three(kilovolts)))];
+            let mut marks = vec![(s.pad, say!("{} kV", three(kilovolts)))];
             if let Some(hit) = s.hits.first() {
                 let words = if hit.limit_volts.is_some() { volts(hit.volts.abs()) } else { amps(hit.amps.abs()) };
-                marks.push((hit.pad, words));
+                marks.push((hit.pad, words.into()));
             }
             if let Some(near) = s.guards.first()
                 && let Some(pad) = (0..roles.parts[near.part as usize].pads.len() as u32).map(|pad| PadRef { part: near.part, pad }).find(|r| roles.pad(*r).net == s.net)
             {
-                marks.push((pad, if s.fails == Some(Fails::TooFar) { format!("{}, too far", name(near.part)) } else { name(near.part) }));
+                marks.push((pad, if s.fails == Some(Fails::TooFar) { say!("{}, too far", name(near.part)) } else { Said::name(name(near.part)) }));
             }
             items.push(Item {
                 weight, is_coil: false, part: p.part, says: bench.spark_says(&rest, &sparks, p), marks, flash, jump: None, rated: 0.0,
@@ -101,14 +102,14 @@ impl Found {
         let jumps = bench.jumps(&rest, &kicks);
         for (k, jump) in kicks.all.iter().zip(jumps) {
             let weight = if k.fault.is_some() { Weight::Bad } else { Weight::Fine };
-            let mut marks = vec![(k.pad, name(k.part))];
+            let mut marks = vec![(k.pad, Said::name(name(k.part)))];
             let own = (0..roles.parts[k.switch as usize].pads.len() as u32).map(|pad| PadRef { part: k.switch, pad });
             let net = roles.pad(k.pad).net;
-            marks.extend(own.into_iter().find(|r| roles.pad(*r).net == net).map(|r| (r, name(k.switch))));
+            marks.extend(own.into_iter().find(|r| roles.pad(*r).net == net).map(|r| (r, Said::name(name(k.switch)))));
             items.push(Item { weight, is_coil: true, part: k.part, says: bench.kick_says(k), marks, flash: None, jump, rated: k.rated, limit_volts: None });
         }
         for b in &kicks.bare {
-            let marks = vec![(b.pad, name(b.pad.part))];
+            let marks = vec![(b.pad, Said::name(name(b.pad.part)))];
             items.push(Item { weight: Weight::Maybe, is_coil: true, part: b.pad.part, says: bench.bare_says(b), marks, flash: None, jump: None, rated: 0.0, limit_volts: None });
         }
         items.sort_by_key(|i| i.weight);
@@ -127,10 +128,10 @@ pub struct Shocks {
     pub open: bool,
     pub kilovolts: f64,
     found: Option<Found>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     seen: Weak<Board>,
     /// With the strength that it is worked out for.
-    running: Option<Receiver<Result<Found, String>>>,
+    running: Option<Receiver<Result<Found, Said>>>,
     /// The line that is open.
     pub picked: Option<usize>,
     /// The line that the view was moved to.
@@ -157,7 +158,7 @@ impl Shocks {
         self.running.is_some()
     }
 
-    fn take(&mut self, answer: Result<Found, String>) {
+    fn take(&mut self, answer: Result<Found, Said>) {
         let was = self.picked.and_then(|i| self.found.as_ref()?.items.get(i)).map(|i| (i.part, i.is_coil));
         (self.found, self.trouble) = match answer {
             Ok(found) => (Some(found), None),
@@ -200,7 +201,7 @@ impl App {
             Some(Err(TryRecvError::Empty)) => return,
             Some(Err(TryRecvError::Disconnected)) => {
                 self.shocks.running = None;
-                self.shocks.take(Err("the simulation stopped because of a fault in this program".to_owned()));
+                self.shocks.take(Err(say!("the simulation stopped because of a fault in this program")));
             }
             Some(Ok(answer)) => {
                 self.shocks.running = None;
@@ -220,7 +221,7 @@ impl App {
         self.shocks.seen = Arc::downgrade(&board);
         self.shocks.running = Some(running);
         self.compute.pool.spawn(move || {
-            if send.send(Found::of(&board, &settings, kilovolts)).is_ok() {
+            if send.send(Found::of(&board, &settings, kilovolts).map_err(Said::from)).is_ok() {
                 wake();
             }
         });
@@ -268,7 +269,7 @@ impl App {
             for (r, color) in [(8.0, theme::PANEL), (6.5, color), (if i == 1 { 0.0 } else { 4.0 }, theme::PANEL)] {
                 self.ui.fill(Area::new(x - r, y - r, 2.0 * r, 2.0 * r), r, color);
             }
-            let words = if is_back == self.camera.flipped() { words.clone() } else { format!("{words}, other side") };
+            let words = if is_back == self.camera.flipped() { Said::from(words.clone()) } else { say!("{words}, other side") };
             let style = text(theme::SMALL, theme::TEXT).medium();
             let w = self.ui.width(&words, style) + 12.0;
             // Beside it where there is room, else below.
@@ -304,14 +305,14 @@ impl Shocks {
         let note = match &self.found {
             Some(f) if !self.is_busy() => match f.count(Weight::Bad) {
                 0 => match f.count(Weight::Maybe) {
-                    0 => "Nothing breaks".to_owned(),
-                    n => format!("{n} to look at"),
+                    0 => say!("Nothing breaks"),
+                    n => say!("{n} to look at"),
                 },
-                n => format!("{n} to cure"),
+                n => say!("{n} to cure"),
             },
-            _ => String::new(),
+            _ => Said::default(),
         };
-        let is_closed = ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Shocks.name(), &note, "close sparks and kicks");
+        let is_closed = ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Shocks.name()), &note, "close sparks and kicks");
         let found = self.found.take();
         ui.scrolled("sparks and kicks", rest, |ui, at| {
             let inner = at.inset(14.0, 0.0);
@@ -322,8 +323,8 @@ impl Shocks {
                 Some(found) if !self.is_busy() => self.list(ui, at, &mut y, found),
                 _ => {
                     let words = match &self.trouble {
-                        Some(trouble) if !self.is_busy() => format!("{}.", capital(trouble.trim_end_matches('.'))),
-                        _ => "Sending a spark into every pin that a hand or a cable reaches, and switching every coil off.".to_owned(),
+                        Some(trouble) if !self.is_busy() => trouble.clone().sentence(),
+                        _ => say!("Sending a spark into every pin that a hand or a cable reaches, and switching every coil off."),
                     };
                     y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), &words, STEP, small) + GAP;
                 }
@@ -340,7 +341,7 @@ impl Shocks {
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + 4.0;
         let w = (row.w - 60.0) / LEVELS.len() as f32;
-        ui.text(row.cut_left(60.0), Side::Left, "Strength", text(theme::BODY, theme::TEXT));
+        ui.text(row.cut_left(60.0), Side::Left, say!("Strength"), text(theme::BODY, theme::TEXT));
         for kv in LEVELS {
             let is_on = self.kilovolts == kv;
             if ui.button(&format!("spark of {kv} kV"), row.cut_left(w), &format!("{kv} kV"), is_on) && !is_on {
@@ -349,9 +350,9 @@ impl Shocks {
             }
         }
         let words = match self.kilovolts {
-            kv if kv < USUAL => "Less than devices have to bear.",
-            kv if kv == USUAL => "What devices for homes and offices have to bear at metal.",
-            _ => "For machines, cars and dry rooms.",
+            kv if kv < USUAL => say!("Less than devices have to bear."),
+            kv if kv == USUAL => say!("What devices for homes and offices have to bear at metal."),
+            _ => say!("For machines, cars and dry rooms."),
         };
         *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::SMALL, theme::QUIET)) + GAP;
     }
@@ -360,10 +361,10 @@ impl Shocks {
         let inner = at.inset(14.0, 0.0);
         let small = text(theme::SMALL, theme::QUIET);
         if found.items.is_empty() {
-            let words = "There is no plug, no button and no coil on this board that a spark or a kick could come from.";
+            let words = say!("There is no plug, no button and no coil on this board that a spark or a kick could come from.");
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), words, STEP, text(theme::BODY, theme::TEXT)) + GAP;
         }
-        for (weight, title) in [(Weight::Bad, "Breaks"), (Weight::Maybe, "Breaks if a hand or a coil gets there"), (Weight::Fine, "Bears it")] {
+        for (weight, title) in [(Weight::Bad, say!("Breaks")), (Weight::Maybe, say!("Breaks if a hand or a coil gets there")), (Weight::Fine, say!("Bears it"))] {
             let own: Vec<usize> = (0..found.items.len()).filter(|i| found.items[*i].weight == weight).collect();
             if own.is_empty() {
                 continue;
@@ -380,7 +381,7 @@ impl Shocks {
             }
             if is_long {
                 let (row, clicked) = crate::power::row(ui, at, y, theme::ROW, ("more sparks", weight as u8));
-                ui.text(row, Side::Left, &format!("{} more", own.len() - shown), small);
+                ui.text(row, Side::Left, &say!("{} more", own.len() - shown), small);
                 if clicked {
                     self.whole.push(weight);
                 }
@@ -388,7 +389,7 @@ impl Shocks {
             *y += GAP;
         }
         if !found.left_out.is_empty() {
-            ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), "Not looked at", "");
+            ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), say!("Not looked at"), "");
             *y += theme::HEAD_ROW + 4.0;
             for words in &found.left_out {
                 *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), words, STEP, small) + 4.0;
@@ -418,7 +419,7 @@ impl Shocks {
         *y += 4.0;
         *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &item.says.what, STEP, text(theme::BODY, theme::TEXT)) + GAP;
         if !item.says.cure.is_empty() {
-            ui.text(Area::new(inner.x, *y, inner.w, STEP), Side::Left, "What helps", text(theme::BODY, theme::TEXT).medium());
+            ui.text(Area::new(inner.x, *y, inner.w, STEP), Side::Left, say!("What helps"), text(theme::BODY, theme::TEXT).medium());
             *y += STEP;
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &item.says.cure, STEP, text(theme::BODY, theme::TEXT)) + GAP;
         }
@@ -463,14 +464,14 @@ fn show_flash(ui: &mut Ui, at: Area, y: &mut f32, flash: &Flash, limit_volts: Op
     let levels = |top: f64, words: fn(f64) -> String| vec![(top, words(top), Color::CLEAR), (0.0, "0".to_owned(), theme::PANEL_EDGE)];
     let top = highest(&gun);
     Plot {
-        words: if sign < 0.0 { "The spark, below zero" } else { "The spark" },
+        words: if sign < 0.0 { say!("The spark, below zero") } else { say!("The spark") },
         up: up(&[&gun, &standard], 0.0),
         more: vec![(standard, bent())],
         trace: gun, band: None, along, ticks: ticks(), levels: levels(top[1], amps), limit: None, dot: None,
     }
-    .show(ui, at, y, |t, a| format!("{} at {}", amps(a), seconds(t)));
+    .show(ui, at, y, |t, a| say!("{} at {}", amps(a), seconds(t)));
     let small = text(theme::SMALL, theme::QUIET);
-    *y += ui.paragraph(Area::new(at.x, *y - 4.0, at.w, 1e4), "Green: as the standard draws it.", STEP, small);
+    *y += ui.paragraph(Area::new(at.x, *y - 4.0, at.w, 1e4), say!("Green: as the standard draws it."), STEP, small);
     if flash.chip.is_empty() {
         return;
     }
@@ -478,21 +479,21 @@ fn show_flash(ui: &mut Ui, at: Area, y: &mut f32, flash: &Flash, limit_volts: Op
         let chip = trace(&flash.times, &flash.amps, sign, along);
         let top = highest(&chip);
         Plot {
-            words: "Into the chip", up: up(&[&chip], 0.0), more: Vec::new(), trace: chip, band: None, along, ticks: ticks(),
+            words: say!("Into the chip"), up: up(&[&chip], 0.0), more: Vec::new(), trace: chip, band: None, along, ticks: ticks(),
             levels: levels(top[1], amps), limit: None, dot: None,
         }
-        .show(ui, at, y, |t, a| format!("{} at {}", amps(a), seconds(t)));
+        .show(ui, at, y, |t, a| say!("{} at {}", amps(a), seconds(t)));
     }
     let chip = trace(&flash.times, &flash.chip, sign, along);
     let top = highest(&chip);
     let is_over = |limit: f64| top[1] > limit;
     Plot {
-        words: "Voltage at the chip", up: up(&[&chip], limit_volts.unwrap_or(0.0)), more: Vec::new(), trace: chip, band: None, along,
+        words: say!("Voltage at the chip"), up: up(&[&chip], limit_volts.unwrap_or(0.0)), more: Vec::new(), trace: chip, band: None, along,
         ticks: ticks(), levels: levels(top[1], volts),
-        limit: limit_volts.map(|v| ("bears".to_owned(), v, if is_over(v) { theme::ERROR } else { theme::CONTROL })),
+        limit: limit_volts.map(|v| (say!("bears"), v, if is_over(v) { theme::ERROR } else { theme::CONTROL })),
         dot: None,
     }
-    .show(ui, at, y, |t, v| format!("{} at {}", volts(v), seconds(t)));
+    .show(ui, at, y, |t, v| say!("{} at {}", volts(v), seconds(t)));
 }
 
 fn show_jump(ui: &mut Ui, at: Area, y: &mut f32, jump: &Jump, rated: f64) {
@@ -506,22 +507,17 @@ fn show_jump(ui: &mut Ui, at: Area, y: &mut f32, jump: &Jump, rated: f64) {
     let color = if top[1] > rated { theme::ERROR } else { theme::CONTROL };
     let near = if top[1] > 0.3 * rated { rated } else { 0.0 };
     Plot {
-        words: "Across the switch", up: up(&[&own], near), more: Vec::new(), trace: own, band: None, along, ticks: ticks(),
+        words: say!("Across the switch"), up: up(&[&own], near), more: Vec::new(), trace: own, band: None, along, ticks: ticks(),
         levels: vec![(top[1], volts(top[1]), Color::CLEAR), (0.0, "0".to_owned(), theme::PANEL_EDGE)],
-        limit: (near > 0.0).then(|| (format!("made for {}", volts(rated)), rated, color)), dot: None,
+        limit: (near > 0.0).then(|| (say!("made for {}", volts(rated)), rated, color)), dot: None,
     }
-    .show(ui, at, y, |t, v| format!("{} at {}", volts(v), seconds(t)));
+    .show(ui, at, y, |t, v| say!("{} at {}", volts(v), seconds(t)));
     let own = trace(&jump.times, &jump.amps, 1.0, along);
     let top = highest(&own);
     Plot {
-        words: "Through the coil", up: up(&[&own], 0.0), more: Vec::new(), trace: own, band: None, along, ticks: ticks(),
+        words: say!("Through the coil"), up: up(&[&own], 0.0), more: Vec::new(), trace: own, band: None, along, ticks: ticks(),
         levels: vec![(top[1], amps(top[1]), Color::CLEAR), (0.0, "0".to_owned(), theme::PANEL_EDGE)], limit: None, dot: None,
     }
-    .show(ui, at, y, |t, a| format!("{} at {}", amps(a), seconds(t)));
-}
-
-fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
+    .show(ui, at, y, |t, a| say!("{} at {}", amps(a), seconds(t)));
 }
 

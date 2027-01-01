@@ -6,8 +6,10 @@
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::input::{Key, Mods};
+use crate::own_keys::{OwnKey, Press};
 use crate::theme;
 use crate::ui::{Area, Side, id, text};
+use std::path::PathBuf;
 use Origin::*;
 use When::*;
 
@@ -240,6 +242,10 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Note, &[], &["Callout"]),
     (Command::Note, &[KiCad, Altium], &["Leader"]),
     (Command::KeepOut, &[], &["Keepout", "Restricted area"]),
+    (Command::KeepDrawings, &[], &["Convert to rule area", "Convert to keepout", "Shapes as keep-outs"]),
+    (Command::KeepDrawings, &[KiCad], &["Create Rule Area from Selection"]),
+    (Command::Slot, &[], &["Milling", "Long hole", "Oblong hole", "Cutout", "Isolation slot", "NPTH", "Oval hole"]),
+    (Command::SquareEnds, &[], &["Flat end", "Square trace", "Butt end", "End cap", "Round track ends"]),
     (Command::KeepOut, &[KiCad], &["Rule Area"]),
     (Command::KeepOut, &[Eagle], &["tRestrict", "bRestrict", "vRestrict"]),
     (Command::KeepOut, &[EasyEda], &["Prohibited Region"]),
@@ -288,6 +294,14 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::LineCentre, &[], &["Align vertical centers", "Align horizontally", "Row"]),
     (Command::SpreadAcross, &[], &["Distribute horizontally", "Space evenly"]),
     (Command::SpreadDown, &[], &["Distribute vertically"]),
+    (Command::PushAside, &[], &["Shove parts", "Shove footprints", "Push components", "Make room", "Component push and shove"]),
+    (Command::PushAside, &[Altium], &["Push Component Placement", "Push"]),
+    (Command::ToGrid, &[], &["Snap to grid", "Align to grid", "Off grid"]),
+    (Command::ToGrid, &[Altium], &["Align To Grid", "Move All Components Origin To Grid"]),
+    (Command::TurnView, &[], &["Rotate the view", "Rotate the canvas", "Turn the board around", "Upside down"]),
+    (Command::Catch, &[], &["Snap", "Snapping", "Magnet", "Grid", "Grid step", "Free placement"]),
+    (Command::Catch, &[KiCad], &["Grid Settings", "Magnetic points"]),
+    (Command::Catch, &[Altium], &["Snap Options", "Snap Grid"]),
     (Command::Swap, &[KiCad], &["Flip", "Change Side"]),
     (Command::Swap, &[Eagle, OrCad], &["Mirror"]),
     (Command::Swap, &[Pads], &["Flip Side"]),
@@ -311,8 +325,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &[],
         &["Simulation", "Thermal", "Temperature", "Voltage drop", "Power supply", "Heat map"],
     ),
-    (Command::Plots, &[], &["SPICE", "ngspice", "Bode plot", "AC analysis", "DC sweep", "Operating point", "Monte Carlo", "Tolerance", "Frequency response", "Transient analysis", "Filter"]),
+    (Command::Plots, &[], &["SPICE", "ngspice", "Bode plot", "AC analysis", "DC sweep", "Operating point", "Monte Carlo", "Tolerance", "Frequency response", "Transient analysis", "Filter", "LTspice"]),
+    (Command::Model, &[], &["SPICE model", "PSpice model", "LTspice model", "Simulation model", "Manufacturer model", "Model of the maker", "Give a part its maker's model", ".lib", ".mod", "Subcircuit"]),
+    (Command::Model, &[OrCad], &["Associate PSpice Model"]),
     (Command::Plots, &[KiCad], &["Simulator"]),
+    (Command::Model, &[KiCad], &["Edit Simulation Model"]),
     (Command::Plots, &[Altium], &["Simulation Dashboard"]),
     (Command::Plots, &[OrCad], &["PSpice", "Edit Simulation Profile"]),
     (Command::Simulate, &[Altium], &["Power Analyzer", "PDN"]),
@@ -427,6 +444,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         ],
     ),
     (Command::Around, &[], &["Decoupling", "Pull-up", "Connect chips", "Missing parts"]),
+    (Command::Model3d, &[], &["STEP", "Free 3D body", "3D Body", "Insert", "Mechanical part", "Screw", "Standoff", "Display"]),
+    (Command::NumberPages, &[], &["Edit Sheet Page Number", "Number Schematic Sheets", "Annotate sheets", "Renumber pages", "Rearrange sheets"]),
+    (Command::DefinePair, &[Altium], &["Differential Pair Directive", "Place Differential Pair"]),
+    (Command::DefinePair, &[], &["Make a differential pair", "USB pair", "Name a pair", "Positive and negative line", "LVDS"]),
+    (Command::NetTie, &[], &["Star ground", "Star point", "Net short", "Join grounds", "Short two nets", "Kelvin"]),
     (Command::Feed, &[], &["Power connector", "Power input", "Supply"]),
     (
         Command::Blocks,
@@ -526,7 +548,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Drawings, &[], &["Fabrication drawing", "Assembly drawing", "Drill drawing", "Dimension drawing", "Fab notes", "Title block"]),
     (Command::Drawings, &[Altium], &["Draftsman", "Board Assembly View"]),
     (Command::Drawings, &[OrCad], &["Drill Chart", "Cross Section Chart"]),
-    (Command::Product, &[], &["Multi-board", "System", "Harness", "Cable", "Wiring", "Interconnect", "Backplane", "Board to board"]),
+    (Command::Product, &[], &["Multi-board", "System", "Harness", "Cable", "Wiring", "Interconnect", "Backplane", "Board to board", "Several boards in one case", "Enclosure", "Stacked boards", "Assembly"]),
     (Command::Product, &[Altium], &["Multi-board Schematic", "Multi-board Assembly", "Harness Design"]),
     (Command::Product, &[Pads], &["System Designer"]),
     (Command::Make, &[KiCad], &["Plot"]),
@@ -541,7 +563,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::About, &[], &["Version", "License", "Credits"]),
     (Command::Newer, &[], &["Update the app", "Upgrade", "What is new", "Go back to the version before", "Release notes"]),
     (Command::Aide, &[], &["Artificial intelligence", "Claude", "ChatGPT", "Assistant", "Language model", "MCP", "Watch live"]),
-    (Command::Differs, &[], &["Diff", "Compare two versions", "Compare with a file", "Changes since", "Revisions", "Git", "Compare behaviour", "What the board does differently", "Compare simulation"]),
+    (Command::Differs, &[], &["Diff", "Compare two versions", "Compare with a file", "Changes since", "Revisions", "Git", "Compare behaviour", "What the board does differently", "Compare simulation", "Compare Gerber files", "Compare with Gerbers"]),
     (Command::Differs, &[Altium], &["Show differences", "Show physical differences", "Project history"]),
     (Command::Earlier, &[], &["Backups", "History", "Restore", "Revert", "Undo a save"]),
     (Command::Earlier, &[KiCad], &["Local History"]),
@@ -563,12 +585,12 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Colors, &[], &["Theme", "Dark mode", "Light mode", "Appearance"]),
     (Command::Panels, &[Altium], &["View Configuration"]),
     // Everyday words, and what the tool was called here before.
-    (Command::Part, &[], &["Resistor", "Capacitor", "Add a part", "Insert", "Place a part"]),
+    (Command::Part, &[], &["Resistor", "Capacitor", "Add a part", "Insert", "Mounting hole", "Hole for a screw", "Place a part"]),
     (Command::Around, &[], &["Resistors and capacitors", "Draw what a chip needs", "Draw what a chip needs, or join two"]),
     (Command::Power, &[], &["Place a power symbol"]),
     (Command::Feed, &[], &["Draw a connector for the power"]),
     (Command::Text, &[], &["Title", "Comment", "Write a text on the page", "Write a text"]),
-    (Command::Arrange, &[], &["Place all parts", "Place all parts, or the selected ones"]),
+    (Command::Arrange, &[], &["Arrange the parts", "Sort the parts", "Where do the parts go", "Place all parts", "Place all parts, or the selected ones"]),
     (Command::Whole, &[], &["Place and route in one go"]),
     (Command::Update, &[], &["Bring over what changed in the schematic", "Update the board from the schematic"]),
     (Command::Outline, &[], &["Size", "Shape", "Dimensions", "Shape and size of the board", "Draw the board's outline"]),
@@ -630,11 +652,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::AddParts, &[], &["Download", "SnapEDA", "Ultra Librarian", "Add downloaded parts"]),
     (Command::Packs, &[], &["Your parts and packs"]),
     (Command::Give, &[], &["Give a part to everyone"]),
-    (Command::Wire, &[], &["Cable", "Join", "Line", "Draw a wire"]),
+    (Command::Wire, &[], &["Cable", "Join", "Connect the parts", "Connect two pins", "Line", "Draw a wire"]),
     (Command::Label, &[], &["Name of a net", "Signal name", "Name a net", "Name a net with a label"]),
     (Command::Bus, &[], &["Bundle", "Draw a bus"]),
     (Command::Unused, &[], &["Not connected", "NC", "Cross", "Mark a pin as unused"]),
-    (Command::Route, &[], &["Route", "Connect everything", "Automatic tracks", "Route all connections"]),
+    (Command::Route, &[], &["Route", "Lay the tracks", "Connect everything", "Automatic tracks", "Route all connections"]),
     (Command::Wanted, &[], &["What I want of the tracks", "Say what I want of the tracks"]),
     (Command::Rules, &[], &["Minimum width", "Net classes", "Rules of this board"]),
     (Command::Track, &[], &["Track", "Draw a track", "Copper line", "Connect", "Lay a track by hand", "Lay a track"]),
@@ -649,31 +671,31 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Teardrops, &[], &["Drops"]),
     (Command::RoundOff, &[], &["Make the corners of tracks round"]),
     (Command::SquareOff, &[], &["Sharp corners", "Make round corners sharp again", "Make round corners of tracks sharp again"]),
-    (Command::Check, &[], &["DRC", "Mistakes", "Test", "Is it right", "Look for mistakes"]),
+    (Command::Check, &[], &["DRC", "Mistakes", "What is wrong", "Wrong", "Is it ready", "Faults", "Test", "Is it right", "Look for mistakes"]),
     (Command::Repair, &[], &["Auto-fix", "Mend", "Put right", "Repair mistakes"]),
     (Command::What, &[], &["Explain", "Why", "Information", "Properties", "What is this, and why?", "What is this?"]),
     (Command::Returns, &[], &["Where the current flows", "Show where the current of a signal flows"]),
     (Command::Pairs, &[], &["Pairs, side by side", "Show where one line of a pair falls behind, and mend it there"]),
-    (Command::Signals, &[], &["Signals and radio noise", "Check fast signals and radio noise"]),
-    (Command::Encase, &[], &["Check it in its case"]),
+    (Command::Signals, &[], &["Signals and radio noise", "Disturbs the radio", "CE mark", "Is it allowed to sell", "Check fast signals and radio noise", "IBIS models of chips", "Eye diagram"]),
+    (Command::Encase, &[], &["Check it in its case", "Does it fit in the case", "Box"]),
     (Command::Product, &[], &["Cables", "Stack of boards", "Several boards in one product"]),
-    (Command::Remarks, &[], &["Remarks"]),
-    (Command::Review, &[], &["Review"]),
-    (Command::Differs, &[], &["What has changed"]),
-    (Command::Live, &[], &["Switch on", "Try it", "Test the board", "Switch the board on and try it out"]),
+    (Command::Remarks, &[], &["Remarks", "Leave a note", "Sticky note", "Write to a colleague", "Chat"]),
+    (Command::Review, &[], &["Review", "Ready to order", "Ask somebody to look"]),
+    (Command::Differs, &[], &["What has changed", "What changed"]),
+    (Command::Live, &[], &["Switch on", "Turn it on", "Does it work", "Power on", "Play", "Press the buttons", "Try it", "Test the board", "Switch the board on and try it out"]),
     (Command::Plots, &[], &["Curves", "Measure voltage", "The circuit, in plots", "See what the circuit does, in plots"]),
     (Command::Simulate, &[], &["Warm", "Hot", "Watts", "Voltage", "Loss", "Cooling", "Power and heat", "Power the board up, and see how warm it gets"]),
-    (Command::Shocks, &[], &["Sparks and kicks"]),
-    (Command::Broken, &[], &["Break each part once"]),
-    (Command::Ages, &[], &["What ages, and when"]),
-    (Command::Analyzer, &[], &["Measure antennas and lines, as a network analyzer does"]),
+    (Command::Shocks, &[], &["Sparks and kicks", "Static electricity", "Touch it with a finger", "Shock", "Burned chip"]),
+    (Command::Broken, &[], &["Break each part once", "What if a part breaks", "Is it safe", "What if it fails"]),
+    (Command::Ages, &[], &["What ages, and when", "How long does it last", "Years", "Old", "Warranty", "Empty battery"]),
+    (Command::Analyzer, &[], &["Measure antennas and lines, as a network analyzer does", "Range of the radio", "Wi-Fi", "WLAN", "Bluetooth", "NFC"]),
     (Command::Space, &[], &["Picture", "Look at the board", "See the board in 3D", "Show the board in 3D, or flat again"]),
     (Command::Fit, &[], &["See everything", "Whole board", "Overview", "Show the whole board"]),
     (Command::ZoomToSelection, &[], &["Closer to it"]),
     (Command::Closer, &[], &["Magnify", "Bigger"]),
     (Command::Further, &[], &["Smaller view"]),
     (Command::MirrorDown, &[], &["Mirror top to bottom", "Upside down"]),
-    (Command::Flip, &[], &["Look at the back", "Turn the board over", "Flip the board over"]),
+    (Command::Flip, &[], &["Look at the back", "See it from behind", "Rear", "Turn the board over", "Flip the board over"]),
     (Command::Switch, &[], &["Board", "Schematic", "Go to the schematic"]),
     (Command::Signal, &[], &["Follow a signal", "Follow a signal through all sheets"]),
     (Command::NextLoose, &[], &["What is missing", "Unconnected", "Incomplete connection", "Go to the next open connection"]),
@@ -689,7 +711,9 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::NextSheet, &[], &["Next page", "Go to the next sheet"]),
     (Command::PreviousSheet, &[], &["Page before", "Go to the previous sheet"]),
     (Command::Panels, &[], &["Full screen", "Hide the sidebar"]),
-    (Command::Make, &[], &["Order", "Manufacture", "Produce", "Factory", "JLCPCB", "Make the files for the board house"]),
+    (Command::Make, &[], &["Order", "Order this board", "Send it to a factory", "Upload", "Zip", "Manufacture", "Produce", "Factory", "JLCPCB", "Make the files for the board house"]),
+    (Command::Soldering, &[], &["Solder by hand", "Hand soldering", "Soldering", "Assemble", "Assembly", "Put parts on", "Where does this part go", "Placement guide", "iBOM", "HTML BOM", "Web page", "Tick off"]),
+    (Command::Soldering, &[KiCad], &["InteractiveHtmlBom", "Interactive HTML BOM"]),
     (Command::Buy, &[], &["Price", "Shop", "Buy", "Parts to buy"]),
     (Command::Drawings, &[], &["Technical drawing", "Drawings for the board house and assembly", "Drawings for the board house, assembly and the case"]),
     (Command::Many, &[], &["Several boards on one sheet", "Several boards on one sheet (panel)"]),
@@ -698,13 +722,13 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Probes, &[], &["Places for test probes"]),
     (Command::ForCase, &[], &["3D file", "Export", "STP", "Save it as a STEP file", "Save as a STEP file for the case"]),
     (Command::Turning, &[], &["Save it as a 3D PDF", "Save as a 3D PDF that everybody can turn"]),
-    (Command::FirstOn, &[], &["Measure", "Broken board", "First switch-on"]),
+    (Command::FirstOn, &[], &["Measure", "Broken board", "First switch-on", "My board does not work", "It does not work", "Nothing happens", "Lamp does not light up", "Dead", "It came by mail"]),
     (Command::New, &[], &["Create", "Empty design", "Begin", "New project"]),
-    (Command::Open, &[], &["Load", "File", "Open"]),
+    (Command::Open, &[], &["Load", "File", "Open", "Gerber viewer", "View Gerbers", "Open Gerber files", "ODB++"]),
     (Command::Save, &[], &["Store", "Keep my work"]),
     (Command::Start, &[], &["Home", "Recent files", "Courses", "Examples", "Go to the start screen"]),
     (Command::Window, &[], &["Second window", "Open another window"]),
-    (Command::Earlier, &[], &["Go back to an earlier version"]),
+    (Command::Earlier, &[], &["Go back to an earlier version", "Yesterday", "Older version", "Lost my work", "Recover"]),
     (Command::Reload, &[], &["Refresh", "Load again", "Read the file again"]),
     (Command::Bring, &[], &["Convert", "Import", "Altium", "Eagle", "Libraries", "Bring over a folder from another program"]),
     (Command::Search, &[], &["Find", "Command palette"]),
@@ -713,7 +737,9 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Look, &[], &["Protect the file", "View only", "Only look, or allow changes"]),
     (Command::Units, &[], &["mm", "Change units"]),
     (Command::Colors, &[], &["Colours of the window and the design"]),
-    (Command::Preferences, &[], &["Shortcuts", "Keyboard", "Hotkeys"]),
+    (Command::Keys, &[], &["Hotkeys", "Hotkey list", "Mouse buttons", "Key bindings", "Shortcut editor", "Keys of your own", "Key for a script"]),
+    (Command::Keys, &[KiCad], &["List Hotkeys"]),
+    (Command::Keys, &[Altium], &["Customize"]),
     (Command::Newer, &[], &["Update", "Look for a new version"]),
 ];
 
@@ -788,7 +814,7 @@ impl Origin {
 pub(crate) struct Stroke(Key, Mods);
 
 impl Stroke {
-    fn new(key: Key, mods: Mods) -> Stroke {
+    pub(crate) fn new(key: Key, mods: Mods) -> Stroke {
         // Shift only helps to type a sign.
         let is_sign = matches!(key, Key::Letter(c) if !c.is_alphanumeric());
         Stroke(key, Mods { shift: mods.shift && !is_sign, ..mods })
@@ -796,10 +822,19 @@ impl Stroke {
 }
 
 /// Reads keys as they are written for people.
-fn strokes(keys: &str) -> Vec<Stroke> {
+pub(crate) fn strokes(keys: &str) -> Vec<Stroke> {
     let (mut all, mut mods, mut page) = (Vec::new(), Mods::default(), false);
+    let mut mouse = false;
     for word in keys.split(' ').filter(|w| !w.is_empty()) {
         let key = match word {
+            "Mouse" => {
+                mouse = true;
+                continue;
+            }
+            n if std::mem::take(&mut mouse) => match n.parse() {
+                Ok(n) => Key::Mouse(n),
+                Err(_) => continue,
+            },
             "Ctrl" => {
                 mods.command = true;
                 continue;
@@ -827,6 +862,9 @@ fn strokes(keys: &str) -> Vec<Stroke> {
             "Backspace" => Key::Backspace,
             "Del" => Key::Delete,
             "Home" => Key::Home,
+            "End" => Key::End,
+            "Left" => Key::Left,
+            "Right" => Key::Right,
             _ => match (word.strip_prefix('F').and_then(|n| n.parse().ok()), word.chars().next()) {
                 (Some(n), _) => Key::F(n),
                 (None, Some(c)) => Key::Letter(c.to_ascii_lowercase()),
@@ -839,9 +877,29 @@ fn strokes(keys: &str) -> Vec<Stroke> {
     all
 }
 
-/// What a key means to someone who comes from another tool.
+/// The other way round: how such keys are written for people.
+pub(crate) fn written(all: &[Stroke]) -> String {
+    let one = |Stroke(key, mods): &Stroke| {
+        let name = match key {
+            Key::Letter(c) => c.to_uppercase().to_string(),
+            Key::Escape => "Esc".to_owned(),
+            Key::Delete => "Del".to_owned(),
+            Key::PageUp => "Page Up".to_owned(),
+            Key::PageDown => "Page Down".to_owned(),
+            Key::F(n) => format!("F{n}"),
+            Key::Mouse(n) => format!("Mouse {n}"),
+            key => format!("{key:?}"),
+        };
+        let held = [(mods.command, "Ctrl "), (mods.shift, "Shift "), (mods.alt, "Alt ")];
+        held.into_iter().filter(|h| h.0).map(|h| h.1).collect::<String>() + &name
+    };
+    all.iter().map(one).collect::<Vec<_>>().join(" ")
+}
+
+/// What a key means to someone who comes from another tool, or chose keys.
 pub(crate) enum Heard {
     Run(Command),
+    Script(PathBuf),
     /// It begins a row of keys, or ends one that means nothing.
     Taken,
     Nothing,
@@ -881,7 +939,19 @@ impl App {
         }
         pressed.push(Stroke::new(key, self.ui.input.mods));
         let mut begins = false;
-        for (keys, command) in self.known() {
+        for own in self.own_keys() {
+            let strokes = strokes(own.keys);
+            if strokes == pressed {
+                return match &own.does {
+                    Press::Run(command) => Heard::Run(*command),
+                    Press::Script(file) => Heard::Script(file.clone()),
+                };
+            }
+            begins |= strokes.starts_with(&pressed);
+        }
+        // Keys that somebody chose come first, also where they only begin a row.
+        let is_own = begins;
+        for (keys, command) in self.known().filter(|_| !is_own) {
             let strokes = strokes(keys);
             if strokes == pressed {
                 return Heard::Run(command);
@@ -894,8 +964,48 @@ impl App {
         if begins || goes_on { Heard::Taken } else { Heard::Nothing }
     }
 
+    /// Those that somebody chose and that count for what is open.
+    fn own_keys(&self) -> impl Iterator<Item = &OwnKey> {
+        let doc = self.doc.as_ref();
+        self.prefs.keys.iter().filter(move |o| match &o.does {
+            Press::Run(c) => c.fits(doc),
+            Press::Script(_) => doc.is_some(),
+        })
+    }
+
+    /// Whether somebody chose something for this one alone.
+    pub(crate) fn has_key(&self, key: Key) -> bool {
+        self.own_keys().any(|o| strokes(o.keys).first().is_some_and(|s| s.0 == key))
+    }
+
     /// The keys for a command, as they are written for people. Empty if there are none.
     pub fn keys_for(&self, command: Command) -> &'static str {
+        if let Some(own) = self.own_keys().find(|o| o.does == Press::Run(command)) {
+            return own.keys;
+        }
+        let usual = self.usual_keys(command);
+        let new = strokes(usual);
+        let taken = self.own_keys().any(|o| {
+            let own = strokes(o.keys);
+            own.starts_with(&new) || new.starts_with(&own)
+        });
+        if taken { "" } else { usual }
+    }
+
+    /// The usual ones, whatever is open.
+    pub(crate) fn listed_keys(&self, command: Command) -> &'static str {
+        let theirs = self.origin().keys();
+        if let Some((_, keys, _)) = theirs.iter().find(|k| k.2 == command) {
+            return keys;
+        }
+        let first = strokes(command.keys()).first().copied();
+        let does = Press::Run(command);
+        let taken = theirs.iter().any(|(_, keys, c)| does.meets(c.scope()) && strokes(keys).first().copied() == first);
+        if taken { "" } else { command.keys() }
+    }
+
+    /// Those it has without any that somebody chose.
+    pub(crate) fn usual_keys(&self, command: Command) -> &'static str {
         if let Some((keys, _)) = self.known().find(|(_, c)| *c == command) {
             return keys;
         }
@@ -912,16 +1022,17 @@ impl App {
             return;
         }
         let begun = self.pressed.len();
-        let mut rows: Vec<(String, &'static str)> = Vec::new();
-        for (keys, command) in self.known() {
-            if strokes(keys).starts_with(&self.pressed) {
-                // Only single letters follow each other.
-                let rest: Vec<&str> = keys.split(' ').skip(begun).collect();
-                rows.push((rest.join(" "), command.title(self.doc.as_ref())));
-            }
+        let mut rows: Vec<(String, String)> = Vec::new();
+        let begins = |keys: &str| Some(strokes(keys)).filter(|s| s.starts_with(&self.pressed)).map(|s| written(&s[begun..]));
+        for own in self.own_keys() {
+            rows.extend(begins(own.keys).map(|rest| (rest, own.does.name())));
+        }
+        if rows.is_empty() {
+            let doc = self.doc.as_ref();
+            rows.extend(self.known().filter_map(|(keys, c)| Some((begins(keys)?, c.title(doc).to_owned()))));
         }
         let style = text(theme::BODY, theme::TEXT);
-        let widest = rows.iter().map(|r| self.ui.width(r.1, style)).fold(0.0, f32::max);
+        let widest = rows.iter().map(|r| self.ui.width(&r.1, style)).fold(0.0, f32::max);
         let h = rows.len() as f32 * 26.0 + 16.0;
         let shown = self.ui.appear(id("pressed keys"));
         let room = self.rooms(window).design;
@@ -933,7 +1044,7 @@ impl App {
             let mut row = rest.cut_top(26.0);
             let key = text(theme::BODY, self.ui.light).semibold();
             self.ui.text(row.cut_left(48.0), Side::Left, &keys, key);
-            self.ui.text(row, Side::Left, title, style);
+            self.ui.text(row, Side::Left, &title, style);
         }
     }
 }

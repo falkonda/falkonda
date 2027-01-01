@@ -1,6 +1,7 @@
 //! Parts from part sites and from libraries of other programs. Their files are dropped on the
 //! window or chosen, go into the user's own library, and a single part hangs on the pointer then.
 
+use ecad_say::{Said, say};
 use crate::parts::{FAULT, answered};
 use crate::app::{App, Request, Wake};
 use crate::input::Key;
@@ -62,7 +63,7 @@ pub(crate) struct Adding {
     files: Vec<PathBuf>,
     /// Made in the program, and not from files.
     made: Option<Found>,
-    coming: Option<Receiver<Result<Outcome, String>>>,
+    coming: Option<Receiver<Result<Outcome, Said>>>,
     /// What the window about it lists, while it is open.
     list: Option<Outcome>,
     /// A data sheet that a person is about to save.
@@ -82,9 +83,9 @@ struct Coming {
 struct Outcome {
     parts: Vec<Added>,
     /// One line for each pack that was added.
-    packs: Vec<String>,
+    packs: Vec<Said>,
     /// What the user has to know, a sentence each.
-    notes: Vec<String>,
+    notes: Vec<Said>,
     /// The only symbol among them, ready to be placed.
     sample: Option<Sample>,
 }
@@ -102,9 +103,9 @@ pub(crate) fn is_part(path: &Path) -> bool {
 
 /// Adds a pack, and tells what it has. One that is a file is copied, as people tidy up where they
 /// save things.
-fn add_pack(store: &Store, address: &str) -> Result<String, String> {
+fn add_pack(store: &Store, address: &str) -> Result<Said, Said> {
     let shown = address.rsplit(['/', '\\']).next().unwrap_or(address);
-    let failed = |e: std::io::Error| format!("{shown} was not added: {e}");
+    let failed = |e: std::io::Error| say!("{shown} was not added: {e}");
     let added = Outside::in_own(store.folder()).add(address).map_err(failed)?;
     if !is_address(address) {
         added.load_all().map_err(failed)?;
@@ -114,7 +115,7 @@ fn add_pack(store: &Store, address: &str) -> Result<String, String> {
     let (count, what) = if symbols > 0 { (symbols, "part") } else { (footprints, "footprint") };
     let s = if count == 1 { "" } else { "s" };
     let about = &added.pack.about;
-    Ok(format!("{count} {what}{s} of {} can be found now. Licence: {}", about.name, about.licence))
+    Ok(say!("{count} {what}{s} of {} can be found now. Licence: {}", about.name, about.licence))
 }
 
 /// Whether somebody typed where a pack is.
@@ -134,24 +135,24 @@ fn sample(store: &Store, id: &str) -> Result<Sample, String> {
     Sample::symbol(symbol, info.map_err(|e| e.to_string())?)
 }
 
-fn add(store: &Store, found: &Found) -> Result<Outcome, String> {
+fn add(store: &Store, found: &Found) -> Result<Outcome, Said> {
     let left = found.left_out.iter().map(|l| format!("{}: {}", l.file, l.why));
-    let mut notes: Vec<String> = found.notes.iter().cloned().chain(left).collect();
+    let mut notes: Vec<Said> = found.notes.iter().cloned().chain(left).map(Said::from).collect();
     let parts = store.add(found, Same::KeepBoth).map_err(|e| {
-        format!("The parts could not be saved in {}: {e}", store.folder().display())
+        say!("The parts could not be saved in {}: {e}", store.folder().display())
     })?;
     if parts.is_empty() {
         let why = match (found.models.is_empty(), notes.first()) {
             (false, _) => {
-                "Only a 3D model is in it. Drop it together with its footprint".to_owned()
+                say!("Only a 3D model is in it. Drop it together with its footprint")
             }
-            (true, Some(note)) => note.clone(),
-            (true, None) => "It has no symbol, footprint or library".to_owned(),
+            (true, Some(note)) => note.clone().into(),
+            (true, None) => say!("It has no symbol, footprint or library"),
         };
-        return Err(format!("No part was added. {why}"));
+        return Err(say!("No part was added. {why}"));
     }
     for p in parts.iter().filter(|p| !p.without_pad.is_empty()) {
-        notes.push(format!(
+        notes.push(say!(
             "{}: these pins have no pad in its footprint: {}",
             short(&p.name),
             p.without_pad.join(", ")
@@ -165,7 +166,7 @@ fn add(store: &Store, found: &Found) -> Result<Outcome, String> {
 
 /// Makes the parts that a data sheet is about, or only those that an order number means. Gives
 /// what a person has to look at.
-fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec<String>, String> {
+fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec<String>, Said> {
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let bytes = std::fs::read(file).map_err(|e| format!("{name}: {e}"))?;
     let pages = ecad_datasheet::read(bytes).map_err(|e| format!("{name}: {e}"))?;
@@ -173,13 +174,13 @@ fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec
     if let Some(order) = order.filter(|_| !parts.is_empty()) {
         parts = ecad_datasheet::make::ordered(&pages, order, parts);
         if parts.is_empty() {
-            return Err(format!(
+            return Err(say!(
                 "{name} isn't about {order}. Save its datasheet, or drop {name} here to use it anyway"
             ));
         }
     }
     if parts.is_empty() {
-        return Err(format!("No pins were found in {name}. Make the part from its sizes instead"));
+        return Err(say!("No pins were found in {name}. Make the part from its sizes instead"));
     }
     for part in &parts {
         part.files().iter().for_each(|(name, text)| found.add(name, text.as_bytes()));
@@ -275,7 +276,7 @@ impl Adding {
             for f in &files {
                 match f.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
                     true => match read_sheet(f, order.as_deref(), &mut found) {
-                        Ok(notes) => said.extend(notes),
+                        Ok(notes) => said.extend(notes.into_iter().map(Said::from)),
                         // One bad sheet does not hold up the others.
                         Err(why) if files.len() > 1 => said.push(why),
                         Err(why) => return Err(why),
@@ -294,7 +295,7 @@ impl Adding {
         &mut self,
         compute: &Compute,
         wake: &Wake,
-        work: impl FnOnce() -> Result<Outcome, String> + Send + 'static,
+        work: impl FnOnce() -> Result<Outcome, Said> + Send + 'static,
     ) {
         let (send, coming) = channel();
         let wake = wake.clone();
@@ -319,12 +320,12 @@ impl App {
         self.chooser = None;
         self.requests.push(Request::Show(sheet::page(order).into()));
         let Some(folder) = self.downloads.clone().or_else(sheet::downloads) else {
-            return self.tell(format!("Save the datasheet of {order} and drop it here"), false);
+            return self.tell(say!("Save the datasheet of {order} and drop it here"), false);
         };
         let place = folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy().into_owned();
         self.adding.wait_for(order, folder, &self.wake);
         self.tell(
-            format!("Save the datasheet of {order} in {place}, and the part comes by itself"),
+            say!("Save the datasheet of {order} in {place}, and the part comes by itself"),
             false,
         );
     }
@@ -339,7 +340,7 @@ impl App {
     }
 
     /// The names of the parts that the window about new parts lists, and its notes.
-    pub fn added_parts(&self) -> Option<(Vec<&str>, &[String])> {
+    pub fn added_parts(&self) -> Option<(Vec<&str>, &[Said])> {
         let list = self.adding.list.as_ref()?;
         Some((list.parts.iter().map(|p| &*p.name).collect(), &list.notes))
     }
@@ -353,12 +354,12 @@ impl App {
                 None => {
                     (self.adding.files, self.adding.made, self.adding.pack) = Default::default();
                     self.finish_new_part(false);
-                    self.tell("No folder for your own parts was found".to_owned(), true);
+                    self.tell(say!("No folder for your own parts was found"), true);
                 }
             }
         }
         let Some(outcome) = self.adding.coming.as_ref().and_then(answered) else { return };
-        let outcome = outcome.unwrap_or_else(|| Err(format!("This could not be added: {FAULT}")));
+        let outcome = outcome.unwrap_or_else(|| Err(say!("This could not be added: {FAULT}")));
         self.adding.coming = None;
         if let Some(a) = self.adding.awaited.as_mut().filter(|a| a.is_reading) {
             a.is_reading = false;
@@ -389,8 +390,8 @@ impl App {
                     _ => {}
                 }
                 let words =
-                    if there { "was in your library already" } else { "is in your library" };
-                self.tell(format!("{name} {words}"), false);
+                    if there { say!("was in your library already") } else { say!("is in your library") };
+                self.tell(say!("{name} {words}"), false);
             }
         }
     }
@@ -408,7 +409,7 @@ impl App {
         let room = Area::new(0.0, -1e6, w - 48.0, 0.0);
         let most = (window.h - 180.0).max(ROW);
         // What packs brought needs no care, and what is wrong comes first.
-        let all: Vec<&String> = list.notes.iter().chain(&list.packs).collect();
+        let all: Vec<&Said> = list.notes.iter().chain(&list.packs).collect();
         let warned = list.notes.len();
         let said = notes(&mut self.ui, &all, warned, room).min(most * 0.5);
         let gap = if all.is_empty() { 0.0 } else { 14.0 };
@@ -418,10 +419,10 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = match list.parts.len() {
-            0 if list.packs.is_empty() => "No pack was added".to_owned(),
-            0 => "More parts can be found now".to_owned(),
-            1 => "One part is in your library now".to_owned(),
-            n => format!("{n} parts are in your library now"),
+            0 if list.packs.is_empty() => say!("No pack was added"),
+            0 => say!("More parts can be found now"),
+            1 => say!("One part is in your library now"),
+            n => say!("{n} parts are in your library now"),
         };
         let head = text(theme::TITLE, theme::TEXT).semibold();
         self.ui.text(rest.cut_top(22.0), Side::Left, &title, head);
@@ -437,7 +438,7 @@ impl App {
                 let mut inner = row.inset(0.0, 4.0);
                 if on_page && part.symbol.is_some() {
                     let button = inner.cut_right(70.0).inset(0.0, 4.0);
-                    if ui.side_button(&format!("place {i}"), button, "Place") {
+                    if ui.side_button(&format!("place {i}"), button, say!("Place")) {
                         take = part.symbol.clone();
                     }
                     inner.cut_right(12.0);
@@ -454,7 +455,7 @@ impl App {
         self.ui.scrolled("part notes", place, |ui, at| notes(ui, &all, warned, at));
         rest.cut_top(18.0);
         let mut row = rest.cut_top(28.0);
-        close |= self.ui.main_button("Close", row.cut_right(90.0));
+        close |= self.ui.main_button(say!("Close"), row.cut_right(90.0));
         if let Some(id) = take {
             let made = match list.sample.take() {
                 Some(sample) => Ok(sample),
@@ -462,7 +463,7 @@ impl App {
             };
             return match made {
                 Ok(sample) => self.hang(sample),
-                Err(e) => self.tell(format!("{} cannot be placed: {e}", short(&id)), true),
+                Err(e) => self.tell(say!("{} cannot be placed: {e}", short(&id)), true),
             };
         }
         if !close {
@@ -472,24 +473,24 @@ impl App {
 }
 
 /// What a part consists of.
-fn about(part: &Added) -> String {
+fn about(part: &Added) -> Said {
     let mut all = Vec::new();
     match (&part.symbol, &part.footprint) {
-        (Some(_), Some(f)) => all.push(format!("Footprint {}", short(f))),
-        (Some(_), None) => all.push("No footprint".to_owned()),
-        _ => all.push("Only a footprint".to_owned()),
+        (Some(_), Some(f)) => all.push(say!("Footprint {}", short(f))),
+        (Some(_), None) => all.push(say!("No footprint")),
+        _ => all.push(say!("Only a footprint")),
     }
     if !part.models.is_empty() {
-        all.push("3D model".to_owned());
+        all.push(say!("3D model"));
     }
     if part.was_there {
-        all.push("was there already".to_owned());
+        all.push(say!("was there already"));
     }
-    all.join(", ")
+    Said::join(all, ", ")
 }
 
 /// Writes notes from the top of an area on, and gives their height. The first ones are warnings.
-fn notes(ui: &mut Ui, all: &[&String], warned: usize, at: Area) -> f32 {
+fn notes(ui: &mut Ui, all: &[&Said], warned: usize, at: Area) -> f32 {
     let mut y = at.y;
     for (i, note) in all.iter().enumerate() {
         let color = if i < warned { theme::WARNING } else { theme::QUIET };

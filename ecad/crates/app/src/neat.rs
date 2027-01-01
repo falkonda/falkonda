@@ -1,5 +1,6 @@
 //! Tidies up a page of a schematic when asked to.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use ecad_edit::EditError;
 use ecad_neat::Tidied;
@@ -15,19 +16,16 @@ pub(crate) struct Tidying {
     result: Receiver<Result<(Design, Tidied), EditError>>,
 }
 
-fn words(done: &Tidied) -> String {
-    let count = |n: usize, one: &str, many: &str| match n {
-        0 => None,
-        1 => Some(format!("1 {one}")),
-        n => Some(format!("{n} {many}")),
-    };
+fn words(done: &Tidied) -> Said {
+    let count = |n: usize, words: Said| (n > 0).then_some(words);
+    let (moved, wires, texts) = (done.moved.len(), done.wires, done.texts);
     let parts = [
-        count(done.moved.len(), "thing moved", "things moved"),
-        count(done.wires, "net has new wires", "nets have new wires"),
-        count(done.texts, "text has a new place", "texts have new places"),
+        count(moved, say!("{moved} thing moved|{moved} things moved")),
+        count(wires, say!("{wires} net has new wires|{wires} nets have new wires")),
+        count(texts, say!("{texts} text has a new place|{texts} texts have new places")),
     ];
-    let parts: Vec<String> = parts.into_iter().flatten().collect();
-    format!("{}. The connections are the same. Ctrl Z takes it back", parts.join(", "))
+    let parts = Said::join(parts.into_iter().flatten(), ", ");
+    say!("{}. The connections are the same. Ctrl Z takes it back", parts)
 }
 
 impl App {
@@ -57,17 +55,17 @@ impl App {
         }
         let done = match tidying.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("this program has a fault there".to_owned()),
-            Ok(done) => done.map_err(|e| e.to_string()),
+            Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
+            Ok(done) => done.map_err(|e| e.to_string()).map_err(Said::from),
         };
         let Some(Tidying { path, .. }) = self.tidying.take() else { return };
         let (design, done) = match done {
-            Err(e) => return self.tell(format!("The page could not be tidied up: {e}"), true),
+            Err(e) => return self.tell(say!("The page could not be tidied up: {e}"), true),
             Ok((_, done)) if done.is_nothing() => {
-                return self.tell("The page is tidy already".to_owned(), false);
+                return self.tell(say!("The page is tidy already"), false);
             }
             Ok(_) if !is_same => {
-                let text = "The schematic changed meanwhile, so nothing was tidied up";
+                let text = say!("The schematic changed meanwhile, so nothing was tidied up");
                 return self.tell(text.to_owned(), false);
             }
             Ok(done) => done,

@@ -171,13 +171,7 @@ impl Remarks {
             // It works without, but then a person has to say that both sides are right.
             _ = teach_git(&path);
         }
-        // Never half a file, whatever happens.
-        let part = path.with_extension(format!("remarks-{}", std::process::id()));
-        std::fs::write(&part, now.write()).map_err(unwritten)?;
-        if let Err(e) = std::fs::rename(&part, &path) {
-            _ = std::fs::remove_file(&part);
-            return Err(unwritten(e));
-        }
+        ecad_save::write(&path, now.write()).map_err(unwritten)?;
         *self = now;
         Ok(())
     }
@@ -199,6 +193,6 @@ pub fn teach_git(within: &Path) -> std::io::Result<Option<PathBuf>> {
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }
-    std::fs::write(&file, text + RULE + "\n")?;
+    ecad_save::write(&file, text + RULE + "\n")?;
     Ok(Some(file))
 }

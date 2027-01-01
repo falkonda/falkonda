@@ -1,5 +1,6 @@
 //! Selects all things that are like the selected ones, so that they can be changed at once.
 
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -64,17 +65,17 @@ impl Sort {
         use By::*;
         match self {
             Sort::Part => &[
-                ("value and footprint", &[Value, Footprint]),
-                ("value", &[Value]),
-                ("footprint", &[Footprint]),
-                ("letters", &[Letters]),
+                (word!("value and footprint"), &[Value, Footprint]),
+                (word!("value"), &[Value]),
+                (word!("footprint"), &[Footprint]),
+                (word!("letters"), &[Letters]),
             ],
-            Sort::Label => &[("name", &[Words])],
-            Sort::Track => &[("width", &[Width]), ("width and layer", &[Width, Layer]), ("layer", &[Layer])],
-            Sort::Via => &[("size", &[Diameter, Hole])],
-            Sort::Shape => &[("layer and width", &[Layer, Width]), ("layer", &[Layer])],
-            Sort::Text if on_page => &[("size", &[Size])],
-            Sort::Text => &[("size", &[Size]), ("layer", &[Layer]), ("size and layer", &[Size, Layer])],
+            Sort::Label => &[(word!("name"), &[Words])],
+            Sort::Track => &[(word!("width"), &[Width]), (word!("width and layer"), &[Width, Layer]), (word!("layer"), &[Layer])],
+            Sort::Via => &[(word!("size"), &[Diameter, Hole])],
+            Sort::Shape => &[(word!("layer and width"), &[Layer, Width]), (word!("layer"), &[Layer])],
+            Sort::Text if on_page => &[(word!("size"), &[Size])],
+            Sort::Text => &[(word!("size"), &[Size]), (word!("layer"), &[Layer]), (word!("size and layer"), &[Size, Layer])],
         }
     }
 }
@@ -118,7 +119,7 @@ impl Document {
     }
 
     /// The ways to select more of what is selected: in words, and what is selected then.
-    pub fn alike(&self) -> Vec<(String, Vec<Target>)> {
+    pub fn alike(&self) -> Vec<(Said, Vec<Target>)> {
         let sorts: HashSet<Sort> = self.selection.iter().filter_map(|t| self.sort(*t)).collect();
         let mut sorts = sorts.into_iter();
         let (Some(sort), None) = (sorts.next(), sorts.next()) else { return Vec::new() };
@@ -127,7 +128,7 @@ impl Document {
         let parts = (0..self.part_total() as u32).map(Target::Part);
         let items = (0..self.scene.items.len() as u32).filter(is_free).map(Target::Item);
         let all: Vec<Target> = parts.chain(items).filter(|t| self.sort(*t) == Some(sort)).collect();
-        let mut out: Vec<(String, Vec<Target>)> = Vec::new();
+        let mut out: Vec<(Said, Vec<Target>)> = Vec::new();
         for (words, way) in sort.ways(self.is_schematic()) {
             let keys: HashSet<Vec<String>> = chosen.iter().map(|t| self.key(*t, way)).collect();
             // Nothing in common is nothing said.
@@ -137,9 +138,9 @@ impl Document {
             let found: Vec<Target> = all.iter().copied().filter(|t| keys.contains(&self.key(*t, way))).collect();
             if found.len() > chosen.len() && !out.iter().any(|o| o.1 == found) {
                 let which = match (keys.len(), *words, keys.iter().next()) {
-                    (1, "letters", Some(k)) => format!("All {}: {}", k[0], found.len()),
-                    (_, "letters", _) => format!("Same kind of part: {}", found.len()),
-                    _ => format!("Same {words}: {}", found.len()),
+                    (1, "letters", Some(k)) => say!("All {}: {}", k[0], found.len()),
+                    (_, "letters", _) => say!("Same kind of part: {}", found.len()),
+                    _ => say!("Same {}: {}", Said::known(*words), found.len()),
                 };
                 out.push((which, found));
             }
@@ -153,19 +154,19 @@ impl App {
     pub(crate) fn offer_alike(&mut self, under: Option<Area>) {
         let Some(doc) = &self.doc else { return };
         if doc.selection.is_empty() {
-            return self.tell("Select something first, then all that are like it".to_owned(), false);
+            return self.tell(say!("Select something first, then all that are like it"), false);
         }
         let mut ways = doc.alike();
         if ways.is_empty() {
-            let place = if doc.is_schematic() { "on this sheet" } else { "on the board" };
-            return self.tell(format!("Nothing else {place} is like this"), false);
+            let place = if doc.is_schematic() { say!("on this sheet") } else { say!("on the board") };
+            return self.tell(say!("Nothing else {place} is like this"), false);
         }
         if ways.len() == 1 {
             return self.select(ways.remove(0).1);
         }
         let [w, h] = self.camera.size().map(|v| v as f32 / self.ui.scale);
         let middle = Area::new(w / 2.0 + 130.0, h * 0.3, 0.0, 0.0);
-        self.menu = Some(Menu::of_alike(under.unwrap_or(middle), ways.into_iter().map(|w| w.0).collect()));
+        self.menu = Some(Menu::of_alike(under.unwrap_or(middle), ways.into_iter().map(|w| w.0.into()).collect()));
     }
 
     pub(crate) fn select_alike(&mut self, option: &str) {

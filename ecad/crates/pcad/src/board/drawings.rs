@@ -128,6 +128,7 @@ impl<'a> Converter<'a> {
             bottom: here[here.len() - 1].0,
             micro: false,
             net,
+            joined: Default::default(),
             locked: v.is("isfixed"),
             tented: (Some(!is_open(4)), Some(!is_open(5))),
             filled: false,

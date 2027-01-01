@@ -68,6 +68,7 @@ pub fn run(board: &str, picture: &str, options: &[&str]) -> Outcome {
             center: ecad_geom::pt(ecad_geom::round(x * 1e6), ecad_geom::round(y * 1e6)),
             scale: width as f64 / (mm * 1e6),
             flipped: false,
+            turns: 0,
             width,
             height: (width as f64 * 0.625) as u32,
             thinnest: 0.0,
@@ -107,7 +108,7 @@ fn colors(name: &str) -> Result<Look, Box<dyn std::error::Error>> {
 }
 
 fn save_png(path: &str, pixels: &[u8], w: u32, h: u32) -> Result<(), Box<dyn std::error::Error>> {
-    Ok(std::fs::write(path, png(pixels, w, h)?)?)
+    Ok(ecad_save::write(path, png(pixels, w, h)?)?)
 }
 
 pub fn png(pixels: &[u8], w: u32, h: u32) -> Result<Vec<u8>, png::EncodingError> {
