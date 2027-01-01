@@ -128,7 +128,7 @@ fn is_untouched(text: &str) -> bool {
     let begins = text[..at].rfind('\n').map_or(0, |n| n + 1);
     let told = &text[at + MARK.len()..];
     let has_more = told.trim_end().trim_end_matches("-->").trim_end_matches("*/").trim().len() != 8;
-    !has_more && u32::from_str_radix(&told[..8], 16) == Ok(sum(&text[..begins]))
+    !has_more && told.get(..8).and_then(|t| u32::from_str_radix(t, 16).ok()) == Some(sum(&text[..begins]))
 }
 
 /// All files of a program in one language.

@@ -176,6 +176,17 @@ pub fn pins(plan: &Plan, name: &str) -> String {
         try_all(p, plan, name);
         watch(p, plan);
     });
+    // Such as the line that hears of a serial port: the program only speaks.
+    let takes = |text: &str, u: &Use| {
+        let pin = format!("p.{}", at(plan, u.pin));
+        text.match_indices(&pin).any(|(k, _)| !text[k + pin.len()..].starts_with(|c: char| c.is_ascii_digit()))
+    };
+    let silent: Vec<&Use> = plan.uses.iter().filter(|u| !takes(&p.text, u)).collect();
+    if !silent.is_empty() {
+        p.line("");
+        p.line("// Not used by this program:");
+        silent.iter().for_each(|u| p.line(format!("// {}, pad {}, {}: {}", plan.brain.call(u.pin), u.number, u.name, u.to)));
+    }
     p.line("");
     talk(&mut p, plan);
     if has(plan, Kind::I2c) {
