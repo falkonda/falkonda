@@ -93,6 +93,10 @@ pub struct Size {
     pub at: Option<Vec2>,
     /// Somebody put it there, so it stays.
     pub held: bool,
+    /// The letter of the change in which it got to say what it says now. As long as that is the last one it stands beside it in a triangle.
+    pub changed: Option<String>,
+    /// Decimals, where it has others than the sheet says.
+    pub places: Option<u8>,
 }
 
 impl Form {

@@ -498,6 +498,10 @@ pub struct Use {
     pub parent: Option<(usize, usize)>,
 }
 
+/// More than the largest designs have, and deeper in each other.
+const MOST_USES: usize = 5000;
+const DEEPEST: usize = 100;
+
 impl Schematic {
     /// Every use of every page, each after the one above it.
     pub fn uses(&self) -> Vec<Use> {
@@ -516,11 +520,17 @@ impl Schematic {
         all: &mut Vec<Use>,
     ) {
         let mut above = parent;
+        let mut depth = 0;
         while let Some((i, _)) = above {
             if all[i].page == page {
                 return;
             }
             above = all[i].parent;
+            depth += 1;
+        }
+        // Ten pages that each hold the next one ten times would never end.
+        if all.len() >= MOST_USES || depth > DEEPEST {
+            return;
         }
         let index = all.len();
         all.push(Use { page, path: path.clone(), parent });

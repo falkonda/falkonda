@@ -10,7 +10,7 @@ mod build;
 mod find;
 mod formula;
 pub(crate) mod hands;
-mod logic;
+pub mod logic;
 mod mark;
 pub(crate) mod motor;
 mod near;

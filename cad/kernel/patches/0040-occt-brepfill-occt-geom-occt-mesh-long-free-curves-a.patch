@@ -1,0 +1,304 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 20:10:26 +0000
+Subject: [PATCH] occt-brepfill, occt-geom, occt-mesh: long free curves and
+ plates full of holes in a fraction of the time
+
+A sweep along a free curve works out its turning frame span by span. Steps over
+the knots left noise in it, which the approximation answered with three times as
+many pieces as the surface needs.
+
+A spline surface keeps the polynomials of up to 65536 patches instead of 4096.
+Beyond that each step to another patch worked them out anew.
+
+A flat face with more than 1000 points on its rims gets them in rounds, each
+along a short path, and the triangle around the next one is found from the last
+one. A point on the circle of a triangle no longer does away with it, which made
+all triangles in a round hole anew for each of its points.
+---
+ crates/occt-brepfill/src/rmf_twist.rs   |  40 ++++++---
+ crates/occt-geom/src/bspline_surface.rs |   6 +-
+ crates/occt-mesh/src/circle_tool.rs     |  17 +++-
+ crates/occt-mesh/src/delaun.rs          | 112 +++++++++++++++++++++++-
+ 4 files changed, 161 insertions(+), 14 deletions(-)
+
+diff --git a/crates/occt-brepfill/src/rmf_twist.rs b/crates/occt-brepfill/src/rmf_twist.rs
+index 422a828..36bfaf8 100644
+--- a/crates/occt-brepfill/src/rmf_twist.rs
++++ b/crates/occt-brepfill/src/rmf_twist.rs
+@@ -19,6 +19,9 @@ const GL4: [(f64, f64); 4] = [
+     (0.930_568_155_797_026_3, 0.173_927_422_568_726_92),
+ ];
+ 
++/// How far the tangent turns at most from one node of the table to the next, in radians.
++const STEP_TURN: f64 = 0.02;
++
+ /// Sample stored in the precomputed RMF + arc-length lookup table.
+ #[derive(Clone, Copy, Debug)]
+ struct FrameNode {
+@@ -133,18 +136,35 @@ impl RmfTwistTrihedron {
+         let n_raw = hint.subtracted(&t0.multiplied(hint.dot(&t0)));
+         let mut n = n_raw.multiplied(1.0 / n_raw.magnitude());
+ 
+-        let n_spans = c.nb_intervals(Shape::C2).unwrap_or(1).max(1) as usize;
+-        let steps = (n_spans * 32).clamp(256, 2048);
+-        let mut table = Vec::with_capacity(steps + 1);
++        // Every piece of the curve gets nodes of its own: a step over a knot loses the order of the method, and
++        // what is off then lies in the frame as noise, which the approximation answers with many short pieces.
++        let mut knots = c.intervals(Shape::CN).unwrap_or_default();
++        if knots.len() < 2 {
++            knots = vec![u0, u1];
++        }
++        let end = knots.len() - 1;
++        knots[0] = u0;
++        knots[end] = u1;
++        let least = 256usize.div_ceil(end).max(4);
++        let mut table = Vec::with_capacity(end * least * 2 + 1);
+         let mut s_acc = 0.0;
+         table.push(FrameNode { u: u0, s: 0.0, n_rmf: n });
+-        let du = (u1 - u0) / steps as f64;
+-        for k in 0..steps {
+-            let ua = u0 + k as f64 * du;
+-            let ub = if k + 1 == steps { u1 } else { u0 + (k + 1) as f64 * du };
+-            s_acc += Self::arc_length_gl4(c, ua, ub)?;
+-            n = Self::rk4_step(c, ua, ub, n)?;
+-            table.push(FrameNode { u: ub, s: s_acc, n_rmf: n });
++        for w in knots.windows(2) {
++            let (a, b) = (w[0], w[1]);
++            // the angle the tangent turns by, from the fastest turning on the way
++            let mut fastest = 0.0f64;
++            for i in 0..=8 {
++                let (_, dt, _) = Self::tangent_and_deriv(c, a + (b - a) * i as f64 / 8.0)?;
++                fastest = fastest.max(dt.magnitude());
++            }
++            let steps = ((fastest * (b - a) / STEP_TURN).ceil() as usize).clamp(least, 4096);
++            for k in 0..steps {
++                let ua = a + (b - a) * k as f64 / steps as f64;
++                let ub = if k + 1 == steps { b } else { a + (b - a) * (k + 1) as f64 / steps as f64 };
++                s_acc += Self::arc_length_gl4(c, ua, ub)?;
++                n = Self::rk4_step(c, ua, ub, n)?;
++                table.push(FrameNode { u: ub, s: s_acc, n_rmf: n });
++            }
+         }
+         self.total_length = s_acc;
+         self.table = table;
+diff --git a/crates/occt-geom/src/bspline_surface.rs b/crates/occt-geom/src/bspline_surface.rs
+index 05bd51c..55ac96c 100644
+--- a/crates/occt-geom/src/bspline_surface.rs
++++ b/crates/occt-geom/src/bspline_surface.rs
+@@ -185,6 +185,10 @@ fn curve_rational(w: &[f64]) -> bool {
+     w.windows(2).any(|p| (p[0] - p[1]).abs() > gp::resolution())
+ }
+ 
++/// Up to how many patches a surface keeps the polynomials of. Without them each step from patch to patch works
++/// the polynomial out anew, which made surfaces of long formula curves many times slower.
++const PATCHES_KEPT: usize = 65536;
++
+ impl BSplineSurface {
+     /// Geom_BSplineSurface(Poles, UKnots, VKnots, UMults, VMults, UDegree, VDegree, UPeriodic, VPeriodic):
+     /// `poles` is row-major with `nb_v` columns.
+@@ -324,7 +328,7 @@ impl BSplineSurface {
+         let nu = (u_max - u_min + 1).max(0) as usize;
+         let nv = (v_max - v_min + 1).max(0) as usize;
+         let total = nu.saturating_mul(nv);
+-        if total == 0 || total > 4096 {
++        if total == 0 || total > PATCHES_KEPT {
+             return Ok(None);
+         }
+         let mut pu = CacheParams::new(self.udeg, self.uperiodic, uflat);
+diff --git a/crates/occt-mesh/src/circle_tool.rs b/crates/occt-mesh/src/circle_tool.rs
+index 6f8017a..175da6b 100644
+--- a/crates/occt-mesh/src/circle_tool.rs
++++ b/crates/occt-mesh/src/circle_tool.rs
+@@ -187,6 +187,8 @@ pub struct CircleTool {
+     /// Circles whose clamped bounding box spans many cells (e.g. super-triangle faces):
+     /// kept in a single compact list rather than flooding every grid cell.
+     huge_circles: Vec<usize>,
++    /// Circles are only noted by their triangle, not put into the cells: whoever asks finds the triangles himself.
++    pub loose: bool,
+ }
+ 
+ impl CircleTool {
+@@ -199,6 +201,7 @@ impl CircleTool {
+             face_max: XY::new(0.0, 0.0),
+             cell_size: (10.0, 10.0),
+             huge_circles: Vec::new(),
++            loose: false,
+         }
+     }
+ 
+@@ -267,7 +270,9 @@ impl CircleTool {
+     fn bind_raw(&mut self, index: usize, loc: XY, radius: f64) {
+         let circle = Circle::new(loc, radius);
+         self.selector.bind(index, circle);
+-        self.insert_circle_box(index, loc, radius);
++        if !self.loose {
++            self.insert_circle_box(index, loc, radius);
++        }
+     }
+ 
+     pub fn bind_triangle(&mut self, index: usize, p1: &XY, p2: &XY, p3: &XY) -> bool {
+@@ -314,6 +319,16 @@ impl CircleTool {
+         }
+     }
+ 
++    /// Whether a point lies in the circle of a triangle, and not merely on it. All triangles within one round hole have
++    /// the same circle. If each new point of the hole counted as inside of it, all of them would be taken away and
++    /// made anew each time.
++    pub fn holds(&self, index: usize, point: &XY) -> bool {
++        self.selector.circles.get(index).is_some_and(|c| {
++            let d = point.subtracted(*c.location()).modulus();
++            d < c.radius() - if c.radius() < 0.25 * self.face_max.subtracted(self.face_min).modulus() { 1e-9 } else { 0.0 }
++        })
++    }
++
+     pub fn select(&mut self, point: &XY) -> Vec<usize> {
+         self.selector.set_point(*point);
+         self.cell_filter.inspect(point, &mut self.selector);
+diff --git a/crates/occt-mesh/src/delaun.rs b/crates/occt-mesh/src/delaun.rs
+index 9e814fd..7cd9b4c 100644
+--- a/crates/occt-mesh/src/delaun.rs
++++ b/crates/occt-mesh/src/delaun.rs
+@@ -112,6 +112,9 @@ fn heap_sort_vertices(ds: &DataStructureOfDelaun, indices: &mut [usize]) {
+     let _ = Ordering::Equal;
+ }
+ 
++/// From how many points of the rims on they are not put in from left to right.
++const ROUNDS_FROM: usize = 1000;
++
+ /// `BRepMesh_Delaun`.
+ pub struct Delaun {
+     pub mesh_data: DataStructureOfDelaun,
+@@ -268,7 +271,12 @@ impl Delaun {
+         }
+         if !vertex_indices.is_empty() {
+             self.create_triangles(vertex_indices[0], &mut loop_edges);
+-            self.create_triangles_on_new_vertices(vertex_indices);
++            if vertex_indices.len() <= ROUNDS_FROM {
++                self.create_triangles_on_new_vertices(vertex_indices);
++            } else {
++                self.insert_in_rounds(&vertex_indices[1..]);
++                self.process_constraints();
++            }
+         }
+         self.remove_aux_elements();
+     }
+@@ -293,6 +301,102 @@ impl Delaun {
+         }
+     }
+ 
++    /// The points of a rim with very many of them, as of a plate with hundreds of holes. One after the other from
++    /// left to right, they make triangles right across the face, and every point looks through all of those. So a few
++    /// go first, evenly spread, then always eight times as many, each lot along a path without large jumps. The
++    /// triangle around the next point is then found in a few steps from the last one.
++    fn insert_in_rounds(&mut self, vertices: &[usize]) {
++        let (mut min, mut max) = (XY::new(f64::MAX, f64::MAX), XY::new(f64::MIN, f64::MIN));
++        for &v in vertices {
++            let c = self.mesh_data.get_node(v).coord();
++            min = XY::new(min.x().min(c.x()), min.y().min(c.y()));
++            max = XY::new(max.x().max(c.x()), max.y().max(c.y()));
++        }
++        self.circles.loose = true;
++        let mut rest = vertices.to_vec();
++        let mut size = 256usize;
++        while !rest.is_empty() {
++            let part = if size * 2 >= rest.len() { 1 << 32 } else { ((size as u64) << 32) / rest.len() as u64 };
++            let (mut now, mut later) = (vec![], vec![]);
++            for (i, &v) in rest.iter().enumerate() {
++                let dice = (i as u64 + size as u64).wrapping_mul(2_654_435_761) & 0xffff_ffff;
++                if dice < part { now.push(v) } else { later.push(v) }
++            }
++            // row by row through cells of about four points, there and back again
++            let side = (now.len() as f64 / 4.0).sqrt().ceil().max(1.0);
++            let cell = |x: f64, a: f64, b: f64| if b > a { ((x - a) / (b - a) * side).min(side - 1.0) as i64 } else { 0 };
++            now.sort_by_cached_key(|&v| {
++                let c = self.mesh_data.get_node(v).coord();
++                let (x, y) = (cell(c.x(), min.x(), max.x()), cell(c.y(), min.y(), max.y()));
++                (y, if y % 2 == 0 { x } else { -x }, v)
++            });
++            self.insert_vertices_raw(&now);
++            rest = later;
++            size *= 8;
++        }
++        self.circles.loose = false;
++        let side = ((self.mesh_data.nb_nodes() as f64).sqrt() as i32 / 2).clamp(5, 256);
++        self.circles.regrid(side, side);
++    }
++
++    /// The triangles that a new point does away with, the one around it first. Found from triangle to triangle, `None`
++    /// if the way there is not clear.
++    fn around(&self, vertex: &MeshVertex, sq_tol: f64) -> Option<Vec<usize>> {
++        let p = vertex.coord();
++        let all = self.mesh_data.nb_elements();
++        let mut at = (1..=all).rev().take(64).find(|&t| self.mesh_data.get_element(t).movability != DegreeOfFreedom::Deleted)?;
++        let mut before = 0;
++        let mut steps = 0;
++        loop {
++            let e = self.mesh_data.get_element(at);
++            let n = self.mesh_data.element_nodes(e).map(|n| *self.mesh_data.get_node(n).coord());
++            // over the side that the point lies farthest beyond
++            let mut next = None;
++            let mut far = 0.0;
++            for i in 0..3 {
++                let (a, b) = (n[i], n[(i + 1) % 3]);
++                let side = b.subtracted(a);
++                let d = side.crossed(p.subtracted(a)) / side.modulus();
++                if d < far && e.edges[i] != before {
++                    far = d;
++                    next = Some(e.edges[i]);
++                }
++            }
++            let Some(link) = next else { break };
++            let pair = self.mesh_data.elements_connected_to(link);
++            at = (1..=pair.extent()).map(|k| pair.index(k) as usize).find(|&t| t != at)?;
++            before = link;
++            steps += 1;
++            if steps > all {
++                return None;
++            }
++        }
++        let mut on = 0;
++        if !self.contains(at, vertex, sq_tol, &mut on) {
++            return None;
++        }
++        let mut out = vec![at];
++        let mut i = 0;
++        while i < out.len() {
++            for link in self.mesh_data.get_element(out[i]).edges {
++                let pair = self.mesh_data.elements_connected_to(link);
++                for k in 1..=pair.extent() {
++                    let t = pair.index(k) as usize;
++                    if !out.contains(&t) && (link == on || self.circles.holds(t, p)) {
++                        out.push(t);
++                    }
++                }
++            }
++            i += 1;
++        }
++        Some(out)
++    }
++
++    /// All triangles whose circle a point lies in, one by one.
++    fn anywhere(&self, p: &XY) -> Vec<usize> {
++        self.mesh_data.elements_of_domain().iter().filter(|&t| self.circles.holds(t, p)).collect()
++    }
++
+     pub fn add_vertices(&mut self, vertices: &mut [usize]) {
+         if vertices.len() <= 8_000 {
+             heap_sort_vertices(&self.mesh_data, vertices);
+@@ -455,7 +559,11 @@ impl Delaun {
+         for &vidx in vertex_indices {
+             let mut loop_edges = self.rim();
+             let vertex = *self.mesh_data.get_node(vidx);
+-            let mut circles_list = self.circles.select(vertex.coord());
++            let mut circles_list = if self.circles.loose {
++                self.around(&vertex, sq_tol).unwrap_or_else(|| self.anywhere(vertex.coord()))
++            } else {
++                self.circles.select(vertex.coord())
++            };
+ 
+             let mut tri_id = 0usize;
+             let mut found_pos = None;
+-- 
+2.43.0
+

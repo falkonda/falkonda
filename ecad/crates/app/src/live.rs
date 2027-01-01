@@ -20,6 +20,7 @@ pub use run::{Shine, Shown, Worker};
 pub use scope::Seen;
 pub use wifi::Radio;
 
+use ecad_say::{Said, Say, say};
 use crate::ages::Counted;
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
@@ -350,7 +351,7 @@ fn glows(lights: &[Shine]) -> Vec<(u32, Color, f32)> {
 }
 
 /// A round thing to press on the board, a switch, a knob, or a plug.
-fn draw_hand(ui: &mut Ui, area: Area, hand: &Hand, key: Option<&str>, is_near: bool) {
+fn draw_hand(ui: &mut Ui, area: Area, hand: &Hand, key: Option<&Said>, is_near: bool) {
     let is_on = hand.value >= 0.5;
     let edge = if is_near { theme::TEXT } else { theme::CONTROL };
     let back = theme::PANEL.fade(0.92);
@@ -361,7 +362,7 @@ fn draw_hand(ui: &mut Ui, area: Area, hand: &Hand, key: Option<&str>, is_near: b
         Touch::Button => {
             ui.frame(area, r, back, edge);
             let (r, color) = if is_on { (0.78, theme::TEXT) } else { (0.62, theme::CONTROL) };
-            let has_key = key.is_some_and(|k| area.w >= LEGIBLE && k.chars().count() == 1);
+            let has_key = key.is_some_and(|k| area.w >= LEGIBLE && k.english().chars().count() == 1);
             if is_on || !has_key {
                 ui.fill(disc(area.w / 2.0 * r), area.w / 2.0 * r, color);
             }
@@ -397,30 +398,30 @@ fn draw_hand(ui: &mut Ui, area: Area, hand: &Hand, key: Option<&str>, is_near: b
 }
 
 /// What a hand would do there.
-fn says(doc: &Document, hand: &Hand, key: Option<&str>) -> String {
+fn says(doc: &Document, hand: &Hand, key: Option<&Said>) -> Said {
     let name = name_of(doc, hand);
     let is_on = hand.value >= 0.5;
     match hand.touch {
         Touch::Button => match key {
-            Some(key) => format!("Press {name}, or hold the key {key}"),
-            None => format!("Press {name}"),
+            Some(key) => say!("Press {name}, or hold the key {key}"),
+            None => say!("Press {name}"),
         },
-        Touch::Switch if is_on => format!("Open {name}"),
-        Touch::Switch => format!("Close {name}"),
-        Touch::Choice => format!("Switch {name}"),
-        Touch::Knob | Touch::Dial => format!("Turn {name}: {:.0} %", hand.value * 100.0),
-        Touch::Light => format!("Light on {name}: {:.0} %", hand.value * 100.0),
-        Touch::Plug if is_on => format!("Pull out {name}"),
-        Touch::Plug => format!("Plug in {name}"),
+        Touch::Switch if is_on => say!("Open {name}"),
+        Touch::Switch => say!("Close {name}"),
+        Touch::Choice => say!("Switch {name}"),
+        Touch::Knob | Touch::Dial => say!("Turn {name}: {:.0} %", hand.value * 100.0),
+        Touch::Light => say!("Light on {name}: {:.0} %", hand.value * 100.0),
+        Touch::Plug if is_on => say!("Pull out {name}"),
+        Touch::Plug => say!("Plug in {name}"),
     }
 }
 
 /// Words at a place on the board.
-fn tag(ui: &mut Ui, at: [f32; 2], name: &str, value: &str) {
+fn tag(ui: &mut Ui, at: [f32; 2], name: &str, value: impl Say) {
     let strong = text(theme::SMALL, theme::TEXT).medium();
     let quiet = text(theme::SMALL, theme::QUIET);
     let first = if name.is_empty() { 0.0 } else { ui.width(name, quiet).min(150.0) + 6.0 };
-    let w = first + ui.width(value, strong) + 13.0;
+    let w = first + ui.width(&value, strong) + 13.0;
     let label = Area::new(at[0], at[1], w, 20.0);
     ui.fill(label, theme::SMALL_RADIUS, theme::PANEL);
     let mut inner = label.inset(6.0, 0.0);
@@ -507,7 +508,7 @@ impl App {
             if let Some(shown) = table.take() {
                 self.live.take(shown);
             } else if has_stopped && self.live.shown.trouble.is_none() {
-                let words = "the simulation stopped because of a fault in this program";
+                let words = say!("the simulation stopped because of a fault in this program");
                 self.live.shown.trouble = Some(words.to_owned());
             }
         }
@@ -623,17 +624,17 @@ impl App {
         self.draw_motors(&doc, &live, design);
         self.draw_sounds(&doc, &live, design);
         let pointer = self.ui.input.pointer.filter(|p| design.has(*p) && is_free);
-        let mut near = self.draw_marks(&doc, &live.shown.marks, design, pointer);
+        let mut near = self.draw_marks(&doc, &live.shown.marks, design, pointer).map(|(at, words)| (at, Said::from(words)));
         for (i, hand) in live.shown.hands.clone().iter().enumerate() {
             let Some(area) = self.reach(&doc, hand) else { continue };
             let key = live.keys.of(i).map(keys::cap);
             let r = self.ui.clipped(design, |ui| {
                 let r = if is_free { ui.feel(id(("hand", i)), area) } else { Default::default() };
-                draw_hand(ui, area, hand, key.as_deref(), r.hovered || r.held);
+                draw_hand(ui, area, hand, key.as_ref(), r.hovered || r.held);
                 r
             });
             if r.hovered || r.held {
-                near = Some((area, says(&doc, hand, key.as_deref())));
+                near = Some((area, says(&doc, hand, key.as_ref())));
             }
             match hand.touch {
                 Touch::Button => live.hold(&doc, i, r.held, r.clicked),

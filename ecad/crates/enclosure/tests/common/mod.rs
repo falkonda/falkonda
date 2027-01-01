@@ -9,6 +9,8 @@ use ecad_roles::Roles;
 use ecad_solid::{Material, Piece, Solid};
 use ecad_space::{Finder, Shelf, Space};
 
+pub mod set;
+
 pub type P2 = [f64; 2];
 pub type P3 = [f64; 3];
 

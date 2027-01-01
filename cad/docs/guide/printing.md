@@ -3,6 +3,8 @@
 Falkonda turns your part into a file that a printer can print. It finds the best side, puts support where it is needed, and tells you
 beforehand what would go wrong. You need no other program, unless your printer is from Bambu Lab.
 
+**When?** To hold a part in your hand today. Print it once before you order it in metal: a wrong size costs an hour then, and not a week.
+
 ## Your first print
 
 1. Open a part and click the printer beside the part, or **Print it** at the right.
@@ -10,9 +12,9 @@ beforehand what would go wrong. You need no other program, unless your printer i
 3. Look at **Will it work?** at the right. A button beside a warning repairs it.
 4. Press **Send to the printer**, or save the G-code on a card or a stick.
 
-![A part on the plate, layer by layer](images/printing.png)
-
 ## Look before you print
+
+![The part grows layer by layer](images/printing/layers.webp)
 
 - Drag the scale at the right edge to travel through the layers. `Up` and `Down` go one layer, with `Shift` ten.
 - `Space` builds the part up as the printer will.
@@ -21,6 +23,8 @@ beforehand what would go wrong. You need no other program, unless your printer i
 - `L` shows the plain part.
 
 ## Which side down?
+
+![All sides next to each other, with time and support](images/printing/side.webp)
 
 Falkonda slices all sides that make sense and compares time, support, strength and grip on the plate. Press **Compare** or `O` to see
 them next to each other, click one, and press `Enter`.

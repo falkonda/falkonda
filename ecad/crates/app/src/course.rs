@@ -1,5 +1,6 @@
 //! Voltages over time, drawn as on the screen of an oscilloscope.
 
+use ecad_say::{Said, say};
 use crate::plot::{self, GAP, LINE, Plot, seconds, volts};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Ui, text};
@@ -87,11 +88,11 @@ fn in_burst(story: &Story, course: &Course) -> View {
 
 /// A course over time, with what is around it. `limit`: a voltage that something is made for.
 struct Chart<'a> {
-    words: &'a str,
+    words: Said,
     story: &'a Story,
     course: &'a Course,
     view: View,
-    limit: Option<(String, f64, Color)>,
+    limit: Option<(Said, f64, Color)>,
     /// A place that is marked, and named beside the screen or, if it is `true`, at the place.
     dot: Option<((f64, f64), bool)>,
 }
@@ -114,16 +115,16 @@ impl Chart<'_> {
         let plot = Plot {
             more: Vec::new(),
             band: None,
-            words: self.words,
+            words: self.words.clone(),
             trace: points.map(|(&t, &v)| [t, v]).collect(),
             along: [from, to],
             up: [low, high],
             ticks: plot::times([from, to], zero),
             levels: levels.into_iter().map(|(v, color)| (v, volts(v), color)).collect(),
             limit: self.limit.clone(),
-            dot: self.dot.map(|((t, v), is_named)| ([t, v], is_named.then(|| volts(v)))),
+            dot: self.dot.map(|((t, v), is_named)| ([t, v], is_named.then(|| volts(v).into()))),
         };
-        plot.show(ui, area, y, |t, v| format!("{} at {}", volts(v), seconds(t - zero)));
+        plot.show(ui, area, y, |t, v| say!("{} at {}", volts(v), seconds(t - zero)));
     }
 }
 
@@ -143,15 +144,15 @@ pub(crate) fn show(
         let limit = limit.map(|(part, limit)| {
             let is_over = course.peak.abs() > limit;
             let color = if is_over { theme::ERROR } else { theme::CONTROL };
-            (format!("{} is made for {}", name(part), volts(limit)), limit, color)
+            (say!("{} is made for {}", name(part), volts(limit)), limit, color)
         });
         let peak = furthest(&story.times, &course.volts, [0.0, view.to], true);
         let dot = is_jump(course).then_some((peak, true));
-        Chart { words: "Plugged in", story, course, view, limit, dot }.show(ui, area, y);
+        Chart { words: say!("Plugged in"), story, course, view, limit, dot }.show(ui, area, y);
     }
     if only != Some(During::Start) {
         if (course.dip / course.rest) > 1.0 - STEADY && only.is_none() {
-            let words = "Stays within 1 % when all chips take their most.";
+            let words = say!("Stays within 1 % when all chips take their most.");
             *y += ui.paragraph(
                 Area { y: *y, h: 1e4, ..area },
                 words,
@@ -163,7 +164,7 @@ pub(crate) fn show(
         }
         let view = in_burst(story, course);
         let dip = furthest(&story.times, &course.volts, story.burst, false);
-        let words = "All chips take their most";
+        let words = say!("All chips take their most");
         Chart { words, story, course, view, limit: None, dot: Some((dip, false)) }
             .show(ui, area, y);
     }

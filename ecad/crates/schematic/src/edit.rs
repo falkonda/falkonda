@@ -300,6 +300,18 @@ impl Edit<'_> {
         Ok(())
     }
 
+    /// Takes a field away, if it is there. Not for the four that every symbol has.
+    pub fn drop_field(&mut self, item: NodeId, name: &str) -> Result<(), EditError> {
+        self.whole(item)?;
+        let doc = &mut self.page.doc;
+        let named = |&p: &NodeId| field_name(doc, p).is_some_and(|a| doc.text(a) == name);
+        let known = doc.find_all(item, "property").find(named);
+        if let Some(field) = known {
+            doc.remove(item, field);
+        }
+        Ok(())
+    }
+
     /// Chooses what a pin of a symbol does, by one of the other functions that the library lists for it, or
     /// `None` for its own name.
     pub fn set_function(&mut self, symbol: NodeId, number: &str, function: Option<&str>) -> Result<(), EditError> {

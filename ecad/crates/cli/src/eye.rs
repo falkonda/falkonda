@@ -27,7 +27,8 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     let name = |n: NetId| &*board.nets[n.0 as usize];
     let is_named = |n: NetId| nets.iter().any(|part| name(n).contains(part));
     crate::widths::about_stack(&advisor.lines.stack);
-    let eyes = Eyes::new(&advisor, &board, |n| speed.filter(|_| nets.is_empty() || is_named(n)));
+    let models = crate::ibis::models(&advisor, &board, Path::new(path));
+    let eyes = Eyes::with(&advisor, &board, |n| speed.filter(|_| nets.is_empty() || is_named(n)), Some(&models));
     let mut sights = eyes.sights(|all| nets.is_empty() || all.iter().any(|&n| is_named(n)));
     if sights.is_empty() {
         println!("No fast signal {}", if nets.is_empty() { "on this board" } else { "with that name" });
@@ -80,6 +81,13 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
                 s.eye.noise * 1e3,
                 -s.loss,
             );
+            println!("    {}", crate::ibis::who(&s.models));
+            if let (Some([low, high]), Some([zero, one])) = (s.wants, s.spare()) {
+                println!(
+                    "    {} takes a zero below {low:.2} V and a one above {high:.2} V: {:.0} and {:.0} mV to spare",
+                    reference(s.to), zero * 1e3, one * 1e3
+                );
+            }
             if s.unknown > 0.0 {
                 println!("    {:.1} mm of it have no plane and are only about right", s.unknown);
             }

@@ -55,7 +55,7 @@ pub fn keep(design: &Path, files: &[PathBuf]) {
 pub fn save(board: &Board, path: impl AsRef<Path>) -> io::Result<()> {
     let path = path.as_ref();
     keep(path, &[path.to_owned()]);
-    std::fs::write(path, board.doc.write(Default::default()))
+    ecad_save::write(path, board.doc.write(Default::default()))
 }
 
 /// To be called before pages of a schematic are written over.

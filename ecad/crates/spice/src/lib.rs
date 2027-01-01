@@ -6,14 +6,18 @@
 mod analysis;
 mod circuit;
 mod dialect;
+mod digital;
 mod expr;
 mod flatten;
 mod formula;
+mod logic;
 mod netlist;
 mod number;
 mod reader;
+mod rule;
 mod scan;
 mod scope;
+mod transfer;
 
 pub use analysis::{Analysis, Spacing, Sweep};
 pub use circuit::{
@@ -22,8 +26,13 @@ pub use circuit::{
 pub use dialect::Dialect;
 pub use expr::{Binary, Expr};
 pub use formula::{Ends, Formula, Input, Moment, Table, Work};
+pub use logic::{
+    Band, Clock, Delay, Delays, Does, Drive, Gate, Level, Levels, Part, PinDelay, PinDelays, Plays,
+    Sense, Takes, Term,
+};
 pub use netlist::Netlist;
 pub use reader::{Files, Place, decode, statements};
+pub use rule::{DIGITS, LETTERS, Rule};
 
 /// What is wrong with a netlist, and where.
 #[derive(Clone, PartialEq, Debug)]
