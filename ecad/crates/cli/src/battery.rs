@@ -83,7 +83,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         table(&told.others.iter().map(|(name, what)| vec![format!("--from {name}"), what.clone()]).collect::<Vec<_>>());
     }
     if let Some(file) = options.table {
-        std::fs::write(file, drain.csv()).map_err(|e| format!("{file}: {e}"))?;
+        ecad_save::write(file, drain.csv()).map_err(|e| format!("{file}: {e}"))?;
         println!("\nThe whole list is in {file}.");
     }
     Ok(ExitCode::SUCCESS)
