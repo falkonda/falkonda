@@ -1754,48 +1754,59 @@ impl App {
 
     /// Whether something lies over the design and wants an answer first.
     pub fn in_window(&self) -> bool {
-        self.palette.is_some()
-            || self.question.is_some()
-            || self.menu.is_some()
-            || self.offers.is_some()
-            || self.jobs.open.is_some()
-            || self.review.is_some()
-            || self.making.is_some()
-            || self.many.is_some()
-            || self.joined.is_some()
-            || self.pins.is_some()
-            || self.swaps.is_some()
-            || self.probes.is_some()
-            || self.balance.is_some()
-            || self.backdrill.is_some()
-            || self.printing.is_some()
-            || self.arrival.is_some()
-            || self.bringing.is_some()
-            || self.adding.is_open()
-            || self.new_part.open
-            || self.numbering.is_some()
-            || self.printed.is_some()
-            || self.dropping.is_some()
-            || self.naming.is_some()
-            || self.replace.is_some()
-            || self.table.is_some()
-            || self.prefs_open
-            || self.about_open
-            || self.newer.is_some()
-            || self.ready.is_open
-            || self.earlier.is_some()
-            || self.colors.is_some()
-            || self.packs.is_some()
-            || self.has_team_window()
-            || self.buying.is_some()
-            || self.desk.is_some()
-            || self.pad_desk.is_some()
-            || self.sheets.is_some()
-            || self.followed.is_some()
-            || self.blocks.is_some()
-            || self.supplies.is_some()
-            || self.variants.is_some()
-            || self.chooser.is_some()
+        self.windows().iter().any(|w| w.1)
+    }
+
+    /// Which of all windows is open, for whoever looks for a fault.
+    pub fn open_windows(&self) -> Vec<&'static str> {
+        self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
+    }
+
+    fn windows(&self) -> [(&'static str, bool); 42] {
+        [
+            ("palette", self.palette.is_some()),
+            ("question", self.question.is_some()),
+            ("menu", self.menu.is_some()),
+            ("offers", self.offers.is_some()),
+            ("jobs", self.jobs.open.is_some()),
+            ("review", self.review.is_some()),
+            ("making", self.making.is_some()),
+            ("many", self.many.is_some()),
+            ("joined", self.joined.is_some()),
+            ("pins", self.pins.is_some()),
+            ("swaps", self.swaps.is_some()),
+            ("probes", self.probes.is_some()),
+            ("balance", self.balance.is_some()),
+            ("backdrill", self.backdrill.is_some()),
+            ("printing", self.printing.is_some()),
+            ("arrival", self.arrival.is_some()),
+            ("bringing", self.bringing.is_some()),
+            ("adding", self.adding.is_open()),
+            ("new part", self.new_part.open),
+            ("numbering", self.numbering.is_some()),
+            ("printed", self.printed.is_some()),
+            ("dropping", self.dropping.is_some()),
+            ("naming", self.naming.is_some()),
+            ("replace", self.replace.is_some()),
+            ("table", self.table.is_some()),
+            ("prefs", self.prefs_open),
+            ("about", self.about_open),
+            ("newer", self.newer.is_some()),
+            ("ready", self.ready.is_open),
+            ("earlier", self.earlier.is_some()),
+            ("colors", self.colors.is_some()),
+            ("packs", self.packs.is_some()),
+            ("team window", self.has_team_window()),
+            ("buying", self.buying.is_some()),
+            ("desk", self.desk.is_some()),
+            ("pad desk", self.pad_desk.is_some()),
+            ("sheets", self.sheets.is_some()),
+            ("followed", self.followed.is_some()),
+            ("blocks", self.blocks.is_some()),
+            ("supplies", self.supplies.is_some()),
+            ("variants", self.variants.is_some()),
+            ("chooser", self.chooser.is_some()),
+        ]
     }
 
     /// Whether letters are typed into something, and are not commands.

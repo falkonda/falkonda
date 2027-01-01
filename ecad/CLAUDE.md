@@ -71,6 +71,7 @@ How to get a KiCad 11 to compare with: [build-kicad-11](docs/notes/build-kicad-1
 | Scripts | [scripting](docs/notes/scripting.md) |
 | README, website, user guide, downloads | [user-guide](docs/notes/user-guide.md) |
 | Checks, releases and settings on GitHub | [github](docs/notes/github.md) |
+| Everything used without mercy: hands at random, broken files, small windows | [hard-tests](docs/notes/hard-tests.md) |
 
 ## In work and next
 

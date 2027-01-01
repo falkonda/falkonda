@@ -120,5 +120,5 @@ Falkonda tries several ways to draw its window by itself. If none works, it says
 | Linux | `~/.local/state/ecad/problem.txt` |
 | Mac | `~/Library/Application Support/ecad/problem.txt`, or a report named Falkonda in the program **Console**, under **Crash Reports** |
 
-[Send it to us](https://github.com/falkonda/falkonda/issues/new) with a word on what you did. If it names `libxkbcommon-x11.so`, that
+[Send it to us](https://github.com/falkonda/falkonda/issues/new/choose) with a word on what you did. If it names `libxkbcommon-x11.so`, that
 library is missing. On Ubuntu or Debian: `sudo apt install libxkbcommon-x11-0`.

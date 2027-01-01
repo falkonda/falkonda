@@ -295,7 +295,7 @@ fn way_out(kind: Kind, pins: &[PinShape], copper: Rect, via: Nm) -> Vec<Rect> {
         let on_side = pins.iter().map(|p| (p.at.rotated(turn), half(p))).filter(|(at, half)| at.x + half.0 > edge - MM / 5);
         let along: Vec<Nm> = on_side.map(|(at, _)| at.y).collect();
         let (Some(&low), Some(&high)) = (along.iter().min(), along.iter().max()) else { continue };
-        let pitch = f64::from(high - low) / (along.len().max(2) - 1) as f64;
+        let pitch = (f64::from(high) - f64::from(low)) / (along.len().max(2) - 1) as f64;
         if along.len() >= 3 && pitch > 0.0 && pitch < FINE * f64::from(MM) {
             let deep = (f64::from(via) * f64::from(via) / pitch) as Nm;
             let strip = Rect { min: pt(edge, low), max: pt(edge + deep, high) };

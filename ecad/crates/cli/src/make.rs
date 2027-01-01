@@ -105,7 +105,9 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     }
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     std::fs::create_dir_all(&folder)?;
-    for f in ecad_finish::files(board, &name) {
+    let files = ecad_finish::files(board, &name);
+    ecad_save::write_all(&files.iter().map(|f| (folder.join(&f.name), &f.bytes)).collect::<Vec<_>>())?;
+    for f in files {
         let file = folder.join(&f.name);
         ecad_save::write(&file, &f.bytes)?;
         println!("wrote {}: {}", file.display(), f.about);

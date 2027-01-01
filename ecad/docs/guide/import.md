@@ -34,8 +34,6 @@ says what could not be read.
 
 ### DipTrace
 
-This comes with the next version, 0.7.0 cannot read these files yet.
-
 Boards (`.dip`), schematics (`.dch`), libraries of parts (`.eli`) and of footprints (`.lib`), as DipTrace saves them. Its export as
 XML is not read, so take the file itself.
 
@@ -45,8 +43,6 @@ footprints along. Add a library by dropping it on the window, or with `ecad part
 3D models are not in these files, only their names. Falkonda draws the parts itself.
 
 ### CADSTAR
-
-This comes with the next version, 0.7.0 cannot read these files yet.
 
 Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
 *CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.

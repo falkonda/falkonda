@@ -797,7 +797,7 @@ fn free(stamps: &[Stamp], floor: &Floor, wires: &Wires, placed: &[Pt], is_clear:
     for (q, stamp) in stamps.iter().enumerate() {
         let all = stamp.parts.iter().filter(|b| b.width > 0);
         let (x, y) = all.fold((i32::MAX, i32::MAX), |s, b| (s.0.min(b.x), s.1.min(b.y)));
-        let many = f64::from(max.0 - min.0) * f64::from(max.1 - min.1) / TRIES;
+        let many = (f64::from(max.0) - f64::from(min.0)) * (f64::from(max.1) - f64::from(min.1)) / TRIES;
         let step = (many.sqrt().ceil() as i32).max(2);
         // In line with the others is tried in any case.
         let steps = |low: i32, high: i32, own: i32, others: &dyn Fn(&Pt) -> Nm| {
