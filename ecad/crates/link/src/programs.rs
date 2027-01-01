@@ -226,18 +226,7 @@ fn write_entry(list: &Path, server: &[String]) -> Result<(), Trouble> {
     let new = new.ok_or("its list has a form that we don't know, so nothing was changed")?;
     // A link stays a link.
     let list = dunce::canonicalize(list).unwrap_or_else(|_| list.to_owned());
-    let beside = list.with_extension(format!("{}.new", std::process::id()));
-    let put = || {
-        std::fs::write(&beside, &new)?;
-        if let Ok(m) = std::fs::metadata(&list) {
-            std::fs::set_permissions(&beside, m.permissions())?;
-        }
-        std::fs::rename(&beside, &list)
-    };
-    put().map_err(|e| {
-        let _ = std::fs::remove_file(&beside);
-        format!("its list cannot be written: {e}")
-    })
+    ecad_save::write(&list, &new).map_err(|e| format!("its list cannot be written: {e}"))
 }
 
 /// The same in a list of Codex. Ours stands at the end, as a table of its own may stand anywhere.

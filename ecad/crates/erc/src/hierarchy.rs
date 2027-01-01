@@ -99,6 +99,9 @@ fn same_names(r: &mut Report) {
                 symbols.iter().enumerate().skip(i + 1).filter(|(k, _)| names[*k] == names[i])
             {
                 debug_assert!(k > i);
+                if r.is_full() {
+                    return;
+                }
                 let items = vec![sheet_symbol(sheet, a), sheet_symbol(sheet, b)];
                 r.add(Kind::DuplicateSheetNames, sheet, a.at, items);
             }
