@@ -55,7 +55,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
 }
 
 fn show(board: &Board, plan: &Plan, wish: &Wish) {
-    println!("{}", plan.says());
+    println!("{}", plan.says().english());
     let count = |is_it: &dyn Fn(&On) -> bool| plan.probes.iter().filter(|p| is_it(&p.on)).count();
     let kinds = [
         (count(&|o| matches!(o, On::Spot(_))), "on test points"),
@@ -69,7 +69,7 @@ fn show(board: &Board, plan: &Plan, wish: &Wish) {
     }
     let sizes = plan.sizes();
     if !sizes.is_empty() {
-        println!("  {}", sizes.join(", "));
+        println!("  {}", sizes.iter().map(|s| s.english()).collect::<Vec<_>>().join(", "));
     }
     let new: Vec<_> = plan.probes.iter().filter_map(|p| if let On::New(n) = &p.on { Some(n) } else { None }).collect();
     let longest = new.iter().filter_map(|n| n.track).map(|([a, b], ..)| (b - a).vec().length() as Nm).max();
@@ -85,7 +85,7 @@ fn show(board: &Board, plan: &Plan, wish: &Wish) {
         println!("  {} has {has} of {wants} needles, as it carries the current", name(*net));
     }
     for (why, nets) in plan.missed_by_reason() {
-        println!("  {} not reached, {}: {}", nets.len(), why.words(), nets.iter().map(|n| name(*n)).collect::<Vec<_>>().join(", "));
+        println!("  {} not reached, {}: {}", nets.len(), why.words().english(), nets.iter().map(|n| name(*n)).collect::<Vec<_>>().join(", "));
     }
     for (part, mm) in &plan.tall {
         println!("  {part} is {mm:.1} mm tall on this side, so the frame has to be milled out for it");

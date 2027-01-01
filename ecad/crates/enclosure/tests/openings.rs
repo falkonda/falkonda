@@ -18,7 +18,7 @@ fn finds_the_place_of_the_board() {
         // The middle of the board, turned as the case is.
         let want = [-20.0 + shift[0], 30.0 + shift[1], FLOOR + POST + 0.8 + shift[2]];
         assert!((0..3).all(|k| (found.seat.origin[k] - want[k]).abs() < 0.02), "{:?} {want:?}", found.seat);
-        let says: Vec<&str> = all.iter().filter(|m| m.level != Level::Good).map(|m| m.title.as_str()).collect();
+        let says: Vec<&str> = all.iter().filter(|m| m.level != Level::Good).map(|m| m.title.english()).collect();
         assert_eq!(says, [""; 0]);
     }
 }
@@ -32,7 +32,7 @@ fn finds_all_openings_that_were_moved() {
     for room in [0.3, 0.5, 0.75, 1.0] {
         let case = case_of(&turned(bodies(&openings(), room), SHIFT));
         let (_, _, all) = look(&fitted, &case);
-        false_alarms.extend(all.iter().filter(|m| m.level > Level::Note).map(|m| format!("{room}: {}", m.title)));
+        false_alarms.extend(all.iter().filter(|m| m.level > Level::Note).map(|m| format!("{room}: {}", m.title.english())));
         for (i, own) in openings().iter().enumerate() {
             for d in [[0.5, 0.0], [-0.5, 0.0], [0.0, 0.5], [0.0, -0.5]] {
                 let mut moved = openings();
@@ -42,9 +42,9 @@ fn finds_all_openings_that_were_moved() {
                 tried += 1;
                 let said = |name: &str| all.iter().find(|m| m.name == name).unwrap();
                 if said(own.of).level <= Level::Note {
-                    missed.push(format!("{room} {} {d:?}: {}", own.of, said(own.of).title));
+                    missed.push(format!("{room} {} {d:?}: {}", own.of, said(own.of).title.english()));
                 }
-                wrong_part.extend(all.iter().filter(|m| m.name != own.of && m.level > Level::Note).map(|m| format!("{room} {} {d:?}: {}", own.of, m.title)));
+                wrong_part.extend(all.iter().filter(|m| m.name != own.of && m.level > Level::Note).map(|m| format!("{room} {} {d:?}: {}", own.of, m.title.english())));
                 // How far, and which way: walls and the lid are seen from outside.
                 if let Some(off) = said(own.of).off {
                     let far = off[0].abs().max(off[1].abs());

@@ -1,6 +1,7 @@
 //! Touchstone files (`.s1p`, `.s2p`, ...): what network analyzers save, and what makers of parts
 //! give. Versions 1 and 2.
 
+use ecad_say::{Said, say};
 use crate::dense::{ONE, Square};
 use ecad_sim::Complex;
 
@@ -35,17 +36,23 @@ pub enum Fault {
     Kind(String),
 }
 
+impl Fault {
+    pub fn said(&self) -> Said {
+        match self {
+            Fault::NoOptions => say!("this is no Touchstone file: the line with # is missing"),
+            Fault::Option(word) => say!("`{word}` in the line with # is not known"),
+            Fault::Number(line) => say!("line {line} has something that is no number"),
+            Fault::Count { ports } => say!("the number of values does not fit {ports} ports"),
+            Fault::Ports(ports) => say!("{ports} ports can not be right"),
+            Fault::Order => say!("the frequencies do not rise"),
+            Fault::Kind(kind) => say!("{kind}-parameters are not supported"),
+        }
+    }
+}
+
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        match self {
-            Fault::NoOptions => write!(f, "this is no Touchstone file: the line with # is missing"),
-            Fault::Option(word) => write!(f, "`{word}` in the line with # is not known"),
-            Fault::Number(line) => write!(f, "line {line} has something that is no number"),
-            Fault::Count { ports } => write!(f, "the number of values does not fit {ports} ports"),
-            Fault::Ports(ports) => write!(f, "{ports} ports can not be right"),
-            Fault::Order => write!(f, "the frequencies do not rise"),
-            Fault::Kind(kind) => write!(f, "{kind}-parameters are not supported"),
-        }
+        f.write_str(self.said().english())
     }
 }
 

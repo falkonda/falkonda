@@ -2,6 +2,7 @@
 
 use ecad_board::Layer;
 use ecad_geom::Pt;
+use ecad_say::Said;
 use ecad_sexpr::NodeId;
 use std::fmt;
 use std::sync::Arc;
@@ -74,7 +75,7 @@ pub enum Change {
 #[derive(Clone)]
 pub struct Fix {
     /// What the button says, such as "Mark as unused".
-    pub label: String,
+    pub label: Said,
     pub change: Change,
     /// What it would draw, to be shown before.
     pub ghost: Vec<Mark>,
@@ -82,17 +83,17 @@ pub struct Fix {
 
 impl Fix {
     pub fn board(
-        label: &str,
+        label: impl Into<Said>,
         change: impl Fn(&mut ecad_board::Edit) -> Result<(), ecad_board::EditError>
         + Send
         + Sync
         + 'static,
     ) -> Fix {
-        Fix { label: label.to_owned(), change: Change::Board(Arc::new(change)), ghost: Vec::new() }
+        Fix { label: label.into(), change: Change::Board(Arc::new(change)), ghost: Vec::new() }
     }
 
     pub fn page(
-        label: &str,
+        label: impl Into<Said>,
         page: usize,
         change: impl Fn(&mut ecad_schematic::Edit) -> Result<(), ecad_schematic::EditError>
         + Send
@@ -100,7 +101,7 @@ impl Fix {
         + 'static,
     ) -> Fix {
         let change = Change::Page(page, Arc::new(change));
-        Fix { label: label.to_owned(), change, ghost: Vec::new() }
+        Fix { label: label.into(), change, ghost: Vec::new() }
     }
 
     pub fn with_ghost(self, ghost: Vec<Mark>) -> Fix {
@@ -121,9 +122,11 @@ pub struct Tip {
     pub key: &'static str,
     pub level: Level,
     /// At most about 45 letters.
-    pub title: String,
+    pub title: Said,
     /// One or two plain sentences, with the numbers in them.
-    pub says: String,
+    pub says: Said,
+    /// The first of these sentences, without its full stop, if it can stand alone.
+    pub brief: Option<Said>,
     pub basis: Basis,
     /// The id of the lesson that explains it.
     pub lesson: Option<&'static str>,
@@ -155,12 +158,13 @@ pub enum Plug {
 }
 
 impl Tip {
-    pub fn new(key: &'static str, level: Level, title: impl Into<String>) -> Tip {
+    pub fn new(key: &'static str, level: Level, title: impl Into<Said>) -> Tip {
         Tip {
             key,
             level,
             title: title.into(),
-            says: String::new(),
+            says: Said::default(),
+            brief: None,
             basis: Basis::Fact,
             lesson: None,
             nodes: Vec::new(),
@@ -174,8 +178,13 @@ impl Tip {
         }
     }
 
-    pub fn says(self, says: impl Into<String>) -> Tip {
+    pub fn says(self, says: impl Into<Said>) -> Tip {
         Tip { says: says.into(), ..self }
+    }
+
+    /// The same in two parts: what is so, without its full stop, and what follows.
+    pub fn says_first(self, first: Said, rest: Said) -> Tip {
+        Tip { says: first.clone().then(rest, ". "), brief: Some(first), ..self }
     }
 
     pub fn basis(self, basis: Basis) -> Tip {

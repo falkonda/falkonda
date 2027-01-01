@@ -20,10 +20,10 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
     if let ["new", ref projects @ ..] = words[..] {
         return new(path, projects);
     }
-    let mut product = Product::open(path)?;
+    let mut product = Product::open(path).map_err(String::from)?;
     let boards = |product: &Product| -> Boards {
         let read = members(product, path);
-        read.into_iter().map(|m| m.map_err(|e| eprintln!("{e}")).ok()).collect()
+        read.into_iter().map(|m| m.map_err(|e| eprintln!("{}", e.english())).ok()).collect()
     };
     match words[..] {
         [] => return show(&product, boards(&product), json),
@@ -46,10 +46,10 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         }
         ["rename", old, new] => {
             product.board(old).ok_or_else(|| no_board(&product, old))?;
-            product.rename(old, new)?;
+            product.rename(old, new).map_err(String::from)?;
             if let Some(Ok(mut case)) = ecad_enclosure::Setup::load(path) {
                 case.rename(old, new);
-                case.save(path)?;
+                case.save(path).map_err(String::from)?;
             }
         }
         ["join", a, b, ref options @ ..] => {
@@ -111,7 +111,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
             let made = make(&product, &boards(&product), path, Path::new(folder))?;
             println!("wrote {} files to {folder}", made.files);
             for (i, d) in made.doubts.iter().enumerate() {
-                eprintln!("{}{d}", if i == 0 { "Not finished: " } else { "              " });
+                eprintln!("{}{}", if i == 0 { "Not finished: " } else { "              " }, d.english());
             }
             return Ok(if made.doubts.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE });
         }
@@ -150,7 +150,7 @@ fn together(product: &Product, boards: Boards, path: &Path, step: Option<&Path>)
     }
     let whole = Whole::new(product, boards);
     let read = bodies(product, path, &mut Vec::new(), ecad_together::open, None, &Compute::new(Choice::default()));
-    let all: Vec<Option<Arc<Body>>> = read.into_iter().map(|b| b.map_err(|e| eprintln!("{e}")).ok()).collect();
+    let all: Vec<Option<Arc<Body>>> = read.into_iter().map(|b| b.map_err(|e| eprintln!("{}", e.english())).ok()).collect();
     let stood = stand(&whole, &all);
     if let Some(out) = step {
         let there = product.boards.iter().zip(&all).zip(&stood.places);
@@ -230,7 +230,7 @@ fn new(path: &Path, projects: &[&str]) -> Outcome {
     }
     let mut product = Product::new(path.file_stem().unwrap_or_default().to_string_lossy());
     add(&mut product, path, projects, None)?;
-    let boards: Boards = members(&product, path).into_iter().map(|m| m.map_err(|e| eprintln!("{e}")).ok()).collect();
+    let boards: Boards = members(&product, path).into_iter().map(|m| m.map_err(|e| eprintln!("{}", e.english())).ok()).collect();
     joined(&join_sure(&mut product, &boards));
     product.save(path)?;
     Ok(ExitCode::SUCCESS)
@@ -292,7 +292,7 @@ pub fn line(f: &Finding) -> String {
         Level::Note => "note",
     };
     let fix = if f.fix.is_some() { " (ecad product FILE fix does it)" } else { "" };
-    format!("{level}: {}\n       {}{fix}", f.says, f.help)
+    format!("{level}: {}\n       {}{fix}", f.says.english(), f.help.english())
 }
 
 fn show(product: &Product, boards: Boards, json: bool) -> Outcome {
@@ -340,7 +340,7 @@ fn as_json(whole: &Whole, found: &[Finding]) -> serde_json::Value {
         json!({ "name": b.name, "project": b.project, "is_read": whole.member(i).is_some(), "plugs": plugs })
     });
     let links = product.links.iter().zip(&whole.links).map(|(l, s)| {
-        let wires = s.wires.iter().map(|w| json!({ "pins": w.numbers, "nets": whole.nets_of(s, w).map(|n| n.map(|n| whole.title(n))) }));
+        let wires = s.wires.iter().map(|w| json!({ "pins": w.numbers, "nets": whole.nets_of(s, w).map(|n| n.map(|n| whole.title(n).english().to_owned())) }));
         json!({ "from": l.ends[0].to_string(), "to": l.ends[1].to_string(), "length_mm": l.cable().map(|c| c.length_mm), "wires": wires.collect::<Vec<_>>() })
     });
     let findings = found.iter().enumerate().map(|(i, f)| {
@@ -348,7 +348,7 @@ fn as_json(whole: &Whole, found: &[Finding]) -> serde_json::Value {
             Place::Part(r) => json!({ "board": whole.name(*b), "part": r }),
             Place::Net(n) => json!({ "board": whole.name(*b), "net": n }),
         });
-        json!({ "number": i + 1, "level": format!("{:?}", f.level).to_lowercase(), "kind": f.kind, "says": f.says, "help": f.help,
+        json!({ "number": i + 1, "level": format!("{:?}", f.level).to_lowercase(), "kind": f.kind, "says": f.says.english(), "help": f.help.english(),
             "link": f.link.map(|l| product.links[l].title()), "can_fix": f.fix.is_some(), "is_accepted": f.is_accepted, "places": places.collect::<Vec<_>>() })
     });
     let bundles = product.bundles.iter().map(|b| {
@@ -360,7 +360,7 @@ fn as_json(whole: &Whole, found: &[Finding]) -> serde_json::Value {
 
 fn pins(product: &Product, boards: Boards, plug: &End) -> Outcome {
     let whole = Whole::new(product, boards);
-    whole.plug(plug)?;
+    whole.plug(plug).map_err(String::from)?;
     let link = product.link_of(plug).ok_or(format!("{plug} is not joined to anything"))?;
     // A cable that branches has several.
     for (l, seen) in product.links.iter().zip(&whole.links).filter(|(l, _)| l.has(plug)) {
@@ -368,7 +368,7 @@ fn pins(product: &Product, boards: Boards, plug: &End) -> Outcome {
         let k = usize::from(l.ends[0] != *plug);
         println!("{}  {}", l.title(), by(&l.by));
         for w in &seen.wires {
-            let nets = whole.nets_of(seen, w).map(|n| n.map_or("-".to_owned(), |n| whole.title(n)));
+            let nets = whole.nets_of(seen, w).map(|n| n.map_or("-".to_owned(), |n| whole.title(n).english().to_owned()));
             println!("{:>4} {:<24} {:>4} {}", w.numbers[k], nets[k], w.numbers[1 - k], nets[1 - k]);
         }
     }
@@ -398,7 +398,7 @@ fn follow(product: &Product, boards: Boards, net: &str) -> Outcome {
         for n in &all {
             let (Some(member), Some(net)) = (whole.member(n.0), whole.net(*n)) else { continue };
             let pins: Vec<String> = net.pins.iter().map(|&(p, i)| format!("{}.{}", member.parts[p].reference, member.parts[p].pins[i].number)).collect();
-            println!("{:<30} {}", whole.says(*n), pins.join(" "));
+            println!("{:<30} {}", whole.says(*n).english(), pins.join(" "));
         }
         println!();
         seen.extend(all);
@@ -420,7 +420,7 @@ fn fix(product: &mut Product, boards: Boards, numbers: &[&str]) -> Result<(), St
     }
     let mut done: Vec<(Option<usize>, &Fix)> = Vec::new();
     for f in all {
-        let Some(fix) = &f.fix else { return Err(format!("this has to be put right on a board: {}", f.says)) };
+        let Some(fix) = &f.fix else { return Err(format!("this has to be put right on a board: {}", f.says.english())) };
         // One way to cross the wires puts several things right.
         if !done.contains(&(f.link, fix)) && product.mend(f) {
             let what = match fix {
@@ -443,7 +443,7 @@ fn accept(product: &mut Product, boards: Boards, numbers: &[&str]) -> Result<(),
         if !is_not {
             product.accepted.push(f.key.clone());
         }
-        println!("{}: {}", if is_not { "not fine" } else { "fine" }, f.says);
+        println!("{}: {}", if is_not { "not fine" } else { "fine" }, f.says.english());
     }
     Ok(())
 }
@@ -470,10 +470,10 @@ fn begin(product: &mut Product, path: &Path, boards: Boards, words: &[&str]) -> 
     let member = boards.get(place).and_then(Option::clone).ok_or(format!("{} could not be read", first.board))?;
     let own: Vec<&str> = plugs.iter().map(|p| &*p.plug).collect();
     let from = ecad_mate::From { board: &first.board, member: &member, other: None };
-    let done = ecad_mate::begin(product, path, from, &own, name, size)?;
+    let done = ecad_mate::begin(product, path, from, &own, name, size).map_err(String::from)?;
     println!("made {}", done.project.display());
-    done.notes.iter().for_each(|n| println!("{n}"));
-    done.doubts.iter().for_each(|n| println!("look at this: {n}"));
+    done.notes.iter().for_each(|n| println!("{}", n.english()));
+    done.doubts.iter().for_each(|n| println!("look at this: {}", n.english()));
     joined(&product.links[product.links.len() - own.len()..].to_vec());
     Ok(())
 }

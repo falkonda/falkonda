@@ -73,6 +73,6 @@ fn a_tip_tells_of_branches_that_do_harm() {
     };
     assert!(tip(12.0).is_none());
     let tip = tip(25.0).unwrap();
-    assert!(tip.says.contains("7 of 7 lines have") && tip.says.contains("to U1, 25 mm"), "{}", tip.says);
+    assert!(tip.says.contains("7 of 7 lines have") && tip.says.contains("to U1, 25 mm"), "{}", tip.says.english());
     assert_eq!(tip.marks.len(), 7);
 }

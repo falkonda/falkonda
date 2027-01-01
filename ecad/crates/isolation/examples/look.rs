@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("  smallest gap around the mains: {:.3} mm on {} at {:.2}, {:.2}", mm(gap), layer.name(), mm(at.x), mm(at.y));
         }
         for l in ecad_isolation::lacks(&board, &roles) {
-            println!("  ! {}", l.text);
+            println!("  ! {}", l.text.english());
         }
         println!("  wires: {:?}", c.wires.iter().map(|w| w.iter().map(|n| board.nets[n.0 as usize].as_str()).collect::<Vec<_>>()).collect::<Vec<_>>());
     }

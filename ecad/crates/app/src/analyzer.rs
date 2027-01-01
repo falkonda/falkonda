@@ -87,7 +87,7 @@ struct Answer {
     head: (Said, bool),
     said: Vec<Said>,
     /// Parts to fit, and what comes of it.
-    fixes: Vec<(Option<u32>, String)>,
+    fixes: Vec<(Option<u32>, Said)>,
     after: Vec<Said>,
     sure: Vec<Said>,
 }
@@ -309,7 +309,7 @@ impl Known {
         let of = Tuning::of(&self.advisor, &self.board, coil, None);
         let trace = |more: f64| Trace::of(&of.seen(more), 0);
         let (copper, wanted) = (of.about_copper(), of.about_wanted());
-        let mut said = vec![say!("{}.", of.name), of.about_coil().into()];
+        let mut said = vec![say!("{}.", of.name), of.about_coil()];
         let mut after = Vec::new();
         let (head, better) = match chip {
             Some(c) => {
@@ -319,7 +319,7 @@ impl Known {
                     Need::More(v) => Some(trace(c + v)),
                     _ => None,
                 };
-                ((of.about_need(c).into(), need == Need::Nothing), better)
+                ((of.about_need(c), need == Need::Nothing), better)
             }
             None => {
                 let words = say!("Its chip has a capacitor inside. Type it above, from the data sheet, and the rest is told.");
@@ -348,7 +348,7 @@ impl Known {
             said,
             fixes: Vec::new(),
             after,
-            sure: vec![Tuning::how_sure().into()],
+            sure: vec![Tuning::how_sure()],
         }
     }
 
@@ -385,7 +385,7 @@ impl Known {
                     listen: vec![middle],
                 };
                 let model = Model::new(&self.advisor, &self.board, copper, options)?;
-                said.extend(model.remarks.iter().map(|r| Said::from(r.to_string()).sentence()));
+                said.extend(model.remarks.iter().map(|r| r.clone().sentence()));
                 let seen = model.solve(&mut |_| !stop.load(Ordering::Relaxed));
                 let all = seen.hertz.iter().zip(&seen.back).map(|(&f, b)| (f, b.magnitude()));
                 let (at, least) = all.min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((middle, 1.0));
@@ -400,7 +400,7 @@ impl Known {
                     });
                 }
                 let measured = as_measured(&seen);
-                said.extend(seen.far.first().map(|f| Said::from(radiates(f, &measured)).sentence()));
+                said.extend(seen.far.first().map(|f| radiates(f, &measured).sentence()));
                 let sure = vec![
                     say!("Against published antennas that were measured, the frequency was off by {OFF}."),
                     say!("How deep the match is can't be promised on a small board: a cable or a hand on it is part of the antenna. Take the values as a start, and leave the places on the board."),
@@ -474,10 +474,10 @@ impl Known {
         if stop.load(Ordering::Relaxed) {
             return Err(say!("it was stopped"));
         }
-        Ok(overtones(&seen.far, band).iter().map(|l| Said::from(l.trim().to_owned())).collect())
+        Ok(overtones(&seen.far, band).into_iter().map(|l| l.1).collect())
     }
 
-    fn advised(&self, on: &Radio) -> (Vec<(Option<u32>, String)>, Vec<Said>) {
+    fn advised(&self, on: &Radio) -> (Vec<(Option<u32>, Said)>, Vec<Said>) {
         match on.advice(&self.board) {
             Advice::Unreached => {
                 let words = say!("Nothing reaches it: a track is missing on the way, or a part in the line is not fitted.");

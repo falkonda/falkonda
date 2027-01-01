@@ -1,5 +1,6 @@
 //! New projects: an empty page and an empty board in a folder of their own.
 
+use ecad_say::{Said, say};
 use ecad_board::BLANK as BLANK_BOARD;
 use ecad_edit::new_id;
 use std::io::Write;
@@ -7,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 /// Writes the files of a new project and gives the path of its schematic. `path` is where it was
 /// asked for, as `folder/name`. Files that exist are left alone.
-pub fn create(path: &Path) -> Result<PathBuf, String> {
+pub fn create(path: &Path) -> Result<PathBuf, Said> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let name = ["kicad_pro", "kicad_sch", "kicad_pcb"]
         .iter()
@@ -15,7 +16,7 @@ pub fn create(path: &Path) -> Result<PathBuf, String> {
         .unwrap_or(&name)
         .trim();
     if name.is_empty() {
-        return Err("it has no name".to_owned());
+        return Err(say!("it has no name"));
     }
     let mut folder = path.parent().unwrap_or(Path::new("")).to_owned();
     if folder.file_name().is_none_or(|f| f.to_string_lossy() != name) {
@@ -32,13 +33,13 @@ pub fn create(path: &Path) -> Result<PathBuf, String> {
         (file("kicad_pcb"), BLANK_BOARD.to_owned() + "\n"),
     ];
     if let Some((there, _)) = files.iter().find(|(f, _)| f.exists()) {
-        return Err(format!("{} is already there", there.display()));
+        return Err(say!("{} is already there", there.display()));
     }
-    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&folder).map_err(|e| Said::from(e.to_string()))?;
     for (path, text) in &files {
         // Never over a file that came meanwhile.
         let new = std::fs::OpenOptions::new().write(true).create_new(true).open(path);
-        new.and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| e.to_string())?;
+        new.and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| Said::from(e.to_string()))?;
     }
     Ok(file("kicad_sch"))
 }

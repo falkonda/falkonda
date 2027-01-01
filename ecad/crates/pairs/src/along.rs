@@ -4,6 +4,7 @@
 //! times of their signals are compared. In between, at pads, bends and holes, one of them has more way to go, and
 //! that is where it falls behind.
 
+use ecad_say::{Said, say};
 use ecad_advice::Advisor;
 use ecad_advice::wiring::Wiring;
 use ecad_board::{Board, Layer, NetId};
@@ -48,14 +49,14 @@ pub enum Cause {
 
 impl Cause {
     /// As it is said after "Falls behind".
-    pub fn words(self) -> &'static str {
+    pub fn words(self) -> Said {
         match self {
-            Cause::Pads => "at the pads",
-            Cause::Package => "inside the chip",
-            Cause::Bend => "in a bend",
-            Cause::Holes => "at a change of the layer",
-            Cause::Parts => "at parts on the way",
-            Cause::Teeth => "at teeth that make it longer",
+            Cause::Pads => say!("at the pads"),
+            Cause::Package => say!("inside the chip"),
+            Cause::Bend => say!("in a bend"),
+            Cause::Holes => say!("at a change of the layer"),
+            Cause::Parts => say!("at parts on the way"),
+            Cause::Teeth => say!("at teeth that make it longer"),
         }
     }
 }

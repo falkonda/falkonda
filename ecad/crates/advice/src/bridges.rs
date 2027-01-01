@@ -1,5 +1,6 @@
 //! Pads that carry heat or a large current, and hang on thin bridges to the copper around them.
 
+use ecad_say::say;
 use crate::text::number;
 use crate::{Advisor, mm};
 use ecad_board::{Board, Layer};
@@ -98,28 +99,38 @@ impl Advisor {
         let mut parts: Vec<u32> = pads.iter().map(|p| p.0.part).collect();
         parts.dedup();
         let name = self.part(worst.part);
-        let bridges = if hold.count == 1 { "only one thin bridge".to_owned() } else { format!("only {} thin bridges", hold.count) };
-        let bridges = format!("{bridges} with {} mm of copper in all", number(hold.width, 1));
+        let (n, copper) = (hold.count, number(hold.width, 1));
+        let is_one = n == 1;
         let says = match reason {
             Reason::Amps(amps) => {
                 let width = self.width_for(*amps) / SHORT;
-                format!("Up to {} A flow through a pad of {name}, over {bridges}. That needs {} mm.", number(*amps, 1), number(width, 1))
+                let (amps, width) = (number(*amps, 1), number(width, 1));
+                match is_one {
+                    true => say!("Up to {amps} A flow through a pad of {name}, over only one thin bridge with {copper} mm of copper in all. That needs {width} mm."),
+                    false => say!("Up to {amps} A flow through a pad of {name}, over only {n} thin bridges with {copper} mm of copper in all. That needs {width} mm."),
+                }
             }
-            Reason::Power => format!("The whole current of {name} flows through a pad that {bridges} join{} to the area around.", if hold.count == 1 { "s" } else { "" }),
-            Reason::Heat => format!("{name} gets rid of its heat through a pad that {bridges} join{} to the area around.", if hold.count == 1 { "s" } else { "" }),
+            Reason::Power if is_one => say!("The whole current of {name} flows through a pad that only one thin bridge with {copper} mm of copper in all joins to the area around."),
+            Reason::Power => say!("The whole current of {name} flows through a pad that only {n} thin bridges with {copper} mm of copper in all join to the area around."),
+            Reason::Heat if is_one => say!("{name} gets rid of its heat through a pad that only one thin bridge with {copper} mm of copper in all joins to the area around."),
+            Reason::Heat => say!("{name} gets rid of its heat through a pad that only {n} thin bridges with {copper} mm of copper in all join to the area around."),
         };
         let has_holes = pads.iter().any(|p| own(&p.0).drill.is_some());
-        let says = says + if has_holes { " Wide bridges at holes and full joints elsewhere help." } else { " Join it over its whole edge. An oven solders it as well." };
+        let help = match has_holes {
+            true => say!("Wide bridges at holes and full joints elsewhere help."),
+            false => say!("Join it over its whole edge. An oven solders it as well."),
+        };
+        let says = says.then(help, " ");
         let chosen: Vec<_> = pads.iter().map(|p| own(&p.0).clone()).collect();
         let marks = chosen.iter().map(|p| Mark::point(p.position)).collect();
         let nodes: Vec<_> = chosen.iter().map(|p| p.node).collect();
-        let label = if has_holes { "Join them well" } else { "Join them over their whole edge" };
+        let label = if has_holes { say!("Join them well") } else { say!("Join them over their whole edge") };
         let fix = Fix::board(label, move |e: &mut ecad_board::Edit| chosen.iter().try_for_each(|p| join_well(e, p)));
         let basis = if matches!(reason, Reason::Amps(_)) { Basis::Calculated } else { Basis::RuleOfThumb };
         let title = match &parts[..] {
-            [_] => format!("{name} hangs on thin bridges of copper"),
-            [a, b] => format!("{} and {} hang on thin bridges of copper", self.part(*a), self.part(*b)),
-            _ => format!("{name} and {} other parts hang on thin bridges of copper", parts.len() - 1),
+            [_] => say!("{name} hangs on thin bridges of copper"),
+            [a, b] => say!("{} and {} hang on thin bridges of copper", self.part(*a), self.part(*b)),
+            _ => say!("{name} and {others} other parts hang on thin bridges of copper", others = parts.len() - 1),
         };
         let tip = Tip::new("thin-bridges", Level::Advice, title);
         let lesson = if matches!(reason, Reason::Heat) { "heat" } else { "current" };

@@ -24,7 +24,7 @@ impl Person {
     /// The tips of a step, by their titles.
     pub fn open_in(&self, stage: Stage) -> Vec<String> {
         let step = self.app.guide.path().unwrap().step(stage);
-        step.tips.iter().map(|t| t.title.clone()).collect()
+        step.tips.iter().map(|t| t.title.clone().into()).collect()
     }
 }
 
@@ -462,7 +462,7 @@ fn a_mistake_in_the_schematic_is_not_ticked_off() {
     assert_ne!(step.state, State::Done);
     let tip = step.first_problem().expect("the label is on no wire");
     assert_eq!(tip.title, "Label is not on a wire");
-    assert!(tip.says.starts_with("Label CLK. "), "{}", tip.says);
+    assert!(tip.says.starts_with("Label CLK. "), "{}", tip.says.english());
     std::fs::remove_dir_all(dir).unwrap();
 }
 

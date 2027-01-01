@@ -1,7 +1,7 @@
 //! What the guide shows: a line above the foot of the window
 //! that says what to do next, and marks where something is open.
 
-use ecad_say::Said;
+use ecad_say::{Said, Word, say, word};
 use crate::app::{App, Command};
 use crate::guide::{Run, points};
 use crate::icons::Icon;
@@ -73,21 +73,21 @@ impl Click {
 /// A part of the prompt.
 enum Piece {
     Head {
-        title: String,
-        note: String,
+        title: Said,
+        note: Said,
     },
     /// How much of a course is done.
     Progress(usize, usize),
     /// Something is at work, and nobody knows how far it is.
     Moving,
-    Title(String),
+    Title(Said),
     /// What is open for a task.
-    Part(String),
-    Says(String),
+    Part(Said),
+    Says(Said),
     /// What to press. The first one is what one most likely wants.
-    Buttons(Vec<(String, Click)>),
+    Buttons(Vec<(Said, Click)>),
     /// Tips of the step, and the chosen one.
-    Rows(Vec<(Level, String)>, Option<usize>),
+    Rows(Vec<(Level, Said)>, Option<usize>),
 }
 
 fn says_style() -> TextStyle {
@@ -97,7 +97,7 @@ fn says_style() -> TextStyle {
 /// Dots and lines over the design that show what tips are about.
 pub(crate) struct Marks {
     /// The chosen ones have a title.
-    pub dots: Vec<([f32; 2], Color, Option<String>)>,
+    pub dots: Vec<([f32; 2], Color, Option<Said>)>,
     pub lines: Vec<(Vec<[f32; 2]>, Color)>,
 }
 
@@ -112,17 +112,17 @@ pub(crate) fn color_of(level: Level) -> Color {
 #[derive(Default)]
 struct Prompt {
     /// The course that is taken, and how far one is.
-    head: String,
+    head: Said,
     progress: Option<(usize, usize)>,
     /// Something is at work, and nobody knows how far it is.
     moves: bool,
-    title: String,
+    title: Said,
     /// Lines of text.
     says: Vec<Said>,
-    part: Option<String>,
+    part: Option<Said>,
     /// With their widths, and the room for their keys.
-    buttons: Vec<(String, Click, &'static str, f32, f32)>,
-    rows: Vec<(Level, String)>,
+    buttons: Vec<(Said, Click, &'static str, f32, f32)>,
+    rows: Vec<(Level, Said)>,
     chosen: Option<usize>,
     /// Width of all buttons.
     wide: f32,
@@ -141,65 +141,65 @@ impl Prompt {
 /// What a person does about a tip, as its button says.
 fn own_button(tip: &Tip) -> Option<(&'static str, Command)> {
     match tip.key {
-        "open-pin" | "open-power" => Some(("Draw a wire", Command::Wire)),
-        "no-footprint" => Some(("Choose a footprint", Command::Footprint)),
-        "no-value" | "unfit-value" => Some(("Set the value", Command::Value)),
-        "no-reference" | "same-reference" => Some(("Name it", Command::Edit)),
-        "own-voltage" => Some(("Draw what it needs", Command::Around)),
-        "asleep" => Some(("Draw a wire", Command::Wire)),
-        "outside" => Some(("Pick up", Command::Move)),
+        "open-pin" | "open-power" => Some((word!("Draw a wire"), Command::Wire)),
+        "no-footprint" => Some((word!("Choose a footprint"), Command::Footprint)),
+        "no-value" | "unfit-value" => Some((word!("Set the value"), Command::Value)),
+        "no-reference" | "same-reference" => Some((word!("Name it"), Command::Edit)),
+        "own-voltage" => Some((word!("Draw what it needs"), Command::Around)),
+        "asleep" => Some((word!("Draw a wire"), Command::Wire)),
+        "outside" => Some((word!("Pick up"), Command::Move)),
         _ => None,
     }
 }
 
 /// The buttons that fit a tip. `i` is its place in the list.
-fn buttons(tip: &Tip, i: usize) -> Vec<(String, Click)> {
+fn buttons(tip: &Tip, i: usize) -> Vec<(Said, Click)> {
     let own = own_button(tip);
     let mut all = Vec::new();
     match tip.key {
         "not-on-board" | "behind" => {
-            all.push(("Update the board".to_owned(), Click::Run(Command::Update)));
+            all.push((say!("Update the board"), Click::Run(Command::Update)));
         }
         _ => {}
     }
-    all.extend(own.map(|(label, c)| (label.to_owned(), Click::Settle(i, c))));
+    all.extend(own.map(|(label, c)| (Said::known(label), Click::Settle(i, c))));
     if matches!(tip.key, "no-edge" | "outside") {
-        all.insert(0, ("Place all parts".to_owned(), Click::Run(Command::Arrange)));
+        all.insert(0, (say!("Place all parts"), Click::Run(Command::Arrange)));
     }
     if tip.key == "no-footprint" {
-        all.insert(0, ("Take the usual ones".to_owned(), Click::Run(Command::Usual)));
+        all.insert(0, (say!("Take the usual ones"), Click::Run(Command::Usual)));
     }
     all.extend(tip.fix.as_ref().map(|f| (f.label.clone(), Click::Fix(i))));
     all.extend(tip.fix_all.as_ref().map(|f| (f.label.clone(), Click::FixAll(i))));
     if tip.key == "no-supply" {
-        all.push(("Draw a connector".to_owned(), Click::Run(Command::Feed)));
+        all.push((say!("Draw a connector"), Click::Run(Command::Feed)));
     }
     if let Some((from, to)) = tip.supply {
-        all.insert(0, (format!("Draw a {to} V supply"), Click::Supply(from, to)));
+        all.insert(0, (say!("Draw a {to} V supply"), Click::Supply(from, to)));
     }
     if tip.key == "open-power" {
-        all.insert(0, ("Connect the power".to_owned(), Click::Run(Command::Feed)));
+        all.insert(0, (say!("Connect the power"), Click::Run(Command::Feed)));
     }
     match tip.plug {
-        Some(Plug::Motors) => all.insert(0, ("Draw the plugs".to_owned(), Click::Plugs(i))),
-        Some(Plug::Program) => all.insert(0, ("Draw the plug".to_owned(), Click::Plugs(i))),
-        Some(Plug::Pins(n)) => all.push((format!("Bring all {n} to a plug"), Click::Plugs(i))),
+        Some(Plug::Motors) => all.insert(0, (say!("Draw the plugs"), Click::Plugs(i))),
+        Some(Plug::Program) => all.insert(0, (say!("Draw the plug"), Click::Plugs(i))),
+        Some(Plug::Pins(n)) => all.push((say!("Bring all {n} to a plug"), Click::Plugs(i))),
         None => {}
     }
     if tip.key == "no-memory" {
-        all.insert(0, ("Add its memory".to_owned(), Click::Memory(i)));
+        all.insert(0, (say!("Add its memory"), Click::Memory(i)));
     }
     if tip.key == "too-small" {
-        all.push(("Choose another".to_owned(), Click::Settle(i, Command::Footprint)));
+        all.push((say!("Choose another"), Click::Settle(i, Command::Footprint)));
     }
     let is_somewhere = !tip.nodes.is_empty() || tip.at.is_some() || !tip.marks.is_empty();
     if all.is_empty() && is_somewhere {
-        all.push(("Show".to_owned(), Click::Show(i)));
+        all.push((say!("Show"), Click::Show(i)));
     }
     if ecad_drc::Kind::parse(tip.key).is_some() {
-        all.push(("See all".to_owned(), Click::Run(Command::Check)));
+        all.push((say!("See all"), Click::Run(Command::Check)));
     }
-    all.extend(tip.lesson.map(|l| ("Why?".to_owned(), Click::Read(l))));
+    all.extend(tip.lesson.map(|l| (say!("Why?"), Click::Read(l))));
     all
 }
 
@@ -220,7 +220,7 @@ impl App {
         rest.cut_right(8.0);
         let place = rest.cut_right(w);
         rest.cut_right(6.0);
-        if self.ui.main_button(label, place.inset(0.0, (place.h - theme::BUTTON) / 2.0)) {
+        if self.ui.main_button(Word(label), place.inset(0.0, (place.h - theme::BUTTON) / 2.0)) {
             match does {
                 Ok(command) => self.do_next(command),
                 Err(stage) => self.look_at_stage(stage),
@@ -231,7 +231,7 @@ impl App {
     /// As wide for all words as for the longest, so that what is beside it keeps its place.
     fn next_wide(&mut self, label: &str) -> f32 {
         let style = text(theme::BODY, theme::TEXT).semibold();
-        self.ui.width("Show the mistakes", style).max(self.ui.width("Show what to fix", style)).max(self.ui.width(label, style)) + 28.0
+        self.ui.width(say!("Show the mistakes"), style).max(self.ui.width(say!("Show what to fix"), style)).max(self.ui.width(Word(label), style)) + 28.0
     }
 
     /// What that button says and does.
@@ -245,12 +245,12 @@ impl App {
         }
         // What has no command of its own is shown in the line above the foot.
         let (label, does) = match self.next_step() {
-            _ if self.offers_whole() => ("Place the parts", Ok(Command::Arrange)),
+            _ if self.offers_whole() => (word!("Place the parts"), Ok(Command::Arrange)),
             None => return None,
             Some(n) => match App::command_for(n.act) {
                 Some((label, command)) => (label, Ok(command)),
-                None if n.stage == Stage::Check => ("Show the mistakes", Ok(Command::Check)),
-                None => ("Show what to fix", Err(n.stage)),
+                None if n.stage == Stage::Check => (word!("Show the mistakes"), Ok(Command::Check)),
+                None => (word!("Show what to fix"), Err(n.stage)),
             },
         };
         // The same button stands in the panel that is open.
@@ -310,100 +310,102 @@ impl App {
         if let Some(now) = self.whole_progress() {
             return vec![
                 Piece::Moving,
-                Piece::Head { title: now.time.into(), note: String::new() },
-                Piece::Title(now.title.into()),
-                Piece::Says(now.says.into()),
-                Piece::Buttons(vec![(now.button.into(), Click::Stop)]),
+                Piece::Head { title: now.time, note: Said::default() },
+                Piece::Title(now.title),
+                Piece::Says(now.says),
+                Piece::Buttons(vec![(now.button, Click::Stop)]),
             ];
         }
         if let Some((chip, count)) = self.lacks_around() {
-            let parts = if count == 1 { "one more part".to_owned() } else { format!("{count} more parts") };
-            let says = "Small parts that its maker asks for, such as a capacitor at its power pin. They are \
-                        drawn beside it in one go.";
+            let title = match count {
+                1 => say!("{chip} needs one more part to work well"),
+                _ => say!("{chip} needs {count} more parts to work well"),
+            };
+            let says = say!("Small parts that its maker asks for, such as a capacitor at its power pin. They are \
+                        drawn beside it in one go.");
             return vec![
-                Piece::Head { title: String::new(), note: String::new() },
-                Piece::Title(format!("{chip} needs {parts} to work well")),
-                Piece::Says(says.to_owned()),
+                Piece::Head { title: Said::default(), note: Said::default() },
+                Piece::Title(title),
+                Piece::Says(says),
                 Piece::Buttons(vec![
-                    ("Draw them".to_owned(), Click::Run(Command::Around)),
-                    ("Without them".to_owned(), Click::Without),
+                    (say!("Draw them"), Click::Run(Command::Around)),
+                    (say!("Without them"), Click::Without),
                 ]),
             ];
         }
         let Some(path) = self.guide.path() else { return Vec::new() };
-        let learn = |id: &'static str| ("Why?".to_owned(), Click::Read(id));
+        let learn = |id: &'static str| (say!("Why?"), Click::Read(id));
         if let Some(run) = self.guide.run.as_ref().filter(|_| self.guide.stage.is_none()) {
             return self.course_pieces(run);
         }
-        let nowhere = || Piece::Head { title: String::new(), note: String::new() };
+        let nowhere = || Piece::Head { title: Said::default(), note: Said::default() };
         if let Some((title, says, row)) = self.newer_words().filter(|_| self.guide.stage.is_none()) {
-            let row = row.into_iter().map(|(label, click)| (label.into(), click)).collect();
-            return vec![nowhere(), Piece::Title(title.into()), Piece::Says(says.into()), Piece::Buttons(row)];
+            return vec![nowhere(), Piece::Title(title), Piece::Says(says), Piece::Buttons(row)];
         }
-        let wrong = self.wrong_in_schematic().map(String::from);
+        let wrong = self.wrong_in_schematic();
         // Who is in the schematic already sees what to fix there.
         let is_there = wrong.is_some() && self.on_schematic();
         let is_told = self.guide.stage.is_none() && !is_there;
-        if let Some(facts) = self.finished_whole().map(String::from).filter(|_| is_told) {
+        if let Some(facts) = self.finished_whole().filter(|_| is_told) {
             let undo = self.keys_for(Command::Undo);
             if let Some(wrong) = &wrong {
-                let says = format!(
+                let says = say!(
                     "{wrong}. The board repeats what the schematic says, so it would not work as it is. \
                      {undo} takes it back."
                 );
                 return vec![
                     nowhere(),
-                    Piece::Title("The board is made, but the schematic has a mistake".to_owned()),
+                    Piece::Title(say!("The board is made, but the schematic has a mistake")),
                     Piece::Says(says),
                     Piece::Buttons(vec![
-                        ("Show what to fix".to_owned(), Click::Look(Stage::Schematic)),
-                        ("Make the files".to_owned(), Click::Run(Command::Make)),
+                        (say!("Show what to fix"), Click::Look(Stage::Schematic)),
+                        (say!("Make the files"), Click::Run(Command::Make)),
                     ]),
                 ];
             }
-            let says = format!(
+            let says = say!(
                 "{facts}. All is connected, and the check found no mistake. {undo} takes it back."
             );
             return vec![
                 nowhere(),
-                Piece::Title("Your board is ready to make".to_owned()),
+                Piece::Title(say!("Your board is ready to make")),
                 Piece::Says(says),
                 Piece::Buttons(vec![
-                    ("Make the files".to_owned(), Click::Run(Command::Make)),
-                    ("Try it out".to_owned(), Click::Run(Command::Live)),
-                    ("See it in 3D".to_owned(), Click::Run(Command::Space)),
-                    ("Smaller or cheaper".to_owned(), Click::Run(Command::Compare)),
+                    (say!("Make the files"), Click::Run(Command::Make)),
+                    (say!("Try it out"), Click::Run(Command::Live)),
+                    (say!("See it in 3D"), Click::Run(Command::Space)),
+                    (say!("Smaller or cheaper"), Click::Run(Command::Compare)),
                 ]),
             ];
         }
         if self.guide.stage.is_none() && self.offers_whole() {
-            let says = "This finds the best place for each part. The tracks are a step of their \
-                        own after that, or do both in one go.";
+            let says = say!("This finds the best place for each part. The tracks are a step of their \
+                        own after that, or do both in one go.");
             return vec![
                 nowhere(),
-                Piece::Title("The schematic is done. Now the parts get their places".to_owned()),
-                Piece::Says(says.to_owned()),
+                Piece::Title(say!("The schematic is done. Now the parts get their places")),
+                Piece::Says(says),
                 Piece::Buttons(vec![
-                    ("Place the parts".to_owned(), Click::Run(Command::Arrange)),
-                    ("Place and route".to_owned(), Click::Run(Command::Whole)),
+                    (say!("Place the parts"), Click::Run(Command::Arrange)),
+                    (say!("Place and route"), Click::Run(Command::Whole)),
                 ]),
             ];
         }
         let Some(stage) = self.guide.at() else {
             return vec![
-                Piece::Head { title: String::new(), note: String::new() },
-                Piece::Title("Your board is ready to order".to_owned()),
-                Piece::Says("Send the folder with the files to a manufacturer.".to_owned()),
+                Piece::Head { title: Said::default(), note: Said::default() },
+                Piece::Title(say!("Your board is ready to order")),
+                Piece::Says(say!("Send the folder with the files to a manufacturer.")),
                 Piece::Buttons(vec![learn(Stage::Make.lesson())]),
             ];
         };
         let step = path.step(stage);
-        let mut all = vec![Piece::Head { title: String::new(), note: String::new() }];
+        let mut all = vec![Piece::Head { title: Said::default(), note: Said::default() }];
         let next = path.next_in(stage);
-        let short = || lesson(stage.lesson()).map_or(String::new(), |l| l.short.clone());
+        let short = || lesson(stage.lesson()).map_or(Said::default(), |l| Said::known(l.short.clone()));
         if let Some((i, tip)) = self.guide.tip().and_then(|i| Some((i, step.tips.get(i)?))) {
             all.push(Piece::Title(tip.title.clone()));
-            all.push(Piece::Says(self.names().with_keys(&tip.says)));
+            all.push(Piece::Says(tip.says.clone()));
             all.push(Piece::Buttons(buttons(tip, i)));
             if step.tips.len() > 1 {
                 let rows = step.tips.iter().map(|t| (t.level, t.title.clone())).collect();
@@ -411,24 +413,24 @@ impl App {
             }
         } else if let Some(next) = next {
             all.push(Piece::Title(next.title));
-            all.push(Piece::Says(self.names().with_keys(&next.says)));
+            all.push(Piece::Says(next.says));
             let command = App::command_for(next.act);
             let mut row: Vec<_> =
-                command.map(|(l, c)| (l.to_owned(), Click::Run(c))).into_iter().collect();
+                command.map(|(l, c)| (Said::known(l), Click::Run(c))).into_iter().collect();
             if next.act == Act::RouteAll {
-                row.push(("What I want".to_owned(), Click::Run(Command::Wanted)));
+                row.push((say!("What I want"), Click::Run(Command::Wanted)));
             }
             if next.act == Act::Make {
-                row.push(("Try it out".to_owned(), Click::Run(Command::Live)));
+                row.push((say!("Try it out"), Click::Run(Command::Live)));
             }
             row.extend(next.lesson.map(learn));
             all.push(Piece::Buttons(row));
         } else {
-            let first = path.stage().map_or("", Stage::name);
+            let first = Word(path.stage().map_or("", Stage::name));
             let title = match step.state {
-                State::Done => "Nothing is left to do here".to_owned(),
-                State::Ahead => format!("First finish: {first}"),
-                _ => stage.name().to_owned(),
+                State::Done => say!("Nothing is left to do here"),
+                State::Ahead => say!("First finish: {first}"),
+                _ => Said::known(stage.name()),
             };
             all.push(Piece::Title(title));
             all.push(Piece::Says(short()));
@@ -439,70 +441,72 @@ impl App {
             _ => None,
         });
         if let (Some(_), Some(row)) = (&self.guide.run, row) {
-            row.push(("Back to the course".to_owned(), Click::Course));
+            row.push((say!("Back to the course"), Click::Course));
         }
         all
     }
 
     /// The task of a course that comes next.
     fn course_pieces(&self, run: &Run) -> Vec<Piece> {
-        let head = |note| Piece::Head { title: run.course.title.clone(), note };
+        let head = |note| Piece::Head { title: Said::known(run.course.title.clone()), note };
         let own = run.tasks(self.guide.path());
         let total = if run.done.is_empty() { 0 } else { own.len() };
         let Some((i, task)) = run.task() else {
             if total == 0 {
-                return vec![head(String::new())];
+                return vec![head(Said::default())];
             }
-            let says = "That is a board of your own, from the idea to the files. Change it, or \
-                        begin another one: from here on the way is always the same.";
+            let says = say!("That is a board of your own, from the idea to the files. Change it, or \
+                        begin another one: from here on the way is always the same.");
             return vec![
-                head("done".to_owned()),
+                head(say!("done")),
                 Piece::Progress(total, total),
-                Piece::Title("You made it".to_owned()),
-                Piece::Says(says.to_owned()),
+                Piece::Title(say!("You made it")),
+                Piece::Says(says),
                 Piece::Buttons(vec![
-                    ("Finish the course".to_owned(), Click::EndCourse),
-                    ("See it in 3D".to_owned(), Click::Run(Command::Space)),
+                    (say!("Finish the course"), Click::EndCourse),
+                    (say!("See it in 3D"), Click::Run(Command::Space)),
                 ]),
             ];
         };
         let i = own.iter().filter(|o| **o < i).count();
         let mut all = vec![
             // The name of the course is in the bar and above the list of its tasks.
-            Piece::Head { title: String::new(), note: format!("Step {} of {total}", i + 1) },
+            Piece::Head { title: Said::default(), note: say!("Step {} of {total}", i + 1) },
             Piece::Progress(i, total),
-            Piece::Title(task.title.clone()),
-            Piece::Says(self.names().with_keys(&task.says)),
+            Piece::Title(Said::known(task.title.clone())),
+            Piece::Says(Said::from(self.names().with_keys(&task.says))),
         ];
         let act = run.act();
         let label = match act {
-            Do::Place(name) | Do::Power(name) => &match crate::usual::by_name(name) {
+            Do::Place(name) | Do::Power(name) => match crate::usual::by_name(name) {
                 // The task says how many pins.
-                Some((plain, _)) if plain.starts_with("Connector") => "Place connector".to_owned(),
-                Some((plain, _)) => format!("Place {}", within(plain)),
-                None => format!("Find {name}"),
+                Some((plain, _)) if plain.starts_with("Connector") => say!("Place connector"),
+                Some((plain, _)) if plain.chars().nth(1).is_some_and(char::is_lowercase) => say!("Place {}", Said::known(plain).inside()),
+                // "LED" stays as it is.
+                Some((plain, _)) => say!("Place {}", Word(plain)),
+                None => say!("Find {name}"),
             },
-            Do::Wire => "Draw a wire",
-            Do::Value => "Set the value",
-            Do::Footprint => "Choose a footprint",
-            Do::Update => "Update the board",
-            Do::Outline => "Draw the edge",
-            Do::Zone => "Draw the area",
-            Do::Next => "",
+            Do::Wire => say!("Draw a wire"),
+            Do::Value => say!("Set the value"),
+            Do::Footprint => say!("Choose a footprint"),
+            Do::Update => say!("Update the board"),
+            Do::Outline => say!("Draw the edge"),
+            Do::Zone => say!("Draw the area"),
+            Do::Next => Said::default(),
         };
         let why = task.lesson.as_deref().and_then(lesson);
-        let why = why.map(|l| ("Why?".to_owned(), Click::Read(l.id)));
+        let why = why.map(|l| (say!("Why?"), Click::Read(l.id)));
         if !label.is_empty() {
             // Which part it is, as each has a value of its own.
             let tips = self.guide.path().map_or(&[][..], |p| &p.step(Stage::Schematic).tips);
             let bare = tips.iter().find(|t| t.key == "no-value" && *act == Do::Value);
             let wanted = run.ask.as_ref().and_then(|a| a.value.as_ref());
-            let part = wanted.map(|w| format!("{} gets {}", w.reference, w.value));
+            let part = wanted.map(|w| say!("{} gets {}", w.reference, w.value));
             all.extend(part.or(bare.map(|t| t.title.clone())).map(Piece::Part));
             if matches!(act, Do::Place(_) | Do::Power(_)) && self.part_note().is_some() {
-                all.push(Piece::Part("Now click on the page where it goes".to_owned()));
+                all.push(Piece::Part(say!("Now click on the page where it goes")));
             }
-            let own = [(label.to_owned(), Click::Act)];
+            let own = [(label, Click::Act)];
             all.push(Piece::Buttons(own.into_iter().chain(why).collect()));
             return all;
         }
@@ -518,8 +522,8 @@ impl App {
         } else {
             let next = path.next_in(stage).and_then(|n| App::command_for(n.act));
             // Before one pays for it one can see whether it works.
-            let tries = next.is_some_and(|(_, c)| c == Command::Make).then(|| ("Try it out".to_owned(), Click::Run(Command::Live)));
-            let own = next.map(|(l, c)| (l.to_owned(), Click::Run(c))).into_iter().chain(tries);
+            let tries = next.is_some_and(|(_, c)| c == Command::Make).then(|| (say!("Try it out"), Click::Run(Command::Live)));
+            let own = next.map(|(l, c)| (Said::known(l), Click::Run(c))).into_iter().chain(tries);
             all.push(Piece::Buttons(own.into_iter().chain(why).collect()));
         }
         all
@@ -528,13 +532,12 @@ impl App {
     /// The prompt for so much width.
     fn laid_out(&mut self, w: f32) -> Prompt {
         let mut out = Prompt::default();
-        let mut says = String::new();
+        let mut says = Said::default();
         let mut buttons = Vec::new();
         for piece in self.pieces() {
             match piece {
                 Piece::Head { title, note } => {
-                    let gap = if note.is_empty() || title.is_empty() { "" } else { ", " };
-                    out.head = format!("{title}{gap}{note}");
+                    out.head = Said::join([title, note].into_iter().filter(|w| !w.is_empty()), ", ");
                 }
                 Piece::Progress(done, total) => out.progress = Some((done, total)),
                 Piece::Moving => out.moves = true,
@@ -547,7 +550,7 @@ impl App {
         }
         if out.rows.len() > 1 {
             let n = out.chosen.map_or(1, |i| i + 1);
-            let label = format!("{n} of {}", out.rows.len());
+            let label = say!("{n} of {}", out.rows.len());
             buttons.push((label, Click::List));
         }
         for (i, (label, does)) in buttons.into_iter().enumerate() {
@@ -648,7 +651,7 @@ impl App {
                 }
                 clicked
             } else {
-                self.ui.side_button(&format!("guide {label}"), place, label)
+                self.ui.side_button(&format!("guide {}", label.english()), place, label)
             };
             if clicked {
                 click = Some(*does);
@@ -685,7 +688,7 @@ impl App {
     fn tip_steps(
         &mut self,
         area: Area,
-        label: &str,
+        label: &Said,
         all: &Prompt,
         out: &mut Option<Click>,
     ) -> bool {
@@ -860,7 +863,7 @@ impl App {
         for (at, color, chosen) in dots {
             let r = match &chosen {
                 // The ring closes in on its place.
-                Some(title) => 9.0 + 26.0 * (1.0 - self.ui.appear(id(("mark", title)))),
+                Some(title) => 9.0 + 26.0 * (1.0 - self.ui.appear(id(("mark", title.english())))),
                 None => 5.0,
             };
             let area = Area::new(at[0] - r, at[1] - r, 2.0 * r, 2.0 * r);
@@ -872,11 +875,3 @@ impl App {
     }
 }
 
-/// A name as it stands within a sentence: "resistor", but "LED".
-fn within(name: &str) -> String {
-    let mut all = name.chars();
-    match (all.next(), all.next()) {
-        (Some(a), Some(b)) if b.is_lowercase() => a.to_lowercase().chain(name.chars().skip(1)).collect(),
-        _ => name.to_owned(),
-    }
-}

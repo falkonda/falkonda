@@ -1,5 +1,6 @@
 //! Copies the parts that a design uses into the folder of its project, see [`ecad_library::kept`].
 
+use ecad_say::Said;
 use crate::share::take_models_in;
 use crate::store::{file_name, write};
 use ecad_library::{Libraries, Library, LibraryError, Places, kept};
@@ -13,7 +14,7 @@ pub struct Kept {
     /// The names of the parts that are new in the project, or newer than before.
     pub new: Vec<String>,
     /// What people have to know about it.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
 }
 
 /// Keeps these symbols and footprints, named `Library:Name`, with the project of `places`. Only
@@ -49,7 +50,7 @@ pub fn keep(
             Ok(Some(footprint)) => footprint.doc,
             Ok(None) => continue,
             Err(e) => {
-                out.notes.push(e.to_string());
+                out.notes.push(e.to_string().into());
                 continue;
             }
         };
@@ -69,7 +70,7 @@ pub fn keep(
             Ok(Some(symbol)) => symbol.doc,
             Ok(None) => continue,
             Err(e) => {
-                out.notes.push(e.to_string());
+                out.notes.push(e.to_string().into());
                 continue;
             }
         };

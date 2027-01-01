@@ -227,7 +227,7 @@ impl App {
         let Some(fix) = why.and_then(|w| w.all.get(i)?.fix.clone()) else { return };
         self.stop_asking();
         if let Change::Board(f) = fix.change {
-            self.change(&fix.label, |e| f(e).map(|()| None));
+            self.change(fix.label.english(), |e| f(e).map(|()| None));
         }
     }
 

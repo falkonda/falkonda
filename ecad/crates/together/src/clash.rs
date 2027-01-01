@@ -4,6 +4,7 @@ use crate::body::Body;
 use crate::stand::Stood;
 use ecad_product::{Finding, Level, Place as Spotted, Whole};
 use ecad_space::vector::depth;
+use ecad_say::{Said, say};
 use ecad_space::{LITTLE, Thing as Solid, clash};
 use std::sync::Arc;
 
@@ -79,7 +80,7 @@ pub fn clashes(whole: &Whole, bodies: &[Option<Arc<Body>>], stood: &Stood) -> Ve
             for (n, (deep, a, b)) in found.into_iter().take(MOST).enumerate() {
                 let mut f = says(whole, stood, joint, deep, a, b);
                 if n + 1 == MOST && more > 0 {
-                    f.says = format!("{}, and {more} more like this between the two boards", f.says);
+                    f.says = say!("{}, and {more} more like this between the two boards", f.says);
                 }
                 out.push(f);
             }
@@ -89,10 +90,10 @@ pub fn clashes(whole: &Whole, bodies: &[Option<Arc<Body>>], stood: &Stood) -> Ve
 }
 
 fn says(whole: &Whole, stood: &Stood, joint: Option<usize>, deep: f32, a: &Thing, b: &Thing) -> Finding {
-    let name = |t: &Thing| match t.name() {
-        Some(part) => format!("{part} of {}", whole.name(t.board)),
-        None => format!("the board {}", whole.name(t.board)),
-    };
+    let name = |t: &Thing| -> Said { match t.name() {
+        Some(part) => say!("{part} of {}", whole.name(t.board)),
+        None => say!("the board {}", whole.name(t.board)),
+    }};
     // The one with a name of its own comes first.
     let (a, b) = if a.footprint.is_none() { (b, a) } else { (a, b) };
     let gap = joint.and_then(|j| stood.joints[j]).and_then(|j| Some((j.gap?, j.is_guess)));
@@ -100,19 +101,18 @@ fn says(whole: &Whole, stood: &Stood, joint: Option<usize>, deep: f32, a: &Thing
     let is_laid = joint.is_none() && [a, b].iter().any(|t| whole.product.boards[t.board].spot.is_none());
     let place = |t: &Thing| Some((t.board, Spotted::Part(t.name()?.to_owned())));
     let help = match gap {
-        Some((gap, _)) => format!("The boards are {gap:.1} mm apart. Move one of the two, or take plugs that are at least {deep:.1} mm higher"),
-        None if is_laid => "Say where the boards are in the case".to_owned(),
-        None => format!("Move one of the two by {deep:.1} mm"),
+        Some((gap, _)) => say!("The boards are {gap:.1} mm apart. Move one of the two, or take plugs that are at least {deep:.1} mm higher"),
+        None if is_laid => say!("Say where the boards are in the case"),
+        None => say!("Move one of the two by {deep:.1} mm"),
     };
-    let help = if is_guess { format!("{help}. Part of this is an estimate: a field Height on the part, or the distance of the boards, makes it sure") } else { help };
-    let first = name(a);
-    let first = first[..1].to_uppercase() + &first[1..];
-    let key = format!("clash: {} – {}", name(a), name(b));
+    let help = if is_guess { say!("{help}. Part of this is an estimate: a field Height on the part, or the distance of the boards, makes it sure") } else { help };
+    let first = name(a).large();
+    let key = format!("clash: {} – {}", name(a).english(), name(b).english());
     Finding {
         level: if is_guess || is_laid { Level::Doubt } else { Level::Wrong },
         kind: "clash",
         link: joint,
-        says: format!("{first} and {} are in the same place, {deep:.1} mm deep", name(b)),
+        says: say!("{first} and {} are in the same place, {deep:.1} mm deep", name(b)),
         help,
         places: [a, b].into_iter().filter_map(place).collect(),
         wires: Vec::new(),

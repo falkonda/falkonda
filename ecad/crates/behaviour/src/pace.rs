@@ -1,5 +1,6 @@
 //! What blinks and swings by itself: the board runs for a few seconds, without programs in its processors.
 
+use ecad_say::Said;
 use ecad_bench::{Bench, Live, Settings, Story, Work, all_pins};
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
@@ -92,7 +93,7 @@ impl Count {
 }
 
 /// Lets the board run for so many seconds or steps, and looks at it after each piece. `false` if it was stopped.
-fn stretch(live: &mut Live, seconds: f64, stop: &AtomicBool, mut each: impl FnMut(&mut Live)) -> Result<bool, String> {
+fn stretch(live: &mut Live, seconds: f64, stop: &AtomicBool, mut each: impl FnMut(&mut Live)) -> Result<bool, Said> {
     let (end, last) = (live.time() + seconds, live.rounds() + ROUNDS);
     let mut piece = FIRST;
     while live.time() < end && live.rounds() < last {
@@ -116,7 +117,7 @@ impl Pace {
         settings: &Settings,
         story: Option<&Story>,
         stop: &AtomicBool,
-    ) -> Option<Result<Pace, String>> {
+    ) -> Option<Result<Pace, Said>> {
         let roles = Roles::with_pins(board, &Drawn::default(), &all_pins(board, design));
         let intent = Intent::of(board, &roles, &Rules::load(board, &NoShapes));
         let bench = Bench::new(board, &roles, &intent, settings);
@@ -134,7 +135,7 @@ impl Pace {
         Pace::watch(&mut live, nets, stop).transpose()
     }
 
-    fn watch(live: &mut Live, nets: Vec<NetId>, stop: &AtomicBool) -> Result<Option<Pace>, String> {
+    fn watch(live: &mut Live, nets: Vec<NetId>, stop: &AtomicBool) -> Result<Option<Pace>, Said> {
         if !stretch(live, SETTLES, stop, |_| {})? {
             return Ok(None);
         }

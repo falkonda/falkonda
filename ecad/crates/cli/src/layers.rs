@@ -25,7 +25,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     };
     let show = wish.map(|n| offer.with(n));
     let show = show.as_ref().unwrap_or(offer.best());
-    println!("Best: {} copper layers, because {}\n", offer.best().layers(), offer.best().why);
+    println!("Best: {} copper layers, because {}\n", offer.best().layers(), offer.best().why.english());
     if !offer.missing.is_empty() {
         println!("Not counted, as they have no footprint yet: {}\n", offer.missing.join(", "));
     }
@@ -33,8 +33,8 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     println!();
     for c in offer.choices.iter().chain(show_if_new(&offer.choices, show)) {
         let is_best = c.layers() == offer.best().layers();
-        println!("{:>3} layers: {}", c.layers(), if is_best { "the best" } else { &c.why });
-        c.loses.iter().for_each(|l| println!("            {l}"));
+        println!("{:>3} layers: {}", c.layers(), if is_best { "the best" } else { c.why.english() });
+        c.loses.iter().for_each(|l| println!("            {}", l.english()));
     }
     Ok(ExitCode::SUCCESS)
 }

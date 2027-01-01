@@ -15,13 +15,13 @@ fn main() {
         println!("{}  {:.1?}", file.display(), from.elapsed());
         for s in &path.steps {
             let (stage, state) = (s.stage.name(), format!("{:?}", s.state));
-            println!("  {stage:<10} {state:<8} {:>5} of {:<5} {}", s.done, s.total, s.note());
+            println!("  {stage:<10} {state:<8} {:>5} of {:<5} {}", s.done, s.total, s.note().english());
             for t in s.tips.iter().take(6) {
-                println!("      {:?} {}: {}", t.level, t.key, t.title);
+                println!("      {:?} {}: {}", t.level, t.key, t.title.english());
             }
         }
         if let Some(n) = path.next() {
-            println!("  next: {} ({:?})", n.title, n.act);
+            println!("  next: {} ({:?})", n.title.english(), n.act);
         }
     }
 }

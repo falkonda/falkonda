@@ -145,7 +145,7 @@ fn look(path: &Path) -> Looks {
     for t in advisor.tracks(&board).iter().filter(|t| t.level != Level::Good) {
         *out.tips.entry(t.key.to_string()).or_default() += 1;
         if std::env::var("TELL").is_ok_and(|k| k == t.key) {
-            println!("{}: {}\n    {}", path.display(), t.title, t.says);
+            println!("{}: {}\n    {}", path.display(), t.title.english(), t.says.english());
         }
     }
     out

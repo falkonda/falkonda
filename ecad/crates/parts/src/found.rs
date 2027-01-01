@@ -1,5 +1,6 @@
 //! Looks through files for parts.
 
+use ecad_say::{Said, say, word};
 use crate::old;
 use crate::store::set_field;
 use ecad_formats::Library;
@@ -12,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// No part is larger. A damaged or malicious zip could claim to be.
 const LARGEST: u64 = 1 << 28;
 const MOST_IN_ALL: u64 = 1 << 30;
-const TOO_LARGE: &str = "Too large for the files of a part";
+const TOO_LARGE: &str = word!("Too large for the files of a part");
 /// Zips inside zips, and folders inside folders.
 const DEEPEST: u32 = 8;
 
@@ -21,7 +22,7 @@ const DEEPEST: u32 = 8;
 pub struct LeftOut {
     /// The file, with the zip it is in.
     pub file: String,
-    pub why: String,
+    pub why: Said,
 }
 
 /// What there was in the files.
@@ -35,7 +36,7 @@ pub struct Found {
     pub models: BTreeMap<String, Vec<u8>>,
     pub left_out: Vec<LeftOut>,
     /// What libraries of other programs lost on the way, a sentence each.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     /// Libraries of other programs in the zip that is being read.
     foreign: Vec<(String, Library)>,
     /// Files that make up a library only together, by their paths.
@@ -136,7 +137,7 @@ impl Found {
         }
     }
 
-    fn leave(&mut self, file: &str, why: impl Into<String>) {
+    fn leave(&mut self, file: &str, why: impl Into<Said>) {
         self.left_out.push(LeftOut { file: file.to_owned(), why: why.into() });
     }
 
@@ -158,7 +159,7 @@ impl Found {
     fn add_at(&mut self, file: &str, bytes: &[u8], depth: u32) {
         self.size += bytes.len() as u64;
         if self.size > MOST_IN_ALL {
-            return self.leave(file, TOO_LARGE);
+            return self.leave(file, Said::known(TOO_LARGE));
         }
         if bytes.starts_with(b"PK\x03\x04") && !ecad_formats::is_archive(bytes) {
             return self.add_zip(file, bytes, depth);
@@ -192,7 +193,7 @@ impl Found {
                             self.symbols.insert(name, doc);
                         }
                         Ok(_) => {}
-                        Err(e) => self.leave(file, format!("{name}: {e}")),
+                        Err(e) => self.leave(file, say!("{name}: {e}")),
                     }
                 }
                 self.say_texts();
@@ -204,9 +205,9 @@ impl Found {
             "lib" | "cir" | "mod" | "ckt" | "sub"
                 if !bytes.starts_with(b"PCBNEW") && !ecad_formats::is_library(bytes) =>
             {
-                self.leave(file, "Holds no part. It may be a model for simulation");
+                self.leave(file, say!("Holds no part. It may be a model for simulation"));
             }
-            "mod" => self.leave(file, "A footprint in the format of KiCad before version 4"),
+            "mod" => self.leave(file, say!("A footprint in the format of KiCad before version 4")),
             "schlib" | "pcblib" | "intlib" | "lbr" | "asc" | "dra" | "psm" | "olb" | "pad"
             | "elibz" | "elibz2" | "epro" | "epro2" | "esym" | "efoo" | "eli" | "lia" | "lib" => {
                 match ecad_formats::read_library(plain, bytes) {
@@ -216,7 +217,7 @@ impl Found {
                             self.take_foreign();
                         }
                     }
-                    None => self.leave(file, "A library of another program"),
+                    None => self.leave(file, say!("A library of another program")),
                 }
             }
             // Many programs write such files, and those of others are of no interest.
@@ -227,7 +228,7 @@ impl Found {
                         self.take_foreign();
                     }
                 } else if !self.is_in_zip {
-                    self.leave(file, "Holds no part");
+                    self.leave(file, say!("Holds no part"));
                 }
             }
             _ => {}
@@ -270,7 +271,7 @@ impl Found {
                 let new = free_name(&self.symbols, &name, |old| is_same(old, &doc));
                 self.symbols.entry(new).or_insert(doc);
             }
-            self.notes.extend(library.report.notes.iter().map(|n| format!("{file}: {}", n.line())));
+            self.notes.extend(library.report.notes.iter().map(|n| Said::from(format!("{file}: {}", n.line()))));
         }
     }
 
@@ -308,7 +309,7 @@ impl Found {
     fn read_zip(&mut self, file: &str, bytes: &[u8], depth: u32) {
         let mut zip = match zip::ZipArchive::new(Cursor::new(bytes)) {
             Ok(zip) => zip,
-            Err(e) => return self.leave(file, format!("Not a zip that can be read: {e}")),
+            Err(e) => return self.leave(file, say!("Not a zip that can be read: {e}")),
         };
         if depth >= DEEPEST {
             return;
@@ -323,15 +324,15 @@ impl Found {
                 Ok((name, f)) if f.is_dir() || !is_of_use(&name) => continue,
                 Ok((name, f)) => {
                     let read = f.take(LARGEST).read_to_end(&mut content);
-                    let read = read.map_err(|e| e.to_string());
+                    let read = read.map_err(|e| Said::from(e.to_string()));
                     (
                         name,
                         read.and_then(|n| {
-                            if n as u64 == LARGEST { Err(TOO_LARGE.into()) } else { Ok(()) }
+                            if n as u64 == LARGEST { Err(Said::known(TOO_LARGE)) } else { Ok(()) }
                         }),
                     )
                 }
-                Err(e) => (format!("file {}", i + 1), Err(e.to_string())),
+                Err(e) => (format!("file {}", i + 1), Err(e.to_string().into())),
             };
             let name = format!("{file}/{name}");
             match read {
@@ -341,7 +342,7 @@ impl Found {
         }
     }
 
-    fn add_symbols(&mut self, file: &str, text: String) -> Result<(), String> {
+    fn add_symbols(&mut self, file: &str, text: String) -> Result<(), Said> {
         let library = SymbolLibrary::parse("", Path::new(file), text).map_err(|e| e.to_string())?;
         for name in library.names() {
             match library.symbol(name) {
@@ -357,11 +358,11 @@ impl Found {
         Ok(())
     }
 
-    fn add_footprint(&mut self, file: &str, text: String) -> Result<(), String> {
+    fn add_footprint(&mut self, file: &str, text: String) -> Result<(), Said> {
         let doc = Doc::parse(text).map_err(|e| e.to_string())?;
         let root = doc.root();
         if !matches!(doc.head(root), Some("footprint" | "module")) {
-            return Err("Holds no footprint".to_owned());
+            return Err(say!("Holds no footprint"));
         }
         self.own[1] += 1;
         // A library names its footprints by their files.

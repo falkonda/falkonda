@@ -22,7 +22,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     if options.contains(&"--json") {
         let one = |(path, q): (&&str, &Quality)| {
             let numbers: serde_json::Map<String, serde_json::Value> = q.numbers().into_iter().map(|(n, v)| (n.to_owned(), v.into())).collect();
-            let faults: Vec<_> = q.faults.iter().map(|(f, says)| serde_json::json!({ "kind": format!("{f:?}"), "basis": f.basis().name(), "says": says })).collect();
+            let faults: Vec<_> = q.faults.iter().map(|(f, says)| serde_json::json!({ "kind": format!("{f:?}"), "basis": f.basis().name(), "says": says.english() })).collect();
             serde_json::json!({ "board": path, "numbers": numbers, "faults": faults })
         };
         println!("{}", serde_json::to_string_pretty(&paths.iter().zip(&all).map(one).collect::<Vec<_>>())?);
@@ -42,7 +42,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
 /// The faults of a board, those of each kind together.
 pub fn tell(quality: &Quality, all: bool) {
     for kind in Fault::ALL {
-        let own: Vec<&String> = quality.faults.iter().filter(|f| f.0 == kind).map(|f| &f.1).collect();
+        let own: Vec<&str> = quality.faults.iter().filter(|f| f.0 == kind).map(|f| f.1.english()).collect();
         own.iter().take(if all { usize::MAX } else { FEW }).for_each(|says| println!("  {says} [{}]", kind.basis().name()));
         if !all && own.len() > FEW {
             println!("  and {} more of that kind", own.len() - FEW);

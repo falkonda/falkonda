@@ -1,5 +1,6 @@
 //! What one version of a board does, kept without the board.
 
+use ecad_say::Said;
 use crate::Pace;
 use ecad_advice::Advisor;
 use ecad_bench::{Report, Settings, filled};
@@ -39,11 +40,11 @@ pub struct Edge {
 
 pub struct Behaviour {
     /// Powered up, or why that can't be done.
-    pub report: Result<Report, String>,
+    pub report: Result<Report, Said>,
     pub ways: Vec<Way>,
     pub edges: Vec<Edge>,
     /// What blinks and swings by itself, or why that can't be said.
-    pub pace: Result<Pace, String>,
+    pub pace: Result<Pace, Said>,
     /// The names of parts, with their values, and of nets.
     pub(crate) parts: Vec<(String, String)>,
     pub(crate) nets: Vec<String>,
@@ -57,7 +58,7 @@ impl Behaviour {
         let parts = board.footprints.iter().map(|f| (f.reference().to_owned(), f.value().to_owned())).collect();
         let nets = board.nets.iter().map(ToString::to_string).collect();
         let pace = Ok(Pace::default());
-        let mut out = Behaviour { report: Err(String::new()), ways: Vec::new(), edges: Vec::new(), pace, parts, nets };
+        let mut out = Behaviour { report: Err(Said::default()), ways: Vec::new(), edges: Vec::new(), pace, parts, nets };
         let board = match filled(board) {
             Ok(board) => board,
             Err(why) => {
@@ -68,7 +69,7 @@ impl Behaviour {
         if is_over() {
             return None;
         }
-        out.report = Report::of(board.clone(), design, settings).map_err(String::from);
+        out.report = Report::of(board.clone(), design, settings);
         if is_over() {
             return None;
         }

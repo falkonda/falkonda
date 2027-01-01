@@ -4,6 +4,7 @@
 //! Two nets are in one circuit if current can flow from one to the other. Parts that isolate join only the
 //! pins of each side, so what is left apart in the end is what has to stay apart on the board.
 
+use ecad_say::word;
 use crate::{Kind, Need};
 use ecad_board::{Board, Footprint, Layer, NetId};
 use ecad_geom::{MM, Nm, Pt};
@@ -230,9 +231,9 @@ fn sides(board: &Board, roles: &Roles, intent: &Intent, i: usize) -> Option<(&'s
     if let Some(own) = ecad_bench::sides(board, roles, intent, i as u32) {
         let mut pads = own.pads.iter().map(|s| s.iter().map(|r| r.pad).collect::<Vec<u32>>());
         let (what, sides) = match (own.mains, p.kind) {
-            (Some(_), _) => ("power supply", [pads.next()?, pads.next()?]),
-            (_, PartKind::Relay) => ("relay", [pads.next()?, pads.next()?]),
-            _ => ("isolated converter", [pads.next()?, pads.next()?]),
+            (Some(_), _) => (word!("power supply"), [pads.next()?, pads.next()?]),
+            (_, PartKind::Relay) => (word!("relay"), [pads.next()?, pads.next()?]),
+            _ => (word!("isolated converter"), [pads.next()?, pads.next()?]),
         };
         return Some((what, sides));
     }
@@ -243,16 +244,16 @@ fn sides(board: &Board, roles: &Roles, intent: &Intent, i: usize) -> Option<(&'s
     };
     let count = |kind: Pin| pads().filter(|(_, p)| pin(&p.function) == kind).count();
     if count(Pin::Mains) >= 2 && count(Pin::Out) >= 2 {
-        return Some(("power supply", by_pin(Pin::Mains)));
+        return Some((word!("power supply"), by_pin(Pin::Mains)));
     }
     if matches!(p.kind, PartKind::Connector | PartKind::Switch | PartKind::Shield) {
         return None;
     }
     if count(Pin::In) >= 2 && count(Pin::Out) >= 2 && has(&about, &["ISOLAT", "CONVERTER_DCDC"]) {
-        return Some(("isolated converter", by_pin(Pin::In)));
+        return Some((word!("isolated converter"), by_pin(Pin::In)));
     }
     let what = if has(&about, &["OPTOCOUPL", "OPTO-COUPL", "OPTOISOLAT", "PHOTOCOUPL", "PHOTOTRIAC", "OPTOTRIAC", "SOLID STATE RELAY"]) || begins(&about, &OPTO) {
-        "optocoupler"
+        word!("optocoupler")
     } else if has(&about, &["DIGITAL ISOLATOR", "GALVANIC", "ISOLATED GATE", "ISOLATED CAN", "ISOLATED RS", "ISOLATED AMPL", "ISOLATION AMPL"]) || begins(&about, &ISOLATORS) {
         "isolator"
     } else if p.kind == PartKind::Transformer && !has(&about, &["CHOKE", "COMMON MODE", "COMMON-MODE", "COMMON_MODE", "BALUN"]) {

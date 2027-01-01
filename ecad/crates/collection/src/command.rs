@@ -73,8 +73,8 @@ pub fn collect(words: &[&str]) -> Outcome {
     let (Some(folder), Some(maker), true) = (folder, maker, files > 0) else {
         return Err("say: ecad parts collect FILE... --to FOLDER --maker NAME".into());
     };
-    found.left_out.iter().for_each(|l| eprintln!("left out: {}: {}", l.file, l.why));
-    found.notes.iter().for_each(|n| eprintln!("note: {n}"));
+    found.left_out.iter().for_each(|l| eprintln!("left out: {}: {}", l.file, l.why.english()));
+    found.notes.iter().for_each(|n| eprintln!("note: {}", n.english()));
     let added = Collection::at(Path::new(folder))?.take(&found, maker)?;
     for part in &added {
         println!("{}{}", part.name, if part.was_there { "\twas there already" } else { "" });

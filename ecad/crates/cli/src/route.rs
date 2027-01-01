@@ -208,10 +208,10 @@ pub fn run(words: &[&str]) -> crate::Outcome {
         start.elapsed().as_secs_f32(),
     );
     if let Some(words) = ecad_autoroute::short::told(&board, &found.short_vias) {
-        println!("{words}. --short-vias no goes without them");
+        println!("{}. --short-vias no goes without them", words.english());
     }
     if let Some(words) = areas {
-        println!("{words}. --supply-areas no goes without them");
+        println!("{}. --supply-areas no goes without them", words.english());
     }
     if let Some((right, all)) = lengths {
         println!("{right} of {all} fast connections are as long as they should be");

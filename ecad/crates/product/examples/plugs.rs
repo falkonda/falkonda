@@ -8,7 +8,7 @@ fn main() {
         let member = match Member::open(p.as_ref()) {
             Ok(m) => m,
             Err(why) => {
-                println!("  {why}");
+                println!("  {}", why.english());
                 continue;
             }
         };

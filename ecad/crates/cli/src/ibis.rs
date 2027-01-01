@@ -18,7 +18,7 @@ pub fn shared() -> Vec<PathBuf> {
 /// The files for a board, with what could not be read told at once.
 pub fn models(advisor: &Advisor, board: &Board, path: &Path) -> Models {
     let models = Models::find(advisor, board, path, &shared());
-    models.problems.iter().for_each(|p| eprintln!("{p}"));
+    models.problems.iter().for_each(|p| eprintln!("{}", p.english()));
     models
 }
 
@@ -32,7 +32,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     let board = Board::open(path)?;
     let rules = Rules::load(&board, &Places::new(&board));
     let advisor = Advisor::new(&board, &rules);
-    let mut choices = Choices::load(path)?;
+    let mut choices = Choices::load(path).map_err(String::from)?;
     let old = choices.clone();
     let (mut all, mut set) = (false, Vec::new());
     let mut options = options.iter();
@@ -53,7 +53,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
             }
             ("--take", Some((part, file))) if is_part(part) => {
                 let (file, component) = file.rsplit_once(':').filter(|f| f.0.contains('.')).unwrap_or((file, ""));
-                choices.take(path, part, file, component)?;
+                choices.take(path, part, file, component).map_err(String::from)?;
                 set.push(part.to_owned());
             }
             ("--pin", Some((pin, model))) if pin.split_once('.').is_some_and(|p| is_part(p.0)) => {
@@ -69,7 +69,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         }
     }
     let models = Models::with(&advisor, &board, path, &shared(), choices.clone());
-    models.problems.iter().for_each(|p| eprintln!("{p}"));
+    models.problems.iter().for_each(|p| eprintln!("{}", p.english()));
     for part in set {
         let at = advisor.roles.parts.iter().position(|p| p.reference == part).unwrap_or(0) as u32;
         if !models.fits.contains_key(&at) {
@@ -84,7 +84,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         }
     }
     if choices != old {
-        choices.save(path)?;
+        choices.save(path).map_err(String::from)?;
     }
     if choices.corner != Corner::Typical {
         println!("All chips are taken as {} ones", word_of(choices.corner));

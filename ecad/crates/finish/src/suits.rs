@@ -1,7 +1,8 @@
 //! Looks at what is on a board, and says which factory can make that, where it can't, and what costs extra.
 //! The rules of the board don't count here: they may allow what nobody used, and forbid what every factory makes.
 
-use crate::doubts::{CURVES, count};
+use ecad_say::{Said, say, word};
+use crate::doubts::CURVES;
 use crate::factories::{Can, FACTORIES, Factory, Film, Sort, is_less, short};
 use crate::making::{SPECIAL, extra_for_back};
 use crate::sizes::{Limit, Sizes};
@@ -17,7 +18,7 @@ use ecad_stackup::Pressing;
 #[derive(Clone, PartialEq, Debug)]
 pub struct Point {
     /// What it is, and what would be right.
-    pub text: String,
+    pub text: Said,
     /// Where it is. Empty if it is about the whole board.
     pub nodes: Vec<NodeId>,
 }
@@ -43,10 +44,10 @@ impl Suits {
     /// In a few words.
     pub fn word(&self) -> &'static str {
         match () {
-            () if self.is_unknown => "not known",
-            () if !self.no.is_empty() => "outside its limits",
-            () if !self.dearer.is_empty() => "costs more",
-            () => "can make it",
+            () if self.is_unknown => word!("not known"),
+            () if !self.no.is_empty() => word!("outside its limits"),
+            () if !self.dearer.is_empty() => word!("costs more"),
+            () => word!("can make it"),
         }
     }
 }
@@ -79,7 +80,7 @@ fn mm(v: Nm) -> f64 {
 }
 
 impl Measured {
-    fn new(board: &Board) -> Result<Measured, String> {
+    fn new(board: &Board) -> Result<Measured, Said> {
         let flex = Flex::of(board);
         let sort = Sort::with(board, &flex);
         // The widest limit of all, so that one look is enough for every factory.
@@ -140,23 +141,42 @@ impl Measured {
     }
 }
 
-/// All of these that are smaller than `least`, in one sentence. `one` and `many` say it with the size in place
-/// of `{}`, which reads "0.1 mm" or "down to 0.1 mm".
-fn under(found: &[Found], least: f64, one: &str, many: &str, right: &str) -> Option<Point> {
+/// What is said of sizes that are smaller than they should be: how many there are and their size, which reads
+/// "0.1 mm" or "down to 0.1 mm".
+type Told = fn(usize, Said) -> Said;
+
+const TRACKS: Told = |n, size| say!("{n} track of {size}|{n} tracks of {size}");
+const GAPS: Told = |n, size| say!("{n} gap of {size} between copper|{n} gaps of {size} between copper");
+const HOLES: Told = |n, size| say!("{n} hole of {size}|{n} holes of {size}");
+const RINGS: Told = |n, size| {
+    say!("{n} hole with only {size} of copper around it|{n} holes with only {size} of copper around them")
+};
+const EDGE: Told = |n, size| say!("{n} piece of copper {size} from the edge|{n} pieces of copper {size} from the edge");
+const BETWEEN: Told = |n, size| say!("{n} gap of {size} between holes|{n} gaps of {size} between holes");
+const BESIDE: Told = |n, size| {
+    say!("{n} gap of {size} between a hole and copper|{n} gaps of {size} between holes and copper")
+};
+
+/// All of these that are smaller than `least`, in one sentence. `is_free` if that is where it costs more, and not
+/// where it ends.
+fn under(found: &[Found], least: f64, told: Told, is_free: bool) -> Option<Point> {
     let mut small: Vec<&Found> = found.iter().filter(|f| is_less(f.0, least)).collect();
     // The smallest comes first, so that this is what one sees.
     small.sort_by(|a, b| a.0.total_cmp(&b.0));
     let (first, last) = (small.first()?.0, small.last()?.0);
-    let down = if last - first < 1e-3 { "" } else { "down to " };
-    let size = format!("{down}{} mm", short((first * 1e3).round() / 1e3));
+    let size = short((first * 1e3).round() / 1e3);
+    let size = if last - first < 1e-3 { Said::measure(format!("{size} mm")) } else { say!("down to {size} mm") };
     let mut nodes: Vec<NodeId> = Vec::new();
     for n in small.iter().flat_map(|f| &f.1) {
         if !nodes.contains(n) && nodes.len() < MOST {
             nodes.push(*n);
         }
     }
-    let what = if small.len() == 1 { one } else { many }.replace("{}", &size);
-    let text = format!("{} {what}. {right} {} mm", small.len(), short(least));
+    let right = match is_free {
+        true => say!("It costs nothing extra from {} mm", short(least)),
+        false => say!("Its limit is {} mm", short(least)),
+    };
+    let text = say!("{}.", told(small.len(), size)).then(right, " ");
     Some(Point { text, nodes })
 }
 
@@ -165,20 +185,20 @@ const MOST: usize = 200;
 
 /// How each factory that we know suits a board, looking at its copper and holes and not at its rules. Fails with
 /// words if the board keeps its rules where they can't be read.
-pub fn suits(board: &Board) -> Result<Vec<Suits>, String> {
+pub fn suits(board: &Board) -> Result<Vec<Suits>, Said> {
     let m = Measured::new(board)?;
     Ok(FACTORIES.iter().map(|f| judge(*f, &m)).collect())
 }
 
 /// Whether it has plates that thick, from the same pages as its other limits for film.
 fn stiffener(factory: &Factory, s: &Stiffener) -> Option<Point> {
-    let point = |text: String| Some(Point { text, nodes: vec![s.node] });
+    let point = |text: Said| Some(Point { text, nodes: vec![s.node] });
     let has: &[f64] = match (factory.name, s.material) {
-        ("OSH Park", _) => return point(format!("{} can't be had. It glues on no plates", s.name())),
+        ("OSH Park", _) => return point(say!("{} can't be had. It glues on no plates", s.name())),
         ("JLCPCB", Material::Polyimide) => &[0.1, 0.15, 0.2, 0.225, 0.25],
         ("JLCPCB", Material::Fr4) => &[0.1, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.6],
         ("JLCPCB", Material::Steel) => &[0.1, 0.2, 0.3],
-        ("JLCPCB", Material::Aluminium) => return point(format!("{} is of aluminium. It has polyimide, FR4 and steel", s.name())),
+        ("JLCPCB", Material::Aluminium) => return point(say!("{} is of aluminium. It has polyimide, FR4 and steel", s.name())),
         _ => return None,
     };
     let is = mm(s.thickness);
@@ -186,31 +206,26 @@ fn stiffener(factory: &Factory, s: &Stiffener) -> Option<Point> {
         return None;
     }
     let all: Vec<String> = has.iter().map(f64::to_string).collect();
-    point(format!("{} is {} mm thick. Of {} it has {} mm", s.name(), short(is), s.material.in_words(), all.join(", ")))
+    point(say!("{} is {} mm thick. Of {} it has {} mm", s.name(), short(is), s.material.in_words(), all.join(", ")))
 }
 
 fn judge(factory: Factory, m: &Measured) -> Suits {
-    let whole = |text: String| Point { text, nodes: Vec::new() };
+    let whole = |text: Said| Point { text, nodes: Vec::new() };
     if let Some(why) = (factory.refuses)(m.sort) {
-        return Suits { factory, is_unknown: false, no: vec![whole(why.to_owned())], dearer: Vec::new() };
+        return Suits { factory, is_unknown: false, no: vec![whole(Said::known(why))], dearer: Vec::new() };
     }
     let Some(can) = (factory.can)(m.sort) else {
         return Suits { factory, is_unknown: true, no: Vec::new(), dearer: Vec::new() };
     };
-    let needs = "Its limit is";
-    let tracks = ("track of {}", "tracks of {}");
-    let gaps = ("gap of {} between copper", "gaps of {} between copper");
-    let holes = ("hole of {}", "holes of {}");
-    let rings = ("hole with only {} of copper around it", "holes with only {} of copper around them");
     let to_copper = can.hole_to_copper.unwrap_or(0.0);
     let mut no: Vec<Point> = [
-        under(&m.tracks, can.track, tracks.0, tracks.1, needs),
-        under(&m.gaps, can.gap, gaps.0, gaps.1, needs),
-        under(&m.holes, can.hole, holes.0, holes.1, needs),
-        under(&m.rings, can.ring, rings.0, rings.1, needs),
-        under(&m.edge, can.edge, "piece of copper {} from the edge", "pieces of copper {} from the edge", needs),
-        under(&m.between_holes, can.between_holes, "gap of {} between holes", "gaps of {} between holes", needs),
-        under(&m.hole_to_copper, to_copper, "gap of {} between a hole and copper", "gaps of {} between holes and copper", needs),
+        under(&m.tracks, can.track, TRACKS, false),
+        under(&m.gaps, can.gap, GAPS, false),
+        under(&m.holes, can.hole, HOLES, false),
+        under(&m.rings, can.ring, RINGS, false),
+        under(&m.edge, can.edge, EDGE, false),
+        under(&m.between_holes, can.between_holes, BETWEEN, false),
+        under(&m.hole_to_copper, to_copper, BESIDE, false),
     ]
     .into_iter()
     .flatten()
@@ -219,20 +234,20 @@ fn judge(factory: Factory, m: &Measured) -> Suits {
     if let Some([long, wide]) = (factory.largest)(m.sort)
         && (a > long || b > wide)
     {
-        no.push(whole(format!("The board is {a} × {b} mm. The largest is {long} × {wide} mm")));
+        no.push(whole(say!("The board is {a} × {b} mm. The largest is {long} × {wide} mm")));
     }
     no.extend(m.flex.stiffeners.iter().filter_map(|s| stiffener(&factory, s)));
-    let short_vias = |text: String| Point { text, nodes: m.short_vias.clone() };
+    let short_vias = |text: Said| Point { text, nodes: m.short_vias.clone() };
     let mut dearer = Vec::new();
     if !m.short_vias.is_empty() {
-        let n = count(m.short_vias.len(), "via ends", "vias end");
+        let what = say!("{n} via ends inside the board|{n} vias end inside the board", n = m.short_vias.len());
         match factory.short_vias {
-            Some(false) => no.push(short_vias(format!("{n} inside the board. It makes only vias that go through"))),
-            Some(true) => {
-                let presses = if m.presses > 1 { format!(", so it is pressed {} times", m.presses) } else { String::new() };
-                dearer.push(short_vias(format!("{n} inside the board{presses}. Vias that go through cost nothing extra")));
-            }
-            None => dearer.push(short_vias(format!("{n} inside the board. Its page doesn't say whether it makes them"))),
+            Some(false) => no.push(short_vias(say!("{what}. It makes only vias that go through"))),
+            Some(true) => dearer.push(short_vias(match m.presses {
+                n if n > 1 => say!("{what}, so it is pressed {n} times. Vias that go through cost nothing extra"),
+                _ => say!("{what}. Vias that go through cost nothing extra"),
+            })),
+            None => dearer.push(short_vias(say!("{what}. Its page doesn't say whether it makes them"))),
         }
     }
 
@@ -241,35 +256,43 @@ fn judge(factory: Factory, m: &Measured) -> Suits {
         found.iter().filter(|f| !is_less(f.0, least)).cloned().collect()
     };
     let cheap = can.cheap;
-    let free = "It costs nothing extra from";
+
     let more = [
-        under(&above(&m.tracks, can.track), cheap.track, tracks.0, tracks.1, free),
-        under(&above(&m.gaps, can.gap), cheap.gap, gaps.0, gaps.1, free),
-        under(&above(&m.holes, can.hole), cheap.hole, holes.0, holes.1, free),
-        under(&above(&m.rings, can.ring), cheap.ring, rings.0, rings.1, free),
+        under(&above(&m.tracks, can.track), cheap.track, TRACKS, true),
+        under(&above(&m.gaps, can.gap), cheap.gap, GAPS, true),
+        under(&above(&m.holes, can.hole), cheap.hole, HOLES, true),
+        under(&above(&m.rings, can.ring), cheap.ring, RINGS, true),
     ];
     dearer.extend(more.into_iter().flatten());
     if let Some((hole, via)) = cheap.small {
         let small: Vec<_> = m.vias.iter().filter(|(v, h)| !is_less(h.0, cheap.hole) && is_less(h.0, hole) && is_less(*v, via)).collect();
         if !small.is_empty() {
-            let n = count(small.len(), "via is", "vias are");
-            let text = format!("{n} narrower than {via} mm with a hole under {hole} mm. A via of {via} mm or a hole of {hole} mm costs nothing extra");
+            let n = small.len();
+            let what = say!("{n} via is narrower than {via} mm with a hole under {hole} mm.|{n} vias are narrower than {via} mm with a hole under {hole} mm.");
+            let text = what.then(say!("A via of {via} mm or a hole of {hole} mm costs nothing extra"), " ");
             dearer.push(Point { text, nodes: small.iter().flat_map(|v| v.1.1.iter().copied()).take(MOST).collect() });
         }
     }
     if m.sides.iter().all(|s| !s.is_empty()) {
         // The fewer of the two are the ones to move.
-        let (few, at) = if m.sides[0].len() < m.sides[1].len() { (&m.sides[0], "front") } else { (&m.sides[1], "back") };
-        let n = count(few.len(), "part is", "parts are");
-        let price = if factory.name == "JLCPCB" { format!("about {:.0} dollars", extra_for_back()) } else { "extra".to_owned() };
-        let text = format!("{n} soldered on the {at}, the rest on the other side. If the factory puts the parts on, the second side costs {price}");
-        dearer.push(Point { text, nodes: few.clone() });
+        let is_front = m.sides[0].len() < m.sides[1].len();
+        let few = &m.sides[usize::from(!is_front)];
+        let n = few.len();
+        let what = match is_front {
+            true => say!("{n} part is soldered on the front, the rest on the other side.|{n} parts are soldered on the front, the rest on the other side."),
+            false => say!("{n} part is soldered on the back, the rest on the other side.|{n} parts are soldered on the back, the rest on the other side."),
+        };
+        let price = match factory.name == "JLCPCB" {
+            true => say!("If the factory puts the parts on, the second side costs about {:.0} dollars", extra_for_back()),
+            false => say!("If the factory puts the parts on, the second side costs extra"),
+        };
+        dearer.push(Point { text: what.then(price, " "), nodes: few.clone() });
     }
     if factory.name == "PCBWay" && m.sort.film == Film::Some {
-        dearer.push(whole("It tells the price of a board with flexible parts only when asked, in 1 or 2 days".to_owned()));
+        dearer.push(whole(say!("It tells the price of a board with flexible parts only when asked, in 1 or 2 days")));
     }
     if factory.name == "JLCPCB" && m.sort.film == Film::None && m.sort.layers <= 4 && a > SPECIAL {
-        dearer.push(whole(format!("The board is {a} mm long. Up to about {SPECIAL:.0} mm there is a special price")));
+        dearer.push(whole(say!("The board is {a} mm long. Up to about {SPECIAL:.0} mm there is a special price")));
     }
     Suits { factory, is_unknown: false, no, dearer }
 }

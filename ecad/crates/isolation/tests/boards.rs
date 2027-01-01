@@ -56,7 +56,7 @@ const MAINS: Carries = Carries::Mains { volts: 250.0, is_sure: true };
 const MAYBE: Carries = Carries::Mains { volts: 250.0, is_sure: false };
 
 fn texts(b: &Board) -> Vec<String> {
-    lacks(b, &Roles::of(b)).into_iter().map(|l| l.text).collect()
+    lacks(b, &Roles::of(b)).into_iter().map(|l| l.text.into()).collect()
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn pins_too_close_for_the_mains_get_room() {
     let known = circuits(&b, &Roles::of(&b));
     // A fuse, a relay: both are the same wire.
     assert_eq!(known.wires.len(), 2);
-    let rooms: Vec<String> = make_room(&mut b, &known).unwrap().into_iter().map(|r| r.text).collect();
+    let rooms: Vec<String> = make_room(&mut b, &known).unwrap().into_iter().map(|r| r.text.into()).collect();
     assert_eq!(rooms.len(), 3, "{rooms:?}");
     assert!(rooms[0].starts_with("Slots of ") && rooms[1].starts_with("The pads of J1 are 0.05 mm smaller"), "{rooms:?}");
     let slots = || b.footprints[0].pads.iter().filter(|p| p.kind == PadKind::Mechanical);

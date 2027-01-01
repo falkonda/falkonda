@@ -38,7 +38,7 @@ pub(crate) struct Shown {
     /// For what it was worked out, without what is said to be fine.
     pub(crate) product: Product,
     pub(crate) members: Members,
-    pub(crate) bodies: Vec<Result<Arc<Body>, String>>,
+    pub(crate) bodies: Vec<Result<Arc<Body>, Said>>,
     known: Known,
     pub(crate) stood: Stood,
     pub(crate) findings: Vec<Finding>,
@@ -97,7 +97,7 @@ impl Shown {
     /// Writes all boards into one file for whoever draws the case. Gives how many parts are in it.
     pub(crate) fn write(&self, file: &Path) -> std::io::Result<usize> {
         let there = self.product.boards.iter().zip(&self.bodies).zip(&self.stood.places);
-        let one = |((b, body), place): ((&ecad_product::Used, &Result<Arc<Body>, String>), &Option<Place>)| {
+        let one = |((b, body), place): ((&ecad_product::Used, &Result<Arc<Body>, Said>), &Option<Place>)| {
             let body = body.as_ref().ok()?;
             Some((b.name.clone(), body.clone(), (*place)?))
         };

@@ -3,6 +3,7 @@
 //! Files are looked for beside the board. One belongs to a chip if the chip in it has the same name or if its pins are the
 //! same, which says more than a name. A person can say it otherwise in [`Choices`].
 
+use ecad_say::{Said, say};
 use crate::choices::{Choices, Takes};
 use crate::makers;
 use crate::pins::Worked;
@@ -112,7 +113,7 @@ pub struct Models {
     pub fits: BTreeMap<u32, Fit>,
     pub choices: Choices,
     /// What could not be read.
-    pub problems: Vec<String>,
+    pub problems: Vec<Said>,
     /// What was worked out before, by file, model and side: the volts it needs, how strong it is.
     known: Mutex<HashMap<(usize, usize, bool), Option<Strength>>>,
     /// Pins at work, by the same.
@@ -161,9 +162,9 @@ impl Models {
                             out.files.push(f);
                         }
                     }
-                    out.problems.extend(o.failed.iter().map(|f| format!("{}: {f} can't be read", path.display())));
+                    out.problems.extend(o.failed.iter().map(|f| say!("{}: {f} can't be read", path.display().to_string())));
                 }
-                Err(e) => out.problems.push(format!("{}: {e}", path.display())),
+                Err(e) => out.problems.push(say!("{}: {e}", path.display().to_string())),
             }
         }
         if !out.files.is_empty() {

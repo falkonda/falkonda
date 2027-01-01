@@ -97,7 +97,7 @@ fn small_changes_are_kept_without_words() {
     assert_eq!(p.notice(), "Saved");
     let all = p.app.store.as_ref().unwrap().versions(&path);
     assert_eq!(all.len(), 1);
-    assert_eq!(all[0].then().split(' ').next(), Some("Before:"));
+    assert_eq!(all[0].then().english().split(' ').next(), Some("Before:"));
     assert_eq!(all[0].read().unwrap()[0].1, PAIR);
     // Saved again without a change, what one has is not offered as an earlier version.
     p.command('s');

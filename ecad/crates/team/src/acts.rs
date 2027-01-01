@@ -1,5 +1,6 @@
 //! What a person does with the parts of a shared library.
 
+use ecad_say::{Said, say};
 use crate::ledger::{Change, Entry, Say, Way, now};
 use crate::sync::HERE;
 use crate::{Error, Team, failed, part};
@@ -49,7 +50,7 @@ pub struct Put {
     /// These were there already, exactly so.
     pub same: Vec<String>,
     pub refused: Vec<Refused>,
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
 }
 
 type Ready = (String, String, Vec<String>);
@@ -73,7 +74,7 @@ impl Team {
                                 let own = self.ready(&footprint, false, &to, found.doc, same, project, &mut ready, &mut out)?;
                                 ecad_parts::set_field(&mut doc, "Footprint", &own);
                             }
-                            Err(e) => out.notes.push(format!("{name} comes without its footprint: {e}")),
+                            Err(e) => out.notes.push(say!("{name} comes without its footprint: {e}")),
                         }
                         if out.refused.len() > refused {
                             continue;
@@ -274,7 +275,7 @@ impl Team {
     }
 
     /// Writes it down and brings the files up to date.
-    fn act(&mut self, changes: Vec<Change>, marks: Vec<(String, String, Say, String)>, notes: &mut Vec<String>) -> Result<(), Error> {
+    fn act(&mut self, changes: Vec<Change>, marks: Vec<(String, String, Say, String)>, notes: &mut Vec<Said>) -> Result<(), Error> {
         if self.lock.is_none() {
             return Err("this library was only opened to be read".to_owned().into());
         }

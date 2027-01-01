@@ -1,5 +1,6 @@
 //! Puts new spots on the board, and lists all needles for whoever builds the frame.
 
+use ecad_say::word;
 use crate::{On, Plan};
 use ecad_board::{Board, Edit, EditError, Layer};
 use ecad_geom::{Pt, format_mm};
@@ -7,7 +8,7 @@ use std::collections::HashSet;
 use std::fmt::Write;
 
 /// What the undo list calls it.
-pub const LABEL: &str = "Add places for test probes";
+pub const LABEL: &str = word!("Add places for test probes");
 
 /// Names for new spots, `TP1` and on, that are not taken.
 fn names(board: &Board) -> impl Iterator<Item = String> + use<> {

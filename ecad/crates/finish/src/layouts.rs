@@ -1,6 +1,7 @@
 //! Several finished boards of one schematic to choose from: the usual one, the smallest, the cheapest
 //! to make and the coolest. All are placed and routed to the end, so what they are called is measured.
 
+use ecad_say::{Said, say, word};
 use crate::build::{Built, How, Wish, build_with, missing_doubt, missing_parts};
 use crate::doubts::{About, doubts};
 use crate::facts::Facts;
@@ -76,15 +77,15 @@ pub struct Layout {
     /// What was given up for it.
     pub uses: Allowed,
     /// What sets it apart from the usual one, one thing each.
-    pub why: Vec<String>,
+    pub why: Vec<Said>,
     /// What about it costs extra.
-    pub extras: Vec<String>,
+    pub extras: Vec<Said>,
 }
 
 /// A step to a smaller board is only worth what it costs if it saves at least this part of the area.
 const WORTH: f64 = 0.04;
-const CLOSE: &str = "the parts as close as everything still gets connected";
-const BOTH: &str = "parts on both sides";
+const CLOSE: &str = word!("the parts as close as everything still gets connected");
+const BOTH: &str = word!("parts on both sides");
 /// Boards on which nothing gets warmer than this above the air have no need of a cool layout.
 const WARM: f64 = 20.0;
 /// A layout is only cooler if the difference is more than what the simulation is worth.
@@ -225,7 +226,7 @@ pub fn layouts(
     let goes_on = || !only_smaller && !watch.is_stopped();
     if layers > 2 && goes_on() {
         if let Some(mut l) = maker.make(&Plan { name: "two-layers".into(), layers: Some(2), ..usual.clone() })? {
-            l.why.push("2 copper layers".into());
+            l.why.push(say!("2 copper layers"));
             made(&l);
             all.push(l);
         }
@@ -233,7 +234,7 @@ pub fn layouts(
     if is_warm && goes_on() {
         let how = How { cool: true, ..how };
         if let Some(mut l) = maker.make(&Plan { name: "cool".into(), how, ..usual.clone() })? {
-            l.why.push("more room, and hot parts away from each other".into());
+            l.why.push(say!("more room, and hot parts away from each other"));
             made(&l);
             all.push(l);
         }
@@ -249,12 +250,12 @@ pub fn layouts(
         (true, CLOSE, &|_| ()),
         (
             allowed.small_parts && can_shrink(design, libraries, &heat),
-            "resistors and capacitors in smaller packages",
+            word!("resistors and capacitors in smaller packages"),
             &|p| p.how.swaps = Some(&heat),
         ),
         (allowed.both_sides, BOTH, &|p| p.how.both_sides = true),
-        (allowed.fine && can_be_finer(project), "tracks of 0.12 mm and vias of 0.45 mm", &|p| p.fine = true),
-        (allowed.layers, "two copper layers more", &|p| p.layers = Some(layers + 2)),
+        (allowed.fine && can_be_finer(project), word!("tracks of 0.12 mm and vias of 0.45 mm"), &|p| p.fine = true),
+        (allowed.layers, word!("two copper layers more"), &|p| p.layers = Some(layers + 2)),
     ];
     let mut count = 1;
     for (_, what, change) in steps.into_iter().filter(|s| s.0) {
@@ -275,10 +276,10 @@ pub fn layouts(
         if what == BOTH && l.facts.on_back <= all[0].facts.on_back {
             next.how.both_sides = false;
             if why.is_empty() {
-                why.push(CLOSE.to_owned());
+                why.push(Said::known(CLOSE));
             }
         } else {
-            why.push(what.to_owned());
+            why.push(Said::known(what));
         }
         plan = next;
         l.uses.both_sides = l.facts.on_back > all[0].facts.on_back;

@@ -292,7 +292,7 @@ fn cut(whole: &Whole, tree: &Bundle, strands: &[Strand], colors: &[Vec<Option<Co
     }
     let kept: Vec<usize> = (0..splices.len()).filter(|i| !splices[*i].1.is_empty()).collect();
     let place = |i: usize| kept.iter().position(|k| *k == i).unwrap_or(0);
-    let title = |at: Option<At>| at.map(|n| whole.title(n)).unwrap_or_default();
+    let title = |at: Option<At>| at.map(|n| String::from(whole.title(n))).unwrap_or_default();
     let long = |ways: &[usize]| (ways.iter().map(|w| tree.ways[*w].length_mm).sum::<f64>() * 10.0).round() / 10.0;
     let color = |s: &Strand| colors[s.link][s.wire].or(Color::parse("WH")).unwrap_or_else(|| fitting(None, &[]));
     let mut runs: Vec<Run> = Vec::new();
@@ -406,7 +406,7 @@ pub fn orders(all: &[Harness]) -> Vec<Order> {
         }
         for r in &h.runs {
             if let Some(w) = r.wire_mm2 {
-                long(format!("wire {} {}", wire_name(w), r.color.name()), r.length_mm);
+                long(format!("wire {} {}", wire_name(w), r.color.name().english()), r.length_mm);
             }
         }
         for (t, w) in h.trunks.iter().zip(&h.tree.ways) {

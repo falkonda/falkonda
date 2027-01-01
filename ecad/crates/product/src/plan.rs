@@ -179,7 +179,7 @@ fn notes(h: &Harness) -> Notes {
     let mut colors: Vec<_> = h.runs.iter().map(|r| r.color).collect();
     colors.sort_unstable();
     colors.dedup();
-    let names: Vec<String> = colors.iter().map(|c| format!("{c} {}", c.name())).collect();
+    let names: Vec<String> = colors.iter().map(|c| format!("{c} {}", c.name().english())).collect();
     out.push(format!("Colours: {}.", names.join(", ")));
     if h.runs.iter().any(|r| r.twisted.is_some()) {
         out.push("Twist the two wires of a pair with each other over their whole length.".to_owned());

@@ -3,6 +3,7 @@
 //! Both boards have the same coordinates, as if one looked through them from above. A plug that is on the front of one
 //! board is met by one on the back of the other.
 
+use ecad_say::{Said, say};
 use crate::{Pair, Size};
 use ecad_board::{BLANK, Board, Edit, EditError, Footprint, Layer, PadKind};
 use ecad_finish::Limit;
@@ -25,24 +26,24 @@ const MOST: f64 = 0.6;
 
 pub struct Laid {
     pub board: Board,
-    pub notes: Vec<String>,
-    pub doubts: Vec<String>,
+    pub notes: Vec<Said>,
+    pub doubts: Vec<Said>,
     /// The least gap between copper and edge that the plugs leave, if it is less than usual, in millimetres.
     pub edge_gap: Option<f64>,
 }
 
-pub fn lay(schematic: &Path, path: &Path, other: Option<&Board>, name: &str, pairs: &[Pair], size: Size, libraries: &Libraries) -> Result<Laid, String> {
+pub fn lay(schematic: &Path, path: &Path, other: Option<&Board>, name: &str, pairs: &[Pair], size: Size, libraries: &Libraries) -> Result<Laid, Said> {
     let design = Design::load(schematic).map_err(|e| e.to_string())?;
     let mut board = Board::open_as(path, BLANK).map_err(|e| e.to_string())?;
     let parts = design.components(&Nets::new(&design), Audience::Board);
     let done = ecad_update::apply(&mut board, &parts, &design.variants(), libraries, &Default::default()).map_err(|e| e.to_string())?;
-    let mut out = Laid { board, notes: Vec::new(), doubts: done.notes.iter().map(ToString::to_string).collect(), edge_gap: None };
+    let mut out = Laid { board, notes: Vec::new(), doubts: done.notes.iter().map(|n| n.to_string().into()).collect(), edge_gap: None };
     let plugged: Vec<&Pair> = pairs.iter().filter(|p| p.mate.by == By::Plugged && !p.mate.footprint.is_empty()).collect();
     if plugged.is_empty() {
         return Ok(out);
     }
     let Some(other) = other.filter(|b| plugged.iter().any(|p| b.footprint(&p.part.reference).is_some())) else {
-        out.doubts.push(format!("{name} has no board yet, so the plugs don't lie where they meet. Begin again once it has one, or place them by hand"));
+        out.doubts.push(say!("{name} has no board yet, so the plugs don't lie where they meet. Begin again once it has one, or place them by hand"));
         return Ok(out);
     };
     let met: Vec<(&Footprint, &Pair)> = plugged.iter().filter_map(|p| Some((other.footprint(&p.part.reference)?, *p))).collect();
@@ -64,14 +65,21 @@ pub fn lay(schematic: &Path, path: &Path, other: Option<&Board>, name: &str, pai
     });
     laid.map_err(|e: EditError| e.to_string())?;
     if off.is_empty() {
-        let side = if side == Layer::B_CU { "The new board lies under" } else { "The plugs are on the back of the new board, which lies over" };
-        out.notes.push(format!("{side} {name}, and every pin meets its own"));
+        out.notes.push(if side == Layer::B_CU {
+            say!("The new board lies under {name}, and every pin meets its own")
+        } else {
+            say!("The plugs are on the back of the new board, which lies over {name}, and every pin meets its own")
+        });
     } else {
-        out.doubts.push(format!("The pads of {} don't lie like those they meet. Look at the drawings of both plugs", off.join(", ")));
+        out.doubts.push(say!("The pads of {} don't lie like those they meet. Look at the drawings of both plugs", off.join(", ")));
     }
     if !turned.is_empty() {
-        let (are, them) = if turned.len() == 1 { ("is", "it") } else { ("are", "them") };
-        out.doubts.push(format!("{} of {name} {are} drawn on the other side than the rest of its plugs. Solder {them} to the side of the new board", turned.join(", ")));
+        let all = turned.join(", ");
+        out.doubts.push(if turned.len() == 1 {
+            say!("{all} of {name} is drawn on the other side than the rest of its plugs. Solder it to the side of the new board")
+        } else {
+            say!("{all} of {name} are drawn on the other side than the rest of its plugs. Solder them to the side of the new board")
+        });
     }
     edge(&mut out, other, name, &met.iter().map(|m| m.0).collect::<Vec<_>>(), size).map_err(|e| e.to_string())?;
     Ok(out)
@@ -189,12 +197,12 @@ fn edge(out: &mut Laid, other: &Board, name: &str, plugs: &[&Footprint], size: S
     if let (true, Some(ring)) = (is_same, &ring) {
         out.edge_gap = narrow(&out.board, ring);
     }
-    let screws = match holes.len() {
-        0 => String::new(),
-        1 => ", with its screw hole".to_owned(),
-        n => format!(", with its {n} screw holes"),
-    };
-    out.notes.push(if is_same { format!("Its edge is that of {name}{screws}") } else { "Its edge goes around the plugs. Make it as large as you need".to_owned() });
+    out.notes.push(match holes.len() {
+        _ if !is_same => say!("Its edge goes around the plugs. Make it as large as you need"),
+        0 => say!("Its edge is that of {name}"),
+        1 => say!("Its edge is that of {name}, with its screw hole"),
+        n => say!("Its edge is that of {name}, with its {n} screw holes"),
+    });
     Ok(())
 }
 

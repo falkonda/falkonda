@@ -68,7 +68,7 @@ fn change(
         return Ok(None);
     }
     if let Some(of) = Limit::ALL.into_iter().find(|l| l.word() == name) {
-        return sizes.set_limit(of, length(value)?.unwrap_or(of.usual())).map(|()| None);
+        return sizes.set_limit(of, length(value)?.unwrap_or(of.usual())).map(|()| None).map_err(String::from);
     }
     let (class, what) = name.rsplit_once('.').unwrap_or((ALL_NETS, name));
     let size = Size::ALL.into_iter().find(|s| s.word() == what);
@@ -83,11 +83,11 @@ fn change(
         sizes.add_class(class)?;
     }
     match size {
-        Some(size) => sizes.set(class, size, length(value)?),
+        Some(size) => sizes.set(class, size, length(value)?).map(|n| n.map(String::from)).map_err(String::from),
         None => {
             let nets: Vec<String> =
                 value.split(',').map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).collect();
-            sizes.add_nets(class, &nets).map(|()| None)
+            sizes.add_nets(class, &nets).map(|()| None).map_err(String::from)
         }
     }
 }
@@ -119,14 +119,14 @@ fn tell(board: &Board, sizes: &Sizes, sort: Sort) {
     for f in FACTORIES {
         let verdict = match f.judge(sizes, sort) {
             Verdict::Fine => "yes".to_owned(),
-            Verdict::Limits(w) => format!("yes. {w}"),
-            Verdict::Dearer(w) => format!("costs more. {w}"),
-            Verdict::No(w) => format!("no. {w}"),
+            Verdict::Limits(w) => format!("yes. {}", w.english()),
+            Verdict::Dearer(w) => format!("costs more. {}", w.english()),
+            Verdict::No(w) => format!("no. {}", w.english()),
             Verdict::Unknown => "its page says nothing about such a board".to_owned(),
         };
         println!("  {:<10} {verdict} ({}, read {})", f.name, f.page, f.read);
     }
     for words in too_large(board, &Roles::of(board), sizes) {
-        println!("\nwarning: {words}");
+        println!("\nwarning: {}", words.english());
     }
 }

@@ -115,7 +115,7 @@ fn fixed(board: &Board, tip: &Tip) -> Board {
     let mut board = board.clone();
     let fix = tip.fix.clone().expect("a fix");
     let Change::Board(change) = fix.change else { panic!("not of a board") };
-    board.edit(&fix.label, |e| change(e)).unwrap();
+    board.edit(fix.label.clone(), |e| change(e)).unwrap();
     board
 }
 
@@ -131,8 +131,8 @@ fn sees_a_gap_in_the_ground() {
     d.planes[0].2 = SLOT;
     let tip = only(&d.board());
     // The pair does not mind much, as its two currents meet at the brim.
-    assert_eq!((tip.key, &*tip.title), ("plane-gap", "CLK crosses a gap in GND"));
-    assert!(tip.says.contains("CLK (clock) has to go 14 mm around"), "{}", tip.says);
+    assert_eq!((tip.key, tip.title.english()), ("plane-gap", "CLK crosses a gap in GND"));
+    assert!(tip.says.contains("CLK (clock) has to go 14 mm around"), "{}", tip.says.english());
     // Up to the end of the slot.
     let at = tip.at.unwrap();
     assert!((f64::from(at.x) * 1e-6 - 50.0).abs() < 1.1 && at.y == 30_000_000, "{at:?}");
@@ -152,7 +152,7 @@ fn says_what_cuts_the_ground_and_what_a_signal_bears() {
     assert_eq!(troubles(&d, "/CLK")[0].cause, None);
     d.copper.push(track("/LED", "In1.Cu", 0.2, &[(50.0, 1.0), (50.0, 44.0)]));
     let [clock] = &troubles(&d, "/CLK")[..] else { panic!() };
-    assert_eq!(clock.cause.as_deref(), Some("The track of LED cuts it open on In1.Cu. Lay that one on another layer there."));
+    assert_eq!(clock.cause.as_ref().map(|c| c.english()), Some("The track of LED cuts it open on In1.Cu. Lay that one on another layer there."));
     assert!(clock.is_flaw() && clock.over.len() == 2 && (13.0..15.0).contains(&clock.aside.unwrap()));
     // A pair bears the same gap, and this is known, too.
     let [pair] = &troubles(&d, "/USB_D+")[..] else { panic!() };
@@ -185,8 +185,8 @@ fn wants_a_way_for_the_return_current() {
     d.clock = "/DDR_A3";
     let board = d.board();
     let tip = only(&board);
-    assert_eq!((tip.key, &*tip.title), ("return-via", "DDR_A3 needs a GND via beside it"));
-    assert!(tip.says.contains("DDR_A3 (DDR memory) changes layers here"), "{}", tip.says);
+    assert_eq!((tip.key, tip.title.english()), ("return-via", "DDR_A3 needs a GND via beside it"));
+    assert!(tip.says.contains("DDR_A3 (DDR memory) changes layers here"), "{}", tip.says.english());
     let better = fixed(&board, &tip);
     assert_eq!(better.vias.len(), board.vias.len() + 1);
     let left = tips(&better);
@@ -200,7 +200,7 @@ fn covers_a_layer_with_ground() {
     let title = "CLK and 2 other fast signals have no ground";
     let board = d.board();
     let tip = only(&board);
-    assert_eq!((tip.key, &*tip.title), ("no-ground", title));
+    assert_eq!((tip.key, tip.title.english()), ("no-ground", title));
     assert_eq!(tip.fix.as_ref().unwrap().label, "Cover In1.Cu with GND");
     let mut better = fixed(&board, &tip);
     // Until the copper has flowed in, nobody knows.
@@ -213,7 +213,7 @@ fn covers_a_layer_with_ground() {
     // It is best to have it before the first track.
     d.copper.clear();
     let tip = only(&d.board());
-    assert_eq!((tip.key, &*tip.title, tip.fix.is_some()), ("no-ground", title, true));
+    assert_eq!((tip.key, tip.title.english(), tip.fix.is_some()), ("no-ground", title, true));
 }
 
 #[test]
@@ -227,7 +227,7 @@ fn sees_where_ground_ends() {
     let all = bare(tips(&board));
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].title, "CLK and 2 other fast signals have no ground");
-    assert!(all[0].says.starts_with("For 30 mm there is neither"), "{}", all[0].says);
+    assert!(all[0].says.starts_with("For 30 mm there is neither"), "{}", all[0].says.english());
     // More of it is no way out here.
     assert!(all[0].fix.is_none());
 
@@ -252,8 +252,8 @@ fn compares_impedances() {
     let board = d.board();
     let tip = only(&board);
     assert_eq!(tip.key, "impedance");
-    assert!(tip.title.ends_with("Ω instead of 90 Ω"), "{}", tip.title);
-    assert!(tip.says.starts_with("USB 2.0 wants 76 to 104 Ω."), "{}", tip.says);
+    assert!(tip.title.ends_with("Ω instead of 90 Ω"), "{}", tip.title.english());
+    assert!(tip.says.starts_with("USB 2.0 wants 76 to 104 Ω."), "{}", tip.says.english());
     let left = tips(&fixed(&board, &tip));
     assert!(left.is_empty(), "{left:#?}");
 }
@@ -266,7 +266,7 @@ fn does_not_judge_impedances_without_a_stack() {
     let board = d.board();
     let tip = only(&board);
     assert_eq!(tip.key, "layer-stack");
-    assert!(tip.says.starts_with("The right width of 2 fast tracks"), "{}", tip.says);
+    assert!(tip.says.starts_with("The right width of 2 fast tracks"), "{}", tip.says.english());
     let left = tips(&fixed(&board, &tip));
     assert!(left.iter().all(|t| t.key == "impedance"), "now they can be judged: {left:#?}");
 }
@@ -293,7 +293,7 @@ fn measures_pairs() {
     assert!(
         tip.says.starts_with("USB_D- is 12 mm longer than USB_D+, so it arrives 72 ps later."),
         "{}",
-        tip.says
+        tip.says.english()
     );
 }
 
@@ -390,7 +390,7 @@ fn brings_capacitors_to_their_chip() {
     let tips = places(&board);
     assert_eq!(tips.len(), 1, "{tips:#?}");
     assert_eq!(tips[0].title, "U1 needs a capacitor closer to its supply pin");
-    assert!(tips[0].says.starts_with("C1, the nearest on +3V3, is 37 mm away"), "{}", tips[0].says);
+    assert!(tips[0].says.starts_with("C1, the nearest on +3V3, is 37 mm away"), "{}", tips[0].says.english());
     assert_eq!(tips[0].fix.as_ref().unwrap().label, "Move C1 to U1");
     let better = fixed(&board, &tips[0]);
     assert!(places(&better).is_empty());
@@ -427,8 +427,8 @@ fn misses_a_capacitor() {
     let board = placing(2, (28.0, 28.0), "+1V8", connector);
     let tips = advisor(&board).places(&board);
     assert_eq!(tips.len(), 1, "{tips:#?}");
-    assert_eq!((tips[0].key, &*tips[0].title), ("no-capacitor", "U1 has no capacitor on +3V3"));
-    assert!(tips[0].says.contains("right at pin 8"), "{}", tips[0].says);
+    assert_eq!((tips[0].key, tips[0].title.english()), ("no-capacitor", "U1 has no capacitor on +3V3"));
+    assert!(tips[0].says.contains("right at pin 8"), "{}", tips[0].says.english());
 }
 
 /// A converter that steps up, with its output capacitor so far to the right of the diode.
@@ -462,7 +462,7 @@ fn knows_where_the_output_capacitor_of_a_step_up_converter_belongs() {
     let board = stepping_up(12.0);
     let tips = advisor(&board).places(&board);
     assert_eq!(tips.len(), 1, "{tips:#?}");
-    assert_eq!((tips[0].key, &*tips[0].title), ("far-capacitor", "The output capacitor is too far from D1"));
+    assert_eq!((tips[0].key, tips[0].title.english()), ("far-capacitor", "The output capacitor is too far from D1"));
     let better = fixed(&board, &tips[0]);
     assert!(advisor(&better).places(&better).is_empty());
 }
@@ -475,9 +475,9 @@ fn why(board: &Board, name: &str) -> Vec<Because> {
 
 fn settled(board: &Board, because: &[Because]) -> Board {
     let fix = because.iter().find_map(|b| b.fix.as_ref()).expect("there is a way to mend it");
-    let Change::Board(change) = &fix.change else { panic!("{}", fix.label) };
+    let Change::Board(change) = &fix.change else { panic!("{}", fix.label.english()) };
     let mut board = board.clone();
-    board.edit(&fix.label, |e| change(e)).unwrap();
+    board.edit(fix.label.clone(), |e| change(e)).unwrap();
     board
 }
 
@@ -486,14 +486,14 @@ fn a_capacitor_says_whether_it_is_near_enough() {
     let near = placing(2, (28.0, 28.0), "+3V3", "");
     let says = why(&near, "C1");
     assert_eq!((says.len(), says[0].verdict), (1, Verdict::Good), "{says:#?}");
-    assert!(says[0].says.starts_with("4.5 mm from U1 on +3V3."), "{}", says[0].says);
+    assert!(says[0].says.starts_with("4.5 mm from U1 on +3V3."), "{}", says[0].says.english());
     assert!(why(&near, "U1").iter().all(|b| b.verdict != Verdict::Flaw));
 
     let far = placing(2, (60.0, 28.0), "+3V3", "");
     for part in ["C1", "U1"] {
         let says = why(&far, part);
         assert_eq!(says[0].verdict, Verdict::Flaw, "{says:#?}");
-        assert!(says[0].says.contains("37 mm are too far"), "{}", says[0].says);
+        assert!(says[0].says.contains("37 mm are too far"), "{}", says[0].says.english());
         assert_eq!(why(&settled(&far, &says), part)[0].verdict, Verdict::Good);
     }
     // Both tell of the same thing, so the board has one flaw.

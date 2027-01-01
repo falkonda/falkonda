@@ -1,24 +1,25 @@
 //! The colours of wires, by the letters of IEC 60757, and which wire gets which: ground is black and a supply red, as
 //! people expect, and no two signals of a cable look alike.
 
+use ecad_say::{Said, say, word};
 use crate::member::Net;
 use ecad_roles::NetKind;
 use std::fmt;
 
 /// Letters, the name, and how it looks.
 const ALL: [(&str, &str, [f32; 3]); 12] = [
-    ("BK", "black", [0.07, 0.07, 0.08]),
-    ("RD", "red", [0.80, 0.12, 0.10]),
-    ("YE", "yellow", [0.93, 0.78, 0.16]),
-    ("GN", "green", [0.20, 0.58, 0.33]),
-    ("BU", "blue", [0.20, 0.42, 0.75]),
-    ("WH", "white", [0.90, 0.90, 0.88]),
-    ("OG", "orange", [0.88, 0.47, 0.14]),
-    ("VT", "violet", [0.50, 0.34, 0.62]),
-    ("BN", "brown", [0.42, 0.26, 0.15]),
-    ("GY", "grey", [0.55, 0.56, 0.58]),
-    ("PK", "pink", [0.92, 0.60, 0.68]),
-    ("TQ", "turquoise", [0.20, 0.68, 0.68]),
+    ("BK", word!("black"), [0.07, 0.07, 0.08]),
+    ("RD", word!("red"), [0.80, 0.12, 0.10]),
+    ("YE", word!("yellow"), [0.93, 0.78, 0.16]),
+    ("GN", word!("green"), [0.20, 0.58, 0.33]),
+    ("BU", word!("blue"), [0.20, 0.42, 0.75]),
+    ("WH", word!("white"), [0.90, 0.90, 0.88]),
+    ("OG", word!("orange"), [0.88, 0.47, 0.14]),
+    ("VT", word!("violet"), [0.50, 0.34, 0.62]),
+    ("BN", word!("brown"), [0.42, 0.26, 0.15]),
+    ("GY", word!("grey"), [0.55, 0.56, 0.58]),
+    ("PK", word!("pink"), [0.92, 0.60, 0.68]),
+    ("TQ", word!("turquoise"), [0.20, 0.68, 0.68]),
 ];
 const BLACK: u8 = 0;
 const RED: u8 = 1;
@@ -57,9 +58,9 @@ impl Color {
     }
 
     /// `white with black`.
-    pub fn name(self) -> String {
-        let of = |i: u8| ALL[i as usize].1;
-        self.stripe.map_or(of(self.base).to_owned(), |s| format!("{} with {}", of(self.base), of(s)))
+    pub fn name(self) -> Said {
+        let of = |i: u8| Said::known(ALL[i as usize].1);
+        self.stripe.map_or(of(self.base), |s| say!("{} with {}", of(self.base), of(s)))
     }
 
     /// How it looks, and its stripe.
@@ -108,7 +109,7 @@ mod tests {
     fn reads_and_writes_the_usual_letters() {
         for (text, code, name) in [("rd", "RD", "red"), ("white", "WH", "white"), ("WHBK", "WHBK", "white with black"), ("green/yellow", "GNYE", "green with yellow"), ("BKBK", "BK", "black")] {
             let c = Color::parse(text).unwrap_or_else(|| panic!("{text}"));
-            assert_eq!((c.code().as_str(), c.name().as_str()), (code, name));
+            assert_eq!((c.code().as_str(), c.name().english()), (code, name));
             assert_eq!(Color::parse(&c.code()), Some(c));
         }
         assert!(Color::parse("ruby").is_none() && Color::parse("").is_none() && Color::parse("é1é").is_none());

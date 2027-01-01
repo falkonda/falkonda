@@ -3,6 +3,7 @@
 //! Rays run through the case along the way that a plug goes, from outside, and tell where there is material. So
 //! nothing has to be known about how the case was drawn: any opening counts, whatever its shape and its slopes.
 
+use ecad_say::{Said, say};
 use crate::case::Case;
 use crate::fitted::Seat;
 use crate::tree::{P, add, dot, mul, size};
@@ -28,12 +29,12 @@ pub struct Meeting {
     pub footprint: usize,
     pub name: String,
     /// `USB-C`, `button`.
-    pub what: String,
+    pub what: Said,
     pub level: Level,
     /// One line that says it all.
-    pub title: String,
+    pub title: Said,
     /// What to do about it. Empty if there is nothing to do.
-    pub help: String,
+    pub help: Said,
     /// The room between it and the edges of its opening: left, right, below and above, as one sees it who looks at the
     /// case from outside. Endless where there is no edge near.
     pub gaps: Option<[f64; 4]>,
@@ -190,22 +191,43 @@ fn is_shell(case: &Case, piece: usize) -> bool {
 }
 
 /// `0.5 mm to the right and 0.3 mm up`, as seen from outside.
-fn toward([u, v]: [f64; 2], least: f64) -> String {
-    let one = |d: f64, less: &str, more: &str| (d.abs() >= least).then(|| format!("{:.1} mm {}", d.abs(), if d < 0.0 { less } else { more }));
-    let all: Vec<String> = [one(u, "to the left", "to the right"), one(v, "down", "up")].into_iter().flatten().collect();
-    all.join(" and ")
+fn toward([u, v]: [f64; 2], least: f64) -> Said {
+    let is_far = |d: f64| d.abs() >= least;
+    let across = is_far(u).then(|| if u < 0.0 { say!("{:.1} mm to the left", -u) } else { say!("{:.1} mm to the right", u) });
+    let along = is_far(v).then(|| if v < 0.0 { say!("{:.1} mm down", -v) } else { say!("{:.1} mm up", v) });
+    match (across, along) {
+        (Some(a), Some(b)) => say!("{a} and {b}"),
+        (a, b) => a.or(b).unwrap_or_default(),
+    }
 }
 
-const SIDES: [&str; 4] = ["at the left", "at the right", "below", "above"];
+/// Of the sides in the order of [`Meeting::gaps`].
+fn at_side(side: usize) -> Said {
+    match side {
+        0 => say!("at the left"),
+        1 => say!("at the right"),
+        2 => say!("below"),
+        _ => say!("above"),
+    }
+}
+
+fn gap_at(side: usize, gap: f64) -> Said {
+    match side {
+        0 => say!("{gap:.1} mm at the left"),
+        1 => say!("{gap:.1} mm at the right"),
+        2 => say!("{gap:.1} mm below"),
+        _ => say!("{gap:.1} mm above"),
+    }
+}
 
 fn narrowest(g: &[f64; 4]) -> (usize, f64) {
     g.iter().copied().enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, f64::INFINITY))
 }
 
 /// `0.1 mm at the left, 1.1 mm at the right`.
-fn around(g: &[f64; 4]) -> String {
-    let near = g.iter().zip(SIDES).filter(|(g, _)| **g < LOOSE);
-    near.map(|(g, side)| format!("{:.1} mm {side}", tenths(*g))).collect::<Vec<_>>().join(", ")
+fn around(g: &[f64; 4]) -> Said {
+    let near = g.iter().enumerate().filter(|(_, g)| **g < LOOSE);
+    Said::join(near.map(|(side, g)| gap_at(side, tenths(*g))), ", ")
 }
 
 /// An opening that is somewhere else than it should be.
@@ -277,20 +299,20 @@ fn meeting(case: &Case, seat: &Seat, all: &[Want], index: usize, want: &Want, ow
         .collect();
     let look = Look { sight: &sight, want, others: &others };
     let what = match want.what {
-        What::Plug(p) => p.name,
-        What::Button => "button",
-        What::Knob => "knob",
-        What::Lamp => "lamp",
-        What::Screen => "screen",
-        What::Hears => "sound or air",
+        What::Plug(p) => Said::known(p.name),
+        What::Button => say!("button"),
+        What::Knob => say!("knob"),
+        What::Lamp => say!("lamp"),
+        What::Screen => say!("screen"),
+        What::Hears => say!("sound or air"),
     };
     let mut out = Meeting {
         footprint: want.footprint,
         name: want.name.clone(),
-        what: what.to_owned(),
+        what,
         level: Level::Good,
-        title: String::new(),
-        help: String::new(),
+        title: Said::default(),
+        help: Said::default(),
         gaps: None,
         off: None,
         behind: None,
@@ -308,7 +330,7 @@ fn meeting(case: &Case, seat: &Seat, all: &[Want], index: usize, want: &Want, ow
         What::Hears => look.hears(&mut out),
     }
     if want.is_guess && out.level > Level::Note {
-        out.help.push_str(" There is no 3D model of this part, so its place is an estimate.");
+        out.help = std::mem::take(&mut out.help).then(say!("There is no 3D model of this part, so its place is an estimate."), " ");
     }
     out
 }
@@ -319,8 +341,8 @@ struct Look<'a> {
     others: &'a [[f64; 2]],
 }
 
-fn say(out: &mut Meeting, level: Level, title: String, help: &str) {
-    (out.level, out.title, out.help) = (level, title, help.to_owned());
+fn say(out: &mut Meeting, level: Level, title: Said, help: Said) {
+    (out.level, out.title, out.help) = (level, title, help);
 }
 
 impl Look<'_> {
@@ -339,31 +361,31 @@ impl Look<'_> {
     }
 
     /// Tells that the opening is not in the middle, if so.
-    fn moved(&self, out: &mut Meeting, g: &[f64; 4], what: &str) -> bool {
+    fn moved(&self, out: &mut Meeting, g: &[f64; 4], what: &Said) -> bool {
         let d = off(g);
         out.off = Some(d);
         if d[0].abs().max(d[1].abs()) < OFF {
             return false;
         }
-        let title = format!("The opening for {what} is {} too far {}", mm1(d), side_words(d));
-        say(out, Level::Doubt, title, &format!("Move the opening {}, or the part the other way. Room now: {}.", toward([-d[0], -d[1]], 0.1), around(g)));
+        let title = say!("The opening for {what} is {} too far {}", mm1(d), side_words(d));
+        say(out, Level::Doubt, title, say!("Move the opening {}, or the part the other way. Room now: {}.", toward([-d[0], -d[1]], 0.1), around(g)));
         true
     }
 
     fn plug(&self, plug: &crate::want::Plug, out: &mut Meeting) {
         let (w, s) = (self.want, self.sight);
         let nose = plug.nose.unwrap_or(w.front);
-        let what = format!("{} ({})", w.name, plug.name);
+        let what = say!("{} ({})", w.name, Said::known(plug.name));
         let ahead = |u: f64, v: f64| s.is_free(u, v, 0.0);
         if !ahead(0.0, 0.0) {
             let found = beside(s, [0.5 * nose.wide, 0.5 * nose.high], self.others);
             return match found {
                 Some(b) => {
                     out.off = Some(b.off);
-                    say(out, Level::Wrong, format!("The opening for {what} is {}, so no plug goes in", toward(b.off, 0.1)), &format!("Move the opening {}, or the part.", toward(b.off.map(|v| -v), 0.1)));
+                    say(out, Level::Wrong, say!("The opening for {what} is {}, so no plug goes in", toward(b.off, 0.1)), say!("Move the opening {}, or the part.", toward(b.off.map(|v| -v), 0.1)));
                 }
-                None if plug.is_outer => say(out, Level::Wrong, format!("The case is closed in front of {what}"), &format!("Make an opening of at least {} there.", nose.says())),
-                None => say(out, Level::Note, format!("The case is closed in front of {what}"), "Fine if what goes there stays inside, or the cable leaves the case somewhere else."),
+                None if plug.is_outer => say(out, Level::Wrong, say!("The case is closed in front of {what}"), say!("Make an opening of at least {} there.", nose.says())),
+                None => say(out, Level::Note, say!("The case is closed in front of {what}"), say!("Fine if what goes there stays inside, or the cable leaves the case somewhere else.")),
             };
         }
         let mut g = gaps(&ahead, &nose);
@@ -378,7 +400,7 @@ impl Look<'_> {
             }
         }
         if g.iter().all(|g| *g > LOOSE) {
-            return say(out, Level::Good, format!("Nothing is in the way of {what}"), "");
+            return say(out, Level::Good, say!("Nothing is in the way of {what}"), Said::default());
         }
         out.gaps = Some(g);
         out.behind = self.wall(&outline, &g, deep);
@@ -387,8 +409,8 @@ impl Look<'_> {
             return say(
                 out,
                 Level::Wrong,
-                format!("The plug for {what} doesn't go in: {:.1} mm are missing {}", -least, SIDES[side]),
-                &format!("The plug is {}. {}", nose.says(), widen(&ahead, &nose, &g)),
+                say!("The plug for {what} doesn't go in: {:.1} mm are missing {}", -least, at_side(side)),
+                say!("The plug is {}. {}", nose.says(), widen(&ahead, &nose, &g)),
             );
         }
         let behind = out.behind.unwrap_or(0.0);
@@ -402,12 +424,12 @@ impl Look<'_> {
                 let short = behind - plug.reach;
                 let level = if short < 0.3 { Level::Doubt } else { Level::Wrong };
                 out.gaps = Some(own);
-                let cure = shifted(&outside, &grip, &own).map_or_else(|| format!("Make the opening at least {} there", Outline::new(grip.wide + 0.6, grip.high + 0.6, grip.round).says()), |by| format!("The opening is large enough: move it {by}"));
+                let cure = shifted(&outside, &grip, &own).map_or_else(|| say!("Make the opening at least {} there", Outline::new(grip.wide + 0.6, grip.high + 0.6, grip.round).says()), |by| say!("The opening is large enough: move it {by}"));
                 return say(
                     out,
                     level,
-                    format!("The plug for {what} stops {short:.1} mm before it is in: its grip is too large for the opening, by {:.1} mm {}", -lack, SIDES[side]),
-                    &format!("The socket lies {behind:.1} mm behind the outside of the case. {cure}, or bring the socket closer. Grips differ from cable to cable."),
+                    say!("The plug for {what} stops {short:.1} mm before it is in: its grip is too large for the opening, by {:.1} mm {}", -lack, at_side(side)),
+                    say!("The socket lies {behind:.1} mm behind the outside of the case. {cure}, or bring the socket closer. Grips differ from cable to cable."),
                 );
             }
             if lack < least.1 {
@@ -423,14 +445,14 @@ impl Look<'_> {
         }
         let (side, least) = least;
         if least < TIGHT {
-            return say(out, Level::Doubt, format!("The opening for {what} is tight: {:.1} mm of room {}", least.max(0.0), SIDES[side]), "Printed cases come out up to 0.2 mm smaller. Make it a little larger.");
+            return say(out, Level::Doubt, say!("The opening for {what} is tight: {:.1} mm of room {}", least.max(0.0), at_side(side)), say!("Printed cases come out up to 0.2 mm smaller. Make it a little larger."));
         }
-        say(out, Level::Good, format!("The plug for {what} goes in, with {} of room", mm((least * 10.0).round() / 10.0)), "");
+        say(out, Level::Good, say!("The plug for {what} goes in, with {} of room", mm((least * 10.0).round() / 10.0)), Said::default());
     }
 
     fn button(&self, out: &mut Meeting) {
         let (w, s) = (self.want, self.sight);
-        let what = format!("{} (button)", w.name);
+        let what = say!("{} (button)", w.name);
         let all = s.matter(0.0, 0.0);
         if let Some(first) = all.iter().find(|m| m.2 > TOUCH) {
             let last = all.last().unwrap_or(first);
@@ -440,13 +462,13 @@ impl Look<'_> {
             let found = beside(s, [1.0, 1.0], self.others).filter(|b| b.off[0].hypot(b.off[1]) < 8.0);
             if let Some(b) = found {
                 out.off = Some(b.off);
-                return say(out, Level::Wrong, format!("The opening for {what} is {}, so the case covers it", toward(b.off, 0.1)), &format!("Move the opening {}, or the button.", toward(b.off.map(|v| -v), 0.1)));
+                return say(out, Level::Wrong, say!("The opening for {what} is {}, so the case covers it", toward(b.off, 0.1)), say!("Move the opening {}, or the button.", toward(b.off.map(|v| -v), 0.1)));
             }
             let thick = first.2 - first.1.max(0.0);
             if first.1 < 1.0 && thick < 1.2 {
-                return say(out, Level::Note, format!("{what} is pressed through a wall of {thick:.1} mm, {:.1} mm above it", first.1.max(0.0)), "Works if this place of the wall gives way, as a tongue with a slot around it does.");
+                return say(out, Level::Note, say!("{what} is pressed through a wall of {thick:.1} mm, {:.1} mm above it", first.1.max(0.0)), say!("Works if this place of the wall gives way, as a tongue with a slot around it does."));
             }
-            return say(out, Level::Doubt, format!("The case is closed over {what}, so nobody can press it"), "Make an opening, or a button in the case. Fine if it is only for the workbench.");
+            return say(out, Level::Doubt, say!("The case is closed over {what}, so nobody can press it"), say!("Make an opening, or a button in the case. Fine if it is only for the workbench."));
         }
         let ahead = |u: f64, v: f64| s.is_free(u, v, 0.0);
         let mut g = gaps(&ahead, &w.front);
@@ -459,7 +481,7 @@ impl Look<'_> {
             }
         }
         if g.iter().all(|g| *g > FAR - 0.5) {
-            return say(out, Level::Good, format!("Nothing is over {what}"), "");
+            return say(out, Level::Good, say!("Nothing is over {what}"), Said::default());
         }
         out.gaps = Some(g);
         out.behind = self.wall(&w.front, &g, deep);
@@ -472,24 +494,24 @@ impl Look<'_> {
         }
         let (side, least) = narrowest(&g);
         if least < 0.1 && behind > 0.0 {
-            return say(out, Level::Doubt, format!("The opening for {what} is smaller than the button, by {:.1} mm {}", (-least).max(0.0), SIDES[side]), "The button may rub on the case or get stuck. Give it 0.3 mm of room.");
+            return say(out, Level::Doubt, say!("The opening for {what} is smaller than the button, by {:.1} mm {}", (-least).max(0.0), at_side(side)), say!("The button may rub on the case or get stuck. Give it 0.3 mm of room."));
         }
         if behind > dips {
-            let only = if half < 1.5 { "Only a pin reaches it. Fine for a reset." } else { "Make the opening wider, the button longer, or put a cap into the case." };
+            let only = if half < 1.5 { say!("Only a pin reaches it. Fine for a reset.") } else { say!("Make the opening wider, the button longer, or put a cap into the case.") };
             let level = if half < 1.5 { Level::Note } else { Level::Doubt };
-            return say(out, level, format!("A finger doesn't reach {what}: it lies {behind:.1} mm deep in an opening of {:.1} mm", 2.0 * half), only);
+            return say(out, level, say!("A finger doesn't reach {what}: it lies {behind:.1} mm deep in an opening of {:.1} mm", 2.0 * half), only);
         }
-        say(out, Level::Good, format!("A finger reaches {what}"), "");
+        say(out, Level::Good, say!("A finger reaches {what}"), Said::default());
     }
 
     /// A button in the case that presses the one on the board.
-    fn cap(&self, first: &Matter, what: &str, out: &mut Meeting) {
+    fn cap(&self, first: &Matter, what: &Said, out: &mut Meeting) {
         let s = self.sight;
-        let name = &s.case.pieces[first.0].name;
+        let name = s.case.pieces[first.0].title();
         let gap = first.1;
         out.behind = Some(gap);
         if gap < -0.05 {
-            return say(out, Level::Wrong, format!("The button of the case ({name}) always presses {what}: it reaches {:.1} mm too far", -gap), "Make it shorter, so that 0.2 mm of air stay between them.");
+            return say(out, Level::Wrong, say!("The button of the case ({name}) always presses {what}: it reaches {:.1} mm too far", -gap), say!("Make it shorter, so that 0.2 mm of air stay between them."));
         }
         // How far its end reaches beside the middle of the button.
         let is_end = |u: f64, v: f64| s.matter(u, v).iter().any(|m| m.0 == first.0 && m.1 < gap + 0.4);
@@ -497,19 +519,19 @@ impl Look<'_> {
         let d = off(&reach);
         out.off = Some(d);
         if d[0].abs().max(d[1].abs()) >= OFF {
-            return say(out, Level::Doubt, format!("The button of the case ({name}) is {} too far {} for {what}", mm1(d), side_words(d)), &format!("Move it {}.", toward(d.map(|v| -v), 0.1)));
+            return say(out, Level::Doubt, say!("The button of the case ({name}) is {} too far {} for {what}", mm1(d), side_words(d)), say!("Move it {}.", toward(d.map(|v| -v), 0.1)));
         }
         if gap > 1.0 {
-            return say(out, Level::Doubt, format!("The button of the case ({name}) has {gap:.1} mm of air before it reaches {what}"), "Buttons on boards move by about 0.3 mm. Make it longer, so that 0.2 mm stay.");
+            return say(out, Level::Doubt, say!("The button of the case ({name}) has {gap:.1} mm of air before it reaches {what}"), say!("Buttons on boards move by about 0.3 mm. Make it longer, so that 0.2 mm stay."));
         }
-        say(out, Level::Good, format!("The button of the case ({name}) presses {what}, with {gap:.1} mm of air between"), "");
+        say(out, Level::Good, say!("The button of the case ({name}) presses {what}, with {gap:.1} mm of air between"), Said::default());
     }
 
     fn knob(&self, out: &mut Meeting) {
         let (w, s) = (self.want, self.sight);
-        let what = format!("{} (knob)", w.name);
+        let what = say!("{} (knob)", w.name);
         if !s.is_free(0.0, 0.0, 0.0) {
-            return say(out, Level::Doubt, format!("The case is closed over {what}"), "Make an opening for it. Fine if it is only for the workbench.");
+            return say(out, Level::Doubt, say!("The case is closed over {what}"), say!("Make an opening for it. Fine if it is only for the workbench."));
         }
         let deep = w.deep.min(25.0);
         let beside = |u: f64, v: f64| s.is_free_beside(u, v, deep);
@@ -519,7 +541,7 @@ impl Look<'_> {
             g = gaps(&beside, &w.front);
         }
         if g.iter().all(|g| *g > LOOSE) {
-            return say(out, Level::Good, format!("Nothing is in the way of {what}"), "");
+            return say(out, Level::Good, say!("Nothing is in the way of {what}"), Said::default());
         }
         out.gaps = Some(g);
         out.behind = self.wall(&w.front, &g, deep);
@@ -527,22 +549,22 @@ impl Look<'_> {
             return;
         }
         match out.behind {
-            Some(behind) if behind > 0.0 => say(out, Level::Doubt, format!("{what} ends {behind:.1} mm behind the outside of the case"), "Take one with a longer shaft, or a thinner wall there."),
-            _ => say(out, Level::Good, format!("{what} sticks out of its opening"), ""),
+            Some(behind) if behind > 0.0 => say(out, Level::Doubt, say!("{what} ends {behind:.1} mm behind the outside of the case"), say!("Take one with a longer shaft, or a thinner wall there.")),
+            _ => say(out, Level::Good, say!("{what} sticks out of its opening"), Said::default()),
         }
     }
 
     fn lamp(&self, out: &mut Meeting) {
         let (w, s) = (self.want, self.sight);
-        let what = format!("{} (lamp)", w.name);
+        let what = say!("{} (lamp)", w.name);
         let ahead = |u: f64, v: f64| s.is_free(u, v, 0.0);
         if !ahead(0.0, 0.0) {
             return match beside(s, [0.5, 0.5], self.others).filter(|b| b.off[0].hypot(b.off[1]) < 5.0) {
                 Some(b) => {
                     out.off = Some(b.off);
-                    say(out, Level::Doubt, format!("The opening for {what} is {}, so the case covers it", toward(b.off, 0.1)), &format!("Move the opening {}, or the lamp.", toward(b.off.map(|v| -v), 0.1)));
+                    say(out, Level::Doubt, say!("The opening for {what} is {}, so the case covers it", toward(b.off, 0.1)), say!("Move the opening {}, or the lamp.", toward(b.off.map(|v| -v), 0.1)));
                 }
-                None => say(out, Level::Note, format!("{what} can't be seen from outside"), "Fine if it is only for the workbench. White plastic of up to 1 mm lets some light through."),
+                None => say(out, Level::Note, say!("{what} can't be seen from outside"), say!("Fine if it is only for the workbench. White plastic of up to 1 mm lets some light through.")),
             };
         }
         let g = gaps(&ahead, &w.front);
@@ -553,15 +575,15 @@ impl Look<'_> {
                 return;
             }
         }
-        say(out, Level::Good, format!("{what} is seen from outside"), "");
+        say(out, Level::Good, say!("{what} is seen from outside"), Said::default());
     }
 
     fn screen(&self, out: &mut Meeting) {
         let (w, s) = (self.want, self.sight);
-        let what = format!("{} (screen)", w.name);
+        let what = say!("{} (screen)", w.name);
         let ahead = |u: f64, v: f64| s.is_free(u, v, 0.0);
         if !ahead(0.0, 0.0) {
-            return say(out, Level::Doubt, format!("The case is closed in front of {what}"), &format!("Make a window. The screen is {} with its edges.", w.front.says()));
+            return say(out, Level::Doubt, say!("The case is closed in front of {what}"), say!("Make a window. The screen is {} with its edges.", w.front.says()));
         }
         let g = gaps(&ahead, &w.front);
         out.gaps = Some(g);
@@ -572,24 +594,24 @@ impl Look<'_> {
             return say(
                 out,
                 Level::Doubt,
-                format!("The window for {what} is {} too far {}", mm1(d), side_words(d)),
-                &format!("Move it {}. This goes by the middle of the whole screen. If what lights up is not in its middle, compare with the drawing of its maker.", toward(d.map(|v| -v), 0.1)),
+                say!("The window for {what} is {} too far {}", mm1(d), side_words(d)),
+                say!("Move it {}. This goes by the middle of the whole screen. If what lights up is not in its middle, compare with the drawing of its maker.", toward(d.map(|v| -v), 0.1)),
             );
         }
-        say(out, Level::Good, format!("{what} is seen through its window"), "");
+        say(out, Level::Good, say!("{what} is seen through its window"), Said::default());
     }
 
     fn hears(&self, out: &mut Meeting) {
         let (w, s) = (self.want, self.sight);
-        let what = format!("{} (sound or air)", w.name);
+        let what = say!("{} (sound or air)", w.name);
         let is_open = |n: i32| {
             let part = |k: i32| f64::from(k) / 20.0;
             s.is_free(part(n % 21 - 10) * w.front.wide * 1.4, part(n / 21 - 10) * w.front.high * 1.4, 0.0)
         };
         if (0..441).into_par_iter().any(is_open) {
-            return say(out, Level::Good, format!("{what} has an opening"), "");
+            return say(out, Level::Good, say!("{what} has an opening"), Said::default());
         }
-        say(out, Level::Doubt, format!("The case is closed over {what}"), "Make holes of 1 mm or more over it.");
+        say(out, Level::Doubt, say!("The case is closed over {what}"), say!("Make holes of 1 mm or more over it."));
     }
 }
 
@@ -599,22 +621,22 @@ fn tenths(v: f64) -> f64 {
     (v * 10.0).round() / 10.0 + 0.0
 }
 
-fn mm1(d: [f64; 2]) -> String {
-    format!("{:.1} mm", if d[0].abs() >= d[1].abs() { d[0].abs() } else { d[1].abs() })
+fn mm1(d: [f64; 2]) -> Said {
+    Said::measure(format!("{:.1} mm", if d[0].abs() >= d[1].abs() { d[0].abs() } else { d[1].abs() }))
 }
 
-fn side_words(d: [f64; 2]) -> &'static str {
+fn side_words(d: [f64; 2]) -> Said {
     match (d[0].abs() >= d[1].abs(), d[0] > 0.0, d[1] > 0.0) {
-        (true, true, _) => "to the right",
-        (true, false, _) => "to the left",
-        (_, _, true) => "up",
-        _ => "down",
+        (true, true, _) => say!("to the right"),
+        (true, false, _) => say!("to the left"),
+        (_, _, true) => say!("up"),
+        _ => say!("down"),
     }
 }
 
 /// Where an opening has to grow.
 /// Where to move an opening that has room enough, but not where it is needed.
-fn shifted(free: &(impl Fn(f64, f64) -> bool + Sync), o: &Outline, g: &[f64; 4]) -> Option<String> {
+fn shifted(free: &(impl Fn(f64, f64) -> bool + Sync), o: &Outline, g: &[f64; 4]) -> Option<Said> {
     let d = off(g);
     let there = gaps(&|u, v| free(u + d[0], v + d[1]), o);
     let by = toward(d.map(|v| -v), 0.1);
@@ -622,11 +644,10 @@ fn shifted(free: &(impl Fn(f64, f64) -> bool + Sync), o: &Outline, g: &[f64; 4])
 }
 
 /// What to do about an opening that is too small at a side. One that is large enough only stands in the wrong place.
-fn widen(free: &(impl Fn(f64, f64) -> bool + Sync), o: &Outline, g: &[f64; 4]) -> String {
+fn widen(free: &(impl Fn(f64, f64) -> bool + Sync), o: &Outline, g: &[f64; 4]) -> Said {
     if let Some(by) = shifted(free, o, g) {
-        return format!("The opening is large enough: move it {by}.");
+        return say!("The opening is large enough: move it {by}.");
     }
-    let lack = g.iter().zip(SIDES).filter(|(g, _)| **g < TIGHT);
-    let all: Vec<String> = lack.map(|(g, side)| format!("{:.1} mm {side}", 0.3 - g)).collect();
-    format!("Make the opening larger: {}.", all.join(", "))
+    let lack = g.iter().enumerate().filter(|(_, g)| **g < TIGHT);
+    say!("Make the opening larger: {}.", Said::join(lack.map(|(side, g)| gap_at(side, 0.3 - g)), ", "))
 }

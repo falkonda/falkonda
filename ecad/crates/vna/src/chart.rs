@@ -1,5 +1,6 @@
 //! What comes back, as the two pictures that every network analyzer shows.
 
+use ecad_say::code;
 use ecad_wave::Complex;
 
 /// One measurement or calculation.
@@ -132,7 +133,7 @@ pub fn picture(title: &str, curves: &[Curve], band: Option<[f64; 2]>) -> String 
     for (ohms, name) in [(0.2, "10"), (0.5, "25"), (1.0, "50"), (2.0, "100"), (5.0, "250")] {
         out += &text(mx + r * (ohms - 1.0) / (ohms + 1.0) + 3.0, my - 4.0, "start", QUIET, 11.0, name);
     }
-    out += &text(mx, my + r + 24.0, "middle", QUIET, 12.0, "Impedance in ohms: the middle is a perfect match");
+    out += &text(mx, my + r + 24.0, "middle", QUIET, 12.0, code("Impedance in ohms: the middle is a perfect match"));
     for (i, c) in curves.iter().enumerate() {
         let colour = COLOURS[i % COLOURS.len()];
         out += &line(c.hertz.iter().zip(c.back).map(|(&f, &v)| (x(f), y(decibels(v)))), colour, 2.0);

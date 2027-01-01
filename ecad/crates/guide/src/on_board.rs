@@ -1,5 +1,6 @@
 //! What a board still needs before it can be made.
 
+use ecad_say::{Said, say};
 use crate::tip::{Fix, Level, Mark, Shape, Tip};
 use ecad_board::{Board, EditError, Footprint, Layer, NetId, Pad, PadKind};
 use ecad_connect::Network;
@@ -95,23 +96,23 @@ pub fn is_outside(f: &Footprint, area: &PolySet) -> bool {
 fn no_edge(board: &Board, edge: &Closed, parts: Rect) -> Tip {
     let has_lines = board.shapes.iter().any(|s| s.layers.contains(Layer::EDGE));
     if has_lines {
-        let says = "The manufacturer cuts along the drawing on Edge.Cuts, so it has to go all the \
-                    way around. Drag the ends together where it is open.";
+        let says = say!("The manufacturer cuts along the drawing on Edge.Cuts, so it has to go all the \
+                    way around. Drag the ends together where it is open.");
         let marks: Vec<Mark> =
             edge.faults.iter().map(|f| Mark::point(f.at).on(Layer::EDGE)).collect();
-        let tip = Tip::new("edge-open", Level::Problem, "The board's edge is not closed");
+        let tip = Tip::new("edge-open", Level::Problem, say!("The board's edge is not closed"));
         let tip = tip.says(says).lesson("edge").marks(marks);
         return match edge.faults.first() {
             Some(f) => tip.at(f.at),
             None => tip,
         };
     }
-    let says = "The drawing on Edge.Cuts is where the manufacturer cuts the board. Any closed \
-                shape will do.";
+    let says = say!("The drawing on Edge.Cuts is where the manufacturer cuts the board. Any closed \
+                shape will do.");
     let area = round_out(parts.grown(ROOM));
     let (w, h) = area.size();
-    let label = format!("Draw an edge, {} × {} mm", w / MM as i64, h / MM as i64);
-    let fix = Fix::board(&label, move |e| edge_around(e, area));
+    let label = say!("Draw an edge, {} × {} mm", w / MM as i64, h / MM as i64);
+    let fix = Fix::board(label, move |e| edge_around(e, area));
     let corner = |x, y| pt(x, y);
     let ghost = Mark {
         layer: Some(Layer::EDGE),
@@ -122,7 +123,7 @@ fn no_edge(board: &Board, edge: &Closed, parts: Rect) -> Tip {
             corner(area.min.x, area.max.y),
         ]),
     };
-    Tip::new("no-edge", Level::Problem, "The board has no edge yet")
+    Tip::new("no-edge", Level::Problem, say!("The board has no edge yet"))
         .says(says)
         .lesson("edge")
         .fix(fix.with_ghost(vec![ghost]))
@@ -167,19 +168,19 @@ fn edge_around(e: &mut ecad_board::Edit, r: Rect) -> Result<(), EditError> {
 }
 
 fn beside(parts: &[&Footprint], outside: &[usize]) -> Vec<Tip> {
-    let says = "It lies outside the edge. Drag it onto the board, close to the parts it is \
-                connected to.";
-    let tip = |title: String| Tip::new("outside", Level::Problem, title).lesson("placement");
+    let says = say!("It lies outside the edge. Drag it onto the board, close to the parts it is \
+                connected to.");
+    let tip = |title: Said| Tip::new("outside", Level::Problem, title).lesson("placement");
     if outside.len() > FEW {
-        let title = format!("{} parts are not on the board yet", outside.len());
-        let says = "They lie outside the edge. Drag them onto the board. Start with those that \
-                    must be at one place, such as connectors.";
+        let title = say!("{} parts are not on the board yet", outside.len());
+        let says = say!("They lie outside the edge. Drag them onto the board. Start with those that \
+                    must be at one place, such as connectors.");
         let nodes = outside.iter().map(|&i| parts[i].node);
         return vec![tip(title).says(says).about(nodes)];
     }
     let each = outside.iter().map(|&i| {
-        let title = format!("{} is not on the board yet", parts[i].reference());
-        tip(title).says(says).about([parts[i].node])
+        let title = say!("{} is not on the board yet", parts[i].reference());
+        tip(title).says(says.clone()).about([parts[i].node])
     });
     each.collect()
 }
@@ -229,9 +230,9 @@ fn overlaps(yards: &[[Closed; 2]]) -> Vec<(usize, usize)> {
 }
 
 fn overlap(level: Level, [a, b]: [&Footprint; 2], [ra, rb]: [Rect; 2]) -> Tip {
-    let title = format!("{} and {} overlap", a.reference(), b.reference());
-    let says = "Each part has a courtyard, the room that it and the soldering need. These two \
-                share some of it, so they may not fit next to each other.";
+    let title = say!("{} and {} overlap", a.reference(), b.reference());
+    let says = say!("Each part has a courtyard, the room that it and the soldering need. These two \
+                share some of it, so they may not fit next to each other.");
     let common = Rect {
         min: pt(ra.min.x.max(rb.min.x), ra.min.y.max(rb.min.y)),
         max: pt(ra.max.x.min(rb.max.x), ra.max.y.min(rb.max.y)),
@@ -245,9 +246,9 @@ fn all_close(tips: &[Tip]) -> Tip {
     let mut nodes: Vec<_> = tips.iter().flat_map(|t| t.nodes.iter().copied()).collect();
     nodes.sort();
     nodes.dedup();
-    let title = format!("{} parts stand closer than their courtyards", nodes.len());
-    let says = "A courtyard is the room that a part and the soldering need. On dense boards parts \
-                often share it. Ask who puts the parts on whether that is fine.";
+    let title = say!("{} parts stand closer than their courtyards", nodes.len());
+    let says = say!("A courtyard is the room that a part and the soldering need. On dense boards parts \
+                often share it. Ask who puts the parts on whether that is fine.");
     let marks = tips.iter().filter_map(|t| t.at).map(Mark::point).collect();
     Tip::new("overlap", Level::Advice, title)
         .says(says)

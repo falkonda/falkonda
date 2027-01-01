@@ -1,5 +1,6 @@
 //! The copper layers of a new board.
 
+use ecad_say::{Said, say};
 use crate::build::missing_parts;
 use ecad_board::{Board, EditError, Layer};
 use ecad_library::Libraries;
@@ -21,16 +22,16 @@ pub fn stacks(design: &Design, board: &Board, libraries: &Libraries) -> Result<O
 }
 
 /// What to tell about the layers that a board got.
-pub(crate) fn told(offer: &Offer, taken: &Choice) -> String {
+pub(crate) fn told(offer: &Offer, taken: &Choice) -> Said {
     let Choice { why, build, .. } = taken;
     let layers = taken.layers();
     let best = offer.best().layers();
     let order = match layers.cmp(&best) {
-        Ordering::Equal => format!("{layers} copper layers, because {why}"),
-        Ordering::Less => format!("{layers} copper layers, as you wished; {best} would be best"),
-        Ordering::Greater => format!("{layers} copper layers, as you wished; {best} are enough"),
+        Ordering::Equal => say!("{layers} copper layers, because {why}"),
+        Ordering::Less => say!("{layers} copper layers, as you wished; {best} would be best"),
+        Ordering::Greater => say!("{layers} copper layers, as you wished; {best} are enough"),
     };
-    if build.is_usual { order } else { format!("{order}. Order it from {} as {}", build.maker, build.name) }
+    if build.is_usual { order } else { say!("{order}. Order it from {} as {}", build.maker, build.name) }
 }
 
 /// The same board with the layers for planes marked as such, so that no tracks go there. Only for

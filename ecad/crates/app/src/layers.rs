@@ -155,18 +155,13 @@ fn says(offer: &Offer, choice: &Choice) -> Vec<Said> {
     }
     let mut loses = choice.loses.iter();
     let Some(first) = loses.next() else {
-        return vec![match choice.why.strip_prefix("costs more") {
-            Some(why) => say!("{n} layers cost more{why}."),
-            None => say!("{n} layers: {}.", choice.why),
+        return vec![match choice.brings.is_empty() {
+            true => say!("{n} layers: {}.", choice.why),
+            false => say!("{n} layers cost more; {}.", choice.brings),
         }];
     };
-        let mut rest = first.chars();
-    let start = rest.next().map(|c| c.to_ascii_lowercase()).into_iter();
-    let first = start.collect::<String>() + rest.as_str();
-    let first = match n < offer.best().layers() {
-        true => say!("{n} layers cost less, but {first}."),
-        false => say!("{n} layers cost more, but {first}."),
-    };
+    // Only fewer layers than the best have something that gets worse.
+    let first = say!("{n} layers cost less. {first}.");
     std::iter::once(first).chain(loses.map(|l| say!("{l}."))).collect()
 }
 

@@ -1,5 +1,6 @@
 //! All fast signals of a board, and how strong the field is that each of them makes 3 m away.
 
+use ecad_say::{Said, say};
 use crate::body::{Cable, Driver, Ground, Push, Sheet, Wire, all_around};
 use crate::limits;
 use crate::source::Source;
@@ -132,12 +133,18 @@ pub enum Fault {
     NoGround,
 }
 
+impl Fault {
+    pub fn said(self) -> Said {
+        match self {
+            Fault::NoOutline => say!("the board has no closed outline"),
+            Fault::NoGround => say!("there is no area of ground or supply on the board; are the areas filled?"),
+        }
+    }
+}
+
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(match self {
-            Fault::NoOutline => "the board has no closed outline",
-            Fault::NoGround => "there is no area of ground or supply on the board; are the areas filled?",
-        })
+        f.write_str(self.said().english())
     }
 }
 

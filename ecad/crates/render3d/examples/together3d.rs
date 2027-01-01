@@ -22,13 +22,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         last = Instant::now();
     };
     let path = Path::new(path);
-    let product = Product::open(path)?;
+    let product = Product::open(path).map_err(String::from)?;
     let read = members(&product, path).into_iter().map(Result::ok).collect();
     let whole = Whole::new(&product, read);
     step("read the boards");
     let compute = Compute::new(Choice::default());
     let folder = std::env::var_os("ECAD_MODELS").map(Into::into);
-    let all: Vec<_> = bodies(&product, path, &mut Vec::new(), ecad_together::open, folder, &compute).into_iter().map(|b| b.map_err(|e| println!("{e}")).ok()).collect();
+    let all: Vec<_> = bodies(&product, path, &mut Vec::new(), ecad_together::open, folder, &compute).into_iter().map(|b| b.map_err(|e| println!("{}", e.english())).ok()).collect();
     step("models");
     let stood = stand(&whole, &all);
     step("places");
@@ -41,7 +41,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("{}: {j:?}", l.title());
     }
     for f in stood.findings.iter().chain(&found) {
-        println!("{:?}: {}\n    {}", f.level, f.says, f.help);
+        println!("{:?}: {}\n    {}", f.level, f.says.english(), f.help.english());
     }
     let (mut renderer, name) = Renderer::headless()?;
     renderer.set_count(all.len() + 1);

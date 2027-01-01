@@ -68,7 +68,7 @@ pub(crate) struct Ruled {
 struct Known {
     sizes: Sizes,
     /// Where the sizes don't fit its parts.
-    tight: Vec<String>,
+    tight: Vec<Said>,
     /// How many nets each class has.
     nets: HashMap<String, usize>,
 }
@@ -408,9 +408,9 @@ impl Ruled {
                 let verdict = f.judge(&sizes, sort);
                 let (word, more, style) = match &verdict {
                     Verdict::Fine => (say!("yes"), Said::default(), small),
-                    Verdict::Limits(w) => (say!("yes, with its limits"), Said::known(w.clone()), small),
-                    Verdict::Dearer(w) => (say!("costs more"), Said::known(w.clone()), warning),
-                    Verdict::No(w) => (say!("no"), Said::known(w.clone()), warning),
+                    Verdict::Limits(w) => (say!("yes, with its limits"), w.clone(), small),
+                    Verdict::Dearer(w) => (say!("costs more"), w.clone(), warning),
+                    Verdict::No(w) => (say!("no"), w.clone(), warning),
                     Verdict::Unknown => (say!("not known"), say!("Its page says nothing about such boards."), small),
                 };
                 let mut row = Area { h: theme::BUTTON, ..inner(y) };

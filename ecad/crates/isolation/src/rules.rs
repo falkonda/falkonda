@@ -174,7 +174,7 @@ impl Gaps {
             let _ = write!(
                 out,
                 "# {}\n(rule \"{}\"\n  (condition \"{}\")\n  (constraint clearance (min {}mm))\n  (constraint creepage (min {}mm)))\n",
-                g.need.why(),
+                g.need.why().english(),
                 g.name,
                 g.condition,
                 mm(air),

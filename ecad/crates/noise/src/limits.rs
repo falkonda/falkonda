@@ -1,5 +1,7 @@
 //! What a device may send out by accident, as the standards say.
 
+use ecad_say::word;
+
 /// The most that a device for the home may send, 3 m away.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rule {
@@ -14,8 +16,8 @@ impl Rule {
 
     pub fn name(self) -> &'static str {
         match self {
-            Rule::Fcc => "FCC part 15, class B",
-            Rule::Cispr => "CISPR 32 / EN 55032, class B",
+            Rule::Fcc => word!("FCC part 15, class B"),
+            Rule::Cispr => word!("CISPR 32 / EN 55032, class B"),
         }
     }
 

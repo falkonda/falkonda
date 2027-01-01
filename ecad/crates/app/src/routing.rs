@@ -1050,7 +1050,7 @@ impl App {
             if let Some((needed, why)) = needs.as_ref().filter(|_| label == "Width") {
                 let line = match width == *needed || !is_chosen {
                     true => why.clone(),
-                    false => format!("{}: {why}", unit.length(*needed as f64)),
+                    false => say!("{}: {why}", unit.length(*needed as f64)),
                 };
                 let row = rest.cut_top(20.0).inset(theme::PADDING, 0.0);
                 self.ui.text(row, Side::Right, &line, text(theme::SMALL, theme::QUIET));

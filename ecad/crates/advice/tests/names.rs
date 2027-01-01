@@ -21,7 +21,7 @@ fn board(name_of_r1: &str, name_of_tp1: &str) -> Board {
 
 fn titles(board: &Board) -> Vec<String> {
     let all = ecad_advice::names(board, &Roles::of(board));
-    all.into_iter().filter(|t| t.key == "name-unseen").map(|t| t.title).collect()
+    all.into_iter().filter(|t| t.key == "name-unseen").map(|t| t.title.into()).collect()
 }
 
 #[test]

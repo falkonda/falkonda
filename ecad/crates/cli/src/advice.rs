@@ -16,9 +16,9 @@ pub fn run(board: &str) -> crate::Outcome {
     let mut tips = advisor.places(&board);
     tips.extend(advisor.tracks(&board));
     for tip in &tips {
-        println!("{:?} {}: {}\n    {}", tip.level, tip.key, tip.title, tip.says);
+        println!("{:?} {}: {}\n    {}", tip.level, tip.key, tip.title.english(), tip.says.english());
         if let Some(fix) = &tip.fix {
-            println!("    [{}]", fix.label);
+            println!("    [{}]", fix.label.english());
         }
     }
     let ms = |d: Duration| d.as_secs_f64() * 1e3;

@@ -341,7 +341,7 @@ fn told(ui: &mut Ui, mut area: Area, found: &Found, machine: Machine) {
     let plan = &found.plan;
     let body = text(theme::BODY, theme::TEXT);
     let small = text(theme::SMALL, theme::QUIET);
-    ui.text(area.cut_top(24.0), Side::Left, Said::known(plan.says()), body.semibold());
+    ui.text(area.cut_top(24.0), Side::Left, plan.says(), body.semibold());
     let new = plan.new_spots();
     let old = say!("{} touches what is there|{} touch what is there", plan.probes.len() - new);
     let new = say!("{new} needs a new spot|{new} need a new spot");
@@ -351,7 +351,7 @@ fn told(ui: &mut Ui, mut area: Area, found: &Found, machine: Machine) {
     let mut all: Vec<(Said, Said)> = Vec::new();
     for (why, nets) in plan.missed_by_reason() {
         let names: Vec<Said> = nets.iter().map(|n| name(*n)).collect();
-        all.push((say!("{} not reached: {}", nets.len(), Said::known(why.words())), Said::join(names, ", ")));
+        all.push((say!("{} not reached: {}", nets.len(), why.words()), Said::join(names, ", ")));
     }
     if !plan.few.is_empty() {
         let names: Vec<Said> = plan.few.iter().map(|(n, has, wants)| say!("{} ({has} of {wants})", name(*n))).collect();
@@ -361,7 +361,7 @@ fn told(ui: &mut Ui, mut area: Area, found: &Found, machine: Machine) {
         let sizes = plan.sizes();
         if !sizes.is_empty() {
             let why = say!("Thick ones last longer and cost less. They need more room between them");
-            all.push((say!("Needles: {}", Said::join(sizes.into_iter().map(Said::known), ", ")), why));
+            all.push((say!("Needles: {}", Said::join(sizes, ", ")), why));
         }
         if !plan.tall.is_empty() {
             let parts: Vec<Said> = plan.tall.iter().map(|(p, mm)| say!("{p} ({mm:.1} mm)")).collect();

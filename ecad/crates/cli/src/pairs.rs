@@ -1,7 +1,7 @@
 use crate::track::save;
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
-use ecad_pairs::{Along, Glass, HARM, How, Known, Mended, RULED, Weave, Woven, behind, mend, pairs, weave};
+use ecad_pairs::{Along, Glass, HARM, How, Known, Mended, RULED, Weave, Woven, mend, pairs, weave};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use ecad_signal::material::{Cloth, FOILS, Foil, Laminate};
@@ -176,20 +176,20 @@ const FEW: usize = 6;
 fn tell(board: &Board, name: &str, a: &Along, w: &Weave, few: usize) {
     let part = |p: u32| board.footprints[p as usize].reference();
     let [from, to] = a.ends[0].map(|e| part(e.part));
-    println!("\n{name} from {from} to {to}, {:.1} mm: {}", a.length[0], a.head());
-    println!("  {}", a.why());
+    println!("\n{name} from {from} to {to}, {:.1} mm: {}", a.length[0], a.head().english());
+    println!("  {}", a.why().english());
     let mut order: Vec<usize> = (0..a.jumps.len()).collect();
     order.sort_by(|&i, &k| a.jumps[k].lag.abs().total_cmp(&a.jumps[i].lag.abs()));
     let more = order.split_off(few.min(order.len())).len();
     order.sort_unstable();
     for j in order.into_iter().map(|i| &a.jumps[i]) {
         let at = format!("{:.2}, {:.2} mm", f64::from(j.at.x) * 1e-6, f64::from(j.at.y) * 1e-6);
-        println!("  at {:5.1} mm the {:5} line loses {:.2} ps {} ({at}, {})", j.way, behind(j.lag), j.lag.abs(), j.cause.words(), j.layer.name());
+        println!("  at {:5.1} mm the {:5} line loses {:.2} ps {} ({at}, {})", j.way, if j.lag > 0.0 { "minus" } else { "plus" }, j.lag.abs(), j.cause.words().english(), j.layer.name());
     }
     if more > 0 {
         println!("  and smaller ones: {more}. The name of the net shows all of them");
     }
-    println!("  {}", w.words(a.needs.bit, |l| l.name().to_string()));
+    println!("  {}", w.words(a.needs.bit, |l| l.name().to_string()).english());
 }
 
 fn tell_mended(name: &str, m: Option<&Mended>) {
@@ -208,7 +208,7 @@ fn tell_mended(name: &str, m: Option<&Mended>) {
         now.1, before.1, now.0, before.0, now.2, before.2
     );
     for p in &m.put {
-        println!("  {:.3} mm more on the {} line, {}", p.add, ["plus", "minus"][p.line], p.cause.words());
+        println!("  {:.3} mm more on the {} line, {}", p.add, ["plus", "minus"][p.line], p.cause.words().english());
     }
     if let Some(but) = m.but {
         println!("  Not all of it: {but}");

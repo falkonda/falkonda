@@ -3,6 +3,7 @@
 //! Where only a little is missing, the pads get smaller. Where the way through the air is long enough and
 //! only that along the surface is not, a slot between the pins makes it longer.
 
+use ecad_say::{Said, say};
 use crate::circuits::{apart, pad_shapes};
 use crate::{Circuits, Gaps, Kind, SLOT, gaps};
 use ecad_board::{Board, EditError, Footprint, NetId, Pad, PadKind, PadShape, PadStack};
@@ -29,7 +30,7 @@ const LONGEST: f64 = 25.0 * MM as f64;
 #[derive(Clone, PartialEq, Debug)]
 pub struct Room {
     pub reference: String,
-    pub text: String,
+    pub text: Said,
 }
 
 /// Makes room at all parts whose own pins are too close. To be called before the parts get their places.
@@ -53,7 +54,7 @@ pub fn make_room(board: &mut Board, circuits: &Circuits) -> Result<Vec<Room>, Ed
                     })
                 })
             })?;
-            let text = format!("The pads of {reference} are {} mm smaller, so that they are far enough apart", format_mm(by));
+            let text = say!("The pads of {reference} are {} mm smaller, so that they are far enough apart", format_mm(by));
             out.push(Room { reference: reference.clone(), text });
         }
         let gaps = gaps(board, circuits);
@@ -73,8 +74,10 @@ pub fn make_room(board: &mut Board, circuits: &Circuits) -> Result<Vec<Room>, Ed
             })
         })?;
         let sizes: Vec<String> = slots.iter().map(|s| format!("{:.1} mm", s.length() / f64::from(MM))).collect();
-        let (count, what) = if slots.len() == 1 { ("A slot", "makes") } else { ("Slots", "make") };
-        let text = format!("{count} of {} between the pins of {reference} {what} the way along the surface long enough", sizes.join(" and "));
+        let text = match &sizes[..] {
+            [one] => say!("A slot of {one} between the pins of {reference} makes the way along the surface long enough"),
+            _ => say!("Slots of {} between the pins of {reference} make the way along the surface long enough", sizes.join(" and ")),
+        };
         out.push(Room { reference, text });
     }
     Ok(out)

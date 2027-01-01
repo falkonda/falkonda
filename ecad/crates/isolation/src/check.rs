@@ -1,5 +1,6 @@
 //! Where a board lacks the gaps that the mains and isolated circuits need.
 
+use ecad_say::{Said, Word, say, word};
 use crate::{Carries, Circuit, Circuits, Gap, SOURCE, circuits, gaps, rules::OWN};
 use ecad_board::{Board, Footprint, Layer, NetId};
 use ecad_drc::Kind;
@@ -15,7 +16,7 @@ use std::collections::BTreeMap;
 /// Something about the mains or an isolation that is not as it has to be.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Lack {
-    pub text: String,
+    pub text: Said,
     pub nodes: Vec<NodeId>,
     /// The gap there and the one that it takes, if it is about one.
     pub gap: Option<[Nm; 2]>,
@@ -25,7 +26,7 @@ pub struct Lack {
 const THROUGH: Nm = MM * 2 / 5;
 
 /// To be said along with whatever is found on a board with the mains.
-pub const ASK: &str = "Don't plug it in, and have someone qualified check it";
+pub const ASK: &str = word!("Don't plug it in, and have someone qualified check it");
 
 fn mm(nm: Nm) -> f64 {
     // Never rounded up.
@@ -45,15 +46,15 @@ impl Known<'_> {
     }
 
     /// A net and what it carries.
-    fn name(&self, node: NodeId) -> String {
+    fn name(&self, node: NodeId) -> Said {
         let net = self.of.get(&node).map_or(NetId::NONE, |o| o.0);
         let name = self.board.nets.get(net.0 as usize).map_or("", |n| n.as_str());
         match self.circuits.of(net).map(|c| c.carries) {
-            _ if name.is_empty() => "copper without a net".to_owned(),
-            Some(Carries::Mains { is_sure: true, .. }) => format!("{name} (mains)"),
-            Some(Carries::Mains { .. }) => format!("{name} (may be the mains)"),
-            Some(Carries::Earth) => format!("{name} (protective earth)"),
-            _ => name.to_owned(),
+            _ if name.is_empty() => say!("copper without a net"),
+            Some(Carries::Mains { is_sure: true, .. }) => say!("{name} (mains)"),
+            Some(Carries::Mains { .. }) => say!("{name} (may be the mains)"),
+            Some(Carries::Earth) => say!("{name} (protective earth)"),
+            _ => Said::name(name.to_owned()),
         }
     }
 }
@@ -73,7 +74,7 @@ pub fn lacks(board: &Board, roles: &Roles) -> Vec<Lack> {
     let mut out = found(board, &circuits);
     out.extend(no_fuse(board, roles, &circuits));
     if let Some(first) = out.first_mut().filter(|_| circuits.mains().is_some()) {
-        first.text = format!("{}. {ASK}", first.text);
+        first.text = say!("{}.", first.text).then(Said::known(ASK), " ");
     }
     out
 }
@@ -92,13 +93,13 @@ fn no_fuse(board: &Board, roles: &Roles, circuits: &Circuits) -> Option<Lack> {
             return None;
         }
         let names: Vec<&str> = plugs.iter().map(|f| f.reference()).collect();
-        let text = format!("No fuse opens the mains between {} and the rest of the board, so a fault can start a fire. Put one in the wire that comes in", names.join(", "));
+        let text = say!("No fuse opens the mains between {} and the rest of the board, so a fault can start a fire. Put one in the wire that comes in", names.join(", "));
         Some(Lack { text, nodes: plugs.iter().map(|f| f.node).collect(), gap: None })
     })
 }
 
 /// What makers of supplies ask for as well, although a board works without it.
-pub fn hints(board: &Board, roles: &Roles) -> Vec<String> {
+pub fn hints(board: &Board, roles: &Roles) -> Vec<Said> {
     let circuits = circuits(board, roles);
     let is_varistor = |i: &usize| {
         let f = &board.footprints[*i];
@@ -107,7 +108,7 @@ pub fn hints(board: &Board, roles: &Roles) -> Vec<String> {
     };
     let has_one = (0..board.footprints.len()).filter(is_varistor).any(|i| board.footprints[i].pads.iter().any(|p| circuits.is_mains(p.net)));
     let supply = circuits.barriers.iter().find(|b| b.what == "power supply" && circuits.is_mains(b.nets[0]));
-    let text = |b: &crate::Barrier| format!("No varistor lies across the mains before {}, so surges go into it. Most makers ask for one behind the fuse", b.reference);
+    let text = |b: &crate::Barrier| say!("No varistor lies across the mains before {}, so surges go into it. Most makers ask for one behind the fuse", b.reference);
     supply.filter(|_| !has_one).map(text).into_iter().collect()
 }
 
@@ -115,7 +116,7 @@ fn found(board: &Board, circuits: &Circuits) -> Vec<Lack> {
     let mut out = Vec::new();
     for b in circuits.bridged.iter().filter(|b| circuits.ends(b).iter().flatten().any(|&i| matches!(circuits.all[i].carries, Carries::Mains { .. }))) {
         let f = &board.footprints[b.part as usize];
-        let text = format!("The two sides of the {} {} are joined elsewhere, so that all of it hangs on the mains", b.what, b.reference);
+        let text = say!("The two sides of the {} {} are joined elsewhere, so that all of it hangs on the mains", Word(b.what), b.reference);
         out.push(Lack { text, nodes: vec![f.node], gap: None });
     }
     let gaps = gaps(board, circuits);
@@ -150,7 +151,7 @@ fn found(board: &Board, circuits: &Circuits) -> Vec<Lack> {
     out.extend(worst.into_iter().map(|((gap, part), (_, place))| place.told(&known, &gaps.gaps[gap], part)));
     out.extend(through(board, circuits));
     if found.rule_error.is_some() || found.left_out > 0 && out.is_empty() {
-        let text = format!("The gaps of the mains and of isolated circuits could not be checked against {SOURCE}");
+        let text = say!("The gaps of the mains and of isolated circuits could not be checked against {SOURCE}");
         out.push(Lack { text, nodes: Vec::new(), gap: None });
     }
     out
@@ -191,7 +192,7 @@ fn through(board: &Board, circuits: &Circuits) -> Option<Lack> {
                 let Some((o, _)) = hit else { continue };
                 let known = known(board, circuits);
                 let (at, thick) = (middle(shape), stack.distance(a, b).unwrap_or(0.0));
-                let text = format!(
+                let text = say!(
                     "Only {:.2} mm of insulation between {} on {} and {} on {}, near {:.1}, {:.1}. It takes {} mm in one layer (reinforced insulation, IEC 62368-1, G.13.5)",
                     thick, known.name(*m), a.name(), known.name(*o), b.name(), mm(at.x), mm(at.y), mm(THROUGH)
                 );
@@ -221,17 +222,27 @@ impl Place {
     fn told(self, known: &Known, gap: &Gap, part: Option<u32>) -> Lack {
         let [a, b] = self.nodes.map(|n| known.name(n));
         let (is, takes) = (mm(self.actual), mm(self.wanted));
-        let way = if self.in_air { "through the air" } else { "along the surface" };
         let why = gap.need.why();
         let text = match part {
             Some(p) => {
                 let name = known.board.footprints[p as usize].reference();
-                format!("The pads of {name} itself are only {is} mm apart {way}, between {a} and {b}. It takes {takes} mm ({why}): another part, or a slot between them")
+                let what = match self.in_air {
+                    true => say!("The pads of {name} itself are only {is} mm apart through the air, between {a} and {b}."),
+                    false => say!("The pads of {name} itself are only {is} mm apart along the surface, between {a} and {b}."),
+                };
+                what.then(say!("It takes {takes} mm ({why}): another part, or a slot between them"), " ")
             }
             None => {
-                let on = self.layer.as_deref().map(|l| format!(" on {l}")).unwrap_or_default();
-                let at = format!("{:.1}, {:.1}{on}", mm(self.at.x), mm(self.at.y));
-                format!("Only {is} mm {way} between {a} and {b}, at {at}. It takes {takes} mm ({why})")
+                let (x, y) = (mm(self.at.x), mm(self.at.y));
+                let at = match &self.layer {
+                    Some(l) => say!("{x:.1}, {y:.1} on {l}"),
+                    None => Said::name(format!("{x:.1}, {y:.1}")),
+                };
+                let what = match self.in_air {
+                    true => say!("Only {is} mm through the air between {a} and {b}, at {at}."),
+                    false => say!("Only {is} mm along the surface between {a} and {b}, at {at}."),
+                };
+                what.then(say!("It takes {takes} mm ({why})"), " ")
             }
         };
         Lack { text, nodes: self.nodes.to_vec(), gap: Some([self.actual, self.wanted]) }

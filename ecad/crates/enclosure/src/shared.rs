@@ -4,6 +4,7 @@
 //! What one board takes from another through a plug or a cable counts on both: as a current that the first one gives,
 //! and as the voltage that the second one gets.
 
+use ecad_say::{Said, code, say};
 use crate::fitted::Fitted;
 use crate::inside::{Inside, Use};
 use crate::look::{About, Finding, of_heat};
@@ -67,7 +68,7 @@ const ROUNDS: usize = 4;
 
 impl Shared {
     /// `works` is in the order of the boards of the product, with `None` for those that are not in the case.
-    pub fn new(packed: &Packed, whole: &Whole, works: &[Option<Works>], setup: &Setup) -> Result<Shared, String> {
+    pub fn new(packed: &Packed, whole: &Whole, works: &[Option<Works>], setup: &Setup) -> Result<Shared, Said> {
         let there: Vec<usize> = (0..works.len()).filter(|b| works[*b].is_some() && packed.boards[*b].is_some()).collect();
         let work = |b: usize| works[b].as_ref().expect("only boards that are there");
         let mut settings: Vec<Settings> = works.iter().map(|w| w.as_ref().map_or_else(Settings::default, |w| w.settings.clone())).collect();
@@ -90,7 +91,7 @@ impl Shared {
         };
         let powers: Vec<bool> = (0..works.len()).into_par_iter().map(|b| there.contains(&b) && is_fed(b, &settings[b])).collect();
         if there.iter().all(|b| !powers[*b] && settings[*b].heat.is_empty()) {
-            return Err("nothing was found that feeds these boards".to_owned());
+            return Err(say!("nothing was found that feeds these boards"));
         }
         let run = |b: usize, s: &Settings| if powers[b] { powered(work(b).fitted, work(b).intent, s) } else { by_word(work(b).fitted, s) };
 
@@ -99,9 +100,9 @@ impl Shared {
         let mut open: Vec<Option<Run>> = works.iter().map(|_| None).collect();
         let mut stale = there.clone();
         for round in 0..ROUNDS {
-            let new: Vec<(usize, Result<Run, String>)> = stale.par_iter().map(|&b| (b, run(b, &settings[b]))).collect();
+            let new: Vec<(usize, Result<Run, Said>)> = stale.par_iter().map(|&b| (b, run(b, &settings[b]))).collect();
             for (b, r) in new {
-                open[b] = Some(r.map_err(|e| format!("{}: {e}", whole.name(b)))?);
+                open[b] = Some(r.map_err(|e| say!("{}: {e}", whole.name(b)))?);
             }
             let changed = exchange(&mut feeds, &open, &said, &mut settings);
             stale = there.iter().copied().filter(|b| changed.contains(b)).collect();
@@ -114,7 +115,7 @@ impl Shared {
         let mut about: Vec<Option<Inside>> = (0..works.len())
             .into_par_iter()
             .map(|b| there.contains(&b).then(|| inside(packed, whole, works, setup, b)).transpose())
-            .collect::<Result<_, String>>()?;
+            .collect::<Result<_, Said>>()?;
         let mut heats: Vec<Vec<(u32, f64)>> = open.iter().map(|r| r.as_ref().map_or(Vec::new(), |r| r.heats.clone())).collect();
         let mut watts: Vec<f64> = open.iter().map(|r| r.as_ref().map_or(0.0, |r| r.watts)).collect();
         let mut out: Vec<Option<(Run, Arc<Inside>, f64)>> = Vec::new();
@@ -123,14 +124,14 @@ impl Shared {
                 let all: Vec<(P, f64)> = there.iter().filter(|o| **o != b).flat_map(|&o| spread(work(o).fitted, packed, o, &heats[o], watts[o])).collect();
                 about[b].as_mut().into_iter().for_each(|a| a.heat(&all));
             }
-            let boxed = |b: usize| -> Result<Option<(Run, Arc<Inside>, f64)>, String> {
+            let boxed = |b: usize| -> Result<Option<(Run, Arc<Inside>, f64)>, Said> {
                 let Some(a) = &about[b] else { return Ok(None) };
                 let a = Arc::new(a.clone());
                 let s = Settings { wind, case: Some(a.clone()), ..settings[b].clone() };
                 let others = there.iter().filter(|o| **o != b).map(|o| watts[*o]).sum();
-                Ok(Some((run(b, &s).map_err(|e| format!("{}: {e}", whole.name(b)))?, a, others)))
+                Ok(Some((run(b, &s).map_err(|e| say!("{}: {e}", whole.name(b)))?, a, others)))
             };
-            out = (0..works.len()).into_par_iter().map(boxed).collect::<Result<_, String>>()?;
+            out = (0..works.len()).into_par_iter().map(boxed).collect::<Result<_, Said>>()?;
             // Warm parts lose more, and what they take from each other changes with it.
             let now: Vec<Option<Run>> = out.iter().map(|o| o.as_ref().map(|o| o.0.clone())).collect();
             let changed = exchange(&mut feeds, &now, &said, &mut settings);
@@ -150,7 +151,7 @@ impl Shared {
             let ((boxed, about, others), open) = (o?, open?);
             Some(Warm::told(open, boxed, about, outside, !powers, others))
         };
-        let boards: Vec<Option<Warm>> = out.into_iter().zip(open).zip(&powers).map(|o| join(o).transpose()).collect::<Result<_, String>>()?;
+        let boards: Vec<Option<Warm>> = out.into_iter().zip(open).zip(&powers).map(|o| join(o).transpose()).collect::<Result<_, Said>>()?;
         let airs: Vec<f64> = boards.iter().flatten().map(|b| b.around.air).collect();
         let idle = there.iter().copied().filter(|b| !powers[*b] && settings[*b].heat.is_empty()).collect();
         let hot = there.iter().flat_map(|&b| boards[b].as_ref().into_iter().flat_map(move |w| too_hot(w, b, whole.name(b), work(b).fitted, packed))).collect();
@@ -174,7 +175,7 @@ impl Shared {
         self.findings().into_iter().map(|finding| Told { board: None, finding }).chain(self.hot.iter().cloned()).collect()
     }
 
-    pub fn says(&self) -> String {
+    pub fn says(&self) -> Said {
         self.touch().says()
     }
 }
@@ -190,18 +191,21 @@ fn too_hot(w: &Warm, b: usize, name: &str, fitted: &Fitted, packed: &Packed) -> 
     let [was, is] = w.board;
     let (level, title, was, limit) = match warmest {
         _ if is > HOT_BOARD => {
-            let from = warmest.map_or(String::new(), |(f, _)| format!(", most of all at {}", f.reference()));
-            (if is > SOFT { Level::Wrong } else { Level::Doubt }, format!("{name} itself gets {} warm{from}. Plain boards are made for 105 to 130 °C", degrees(is).english()), was, HOT_BOARD)
+            let warm = degrees(is);
+            let title = match warmest {
+                Some((f, _)) => say!("{name} itself gets {warm} warm, most of all at {}. Plain boards are made for 105 to 130 °C", f.reference()),
+                None => say!("{name} itself gets {warm} warm. Plain boards are made for 105 to 130 °C"),
+            };
+            (if is > SOFT { Level::Wrong } else { Level::Doubt }, title, was, HOT_BOARD)
         }
-        Some((f, &(_, was, is))) if is > HOT => (if is > NO_CHIP { Level::Wrong } else { Level::Doubt }, format!("{} of {name} gets {} warm", f.reference(), degrees(is).english()), was, HOT),
+        Some((f, &(_, was, is))) if is > HOT => (if is > NO_CHIP { Level::Wrong } else { Level::Doubt }, say!("{} of {name} gets {} warm", f.reference(), degrees(is)), was, HOT),
         _ => return None,
     };
     let is_hot = was > limit;
     let was = degrees(was);
-    let was = was.english();
     let help = match is_hot {
-        true => format!("In the open air it gets {was} as well, so it has to make less heat, or needs more copper"),
-        false => format!("In the open air it gets {was}. Openings below and above, a case of metal or a pad to the case help"),
+        true => say!("In the open air it gets {was} as well, so it has to make less heat, or needs more copper"),
+        false => say!("In the open air it gets {was}. Openings below and above, a case of metal or a pad to the case help"),
     };
     let at = warmest.map(|(f, _)| {
         let [x, y] = fitted.space.at(f.transform.translate).map(f64::from);
@@ -212,15 +216,15 @@ fn too_hot(w: &Warm, b: usize, name: &str, fitted: &Fitted, packed: &Packed) -> 
 }
 
 /// The board and the part of a name such as `Main.U1`. In a product of one board the part alone will do.
-fn part_of(whole: &Whole, works: &[Option<Works>], name: &str) -> Result<(usize, u32), String> {
+fn part_of(whole: &Whole, works: &[Option<Works>], name: &str) -> Result<(usize, u32), Said> {
     let boards = &whole.product.boards;
-    let first = boards.first().map_or("Main", |b| &b.name);
+    let first = boards.first().map_or(code("Main"), |b| &b.name);
     let end = End::parse(name).or_else(|| (boards.len() == 1).then(|| End::new(first, name)));
-    let end = end.ok_or_else(|| format!("Which {name}? Say the board as well, such as {first}.{name}"))?;
-    let board = whole.product.place_of(&end.board).ok_or_else(|| format!("The product has no board {}", end.board))?;
-    let fitted = works[board].as_ref().ok_or_else(|| format!("{} is not in the case", end.board))?.fitted;
+    let end = end.ok_or_else(|| say!("Which {name}? Say the board as well, such as {first}.{name}"))?;
+    let board = whole.product.place_of(&end.board).ok_or_else(|| say!("The product has no board {}", end.board))?;
+    let fitted = works[board].as_ref().ok_or_else(|| say!("{} is not in the case", end.board))?.fitted;
     let part = fitted.board.footprints.iter().position(|f| f.reference() == end.plug);
-    Ok((board, part.ok_or_else(|| format!("{} has no part {}", end.board, end.plug))? as u32))
+    Ok((board, part.ok_or_else(|| say!("{} has no part {}", end.board, end.plug))? as u32))
 }
 
 /// Which supplies go from board to board. A board gives one if it makes it or gets it elsewhere, and the other one finds
@@ -300,9 +304,9 @@ fn exchange(feeds: &mut [Feed], runs: &[Option<Run>], said: &[Settings], setting
 }
 
 /// The case with all other boards in it, around one of them.
-fn inside(packed: &Packed, whole: &Whole, works: &[Option<Works>], setup: &Setup, board: usize) -> Result<Inside, String> {
+fn inside(packed: &Packed, whole: &Whole, works: &[Option<Works>], setup: &Setup, board: usize) -> Result<Inside, Said> {
     let seat = |b: usize| packed.boards[b].as_ref().map(|p| p.seat);
-    let (Some(own), Some(work)) = (seat(board), works[board].as_ref()) else { return Err("this board is not in the case".to_owned()) };
+    let (Some(own), Some(work)) = (seat(board), works[board].as_ref()) else { return Err(say!("this board is not in the case")) };
     let mut pads = Vec::new();
     for name in &setup.pads {
         let (b, part) = part_of(whole, works, name)?;

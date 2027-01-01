@@ -1,6 +1,7 @@
 //! The case around all boards of a product: read from its STEP file, looked at in the background, and drawn around the
 //! boards in 3D. What a person says about it is kept beside the product. The page tells the rest: `product/fits.rs`.
 
+use ecad_say::{Said, say};
 use crate::app::Wake;
 use crate::encased::{GLASS, Read, color, time_of};
 use crate::in_case::{InCase, Shown, Tools};
@@ -67,8 +68,8 @@ fn rounded(way: &[[f64; 3]]) -> Vec<[f32; 3]> {
 
 enum News {
     Look(Arc<Read>, Arc<Cased>),
-    Warm(Box<Result<Shared, String>>),
-    Trouble(String),
+    Warm(Box<Result<Shared, Said>>),
+    Trouble(Said),
 }
 
 #[derive(Default)]
@@ -78,8 +79,8 @@ pub(crate) struct Around {
     pub(crate) setup: Option<Setup>,
     read: Option<Arc<Read>>,
     seen: Option<Arc<Cased>>,
-    pub(crate) warm: Option<Result<Shared, String>>,
-    pub(crate) trouble: Option<String>,
+    pub(crate) warm: Option<Result<Shared, Said>>,
+    pub(crate) trouble: Option<Said>,
     /// What `seen` is about, with what is said to be fine.
     about: Weak<Shown>,
     fine: Vec<String>,
@@ -101,7 +102,7 @@ struct Job {
 }
 
 impl Job {
-    fn work(self, send: &dyn Fn(News) -> bool) -> Result<(), String> {
+    fn work(self, send: &dyn Fn(News) -> bool) -> Result<(), Said> {
         let file = self.setup.case_path(&self.file);
         let time = time_of(&file);
         let read = match self.read.filter(|r| r.file == file && r.time == time) {
@@ -181,7 +182,7 @@ impl Around {
     }
 
     /// Goes by other words about the case, and keeps them beside the product. An error if that didn't work.
-    pub(crate) fn say(&mut self, file: &Path, setup: Option<Setup>) -> Result<(), String> {
+    pub(crate) fn say(&mut self, file: &Path, setup: Option<Setup>) -> Result<(), Said> {
         let is_other = setup.as_ref().map(|s| &s.file) != self.setup.as_ref().map(|s| &s.file);
         if is_other {
             (self.seen, self.picked) = (None, None);
@@ -189,14 +190,14 @@ impl Around {
         let kept = match &setup {
             Some(s) => s.save(file),
             None => match std::fs::remove_file(Setup::path(file)) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string().into()),
                 _ => Ok(()),
             },
         };
         // What is still worked out is about the words from before.
         (self.setup, self.about, self.trouble, self.running) = (setup, Weak::new(), None, None);
         self.asked = Some(file.to_owned());
-        kept.map_err(|e| format!("What you said about the case could not be kept: {e}"))
+        kept.map_err(|e| say!("What you said about the case could not be kept: {e}"))
     }
 
     /// A board that was checked in its case before brings that case along.

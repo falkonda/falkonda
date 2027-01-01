@@ -22,7 +22,7 @@ const BOARD: &str = r#"(kicad_pcb (version 20260206) (generator "test") (general
 
 fn said(old: &str, new: &str) -> Vec<String> {
     let all = boards(&Board::parse(old).unwrap(), &Board::parse(new).unwrap());
-    all.iter().map(|c: &Change| format!("{}: {}: {}", c.kind.name(), c.name, c.words)).collect()
+    all.iter().map(|c: &Change| format!("{}: {}: {}", c.kind.name().english(), c.name.english(), c.words.english())).collect()
 }
 
 #[test]
@@ -76,7 +76,7 @@ fn what_came_and_went() {
     let mut less = BOARD.to_owned();
     less.replace_range(start..end, "");
     let all = boards(&Board::parse(BOARD).unwrap(), &Board::parse(less.as_str()).unwrap());
-    assert_eq!((all.len(), all[0].did, all[0].name.as_str()), (1, Did::Removed, "R2"));
+    assert_eq!((all.len(), all[0].did, all[0].name.english()), (1, Did::Removed, "R2"));
     assert_eq!((all[0].old.len(), all[0].new.len()), (1, 0));
     assert_eq!(summary(&all), "1 part");
 }
@@ -107,7 +107,7 @@ fn a_commit_of_git_can_be_compared() {
     std::fs::write(&file, BOARD.replacen("\"10k\"", "\"4k7\"", 1)).unwrap();
     std::fs::write(dir.join("a.kicad_pro"), project("0.15")).unwrap();
     let all = between(&State::of_git(&file, "HEAD").unwrap(), &State::open(&file).unwrap()).unwrap();
-    let names: Vec<&str> = all.iter().map(|c| c.name.as_str()).collect();
+    let names: Vec<&str> = all.iter().map(|c| c.name.english()).collect();
     assert_eq!(names, ["R1", "Net class Default"]);
     let known = ecad_diff::commits(&file, 5);
     assert_eq!((known.len(), known[0].title.as_str()), (1, "First"));

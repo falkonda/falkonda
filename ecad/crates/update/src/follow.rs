@@ -9,6 +9,7 @@ use ecad_rules::Item;
 use ecad_sexpr::NodeId;
 use ecad_shape::item::Outlines;
 use ecad_shape::{Shape, Tree};
+use ecad_say::word;
 use std::collections::HashSet;
 
 const MAX_ERROR: ecad_geom::Nm = 5_000;
@@ -115,9 +116,9 @@ impl Joined {
                     cluster.pads.push(p.node);
                     continue;
                 }
-                Item::Track(_) => "track",
-                Item::Via(_) => "via",
-                _ => "drawing",
+                Item::Track(_) => word!("track"),
+                Item::Via(_) => word!("via"),
+                _ => word!("drawing"),
             };
             cluster.wires.push(Wire { node: p.node, kind, net: name(p.net) });
         }
@@ -208,8 +209,8 @@ impl Joined {
                 .filter_map(|&p| nets.of_pad(p))
                 .find(|n| !n.is_empty() && *n != z.net);
             match of_pad.or_else(|| nets.renamed(&z.net)) {
-                Some(to) => rewire(e, z.node, "zone", &z.net, to)?,
-                None => unknown(z.node, "zone", &z.net),
+                Some(to) => rewire(e, z.node, word!("zone"), &z.net, to)?,
+                None => unknown(z.node, word!("zone"), &z.net),
             }
         }
         Ok(())

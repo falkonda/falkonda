@@ -1,5 +1,6 @@
 //! Which pins are joined otherwise than before. A net that only has another name is one change and not many.
 
+use ecad_say::{Said, say};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Part and pin.
@@ -69,16 +70,14 @@ pub(crate) fn compare(old: &BTreeMap<Pin, String>, new: &BTreeMap<Pin, String>) 
     Links { renamed, moved, now }
 }
 
-pub(crate) fn words(old: Option<&str>, new: Option<&str>) -> String {
-    let name = |n: &str| {
-        if is_made_up(n) { "a net without a name".to_owned() } else { ecad_schematic::unescape(n) }
-    };
+pub(crate) fn words(old: Option<&str>, new: Option<&str>) -> Said {
+    let name = |n: &str| if is_made_up(n) { say!("a net without a name") } else { Said::name(ecad_schematic::unescape(n)) };
     match (old, new) {
-        (Some(a), Some(b)) if is_made_up(a) && is_made_up(b) => "Joined with other pins than before".to_owned(),
-        (Some(a), Some(b)) => format!("On {} now, was on {}", name(b), name(a)),
-        (None, Some(b)) => format!("On {} now, was open", name(b)),
-        (Some(a), None) => format!("Open now, was on {}", name(a)),
-        (None, None) => String::new(),
+        (Some(a), Some(b)) if is_made_up(a) && is_made_up(b) => say!("Joined with other pins than before"),
+        (Some(a), Some(b)) => say!("On {new} now, was on {old}", new = name(b), old = name(a)),
+        (None, Some(b)) => say!("On {new} now, was open", new = name(b)),
+        (Some(a), None) => say!("Open now, was on {old}", old = name(a)),
+        (None, None) => Said::default(),
     }
 }
 

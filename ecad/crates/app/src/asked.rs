@@ -279,7 +279,7 @@ impl App {
         for Flaw { node, part, net, because, .. } in shown {
             let row = rest.cut_top(ROW);
             let row = Area { x: area.x + 4.0, w: area.w - 8.0, ..row };
-            if self.ui.button(&format!("flaw {node:?} {}", because.says), row, "", false) {
+            if self.ui.button(&format!("flaw {node:?} {}", because.says.english()), row, "", false) {
                 goal = Some(*node);
             }
             let mut row = row.inset(PAD - 4.0, 0.0);

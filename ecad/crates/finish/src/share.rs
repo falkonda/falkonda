@@ -345,7 +345,7 @@ mod tests {
         let mut board = board();
         let roles = Roles::of(&board);
         let why = crate::fine::fit_chips(&mut board, &roles).unwrap();
-        assert!(why.contains("0.1 mm") && why.contains("U1") && why.contains("0.80 mm"), "{why}");
+        assert!(why.contains("0.1 mm") && why.contains("U1") && why.contains("0.80 mm"), "{}", why.english());
         assert_eq!(crate::fine::via_width(&board), 0.45);
         assert!(crate::fine::fit_chips(&mut board, &roles).is_none(), "they fit now");
         // What somebody chose stays.

@@ -4,6 +4,7 @@
 //! and "In what cases will there be charged extra"). Prices change, so these only tell cheap boards from
 //! dear ones.
 
+use ecad_say::{Said, say};
 use crate::facts::Facts;
 use ecad_geom::{MM, Nm};
 
@@ -35,20 +36,20 @@ pub fn extra_for_back() -> f64 {
 }
 
 /// What costs extra about a board, in words.
-pub(crate) fn extras(f: &Facts) -> Vec<String> {
+pub(crate) fn extras(f: &Facts) -> Vec<Said> {
     let mut out = Vec::new();
     if f.on_back > 0 {
         let more = extra_for_back();
-        out.push(format!("parts on both sides: about {more:.0} dollars more to set up an order"));
+        out.push(say!("parts on both sides: about {more:.0} dollars more to set up an order"));
     }
     if f.layers > 2 {
-        out.push(format!("{} copper layers instead of 2", f.layers));
+        out.push(say!("{} copper layers instead of 2", f.layers));
     }
     if let Some(hole) = f.hole.filter(|&h| h < HOLE) {
-        out.push(format!("holes of {} mm, smaller than 0.3 mm", f64::from(hole) / f64::from(MM)));
+        out.push(say!("holes of {} mm, smaller than 0.3 mm", f64::from(hole) / f64::from(MM)));
     }
     if f.size[0].max(f.size[1]) > SPECIAL {
-        out.push(format!("longer than {SPECIAL:.0} mm, so without the special price for small boards"));
+        out.push(say!("longer than {SPECIAL:.0} mm, so without the special price for small boards"));
     }
     out
 }

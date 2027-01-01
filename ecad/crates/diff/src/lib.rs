@@ -17,6 +17,7 @@ pub use pages::{designs, same_sheets};
 pub use rules::rules;
 pub use state::{Commit, State, What, between, commits, file_texts, git_texts, other_side};
 
+use ecad_say::{Said, say, word};
 use ecad_sexpr::NodeId;
 use std::collections::HashMap;
 
@@ -46,18 +47,18 @@ impl Kind {
         Kind::Drawings,
     ];
 
-    pub fn name(self) -> &'static str {
-        match self {
-            Kind::Sheets => "Sheets",
-            Kind::Parts => "Parts",
-            Kind::Connections => "Connections",
-            Kind::Tracks => "Tracks",
-            Kind::Copper => "Copper areas",
-            Kind::Edge => "Edge of the board",
-            Kind::Build => "Layers and build",
-            Kind::Rules => "Rules",
-            Kind::Drawings => "Texts and drawings",
-        }
+    pub fn name(self) -> Said {
+        Said::known(match self {
+            Kind::Sheets => word!("Sheets"),
+            Kind::Parts => word!("Parts"),
+            Kind::Connections => word!("Connections"),
+            Kind::Tracks => word!("Tracks"),
+            Kind::Copper => word!("Copper areas"),
+            Kind::Edge => word!("Edge of the board"),
+            Kind::Build => word!("Layers and build"),
+            Kind::Rules => word!("Rules"),
+            Kind::Drawings => word!("Texts and drawings"),
+        })
     }
 }
 
@@ -80,11 +81,11 @@ pub struct Change {
     pub kind: Kind,
     pub did: Did,
     /// What it is about, such as `R5` or a net. Parts with the same change are named together.
-    pub name: String,
+    pub name: Said,
     /// How many things that are.
     pub count: usize,
     /// What is different, in short sentences without a point.
-    pub words: String,
+    pub words: Said,
     /// It works as before and only looks different.
     pub only_looks: bool,
     pub old: Vec<Place>,
@@ -92,8 +93,7 @@ pub struct Change {
 }
 
 impl Change {
-    fn new(kind: Kind, did: Did, name: impl Into<String>, words: impl Into<String>) -> Change {
-        let (name, words) = (name.into(), words.into());
+    fn new(kind: Kind, did: Did, name: Said, words: Said) -> Change {
         Change { kind, did, name, count: 1, words, only_looks: false, old: Vec::new(), new: Vec::new() }
     }
 
@@ -120,23 +120,33 @@ fn sorted(mut all: Vec<Change>) -> Vec<Change> {
         }
         let at = *known.entry((c.did, c.words.clone(), c.only_looks)).or_insert(out.len());
         if at == out.len() {
-            out.push((c.clone(), vec![c.name]));
+            out.push((c.clone(), vec![c.name.into()]));
         } else {
             let (first, names) = &mut out[at];
             first.count += 1;
             first.old.extend(c.old);
             first.new.extend(c.new);
-            names.push(c.name);
+            names.push(c.name.into());
         }
     }
     for (c, names) in out.iter_mut().filter(|c| !c.1.is_empty()) {
-        c.name = ecad_table::short(names);
+        if names.len() > 1 {
+            c.name = Said::join(ecad_table::runs(names).iter().map(|r| run(r)), ", ");
+        }
     }
     out.into_iter().map(|c| c.0).collect()
 }
 
+/// `R1 to R4`, or one name.
+fn run(names: &[String]) -> Said {
+    match names {
+        [first, .., last] => say!("{first} to {last}", first = as_name(first), last = as_name(last)),
+        _ => names.first().map_or(Said::default(), |n| as_name(n)),
+    }
+}
+
 fn by_name(all: &mut [Change]) {
-    all.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| ecad_schematic::natural_order(&a.name, &b.name)));
+    all.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| ecad_schematic::natural_order(a.name.english(), b.name.english())));
 }
 
 /// Changes from several places in the order of a list.
@@ -146,34 +156,45 @@ pub fn in_order(mut all: Vec<Change>) -> Vec<Change> {
 }
 
 /// `4 parts, 2 connections`: what there is, in short.
-pub fn summary(all: &[Change]) -> String {
+pub fn summary(all: &[Change]) -> Said {
     if all.is_empty() {
-        return "No difference".to_owned();
+        return say!("No difference");
     }
     let count = |k: Kind| all.iter().filter(|c| c.kind == k).map(|c| c.count).sum::<usize>();
-    let words = |k: Kind| {
-        let n = count(k);
-        let (one, many) = match k {
-            Kind::Sheets => ("sheet", "sheets"),
-            Kind::Parts => ("part", "parts"),
-            Kind::Connections => ("connection", "connections"),
-            Kind::Tracks => ("net with other tracks", "nets with other tracks"),
-            Kind::Copper => ("copper area", "copper areas"),
-            Kind::Edge => return Some("the edge".to_owned()).filter(|_| n > 0),
-            Kind::Build => return Some("the build".to_owned()).filter(|_| n > 0),
-            Kind::Rules => ("rule", "rules"),
-            Kind::Drawings => ("drawing", "drawings"),
-        };
-        (n > 0).then(|| format!("{n} {}", if n == 1 { one } else { many }))
+    let words = |k: Kind| match (k, count(k)) {
+        (_, 0) => Said::default(),
+        (Kind::Sheets, 1) => say!("1 sheet"),
+        (Kind::Sheets, n) => say!("{n} sheets"),
+        (Kind::Parts, 1) => say!("1 part"),
+        (Kind::Parts, n) => say!("{n} parts"),
+        (Kind::Connections, 1) => say!("1 connection"),
+        (Kind::Connections, n) => say!("{n} connections"),
+        (Kind::Tracks, 1) => say!("1 net with other tracks"),
+        (Kind::Tracks, n) => say!("{n} nets with other tracks"),
+        (Kind::Copper, 1) => say!("1 copper area"),
+        (Kind::Copper, n) => say!("{n} copper areas"),
+        (Kind::Edge, _) => say!("the edge"),
+        (Kind::Build, _) => say!("the build"),
+        (Kind::Rules, 1) => say!("1 rule"),
+        (Kind::Rules, n) => say!("{n} rules"),
+        (Kind::Drawings, 1) => say!("1 drawing"),
+        (Kind::Drawings, n) => say!("{n} drawings"),
     };
-    Kind::ALL.into_iter().filter_map(words).collect::<Vec<_>>().join(", ")
+    Said::join(Kind::ALL.into_iter().map(words), ", ")
 }
 
 /// `10k → 12k`, or what was put in or taken out.
-fn turned(what: &str, old: &str, new: &str) -> String {
-    match (old.is_empty(), new.is_empty()) {
-        (true, _) => format!("{what} {new}, had none"),
-        (_, true) => format!("{what} {old} taken out"),
-        _ => format!("{what} {old} → {new}"),
+fn turned(what: Said, old: &str, new: &str) -> Said {
+    let (is_new, is_gone) = (old.is_empty(), new.is_empty());
+    let (old, new) = (as_name(old), as_name(new));
+    match (is_new, is_gone) {
+        (true, _) => say!("{what} {new}, had none"),
+        (_, true) => say!("{what} {old} taken out"),
+        _ => say!("{what} {old} → {new}"),
     }
+}
+
+/// What a person or a file called something, which no language changes.
+fn as_name(text: &str) -> Said {
+    Said::name(text.to_owned())
 }

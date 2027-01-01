@@ -56,7 +56,7 @@ pub fn run(schematic: &str, board: &str, words: &[&str]) -> crate::Outcome {
     let took = start.elapsed();
     report.changes.iter().for_each(|c| println!("{c}"));
     report.notes.iter().for_each(|n| println!("note: {n}"));
-    fresh.iter().for_each(|f| println!("{}", f.text()));
+    fresh.iter().for_each(|f| println!("{}", f.text().english()));
     if write && (new || !report.is_empty()) {
         crate::files::save(&board, path)?;
     }

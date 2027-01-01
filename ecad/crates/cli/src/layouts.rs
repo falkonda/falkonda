@@ -98,9 +98,9 @@ fn tell(l: &Layout, usual: &Layout) {
         println!("    {:.0} % {what} than the usual one", 100.0 * (share - 1.0).abs());
     }
     if !l.why.is_empty() {
-        println!("    by: {}", l.why.join("; "));
+        println!("    by: {}", l.why.iter().map(|w| w.english()).collect::<Vec<_>>().join("; "));
     }
-    l.extras.iter().for_each(|e| println!("    costs extra: {e}"));
+    l.extras.iter().for_each(|e| println!("    costs extra: {}", e.english()));
     if l.facts.tips > usual.facts.tips {
         println!("    {} more tips about signals and supplies than the usual one", l.facts.tips - usual.facts.tips);
     }

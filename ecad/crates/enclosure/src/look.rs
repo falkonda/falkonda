@@ -1,6 +1,7 @@
 //! Everything that a look at a board in its case tells, in one list.
 
-use crate::case::Case;
+use ecad_say::{Said, say};
+use crate::case::{Case, Piece};
 use crate::clash::{Clash, clashes};
 use crate::fitted::{Fitted, Seat};
 use crate::inside::{Inside, Use};
@@ -36,9 +37,9 @@ pub struct Finding {
     pub about: About,
     pub level: Level,
     /// One line that says it all.
-    pub title: String,
+    pub title: Said,
     /// What to do about it. Empty if there is nothing to do.
-    pub help: String,
+    pub help: Said,
     /// The part, by its number among the footprints.
     pub footprint: Option<usize>,
     /// Where it is, in the coordinates of the case.
@@ -63,7 +64,7 @@ pub struct Look {
 }
 
 impl Look {
-    pub fn new(mut case: Case, fitted: &Fitted, setup: &Setup) -> Result<Look, String> {
+    pub fn new(mut case: Case, fitted: &Fitted, setup: &Setup) -> Result<Look, Said> {
         let mut findings = Vec::new();
         materials(&mut case, setup)?;
         let wants = wants(fitted);
@@ -77,18 +78,18 @@ impl Look {
             None => others.remove(0),
         };
         let seat = found.seat;
-        let place = |level, title: String, help: String| Finding { about: About::Place, level, title, help, footprint: None, at: seat.origin, meeting: None };
+        let place = |level, title: Said, help: Said| Finding { about: About::Place, level, title, help, footprint: None, at: seat.origin, meeting: None };
         if found.how == How::Middle {
             findings.push(place(
                 Level::Doubt,
-                "Where the board belongs in the case is a guess".to_owned(),
-                "No posts of the case fit the screw holes of the board. Say where it is, or draw the board into the case and save both as STEP".to_owned(),
+                say!("Where the board belongs in the case is a guess"),
+                say!("No posts of the case fit the screw holes of the board. Say where it is, or draw the board into the case and save both as STEP"),
             ));
         } else if !found.is_sure {
             findings.push(place(
                 Level::Note,
-                format!("The board also fits another way: this place was found {}", found.how.says(&case)),
-                "Look whether it stands the right way round. If not, take the next place or turn it".to_owned(),
+                say!("The board also fits another way: this place was found {}", found.how.says(&case)),
+                say!("Look whether it stands the right way round. If not, take the next place or turn it"),
             ));
         }
         let unknown = (0..case.pieces.len()).filter(|i| !found.own.contains(i)).any(|i| is_unknown(&case.pieces[i]));
@@ -100,8 +101,8 @@ impl Look {
         if let Some(by) = shift {
             findings.push(place(
                 Level::Doubt,
-                format!("All openings are off the same way: the board may lie {} from where it was put here", mm(length(by))),
-                "Move the board there, or look whether the case was drawn for an older version of it".to_owned(),
+                say!("All openings are off the same way: the board may lie {} from where it was put here", mm(length(by))),
+                say!("Move the board there, or look whether the case was drawn for an older version of it"),
             ));
         }
         findings.extend(meetings.iter().enumerate().map(|(i, m)| Finding {
@@ -116,7 +117,7 @@ impl Look {
         for c in clashes(&case, fitted, &seat, &found.own) {
             // One part, one line: that a button is under the lid says enough.
             match findings.iter_mut().find(|f| f.about == About::Opening && f.level == Level::Wrong && f.footprint == c.footprint) {
-                Some(f) => f.help = format!("{}{}It is {} deep in the case", f.help, if f.help.is_empty() { "" } else { ". " }, mm(c.deep)),
+                Some(f) => f.help = and_deep(&f.help, c.deep),
                 None => findings.push(of_clash(&case, c)),
             }
         }
@@ -128,10 +129,10 @@ impl Look {
     }
 
     /// The case as warmth sees it.
-    pub fn inside(&self, fitted: &Fitted, setup: &Setup) -> Result<Inside, String> {
+    pub fn inside(&self, fitted: &Fitted, setup: &Setup) -> Result<Inside, Said> {
         let number = |name: &String| {
             let of = fitted.board.footprints.iter().position(|f| f.reference() == name);
-            of.ok_or_else(|| format!("There is no part {name} for a pad to the case"))
+            of.ok_or_else(|| say!("There is no part {name} for a pad to the case"))
         };
         let pads = setup.pads.iter().map(number).collect::<Result<Vec<_>, _>>()?;
         let used = Use { up: setup.up, on_table: setup.on_table, fan: setup.fan, screws: setup.screws, pads };
@@ -145,21 +146,21 @@ impl Look {
 }
 
 /// Says what the case is made of, by the words of a person.
-pub(crate) fn materials(case: &mut Case, setup: &Setup) -> Result<(), String> {
+pub(crate) fn materials(case: &mut Case, setup: &Setup) -> Result<(), Said> {
     for (piece, name) in setup.made_of.iter().filter(|m| !m.0.is_empty()).chain(setup.made_of.iter().filter(|m| m.0.is_empty())) {
-        let matter = Matter::named(name).ok_or_else(|| format!("\"{name}\" is no material that is known here. There are: {}", Matter::names()))?;
+        let matter = Matter::named(name).ok_or_else(|| say!("\"{name}\" is no material that is known here. There are: {}", Matter::names()))?;
         if !case.made_of((!piece.is_empty()).then_some(piece), matter) && !piece.is_empty() {
-            return Err(format!("No piece of the case has \"{piece}\" in its name. There are: {}", names(case)));
+            return Err(say!("No piece of the case has \"{piece}\" in its name. There are: {}", names(case)));
         }
     }
     Ok(())
 }
 
-fn of_place(level: Level, title: &str, help: &str, at: P) -> Finding {
-    Finding { about: About::Place, level, title: title.to_owned(), help: help.to_owned(), footprint: None, at, meeting: None }
+fn of_place(level: Level, title: Said, help: Said, at: P) -> Finding {
+    Finding { about: About::Place, level, title, help, footprint: None, at, meeting: None }
 }
 
-fn is_unknown(piece: &crate::case::Piece) -> bool {
+fn is_unknown(piece: &Piece) -> bool {
     piece.is_guess && !piece.is_clear
 }
 
@@ -169,30 +170,38 @@ pub(crate) fn of_matter(case: &Case, at: P) -> Option<Finding> {
 }
 
 fn of_matter_if(is_unknown: bool, at: P) -> Option<Finding> {
-    let help = "Choose the material if it is another. Metal leads warmth away, best if it is painted, and keeps radio in";
-    is_unknown.then(|| of_place(Level::Note, "The file doesn't say what the case is made of: taken as plastic", help, at))
+    let help = say!("Choose the material if it is another. Metal leads warmth away, best if it is painted, and keeps radio in");
+    is_unknown.then(|| of_place(Level::Note, say!("The file doesn't say what the case is made of: taken as plastic"), help, at))
 }
 
 /// Tells that bends of a board are not in the check.
 pub(crate) fn bends(fitted: &Fitted, at: P) -> Option<Finding> {
     let is_flat = ecad_flex::Flex::of(fitted.board).bends.is_empty();
-    let help = "What lies beyond a bend is somewhere else in the real case";
-    (!is_flat).then(|| of_place(Level::Doubt, "The bends of this board are not in the check: it is taken as flat", help, at))
+    let help = say!("What lies beyond a bend is somewhere else in the real case");
+    (!is_flat).then(|| of_place(Level::Doubt, say!("The bends of this board are not in the check: it is taken as flat"), help, at))
 }
 
-fn names(case: &Case) -> String {
-    case.pieces.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")
+fn names(case: &Case) -> Said {
+    Said::join(case.pieces.iter().map(Piece::title), ", ")
+}
+
+/// One part, one line: what was said of it already, and that it is in the case.
+pub(crate) fn and_deep(help: &Said, deep: f64) -> Said {
+    help.clone().then(say!("It is {} deep in the case", mm(deep)), if help.ends_with(".") { " " } else { ". " })
 }
 
 pub(crate) fn of_clash(case: &Case, c: Clash) -> Finding {
-    let piece = case.pieces.get(c.piece).map_or("the case", |p| &p.name);
-    let title = format!("{} is {} deep in the case ({piece})", c.name, mm(c.deep));
-    let (level, help) = match c.is_guess {
-        true => (Level::Doubt, "Its size is a guess, as it has no 3D model: look at it"),
-        false if c.footprint.is_none() => (Level::Wrong, "Make more room for the board, or cut it out there"),
-        false => (Level::Wrong, "Move the part, take a lower one, or make room in the case"),
+    let piece = case.pieces.get(c.piece).map_or_else(|| say!("the case"), Piece::title);
+    let title = match c.footprint {
+        Some(_) => say!("{} is {} deep in the case ({piece})", c.name, mm(c.deep)),
+        None => say!("The board is {} deep in the case ({piece})", mm(c.deep)),
     };
-    Finding { about: About::Clash, level, title, help: help.to_owned(), footprint: c.footprint, at: c.at, meeting: None }
+    let (level, help) = match c.is_guess {
+        true => (Level::Doubt, say!("Its size is a guess, as it has no 3D model: look at it")),
+        false if c.footprint.is_none() => (Level::Wrong, say!("Make more room for the board, or cut it out there")),
+        false => (Level::Wrong, say!("Move the part, take a lower one, or make room in the case")),
+    };
+    Finding { about: About::Clash, level, title, help, footprint: c.footprint, at: c.at, meeting: None }
 }
 
 /// If openings are off, and one movement of the board puts all of them right: that one.
@@ -252,20 +261,23 @@ pub fn of_heat(inside: &Inside, around: &ecad_heat::Around, outside: f64) -> Vec
         _ => return out,
     };
     let words = match level {
-        Level::Wrong => "it burns whoever touches it",
-        Level::Doubt => "too warm to touch for some seconds",
-        _ => "too warm to hold in the hand for long",
+        Level::Wrong => say!("it burns whoever touches it"),
+        Level::Doubt => say!("too warm to touch for some seconds"),
+        _ => say!("too warm to hold in the hand for long"),
     };
     // On a table the warmth stays under the case, where nobody holds it.
     let up = inside.used.up;
     let deep = |p: P| dot(p, up);
     let lowest = deep(inside.case.room[0]).min(deep(inside.case.room[1]));
-    let side = if inside.used.on_table && deep(at) - lowest < 2.0 { "underside" } else { "outside" };
+    let is_under = inside.used.on_table && deep(at) - lowest < 2.0;
     out.push(Finding {
         about: About::Heat,
         level,
-        title: format!("The {side} of the case gets {:.0} °C at its warmest place, {words}", around.touch),
-        help: format!("At {outside:.0} °C around it. Openings below and above, more distance to the warm part, or a case of metal spread the warmth"),
+        title: match is_under {
+            true => say!("The underside of the case gets {:.0} °C at its warmest place, {words}", around.touch),
+            false => say!("The outside of the case gets {:.0} °C at its warmest place, {words}", around.touch),
+        },
+        help: say!("At {outside:.0} °C around it. Openings below and above, more distance to the warm part, or a case of metal spread the warmth"),
         footprint: None,
         at,
         meeting: None,

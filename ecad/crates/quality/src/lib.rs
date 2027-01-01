@@ -9,6 +9,7 @@ mod words;
 
 pub use groups::Group;
 
+use ecad_say::{Said, word};
 use ecad_advice::{Advisor, Carried, Loop};
 use ecad_board::{Board, Layer, NetId, Track};
 use ecad_geom::Pt;
@@ -31,9 +32,9 @@ pub enum Basis {
 impl Basis {
     pub fn name(self) -> &'static str {
         match self {
-            Basis::Rule => "rule of the board",
-            Basis::Calculated => "calculated",
-            Basis::Opinion => "our opinion",
+            Basis::Rule => word!("rule of the board"),
+            Basis::Calculated => word!("calculated"),
+            Basis::Opinion => word!("our opinion"),
         }
     }
 }
@@ -98,13 +99,13 @@ pub struct Quality {
     pub wrong: Vec<NetId>,
     pub groups: Vec<Group>,
     pub loops: Vec<Loop>,
-    pub noisy: Vec<String>,
+    pub noisy: Vec<Said>,
     /// Without those between areas of the ground.
     pub vias: usize,
     /// Connections that the nets of the board need, without the ground.
     pub connections: usize,
     /// All that is wrong, each with a sentence for people.
-    pub faults: Vec<(Fault, String)>,
+    pub faults: Vec<(Fault, Said)>,
 }
 
 pub(crate) fn mm(t: &Track) -> f64 {
@@ -165,7 +166,7 @@ impl Quality {
             wrong: wants.iter().filter(|w| !w.is_good()).map(|w| w.nets[0]).collect(),
             groups: groups::of(board, &advisor),
             loops: advisor.loops(board),
-            noisy: advisor.weak_signals().into_iter().map(|t| t.title.to_string()).collect(),
+            noisy: advisor.weak_signals().into_iter().map(|t| t.title).collect(),
             vias: board.vias.iter().filter(|v| !is_ground(v.net)).count(),
             connections: nets().filter(|&n| !is_ground(n)).map(|n| pads(n).saturating_sub(1)).sum(),
             faults: Vec::new(),

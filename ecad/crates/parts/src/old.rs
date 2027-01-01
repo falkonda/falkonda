@@ -2,6 +2,7 @@
 //! Symbol libraries of KiCad 4 and 5, which many part sites still give: `.lib`, with descriptions
 //! in a `.dcm`. Lengths in them are in thousandths of an inch and angles in tenths of a degree.
 
+use ecad_say::{Said, say};
 use crate::store::{quote, set_field};
 use ecad_sexpr::Doc;
 use ecad_sexpr::markup::modern_overbars;
@@ -48,7 +49,7 @@ pub(crate) fn texts(file: &str) -> BTreeMap<String, Texts> {
 }
 
 /// All symbols in an old library by their names, each as a library in the present format.
-pub(crate) fn symbols(file: &str) -> Vec<(String, Result<Doc, String>)> {
+pub(crate) fn symbols(file: &str) -> Vec<(String, Result<Doc, Said>)> {
     let mut out = Vec::new();
     let mut lines = file.lines();
     while let Some(line) = lines.next() {
@@ -65,7 +66,7 @@ pub(crate) fn symbols(file: &str) -> Vec<(String, Result<Doc, String>)> {
         let aliases = aliases.flat_map(str::split_whitespace).filter(|a| seen.insert(a)).take(MOST_ALIASES).map(str::to_owned);
         for own in std::iter::once(name.clone()).chain(aliases) {
             let text = symbol(&body, &name, &own);
-            let doc = text.and_then(|t| Doc::parse(t).map_err(|e| e.to_string()));
+            let doc = text.and_then(|t| Doc::parse(t).map_err(|e| Said::from(e.to_string())));
             out.push((own, doc));
         }
     }
@@ -106,13 +107,13 @@ impl Line {
         self.0.get(i).map_or("", String::as_str)
     }
 
-    fn number(&self, i: usize) -> Result<f64, String> {
-        let bad = || format!("'{}' is not a number", self.0.join(" "));
+    fn number(&self, i: usize) -> Result<f64, Said> {
+        let bad = || say!("'{}' is not a number", self.0.join(" "));
         self.word(i).parse().ok().filter(|n: &f64| n.is_finite()).ok_or_else(bad)
     }
 
     /// In millimetres, as text.
-    fn mm(&self, i: usize) -> Result<String, String> {
+    fn mm(&self, i: usize) -> Result<String, Said> {
         Ok(mm(self.number(i)?))
     }
 }
@@ -128,7 +129,7 @@ const MOST_ALIASES: usize = 1000;
 /// The largest chips have some dozens.
 const MOST_UNITS: f64 = 2000.0;
 
-fn symbol(body: &[&str], base: &str, name: &str) -> Result<String, String> {
+fn symbol(body: &[&str], base: &str, name: &str) -> Result<String, Said> {
     let def = Line(words(body[0]));
     let own = quote_name(name);
     let mut out = String::from("(kicad_symbol_lib (version 20241209) (generator \"ecad\")");
@@ -144,7 +145,7 @@ fn symbol(body: &[&str], base: &str, name: &str) -> Result<String, String> {
     out.push_str("(exclude_from_sim no) (in_bom yes) (on_board yes)");
     let units = def.number(7).unwrap_or(1.0).max(1.0);
     if units > MOST_UNITS {
-        return Err(format!("it says that it has {units} units"));
+        return Err(say!("it says that it has {units} units"));
     }
     let units = units as u32;
     let mut parts: BTreeMap<(u32, u32), String> = BTreeMap::new();

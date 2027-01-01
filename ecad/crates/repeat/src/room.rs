@@ -1,6 +1,7 @@
 //! Where copies of a circuit go: where they stand already if that does, else in line with the finished one, else
 //! where there is room and the way to the rest of the board is short.
 
+use ecad_say::{Said, say};
 use crate::bits::{Bits, CELL, GROWTH, squares};
 use crate::exact::{Fixed, Laying, Own, Piece};
 use crate::lay::{Motion, Nets};
@@ -458,9 +459,9 @@ pub(crate) fn lies_like(from: &Board, parts: &[usize], to: &Board, copy: &Circui
 
 /// Finds a place for each of these copies, or says in words why a copy has none.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn spots(from: &Wiring, layout: &Layout, own: &Own, to: &Wiring, copies: &[&Circuit], nets: &[Nets], wish: Wish, old: &Old) -> Vec<Result<Spot, String>> {
+pub(crate) fn spots(from: &Wiring, layout: &Layout, own: &Own, to: &Wiring, copies: &[&Circuit], nets: &[Nets], wish: Wish, old: &Old) -> Vec<Result<Spot, Said>> {
     let shapes = Shapes::new(from, layout);
-    let mut out: Vec<Option<Result<Spot, String>>> = vec![None; copies.len()];
+    let mut out: Vec<Option<Result<Spot, Said>>> = vec![None; copies.len()];
     // A copy that is left alone is in the way of the others, so it begins anew without it.
     loop {
         let left: Vec<usize> = (0..copies.len()).filter(|&c| out[c].is_none()).collect();
@@ -488,7 +489,7 @@ type At<'a> = &'a (dyn Fn(usize, &Motion) -> Vec<Piece> + Sync);
 fn some_spots(
     from: &Wiring, layout: &Layout, shapes: &Shapes, at: At, to: &Wiring, copies: &[&Circuit], wish: Wish,
     copper: &HashSet<NodeId>, old: &Old, is_done: &[bool],
-) -> Vec<Result<Spot, String>> {
+) -> Vec<Result<Spot, Said>> {
     let finished = &old.finished;
     if copies.is_empty() {
         return Vec::new();
@@ -505,7 +506,7 @@ fn some_spots(
         all.0.max(all.1) as Nm * CELL
     };
     let mut floor = Floor::new(to.board, &stays, copper, finished, size.saturating_mul(copies.len() as Nm + 1).min(400 * MM));
-    let mut out: Vec<Option<Result<Spot, String>>> = vec![None; copies.len()];
+    let mut out: Vec<Option<Result<Spot, Said>>> = vec![None; copies.len()];
 
     let mut fixed = Fixed::new(to.board, &stays, |n, is_locked| copper.contains(&n) || !is_locked && !finished.contains(&n));
     let mut is_placed = vec![false; copies.len()];
@@ -517,7 +518,7 @@ fn some_spots(
     for c in order {
         let copy = copies[c];
         let Some((main, is_on_board)) = standing(from.board, layout, to.board, copy, &floor.area) else {
-            out[c] = Some(Err("it has no parts here".into()));
+            out[c] = Some(Err(say!("it has no parts here")));
             continue;
         };
         let pair = |s: usize| Some((&from.board.footprints[layout.parts[s]], &to.board.footprints[copy.parts[s]?]));
@@ -525,7 +526,7 @@ fn some_spots(
         let motion = Motion::between(f, t);
         let mut locked = (0..copy.parts.len()).filter_map(pair).filter(|(_, t)| t.locked);
         if let Some((_, other)) = locked.clone().find(|(f, t)| !motion.fits(f, t)) {
-            out[c] = Some(Err(format!("{} and {} are locked where they do not fit together", t.reference(), other.reference())));
+            out[c] = Some(Err(say!("{} and {} are locked where they do not fit together", t.reference(), other.reference())));
             continue;
         }
         let is_held = locked.next().is_some();
@@ -543,7 +544,7 @@ fn some_spots(
             fixed.put(at(c, &motion));
             out[c] = spot(Place::Here);
         } else if is_held {
-            out[c] = Some(Err(format!("{} is locked where there is no room for the rest", t.reference())));
+            out[c] = Some(Err(say!("{} is locked where there is no room for the rest", t.reference())));
         } else if wish == Wish::Best && has_place {
             let most = if is_done[c] { NEAR_DONE } else { NEAR };
             let reach = (-most..=most).flat_map(|x| (-most..=most).map(move |y| (x, y)));
@@ -556,7 +557,7 @@ fn some_spots(
                 let far = f64::from(x * x + y * y).sqrt() * f64::from(CELL) / f64::from(MM);
                 out[c] = Some(Ok(Spot { motion: stamp.at(x, y), place: Place::Near(far) }));
             } else if is_done[c] {
-                out[c] = Some(Err("it is finished in its own way and there is no room for the other one".into()));
+                out[c] = Some(Err(say!("it is finished in its own way and there is no room for the other one")));
             }
         }
     }
@@ -602,7 +603,7 @@ fn some_spots(
         let (stamp, dx, dy, place) = match found {
             Some((q, dx, dy)) => (&stamps[q], dx, dy, Place::Free),
             None if is_placed[c] => {
-                out[c] = Some(Err("there is no room for it on the board".into()));
+                out[c] = Some(Err(say!("there is no room for it on the board")));
                 continue;
             }
             None => {

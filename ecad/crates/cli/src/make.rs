@@ -75,9 +75,9 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
         board.tracks.len(),
         board.vias.len(),
     );
-    built.layers.iter().for_each(|l| println!("  {l}"));
+    built.layers.iter().for_each(|l| println!("  {}", l.english()));
     built.signals.told().iter().for_each(|l| println!("  {l}"));
-    built.notes.iter().for_each(|l| println!("  {l}"));
+    built.notes.iter().for_each(|l| println!("  {}", l.english()));
     let is_gone = |c: &&ecad_update::Change| matches!(c.what, ecad_update::What::Removed);
     built.update.changes.iter().filter(is_gone).for_each(|c| println!("  {c}"));
     built.update.notes.iter().filter(|n| n.kind.is_error()).for_each(|n| println!("  {n}"));
@@ -100,7 +100,7 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     for f in ecad_finish::files(board, &name) {
         let file = folder.join(&f.name);
         ecad_save::write(&file, &f.bytes)?;
-        println!("wrote {}: {}", file.display(), f.about);
+        println!("wrote {}: {}", file.display(), f.about.english());
     }
     crate::fab::tell_unordered(board);
     Ok(if is_good { ExitCode::SUCCESS } else { ExitCode::FAILURE })

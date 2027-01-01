@@ -48,7 +48,7 @@ fn main() {
                     board.nets[net.0 as usize],
                     needs.name,
                     back.ways[0].length(),
-                    if back.is_flaw() { format!("{} ({:.0} %). ", back.words().head, 100.0 * worst.unwrap().part) } else { "only by the field: ".to_owned() },
+                    if back.is_flaw() { format!("{} ({:.0} %). ", back.words().head.english(), 100.0 * worst.unwrap().part) } else { "only by the field: ".to_owned() },
                     more,
                     back.least_coil,
                     100.0 * part,

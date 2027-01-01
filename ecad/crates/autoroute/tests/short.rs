@@ -113,7 +113,7 @@ fn a_board_that_is_too_full_gets_them_everywhere() {
     assert!(short(&found).len() > COUNT * COUNT);
     // No connection is to blame alone.
     assert!(found.short_vias.iter().all(|g| g.connections == 0));
-    let words = told(&b, &found.short_vias).unwrap();
+    let words = String::from(told(&b, &found.short_vias).unwrap());
     assert!(words.starts_with("The board is too full for vias that all go through it, so "), "{words}");
     println!("{} open, {} with plain vias; {words}", found.open.len(), plain.open.len());
 }

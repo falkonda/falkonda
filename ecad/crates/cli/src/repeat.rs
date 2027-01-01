@@ -75,7 +75,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     for (copy, laid) in others.iter().zip(&done.copies) {
         match laid {
             Ok((spot, laid)) => println!("{}: {}{}", copy.name, place(spot), notes(laid)),
-            Err(why) => println!("{}: left as it is, as {why}", copy.name),
+            Err(why) => println!("{}: left as it is, as {}", copy.name, why.english()),
         }
     }
     if done.removed > 0 {

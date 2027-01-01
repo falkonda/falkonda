@@ -13,7 +13,7 @@ use ecad_blocks::{Layouts, Shelf};
 use ecad_board::{Board, EditError};
 use ecad_library::Libraries;
 use ecad_schematic::{Audience, Component, Variant};
-use ecad_update::{Change, Note, NoteKind, Options, Report, What};
+use ecad_update::{Change, NoteKind, Options, Report, What};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -132,11 +132,9 @@ fn rows(report: &Report) -> Vec<Row> {
     for change in &report.changes {
         let r = &change.reference;
         let is_new = new.contains(r.as_str());
-        let mut fold = |rank, one: String| {
-            let key =
-                Change { component: None, node: None, reference: PARTS.into(), ..change.clone() };
-            folds.add(Weight::Change, rank, from_engine(key.to_string()), one);
-        };
+        let same = change.clone();
+        let all = move |parts| (same.said_of(parts), Said::default());
+        let mut fold = |rank, one: String| folds.add(Weight::Change, rank, all.clone(), name(one));
         match &change.what {
             Added { .. } => fold(0, r.clone()),
             Removed => fold(1, r.clone()),
@@ -144,21 +142,21 @@ fn rows(report: &Report) -> Vec<Row> {
                 // The library is only worth a word if it is the difference.
                 let short = |s: &str| s.rsplit(':').next().unwrap_or(s).to_owned();
                 let (old, new) = match (short(from), short(to)) {
-                    (a, b) if a == b => (from.clone(), to.clone()),
-                    both => both,
+                    (a, b) if a == b => (name(from.clone()), name(to.clone())),
+                    (a, b) => (name(a), name(b)),
                 };
                 let what = move |parts| (say!("Another footprint for {parts}"), say!("{new} instead of {old}"));
-                folds.add(Weight::Change, 2, what, r.clone());
+                folds.add(Weight::Change, 2, what, name(r.clone()));
             }
             // A value or a number of its own for each.
-            Reference { .. } => folds.add(Weight::Change, 3, from_engine(change.to_string()), Said::default()),
+            Reference { .. } => folds.add(Weight::Change, 3, same_words(change.said()), Said::default()),
             Value { .. } => fold(4, r.clone()),
             // That new parts get their nets goes without saying.
             _ if is_new => {}
             Attribute { name, on: false } => {
-                let name = name.to_string();
-                let what = move |parts| (say!("No longer {name}: {parts}"), Said::default());
-                folds.add(Weight::Change, 5, what, r.clone());
+                let mark = Said::known(*name);
+                let what = move |parts| (say!("No longer {mark}: {parts}"), Said::default());
+                folds.add(Weight::Change, 5, what, Said::name(r.clone()));
             }
             Attribute { .. } => fold(5, r.clone()),
             Variant { .. } | VariantGone { .. } => fold(5, String::new()),
@@ -168,10 +166,10 @@ fn rows(report: &Report) -> Vec<Row> {
             }
             Net { from, to, .. } if is_loose(from) && is_loose(to) => {
                 let what = |parts| (say!("New names for unconnected pads of {parts}"), Said::default());
-                folds.add(Weight::Change, 7, what, r.clone());
+                folds.add(Weight::Change, 7, what, name(r.clone()));
             }
             Net { pad, from, to } => {
-                folds.add(Weight::Change, 6, rewired(from, to), say!("{r} pad {pad}"));
+                folds.add(Weight::Change, 6, rewired(from, to), say!("{r} pad {pad}", r = name(r.clone()), pad = name(pad.clone())));
             }
             Rewired { from, to, .. } if is_loose(from) && is_loose(to) => {}
             Rewired { item, from, to } if *item == "track" || *item == "via" => {
@@ -179,40 +177,41 @@ fn rows(report: &Report) -> Vec<Row> {
                 folds.add(Weight::Change, 6, rewired(from, to), Said::default());
             }
             Rewired { item, from, to } => {
-                folds.add(Weight::Change, 6, rewired(from, to), say!("a {item}"));
+                folds.add(Weight::Change, 6, rewired(from, to), say!("a {item}", item = Said::known(*item)));
             }
             // It has these from the schematic, as a new one has.
             _ if other.contains(r.as_str()) => {}
             _ => {
                 let what = |parts| (say!("Bring fields and links to symbols up to date: {parts}"), Said::default());
-                folds.add(Weight::Change, 8, what, r.clone());
+                folds.add(Weight::Change, 8, what, name(r.clone()));
             }
         }
     }
     for note in &report.notes {
         let weight = if note.kind.is_error() { Weight::Problem } else { Weight::Aside };
-        let one = note.reference.clone();
+        let one = name(note.reference.clone());
         match &note.kind {
             NoteKind::NoFootprint => folds.add(weight, 0, |parts| (say!("No footprint is chosen for {parts}"), Said::default()), one),
             NoteKind::FootprintNotFound { footprint, why } => {
-                let detail = say!("{footprint}: {why}");
+                let detail = name(footprint.clone()).then(why.clone(), ": ");
                 folds.add(weight, 0, move |parts| (say!("No footprint for {parts}"), detail.clone()), one);
             }
-            _ => folds.add(weight, 0, from_engine(Note { reference: PARTS.into(), ..note.clone() }.to_string()), one),
+            _ => {
+                let note = note.clone();
+                folds.add(weight, 0, move |parts| (note.said_of(parts), Said::default()), one);
+            }
         }
     }
     folds.rows()
 }
 
-/// Stands for the names of the parts until all are known.
-const PARTS: &str = "\u{1}";
+/// What is said once, whatever the parts are.
+fn same_words(text: Said) -> impl Fn(Said) -> (Said, Said) + 'static {
+    move |_| (text.clone(), Said::default())
+}
 
-/// A text of the engine, which has [`PARTS`] where the names of the parts go.
-fn from_engine(text: String) -> impl Fn(Said) -> (Said, Said) + 'static {
-    move |parts| match text.replace(PARTS, parts.english()).split_once('\n') {
-        Some((text, detail)) => (text.to_owned().into(), detail.to_owned().into()),
-        None => (text.replace(PARTS, parts.english()).into(), Said::default()),
-    }
+fn name(text: String) -> Said {
+    Said::name(text)
 }
 
 /// Whether this is the name of a net made up for a single pad.
@@ -221,7 +220,7 @@ fn is_loose(net: &str) -> bool {
 }
 
 fn rewired(from: &str, to: &str) -> impl Fn(Said) -> (Said, Said) + 'static {
-    let shown = |net| ecad_sexpr::markup::unescape(&crate::facts::connected(net));
+    let shown = |net| Said::name(ecad_sexpr::markup::unescape(&crate::facts::connected(net)));
     let text = match (is_loose(from), is_loose(to)) {
         (true, _) => say!("Connect to {}", shown(to)),
         (_, true) => say!("Disconnect from {}", shown(from)),
@@ -424,8 +423,8 @@ impl App {
                 0 => say!("{}. {undo} takes it back", ecad_repeat::told(&fresh)),
                 left => {
                     let laid = ecad_repeat::told(&fresh);
-                    let first = if laid.is_empty() { laid } else { laid + ". " };
-                    let new = if fresh.is_empty() { Said::from("new") } else { say!("other new") };
+                    let first = if laid.is_empty() { laid } else { say!("{laid}. ") };
+                    let new = if fresh.is_empty() { say!("new") } else { say!("other new") };
                     match left {
                         1 => say!("{first}The {new} part is selected. {arrange} finds a place for it, M picks it up"),
                         n if fresh.is_empty() => say!("The {n} new parts are selected. {arrange} finds places for them"),
@@ -460,11 +459,15 @@ impl App {
         self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Update.name()), head);
         let problems = review.rows.iter().filter(|r| r.weight == Weight::Problem).count();
         let changes = review.rows.iter().filter(|r| r.weight == Weight::Change).count();
-        let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
         let note = match (changes, problems) {
             (0, 0) => say!("Nothing to change"),
-            (c, 0) => count(c, "change").into(),
-            (c, p) => say!("{}, {} to look at", count(c, "change"), count(p, "problem")),
+            (1, 0) => say!("1 change"),
+            (n, 0) => say!("{n} changes"),
+            (n, problems) => {
+                let changes = if n == 1 { say!("1 change") } else { say!("{n} changes") };
+                let problems = if problems == 1 { say!("1 problem to look at") } else { say!("{problems} problems to look at") };
+                Said::join([changes, problems], ", ")
+            }
         };
         let quiet = text(theme::BODY, theme::QUIET);
         self.ui.text(rest.cut_top(22.0), Side::Left, &note, quiet);

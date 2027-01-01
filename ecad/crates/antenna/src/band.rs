@@ -1,5 +1,7 @@
 //! The frequencies that radios are allowed to use.
 
+use ecad_say::word;
+
 /// From the lowest to the highest frequency, in hertz.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Band {
@@ -24,9 +26,9 @@ const BY_COIL: [&str; 10] = ["NFC", "RFID", "13.56", "PN532", "PN71", "RC522", "
 const BY_WORD: [(&[&str], Band); 7] = [
     (&["433"], band("433 MHz", 433.05, 434.79)),
     (&["868", "915", "LORA", "SX126", "SX127", "RFM9", "SX130", "CC1101", "CC1310", "CC1312"],
-        band("868 and 915 MHz", 863.0, 928.0)),
-    (&["GPS", "GNSS", "GLONASS", "GALILEO", "BEIDOU"], band("GPS and GLONASS", 1559.0, 1610.0)),
-    (&["UWB", "DW1000", "DW3000", "DWM"], band("UWB channel 5", 6240.0, 6739.0)),
+        band(word!("868 and 915 MHz"), 863.0, 928.0)),
+    (&["GPS", "GNSS", "GLONASS", "GALILEO", "BEIDOU"], band(word!("GPS and GLONASS"), 1559.0, 1610.0)),
+    (&["UWB", "DW1000", "DW3000", "DWM"], band(word!("UWB channel 5"), 6240.0, 6739.0)),
     (&["5GHZ", "5.8", "5G8"], band("5 GHz", 5150.0, 5850.0)),
     (&BY_COIL, NFC),
     (&["2.4", "2G4", "WIFI", "WI-FI", "BLE", "BLUETOOTH", "ESP32", "ESP8", "NRF5", "NRF2"], ISM_2400),

@@ -34,7 +34,7 @@ fn waits(p: &mut Person) {
 /// The first line of all that does not fit.
 fn wrong(p: &Person) -> Vec<String> {
     let look = p.app.in_case().expect("a look").0;
-    look.findings.iter().filter(|f| f.level > Level::Note).map(|f| f.title.clone()).collect()
+    look.findings.iter().filter(|f| f.level > Level::Note).map(|f| f.title.english().to_owned()).collect()
 }
 
 fn setup(folder: &Path) -> Setup {

@@ -1,5 +1,6 @@
 //! All boards of a product with their plugs joined: which wires there are, and which nets become one.
 
+use ecad_say::{Said, say};
 use crate::file::{By, End, Link, Product};
 use crate::meet::{Fit, fit};
 use crate::member::{Member, Net, Part, Pin, Sort};
@@ -26,7 +27,7 @@ pub struct Seen {
     /// How one plug sits in the other, if there is no cable and both are on their boards.
     pub fit: Option<Fit>,
     /// Why it joins nothing.
-    pub trouble: Option<String>,
+    pub trouble: Option<Said>,
 }
 
 pub struct Whole<'a> {
@@ -67,10 +68,10 @@ impl<'a> Whole<'a> {
     }
 
     /// The plug at an end, with the place of its board.
-    pub fn plug(&self, end: &End) -> Result<(usize, usize), String> {
-        let board = self.product.place_of(&end.board).ok_or(format!("there is no board {}", end.board))?;
-        let member = self.member(board).ok_or(format!("{} can't be read", end.board))?;
-        let part = member.part(&end.plug).ok_or(format!("{} has no {}", end.board, end.plug))?;
+    pub fn plug(&self, end: &End) -> Result<(usize, usize), Said> {
+        let board = self.product.place_of(&end.board).ok_or(say!("there is no board {}", end.board))?;
+        let member = self.member(board).ok_or(say!("{} can't be read", end.board))?;
+        let part = member.part(&end.plug).ok_or(say!("{} has no {}", end.board, end.plug))?;
         Ok((board, part))
     }
 
@@ -109,22 +110,22 @@ impl<'a> Whole<'a> {
     }
 
     /// `3V3 of Main`.
-    pub fn says(&self, at: At) -> String {
-        format!("{} of {}", self.title(at), self.name(at.0))
+    pub fn says(&self, at: At) -> Said {
+        say!("{} of {}", self.title(at), self.name(at.0))
     }
 
     /// The name of a net, or a pin on it if nobody gave it one.
-    pub fn title(&self, at: At) -> String {
-        self.net(at).and_then(Net::title).unwrap_or_else(|| self.by_pin(at))
+    pub fn title(&self, at: At) -> Said {
+        self.net(at).and_then(Net::title).map(Said::name).unwrap_or_else(|| self.by_pin(at))
     }
 
     /// A net that nobody named goes by a pin of a chip on it.
-    pub(crate) fn by_pin(&self, at: At) -> String {
-        let (Some(member), Some(net)) = (self.member(at.0), self.net(at)) else { return String::new() };
+    pub(crate) fn by_pin(&self, at: At) -> Said {
+        let (Some(member), Some(net)) = (self.member(at.0), self.net(at)) else { return Said::default() };
         let on: Vec<(&Part, &Pin)> = net.pins.iter().map(|&(p, i)| (&member.parts[p], &member.parts[p].pins[i])).collect();
-        let Some((part, pin)) = on.iter().find(|(p, _)| p.sort == Sort::Chip).or(on.first()) else { return net.name.clone() };
+        let Some((part, pin)) = on.iter().find(|(p, _)| p.sort == Sort::Chip).or(on.first()) else { return Said::name(net.name.clone()) };
         let name = if pin.name.is_empty() { &pin.number } else { &pin.name };
-        format!("{} pin {}", part.reference, ecad_sexpr::markup::unescape(name))
+        say!("{} pin {}", part.reference, ecad_sexpr::markup::unescape(name))
     }
 
     fn join(&mut self) {

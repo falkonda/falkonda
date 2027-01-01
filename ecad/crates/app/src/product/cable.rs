@@ -1,7 +1,7 @@
 //! The part of the page about a cable: where it branches, what runs beside it in one bundle, how long each way is, the
 //! colours of its wires, its picture, and its drawing for the workshop.
 
-use ecad_say::{Said, Word, Name, code, say};
+use ecad_say::{Said, Name, code, say};
 use super::{GAP, Joined, buttons, line, says, section, stepper};
 use crate::app::{App, Request};
 use crate::theme::{self, Color};
@@ -59,12 +59,12 @@ pub(super) fn colour(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: us
     }
     *y += 24.0;
     let pin = &page.now.links[link].wires[wire].numbers[0];
-    says(ui, at, y, &say!("This wire is {} ({}). Choose another colour", Word(&dye.name()), dye.code()), theme::QUIET);
+    says(ui, at, y, &say!("This wire is {} ({}). Choose another colour", dye.name(), dye.code()), theme::QUIET);
     let all: Vec<Dye> = Dye::all().collect();
     let wide = (at.w / all.len() as f32).min(28.0);
     for (i, d) in all.into_iter().enumerate() {
         let place = Area { x: at.x + i as f32 * wide, y: *y, w: wide - 5.0, h: 20.0 };
-        let r = ui.sense(id(&*format!("colour {}", d.name())), place);
+        let r = ui.sense(id(&*format!("colour {}", d.name().english())), place);
         swatch(ui, place, d, r.hovered || d == dye);
         if r.clicked {
             deeds.push(super::Deed::Cable(Do::Dye(link, pin.clone(), Some(d))));
@@ -88,7 +88,7 @@ pub(super) fn ways(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
     };
     says(ui, at, y, &words, theme::QUIET);
     for (i, w) in bundle.ways.iter().enumerate() {
-        if let Some(way) = stepper(ui, at, y, Name(&w.title()), say!("{} mm", w.length_mm)) {
+        if let Some(way) = stepper(ui, at, y, &w.title(), say!("{} mm", w.length_mm)) {
             let step = if ui.input.mods.shift { 1.0 } else { 10.0 };
             deeds.push(super::Deed::Cable(Do::Way(b, i, w.length_mm + way * step)));
         }
@@ -265,12 +265,12 @@ impl App {
     pub(super) fn branch_to(&mut self, page: &mut Joined, from: &End, to: End) {
         let members = page.members();
         let near = page.product.links.iter().filter(|l| l.has(from)).find_map(|l| Some(l.cable()?.length_mm));
-        let mut done = Err(String::new());
+        let mut done = Err(Said::default());
         page.change(|p| done = branch(p, &members, [from.clone(), to], near.unwrap_or(ecad_product::USUAL_LENGTH), None));
         (page.picked, page.branching, page.now.partners) = (None, None, Vec::new());
         match done {
             Ok(at) => page.chosen = Some(at),
-            Err(why) => page.trouble = Some(why.into()),
+            Err(why) => page.trouble = Some(why),
         }
     }
 }

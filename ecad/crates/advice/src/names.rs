@@ -5,7 +5,8 @@
 //! and any name can stand beside another part. Marks for pin 1 and for the plus side come from the
 //! footprint, which can differ from the symbol.
 
-use crate::text::list;
+use ecad_say::{Said, say};
+use crate::text::{list, listed};
 use ecad_arrange::labels::{self, body, gap, letters, seems_of};
 use ecad_arrange::names::{Need, Which, print_names};
 use ecad_board::{Board, Footprint, Layer, Text};
@@ -149,17 +150,16 @@ fn typed(p: &Picture) -> Vec<Tip> {
         if print.of.is_none() && p.is_named(part) && !p.by_name.contains_key(text) {
             continue;
         }
-        let where_else = match p.by_name.contains_key(text) {
-            true => format!("{text} is another part, somewhere else on the board"),
-            false => format!("there is no {text}"),
+        let says = match p.by_name.contains_key(text) {
+            true => say!("This text was typed by hand and does not follow the part. The part there is {right}, and {text} is another part, somewhere else on the board. Whoever solders or repairs the board will take the wrong one."),
+            false => say!("This text was typed by hand and does not follow the part. The part there is {right}, and there is no {text}. Whoever solders or repairs the board will take the wrong one."),
         };
-        let says = format!("This text was typed by hand and does not follow the part. The part there is {right}, and {where_else}. Whoever solders or repairs the board will take the wrong one.");
-        let tip = Tip::new("wrong-name", Level::Problem, format!("{right} is printed as {text}")).says(says);
+        let tip = Tip::new("wrong-name", Level::Problem, say!("{right} is printed as {text}")).says(says);
         let tip = tip.about([p.parts[part].f.node, print.text.node]).marks(outline(print)).at(middle(&print.bounds));
         let (node, named, right) = (print.text.node, p.is_named(part), right.clone());
         let fix = match named {
-            true => Fix::board("Take the wrong name away", move |e| e.delete(&[node])),
-            false => Fix::board(&format!("Print {right}"), move |e| e.set_text(node, &right)),
+            true => Fix::board(say!("Take the wrong name away"), move |e| e.delete(&[node])),
+            false => Fix::board(say!("Print {right}"), move |e| e.set_text(node, &right)),
         };
         tips.push(tip.fix(fix));
     }
@@ -177,11 +177,11 @@ fn twice(p: &Picture) -> Option<Tip> {
     let several: BTreeMap<&String, &Vec<usize>> = p.by_name.iter().filter(|(_, all)| all.len() > 1).collect();
     let (first, all) = several.first_key_value()?;
     let title = match several.len() {
-        1 => format!("{} parts are called {first}", all.len()),
-        n => format!("{n} names are used for several parts"),
+        1 => say!("{} parts are called {first}", all.len()),
+        n => say!("{n} names are used for several parts"),
     };
     let names: Vec<&str> = several.keys().map(|n| n.as_str()).collect();
-    let says = format!("Nobody can tell from the print which is which, and neither can the machine that places them: {}.", list(&names));
+    let says = say!("Nobody can tell from the print which is which, and neither can the machine that places them: {}.", list(&names));
     let nodes = several.values().flat_map(|all| all.iter().map(|&i| p.parts[i].f.node));
     Some(Tip::new("same-name", Level::Problem, title).says(says).about(nodes))
 }
@@ -198,19 +198,18 @@ fn strayed(board: &Board, p: &Picture) -> Option<Tip> {
     let first = found.first()?;
     let name = |i: usize| p.parts[i].name.as_str();
     let title = match found.len() {
-        1 => format!("The name {} stands beside {}", name(first.0), name(first.1)),
-        n => format!("{n} names stand beside other parts"),
+        1 => say!("The name {} stands beside {}", name(first.0), name(first.1)),
+        n => say!("{n} names stand beside other parts"),
     };
-    let pairs: Vec<String> = found.iter().map(|f| format!("{} beside {}", name(f.0), name(f.1))).collect();
-    let pairs: Vec<&str> = pairs.iter().map(String::as_str).collect();
-    let says = format!("They are nearer to another part of the same kind than to their own, so they seem to be its name: {}.", list(&pairs));
+    let pairs: Vec<Said> = found.iter().map(|f| say!("{} beside {}", name(f.0), name(f.1))).collect();
+    let says = say!("They are nearer to another part of the same kind than to their own, so they seem to be its name: {}.", listed(pairs));
     let of: HashSet<NodeId> = found.iter().map(|f| p.parts[f.0].f.node).collect();
     let tip = Tip::new("name-beside-other", Level::Advice, title).says(says).basis(Basis::Calculated);
     let tip = tip.about(of.iter().copied()).marks(found.iter().flat_map(|f| outline(f.2)).collect()).at(middle(&first.2.bounds));
     let moved = labels::labels(board, &of);
     match moved.is_empty() {
         true => Some(tip),
-        false => Some(tip.fix(Fix::board("Put them beside their parts", move |e| labels::apply(&moved, e)))),
+        false => Some(tip.fix(Fix::board(say!("Put them beside their parts"), move |e| labels::apply(&moved, e)))),
     }
 }
 
@@ -254,24 +253,23 @@ fn unseen(board: &Board, p: &Picture) -> Option<Tip> {
     let first = found.first()?;
     let name = |i: usize| p.parts[i].name.as_str();
     let where_it_is = |f: &(usize, usize, bool, &Print)| match f.2 {
-        true => format!("{} under {}", name(f.0), name(f.1)),
-        false => format!("{} {:.0} mm away, beside {}", name(f.0), gap(&f.3.bounds, &p.parts[f.0].body[f.3.side]), name(f.1)),
+        true => say!("{} under {}", name(f.0), name(f.1)),
+        false => say!("{} {:.0} mm away, beside {}", name(f.0), gap(&f.3.bounds, &p.parts[f.0].body[f.3.side]), name(f.1)),
     };
     let title = match found.len() {
-        1 if first.2 => format!("The name {} lies under {}", name(first.0), name(first.1)),
-        1 => format!("The name {} is far from its part", name(first.0)),
-        n => format!("{n} names are hidden or far from their parts"),
+        1 if first.2 => say!("The name {} lies under {}", name(first.0), name(first.1)),
+        1 => say!("The name {} is far from its part", name(first.0)),
+        n => say!("{n} names are hidden or far from their parts"),
     };
-    let pairs: Vec<String> = found.iter().map(where_it_is).collect();
-    let pairs: Vec<&str> = pairs.iter().map(String::as_str).collect();
-    let says = format!("Nobody finds these names on the finished board: {}.", list(&pairs));
+    let pairs: Vec<Said> = found.iter().map(where_it_is).collect();
+    let says = say!("Nobody finds these names on the finished board: {}.", listed(pairs));
     let of: HashSet<NodeId> = found.iter().map(|f| p.parts[f.0].f.node).collect();
     let tip = Tip::new("name-unseen", Level::Advice, title).says(says).basis(Basis::Calculated);
     let tip = tip.about(of.iter().copied()).marks(found.iter().flat_map(|f| outline(f.3)).collect()).at(middle(&first.3.bounds));
     // Only offered if it helps. On a full board there may be no better place.
     let moved = labels::labels(board, &of);
     let mut after = board.clone();
-    let is_done = !moved.is_empty() && after.edit("Move names", |e| labels::apply(&moved, e)).is_ok();
+    let is_done = !moved.is_empty() && after.edit(say!("Move names"), |e| labels::apply(&moved, e)).is_ok();
     let is_better = is_done && {
         let kinds: Vec<Kind> = p.parts.iter().map(|p| p.kind).collect();
         let still = astray(&Picture::with(&after, &kinds)).len();
@@ -279,7 +277,7 @@ fn unseen(board: &Board, p: &Picture) -> Option<Tip> {
     };
     match is_better {
         false => Some(tip),
-        true => Some(tip.fix(Fix::board("Put them beside their parts", move |e| labels::apply(&moved, e)))),
+        true => Some(tip.fix(Fix::board(say!("Put them beside their parts"), move |e| labels::apply(&moved, e)))),
     }
 }
 
@@ -301,17 +299,17 @@ fn missing(board: &Board, p: &Picture) -> Option<Tip> {
     without.sort_unstable();
     let names: Vec<&str> = without.iter().map(|&i| p.parts[i].name.as_str()).collect();
     let title = match names.as_slice() {
-        [one] => format!("{one} has no printed name"),
-        all => format!("{} parts have no printed name", all.len()),
+        [one] => say!("{one} has no printed name"),
+        all => say!("{} parts have no printed name", all.len()),
     };
-    let says = format!("The others have one, so these are hard to find: {}.", list(&names));
+    let says = say!("The others have one, so these are hard to find: {}.", list(&names));
     let of: HashSet<NodeId> = without.iter().map(|&i| p.parts[i].f.node).collect();
     let tip = Tip::new("no-name", Level::Advice, title).says(says).about(without.iter().map(|&i| p.parts[i].f.node));
     let mut after = board.clone();
-    let told = after.edit("Print names", |e| print_names(e, &of, Which::All, None));
+    let told = after.edit(say!("Print names"), |e| print_names(e, &of, Which::All, None));
     match told.is_ok_and(|t| t.printed > 0) {
         false => Some(tip),
-        true => Some(tip.fix(Fix::board("Print them where there is room", move |e| print_names(e, &of, Which::All, None).map(|_| ())))),
+        true => Some(tip.fix(Fix::board(say!("Print them where there is room"), move |e| print_names(e, &of, Which::All, None).map(|_| ())))),
     }
 }
 
@@ -335,10 +333,10 @@ fn marks(board: &Board, roles: &Roles, p: &Picture) -> Vec<Tip> {
                 continue;
             }
             let (says, wrong) = match t.text.trim() {
-                "+" => ("plus", is_ground(near) && is_supply(far)),
-                "-" => ("minus", is_ground(far) && is_supply(near)),
-                "K" => ("cathode", function(near) == "A" && function(far) == "K"),
-                "A" => ("anode", function(near) == "K" && function(far) == "A"),
+                "+" => (End::Plus, is_ground(near) && is_supply(far)),
+                "-" => (End::Minus, is_ground(far) && is_supply(near)),
+                "K" => (End::Cathode, function(near) == "A" && function(far) == "K"),
+                "A" => (End::Anode, function(near) == "K" && function(far) == "A"),
                 _ => continue,
             };
             if wrong {
@@ -354,16 +352,32 @@ fn marks(board: &Board, roles: &Roles, p: &Picture) -> Vec<Tip> {
                 _ => continue,
             };
             if let Some(near) = bar(part.f, at(a), at(b)).map(|is_a| if is_a { a } else { b }).filter(|&n| n != cathode) {
-                tips.push(turned(part, "cathode", &part.f.pads[near].number).at(at(near)));
+                tips.push(turned(part, End::Cathode, &part.f.pads[near].number).at(at(near)));
             }
         }
     }
     tips
 }
 
-fn turned(part: &Part, what: &str, pin: &str) -> Tip {
-    let says = format!("The mark for the {what} stands at pin {pin}, which is the other end in the schematic. Soldered by the print, the part sits the wrong way round. The footprint counts its pins differently from the symbol, or the symbol is wrong. Look at the datasheet.");
-    Tip::new("mark-at-wrong-pin", Level::Problem, format!("The {what} of {} is marked at the wrong end", part.name)).says(says).about([part.f.node])
+/// An end of a part with two pins.
+#[derive(Clone, Copy)]
+enum End {
+    Plus,
+    Minus,
+    Cathode,
+    Anode,
+}
+
+fn turned(part: &Part, what: End, pin: &str) -> Tip {
+    let name = &part.name;
+    let (title, says) = match what {
+        End::Plus => (say!("The plus of {name} is marked at the wrong end"), say!("The mark for the plus stands at pin {pin}, which is the other end in the schematic.")),
+        End::Minus => (say!("The minus of {name} is marked at the wrong end"), say!("The mark for the minus stands at pin {pin}, which is the other end in the schematic.")),
+        End::Cathode => (say!("The cathode of {name} is marked at the wrong end"), say!("The mark for the cathode stands at pin {pin}, which is the other end in the schematic.")),
+        End::Anode => (say!("The anode of {name} is marked at the wrong end"), say!("The mark for the anode stands at pin {pin}, which is the other end in the schematic.")),
+    };
+    let why = say!("Soldered by the print, the part sits the wrong way round. The footprint counts its pins differently from the symbol, or the symbol is wrong. Look at the datasheet.");
+    Tip::new("mark-at-wrong-pin", Level::Problem, title).says(says.then(why, " ")).about([part.f.node])
 }
 
 /// Whether a line is drawn across the first end of a part with two pads and none across the second, or
@@ -443,8 +457,8 @@ fn first_pin(part: &Part) -> Option<Tip> {
     if near.number == "1" || own < 2.0 * other || own - other < f64::from(MM) {
         return None;
     }
-    let says = format!("The dot stands at pin {}. Who solders by the print turns the part the wrong way round. Look at the datasheet, and move the dot in the footprint.", near.number);
-    let tip = Tip::new("mark-at-wrong-pin", Level::Problem, format!("The dot of {} is not at pin 1", part.name));
+    let says = say!("The dot stands at pin {}. Who solders by the print turns the part the wrong way round. Look at the datasheet, and move the dot in the footprint.", near.number);
+    let tip = Tip::new("mark-at-wrong-pin", Level::Problem, say!("The dot of {} is not at pin 1", part.name));
     Some(tip.says(says).about([part.f.node]).at(mark))
 }
 
@@ -479,11 +493,11 @@ mod tests {
     }
 
     fn titles(tips: &[Tip]) -> Vec<&str> {
-        tips.iter().map(|t| t.title.as_str()).collect()
+        tips.iter().map(|t| t.title.english()).collect()
     }
 
     fn fixed(mut board: Board, tip: &Tip) -> Vec<Tip> {
-        let Some(Fix { change: ecad_guide::Change::Board(change), .. }) = &tip.fix else { panic!("{} has no fix", tip.title) };
+        let Some(Fix { change: ecad_guide::Change::Board(change), .. }) = &tip.fix else { panic!("{} has no fix", tip.title.english()) };
         board.edit("Fix", |e| change(e)).unwrap();
         names(&board, &Roles::of(&board))
     }
@@ -545,7 +559,7 @@ mod tests {
     fn names_that_changed_places() {
         let (board, tips) = look(&[part(C, "C1", (10.0, 10.0), (10.0, -1.6), false, ""), part(C, "C5", (20.0, 10.0), (-10.0, -1.6), false, "")]);
         assert_eq!(titles(&tips), ["2 names stand beside other parts"]);
-        assert!(tips[0].says.contains("C1 beside C5, C5 beside C1"), "{}", tips[0].says);
+        assert!(tips[0].says.contains("C1 beside C5, C5 beside C1"), "{}", tips[0].says.english());
         assert_eq!(titles(&fixed(board, &tips[0])), [""; 0]);
         // Near a chip or a resistor it can't be mistaken, only not found.
         let (_, tips) = look(&[part(C, "C1", (10.0, 10.0), (10.0, -1.6), false, ""), part("Resistor_SMD:R_1206", "R5", (20.0, 10.0), (0.0, 1.6), false, "")]);

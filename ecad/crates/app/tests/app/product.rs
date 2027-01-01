@@ -217,7 +217,7 @@ fn a_cable_branches_and_is_drawn() {
     let long = |p: &Person| p.app.shown_product().unwrap().0.links.iter().map(|l| l.cable().unwrap().length_mm).collect::<Vec<_>>();
     assert_eq!(long(&p), [200.0, 200.0]);
     // The piece that both share makes both longer.
-    let title = p.app.shown_product().unwrap().0.bundles[0].ways[0].title();
+    let title = p.app.shown_product().unwrap().0.bundles[0].ways[0].title().english().to_owned();
     clicks(&mut p, &format!("more {title}"));
     assert_eq!(long(&p), [210.0, 210.0]);
     // A wire in another colour: a click on its colour shows all others.

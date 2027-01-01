@@ -18,8 +18,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         kinds.dedup();
         kinds.iter().for_each(|k| *count.entry(k).or_default() += 1);
         for t in &tips {
-            let fix = t.fix.as_ref().map_or(String::new(), |f| format!(" [{}]", f.label));
-            println!("{path}\n  {}: {}{fix}\n    {}", t.key, t.title, t.says);
+            let fix = t.fix.as_ref().map_or(String::new(), |f| format!(" [{}]", f.label.english()));
+            println!("{path}\n  {}: {}{fix}\n    {}", t.key, t.title.english(), t.says.english());
         }
         for change in tips.iter().filter_map(|t| t.fix.as_ref()).filter(|_| fixes) {
             let ecad_guide::Change::Board(change) = &change.change else { continue };
@@ -27,7 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if fixes && tips.iter().any(|t| t.fix.is_some()) {
             let left = ecad_advice::names(&board, &Roles::of(&board));
-            let left: Vec<&str> = left.iter().filter(|t| t.fix.is_some() || t.key == "name-beside-other").map(|t| t.title.as_str()).collect();
+            let left: Vec<&str> = left.iter().filter(|t| t.fix.is_some() || t.key == "name-beside-other").map(|t| t.title.english()).collect();
             println!("    then: {}", if left.is_empty() { "nothing left".into() } else { left.join("; ") });
         }
     }

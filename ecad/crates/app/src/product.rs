@@ -44,7 +44,7 @@ const LENGTHS: [f64; 14] = [30.0, 50.0, 75.0, 100.0, 150.0, 200.0, 300.0, 500.0,
 #[derive(Clone)]
 struct Read {
     project: PathBuf,
-    member: Result<Arc<Member>, String>,
+    member: Result<Arc<Member>, Said>,
     mini: Option<Arc<Mini>>,
 }
 
@@ -83,7 +83,7 @@ pub struct Joined {
     saving: Option<Receiver<Result<(PathBuf, usize), ecad_say::Said>>>,
     /// A new board for the plug that is picked, while it is described and made, and then what came of it.
     start: Option<Start>,
-    starting: Option<Receiver<Result<(Product, Begun), String>>>,
+    starting: Option<Receiver<Result<(Product, Begun), Said>>>,
     begun: Option<Begun>,
 }
 
@@ -252,7 +252,7 @@ impl App {
     pub fn open_product_file(&mut self, file: &Path) {
         match Product::open(file) {
             Ok(product) => self.begin_product(file.to_owned(), product, true),
-            Err(why) => self.tell(say!("Could not open {}", why.trim_end_matches('.')), true),
+            Err(why) => self.tell(say!("Could not open {why}"), true),
         }
     }
 
@@ -312,7 +312,7 @@ impl App {
     }
 
     /// All boards of the product in their case, once it was looked at, and how warm they get, once that is known.
-    pub fn boards_in_case(&self) -> Option<(&ecad_enclosure::Packed, Option<&Result<ecad_enclosure::Shared, String>>)> {
+    pub fn boards_in_case(&self) -> Option<(&ecad_enclosure::Packed, Option<&Result<ecad_enclosure::Shared, Said>>)> {
         let around = &self.joined.as_ref()?.case.around;
         Some((&around.seen()?.packed, around.warm.as_ref()))
     }
@@ -1485,7 +1485,7 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
             let mut place = Area { x: at.x + side as f32 * half, y: *y, w: half - 6.0, h: 20.0 };
             ui.text(place.cut_left(34.0), Side::Left, &wire.numbers[side], text(theme::BODY, theme::QUIET));
             let (words, color) = match nets[side] {
-                Some(at) => (Said::name(whole.title(at)), if is_wrong { theme::ERROR } else { theme::TEXT }),
+                Some(at) => (whole.title(at), if is_wrong { theme::ERROR } else { theme::TEXT }),
                 None => (say!("open", as "joined to nothing"), theme::FAINT),
             };
             ui.clipped(place, |ui| ui.text(place, Side::Left, &words, text(theme::BODY, color)));

@@ -2,6 +2,7 @@
 //! classes, and the limits that the check goes by. They are KiCad's own fields of the project, so the autorouter,
 //! routing by hand, the check and KiCad all go by them.
 
+use ecad_say::{Said, Word, say, word};
 use crate::factories::{Used, short};
 use crate::fine::{STEPS, fits, sizes_beside};
 use ecad_board::{Board, LayerSet, NetId};
@@ -61,14 +62,14 @@ impl Size {
 
     pub fn name(self) -> &'static str {
         match self {
-            Size::Track => "Track width",
-            Size::Gap => "Gap to other nets",
-            Size::Via => "Via",
-            Size::Hole => "Hole of a via",
-            Size::PairTrack => "Tracks of a pair",
-            Size::PairGap => "Gap in a pair",
-            Size::LaserVia => "Laser via",
-            Size::LaserHole => "Hole of a laser via",
+            Size::Track => word!("Track width"),
+            Size::Gap => word!("Gap to other nets"),
+            Size::Via => word!("Via"),
+            Size::Hole => word!("Hole of a via"),
+            Size::PairTrack => word!("Tracks of a pair"),
+            Size::PairGap => word!("Gap in a pair"),
+            Size::LaserVia => word!("Laser via"),
+            Size::LaserHole => word!("Hole of a laser via"),
         }
     }
 
@@ -143,16 +144,16 @@ impl Limit {
 
     pub fn name(self) -> &'static str {
         match self {
-            Limit::Edge => "Copper to the edge",
-            Limit::Track => "Thinnest track",
-            Limit::Gap => "Smallest gap",
-            Limit::Via => "Smallest via",
-            Limit::Hole => "Smallest hole",
-            Limit::Ring => "Ring around a hole",
-            Limit::BetweenHoles => "Hole to hole",
-            Limit::HoleToCopper => "Hole to copper",
-            Limit::LaserVia => "Smallest laser via",
-            Limit::LaserHole => "Smallest laser hole",
+            Limit::Edge => word!("Copper to the edge"),
+            Limit::Track => word!("Thinnest track"),
+            Limit::Gap => word!("Smallest gap"),
+            Limit::Via => word!("Smallest via"),
+            Limit::Hole => word!("Smallest hole"),
+            Limit::Ring => word!("Ring around a hole"),
+            Limit::BetweenHoles => word!("Hole to hole"),
+            Limit::HoleToCopper => word!("Hole to copper"),
+            Limit::LaserVia => word!("Smallest laser via"),
+            Limit::LaserHole => word!("Smallest laser hole"),
         }
     }
 
@@ -230,8 +231,8 @@ pub struct Sizes {
 const MOST: f64 = 25.0;
 const LEAST: f64 = 0.01;
 
-fn mm(value: f64) -> String {
-    format!("{} mm", short(value))
+fn mm(value: f64) -> Said {
+    Said::measure(format!("{} mm", short(value)))
 }
 
 impl Sizes {
@@ -296,10 +297,10 @@ impl Sizes {
         self.json["net_settings"]["classes"].as_array()?.iter().find(|c| c["name"] == name)
     }
 
-    fn class_mut(&mut self, name: &str) -> Result<&mut Value, String> {
+    fn class_mut(&mut self, name: &str) -> Result<&mut Value, Said> {
         let all = self.json["net_settings"]["classes"].as_array_mut();
         all.and_then(|a| a.iter_mut().find(|c| c["name"] == name))
-            .ok_or(format!("There is no net class {name}"))
+            .ok_or(say!("There is no net class {name}"))
     }
 
     /// What a class itself says.
@@ -348,7 +349,7 @@ impl Sizes {
         class: &str,
         size: Size,
         value: Option<f64>,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Option<Said>, Said> {
         let value = match value {
             None if class == ALL_NETS => Some(size.usual()),
             v => v,
@@ -377,13 +378,11 @@ impl Sizes {
                 let (v, h) = (new.get(name, via), new.get(name, hole));
                 let is_new = (v, h) != (self.get(name, via), self.get(name, hole));
                 if is_new && v <= h {
-                    let whose =
-                        if name == ALL_NETS { String::new() } else { format!(" in {name}") };
-                    return Err(format!(
-                        "A via of {} has no copper around a hole of {}{whose}. Make the via wider or the hole smaller",
-                        mm(v),
-                        mm(h)
-                    ));
+                    let (v, h) = (mm(v), mm(h));
+                    return Err(match name == ALL_NETS {
+                        true => say!("A via of {v} has no copper around a hole of {h}. Make the via wider or the hole smaller"),
+                        false => say!("A via of {v} has no copper around a hole of {h} in {name}. Make the via wider or the hole smaller"),
+                    });
                 }
             }
         }
@@ -393,12 +392,12 @@ impl Sizes {
     }
 
     /// A limit above a size that somebody chose would take that back in silence, so it goes down with it.
-    fn lower_limits(&mut self, class: &str, size: Size, value: f64) -> Option<String> {
+    fn lower_limits(&mut self, class: &str, size: Size, value: f64) -> Option<Said> {
         let mut lower = Vec::new();
         let mut check = |sizes: &mut Sizes, of: Limit, value: f64| {
             if value < sizes.limit(of) - 1e-9 {
                 sizes.put_limit(of, value);
-                lower.push(format!("{} is now {}", of.name(), mm(value)));
+                lower.push(say!("{} is now {}", Word(of.name()), mm(value)));
             }
         };
         check(self, size.limit(), value);
@@ -406,7 +405,7 @@ impl Sizes {
             let ring = (self.get(class, Size::Via) - self.get(class, Size::Hole)) / 2.0;
             check(self, Limit::Ring, short(ring));
         }
-        (!lower.is_empty()).then(|| format!("The limit went down with it: {}", lower.join(", ")))
+        (!lower.is_empty()).then(|| say!("The limit went down with it: {}", Said::join(lower.iter().cloned(), ", ")))
     }
 
     fn put_limit(&mut self, of: Limit, value: f64) {
@@ -434,7 +433,7 @@ impl Sizes {
         self
     }
 
-    pub fn set_limit(&mut self, of: Limit, value: f64) -> Result<(), String> {
+    pub fn set_limit(&mut self, of: Limit, value: f64) -> Result<(), Said> {
         in_range(of.name(), value, 0.0)?;
         self.put_limit(of, value);
         Ok(())
@@ -485,14 +484,14 @@ impl Sizes {
     }
 
     /// Makes a net class that goes before all others, and gives its name.
-    pub fn add_class(&mut self, name: &str) -> Result<String, String> {
+    pub fn add_class(&mut self, name: &str) -> Result<String, Said> {
         let name = name.trim();
         check_name(name)?;
         if self.class_json(name).is_some() {
-            return Err(format!("There is a net class {name} already"));
+            return Err(say!("There is a net class {name} already"));
         }
         let Some(all) = self.json["net_settings"]["classes"].as_array_mut() else {
-            return Err("The project has no list of net classes".to_owned());
+            return Err(say!("The project has no list of net classes"));
         };
         for class in all.iter_mut().filter(|c| c["name"] != ALL_NETS) {
             if let Some(p) = class["priority"].as_i64().filter(|p| *p < i64::from(i32::MAX) - 1) {
@@ -509,14 +508,14 @@ impl Sizes {
         (1..).map(|i| format!("Class {i}")).find(free).unwrap_or_default()
     }
 
-    pub fn rename_class(&mut self, old: &str, new: &str) -> Result<(), String> {
+    pub fn rename_class(&mut self, old: &str, new: &str) -> Result<(), Said> {
         let new = new.trim();
         if old == new {
             return Ok(());
         }
         check_name(new)?;
         if self.class_json(new).is_some() {
-            return Err(format!("There is a net class {new} already"));
+            return Err(say!("There is a net class {new} already"));
         }
         self.class_mut(old)?["name"] = new.into();
         for p in self.patterns().iter_mut().filter(|p| p["netclass"] == old) {
@@ -542,7 +541,7 @@ impl Sizes {
     }
 
     /// Puts nets into a class, by their names or with `*`. They leave the classes where they were by name.
-    pub fn add_nets(&mut self, class: &str, nets: &[String]) -> Result<(), String> {
+    pub fn add_nets(&mut self, class: &str, nets: &[String]) -> Result<(), Said> {
         self.class_mut(class)?;
         self.patterns()
             .retain(|p| !p["pattern"].as_str().is_some_and(|p| nets.iter().any(|n| n == p)));
@@ -557,23 +556,23 @@ impl Sizes {
     }
 }
 
-fn check_name(name: &str) -> Result<(), String> {
+fn check_name(name: &str) -> Result<(), Said> {
     if name.is_empty() {
-        return Err("A net class needs a name".to_owned());
+        return Err(say!("A net class needs a name"));
     }
     if name.contains([',', '\'', '"']) {
-        return Err("The name of a net class can't have commas or quotes".to_owned());
+        return Err(say!("The name of a net class can't have commas or quotes"));
     }
     if ecad_classes::is_ours(name) || ecad_isolation::is_ours(name) {
-        return Err(format!("{name} is a name that the app gives to classes of its own"));
+        return Err(say!("{name} is a name that the app gives to classes of its own"));
     }
     Ok(())
 }
 
-fn in_range(what: &str, value: f64, least: f64) -> Result<(), String> {
+fn in_range(what: &str, value: f64, least: f64) -> Result<(), Said> {
     match value.is_finite() && (least..=MOST).contains(&value) {
         true => Ok(()),
-        false => Err(format!("{what}: this has to be from {least} to {MOST} mm")),
+        false => Err(say!("{}: this has to be from {least} to {MOST} mm", Word(what))),
     }
 }
 
@@ -585,68 +584,68 @@ pub fn amps(width: f64) -> f64 {
 }
 
 /// Why a size is as it is, or what it is good for, in one sentence.
-pub fn why(sizes: &Sizes, class: &str, size: Size) -> String {
+pub fn why(sizes: &Sizes, class: &str, size: Size) -> Said {
     let value = sizes.get(class, size);
     let is_usual = (value - size.usual()).abs() < 1e-6;
     match size {
         Size::Track => {
             let amps = amps(value);
             let digits = if amps < 10.0 { 1 } else { 0 };
-            format!(
+            say!(
                 "Carries about {amps:.digits$} A. Wider for more current, thinner for less room."
             )
         }
         Size::Gap if is_usual => {
-            "Every factory can make this. Smaller helps on tight boards.".to_owned()
+            say!("Every factory can make this. Smaller helps on tight boards.")
         }
-        Size::Gap => "Smaller helps on tight boards, larger is easier to make.".to_owned(),
+        Size::Gap => say!("Smaller helps on tight boards, larger is easier to make."),
         Size::Via => {
             let ring = (value - sizes.get(class, Size::Hole)) / 2.0;
-            format!(
+            say!(
                 "Leaves a ring of {} around the hole. In tight places the router may go down to the limits.",
                 mm(ring)
             )
         }
-        Size::Hole => "Under 0.2 mm some factories want more money.".to_owned(),
+        Size::Hole => say!("Under 0.2 mm some factories want more money."),
         Size::PairTrack | Size::PairGap => {
             let is_free = [Size::PairTrack, Size::PairGap]
                 .iter()
                 .all(|s| (sizes.get(class, *s) - s.usual()).abs() < 1e-6);
             match (is_free, size) {
                 (true, Size::PairTrack) => {
-                    "Left like this, the router works out what USB and others need.".to_owned()
+                    say!("Left like this, the router works out what USB and others need.")
                 }
-                (true, _) => "The same: worked out from the layers of the board.".to_owned(),
+                (true, _) => say!("The same: worked out from the layers of the board."),
                 (false, Size::PairTrack) => {
-                    "Set by hand, so the router takes just this.".to_owned()
+                    say!("Set by hand, so the router takes just this.")
                 }
-                (false, _) => "Measured between the two tracks of a pair.".to_owned(),
+                (false, _) => say!("Measured between the two tracks of a pair."),
             }
         }
         Size::LaserVia => {
-            "Goes only from one layer to the next. Costs more, and the router doesn't use them yet."
+            say!("Goes only from one layer to the next. Costs more, and the router doesn't use them yet.")
                 .to_owned()
         }
-        Size::LaserHole => "0.1 mm is what most lasers drill.".to_owned(),
+        Size::LaserHole => say!("0.1 mm is what most lasers drill."),
     }
 }
 
 /// The same for a limit.
 pub fn why_limit(of: Limit) -> &'static str {
     match of {
-        Limit::Edge => "0.5 mm is safe with any way of cutting. Milled boards need 0.2 to 0.4.",
-        Limit::Track => "No track gets thinner than this, whatever its class says.",
-        Limit::Gap => "No gap gets smaller than this. 0 leaves it to the classes.",
-        Limit::Via | Limit::Hole => "Anything smaller is a mistake in the check.",
-        Limit::Ring => "Drills are never quite in the middle, so some copper has to be left.",
-        Limit::BetweenHoles => "A drill can break if holes are closer.",
-        Limit::HoleToCopper => "For copper of other nets, on all layers.",
-        Limit::LaserVia | Limit::LaserHole => "For vias that go only from one layer to the next.",
+        Limit::Edge => word!("0.5 mm is safe with any way of cutting. Milled boards need 0.2 to 0.4."),
+        Limit::Track => word!("No track gets thinner than this, whatever its class says."),
+        Limit::Gap => word!("No gap gets smaller than this. 0 leaves it to the classes."),
+        Limit::Via | Limit::Hole => word!("Anything smaller is a mistake in the check."),
+        Limit::Ring => word!("Drills are never quite in the middle, so some copper has to be left."),
+        Limit::BetweenHoles => word!("A drill can break if holes are closer."),
+        Limit::HoleToCopper => word!("For copper of other nets, on all layers."),
+        Limit::LaserVia | Limit::LaserHole => word!("For vias that go only from one layer to the next."),
     }
 }
 
 /// Where the sizes don't fit the parts of a board, in words. Such a board can't be routed without mistakes.
-pub fn too_large(board: &Board, roles: &Roles, sizes: &Sizes) -> Vec<String> {
+pub fn too_large(board: &Board, roles: &Roles, sizes: &Sizes) -> Vec<Said> {
     /// In tight places the autorouter takes vias down to the limits, but none smaller than this.
     const SMALLEST: (f64, f64) = (0.4, 0.2);
     let mut out = Vec::new();
@@ -661,20 +660,17 @@ pub fn too_large(board: &Board, roles: &Roles, sizes: &Sizes) -> Vec<String> {
         let (pitch, pad) = (f64::from(chip.pitch) / 1e6, f64::from(chip.pad) / 1e6);
         if !fits(pitch, pad, (track, via, hole), gap) {
             let words = match STEPS.into_iter().find(|s| fits(pitch, pad, *s, s.0)) {
-                Some((t, v, h)) => format!(
-                    " It would take tracks and gaps of {t} mm, and vias of {v} mm with holes of {h} mm."
+                Some((t, v, h)) => say!(
+                    "It would take tracks and gaps of {t} mm, and vias of {v} mm with holes of {h} mm."
                 ),
-                None => " Its inner pins need vias in their pads.".to_owned(),
+                None => say!("Its inner pins need vias in their pads."),
             };
-            out.push(format!(
-                "Too large for the pins of {}, which are {} apart.{words}",
-                chip.reference,
-                mm(pitch)
-            ));
+            let first = say!("Too large for the pins of {}, which are {} apart.", chip.reference, mm(pitch));
+            out.push(first.then(words, " "));
         }
     }
     if let Some((name, apart)) = closest_pads(board, gap) {
-        out.push(format!("Two pads of {name} are only {} apart, less than the gap of {}. The check will call that a mistake.", mm(apart), mm(gap)));
+        out.push(say!("Two pads of {name} are only {} apart, less than the gap of {}. The check will call that a mistake.", mm(apart), mm(gap)));
     }
     out
 }

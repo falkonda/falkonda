@@ -239,7 +239,7 @@ impl App {
         self.cancel_move();
         self.drop_tool();
         let Some(doc) = &mut self.doc else { return };
-        let age = version.age().to_lowercase();
+        let age = version.age().inside();
         let done = State::read(&doc.path, &version).and_then(|state| match state {
             State::Board(board) => {
                 let old = Board::clone(&doc.board);

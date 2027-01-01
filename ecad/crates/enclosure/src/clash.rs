@@ -1,5 +1,6 @@
 //! Where the board or one of its parts is in the same place as the case.
 
+use ecad_say::code;
 use crate::case::Case;
 use crate::fitted::{Fitted, Seat};
 use crate::tree::{P, Room, Tree, grown, size};
@@ -52,7 +53,7 @@ pub fn clashes(case: &Case, fitted: &Fitted, seat: &Seat, own: &[usize]) -> Vec<
         all
     };
     if let Some((piece, deep, at)) = both(case, seat, own, fitted.plate, &plate) {
-        out.push(Clash { footprint: None, name: "The board".to_owned(), piece, deep, at, is_guess: false });
+        out.push(Clash { footprint: None, name: code("The board").to_owned(), piece, deep, at, is_guess: false });
     }
     out.sort_by(|a, b| b.deep.total_cmp(&a.deep));
     out

@@ -65,7 +65,7 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     ecad_save::write(Path::new(folder).join(&file), ecad_drawing::as_pdf(&drawings))?;
     println!("{file}");
     if let Some(says) = ecad_stackup::Pressing::of(&board).says_with_price() {
-        println!("{says}");
+        println!("{}", says.english());
     }
     if let Some(jlc) = jlc {
         tell_jlcpcb(&jlc);
@@ -82,7 +82,7 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
 /// Says what is not finished, so that nobody orders such a board without knowing.
 pub fn tell(doubts: &[Doubt]) {
     for (i, d) in doubts.iter().enumerate() {
-        eprintln!("{}{}", if i == 0 { "Not finished: " } else { "              " }, d.text);
+        eprintln!("{}{}", if i == 0 { "Not finished: " } else { "              " }, d.text.english());
     }
 }
 
@@ -96,7 +96,7 @@ fn tell_behind(path: &Path, board: &ecad_board::Board) {
     for tip in way.step(Stage::Parts).tips.iter().filter(|t| t.level == Level::Problem) {
         // Parts without a footprint are told one by one, the rest in a sentence.
         let what = if tip.key == "behind" { &tip.says } else { &tip.title };
-        eprintln!("In the schematic: {what}");
+        eprintln!("In the schematic: {}", what.english());
     }
 }
 

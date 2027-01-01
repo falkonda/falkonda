@@ -1,5 +1,7 @@
 //! What the case is made of.
 
+use ecad_say::{Said, word};
+
 /// How a material passes warmth on and how much it glows.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Matter {
@@ -20,7 +22,7 @@ const fn matter(name: &'static str, words: &'static [&'static str], passes: f64,
 
 /// What passes warmth on as a board with its copper does, in watts for each metre and degree.
 pub(crate) const fn circuit(passes: f64, is_metal: bool) -> Matter {
-    matter("circuit board", &[], passes, 0.9, is_metal)
+    matter(word!("circuit board"), &[], passes, 0.9, is_metal)
 }
 
 /// Parts on a board: mostly plastic, with some metal in it.
@@ -29,20 +31,20 @@ pub(crate) const PART: Matter = matter("part", &[], 1.0, 0.9, false);
 /// Values from tables of handbooks. The surface counts as much as what is under it: a bare metal case hardly glows.
 /// Those with longer names come before those that they contain.
 pub const ALL: [Matter; 14] = [
-    matter("plastic", &["plastic", "abs", "asa", "pla", "petg", "pet", "resin", "nylon", "pa12", "pa6", "polycarbonate", "pmma", "acrylic", "polymer"], 0.2, 0.9, false),
-    matter("painted aluminium", &["painted alumin", "powder coated alumin", "coated alumin"], 160.0, 0.9, true),
-    matter("anodised aluminium", &["anodi", "eloxal"], 160.0, 0.8, true),
-    matter("bare aluminium", &["bare alumin", "alumin", "alu"], 160.0, 0.1, true),
-    matter("painted steel", &["painted steel", "powder coated steel", "coated steel"], 50.0, 0.9, true),
-    matter("stainless steel", &["stainless", "inox"], 16.0, 0.2, true),
-    matter("bare steel", &["bare steel", "steel", "zinc", "galvani"], 50.0, 0.25, true),
-    matter("brass", &["brass"], 115.0, 0.1, true),
-    matter("copper", &["copper"], 390.0, 0.1, true),
-    matter("glass", &["glass", "lens"], 1.0, 0.9, false),
-    matter("wood", &["wood", "plywood", "mdf"], 0.15, 0.9, false),
-    matter("thermal pad", &["thermal", "gap pad", "gap filler", "heat pad"], 3.0, 0.9, false),
-    matter("rubber", &["rubber", "silicone", "tpu", "gasket", "seal"], 0.2, 0.9, false),
-    matter("foam", &["foam"], 0.04, 0.9, false),
+    matter(word!("plastic"), &["plastic", "abs", "asa", "pla", "petg", "pet", "resin", "nylon", "pa12", "pa6", "polycarbonate", "pmma", "acrylic", "polymer"], 0.2, 0.9, false),
+    matter(word!("painted aluminium"), &["painted alumin", "powder coated alumin", "coated alumin"], 160.0, 0.9, true),
+    matter(word!("anodised aluminium"), &["anodi", "eloxal"], 160.0, 0.8, true),
+    matter(word!("bare aluminium"), &["bare alumin", "alumin", "alu"], 160.0, 0.1, true),
+    matter(word!("painted steel"), &["painted steel", "powder coated steel", "coated steel"], 50.0, 0.9, true),
+    matter(word!("stainless steel"), &["stainless", "inox"], 16.0, 0.2, true),
+    matter(word!("bare steel"), &["bare steel", "steel", "zinc", "galvani"], 50.0, 0.25, true),
+    matter(word!("brass"), &["brass"], 115.0, 0.1, true),
+    matter(word!("copper"), &["copper"], 390.0, 0.1, true),
+    matter(word!("glass"), &["glass", "lens"], 1.0, 0.9, false),
+    matter(word!("wood"), &["wood", "plywood", "mdf"], 0.15, 0.9, false),
+    matter(word!("thermal pad"), &["thermal", "gap pad", "gap filler", "heat pad"], 3.0, 0.9, false),
+    matter(word!("rubber"), &["rubber", "silicone", "tpu", "gasket", "seal"], 0.2, 0.9, false),
+    matter(word!("foam"), &["foam"], 0.04, 0.9, false),
 ];
 
 pub const PLASTIC: Matter = ALL[0];
@@ -60,8 +62,8 @@ impl Matter {
     }
 
     /// All names, for people.
-    pub fn names() -> String {
-        ALL.iter().map(|m| m.name).collect::<Vec<_>>().join(", ")
+    pub fn names() -> Said {
+        Said::join(ALL.iter().map(|m| Said::known(m.name)), ", ")
     }
 }
 

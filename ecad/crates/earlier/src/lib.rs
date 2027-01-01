@@ -8,6 +8,7 @@
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
+use ecad_say::{Said, say};
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -179,36 +180,38 @@ impl Version {
     }
 
     /// How long ago it was saved, in words.
-    pub fn age(&self) -> String {
+    pub fn age(&self) -> Said {
         ago(self.when)
     }
 
     /// What was done to it afterwards, in a few words. Empty if that is not known.
-    pub fn then(&self) -> String {
+    pub fn then(&self) -> Said {
         let mut seen: Vec<&str> = Vec::new();
         for label in &self.then {
             if !seen.contains(&label.as_str()) {
                 seen.push(label);
             }
         }
+        let all = |labels: &[&str]| Said::join(labels.iter().map(|l| Said::known((*l).to_owned())), ", ");
         match seen.len() {
-            0 => String::new(),
-            1..=3 => format!("Before: {}", seen.join(", ")),
-            n => format!("Before: {}, and {} more", seen[..2].join(", "), n - 2),
+            0 => Said::default(),
+            1..=3 => say!("Before: {labels}", labels = all(&seen)),
+            n => say!("Before: {labels}, and {more} more", labels = all(&seen[..2]), more = n - 2),
         }
     }
 }
 
 /// How long ago that was, in words.
-pub fn ago(when: SystemTime) -> String {
+pub fn ago(when: SystemTime) -> Said {
     let minutes = age(when) / 60;
-    let (n, unit) = match minutes {
-        0 => return "Less than a minute ago".to_owned(),
-        m if m < 60 => (m, "minute"),
-        m if m < 48 * 60 => (m / 60, "hour"),
-        m => (m / 60 / 24, "day"),
-    };
-    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
+    match minutes {
+        0 => say!("Less than a minute ago"),
+        1 => say!("1 minute ago"),
+        m if m < 60 => say!("{m} minutes ago"),
+        m if m < 120 => say!("1 hour ago"),
+        m if m < 48 * 60 => say!("{hours} hours ago", hours = m / 60),
+        m => say!("{days} days ago", days = m / 60 / 24),
+    }
 }
 
 fn age(t: SystemTime) -> u64 {

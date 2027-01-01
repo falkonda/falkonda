@@ -1,6 +1,7 @@
 //! Makes a board of a schematic, or brings one up to date, with all parts placed and connected.
 
-use crate::doubts::{About, Doubt, count, doubts};
+use ecad_say::{Said, say, word};
+use crate::doubts::{About, Doubt, doubts};
 use crate::ground::add_ground_inside;
 use crate::holes::widen_holes;
 use crate::trim::trim_print;
@@ -32,12 +33,12 @@ pub struct Built {
     /// What is left to people. Nothing if the board can be made.
     pub doubts: Vec<Doubt>,
     /// How many copper layers a new board got and why.
-    pub layers: Option<String>,
+    pub layers: Option<Said>,
     /// How wide the tracks of its fast signals are and why, and which of them are equally long. The
     /// board goes by it already; [`ecad_classes::keep`] writes it to the project once it is saved.
     pub signals: Plan,
     /// What was done for the mains or an isolation, such as slots between pins, and what would be good besides.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     /// Parts that got a smaller package than the schematic says.
     pub swaps: Vec<Swap>,
 }
@@ -185,13 +186,13 @@ pub fn build_with(
             let left = |f: &[Trial]| f.first().map_or(usize::MAX, Trial::left);
             if left(&other) < left(&found) {
                 let names: Vec<String> = fresh.iter().map(|f| f.name.clone()).collect();
-                notes.push(format!("{} could not keep the finished layout, as connections would stay open", ecad_repeat::listed(&names)));
+                notes.push(say!("{} could not keep the finished layout, as connections would stay open", ecad_repeat::listed(&names)));
                 (found, options, ready.board) = (other, apart, bare);
                 fresh.clear();
             }
         }
         if found.is_empty() && wish.how.small {
-            let text = "No smaller board got a place for everything and all connections".to_owned();
+            let text = say!("No smaller board got a place for everything and all connections");
             let doubts = vec![Doubt { about: About::Outline, text, nodes: Vec::new() }];
             return Ok(Built { board: ready.board, update, doubts, layers: ready.layers, signals: ready.signals, notes: ready.rooms, swaps });
         }
@@ -208,7 +209,7 @@ pub fn build_with(
         notes.extend(Some(ecad_repeat::told(&fresh)).filter(|t| !t.is_empty()));
         notes.extend(ready.rooms.iter().cloned());
         if found.first().is_some_and(|f| !f.proposal.no_room.is_empty()) {
-            watch.begin("finding out what would fit");
+            watch.begin(word!("finding out what would fit"));
             let look = || fit(&ready.board, &ready.roles, &options, &|_| !watch.is_stopped());
             tight = compute.pool.install(look).filter(|f| !f.is_good());
         }
@@ -226,10 +227,10 @@ pub fn build_with(
         board.edit("Fill zones", |e| poured.store(e))?;
     }
 
-    watch.begin("checking the board");
+    watch.begin(word!("checking the board"));
     let mut all: Vec<Doubt> = missing_doubt(&missing_parts(&update)).into_iter().collect();
     if let Some(fit) = tight {
-        all.push(Doubt { about: About::Outline, text: fit.text(), nodes: Vec::new() });
+        all.push(Doubt { about: About::Outline, text: fit.text().into(), nodes: Vec::new() });
     }
     all.extend(homeless);
     all.extend(doubts(&board, false));
@@ -251,7 +252,7 @@ pub fn complete(
     mut board: Board, before: &Board, placed: &HashSet<NodeId>, gets_ground: bool, compute: &Compute, watch: &Watch,
 ) -> Result<(Board, Option<Doubt>), EditError> {
     if board.footprints.iter().any(|f| !f.pads.is_empty()) {
-        watch.begin("laying what is still open");
+        watch.begin(word!("laying what is still open"));
         let has_areas = board.zones.iter().any(|z| z.keepout.is_none());
         let rules = Rules::load(&board, &Places::new(&board));
         ecad_intent::join_strong_pads(&mut board, &rules)?;
@@ -286,7 +287,7 @@ pub fn complete(
         let rules = Rules::load(&board, &Places::new(&board));
         ground_vias(&board, &rules, compute, watch).add_to(&mut board)?;
     }
-    watch.begin("filling the copper areas");
+    watch.begin(word!("filling the copper areas"));
     let poured = ecad_fill::refill(board.clone());
     board.edit("Fill zones", |e| poured.store(e))?;
     let is_mended = !watch.is_stopped() && !Wishes::of(&board).0.no_supply_areas && {
@@ -311,20 +312,20 @@ pub fn complete(
     trim_print(&mut board, placed)?;
     let of = |n: &NodeId| board.footprints.iter().find(|f| f.node == *n).map(|f| f.reference().to_owned());
     let names: Vec<String> = homeless.iter().filter_map(of).collect();
-    let text = format!("There is no free place to print {}, so it lies where the schematic left it", names.join(", "));
+    let text = say!("There is no free place to print {}, so it lies where the schematic left it", names.join(", "));
     let doubt = (!homeless.is_empty()).then_some(Doubt { about: About::Outline, text, nodes: homeless });
     Ok((board, doubt))
 }
 
 /// What became of the names of small parts, if they had to go.
-fn told_of_names(before: &Board, board: &Board, placed: &HashSet<NodeId>) -> Option<String> {
+fn told_of_names(before: &Board, board: &Board, placed: &HashSet<NodeId>) -> Option<Said> {
     if names::wanted(before) != names::Which::Auto {
         return None;
     }
     let had: HashSet<NodeId> = before.footprints.iter().filter(|f| names::is_named(f)).map(|f| f.node).collect();
     let is_gone = |f: &&Footprint| placed.contains(&f.node) && had.contains(&f.node) && !names::is_named(f) && names::Need::of(f) == names::Need::Small;
     let n = board.footprints.iter().filter(is_gone).count();
-    (n >= names::HABIT).then(|| format!("The names of {n} small parts are not printed, as they stand too close together. The drawing for assembly has them all"))
+    (n >= names::HABIT).then(|| say!("The names of {n} small parts are not printed, as they stand too close together. The drawing for assembly has them all"))
 }
 
 /// Prints at some parts what to plug in where.
@@ -345,8 +346,8 @@ impl Built {
 }
 
 pub(crate) fn missing_doubt(missing: &[&str]) -> Option<Doubt> {
-    let n = count(missing.len(), "part of the schematic is", "parts of the schematic are");
-    let text = format!("{n} not on the board: {}", missing.join(", "));
+    let (n, names) = (missing.len(), missing.join(", "));
+    let text = say!("{n} part of the schematic is not on the board: {names}|{n} parts of the schematic are not on the board: {names}");
     (!missing.is_empty()).then_some(Doubt { about: About::Schematic, text, nodes: Vec::new() })
 }
 

@@ -1,5 +1,6 @@
 //! From an antenna on a board to the fields around it.
 
+use ecad_say::{Said, say};
 use crate::find::Antenna;
 use ecad_advice::Advisor;
 use ecad_board::{Board, Layer, NetId};
@@ -54,7 +55,7 @@ pub struct Model {
     line: Option<Line>,
     before: f64,
     /// What was left out or is only about right.
-    pub remarks: Vec<String>,
+    pub remarks: Vec<Said>,
 }
 
 /// What a network analyzer sees of an antenna.
@@ -100,7 +101,7 @@ pub(crate) fn rectangle(r: Rect) -> PolySet {
 }
 
 impl Model {
-    pub fn new(advisor: &Advisor, board: &Board, antenna: &Antenna, options: Options) -> Result<Model, String> {
+    pub fn new(advisor: &Advisor, board: &Board, antenna: &Antenna, options: Options) -> Result<Model, Said> {
         let layers = advisor.layers();
         let stack = &advisor.lines.stack;
         let outlines = Outlines::without_rules(board, ERROR);
@@ -111,7 +112,7 @@ impl Model {
         let height = |layer: usize| below[layer.min(below.len())..].iter().sum::<f64>();
         let outline = ecad_shape::closed::board_area(board, ERROR).area;
         if outline.is_empty() {
-            return Err("the board has no closed outline".to_owned());
+            return Err(say!("the board has no closed outline"));
         }
         let feed = &antenna.feed;
         let own_part = antenna.part.map(|p| &board.footprints[p as usize]);
@@ -150,7 +151,7 @@ impl Model {
         if is_cut {
             let r = insulation.bounds();
             let size = [r.max.x - r.min.x, r.max.y - r.min.y].map(|v| mm(v).round());
-            remarks.push(format!("Of this large board, {} by {} mm around the antenna count", size[0], size[1]));
+            remarks.push(say!("Of this large board, {} by {} mm around the antenna count", size[0], size[1]));
         }
         let narrowest = narrowest(&own, feed.width);
         let widest = LIGHT / options.to / 60.0;
@@ -196,7 +197,7 @@ impl Model {
             }
         }
         if !has_ground {
-            return Err("there is no copper area for it to work against; are the areas filled?".to_owned());
+            return Err(say!("there is no copper area for it to work against; are the areas filled?"));
         }
         let mut posts = Vec::new();
         let place = |layer: Layer| layers.iter().position(|l| *l == layer);
@@ -246,7 +247,7 @@ impl Model {
         // From the plane next to it up to the line.
         let plane = [feed.place.back, feed.place.front].into_iter().flatten().filter_map(place);
         let near = |l: &usize| nm((height(*l) - height(feed.layer)).abs());
-        let plane = plane.min_by_key(near).ok_or("there is no ground under the line that leads to it")?;
+        let plane = plane.min_by_key(near).ok_or(say!("there is no ground under the line that leads to it"))?;
         let inner = [0, 1].map(|d| mm([feed.at.x, feed.at.y][d]) - feed.along[d] * step / 3.0);
         let half = (feed.width / 2.0 - step / 3.0).max(0.0);
         let across = [feed.along[1].abs(), feed.along[0].abs()];

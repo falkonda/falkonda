@@ -1,5 +1,6 @@
 //! What a schematic still needs before a board can be made from it.
 
+use ecad_say::{Said, say};
 use crate::tip::{Basis, Fix, Level, Mark, Plug, Tip};
 use ecad_geom::{Pt, Rect, format_mm, pt};
 use ecad_roles::NetKind;
@@ -117,8 +118,8 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
             // No motor yet, so none of this is unused.
             (tip.plug, tip.fix_all) = (Some(Plug::Motors), None);
             tip.says = match driver::is_output(&n.name, n.kind) {
-                true => "The motor goes here, and nothing is connected yet. One click draws a plug for each motor, and one for the wires that steer them.".to_owned(),
-                false => "One click draws a plug for each motor, and one for the wires that steer them.".to_owned(),
+                true => say!("The motor goes here, and nothing is connected yet. One click draws a plug for each motor, and one for the wires that steer them."),
+                false => say!("One click draws a plug for each motor, and one for the wires that steer them."),
             };
         } else if let Some(fix) = &tip.fix_all {
             tip.plug = Some(Plug::Pins(fix.ghost.len()));
@@ -127,7 +128,7 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
     for (n, tip) in open.iter().zip(&mut pins) {
         if makes_itself(&n.name) {
             tip.key = "own-voltage";
-            tip.says = "The chip makes the voltage at this pin itself. It wants a capacitor here and nothing else.".to_owned();
+            tip.says = say!("The chip makes the voltage at this pin itself. It wants a capacitor here and nothing else.");
             (tip.fix, tip.fix_all, tip.plug, tip.lesson) = (None, None, None, Some("power"));
             continue;
         }
@@ -135,13 +136,13 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
             tip.key = "open-power";
             let is_return = places.of(n).is_some_and(|(p, _)| driver::returns(chip_name(design, p), &n.name));
             tip.says = match is_return {
-                true => "The current of the motor goes on to ground here, and nothing is connected to it.".to_owned(),
-                false => "The chip takes its power there, and nothing is connected to it.".to_owned(),
+                true => say!("The current of the motor goes on to ground here, and nothing is connected to it."),
+                false => say!("The chip takes its power there, and nothing is connected to it."),
             };
             (tip.fix, tip.fix_all, tip.plug) = (None, None, None);
             tip.lesson = Some(if is_ground(n, nets) { "ground" } else { "power" });
         } else if let Some(why) = places.source(n, nets).why_not(&n.reference).filter(|_| n.kind == PinKind::PowerIn) {
-            tip.says = format!("The chip takes its power there. {why}.");
+            tip.says = say!("The chip takes its power there. {why}.");
             tip.fix = None;
             tip.lesson = Some("power");
         }
@@ -149,23 +150,23 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
     // Without power nothing else matters. A pin that decides how the chip starts is the last to take for a wire.
     let mut pins: Vec<(bool, Tip)> = open.iter().map(|n| places.of(n).is_some_and(|(p, _)| program::decides_start(chip_name(design, p), &n.name))).zip(pins).collect();
     for (_, tip) in pins.iter_mut().filter(|(decides, tip)| *decides && tip.key == "open-pin") {
-        tip.says = "The chip looks at this pin when it starts, so nothing else should pull at it. Take another pin for a wire, and mark this one as unused.".to_owned();
+        tip.says = say!("The chip looks at this pin when it starts, so nothing else should pull at it. Take another pin for a wire, and mark this one as unused.");
     }
     pins.sort_by_key(|(decides, t)| (t.key != "open-power", *decides));
     let pins = pins.into_iter().map(|p| p.1);
     tips.extend(idle(nets, &places));
     tips.extend(without_memory(design, nets).into_iter().map(|part| {
         let p = &design.parts[part];
-        let title = format!("{} has nowhere to keep its program", p.reference);
-        let says = "This processor has no memory of its own for it. It starts from a flash chip on its QSPI pins, and there is none yet.";
+        let title = say!("{} has nowhere to keep its program", p.reference);
+        let says = say!("This processor has no memory of its own for it. It starts from a flash chip on its QSPI pins, and there is none yet.");
         let tip = Tip::new("no-memory", Level::Problem, title).says(says);
         tip.about([design.symbol(p).node]).on_sheet(p.sheet).at(design.symbol(p).at)
     }));
     tips.extend(unprogrammed.iter().map(|(part, names)| {
         let p = &design.parts[*part];
-        let tool = program::family(chip_name(design, *part)).map_or("", |f| f.tool);
-        let title = format!("No program can get into {}", p.reference);
-        let says = format!("It comes in through {}, and nothing is connected there. A small plug is enough, for {tool}.", names.join(" and "));
+        let tool = Said::known(program::family(chip_name(design, *part)).map_or("", |f| f.tool));
+        let title = say!("No program can get into {}", p.reference);
+        let says = say!("It comes in through {pins}, and nothing is connected there. A small plug is enough, for {tool}.", pins = named(names));
         let mut tip = Tip::new("no-program-way", Level::Problem, title).says(says);
         tip.plug = Some(Plug::Program);
         tip.fix = leave_out(design, *part, names);
@@ -179,6 +180,12 @@ pub(crate) fn open_points(design: &Design, nets: &Nets) -> Vec<Tip> {
     tips.extend(unfit_value(design));
     tips.extend(without_value(design));
     tips
+}
+
+/// `SWDIO and SWCLK`.
+fn named(names: &[String]) -> Said {
+    let (Some(last), rest) = (names.last(), &names[..names.len().saturating_sub(1)]) else { return Said::default() };
+    if rest.is_empty() { Said::name(last.clone()) } else { say!("{pins} and {last}", pins = Said::name(rest.join(" and "))) }
 }
 
 /// The library of a part.
@@ -233,7 +240,7 @@ fn leave_out(design: &Design, part: usize, names: &[String]) -> Option<Fix> {
     let places: Vec<Pt> = design.pins(own).filter(|p| names.iter().any(|n| n == p.name)).map(|p| p.at).collect();
     let marks: Vec<String> = places.iter().map(|at| cross(*at)).collect();
     let change = move |e: &mut ecad_schematic::Edit| marks.iter().try_for_each(|m| e.add(m).map(drop));
-    (!places.is_empty()).then(|| Fix::page("It needs none", design.sheets[own.sheet].page, change))
+    (!places.is_empty()).then(|| Fix::page(say!("It needs none"), design.sheets[own.sheet].page, change))
 }
 
 /// Drivers that nobody can wake up, as the pin for that is marked as unused.
@@ -244,8 +251,8 @@ fn asleep(nets: &Nets, places: &Places) -> Vec<Tip> {
         if !driver::sleeps(chip_name(places.design, part), &n.name) || net.nodes.iter().any(|o| o.reference != n.reference) {
             return None;
         }
-        let title = format!("{} never wakes up", n.reference);
-        let says = format!("Its pin {} has to be high, or no motor ever turns. Join it to the supply of the logic, or to a pin that steers it.", ecad_sexpr::markup::level(&unescape(&n.name)).replace(['~', '{', '}'], ""));
+        let title = say!("{} never wakes up", n.reference);
+        let says = say!("Its pin {} has to be high, or no motor ever turns. Join it to the supply of the logic, or to a pin that steers it.", ecad_sexpr::markup::level(&unescape(&n.name)).replace(['~', '{', '}'], ""));
         let tip = Tip::new("asleep", Level::Problem, title).says(says);
         Some(places.point(tip, n))
     };
@@ -264,8 +271,8 @@ fn at_start(nets: &Nets, places: &Places) -> Vec<Tip> {
             return None;
         }
         let other = net.nodes.iter().find(|o| o.reference != n.reference && is_stem(&o.reference, "U"))?;
-        let title = format!("{} at pin {} can stop {} from starting", other.reference, pin_words(n), n.reference);
-        let says = format!("{} looks at this pin when it starts. If {} or a resistor pulls at it then, no program gets in. Any other free pin does the same job.", n.reference, other.reference);
+        let title = say!("{} at pin {} can stop {} from starting", other.reference, pin_words(n), n.reference);
+        let says = say!("{} looks at this pin when it starts. If {} or a resistor pulls at it then, no program gets in. Any other free pin does the same job.", n.reference, other.reference);
         Some(places.point(Tip::new("start-pin", Level::Advice, title).says(says), n))
     };
     nets.all.iter().filter_map(of).collect()
@@ -290,8 +297,8 @@ fn mark_all(open: &[&Node], tips: &mut [Tip], design: &Design, is_kept: impl Fn(
         let at: Vec<Pt> = all.iter().filter_map(|i| tips[*i].at).collect();
         let marks: Vec<String> = at.iter().map(|at| cross(*at)).collect();
         let change = move |e: &mut ecad_schematic::Edit| marks.iter().try_for_each(|m| e.add(m).map(drop));
-        let label = format!("Mark all {} of {}", all.len(), open[all[0]].reference);
-        let fix = Fix::page(&label, design.sheets[sheet].page, change);
+        let label = say!("Mark all {} of {}", all.len(), open[all[0]].reference);
+        let fix = Fix::page(label, design.sheets[sheet].page, change);
         let fix = fix.with_ghost(at.into_iter().map(Mark::point).collect());
         for i in all {
             tips[i].fix_all = Some(fix.clone());
@@ -305,15 +312,15 @@ fn cross(at: Pt) -> String {
 }
 
 fn open_pin(n: &Node, places: &Places) -> Tip {
-    let title = format!("Pin {} of {} is open", pin_words(n), n.reference);
-    let says = "Nothing is connected to it. Draw a wire to it, or mark it as unused if that is \
-                what you want.";
+    let title = say!("Pin {} of {} is open", pin_words(n), n.reference);
+    let says = say!("Nothing is connected to it. Draw a wire to it, or mark it as unused if that is \
+                what you want.");
     let tip = Tip::new("open-pin", Level::Problem, title).says(says).lesson("open-pin");
     let mut tip = places.point(tip, n);
     if let (Some(at), Some(sheet)) = (tip.at, tip.sheet) {
         let mark = cross(at);
         let page = places.design.sheets[sheet].page;
-        let fix = Fix::page("Mark as unused", page, move |e| e.add(&mark).map(drop));
+        let fix = Fix::page(say!("Mark as unused"), page, move |e| e.add(&mark).map(drop));
         tip = tip.fix(fix.with_ghost(vec![Mark::point(at)]));
     }
     tip
@@ -326,8 +333,8 @@ fn fight(net: &Net, places: &Places) -> Option<Tip> {
     let first = out.next()?;
     // Several pins of one part may well be joined, such as those of a regulator.
     let second = out.find(|n| n.reference != first.reference)?;
-    let title = format!("Two outputs meet on {}", short(&net.name));
-    let says = format!(
+    let title = say!("Two outputs meet on {}", short(&net.name));
+    let says = say!(
         "{} and {} both drive this net. When one says high and the other low, a large current \
          flows between them.",
         first.reference, second.reference
@@ -372,20 +379,20 @@ fn unfed(net: &Net, nets: &Nets, places: &Places) -> Option<Tip> {
     }
     let name = short(&net.name);
     let (title, mut says) = if is_ground(taker, nets) {
-        let says = format!(
+        let says = say!(
             "Current goes back through ground to where it came from, but no connector, battery or regulator is on {name}."
         );
-        (format!("{name} reaches no connector"), says)
+        (say!("{name} reaches no connector"), says)
     } else {
-        let says = format!(
+        let says = say!(
             "{} takes power from {name}, but no connector, battery or regulator is on this net.",
             taker.reference
         );
-        (format!("Nothing feeds {name}"), says)
+        (say!("Nothing feeds {name}"), says)
     };
     let source = places.source(taker, nets);
     if let Some(why) = source.why_not(&taker.reference) {
-        says += &format!(" {why}.");
+        says = says.then(say!("{why}."), " ");
     }
     let mut tip = Tip::new("no-supply", Level::Problem, title).says(says).lesson("power");
     tip.supply = source.missing();
@@ -425,7 +432,7 @@ fn idle(nets: &Nets, places: &Places) -> Vec<Tip> {
     }
     // The first chip that wants another voltage than all of them make.
     let other = chips.iter().find_map(|n| match places.source(n, nets) {
-        own @ Source::Unfit(range, _) => Some((format!("{} needs {}", n.reference, range.words()), own.missing())),
+        own @ Source::Unfit(range, _) => Some((say!("{} needs {}", n.reference, range.words()), own.missing())),
         _ => None,
     });
     let tip = |rail: ecad_roles::supply::Rail| {
@@ -436,13 +443,13 @@ fn idle(nets: &Nets, places: &Places) -> Vec<Tip> {
         if is_meant || !net.nodes.iter().all(own) || net.name.starts_with('/') && !design.sheets[1..].is_empty() {
             return None;
         }
-        let title = format!("Nothing runs from {}", rail.reference);
+        let title = say!("Nothing runs from {}", rail.reference);
         let says = match &other {
-            Some((other, _)) => format!(
+            Some((other, _)) => say!(
                 "It makes {} V, but {other}. Take a regulator that makes that, or connect a chip for {} V to this one.",
                 rail.volts, rail.volts
             ),
-            None => format!(
+            None => say!(
                 "It makes {} V, but no chip is connected to its output. Connect the ones that run from that.",
                 rail.volts
             ),
@@ -544,8 +551,8 @@ fn without_power_unit(design: &Design) -> Vec<Tip> {
         let lib = design.page(first.sheet).lib(symbol)?;
         let powers = |u: u32| lib.pins.iter().any(|p| p.unit == u && p.kind == PinKind::PowerIn);
         let unit = (1..=lib.units).find(|u| powers(*u) && !placed.iter().any(|p| p.unit == *u))?;
-        let title = format!("{reference} has no power pins on the page");
-        let says = "They are a symbol of their own, which is still missing. Without it the chip gets no power.";
+        let title = say!("{reference} has no power pins on the page");
+        let says = say!("They are a symbol of their own, which is still missing. Without it the chip gets no power.");
         let tip = Tip::new("power-unit", Level::Problem, title).says(says).lesson("power");
         let by = free_beside(design, first, lib.pins.iter().filter(|p| p.unit == unit).map(|p| p.at));
         // A page that is used several times has one symbol for all its sheets.
@@ -554,7 +561,7 @@ fn without_power_unit(design: &Design) -> Vec<Tip> {
             .map(|p| design.sheets[p.sheet].path.clone())
             .collect();
         let node = symbol.node;
-        let fix = Fix::page("Add its power pins", page, move |e| {
+        let fix = Fix::page(say!("Add its power pins"), page, move |e| {
             for copy in e.duplicate(&[node])? {
                 paths.iter().try_for_each(|path| e.set_unit(copy, path, unit))?;
                 e.translate(&[copy], by)?;
@@ -603,9 +610,9 @@ fn bridged(design: &Design, nets: &Nets) -> Vec<Tip> {
         let mut found = Vec::new();
         for n in net.nodes.iter().filter(two) {
             if seen.insert(&n.reference, n).is_some_and(|first| first.pin != n.pin) {
-                let title = format!("{} is bridged", n.reference);
-                let says = "Both of its pins are on the same net, so no current goes through it. \
-                            Look for a wire that touches another one.";
+                let title = say!("{} is bridged", n.reference);
+                let says = say!("Both of its pins are on the same net, so no current goes through it. \
+                            Look for a wire that touches another one.");
                 let tip = Tip::new("bridged", Level::Problem, title).says(says).lesson("net");
                 found.push(places.point(tip, n));
             }
@@ -635,16 +642,16 @@ fn unnamed(design: &Design) -> Vec<Tip> {
         let unit = if units > 1 { part.unit } else { 0 };
         let point = |tip: Tip| tip.about([symbol.node]).on_sheet(part.sheet).lesson("reference");
         if part.reference.ends_with('?') || part.reference.is_empty() {
-            let title = format!("{} has no number yet", part.reference);
+            let title = say!("{} has no number yet", part.reference);
             let tip = Tip::new("no-reference", Level::Problem, title);
-            tips.push(point(tip.says("The board finds each part by its name, such as R1.")));
+            tips.push(point(tip.says(say!("The board finds each part by its name, such as R1."))));
         } else if let Some(first) = seen.insert((&part.reference, unit), i) {
             // The same symbol on a sheet that is used twice is meant to be there twice, but
             // under two names.
             if first != i {
-                let title = format!("Two parts are called {}", part.reference);
+                let title = say!("Two parts are called {}", part.reference);
                 let tip = Tip::new("same-reference", Level::Problem, title);
-                tips.push(point(tip.says("Each part needs a name of its own. Rename one with E.")));
+                tips.push(point(tip.says(say!("Each part needs a name of its own. Rename one with E."))));
             }
         }
     }
@@ -670,8 +677,8 @@ fn without_value(design: &Design) -> Vec<Tip> {
             Some(b'Y') => "16M",
             _ => "10k",
         };
-        let says = format!("Select it and press V to type one, such as {example}.");
-        Tip::new("no-value", Level::Problem, format!("{} has no value yet", part.reference))
+        let says = say!("Select it and press V to type one, such as {example}.");
+        Tip::new("no-value", Level::Problem, say!("{} has no value yet", part.reference))
             .says(says)
             .lesson("value")
             .about([design.symbol(part).node])
@@ -691,14 +698,14 @@ fn unfit_value(design: &Design) -> Vec<Tip> {
         let is_bare = value.chars().all(|c| c.is_ascii_digit());
         let name = &part.reference;
         let (level, title, says) = if of("R") && v < 1e-4 {
-            let says = "A resistor is counted in ohms, such as 330 or 10k. Values with u, n or p belong to a capacitor or a coil.";
-            (Level::Problem, format!("{name} is a resistor, and {value} is no value for one"), says.to_owned())
+            let says = say!("A resistor is counted in ohms, such as 330 or 10k. Values with u, n or p belong to a capacitor or a coil.");
+            (Level::Problem, say!("{name} is a resistor, and {value} is no value for one"), says.to_owned())
         } else if of("C") && !is_bare && v >= 1e3 {
-            let says = "A capacitor is counted in farads, such as 100n or 10u. Values with k or M belong to a resistor.";
-            (Level::Problem, format!("{name} is a capacitor, and {value} is no value for one"), says.to_owned())
+            let says = say!("A capacitor is counted in farads, such as 100n or 10u. Values with k or M belong to a resistor.");
+            (Level::Problem, say!("{name} is a capacitor, and {value} is no value for one"), says.to_owned())
         } else if of("C") && is_bare {
-            let says = format!("Capacitors are tiny, so a letter says how small: {value}p, {value}n or {value}u. Without one it is read as {value}p.");
-            (Level::Advice, format!("{name} has {value} without a letter behind it"), says)
+            let says = say!("Capacitors are tiny, so a letter says how small: {value}p, {value}n or {value}u. Without one it is read as {value}p.");
+            (Level::Advice, say!("{name} has {value} without a letter behind it"), says)
         } else {
             return None;
         };
@@ -716,9 +723,9 @@ pub(crate) fn without_footprint<'a>(
     let missing = components.filter(|c| c.footprint.is_empty() && !c.dnp);
     let tip = |c: &Component| {
         let part = &design.parts[c.part];
-        let says = "The footprint is the copper and outline that the part gets on the board. \
-                    Select the part and press Shift P to choose one.";
-        Tip::new("no-footprint", Level::Problem, format!("{} has no footprint", c.reference))
+        let says = say!("The footprint is the copper and outline that the part gets on the board. \
+                    Select the part and press Shift P to choose one.");
+        Tip::new("no-footprint", Level::Problem, say!("{} has no footprint", c.reference))
             .says(says)
             .basis(Basis::Fact)
             .lesson("footprint")

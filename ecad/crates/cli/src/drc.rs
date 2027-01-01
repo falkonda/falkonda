@@ -80,7 +80,7 @@ pub fn run(board: &str, options: &[&str]) -> crate::Outcome {
             "findings": found.iter().map(to_json).collect::<Vec<_>>(),
             "left_out": checked.left_out,
             "accepted": accepted,
-            "printed": printed.iter().map(|t| json!({ "kind": t.key, "message": t.title, "details": t.says })).collect::<Vec<_>>(),
+            "printed": printed.iter().map(|t| json!({ "kind": t.key, "message": t.title.english(), "details": t.says.english() })).collect::<Vec<_>>(),
             "misplaced": unwanted.iter().map(|b| json!({ "message": b.text })).collect::<Vec<_>>(),
             "bends": bends.iter().map(crate::flex::fault_json).chain(touching.iter().map(crate::flex::touch_json)).collect::<Vec<_>>(),
             "hidden": checked.hidden.iter().map(|k| k.key()).collect::<Vec<_>>(),

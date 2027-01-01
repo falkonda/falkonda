@@ -70,12 +70,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 bench.celsius(&most, p)
             );
         }
-        for n in bench.notes(&normal, &most, bench.charging(&normal)?.as_ref()) {
-            println!("  ! {}", n.text);
+        for n in bench.notes(&normal, &most, bench.charging(&normal).map_err(String::from)?.as_ref()) {
+            println!("  ! {}", n.text.english());
         }
         for (p, s) in roles.parts.iter().zip(&bench.parts).filter(|(_, s)| !s.says.is_empty()) {
             if std::env::var_os("ALL").is_some() || s.grade == ecad_bench::Grade::Out {
-                println!("  {:?} {}: {}", s.grade, p.reference, s.says);
+                println!("  {:?} {}: {}", s.grade, p.reference, s.says.english());
             }
         }
     }

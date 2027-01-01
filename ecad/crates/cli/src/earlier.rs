@@ -11,7 +11,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         [] if all.is_empty() => println!("no earlier version of {file} was kept"),
         [] => {
             for (i, v) in all.iter().enumerate() {
-                println!("{:3}  {}{}", i + 1, v.age(), match v.then() {
+                println!("{:3}  {}{}", i + 1, v.age().english(), match String::from(v.then()) {
                     t if t.is_empty() => t,
                     t => format!(". {t}"),
                 });
@@ -26,7 +26,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             store.keep(path, &paths, &["Go back to an earlier version".to_owned()])?;
             ecad_save::write_all(&files)?;
             for path in paths {
-                println!("wrote {}, as it was {}", path.display(), version.age().to_lowercase());
+                println!("wrote {}, as it was {}", path.display(), version.age().english().to_lowercase());
             }
         }
         _ => return Err("expected --back and the number of a version".into()),

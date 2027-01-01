@@ -43,7 +43,9 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     let (mut board, roles, own) = match ecad_finish::is_open(&board) {
         true => {
             let own = ecad_finish::ready(ecad_finish::marked(board), &drawn, true, layers)?;
-            own.layers.iter().chain(&own.signals.told()).chain(&own.rooms).for_each(|l| println!("  {l}"));
+            own.layers.iter().for_each(|l| println!("  {}", l.english()));
+            own.signals.told().iter().for_each(|l| println!("  {l}"));
+            own.rooms.iter().for_each(|l| println!("  {}", l.english()));
             (own.board.clone(), own.roles.clone(), Some(own))
         }
         false if layers.is_some() => {
@@ -165,7 +167,7 @@ fn tell(f: &Proposal, why: bool) {
             if alike.len() < 4 {
                 println!("  {} goes {}", m.reference, m.reason);
             } else if !said.contains(&m.reason.as_str()) {
-                println!("  {} go {}", ecad_repeat::listed(&alike), m.reason);
+                println!("  {} go {}", ecad_repeat::listed(&alike).english(), m.reason);
                 said.push(&m.reason);
             }
         }

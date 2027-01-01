@@ -1,8 +1,9 @@
 //! Brings over what is different in the variants of a design.
 //!
 //! A component for which a variant names another footprint gets that one beside its own, with the
-//! same reference. In each variant all of them but one are marked as "do not populate".
+//! same reference. In each variant all of them but one are marked as word!("do not populate").
 
+use ecad_say::word;
 use crate::parts;
 use crate::report::{NoteKind, What};
 use crate::run::{Run, is_same};
@@ -106,25 +107,25 @@ impl Run<'_, '_> {
             let had = old.iter().find(|d| d.variant.to_lowercase() == v.name.to_lowercase());
             let dnp = !is_chosen || v.dnp.unwrap_or(c.dnp);
             let settings = [
-                (Setting::Fitted, "dnp", "do not populate", dnp, had.and_then(|d| d.dnp)),
+                (Setting::Fitted, "dnp", word!("do not populate"), dnp, had.and_then(|d| d.dnp)),
                 (
                     Setting::InPartsList,
                     "exclude_from_bom",
-                    "left out of the parts list",
+                    word!("left out of the parts list"),
                     !v.in_bom.unwrap_or(c.in_bom),
                     had.and_then(|d| d.in_bom).map(|on| !on),
                 ),
                 (
                     Setting::InSimulation,
                     "exclude_from_sim",
-                    "left out of simulations",
+                    word!("left out of simulations"),
                     !v.in_simulation.unwrap_or(c.in_simulation),
                     had.and_then(|d| d.in_simulation).map(|on| !on),
                 ),
                 (
                     Setting::InPositionFiles,
                     "exclude_from_pos_files",
-                    "left out of position files",
+                    word!("left out of position files"),
                     !v.in_position_files.unwrap_or(c.in_position_files),
                     had.and_then(|d| d.in_position_files).map(|on| !on),
                 ),

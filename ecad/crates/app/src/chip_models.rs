@@ -49,7 +49,7 @@ struct Chip {
 pub(crate) struct Found {
     chips: Vec<Chip>,
     corner: Corner,
-    problems: Vec<String>,
+    problems: Vec<Said>,
 }
 
 /// A file that a person is about to save.
@@ -379,7 +379,7 @@ impl App {
     }
 
     /// Changes what is written beside the board, and looks at the signals again.
-    fn choose_models(&mut self, change: impl FnOnce(&mut Choices) -> Result<(), String>) {
+    fn choose_models(&mut self, change: impl FnOnce(&mut Choices) -> Result<(), Said>) {
         let Some(board) = self.board_file() else { return };
         let done = Choices::load(&board).and_then(|mut c| {
             change(&mut c)?;

@@ -62,7 +62,7 @@ fn setup(change: impl FnOnce(&mut Setup)) -> Setup {
 
 fn bad(p: &Packed) -> Vec<String> {
     let of = |f: &&ecad_enclosure::Told| f.finding.level > Level::Note;
-    p.findings.iter().filter(of).map(|f| format!("{:?} {}: {}", f.finding.level, f.board.map_or("-", |b| &p.name[b]), f.finding.title)).collect()
+    p.findings.iter().filter(of).map(|f| format!("{:?} {}: {}", f.finding.level, f.board.map_or("-", |b| &p.name[b]), f.finding.title.english())).collect()
 }
 
 fn find<'a>(p: &'a Packed, about: About, text: &str) -> &'a Finding {
@@ -76,7 +76,7 @@ fn three_boards_find_their_places() {
     let set = three(80.0);
     let case = case_of(&turned(case(RIGHT), [30.0, -10.0, 5.0]));
     let p = set.look(&case, &Setup::default());
-    p.findings.iter().for_each(|f| println!("{:?} {:?} {:?} {}", f.board, f.finding.about, f.finding.level, f.finding.title));
+    p.findings.iter().for_each(|f| println!("{:?} {:?} {:?} {}", f.board, f.finding.about, f.finding.level, f.finding.title.english()));
     let put: Vec<_> = p.boards.iter().map(|b| b.as_ref().unwrap()).collect();
     assert_eq!((put[0].how, put[1].how, put[2].how), (How::Holes(4, 4), How::Plugged, How::Holes(3, 3)));
     assert!(put.iter().all(|p| p.is_sure));
@@ -115,7 +115,7 @@ fn a_board_that_is_moved_takes_along_what_is_plugged_to_it() {
     let went: Vec<f64> = (0..3).map(|b| ((at(&now, b)[1] - at(&was, b)[1]) * 100.0).round() / 100.0).collect();
     assert_eq!(went, [3.0, 3.0, 0.0]);
     let opening = find(&now, About::Opening, "J1 (USB-C)");
-    assert_eq!(opening.level, Level::Wrong, "{}", opening.title);
+    assert_eq!(opening.level, Level::Wrong, "{}", opening.title.english());
     // It now stands in the back wall, which the look says for the board alone too.
     assert!(now.findings.iter().any(|f| f.board == Some(0) && f.finding.about == About::Clash && f.finding.level == Level::Wrong));
     assert_eq!(find(&now, About::Opening, "J2 (USB-A)").level, Level::Good);
@@ -130,7 +130,7 @@ fn cables_without_room_are_found() {
     let short = says(&three(30.0), RIGHT, "too short");
     assert_eq!(short.level, Level::Wrong);
     // From plug to plug it is 31 mm straight, and it has to get out of both of them.
-    assert!(short.title.contains("it has 30 mm") && short.help.contains("50 mm"), "{} {}", short.title, short.help);
+    assert!(short.title.contains("it has 30 mm") && short.help.contains("50 mm"), "{} {}", short.title.english(), short.help.english());
     assert_eq!(says(&three(80.0), Box_ { wall: true, ..RIGHT }, "no way").level, Level::Wrong);
     assert!(says(&three(9000.0), RIGHT, "fill").level > Level::Note);
 }
@@ -146,7 +146,7 @@ fn a_board_over_a_plug_leaves_the_cable_no_room() {
     was.say_seat(&mut setup, 2, seat.moved([20.0, 0.0, 9.2]));
     let p = set.look(&case, &setup);
     let f = find(&p, About::Cable, "main.J3");
-    assert!(f.level == Level::Wrong && f.title.contains("mm are free before it"), "{:?} {}", f.level, f.title);
+    assert!(f.level == Level::Wrong && f.title.contains("mm are free before it"), "{:?} {}", f.level, f.title.english());
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn a_board_in_front_of_a_lamp_is_named() {
     was.say_seat(&mut setup, 2, was.boards[0].as_ref().unwrap().seat.moved([-17.0, 0.0, 15.0]));
     let p = set.look(&case, &setup);
     let f = find(&p, About::Opening, "is in the way of D1");
-    assert!(f.level == Level::Note && f.title.starts_with("side "), "{:?} {}", f.level, f.title);
+    assert!(f.level == Level::Note && f.title.starts_with("side "), "{:?} {}", f.level, f.title.english());
     // Where it is now its own plug has no opening.
     assert!(p.findings.iter().any(|f| f.board == Some(2) && f.finding.level == Level::Wrong && f.finding.title.contains("closed in front of J2")), "{:#?}", bad(&p));
 }
@@ -173,7 +173,7 @@ fn posts_that_end_below_a_board_are_found() {
     let (set, case) = (three(120.0), case_at_zero(RIGHT));
     let p = moved(&set, &case, 0, [0.0, 0.0, 0.8]);
     let f = find(&p, About::Place, "posts for main");
-    assert!(f.level == Level::Wrong && f.title.contains("0.8 mm below"), "{}", f.title);
+    assert!(f.level == Level::Wrong && f.title.contains("0.8 mm below"), "{}", f.title.english());
 }
 
 #[test]

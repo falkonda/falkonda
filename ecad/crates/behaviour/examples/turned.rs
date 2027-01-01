@@ -21,14 +21,14 @@ fn main() {
         let (old, new) = (of(old), of(new));
         let all = shifts(&old, &new, &same, true);
         let told = all.iter().filter(|s| !s.is_little);
-        println!("{file}: {} of {} are told. {}", told.clone().count(), all.len(), headline(&all));
+        println!("{file}: {} of {} are told. {}", told.clone().count(), all.len(), headline(&all).english());
         for s in told {
-            println!("  {} | {}: {}", s.kind.name(), s.name, s.words());
+            println!("  {} | {}: {}", s.kind.name().english(), s.name.english(), s.words().english());
         }
         let mut worst = all;
         worst.sort_by(|a, b| b.times().total_cmp(&a.times()));
         for s in worst.iter().take(8) {
-            println!("    {:.2} {} | {}: {}", s.times(), s.kind.name(), s.name, s.words());
+            println!("    {:.2} {} | {}: {}", s.times(), s.kind.name().english(), s.name.english(), s.words().english());
         }
     }
 }

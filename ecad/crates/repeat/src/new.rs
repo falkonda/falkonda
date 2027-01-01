@@ -1,6 +1,7 @@
 //! Circuits that just came from the schematic. They are laid out like an equal one that is finished on the board, or
 //! like the layout that is kept with their page: a board that holds nothing but this circuit.
 
+use ecad_say::{Said, say, word};
 use crate::take::{Layout, MAX_ERROR};
 use crate::wiring::{Circuit, Wiring};
 use crate::{Place, Step, Wish, lay_out};
@@ -46,22 +47,21 @@ pub struct Fresh {
 
 impl Fresh {
     /// What to tell about it, such as "channel3 lies like channel2, in line with it".
-    pub fn text(&self) -> String {
+    pub fn text(&self) -> Said {
         let like = match self.is_kept {
-            true if self.is_worked_out => "as its chip needs it".to_owned(),
-            true => "like the layout kept with it".to_owned(),
-            false => format!("like {}", self.like),
+            true if self.is_worked_out => say!("as its chip needs it"),
+            true => say!("like the layout kept with it"),
+            false => say!("like {}", self.like),
         };
-        let place = match self.place {
-            Place::InLine => "in line with it",
-            Place::Beside => "beside the board",
-            _ => "where there was room",
+        let what = match self.place {
+            Place::InLine => say!("{} is laid out {like}, in line with it", self.name),
+            Place::Beside => say!("{} is laid out {like}, beside the board", self.name),
+            _ => say!("{} is laid out {like}, where there was room", self.name),
         };
-        let open = match &self.open[..] {
-            [] => String::new(),
-            all => format!("; without the tracks of {}, which are wired in another way or have something in the way", all.join(", ")),
-        };
-        format!("{} is laid out {like}, {place}{open}", self.name)
+        match &self.open[..] {
+            [] => what,
+            all => say!("{what}; without the tracks of {}, which are wired in another way or have something in the way", all.join(", ")),
+        }
     }
 }
 
@@ -90,7 +90,7 @@ pub fn cut_out(board: &Board, sheet: &str) -> Result<Option<Board>, EditError> {
     }
     let own: Vec<NodeId> = parts.iter().map(|&p| board.footprints[p].node).collect();
     let mut cut = board.clone();
-    cut.edit("Cut out", |e| {
+    cut.edit(word!("Cut out"), |e| {
         for c in layout.runs.iter().flat_map(|r| &r.copper) {
             let Some((a, b)) = c.cut else { continue };
             e.change(c.node, |doc| {
@@ -112,7 +112,7 @@ pub fn cut_out(board: &Board, sheet: &str) -> Result<Option<Board>, EditError> {
     })?;
     let nodes: Vec<NodeId> = own.into_iter().chain(layout.nodes()).collect();
     let text = cut.excerpt(&nodes);
-    let cannot = |_| EditError::Unsupported(board.doc.root(), "a part of this board cannot be read by itself");
+    let cannot = |_| EditError::Unsupported(board.doc.root(), word!("a part of this board cannot be read by itself"));
     Board::parse(text).map(Some).map_err(cannot)
 }
 
@@ -213,8 +213,8 @@ pub fn only_parts(board: &Board, sheet: &str) -> Result<Option<Board>, EditError
         return Ok(None);
     }
     let mut cut = board.clone();
-    cut.edit("Cut out", |e| own.iter().try_for_each(|&part| from_sheet(e, part, &path(board, part)[sheet.len()..])))?;
-    let cannot = |_| EditError::Unsupported(board.doc.root(), "a part of this board cannot be read by itself");
+    cut.edit(word!("Cut out"), |e| own.iter().try_for_each(|&part| from_sheet(e, part, &path(board, part)[sheet.len()..])))?;
+    let cannot = |_| EditError::Unsupported(board.doc.root(), word!("a part of this board cannot be read by itself"));
     Board::parse(cut.excerpt(&own)).map(Some).map_err(cannot)
 }
 

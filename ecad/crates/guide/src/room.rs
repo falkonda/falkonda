@@ -4,6 +4,7 @@
 //! called too small. Ceramic ones: catalogues of Samsung (August 2024, December 2025) and Murata's
 //! news of 2024 and 2025. Cans: the series NRSS of NIC, an ordinary one for 85 °C.
 
+use ecad_say::{Said, say};
 use crate::tip::{Basis, Fix, Level, Tip};
 use ecad_roles::value::number;
 use ecad_schematic::{Component, Design};
@@ -67,9 +68,9 @@ const AXIAL: [(&str, f64, f64); 5] = [
 #[derive(Clone, PartialEq, Debug)]
 pub struct TooSmall {
     /// What it should hold or take, such as `1000 µF`.
-    pub wants: String,
+    pub wants: Said,
     /// What the size gives, in a sentence.
-    pub says: String,
+    pub says: Said,
     /// The smallest usual footprint that is large enough, if one like it is.
     pub larger: Option<String>,
 }
@@ -123,9 +124,11 @@ fn ceramic(wants: f64, volts: Option<f64>, size: &str, library: &str) -> Option<
     if wants <= own * 1.01 {
         return None;
     }
-    let under = volts.map_or(String::new(), |v| format!(" for {v} V"));
-    let mut says =
-        format!("Ceramic capacitors of size {} end at about {}{under}.", CERAMIC[at].0, said(own));
+    let (size_name, holds) = (CERAMIC[at].0, said(own));
+    let mut says = match volts {
+        Some(v) => say!("Ceramic capacitors of size {size_name} end at about {holds} for {volts}.", volts = Said::measure(format!("{v} V"))),
+        None => say!("Ceramic capacitors of size {size_name} end at about {holds}."),
+    };
     // One that is easy to get: with some room at a voltage, and else for 6.3 V.
     let is_easy = |s: &&(&str, &str, f64, f64)| match volts.filter(|v| *v > 6.3) {
         Some(_) => 2.0 * wants <= most(s),
@@ -134,7 +137,7 @@ fn ceramic(wants: f64, volts: Option<f64>, size: &str, library: &str) -> Option<
     let last = CERAMIC.iter().position(|s| s.0 == LAST_CERAMIC)?;
     let to = CERAMIC.get(at + 1..=last).and_then(|all| all.iter().find(is_easy));
     if to.is_none() {
-        says += " Take one in a can, \"Capacitor +\", and mind its + side.";
+        says = says.then(say!("Take one in a can, \"Capacitor +\", and mind its + side."), " ");
     }
     let larger = to.filter(|_| library == "Capacitor_SMD").map(|s| {
         let pads = match s.0 {
@@ -168,12 +171,11 @@ fn round_can(
     if wants <= most {
         return None;
     }
-    let says = format!(
-        "Its footprint is for a can {} mm wide. Common ones hold up to {}{}.",
-        wide.trim_end_matches(".0"),
-        said(CANS[at].2[least]),
-        volts.map_or(String::new(), |v| format!(" at {v} V"))
-    );
+    let (wide, holds) = (wide.trim_end_matches(".0"), said(CANS[at].2[least]));
+    let says = match volts {
+        Some(v) => say!("Its footprint is for a can {wide} mm wide. Common ones hold up to {holds} at {volts}.", volts = Said::measure(format!("{v} V"))),
+        None => say!("Its footprint is for a can {wide} mm wide. Common ones hold up to {holds}."),
+    };
     let to = CANS[at + 1..].iter().find(|c| wants <= c.2[usual]);
     let to = to.filter(|_| library == "Capacitor_THT");
     let larger = to.map(|c| format!("{library}:CP_Radial_D{}mm_P{}mm", c.0, c.1));
@@ -182,11 +184,11 @@ fn round_can(
 
 fn resistor(watts: f64, size: &str, library: &str, common: bool) -> Option<TooSmall> {
     let says = |name: &str, usual: f64, most: f64| {
-        format!(
+        say!(
             "Resistors of size {name} take {usual} W, special ones up to {most} W. Above that they burn."
         )
     };
-    let wants = format!("{watts} W");
+    let wants = Said::measure(format!("{watts} W"));
     if let Some(a) = AXIAL.iter().find(|a| size.starts_with(&format!("Axial_{}", a.0))) {
         let found = TooSmall { wants, says: says(a.0, a.1, a.2), larger: None };
         return (watts > a.2 * 1.01).then_some(found);
@@ -256,15 +258,15 @@ fn rating(text: &str, unit: char) -> Option<f64> {
     None
 }
 
-fn said(microfarads: f64) -> String {
+fn said(microfarads: f64) -> Said {
     let short = |v: f64| {
         let text = if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") };
         text.strip_suffix(".0").map(str::to_owned).unwrap_or(text)
     };
-    match microfarads {
+    Said::measure(match microfarads {
         v if v < 0.1 => format!("{} nF", short(v * 1e3)),
         v => format!("{} µF", short(v)),
-    }
+    })
 }
 
 pub(crate) fn tips(design: &Design, components: &[Component]) -> Vec<Tip> {
@@ -275,7 +277,7 @@ pub(crate) fn tips(design: &Design, components: &[Component]) -> Vec<Tip> {
         let on_page = c.parts.iter().map(|&p| &design.parts[p]);
         let on_page = on_page.filter(|p| design.sheets[p.sheet].page == page);
         let nodes: Vec<_> = on_page.map(|p| design.symbol(p).node).collect();
-        let title = format!("{} is too small for {}", c.reference, found.wants);
+        let title = say!("{} is too small for {}", c.reference, found.wants);
         let mut tip = Tip::new("too-small", Level::Advice, title)
             .says(found.says)
             .basis(Basis::RuleOfThumb)
@@ -283,8 +285,8 @@ pub(crate) fn tips(design: &Design, components: &[Component]) -> Vec<Tip> {
             .about(nodes.iter().copied())
             .on_sheet(sheet);
         if let Some(to) = found.larger {
-            let label = format!("Take {}", short_name(&to));
-            tip = tip.fix(Fix::page(&label, page, move |e| {
+            let label = say!("Take {}", short_name(&to));
+            tip = tip.fix(Fix::page(label, page, move |e| {
                 nodes.iter().try_for_each(|n| e.set_field(*n, "Footprint", &to).map(drop))
             }));
         }
@@ -359,8 +361,8 @@ mod tests {
         assert_eq!(to, "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder");
         // No ceramic one holds that.
         let found = of("1000uF", C0805).unwrap();
-        assert_eq!((found.wants.as_str(), &found.larger), ("1000 µF", &None));
-        assert!(found.says.contains("Capacitor +"), "{}", found.says);
+        assert_eq!((found.wants.english(), &found.larger), ("1000 µF", &None));
+        assert!(found.says.contains("Capacitor +"), "{}", found.says.english());
 
         assert_eq!(larger("1000u", CAN).unwrap(), "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm");
         assert_eq!(larger("470uF 35V", CAN).unwrap(), "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm");

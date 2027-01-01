@@ -1,5 +1,6 @@
 //! Lines and parts joined to a network, solved at one frequency after the other.
 
+use ecad_say::{Said, say};
 use crate::dense::{ONE, Square, ZERO};
 use crate::line::{AtFrequency, Line};
 use crate::touchstone::Touchstone;
@@ -93,9 +94,15 @@ impl Port {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct NoSolution(pub f64);
 
+impl NoSolution {
+    pub fn said(&self) -> Said {
+        say!("the circuit has no solution at {:.3} GHz", self.0 / 1e9)
+    }
+}
+
 impl std::fmt::Display for NoSolution {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "the circuit has no solution at {:.3} GHz", self.0 / 1e9)
+        f.write_str(self.said().english())
     }
 }
 

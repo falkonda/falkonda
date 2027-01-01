@@ -29,7 +29,7 @@ fn main() {
         let model = match Model::new(&advisor, &board, &a, options) {
             Ok(m) => m,
             Err(e) => {
-                println!("  {e}");
+                println!("  {}", e.english());
                 continue;
             }
         };

@@ -1,5 +1,6 @@
 //! The schematic: each plug with its nets, and the supplies that come with them.
 
+use ecad_say::{Said, say};
 use crate::Pair;
 use ecad_blocks::draw::{label, width};
 use ecad_edit::{EditError, new_id};
@@ -21,7 +22,7 @@ const PAPERS: [(&str, [i32; 2]); 4] = [("A4", [297, 210]), ("A3", [420, 297]), (
 
 pub struct Drawn {
     pub text: String,
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
 }
 
 /// On the grid of the pins.
@@ -77,7 +78,7 @@ struct Sheet<'a> {
 }
 
 /// Draws all plugs on one page, and says what each is called there.
-pub fn draw(member: &Member, board: &str, pairs: &mut [Pair], libraries: &Libraries) -> Result<Drawn, String> {
+pub fn draw(member: &Member, board: &str, pairs: &mut [Pair], libraries: &Libraries) -> Result<Drawn, Said> {
     let mut names = Names { member, of: BTreeMap::new(), supplies: Vec::new(), made_up: 0 };
     let mut all: Vec<usize> = pairs.iter().flat_map(|p| p.part.pins.iter().filter_map(|p| p.net)).collect();
     all.sort_unstable();
@@ -125,7 +126,7 @@ pub fn draw(member: &Member, board: &str, pairs: &mut [Pair], libraries: &Librar
         (x + wide + side <= size.x + 20 * MM && ends <= size.y).then(|| (places, pt(x + wide + 6 * STEP, 30 * MM)))
     };
     let found = PAPERS.iter().find_map(|(name, size)| Some((*name, fit(room(*size))?)));
-    let (paper, (places, supplies)) = found.ok_or("these plugs need more room than a page has. Begin with fewer of them")?;
+    let (paper, (places, supplies)) = found.ok_or_else(|| say!("these plugs need more room than a page has. Begin with fewer of them"))?;
     let snap = |p: Pt| pt(grid(f64::from(p.x) / f64::from(MM)), grid(f64::from(p.y) / f64::from(MM)));
     let places = places.into_iter().map(snap).collect();
     let mut sheet = Sheet { names, libraries, places, supplies: snap(supplies), far };
@@ -141,21 +142,21 @@ pub fn draw(member: &Member, board: &str, pairs: &mut [Pair], libraries: &Librar
     }
     for (p, node) in pairs.iter_mut().zip(nodes) {
         let own = design.parts.iter().find(|q| design.symbol(q).node == node);
-        p.reference = own.map(|q| q.reference.clone()).ok_or("a plug got lost while it was drawn")?;
+        p.reference = own.map(|q| q.reference.clone()).ok_or_else(|| say!("a plug got lost while it was drawn"))?;
     }
     let mut notes = Vec::new();
     if sheet.names.made_up > 0 {
-        notes.push(format!("{} nets have no name on {board}, so they are called after their pins", sheet.names.made_up));
+        notes.push(say!("{} nets have no name on {board}, so they are called after their pins", sheet.names.made_up));
     }
     Ok(Drawn { text: design.pages[0].1.doc.write(Default::default()), notes })
 }
 
 impl Sheet<'_> {
-    fn library_symbol(&self, id: &str) -> Result<Doc, String> {
-        self.libraries.symbol(id).map(|s| s.doc).map_err(|e| e.to_string())
+    fn library_symbol(&self, id: &str) -> Result<Doc, Said> {
+        self.libraries.symbol(id).map(|s| s.doc).map_err(|e| e.to_string().into())
     }
 
-    fn draw(&mut self, all: &mut EditAll, board: &str, pairs: &[Pair], trouble: &mut Option<String>) -> Result<Vec<NodeId>, EditError> {
+    fn draw(&mut self, all: &mut EditAll, board: &str, pairs: &[Pair], trouble: &mut Option<Said>) -> Result<Vec<NodeId>, EditError> {
         let mut nodes = Vec::new();
         for (p, at) in pairs.iter().zip(&self.places) {
             let symbol = match self.library_symbol(&p.mate.symbol) {
@@ -215,7 +216,7 @@ impl Sheet<'_> {
     }
 
     /// The symbol of each supply, once, and that its power comes from outside.
-    fn feed(&self, all: &mut EditAll, trouble: &mut Option<String>) -> Result<(), EditError> {
+    fn feed(&self, all: &mut EditAll, trouble: &mut Option<Said>) -> Result<(), EditError> {
         let mut signs = Vec::new();
         for (i, net) in self.names.supplies.iter().enumerate() {
             let name = &self.names.of[net];

@@ -1,5 +1,6 @@
 //! What goes into a plug.
 
+use ecad_say::{Said, say};
 use ecad_library::Libraries;
 use ecad_product::family::{Half, family, half, pitch};
 use ecad_product::{By, Cable, Part, is_contact};
@@ -11,7 +12,7 @@ pub struct Mate {
     pub footprint: String,
     pub symbol: String,
     pub by: By,
-    pub doubt: Option<String>,
+    pub doubt: Option<Said>,
 }
 
 /// So many rows, and pins in each. By where the pads are, or else by the name.
@@ -38,7 +39,7 @@ fn rows(part: &Part) -> [usize; 2] {
     if name.contains("_2X") && count.is_multiple_of(2) { [2, count / 2] } else { [1, count] }
 }
 
-fn symbol(part: &Part, libraries: &Libraries) -> Result<String, String> {
+fn symbol(part: &Part, libraries: &Libraries) -> Result<String, Said> {
     let is_there = |id: &String| libraries.symbol(id).is_ok();
     let [rows, long] = rows(part);
     let count = part.contacts().count();
@@ -57,7 +58,7 @@ fn symbol(part: &Part, libraries: &Libraries) -> Result<String, String> {
     if !part.symbol.is_empty() && is_there(&part.symbol) {
         return Ok(part.symbol.clone());
     }
-    Err(format!("no symbol of the library has the {count} pins of {}. Draw its counterpart by hand", part.reference))
+    Err(say!("no symbol of the library has the {count} pins of {}. Draw its counterpart by hand", part.reference))
 }
 
 /// Header and socket, or the two halves of a small plug, by the names of their footprints.
@@ -90,15 +91,15 @@ fn by_pads(part: &Part) -> Option<f64> {
 }
 
 /// The plug that goes into this one, and how: in it, or over a cable.
-pub fn mate(part: &Part, libraries: &Libraries) -> Result<Mate, String> {
+pub fn mate(part: &Part, libraries: &Libraries) -> Result<Mate, Said> {
     if part.contacts().count() == 0 {
-        return Err(format!("{} has no pins", part.reference));
+        return Err(say!("{} has no pins", part.reference));
     }
     let symbol = symbol(part, libraries)?;
     let own = &part.footprint;
     let is_known = libraries.footprint(own).is_ok();
-    let of_own = |why: Option<String>| {
-        let missing = (!is_known).then(|| format!("The footprint of {} is in no library. Choose one for its counterpart", part.reference));
+    let of_own = |why: Option<Said>| {
+        let missing = (!is_known).then(|| say!("The footprint of {} is in no library. Choose one for its counterpart", part.reference));
         Mate { footprint: if is_known { own.clone() } else { String::new() }, symbol: symbol.clone(), by: By::Cable(Cable::default()), doubt: missing.or(why) }
     };
     Ok(match family(part) {
@@ -108,11 +109,11 @@ pub fn mate(part: &Part, libraries: &Libraries) -> Result<Mate, String> {
                 footprint: String::new(),
                 symbol,
                 by: By::Plugged,
-                doubt: Some(format!("The library has no counterpart of {}. Choose its footprint in the schematic", part.reference)),
+                doubt: Some(say!("The library has no counterpart of {}. Choose its footprint in the schematic", part.reference)),
             },
         },
         // The same plug at both ends, with a cable between them.
         Some(_) => of_own(None),
-        None => of_own(Some(format!("Nothing tells what kind of plug {} is, so the new board got the same one and a cable", part.reference))),
+        None => of_own(Some(say!("Nothing tells what kind of plug {} is, so the new board got the same one and a cable", part.reference))),
     })
 }

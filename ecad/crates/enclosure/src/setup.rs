@@ -1,6 +1,7 @@
 //! What a person said about a case, in a file beside the board: `BOARD.ecad_case`. It is JSON, like the project files
 //! beside it. What this version does not know in it stays there.
 
+use ecad_say::{Said, say};
 use crate::fitted::Seat;
 use crate::inside::Use;
 use crate::tree::{P, cross, dot, length, unit};
@@ -72,21 +73,21 @@ impl Setup {
     }
 
     /// `None` if there is no such file.
-    pub fn load(board: &Path) -> Option<Result<Setup, String>> {
+    pub fn load(board: &Path) -> Option<Result<Setup, Said>> {
         let path = Setup::path(board);
         let text = match std::fs::read_to_string(&path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
-            Err(e) => return Some(Err(format!("{}: {e}", path.display()))),
+            Err(e) => return Some(Err(say!("{}: {e}", path.display().to_string()))),
             Ok(t) => t,
         };
-        Some(Setup::parse(&text).map_err(|e| format!("{}: {e}", path.display())))
+        Some(Setup::parse(&text).map_err(|e| say!("{}: {e}", path.display().to_string())))
     }
 
-    pub fn parse(text: &str) -> Result<Setup, String> {
-        let Value::Object(mut all) = serde_json::from_str(text).map_err(|e| e.to_string())? else { return Err("this is no file of a case".to_owned()) };
+    pub fn parse(text: &str) -> Result<Setup, Said> {
+        let Value::Object(mut all) = serde_json::from_str(text).map_err(|e| e.to_string())? else { return Err(say!("this is no file of a case")) };
         match all.remove(MARK).and_then(|v| v.as_u64()) {
-            None => return Err("this is no file of a case".to_owned()),
-            Some(v) if v > VERSION => return Err("a newer Falkonda wrote this file".to_owned()),
+            None => return Err(say!("this is no file of a case")),
+            Some(v) if v > VERSION => return Err(say!("a newer Falkonda wrote this file")),
             Some(_) => {}
         }
         let mut out = Setup::default();
@@ -158,9 +159,9 @@ impl Setup {
     }
 
     /// Writes it beside the board, all or nothing.
-    pub fn save(&self, board: &Path) -> Result<(), String> {
+    pub fn save(&self, board: &Path) -> Result<(), Said> {
         let path = Setup::path(board);
-        ecad_save::write(&path, self.write()).map_err(|e| format!("{}: {e}", path.display()))
+        ecad_save::write(&path, self.write()).map_err(|e| say!("{}: {e}", path.display().to_string()))
     }
 
     /// The file of the case, for a board in this place.

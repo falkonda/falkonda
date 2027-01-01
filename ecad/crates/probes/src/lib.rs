@@ -11,6 +11,7 @@ mod spots;
 
 pub use add::{LABEL, add, list, put};
 
+use ecad_say::{Said, say, word};
 use choose::Chosen;
 use ecad_board::{Board, Layer, NetId, PadKind};
 use ecad_geom::{Nm, Pt};
@@ -126,9 +127,9 @@ pub enum Needle {
 impl Needle {
     pub fn word(self) -> &'static str {
         match self {
-            Needle::Mil50 => "50 mil",
-            Needle::Mil75 => "75 mil",
-            Needle::Mil100 => "100 mil",
+            Needle::Mil50 => word!("50 mil"),
+            Needle::Mil75 => word!("75 mil"),
+            Needle::Mil100 => word!("100 mil"),
         }
     }
 
@@ -185,19 +186,19 @@ pub enum Why {
 }
 
 impl Why {
-    pub fn words(&self) -> String {
+    pub fn words(&self) -> Said {
         match self {
-            Why::Left => "you left it out".to_owned(),
-            Why::Fast => "a fast line, which a new spot would harm".to_owned(),
-            Why::Crowded => "too close to another needle".to_owned(),
-            Why::Part(p) => format!("too close to {p}"),
-            Why::Edge => "too close to the edge".to_owned(),
-            Why::Small(w) => format!("only {:.2} mm wide", f64::from(*w) / 1000.0),
-            Why::Covered => "its vias are under solder mask".to_owned(),
-            Why::Hole => "the hole of its via is too wide".to_owned(),
-            Why::Inside => "nothing of it is on this side".to_owned(),
-            Why::Cuts => "a new spot would cut an area of copper in two".to_owned(),
-            Why::Full => "no room for a new spot".to_owned(),
+            Why::Left => say!("you left it out"),
+            Why::Fast => say!("a fast line, which a new spot would harm"),
+            Why::Crowded => say!("too close to another needle"),
+            Why::Part(p) => say!("too close to {p}"),
+            Why::Edge => say!("too close to the edge"),
+            Why::Small(w) => say!("only {:.2} mm wide", f64::from(*w) / 1000.0),
+            Why::Covered => say!("its vias are under solder mask"),
+            Why::Hole => say!("the hole of its via is too wide"),
+            Why::Inside => say!("nothing of it is on this side"),
+            Why::Cuts => say!("a new spot would cut an area of copper in two"),
+            Why::Full => say!("no room for a new spot"),
         }
     }
 }
@@ -235,21 +236,21 @@ impl Plan {
     }
 
     /// How many needles of each size: `40 of 100 mil`.
-    pub fn sizes(&self) -> Vec<String> {
+    pub fn sizes(&self) -> Vec<Said> {
         let count = |n: Needle| (self.probes.iter().filter(|p| p.needle == Some(n)).count(), n);
         let all = [Needle::Mil100, Needle::Mil75, Needle::Mil50].map(count);
-        all.into_iter().filter(|a| a.0 > 0).map(|(c, n)| format!("{c} of {}", n.word())).collect()
+        all.into_iter().filter(|a| a.0 > 0).map(|(c, n)| say!("{c} of {}", Said::known(n.word()))).collect()
     }
 
     /// In one sentence.
-    pub fn says(&self) -> String {
+    pub fn says(&self) -> Said {
         if self.nets == 0 {
-            return "No net joins two pads".to_owned();
+            return say!("No net joins two pads");
         }
         let share = 100.0 * self.reached() as f64 / self.nets as f64;
         // 99.6 is not all.
         let share = if self.missed.is_empty() { 100.0 } else { share.min(99.0).floor() };
-        format!("Needles reach {} of {} nets, {share:.0} %", self.reached(), self.nets)
+        say!("Needles reach {} of {} nets, {share:.0} %", self.reached(), self.nets)
     }
 }
 

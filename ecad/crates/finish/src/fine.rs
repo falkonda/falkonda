@@ -1,5 +1,6 @@
 //! Thinner tracks and smaller vias than usual, for smaller boards, in the settings of a project.
 
+use ecad_say::{Said, say};
 use ecad_board::Board;
 use ecad_roles::Roles;
 use ecad_stackup::fields;
@@ -76,7 +77,7 @@ pub(crate) fn fits(pitch: f64, pad: f64, (track, via, _): (f64, f64, f64), gap: 
 
 /// Makes tracks and vias as small as the chip with the closest field of pins needs, and says why. Sizes that
 /// somebody chose stay; if they are too large, it says that instead.
-pub(crate) fn fit_chips(board: &mut Board, roles: &Roles) -> Option<String> {
+pub(crate) fn fit_chips(board: &mut Board, roles: &Roles) -> Option<Said> {
     let chip = fields(board, roles).into_iter().min_by_key(|f| f.pitch)?;
     let (name, pitch, pad) = (&chip.reference, f64::from(chip.pitch) / 1e6, f64::from(chip.pad) / 1e6);
     let mut settings: Value = serde_json::from_str(&sizes_beside(board)).ok()?;
@@ -88,15 +89,15 @@ pub(crate) fn fit_chips(board: &mut Board, roles: &Roles) -> Option<String> {
     }
     let step = STEPS.into_iter().find(|s| fits(pitch, pad, *s, s.0));
     let (track, via, hole) = step.unwrap_or(STEPS[STEPS.len() - 1]);
-    let sizes = format!("tracks and gaps of {track} mm and vias of {via} mm with holes of {hole} mm");
-    let close = format!("the pins of {name} are only {pitch:.2} mm apart");
+    let sizes = say!("tracks and gaps of {track} mm and vias of {via} mm with holes of {hole} mm");
+    let close = say!("the pins of {name} are only {pitch:.2} mm apart");
     if now != UNTOUCHED {
-        return Some(format!("The project's sizes are too large to lead all pins of {name} out, as {close}. It would take {sizes}"));
+        return Some(say!("The project's sizes are too large to lead all pins of {name} out, as {close}. It would take {sizes}"));
     }
     shrink_to(&mut settings, (track, via, hole));
     let text = match step {
-        Some(_) => format!("The board has {sizes}, as {close}"),
-        None => format!("The board has {sizes}, the finest that usual factories make. Some inner pins of {name} may still need vias in their pads, as {close}"),
+        Some(_) => say!("The board has {sizes}, as {close}"),
+        None => say!("The board has {sizes}, the finest that usual factories make. Some inner pins of {name} may still need vias in their pads, as {close}"),
     };
     board.beside.settings = Some(settings.to_string().into());
     Some(text)

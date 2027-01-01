@@ -52,6 +52,6 @@ fn main() -> Result<(), String> {
         h.ripples.iter().for_each(|p| say(format!("ripple {} {}", net(h.net), part(p.part)), p.volts));
     }
     r.lives.iter().for_each(|l| println!("life {l:?}"));
-    r.notes.iter().for_each(|n| println!("note {}", n.text));
+    r.notes.iter().for_each(|n| println!("note {}", n.text.english()));
     Ok(())
 }
