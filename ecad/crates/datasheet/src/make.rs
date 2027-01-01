@@ -3,6 +3,7 @@
 use crate::book;
 use crate::ends::{self, Order};
 use crate::facts;
+use crate::family;
 use crate::jeita;
 use crate::outline::{self, Outline};
 use crate::page::{Page, Word};
@@ -12,6 +13,7 @@ use crate::power;
 use crate::sgmicro;
 use crate::sold::{self, Sold};
 use crate::standard;
+use crate::ti;
 use ecad_package::{Density, Form, Inside, Kind, Made, MadeSymbol, Pin, Symbol, match_pads};
 
 /// A part that was made from a data sheet.
@@ -60,7 +62,8 @@ fn is_rating(word: &str) -> bool {
         let number = w.trim_end_matches(|c: char| c.is_ascii_uppercase());
         !number.is_empty()
             && number.bytes().all(|b| b.is_ascii_digit() || b == b'.')
-            && ["A", "V", "W", "MA", "MV", "KV", "MW"].contains(&&w[number.len()..])
+            && ["A", "V", "W", "MA", "MV", "KV", "MW", "SPS", "KSPS", "MSPS", "BPS", "KBPS", "MBPS"]
+                .contains(&&w[number.len()..])
     })
 }
 
@@ -76,7 +79,7 @@ fn is_name(word: &str) -> bool {
             || letters == 1 && digits >= 3 && word.starts_with(|c: char| c.is_ascii_alphabetic())
             // Diodes and transistors by JEDEC: `1N4148`, `2N7002`.
             || digits > 3 && ["1N", "2N", "3N"].iter().any(|s| word.starts_with(s)))
-        && is_plain
+        && (is_plain || family::is_mixed(word))
         && !is_rating(word)
         && !["-BIT", "-PIN", "-PORT", "-CHANNEL", "MHZ", "KHZ"].iter().any(|s| word.ends_with(s))
         && outline::family(word).is_none()
@@ -93,6 +96,11 @@ pub(crate) fn names_in(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for w in text.split(|c: char| c.is_whitespace() || ",;()[]™®".contains(c)) {
         let w = w.trim_matches(['-', '/', '.', ':']);
+        if let Some(all) = family::spread(w).filter(|a| is_name(&a[0])) {
+            let new: Vec<String> = all.into_iter().filter(|a| !out.contains(a)).collect();
+            out.extend(new);
+            continue;
+        }
         // `TP5551/TP5552/TP5554` are three.
         let all: Vec<&str> = w.split('/').collect();
         let is_many =
@@ -116,6 +124,10 @@ fn product_of(orders: &[Order], name: &str) -> String {
 /// The parts that the data sheet is about: from the top of its first page, or else what stands at
 /// the top of most pages.
 pub fn names(pages: &[Page]) -> Vec<String> {
+    let family = family::products(pages);
+    if !family.is_empty() {
+        return family;
+    }
     let mut all = named(pages);
     // `TPT773x` in the title is a TPT7730 or a TPT7731 in the table of order numbers.
     let mut orders = ends::orders(pages);
@@ -123,6 +135,28 @@ pub fn names(pages: &[Page]) -> Vec<String> {
     orders.retain(|o| !o.product.ends_with("XXX"));
     for n in &mut all {
         *n = product_of(&orders, n);
+    }
+    // The title of a sheet about the LM358B leaves out the LM358, which one can order as well.
+    if ti::is_mine(pages) && !all.is_empty() {
+        let mut more: Vec<&str> = orders.iter().map(|o| o.product.as_str()).collect();
+        more.sort_unstable();
+        more.dedup();
+        for p in more.into_iter().filter(|p| is_name(p)) {
+            let is_new = !all.iter().any(|n| p.starts_with(n.as_str()));
+            if is_new {
+                all.push(p.to_owned());
+            }
+        }
+        return all;
+    }
+    if crate::st::is_mine(pages) {
+        for n in &mut all {
+            if let Some(stem) = n.strip_suffix("-E").filter(|_| !orders.is_empty()) {
+                *n = stem.to_owned();
+            }
+        }
+        all.sort();
+        all.dedup();
     }
     if orders.is_empty() || all.iter().any(|n| orders.iter().any(|o| o.product.starts_with(n))) {
         return all;
@@ -136,7 +170,7 @@ pub fn names(pages: &[Page]) -> Vec<String> {
     out
 }
 
-fn named(pages: &[Page]) -> Vec<String> {
+pub(crate) fn named(pages: &[Page]) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     for name in names_of_title(pages) {
         // `HD74AC107/HD74ACT107` are two, `RL78/G13` is one.
@@ -182,7 +216,22 @@ fn names_of_title(pages: &[Page]) -> Vec<String> {
     top.sort_by(|a, b| {
         b.size.total_cmp(&a.size).then(a.base.total_cmp(&b.base)).then(a.from.total_cmp(&b.from))
     });
-    let Some(first) = top.iter().find(|w| !names_in(&w.text).is_empty()) else { return Vec::new() };
+    let Some(first) = top.iter().find(|w| !names_in(&w.text).is_empty()) else {
+        // `LSM6DSOX` has one digit only, but it stands largest here and at the top of all pages.
+        let is_plain = |t: &str| {
+            t.len() > 5
+                && t.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+                && t.bytes().any(|b| b.is_ascii_digit())
+                && t.starts_with(|c: char| c.is_ascii_alphabetic())
+        };
+        let is_known = |w: &&&crate::page::Word| {
+            let has = |p: &&Page| {
+                p.words.iter().any(|v| v.base < p.size.1 * 0.12 && v.text == w.text)
+            };
+            is_plain(&w.text) && pages.iter().filter(has).count() * 2 > pages.len()
+        };
+        return top.iter().find(is_known).map(|w| w.text.clone()).into_iter().collect();
+    };
     let text: Vec<&str> =
         top.iter().filter(|w| (w.size - first.size).abs() < 0.5).map(|w| w.text.as_str()).collect();
     names_in(&text.join(" "))
@@ -213,6 +262,12 @@ fn is_family(one: &str, other: &str) -> bool {
 fn families(package: &str) -> Vec<(&'static str, Form)> {
     let mut out: Vec<(&'static str, Form)> = Vec::new();
     for word in package.split([',', ' ', '/', '(', ')']) {
+        // `μMAX` is what Maxim calls it.
+        let word = match word.to_uppercase().as_str() {
+            "SO" => "SOIC",
+            "\u{39c}MAX" => "MSOP",
+            _ => word,
+        };
         if let Some(f) = outline::family(word)
             && !out.contains(&f)
         {
@@ -276,7 +331,7 @@ fn doubts(part: &Part) -> Vec<String> {
     let signals: Vec<&Pin> = drawn
         .map(|(p, _)| p)
         .filter(|p| !p.name.is_empty() && !matches!(p.kind, Kind::PowerIn | Kind::NoConnect))
-        .filter(|p| !p.name.to_uppercase().contains("REF"))
+        .filter(|p| !p.name.to_uppercase().contains("REF") && !p.name.starts_with("VCAP"))
         .collect();
     let twice = signals.iter().enumerate().find_map(|(i, a)| {
         let same = |b: &&&Pin| a.name == b.name;
@@ -382,6 +437,8 @@ fn ready(
                 {
                     let same = part.metal.as_ref().and_then(|m| pins.iter().find(|p| p.name == *m));
                     let kind = same.map_or(Kind::Passive, |p| p.kind);
+                    let is_ground = part.metal.as_deref().is_some_and(|m| m.ends_with("GND") || m == "VSS");
+                    let kind = if same.is_none() && is_ground { Kind::PowerIn } else { kind };
                     let name = part.metal.as_deref().unwrap_or("EP");
                     pins.push(Pin::with_kind("EP", name, Some(kind)));
                     if part.metal.is_none() {
@@ -476,7 +533,14 @@ fn fits(part: &Part, o: &Outline) -> bool {
     let fields = part.pins.iter().filter(|(p, _)| is_field(&p.number)).count();
     (fields * 2 <= count || o.form == Form::Balls)
         && (pins == count || pins + usize::from(is_metal_last(part) && has_tab(o)) == count)
-        && (families.is_empty() || families.iter().any(|f| is_family(f.0, &o.family)))
+        && match &ti::letters_in(&part.title)[..] {
+            // The drawing says for which packages it is.
+            [_, ..] if o.is_of_ti() => {
+                let own = ti::letters_of(&o.code);
+                ti::letters_in(&part.title).iter().any(|l| l == own)
+            }
+            _ => families.is_empty() || families.iter().any(|f| is_family(f.0, &o.family)),
+        }
         && part.sides.is_none_or(|s| {
             let four = matches!(o.form, Form::FourSides | Form::NoLeadFour);
             let rows = o.answer("pins");
@@ -569,6 +633,7 @@ pub fn parts(pages: &[Page], density: Density) -> Vec<Ready> {
 /// The same, checked against what the maker's list says about the products in this sheet.
 pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready> {
     let names = names(pages);
+    let is_processor = !family::products(pages).is_empty();
     let mut sizes = outline::read(pages);
     for o in &mut sizes {
         book::check(o);
@@ -598,6 +663,10 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
     more.retain(|m| !sizes.iter().any(|o| o.code == m.code && !o.lacks_metal()));
     sizes.retain(|o| !more.iter().any(|m| m.code == o.code));
     sizes.extend(more);
+    // Pages with the drawing of a package that has metal below.
+    let mut metals: Vec<usize> =
+        sizes.iter().filter(|o| o.sizes.contains_key("pad") && o.page > 0).map(|o| o.page).collect();
+    metals.dedup();
     let mut out: Vec<Ready> = Vec::new();
     // Some makers name the package at the end of the order number.
     let orders = ends::orders(pages);
@@ -639,8 +708,16 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
     // The pages of the drawings.
     let drawn: Vec<usize> =
         read.iter().filter(is_drawn).filter_map(|p| p.pages.first().copied()).collect();
+    let is_single = read.len() == 1;
     for mut part in read {
-        let is_for_all = has_one && part.sides.is_some();
+        let on = part.pages.first().and_then(|p| pages.get(p.wrapping_sub(1)));
+        let is_said = part.sides.is_some() && on.is_some_and(|p| family::shows_all(p, &names));
+        // `LAN8720A` and `LAN8720AI`, which only differ in how warm they may get.
+        let is_grade = is_single
+            && names.iter().all(|n| {
+                names.iter().all(|m| m.starts_with(n.as_str()) || n.starts_with(m.as_str()))
+            });
+        let is_for_all = has_one && part.sides.is_some() || is_said || is_grade;
         let mut mine: Vec<String> = names_in(&part.title);
         // `ISL6622ACBZ` in a title is one of the parts in the heading, `VDD33` is none.
         mine.retain(|m| names.iter().any(|n| m.starts_with(&n[..n.len().min(4)])));
@@ -658,7 +735,31 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
             mine = mine.iter().flat_map(of_family).collect();
             mine.dedup();
         }
+        if is_processor {
+            mine = family::meant(&part.title, &names).into_iter().cloned().collect();
+            let count = part.pins.iter().filter(|(p, _)| p.number != "EP").count();
+            let by_name = |n: &&String| family::pins_by_name(n).is_some_and(|all| all.contains(&count));
+            let is_other =
+                |n: &String| family::pins_by_name(n).is_some_and(|all| !all.contains(&count));
+            // The heading above the drawing.
+            if mine.is_empty()
+                && let Some(page) = on
+            {
+                let all = pinout::phrases(page, &[]);
+                let heads: Vec<_> = all.iter().filter(|p| p.size > 9.5 && p.turns == 0).collect();
+                let heads: Vec<&str> = heads.iter().map(|p| p.text.as_str()).collect();
+                mine = family::meant(&heads.join(" "), &names).into_iter().cloned().collect();
+            }
+            if mine.is_empty() {
+                mine = names.iter().filter(by_name).cloned().collect();
+            }
+            mine.retain(|n| !is_other(n));
+        }
         let is_named = !mine.is_empty();
+        // Tables of a processor's uses look like tables of pins.
+        if is_processor && !is_named {
+            continue;
+        }
         if mine.is_empty() {
             mine.clone_from(&names);
         }
@@ -744,8 +845,14 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
             }
             if has_ends && mine.iter().all(|o| o.code.is_some()) && !mine.is_empty() {
                 fitting.retain(|o| mine.iter().any(|m| m.is_in(o)));
-                // Another product of this sheet has these pins.
-                if fitting.is_empty() && !is_named {
+                // Another product of this sheet has these pins. Some sheets name a package that they
+                // do not draw.
+                let own = ti::letters_in(&part.title);
+                let is_ordered = mine.iter().filter_map(|m| m.code.as_deref()).any(|c| {
+                    own.iter().any(|l| l == ti::letters_of(c))
+                        && !sizes.iter().any(|o| o.code == c)
+                });
+                if fitting.is_empty() && !is_named && !is_ordered {
                     continue;
                 }
             }
@@ -777,6 +884,19 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
                     }
                 }
                 let own = figures.get(name).map_or("", String::as_str);
+                let known = o.filter(|o| o.page > 0 && o.sizes.contains_key("pad") && metals.len() > 1);
+                let known = known.map(|o| {
+                    // What a drawing of a package says counts for that package only.
+                    let own = part::metal_text(pages.iter().skip(o.page - 1).take(2));
+                    let is_drawing = |i: usize| metals.iter().any(|m| *m == i || *m + 1 == i);
+                    let rest = pages.iter().enumerate();
+                    let rest = rest.filter(|(i, _)| {
+                        part.pages.contains(&(i + 1)) || !is_drawing(i + 1)
+                    });
+                    part::with_metal(part, &[own, part::metal_text(rest.map(|p| p.1))])
+                });
+                let part = known.as_ref().unwrap_or(part);
+                let part = &part.of_product(name);
                 let Some(mut r) = ready(name, &symbol, part, o, density, own) else { return };
                 // No other product of the sheet comes in this package.
                 let comes = |n: &&String| {

@@ -404,6 +404,23 @@ pub(crate) fn title(
             && (x0 - 60.0..x1 + 60.0).contains(&x)
             && !pins.iter().any(|(_, n)| *n == p.text)
     };
+    // The first caption of a page, with nothing drawn above it: there they stand above.
+    let first = phrases
+        .iter()
+        .filter(|p| p.turns == 0 && p.text.starts_with("Figure "))
+        .min_by(|a, b| a.base.total_cmp(&b.base));
+    if let Some(first) = first {
+        let is_number = |p: &&Word| p.text.parse::<u32>().is_ok();
+        let drawn = phrases.iter().filter(|p| p.base < first.base).filter(is_number).count();
+        let own = phrases
+            .iter()
+            .filter(|p| p.turns == 0 && p.text.starts_with("Figure ") && p.text.len() < 120)
+            .filter(|p| (4.0..110.0).contains(&(y0 - p.base)))
+            .max_by(|a, b| a.base.total_cmp(&b.base));
+        if let Some(own) = own.filter(|c| drawn < 4 && crate::outline::family(&c.text).is_some()) {
+            return own.text.clone();
+        }
+    }
     let mut above: Vec<&Word> = phrases.iter().filter(mine).filter(|p| p.base < y0 - 4.0).collect();
     above.sort_by(|a, b| b.base.total_cmp(&a.base));
     let mut lines: Vec<&Word> = Vec::new();
@@ -425,11 +442,34 @@ pub(crate) fn title(
     below.sort_by(|a, b| a.base.total_cmp(&b.base));
     // The one above belongs to the drawing above.
     let is_figure = |p: &&Word| p.text.starts_with("Figure ");
-    if lines.last().is_some_and(|p| is_figure(&p))
+    if lines.last().is_some_and(is_figure)
         && let Some(own) = below.first().copied().filter(is_figure)
     {
         return own.text.clone();
     }
+    // A caption below, in up to three lines, where none stands above.
+    // Names of pins can stand upright in between.
+    below = phrases.iter().filter(mine).filter(|p| (y1 + 8.0..y1 + 110.0).contains(&p.base)).collect();
+    below.sort_by(|a, b| a.base.total_cmp(&b.base));
+    let own = below.iter().position(|p| p.text.starts_with("Figure "));
+    if let Some(at) = own.filter(|_| !lines.iter().any(|p| p.text.starts_with("Figure ")))
+        && below[..at].iter().all(|p| p.text.eq_ignore_ascii_case("not to scale"))
+        && below[at].text.len() < 120
+    {
+        let first = below[at];
+        let mut all = vec![first];
+        for p in &below[at + 1..] {
+            let last = all[all.len() - 1];
+            let is_next = (0.5..1.6).contains(&((p.base - last.base) / p.size))
+                && (p.size - first.size).abs() < 0.3
+                && (p.middle().x - first.middle().x).abs() < 40.0;
+            if is_next && all.len() < 3 {
+                all.push(p);
+            }
+        }
+        return text(&all);
+    }
+    below.retain(|p| p.base < y1 + 60.0);
     let is_enough = found.chars().filter(|c| c.is_alphabetic()).count() > 5;
     // `SGM2019 (TOP VIEW)` above and `SOT-23-5/SC70-5` below.
     let lacks = is_enough && crate::outline::family(&found).is_none();
@@ -441,6 +481,13 @@ pub(crate) fn title(
             let first = p.text.split(['-', '(', ' ']).next().unwrap_or_default();
             crate::outline::family(&p.text).is_some() && first.len() < 9
         });
+        // `DD PACKAGE` and then `8-LEAD (3mm × 3mm) PLASTIC DFN`
+        let own = below.iter().position(|p| p.text.ends_with(" PACKAGE") && p.text.len() < 14);
+        if let Some(next) = own.and_then(|at| below.get(at + 1))
+            && crate::outline::family(&next.text).is_some()
+        {
+            return format!("{found} {}", next.text);
+        }
         return name.map_or(found.clone(), |n| format!("{found} {}", n.text));
     }
     text(&below)
@@ -767,7 +814,15 @@ fn read_rows(page: &Page, number: usize, is_strict: bool) -> Vec<Pinout> {
             let is_own = !runs.iter().any(is_other);
             (first.way == Way::Down && same && level && is_own).then(|| vec![first, right])
         };
-        let Some(sides) = four().or_else(two) else { continue };
+        // Modules have no pins below the antenna.
+        let three = || {
+            let bottom = around_corner(&runs, first)?;
+            let right = around_corner(&runs, bottom)?;
+            let is_level = (right.end().y - first.start().y).abs() < 0.6 * first.step();
+            let same = first.words.len() == right.words.len();
+            (first.way == Way::Down && same && is_level).then(|| vec![first, bottom, right])
+        };
+        let Some(sides) = four().or_else(three).or_else(two) else { continue };
         let mut pins = Vec::new();
         let taken: Vec<&Word> = sides.iter().flat_map(|r| r.words.iter().map(|w| w.1)).collect();
         let phrases = phrases(page, &taken);
@@ -789,6 +844,7 @@ fn read_rows(page: &Page, number: usize, is_strict: bool) -> Vec<Pinout> {
         // In the order of the numbers.
         let counts = match sides.as_slice() {
             [a, b, c, d] => [a, b, c, d].map(|r| r.words.len()),
+            [a, b, c] => [a.words.len(), b.words.len(), c.words.len(), 0],
             _ => [count(Way::Down), 0, count(Way::Up), 0],
         };
         let top = side(Way::Left).map_or(left.start().y, |t| t.start().y.min(left.start().y));
@@ -804,6 +860,18 @@ fn read_rows(page: &Page, number: usize, is_strict: bool) -> Vec<Pinout> {
                 && crate::balls::is_told(&p.text)
         });
         let mut told: Vec<String> = inside.map(|p| p.text.clone()).collect();
+        // The part's own name, often turned, in a part with two sides.
+        let own = page.words.iter().filter(|w| {
+            let m = w.middle();
+            let is_pin = || pins.iter().any(|p| p.1.contains(&w.text));
+            sides.len() == 2
+                && (area.0..area.1).contains(&m.x)
+                && (top..bottom).contains(&m.y)
+                && w.text.len() > 4
+                && !crate::make::names_in(&w.text).is_empty()
+                && !is_pin()
+        });
+        told.extend(own.map(|w| w.text.clone()));
         told.push(title(area, &phrases, &pins));
         let title = told.join(" ");
         // At least most of them need a name.

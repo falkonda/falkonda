@@ -35,9 +35,25 @@ pub struct Part {
     pub metal: Option<String>,
     /// The transistor or diode it is, for a symbol that shows it.
     pub inside: Option<Inside>,
+    /// Pins that only some of the parts in the drawing have: `DISABLE (SGM8053 ONLY)`.
+    pub only: Vec<(String, Vec<String>)>,
 }
 
 impl Part {
+    /// The part for one product: what only the others have is not connected.
+    pub fn of_product(&self, name: &str) -> Part {
+        let mut own = self.clone();
+        for (number, all) in &self.only {
+            if all.iter().any(|n| name.starts_with(n.as_str())) {
+                continue;
+            }
+            for (pin, _) in own.pins.iter_mut().filter(|p| p.0.number == *number) {
+                *pin = Pin::with_kind(number, "NC", Some(Kind::NoConnect));
+            }
+        }
+        own
+    }
+
     /// Whether the table and the drawing agree on each pin. Drawings often leave out the metal
     /// area below the part.
     pub fn is_sure(&self) -> bool {
@@ -58,7 +74,9 @@ pub fn package_of(title: &str) -> String {
     let words: Vec<&str> = title.split_whitespace().collect();
     let is_package = |w: &str| {
         let w = w.to_uppercase();
+        // Maxim: `DIP/SO` and `μMAX`.
         PACKAGES.iter().any(|p| w.contains(p))
+            || w.split('/').any(|w| w == "SO" || w == "\u{39c}MAX")
     };
     let Some(first) = words.iter().position(|w| is_package(w)) else { return String::new() };
     let last = words.iter().rposition(|w| is_package(w)).unwrap_or(first).min(first + 4);
@@ -107,7 +125,38 @@ fn clean(name: &str) -> String {
     for note in ["(MSB)", "(LSB)", "(Note)", "(NOTE)", "*"] {
         name = name.replace(note, "");
     }
-    name.trim().to_owned()
+    let name = name.trim();
+    ported(name).unwrap_or_else(|| name.to_owned())
+}
+
+/// `PC1 (ADC1/PCINT9)` and `(PCINT6/XTAL1) PB6` with the port first, and what else it does after it.
+fn ported(name: &str) -> Option<String> {
+    let is_port = |t: &str| {
+        (3..5).contains(&t.len())
+            && t.starts_with('P')
+            && t.as_bytes()[1].is_ascii_uppercase()
+            && t[2..].bytes().all(|b| b.is_ascii_digit())
+    };
+    // `PC14-OSC32_IN(OSC32_IN)(1)`, broken anywhere.
+    if let Some((port, rest)) = name.split_once('-')
+        && is_port(port.trim())
+    {
+        let rest = rest.split('(').next().unwrap_or_default().replace(' ', "");
+        return Some(format!("{}/{rest}", port.trim()));
+    }
+    // `PC13(6)`
+    if let Some((port, note)) = name.split_once('(')
+        && is_port(port.trim())
+        && note.trim_end_matches(')').bytes().all(|b| b.is_ascii_digit())
+    {
+        return Some(port.trim().to_owned());
+    }
+    let (port, uses) = match name.strip_prefix('(') {
+        Some(rest) => rest.rsplit_once(')').map(|(uses, port)| (port, uses))?,
+        None => name.strip_suffix(')')?.split_once('(')?,
+    };
+    let port = port.trim();
+    (is_port(port) && !uses.contains(['(', ')'])).then(|| format!("{port}/{}", uses.replace(' ', "")))
 }
 
 /// The names in `P010/VREFH0`, but not those in `R/~{W}` or `KI/O6`.
@@ -180,6 +229,7 @@ fn is_like(row: &str, drawn: &str) -> bool {
         pieces.len() == 2 && pieces.contains(&plain(short))
     };
     let same = |n: &str| match plain(n).replace('0', "O").as_str() {
+        "NOTCONNECTED" | "NOCONNECT" | "NOCONNECTION" => "NC".to_owned(),
         "STDBY" => "STBY".to_owned(),
         "VOUT" => "OUT".to_owned(),
         n => n.strip_prefix("DB").map_or_else(|| n.to_owned(), |rest| format!("D{rest}")),
@@ -212,6 +262,26 @@ fn fit<'a>(drawn: &Pinout, lists: &'a [PinList], used: &[&PinList]) -> Option<&'
     let is_free = |l: &&PinList| !used.iter().any(|u| std::ptr::eq(*u, *l));
     let best = lists.iter().rev().max_by_key(|l| (score(l), is_free(l)))?;
     (score(&best) * 5 > drawn.pins.len() * 2).then_some(best)
+}
+
+/// `epad` in the column of the names as well, `to be connected to ground` beside it.
+fn metal_row(m: &RawPin, pins: &[(Pin, Sure)]) -> Pin {
+    let mut pin = from_row("EP", m);
+    let about = m.about.to_lowercase();
+    let is_ground = crate::pins::is_metal(&m.name)
+        && ["connected to ground", "connect to ground", "connected to gnd", "connect to gnd"]
+            .iter()
+            .any(|w| about.contains(w));
+    if is_ground {
+        let mut grounds: Vec<&str> =
+            pins.iter().map(|p| p.0.name.as_str()).filter(|n| n.ends_with("GND")).collect();
+        grounds.dedup();
+        let name = if let [one] = grounds[..] { one } else { "GND" };
+        let text = std::mem::take(&mut pin.description);
+        pin = Pin::with_kind("EP", name, Some(Kind::PowerIn));
+        pin.description = text;
+    }
+    pin
 }
 
 fn from_row(number: &str, row: &RawPin) -> Pin {
@@ -304,7 +374,8 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
         }
         if let Some(l) = list {
             let metal = l.pins.iter().find(|p| p.number == "EP");
-            pins.extend(metal.map(|m| (from_row("EP", m), Sure::OnlyTable)));
+            let metal = metal.map(|m| (metal_row(m, &pins), Sure::OnlyTable));
+            pins.extend(metal);
             if !used.iter().any(|u| std::ptr::eq(*u, l)) {
                 used.push(l);
             }
@@ -322,11 +393,17 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
         {
             package = package_of(&l.heading);
         }
-        let title = d.title.clone();
+        let mut title = d.title.clone();
+        // `MAX488/MAX490` above the numbers in the table tells it better than the top of the page.
+        if let Some(l) = list
+            && tells_better(&l.heading, &title)
+        {
+            title = format!("{} {package}", l.heading);
+        }
         // A grid of balls has none at the sides.
         let sides = (d.sides != [0; 4]).then_some(d.sides);
         let part =
-            Part { package, title, pins, sides, pages: vec![d.page], metal: None, inside: None };
+            Part { package, title, pins, sides, pages: vec![d.page], metal: None, inside: None, only: Vec::new() };
         // The same part is often drawn again.
         let products = |p: &Part| crate::make::names_in(&p.title);
         let is_again = |p: &&mut Part| {
@@ -337,6 +414,12 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
         match out.iter_mut().find(is_again) {
             // For another package with the same pins.
             Some(p) if p.package != part.package => {
+                // Texas Instruments: `D Package` and `DDA Package`.
+                for letters in crate::ti::letters_in(&part.title) {
+                    if !crate::ti::letters_in(&p.title).contains(&letters) {
+                        p.title.push_str(&format!(" {letters} Package"));
+                    }
+                }
                 if !p.package.is_empty() && !part.package.is_empty() {
                     p.package = format!("{}/{}", p.package, part.package);
                 }
@@ -352,12 +435,29 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
         let mut pins: Vec<(Pin, Sure)> =
             l.pins.iter().map(|p| (from_row(&p.number, p), Sure::OnlyTable)).collect();
         pins.sort_by_key(|p| p.0.number.parse::<u32>().unwrap_or(u32::MAX));
+        if let Some(m) = l.pins.iter().find(|p| p.number == "EP") {
+            let metal = metal_row(m, &pins);
+            for (pin, _) in pins.iter_mut().filter(|p| p.0.number == "EP") {
+                *pin = metal.clone();
+            }
+        }
+        // A table such as `# | CC1 pin | CC2 pin` counts something else.
+        let least = out.iter().filter(|p| p.sides.is_some()).map(|p| p.pins.len()).min();
+        if least.is_some_and(|n| n > 7 && pins.len() * 3 < n) {
+            continue;
+        }
         let package = package_of(&l.heading);
         let title = l.heading.clone();
+        let has_metal = |all: &[(Pin, Sure)]| all.iter().any(|p| p.0.number == "EP");
         // Newer sheets have the pins once more at their end.
         let has_all = |p: &Part| {
-            let same = |a: &Pin, b: &Pin| a.number == b.number && plain(&a.name) == plain(&b.name);
-            p.sides.is_some()
+            let same = |a: &Pin, b: &Pin| {
+                a.number == b.number
+                    && (plain(&a.name) == plain(&b.name)
+                        || p.sides.is_none() && is_like(&a.name, &b.name))
+            };
+            (p.sides.is_some()
+                || p.package == package && (has_metal(&p.pins) || !has_metal(&pins)))
                 && p.pins
                     .iter()
                     .filter(|a| a.0.number != "EP")
@@ -376,6 +476,7 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
             pages: l.pages.clone(),
             metal: None,
             inside: None,
+            only: Vec::new(),
         });
     }
     out
@@ -407,13 +508,18 @@ pub fn read(pages: &[crate::Page]) -> Vec<Part> {
     let truth = crate::truth::read(pages);
     out.iter_mut().for_each(|p| confirm(p, &truth, pages, &drawings));
     out.iter_mut().for_each(ports);
-    for (pin, _) in out.iter_mut().flat_map(|p| &mut p.pins) {
-        pin.name = tidy(&pin.name);
-        for name in &mut pin.alternates {
-            *name = tidy(name);
-        }
-        if let Some(name) = without_words(&pin.name) {
-            pin.name = name.to_owned();
+    for p in &mut out {
+        for (pin, _) in &mut p.pins {
+            if let Some((_, note)) = pin.name.split_once(" (").filter(|n| is_only(n.1)) {
+                p.only.push((pin.number.clone(), crate::make::names_in(note)));
+            }
+            pin.name = tidy(&pin.name);
+            for name in &mut pin.alternates {
+                *name = tidy(name);
+            }
+            if let Some(name) = without_words(&pin.name) {
+                pin.name = name.to_owned();
+            }
         }
     }
     out.iter_mut().for_each(kinds);
@@ -434,10 +540,24 @@ fn without_words(name: &str) -> Option<&str> {
     (words.split(' ').all(is_word) && is_name).then_some(last)
 }
 
+/// `SGM8933 ONLY)`, with a part that it names.
+fn is_only(note: &str) -> bool {
+    note.to_uppercase().ends_with(" ONLY)") && !crate::make::names_in(note).is_empty()
+}
+
 /// The name as it is written elsewhere: cells of tables break names anywhere, and a line over a
 /// name has many forms.
 fn tidy(name: &str) -> String {
     let mut name = name.trim().to_owned();
+    if name.eq_ignore_ascii_case("exposed pad") {
+        return "EP".to_owned();
+    }
+    // `DISABLE (SGM8933 ONLY)`: the drawing is for two parts.
+    if let Some((first, note)) = name.split_once(" (")
+        && is_only(note)
+    {
+        name = first.to_owned();
+    }
     // A line drawn with letters.
     if let Some((line, rest)) = name.split_once(' ')
         && line.len() > 2
@@ -687,14 +807,14 @@ fn confirm(part: &mut Part, truth: &[Told], pages: &[crate::Page], drawings: &[P
 }
 
 /// What the sheet says about where the metal area below the part goes.
-fn metal_text(pages: &[crate::Page]) -> Vec<String> {
+pub(crate) fn metal_text<'a>(pages: impl IntoIterator<Item = &'a crate::Page>) -> Vec<String> {
     let mut out = Vec::new();
     for page in pages {
         let lines = crate::outline::lines(page);
         for (i, (_, line)) in lines.iter().enumerate() {
             let low = line.to_lowercase();
             let is_metal =
-                ["exposed", "thermal pad", "metal pad", "die pad", "epad", "heat sink"].iter();
+                ["exposed", "bottom pad", "thermal pad", "metal pad", "die pad", "epad", "heat sink"].iter();
             if is_metal.clone().any(|w| low.contains(w)) {
                 // A sentence goes on in the next lines.
                 let more = lines[i..].iter().take(3).map(|l| l.1.as_str());
@@ -703,6 +823,37 @@ fn metal_text(pages: &[crate::Page]) -> Vec<String> {
         }
     }
     out
+}
+
+/// Whether the heading of a table names other parts than the title of a drawing. `SGM4041` above a
+/// column for the `SGM4041B/C-ADJ` leaves out what the two kinds are told apart by,
+/// and the drawing of an `SGM61021A` tells more than `SGM61021A/B`.
+pub(crate) fn tells_better(heading: &str, title: &str) -> bool {
+    let (own, said) = (crate::make::names_in(heading), crate::make::names_in(title));
+    let is_kin = |a: &String, b: &String| a.starts_with(b.as_str()) || b.starts_with(a.as_str());
+    let is_same = own.iter().all(|n| said.iter().any(|s| is_kin(n, s)))
+        && said.iter().all(|s| own.iter().any(|n| is_kin(n, s)));
+    !own.is_empty() && !is_same
+}
+
+/// The part with its metal area connected as one of these texts says, the first that says it.
+pub(crate) fn with_metal(part: &Part, texts: &[Vec<String>]) -> Part {
+    let mut bare = part.clone();
+    let before = bare.metal.take();
+    for (pin, _) in bare.pins.iter_mut().filter(|p| p.0.number == "EP") {
+        if Some(&pin.name) == before.as_ref() {
+            let about = std::mem::take(&mut pin.description);
+            *pin = Pin::with_kind("EP", "EP", Some(Kind::Passive));
+            pin.description = about;
+        }
+    }
+    for text in texts {
+        connect_metal(&mut bare, text);
+        if bare.metal.is_some() {
+            break;
+        }
+    }
+    bare
 }
 
 /// Gives the metal area the name of the pin that it has to be connected to.
@@ -737,6 +888,13 @@ fn connect_metal(part: &mut Part, text: &[String]) {
             names.iter().find(is_it).or_else(|| names.iter().find(has_it)).cloned()
         })
     };
+    // `Exposed pad (VSS) must be connected to ground`, where no other pin has this name.
+    let own = |t: &String| {
+        let low = t.to_lowercase();
+        let (_, rest) = low.split_once("pad (")?;
+        let name = rest.split_once(')')?.0.to_uppercase();
+        (["VSS", "GND", "AGND"].contains(&name.as_str()) && low.contains("ground")).then_some(name)
+    };
     let is_loose = |t: &String| {
         let low = t.to_lowercase();
         let from = ["pad", "slug", "paddle"].iter().filter_map(|w| low.find(w)).min();
@@ -752,9 +910,10 @@ fn connect_metal(part: &mut Part, text: &[String]) {
         part.metal = Some("EP".to_owned());
         return;
     }
-    let Some(name) = text.iter().find_map(find) else { return };
+    let found = text.iter().find_map(find).or_else(|| text.iter().find_map(own));
+    let Some(name) = found else { return };
     let same = part.pins.iter().find(|p| p.0.name == name && p.0.number != "EP");
-    let kind = same.map(|p| p.0.kind);
+    let kind = same.map(|p| p.0.kind).or(Some(Kind::PowerIn));
     part.metal = Some(name.clone());
     if let Some((pin, _)) = part.pins.iter_mut().find(|p| p.0.number == "EP") {
         let about = std::mem::take(&mut pin.description);
