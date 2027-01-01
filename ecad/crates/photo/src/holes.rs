@@ -38,6 +38,13 @@ pub fn dots(pic: &Pic, s: &Seen) -> Vec<Dot> {
     let mm = s.per_mm;
     let light = Gray { w, h, v: pic.light().v.par_iter().map(|v| (v + 0.03).ln()).collect() }.blurred((mm * 0.02).max(0.6));
     let mut out = in_pads(&light, s);
+    // Vias in which something bright can be seen look like tiny pads.
+    let tiny: Vec<Dot> = s.metal.spots(true).all.iter().filter_map(|p| {
+        let d = (p.size as f64 / std::f64::consts::FRAC_PI_4).sqrt();
+        let is_one = (0.1 * mm..0.65 * mm).contains(&d) && round(p) > 0.5 && !out.iter().any(|o| (o.x - p.middle.0).hypot(o.y - p.middle.1) < d / 2.0);
+        is_one.then_some(Dot { x: p.middle.0, y: p.middle.1, r: d / 2.0, in_pad: false, sure: round(p) * 0.7 })
+    }).collect();
+    out.extend(tiny);
     // Small spots that are neither lacquer nor print, and darker than what is around them.
     let under = Gray { w, h, v: light.v.par_iter().zip(&light.blurred(mm * 0.28).v).map(|(a, b)| b - a).collect() };
     let small = Mask { w, h, v: under.v.par_iter().zip(&s.metal.v).map(|(u, m)| *u > 0.16 && !m).collect() };

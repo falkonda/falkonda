@@ -169,7 +169,6 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
     let dark = other(&|over, _| over < -0.35);
     let over = Gray { w, h, v: soft.v.par_iter().zip(&level.v).map(|(a, b)| a - b).collect() };
     let metal = metal(&pale, &over, &red, &blue, per_mm);
-    let print = pale.with(&metal, |a, b| a && !b);
 
     // ---- Copper below the lacquer
     let hidden = lacquer.not().grown(1.6);
@@ -221,17 +220,21 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
         value.v.par_iter_mut().for_each(|v| *v = 1.0 - *v);
     }
     value.v.par_iter_mut().for_each(|v| *v = v.clamp(-0.5, 1.5));
-    // Below print the surroundings say what is likely.
-    let (mut filled, mut near) = value.blurred_where(&weight, per_mm * 0.07);
-    for size in [0.15, 0.4] {
-        let (v, n) = value.blurred_where(&weight, per_mm * size);
-        filled.v.par_iter_mut().zip(near.v.par_iter_mut()).enumerate().for_each(|(i, (f, have))| {
-            if *have < 0.02 {
-                *f = v.v[i];
-                *have = n.v[i];
-            }
-        });
-    }
+
+    // ---- Once more what is print: now the light is known, and with it the true colour of everything
+    let metal = {
+        let step = {
+            let pick = |want: bool| median((0..w * h).step_by(7).filter(|i| own.v[*i] && (value.v[*i] > 0.5) == want).map(|i| values[0].v[i] - level.v[i]).collect());
+            pick(true) - pick(false)
+        };
+        let base = Gray { w, h, v: values[0].v.par_iter().zip(&value.v).map(|(b, v)| if *v > 0.5 { b - step } else { *b }).collect() };
+        let base = spread(&base, &weight, per_mm);
+        let over = Gray { w, h, v: soft.v.par_iter().zip(&base.v).map(|(a, b)| a - b).collect() };
+        self::metal(&pale, &over, &values[1], &values[2], per_mm)
+    };
+    let print = pale.with(&metal, |a, b| a && !b);
+    // What can't be seen is as the nearest thing that can.
+    let near = nearest(&own);
     let copper = Gray {
         w,
         h,
@@ -240,12 +243,51 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
             .map(|i| match () {
                 () if !board.v[i] => 0.0,
                 () if metal.v[i] => 1.0,
-                () if own.v[i] => value.v[i].clamp(0.0, 1.0),
-                () => filled.v[i].clamp(0.0, 1.0),
+                () => near[i].map_or(0.0, |n| value.v[n as usize].clamp(0.0, 1.0)),
             })
             .collect(),
     };
     Seen { per_mm, metal, print, dark, copper, contrast: 1.0 / noise, is_dark, level }
+}
+
+/// The nearest point of a mask for each point.
+fn nearest(m: &Mask) -> Vec<Option<u32>> {
+    let (w, h) = (m.w, m.h);
+    let mut out: Vec<Option<u32>> = m.v.iter().enumerate().map(|(i, v)| v.then_some(i as u32)).collect();
+    let far = |i: usize, n: u32| {
+        let n = n as usize;
+        let (dx, dy) = ((i % w) as i64 - (n % w) as i64, (i / w) as i64 - (n / w) as i64);
+        dx * dx + dy * dy
+    };
+    // There and back twice over the picture, each point asking those before it.
+    for round in 0..2 {
+        for way in [1isize, -1] {
+            let all = 0..h;
+            let mut go = |y: usize| {
+                for k in 0..w {
+                    let x = if way == 1 { k } else { w - 1 - k };
+                    let i = y * w + x;
+                    if m.v[i] {
+                        continue;
+                    }
+                    for (dx, dy) in [(-way, 0), (0, -way), (-way, -way), (way, -way), (way, 0)] {
+                        let (nx, ny) = (x as isize + dx, y as isize + dy);
+                        if nx < 0 || ny < 0 || nx as usize >= w || ny as usize >= h {
+                            continue;
+                        }
+                        if let Some(n) = out[ny as usize * w + nx as usize]
+                            && out[i].is_none_or(|o| far(i, n) < far(i, o))
+                        {
+                            out[i] = Some(n);
+                        }
+                    }
+                }
+            };
+            if way == 1 { all.for_each(&mut go) } else { all.rev().for_each(&mut go) }
+        }
+        let _ = round;
+    }
+    out
 }
 
 /// A picture of what was seen, to look at.
@@ -300,6 +342,13 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
             o.blue += f64::from(blue.v[i]);
         }
     }
+    let sizes: Vec<(f64, f64)> = parts.all.iter().map(|s| (s.wide() as f64, s.high() as f64)).collect();
+    // Pads this thin stand in rows, letters don't.
+    let in_row = |n: usize| {
+        let (a, s) = (sizes[n], &parts.all[n]);
+        let like = |k: &usize| *k != n && (parts.all[*k].middle.0 - s.middle.0).hypot(parts.all[*k].middle.1 - s.middle.1) < per_mm * 1.1 && (sizes[*k].0 / a.0 - 1.0).abs() < 0.15 && (sizes[*k].1 / a.1 - 1.0).abs() < 0.15;
+        (0..sizes.len()).filter(like).count() > 1
+    };
     let is_metal: Vec<bool> = of
         .iter()
         .enumerate()
@@ -309,7 +358,7 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
             }
             let s = &parts.all[n - 1];
             let deep = f64::from(o.deep) / per_mm;
-            if deep < 0.07 {
+            if deep < 0.07 || deep < 0.125 && !in_row(n - 1) {
                 return false;
             }
             let mean = o.over / o.count;

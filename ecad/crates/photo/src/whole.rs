@@ -127,6 +127,7 @@ pub fn read(front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Whole, Strin
     }
 
     let joints = joints(&sides, per_mm);
+    sides.iter_mut().for_each(|s| joints.iter().for_each(|j| plug(s, j)));
     let layers: Vec<&Gray> = sides.iter().map(|s| &s.seen.copper).collect();
     let mut ends: Vec<(usize, f64, f64)> = Vec::new();
     for (l, s) in sides.iter().enumerate() {
@@ -172,4 +173,26 @@ fn ring(s: &Side, d: &Dot) -> f64 {
         s.seen.metal.is((d.x + r * cos) as isize, (d.y + r * sin) as isize)
     });
     hits.count() as f64 / 24.0
+}
+
+/// A hole with copper around it is as good as copper.
+fn plug(s: &mut Side, j: &Joint) {
+    let c = &mut s.seen.copper;
+    let around = |d: f64| {
+        (0..24).map(|i| {
+            let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / 24.0).sin_cos();
+            c.at((j.x + (j.r + d) * cos).floor() as isize, (j.y + (j.r + d) * sin).floor() as isize)
+        }).filter(|v| *v > 0.5).count()
+    };
+    if [1.5, 2.5, s.seen.per_mm * 0.08].into_iter().map(around).max().unwrap_or(0) < 9 {
+        return;
+    }
+    let r = j.r + 1.0;
+    for y in (j.y - r).max(0.0) as usize..((j.y + r) as usize + 1).min(c.h) {
+        for x in (j.x - r).max(0.0) as usize..((j.x + r) as usize + 1).min(c.w) {
+            if (x as f64 + 0.5 - j.x).hypot(y as f64 + 0.5 - j.y) <= r {
+                c.v[y * c.w + x] = 1.0;
+            }
+        }
+    }
 }
