@@ -1,6 +1,7 @@
 //! What is around the processor in an STM32F1: clocks, pins, and all that works by itself.
 
 pub(super) mod bus;
+mod burner;
 mod mover;
 mod sampler;
 pub(super) mod serial;
@@ -11,6 +12,7 @@ use super::around::{Burn, Move, Waits, Why};
 use super::model::Stm32;
 use crate::meter::{Need, Phase};
 use crate::{Pin, Reference, Source, Stop};
+use burner::Burner;
 use bus::Bus;
 use mover::Mover;
 use sampler::Sampler;
@@ -97,7 +99,7 @@ pub(super) struct Parts {
     buses: [Bus; 2],
     wires: [Wire; 2],
     flash_waits: u32,
-    flash_control: u32,
+    burner: Burner,
     /// The watchdog: what is written, its cycles, and the moment it bites.
     guard: (u32, u32, u32),
     guard_at: Option<u64>,
@@ -158,7 +160,7 @@ impl Parts {
             buses: Default::default(),
             wires: Default::default(),
             flash_waits: 0x30,
-            flash_control: 0x80,
+            burner: Burner::new(chip.flash),
             guard: (0, 0xFFF, 0),
             guard_at: None,
             is_open: false,
@@ -242,13 +244,14 @@ impl Parts {
         Need::awake(2.2e-3 + 0.345e-9 * self.hz + parts, 0.7e-3 + 0.067e-9 * self.hz + parts)
     }
 
-    /// Programs that write to their own flash aren't followed.
-    pub fn store_flash(&mut self, _: usize, _: usize, _: u32, _: u64) -> bool {
-        false
+    pub fn store_flash(&mut self, at: usize, count: usize, value: u32, now: u64) -> bool {
+        let may = self.burner.store(at, count, value, now, self.hz);
+        self.busy = self.burner.ends.unwrap_or(0);
+        may
     }
 
     pub fn next_burn(&mut self) -> Option<Burn> {
-        None
+        self.burner.burns.take()
     }
 
     /// How much of all its parts has a clock.
@@ -525,10 +528,7 @@ impl Parts {
             0x84 => self.read_clocks(k, now),
             0x88 => match k {
                 0x00 => self.flash_waits | (self.flash_waits & 0x10) << 1,
-                0x10 => self.flash_control,
-                0x1C => 0x03FF_FFFC,
-                0x20 => !0,
-                _ => 0,
+                _ => self.burner.read(k, now),
             },
             0x8C => {
                 if k == 0 {
@@ -604,9 +604,10 @@ impl Parts {
             0x84 => self.write_clocks(k, value, now),
             0x88 => match k {
                 0x00 => self.flash_waits = value & 0x1F,
-                // Programs that write to their own flash aren't followed.
-                0x10 => self.flash_control = value,
-                _ => {}
+                _ => {
+                    self.burner.write(k, value, now, self.hz);
+                    self.busy = self.burner.ends.unwrap_or(0);
+                }
             },
             0x8C => match k {
                 0x00 => {
@@ -996,7 +997,7 @@ impl Parts {
     // Time.
 
     pub fn next(&self) -> u64 {
-        let mut next = self.guard_at.unwrap_or(u64::MAX);
+        let mut next = self.guard_at.unwrap_or(u64::MAX).min(self.burner.ends.unwrap_or(u64::MAX));
         for ready in [self.clocks.quartz_ready, self.clocks.lock_ready] {
             // Zero is one that is ready already.
             next = if ready == 0 { next } else { next.min(ready) };
@@ -1010,6 +1011,8 @@ impl Parts {
 
     /// Does all that is due.
     pub fn look(&mut self, now: u64) {
+        self.burner.look(now);
+        self.busy = self.burner.ends.unwrap_or(0);
         for ready in [&mut self.clocks.quartz_ready, &mut self.clocks.lock_ready] {
             if *ready <= now && *ready != 0 {
                 *ready = 0;
@@ -1149,6 +1152,7 @@ impl Parts {
         let mut ask = |k: u32, is_asked: bool| lines |= u128::from(is_asked) << k;
         let edges = self.edges[4] & self.edges[0];
         (0..5).for_each(|k| ask(6 + k, edges >> k & 1 != 0));
+        ask(4, self.burner.asks());
         ask(23, edges & 0x3E0 != 0);
         ask(40, edges & 0xFC00 != 0);
         let moved = self.movers.asks();

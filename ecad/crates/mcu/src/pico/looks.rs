@@ -115,6 +115,12 @@ impl Pico {
         self.probe.step(self.at(which), range);
     }
 
+    /// A debugger holds it where it begins, before what is burnt in looks for a program.
+    pub fn hold(&mut self) {
+        self.w.parts.waits_for_cable = false;
+        self.cpus[0].begin(0, 0x2004_1F00, super::rom::waits_at());
+    }
+
     /// Loops that only wait are looked at anew.
     pub fn forget_marks(&mut self) {
         self.cpus.iter_mut().for_each(|c| c.forget_mark());

@@ -162,6 +162,22 @@ impl Esp {
         Ok(esp)
     }
 
+    /// What goes into the flash of a real chip for a program: the same that starts here, in pieces. Where nothing is
+    /// for at least a page of 4096 bytes, there is no piece, so that what the last program kept there stays.
+    pub fn for_flash(firmware: &Firmware, kind: EspKind) -> Result<Vec<(u32, Vec<u8>)>, String> {
+        const PAGE: usize = 0x1000;
+        let size = kind.flash.unwrap_or(4 << 20);
+        let flash = image::image(firmware, &kind.model.files(), size)?;
+        let mut out: Vec<(u32, Vec<u8>)> = Vec::new();
+        for (k, page) in flash.chunks(PAGE).enumerate().filter(|(_, p)| p.iter().any(|b| *b != 0xFF)) {
+            match out.last_mut() {
+                Some((at, last)) if *at as usize + last.len() == k * PAGE => last.extend(page),
+                _ => out.push(((k * PAGE) as u32, page.to_vec())),
+            }
+        }
+        Ok(out)
+    }
+
     fn memories(&mut self) -> [&mut Memory; 5] {
         let s = &mut self.space;
         [&mut s.ram, &mut s.low, &mut s.flash, &mut s.beside, self.parts.memory()]

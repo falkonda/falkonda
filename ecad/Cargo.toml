@@ -38,6 +38,7 @@ ecad-quality = { path = "crates/quality" }
 ecad-remarks = { path = "crates/remarks" }
 ecad-renew = { path = "crates/renew" }
 ecad-fab = { path = "crates/fab" }
+ecad-flash = { path = "crates/flash" }
 ecad-paper = { path = "crates/paper" }
 ecad-poly = { path = "crates/poly" }
 ecad-fill = { path = "crates/fill" }

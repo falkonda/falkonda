@@ -127,11 +127,18 @@ impl Program {
     /// Whole pages are ones again.
     pub fn erase(&mut self, from: usize, size: usize) {
         self.worn.add(from as u32);
-        for k in from >> PAGE..(from + size).min(self.size).div_ceil(SIZE) {
+        let end = (from + size).min(self.size);
+        for k in from >> PAGE..end.div_ceil(SIZE) {
+            // Those of some chips are smaller than the pages here.
+            let (first, last) = (from.max(k * SIZE), end.min((k + 1) * SIZE));
             let empty = Line::new(!0, !0, 0, self.is_big);
             let page = self.page(k);
-            page.bytes.fill(0xFF);
-            page.lines.fill(empty);
+            page.bytes[first - k * SIZE..last - k * SIZE].fill(0xFF);
+            if last - first == SIZE {
+                page.lines.fill(empty);
+            } else {
+                self.read_page(k);
+            }
         }
         if let Some(before) = (from / 2).checked_sub(1) {
             self.burn(before * 2, &[0xFF; 2]);

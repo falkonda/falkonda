@@ -1,0 +1,20 @@
+[package]
+name = "ecad-flash"
+description = "Puts a program onto the real chip, by a probe, a serial port or USB, reads back what was there, and looks into it while it runs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-mcu.workspace = true
+# Probes. Without its list of chips: what it writes to them comes from the packs of their makers, whose terms don't
+# let us pass it on. Ours is in `probe/burn.rs`.
+probe-rs = { version = "0.32", default-features = false, features = ["cmsisdap_v1"] }
+espflash = { version = "4.7", default-features = false, features = ["serialport"] }
+serialport = { version = "4.10", default-features = false }
+nusb = "0.2"
+bitvec = "1"
+
+[lints]
+workspace = true

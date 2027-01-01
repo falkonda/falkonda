@@ -129,6 +129,25 @@ impl Arm {
         self.probe.watch(places, seen);
     }
 
+    /// Time goes by while a debugger holds it: the parts around the core go on, and the program does not. What counts
+    /// inside of the core stands still, and the watchdog waits.
+    pub fn rest(&mut self, until: f64) {
+        let end = self.cycle(until).max(self.core.now);
+        loop {
+            let due = self.parts.next();
+            if due > end || self.parts.wants_reset() {
+                break;
+            }
+            self.core.now = due.max(self.core.now);
+            self.parts.look(due);
+            self.after();
+            if self.parts.next() == due {
+                break;
+            }
+        }
+        self.core.now = self.cycle(until).max(self.core.now);
+    }
+
     /// Loops that only wait are looked at anew.
     pub fn forget_marks(&mut self) {
         self.mark.is_set = false;

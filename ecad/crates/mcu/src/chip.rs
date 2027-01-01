@@ -805,6 +805,13 @@ impl Core {
         each!(self, a => a.watch_memory(places));
     }
 
+    /// Time goes by while a debugger holds it. What is beside its core goes on, as far as it matters for its flash.
+    pub fn rest(&mut self, until: f64) {
+        if let Core::Arm(a) = self {
+            a.rest(until);
+        }
+    }
+
     /// Goes on by one instruction, or until it leaves these addresses. Interrupts on the way run through.
     pub fn step(&mut self, which: usize, range: (u32, u32)) {
         match self {
