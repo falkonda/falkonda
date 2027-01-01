@@ -267,6 +267,8 @@ pub fn complete(
         // Nothing happens here if the search for places has laid them already.
         let roles = Roles::of(&board);
         ecad_lamp::lay_lights(&mut board, &roles)?;
+        // What people laid stays as it is, and so do the lights in their pattern.
+        let fixed: HashSet<NodeId> = board.tracks.iter().map(|t| t.node).chain(board.vias.iter().map(|v| v.node)).collect();
         watch.begin("laying what is still open");
         let mut has_areas = board.zones.iter().any(|z| z.keepout.is_none());
         let rules = Rules::load(&board, &Places::new(&board));
@@ -280,8 +282,8 @@ pub fn complete(
         for _ in 0..ROUNDS {
             let is_isolated = has_areas && ecad_isolation::free_areas(&mut board)?;
             let rules = Rules::load(&board, &Places::new(&board));
-            // Vias between ground areas come at the end, where these are for good.
-            let wishes = Wishes { no_ground_vias: true, ..Wishes::of(&board).0 };
+            // Vias between ground areas come at the end, where these are for good, and equal tracks once there are all.
+            let wishes = Wishes { no_ground_vias: true, no_alike: true, ..Wishes::of(&board).0 };
             let routed = route_as_wished(&board, &rules, &wishes, compute, watch);
             was_open |= !routed.open.is_empty() || !routed.copper.tracks.is_empty();
             let copper = routed.copper;
@@ -299,6 +301,10 @@ pub fn complete(
             let there: HashSet<NodeId> = board.footprints.iter().map(|f| f.node).collect();
             bridge(&mut board, &open, &fixed, compute, watch)?;
             placed.to_mut().extend(board.footprints.iter().map(|f| f.node).filter(|n| !there.contains(n)));
+        }
+        if !watch.is_stopped() {
+            watch.begin("routing equal circuits alike");
+            ecad_autoroute::alike::of_routed(&mut board, &fixed, compute, watch)?;
         }
         ecad_flex::lay_new(&mut board, &laid)?;
         // While something was open, no track got its length yet. That is worth a little more than the time there was.

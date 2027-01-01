@@ -74,6 +74,18 @@ Too near
 Each distance names its source, or says that it is our own opinion. If you know better, select the part, click **Place** at the right, choose *far from another
 part…* and type `far from U1 20`. That counts more. As a command: `ecad fix my-board.kicad_sch L2 far from U1 20`.
 
+## Equal circuits look alike
+
+*Comes after 0.8.0.*
+
+Channels of an amplifier, a row of lights, two equal converters: they get the same tracks, also if they are turned, mirrored or on the other side of the
+board. Falkonda takes those of the best one. Have you routed one of them yourself? Then the others get yours:
+
+1. Route one channel the way you like it.
+2. Press **Autoroute**. All of them look like it, and a line says how much is the same.
+
+*Equal tracks for equal circuits* in *Autorouter settings* switches it off. As a command: `ecad route my-board.kicad_pcb --alike no`.
+
 ## Choose from several boards
 
 ![Finished boards at the same scale, from the coolest to the smallest, and what the smallest one costs more](../pictures/pick-a-board.webp)

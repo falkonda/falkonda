@@ -16,6 +16,7 @@
 //! println!("{} of {} connections are open", found.open.len(), found.wanted);
 //! ```
 
+pub mod alike;
 mod areas;
 pub mod balls;
 mod buses;
@@ -94,6 +95,8 @@ pub struct Outcome {
     pub ground_vias: usize,
     /// Where vias end inside the board because something had no way otherwise.
     pub short_vias: Vec<short::Gain>,
+    /// Circuits that stand alike, and how much of their tracks is the same.
+    pub alike: Vec<alike::Alike>,
 }
 
 impl Outcome {
@@ -169,6 +172,7 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
         let mut out = Outcome { notes, ..Outcome::default() };
         let whole = board;
         let mut board = Cow::Borrowed(board);
+        let before = watch.steps();
         let count = plans.len();
         for (i, plan) in plans.into_iter().enumerate() {
             let plan = Arc::new(plan);
@@ -198,6 +202,10 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
             out.open = found.open;
             if i + 1 == count && out.wanted > 0 {
                 stitch::add_ground_vias(whole, rules, &plan, watch, &mut out);
+                // Trials of a placement want an answer soon.
+                if tries_again && !plan.no_alike && !watch.is_in_race() {
+                    out.alike = alike::make(whole, rules, &plan, watch, watch.steps() - before, &mut out, false);
+                }
             }
         }
         out.notes.extend(reasons::joined(whole, rules).iter().map(reasons::Joined::words));

@@ -493,9 +493,9 @@ fn printed(before: &Board, placed: &Board, roles: &Roles) -> Result<f64, EditErr
     Ok(crate::labels::astray(before, &board) + (lost + 5 * wrong) as f64)
 }
 
-/// Vias between ground areas tell nothing about a layout. They come at the end.
+/// Vias between ground areas and equal tracks of equal circuits tell nothing about a layout. They come at the end.
 fn only_ways(placed: &Board) -> Wishes {
-    Wishes { no_ground_vias: true, ..Wishes::of(placed).0 }
+    Wishes { no_ground_vias: true, no_alike: true, ..Wishes::of(placed).0 }
 }
 
 /// Gives the best layouts all the time that routing takes, if none is complete. Boards with wide gaps

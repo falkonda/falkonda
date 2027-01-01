@@ -1138,6 +1138,7 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-quality",
+ "ecad-repeat",
  "ecad-roles",
  "ecad-rules",
  "ecad-sexpr",

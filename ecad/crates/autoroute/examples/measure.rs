@@ -1,7 +1,7 @@
 //! Takes the tracks off finished boards, routes them again, and lets KiCad compare both.
 
 use ecad_autoroute::wishes::{VARIABLES, Wishes};
-use ecad_autoroute::{Outcome, route_whole_task, with_first_ways, stitch::add_ground_vias, strip, task::Task};
+use ecad_autoroute::{Outcome, alike, route_whole_task, with_first_ways, stitch::add_ground_vias, strip, task::Task};
 use ecad_board::Board;
 use ecad_compute::Watch;
 use ecad_fill::gaps;
@@ -128,6 +128,14 @@ fn main() {
             None => route_whole_task(task, &board, &rules, &watch, log),
         };
         add_ground_vias(&board, &rules, &plan, &watch, &mut found);
+        // The rest of the time belongs to the usual routing.
+        let usual = start.elapsed().as_secs_f64();
+        if !plan.no_alike {
+            for a in alike::make(&board, &rules, &plan, &watch, watch.steps(), &mut found, log) {
+                a.copies.iter().for_each(|c| eprintln!("{} like {}: {}", c.name, a.name, c.words()));
+            }
+            eprintln!("{usual:.1} s without equal tracks");
+        }
         let Outcome { copper: new, open: left, ground_vias, short_vias, .. } = found;
         for g in &short_vias {
             eprintln!("{} has {} vias that end inside the board, for {} connections", board.nets[g.net.0 as usize], g.vias, g.connections);
