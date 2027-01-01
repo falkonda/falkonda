@@ -291,6 +291,7 @@ impl Reader<'_> {
         let (pin, number) = self.pins.get(&net)?.clone();
         let base = self.title(net, else_);
         let base = if base.is_empty() { format!("PIN_{}", plain(&self.call(pin))) } else { base };
+        let base = if is_word_of_others(&base) { format!("{base}_PIN") } else { base };
         let more = (2..).map(|k| format!("{base}_{k}"));
         let name = std::iter::once(base.clone()).chain(more).find(|n| !self.names.contains(n))?;
         self.names.insert(name.clone());
@@ -758,6 +759,15 @@ impl Reader<'_> {
 }
 
 /// Pins that tell something.
+/// Words that the header files of Arduino and of the chips have for themselves, so no pin may be called so.
+fn is_word_of_others(name: &str) -> bool {
+    const WORDS: &str = " CHANGE DEFAULT EOF EXTERNAL F FALLING FALSE HIGH INPUT INTERNAL LED_BUILTIN LOW NULL OUTPUT PI RISING TRUE ";
+    let word = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    let is_port = word.len() == 2 && word.starts_with('P');
+    WORDS.contains(&format!(" {name} "))
+        || word != name && (is_port || word == "A" || word == "D")
+}
+
 const TELLS: &[&str] = &["INT", "IRQ", "NIRQ", "ALERT", "DRDY", "BUSY", "FAULT", "NFAULT", "FLT", "PGOOD", "PG"];
 
 /// Whether a pin selects a chip on SPI: `~{CS}`, `CSB_1`, `SCSn`.

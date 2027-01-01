@@ -55,9 +55,12 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("INA230", "ti,ina230", "current-lsb-microamps = <100>; rshunt-micro-ohms = <100000>;"),
     ("MAX17048", "maxim,max17048", ""),
     ("VEML7700", "vishay,veml7700", ""),
-    ("PCF857", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>;"),
-    ("PCA857", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>;"),
-    ("TCA857", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>;"),
+    ("PCF8575", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>; ngpios = <16>;"),
+    ("PCA8575", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>; ngpios = <16>;"),
+    ("TCA8575", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>; ngpios = <16>;"),
+    ("PCF857", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>; ngpios = <8>;"),
+    ("PCA857", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>; ngpios = <8>;"),
+    ("TCA857", "nxp,pcf857x", "gpio-controller; #gpio-cells = <2>; ngpios = <8>;"),
     ("MCP23017", "microchip,mcp23017", "gpio-controller; #gpio-cells = <2>; ngpios = <16>;"),
     ("MCP23018", "microchip,mcp23018", "gpio-controller; #gpio-cells = <2>; ngpios = <16>;"),
     ("MCP23008", "microchip,mcp23008", "gpio-controller; #gpio-cells = <2>; ngpios = <8>;"),
@@ -88,6 +91,7 @@ const STM32: &[(&str, &str, u32, u32, bool)] = &[
     ("G031", "nucleo_g031k8", 0, 0, false),
     ("L476", "nucleo_l476rg", 0, 0, true),
     ("L432", "nucleo_l432kc", 0, 0, false),
+    ("L433", "nucleo_l433rc_p", 0, 0, false),
     ("L452", "nucleo_l452re", 0, 0, false),
     ("L496", "nucleo_l496zg", 0, 0, false),
     ("L053", "nucleo_l053r8", 8, 0, false),
@@ -251,12 +255,26 @@ fn lines(plan: &Plan, b: &Bus) -> [Vec<String>; 2] {
 }
 
 /// Whether messages go over USB because no serial port leads anywhere.
+/// Zephyr's boards for these have nothing at the USB pins, and the clock for it takes more than a line.
+const NO_USB: &[&str] = &["F446", "F401R", "F401V", "F401Z", "F411R", "F411V", "F303", "L152", "L476"];
+/// And for these neither, but the chip has a clock of its own for it.
+const OWN_USB: &[&str] = &["G431", "G474", "L432", "L433", "L452", "L053", "L073", "F072"];
+
 fn says_by_usb(plan: &Plan) -> bool {
-    plan.has_usb && plan.console().is_none() && !plan.brain.family.is_esp()
+    plan.has_usb && plan.console().is_none() && !plan.brain.family.is_esp() && !is_one_of(plan, NO_USB)
+}
+
+fn is_one_of(plan: &Plan, chips: &[&str]) -> bool {
+    plan.brain.family == Family::Stm32 && plan.brain.chip.get(5..).is_some_and(|c| chips.iter().any(|n| c.starts_with(n)))
 }
 
 fn part(d: &Device) -> Option<&'static (&'static str, &'static str, &'static str)> {
     PARTS.iter().find(|p| d.names.split(|c: char| c.is_whitespace() || c == ':').any(|n| n.starts_with(p.0)))
+}
+
+/// The colours of these need long lists of numbers that only the maker of the glass knows.
+fn wants_gamma(d: &Device) -> bool {
+    ["ST7735", "ST7796", "TFT-1.8"].iter().any(|n| d.names.contains(n))
 }
 
 /// `app.overlay`
@@ -288,6 +306,19 @@ pub fn overlay(plan: &Plan, name: &str) -> String {
     clocks(&mut p, plan);
     if says_by_usb(plan) {
         p.line("");
+        let is_own = is_one_of(plan, OWN_USB);
+        if is_own {
+            if !plan.brain.chip.contains("F072") {
+                node(&mut p, "&clk_hsi48", |p| p.line("status = \"okay\";"));
+                p.line("");
+            }
+            node(&mut p, "zephyr_udc0: &usb", |p| {
+                p.line("pinctrl-0 = <&usb_dm_pa11 &usb_dp_pa12>;");
+                p.line("pinctrl-names = \"default\";");
+                p.line("status = \"okay\";");
+            });
+            p.line("");
+        }
         node(&mut p, "&zephyr_udc0", |p| node(p, "usb_serial: usb_serial", |p| p.line("compatible = \"zephyr,cdc-acm-uart\";")));
     }
     p.text
@@ -378,7 +409,7 @@ fn node(p: &mut Pen, head: impl AsRef<str>, f: impl FnOnce(&mut Pen)) {
 fn root(p: &mut Pen, plan: &Plan) {
     let lights: Vec<&Use> = plan.uses.iter().filter(|u| matches!(u.job, Job::Light { .. })).collect();
     let buttons: Vec<&Use> = plan.uses.iter().filter(|u| matches!(u.job, Job::Button { .. })).collect();
-    let shown = plan.devices.iter().find(|d| screen(plan, d).is_some());
+    let shown = plan.devices.iter().find(|d| screen(plan, d).is_some() && !wants_gamma(d));
     node(p, "/", |p| {
         node(p, "chosen", |p| {
             let console = plan.console().map(|b| bus(plan, b)).or(says_by_usb(plan).then(|| "usb_serial".to_owned()));
@@ -769,8 +800,7 @@ fn colour(p: &mut Pen, plan: &Plan, d: &Device, [width, height]: [usize; 2]) {
         .iter()
         .find(|k| d.names.contains(k.0))
         .map_or("ilitek,ili9341", |k| k.1);
-    if d.names.contains("ST7735") || d.names.contains("ST7796") || d.names.contains("TFT-1.8") {
-        // Their colours need long lists of numbers that only the maker of the glass knows.
+    if wants_gamma(d) {
         return p.line(format!("/* {} {}: Zephyr wants its gamma curves, which its seller has to give. */", d.reference, d.value));
     }
     let place = plan.devices.iter().filter(|x| plan.bus(x) == b && x.select.is_some()).position(|x| x == d).unwrap_or(0);
@@ -821,7 +851,7 @@ pub fn drivers(plan: &Plan) -> String {
     if plan.devices.iter().any(|d| part(d).is_some_and(|p| !p.2.contains("cells") && p.1 != "nxp,pcf8563")) {
         all.push("SENSOR");
     }
-    if plan.devices.iter().any(|d| screen(plan, d).is_some()) {
+    if plan.devices.iter().any(|d| screen(plan, d).is_some() && !wants_gamma(d)) {
         all.push("DISPLAY");
     }
     if says_by_usb(plan) {
