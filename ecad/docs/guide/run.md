@@ -250,7 +250,7 @@ BT1 18650, battery holder
 > It doesn't make a board safe and replaces no test. What hangs on the mains or has more than 60 V is not tried: that is work for
 > somebody who is trained. What chips bear is from memory of their data sheets, so look it up before you rely on it.
 
-This comes with the version after 0.8.0.
+This comes with the version after 0.8.1.
 
 ## What ages, and when
 

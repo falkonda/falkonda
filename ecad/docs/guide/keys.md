@@ -120,6 +120,7 @@ they do. The search finds the names from before, too.
 | The circuit, in plots | SPICE simulation |
 | Sparks and kicks | ESD and surge |
 | Break each part once | Failure analysis |
+| Used the wrong way | Misuse analysis |
 | Parts to buy | Bill of materials (BOM) |
 | Several boards on one sheet | Panelize |
 | First switch-on | Board bring-up |
