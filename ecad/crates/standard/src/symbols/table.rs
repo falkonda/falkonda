@@ -138,8 +138,8 @@ fn fit(shape: &Shape, legs: &mut Legs) {
                 None => 2.0 * (middle - own.0).abs(),
             };
             let names = letters(l) + other.map_or(0.0, letters);
-            // The names begin 1.016 mm behind the line, and need a space between.
-            let largest = (room - 2.032) / (names + 0.5).max(1.0);
+            // The names begin 1.016 mm behind the line, and need the space of a letter between.
+            let largest = (room - 2.032) / (names + 1.0);
             [1.27, 1.016, 0.762, 0.635].into_iter().find(|s| *s <= largest * 1.05).unwrap_or(0.508)
         })
         .collect();

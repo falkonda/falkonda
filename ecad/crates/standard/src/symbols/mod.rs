@@ -130,6 +130,16 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("isolator.txt")),
         },
         Symbols {
+            name: "Relay",
+            description: "Relays",
+            symbols: table::read(include_str!("relay.txt")),
+        },
+        Symbols {
+            name: "Amplifier_Audio",
+            description: "Amplifiers for sound",
+            symbols: table::read(include_str!("amplifier_audio.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),

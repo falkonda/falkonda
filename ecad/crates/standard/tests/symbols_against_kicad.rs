@@ -140,7 +140,7 @@ fn pins_are_where_kicad_has_them() {
                 kicads.silent = [true, false];
             }
             let is_named = library.name.starts_with("Transistor_")
-                || ["Diode", "Diode_Bridge", "LED", "Isolator"].contains(&library.name);
+                || ["Diode", "Diode_Bridge", "LED", "Isolator", "Relay"].contains(&library.name);
             let is_misnamed = MISNAMED.iter().any(|m| name.starts_with(m));
             if ours != kicads && (is_named || is_misnamed) {
                 // All but the names has to be the same.
