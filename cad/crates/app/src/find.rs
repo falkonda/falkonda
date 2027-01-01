@@ -6,7 +6,6 @@ use crate::theme::*;
 use crate::view::V;
 use crate::work::Sel;
 use app_doc::At;
-use app_doc::tables::SCREWS;
 use app_ui::el::{Cursor, Field, Put, Raw, col, field, icon, key, row};
 use app_ui::geom::{Pt, rgba};
 use std::rc::Rc;
@@ -47,7 +46,7 @@ fn few(list: &str) -> String { let mut n = 0; list.split(", ").take_while(|w| { 
 const OTHER: &[(&str, &str)] = &[("Workplane, datum plane, offset plane, construct", "plane"), ("Press pull, push pull", "pull"), ("Circular pattern, polar array, rectangular pattern", "pattern"), ("Countersink, counterbore", "hole"), ("Section analysis", "section"), ("Inspect", "measure")];
 
 /// The commands that have nothing to do with 3D parts.
-const ALWAYS: [&str; 9] = ["Light look", "Dark look", "More contrast", "Less motion", "Settings", "Speed", "Guides", "About", "Open a file"];
+const ALWAYS: [&str; 10] = ["Record the window", "Light look", "Dark look", "More contrast", "Less motion", "Settings", "Speed", "Guides", "About", "Open a file"];
 type Command = (&'static str, &'static str, &'static str, &'static str, fn(&mut App));
 const COMMANDS: &[Command] = &[
     ("sun", "Light look", "Colours, light mode, theme", "", |a| { a.set.shade = crate::set::Shade::Light; a.shade(); a.keep_settings(); }),
@@ -59,7 +58,7 @@ const COMMANDS: &[Command] = &[
     ("mouse", "Mouse like another program", "Fusion, SolidWorks, Onshape, Blender, FreeCAD, navigation", "", |a| a.sheet = Some(Sheet::Settings("mouse"))),
     ("keyboard", "Shortcuts", "Keys, hotkeys", "?", |a| a.open_keys()),
     ("book", "Guides", "Help, how to, manual, tutorial, documentation, step by step, learn, beginner", "F1", |a| a.open_manual()),
-    ("info", "Report a problem", "Bug, mistake, error, crash, feedback, idea, wish, question, support, contact, tell us, GitHub", "", |a| a.open_page(&crate::fault::form())),
+    ("info", "Report a problem", "Bug, mistake, error, crash, feedback, idea, wish, question, support, contact, tell us, GitHub", "", |a| a.open_tells(None)),
     ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
     ("drawing", "Drawing", "Workshop drawing, technical drawing, blueprint, sheet, draft, 2D, dimensions, sizes, tolerances, GD&T, title block, views, section, projection, print, PDF, DXF", "", |a| a.open_paper()),
@@ -72,14 +71,20 @@ const COMMANDS: &[Command] = &[
     ("printer", "3D print", "Slicer, slice, slicing, layers, supports, brim, infill, G-code, additive, FDM, filament, PLA, PETG, Bambu, Prusa, Creality, Klipper", "", |a| if a.prints().is_none() { a.open_print() }),
     ("mill", "Milling", "CAM, CNC, G-code, toolpath, machining, mill, router, manufacture, pocket, contour, facing, drilling, adaptive clearing, feeds and speeds, setup, stock, post processor, Grbl, Mach3, LinuxCNC, Haas, Fanuc, Siemens, Sinumerik, HSM, CAMWorks", "", |a| if a.mills().is_none() { a.open_mill() }),
     ("load", "Strength", "Simulation, simulate, FEA, FEM, finite elements, stress, stress analysis, strain, load, force, does it hold, will it break, bending, deflection, von Mises, safety factor, test", "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
+    ("make", "Can it be made?", "DFM, design for manufacturing, manufacturability, machinable, millable, printable, mouldable, moldable, undercut analysis, wall thickness analysis, draft analysis, minimum radius, producible, factory", "", |a| if a.makes().is_none() { a.open_make() }),
     ("sun", "Heat", "Simulation, thermal, temperature, how hot, warm, cooling, heat sink, thermal analysis", "", |a| a.open_trial(Some(app_doc::trial::Asks::Heat))),
     ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
     ("image", "How to make a picture", "Guide, help, tutorial, manual, rendering, documentation", "", |a| a.pic_guide(Some(0))),
     ("image", "How to make a product video", "Guide, help, tutorial, manual, product film, turntable, animation, MP4, documentation", "", |a| a.pic_guide(Some(1))),
+    ("image", "How to add clips, a voice and moving words", "Guide, help, tutorial, manual, voice-over, narration, screen recording, subtitles, film, documentation", "", |a| a.pic_guide(Some(2))),
     ("image", "Logo on a part", "Label, sticker, decal, brand, print, own picture", "", |a| a.open_picture()),
     ("image", "Lamps for a picture", "Light setup, three-point lighting, studio light, softbox, own light", "", |a| a.open_picture()),
     ("image", "Moving parts in a video", "Animation, timeline, keyframes, exploded view, assembly video", "", |a| a.open_picture()),
     ("image", "Music for a video", "Sound, song, audio, MP3, soundtrack", "", |a| a.open_picture()),
+    ("image", "A clip or a photo in a video", "Add footage, insert video, MP4, MOV, B-roll, image, slideshow, cut, trim", "", |a| a.open_picture()),
+    ("mic", "Voice for a video", "Speak, narration, voiceover, voice-over, microphone, dub, recording, WAV, M4A", "", |a| a.open_picture()),
+    ("image", "Moving words in a video", "Title, text, caption, subtitle, lower third, typewriter, animated text", "", |a| a.open_picture()),
+    ("record", "Record the window", "Screen recording, screen capture, screencast, record screen, film the screen, tutorial, video of my work", "", |a| a.rec_open()),
     ("import", "Open a file", "Import, STEP, Fusion 360, F3D, SolidWorks, SLDPRT, mesh, STL, 3MF, OBJ, PLY, scan, triangles, KiCad board, PCB", "Ctrl O", |a| a.open_dialog()),
     ("import", "What became of the opened file", "Report, import, Fusion 360, SolidWorks, missing steps", "", |a| a.show_came()),
     ("plus", "New part", "Empty part, new component", "Ctrl N", |a| a.new_part()),
@@ -88,9 +93,16 @@ const COMMANDS: &[Command] = &[
     ("insert", "Insert a part", "Component, place component, into the assembly", "", |a| if a.asm().is_some() { let at = a.stage().mid(); a.insert_menu(app_ui::el::To::Box(app_ui::geom::rect(at.x, at.y, 0.0, 0.0)), app_ui::el::Side::Below); } else { a.new_assembly(None); }),
     ("board", "Insert a circuit board", "PCB, KiCad, board as a part, into the assembly", "", |a| a.ask_board(|a, p| a.bring_circuit(p))),
     ("joint", "Join two parts", "Joint, mate, constraint, hinge, connect, motion, revolute, slider, rigid", "", |a| if a.asm().is_some() { a.join_start(); } else { a.tell("Joints hold parts together in an assembly", Some(("New assembly", act(|a| a.new_assembly(None))))); }),
+    ("drive", "Motion link", "Gear, gears, gear mate, gear relation, gear ratio, transmission, gearbox, planetary, worm, bevel, belt, timing belt, pulley, chain, sprocket, rack and pinion, lead screw, cam, camshaft, cam mate, follower, tie two joints, one drives the other, mechanical mate", "", |a| if a.asm().is_some() { a.link_start(); } else { a.tell("Gears and belts tie two joints of an assembly", Some(("New assembly", act(|a| a.new_assembly(None))))); }),
     ("motor", "Simulate the product", "Run, simulation, motion study, motion analysis, digital twin, mechatronics, co-simulation, multibody, dynamics, physics, contact, collision, gravity, friction, falling, drop, motor, servo, firmware, program, limit switch, does it move, whole product", "", |a| a.open_run()),
     ("fasten", "Fasten", "Screws into all holes, insert fastener, bolted connection, fill holes, drill and screw together, fix parts", "", |a| if a.asm().is_some() { a.open_fasten(); } else { a.tell("Screws hold parts together in an assembly", Some(("New assembly", act(|a| a.new_assembly(None))))); }),
+    ("cable", "Cable", "Routing, route, wire, wiring, harness, electrical, flexible cable, cord, lead, ribbon, connect plugs, cable length, bend radius", "", |a| a.cable_find(app_doc::cables::Sort::Cable)),
+    ("bundle", "Bundle of wires", "Wire harness, loom, cable tree, wiring, single wires, crimp, JST", "", |a| a.cable_find(app_doc::cables::Sort::Bundle)),
+    ("bundle", "Cables from the board app", "Import cables, wiring harness, multi-board, several boards, connect boards, product", "", |a| if a.asm().is_some() { a.bring_looms(); } else { a.tell("Open an assembly first", None); }),
+    ("hose", "Hose", "Tube, tubing, flexible tube, water, air, pneumatic, hydraulic, coolant", "", |a| a.cable_find(app_doc::cables::Sort::Hose)),
+    ("pipe", "Pipe", "Piping, tube, tubing, rigid tube, elbow, fitting, bent tube, conduit, copper, water, gas", "", |a| a.cable_find(app_doc::cables::Sort::Pipe)),
     ("explode", "Pull an assembly apart", "Exploded view, explosion", "", |a| if a.asm().is_some() { a.explode(); } else { a.tell("Open an assembly first", None); }),
+    ("howto", "Assembly instructions", "Step by step, work instructions, how it goes together, build guide, order of assembly, assembly sequence, IKEA, furniture, manual, exploded animation, animation workspace, Composer, storyboard, technical illustration, PDF, instruction film", "", |a| a.open_howto()),
     ("list", "Parts list", "Bill of materials, BOM, how many parts", "", |a| if a.asm().is_some() { a.show_list(true); } else { a.tell("Open an assembly first", None); }),
     ("history", "Versions", "History, earlier state, backup", "Ctrl H", |a| a.show_versions()),
     ("undo", "Undo", "Back, step back", "Ctrl Z", |a| a.undo()),
@@ -125,7 +137,11 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
         add(58.0, "ask", format!("= {s}"), raw.into(), "Copy", copy(s));
     }
     // m4: the sizes of a screw
-    if let Some(s) = words.iter().find_map(|w| SCREWS.iter().find(|s| s.name.eq_ignore_ascii_case(w))) {
+    if let Some(p) = app_doc::tables::pipe_said(raw).or_else(|| words.windows(2).find_map(|w| app_doc::tables::pipe_said(&w.join(" ")))).or_else(|| words.iter().find_map(|w| app_doc::tables::pipe_said(w))) {
+        let name = p.name;
+        add(50.0, "hole", format!("{name} pipe thread"), format!("Outside ⌀{}, bore ⌀{}, {} turns on an inch", fmt(p.d, 2), fmt(p.bore(0.0), 2), fmt(app_doc::tables::INCH / p.pitch, 1)), "Place it", act(move |a| { a.last.hole.screw = name.into(); a.last.hole.fit = app_doc::steps::Fit::Pipe; a.start("hole"); }));
+    }
+    if let Some(s) = words.iter().find_map(|w| app_doc::tables::screw_said(w)) {
         use app_doc::steps::Fit;
         let name = s.name;
         let says = |l: &[&str]| words.iter().any(|w| l.contains(w));
@@ -150,7 +166,7 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     // two tools have the same name in a sketch and in the part: the one that works right here is meant
     let here = a.work().is_some_and(|w| w.sketch.is_some());
     let parts = a.has_parts() || a.here.is_some();
-    for t in TOOLS.iter().filter(|_| parts).filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)) {
+    for t in TOOLS.iter().filter(|_| parts).filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)).filter(|t| a.shaping().is_none() || crate::form::tools::FORM.iter().all(|d| d.name != t.name)) {
         let id = t.id;
         let other = [t.also].into_iter().chain(OTHER.iter().filter(|o| o.1 == id).map(|o| o.0)).find(|l| score(raw, l) > 0.0);
         add(of_tool(raw, t), t.icon, t.name.into(), match other { Some(l) if score(raw, t.name) == 0.0 => format!("Known elsewhere as {}", known(raw, l)), _ => match a.lacks(id) { Some(w) => format!("{w}. {}", t.say), None => t.say.into() } }, &t.key(), act(move |a| a.start(id)));
@@ -162,6 +178,14 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
         let say = if n == 0.0 && al > 0.0 { format!("Known elsewhere as {}", known(raw, t.also)) } else { t.say.to_string() };
         let say = match a.session().and_then(|q| crate::sketch::waits(id, q)) { Some(w) => format!("{w}. {say}"), None => say };
         add(s, t.icon, t.name.into(), if here { say } else { format!("In a sketch. {say}") }, &if here { t.key() } else { String::new() }, act(move |a| a.draw_with(id)));
+    }
+    // the tools of a form, while one is shaped
+    if let Some(s) = a.shaping() {
+        for t in crate::form::tools::FORM {
+            let id = t.id;
+            let say = match crate::form::tools::waits(id, s) { Some(w) => format!("{w}. {}", t.say), None => t.say.into() };
+            add(of_tool(raw, t) * 1.2, t.icon, t.name.into(), say, &t.key(), act(move |a| a.form_do(id)));
+        }
     }
     if let Some(w) = a.work() {
         for s in &w.part.steps { let id = s.id; add(score(raw, &s.name) * 2.4, s.icon(), s.name.clone(), format!("Step in {}", w.part.name), "", act(move |a| { a.left = true; a.sized(); a.pick(Sel::Step(id), false); })); }

@@ -3,10 +3,13 @@
 pub mod bridge;
 mod case;
 mod circuit;
+mod clay;
 mod rib;
 pub mod curve;
 mod formula;
+mod helper;
 pub mod metal;
+mod net;
 mod norm;
 pub mod project;
 mod meet;
@@ -16,14 +19,15 @@ mod surface;
 use crate::fault::{Do, Fault, Mend, Stop, most, no, sentence};
 use crate::{lettering, repeat};
 use crate::knows::{Caps, Knows, Lines, Pieces, mark};
-use crate::place::{flat, pos};
+use crate::place::pos;
 use crate::shape::{Shape, chain, chosen, remember, way};
 use crate::store::{Got, Key, Mix};
 use crate::shown::{Fine, MANY};
 use crate::{Built, Did, Done, Engine, Flat, Glimpse, Is, Order, Plan, Solid, Tool};
 use app_doc::names::{Body as Name, Edge, Face};
-use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Erase, Extrude, File, Fit, Grid, Head, Hole, Key as Which, Loft, Mirror, Move, Num, On, Outline, Pattern, Plane, Push, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Stands, Swap, Sweep, To};
-use app_doc::tables::{SCREWS, USUAL, screw};
+use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Erase, Extrude, File, Fit, Grid, Head, Hole, Instead, Key as Which, Loft, Mirror, Move, Num, On, Outline, Pattern, Push, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Stands, Swap, Sweep, To};
+use app_doc::tables::{INCHES, SCREWS, USUAL, USUAL_PIPE, pipe, screw};
+use crate::points;
 use app_doc::{At, Part, Step, Values};
 use app_sketch::{Piece, Point2, Region};
 use kern_math::{Aabb3, Frame, Transform, Vec3};
@@ -54,9 +58,14 @@ pub struct Run<'a> {
     pub bodies: Vec<Solid>,
     flats: BTreeMap<u32, Arc<Flat>>,
     pub planes: BTreeMap<u32, Frame>,
+    /// Axes with a step of their own: a point on each and its direction.
+    pub(crate) axles: BTreeMap<u32, (Vec3, Vec3)>,
+    pub(crate) dots: BTreeMap<u32, Vec3>,
     trails: BTreeMap<u32, Arc<Vec<project::Trail>>>,
     pub(crate) ways: BTreeMap<u32, Arc<curve::Way>>,
     tools: BTreeMap<u32, Vec<Tool>>,
+    /// Where holes begin, between them where a step has several.
+    mouths: BTreeMap<u32, Vec3>,
     knows: HashMap<u32, Arc<Knows>>,
     /// What holds for the bodies that are sheets.
     pub(crate) metals: BTreeMap<Name, crate::metal::Metal>,
@@ -65,7 +74,11 @@ pub struct Run<'a> {
     pub(crate) did: Did,
     /// The step in work is left out if it is not at hand already.
     only_kept: bool,
+    /// Only the shapes a step would add or take away are of interest, and not what becomes of the bodies.
+    only_tools: bool,
 }
+/// What one copy is made of when it is not like the others.
+struct Special { of: Vec<Made>, knows: HashMap<u32, Arc<Knows>> }
 
 pub(crate) fn at(id: u32, k: &'static str) -> At { At::Step(id, Which::new(k)) }
 /// A size as it is written: whole numbers without a point.
@@ -77,7 +90,7 @@ pub(crate) fn amount(b: &Body) -> KResult<f64> { let m = b.mass()?; Ok(if b.shee
 
 impl<'a> Run<'a> {
     pub fn new(eng: &'a Engine, part: &'a Part, how: &'a Order) -> Self {
-        Self { eng, part, how, v: part.values(), bodies: vec![], flats: BTreeMap::new(), planes: BTreeMap::new(), trails: BTreeMap::new(), ways: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), metals: BTreeMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false }
+        Self { eng, part, how, v: part.values(), bodies: vec![], flats: BTreeMap::new(), planes: BTreeMap::new(), axles: BTreeMap::new(), dots: BTreeMap::new(), trails: BTreeMap::new(), mouths: BTreeMap::new(), ways: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), metals: BTreeMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false, only_tools: false }
     }
 
     /// `None` when it was stopped.
@@ -105,7 +118,7 @@ impl<'a> Run<'a> {
             steps.push(Done { id: s.id, is, ms: t.elapsed().as_secs_f64() * 1e3, remarks, bodies: self.bodies.clone(), found, did: std::mem::take(&mut self.did) });
         }
         self.how.at.store(0, Ordering::Relaxed);
-        Some(Built { steps, bodies: self.bodies, flats: self.flats, planes: self.planes, trails: self.trails, tools: self.tools, metals: self.metals, values: self.v, ms: start.elapsed().as_secs_f64() * 1e3 })
+        Some(Built { steps, bodies: self.bodies, flats: self.flats, planes: self.planes, axles: self.axles, dots: self.dots, trails: self.trails, tools: self.tools, metals: self.metals, values: self.v, ms: start.elapsed().as_secs_f64() * 1e3 })
     }
 
     // ---- small helpers ----
@@ -169,6 +182,13 @@ impl<'a> Run<'a> {
         Ok(if far < 1e-6 { 0.0 } else { ((far + 1.0) / 10.0).ceil() * 10.0 })
     }
 
+    /// The same to where exactly they end.
+    fn exit(&self, frame: &Frame, dir: Vec3) -> Do<f64> {
+        let mut far = f64::NEG_INFINITY;
+        for s in &self.bodies { for l in lies(&s.body)? { for p in &l.rim { far = far.max((*p - frame.origin()).dot(dir)); } } }
+        if far > 1e-6 { Ok(far) } else { self.far(frame, dir) }
+    }
+
     // ---- the steps ----
     fn step(&mut self, s: &Step) -> Do<()> {
         match &s.does {
@@ -182,6 +202,8 @@ impl<'a> Run<'a> {
                 Ok(())
             }
             Does::Plane(p) => self.plane(s, p),
+            Does::Axle(q) => self.axle(s, q),
+            Does::Point(q) => self.point(s, q),
             // it changes nothing of the part, but its place and its numbers have to be there
             Does::Image(q) => { self.frame(&q.on)?; for n in [&q.x, &q.y, &q.turn] { self.num(n)?; } if self.num(&q.w)? < 1e-3 { return no("A picture needs a width"); } Ok(()) }
             Does::Curve(c) => self.curve(s, c),
@@ -193,6 +215,7 @@ impl<'a> Run<'a> {
             Does::Loft(e) => self.loft(s, e),
             Does::Simple(e) => self.simple(s, e),
             Does::Solid(e) => self.lump(s, e),
+            Does::Clay(q) => self.clay(s, q),
             Does::Letters(e) => self.write(s, e),
             Does::Project(e) => self.project(s, e),
             Does::Rib(e) => self.rib(s, e),
@@ -202,6 +225,10 @@ impl<'a> Run<'a> {
             Does::Patch(q) => self.patch(s, q),
             Does::Ruled(q) => self.ruled(s, q),
             Does::Extend(q) => self.extend(s, q),
+            Does::Span(q) => self.span(s, q),
+            Does::Net(q) => self.net(s, q),
+            Does::Match(q) => self.matched(s, q),
+            Does::Untrim(q) => self.untrim(s, q),
             Does::Hole(h) => self.hole(s, h),
             Does::Round(Round { at, r, smooth, vary, ends }) => { let r = self.size(s.id, "r", r, 1.0)?; let w = vary.as_ref().map(|v| self.widths(s.id, r, v)).transpose()?; self.blend_edges(s, at, r, None, *smooth, w, *ends) }
             Does::Chamfer(Chamfer { at, r, other, angle, turn, ends }) => {
@@ -476,6 +503,7 @@ impl<'a> Run<'a> {
     }
 
     fn loft(&mut self, s: &Step, e: &Loft) -> Do<()> {
+        if !e.a.is_empty() || !e.b.is_empty() { return self.joined(s, e); }
         if e.through.len() < 2 { return no("It needs at least two sketches"); }
         let mut rows = vec![];
         for id in &e.through {
@@ -529,7 +557,7 @@ impl<'a> Run<'a> {
     // ---- what becomes of a new shape ----
     pub(crate) fn blend(&mut self, s: &Step, tools: Vec<Made>, how: &Blend) -> Do<()> {
         self.tools.entry(s.id).or_default().extend(tools.iter().map(|t| Tool { body: t.body.clone(), key: t.key, how: how.clone() }));
-        if tools.is_empty() { return Ok(()); }
+        if tools.is_empty() || self.only_tools { return Ok(()); }
         let f = self.eng.own(s.id, 0);
         let boxes = tools.iter().map(|t| Self::bounds(&t.body)).collect::<Do<Vec<_>>>()?;
         let mut touched = vec![];
@@ -647,37 +675,75 @@ impl<'a> Run<'a> {
 
     // ---- holes ----
     fn hole(&mut self, s: &Step, h: &Hole) -> Do<()> {
-        let frame = self.frame(&h.on)?;
+        let drawn = if h.of == 0 { None } else { Some(self.flat(h.of)?) };
+        let frame = match &drawn { Some(f) => f.frame, None => self.frame(&h.on)? };
         self.did.frame = Some(frame);
         if self.bodies.is_empty() { return no("There is nothing to drill yet"); }
         if self.bodies.iter().all(|b| b.body.sheet) { return no("A surface has nothing to drill in. Give it a thickness first"); }
-        if h.spots.is_empty() { return no("Click where the hole should be"); }
+        // where the holes are, and by which number each is known
+        let mut middles: Vec<(Point2, u32)> = vec![];
+        if let Some(f) = &drawn {
+            let l = if h.dots.is_empty() { points::usual(&f.plan) } else { h.dots.iter().filter_map(|n| Some(points::Dot { no: *n, p: points::at(&f.plan, *n)? })).collect() };
+            if l.is_empty() { return Err(if h.dots.is_empty() { Fault::new("Its sketch has no points. Draw points or circles where the holes should be") } else { Fault::new("The points it was made at are gone").fix("Use all points of the sketch", Mend::Dots(s.id, vec![])) }.into()); }
+            if l.len() < h.dots.len() { let n = h.dots.len() - l.len(); self.remark(Fault::new(if n == 1 { "One of its points is gone".into() } else { format!("{n} of its points are gone") }).fix(if n == 1 { "Forget it" } else { "Forget them" }, Mend::Dots(s.id, l.iter().map(|d| d.no).collect()))); }
+            // a hole keeps its number when other points come and go, so that what stands on it stays there
+            for d in l { if !middles.iter().any(|m| m.0.dist(d.p) < 1e-6) { middles.push((d.p, d.no.0 << 2 | d.no.1)); } }
+        } else {
+            if h.spots.is_empty() { return no("Click where the hole should be"); }
+            for (i, p) in h.spots.iter().enumerate() { middles.push((Point2::new(self.num(&p.x)?, self.num(&p.y)?), number(i))); }
+        }
+        let tube = if h.fit == Fit::Pipe { Some(pipe(&h.screw).ok_or_else(|| Fault::new(format!("There is no pipe thread {} in the table", h.screw)).fix(format!("Use {USUAL_PIPE}"), Mend::Size(s.id, USUAL_PIPE.into())))?) } else { None };
         let known = screw(&h.screw);
-        if known.is_none() && h.fit != Fit::Plain { return no(format!("There is no screw {} in the table, only {}", h.screw, SCREWS.map(|s| s.name).join(", "))); }
+        if known.is_none() && !matches!(h.fit, Fit::Plain | Fit::Pipe) { return Err(Fault::new(format!("There is no screw {} in the table, only {}, and those in inches from {} to {}", h.screw, SCREWS.map(|s| s.name).join(", "), INCHES[0].name, INCHES[INCHES.len() - 1].name)).fix(format!("Use {USUAL}"), Mend::Size(s.id, USUAL.into())).into()); }
         let Some(q) = known.or_else(|| screw(USUAL)) else { return no("The table of screws is empty") };
-        let d = match h.fit {
+        let into = if h.flip { frame.z() } else { -frame.z() };
+        let deep = match &h.h { Some(n) => self.size(s.id, "h", n, 10.0)?, None => self.far(&frame, into)? };
+        if deep == 0.0 { return Err(Fault::new("The hole is beside the part").fix("Other way", Mend::Flip(s.id)).into()); }
+        // how much further from the axis its wall is for every millimetre on the way out
+        let lean = match (&h.taper, &h.fit) {
+            (Some(a), Fit::Plain) => {
+                let v = self.num(a)?;
+                if !(0.01..=150.0).contains(&v) { return Err(Fault::new("The taper has to be between 0.01° and 150°").fix("Use 10°", Mend::Set(at(s.id, "taper"), 10.0)).into()); }
+                (v / 2.0).to_radians().tan()
+            }
+            _ => 0.0,
+        };
+        let said = match h.fit {
+            Fit::Pipe => tube.map_or(0.0, |p| p.bore(0.0)),
             Fit::Plain => self.size(s.id, "d", &h.d, 8.0)?, Fit::Clear => q.clear, Fit::Thread => q.tap,
             Fit::Insert => match q.insert { Some(i) => i.0, None => return no(format!("There is no melt-in insert for {} in the table", q.name)) },
         };
-        let seat = match (&h.head, &h.fit) {
+        // where a tapered one ends that is measured at its narrow end: at the tip of the drill, or where it leaves the part
+        let end = if h.h.is_some() || !h.small || lean == 0.0 { deep } else { self.exit(&frame, into)? };
+        // `d` is how wide the bore begins, behind its seat
+        let (seat, d) = match (&h.head, &h.fit) {
             // what holds the thread has no head in it
-            (Head::None, _) | (_, Fit::Thread | Fit::Insert) => None,
-            (Head::Sunk, Fit::Plain) => Some((self.num(&h.seat)?, self.size(s.id, "deep", &h.deep, 5.0)?)),
-            (Head::Cone, Fit::Plain) => { let w = self.num(&h.seat)?; Some((w, (w - d) / 2.0)) }
-            (Head::Sunk, _) => Some(q.sunk),
-            (Head::Cone, _) => Some((q.cone, (q.cone - d) / 2.0)),
+            (Head::None, _) | (_, Fit::Thread | Fit::Insert | Fit::Pipe) => (None, said + if h.small { 2.0 * lean * end } else { 0.0 }),
+            (Head::Sunk, Fit::Plain) => { let t = self.size(s.id, "deep", &h.deep, 5.0)?; (Some((self.num(&h.seat)?, t)), said + if h.small { 2.0 * lean * (end - t) } else { 0.0 }) }
+            // the bore goes on where the cone is as wide as that
+            (Head::Cone, Fit::Plain) => { let w = self.num(&h.seat)?; let d = if h.small { (said + 2.0 * lean * end - lean * w) / (1.0 - lean).max(1e-3) } else { said }; (Some((w, (w - d) / 2.0)), d) }
+            (Head::Sunk, _) => (Some(q.sunk), said),
+            (Head::Cone, _) => (Some((q.cone, q.cone_deep(q.cone, said))), said),
         };
         if let Some((w, _)) = seat && w <= d + 1e-6 { return Err(Fault::new("The seat is not wider than the bore").fix(format!("Bore {}", mm((w * 0.6 * 2.0).round() / 2.0)), Mend::Set(at(s.id, "d"), (w * 0.6 * 2.0).round() / 2.0)).into()); }
-        let deep = match &h.h { Some(n) => self.size(s.id, "h", n, 10.0)?, None => self.far(&frame, -frame.z())? };
-        if deep == 0.0 { return no("The hole is beside the part"); }
+        if let Some(p) = tube && h.h.is_some() && deep < p.deep - 1e-6 { self.remark(Fault::new(format!("{} needs {} of thread", p.name, mm(p.deep))).fix(format!("Use {}", mm(p.deep.ceil())), Mend::Set(at(s.id, "h"), p.deep.ceil()))); }
         if let (Fit::Insert, Some((_, least))) = (&h.fit, q.insert) && h.h.is_some() && deep < least - 1e-6 { self.remark(Fault::new(format!("The insert for {} needs a depth of {}", q.name, mm(least))).fix(format!("Use {}", mm(least)), Mend::Set(at(s.id, "h"), least))); }
         if let Some((_, t)) = seat && t >= deep - 1e-6 { return Err(Fault::new("The seat is deeper than the hole").fix("Drill all the way", Mend::To(s.id, To::Through)).into()); }
+        // where it is narrowest, and how far down that is
+        let begins = seat.map_or(0.0, |s| s.1);
+        let mut last = (d / 2.0 - lean * (deep - begins), deep);
+        if last.0 < 1e-3 {
+            let point = begins + d / 2.0 / lean;
+            // on its way through it only has to be open as far as the part goes
+            if h.h.is_some() || point < self.exit(&frame, into)? + 1e-3 { return Err(Fault::new(format!("With this taper it comes to a point after {}", mm((point * 100.0).floor() / 100.0))).fix("Measure it at the narrow end", Mend::Small(s.id)).into()); }
+            last = (1e-3, point - 1e-3 / lean);
+        }
         let mut spots = vec![];
-        for p in &h.spots {
-            let m = Point2::new(self.num(&p.x)?, self.num(&p.y)?);
+        for (m, _) in &middles {
             match &h.circle {
-                None => spots.push(m),
+                None => spots.push(*m),
                 Some(c) => {
+                    let m = *m;
                     let (n, r, a) = (self.count(s.id, "n", &c.n, 1, 6)?, self.size(s.id, "circle", &c.d, 50.0)? / 2.0, self.num(&c.turn)?.to_radians());
                     let w = seat.map_or(d, |s| s.0);
                     if n > 1 && 2.0 * r * (std::f64::consts::PI / n as f64).sin() < w { self.remark(Fault::new(format!("{n} heads do not fit next to each other on ⌀{}", app_doc::sums::number(2.0 * r)))); }
@@ -685,22 +751,22 @@ impl<'a> Run<'a> {
                 }
             }
         }
-        let into = -frame.z();
         let place = |p: Point2| Frame::new(frame.to_world(Vec3::new(p.x, p.y, 0.0)), into, frame.x()).unwrap_or(frame);
-        for (i, p) in spots.iter().enumerate() {
-            let f = self.eng.own(s.id, number(i));
-            self.know(f, Knows::Hole { frame: place(*p), seat: seat.filter(|_| h.head == Head::Sunk), sink: seat.filter(|_| h.head == Head::Cone).map(|s| s.1) });
-        }
+        let own: Vec<u32> = (0..spots.len()).map(|i| self.eng.own(s.id, if h.circle.is_none() { middles[i].1 } else { number(i) })).collect();
+        for (f, p) in own.iter().zip(&spots) { self.know(*f, Knows::Hole { frame: place(*p), seat: seat.filter(|_| h.head == Head::Sunk), sink: seat.filter(|_| h.head == Head::Cone).map(|s| s.1), deep: last.1, drill: tube.filter(|p| p.tapers()).map(|p| p.deep) }); }
         // Half of the hole, seen from the side: x leads outwards, y into the material.
         let (r, blind) = (d / 2.0, h.h.is_some());
         let mut row = vec![(0.0, 0.0)];
         match (seat, &h.head) { (Some((w, t)), Head::Sunk) => row.extend([(w / 2.0, 0.0), (w / 2.0, t), (r, t)]), (Some((w, t)), _) => row.extend([(w / 2.0, 0.0), (r, t)]), _ => row.push((r, 0.0)) }
-        row.push((r, deep));
+        // the thread of a tapered pipe ends, and its drill goes on
+        if let Some(p) = tube.filter(|p| p.tapers()) { let t = p.deep.min(deep); last.0 = p.bore(t) / 2.0; if t < deep - 1e-6 { row.push((last.0, t)); } }
+        row.push(last);
         // A drill has a tip of 118 degrees.
-        row.push((0.0, if blind { deep + r / 59f64.to_radians().tan() } else { deep }));
+        row.push((0.0, if blind { last.1 + last.0 / 59f64.to_radians().tan() } else { last.1 }));
         let row: Vec<Point2> = row.into_iter().map(|(x, y)| Point2::new(x, y)).collect();
-        let first = self.eng.own(s.id, 0);
+        let first = own[0];
         let o = place(spots[0]).origin();
+        self.mouths.insert(s.id, spots.iter().fold(Vec3::ZERO, |a, p| a + place(*p).origin()) * (1.0 / spots.len() as f64));
         // its wall is sewn together where the language does it too: a thread that can be cut here can be cut there
         let x = into.any_perp().unwrap_or(frame.x());
         let side = Frame::new(o, x.cross(into), x).unwrap_or(frame);
@@ -708,11 +774,13 @@ impl<'a> Run<'a> {
         let one = self.one(key, first, |cx| Occt.revolve(cx, &Profile { frame: side, outer: (0..row.len()).map(|i| Seg2::Line { a: row[i], b: row[(i + 1) % row.len()] }).collect(), holes: vec![] }, o, into, TAU))?;
         let tools = spots.par_iter().enumerate().map(|(i, p)| {
             if i == 0 { return Ok(one.clone()); }
-            let (f, by) = (self.eng.own(s.id, number(i)), place(*p).origin() - o);
+            let (f, by) = (own[i], place(*p).origin() - o);
             self.one(Mix::new("shift").key(one.key).vec(by).int(f).done(), f, |cx| Occt.transform(cx, &one.body, &Transform::translation(by), &[(first, f)]))
         }).collect::<Do<Vec<_>>>()?;
         self.blend(s, tools, &Blend::Cut)?;
-        if h.fit == Fit::Thread { self.did.threads = self.tapped(s, q.name); }
+        self.did.drill = Some((d, last.0 * 2.0, tube.filter(|p| p.tapers()).map_or(last.1, |p| p.deep.min(last.1))));
+        self.did.spots = middles.iter().map(|m| m.0).collect();
+        if matches!(h.fit, Fit::Thread | Fit::Pipe) { self.did.threads = self.tapped(s, tube.map_or(q.name, |p| p.name)); }
         Ok(())
     }
 
@@ -911,15 +979,15 @@ impl<'a> Run<'a> {
     }
 
     // ---- again and again ----
-    /// Where the copies go; the first one stays where it is.
-    fn places(&self, s: &Step, how: &Array) -> Do<Vec<Transform>> {
+    /// Where the copies go, each with its place in both directions; the first one stays where it is.
+    fn places(&self, s: &Step, how: &Array) -> Do<Vec<((u32, u32), Transform)>> {
         match how {
             Array::Ring(Ring { axis, n, turn }) => {
                 let (o, d) = self.axis(axis, Vec3::ZERO)?;
                 let (n, turn) = (self.count(s.id, "n", n, 2, 4)?, self.num(turn)?);
                 if turn.abs() < 1e-6 { return Err(Fault::new("The angle has to be more than zero").fix("Use 360°", Mend::Set(at(s.id, "turn"), 360.0)).into()); }
                 let step = if turn.abs() > 360.0 - 1e-6 { 360f64.copysign(turn) / n as f64 } else { turn / (n - 1) as f64 };
-                (1..n).map(|i| Transform::rotation(o, d, (step * i as f64).to_radians()).ok_or_else(|| Fault::new("There is no axis to turn around").into())).collect()
+                (1..n).map(|i| Ok(((i, 0), Transform::rotation(o, d, (step * i as f64).to_radians()).ok_or_else(|| Fault::new("There is no axis to turn around"))?))).collect()
             }
             Array::Grid(Grid { a, n, gap, b, m, gap2 }) => {
                 let (u, v) = (self.axis(a, Vec3::ZERO)?.1, self.axis(b, Vec3::ZERO)?.1);
@@ -927,26 +995,55 @@ impl<'a> Run<'a> {
                 let (g, k) = (self.num(gap)?, self.num(gap2)?);
                 if n * m < 2 { return Err(Fault::new("The count has to be at least 2").fix("Use 3", Mend::Set(at(s.id, "n"), 3.0)).into()); }
                 if n > 1 && g.abs() < 1e-6 || m > 1 && k.abs() < 1e-6 { return Err(Fault::new("The copies need some space between them").fix("Use 20 mm", Mend::Set(at(s.id, if n > 1 && g.abs() < 1e-6 { "gap" } else { "gap2" }), 20.0)).into()); }
-                Ok((0..m).flat_map(|j| (0..n).map(move |i| (i, j))).skip(1).map(|(i, j)| Transform::translation(u * (g * i as f64) + v * (k * j as f64))).collect())
+                Ok((0..m).flat_map(|j| (0..n).map(move |i| (i, j))).skip(1).map(|(i, j)| ((i, j), Transform::translation(u * (g * i as f64) + v * (k * j as f64)))).collect())
             }
         }
     }
 
     /// Copies of shapes at other places, with names of their own. `from` counts what this step has copied so far.
-    fn copies(&mut self, id: u32, of: &[Made], places: &[Transform], from: &mut u32) -> Do<Vec<Vec<Made>>> {
+    fn copies(&mut self, id: u32, of: &[Made], places: &[Transform], from: &mut u32) -> Do<Vec<Vec<Made>>> { self.copies_but(id, of, &places.iter().map(|t| Some(*t)).collect::<Vec<_>>(), from, &HashMap::new()) }
+    /// The same, but some are left out and some are copies of something else, by their place in the list. What is left out keeps its names for itself.
+    fn copies_but(&mut self, id: u32, of: &[Made], places: &[Option<Transform>], from: &mut u32, other: &HashMap<usize, Special>) -> Do<Vec<Vec<Made>>> {
         let src: Vec<u32> = of.iter().flat_map(|m| features(&m.body)).collect::<BTreeSet<_>>().into_iter().collect();
         let mut out = vec![];
-        for t in places {
-            let map: Vec<(u32, u32)> = src.iter().map(|f| { *from += 1; (*f, self.eng.own(id, *from)) }).collect();
-            for (a, b) in &map { if let Some(k) = self.knows.get(a).cloned() { self.know(*b, Knows::Copy { of: k, back: t.inverse() }); } }
+        for (i, t) in places.iter().enumerate() {
+            let first = *from;
+            *from += src.len() as u32;
+            let Some(t) = t else { continue };
+            let own = other.get(&i);
+            let mut map: Vec<(u32, u32)> = vec![];
+            let list = own.map_or_else(|| src.clone(), |o| o.of.iter().flat_map(|m| features(&m.body)).collect::<BTreeSet<_>>().into_iter().collect());
+            for f in list {
+                let no = src.binary_search(&f).map_or_else(|_| 1 << 24 | (first + 1) << 8 | map.len() as u32, |k| first + 1 + k as u32);
+                map.push((f, self.eng.own(id, no)));
+            }
+            for (a, b) in &map { if let Some(k) = own.map_or(&self.knows, |o| &o.knows).get(a).cloned() { self.know(*b, Knows::Copy { of: k, back: t.inverse() }); } }
             self.did.copies.extend(map.iter().map(|(a, b)| (*b, *a)));
-            out.push((*t, map));
+            out.push((*t, map, own.map_or(of, |o| &o.of[..])));
         }
-        out.par_iter().map(|(t, map)| of.par_iter().map(|m| {
+        out.par_iter().map(|(t, map, of)| of.par_iter().map(|m| {
             let has = features(&m.body);
             let map: Vec<(u32, u32)> = map.iter().filter(|p| has.binary_search(&p.0).is_ok()).copied().collect();
             self.moved(m, t, &map)
         }).collect()).collect()
+    }
+    /// What a step would add or take away if some of its numbers, or of the sketches it is made of, were other ones.
+    fn instead(&self, id: u32, own: &[&Instead]) -> Do<(Vec<Tool>, HashMap<u32, Arc<Knows>>)> {
+        let mut p = self.part.clone();
+        let mut drawn = BTreeSet::new();
+        for q in own {
+            let Some(s) = p.step(q.of) else { continue };
+            let sketch = s.sketch().is_some();
+            let key = if q.key == "size" && sketch { Some(Which("size", q.no)) } else { s.numbers().iter().map(|n| n.0).find(|k| k.0 == q.key && k.1 == q.no) };
+            let name = s.name.clone();
+            let Some(key) = key else { self.remark(Fault::new(format!("A size of {name} that one copy had for itself is gone"))); continue };
+            p.set_text(&At::Step(q.of, key), &q.is.0).map_err(Fault::new)?;
+            if sketch { drawn.insert(q.of); }
+        }
+        let steps: Vec<Arc<Step>> = drawn.iter().chain([&id]).filter_map(|i| p.step(*i).cloned()).collect();
+        let mut r = Run { bodies: self.bodies.clone(), flats: self.flats.clone(), planes: self.planes.clone(), axles: self.axles.clone(), dots: self.dots.clone(), trails: self.trails.clone(), mouths: self.mouths.clone(), ways: self.ways.clone(), knows: self.knows.clone(), metals: self.metals.clone(), only_tools: true, ..Run::new(self.eng, &p, self.how) };
+        for s in &steps { r.step(s)?; }
+        Ok((r.tools.remove(&id).unwrap_or_default(), r.knows))
     }
     fn moved(&self, m: &Made, t: &Transform, map: &[(u32, u32)]) -> Do<Made> {
         let key = map.iter().fold(Mix::new("move").key(m.key).vec(t.point(Vec3::ZERO)).vec(t.vector(Vec3::X)).vec(t.vector(Vec3::Y)).vec(t.vector(Vec3::Z)), |k, (a, b)| k.int(*a).int(*b)).done();
@@ -960,22 +1057,32 @@ impl<'a> Run<'a> {
         Ok(v)
     }
 
-    fn repeat(&mut self, s: &Step, what: &[u32], bodies: &[Name], places: &[Transform], join: bool) -> Do<()> {
+    fn repeat(&mut self, s: &Step, what: &[u32], bodies: &[Name], places: &[Option<Transform>], other: &[(usize, Vec<Instead>)], join: bool) -> Do<()> {
         if what.is_empty() && bodies.is_empty() { return no("Pick what to repeat first"); }
         let which = self.named(bodies)?;
         let mut from = 0;
         for id in what {
             let Some(tools) = self.tools.get(id).cloned().filter(|t| !t.is_empty()) else { let n = self.part.step(*id).map_or("This step", |s| &s.name); return no(format!("{n} cannot be repeated on its own, only shapes and holes can")) };
             // In the order they were made, the same kind together.
-            for group in tools.chunk_by(|a, b| a.how == b.how) {
-                let of: Vec<Made> = group.iter().map(|t| Made { body: t.body.clone(), key: t.key }).collect();
-                let all = self.copies(s.id, &of, places, &mut from)?.into_iter().flatten().collect();
+            let mut own = vec![];
+            for (i, o) in other {
+                let sketches = self.part.step(*id).map(|s| s.uses()).unwrap_or_default();
+                let mine: Vec<&Instead> = o.iter().filter(|q| q.of == *id || sketches.contains(&q.of)).collect();
+                if mine.is_empty() { continue; }
+                let (tools, knows) = self.instead(*id, &mine).map_err(|e| match e { Stop::Fault(f) => Fault { why: format!("One copy has a size that does not work: {}", f.why), fixes: vec![], ..*f }.into(), e => e })?;
+                own.push((*i, tools, knows));
+            }
+            let made = |g: &[Tool]| -> Vec<Made> { g.iter().map(|t| Made { body: t.body.clone(), key: t.key }).collect() };
+            for (k, group) in tools.chunk_by(|a, b| a.how == b.how).enumerate() {
+                let of = made(group);
+                let special = own.iter().map(|(i, t, knows)| (*i, Special { of: t.chunk_by(|a, b| a.how == b.how).nth(k).map(made).unwrap_or_default(), knows: knows.clone() })).collect();
+                let all = self.copies_but(s.id, &of, places, &mut from, &special)?.into_iter().flatten().collect();
                 self.blend(s, all, &group[0].how)?;
             }
         }
         for i in which {
             let of = Made { body: self.bodies[i].body.clone(), key: self.bodies[i].key };
-            let all: Vec<Made> = self.copies(s.id, std::slice::from_ref(&of), places, &mut from)?.into_iter().flatten().collect();
+            let all: Vec<Made> = self.copies_but(s.id, std::slice::from_ref(&of), places, &mut from, &HashMap::new())?.into_iter().flatten().collect();
             // surfaces stay side by side
             if join && !of.body.sheet {
                 let f = self.eng.own(s.id, 0);
@@ -987,15 +1094,33 @@ impl<'a> Run<'a> {
         Ok(())
     }
     fn pattern(&mut self, s: &Step, p: &Pattern) -> Do<()> {
-        let places = self.places(s, &p.how)?;
+        let all = self.places(s, &p.how)?;
+        if let Array::Ring(r) = &p.how { let (n, turn) = (all.len() + 1, self.num(&r.turn)?); self.did.gap = if turn.abs() > 360.0 - 1e-6 { 360f64.copysign(turn) / n as f64 } else { turn / (n - 1) as f64 }; }
+        // each copy with what is said about it alone
+        let (mut places, mut own) = (vec![], vec![]);
+        let mut middle = None::<Aabb3>;
+        for b in p.what.iter().filter_map(|id| self.tools.get(id)).flatten().map(|t| &t.body).chain(self.bodies.iter().filter(|b| p.bodies.contains(&b.id)).map(|b| &b.body)) { let b = Self::bounds(b)?; middle = Some(middle.map_or(b, |m| m.union(b))); }
+        // a hole is seen where it begins, not in the middle of the part
+        let mouths: Vec<Vec3> = p.what.iter().filter_map(|id| self.mouths.get(id).copied()).collect();
+        let middle = if p.bodies.is_empty() && !mouths.is_empty() && mouths.len() == p.what.len() { mouths.iter().fold(Vec3::ZERO, |a, q| a + *q) * (1.0 / mouths.len() as f64) } else { middle.map_or(Vec3::ZERO, |b| b.center()) };
+        self.did.places.push(((0, 0), middle, true));
+        for (i, (at, t)) in all.into_iter().enumerate() {
+            let o = p.other.iter().find(|o| o.at == at);
+            let t = match o { Some(o) => t.then(&Transform::translation(Vec3::new(self.num(&o.x)?, self.num(&o.y)?, self.num(&o.z)?))), None => t };
+            let there = !p.skip.contains(&at);
+            self.did.places.push((at, t.point(middle), there));
+            if let Some(o) = o && !o.own.is_empty() && there { own.push((i, o.own.clone())); }
+            places.push(there.then_some(t));
+        }
+        if places.iter().all(Option::is_none) { self.remark(Fault::new("All copies are left out")); }
         self.did.axes = match &p.how { Array::Ring(r) => vec![self.axis(&r.axis, Vec3::ZERO)?], Array::Grid(g) => vec![self.axis(&g.a, Vec3::ZERO)?, self.axis(&g.b, Vec3::ZERO)?] };
-        self.repeat(s, &p.what, &p.bodies, &places, false)
+        self.repeat(s, &p.what, &p.bodies, &places, &own, false)
     }
     fn mirror(&mut self, s: &Step, m: &Mirror) -> Do<()> {
         let f = self.frame(&m.about)?;
         self.did.frame = Some(f);
         let t = Transform::mirror(f.origin(), f.z()).ok_or_else(|| Fault::new("There is no plane to mirror at"))?;
-        self.repeat(s, &m.what, &m.bodies, &[t], m.join)
+        self.repeat(s, &m.what, &m.bodies, &[Some(t)], &[], m.join)
     }
 
     // ---- whole bodies ----
@@ -1019,18 +1144,25 @@ impl<'a> Run<'a> {
     fn split(&mut self, s: &Step, q: &Split) -> Do<()> {
         let mut which: Vec<usize> = if q.bodies.is_empty() { (0..self.bodies.len()).collect() } else { self.named(&q.bodies)? };
         if which.is_empty() { return no("There is nothing solid yet"); }
+        if q.of != 0 {
+            let (wall, frame, span, shape) = self.blade(s, q.of, &which)?;
+            (self.did.frame, self.did.span, self.did.shapes) = (Some(frame), Some(span), vec![shape]);
+            return self.cleave(s, q, which, wall).map_err(|e| match e { Stop::Fault(f) if f.why.contains("does not go through") => no::<()>("The lines do not go through the part").unwrap_err(), e => e });
+        }
         if let Some(b) = &q.with {
             let [o] = self.sheets(&[*b], "Pick a surface or a plane to split with, or subtract it with Combine")?[..] else { return no("The surface to split with is gone") };
             which.retain(|i| *i != o);
             if which.is_empty() { return no("There is nothing else that it could split"); }
             let all = (0..self.bodies[o].faces.len()).collect();
-            return self.cleave(s, q, which, o, all);
+            self.did.sides = vec![(self.bodies[o].id, (0..self.bodies[o].faces.len()).collect())];
+            return self.cleave(s, q, which, (self.bodies[o].body.clone(), self.bodies[o].key, all));
         }
         // a curved face cuts with its own shape, a flat one with its whole plane
         if let On::Face(f) = &q.by && let (o, i) = self.face(f)? && !matches!(lies(&self.bodies[o].body)?[i].sits, Sits::Plane { .. }) {
             if q.bodies.is_empty() { which.retain(|i| *i != o); }
             if which.is_empty() || which.contains(&o) { return no("A curved face cannot split its own body. Pick the other bodies, or copy it with Surface first"); }
-            return self.cleave(s, q, which, o, vec![i]);
+            self.did.sides = vec![(self.bodies[o].id, vec![i])];
+            return self.cleave(s, q, which, (self.bodies[o].body.clone(), self.bodies[o].key, vec![i]));
         }
         let by = self.frame(&q.by)?;
         self.did.frame = Some(by);
@@ -1051,9 +1183,7 @@ impl<'a> Run<'a> {
     }
 
     /// Cuts these bodies with faces of another one, which stays.
-    fn cleave(&mut self, s: &Step, q: &Split, which: Vec<usize>, o: usize, faces: Vec<usize>) -> Do<()> {
-        let (tool, key) = (self.bodies[o].body.clone(), self.bodies[o].key);
-        self.did.sides = vec![(self.bodies[o].id, faces.clone())];
+    fn cleave(&mut self, s: &Step, q: &Split, which: Vec<usize>, (tool, key, faces): (Body, Key, Vec<usize>)) -> Do<()> {
         // both sides of a cut have the same shape in the same place, so each gets names of its own
         let (f, g) = (self.eng.own(s.id, 0), self.eng.own(s.id, 1));
         let all = which.par_iter().map(|i| {
@@ -1129,19 +1259,6 @@ impl<'a> Run<'a> {
             let k = if even { k.x } else { crate::metal::Metal::guess(&b.body).map_or(1.0, |t| t / q.t) };
             for v in [&mut q.t, &mut q.r, &mut q.slot, &mut q.gap] { *v *= k; }
         }
-        Ok(())
-    }
-
-    fn plane(&mut self, s: &Step, p: &Plane) -> Do<()> {
-        let f = self.frame(&p.from)?;
-        let f = f.with_origin(f.origin() + f.z() * self.num(&p.d)?);
-        let w = self.num(&p.angle)?;
-        let f = if w.abs() < 1e-9 { f } else {
-            let (o, d) = self.axis(&p.about, f.origin())?;
-            let t = Transform::rotation(o, d, w.to_radians()).unwrap_or(Transform::IDENTITY);
-            flat(t.point(f.origin()), t.direction(f.z()))
-        };
-        self.planes.insert(s.id, f);
         Ok(())
     }
 

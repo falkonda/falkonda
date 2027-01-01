@@ -332,17 +332,25 @@ impl Sheet {
         if ways.is_empty() { let p = wish.paper.unwrap_or(Paper::of(wish.unit)[4]); let up = wish.upright.unwrap_or(false); let s = wish.scale.unwrap_or(start); ways.push((p, up, s, squeeze(p.size(up), &sizes, &sides, s))); }
         // the first one on which every size finds a free place
         let mut best: Option<(usize, Sheet)> = None;
-        for (paper, upright, scale, at) in ways.into_iter().take(4) {
+        let filled = |(paper, upright, scale, at): (Paper, bool, f64, Vec<Vec2>)| {
             let mut s = sheet.clone();
             (s.paper, s.upright, s.scale, s.parts) = (paper, upright, scale, many);
             s.fill(all, main, &plans, &at);
             s.parts = listed;
-            let tight = s.draw(all).sizes.iter().filter(|q| q.tight).count();
+            (s.draw(all).sizes.iter().filter(|q| q.tight).count(), s)
+        };
+        for w in ways.iter().take(4) {
+            let (tight, s) = filled(w.clone());
             if best.as_ref().is_none_or(|b| tight < b.0) { best = Some((tight, s)); }
             if tight == 0 { break; }
         }
         let Some((_, mut sheet)) = best else { return sheet };
-        if !wish.flat { let scale = sheet.scale; sheet.picture(all, iso, scale); }
+        if wish.flat || sheet.picture(all, iso) { return sheet; }
+        // no room for the picture of the whole: a little smaller there may be
+        for w in ways.iter().filter(|w| w.0 == sheet.paper && w.2 < sheet.scale).take(2) {
+            let (tight, mut s) = filled(w.clone());
+            if tight == 0 && s.picture(all, iso) { return s; }
+        }
         sheet
     }
 
@@ -372,9 +380,11 @@ impl Sheet {
 
     /// The whole part in a corner that is free, seen from the front, the right and above, half as large. Where there is no such corner all
     /// other views move together to one side first.
-    fn picture(&mut self, all: &Solids, iso: Look, scale: f64) {
-        let Some(first) = SCALES.iter().position(|s| *s <= 0.5 * scale * (1.0 + 1e-9)) else { return };
-        let Some(b) = all.view(&iso, crate::solids::How { hidden: false, crumb: 0.0 }).bounds else { return };
+    /// Says whether it is there.
+    fn picture(&mut self, all: &Solids, iso: Look) -> bool {
+        let scale = self.scale;
+        let Some(first) = SCALES.iter().position(|s| *s <= 0.5 * scale * (1.0 + 1e-9)) else { return false };
+        let Some(b) = all.view(&iso, crate::solids::How { hidden: false, crumb: 0.0 }).bounds else { return false };
         let [views, rest] = self.taken(all);
         let on = views.iter().fold(Rect::EMPTY, |a, r| a.with(r));
         let inner = self.inner().grown(-8.0);
@@ -387,11 +397,12 @@ impl Sheet {
         // no further than it has to be
         let mut moves = std::iter::once(still).chain(ways.into_iter().flat_map(|d| [0.4, 0.7, 1.0].map(|k| d * k)).filter(|d| d.norm() >= 4.0));
         let found = moves.find_map(|d| Some((d, self.corner(&b, &[SCALES[first]], &taken, d)?))).or_else(|| Some((still, self.corner(&b, &SCALES[first..], &taken, still)?)));
-        let Some((d, (scale, r))) = found else { return };
+        let Some((d, (scale, r))) = found else { return false };
         for v in &mut self.views { v.at = v.at + d; }
         let off = (iso.at(all.bounds().center()) - b.mid()) * scale;
         let id = self.add(What::From(iso), r.mid() + Vec2::new(off.x, -off.y));
         if let Some(v) = self.view_mut(id) { v.scale = Some(scale); v.shade = true; v.smooth = false; }
+        true
     }
 
     /// The boxes around everything on the sheet: first what belongs to the views, then the title block and the tables.
@@ -399,6 +410,8 @@ impl Sheet {
         let d = self.draw(all);
         let inner = self.inner();
         let (table, view): (Vec<Rect>, Vec<Rect>) = { let (t, v): (Vec<_>, Vec<_>) = d.items.iter().partition(|i| i.layer == crate::drawing::Layer::Frame); (t.into_iter().map(|i| i.bounds()).collect(), v.into_iter().map(|i| i.bounds()).collect()) };
+        // also the empty middle of a view belongs to it: a plain plate is nothing but a rim
+        let view = view.into_iter().chain(d.views.iter().map(|v| v.on)).collect();
         [view, table.into_iter().filter(|r| r.min.y > inner.min.y + 1.0 && inner.grown(-1.0).has(r.mid())).chain(self.blocks()).collect()]
     }
 

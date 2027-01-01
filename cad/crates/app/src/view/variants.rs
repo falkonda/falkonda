@@ -25,7 +25,7 @@ const MORE: f32 = 32.0;
 
 /// How high it is, 0 while it is closed.
 pub fn high(a: &App) -> f32 {
-    let Some(w) = a.work().filter(|w| w.table.open && w.sketch.is_none() && !a.first) else { return 0.0 };
+    let Some(w) = a.work().filter(|w| w.table.open && !w.drawing() && !a.first) else { return 0.0 };
     if w.part.variants.is_empty() { return HEAD + 70.0; }
     HEAD + NAMES + rows(a, w) + END
 }

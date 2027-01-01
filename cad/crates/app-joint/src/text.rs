@@ -1,14 +1,15 @@
 //! An assembly as text, unchanged after a round trip.
 
 use crate::assembly::{Assembly, check_place};
+use crate::law::Law;
 use crate::model::*;
 use crate::pose::Place;
 use crate::words::{Refusal, say};
 use kern_math::Vec3;
 use std::fmt::Write;
 
-/// The version of the text that is written.
-const VERSION: u32 = 1;
+/// The newest version of the text. 2 knows gears by their teeth, cams, and links of more than two numbers; without them 1 is written.
+const VERSION: u32 = 2;
 
 /// A number so that reading it gives exactly the same one.
 fn exact(v: f64) -> String { if v == v.trunc() && v.abs() < 1e15 && !(v == 0.0 && v.is_sign_negative()) { format!("{v}") } else { format!("{v:?}") } }
@@ -26,7 +27,7 @@ fn kind_name(k: &Kind) -> &'static str { KINDS[match k { Kind::Rigid => 0, Kind:
 impl Assembly {
     /// Writes everything down, one thing in each line. Reading it back gives the same assembly to the last digit.
     pub fn to_text(&self) -> String {
-        let mut o = format!("assembly {VERSION} last {}\n", self.n);
+        let mut o = format!("assembly {} last {}\n", if self.links.iter().all(|l| !l.is_new()) { 1 } else { VERSION }, self.n);
         for c in &self.comps {
             let _ = write!(o, "{} {}", c.id, quote(&c.name));
             if let Some(h) = c.holder { let _ = write!(o, " in {h}"); }
@@ -51,6 +52,15 @@ impl Assembly {
         for l in &self.links {
             let _ = write!(o, "{} {} from {} {} to {} {} ratio {}", l.id, quote(&l.name), l.from.joint, l.from.k, l.to.joint, l.to.k, exact(l.ratio));
             if l.offset != 0.0 { let _ = write!(o, " offset {}", exact(l.offset)); }
+            for (v, r) in &l.with { let _ = write!(o, " with {} {} {}", v.joint, v.k, exact(*r)); }
+            let size = |teeth: bool| if teeth { "teeth" } else { "wide" };
+            match &l.how {
+                How::Plain => {}
+                How::Gears { a, b, teeth, inside } => { let _ = write!(o, " {} {} {} {}", if *inside { "ring" } else { "gears" }, size(*teeth), exact(*a), exact(*b)); }
+                How::Belt { a, b, teeth, crossed } => { let _ = write!(o, " {} {} {} {}", if *crossed { "crossed" } else { "belt" }, size(*teeth), exact(*a), exact(*b)); }
+                How::Rack { turn } => { let _ = write!(o, " rack {}", exact(*turn)); }
+                How::Cam(law) => { let _ = write!(o, " cam {}", law.values().len()); for v in law.values() { let _ = write!(o, " {}", exact(*v)); } }
+            }
             if !l.on { o.push_str(" off"); }
             o.push('\n');
         }
@@ -232,9 +242,27 @@ impl<'a> Line<'a> {
         self.expect("ratio")?;
         let ratio = self.number()?;
         let offset = if self.flag("offset") { self.number()? } else { 0.0 };
-        if from == to || !(1e-6..=1e6).contains(&ratio.abs()) { return self.bad("this link makes no sense"); }
-        let l = Link { id, name, from, to, ratio, offset, on: !self.flag("off") };
+        let mut with = vec![];
+        while self.flag("with") { with.push((Val { joint: self.id()?, k: self.count()?.min(9) as u8 }, self.number()?)); }
+        let mut how = How::Plain;
+        for (word, belt, other) in [("gears", false, false), ("ring", false, true), ("belt", true, false), ("crossed", true, true)] {
+            if !self.flag(word) { continue; }
+            let teeth = self.flag("teeth");
+            if !teeth { self.expect("wide")?; }
+            let (a, b) = (self.number()?, self.number()?);
+            how = if belt { How::Belt { a, b, teeth, crossed: other } } else { How::Gears { a, b, teeth, inside: other } };
+        }
+        if self.flag("rack") { how = How::Rack { turn: self.number()? }; }
+        if self.flag("cam") {
+            let n = self.count()?;
+            if n > 100_000 { return self.bad("its cam has too many values"); }
+            let at = (0..n).map(|_| self.number()).collect::<Result<Vec<_>, _>>()?;
+            let Some(law) = Law::new(at) else { return self.bad("its cam makes no sense") };
+            how = How::Cam(law);
+        }
+        let on = !self.flag("off");
         self.done()?;
-        Ok(l)
+        let l = a.linked(id, Couple { from, to, ratio, offset: Some(offset), how, with, name }).or_else(|_| self.bad("this link makes no sense"))?;
+        Ok(Link { on, ..l })
     }
 }

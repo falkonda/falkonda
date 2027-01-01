@@ -159,7 +159,7 @@ impl Front {
     /// and round again. So the numbers follow each other quickly, and still nothing needs the mouse.
     fn on_the_right(&mut self, back: bool) -> bool {
         let a = &self.app;
-        let about = a.work().is_some_and(|w| w.tool.is_some() || !w.sel.is_empty() || w.sketch.as_ref().is_some_and(|s| !s.sel.is_empty()));
+        let about = a.work().is_some_and(|w| w.tool.is_some() || !w.sel.is_empty() || w.sketch.as_ref().is_some_and(|s| !s.sel.is_empty()) || w.form.as_ref().is_some_and(|s| !s.sel.is_empty()));
         if !about || !a.right || a.sheet.is_some() || a.menu.is_some() || a.find.is_some() || a.ring.is_some() { return false; }
         let (s, now) = (a.stage(), self.ui.focused());
         let mut typed: Vec<(u64, Option<N>)> = vec![];
@@ -227,10 +227,11 @@ impl Front {
         let now = self.now();
         self.app.dots = self.ui.scale;
         let busy = self.app.tick(now);
+        let owed = self.app.rec_tick(self.ui.pressed(), self.ui.scale);
         if self.ui.tick() { self.app.dirty = true; }
         self.tip();
         if self.app.dirty { self.view(); }
-        self.stale |= busy || self.ui.dirty || self.app.work().is_some_and(|w| w.moved);
+        self.stale |= owed || busy || self.ui.dirty || self.app.work().is_some_and(|w| w.moved);
         busy
     }
     /// When to look again although nothing happened, in milliseconds since the start.
@@ -248,6 +249,7 @@ impl Front {
         for _ in 0..4 {
             self.app.dirty = false;
             self.app.sketch_ready();
+            self.app.form_ready();
             if let Some(w) = self.app.work_mut() { w.bar_ready(); }
             self.ui.look = look(self.app.t);
             self.ui.lit = self.app.menu.as_ref().map(|m| m.of);
@@ -310,6 +312,17 @@ impl Front {
     }
     pub fn picture(&mut self, d: &mut Draw, size: Size) -> Result<Vec<u8>, String> {
         let r = self.ready();
+        let guest = self.guest_picture(&d.gpu);
+        let scene = r.and_then(|(s, c)| self.app.work().map(|w| (&w.scene, s, c)));
+        let px = d.picture(size, &self.quads, &mut self.ui.studio.atlas, guest.as_ref().map_or(Behind::of(scene), Behind::Ready));
+        self.done(d);
+        px
+    }
+    /// The window as it is, but without one thing that lies on it.
+    pub fn picture_without(&mut self, d: &mut Draw, size: Size, thing: u64) -> Result<Vec<u8>, String> {
+        let r = self.ready();
+        let k = self.ui.scale;
+        if let Some(q) = self.ui.rect(thing) { let q = app_ui::geom::rect(q.x * k - 4.0, q.y * k - 4.0, q.w * k + 8.0, q.h * k + 8.0); self.quads.retain(|v| !(v[0] >= q.x && v[1] >= q.y && v[0] + v[2] <= q.right() && v[1] + v[3] <= q.bottom())); }
         let guest = self.guest_picture(&d.gpu);
         let scene = r.and_then(|(s, c)| self.app.work().map(|w| (&w.scene, s, c)));
         let px = d.picture(size, &self.quads, &mut self.ui.studio.atlas, guest.as_ref().map_or(Behind::of(scene), Behind::Ready));

@@ -27,6 +27,9 @@ impl Draw {
         Self { gpu, quads, stage, format }
     }
 
+    /// Makes ready one more thing that the first 3D picture would have to wait for. False if there is nothing left.
+    pub fn warm(&self) -> bool { self.stage.warm() }
+
     /// Milliseconds are for the program's own measuring.
     pub fn frame(&mut self, target: &wgpu::TextureView, size: Size, quads: &[Quad], atlas: &mut Atlas, behind: Behind<'_>) {
         let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("frame") });

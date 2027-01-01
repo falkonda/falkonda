@@ -2,7 +2,7 @@
 //!
 //! What a line makes is an ordinary step. Sums in it stay sums, and where the part has a flat face at the right place the
 //! step stands on that face, so it follows the part as if it had been made with a tool.
-use super::pencil::shapes;
+use super::pencil::{cage, shapes};
 use super::pick::topo;
 use super::write::{copies, marks, write_named};
 use super::{Script, num, sentence};
@@ -102,6 +102,8 @@ struct Reader<'a> {
 }
 
 /// The arguments of a call: those with a name, and the others in their order.
+const DRAWN: &str = "A line that is no edge is drawn first: make a sketch of it, and pick it in the window";
+
 struct Args<'e> { by: BTreeMap<&'e str, &'e Expr>, rest: Vec<&'e Expr> }
 
 /// The faces and edges of a few bodies, and what a selection can speak of on them.
@@ -126,6 +128,8 @@ fn main(d: Vec3) -> Option<(usize, bool)> { (0..3).find(|k| part_of(d, *k).abs()
 
 // ---- numbers that stay sums ----
 fn exact(v: f64) -> Num { Num(num(v)) }
+/// Whether a form has no open border.
+fn shut(c: &kern_form::Cage) -> bool { c.check().is_ok_and(|n| n.closed()) }
 fn zero() -> Num { Num::from(0.0) }
 fn plain(n: &Num) -> Option<f64> { if sums::plain(&n.0) { sums::evaluate(&n.0, &|_| None).ok() } else { None } }
 fn nothing(n: &Num) -> bool { plain(n) == Some(0.0) }
@@ -326,6 +330,12 @@ impl<'a> Reader<'a> {
                 self.christen(word);
                 return Ok(self.ready(format!("New surface, {word}")));
             }
+            Ex::Call { name, args } if &**name == "blend" => {
+                let does = self.between(args, false)?;
+                self.make(does);
+                self.christen(word);
+                return Ok(self.ready(format!("New surface, {word}")));
+            }
             Ex::Call { name, args } if &**name == "ruled" => {
                 let q = self.strips(args, &[])?;
                 self.make(Does::Ruled(Ruled { sew: false, ..q }));
@@ -336,6 +346,7 @@ impl<'a> Reader<'a> {
             _ => {}
         }
         if self.bodies(e).is_some() { return Err(format!("{} and {word} would be the same body. Move the copy: {word}={}.at(50,0,0)", self.text(e), self.text(e))); }
+        if let Some(f) = self.soft(e, Blend::New)? { let open = !shut(&f.cage.0); self.make(Does::Clay(f)); self.christen(word); return Ok(self.ready(format!("New {}, {word}", if open { "surface" } else { "body" }))); }
         let l = self.lump(e)?;
         self.set(l, Blend::New, &[])?;
         self.christen(word);
@@ -344,7 +355,7 @@ impl<'a> Reader<'a> {
     /// The new body gets the name of its variable as well, unless that is the usual one.
     fn christen(&mut self, word: &str) {
         if word == "b" { return; }
-        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_)))) else { return };
+        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !s.does.helps() && !matches!(s.does, Does::Sketch(_)))) else { return };
         let b = Name { step: id, piece: 0 };
         let look = app_doc::BodyLook { name: sentence(&word.replace('_', " "), None), ..self.next.look(b) };
         self.next.set_look(b, look);
@@ -387,6 +398,7 @@ impl<'a> Reader<'a> {
             self.make(Does::Mirror(Mirror { what: vec![], bodies: of, about, join: true }));
             return Ok(self.ready("Mirrored and joined"));
         }
+        if let Some(f) = self.soft(e, how.clone())? { self.make(Does::Clay(f)); return Ok(self.ready(done)); }
         let l = self.lump(e)?;
         self.set(l, how, &of)?;
         Ok(self.ready(done))
@@ -415,6 +427,8 @@ impl<'a> Reader<'a> {
                     ("offset", _) => self.moved_faces(&of, args, first.map(|f| f.1)),
                     ("hole", _) => self.hole(&of, args, first.map(|f| f.1)),
                     ("thicken", None) => self.thicker(of, args),
+                    ("match", None) => self.brought(of, args),
+                    ("untrim", _) => self.whole(of, args, first.map(|f| f.1)),
                     ("extend", _) => self.further(of, args, first.map(|f| f.1)),
                     ("split", None) => Err(format!("Give both parts a name: low,high={}", self.text(e))),
                     ("surface", _) => Err(format!("Give it a name: s={}", self.text(e))),
@@ -761,13 +775,16 @@ impl<'a> Reader<'a> {
     fn sewn(mut self, args: &[Arg]) -> Say<Said> {
         self.name = None;
         let mut a = Args::new(args);
-        if let Some(i) = a.rest.iter().position(|e| matches!(&e.kind, Ex::Call { name, .. } if matches!(&**name, "patch" | "ruled"))) {
+        if let Some(i) = a.rest.iter().position(|e| matches!(&e.kind, Ex::Call { name, .. } if matches!(&**name, "patch" | "ruled" | "blend"))) {
             let Ex::Call { name, args } = &a.rest.remove(i).kind else { return Err("What should be sewn?".into()) };
             let mut others = vec![];
             for e in std::mem::take(&mut a.rest) { others.extend(self.bodies(e).ok_or_else(|| format!("Nothing is called {}", self.text(e)))?); }
             a.end("sew")?;
-            let does = if &**name == "patch" { Does::Patch(self.over(args, &others)?) } else { Does::Ruled(self.strips(args, &others)?) };
-            let said = if matches!(does, Does::Patch(_)) { "Patched" } else { "A strip stands on it" };
+            let (does, said) = match &**name {
+                "patch" => (Does::Patch(self.over(args, &others)?), "Patched"),
+                "blend" => (self.between(args, true)?, "A surface joins them"),
+                _ => (Does::Ruled(self.strips(args, &others)?), "A strip stands on it"),
+            };
             self.on = others;
             self.make(does);
             return Ok(self.ready(said));
@@ -823,13 +840,113 @@ impl<'a> Reader<'a> {
         let mut a = Args::new(args);
         self.called(&mut a)?;
         let mut q = Patch { smooth: self.yes(a.take("smooth"))?, ..Patch::default() };
+        if a.take("through").is_some() { return Err(DRAWN.into()); }
+        let (joins, each) = a.take("join").map(|e| self.joints(e)).transpose()?.unwrap_or_default();
+        if each && joins.len() != a.rest.len() { return Err(format!("join takes one word for all, or one for each of the {} lines", a.rest.len())); }
         if let Some(e) = a.take("bulge") { let n = self.num(e)?; q.bulge = times(&n, 100.0); }
         let mut around: Vec<Name> = vec![];
-        for e in std::mem::take(&mut a.rest) { self.rims(e, "A patch takes open edges or a whole surface here, such as patch(b.edges(top))", &mut q.edges, &mut q.bodies, &mut around)?; }
+        let mut runs = vec![];
+        for e in std::mem::take(&mut a.rest) {
+            let from = q.edges.len();
+            self.rims(e, "A patch takes open edges or a whole surface here, such as patch(b.edges(top))", &mut q.edges, &mut q.bodies, &mut around)?;
+            if each && from == q.edges.len() { return Err("With a join for each line, name the edges, such as b.edges(top)".into()); }
+            runs.push(from..q.edges.len());
+        }
+        if let Some(usual) = joins.first() {
+            // what most of the edges do is said once
+            let many = |j: &Joint| runs.iter().zip(&joins).filter(|r| r.1 == j).map(|r| r.0.len()).sum::<usize>();
+            let usual = if each { joins.iter().rev().max_by_key(|j| many(j)).unwrap_or(usual).clone() } else { usual.clone() };
+            (q.smooth, q.bend) = (usual != Joint::Touch, usual == Joint::Bend);
+            if each { for (r, j) in runs.into_iter().zip(joins) { if j != usual { q.odd.extend(q.edges[r].iter().map(|e| (*e, j.clone()))); } } }
+        }
         a.end("patch")?;
         if q.edges.is_empty() && q.bodies.is_empty() { return Err("What should it fill? For example patch(b.edges(top))".into()); }
         if !others.is_empty() && (around.iter().any(|b| !others.contains(b)) || others.iter().any(|b| !around.contains(b))) { return Err("A patch is sewn to the surfaces around it. Make the patch first, p=patch(...), and sew the rest afterwards".into()); }
         Ok(q)
+    }
+
+    /// `"touch"`, `"tangent"` or `"curvature"`, once or in a list. Also whether it was a list.
+    fn joints(&self, e: &Expr) -> Say<(Vec<Joint>, bool)> {
+        let one = |e: &Expr| match &e.kind {
+            Ex::Str(s) if &**s == "touch" => Ok(Joint::Touch),
+            Ex::Str(s) if &**s == "tangent" => Ok(Joint::Flow),
+            Ex::Str(s) if &**s == "curvature" => Ok(Joint::Bend),
+            _ => Err("join is \"touch\", \"tangent\" or \"curvature\"".to_string()),
+        };
+        Ok(match &e.kind { Ex::List(l) => (l.iter().map(one).collect::<Say<_>>()?, true), _ => (vec![one(e)?], false) })
+    }
+
+    /// One line of a surface: edges of a body.
+    fn rail(&self, e: &Expr, how: Joint) -> Say<Rail> {
+        if matches!(&e.kind, Ex::Call { name, .. } if matches!(&**name, "path" | "spline" | "helix")) { return Err(DRAWN.into()); }
+        let (mut edges, mut bodies) = (vec![], vec![]);
+        self.rims(e, "Each line is edges here, such as a.edges(top)", &mut edges, &mut bodies, &mut vec![])?;
+        if !bodies.is_empty() || edges.is_empty() { return Err(format!("Which edges of it? For example {}.edges(top)", self.text(e))); }
+        Ok(Rail { edges, how, ..Rail::default() })
+    }
+
+    /// What `blend(...)` makes: a surface between two lines, or through more of them.
+    fn between(&mut self, args: &[Arg], sew: bool) -> Say<Does> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let along = a.take("along").map(|e| match &e.kind { Ex::List(l) => l.iter().map(|e| self.rail(e, Joint::Touch)).collect::<Say<Vec<_>>>(), _ => Ok(vec![self.rail(e, Joint::Touch)?]) }).transpose()?.unwrap_or_default();
+        let (join, strength) = (a.take("join"), a.take("strength"));
+        let across = std::mem::take(&mut a.rest).into_iter().map(|e| self.rail(e, Joint::Bend)).collect::<Say<Vec<_>>>()?;
+        a.end("blend")?;
+        if across.len() < 2 { return Err("From where to where? For example blend(a.edges(top),b.edges(bottom))".into()); }
+        let (mut across, mut along) = (across, along);
+        // the first and the last of both, as many as are said
+        fn put(across: &mut [Rail], along: &mut [Rail], k: usize, f: impl FnOnce(&mut Rail)) { let l = if k < 2 { across } else { along }; if let Some(r) = if k % 2 == 0 { l.first_mut() } else { l.last_mut() } { f(r); } }
+        if let Some(e) = join {
+            let (l, each) = self.joints(e)?;
+            if each && !(l.len() == 2 || l.len() == 4 && !along.is_empty()) { return Err("join takes one word, or two for the first and the last line, or four with along".into()); }
+            for k in 0..if each { l.len() } else { 2 } { let j = l[if each { k } else { 0 }].clone(); put(&mut across, &mut along, k, |r| r.how = j); }
+        }
+        if let Some(e) = strength {
+            let l: Vec<Num> = match &e.kind { Ex::List(l) => l.iter().map(|e| self.num(e)).collect::<Say<_>>()?, _ => { let n = self.num(e)?; vec![n.clone(), n] } };
+            if !(l.len() == 2 || l.len() == 4 && !along.is_empty()) { return Err("strength takes one number, or two for the first and the last line, or four with along".into()); }
+            for (k, n) in l.iter().enumerate() { let n = times(n, 100.0); put(&mut across, &mut along, k, |r| r.pull = n); }
+        }
+        if across.len() > 2 { return Ok(Does::Net(Net { a: across, b: along, sew })); }
+        let b = across.pop().unwrap_or_default();
+        Ok(Does::Span(app_doc::steps::Span { a: across.pop().unwrap_or_default(), b, along, sew }))
+    }
+
+    /// Open edges of one surface, all of them if nothing is said.
+    fn open_ones(&self, of: &[Name], a: &Args<'_>, first: Option<&[Arg]>) -> Say<Vec<app_doc::Edge>> {
+        let l = self.look(of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, a)?, first) { (Some(a), Some(b)) => Some(Sel::And(vec![b, a])), (a, b) => a.or(b) };
+        let Some(s) = s else { return Ok(vec![]) };
+        Ok(self.fits(&l, &s, What::Edges)?.iter().filter_map(|i| { let (b, k) = Self::there(&l, What::Edges, *i); pick_edge(l.of[b], k) }).filter_map(|p| if let Pick::Edge(e) = p { Some(e) } else { None }).collect())
+    }
+
+    /// `s.match(a.edges(top),bottom)`: an edge moves onto another one.
+    fn brought(mut self, of: Vec<Name>, args: &[Arg]) -> Say<Said> {
+        const HOW: &str = "Onto which edge? For example s.match(a.edges(top),bottom)";
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let how = match a.take("join") { Some(e) => match self.joints(e)? { (l, false) => l[0].clone(), _ => return Err("One edge takes one join".into()) }, None => Joint::Bend };
+        let (reach, pull) = (a.take("reach").map(|e| self.num(e)).transpose()?, a.take("strength").map(|e| self.num(e)).transpose()?);
+        if a.rest.is_empty() { return Err(HOW.into()); }
+        let to = a.rest.remove(0);
+        let mut q = Match { to: self.rail(to, how)?, ..Match::default() };
+        if let Some(n) = reach { q.reach = times(&n, 100.0); }
+        if let Some(n) = pull { q.to.pull = times(&n, 100.0); }
+        q.edges = self.open_ones(&of, &a, None)?;
+        if q.edges.is_empty() { return Err("Which edge moves? For example s.match(a.edges(top),bottom)".into()); }
+        self.make(Does::Match(q));
+        Ok(self.ready("The edge lies on the other one"))
+    }
+
+    /// `s.untrim()`, or only at the edges that are said.
+    fn whole(mut self, of: Vec<Name>, args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let edges = self.open_ones(&of, &a, first)?;
+        let bodies = if edges.is_empty() { of } else { vec![] };
+        self.make(Does::Untrim(Untrim { edges, bodies }));
+        Ok(self.ready("It is whole again"))
     }
 
     /// Lets surfaces go on beyond open edges.
@@ -1241,11 +1358,24 @@ impl Reader<'_> {
             _ => self.pull(&l, how, of, k, along, c)?,
         };
         match more {
-            Some(More::Around { axis, n, turn }) => { self.make(Does::Pattern(Pattern { what: vec![id], bodies: vec![], how: Array::Ring(app_doc::steps::Ring { axis, n, turn }) })); }
-            Some(More::Grid { n, gap, m, gap2 }) => { self.make(Does::Pattern(Pattern { what: vec![id], bodies: vec![], how: Array::Grid(Grid { a: Axis::X, n, gap, b: Axis::Y, m, gap2 }) })); }
+            Some(More::Around { axis, n, turn }) => { self.make(Does::Pattern(Pattern { what: vec![id], bodies: vec![], how: Array::Ring(app_doc::steps::Ring { axis, n, turn }), ..Default::default() })); }
+            Some(More::Grid { n, gap, m, gap2 }) => { self.make(Does::Pattern(Pattern { what: vec![id], bodies: vec![], how: Array::Grid(Grid { a: Axis::X, n, gap, b: Axis::Y, m, gap2 }), ..Default::default() })); }
             _ => {}
         }
         Ok(())
+    }
+
+    /// A soft form, as `form(box(60,40,30)).pull(10,top).solid()`: its cage becomes a step that is shaped on by hand.
+    fn soft(&self, e: &Expr, how: Blend) -> Say<Option<Clay>> {
+        let mut root = e;
+        while let Ex::Method { recv, .. } = &root.kind { root = recv; }
+        if !matches!(&root.kind, Ex::Call { name, .. } if &**name == "form") { return Ok(None); }
+        let end = match &e.kind { Ex::Method { recv, name, .. } if matches!(&**name, "solid" | "surface") => Some((&**recv, &**name)), _ => None };
+        let Some((of, what)) = end else { return Err(format!("A form is soft until it ends with .solid(): {}.solid(). Holes and fillets come after that.", self.text(e))) };
+        let cage = cage(&self.before(), self.text(of))?;
+        if what == "solid" && !shut(&cage) { return Err("This form is open, so it holds no solid. Close it with .fill(), or end it with .surface()".into()); }
+        if what == "surface" && how != Blend::New { return Err("A surface can't be added or cut away. Give it a name of its own.".into()); }
+        Ok(Some(Clay { cage: app_doc::steps::Caged(cage), result: how, ..Clay::default() }))
     }
 
     /// The outline of a shape where it lies in the space.

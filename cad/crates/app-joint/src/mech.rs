@@ -6,7 +6,8 @@
 //! Links between numbers go first: each writes one number as a multiple of another.
 
 use crate::assembly::Assembly;
-use crate::model::Kind;
+use crate::law::Law;
+use crate::model::{How, Kind, Unit};
 use crate::pose::Rt;
 use kern_math::{Aabb3, Vec3};
 use std::collections::VecDeque;
@@ -76,11 +77,31 @@ pub struct Var {
 #[derive(Clone, Copy, Debug)]
 pub struct Branch { pub body: u32, pub from: u32, pub edge: u32, pub ahead: bool }
 
+/// A link that no ratio alone can tell, such as a cam: `Σ f · number + law(number) + o` has to be 0.
+#[derive(Clone, Debug)]
+pub struct Row {
+    /// Its place among the links, counted on behind the joints.
+    pub link: u32,
+    /// Numbers of joints with their factors.
+    pub terms: Vec<(u32, f64)>,
+    /// The number a cam turns by, what it makes of it, and how much of what the user sees is one of what it leads.
+    pub law: Option<(u32, Law, f64)>,
+    pub o: f64,
+    /// It is told as an angle.
+    pub turns: bool,
+}
+impl Row {
+    /// Every number in it, the one of the law last.
+    pub fn dofs(&self) -> impl Iterator<Item = u32> + '_ { self.terms.iter().map(|t| t.0).chain(self.law.iter().map(|l| l.0)) }
+}
+
 /// Joints that lead back to where they began.
 #[derive(Clone, Debug)]
 pub struct Loop {
     /// Edges, each with whether it is gone through from a to b.
     pub steps: Vec<(u32, bool)>,
+    /// It is no way through joints but this one of [`Mech::rows`].
+    pub row: u32,
     /// Where the gap is measured, seen from the first body, and how much a gap there counts.
     pub at: Vec3,
     pub scale: f64,
@@ -117,6 +138,7 @@ pub struct Mech {
     pub root: Vec<u32>,
     pub loops: Vec<Loop>,
     pub groups: Vec<Group>,
+    pub rows: Vec<Row>,
     pub state: State,
     /// Numbers of screws that would be some full turns away if they went by the angle they had before and not by where the parts are.
     pub turns: Vec<(u32, f64)>,
@@ -132,7 +154,7 @@ impl Mech {
         let mut m = Self {
             pieces: vec![Piece { top: NONE, body: 0, rel: Rt::HOME, was: Rt::HOME, real: true }],
             piece_of: vec![], inner: vec![], bodies: vec![], edges: vec![], edge_of: vec![NONE; asm.joints.len()], dofs: vec![], vars: vec![], tree: vec![], branch: vec![], root: vec![],
-            loops: vec![], groups: vec![], state: State::default(), turns: vec![], size: 1.0, wrong: vec![],
+            loops: vec![], groups: vec![], rows: vec![], state: State::default(), turns: vec![], size: 1.0, wrong: vec![],
         };
         m.cut(asm);
         let joints: Vec<usize> = (0..asm.joints.len()).filter(|&i| only.is_none_or(|o| o[i]) && asm.sleeps(&asm.joints[i]).is_none()).collect();
@@ -274,7 +296,7 @@ impl Mech {
         let mut told: Vec<(usize, u32)> = vec![];
         let mut bad: Vec<usize> = vec![];
         let same = |a: f64, b: f64| (a - b).abs() <= 1e-9 * (1.0 + a.abs());
-        for (i, l) in asm.links.iter().enumerate().filter(|(i, l)| l.on && only.is_none_or(|o| o[asm.joints.len() + i])) {
+        for (i, l) in asm.links.iter().enumerate().filter(|(i, l)| l.on && l.is_plain() && only.is_none_or(|o| o[asm.joints.len() + i])) {
             let at = |v: crate::model::Val| {
                 let e = asm.joint_index(v.joint).map(|j| self.edge_of[j]).filter(|e| *e != NONE)?;
                 Some((self.edges[e as usize].dof as usize + v.k as usize, self.edges[e as usize].kind.values()[v.k as usize].0.factor()))
@@ -300,6 +322,27 @@ impl Mech {
                 known[ra] = known[ra].or(Some(v));
             }
             up[rb] = (ra as u32, s, o);
+        }
+
+        // cams and sums of several numbers are held like loops are
+        for (i, l) in asm.links.iter().enumerate().filter(|(i, l)| l.on && !l.is_plain() && only.is_none_or(|o| o[asm.joints.len() + i])) {
+            let at = |v: crate::model::Val| {
+                let e = asm.joint_index(v.joint).map(|j| self.edge_of[j]).filter(|e| *e != NONE)?;
+                let u = self.edges[e as usize].kind.values()[v.k as usize].0;
+                Some((self.edges[e as usize].dof + u32::from(v.k), u))
+            };
+            let Some((b, u)) = at(l.to) else { continue };
+            let Some(mut terms) = l.with.iter().map(|(v, r)| at(*v).map(|(d, w)| (d, r * w.factor() / u.factor()))).collect::<Option<Vec<_>>>() else { continue };
+            let Some((a, w)) = at(l.from) else { continue };
+            let law = if let How::Cam(law) = &l.how { Some((a, law.clone(), u.factor())) } else { terms.push((a, l.ratio * w.factor() / u.factor())); None };
+            terms.push((b, -1.0));
+            self.rows.push(Row { link: (asm.joints.len() + i) as u32, terms, law, o: l.offset / u.factor(), turns: u == Unit::Degrees });
+        }
+
+        // a cam lifts its rod by what its law says, however close together the joints themselves are
+        for r in self.rows.iter().filter(|r| !r.turns) {
+            let (lo, hi) = r.law.as_ref().map_or((0.0, 0.0), |l| l.1.reach());
+            self.size = self.size.max(lo.abs().max(hi.abs())).max(r.o.abs());
         }
 
         // what is still open, with its limits
@@ -414,13 +457,13 @@ impl Mech {
             None
         };
         let mut most = 0;
-        let mut loops: Vec<Vec<(u32, bool)>> = vec![];
+        let mut loops: Vec<(Vec<(u32, bool)>, u32)> = vec![];
         while !left.is_empty() {
             let had = left.len();
             left.retain(|&i| {
                 let e = &self.edges[i as usize];
                 let Some(back) = way(&next, e.b, e.a, most) else { return true };
-                loops.push(std::iter::once((i, true)).chain(back).collect());
+                loops.push((std::iter::once((i, true)).chain(back).collect(), NONE));
                 if e.a != e.b { join(&mut next, i, e); }
                 false
             });
@@ -434,7 +477,8 @@ impl Mech {
         // which numbers they share
         let mut up: Vec<u32> = (0..self.vars.len() as u32).collect();
         fn find(up: &mut [u32], mut v: u32) -> u32 { while up[v as usize] != v { up[v as usize] = up[up[v as usize] as usize]; v = up[v as usize]; } v }
-        let its = |l: &[(u32, bool)]| -> Vec<u32> { l.iter().flat_map(|&(e, _)| { let e = &self.edges[e as usize]; e.dof..e.dof + e.n }).map(|d| self.dofs[d as usize].var).filter(|v| *v != NONE).collect() };
+        loops.extend((0..self.rows.len() as u32).map(|r| (vec![], r)));
+        let its = |l: &(Vec<(u32, bool)>, u32)| -> Vec<u32> { l.0.iter().flat_map(|&(e, _)| { let e = &self.edges[e as usize]; e.dof..e.dof + e.n }).chain(self.rows.get(l.1 as usize).into_iter().flat_map(Row::dofs)).map(|d| self.dofs[d as usize].var).filter(|v| *v != NONE).collect() };
         for l in &loops { for w in its(l).windows(2) { let (a, b) = (find(&mut up, w[0]), find(&mut up, w[1])); up[a.max(b) as usize] = a.min(b); } }
         let mut group = vec![NONE; self.vars.len()];
         for l in loops {
@@ -445,8 +489,8 @@ impl Mech {
                 g = group[r];
                 self.groups[g as usize].loops.push(self.loops.len() as u32);
             }
-            let (at, wide) = self.extent(&l);
-            self.loops.push(Loop { steps: l, at, scale: wide, arm: 0.0, group: g });
+            let (at, wide) = if l.1 == NONE { self.extent(&l.0) } else { (Vec3::ZERO, self.size) };
+            self.loops.push(Loop { steps: l.0, row: l.1, at, scale: wide, arm: 0.0, group: g });
         }
         for v in 0..self.vars.len() {
             let g = group[find(&mut up, v as u32) as usize];
@@ -470,7 +514,6 @@ impl Mech {
     /// a spindle or a pin, moves nothing and counts little: else a nut on a fine thread would seem hard to move. Of numbers that are
     /// linked the slow ones count, however fast a motor turns behind its gears.
     fn weigh(&mut self) {
-        use crate::model::Unit;
         // what takes hold of each body: the joint, where, along which axis, whether it lets the body spin, and whether the axis counts
         let mut on: Vec<Vec<(u32, Vec3, Vec3, bool, bool)>> = vec![vec![]; self.bodies.len()];
         for (i, e) in self.edges.iter().enumerate() {

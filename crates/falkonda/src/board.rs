@@ -140,6 +140,8 @@ impl Board {
                 desk::Wish::Close => self.wishes.push(Wish::Close),
                 desk::Wish::Home => self.wishes.push(Wish::Home),
                 desk::Wish::Shade(s) => self.wishes.push(Wish::Dress(Dress { dark: s != Shade::Light, clear: s == Shade::Strong })),
+                desk::Wish::Problem => self.wishes.push(Wish::Problem),
+                desk::Wish::Fault => self.wishes.push(Wish::Fault),
                 desk::Wish::Newer => self.wishes.push(Wish::Newer),
                 desk::Wish::Beside(b) => self.wishes.push(Wish::Beside(b.path, b.is_new)),
             }

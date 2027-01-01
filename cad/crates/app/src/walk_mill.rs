@@ -120,7 +120,7 @@ fn a_step_left_out_is_told() {
     d.go("key Ctrl Z; wait 300");
     assert!((d.cuts().plan().secs() - had).abs() < 1e-6);
     d.go(&format!("click {name}; wait 300; click Change its numbers; wait 300"));
-    assert!(d.mill().tool.is_some() && d.says("Turns"));
+    assert!(d.mill().tool.is_some() && d.says("Spindle speed"));
 }
 
 /// Every setting to its ends and back, one after the other and quickly: no crash, always a plan that belongs to what is asked.

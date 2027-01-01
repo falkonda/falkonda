@@ -12,11 +12,11 @@ use std::sync::Arc;
 pub enum Group { Walls, Filling, Flat, Hold, First, Moves }
 impl Group {
     pub const ALL: [Group; 6] = [Group::Walls, Group::Filling, Group::Flat, Group::Hold, Group::First, Group::Moves];
-    pub fn name(self) -> &'static str { match self { Group::Walls => "Walls", Group::Filling => "Filling", Group::Flat => "Top and bottom", Group::Hold => "Support", Group::First => "First layer", Group::Moves => "Moves in between" } }
+    pub fn name(self) -> &'static str { match self { Group::Walls => "Walls", Group::Filling => "Infill", Group::Flat => "Top and bottom", Group::Hold => "Support", Group::First => "First layer", Group::Moves => "Moves in between" } }
     /// Where a strand belongs. All of the first layer counts as one, because it is laid slowly.
     pub fn of(k: Kind, first: bool) -> Group { if first { return Group::First; } match k { Kind::Outer | Kind::Inner => Group::Walls, Kind::Infill => Group::Filling, Kind::Solid => Group::Flat, Kind::Support => Group::Hold, Kind::Brim => Group::First } }
 }
-pub fn kind_name(k: Kind) -> &'static str { match k { Kind::Outer => "Outer wall", Kind::Inner => "Inner wall", Kind::Infill => "Filling", Kind::Solid => "Top and bottom", Kind::Support => "Support", Kind::Brim => "Brim" } }
+pub fn kind_name(k: Kind) -> &'static str { match k { Kind::Outer => "Outer wall", Kind::Inner => "Inner wall", Kind::Infill => "Infill", Kind::Solid => "Top and bottom", Kind::Support => "Support", Kind::Brim => "Brim" } }
 
 /// The colours of the page. Each kind of strand has its own, quiet enough that the shape is still seen.
 pub struct Inks { pub plate: Color, pub ink: Color, pub wall: Color, pub wall2: Color, pub fill: Color, pub flat: Color, pub hold: Color, pub first: Color, pub moves: Color, pub dim: Color }
