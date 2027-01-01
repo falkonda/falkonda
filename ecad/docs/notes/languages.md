@@ -37,6 +37,16 @@ An engine gives `Said` for everything that the window shows, never a finished `S
   sentence for each word.
 - Importers: `report.add(level, word!(…))`, and `report.item(level, sentence, thing)`, where the thing may be a name or a `Said`.
 - Comparing two texts of a simulation or a check: compare the English ones.
+- A `From<&str>` and `From<String>` exist too, and what comes in by them stays English. `Said::known` for a fixed text, `Said::same` or
+  `Said::name` for what is the same everywhere, `Word(text)` where it is drawn.
+
+The compiler finds what was lost on such ways, if it is asked. In `say/src/lib.rs` put `#[cfg(any())]` in front of one of these, never to be
+committed, and read what `cargo check -p ecad-app --keep-going` says:
+
+1. `From<Said> for String`: texts that turn into English and go on as such. `ecad-cli` may be emptied meanwhile, it needs them.
+2. `From<String> for Said`: sentences that were put together before. Sizes and names may come that way.
+3. `From<&str> for Said` and `Say` for `str`, `String` and `Cow`: fixed texts that are drawn as they are, such as the name of a tool.
+   Many of these are names of buttons for tests, or names of parts and nets, and are right.
 
 What stays English on purpose: netlists and messages of SPICE, files and drawings for the factory and for cables, tables as CSV, names of
 rules and the files of rules, KiCad's own words for its findings (`describe.rs` in `drc` and `erc`) and for mistakes in rules, program files with pins,
