@@ -85,7 +85,7 @@ fn rows<T>(all: &[T], row: impl Fn(&T) -> Vec<(&'static str, String)>) -> Table 
 
 fn size([a, b]: [f64; 2]) -> String {
     let short = |v: f64| format!("{v:.1}").trim_end_matches(".0").to_owned();
-    format!("{} x {} mm", short(a), short(b))
+    format!("{} × {} mm", short(a), short(b))
 }
 
 pub fn ohms(v: f64) -> String {
@@ -111,7 +111,7 @@ fn farads(v: f64) -> String {
 /// How the turns lie, such as `2 x 15, 0.36 mm wide`.
 fn turns(c: &Coil) -> String {
     let (after, beside) = (c.layers.len(), c.layers.first().map_or(1, Vec::len));
-    let count = if after == 1 { c.turns.to_string() } else { format!("{after} x {}", c.turns) };
+    let count = if after == 1 { c.turns.to_string() } else { format!("{after} × {}", c.turns) };
     if beside > 1 { format!("{count}, {beside} side by side") } else { count }
 }
 
@@ -127,7 +127,10 @@ fn coil_row(o: &Offer) -> Vec<(&'static str, String)> {
         ("Own resonance", hertz(v.resonance)),
         ("Warmer by", if flows { format!("{:.0} °C, {}", v.warmer, watts(v.watts)) } else { String::new() }),
         ("Efficiency", link(&|l| format!("{:.0} % over {} mm", 100.0 * l.efficiency, l.away))),
-        ("Copper near it", o.feels.iter().map(|(away, less)| format!("\u{2212}{:.0} % at {away} mm", 100.0 * less)).collect::<Vec<_>>().join(", ")),
+        ("Copper near it", match &o.feels[..] {
+            [(near, more), (far, less)] => format!("\u{2212}{:.0} and \u{2212}{:.0} % at {near} and {far} mm", 100.0 * more, 100.0 * less),
+            _ => String::new(),
+        }),
         ("In series", link(&|l| farads(l.farads))),
         ("Size", size(c.form.size())),
         ("Turns", turns(c)),

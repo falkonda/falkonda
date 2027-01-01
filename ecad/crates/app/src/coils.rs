@@ -387,7 +387,7 @@ impl Coils {
             if let Wound::Transformer(t) = &wound {
                 for [a, b] in t.slots() {
                     let (a, b) = (at(a), at(b));
-                    ui.fill(Area::new(a[0], b[1], b[0] - a[0], a[1] - b[1]), 0.0, theme::GROUND);
+                    ui.frame(Area::new(a[0], b[1], b[0] - a[0], a[1] - b[1]), 0.0, theme::GROUND, theme::CONTROL);
                 }
             }
             let last = coils.iter().map(|c| c.stack.layers()).max().unwrap_or(1) - 1;
@@ -462,9 +462,9 @@ impl Coils {
             let c = &offer.coil;
             let steps = [(Step::Turns, say!("Turns"), c.turns.to_string()), (Step::Track, say!("Track"), format!("{:.2} mm", c.width)), (Step::Gap, say!("Gap"), format!("{:.2} mm", c.gap))];
             let mut row = area.cut_top(26.0);
-            let wide = row.w / 3.0;
+            let wide = [0.28, 0.38, 0.34].map(|part| part * row.w);
             let mut asked = None;
-            for (what, name, value) in steps {
+            for ((what, name, value), wide) in steps.into_iter().zip(wide) {
                 let mut cell = row.cut_left(wide);
                 let label = ui.width(&name, text(theme::SMALL, theme::QUIET)) + 6.0;
                 ui.text(cell.cut_left(label), Side::Left, &name, text(theme::SMALL, theme::QUIET));
