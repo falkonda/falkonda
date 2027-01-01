@@ -108,6 +108,10 @@ impl Shelf {
         known.or(own).or_else(same)
     }
 
+    pub fn libraries(&self) -> &Libraries {
+        &self.libraries
+    }
+
     /// All parts there are, as `Library:Name`.
     pub fn ids(&self) -> impl Iterator<Item = String> {
         self.each().map(|(l, name, _)| format!("{}:{name}", l.name))
@@ -280,7 +284,7 @@ impl Shelf {
         let is_fit = legs.len() == wish.legs.len()
             && wish.legs.iter().all(|(n, a)| legs.get(n).is_some_and(|b| fits(a, b, is_family)));
         let (wires, more) = if is_fit {
-            (legs.keys().map(|n| Wire { pin: n.clone(), to: Some(n.clone()) }).collect(), Vec::new())
+            (legs.iter().map(|(n, l)| Wire::of(n, l, Some(n.clone()))).collect(), Vec::new())
         } else {
             lay(&wish.legs, &legs, nature.is_supply())?
         };

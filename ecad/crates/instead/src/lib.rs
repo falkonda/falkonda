@@ -21,7 +21,7 @@ pub use shelf::Shelf;
 pub use words::{Unit, written};
 
 use ecad_library::{Facts, SymbolInfo, facts};
-use ecad_schematic::{Edit, EditError};
+use ecad_schematic::{Edit, EditError, NewPin};
 use ecad_sexpr::{Doc, NodeId};
 use legs::Leg;
 use nature::Nature;
@@ -84,7 +84,8 @@ impl StandIn {
 }
 
 /// Puts a stand-in into the place of a symbol on a page. `source` is its symbol, which is drawn if
-/// all pins are where they were. What the old one was ordered by, in the fields `ordered`, goes.
+/// all pins are where they were. Else the old drawing stays, with the pins of the new part on the old
+/// wires. What the old one was ordered by, in the fields `ordered`, goes.
 pub fn put(
     page: &mut Edit,
     node: NodeId,
@@ -92,8 +93,15 @@ pub fn put(
     source: &Doc,
     ordered: &[String],
 ) -> Result<(), EditError> {
-    page.exchange_symbol(node, source, &new.id)?;
+    let is_drawn = page.exchange_symbol(node, source, &new.id)?;
+    if !is_drawn && new.way != Way::Same {
+        let pin = |w: &Wire| NewPin { number: w.pin.clone(), name: w.name.clone(), kind: w.kind, at: w.to.clone() };
+        page.exchange_pins(node, &new.id, &new.wires.iter().map(pin).collect::<Vec<_>>())?;
+    }
     page.set_field(node, "Value", &new.name)?;
+    if new.way == Way::Package {
+        page.set_field(node, "Footprint", &new.footprint)?;
+    }
     let has = |page: &Edit, name: &str| {
         let symbol = page.page().symbols.iter().find(|s| s.node == node);
         symbol.and_then(|s| s.fields.iter().find(|f| f.name == name)).map(|f| f.node)
@@ -139,10 +147,33 @@ impl Original {
         facts(&format!("{} {}", self.name, self.info.name))
     }
 
+    fn nature(&self) -> Nature {
+        Nature::of(&self.id, &self.info, &self.name, self.facts())
+    }
+
     /// What it needs and bears.
     pub fn limits(&self) -> Limits {
-        let facts = self.facts();
-        Nature::of(&self.id, &self.info, &self.name, facts).limits(facts)
+        self.nature().limits(self.facts())
+    }
+
+    /// Whether it does this, such as `linear regulator`, `step down`, `MOSFET` or `Schottky`.
+    pub fn does(&self, job: &str) -> bool {
+        self.nature().does(job)
+    }
+
+    /// Whether it is a single transistor or diode.
+    pub fn is_single(&self) -> bool {
+        self.nature().is_single()
+    }
+
+    /// Whether it makes a supply.
+    pub fn is_supply(&self) -> bool {
+        self.nature().is_supply()
+    }
+
+    /// The numbers of its pins, with [what each is for](Wire::means).
+    pub fn pins(&self) -> impl Iterator<Item = (&str, String)> {
+        self.legs.iter().map(|(n, l)| (n.as_str(), legs::meaning(&l.name)))
     }
 
     /// What only the data sheets tell, and matters for a part of this kind.

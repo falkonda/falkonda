@@ -36,8 +36,21 @@ impl Leg {
 pub struct Wire {
     /// Its own number.
     pub pin: String,
+    pub name: String,
+    pub kind: PinKind,
     /// The pin of the old part whose net it takes, or nothing if it stays open.
     pub to: Option<String>,
+}
+
+impl Wire {
+    pub(crate) fn of(pin: &str, leg: &Leg, to: Option<String>) -> Wire {
+        Wire { pin: pin.to_owned(), name: leg.name.clone(), kind: leg.kind, to }
+    }
+
+    /// What it is for, in one word for all makers: `IN`, `OUT`, `EN`, `FB`, `GND`, `VCC`.
+    pub fn means(&self) -> String {
+        meaning(&self.name)
+    }
 }
 
 /// `net` tells the net of a pin and whether nothing else is on it.
@@ -53,7 +66,7 @@ pub fn legs(symbol: &LibSymbol, net: &dyn Fn(&str) -> (Option<String>, bool)) ->
 }
 
 /// Names of pins that mean the same.
-fn meaning(name: &str) -> String {
+pub(crate) fn meaning(name: &str) -> String {
     let name = name.to_uppercase().replace(['{', '}', '_', ' '], "");
     let (name, is_low) = match name.strip_prefix('~') {
         Some(rest) => (rest.to_owned(), true),
@@ -169,7 +182,7 @@ pub fn lay(
         found.map(|(n, _)| n.clone())
     };
     for (number, leg) in theirs {
-        let mut wire = |to: Option<String>| wires.push(Wire { pin: number.clone(), to });
+        let mut wire = |to: Option<String>| wires.push(Wire::of(number, leg, to));
         if is_none(leg) {
             wire(None);
             continue;

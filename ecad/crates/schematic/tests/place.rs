@@ -1,5 +1,5 @@
 use ecad_geom::pt;
-use ecad_schematic::{Design, Page};
+use ecad_schematic::{Design, NewPin, Page, PinKind};
 use ecad_sexpr::{Doc, Style};
 use std::path::{Path, PathBuf};
 
@@ -122,4 +122,34 @@ fn fields_at_the_last_coordinate_stay_there() {
     // Pages have a grid of 100 nm.
     let at = page.symbols[0].fields[1].at;
     assert!(at.x > end.x - 100 && at.y > end.y - 100, "{at:?}");
+}
+
+#[test]
+fn another_part_takes_the_wires_of_one() {
+    for version in [20211123, 20231120, 20250114, 20261130] {
+        let mut page = page(version);
+        let node = page.edit("Place", |e| e.add_symbol(&doc(LIBRARY), "Lib:R{slash}2", pt(0, 0), 1)).unwrap();
+        let other = page.edit("Place", |e| e.add_symbol(&doc(LIBRARY), "Lib:R{slash}2", pt(50_800_000, 0), 1)).unwrap();
+        let places: Vec<_> = page.library[0].pins.iter().map(|p| p.at).collect();
+        let pin = |number: &str, name: &str, kind, at: Option<&str>| {
+            NewPin { number: number.into(), name: name.into(), kind, at: at.map(str::to_owned) }
+        };
+        let pins = [
+            pin("3", "IN", PinKind::PowerIn, Some("1")),
+            pin("1", "GND", PinKind::PowerIn, Some("2")),
+            pin("4", "GND", PinKind::PowerIn, Some("2")),
+            pin("2", "PG", PinKind::OpenCollector, None),
+        ];
+        page.edit("Take", |e| e.exchange_pins(node, "Lib:New", &pins)).unwrap();
+        let page = Page::parse(page.doc.write(Style::Normal)).unwrap();
+        let of = |node: usize| page.lib(&page.symbols[node]).unwrap();
+        let at = |number: &str| of(0).pins.iter().find(|p| p.number == number).unwrap();
+        assert_eq!(of(0).pins.len(), 4);
+        assert_eq!((at("3").at, at("1").at, at("4").at), (places[0], places[1], places[1]), "{version}");
+        assert_eq!((at("1").kind, at("4").kind, at("4").hidden), (PinKind::PowerIn, PinKind::Passive, true));
+        assert!(at("2").hidden && at("2").kind == PinKind::NoConnect && !places.contains(&at("2").at));
+        assert_eq!((&*of(1).pins[0].number, of(1).pins.len()), ("1", 2), "the other one stays");
+        assert_eq!(page.symbols[0].lib_id, "Lib:New");
+        assert!(other != node);
+    }
 }
