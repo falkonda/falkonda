@@ -64,6 +64,9 @@ fn join(board: &mut Board, starved: &mut Vec<NodeId>, way: Way) -> Result<(), Ed
     Ok(())
 }
 
+/// What the checks in here are about.
+const STARVED: &[Kind] = &[Kind::StarvedThermal];
+
 /// How far an area without copper goes beyond the piece it is for, which has a gap around it.
 const BEYOND: Nm = 50_000;
 
@@ -72,7 +75,7 @@ const NEAR: Nm = 500_000;
 
 /// Takes copper away that hangs on one pad only and leads nowhere, by an area that no zone fills.
 fn drop_dead_ends(board: &mut Board) -> Result<(), EditError> {
-    let checked = ecad_drc::check(board.clone(), false);
+    let checked = ecad_drc::check_for(board.clone(), STARVED);
     let pieces = ecad_connect::pieces(board);
     let outlines = Outlines::without_rules(board, CURVES);
     let (contacts, joins) = (Contacts::new(&outlines), Joins::of(board));
@@ -102,7 +105,7 @@ fn drop_dead_ends(board: &mut Board) -> Result<(), EditError> {
         tried.edit("Leave out copper", |e| e.add(&area).map(|_| ()))?;
         let poured = ecad_fill::refill(tried.clone());
         tried.edit("Fill zones", |e| poured.store(e))?;
-        let left = ecad_drc::check(tried.clone(), false).findings.iter().filter(|f| is_starved(f)).count();
+        let left = ecad_drc::check_for(tried.clone(), STARVED).findings.iter().filter(|f| is_starved(f)).count();
         let after = (left, open(&tried));
         if after.0 < before.0 && after.1 <= before.1 {
             (*board, before) = (tried, after);
@@ -126,7 +129,7 @@ fn suits(p: &Pad, way: Way) -> bool {
 }
 
 pub(crate) fn starved(board: &Board) -> Vec<NodeId> {
-    let checked = ecad_drc::check(board.clone(), false);
+    let checked = ecad_drc::check_for(board.clone(), STARVED);
     let own = checked.findings.iter().filter(|f| is_starved(f));
     own.flat_map(|f| f.items.iter().map(|i| i.node)).collect()
 }

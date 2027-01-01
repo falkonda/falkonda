@@ -256,14 +256,14 @@ fn crosses([a, b]: [Vec2; 2], [c, d]: [Vec2; 2]) -> bool {
 /// the pads and the points of the way. `None` if it cannot be told.
 fn short_ways(board: &Board, f: &Footprint, gaps: &Gaps, slots: &[Slot]) -> Option<Vec<([String; 2], Vec<Pt>)>> {
     let tried = on_its_own(board, f, slots)?;
-    let checked = ecad_drc::check(gaps.alone(board, tried.clone()), true);
+    let checked = ecad_drc::check_for(gaps.alone(board, tried.clone()), &[ecad_drc::Kind::Creepage]);
     if checked.rule_error.is_some() {
         return None;
     }
     let of = tried.footprints.first()?;
     let number = |n: NodeId| of.pads.iter().find(|p| p.node == n).map(|p| p.number.clone());
     let mut found: Vec<(Nm, [String; 2], Vec<Pt>)> = Vec::new();
-    for f in checked.findings.into_iter().filter(|f| f.kind == ecad_drc::Kind::Creepage) {
+    for f in checked.findings {
         let [a, b, ..] = &f.items[..] else { continue };
         if let (Some(a), Some(b), Some(actual)) = (number(a.node), number(b.node), f.actual)
             && !f.rule.as_deref().is_some_and(|r| r.contains("mains wire"))

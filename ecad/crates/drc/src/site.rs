@@ -40,6 +40,8 @@ pub(crate) struct Site<'a> {
     pub components: Option<&'a [Component]>,
     /// Findings that the project ignores are wanted, too.
     pub everything: bool,
+    /// Set if only some kinds are of interest.
+    pub only: Option<&'a [Kind]>,
     /// Set if only what moved is of interest.
     pub moves: Option<&'a Moves>,
     /// How many findings there are besides those that the checks give.
@@ -80,6 +82,7 @@ impl<'a> Site<'a> {
             sheets,
             components,
             everything,
+            only: None,
             moves: None,
             left_out: AtomicUsize::new(0),
             said: AtomicUsize::new(0),
@@ -147,7 +150,7 @@ impl<'a> Site<'a> {
     }
 
     pub fn wants(&self, kind: Kind) -> bool {
-        self.everything || self.severity(kind, None) != Severity::Ignore
+        self.only.is_none_or(|k| k.contains(&kind)) && (self.everything || self.severity(kind, None) != Severity::Ignore)
     }
 
     /// The id of an item in the file, for an order that does not change.

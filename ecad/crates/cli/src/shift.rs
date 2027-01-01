@@ -227,11 +227,7 @@ fn trouble(before: &Board, now: &Board) -> Vec<String> {
     let count = lines.len();
     shorten(&mut lines, count, "open connections");
 
-    let find = |board: &Board| {
-        let mut found = ecad_drc::check(board.clone(), true).findings;
-        found.retain(|f| WRONG.contains(&f.kind));
-        found
-    };
+    let find = |board: &Board| ecad_drc::check_for(board.clone(), &WRONG).findings;
     // Numbers change with each track that gets longer.
     let key = |f: &ecad_drc::Finding<Kind>| {
         let mut names: Vec<String> = f.items.iter().map(|i| without_numbers(&i.name)).collect();

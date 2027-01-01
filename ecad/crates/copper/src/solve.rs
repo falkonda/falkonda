@@ -40,9 +40,12 @@ impl Links {
             let (to, value) = (&mut self.to[range.clone()], &mut self.value[range]);
             own.clear();
             own.extend(to.iter().copied().zip(value.iter().copied()));
-            own.sort_unstable_by_key(|l| l.0);
-            for ((to, value), l) in to.iter_mut().zip(value).zip(&own) {
-                (*to, *value) = *l;
+            // Most are in order already, or nearly.
+            if !own.is_sorted_by_key(|l| l.0) {
+                own.sort_unstable_by_key(|l| l.0);
+                for ((to, value), l) in to.iter_mut().zip(value).zip(&own) {
+                    (*to, *value) = *l;
+                }
             }
             let block = i - i % BLOCK;
             let before =
@@ -106,9 +109,22 @@ impl Web {
         let mut links = Links { start, to, value, ..Links::default() };
         links.sort();
         let mut web = Web { links: Arc::new(links), ground, sum: Vec::new() };
-        web.sum =
-            (0..count).map(|i| web.ground[i] + web.links(i).map(|l| l.1).sum::<f64>()).collect();
+        web.add_up();
         web
+    }
+
+    /// The same links with other ways to ground, for next to nothing.
+    pub fn with_ground(&self, ground: Vec<f64>) -> Web {
+        assert_eq!(ground.len(), self.len());
+        let mut web = Web { links: Arc::clone(&self.links), ground, sum: Vec::new() };
+        web.add_up();
+        web
+    }
+
+    /// Finds what each node lets through.
+    fn add_up(&mut self) {
+        let passes = |ends: &[u32]| self.links.value[ends[0] as usize..ends[1] as usize].iter().sum::<f64>();
+        self.sum = self.ground.iter().zip(self.links.start.windows(2)).map(|(ground, ends)| ground + passes(ends)).collect();
     }
 
     fn set_ground(&mut self, ground: Vec<f64>) {
@@ -118,10 +134,16 @@ impl Web {
     }
 
     /// What some links bring from these voltages.
+    #[inline(always)]
     fn bring(&self, from: u32, to: u32, volts: &[f64], first: usize) -> f64 {
         let range = from as usize..to as usize;
-        let links = self.links.to[range.clone()].iter().zip(&self.links.value[range]);
-        links.map(|(&n, &g)| g * volts[n as usize - first]).sum()
+        let (to, value) = (&self.links.to[range.clone()], &self.links.value[range]);
+        // As a sum of none is.
+        let mut all = -0.0;
+        for (i, &n) in to.iter().enumerate() {
+            all += value[i] * volts[n as usize - first];
+        }
+        all
     }
 
     pub fn len(&self) -> usize {
@@ -132,17 +154,21 @@ impl Web {
         self.ground.is_empty()
     }
 
+    #[inline(always)]
     fn links(&self, node: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
         let range = self.links.start[node] as usize..self.links.start[node + 1] as usize;
-        self.links.to[range.clone()].iter().map(|&n| n as usize).zip(self.links.value[range].iter().copied())
+        let (to, value) = (&self.links.to[range.clone()], &self.links.value[range]);
+        (0..to.len()).map(move |i| (to[i] as usize, value[i]))
     }
 
     /// The currents that these voltages make.
     fn currents(&self, volts: &[f64], out: &mut [f64]) {
-        out.par_chunks_mut(BLOCK).enumerate().for_each(|(block, out)| {
-            for (i, out) in (block * BLOCK..).zip(out) {
-                let around: f64 = self.links(i).map(|(n, g)| g * volts[n]).sum();
-                *out = self.sum[i] * volts[i] - around;
+        in_blocks(out, |first, out| {
+            let end = first + out.len();
+            let own = self.sum[first..end].iter().zip(&volts[first..end]);
+            let ends = self.links.start[first..=end].windows(2);
+            for ((out, (sum, own)), at) in out.iter_mut().zip(own).zip(ends) {
+                *out = sum * own - self.bring(at[0], at[1], volts, 0);
             }
         });
     }
@@ -150,14 +176,14 @@ impl Web {
     /// Sets each node to what its neighbours want, one after the other in each block. All voltages
     /// are zero before.
     fn relax(&self, rest: &[f64], volts: &mut [f64]) {
-        volts.par_chunks_mut(BLOCK).enumerate().for_each(|(block, volts)| {
-            let first = block * BLOCK;
-            for i in 0..volts.len() {
-                let node = first + i;
-                let [own, after, _] = self.links.parts[node];
+        in_blocks(volts, |first, volts| {
+            let all = first..first + volts.len();
+            let each = self.links.parts[all.clone()].iter().zip(&rest[all.clone()]);
+            let each = each.zip(self.sum[all.clone()].iter().zip(&self.links.outside[all]));
+            for (i, ((&[own, after, _], rest), (sum, outside))) in each.enumerate() {
                 let around = self.bring(own, after, volts, first);
                 // What other blocks do at the same time must not add up to too much.
-                volts[i] = (rest[node] + around) / (self.sum[node] + self.links.outside[node]);
+                volts[i] = (rest + around) / (sum + outside);
             }
         });
     }
@@ -165,29 +191,29 @@ impl Web {
     /// The currents that are missing after [`Web::relax`]. What came before a node in its block is
     /// in its voltage already.
     fn missing(&self, volts: &[f64], out: &mut [f64]) {
-        out.par_chunks_mut(BLOCK).enumerate().for_each(|(block, out)| {
-            for (i, out) in (block * BLOCK..).zip(out) {
-                let [own, after, _] = self.links.parts[i];
-                *out = self.links.outside[i] * volts[i]
-                    + self.bring(self.links.start[i], own, volts, 0)
-                    + self.bring(after, self.links.start[i + 1], volts, 0);
+        in_blocks(out, |first, out| {
+            let all = first..first + out.len();
+            let each = self.links.parts[all.clone()].iter().zip(self.links.start[first..=all.end].windows(2));
+            let each = each.zip(self.links.outside[all.clone()].iter().zip(&volts[all]));
+            for (out, ((&[own, after, _], ends), (outside, here))) in out.iter_mut().zip(each) {
+                *out = outside * here + self.bring(ends[0], own, volts, 0) + self.bring(after, ends[1], volts, 0);
             }
         });
     }
 
     /// Like [`Web::relax`], but backwards and from any voltages.
     fn relax_back(&self, rest: &[f64], volts: &mut [f64]) {
-        let before = volts.to_vec();
-        volts.par_chunks_mut(BLOCK).enumerate().for_each(|(block, volts)| {
-            let first = block * BLOCK;
-            for i in (0..volts.len()).rev() {
-                let node = first + i;
-                let [own, _, end] = self.links.parts[node];
-                let around = self.bring(self.links.start[node], own, &before, 0)
+        // Only blocks that are not alone look at what others had.
+        let before = if volts.len() > BLOCK { volts.to_vec() } else { Vec::new() };
+        in_blocks(volts, |first, volts| {
+            let all = first..first + volts.len();
+            let each = self.links.parts[all.clone()].iter().zip(self.links.start[first..=all.end].windows(2));
+            let each = each.zip(rest[all.clone()].iter().zip(self.sum[all.clone()].iter().zip(&self.links.outside[all])));
+            for (i, ((&[own, _, end], ends), (rest, (sum, outside)))) in each.enumerate().rev() {
+                let around = self.bring(ends[0], own, &before, 0)
                     + self.bring(own, end, volts, first)
-                    + self.bring(end, self.links.start[node + 1], &before, 0);
-                let outside = self.links.outside[node];
-                volts[i] = (rest[node] + around + outside * volts[i]) / (self.sum[node] + outside);
+                    + self.bring(end, ends[1], &before, 0);
+                volts[i] = (rest + around + outside * volts[i]) / (sum + outside);
             }
         });
     }
@@ -198,8 +224,16 @@ impl Web {
         const FREE: u32 = u32::MAX - 1;
         let mut group = vec![FREE; self.len()];
         let stronger = |a: (usize, f64), b: (usize, f64)| if b.1 > a.1 { b } else { a };
-        let strongest: Vec<(usize, f64)> =
-            (0..self.len()).map(|i| self.links(i).fold((i, 0.0), stronger)).collect();
+        let strongest: Vec<(usize, f64)> = (0..self.len())
+            .map(|i| {
+                let mut best = (i, 0.0);
+                for link in self.links(i) {
+                    best = stronger(best, link);
+                }
+                best
+            })
+            .collect();
+        let passes: Vec<f64> = self.sum.iter().map(|s| 1.0 / s).collect();
         let mut count = 0;
         for i in 0..self.len() {
             if group[i] != FREE {
@@ -222,7 +256,7 @@ impl Web {
             // on this one has to go along with that.
             let mut best: Option<(usize, f64)> = None;
             for (n, g) in self.links(i) {
-                let fits = g * (1.0 / self.sum[i] + 1.0 / self.sum[n]);
+                let fits = g * (passes[i] + passes[n]);
                 let is_good = fits >= least && g >= least * strongest[i].1.max(strongest[n].1);
                 if group[n] == FREE && is_good && best.is_none_or(|b| fits > b.1) {
                     best = Some((n, fits));
@@ -254,9 +288,12 @@ impl Web {
             ground[g as usize] += self.ground[i];
         }
         let mut links = Vec::with_capacity(self.links.to.len() / 2);
-        for i in 0..self.len() {
-            let own = |(n, g)| (group[i], group[n], g);
-            links.extend(self.links(i).filter(|l| l.0 > i).map(own).filter(|l| l.0 != l.1));
+        for (i, &own) in group.iter().enumerate() {
+            for (n, g) in self.links(i) {
+                if n > i && group[n] != own {
+                    links.push((own, group[n], g));
+                }
+            }
         }
         Web::new(count, &links, ground)
     }
@@ -356,9 +393,10 @@ impl Groups {
 
     /// Adds up what the nodes of each group have.
     fn gather(&self, from: &[f64], to: &mut [f64]) {
-        to.par_chunks_mut(BLOCK).enumerate().for_each(|(block, to)| {
-            for (g, to) in (block * BLOCK..).zip(to) {
-                let own = &self.nodes[self.start[g] as usize..self.start[g + 1] as usize];
+        in_blocks(to, |first, to| {
+            let ends = self.start[first..=first + to.len()].windows(2);
+            for (to, ends) in to.iter_mut().zip(ends) {
+                let own = &self.nodes[ends[0] as usize..ends[1] as usize];
                 *to = own.iter().map(|&n| from[n as usize]).sum();
             }
         });
@@ -366,8 +404,8 @@ impl Groups {
 
     /// Adds what each group has to all of its nodes.
     fn spread(&self, from: &[f64], to: &mut [f64]) {
-        to.par_chunks_mut(BLOCK).zip(self.of.par_chunks(BLOCK)).for_each(|(to, of)| {
-            for (to, &g) in to.iter_mut().zip(of).filter(|t| *t.1 != ALONE) {
+        in_blocks(to, |first, to| {
+            for (to, &g) in to.iter_mut().zip(&self.of[first..]).filter(|t| *t.1 != ALONE) {
                 *to += from[g as usize];
             }
         });
@@ -387,16 +425,26 @@ pub struct Solver {
 /// results don't either.
 const BLOCK: usize = 8_192;
 
+/// Changes all, a block at a time. It gets the place of its first.
+fn in_blocks(all: &mut [f64], change: impl Fn(usize, &mut [f64]) + Sync) {
+    // Most webs are small, and there is nothing to share.
+    if all.len() <= BLOCK {
+        return change(0, all);
+    }
+    all.par_chunks_mut(BLOCK).enumerate().for_each(|(block, own)| change(block * BLOCK, own));
+}
+
 fn dot(a: &[f64], b: &[f64]) -> f64 {
-    let parts = a.par_chunks(BLOCK).zip(b.par_chunks(BLOCK));
-    let parts: Vec<f64> = parts.map(|(a, b)| a.iter().zip(b).map(|(a, b)| a * b).sum()).collect();
+    let one = |(a, b): (&[f64], &[f64])| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    if a.len() <= BLOCK {
+        return one((a, b));
+    }
+    let parts: Vec<f64> = a.par_chunks(BLOCK).zip(b.par_chunks(BLOCK)).map(one).collect();
     parts.iter().sum()
 }
 
 fn add(to: &mut [f64], factor: f64, what: &[f64]) {
-    to.par_chunks_mut(BLOCK).zip(what.par_chunks(BLOCK)).for_each(|(to, what)| {
-        to.iter_mut().zip(what).for_each(|(t, w)| *t += factor * w);
-    });
+    in_blocks(to, |first, to| to.iter_mut().zip(&what[first..]).for_each(|(t, w)| *t += factor * w));
 }
 
 impl Solver {
@@ -526,9 +574,7 @@ impl Solver {
             self.guess(0, &rest, &mut better);
             // The guess isn't quite linear, so make sure that ways don't disturb each other.
             let back = if step == 0 { 0.0 } else { dot(&better, &gives) / size };
-            way.par_chunks_mut(BLOCK).zip(better.par_chunks(BLOCK)).for_each(|(way, better)| {
-                way.iter_mut().zip(better).for_each(|(w, b)| *w = b - back * *w);
-            });
+            in_blocks(&mut way, |first, way| way.iter_mut().zip(&better[first..]).for_each(|(w, b)| *w = b - back * *w));
             web.currents(&way, &mut gives);
             size = dot(&way, &gives);
             if size <= 0.0 {
@@ -640,5 +686,7 @@ mod tests {
         let web = Web::new(3, &links, vec![1.0, 0.0, 0.0]);
         assert_eq!(web.links(1).collect::<Vec<_>>(), [(0, 6.0), (2, 1.0)]);
         assert_eq!(web.sum, [7.0, 7.0, 1.0]);
+        let other = web.with_ground(vec![0.0, 2.0, 0.5]);
+        assert_eq!((other.sum, other.ground), (vec![6.0, 9.0, 1.5], vec![0.0, 2.0, 0.5]));
     }
 }

@@ -2781,6 +2781,7 @@ dependencies = [
  "ecad-scene",
  "ecad-shape",
  "ecad-signal",
+ "fearless_simd",
  "rayon",
 ]
 

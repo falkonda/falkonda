@@ -17,6 +17,23 @@ pub const DOT_MM: f64 = 0.05;
 /// How far a curve may be off.
 pub const ERROR: Nm = 5_000;
 
+/// The dots of a row from one place to before another: the words that they are in, and which bits of the first and the last.
+pub struct Span {
+    first: usize,
+    end: usize,
+    from: u64,
+    to: u64,
+}
+
+impl Span {
+    pub fn new(from: usize, to: usize) -> Span {
+        if from >= to {
+            return Span { first: 0, end: 0, from: 0, to: 0 };
+        }
+        Span { first: from / 64, end: (to - 1) / 64 + 1, from: !0 << (from % 64), to: !0 >> (63 - (to - 1) % 64) }
+    }
+}
+
 /// One bit for each dot.
 #[derive(Clone, Debug)]
 pub struct Bits {
@@ -73,18 +90,27 @@ impl Bits {
     /// How many dots of a row are covered between two places.
     #[inline(always)]
     pub fn run(&self, row: usize, from: usize, to: usize) -> u32 {
-        if from >= to {
-            return 0;
+        self.count_in(row, &Span::new(from, to))
+    }
+
+    /// The same for many rows, as the span is the same for all.
+    #[inline(always)]
+    pub fn count_in(&self, row: usize, span: &Span) -> u32 {
+        let start = (row - self.top) * self.wide;
+        // At most a few words.
+        let words = &self.words[start + span.first..start + span.end];
+        match *words {
+            [] => 0,
+            [one] => (one & span.from & span.to).count_ones(),
+            [one, other] => (one & span.from).count_ones() + (other & span.to).count_ones(),
+            [one, ref more @ .., other] => {
+                let mut all = (one & span.from).count_ones() + (other & span.to).count_ones();
+                for word in more {
+                    all += word.count_ones();
+                }
+                all
+            }
         }
-        let row = &self.words[(row - self.top) * self.wide..][..self.wide];
-        let (first, last) = (from / 64, (to - 1) / 64);
-        let start = !0_u64 << (from % 64);
-        let end = !0_u64 >> (63 - (to - 1) % 64);
-        if first == last {
-            return (row[first] & start & end).count_ones();
-        }
-        let between: u32 = row[first + 1..last].iter().map(|w| w.count_ones()).sum();
-        (row[first] & start).count_ones() + between + (row[last] & end).count_ones()
     }
 
     /// The same with rows and columns swapped.

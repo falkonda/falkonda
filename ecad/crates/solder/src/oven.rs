@@ -5,7 +5,7 @@
 //! them, copper and vias spread it. A place with much copper that is well joined to it stays behind
 //! the board around it.
 
-use crate::dots::{Bits, DOT, DOT_MM, Picture, place};
+use crate::dots::{Bits, DOT, DOT_MM, Picture, Span, place};
 use crate::small::{Bulk, Made, Small, mm};
 use ecad_board::{Board, Layer, LayerSet, Pad};
 use ecad_copper::solve::{Solver, Web};
@@ -16,6 +16,8 @@ use ecad_rules::Item;
 use ecad_shape::item::Outlines;
 use ecad_signal::Stack;
 use ecad_signal::current::PLATING;
+use std::cell::OnceCell;
+use std::sync::OnceLock;
 
 /// Watts for each millimetre and degree.
 const COPPER: f64 = 0.39;
@@ -311,6 +313,50 @@ impl Whole {
 /// Rows or columns of dots: those with board, and those with copper.
 type Lines<'a> = (&'a Bits, Option<&'a Bits>);
 
+/// What two cells pass on to each other: from the middle of one to that of the next, in halves of dots, and over the width
+/// of both. `lanes` go that way, `steps` across.
+#[inline(always)]
+fn between(way: &[usize], side: &[usize], lanes: Lines, steps: Lines, covered: f64, along: f64) -> f64 {
+    let (from, to) = (way[0] + way[1], way[1] + way[2]);
+    let (first, last) = (from / 2, to.div_ceil(2));
+    let mut apart = 0.0;
+    let span = Span::new(first, last);
+    // Most rows are like the one before.
+    let (mut was, mut one) = (f64::NAN, 0.0);
+    for s in side[0]..side[1] {
+        // No heat goes over a gap in the board.
+        if lanes.0.count_in(s, &span) as usize != last - first {
+            continue;
+        }
+        let mut copper = 0.0;
+        if let Some(bits) = lanes.1 {
+            let ends = u8::from(from % 2 == 1 && bits.is_on(first, s)) + u8::from(to % 2 == 1 && bits.is_on(last - 1, s));
+            copper = f64::from(bits.count_in(s, &span)) - f64::from(ends) / 2.0;
+        }
+        if copper != was {
+            let bare = (to - from) as f64 / 2.0 - copper;
+            (was, one) = (copper, 1.0 / (copper / covered + bare / along));
+        }
+        apart += one;
+    }
+    let mut way = 0.0;
+    let span = Span::new(side[0], side[1]);
+    let (mut was, mut one) = ((0, 0, 0), 0.0);
+    for d in first..last {
+        // In halves of dots.
+        let long = (2 * d + 2).min(to) - (2 * d).max(from);
+        let board = steps.0.count_in(d, &span);
+        let copper = if let Some(bits) = steps.1 { bits.count_in(d, &span) } else { 0 };
+        if (long, board, copper) != was {
+            was = (long, board, copper);
+            let (board, copper) = (f64::from(board), f64::from(copper));
+            one = long as f64 / 2.0 / (copper * covered + (board - copper) * along);
+        }
+        way += one;
+    }
+    (apart + 1.0 / way) / 2.0
+}
+
 /// The surroundings of one part.
 pub(crate) struct Window<'a, 'b> {
     bed: &'b Bed<'a>,
@@ -318,6 +364,8 @@ pub(crate) struct Window<'a, 'b> {
     /// The number of each cell, row by row. Those outside of the board have none.
     places: Vec<Option<u32>>,
     links: Vec<(u32, u32, f64)>,
+    /// The same, ready for any ways to the air.
+    web: OnceCell<Web>,
     /// Square millimetres that the air reaches, of each node, as if it were a flat place on the board.
     open: Vec<f64>,
     /// The parts, with all of their surface.
@@ -348,6 +396,7 @@ impl<'a, 'b> Window<'a, 'b> {
             cuts,
             places: Vec::new(),
             links: Vec::new(),
+            web: OnceCell::new(),
             open: Vec::new(),
             stands: Vec::new(),
             holds: Vec::new(),
@@ -355,14 +404,23 @@ impl<'a, 'b> Window<'a, 'b> {
             side: f.side,
             grain,
         };
-        out.cells();
-        for floor in 0..bed.floors.len() {
-            out.along(floor);
-        }
+        // Counts dots as fast as the processor can.
+        static LEVEL: OnceLock<fearless_simd::Level> = OnceLock::new();
+        let level = *LEVEL.get_or_init(fearless_simd::Level::new);
+        fearless_simd::dispatch!(level, _simd => out.count_dots());
         out.barrels(room);
         out.bulks(small.part);
         out.part(small, shapes.map(|s| s.polygons));
         out
+    }
+
+    #[inline(always)]
+    fn count_dots(&mut self) {
+        self.cells();
+        // Loops and no iterators with closures: those would be functions of their own, which count as any processor can.
+        for floor in 0..self.bed.floors.len() {
+            self.along(floor);
+        }
     }
 
     fn width(&self) -> usize {
@@ -412,6 +470,7 @@ impl<'a, 'b> Window<'a, 'b> {
     }
 
     /// Numbers the cells, and finds what each holds and passes through to the floor below.
+    #[inline(always)]
     fn cells(&mut self) {
         let picture = &self.bed.picture;
         let floors = &self.bed.floors;
@@ -421,7 +480,11 @@ impl<'a, 'b> Window<'a, 'b> {
         for y in self.cuts[1].windows(2) {
             for x in self.cuts[0].windows(2) {
                 let count = |bits: &Bits| {
-                    f64::from((y[0]..y[1]).map(|y| bits.run(y, x[0], x[1])).sum::<u32>()) * square
+                    let (span, mut all) = (Span::new(x[0], x[1]), 0);
+                    for y in y[0]..y[1] {
+                        all += bits.count_in(y, &span);
+                    }
+                    f64::from(all) * square
                 };
                 let area = count(&picture.board);
                 if area == 0.0 {
@@ -473,39 +536,14 @@ impl<'a, 'b> Window<'a, 'b> {
     /// Copper that runs along helps, copper that ends before the next cell doesn't. Taking all rows
     /// of dots apart gives too little, taking each column of dots as equally warm too much. As in
     /// `ecad-heat` it is the mean of both.
+    #[inline(always)]
     fn along(&mut self, floor: usize) {
         let picture = &self.bed.picture;
         let f = self.bed.floors[floor];
         let covered = f.along + COPPER * f.thick;
         let rows = (&picture.board, f.copper.map(|c| &picture.copper[c].1));
         let columns = (&picture.turned.0, f.copper.map(|c| &picture.turned.1[c]));
-        // From the middle of one cell to that of the next, in halves of dots, and over the width of
-        // both. `lanes` go that way, `steps` across.
-        let between = |way: &[usize], side: &[usize], lanes: Lines, steps: Lines| {
-            let (from, to) = (way[0] + way[1], way[1] + way[2]);
-            let (first, last) = (from / 2, to.div_ceil(2));
-            let mut apart = 0.0;
-            for s in side[0]..side[1] {
-                // No heat goes over a gap in the board.
-                if lanes.0.run(s, first, last) as usize == last - first {
-                    let half = |bits: &Bits| {
-                        let ends = [(from % 2 == 1, first), (to % 2 == 1, last - 1)];
-                        ends.iter().filter(|(is_half, d)| *is_half && bits.is_on(*d, s)).count() as f64 / 2.0
-                    };
-                    let copper = lanes.1.map_or(0.0, |c| f64::from(c.run(s, first, last)) - half(c));
-                    let bare = (to - from) as f64 / 2.0 - copper;
-                    apart += 1.0 / (copper / covered + bare / f.along);
-                }
-            }
-            let mut way = 0.0;
-            for d in first..last {
-                let long = ((2 * d + 2).min(to) - (2 * d).max(from)) as f64 / 2.0;
-                let board = f64::from(steps.0.run(d, side[0], side[1]));
-                let copper = steps.1.map_or(0.0, |c| f64::from(c.run(d, side[0], side[1])));
-                way += long / (copper * covered + (board - copper) * f.along);
-            }
-            (apart + 1.0 / way) / 2.0
-        };
+        let between = |way: &[usize], side: &[usize], lanes: Lines, steps: Lines| between(way, side, lanes, steps, covered, f.along);
         let wide = self.width();
         let mut links = Vec::new();
         for (row, y) in self.cuts[1].windows(2).enumerate() {
@@ -659,8 +697,8 @@ impl<'a, 'b> Window<'a, 'b> {
         let both = || gives.iter().zip(&self.holds);
         let watts: Vec<f64> = both().map(|(gives, holds)| gives * each - holds * oven.ramp).collect();
         let ground = both().map(|(gives, holds)| gives + holds / seconds).collect();
-        let web = Web::new(watts.len(), &self.links, ground);
-        let solver = Solver::new(web);
+        let web = self.web.get_or_init(|| Web::new(watts.len(), &self.links, vec![0.0; watts.len()]));
+        let solver = Solver::new(web.with_ground(ground));
         let mut lead = vec![0.0; watts.len()];
         for _ in 0..STEPS {
             let kept = lead.iter().zip(&self.holds).map(|(l, holds)| l * holds / seconds);

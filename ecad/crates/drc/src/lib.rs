@@ -191,6 +191,14 @@ pub fn check(board: Board, everything: bool) -> Checked {
     check_against(board, None, everything)
 }
 
+/// Looks for some kinds only, which takes less time, whatever the project ignores.
+pub fn check_for(mut board: Board, kinds: &[Kind]) -> Checked {
+    settle_nets(&mut board);
+    let decisions = Decisions::of(&board);
+    let rules = Rules::load(&board, &Places::new(&board));
+    on_site(&board, &rules, None, true, Some(kinds), |site| find(site, &decisions))
+}
+
 /// The same, and whether the board has what its schematic asks for: these components.
 pub fn check_against(board: Board, components: Option<&[Component]>, everything: bool) -> Checked {
     let decisions = Decisions::of(&board);
@@ -216,7 +224,7 @@ pub fn check_settled(
     everything: bool,
 ) -> Checked {
     let rules = Rules::load(board, &Places::new(board));
-    on_site(board, &rules, components, everything, |site| find(site, decisions))
+    on_site(board, &rules, components, everything, None, |site| find(site, decisions))
 }
 
 fn find(site: &Site, decisions: &Decisions) -> Checked {
@@ -234,6 +242,7 @@ fn on_site<R>(
     rules: &Rules,
     components: Option<&[Component]>,
     everything: bool,
+    only: Option<&[Kind]>,
     f: impl FnOnce(&Site) -> R,
 ) -> R {
     let places = Places::with_rules(board, rules);
@@ -242,7 +251,9 @@ fn on_site<R>(
     let paths = Paths::new(&network);
     let places = WithPaths { shapes: &places, paths: &paths };
     let check = rules.on(board, &places);
-    f(&Site::new(&network, &check, components, everything))
+    let mut site = Site::new(&network, &check, components, everything);
+    site.only = only;
+    f(&site)
 }
 
 /// How long connections are, and the rules about it.
@@ -261,7 +272,7 @@ pub struct Measured {
 /// Measures all connections that have a rule about their length, and some other tracks, vias and
 /// pads together. The nets of the board have to be settled.
 pub fn measure(board: &Board, rules: &Rules, others: &[Vec<NodeId>], pairs: &[[NetId; 2]]) -> Measured {
-    on_site(board, rules, None, true, |site| Measured {
+    on_site(board, rules, None, true, None, |site| Measured {
         rules: lengths::rules(site),
         lengths: lengths::measure(site, others),
         open: site.network.gaps().into_iter().map(|g| g.net).collect(),
