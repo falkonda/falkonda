@@ -101,7 +101,7 @@ fn stretch(live: &mut Live, seconds: f64, stop: &AtomicBool, mut each: impl FnMu
             return Ok(false);
         }
         let before = live.rounds();
-        live.run(piece.min(end - live.time()).max(1e-9))?;
+        live.go(piece.min(end - live.time()).max(1e-9))?;
         let taken = live.rounds() - before;
         each(live);
         piece = if taken > AT_ONCE { 0.5 * piece } else { (2.0 * piece).min(PIECE) };

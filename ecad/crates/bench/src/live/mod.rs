@@ -37,7 +37,7 @@ pub use motor::{Sort, Turning};
 pub use ecad_chips::{Edge, Feel, Screen};
 pub use ports::Drive;
 pub use shaft::{Burden, Shaft};
-pub use python::{Lack, Program, Python, Script, changed as program_changed, is_python};
+pub use python::{Lack, Missing, Program, Python, Script, changed as program_changed, is_python};
 
 pub use sound::{Heard, RATE, together};
 
@@ -173,7 +173,17 @@ pub enum Doing {
     /// This pin was low at the start, so it waits for a new program over a cable.
     Waits(&'static str),
     /// The program went wrong, with why and where.
-    Lost(Said),
+    Lost(Why),
+}
+
+/// Why a program went wrong. It can be written in English as it is, and the window shows `0` in its language.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Why(pub Said);
+
+impl std::fmt::Display for Why {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(self.0.english())
+    }
 }
 
 /// What a probe saw since the last time.
@@ -608,7 +618,7 @@ impl Live {
             hertz: b.hz(),
             does: match b.trouble() {
                 _ if b.run.is_none() => Doing::Nothing,
-                Some(why) => Doing::Lost(why),
+                Some(why) => Doing::Lost(Why(why)),
                 None if b.is_other() => Doing::Other,
                 None if b.is_held() => Doing::Held,
                 None if b.waits() => Doing::Waits(b.chip.button()),
@@ -828,8 +838,13 @@ impl Live {
         !self.voices.is_empty()
     }
 
+    /// As `go`, with what went wrong in English only, for commands and for other programs.
+    pub fn run(&mut self, seconds: f64) -> Result<(), String> {
+        self.go(seconds).map_err(String::from)
+    }
+
     /// Goes on for so many seconds.
-    pub fn run(&mut self, seconds: f64) -> Result<(), Said> {
+    pub fn go(&mut self, seconds: f64) -> Result<(), Said> {
         let start = self.time();
         let mut last = start;
         for light in &mut self.lights {

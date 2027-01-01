@@ -1,7 +1,7 @@
 //! The whole way from a board and its program to how long a battery lasts, for the command and the window alike.
 
 use super::{Battery, Drain, Looks};
-use crate::live::{Lack, Live, Program, Wifi, programs_near};
+use crate::live::{Missing, Live, Program, Wifi, programs_near};
 use crate::{Bench, Settings, Work, all_pins, filled};
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
@@ -106,9 +106,9 @@ impl Bench<'_> {
 }
 
 fn begins(live: &mut Live, part: u32, chip: &str, path: &Path) -> Result<(), Said> {
-    let program = Program::open(path, chip).map_err(|lack| match lack {
-        Lack::Python(_) => say!("it is written in Python, and MicroPython has to be loaded first, with `ecad live` or in the window"),
-        Lack::Other(why) => why,
+    let program = Program::find(path, chip).map_err(|lack| match lack {
+        Missing::Python(_) => say!("it is written in Python, and MicroPython has to be loaded first, with `ecad live` or in the window"),
+        Missing::Other(why) => why,
     })?;
     Ok(live.begin(part, &program)?)
 }

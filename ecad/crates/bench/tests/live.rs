@@ -521,7 +521,7 @@ fn an_stm32_runs_its_program() {
     t.live.say(part, b"x");
     t.run(0.003);
     let Doing::Lost(why) = t.does() else { panic!("{:?}", t.does()) };
-    assert!(why.contains("0x60000000"), "{why:?}");
+    assert!(why.to_string().contains("0x60000000"), "{why:?}");
 }
 
 #[test]

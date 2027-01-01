@@ -25,10 +25,18 @@ pub struct Program {
 
 /// Why there is no program.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Lack {
+pub enum Missing {
     /// It is written in Python, and MicroPython has to be loaded first.
     Python(&'static Python),
     Other(Said),
+}
+
+/// As `Missing`, in English only, for commands and for other programs.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Lack {
+    /// It is written in Python, and MicroPython has to be loaded first.
+    Python(&'static Python),
+    Other(String),
 }
 
 /// Whether a file is written in Python, by its name.
@@ -43,10 +51,18 @@ fn speaks_python(firmware: &Firmware) -> bool {
 }
 
 impl Program {
+    /// As `find`, with what is wrong in English only, for commands and for other programs.
+    pub fn open(path: &Path, chip: &str) -> Result<Program, Lack> {
+        Program::find(path, chip).map_err(|missing| match missing {
+            Missing::Python(python) => Lack::Python(python),
+            Missing::Other(why) => Lack::Other(why.into()),
+        })
+    }
+
     /// Opens a program for a processor of this name. One in Python runs on the MicroPython that lies near
     /// it, or else on the one that was loaded from its site. Beside MicroPython, `main.py` is taken too.
-    pub fn open(path: &Path, chip: &str) -> Result<Program, Lack> {
-        let other = |e: ecad_mcu::Trouble| Lack::Other(e.0);
+    pub fn find(path: &Path, chip: &str) -> Result<Program, Missing> {
+        let other = |e: ecad_mcu::Trouble| Missing::Other(e.0);
         if !is_python(path) {
             let firmware = open(path).map_err(other)?;
             let main = path.with_file_name("main.py");
@@ -55,7 +71,7 @@ impl Program {
             return Ok(Program { firmware, scripts, is_python });
         }
         if !path.is_file() {
-            return Err(Lack::Other(say!("This file can't be read.")));
+            return Err(Missing::Other(say!("This file can't be read.")));
         }
         let near = programs_near(path.parent().unwrap_or(Path::new("")));
         let near = near.iter().filter(|p| !is_python(p)).filter_map(|p| open(p).ok());
@@ -63,11 +79,11 @@ impl Program {
             Some(firmware) => firmware,
             None => {
                 let python = Python::of(chip).ok_or_else(|| {
-                    Lack::Other(say!(
+                    Missing::Other(say!(
                         "This program needs MicroPython for {chip}. Put its file beside it."
                     ))
                 })?;
-                read(&python.kept().ok_or(Lack::Python(python))?).map_err(other)?
+                read(&python.kept().ok_or(Missing::Python(python))?).map_err(other)?
             }
         };
         Ok(Program { firmware, scripts: scripts(path), is_python: true })

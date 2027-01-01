@@ -10,7 +10,7 @@ use super::wifi::Radio;
 use crate::app::Wake;
 use ecad_bench::{
     Adjust, Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Tap, Told, Touch, Turning, Wifi, Work,
-    all_pins, filled, programs_near, Lack, Program, Python, Worn, program_changed, together,
+    all_pins, filled, programs_near, Missing, Program, Python, Worn, program_changed, together,
 };
 use ecad_bench::measured::{Laid, Recorder};
 use ecad_measured::Measured;
@@ -562,17 +562,17 @@ impl Runner {
         *written = now;
         let place = self.workers.iter().position(|w| w.is.part == *part);
         let chip = place.map_or("", |at| self.workers[at].is.name);
-        let program = Program::open(path, chip);
+        let program = Program::find(path, chip);
         let is_python = program.as_ref().is_ok_and(|p| p.is_python);
-        let result = program.and_then(|p| self.live.begin(*part, &p).map_err(Lack::Other));
+        let result = program.and_then(|p| self.live.begin(*part, &p).map_err(Missing::Other));
         let is_good = result.is_ok();
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
         if let Some(at) = place {
             let w = &mut self.workers[at];
             (w.trouble, w.python) = match result {
                 Ok(()) => (None, None),
-                Err(Lack::Other(why)) => (Some(why), None),
-                Err(Lack::Python(python)) => {
+                Err(Missing::Other(why)) => (Some(why), None),
+                Err(Missing::Python(python)) => {
                     let name = name.as_deref().map_or(say!("The program"), |n| Said::name(n.to_owned()));
                     (Some(say!("{name} is written in Python, and that needs MicroPython.")), Some(python))
                 }
@@ -682,7 +682,7 @@ impl Runner {
         while done < goal && since.elapsed().as_secs_f64() < ROOM {
             let piece = self.piece.min(goal - done);
             let start = Instant::now();
-            self.live.run(piece)?;
+            self.live.go(piece)?;
             done += piece;
             sums.iter_mut().zip(self.live.lights()).for_each(|(sum, l)| *sum += l.amps * piece);
             let took = start.elapsed().as_secs_f64().max(1e-7);

@@ -107,7 +107,7 @@ impl Recorder {
     pub fn run(&mut self, live: &mut Live, seconds: f64, until: Instant, progress: &mut dyn FnMut(f64) -> bool) -> Result<bool, Said> {
         let (from, end) = (live.time(), live.time() + seconds);
         while live.time() < end - 1e-9 {
-            live.run(PIECE.min(end - live.time()))?;
+            live.go(PIECE.min(end - live.time()))?;
             self.take(live);
             let room: usize = self.tracks.iter().map(|t| t.times.len()).sum();
             if Instant::now() > until || room > ROOM || !progress((live.time() - from) / seconds) {
