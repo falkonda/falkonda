@@ -24,6 +24,8 @@ pub(crate) enum As {
     Pinout,
     /// For solder paste, from a 3D printer.
     Stencil,
+    /// For another autorouter.
+    Dsn,
     /// Parts, pins and nets, for whoever repairs it.
     Repair,
     /// For any browser, with the schematic.
@@ -41,6 +43,7 @@ impl As {
             As::Photo => [" picture", "png"],
             As::Pinout => [" pinout", "png"],
             As::Stencil => [" stencil front", "stl"],
+            As::Dsn => ["", "dsn"],
             As::Repair => ["", "brd"],
             As::Share => [" design", "html"],
         }
@@ -55,6 +58,7 @@ impl As {
             As::Gltf => b"\"generator\":\"Falkonda\"",
             As::Photo | As::Pinout => b"Software\0Falkonda",
             As::Stencil => ecad_stencil::MARK.as_bytes(),
+            As::Dsn => b"(host_cad \"Falkonda\")",
             As::Repair => ecad_fab::VIEW_MARK.as_bytes(),
             As::Share => ecad_show::MARK.as_bytes(),
         }
@@ -112,6 +116,9 @@ fn save(board: &Board, path: &Path, kind: As, chosen: &[String], folder: Option<
     }
     if kind == As::Stencil {
         return save_stencils(board, path);
+    }
+    if kind == As::Dsn {
+        return save_dsn(board, path);
     }
     let mut finder = Finder::new(Places::of_user(path.parent().unwrap_or(Path::new("."))));
     let space = Space::new(board, &mut finder);
@@ -175,8 +182,20 @@ fn save(board: &Board, path: &Path, kind: As, chosen: &[String], folder: Option<
             says.push(format!("Labels at {} pins of {some}. The SVG file beside it stays sharp at any size", labels.len()));
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
-        As::Page | As::Repair | As::Share | As::Stencil => unreachable!("it needs no bodies"),
+        As::Page | As::Repair | As::Share | As::Stencil | As::Dsn => unreachable!("it needs no bodies"),
     }
+}
+
+/// The work for another autorouter.
+fn save_dsn(board: &Board, path: &Path) -> std::io::Result<Written> {
+    let file = free(path, As::Dsn);
+    let rules = ecad_rules::Rules::load(board, &ecad_shape::Places::new(board));
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let design = ecad_specctra::design(board, &rules, &name).map_err(std::io::Error::other)?;
+    ecad_save::write(&file, design.text.as_bytes())?;
+    let mut says = vec!["Open it in the other program, and bring its session back with Import Specctra session".to_owned()];
+    says.extend(design.says);
+    Ok(Written { file, parts: 0, says, has_outline: true })
 }
 
 /// One for each side that has pads for paste.

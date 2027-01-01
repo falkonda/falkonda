@@ -1,0 +1,19 @@
+[package]
+name = "ecad-specctra"
+description = "Boards for other autorouters (Specctra DSN), and their tracks back (SES)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-autoroute.workspace = true
+ecad-board.workspace = true
+ecad-geom.workspace = true
+ecad-poly.workspace = true
+ecad-rules.workspace = true
+ecad-sexpr.workspace = true
+ecad-shape.workspace = true
+
+[lints]
+workspace = true

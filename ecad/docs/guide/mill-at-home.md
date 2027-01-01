@@ -13,7 +13,7 @@ holes and cuts the board out.
 ## What fits
 
 - **One or two layers of copper.** Inner layers can't be milled.
-- **Gaps as wide as your bit cuts**, mostly 0.2 mm. Falkonda says which tracks are too close. Set [the rules of the board](routing-rules.md) to 0.25 mm or more before you
+- **Gaps as wide as your bit cuts.** Mostly that is 0.2 mm. Falkonda says which tracks are too close. Set [the rules of the board](routing-rules.md) to 0.25 mm or more before you
   lay the tracks, then it fits.
 - **No metal in the holes.** A factory plates them, you don't. Each via needs a piece of wire, soldered on both sides, and parts with legs are soldered on the side where
   their track is. So lay your tracks on the back if you can.

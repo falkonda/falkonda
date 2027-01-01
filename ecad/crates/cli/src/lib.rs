@@ -108,6 +108,7 @@ pub mod skill;
 mod pdf3d;
 mod pinout;
 mod stencil;
+mod specctra;
 mod remarks;
 mod step;
 mod panel;
@@ -860,6 +861,9 @@ ecad: tools for KiCad boards and schematics
       --all                     every small part, and holes in pads
       --fix PART...|all [-o FILE]
                                 change bridges, tracks or paste so that they stay. Nothing else gets worse
+  ecad dsn BOARD [OUT.dsn]      the board for another autorouter such as Freerouting (Specctra DSN)
+  ecad ses BOARD FILE.ses [-o FILE]
+                                its tracks back onto the board, in the place of those that are not locked
   ecad route BOARD [-o FILE]    make all connections that are missing, and pour the zones
       --again                   take the old tracks off first, but for locked ones
       --seconds NUMBER          stop then, with what is good so far
@@ -1118,6 +1122,8 @@ pub fn run() -> ExitCode {
         ["photo", file, out, options @ ..] => pdf3d::run(pdf3d::To::Photo, file, out, options),
         ["pinout", file, out, options @ ..] => pinout::run(file, out, options),
         ["stencil", file, out, options @ ..] => stencil::run(file, out, options),
+        ["dsn", file, words @ ..] => specctra::out(file, words),
+        ["ses", file, words @ ..] => specctra::back(file, words),
         ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
         ["board-view", file, out] => view::run(file, out),
         ["mill", file, options @ ..] => mill::run(file, options),

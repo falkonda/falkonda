@@ -196,3 +196,28 @@ fn a_stencil_for_each_side_with_paste() {
     assert!(std::fs::read(dir.join("a stencil back.stl")).unwrap().starts_with(b"Falkonda stencil"));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn another_router_gets_the_board_and_gives_its_tracks_back() {
+    let dir = std::env::temp_dir().join(format!("ecad-router-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    let part = |name: &str, x: u8| format!("(footprint \"R\" (layer \"F.Cu\") (at {x} 5) (property \"Reference\" \"{name}\" (at 0 0) (layer \"F.Cu\")) (pad \"1\" smd rect (at 0 0) (size 1 1) (layers \"F.Cu\") (net 1 \"A\")))");
+    let board = format!("(kicad_pcb (version 20250901) (generator \"t\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user)) (net 0 \"\") (net 1 \"A\") (gr_rect (start 0 0) (end 20 20) (stroke (width 0.1)) (layer \"Edge.Cuts\")) {} {})", part("R1", 5), part("R2", 15));
+    std::fs::write(&path, board).unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    assert_eq!(saved(&mut p, Command::Dsn), Some(dir.join("a.dsn")));
+    assert!(std::fs::read_to_string(dir.join("a.dsn")).unwrap().contains("(net \"A\" (pins R1-1 R2-1))"));
+    let session = dir.join("a.ses");
+    std::fs::write(&session, "(session a (routes (resolution um 10) (network_out (net A (wire (path F.Cu 2000 50000 -50000 150000 -50000))))))").unwrap();
+    p.does(ecad_app::input::Event::File(session.clone()));
+    p.wait(0.1);
+    assert_eq!(p.doc().board.tracks.len(), 1);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("1 tracks and 0 vias"), "{}", p.app.notice.as_ref().unwrap().text);
+    p.app.run(Command::Undo);
+    assert!(p.doc().board.tracks.is_empty());
+    std::fs::write(&session, "(session a)").unwrap();
+    p.does(ecad_app::input::Event::File(session));
+    assert!(p.app.notice.as_ref().unwrap().text.contains("no tracks in it"));
+    std::fs::remove_dir_all(dir).unwrap();
+}

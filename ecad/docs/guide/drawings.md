@@ -118,7 +118,7 @@ gets it can look around, search, click a part or a net and find it on both sides
 
 *Comes after 0.8.0.*
 
-**Export 3D for Blender** (under **Make**) writes `NAME.glb`, the board with all its parts, colours and print. In Blender choose *File → Import → glTF 2.0*. Each part has its name from the
+**Export 3D for Blender** (under **Make**) writes `NAME.glb`, the board with all its parts, colours and print. In Blender choose File, Import, glTF 2.0. Each part has its name from the
 board, so you can move the lid off or let parts fly in. Viewers for 3D on web pages read the same file.
 
 ## For whoever repairs it: a board view

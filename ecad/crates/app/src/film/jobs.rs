@@ -51,6 +51,8 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Slot => (3.4, "Click where the mill goes in and where it comes out.", slot),
         Command::SquareEnds => (3.0, "The end gets corners, exactly where the track ends.", square_ends),
         Command::BareTracks => (3.0, "The solder mask over the track goes, and the copper lies open.", bare_tracks),
+        Command::Dsn => (3.0, "The parts and what has to be joined go into a file for the other program.", router_out),
+        Command::Ses => (3.0, "The tracks of the other program come onto the board.", router_back),
         Command::PushAside => (3.2, "What lies on the selected part goes to the nearest free place.", push_aside),
         Command::Array => (3.6, "Say how wide, and all of them stand on one circle.", array),
         Command::KeyLayout => (3.6, "Drop the file of the layout, and each switch finds its key.", key_layout),
@@ -759,6 +761,30 @@ fn stencil(s: &mut Stage) {
         let (a, b) = small(p, 3.0);
         s.field(a, b, 0.0, Color::hex(0xB9BEC4).fade(paste));
     }
+}
+
+fn routers(s: &mut Stage, done: f32) {
+    s.field([8.0, 20.0], [68.0, 76.0], 0.0, laminate());
+    s.field([92.0, 30.0], [124.0, 66.0], 2.0, theme::PANEL_EDGE);
+    for (i, y) in [32.0, 48.0, 64.0].into_iter().enumerate() {
+        let there = (done * 3.0 - i as f32).clamp(0.0, 1.0);
+        s.line(&[[18.0, y], [18.0 + 40.0 * there, y]], WIRE, front());
+        for x in [18.0, 58.0] {
+            s.field([x - 4.0, y - 4.0], [x + 4.0, y + 4.0], 0.0, front());
+        }
+    }
+}
+
+fn router_out(s: &mut Stage) {
+    routers(s, 0.0);
+    let x = 70.0 + 20.0 * s.since(0.7, 1.2);
+    s.line(&[[70.0, 48.0], [x, 48.0]], WIRE, good());
+}
+
+fn router_back(s: &mut Stage) {
+    let x = 90.0 - 20.0 * s.since(0.4, 0.8);
+    routers(s, s.since(1.2, 1.2));
+    s.line(&[[90.0, 48.0], [x, 48.0]], WIRE, good());
 }
 
 fn pinout(s: &mut Stage) {

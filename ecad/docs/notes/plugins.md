@@ -15,7 +15,7 @@ Nothing was copied from any of them; some have licences that would not allow it.
 | ---: | --- | --- | --- | --- |
 | 4767 | [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom) | Page for soldering by hand | New | Interactive BOM, `ecad build` ([soldering-page](soldering-page.md)) |
 | 4113 | [KiCAD-MCP-Server](https://github.com/mixelpixx/KiCAD-MCP-Server), and [537](https://github.com/lamaalrajih/kicad-mcp), [335](https://github.com/oaslananka/kicad-mcp-pro), [94](https://github.com/Ssbullock/kicad-pilot), [85](https://github.com/Copperpour/Copperpour) | An AI works on the design | Have | Work with an AI, `ecad serve`, `ecad skill` |
-| 2433 | [freerouting](https://github.com/freerouting/freerouting) | Autorouter | Have | Autoroute, `ecad route`. Its exchange files (DSN, SES) are missing |
+| 2433 | [freerouting](https://github.com/freerouting/freerouting) | Autorouter | Have | Autoroute, `ecad route`. Its exchange files (new): Export Specctra DSN, Import Specctra session, `ecad dsn`, `ecad ses` |
 | 2211 | [kicad-jlcpcb-tools](https://github.com/Bouni/kicad-jlcpcb-tools) | Files for JLCPCB, LCSC numbers | New | Fabrication files, `ecad fab`. Choosing a part in the stock of JLCPCB is missing: needs its database |
 | 2097 | [KiKit](https://github.com/yaqwsx/KiKit) | Panels, and files for factories | Have | Panelize, `ecad panel` ([panels](panels.md)). Its stencils to print in 3D: Solder paste stencil, `ecad stencil` (new; nobody printed one yet) |
 | 1836 | [easyeda2kicad](https://github.com/uPesy/easyeda2kicad.py), [JLC2KiCad_lib](https://github.com/TousstNicolas/JLC2KiCad_lib) (498) | A part by its LCSC number | Half | Files of EasyEDA are read when dropped. Fetching by number is left out: nobody has shown that LCSC allows it |
@@ -82,3 +82,14 @@ should know".
 | zoom-unrouted, length-freq-ri | Open ends, lengths | Have | Next unrouted connection (`J`), Tune length |
 | exp-lbr, diff-sch-lbr | Library out of a design, parts that differ | Have | `ecad parts keep`, Update from library |
 | importbom, wirelist | Lists in and out | Have | `ecad table --from`, `ecad netlist` |
+
+## Checked against others
+- **DSN and SES** (1 January 2027): our file and the one that KiCad 11 writes, both through Freerouting 2.3.0 with 10 passes, then KiCad's check. Tracks were taken off
+  before. Ours counts parts as they lie, each with its own image, so nothing is turned or mirrored by the other program.
+
+  | Board | Open before | Open after, our file | Open after, KiCad's file | New faults, ours | New faults, KiCad's |
+  | --- | ---: | ---: | ---: | --- | --- |
+  | blink (555) | 12 | 0 | not tried | none | |
+  | pic_programmer | 86 | 5 | 4 | none | 4 holes too near to tracks, 4 at the edge |
+  | interf_u | 169 | 11 | 10 | 8 vias that lead nowhere | 6 of the same |
+  | weather station | 77 | 8 | not tried | 48 tracks thinner than allowed (Freerouting does it), 2 vias that lead nowhere | |

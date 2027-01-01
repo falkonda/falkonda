@@ -53,7 +53,7 @@ An antenna for NFC, a pad that charges without a cable, a sensor for metal: all 
 4. Falkonda finds the turns, draws them, and tells the inductance and the resistance.
 5. Click **Put it on the board**.
 
-**Is there a coil in your schematic already,** such as `L1`? Select it on the board first. The button then says **Make L1 of it**: the coil takes its place, its name and
+**Is there a coil in your schematic already,** such as `L1`? Select it on the board first. The button then says *Make L1 of it*: the coil takes its place, its name and
 its nets.
 
 **On both sides** gives about four times as much in the same size, as both coils help each other.
@@ -64,7 +64,7 @@ analyzer](signals.md) shows how it does on your board.
 
 ## Your logo
 
-![A logo goes on the board, and a code beside it](../pictures/logo-and-code.webp)
+![A logo goes on the board in the size that you type](../pictures/logo-and-code.webp)
 
 1. Choose **Image or logo** in the search (`Ctrl K`), and then the file: SVG, PNG, JPEG, GIF, BMP or WebP.
 2. Choose what it becomes: **Print**, **Bare copper** that shines like gold, **Copper** below the solder mask, **No mask**, or **All colours**.
@@ -73,7 +73,7 @@ analyzer](signals.md) shows how it does on your board.
 
 **All colours** is for a real picture: each place gets what comes closest to it, out of print, gold, solder mask and bare board. It looks best on a black one.
 
-**A photo** needs **As dots**: grey becomes small dots, as in a newspaper.
+A photo needs **As dots**: grey becomes small dots, as in a newspaper.
 
 **If it says that something is thinner than 0.12 mm,** the factory may lose those lines. Make it larger or simpler.
 

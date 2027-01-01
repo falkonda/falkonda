@@ -84,7 +84,7 @@ mod lists {
     ];
     pub const ROUTE: &[Does] = &[
         Run(Route), Run(Wanted), Run(Rules), Run(Track), Run(Pair), Run(Zone), Run(Stroke), Run(Fanout), Run(Lengths), Run(Rows), Run(Fill),
-        Run(FillSome), Run(Teardrops), Run(RoundOff), Run(KeepOut), Run(NextLoose), Run(Loose),
+        Run(FillSome), Run(Teardrops), Run(RoundOff), Run(KeepOut), Run(NextLoose), Run(Loose), Run(Dsn), Run(Ses),
     ];
     pub const CHECK: &[Does] = &[
         Run(Check), Run(Repair), Run(What), Run(Returns), Run(Pairs), Run(Signals), Run(Encase), Run(Product), Run(Remarks), Run(Review), Run(Differs),

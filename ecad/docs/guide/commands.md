@@ -186,6 +186,8 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad rules BOARD` | widths, gaps, vias, net classes and their colours, and who can make them |
 | `ecad widths BOARD` | the layers of the board, and the widths for usual impedances |
 | `ecad route BOARD` | lays the missing tracks |
+| `ecad dsn BOARD` | the board for another autorouter, such as Freerouting. *After 0.8.0* |
+| `ecad ses BOARD FILE.ses` | its tracks back onto the board. *After 0.8.0* |
 | `ecad track BOARD U1.3 J1.2` | one track between pads and points |
 | `ecad along BOARD U1 20,8 40,8 J1` | all tracks between two parts, along a rough line |
 | `ecad drag BOARD FROM TO` | drags a track or via, and pushes others aside |

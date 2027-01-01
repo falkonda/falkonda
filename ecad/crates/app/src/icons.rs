@@ -35,6 +35,8 @@ pub enum Icon {
     LabelPins,
     SquareEnds,
     BareTracks,
+    RouterOut,
+    RouterBack,
     TurnView,
     Magnet,
     Keyboard,
@@ -489,6 +491,8 @@ impl Icon {
             Icon::NetTie => "M3 12 L9 12 M15 12 L21 12 M12 15 L12 21 M9 9 L15 9 L15 15 L9 15 Z",
             Icon::SquareEnds => "M3 9 L17 9 L17 15 L3 15 M20 6 L20 18",
             Icon::BareTracks => "M3 7 L21 7 M3 17 L21 17 M7 12 L17 12 M7 10.5 L17 10.5 M7 13.5 L17 13.5",
+            Icon::RouterOut => "M4 5 L4 19 L12 19 M4 5 L12 5 M8 12 L21 12 M17 8 L21 12 L17 16",
+            Icon::RouterBack => "M20 5 L20 19 L12 19 M20 5 L12 5 M3 12 L16 12 M12 8 L16 12 L12 16",
             Icon::TurnView => "M6 10 L14 10 L14 20 L6 20 Z M10 5 A8 8 0 0 1 19 13 M16.5 11 L19 13.5 L21.5 11",
             Icon::Keyboard => "M3 6 L21 6 L21 18 L3 18 Z M6.5 10 L7.5 10 M11.5 10 L12.5 10 M16.5 10 L17.5 10 M8 14 L16 14",
             Icon::Magnet => "M5 4 L9 4 L9 12 A3 3 0 0 0 15 12 L15 4 L19 4 L19 12 A7 7 0 0 1 5 12 Z M5 8 L9 8 M15 8 L19 8",
@@ -573,7 +577,7 @@ mod tests {
             Plots, Measured, Heat, Spark, Broken, Hourglass, Battery, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
             Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, Coins, StepFile, Turning, Gltf, BoardView, Mill, Photo, Pinout, Stencil, Share,
-            Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, Winding, NetTie, DefinePair, LabelPins, SquareEnds, BareTracks, TurnView, Magnet, Keyboard, Letter,
+            Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, Winding, NetTie, DefinePair, LabelPins, SquareEnds, BareTracks, RouterOut, RouterBack, TurnView, Magnet, Keyboard, Letter,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");
             let p = icon.pixels(24);

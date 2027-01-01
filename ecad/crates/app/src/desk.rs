@@ -367,6 +367,14 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseSession(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("The tracks of the other router").add_filter("Sessions of routers (Specctra)", &["ses", "SES"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseKeyboard(folder) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("The layout of the keyboard").add_filter("Layouts of keyboard-layout-editor, VIA and QMK", &crate::keyboard::ENDINGS);
                     let dialog = match folder {

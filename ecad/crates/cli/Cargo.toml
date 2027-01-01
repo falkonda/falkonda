@@ -107,6 +107,7 @@ ecad-space.workspace = true
 ecad-step.workspace = true
 ecad-pinout.workspace = true
 ecad-stencil.workspace = true
+ecad-specctra.workspace = true
 ecad-u3d.workspace = true
 ecad-library = { workspace = true, features = ["net"] }
 ecad-measured.workspace = true

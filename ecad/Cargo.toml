@@ -60,6 +60,7 @@ ecad-step = { path = "crates/step" }
 ecad-u3d = { path = "crates/u3d" }
 ecad-pinout = { path = "crates/pinout" }
 ecad-stencil = { path = "crates/stencil" }
+ecad-specctra = { path = "crates/specctra" }
 ecad-drawing = { path = "crates/drawing" }
 ecad-hand = { path = "crates/hand" }
 ecad-show = { path = "crates/show" }

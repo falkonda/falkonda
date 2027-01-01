@@ -134,6 +134,8 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Copper zone** | `P` | Fills an area with copper, mostly for ground |
 | **Sketch route** | `Q` | Draw one line from part to part. All tracks that connect them go along it |
 | **Fanout** | `X` | Leads all pads of a chip out. For chips with rows of pads below them |
+| **Export Specctra DSN** |  | For another autorouter, such as Freerouting. *After 0.8.0* |
+| **Import Specctra session** |  | Puts the tracks of another autorouter on the board (`.ses`). *After 0.8.0* |
 | **Via stitching** |  | A wall beside a fast track or at the board's edge, or all over an area |
 | **Tune length** | `L` | For signals that have to arrive together |
 | **Refill all zones** | `B` | After tracks or parts have moved |

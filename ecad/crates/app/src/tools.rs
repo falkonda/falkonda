@@ -160,11 +160,11 @@ commands! {
     KeepOut "Keepout area" "Shift O" Draw KeepOut Board Board "No tracks, vias or copper there. Around antennas, or below something high",
     KeepDrawings "Keepout from drawings" "" Draw KeepDrawings Board Board "Lines and shapes that are drawn or selected become areas without copper",
     Slot "Slot" "" Draw Slot Board Board "A long hole through the board, for a tab, a strap or air between voltages",
-    Logo "Image or logo" "" Draw Logo Board Board "A picture or a drawing as print, as shining copper or in all colours of the board",
+    Logo "Image or logo" "" Draw Logo Board Board "A picture or a drawing as print, as shining copper or in all colours",
     BoxedLabel "Label in a box" "" Draw BoxedLabel Board Board "Words in a filled box, as beside plugs and buttons",
     Barcode "QR code or barcode" "" Draw Barcode Board Board "A link or a serial number that a phone reads from the board",
-    KeyLayout "Keyboard layout" "" Draw KeyLayout Board Parts "Switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says",
-    Winding "Coil of tracks" "" Draw Winding Board Board "For NFC, charging, sensors: say the inductance, and it finds the turns. Or makes the selected coil",
+    KeyLayout "Keyboard layout" "" Draw KeyLayout Board Parts "Switches and diodes go where a file of keyboard-layout-editor or VIA says",
+    Winding "Coil of tracks" "" Draw Winding Board Board "For NFC, charging, sensors: say the inductance, and it finds the turns",
     Model3d "Insert 3D model" "" Draw Model3d Board Board "A screw, a heat sink or a display that belongs to no part",
 
     // Change
@@ -210,7 +210,7 @@ commands! {
     SpreadDown "Distribute vertically" "" Change SpreadDown Any Three "The same gaps from top to bottom. The first and the last one stay",
     ToGrid "Align to grid" "" Change ToGrid Any PartSelected "Each selected part goes to the next point of the grid",
     PushAside "Push aside" "" Change PushAside Board PartOnBoard "Parts that lie in the way of the selected ones make room, with their tracks",
-    Array "Circular or grid array" "" Change Array Board Two "LEDs in a ring, or parts in rows: how many, how far apart, and it shows how they will stand",
+    Array "Circular or grid array" "" Change Array Board Two "LEDs in a ring, or parts in rows: how many and how far apart",
 
     // Repeat and reuse
     Duplicate "Duplicate" "Ctrl D" Reuse Duplicate Any Selected "One more of it, on the pointer",
@@ -250,7 +250,9 @@ commands! {
     RoundOff "Fillet tracks" "" Connect RoundOff Board Tracks "Makes the corners round: of the selected tracks, or of all",
     SquareOff "Remove track fillets" "" Connect SquareOff Board Tracks "Makes round corners sharp again: of the selected tracks, or of all",
     SquareEnds "Square track ends" "" Connect SquareEnds Board Tracks "For wide tracks that carry current or radio. Once more makes them round",
-    BareTracks "Open solder mask over tracks" "" Connect BareTracks Board Tracks "Bare copper that takes solder and carries more, or an antenna without anything over it. Once more closes it",
+    BareTracks "Open solder mask over tracks" "" Connect BareTracks Board Tracks "Bare copper that takes solder and carries more. Once more closes it",
+    Dsn "Export Specctra DSN" "" Connect RouterOut Board Parts "For another autorouter, such as Freerouting",
+    Ses "Import Specctra session" "" Connect RouterBack Board Parts "Puts the tracks of another autorouter on the board (.ses)",
 
     // Check
     Check "Design rule check (DRC)" "F7" Check Mistake Any Design "Distances, holes, connections and solder, with a way to put them right",
@@ -318,12 +320,12 @@ commands! {
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     Gltf "Export 3D for Blender" "" Make Gltf Board Parts "A glTF file, also for web pages: the board with all parts, each with its name",
-    BoardView "Export board view" "" Make BoardView Board Parts "For OpenBoardView: whoever repairs the board sees each pin and its net, without the design",
-    Mill "Mill at home" "" Make Mill Board Board "G-code for a small milling machine: gaps around the copper, holes and the outline",
-    Photo "Render picture" "" Make Photo Board Parts "The finished board from the front, the back and at an angle, for a shop or a guide",
-    Pinout "Pinout picture" "" Make Pinout Board Parts "The board with a label at each pin of its plugs, or of the selected parts, for a page or a guide",
-    Stencil "Solder paste stencil" "" Make Stencil Board Parts "To print in 3D: a plate with the openings, and a wall that holds it on the board",
-    Share "Share as web page" "" Make Share Any Design "For somebody without a program for boards: all sheets and the board in any browser",
+    BoardView "Export board view" "" Make BoardView Board Parts "For OpenBoardView: a repairer sees each pin and its net, not the design",
+    Mill "Mill at home" "" Make Mill Board Board "G-code for a small milling machine: around the copper, holes, outline",
+    Photo "Render picture" "" Make Photo Board Parts "The finished board from the front, the back and at an angle",
+    Pinout "Pinout picture" "" Make Pinout Board Parts "The board with a label at each pin of its plugs, for a page or a guide",
+    Stencil "Solder paste stencil" "" Make Stencil Board Parts "To print in 3D: a plate with the openings, and a wall that holds it",
+    Share "Share as web page" "" Make Share Any Design "For somebody without a program for boards: all of it in any browser",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
 
     // File
@@ -412,7 +414,7 @@ pub(crate) mod on {
         Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, PushAside, Array, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
     ];
     pub const SYMBOL: &[Command] = &[
-        Around, LabelPins, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,
+        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, LabelPins, What, Model, ZoomToSelection, OpenSheet,
     ];
     pub const PAD: &[Command] = &[SelectNet, Track, Pair, Fanout, What, Returns, ZoomToSelection];
     pub const TRACK: &[Command] = &[

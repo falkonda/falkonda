@@ -152,6 +152,8 @@ pub enum Request {
     ChooseModel(Option<PathBuf>),
     /// A picture or a drawing for the board.
     ChooseArt(Option<PathBuf>),
+    /// The tracks of another router.
+    ChooseSession(Option<PathBuf>),
     /// The layout of a keyboard.
     ChooseKeyboard(Option<PathBuf>),
     /// A file of a network analyzer.
@@ -215,7 +217,7 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | Keys | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Dsn | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
                 || matches!(self, Balance | Backdrill | Cost | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
@@ -1375,6 +1377,8 @@ impl App {
             Command::Photo => self.save_whole(crate::case_file::As::Photo),
             Command::Pinout => self.save_whole(crate::case_file::As::Pinout),
             Command::Stencil => self.save_whole(crate::case_file::As::Stencil),
+            Command::Dsn => self.save_whole(crate::case_file::As::Dsn),
+            Command::Ses => self.choose_session(),
             Command::Share => self.share(),
             Command::Number => self.number_parts(),
             Command::Names => self.choose_names(),
@@ -1509,7 +1513,7 @@ impl App {
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
         let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals)
-            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Soldering);
+            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Dsn | Ses | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1860,6 +1864,9 @@ impl App {
                 }
                 if self.takes_script_for_key(&path) {
                     return;
+                }
+                if crate::other_router::is_session(&path) {
+                    return self.take_session(&path);
                 }
                 if self.takes_keyboard(&path) {
                     return;

@@ -50,6 +50,17 @@ from it, such as layers or an order, stands in [Autorouter settings](routing-rul
 connections that have no room for one through the whole board, or for all if a dense board is too full without them. It then says how many there are,
 for which connections, and roughly what that costs. **The same with normal vias** lays them all once more without.
 
+## Or let another autorouter do it
+
+*Comes after 0.8.0.*
+
+You have another router that you like, such as [Freerouting](https://github.com/freerouting/freerouting)? It can work on your board.
+
+1. Open the list of **Route** and click **Export Specctra DSN**. `NAME.dsn` lies next to your board.
+2. Open it in the other program, let it work, and save the session (`.ses`).
+3. Drop that file on the window, or click **Import Specctra session**. Its tracks take the place of yours. Locked ones stay, and `Ctrl Z` brings the old ones back.
+4. Press `F7`. Freerouting makes tracks thinner between close pins, also where your rules don't allow it.
+
 ## What disturbs what
 
 *Comes after 0.8.0.*

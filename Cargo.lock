@@ -1458,6 +1458,7 @@ dependencies = [
  "ecad-solder",
  "ecad-solid",
  "ecad-space",
+ "ecad-specctra",
  "ecad-stackup",
  "ecad-stencil",
  "ecad-step",
@@ -1845,6 +1846,7 @@ dependencies = [
  "ecad-simulate",
  "ecad-solder",
  "ecad-space",
+ "ecad-specctra",
  "ecad-stackup",
  "ecad-stencil",
  "ecad-step",
@@ -3178,6 +3180,19 @@ dependencies = [
  "ecad-sexpr",
  "ecad-shape",
  "ecad-solid",
+]
+
+[[package]]
+name = "ecad-specctra"
+version = "0.2.0"
+dependencies = [
+ "ecad-autoroute",
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]

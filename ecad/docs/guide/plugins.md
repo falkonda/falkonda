@@ -13,7 +13,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | You used | It is here | How |
 | --- | --- | --- |
 | Interactive HTML BOM | **Interactive BOM** | [Solder it by hand](solder-by-hand.md). *After 0.8.0* |
-| Freerouting, KiCadRoutingTools, OrthoRoute | **Autoroute** | [Place and route](place-and-route.md) |
+| Freerouting, KiCadRoutingTools, OrthoRoute | **Autoroute** | [Place and route](place-and-route.md). Or go on with yours: [another autorouter](place-and-route.md#or-let-another-autorouter-do-it). *After 0.8.0* |
 | JLCPCB Tools, Fabrication Toolkit, GerberZipper | **Fabrication files (Gerber)** | [Files for the factory](make.md) |
 | KiKit, SparkFun Panelizer | **Panelize** | [Several boards on one sheet](panels.md) |
 | KiKit stencil | **Solder paste stencil** | [A stencil from your 3D printer](solder-by-hand.md#a-stencil-from-your-3d-printer). *After 0.8.0* |
@@ -24,7 +24,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | PinOut Generator | **Pinout picture** | [Which pin is which](drawings.md#which-pin-is-which-a-pinout-picture). *After 0.8.0* |
 | KiCanvas | **Share as web page** | [A web page](drawings.md#to-show-the-whole-design-a-web-page). *After 0.8.0* |
 | pcb2blender | **Export 3D for Blender** | [For Blender](drawings.md#for-blender-and-for-web-pages-gltf). *After 0.8.0* |
-| kicadStepUp | **Export STEP** | [A board and its case](../../../docs/guide/board-and-case.md) |
+| kicadStepUp | **Export STEP** | [For the case: STEP](drawings.md#for-the-case-step), [Does it fit its case?](check.md#does-it-fit-its-case) |
 | altium2kicad | **Import folder** | [Designs from other programs](import.md) |
 | Ultra Librarian, SnapEDA, Import-LIB | **Import parts** | [Find and buy parts](parts.md) |
 | Round Tracks | **Fillet tracks** | [Lay tracks yourself](by-hand.md) |
@@ -76,7 +76,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 
 - **Parts by their number at LCSC.** There is no import by the number alone: we don't know that LCSC allows programs to fetch them. Save the files of the part from
   EasyEDA and drop them on the window: that works.
-- **Ordering with one click**, as the plugins of PCBWay and AISLER do it. You upload the files yourself. It takes a minute, and no factory gets your design before you say so.
-- **A breadboard** to practise on. Run the circuit on the screen instead: [Run your board](run.md).
+- **Ordering with one click.** The plugins of PCBWay and AISLER do that. Here you upload the files yourself. It takes a minute, and no factory gets your design before you say so.
+- **A breadboard to practise on.** Run the circuit on the screen instead: [Run your board](run.md).
 
 **Do you miss one?** [Tell us](https://github.com/falkonda/falkonda/issues) what it does for you, and how you use it. What most people miss comes first.

@@ -76,7 +76,7 @@ impl Filling {
 }
 
 /// Whether there is something to fill, areas or teardrops.
-fn has_areas(board: &Board) -> bool {
+pub(crate) fn has_areas(board: &Board) -> bool {
     let copper = |l: LayerSet| !(l & LayerSet::ALL_COPPER).is_empty();
     board.zones.iter().any(|z| z.keepout.is_none() && copper(z.layers)) || crate::drops::are_wanted(board)
 }
