@@ -14,6 +14,26 @@ Falkonda leads you from an empty page to files that you can order, one step at a
 Then try the second one, *A lamp that blinks*. It takes about 45 minutes: a timer chip, and a capacitor that fills and
 empties.
 
+## A board from a list
+
+You say what the board shall do, and Falkonda makes all of it. You need not draw anything.
+
+1. Click **Board from a list** on the first page, or *File → New board from a list*.
+2. Tick what you want: a processor, a battery, sensors, a display, buttons, motors. Or type it:
+   `ESP32, USB-C, battery with charger, temperature, small display, two buttons`. On the right stands what comes along by
+   itself, and what you have to know.
+3. Click **Make the board**. Falkonda draws the schematic, places the parts, lays the tracks and checks all of it. That takes
+   one to seven minutes. **Only the schematic** stops before the board.
+4. Look at it, press `F11` to switch it on, and press `Ctrl M` for the files.
+
+It is a project like any other, and you can change everything in it. Beside it lies `main.py`, a first program for MicroPython
+that tries each part of the board. Change it, and `F11` runs it on your board before you have built one.
+
+Every block comes from a data sheet or a published circuit. The command `ecad new NAME --with "..."` also tells why each part
+is there. Nobody has built these boards yet: let somebody who knows look at yours before you order many. The shop may not have each part, and the
+parts have no order numbers yet.
+This comes with the version after 0.7.0.
+
 ## A board of your own
 
 1. Click **New circuit board** on the first page (**New board** in the program for circuit boards alone), give it a

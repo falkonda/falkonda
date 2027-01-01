@@ -243,6 +243,10 @@ impl App {
         if self.typed_line("list name", foot.cut_left(foot.w.min(230.0)), &mut l.name, l.names) {
             l.names = true;
         }
+        if home.is_none() {
+            foot.cut_left(10.0);
+            self.ui.text(foot, Side::Left, "There is no folder for new projects", quiet);
+        }
         if let (true, Some(home)) = (foot.w > 90.0, &home) {
             foot.cut_left(10.0);
             let last = home.file_name().unwrap_or_default().to_string_lossy();

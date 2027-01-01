@@ -5,6 +5,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | Command | What it does |
 | --- | --- |
 | `ecad new FOLDER/NAME` | a new project |
+| `ecad new FOLDER/NAME --with "ESP32, battery, two buttons" --make` | a finished board from a list of what it shall do; without `--make` only the schematic. `ecad new --blocks` tells what there is. Comes with the version after 0.7.0 |
 | `ecad make SCHEMATIC` | the whole way: placed, routed, checked, factory files |
 | `ecad layouts SCHEMATIC` | several finished boards to choose from |
 | `ecad arrange BOARD` | place the parts |
