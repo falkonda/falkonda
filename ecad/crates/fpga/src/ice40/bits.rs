@@ -120,8 +120,60 @@ pub enum Read {
     Done(Box<Bits>),
     /// It goes on behind these bytes.
     More,
+    /// Another one from this place of the flash on is to be read instead.
+    Goes(u32),
     /// Bytes that are not a bitstream, or damaged, and why.
     Bad(&'static str),
+}
+
+/// Looks for the end of a bitstream while its bytes come in, without reading it again from the start.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Scan {
+    /// Where the next command begins, once [`BEGIN`] was there.
+    at: Option<usize>,
+    width: usize,
+    rows: usize,
+    /// As [`Bits::speed`], once that has come.
+    pub speed: u8,
+}
+
+/// What [`Scan::go_on`] has found.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Found {
+    More,
+    /// The chip has heard enough, so that [`read`] tells more.
+    Enough,
+    /// Nothing that begins like a bitstream.
+    Nothing,
+}
+
+/// So many bytes may stand before [`BEGIN`].
+const BEFORE: usize = 1 << 16;
+
+impl Scan {
+    /// `bytes` are all from the first one on.
+    pub fn go_on(&mut self, bytes: &[u8]) -> Found {
+        let mut at = match self.at.or_else(|| begin(bytes).map(|b| b + 4)) {
+            Some(at) => at,
+            None if bytes.len() > BEFORE => return Found::Nothing,
+            None => return Found::More,
+        };
+        loop {
+            self.at = Some(at);
+            let Some(&command) = bytes.get(at) else { return Found::More };
+            let Some(own) = bytes.get(at + 1..at + 1 + usize::from(command & 15)) else { return Found::More };
+            let value = own.iter().fold(0usize, |v, b| v << 8 | usize::from(*b));
+            at += 1 + own.len();
+            match (command >> 4, value) {
+                (0, 1 | 3) => at += self.width * self.rows / 8 + 2,
+                (5, 0..=2) => self.speed = value as u8,
+                (0, 5) | (1 | 2 | 4 | 8 | 9, _) => {}
+                (6, _) => self.width = value + 1,
+                (7, _) => self.rows = value,
+                _ => return Found::Enough,
+            }
+        }
+    }
 }
 
 /// The word that begins it.
@@ -148,7 +200,7 @@ pub fn read(bytes: &[u8]) -> Read {
     let Some(mut at) = begin(bytes).map(|b| b + 4) else { return Read::More };
     let (mut bank, mut width, mut rows, mut from) = (0, 0usize, 0usize, 0usize);
     let (mut fabric, mut memory) = (<[Bank; 4]>::default(), <[Bank; 4]>::default());
-    let (mut speed, mut keeps_flash_awake) = (0, false);
+    let (mut speed, mut keeps_flash_awake, mut next) = (0, false, 0);
     // The sum begins anew at a command of its own.
     let mut summed = at;
     loop {
@@ -176,12 +228,15 @@ pub fn read(bytes: &[u8]) -> Read {
                 };
                 return Read::Done(Box::new(Bits { die, fabric, memory, speed, keeps_flash_awake, length: at }));
             }
+            (0, 8) => return Read::Goes(next),
             (1, 0..=3) => bank = value,
             (2, _) => {
                 if check(0xFFFF, &bytes[summed..at]) != 0 {
                     return Read::Bad("its checksum is wrong");
                 }
             }
+            // Its length stands there once more.
+            (4, _) => next = value as u32 & 0xFF_FFFF,
             (5, 0..=2) => speed = value as u8,
             (6, _) if value < 4096 => width = value + 1,
             (7, _) if value < 4096 => rows = value,

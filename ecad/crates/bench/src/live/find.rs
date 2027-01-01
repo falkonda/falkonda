@@ -22,17 +22,17 @@ fn is_beside(name: &str) -> bool {
     words.iter().any(|w| name.to_ascii_lowercase().contains(w))
 }
 
-/// Plain bytes can be anything, so their beginning has to tell: that of a program for a chip of Espressif,
-/// or the end of the memory and the start of a program for an ARM.
+/// Plain bytes can be anything, so their beginning has to tell: that of a program for a chip of Espressif, that of
+/// a design for an FPGA, or the end of the memory and the start of a program for an ARM.
 fn is_bytes(path: &Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bin"))
 }
 
 fn runs(path: &Path) -> bool {
-    let mut head = [0; 8];
+    let mut head = Vec::new();
     let file = std::fs::File::open(path);
-    let is_read = file.is_ok_and(|mut f| f.read_exact(&mut head).is_ok());
-    is_read && (head[0] == 0xE9 || head[3] == 0x20 && head[7] == 0x08)
+    let is_read = file.is_ok_and(|f| f.take(512).read_to_end(&mut head).is_ok()) && head.len() >= 8;
+    is_read && (head[0] == 0xE9 || head[3] == 0x20 && head[7] == 0x08 || ecad_mcu::is_design(&head))
 }
 
 /// Whether a file is a program by more than its name. One in Python is called `main.py` and works with pins,

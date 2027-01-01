@@ -3,10 +3,12 @@
 use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
 use crate::esp::{Pad, first_channel, numbered, pad_of};
 use crate::pico::{self, is_pico};
+use crate::fpga::{Fpga, FpgaKept};
 use crate::{
-    Ask, Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Told, Tones,
+    FpgaPart, Ask, Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Told, Tones,
     Worn,
 };
+use ecad_fpga::ice40::Use;
 use std::sync::Arc;
 
 /// A processor that can run its program here.
@@ -17,6 +19,8 @@ pub enum Chip {
     Nrf(Nrf),
     Esp(EspKind),
     Pico,
+    /// An FPGA, whose program is its design.
+    Fpga(FpgaPart),
 }
 
 /// What a pad of a chip is.
@@ -162,6 +166,24 @@ const NRF52: Facts = Facts {
     grows: None,
 };
 
+/// From the data sheet of the iCE40 UltraPlus, version 2.0. The thresholds lie in the middle between those that are
+/// promised at 3.3 V, 200 mV apart. A pin gives 8 mA with at most 0.4 V lost, and its weak resistor 11 to 128 µA at
+/// 3.3 V. The supply is that of its core, 1.2 V.
+const ICE40: Facts = Facts {
+    sees: (0.455, 0.394),
+    least: (0.8, 0.75),
+    pin: 30.0,
+    pull: 90e3,
+    reset: 1e9,
+    band: 0.0,
+    warmth: 0.0,
+    inner: 4.8e7,
+    usual: 1.2e7,
+    quartz: (1e3, 3e8),
+    held: 0.0,
+    grows: None,
+};
+
 /// How an ELF file names each kind.
 const IS_AVR: u16 = 83;
 const IS_ARM: u16 = 40;
@@ -177,6 +199,9 @@ impl Chip {
         let arm = || names.split_whitespace().find_map(Stm32::of).map(Chip::Stm32);
         let esp = || EspKind::of(names).map(Chip::Esp);
         let nrf = || Nrf::of(names).map(Chip::Nrf);
+        if let Some(part) = FpgaPart::of(names) {
+            return Some(Chip::Fpga(part));
+        }
         Model::of(names).map(Chip::Avr).or_else(arm).or_else(nrf).or_else(esp).or_else(|| is_pico(names).then_some(Chip::Pico))
     }
 
@@ -187,6 +212,7 @@ impl Chip {
             Chip::Nrf(c) => c.name,
             Chip::Esp(c) => c.name,
             Chip::Pico => "RP2040",
+            Chip::Fpga(part) => part.name,
         }
     }
 
@@ -207,6 +233,7 @@ impl Chip {
             Chip::Nrf(_) => &NRF52,
             Chip::Esp(_) => &ESP32C6,
             Chip::Pico => &RP2040,
+            Chip::Fpga(_) => &ICE40,
         }
     }
 
@@ -228,6 +255,8 @@ impl Chip {
             Chip::Nrf(_) => nrf::pin_of(name).map(Leg::Pin),
             Chip::Esp(c) => pad_of(c.model, name).map(Leg::from),
             Chip::Pico => pico::pin_of(name),
+            // Names say less than numbers: see [`Chip::pad`].
+            Chip::Fpga(_) => None,
         }
     }
 
@@ -245,6 +274,25 @@ impl Chip {
             Chip::Nrf(_) => None,
             Chip::Esp(c) => numbered(c.model, number, count).map(Leg::from),
             Chip::Pico => pico::numbered(number, count),
+            Chip::Fpga(_) => self.pad(&number.to_string(), ""),
+        }
+    }
+
+    /// By the number of a pad, that of a ball too, and its name, for those whose pins are found by both.
+    pub fn pad(&self, number: &str, name: &str) -> Option<Leg> {
+        let Chip::Fpga(part) = self else { return None };
+        Some(match part.leg(number, name)? {
+            Use::Pin(k) => Leg::Pin(k),
+            Use::Reset => Leg::Reset,
+            Use::Done => Leg::Pin(part.pins().len()),
+        })
+    }
+
+    /// The same chip in the package that these numbers of pads fit, where its name doesn't tell.
+    pub fn with(self, numbers: &[&str]) -> Chip {
+        match self {
+            Chip::Fpga(part) => Chip::Fpga(part.with(numbers)),
+            other => other,
         }
     }
 
@@ -254,7 +302,7 @@ impl Chip {
             Chip::Avr(_) => matches!(leg, Leg::Pin(6 | 7)),
             Chip::Stm32(c) if c.is_big() => matches!(leg, Leg::Pin(112 | 113)),
             Chip::Stm32(_) => matches!(leg, Leg::Pin(48 | 49)),
-            Chip::Nrf(_) | Chip::Esp(_) | Chip::Pico => leg == Leg::Quartz,
+            Chip::Nrf(_) | Chip::Esp(_) | Chip::Pico | Chip::Fpga(_) => leg == Leg::Quartz,
         }
     }
 
@@ -305,6 +353,7 @@ impl Chip {
             Chip::Nrf(_) => if is_power { 1e-3 } else { 100e-6 },
             // Its own circuits for that. What is burnt in takes its time by itself.
             Chip::Pico => 100e-6,
+            Chip::Fpga(part) => Fpga::wait(*part),
         }
     }
 
@@ -319,6 +368,7 @@ impl Chip {
                 let esp = Esp::start(firmware, *kind, quartz.unwrap_or(kind.model.quartz()))?;
                 return Ok(Core::Esp(Box::new(esp)));
             }
+            Chip::Fpga(part) => return Ok(Core::Fpga(Box::new(Fpga::start(firmware, *part)?))),
             Chip::Pico => {
                 if firmware.machine.is_some_and(|m| m != IS_ARM) {
                     return Err(format!("This program is for another kind of processor than {name}."));
@@ -365,7 +415,7 @@ impl Chip {
                 None if firmware.is_plain => Err("This file is no program.".to_owned()),
                 None => other(),
             },
-            Chip::Esp(_) | Chip::Pico => other(),
+            Chip::Esp(_) | Chip::Pico | Chip::Fpga(_) => other(),
             Chip::Stm32(c) => {
                 // Every program begins with the end of its memory and where it starts.
                 let word =
@@ -395,6 +445,7 @@ pub enum Core {
     Arm(Box<Arm>),
     Esp(Box<Esp>),
     Pico(Box<Pico>),
+    Fpga(Box<Fpga>),
 }
 
 /// How a processor was at a moment, to go back to it.
@@ -405,6 +456,7 @@ pub enum Kept {
     Arm(Box<ArmKept>, Vec<(usize, bool)>),
     Esp(Box<EspKept>, Vec<(usize, bool)>),
     Pico(Box<PicoKept>, Vec<(usize, bool)>),
+    Fpga(Box<FpgaKept>, Vec<(usize, bool)>),
 }
 
 impl Kept {
@@ -412,7 +464,7 @@ impl Kept {
     pub fn set_level(&mut self, pin: usize, level: bool) {
         match self {
             Kept::Avr(a) => a.set_level(pin, level),
-            Kept::Arm(_, levels) | Kept::Esp(_, levels) | Kept::Pico(_, levels) => levels.push((pin, level)),
+            Kept::Arm(_, levels) | Kept::Esp(_, levels) | Kept::Pico(_, levels) | Kept::Fpga(_, levels) => levels.push((pin, level)),
         }
     }
 }
@@ -435,6 +487,7 @@ macro_rules! each {
             Core::Arm($it) => $does,
             Core::Esp($it) => $does,
             Core::Pico($it) => $does,
+            Core::Fpga($it) => $does,
         }
     };
 }
@@ -447,6 +500,7 @@ impl Core {
             Core::Arm(a) => Kept::Arm(Box::new(a.keep()), Vec::new()),
             Core::Esp(a) => Kept::Esp(Box::new(a.keep()), Vec::new()),
             Core::Pico(a) => Kept::Pico(Box::new(a.keep()), Vec::new()),
+            Core::Fpga(a) => Kept::Fpga(Box::new(a.keep()), Vec::new()),
         }
     }
 
@@ -461,6 +515,12 @@ impl Core {
                 }
             }
             (Core::Esp(a), Kept::Esp(k, levels)) => {
+                a.go_back(k);
+                for (pin, level) in levels {
+                    a.set_level(*pin, *level);
+                }
+            }
+            (Core::Fpga(a), Kept::Fpga(k, levels)) => {
                 a.go_back(k);
                 for (pin, level) in levels {
                     a.set_level(*pin, *level);
@@ -482,6 +542,7 @@ impl Core {
             (Core::Arm(a), Kept::Arm(k, _)) => a.forget(k),
             (Core::Esp(a), Kept::Esp(k, _)) => a.forget(k),
             (Core::Pico(a), Kept::Pico(k, _)) => a.forget(k),
+            (Core::Fpga(a), Kept::Fpga(k, _)) => a.forget(k),
             _ => {}
         }
     }
@@ -493,6 +554,7 @@ impl Core {
             Core::Arm(a) => a.now(),
             Core::Esp(a) => a.now(),
             Core::Pico(a) => a.now(),
+            Core::Fpga(a) => a.now(),
         }
     }
 
@@ -503,6 +565,7 @@ impl Core {
             Core::Arm(a) => a.changed(),
             Core::Esp(a) => a.changed(),
             Core::Pico(a) => a.changed(),
+            Core::Fpga(a) => a.changed(),
         }
     }
 
@@ -513,6 +576,7 @@ impl Core {
             Core::Arm(a) => a.run(until),
             Core::Esp(a) => a.run(until),
             Core::Pico(a) => a.run(until),
+            Core::Fpga(a) => a.run(until),
         }
     }
 
@@ -529,7 +593,14 @@ impl Core {
 
     /// The charge that it has taken since its first start, in ampere seconds, and its current now.
     pub fn charge(&mut self) -> (f64, f64) {
-        each!(self, a => a.charge())
+        match self {
+            Core::Avr(a) => a.charge(),
+            Core::Arm(a) => a.charge(),
+            Core::Esp(a) => a.charge(),
+            Core::Pico(a) => a.charge(),
+            // Nobody has told what each of its cells takes.
+            Core::Fpga(_) => (0.0, 0.0),
+        }
     }
 
     /// Begins again, after it had no power or was held in reset.
@@ -540,11 +611,15 @@ impl Core {
             // Its reset pin takes the power off as well.
             Core::Esp(a) => a.restart(),
             Core::Pico(a) => a.restart(is_power),
+            Core::Fpga(a) => a.restart(),
         }
     }
 
-    pub fn watch(&mut self, pins: u128) {
+    /// The pins that lead to something.
+    pub fn watch(&mut self, all: &[usize]) {
+        let pins = all.iter().filter(|p| **p < 128).fold(0u128, |own, p| own | 1 << p);
         match self {
+            Core::Fpga(a) => a.watch(all),
             Core::Avr(a) => a.watch(pins as u32),
             Core::Arm(a) => a.watch(pins),
             Core::Esp(a) => a.watch(pins),
@@ -562,21 +637,30 @@ impl Core {
 
     /// Answers [`Stop::Sample`]: the voltage as a part of the reference.
     pub fn give(&mut self, part: f64) {
-        each!(self, a => a.give(part));
+        match self {
+            Core::Avr(a) => a.give(part),
+            Core::Arm(a) => a.give(part),
+            Core::Esp(a) => a.give(part),
+            Core::Pico(a) => a.give(part),
+            Core::Fpga(_) => {}
+        }
     }
 
     /// What [`Stop::Bytes`] is about.
     pub fn message(&self) -> Option<Message> {
         match self {
             Core::Esp(a) => a.message(),
+            Core::Fpga(a) => a.message(),
             _ => None,
         }
     }
 
     /// Those on the wires took these bytes at once, and gave this back.
     pub fn reply(&mut self, answers: &[Option<u8>]) {
-        if let Core::Esp(a) = self {
-            a.reply(answers);
+        match self {
+            Core::Esp(a) => a.reply(answers),
+            Core::Fpga(a) => a.reply(answers),
+            _ => {}
         }
     }
 
@@ -628,6 +712,18 @@ impl Core {
     pub fn plug(&mut self, is_there: bool) {
         if let Core::Arm(a) = self {
             a.plug(is_there);
+        }
+    }
+
+    /// An FPGA that hasn't got its design yet, so that nothing at its other pins matters to it.
+    pub fn is_loading(&self) -> bool {
+        matches!(self, Core::Fpga(a) if !a.is_running())
+    }
+
+    pub fn as_fpga(&mut self) -> Option<&mut Fpga> {
+        match self {
+            Core::Fpga(a) => Some(a),
+            _ => None,
         }
     }
 
@@ -694,6 +790,7 @@ impl Core {
             // That its system waits for the next tick again and again is no sleep.
             Core::Esp(e) => e.is_asleep(),
             Core::Pico(a) => a.is_asleep(),
+            Core::Fpga(_) => false,
         }
     }
 
@@ -713,6 +810,7 @@ impl Core {
             Core::Arm(a) => a.misses(),
             Core::Esp(a) => a.misses(),
             Core::Pico(a) => a.misses(),
+            Core::Fpga(a) => a.misses(),
         }
     }
 
@@ -724,6 +822,7 @@ impl Core {
             // It tells its troubles itself, over its serial port.
             Core::Esp(_) => None,
             Core::Pico(a) => a.trouble(),
+            Core::Fpga(a) => a.trouble(),
         }
     }
 }

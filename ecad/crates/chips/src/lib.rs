@@ -239,6 +239,11 @@ pub trait Act: Debug + Send + Sync {
         Vec::new()
     }
 
+    /// A programmer puts bytes into it, from its first place on. Whether it is made for that.
+    fn fill(&mut self, _bytes: &[u8]) -> bool {
+        false
+    }
+
     /// What of its data sheet the program uses that isn't simulated here.
     fn misses(&self) -> Option<&'static str> {
         None

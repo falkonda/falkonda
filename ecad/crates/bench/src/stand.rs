@@ -266,13 +266,14 @@ impl Builder<'_> {
     }
 
     fn jumper(&mut self, part: u32, about: &str, pads: &[PadRef]) {
-        let is_closed = has(about, &["BRIDGED", "CLOSED"]);
+        // NC: closed as it comes, and NCNO: closed on the first side.
+        let is_closed = has(about, &["BRIDGED", "CLOSED", "J_NC_", "_NC_"]);
         match pads {
             [a, b] if is_closed => {
                 self.join(part, *a, *b, 0.001);
                 self.say(part, Grade::Value, "closed");
             }
-            [a, b, _] if has(about, &["BRIDGED12", "BRIDGED 1-2", "PINS 1+2"]) => {
+            [a, b, _] if has(about, &["BRIDGED12", "BRIDGED 1-2", "PINS 1+2", "_NCNO", "_NC_NO"]) => {
                 self.join(part, *a, *b, 0.001);
                 self.say(part, Grade::Value, "closed between 1 and 2");
             }

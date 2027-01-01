@@ -537,6 +537,7 @@ impl World {
             let w = &self.watchers[i];
             match w.who {
                 Who::Brain(b, k) if b == brain && self.brains[b].joints[k].pin == pin => {}
+                Who::Brain(b, _) if b == brain && self.brains[b].is_loading() => {}
                 Who::Device(d, k) => {
                     let is_near = w.at <= self.time + most;
                     let is_slow = |late: &f64| match late.is_infinite() && is_new {

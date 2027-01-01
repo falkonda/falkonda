@@ -2145,6 +2145,7 @@ name = "ecad-mcu"
 version = "0.2.0"
 dependencies = [
  "aes",
+ "ecad-fpga",
  "flate2",
  "md-5",
  "num-bigint",

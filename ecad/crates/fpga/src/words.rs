@@ -72,7 +72,6 @@ pub(crate) struct Bank {
     pub reset: Option<Place>,
     pub how: Reset,
     pub sets: u64,
-    pub mask: u64,
     pub to: u32,
 }
 
@@ -745,7 +744,7 @@ impl Plan {
                 let from = plan.gather(flips.iter().map(|f| f.from).zip(0..));
                 let sets = flips.iter().enumerate().fold(0, |s, (k, f)| s | u64::from(f.sets) << k);
                 let (enable, reset) = (plan.place_or(flips[0].enable, HIGH), plan.place_or(flips[0].reset, LOW));
-                plan.banks.push(Bank { from, enable, reset, how: flips[0].how, sets, mask: u64::MAX >> (64 - flips.len()), to: *to });
+                plan.banks.push(Bank { from, enable, reset, how: flips[0].how, sets, to: *to });
             }
             for ((memory, port), to) in ports.iter().zip(&port_words).filter(|p| p.0.1.edge == Some(*edge)) {
                 let port = plan.port(*memory as u32, port, *to);

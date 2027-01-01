@@ -179,7 +179,8 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
     if contains(name, &["NETTIE", "NET_TIE"]) || (letters == "NT" && pins <= 4) {
         return Kind::NetTie;
     }
-    if contains(name, &["SOLDERJUMPER", "SOLDER_JUMPER"]) || (matches!(letters, "JP" | "SJ") && pins <= 4) {
+    let is_called_so = value == "JUMPER" || group.contains("JUMPER");
+    if contains(name, &["SOLDERJUMPER", "SOLDER_JUMPER"]) || (is_called_so || matches!(letters, "JP" | "SJ")) && pins <= 4 {
         return Kind::Jumper;
     }
     let guards = pins <= 12 && (contains(&value, &PROTECTION) || contains(name, &["D_TVS", "VARISTOR"]));

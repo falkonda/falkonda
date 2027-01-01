@@ -4,6 +4,7 @@
 use crate::design::*;
 use crate::simplify::simplify;
 use crate::words::*;
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 /// Times count in femtoseconds: that is enough for five hours.
@@ -53,6 +54,32 @@ struct State {
     fired: Vec<u32>,
     worked: u64,
     is_restless: bool,
+    log: Log,
+}
+
+/// What stood in memories before it was written over, for going back.
+#[derive(Clone, Default)]
+struct Log {
+    /// Only once somebody wants to go back.
+    is_on: bool,
+    /// The count of the first one that is still there.
+    first: u64,
+    all: VecDeque<(u32, u32, u64)>,
+}
+
+/// How a machine was at a moment, for [`Machine::go_back`].
+#[derive(Clone)]
+pub struct Kept {
+    words: Vec<u64>,
+    marks: Vec<u64>,
+    levels: Vec<bool>,
+    sources: Vec<Source>,
+    modes: Vec<Mode>,
+    locks: Vec<(Time, Net)>,
+    now: Time,
+    is_restless: bool,
+    /// How much was written to memories until then.
+    wrote: u64,
 }
 
 #[derive(Clone)]
@@ -289,9 +316,16 @@ impl State {
             let (last, by) = (bits.len() - 1, address % 64);
             let word = (address / 64) as usize & last;
             let mut is_new = false;
+            let log = &mut self.log;
             let mut put = |word: usize, data: u64, mask: u64| {
                 let new = bits[word] & !mask | data & mask;
-                is_new |= std::mem::replace(&mut bits[word], new) != new;
+                let old = std::mem::replace(&mut bits[word], new);
+                if old != new {
+                    is_new = true;
+                    if log.is_on {
+                        log.all.push_back((memory, word as u32, old));
+                    }
+                }
             };
             put(word, data << by, mask << by);
             if by > 0 && mask >> (64 - by) != 0 {
@@ -393,6 +427,18 @@ impl Source {
     }
 }
 
+impl std::fmt::Debug for Machine {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Machine at {} fs", self.now)
+    }
+}
+
+impl std::fmt::Debug for Kept {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Kept at {} fs", self.now)
+    }
+}
+
 impl Machine {
     /// `keep` are nets that can be asked for although they lead to no pin.
     pub fn new(design: Design, keep: &[Net]) -> Machine {
@@ -429,6 +475,10 @@ impl Machine {
         let mut machine = Machine { plan, state, sources: Vec::new(), modes, locks: Vec::new(), now: 0, lock: 50e-6 };
         machine.steer();
         machine
+    }
+
+    pub fn shared(&self) -> &Arc<Plan> {
+        &self.plan
     }
 
     pub fn plan(&self) -> &Plan {
@@ -558,6 +608,50 @@ impl Machine {
                 }
             }
         }
+    }
+
+    /// How it is now. It can go back to that as often as one wants.
+    pub fn keep(&mut self) -> Kept {
+        let state = &mut self.state;
+        state.log.is_on = true;
+        Kept {
+            words: state.words.clone(),
+            marks: state.marks.clone(),
+            levels: state.levels.clone(),
+            sources: self.sources.clone(),
+            modes: self.modes.clone(),
+            locks: self.locks.clone(),
+            now: self.now,
+            is_restless: state.is_restless,
+            wrote: state.log.first + state.log.all.len() as u64,
+        }
+    }
+
+    /// Goes back to a moment. What was kept after it is worth nothing any more.
+    pub fn go_back(&mut self, kept: &Kept) {
+        let state = &mut self.state;
+        let left = kept.wrote.saturating_sub(state.log.first) as usize;
+        while state.log.all.len() > left
+            && let Some((memory, word, old)) = state.log.all.pop_back()
+        {
+            state.memories[memory as usize][word as usize] = old;
+        }
+        state.words.clone_from(&kept.words);
+        state.marks.clone_from(&kept.marks);
+        state.levels.clone_from(&kept.levels);
+        state.is_restless = kept.is_restless;
+        self.sources.clone_from(&kept.sources);
+        self.modes.clone_from(&kept.modes);
+        self.locks.clone_from(&kept.locks);
+        self.now = kept.now;
+    }
+
+    /// Nobody goes back to before this moment any more.
+    pub fn forget(&mut self, before: &Kept) {
+        let log = &mut self.state.log;
+        let gone = (before.wrote.saturating_sub(log.first) as usize).min(log.all.len());
+        log.all.drain(..gone);
+        log.first += gone as u64;
     }
 
     fn look_after_clocks(&mut self) {

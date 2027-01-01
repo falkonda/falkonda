@@ -9,6 +9,7 @@ mod brain;
 mod build;
 mod find;
 mod formula;
+mod fpga;
 mod hands;
 pub mod logic;
 mod mark;
@@ -748,6 +749,7 @@ impl Live {
         let brain = self.host.world.brains.iter_mut().find(|b| b.part == part);
         let brain = brain.ok_or("The program of this part can't be run here.")?;
         brain.load(firmware, now)?;
+        self.fill_flash(part);
         for (free, told) in self.free.iter().zip(&mut self.told) {
             if free.pad.part == part {
                 *told = Told::Is(Drive::Off);

@@ -49,6 +49,10 @@ pub(crate) struct Brain {
     pub joints: Vec<Joint>,
     /// Pins that can give any voltage, by their joint.
     pub givers: Vec<(usize, Giver)>,
+    /// Clocks that come in at pins all the time, in hertz.
+    pub beats: Vec<(usize, f64)>,
+    /// The pins at a chip that leads to USB: where the design talks and where it listens.
+    pub serial: Option<(usize, usize)>,
     /// Pins that sit on the supply or on ground, and whether they are high.
     pub tied: Vec<(usize, bool)>,
     /// The nodes of the pins of its converter, and of its reference.
@@ -141,6 +145,10 @@ impl Brain {
         Some(kept)
     }
 
+    pub fn is_loading(&self) -> bool {
+        self.core.as_ref().is_some_and(Core::is_loading)
+    }
+
     fn is_awake(&self) -> bool {
         self.power.is_high && self.reset.is_none_or(|r| r.is_high)
     }
@@ -148,8 +156,7 @@ impl Brain {
     /// Puts a program in, and lets it begin.
     pub fn load(&mut self, firmware: &Firmware, now: f64) -> Result<(), String> {
         let joints = self.joints.iter().map(|j| j.pin);
-        let all = joints.chain(self.tied.iter().map(|t| t.0));
-        let watched = all.fold(0, |all, pin| all | 1u128 << pin);
+        let watched: Vec<usize> = joints.chain(self.tied.iter().map(|t| t.0)).collect();
         let mut core = self.chip.start(firmware, self.quartz)?;
         core.be_one_of(self.number);
         core.plug(self.talks);
@@ -159,7 +166,13 @@ impl Brain {
         for (pin, is_high) in &self.tied {
             core.set_level(*pin, *is_high);
         }
-        core.watch(watched);
+        core.watch(&watched);
+        if let Some(own) = core.as_fpga() {
+            own.beat(&self.beats);
+            if let Some((out, into)) = self.serial {
+                own.talks(out, into);
+            }
+        }
         let waits = if self.is_awake() { now + self.wait(true) } else { f64::INFINITY };
         let waits = Some(waits);
         self.run = Some(Run {

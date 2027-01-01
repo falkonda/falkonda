@@ -1,6 +1,7 @@
 //! Writes the circuit of a board that runs, and finds out what its chips, buttons and lights do.
 
 use super::{Feel, fit};
+use super::fpga::{beat, serial};
 use super::formula::Bit;
 use super::brain::{Brain, Joint};
 use super::hands::{Touch, contacts, joins};
@@ -1440,9 +1441,12 @@ impl<'a> Plan<'a> {
         let Some(power) = self.power(part) else { return };
         let facts = chip.facts();
         let pads = v.by_number(part);
+        let numbers: Vec<&str> = pads.iter().map(|r| v.roles.pad(*r).number.as_str()).collect();
+        let chip = chip.with(&numbers);
         let has_names = pads.iter().any(|r| matches!(chip.leg(&v.pin(*r)), Some(Leg::Pin(_))));
         let ready = v.ready(part);
         let leg = |r: PadRef| match has_names {
+            _ if matches!(chip, Processor::Fpga(_)) => chip.pad(&v.roles.pad(r).number, &v.pin(r).to_uppercase()),
             _ if let Some(own) = ready => own.leg(&v.pin(r), &v.roles.pad(r).number).or_else(|| {
                 // Only those that have no names at all are counted.
                 chip.numbered(v.roles.pad(r).number.parse().ok()?, pads.len()).filter(|_| v.pin(r).is_empty())
@@ -1507,6 +1511,8 @@ impl<'a> Plan<'a> {
             boot: None,
             joints: Vec::new(),
             givers: Vec::new(),
+            beats: Vec::new(),
+            serial: None,
             tied: Vec::new(),
             analog: [None; 40],
             talks: ready.is_some_and(|own| own.talks) || pads.iter().any(|r| is_data(r) && v.on(v.net(*r)).len() > 1),
@@ -1531,18 +1537,24 @@ impl<'a> Plan<'a> {
                 continue;
             }
             let node = self.at(pad);
+            // An FPGA has a supply for the pins of each side.
+            let own = self.bank(part, chip, leg);
+            let power = own.as_ref().unwrap_or(&power);
+            let high = self.nodes.at(&power.high);
+            let sense = |node| Sense { scale: Scale::Of(high), ..sense(node) };
             match leg {
+                Leg::Pin(pin) if let Some(hertz) = beat(&v, chip, pad) => brain.beats.push((pin, hertz)),
                 Leg::Reset => {
                     let k = self.outputs.len() + self.brains.len();
                     let _ = writeln!(self.text, "Rr{part}x{k} {} {node} {:e}", power.high, facts.reset);
                     brain.reset = Some(sense(self.nodes.at(&node)));
                 }
                 Leg::Pin(pin) if v.kind(pad) == NetKind::Signal || v.net(pad) == NetId::NONE => {
-                    let output = self.free_pin(pad, &power, wakers, facts.pin);
-                    let (pull, pull_down) = self.pulls(&node, chip, &power);
+                    let output = self.free_pin(pad, power, wakers, facts.pin);
+                    let (pull, pull_down) = self.pulls(&node, chip, power);
                     if chip.gives_volts(leg) {
                         // No sheet tells what it resists then, so it is as strong as a pin.
-                        let giver = self.giver(&format!("{part}x{pin}"), &node, &power, facts.pin);
+                        let giver = self.giver(&format!("{part}x{pin}"), &node, power, facts.pin);
                         brain.givers.push((brain.joints.len(), giver));
                     }
                     let node = self.nodes.at(&node);
@@ -1570,6 +1582,10 @@ impl<'a> Plan<'a> {
                 }
             }
         }
+        brain.serial = serial(&v, part, &|r| match leg(r) {
+            Some(Leg::Pin(k)) => Some(k),
+            _ => None,
+        });
         for &(pin, _) in ready.iter().flat_map(|own| own.holds) {
             if brain.joints.iter().all(|j| j.pin != pin) {
                 brain.tied.push((pin, true));
@@ -1630,6 +1646,18 @@ impl<'a> Plan<'a> {
             sets: vec![None, None],
             load: Some(Load { supply, ground, element, amps: 0.0, ohms: OFF, told: 0.0 }),
         });
+    }
+
+    /// The supply of a pin of an FPGA.
+    fn bank(&mut self, part: u32, chip: Processor, leg: Leg) -> Option<Power> {
+        let (Processor::Fpga(own), Leg::Pin(pin)) = (chip, leg) else { return None };
+        let v = self.view;
+        let all = v.by_number(part);
+        // The pin that tells that it is done belongs to the bank of the flash.
+        let bank = own.bank(pin).or_else(|| own.bank(own.loads()?.clock))?;
+        let supply = |r: &&PadRef| own.supplies(&v.roles.pad(**r).number, &v.pin(**r).to_uppercase()) == Some(bank);
+        let high = all.iter().find(supply)?;
+        Some(Power { high: self.at(*high), low: self.power(part)?.low })
     }
 
     /// The weak resistors of a pin, to the supply and, if it has one, to ground.

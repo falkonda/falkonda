@@ -607,6 +607,14 @@ impl Act for Flash {
         self.bus.bytes(now, bit, bytes, answers, Some(OUT), &mut self.own, out);
     }
 
+    fn fill(&mut self, bytes: &[u8]) -> bool {
+        let own = &mut self.own;
+        own.cells.erase(0, own.size);
+        // Erased places needn't be kept.
+        (0..own.size).zip(bytes).filter(|b| *b.1 != 0xFF).for_each(|(at, b)| own.cells.set(at, *b));
+        true
+    }
+
     fn misses(&self) -> Option<&'static str> {
         self.own.misses
     }
