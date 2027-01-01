@@ -4,6 +4,7 @@
 
 use crate::recent::own_file;
 use crate::window;
+use ecad_tell::Letter;
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::fs::File;
@@ -157,18 +158,37 @@ fn last_lines(text: &str) -> String {
     lines[lines.len().saturating_sub(12)..].join("\n")
 }
 
-/// Writes down what went wrong, to pass it on. Gives the text, and the file if it could be made.
-pub(crate) fn keep(problem: &str) -> (String, Option<PathBuf>) {
+/// Writes down what went wrong, to pass it on. Gives the file if it could be made.
+pub(crate) fn keep(problem: &str) -> Option<PathBuf> {
     let file = own_file("problem.txt", "XDG_STATE_HOME", ".local/state");
     let text = format!("{}\n\n{}", problem.trim_end(), computer());
-    let kept = file.filter(|f| {
+    file.filter(|f| {
         f.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok())
             && std::fs::write(f, &text).is_ok()
-    });
-    (text, kept)
+    })
 }
 
-/// Shows what went wrong to someone who has no terminal, and keeps it in a file to pass on.
+/// The form on GitHub for what went wrong, filled in, and what of it is shown before.
+fn letter(problem: &str) -> Letter {
+    let mut letter = blank_letter();
+    letter.report = Some(ecad_tell::clean(&ecad_tell::shorter(problem)));
+    letter
+}
+
+/// The form without a story yet.
+pub fn blank_letter() -> Letter {
+    let computer = computer();
+    let (version, system) = computer.split_once('\n').unwrap_or((&computer, ""));
+    let version = version.trim_start_matches("Version: ");
+    Letter {
+        version: format!("{} {version}", crate::NAME),
+        system: ecad_tell::clean(system.trim()),
+        ..Letter::default()
+    }
+}
+
+/// Shows what went wrong to someone who has no terminal, keeps it in a file, and asks whether it
+/// is to be reported. Only a yes opens the form, and only the person sends it from there.
 pub fn report(problem: &str) {
     // Nobody may be listening any more, which must not stop the rest.
     let _ = writeln!(std::io::stderr(), "error: {problem}");
@@ -176,28 +196,65 @@ pub fn report(problem: &str) {
     if is_watched() || std::io::stderr().is_terminal() {
         return;
     }
-    let (text, kept) = keep(problem);
-    let text = match &kept {
-        Some(f) => format!("{text}\nThis text is also in {}", f.display()),
-        None => text,
-    };
+    let kept = keep(problem);
+    let letter = letter(problem);
+    let mut text = asks(problem, &letter);
+    if let Some(f) = &kept {
+        let _ = write!(text, "\n\nAll of it is on this computer in {}", f.display());
+    }
+    match ask(&text) {
+        Some(true) => {
+            if let Err(e) = crate::desk::show(Path::new(&letter.link())) {
+                let _ = writeln!(std::io::stderr(), "error: {e}");
+            }
+        }
+        Some(false) => {}
+        // No program for questions at all.
+        None => {
+            if let Some(file) = kept {
+                let _ = Command::new("xdg-open").arg(file).status();
+            }
+        }
+    }
+}
+
+/// What happened, and word for word what a report would say.
+fn asks(problem: &str, letter: &Letter) -> String {
+    let first = problem.lines().next().unwrap_or_default();
+    let mut text = format!(
+        "{first}\n\nWould you like to report it, so that it gets repaired? A form on GitHub opens in \
+         the browser with the text below. Nothing is sent before you press the button there, and \
+         everybody can read it then.\n"
+    );
+    for (name, value) in letter.along() {
+        let _ = write!(text, "\n{name}: {value}");
+    }
+    text
+}
+
+/// Yes, no, or no way to ask.
+fn ask(text: &str) -> Option<bool> {
     if cfg!(any(windows, target_os = "macos")) {
         let dialog = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error);
-        dialog.set_title(crate::NAME).set_description(text).show();
-        return;
+        let dialog = dialog.set_title(crate::NAME).set_description(text);
+        let said = dialog.set_buttons(rfd::MessageButtons::YesNo).show();
+        return Some(said == rfd::MessageDialogResult::Yes);
     }
-    let zenity = ["--error", "--no-markup", "--width=640", "--title=Falkonda", "--text"];
-    let kdialog = ["--title", crate::NAME, "--error"];
+    let zenity = [
+        "--question", "--no-markup", "--width=640", "--title=Falkonda",
+        "--ok-label=Report it", "--cancel-label=Close", "--text",
+    ];
+    let kdialog =
+        ["--title", crate::NAME, "--yes-label", "Report it", "--no-label", "Close", "--warningyesno"];
     let mut dialogs = [("zenity", &zenity[..]), ("kdialog", &kdialog[..])];
     if std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.contains("KDE")) {
         dialogs.reverse();
     }
-    let asked = dialogs
+    dialogs
         .iter()
-        .any(|(program, args)| Command::new(program).args(*args).arg(&text).status().is_ok());
-    if let (false, Some(file)) = (asked, kept) {
-        let _ = Command::new("xdg-open").arg(file).status();
-    }
+        .filter_map(|(program, args)| Command::new(program).args(*args).arg(text).status().ok())
+        // Any other number means that it could not ask.
+        .find_map(|end| end.code().filter(|c| *c < 2).map(|c| c == 0))
 }
 
 /// What one has to know about a computer to find the reason.

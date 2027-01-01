@@ -2,7 +2,7 @@
 
 use crate::person::Person;
 use crate::project::board;
-use ecad_app::app::Command;
+use ecad_app::app::{Command, Request};
 use ecad_app::document::Document;
 use ecad_app::input::{Button, Event, Key};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -230,6 +230,24 @@ fn the_start_screen_fits_any_window() {
     }
     std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
     assert!(wrong.is_empty(), "{} mistakes:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// Here the form would open in the browser. The window only asks for that.
+#[test]
+fn a_problem_can_be_told() {
+    let file = board_file("tell");
+    let mut p = at_board(&file);
+    p.app.run(Command::About);
+    p.wait(0.1);
+    p.clicks_button("Report a problem");
+    let page = p.app.requests.iter().find_map(|r| match r {
+        Request::Show(page) => Some(page.to_string_lossy().into_owned()),
+        _ => None,
+    });
+    let page = page.unwrap();
+    assert!(page.starts_with("https://github.com/falkonda/falkonda/issues/new?template=1-problem.yml&version=Falkonda%20"), "{page}");
+    assert!(page.contains("&system=") && !page.contains("log="), "{page}");
+    std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
 }
 
 /// Names on pads are laid out for the view that is drawn, also right after the window got another size.

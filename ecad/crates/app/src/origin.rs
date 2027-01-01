@@ -539,6 +539,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Space, &[Altium], &["3D Layout Mode"]),
     (Command::Preferences, &[], &["Options", "Settings"]),
     (Command::About, &[], &["Version", "License", "Credits"]),
+    (Command::Problem, &[], &["Bug", "Mistake", "Crash", "Feedback", "Idea", "Wish", "Question", "Support", "Contact", "Tell us", "GitHub", "Issue"]),
     (Command::Newer, &[], &["Update the app", "Upgrade", "What is new", "Go back to the version before", "Release notes"]),
     (Command::Aide, &[], &["Artificial intelligence", "Claude", "ChatGPT", "Assistant", "Language model", "MCP", "Watch live"]),
     (Command::Differs, &[], &["Diff", "Compare two versions", "Compare with a file", "Changes since", "Revisions", "Git", "Compare behaviour", "What the board does differently", "Compare simulation"]),
