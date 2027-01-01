@@ -4,7 +4,7 @@ name: mac
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/project-thread-khjkus]
     paths: [.github/workflows/mac.yml]
   workflow_dispatch:
 
