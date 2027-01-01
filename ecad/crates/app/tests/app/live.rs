@@ -55,7 +55,7 @@ fn of(parts: &[String], width: f64) -> Board {
 impl Person {
     /// Until something is seen on the running board.
     fn sees(&mut self, what: &str, is_there: impl Fn(&Person) -> bool) {
-        for _ in 0..5_000 {
+        for _ in crate::person::patience() {
             self.wait(0.01);
             if is_there(self) {
                 return;

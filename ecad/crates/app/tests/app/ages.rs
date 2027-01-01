@@ -42,7 +42,7 @@ fn board() -> Board {
 
 impl Person {
     fn waits_for_ages(&mut self) {
-        for _ in 0..20_000 {
+        for _ in crate::person::patience() {
             self.wait(0.01);
             if !self.app.ages.is_busy() {
                 return self.wait(0.5);
@@ -148,7 +148,7 @@ fn the_running_board_says_how_often() {
     let mut p = person();
     p.presses(Key::F(11));
     let waits = |p: &mut Person, what: &dyn Fn(&Person) -> bool| {
-        for _ in 0..20_000 {
+        for _ in crate::person::patience() {
             p.wait(0.01);
             if what(p) {
                 return;

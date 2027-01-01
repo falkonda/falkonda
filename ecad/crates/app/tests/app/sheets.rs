@@ -12,7 +12,7 @@ use std::time::Duration;
 
 fn waits(p: &mut Person) {
     p.wait(0.01);
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         if p.app.drawn_sheets().is_some_and(|s| !s.is_empty()) {
             // Once more, so that all is where the new drawing has it.
             return p.wait(0.01);

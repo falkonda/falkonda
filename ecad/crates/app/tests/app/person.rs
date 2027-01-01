@@ -126,3 +126,10 @@ impl Person {
         self.doc().selection.iter().map(|t| self.doc().brief(*t)).collect()
     }
 }
+
+/// Rounds of waiting for work in the background, until it is clear that nothing comes any more. Counted in time: how
+/// long a round takes depends on the computer and on how quick the window is, and the work goes by neither.
+pub fn patience() -> impl Iterator<Item = ()> {
+    let begin = std::time::Instant::now();
+    std::iter::from_fn(move || (begin.elapsed().as_secs() < 15 * 60).then_some(()))
+}

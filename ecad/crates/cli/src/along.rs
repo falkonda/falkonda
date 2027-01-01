@@ -182,5 +182,5 @@ fn middle(board: &Board, pads: &[Place]) -> Pt {
         _ => None,
     });
     let area = Rect::of(at);
-    Pt { x: area.min.x + (area.max.x - area.min.x) / 2, y: area.min.y + (area.max.y - area.min.y) / 2 }
+    Pt { x: area.min.x + area.max.x.saturating_sub(area.min.x) / 2, y: area.min.y + area.max.y.saturating_sub(area.min.y) / 2 }
 }

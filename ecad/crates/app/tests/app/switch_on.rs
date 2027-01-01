@@ -39,7 +39,7 @@ fn person() -> Person {
     p.does(ecad_app::input::Event::Mods(ecad_app::input::Mods { shift: true, ..Default::default() }));
     p.presses(Key::F(10));
     p.does(ecad_app::input::Event::Mods(Default::default()));
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         p.wait(0.01);
         if !p.app.switch_on.is_busy() {
             p.wait(0.5);

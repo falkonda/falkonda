@@ -232,7 +232,7 @@ pub(crate) fn chart(
     let k = f64::from(screen.w);
     if let (true, Some([x, _])) = (is_over, ui.input.pointer) {
         let [a, b] = along.seen;
-        let at = a + (b - a) * f64::from(x - screen.x) / k;
+        let at = a + (b - a) * (f64::from(x) - f64::from(screen.x)) / k;
         if ui.input.scroll != 0.0 {
             let by = f64::from(ui.input.scroll);
             match ui.input.mods.shift {
@@ -324,7 +324,7 @@ pub(crate) fn chart(
         }
     });
 
-    let own = ui.input.pointer.filter(|_| is_over).map(|[x, _]| from + (to - from) * f64::from(x - screen.x) / k);
+    let own = ui.input.pointer.filter(|_| is_over).map(|[x, _]| from + (to - from) * (f64::from(x) - f64::from(screen.x)) / k);
     if let Some(p) = own.or(here.map(|v| along.place(v))).filter(|p| (from..=to).contains(p)) {
         let x = across(p);
         ui.fill(Area::new(x - 0.5, screen.y, 1.0, screen.h), 0.0, theme::CONTROL);

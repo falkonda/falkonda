@@ -9,7 +9,7 @@ use std::time::Duration;
 
 /// Until so many new spots are left.
 fn waits(p: &mut Person, is_it: impl Fn(usize) -> bool) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         if p.app.probes().is_some_and(|f| is_it(f.new_spots())) {
             return;
         }

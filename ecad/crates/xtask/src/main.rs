@@ -72,7 +72,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             pack(&folder.join("symbols"), &folder.join("footprints"), "sheets.pack")
         }
         ["standard", to @ ..] => standard(to.first().map(Path::new)),
-        ["models", folder] => models(Path::new(folder)),
+        ["models", folder] => models(Path::new(folder), false),
+        ["own-models", folder] => models(Path::new(folder), true),
+        ["own-pads"] => own_pads(),
         ["linux-download"] => linux_download(true),
         ["linux-headless"] => linux_download(false),
         ["windows-download"] => windows_download(true),
@@ -86,7 +88,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             site::build(&dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?, rest)
         }
         _ => Err("usage: xtask stroke-font KICAD_SOURCE | pack SYMBOLS FOOTPRINTS | sheets FOLDER | standard [FOLDER] | \
-            models MODELS | linux-download | linux-headless | windows-download | windows-headless | icon | notices [--check] | sign TAG KEY... | site"
+            models MODELS | own-models MODELS | own-pads | linux-download | linux-headless | windows-download | windows-headless | icon | notices [--check] | sign TAG KEY... | site"
             .into()),
     }
 }
@@ -433,15 +435,15 @@ fn compress(piece: &[u8]) -> Vec<u8> {
 }
 
 #[cfg(not(feature = "pack"))]
-fn models(_: &Path) -> Result<(), Box<dyn Error>> {
+fn models(_: &Path, _: bool) -> Result<(), Box<dyn Error>> {
     Err("this needs `--features pack`".into())
 }
 
-/// Packs KiCad's 3D models. Every one is taken out again and compared.
+/// Packs KiCad's 3D models, or `own` ones, which the tool `bodies` of falkonda/parts wrote. Every one is taken out again and compared.
 #[cfg(feature = "pack")]
-fn models(folder: &Path) -> Result<(), Box<dyn Error>> {
+fn models(folder: &Path, own: bool) -> Result<(), Box<dyn Error>> {
     use ecad_library::pack::files;
-    use ecad_models::{Models, Packer, Ready};
+    use ecad_models::{Models, Packer};
     use rayon::prelude::*;
 
     let mut all = Vec::new();
@@ -452,7 +454,7 @@ fn models(folder: &Path) -> Result<(), Box<dyn Error>> {
             all.push((format!("{name}/{own}"), file));
         }
     }
-    let mut read = read_models(&all);
+    let mut read = read_models(&all, own);
     let mut packer = Packer::default();
     let mut taken = Vec::new();
     for (i, (name, _)) in all.iter().enumerate() {
@@ -472,9 +474,40 @@ fn models(folder: &Path) -> Result<(), Box<dyn Error>> {
         same(&now, was).map_err(|e| format!("{}: {e}", names[i]))
     })?;
     let triangles: usize = taken.iter().map(|s| s.triangle_count()).sum();
-    let to = Path::new(env!("CARGO_MANIFEST_DIR")).join("../models/data/models.pack");
+    let to = Path::new(env!("CARGO_MANIFEST_DIR")).join(if own { "../models/data/own.pack" } else { "../models/data/models.pack" });
     std::fs::write(&to, &bytes)?;
     println!("{} models, {triangles} triangles, {} bytes", names.len(), bytes.len());
+    Ok(())
+}
+
+#[cfg(not(feature = "pack"))]
+fn own_pads() -> Result<(), Box<dyn Error>> {
+    Err("this needs `--features pack`".into())
+}
+
+/// Packs the pads that our 3D models stand on, so that a model is also found for a footprint with another name.
+#[cfg(feature = "pack")]
+fn own_pads() -> Result<(), Box<dyn Error>> {
+    let mut all = std::collections::BTreeMap::new();
+    for library in ecad_standard::libraries() {
+        for (name, text) in library.footprints {
+            all.insert(format!("{}.3dshapes/{name}", library.name), text);
+        }
+    }
+    let mut bytes = Vec::new();
+    for name in ecad_models::own().names() {
+        // Some are only there with larger pads, such as `NAME_HandSoldering`.
+        let Some((_, text)) = all.range(name.to_owned()..).next().filter(|(n, _)| n.starts_with(name)) else {
+            println!("no footprint: {name}");
+            bytes.extend(ecad_space::written(None));
+            continue;
+        };
+        let board = ecad_board::Board::parse(format!("(kicad_pcb (version 20260101) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)) {text})"))?;
+        bytes.extend(ecad_space::written(board.footprints.first()));
+    }
+    let packed = compress(&bytes);
+    std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join("../space/data/pads.pack"), &packed)?;
+    println!("{} models, {} bytes", ecad_models::own().names().len(), packed.len());
     Ok(())
 }
 
@@ -483,14 +516,23 @@ type Model = Result<(ecad_solid::Solid, ecad_models::Ready), String>;
 
 /// Reads these models, by their numbers. Some keep the kernel busy for ever, and are not there.
 #[cfg(feature = "pack")]
-fn read_models(all: &[(String, std::path::PathBuf)]) -> std::collections::HashMap<usize, Model> {
+fn read_models(all: &[(String, std::path::PathBuf)], own: bool) -> std::collections::HashMap<usize, Model> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, mpsc};
 
-    let read = |name: &str, file: &Path| -> Model {
+    // Ours are looked at from close by.
+    let fineness = if own { ecad_solid::Fineness { distance: 0.005, angle: 0.5 } } else { Default::default() };
+    let read = move |name: &str, file: &Path| -> Model {
         let bytes = std::fs::read(file).map_err(|e| e.to_string())?;
-        let mut solid = ecad_solid::read("model.step", &bytes, Default::default())
-            .map_err(|e| e.to_string())?;
+        let mut solid = ecad_solid::read("model.step", &bytes, fineness).map_err(|e| e.to_string())?;
+        // Hundreds of equal leads, or a coil with many turns: nobody sees all of them from close by.
+        // And the larger a part, the farther away one stands to see it.
+        let size = solid.bounds().map_or(0.0, |[a, b]| (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f32>().sqrt());
+        let (many, large) = (solid.triangle_count() > 50_000, size > 8.0);
+        if own && (many || large) {
+            let coarse = ecad_solid::Fineness { distance: (size as f64 * 0.0007).clamp(0.005, 0.02), angle: if many { 0.8 } else { 0.5 } };
+            solid = ecad_solid::read("model.step", &bytes, coarse).map_err(|e| e.to_string())?;
+        }
         for w in std::mem::take(&mut solid.warnings) {
             // A small hole is better than no model.
             let numbers = w.split_once(" surfaces").and_then(|(n, _)| n.split_once(" of "));

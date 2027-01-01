@@ -9,6 +9,7 @@ Crate `ecad-stackup`. It chooses the copper layers of a new board from its parts
 - The tip "layer-stack" of `ecad-advice` has a button now: it takes what the maker builds if nobody asks (`usual`).
 
 ## In the window (`crates/app/src/layers.rs`)
+- "One layer on aluminium" stands below the numbers, with thickness, W/mK and colour once it is ticked. It changes only the material and the rules: [aluminium-boards](aluminium-boards.md).
 - F8 on an untouched board (no parts, edge, copper or stack) brings the parts and gives it the best number of layers, as one step to undo. Shift F8 does the same on its way.
 - The numbers stand above the cut through the board, the best one marked, with one line why. Pointing at another says what it costs, a click takes it. Nothing is asked, nothing refused.
 - They are always there on a board with parts, also while something is still working. What a click does depends on how the board came to be (`Made`): one that we made is made again; one that we placed is placed again, and routed if it had our tracks; on any other, parts and tracks stay, only what is on layers that go is lost, and a line says how much. The number that was clicked is lit at once (`layers_now`).

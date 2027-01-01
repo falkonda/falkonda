@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 fn waits(p: &mut Person, until: impl Fn(&Person) -> bool) {
-    for _ in 0..20_000 {
+    for _ in crate::person::patience() {
         if until(p) {
             return;
         }

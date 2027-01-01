@@ -1,7 +1,9 @@
 //! Makes a board of a schematic, or brings one up to date, with all parts placed and connected.
 
 use crate::doubts::{About, Doubt, count, doubts};
-use crate::ground::add_ground_inside;
+use crate::ground::{add_ground, add_ground_inside};
+use crate::jumpers::bridge;
+use crate::spread::add_heat_areas;
 use crate::holes::widen_holes;
 use crate::trim::trim_print;
 use crate::ready::{marked, ready_with as prepared};
@@ -22,6 +24,7 @@ use ecad_schematic::{Audience, Design, Nets};
 use ecad_sexpr::NodeId;
 use ecad_shape::Places;
 use ecad_update::Report;
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// What came of it.
@@ -238,6 +241,9 @@ pub fn build_with(
     all.extend(homeless);
     all.extend(doubts(&board, false));
     let roles = Roles::with_hints(&board, &Drawn::of(design));
+    notes.extend(ecad_metal::warnings(&board));
+    let is_open = all.iter().any(|d| matches!(d.about, About::Connections));
+    notes.extend(crate::jumpers::told_of_jumpers(&board, is_open));
     notes.extend(ecad_isolation::hints(&board, &roles));
     notes.extend(crate::distances::told_of_distances(&board, &roles));
     notes.extend(ecad_autoroute::short::told_of(&board));
@@ -256,9 +262,13 @@ fn copper_layers(board: &Board) -> usize {
 pub fn complete(
     mut board: Board, before: &Board, placed: &HashSet<NodeId>, gets_ground: bool, compute: &Compute, watch: &Watch,
 ) -> Result<(Board, Option<Doubt>), EditError> {
+    let mut placed = Cow::Borrowed(placed);
     if board.footprints.iter().any(|f| !f.pads.is_empty()) {
+        // Nothing happens here if the search for places has laid them already.
+        let roles = Roles::of(&board);
+        ecad_lamp::lay_lights(&mut board, &roles)?;
         watch.begin("laying what is still open");
-        let has_areas = board.zones.iter().any(|z| z.keepout.is_none());
+        let mut has_areas = board.zones.iter().any(|z| z.keepout.is_none());
         let rules = Rules::load(&board, &Places::new(&board));
         ecad_intent::join_strong_pads(&mut board, &rules)?;
         // Tracks of the mains need room on the other layers, too. That takes copper of areas away that other
@@ -266,6 +276,7 @@ pub fn complete(
         const ROUNDS: usize = 3;
         let mut laid = HashSet::new();
         let mut was_open = false;
+        let mut open = Vec::new();
         for _ in 0..ROUNDS {
             let is_isolated = has_areas && ecad_isolation::free_areas(&mut board)?;
             let rules = Rules::load(&board, &Places::new(&board));
@@ -274,12 +285,20 @@ pub fn complete(
             let routed = route_as_wished(&board, &rules, &wishes, compute, watch);
             was_open |= !routed.open.is_empty() || !routed.copper.tracks.is_empty();
             let copper = routed.copper;
+            open = routed.open;
             let is_done = copper.tracks.is_empty() && copper.vias.is_empty();
             copper.add_to(&mut board)?;
             laid.extend(copper.nets());
             if is_done || !is_isolated {
                 break;
             }
+        }
+        if ecad_board::is_on_metal(&board.doc) && !open.is_empty() {
+            watch.begin("putting bridges where one layer is not enough");
+            let fixed = before.tracks.iter().map(|t| t.node).collect();
+            let there: HashSet<NodeId> = board.footprints.iter().map(|f| f.node).collect();
+            bridge(&mut board, &open, &fixed, compute, watch)?;
+            placed.to_mut().extend(board.footprints.iter().map(|f| f.node).filter(|n| !there.contains(n)));
         }
         ecad_flex::lay_new(&mut board, &laid)?;
         // While something was open, no track got its length yet. That is worth a little more than the time there was.
@@ -292,7 +311,11 @@ pub fn complete(
         }
         if gets_ground {
             let roles = Roles::of(&board);
+            if ecad_board::is_on_metal(&board.doc) {
+                has_areas |= add_ground(&mut board, &roles)?;
+            }
             add_ground_inside(&mut board, &roles)?;
+            has_areas |= add_heat_areas(&mut board, &roles)? > 0;
         }
         if has_areas {
             ecad_isolation::free_areas(&mut board)?;
@@ -300,6 +323,7 @@ pub fn complete(
         let rules = Rules::load(&board, &Places::new(&board));
         ground_vias(&board, &rules, compute, watch).add_to(&mut board)?;
     }
+    let placed = &*placed;
     watch.begin("filling the copper areas");
     let poured = ecad_fill::refill(board.clone());
     board.edit("Fill zones", |e| poured.store(e))?;

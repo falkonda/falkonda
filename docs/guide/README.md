@@ -5,7 +5,7 @@ You can read these inside of Falkonda too: press `F1`, or click the book at the 
 <!-- window -->
 
 <!-- web -->
-> The guides for 3D parts show the version that comes next. In 0.7.0 some tools have another name:
+> Do you know Falkonda from 0.7.0 or before? Some tools for 3D parts have another name now:
 > [which is which](../../cad/docs/guide/tools.md#names-in-the-version-before).
 <!-- window -->
 
@@ -100,8 +100,8 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | I want to | Guide |
 | --- | --- |
 | Install, update, go back or remove | [Install and update](install.md) |
-| See what already works, and what not yet | [What works on boards](../../ecad/docs/what-works.md) |
-| Use it on a computer without a screen | [The command alone](../../ecad/docs/guide/install.md) |
+| See what already works, and what not yet | [What works on boards](https://github.com/falkonda/falkonda/blob/main/ecad/docs/what-works.md) |
+| Use it on a computer without a screen | [The command alone](https://github.com/falkonda/falkonda/blob/main/ecad/docs/guide/install.md) |
 | Look up a key | [Keys for parts](../../cad/docs/guide/keys.md), [keys for boards](../../ecad/docs/guide/keys.md) |
 | Change how it looks or steers | [Settings](../../cad/docs/guide/settings.md) |
 | Get out of trouble | [When something goes wrong](../../cad/docs/guide/trouble.md) |

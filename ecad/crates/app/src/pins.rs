@@ -137,7 +137,7 @@ impl App {
         let folder = board.and_then(|d| d.path.parent()).map_or(PathBuf::new(), |p| p.join(FOLDER));
         let write = || {
             std::fs::create_dir_all(&folder)?;
-            code(plan).iter().try_for_each(|f| ecad_save::write(folder.join(f.name), &f.text))
+            ecad_save::write_all(&code(plan).iter().map(|f| (folder.join(f.name), &f.text)).collect::<Vec<_>>())
         };
         write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))?;
         Ok(folder)

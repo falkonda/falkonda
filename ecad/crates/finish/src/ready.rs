@@ -2,10 +2,11 @@
 
 use crate::fine::fit_chips;
 use crate::ground::add_ground;
-use crate::layers::{told, with_planes};
+use crate::layers::{told, told_of_metal, with_planes};
 use ecad_board::{Board, EditError, Footprint, Layer};
 use ecad_classes::{Plan, Scope, plan};
 use ecad_geom::{MM, Pt, Rect};
+use ecad_metal::Metal;
 use ecad_repeat::{Whole, are_waiting, wholes};
 use ecad_roles::{Drawn, Roles};
 use ecad_rules::Rules;
@@ -59,7 +60,10 @@ pub fn ready_with(
     let mut roles = Roles::with_hints(&board, drawn);
     let mut layers = None;
     let is_simple = board.layers.iter().filter(|l| l.layer.is_copper()).count() == 2;
-    if is_new && is_simple && (wish.is_some() || !has_outline(&board) || !has_stack(&board)) {
+    let on_metal = Metal::of(&board);
+    if let Some(m) = on_metal {
+        layers = Some(told_of_metal(&m));
+    } else if is_new && is_simple && (wish.is_some() || !has_outline(&board) || !has_stack(&board)) {
         let offer = offer(&board, &roles);
         let taken = wish.map_or_else(|| offer.best().clone(), |n| offer.with(n));
         layers = Some(told(&offer, &taken));
@@ -89,6 +93,9 @@ pub fn ready_with(
     if !gaps.is_empty() {
         gaps.try_on(&mut board);
     }
+    if on_metal.is_some() {
+        ecad_metal::try_on(&mut board);
+    }
     let gets_ground = is_bare && board.zones.iter().all(|z| z.keepout.is_some());
     let mut ready = Ready { board, roles, layers, signals, rooms, is_bare, gets_ground, laid: Vec::new() };
     // If there is an outline already, the parts are placed for the planes that there will be.
@@ -103,11 +110,17 @@ pub fn ready_with(
 impl Ready {
     /// Adds the ground to this board once its parts have their places, and with them its outline.
     pub fn add_ground(&self, board: &mut Board) -> Result<(), EditError> {
+        // The supplies go where the chips are now.
         if self.is_bare {
             let old: Vec<NodeId> = board.zones.iter().map(|z| z.node).filter(|n| self.laid.contains(n)).collect();
             if !old.is_empty() {
                 board.edit("Take the areas off", |e| e.delete(&old))?;
             }
+        }
+        // Nothing may be on the metal, so this comes before all copper.
+        board.edit("Keep off the metal", |e| ecad_metal::settle(e).map(drop))?;
+        // With one layer, all of ground gets tracks first. Copper beside them only helps them later, and none has to go through it.
+        if self.is_bare && !ecad_board::is_on_metal(&board.doc) {
             add_ground(board, &self.roles)?;
             let rules = Rules::load(board, &Places::new(board));
             ecad_intent::join_strong_pads(board, &rules)?;

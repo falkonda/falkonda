@@ -295,7 +295,7 @@ fn a_part_is_loaded_from_an_address_when_it_is_taken() {
 
     // Without a network it says so, and the part can be asked for again.
     let waits = |p: &mut Person, until: &dyn Fn(&Person) -> bool| {
-        for _ in 0..5000 {
+        for _ in crate::person::patience() {
             if until(p) {
                 return;
             }

@@ -664,9 +664,9 @@ impl Sample {
             let mut x = 0;
             for b in line {
                 moves.push(pt(x - b.min.x, y - b.min.y));
-                x += b.max.x - b.min.x + gap;
+                x += b.max.x.saturating_sub(b.min.x) + gap;
             }
-            y += line.iter().map(|b| b.max.y - b.min.y).max().unwrap_or(0) + gap;
+            y += line.iter().map(|b| b.max.y.saturating_sub(b.min.y)).max().unwrap_or(0) + gap;
         }
         let moved = doc.change_page("", |e| {
             for (node, by) in nodes.iter().zip(moves) {

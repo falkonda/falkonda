@@ -149,7 +149,7 @@ impl Model {
         insulation.intersect(&window);
         if is_cut {
             let r = insulation.bounds();
-            let size = [r.max.x - r.min.x, r.max.y - r.min.y].map(|v| mm(v).round());
+            let size = [r.max.x.saturating_sub(r.min.x), r.max.y.saturating_sub(r.min.y)].map(|v| mm(v).round());
             remarks.push(format!("Of this large board, {} by {} mm around the antenna count", size[0], size[1]));
         }
         let narrowest = narrowest(&own, feed.width);
@@ -305,7 +305,7 @@ impl Model {
 
 /// A piece of track. The one that the feed is on ends there.
 fn track(ends: [Pt; 2], width: Nm, feed: Pt, along: [f64; 2], curves: Curves) -> PolySet {
-    let far = |p: Pt| f64::from(p.x - feed.x) * along[0] + f64::from(p.y - feed.y) * along[1];
+    let far = |p: Pt| (f64::from(p.x) - f64::from(feed.x)) * along[0] + (f64::from(p.y) - f64::from(feed.y)) * along[1];
     let mut out = curves.track(ends[0], ends[1], width);
     let near = 3.0 * f64::from(width).max(f64::from(MM));
     let is_there = ends.iter().any(|&p| far(p) > -1000.0) && ecad_poly::Segment { a: ends[0], b: ends[1] }.distance_to(feed) < 2000;
@@ -344,7 +344,7 @@ fn narrowest(own: &[PolySet], line: f64) -> f64 {
 fn tidy(set: &mut PolySet, step: f64) {
     let small = |r: &Vec<Pt>, size: f64| {
         let r = Rect::of(r.iter().copied());
-        mm(r.max.x - r.min.x).max(mm(r.max.y - r.min.y)) < size
+        mm(r.max.x.saturating_sub(r.min.x)).max(mm(r.max.y.saturating_sub(r.min.y))) < size
     };
     set.polygons.retain(|p| !small(&p.outline, 2.0 * step));
     for p in &mut set.polygons {

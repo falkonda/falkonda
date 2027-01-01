@@ -69,6 +69,7 @@ type Found = (f64, Vec<NodeId>);
 struct Measured {
     sort: Sort,
     flex: Flex,
+    metal: Option<(ecad_metal::Metal, Option<String>)>,
     size: [f64; 2],
     tracks: Vec<Found>,
     holes: Vec<Found>,
@@ -135,6 +136,7 @@ impl Measured {
         Ok(Measured {
             sort,
             flex,
+            metal: ecad_metal::Metal::of(board).map(|m| (m, ecad_metal::mask(board))),
             size: size.map(|v| (v as f64 / f64::from(MM) * 100.0).round() / 100.0),
             tracks: board.tracks.iter().map(|t| (mm(t.width), vec![t.node])).collect(),
             holes: drilled.filter(|h| h.0 > 0.0).chain(vias.iter().map(|v| v.1.clone())).collect(),
@@ -200,6 +202,31 @@ fn stiffener(factory: &Factory, s: &Stiffener) -> Option<Point> {
     point(format!("{} is {} mm thick. Of {} it has {} mm", s.name(), short(is), s.material.in_words(), all.join(", ")))
 }
 
+/// What of the material itself it doesn't have, from the pages in [`Factory::source`].
+fn metal(factory: &Factory, is: &ecad_metal::Metal, mask: Option<&str>) -> Vec<String> {
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-3;
+    let mut out = Vec::new();
+    let conducts: &[f64] = match factory.name {
+        "JLCPCB" => &[1.0],
+        _ => &ecad_metal::CONDUCTS,
+    };
+    if factory.name == "JLCPCB" {
+        if !ecad_metal::THICKNESSES.iter().any(|t| near(*t, is.thickness)) {
+            out.push(format!("The board is {} mm thick. On aluminium it has 0.8, 1, 1.2 and 1.6 mm", short(is.thickness)));
+        }
+        if let Some(mask) = mask.filter(|m| !["White", "Black"].contains(m)) {
+            out.push(format!("The solder mask is {}. On aluminium it has white and black", mask.to_lowercase()));
+        }
+    } else if !(0.4..=3.2).contains(&is.thickness) {
+        out.push(format!("The board is {} mm thick. On aluminium it has 0.4 to 3.2 mm", short(is.thickness)));
+    }
+    if !conducts.iter().any(|c| near(*c, is.conducts)) {
+        let has: Vec<String> = conducts.iter().map(f64::to_string).collect();
+        out.push(format!("The insulation passes {} W/mK on. It has {}", short(is.conducts), has.join(", ")));
+    }
+    out
+}
+
 fn judge(factory: Factory, m: &Measured) -> Suits {
     let whole = |text: String| Point { of: Of::Other, text, nodes: Vec::new() };
     if let Some(why) = (factory.refuses)(m.sort) {
@@ -231,6 +258,9 @@ fn judge(factory: Factory, m: &Measured) -> Suits {
         && (a > long || b > wide)
     {
         no.push(whole(format!("The board is {a} × {b} mm. The largest is {long} × {wide} mm")));
+    }
+    if let Some((is, mask)) = &m.metal {
+        no.extend(metal(&factory, is, mask.as_deref()).into_iter().map(whole));
     }
     no.extend(m.flex.stiffeners.iter().filter_map(|s| stiffener(&factory, s)));
     let short_vias = |text: String| Point { of: Of::Other, text, nodes: m.short_vias.clone() };
@@ -280,7 +310,7 @@ fn judge(factory: Factory, m: &Measured) -> Suits {
     if factory.name == "PCBWay" && m.sort.film == Film::Some {
         dearer.push(whole("It tells the price of a board with flexible parts only when asked, in 1 or 2 days".to_owned()));
     }
-    if factory.name == "JLCPCB" && m.sort.film == Film::None && m.sort.layers <= 4 && a > SPECIAL {
+    if factory.name == "JLCPCB" && m.sort.film == Film::None && !m.sort.is_metal && m.sort.layers <= 4 && a > SPECIAL {
         dearer.push(whole(format!("The board is {a} mm long. Up to about {SPECIAL:.0} mm there is a special price")));
     }
     Suits { factory, is_unknown: false, no, dearer }

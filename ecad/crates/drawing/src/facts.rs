@@ -37,8 +37,11 @@ impl About {
             revision: field("revision").or_else(|| field("rev")).unwrap_or_default(),
             date: field("issue_date").or_else(|| field("date")).unwrap_or_else(|| date.to_owned()),
             made_of: {
-                let copper = board.layers.iter().filter(|l| l.layer.is_copper()).count();
-                format!("{copper} layers, {} mm", mm(of(board.thickness)))
+                let thick = mm(of(board.thickness));
+                match ecad_board::is_on_metal(&board.doc) {
+                    true => format!("1 layer on aluminium, {thick} mm"),
+                    false => format!("{} layers, {thick} mm", board.layers.iter().filter(|l| l.layer.is_copper()).count()),
+                }
             },
             ..About::default()
         }
@@ -72,6 +75,7 @@ pub fn layers(board: &Board) -> (Table, bool) {
         let rows = rows.map(|(i, l)| vec![(i + 1).to_string(), name(*l), "copper".to_owned()]).collect();
         return (Table { title, head: words(&["", "Layer", "Made of"]), rows }, false);
     };
+    let is_metal = ecad_board::is_on_metal(doc);
     let mut rows = Vec::new();
     let mut number = 0;
     for n in doc.find_all(stackup, "layer") {
@@ -82,6 +86,15 @@ pub fn layers(board: &Board) -> (Table, bool) {
         let layer = doc.arg(n, 0).and_then(|a| Layer::from_name(&doc.text(a)));
         if matches!(layer, Some(Layer::F_PASTE | Layer::B_PASTE)) {
             // The factory of the board puts no paste on it.
+            continue;
+        }
+        if is_metal && layer.is_some_and(|l| ecad_board::BEHIND_METAL.contains(&l)) {
+            continue;
+        }
+        if is_metal && layer.is_none() {
+            for (height, material) in ecad_board::sheets(doc, n) {
+                rows.push(vec![String::new(), String::new(), if ecad_board::is_aluminium(&material) { "aluminium".to_owned() } else { material }, mm(height), String::new()]);
+            }
             continue;
         }
         let is_copper = layer.is_some_and(Layer::is_copper);
@@ -142,12 +155,19 @@ pub fn notes(board: &Board, size: Option<[f64; 2]>, is_chosen: bool) -> Vec<Stri
         found.map(|a| doc.text(a).into_owned()).filter(|t| !t.is_empty() && t != "None" && t != "none")
     };
     let mut out = Vec::new();
-    let copper = board.layers.iter().filter(|l| l.layer.is_copper()).count();
+    let is_metal = ecad_board::is_on_metal(doc);
+    let copper = match board.layers.iter().filter(|l| l.layer.is_copper()).count() {
+        _ if is_metal => "1 copper layer on aluminium".to_owned(),
+        n => format!("{n} copper layers"),
+    };
     let thick = mm(of(board.thickness));
     out.push(match size {
-        Some([w, h]) => format!("{} × {} mm, {thick} mm thick, {copper} copper layers.", mm(w), mm(h)),
-        None => format!("{thick} mm thick, {copper} copper layers. The outline is not closed yet."),
+        Some([w, h]) => format!("{} × {} mm, {thick} mm thick, {copper}.", mm(w), mm(h)),
+        None => format!("{thick} mm thick, {copper}. The outline is not closed yet."),
     });
+    if is_metal {
+        out.push("No hole has copper inside. The back is bare metal, without mask and print.".to_owned());
+    }
     if !is_chosen {
         out.push("The layers are free to be chosen by the factory.".to_owned());
     }

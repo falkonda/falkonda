@@ -44,7 +44,7 @@ fn board(value: &str, supply: &str) -> Board {
 impl Person {
     /// Until what is shown belongs to the board as it is.
     fn waits_for_power(&mut self) {
-        for _ in 0..20_000 {
+        for _ in crate::person::patience() {
             self.wait(0.01);
             if !self.app.power.is_busy() {
                 return;

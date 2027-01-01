@@ -188,7 +188,7 @@ fn places_at(along: &Along, way: f64) -> Option<[Pt; 2]> {
     let far = |m: &ecad_pairs::Mark| (m.from[0] - way).max(way - m.to[0]).max(0.0);
     let mark = along.marks.iter().min_by(|a, b| far(a).total_cmp(&far(b)))?;
     let part = ((way - mark.from[0]) / (mark.to[0] - mark.from[0]).max(1e-9)).clamp(0.0, 1.0);
-    let on = |a: i32, b: i32| a + (f64::from(b - a) * part) as i32;
+    let on = |a: i32, b: i32| a + ((f64::from(b) - f64::from(a)) * part) as i32;
     Some(mark.points.map(|[a, b]| Pt { x: on(a.x, b.x), y: on(a.y, b.y) }))
 }
 
