@@ -33,10 +33,10 @@ pub struct Laid {
 }
 
 pub fn lay(schematic: &Path, path: &Path, other: Option<&Board>, name: &str, pairs: &[Pair], size: Size, libraries: &Libraries) -> Result<Laid, Said> {
-    let design = Design::load(schematic).map_err(|e| e.to_string())?;
-    let mut board = Board::open_as(path, BLANK).map_err(|e| e.to_string())?;
+    let design = Design::load(schematic).map_err(|e| Said::of(&e))?;
+    let mut board = Board::open_as(path, BLANK).map_err(|e| Said::of(&e))?;
     let parts = design.components(&Nets::new(&design), Audience::Board);
-    let done = ecad_update::apply(&mut board, &parts, &design.variants(), libraries, &Default::default()).map_err(|e| e.to_string())?;
+    let done = ecad_update::apply(&mut board, &parts, &design.variants(), libraries, &Default::default()).map_err(|e| Said::of(&e))?;
     let mut out = Laid { board, notes: Vec::new(), doubts: done.notes.iter().map(|n| n.to_string().into()).collect(), edge_gap: None };
     let plugged: Vec<&Pair> = pairs.iter().filter(|p| p.mate.by == By::Plugged && !p.mate.footprint.is_empty()).collect();
     if plugged.is_empty() {
@@ -81,7 +81,7 @@ pub fn lay(schematic: &Path, path: &Path, other: Option<&Board>, name: &str, pai
             say!("{all} of {name} are drawn on the other side than the rest of its plugs. Solder them to the side of the new board")
         });
     }
-    edge(&mut out, other, name, &met.iter().map(|m| m.0).collect::<Vec<_>>(), size).map_err(|e| e.to_string())?;
+    edge(&mut out, other, name, &met.iter().map(|m| m.0).collect::<Vec<_>>(), size).map_err(|e| Said::of(&e))?;
     Ok(out)
 }
 

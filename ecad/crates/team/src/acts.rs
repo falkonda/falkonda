@@ -85,7 +85,7 @@ impl Team {
                 (Err(_), Ok(footprint)) => {
                     self.ready(id, false, &to, footprint.doc, same, project, &mut ready, &mut out)?;
                 }
-                (Err(e), Err(_)) => return Err(e.to_string().into()),
+                (Err(e), Err(_)) => return Err(Said::of(&e).into()),
             }
         }
         let mut changes = Vec::new();
@@ -126,7 +126,7 @@ impl Team {
                 doc.set_str(a, &own);
             }
             let text = self.for_others(&place, doc.write(Style::Normal), &mut out.notes);
-            let text = part::plain(&place, &text).ok_or_else(|| Error::Told(format!("{from} cannot be read")))?;
+            let text = part::plain(&place, &text).ok_or_else(|| Error::Told(say!("{from} cannot be read")))?;
             if let Some(known) = ready.iter().find(|r| r.0 == place) {
                 if known.1 == text {
                     return Ok(id);
@@ -149,7 +149,7 @@ impl Team {
             }
             return Ok(id);
         }
-        Err(format!("there is no free name for {from}").into())
+        Err(say!("there is no free name for {from}").into())
     }
 
     /// Says that a part is good, or takes that back. With a symbol goes its footprint. The word is about the part as it is
@@ -157,7 +157,7 @@ impl Team {
     pub fn approve(&mut self, part: &str, version: Option<&str>, yes: bool, note: &str) -> Result<Vec<String>, Error> {
         let now = self.there(part)?;
         if version.is_some_and(|v| Some(v) != now.version.as_deref()) {
-            return Err(format!("{} was changed since you looked at it", part::id(part)).into());
+            return Err(say!("{} was changed since you looked at it", part::id(part)).into());
         }
         let mut parts = vec![(part.to_owned(), now.version.unwrap_or_default())];
         parts.extend(self.footprint_of(part));
@@ -184,11 +184,11 @@ impl Team {
 
     /// Takes an older version again. `change` is one of [`Team::history`]. Also for a part that was taken out.
     pub fn take(&mut self, part: &str, change: &str) -> Result<(), Error> {
-        let line = self.known.parts.get(part).ok_or_else(|| Error::Told(format!("there is no part {}", part::id(part))))?;
+        let line = self.known.parts.get(part).ok_or_else(|| Error::Told(say!("there is no part {}", part::id(part))))?;
         let old = line.changes.iter().find(|c| c.id.starts_with(change) && !change.is_empty());
-        let version = old.and_then(|c| c.version.clone()).ok_or_else(|| Error::Told(format!("{} has no version {change}", part::id(part))))?;
+        let version = old.and_then(|c| c.version.clone()).ok_or_else(|| Error::Told(say!("{} has no version {change}", part::id(part))))?;
         if line.now().is_some_and(|n| n.version.as_ref() == Some(&version)) {
-            return Err(format!("{} is like this already", part::id(part)).into());
+            return Err(say!("{} is like this already", part::id(part)).into());
         }
         let text = self.text(&version)?;
         let what = self.told_since(part, &line.ends(), &text);
@@ -208,7 +208,7 @@ impl Team {
     pub fn settle(&mut self, part: &str, other: bool) -> Result<(), Error> {
         let now = self.there(part)?;
         if self.part(part).is_none_or(|p| p.clashes.is_empty()) {
-            return Err(format!("there is nothing to decide about {}", part::id(part)).into());
+            return Err(say!("there is nothing to decide about {}", part::id(part)).into());
         }
         if !other {
             let marks = vec![(part.to_owned(), now.version.unwrap_or_default(), Say::Settled, String::new())];
@@ -219,7 +219,7 @@ impl Team {
         sides.sort_by(|a, b| (b.when, &b.id).cmp(&(a.when, &a.id)));
         let mut seen = HashSet::new();
         sides.retain(|c| seen.insert(c.version.clone()));
-        let [mine, theirs, ..] = sides[..] else { return Err("the other one is not known any more".to_owned().into()) };
+        let [mine, theirs, ..] = sides[..] else { return Err(say!("the other one is not known any more").into()) };
         let is_gone = mine.version.is_none() || theirs.version.is_none();
         let first = self.joined(mine, theirs, Winner::Mine).map_or(Vec::new(), |c| c.clashes);
         let version = match is_gone {
@@ -237,7 +237,7 @@ impl Team {
     /// Saves a part that a person has changed. `before` is its text when they began: if somebody else changed it in the
     /// meantime, both changes are put together.
     pub fn save(&mut self, part: &str, before: &str, text: &str) -> Result<(), Error> {
-        let wrong = || Error::Told(format!("{} cannot be saved like this", part::id(part)));
+        let wrong = || Error::Told(say!("{} cannot be saved like this", part::id(part)));
         let mut notes = Vec::new();
         let text = self.for_others(part, part::plain(part, text).ok_or_else(wrong)?, &mut notes);
         let mut change = self.changed(part.to_owned(), Some(&text), Way::Made, Vec::new())?;
@@ -260,12 +260,12 @@ impl Team {
     }
 
     fn text(&self, version: &str) -> Result<String, Error> {
-        self.ledger().version(version).ok_or_else(|| "this version is not on this computer".to_owned().into())
+        self.ledger().version(version).ok_or_else(|| say!("this version is not on this computer").into())
     }
 
     fn there(&self, part: &str) -> Result<Change, Error> {
         let now = self.known.parts.get(part).and_then(|l| l.now()).filter(|c| c.version.is_some());
-        now.cloned().ok_or_else(|| format!("there is no part {}", part::id(part)).into())
+        now.cloned().ok_or_else(|| say!("there is no part {}", part::id(part)).into())
     }
 
     fn changed(&self, part: String, text: Option<&str>, way: Way, what: Vec<String>) -> Result<Change, Error> {
@@ -277,7 +277,7 @@ impl Team {
     /// Writes it down and brings the files up to date.
     fn act(&mut self, changes: Vec<Change>, marks: Vec<(String, String, Say, String)>, notes: &mut Vec<Said>) -> Result<(), Error> {
         if self.lock.is_none() {
-            return Err("this library was only opened to be read".to_owned().into());
+            return Err(say!("this library was only opened to be read").into());
         }
         if changes.is_empty() && marks.is_empty() {
             return Ok(());

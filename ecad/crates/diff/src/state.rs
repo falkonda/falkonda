@@ -28,8 +28,8 @@ pub struct Commit {
 }
 
 /// A trouble with the file that has it in front.
-fn at_file(path: &Path, why: String) -> Said {
-    Said::name(path.display().to_string()).then(Said::from(why), ": ")
+fn at_file(path: &Path, why: Said) -> Said {
+    Said::name(path.display().to_string()).then(why, ": ")
 }
 
 fn is_schematic(path: &Path) -> bool {
@@ -39,11 +39,11 @@ fn is_schematic(path: &Path) -> bool {
 impl State {
     /// The files as they are on the disk.
     pub fn open(path: &Path) -> Result<State, Said> {
-        let why = |e: String| at_file(path, e);
+        let why = |e: Said| at_file(path, e);
         let what = if is_schematic(path) {
-            What::Pages(Box::new(Design::load(path).map_err(|e| why(e.to_string()))?))
+            What::Pages(Box::new(Design::load(path).map_err(|e| why(Said::of(&e)))?))
         } else {
-            What::Board(Box::new(Board::open(path).map_err(|e| why(e.to_string()))?))
+            What::Board(Box::new(Board::open(path).map_err(|e| why(Said::of(&e)))?))
         };
         Ok(State { what, project: std::fs::read_to_string(path.with_extension("kicad_pro")).ok() })
     }
@@ -57,7 +57,7 @@ impl State {
         for (name, text) in texts {
             let name = whole(&name);
             match name.extension().and_then(|e| e.to_str()) {
-                Some("kicad_sch") => known.push((name.clone(), Page::parse(text).map_err(|e| at_file(&name, e.to_string()))?)),
+                Some("kicad_sch") => known.push((name.clone(), Page::parse(text).map_err(|e| at_file(&name, Said::of(&e)))?)),
                 Some("kicad_pro") if name == path.with_extension("kicad_pro") => project = Some(text),
                 Some("kicad_pcb") if name == path => board = Some(text),
                 _ => {}
@@ -123,7 +123,7 @@ fn git(folder: &Path, words: &[&str]) -> Result<String, Said> {
     let out = Command::new("git").arg("-C").arg(folder).args(words).output().map_err(|e| say!("git cannot be started: {e}", e = Said::of(&e)))?;
     if !out.status.success() {
         let why = String::from_utf8_lossy(&out.stderr);
-        return Err(say!("git says: {words}", words = Said::from(why.lines().next().unwrap_or("no").to_owned())));
+        return Err(say!("git says: {words}", words = Said::name(why.lines().next().unwrap_or("no").to_owned())));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
@@ -147,11 +147,11 @@ pub fn commits(path: &Path, most: usize) -> Vec<Commit> {
 /// The files of a design as they are on the disk, without its project.
 pub fn file_texts(path: &Path) -> Result<Vec<(PathBuf, String)>, Said> {
     if is_schematic(path) {
-        let design = Design::load(path).map_err(|e| at_file(path, e.to_string()))?;
+        let design = Design::load(path).map_err(|e| at_file(path, Said::of(&e)))?;
         let used = design.pages.iter().enumerate().filter(|(i, _)| design.is_used(*i));
         return Ok(used.map(|(_, (p, page))| (p.clone(), page.doc.write(Default::default()))).collect());
     }
-    let text = std::fs::read_to_string(path).map_err(|e| at_file(path, e.to_string()))?;
+    let text = std::fs::read_to_string(path).map_err(|e| at_file(path, Said::of(&e)))?;
     Ok(vec![(path.to_owned(), text)])
 }
 

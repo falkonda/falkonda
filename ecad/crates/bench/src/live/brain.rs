@@ -147,7 +147,7 @@ impl Brain {
     }
 
     /// Puts a program in, and lets it begin.
-    pub fn load(&mut self, firmware: &Firmware, now: f64) -> Result<(), String> {
+    pub fn load(&mut self, firmware: &Firmware, now: f64) -> Result<(), Said> {
         let joints = self.joints.iter().map(|j| j.pin);
         let all = joints.chain(self.tied.iter().map(|t| t.0));
         let watched = all.fold(0, |all, pin| all | 1u128 << pin);

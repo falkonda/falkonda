@@ -1,5 +1,6 @@
 //! Joining a shared library, or starting one.
 
+use ecad_say::say;
 use crate::ledger::Ledger;
 use crate::{Error, Report, Team, failed, git, part, sync, write};
 use ecad_library::Libraries;
@@ -20,12 +21,12 @@ impl Team {
     pub fn join(own: &Path, address: &str, name: &str, who: &str) -> Result<(Team, Report), Error> {
         let address = address.trim();
         if address.is_empty() {
-            return Err("say the folder or the git address that all of you can reach".to_owned().into());
+            return Err(say!("say the folder or the git address that all of you can reach").into());
         }
         let is_git = git::is_address(address);
         let place = if is_git { address.to_owned() } else { folder_for(Path::new(address), name)? };
         if let Some(team) = teams(own).into_iter().filter_map(|t| Team::peek(&t.folder).ok()).find(|t| t.address == place) {
-            return Err(format!("you have already joined {}", team.name).into());
+            return Err(say!("you have already joined {}", team.name).into());
         }
         // Two people can start the same one at once. Then the second one finds that of the first.
         let mut last = None;
@@ -38,7 +39,7 @@ impl Team {
                 break;
             }
         }
-        Err(last.unwrap_or_else(|| "nothing was found".to_owned().into()))
+        Err(last.unwrap_or_else(|| say!("nothing was found").into()))
     }
 
     fn try_join(own: &Path, place: &str, is_git: bool, name: &str, who: &str) -> Result<(Team, Report), Error> {
@@ -60,7 +61,7 @@ impl Team {
             failed => {
                 drop(team);
                 let _ = std::fs::remove_dir_all(&folder);
-                Err(failed.err().unwrap_or_else(|| "the library cannot be reached".to_owned().into()))
+                Err(failed.err().unwrap_or_else(|| say!("the library cannot be reached").into()))
             }
         }
     }
@@ -69,11 +70,11 @@ impl Team {
     /// have of them. Refused while changes wait to be sent, unless `even_so`.
     pub fn leave(self, even_so: bool) -> Result<(), Error> {
         if self.lock.is_none() {
-            return Err("this library was only opened to be read".to_owned().into());
+            return Err(say!("this library was only opened to be read").into());
         }
         if !self.unsent.is_empty() && !even_so {
-            let what = if self.unsent.len() == 1 { "1 change" } else { &format!("{} changes", self.unsent.len()) };
-            return Err(format!("{what} of yours never reached the others and would be lost").into());
+            let n = self.unsent.len();
+            return Err(say!("{n} change of yours never reached the others and would be lost|{n} changes of yours never reached the others and would be lost").into());
         }
         let folder = self.folder.clone();
         drop(self);
@@ -119,7 +120,7 @@ fn make(own: &Path, new: &Path, place: &str, is_git: bool, name: &str, who: &str
         }
     };
     if let Some(known) = teams(own).into_iter().find(|t| t.id == id) {
-        return Err(format!("you have already joined {}", known.name).into());
+        return Err(say!("you have already joined {}", known.name).into());
     }
     Ledger::at(new).write_card(&id, &name).map_err(failed(new))?;
     let here = json!({ "address": place, "git": is_git, "who": who.trim() }).to_string();
@@ -148,7 +149,7 @@ fn folder_for(folder: &Path, name: &str) -> Result<String, Error> {
         // Its parent has to be there: a drive that is not plugged in must not become a folder on the disk.
         return match folder.parent().is_some_and(Path::is_dir) && std::fs::create_dir(&folder).is_ok() {
             true => Ok(text(&folder)),
-            false => Err(format!("the folder {} is not there", folder.display()).into()),
+            false => Err(say!("the folder {} is not there", folder.display().to_string()).into()),
         };
     }
     let is_library = |f: &Path| f.join(crate::ledger::FOLDER).join("library.json").is_file();

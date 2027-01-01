@@ -348,7 +348,7 @@ impl Page {
         if !p.clashes.is_empty() {
             ui.text(rest.cut_top(22.0), Side::Left, say!("Two people changed the same thing"), body.semibold());
             for c in &p.clashes {
-                let words = say!("{}: it is {} now, and the other one made it {}", large(c.what.clone()), c.stays, c.other);
+                let words = say!("{}: it is {} now, and the other one made it {}", large(Said::known(c.what.clone())), Said::known(c.stays.clone()), Said::known(c.other.clone()));
                 let h = ui.paragraph(rest, &words, LINE, body);
                 rest.cut_top(h);
             }
@@ -406,13 +406,13 @@ impl Page {
             if team.approval(c).is_some() {
                 ui.icon(line.cut_left(20.0), Icon::Check, 13.0, theme::TEXT);
             }
-            ui.text(line, Side::Left, &large(&say!("{} {}", c.in_words(), by(&c.who, c.when))), body);
+            ui.text(line, Side::Left, &large(&say!("{} {}", Said::known(c.in_words()), by(&c.who, c.when))), body);
             for w in &c.what {
                 let h = ui.paragraph(rest, &large(w.clone()), LINE, small);
                 rest.cut_top(h);
             }
             for c in &c.clashes {
-                let words = say!("{}: {} stayed, and not {}", large(c.what.clone()), c.stays, c.other);
+                let words = say!("{}: {} stayed, and not {}", large(Said::known(c.what.clone())), Said::known(c.stays.clone()), Said::known(c.other.clone()));
                 let h = ui.paragraph(rest, &words, LINE, text(theme::SMALL, theme::WARNING));
                 rest.cut_top(h);
             }
@@ -477,7 +477,7 @@ impl Page {
 fn short(c: &Change) -> Said {
     let what = c.what.first().map_or(String::new(), |w| format!(": {w}"));
     let more = if c.what.len() > 1 { say!(", and {} more", c.what.len() - 1) } else { Said::default() };
-    large(&say!("{} {}{what}{more}", c.in_words(), by(&c.who, c.when))).into()
+    large(&say!("{} {}{what}{more}", Said::known(c.in_words()), by(&c.who, c.when)))
 }
 
 /// Whether a part is good, at the right of its row.
@@ -757,7 +757,7 @@ impl App {
                         let words = say!("You take part in {} now", team.name);
                         Told { notice: notes.or(Some((words, false))), reply: Some(Reply::Joined(team.name.clone())) }
                     }
-                    Err(e) => failed(e),
+                    Err(e) => failed(e.said()),
                 });
             }
             Pressed::Sync => {
@@ -780,7 +780,7 @@ impl App {
                         let words = say!("You left {}. Its parts stay at {}", t.name, t.address);
                         t.leave(leaves).map(|()| words)
                     });
-                    done.map_or_else(failed, |words| Told { notice: Some((words, false)), reply: Some(Reply::Done) })
+                    done.map_or_else(|e| failed(e.said()), |words| Told { notice: Some((words, false)), reply: Some(Reply::Done) })
                 });
             }
             Pressed::Approve(yes) => {

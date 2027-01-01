@@ -26,7 +26,7 @@ pub(crate) fn variables(site: &Site) -> Vec<Finding<Kind>> {
         for (kind, text) in reminders(&t.text) {
             has_reminder = true;
             if let Some(f) = report.add(kind, None, "", at, Some(t.layer), &[item]) {
-                f.message = text.to_owned().into();
+                f.message = Said::name(text.to_owned());
             }
         }
         let layer = t.layer.name();
@@ -56,7 +56,7 @@ fn in_frame(site: &Site) -> Vec<Finding<Kind>> {
         for (kind, text) in reminders(&t.raw) {
             has_reminder = true;
             if let Some(f) = report.add(kind, None, "", t.at, None, &[]) {
-                f.message = Said::from(text.to_owned()).then(place.clone(), " ");
+                f.message = Said::name(text.to_owned()).then(place.clone(), " ");
             }
         }
         if !has_reminder && is_open(&t.shown) {

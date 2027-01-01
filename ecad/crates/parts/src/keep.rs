@@ -50,7 +50,7 @@ pub fn keep(
             Ok(Some(footprint)) => footprint.doc,
             Ok(None) => continue,
             Err(e) => {
-                out.notes.push(e.to_string().into());
+                out.notes.push(Said::of(&e));
                 continue;
             }
         };
@@ -70,7 +70,7 @@ pub fn keep(
             Ok(Some(symbol)) => symbol.doc,
             Ok(None) => continue,
             Err(e) => {
-                out.notes.push(e.to_string().into());
+                out.notes.push(Said::of(&e));
                 continue;
             }
         };

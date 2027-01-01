@@ -133,7 +133,7 @@ impl Found {
                     piece.0 = path.to_string_lossy().into_owned();
                 }
             }
-            Err(e) => self.leave(&name, e.to_string()),
+            Err(e) => self.leave(&name, Said::of(&e)),
         }
     }
 
@@ -333,7 +333,7 @@ impl Found {
                         }),
                     )
                 }
-                Err(e) => (format!("file {}", i + 1), Err(e.to_string().into())),
+                Err(e) => (format!("file {}", i + 1), Err(Said::of(&e))),
             };
             let name = format!("{file}/{name}");
             match read {
@@ -344,7 +344,7 @@ impl Found {
     }
 
     fn add_symbols(&mut self, file: &str, text: String) -> Result<(), Said> {
-        let library = SymbolLibrary::parse("", Path::new(file), text).map_err(|e| e.to_string())?;
+        let library = SymbolLibrary::parse("", Path::new(file), text).map_err(|e| Said::of(&e))?;
         for name in library.names() {
             match library.symbol(name) {
                 Ok(symbol) => {
@@ -353,14 +353,14 @@ impl Found {
                         self.symbols.insert(name.to_owned(), symbol.doc);
                     }
                 }
-                Err(e) => self.leave(file, e.to_string()),
+                Err(e) => self.leave(file, Said::of(&e)),
             }
         }
         Ok(())
     }
 
     fn add_footprint(&mut self, file: &str, text: String) -> Result<(), Said> {
-        let doc = Doc::parse(text).map_err(|e| e.to_string())?;
+        let doc = Doc::parse(text).map_err(|e| Said::of(&e))?;
         let root = doc.root();
         if !matches!(doc.head(root), Some("footprint" | "module")) {
             return Err(say!("Holds no footprint"));

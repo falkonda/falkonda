@@ -181,8 +181,8 @@ impl Changes {
         }
     }
 
-    pub fn parse(text: &str) -> Result<Changes, String> {
-        serde_json::from_str(text).map_err(|e| e.to_string())
+    pub fn parse(text: &str) -> Result<Changes, Said> {
+        serde_json::from_str(text).map_err(|e| Said::of(&e))
     }
 
     pub fn write(&self) -> String {

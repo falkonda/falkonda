@@ -84,7 +84,7 @@ impl Setup {
     }
 
     pub fn parse(text: &str) -> Result<Setup, Said> {
-        let Value::Object(mut all) = serde_json::from_str(text).map_err(|e| e.to_string())? else { return Err(say!("this is no file of a case")) };
+        let Value::Object(mut all) = serde_json::from_str(text).map_err(|e| Said::of(&e))? else { return Err(say!("this is no file of a case")) };
         match all.remove(MARK).and_then(|v| v.as_u64()) {
             None => return Err(say!("this is no file of a case")),
             Some(v) if v > VERSION => return Err(say!("a newer Falkonda wrote this file")),

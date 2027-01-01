@@ -316,10 +316,10 @@ impl Bench<'_> {
 
 impl Live {
     fn new(bench: &Bench, mut plan: Plan, text: &str) -> Result<Live, Said> {
-        let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
-        let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+        let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| Said::name(e.to_string()))?;
+        let mut simulation = Simulation::new(&netlist).map_err(|e| e.said())?;
         simulation.options_mut().method = Method::Gear;
-        let circuit = simulation.live(LONGEST).map_err(|e| e.to_string())?;
+        let circuit = simulation.live(LONGEST).map_err(|e| e.said())?;
         // From names to places.
         let find = |names: &[String], place: &dyn Fn(&str) -> Option<usize>| {
             let found = names.iter().map(|n| place(n).ok_or_else(|| say!("{n} got lost")));

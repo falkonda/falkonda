@@ -53,7 +53,7 @@ impl Choices {
 
     pub fn parse(text: &str) -> Result<Choices, Said> {
         let not = || say!("this is no file about signal models");
-        let Value::Object(mut all) = serde_json::from_str(text).map_err(|e| e.to_string())? else { return Err(not()) };
+        let Value::Object(mut all) = serde_json::from_str(text).map_err(|e| Said::of(&e))? else { return Err(not()) };
         match all.remove(MARK).and_then(|v| v.as_u64()) {
             None => return Err(not()),
             Some(v) if v > VERSION => return Err(say!("a newer Falkonda wrote this file")),

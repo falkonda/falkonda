@@ -229,7 +229,7 @@ pub fn slips(design: &Design, nets: &Nets) -> Vec<Finding<Slip>> {
             let what = if name.contains("-(") || name.is_empty() {
                 say!("{} of {}", first.end.name, first.end.reference)
             } else {
-                Said::from(name)
+                Said::name(name)
             };
             let ports: Vec<&Port> = std::iter::once(first)
                 .chain(bus.iter().map(|k| port(k)).filter(|p| p.end != first.end))

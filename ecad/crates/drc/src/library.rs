@@ -50,7 +50,7 @@ pub(crate) fn footprints(site: &Site) -> Vec<Finding<Kind>> {
                 let own = Side { board, doc: &board.doc, version: board.version, footprint: f };
                 let Original { doc, version, footprint } = &**original;
                 let other = Side { board, doc, version: *version, footprint };
-                let details = differences(&own, &other, &|i| describe::name(board, site.rules, i).into());
+                let details = differences(&own, &other, &|i| Said::name(describe::name(board, site.rules, i)));
                 if details.is_empty() {
                     return;
                 }

@@ -3,6 +3,7 @@
 //! From the hardware design guidelines of Espressif for the ESP32-C3, C6 and S3 (docs.espressif.com, page "Schematic
 //! Checklist") and "Hardware design with RP2040" of Raspberry Pi (pages 7 to 11), read on 2026-12-31.
 
+use ecad_say::Said;
 use super::plate::{Bit, Legs, Plate, To, V33, bit, capacitor, net, resistor};
 use crate::Refusal;
 use crate::ready::Ready;
@@ -315,5 +316,5 @@ pub fn page(brain: &Brain, given: &[Given], legs: &Legs) -> Result<Ready, Refusa
     let below = p.below();
     let radio = if brain.name.starts_with("ESP32") { " with Wi-Fi and Bluetooth" } else { "" };
     let summary = format!("{}: the processor{radio}, with all that it needs to start and to take a program over USB", brain.name);
-    Ok(Ready::new(format!("Processor {}", brain.name).into(), summary.into(), check, p.d, below))
+    Ok(Ready::new(Said::name(format!("Processor {}", brain.name)), Said::name(summary), check, p.d, below))
 }

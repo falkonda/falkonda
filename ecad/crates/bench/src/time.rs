@@ -6,7 +6,7 @@
 //! it lasts (as if a coil were across that resistance). This is what the usual control of a regulator
 //! comes to: with the figures of an example of TI (SLUA847) it gives the dip that is worked out there.
 
-use ecad_say::code;
+use ecad_say::Said;
 use crate::capacitor::{Make, make};
 use crate::element::{Curve, Does, Element, End};
 use crate::figures::{Edge, Loss};
@@ -147,9 +147,9 @@ pub(crate) enum Waits {
 impl Bench<'_> {
     /// Plugs the board in and lets it run. `rest` is [`crate::Work::Normal`] at rest,
     /// `most` [`crate::Work::Most`].
-    pub fn story(&self, rest: &State, most: &State) -> Result<Story, String> {
+    pub fn story(&self, rest: &State, most: &State) -> Result<Story, Said> {
         let (rest, most) = (&rest.rounded(), &most.rounded());
-        let mut best: Result<Story, String> = Err(code("nothing was tried").to_owned());
+        let mut best: Result<Story, Said> = Err(Said::same("nothing was tried"));
         let count = |s: &Story| s.courses.iter().filter(|c| c.up.is_some()).count();
         // Which chip turns what on is a guess. If two wait for each other by it, it is wrong.
         for waits in [Waits::Chips, Waits::Pins, Waits::Nothing] {
@@ -181,7 +181,7 @@ impl Bench<'_> {
         most: &State,
         waits: Waits,
         until: f64,
-    ) -> Result<Story, String> {
+    ) -> Result<Story, Said> {
         let text = self.over_time(rest, most, waits, Made::Story(until));
         let view = self.view();
         let supplies = self.supplies(rest);
@@ -190,23 +190,23 @@ impl Bench<'_> {
         let sources: Vec<String> = self.inputs.iter().map(|input| format!("r{}", input.element)).collect();
         let key = Digest::new("story").all(&text).all(&nodes).all(&sources).done();
         let run = self.memory.or(key, || {
-            let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
-            let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+            let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| Said::name(e.to_string()))?;
+            let mut simulation = Simulation::new(&netlist).map_err(|e| e.said())?;
             simulation.options_mut().method = Method::Gear;
             let of = |node: &String| simulation.voltage(node).unwrap_or(Probe::Voltage(0));
             let mut probes: Vec<Probe> = nodes.iter().map(of).collect();
             for source in &sources {
-                probes.push(simulation.current(source).ok_or(code("a source got lost"))?);
+                probes.push(simulation.current(source).ok_or(Said::same("a source got lost"))?);
             }
-            let all = netlist.analyses().map_err(|e| e.to_string())?;
-            let analysis = all.into_iter().next().ok_or(code("no analysis"))?;
+            let all = netlist.analyses().map_err(|e| Said::name(e.to_string()))?;
+            let analysis = all.into_iter().next().ok_or(Said::same("no analysis"))?;
             match simulation.run(&analysis, &probes, &mut |_| true) {
                 Ok(results) => Ok((results.axis, results.samples)),
-                Err(Error::Partly(why, _)) => Err(why.to_string()),
-                Err(why) => Err(why.to_string()),
+                Err(Error::Partly(why, _)) => Err(why.said()),
+                Err(why) => Err(why.said()),
             }
         });
-        let (axis, samples) = run.as_ref().as_ref().map_err(|e: &String| e.clone())?;
+        let (axis, samples) = run.as_ref().as_ref().map_err(|e: &Said| e.clone())?;
         let times: Vec<f64> = axis.iter().map(|t| t - PLUG).collect();
         let of = |i: usize| match &samples[i] {
             Samples::Real(values) => values.clone(),

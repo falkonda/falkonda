@@ -2,6 +2,7 @@
 //! Items where rules or keepout areas do not allow them, and texts that would become part of the
 //! board's outline.
 
+use ecad_say::Said;
 use crate::Kind;
 use crate::describe::place;
 use crate::sheet::with_cells;
@@ -55,7 +56,7 @@ pub(crate) fn disallowed(site: &Site) -> Vec<Finding<Kind>> {
             if rule.is_custom() || !matches!(item, Item::Track(_)) {
                 let at = entry().unwrap_or_else(|| place(item));
                 let detail = format!("({})", limit.title());
-                report.add(Kind::ItemsNotAllowed, Some(&limit), detail, at, layer, &[item]);
+                report.add(Kind::ItemsNotAllowed, Some(&limit), Said::name(detail), at, layer, &[item]);
             }
         }
     })

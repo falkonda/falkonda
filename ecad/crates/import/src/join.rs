@@ -1,7 +1,7 @@
 //! Ties a board to its schematic, so that each part knows its symbol and both call the nets the
 //! same. What differs between the two in the other program is reported, not repaired.
 
-use ecad_say::{say, word};
+use ecad_say::{Said, say, word};
 use crate::Import;
 use crate::board::{Board, Field, Footprint, Net, Text};
 use crate::report::{Level, Report};
@@ -28,7 +28,7 @@ pub struct Circuit {
 
 impl Import {
     /// Reads the schematic as it is going to be written.
-    pub fn circuit(&self) -> Result<Circuit, String> {
+    pub fn circuit(&self) -> Result<Circuit, Said> {
         let Some(schematic) = &self.schematic else { return Ok(Circuit::default()) };
         let name = file_name(&self.name);
         let mut pages = Vec::new();
@@ -39,7 +39,7 @@ impl Import {
         let project = write::project(self, &name);
         let project = Project::parse(&name, project.as_bytes()).ok_or("the project")?;
         let first = PathBuf::from(format!("{name}.kicad_sch"));
-        let design = Design::assemble(project, &first, pages).map_err(|e| e.to_string())?;
+        let design = Design::assemble(project, &first, pages).map_err(|e| Said::of(&e))?;
         let components = design.components(&Nets::new(&design), Audience::Board);
         let mut c = Circuit::default();
         for (i, part) in components.iter().enumerate() {

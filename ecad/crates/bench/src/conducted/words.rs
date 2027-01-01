@@ -128,7 +128,7 @@ impl Filter {
         let mut out: Vec<Said> = Vec::new();
         out.extend(self.choke.map(|c| say!("choke of {} µH in both wires", three(c.henries * 1e6))));
         out.extend(self.first.map(|g| g.told()));
-        out.extend(self.coil.map(|c| format!("{} µH", three(c.henries * 1e6)).into()));
+        out.extend(self.coil.map(|c| Said::measure(format!("{} µH", three(c.henries * 1e6)))));
         out.extend(self.calms.map(|g| g.told()));
         Said::join(out, ", ")
     }
@@ -238,7 +238,7 @@ impl Bench<'_> {
             say!(
             "The supply keeps still, with short and long cables and with capacitors new, old and cold: its ohms are {} times \
              below what the converters stand for, and {} times are needed.",
-            if steady.times() > 50.0 { say!("more than 50") } else { three(steady.times()).into() },
+            if steady.times() > 50.0 { say!("more than 50") } else { Said::measure(three(steady.times())) },
             Steady::ROOM
             ),
             " ",
@@ -268,7 +268,7 @@ impl Bench<'_> {
     fn senders_of(&self, entry: &Entry) -> Said {
         let mut names: Vec<&str> = entry.senders.iter().map(|s| self.view().part(s.part).reference.as_str()).collect();
         names.dedup();
-        names.into_iter().map(|n| Said::from(n.to_owned())).reduce(|a, b| say!("{a} and {b}")).unwrap_or_default()
+        names.into_iter().map(|n| Said::name(n.to_owned())).reduce(|a, b| say!("{a} and {b}")).unwrap_or_default()
     }
 
     /// Why no filter is offered for a place that is over its limit.

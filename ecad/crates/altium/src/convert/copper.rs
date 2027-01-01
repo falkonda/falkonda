@@ -92,7 +92,7 @@ impl Converter<'_> {
     ) {
         let width = width.max(THINNEST);
         let net = self.net(h.net);
-        for l in self.layers_of(h.layer, "Lines") {
+        for l in self.layers_of(h.layer, word!("Lines")) {
             let here = self.placed(owner, g);
             let area = || outline::stroke(&here, width);
             self.draw_or_join(h, owner, net, area, Drawing::line(here.clone(), width, l));
@@ -112,7 +112,7 @@ impl Converter<'_> {
         if openings == (None, None) {
             return;
         }
-        for l in self.layers_of(h.layer, "Lines") {
+        for l in self.layers_of(h.layer, word!("Lines")) {
             for (opening, target) in open_layers(l, openings) {
                 let width = width as i64 + 2 * opening as i64;
                 if width > 0 {
@@ -203,7 +203,7 @@ impl Converter<'_> {
                         }
                         let dot =
                             Geometry::Circle { center: t.start, radius: (t.width / 2).max(1) };
-                        self.area(&t.head, owner, "Lines", dot, openings);
+                        self.area(&t.head, owner, word!("Lines"), dot, openings);
                     } else if self.is_track(&t.head, owner, t.width) {
                         self.track(&t.head, t.start, None, t.end, t.width, openings.0);
                     } else {
@@ -221,7 +221,7 @@ impl Converter<'_> {
             let t = &doc.tracks[i];
             let net = self.net(t.head.net);
             let near = |p: Pt| p.distance(t.start) < 2.0 * DOT;
-            let layers = self.layers_of(t.head.layer, "Tracks");
+            let layers = self.layers_of(t.head.layer, word!("Tracks"));
             let covered = |l: &Layer| {
                 self.board.tracks.iter().any(|o| {
                     o.layer == *l
@@ -232,7 +232,7 @@ impl Converter<'_> {
             };
             if !layers.iter().all(covered) {
                 let dot = Geometry::Circle { center: t.start, radius: (t.width / 2).max(1) };
-                self.area(&t.head, Owner::Board, "Tracks", dot, self.openings("TRACK", i));
+                self.area(&t.head, Owner::Board, word!("Tracks"), dot, self.openings("TRACK", i));
             }
         }
     }
@@ -253,7 +253,7 @@ impl Converter<'_> {
         mask_opening: Option<Nm>,
     ) {
         let net = self.net(h.net);
-        for layer in self.layers_of(h.layer, "Tracks") {
+        for layer in self.layers_of(h.layer, word!("Tracks")) {
             let mask_opening = mask_opening.filter(|_| layer.is_outer_copper());
             self.board.tracks.push(Track {
                 group: None,
@@ -274,7 +274,7 @@ impl Converter<'_> {
         &mut self,
         h: &Head,
         owner: Owner,
-        what: &str,
+        what: &'static str,
         g: Geometry,
         openings: (Option<Nm>, Option<Nm>),
     ) {
@@ -319,7 +319,7 @@ impl Converter<'_> {
                 Role::Keepout(k) => self.keepout(&f.head, owner, k, outline::filled(&g)),
                 Role::Plain => {
                     let openings = self.openings("FILL", i);
-                    self.area(&f.head, owner, "Filled rectangles", g, openings);
+                    self.area(&f.head, owner, word!("Filled rectangles"), g, openings);
                 }
             }
         }
@@ -378,7 +378,7 @@ impl Converter<'_> {
                     return self.area(
                         &r.head,
                         owner,
-                        "Filled shapes",
+                        word!("Filled shapes"),
                         Geometry::Polygon(chain),
                         openings,
                     );
@@ -387,11 +387,11 @@ impl Converter<'_> {
                 area.fracture();
                 for p in area.polygons {
                     let g = Geometry::Polygon(Chain::from_points(p.outline));
-                    self.area(&r.head, owner, "Filled shapes", g, openings);
+                    self.area(&r.head, owner, word!("Filled shapes"), g, openings);
                 }
             }
             (RegionKind::Dashed, _) => {
-                for l in self.layers_of(r.head.layer, "Dashed outlines") {
+                for l in self.layers_of(r.head.layer, word!("Dashed outlines")) {
                     let width = r.props.length("STROKEWIDTH").unwrap_or(100_000).max(THINNEST);
                     let g = self.placed(owner, &Geometry::Polygon(chain.clone()));
                     let mut d = Drawing::line(g, width, l);

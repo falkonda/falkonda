@@ -305,7 +305,7 @@ fn tell(team: &Team, report: &Report) {
             1 => ". 1 change of yours waits here".to_owned(),
             n => format!(". {n} changes of yours wait here"),
         };
-        eprintln!("warning: {} is away: {why}{waiting}", team.name);
+        eprintln!("warning: {} is away: {}{waiting}", team.name, why.english());
     }
 }
 
@@ -328,7 +328,7 @@ fn list(own: &Path) -> Result<(), Box<dyn Error>> {
         let looked = team.synced.map_or("never".to_owned(), ago);
         println!("  last brought together {looked}; you are {}", if team.who.is_empty() { "nameless" } else { &team.who });
         if let Some(why) = &team.away {
-            println!("  away: {why}");
+            println!("  away: {}", why.english());
         }
         if team.waiting() > 0 {
             println!("  changes of yours that others have not got yet: {}", team.waiting());

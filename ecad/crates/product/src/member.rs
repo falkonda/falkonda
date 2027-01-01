@@ -108,7 +108,7 @@ impl Member {
             return Err(say!("{} has neither a schematic nor a board", project.with_extension("").display()));
         }
         let (design, board) = rayon::join(
-            || page.map(|p| Design::load(&p).map_err(|e| e.to_string())).transpose(),
+            || page.map(|p| Design::load(&p).map_err(|e| Said::of(&e))).transpose(),
             || board.is_file().then(|| Board::open(&board).map_err(|e| format!("{}: {e}", board.display()))).transpose(),
         );
         Ok(Member::new(design?.as_ref(), board?.as_ref()))

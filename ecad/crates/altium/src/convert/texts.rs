@@ -58,7 +58,7 @@ impl Converter<'_> {
             if t.text.trim().is_empty() {
                 continue;
             }
-            for l in self.layers_of(t.head.layer, "Texts") {
+            for l in self.layers_of(t.head.layer, word!("Texts")) {
                 if let TextKind::Barcode { code39 } = t.kind {
                     self.barcode(t, owner, l, code39);
                     continue;

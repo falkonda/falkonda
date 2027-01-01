@@ -1,5 +1,6 @@
 //! How warm the whole board gets, and what that changes.
 
+use ecad_say::Said;
 use crate::copper::{Copper, Losses};
 use crate::{Bench, State, Work};
 use ecad_board::NetId;
@@ -77,7 +78,7 @@ impl Bench<'_> {
         copper: &mut Copper,
         body: &Body,
         work: Work,
-    ) -> Result<(State, Losses, Warmth), String> {
+    ) -> Result<(State, Losses, Warmth), Said> {
         let mut round = 0;
         let mut before: Option<Warmth> = None;
         loop {

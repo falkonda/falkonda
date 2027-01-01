@@ -198,7 +198,7 @@ pub(crate) fn length<'a>(report: &mut Report<'_, 'a>, limit: &Limit<'a>, measure
     let unit = if limit.options.is_time { Unit::Ps } else { Unit::Mm };
     let [to_have, is] = unit.pair(f64::from(wanted), measured);
     let detail = format!("({} {name} length {to_have}; actual {is})", limit.title());
-    add(report, Kind::LengthOutOfRange, limit, detail, wanted, measured.round() as i64, items);
+    add(report, Kind::LengthOutOfRange, limit, Said::name(detail), wanted, measured.round() as i64, items);
 }
 
 /// Adds a finding at the first of its items.
@@ -253,7 +253,7 @@ fn skews<'a>(report: &mut Report<'_, 'a>, limit: &Limit<'a>, all: &[&Connection<
             limit.title(),
             longest.name,
         );
-        add(report, Kind::SkewOutOfRange, limit, detail, wanted, skew, &c.items);
+        add(report, Kind::SkewOutOfRange, limit, Said::name(detail), wanted, skew, &c.items);
     }
 }
 

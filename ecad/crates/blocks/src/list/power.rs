@@ -1,6 +1,7 @@
 //! Where a board from a list gets its power: a battery with its charger, a plug for more voltage, and the diode that lets
 //! USB step in.
 
+use ecad_say::Said;
 use super::plate::{Bit, Legs, Plate, To, bit, capacitor, net, resistor};
 use crate::Refusal;
 use crate::ready::Ready;
@@ -82,7 +83,7 @@ pub fn battery(from: To, cell: f64, legs: &Legs) -> Result<Ready, Refusal> {
         "While a cable is plugged in, a battery that is the wrong way round is not kept off.".into(),
     ];
     let summary = format!("Battery with charger: {:.0} mA from USB, the board runs from the cable while there is one", 1e3 * amps);
-    Ok(Ready::new("Battery".into(), summary.into(), check, p.d, below))
+    Ok(Ready::new("Battery".into(), Said::name(summary), check, p.d, below))
 }
 
 fn pmos(role: &'static str, why: &str) -> Bit {

@@ -1,6 +1,6 @@
 //! What people ask for in rules and settings that can't be, and conditions of theirs that fail.
 
-use ecad_say::say;
+use ecad_say::{Said, say};
 use crate::Kind;
 use crate::describe::place;
 use crate::report::Report;
@@ -45,7 +45,7 @@ pub(crate) fn assertions(site: &Site) -> Vec<Finding<Kind>> {
         for (rule, _, layer) in site.check.failed_assertions(item) {
             let limit = Limit::of(rules::Kind::Assertion, rule);
             let detail = format!("({})", limit.title());
-            report.add(Kind::AssertionFailure, Some(&limit), detail, place(item), layer, &[item]);
+            report.add(Kind::AssertionFailure, Some(&limit), Said::name(detail), place(item), layer, &[item]);
         }
     })
 }

@@ -150,7 +150,7 @@ fn seen(own: &Path) -> Seen {
         let team = match Team::peek(&one.folder) {
             Ok(team) => team,
             Err(e) => {
-                out.notes.push((one.name, Said::of(&e)));
+                out.notes.push((one.name, e.said()));
                 continue;
             }
         };
@@ -168,8 +168,8 @@ fn seen(own: &Path) -> Seen {
     out
 }
 
-pub(crate) fn failed(why: impl ToString) -> Told {
-    Told { notice: None, reply: Some(Reply::Failed(large(why.to_string()))) }
+pub(crate) fn failed(why: Said) -> Told {
+    Told { notice: None, reply: Some(Reply::Failed(large(why))) }
 }
 
 /// What a person hears after they asked for it.
@@ -203,7 +203,7 @@ pub(crate) fn with_team(folder: &Path, act: impl FnOnce(&mut Team) -> Result<Tol
         }
         Ok::<_, ecad_team::Error>(said)
     };
-    done().unwrap_or_else(failed)
+    done().unwrap_or_else(|e| failed(e.said()))
 }
 
 /// Looks at all shared places once, those of git only now and then.
@@ -239,7 +239,7 @@ impl App {
     pub(crate) fn sync_team(&mut self, folder: PathBuf) {
         self.ask_team(move |_| {
             let done = Team::open(&folder).and_then(|mut t| Ok((t.sync()?, t)));
-            done.map_or_else(failed, |(report, team)| Told {
+            done.map_or_else(|e| failed(e.said()), |(report, team)| Told {
                 notice: Some(told(&team.name, &report, team.waiting())),
                 reply: Some(Reply::Done),
             })
@@ -267,7 +267,7 @@ impl App {
                 Err(TryRecvError::Empty) => return self.look_for_newer(),
                 Err(TryRecvError::Disconnected) => {
                     self.crew.running = None;
-                    return self.hear_of_team(failed(crate::parts::FAULT));
+                    return self.hear_of_team(failed(Said::known(crate::parts::FAULT)));
                 }
             };
             self.crew.running = None;
@@ -488,7 +488,7 @@ impl App {
                 self.leave_newer();
                 self.crew.look.found.retain(|f| !ids.contains(&f.id));
             }
-            Err(e) => self.tell(say!("They could not be taken in: {e}"), true),
+            Err(e) => self.tell(say!("They could not be taken in: {}", e.said()), true),
         }
     }
 
@@ -615,7 +615,7 @@ impl App {
                     found.add(&format!("{name}.{ending}"), new.as_bytes());
                     let kept = store.and_then(|s| s.add(&found, ecad_parts::Same::KeepBoth).ok());
                     let more = if kept.is_some() { say!(". It is among your own parts now") } else { Said::default() };
-                    (say!("{id} could not be saved in {}: {why}{more}", lent.team), true)
+                    (say!("{id} could not be saved in {}: {}{more}", lent.team, why.said()), true)
                 }
             };
             Told { notice: Some(notice), reply: None }

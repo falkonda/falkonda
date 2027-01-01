@@ -57,8 +57,8 @@ impl Sparks {
 fn kilovolts(kv: f64) -> Said {
     match kv >= super::spark::MOST {
         true => say!("more than {} kV", super::spark::MOST),
-        false if kv >= 10.0 => format!("{kv:.0} kV").into(),
-        false => format!("{kv:.1} kV").into(),
+        false if kv >= 10.0 => Said::measure(format!("{kv:.0} kV")),
+        false => Said::measure(format!("{kv:.1} kV")),
     }
 }
 
@@ -97,7 +97,7 @@ impl Bench<'_> {
         let own = self.part_called(pins.part);
         // Where some pins of a part fail, the others are named as such.
         let has_others = sparks.all.iter().any(|o| o.pad.part == pins.part && o.fails != s.fails);
-        let called = if has_others && s.fails.is_none() { say!("{own}, other pins") } else { own.clone().into() };
+        let called = if has_others && s.fails.is_none() { say!("{own}, other pins") } else { Said::name(own.clone()) };
         let count = pins.sparks.len();
         let guard = s.guards.first().map(|g| self.part_called(g.part));
         let of = match count {

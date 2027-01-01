@@ -73,7 +73,7 @@ fn open(name: String, data: Vec<u8>, depth: u32, left: &mut u64, out: &mut Files
 
 fn all(from: &mut dyn Read, most: u64) -> Result<Vec<u8>, Said> {
     let mut out = Vec::new();
-    from.take(most + 1).read_to_end(&mut out).map_err(|e| e.to_string())?;
+    from.take(most + 1).read_to_end(&mut out).map_err(|e| Said::of(&e))?;
     if out.len() as u64 > most { Err(say!("it is too large")) } else { Ok(out) }
 }
 

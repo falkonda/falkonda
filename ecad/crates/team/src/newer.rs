@@ -5,7 +5,7 @@ use crate::{Error, Team, part};
 use ecad_board::Board;
 use ecad_library::{Libraries, Scope};
 use ecad_merge::told;
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use ecad_schematic::{Design, LibSymbol, Page, read_lib_symbol};
 
 use ecad_sexpr::{Doc, NodeId};
@@ -247,7 +247,7 @@ fn loose(old: &LibSymbol, new: &LibSymbol) -> Vec<Said> {
 
 /// Takes the newest form of these footprints into a board, as one step to undo. Gives how many parts got one.
 pub fn take_in_board(libraries: &Libraries, board: &mut Board, ids: &[String]) -> Result<usize, Error> {
-    let docs = ids.iter().map(|id| Ok((id.as_str(), libraries.footprint(id).map_err(|e| Error::Told(e.to_string()))?.doc)));
+    let docs = ids.iter().map(|id| Ok((id.as_str(), libraries.footprint(id).map_err(|e| Error::Told(Said::of(&e)))?.doc)));
     let docs: HashMap<&str, Doc> = docs.collect::<Result<_, Error>>()?;
     let is_old = |f: &&ecad_board::Footprint| docs.get(f.lib_id.as_str()).is_some_and(|d| !ecad_drc::differs_from(board, f, d).is_empty());
     let teams = teams_of(libraries);
@@ -265,18 +265,18 @@ pub fn take_in_board(libraries: &Libraries, board: &mut Board, ids: &[String]) -
     if old.is_empty() {
         return Ok(0);
     }
-    let done = board.edit("Take in newer parts", |e| {
+    let done = board.edit(word!("Take in newer parts"), |e| {
         old.iter().try_for_each(|(node, id, base)| e.renew_footprint(*node, &docs[id.as_str()], base.as_ref(), id).map(drop))
     });
 
-    done.map(|()| old.len()).map_err(|e| Error::Told(e.to_string()))
+    done.map(|()| old.len()).map_err(|e| Error::Told(Said::of(&e)))
 }
 
 /// The same for the symbols of a design. Fields that nobody changed there follow the library, too.
 pub fn take_in_design(libraries: &Libraries, design: &mut Design, ids: &[String]) -> Result<usize, Error> {
     let mut docs: HashMap<&str, Doc> = HashMap::new();
     for id in ids {
-        docs.insert(id, libraries.symbol(id).map_err(|e| Error::Told(e.to_string()))?.doc);
+        docs.insert(id, libraries.symbol(id).map_err(|e| Error::Told(Said::of(&e)))?.doc);
     }
     /// The symbols of a page that change, with the fields that they get.
     type Work = Vec<(NodeId, Vec<(String, String)>)>;
@@ -303,7 +303,7 @@ pub fn take_in_design(libraries: &Libraries, design: &mut Design, ids: &[String]
         return Ok(0);
     }
     let mut less = None;
-    let done = design.edit_all("Take in newer parts", |all| {
+    let done = design.edit_all(word!("Take in newer parts"), |all| {
         for ((page, id), symbols) in &work {
             // Each symbol of a page is looked up in its lists, which have to know what was done for the one before.
             all.refresh();
@@ -321,7 +321,7 @@ pub fn take_in_design(libraries: &Libraries, design: &mut Design, ids: &[String]
     });
     match (done, less) {
         (Ok(()), _) => Ok(count),
-        (_, Some(id)) => Err(format!("{id} has fewer units now than this design uses, so nothing was changed").into()),
-        (Err(e), None) => Err(e.to_string().into()),
+        (_, Some(id)) => Err(say!("{id} has fewer units now than this design uses, so nothing was changed").into()),
+        (Err(e), None) => Err(Said::of(&e).into()),
     }
 }

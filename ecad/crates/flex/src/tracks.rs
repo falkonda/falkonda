@@ -311,9 +311,9 @@ impl<'a> Work<'a> {
             }
             out.is_fine = false;
             out.says.get_or_insert_with(|| match &f.items[..] {
-                [one] => Said::from(one.name.clone()),
-                [one, other] => say!("{} and {}", Said::from(one.name.clone()), Said::from(other.name.clone())),
-                all => Said::join(all.iter().map(|i| Said::from(i.name.clone())), ", "),
+                [one] => Said::name(one.name.clone()),
+                [one, other] => say!("{} and {}", Said::name(one.name.clone()), Said::name(other.name.clone())),
+                all => Said::join(all.iter().map(|i| Said::name(i.name.clone())), ", "),
             });
             out.bad.extend(new.iter().filter(|(n, _)| f.items.iter().any(|i| i.node == *n)).map(|n| n.1));
         }
