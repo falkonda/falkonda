@@ -21515,627 +21515,627 @@ pad {1} of {2}
 ~ {what} ist {text}
 
 {what} are {text}
-?
+~ {what} sind {text}
 
 less than {1} mm from {2}, where holes crack
-?
+~ weniger als {1} mm von {2} entfernt, wo Bohrungen reißen
 
 less than {1} mm from where {2} begins, where the plating of holes cracks
-?
+~ weniger als {1} mm vom Beginn von {2} entfernt, wo die Metallisierung von Bohrungen reißt
 
 Tracks go over {1} at a slant or turn in it. They last longer if they go straight across
-?
+~ Leiterbahnen laufen schräg über {1} oder knicken darin ab. Sie halten länger, wenn sie gerade hinübergehen
 
 Tracks of {1} go over {2} at a slant or turn in it. They last longer if they go straight across
-?
+~ Leiterbahnen von {1} laufen schräg über {2} oder knicken darin ab. Sie halten länger, wenn sie gerade hinübergehen
 
 Tracks on {1} and {2} lie right above each other in {3}, which moves. Beside each other they last longer
-?
+~ Leiterbahnen auf {1} und {2} liegen in {3} genau übereinander, und dort bewegt es sich. Nebeneinander halten sie länger
 
 The copper area is solid over {1}, which moves. Crossed lines of copper bend better and don't crack
-?
+~ Die Kupferfläche ist über {1} voll gefüllt, und dort bewegt es sich. Gekreuzte Kupferlinien biegen sich besser und reißen nicht
 
 The copper area of {n} is solid over {1}, which moves. Crossed lines of copper bend better and don't crack
-?
+~ Die Kupferfläche von {n} ist über {1} voll gefüllt, und dort bewegt es sich. Gekreuzte Kupferlinien biegen sich besser und reißen nicht
 
 {all} is pushed into a socket and needs a stiffener behind, so that it is thick enough
-?
+~ {all} wird in eine Buchse geschoben und braucht dahinter eine Versteifung, damit es dick genug ist
 
 {all} are pushed into a socket and need a stiffener behind, so that it is thick enough
-?
+~ {all} werden in eine Buchse geschoben und brauchen dahinter eine Versteifung, damit es dick genug ist
 
 {all} is on film without a stiffener. The joints crack when it bends
-?
+~ {all} liegt auf Folie ohne Versteifung. Beim Biegen reißen die Lötstellen
 
 {all} are on film without a stiffener. The joints crack when it bends
-?
+~ {all} liegen auf Folie ohne Versteifung. Beim Biegen reißen die Lötstellen
 
 {name} is on the rigid part, where it does nothing
-?
+~ {name} liegt auf dem starren Bereich, wo sie nichts bewirkt
 
 {name} covers pads of {1} on the back
-?
+~ {name} verdeckt Pads von {1} auf der Rückseite
 
 {name} covers pads of {1} on the front
-?
+~ {name} verdeckt Pads von {1} auf der Vorderseite
 
 {name} lies on {1}, which can't bend with it
-?
+~ {name} liegt auf {1}, und das kann sich damit nicht biegen
 
 {name} is less than {1} mm from {2}, so the board bends sharply at its edge
-?
+~ {name} ist weniger als {1} mm von {2} entfernt, deshalb knickt die Leiterplatte an der Kante scharf
 
 The film has a sharp corner on the inside of its outline, where it tears. Round it with 1.5 mm or more
-?
+~ Die Folie hat innen im Umriss eine scharfe Ecke, und dort reißt sie. Mit 1,5 mm oder mehr abrunden
 
 The film has sharp corners on the inside of its outline, where it tears. Round them with 1.5 mm or more
-?
+~ Die Folie hat innen im Umriss scharfe Ecken, und dort reißt sie. Mit 1,5 mm oder mehr abrunden
 
 # ---- names
 
 Polyimide
-?
+~ Polyimid
 
 Steel
-?
+~ Stahl
 
 Aluminium
-?
+~ Aluminium
 
 polyimide
-?
+~ Polyimid
 
 steel
-?
+~ Stahl
 
 aluminium
-?
+~ Aluminium
 
 Flexible part {number}
-?
+~ Flexibler Bereich {number}
 
 Only film and the copper layers that go on are here, so the board bends. The layers named here end at its edge.
-?
+~ Hier sind nur Folie und die durchgehenden Kupferlagen, deshalb biegt sich die Leiterplatte. Die hier genannten Lagen enden an der Kante.
 
 The board is folded here. Tracks go straight over it, and holes and parts stay away.
-?
+~ Hier wird die Leiterplatte gefaltet. Leiterbahnen gehen gerade darüber, und Bohrungen und Bauteile bleiben weg.
 
 Stiffener {number}: {1} {2} mm
-?
+~ Versteifung {number}: {1} {2} mm
 
 A plate that is glued to the film, so that it does not bend where parts are soldered.
-?
+~ Eine Platte, die auf die Folie geklebt wird, damit sie sich dort nicht biegt, wo Bauteile gelötet sind.
 
 Edge of a flexible part
-?
+~ Kante eines flexiblen Bereichs
 
 Holes this near to where the rigid board ends crack when it is bent.
-?
+~ So nah am Ende der starren Leiterplatte reißen Bohrungen beim Biegen.
 
 The layers that end here have to keep their copper back a little.
-?
+~ Die Lagen, die hier enden, müssen ihr Kupfer etwas zurückhalten.
 
 Flexible part
-?
+~ Flexibler Bereich
 
 Bend of the board
-?
+~ Biegung der Leiterplatte
 
 Plate on the film
-?
+~ Platte auf der Folie
 
 Kept up to date by the program
-?
+~ Wird vom Programm aktuell gehalten
 
 # ---- stacks
 
 The layers that go on have to be next to each other
-?
+~ Die durchgehenden Lagen müssen nebeneinander liegen
 
 The rigid part has to be thicker: about {least} mm or more for {1} layers
-?
+~ Der starre Bereich muss dicker sein: etwa {least} mm oder mehr für {1} Lagen
 
 # ---- tracks
 
 The tracks are locked, or part of a group, so they stay as they are
-?
+~ Die Leiterbahnen sind gesperrt oder gehören zu einer Gruppe, deshalb bleiben sie, wie sie sind
 
 The tracks of {of} are locked, or part of a group, so they stay as they are
-?
+~ Die Leiterbahnen von {of} sind gesperrt oder gehören zu einer Gruppe, deshalb bleiben sie, wie sie sind
 
 The tracks are joined to something in the bend, so they stay as they are
-?
+~ Die Leiterbahnen sind in der Biegung mit etwas verbunden, deshalb bleiben sie, wie sie sind
 
 The tracks of {of} are joined to something in the bend, so they stay as they are
-?
+~ Die Leiterbahnen von {of} sind in der Biegung mit etwas verbunden, deshalb bleiben sie, wie sie sind
 
 The tracks are turned round in the bend, so they stay as they are
-?
+~ Die Leiterbahnen kehren in der Biegung um, deshalb bleiben sie, wie sie sind
 
 The tracks of {of} are turned round in the bend, so they stay as they are
-?
+~ Die Leiterbahnen von {of} kehren in der Biegung um, deshalb bleiben sie, wie sie sind
 
 There is no room in {1} to lay the tracks of all layers beside each other
-?
+~ In {1} ist kein Platz, um die Leiterbahnen aller Lagen nebeneinander zu legen
 
 There is no room to lay the tracks on {1} straight over {2}
-?
+~ Es ist kein Platz, um die Leiterbahnen auf {1} gerade über {2} zu führen
 
 {what}, as there are too many for its width
-?
+~ {what}, denn für die Breite sind es zu viele
 
 {what}, as something is joined to them right beside it
-?
+~ {what}, denn direkt daneben ist etwas mit ihnen verbunden
 
 In the way: {says}
-?
+~ Im Weg: {says}
 
 No tracks are there that could be moved
-?
+~ Dort sind keine Leiterbahnen, die sich verschieben ließen
 
 The tracks there are laid well already
-?
+~ Die Leiterbahnen dort liegen schon gut
 
 Tracks where the board bends
-?
+~ Leiterbahnen, wo sich die Leiterplatte biegt
 
 # ---- on_board
 
 The manufacturer cuts along the drawing on Edge.Cuts, so it has to go all the way around. Drag the ends together where it is open.
-?
+~ Der Hersteller schneidet entlang der Zeichnung auf Edge.Cuts, deshalb muss sie ganz herumgehen. Wo sie offen ist, die Enden zusammenziehen.
 
 The board's edge is not closed
-?
+~ Der Umriss der Leiterplatte ist nicht geschlossen
 
 The drawing on Edge.Cuts is where the manufacturer cuts the board. Any closed shape will do.
-?
+~ Entlang der Zeichnung auf Edge.Cuts schneidet der Hersteller die Leiterplatte aus. Jede geschlossene Form geht.
 
 Draw an edge, {1} × {2} mm
-?
+~ Umriss zeichnen, {1} × {2} mm
 
 The board has no edge yet
-?
+~ Die Leiterplatte hat noch keinen Umriss
 
 It lies outside the edge. Drag it onto the board, close to the parts it is connected to.
-?
+~ Es liegt außerhalb des Umrisses. Auf die Leiterplatte ziehen, nahe an die Bauteile, mit denen es verbunden ist.
 
 {1} parts are not on the board yet
-?
+~ {1} Bauteile sind noch nicht auf der Leiterplatte
 
 They lie outside the edge. Drag them onto the board. Start with those that must be at one place, such as connectors.
-?
+~ Sie liegen außerhalb des Umrisses. Auf die Leiterplatte ziehen. Mit denen beginnen, die an einer bestimmten Stelle sein müssen, etwa Steckverbinder.
 
 {1} is not on the board yet
-?
+~ {1} ist noch nicht auf der Leiterplatte
 
 {1} and {2} overlap
-?
+~ {1} und {2} überlappen sich
 
 Each part has a courtyard, the room that it and the soldering need. These two share some of it, so they may not fit next to each other.
-?
+~ Jedes Bauteil hat einen Platzbedarf für sich und das Löten. Bei diesen beiden überschneidet er sich, deshalb passen sie vielleicht nicht nebeneinander.
 
 {1} parts stand closer than their courtyards
-?
+~ {1} Bauteile stehen enger als ihr Platzbedarf
 
 A courtyard is the room that a part and the soldering need. On dense boards parts often share it. Ask who puts the parts on whether that is fine.
-?
+~ Der Platzbedarf ist der Raum, den ein Bauteil und das Löten brauchen. Auf dichten Leiterplatten teilen Bauteile ihn oft. Den Bestücker fragen, ob das in Ordnung ist.
 
 # ---- on_page
 
 The motor goes here, and nothing is connected yet. One click draws a plug for each motor, and one for the wires that steer them.
-?
+~ Hierhin gehört der Motor, und noch ist nichts verbunden. Ein Klick zeichnet einen Stecker für jeden Motor und einen für die Leitungen, die sie steuern.
 
 One click draws a plug for each motor, and one for the wires that steer them.
-?
+~ Ein Klick zeichnet einen Stecker für jeden Motor und einen für die Leitungen, die sie steuern.
 
 The chip makes the voltage at this pin itself. It wants a capacitor here and nothing else.
-?
+~ Der Chip erzeugt die Spannung an diesem Pin selbst. Hier gehört ein Kondensator hin und sonst nichts.
 
 The current of the motor goes on to ground here, and nothing is connected to it.
-?
+~ Hier fließt der Strom des Motors weiter zur Masse, und nichts ist damit verbunden.
 
 The chip takes its power there, and nothing is connected to it.
-?
+~ Hier bekommt der Chip seine Versorgung, und nichts ist damit verbunden.
 
 The chip takes its power there. {why}.
-?
+~ Hier bekommt der Chip seine Versorgung. {why}.
 
 The chip looks at this pin when it starts, so nothing else should pull at it. Take another pin for a wire, and mark this one as unused.
-?
+~ Beim Start prüft der Chip diesen Pin, deshalb sollte nichts anderes daran ziehen. Für eine Leitung einen anderen Pin nehmen und diesen als unbenutzt markieren.
 
 {1} has nowhere to keep its program
-?
+~ {1} hat keinen Platz für sein Programm
 
 This processor has no memory of its own for it. It starts from a flash chip on its QSPI pins, and there is none yet.
-?
+~ Dieser Prozessor hat dafür keinen eigenen Speicher. Er startet von einem Flash-Chip an seinen QSPI-Pins, und der fehlt noch.
 
 No program can get into {1}
-?
+~ In {1} kommt kein Programm hinein
 
 It comes in through {pins}, and nothing is connected there. A small plug is enough, for {tool}.
-?
+~ Es kommt über {pins} hinein, und dort ist nichts verbunden. Ein kleiner Stecker genügt, für {tool}.
 
 {pins} and {last}
-?
+~ {pins} und {last}
 
 It needs none
-?
+~ Er braucht keinen
 
 {1} never wakes up
-?
+~ {1} wacht nie auf
 
 Its pin {1} has to be high, or no motor ever turns. Join it to the supply of the logic, or to a pin that steers it.
-?
+~ Der Pin {1} muss auf High liegen, sonst dreht sich kein Motor. Mit der Logikversorgung verbinden oder mit einem Pin, der ihn steuert.
 
 {1} at pin {2} can stop {3} from starting
-?
+~ {1} an Pin {2} kann verhindern, dass {3} startet
 
 {1} looks at this pin when it starts. If {2} or a resistor pulls at it then, no program gets in. Any other free pin does the same job.
-?
+~ {1} prüft diesen Pin beim Start. Zieht dann {2} oder ein Widerstand daran, kommt kein Programm hinein. Jeder andere freie Pin leistet dasselbe.
 
 Mark all {1} of {2}
-?
+~ Alle {1} von {2} markieren
 
 Pin {1} of {2} is open
-?
+~ Pin {1} von {2} ist offen
 
 Nothing is connected to it. Draw a wire to it, or mark it as unused if that is what you want.
-?
+~ Nichts ist damit verbunden. Eine Leitung dorthin zeichnen oder ihn als unbenutzt markieren, wenn es so sein soll.
 
 Mark as unused
-?
+~ Als unbenutzt markieren
 
 Two outputs meet on {1}
-?
+~ Zwei Ausgänge treffen sich an {1}
 
 {1} and {2} both drive this net. When one says high and the other low, a large current flows between them.
-?
+~ {1} und {2} treiben beide dieses Netz. Gibt einer High und der andere Low aus, fließt zwischen ihnen ein großer Strom.
 
 Current goes back through ground to where it came from, but no connector, battery or regulator is on {name}.
-?
+~ Strom fließt über Masse dorthin zurück, wo er herkam, aber an {name} ist kein Steckverbinder, keine Batterie und kein Regler.
 
 {name} reaches no connector
-?
+~ {name} erreicht keinen Steckverbinder
 
 {1} takes power from {name}, but no connector, battery or regulator is on this net.
-?
+~ {1} bekommt Strom von {name}, aber an diesem Netz ist kein Steckverbinder, keine Batterie und kein Regler.
 
 Nothing feeds {name}
-?
+~ Nichts versorgt {name}
 
 {1} needs {2}
-?
+~ {1} braucht {2}
 
 Nothing runs from {1}
-?
+~ Nichts läuft an {1}
 
 It makes {1} V, but {other}. Take a regulator that makes that, or connect a chip for {2} V to this one.
-?
+~ Er erzeugt {1} V, aber {other}. Einen Regler nehmen, der das erzeugt, oder einen Chip für {2} V an diesen anschließen.
 
 It makes {1} V, but no chip is connected to its output. Connect the ones that run from that.
-?
+~ Er erzeugt {1} V, aber am Ausgang ist kein Chip verbunden. Die anschließen, die damit laufen.
 
 {reference} has no power pins on the page
-?
+~ {reference} hat auf dem Blatt keine Versorgungspins
 
 They are a symbol of their own, which is still missing. Without it the chip gets no power.
-?
+~ Sie sind ein eigenes Symbol, das noch fehlt. Ohne es bekommt der Chip keinen Strom.
 
 Add its power pins
-?
+~ Versorgungspins hinzufügen
 
 {1} is bridged
-?
+~ {1} ist überbrückt
 
 Both of its pins are on the same net, so no current goes through it. Look for a wire that touches another one.
-?
+~ Beide Pins liegen am selben Netz, deshalb fließt kein Strom hindurch. Nach einer Leitung suchen, die eine andere berührt.
 
 {1} has no number yet
-?
+~ {1} hat noch keine Nummer
 
 The board finds each part by its name, such as R1.
-?
+~ Die Leiterplatte findet jedes Bauteil an seinem Namen, etwa R1.
 
 Two parts are called {1}
-?
+~ Zwei Bauteile heißen {1}
 
 Each part needs a name of its own. Rename one with E.
-?
+~ Jedes Bauteil braucht einen eigenen Namen. Eines mit E umbenennen.
 
 Select it and press V to type one, such as {example}.
-?
+~ Auswählen und V drücken, um einen einzugeben, etwa {example}.
 
 {1} has no value yet
-?
+~ {1} hat noch keinen Wert
 
 A resistor is counted in ohms, such as 330 or 10k. Values with u, n or p belong to a capacitor or a coil.
-?
+~ Ein Widerstand wird in Ohm angegeben, etwa 330 oder 10k. Werte mit u, n oder p gehören zu einem Kondensator oder einer Spule.
 
 {name} is a resistor, and {value} is no value for one
-?
+~ {name} ist ein Widerstand, und {value} ist kein Wert dafür
 
 A capacitor is counted in farads, such as 100n or 10u. Values with k or M belong to a resistor.
-?
+~ Ein Kondensator wird in Farad angegeben, etwa 100n oder 10u. Werte mit k oder M gehören zu einem Widerstand.
 
 {name} is a capacitor, and {value} is no value for one
-?
+~ {name} ist ein Kondensator, und {value} ist kein Wert dafür
 
 Capacitors are tiny, so a letter says how small: {value}p, {value}n or {value}u. Without one it is read as {value}p.
-?
+~ Kondensatoren sind winzig, deshalb sagt ein Buchstabe, wie klein: {value}p, {value}n oder {value}u. Ohne ihn gilt es als {value}p.
 
 {name} has {value} without a letter behind it
-?
+~ {name} hat {value} ohne einen Buchstaben dahinter
 
 The footprint is the copper and outline that the part gets on the board. Select the part and press Shift P to choose one.
-?
+~ Der Footprint ist das Kupfer und der Umriss, die das Bauteil auf der Leiterplatte bekommt. Das Bauteil auswählen und Umschalt P drücken, um einen auszuwählen.
 
 {1} has no footprint
-?
+~ {1} hat keinen Footprint
 
 # ---- path
 
 {left} to look at
-?
+~ {left} zum Ansehen
 
 1 tip
-?
+~ 1 Tipp
 
 {n} tips
-?
+~ {n} Tipps
 
 complete
-?
+~ vollständig
 
 all on the board
-?
+~ alle auf der Leiterplatte
 
 all in place
-?
+~ alles am Platz
 
 all connected
-?
+~ alles verbunden
 
 nothing found
-?
+~ nichts gefunden
 
 files ready
-?
+~ Dateien fertig
 
 empty
-?
+~ leer
 
 1 pin open
-?
+~ 1 Pin offen
 
 {n} pins open
-?
+~ {n} Pins offen
 
 1 value missing
-?
+~ 1 Wert fehlt
 
 {n} values missing
-?
+~ {n} Werte fehlen
 
 {left} to connect
-?
+~ {left} zu verbinden
 
 {left} to go
-?
+~ noch {left}
 
 1 problem
-?
+~ 1 Problem
 
 {n} problems
-?
+~ {n} Probleme
 
 not run yet
-?
+~ noch nicht gelaufen
 
 Place the first part
-?
+~ Das erste Bauteil platzieren
 
 A schematic says which parts there are and what is connected to what. Search for a part, such as LED or USB, and click where it should go.
-?
+~ Ein Schaltplan sagt, welche Bauteile es gibt und was womit verbunden ist. Nach einem Bauteil suchen, etwa LED oder USB, und dorthin klicken, wo es hinsoll.
 
 Connect the pads with tracks
-?
+~ Pads mit Leiterbahnen verbinden
 
 Thin lines show which pads still belong together. Copper has to join them, on the front, on the back, or on both with vias in between.
-?
+~ Dünne Linien zeigen, welche Pads noch zusammengehören. Kupfer muss sie verbinden, auf der Vorderseite, der Rückseite oder auf beiden mit Vias dazwischen.
 
 Check the whole board
-?
+~ Ganze Leiterplatte prüfen
 
 This looks for everything that a manufacturer would send back, such as copper that is too close to other copper.
-?
+~ Das sucht alles, was ein Hersteller zurückweisen würde, etwa Kupfer zu nah an anderem Kupfer.
 
 Get the files for the manufacturer
-?
+~ Dateien für den Hersteller erstellen
 
 One folder with everything that a board house asks for: copper, holes, mask, silkscreen and where the parts go.
-?
+~ Ein Ordner mit allem, was ein Leiterplattenhersteller verlangt: Kupfer, Bohrungen, Lötstopp, Bestückungsdruck und wo die Bauteile hinkommen.
 
 Updating the board puts it at its side, with its connections. It also takes over every other change from the schematic.
-?
+~ Das Aktualisieren legt es mit seinen Verbindungen neben die Leiterplatte. Es übernimmt auch alle anderen Änderungen aus dem Schaltplan.
 
 Updating the board puts them at its side, with their connections. It also takes over every other change from the schematic.
-?
+~ Das Aktualisieren legt sie mit ihren Verbindungen neben die Leiterplatte. Es übernimmt auch alle anderen Änderungen aus dem Schaltplan.
 
 Bring the parts to the board
-?
+~ Bauteile auf die Leiterplatte bringen
 
 {one} is on the board, but no longer in the schematic
-?
+~ {one} ist auf der Leiterplatte, aber nicht mehr im Schaltplan
 
 {a} and {b} are on the board, but no longer in the schematic
-?
+~ {a} und {b} sind auf der Leiterplatte, aber nicht mehr im Schaltplan
 
 {a} and {n} others are on the board, but no longer in the schematic
-?
+~ {a} und {n} andere sind auf der Leiterplatte, aber nicht mehr im Schaltplan
 
 The factory would still fit it. Updating takes it off.
-?
+~ Der Hersteller würde es trotzdem bestücken. Das Aktualisieren entfernt es.
 
 The factory would still fit them. Updating takes them off.
-?
+~ Der Hersteller würde sie trotzdem bestücken. Das Aktualisieren entfernt sie.
 
 The board is behind the schematic
-?
+~ Die Leiterplatte ist nicht auf dem Stand des Schaltplans
 
 {r} has the footprint {new} in the schematic, but still {old} on the board
-?
+~ {r} hat im Schaltplan den Footprint {new}, auf der Leiterplatte aber noch {old}
 
 {1} and {2} have other footprints in the schematic
-?
+~ {1} und {2} haben im Schaltplan andere Footprints
 
 {1} and {2} others have other footprints in the schematic
-?
+~ {1} und {2} andere haben im Schaltplan andere Footprints
 
 Updating brings it over.
-?
+~ Das Aktualisieren übernimmt es.
 
 {r} is {new} in the schematic, but still {old} on the board
-?
+~ {r} ist im Schaltplan {new}, auf der Leiterplatte aber noch {old}
 
 {1} and {2} have other values in the schematic
-?
+~ {1} und {2} haben im Schaltplan andere Werte
 
 {1} and {2} others have other values in the schematic
-?
+~ {1} und {2} andere haben im Schaltplan andere Werte
 
 The list of parts to buy goes by the board. Updating brings it over.
-?
+~ Die Stückliste zum Kaufen richtet sich nach der Leiterplatte. Das Aktualisieren übernimmt es.
 
 {one} is connected in another way in the schematic
-?
+~ {one} ist im Schaltplan anders verbunden
 
 {a} and {b} are connected in another way in the schematic
-?
+~ {a} und {b} sind im Schaltplan anders verbunden
 
 {a} and {n} others are connected in another way in the schematic
-?
+~ {a} und {n} andere sind im Schaltplan anders verbunden
 
 # ---- room
 
 Ceramic capacitors of size {size_name} end at about {holds} for {volts}.
-?
+~ Keramikkondensatoren der Größe {size_name} enden bei etwa {holds} für {volts}.
 
 Ceramic capacitors of size {size_name} end at about {holds}.
-?
+~ Keramikkondensatoren der Größe {size_name} enden bei etwa {holds}.
 
 Take one in a can, "Capacitor +", and mind its + side.
-?
+~ Einen im Becher nehmen, „Capacitor +“, und auf die +-Seite achten.
 
 Its footprint is for a can {wide} mm wide. Common ones hold up to {holds} at {volts}.
-?
+~ Der Footprint ist für einen {wide} mm breiten Becher. Übliche fassen bis zu {holds} bei {volts}.
 
 Its footprint is for a can {wide} mm wide. Common ones hold up to {holds}.
-?
+~ Der Footprint ist für einen {wide} mm breiten Becher. Übliche fassen bis zu {holds}.
 
 Resistors of size {name} take {usual} W, special ones up to {most} W. Above that they burn.
-?
+~ Widerstände der Größe {name} vertragen {usual} W, besondere bis zu {most} W. Darüber verbrennen sie.
 
 {1} is too small for {2}
-?
+~ {1} ist zu klein für {2}
 
 Take {1}
-?
+~ {1} nehmen
 
 # ---- advice
 
 a store of charge for the whole supply
-?
+~ ein Ladungsspeicher für die ganze Versorgung
 
 feeds the short bursts of current that the chip takes; put it right at the pin
-?
+~ liefert die kurzen Stromstöße, die der Chip nimmt; direkt an den Pin setzen
 
 keeps the line high while nothing drives it
-?
+~ hält die Leitung auf High, solange nichts sie treibt
 
 keeps the line low while nothing drives it, or sets a current
-?
+~ hält die Leitung auf Low, solange nichts sie treibt, oder stellt einen Strom ein
 
 limits the current or softens the edges of the signal
-?
+~ begrenzt den Strom oder macht die Flanken des Signals weicher
 
 takes noise off the pin
-?
+~ nimmt Störungen vom Pin
 
 lets changes pass and keeps steady voltages apart
-?
+~ lässt Änderungen durch und trennt Gleichspannungen
 
 stores energy or keeps noise back
-?
+~ speichert Energie oder hält Störungen zurück
 
 protects the pin or gives the current a way
-?
+~ schützt den Pin oder gibt dem Strom einen Weg
 
 shows the state of the pin
-?
+~ zeigt den Zustand des Pins
 
 the clock of the chip
-?
+~ der Takt des Chips
 
 {of} open design|{of} open designs
-?
+~ {of} offenem Entwurf|{of} offenen Entwürfen
 
 {with} of {designs} with this chip have it
-?
+~ {with} von {designs} mit diesem Chip haben es
 
 {with} of {designs} with a chip of this family have it
-?
+~ {with} von {designs} mit einem Chip dieser Familie haben es
 
 {with} of {designs} with a pin of this name have it
-?
+~ {with} von {designs} mit einem Pin dieses Namens haben es
 
 usual for such pins, but no open design with this one was counted
-?
+~ üblich bei solchen Pins, aber ein offener Entwurf mit diesem wurde nicht gezählt
 
 # ---- before
 
 {plug} isn't in the schematic with these pins. Bring the board and the schematic together first
-?
+~ {plug} ist mit diesen Pins nicht im Schaltplan. Zuerst Leiterplatte und Schaltplan abgleichen
 
 the pins of {plug} are on more than one page
-?
+~ die Pins von {plug} sind auf mehr als einem Blatt
 
 the pins of {plug} aren't connected in the schematic
-?
+~ die Pins von {plug} sind im Schaltplan nicht verbunden
 
 the pins of {plug} are connected in another way in the schematic than on the board
-?
+~ die Pins von {plug} sind im Schaltplan anders verbunden als auf der Leiterplatte
 
 another part sits right on a pin of {plug}. Draw a wire between them first
-?
+~ ein anderes Bauteil sitzt direkt auf einem Pin von {plug}. Zuerst eine Leitung dazwischen zeichnen
 
 the net at {plug} has no name on this page. Put a label on it first
-?
+~ das Netz an {plug} hat auf diesem Blatt keinen Namen. Zuerst einen Netzbezeichner daran setzen
 
 there is no room for it on the page. Take a larger page, or move something
-?
+~ auf dem Blatt ist kein Platz dafür. Ein größeres Blatt nehmen oder etwas verschieben
 
 Add an EMI filter
-?
+~ EMV-Filter hinzufügen
 
 # ---- feed
 
 {chip} can run from {1} ({2} V), but there is no room to draw that. Move them apart, or draw a wire
-?
+~ {chip} kann an {1} ({2} V) laufen, aber es ist kein Platz, das zu zeichnen. Auseinanderschieben oder eine Leitung zeichnen
 
 Connect to ground
-?
+~ Mit Masse verbinden
 
 there is no room for ground beside the pin
-?
+~ neben dem Pin ist kein Platz für Masse
 
 ground has to reach the place where the power comes in
-?
+~ Masse muss bis dorthin reichen, wo die Versorgung hereinkommt
 
 there is no room on the page
-?
+~ auf dem Blatt ist kein Platz
 
 Add a connector for the power
-?
+~ Steckverbinder für die Versorgung hinzufügen
 
 # ---- battery
 
@@ -22148,22 +22148,22 @@ A battery with plus and minus swapped at {own} reaches {1} with nothing in betwe
 # ---- mod
 
 each of the two needs a pin of its own that selects it
-?
+~ jeder der beiden braucht einen eigenen Pin, der ihn auswählt
 
 {1} runs on {v} V and {2} on {w} V: check that both can take the other's level, or shift it
-?
+~ {1} läuft mit {v} V und {2} mit {w} V: prüfen, ob beide den Pegel des anderen vertragen, oder ihn umsetzen
 
 {1} was picked to select {2} because it is free and near; any other free pin works too
-?
+~ {1} wurde genommen, um {2} auszuwählen, da der Pin frei und nah ist; jeder andere freie Pin geht auch
 
 {1} still needs a pin that selects it
-?
+~ {1} braucht noch einen Pin, der ihn auswählt
 
 no free pin for {1}
-?
+~ kein freier Pin für {1}
 
 TX goes to RX. If {1} names its pins from this board's side, they must not cross
-?
+~ TX gehört an RX. Falls {1} seine Pins aus Sicht dieser Leiterplatte benennt, dürfen sie sich nicht kreuzen
 
 # ---- slips
 
@@ -22221,1103 +22221,1103 @@ Nothing pulls the I2C line {what} up
 # ---- memory
 
 Add the memory for the program
-?
+~ Speicher für das Programm hinzufügen
 
 Add a memory
-?
+~ Speicher hinzufügen
 
 Connect the memory
-?
+~ Speicher verbinden
 
 # ---- pair
 
 There is no net {net}
-?
+~ Es gibt kein Netz {net}
 
 Both are the same net. A pair needs two
-?
+~ Beide sind dasselbe Netz. Ein Paar braucht zwei
 
 The name of a pair is one word, such as USB
-?
+~ Der Name eines Paars ist ein Wort, etwa USB
 
 There are nets {n}_P or {n}_N already. Take another name
-?
+~ Netze {n}_P oder {n}_N gibt es schon. Einen anderen Namen nehmen
 
 The names {1} and {2} would join other nets here
-?
+~ Die Namen {1} und {2} würden hier andere Netze verbinden
 
 {shown} is a bus. Choose two single nets
-?
+~ {shown} ist ein Bus. Zwei einzelne Netze auswählen
 
 {shown} is a supply and can't be half of a pair
-?
+~ {shown} ist eine Versorgung und kann nicht die Hälfte eines Paars sein
 
 {shown} is part of a bus, which gives it its name
-?
+~ {shown} gehört zu einem Bus, der ihm den Namen gibt
 
 # ---- place
 
 the pin is not on the page
-?
+~ der Pin ist nicht auf dem Blatt
 
 it depends on what the signal goes to
-?
+~ es hängt davon ab, wohin das Signal geht
 
 it goes with the other half of the divider
-?
+~ es gehört zur anderen Hälfte des Spannungsteilers
 
 it is not clear which supply it goes to
-?
+~ es ist nicht klar, an welche Versorgung es gehört
 
 the other pin is not on the page
-?
+~ der andere Pin ist nicht auf dem Blatt
 
 Add parts around a chip
-?
+~ Bauteile um einen Chip hinzufügen
 
 this would join other nets
-?
+~ das würde andere Netze verbinden
 
 # ---- plugs
 
 Bring pins out to plugs
-?
+~ Pins an Stecker führen
 
 Draw the plug for the program
-?
+~ Stecker für das Programm zeichnen
 
 # ---- ports
 
 Connect the supplies
-?
+~ Versorgungen verbinden
 
 # ---- rail
 
 {last} runs from {1} ({2} V)
-?
+~ {last} läuft an {1} ({2} V)
 
 {1} and {last} run from {2} ({3} V)
-?
+~ {1} und {last} laufen an {2} ({3} V)
 
 {what}, though {other} ({volts} V) fits too
-?
+~ {what}, obwohl {other} ({volts} V) auch passt
 
 # ---- rules
 
 keeps the chip out of reset; without it, it may not start
-?
+~ hält den Chip aus dem Reset; ohne ihn startet er vielleicht nicht
 
 lets the supply settle before the chip starts
-?
+~ lässt die Versorgung zur Ruhe kommen, bevor der Chip startet
 
 keeps the chip out of reset while nothing pulls this pin down
-?
+~ hält den Chip aus dem Reset, solange nichts diesen Pin nach unten zieht
 
 holds reset for a moment at power-up and swallows spikes
-?
+~ hält den Reset beim Einschalten einen Moment und schluckt Spannungsspitzen
 
 switches the chip on by itself; an open enable pin is undefined
-?
+~ schaltet den Chip von selbst ein; ein offener Enable-Pin ist undefiniert
 
 keeps the chip off until something switches it on
-?
+~ hält den Chip aus, bis ihn etwas einschaltet
 
 feeds the driver of the upper switch
-?
+~ versorgt den Treiber des oberen Schalters
 
 makes the chip start its own program and not the loader
-?
+~ lässt den Chip sein eigenes Programm starten und nicht den Bootloader
 
 I2C parts only pull down, so each line needs one pull-up
-?
+~ I2C-Bauteile ziehen nur nach unten, deshalb braucht jede Leitung einen Pull-up
 
 this output only pulls down, so something has to pull it up
-?
+~ dieser Ausgang zieht nur nach unten, deshalb muss ihn etwas nach oben ziehen
 
 tells a USB-C source to switch its 5 V on; each CC pin needs its own
-?
+~ sagt einer USB-C-Quelle, dass sie ihre 5 V einschalten soll; jeder CC-Pin braucht einen eigenen
 
 ends the bus, only on the two outermost boards
-?
+~ schließt den Bus ab, nur auf den beiden äußersten Leiterplatten
 
 carries charge from one pin to the other
-?
+~ trägt Ladung von einem Pin zum anderen
 
 the clock that keeps the time
-?
+~ der Takt für die Uhrzeit
 
 the main clock; the datasheet names the frequency
-?
+~ der Haupttakt; die Frequenz nennt das Datenblatt
 
 loads the crystal: twice its load capacitance less the few pF of the tracks
-?
+~ belastet den Quarz: das Doppelte seiner Lastkapazität, abzüglich der wenigen pF der Leiterbahnen
 
 keeps the reference quiet
-?
+~ hält die Referenz ruhig
 
 the regulator inside the chip needs it to be stable
-?
+~ der Regler im Chip braucht ihn, um stabil zu sein
 
 holds the voltage for the upper switches, above that of the motor
-?
+~ hält die Spannung für die oberen Schalter, höher als die des Motors
 
 this line is only ever pulled down, so it needs one pull-up
-?
+~ diese Leitung wird immer nur nach unten gezogen, deshalb braucht sie einen Pull-up
 
 takes noise out of the reference inside the chip
-?
+~ nimmt Störungen aus der Referenz im Chip
 
 sets how slowly the output comes up
-?
+~ bestimmt, wie langsam der Ausgang hochläuft
 
 keeps the control loop from swinging
-?
+~ hält den Regelkreis vom Schwingen ab
 
 the lower half of the divider that sets the output voltage
-?
+~ die untere Hälfte des Teilers, der die Ausgangsspannung bestimmt
 
 the upper half of the divider that sets the output voltage
-?
+~ die obere Hälfte des Teilers, der die Ausgangsspannung bestimmt
 
 the coil of the converter; its size follows from voltages, current and frequency
-?
+~ die Spule des Wandlers; ihre Größe folgt aus Spannungen, Strom und Frequenz
 
 carries the coil's current while the switch is off, if the chip has no lower switch
-?
+~ führt den Strom der Spule, solange der Schalter aus ist, falls der Chip keinen unteren Schalter hat
 
 sets a current, limit or frequency; the datasheet has the formula
-?
+~ bestimmt einen Strom, eine Grenze oder Frequenz; die Formel steht im Datenblatt
 
 keeps the chip off the bus until the controller has started
-?
+~ hält den Chip vom Bus fern, bis der Controller gestartet ist
 
 an open hold or write-protect pin can stop the memory
-?
+~ ein offener Hold- oder Schreibschutz-Pin kann den Speicher anhalten
 
 the lines of an SD card must not float while no card is in
-?
+~ die Leitungen einer SD-Karte dürfen nicht in der Luft hängen, solange keine Karte steckt
 
 keeps noise on the supply from shifting the timer's thresholds
-?
+~ verhindert, dass Störungen auf der Versorgung die Schwellen des Timers verschieben
 
 gives noise on the network cable a way to ground
-?
+~ gibt Störungen auf dem Netzwerkkabel einen Weg zur Masse
 
 matches the driver to the cable; many chips have it inside
-?
+~ passt den Treiber an das Kabel an; viele Chips haben es eingebaut
 
 slows the edge of the gate so that it does not ring
-?
+~ macht die Flanke am Gate langsamer, damit es nicht nachschwingt
 
 drains charge from the shield
-?
+~ leitet Ladung vom Schirm ab
 
 lets fast noise pass from the shield to ground
-?
+~ lässt schnelle Störungen vom Schirm zur Masse
 
 feeds the output back, which sets the gain
-?
+~ führt den Ausgang zurück und bestimmt so die Verstärkung
 
 sets the gain together with the feedback
-?
+~ bestimmt zusammen mit der Rückkopplung die Verstärkung
 
 # ---- star
 
 There is no net {name}
-?
+~ Es gibt kein Netz {name}
 
 {name} needs a name on this page first: put a label on it
-?
+~ {name} braucht zuerst einen Namen auf diesem Blatt: einen Netzbezeichner daran setzen
 
 {name} is there twice
-?
+~ {name} ist doppelt
 
 Name two nets at least
-?
+~ Mindestens zwei Netze angeben
 
 The library has no net ties
-?
+~ Die Bibliothek hat keine Netzverbinder
 
 There is no room on this page
-?
+~ Auf diesem Blatt ist kein Platz
 
 There is no room to draw it here without touching other wires
-?
+~ Hier ist kein Platz, es zu zeichnen, ohne andere Leitungen zu berühren
 
 # ---- view
 
 resistor
-?
+~ Widerstand
 
 capacitor
-?
+~ Kondensator
 
 coil
-?
+~ Spule
 
 ferrite bead
-?
+~ Ferritperle
 
 diode
-?
+~ Diode
 
 crystal
-?
+~ Quarz
 
 # ---- bus
 
 USB 2.0
-?
+~ USB 2.0
 
 USB at 12 Mbit/s
-?
+~ USB mit 12 Mbit/s
 
 USB 3
-?
+~ USB 3
 
 PCI Express
-?
+~ PCI Express
 
 SATA
-?
+~ SATA
 
 MIPI
-?
+~ MIPI
 
 Ethernet
-?
+~ Ethernet
 
 fast serial link
-?
+~ schnelle serielle Verbindung
 
 LVDS
-?
+~ LVDS
 
 clock pair
-?
+~ Taktpaar
 
 RGMII
-?
+~ RGMII
 
 SD card
-?
+~ SD-Karte
 
 fast flash memory
-?
+~ schneller Flash-Speicher
 
 clock
-?
+~ Takt
 
 SPI
-?
+~ SPI
 
 antenna line
-?
+~ Antennenleitung
 
 switching node
-?
+~ Schaltknoten
 
 slow signal
-?
+~ langsames Signal
 
 # ---- check
 
 Don't plug it in, and have someone qualified check it
-?
+~ Nicht einstecken und von einer Fachkraft prüfen lassen
 
 {name} (mains)
-?
+~ {name} (Netzspannung)
 
 {name} (may be the mains)
-?
+~ {name} (vielleicht Netzspannung)
 
 {name} (protective earth)
-?
+~ {name} (Schutzleiter)
 
 No fuse opens the mains between {1} and the rest of the board, so a fault can start a fire. Put one in the wire that comes in
-?
+~ Zwischen {1} und dem Rest der Leiterplatte trennt keine Sicherung die Netzspannung, ein Fehler kann also einen Brand auslösen. Eine in die ankommende Leitung setzen
 
 No varistor lies across the mains before {1}, so surges go into it. Most makers ask for one behind the fuse
-?
+~ Vor {1} liegt kein Varistor über der Netzspannung, Überspannungen gehen also hinein. Die meisten Hersteller verlangen einen hinter der Sicherung
 
 The two sides of the {1} {2} are joined elsewhere, so that all of it hangs on the mains
-?
+~ Die beiden Seiten von {2} ({1}) sind an anderer Stelle verbunden, alles hängt also an der Netzspannung
 
 The gaps of the mains and of isolated circuits could not be checked against {SOURCE}
-?
+~ Die Abstände der Netzspannung und der isolierten Stromkreise ließen sich nicht nach {SOURCE} prüfen
 
 Only {1} mm of insulation between {2} on {3} and {4} on {5}, near {6}, {7}. It takes {8} mm in one layer (reinforced insulation, IEC 62368-1, G.13.5)
-?
+~ Nur {1} mm Isolierung zwischen {2} auf {3} und {4} auf {5}, nahe {6}, {7}. Nötig sind {8} mm in einer Schicht (verstärkte Isolierung, IEC 62368-1, G.13.5)
 
 The pads of {name} itself are only {is} mm apart through the air, between {a} and {b}.
-?
+~ Die Pads von {name} selbst sind durch die Luft nur {is} mm auseinander, zwischen {a} und {b}.
 
 The pads of {name} itself are only {is} mm apart along the surface, between {a} and {b}.
-?
+~ Die Pads von {name} selbst sind entlang der Oberfläche nur {is} mm auseinander, zwischen {a} und {b}.
 
 It takes {takes} mm ({why}): another part, or a slot between them
-?
+~ Nötig sind {takes} mm ({why}): ein anderes Bauteil oder ein Schlitz dazwischen
 
 {x}, {y} on {l}
-?
+~ {x}, {y} auf {l}
 
 Only {is} mm through the air between {a} and {b}, at {at}.
-?
+~ Nur {is} mm durch die Luft zwischen {a} und {b}, bei {at}.
 
 Only {is} mm along the surface between {a} and {b}, at {at}.
-?
+~ Nur {is} mm entlang der Oberfläche zwischen {a} und {b}, bei {at}.
 
 It takes {takes} mm ({why})
-?
+~ Nötig sind {takes} mm ({why})
 
 # ---- circuits
 
 power supply
-?
+~ Netzteil
 
 relay
-?
+~ Relais
 
 isolated converter
-?
+~ isolierter Wandler
 
 optocoupler
-?
+~ Optokoppler
 
 # ---- pins
 
 The pads of {reference} are {1} mm smaller, so that they are far enough apart
-?
+~ Die Pads von {reference} sind {1} mm kleiner, damit sie weit genug auseinander sind
 
 A slot of {one} between the pins of {reference} makes the way along the surface long enough
-?
+~ Ein Schlitz von {one} zwischen den Pins von {reference} macht den Weg entlang der Oberfläche lang genug
 
 Slots of {1} between the pins of {reference} make the way along the surface long enough
-?
+~ Schlitze von {1} zwischen den Pins von {reference} machen den Weg entlang der Oberfläche lang genug
 
 # ---- standard
 
 isolated circuits, taken as {volts} V, as nobody told the voltage between them; if it is less, say so with the text variable ISOLATION_VOLTS of the project; {SOURCE}
-?
+~ isolierte Stromkreise, als {volts} V angenommen, da die Spannung dazwischen nicht angegeben ist; ist sie kleiner, das mit der Textvariablen ISOLATION_VOLTS des Projekts angeben; {SOURCE}
 
 {1}, {SOURCE}
-?
+~ {1}, {SOURCE}
 
 reinforced insulation between {volts} V and what people can touch
-?
+~ verstärkte Isolierung zwischen {volts} V und allem, was Menschen berühren können
 
 basic insulation between {volts} V and protective earth
-?
+~ Basisisolierung zwischen {volts} V und Schutzleiter
 
 {volts} V between the wires of the mains
-?
+~ {volts} V zwischen den Leitern der Netzspannung
 
 isolated circuits
-?
+~ isolierte Stromkreise
 
 isolated circuits with {volts} V between them
-?
+~ isolierte Stromkreise mit {volts} V dazwischen
 
 # ---- why
 
 {g} to all that people can touch
-?
+~ {g} zu allem, was Menschen berühren können
 
 {g} to the other wire
-?
+~ {g} zum anderen Leiter
 
 {g} to protective earth
-?
+~ {g} zum Schutzleiter
 
 It carries the mains, taken as {volts} V, so it keeps {gaps}, by {SOURCE}.
-?
+~ Es führt Netzspannung, als {volts} V angenommen, und hält deshalb {gaps}, nach {SOURCE}.
 
 It may carry the mains, as it only goes to a plug that is switched, taken as {volts} V, so it keeps {gaps}, by {SOURCE}.
-?
+~ Es kann Netzspannung führen, da es nur zu einem geschalteten Stecker geht, als {volts} V angenommen, und hält deshalb {gaps}, nach {SOURCE}.
 
 It keeps {1} to {2}, by {SOURCE}: {3}.
-?
+~ Es hält {1} zu {2}, nach {SOURCE}: {3}.
 
 It keeps {a} and {c} apart. That takes {1} along the surface: {2}.
-?
+~ Es hält {a} und {c} getrennt. Dafür sind {1} entlang der Oberfläche nötig: {2}.
 
 Its two sides are {1} apart, and no track or copper area runs between them.
-?
+~ Die beiden Seiten sind {1} auseinander, und dazwischen läuft keine Leiterbahn und keine Kupferfläche.
 
 Its two sides are only {1} apart, so there is a slot between them, and the way along the surface goes around it.
-?
+~ Die beiden Seiten sind nur {1} auseinander, deshalb ist ein Schlitz dazwischen, und der Weg entlang der Oberfläche führt außen herum.
 
 # ---- lib
 
 '{id}' does not say which library it is from
-?
+~ '{id}' sagt nicht, aus welcher Bibliothek es ist
 
 there is no library '{library}' in the library tables
-?
+~ in den Bibliothekstabellen gibt es keine Bibliothek '{library}'
 
 the library '{library}' is turned off
-?
+~ die Bibliothek '{library}' ist ausgeschaltet
 
 the library '{library}' is of type {kind}, which cannot be read yet
-?
+~ die Bibliothek '{library}' ist vom Typ {kind}, der sich noch nicht lesen lässt
 
 the library '{library}' has no '{part}'
-?
+~ die Bibliothek '{library}' hat kein '{part}'
 
 {file} is not a library file
-?
+~ {file} ist keine Bibliotheksdatei
 
 # ---- board
 
 {name} has no board yet, so the plugs don't lie where they meet. Begin again once it has one, or place them by hand
-?
+~ {name} hat noch keine Leiterplatte, deshalb liegen die Stecker nicht dort, wo sie zusammentreffen. Noch einmal beginnen, sobald es eine gibt, oder sie von Hand platzieren
 
 The new board lies under {name}, and every pin meets its own
-?
+~ Die neue Leiterplatte liegt unter {name}, und jeder Pin trifft auf seinen Gegenpin
 
 The plugs are on the back of the new board, which lies over {name}, and every pin meets its own
-?
+~ Die Stecker sind auf der Rückseite der neuen Leiterplatte, die über {name} liegt, und jeder Pin trifft auf seinen Gegenpin
 
 The pads of {1} don't lie like those they meet. Look at the drawings of both plugs
-?
+~ Die Pads von {1} liegen nicht wie die, auf die sie treffen. In den Zeichnungen beider Stecker nachsehen
 
 {all} of {name} is drawn on the other side than the rest of its plugs. Solder it to the side of the new board
-?
+~ {all} von {name} ist auf der anderen Seite gezeichnet als die übrigen Stecker. Auf die Seite der neuen Leiterplatte löten
 
 {all} of {name} are drawn on the other side than the rest of its plugs. Solder them to the side of the new board
-?
+~ {all} von {name} sind auf der anderen Seite gezeichnet als die übrigen Stecker. Auf die Seite der neuen Leiterplatte löten
 
 Its edge goes around the plugs. Make it as large as you need
-?
+~ Der Umriss geht um die Stecker herum. So groß machen, wie Sie ihn brauchen
 
 Its edge is that of {name}
-?
+~ Der Umriss ist der von {name}
 
 Its edge is that of {name}, with its screw hole
-?
+~ Der Umriss ist der von {name}, mit dem Schraubloch
 
 Its edge is that of {name}, with its {n} screw holes
-?
+~ Der Umriss ist der von {name}, mit den {n} Schraublöchern
 
 # ---- lib
 
 there is no board {board}
-?
+~ es gibt keine Leiterplatte {board}
 
 the new board needs a name without / and :
-?
+~ die neue Leiterplatte braucht einen Namen ohne / und :
 
 there is no {plug} on {board}
-?
+~ auf {board} gibt es kein {plug}
 
 {board}.{plug} is joined already
-?
+~ {board}.{plug} ist schon verbunden
 
 say which plug the new board goes to
-?
+~ angeben, an welchen Stecker die neue Leiterplatte kommt
 
 The plugs come within {gap} mm of its edge as on {board}, so that is what its rules allow
-?
+~ Die Stecker sind wie auf {board} bis auf {gap} mm am Rand, deshalb erlauben die Regeln genau das
 
 # ---- page
 
 these plugs need more room than a page has. Begin with fewer of them
-?
+~ diese Stecker brauchen mehr Platz, als ein Blatt hat. Mit weniger beginnen
 
 a plug got lost while it was drawn
-?
+~ ein Stecker ging beim Zeichnen verloren
 
 {1} nets have no name on {board}, so they are called after their pins
-?
+~ {1} Netze haben auf {board} keinen Namen und heißen deshalb nach ihren Pins
 
 # ---- plug
 
 no symbol of the library has the {count} pins of {1}. Draw its counterpart by hand
-?
+~ kein Symbol der Bibliothek hat die {count} Pins von {1}. Das Gegenstück von Hand zeichnen
 
 {1} has no pins
-?
+~ {1} hat keine Pins
 
 The footprint of {1} is in no library. Choose one for its counterpart
-?
+~ Der Footprint von {1} ist in keiner Bibliothek. Für das Gegenstück einen auswählen
 
 The library has no counterpart of {1}. Choose its footprint in the schematic
-?
+~ Die Bibliothek hat kein Gegenstück zu {1}. Den Footprint im Schaltplan auswählen
 
 Nothing tells what kind of plug {1} is, so the new board got the same one and a cable
-?
+~ Nichts sagt, was für ein Stecker {1} ist, deshalb hat die neue Leiterplatte den gleichen bekommen, und ein Kabel
 
 # ---- board
 
 there is no area of ground or supply on the board; are the areas filled?
-?
+~ auf der Leiterplatte gibt es keine Fläche für Masse oder Versorgung; sind die Flächen gefüllt?
 
 # ---- limits
 
 FCC part 15, class B
-?
+~ FCC Part 15, Klasse B
 
 CISPR 32 / EN 55032, class B
-?
+~ CISPR 32 / EN 55032, Klasse B
 
 # ---- along
 
 at the pads
-?
+~ an den Pads
 
 inside the chip
-?
+~ im Chip
 
 in a bend
-?
+~ in einem Knick
 
 at a change of the layer
-?
+~ an einem Lagenwechsel
 
 at parts on the way
-?
+~ an Bauteilen auf dem Weg
 
 at teeth that make it longer
-?
+~ an Mäandern, die sie verlängern
 
 # ---- mend
 
 its lines may not run without each other for longer, by the rules of the board
-?
+~ nach den Regeln der Leiterplatte dürfen die Leitungen nicht länger ohne einander laufen
 
 some teeth would have cut a copper area apart
-?
+~ einige Mäander hätten eine Kupferfläche zerschnitten
 
 there is no room for teeth where they would help
-?
+~ wo Mäander helfen würden, ist kein Platz dafür
 
 the rules of the board for lengths don't allow it
-?
+~ die Längenregeln der Leiterplatte erlauben es nicht
 
 there was not enough room for all of it
-?
+~ für alles war nicht genug Platz
 
 there is no room beside its straight stretches
-?
+~ neben den geraden Stücken ist kein Platz
 
 it would not help
-?
+~ es würde nicht helfen
 
 its lines would not be equally long any more
-?
+~ die Leitungen wären nicht mehr gleich lang
 
 # ---- words
 
 Lines that are apart in time send noise, even if both are equally long at the end.
-?
+~ Leitungen, die zeitlich auseinander sind, strahlen Störungen ab, auch wenn beide am Ende gleich lang sind.
 
 the plus line is up to {1} behind, for {late} mm
-?
+~ die Plusleitung liegt bis zu {1} zurück, auf {late} mm
 
 the minus line is up to {1} behind, for {late} mm
-?
+~ die Minusleitung liegt bis zu {1} zurück, auf {late} mm
 
 the plus line arrives {1} late
-?
+~ die Plusleitung kommt {1} zu spät an
 
 the minus line arrives {1} late
-?
+~ die Minusleitung kommt {1} zu spät an
 
 good, up to {1} behind but not for long
-?
+~ gut, bis zu {1} zurück, aber nicht lange
 
 good, side by side all the way
-?
+~ gut, auf dem ganzen Weg gleichauf
 
 {1} are allowed, at {2} ps for a bit
-?
+~ {1} sind erlaubt, bei {2} ps pro Bit
 
 {1} are allowed
-?
+~ {1} sind erlaubt
 
 The most of it, {1}, comes {2}. {allowed}.
-?
+~ Das meiste davon, {1}, entsteht {2}. {allowed}.
 
 Both lines are equally long everywhere. {allowed}.
-?
+~ Beide Leitungen sind überall gleich lang. {allowed}.
 
 At most {1} apart, {2} at the end. {allowed}.
-?
+~ Höchstens {1} auseinander, am Ende {2}. {allowed}.
 
 The glass adds up to {usual} on 19 of 20 boards, {1} % of a bit, {worst} at worst.
-?
+~ Das Glasgewebe bringt auf 19 von 20 Leiterplatten bis zu {usual} dazu, {1} % eines Bits, im schlimmsten Fall {worst}.
 
 The glass adds up to {usual} on 19 of 20 boards, {worst} at worst.
-?
+~ Das Glasgewebe bringt auf 19 von 20 Leiterplatten bis zu {usual} dazu, im schlimmsten Fall {worst}.
 
 Most of it from the glass {1} beside {2}, where it runs {straight} mm straight along the threads.
-?
+~ Das meiste vom Glasgewebe entsteht {1} neben {2}, wo sie {straight} mm gerade an den Fäden entlanglaufen.
 
 A slight zigzag or a turned board helps.
-?
+~ Ein leichter Zickzack oder eine gedrehte Leiterplatte hilft.
 
 # ---- found
 
 Too large for the files of a part
-?
+~ Zu groß für die Dateien eines Bauteils
 
 {name}: {e}
-?
+~ {name}: {e}
 
 Holds no part. It may be a model for simulation
-?
+~ Enthält kein Bauteil. Vielleicht ist es ein Modell für die Simulation
 
 A footprint in the format of KiCad before version 4
-?
+~ Ein Footprint im Format von KiCad vor Version 4
 
 A library of another program
-?
+~ Eine Bibliothek eines anderen Programms
 
 Holds no part
-?
+~ Enthält kein Bauteil
 
 Not a zip that can be read: {e}
-?
+~ Kein lesbares ZIP: {e}
 
 Holds no footprint
-?
+~ Enthält keinen Footprint
 
 # ---- old
 
 '{1}' is not a number
-?
+~ '{1}' ist keine Zahl
 
 it says that it has {units} units
-?
+~ es gibt {units} Einheiten an
 
 # ---- share
 
 {footprint}: its 3D file {own} is not on this computer, so it goes without
-?
+~ {footprint}: Die 3D-Datei {own} ist nicht auf diesem Computer, deshalb kommt er ohne sie
 
 {own}: its 3D file {file} could not be taken along: {e}
-?
+~ {own}: Die 3D-Datei {file} ließ sich nicht mitnehmen: {e}
 
 {own}: its field {name} named a file of this computer, so it is empty
-?
+~ {own}: Das Feld {name} nannte eine Datei dieses Computers, deshalb ist es leer
 
 # ---- add
 
 Add places for test probes
-?
+~ Stellen für Prüfspitzen hinzufügen
 
 # ---- lib
 
 50 mil
-?
+~ 50 mil
 
 75 mil
-?
+~ 75 mil
 
 100 mil
-?
+~ 100 mil
 
 you left it out
-?
+~ Sie haben es weggelassen
 
 a fast line, which a new spot would harm
-?
+~ eine schnelle Leitung, der eine neue Stelle schaden würde
 
 too close to another needle
-?
+~ zu nah an einer anderen Prüfnadel
 
 too close to {p}
-?
+~ zu nah an {p}
 
 too close to the edge
-?
+~ zu nah am Rand
 
 only {1} mm wide
-?
+~ nur {1} mm breit
 
 its vias are under solder mask
-?
+~ die Vias liegen unter Lötstoppmaske
 
 the hole of its via is too wide
-?
+~ die Bohrung des Vias ist zu weit
 
 nothing of it is on this side
-?
+~ nichts davon ist auf dieser Seite
 
 a new spot would cut an area of copper in two
-?
+~ eine neue Stelle würde eine Kupferfläche zerschneiden
 
 no room for a new spot
-?
+~ kein Platz für eine neue Stelle
 
 {c} of {1}
-?
+~ {c} von {1}
 
 No net joins two pads
-?
+~ Kein Netz verbindet zwei Pads
 
 Needles reach {1} of {2} nets, {share} %
-?
+~ Prüfnadeln erreichen {1} von {2} Netzen, {share} %
 
 # ---- branch
 
 nothing at {1} belongs to {2}, by the names of the nets
-?
+~ nach den Namen der Netze gehört an {1} nichts zu {2}
 
 # ---- bundle
 
 {far} is not joined to {1}
-?
+~ {far} ist nicht mit {1} verbunden
 
 its ways make a loop
-?
+~ die Wege bilden eine Schleife
 
 {n} is a plug, so only one way can end there
-?
+~ {n} ist ein Stecker, dort kann also nur ein Weg enden
 
 {1} goes to no board of the others, so it can’t run with them
-?
+~ {1} geht zu keiner Leiterplatte der anderen und kann deshalb nicht mit ihnen laufen
 
 {1} is no cable
-?
+~ {1} ist kein Kabel
 
 a bundle needs two cables
-?
+~ ein Kabelbaum braucht zwei Kabel
 
 {1} is in no bundle
-?
+~ {1} ist in keinem Kabelbaum
 
 {1} shares a plug with another cable
-?
+~ {1} teilt sich einen Stecker mit einem anderen Kabel
 
 {1} can’t be made: {why}
-?
+~ {1} ist nicht möglich: {why}
 
 no way leads to {gone}
-?
+~ kein Weg führt zu {gone}
 
 no cable goes to {open}
-?
+~ kein Kabel geht zu {open}
 
 {title} is no cable
-?
+~ {title} ist kein Kabel
 
 {title} runs with others all the way: change the lengths in {name}
-?
+~ {title} läuft auf dem ganzen Weg mit anderen: die Längen in {name} ändern
 
 {title} can’t be that short in {name}: make the ways that it shares shorter
-?
+~ {title} kann in {name} nicht so kurz sein: die gemeinsamen Wege kürzer machen
 
 only a cable can branch
-?
+~ nur ein Kabel kann sich verzweigen
 
 {1} are plugged together, so no cable fits there
-?
+~ {1} sind ineinandergesteckt, dort passt also kein Kabel
 
 # ---- color
 
 black
-?
+~ schwarz
 
 red
-?
+~ rot
 
 yellow
-?
+~ gelb
 
 green
-?
+~ grün
 
 blue
-?
+~ blau
 
 white
-?
+~ weiß
 
 orange
-?
+~ orange
 
 violet
-?
+~ violett
 
 brown
-?
+~ braun
 
 grey
-?
+~ grau
 
 pink
-?
+~ rosa
 
 turquoise
-?
+~ türkis
 
 {1} with {2}
-?
+~ {1} mit {2}
 
 # ---- family
 
 ribbon cable 2.54 mm
-?
+~ Flachbandkabel 2,54 mm
 
 screw terminal
-?
+~ Schraubklemme
 
 pin header
-?
+~ Stiftleiste
 
 board-to-board plug
-?
+~ Board-to-Board-Stecker
 
 flat flexible cable
-?
+~ flexibles Flachkabel (FFC)
 
 # ---- file
 
 it can't be read: {e}
-?
+~ es lässt sich nicht lesen: {e}
 
 it is not a product of several boards
-?
+~ es ist kein Produkt aus mehreren Leiterplatten
 
 it was made by a newer version of this program
-?
+~ eine neuere Version dieses Programms hat es erstellt
 
 a board in it has no name
-?
+~ eine Leiterplatte darin hat keinen Namen
 
 the board {name} in it has no project
-?
+~ die Leiterplatte {name} darin hat kein Projekt
 
 two boards in it are called {name}
-?
+~ zwei Leiterplatten darin heißen {name}
 
 a connection in it lacks one of its ends
-?
+~ einer Verbindung darin fehlt ein Ende
 
 {text} in it is not a plug, such as Main.J3
-?
+~ {text} darin ist kein Stecker, etwa Main.J3
 
 {value} in it is not the colour of a wire, such as RD
-?
+~ {value} darin ist keine Aderfarbe, etwa RD
 
 a bundle in it has no name
-?
+~ ein Kabelbaum darin hat keinen Namen
 
 a way of {1} in it lacks one of its ends
-?
+~ einem Weg von {1} darin fehlt ein Ende
 
 {text} in it is neither a plug nor a branch
-?
+~ {text} darin ist weder ein Stecker noch ein Abzweig
 
 a way of {1} in it has no length
-?
+~ ein Weg von {1} darin hat keine Länge
 
 the bundle {1} in it can't be made: {why}
-?
+~ der Kabelbaum {1} darin ist nicht möglich: {why}
 
 A board needs a name
-?
+~ Eine Leiterplatte braucht einen Namen
 
 There is another board with the name {new}
-?
+~ Es gibt schon eine Leiterplatte mit dem Namen {new}
 
 # ---- judge
 
 {1} joins nothing: {why}
-?
+~ {1} verbindet nichts: {why}
 
 Choose another plug, or take this connection out.
-?
+~ Einen anderen Stecker auswählen oder diese Verbindung entfernen.
 
 {1} has {2} pins, {3} has {4}.
-?
+~ {1} hat {2} Pins, {3} hat {4}.
 
 Two plugs that sit in each other need the same number of pins. A cable can join these.
-?
+~ Zwei Stecker, die ineinanderstecken, brauchen gleich viele Pins. Ein Kabel kann diese verbinden.
 
 The pins that are left over get no wire.
-?
+~ Die übrigen Pins bekommen keine Ader.
 
 {1} and {2} both have pins, so neither goes into the other.
-?
+~ {1} und {2} haben beide Stifte, deshalb passt keiner in den anderen.
 
 {1} and {2} both have holes, so neither goes into the other.
-?
+~ {1} und {2} haben beide Löcher, deshalb passt keiner in den anderen.
 
 Use the other half on one of the boards, or join them by a cable.
-?
+~ Auf einer der Leiterplatten das Gegenstück verwenden oder beide mit einem Kabel verbinden.
 
 {1} is a {2}, {3} is a {4}.
-?
+~ {1} ist {2}, {3} ist {4}.
 
 Use plugs of one kind on both boards, or a cable with one of each.
-?
+~ Auf beiden Leiterplatten Stecker derselben Art verwenden oder ein Kabel mit je einem davon.
 
 The pins of {1} are {x} mm apart, those of {2} {y} mm.
-?
+~ Die Pins von {1} sind {x} mm auseinander, die von {2} {y} mm.
 
 The pins of {1} and {2} don’t lie alike.
-?
+~ Die Pins von {1} und {2} liegen nicht gleich.
 
 Use two plugs that are made for each other.
-?
+~ Zwei Stecker verwenden, die füreinander gemacht sind.
 
 {a} meets {b}
-?
+~ {a} trifft auf {b}
 
 Plugged together, other pins of {1} and {2} touch than their numbers say: {3}.
-?
+~ Zusammengesteckt berühren sich andere Pins von {1} und {2}, als ihre Nummern sagen: {3}.
 
 The two plugs face each other, so one of them needs its rows the other way round, as the usual footprints of sockets have them. Below, each pin is checked with the one that it really touches.
-?
+~ Die beiden Stecker stehen einander gegenüber, deshalb braucht einer seine Reihen andersherum, wie es die üblichen Footprints von Buchsen haben. Unten wird jeder Pin mit dem geprüft, den er wirklich berührt.
 
 {1} or {2} has to be soldered to the other side of its board than the file says.
-?
+~ {1} oder {2} muss auf die andere Seite der Leiterplatte gelötet werden, als die Datei sagt.
 
 On the side where it is drawn, its two rows would be swapped. Put it on the other side in the file too, so that the factory does it right.
-?
+~ Auf der gezeichneten Seite wären die beiden Reihen vertauscht. Auch in der Datei auf die andere Seite setzen, damit der Hersteller es richtig macht.
 
 {1} also goes into {2} the wrong way round, and then {says}.
-?
+~ {1} passt auch verkehrt herum in {2}, und dann {says}.
 
 Nothing keeps a pin header from that. A header with a wall and a notch does, or a pin left out on one side with its hole filled.
-?
+~ Bei einer Stiftleiste verhindert das nichts. Eine mit Wanne und Nase schon, oder ein weggelassener Stift auf der einen Seite mit gefülltem Loch auf der anderen.
 
 {1} lies on {2}
-?
+~ {1} liegt auf {2}
 
 {1} has no pin {2}.
-?
+~ {1} hat keinen Pin {2}.
 
 Choose which pins the cable joins again.
-?
+~ Die Pins, die das Kabel verbindet, neu auswählen.
 
 Lines are swapped: {1}.
-?
+~ Leitungen sind vertauscht: {1}.
 
 The cable can cross them.
-?
+~ Das Kabel kann sie kreuzen.
 
 Change the pins on one of the boards.
-?
+~ Die Pins auf einer der Leiterplatten ändern.
 
 Change the pins of the plug on one of the boards, in its schematic.
-?
+~ Die Pins des Steckers auf einer der Leiterplatten ändern, in deren Schaltplan.
 
 {each} of {1} ends at an open pin of {2}.
-?
+~ {each} von {1} endet an einem offenen Pin von {2}.
 
 {each} of {1} end at an open pin of {2}.
-?
+~ {each} von {1} enden an einem offenen Pin von {2}.
 
 Fine if the other board has no use for it.
-?
+~ In Ordnung, wenn die andere Leiterplatte es nicht braucht.
 
 The pins of {1} and {2} are in another order: {3}.
-?
+~ Die Pins von {1} und {2} haben eine andere Reihenfolge: {3}.
 
 {1} pin {2} and {3} pin {4}
-?
+~ {1} Pin {2} und {3} Pin {4}
 
 The cable can cross the wires so that each meets its like.
-?
+~ Das Kabel kann die Adern so kreuzen, dass jede auf die passende trifft.
 
 {p} lies on {q}: a short circuit. {here}.
-?
+~ {p} liegt auf {q}: ein Kurzschluss. {here}.
 
 Change the pin on one of the boards.
-?
+~ Den Pin auf einer der Leiterplatten ändern.
 
 {p} lies on {q}, {1} on {2}. {here}.
-?
+~ {p} liegt auf {q}, {1} auf {2}. {here}.
 
 Two supplies of different voltage must not meet. Change the pin on one of the boards.
-?
+~ Zwei Versorgungen mit verschiedener Spannung dürfen sich nicht berühren. Den Pin auf einer der Leiterplatten ändern.
 
 {signal} is sent by {1} pin {2}, but lies on {still}. {here}.
-?
+~ {signal} wird von {1} Pin {2} gesendet, liegt aber auf {still}. {here}.
 
 {signal} lies on {still}. {here}.
-?
+~ {signal} liegt auf {still}. {here}.
 
 {signal} is tied to {still}. {here}.
-?
+~ {signal} ist fest mit {still} verbunden. {here}.
 
 Fine if the signal is meant to be fixed like that.
-?
+~ In Ordnung, wenn das Signal so festliegen soll.
 
 {s} meets {t}
-?
+~ {s} trifft auf {t}
 
 {s} meets {t}, but {s} of {1} is at pin {pin}
-?
+~ {s} trifft auf {t}, aber {s} von {1} ist an Pin {pin}
 
 {t} meets {s}, but {t} of {1} is at pin {pin}
-?
+~ {t} trifft auf {s}, aber {t} von {1} ist an Pin {pin}
 
 {1} and {2} both make {3}.
-?
+~ {1} und {2} erzeugen beide {3}.
 
 Two regulators on one line work against each other. Leave the wire of this supply out, or one of the regulators.
-?
+~ Zwei Regler an einer Leitung arbeiten gegeneinander. Die Ader dieser Versorgung weglassen oder einen der Regler.
 
 {1} and {2} lie on the same line of {3}. With a cable in both, one computer feeds the other.
-?
+~ {1} und {2} liegen an derselben Leitung von {3}. Mit einem Kabel in beiden speist ein Computer den anderen.
 
 A diode or a load switch behind each plug keeps them apart.
-?
+~ Eine Diode oder ein Lastschalter hinter jedem Stecker trennt sie.
 
 Nothing feeds {name}: {takers} takes from it, and no board makes it or gets it from outside.
-?
+~ Nichts versorgt {name}: {takers} nimmt davon, und keine Leiterplatte erzeugt es oder bekommt es von außen.
 
 Nothing feeds {name}: {takers} take from it, and no board makes it or gets it from outside.
-?
+~ Nichts versorgt {name}: {takers} nehmen davon, und keine Leiterplatte erzeugt es oder bekommt es von außen.
 
 Join it to a board that has this supply, or add a regulator or a plug for it.
-?
+~ Mit einer Leiterplatte verbinden, die diese Versorgung hat, oder einen Regler oder Stecker dafür hinzufügen.
 
 {1} pin {2} of {3}
-?
+~ {1} Pin {2} von {3}
 
 {1} and {2} both send on {name}.
-?
+~ {1} und {2} senden beide auf {name}.
 
 What sends has to meet what listens. Swap the two lines on one of the boards or in the cable.
-?
+~ Was sendet, muss auf etwas treffen, das empfängt. Die beiden Leitungen auf einer der Leiterplatten oder im Kabel tauschen.
 
 TX meets TX. If both names are meant from their own board, both send.
-?
+~ TX trifft auf TX. Falls beide Namen aus Sicht der eigenen Leiterplatte gemeint sind, senden beide.
 
 RX meets RX. If both names are meant from their own board, both listen.
-?
+~ RX trifft auf RX. Falls beide Namen aus Sicht der eigenen Leiterplatte gemeint sind, empfangen beide.
 
 TX of one board belongs to RX of the other. The cable can cross them.
-?
+~ TX der einen Leiterplatte gehört an RX der anderen. Das Kabel kann sie kreuzen.
 
 {name} has no resistor to its supply on any board.
-?
+~ {name} hat auf keiner Leiterplatte einen Widerstand zu seiner Versorgung.
 
 I2C needs one on each of its two lines, about 4.7 kΩ, on one of the boards.
-?
+~ I2C braucht einen an jeder seiner beiden Leitungen, etwa 4,7 kΩ, auf einer der Leiterplatten.
 
 The {count} pull-up resistors at {name} are {1} together, less than the {2} that I2C allows at {3}.
-?
+~ Die {count} Pull-up-Widerstände an {name} sind zusammen {1}, weniger als die {2}, die I2C bei {3} erlaubt.
 
 Leave them out on all boards but one.
-?
+~ Auf allen Leiterplatten bis auf eine weglassen.
 
 {name} runs through {1} of cable, which is a lot for I2C.
-?
+~ {name} läuft durch {1} Kabel, und das ist viel für I2C.
 
 Use a shorter cable, a slow clock, or chips that are made to drive long lines of I2C.
-?
+~ Ein kürzeres Kabel, einen langsamen Takt oder Chips verwenden, die für lange I2C-Leitungen gemacht sind.
 
 {1} ({2}) of {3}
-?
+~ {1} ({2}) von {3}
 
 {name} joins {1}, which runs from {2}, with {3} at {4}.
-?
+~ {name} verbindet {1}, das mit {2} läuft, mit {3} bei {4}.
 
 Look in the data sheet of {1} whether this pin stands {2}. If not, two resistors or a level shifter help.
 ?
