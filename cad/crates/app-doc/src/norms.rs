@@ -3,13 +3,13 @@
 //! Looked up on 30 December 2026, each value in at least two places or checked against the weight in a catalogue, see the tests:
 //! screws ISO 4762, 7380-1, 10642, 4017 and 4026, nuts ISO 4032 and 4035, DIN 985 and 562, washers ISO 7089 and 7093, pins ISO 8734,
 //! rings DIN 471 and 472, keys DIN 6885 A, inserts of the series that CNC Kitchen and Ruthex share, ball bearings ISO 15, linear bearings
-//! of the LM series, beams EN 10365, angles EN 10056. The insides of a bearing and of a slot profile differ from maker to maker: they are
+//! of the LM series, beams EN 10365, angles EN 10056; in inches on 31 December 2026: screws ASME B18.3, nuts B18.2.2 and B18.6.3, washers B18.21.1 type A narrow. The insides of a bearing and of a slot profile differ from maker to maker: they are
 //! drawn as they usually are, only what other parts touch is exact.
 use crate::names::Body;
 use crate::part::Part;
 use crate::record;
 use crate::steps::{Does, Num, On};
-use crate::tables::{SCREWS, Screw, screw};
+use crate::tables::{INCH, INCHES, SCREWS, Screw, screw};
 
 record! {
     /// One standard part. Its place is where it touches: under the head of a screw, below a nut. Its axis is upright there, a head looks up
@@ -53,24 +53,28 @@ pub struct Family {
     kin: Kin,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Kin { Cap, Button, Sunk, Hex, Set, Nut, Thin, Lock, Square, Insert, Washer, Wide, OnShaft, InBore, Pin, Key, Spacer, Rod, Ball, Linear, Slots, Box, Tube, Round, Flat, Angle, Ipe, Hea }
+enum Kin { Cap, Button, Sunk, Hex, Set, Nut, Thin, Lock, Square, Insert, Washer, Wide, OnShaft, InBore, Pin, Key, Spacer, Rod, CapIn, SunkIn, NutIn, WasherIn, Ball, Linear, Slots, Box, Tube, Round, Flat, Angle, Ipe, Hea }
 
 const fn fam(kin: Kin, group: Group, (id, name, norm): (&'static str, &'static str, &'static str), (material, usual): (&'static str, &'static str), words: &'static str) -> Family { Family { id, name, norm, group, words, material, usual, kin } }
 #[rustfmt::skip]
-pub const FAMILIES: [Family; 28] = [
+pub const FAMILIES: [Family; 32] = [
     fam(Kin::Cap, Group::Screws, ("iso4762", "Cap screw", "ISO 4762"), ("steel", "M5"), "bolt socket head hex allen din 912 shcs machine"),
     fam(Kin::Button, Group::Screws, ("iso7380", "Button head screw", "ISO 7380-1"), ("steel", "M5"), "bolt round dome pan low bhcs allen machine"),
     fam(Kin::Sunk, Group::Screws, ("iso10642", "Flat head screw", "ISO 10642"), ("steel", "M5"), "bolt countersunk sunk flush din 7991 fhcs allen machine"),
     fam(Kin::Hex, Group::Screws, ("iso4017", "Hex bolt", "ISO 4017"), ("steel", "M8"), "screw hexagon head din 933 wrench spanner machine"),
     fam(Kin::Set, Group::Screws, ("iso4026", "Set screw", "ISO 4026"), ("steel", "M4"), "grub headless din 913 allen"),
     fam(Kin::Rod, Group::Screws, ("din976", "Threaded rod", "DIN 976"), ("steel", "M8"), "stud all thread bar screw"),
+    fam(Kin::CapIn, Group::Screws, ("b18.3", "Inch cap screw", "ASME B18.3"), ("steel", "1/4-20 UNC"), "bolt socket head hex allen shcs machine unc unf imperial us"),
+    fam(Kin::SunkIn, Group::Screws, ("b18.3f", "Inch flat head screw", "ASME B18.3"), ("steel", "1/4-20 UNC"), "bolt countersunk sunk flush fhcs allen machine 82 unc unf imperial us"),
     fam(Kin::Nut, Group::Nuts, ("iso4032", "Hex nut", "ISO 4032"), ("steel", "M5"), "hexagon din 934"),
     fam(Kin::Lock, Group::Nuts, ("din985", "Lock nut", "DIN 985"), ("steel", "M5"), "nylon insert nyloc nylock stop self locking"),
     fam(Kin::Thin, Group::Nuts, ("iso4035", "Thin nut", "ISO 4035"), ("steel", "M5"), "jam low din 439"),
     fam(Kin::Square, Group::Nuts, ("din562", "Square nut", "DIN 562"), ("steel", "M3"), "thin printed pocket"),
     fam(Kin::Insert, Group::Nuts, ("insert", "Melt-in insert", ""), ("brass", "M3"), "heat set threaded brass ruthex cnc kitchen knurled nut"),
+    fam(Kin::NutIn, Group::Nuts, ("b18.2.2", "Inch hex nut", "ASME B18.2.2"), ("steel", "1/4-20 UNC"), "hexagon unc unf imperial us machine"),
     fam(Kin::Washer, Group::Washers, ("iso7089", "Washer", "ISO 7089"), ("steel", "M5"), "plain flat din 125 disc"),
     fam(Kin::Wide, Group::Washers, ("iso7093", "Large washer", "ISO 7093"), ("steel", "M5"), "fender wide din 9021 disc"),
+    fam(Kin::WasherIn, Group::Washers, ("b18.21.1", "Inch washer", "ASME B18.21.1 type A"), ("steel", "1/4"), "plain flat sae disc narrow imperial us"),
     fam(Kin::OnShaft, Group::Washers, ("din471", "Ring for a shaft", "DIN 471"), ("steel", "10"), "retaining circlip snap external seeger"),
     fam(Kin::InBore, Group::Washers, ("din472", "Ring for a bore", "DIN 472"), ("steel", "22"), "retaining circlip snap internal seeger hole"),
     fam(Kin::Pin, Group::Pins, ("iso8734", "Dowel pin", "ISO 8734"), ("steel", "4"), "parallel cylindrical din 6325 locating"),
@@ -175,11 +179,28 @@ const FLAT: [Row<2>; 16] = [("15 × 3", [15.0, 3.0]), ("20 × 3", [20.0, 3.0]), 
 const ANGLE: [Row<3>; 9] = [("20 × 3", [20.0, 3.0, 3.5]), ("25 × 3", [25.0, 3.0, 3.5]), ("30 × 3", [30.0, 3.0, 5.0]), ("40 × 4", [40.0, 4.0, 6.0]), ("50 × 5", [50.0, 5.0, 7.0]), ("60 × 6", [60.0, 6.0, 8.0]), ("70 × 7", [70.0, 7.0, 9.0]), ("80 × 8", [80.0, 8.0, 10.0]), ("100 × 10", [100.0, 10.0, 12.0])];
 const IPE: [Row<5>; 11] = [("IPE 80", [80.0, 46.0, 3.8, 5.2, 5.0]), ("IPE 100", [100.0, 55.0, 4.1, 5.7, 7.0]), ("IPE 120", [120.0, 64.0, 4.4, 6.3, 7.0]), ("IPE 140", [140.0, 73.0, 4.7, 6.9, 7.0]), ("IPE 160", [160.0, 82.0, 5.0, 7.4, 9.0]), ("IPE 180", [180.0, 91.0, 5.3, 8.0, 9.0]), ("IPE 200", [200.0, 100.0, 5.6, 8.5, 12.0]), ("IPE 220", [220.0, 110.0, 5.9, 9.2, 12.0]), ("IPE 240", [240.0, 120.0, 6.2, 9.8, 15.0]), ("IPE 270", [270.0, 135.0, 6.6, 10.2, 15.0]), ("IPE 300", [300.0, 150.0, 7.1, 10.7, 15.0])];
 const HEA: [Row<5>; 11] = [("HEA 100", [96.0, 100.0, 5.0, 8.0, 12.0]), ("HEA 120", [114.0, 120.0, 5.0, 8.0, 12.0]), ("HEA 140", [133.0, 140.0, 5.5, 8.5, 12.0]), ("HEA 160", [152.0, 160.0, 6.0, 9.0, 15.0]), ("HEA 180", [171.0, 180.0, 6.0, 9.5, 15.0]), ("HEA 200", [190.0, 200.0, 6.5, 10.0, 18.0]), ("HEA 220", [210.0, 220.0, 7.0, 11.0, 18.0]), ("HEA 240", [230.0, 240.0, 7.5, 12.0, 21.0]), ("HEA 260", [250.0, 260.0, 7.5, 12.5, 24.0]), ("HEA 280", [270.0, 280.0, 8.0, 13.0, 24.0]), ("HEA 300", [290.0, 300.0, 8.5, 14.0, 27.0])];
+// in inches: how deep the key goes into a cap screw; the flat head: how wide it really is, its key and how deep that goes; the washer
+const CAP_IN: [f64; 14] = [0.038, 0.051, 0.064, 0.077, 0.090, 0.120, 0.151, 0.182, 0.213, 0.245, 0.307, 0.370, 0.432, 0.495];
+const SUNK_IN: [[f64; 3]; 13] = [[0.168, 0.050, 0.038], [0.218, 0.0625, 0.055], [0.263, 0.078125, 0.066], [0.311, 0.09375, 0.076], [0.359, 0.125, 0.087], [0.480, 0.15625, 0.111], [0.600, 0.1875, 0.135], [0.720, 0.21875, 0.159], [0.781, 0.25, 0.159], [0.872, 0.3125, 0.172], [1.112, 0.375, 0.220], [1.355, 0.5, 0.220], [1.604, 0.5625, 0.248]];
+const WASHER_IN: [Row<3>; 14] = [("#2", [0.094, 0.250, 0.020]), ("#4", [0.125, 0.312, 0.032]), ("#6", [0.156, 0.375, 0.049]), ("#8", [0.188, 0.438, 0.049]), ("#10", [0.219, 0.500, 0.049]), ("1/4", [0.281, 0.625, 0.065]), ("5/16", [0.344, 0.688, 0.065]), ("3/8", [0.406, 0.812, 0.065]), ("7/16", [0.469, 0.922, 0.065]), ("1/2", [0.531, 1.062, 0.095]), ("5/8", [0.656, 1.312, 0.095]), ("3/4", [0.812, 1.469, 0.134]), ("7/8", [0.938, 1.750, 0.134]), ("1", [1.062, 2.000, 0.134])];
+/// Coarse and fine have the same head, so there is one for two of the table of screws.
+fn inches(size: &str) -> Option<(&'static Screw, usize)> { INCHES.iter().position(|s| s.name == size).map(|i| (&INCHES[i], i / 2)) }
 /// How deep the hexagon of a cap screw is, in the order of the table of screws.
 const CAP: [f64; 12] = [0.7, 1.0, 1.1, 1.3, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
 
 /// The lengths that screws and pins are sold in.
 pub const LENGTHS: [f64; 34] = [2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 90.0, 100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 170.0, 180.0, 190.0, 200.0];
+
+/// The same in inches.
+pub const LENGTHS_IN: [f64; 29] = [0.125, 0.1875, 0.25, 0.3125, 0.375, 0.4375, 0.5, 0.625, 0.75, 0.875, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 3.75, 4.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0];
+/// A length as it is written in inches: `1 1/4 in`. None where it is no whole number of sixteenths.
+pub fn in_inches(mm: f64) -> Option<String> {
+    let n = mm / INCH * 16.0;
+    if n < 0.5 || (n - n.round()).abs() > 1e-3 { return None; }
+    let (n, mut a, mut b) = (n.round() as u32, n.round() as u32 % 16, 16);
+    while a > 0 && a % 2 == 0 { a /= 2; b /= 2; }
+    Some(match (n / 16, a) { (w, 0) => format!("{w} in"), (0, _) => format!("{a}/{b} in"), (w, _) => format!("{w} {a}/{b} in") })
+}
 
 /// What a length is of a part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,7 +217,7 @@ impl Family {
     pub fn sizes(&self) -> Vec<&'static str> {
         fn of<const N: usize>(l: &[Row<N>]) -> Vec<&'static str> { l.iter().map(|r| r.0).collect() }
         match self.kin {
-            Kin::Cap | Kin::Nut => NAMES.to_vec(), Kin::Rod => NAMES[1..].to_vec(),
+            Kin::Cap | Kin::Nut => NAMES.to_vec(), Kin::CapIn | Kin::NutIn => INCHES.iter().map(|s| s.name).collect(), Kin::SunkIn => INCHES[..2 * SUNK_IN.len()].iter().map(|s| s.name).collect(), Kin::WasherIn => of(&WASHER_IN), Kin::Rod => NAMES[1..].to_vec(),
             Kin::Button => of(&BUTTON), Kin::Sunk => of(&SUNK), Kin::Hex => of(&HEX), Kin::Set => of(&SET), Kin::Thin => of(&THIN), Kin::Lock => of(&LOCK), Kin::Square => of(&SQUARE), Kin::Insert => of(&INSERT), Kin::Spacer => of(&SPACER),
             Kin::Washer => of(&WASHER), Kin::Wide => of(&WIDE), Kin::OnShaft => of(&ON_SHAFT), Kin::InBore => of(&IN_BORE), Kin::Pin => of(&PIN), Kin::Key => of(&KEY), Kin::Ball => of(&BALL), Kin::Linear => of(&LINEAR),
             Kin::Slots => of(&SLOTS), Kin::Box => of(&BOX), Kin::Tube => of(&TUBE), Kin::Round => of(&ROUND), Kin::Flat => of(&FLAT), Kin::Angle => of(&ANGLE), Kin::Ipe => of(&IPE), Kin::Hea => of(&HEA),
@@ -207,6 +228,10 @@ impl Family {
         let q = screw(size);
         Some(match self.kin {
             Kin::Cap => Make::Cap { q: q?, t: CAP[SCREWS.iter().position(|s| s.name == size)?] },
+            Kin::CapIn => { let (q, i) = inches(size)?; Make::Cap { q, t: CAP_IN[i] * INCH } }
+            Kin::SunkIn => { let (q, i) = inches(size)?; let [w, s, t] = SUNK_IN.get(i)?.map(|v| v * INCH); Make::Sunk { q, sharp: q.cone, w, s, t } }
+            Kin::NutIn => { let (q, _) = inches(size)?; Make::Nut { q, s: q.nut.0, h: q.nut.1 } }
+            Kin::WasherIn => { let [d, w, h] = at(&WASHER_IN, size)?.map(|v| v * INCH); Make::Washer { d, w, h } }
             Kin::Button => { let [w, k, flat, r, s, t] = at(&BUTTON, size)?; Make::Button { q: q?, w, k, flat, r, s, t } }
             Kin::Sunk => { let [sharp, w, s, t] = at(&SUNK, size)?; Make::Sunk { q: q?, sharp, w, s, t } }
             Kin::Hex => { let [s, k] = at(&HEX, size)?; Make::Hex { q: q?, s, k } }
@@ -238,25 +263,36 @@ impl Family {
     }
     pub fn long(&self) -> Long {
         match self.kin {
-            Kin::Cap | Kin::Button | Kin::Sunk | Kin::Hex | Kin::Set | Kin::Pin | Kin::Key | Kin::Spacer => Long::Steps,
+            Kin::Cap | Kin::CapIn | Kin::Button | Kin::Sunk | Kin::SunkIn | Kin::Hex | Kin::Set | Kin::Pin | Kin::Key | Kin::Spacer => Long::Steps,
             Kin::Rod => Long::Cut,
             _ => if self.group == Group::Profiles { Long::Cut } else { Long::None },
         }
     }
+    /// Whether it is measured in inches.
+    pub fn is_inch(&self) -> bool { matches!(self.kin, Kin::CapIn | Kin::SunkIn | Kin::NutIn | Kin::WasherIn) }
+    /// The family that does the same with inches instead of millimetres, or the other way round.
+    pub fn twin(&self) -> Option<&'static Family> {
+        family(match self.kin { Kin::Cap | Kin::Button | Kin::Hex => "b18.3", Kin::Sunk => "b18.3f", Kin::Nut | Kin::Lock | Kin::Thin | Kin::Square => "b18.2.2", Kin::Washer | Kin::Wide => "b18.21.1", Kin::CapIn => "iso4762", Kin::SunkIn => "iso10642", Kin::NutIn => "iso4032", Kin::WasherIn => "iso7089", _ => return None })
+    }
+    /// Its own name for a size of the table of screws: a washer in inches does not mind how fine the thread is.
+    pub fn size_of(&self, q: &Screw) -> Option<&'static str> { let n = if self.kin == Kin::WasherIn && q.is_inch() { q.short() } else { q.name }; self.make(n).map(|_| n) }
+    fn sold(&self) -> Vec<f64> { if self.is_inch() { LENGTHS_IN.map(|l| l * INCH).to_vec() } else { LENGTHS.to_vec() } }
+    /// A length as it is written on the box.
+    pub fn says(&self, len: f64) -> String { if self.is_inch() { in_inches(len).unwrap_or_else(|| format!("{} mm", crate::sums::number(len))) } else { crate::sums::number(len) } }
     /// The lengths a size is sold in.
     pub fn lengths(&self, size: &str) -> Vec<f64> {
         let Some(m) = self.make(size) else { return vec![] };
         let (lo, hi) = match m {
             // shorter ones have no room for the head's cone, or for the key
             Make::Cap { q, .. } | Make::Button { q, .. } | Make::Hex { q, .. } => (1.5 * q.d, (10.0 * q.d).max(16.0)),
-            Make::Sunk { q, sharp, .. } => ((sharp - q.d) / 2.0 + 1.2 * q.d, 10.0 * q.d),
+            Make::Sunk { q, sharp, .. } => (q.cone_deep(sharp, q.d) + 1.2 * q.d, 10.0 * q.d),
             Make::Set { q, .. } => (q.d, (5.0 * q.d).clamp(10.0, 60.0)),
             Make::Spacer { q, .. } => (5.0, 15.0 * q.d),
             Make::Pin { d, c } => ((2.0 * d).max(4.0 * c), (10.0 * d).max(10.0)),
             Make::Key { b, .. } => ((2.0 * b).max(6.0), 10.0 * b),
             _ => return vec![],
         };
-        LENGTHS.into_iter().filter(|l| (lo - 1e-9..=hi + 1e-9).contains(l)).collect()
+        self.sold().into_iter().filter(|l| (lo - 1e-9..=hi + 1e-9).contains(l)).collect()
     }
     /// The length a size begins with.
     pub fn usual_length(&self, size: &str) -> f64 {
@@ -268,7 +304,7 @@ impl Family {
     /// The shortest one that is at least this long.
     pub fn length_from(&self, size: &str, need: f64) -> Option<f64> {
         let first = self.lengths(size).first().copied()?;
-        LENGTHS.into_iter().find(|l| *l >= first - 1e-9 && *l >= need - 1e-6)
+        self.sold().into_iter().find(|l| *l >= first - 1e-9 && *l >= need - 1e-6)
     }
     /// Whether its thread can be cut for real.
     pub fn winds(&self) -> bool { self.make(self.usual).is_some_and(|m| m.thread().is_some()) }
@@ -286,7 +322,7 @@ impl Norm {
         let first = match f.kin { Kin::Ipe | Kin::Hea => return self.with(&self.size, len), Kin::OnShaft | Kin::InBore | Kin::Pin | Kin::Round | Kin::Tube => format!("{} ⌀{}", f.name, self.size), _ => format!("{} {}", f.name, self.size) };
         self.with(&first, len)
     }
-    fn with(&self, first: &str, len: Option<f64>) -> String { match len { Some(l) if self.family().is_some_and(|f| f.long() != Long::None) => format!("{first} × {}", crate::sums::number(l)), _ => first.into() } }
+    fn with(&self, first: &str, len: Option<f64>) -> String { match len { Some(l) if self.family().is_some_and(|f| f.long() != Long::None) => format!("{first} × {}", self.family().map_or_else(|| crate::sums::number(l), |f| f.says(l))), _ => first.into() } }
     /// As it is ordered: `Cap screw M5 × 20, ISO 4762`.
     pub fn full(&self, len: Option<f64>) -> String { let f = self.family().map_or("", |f| f.norm); let s = self.short(len); if f.is_empty() { s } else { format!("{s}, {f}") } }
     /// Its pieces that are not its main one: what they are called, and of what they are.
@@ -351,11 +387,11 @@ mod tests {
         for f in FAMILIES {
             for s in f.sizes() {
                 match f.make(s).unwrap() {
-                    Make::Sunk { q, sharp, w, s, t } => assert!(sharp <= q.cone && w < sharp && s < w && t < (sharp - q.d) / 2.0 + 0.5 * q.d, "{}", q.name),
+                    Make::Sunk { q, sharp, w, s, t } => assert!(sharp <= q.cone && w < sharp && s < w && t < q.cone_deep(sharp, q.d) + 0.5 * q.d, "{}", q.name),
                     Make::Button { q, w, k, flat, r, s, t } => assert!(w <= q.sunk.0 * 1.2 && k < q.d && flat < w && r > k && s < flat && t < k, "{}", q.name),
                     Make::Hex { q, s, k } => assert!(s == q.nut.0 && (0.6..0.75).contains(&(k / q.d)), "{}", q.name),
                     Make::Nut { q, s, h } => assert!(s == q.nut.0 && h <= q.nut.1, "{}", q.name),
-                    Make::Washer { d, w, h } => { let q = screw(s).unwrap(); assert!(d > q.d && d <= q.clear && w >= q.washer.0 && h >= q.washer.1, "{}", q.name); }
+                    Make::Washer { d, w, h } => { let q = screw(s).or_else(|| INCHES.iter().find(|q| q.short() == s)).unwrap(); assert!(d > q.d && d <= q.clear + 0.02 && w >= q.washer.0 - 0.01 && h >= q.washer.1 - 0.01, "{}", q.name); }
                     Make::Insert { q, w, h } => { let (hole, deep) = q.insert.unwrap(); assert!(w > hole && w < hole + 1.0 && h < deep, "{}", q.name); }
                     Make::Ring { inner, g, .. } => { let d: f64 = s.parse().unwrap(); assert!(if inner { g > d } else { g < d } && (g - d).abs() < 0.08 * d, "{s}"); }
                     _ => {}
@@ -396,6 +432,17 @@ mod tests {
         let lock = b("din985");
         assert_eq!([0, 1].map(|piece| lock.material_of(Body { step: 1, piece }).to_string()), ["steel", "pa6"]);
         assert_eq!(lock.norm_name(Body { step: 1, piece: 1 }).as_deref(), Some("Nylon ring"));
+    }
+
+    #[test]
+    fn inches_are_written_as_on_the_box() {
+        assert_eq!([3.175, 19.05, 31.75, 50.8].map(in_inches).map(Option::unwrap), ["1/8 in", "3/4 in", "1 1/4 in", "2 in"]);
+        assert_eq!(in_inches(20.0), None);
+        let b = |id: &str| Part::of_norm(Norm::new(family(id).unwrap())).name;
+        assert_eq!([b("b18.3"), b("b18.3f"), b("b18.2.2"), b("b18.21.1")], ["Inch cap screw 1/4-20 UNC × 1 in, ASME B18.3", "Inch flat head screw 1/4-20 UNC × 1 in, ASME B18.3", "Inch hex nut 1/4-20 UNC, ASME B18.2.2", "Inch washer 1/4, ASME B18.21.1 type A"]);
+        for f in FAMILIES { if let Some(t) = f.twin() { assert!(t.group == f.group && t.is_inch() != f.is_inch(), "{}", f.id); } }
+        let q = screw("1/4-28 UNF").unwrap();
+        assert_eq!(["b18.3", "b18.21.1", "iso4762"].map(|f| family(f).unwrap().size_of(q)), [Some("1/4-28 UNF"), Some("1/4"), None]);
     }
 
     #[test]

@@ -6,7 +6,7 @@ Windows and Linux first. Its measure is Fusion 360: what Fusion can do is the mi
 The command and the package are called `cad-app`; that name stands in one place, `[workspace.metadata.app]`
 in `Cargo.toml`. The user interface was designed as a clickable concept first (`concept/`); the
 program is built from it now. What it can do so far, and what comes next, is in
-[docs/APP.md](docs/APP.md). For everybody who uses it: [strength and heat](docs/guide/strength-and-heat.md), [sheet metal](docs/guide/sheet-metal.md), [3D printing](docs/guide/printing.md), [milling](docs/guide/milling.md), [assemblies](docs/guide/assemblies.md), [pictures and product videos](docs/guide/pictures-and-videos.md), also [from a script](docs/guide/videos-from-a-script.md). The scripting language has a command-line program of its own, `kern`.
+[docs/APP.md](docs/APP.md). For everybody who uses it: [strength and heat](docs/guide/strength-and-heat.md), [sheet metal](docs/guide/sheet-metal.md), [3D printing](docs/guide/printing.md), [milling](docs/guide/milling.md), [can it be made?](docs/guide/can-it-be-made.md), [parts out of sheets](docs/guide/cutting-sheets.md), [assemblies](docs/guide/assemblies.md) and [how they go together](docs/guide/assemblies.md#how-it-goes-together), [pictures and product videos](docs/guide/pictures-and-videos.md), also [from a script](docs/guide/videos-from-a-script.md). The scripting language has a command-line program of its own, `kern`.
 
 ## Build and test
 

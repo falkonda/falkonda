@@ -18,6 +18,7 @@ const ROW: f32 = 32.0;
 #[derive(Clone, Copy, Debug)]
 pub struct CompDrag { pub id: CompId, from: usize, pub to: Option<Option<CompId>> }
 
+pub(super) fn list_row(t: T, id: (&'static str, u32), sign: &'static str, live: bool, on: bool, name: El) -> El { let r = row().id(id).min_h(ROW).pads(0.0, 9.0, 0.0, 8.0).gap(7.0).round(R2).cursor(Cursor::Hand).kid(row().size(22.0, 22.0).justify(Put::Center).kid(icon(sign, 18.0).ink(if live { t.ink2 } else { t.ink3 }))).kid(name); if on { r.fill(t.blue_soft) } else { r.hover(t.hover) } }
 pub fn joint_icon(k: &Kind) -> &'static str { match k { Kind::Rigid => "lock", Kind::Turning | Kind::Screw { .. } => "goturn", Kind::Sliding | Kind::Slot | Kind::Cylinder => "goalong", Kind::Flat => "flat", Kind::Ball => "ball" } }
 
 /// The rows of the tree as they show: component and how deep it lies.
@@ -37,6 +38,8 @@ pub fn panel(v: &mut V<'_>, a: &Asm) -> El {
     if list.is_empty() { e = e.kid(para("The parts you put in stand here. Each stays its own part: change it once and it changes everywhere.", body(), t.ink3).margin(2.0, 16.0, 12.0, 16.0)); }
     else { let mut c = col().pad(8.0, 0.0); for (i, (id, deep)) in list.into_iter().enumerate() { c = c.kid(comp_row(v, a, id, deep, i)); } e = e.kid(c); }
     if a.doc.mech.components().len() > 1 { e = e.kid(joints(v, a)); }
+    if !a.doc.cables.is_empty() { e = e.kid(super::cabling::list(v, a)); }
+    if v.a.can_link() || !a.doc.mech.links().is_empty() { e = e.kid(super::linking::section_of(v, a)); }
     if !a.doc.mech.joints().is_empty() { e = e.kid(poses(v, a)); }
     e
 }
@@ -153,6 +156,7 @@ impl App {
             Of::Group => { l.push(entry(Some("lock"), "Moves as one piece", act(move |a| { a.asm_edit(|d| d.mech.set_flexible(c, firm).map_err(|e| e.why)); })).on(firm)); l.push(entry(Some("group"), "Take the group apart", act(move |a| a.ungroup(c)))); }
         }
         l.push(entry(Some("joint"), "Join it to another part", act(|a| a.join_start())).key("J"));
+        if self.can_link() { l.push(entry(Some("drive"), if many { "Motion link between them" } else { "Let it drive another part" }, act(|a| a.link_start())).key("L").hint("Gears, belts, racks and cams")); }
         l.push(entry(Some("pin"), "Stands on the ground", act(move |a| a.fix_comp(c, !ground))).on(ground));
         l.push(divider());
         l.push(entry(Some("copy"), "One more of it", act(move |a| a.copy_comp(c))));
@@ -170,7 +174,7 @@ impl App {
     pub fn asm_menu(&mut self) -> Vec<Entry> {
         let hidden = self.asm().is_some_and(|a| a.doc.comps.values().any(|c| c.hide));
         let at = self.at.unwrap_or(self.stage().mid());
-        vec![entry(Some("insert"), "Insert a part", act(move |a| a.insert_menu(To::Box(app_ui::geom::rect(at.x, at.y, 0.0, 0.0)), Side::Below))).key("I"), entry(Some("joint"), "Join two parts", act(|a| a.join_start())).key("J"), entry(Some("onit"), "Start pose", act(|a| a.start_pose())), divider(), entry(Some("eye"), "Show all parts", act(|a| a.show_all_comps())).off(!hidden), entry(Some("fit"), "Fit to window", act(|a| a.see_all())).key("F6")]
+        vec![entry(Some("insert"), "Insert a part", act(move |a| a.insert_menu(To::Box(app_ui::geom::rect(at.x, at.y, 0.0, 0.0)), Side::Below))).key("I"), entry(Some("joint"), "Join two parts", act(|a| a.join_start())).key("J"), entry(Some("drive"), "Motion link", act(|a| a.link_start())).key("L").off(!self.can_link()), entry(Some("onit"), "Start pose", act(|a| a.start_pose())), divider(), entry(Some("eye"), "Show all parts", act(|a| a.show_all_comps())).off(!hidden), entry(Some("fit"), "Fit to window", act(|a| a.see_all())).key("F6")]
     }
 }
 pub fn joint_say(a: &Asm, id: JointId) -> String { a.doc.mech.joint(id).map_or(String::new(), |j| format!("{} and {}", a.name(j.a.on), a.name(j.b.on))) }

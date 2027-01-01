@@ -27,7 +27,7 @@ pub fn flat(o: Vec3, n: Vec3) -> Frame {
 }
 
 /// The same way round for the same line.
-fn upward(d: Vec3) -> Vec3 {
+pub(crate) fn upward(d: Vec3) -> Vec3 {
     let k = [d.z, d.x, d.y].into_iter().max_by(|a, b| (a.abs() + 1e-9).total_cmp(&b.abs())).unwrap_or(1.0);
     if k < 0.0 { -d } else { d }
 }
@@ -66,6 +66,7 @@ impl Run<'_> {
                 let e = &self.bodies[b].body.edges()?[i];
                 match e.kind { EdgeKind::Line { dir } => (e.mid, upward(dir)), EdgeKind::Circle { center, axis, .. } => (center, upward(axis)), EdgeKind::Other => return no("This edge is neither straight nor round") }
             }
+            Axis::Step(s) => *self.axles.get(s).ok_or_else(|| Fault::new("The axis it goes by is gone"))?,
             Axis::Line((s, l)) => {
                 let flat = self.flat(*s)?;
                 let Some((_, p)) = flat.plan.every.iter().find(|p| p.0 == *l) else { return no("The line it goes by is gone") };

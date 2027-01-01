@@ -165,7 +165,7 @@ impl Maker<'_> {
     }
     fn spread(&mut self, p: &Pattern, id: &FeatureId, what: &[u32], bodies: &[Name], join: Option<bool>, gone: &[Vec<i32>]) -> Vec<Way> {
         let once = !bodies.is_empty();
-        let make = |how: Array| Does::Pattern(st::Pattern { what: what.to_vec(), bodies: bodies.to_vec(), how });
+        let make = |how: Array| Does::Pattern(st::Pattern { what: what.to_vec(), bodies: bodies.to_vec(), how, skip: vec![], other: vec![] });
         let count = |n: i32| Num::from(f64::from(n));
         let (counts, lengths, angles) = self.own(id);
         let one = Row { at: vec![0], gap: Said::plain(20.0), whole: None };

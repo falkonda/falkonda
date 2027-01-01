@@ -141,6 +141,30 @@ impl Mesh {
         out
     }
 
+    /// The place of the skin that is closest to `p`, and how far that is, if it is closer than `most`.
+    pub fn near(&self, p: Point3, most: f64) -> Option<(f64, Point3)> {
+        if self.tree.is_empty() || most <= 0.0 { return None; }
+        let gap = |b: &Bough| { let mut s = 0.0; for (v, lo, hi) in [(p.x, b.lo[0], b.hi[0]), (p.y, b.lo[1], b.hi[1]), (p.z, b.lo[2], b.hi[2])] { let d = (lo as f64 - v).max(v - hi as f64).max(0.0); s += d * d; } s };
+        let (mut best, mut found) = (most * most, None);
+        let mut open = vec![0u32];
+        while let Some(i) = open.pop() {
+            let b = &self.tree[i as usize];
+            if gap(b) >= best { continue; }
+            if b.n == 0 {
+                let (x, y) = (gap(&self.tree[b.at as usize]), gap(&self.tree[b.at as usize + 1]));
+                open.extend(if x < y { [b.at + 1, b.at] } else { [b.at, b.at + 1] });
+                continue;
+            }
+            for t in &self.order[b.at as usize..(b.at + b.n) as usize] {
+                let [a, b, c] = self.tri[*t as usize].map(|c| self.at(c));
+                let q = beside(p, a, b, c);
+                let d = (q - p).norm2();
+                if d < best { (best, found) = (d, Some(q)); }
+            }
+        }
+        found.map(|q| (best.sqrt(), q))
+    }
+
     /// The first triangle a ray meets, from either side. Where material is cut open it ends on the cut: its face is [`CAP`].
     pub fn ray(&self, r: Ray, cut: Option<Cut>) -> Option<Hit> {
         if self.tree.is_empty() { return None; }
@@ -194,6 +218,21 @@ impl Mesh {
     }
 }
 
+/// The place of a triangle that is closest to `p`.
+fn beside(p: Point3, a: Point3, b: Point3, c: Point3) -> Point3 {
+    let (ab, ac, ap) = (b - a, c - a, p - a);
+    let n = ab.cross(ac);
+    let nn = n.norm2();
+    if nn > 0.0 {
+        let (v, w) = (ap.cross(ac).dot(n) / nn, ab.cross(ap).dot(n) / nn);
+        if v >= 0.0 && w >= 0.0 && v + w <= 1.0 { return p - n * (ap.dot(n) / nn); }
+    }
+    let side = |a: Point3, b: Point3| { let d = b - a; let t = if d.norm2() > 0.0 { ((p - a).dot(d) / d.norm2()).clamp(0.0, 1.0) } else { 0.0 }; a + d * t };
+    let l = [side(a, b), side(b, c), side(c, a)];
+    let far = |q: &Point3| (*q - p).norm2();
+    if far(&l[0]) <= far(&l[1]) && far(&l[0]) <= far(&l[2]) { l[0] } else if far(&l[1]) <= far(&l[2]) { l[1] } else { l[2] }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -209,6 +248,18 @@ pub(crate) mod tests {
             tri.extend([[i, i + 1, i + 2], [i, i + 2, i + 3]]);
         }
         Mesh::new(v, tri, 6, vec![EdgeLine { pts: vec![Point3::new(0.0, 0.0, h), Point3::new(w, 0.0, h)], sharp: true, faces: [2, 5] }])
+    }
+
+    #[test]
+    fn the_closest_place_on_the_skin() {
+        let m = block(60.0, 40.0, 20.0);
+        let near = |x: f64, y: f64, z: f64, most: f64| m.near(Point3::new(x, y, z), most);
+        // above a face, beside an edge, beyond a corner, and inside
+        for (p, d, q) in [((30.0, 11.0, 25.0), 5.0, (30.0, 11.0, 20.0)), ((63.0, 11.0, 24.0), 5.0, (60.0, 11.0, 20.0)), ((-2.0, -3.0, -6.0), 7.0, (0.0, 0.0, 0.0)), ((30.0, 38.5, 10.0), 1.5, (30.0, 40.0, 10.0))] {
+            let (e, r) = near(p.0, p.1, p.2, 100.0).unwrap();
+            assert!((e - d).abs() < 1e-6 && r.dist(Point3::new(q.0, q.1, q.2)) < 1e-6, "{p:?}: {e} {r:?}");
+        }
+        assert!(near(30.0, 11.0, 25.0, 4.9).is_none() && near(30.0, 11.0, 25.0, 5.1).is_some());
     }
 
     /// A pipe on the ground around the z axis, its walls of `n` flat strips: outside, inside, under and top.

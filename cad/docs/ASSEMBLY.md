@@ -7,13 +7,15 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 | | |
 |---|---|
 | `crates/app-joint` | the engine: components, places, joints, the solver, dragging, movement. Knows no shape and no screen |
+| `crates/app-gear` | reads off two shapes how they drive each other: teeth, diameters, the pitch of a rack, the lead of a thread, the lift of a cam |
 | `crates/app-doc/src/assembly.rs` | what the file holds of an assembly: which part each component shows, colours, poses, what may overlap |
 | `crates/app-doc/src/circuit.rs`, `app-engine/src/run/circuit.rs` | a circuit board as a part: its true outline and holes, a box for each part on it |
 | `crates/app-doc/src/stepfile.rs` | names and colours of the solids in a STEP file, in the order in which the kernel reads them |
 | `crates/app-stage/src/touch.rs` | whether two bodies run into each other, how deep, and how near they are |
 | `crates/app-film/src/joints.rs`, `save.rs`, `same.rs` | the same from a PartScript: `join`, `drive`, `couple`, `clearance`, `assembly`; which bodies are the same shape |
 | `crates/app-picture/src/motion.rs` | joints that move in a video |
-| `crates/app/src/asm/` | the window. `mod.rs` holds [`Asm`], `act.rs` what the mouse does, `joining.rs` a new joint, `check.rs` the checks, `bodies.rs` bodies become parts, `apart.rs` pulls apart, `list.rs` the parts list |
+| `crates/app/src/asm/` | the window. `mod.rs` holds [`Asm`], `act.rs` what the mouse does, `joining.rs` a new joint, `linking.rs` motion links, `check.rs` the checks, `bodies.rs` bodies become parts, `apart.rs` pulls apart, `list.rs` the parts list, `howto*.rs` the assembly instructions |
+| `crates/app-build` | how it goes together: order, drawings, PDF, page for the browser, pictures of the film |
 
 ## Decisions
 
@@ -46,12 +48,81 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 - Without a circuit board `Making::board` is None, and only weight, contacts and the hand act.
 - Gaps: one friction for all parts, not one for each material; no motor without a board; more than 24 loose joints stay still; the mass of a servo's own gears is left out; ball joints can't be led; only the first board of an assembly runs.
 
+## Cables, hoses and pipes
+
+`app-doc/src/cables.rs` (what somebody asked for, file version 56) → `crates/app-cable` (how it runs) → `app/src/asm/cables.rs` (stage and hand), `cabling.rs` (panels), `flat.rs` (drawing, tables and `cad-app cable`), `solid.rs` (true bodies for STEP), `looms.rs` (the cables of the board app, read by `app-board/src/harness.rs`).
+
+- **The file holds only the wish**: points, thickness, smallest bend, air, a length if one was given. The way is worked out anew each time, beside the window (`plan.rs`), and only for cables whose surroundings changed.
+- **What bends is an elastic rod of fixed length** (`chain.rs`: points at equal distances, Newton steps with a band matrix, augmented Lagrange for length, ends and what it touches). `seek.rs` finds a first way around everything with A*, `lay.rs` pulls it short, or lets it hang with the length it got. In the short mode the pull along a piece has the part that comes from the bends getting tighter as pieces get shorter; without that S-bends stop too tight.
+- **A pipe is straight pieces along the edges of the case** (`pipe.rs`), and straight across where the ends are nearer than two bends.
+- **It is tried at every position of the joints that move it** (`travel.rs`): each joint from end to end in up to 22 steps, up to three together, at most 220. The length is the shortest that reaches at all of them. A joint without ends goes until parts touch. The shape on the stage starts from the nearest position that was tried, about 1 ms each.
+- **What stands still is laid first** and is in the way of what comes later: pipes, then hoses, then cables. Two that both move do not see each other.
+- **A point on a face remembers that face** (`Grip`), and a plug of a board its name (`looms::PLUG`), so both are found again when the part or the board changes.
+- **A plug says where its cable goes in** (`Mouth` of `app-board`), so any click on it is right.
+- Bends nobody typed are a rule of thumb: 4 times the thickness for a cable at rest, 8 times moving, a hose 5 and 8, a pipe 2, an elbow 1.5; loose wires that move 10 times the thickest wire. The panel says that the data sheet knows better.
+- **Where the usual bend has no room**, the widest that has is looked for (down to 3 times the thickness, a hose 4) and `Run::usual` says what it should be. Before that a cable in a flat case ran around the house: 448 mm instead of 94.
+- **Where no way leads through** (`seek.rs`): the search also looks from the other end, since a shut case is small inside and endless outside. One failure ends it, as another direction or bend would not help. If only one position has no way, such as a lid that shuts on the cable, that position is named.
+- **What branches off** in a cable of the board app gets a fixed place on the first component (`Run::rests`): one that nothing comes near at any position, near the wanted length. In truth it hangs freely there.
+- **Wires do not turn in their plugs**: `Run::strands` spreads the twist that the lid makes along the whole length.
+- **In a film a cable is many short round pieces** (`beads.rs`), because the renderer moves bodies that keep their shape. In drawings and STEP it is one body.
+- **In PartScript** (`app-film/src/cables.rs`) `cable` is a check like `clearance`. It is in the project of `assembly`, not in films of the script itself.
+- **The search has a purse** (`WORTH` in `lay.rs`, counted in work and not in seconds, so that every computer finds the same). A try ends as soon as it is worse than the best one. Without both a branch in the air with no room took minutes.
+- **Between two plugs the wires come from the boards** (`harness::pins`, `cables::wired`): same net to same net, else pin to pin.
+
+## One part drives another
+
+`Link` in `app-joint` ties the numbers of two joints. `How` says what it stands for: gears, a belt, a rack, a cam or only a ratio. The window calls it a motion link (Fusion 360: Motion Link; SolidWorks: gear, cam, rack and pinion mates).
+
+- **The numbers come from the shapes, not from the user.** `app_gear::offers` cuts both parts across the axis, finds how often their outline repeats, and gives a list of what they could be, the best first, each with its reason. `sure` is false where the shapes don't say it; `warn` where they never fit together.
+- **The movement of both against what carries them counts**, so planets on a carrier need no kind of their own: `Assembly::pairs` finds the joints, and `Link::with` holds the further terms.
+- **A cam is a law** (`law.rs`): 720 lifts over one turn with a smooth curve through them. It is a row of its own among the loops, because no fixed ratio stands for it.
+- **`Assembly::drives`** (file version 52) keeps which two parts were clicked, and whether somebody typed the numbers (`own`). When a part changes, everything that is not `own` is read again (`App::link_again`), with the way round that was chosen.
+- **The second one moves up to half a tooth** when it is linked (`Offer::fit`), so that teeth stand in gaps. In a script nothing moves: every body stands where it was built.
+- Two parts that a link ties do not stop each other with "Stop at contact", and do not push each other in Simulate (`Ride::tied`).
+- Measured (`app-gear/tests/shapes.rs`): teeth of linked gears reach at most 0.012 mm into each other over a whole turn; the lift of a cam is within 0.00001 mm of the formula. In Simulate a rack that falls with its pinion goes 35.90 mm in 0.1 s, the formula says 35.94 mm with the wheel taken as a plain ring.
+- Tests by hand: `app/src/walk_linking.rs`; engine: `app-joint/tests/cams.rs`; scripts: `app-film/tests/joints.rs`.
+- Gaps: helical gears on crossed axes other than a worm are taken by their teeth and may need **The other way round**. A pulley with a rim is measured at the rim: type the diameter where the belt runs. The numbers of a link are not parameters of a part.
+
+## How it goes together
+
+Assembly instructions: `crates/app-build` finds the order and draws the pages, `app/src/asm/howto*.rs` is the window and the command `cad-app howto product.cad --pdf a.pdf --html a.html --film a.mp4`,
+`app-doc/src/howto.rs` keeps what somebody changed (file version 62; an order that nobody touched is not kept, it is found again).
+
+- **It is taken apart, and that turned round** (`plan.rs`). What nothing holds back goes first, and its screws before it. They are one step together, as are equal parts. A part may leave along 6 main ways, the axes of its
+  own holes and faces, and two of them one after the other. Screws, nuts and rings go along their own line only.
+- **In the way or not is judged twice.** First with triangles along the way (`block.rs`, at few places close to where the parts touch), then the order that came out once more and closer (`World::sure`). What the second look finds goes back to the first.
+- **Touching is allowed**: as deep as the parts already stand in each other, and a quarter more for what is pressed in. Threads by what the screw is.
+- **What never comes free** is said, not hidden: those parts come as one "ready made" piece and the page tells why (`World::stuck`, `World::put_together`, `Kind::ready`). It is no proof that there is no way, only that none was found going straight.
+- **Screws are known by shape, then by name** (`howto_parts.rs`): a hexagon or a socket gives the size of the key.
+- Tests read the pages as somebody else would: `app/src/walk_howto.rs` takes only the words and numbers of the printed pages, brings each part in from where the page says, looks with the true surfaces whether it runs into something, counts
+  that each part came once, and then clicks through the window in that order.
+
+Five public assemblies go through that test. The barrier is in `docs/examples`. The others are not in this repository; `HOWTO_FILES=folder cargo test -p app --lib walk_howto` takes them from a folder, without it those five tests pass without looking:
+
+| File | Where from | Parts | Steps | The whole command |
+|---|---|---|---|---|
+| `docs/examples/barrier/barrier.cad` | here | 3 | 3 | 0.1 s |
+| `as1.stp` | CAx-IF, library of STEP files | 18 | 3 | 2.1 s |
+| `timing_assembly_tensioner.cad` | NIST, belt drive of the assembly task boards, public domain | 9 | 8 | 1.3 s |
+| `taskboard_5_assembly.cad` | NIST, task board 5 | 57 | 9 | 8.8 s |
+| `Task_Board_belt_drive_Assembled.cad` | NIST, the whole belt drive | 70 | 37 | 29.5 s |
+
+`sprocket_slide_tensioner.cad`, also of that belt drive, is a sixth (3 parts, 2 steps, 2.6 s). The SolidWorks files of NIST were opened with `cad-exchange` and saved. Times on 4 cores, opening the file included, files not written.
+
+- Gaps: cables are only named in the last step; nothing is tilted or turned on its way; no check whether a hand or a tool has room; a belt is bent in thought only as far as "pressed in" allows; the note is the only place for a torque.
+
 ## Measured
 
 The actuator of 120 Nm (260 parts, 31 different ones): opened as an assembly in 9.7 s. The check found 1.36 mm of overlap between two printed parts, balls that stood 0.28 mm in their races, and bolts that were too long; `overlap` of PartScript confirmed each.
 
+A cable of three wires between two boards in a case with a lid (test `from_plug_to_plug_and_the_lid_opens`): 100 mm, and the line on the stage is 100.00 mm at 0, 7, 33.3, 61, 84 and 110°, its tightest bend R 14.2 of 14 allowed, 1.0 mm of air. Laid in 0.2 s. Twelve cables through one hinge: 1.6 s, then 0.24 ms for each picture. No way at all: 2 s until it says so. 49 random cases (`tests/lid.rs`): 47 good, 2 with the fault named, none wrong.
+
 ## Not there yet
 
+- Two cables that both move do not see each other. They can run through each other in between.
+- Weight does nothing: a long loose cable does not sag.
+- No data sheets of cables: bends are rules of thumb until somebody types them.
+
 - Mates of SolidWorks files, and joints of Fusion 360 that tie two others together, such as gears.
-- Gears and belts that turn each other.
+- Links over a joint that turns every way, such as bevel gears of a differential in a ball. A belt around more than two wheels: link them one after the other. A Geneva drive, where parts let go of each other: that is what contacts in Simulate are for.
 - Screws, slots and circles of holes as places that a joint knows by themselves.

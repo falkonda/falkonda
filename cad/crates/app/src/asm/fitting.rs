@@ -7,7 +7,7 @@ use crate::work::Work;
 use app_doc::app_joint::CompId;
 use app_doc::norms::{Family, Long, Make, Norm, family};
 use app_doc::steps::{Fit, Num};
-use app_doc::tables::Screw;
+use app_doc::tables::{Screw, screw};
 use app_stage::Ray;
 use app_ui::geom::Pt;
 use kern_math::{Aabb3, Transform, Vec3};
@@ -83,6 +83,8 @@ impl Asm {
     }
 }
 impl Field<'_> {
+    /// What the hole of a face was made for.
+    pub(super) fn made_for(&self, piece: usize, face: usize) -> Option<&(Fit, &'static str)> { let p = self.a.pieces.get(piece)?; self.known.get(&(p.which.0, p.is().shown.solid.faces.get(face)?.step)) }
     /// The same without these.
     pub fn without(&self, skip: BTreeSet<CompId>) -> Self { Self { skip, ..self.clone() } }
     /// The same, but what lies behind so much air is another hole.
@@ -174,9 +176,20 @@ impl Field<'_> {
     pub fn fit(&self, aim: &Aim, c: &Choice) -> Result<Plan, String> {
         let f = c.norm.family().ok_or("There is no such part")?;
         let site = Site { a: self, aim: *aim, rounds: self.on_axis(&aim.axis), segs: self.hole(aim) };
+        // who made the hole for a screw said for which. A nut or a washer goes by that too.
+        let winds = f.make(f.usual).is_some_and(|m| m.thread().is_some() || matches!(m, Make::Washer { .. }));
+        let told = if winds { site.known() } else { None };
+        if let Some((_, s)) = &told && let Some(p) = app_doc::tables::pipe(s) { return Err(no_screw(p)); }
         if !c.auto { return site.place(f, &c.norm.size, c); }
-        // who made the hole for a screw said for which
-        if f.make(f.usual).is_some_and(|m| m.thread().is_some()) && let Some((_, s)) = site.known() && f.make(s).is_some() { return site.place(f, s, c); }
+        if let Some((_, s)) = &told && let Some(q) = screw(s) {
+            if let Some(s) = f.size_of(q) { return site.place(f, s, c); }
+            // a hole in inches takes what does the same in inches, and the other way round
+            if f.is_inch() != q.is_inch() {
+                let Some(g) = f.twin() else { return Err(format!("This hole is for {}, and there is no {} of that size", an(s), f.name.to_lowercase())) };
+                let s = g.size_of(q).ok_or_else(|| format!("There is no {} for {}", g.name.to_lowercase(), an(s)))?;
+                return site.place(g, s, c);
+            }
+        }
         // the size that comes nearest. What is wrong with that one is said, not with the others.
         let mut best: Option<(f64, Result<Plan, String>)> = None;
         for s in f.sizes() {
@@ -191,6 +204,11 @@ impl Field<'_> {
 pub(super) struct Site<'a> { pub a: &'a Field<'a>, pub aim: Aim, pub rounds: Vec<Turned>, pub segs: Vec<Seg> }
 /// Where a shank goes after its head: where a thread takes it, and where the hole ends.
 pub(super) struct Way { pub grips: Option<(f64, f64, Vec<CompId>)>, pub end: f64, pub blind: bool, /** Where a nut would sit. */ foot: Option<(End, f64, f64)>, last: Option<Seg> }
+
+/// The size with the word before it as it is spoken: an M5, a 1/4-20 UNC.
+pub(super) fn an(size: &str) -> String { format!("{} {size}", if size.starts_with('M') { "an" } else { "a" }) }
+fn up(s: String) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }
+fn no_screw(p: &app_doc::tables::Pipe) -> String { format!("{} is a pipe thread. No screw goes in, it takes a pipe fitting.", p.name) }
 
 /// How wide a head or a nut is that has to lie on something.
 fn rests(m: &Make) -> Option<f64> { Some(match *m { Make::Cap { q, .. } => q.head.0, Make::Button { w, .. } => w, Make::Hex { s, .. } | Make::Nut { s, .. } | Make::Lock { s, .. } | Make::Square { s, .. } | Make::Spacer { s, .. } => s, Make::Washer { w, .. } => w, _ => return None }) }
@@ -214,7 +232,7 @@ impl Site<'_> {
     /// What the hole was made for. The thread counts before what only lets it through.
     pub(super) fn known(&self) -> Option<(Fit, &'static str)> {
         let rank = |f: &Fit| match f { Fit::Thread => 0, Fit::Insert => 1, _ => 2 };
-        self.segs.iter().filter_map(|s| { let p = &self.a.a.pieces[s.of.piece]; let n = p.is().shown.solid.faces.get(s.of.face)?; self.a.known.get(&(p.which.0, n.step)).cloned() }).min_by_key(|k| rank(&k.0))
+        self.segs.iter().filter_map(|s| self.a.made_for(s.of.piece, s.of.face).cloned()).min_by_key(|k| rank(&k.0))
     }
     fn own(&self) -> Option<&Turned> { self.rounds.iter().find(|r| r.piece == self.aim.piece && r.face == self.aim.face) }
     /// The first stretch that is narrower than this: what is so wide lies on it.
@@ -236,7 +254,7 @@ impl Site<'_> {
             Make::Pin { d, .. } => { let s = self.neck(0)?; Some((s.d - d).abs()).filter(|o| *o <= 0.04 * d + 0.03) }
             Make::Insert { q, .. } => { let s = self.neck(0)?; Some((s.d - q.insert?.0).abs()).filter(|o| *o <= 0.12 * q.d).map(|o| o + 1e-3 / q.d) }
             _ => {
-                let (q, _) = m.thread().or_else(|| match *m { Make::Washer { w, .. } => app_doc::tables::SCREWS.iter().find(|s| (s.washer.0 - w).abs() < 1e-6 || family("iso7093").and_then(|f| f.make(s.name)) == Some(*m)).map(|s| (s, true)), _ => None })?;
+                let (q, _) = m.thread().or_else(|| match *m { Make::Washer { w, .. } => app_doc::tables::SCREWS.iter().chain(&app_doc::tables::INCHES).find(|s| (s.washer.0 - w).abs() < 1e-6 || family("iso7093").and_then(|f| f.make(s.name)) == Some(*m)).map(|s| (s, true)), _ => None })?;
                 let from = match *m { Make::Sunk { sharp, .. } => self.floor(sharp)?, _ => rests(m).map_or(Some(0), |w| self.floor(w))? };
                 let s = self.neck(from)?;
                 let own = near(s.d, &holes(q)).min((s.d - q.d).abs() + 0.02);
@@ -316,17 +334,17 @@ impl Site<'_> {
         let Some((q, false)) = m.thread() else { return Err(format!("{} does not go into a hole. Put it in, then join it.", f.name)) };
         let mm = |v: f64| crate::kit::fmt(v, 2);
         let set = matches!(m, Make::Set { .. } | Make::Rod { .. });
-        let from = match *m { Make::Sunk { sharp, .. } => self.floor(sharp), _ => rests(m).map_or(Some(0), |w| self.floor(w)) }.ok_or_else(|| format!("The head of an {size} falls through this hole"))?;
+        let from = match *m { Make::Sunk { sharp, .. } => self.floor(sharp), _ => rests(m).map_or(Some(0), |w| self.floor(w)) }.ok_or_else(|| format!("The head of {} falls through this hole", an(size)))?;
         let neck = *self.neck(from).ok_or_else(|| self.none(f))?;
-        if neck.d < 0.88 * q.tap { return Err(format!("An {size} does not go into a hole of ⌀{}", mm(neck.d))); }
+        if neck.d < 0.88 * q.tap { return Err(format!("{} does not go into a hole of ⌀{}", up(an(size)), mm(neck.d))); }
         if off == 0.0 && c.auto && self.off(m).is_none() { return Err(self.none(f)); }
         // a washer lies on something flat, not in a cone
-        let washer = family("iso7089").filter(|_| c.washer && !set && !matches!(m, Make::Sunk { .. })).and_then(|f| Some((f, f.make(size)?))).and_then(|(f, w)| if let Make::Washer { h, .. } = w { Some((f, h)) } else { None });
-        let seat = match *m { Make::Sunk { sharp, .. } => neck.hi + (sharp - neck.d) / 2.0, _ => self.segs[from].hi };
+        let washer = family(if q.is_inch() { "b18.21.1" } else { "iso7089" }).filter(|_| c.washer && !set && !matches!(m, Make::Sunk { .. })).and_then(|f| Some((f, f.make(f.size_of(q)?)?))).and_then(|(f, w)| if let Make::Washer { h, .. } = w { Some((f, h)) } else { None });
+        let seat = match *m { Make::Sunk { sharp, .. } => neck.hi + q.cone_deep(sharp, neck.d), _ => self.segs[from].hi };
         let base = if matches!(m, Make::Sunk { .. }) { neck } else { self.segs[from] };
         let thick = washer.map_or(0.0, |w| w.1);
         let t0 = seat + thick;
-        let nut = c.nut.filter(|_| !set).and_then(family).and_then(|f| Some((f, f.make(size)?))).or_else(|| c.nut.filter(|_| !set).and_then(|_| { let f = family("iso4032")?; Some((f, f.make(size)?)) }));
+        let nut = c.nut.filter(|_| !set).and_then(|n| { let f = family(n)?; let f = if f.is_inch() == q.is_inch() { f } else { f.twin()? }; f.make(size).map(|m| (f, m)) }).or_else(|| c.nut.filter(|_| !set).and_then(|_| { let f = family(if q.is_inch() { "b18.2.2" } else { "iso4032" })?; Some((f, f.make(size)?)) }));
         let (across, high) = nut.map_or((q.nut.0, 0.0), |n| match n.1 { Make::Nut { s, h, .. } | Make::Lock { s, h, .. } | Make::Square { s, h, .. } => (s, h), _ => (q.nut.0, q.nut.1) });
         let w = self.way(from, seat, q, across);
         if let Some(t) = self.taken(seat, w.end) { return Err(t); }
@@ -346,7 +364,7 @@ impl Site<'_> {
             Long::Steps if set => { let l = f.lengths(size); let room = grips.as_ref().map_or(t0 - w.end, |g| t0 - g.1); l.iter().rev().find(|l| **l <= room.min(2.0 * q.d.max(3.0)) + 1e-6).or(l.first()).copied().unwrap_or(c.len) }
             Long::Steps => match f.length_from(size, need) {
                 Some(l) if l <= most + 1e-6 => l,
-                _ => { let least = if grips.is_some() { need - 0.6 * q.d } else { 0.0 }; f.lengths(size).into_iter().rev().find(|l| *l <= most + 1e-6 && *l >= least - 1e-6).ok_or_else(|| if w.blind { format!("This hole is too short for an {size}. It ends after {} mm.", mm(most)) } else { format!("No {size} is long enough. It would need {} mm.", mm(need)) })? }
+                _ => { let least = if grips.is_some() { need - 0.6 * q.d } else { 0.0 }; f.lengths(size).into_iter().rev().find(|l| *l <= most + 1e-6 && *l >= least - 1e-6).ok_or_else(|| if w.blind { format!("This hole is too short for {}. It ends after {} mm.", an(size), mm(most)) } else { format!("No {size} is long enough. It would need {} mm.", mm(need)) })? }
             },
             _ => (t0 - w.end + 4.0 * q.d).round(),
         };
@@ -355,9 +373,10 @@ impl Site<'_> {
         let mut p = Plan { of: f.id, items: vec![Item { norm: norm(f, size, len), end: base.of.up(), lift: lift(t0, &base) }], meant: vec![], say: norm(f, size, len).short(Some(len)), off };
         if let Some(g) = &w.grips { for comp in &g.2 { if !p.meant.contains(&(0, In::Comp(*comp))) { p.meant.push((0, In::Comp(*comp))); } } }
         let mut with = vec![];
-        if let Some((f, _)) = washer { p.items.push(Item { norm: norm(f, size, 0.0), end: base.of.up(), lift: lift(seat, &base) }); with.push(if nut.is_some() { "washers" } else { "washer" }.to_string()); }
+        let flat = washer.and_then(|w| w.0.size_of(q)).unwrap_or(size);
+        if let Some((f, _)) = washer { p.items.push(Item { norm: norm(f, flat, 0.0), end: base.of.up(), lift: lift(seat, &base) }); with.push(if nut.is_some() { "washers" } else { "washer" }.to_string()); }
         if let Some(((g, _), (end, t, lo))) = nut {
-            if let Some((f, _)) = washer { p.items.push(Item { norm: norm(f, size, 0.0), end, lift: lo - t }); }
+            if let Some((f, _)) = washer { p.items.push(Item { norm: norm(f, flat, 0.0), end, lift: lo - t }); }
             p.meant.push((0, In::Item(p.items.len())));
             p.items.push(Item { norm: norm(g, size, 0.0), end, lift: lo - t + thick });
             with.push(g.name.to_lowercase());

@@ -194,7 +194,7 @@ fn music_is_put_under_a_film() {
     let shown: Vec<_> = holds.iter().map(|h| h.1[0]).collect();
     let text = app_film::said(pic, &pic.reel.scenes, None, &holds, &shown, "x", &|_| (None, false)).iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("\n");
     assert!(text.contains("music(\"song.mp3\",loud=60)"), "{text}");
-    for (l, says) in [("music(\"no.mp3\")", "there is no no.mp3"), ("music(\"song.wav\")", "it is not an MP3"), ("music(\"../song.mp3\")", "is not a name of a file"), ("music(\"song.mp3\",loud=200)", "loud")] { let t = run(l).report.to_string(); assert!(t.contains(says), "{t}"); }
+    for (l, says) in [("music(\"no.mp3\")", "there is no no.mp3"), ("music(\"song.wav\")", "cannot be used"), ("music(\"../song.mp3\")", "is not a name of a file"), ("music(\"song.mp3\",loud=200)", "loud")] { let t = run(l).report.to_string(); assert!(t.contains(says), "{t}"); }
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -238,4 +238,38 @@ fn words_change_an_open_part() {
     assert!(say(&d.pic, "film(b)").unwrap_err().contains("every body"));
     assert!(say(&d.pic, "look(screws,\"brass\")").unwrap_err().contains("not a body"));
     assert!(say(&d.pic, "look(b,\"marble\")").unwrap_err().contains("no surface"));
+}
+
+/// Clips, voices and moving words are said and said again, and end in the file.
+#[test]
+fn clips_and_voices_are_said() {
+    use app_doc::reel::{Come, Place};
+    let d = std::env::temp_dir().join(format!("film-clips-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let mut f = app_picture::film::Film::packed(160, 90, 24, 30).unwrap();
+    for i in 0..72u8 { f.add(&[i * 2, 90, 90, 255].repeat(160 * 90)).unwrap(); }
+    std::fs::write(d.join("tour.mp4"), f.file().unwrap()).unwrap();
+    // four seconds of a tone
+    let n = 4 * 16000 * 2u32;
+    let mut b = [&b"RIFF"[..], &(36 + n).to_le_bytes(), b"WAVEfmt ", &16u32.to_le_bytes(), &1u16.to_le_bytes(), &1u16.to_le_bytes(), &16000u32.to_le_bytes(), &32000u32.to_le_bytes(), &2u16.to_le_bytes(), &16u16.to_le_bytes(), b"data", &n.to_le_bytes()].concat();
+    b.extend((0..n / 2).map(|i| ((f64::from(i) * 0.1).sin() * 9000.0) as i16).flat_map(i16::to_le_bytes));
+    std::fs::write(d.join("words.wav"), b).unwrap();
+    let run = |s: &str| app_film::run_beside(&mut Runner::new(kern_occt::Occt), &format!("{BOX}{s}"), &Options::default(), Some(&d));
+    let r = run("scene(view=\"low\",title=\"Hello\",come=\"type\",place=\"middle\")\nvoice(\"words.wav\",start=0.5)\nclip(\"tour.mp4\",at=1,speed=2,whole=True,start=\"mix\",say=\"Made here\",come=\"words\",place=\"subtitle\")\nscene(2)\nclip(\"tour.mp4\",long=1,near=[1,1.2],loud=50)\nfilm([b,lid],\"x.mp4\",quality=\"draft\")");
+    assert!(r.report.ok(), "{}", r.report);
+    let pic = &r.jobs[0].pic;
+    let l = &pic.reel.scenes;
+    // the first scene waits for the voice, the clip is one second of two at twice the speed
+    assert_eq!((l.len(), l[0].long, l[0].come, l[0].place, l[1].long, l[1].come, l[1].place, l[1].cut), (4, 5.1, Come::Type, Place::Middle, 1.0, Come::Each, Place::Under, Cut::Mix));
+    assert_eq!((pic.reel.clips.len(), pic.reel.voices.len(), l[0].voice.as_ref().map(|v| v.at)), (1, 1, Some(0.5)));
+    // written anew the lines make the same film
+    let holds = all_of(&r);
+    let shown: Vec<_> = holds.iter().map(|h| h.1[0]).collect();
+    let text = app_film::said(pic, l, None, &holds, &shown, "x", &|_| (None, false)).iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("\n");
+    assert!(text.contains("voice(\"words.wav\",start=0.5)") && text.contains("clip(\"tour.mp4\",long=1,at=1,speed=2,whole=True,start=\"mix\",say=\"Made here\",come=\"words\",place=\"subtitle\")"), "{text}");
+    let again = run(&text);
+    assert!(again.report.ok(), "{}\n{text}", again.report);
+    assert_eq!(again.jobs[0].pic.reel, pic.reel, "{text}");
+    for (l, says) in [("clip(\"no.mp4\")", "there is no no.mp4"), ("clip(\"words.wav\")", "cannot be used"), ("clip(\"tour.mp4\",at=9)", "at=9 is not possible"), ("clip(\"tour.mp4\",start=\"on\")", "cannot go on"), ("voice(\"words.wav\")", "there is no scene yet"), ("scene(2,come=\"jump\")", "there is no way for words \"jump\""), ("scene(2)\nvoice(\"../x.wav\")", "is not a name of a file")] { let t = run(l).report.to_string(); assert!(t.contains(says), "{t}"); }
+    std::fs::remove_dir_all(d).unwrap();
 }

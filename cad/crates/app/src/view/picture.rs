@@ -91,7 +91,7 @@ fn dots(t: T, id: &'static str, list: &[(&'static str, u32)], now: Option<[f64; 
     let mut r = row().wrap().gap(8.0).margin(8.0, 0.0, 2.0, 0.0);
     for (name, n) in list {
         let Some(c) = app_picture::looks::color(name) else { continue };
-        let b = row().id((id, *n)).size(26.0, 26.0).round(13.0).fill(Color([c[0] as f32, c[1] as f32, c[2] as f32, 1.0])).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| a.pic_set(|p| set(p, c)))).tip(&crate::about::up(name), "", "");
+        let b = row().id((id, *n)).size(26.0, 26.0).round(13.0).fill(Color([c[0] as f32, c[1] as f32, c[2] as f32, 1.0])).rim(1.0, t.edge()).cursor(Cursor::Hand).click(act(move |a| a.pic_set(|p| set(p, c)))).tip(&crate::about::up(name), "", "");
         r = r.kid(if now == Some(c) { b.ring(2.0, t.blue) } else { b.hover_ring(1.5, t.line) });
     }
     r
@@ -111,7 +111,7 @@ pub fn surfaces(v: &V<'_>, worn: Option<Wear>, s: &Sheet<'_>) -> El {
         let mut r = row().wrap().gap(8.0).margin(4.0, 0.0, 4.0, 0.0);
         for q in Tint::ALL {
             let [x, y, z] = app_picture::skin::tint(q).map(|v| (if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }) as f32);
-            let b = row().id((id, q)).size(24.0, 24.0).round(12.0).fill(Color([x, y, z, 1.0])).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| set(a, Some(Wear::Coat(Coat { skin: c.skin, tint: q }))))).tip(&crate::about::up(q.called()), "", "");
+            let b = row().id((id, q)).size(24.0, 24.0).round(12.0).fill(Color([x, y, z, 1.0])).rim(1.0, t.edge()).cursor(Cursor::Hand).click(act(move |a| set(a, Some(Wear::Coat(Coat { skin: c.skin, tint: q }))))).tip(&crate::about::up(q.called()), "", "");
             r = r.kid(if q == c.tint { b.ring(2.0, t.blue) } else { b.hover_ring(1.5, t.line) });
         }
         r
@@ -123,7 +123,7 @@ pub fn surfaces(v: &V<'_>, worn: Option<Wear>, s: &Sheet<'_>) -> El {
         let other = worn.filter(|w| matches!(w, Wear::Paint(c) if !COLORS.iter().any(|k| k.1 == app_doc::pic::hex(*c))));
         let mut r = row().wrap().gap(8.0).margin(2.0, 0.0, 4.0, 0.0);
         for (i, w) in COLORS.iter().filter_map(|k| app_doc::pic::rgb(k.1).map(Wear::Paint)).chain(other).enumerate() {
-            let b = row().id(("color", i)).size(24.0, 24.0).round(12.0).fill(crate::wear::dot(w)).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| set(a, Some(w)))).tip(&crate::wear::name(w), "", "");
+            let b = row().id(("color", i)).size(24.0, 24.0).round(12.0).fill(crate::wear::dot(w)).rim(1.0, t.edge()).cursor(Cursor::Hand).click(act(move |a| set(a, Some(w)))).tip(&crate::wear::name(w), "", "");
             r = r.kid(if worn == Some(w) { b.ring(2.0, t.blue) } else { b.hover_ring(1.5, t.line) });
         }
         e = e.kid(label(t, "Colour")).kid(r);
@@ -175,9 +175,9 @@ fn music(v: &V<'_>, pic: &Pic) -> El {
     let t = v.t;
     let own = pic.music.is_some();
     let e = section(t, false).kid(row().min_h(32.0).gap(8.0).justify(Put::Between).kid(line("Music", size(14.0).weight(600), t.ink2)).kid(link(t, if own { "Take another" } else { "Add your music" }, act(App::pic_music_dialog))));
-    let Some(m) = &pic.music else { return e.kid(para("An MP3 of yours plays under the video.", size(14.0), t.ink3)) };
+    let Some(m) = &pic.music else { return e.kid(para("Your own music plays under the video. It steps back while somebody speaks.", size(14.0), t.ink3)) };
     e.kid(kv(t, &m.name, value(t, format!("{}:{:02}", m.ms / 60_000, m.ms / 1000 % 60)))).kid(num(v, "Loudness", "pic loud", "%"))
-        .kid(para("You hear it in the saved video. It fades out at the end, and begins again if it is shorter.", size(14.0), t.ink3).margin(4.0, 0.0, 0.0, 0.0))
+        .kid(para("It fades out at the end, and begins again if it is shorter.", size(14.0), t.ink3).margin(4.0, 0.0, 0.0, 0.0))
         .kid(row().min_h(34.0).kid(link(t, "Take the music out", act(|a| a.pic_set(|p| p.music = None)))))
 }
 
@@ -336,7 +336,7 @@ pub fn stage(v: &mut V<'_>, w: &Work) -> El {
     e = e.kid(text(format!("{pw} × {ph}"), body().even()).ink(t.ink2).abs(Some(f.x - room.x + 1.0), Some(f.y - room.y - 25.0), None, None).through());
     // below it: how far it is
     let (share, left, right) = far(a);
-    let open = p.why.is_none() && !p.paused && a.saving.is_none() && open_end(p.progress.as_ref()).is_some();
+    let open = p.why.is_none() && !a.stuck() && !p.paused && a.saving.is_none() && open_end(p.progress.as_ref()).is_some();
     let y = f.bottom() - room.y;
     let run = if open { bar(a, None, true, rgba(0, 0, 0, 0.0), t.blue) } else { draw(move |b, k| { b.fill(rect(k.r.x, k.r.y, k.r.w * share, 3.0), 0.0, t.blue); }) };
     e.kid(run.abs(Some(f.x - room.x), Some(y), None, None).size(f.w, 3.0).through())
@@ -346,6 +346,9 @@ pub fn stage(v: &mut V<'_>, w: &Work) -> El {
 /// How much is done, what is there, and what comes.
 fn far(a: &App) -> (f32, String, String) {
     let Some(p) = a.page() else { return (0.0, String::new(), String::new()) };
+    // nothing is made for a clip
+    if p.reel.on && p.reel.frame.as_ref().is_some_and(|f| f.show.is_some()) { return (0.0, String::new(), String::new()); }
+    if a.stuck() { return (0.0, "The part has no finished shape yet".into(), String::new()); }
     let been = so_far(a.been("page"));
     let Some(g) = p.progress.as_ref().filter(|g| g.samples > 0) else { return (0.0, format!("Getting ready{been}"), String::new()) };
     let done = g.activity == Activity::Finished;

@@ -24,6 +24,8 @@ pub enum Sel {
     Face(Face), Edge(Edge), Step(u32), Body(Name), Plane(On),
     /// A closed shape of a sketch, and a line of one.
     Shape(u32, Region), Line(u32, u32),
+    /// A point, for a tool that goes by one.
+    Spot(app_doc::steps::Spot3),
 }
 #[derive(Clone, Debug)]
 pub struct Picked { pub what: Sel, /** Where it was clicked, for things to stand beside it. */ pub at: Option<Vec3> }
@@ -97,6 +99,8 @@ pub struct Work {
     /// Lines of threads that are only drawn. On the stage they come right after the bodies and the other sizes.
     pub coils: Vec<crate::coils::Coil>,
     pub sketch: Option<Session>,
+    /// A form that is being shaped, and how it stands on the stage. That stays for a moment after it was left, until the solid is made.
+    pub form: Option<crate::form::Session>, pub clay: Option<Item>,
     pub scene: Scene,
     /// The picture has to be made again.
     pub moved: bool,
@@ -107,7 +111,7 @@ pub struct Work {
     pub sight: crate::sight::Sight,
     pub room: Rect,
     /// Planes that show, and the centre of mass.
-    pub planes: Vec<On>, pub heart: bool, /** What the bar of tools goes by. */ pub has: crate::table::Has,
+    pub planes: Vec<On>, pub heart: bool, /** Its moments of inertia. */ pub turning: crate::inertia::Turning, /** What the bar of tools goes by. */ pub has: crate::table::Has,
 
     pub checks: Option<Checks>,
     /// Held while the bodies are weighed beside the window. That stops when it is gone.
@@ -179,7 +183,7 @@ impl Work {
         scene.cam = Cam { yaw: -62f64.to_radians(), pitch: if empty { 28f64 } else { 38.0 }.to_radians(), ..Cam::default() };
         Self {
             id, asm: None, clock: 0.0, spare: false, vals: part.values(), part, past: History::default(), links: BTreeMap::new(), with: vec![], no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], early: None, before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, bare: false, dull: None,
-            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, known: Default::default(), film: None, prints: vec![], drawn: vec![], boards: vec![], point: None, laid: None, bed: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, has: Default::default(), checks: None, weighing: None,
+            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, form: None, clay: None, known: Default::default(), turning: Default::default(), film: None, prints: vec![], drawn: vec![], boards: vec![], point: None, laid: None, bed: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, has: Default::default(), checks: None, weighing: None,
         }
     }
 
@@ -197,6 +201,7 @@ impl Work {
         let mut b = self.bounds();
         if let Some(q) = &self.built { for f in q.flats.values() { for l in f.plan.lines.iter() { for p in l.1.trace(0.0, 1.0) { b = b.include(f.frame.to_world(Vec3::new(p.x, p.y, 0.0))); } } } }
         for p in self.image_corners() { b = b.include(p); }
+        if let Some(c) = &self.clay { b = b.union(c.bounds()); }
         if let Some(e) = &self.early { b = b.union(e.reach); }
         if b.is_empty() { Aabb3 { min: Vec3::new(-70.0, -70.0, -30.0), max: Vec3::new(70.0, 70.0, 40.0) } } else { b }
     }
@@ -207,6 +212,7 @@ impl Work {
         let mut b = self.boxes_beside().fold(self.whole(), |b, s| b.union(s.1));
         if !b.is_empty() { b.max.z += self.lid_room(); }
         let Some(id) = self.tool.as_ref().and_then(|t| t.step) else { return b };
+        if let Some(p) = self.built.as_ref().and_then(|q| q.dots.get(&id)) { return b.include(*p); }
         if !matches!(self.part.step(id).map(|s| &s.does), Some(Does::Plane(_))) { return b; }
         let on = On::Plane(id);
         let Some(f) = self.frame(&on) else { return b };
@@ -232,13 +238,14 @@ impl Work {
         self.before = r.before;
         // the planes help to begin. The first step takes their place, tools that need one show them, and they come back when nothing is left.
         let has = self.built.as_ref().is_some_and(|b| !b.steps.is_empty());
+        if self.form.is_none() && !self.quick { self.clay = None; }
         if !begun && has { self.planes.clear(); }
         if begun && !has { self.planes = vec![On::Top, On::Front, On::Right]; }
         self.dress(t);
         // what was picked is found again by its name, wherever it is now
         if !self.quick {
             let mut sel = std::mem::take(&mut self.sel);
-            sel.retain_mut(|p| match &mut p.what { Sel::Face(f) => self.find_face(f).map(|(b, i)| *f = self.shown[b].solid.faces[i]).is_some(), Sel::Edge(e) => self.find_edge(e).and_then(|(b, i)| self.edge_name(b, i)).map(|n| *e = n).is_some(), Sel::Step(id) | Sel::Shape(id, _) | Sel::Line(id, _) => self.part.step(*id).is_some(), Sel::Body(b) => self.shown.iter().any(|s| s.solid.id == *b), Sel::Plane(_) => true });
+            sel.retain_mut(|p| match &mut p.what { Sel::Face(f) => self.find_face(f).map(|(b, i)| *f = self.shown[b].solid.faces[i]).is_some(), Sel::Edge(e) => self.find_edge(e).and_then(|(b, i)| self.edge_name(b, i)).map(|n| *e = n).is_some(), Sel::Step(id) | Sel::Shape(id, _) | Sel::Line(id, _) => self.part.step(*id).is_some(), Sel::Body(b) => self.shown.iter().any(|s| s.solid.id == *b), Sel::Plane(_) => true, Sel::Spot(_) => false });
             self.sel = sel;
         }
         self.hot = None;
@@ -286,6 +293,8 @@ impl Work {
             if self.pale { (i.surface, i.skins) = (Surface { color: [0.62, 0.65, 0.70], metal: 0.0, rough: 0.9 }, None); }
             // behind a drawing the finished part steps back
             i.edge_alpha = if self.sketch.is_some() { 0.55 } else { 1.0 };
+            // a form that is shaped comes first, for the eye and for the pointer
+            i.faint = self.form.is_some();
             self.scene.items.push(i);
         }
         self.scene.look = if t.dark { Look::DARK } else { Look::LIGHT };
@@ -295,6 +304,7 @@ impl Work {
         self.wind();
         if self.cut.open { self.show_cut(); }
         // at the end, where nothing counts on them
+        if let Some(c) = &self.clay { let k = old.iter().position(|i| i.mesh.id == c.mesh.id); self.scene.items.push(k.map_or_else(|| c.clone(), |k| Item { ghost: c.ghost, show_edges: c.show_edges, edge_alpha: c.edge_alpha, ..old.swap_remove(k) })); }
         if let Some(e) = &self.early { let new: Vec<Item> = e.items.iter().map(|(n, m, at)| glimpsed(&self.part, *n, m, *at)).collect(); self.scene.items.extend(new); }
     }
 
@@ -334,7 +344,7 @@ impl Work {
         match (a, b) {
             (Sel::Face(a), Sel::Face(b)) => a == b && vec(a.near).dist(vec(b.near)) < 1e-3,
             (Sel::Edge(a), Sel::Edge(b)) => a == b || match (self.find_edge(a), self.find_edge(b)) { (Some(x), Some(y)) => x.0 == y.0 && self.shown[x.0].chains[x.1] == self.shown[y.0].chains[y.1], _ => false },
-            (Sel::Step(a), Sel::Step(b)) => a == b, (Sel::Body(a), Sel::Body(b)) => a == b, (Sel::Plane(a), Sel::Plane(b)) => a == b, (Sel::Shape(a, r), Sel::Shape(b, s)) => a == b && r.lines == s.lines, (Sel::Line(a, i), Sel::Line(b, j)) => a == b && i == j,
+            (Sel::Step(a), Sel::Step(b)) => a == b, (Sel::Body(a), Sel::Body(b)) => a == b, (Sel::Plane(a), Sel::Plane(b)) => a == b, (Sel::Shape(a, r), Sel::Shape(b, s)) => a == b && r.lines == s.lines, (Sel::Line(a, i), Sel::Line(b, j)) => a == b && i == j, (Sel::Spot(a), Sel::Spot(b)) => a == b,
             _ => false,
         }
     }
@@ -358,7 +368,7 @@ impl Work {
         match s {
             Sel::Face(f) => Some(f.step), Sel::Step(id) => Some(*id), Sel::Body(b) => Some(b.step),
             Sel::Edge(e) => [e.a.step, e.b.step].into_iter().max_by_key(|s| self.part.index(*s)),
-            Sel::Plane(On::Plane(id)) | Sel::Shape(id, _) | Sel::Line(id, _) => Some(*id), Sel::Plane(_) => None,
+            Sel::Plane(On::Plane(id)) | Sel::Shape(id, _) | Sel::Line(id, _) => Some(*id), Sel::Plane(_) | Sel::Spot(_) => None,
         }.filter(|id| self.part.step(*id).is_some())
     }
 
@@ -454,7 +464,7 @@ impl Work {
                     for (j, e) in s.seen.mesh.edges.iter().enumerate() { let k2 = e.faces.iter().map(|f| of.get(*f as usize).copied().unwrap_or(0.0)).fold(0.0, f32::max); if e.sharp && k2 > 0.0 { put(&mut edges[k][j], c, b * k2); } }
                 }
             }
-            Sel::Plane(_) | Sel::Shape(..) | Sel::Line(..) => {}
+            Sel::Plane(_) | Sel::Shape(..) | Sel::Line(..) | Sel::Spot(_) => {}
         };
         for (s, c, a, b) in &self.marks { lay(self, s, *c, *a, *b); }
         // what the case has for the part that is pointed at
@@ -495,10 +505,12 @@ impl Work {
         if self.case_of(b.step).is_some() { return match b.piece { 0 => "Case".into(), 1 => "Lid".into(), n => self.fit_of(b.step).and_then(|(_, f)| Some(self.case_of(b.step)?.board.thing(f.pins.get(n as usize - 2)?.no)?.id.clone())).map_or("Button".into(), |id| format!("Button {id}")) }; }
         if let Some(c) = self.part.circuit(b) { return c.name(b.piece); }
         if let Some(n) = self.part.norm_name(b) { return n; }
-        let i = self.shown.iter().position(|s| s.solid.id == b).unwrap_or(0);
-        if i == 0 { return "Body 1".into(); }
+        // a body that a step has used up keeps the name it had right before that
+        let mut all = self.bodies();
+        if !all.contains(&b) && let Some(d) = self.built.as_ref().and_then(|x| x.steps.iter().rev().find(|d| d.bodies.iter().any(|s| s.id == b))) { all = d.bodies.iter().map(|s| s.id).collect(); }
+        if all.first() == Some(&b) { return "Body 1".into(); }
         let n = self.part.step(b.step).map_or("Body".to_string(), |s| s.name.clone());
-        if self.shown.iter().filter(|s| s.solid.id.step == b.step).count() > 1 { format!("{n} {}", b.piece + 1) } else { n }
+        if all.iter().filter(|k| k.step == b.step).count() > 1 { format!("{n} {}", b.piece + 1) } else { n }
     }
     /// Volume in mm³, mass in grams and centre of mass of everything that shows.
     pub fn mass(&self) -> Option<(f64, f64, Vec3)> { if let Some(a) = &self.asm { return Some(a.mass(None)).filter(|m| m.1 > 0.0); } mass_of(&self.part, &self.shown) }

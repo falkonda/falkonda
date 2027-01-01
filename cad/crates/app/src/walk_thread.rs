@@ -53,7 +53,7 @@ fn bores_and_nuts() {
     assert_eq!(d.coils(), 1, "{}", d.told());
     let was = d.volume();
     // a plain bore gets the thread that goes with it
-    d.go("key H; click ⌀; click On top").hit(15.0, 0.0, 10.0).go("key Enter; key Esc");
+    d.go("key H; click Own size; click On top").hit(15.0, 0.0, 10.0).go("key Enter; key Esc");
     let d5 = d.app().work().unwrap().part.steps.last().unwrap().id;
     d.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(d5, app_doc::Key::new("d")), "5")).unwrap();
     d.go("wait 300");

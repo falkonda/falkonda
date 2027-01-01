@@ -493,8 +493,9 @@ impl System {
         for (j, p) in points.into_iter().enumerate() { if p != NONE { (of[2 * j], of[2 * j + 1]) = (2 * p, 2 * p + 1); } }
         if r != NONE { of[if form == Form::Length { 4 } else { 6 }] = r; }
         if s != NONE { of[5] = s; }
-        // below this length the last digits of its ends decide where a line points
-        let blind = (1e-13 * self.size).max(1e-12);
+        // Below this length it is chance where a line points, as places are that exact at best. A drag that makes a line vanish stops
+        // right there, so the length must not change a little with the size of the sketch: it is the same for all up to a metre.
+        let blind = 1e-10 * 10f64.powi((self.size / 1000.0).log10().ceil().max(0.0) as i32);
         self.eqs.push(Equation { form, of, k: [k[0], k[1], k[2], blind, 0.0], owner, quiet: false });
     }
     /// How long the shorter of two lines is. That turns the angle between them into mm.

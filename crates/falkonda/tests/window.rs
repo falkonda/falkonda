@@ -72,6 +72,14 @@ fn a_board_follows_its_case_and_the_case_the_board() {
 }
 
 #[test]
+fn a_problem_with_a_board_is_told_on_the_same_page() {
+    let h = Home::new("tell");
+    let b = h.board();
+    let out = h.go(&format!("open {}; key Ctrl K; type report; key Enter; wait 100; words", b.display()));
+    assert!(says(&out, "Tell us") && says(&out, "Go on in the browser"), "{out}");
+}
+
+#[test]
 fn the_first_page_leads_to_the_lessons_and_to_old_folders() {
     let h = Home::new("begin");
     let out = h.go("home; words; click Build your first board; words");

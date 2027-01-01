@@ -14,7 +14,7 @@ impl Fix {
     pub fn say(&self) -> String {
         match self {
             Self::Machine(id) => format!("Use the {}", crate::machine(id).short), Self::Hold(Hold::Board) => "Mill it out of a plate".into(), Self::Hold(Hold::Vise) => "Hold it in a vise".into(), Self::Both => "Mill both sides".into(), Self::Turn => "Turn it by 90°".into(),
-            Self::Side(s) => format!("Leave {} mm around it", num(*s, 0)), Self::Hurry(h) => format!("Feed at {} %", num(h * 100.0, 0)), Self::Tabs => "Leave bridges".into(), Self::AnyTool => "Take other tools too".into(), Self::AllSteps => "Do all steps".into(),
+            Self::Side(s) => format!("Leave {} mm around it", num(*s, 0)), Self::Hurry(h) => format!("Feed at {} %", num(h * 100.0, 0)), Self::Tabs => "Leave tabs".into(), Self::AnyTool => "Take other tools too".into(), Self::AllSteps => "Do all steps".into(),
         }
     }
 }
@@ -96,7 +96,7 @@ pub fn checks(p: &Plan, files: &[File], r: &Report) -> Vec<Check> {
     }
     if !round.is_empty() { let (side, at) = spots(&round); let d = p.sides[side].ops.iter().filter(|o| o.on && o.tool.kind == Kind::Flat).map(|o| o.tool.d).fold(f64::INFINITY, f64::min); add(Warn, format!("Sharp inside corners stay round, with a radius of {} mm. A round tool can't do them", num(d / 2.0, 2)), side, at, None); }
     for (i, s) in p.sides.iter().enumerate() { if !s.pointed.is_empty() { add(Warn, format!("The drill leaves a cone at the bottom of {}", if s.pointed.len() == 1 { "a hole that is drawn flat".into() } else { format!("{} holes that are drawn flat", s.pointed.len()) }), i, s.pointed.iter().map(|h| { let h = &s.part.holes[*h]; [h.mid[0], h.mid[1], h.top] }).collect(), None); } }
-    if p.hold == Hold::Board && p.job.tabs == Some(false) { add(Warn, "Without bridges the part comes loose at the last cut and can be thrown. Stick it down with tape on the whole face".into(), p.sides.len() - 1, mid(p.sides.len() - 1), Some(Fix::Tabs)); }
+    if p.hold == Hold::Board && p.job.tabs == Some(false) { add(Warn, "Without tabs the part comes loose at the last cut and can be thrown. Stick it down with tape on the whole face".into(), p.sides.len() - 1, mid(p.sides.len() - 1), Some(Fix::Tabs)); }
     // tools and material
     let slow: Vec<String> = { let mut v: Vec<String> = p.sides.iter().flat_map(|s| &s.ops).filter(|o| o.on && o.run.held == Some(Held::Slow)).map(|o| lower(&o.tool.name())).collect(); v.dedup(); v };
     if !slow.is_empty() { add(Warn, format!("The spindle can't turn slowly enough for the {} in {}. It gets hot and wears quickly", slow[0], lower(p.job.stuff.name)), 0, vec![], machines().find(|q| q.turns[0] < 1500.0 && q.stiff > m.stiff).map(|q| Fix::Machine(q.id))); }
@@ -141,7 +141,7 @@ pub fn sheet(p: &Plan, files: &[File], checks: &[Check], name: &str) -> String {
             let t: Vec<String> = f.tools.iter().map(|t| format!("T{}", t + 1)).collect();
             if p.control().one_each() { step(format!("Put in {} ({}), set Z 0 again, and run file {}: {}.{}", t[0], all[f.tools[0]].name(), k + 1, f.name, p.control().end())); } else { step(format!("Measure the lengths of {}, then run {}.{}", t.join(", "), f.name, p.control().end())); }
         }
-        if !s.tabs.is_empty() { step(format!("The part hangs on {} bridges, {} mm thick. Cut them and file the edge smooth.", s.tabs.len(), num(s.tabs[0].top, 1))); }
+        if !s.tabs.is_empty() { step(format!("The part hangs on {} tabs, {} mm thick. Cut them and file the edge smooth.", s.tabs.len(), num(s.tabs[0].top, 1))); }
         if s.ops.iter().any(|q| q.on && q.step == Step::Drill) && i + 1 == p.sides.len() { step("Threads are cut by hand afterwards.".into()); }
     }
     if checks.iter().any(|c| c.grade != Grade::Good) { let _ = writeln!(o, "\nTo know first\n"); for c in checks.iter().filter(|c| c.grade != Grade::Good) { let _ = writeln!(o, "  {} {}", if c.grade == Grade::Bad { "STOP:" } else { "-" }, c.say); } }

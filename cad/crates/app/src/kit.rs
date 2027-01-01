@@ -89,7 +89,7 @@ pub fn knob(t: T, on: bool) -> El {
 pub fn select(t: T, key: &'static str, sw: Option<Color>, name: &str, high: f32, open: impl Fn(&mut App, u64) + 'static) -> El {
     let k = el::key(key);
     row().id(key).h(high).shrink(1.0).pads(0.0, 6.0, 0.0, 10.0).gap(6.0).round(R2).fill(t.field).ring(0.5, t.line).hover_ring(1.0, t.blue_line).cursor(Cursor::Hand).click(act(move |a| open(a, k)))
-        .maybe(sw.map(|c| row().size(13.0, 13.0).round(6.5).fill(c).rim(1.0, rgba(0, 0, 0, 0.22))))
+        .maybe(sw.map(|c| row().size(13.0, 13.0).round(6.5).fill(c).rim(1.0, t.edge())))
         .kid(text(name, mid()).grow(1.0)).kid(icon("down", 16.0).ink(t.ink3))
 }
 
@@ -148,7 +148,7 @@ pub fn menu_list(t: T, list: &[Entry]) -> El {
 
         let does = e.does.clone();
         let r = row().id(("entry", i)).min_h(32.0).pad(9.0, 4.0).gap(9.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| { a.menu = None; (does.0)(a); }))
-            .maybe(e.icon.map(|n| icon(n, 20.0))).maybe(e.swatch.map(|c| row().size(13.0, 13.0).round(6.5).fill(c).rim(1.0, rgba(0, 0, 0, 0.22))))
+            .maybe(e.icon.map(|n| icon(n, 20.0))).maybe(e.swatch.map(|c| row().size(13.0, 13.0).round(6.5).fill(c).rim(1.0, t.edge())))
             .kid(col().grow(1.0).kid(text(e.name.clone(), body())).maybe((!e.hint.is_empty()).then(|| text(e.hint.clone(), small()).ink(t.ink3))))
             .maybe((!e.value.is_empty()).then(|| text(e.value.clone(), small()).ink(t.ink3).shrink(0.0)))
             .maybe((!e.key.is_empty()).then(|| keys(t, &e.key).margin(0.0, 0.0, 0.0, 14.0)))

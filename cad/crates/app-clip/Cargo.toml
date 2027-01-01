@@ -1,0 +1,19 @@
+[package]
+name = "app-clip"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Films, pictures and sound of others: what is in their files, picture by picture and as samples."
+
+[lints]
+workspace = true
+
+[dependencies]
+rayon = "1"
+# Rust only. Young crates, so their versions are pinned, and tests hold them against what went in
+rust_h265 = "=0.5.0"
+rusty_aac = "=2.3.1"
+rusty_h264-common = { version = "=1.0.0", default-features = false }
+rusty_h264-decoder = { version = "=1.0.0", default-features = false, features = ["std"] }
+rusty_mp3 = "=1.9.0"
