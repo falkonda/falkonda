@@ -55,6 +55,8 @@ pub enum Icon {
     Move,
     /// A new version of the app.
     Newer,
+    /// Something to be told to those who make the app.
+    Letter,
     Panels,
     Part,
     Plug,
@@ -349,6 +351,7 @@ impl Icon {
             Icon::Note => "M4 20 L10 13 M4 15.5 L4 20 L8.5 20 M11 4 L20 4 L20 13 L11 13 Z",
             Icon::Bus => "M4 7 L13 7 L13 20 M4 11 L9 11 L9 20 M17 4 L20 7 M13 12 L17 8 L20 8",
             Icon::Check => "M5 12.5 L10 17.5 L19 7",
+            Icon::Letter => "M3.5 6 L20.5 6 L20.5 18 L3.5 18 Z M4 6.5 L12 13 L20 6.5",
             Icon::Newer => {
                 "M20 12 C20 16.4 16.4 20 12 20 C7.6 20 4 16.4 4 12 C4 7.6 7.6 4 12 4 \
                  C16.4 4 20 7.6 20 12 Z M12 16 L12 8.5 M8.8 11.5 L12 8.3 L15.2 11.5"
@@ -510,7 +513,7 @@ mod tests {
             Plots, Heat, Spark, Broken, Hourglass, Battery, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
             Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning,
-            Meter, Tools,
+            Meter, Tools, Letter,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");
             let p = icon.pixels(24);
