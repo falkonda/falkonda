@@ -182,8 +182,7 @@ impl App {
             }
             let more = if list.len() > 4 { say!(" and others") } else { Said::default() };
             list.truncate(4);
-            let gap = if says.is_empty() { Said::default() } else { say!(". ") };
-            says += say!("{gap}{what} {}{more}", list.join(", "));
+            says = says.then(say!("{what} {}{more}", list.join(", ")), ". ");
         }
         self.tell(says, false);
         self.footprints_are_given();

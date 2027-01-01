@@ -16279,11 +16279,8 @@ No library has the footprint named for
 and others
 ~ und andere
 
-.
-~ . 
-
-{gap}{what} {1}{more}
-~ {gap}{what} {1}{more}
+{what} {1}{more}
+~ {what} {1}{more}
 
 # ---- variants
 
@@ -16541,13 +16538,13 @@ The whole board
 Most tracks of a layer run
 ~ Die meisten Leiterbahnen einer Lage verlaufen
 
-down
-~ nach unten
+down @route
+~ senkrecht
 
-across
+across @route
 ~ waagerecht
 
-freely
+freely @route
 ~ frei
 
 A via is worth
@@ -24100,6 +24097,9 @@ to the left
 
 up
 ~ nach oben
+
+down
+~ nach unten
 
 The opening is large enough: move it {by}.
 ~ Die Öffnung ist groß genug: {by} verschieben.

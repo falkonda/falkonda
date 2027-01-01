@@ -1041,19 +1041,19 @@ The board gave it up.
 # ---- copper
 
 Lines
-?
+~ 线条
 
 Tracks
 ~ 走线
 
 Filled rectangles
-?
+~ 填充矩形
 
 Filled shapes
-?
+~ 填充图形
 
 Dashed outlines
-?
+~ 虚线轮廓
 
 Cavities in the board for embedded parts, which KiCad boards can not have
 ~ 用于埋入元件的电路板空腔，KiCad 电路板不支持
@@ -1098,7 +1098,7 @@ Nets without a name got one
 ~ 没有名称的网络已获得名称
 
 {1} on layers the board does not have
-?
+~ {1}，所在的层电路板上没有
 
 # ---- pads
 
@@ -2611,7 +2611,7 @@ the next layer is too close for a drill to stop in between
 ~ {holes}，从 {1} 到 {2}，直径 {3} mm
 
 HOW FAST THE SIGNALS ARE
-?
+~ 信号有多快
 
 A board does not say it. Set the speed that yours have
 ~ 从电路板上看不出速度。请设置你的信号速度
@@ -2715,7 +2715,7 @@ A lot, as a ground should have
 ~ 很多，接地层就应如此
 
 LAYERS THAT GET DOTS
-?
+~ 会添加铜点的层
 
 by itself
 ~ 自动
@@ -9067,7 +9067,7 @@ Sawtooth
 ~ 锯齿形
 
 {1} pair
-?
+~ {1} 差分对
 
 {1} ps
 ~ {1} ps
@@ -10077,7 +10077,7 @@ Works offline
 ~ 可离线使用
 
 Address of a pack: https://…
-?
+~ 库包的地址：https://…
 
 A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.
 ~ 以文件形式得到的库包，拖到这里即可。有网址的库包，在你使用某个元件时才加载它。要离线使用，请全部加载。
@@ -10179,7 +10179,7 @@ Make the pack
 ~ 制作库包
 
 Type the address of the pack first. It begins with https://
-?
+~ 请先输入库包的地址。它以 https:// 开头
 
 {name} is ready to be sent
 ~ {name} 可以发送了
@@ -10515,7 +10515,7 @@ Drop a design to open it, parts to add them, a drawing for the board's edge, or 
 ~ 拖入设计即可打开，拖入元件即可添加，也可以拖入板框图形或整个文件夹
 
 edited
-?
+~ 已更改
 
 Ctrl K
 ~ Ctrl K
@@ -10771,13 +10771,13 @@ as nets that have tracks stay where they are
 ~ {1}，原为 {2}
 
 THESE MOVE
-?
+~ 这些会更改
 
 {1}: {2} instead of {3}
 ~ {1}：{2}，原为 {3}
 
 THESE STAY, UNLESS YOU SAY ANY PIN WILL DO
-?
+~ 这些保持不变，除非你允许使用任意引脚
 
 {1} on {2}
 ~ {1}，在 {2}
@@ -10786,7 +10786,7 @@ Also nets with tracks, which are then laid again
 ~ 也包括已有走线的网络，之后会重新布线
 
 THESE STAY
-?
+~ 这些保持不变
 
 # ---- plain
 
@@ -13186,7 +13186,7 @@ Its page says nothing about such boards.
 ~ 它的网页没有提到这类电路板。
 
 chosen
-?
+~ 已选
 
 Take limits
 ~ 采用限值
@@ -14432,7 +14432,7 @@ The {1} pads you selected on {part} do the same
 ~ 你在 {part} 上选中的 {1} 个焊盘作用相同
 
 THESE MAY CHANGE
-?
+~ 这些可以更改
 
 # ---- switch_on
 
@@ -14684,7 +14684,7 @@ Take in newer parts
 ~ {n} 个元件现在与共享库一致。{undo} 撤消
 
 They could not be taken in: {1}
-?
+~ 无法带入它们：{1}
 
 Newer in the shared library
 ~ 共享库中更新的元件
@@ -14717,7 +14717,7 @@ Take in {1} parts
 ~ 。现在它在你自己的元件中
 
 {id} could not be saved in {1}: {2}{more}
-?
+~ 无法把 {id} 保存到 {1}：{2}{more}
 
 {1}, {c} times
 ~ {1}，{c} 次
@@ -16258,11 +16258,8 @@ No library has the footprint named for
 and others
 ~ 等
 
-.
-?
-
-{gap}{what} {1}{more}
-~ {gap}{what}{1}{more}
+{what} {1}{more}
+~ {what} {1}{more}
 
 # ---- variants
 
@@ -16431,7 +16428,7 @@ At most
 ~ 最多
 
 any
-?
+~ 任意
 
 Anywhere on the board
 ~ 电路板上任何位置
@@ -16520,14 +16517,14 @@ The whole board
 Most tracks of a layer run
 ~ 每层大多数走线的方向
 
-down
-?
+down @route
+~ 纵向
 
-across
-?
+across @route
+~ 横向
 
-freely
-?
+freely @route
+~ 自由
 
 A via is worth
 ~ 一个过孔相当于
@@ -17356,10 +17353,10 @@ The wishes cost something: {1}
 # ---- lib
 
 {what} of {1}
-?
+~ {1} 的 {what}
 
 pad {1} of {2}
-?
+~ {2} 的焊盘 {1}
 
 copper
 ~ 铜
@@ -18855,7 +18852,7 @@ a motor got lost
 ~ 丢失了一台电机
 
 the program uses what is missing: {1}
-?
+~ 程序使用了缺失的内容：{1}
 
 has no diodes in it against the kick of a motor, and there are none at its outputs. Without two at each it breaks sooner or later
 ~ 内部没有用于吸收电机反冲电压的二极管，输出端也没有。如果每个输出端不加两个二极管，它迟早会损坏
@@ -20662,7 +20659,7 @@ this item cannot be filled
 # ---- motion
 
 pictures cannot be put on the other side yet
-?
+~ 图片还不能放到另一面
 
 # ---- place
 
@@ -20675,19 +20672,19 @@ a variant needs a name
 ~ 变体需要一个名称
 
 only the schematic can leave a part off the board
-?
+~ 只有原理图才能把元件从电路板中去掉
 
 this file cannot say what is left out of simulations
-?
+~ 这个文件无法记录哪些不参与仿真
 
 parts have one name in all variants
-?
+~ 元件在所有变体中使用同一个名称
 
 this needs a file of KiCad 8 or newer: save it there once
-?
+~ 这需要 KiCad 8 或更新版本的文件：请先在那里保存一次
 
 this file has delays in an old form: save it with KiCad 10 once
-?
+~ 这个文件的延时采用旧格式：请用 KiCad 10 保存一次
 
 # ---- layers
 
@@ -20706,21 +20703,21 @@ Pads without a connection had no copper on this layer. KiCad does this on all in
 # ---- library
 
 Pads whose padstack is missing in the file
-~ 文件中缺少 padstack 的焊盘
+~ 文件中缺少焊盘叠层的焊盘
 
 # ---- mod
 
 Tracks or vias lie in areas that forbid them, so these areas now allow them
-?
+~ 走线或过孔位于禁止它们的区域中，所以这些区域现在允许它们
 
 Tracks without a width
-?
+~ 没有宽度的走线
 
 Vias whose padstack is missing in the file
-?
+~ 文件中缺少焊盘叠层的过孔
 
 Vias without a hole are pads now
-?
+~ 没有孔的过孔现在是焊盘
 
 # ---- models
 
@@ -20969,7 +20966,7 @@ This archive of CADSTAR is damaged, or ends too early. Export it again: File, Ex
 ~ 这个 CADSTAR 归档已损坏，或者过早结束。请重新导出：File, Export，格式选择 CADSTAR PCB Archive 或 CADSTAR Schematic Archive
 
 CADSTAR does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
-?
+~ CADSTAR 不测量丝印与焊盘、其他丝印和板边的距离，所以 KiCad 的这些检查已关闭
 
 # ---- library
 
@@ -22079,7 +22076,7 @@ This file of DipTrace is damaged, or its version ({version}) is one that cannot 
 ~ 这个 DipTrace 文件已损坏，或者它的版本 ({version}) 目前还无法读取。用另一个版本的 DipTrace 保存可能会有帮助
 
 DipTrace does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
-?
+~ DipTrace 不测量丝印与焊盘、其他丝印和板边的距离，所以 KiCad 的这些检查已关闭
 
 # ---- library
 
@@ -23549,13 +23546,13 @@ Files that could not be read
 ~ 无法读取的文件
 
 The footprints of the parts are not in the file, only their names. Each part has the name in its field "Package"
-?
+~ 元件的封装不在文件中，只有名称。每个元件的字段 "Package" 中写有该名称
 
 EasyEDA does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
-?
+~ EasyEDA 不区分供电引脚和用电引脚，所以对没有供电的电源输入的检查已关闭
 
 EasyEDA does not check the silkscreen, nor how near holes and copper are to each other and to the board's edge. These checks are off, and can be turned on in the board setup
-?
+~ EasyEDA 不检查丝印，也不检查孔和铜彼此之间以及到板边的距离。这些检查已关闭，可以在电路板设置中开启
 
 # ---- draw
 
@@ -23628,10 +23625,10 @@ Symbols for nets, ports and page frames are left out, because we have our own
 # ---- mod
 
 Parts of EasyEDA often call all their pins inputs, and do not tell those that give power, so the checks for inputs without a source are off
-?
+~ EasyEDA 的元件常把所有引脚都称为输入，也不说明哪些引脚供电，所以对没有来源的输入的检查已关闭
 
 EasyEDA does not check the silkscreen. These checks are off, and can be turned on in the board setup
-?
+~ EasyEDA 不检查丝印。这些检查已关闭，可以在电路板设置中开启
 
 # ---- sheet
 
@@ -23639,7 +23636,7 @@ Units of parts that are on no sheet, in the original too
 ~ 不在任何图纸上的元件单元，原文件中也是如此
 
 Power symbols without a name
-?
+~ 没有名称的电源符号
 
 Ports without a name, in the original too
 ~ 没有名称的端口，原文件中也是如此
@@ -24079,6 +24076,9 @@ to the left
 
 up
 ~ 向上
+
+down
+~ 向下
 
 The opening is large enough: move it {by}.
 ~ 开口已经够大：请移动它，{by}。
@@ -32740,7 +32740,7 @@ With {chip} in the chip it rings too low, at {1} MHz, and no capacitor can help.
 ~ 计入芯片内的 {chip} 后，它的谐振频率太低，为 {1} MHz，任何电容都无济于事。原因：匝数太多。大约 {turns} 匝合适。
 
 {1} uH and {ohms} ohms at {2} MHz, so its Q is {good}.
-~ {1} uH，在 {2} MHz 时为 {ohms} 欧姆，所以 Q 值{good}。
+~ {1} uH，在 {2} MHz 时为 {ohms} 欧姆，所以 Q 值为 {good}。
 
 To ring at {at} MHz it wants {wants} between its ends. Its own turns bring about {own}, and the capacitors on the board {1}.
 ~ 要在 {at} MHz 谐振，它的两端之间需要 {wants}。自身匝间约有 {own}，电路板上的电容有 {1}。
@@ -32807,44 +32807,44 @@ Of what gets in, {1} % go out into the air and the rest warms the board; {2} dBi
 ~ {1} GHz：当前为 {gain} dBi，不计匹配元件
 
 FCC 15.205 keeps this band free: {most} dBm may go out on average, so the chip may give {chip} dBm
-?
+~ FCC 15.205 要求这个频段保持空闲：平均最多可辐射 {most} dBm，所以芯片可输出 {chip} dBm
 
 FCC 15.247: at least 20 dB below the signal itself
-?
+~ FCC 15.247：至少比信号本身低 20 dB
 
 EN 300 328: -30 dBm may go out, so the chip may give {1} dBm
-?
+~ EN 300 328：可辐射 -30 dBm，所以芯片可输出 {1} dBm
 
 What is allowed there depends on the band and the country; no limit is built in for this one yet
-?
+~ 那里允许的值取决于频段和国家；这里还没有内置该频段的限值
 
 What your chip gives is in its data sheet. If that is more, a low-pass between chip and antenna helps.
-?
+~ 芯片的输出功率见数据手册。如果超出，在芯片与天线之间加低通滤波器会有帮助。
 
 # ---- network
 
 the circuit has no solution at {1} GHz
-?
+~ 电路在 {1} GHz 时没有解
 
 # ---- touchstone
 
 this is no Touchstone file: the line with # is missing
-?
+~ 这不是 Touchstone 文件：缺少带 # 的行
 
 `{word}` in the line with # is not known
-?
+~ 带 # 的行中的 `{word}` 未知
 
 line {line} has something that is no number
-?
+~ 第 {line} 行有不是数字的内容
 
 the number of values does not fit {ports} ports
-?
+~ 数值的数量与 {ports} 个端口不符
 
 {ports} ports can not be right
-?
+~ {ports} 个端口不可能正确
 
 the frequencies do not rise
-?
+~ 频率没有递增
 
 {kind}-parameters are not supported
-?
+~ 不支持 {kind} 参数
