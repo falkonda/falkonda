@@ -128,6 +128,11 @@ impl Outline {
         (1..=n).find(same).unwrap_or(n)
     }
 
+    /// How long a track this wide is for a steady current, which cuts the corners.
+    pub fn copper(&self, width: f64) -> f64 {
+        self.length() - self.cut() * width
+    }
+
     /// What corners take away from the length of the line in the middle, in widths: the current cuts them.
     fn cut(&self) -> f64 {
         let Outline::Sides(p) = self else { return 0.0 };

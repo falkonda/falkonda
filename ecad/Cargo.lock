@@ -3020,6 +3020,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-fields",
+ "ecad-sim",
+ "rayon",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
