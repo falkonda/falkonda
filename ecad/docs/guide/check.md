@@ -103,7 +103,7 @@ What the glass does is an estimate: nobody knows where its threads will lie unde
 
 ## Memory timing
 
-*This comes with the version after 0.8.0.*
+*This comes with the version after 0.8.1.*
 
 A DDR memory looks at its lines at one moment. Each line has to be there a little before it, and stay a little after it. The
 chips take most of that time. Your board gets the rest, and this tool says what is left over for each line.

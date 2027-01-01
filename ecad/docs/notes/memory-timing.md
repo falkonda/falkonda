@@ -34,6 +34,7 @@ They differ by 50 ps and more, and boards seldom tell them. `ecad memory BOARD -
 ## Repair (`repair.rs`)
 - Each line may come earlier or later by what it has to spare. That gives the lengths between which it is good, and `ecad_tune` with `Ask::Each` sets them. Lines that are good stay as they are.
 - A line that is too late gets shorter. If there is no shorter way, its strobe or clock gets longer instead, and the others of the byte only as far as they then need to. At most four rounds, and the board stays as it was if that does not help.
+- Whether a longer line cuts a copper area is looked at once, at the end. Only if one is cut, all is done again with that look at every step, which takes most of the time.
 - Echoes and neighbours can't be repaired by length. Then it says what would help.
 
 ## The router's goal
@@ -62,7 +63,8 @@ Public boards as their engineers drew them, and the same with one line made wron
 - **OpenRex works in reality, so this red is too strict.** Its command lines have no resistors at their ends and go to four chips. Echoes take up to 251 ps and neighbours up to 295 ps. Its real stack is unknown, so KiCad's usual one was taken. Neighbours are added up as if all switched at the worst moment, which seldom happens.
 - BeagleBone AI with D5 10 mm longer stays green: it had the time. A strobe alone 12 mm longer on the BeagleBone Black too.
 - On vme-wren parity at IC13 is −60 ps (echoes). It does not count.
-- Both BeagleBones routed anew by our autorouter are red: 8 of 55 ways on the Black (DDR_D1 −315 ps, a long way round) and 16 of 49 on the AI (−33 ps), by the old table. Repair on the Black brings it to 2, and says of DDR_D1 that it has to be routed again.
+- Both BeagleBones routed anew by our autorouter, by the old table, are red. The Black: 8 of 55 ways (DDR_D1 −315 ps, a long way round); repair leaves 2 in 11 s, and says of DDR_D1 that it has to be routed again. The AI: 15 and 8 of 52 ways (−33 ps) with three lines still open; repair leaves one line at each chip red, in 64 s, as there is no room to make it longer.
+- The AI showed a fault of all signal checks: a hole in the ball of a chip with no track on that layer, and a hole on a hole, counted as not connected. Its clock seemed to come 4.7 ns late. Mended in `wiring.rs` of `ecad-advice`; the boards of engineers above have the same numbers as before.
 - Boards: BeagleBone Black and AI (beagleboard.org), OpenRex from gitlab.com/jasuramme/imx6-openrex-kicad-port at cf7d5f9a, vme-wren from KiCad's demos. None of them lies in this repository.
 - To repeat it: `cargo run --release -p ecad-memory --example spoil -- BOARD NET MM OUT` makes a line longer, `--example arrive` prints when each line arrives.
 

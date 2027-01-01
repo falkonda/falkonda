@@ -36,7 +36,7 @@ Falkonda's own.
 | `F7` | design rule check: look for mistakes |
 | `Shift F7` | signal integrity and radio noise |
 | `Alt F7` | check differential pairs |
-| `Alt F9` | memory timing: does each line of a DDR memory arrive in time (after 0.8.0) |
+| `Alt F9` | memory timing: does each line of a DDR memory arrive in time (after 0.8.1) |
 | `F8` | update the board from the schematic |
 | `Shift F8` | auto-place and autoroute in one go |
 | `Alt F8` | compare layouts: smaller, cheaper or cooler |
