@@ -3,7 +3,7 @@
 use crate::person::Person;
 use ecad_app::app::Command;
 use ecad_app::document::Document;
-use ecad_app::input::Key;
+use ecad_app::input::{Button, Event, Key};
 use std::path::Path;
 use std::time::Duration;
 
@@ -62,7 +62,18 @@ fn a_frame_to_print() {
     waits(&mut p, |n| n > 0);
     p.presses(Key::Enter);
     waits(&mut p, |n| n == 0);
-    p.clicks_button("frame");
+    // The areas of the board follow the spots, and then it looks once more.
+    for _ in 0..20_000 {
+        if p.app.place_of_button("frame").is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+        p.wait(0.01);
+    }
+    let at = p.app.place_of_button("frame").unwrap();
+    p.does(Event::Pointer(at));
+    p.does(Event::Press(Button::Left));
+    p.does(Event::Release(Button::Left));
     // The button to show it comes when all is written.
     for _ in 0..60_000 {
         if p.app.place_of_button("Show the folder").is_some() {

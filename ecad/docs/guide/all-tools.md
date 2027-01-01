@@ -217,7 +217,7 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | **Panelize** |  | Several boards on one sheet, the same or different ones, to break apart later |
 | **Copper balancing** |  | Dots where a layer has too little copper, so that the board stays flat. |
 | **Backdrilling** |  | Finds holes whose unused ends harm fast signals, and has those drilled away. |
-| **Test points** |  | What needles reach, new spots for the rest, and a frame to print that tests your boards. |
+| **Test points** |  | Spots that needles can touch, and a frame to print that tests your boards. |
 | **Export STEP** |  | The board with all parts, for whoever draws its case |
 | **Export 3D PDF** |  | For somebody without a program for boards: they turn it in Acrobat. |
 | **Board bring-up** | `Shift F10` | Your real board is here: where to measure, and what is broken |

@@ -65,6 +65,8 @@ pub struct Probes {
     /// What was done, or what went wrong with it.
     said: Option<(String, bool)>,
     making: Option<Making>,
+    /// A frame was asked for, and the board changed meanwhile, such as by its areas that follow new spots.
+    again: bool,
     framed: Option<Framed>,
 }
 
@@ -101,6 +103,7 @@ impl App {
             exact: false,
             said: None,
             making: None,
+            again: false,
             framed: None,
         });
     }
@@ -163,6 +166,7 @@ impl App {
         }
         // The copper of the areas follows by itself soon after new spots.
         if !std::ptr::eq(page.of.as_ptr(), Arc::as_ptr(&board)) {
+            page.again |= page.making.is_some();
             (page.making, page.framed) = (None, None);
             self.look_for_probes(&mut page, board);
         }
@@ -237,7 +241,7 @@ impl App {
                         }
                     }
                     None if page.making.is_none() => {
-                        if self.ui.side_button("frame", foot.cut_right(144.0), "Make a test frame") {
+                        if self.ui.side_button("frame", foot.cut_right(144.0), "Make a test frame") || std::mem::take(&mut page.again) {
                             page.said = None;
                             page.making = self.make_frame(&page.wish, page.selected.as_ref().filter(|s| s.1).map(|s| &s.0));
                         }

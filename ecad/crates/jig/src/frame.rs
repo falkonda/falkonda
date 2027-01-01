@@ -175,6 +175,10 @@ fn apart(a: Pt, b: Pt) -> f64 {
 
 /// Points of a grid that lie in an area.
 fn inside(area: &PolySet, step: f64) -> Vec<Pt> {
+    // Nothing has no bounds.
+    if area.is_empty() {
+        return Vec::new();
+    }
     let r = area.bounds();
     let count = |a: Nm, b: Nm| ((f64::from(b - a) / MM / step) as i32).max(0);
     let mut out = Vec::new();
