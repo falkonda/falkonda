@@ -139,6 +139,17 @@ fn the_battery_is_what_somebody_says() {
     let d = drained(&[field, lamp.clone()], &asks("LiPo 1200 mAh")).unwrap().drain;
     near(d.mean, 3.7e-3, 0.02);
     assert!(drained(&[plug, lamp.clone()], &asks("a big one")).unwrap_err().contains("LiPo 1200 mAh"));
-    let mains = two("Connector_BarrelJack:BarrelJack", "J1", "12V", "+12V", "GND");
-    assert!(drained(&[mains, lamp.replace("+BATT", "+12V")], &Drains::default()).unwrap_err().contains("looks like a battery"));
+    // Where there is only another supply, a battery can take its place.
+    let jack = two("Connector_BarrelJack:BarrelJack", "J1", "12V", "+12V", "GND");
+    let heavy = lamp.replace("+BATT", "+12V");
+    let told = drained(&[jack.clone(), heavy.clone()], &Drains::default()).unwrap();
+    assert!(told.drain.battery.is_instead && told.drain.lasts().is_none(), "{:?}", told.drain.battery);
+    near(told.drain.mean, 12e-3, 0.02);
+    let d = drained(&[jack, heavy], &asks("8xAA")).unwrap().drain;
+    near(d.lasts().unwrap(), 2.2 / 12e-3 * 3600.0, 0.1);
+    // With a net by its name it goes even without a plug.
+    let chip = part("Package_SO:SOIC-8", "U7", "XYZ1234", &[("1", "+BATT", "VDD", "power_in"), ("4", "GND", "GND", "power_in"), ("5", "/A", "A", "input")]);
+    let told = drained(&[lamp, with(chip, "Load", "1mA")], &Drains { from: Some("+BATT".to_owned()), ..asks("LiPo 1200 mAh") }).unwrap();
+    assert_eq!(told.drain.battery.part, None);
+    near(told.drain.mean, 4.7e-3, 0.02);
 }

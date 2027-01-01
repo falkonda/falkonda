@@ -81,7 +81,9 @@ impl Live {
                 tally.early = Some(all);
             }
             let is_late = clock.elapsed() >= looks.patience;
-            if !has_program && seconds >= 2.0 {
+            // One that hangs on another supply never starts here.
+            let is_dark = seconds >= 3.0 && world.brains.iter().filter(|b| b.run.is_some()).all(|b| b.is_held());
+            if !has_program && seconds >= 2.0 || is_dark {
                 break Rhythm::Plain;
             }
             let rounds = tally.falls.saturating_sub(1);
@@ -92,8 +94,12 @@ impl Live {
                 }
             }
             let is_awake = tally.falls == 0 && seconds >= AWAKE.max(looks.seconds);
-            if is_awake || seconds > 1.5 && clock.elapsed() >= 3 * looks.patience {
+            if is_awake || seconds > 1.5 && tally.falls == 0 && clock.elapsed() >= looks.patience {
                 break Rhythm::Never;
+            }
+            // Something keeps it from being leapt over, and it sleeps for long.
+            if tally.falls > 0 && clock.elapsed() >= 3 * looks.patience {
+                break Rhythm::Forever;
             }
         };
         self.all_seen(rhythm)
@@ -124,7 +130,7 @@ impl Live {
         for brain in world.brains.iter().filter(|b| b.run.is_some()) {
             let says = match brain.trouble() {
                 Some(why) => format!("its program went wrong: {why}"),
-                None if brain.is_held() => "it is held in reset or gets too little voltage, so its program never ran".to_owned(),
+                None if brain.is_held() => "it gets nothing or too little from this battery, or is held in reset, so its program never ran".to_owned(),
                 None if brain.is_other() => "it runs what its maker put in, as its pin BOOT0 is high, and not the program".to_owned(),
                 None if brain.waits() => format!("it waits for a new program, as {} was low when it started", brain.chip.button()),
                 None => {

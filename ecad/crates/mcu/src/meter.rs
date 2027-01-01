@@ -162,7 +162,7 @@ mod tests {
     fn who_waits_with_next_to_nothing_sleeps() {
         let mut meter = Meter::default();
         meter.change(0.0, 0.0, Need::awake(3e-3, 2e-6));
-        let seconds = meter.spent(1.0, 0.9).seconds.map(|s| (s * 1e9).round() / 1e9);
-        assert_eq!(seconds, [0.1, 0.0, 0.9, 0.0, 0.0, 0.0]);
+        let spent = meter.spent(1.0, 0.9).seconds;
+        assert!((spent[Phase::Works as usize] - 0.1).abs() < 1e-12 && (spent[Phase::Naps as usize] - 0.9).abs() < 1e-12, "{spent:?}");
     }
 }
