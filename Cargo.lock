@@ -1837,6 +1837,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -2206,8 +2207,8 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
- "ecad-gerber",
  "ecad-geom",
+ "ecad-gerber",
  "ecad-import",
  "ecad-pads",
  "ecad-pcad",
@@ -5305,7 +5306,6 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
- "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",

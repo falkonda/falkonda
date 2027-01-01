@@ -41,6 +41,8 @@ mod hand;
 mod inside;
 mod jobs;
 mod keep;
+mod large;
+mod large_board;
 mod lay;
 mod lengths;
 mod live;

@@ -6,7 +6,7 @@ use crate::layers::{told, with_planes};
 use ecad_board::{Board, EditError, Footprint, Layer};
 use ecad_classes::{Plan, Scope, plan};
 use ecad_geom::{MM, Pt, Rect};
-use ecad_repeat::wholes;
+use ecad_repeat::{Whole, are_waiting, wholes};
 use ecad_roles::{Drawn, Roles};
 use ecad_rules::Rules;
 use ecad_schematic::Design;
@@ -121,11 +121,16 @@ pub fn is_open(board: &Board) -> bool {
     is_bare(board) && (!has_outline(board) || placed(board).is_empty())
 }
 
+/// Finished circuits that wait for a place. On most boards none does, which is found out at once.
+fn waiting(board: &Board) -> Vec<Whole> {
+    if are_waiting(board) { wholes(board, &Roles::of(board)) } else { Vec::new() }
+}
+
 /// Whether there are no tracks, but for those of finished circuits that wait for a place.
 fn is_bare(board: &Board) -> bool {
     let copper = || board.tracks.iter().map(|t| t.node).chain(board.vias.iter().map(|v| v.node));
     copper().next().is_none() || {
-        let waiting: HashSet<NodeId> = wholes(board, &Roles::of(board)).into_iter().flat_map(|w| w.others).collect();
+        let waiting: HashSet<NodeId> = waiting(board).into_iter().flat_map(|w| w.others).collect();
         copper().all(|n| waiting.contains(&n))
     }
 }
@@ -164,7 +169,7 @@ pub(crate) fn placed(board: &Board) -> HashSet<NodeId> {
         return all.filter(|f| f.locked).map(|f| f.node).collect();
     }
     // Finished circuits beside the board have tracks, but no place.
-    let waiting = if is_bare { Vec::new() } else { wholes(board, &Roles::of(board)) };
+    let waiting = if is_bare { Vec::new() } else { waiting(board) };
     let waiting: HashSet<NodeId> = waiting.iter().flat_map(|w| &w.parts).map(|&p| board.footprints[p].node).collect();
     let ends = board.tracks.iter().flat_map(|t| [t.start, t.end]).chain(board.vias.iter().map(|v| v.position));
     let ends: Vec<Pt> = ends.collect();

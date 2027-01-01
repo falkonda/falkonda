@@ -5,6 +5,7 @@ use crate::aside::Aside;
 use crate::camera::Point;
 use crate::change::{Editable, middle, nearest};
 use crate::clashes::{Clashes, Load, Stand};
+use crate::coming::{Coming, Ready, Then};
 use crate::document::{Document, Target};
 use crate::facts::Unit;
 use crate::follow::{Followers, Way};
@@ -248,6 +249,17 @@ impl Moving {
     pub fn load(&self) -> Load {
         let (nodes, followers) = (self.nodes.clone(), self.followers.clone());
         Load { nodes, followers, about: self.anchor, copy: self.copy }
+    }
+
+    /// Puts it down with its tracks as the router found them for this place, if it did.
+    pub fn with_tracks(&self) -> Option<impl FnOnce(&mut Edit) -> Result<(), EditError> + Send + use<>> {
+        let changes = self.aside.as_ref()?.at(&self.stand())?.changes();
+        let (stand, about, nodes) = (self.stand(), self.anchor, self.found.nodes.clone());
+        Some(move |e: &mut Edit| {
+            // They are numbered as on the board before, so they come first.
+            changes.apply(e)?;
+            Way { steps: &stand.steps, about, by: stand.by }.apply(e, &nodes)
+        })
     }
 
     /// The place that follows the pointer.
@@ -603,13 +615,8 @@ impl App {
         }
         let held = if m.copy { Vec::new() } else { self.held(&m.nodes) };
         let before = self.doc.as_ref().map(|d| d.board.clone());
-        if let Some(answer) = m.aside.as_ref().and_then(|a| a.at(&m.stand())) {
-            self.change(label, |e| {
-                // They are numbered as on the board now, so they come first.
-                answer.changes().apply(e)?;
-                m.way().apply(e, &m.found.nodes)?;
-                Ok(None)
-            });
+        if let Some(put) = m.with_tracks() {
+            self.change(label, |e| put(e).map(|()| None));
             self.keep_up(label, held);
             return self.push_after(before);
         }
@@ -622,6 +629,18 @@ impl App {
             m.way().apply(e, copies.as_deref().unwrap_or(&m.nodes))?;
             Ok(copies)
         });
+        self.keep_up(label, held);
+        self.push_after(before);
+    }
+
+    /// The same with the board that was worked out for it.
+    pub(crate) fn put_ready(&mut self, m: &Moving, ready: Box<Ready>) {
+        let (label, held) = (m.label(), self.held(&m.nodes));
+        let before = self.doc.as_ref().map(|d| d.board.clone());
+        let Some(doc) = &mut self.doc else { return };
+        doc.take_ready(ready);
+        doc.versions.went_on();
+        self.after_change();
         self.keep_up(label, held);
         self.push_after(before);
     }
@@ -651,6 +670,7 @@ impl App {
         label: &str,
         f: impl FnOnce(&mut Edit) -> Result<Option<Vec<NodeId>>, EditError>,
     ) {
+        self.settle_change();
         if self.refuses() {
             return;
         }
@@ -832,10 +852,49 @@ impl App {
     }
 
     pub(crate) fn undo_or_redo(&mut self, back: bool) {
+        self.undo_or_redo_soon(back);
+        self.settle_change();
+    }
+
+    /// Does not wait for it on a large board, see `coming.rs`.
+    pub(crate) fn undo_or_redo_soon(&mut self, back: bool) {
+        self.settle_change();
         let Some(doc) = &mut self.doc else { return };
+        let next = if back { doc.board.next_undo() } else { doc.board.next_redo() };
+        if let Some(label) = next.filter(|_| doc.is_large()).map(str::to_owned) {
+            let step = move |board: &mut Board| {
+                let _ = if back { board.undo() } else { board.redo() };
+                Ok(())
+            };
+            let coming = Coming::new(doc, Then::Step { back, label }, step, &self.wake);
+            self.coming = Some(coming);
+            return self.look_at_coming();
+        }
         let before = doc.pages.as_ref().map(|p| p.path().to_owned());
         let unsure = doc.filling.is_old() || doc.filling.is_busy();
-        let (done, word) = if back { (doc.undo(), "Undone") } else { (doc.redo(), "Done again") };
+        let done = if back { doc.undo() } else { doc.redo() };
+        self.stepped(back, done, before, unsure);
+    }
+
+    /// The step was made in the background, or has to be made now if that failed.
+    pub(crate) fn step_with(&mut self, back: bool, label: String, ready: Option<Box<Ready>>) {
+        let Some(doc) = &mut self.doc else { return };
+        let unsure = doc.filling.is_old() || doc.filling.is_busy();
+        let done = match ready {
+            Some(ready) => {
+                doc.take_ready(ready);
+                doc.versions.stepped(back);
+                Some(label)
+            }
+            None if back => doc.undo(),
+            None => doc.redo(),
+        };
+        self.stepped(back, done, None, unsure);
+    }
+
+    /// Says what was taken back or made again. `before` is the sheet that was shown.
+    fn stepped(&mut self, back: bool, done: Option<String>, before: Option<String>, unsure: bool) {
+        let word = if back { "Undone" } else { "Done again" };
         match done {
             Some(label) => {
                 // The change may have been on another sheet.

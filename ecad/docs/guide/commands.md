@@ -93,6 +93,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, of Gerber files, or of a whole folder of them |
 | `ecad convert FILE` | files of today from those of KiCad 5 and older |
 | `ecad show FILE` | shows it in the window, which goes along with each change |
+| `ecad speed BOARD` | how fast the window is on a board: opening, moving parts, filling, 3D. *After 0.8.0* |
 | `ecad roundtrip PATH` | reads and writes files, and checks that nothing changes |
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |
 | `ecad notices` | whose work is in Falkonda, and the licences |
