@@ -311,6 +311,7 @@ impl<'a> Router<'a> {
             maps.history[i] = 0.7;
         }
         crate::quiet::learn(task, &mut maps);
+        crate::balls::learn(task, &mut maps);
         Router {
             task,
             sheets,
@@ -1362,7 +1363,7 @@ impl<'a> Router<'a> {
             }
             self.say(|| format!("round {round}: {} nets, {fights} wires in conflict, {} missing, {:.0} mm, {:.0} s of searches", again.len(), self.missing(), self.length(), self.searching));
             self.say_what_it_holds();
-            if self.log && self.task.is_huge() && round % 4 == 1 {
+            if self.log && (self.task.is_huge() && round % 4 == 1) {
                 self.say_where_all_fight(nets);
             }
             self.watch.set(self.wanted.saturating_sub(self.missing() + fights as u32), self.wanted);
@@ -2435,6 +2436,7 @@ impl<'a> Router<'a> {
 
     /// Gives a net the ways back that it had before.
     pub fn put_back(&mut self, net: u32, old: NetRoute) {
+        self.free_lines(net);
         self.maps.change(&self.routes[net as usize].spans, &old.spans);
         self.routes[net as usize] = old;
     }
@@ -2516,6 +2518,27 @@ impl<'a> Router<'a> {
             self.stay.insert(net);
         }
         self.say(|| format!("the planes of net {net} have no copper at {count} points where it was expected"));
+    }
+
+    /// For looking at it: what it knows of a net around a place.
+    pub fn told_of(&self, net: u32, at: Vec2) -> String {
+        let sheet = self.maps.grid.sheet;
+        let mut out = String::new();
+        for n in self.nets().into_iter().filter(|&n| self.task.on_board(n) == net) {
+            let route = &self.routes[n as usize];
+            out += &format!("\n    net {n}: missing {}, regions {:?}, {} wires", route.missing, route.regions, route.wires.len());
+            for &p in &self.task.nets[n as usize].pins {
+                let q = &self.task.pins[p as usize];
+                out += &format!("\n      pin {p} at ({:.3}, {:.3}) pad {} group {} layers {:b}", q.center.x / 1e6, q.center.y / 1e6, q.is_pad, q.group, q.layers());
+            }
+            for w in &route.wires {
+                let point = |k: u32| (self.maps.grid.point(k as usize % sheet), k as usize / sheet);
+                let (a, b) = (point(w.nodes[0]), point(w.nodes[w.nodes.len() - 1]));
+                let near = w.nodes.iter().map(|&k| (point(k).0 - at).length()).fold(f64::MAX, f64::min);
+                out += &format!("\n      wire of {} from ({:.3}, {:.3}) on {} to ({:.3}, {:.3}) on {}, pins {:?}, {:.3} away", w.nodes.len(), a.0.x / 1e6, a.0.y / 1e6, a.1, b.0.x / 1e6, b.0.y / 1e6, b.1, w.pins.each_ref().map(|p| p.as_ref().map(|p| p.0)), near / 1e6);
+            }
+        }
+        out
     }
 
     /// Takes away a wire, and what leads nowhere without it.

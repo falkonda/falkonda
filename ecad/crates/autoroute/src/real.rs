@@ -38,6 +38,9 @@ pub fn look<'a>(router: &mut Router<'a>, tidy: &Tidy<'a>, board: &Board, rules: 
     gaps.retain(|g| own.contains(&g.net.0));
     for g in &gaps {
         router.say(|| format!("open: {} from {:?} to {:?}{}", board.nets[g.net.0 as usize], g.ends[0], g.ends[1], beside(tidy, g)));
+        if (g.ends[0].at.vec() - g.ends[1].at.vec()).length() < 500_000.0 {
+            router.say(|| router.told_of(g.net.0, g.ends[0].at.vec()));
+        }
     }
     let nets: BTreeSet<NetId> = gaps.iter().map(|g| g.net).collect();
     for net in nets {

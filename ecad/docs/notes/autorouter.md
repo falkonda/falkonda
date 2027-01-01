@@ -102,6 +102,22 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 - Tried and dropped: the usual price from the start for nets whose balls all lie in the two outer rows. After 30 rounds 65 wires still fought, and 28 connections had no way.
 - Looking at it helped more than numbers: draw the wires of a round, those that fight on another layer, as a board of their own.
 
+### Leading the balls out first (`fanout`)
+- Before anything else is routed, each ball that is not at the rim of its chip gets a short track to a via of its own between four balls (`Task::sites`, from `balls::find_sites`), as
+  engineers do it. The search found that pattern only by accident: a via beside it looks just as good to a net alone, and shuts a lane that 20 others need. CERN's cute (8 layers) had
+  8 to 11 open connections after 500 s before, and none after 104 s now. On the VCU118 2,472 instead of 3,172 wires fight after the first round.
+- Who gets which place is a matching with the least price (`share`): outwards, and in the middle of the chip all to the same side, so that straight lanes stay free between the vias. Balls
+  of one net may share a via, or join a ball of their net at the rim. What is left goes over to a via or ball of its net beside it. All 1,830 balls of the FPGA on the VCU118 and all balls of
+  its memory chips have one.
+- Between the two halves of a memory chip there are places too: two balls beside it are enough.
+- Only the outermost row stays on top. Letting as many rows stay as tracks fit between the balls was worse: cute took twice as long and left one open.
+- The ring of a via may touch a pad of its own net if the hole stays 80 µm away from it (`World::may_touch_own`), only here. With 0.8 mm from ball to ball there is often no other room.
+- The tracks and vias are copper of the board from then on. So ways have to be able to start at vias on any layer (`Pin.node`, `parts::take_net_apart`), pairs too (`pairs::way_down`), and
+  `ends::trim` has to know them, or it cuts off what ends there.
+- Tried and dropped: both balls of a pair down or both on top (cute: 2 open); a rough plan of layers and lanes for the whole board first (it found the same fights as the first rounds,
+  only later).
+- Pairs that find no way as a pair are planned again as two single lines, with all others still there. Before, they only got their turn when everybody else had settled.
+
 ## A better way at the expense of others (`trade`)
 - When ways get better, each net looks only between all others. So a line stays below the board because of a neighbour that could just as well go elsewhere. Now a net that would have a much better way alone gets it, up to ten others in its way look for a new one, and all that is kept only if the sum is better.
 - (`buses.rs`: places close to a line are counted, not collected again for each. On two-layer boards with a plug of 40 pins that had taken 6 s of 7.)

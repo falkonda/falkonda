@@ -304,7 +304,7 @@ pub fn around(router: &mut Router<'_>, made: &[Laid], board: &Board, rules: &Rul
             if own.routes[n as usize].missing > 0 && is_known {
                 out.extend(own.open(n).into_iter().map(|o| Stuck { net, from: o.from, to: o.to, is_missing: true, shut_by: shut_by(own, made, n, [o.from, o.to]) }));
             } else if task.nets[n as usize].part_of.is_some() && own.has_detour(n) {
-                let pads = || task.nets[n as usize].pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.is_pad).map(|p| p.center);
+                let pads = || task.nets[n as usize].pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.is_pad || p.layers().count_ones() > 1).map(|p| p.center);
                 let is_of_gate = |at: &Vec2| made.iter().any(|m| m.is_shut() && m.gates.iter().any(|g| g.is_open() && g.pads.iter().any(|p| (*p - *at).length() < 1.0)));
                 out.extend(pads().find(is_of_gate).map(|at| Stuck { net, from: at, to: at, is_missing: false, shut_by: Vec::new() }));
             }
@@ -349,7 +349,7 @@ pub fn around(router: &mut Router<'_>, made: &[Laid], board: &Board, rules: &Rul
     }
     own.improve_ways();
     *last = Some(own.ways());
-    Some(Ok(base.finish(&mut own, made, rules)))
+    Some(Ok(base.finish(&mut own, made, board, rules)))
 }
 
 /// Finishes what was the best before it had to stop.
@@ -359,7 +359,7 @@ pub fn finish(router: &mut Router<'_>, kept: Kept, board: &Board, rules: &Rules)
     let mut own = Router::after(router, &base.task, watch);
     own.goes_less_deep = router.goes_less_deep;
     own.take_back(kept.routes);
-    Some(base.finish(&mut own, &kept.made, rules))
+    Some(base.finish(&mut own, &kept.made, board, rules))
 }
 
 impl Base {
@@ -378,7 +378,8 @@ impl Base {
         Some(Base { paired, task, lines })
     }
 
-    fn finish(&self, own: &mut Router<'_>, made: &[Laid], rules: &Rules) -> Outcome {
+    /// `board` is the one without the lines.
+    fn finish(&self, own: &mut Router<'_>, made: &[Laid], board: &Board, rules: &Rules) -> Outcome {
         let mut lines = self.lines.clone();
         let mut out = outcome(own, &self.paired, rules);
         // Lines join two pads each. From open gates, they still have to get there.
@@ -394,7 +395,7 @@ impl Base {
         lines.vias.append(&mut out.copper.vias);
         // Other tracks of their nets may have come to the lines a bit further on.
         let is_plane = |_, _, _| false;
-        ends::trim(&self.task, &mut lines, count, &ends::Around { board: None, is_plane: &is_plane, open: &out.open });
+        ends::trim(&self.task, &mut lines, count, &ends::Around { board: Some(board), is_plane: &is_plane, open: &out.open });
         out.copper = lines;
         out
     }

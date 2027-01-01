@@ -1,6 +1,6 @@
 //! Exact distances between everything on the board, for the last word on what fits.
 
-use crate::task::{Gap, SLACK, Task, ViaSize};
+use crate::task::{Gap, LAST_SLACK, Task, ViaSize};
 use ecad_geom::{Nm, Rect, Vec2};
 use ecad_shape::Tree;
 use crate::solid::{closest, side_to_side};
@@ -54,9 +54,13 @@ pub struct World<'a> {
     rows: usize,
     reach: f64,
     widest_wall: f64,
+    /// Whether the ring of a via may touch a pad of its own net, as long as the solder mask between its hole and the pad is wide enough.
+    pub may_touch_own: bool,
 }
 
 const SQUARE: f64 = 1e6;
+/// So far from a pad a hole does not draw its solder off: factories make bridges of solder mask down to about this width.
+const HOLE_TO_PAD: f64 = 80_000.0;
 
 impl<'a> World<'a> {
     pub fn new(task: &'a Task) -> World<'a> {
@@ -85,6 +89,7 @@ impl<'a> World<'a> {
             rows,
             reach: widest(|g| g.track.max(g.via)).max(task.hole_to_copper).max(task.hole_gap),
             widest_wall: wall,
+            may_touch_own: false,
             task,
         }
     }
@@ -152,7 +157,7 @@ impl<'a> World<'a> {
     }
 
     pub fn fits(&self, p: &Piece) -> bool {
-        self.missing(p, false) <= SLACK
+        self.missing(p, false) <= LAST_SLACK
     }
 
     /// Where a track is most too close to something, and the way from there that leads away from it.
@@ -168,8 +173,8 @@ impl<'a> World<'a> {
                 let need = p.half + gap.track.min(self.partly(p.net, t));
                 let far = t.solid.distance_to_line(p.a, p.b, need);
                 let missing = need - far;
-                let is_worst = missing > SLACK && worst.is_none_or(|w| missing > w.0);
-                if is_worst && !t.is_behind_slot(p.a, p.b, far, need - SLACK, p.half + gap.air) {
+                let is_worst = missing > LAST_SLACK && worst.is_none_or(|w| missing > w.0);
+                if is_worst && !t.is_behind_slot(p.a, p.b, far, need - LAST_SLACK, p.half + gap.air) {
                     let at = closest_place(p, |q| t.solid.distance(q, need));
                     worst = Some((missing, at, t.solid.away(at, need).0));
                 }
@@ -187,7 +192,7 @@ impl<'a> World<'a> {
             }
             let far = side_to_side(p.a, p.b, o.a, o.b);
             let missing = need - far;
-            if missing > SLACK && worst.is_none_or(|w| missing > w.0) && !self.are_behind_slot(p, o, far, need, gap) {
+            if missing > LAST_SLACK && worst.is_none_or(|w| missing > w.0) && !self.are_behind_slot(p, o, far, need, gap) {
                 let at = closest_place(p, |q| side_to_side(q, q, o.a, o.b));
                 let from = at - closest(at, o.a, o.b);
                 let far = from.length();
@@ -211,8 +216,8 @@ impl<'a> World<'a> {
 
     /// Whether two pieces are so near only because a slot is between them.
     fn are_behind_slot(&self, p: &Piece, o: &Piece, far: f64, need: f64, gap: Gap) -> bool {
-        let is_far = far >= p.half + o.half + gap.air - SLACK;
-        is_far && self.task.cuts.as_ref().is_some_and(|c| !c.are_near([p.a, p.b], [o.a, o.b], need - SLACK))
+        let is_far = far >= p.half + o.half + gap.air - LAST_SLACK;
+        is_far && self.task.cuts.as_ref().is_some_and(|c| !c.are_near([p.a, p.b], [o.a, o.b], need - LAST_SLACK))
     }
 
     /// How far a piece that is in some areas has to stay away from another one with this number.
@@ -254,7 +259,7 @@ impl<'a> World<'a> {
 
     /// What a piece is too close to, for people who look for the reason.
     pub fn say_beside(&self, p: &Piece, own: Option<Handle>) -> String {
-        let mut worst = (SLACK, String::new());
+        let mut worst = (LAST_SLACK, String::new());
         self.look_beside(p, true, own, |missing, what| {
             if missing > worst.0 {
                 worst = (missing, what());
@@ -283,14 +288,14 @@ impl<'a> World<'a> {
                 need = need.max(p.drill / 2.0 + task.hole_to_copper);
             }
             let far = t.solid.distance_to_line(p.a, p.b, need);
-            if need - far > SLACK.max(worst) && t.is_behind_slot(p.a, p.b, far, need - SLACK, p.half + gap.air) {
+            if need - far > LAST_SLACK.max(worst) && t.is_behind_slot(p.a, p.b, far, need - LAST_SLACK, p.half + gap.air) {
                 return true;
             }
             worst = worst.max(need - far);
             tell(need - far, &|| format!("a thing of net {} on layers {}, {need:.0} needed", t.net, t.layers));
-            all || worst <= SLACK
+            all || worst <= LAST_SLACK
         });
-        if worst > SLACK && !all {
+        if worst > LAST_SLACK && !all {
             return worst;
         }
         if is_via {
@@ -299,17 +304,20 @@ impl<'a> World<'a> {
                 let need = h.radius + p.drill / 2.0 + h.gap;
                 worst = worst.max(need - side_to_side(p.a, p.b, h.a, h.b));
                 tell(need - side_to_side(p.a, p.b, h.a, h.b), &|| format!("a hole, {need:.0} needed"));
-                all || worst <= SLACK
+                all || worst <= LAST_SLACK
             });
             self.pads.visit(&near.grown(p.half as Nm + 1), |i| {
                 let pin = &task.pins[self.pad_pins[i] as usize];
                 if pin.net == p.net {
                     let short = (p.layers + 1 != 1 << task.layers.len()).then_some(p.layers);
-                    let misses = pin.misses(p.a, ViaSize { width: 2.0 * p.half, drill: p.drill }, short);
+                    let mut misses = pin.misses(p.a, ViaSize { width: 2.0 * p.half, drill: p.drill }, short);
+                    if self.may_touch_own && misses > 0.0 {
+                        misses = pin.misses(p.a, ViaSize { width: p.drill + 2.0 * HOLE_TO_PAD, drill: p.drill }, short);
+                    }
                     worst = worst.max(misses);
                     tell(misses, &|| format!("its own pad at {:?} on layers {}", pin.center, pin.layers()));
                 }
-                all || worst <= SLACK
+                all || worst <= LAST_SLACK
             });
         }
         // Only asked for where something is near.
@@ -349,12 +357,12 @@ impl<'a> World<'a> {
                         need
                     };
                     if need > 0.0 {
-                        if need - far > SLACK.max(worst) && self.are_behind_slot(p, o, far, need, gap) {
+                        if need - far > LAST_SLACK.max(worst) && self.are_behind_slot(p, o, far, need, gap) {
                             continue;
                         }
                         worst = worst.max(need - far);
                         tell(need - far, &|| format!("{o:?}, {need:.0} needed"));
-                        if !all && worst > SLACK {
+                        if !all && worst > LAST_SLACK {
                             return worst;
                         }
                     }

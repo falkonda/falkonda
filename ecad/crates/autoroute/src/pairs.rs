@@ -64,6 +64,8 @@ pub struct Pair {
     pub ruled: u32,
     /// The width and gap to take on each layer where the lines above find no room.
     pub narrow: Vec<(f64, f64)>,
+    /// How thin and how close together the rules let them be, for between the vias of large chips.
+    pub thin: Vec<(f64, f64)>,
     /// Whether its lines find their ways alone, because there is none where both have room.
     pub is_apart: bool,
     /// A bit for each area where rules want its lines further apart than they are elsewhere, and how far. They only part there,
@@ -183,7 +185,7 @@ pub fn find(board: &Board, intent: &Intent, checker: &Checker<'_>, layers: &[Lay
         let is_fast = net.ohms.is_some() || net.bus.is_fast();
         // What KiCad gives to all classes is not anyone's choice.
         let is_chosen = (class.get(Size::PairWidth), class.get(Size::PairGap)) != (Some(200_000), Some(250_000));
-        let mut pair = Pair { nets: [p.0, n.0], width: Vec::new(), gap: Vec::new(), clearance: Vec::new(), closest: Vec::new(), pad_clearance: 0.0, is_fast, ruled: 0, narrow: Vec::new(), is_apart: false, wide_in: 0, wide: 0.0 };
+        let mut pair = Pair { nets: [p.0, n.0], width: Vec::new(), gap: Vec::new(), clearance: Vec::new(), closest: Vec::new(), pad_clearance: 0.0, is_fast, ruled: 0, narrow: Vec::new(), thin: Vec::new(), is_apart: false, wide_in: 0, wide: 0.0 };
         let pads: Vec<Item<'_>> = Item::all(board).filter(|i| matches!(i, Item::Pad(..)) && (i.net() == Some(p) || i.net() == Some(n))).collect();
         for (l, &layer) in layers.iter().enumerate() {
             let track = |net: NetId| Track {
@@ -226,6 +228,7 @@ pub fn find(board: &Board, intent: &Intent, checker: &Checker<'_>, layers: &[Lay
             let usual = own.into_iter().chain(class.get(Size::TrackWidth)).min().unwrap_or(best.0);
             let slim = usual.min(best.0).clamp(least, most);
             pair.narrow.push((slim as f64, limit(own_gap.min(best.1)) as f64));
+            pair.thin.push((slim.min(least.max(88_000)) as f64, limit(clearance) as f64));
             pair.clearance.push(clearance as f64);
             pair.closest.push(limit(clearance).min(gap) as f64);
             for &item in &pads {
@@ -297,9 +300,11 @@ impl Task {
             let barred = (0..=last).filter(|l| !good.contains(l)).fold(own.barred, |b, l| b | 1 << l);
             let fat: Vec<f64> = (0..=last).map(|l| if good.contains(&l) { fat_on(l) } else { fat_on(0) }).collect();
             let pitch = good.iter().map(|&l| pair.pitch(l)).fold(0.0, f64::max);
+            // Between the vias of large chips they get thin and close, as engineers draw them.
+            let neck: Vec<f64> = (0..=last).map(|l| { let (width, gap) = pair.thin[l]; if good.contains(&l) { (CORNER * (width + gap) + width).min(fat[l]) } else { fat[l] } }).collect();
             let class = *classes.entry((base, fat.iter().map(|f| f.to_bits()).collect(), [pitch.to_bits(), pair.wide_in])).or_insert_with(|| self.add_class(base, &fat, pitch));
             let net = self.nets.len() as u32;
-            self.nets.push(Net { class, width: fat.clone(), neck: fat, narrow: 1.5, barred, dear, alone, goes_down, no_vias, whole, of_pair: Some(i), ..Default::default() });
+            self.nets.push(Net { class, width: fat, neck, narrow: 1.5, barred, dear, alone, goes_down, no_vias, whole, of_pair: Some(i), ..Default::default() });
             plans.push((i, net, stations));
         }
         let mut kept_out: Vec<(usize, u64)> = classes.iter().map(|((.., [_, areas]), &class)| (class, *areas)).filter(|c| c.1 != 0).collect();
@@ -382,11 +387,26 @@ impl Task {
         self.classes.len() - 1
     }
 
+    /// The via that a pad was led out to. From there a pair can start on all layers.
+    fn way_down(&self, pad: u32) -> Option<u32> {
+        const NEAR: f64 = 1_000_000.0;
+        let own = &self.pins[pad as usize];
+        if own.layers().count_ones() > 1 {
+            return None;
+        }
+        let far = |p: u32| (self.pins[p as usize].center - own.center).length();
+        let is_it = |p: &u32| {
+            let pin = &self.pins[*p as usize];
+            !pin.is_pad && pin.group == own.group && pin.layers().count_ones() > 1 && far(*p) < NEAR
+        };
+        self.nets[own.net as usize].pins.iter().copied().filter(is_it).min_by(|a, b| far(*a).total_cmp(&far(*b)))
+    }
+
     /// The pads of both nets that lie next to each other.
     fn stations(&self, pair: &Pair) -> Vec<Station> {
         let pads = |net: u32| -> Vec<u32> {
             let pins = self.nets[net as usize].pins.iter().copied();
-            pins.filter(|&p| self.pins[p as usize].is_pad).collect()
+            pins.filter(|&p| self.pins[p as usize].is_pad).map(|p| self.way_down(p).unwrap_or(p)).collect()
         };
         let [ps, ns] = pair.nets.map(pads);
         let far = |a: u32, b: u32| (self.pins[a as usize].center - self.pins[b as usize].center).length();

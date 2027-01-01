@@ -292,6 +292,11 @@ impl Maps {
         let rows = (size.1 as f64 / step) as usize + 1;
         let rest = |size: i64, count: usize| (size as f64 - (count - 1) as f64 * step) / 2.0;
         let corner = task.bounds.min.vec() + Vec2::new(rest(size.0, columns), rest(size.1, rows));
+        // So that ways between the balls of the largest chip lead right through the middle.
+        let corner = task.pattern().map_or(corner, |s| {
+            let off = (s.at - corner).scaled(1.0 / step);
+            corner + Vec2::new(off.x - off.x.round(), off.y - off.y.round()).scaled(step)
+        });
         let layers = task.layers.len();
         let grid = Grid {
             step,
@@ -1039,7 +1044,12 @@ fn middles_of_pads(task: &Task, grid: &Grid, via: &ViaMap) -> Wishes {
             }
         }
     }
-    out.into_iter().map(|(i, (_, net, q))| (i, (net, q, false))).collect()
+    let mut out: Wishes = out.into_iter().map(|(i, (_, net, q))| (i, (net, q, false))).collect();
+    // Below chips with many balls they stand in a pattern, exactly.
+    for s in task.sites.iter().filter(|_| !via.is_short) {
+        out.entry(grid.nearest(s.at)).or_insert((0, s.at, false));
+    }
+    out
 }
 
 fn find_shifts(shadows: &Shadows<'_>, walls: Vec<(&crate::task::Thing, f64, f64)>, limit: f64, old: Option<&Shifts>, wishes: &Wishes) -> Shifts {

@@ -58,8 +58,10 @@ impl Task {
         let keys = |pieces: &[Piece]| pieces.iter().map(|p| key(p.a, p.b)).collect::<HashSet<_>>();
         let is_of = |solid: &Solid, keys: &HashSet<_>| matches!(solid.parts[..], [Part::Bar { a, b, .. }] if keys.contains(&key(a, b)));
         let pins: Vec<u32> = std::mem::take(&mut self.nets[net as usize].pins);
+        // Lines may also start at a via that a pad was led out to.
+        let can_start = |i: usize| self.pins[pins[i] as usize].is_pad || self.pins[pins[i] as usize].layers().count_ones() > 1;
         let pad_at = |at: Vec2| {
-            let pads = (0..pins.len()).filter(|&i| self.pins[pins[i] as usize].is_pad);
+            let pads = (0..pins.len()).filter(|&i| can_start(i));
             let far = |i: usize| (self.pins[pins[i] as usize].center - at).length();
             pads.min_by(|&a, &b| far(a).total_cmp(&far(b)))
         };
@@ -96,7 +98,7 @@ impl Task {
         // What is joined to one of these pads already.
         for i in 0..pins.len() {
             let group = self.pins[pins[i] as usize].group;
-            if !is_set[i] && let Some(k) = (0..pins.len()).find(|&k| is_set[k] && self.pins[pins[k] as usize].is_pad && self.pins[pins[k] as usize].group == group) {
+            if !is_set[i] && let Some(k) = (0..pins.len()).find(|&k| is_set[k] && can_start(k) && self.pins[pins[k] as usize].group == group) {
                 join(&mut part_of, i, k);
                 is_set[i] = true;
             }

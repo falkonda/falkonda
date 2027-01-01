@@ -25,8 +25,11 @@ use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-/// KiCad lets things be this much closer than the rules say, so rounding does not matter.
+/// Things may be this much closer than the rules say, so rounding does not matter. KiCad allows 500.
 pub const SLACK: f64 = 300.0;
+/// The same for tracks as they are drawn in the end. Through the tightest places the grid finds ways that miss the first by a
+/// few nanometres when they are drawn exactly, and they were thrown away for that.
+pub const LAST_SLACK: f64 = 400.0;
 /// The least distance, for boards whose rules ask for none. Touching is not allowed there either.
 pub(crate) const LEAST_GAP: f64 = 1_000.0;
 /// No track is made thinner than this, even if the board's rules know no limit, unless its class asks for it.
@@ -442,6 +445,8 @@ pub struct Task {
     /// Where vias inside the board will go down from pads of fine chips. They stop nothing, but the points of the grid are placed so
     /// that tracks get between them.
     pub ahead: Vec<Thing>,
+    /// Where vias stand best below chips with many balls.
+    pub sites: Vec<crate::balls::Site>,
     /// What is only there while ways are searched: the first bit of these.
     pub kept: Vec<Thing>,
     pub holes: Vec<Hole>,
@@ -1104,7 +1109,12 @@ impl Task {
                 Item::Via(v) => Some(Middle::line(v.position.vec(), v.position.vec())),
                 _ => None,
             };
-            let node = if let Item::Pad(_, p) = c.item { Some(p.node) } else { None };
+            let node = match c.item {
+                Item::Pad(_, p) => Some(p.node),
+                Item::Track(t) => Some(t.node),
+                Item::Via(v) => Some(v.node),
+                _ => None,
+            };
             let takes_vias = plan.vias_in_pads && matches!(c.item, Item::Pad(_, p) if p.kind == PadKind::Smd && p.drill.is_none());
             pins.push(Pin { net: c.net.0, node, copper, center, width, is_pad, takes_vias, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle, group: groups.of(i) as u32, joints, gates: Vec::new() });
         }
@@ -1178,6 +1188,7 @@ impl Task {
             things,
             exits: Vec::new(),
             ahead: Vec::new(),
+            sites: Vec::new(),
             kept: Vec::new(),
             holes,
             gaps: r.gaps,
@@ -1437,7 +1448,36 @@ impl Task {
         const MOST_POINTS: f64 = 60e6;
         let size = self.bounds.size();
         let least = (size.0 as f64 * size.1 as f64 * self.layers.len() as f64 / MOST_POINTS).sqrt();
-        step.clamp(50_000.0, USUAL).max(least)
+        let step = step.clamp(50_000.0, USUAL).max(least);
+        // Below a chip with many balls, what counts is how many tracks find a point between two vias.
+        let Some(site) = self.pattern() else { return step };
+        let most_steps = (site.pitch / least.max(50_000.0) + 1e-6).floor() as usize;
+        let steps = (site.pitch / step + 1e-6).floor() as usize;
+        let lanes = |n: usize| self.lanes(site, most, site.pitch / n as f64);
+        // The first of the best, which is the coarsest: finer ones take more memory and time.
+        let good = (steps..=most_steps.min(steps + 4)).map(|n| (lanes(n), waste(site.pitch / n as f64), n));
+        let best = good.reduce(|a, b| if b.0 > a.0 || b.0 == a.0 && b.1 < 0.93 * a.1 { b } else { a });
+        site.pitch / best.map_or(steps, |b| b.2).max(1) as f64
+    }
+
+    /// How many tracks of a class find room between two vias of a pattern on a grid with these steps, on all layers together.
+    fn lanes(&self, site: &crate::balls::Site, class: usize, step: f64) -> usize {
+        let of = &self.classes[class];
+        let via = of.small_via.unwrap_or(of.via).width / 2.0;
+        let on = |l: usize| {
+            let gap = self.gap_at([class; 2], 1 << l, site.at);
+            let aside = via + gap.via + of.thinnest[l] / 2.0 + SLACK;
+            let (first, last) = ((aside / step).ceil() as i64, ((site.pitch - aside) / step).floor() as i64);
+            let each = ((of.thinnest[l] + gap.track + SLACK) / step).ceil() as i64;
+            if last < first { 0 } else { 1 + (last - first) / each.max(1) }
+        };
+        (0..self.layers.len()).map(|l| on(l) as usize).sum()
+    }
+
+    /// A place of the chip with the most balls whose places for vias have a pattern.
+    pub fn pattern(&self) -> Option<&crate::balls::Site> {
+        let same = |a: &crate::balls::Site, b: &crate::balls::Site| (a.pitch - b.pitch).abs() < 1_000.0;
+        self.sites.iter().step_by(100).max_by_key(|s| self.sites.iter().filter(|o| same(s, o)).count())
     }
 
     /// How far two classes have to stay away from each other on some layers, outside of areas with gaps of their own.

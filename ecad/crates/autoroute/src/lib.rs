@@ -30,6 +30,7 @@ mod fewer;
 mod trade;
 pub mod cuts;
 pub mod exits;
+pub mod fanout;
 pub mod guide;
 pub mod joined;
 pub mod layers;
@@ -205,15 +206,21 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
     })
 }
 
-/// A board and its task with the [first vias](stitch::first_ways_down) of pads that need several, and these.
+/// A board and its task with the [first vias](stitch::first_ways_down) of pads that need several and the
+/// [ways out](fanout::lead_out) of the balls of large chips, and these.
 pub fn with_first_ways(board: &Board, task: &Task, rules: &Rules) -> Option<(Board, Task, Copper)> {
-    let first = stitch::first_ways_down(board, task, rules);
+    let mut first = stitch::first_ways_down(board, task, rules);
     let mut with = board.clone();
-    if first.vias.is_empty() || first.add_to(&mut with).is_err() {
-        return None;
+    first.add_to(&mut with).ok()?;
+    let mut now = (!first.vias.is_empty()).then(|| Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
+    let more = fanout::lead_out(now.as_ref().unwrap_or(task));
+    if !more.tracks.is_empty() {
+        more.add_to(&mut with).ok()?;
+        now = Some(Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
+        first.tracks.extend(more.tracks);
+        first.vias.extend(more.vias);
     }
-    let task = Task::planned(&with, rules, &Places::new(&with), task.plan.clone());
-    Some((with, task, first))
+    Some((with, now?, first))
 }
 
 /// Vias between the ground areas of all layers of a board that is routed already, unless its project
@@ -417,6 +424,7 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
     if links.is_empty() {
         return Err(Box::new(whole));
     }
+    let single: Task;
     // The same grid for all, so that ways can stay.
     let mut router = Router::new(&task, whole.grid_step(), watch);
     (router.log, router.effort) = (log, effort.clone());
@@ -427,11 +435,13 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
     // A pair with another link that works stays one.
     let pairs = |is_without: bool| links.iter().filter(|l| without.contains(&l.net) == is_without).map(|l| l.pair).collect::<BTreeSet<usize>>();
     let lost: Vec<usize> = pairs(true).difference(&pairs(false)).copied().collect();
+    let mut never: Vec<usize> = Vec::new();
     if !lost.is_empty() {
         router.say(|| format!("{} of {} pairs have no way at all", lost.len(), router.task.pairs.len()));
-        for p in lost {
+        for &p in &lost {
             (apart.pairs[p].is_apart, slim.pairs[p].is_apart) = (true, true);
         }
+        never.extend(lost);
         links = apart.join_pairs();
         if links.is_empty() {
             return Err(Box::new(whole));
@@ -445,13 +455,29 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
     router.go_on_planning(&nets(&links));
     // Some may have more room with thinner lines.
     let lost: BTreeSet<usize> = links.iter().filter(|l| router.missing_of(l.net) > 0).map(|l| l.pair).collect();
-    let lost = lost.into_iter().filter(|&p| slim.pairs[p].slim()).count();
-    if lost > 0 {
-        router.say(|| format!("{lost} pairs need thinner lines"));
+    let thinner: Vec<usize> = lost.into_iter().filter(|&p| slim.pairs[p].slim()).collect();
+    if !thinner.is_empty() {
+        router.say(|| format!("{} pairs need thinner lines", thinner.len()));
         links = slim.join_pairs();
         let mut second = Router::after(&mut router, &slim, watch);
         second.plan_from(router, &nets(&links));
         router = second;
+    }
+    // Pairs that find no way together still need one for each line, and not only once all others lie fast.
+    let lost: BTreeSet<usize> = links.iter().filter(|l| router.missing_of(l.net) > 0).map(|l| l.pair).collect();
+    if !lost.is_empty() && !router.is_stopped() {
+        let mut made = whole.clone();
+        thin.iter().chain(&thinner).for_each(|&p| _ = made.pairs[p].slim());
+        never.iter().chain(&lost).for_each(|&p| made.pairs[p].is_apart = true);
+        let left = made.join_pairs();
+        if !left.is_empty() {
+            router.say(|| format!("{} pairs are planned as single lines", lost.len()));
+            links = left;
+            single = made;
+            let mut next = Router::after(&mut router, &single, watch);
+            next.plan_from(router, &nets(&links));
+            router = next;
+        }
     }
     if router.is_stopped() {
         // What was planned for the other nets is better than nothing.
