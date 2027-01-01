@@ -106,5 +106,5 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 ## Checked
 
 KiCad 11 on a board with slots, square ends, keepouts and two models without a part: 0 findings, and its STEP export has both
-models at the right height. Tests: `crates/app/tests/app/` (`tie`, `model3d`, `push`, `own_keys`, `number`, `schematic`, `make`) and
+models at the right height. A board with a net tie between two nets: no short; without its `net_tie_pad_groups` KiCad finds one. Tests: `crates/app/tests/app/` (`tie`, `model3d`, `push`, `own_keys`, `number`, `schematic`, `make`) and
 those of the crates `helper`, `space`, `project`, `schematic`, `even`, `fab`.
