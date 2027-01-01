@@ -169,7 +169,7 @@ pub struct Router<'a> {
     /// what does not move.
     no_help: Vec<Vec<(u32, u32)>>,
     /// Who had the points before that the lines of pairs closed.
-    closed: HashMap<u32, Vec<u8>>,
+    closed: HashMap<u32, (Vec<crate::grid::Span>, Vec<u8>)>,
     pub log: bool,
     started: Instant,
     /// A rough plan of the whole board, on large ones.
@@ -2467,8 +2467,9 @@ impl<'a> Router<'a> {
         let old = std::mem::replace(&mut self.routes[net as usize].spans, spans);
         self.maps.change(&old, &self.routes[net as usize].spans);
         // They stay there, so nobody needs to try to push them aside.
-        let before = self.maps.block(&self.routes[net as usize].spans);
-        self.closed.insert(net, before);
+        let spans = self.routes[net as usize].spans.clone();
+        let before = self.maps.block(&spans);
+        self.closed.insert(net, (spans, before));
     }
 
     /// Gives a net the ways back that it had before.
@@ -2480,8 +2481,8 @@ impl<'a> Router<'a> {
 
     /// Lets a pair with lines move again.
     pub fn free_lines(&mut self, net: u32) {
-        if let Some(before) = self.closed.remove(&net) {
-            self.maps.unblock(&self.routes[net as usize].spans, &before);
+        if let Some((spans, before)) = self.closed.remove(&net) {
+            self.maps.unblock(&spans, &before);
         }
     }
 

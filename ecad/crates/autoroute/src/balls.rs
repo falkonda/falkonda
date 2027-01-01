@@ -85,6 +85,10 @@ pub(crate) fn mark(board: &Board, task: &mut Task) {
                 let gap = task.gap_at([class; 2], 1, p.position.vec()).via.max(LEAST_GAP);
                 let has_room = pitch * std::f64::consts::FRAC_1_SQRT_2 >= via.width / 2.0 + gap + ball;
                 with_room += usize::from(has_room);
+                // One that was led down already needs no other via here.
+                if is_led(task, p.net.0, p.position.vec(), pitch) {
+                    continue;
+                }
                 let net = &mut task.nets[p.net.0 as usize];
                 net.goes_down = net.goes_down.max(if has_room { Down::Always } else { Down::Short });
             }
@@ -98,6 +102,13 @@ pub(crate) fn mark(board: &Board, task: &mut Task) {
             pads.iter().filter(|p| rim.contains(p.position)).for_each(|p| lead_between(task, p.position.vec(), p.net.0, pitch, ball));
         }
     }
+}
+
+/// Whether a ball has a via right beside it that it is joined to.
+fn is_led(task: &Task, net: u32, at: Vec2, pitch: f64) -> bool {
+    let pins = || task.nets[net as usize].pins.iter().map(|&p| &task.pins[p as usize]);
+    let Some(ball) = pins().find(|p| p.is_pad && (p.center - at).length() < 1_000.0) else { return false };
+    pins().any(|p| !p.is_pad && p.group == ball.group && p.layers().count_ones() > 1 && (p.center - at).length() < 1.1 * pitch)
 }
 
 /// A place in the middle of four balls, where a via for one of them leaves the lanes between them free.
