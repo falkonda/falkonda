@@ -44,6 +44,8 @@ impl Measure {
         let a = |p: kern_math::Vec3| [p.x, p.y, p.z];
         Ok(Self { volume: m.volume, area: m.area, center: a(m.center), low: a(x.min), high: a(x.max), loose: loose(b), free: b.faces().is_ok_and(|f| f.iter().any(|f| matches!(f.kind, FaceKind::Other))), wavy: false })
     }
+    /// How much volume a wrong place of its surface could make.
+    pub fn room(&self) -> f64 { self.area.max(1e-6) * (0..3).map(|i| self.high[i] - self.low[i]).fold(1e-3, f64::max) }
     /// The same shape, as well as two kernels agree about numbers.
     pub fn same(&self, o: &Self) -> bool {
         let size = (0..3).map(|i| self.high[i] - self.low[i]).fold(0.0, f64::max).max(1e-3);
@@ -114,15 +116,18 @@ impl Solids {
 
 /// One body as a solid of the kernel, and whether it is quite sound.
 fn solid(t: &Topology) -> Result<(Body, bool), String> {
-    let made = shaped(t, false);
+    let text = written_as(t, false)?;
+    let made = shaped(t, &text, false);
     // Where the kernel cannot use the rule of a face, the face is spanned between its edges.
     if matches!(made, Ok((_, true))) || !crate::mend::holes(t, true) { return made; }
-    match shaped(t, true) { Ok(b) if made.is_err() || b.1 => Ok(b), _ => made }
+    // (often there is nothing to span, and reading the same again takes seconds)
+    let every = written_as(t, true)?;
+    if every == text { return made; }
+    match shaped(t, &every, true) { Ok(b) if made.is_err() || b.1 => Ok(b), _ => made }
 }
-fn shaped(t: &Topology, every: bool) -> Result<(Body, bool), String> {
-    let text = written_as(t, every)?;
+fn shaped(t: &Topology, text: &[u8], every: bool) -> Result<(Body, bool), String> {
     let cx = Ctx::new(0, Default::default());
-    let mut l = Occt.read(&cx, &text).map_err(|e| e.message)?;
+    let mut l = Occt.read(&cx, text).map_err(|e| e.message)?;
     if l.len() != 1 { return Err(format!("it came out as {} bodies", l.len())); }
     let b = l.remove(0);
     let wrong = Occt.check(&b).map_err(|e| e.message)?;
@@ -152,7 +157,9 @@ fn written_as(t: &Topology, every: bool) -> Result<Vec<u8>, String> {
     crate::mend::arcs(&mut ir.geometry);
     crate::mend::sided(&mut ir);
     crate::mend::fill(&mut ir.geometry, every);
+    crate::meet::edges(&mut ir.geometry);
     crate::mend::seams(&mut ir.geometry);
+    crate::tip::tips(&mut ir.geometry);
     crate::turn::edges(&mut ir.geometry);
     crate::slit::lines(&mut ir.geometry);
     crate::turn::seams(&mut ir.geometry);

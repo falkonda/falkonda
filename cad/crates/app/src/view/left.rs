@@ -29,6 +29,7 @@ pub fn panel(v: &mut V<'_>) -> El {
     if a.paper().is_some() { return super::paper::left(v); }
     if a.test().is_some() { return super::trial::left(v); }
     if a.prints().is_some() { return super::print::left(v); }
+    if a.mills().is_some() { return super::mill::left(v); }
     if let Some(q) = &w.asm { return crate::asm::left::panel(v, q); }
     if a.script { return super::script::panel(v, w); }
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);

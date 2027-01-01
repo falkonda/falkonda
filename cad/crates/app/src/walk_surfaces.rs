@@ -32,6 +32,8 @@ fn lines_leave_a_surface_and_it_becomes_solid() {
     // it weighs nothing
     d.go("wait 200");
     assert!(d.says("Area") && !d.says("Mass"));
+    // it is open on purpose, which is no mistake
+    assert!(d.says("A surface, open and without thickness") && !d.says("The skin has gaps"));
     // the only one there is needs no click
     d.tool("thicken").go("type 2; key Enter");
     d.covers(0.0);
@@ -79,7 +81,7 @@ fn a_box_is_sewn() {
     assert_eq!(d.app().work().unwrap().shown.len(), 1);
     d.tool("thicken").go("type 1; key Enter");
     d.fills(42.0 * 22.0 * 11.0 - 8000.0);
-    assert_eq!(d.steps(), ["Sketch", "Surface", "Surface 2", "Sewn surfaces", "Thickness"]);
+    assert_eq!(d.steps(), ["Sketch", "Surface", "Surface 2", "Stitched surfaces", "Thickness"]);
 }
 
 #[test]
@@ -90,7 +92,7 @@ fn faces_are_copied() {
     d.hit(0.0, -20.0, 10.0);
     d.covers(2400.0 + 1200.0);
     d.go("key Enter");
-    assert_eq!(d.steps(), ["Block", "Surface"]);
+    assert_eq!(d.steps(), ["Box", "Surface"]);
     // the block is still there, and a print leaves the surface out
     d.fills(48000.0);
     d.go("key Ctrl E; click 3D printing; wait 500");
@@ -340,7 +342,7 @@ fn strips_around_a_block() {
     assert!(matches!(d.made(), Does::Ruled(q) if matches!(q.dir, Some(Axis::Edge(_)))), "{:?}", d.made());
     d.go("click The face; key Enter; wait 200");
     d.covers(1100.0);
-    assert_eq!(d.steps(), ["Block", "Strip"]);
+    assert_eq!(d.steps(), ["Box", "Ruled surface"]);
     d.fills(48000.0);
 }
 

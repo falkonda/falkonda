@@ -42,3 +42,16 @@ fn a_round_power_plug_goes_in_where_its_hole_is() {
     let q = t.mouth.as_ref().unwrap();
     assert_eq!((t.name.as_str(), t.kind.clone(), q.up), ("Power plug", Kind::Plug, 6.5));
 }
+
+/// Somebody who never saw what is inside such a file has to understand it.
+#[test]
+fn a_hurt_file_says_what_is_wrong_with_it() {
+    let whole = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sensor.kicad_pcb")).unwrap();
+    let p = std::env::temp_dir().join(format!("falkonda-hurt-{}.kicad_pcb", std::process::id()));
+    for (what, says) in [(&whole[..whole.len() / 2], "its end is missing"), (b"", "the file is empty"), (b"hello", "it is not a circuit board"), (b"(kicad_sch (version 20250114))", "there is no board in it")] {
+        std::fs::write(&p, what).unwrap();
+        let e = app_board::read(&p, None).map(|_| ()).unwrap_err();
+        assert!(e.starts_with(says), "{e}");
+    }
+    let _ = std::fs::remove_file(&p);
+}

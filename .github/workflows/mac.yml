@@ -37,8 +37,6 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
       - run: ./cad/kernel/setup.sh
-      # Until the CAD app has it of its own.
-      - run: if [ -f crates/falkonda/mac/cad.patch ]; then git apply crates/falkonda/mac/cad.patch; fi
       # The program that opens Fusion 360 and SolidWorks takes an hour to build. It is kept for as long as nothing changes that it is made of.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: kept
@@ -99,6 +97,5 @@ jobs:
         run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
       - run: ./cad/kernel/setup.sh
         if: matrix.folder != 'ecad'
-      - run: if [ -f crates/falkonda/mac/cad.patch ]; then git apply crates/falkonda/mac/cad.patch; fi
       - run: cargo test --locked --no-fail-fast ${{ matrix.what }}
         working-directory: ${{ matrix.folder }}
