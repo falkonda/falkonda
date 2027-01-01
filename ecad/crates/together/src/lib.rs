@@ -12,7 +12,7 @@ mod plug;
 mod stand;
 
 pub use body::{Body, Known, bodies, open};
-pub use cable::cables;
+pub use cable::{cables, tube};
 pub use clash::clashes;
 pub use plug::{Mouth, mouth};
 pub use stand::{Joint, Stood, spot_of, stand};

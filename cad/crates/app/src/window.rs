@@ -22,7 +22,12 @@ use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{CursorIcon, ResizeDirection, Window, WindowId};
 
 /// What other threads tell the window.
-pub enum News { /** Something was built or read. */ Ready, Asks(Asks) }
+pub enum News {
+    /** Something was built or read. */ Ready, Asks(Asks),
+    /** A file was opened with this program. */ #[cfg(target_os = "macos")] Open(std::path::PathBuf),
+    /** A key as the menus write it, from the menu of a Mac. */ #[cfg(target_os = "macos")] Press(String),
+    /** The program is to end. */ #[cfg(target_os = "macos")] Quit,
+}
 
 /// How near to the edge the window can be pulled larger.
 const EDGE: f64 = 6.0;
@@ -31,12 +36,28 @@ const LATE: f64 = 60.0;
 /// Milliseconds without a hand on the mouse before small pictures are made.
 const REST: f64 = 2500.0;
 
+/// What Linux has to bring for the keyboard. Without it winit would only panic, with the name of a file that says nothing to most people.
+#[cfg(target_os = "linux")]
+fn keyboard() -> Result<(), String> {
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty()) || std::env::var_os("WAYLAND_SOCKET").is_some_and(|v| !v.is_empty());
+    let lacks = |lib: &str, debian: &str| Err(format!("A part of Linux for the keyboard is missing: {lib}.\nOn Ubuntu or Debian: sudo apt install {debian}\nOn Fedora: sudo dnf install {lib}\nThen start it again."));
+    if xkbcommon_dl::xkbcommon_option().is_none() { return lacks("libxkbcommon", "libxkbcommon0"); }
+    if !wayland && xkbcommon_dl::x11::xkbcommon_x11_option().is_none() { return lacks("libxkbcommon-x11", "libxkbcommon-x11-0"); }
+    Ok(())
+}
+
 pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Result<(), String> {
-    let l = EventLoop::<News>::with_user_event().build().map_err(|e| format!("no screen to open a window on: {e}"))?;
+    #[cfg(target_os = "linux")]
+    keyboard()?;
+    let mut l = EventLoop::<News>::with_user_event();
+    // it has one of its own
+    #[cfg(target_os = "macos")] winit::platform::macos::EventLoopBuilderExtMacOS::with_default_menu(&mut l, false);
+    let l = l.build().map_err(|e| format!("no screen to open a window on: {e}"))?;
     let mail = l.create_proxy();
+    #[cfg(target_os = "macos")] crate::mac::attend(mail.clone());
     let q = mail.clone();
     crate::desktop::listen(move |d| { let _ = q.send_event(News::Asks(d)); });
-    let mut p = Program { begin: Some(Begin { set, homes, power, ready }), mail, win: None, failed: None, asks: None };
+    let mut p = Program { begin: Some(Begin { set, homes, power, ready }), mail, win: None, failed: None, asks: None, files: vec![] };
     l.run_app(&mut p).map_err(|e| e.to_string())?;
     p.failed.map_or(Ok(()), Err)
 }
@@ -44,7 +65,7 @@ pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Res
 /// What is opened first. The window and the graphics are for guests that open windows of their own.
 pub type Ready = dyn FnOnce(Front, Option<(&Arc<Window>, &wgpu::Instance)>) -> Front;
 struct Begin { set: Settings, homes: Homes, power: Power, ready: Box<Ready> }
-struct Program { begin: Option<Begin>, mail: EventLoopProxy<News>, win: Option<Win>, failed: Option<String>, asks: Option<Asks> }
+struct Program { begin: Option<Begin>, mail: EventLoopProxy<News>, win: Option<Win>, failed: Option<String>, asks: Option<Asks>, /** Opened before there is a window. */ files: Vec<std::path::PathBuf> }
 
 struct Win {
     window: Arc<Window>, instance: wgpu::Instance, surface: wgpu::Surface<'static>, config: wgpu::SurfaceConfiguration, draw: Draw, power: Power, /** What the settings said when the card was chosen last. */ picked: Card,
@@ -65,6 +86,8 @@ struct Win {
     seen: bool,
     /// The first picture has been shown.
     shown: bool,
+    /// On a Mac a click with Control held is one with the right button, until it is let go.
+    control: bool, right: bool,
 }
 
 /// Copying and pasting: on Wayland through the window's own connection, elsewhere the usual way.
@@ -90,11 +113,19 @@ impl ApplicationHandler<News> for Program {
     fn resumed(&mut self, l: &ActiveEventLoop) {
         let Some(b) = self.begin.take() else { return };
         match Win::new(l, b, self.mail.clone(), self.asks) { Ok(w) => self.win = Some(w), Err(e) => { self.failed = Some(e); l.exit(); } }
+        for p in std::mem::take(&mut self.files) { self.safe(l, |w| { w.front.dropped(p); w.after(l); }); }
     }
     fn user_event(&mut self, l: &ActiveEventLoop, n: News) {
         if let News::Asks(d) = n { self.asks = Some(d); }
+        #[cfg(target_os = "macos")] if self.win.is_none() && let News::Open(p) = n { self.files.push(p); return; }
         self.safe(l, |w| {
-            if let News::Asks(d) = n { w.front.app.desktop_asks(d); }
+            match n {
+                News::Ready => {}
+                News::Asks(d) => w.front.app.desktop_asks(d),
+                #[cfg(target_os = "macos")] News::Open(p) => w.front.dropped(p),
+                #[cfg(target_os = "macos")] News::Press(k) => w.front.press(&k),
+                #[cfg(target_os = "macos")] News::Quit => w.front.app.close(),
+            }
             w.after(l);
         });
     }
@@ -162,9 +193,13 @@ impl Win {
         let mut a = Window::default_attributes().with_title(who().name).with_decorations(false).with_transparent(true).with_inner_size(LogicalSize::new(1600f64.min(most.0), 940f64.min(most.1))).with_min_inner_size(LogicalSize::new(LEAST.0, LEAST.1));
         #[cfg(target_os = "linux")]
         { a = winit::platform::wayland::WindowAttributesExtWayland::with_name(a, who().id, ""); a = winit::platform::x11::WindowAttributesExtX11::with_name(a, who().id, who().id); }
+        // a Mac draws the frame and its three buttons itself, over the bar of the program
+        #[cfg(target_os = "macos")]
+        { use winit::platform::macos::WindowAttributesExtMacOS; a = a.with_decorations(true).with_transparent(false).with_titlebar_transparent(true).with_title_hidden(true).with_fullsize_content_view(true); }
         if b.set.full { a = a.with_maximized(true); }
         let window = Arc::new(l.create_window(a).map_err(|e| format!("no window: {e}"))?);
         crate::done("window");
+        #[cfg(target_os = "macos")] crate::mac::menu();
         let instance = Gpu::instance_for(Box::new(l.owned_display_handle()));
         let surface = instance.create_surface(window.clone()).map_err(|e| format!("nothing can be drawn in the window: {e}"))?;
         let (power, picked, size, paced) = (b.power, b.set.card, window.inner_size(), on_wayland(&*window));
@@ -187,7 +222,7 @@ impl Win {
         (front.app.card, front.app.card_sleeps) = (card_name(&draw), crate::sleeper::sleeps());
         front.app.pace = Some(Default::default());
         let front = (b.ready)(front, Some((&window, &instance)));
-        let mut w = Self { window, instance, surface, config, draw, power, picked, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false };
+        let mut w = Self { window, instance, surface, config, draw, power, picked, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false, control: false, right: false };
         w.sized(size);
         w.after(l);
         Ok(w)
@@ -199,9 +234,14 @@ impl Win {
         let full = self.window.is_maximized() || self.window.fullscreen().is_some();
         (self.front.app.full, self.front.app.framed, self.front.app.set.full) = (full, !full && self.clear, full);
         self.front.resize(Size { w: s.width, h: s.height }, self.window.scale_factor());
+        #[cfg(target_os = "macos")]
+        { self.front.app.lights = self.window.fullscreen().is_none(); self.lights(); }
         self.front.app.dirty = true;
         self.ask();
     }
+    /// The three buttons of a Mac stand in the middle of the bar, which is higher than the one of other programs.
+    #[cfg(target_os = "macos")]
+    fn lights(&self) { if self.front.app.lights { crate::mac::lights(&self.window, f64::from(crate::app::BAR) * f64::from(self.front.ui.scale) / self.window.scale_factor()); } }
     fn ask(&mut self) { if self.asked.is_none() { self.asked = Some(self.front.now()); } self.window.request_redraw(); }
 
     fn event(&mut self, l: &ActiveEventLoop, e: WindowEvent) {
@@ -212,17 +252,20 @@ impl Win {
             WindowEvent::ScaleFactorChanged { .. } => { let s = self.window.inner_size(); self.sized(s); }
             WindowEvent::RedrawRequested => self.redraw(),
             WindowEvent::Occluded(o) => { self.seen = !o; if self.seen { self.ask(); } }
-            WindowEvent::Focused(f) => { self.front.app.active = f; if !f { self.front.away(); } }
-            WindowEvent::ModifiersChanged(m) => { let m = m.state(); self.front.mods(Mods { shift: m.shift_key(), ctrl: m.control_key() || m.super_key() && cfg!(target_os = "macos"), alt: m.alt_key() }); if !self.front.ui.pressed() && self.at.x >= 0.0 { self.front.moved(pt((self.at.x / k) as f32, (self.at.y / k) as f32)); } }
+            WindowEvent::Focused(f) => { self.front.app.active = f; if !f { self.front.away(); } #[cfg(target_os = "macos")] { self.lights(); self.front.app.desktop_asks(crate::mac::asks()); } }
+            #[cfg(target_os = "macos")] WindowEvent::ThemeChanged(_) => { self.lights(); self.front.app.desktop_asks(crate::mac::asks()); }
+            WindowEvent::ModifiersChanged(m) => { let m = m.state(); self.control = m.control_key(); self.front.mods(Mods { shift: m.shift_key(), ctrl: m.control_key() || m.super_key() && cfg!(target_os = "macos"), alt: m.alt_key() }); if !self.front.ui.pressed() && self.at.x >= 0.0 { self.front.moved(pt((self.at.x / k) as f32, (self.at.y / k) as f32)); } }
             WindowEvent::CursorMoved { position, .. } => { self.touch(); self.at = position; self.edge = self.edge_at(); if self.edge.is_none() || self.front.ui.pressed() { self.front.moved(pt((position.x / k) as f32, (position.y / k) as f32)); } }
             WindowEvent::CursorLeft { .. } => { self.at = PhysicalPosition::new(-1.0, -1.0); self.edge = None; self.front.left(); }
             WindowEvent::MouseInput { state, button, .. } => {
                 self.touch();
-                let b = match button { MouseButton::Left => 0, MouseButton::Middle => 1, MouseButton::Right => 2, _ => return };
+                let b = match button {
+                    MouseButton::Left if cfg!(target_os = "macos") && if state == ElementState::Pressed { self.right = self.control && self.edge.is_none(); self.right } else { std::mem::take(&mut self.right) } => 2,
+                    MouseButton::Left => 0, MouseButton::Middle => 1, MouseButton::Right => 2, _ => return };
                 if state == ElementState::Pressed { if b == 0 && let Some(d) = self.edge { let _ = self.window.drag_resize_window(d); return; } self.front.down(b); } else { self.front.release(b); }
             }
             WindowEvent::MouseWheel { delta, .. } => { self.touch(); if self.front.guest_wheel(match delta { MouseScrollDelta::LineDelta(_, y) => Input::Wheel(y as f64), MouseScrollDelta::PixelDelta(p) => Input::Scroll(p.x, p.y) }) { self.after(l); return; } let by = match delta { MouseScrollDelta::LineDelta(_, y) => -y * 100.0, MouseScrollDelta::PixelDelta(p) => (-p.y / k) as f32 }; if by != 0.0 { self.front.wheel(by); } }
-            WindowEvent::PinchGesture { delta, .. } => { self.front.guest_wheel(Input::Pinch(1.0 + delta)); }
+            WindowEvent::PinchGesture { delta, .. } => { self.touch(); if !self.front.guest_wheel(Input::Pinch(1.0 + delta)) && delta.is_finite() { self.front.pinched(delta); } }
             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } if event.state == ElementState::Released => { if let Some(k) = press_of(&event) { self.front.guest(Input::KeyUp(k)); } }
             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } if event.state == ElementState::Pressed => { self.touch(); self.key(&event); }
             WindowEvent::Ime(Ime::Commit(t)) => self.front.key(None, Some(&t)),
@@ -236,7 +279,7 @@ impl Win {
     fn touch(&mut self) { self.touched = self.front.now(); }
 
     fn edge_at(&self) -> Option<ResizeDirection> {
-        if !self.front.app.framed && (self.front.app.full || self.clear) { return None; }
+        if cfg!(target_os = "macos") || !self.front.app.framed && (self.front.app.full || self.clear) { return None; }
         let (e, w, h) = (EDGE * self.window.scale_factor(), self.config.width as f64, self.config.height as f64);
         let (x, y) = (self.at.x, self.at.y);
         // the corners reach a little further
@@ -294,6 +337,7 @@ impl Win {
         let a = &self.front.app;
         let title = a.work().map(|w| w.part.name.clone()).or_else(|| a.guests.here().map(|s| s.guest.name())).map_or(who().name.to_string(), |n| format!("{n} - {}", who().name));
         if title != self.title { self.window.set_title(&title); self.title = title; }
+        #[cfg(target_os = "macos")] self.lights();
         // letters that are put together from several keys
         let typing = self.front.typing();
         if typing != self.ime { (self.ime, self.spot) = (typing, None); self.window.set_ime_allowed(typing); }
@@ -375,7 +419,7 @@ impl Win {
                 self.draw = Draw::new(g, c.format);
                 (self.config, self.clear) = (c, clear);
                 self.front.fresh_card();
-                let name = self.draw.gpu.card.name.clone();
+                let name = if self.draw.gpu.card.kind == "Cpu" { PROCESSOR.into() } else { self.draw.gpu.card.name.clone() };
                 self.front.app.tell(&format!("Now drawn by {name}"), None);
             }
             Err(e) if card == Card::Fast => self.front.app.card_needs_restart(&e),
@@ -409,7 +453,9 @@ impl Win {
 }
 
 /// The name of the card that draws, for the settings.
-pub fn card_name(d: &Draw) -> String { format!("{} ({})", d.gpu.card.name, d.gpu.card.driver.trim()) }
+pub fn card_name(d: &Draw) -> String { let c = &d.gpu.card; if c.kind == "Cpu" { format!("{PROCESSOR} ({})", c.name.split(" (").next().unwrap_or_default()) } else { format!("{} ({})", c.name, c.driver.trim()) } }
+/// Draws where no graphics card can.
+pub const PROCESSOR: &str = "the processor";
 
 /// How the window's picture is handed over: as soon as the screen takes the next one, with see-through corners where that is possible.
 ///
@@ -417,7 +463,7 @@ pub fn card_name(d: &Draw) -> String { format!("{} ({})", d.gpu.card.name, d.gpu
 /// as well: with NVIDIA and Intel alike the last picture of a movement was held back until something else moved.
 fn configure(g: &Gpu, s: &wgpu::Surface<'_>, size: PhysicalSize<u32>, paced: bool) -> (wgpu::SurfaceConfiguration, bool) {
     let caps = s.get_capabilities(&g.adapter);
-    let clear = caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::PreMultiplied);
+    let clear = !cfg!(target_os = "macos") && caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::PreMultiplied);
     let c = wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT, format: best(&caps.formats), color_space: Default::default(), width: size.width.max(1), height: size.height.max(1), present_mode: if paced && caps.present_modes.contains(&wgpu::PresentMode::Mailbox) { wgpu::PresentMode::Mailbox } else { wgpu::PresentMode::AutoVsync },
         desired_maximum_frame_latency: 1, alpha_mode: if clear { wgpu::CompositeAlphaMode::PreMultiplied } else { wgpu::CompositeAlphaMode::Auto }, view_formats: vec![],

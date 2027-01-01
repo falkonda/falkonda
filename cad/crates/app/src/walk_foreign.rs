@@ -36,7 +36,9 @@ fn no_words_are_cut(d: &mut Desk, place: &str, button: &str) {
     // back to the first size at the end
     for s in ["1280x720", "960x600", "1600x940"] { let z = crate::shot::size_of(s).unwrap(); d.s.f.resize(z, 1.0); d.s.f.tick(); d.s.f.view(); let c = d.s.cut(); assert!(c.is_empty(), "{place} in {s}: {c:?}"); let b = d.s.place(button, 0).unwrap_or_else(|| panic!("{place} in {s}: no {button}")); assert!(b.bottom() + 6.0 <= z.h as f32 - 24.0, "{place} in {s}: {button} is cut off"); }
 }
-fn alive(pid: &Path) -> bool { std::fs::read_to_string(pid).is_ok_and(|p| Path::new("/proc").join(p.trim()).join("cwd").symlink_metadata().is_ok()) }
+fn alive(pid: &Path) -> bool {
+    std::fs::read_to_string(pid).is_ok_and(|p| if cfg!(target_os = "macos") { std::process::Command::new("kill").args(["-0", p.trim()]).output().is_ok_and(|o| o.status.success()) } else { Path::new("/proc").join(p.trim()).join("cwd").symlink_metadata().is_ok() })
+}
 
 const REPORT: &str = r#"say 'step\tsame\tPlate\t'; say 'step\tsolid\tCoil1\tCoils have no match here.'; say 'step\tsolid\tCoil2\tCoils have no match here.'; say 'step\tpiece\tRib1\tRibs have no match here.'; say 'step\tleft\tPoint1\tPoints for construction are not needed here.'; say 'note\t1 surface without a volume was left out.'; say 'done\tyes\t1 step can be edited, 1 came over as an exact piece, 2 came over as exact solids. The solid is the same as in the file.'"#;
 

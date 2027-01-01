@@ -5,7 +5,11 @@ catalogue, and you need no other program.
 
 In the program, **How to** on the page **Picture** shows these steps beside your part.
 
+**When?** For everyone who does not have the part in hand: a shop, a client, a report. A drawing says how it is made, a picture says what it is.
+
 ## Make a picture
+
+![One click on a ready look changes light, ground and lens](images/pictures/look.webp)
 
 1. Open your part. With nothing picked, choose **Picture** on the right.
 2. Drag to turn the part, and use the wheel to zoom.
@@ -13,8 +17,6 @@ In the program, **How to** on the page **Picture** shows these steps beside your
 4. Change what you like on the right: **Light**, **Surface**, **Ground** and **Lens**. Click a face of the part to give it a surface of its own. **Ground** also takes a **Colour**, and it can mirror the part.
 5. Under **Size**, choose **Screen**, **Square** or **A4**.
 6. Click **Save picture** at the bottom right. You get a PNG file.
-
-![The page Picture](images/picture.png)
 
 ## Make a product video
 

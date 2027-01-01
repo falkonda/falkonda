@@ -34,6 +34,13 @@ impl Person {
         (p, path)
     }
 
+    /// Opens what is there, without making it new.
+    fn with_files(board: &Path) -> (Person, PathBuf) {
+        let mut p = Person::at(Document::open(&board.with_extension("kicad_sch")).unwrap());
+        p.app.meet(Document::open(board).unwrap());
+        (p, board.to_owned())
+    }
+
     fn keeps_work_in(&mut self, folder: &Path) {
         self.app.rescue = Some(Rescue::new(folder).expect("a folder can be made"));
     }
@@ -250,4 +257,52 @@ fn a_failed_save_says_why_and_keeps_the_changes() {
     p.app.run(Do::Save);
     p.wait(0.1);
     assert!(!p.app.notice.as_ref().unwrap().error && !p.app.is_unsaved());
+}
+
+/// Saves again and again, and each time the power goes off one step later. No file is ever half, and after the
+/// next start the work is there.
+#[test]
+fn a_power_cut_while_saving_loses_nothing() {
+    let folder = folder("cut");
+    let mut cuts = 0;
+    for steps in 0.. {
+        let _ = std::fs::remove_dir_all(&folder);
+        let (mut p, path) = Person::with_both("cut");
+        let files = ["kicad_pcb", "kicad_sch"].map(|e| path.with_extension(e));
+        let old = files.each_ref().map(|f| std::fs::read_to_string(f).unwrap());
+        p.keeps_work_in(&folder);
+        p.changes_both();
+        p.changes_the_rules();
+        p.waits_until_kept();
+        let work = p.work();
+        let was_cut = ecad_save::cut::after(steps, || p.app.run(Do::Save));
+        drop(p);
+
+        let now = files.each_ref().map(|f| std::fs::read_to_string(f).unwrap());
+        let is_new = |i: usize| match i {
+            0 => Document::open(&files[0]).unwrap().board.footprint("R2").unwrap().transform.translate.y == work.0,
+            _ => Document::open(&files[1]).unwrap().pages.unwrap().design.pages[0].1.symbols.len() == work.1,
+        };
+        for i in 0..2 {
+            assert!(now[i] == old[i] || is_new(i), "{steps}: {}", files[i].display());
+        }
+        if let Ok(settings) = std::fs::read(path.with_extension("kicad_pro")) {
+            assert!(serde_json::from_slice::<serde_json::Value>(&settings).is_ok(), "{steps}");
+        }
+
+        let (mut p, _) = Person::with_files(&path);
+        p.keeps_work_in(&folder);
+        p.wait(0.05);
+        assert_eq!(p.app.question, Some(Question::Lost), "{steps}");
+        p.presses(Key::Enter);
+        p.waits_for_files();
+        assert_eq!(p.work(), work, "{steps}");
+        assert_eq!(p.width_of_tracks(), 0.37, "{steps}");
+        cuts = steps;
+        if !was_cut {
+            break;
+        }
+    }
+    assert!(cuts > 15, "only {cuts} steps");
+    let _ = std::fs::remove_dir_all(folder);
 }

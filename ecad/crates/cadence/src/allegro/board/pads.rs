@@ -382,6 +382,7 @@ impl Converter<'_> {
             filled: false,
             capped: false,
             unconnected: self.unconnected(1),
+            joined: Default::default(),
             group: None,
         })
     }

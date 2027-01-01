@@ -136,7 +136,7 @@ impl Maker<'_> {
         if plan.how.vias_in_pads {
             allow_in_pads(&mut settings);
         }
-        let write = |s: &Value| std::fs::write(file.with_extension("kicad_pro"), format!("{s:#}\n"));
+        let write = |s: &Value| ecad_save::write(file.with_extension("kicad_pro"), format!("{s:#}\n"));
         // The small boards without such vias are to be made by any factory. The wish is only for this search.
         let mut now = settings.clone();
         if plan.how.small && !plan.how.lasers {
@@ -156,7 +156,7 @@ impl Maker<'_> {
             remove(&file)?;
             return Ok(None);
         }
-        std::fs::write(&file, built.board.doc.write(Default::default()))?;
+        ecad_save::write(&file, built.board.doc.write(Default::default()))?;
         write(&settings)?;
         crate::keep(&mut built.board, &file)?;
         let mut layout = self.judged(&plan.name, built);

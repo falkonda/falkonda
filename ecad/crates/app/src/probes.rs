@@ -224,7 +224,7 @@ impl App {
         let name = doc.path.file_stem().unwrap_or_default().to_string_lossy();
         let name = format!("{name}-probes.csv");
         let table = list(&doc.board, plan, ecad_fab::origin(&doc.board));
-        match std::fs::write(doc.path.with_file_name(&name), table) {
+        match ecad_save::write(doc.path.with_file_name(&name), table) {
             Ok(()) => (format!("The list is in {name}, beside the board"), false),
             Err(e) => (crate::unread::unwritten(&e), true),
         }

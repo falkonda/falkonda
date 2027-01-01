@@ -42,7 +42,7 @@ mod tests {
             for f in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()) {
                 match f.extension() {
                     _ if f.is_dir() => read(&f, all),
-                    Some(e) if e == "rs" && !f.ends_with("manual.rs") => *all += &std::fs::read_to_string(&f).unwrap(),
+                    Some(e) if ["rs", "html", "js"].iter().any(|x| e == *x) && !f.ends_with("manual.rs") => *all += &std::fs::read_to_string(&f).unwrap(),
                     _ => {}
                 }
             }
@@ -50,6 +50,8 @@ mod tests {
         let mut all = String::new();
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../guide/src"), &mut all);
+        // The page for soldering has buttons of its own.
+        read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hand/src"), &mut all);
         all
     }
 
@@ -79,6 +81,7 @@ mod tests {
         let known: Vec<&str> = crate::app::Command::ALL.iter().map(|c| c.keys()).collect();
         // What is no command, or has a second key.
         let others = ["Esc", "Enter", "Tab"];
+        let of_page = ["↓", "↑", "0", "/"];
         let is_key = |k: &str| {
             let last = k.rsplit(' ').next().unwrap_or(k);
             let first = k.split(' ').next().unwrap_or(k);
@@ -89,7 +92,7 @@ mod tests {
         let mut lost = Vec::new();
         for (file, text) in PAGES {
             let keys = marked(text, "`").into_iter().filter(|k| is_key(k) && !others.contains(k));
-            lost.extend(keys.filter(|k| !known.contains(k)).map(|k| format!("{file}: {k}")));
+            lost.extend(keys.filter(|k| !known.contains(k) && !of_page.contains(k)).map(|k| format!("{file}: {k}")));
         }
         assert_eq!(lost, [""; 0]);
     }

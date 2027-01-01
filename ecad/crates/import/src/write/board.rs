@@ -924,6 +924,11 @@ impl Writer<'_> {
         self.out.pt_of("at", v.position).mm_of("size", v.size).mm_of("drill", v.hole);
         self.out.open("layers").str(&v.top.name()).str(&v.bottom.name()).close();
         self.unconnected(&v.unconnected, false);
+        if v.unconnected != Unconnected::Keep && !v.joined.is_empty() {
+            self.out.open("zone_layer_connections");
+            v.joined.iter().for_each(|l| _ = self.out.str(&l.name()));
+            self.out.close();
+        }
         if v.locked {
             self.out.yes("locked", true);
         }

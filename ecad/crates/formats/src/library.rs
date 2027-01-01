@@ -32,7 +32,8 @@ pub fn read_library(name: &str, bytes: &[u8]) -> Option<Library> {
         .or_else(|| ecad_easyeda::import_library(bytes))
         .or_else(|| ecad_cadence::import_library(name, bytes))
         .or_else(|| ecad_altium::import_library(bytes))
-        .or_else(|| ecad_diptrace::import_library(bytes))?;
+        .or_else(|| ecad_diptrace::import_library(bytes))
+        .or_else(|| ecad_pcad::import_library(bytes))?;
     Some(library.into())
 }
 

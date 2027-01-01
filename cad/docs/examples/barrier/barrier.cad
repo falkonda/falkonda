@@ -1,0 +1,22 @@
+(cad-project 46 "Barrier")
+
+(part 1 "Post" material "steel" now 1 last 1)
+  (step (id 1 name "Block" does (simple (w 40 l 40 h 130))))
+
+(part 2 "Arm" material "al6061" now 1 last 1)
+  (step (id 1 name "Block" does (simple (x 180 w 420 h 30))))
+
+(part 3 "Board" material "fr4" now 1 last 1)
+  (step (id 1 name "Circuit board" does (circuit (board (name "barrier" file "barrier.kicad_pcb" stamp "308925-1798731741247" w 29 d 29 t 1.61 from (147 122) things ((no 1 id "C1" name "Capacitor" above ((-5.75 9.75 -4.15 10.55 0.8))) (no 2 id "C2" name "Capacitor" above ((-5.75 0.1 -4.15 0.9 0.8))) (no 3 id "C3" name "Capacitor" above ((3.749 -3.1 4.549 -1.5 0.8))) (no 4 id "C4" name "Capacitor" above ((4.488 8.75 6.088 9.55 0.8))) (no 5 id "C5" name "Capacitor" above ((-6.35 -3.1 -3.15 -1.5 1.6))) (no 6 id "C6" name "Capacitor" above ((-12.4 -4.65 -9.2 -3.05 1.6))) (no 7 id "C7" name "Capacitor" above ((9.484 -5.35 12.684 -3.75 1.6))) (no 8 id "C10" name "Capacitor" above ((-0.3 -2.7 1.3 -1.9 0.8))) (no 9 id "D1" name "Light" kind light above ((7.387 -3.85 8.187 -2.25 1.1))) (no 10 id "J1" name "Screw terminal" kind inner above ((-6.33 -14.6 4.57 -4.8 13.8)) below ((-3.5 -10.45 2.48 -9.55 1.89)) turn ((-3.045 -10.2) (2.035 -10.2))) (no 11 id "J2" name "Pin row" kind inner above ((-6.374 11.38 6.326 13.92 8.54)) below ((-5.424 12.33 5.376 12.97 1.39)) mouth ((look up at -0.024 up 12.65 over 8.54 nose (12.7 2.54 0.5)))) (no 12 id "M1" name "Plug" kind inner above ((8.25 -13.7 14 -6.3 7)) below ((11.36 -11.57 12.002 -8.43 1.79)) mouth ((look up at 11.125 up -10 over 7 nose (5.75 7.4 0.5)))) (no 13 id "R1" name "Resistor" above ((-6.81 3.65 -6.01 5.25 0.452))) (no 14 id "R2" name "Resistor" above ((7.55 3.65 8.35 5.25 0.452))) (no 15 id "R3" name "Resistor" above ((7.55 0 8.35 1.6 0.452))) (no 16 id "SW1" name "Button" kind button above ((-13.6 -13.15 -7.6 -6.55 4.3)) below ((-13.2 -13.162 -8 -6.538 1.89))) (no 17 id "SW2" name "Plug" kind inner above ((-13.15 6.6 -7.4 14 7)) below ((-10.04 8.73 -9.398 11.87 1.79)) mouth ((look up at -10.275 up 10.3 over 7 nose (5.75 7.4 0.5)))) (no 18 id "SW3" name "Plug" kind inner above ((8.25 6.6 14 14 7)) below ((11.36 8.73 12.002 11.87 1.79)) mouth ((look up at 11.125 up 10.3 over 7 nose (5.75 7.4 0.5)))) (no 19 id "U1" name "Chip" above ((-4 0.15 5 9.15 1.5))) (no 20 id "U2" name "Chip" above ((9.034 -2.076 13.934 3.676 1.1))) (no 21 id "U3" name "Chip" above ((-14.05 -1.8 -7.55 5.2 1.7))))) rims ((at ((14.5 14.5 0) (-14.5 14.5 0) (-14.5 -14.5 0) (14.5 -14.5 0))))))))
+
+(assembly 4 "Barrier")
+  (mech "assembly 1 last 4")
+  (mech "c1 \"Post\" ground")
+  (mech "c2 \"Arm\" at 0 -28 95")
+  (mech "c3 \"Board\" at 0 70 5 ground")
+  (mech "j4 turning \"Arm turns\" on c1 0 -21 110 z -0.0 -1 -0.0 x 0 0 1 on c2 0 7 15 z -0.0 -1 -0.0 x 0 0 1 now 0 from -2 to 95")
+  (mech "end")
+  (comp 1 (of (part 1)))
+  (comp 2 (of (part 2)))
+  (comp 3 (of (part 3)))
+  (runs (feels ((to "SW2" joint (4 0) from -5 till 0.5) (to "SW3" joint (4 0) from 88 till 100))))

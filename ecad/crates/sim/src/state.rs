@@ -1,5 +1,6 @@
 //! The numbers of a simulation while it runs: unknowns, equations, past values, settings.
 
+use crate::logic::World;
 use crate::matrix::{Complex, Entry};
 use ecad_spice::{Settings, Work};
 
@@ -134,6 +135,8 @@ pub struct Sim {
     pub states: [Vec<f64>; 8],
     /// Set by elements that had to limit a change.
     pub unsettled: bool,
+    /// The digital parts.
+    pub world: World,
     pub breaks: Breaks,
     pub work: Work,
 }
@@ -163,6 +166,13 @@ impl Breaks {
             }
         } else if at == 0 || time - self.times[at - 1] > self.near {
             self.times.insert(at, time);
+        }
+    }
+
+    /// Something jumps at the present moment, so that small steps are needed behind it.
+    pub fn now(&mut self, now: f64) {
+        if self.times.first().is_none_or(|first| *first > now) {
+            self.times.insert(0, now);
         }
     }
 
@@ -208,6 +218,7 @@ impl Sim {
             states: Default::default(),
             unsettled: false,
             breaks: Breaks::default(),
+            world: World::default(),
             work: Work::default(),
             options,
         }

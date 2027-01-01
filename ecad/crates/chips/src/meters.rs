@@ -2,7 +2,7 @@
 //! converters on I²C and SPI.
 //!
 //! No data sheet of these was read for this file. The registers are those that the usual programs for
-//! them use, and errors are the usual size of their kind.
+//! them use, compared with the drivers of Linux 7.4 (`checked.txt` of `ecad-bench` says which), and errors are the usual size of their kind.
 
 use crate::air::warmth;
 use crate::cards::{DIE, Die, Kind, Regs, World, card, whole};
@@ -37,13 +37,22 @@ pub const MODELS: &[Model] = &[
         ..PLAIN
     },
     Model {
-        names: &["LTC2990", "LTC2991"],
+        names: &["LTC2990"],
         pins: &["SDA", "SCL", "ADR0", "ADR1", "V1", "V2", "V3", "V4"],
         numbers: &[(10, &[6, 7, 8, 9, 1, 2, 3, 4])],
         listens: &[1, 2, 3, 4, 5, 6, 7],
         least: 2.9,
         lacks: "its usual error, and what is measured at its diodes is a temperature that is set",
         make: |name| card(&LTC2990, name),
+        ..PLAIN
+    },
+    Model {
+        names: &["LTC2991"],
+        pins: &["SDA", "SCL", "ADR0", "ADR1", "ADR2", "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8"],
+        listens: &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        least: 2.9,
+        lacks: "its usual error, its pin for pulses is missing, and what is measured at its diodes is a temperature that is set",
+        make: |name| card(&LTC2991, name),
         ..PLAIN
     },
     Model {
@@ -190,7 +199,7 @@ const INA3221: Kind = Kind {
     dies: &[Die {
         at: |c| Some(0x40 | c.strap(2)),
         start: |r, _| {
-            r.put(&[(0, 0x7127), (0x0E, 0xFFFE), (0x0F, 2), (0x10, 0x2710), (0x11, 0x2328), (0xFE, 0x5449), (0xFF, 0x3220)]);
+            r.put(&[(0, 0x7127), (0x0E, 0x7FFE), (0x0F, 2), (0x10, 0x2710), (0x11, 0x2328), (0xFE, 0x5449), (0xFF, 0x3220)]);
             (0x07..0x0D).for_each(|k| r.set(k, 0x7FF8));
         },
         is_fixed: |at| matches!(at, 1..=6 | 0x0D | 0xFE | 0xFF),
@@ -216,6 +225,10 @@ const INA3221: Kind = Kind {
                     r.set(2 + 2 * k, whole((b * factor(w, 0.0025) / 8e-3).round(), 13) << 3);
                 }
             }
+            // The sum of those that are chosen for it, one place further up than each alone.
+            let chosen = (0..3_u8).filter(|k| r.has(0x0F, 0x4000 >> k));
+            let sum: i64 = chosen.map(|k| i64::from(r.get(1 + 2 * k) as u16 as i16 >> 3)).sum();
+            r.set(0x0D, whole(sum as f64, 15) << 1);
             r.raise(0x0F, 1);
             if r.get(0) & 4 == 0 {
                 r.clear(0, 3);
@@ -367,6 +380,64 @@ const LTC2990: Kind = Kind {
     }],
 };
 
+/// The larger one has a map of its own: each pair of its eight inputs is told alone what it measures.
+const LTC2991: Kind = Kind {
+    feels: LTC2990.feels,
+    is_meter: true,
+    dies: &[Die {
+        at: |c| Some(0x48 | u8::from(c.is_high(4)) << 2 | u8::from(c.is_high(3)) << 1 | u8::from(c.is_high(2))),
+        is_fixed: |at| at == 0 || at > 9,
+        wrote: |r, at, _| {
+            if at == 1 {
+                r.raise(1, 1);
+                r.once = r.now + ltc2991_time(r);
+            }
+        },
+        // Again and again only if it is told to.
+        rate: |r| if r.has(8, 0x10) && r.has(1, 0xF8) { 1.0 / ltc2991_time(r) } else { 0.0 },
+        measure: |r, w| {
+            let put = |r: &mut Regs, at: u8, word: u64| (r.set(at, word >> 8 | 0x80), r.set(at + 1, word & 255)).0;
+            for pair in 0..4_u8 {
+                if !r.has(1, 0x10 << pair) {
+                    continue;
+                }
+                let set = r.get(6 + pair / 2) >> (4 * (pair & 1));
+                let (first, at) = (5 + 2 * usize::from(pair), 0x0A + 4 * pair);
+                let volts = |w: &World, pin: usize| whole(w.at(pin) * factor(w, 0.0025) / 305.18e-6, 15);
+                let words = match (set & 2 != 0, set & 1 != 0) {
+                    (true, _) => [whole(w.feels(1, 0.5, 0.05) * 16.0, 13); 2],
+                    (_, true) => {
+                        let between = (w.at(first) - w.at(first + 1)) * factor(w, 0.004) / 19.075e-6;
+                        [volts(w, first), whole(between, 15)]
+                    }
+                    _ => [volts(w, first), volts(w, first + 1)],
+                };
+                put(r, at, words[0]);
+                put(r, at + 2, words[1]);
+                r.raise(0, 3 << (2 * pair));
+            }
+            if r.has(1, 8) {
+                let own = whole(w.feels(0, 0.5, 0.05) * 16.0, 13);
+                put(r, 0x1A, own);
+                put(r, 0x1C, whole((w.supply() - 2.5) / 305.18e-6, 15));
+                r.raise(1, 2);
+            }
+            r.clear(1, 1);
+        },
+        ..DIE
+    }],
+};
+
+/// How long it needs for all that is switched on. A voltage takes 1.5 ms, a temperature 46 ms.
+fn ltc2991_time(r: &Regs) -> f64 {
+    let one = |pair: u8| match r.get(6 + pair / 2) >> (4 * (pair & 1)) {
+        _ if !r.has(1, 0x10 << pair) => 0.0,
+        set if set & 2 != 0 => 46e-3,
+        _ => 3e-3,
+    };
+    (0..4).map(one).sum::<f64>() + if r.has(1, 8) { 48e-3 } else { 1e-3 }
+}
+
 const MAX9611: Kind = Kind {
     feels: || vec![warmth(25.0, -40.0, 85.0)],
     is_meter: true,
@@ -377,17 +448,20 @@ const MAX9611: Kind = Kind {
             Some(0x70 | level(3) << 2 | level(2))
         },
         is_fixed: |at| at < 0x0A,
-        rate: |_| 80.0,
+        wrote: |r, at, _| if at == 0x0A { r.once = r.now + if r.get(0x0A) & 7 == 7 { 12.5e-3 } else { 2e-3 } },
+        // One kind takes it 2 ms, all of them in turn more.
+        rate: |r| if r.get(0x0A) & 7 == 7 { 80.0 } else { 500.0 },
         measure: |r, w| {
             let set = r.get(0x0A) & 7;
-            let step = match set {
-                1 => 26.88e-6,
-                2 => 13.44e-6,
-                _ => 107.5e-6,
+            // By how much it makes it larger, its zero lies a few steps higher.
+            let (step, zero) = match set {
+                1 => (26.88e-6, 1.0),
+                2 => (13.44e-6, 3.0),
+                _ => (107.5e-6, 1.0),
             };
             let all = [
-                ((w.at(4) - w.at(5)) * factor(w, 0.01) / step, set <= 2 || set == 7),
-                (w.at(4) * factor(w, 0.01) / 14e-3, set == 3 || set == 7),
+                ((w.at(4) - w.at(5)) * factor(w, 0.01) / step + zero, set <= 2 || set == 7),
+                (w.at(4) * factor(w, 0.01) / 14e-3 + 1.0, set == 3 || set == 7),
                 (w.at(6) / 14e-3, set == 4 || set == 7),
                 (w.at(7) / 268e-6, set == 5 || set == 7),
             ];
@@ -1119,6 +1193,10 @@ mod tests {
         near(word(&mut line, 0x40, 2) / 8.0 * 8e-3, 12.0, 0.02);
         near(word(&mut line, 0x40, 3) / 8.0 * 40e-6, 0.002, 4e-5);
         near(word(&mut line, 0x40, 6) / 8.0 * 8e-3, 3.3, 0.01);
+        // The sum of all that are chosen for it.
+        line.write(0x40, &[0x0F, 0x70, 0]);
+        line.rests(0.1);
+        near(word(&mut line, 0x40, 0x0D) / 2.0 * 40e-6, 0.052, 2e-4);
         line.write(0x40, &[0, 0, 0]);
         line.volts[4] = 9.0;
         line.rests(0.1);
@@ -1162,6 +1240,27 @@ mod tests {
     }
 
     #[test]
+    fn an_ltc2991_has_eight_inputs() {
+        let mut line = Line::new("LTC2991CMS#PBF");
+        line.volts[5..14].copy_from_slice(&[1.2, 1.1, 0.0, 0.0, 2.5, 0.5, 0.0, 0.0, 3.3]);
+        line.chip.feel(0, 40.0);
+        line.chip.feel(1, 70.0);
+        // The first two against each other, a diode at the next two, again and again.
+        line.write(0x48, &[6, 0x21]);
+        line.write(0x48, &[8, 0x10]);
+        line.write(0x48, &[1, 0x78]);
+        line.rests(0.5);
+        let part = |line: &mut Line, at, most: i32| f64::from(word(line, 0x48, at) as i32 & most);
+        near(part(&mut line, 0x0A, 0x3FFF) * 305.18e-6, 1.2, 0.01);
+        near(part(&mut line, 0x0C, 0x3FFF) * 19.075e-6, 0.1, 0.001);
+        near(part(&mut line, 0x0E, 0x1FFF) / 16.0, 70.0, 1.5);
+        near(part(&mut line, 0x14, 0x3FFF) * 305.18e-6, 0.5, 0.01);
+        near(part(&mut line, 0x1A, 0x1FFF) / 16.0, 40.0, 1.5);
+        near(part(&mut line, 0x1C, 0x3FFF) * 305.18e-6 + 2.5, 3.3, 0.001);
+        assert_eq!(word(&mut line, 0x48, 0x16), 0.0, "the last two are off");
+    }
+
+    #[test]
     fn gauges_know_a_cell() {
         assert!((fullness(3.87) - 60.0).abs() < 1e-9 && fullness(2.8) == 0.0 && fullness(4.2) == 100.0);
         let mut line = Line::new("MAX17048G+T10");
@@ -1179,7 +1278,12 @@ mod tests {
         line.write(0x7C, &[0x0A, 7]);
         line.rests(0.1);
         near(f64::from(word(&mut line, 0x7C, 0) as i32 as u16 >> 4) * 107.5e-6, 0.05, 1e-3);
-        near(f64::from(word(&mut line, 0x7C, 2) as i32 as u16 >> 4) * 14e-3, 12.05, 0.13);
+        near(f64::from(word(&mut line, 0x7C, 2) as i32 as u16 >> 4) * 14e-3 - 14e-3, 12.05, 0.13);
+        // Eight times larger, 3 ms after it was told, with a zero that lies three steps higher.
+        line.volts[4] = 12.01;
+        line.write(0x7C, &[0x0A, 2]);
+        line.rests(3e-3);
+        near((f64::from(word(&mut line, 0x7C, 0) as i32 as u16 >> 4) - 3.0) * 13.44e-6, 0.01, 1e-4);
     }
 
     #[test]

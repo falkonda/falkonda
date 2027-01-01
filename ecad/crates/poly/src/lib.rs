@@ -14,6 +14,7 @@ mod split;
 
 pub use clip::Corners;
 pub use curve::{bezier, ellipse};
+pub use split::any_cross;
 pub use segment::{Segment, length, rescale, resized};
 pub use shapes::{
     CornerSet, Fit, arc, arc_center, arc_is_straight, arc_points, arc_points_about, arc_sweep, circle, oval,

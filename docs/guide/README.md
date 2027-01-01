@@ -4,10 +4,36 @@
 You can read these inside of Falkonda too: press `F1`, or click the book at the top right.
 <!-- window -->
 
-New here? [Install Falkonda](install.md). Then make [your first board](../../ecad/docs/guide/first-board.md)
-or [your first part](../../cad/docs/guide/first-part.md). You need no experience for either.
+<!-- web -->
+> The guides for 3D parts show the version that comes next. In 0.7.0 some tools have another name:
+> [which is which](../../cad/docs/guide/tools.md#names-in-the-version-before).
+<!-- window -->
 
-## Circuit boards
+New here? [Install Falkonda](install.md), then take one of the two ways below. You need no experience for either, and nothing you try can
+break: `Ctrl Z` takes back every step.
+
+## Learn 3D parts, in this order
+
+1. [Your first part](../../cad/docs/guide/first-part.md): a phone stand in ten minutes, from the first line to the printer.
+2. [How to build anything](../../cad/docs/guide/workflow.md): how to think about a part before you click, and what to do when a step turns red.
+3. [Draw anything in a sketch](../../cad/docs/guide/sketches.md): nearly every part begins with one.
+4. [Make it solid](../../cad/docs/guide/solids.md), then [edges, walls and faces](../../cad/docs/guide/edges.md). With these you can build most things around you.
+5. [Repeat, mirror, split and move](../../cad/docs/guide/copies.md): do the work once, not twelve times.
+6. [Check it, choose the material](../../cad/docs/guide/look-and-check.md), before you print or order it.
+
+After that, take what you need: [several parts that move](../../cad/docs/guide/assemblies.md), [sheet metal](../../cad/docs/guide/sheet-metal.md),
+[curves](../../cad/docs/guide/curves.md) and [surfaces](../../cad/docs/guide/surfaces.md).
+
+## Learn circuit boards, in this order
+
+1. [Your first board](../../ecad/docs/guide/first-board.md)
+2. [Schematics](../../ecad/docs/guide/schematics.md): draw what is connected to what.
+3. [Place and route](../../ecad/docs/guide/place-and-route.md): turn it into a board.
+4. [Check and repair](../../ecad/docs/guide/check.md), then [run it](../../ecad/docs/guide/run.md) on the screen.
+5. [Files for the factory](../../ecad/docs/guide/make.md): order it.
+6. [A board and its case](board-and-case.md): give it a home.
+
+## Find a guide: circuit boards
 
 | I want to | Guide |
 | --- | --- |
@@ -27,14 +53,21 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Let an AI work while I watch | [Work with an AI](../../ecad/docs/guide/work-with-an-ai.md) |
 | Work without a window | [Commands and scripts](../../ecad/docs/guide/commands.md) |
 
-## 3D parts
+## Find a guide: 3D parts
 
 | I want to | Guide |
 | --- | --- |
 | Make my first part | [Your first part](../../cad/docs/guide/first-part.md) |
 | Make a case | [A case for a circuit board](../../cad/docs/guide/case.md) |
-| Draw a shape and pull it up | [Sketches](../../cad/docs/guide/sketches.md) |
-| Know what each tool does | [Tools for parts](../../cad/docs/guide/tools.md) |
+| Know how to go about a part | [How to build anything](../../cad/docs/guide/workflow.md) |
+| Draw a shape | [Draw anything in a sketch](../../cad/docs/guide/sketches.md) |
+| Pull it up, turn it, drill it | [Make it solid](../../cad/docs/guide/solids.md) |
+| Round an edge, hollow it out, move a face | [Edges, walls and faces](../../cad/docs/guide/edges.md) |
+| Do something many times, or cut a part in two | [Repeat, mirror, split and move](../../cad/docs/guide/copies.md) |
+| Bend a wire or a tube | [Curves in space](../../cad/docs/guide/curves.md) |
+| Build a shape with no flat side | [Surfaces](../../cad/docs/guide/surfaces.md) |
+| Measure it, weigh it, look inside | [Check it, choose the material](../../cad/docs/guide/look-and-check.md) |
+| Look up a tool | [All tools for parts](../../cad/docs/guide/tools.md) |
 | Have one part in several sizes | [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md) |
 | Write a part as text | [PartScript](../../cad/docs/guide/partscript.md) |
 | Bend a part from sheet metal | [Sheet metal](../../cad/docs/guide/sheet-metal.md) |
@@ -44,6 +77,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Show it to somebody | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
 | Make them from a script | [Pictures and videos from a script](../../cad/docs/guide/videos-from-a-script.md) |
 | Print it | [3D printing](../../cad/docs/guide/printing.md) |
+| Mill it from a block | [Milling](../../cad/docs/guide/milling.md) |
 | Open a file from another program, or save one for it | [Files, printing and saving](../../cad/docs/guide/files.md) |
 
 ## Look up

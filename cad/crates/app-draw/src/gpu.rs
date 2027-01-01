@@ -140,6 +140,8 @@ impl Gpu {
         b.slice(..).map_async(wgpu::MapMode::Read, |_| {});
         self.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).map_err(|e| e.to_string())?;
         let data = b.slice(..).get_mapped_range().map_err(|e| e.to_string())?;
-        Ok(data.chunks_exact(row as usize).flat_map(|r| r[..(s.w * 4) as usize].iter().copied()).collect())
+        let mut out = Vec::with_capacity((s.w * s.h * 4) as usize);
+        for r in data.chunks_exact(row as usize) { out.extend_from_slice(&r[..(s.w * 4) as usize]); }
+        Ok(out)
     }
 }

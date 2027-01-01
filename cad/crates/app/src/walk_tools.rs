@@ -81,7 +81,7 @@ fn a_minus_goes_into_the_part() {
     assert!(!d.says("Use 0 or more") && !d.says("The sum is not finished"));
     d.go("key Enter");
     d.holds(28800.0 - PI * 100.0 * 5.0);
-    assert_eq!(d.steps(), ["Block", "Sketch", "Cut"]);
+    assert_eq!(d.steps(), ["Box", "Sketch", "Cut"]);
     // its number has no minus, and the tool shows the depth
     d.go("double Cut");
     assert!(d.says("Depth"));
@@ -379,7 +379,7 @@ fn every_tool_is_on_the_sheet() {
     // the strip above shows some of them too, so this one is only on the sheet
     assert!(d.says("Cylinder"));
     d.go("type fillet");
-    assert!(d.says("Round") && !d.says("Cylinder"));
+    assert!(d.says("Fillet") && !d.says("Cylinder"));
     d.go("key Enter");
     assert_eq!(d.app().tool().map(|t| t.id), Some("round"));
     // Enter takes what was meant, not what stands first
@@ -501,7 +501,7 @@ fn the_keyboard_reaches_everything() {
     d.go("key Enter");
     assert!(d.app().tool().is_none() && round(&d).left);
     // a click on a button in the bar leaves the keyboard there, and Tab still goes to the card
-    d.go("click Round").hit(0.0, -10.0, 30.0);
+    d.go("click Fillet").hit(0.0, -10.0, 30.0);
     d.go("key Tab; type 2; key Enter; key Enter");
     assert!(d.app().left && d.app().right && d.app().tool().is_none());
     let (all, off) = (PI * 100.0 * 30.0, (4.0 - PI) * TAU * (10.0 - 2.0 * (10.0 - 3.0 * PI) / (12.0 - 3.0 * PI)));
@@ -543,4 +543,34 @@ fn the_bar_follows_the_work() {
     assert!(d.app().work().unwrap().shown.len() == 2 && bar(&d).contains(&"combine"), "{:?}", bar(&d));
     d.go("key Ctrl Z; wait 100");
     assert_eq!(bar(&d), one);
+}
+
+/// "All tools" and the search say what a tool waits for: one that says nothing there really starts. Those with a page or a file dialog of their own aside.
+#[test]
+fn a_tool_says_what_it_waits_for() {
+    let check = |d: &mut Desk, wanted: &str| {
+        for t in crate::table::TOOLS.iter().filter(|t| !matches!(t.id, "case" | "norm" | "image")) {
+            let lacks = d.app().lacks(t.id);
+            d.tool(t.id).go("wait 20");
+            let runs = d.app().tool().is_some() || d.app().session().is_some() || d.app().laid().is_some();
+            if lacks.is_none() && !runs { panic!("{wanted}: {} does not start: {}", t.id, d.told()); }
+            d.go("key Esc; key Esc; key Esc; key Esc; wait 20");
+        }
+    };
+    let mut d = Desk::empty("waits-empty");
+    check(&mut d, "empty");
+    let mut d = Desk::block("waits-block", 60.0, 40.0, 12.0);
+    check(&mut d, "block");
+    d.go("key Shift A; wait 50");
+    assert!(d.says("Draw and build") && d.says("Edges and walls"));
+}
+
+/// The cut view stays open while undo takes away everything there was to cut.
+#[test]
+fn nothing_can_be_cut_open_too() {
+    let mut d = Desk::block("cut-none", 60.0, 40.0, 12.0);
+    d.go("key X; wait 50");
+    for _ in 0..6 { d.go("key Ctrl Z; wait 50"); }
+    assert!(d.app().work().is_some_and(|w| w.shown.is_empty()), "something is left");
+    d.go("key X; wait 50; key F6; wait 50; key Ctrl Y; key Ctrl Y; wait 300");
 }

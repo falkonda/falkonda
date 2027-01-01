@@ -197,10 +197,7 @@ impl Changes {
                 _ => Ok(()),
             };
         }
-        // Never leaves half a file behind.
-        let part = board.with_extension(format!("{ENDING}.part"));
-        std::fs::write(&part, self.write())?;
-        std::fs::rename(&part, file)
+        ecad_save::write(file, self.write())
     }
 
     pub fn sheet(&self, key: &str) -> Option<&SheetChange> {

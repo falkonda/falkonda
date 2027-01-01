@@ -1,0 +1,250 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 14:02:35 +0000
+Subject: [PATCH] occt-parallel, occt-fillet, occt-gprop: work that nobody
+ wants any more ends
+
+A round that comes to nothing can keep a core busy for minutes, and nothing could stop it. `stoppable` in occt-parallel does some
+work for somebody who may change their mind. Every item of a parallel loop asks, and so do the balls of a network of rounds
+and the pieces of a volume. What was asked for then ends within milliseconds, like a panic, up to `stoppable`.
+---
+ Cargo.lock                                    |  1 +
+ crates/occt-fillet/Cargo.toml                 |  1 +
+ .../src/chfi3d/corner_network/canal.rs        |  1 +
+ .../occt-fillet/src/chfi3d/general_builder.rs |  1 +
+ crates/occt-gprop/src/vinert_full.rs          |  1 +
+ crates/occt-parallel/src/lib.rs               | 98 ++++++++++++++++++-
+ 6 files changed, 100 insertions(+), 3 deletions(-)
+
+diff --git a/Cargo.lock b/Cargo.lock
+index cad1fd5..27021b7 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -399,6 +399,7 @@ dependencies = [
+  "occt-inttools",
+  "occt-libm",
+  "occt-math",
++ "occt-parallel",
+  "occt-prim",
+  "occt-projapprox",
+  "occt-sewing",
+diff --git a/crates/occt-fillet/Cargo.toml b/crates/occt-fillet/Cargo.toml
+index 950ecb4..a6e02e8 100644
+--- a/crates/occt-fillet/Cargo.toml
++++ b/crates/occt-fillet/Cargo.toml
+@@ -16,6 +16,7 @@ occt-convert = { path = "../occt-convert" }
+ occt-bnd = { path = "../occt-bnd" }
+ occt-gprop = { path = "../occt-gprop" }
+ occt-topo = { path = "../occt-topo" }
++occt-parallel = { path = "../occt-parallel" }
+ occt-brepadaptor = { path = "../occt-brepadaptor" }
+ occt-brepbuilder = { path = "../occt-brepbuilder" }
+ occt-brepbuilder2 = { path = "../occt-brepbuilder2" }
+diff --git a/crates/occt-fillet/src/chfi3d/corner_network/canal.rs b/crates/occt-fillet/src/chfi3d/corner_network/canal.rs
+index 013edc6..1829e4d 100644
+--- a/crates/occt-fillet/src/chfi3d/corner_network/canal.rs
++++ b/crates/occt-fillet/src/chfi3d/corner_network/canal.rs
+@@ -264,6 +264,7 @@ const LITTLE: f64 = 0.97;
+ impl Path {
+     /// The ball whose centre lies `w` along `d` from `o`.
+     fn station(&self, guess: [f64; 4], o: V3, d: V3, w: f64) -> Option<Station> {
++        occt_parallel::check();
+         let r = self.r;
+         let scale = 1.0 + norm(o) + r;
+         let x = newton(
+diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
+index cc42148..f6879ed 100644
+--- a/crates/occt-fillet/src/chfi3d/general_builder.rs
++++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
+@@ -369,6 +369,7 @@ impl Drop for VolumesInScope {
+ /// The signed volume of a closed shape, its faces integrated about the origin (`VolumeMemo`):
+ /// the same number with or without a memo in scope.
+ pub(crate) fn shape_volume(s: &Shape) -> f64 {
++    occt_parallel::check();
+     VOLUMES
+         .with(|m| match m.borrow_mut().as_mut() {
+             Some(memo) => memo.volume(s),
+diff --git a/crates/occt-gprop/src/vinert_full.rs b/crates/occt-gprop/src/vinert_full.rs
+index bf642ea..bdebe23 100644
+--- a/crates/occt-gprop/src/vinert_full.rs
++++ b/crates/occt-gprop/src/vinert_full.rs
+@@ -99,6 +99,7 @@ impl Rule {
+     /// The Kronrod estimate of `∫ f` over `[a, b]` and, per value, the QUADPACK-style error
+     /// (`math_KronrodSingleIntegration`'s GKRule, on every value at once).
+     fn apply(&self, f: &mut dyn FnMut(f64) -> Result<V>, a: f64, b: f64) -> Result<(V, V)> {
++        occt_parallel::check();
+         let nk = self.kp.length();
+         let np2 = (nk + 1) / 2;
+         let xm = 0.5 * (a + b);
+diff --git a/crates/occt-parallel/src/lib.rs b/crates/occt-parallel/src/lib.rs
+index 3d7c1cc..7ea7056 100644
+--- a/crates/occt-parallel/src/lib.rs
++++ b/crates/occt-parallel/src/lib.rs
+@@ -9,12 +9,12 @@
+ //! share the cores, so a core that runs out of items in one loop is free to help with another.
+ 
+ use std::any::Any;
+-use std::cell::Cell;
++use std::cell::{Cell, RefCell};
+ use std::iter::Enumerate;
+ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+ use std::slice::IterMut;
+ use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+-use std::sync::{Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
++use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
+ use std::thread::{self, Scope};
+ use std::time::{Duration, Instant};
+ 
+@@ -147,6 +147,58 @@ impl Drop for Core {
+     }
+ }
+ 
++/// Says whether nobody wants the result any more.
++pub type Ask = Arc<dyn Fn() -> bool + Send + Sync>;
++
++/// What is thrown when work is given up because nobody wants its result any more.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Stopped;
++
++thread_local! {
++    /// Set while the thread works for somebody who may change their mind.
++    static ASK: RefCell<Option<Ask>> = const { RefCell::new(None) };
++}
++
++/// Puts back what was there before, also when the work is given up.
++struct Asking(Option<Ask>);
++
++impl Asking {
++    fn enter(ask: Option<Ask>) -> Self {
++        Asking(ASK.with(|a| a.replace(ask)))
++    }
++}
++
++impl Drop for Asking {
++    fn drop(&mut self) {
++        let before = self.0.take();
++        ASK.with(|a| a.replace(before));
++    }
++}
++
++/// Does `work`, which ends early once `ask` says so. Nothing is left half done outside of it: like a panic, the end goes
++/// up through everything that `work` has called. Work that nobody checks goes on to its end.
++pub fn stoppable<R>(ask: Ask, work: impl FnOnce() -> R) -> Result<R, Stopped> {
++    let _asking = Asking::enter(Some(ask));
++    catch_unwind(AssertUnwindSafe(work)).map_err(|why| if why.is::<Stopped>() { Stopped } else { resume_unwind(why) })
++}
++
++/// Does work that is not to be stopped with what is around it. A thread that waits in a pool shared with others takes jobs of
++/// theirs meanwhile, and those have nothing to do with who asks here.
++pub fn unasked<R>(work: impl FnOnce() -> R) -> R {
++    let _asking = Asking::enter(None);
++    work()
++}
++
++/// For loops that may last: ends the work around it if nobody wants its result any more. It takes a few nanoseconds.
++/// Every item of a parallel loop is checked in any case.
++pub fn check() {
++    let stop = ASK.with(|a| a.try_borrow().is_ok_and(|a| a.as_ref().is_some_and(|a| a())));
++    // While something else is going up already, it has to be left alone.
++    if stop && !thread::panicking() {
++        resume_unwind(Box::new(Stopped));
++    }
++}
++
+ fn free_cores() -> usize {
+     threads().saturating_sub(RUNNING.load(SeqCst))
+ }
+@@ -224,7 +276,14 @@ where
+     let mut core = (!nested).then(Core::count);
+     let _inside = Inside::enter(parallel);
+     if !parallel || count < 2 {
+-        return items.iter_mut().enumerate().map(|(i, item)| f(own, i, item)).collect();
++        return items
++            .iter_mut()
++            .enumerate()
++            .map(|(i, item)| {
++                check();
++                f(own, i, item)
++            })
++            .collect();
+     }
+ 
+     let team = Team {
+@@ -234,6 +293,7 @@ where
+         started: Instant::now(),
+         patience: patience(),
+         helper_at_once,
++        ask: ASK.with(|a| a.borrow().clone()),
+         init,
+         f,
+     };
+@@ -282,6 +342,8 @@ struct Team<'item, T, R, I, F> {
+     patience: Duration,
+     /// Always have one helper on its way, so that long items hold nobody up.
+     helper_at_once: bool,
++    /// The helpers work for the same one as the calling thread.
++    ask: Option<Ask>,
+     init: I,
+     f: F,
+ }
+@@ -333,6 +395,7 @@ where
+             queue.working += core.is_some() as usize;
+         }
+         let Some(core) = core else { return };
++        let _asking = Asking::enter(self.ask.clone());
+         self.guarded(|| {
+             let mut state = None;
+             self.work(scope, || state.get_or_insert_with(&self.init));
+@@ -379,6 +442,7 @@ where
+                 (queue.items.next(), queue.items.len(), queue.coming)
+             };
+             let Some((i, item)) = item else { break };
++            check();
+             if waiting == 0 {
+                 if coming > 0 {
+                     wake_helpers();
+@@ -409,6 +473,33 @@ where
+ mod tests {
+     use super::*;
+     use std::collections::HashSet;
++    use std::sync::atomic::AtomicBool;
++
++    #[test]
++    fn work_that_nobody_wants_ends() {
++        let done = AtomicUsize::new(0);
++        for threads in [1, 4] {
++            let (off, seen) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
++            let ask: Ask = { let off = off.clone(); Arc::new(move || off.load(SeqCst)) };
++            let r = stoppable(ask, || {
++                with_threads(threads, || {
++                    map_mut(true, true, &mut [0; 1000], &mut (), || (), |_, i, _| {
++                        done.fetch_add(1, SeqCst);
++                        if i == 20 { off.store(true, SeqCst); }
++                    })
++                });
++                seen.store(true, SeqCst);
++            });
++            assert_eq!(r, Err(Stopped));
++            assert!(!seen.load(SeqCst) && done.swap(0, SeqCst) < 200);
++        }
++        assert_eq!(stoppable(Arc::new(|| true), || unasked(|| { check(); 7 })), Ok(7));
++        // Outside of it nothing is asked, and other panics pass.
++        check();
++        assert_eq!(stoppable(Arc::new(|| false), || { check(); 7 }), Ok(7));
++        assert!(catch_unwind(|| stoppable(Arc::new(|| true), || panic!("another"))).unwrap_err().is::<&str>());
++        check();
++    }
+ 
+     /// The setting is global, so the tests that change it or look at the cores take turns.
+     fn with_threads<R>(n: usize, f: impl FnOnce() -> R) -> R {
+@@ -677,6 +768,7 @@ mod tests {
+                 started: Instant::now(),
+                 patience: USUAL_DELAY,
+                 helper_at_once: true,
++                ask: None,
+                 init: || (),
+                 f: |_: &mut (), _: usize, _: &mut ()| (),
+             };
+-- 
+2.43.0
+

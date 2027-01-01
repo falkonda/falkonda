@@ -319,7 +319,7 @@ fn marks(a: &App, s: &Session, f: &Flat, lit: &Lit, plate: &mut Plate) {
         let w = n * 21.0 + (n - 1.0) * 2.0;
         let r = rect((m.x - w / 2.0).round(), (m.y - 10.5).round(), w, 21.0);
         if !plate.room.grow(20.0).has(m) { continue; }
-        let e = row().gap(2.0).kids(o.list.iter().map(|(id, rule)| {
+        let e = row().gap(2.0).through().kids(o.list.iter().map(|(id, rule)| {
             let (id, at, q) = (*id, o.at, Thing::Con(*id));
             let on = s.hot.as_ref() == Some(&q) || s.is_picked(&q);
             // a new one grows out of its place
@@ -405,7 +405,7 @@ fn parts(v: &mut V<'_>, s: &Session) -> Option<El> {
                 l = l.kid(head(vec![text(sizes::kind_name(&k), body()), soft_num(a, n, "bar")])).kid(bar());
             }
             l = l.kids(fine().map(|(i, o)| small_rule(t, i, o)));
-            Some(whole(l.kid(small_ib("helper", d.help, if d.help { "Make it a real line" } else { "Make it a helper line" }, "X", act(|a| a.flip_helper()))).kid(bin()), false))
+            Some(whole(l.kid(small_ib("helper", d.help, if d.help { "Make it a real line" } else { "Make it a construction line" }, "X", act(|a| a.flip_helper()))).kid(bin()), false))
         }
         [Thing::Shape(m)] => { let r = s.know.regions.list.get(s.know.shape(m)?)?; Some(whole(row().kid(head(vec![text(rules::area(r.area), body())])).kid(bar()).kid(word("extrude", "Extrude", act(|a| a.pull_up()))), false)) }
         [Thing::Text(_) | Thing::Repeat(_)] => Some(whole(row().kid(word("extrude", "Extrude", act(|a| a.pull_up()))).kid(bin()), false)),
@@ -537,7 +537,9 @@ pub fn strip(v: &mut V<'_>, s: &Session, mut r: El, tool: &dyn Fn(&'static str, 
             // the one in the hand is put down by the same click
             let does = act(move |a| { let same = a.session().and_then(|s| s.tool.as_ref()).is_some_and(|t| t.id() == q.id); a.pencil(if same { None } else { Some(q.id) }); });
             let e = if slim { ib_of(t, q.icon, 38.0, 23.0, me, does) } else if bare.contains(id) { ib_of(t, q.icon, 36.0, 23.0, me, does) } else { tool(q.icon, q.name.into(), me, does) };
-            r = r.kid(e.id(("draw", q.id)).tip(q.name, q.key(), if q.also.is_empty() { q.say.to_string() } else { format!("{}\nAlso known as {}", q.say, q.also) }));
+            let waits = super::waits(q.id, s);
+            let tip = if let Some(w) = waits { w.to_string() } else if q.also.is_empty() { q.say.to_string() } else { format!("{}\nAlso known as {}", q.say, q.also) };
+            r = r.kid(crate::kit::off(e, waits.is_some()).id(("draw", q.id)).tip(q.name, q.key(), tip));
         }
     }
     let done = act(|a| a.leave_sketch(true));
@@ -574,9 +576,9 @@ fn rest(s: &Session) -> String {
         [Thing::Repeat(_)] => "**E** pulls all of them up. **Double click** a copy to leave it out".into(),
         [Thing::Text(_)] => "**E** pulls the letters up. **Drag** the text to move it".into(),
         l if l.iter().all(Thing::solid) => format!("**E** pulls {} up. **Click** a shape to add it or take it out", if l.len() == 1 { "it" } else { "them" }),
-        [Thing::Con(id)] => if s.con(*id).is_some_and(is_size) { "**Type** to change it, **Delete** takes it away" } else { "**Delete** takes this rule away" }.into(),
-        [q] => format!("**Shift click** a second thing for rules between both{}", if q.ent().is_some_and(|e| e.axis().is_none()) { ". **Type** to change its size" } else { "" }),
-        _ => if s.offers.is_empty() { "**D** measures between them, **Esc** lets go" } else { "**Pick** a rule beside them, or **D** for the distance" }.into(),
+        [Thing::Con(id)] => if s.con(*id).is_some_and(is_size) { "**Type** to change it, **Delete** takes it away" } else { "**Delete** takes this constraint away" }.into(),
+        [q] => format!("**Shift click** a second thing for constraints between both{}", if q.ent().is_some_and(|e| e.axis().is_none()) { ". **Type** to change its size" } else { "" }),
+        _ => if s.offers.is_empty() { "**D** measures between them, **Esc** lets go" } else { "**Pick** a constraint beside them, or **D** for the distance" }.into(),
     }
 }
 /// What the pointer is over, for the foot of the window.
@@ -586,11 +588,11 @@ pub fn hovered(s: &Session) -> Option<String> { let w = rules::say(&s.sk, &s.kno
 pub fn slices(a: &App) -> Vec<Slice> {
     let Some(s) = a.session() else { return vec![] };
     let one = |icon: &'static str, name: &'static str, does: Act| Slice { icon, name, off: false, does };
-    let tool = |id: &'static str| { let q = pencil(id); one(q.icon, q.name, act(move |a| a.pencil(Some(id)))) };
+    let tool = |id: &'static str| { let q = pencil(id); Slice { off: super::waits(id, s).is_some(), ..one(q.icon, q.name, act(move |a| a.pencil(Some(id)))) } };
     let done = || one("check", "Done", act(|a| a.leave_sketch(true)));
     if s.tool.is_some() { return vec![tool("line"), tool("circle"), tool("rect"), tool("size"), one("check", "Put it down", act(|a| a.pencil(None))), tool("trim"), tool("round"), tool("arc")]; }
     if s.sel.iter().filter_map(Thing::ent).any(|e| s.sk.drawn(e).is_some()) {
-        return vec![tool("size"), tool("move"), tool("mirror"), one("helper", "Helper", act(|a| a.flip_helper())), one("trash", "Delete", act(|a| a.wipe(None))), tool("trim"), tool("round"), done()];
+        return vec![tool("size"), tool("move"), tool("mirror"), one("helper", "Construction", act(|a| a.flip_helper())), one("trash", "Delete", act(|a| a.wipe(None))), tool("trim"), tool("round"), done()];
     }
     vec![tool("line"), tool("circle"), tool("rect"), tool("size"), done(), Slice { off: s.know.regions.list.is_empty(), ..one("extrude", "Extrude", act(|a| a.pull_up())) }, tool("trim"), tool("round")]
 }

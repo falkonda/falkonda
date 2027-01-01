@@ -34,6 +34,8 @@ impl Work {
         *self.known.0.borrow_mut() = Some((at.to_vec(), keys, l.clone()));
         l
     }
+    /// Whether edges that were not picked go on smoothly from the picked ones.
+    pub fn goes_on(&self, at: &[Pick]) -> bool { self.picked_edges(at).len() > self.chosen_edges(at, false).len() }
     /// Whether there is an end that has a radius of its own.
     pub fn has_end(&self, at: &[Pick]) -> bool { let l = self.runs(at); l.is_empty() || l.iter().any(|c| !c.closed) }
 }

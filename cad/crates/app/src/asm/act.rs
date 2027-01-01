@@ -182,6 +182,7 @@ impl App {
         if busy { w.stand(); if near { w.paint_asm(t, false); } self.dirty = true; self.check_soon(); }
         if over { self.asm_played(); }
         self.check_tick();
+        self.run_tick();
         busy
     }
     /// The movement has come to its end.
@@ -197,6 +198,7 @@ impl App {
     }
     /// Whatever moves by itself stops: a movement that is only shown goes back to where it began.
     pub fn asm_halt(&mut self) -> bool {
+        if self.run_stop() { return true; }
         let Some(a) = self.asm_mut() else { return false };
         a.glide = None;
         if a.play.is_none() { return false; }
@@ -213,6 +215,16 @@ impl App {
         a.play = Some(Playing { track, at, stay, was: a.doc.mech.clone(), name, round });
         (a.apart, a.apart_to, a.explode) = (0.0, 0.0, false);
         self.dirty = true;
+    }
+    /// For a film: a joint goes evenly by so much.
+    pub fn film_joint(&mut self, name: &str, by: f64, secs: f64) -> Result<(), String> {
+        let m = self.mech().ok_or("no assembly")?;
+        let q = m.joints().iter().find(|j| j.name.split(' ').next() == Some(name)).ok_or("no such joint")?;
+        let val = q.id.val(0);
+        let legs = [Leg { to: vec![(val, q.now() + by)], seconds: secs, even: true }];
+        let t = m.motion(&legs, 60.0).map_err(|e| e.why)?;
+        self.asm_run(t, true, false, name.into());
+        Ok(())
     }
     /// Shows how a joint moves: up to one end, to the other and back.
     pub fn show_joint(&mut self, j: JointId) {
@@ -279,6 +291,8 @@ impl App {
             Raw::Move(p, m) => { self.at = Some(*p); self.asm_hover(*p, *m); true }
             Raw::Leave => { let t = self.t; self.norms_leave(); self.fasten_leave(); self.at = None; if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.hot = None; if let Some(j) = &mut a.joining { j.hot = None; } } w.paint_asm(t, false); } true }
             Raw::Down(d) if d.button == 0 => { self.menu = None; self.live = None; self.asm_take(d.at) }
+            Raw::Drag(d) if self.run_holds() => { if let Some(g) = &mut self.grab { g.moved |= d.moved; } self.at = Some(d.at); self.run_pull(d.at); true }
+            Raw::Up(_) if self.run_holds() => { self.grab = None; self.run_let_go(); true }
             Raw::Drag(d) if self.asm().is_some_and(|a| a.pull.is_some()) => {
                 if !d.moved { return true; }
                 if let Some(g) = &mut self.grab { g.moved = true; }
@@ -328,6 +342,7 @@ impl App {
         if self.norms_aims() || self.fasten_on() { return false; }
         let Some(w) = self.work() else { return false };
         let Some(a) = &w.asm else { return false };
+        if a.runs() { let is = self.run_take(p); if is { self.grab = Some(Grab { turn: Turn::Orbit, pivot: Vec3::ZERO, moved: false, tool: true }); self.still = true; } return is; }
         if a.joining.is_some() || a.apart > 0.0 || a.play.is_some() { return false; }
         let Some((c, at, _)) = w.comp_under(p) else { return false };
         let loose = a.doc.mech.state().loose.iter().any(|l| l.0 == c);
@@ -427,7 +442,7 @@ impl App {
             "V" => { for c in c { self.show_comp(c); } true }
             "G" => { self.group(); true }
             "Enter" => { if let [c] = c[..] { self.open_comp(c); } else if let Some(j) = j { self.show_joint(j); } true }
-            "Space" => { self.play_poses(); true }
+            "Space" => { if self.asm().is_some_and(super::Asm::runs) { self.run_pause(); } else if self.asm().is_some_and(|a| a.run.is_some()) { self.run_start(); } else { self.play_poses(); } true }
             "N" => { self.look_along(Vec3::Z); true }
             "X" => { self.start("section"); true }
             "F6" | "Home" | "Tab" | "Shift A" | "?" | "F1" => return None,
@@ -441,6 +456,7 @@ impl App {
         let t = self.t;
         let Some(w) = self.work_mut() else { return false };
         let Some(a) = &mut w.asm else { return false };
+        if a.run.take().is_some() { return true; }
         if a.joining.take().is_some() { w.paint_asm(t, false); return true; }
         if a.list { a.list = false; return true; }
         if a.explode { (a.explode, a.apart, a.apart_to) = (false, 0.0, 0.0); w.stand(); self.check_soon(); return true; }
