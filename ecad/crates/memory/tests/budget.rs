@@ -72,7 +72,7 @@ fn the_ways_inside_of_the_processor_count() {
     let before = found(&board, &Options::default());
     assert!(!before.has_case && before.is_good());
     // The pad of DQ5 is the one with the number 7.
-    let table: String = (0..38).map(|i| format!("{i},{}\n", if i == 7 { 165 } else { 35 })).collect();
+    let table: String = (0..38).map(|i| format!("{i},{}\n", if i == 7 { 195 } else { 35 })).collect();
     let advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
     let given = give(&mut board, &advisor, &format!("Pin Number,Trace Delay (ps)\n{table}")).unwrap();
     assert_eq!((given.part, given.pads), (0, 38));
@@ -80,7 +80,7 @@ fn the_ways_inside_of_the_processor_count() {
     assert!(bus.has_case);
     let long = net(&board, "/DQ5");
     let late = |bus: &Bus| bus.lines.iter().find(|l| l.nets == [long]).unwrap().late;
-    assert!((late(&bus) - late(&before) - 130.0).abs() < 5.0, "{} {}", late(&bus), late(&before));
+    assert!((late(&bus) - late(&before) - 160.0).abs() < 5.0, "{} {}", late(&bus), late(&before));
     assert!(bus.bad().next().is_some() && bus.bad().all(|l| l.nets == [long]), "{}", bus.verdict());
     assert!(board.undo().is_some());
     assert!(!found(&board, &Options::default()).has_case);

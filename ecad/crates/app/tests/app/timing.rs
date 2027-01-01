@@ -58,13 +58,19 @@ fn a_pasted_list_tells_the_ways_inside_of_the_processor() {
     let mut p = at(&[]);
     p.asks_for_timing();
     assert_eq!(p.sees_timing().0, 0);
+    // It lies below the list.
+    p.wait(0.1);
+    let list = p.app.place_of_button("timing speed Found").unwrap();
+    p.does(Event::Pointer(list));
+    p.does(Event::Wheel(-20.0));
+    p.wait(0.5);
     p.clicks_button("paste case");
-    let list: String = (0..38).map(|i| format!("{i}\t{}\n", if i == 7 { 165 } else { 35 })).collect();
+    let list: String = (0..38).map(|i| format!("{i}\t{}\n", if i == 7 { 195 } else { 35 })).collect();
     p.does(Event::Paste(format!("Ball\tDelay (ps)\n{list}")));
     p.wait(0.2);
     assert_eq!(p.app.timing_said(), Some("38 pads of U1 tell their way to the chip now"));
-    let (bad, _, net, _) = p.sees_timing();
-    assert_eq!((bad, net.as_str()), (1, "/DQ5"));
+    let (bad, _, net, spare) = p.sees_timing();
+    assert_eq!((bad, net.as_str()), (1, "/DQ5"), "{spare}");
     p.command('z');
     p.wait(0.2);
     assert_eq!(p.sees_timing().0, 0);
