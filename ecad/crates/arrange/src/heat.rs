@@ -6,9 +6,7 @@
 //! has gaps, which is good enough to tell a better place from a worse one.
 
 use crate::problem::Part;
-use ecad_bench::{Bench, Settings, Work};
 use ecad_board::{Board, Footprint};
-use ecad_intent::Intent;
 use ecad_roles::{Kind, Roles};
 use std::collections::HashSet;
 
@@ -70,13 +68,6 @@ const SENSORS: [&str; 23] = [
 ];
 const REFERENCES: [&str; 9] = ["REF30", "REF31", "REF50", "LM4040", "LM4041", "LT1009", "ADR", "LT6656", "MAX60"];
 
-/// The heat that each part makes when all chips take their most, in watts. Nothing is known about a
-/// board that cannot be simulated.
-fn watts(board: &Board, roles: &Roles, intent: &Intent) -> Vec<f64> {
-    let state = Bench::new(board, roles, intent, &Settings::default()).run(Work::Most);
-    state.map_or_else(|_| vec![0.0; roles.parts.len()], |s| s.watts)
-}
-
 /// How the copper of a board passes heat on.
 #[derive(Clone, Copy, Debug)]
 pub struct Spread {
@@ -101,11 +92,10 @@ impl Spread {
 
 /// All pairs that matter. Those in `bonds` belong together, however warm that is. `matters` is 1 for
 /// usual boards.
-pub fn warmings(board: &Board, roles: &Roles, intent: &Intent, parts: &[Part], bonds: &HashSet<[u32; 2]>, matters: f64) -> Vec<Warming> {
-    let watts = watts(board, roles, intent);
+pub fn warmings(board: &Board, roles: &Roles, watts: &[f64], parts: &[Part], bonds: &HashSet<[u32; 2]>, matters: f64) -> Vec<Warming> {
     let is_there = |i: &usize| parts[*i].ride.is_none() && !parts[*i].shapes[0].extent.is_empty();
     let all: Vec<usize> = (0..parts.len()).filter(is_there).collect();
-    let mind: Vec<f64> = board.footprints.iter().zip(&roles.parts).zip(&watts).map(|((f, r), &w)| {
+    let mind: Vec<f64> = board.footprints.iter().zip(&roles.parts).zip(watts).map(|((f, r), &w)| {
         minds(f, r.kind).unwrap_or(0.0).max(if w >= LEAST_WATTS { HOT } else { 0.0 })
     }).collect();
     let Spread { passes, reach } = Spread::of(board);

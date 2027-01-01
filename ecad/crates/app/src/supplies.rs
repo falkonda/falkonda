@@ -17,6 +17,8 @@ const ROW: f32 = 22.0;
 /// For what the lines are called.
 const NAMES: f32 = 136.0;
 const HEAD: f32 = 40.0;
+/// How wide the curves are.
+const PLOTS: f32 = 480.0;
 const LINE: f32 = 18.0;
 /// What stands there at first, so that one sees at once how to ask.
 const EXAMPLE: &str = word!("12 V battery, 5 V at 3 A, quiet");
@@ -159,7 +161,7 @@ impl App {
                         (best, _) => Said::join(best.iter().map(|b| Said::known(*b)), ", ").large(),
                     };
                     self.ui.text(head.cut_top(18.0), Side::Left, &best, text(theme::BODY, theme::TEXT).semibold());
-                    self.ui.text(head, Side::Left, offer.chip, text(theme::SMALL, theme::QUIET));
+                    self.ui.text(head, Side::Left, &offer.chip, text(theme::SMALL, theme::QUIET));
                     for (_, cells) in &table {
                         let style = text(theme::BODY, theme::TEXT);
                         self.ui.text(inner.cut_top(ROW), Side::Left, &cells[k], if k == s.chosen { style.medium() } else { style });
@@ -183,7 +185,14 @@ impl App {
                     ui.text(row.cut_left(NAMES), Side::Left, name, text(theme::SMALL, theme::QUIET));
                     ui.text(row, Side::Left, words, text(theme::SMALL, theme::TEXT));
                 }
-                lines.len() as f32 * LINE
+                let listed = lines.len() as f32 * LINE;
+                let Some(curves) = &offer.ready.curves else { return listed };
+                let mut y = at.y + listed + 10.0;
+                let head = Area::new(at.x, y, at.w - 8.0, LINE);
+                ui.text(head, Side::Left, say!("Its control loop, and what a jump of the load does"), text(theme::SMALL, theme::TEXT).medium());
+                y += LINE + 6.0;
+                crate::steady::draw(ui, Area { w: (at.w - 8.0).min(PLOTS), ..at }, &mut y, curves, None);
+                y - at.y
             });
         }
         if let Some(offer) = &offer {

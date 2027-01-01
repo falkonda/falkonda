@@ -1,7 +1,7 @@
 //! Where the current of a fast signal comes back, drawn over the board: it glows in the colour of the
 //! layer that it flows in, and dots go along with it. A panel says in words whether that is good.
 
-use ecad_say::{Say, Said, say};
+use ecad_say::{code, Said, Say, say};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::film::Films;
@@ -626,7 +626,7 @@ impl Returns {
             let few = if self.is_whole || self.list.len() <= FEW + 1 { self.list.len() } else { FEW };
             for b in &self.list[..few] {
                 let is_now = self.net.as_ref() == Some(&b.net);
-                let (inner, clicked) = row(ui, at, &mut y, theme::ROW, (say!("signal back"), &b.net));
+                let (inner, clicked) = row(ui, at, &mut y, theme::ROW, (code("signal back"), &b.net));
                 let (value, color) = match b.harm {
                     Some((_, Some(far))) => (say!("{far:.0} mm aside"), theme::WARNING),
                     Some((_, None)) => (say!("no way across"), theme::WARNING),
@@ -721,7 +721,7 @@ fn show_one(
         }
         head(ui, at, y, say!("Where it leaves its way"), say!("click to look there"));
         for (i, t) in back.troubles.iter().enumerate().take(PLACES) {
-            let (mut inner, clicked) = row(ui, at, y, theme::ROW, (say!("trouble back"), i));
+            let (mut inner, clicked) = row(ui, at, y, theme::ROW, (code("trouble back"), i));
             let mark = inner.cut_left(20.0);
             ui.fill(Area::new(mark.x, mark.y + mark.h / 2.0 - 5.0, 10.0, 10.0), 2.0, of_trouble(t));
             let kind = match t.key {

@@ -5,7 +5,8 @@ use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::ui::Area;
-use ecad_board::{Board, LayerSet};
+use crate::coming::{Ready, Start};
+use ecad_board::{Board, EditError, LayerSet};
 use ecad_fill::Refill;
 use ecad_route::{Changes, Rejoined, Settings};
 use ecad_scene::Source;
@@ -52,7 +53,16 @@ struct Running {
     board: Weak<Board>,
     wish: Wish,
     is_partial: bool,
-    result: Receiver<(Refill, Option<Rejoined>, Duration)>,
+    result: Receiver<Found>,
+}
+
+/// What came out of it.
+struct Found {
+    new: Refill,
+    rejoined: Option<Rejoined>,
+    took: Duration,
+    /// A large board with it, if it belongs to the last change or not as it was asked for.
+    ready: Option<Box<Ready>>,
 }
 
 impl Filling {
@@ -130,21 +140,27 @@ impl Document {
     /// Puts new copper into the areas. `along` with the last change, or else as one of its own.
     fn fill(&mut self, new: &Refill, along: bool) -> bool {
         let kept = self.kept();
-        let board = Arc::make_mut(&mut self.board);
-        let done = match along {
-            true => board.edit_along(LABEL, |e| new.store(e)),
-            false => board.edit(LABEL, |e| new.store(e)),
-        };
-        if done.is_err() {
+        if store(Arc::make_mut(&mut self.board), new, along).is_err() {
             return false;
         }
+        self.filled(along);
+        self.redraw();
+        self.selection = self.found(&kept);
+        true
+    }
+
+    fn filled(&mut self, along: bool) {
         match along {
             true => self.versions.became_another(),
             false => self.versions.went_on(),
         }
-        self.redraw();
-        self.selection = self.found(&kept);
-        true
+    }
+}
+
+fn store(board: &mut Board, new: &Refill, along: bool) -> Result<(), EditError> {
+    match along {
+        true => board.edit_along(LABEL, |e| new.store(e)),
+        false => board.edit(LABEL, |e| new.store(e)),
     }
 }
 
@@ -224,6 +240,7 @@ impl App {
         let draws = self.drawing.as_ref().is_some_and(|d| d.is_busy() || d.is_held());
         draws
             || self.moving.is_some()
+            || self.coming.is_some()
             || self.drag.is_some()
             || self.typing.is_some()
             || self.menu.is_some()
@@ -254,7 +271,7 @@ impl App {
                     (filling.running, filling.due) = (None, None);
                     return self.tell(say!("The copper areas could not be filled"), true);
                 }
-                Ok((new, rejoined, took)) => {
+                Ok(Found { new, rejoined, took, ready }) => {
                     let (wish, is_partial) = (running.wish, running.is_partial);
                     filling.running = None;
                     filling.is_slow = took > PATIENCE || is_partial && filling.is_slow;
@@ -262,10 +279,10 @@ impl App {
                         // The others still have the copper from before.
                         filling.old &= is_partial;
                         // It may have been asked for in the meantime.
-                        let wish =
+                        let asked =
                             filling.due.take().map_or(wish, |d| if d > wish { d } else { wish });
                         filling.before = None;
-                        self.take_copper(&new, wish);
+                        self.take_copper(&new, asked, ready.filter(|_| asked == wish));
                         return rejoined.into_iter().for_each(|r| self.take_joins(&r));
                     }
                     if wish == Wish::Person {
@@ -288,25 +305,34 @@ impl App {
         let settings = self.habits.ways.settings();
         let only = doc.filling.only.take().filter(|_| wish == Wish::Person);
         let is_partial = only.is_some();
+        let drawn = doc.is_large().then(|| Start::of(doc));
+        let now = Arc::downgrade(&board);
         self.compute.pool.spawn(move || {
             let start = Instant::now();
             let own = Arc::unwrap_or_clone(board);
-            let (found, rejoined) = match only {
+            let (new, rejoined) = match only {
                 Some(some) => (ecad_fill::refill_only(own, &some), None),
                 None => find(own, before.as_ref().map(|b| &*b.1), settings),
             };
-            if send.send((found, rejoined, start.elapsed())).is_ok() {
+            let took = start.elapsed();
+            // Only if the board is still the same.
+            let now = now.upgrade().filter(|_| !new.is_empty());
+            let ready = drawn.zip(now).and_then(|(d, now)| d.go(&now, |b| store(b, &new, wish != Wish::Person)).ok());
+            if send.send(Found { new, rejoined, took, ready }).is_ok() {
                 wake();
             }
         });
         doc.filling.running = Some(Running { board: Arc::downgrade(&doc.board), wish, is_partial, result });
     }
 
-    fn take_copper(&mut self, new: &Refill, wish: Wish) {
+    fn take_copper(&mut self, new: &Refill, wish: Wish, ready: Option<Box<Ready>>) {
         let Some(doc) = &mut self.doc else { return };
         let asked = wish == Wish::Person;
         if !new.is_empty() {
-            if !doc.fill(new, !asked) {
+            if let Some(ready) = ready {
+                doc.take_ready(ready);
+                doc.filled(!asked);
+            } else if !doc.fill(new, !asked) {
                 return self.tell(say!("The copper areas could not be filled"), true);
             }
             self.why_again();

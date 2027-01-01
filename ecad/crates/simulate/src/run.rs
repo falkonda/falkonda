@@ -23,6 +23,8 @@ pub struct Study<'a> {
     pub commands: Vec<String>,
     /// Those of the schematic's own texts.
     pub measures: Vec<Measure>,
+    /// What is wrong with others that are not understood. The rest runs without them.
+    unread: Vec<Said>,
 }
 
 /// What an analysis found.
@@ -74,10 +76,13 @@ impl<'a> Study<'a> {
         let netlist = Netlist::parse_with(NETLIST, &text, sources.folder(), dialect, &read)
             .map_err(|error| explain(&error))?;
         let own = circuit.directives.join("\n");
-        let mut study = Study { circuit, netlist, commands: Vec::new(), measures: Vec::new() };
+        let mut study = Study { circuit, netlist, commands: Vec::new(), measures: Vec::new(), unread: Vec::new() };
         for (_, line) in statements(&own, 0, dialect) {
             if line.to_lowercase().starts_with(".meas") {
-                study.measures.push(Measure::parse(&line).map_err(|e| say!("`{line}`: {e}"))?);
+                match Measure::parse(&line) {
+                    Ok(measure) => study.measures.push(measure),
+                    Err(e) => study.unread.push(say!("`{line}`: {e}")),
+                }
             }
         }
         for (_, line) in statements(commands.unwrap_or(&own), 0, dialect) {
@@ -154,6 +159,7 @@ impl<'a> Study<'a> {
         };
         let Results { axis, outer, samples, warnings, .. } = results;
         record.problems.extend(warnings.iter().map(explain));
+        record.problems.extend(self.unread.iter().cloned());
         let run = axis.len() / outer.len().max(1);
         let along = Axis { values: &axis, unit: record.unit, run };
         for (name, signal) in found {

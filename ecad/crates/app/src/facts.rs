@@ -215,7 +215,7 @@ impl Document {
             (Said::same("X"), Said::measure(unit.length(at.x as f64))),
             (Said::same("Y"), Said::measure(unit.length(at.y as f64))),
             (say!("Rotation"), Said::measure(degrees(fp.transform.rotate.0))),
-            (say!("Place"), keep::words(keep::field_of(fp), unit)),
+            (say!("Place"), keep::both(keep::field_of(fp), fp.field(ecad_arrange::distance::FIELD), unit)),
             (Said::known(printed::ROW), printed::words(fp)),
             (say!("Fitted"), if fp.has_attribute("dnp") { say!("no") } else { say!("yes") }),
         ];

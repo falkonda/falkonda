@@ -1,6 +1,6 @@
 # Damaged files and power cuts
 
-- State 2026-12-31: every reader ends with a sentence on files that were cut, damaged, nested a thousand deep or made to do harm. 43 faults were
+- State 2026-12-31: every reader ends with a sentence on files that were cut, damaged, nested a thousand deep or made to do harm. 53 faults were
   found and mended by the runner, 4 more by zip files made by hand. All files of a design are saved so that the power can go off at any point.
 - **Nothing here is a proof.** The runner says how long it looked, not that nothing is left.
 
@@ -20,7 +20,7 @@ ecad-harm shrink [--reader NAME] FILE [OUT]                    # the same fault 
 ```
 
 - Without these flags it runs too, but sees no new places in the code and only damages blindly.
-- Limits: 1.5 GB of memory, 1 MB of stack, 10 seconds (40 for `kicad-board-checks`; `HARM_SECONDS` changes it). Coverage makes all of it slower than the app.
+- Limits: 1.5 GB of memory, 1 MB of stack, 20 seconds (40 for `kicad-board-checks`, 60 for `data-sheet`, whose PDF reader goes over long gaps again and again; `HARM_SECONDS` changes it). Coverage makes all of it slower than the app.
 - `WORK/<reader>/finds` holds a file for each fault with a `.why` beside it, `WORK/<reader>/quiet` the minutes since the last new one.
   A find ends the count, so mend it, move it away and run again.
 - Real files as seeds stay outside of the repository: KiCad's own test files are GPL, others may not be passed on at all. What was found is in
@@ -42,6 +42,8 @@ Traps:
 - A limit on each file in a zip is none: thousands of files can share one packed piece. Count all that came out, also of zips in zips.
 - `serde_json::Value` takes up to sixteen times the room of the text (`[1,1,1`).
 - A loop over all pairs is fine on every real board and takes hours on a damaged one. Give it a number of steps, and leave the thing as it was when they are used up.
+- `i_overlay` with its usual precision takes half a minute for a hundred lines that cross a lot. Drawing uses a coarser start (64 nm), a thousand times faster.
+- An import leaves copper areas empty, and says so, where thousands of them lie on each other (`is_heaped`).
 - STEP with numbers over 10^7 or lists deeper than 50 goes to the plain cutter (`is_wild`), as the kernel works on them for ever and can't be stopped.
 
 ## Saving

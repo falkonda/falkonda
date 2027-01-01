@@ -1,7 +1,7 @@
 //! What a person wants of the tracks that are laid by themselves. Nothing of it has to be said. It is
 //! asked for with buttons, about what is selected or the whole board, and kept in the project.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{code, Said, say, word};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Target, layer_title};
 use crate::drawing::Tool;
@@ -42,11 +42,11 @@ enum Length {
 }
 
 impl Length {
-    fn name(self) -> Said {
+    fn name(self) -> &'static str {
         match self {
-            Length::Via => say!("wished via price"),
-            Length::Gaps => say!("wished gaps"),
-            Length::Wide => say!("wished width"),
+            Length::Via => code("wished via price"),
+            Length::Gaps => code("wished gaps"),
+            Length::Wide => code("wished width"),
         }
     }
 }

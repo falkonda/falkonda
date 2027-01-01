@@ -1,5 +1,5 @@
 use ecad_board::Board;
-use ecad_finish::{ALL_NETS, FACTORIES, Limit, Size, Sizes, Sort, Verdict, keep, too_large};
+use ecad_finish::{ALL_NETS, FACTORIES, Limit, Size, Sizes, Sort, Verdict, keep, read_color, too_large};
 use ecad_roles::Roles;
 use ecad_rules::Settings;
 use std::path::Path;
@@ -72,11 +72,17 @@ fn change(
     }
     let (class, what) = name.rsplit_once('.').unwrap_or((ALL_NETS, name));
     let size = Size::ALL.into_iter().find(|s| s.word() == what);
-    if size.is_none() && (what != "nets" || class == ALL_NETS) {
+    let is_color = what == "color" && class != ALL_NETS;
+    let color = match value.trim() {
+        "" => None,
+        text if is_color => Some(read_color(text).ok_or(format!("expected a colour like #ff8800, not {text}"))?),
+        _ => None,
+    };
+    if size.is_none() && !is_color && (what != "nets" || class == ALL_NETS) {
         let known = Size::ALL.map(Size::word).join(", ");
         let limits = Limit::ALL.map(Limit::word).join(", ");
         return Err(format!(
-            "{name} is not known. There are {known}; the limits {limits}; factory; and CLASS.nets"
+            "{name} is not known. There are {known}; the limits {limits}; factory; CLASS.nets and CLASS.color"
         ));
     }
     if class != ALL_NETS && !sizes.classes().iter().any(|c| c.name == class) {
@@ -84,6 +90,7 @@ fn change(
     }
     match size {
         Some(size) => sizes.set(class, size, length(value)?).map(|n| n.map(String::from)).map_err(String::from),
+        None if is_color => sizes.set_color(class, color).map(|()| None).map_err(String::from),
         None => {
             let nets: Vec<String> =
                 value.split(',').map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).collect();
@@ -112,6 +119,9 @@ fn tell(board: &Board, sizes: &Sizes, sort: Sort) {
             Size::ALL.into_iter().zip(class.sizes).filter_map(|(s, v)| Some((s, v?)))
         {
             println!("  {:<16} {value}", size.word());
+        }
+        if let Some([r, g, b]) = class.color {
+            println!("  {:<16} #{r:02x}{g:02x}{b:02x}", "color");
         }
         println!("  {:<16} {}", "nets", class.nets.join(", "));
     }

@@ -38,7 +38,16 @@ fn amount(word: &str) -> Option<Amount> {
 fn read(text: &str) -> Option<Vec<Told>> {
     let mut out: Vec<Told> = Vec::new();
     let mut has_most = true;
+    // People write 5 uA as well as 5uA.
+    let mut words: Vec<String> = Vec::new();
     for word in text.split([' ', ',', ';', '/']).filter(|w| !w.is_empty()) {
+        let is_unit = word.chars().count() <= 2 && word.ends_with(['A', 'a', 'W', 'w']) && word.starts_with(|c: char| c.is_alphabetic());
+        match words.last_mut() {
+            Some(last) if is_unit && last.ends_with(|c: char| c.is_ascii_digit()) => last.push_str(word),
+            _ => words.push(word.to_owned()),
+        }
+    }
+    for word in &words {
         let (net, value) = match word.rsplit_once('=') {
             Some((net, value)) => (Some(net.to_owned()), amount(value)?),
             None => (None, amount(word)?),
@@ -109,6 +118,11 @@ fn without_load(b: &mut Builder, rails: &Rails, part: u32, text: &str, told: Opt
         }
         _ => plus(b, say!("its field Load says {text}, but only heat can be told for it, as in 2.6W")),
     }
+}
+
+/// Whether the field Load can be this.
+pub fn reads_load(text: &str) -> bool {
+    read(text).is_some()
 }
 
 /// Gives each part the loads that its field tells.
@@ -183,6 +197,9 @@ mod tests {
         assert_eq!(read("5W 12W"), Some(vec![one(None, Watts(5.0), Watts(12.0))]));
         let two = vec![one(Some("+1V0"), Amps(3.0), Amps(3.0)), one(Some("1V8"), Amps(0.4), Amps(1.0))];
         assert_eq!(read("+1V0=3A, 1V8=400mA 1A"), Some(two));
+        assert_eq!(read("5 uA"), read("5uA"));
+        assert_eq!(read("2 A 3 A"), read("2A 3A"));
+        assert_eq!(read("5"), None);
         assert_eq!(read("much"), None);
         assert_eq!(read(""), None);
     }

@@ -9,6 +9,7 @@
 
 use ecad_say::{Said, say, word};
 use crate::Options;
+use crate::distance::{Kept, Why, gap};
 use crate::frame::least_area;
 use crate::plugged::{Misfit, Plugged, misfits, plugged};
 use crate::problem::{PinShape, Place, Problem, shifted};
@@ -36,6 +37,8 @@ pub enum Habit {
     EdgeRoom,
     /// Clocks and weak signals are away from coils that are switched.
     Quiet,
+    /// Filters, antennas and compasses are away from coils, and all is as far away as a person said.
+    Apart,
     /// Channels that people see or use look the same way.
     Channels,
     /// Knobs, buttons and sockets of one kind stand in rows.
@@ -49,9 +52,9 @@ pub enum Habit {
 }
 
 impl Habit {
-    pub const ALL: [Habit; 12] = [
+    pub const ALL: [Habit; 13] = [
         Habit::Fits, Habit::Modules, Habit::Helpers, Habit::Strays, Habit::Openings, Habit::EdgeRoom, Habit::Quiet,
-        Habit::Channels, Habit::Rows, Habit::SameWay, Habit::InLine, Habit::Size,
+        Habit::Apart, Habit::Channels, Habit::Rows, Habit::SameWay, Habit::InLine, Habit::Size,
     ];
 
     pub fn name(self) -> &'static str {
@@ -63,6 +66,7 @@ impl Habit {
             Habit::Openings => word!("Sockets at the edge"),
             Habit::EdgeRoom => word!("Room at the edge"),
             Habit::Quiet => word!("Weak signals in quiet"),
+            Habit::Apart => word!("Kept apart"),
             Habit::Channels => word!("Channels the same way"),
             Habit::Rows => word!("Rows for hands"),
             Habit::SameWay => word!("Marks the same way"),
@@ -81,6 +85,7 @@ impl Habit {
             Habit::Openings => word!("a plug gets in from outside"),
             Habit::EdgeRoom => word!("parts near the edge crack when boards are broken apart"),
             Habit::Quiet => word!("switched coils disturb clocks and weak signals"),
+            Habit::Apart => word!("some parts disturb others that stand too near"),
             Habit::Channels => word!("equal channels are used the same way"),
             Habit::Rows => word!("knobs, buttons and sockets are easy to find"),
             Habit::SameWay => word!("a part that is soldered in the wrong way round meets the eye"),
@@ -94,7 +99,7 @@ impl Habit {
     fn weight(self) -> f64 {
         match self {
             Habit::Fits | Habit::Modules | Habit::Helpers => 3.0,
-            Habit::Strays | Habit::Openings | Habit::Quiet => 2.0,
+            Habit::Strays | Habit::Openings | Habit::Quiet | Habit::Apart => 2.0,
             Habit::EdgeRoom | Habit::Channels | Habit::Rows | Habit::Size => 1.0,
             Habit::SameWay | Habit::InLine => 0.5,
         }
@@ -125,6 +130,8 @@ pub struct Check {
 pub struct Review {
     /// Only habits that there is something to say about.
     pub checks: Vec<Check>,
+    /// By how much everything else may be larger or longer for a layout that keeps to all distances, as a share.
+    pub(crate) price: f64,
 }
 
 impl Review {
@@ -214,13 +221,6 @@ fn mm(v: i64) -> f64 {
     v as f64 / f64::from(MM)
 }
 
-/// Between the edges of two boxes, in millimetres.
-fn gap(a: &Rect, b: &Rect) -> f64 {
-    let along = |a: (i32, i32), b: (i32, i32)| (i64::from(b.0) - i64::from(a.1)).max(i64::from(a.0) - i64::from(b.1)).max(0);
-    let (x, y) = (along((a.min.x, a.max.x), (b.min.x, b.max.x)), along((a.min.y, a.max.y), (b.min.y, b.max.y)));
-    mm(x).hypot(mm(y))
-}
-
 /// From a box to the edge of the board, in millimetres. 0 if it reaches over it.
 fn to_outline(r: &Rect, outline: &PolySet) -> f64 {
     let corners = [r.min, Pt { x: r.max.x, y: r.min.y }, r.max, Pt { x: r.min.x, y: r.max.y }];
@@ -275,12 +275,13 @@ pub fn review(board: &Board, roles: Roles) -> Review {
     judge.openings();
     judge.edge_room();
     judge.quiet();
+    let price = judge.apart();
     judge.channels();
     judge.rows();
     judge.same_way();
     judge.in_line();
     judge.size();
-    Review { checks: judge.checks }
+    Review { checks: judge.checks, price }
 }
 
 impl Judge<'_> {
@@ -473,6 +474,15 @@ impl Judge<'_> {
             }));
         }
         self.add(Habit::Quiet, all);
+    }
+
+    /// Weak signals and warmth are judged by themselves.
+    fn apart(&mut self) -> f64 {
+        let mut all = crate::distance::kept(self.board, self.problem, &self.places);
+        all.retain(|k| matches!(k.why, Why::Filter | Why::Antenna | Why::Magnet { .. } | Why::Said));
+        let one = |k: &Kept| Remark { parts: k.nodes.to_vec(), good: 1.0 - k.missing, says: if k.is_kept() { Said::default() } else { k.says() } };
+        self.add(Habit::Apart, all.iter().map(one).collect());
+        crate::distance::price(&all)
     }
 
     fn channels(&mut self) {

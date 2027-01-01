@@ -1,4 +1,4 @@
-use ecad_blocks::ready::{Offer, Ready, Supply, UsbC, Wish, add, offer_with, offers, usb_c};
+use ecad_blocks::ready::{CALM, Offer, Ready, Steady, Supply, UsbC, Wish, add, offer_with, offers, usb_c};
 use ecad_geom::pt;
 use ecad_schematic::{Design, Nets, Page};
 use std::collections::BTreeSet;
@@ -57,6 +57,9 @@ fn joined(ready: &Ready) -> BTreeSet<Vec<String>> {
             "Capacitor of its own supply" => "own",
             "Frequency resistor" => "rate",
             "Soft start capacitor" => "slow",
+            "Loop resistor" => "loop",
+            "Loop capacitor" => "hold",
+            "Loop filter capacitor" => "filter",
             other => panic!("{other}"),
         };
         short.insert(n.reference.clone(), word);
@@ -169,6 +172,30 @@ fn switching_ones_are_connected_right() {
     let up = ["in.1 L.1 U.3 U.6", "L.2 U.1", "fast.1 out.1 upper.1 U.5", "upper.2 lower.1 U.4", "in.2 fast.2 out.2 lower.2 U.2"];
     check("SGM6603-ADJ", ask(1.8, 3.0, 3.3, 0.1), &up);
     check("SGM66051-ADJ", ask(3.0, 4.2, 5.0, 0.8), &up);
+    let right = ["fast.1 in.1 U.2 U.4", "boost.1 U.6", "boost.2 L.1 U.5", "forward.1 out.1 L.2 upper.1", "forward.2 upper.2 lower.1 U.1", "fast.2 in.2 out.2 lower.2 U.3"];
+    check("SGM61162", ask(12.0, 12.0, 3.3, 4.0), &right);
+    let right = [
+        "fast.1 in.1 U.1 U.16 U.2",
+        "boost.1 U.13",
+        "boost.2 L.1 U.10 U.11 U.12",
+        "forward.1 out.1 L.2 upper.1",
+        "forward.2 upper.2 lower.1 U.6",
+        "rate.1 U.8",
+        "slow.1 U.9",
+        "filter.1 loop.1 U.7",
+        "loop.2 hold.1",
+        "fast.2 filter.2 hold.2 in.2 out.2 lower.2 rate.2 slow.2 U.17 U.3 U.4 U.5",
+    ];
+    check("SGM61060", ask(5.0, 5.0, 1.2, 6.0), &right);
+    let right = [
+        "fast.1 in.1 U.5 U.6 U.8",
+        "L.1 U.4",
+        "L.2 U.2",
+        "forward.1 out.1 upper.1 U.1",
+        "forward.2 upper.2 lower.1 U.10",
+        "fast.2 in.2 out.2 lower.2 U.11 U.3 U.7 U.9",
+    ];
+    check("SGM62112-ADJ", ask(3.0, 4.2, 3.3, 0.8), &right);
 }
 
 #[test]
@@ -181,15 +208,14 @@ fn what_is_wished_comes_first() {
     assert!(cool.figures.loss <= small.figures.loss && small.figures.area < cool.figures.area);
     // What does not switch has no ripple.
     let quiet = first(ask(12.0, 12.0, 5.0, 0.05), Wish::Quiet);
-    assert_eq!((quiet.chip, quiet.figures.ripple), ("SGM2212", 0.0));
+    assert_eq!((quiet.chip.as_str(), quiet.figures.ripple), ("SGM2212", 0.0));
 }
 
 #[test]
 fn what_does_not_fit_is_refused_with_a_reason() {
     let why = |a| offers(a, Wish::Balanced).unwrap_err();
-    assert!(why(ask(3.0, 4.2, 3.3, 0.1)).contains("up and down"));
     assert!(why(ask(12.0, 70.0, 3.3, 1.0)).contains("its input must be 4.3 to 60 V"));
-    assert!(why(ask(12.0, 12.0, 3.3, 5.0)).contains("3A at most. 3A would work"));
+    assert!(why(ask(12.0, 12.0, 3.3, 5.0)).contains("4.25A would work"));
     assert!(why(ask(50.0, 60.0, 1.2, 1.0)).contains("ns"));
     assert!(why(ask(3.0, 4.2, 5.0, 1.2)).contains("coil"));
     assert!(why(ask(12.0, 12.0, 0.5, 1.0)).contains("it makes"));
@@ -216,4 +242,51 @@ fn ground_gets_one_source_and_all_is_one_step() {
     design.undo().unwrap();
     assert_eq!(design.sheets.len(), 2);
     assert_eq!(design.pages[0].1.doc.write(Default::default()).to_string(), before);
+}
+
+/// A battery that starts above the output and ends below it.
+#[test]
+fn up_and_down_in_one() {
+    for amps in [0.5, 0.8] {
+        let all = offers(ask(3.0, 5.3, 3.3, amps), Wish::Balanced).unwrap();
+        assert!(all[0].figures.efficiency.0 > 0.85, "{amps}");
+    }
+    // One that goes only down is offered where that is enough.
+    assert!(offers(ask(4.5, 5.5, 3.3, 0.5), Wish::Balanced).unwrap().iter().all(|o| o.chip != "SGM62112-ADJ"));
+}
+
+/// No page keeps silent about its loop: it is calm by the figures, or it says that nobody knows.
+#[test]
+fn a_page_says_what_is_known_of_its_loop() {
+    let asked = [(5.0, 1.2, 6.0), (12.0, 3.3, 4.0), (12.0, 5.0, 2.0), (24.0, 5.0, 2.0), (3.6, 5.0, 0.8), (3.6, 3.3, 0.5), (5.0, 3.3, 5.0), (5.0, 2.5, 0.1), (5.0, 3.3, 0.2)];
+    for (input, output, amps) in asked {
+        for o in offers(ask(input, input, output, amps), Wish::Balanced).unwrap() {
+            let words = o.figures.steady.words();
+            println!("{input} V to {output} V at {amps} A, {}: {}", o.chip, words.english());
+            match &o.figures.steady {
+                Steady::Known { least, .. } => assert!(*least >= CALM, "{}: {least:?}", o.chip),
+                Steady::Linear => continue,
+                Steady::Crossing(_) | Steady::Silent => {}
+            }
+            assert!(o.ready.check.iter().any(|c| c.contains("margin")), "{}: {:?}", o.chip, o.ready.check);
+        }
+    }
+}
+
+/// A linear one behind a switched one: quiet, and only offered if that is asked for.
+#[test]
+fn a_linear_one_stands_behind_a_switched_one() {
+    let wanted = ask(24.0, 24.0, 5.0, 0.5);
+    let is_pair = |o: &Offer| o.chip.contains(" + ");
+    assert!(!offers(wanted, Wish::Balanced).unwrap().iter().any(is_pair));
+    let all = offers(wanted, Wish::Quiet).unwrap();
+    let pair = all.iter().find(|o| is_pair(o)).unwrap();
+    let alone = all.iter().find(|o| !is_pair(o)).unwrap();
+    println!("{}: {:?}; {}: {:?}", pair.chip, pair.figures.ripple, alone.chip, alone.figures.ripple);
+    assert!(pair.figures.ripple < 0.3 * alone.figures.ripple);
+    let (_, nets) = drawn(&pair.ready);
+    nets.iter().for_each(|n| println!("{}", n.join(" ")));
+    assert!(nets.iter().any(|n| n.iter().any(|p| p.starts_with("U1.")) && n.iter().any(|p| p.starts_with("U2.")) && n.iter().any(|p| p.starts_with("L1."))) || nets.iter().any(|n| n.iter().any(|p| p.starts_with("L1.")) && n.iter().any(|p| p.starts_with("U2."))));
+    // It is found again by its name.
+    assert_eq!(offer_with(wanted, &pair.chip).unwrap().figures.ripple, pair.figures.ripple);
 }

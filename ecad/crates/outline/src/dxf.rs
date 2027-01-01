@@ -107,6 +107,8 @@ impl Place {
 
 /// Points on an ellipse with these half axes.
 fn around(c: Vec2, x: Vec2, y: Vec2, from: f64, over: f64) -> Vec<Vec2> {
+    // Once around is all there is. A damaged file can say a billion times.
+    let over = over.clamp(-TAU, TAU);
     let count = ((over.abs() / TAU * 4.0 * PIECES as f64).ceil() as usize).max(4);
     let at = |i: usize| {
         let a = from + over * i as f64 / count as f64;

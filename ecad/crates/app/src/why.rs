@@ -18,6 +18,7 @@ use std::sync::{Arc, Weak};
 /// What has to be known of a board before anything on it can be explained.
 struct Known {
     isolation: ecad_isolation::Reasons,
+    distances: Vec<ecad_finish::Distance>,
     advisor: Arc<Advisor>,
     /// With all parts at work. `None` if that can't be told.
     currents: Option<Currents>,
@@ -151,7 +152,8 @@ impl App {
                 let state = bench.run(Work::Most).ok();
                 let currents = state.as_ref().map(|s| bench.at_pads(s));
                 let isolation = ecad_isolation::Reasons::new(&board, &advisor.roles);
-                Arc::new(Known { advisor, isolation, currents, watts: state.map(|s| s.watts) })
+                let distances = ecad_finish::distances(&board, &advisor.roles);
+                Arc::new(Known { advisor, isolation, distances, currents, watts: state.map(|s| s.watts) })
             });
             let found = match about {
                 About::Copper(source) => Found::Reasons(reasons(&board, &known, source)),
@@ -159,6 +161,7 @@ impl App {
                     let parts = known.advisor.parts(&board, known.watts.as_deref());
                     let mut all = parts.why(i);
                     all.extend(known.isolation.of_part(&board, i));
+                    all.extend(ecad_finish::distances_of(&known.distances, &board, i));
                     Found::Reasons(all)
                 }
                 About::Board => {

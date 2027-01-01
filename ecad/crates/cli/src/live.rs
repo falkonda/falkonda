@@ -5,10 +5,11 @@ use ecad_bench::{
     Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Mark, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
+use ecad_bench::measured::Recorder;
 use ecad_board::{Board, NetId};
 use ecad_roles::Roles;
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -21,20 +22,22 @@ const GLANCE: f64 = 5e-3;
 const BUSY: usize = 20_000;
 /// How long the network of a board may take to come, in seconds.
 const PATIENCE: f64 = 15.0;
+/// How long a board is simulated beside a measurement, at the wall.
+const MEASURING: Duration = Duration::from_secs(60);
 
-struct Names<'a> {
-    board: &'a Board,
-    roles: &'a Roles,
+pub struct Names<'a> {
+    pub board: &'a Board,
+    pub roles: &'a Roles,
 }
 
 impl Names<'_> {
-    fn net(&self, name: &str) -> Result<NetId, String> {
+    pub fn net(&self, name: &str) -> Result<NetId, String> {
         let is_it = |n: &String| n == name || n.rsplit('/').next() == Some(name);
         let found = self.board.nets.iter().position(is_it);
         found.map(|i| NetId(i as u32)).ok_or_else(|| format!("there is no net {name}"))
     }
 
-    fn part(&self, part: u32) -> String {
+    pub fn part(&self, part: u32) -> String {
         let value = self.board.footprints[part as usize].value();
         format!("{} ({value})", self.roles.parts[part as usize].reference)
     }
@@ -365,6 +368,34 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
     }
 }
 
+/// Runs the board as long as was measured, from the moment it is plugged in, and lays the measurement over it.
+fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, told: &[(String, String)], steps: &[&str]) -> crate::Outcome {
+    let named = ecad_bench::measured::named(names.board, measured, told).map_err(String::from)?;
+    let nets: Vec<NetId> = named.iter().map(|n| n.1).collect();
+    let mut recorder = Recorder::new(live, names.roles, &nets, named.len() == measured.channels.len());
+    let is_watched = std::io::stderr().is_terminal();
+    let mut progress = |part: f64| {
+        if is_watched {
+            eprint!("\r{:3.0} %", 100.0 * part);
+        }
+        true
+    };
+    recorder.run(live, SETTLES, Instant::now() + MEASURING, &mut progress).map_err(String::from)?;
+    act(live, names, steps)?;
+    recorder.take(live);
+    let laid = recorder.compare(live, names.board, names.roles, measured, &named, MEASURING, &mut progress);
+    if is_watched {
+        eprint!("\r     \r");
+    }
+    let laid = laid.map_err(|why| format!("{} A channel is told with --as CH1=NET, and what is pressed on the board as a step", why.english()))?;
+    println!("{} of the board were simulated from the moment it is plugged in", seconds(live.time()));
+    if laid.short.is_some() {
+        println!("  The measurement is longer. More would take too long, so only a part of it is compared.");
+    }
+    crate::measured::compared(measured, &laid.signals, &laid.compared, &[]);
+    Ok(ExitCode::SUCCESS)
+}
+
 /// Opens a program. One in Python gets MicroPython from its site, once.
 fn opened(path: &Path, chip: &str) -> Result<Program, String> {
     let lack = match Program::open(path, chip) {
@@ -382,7 +413,7 @@ fn opened(path: &Path, chip: &str) -> Result<Program, String> {
 }
 
 /// Gives the processors their programs: those that were named, or the newest one near the board.
-fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<(), String> {
+pub fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<(), String> {
     let all = live.processors();
     let from = |p: &Processor, path: &Path, live: &mut Live| {
         let result = opened(path, p.name).and_then(|f| live.begin(p.part, &f));
@@ -503,8 +534,12 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let mut programs = Vec::new();
     let mut sound = None;
     let mut wifi = Wifi::default();
+    let mut asked = crate::measured::Asked::default();
     let mut words = &words[..];
     loop {
+        if asked.read(&mut words)? {
+            continue;
+        }
         words = match words {
             ["--watch", nets, rest @ ..] => {
                 watched.extend(nets.split(','));
@@ -545,6 +580,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             [] => break,
         }
     }
+    let measured = asked.open()?;
     let board = crate::variants::board(Path::new(file), variant)?;
     let (roles, intent) = known(file, &board);
     let bench = Bench::new(&board, &roles, &intent, &Settings::default());
@@ -559,6 +595,9 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     live.set_wifi(wifi);
     load(&mut live, &names, file, &programs)?;
     let start = Instant::now();
+    if let Some(measured) = measured {
+        return beside(&mut live, &names, &measured, &asked.told, &steps);
+    }
     live.run(SETTLES).map_err(String::from)?;
     let nets = watched.iter().map(|n| names.net(n)).collect::<Result<Vec<_>, _>>()?;
     if !nets.is_empty() {

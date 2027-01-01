@@ -277,7 +277,7 @@ impl Bench<'_> {
             let (name, plug) = (&self.view().part(part).reference, &self.view().part(entry.part).reference);
             return say!(
                 "The filter that is on the board already would do, but the field of {name} goes past it: the copper between {plug} \
-                 and the filter begins only {mm:.0} mm away. With {needs:.0} mm in between, or a lid of metal over {name}, too little \
+                 and the filter begins only {mm:.1} mm away. With {needs:.1} mm in between, or a lid of metal over {name}, too little \
                  of it gets there. This distance is a rule of thumb."
             );
         }

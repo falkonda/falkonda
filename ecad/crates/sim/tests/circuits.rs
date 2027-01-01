@@ -157,6 +157,26 @@ fn can_be_stopped() {
     assert!(last > 0.005 && last < 0.02, "{last}");
 }
 
+/// In LTspice the resistance of a real part stands on its line, as `Rser` and others.
+#[test]
+fn parts_can_be_real() {
+    // A drop across the resistance of the source, a divider with that of the coil, and leakage of the capacitor.
+    let text = "real\nV1 in 0 10 Rser=1 Cpar=1n\nL1 in out 1m Rser=4 Cpar=1p\nC1 out 0 1u Rser=1m Rpar=5 Lser=1n RLshunt=10\n.tran 1u 1m";
+    let results = run(text, &["in", "out", "#v1", "#l1"]).unwrap();
+    near(at(&results, 0, 9e-4), 9.0, 1e-3);
+    near(at(&results, 1, 9e-4), 5.0, 1e-3);
+    near(at(&results, 2, 9e-4), -1.0, 1e-3);
+    near(at(&results, 3, 9e-4), 1.0, 1e-3);
+    // The same written out.
+    let whole = "whole\nV1 in 0 AC 1\nR1 in out 50\nC1 out 0 1u Rser=2 Lser=10n\n.ac dec 10 1k 10meg";
+    let parts = "parts\nV1 in 0 AC 1\nR1 in out 50\nR2 out a 2\nL2 a b 10n\nC1 b 0 1u\n.ac dec 10 1k 10meg";
+    let [whole, parts] = [whole, parts].map(|text| run(text, &["out"]).unwrap());
+    for (a, b) in whole.complex(0).iter().zip(parts.complex(0)) {
+        near(a.re, b.re, 1e-9);
+        near(a.im, b.im, 1e-9);
+    }
+}
+
 /// As a part of its own, copper does the same as the resistors and coils it is made of: a stem and two
 /// branches.
 #[test]

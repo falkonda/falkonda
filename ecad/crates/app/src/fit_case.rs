@@ -265,7 +265,7 @@ impl App {
             _ => self.fit_by_hand(edge.as_ref(), places, order, had),
         };
         if let Err(e) = done {
-            return self.tell(say!("{LABEL} did not work: {e}"), true);
+            return self.tell(say!("{} did not work: {e}", ecad_say::Word(LABEL)), true);
         }
         if is_odd {
             let text = say!("The plugs move. The shape is one of its own: press O to change it");

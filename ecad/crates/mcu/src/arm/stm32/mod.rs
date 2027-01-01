@@ -9,7 +9,7 @@ pub(super) mod wire;
 
 use super::around::{Burn, Move, Waits, Why};
 use super::model::Stm32;
-use crate::meter::Need;
+use crate::meter::{Need, Phase};
 use crate::{Pin, Reference, Source, Stop};
 use bus::Bus;
 use mover::Mover;
@@ -235,10 +235,11 @@ impl Parts {
         if is_deep {
             // Whether its regulator rests, and whether that is standby.
             let (is_resting, is_standby) = (self.power & 1 != 0, self.power & 2 != 0);
-            return Need::flat(if is_standby { 2e-6 } else if is_resting { 14e-6 } else { 24e-6 });
+            let phase = if is_standby { Phase::Sleeps } else { Phase::Naps };
+            return Need::flat(if is_standby { 2e-6 } else if is_resting { 14e-6 } else { 24e-6 }, phase);
         }
         let parts = 0.125e-9 * self.clocked() * self.hz;
-        Need { works: 2.2e-3 + 0.345e-9 * self.hz + parts, waits: 0.7e-3 + 0.067e-9 * self.hz + parts }
+        Need::awake(2.2e-3 + 0.345e-9 * self.hz + parts, 0.7e-3 + 0.067e-9 * self.hz + parts)
     }
 
     /// Programs that write to their own flash aren't followed.

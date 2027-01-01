@@ -1,6 +1,7 @@
 //! The pins, and what leads which signal to which of them.
 
 use super::super::model::Model;
+use super::sleep::Sleep;
 use super::{Parts, base, source};
 use crate::{Pin, Stop};
 
@@ -202,7 +203,15 @@ impl Parts {
         };
         self.pins.takes[p] = takes;
         // That one of the ESP32-S2 can only listen.
-        let is_on = is_on && !(p == 46 && self.model() == Model::S2);
+        let mut is_on = is_on && !(p == 46 && self.model() == Model::S2);
+        // In light sleep a pin does what its five lowest bits say, if the second one says so. ESP-IDF lets go of nearly
+        // all of them that way, so that nothing flows through a resistor for as long as it sleeps.
+        if self.rest.sleep == Sleep::Light && mux >> 1 & 1 != 0 {
+            is_on &= mux & 1 != 0;
+            if !(self.model() == Model::First && self.is_low_pin(k)) {
+                mux = mux & !(3 << 7) | (mux >> 2 & 1) << 7 | (mux >> 3 & 1) << 8;
+            }
+        }
         shape(is_on, level, is_open, mux)
     }
 
@@ -235,7 +244,7 @@ impl Parts {
         self.see_level(p, now);
     }
 
-    pub(super) fn see_pins(&mut self, now: u64) {
+    pub fn see_pins(&mut self, now: u64) {
         for p in 0..self.pin_count() {
             self.see_pin(p, now);
         }

@@ -33,6 +33,8 @@ pub struct Trial {
     astray: f64,
     /// Points out of 10 for the places, see [`crate::review`].
     points: f64,
+    /// See [`crate::review::Review::price`].
+    price: f64,
     /// How much the router had to look at.
     steps: u64,
 }
@@ -59,7 +61,7 @@ impl Trial {
     /// The same together with the area of a new board: people pay for that and not for tracks, so these may
     /// grow twice as much as the area shrinks.
     fn worth(&self) -> f64 {
-        let habits = 1.0 + POINT * (10.0 - self.points);
+        let habits = (1.0 + POINT * (10.0 - self.points)) * (1.0 + self.price);
         match area(&self.proposal) {
             0.0 => self.cost() * habits,
             area => self.cost().sqrt() * with_names(area, self.astray) * habits,
@@ -409,8 +411,9 @@ fn try_soon(
         let uneven = with_lengths(&placed, &routed, has_tracks)?.1;
         let roles = roles.cloned().unwrap_or_else(|| Roles::of(&placed));
         let astray = if area(&proposal) > 0.0 { printed(board, &placed, &roles)? } else { 0.0 };
-        let points = crate::review::review(&placed, roles).points();
-        let trial = Trial { proposal, routed, placed, has_tracks, uneven, astray, points, steps: own.steps() };
+        let review = crate::review::review(&placed, roles);
+        let (points, price) = (review.points(), review.price);
+        let trial = Trial { proposal, routed, placed, has_tracks, uneven, astray, points, price, steps: own.steps() };
         if let Some(race) = race.as_ref().filter(|_| trial.is_good()) {
             race.others_may(SLOWER.saturating_mul(trial.steps));
         }

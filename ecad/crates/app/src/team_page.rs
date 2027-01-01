@@ -1,7 +1,7 @@
 //! The window about part libraries that a team shares: to take part in one, to see who changed which part and when, to say
 //! that a part is good, and to give own parts to the others.
 
-use ecad_say::{Said, Say, say, word};
+use ecad_say::{code, Said, Say, say, word};
 use crate::app::{App, Request};
 use crate::icons::Icon;
 use crate::input::Key;
@@ -32,13 +32,13 @@ enum Field {
 }
 
 impl Field {
-    fn name(self) -> Said {
+    fn name(self) -> &'static str {
         match self {
-            Field::Address => say!("team address"),
-            Field::Name => say!("team name"),
-            Field::Who => say!("team who"),
-            Field::Find => say!("team find"),
-            Field::Note => say!("team note"),
+            Field::Address => code("team address"),
+            Field::Name => code("team name"),
+            Field::Who => code("team who"),
+            Field::Find => code("team find"),
+            Field::Note => code("team note"),
         }
     }
 }

@@ -516,6 +516,14 @@ impl Edit<'_> {
         Ok(f(&mut self.page.doc))
     }
 
+    /// Takes another paper, such as `A3`.
+    pub fn set_paper(&mut self, name: &str) {
+        let doc = &mut self.page.doc;
+        if let Some(at) = doc.find(doc.root(), "paper").and_then(|n| doc.arg(n, 0)) {
+            doc.set_str(at, name);
+        }
+    }
+
     // ---- help ------------------------------------------------------------------------------
 
     pub(crate) fn whole(&self, node: NodeId) -> Result<(), EditError> {

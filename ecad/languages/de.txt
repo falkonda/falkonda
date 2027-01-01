@@ -23320,301 +23320,301 @@ Use a shorter cable, a slow clock, or chips that are made to drive long lines of
 ~ {name} verbindet {1}, das mit {2} läuft, mit {3} bei {4}.
 
 Look in the data sheet of {1} whether this pin stands {2}. If not, two resistors or a level shifter help.
-?
+~ Im Datenblatt von {1} nachsehen, ob dieser Pin {2} verträgt. Wenn nicht, helfen zwei Widerstände oder ein Pegelwandler.
 
 {1} and {2} have no common ground.
-?
+~ {1} und {2} haben keine gemeinsame Masse.
 
 Every current needs a way back. Add a ground pin to both plugs, or join GND in the cable. Leave it so only if the boards are isolated on purpose.
-?
+~ Jeder Strom braucht einen Rückweg. An beiden Steckern einen Massepin hinzufügen oder GND im Kabel verbinden. Nur so lassen, wenn die Leiterplatten absichtlich isoliert sind.
 
 Up to {amps} may flow through one pin of {1}, which carries {most}.
-?
+~ Bis zu {amps} können durch einen Pin von {1} fließen, der {most} trägt.
 
 Up to {amps} may flow through {pins} pins of {1}, which carry {most}.
-?
+~ Bis zu {amps} können durch {pins} Pins von {1} fließen, die {most} tragen.
 
 Use more pins for the supply and its ground, or a larger plug.
-?
+~ Mehr Pins für die Versorgung und ihre Masse verwenden oder einen größeren Stecker.
 
 Wires of {1} don’t fit into the plugs of {2}.
-?
+~ Adern von {1} passen nicht in die Stecker von {2}.
 
 Their contacts take {1} to {2} mm².
-?
+~ Deren Kontakte nehmen {1} bis {2} mm².
 
 The cable {1} loses {2} of {3} with {4} in wires of {5}.
-?
+~ Das Kabel {1} verliert {2} von {3} bei {4} in Adern von {5}.
 
 The wires of {1} have {2}, too thin for {3}.
-?
+~ Die Adern von {1} haben {2}, zu dünn für {3}.
 
 Wires of {1} are enough.
-?
+~ Adern von {1} genügen.
 
 Make the cable shorter, use more wires for the supply and its ground, or a larger plug.
-?
+~ Das Kabel kürzer machen, mehr Adern für die Versorgung und ihre Masse verwenden oder einen größeren Stecker.
 
 Pin {pin} of {end} feeds {1} cables with {2} together, and carries {3}.
-?
+~ Pin {pin} von {end} versorgt {1} Kabel mit zusammen {2} und trägt {3}.
 
 Use more pins for it, a larger plug, or a plug of its own for one of the cables.
-?
+~ Mehr Pins dafür verwenden, einen größeren Stecker oder für eines der Kabel einen eigenen Stecker.
 
 The wire at pin {pin} of {end} feeds {1} cables with {2} and needs {3}, which doesn’t fit into this plug.
-?
+~ Die Ader an Pin {pin} von {end} versorgt {1} Kabel mit {2} und braucht {3}, und das passt nicht in diesen Stecker.
 
 {1} is not connected to any other board.
-?
+~ {1} ist mit keiner anderen Leiterplatte verbunden.
 
 Choose one of its plugs and where it goes.
-?
+~ Einen ihrer Stecker auswählen und angeben, wohin er geht.
 
 # ---- lib
 
 no such board
-?
+~ keine solche Leiterplatte
 
 # ---- make
 
 {name} has no board yet
-?
+~ {name} hat noch keine Leiterplatte
 
 {name}: {1}
-?
+~ {name}: {1}
 
 # ---- member
 
 {1} has neither a schematic nor a board
-?
+~ {1} hat weder einen Schaltplan noch eine Leiterplatte
 
 # ---- whole
 
 there is no board {1}
-?
+~ es gibt keine Leiterplatte {1}
 
 {1} can't be read
-?
+~ {1} lässt sich nicht lesen
 
 {1} has no {2}
-?
+~ {1} hat kein {2}
 
 {1} pin {2}
-?
+~ {1} Pin {2}
 
 # ---- lib
 
 rule of the board
-?
+~ Regel der Leiterplatte
 
 calculated
-?
+~ berechnet
 
 our opinion
-?
+~ unsere Einschätzung
 
 # ---- words
 
 {1} has tracks that get {2} °C warmer than the board with {3} A
-?
+~ {1} hat Leiterbahnen, die bei {3} A {2} °C wärmer werden als die Leiterplatte
 
 {1} loses {2} V of {v} V on the way with {3} A
-?
+~ {1} verliert bei {3} A unterwegs {2} V von {v} V
 
 {1}: {says} ({harm} times what it bears)
-?
+~ {1}: {says} ({harm}-mal so viel, wie es verträgt)
 
 {1} is not as long as it should be
-?
+~ {1} ist nicht so lang, wie es sein sollte
 
 the current of {chip} goes {way} mm to {capacitor} and {ground} mm on to ground, the nearest capacitor is {1} mm away
-?
+~ der Strom von {chip} fließt {way} mm zu {capacitor} und {ground} mm weiter zur Masse, der nächste Kondensator ist {1} mm entfernt
 
 {1} and {2} lie side by side for {3} % of their way
-?
+~ {1} und {2} liegen auf {3} % ihres Wegs nebeneinander
 
 # ---- lay
 
 a part of this board cannot be read by itself
-?
+~ ein Teil dieser Leiterplatte lässt sich nicht einzeln lesen
 
 # ---- new
 
 as its chip needs it
-?
+~ wie ihr Chip es braucht
 
 like the layout kept with it
-?
+~ wie das damit aufgehobene Layout
 
 like {1}
-?
+~ wie {1}
 
 {1} is laid out {like}, in line with it
-?
+~ {1} ist {like} angeordnet, in einer Reihe damit
 
 {1} is laid out {like}, beside the board
-?
+~ {1} ist {like} angeordnet, neben der Leiterplatte
 
 {1} is laid out {like}, where there was room
-?
+~ {1} ist {like} angeordnet, wo Platz war
 
 {what}; without the tracks of {1}, which are wired in another way or have something in the way
-?
+~ {what}; ohne die Leiterbahnen von {1}, die anders verbunden sind oder denen etwas im Weg ist
 
 # ---- room
 
 it has no parts here
-?
+~ hier hat es keine Bauteile
 
 {1} and {2} are locked where they do not fit together
-?
+~ {1} und {2} sind dort gesperrt, wo sie nicht zusammenpassen
 
 {1} is locked where there is no room for the rest
-?
+~ {1} ist dort gesperrt, wo für den Rest kein Platz ist
 
 it is finished in its own way and there is no room for the other one
-?
+~ es ist auf eigene Weise fertig, und für die andere ist kein Platz
 
 there is no room for it on the board
-?
+~ auf der Leiterplatte ist kein Platz dafür
 
 # ---- words
 
 {a}, {b} and {1} more
-?
+~ {a}, {b} und {1} weitere
 
 as it was kept with the block
-?
+~ wie es mit dem Block aufgehoben wurde
 
 like {like}
-?
+~ wie {like}
 
 {1} is laid out {like}
-?
+~ {1} ist {like} angeordnet
 
 {1} are laid out {like}
-?
+~ {1} sind {like} angeordnet
 
 {what}, beside the board
-?
+~ {what}, neben der Leiterplatte
 
 {what}, some beside the board as there is no more room
-?
+~ {what}, einige neben der Leiterplatte, da kein Platz mehr ist
 
 # ---- back
 
 no tracks lead from one part to another on this net
-?
+~ auf diesem Netz führen keine Leiterbahnen von einem Bauteil zum anderen
 
 there is no filled area of ground or supply near this signal
-?
+~ nahe an diesem Signal gibt es keine gefüllte Fläche für Masse oder Versorgung
 
 the ground at one end is not joined to the ground at the other end
-?
+~ die Masse am einen Ende ist nicht mit der Masse am anderen verbunden
 
 # ---- words
 
 less than 1 %
-?
+~ weniger als 1 %
 
 about {p} %
-?
+~ etwa {p} %
 
 It throws back {part} of the signal, and {limit} is the most it should be.
-?
+~ Es wirft {part} des Signals zurück, höchstens sollten es {limit} sein.
 
 It throws back {part} of the signal. Up to {limit} do no harm.
-?
+~ Es wirft {part} des Signals zurück. Bis {limit} schaden nicht.
 
 There is one more such place on its way.
-?
+~ Auf dem Weg gibt es noch eine solche Stelle.
 
 There are {n} more such places on its way.
-?
+~ Auf dem Weg gibt es noch {n} solche Stellen.
 
 The two lines of a pair carry the same current in opposite ways, so they are the way back of each other. Keep them side by side all the way.
-?
+~ Die beiden Leitungen eines Paars führen denselben Strom in entgegengesetzter Richtung, sie sind also füreinander der Rückweg. Auf dem ganzen Weg nebeneinander führen.
 
 {1} % comes back on the other line
-?
+~ {1} % fließen auf der anderen Leitung zurück
 
 Half of it goes {1} mm aside, and that is fine here
-?
+~ Die Hälfte davon fließt {1} mm daneben, und das ist hier in Ordnung
 
 The copper below has a gap on its way.
-?
+~ Das Kupfer darunter hat auf dem Weg eine Lücke.
 
 The copper below does not lead it straight back. This signal is slow enough, or the way short enough, that it does no harm.
-?
+~ Das Kupfer darunter führt ihn nicht gerade zurück. Dieses Signal ist langsam genug oder der Weg kurz genug, dass es nicht schadet.
 
 Signal and way back are close to each other, so the loop is small. A small loop sends little noise and picks up little.
-?
+~ Signal und Rückweg liegen nah beieinander, deshalb ist die Schleife klein. Eine kleine Schleife sendet wenig Störungen und fängt wenig ein.
 
 Good: it comes back right below
-?
+~ Gut: Er fließt direkt darunter zurück
 
 The copper below is far away or has holes, so the way back is wider than it could be. This signal bears that. A layer of ground right below the track would hold it together.
-?
+~ Das Kupfer darunter ist weit weg oder hat Löcher, deshalb ist der Rückweg breiter, als er sein könnte. Dieses Signal verträgt das. Eine Masselage direkt unter der Leiterbahn würde ihn zusammenhalten.
 
 It spreads beside the track
-?
+~ Er verteilt sich neben der Leiterbahn
 
 Slow currents go where the resistance is least, all over the copper. Fast ones stay right below their track, as that makes the smallest magnetic field.
-?
+~ Langsame Ströme fließen dort, wo der Widerstand am kleinsten ist, über das ganze Kupfer. Schnelle bleiben direkt unter ihrer Leiterbahn, denn so ist das Magnetfeld am kleinsten.
 
 A slow signal takes the shortest way
-?
+~ Ein langsames Signal nimmt den kürzesten Weg
 
 # ---- program
 
 a small USB adapter for serial lines, set to 3.3 V
-?
+~ einen kleinen USB-Seriell-Adapter, auf 3,3 V eingestellt
 
 an ISP programmer, such as a USBasp
-?
+~ einen ISP-Programmer, etwa einen USBasp
 
 an ST-Link
-?
+~ einen ST-Link
 
 a Raspberry Pi debug probe
-?
+~ eine Raspberry Pi Debug Probe
 
 a J-Link or another SWD probe
-?
+~ einen J-Link oder einen anderen SWD-Debugger
 
 a WCH-LinkE
-?
+~ einen WCH-LinkE
 
 # ---- supply
 
 {least} to {most} V
-?
+~ {least} bis {most} V
 
 {regulator} makes {volts} V
-?
+~ {regulator} erzeugt {volts} V
 
 {reference} needs {volts}, but {others}
-?
+~ {reference} braucht {volts}, aber {others}
 
 {1}. The datasheet of {reference} says whether it can run from that
-?
+~ {1}. Ob {reference} daran laufen kann, steht im Datenblatt
 
 with a 16 MHz crystal
-?
+~ mit einem 16-MHz-Quarz
 
 # ---- material
 
 usual foil
-?
+~ übliche Folie
 
 foil with its rough side treated
-?
+~ Folie mit behandelter rauer Seite
 
 smooth foil
-?
+~ glatte Folie
 
 very smooth foil
-?
+~ sehr glatte Folie
 
 # ---- look
 
@@ -23714,121 +23714,121 @@ The file says that the board is {1} mm thick, which makes it worse. Is that righ
 # ---- needs
 
 {name} needs ground beside its tracks and a layer between two planes
-?
+~ {name} braucht Masse neben den Leiterbahnen und eine Lage zwischen zwei Flächen
 
 {1} needs ground right beside its tracks
-?
+~ {1} braucht Masse direkt neben den Leiterbahnen
 
 the {1} pins below {2} need {3} layers of tracks to get out
-?
+~ die {1} Pins unter {2} brauchen {3} Lagen mit Leiterbahnen, um herauszukommen
 
 {1} has {2} pins that only whole layers can supply
-?
+~ {1} hat {2} Pins, die nur ganze Lagen versorgen können
 
 {n} connections on {area} cm² are too many for {less} layers
-?
+~ {n} Verbindungen auf {area} cm² sind zu viele für {less} Lagen
 
 the {1} supplies below its chips need two layers of their own
-?
+~ die {1} Versorgungen unter den Chips brauchen zwei eigene Lagen
 
 # ---- offer
 
 {1} builds {2} layers as {3} if nobody asks
-?
+~ {1} fertigt {2} Lagen als {3}, wenn niemand etwas anderes verlangt
 
 {1} builds it as {2}, with thin sheets outside that a laser gets through
-?
+~ {1} fertigt es als {2}, mit dünnen Schichten außen, durch die ein Laser kommt
 
 costs more; {1}
-?
+~ kostet mehr; {1}
 
 cheaper, and about as good
-?
+~ günstiger und etwa genauso gut
 
 cheaper, but some things get worse
-?
+~ günstiger, aber manches wird schlechter
 
 it brings ground {near} mm below the tracks instead of {height}, so they radiate about {times} times less
-?
+~ die Masse liegt dann {near} mm unter den Leiterbahnen statt {height}, sie strahlen also etwa {times}-mal weniger
 
 nothing on this board needs it
-?
+~ nichts auf dieser Leiterplatte braucht es
 
 {first}; tracks fill {1} % of their room instead of {2} %
-?
+~ {first}; Leiterbahnen füllen {1} % ihres Platzes statt {2} %
 
 {one}, and {other}
-?
+~ {one}, und {other}
 
 there is nothing to connect yet
-?
+~ es gibt noch nichts zu verbinden
 
 every connection fits, and nothing on this board needs more
-?
+~ jede Verbindung passt, und nichts auf dieser Leiterplatte braucht mehr
 
 Tracks radiate about {1} times as much, with ground {height} mm below them instead of {near}
-?
+~ Leiterbahnen strahlen etwa {1}-mal so viel, mit Masse {height} mm darunter statt {near}
 
 Tracks of {name} have to be {here} mm wide instead of {there}
-?
+~ Leiterbahnen von {name} müssen {here} mm breit sein statt {there}
 
 Tracks of {name} can't get the impedance they need
-?
+~ Leiterbahnen von {name} können die nötige Impedanz nicht erreichen
 
 Some connections will stay open, unless the board becomes about {least} instead of {now} cm²
-?
+~ Einige Verbindungen bleiben offen, außer die Leiterplatte wird etwa {least} statt {now} cm² groß
 
 The board has to become about {least} instead of {now} cm²
-?
+~ Die Leiterplatte muss etwa {least} statt {now} cm² groß werden
 
 Some connections may stay open: {tracks} layers have tracks, but it takes {1}
-?
+~ Einige Verbindungen bleiben vielleicht offen: {tracks} Lagen haben Leiterbahnen, nötig sind aber {1}
 
 Two layers with tracks lie on each other with no plane between, so signals disturb each other
-?
+~ Zwei Lagen mit Leiterbahnen liegen ohne Fläche dazwischen aufeinander, deshalb stören sich Signale
 
 Large chips get their supply through thin tracks instead of whole layers
-?
+~ Große Chips bekommen ihre Versorgung über dünne Leiterbahnen statt über ganze Lagen
 
 The supplies share the layers of the tracks
-?
+~ Die Versorgungen teilen sich die Lagen mit den Leiterbahnen
 
 # ---- pressing
 
 Laser holes between layers {1}
-?
+~ Laserbohrungen zwischen den Lagen {1}
 
 Drilled holes between layers {1}
-?
+~ Mechanische Bohrungen zwischen den Lagen {1}
 
 Laser holes that stand on others are filled with copper
-?
+~ Laserbohrungen, die auf anderen stehen, werden mit Kupfer gefüllt
 
 The board is still pressed only once, with one more step for each kind of hole
-?
+~ Die Leiterplatte wird weiterhin nur einmal verpresst, mit einem Schritt mehr für jede Art von Bohrung
 
 The board is pressed {n} times instead of once, which costs more and takes longer
-?
+~ Die Leiterplatte wird {n}-mal statt einmal verpresst, das kostet mehr und dauert länger
 
 In small numbers such a board costs up to about a third more than one with normal vias. Only a quote tells exactly
-?
+~ In kleinen Stückzahlen kostet eine solche Leiterplatte bis zu etwa einem Drittel mehr als eine mit normalen Vias. Genau sagt es nur ein Angebot
 
 In small numbers such a board costs roughly a third to a half more than one with normal vias. Only a quote tells exactly
-?
+~ In kleinen Stückzahlen kostet eine solche Leiterplatte grob ein Drittel bis die Hälfte mehr als eine mit normalen Vias. Genau sagt es nur ein Angebot
 
 In small numbers such a board costs roughly twice as much than one with normal vias. Only a quote tells exactly
-?
+~ In kleinen Stückzahlen kostet eine solche Leiterplatte grob doppelt so viel wie eine mit normalen Vias. Genau sagt es nur ein Angebot
 
 Vias between layers {1} and vias between layers {2} can't be on one board: the layers of one would have to be pressed together before those of the other
-?
+~ Vias zwischen den Lagen {1} und Vias zwischen den Lagen {2} gehen nicht auf einer Leiterplatte: Die Lagen der einen müssten vor denen der anderen verpresst werden
 
 The laser vias between layers {1} are {2} mm deep but only {3} mm wide. A laser hole can't be deeper than wide: take a stack with less between these layers
-?
+~ Die Laservias zwischen den Lagen {1} sind {2} mm tief, aber nur {3} mm breit. Eine Laserbohrung darf nicht tiefer als breit sein: einen Lagenaufbau mit weniger zwischen diesen Lagen nehmen
 
 # ---- acts
 
 {name} comes without its footprint: {e}
-?
+~ {name} kommt ohne seinen Footprint: {e}
 
 # ---- newer
 
@@ -23844,353 +23844,353 @@ pin {1} is at another place, so its wire has to follow
 # ---- sync
 
 Your changes wait here, as they could not be sent: {why}
-?
+~ Ihre Änderungen warten hier, da sie nicht gesendet werden konnten: {why}
 
 You may read this library but not change it, so your changes stay on this computer
-?
+~ Sie dürfen diese Bibliothek lesen, aber nicht ändern, deshalb bleiben Ihre Änderungen auf diesem Computer
 
 {other} is left out: only libraries that are folders can be shared. `ecad parts add` takes it into your own parts
-?
+~ {other} ist ausgelassen: Nur Bibliotheken, die Ordner sind, lassen sich teilen. `ecad parts add` nimmt sie in Ihre eigenen Bauteile auf
 
 {part} cannot be read, so it is left as it is
-?
+~ {part} lässt sich nicht lesen und bleibt deshalb, wie es ist
 
 {1} had an older version in the shared folder, so the newest one was put back
-?
+~ {1} war im gemeinsamen Ordner älter, deshalb wurde die neueste Version zurückgelegt
 
 {1} and {other} differ only in capitals, so only the second one can be used. Take one of them out
-?
+~ {1} und {other} unterscheiden sich nur in Groß- und Kleinschreibung, deshalb lässt sich nur das zweite verwenden. Eines davon entfernen
 
 {part} cannot have this name on this computer: {e}
-?
+~ {part} kann auf diesem Computer nicht so heißen: {e}
 
 # ---- clash
 
 {1}, and {more} more like this between the two boards
-?
+~ {1}, und {more} weitere solche zwischen den beiden Leiterplatten
 
 {part} of {1}
-?
+~ {part} von {1}
 
 the board {1}
-?
+~ die Leiterplatte {1}
 
 The boards are {gap} mm apart. Move one of the two, or take plugs that are at least {deep} mm higher
-?
+~ Die Leiterplatten sind {gap} mm auseinander. Eine der beiden verschieben oder Stecker nehmen, die mindestens {deep} mm höher sind
 
 Say where the boards are in the case
-?
+~ Angeben, wo die Leiterplatten im Gehäuse sind
 
 Move one of the two by {deep} mm
-?
+~ Eine der beiden um {deep} mm verschieben
 
 {help}. Part of this is an estimate: a field Height on the part, or the distance of the boards, makes it sure
-?
+~ {help}. Ein Teil davon ist geschätzt: Ein Feld Height am Bauteil oder der Abstand der Leiterplatten macht es sicher
 
 {first} and {1} are in the same place, {deep} mm deep
-?
+~ {first} und {1} sind an derselben Stelle, {deep} mm tief
 
 # ---- stand
 
 {1} has to be soldered to the other side of its board than the file says
-?
+~ {1} muss auf die andere Seite der Leiterplatte gelötet werden, als die Datei sagt
 
 The other plugs hold the boards that way round. Put it on the other side in the file too, so that the factory does it right
-?
+~ Die anderen Stecker halten die Leiterplatten so herum. Auch in der Datei auf die andere Seite setzen, damit der Hersteller es richtig macht
 
 {1} does not go into {2}: with the other plugs in, it is {aside} mm beside it
-?
+~ {1} passt nicht in {2}: Mit den anderen Steckern darin liegt er {aside} mm daneben
 
 Move one of the two plugs by {aside} mm, or join them by a cable
-?
+~ Einen der beiden Stecker um {aside} mm verschieben oder beide mit einem Kabel verbinden
 
 {1} and {2} hold the boards {away} mm closer together than the other plugs do
-?
+~ {1} und {2} halten die Leiterplatten {away} mm enger zusammen als die anderen Stecker
 
 {1} and {2} hold the boards {away} mm further apart than the other plugs do
-?
+~ {1} und {2} halten die Leiterplatten {away} mm weiter auseinander als die anderen Stecker
 
 Choose plugs of the same height, or say how far apart the boards are
-?
+~ Stecker gleicher Höhe auswählen oder angeben, wie weit die Leiterplatten auseinander sind
 
 # ---- follow
 
 track
-?
+~ Leiterbahn
 
 via
-?
+~ Via
 
 drawing
-?
+~ Zeichnung
 
 zone
-?
+~ Kupferfläche
 
 # ---- lib
 
 Update from schematic
-?
+~ Aus Schaltplan aktualisieren
 
 # ---- report
 
 Add {r} ({footprint})
-?
+~ {r} ({footprint}) hinzufügen
 
 Change the footprint of {r} from {from} to {to}
-?
+~ Den Footprint von {r} von {from} zu {to} ändern
 
 Remove {r}, which is not in the schematic
-?
+~ {r} entfernen, das nicht im Schaltplan ist
 
 Remove {r} ({footprint}), which no variant uses
-?
+~ {r} ({footprint}) entfernen, das keine Variante verwendet
 
 Note the variant {variant}
-?
+~ Die Variante {variant} aufnehmen
 
 Forget the variant {variant}
-?
+~ Die Variante {variant} vergessen
 
 In {variant}, {r} is marked: {mark}
-?
+~ In {variant} ist {r} markiert: {mark}
 
 In {variant}, {r} is not marked: {mark}
-?
+~ In {variant} ist {r} nicht markiert: {mark}
 
 In {variant}, {r} is as usual
-?
+~ In {variant} ist {r} wie üblich
 
 In {variant}, the field {field} of {r} is '{to}'
-?
+~ In {variant} ist das Feld {field} von {r} '{to}'
 
 Rename {from} to {r}
-?
+~ {from} in {r} umbenennen
 
 Change the value of {r} from '{from}' to '{to}'
-?
+~ Den Wert von {r} von '{from}' zu '{to}' ändern
 
 Unlink {r} from its old symbol
-?
+~ {r} von seinem alten Symbol lösen
 
 Link {r} to its symbol
-?
+~ {r} mit seinem Symbol verknüpfen
 
 Add the field {field} to {r}: '{to}'
-?
+~ {r} das Feld {field} hinzufügen: '{to}'
 
 Remove the field {field} from {r}
-?
+~ Das Feld {field} von {r} entfernen
 
 Change the field {field} of {r} from '{from}' to '{to}'
-?
+~ Das Feld {field} von {r} von '{from}' zu '{to}' ändern
 
 Move {r} to the sheet {to}
-?
+~ {r} auf das Blatt {to} verschieben
 
 Note that {r} is in the file {to}
-?
+~ Vermerken, dass {r} in der Datei {to} ist
 
 Update which footprints fit {r}
-?
+~ Aktualisieren, welche Footprints zu {r} passen
 
 Mark {r} as {mark}
-?
+~ {r} markieren: {mark}
 
 {r} is no longer {mark}
-?
+~ {r} nicht mehr markieren: {mark}
 
 Update which pads of {r} are joined inside
-?
+~ Aktualisieren, welche Pads von {r} innen verbunden sind
 
 Update the units of {r}
-?
+~ Die Einheiten von {r} aktualisieren
 
 {r} is no longer in a component class
-?
+~ {r} ist in keiner Bauteilklasse mehr
 
 Put {r} into the component class {to}
-?
+~ {r} in die Bauteilklasse {to} aufnehmen
 
 Disconnect {r} pad {pad} from {from}
-?
+~ {r} Pad {pad} von {from} trennen
 
 Connect {r} pad {pad} to {to}
-?
+~ {r} Pad {pad} mit {to} verbinden
 
 Reconnect {r} pad {pad} from {from} to {to}
-?
+~ {r} Pad {pad} von {from} zu {to} umhängen
 
 Reconnect a {item} from {from} to {to}
-?
+~ {item} von {from} zu {to} umhängen
 
 {r} has no footprint
-?
+~ {r} hat keinen Footprint
 
 The footprint {footprint} of {r} cannot be used: {why}
-?
+~ Der Footprint {footprint} von {r} lässt sich nicht verwenden: {why}
 
 No library has the footprint {footprint} of {r}, so it is copied from {board}
-?
+~ Keine Bibliothek hat den Footprint {footprint} von {r}, deshalb wird er von {board} kopiert
 
 {r} is locked and stays as it is
-?
+~ {r} ist gesperrt und bleibt, wie es ist
 
 The footprint {footprint} of {r} does not say which library it is from
-?
+~ Der Footprint {footprint} von {r} sagt nicht, aus welcher Bibliothek er ist
 
 The symbol of {r} has no pin for pad {pad}
-?
+~ Das Symbol von {r} hat keinen Pin für Pad {pad}
 
 The footprint {footprint} of {r} has no pad for pin {pin}
-?
+~ Der Footprint {footprint} von {r} hat kein Pad für Pin {pin}
 
 The symbol of {r} has pins without a number
-?
+~ Das Symbol von {r} hat Pins ohne Nummer
 
 The variants stay in the schematic: the board file is from before KiCad 8 and cannot hold them until it is saved once by a newer version
-?
+~ Die Varianten bleiben im Schaltplan: Die Datei der Leiterplatte ist älter als KiCad 8 und kann sie erst aufnehmen, wenn eine neuere Version sie einmal gespeichert hat
 
 A {item} is on the net {net}, which the schematic does not have
-?
+~ {item} liegt am Netz {net}, das es im Schaltplan nicht gibt
 
 # ---- run
 
 left out of the parts list
-?
+~ nicht in der Stückliste
 
 left out of simulations
-?
+~ nicht in Simulationen
 
 do not populate
-?
+~ nicht bestücken
 
 left out of position files
-?
+~ nicht in Positionsdateien
 
 # ---- coil
 
 0.6 to 1.3 %
-?
+~ 0,6 bis 1,3 %
 
 Coil from {1} to {2} on {nets}: {3} turns, {4} by {5} mm
-?
+~ Spule von {1} nach {2} auf {nets}: {3} Windungen, {4} mal {5} mm
 
 With {chip} in the chip it is tuned.
-?
+~ Mit {chip} im Chip ist sie abgestimmt.
 
 With {chip} in the chip, fit {1} more between its ends, or {2} from each end to ground.
-?
+~ Mit {chip} im Chip {1} zusätzlich zwischen die Enden setzen oder {2} von jedem Ende zur Masse.
 
 With {chip} in the chip it rings too low, at {1} MHz, and no capacitor can help. Why: too many turns. About {turns} would be right.
-?
+~ Mit {chip} im Chip schwingt sie zu tief, bei {1} MHz, und kein Kondensator kann helfen. Der Grund: zu viele Windungen. Etwa {turns} wären richtig.
 
 {1} uH and {ohms} ohms at {2} MHz, so its Q is {good}.
-?
+~ {1} uH und {ohms} Ohm bei {2} MHz, die Güte Q ist also {good}.
 
 To ring at {at} MHz it wants {wants} between its ends. Its own turns bring about {own}, and the capacitors on the board {1}.
-?
+~ Um bei {at} MHz zu schwingen, braucht sie {wants} zwischen den Enden. Die eigenen Windungen bringen etwa {own}, die Kondensatoren auf der Leiterplatte {1}.
 
 To ring at {at} MHz it wants {wants} between its ends. Its own turns bring about {own}.
-?
+~ Um bei {at} MHz zu schwingen, braucht sie {wants} zwischen den Enden. Die eigenen Windungen bringen etwa {own}.
 
 So a phone or card reader will hardly reach it
-?
+~ Deshalb wird ein Telefon oder Kartenleser sie kaum erreichen
 
 So it is read from less far away
-?
+~ Deshalb wird sie nur aus geringerer Entfernung gelesen
 
 Copper near it takes {1} % of its inductance: whirls of current in it work against the coil. {how}. Keep its inside and a few mm around it free of copper, on all layers.
-?
+~ Kupfer in der Nähe nimmt {1} % der Induktivität: Wirbelströme darin arbeiten gegen die Spule. {how}. Das Innere und einige mm ringsum auf allen Lagen frei von Kupfer halten.
 
 Five windings on boards that others built and measured were off by {OFF}. A phone or metal held to it changes it by much more, so leave a place for a capacitor.
-?
+~ Fünf Spulen auf Leiterplatten, die andere gebaut und gemessen haben, wichen um {OFF} ab. Ein Telefon oder Metall davor ändert viel mehr, deshalb Platz für einen Kondensator lassen.
 
 # ---- setup
 
 the pad leads nowhere
-?
+~ das Pad führt nirgendwohin
 
 no tracks lead from one to the other, not even through small parts
-?
+~ keine Leiterbahnen führen von einem zum anderen, auch nicht durch kleine Bauteile
 
 the circuit between them has no solution
-?
+~ die Schaltung dazwischen hat keine Lösung
 
 # ---- words
 
 0.4 to 5 %, and 12 % on a board only 0.4 mm thick
-?
+~ 0,4 bis 5 %, und 12 % auf einer nur 0,4 mm dicken Leiterplatte
 
 {name}: 0 ohms, in the line
-?
+~ {name}: 0 Ohm, in der Leitung
 
 {name}: leave it out, to ground
-?
+~ {name}: weglassen, zur Masse
 
 {name}: {1}, in the line
-?
+~ {name}: {1}, in der Leitung
 
 {name}: {1}, to ground
-?
+~ {name}: {1}, zur Masse
 
 {own} in the line, right at the antenna
-?
+~ {own} in der Leitung, direkt an der Antenne
 
 {own} to ground, at the antenna
-?
+~ {own} zur Masse, an der Antenne
 
 {own} to ground, on the side of the chip
-?
+~ {own} zur Masse, auf der Seite des Chips
 
 in the middle of the band the antenna is {1}, and the line wants 50
-?
+~ in der Mitte des Bands hat die Antenne {1}, und die Leitung verlangt 50
 
 Of what gets in, {1} % go out into the air and the rest warms the board; {2} dBi in the strongest direction
-?
+~ Von dem, was hineingeht, strahlt {1} % in die Luft, und der Rest wärmt die Leiterplatte; {2} dBi in der stärksten Richtung
 
 {1} GHz: {gain} dBi as it is, without the parts that match it
-?
+~ {1} GHz: {gain} dBi ohne die Bauteile, die sie anpassen
 
 FCC 15.205 keeps this band free: {most} dBm may go out on average, so the chip may give {chip} dBm
-?
+~ FCC 15.205 hält dieses Band frei: Im Mittel dürfen {most} dBm hinaus, der Chip darf also {chip} dBm abgeben
 
 FCC 15.247: at least 20 dB below the signal itself
-?
+~ FCC 15.247: mindestens 20 dB unter dem Signal selbst
 
 EN 300 328: -30 dBm may go out, so the chip may give {1} dBm
-?
+~ EN 300 328: -30 dBm dürfen hinaus, der Chip darf also {1} dBm abgeben
 
 What is allowed there depends on the band and the country; no limit is built in for this one yet
-?
+~ Was dort erlaubt ist, hängt vom Band und vom Land ab; für dieses ist noch keine Grenze eingebaut
 
 What your chip gives is in its data sheet. If that is more, a low-pass between chip and antenna helps.
-?
+~ Was Ihr Chip abgibt, steht im Datenblatt. Ist es mehr, hilft ein Tiefpass zwischen Chip und Antenne.
 
 # ---- network
 
 the circuit has no solution at {1} GHz
-?
+~ die Schaltung hat bei {1} GHz keine Lösung
 
 # ---- touchstone
 
 this is no Touchstone file: the line with # is missing
-?
+~ das ist keine Touchstone-Datei: die Zeile mit # fehlt
 
 `{word}` in the line with # is not known
-?
+~ `{word}` in der Zeile mit # ist nicht bekannt
 
 line {line} has something that is no number
-?
+~ in Zeile {line} steht etwas, das keine Zahl ist
 
 the number of values does not fit {ports} ports
-?
+~ die Anzahl der Werte passt nicht zu {ports} Toren
 
 {ports} ports can not be right
-?
+~ {ports} Tore können nicht stimmen
 
 the frequencies do not rise
-?
+~ die Frequenzen steigen nicht an
 
 {kind}-parameters are not supported
-?
+~ {kind}-Parameter werden nicht unterstützt

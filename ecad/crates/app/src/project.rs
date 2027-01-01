@@ -222,6 +222,11 @@ impl App {
         let empty = doc.selection.is_empty();
         let (goals, missing) = across(doc, &other.doc);
         std::mem::swap(doc, &mut other.doc);
+        if let (Some(pages), Some(settings)) = (&mut doc.pages, &other.doc.board.beside.settings)
+            && pages.go_by(settings)
+        {
+            doc.redraw();
+        }
         let view = other.view.replace((self.camera.pose(), self.camera.flipped(), self.camera.turns()));
         let is_schematic = doc.is_schematic();
         let (flipped, turns) = view.map_or((false, 0), |(_, flipped, turns)| (flipped, turns));

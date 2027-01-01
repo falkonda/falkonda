@@ -163,12 +163,12 @@ pub(crate) fn write(doc: &Doc, style: Style) -> String {
             continue;
         }
         let n = &doc.nodes[next as usize];
-        let raw = &doc.text[n.start as usize..n.end as usize];
+        let raw = || doc.text.get(n.start, n.end);
         match n.kind {
             Kind::List => {
                 let first = doc.nodes.get(n.first as usize);
                 let head = match first {
-                    Some(f) if f.kind == Kind::Atom => &doc.text[f.start as usize..f.end as usize],
+                    Some(f) if f.kind == Kind::Atom => doc.text.get(f.start, f.end),
                     _ => "",
                 };
                 w.open(head, first.is_some_and(|f| f.next != NONE));
@@ -177,11 +177,11 @@ pub(crate) fn write(doc: &Doc, style: Style) -> String {
                 next = n.first;
             }
             Kind::Atom => {
-                w.token(raw, false);
+                w.token(raw(), false);
                 next = n.next;
             }
             Kind::Str => {
-                w.token(raw, true);
+                w.token(raw(), true);
                 next = n.next;
             }
         }

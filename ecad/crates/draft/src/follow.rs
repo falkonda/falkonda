@@ -2,7 +2,7 @@
 //! what. So before a change this looks what lies there, and afterwards where that has gone.
 
 use crate::measure::board_edge;
-use ecad_board::{Board, Dimension, DimensionKind, EditError, Layer, TextPlace};
+use ecad_board::{Board, Dimension, DimensionKind, EditError, Footprint, Layer, TextPlace};
 use ecad_edit::values::{set_point, set_value};
 use ecad_geom::{Geometry, Nm, Pt, Rect, format_mm, pt};
 use ecad_scene::DimensionDrawing;
@@ -62,6 +62,20 @@ fn points(g: &Geometry) -> Vec<Pt> {
     }
 }
 
+/// The first of [`points`] that lies at a place. A board has ten thousands of drawings, so it makes no list.
+fn point_at(g: &Geometry, at: Pt) -> Option<(usize, Pt)> {
+    match g {
+        Geometry::Line(a, b) => first_at([*a, *b], at),
+        Geometry::Circle { center, .. } | Geometry::Ellipse { center, .. } => first_at([*center], at),
+        Geometry::Polygon(chain) => first_at(chain.points().iter().copied(), at),
+        g => first_at(points(g), at),
+    }
+}
+
+fn first_at(all: impl IntoIterator<Item = Pt>, at: Pt) -> Option<(usize, Pt)> {
+    all.into_iter().enumerate().find(|(_, p)| is_same(*p, at))
+}
+
 fn is_same(a: Pt, b: Pt) -> bool {
     (i64::from(a.x) - i64::from(b.x)).abs() <= i64::from(SAME) && (i64::from(a.y) - i64::from(b.y)).abs() <= i64::from(SAME)
 }
@@ -92,10 +106,11 @@ fn radius(board: &Board, on: &On) -> Option<Nm> {
 
 /// What lies at a place, what one most likely means first.
 fn what_is_at(board: &Board, edge: Rect, at: Pt) -> Option<(On, Pt)> {
-    let parts = || board.footprints.iter().filter_map(|f| Some((id(board, f.node)?, f)));
-    let first = |all: Vec<Pt>| all.into_iter().enumerate().find(|(_, p)| is_same(*p, at));
-    for (name, f) in parts() {
-        if let Some((i, p)) = first(f.pads.iter().map(|p| p.position).collect()) {
+    let name = |f: &Footprint| id(board, f.node);
+    for f in &board.footprints {
+        if let Some((i, p)) = first_at(f.pads.iter().map(|p| p.position), at)
+            && let Some(name) = name(f)
+        {
             return Some((On::Pad(name, i), p));
         }
     }
@@ -108,21 +123,22 @@ fn what_is_at(board: &Board, edge: Rect, at: Pt) -> Option<(On, Pt)> {
         }
     }
     for s in &board.shapes {
-        if let Some((i, p)) = first(points(&s.geometry)) {
+        if let Some((i, p)) = point_at(&s.geometry, at) {
             return Some((On::Drawn(id(board, s.node)?, i), p));
         }
     }
     if let Some(v) = board.vias.iter().find(|v| is_same(v.position, at)) {
         return Some((On::Via(id(board, v.node)?), v.position));
     }
-    for (name, f) in parts() {
-        for (s, shape) in f.shapes.iter().enumerate() {
-            if let Some((i, p)) = first(points(&shape.geometry)) {
-                return Some((On::OfPart(name, s, i), p));
-            }
-        }
-        if is_same(f.transform.translate, at) {
-            return Some((On::Part(name), f.transform.translate));
+    for f in &board.footprints {
+        let drawn = || f.shapes.iter().enumerate().find_map(|(s, shape)| Some((s, point_at(&shape.geometry, at)?)));
+        let found = match drawn() {
+            Some((s, (i, p))) => name(f).map(|name| (On::OfPart(name, s, i), p)),
+            None if is_same(f.transform.translate, at) => name(f).map(|name| (On::Part(name), f.transform.translate)),
+            None => None,
+        };
+        if found.is_some() {
+            return found;
         }
     }
     None

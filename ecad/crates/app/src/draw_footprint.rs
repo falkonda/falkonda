@@ -821,7 +821,7 @@ impl PadDesk {
     pub fn new_scene(&mut self) -> Option<&Scene> {
         let open = self.open.as_mut().filter(|o| o.is_fresh)?;
         open.is_fresh = false;
-        open.trial.as_ref().map(|t| &t.1).or(open.seen.as_ref()).map(|s| &s.doc.scene)
+        open.trial.as_ref().map(|t| &t.1).or(open.seen.as_ref()).map(|s| &*s.doc.scene)
     }
 
     /// How the picture is shown, with so many pixels for a point.

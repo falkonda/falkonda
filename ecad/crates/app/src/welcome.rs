@@ -144,7 +144,7 @@ impl App {
         if is_low && self.ready_button(Area { h: 36.0, y: rest.y + 4.0, ..rest }) {
             return click;
         }
-        let hint = say!("Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, or Gerber files");
+        let hint = say!("Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR, P-CAD or LTspice, or Gerber files");
         self.ui.paragraph(rest.cut_top(38.0), hint, 17.0, text(theme::SMALL, theme::QUIET));
         if let Some(name) = self.doc.as_ref().map(|d| d.name()) {
             rest.cut_top(8.0);
@@ -295,7 +295,7 @@ impl App {
         self.ui.text(line, Side::Left, &folder, quiet);
 
         // Drawn after the tile, so that a click on it is not one on the tile.
-        let cross = say!("forget {}", path.display());
+        let cross = ecad_say::plain!("forget {}", path.display());
         let is_near = r.hovered || self.ui.hovers(whole);
         let has_keys = self.ui.focus().is_some_and(|f| f == own || f == id(&cross));
         if is_near || has_keys {

@@ -19,7 +19,17 @@ pub struct KnownPin {
 
 /// Tells what is connected in another way than in the file, or that nothing is.
 pub fn compare_nets(out: &mut Import, names: &[String], pins: &[KnownPin]) {
-    let circuit = match out.circuit() {
+    // Parts that are not on the board have no nets there.
+    let parts = |out: &mut Import, change: &mut dyn FnMut(&mut bool)| {
+        let pages = out.schematic.iter_mut().flat_map(|s| &mut s.pages);
+        pages.flat_map(|p| &mut p.parts).for_each(|p| change(&mut p.not_on_board));
+    };
+    let mut before = Vec::new();
+    parts(out, &mut |p| before.push(std::mem::take(p)));
+    let circuit = out.circuit();
+    let mut before = before.into_iter();
+    parts(out, &mut |p| *p = before.next().unwrap_or_default());
+    let circuit = match circuit {
         Ok(circuit) => circuit,
         Err(e) => {
             let text = word!("The nets could not be compared with those in the file");

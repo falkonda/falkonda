@@ -45,7 +45,9 @@ pub struct Sweep {
     pub name: String,
     pub start: f64,
     pub stop: f64,
+    /// How far it is from one to the next, or how many there are for each factor of ten or two.
     pub step: f64,
+    pub spacing: Spacing,
 }
 
 impl Netlist {
@@ -112,8 +114,17 @@ impl Netlist {
             }
             "dc" => {
                 let mut sweeps = Vec::new();
-                for at in (0..items.len()).step_by(4) {
+                let mut at = 0;
+                while at < items.len() {
+                    // LTspice has `.dc dec V1 1m 10 5` too.
+                    let spacing = match word(at) {
+                        "dec" => Spacing::Decade,
+                        "oct" => Spacing::Octave,
+                        _ => Spacing::Linear,
+                    };
+                    at += usize::from(spacing != Spacing::Linear || word(at) == "lin");
                     let sweep = Sweep {
+                        spacing,
                         name: word(at).to_string(),
                         start: number(at + 1, "a start")?,
                         stop: number(at + 2, "an end")?,
@@ -122,7 +133,11 @@ impl Netlist {
                     if sweep.step == 0.0 && sweep.start != sweep.stop {
                         return Err("the step of `dc` is zero".to_string());
                     }
+                    if spacing != Spacing::Linear && !(sweep.step >= 1.0 && sweep.start * sweep.stop > 0.0) {
+                        return Err("`dc` with `dec` or `oct` needs points, and ends that are not zero".to_string());
+                    }
                     sweeps.push(sweep);
+                    at += 4;
                 }
                 if sweeps.is_empty() {
                     return Err("`dc` needs a source".to_string());

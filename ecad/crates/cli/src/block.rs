@@ -178,7 +178,7 @@ fn side_by_side(all: &[Offer]) {
         let cells: Vec<String> = cells.iter().map(|c| format!("{c:<18}")).collect();
         println!("{name:<20}{}", cells.concat().trim_end());
     };
-    line("", &all.iter().map(|o| o.chip.to_owned()).collect::<Vec<_>>());
+    line("", &all.iter().map(|o| o.chip.clone()).collect::<Vec<_>>());
     line("The one that is", &all.iter().map(|o| o.best.join(", ")).collect::<Vec<_>>());
     for (name, cells) in ready::table(all) {
         line(name, &cells.into_iter().map(String::from).collect::<Vec<_>>());
