@@ -64,4 +64,4 @@ Goal: the running board (F11, `ecad live`) runs the real, compiled program of it
 - Of the STM32F4: CAN, DAC, SDIO, I²S and SAI, camera, display controller, FMC and QUADSPI, Ethernet, the second USB port, USB as the host or as anything but a serial port, SPI and I²C where another one gives the clock, the fast I²C, converters that work together, timers that drive each other. None was ever held against a real board.
 
 ## Next
-More chips around them, see [devices](devices.md). Then other families: more ESP32 (in work), STM32G0, ATtiny, ATmega2560 and 32U4. More ready modules: Mega, Pico W. For the STM32F4: `main.py` beside the board (MicroPython runs, `python.rs` doesn't know the chip yet), buttons on the modules, then DAC, I²S and CAN.
+More chips around them, see [devices](devices.md). Then other families: more ESP32 (in work), STM32G0, ATtiny, ATmega2560 and 32U4. More ready modules: Mega, Pico W. For the STM32F4: `main.py` beside the board for more than the F411 (the build is for 25 MHz; at the first start it clears its flash, so 13 s go by before the program begins, as in the chip), buttons on the modules, then DAC, I²S and CAN.

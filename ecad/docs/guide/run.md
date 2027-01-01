@@ -8,7 +8,7 @@ displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (
 ## With your program
 
 An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
-`.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+`.uf2`, and `main.py` on an RP2040, STM32F411, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
 Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others come with the next version.
 
 - What it prints stands below the program, and you can type to its serial port.
