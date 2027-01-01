@@ -34,24 +34,24 @@ pub struct Coil {
 }
 
 /// Of the magnetic field in air, divided by 4 pi, in henries a millimetre.
-const FIELD: f64 = 1e-10;
+pub(crate) const FIELD: f64 = 1e-10;
 /// Of copper, in ohms times millimetres.
-const RESISTANCE: f64 = 1.72e-5;
+pub(crate) const RESISTANCE: f64 = 1.72e-5;
 /// Strips side by side in each track. They are narrower at its edges, where the current crowds.
 const STRIPS: usize = 6;
 /// Whirls in the other copper, at most about so many.
 const WHIRLS: f64 = 1500.0;
 
 #[derive(Clone, Copy)]
-struct Strip {
-    from: [f64; 3],
-    along: [f64; 2],
-    length: f64,
-    width: f64,
+pub(crate) struct Strip {
+    pub from: [f64; 3],
+    pub along: [f64; 2],
+    pub length: f64,
+    pub width: f64,
 }
 
 impl Strip {
-    fn at(&self, s: f64) -> [f64; 3] {
+    pub fn at(&self, s: f64) -> [f64; 3] {
         [self.from[0] + s * self.along[0], self.from[1] + s * self.along[1], self.from[2]]
     }
 }
@@ -62,7 +62,7 @@ fn along(z: f64, apart: f64) -> f64 {
 }
 
 /// Two parallel lines. The second begins `ahead` of the first.
-fn parallel(first: f64, second: f64, ahead: f64, apart: f64) -> f64 {
+pub(crate) fn parallel(first: f64, second: f64, ahead: f64, apart: f64) -> f64 {
     let g = |z| along(z, apart);
     g(ahead + second) - g(ahead) - g(ahead + second - first) + g(ahead - first)
 }
@@ -75,7 +75,7 @@ fn mean_distance(apart: f64, first: f64, second: f64) -> f64 {
     (all / (first * second)).exp()
 }
 
-const GAUSS: [[f64; 2]; 4] = [
+pub(crate) const GAUSS: [[f64; 2]; 4] = [
     [0.069_431_844_202_973_7, 0.173_927_422_568_727],
     [0.330_009_478_207_572, 0.326_072_577_431_273],
     [0.669_990_521_792_428, 0.326_072_577_431_273],
@@ -83,7 +83,7 @@ const GAUSS: [[f64; 2]; 4] = [
 ];
 
 /// What a line does at a point: one through the distance, summed along it.
-fn seen_from(line: &Strip, p: [f64; 3]) -> f64 {
+pub(crate) fn seen_from(line: &Strip, p: [f64; 3]) -> f64 {
     let end = line.at(line.length);
     let far = |q: [f64; 3]| ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
     let sum = far(line.from) + far(end);
@@ -429,6 +429,12 @@ fn cut(bar: &Bar) -> Vec<Strip> {
 /// Solves a symmetric system whose losses are positive, so no rows have to change places.
 fn solve(matrix: &mut [Complex], right: &mut [Complex]) {
     let n = right.len();
+    solve_many(matrix, right, n);
+}
+
+/// The same with several right sides, one in each column.
+pub(crate) fn solve_many(matrix: &mut [Complex], right: &mut [Complex], n: usize) {
+    let wide = right.len() / n.max(1);
     const BLOCK: usize = 32;
     let less = |row: &mut [Complex], by: Complex, other: &[Complex]| {
         for (v, o) in row.iter_mut().zip(other) {
@@ -456,12 +462,22 @@ fn solve(matrix: &mut [Complex], right: &mut [Complex]) {
             }
         });
     }
+    let take = |a: Complex, b: Complex, c: Complex| a - b * c;
     for i in 0..n {
-        let sum = (0..i).fold(right[i], |s, p| s - matrix[i * n + p] * right[p]);
-        right[i] = sum;
+        let (above, row) = right.split_at_mut(i * wide);
+        for p in 0..i {
+            let by = matrix[i * n + p];
+            row[..wide].iter_mut().zip(&above[p * wide..]).for_each(|(v, &o)| *v = take(*v, by, o));
+        }
     }
     for i in (0..n).rev() {
-        let sum = (i + 1..n).fold(right[i], |s, p| s - matrix[i * n + p] * right[p]);
-        right[i] = sum / matrix[i * n + i];
+        let (rows, below) = right.split_at_mut((i + 1) * wide);
+        let row = &mut rows[i * wide..];
+        for p in i + 1..n {
+            let by = matrix[i * n + p];
+            row.iter_mut().zip(&below[(p - i - 1) * wide..]).for_each(|(v, &o)| *v = take(*v, by, o));
+        }
+        let pivot = matrix[i * n + i];
+        row.iter_mut().for_each(|v| *v = *v / pivot);
     }
 }
