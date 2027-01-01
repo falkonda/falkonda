@@ -537,3 +537,27 @@ fn a_part_can_be_the_wrong_way_round() {
     let tied = placing(2, (28.0, 28.0), "+3V3", &(row("/B", "/A") + track));
     assert_eq!(why(&tied, "R2").len(), 1);
 }
+
+/// A branch of either line of a pair, where both run side by side, hangs on that line.
+#[test]
+fn a_branch_of_a_pair_stays_connected() {
+    for (net, y, to) in [("/USB_D+", 20.0, 15.0), ("/USB_D-", 20.6, 25.0)] {
+        let mut drawing = Drawing::good();
+        drawing.copper.push(track(net, "F.Cu", 0.2, &[(47.3, y), (47.3, to)]));
+        let board = drawing.board();
+        let id = |name: &str| NetId(board.nets.iter().position(|n| &**n == name).unwrap() as u32);
+        let wiring = advisor(&board).wiring(&board, &[id("/USB_D+"), id("/USB_D-")]);
+        let ways: Vec<[usize; 2]> = wiring.stretches.iter().flat_map(|s| s.ends.clone()).collect();
+        let first = wiring.joints.iter().find(|j| j.net == id(net)).unwrap().spot;
+        let mut reached = vec![first];
+        while let Some(new) = ways.iter().find_map(|w| match w.map(|s| reached.contains(&s)) {
+            [true, false] => Some(w[1]),
+            [false, true] => Some(w[0]),
+            _ => None,
+        }) {
+            reached.push(new);
+        }
+        let all = wiring.spots.iter().enumerate().filter(|s| s.1.net == id(net));
+        assert!(all.clone().count() > 50 && all.clone().all(|s| reached.contains(&s.0)), "{net}: {} of {}", reached.len(), all.count());
+    }
+}
