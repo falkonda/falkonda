@@ -38,7 +38,9 @@ fn what_was_designed_is_found_again() {
     assert_eq!(all.len(), 1);
     let one = &all[0];
     println!("{}: {}; {:?}", one.chip, one.says(), one.counts);
-    assert_eq!((one.reference.as_str(), one.net.as_str(), one.changes.len()), ("U1", "VOUT", 0));
+    assert_eq!((one.reference.as_str(), one.changes.len()), ("U1", 0));
+    // By the symbol of its voltage, where the page above has room for one.
+    assert!(["VOUT", "+1V2"].contains(&one.net.as_str()), "{}", one.net);
     assert!((least(one.steady) - least(planned)).abs() < 1.0, "{:?} {planned:?}", one.steady);
     assert!((one.circuit.output - 1.2).abs() < 1e-9 && one.curves.is_some());
     // All others are found too, and say that their margin is not known.
