@@ -67,6 +67,7 @@ ecad-swap = { path = "crates/swap" }
 ecad-probes = { path = "crates/probes" }
 ecad-balance = { path = "crates/balance" }
 ecad-backdrill = { path = "crates/backdrill" }
+ecad-thrift = { path = "crates/thrift" }
 ecad-render3d = { path = "crates/render3d" }
 ecad-compute = { path = "crates/compute" }
 ecad-channel = { path = "crates/channel" }

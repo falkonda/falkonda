@@ -71,6 +71,7 @@ mod phone;
 mod pins;
 mod place;
 mod backdrill;
+mod cost;
 mod balance;
 mod probes;
 mod cable;
@@ -642,6 +643,15 @@ ecad: tools for KiCad boards and schematics
       --none-new                only what is there; or --track MM for the longest new track
       --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
       --without NET,NET         nets that need no needle
+  ecad cost BOARD               what makes the board and putting its parts on dearer than they need to be, and changes that
+                                all checks and the simulation prove to do no harm
+      --change holes|vias|size|names|values|all   try this; may be given several times
+      --write  -o FILE          keep it, in the schematic too; the board into another file
+      --keep R5,R6              the values of these parts stay
+      --factory NAME            go by this one: JLCPCB, PCBWay, OSH Park, AISLER
+      --price side=40           what your factory wants for one order: kind, side, hand, joint, holes, fine, vias, size,
+                                layers, or currency=euros
+      --save-prices             remember these for all boards
   ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
                                 drill from outside; or those of these nets
       --write  -o FILE          put it on the board, instead of what was there; into another file
@@ -953,6 +963,7 @@ pub fn run() -> ExitCode {
         ["pins", file, options @ ..] => pins::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
         ["backdrill", file, options @ ..] => backdrill::run(file, options),
+        ["cost", file, options @ ..] => cost::run(file, options),
         ["balance", file, options @ ..] => balance::run(file, options),
         ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),
