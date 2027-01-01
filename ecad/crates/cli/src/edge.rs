@@ -1,6 +1,6 @@
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
-use ecad_channel::{Drive, Step, calming, steps};
+use ecad_channel::{Drive, Step, calming_with, steps_with};
 use ecad_intent::Bus;
 use ecad_rules::Rules;
 use ecad_shape::Places;
@@ -41,14 +41,17 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     for n in (0..board.nets.len() as u32).map(NetId).filter(|&n| wanted(n)) {
         lines.entry(advisor.intent.net(n).line).or_insert(n);
     }
+    let models = crate::ibis::models(&advisor, &board, Path::new(path));
     let part = |p: u32| board.footprints[p as usize].reference();
+    // What a person says about the chips counts more than files.
     let look = |ohms: Option<f64>, rise: Option<f64>| {
+        let models = Some(&models).filter(|_| ohms.is_none() && rise.is_none());
         let mut found = Vec::new();
         for &net in lines.values() {
             let usual = Drive::usual(&advisor, net);
             let drive = Drive { ohms: ohms.unwrap_or(usual.ohms), edge: rise.unwrap_or(usual.edge), ..usual };
             let mut by_sender: BTreeMap<u32, Vec<Step>> = BTreeMap::new();
-            for s in steps(&advisor, &board, net, Some(drive)) {
+            for s in steps_with(&advisor, &board, net, Some(drive), models, None) {
                 by_sender.entry(s.from).or_default().push(s);
             }
             found.extend(by_sender.into_iter().map(|(from, all)| (net, drive, from, all)));
@@ -72,7 +75,8 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         if !is_wild && nets.is_empty() {
             continue;
         }
-        println!("  {} from {}, {:.1} ns steep behind {:.0} ohms", name(*net), part(*from), drive.edge * 1e9, drive.ohms);
+        let (ohms, edge) = all[0].real.map_or((drive.ohms, drive.edge), |r| (r.ohms, r.edge));
+        println!("  {} from {}, {:.1} ns steep behind {ohms:.0} ohms", name(*net), part(*from), edge * 1e9);
         for s in all {
             let shape = s.shape();
             let twice = if shape.is_twice { ", and MAY COUNT TWICE" } else { "" };
@@ -84,16 +88,26 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
                 shape.back * 100.0,
                 shape.calm * 1e9
             );
+            if let Some(r) = s.real {
+                println!("      {:.2} to {:.2} V at rest, {:.2} to {:.2} V at most", r.rests[0], r.rests[1], r.peaks[0], r.peaks[1]);
+            }
+            println!("      {}", crate::ibis::who(&s.models));
         }
         if is_wild {
-            match calming(&advisor, &board, *net, *from, *drive) {
+            let files = Some(&models).filter(|_| all.iter().any(|s| s.real.is_some()));
+            match calming_with(&advisor, &board, *net, *from, *drive, files) {
                 Some((ohms, left)) => println!("    {ohms:.0} ohms right at {} calm it: {:.0} % too far is left", part(*from), left.over * 100.0),
                 None => println!("    No resistor at {} alone calms it: the line has branches that are too long", part(*from)),
             }
         }
     }
     if ohms.is_none() && rise.is_none() {
-        println!("How strong and how steep the chips are is only what is usual; --ohms and --rise tell it.");
+        let known = found.iter().filter(|f| f.3.iter().any(|s| s.models[0].is_some())).count();
+        match known {
+            0 => println!("How strong and how steep the chips are is only what is usual; files of their makers (`ecad ibis`) or --ohms and --rise tell it."),
+            k if k == found.len() => println!("How strong and how steep the chips are comes from files of their makers."),
+            k => println!("How strong and how steep the chips are comes from files of their makers for {k} edges, and is only what is usual for the others."),
+        }
         let strong = count(&look(Some(STRONG.0), Some(STRONG.1)));
         if strong > wild {
             println!(

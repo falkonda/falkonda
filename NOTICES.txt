@@ -1565,7 +1565,7 @@ cargo run --release -p xtask --features pack -- pack ../kicad-symbols ../kicad-f
 ## Parts that follow from standards
 
 `standard.pack` has footprints that are our own work and take the place of KiCad's under the same names:
-screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, tantalum and electrolytic capacitors, resistors, capacitors and diodes with wires, TO-220, TO-247, TO-126, TO-92 and metal cans, crystals, inductors, fuses, LEDs with and without legs, diodes, bridge rectifiers, DIP, SO, SOJ, SOT, QFP, QFN, DFN, SON, BGA, headers of JST, Molex and Phoenix Contact, sockets of Samtec, steel spacers of Würth, DIP switches, varistors, terminal blocks, box headers, places to solder wires to, solder jumpers, chokes and ring cores, holes to break boards apart. Crate `ecad-standard`
+screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, resistor arrays, shunts, tantalum and electrolytic capacitors, resistors, capacitors and diodes with wires, TO-220, TO-247, TO-126, TO-92 and metal cans, crystals, inductors, fuses, LEDs with and without legs, diodes, bridge rectifiers, DIP, SO, SOJ, SOT, QFP, QFN, DFN, SON, BGA, CSP, PLCC and their sockets, headers of JST, Molex and Phoenix Contact, connectors of Samtec and Hirose from board to board, connectors of TE for flat cables, D-sub connectors, push buttons, USB sockets, buzzers, relays, DC/DC converters, clock oscillators, trimmers, slide potentiometers, holders for button cells, steel spacers of Würth, DIP switches, varistors, terminal blocks with screws and with springs, box headers, places to solder wires to, solder jumpers, chokes and ring cores, holes to break boards apart. Crate `ecad-standard`
 draws them from the sizes in standards (ISO 273, ISO 7380, DIN 965, ISO 14580, ISO 7089) and data sheets,
 nothing is taken from KiCad's files. They have the licence of this program.
 
@@ -2106,6 +2106,15 @@ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
+
+The transistors of level 7, 8 and 49 follow BSIM3v3.3.0, which was developed by the
+BSIM Research Group of the University of California, Berkeley:
+
+Copyright 2004 Regents of the University of California. All rights reserved.
+Authors: 1995 Min-Chie Jeng and Mansun Chan, 1997 - 1999 Weidong Liu, 2001 Xuemei Xi
+
+The software is provided as is, without warranty or support. It may be modified, copied
+and redistributed. The University of California is not liable for its condition or performance.
 
 
 ====================================================================================================
@@ -2971,7 +2980,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ====================================================================================================
-The 432 packages
+The 472 packages
 ====================================================================================================
 
 ab_glyph 0.2.33  Apache-2.0  https://github.com/alexheretic/ab-glyph
@@ -3011,6 +3020,8 @@ bitflags 1.3.2  MIT/Apache-2.0  https://github.com/bitflags/bitflags
 bitflags 2.13.2  MIT OR Apache-2.0  https://github.com/bitflags/bitflags
 block-buffer 0.10.4  MIT OR Apache-2.0  https://github.com/RustCrypto/utils
 block-buffer 0.12.3  MIT OR Apache-2.0  https://github.com/RustCrypto/utils
+block2 0.5.1  MIT  https://github.com/madsmtm/objc2
+block2 0.6.2  MIT  https://github.com/madsmtm/objc2
 blocking 1.7.0  Apache-2.0 OR MIT  https://github.com/smol-rs/blocking
 brotli 8.0.4  BSD-3-Clause AND MIT  https://github.com/dropbox/rust-brotli
 brotli-decompressor 5.0.3  BSD-3-Clause/MIT  https://github.com/dropbox/rust-brotli-decompressor
@@ -3050,8 +3061,14 @@ color_quant 1.1.0  MIT  https://github.com/image-rs/color_quant.git
 concurrent-queue 2.5.0  Apache-2.0 OR MIT  https://github.com/smol-rs/concurrent-queue
 const-oid 0.10.3  Apache-2.0 OR MIT  https://github.com/RustCrypto/formats
 constant_time_eq 0.6.2  CC0-1.0 OR MIT-0 OR Apache-2.0  https://codeberg.org/cesarb/constant_time_eq
+core-foundation 0.10.1  MIT OR Apache-2.0  https://github.com/servo/core-foundation-rs
+core-foundation 0.9.4  MIT OR Apache-2.0  https://github.com/servo/core-foundation-rs
+core-foundation-sys 0.8.7  MIT OR Apache-2.0  https://github.com/servo/core-foundation-rs
+core-graphics 0.23.2  MIT OR Apache-2.0  https://github.com/servo/core-foundation-rs
+core-graphics-types 0.1.3  MIT OR Apache-2.0  https://github.com/servo/core-foundation-rs
 core_detect 1.0.0  MIT/Apache-2.0  https://github.com/thomcc/core_detect
 core_maths 0.1.1  MIT  https://github.com/robertbastian/core_maths
+coreaudio-rs 0.14.2  MIT/Apache-2.0  https://github.com/RustAudio/coreaudio-rs.git
 cosmic-text 0.19.0  MIT OR Apache-2.0  https://github.com/pop-os/cosmic-text
 cpal 0.18.2  Apache-2.0  https://github.com/RustAudio/cpal
 cpufeatures 0.2.17  MIT OR Apache-2.0  https://github.com/RustCrypto/utils
@@ -3073,6 +3090,8 @@ defmt-macros 1.2.0  MIT OR Apache-2.0  https://github.com/knurling-rs/defmt
 defmt-parser 1.1.0  MIT OR Apache-2.0  https://github.com/knurling-rs/defmt
 digest 0.10.7  MIT OR Apache-2.0  https://github.com/RustCrypto/traits
 digest 0.11.3  MIT OR Apache-2.0  https://github.com/RustCrypto/traits
+dispatch 0.2.0  MIT  http://github.com/SSheldon/rust-dispatch
+dispatch2 0.3.1  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
 dlib 0.5.3  MIT  https://github.com/elinorbgr/dlib
 document-features 0.2.12  MIT OR Apache-2.0  https://github.com/slint-ui/document-features
 downcast-rs 1.2.1  MIT/Apache-2.0  https://github.com/marcianx/downcast-rs
@@ -3107,6 +3126,9 @@ font-types 0.11.3  MIT OR Apache-2.0  https://github.com/googlefonts/fontations
 font-types 0.12.7  MIT OR Apache-2.0  https://github.com/googlefonts/fontations
 fontconfig-parser 0.5.9  MIT  https://github.com/Riey/fontconfig-parser
 fontdb 0.23.0  MIT  https://github.com/RazrFalcon/fontdb
+foreign-types 0.5.0  MIT/Apache-2.0  https://github.com/sfackler/foreign-types
+foreign-types-macros 0.2.4  MIT/Apache-2.0  https://github.com/sfackler/foreign-types
+foreign-types-shared 0.3.1  MIT/Apache-2.0  https://github.com/sfackler/foreign-types
 futures 0.3.34  MIT OR Apache-2.0  https://github.com/rust-lang/futures-rs
 futures-channel 0.3.34  MIT OR Apache-2.0  https://github.com/rust-lang/futures-rs
 futures-core 0.3.34  MIT OR Apache-2.0  https://github.com/rust-lang/futures-rs
@@ -3162,10 +3184,10 @@ jiff-static 0.2.46  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 jiff-tzdb 0.1.10  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 jiff-tzdb-platform 0.1.3  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 kern-math 0.1.0  Apache-2.0  https://github.com/falkonda/PartScript 313e1607e4995c9f13b70fe4b592a983b02d83c7
-kern-math 0.4.0  Apache-2.0  https://github.com/falkonda/PartScript 4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb
-kern-occt 0.4.0  Apache-2.0  https://github.com/falkonda/PartScript 4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb
+kern-math 0.4.0  Apache-2.0  https://github.com/falkonda/PartScript 39e0f6e9823b7f8cf522da7854563b898f0ee5bb
+kern-occt 0.4.0  Apache-2.0  https://github.com/falkonda/PartScript 39e0f6e9823b7f8cf522da7854563b898f0ee5bb
 kern-script 0.1.0  Apache-2.0  https://github.com/falkonda/PartScript 313e1607e4995c9f13b70fe4b592a983b02d83c7
-kern-script 0.4.0  Apache-2.0  https://github.com/falkonda/PartScript 4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb
+kern-script 0.4.0  Apache-2.0  https://github.com/falkonda/PartScript 39e0f6e9823b7f8cf522da7854563b898f0ee5bb
 khronos-egl 6.0.0  MIT/Apache-2.0  https://github.com/timothee-haudebourg/khronos-egl
 kurbo 0.13.2  Apache-2.0 OR MIT  https://github.com/linebender/kurbo
 libc 0.2.192  MIT OR Apache-2.0  https://github.com/rust-lang/libc
@@ -3179,6 +3201,7 @@ lock_api 0.4.14  MIT OR Apache-2.0  https://github.com/Amanieu/parking_lot
 log 0.4.35  MIT OR Apache-2.0  https://github.com/rust-lang/log
 lzma-rs 0.3.0  MIT  https://github.com/gendx/lzma-rs
 lzma-rust2 0.16.5  Apache-2.0  https://github.com/hasenbanck/lzma-rust2/
+mach2 0.6.0  BSD-2-Clause OR MIT OR Apache-2.0  https://github.com/JohnTitor/mach2
 macro_rules_attribute 0.2.3  Apache-2.0 OR MIT OR Zlib  https://github.com/danielhenrymantilla/macro_rules_attribute-rs
 macro_rules_attribute-proc_macro 0.2.3  Apache-2.0 OR MIT OR Zlib  https://github.com/danielhenrymantilla/macro_rules_attribute-rs
 managed 0.8.0  0BSD  https://github.com/m-labs/rust-managed.git
@@ -3192,10 +3215,32 @@ moxcms 0.8.2  BSD-3-Clause OR Apache-2.0  https://github.com/awxkee/moxcms.git
 multiversion_no_op 1.0.0  Apache-2.0 OR MIT  https://github.com/hsivonen/multiversion_no_op
 naga 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
 naga-types 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
+nix 0.32.0  MIT  https://github.com/nix-rust/nix
 nom 8.0.0  MIT  https://github.com/rust-bakery/nom
 num-bigint 0.4.8  MIT OR Apache-2.0  https://github.com/rust-num/num-bigint
 num-integer 0.1.47  MIT OR Apache-2.0  https://github.com/rust-num/num-integer
 num-traits 0.2.19  MIT OR Apache-2.0  https://github.com/rust-num/num-traits
+objc-sys 0.3.5  MIT  https://github.com/madsmtm/objc2
+objc2 0.5.3  MIT  https://github.com/madsmtm/objc2
+objc2 0.6.5  MIT  https://github.com/madsmtm/objc2
+objc2-app-kit 0.2.2  MIT  https://github.com/madsmtm/objc2
+objc2-app-kit 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-audio-toolbox 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-core-audio 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-core-audio-types 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-core-data 0.2.2  MIT  https://github.com/madsmtm/objc2
+objc2-core-foundation 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-core-graphics 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-core-image 0.2.2  MIT  https://github.com/madsmtm/objc2
+objc2-encode 4.1.0  MIT  https://github.com/madsmtm/objc2
+objc2-foundation 0.2.2  MIT  https://github.com/madsmtm/objc2
+objc2-foundation 0.3.2  MIT  https://github.com/madsmtm/objc2
+objc2-io-surface 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-metal 0.2.2  MIT  https://github.com/madsmtm/objc2
+objc2-metal 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-quartz-core 0.2.2  MIT  https://github.com/madsmtm/objc2
+objc2-quartz-core 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
+objc2-uniform-type-identifiers 0.3.2  Zlib OR Apache-2.0 OR MIT  https://github.com/madsmtm/objc2
 once_cell 1.21.4  MIT OR Apache-2.0  https://github.com/matklad/once_cell
 openssl-probe 0.2.2  MIT OR Apache-2.0  https://github.com/rustls/openssl-probe
 ordered-float 5.5.1  MIT  https://github.com/reem/rust-ordered-float
@@ -3234,6 +3279,7 @@ quote 1.0.47  MIT OR Apache-2.0  https://github.com/dtolnay/quote
 range-alloc 0.1.5  MIT OR Apache-2.0  https://github.com/gfx-rs/range-alloc
 rangemap 1.10.0  MIT/Apache-2.0  https://github.com/jeffparsons/rangemap
 raw-window-handle 0.6.2  MIT OR Apache-2.0 OR Zlib  https://github.com/rust-windowing/raw-window-handle
+raw-window-metal 1.1.0  MIT OR Apache-2.0  https://github.com/rust-windowing/raw-window-metal
 rayon 1.12.0  MIT OR Apache-2.0  https://github.com/rayon-rs/rayon
 rayon-core 1.13.0  MIT OR Apache-2.0  https://github.com/rayon-rs/rayon
 read-fonts 0.37.0  MIT OR Apache-2.0  https://github.com/googlefonts/fontations
@@ -3265,6 +3311,8 @@ safe_arch 0.7.4  Zlib OR Apache-2.0 OR MIT  https://github.com/Lokathor/safe_arc
 scoped-tls 1.0.1  MIT/Apache-2.0  https://github.com/alexcrichton/scoped-tls
 scopeguard 1.2.0  MIT OR Apache-2.0  https://github.com/bluss/scopeguard
 sctk-adwaita 0.10.1  MIT  https://github.com/PolyMeilex/sctk-adwaita
+security-framework 3.7.0  MIT OR Apache-2.0  https://github.com/kornelski/rust-security-framework
+security-framework-sys 2.17.0  MIT OR Apache-2.0  https://github.com/kornelski/rust-security-framework
 self_cell 1.3.0  Apache-2.0 OR GPL-2.0-only  https://github.com/Voultapher/self_cell
 serde 1.0.230  MIT OR Apache-2.0  https://github.com/serde-rs/serde
 serde_core 1.0.230  MIT OR Apache-2.0  https://github.com/serde-rs/serde
@@ -3348,6 +3396,7 @@ webpki-roots 1.0.12  CDLA-Permissive-2.0  https://github.com/rustls/webpki-roots
 weezl 0.1.12  MIT OR Apache-2.0  https://github.com/image-rs/weezl
 wgpu 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
 wgpu-core 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
+wgpu-core-deps-apple 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
 wgpu-core-deps-linux-android-bsd 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
 wgpu-core-deps-windows 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
 wgpu-hal 31.0.1  MIT OR Apache-2.0  https://github.com/gfx-rs/wgpu
@@ -3408,7 +3457,7 @@ zvariant_derive 5.15.1  MIT  https://github.com/z-galaxy/zbus/
 zvariant_utils 4.2.0  MIT  https://github.com/z-galaxy/zbus/
 
 ----------------------------------------------------------------------------------------------------
-For ab_glyph 0.2.33, ab_glyph_rasterizer 0.1.10, allocator-api2 0.2.22, arboard 3.7.0, async-trait 0.1.95, constant_time_eq 0.6.2, earcut 0.4.13, fdeflate 0.3.7, fearless_simd 1.4.0, half 2.7.1, hayro-ccitt 0.6.0, hayro-cmap 0.1.2, hayro-font 0.6.0, hayro-interpret 0.10.0, hayro-jbig2 0.5.0, hayro-jpeg2000 0.6.0, hayro-postscript 0.2.0, hayro-syntax 0.10.0, image 0.25.10, image-webp 0.2.5, itoa 1.0.19, libc 0.2.192, linebender_resource_handle 0.1.1, litrs 1.1.0, miniz_oxide 0.8.9, miniz_oxide 0.9.1, naga 31.0.1, naga-types 31.0.1, owned_ttf_parser 0.25.3, pastey 0.2.4, pin-project-lite 0.2.19, proc-macro2 1.0.107, proc-macro2 1.0.112, quote 1.0.47, range-alloc 0.1.5, raw-window-handle 0.6.2, rustc-hash 2.1.5, rustversion 1.0.23, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, simdutf8 0.1.5, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.24, thiserror-impl 1.0.69, thiserror-impl 2.0.24, typed-path 0.13.0, unicode-ident 1.0.27, utf8-zero 0.8.1, wgpu 31.0.1, wgpu-core 31.0.1, wgpu-core-deps-linux-android-bsd 31.0.1, wgpu-core-deps-windows 31.0.1, wgpu-hal 31.0.1, wgpu-naga-bridge 31.0.1, wgpu-sync 31.0.1, wgpu-types 31.0.1:
+For ab_glyph 0.2.33, ab_glyph_rasterizer 0.1.10, allocator-api2 0.2.22, arboard 3.7.0, async-trait 0.1.95, constant_time_eq 0.6.2, earcut 0.4.13, fdeflate 0.3.7, fearless_simd 1.4.0, half 2.7.1, hayro-ccitt 0.6.0, hayro-cmap 0.1.2, hayro-font 0.6.0, hayro-interpret 0.10.0, hayro-jbig2 0.5.0, hayro-jpeg2000 0.6.0, hayro-postscript 0.2.0, hayro-syntax 0.10.0, image 0.25.10, image-webp 0.2.5, itoa 1.0.19, libc 0.2.192, linebender_resource_handle 0.1.1, litrs 1.1.0, mach2 0.6.0, miniz_oxide 0.8.9, miniz_oxide 0.9.1, naga 31.0.1, naga-types 31.0.1, owned_ttf_parser 0.25.3, pastey 0.2.4, pin-project-lite 0.2.19, proc-macro2 1.0.107, proc-macro2 1.0.112, quote 1.0.47, range-alloc 0.1.5, raw-window-handle 0.6.2, rustc-hash 2.1.5, rustversion 1.0.23, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, simdutf8 0.1.5, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.24, thiserror-impl 1.0.69, thiserror-impl 2.0.24, typed-path 0.13.0, unicode-ident 1.0.27, utf8-zero 0.8.1, wgpu 31.0.1, wgpu-core 31.0.1, wgpu-core-deps-apple 31.0.1, wgpu-core-deps-linux-android-bsd 31.0.1, wgpu-core-deps-windows 31.0.1, wgpu-hal 31.0.1, wgpu-naga-bridge 31.0.1, wgpu-sync 31.0.1, wgpu-types 31.0.1:
 
                                  Apache License
                            Version 2.0, January 2004
@@ -3604,7 +3653,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-For adler2 2.0.1, allocator-api2 0.2.22, async-channel 2.5.0, async-executor 1.14.1, async-io 2.7.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, async-trait 0.1.95, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, endi 1.1.1, event-listener 5.4.2, event-listener-strategy 0.5.4, fast-float2 0.2.4, fastrand 2.5.0, futures-lite 2.7.0, glam 0.30.10, glow 0.18.0, itoa 1.0.19, khronos-egl 6.0.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, once_cell 1.21.4, ordered-stream 0.2.1, parking 2.2.1, pastey 0.2.4, pin-project-lite 0.2.19, piper 0.2.5, polling 3.12.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, proc-macro2 1.0.112, quote 1.0.47, rustc-hash 1.1.0, rustc-hash 2.1.5, rustix 0.38.44, rustix 1.1.7, rustversion 1.0.23, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, siphasher 1.0.6, smol_str 0.2.2, smol_str 0.3.7, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.24, thiserror-impl 1.0.69, thiserror-impl 2.0.24, tinyvec 1.13.3, typed-path 0.13.0, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0:
+For adler2 2.0.1, allocator-api2 0.2.22, async-channel 2.5.0, async-executor 1.14.1, async-io 2.7.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, async-trait 0.1.95, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, endi 1.1.1, event-listener 5.4.2, event-listener-strategy 0.5.4, fast-float2 0.2.4, fastrand 2.5.0, futures-lite 2.7.0, glam 0.30.10, glow 0.18.0, itoa 1.0.19, khronos-egl 6.0.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, once_cell 1.21.4, ordered-stream 0.2.1, parking 2.2.1, pastey 0.2.4, pin-project-lite 0.2.19, piper 0.2.5, polling 3.12.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, proc-macro2 1.0.112, quote 1.0.47, raw-window-metal 1.1.0, rustc-hash 1.1.0, rustc-hash 2.1.5, rustix 0.38.44, rustix 1.1.7, rustversion 1.0.23, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, siphasher 1.0.6, smol_str 0.2.2, smol_str 0.3.7, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.24, thiserror-impl 1.0.69, thiserror-impl 2.0.24, tinyvec 1.13.3, typed-path 0.13.0, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0:
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -3865,7 +3914,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-For aes 0.8.4, ahash 0.8.17, arrayvec 0.7.9, as-raw-xcb-connection 1.0.1, async-channel 2.5.0, async-executor 1.14.1, async-io 2.7.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, base64 0.23.1, bit-set 0.11.1, bit-set 0.8.0, bit-vec 0.10.2, bit-vec 0.8.0, bitflags 1.3.2, bitflags 2.13.2, block-buffer 0.10.4, block-buffer 0.12.3, blocking 1.7.0, bumpalo 3.20.4, bytemuck 1.25.2, bytemuck_derive 1.12.1, cadmpeg-asm 0.7.19, cadmpeg-check 0.7.19, cadmpeg-codec-f3d 0.7.19, cadmpeg-codec-sldprt 0.7.19, cadmpeg-codec-step 0.7.19, cadmpeg-container 0.7.19, cadmpeg-core 0.7.19, cadmpeg-derive 0.7.19, cadmpeg-f3d-native 0.7.19, cadmpeg-ir 0.7.19, cadmpeg-lower 0.7.19, cadmpeg-measure 0.7.19, cadmpeg-parasolid 0.7.19, cadmpeg-protein 0.7.19, cfg-if 1.0.5, cipher 0.4.4, codepage 0.1.3, codespan-reporting 0.13.1, concurrent-queue 2.5.0, const-oid 0.10.3, core_detect 1.0.0, cpal 0.18.2, cpufeatures 0.2.17, cpufeatures 0.3.2, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, crypto-common 0.2.2, datamatrix 0.4.1, defmt 1.2.0, defmt-macros 1.2.0, defmt-parser 1.1.0, digest 0.10.7, digest 0.11.3, document-features 0.2.12, downcast-rs 1.2.1, either 1.19.0, encoding_rs 0.8.44, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, fixedbitset 0.5.9, flagset 0.4.7, flate2 1.1.11, fnv 1.0.7, futures-lite 2.7.0, gethostname 1.1.0, gif 0.14.2, glow 0.18.0, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.9.4, httparse 1.10.1, hybrid-array 0.4.16, indexmap 2.15.0, inout 0.1.4, kern-math 0.1.0, kern-math 0.4.0, kern-occt 0.4.0, kern-script 0.1.0, khronos-egl 6.0.0, kurbo 0.13.2, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lock_api 0.4.14, log 0.4.35, lzma-rust2 0.16.5, md-5 0.10.6, multiversion_no_op 1.0.0, num-bigint 0.4.8, num-integer 0.1.47, num-traits 0.2.19, once_cell 1.21.4, openssl-probe 0.2.2, ordered-stream 0.2.1, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, petgraph 0.8.3, piper 0.2.5, png 0.18.1, polling 3.12.0, pollster 0.4.0, pollster 1.0.3, polycool 0.4.0, presser 0.3.1, qrcode 0.15.0, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, renderdoc-sys 1.1.0, ring 0.17.14, robust 1.2.0, roxmltree 0.21.3, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.7, rustls 0.23.49, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, safe_arch 0.7.4, scoped-tls 1.0.1, scopeguard 1.2.0, self_cell 1.3.0, sha1 0.10.7, sha2 0.10.9, sha2 0.11.3, signal-hook-registry 1.4.9, siphasher 1.0.6, smallvec 1.16.7, smol_str 0.2.2, smol_str 0.3.7, spade 2.15.1, spirv 0.4.0+sdk-1.4.341.0, stable_deref_trait 1.2.1, static_assertions 1.1.0, swash 0.2.11, sys-locale 0.3.2, tar 0.4.47, tinyvec 1.13.3, ttf-parser 0.25.1, unicode-bidi 0.3.18, unicode-linebreak 0.1.5, unicode-segmentation 1.14.0, unicode-width 0.2.3, ureq 3.6.1, ureq-proto 0.7.3, uuid 1.30.0, weezl 0.1.12, wl-clipboard-rs 0.9.5, x11rb 0.13.2, x11rb-protocol 0.13.2, xmlparser 0.13.6, yazi 0.2.2, zeno 0.3.3, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.6, zune-jpeg 0.5.19:
+For aes 0.8.4, ahash 0.8.17, arrayvec 0.7.9, as-raw-xcb-connection 1.0.1, async-channel 2.5.0, async-executor 1.14.1, async-io 2.7.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, base64 0.23.1, bit-set 0.11.1, bit-set 0.8.0, bit-vec 0.10.2, bit-vec 0.8.0, bitflags 1.3.2, bitflags 2.13.2, block-buffer 0.10.4, block-buffer 0.12.3, blocking 1.7.0, bumpalo 3.20.4, bytemuck 1.25.2, bytemuck_derive 1.12.1, cadmpeg-asm 0.7.19, cadmpeg-check 0.7.19, cadmpeg-codec-f3d 0.7.19, cadmpeg-codec-sldprt 0.7.19, cadmpeg-codec-step 0.7.19, cadmpeg-container 0.7.19, cadmpeg-core 0.7.19, cadmpeg-derive 0.7.19, cadmpeg-f3d-native 0.7.19, cadmpeg-ir 0.7.19, cadmpeg-lower 0.7.19, cadmpeg-measure 0.7.19, cadmpeg-parasolid 0.7.19, cadmpeg-protein 0.7.19, cfg-if 1.0.5, cipher 0.4.4, codepage 0.1.3, codespan-reporting 0.13.1, concurrent-queue 2.5.0, const-oid 0.10.3, core-foundation 0.10.1, core-foundation 0.9.4, core-foundation-sys 0.8.7, core-graphics 0.23.2, core-graphics-types 0.1.3, core_detect 1.0.0, coreaudio-rs 0.14.2, cpal 0.18.2, cpufeatures 0.2.17, cpufeatures 0.3.2, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, crypto-common 0.2.2, datamatrix 0.4.1, defmt 1.2.0, defmt-macros 1.2.0, defmt-parser 1.1.0, digest 0.10.7, digest 0.11.3, document-features 0.2.12, downcast-rs 1.2.1, either 1.19.0, encoding_rs 0.8.44, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, fixedbitset 0.5.9, flagset 0.4.7, flate2 1.1.11, fnv 1.0.7, futures-lite 2.7.0, gethostname 1.1.0, gif 0.14.2, glow 0.18.0, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.9.4, httparse 1.10.1, hybrid-array 0.4.16, indexmap 2.15.0, inout 0.1.4, kern-math 0.1.0, kern-math 0.4.0, kern-occt 0.4.0, kern-script 0.1.0, khronos-egl 6.0.0, kurbo 0.13.2, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lock_api 0.4.14, log 0.4.35, lzma-rust2 0.16.5, md-5 0.10.6, multiversion_no_op 1.0.0, num-bigint 0.4.8, num-integer 0.1.47, num-traits 0.2.19, once_cell 1.21.4, openssl-probe 0.2.2, ordered-stream 0.2.1, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, petgraph 0.8.3, piper 0.2.5, png 0.18.1, polling 3.12.0, pollster 0.4.0, pollster 1.0.3, polycool 0.4.0, presser 0.3.1, qrcode 0.15.0, raw-window-metal 1.1.0, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, renderdoc-sys 1.1.0, ring 0.17.14, robust 1.2.0, roxmltree 0.21.3, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.7, rustls 0.23.49, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, safe_arch 0.7.4, scoped-tls 1.0.1, scopeguard 1.2.0, security-framework 3.7.0, security-framework-sys 2.17.0, self_cell 1.3.0, sha1 0.10.7, sha2 0.10.9, sha2 0.11.3, signal-hook-registry 1.4.9, siphasher 1.0.6, smallvec 1.16.7, smol_str 0.2.2, smol_str 0.3.7, spade 2.15.1, spirv 0.4.0+sdk-1.4.341.0, stable_deref_trait 1.2.1, static_assertions 1.1.0, swash 0.2.11, sys-locale 0.3.2, tar 0.4.47, tinyvec 1.13.3, ttf-parser 0.25.1, unicode-bidi 0.3.18, unicode-linebreak 0.1.5, unicode-segmentation 1.14.0, unicode-width 0.2.3, ureq 3.6.1, ureq-proto 0.7.3, uuid 1.30.0, weezl 0.1.12, wl-clipboard-rs 0.9.5, x11rb 0.13.2, x11rb-protocol 0.13.2, xmlparser 0.13.6, yazi 0.2.2, zeno 0.3.3, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.6, zune-jpeg 0.5.19:
 
                               Apache License
                         Version 2.0, January 2004
@@ -5583,6 +5632,35 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
+For block2 0.5.1, block2 0.6.2, dispatch2 0.3.1, objc-sys 0.3.5, objc2 0.5.3, objc2 0.6.5, objc2-app-kit 0.2.2, objc2-app-kit 0.3.2, objc2-audio-toolbox 0.3.2, objc2-core-audio 0.3.2, objc2-core-audio-types 0.3.2, objc2-core-data 0.2.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-image 0.2.2, objc2-encode 4.1.0, objc2-foundation 0.2.2, objc2-foundation 0.3.2, objc2-io-surface 0.3.2, objc2-metal 0.2.2, objc2-metal 0.3.2, objc2-quartz-core 0.2.2, objc2-quartz-core 0.3.2, objc2-uniform-type-identifiers 0.3.2:
+
+Copyright 2026 Mads Marquart
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
 For brotli 8.0.4:
 
 Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
@@ -6114,6 +6192,44 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 ----------------------------------------------------------------------------------------------------
+For core-foundation 0.10.1, core-foundation 0.9.4, core-foundation-sys 0.8.7, core-graphics 0.23.2, core-graphics-types 0.1.3, euclid 0.22.14:
+
+Copyright (c) 2012-2013 Mozilla Foundation
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+For core-graphics 0.23.2, euclid 0.22.14, unicode-segmentation 1.14.0, unicode-width 0.2.3:
+
+Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
+http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+<LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
+option. All files in the project carrying such notice may not be
+copied, modified, or distributed except according to those terms.
+
+----------------------------------------------------------------------------------------------------
 For core_detect 1.0.0:
 
 Copyright (c) 2017-2020 The Rust Project Developers
@@ -6166,6 +6282,35 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+For coreaudio-rs 0.14.2, either 1.19.0, petgraph 0.8.3:
+
+Copyright (c) 2015
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
 For cosmic-text 0.19.0:
@@ -7203,7 +7348,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-For crc32fast 1.5.6, dpi 0.1.2, hex 0.4.3, quick-error 2.0.1, winit 0.30.13:
+For crc32fast 1.5.6, dpi 0.1.2, foreign-types 0.5.0, foreign-types-macros 0.2.4, foreign-types-shared 0.3.1, hex 0.4.3, quick-error 2.0.1, winit 0.30.13:
 
                                  Apache License
                            Version 2.0, January 2004
@@ -8075,6 +8220,37 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
+For dispatch 0.2.0:
+
+The author published it under the MIT licence, as its Cargo.toml says, without the text:
+
+Copyright (c) Steven Sheldon
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
 For dlib 0.5.3:
 
 Copyright (c) 2015 Victor Berger
@@ -8251,35 +8427,6 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
 OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
 TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
-
-----------------------------------------------------------------------------------------------------
-For either 1.19.0, petgraph 0.8.3:
-
-Copyright (c) 2015
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
 For encoding_rs 0.8.44:
@@ -8615,44 +8762,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-----------------------------------------------------------------------------------------------------
-For euclid 0.22.14:
-
-Copyright (c) 2012-2013 Mozilla Foundation
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-----------------------------------------------------------------------------------------------------
-For euclid 0.22.14, unicode-segmentation 1.14.0, unicode-width 0.2.3:
-
-Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
-http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
-<LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
-option. All files in the project carrying such notice may not be
-copied, modified, or distributed except according to those terms.
 
 ----------------------------------------------------------------------------------------------------
 For fancy-regex 0.22.0:
@@ -9330,6 +9439,29 @@ any conditions, unless such conditions are required by law.
 Thatcher Ulrich <tu@tulrich.com> http://tulrich.com
 Karoly Barta bartakarcsi@gmail.com
 Michael Evans http://www.evertype.com
+
+----------------------------------------------------------------------------------------------------
+For foreign-types 0.5.0, foreign-types-macros 0.2.4, foreign-types-shared 0.3.1:
+
+Copyright (c) 2017 The foreign-types Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
 For futures 0.3.34, futures-channel 0.3.34, futures-core 0.3.34, futures-executor 0.3.34, futures-io 0.3.34, futures-macro 0.3.34, futures-sink 0.3.34, futures-task 0.3.34, futures-util 0.3.34:
@@ -11999,6 +12131,62 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
+For mach2 0.6.0:
+
+Copyright (c) 2019 Nick Fitzgerald, 2021 Yuki Okushi
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+For mach2 0.6.0:
+
+Copyright (c) 2019 Nick Fitzgerald, 2021 Yuki Okushi
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+----------------------------------------------------------------------------------------------------
 For macro_rules_attribute 0.2.3, macro_rules_attribute-proc_macro 0.2.3:
 
                                  Apache License
@@ -12858,7 +13046,7 @@ See the Licenses for the specific language governing permissions and
 limitations under the Licenses.
 
 ----------------------------------------------------------------------------------------------------
-For naga 31.0.1, naga-types 31.0.1, wgpu 31.0.1, wgpu-core 31.0.1, wgpu-core-deps-linux-android-bsd 31.0.1, wgpu-core-deps-windows 31.0.1, wgpu-hal 31.0.1, wgpu-naga-bridge 31.0.1, wgpu-sync 31.0.1, wgpu-types 31.0.1:
+For naga 31.0.1, naga-types 31.0.1, wgpu 31.0.1, wgpu-core 31.0.1, wgpu-core-deps-apple 31.0.1, wgpu-core-deps-linux-android-bsd 31.0.1, wgpu-core-deps-windows 31.0.1, wgpu-hal 31.0.1, wgpu-naga-bridge 31.0.1, wgpu-sync 31.0.1, wgpu-types 31.0.1:
 
 MIT License
 
@@ -12881,6 +13069,31 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+For nix 0.32.0:
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Carl Lerche + nix-rust Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
 For nom 8.0.0:
@@ -14558,6 +14771,30 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------
+For security-framework 3.7.0, security-framework-sys 2.17.0:
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Steven Fackler
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
 For self_cell 1.3.0:

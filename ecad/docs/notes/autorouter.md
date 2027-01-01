@@ -73,6 +73,20 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 - After the ways are found and before `rescue`, twice: first the fast signals (edges of at most 1.5 ns, so clocks and SD cards, not SPI) look for ways with copper of a ground or supply area on a layer beside them (+1 where there is none), then all others stay out of that copper within 1 mm of them (+3). Layers next to a whole plane are left out, they have it anyway. These prices stay, so later steps don't undo it. A layer that has nothing beside it anywhere is twice as dear for fast signals (`Net.alone`).
 - On ten boards 299 of 1,220 mm have no copper beside them, before 572 of 1,206, on the boards as people routed them 620 of 1,334. `quality` measures it. What is left: next to pads, at crossings and vias, and where there is no zone.
 
+### Lines that belong together (`buses.rs`)
+- Four or more signals that join the same two chips or plugs are a group. After all have a way (`keep_together`, after `keep_ground_whole`) each looks for its way twice more, with places beside its mates half as dear
+  (`BESIDE`), the middle line first and then to both sides. `tidy` and `polish` count 0.7 of what lies beside a mate as saved (`TIE`), or they pull the lines apart again.
+- A search only sees a cheaper way if its guess of the rest is not too high: `Costs.least` says how cheap a step can get. Without it six lines side by side by 2.5 mm stayed so, with it 80 % lies together.
+- `ROOM` (0.6 mm) is the same as in the judge (`ecad-quality`). With 0.45 half of the gain was pulled apart again without anybody noticing.
+- Tried and not worth it: leaving the lines out of `tidy` (they lie together, but as stairs with twice as many corners).
+
+### Short ways to capacitors (`loops.rs`)
+- Pin and capacitor were each led to the supply on their own, and one of them could be 48 mm away along the copper with the capacitor 1.7 mm beside the pin. Once the areas are filled for real, `ecad-ways` measures each such way along the
+  copper, and where it is a detour (1.5 times the straight one and 2 mm more) the two get a track of their own: straight, with one corner, or around what is there. It goes into `bridges` of `real.rs`.
+
+### Vias in fast signals
+- A via of a fast signal or a pair counts twice (`FAST_VIA` in `own_costs`). 2.5 gave no fewer and took longer on issue24951.
+
 ### Crystals
 - The smallest area around a crystal and its capacitors costs others 11 times as much on all layers, so tracks only go through if there is no other way. The search has one price for all nets, so the straight ways that the crystal itself needs stay cheap; `tidy` counts the price for each net. Example `clear` tells what is left.
 - With 5 times as much, one track of a full two-layer board still went through. 11 times needs more rounds on boards that are full around the crystal.
@@ -83,7 +97,15 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 - On such boards all nets pay that while they look for room (`ease_vias`), and `price_planes` brings the usual price back before the ways get better. Fights after 8 rounds: 1,131 before, 387 now, in half the time; after 30 rounds 100. Cheap vias for all boards were tried and dropped: 11 % more vias on 20 boards without such a need.
 - Where the vias that go through the board do not fit between the balls, but shorter ones do, nets of such a chip only get cheap vias if the board can have short ones (`Down::Short`), but then from the first round on, also before there are any. When they had to wait for them, 2,142 instead of 1,161 wires fought on vme-wren after 4 rounds.
 - Tracks pass between two balls if they get thin enough, the class allows it, and the distance does (`lead_between`). Before, every ball that was not at the rim had to go down, and on an 8-layer module 230 wires still fought at the end of the plan with vias through the board only; 142 since then. Trap: points of the grid are only right for a few widths (`find_shifts`). They were 2.5 µm off for the width that most nets of the chip had, so none of them got through. Now they are moved for the four widths that most pins have (`Maps::often`).
+- Once all have a way each ball has its place to go down, so cheap vias are not needed any more: such nets then pay 3 mm for each, and fast ones twice that, as everywhere (`FAST_VIA`). BeagleBone Black: 1,296 vias before, 1,157 after, 860 as laid by a person.
+- That cheap price only holds within 1.5 mm of the pads of a net (`NEAR`); elsewhere a via costs 3 mm more (`FAR`), from the first round on. What goes down has to come up at the other end, but nowhere in between. As many wires fight as before after 10 and 20 rounds. BeagleBone Black: 1,052 vias instead of 1,114, 285 instead of 339 in fast signals (218 as laid by a person), and half as many with a bad way back. BeagleBone AI: 660 instead of 679 (382). Nets of more than 24 pads are left out, as their vias lead to planes. 0.9 mm, 3 mm, and 6 mm more for a via were tried: no better.
+- Tried and dropped: the usual price from the start for nets whose balls all lie in the two outer rows. After 30 rounds 65 wires still fought, and 28 connections had no way.
 - Looking at it helped more than numbers: draw the wires of a round, those that fight on another layer, as a board of their own.
+
+## A better way at the expense of others (`trade`)
+- When ways get better, each net looks only between all others. So a line stays below the board because of a neighbour that could just as well go elsewhere. Now a net that would have a much better way alone gets it, up to ten others in its way look for a new one, and all that is kept only if the sum is better.
+- It is worth most on full boards (BeagleBone Black: 1,157 to 1,114 vias, 25 s) and may look at no more than twice as many points as all before it.
+- Vias in fast signals below large chips are still behind people: 285 beside 218 there, 660 beside 382 on BeagleBone AI. The rounds that look for room decide which layer a line is on, with cheap vias, and what comes after moves few of them.
 
 ## Vias in pads
 - Open holes only stand in pads that lead heat away: large ones of chips, transistors and LEDs, and tabs that are more than twice as large as the other pads of their part. All other pads only hold a part (`Pin.keeps_solder`, `find_cold_pads`), and a hole would draw their solder off, however large they are. Touch keys and the like, where the solder mask is closed, may have holes: nothing is soldered there (issue5093 has eight that can be reached no other way). Contacts of plugs at the edge of a board have none either. Before, capacitors, diodes and the contacts of a USB plug got some (`quality` counts them).

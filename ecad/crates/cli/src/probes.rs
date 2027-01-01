@@ -44,7 +44,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
     let found = plan(&board, &wish);
     show(&board, &found, &wish);
     if let Some(path) = table {
-        std::fs::write(path, list(&board, &found, ecad_fab::origin(&board))).map_err(|e| format!("{path}: {e}"))?;
+        ecad_save::write(path, list(&board, &found, ecad_fab::origin(&board))).map_err(|e| format!("{path}: {e}"))?;
         println!("wrote {path}");
     }
     if !write || found.new_spots() == 0 {

@@ -2,7 +2,7 @@
 //!
 //! Saving vias is wrong there: a track that goes between the balls to a via further away shuts the way of all
 //! balls that it passes, so in the end most of them fight for the top layer. And what goes down below the chip
-//! has to come up again elsewhere, so vias are cheap for the whole net, not only below the chip.
+//! has to come up again elsewhere, so vias are cheap close to all pads of the net, not only below the chip.
 
 use crate::grid::Maps;
 use crate::solid::Solid;
@@ -14,6 +14,9 @@ use std::sync::Arc;
 
 /// What a via costs such nets, in millimetres of track.
 pub(crate) const PRICE: f64 = 0.4;
+/// That is so close to its pads only. Further away it costs so much more, or lines change their layer on the way, too.
+pub(crate) const NEAR: f64 = 1.5;
+pub(crate) const FAR: f64 = 3.0;
 
 /// Which nets start below a chip with so many balls that each should have a via of its own.
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Debug)]

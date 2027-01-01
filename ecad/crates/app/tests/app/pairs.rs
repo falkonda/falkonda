@@ -116,7 +116,8 @@ fn glass_harms_less_after_a_zigzag_or_a_turn() {
     assert!((p.sees_pair("/PCIE_TX1_P").2 - before).abs() < 1e-9);
     p.clicks_button("pair zigzag");
     p.waits_until("a zigzag", |p| p.app.pairs_said().is_some());
-    p.wait(0.2);
+    // Until the pair is worked out again, on a slow computer much later, the figures from before stand there.
+    p.waits_until("new figures", |p| !matches!(p.app.pair_shown(), Some((_, _, _, Some(g))) if g == before));
     let zigzag = p.sees_pair("/PCIE_TX1_P").2;
     assert!(zigzag < 0.6 * before, "{before} and {zigzag} ps, {:?}", p.app.pairs_said());
 }

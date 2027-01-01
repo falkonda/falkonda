@@ -1,0 +1,61 @@
+# Barrier: a processor, a bridge for its motor, a button and a switch at each end of the arm
+R="Resistor_SMD:R_0603_1608Metric"
+C="Capacitor_SMD:C_0603_1608Metric"
+big="Capacitor_SMD:C_1206_3216Metric"
+plug="Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
+u=add("MCU_ST_STM32F1:STM32F103C8Tx","U1",120,85)
+d=add("Driver_Motor:DRV8871DDA","U2",185,110)
+v=add("Regulator_Linear:AMS1117-3.3","U3",55,140)
+j=add("Connector_Generic:Conn_01x02","J1",20,140,mirror=True,value="12V",footprint="TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal")
+power("+12V",j.pin(1),v.pin("VI"),d.pin("VM"))
+power("PWR_FLAG",j.pin(1),j.pin(2))
+power("GND",j.pin(2),v.pin("GND"))
+power("+3V3",v.pin("VO"))
+for i,q in enumerate(["100nF","100nF","100nF","100nF"]):
+    c=add("Device:C","C?",20+12*i,30,value=q,footprint=C)
+    power("+3V3",c.pin(1))
+    power("GND",c.pin(2))
+for x,n,w in [[38,"+12V","10uF 25V"],[75,"+3V3","22uF 10V"],[205,"+12V","22uF 25V"]]:
+    c=add("Device:C","C?",x,128,value=w,footprint=big)
+    power(n,c.pin(1))
+    power("GND",c.pin(2))
+for p in u.pins("VDD*"):
+    power("+3V3",p)
+for p in u.pins("VSS*"):
+    power("GND",p)
+power("+3V3",u.pin("VBAT"))
+for p in d.pins("GND"):
+    power("GND",p)
+b=add("Device:R","R1",20,60,value="10k",footprint=R)
+label("BOOT",u.pin("BOOT0"),b.pin(1))
+power("GND",b.pin(2))
+n=add("Device:C","C10",35,60,value="100nF",footprint=C)
+label("RESET",u.pin("NRST"),n.pin(1))
+power("GND",n.pin(2))
+i=add("Device:R","R2",160,95,value="30k",footprint=R)
+label("ILIM",d.pin("ILIM"),i.pin(1))
+power("GND",i.pin(2))
+label("MOTOR_UP",u.pin("PA6"),d.pin("IN1"))
+label("MOTOR_DOWN",u.pin("PA7"),d.pin("IN2"))
+m=add("Motor:Motor_DC","M1",218,100,value="Gear motor 12V 20RPM 0.9A",footprint=plug)
+label("OUT1",d.pin("OUT1"),m.pin(1))
+label("OUT2",d.pin("OUT2"),m.pin(2))
+for k,q in enumerate([["SW1","OPEN","PA0","Button_Switch_THT:SW_PUSH_6mm"],["SW2","DOWN","PB0",plug],["SW3","UP","PB1",plug]]):
+    s=add("Switch:SW_Push",q[0],185,60-14*k,value=q[1],footprint=q[3])
+    label(q[1],u.pin(q[2]),s.pin(1))
+    power("GND",s.pin(2))
+l=add("Device:LED","D1",60,75,rot=90,value="YELLOW",footprint="LED_SMD:LED_0603_1608Metric")
+r=add("Device:R","R3",60,95,value="470",footprint=R)
+label("LAMP",u.pin("PA5"),r.pin(1))
+wire(r.pin(2),l.pin("A"))
+power("GND",l.pin("K"))
+t=add("Connector_Generic:Conn_01x05","J2",25,100,mirror=True,value="Program",footprint="Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical")
+power("+3V3",t.pin(1))
+label("SWDIO",u.pin("PA13"),t.pin(2))
+label("SWCLK",u.pin("PA14"),t.pin(3))
+label("TX",u.pin("PA9"),t.pin(4))
+power("GND",t.pin(5))
+for p in unconnected():
+    nc(p)
+unconnected()
+overlaps()

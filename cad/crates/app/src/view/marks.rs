@@ -42,7 +42,7 @@ impl Plate {
     pub fn line(&mut self, pts: Vec<Pt>, w: f32, c: Color, dash: bool) { self.inks.push(Ink::Line(Stroke { pts, w, c, dash: dash.then_some([6.0, 4.0]) })); }
     /// The tip of an arrow at `p` that points along `d`.
     pub fn tip(&mut self, p: Pt, d: Pt, c: Color) { let s = d.side() * 1.7; let q = p - d * 9.0; self.inks.push(Ink::Tip(p, q + s, q - s, c)); }
-    fn free(&self, r: Rect) -> bool { let r = rect(r.x - 3.0, r.y - 1.0, r.w + 6.0, r.h + 2.0); !self.boxes.iter().any(|b| !b.meet(r).is_empty()) }
+    pub fn free(&self, r: Rect) -> bool { let r = rect(r.x - 3.0, r.y - 1.0, r.w + 6.0, r.h + 2.0); !self.boxes.iter().any(|b| !b.meet(r).is_empty()) }
     /// Puts something with its middle at `m`, inside the stage.
     pub fn put(&mut self, m: Pt, w: f32, h: f32, e: El) -> Rect {
         let r = self.room;
@@ -401,14 +401,15 @@ impl Plate {
         let side = if d.side().dot((p + q) * 0.5 - w.seen_at(w.bounds().center())) < 0.0 { d.side() * -1.0 } else { d.side() };
         let away = if o.len() < 9.0 { side } else { o.unit() };
         let half = half_of(d, nw);
-        let mut far = px;
-        for k in 0..7 {
-            far = px + 24.0 * k as f32;
+        let clear = |away: Pt, far: f32| {
             let (p2, q2) = (p + away * far, q + away * far);
             let m = if (q2 - p2).len() > 2.0 * half + 26.0 { (p2 + q2) * 0.5 } else { q2 + d * (half + 20.0) };
-            if self.free(rect(m.x - nw / 2.0, m.y - 11.0, nw, 22.0)) { break; }
-        }
-        (away, far)
+            let r = rect(m.x - nw / 2.0, m.y - 11.0, nw, 22.0);
+            r.x >= self.room.x && r.y >= self.room.y && r.right() <= self.room.right() && r.bottom() <= self.room.bottom() && self.free(r)
+        };
+        // a number that left the stage would stand at its edge, far from its lines: rather on the other side then
+        let steps = || (0..7).map(|k| px + 24.0 * k as f32);
+        steps().map(|f| (away, f)).chain(steps().map(|f| (away * -1.0, f))).find(|x| clear(x.0, x.1)).unwrap_or((away, px))
     }
     /// The better one of two places for the same distance: in sight, and as near as possible to what it measures.
     fn better(&self, v: &V<'_>, two: [Mark; 2]) -> Option<Mark> {

@@ -3,9 +3,18 @@
 
 use crate::formula;
 use ecad_sexpr::markup::closing_brace;
+use std::cell::Cell;
 
 /// Variables can refer to each other in a circle.
 const DEEPEST: u32 = 20;
+/// So many may be filled in for one text, and it may become so long. Ten names that each stand for ten others
+/// would be more than any memory holds.
+const MOST: u32 = 10_000;
+const LONGEST: usize = 1 << 20;
+
+thread_local! {
+    static LEFT: Cell<u32> = const { Cell::new(MOST) };
+}
 
 /// These add a message to the list of rule violations. Nothing shows in the text.
 const CHECKS: [&str; 4] = ["ERC_WARNING", "ERC_ERROR", "DRC_WARNING", "DRC_ERROR"];
@@ -13,6 +22,9 @@ const CHECKS: [&str; 4] = ["ERC_WARNING", "ERC_ERROR", "DRC_WARNING", "DRC_ERROR
 /// Replaces every `${NAME}` that `lookup` knows, and every formula that makes sense. The others
 /// stay as they are.
 pub fn expand(text: &str, depth: u32, lookup: &dyn Fn(&str, u32) -> Option<String>) -> String {
+    if depth == 0 {
+        LEFT.set(MOST);
+    }
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = next_opening(rest) {
@@ -26,6 +38,10 @@ pub fn expand(text: &str, depth: u32, lookup: &dyn Fn(&str, u32) -> Option<Strin
             rest = &inside[end + 1..];
             continue;
         }
+        if LEFT.get() == 0 || out.len() > LONGEST {
+            break;
+        }
+        LEFT.set(LEFT.get() - 1);
         out.push_str(&rest[..start]);
         let (name, value) = if depth < DEEPEST {
             let name = expand(&inside[..end], depth + 1, lookup);
@@ -71,5 +87,13 @@ mod tests {
         assert_eq!(read("@{${A} + 1}"), "2");
         assert_eq!(read("\\${A} ${A}"), "${A} 1");
         assert_eq!(read("a${DRC_ERROR what}b"), "ab");
+    }
+
+    #[test]
+    fn names_for_names_come_to_an_end() {
+        fn known(name: &str, depth: u32) -> Option<String> {
+            Some(expand(&format!("${{{name}A}}").repeat(10), depth, &known))
+        }
+        assert!(expand("${A}", 0, &known).len() < 2 * LONGEST);
     }
 }

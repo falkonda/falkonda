@@ -37,13 +37,27 @@ struct Writer<'a> {
     key: String,
 }
 
+/// Where a page is used, and what is behind each of the sheet symbols on it, by their numbers in the uses.
+#[derive(Clone, Default)]
+struct Places {
+    uses: Vec<usize>,
+    boxes: HashMap<usize, Vec<usize>>,
+}
+
 /// The files of all pages, by their names, in the order of the pages.
 pub fn pages(s: &Schematic, project: &str) -> Vec<(String, String)> {
     let uses = s.uses();
     let numbers = page_numbers(s, &uses);
+    let mut places = vec![Places::default(); s.pages.len()];
+    for (at, u) in uses.iter().enumerate() {
+        places[u.page].uses.push(at);
+        if let Some((above, symbol)) = u.parent {
+            places[uses[above].page].boxes.entry(symbol).or_default().push(at);
+        }
+    }
     let write = |(i, page): (usize, &Page)| {
         let mut w = Writer { out: Out::default(), library: project, count: 0, key: page.id() };
-        w.page(s, i, &uses, &numbers, project);
+        w.page(s, i, &uses, &places[i], &numbers, project);
         (page_file(s, i, project), w.out.finish())
     };
     s.pages.iter().enumerate().map(write).collect()
@@ -99,6 +113,7 @@ impl Writer<'_> {
         s: &Schematic,
         index: usize,
         uses: &[Use],
+        places: &Places,
         numbers: &[String],
         project: &str,
     ) {
@@ -189,7 +204,7 @@ impl Writer<'_> {
         }
         page.labels.iter().for_each(|l| self.label(l));
         page.flags.iter().for_each(|f| self.flag(f));
-        let here: Vec<&Use> = uses.iter().filter(|u| u.page == index).collect();
+        let here: Vec<&Use> = places.uses.iter().map(|u| &uses[*u]).collect();
         let mut keys: HashMap<&str, usize> = HashMap::new();
         for p in &page.parts {
             let again = keys.entry(&p.key).or_default();
@@ -198,15 +213,13 @@ impl Writer<'_> {
             self.part(s, page, p, &here, project);
         }
         for (i, sheet) in page.sheets.iter().enumerate() {
-            let instances = uses.iter().zip(numbers).filter_map(|(u, n)| {
-                let (above, symbol) = u.parent?;
-                (symbol == i && uses[above].page == index)
-                    .then(|| (uses[above].path.as_str(), n.as_str()))
+            let instances = places.boxes.get(&i).into_iter().flatten().filter_map(|&u| {
+                Some((uses[uses[u].parent?.0].path.as_str(), numbers[u].as_str()))
             });
             let instances: Vec<(&str, &str)> = instances.collect();
             self.sheet(s, page, sheet, &instances, project);
         }
-        if let Some(at) = uses.iter().position(|u| u.page == index && u.parent.is_none()) {
+        if let Some(&at) = places.uses.iter().find(|u| uses[**u].parent.is_none()) {
             self.out.open("sheet_instances").open("path").str("/");
             self.out.str_of("page", &numbers[at]).close().close();
         }

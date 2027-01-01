@@ -44,6 +44,8 @@ pub(crate) struct Site<'a> {
     pub moves: Option<&'a Moves>,
     /// How many findings there are besides those that the checks give.
     pub left_out: AtomicUsize,
+    /// How many findings there are so far.
+    pub said: AtomicUsize,
     /// What the board's outline surrounds, and whether the outline is good.
     board_area: OnceLock<(Area, bool)>,
     prints: Vec<OnceLock<Vec<Thing<'a>>>>,
@@ -80,6 +82,7 @@ impl<'a> Site<'a> {
             everything,
             moves: None,
             left_out: AtomicUsize::new(0),
+            said: AtomicUsize::new(0),
             board_area: OnceLock::new(),
             prints: (0..Layer::COUNT).map(|_| OnceLock::new()).collect(),
         }

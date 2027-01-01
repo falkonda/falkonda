@@ -1,0 +1,569 @@
+# The films of the guides. `cargo run --release --manifest-path tools/films/Cargo.toml -- PROGRAM [--draft] [NAME...]` takes them.
+#
+# [name] begins a film and says where it goes in `images`. What stands before `film` prepares it and is not seen. (name) begins a piece, `use name`
+# puts it in. `@30,20` is a place in the open sketch and `@30,20,5` one of the part, in mm; other places are what stands there, or a picture's name.
+#   tap, go            the hand goes there, and clicks
+#   glide A B ms       holds on to A and takes it to B
+#   write_in, key      what is typed
+#   eye PLACE near ms  the camera begins to go there
+#   hold ms            nothing happens for so long
+#   code               a line of PartScript, to get a part to begin with
+
+# ---- sketches ----
+
+(top)
+click New project; wait 300; type Plate; key Enter; wait 500; key Shift S; key 1; wait 700; move 640 640
+(plate)
+use top
+key R; click @0,0; type 60; key Tab; type 40; key Enter; key Esc; wait 5000; move 640 640
+
+[sketches/rectangle]
+use top
+film
+hold 400; tap rect; eye @32,22 1.55 1000; tap @0,0; go @45,28; write_in 60; hold 250; key Tab; hold 150; write_in 40; hold 400; key Enter; hold 300; key Esc; go @70,55; hold 1300
+
+[sketches/line]
+use top
+film
+hold 400; tap line; eye @32,22 1.55 1000; tap @0,0; tap @50,0; tap @50,30; key A; hold 300; tap @0,30; hold 200; tap @0,0; hold 300; go @75,55; hold 1300
+
+[sketches/circle]
+use top
+film
+hold 400; tap circle; eye @32,22 1.55 1000; tap @20,20; go @35,30; write_in 40; hold 300; key Enter; hold 200; tap @20,20; go @26,24; write_in 12; hold 300; key Enter; key Esc; go @70,55; hold 1300
+
+[sketches/slot]
+use top
+film
+hold 400; tap slot; eye @32,22 1.55 1000; tap @0,20; go @30,20; write_in 40; hold 300; key Enter; hold 200; go @45,28; write_in 14; hold 300; key Enter; key Esc; go @70,55; hold 1300
+
+[sketches/polygon]
+use top
+film
+hold 400; tap polygon; eye @32,22 1.55 1000; tap @25,20; hold 200; go @45,30; hold 500; tap @45,20; key Esc; go @75,55; hold 1300
+
+[sketches/arc]
+use top
+film
+hold 400; tap arc; eye @32,22 1.55 1000; tap @0,10; tap @50,10; go @25,20; hold 300; tap @25,32; key Esc; go @75,55; hold 1300
+
+[sketches/ellipse]
+use top
+film
+hold 400; tap ellipse; eye @32,22 1.55 1000; tap @25,20; tap @55,20; go @25,30; hold 300; tap @25,35; key Esc; go @75,55; hold 1300
+
+[sketches/spline]
+use top
+film
+hold 400; tap spline; eye @32,22 1.55 1000; tap @-10,10; tap @10,35; tap @35,12; tap @60,35; hold 200; key Enter; hold 300; key Esc; key Esc; glide @35,12 @32,28 1000; hold 300; go @75,55; hold 1300
+
+[sketches/text]
+use top
+film
+hold 400; tap text3d; eye @32,22 1.55 1000; tap @0,20; hold 200; write_in HELLO; hold 900; key Enter; hold 300; key Esc; go @70,55; hold 1300
+
+[sketches/fillet]
+use plate
+film
+hold 400; tap round; eye @32,22 1.55 1000; tap @60,40; write_in 10; hold 300; key Enter; hold 200; tap @0,40; hold 200; tap chamfer; tap @60,0; write_in 8; hold 300; key Enter; key Esc; go @75,55; hold 1300
+
+[sketches/trim]
+use top
+key L; click @-5,10; click @55,10; key Esc; click @-5,30; click @55,30; key Esc; click @10,0; click @10,42; key Esc; click @42,0; click @42,42; key Esc; key Esc; wait 5000; move 640 640
+film
+hold 400; tap trim; eye @32,22 1.55 1000; tap @0,10; tap @50,10; tap @0,30; tap @50,30; tap @10,3; tap @10,38; tap @42,3; tap @42,38; key Esc; go @75,55; hold 1300
+
+[sketches/offset]
+use plate
+key F; click @60,40; type 8; key Enter; click @0,40; key Esc; wait 5000; move 640 640
+film
+hold 400; tap offset; eye @32,22 1.55 1000; tap @60,15; hold 300; go @55,12; hold 300; write_in 4; hold 400; key Enter; key Esc; go @75,55; hold 1300
+
+[sketches/mirror]
+use top
+key X; key L; click @25,-8; click @25,48; key Esc; key X; click @25,0; click @50,10; click @45,35; click @25,40; key Esc; key Esc; wait 5000; move 640 640
+film
+hold 400; tap mirror; eye @25,20 1.5 1000; tap @37.5,5; tap @47.5,22.5; tap @35,37.5; hold 200; key Enter; hold 200; tap @25,20; hold 600; go @75,55; hold 1300
+
+[sketches/pattern]
+use top
+key C; click @0,0; type 60; key Enter; click @22,0; type 8; key Enter; key Esc; wait 5000; move 640 640
+film
+hold 400; tap pattern; eye 740 400 1.25 1000; tap @26,0; hold 300; key Enter; hold 500; tap In a ring; hold 500; tap 1172 239; key Ctrl A; write_in 6; key Enter; hold 1800
+
+[sketches/dimension]
+use top
+key L; click @0,0; click @48,0; click @52,31; click @3,28; click @0,0; key Esc; wait 5000; move 640 640
+film
+hold 400; tap size; eye @32,22 1.55 1000; tap @25,0; go @25,-8; tap @25,-8; hold 200; key Ctrl A; write_in 60; hold 300; key Enter; hold 500; key Esc; go @75,55; hold 1300
+
+[sketches/constraint]
+use top
+key L; click @0,0 +alt; click @46,3 +alt; click @50,31 +alt; click @-4,27 +alt; click @0,0; key Esc; wait 5000; move 640 640
+film
+hold 400; eye @32,22 1.55 1000; tap @23,1.5; hold 500; tap level; hold 600; tap @48,17; hold 400; tap upright; hold 700; go @75,55; hold 1300
+
+[sketches/still-move]
+use top
+key R; click @10,8; type 50; key Tab; type 30; key Enter; key Esc; wait 5000; move 640 640
+film
+hold 500; eye @45,24 1.3 1000; hold 300; glide @35,38 @45,50 1100; hold 500; tap Hold both here; hold 700; go @75,60; hold 1400
+
+[sketches/move]
+use plate
+key C; click @14,20; type 12; key Enter; key Esc; wait 5000; move 640 640
+film
+hold 400; tap move; eye @32,22 1.55 1000; tap @20,20; hold 300; glide @14,26 @44,26 1000; hold 500; key Enter; hold 300; go @75,55; hold 1300
+
+[sketches/project]
+click New project; wait 300; type Block; key Enter; wait 500; code b=box(60,40,10); code b.fillet(8,Z); key Esc; key Esc; wait 600; click @5,5,10; key Shift S; wait 900; move 640 640
+film
+hold 400; tap takeover; eye @0,0 1.4 1000; tap @0,0; hold 700; key Esc; hold 300; go @45,35; hold 1300
+
+# ---- how to build anything: a bracket from the first line to the check ----
+
+(new)
+click New project; wait 300; type Bracket; key Enter; wait 500
+(side)
+use new
+key Shift S; key 3; wait 700
+(profile)
+key L; click @0,0; click @40,0; click @40,50; click @34,50; click @34,6; click @0,6; click @0,0; key Esc; wait 300
+(angle)
+use side
+use profile
+key E; wait 500; click Both; type 80; key Enter; wait 500; key Esc; wait 300
+(drilled)
+use angle
+key H; wait 300; click M5; wait 200; click @-26,34,32; wait 300; key Enter; wait 400; key Esc; key Shift M; wait 300; click @-26,35.5,27.4; wait 300; key Enter; wait 400; key Esc
+(ribbed)
+use drilled
+key Shift S; key 3; wait 700; key L; click @4,3; click @37,42; key Esc; key Esc; key Enter; wait 500; tool rib; wait 400; type 5; key Enter; wait 500; key Esc; wait 300
+(rounded)
+use ribbed
+key F; wait 300; click @-20,34,6; wait 200; type 5; key Enter; wait 500; key Esc; key F; wait 300; click @-40,0,3; click @40,0,3; click @-40,37,50; click @40,37,50; wait 200; type 8; key Enter; wait 600; key Esc; wait 300
+
+[workflow/bracket]
+use rounded
+move 640 660
+film
+eye 592 400 1.3 900; hold 700; glide 640 660 -260 -40 2600; hold 300; glide 380 620 260 40 2600; hold 900
+
+[workflow/draw]
+use side
+move 640 660
+film
+hold 400; tap line; eye 560 390 1.3 1000; tap @0,0; tap @41,0; tap @41,48; tap @33,48; tap @33,7; tap @0,7; tap @0,0; key Esc; hold 300; go 760 640; hold 1300
+
+[workflow/size]
+use side
+key L; click @0,0; click @41,0; click @41,48; click @33,48; click @33,7; click @0,7; click @0,0; key Esc; wait 5000; move 640 660
+film
+hold 400; key D; eye 620 390 1.2 1000; tap @41,25; write_in 50; hold 250; key Enter; hold 200; tap @37,50; write_in 6; hold 250; key Enter; hold 200; tap @0,3; write_in 6; hold 250; key Enter; hold 200; tap @20,6; write_in 34; hold 250; key Enter; hold 300; key Esc; go 760 640; hold 1500
+
+[workflow/extrude]
+use side
+use profile
+wait 5000; move 640 660
+film
+hold 500; key E; hold 700; eye 640 400 1.2 1000; write_in 80; hold 500; tap Both; hold 900; key Enter; go 640 660; hold 1300
+
+[workflow/holes]
+use angle
+move 640 660
+film
+hold 400; key H; hold 300; eye 640 380 1.2 1000; tap M5; hold 300; tap @-26,34,32; hold 600; key Enter; hold 400; key Esc; key Shift M; hold 300; tap @-26,35.5,27.4; hold 900; key Enter; go 640 660; hold 1300
+
+[workflow/rib]
+use drilled
+key Shift S; key 3; wait 900; move 640 660
+film
+hold 400; key L; tap @4,3; tap @37,42; key Esc; hold 300; key Enter; hold 700; key Ctrl K; hold 200; write_in Rib; hold 400; key Enter; eye 592 400 1.2 900; hold 500; write_in 5; hold 700; key Enter; go 640 660; hold 1300
+
+[workflow/edges]
+use ribbed
+move 640 660
+film
+hold 400; key F; eye 640 400 1.2 1000; tap @-20,34,6; hold 200; write_in 5; hold 700; key Enter; hold 400; key Esc; key F; tap @-40,0,3; tap @40,0,3; tap @-40,37,50; tap @40,37,50; hold 200; write_in 8; hold 700; key Enter; go 640 660; hold 1300
+
+[workflow/change]
+use rounded
+move 640 660
+film
+hold 500; eye 560 400 1.1 900; tap 80 190; hold 700; key Ctrl A; write_in 120; hold 900; key Enter; go 640 660; hold 1700
+
+[workflow/repair]
+use rounded
+move 640 660
+film
+hold 500; tap 80 382; hold 500; key Ctrl A; write_in 60; hold 1300; key Enter; hold 900; tap 80 382; hold 400; key Ctrl A; write_in 5; hold 700; key Enter; go 640 660; hold 1300
+
+[workflow/check]
+use rounded
+move 640 660
+film
+hold 400; key I; eye 640 400 1.2 1000; tap @-40,20,6; hold 300; tap @40,20,6; hold 1100; key Esc; hold 200; key X; hold 1600; key Esc; hold 300; go 1040 420; hold 1500
+
+# ---- solids ----
+
+(block)
+click New project; wait 300; type Block; key Enter; wait 500; code b=box(60,40,20); key Esc; key Esc; wait 600; move 640 660
+
+[tools/extrude]
+use block
+click @0,0,20; key Shift S; wait 600; key R; click @-20,-10; type 40; key Tab; type 20; key Enter; key Esc; wait 5000; move 640 660
+film
+hold 400; key E; hold 900; eye 592 400 1.25 1000; write_in 15; hold 900; key Ctrl A; write_in -8; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/revolve]
+click New project; wait 300; type Knob; key Enter; wait 500; key Shift S; key 2; wait 600; key L; click @0,0; click @20,0; click @20,12; click @14,16; click @8,30; click @0,30; click @0,0; key Esc; key Esc; key Enter; wait 500; move 640 660
+film
+hold 500; tap Revolve; hold 900; eye 592 400 1.25 1000; hold 600; key Enter; go 640 660; hold 400; glide 640 660 -160 -30 1200; hold 1100
+
+[tools/sweep]
+click New project; wait 300; type Pipe; key Enter; wait 500; key Shift S; key 2; wait 600; key L; click @0,0; click @0,40; click @50,40; key Esc; key Esc; key F; click @0,40; type 12; key Enter; wait 300; key Esc; key Esc; key Enter; wait 500; move 640 660
+film
+hold 400; tap Sweep; eye 592 400 1.25 1000; hold 300; tap Tube; hold 500; write_in 12; hold 300; key Tab; write_in 1.5; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/shell]
+use block
+film
+hold 400; tap Shell; eye 592 400 1.25 1000; tap @0,0,20; hold 500; write_in 2; hold 700; key Enter; go 640 660; hold 1300
+
+[tools/fillet]
+use block
+film
+hold 400; tap Fillet; eye 592 400 1.25 1000; tap @30,-20,10; hold 300; tap @-30,-20,10; hold 200; write_in 8; hold 800; key Enter; go 640 660; hold 1300
+
+[tools/chamfer]
+use block
+film
+hold 400; tap Chamfer; eye 592 400 1.25 1000; tap @5,5,20; hold 500; write_in 3; hold 800; key Enter; go 640 660; hold 1300
+
+[tools/draft]
+use block
+film
+hold 400; tap Draft; eye 592 400 1.25 1000; tap @0,-20,10; tap @30,0,10; hold 300; write_in 10; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/hole]
+use block
+film
+hold 400; tap Hole; eye 592 400 1.25 1000; tap @-18,5,20; hold 500; tap @18,5,20; hold 500; tap M6; hold 700; tap On top; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/thread]
+click New project; wait 300; type Bolt; key Enter; wait 500; code b=cylinder(d=16,h=40); key Esc; key Esc; wait 500; move 640 660
+film
+hold 400; tap Thread; eye 592 400 1.25 1000; tap @0,-8,25; hold 800; tap Cut the real thread; hold 900; key Enter; go 640 660; hold 1500
+
+[tools/pattern-rows]
+use block
+code b.hole(5,at=[-22,-12]); key Esc; key Esc; move 640 660
+film
+hold 400; tap Pattern; eye 592 400 1.25 1000; tap @-22,-12,20; hold 500; tap In rows; hold 1300; key Enter; go 640 660; hold 1300
+
+[tools/mirror]
+use block
+code b+=box(10,20,15).at(22,0,20); key Esc; key Esc; move 640 660
+film
+hold 400; tap Mirror; eye 592 400 1.25 1000; tap @22,0,35; hold 1300; key Enter; go 640 660; hold 1300
+
+[tools/split]
+use block
+film
+hold 400; key Ctrl K; hold 200; write_in Split; hold 500; key Enter; eye 592 400 1.25 1000; hold 1300; key Enter; hold 300; tap @20,0,20; hold 1500
+
+[tools/press-pull]
+use block
+film
+hold 400; go @0,0,20; key Q; eye 592 400 1.15 1000; tap @0,0,20; hold 400; write_in 32; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/measure]
+use block
+film
+hold 400; tap Measure; eye 592 400 1.25 1000; tap @0,-20,20; hold 300; tap @0,-20,0; hold 1400; go 640 660; hold 800
+
+[tools/section]
+use block
+code b.shell(3,top); key Esc; key Esc; move 640 660
+film
+hold 400; tap Section; hold 900; eye 592 400 1.25 1000; tap Across; hold 1000; hold 1300
+
+[tools/pattern-circle]
+click New project; wait 300; type Flange; key Enter; wait 500; code b=cylinder(d=70,h=10); code b.hole(6,at=[27,0]); key Esc; key Esc; wait 400; move 640 660
+film
+hold 400; tap Pattern; eye 592 400 1.25 1000; tap @27,0,10; hold 700; key Tab; write_in 8; hold 1000; key Enter; go 640 660; hold 1300
+
+[tools/move]
+use block
+code c=cylinder(d=16,h=30).at(45,0,0); key Esc; key Esc; wait 300; move 640 660
+film
+hold 400; key M; eye 592 400 1.25 1000; tap @45,0,30; hold 400; tap 1172 279; key Ctrl A; write_in 15; hold 500; tap 1172 339; key Ctrl A; write_in 20; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/combine]
+use block
+code c=cylinder(d=24,h=30).at(30,0,0); key Esc; key Esc; wait 300; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Combine; hold 500; key Enter; eye 592 400 1.25 1000; hold 700; tap Cut; hold 1200; key Enter; go 640 660; hold 1300
+
+[tools/plane]
+use block
+film
+hold 400; key Ctrl K; hold 200; write_in Plane; hold 500; key Enter; eye 592 400 1.25 1000; hold 400; tap @22,-14,20; hold 400; write_in 25; hold 1000; key Enter; go 640 660; hold 1300
+
+[tools/text]
+use block
+film
+hold 400; key Ctrl K; hold 200; write_in Text; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,0,20; hold 400; write_in FALKONDA; hold 700; tap Raise; hold 1000; key Enter; go 640 660; hold 1300
+
+[tools/shapes]
+use block
+film
+hold 400; key Ctrl K; hold 200; write_in Cylinder; hold 500; key Enter; eye 592 400 1.25 1000; hold 300; tap @22,-14,20; hold 600; write_in 25; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/standard-part]
+use block
+code b.hole(5.5,at=[0,0]); key Esc; key Esc; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Standard part; hold 500; key Enter; eye 592 400 1.25 1000; hold 400; tap Cap screw; hold 600; tap @2.75,0,20; hold 1500; key Enter; go 640 660; hold 1300
+
+[tools/offset-face]
+use block
+code b.hole(12,at=[0,0]); key Esc; key Esc; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Offset face; hold 500; key Enter; eye 592 400 1.25 1000; tap @30,0,10; hold 400; write_in 12; hold 1000; key Enter; go 640 660; hold 1300
+
+[tools/delete-face]
+use block
+code b.hole(12,at=[0,0]); key Esc; key Esc; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Delete face; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,5.9,17; hold 900; key Enter; go 640 660; hold 1300
+
+[tools/split-face]
+use block
+click @0,0,20; key Shift S; wait 600; key C; click @0,0; type 24; key Enter; key Esc; key Esc; key Enter; wait 500; key Esc; wait 5000; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Split face; hold 500; key Enter; eye 592 400 1.25 1000; hold 1000; key Enter; hold 300; tap @0,0,20; hold 1500
+
+[tools/curve]
+click New project; wait 300; type Spring; key Enter; wait 500; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Curve; hold 500; key Enter; eye 592 400 1.25 1000; hold 700; key Enter; hold 300; tap Sweep; hold 900; write_in 3; hold 1000; key Enter; go 640 660; hold 1300
+
+[tools/loft]
+click New project; wait 300; type Funnel; key Enter; wait 500; key Shift S; key 1; wait 600; key R; click @-30,-30; type 60; key Tab; type 60; key Enter; key Esc; key Esc; key Enter; wait 500; key Esc; tool plane; wait 300; type 50; key Enter; wait 400; key Shift S; wait 600; click @25,-20,50; wait 700; key C; click @0,0; type 24; key Enter; key Esc; key Esc; key Enter; wait 500; key Esc; wait 5000; move 640 660
+film
+hold 400; tap Loft; eye 592 400 1.25 1000; hold 1500; key Enter; go 640 660; hold 1300
+
+[tools/rib]
+use angle
+key Shift S; key 3; wait 700; key L; click @4,3; click @37,42; key Esc; key Esc; key Enter; wait 500; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Rib; hold 500; key Enter; eye 592 400 1.25 1000; hold 800; write_in 5; hold 1000; key Enter; go 640 660; hold 1300
+
+[tools/project]
+click New project; wait 300; type Can; key Enter; wait 500; code b=cylinder(d=50,h=50); key Esc; key Esc; key Shift S; key 2; wait 700; click text3d; click @-11,24; wait 300; type FALCON; key Enter; key Esc; key Enter; wait 600; move 640 660
+film
+hold 400; key Shift P; tap Raised; eye 592 400 1.25 1000; hold 1200; key Enter; go 640 660; hold 1300
+
+[tools/thicken]
+click New project; wait 300; type Wave; key Enter; wait 500; key Shift S; key 2; wait 600; key B; click @-30,0; click @-10,14; click @12,6; click @30,16; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface; click Both; type 40; key Enter; wait 500; key Esc; wait 400; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Thicken; hold 500; key Enter; eye 592 400 1.25 1000; hold 600; write_in 3; hold 1000; key Enter; go 640 660; hold 1300
+
+[tools/patch]
+click New project; wait 300; type Cap; key Enter; wait 500; key Shift S; key 1; wait 600; key C; click @0,0; type 50; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface; type 30; key Enter; wait 500; key Esc; wait 400; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Patch; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,-25,30; hold 800; tap Smooth; hold 1200; key Enter; go 640 660; hold 1300
+
+[tools/material]
+use block
+code b.fillet(6,Z); key Esc; key Esc; move 640 660
+film
+hold 400; key A; eye 740 400 1.2 1000; hold 500; write_in brass; hold 700; key Enter; hold 900; tap Done; go 640 660; hold 1300
+
+# ---- assemblies ----
+
+(arm)
+file arm.cad
+wait 2500; move 640 680
+(loose)
+file arm-loose.cad
+wait 2500; move 640 680
+
+[assemblies/arm]
+use arm
+film
+hold 400; eye 560 390 1.25 1000; joint lower -50 1500; joint upper 60 1500; hold 300; joint lower 80 1800; joint upper -110 1500; hold 1300
+
+[assemblies/insert]
+use arm
+film
+hold 400; tap Insert; hold 900; go A new part; hold 300; go A circuit board; hold 300; go From a file; hold 700; tap upper; hold 600; key Shift F; hold 1500
+
+[assemblies/joint]
+use loose
+film
+hold 500; key J; hold 400; eye 600 400 1.25 1000; tap 511 534; hold 400; tap 630 301; hold 1400; key Enter; go 640 690; hold 1500
+
+[assemblies/screws]
+use arm
+film
+hold 500; key F; hold 900; eye 640 420 1.2 1000; hold 500; tap Fill 5 holes; hold 1500; key Esc; hold 1200
+
+[assemblies/move]
+use arm
+film
+hold 500; go 700 380; glide 700 380 60 120 1500; hold 400; glide 760 500 -160 -190 1700; hold 1300
+
+[assemblies/apart]
+use arm
+film
+hold 500; tap Exploded view; hold 2500
+
+[assemblies/fits]
+use arm
+film
+hold 500; tap 218 295; hold 500; key Ctrl A; write_in 30; key Enter; hold 1500; tap Show; hold 1500
+
+# ---- sheet metal, drawings, strength, printing, numbers, script ----
+
+[sheet-metal/box]
+click New project; wait 300; type Box; key Enter; wait 500; move 640 680
+film
+hold 400; key Ctrl K; hold 200; write_in Base flange; hold 400; key Enter; eye 640 400 1.15 1000; write_in 1.5; key Tab; write_in 80; key Tab; write_in 50; hold 500; key Enter; hold 500; tap Flange; hold 200; tap All sides; hold 400; write_in 20; hold 900; key Enter; go 640 690; hold 1300
+
+(tray)
+click New project; wait 300; type Box; key Enter; wait 500; tool plate; wait 300; type 1.5; key Tab; type 80; key Tab; type 50; key Enter; wait 500; key Esc; tool flange; wait 300; click All sides; type 20; key Enter; wait 500; key Esc; wait 300; move 640 690
+
+[sheet-metal/flat]
+use tray
+film
+hold 600; tap Flat pattern; hold 2600; key Space; hold 2200; key Space; hold 2600
+
+[sheet-metal/bent]
+click New project; wait 300; type Clip; key Enter; wait 500; key Shift S; key 2; wait 600; key L; click @-30,20; click @-30,0; click @10,0; click @10,25; click @35,25; key Esc; key Esc; key Enter; wait 500; move 640 690
+film
+hold 500; key Ctrl K; hold 200; write_in Base flange; hold 400; key Enter; hold 1500; key Enter; go 640 690; hold 1300
+
+[drawings/first]
+use rounded
+move 640 690
+film
+hold 500; tap Drawing; hold 1600; eye 640 420 1.35 1200; hold 1200; eye 200 470 1.3 1200; hold 1800
+
+[drawings/change]
+use rounded
+click Drawing; wait 2500; move 640 690
+film
+hold 600; eye 540 360 1.4 1000; tap Section; hold 500; tap 505 313; hold 2500
+
+[strength/hold]
+use rounded
+click Strength and heat; wait 1200; move 640 690
+film
+hold 500; tap Hold; hold 300; tap @-26,35.5,27.4; hold 500; tap @28,35.5,27.4; hold 500; tap Force; tap @25,10,6; hold 300; write_in 200; key Enter; hold 1500; eye 640 400 1.2 1000; hold 2500
+
+[strength/heat]
+use rounded
+click Strength and heat; wait 1200; move 640 690
+film
+hold 500; tap Heat; hold 500; tap Heat source; hold 300; tap @25,10,6; hold 300; write_in 5; key Enter; hold 3000
+
+[printing/layers]
+use rounded
+click Print it; wait 6000; move 640 690
+film
+hold 600; eye 700 420 1.3 1000; hold 300; layers 1 0 1600; hold 300; layers 0 1 3000; hold 1300
+
+[printing/side]
+use rounded
+click Print it; wait 6000; move 640 690
+film
+hold 600; key O; hold 3000
+
+(mount)
+click New project; wait 300; type Mount; key Enter; wait 500
+code b=box(80,56,22); code b.fillet(8,Z); code c=box(44,30,30).at(z=8); code c.fillet(7,Z); code b-=c; code b.hole(6.6,at=[[-32,-20],[32,-20],[32,20],[-32,20]]); key Esc; key Esc; wait 700; move 640 640
+
+[milling/simulate]
+use mount
+film
+hold 400; tap Mill it; hold 1500; tap Use the Bench mill; hold 1500; tap Simulate; hold 3000; go 420 690; glide 420 690 462 0 6000; hold 1500
+
+[numbers/parameter]
+use rounded
+move 640 690
+film
+hold 500; key Ctrl K; hold 200; write_in New parameter; hold 400; key Enter; hold 200; write_in edge; key Enter; hold 200; write_in 8; key Enter; hold 700; tap 242 382; hold 200; key Ctrl A; write_in edge; key Enter; hold 900; tap 247 469; hold 200; key Ctrl A; write_in 20; key Enter; hold 1300; go 640 690; hold 1200
+
+[partscript/lines]
+click New project; wait 300; type Block; key Enter; wait 500; click script; wait 500; move 640 690
+film
+hold 500; tap 150 693; hold 300; write_in b=box(40,30,10); hold 300; key Enter; hold 700; write_in b.hole(3,at=[10,5]); hold 300; key Enter; hold 700; write_in b.fillet(1,top); hold 300; key Enter; hold 1500
+
+[pictures/look]
+use rounded
+click 853 416; wait 12000; move 640 690
+film
+hold 500; tap Toys and colour; hold 1200; tap 72 200; hold 1600; tap 72 320; hold 2500; tap Video; hold 2500
+
+[case/make]
+file ../../examples/barrier/barrier.kicad_pcb
+wait 6000; move 640 690
+film
+hold 700; tap Make a case; hold 4500; tap Close the lid; hold 2200
+
+# ---- your first part ----
+
+(stand)
+click New project; wait 300; type Phone stand; key Enter; wait 500; click Sketch; wait 300; click Right plane; wait 1200; key L; wait 200; click 422 517; move 700 517; type 80; key Enter; wait 200; move 652 200; click 652 200; move 610 200; click 610 200; move 511 460; click 511 460; move 460 460; click 460 460; move 460 424; click 460 424; move 422 424; click 422 424; move 422 517; click 422 517; wait 300
+(solid stand)
+use stand
+key E; wait 1000; type 70; click Both; wait 400; key Enter; wait 500
+
+[first-part/draw]
+click New project; wait 300; type Phone stand; key Enter; wait 500; move 600 660
+film
+hold 500; tap Sketch; hold 250; tap Right plane#1; hold 700; key L; hold 250; go 422 517; eye 592 362 1.85 1200; tap 422 517; go 700 517; hold 250; write_in 80; hold 350; key Enter; hold 350; tap 652 200; tap 610 200; tap 511 460; tap 460 460; tap 460 424; tap 422 424; tap 422 517; hold 300; eye 600 375 1 1000; go 640 610; hold 1300
+
+[first-part/pull]
+use stand
+move 640 610
+film
+hold 600; key E; hold 1200; eye 720 400 1.25 900; hold 300; write_in 70; hold 700; tap Both; hold 500; eye 600 375 1 900; hold 500; key Enter; hold 1400
+
+[first-part/round]
+use solid stand
+move 800 640
+film
+hold 400; tap Fillet; eye 720 400 1.25 1000; tap 600 258; tap 624 246; tap 533 531; tap 514 550; tap 516 628; hold 250; write_in 4; hold 800; key Enter; go 800 640; hold 1300
+
+[first-part/shell]
+use solid stand
+click Fillet; wait 300; click 600 258; click 624 246; click 533 531; click 514 550; click 516 628; type 4; wait 300; key Enter; wait 500; move 330 650
+film
+hold 400; tap Shell; eye 720 400 1.25 1000; tap 735 400; hold 600; go 330 650; glide 330 650 200 0 1300; hold 200; tap 420 470; hold 600; write_in 3; hold 600; key Enter; eye 600 375 1 900; go 760 650; glide 760 650 -200 0 1300; hold 1100
+
+[first-part/colour]
+file Phone stand.cad
+move 760 640
+film
+hold 400; tap Aluminium 6061-T6; eye 720 400 1.25 1000; hold 300; tap Search, like 304 or nylon; write_in pla; hold 500; tap PLA, printed; hold 400; tap Finish or colour; hold 500; tap 1131 249; hold 700; tap 1067 249; hold 700; eye 600 375 1 900; tap Done; hold 1400
+
+[first-part/change]
+file orange/Phone stand.cad
+move 760 640
+film
+hold 500; tap 100 190; hold 500; eye 720 400 1.25 900; tap 1165 187; hold 250; key Ctrl A; write_in 120; hold 300; key Enter; hold 900; key Esc; hold 300; go 760 650; eye 600 375 1 900; hold 1300
+
+[first-part/print]
+file orange/Phone stand.cad
+move 760 640
+film
+hold 500; tap Print it; hold 1000; eye 720 400 1.25 1100; layers 0 1 5500; hold 600; eye 600 375 1 900; hold 1600
+
+[first-part/photo]
+file orange/Phone stand.cad
+move 760 640
+film
+hold 400; tap 854 416; hold 1300; eye 480 400 1.25 1000; tap Household; hold 700; tap Morning kitchen; hold 1700; tap Sage; hold 1700; tap Cosy evening; hold 1600; eye 592 410 1.85 1600; hold 2600

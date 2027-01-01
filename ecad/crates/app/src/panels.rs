@@ -105,6 +105,7 @@ impl App {
             || self.table.is_some()
             || self.followed.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.question.is_some()
             || self.menu.is_some()
@@ -215,6 +216,7 @@ impl App {
         self.show_table(window);
         self.show_followed(window);
         self.show_blocks(window);
+        self.show_supplies(window);
         self.show_variants(window);
         self.search(window);
         self.ask(window);
@@ -903,7 +905,7 @@ impl App {
 
     fn notices(&mut self, window: Area) {
         let Some(notice) = &self.notice else { return };
-        let (label, error) = (notice.text.clone(), notice.error);
+        let (label, error) = (notice.said.clone(), notice.error);
         let style = text(theme::BODY, theme::TEXT);
         let w = (self.ui.width(&label, style) + 40.0).min(window.w - 24.0);
         let show = self.ui.appear(id(("notice", &label)));

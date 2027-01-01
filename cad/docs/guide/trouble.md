@@ -2,10 +2,10 @@
 
 ## In a part
 
-**A step is marked, and part of my part is gone.** One step no longer fits what is before it, for example a round on an edge that a hole
+**A step is marked, and part of my part is gone.** One step no longer fits what is before it, for example a fillet on an edge that a hole
 has taken away. Click the step: its card says why. Change its number, choose its edges anew, or take back the last change with `Ctrl Z`.
 
-**A round does not work.** Try a smaller number. Round before you make holes. Where many edges meet, some rounds fail in this version.
+**A fillet does not work.** Try a smaller number. Where many edges meet, some fillets fail in this version.
 
 **My drawing does not become solid.** It is not closed. See [Sketches](sketches.md).
 
