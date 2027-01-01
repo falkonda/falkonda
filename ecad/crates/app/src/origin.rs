@@ -304,7 +304,6 @@ const WORDS: Words = &[
     (Command::Array, &[Altium], &["Paste Array", "Paste Special"]),
     (Command::Array, &[], &["Circle", "Ring", "Polar array", "Radial placement", "RadialComponentPlacement", "Place in a circle", "LED ring", "Matrix", "Rows and columns", "Step and repeat"]),
     (Command::KeyLayout, &[], &["kbplacer", "KLE", "keyboard-layout-editor", "VIA", "QMK", "Key switches", "Mechanical keyboard", "Cherry MX", "Choc", "Switch matrix", "Macropad"]),
-    (Command::Winding, &[], &["Spiral", "SpiralTrack", "Planar inductor", "PCB coil", "Inductor", "NFC antenna", "Wireless charging", "Motor winding", "KiMotor", "Coil generator"]),
     (Command::ToGrid, &[], &["Snap to grid", "Align to grid", "Off grid"]),
     (Command::ToGrid, &[Altium], &["Align To Grid", "Move All Components Origin To Grid"]),
     (Command::TurnView, &[], &["Rotate the view", "Rotate the canvas", "Turn the board around", "Upside down"]),

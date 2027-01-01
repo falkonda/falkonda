@@ -54,7 +54,6 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `u3d` | The board with its parts as a 3D PDF that can be turned in Adobe Acrobat Reader |
 | `hand` | A page for the browser for whoever solders the board by hand: where each part goes, which way round, and what is done |
 | `art` | Pictures, drawings, labels and codes on a board: as print, as copper, as bare copper, or in the colours that the board itself has |
-| `winding` | Coils of tracks as footprints, with their inductance and resistance, and the coil for a wanted inductance |
 | `switches` | Puts the switches of a keyboard, each with its diode, where its layout says |
 | `mill` | A board from a small milling machine: gaps around the copper, holes, and the board cut out, as G-code |
 | `pinout` | A picture of a board with a label at each pin of its plugs |

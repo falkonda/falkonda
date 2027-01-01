@@ -1083,7 +1083,6 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
- "ecad-winding",
  "png",
  "pollster 0.4.0",
  "rayon",
@@ -1488,7 +1487,6 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
- "ecad-winding",
  "png",
  "rayon",
  "serde_json",
@@ -3219,17 +3217,6 @@ dependencies = [
  "ecad-board",
  "ecad-geom",
  "ecad-roles",
- "ecad-shape",
-]
-
-[[package]]
-name = "ecad-winding"
-version = "0.2.0"
-dependencies = [
- "ecad-board",
- "ecad-fields",
- "ecad-geom",
- "ecad-sexpr",
  "ecad-shape",
 ]
 

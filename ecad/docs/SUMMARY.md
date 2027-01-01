@@ -25,7 +25,7 @@
 - [Shape, size and fixed places](guide/board-shape.md)
 - [Place and route](guide/place-and-route.md)
 - [Lay tracks yourself](guide/by-hand.md)
-- [Rings, keyboards, coils and logos](guide/patterns.md)
+- [Rings, keyboards and logos](guide/patterns.md)
 - [Set the routing rules](guide/routing-rules.md)
 - [Boards that bend](guide/flexible-boards.md)
 - [Several boards in one product](guide/several-boards.md)

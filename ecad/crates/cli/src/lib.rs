@@ -130,7 +130,6 @@ mod update;
 pub mod upgrade;
 mod variants;
 mod view;
-mod winding;
 mod vias;
 mod shape;
 mod why;
@@ -221,9 +220,6 @@ ecad: tools for KiCad boards and schematics
                                 --thick 0.2, --gap 0.2 between board and wall, --wall 5, --high 1.2
   ecad glb BOARD OUT.glb        the board with its parts for Blender and web pages (glTF 2.0), each part by its name
                                 Both take --no-parts, --all-parts, --flat, --fold, --variant NAME
-  ecad coil BOARD [PART]       a coil of tracks on the board, or in the place of a part: --value 4.7uH finds the turns,
-                                or say --turns N. Also --size MM  --width MM  --gap MM  --square  --both (sides)
-                                --at-frequency 13.56M  --at X Y  --try. With OUT.kicad_mod instead it is a footprint
   ecad etch BOARD OUT.pdf      the copper to print for etching at home, by toner or light: true size, mirrored where it
       or OUT.svg                has to be, a white point in each hole for the drill, crosses and a line to measure
       --negative  --drill MM    for film that gets hard in light; how wide the point is (0.3); --real-holes: without
@@ -1132,7 +1128,6 @@ pub fn run() -> ExitCode {
         ["board-view", file, out] => view::run(file, out),
         ["etch", file, out, options @ ..] => etch::run(file, out, options),
         ["mill", file, options @ ..] => mill::run(file, options),
-        ["coil", file, options @ ..] => winding::run(file, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),

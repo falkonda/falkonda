@@ -199,7 +199,6 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad slot BOARD X,Y X,Y` | a long hole; `--width`, and `--plated NET` for metal inside. *After 0.8.0* |
 | `ecad track-ends BOARD square NET` | tracks that end square, and `round` for the way back. *After 0.8.0* |
 | `ecad track-mask BOARD open NET` | bare copper over tracks, and `closed` for the way back. *After 0.8.0* |
-| `ecad coil BOARD` | a coil of tracks for an inductance (`--value 4.7uH`) or with so many turns (`--turns`). *After 0.8.0* |
 | `ecad fill BOARD` | fills the copper areas again; `--only NAME` for one area, net or layer |
 | `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets. |
 

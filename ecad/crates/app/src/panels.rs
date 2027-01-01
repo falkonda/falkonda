@@ -106,7 +106,6 @@ impl App {
             || self.motifs.is_open()
             || self.arrays.is_open()
             || self.keyboards.is_open()
-            || self.coils.is_open()
             || self.mills.is_open()
             || self.naming.is_some()
             || self.replace.is_some()
@@ -228,7 +227,6 @@ impl App {
         self.show_motif(window);
         self.show_array(window);
         self.show_keyboard(window);
-        self.show_coil(window);
         self.show_mill(window);
         self.show_catch(window);
         self.show_naming(window);

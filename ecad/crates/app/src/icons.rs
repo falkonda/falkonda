@@ -29,7 +29,6 @@ pub enum Icon {
     PushAside,
     Array,
     KeyLayout,
-    Winding,
     NetTie,
     DefinePair,
     LabelPins,
@@ -487,7 +486,6 @@ impl Icon {
             Icon::PushAside => "M4 8 L11 8 L11 16 L4 16 Z M16 6 L21 6 L21 12 L16 12 Z M13 17 L20 17 M18 15 L20 17 L18 19",
             Icon::Array => "M12 3 L12 7 M12 17 L12 21 M3 12 L7 12 M17 12 L21 12 M5.6 5.6 L8.5 8.5 M15.5 15.5 L18.4 18.4 M18.4 5.6 L15.5 8.5 M8.5 15.5 L5.6 18.4",
             Icon::KeyLayout => "M3 5 L8 5 L8 10 L3 10 Z M10 5 L15 5 L15 10 L10 10 Z M17 5 L21 5 L21 10 L17 10 Z M3 13 L10 13 L10 18 L3 18 Z M12 13 L21 13 L21 18 L12 18 Z",
-            Icon::Winding => "M3 20 L3 3 L21 3 L21 18 L6 18 L6 6 L18 6 L18 15 L9 15 L9 9 L15 9 L15 12 L12 12",
             Icon::DefinePair => "M3 8 L13 8 M3 16 L13 16 M16 8 L21 8 M18.5 5.5 L18.5 10.5 M16 16 L21 16",
             Icon::LabelPins => "M4 4 L11 4 L11 20 L4 20 Z M11 8 L14 8 M11 16 L14 16 M14 5.5 L21 5.5 L21 10.5 L14 10.5 Z M14 13.5 L21 13.5 L21 18.5 L14 18.5 Z",
             Icon::NetTie => "M3 12 L9 12 M15 12 L21 12 M12 15 L12 21 M9 9 L15 9 L15 15 L9 15 Z",
@@ -579,7 +577,7 @@ mod tests {
             Plots, Measured, Heat, Spark, Broken, Hourglass, Battery, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
             Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, Coins, StepFile, Turning, Gltf, BoardView, Etch, Mill, Photo, Pinout, Stencil, Share,
-            Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, Winding, NetTie, DefinePair, LabelPins, SquareEnds, BareTracks, RouterOut, RouterBack, TurnView, Magnet, Keyboard, Letter,
+            Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, NetTie, DefinePair, LabelPins, SquareEnds, BareTracks, RouterOut, RouterBack, TurnView, Magnet, Keyboard, Letter,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");
             let p = icon.pixels(24);

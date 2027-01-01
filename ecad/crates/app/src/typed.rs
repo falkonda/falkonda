@@ -1,4 +1,4 @@
-//! Fields of the small windows that show what will come, such as those for logos, arrays and coils.
+//! Fields of the small windows that show what will come, such as those for logos and arrays.
 
 use crate::app::App;
 use crate::input::Key;

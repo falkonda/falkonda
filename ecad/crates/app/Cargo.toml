@@ -78,7 +78,6 @@ ecad-backdrill.workspace = true
 ecad-balance.workspace = true
 ecad-swap.workspace = true
 ecad-switches.workspace = true
-ecad-winding.workspace = true
 ecad-mill.workspace = true
 ecad-paper.workspace = true
 ecad-parts.workspace = true

@@ -21,7 +21,7 @@ experience.
 | Choose the shape and the size | [Shape, size and fixed places](guide/board-shape.md) |
 | Turn a schematic into a board | [Place and route](guide/place-and-route.md) |
 | Lay the tracks myself | [Lay tracks yourself](guide/by-hand.md) |
-| Have a ring of LEDs, a keyboard, a coil or my logo on it | [Rings, keyboards, coils and logos](guide/patterns.md) |
+| Have a ring of LEDs, a keyboard or my logo on it | [Rings, keyboards and logos](guide/patterns.md) |
 | Set widths, gaps and vias | [Set the routing rules](guide/routing-rules.md) |
 | Have a board that bends or folds | [Boards that bend](guide/flexible-boards.md) |
 | Plug several boards into one product | [Several boards in one product](guide/several-boards.md) |

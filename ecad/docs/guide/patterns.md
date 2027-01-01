@@ -1,6 +1,6 @@
-# Rings, keyboards, coils and logos
+# Rings, keyboards and logos
 
-Some boards have things that go by a pattern: twelve LEDs of a clock, the keys of a keyboard, a coil that reads a card, your logo. Nobody should place those one
+Some boards have things that go by a pattern: twelve LEDs of a clock, the keys of a keyboard, your logo. Nobody should place those one
 by one. Here each of them takes a minute.
 
 *This page comes after 0.8.0.*
@@ -41,27 +41,6 @@ keys than switches, or the other way round, it says which.
 
 Turned keys, wide keys and thumb clusters go where the file has them. The holes for the stabilizers of wide keys are part of the footprint that you choose.
 
-## A coil of tracks
-
-![A coil is found for an inductance](../pictures/coil-of-tracks.webp)
-
-An antenna for NFC, a pad that charges without a cable, a sensor for metal: all of them are coils, and a coil can be made of tracks. It costs nothing.
-
-1. Choose **Coil of tracks** in the search (`Ctrl K`) or in the list of **Place**.
-2. Type the inductance that you need. Or click **The turns** and say how many.
-3. Type how large it may be, how wide the track is, and the gap between two turns.
-4. Falkonda finds the turns, draws them, and tells the inductance and the resistance.
-5. Click **Put it on the board**.
-
-**Is there a coil in your schematic already,** such as `L1`? Select it on the board first. The button then says *Make L1 of it*: the coil takes its place, its name and
-its nets.
-
-**On both sides** gives about four times as much in the same size, as both coils help each other.
-
-**How sure is the number?** It is calculated from the copper as it is drawn, not from a rule of thumb. But it knows nothing of what lies around it. Ground below a coil,
-a battery or a metal case takes much of it away. Keep copper out from below it, and for an antenna measure the finished one. The [network
-analyzer](signals.md) shows how it does on your board.
-
 ## Your logo
 
 ![A logo goes on the board in the size that you type](../pictures/logo-and-code.webp)
@@ -93,11 +72,6 @@ ecad array board.kicad_pcb grid SW1-SW12 --columns 4 --step 19.05
 
 # a keyboard by its layout
 ecad keyboard board.kicad_pcb layout.json
-
-# a coil: what it has, what fits, and as a footprint for a library
-ecad coil board.kicad_pcb --value 4.7uH --size 30
-ecad coil board.kicad_pcb L1 --turns 5 --width 0.5 --gap 0.3
-ecad coil nfc.kicad_mod --value 1.5uH --size 40 --square
 
 # a logo, a label and a code
 ecad art board.kicad_pcb logo.svg --as bare --width 15

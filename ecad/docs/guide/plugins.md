@@ -34,7 +34,6 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | SaveRestoreLayout | **Design blocks** | [Bigger schematics](bigger-schematics.md#use-a-circuit-again) |
 | PlaceFootprints | **Circular or grid array** | [Parts in a ring or in rows](patterns.md#parts-in-a-ring-or-in-rows). *After 0.8.0* |
 | kbplacer, KLEPlacement | **Keyboard layout** | [A keyboard](patterns.md#a-keyboard). *After 0.8.0* |
-| KiMotor | **Coil of tracks** | [A coil of tracks](patterns.md#a-coil-of-tracks). *After 0.8.0* |
 | svg2shenzhen, Gerbolyze, svg2mod | **Image or logo** | [Your logo](patterns.md#your-logo). *After 0.8.0* |
 | KiBuzzard | **Label in a box** | [A label in a box](patterns.md#a-label-in-a-box-and-a-qr-code). *After 0.8.0* |
 | Kiri, KiCad-Diff, plotkicadsch | **Compare versions** | [Compare two versions](compare.md) |
@@ -50,7 +49,6 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | You used | It is here | How |
 | --- | --- | --- |
 | RadialComponentPlacement | **Circular or grid array** | [Parts in a ring or in rows](patterns.md#parts-in-a-ring-or-in-rows). *After 0.8.0* |
-| SpiralTrack | **Coil of tracks** | [A coil of tracks](patterns.md#a-coil-of-tracks). *After 0.8.0* |
 | QuickSilk, AutoPlaceSilkscreen | **Silkscreen names** | [What is printed on it](board-shape.md#what-is-printed-on-it) |
 | ReturnViaCheck | **Return current path** | [Fast signals and radio noise](signals.md#where-the-current-comes-back) |
 | StitchingVias | **Via stitching** | [Lay tracks yourself](by-hand.md) |

@@ -327,11 +327,6 @@ at 660 200
 film
 wait 0.5 ctrl key k up wait 0.3 type key wait 0.1 type "board l" wait 0.6 key enter wait 0.2 drop pad/layout.json wait 1.6 glide-to "Place them" 0.9 click wait 2.5
 
-[coil-of-tracks] tag/tag.kicad_pcb 960x600 0,0
-at 500 460
-film
-wait 0.4 glide 370 258 0.6 click wait 0.5 ctrl key k up wait 0.3 type coil wait 0.6 key enter wait 1 glide 450 508 0.8 click sleep 2 wait 1.5 glide-to "Make L1 of it" 0.8 click sleep 1 wait 2.4
-
 [logo-and-code] clock/clock.kicad_pcb 960x600 0,0
 at 560 540
 film

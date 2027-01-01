@@ -42,11 +42,10 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Label in a box** |  | Words in a filled box, as beside plugs and buttons. *After 0.8.0* |
 | **QR code or barcode** |  | A link or a serial number that a phone reads from the board. *After 0.8.0* |
 | **Keyboard layout** |  | Switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says. *After 0.8.0* |
-| **Coil of tracks** |  | For NFC, charging and sensors: say the inductance, and it finds the turns. *After 0.8.0* |
 
 ## Change
 
-For what is there already. Select it first, then a right click offers all that fits it. How to use them: [Bigger schematics](bigger-schematics.md), [Shape, size and fixed places](board-shape.md), [Rings, keyboards, coils and logos](patterns.md).
+For what is there already. Select it first, then a right click offers all that fits it. How to use them: [Bigger schematics](bigger-schematics.md), [Shape, size and fixed places](board-shape.md), [Rings, keyboards and logos](patterns.md).
 
 | Tool | Key | What it is for |
 | --- | --- | --- |

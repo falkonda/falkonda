@@ -56,7 +56,6 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::PushAside => (3.2, "What lies on the selected part goes to the nearest free place.", push_aside),
         Command::Array => (3.6, "Say how wide, and all of them stand on one circle.", array),
         Command::KeyLayout => (3.6, "Drop the file of the layout, and each switch finds its key.", key_layout),
-        Command::Winding => (3.8, "Say what it should have, and it finds how many turns that takes.", winding),
         Command::ToGrid => (3.2, "Parts a little beside the grid go to its next point.", to_grid),
         Command::TurnView => (3.4, "By a quarter, for your eyes only. The board stays as it is.", turn_view),
         Command::Catch => (3.8, "How wide the grid is, and whether the pointer goes to it and to pads.", catch),
@@ -1660,22 +1659,6 @@ fn mill(s: &mut Stage) {
     done.push(at);
     s.line(&done, 3.0, laminate());
     s.field([at[0] - 3.0, at[1] - 3.0], [at[0] + 3.0, at[1] + 3.0], 3.0, theme::TEXT);
-}
-
-fn winding(s: &mut Stage) {
-    board(s, BOARD);
-    // Halves of circles, each a little smaller than the one before.
-    let mut way = Vec::new();
-    for i in 0..9 {
-        let (r, up) = (32.0 - 2.5 * i as f32, if i % 2 == 0 { -1.0 } else { 1.0 });
-        let x = 68.0 + up * 1.25;
-        for k in 0..=12 {
-            let turn = PI * k as f32 / 12.0;
-            way.push([x + up * r * turn.cos(), 48.0 + up * r * turn.sin()]);
-        }
-    }
-    let there = ((way.len() as f32 * s.since(0.4, 2.2)) as usize).max(2);
-    s.line(&way[..there], 2.4, front());
 }
 
 fn key_layout(s: &mut Stage) {

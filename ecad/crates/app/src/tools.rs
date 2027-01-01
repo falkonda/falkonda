@@ -164,7 +164,6 @@ commands! {
     BoxedLabel "Label in a box" "" Draw BoxedLabel Board Board "Words in a filled box, as beside plugs and buttons",
     Barcode "QR code or barcode" "" Draw Barcode Board Board "A link or a serial number that a phone reads from the board",
     KeyLayout "Keyboard layout" "" Draw KeyLayout Board Parts "Switches and diodes go where a file of keyboard-layout-editor or VIA says",
-    Winding "Coil of tracks" "" Draw Winding Board Board "For NFC, charging, sensors: say the inductance, and it finds the turns",
     Model3d "Insert 3D model" "" Draw Model3d Board Board "A screw, a heat sink or a display that belongs to no part",
 
     // Change

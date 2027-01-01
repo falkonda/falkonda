@@ -80,7 +80,6 @@ mod tie;
 mod motif;
 mod array;
 mod keyboard;
-mod coil;
 mod mill;
 mod typed;
 mod corners;

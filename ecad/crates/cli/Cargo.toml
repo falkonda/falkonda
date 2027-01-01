@@ -52,7 +52,6 @@ ecad-poly.workspace = true
 ecad-enclosure.workspace = true
 ecad-swap.workspace = true
 ecad-switches.workspace = true
-ecad-winding.workspace = true
 ecad-mill.workspace = true
 ecad-probes.workspace = true
 ecad-backdrill.workspace = true
