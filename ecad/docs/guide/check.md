@@ -116,11 +116,15 @@ chips take most of that time. Your board gets the rest, and this tool says what 
 
 Is the speed wrong, because you run the memory slower? Choose yours at the end of the panel.
 
+Lines are not equally long inside the case of a processor either. If its maker publishes a list with a row for each ball, copy it
+and click **Paste the maker’s list**. Then these ways are in the sum, too.
+
 ```sh
 ecad memory board.kicad_pcb                 # the worst lines, and all that are red
 ecad memory board.kicad_pcb DQ5             # one line, and where its time goes
 ecad memory board.kicad_pcb --speed 1066    # at another speed, in Mbit/s
 ecad memory board.kicad_pcb --repair        # give the red ones another length
+ecad memory board.kicad_pcb --case list.csv # the ways inside of the processor, from its maker
 ```
 
 It works for DDR3, DDR3L, DDR4 and LPDDR4, with numbers from public data sheets. Few makers of processors publish theirs. Then the

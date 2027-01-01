@@ -239,7 +239,7 @@ commands! {
     What "Inspect: what is this, and why?" "?" Check What Any Design "For the part, track or place under the pointer",
     Returns "Return current path" "Shift F12" Check Returns Board Tracks "Where the current of a signal flows back, and whether a gap is in its way",
     Pairs "Differential pair check" "Alt F7" Check Pairs Board Parts "Where one line of a pair falls behind, and buttons that mend it",
-    MemoryTiming "Memory timing (DDR)" "Alt F9" Check Memory Board Parts "Whether each line of a DDR memory arrives in time, and a button that repairs the red ones",
+    MemoryTiming "Memory timing (DDR)" "Alt F9" Check Memory Board Parts "Does each memory line arrive in time, with a button to repair it",
     Signals "Signal integrity and EMC" "Shift F7" Check Radio Board Parts "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
     Encase "Check in enclosure" "Shift F5" Check Encase Board Parts "Do plugs meet their openings, is a part in the way, how warm does it get",
     Product "Multi-board assembly" "" Check Product Any Design "Which plug goes to which, the cables, and whether all boards fit into one case",

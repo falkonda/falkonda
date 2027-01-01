@@ -562,7 +562,7 @@ impl Timing {
                     says(ui, at, y, words, theme::QUIET);
                     let place = Area::new(at.x, *y, at.w, 28.0).inset(14.0, 0.0);
                     *y += 36.0;
-                    if self.work.is_none() && ui.button("paste case", place, say!("Paste the maker’s list"), false) {
+                    if self.work.is_none() && ui.side_button("paste case", place, say!("Paste the maker’s list")) {
                         pressed = Some(Pressed::Case);
                     }
                 }
