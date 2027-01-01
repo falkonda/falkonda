@@ -39,5 +39,7 @@ State: 1 January 2027, comes with the version after 0.8.0. `crates/thrift` (`eca
 **Missing**
 - Surface finish, thickness, colour and weight of the copper are not in the board's price here.
 - "Fewer layers could do" goes by `ecad_stackup::offer`. Nobody has routed the board with them, and the hint says so.
+- The price of the parts themselves. The value that stays may belong to a dearer part: on one board six resistors of 470 Ω became a 550 Ω one
+  with an order number of a thin film part. Parts with a tolerance below 1 % in their fields are never taken.
 - Whether a part is in the factory's own stock, which saves the price for loading it at some.
 - Moving parts to the front and choosing one package for a value stay work by hand.

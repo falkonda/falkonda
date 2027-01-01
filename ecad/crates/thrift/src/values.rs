@@ -31,7 +31,10 @@ impl Join {
     pub fn words(&self) -> String {
         let (names, like) = (short(&self.names), short(&self.like));
         if self.from != self.to {
-            return format!("{names}: {} becomes {}, as {like}", self.from, self.to);
+            // Whoever sees the order number notices a dear part.
+            let first = self.fields.iter().find(|f| !f.1.trim().is_empty());
+            let with = first.map_or(String::new(), |(name, value)| format!(", {name} {}", value.trim()));
+            return format!("{names}: {} becomes {}, as {like}{with}", self.from, self.to);
         }
         let fields: Vec<&str> = self.fields.iter().map(|f| f.0.as_str()).collect();
         format!("{names}: {}, gets the {} of {like}", self.from, fields.join(", "))
@@ -302,7 +305,7 @@ pub(crate) fn joins(board: &Board, design: Option<&Design>) -> Joins {
         let own: Option<Vec<Role>> = from.parts.iter().map(|&p| role(board, &roles, p)).collect();
         let Some(own) = own else { continue };
         let to = resistors.iter().filter(|to| {
-            to.package == from.package && !near_by(to.value, from.value) && near.iter().all(|j| j.names != to.names)
+            to.package == from.package && !to.parts.iter().any(|&p| is_exact(&board.footprints[p])) && !near_by(to.value, from.value) && near.iter().all(|j| j.names != to.names)
                 && own.iter().all(|r| may(r, from.value, to.value))
         });
         let to = to.filter_map(|to| Some((to, fields_to(&fields, from, to, false)?)));

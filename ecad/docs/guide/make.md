@@ -54,7 +54,7 @@ Small things make a board much dearer: one thin hole, a few parts on the back, t
 | special | smaller than its page allows, so ask first |
 
 - **Values:** only resistors whose exact value doesn't matter are offered, such as those beside a light or those that hold a pin high. Take
-  the tick away from parts that have to stay.
+  the tick away from parts that have to stay. What the part itself costs is not counted, so look at its order number.
 - **Amounts** are shown only where a factory has them on a public page, with the day they were read. They change. Tick
   **Prices of my own factory** and type in yours; they stay for all boards and count more.
 - **Fewer layers:** this is a guess from the connections and signals. Try it on a copy before you believe it.
