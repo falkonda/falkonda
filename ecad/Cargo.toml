@@ -32,6 +32,7 @@ ecad-remarks = { path = "crates/remarks" }
 ecad-renew = { path = "crates/renew" }
 ecad-fab = { path = "crates/fab" }
 ecad-paper = { path = "crates/paper" }
+ecad-clipper = { path = "crates/clipper" }
 ecad-poly = { path = "crates/poly" }
 ecad-fill = { path = "crates/fill" }
 ecad-flex = { path = "crates/flex" }
@@ -147,6 +148,9 @@ opt-level = 1
 # What people download: small, without anything for debugging.
 # Its tests follow fields for thousands of steps.
 [profile.dev.package.ecad-fields]
+opt-level = 3
+
+[profile.dev.package.ecad-clipper]
 opt-level = 3
 
 [profile.dev.package.ecad-noise]

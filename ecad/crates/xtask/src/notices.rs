@@ -28,7 +28,7 @@ struct Piece {
     of: &'static [&'static str],
 }
 
-const PIECES: [Piece; 12] = [
+const PIECES: [Piece; 13] = [
     Piece { name: "KiCad", texts: &["xtask/notices/kicad.txt"], of: &[] },
     Piece {
         name: "Curves, triangles and points in areas after KiCad",
@@ -64,6 +64,11 @@ const PIECES: [Piece; 12] = [
         name: "Barcodes after Zint",
         texts: &["barcode/ZINT-LICENSE"],
         of: &["barcode/ZINT-LICENSE"],
+    },
+    Piece {
+        name: "Joining and cutting polygons: clipper2-rust by Lars Brubaker, after Clipper2 by Angus Johnson",
+        texts: &["clipper/LICENSE"],
+        of: &["clipper/LICENSE"],
     },
     Piece {
         name: "Triangles after delaunator",

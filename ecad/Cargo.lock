@@ -466,15 +466,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "clipper2-rust"
-version = "2.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b03cc4a399b57b5e27e43a11614e1ad83244ea444603cdb7dce23a52b697ca4"
-dependencies = [
- "num-traits",
-]
-
-[[package]]
 name = "cmake"
 version = "0.1.58"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1403,6 +1394,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-clipper"
+version = "0.2.0"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "ecad-collection"
 version = "0.2.0"
 dependencies = [
@@ -2205,7 +2203,7 @@ dependencies = [
 name = "ecad-poly"
 version = "0.2.0"
 dependencies = [
- "clipper2-rust",
+ "ecad-clipper",
  "ecad-geom",
 ]
 

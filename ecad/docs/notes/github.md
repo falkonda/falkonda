@@ -16,7 +16,7 @@
 - Only GitHub's own actions (`actions/...`) are used, the organization allows no others; other programs are fetched by version, with their checksum
   where there is one.
 - `dependabot.yml` asks for newer libraries once a month, small steps only, and for security holes at once. Green checks
-  are not enough to merge one: look in the notes why a version is pinned (`clipper2-rust` must stay at 2.0.0).
+  are not enough to merge one: look in the notes why a version is pinned.
 - `falkonda/falkonda` names its contents by SHA-256. Cargo can't take a repository like that as a dependency by git, nor `cargo install --git`: clone
   it and use paths.
 - Reports, ideas and questions about all of Falkonda go into the issues of `falkonda/falkonda`, whose forms ask what it is about. "New issue" in the

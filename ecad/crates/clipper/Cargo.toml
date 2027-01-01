@@ -1,0 +1,16 @@
+[package]
+name = "ecad-clipper"
+description = "Joins, cuts and grows polygons: clipper2-rust 2.0.0 by Lars Brubaker, after Clipper2 by Angus Johnson, changed for speed"
+version.workspace = true
+edition = "2021"
+license = "BSL-1.0"
+rust-version.workspace = true
+
+[dependencies]
+num-traits = "0.2"
+
+[features]
+using_z = []
+
+[lints]
+workspace = true

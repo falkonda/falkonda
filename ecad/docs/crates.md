@@ -15,6 +15,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `text` | KiCad's stroke font |
 | `scene`, `render` | Turns boards and schematic pages into shapes and draws them, on the graphics card or on the processor |
 | `app` | The desktop window: look around boards and schematics, search them, change and save them, lay tracks, and go from one to the other |
+| `clipper` | Joining and cutting itself: clipper2-rust 2.0.0, made faster |
 | `poly` | Joins, cuts and grows polygons, with the same points as KiCad |
 | `shape` | The outlines of everything on a board, the distances between them, the board's edge and courtyards |
 | `compute` | How much of the computer heavy work may use |

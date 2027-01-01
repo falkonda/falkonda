@@ -3,10 +3,10 @@
 
 use crate::fracture::split_at_bridges;
 use crate::{PolySet, Polygon, Ring, ring_area, segments_for};
-use clipper2_rust::core::{FillRule, Path64, Paths64, Point64};
-use clipper2_rust::engine::ClipType;
-use clipper2_rust::engine_public::{Clipper64, PolyTree64};
-use clipper2_rust::offset::{ClipperOffset, EndType, JoinType};
+use ecad_clipper::core::{FillRule, Path64, Paths64, Point64};
+use ecad_clipper::engine::ClipType;
+use ecad_clipper::engine_public::{Clipper64, PolyTree64};
+use ecad_clipper::offset::{ClipperOffset, EndType, JoinType};
 use ecad_geom::{Nm, Pt, pt};
 use std::f64::consts::PI;
 
