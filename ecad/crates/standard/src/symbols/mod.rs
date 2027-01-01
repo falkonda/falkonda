@@ -140,6 +140,386 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("amplifier_audio.txt")),
         },
         Symbols {
+            name: "CPU",
+            description: "Processors",
+            symbols: table::read(include_str!("cpu.txt")),
+        },
+        Symbols {
+            name: "CPU_NXP_6800",
+            description: "Processors, NXP 6800",
+            symbols: table::read(include_str!("cpu_nxp_6800.txt")),
+        },
+        Symbols {
+            name: "CPU_NXP_68000",
+            description: "Processors, NXP 68000",
+            symbols: table::read(include_str!("cpu_nxp_68000.txt")),
+        },
+        Symbols {
+            name: "CPU_NXP_IMX",
+            description: "Processors, NXP IMX",
+            symbols: table::read(include_str!("cpu_nxp_imx.txt")),
+        },
+        Symbols {
+            name: "CPU_PowerPC",
+            description: "Processors, PowerPC",
+            symbols: table::read(include_str!("cpu_powerpc.txt")),
+        },
+        Symbols {
+            name: "DSP_AnalogDevices",
+            description: "Signal processors by AnalogDevices",
+            symbols: table::read(include_str!("dsp_analogdevices.txt")),
+        },
+        Symbols {
+            name: "DSP_Freescale",
+            description: "Signal processors by Freescale",
+            symbols: table::read(include_str!("dsp_freescale.txt")),
+        },
+        Symbols {
+            name: "DSP_Microchip_DSPIC33",
+            description: "Signal processors by Microchip DSPIC33",
+            symbols: table::read(include_str!("dsp_microchip_dspic33.txt")),
+        },
+        Symbols {
+            name: "DSP_Motorola",
+            description: "Signal processors by Motorola",
+            symbols: table::read(include_str!("dsp_motorola.txt")),
+        },
+        Symbols {
+            name: "DSP_Texas",
+            description: "Signal processors by Texas",
+            symbols: table::read(include_str!("dsp_texas.txt")),
+        },
+        Symbols {
+            name: "MCU_AnalogDevices",
+            description: "Microcontrollers by AnalogDevices",
+            symbols: table::read(include_str!("mcu_analogdevices.txt")),
+        },
+        Symbols {
+            name: "MCU_Cypress",
+            description: "Microcontrollers by Cypress",
+            symbols: table::read(include_str!("mcu_cypress.txt")),
+        },
+        Symbols {
+            name: "MCU_Dialog",
+            description: "Microcontrollers by Dialog",
+            symbols: table::read(include_str!("mcu_dialog.txt")),
+        },
+        Symbols {
+            name: "MCU_Espressif",
+            description: "Microcontrollers by Espressif",
+            symbols: table::read(include_str!("mcu_espressif.txt")),
+        },
+        Symbols {
+            name: "MCU_Intel",
+            description: "Microcontrollers by Intel",
+            symbols: table::read(include_str!("mcu_intel.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_8051",
+            description: "Microcontrollers by Microchip, 8051",
+            symbols: table::read(include_str!("mcu_microchip_8051.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_ATmega",
+            description: "Microcontrollers by Microchip, ATmega",
+            symbols: table::read(include_str!("mcu_microchip_atmega.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_ATtiny",
+            description: "Microcontrollers by Microchip, ATtiny",
+            symbols: table::read(include_str!("mcu_microchip_attiny.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_AVR",
+            description: "Microcontrollers by Microchip, AVR",
+            symbols: table::read(include_str!("mcu_microchip_avr.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_AVR_Dx",
+            description: "Microcontrollers by Microchip, AVR_Dx",
+            symbols: table::read(include_str!("mcu_microchip_avr_dx.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_PIC10",
+            description: "Microcontrollers by Microchip, PIC10",
+            symbols: table::read(include_str!("mcu_microchip_pic10.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_PIC12",
+            description: "Microcontrollers by Microchip, PIC12",
+            symbols: table::read(include_str!("mcu_microchip_pic12.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_PIC16",
+            description: "Microcontrollers by Microchip, PIC16",
+            symbols: table::read(include_str!("mcu_microchip_pic16.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_PIC18",
+            description: "Microcontrollers by Microchip, PIC18",
+            symbols: table::read(include_str!("mcu_microchip_pic18.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_PIC24",
+            description: "Microcontrollers by Microchip, PIC24",
+            symbols: table::read(include_str!("mcu_microchip_pic24.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_PIC32",
+            description: "Microcontrollers by Microchip, PIC32",
+            symbols: table::read(include_str!("mcu_microchip_pic32.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_SAMA",
+            description: "Microcontrollers by Microchip, SAMA",
+            symbols: table::read(include_str!("mcu_microchip_sama.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_SAMD",
+            description: "Microcontrollers by Microchip, SAMD",
+            symbols: table::read(include_str!("mcu_microchip_samd.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_SAME",
+            description: "Microcontrollers by Microchip, SAME",
+            symbols: table::read(include_str!("mcu_microchip_same.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_SAML",
+            description: "Microcontrollers by Microchip, SAML",
+            symbols: table::read(include_str!("mcu_microchip_saml.txt")),
+        },
+        Symbols {
+            name: "MCU_Microchip_SAMV",
+            description: "Microcontrollers by Microchip, SAMV",
+            symbols: table::read(include_str!("mcu_microchip_samv.txt")),
+        },
+        Symbols {
+            name: "MCU_Module",
+            description: "Boards and modules with a processor",
+            symbols: table::read(include_str!("mcu_module.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_ColdFire",
+            description: "Microcontrollers by NXP, ColdFire",
+            symbols: table::read(include_str!("mcu_nxp_coldfire.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_HC11",
+            description: "Microcontrollers by NXP, HC11",
+            symbols: table::read(include_str!("mcu_nxp_hc11.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_HC12",
+            description: "Microcontrollers by NXP, HC12",
+            symbols: table::read(include_str!("mcu_nxp_hc12.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_HCS12",
+            description: "Microcontrollers by NXP, HCS12",
+            symbols: table::read(include_str!("mcu_nxp_hcs12.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_Kinetis",
+            description: "Microcontrollers by NXP, Kinetis",
+            symbols: table::read(include_str!("mcu_nxp_kinetis.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_LPC",
+            description: "Microcontrollers by NXP, LPC",
+            symbols: table::read(include_str!("mcu_nxp_lpc.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_MAC7100",
+            description: "Microcontrollers by NXP, MAC7100",
+            symbols: table::read(include_str!("mcu_nxp_mac7100.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_MCore",
+            description: "Microcontrollers by NXP, MCore",
+            symbols: table::read(include_str!("mcu_nxp_mcore.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_NTAG",
+            description: "Microcontrollers by NXP, NTAG",
+            symbols: table::read(include_str!("mcu_nxp_ntag.txt")),
+        },
+        Symbols {
+            name: "MCU_NXP_S08",
+            description: "Microcontrollers by NXP, S08",
+            symbols: table::read(include_str!("mcu_nxp_s08.txt")),
+        },
+        Symbols {
+            name: "MCU_Nordic",
+            description: "Microcontrollers by Nordic",
+            symbols: table::read(include_str!("mcu_nordic.txt")),
+        },
+        Symbols {
+            name: "MCU_Parallax",
+            description: "Microcontrollers by Parallax",
+            symbols: table::read(include_str!("mcu_parallax.txt")),
+        },
+        Symbols {
+            name: "MCU_Puya",
+            description: "Microcontrollers by Puya",
+            symbols: table::read(include_str!("mcu_puya.txt")),
+        },
+        Symbols {
+            name: "MCU_RaspberryPi",
+            description: "Microcontrollers by RaspberryPi",
+            symbols: table::read(include_str!("mcu_raspberrypi.txt")),
+        },
+        Symbols {
+            name: "MCU_Renesas_Synergy_S1",
+            description: "Microcontrollers by Renesas Synergy S1",
+            symbols: table::read(include_str!("mcu_renesas_synergy_s1.txt")),
+        },
+        Symbols {
+            name: "MCU_STC",
+            description: "Microcontrollers by STC",
+            symbols: table::read(include_str!("mcu_stc.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32C0",
+            description: "Microcontrollers by ST, STM32C0",
+            symbols: table::read(include_str!("mcu_st_stm32c0.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32F0",
+            description: "Microcontrollers by ST, STM32F0",
+            symbols: table::read(include_str!("mcu_st_stm32f0.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32F1",
+            description: "Microcontrollers by ST, STM32F1",
+            symbols: table::read(include_str!("mcu_st_stm32f1.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32F2",
+            description: "Microcontrollers by ST, STM32F2",
+            symbols: table::read(include_str!("mcu_st_stm32f2.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32F3",
+            description: "Microcontrollers by ST, STM32F3",
+            symbols: table::read(include_str!("mcu_st_stm32f3.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32F4",
+            description: "Microcontrollers by ST, STM32F4",
+            symbols: table::read(include_str!("mcu_st_stm32f4.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32F7",
+            description: "Microcontrollers by ST, STM32F7",
+            symbols: table::read(include_str!("mcu_st_stm32f7.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32G0",
+            description: "Microcontrollers by ST, STM32G0",
+            symbols: table::read(include_str!("mcu_st_stm32g0.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32G4",
+            description: "Microcontrollers by ST, STM32G4",
+            symbols: table::read(include_str!("mcu_st_stm32g4.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32H5",
+            description: "Microcontrollers by ST, STM32H5",
+            symbols: table::read(include_str!("mcu_st_stm32h5.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32H7",
+            description: "Microcontrollers by ST, STM32H7",
+            symbols: table::read(include_str!("mcu_st_stm32h7.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32L0",
+            description: "Microcontrollers by ST, STM32L0",
+            symbols: table::read(include_str!("mcu_st_stm32l0.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32L1",
+            description: "Microcontrollers by ST, STM32L1",
+            symbols: table::read(include_str!("mcu_st_stm32l1.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32L4",
+            description: "Microcontrollers by ST, STM32L4",
+            symbols: table::read(include_str!("mcu_st_stm32l4.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32L5",
+            description: "Microcontrollers by ST, STM32L5",
+            symbols: table::read(include_str!("mcu_st_stm32l5.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32MP1",
+            description: "Microcontrollers by ST, STM32MP1",
+            symbols: table::read(include_str!("mcu_st_stm32mp1.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32U0",
+            description: "Microcontrollers by ST, STM32U0",
+            symbols: table::read(include_str!("mcu_st_stm32u0.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32U5",
+            description: "Microcontrollers by ST, STM32U5",
+            symbols: table::read(include_str!("mcu_st_stm32u5.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32WB",
+            description: "Microcontrollers by ST, STM32WB",
+            symbols: table::read(include_str!("mcu_st_stm32wb.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM32WL",
+            description: "Microcontrollers by ST, STM32WL",
+            symbols: table::read(include_str!("mcu_st_stm32wl.txt")),
+        },
+        Symbols {
+            name: "MCU_ST_STM8",
+            description: "Microcontrollers by ST, STM8",
+            symbols: table::read(include_str!("mcu_st_stm8.txt")),
+        },
+        Symbols {
+            name: "MCU_SiFive",
+            description: "Microcontrollers by SiFive",
+            symbols: table::read(include_str!("mcu_sifive.txt")),
+        },
+        Symbols {
+            name: "MCU_SiliconLabs",
+            description: "Microcontrollers by SiliconLabs",
+            symbols: table::read(include_str!("mcu_siliconlabs.txt")),
+        },
+        Symbols {
+            name: "MCU_Texas",
+            description: "Microcontrollers by Texas Instruments",
+            symbols: table::read(include_str!("mcu_texas.txt")),
+        },
+        Symbols {
+            name: "MCU_Texas_MSP430",
+            description: "Microcontrollers by Texas Instruments, MSP430",
+            symbols: table::read(include_str!("mcu_texas_msp430.txt")),
+        },
+        Symbols {
+            name: "MCU_Texas_SimpleLink",
+            description: "Microcontrollers by Texas Instruments, SimpleLink",
+            symbols: table::read(include_str!("mcu_texas_simplelink.txt")),
+        },
+        Symbols {
+            name: "MCU_Trident",
+            description: "Microcontrollers by Trident",
+            symbols: table::read(include_str!("mcu_trident.txt")),
+        },
+        Symbols {
+            name: "MCU_WCH_RiscV",
+            description: "Microcontrollers by WCH RiscV",
+            symbols: table::read(include_str!("mcu_wch_riscv.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),

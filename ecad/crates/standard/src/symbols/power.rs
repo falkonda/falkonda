@@ -54,6 +54,7 @@ fn power(
             number: "1".to_owned(),
             size: 1.27,
             is_hidden: false,
+            others: Vec::new(),
         }],
     }
     .file()

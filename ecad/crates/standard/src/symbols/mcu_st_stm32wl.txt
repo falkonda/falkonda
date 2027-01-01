@@ -1,0 +1,64 @@
+# Microcontrollers. How this is written stands in device.txt.
+$box1 = P -20.32,38.1 20.32,-35.56
+$box2 = P -22.86,45.72 22.86,-45.72
+$a1 = ADC_IN2,COMP1_INM,COMP2_INM,DEBUG_JTDO-SWO,DEBUG_RF-DTB1,PWR_WKUP3,RTC_TAMP_IN3,SPI1_SCK,TIM2_CH2,USART1_DE,USART1_RTS
+$a2 = ADC_IN3,COMP1_INP,COMP2_INP,DEBUG_JTRST,DEBUG_RF-LDORDY,I2C3_SDA,SPI1_MISO,TIM17_BKIN,USART1_CTS,USART1_NSS
+$a3 = COMP2_OUT,I2C1_SMBA,LPTIM1_IN1,SPI1_MOSI,TIM16_BKIN,USART1_CK
+$a4 = I2C1_SCL,LPTIM1_ETR,TIM16_CH1N,USART1_TX
+$a5 = I2C1_SDA,LPTIM1_IN2,PWR_PVD_IN,TIM17_CH1N,TIM1_BKIN,USART1_RX
+$a6 = I2C1_SCL,TIM16_CH1,TIM1_CH2N
+$a7 = COMP1_OUT,DEBUG_PWR-REGLP1S,I2C3_SMBA,I2S_CKIN,PWR_WKUP1,RTC_TAMP_IN2,TIM2_CH1,TIM2_ETR,USART2_CTS,USART2_NSS
+$a8 = DEBUG_PWR-REGLP2S,I2C1_SMBA,LPTIM3_OUT,LPUART1_RTS,SPI1_SCK,TIM2_CH2,USART2_DE,USART2_RTS
+$a9 = COMP2_OUT,DEBUG_PWR-LDORDY,LPUART1_TX,RCC_LSCO,TIM2_CH3,USART2_TX
+$a10 = I2S2_MCK,LPUART1_RX,TIM2_CH4,USART2_RX
+$a11 = DEBUG_SUBGHZSPI-NSSOUT,LPTIM1_OUT,LPTIM2_OUT,RTC_OUT2,SPI1_NSS,USART2_CK
+$a12 = DEBUG_SUBGHZSPI-SCKOUT,LPTIM2_ETR,SPI1_SCK,SPI2_MISO,TIM2_CH1,TIM2_ETR
+$a13 = DEBUG_SUBGHZSPI-MISOOUT,I2C2_SMBA,LPUART1_CTS,SPI1_MISO,TIM16_CH1,TIM1_BKIN
+$a14 = COMP2_OUT,DEBUG_SUBGHZSPI-MOSIOUT,I2C3_SCL,SPI1_MOSI,TIM17_CH1,TIM1_CH1N
+$a15 = I2S2_CK,LPTIM2_OUT,RCC_MCO,SPI2_SCK,TIM1_CH1,USART1_CK
+$a16 = DAC_EXTI9,I2C1_SCL,I2S2_CK,I2S2_WS,SPI2_NSS,SPI2_SCK,TIM1_CH2,USART1_TX
+$a17 = RCC_OSC_IN
+$a18 = RCC_OSC_OUT
+$a19 = COMP1_OUT,VDDTCXO
+$a20 = ADC_IN4,COMP1_INP,COMP2_INM,DEBUG_RF-SMPSRDY,I2C3_SMBA,LPTIM1_OUT,SPI1_NSS
+$a21 = I2C3_SMBA,I2S2_WS,LPUART1_RTS,SPI2_NSS,TIM1_BKIN
+$a22 = ADC_IN6,COMP1_INM,COMP2_INM,DAC_OUT1,DEBUG_RF-HSE32RDY,I2C1_SDA,I2S2_SD,RTC_REFIN,SPI2_MOSI,TIM17_BKIN,TIM1_CH3,USART1_RX
+$a23 = ADC_EXTI11,ADC_IN7,COMP1_INM,COMP2_INM,DEBUG_RF-NRESET,I2C2_SDA,LPTIM3_ETR,SPI1_MISO,TIM1_BKIN2,TIM1_CH4,USART1_CTS,USART1_NSS
+$a24 = ADC_IN8,DEBUG_RF-BUSY,I2C2_SCL,LPTIM3_IN1,SPI1_MOSI,TIM1_ETR,USART1_DE,USART1_RTS
+$a25 = ADC_IN9,DEBUG_JTMS-SWDIO,I2C2_SMBA,IR_OUT
+$a26 = PWR_WKUP2,RTC_OUT1,RTC_TAMP_IN1,RTC_TS
+$a27 = RCC_OSC32_IN
+$a28 = RCC_OSC32_OUT
+$a29 = ADC_IN10,DEBUG_JTCK-SWCLK,I2C1_SMBA,LPTIM1_OUT
+$a30 = ADC_IN11,COMP1_INM,COMP2_INP,DEBUG_JTDI,I2C2_SDA,SPI1_NSS,TIM2_CH1,TIM2_ETR
+$a31 = I2C2_SCL,I2S2_SD,SPI2_MOSI,TIM1_CH3N
+$a32 = VREFBUF_OUT
+$a33 = DAC_EXTI9,I2C1_SDA,I2S2_WS,IR_OUT,SPI2_NSS,TIM17_CH1,TIM1_CH3N
+$a34 = ADC_IN1,I2C3_SDA,I2S2_MCK,SPI2_MISO,TIM1_CH2N
+$a35 = LPTIM1_IN2,SPI2_MISO
+$a36 = I2S2_SD,LPTIM1_ETR,LPTIM2_ETR,SPI2_MOSI
+$a37 = ADC_IN0,I2C3_SCL,I2S2_CK,LPUART1_CTS,SPI2_SCK,TIM1_CH1N
+$a38 = ADC_IN5,COMP2_INP,LPTIM2_IN1,LPUART1_DE,LPUART1_RTS
+$a39 = I2C3_SDA,I2S2_SD,LPTIM1_OUT,LPUART1_TX,SPI2_MOSI
+$a40 = I2C3_SCL,LPTIM1_IN1,LPTIM2_IN1,LPUART1_RX
+$a41 = I2S2_MCK
+$a42 = ADC_EXTI11,COMP2_OUT,I2C3_SDA,LPUART1_TX,TIM2_CH4
+$a43 = COMP1_OUT,I2C3_SCL,I2S2_CK,LPUART1_RX,SPI2_SCK,TIM2_CH3
+$pSTM32WL54CCUx = 1=PB3::a1@22.86,-15.24l2.54bidirectional 2=PB4::a2@22.86,-17.78l2.54bidirectional 3=PB5::a3@22.86,-20.32l2.54bidirectional 4=PB6::a4@22.86,-22.86l2.54bidirectional 5=PB7::a5@22.86,-25.4l2.54bidirectional 6=PB8::a6@22.86,-27.94l2.54bidirectional 7=PA0::a7@22.86,33.02l2.54bidirectional 8=PA1::a8@22.86,30.48l2.54bidirectional 9=PA2::a9@22.86,27.94l2.54bidirectional 10=PA3::a10@22.86,25.4l2.54bidirectional 11=VDD@-5.08,40.64d2.54power_in 12=PA4::a11@22.86,22.86l2.54bidirectional 13=PA5::a12@22.86,20.32l2.54bidirectional 14=PA6::a13@22.86,17.78l2.54bidirectional 15=PA7::a14@22.86,15.24l2.54bidirectional 16=PA8::a15@22.86,12.7l2.54bidirectional 17=PA9::a16@22.86,10.16l2.54bidirectional 18=NRST@-22.86,33.02r2.54input 19=PH3@-22.86,-5.08r2.54bidirectional 20=RFI_P@-22.86,5.08r2.54bidirectional 21=RFI_N@-22.86,7.62r2.54bidirectional 22=RFO_LP@-22.86,0r2.54bidirectional 23=RFO_HP@-22.86,2.54r2.54bidirectional 24=VR_PA@-22.86,25.4r2.54power_in 25=VDDPA@2.54,40.64d2.54power_in 26=OSC_IN::a17@-22.86,20.32r2.54input 27=OSC_OUT::a18@-22.86,17.78r2.54input 28=VDDRF@5.08,40.64d2.54power_in 29=VDDRF1V55@7.62,40.64d2.54power_in 30=PB0::a19@22.86,-10.16l2.54bidirectional 31=PB2::a20@22.86,-12.7l2.54bidirectional 32=PB12::a21@22.86,-30.48l2.54bidirectional 33=PA10::a22@22.86,7.62l2.54bidirectional 34=PA11::a23@22.86,5.08l2.54bidirectional 35=PA12::a24@22.86,2.54l2.54bidirectional 36=PA13::a25@22.86,0l2.54bidirectional 37=VBAT@-7.62,40.64d2.54power_in 38=PC13::a26@-22.86,-10.16r2.54bidirectional 39=PC14::a27@-22.86,-12.7r2.54bidirectional 40=PC15::a28@-22.86,-15.24r2.54bidirectional 41=VDDA@0,40.64d2.54power_in 42=PA14::a29@22.86,-2.54l2.54bidirectional 43=PA15::a30@22.86,-5.08l2.54bidirectional 44=VDD@-2.54,40.64d2.54power_in 45=VFBSMPS@-22.86,12.7r2.54input 46=VDDSMPS@10.16,40.64d2.54power_in 47=VLXSMPS@-22.86,27.94r2.54power_in 48=VSSSMPS@2.54,-38.1u2.54power_in 49=VSS@0,-38.1u2.54power_in
+STM32WL54CCUx | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 29 I/O pins, second core Cortex-M0+, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+$pSTM32WL54JCIx = A1=VSSSMPS@2.54,-48.26u2.54power_in A2=VDDSMPS@12.7,48.26d2.54power_in A4=PA14::a29@25.4,5.08l2.54bidirectional A5=VDDA@2.54,48.26d2.54power_in A7=VDD@-7.62,48.26d2.54power_in A8=VBAT@-10.16,48.26d2.54power_in A9=PA12::a24@25.4,10.16l2.54bidirectional B1=VLXSMPS@-25.4,35.56r2.54power_in B2=VFBSMPS@-25.4,17.78r2.54input B3=PA15::a30@25.4,2.54l2.54bidirectional B4=PB15::a31@25.4,-40.64l2.54bidirectional B5=VREF+::a32@-25.4,33.02r2.54input B6=PC14::a27@-25.4,-25.4r2.54bidirectional B7=VSS@-2.54,-48.26u2.54power_in B8=PA13::a25@25.4,7.62l2.54bidirectional B9=PA11::a23@25.4,12.7l2.54bidirectional C1=PB3::a1@25.4,-10.16l2.54bidirectional C2=PB4::a2@25.4,-12.7l2.54bidirectional C3=PB7::a5@25.4,-20.32l2.54bidirectional C4=PB9::a33@25.4,-25.4l2.54bidirectional C5=PC15::a28@-25.4,-27.94r2.54bidirectional C6=PB14::a34@25.4,-38.1l2.54bidirectional C7=PC13::a26@-25.4,-22.86r2.54bidirectional C8=PA10::a22@25.4,15.24l2.54bidirectional D2=PB5::a3@25.4,-15.24l2.54bidirectional D3=PB8::a6@25.4,-22.86l2.54bidirectional D4=PC2::a35@-25.4,-10.16r2.54bidirectional D5=PC3::a36@-25.4,-12.7r2.54bidirectional D6=PA0::a7@25.4,40.64l2.54bidirectional D7=PB13::a37@25.4,-35.56l2.54bidirectional D8=PB2::a20@25.4,-7.62l2.54bidirectional D9=VSS@-2.54,-48.26u2.54hidden E1=PB6::a4@25.4,-17.78l2.54bidirectional E2=VDD@-5.08,48.26d2.54power_in E3=VSS@-2.54,-48.26u2.54hidden E4=PC5@-25.4,-17.78r2.54bidirectional E5=PA9::a16@25.4,17.78l2.54bidirectional E6=PB12::a21@25.4,-33.02l2.54bidirectional E7=PB1::a38@25.4,-5.08l2.54bidirectional E8=VDDRF@7.62,48.26d2.54power_in E9=VDD@-2.54,48.26d2.54power_in F1=PC1::a39@-25.4,-7.62r2.54bidirectional F2=PC0::a40@-25.4,-5.08r2.54bidirectional F3=PC4@-25.4,-15.24r2.54bidirectional F4=PA6::a13@25.4,25.4l2.54bidirectional F5=NRST@-25.4,40.64r2.54input F6=PB0::a19@25.4,-2.54l2.54bidirectional F7=VDDRF1V55@10.16,48.26d2.54power_in F8=OSC_OUT::a18@-25.4,22.86r2.54input G2=PC6::a41@-25.4,-20.32r2.54bidirectional G3=PA1::a8@25.4,38.1l2.54bidirectional G4=PB11::a42@25.4,-30.48l2.54bidirectional G5=VSS@-2.54,-48.26u2.54hidden G6=VSSRF@0,-48.26u2.54power_in G7=VSSRF@0,-48.26u2.54hidden G8=VSSRF@0,-48.26u2.54hidden G9=OSC_IN::a17@-25.4,25.4r2.54input H1=PA3::a10@25.4,33.02l2.54bidirectional H2=PA2::a9@25.4,35.56l2.54bidirectional H3=PA7::a14@25.4,22.86l2.54bidirectional H4=PB10::a43@25.4,-27.94l2.54bidirectional H5=VDD@0,48.26d2.54power_in H6=VSSRF@0,-48.26u2.54hidden H7=RFI_N@-25.4,12.7r2.54bidirectional H8=VDDPA@5.08,48.26d2.54power_in H9=VR_PA@-25.4,30.48r2.54power_in J1=PA4::a11@25.4,30.48l2.54bidirectional J2=PA5::a12@25.4,27.94l2.54bidirectional J3=PA8::a15@25.4,20.32l2.54bidirectional J5=PH3@-25.4,0r2.54bidirectional J6=RFI_P@-25.4,10.16r2.54bidirectional J8=RFO_LP@-25.4,5.08r2.54bidirectional J9=RFO_HP@-25.4,7.62r2.54bidirectional
+STM32WL54JCIx | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 43 I/O pins, second core Cortex-M0+, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm
+STM32WL55CCUx | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 29 I/O pins, second core Cortex-M0+, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless LoRa | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+STM32WL55JCIx | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 43 I/O pins, second core Cortex-M0+, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless LoRa | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm
+STM32WLE4C8Ux | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 64kB flash, 20kB RAM, 1.8V to 3.6V, 29 I/O pins, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+STM32WLE4CBUx | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 128kB flash, 48kB RAM, 1.8V to 3.6V, 29 I/O pins, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+STM32WLE4CCUx | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 29 I/O pins, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+STM32WLE4J8Ix | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 64kB flash, 20kB RAM, 1.8V to 3.6V, 43 I/O pins, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm
+STM32WLE4JBIx | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 128kB flash, 48kB RAM, 1.8V to 3.6V, 43 I/O pins, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm
+STM32WLE4JCIx | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 43 I/O pins, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm
+STM32WLE5C8Ux | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 64kB flash, 20kB RAM, 1.8V to 3.6V, 29 I/O pins, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless LoRa | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+STM32WLE5CBUx | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 128kB flash, 48kB RAM, 1.8V to 3.6V, 29 I/O pins, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless LoRa | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+STM32WLE5CCUx | U all | $pSTM32WL54CCUx | $box1 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 29 I/O pins, radio below 1GHz, QFN-48 | MCU 32 bit ARM ST STM32 wireless LoRa | QFN*1EP*7x7mm*P0.5mm* | Package_DFN_QFN:QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm
+STM32WLE5J8Ix | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 64kB flash, 20kB RAM, 1.8V to 3.6V, 43 I/O pins, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless LoRa | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm
+STM32WLE5JBIx | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 128kB flash, 48kB RAM, 1.8V to 3.6V, 43 I/O pins, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless LoRa | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm
+STM32WLE5JCIx | U all | $pSTM32WL54JCIx | $box2 | Microcontroller, Cortex-M4, 48MHz, 256kB flash, 64kB RAM, 1.8V to 3.6V, 43 I/O pins, radio below 1GHz, UFBGA-73 | MCU 32 bit ARM ST STM32 wireless LoRa | ST*UFBGA*5x5mm*Layout9x9*P0.5mm* | Package_BGA:ST_UFBGA-73_5x5mm_Layout9x9_P0.5mm

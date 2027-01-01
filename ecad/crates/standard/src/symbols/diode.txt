@@ -1145,7 +1145,7 @@ STTH212S
 BYV79-100
 BYV79-150
 BYV79-200
-@ diode KAN | very fast rectifier diode | TO-220-2 | Package_TO_SOT_THT:TO-220-2_Vertical | TO?220*2* | https://www.st.com/resource/en/datasheet/stth2002.pdf |
+@ diode KA | very fast rectifier diode | TO-220-2 | Package_TO_SOT_THT:TO-220-2_Vertical | TO?220*2* | https://www.st.com/resource/en/datasheet/stth2002.pdf |
 STTH2002D
 @ diode NKA | very fast rectifier diode | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.st.com/resource/en/datasheet/stth2002.pdf |
 STTH2002G

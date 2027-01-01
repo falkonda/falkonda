@@ -1680,10 +1680,10 @@ Q_NMOS_GSSD
 @ nmos GDSSD | N-channel MOSFET with a second source pin for the driver | PG-HSOF-8-2 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-2 | Infineon*PG*HSOF* | https://www.infineon.com/assets/row/public/documents/24/49/infineon-ipt60r055cm8-datasheet-en.pdf |
 IPT60R055CM8
 
-@ nmos DG1S1G2S2 | two N-channel MOSFETs with one drain | DirectFET SA | Package_DirectFET:DirectFET_SA | DirectFET*SA* | https://www.infineon.com/dgdl/irf6802sdpbf.pdf?fileId=5546d462533600a4015355f0a3021ab2 |
+@ nmos DG1S1G2S2 | two N-channel MOSFETs with one drain | DirectFET SA |  | DirectFET*SA* | https://www.infineon.com/dgdl/irf6802sdpbf.pdf?fileId=5546d462533600a4015355f0a3021ab2 |
 IRF6802SD
 
-@ nmos DG1S1G2S2 | two N-channel MOSFETs with one drain | DirectFET SA | Package_DirectFET:DirectFET_SA | DirectFET*SA* | https://www.infineon.com/dgdl/irl6297sdpbf.pdf?fileId=5546d462533600a40153565ff22f2575 |
+@ nmos DG1S1G2S2 | two N-channel MOSFETs with one drain | DirectFET SA |  | DirectFET*SA* | https://www.infineon.com/dgdl/irl6297sdpbf.pdf?fileId=5546d462533600a40153565ff22f2575 |
 IRL6297SD
 
 @ nmos SSSGDx4_3 | N-channel MOSFET | MSOP-8 | Package_SO:MSOP-8_3x3mm_P0.65mm | MSOP*3x3mm*P0.65mm* | http://www.irf.com/product-info/datasheets/data/irf7607pbf.pdf |

@@ -96,6 +96,7 @@ fn draw(
                 number: number.clone(),
                 size: 1.27,
                 is_hidden: false,
+                others: Vec::new(),
             });
         }
     }
@@ -148,6 +149,7 @@ fn leg_below(at: (f64, f64), length: f64, name: &str, number: &str) -> Leg {
         number: number.to_owned(),
         size: 1.27,
         is_hidden: false,
+        others: Vec::new(),
     }
 }
 

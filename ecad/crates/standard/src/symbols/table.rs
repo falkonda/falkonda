@@ -1,7 +1,7 @@
 //! Symbols that stand in tables: see `device.txt` for how one is written.
 
 use super::figures::draw;
-use super::sign::{Leg, Point, Shape, Sign, Tell};
+use super::sign::{Leg, Other, Point, Shape, Sign, Tell};
 use std::collections::HashMap;
 
 pub(crate) type Legs = Vec<Leg>;
@@ -103,6 +103,7 @@ fn leg(word: &str) -> Leg {
             number: number.to_owned(),
             size: 1.27,
             is_hidden: rest.ends_with("hidden"),
+            others: Vec::new(),
         })
     };
     read().unwrap_or_else(|| panic!("{word:?} is no pin"))
@@ -110,6 +111,16 @@ fn leg(word: &str) -> Leg {
 
 pub(crate) fn legs(words: &str) -> Legs {
     words.split_whitespace().map(leg).collect()
+}
+
+/// What a pin can be besides: `NAME` or `NAME:kind:look`, with commas between.
+fn others(text: &'static str) -> Vec<Other> {
+    let one = |word: &'static str| {
+        let mut word = word.split(':');
+        let name = word.next().unwrap_or_default();
+        (name, word.next().unwrap_or("bidirectional"), word.next().unwrap_or("line"))
+    };
+    text.split(',').map(one).collect()
 }
 
 /// Writes names smaller that would meet those of the other side, or leave the drawing.
@@ -147,11 +158,22 @@ fn fit(shape: &Shape, legs: &mut Legs) {
 }
 
 /// One part of several in a case. Behind ` // ` stands a second way to draw it, with its pins.
-pub(crate) fn unit(drawing: &str, pins: &str, is_full: bool) -> (Shape, Legs) {
+pub(crate) fn unit(
+    drawing: &str,
+    pins: &str,
+    is_full: bool,
+    shared: &HashMap<&str, &'static str>,
+) -> (Shape, Legs) {
     let mut looks = drawing.split(" // ").zip(pins.split(" // "));
     let mut one = || {
         let (d, p) = looks.next()?;
         let (shape, mut legs) = (draw(d, is_full), legs(p));
+        for leg in &mut legs {
+            let Some((name, key)) = leg.name.split_once("::") else { continue };
+            let text = shared.get(key).unwrap_or_else(|| panic!("no ${key}"));
+            leg.others = others(text);
+            leg.name = name.to_owned();
+        }
         fit(&shape, &mut legs);
         Some((shape, legs))
     };
@@ -217,7 +239,7 @@ pub(crate) fn sign(
 /// All symbols of a table. A line `$name = text` gives a name to pins or a drawing that many have.
 pub(crate) fn read(table: &'static str) -> Vec<File> {
     let mut out = Vec::new();
-    let mut shared: HashMap<&str, &str> = HashMap::new();
+    let mut shared: HashMap<&str, &'static str> = HashMap::new();
     for line in table.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
         if let Some((name, text)) = line.strip_prefix('$').and_then(|l| l.split_once(" = ")) {
             shared.insert(name, text);
@@ -269,7 +291,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
             let name = format!("{stem}{}", if is_full { "_Filled" } else { "" });
             // Several parts in one case.
             let units = drawing.split(" / ").zip(pins.split(" / "));
-            let mut units = units.map(|(d, p)| unit(d, p, is_full));
+            let mut units = units.map(|(d, p)| unit(d, p, is_full, &shared));
             let (shape, pins) = units.next().expect("splitting gives one at least");
             out.push(sign(name, kind, shape, pins, units.collect()));
         }

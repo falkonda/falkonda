@@ -26,6 +26,49 @@ const MISNAMED: [&str; 7] = [
     "6N139",
 ];
 
+/// The start of names, and what ours have instead of KiCad's footprint, which lacks pads for their pins.
+const OTHER_FOOTPRINT: [(&str, &str); 13] = [
+    // 28 pins.
+    ("PIC18F2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
+    ("PIC18LF2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
+    ("LT3430", "Package_SO:TSSOP-16-1EP_4.4x5mm_P0.65mm"),
+    // Pin 3 is left out, not pin 6.
+    ("LNK30", "Package_SO:PowerIntegrations_SO-8C"),
+    // Pin 6 is left out, not pin 7.
+    ("NCP107", "Package_DIP:DIP-8-N6_W7.62mm"),
+    // The tab is pin 4.
+    ("BCP53", "Package_TO_SOT_SMD:SOT-223"),
+    ("BCP56", "Package_TO_SOT_SMD:SOT-223"),
+    ("PBSS301PZ", "Package_TO_SOT_SMD:SOT-223"),
+    ("PZT3904", "Package_TO_SOT_SMD:SOT-223"),
+    ("PZT3906", "Package_TO_SOT_SMD:SOT-223"),
+    // Two transistors on a footprint for one. There is none for them yet.
+    ("IRF6802SD", ""),
+    ("IRL6297SD", ""),
+    // Nothing but a name for a case that has no third pin.
+    ("STTH2002D", "Package_TO_SOT_THT:TO-220-2_Vertical"),
+];
+
+/// What a pin has for a number that KiCad gave one of another case, with 48, 16 or 20 pins, or of none.
+fn renumbered(name: &str, number: &str) -> Option<String> {
+    let n: Option<u32> = number.parse().ok();
+    let down = |from: u32, by: u32| Some((n.filter(|n| *n >= from)? - by).to_string());
+    if name.starts_with("MC9S08A") && name.ends_with("xFGE") {
+        down(41, 4)
+    } else if ["DNE", "FQE", "PAE"]
+        .iter()
+        .any(|c| name.strip_suffix(c).is_some_and(|n| ["MC9S08QG4x", "MC9S08QG8x"].contains(&n)))
+    {
+        down(13, 8)
+    } else if name == "MSP430G2210ID" {
+        let place = [1, 4, 7, 14, 15, 16, 17, 20].iter().position(|p| Some(*p) == n)?;
+        Some((place + 1).to_string())
+    } else {
+        let is_one = ["17", "19", "27", "29"].iter().any(|n| name == format!("MSP430F52{n}IYFF"));
+        (is_one && number == "J7").then(|| "E6".to_owned())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 struct Pin {
     unit: String,
@@ -35,6 +78,14 @@ struct Pin {
     /// Where wires go, and the way to the part.
     at: Vec<f64>,
     is_hidden: bool,
+    /// What else it can be.
+    others: BTreeSet<String>,
+}
+
+impl Pin {
+    fn order(&self) -> (&str, &str, &[f64]) {
+        (&self.unit, &self.number, &self.at)
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -75,12 +126,13 @@ fn read(doc: &Doc) -> Read {
                 kind: format!("{} {}", word(pin, 0), word(pin, 1)),
                 at: (0..3).map(|i| word(at, i).parse().unwrap()).collect(),
                 is_hidden: is_hidden(pin),
+                others: (doc.find_all(pin, "alternate"))
+                    .map(|a| [0, 1, 2].map(|i| word(a, i)).join(" "))
+                    .collect(),
             });
         }
     }
-    pins.sort_by(|a, b| {
-        (&a.unit, &a.number, &a.at).partial_cmp(&(&b.unit, &b.number, &b.at)).unwrap()
-    });
+    pins.sort_by(|a, b| a.order().partial_cmp(&b.order()).unwrap());
     let [reference, footprint] = ["Reference", "Footprint"].map(|n| property(doc, n));
     let silent = ["pin_names", "pin_numbers"].map(|n| doc.find(symbol, n).is_some_and(is_hidden));
     let mut left_out = ["exclude_from_sim", "in_bom", "on_board"]
@@ -105,7 +157,7 @@ fn property(doc: &Doc, name: &str) -> String {
 #[ignore = "needs KiCad's libraries"]
 fn pins_are_where_kicad_has_them() {
     let folder = std::env::var("ECAD_KICAD_SYMBOLS").expect("ECAD_KICAD_SYMBOLS names the folder");
-    let (mut same, mut more, mut renamed, mut wrong) = (0, 0, 0, Vec::new());
+    let (mut same, mut more, mut renamed, mut moved, mut wrong) = (0, 0, 0, 0, Vec::new());
     for library in ecad_standard::symbols() {
         let kicads = Path::new(&folder).join(format!("{}.kicad_symdir", library.name));
         let names = std::fs::read_dir(&kicads).unwrap().map(|f| f.unwrap().path());
@@ -131,6 +183,27 @@ fn pins_are_where_kicad_has_them() {
             }
             let (ours, mut kicads) = (read(&Doc::parse(text.clone()).unwrap()), read(&theirs));
             [kicads.reference, kicads.footprint] = own;
+            let other = OTHER_FOOTPRINT
+                .iter()
+                .find(|(n, f)| name.starts_with(n) && (*f == ours.footprint || f.is_empty()));
+            if let Some((_, footprint)) = other {
+                moved += usize::from(kicads.footprint != *footprint);
+                kicads.footprint = (*footprint).to_owned();
+            }
+            if name == "STTH2002D" {
+                kicads.pins.retain(|p| p.number != "3");
+            }
+            let mut is_counted = false;
+            for pin in &mut kicads.pins {
+                if let Some(number) = renumbered(name, &pin.number) {
+                    pin.number = number;
+                    is_counted = true;
+                }
+            }
+            if is_counted {
+                moved += 1;
+                kicads.pins.sort_by(|a, b| a.order().partial_cmp(&b.order()).unwrap());
+            }
             // All others of these are Q and D.
             if ["CSD25402Q3A", "SiA462DJ", "SC35VB160S-G", "SC35VB80S-G"].contains(&name.as_str()) {
                 kicads.reference.clone_from(&ours.reference);
@@ -171,7 +244,7 @@ fn pins_are_where_kicad_has_them() {
         wrong.extend(theirs.iter().map(|n| format!("{}:{n} is missing", library.name)));
     }
     println!(
-        "{same} as in KiCad, of these {renamed} with better names, {more} that KiCad does not have, {} wrong",
+        "{same} as in KiCad, of these {renamed} with better names and {moved} that had the wrong pads, {more} that KiCad does not have, {} wrong",
         wrong.len()
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

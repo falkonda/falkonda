@@ -137,14 +137,21 @@ pub(crate) struct Leg {
     pub size: f64,
     /// It lies on another one that is seen.
     pub is_hidden: bool,
+    /// What else the pin can be.
+    pub others: Vec<Other>,
 }
+
+/// A name that a pin can have instead of its own, with its kind and look.
+pub(crate) type Other = (&'static str, &'static str, &'static str);
 
 impl Leg {
     fn write(&self, out: &mut String) {
+        let other = |(name, kind, look): &Other| format!(" (alternate \"{name}\" {kind} {look})");
+        let others: String = self.others.iter().map(other).collect();
         let _ = write!(
             out,
             "(pin {} {} (at {} {} {}) (length {}){} (name \"{}\" (effects (font (size {size} {size})))) \
-             (number \"{}\" (effects (font (size 1.27 1.27)))))",
+             (number \"{}\" (effects (font (size 1.27 1.27)))){})",
             self.kind,
             self.look,
             mm(self.at.0),
@@ -154,6 +161,7 @@ impl Leg {
             if self.is_hidden { " (hide yes)" } else { "" },
             self.name,
             self.number,
+            others,
             size = mm(self.size),
         );
     }

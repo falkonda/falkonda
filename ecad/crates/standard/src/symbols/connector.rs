@@ -25,6 +25,7 @@ fn leg(number: String, to: (f64, f64), turn: u32) -> Leg {
         number,
         size: 1.27,
         is_hidden: false,
+        others: Vec::new(),
     }
 }
 

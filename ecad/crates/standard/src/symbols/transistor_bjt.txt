@@ -590,19 +590,19 @@ Q_PNP_BCEC
 @ pnpd BCEC | PNP Darlington transistor | pins B C E C |  |  |  | 
 Q_PNP_Darlington_BCEC
 
-@ pnp BCEC | PNP transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | http://www.onsemi.com/pub_link/Collateral/BCP53T1-D.PDF | 
+@ pnp BCEC | PNP transistor | SOT-223 | Package_TO_SOT_SMD:SOT-223 | SOT?223* | http://www.onsemi.com/pub_link/Collateral/BCP53T1-D.PDF | 
 BCP53
 
-@ pnp BCEC | PNP transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://assets.nexperia.com/documents/data-sheet/PBSS301PZ.pdf | sheet=NXP_PBSS301PZ_2009 vceo=-~-~12 vcbo=-~-~12 ic=-~-~5.7 hfe=250~400~-@0.5;250~380~-@1;200~335~-@2;150~250~-@4;100~160~-@7 vcesat=-~0.02~0.03@0.5;-~0.04~0.06@1;-~0.08~0.12@2;-~0.13~0.18@4;-~0.17~0.245@5.7 vbesat=-~0.82~0.9@1;-~0.93~1.05@4 vbe=-~0.76~0.85@2 ft=-~1.4e8~-@0.1 cob=-~1.9e-10~2.5e-10@10 pmax=-~-~0.7 rja=-~-~179 tj=-~-~150
+@ pnp BCEC | PNP transistor | SOT-223 | Package_TO_SOT_SMD:SOT-223 | SOT?223* | https://assets.nexperia.com/documents/data-sheet/PBSS301PZ.pdf | sheet=NXP_PBSS301PZ_2009 vceo=-~-~12 vcbo=-~-~12 ic=-~-~5.7 hfe=250~400~-@0.5;250~380~-@1;200~335~-@2;150~250~-@4;100~160~-@7 vcesat=-~0.02~0.03@0.5;-~0.04~0.06@1;-~0.08~0.12@2;-~0.13~0.18@4;-~0.17~0.245@5.7 vbesat=-~0.82~0.9@1;-~0.93~1.05@4 vbe=-~0.76~0.85@2 ft=-~1.4e8~-@0.1 cob=-~1.9e-10~2.5e-10@10 pmax=-~-~0.7 rja=-~-~179 tj=-~-~150
 PBSS301PZ
 
-@ npn BCEC | NPN transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.nxp.com/docs/en/data-sheet/BCP56_BCX56_BC56PA.pdf | sheet=NXP_BCP56_BCX56_BC56PA_2011 vceo=-~-~80 vcbo=-~-~100 ic=-~-~1 hfe=63~-~-@0.005;63~-~250@0.15;40~-~-@0.5 vcesat=-~-~0.5@0.5 vbe=-~-~1@0.5 ft=1e8~1.8e8~-@0.05 cob=-~6e-12~-@10 pmax=-~-~0.65 rja=-~-~192 tj=-~-~150
+@ npn BCEC | NPN transistor | SOT-223 | Package_TO_SOT_SMD:SOT-223 | SOT?223* | https://www.nxp.com/docs/en/data-sheet/BCP56_BCX56_BC56PA.pdf | sheet=NXP_BCP56_BCX56_BC56PA_2011 vceo=-~-~80 vcbo=-~-~100 ic=-~-~1 hfe=63~-~-@0.005;63~-~250@0.15;40~-~-@0.5 vcesat=-~-~0.5@0.5 vbe=-~-~1@0.5 ft=1e8~1.8e8~-@0.05 cob=-~6e-12~-@10 pmax=-~-~0.65 rja=-~-~192 tj=-~-~150
 BCP56
 
-@ npn BCEC | NPN transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.onsemi.com/pdf/datasheet/pzt3904-d.pdf | 
+@ npn BCEC | NPN transistor | SOT-223 | Package_TO_SOT_SMD:SOT-223 | SOT?223* | https://www.onsemi.com/pdf/datasheet/pzt3904-d.pdf | 
 PZT3904
 
-@ pnp BCEC | PNP transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.onsemi.com/pdf/datasheet/pzt3906-d.pdf | 
+@ pnp BCEC | PNP transistor | SOT-223 | Package_TO_SOT_SMD:SOT-223 | SOT?223* | https://www.onsemi.com/pdf/datasheet/pzt3906-d.pdf | 
 PZT3906
 
 @ npn C2C1E1E2 | two NPN transistors as a current mirror | pins C2 C1 E1 E2 |  |  |  | 
