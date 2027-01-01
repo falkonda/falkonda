@@ -121,7 +121,7 @@ impl Coil {
     /// The lines of its sides, so that the holes outside stay within the outline too.
     pub(crate) fn sides(&self) -> Option<Sides> {
         let Form::Sides(points) = &self.form else { return None };
-        let more = (self.beyond() + 0.5 * (self.hole[0] - self.width)).max(0.0);
+        let more = self.beyond() + 0.5 * (self.hole[0] - self.width).max(0.0);
         Some(Sides::new(points, 0.5 * self.width, more))
     }
 
