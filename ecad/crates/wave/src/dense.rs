@@ -48,19 +48,8 @@ impl Square {
     }
 
     pub fn times(&self, other: &Square) -> Square {
-        let n = self.size;
-        let mut out = Square::zero(n);
-        for i in 0..n {
-            for k in 0..n {
-                let a = self.values[i * n + k];
-                if a == ZERO {
-                    continue;
-                }
-                for j in 0..n {
-                    out.values[i * n + j] += a * other.values[k * n + j];
-                }
-            }
-        }
+        let mut out = Square::zero(self.size);
+        product(self.size, &self.values, &other.values, &mut out.values);
         out
     }
 
@@ -105,14 +94,55 @@ impl Square {
         let halvings = (largest * self.size as f64 * 4.0).log2().ceil().max(0.0) as i32;
         let small = self.scaled(Complex::new(0.5f64.powi(halvings), 0.0));
         let (mut term, mut sum) = (Square::one(self.size), Square::one(self.size));
+        // Goes to and fro with the others, as this is done very often.
+        let mut next = Square::zero(self.size);
         for k in 1..=10 {
-            term = term.times(&small).scaled(Complex::new(1.0 / f64::from(k), 0.0));
-            sum = sum.plus(&term);
+            product(self.size, &term.values, &small.values, &mut next.values);
+            let by = Complex::new(1.0 / f64::from(k), 0.0);
+            next.values.iter_mut().for_each(|v| *v = *v * by);
+            std::mem::swap(&mut term, &mut next);
+            sum.values.iter_mut().zip(&term.values).for_each(|(s, &t)| *s += t);
         }
         for _ in 0..halvings {
-            sum = sum.times(&sum);
+            product(self.size, &sum.values, &sum.values, &mut next.values);
+            std::mem::swap(&mut sum, &mut next);
         }
         sum
+    }
+}
+
+/// `a` times `b`, each with `n` rows.
+fn product(n: usize, a: &[Complex], b: &[Complex], out: &mut [Complex]) {
+    match n {
+        2 => product_of::<2>(a, b, out),
+        // Two tracks beside each other, and three and four.
+        4 => product_of::<4>(a, b, out),
+        6 => product_of::<6>(a, b, out),
+        8 => product_of::<8>(a, b, out),
+        _ => {
+            out.fill(ZERO);
+            for (a, out) in a.chunks_exact(n).zip(out.chunks_exact_mut(n)) {
+                for (&a, b) in a.iter().zip(b.chunks_exact(n)).filter(|(a, _)| **a != ZERO) {
+                    out.iter_mut().zip(b).for_each(|(o, &b)| *o += a * b);
+                }
+            }
+        }
+    }
+}
+
+/// The same for a number of rows that is known beforehand, which is much quicker.
+fn product_of<const N: usize>(a: &[Complex], b: &[Complex], out: &mut [Complex]) {
+    let (a, b, out) = (a.as_chunks::<N>().0, b.as_chunks::<N>().0, out.as_chunks_mut::<N>().0);
+    for (a, out) in a.iter().zip(out) {
+        let mut row = [ZERO; N];
+        for (&a, b) in a.iter().zip(b) {
+            if a != ZERO {
+                for (o, &b) in row.iter_mut().zip(b) {
+                    *o += a * b;
+                }
+            }
+        }
+        *out = row;
     }
 }
 

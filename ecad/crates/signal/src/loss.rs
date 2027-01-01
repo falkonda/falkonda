@@ -143,6 +143,8 @@ impl Section {
                 losses.push((loss, made));
             }
         }
+        // The copper stays where it is, and with it most of the work.
+        let reach = self.reach();
         let change = |wanted: (f64, Made)| {
             let mut other = self.clone();
             let more = |permittivity: &mut f64, loss: f64, made: Made| {
@@ -152,7 +154,7 @@ impl Section {
             };
             other.below.iter_mut().chain(&mut other.above).for_each(|s| more(&mut s.permittivity, s.loss, s.made));
             other.coat.iter_mut().for_each(|c| more(&mut c.permittivity, c.loss, Made::PLAIN));
-            let mut change = other.capacitance()?;
+            let mut change = other.capacitance(&reach)?;
             for (row, base) in change.iter_mut().zip(&base.capacitance) {
                 row.iter_mut().zip(base).for_each(|(v, b)| *v = (*v - b) / NUDGE);
             }

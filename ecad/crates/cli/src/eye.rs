@@ -2,6 +2,7 @@ use ecad_board::{Board, NetId};
 use ecad_channel::{Eyes, Sight};
 use ecad_rules::Rules;
 use ecad_shape::Places;
+use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
@@ -58,7 +59,11 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
             println!("  {} ways without a known limit, so with numbers only", sights.len() - known);
         }
         let shown = if all || !nets.is_empty() { sights.len() } else { shut.max(1) };
-        for s in &sights[..shown] {
+        // Takes longer than all the rest.
+        let change = |s: &&&Sight| s.is_open() == Some(false) || !nets.is_empty();
+        let changes = |s: &&Sight| if change(&s) { eyes.changes(&board, s) } else { Vec::new() };
+        let changes: Vec<_> = sights[..shown].par_iter().map(changes).collect();
+        for (s, changes) in sights[..shown].iter().zip(changes) {
             let verdict = match s.is_open() {
                 Some(true) => "open",
                 Some(false) => "SHUT",
@@ -91,11 +96,9 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
             if s.unknown > 0.0 {
                 println!("    {:.1} mm of it have no plane and are only about right", s.unknown);
             }
-            if s.is_open() == Some(false) || !nets.is_empty() {
-                for c in eyes.changes(&board, s) {
-                    let then = if c.is_open { ", which is open" } else { "" };
-                    println!("    {}: {:.0} mV{then}", c.what, c.height * 1e3);
-                }
+            for c in changes {
+                let then = if c.is_open { ", which is open" } else { "" };
+                println!("    {}: {:.0} mV{then}", c.what, c.height * 1e3);
             }
         }
         are_open &= shut == 0;

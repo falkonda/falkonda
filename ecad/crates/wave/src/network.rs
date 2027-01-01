@@ -234,7 +234,7 @@ pub struct Solved<'a> {
     loaded: &'a Loaded<'a>,
     pub hertz: f64,
     /// How currents into each part follow from the voltages at its points.
-    admittances: Vec<Square>,
+    admittances: Arc<Vec<Square>>,
     factors: Factors<Complex>,
 }
 
@@ -245,46 +245,62 @@ impl Loaded<'_> {
         hertz: &[f64],
         of: impl Fn(&mut Solved) -> T + Sync,
     ) -> Result<Vec<T>, NoSolution> {
-        // Neighbours can use the same order of the equations.
-        let groups = hertz.par_chunks(16).map(|group| {
-            let mut last: Option<Factors<Complex>> = None;
-            group
-                .iter()
-                .map(|&f| {
-                    let mut solved = self.at(f, last.take())?;
-                    let out = of(&mut solved);
-                    last = Some(solved.factors);
-                    Ok(out)
-                })
-                .collect::<Result<Vec<T>, NoSolution>>()
-        });
-        Ok(groups.collect::<Result<Vec<_>, _>>()?.into_iter().flatten().collect())
+        Loaded::each_of(&[self], hertz, |_, s| of(s)).remove(0)
     }
 
-    fn at(&self, hertz: f64, factors: Option<Factors<Complex>>) -> Result<Solved<'_>, NoSolution> {
+    /// The same for one network with this and that at its ports. What its parts do is worked out once for all.
+    pub fn each_of<T: Send>(
+        all: &[&Loaded],
+        hertz: &[f64],
+        of: impl Fn(usize, &mut Solved) -> T + Sync,
+    ) -> Vec<Result<Vec<T>, NoSolution>> {
+        let Some(first) = all.first() else { return Vec::new() };
+        assert!(all.iter().all(|l| std::ptr::eq(l.network, first.network)), "one network");
+        // Neighbours can use the same order of the equations.
+        let groups = hertz.par_chunks(16).map(|group| {
+            let mut last: Vec<Option<Factors<Complex>>> = vec![None; all.len()];
+            let mut out: Vec<Result<Vec<T>, NoSolution>> = all.iter().map(|_| Ok(Vec::with_capacity(group.len()))).collect();
+            for &f in group {
+                let admittances = first.network.admittances(f).map(Arc::new);
+                for (i, (loaded, out)) in all.iter().zip(&mut out).enumerate() {
+                    let Ok(good) = out else { continue };
+                    let solved = admittances.clone().and_then(|a| loaded.at(f, a, last[i].take()));
+                    match solved {
+                        Ok(mut solved) => {
+                            good.push(of(i, &mut solved));
+                            last[i] = Some(solved.factors);
+                        }
+                        Err(fault) => *out = Err(fault),
+                    }
+                }
+            }
+            out
+        });
+        let mut out: Vec<Result<Vec<T>, NoSolution>> = all.iter().map(|_| Ok(Vec::with_capacity(hertz.len()))).collect();
+        for group in groups.collect::<Vec<_>>() {
+            for (out, more) in out.iter_mut().zip(group) {
+                match (out.as_mut(), more) {
+                    (Ok(out), Ok(more)) => out.extend(more),
+                    (Ok(_), Err(fault)) => *out = Err(fault),
+                    (Err(_), _) => {}
+                }
+            }
+        }
+        out
+    }
+
+    fn at(
+        &self,
+        hertz: f64,
+        admittances: Arc<Vec<Square>>,
+        factors: Option<Factors<Complex>>,
+    ) -> Result<Solved<'_>, NoSolution> {
         let fault = NoSolution(hertz);
-        let at = hertz.max(LOWEST);
-        let lines: Vec<AtFrequency> = self.network.lines.iter().map(|l| l.at(at)).collect();
         let mut values = vec![ZERO; self.count];
         let mut add = |places: &[Entry], what: &Square| {
             places.iter().zip(&what.values).for_each(|(&p, &v)| values[p] += v);
         };
-        let mut admittances = Vec::with_capacity(self.parts.len());
-        for ((part, _), places) in self.network.parts.iter().zip(&self.parts) {
-            let admittance = match part {
-                Part::Line { line, metres } => lines[*line].admittance(*metres).ok_or(fault)?,
-                Part::Branch(branch) => between(ONE / branch.impedance(at)),
-                Part::Ideal(ohms, seconds) => {
-                    let (sin, cos) = (TAU * at * seconds).sin_cos();
-                    let by = Complex::new(0.0, -1.0 / (ohms * if sin.abs() < 1e-9 { 1e-9 } else { sin }));
-                    let (own, across) = (by * Complex::from(cos), -by);
-                    Square { size: 2, values: vec![own, across, across, own] }
-                }
-                Part::Measured(part) => part.admittance(at).ok_or(fault)?,
-            };
-            add(places, &admittance);
-            admittances.push(admittance);
-        }
+        self.parts.iter().zip(&*admittances).for_each(|(places, a)| add(places, a));
         for (port, places) in self.ports.iter().zip(&self.loads) {
             add(places, &between(Complex::new(1.0 / port.ohms, 0.0)));
         }
@@ -299,7 +315,30 @@ impl Loaded<'_> {
             Some(f) => f,
             None => Factors::new(&self.pattern, &values).map_err(|_| fault)?,
         };
-        Ok(Solved { loaded: self, hertz: at, admittances, factors })
+        Ok(Solved { loaded: self, hertz: hertz.max(LOWEST), admittances, factors })
+    }
+}
+
+impl Network {
+    /// How currents into each part follow from the voltages at its points.
+    fn admittances(&self, hertz: f64) -> Result<Vec<Square>, NoSolution> {
+        let fault = NoSolution(hertz);
+        let at = hertz.max(LOWEST);
+        let lines: Vec<AtFrequency> = self.lines.iter().map(|l| l.at(at)).collect();
+        let one = |(part, _): &(Part, Vec<Node>)| {
+            Ok(match part {
+                Part::Line { line, metres } => lines[*line].admittance(*metres).ok_or(fault)?,
+                Part::Branch(branch) => between(ONE / branch.impedance(at)),
+                Part::Ideal(ohms, seconds) => {
+                    let (sin, cos) = (TAU * at * seconds).sin_cos();
+                    let by = Complex::new(0.0, -1.0 / (ohms * if sin.abs() < 1e-9 { 1e-9 } else { sin }));
+                    let (own, across) = (by * Complex::from(cos), -by);
+                    Square { size: 2, values: vec![own, across, across, own] }
+                }
+                Part::Measured(part) => part.admittance(at).ok_or(fault)?,
+            })
+        };
+        self.parts.iter().map(one).collect()
     }
 }
 

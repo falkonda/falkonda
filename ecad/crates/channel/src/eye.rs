@@ -260,45 +260,110 @@ impl<'a> Eyes<'a> {
             n.sort_unstable();
             n.dedup();
         });
-        let ways = |i: usize| (0..self.signals[i].ways.len()).map(move |w| (i, w));
-        let loud: Vec<(usize, usize)> =
-            (0..self.signals.len()).filter(|&i| !needed[i].is_empty()).flat_map(ways).collect();
-        let sent = loud.par_iter().map(|&(i, w)| ((i, w), self.sent(i, w, &needed[i])));
-        let sent: HashMap<(usize, usize), Waves> = sent.collect();
-        let quiet: Vec<(usize, usize)> = wanted.into_iter().flat_map(ways).collect();
-        quiet.par_iter().filter_map(|&(i, w)| self.sight(i, w, &sent)).collect()
+        let mut is_quiet = vec![false; self.signals.len()];
+        wanted.iter().for_each(|&i| is_quiet[i] = true);
+        let all: Vec<usize> = (0..self.signals.len()).filter(|&i| is_quiet[i] || !needed[i].is_empty()).collect();
+        let solved = all.par_iter().map(|&i| (i, self.ways(i, &needed[i], is_quiet[i])));
+        let solved: HashMap<usize, Vec<Solution>> = solved.collect();
+        let each = wanted.par_iter().flat_map(|&i| {
+            let others = self.others_heard(i, &solved[&i]);
+            let sight = |(w, others)| self.sight(i, w, &solved, others);
+            others.into_par_iter().enumerate().filter_map(sight).collect::<Vec<_>>()
+        });
+        each.collect()
     }
 
-    /// The voltages and currents along a signal while it is sent.
-    fn sent(&self, signal: usize, way: usize, needed: &[(usize, usize)]) -> Waves {
+    /// How each way of a signal hears what comes in along it, for each kind of bit around it that is not its own.
+    fn others_heard(&self, signal: usize, solved: &[Solution]) -> Vec<HashMap<(u64, u64), Waves>> {
         let s = &self.signals[signal];
-        let hertz = self.clocking(&s.traffic).hertz();
-        let feed = s.feed(&s.ways[way]);
-        s.waves(&s.ways[way], &feed, needed, &hertz).unwrap_or_default()
+        let mut out = vec![HashMap::new(); s.ways.len()];
+        let mut done = HashSet::from([kind_of(&s.traffic)]);
+        let needed = self.listens(signal);
+        // Ways that lead nowhere are not asked.
+        let asked: Vec<usize> = (0..s.ways.len()).filter(|&w| solved[w].through.is_some()).collect();
+        let ears: Vec<_> = asked.iter().map(|&w| s.ear(&s.ways[w])).collect();
+        let loaded: Vec<_> = asked.iter().map(|&w| s.channel.network.with(&s.ways[w].ports)).collect();
+        let loaded: Vec<_> = loaded.iter().collect();
+        for b in &self.beside[signal] {
+            let traffic = &self.signals[b.other].traffic;
+            if !done.insert(kind_of(traffic)) {
+                continue;
+            }
+            let one = |i: usize, at: &mut ecad_wave::Solved| {
+                let volts = at.fed(&ears[i]);
+                along(at, &volts, &needed)
+            };
+            let all = ecad_wave::Loaded::each_of(&loaded, &self.clocking(traffic).hertz(), one);
+            for (&way, all) in asked.iter().zip(all) {
+                let all = all.map(|all| by_track(&needed, &all)).unwrap_or_default();
+                out[way].insert(kind_of(traffic), all);
+            }
+        }
+        out
     }
 
-    fn sight(&self, signal: usize, way: usize, sent: &HashMap<(usize, usize), Waves>) -> Option<Sight> {
+    /// The tracks of a signal that have others beside them.
+    fn listens(&self, signal: usize) -> Vec<(usize, usize)> {
+        let mut out: Vec<(usize, usize)> = self.beside[signal].iter().map(|b| (b.stretch, b.track)).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// Each way of a signal at the frequencies of its own bits. `needed` are the tracks that disturb others, and
+    /// without `is_quiet` nobody asks what it hears itself.
+    fn ways(&self, signal: usize, needed: &[(usize, usize)], is_quiet: bool) -> Vec<Solution> {
+        let s = &self.signals[signal];
+        let own = kind_of(&s.traffic);
+        let is_heard = is_quiet && self.beside[signal].iter().any(|b| kind_of(&self.signals[b.other].traffic) == own);
+        let listens = if is_heard { self.listens(signal) } else { Vec::new() };
+        let ends: Vec<_> = s.ways.iter().map(|w| (s.feed(w), s.ear(w))).collect();
+        let loaded: Vec<_> = s.ways.iter().map(|w| s.channel.network.with(&w.ports)).collect();
+        // All from one solution: that is most of the work.
+        let one = |way: usize, at: &mut ecad_wave::Solved| {
+            let (feed, ear) = &ends[way];
+            let volts = at.fed(feed);
+            let sent = along(at, &volts, needed);
+            let heard = if listens.is_empty() { Wave::new() } else {
+                let volts = at.fed(ear);
+                along(at, &volts, &listens)
+            };
+            (arriving(&volts, ear), (sent, heard))
+        };
+        let hertz = self.clocking(&s.traffic).hertz();
+        let all = ecad_wave::Loaded::each_of(&loaded.iter().collect::<Vec<_>>(), &hertz, one);
+        let solution = |all: Result<Vec<(Complex, (Wave, Wave))>, _>| {
+            let Ok(all) = all else { return Solution::default() };
+            let (through, all): (Vec<_>, Vec<_>) = all.into_iter().unzip();
+            let (sent, heard): (Vec<_>, Vec<_>) = all.into_iter().unzip();
+            Solution { sent: by_track(needed, &sent), through: Some(through), hears: by_track(&listens, &heard) }
+        };
+        all.into_iter().map(solution).collect()
+    }
+
+    /// `others` is what [`Eyes::others_heard`] gives for this way.
+    fn sight(
+        &self,
+        signal: usize,
+        way: usize,
+        solved: &HashMap<usize, Vec<Solution>>,
+        others: HashMap<(u64, u64), Waves>,
+    ) -> Option<Sight> {
         let s = &self.signals[signal];
         let w = &s.ways[way];
         let clocking = self.clocking(&s.traffic);
-        let (through, loss) = s.arrives(w, &clocking)?;
+        let own = &solved[&signal][way];
+        let (through, loss) = s.arrives(own.through.clone()?, &clocking)?;
 
         let mut by_other: BTreeMap<usize, Vec<&Near>> = BTreeMap::new();
         for b in &self.beside[signal] {
             by_other.entry(b.other).or_default().push(b);
         }
-        let mut needed: Vec<(usize, usize)> = self.beside[signal].iter().map(|b| (b.stretch, b.track)).collect();
-        needed.sort_unstable();
-        needed.dedup();
-        // How this one hears what comes in along its way, for each kind of bit around it.
-        let mut hears: HashMap<(u64, u64), Waves> = HashMap::new();
         let (mut together, mut more, mut noises) = (Vec::new(), 0.0, Vec::new());
         for (other, places) in by_other {
             let o = &self.signals[other];
             let theirs = self.clocking(&o.traffic);
-            let hears = hears.entry(kind_of(&o.traffic)).or_insert_with(|| {
-                s.waves(w, &s.ear(w), &needed, &theirs.hertz()).unwrap_or_default()
-            });
+            let hears = if kind_of(&o.traffic) == kind_of(&s.traffic) { &own.hears } else { &others[&kind_of(&o.traffic)] };
             let is_same = s.beat.is_some() && s.beat == o.beat;
             // A clock has two bits for each one of a command.
             let is_in_time = is_same && kind_of(&s.traffic) == kind_of(&o.traffic);
@@ -310,7 +375,7 @@ impl<'a> Eyes<'a> {
                 if is_against || is_elsewhere {
                     continue;
                 }
-                let Some(waves) = sent.get(&(other, i)) else { continue };
+                let Some(waves) = solved.get(&other).map(|all| &all[i].sent) else { continue };
                 let pulse = theirs.pulse(&self.noise(&places, hears, waves, &o.traffic));
                 let size = worst(&pulse);
                 if loudest.as_ref().is_none_or(|l| l.0 < size) {
@@ -380,7 +445,7 @@ impl<'a> Eyes<'a> {
         let new = Signal::from(self.advisor, channel, old.traffic, old.beat, old.is_memory, self.models)?;
         let way = new.ways.iter().find(|w| (w.from, w.to) == (sight.from, sight.to))?;
         let clocking = self.clocking(&new.traffic);
-        let (through, _) = new.arrives(way, &clocking)?;
+        let (through, _) = new.arrives(new.through(way, &clocking.hertz())?, &clocking)?;
         Some(new.eye(way, &clocking, &through, &[], sight.eye.noise).0)
     }
 
@@ -590,26 +655,21 @@ impl Signal {
         let (feed, ear) = (self.feed(way), self.ear(way));
         let loaded = self.channel.network.with(&way.ports);
         let one = |s: &mut ecad_wave::Solved| {
-            let volts = s.fed(&feed);
-            ear.iter().map(|&(at, sign)| volts[at] * Complex::from(sign)).fold(Complex::from(0.0), |a, b| a + b)
+            arriving(&s.fed(&feed), &ear)
         };
         loaded.each(hertz, one).ok()
     }
 
     /// The same as if capacitors on the way did not keep direct current back, as codes see to it that there is none.
     pub(crate) fn steady(&self, way: &Way, hertz: &[f64]) -> Option<Vec<Complex>> {
-        let mut through = self.through(way, hertz)?;
-        if through[0].magnitude() < 0.5 * through[1].magnitude() {
-            through[0] = Complex::from(through[1].magnitude());
-        }
-        Some(through)
+        self.through(way, hertz).map(codes)
     }
 
-    /// The same for one bit, and what the quickest change of ones and zeros loses against slow ones, in
+    /// What [`Signal::through`] gives for one bit, and what the quickest change of ones and zeros loses against slow ones, in
     /// decibels. `None` if there is no way at all, as with a part that is not fitted.
-    fn arrives(&self, way: &Way, clocking: &Clocking) -> Option<(Vec<Complex>, f64)> {
+    fn arrives(&self, through: Vec<Complex>, clocking: &Clocking) -> Option<(Vec<Complex>, f64)> {
         let hertz = clocking.hertz();
-        let mut through = self.steady(way, &hertz)?;
+        let mut through = codes(through);
         let at_half = (self.traffic.speed / 2.0 * clocking.bit * clocking.bits as f64).round() as usize;
         let half = through[at_half.min(through.len() - 1)].magnitude();
         if half.max(through[0].magnitude()) < NOTHING * self.traffic.volts {
@@ -642,27 +702,46 @@ impl Signal {
         }
         (Eye::of(clocking, &clocking.pulse(through), together, more), None)
     }
+}
 
-    fn waves(&self, way: &Way, feed: &[(Node, f64)], needed: &[(usize, usize)], hertz: &[f64]) -> Option<Waves> {
-        if needed.is_empty() {
-            return Some(Waves::new());
+/// What [`Eyes::ways`] finds out about one way of a signal. Nothing of it, if the network has no solution.
+#[derive(Default)]
+struct Solution {
+    /// The voltages and currents along it while it is sent.
+    sent: Waves,
+    /// The voltage at the receiver at each frequency.
+    through: Option<Vec<Complex>>,
+    /// How it hears what comes in along its way.
+    hears: Waves,
+}
+
+/// The voltage and current of each of those tracks, which are in order.
+fn along(at: &ecad_wave::Solved, volts: &[Complex], needed: &[(usize, usize)]) -> Wave {
+    let mut last = (usize::MAX, Vec::new());
+    let each = needed.iter().map(|&(stretch, track)| {
+        if last.0 != stretch {
+            last = (stretch, at.along(stretch, volts));
         }
-        let loaded = self.channel.network.with(&way.ports);
-        let one = |s: &mut ecad_wave::Solved| {
-            let volts = s.fed(feed);
-            let mut last = (usize::MAX, Vec::new());
-            let each = needed.iter().map(|&(stretch, track)| {
-                if last.0 != stretch {
-                    last = (stretch, s.along(stretch, &volts));
-                }
-                last.1[track]
-            });
-            each.collect::<Wave>()
-        };
-        let all = loaded.each(hertz, one).ok()?;
-        let of = |i: usize| all.iter().map(|w| w[i]).collect();
-        Some(needed.iter().enumerate().map(|(i, &n)| (n, of(i))).collect())
+        last.1[track]
+    });
+    each.collect()
+}
+
+/// For each track what it has at each frequency, from what each frequency has for all tracks.
+fn by_track(needed: &[(usize, usize)], all: &[Wave]) -> Waves {
+    needed.iter().enumerate().map(|(i, &n)| (n, all.iter().map(|a| a[i]).collect())).collect()
+}
+
+fn arriving(volts: &[Complex], ear: &[(Node, f64)]) -> Complex {
+    ear.iter().map(|&(at, sign)| volts[at] * Complex::from(sign)).fold(Complex::from(0.0), |a, b| a + b)
+}
+
+/// As if capacitors on the way did not keep direct current back, as codes see to it that there is none.
+fn codes(mut through: Vec<Complex>) -> Vec<Complex> {
+    if through[0].magnitude() < 0.5 * through[1].magnitude() {
+        through[0] = Complex::from(through[1].magnitude());
     }
+    through
 }
 
 fn beat_is_command(beat: Option<Beat>) -> bool {

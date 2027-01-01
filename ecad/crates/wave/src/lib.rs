@@ -10,6 +10,6 @@ pub mod touchstone;
 pub use beside::{Beside, Wave};
 pub use ecad_sim::Complex;
 pub use line::Line;
-pub use network::{Branch, GROUND, Network, Node, Port, Solved};
+pub use network::{Branch, GROUND, Loaded, Network, Node, Port, Solved};
 pub use time::{Clocking, Edges, Eye, STEPS, worst};
 pub use touchstone::Touchstone;

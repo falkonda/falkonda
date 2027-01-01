@@ -126,6 +126,13 @@ impl Piece {
         (self.to[0] - self.from[0]).hypot(self.to[1] - self.from[1])
     }
 
+    /// Whether what counts is its potential. Copper has the wanted one all around. On top the same is said in another way,
+    /// with no field inside, because the potential there is nearly that of the underside, which would leave open how the
+    /// charge is shared between the two.
+    fn is_held(&self) -> bool {
+        matches!(self.on, On::Copper { .. }) && self.normal[1] <= 0.0
+    }
+
     /// Upside down below the plane.
     fn mirrored(&self) -> Piece {
         let down = |p: [f64; 2]| [p[0], -p[1]];
@@ -133,86 +140,146 @@ impl Piece {
     }
 }
 
-/// The potential of a piece at a point and its slope, both without the factor `-1 / 2 pi e0`.
-fn log_potential(piece: &Piece, at: [f64; 2]) -> (f64, [f64; 2]) {
-    let length = piece.length();
-    let along = [(piece.to[0] - piece.from[0]) / length, (piece.to[1] - piece.from[1]) / length];
-    let across = [-along[1], along[0]];
-    let d = [at[0] - piece.from[0], at[1] - piece.from[1]];
-    // Seen along the piece, which goes from `a` to `b` below the point.
-    let u = d[0] * along[0] + d[1] * along[1];
-    let v = d[0] * across[0] + d[1] * across[1];
-    let (a, b) = (-u, length - u);
-    let (ra, rb) = (a * a + v * v, b * b + v * v);
-    let ln = |r: f64| if r > 0.0 { r.ln() } else { 0.0 };
-    // On the piece itself the angle jumps. Its mean is 0, and the caller adds the jump.
-    let angle = if v.abs() < 1e-12 * length { 0.0 } else { (b / v).atan() - (a / v).atan() };
-    let value = 0.5 * (b * ln(rb) - a * ln(ra)) - length + v * angle;
-    let slope = [0.5 * (ln(ra) - ln(rb)), angle];
-    let turned = |i: usize| slope[0] * along[i] + slope[1] * across[i];
-    (value, [turned(0), turned(1)])
-}
-
-/// `ln |sinh w / w|` and the slope `coth w - 1 / w`, for the images that a second plane adds.
-fn far_images(re: f64, im: f64) -> (f64, [f64; 2]) {
+/// `ln |sinh w / w|`, for the images that a second plane adds.
+fn far_images(re: f64, im: f64) -> f64 {
     let size = re * re + im * im;
     if size < 1e-4 {
-        // The first terms of the series, w^2 / 6 and w / 3.
-        return ((re * re - im * im) / 6.0, [re / 3.0, im / 3.0]);
+        // The first term of the series, w^2 / 6.
+        return (re * re - im * im) / 6.0;
     }
     let value = if re.abs() > 20.0 {
         re.abs() - 2f64.ln()
     } else {
         0.5 * (re.sinh().powi(2) + im.sin().powi(2)).ln()
-    } - 0.5 * size.ln();
+    };
+    value - 0.5 * size.ln()
+}
+
+/// The slope of that, `coth w - 1 / w`.
+fn far_slope(re: f64, im: f64) -> [f64; 2] {
+    let size = re * re + im * im;
+    if size < 1e-4 {
+        return [re / 3.0, im / 3.0];
+    }
     let (coth_re, coth_im) = if re.abs() > 20.0 {
         (re.signum(), 0.0)
     } else {
         let down = (2.0 * re).cosh() - (2.0 * im).cos();
         ((2.0 * re).sinh() / down, -(2.0 * im).sin() / down)
     };
-    (value, [coth_re - re / size, coth_im + im / size])
+    [coth_re - re / size, coth_im + im / size]
 }
 
-/// The potential of a piece between two planes, `height` apart. A zero height means one plane.
-struct Kernel {
-    height: Option<f64>,
+/// A piece with charge on it, and all about it that is the same for every point that feels it.
+struct Source {
+    from: [f64; 2],
+    middle: [f64; 2],
+    length: f64,
+    along: [f64; 2],
+    /// Three points on it, for what is smooth.
+    points: [[f64; 2]; 3],
+    /// One over what lengths are measured in between two planes, and what that adds to the potential.
+    between: Option<(f64, f64)>,
 }
 
-impl Kernel {
-    /// The potential at a point and the field there, for a charge of 1 per length on the piece, in
-    /// units of `1 / (2 pi e0)`.
-    fn at(&self, piece: &Piece, p: [f64; 2]) -> (f64, [f64; 2]) {
-        let own = self.one(piece, p, false);
-        let image = self.one(&piece.mirrored(), p, true);
-        let value = image.0 - own.0;
-        (value, [own.1[0] - image.1[0], own.1[1] - image.1[1]])
+impl Source {
+    fn new(piece: &Piece, height: Option<f64>) -> Source {
+        const AT: [f64; 3] = [-0.774_596_669_241_483_4, 0.0, 0.774_596_669_241_483_4];
+        let length = piece.length();
+        let along = [(piece.to[0] - piece.from[0]) / length, (piece.to[1] - piece.from[1]) / length];
+        let middle = piece.middle();
+        let half = [(piece.to[0] - piece.from[0]) / 2.0, (piece.to[1] - piece.from[1]) / 2.0];
+        let points = AT.map(|t| [middle[0] + t * half[0], middle[1] + t * half[1]]);
+        let between = height.map(|h| {
+            let k = FRAC_PI_2 / h;
+            (k, length * k.ln())
+        });
+        Source { from: piece.from, middle, length, along, points, between }
     }
 
-    /// `ln |r - r'|`, or with a second plane `ln |sinh|`, summed over the piece, with its slope.
-    fn one(&self, piece: &Piece, p: [f64; 2], is_image: bool) -> (f64, [f64; 2]) {
-        let Some(height) = self.height else { return log_potential(piece, p) };
-        let k = FRAC_PI_2 / height;
+    /// The potential at a point and its slope, both without the factor `-1 / 2 pi e0`.
+    fn log_potential(&self, at: [f64; 2]) -> (f64, [f64; 2]) {
+        let (length, along) = (self.length, self.along);
+        let across = [-along[1], along[0]];
+        let d = [at[0] - self.from[0], at[1] - self.from[1]];
+        // Seen along the piece, which goes from `a` to `b` below the point.
+        let u = d[0] * along[0] + d[1] * along[1];
+        let v = d[0] * across[0] + d[1] * across[1];
+        let (a, b) = (-u, length - u);
+        let (ra, rb) = (a * a + v * v, b * b + v * v);
+        let ln = |r: f64| if r > 0.0 { r.ln() } else { 0.0 };
+        let (ln_a, ln_b) = (ln(ra), ln(rb));
+        // On the piece itself the angle jumps. Its mean is 0, and the caller adds the jump.
+        let angle = if v.abs() < 1e-12 * length { 0.0 } else { (b / v).atan() - (a / v).atan() };
+        let value = 0.5 * (b * ln_b - a * ln_a) - length + v * angle;
+        let slope = [0.5 * (ln_a - ln_b), angle];
+        let turned = |i: usize| slope[0] * along[i] + slope[1] * across[i];
+        (value, [turned(0), turned(1)])
+    }
+
+    /// `ln |r - r'|`, or with a second plane `ln |sinh|`, summed over the piece: its value, or its slope.
+    fn at<const SLOPE: bool>(&self, p: [f64; 2], height: Option<f64>, is_image: bool) -> [f64; 2] {
+        let (Some(height), Some((k, more))) = (height, self.between) else {
+            let (value, slope) = self.log_potential(p);
+            return if SLOPE { slope } else { [value, 0.0] };
+        };
         // An image can be nearer in the upper mirror. The function repeats there.
-        let up = if is_image && p[1] - piece.middle()[1] > height { 2.0 * height } else { 0.0 };
+        let up = if is_image && p[1] - self.middle[1] > height { 2.0 * height } else { 0.0 };
         let from = [p[0], p[1] - up];
-        let length = piece.length();
-        let (mut value, mut slope) = log_potential(piece, from);
-        value += length * k.ln();
+        let length = self.length;
+        let (mut value, mut slope) = self.log_potential(from);
+        value += more;
         // The rest is smooth, so a few points are enough.
-        const AT: [f64; 3] = [-0.774_596_669_241_483_4, 0.0, 0.774_596_669_241_483_4];
         const WEIGHT: [f64; 3] = [5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0];
-        let middle = piece.middle();
-        for (t, weight) in AT.into_iter().zip(WEIGHT) {
-            let half = [(piece.to[0] - piece.from[0]) / 2.0, (piece.to[1] - piece.from[1]) / 2.0];
-            let q = [middle[0] + t * half[0], middle[1] + t * half[1]];
-            let (v, s) = far_images(k * (from[0] - q[0]), k * (from[1] - q[1]));
-            value += weight * length * v;
-            // The slope of the real part of f is (Re f', -Im f').
-            slope[0] += weight * length * k * s[0];
-            slope[1] -= weight * length * k * s[1];
+        for (q, weight) in self.points.iter().zip(WEIGHT) {
+            let (re, im) = (k * (from[0] - q[0]), k * (from[1] - q[1]));
+            if SLOPE {
+                let s = far_slope(re, im);
+                // The slope of the real part of f is (Re f', -Im f').
+                slope[0] += weight * length * k * s[0];
+                slope[1] -= weight * length * k * s[1];
+            } else {
+                value += weight * length * far_images(re, im);
+            }
         }
-        (value, slope)
+        if SLOPE { slope } else { [value, 0.0] }
+    }
+}
+
+/// What each piece does to each other one, before anything is said about materials: most of the work.
+pub(crate) struct Reach {
+    pieces: Vec<Piece>,
+    /// Row by row for the piece that feels it, in units of `1 / (2 pi e0)` for a charge of 1 per length: the field through
+    /// it, or the potential where [`Piece::is_held`].
+    values: Vec<f64>,
+}
+
+impl Reach {
+    fn new(pieces: Vec<Piece>, height: Option<f64>) -> Reach {
+        let sources: Vec<[Source; 2]> =
+            pieces.iter().map(|q| [Source::new(q, height), Source::new(&q.mirrored(), height)]).collect();
+        let mut values = Vec::with_capacity(pieces.len() * pieces.len());
+        for p in &pieces {
+            let at = p.middle();
+            if p.is_held() {
+                values.extend(sources.iter().map(|[own, image]| {
+                    let own = own.at::<false>(at, height, false);
+                    image.at::<false>(at, height, true)[0] - own[0]
+                }));
+            } else {
+                values.extend(sources.iter().map(|[own, image]| {
+                    let (own, image) = (own.at::<true>(at, height, false), image.at::<true>(at, height, true));
+                    (own[0] - image[0]) * p.normal[0] + (own[1] - image[1]) * p.normal[1]
+                }));
+            }
+        }
+        Reach { pieces, values }
+    }
+
+    /// Whether it is right for these, which may be fewer than all.
+    fn is_for(&self, pieces: &[Piece]) -> bool {
+        let same = |(a, b): (&Piece, &Piece)| (a.from, a.to, a.normal) == (b.from, b.to, b.normal) && a.is_held() == b.is_held();
+        pieces.len() <= self.pieces.len() && self.pieces.iter().zip(pieces).all(same)
     }
 }
 
@@ -452,17 +519,34 @@ impl Section {
         if !self.strips.iter().all(is_good) || !apart || !room {
             return None;
         }
-        Some(PerMetre { capacitance: self.capacitance()?, inductance: self.bare_inductance()? })
+        let reach = self.reach();
+        let inductance = self.inductance(&reach);
+        Some(PerMetre { capacitance: self.charges(&reach.pieces, &reach)?, inductance: inductance? })
     }
 
-    pub(crate) fn capacitance(&self) -> Option<Vec<Vec<f64>>> {
-        self.charges(&self.pieces())
+    pub(crate) fn reach(&self) -> Reach {
+        Reach::new(self.pieces(), self.height())
+    }
+
+    /// `reach` is that of the same copper, with other materials around it.
+    pub(crate) fn capacitance(&self, reach: &Reach) -> Option<Vec<Vec<f64>>> {
+        let pieces = self.pieces();
+        if reach.pieces.len() == pieces.len() && reach.is_for(&pieces) {
+            return self.charges(&pieces, reach);
+        }
+        self.charges(&pieces, &Reach::new(pieces.clone(), self.height()))
     }
 
     /// Magnetic fields do not notice the materials, and in empty space waves go at the speed of
     /// light, so L C0 = 1 / c^2.
     pub(crate) fn bare_inductance(&self) -> Option<Vec<Vec<f64>>> {
-        let mut inductance = inverse(self.charges(&self.bare_pieces())?)?;
+        self.inductance(&Reach::new(self.bare_pieces(), self.height()))
+    }
+
+    fn inductance(&self, reach: &Reach) -> Option<Vec<Vec<f64>>> {
+        let bare = self.bare_pieces();
+        debug_assert!(reach.is_for(&bare), "copper comes before faces");
+        let mut inductance = inverse(self.charges(&bare, reach)?)?;
         inductance.iter_mut().flatten().for_each(|v| *v /= LIGHT * LIGHT);
         Some(inductance)
     }
@@ -476,26 +560,20 @@ impl Section {
         copper.collect()
     }
 
-    /// The charge on each track for one volt on each in turn.
-    fn charges(&self, pieces: &[Piece]) -> Option<Vec<Vec<f64>>> {
-        let kernel = Kernel { height: self.height() };
+    /// The charge on each track for one volt on each in turn. `reach` begins with these pieces.
+    fn charges(&self, pieces: &[Piece], reach: &Reach) -> Option<Vec<Vec<f64>>> {
         let signals: Vec<usize> =
             (0..self.strips.len()).filter(|&i| !self.strips[i].is_ground).collect();
         let n = pieces.len();
         let mut rows = vec![0.0; n * n];
-        // Copper has the wanted potential all around. On top the same is said in another way, with
-        // no field inside, because the potential there is nearly that of the underside, which
-        // would leave open how the charge is shared between the two.
-        for (row, p) in rows.chunks_exact_mut(n).zip(pieces) {
-            let at = p.middle();
-            for (value, q) in row.iter_mut().zip(pieces) {
-                let (potential, field) = kernel.at(q, at);
-                let through = || field[0] * p.normal[0] + field[1] * p.normal[1];
-                let own = if std::ptr::eq(p, q) { PI } else { 0.0 };
+        let known = reach.values.chunks_exact(reach.pieces.len().max(1));
+        for (i, ((row, known), p)) in rows.chunks_exact_mut(n).zip(known).zip(pieces).enumerate() {
+            for (j, (value, &known)) in row.iter_mut().zip(known).enumerate() {
+                let own = if i == j { PI } else { 0.0 };
                 *value = match p.on {
-                    On::Copper { .. } if p.normal[1] > 0.0 => through() - own,
-                    On::Copper { .. } => potential,
-                    On::Face { under, over } => (over - under) * through() + (over + under) * own,
+                    On::Copper { .. } if p.is_held() => known,
+                    On::Copper { .. } => known - own,
+                    On::Face { under, over } => (over - under) * known + (over + under) * own,
                 };
             }
         }
