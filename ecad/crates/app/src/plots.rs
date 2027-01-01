@@ -408,7 +408,8 @@ impl App {
     }
 
     pub(crate) fn shows_plots(&self) -> bool {
-        self.plots.open && !self.is_at_start() && self.on_schematic()
+        // A measurement has the same room.
+        self.plots.open && !self.shows_measured() && !self.is_at_start() && self.on_schematic()
     }
 
     /// Lets go of another schematic.

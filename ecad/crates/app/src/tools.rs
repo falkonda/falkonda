@@ -260,6 +260,7 @@ commands! {
     // Simulate
     Live "Live simulation" "F11" Simulate SwitchOn Board Parts "Switch the board on and try it out: buttons, lights, voltages",
     Plots "SPICE simulation" "Shift F11" Simulate Plots Page Symbols "The circuit in plots: voltages and currents over time and frequency",
+    Measured "Compare with a measurement" "" Simulate Measured Any Parts "Lay the file of your oscilloscope over the simulation: what differs, and why",
     Model "Assign SPICE model…" "" Simulate Part Page PartSelected "The file that the maker of a chip offers, for the selected part",
     Loops "Loop stability" "" Simulate Swing Page Symbols "Does a switched supply stay calm when its load jumps? And parts that calm it",
     Simulate "Power and thermal analysis" "F10" Simulate Heat Board Parts "How warm it gets, and where voltage is lost",

@@ -11,9 +11,9 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 /// The name, the value, and the nets above and below, 30 mm from one part to the next.
-type Part<'a> = (&'a str, &'a str, [&'a str; 2]);
+pub type Part<'a> = (&'a str, &'a str, [&'a str; 2]);
 
-const DIVIDER: [Part; 3] =
+pub const DIVIDER: [Part; 3] =
     [("R1", "10k", ["+5V", "MID"]), ("R2", "10k", ["MID", "GND"]), ("C1", "100n", ["MID", "GND"])];
 
 fn page(parts: &[Part]) -> String {
@@ -46,7 +46,7 @@ fn page(parts: &[Part]) -> String {
     )
 }
 
-fn open(name: &str, parts: &[Part]) -> (Person, PathBuf) {
+pub fn open(name: &str, parts: &[Part]) -> (Person, PathBuf) {
     let dir = std::env::temp_dir().join(format!("ecad-plots-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("t.kicad_sch");

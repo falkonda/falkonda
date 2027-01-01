@@ -146,6 +146,8 @@ pub enum Request {
     ChooseBody(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
+    /// Wants what an instrument measured, as `Event::File`. Starts in this folder.
+    ChooseCurves(Option<PathBuf>),
     /// Wants a file with a model for SPICE, as `Event::File`. Starts in this folder.
     ChooseModel(Option<PathBuf>),
     /// A file of a network analyzer.
@@ -210,7 +212,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
 
@@ -230,7 +232,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -456,6 +458,7 @@ pub struct App {
     pub(crate) repairs: Repairs,
     pub power: Power,
     pub plots: Plots,
+    pub measured: crate::measured::Beside,
     pub switch_on: SwitchOn,
     pub remarks: crate::remarks::Panel,
     pub broken: Broken,
@@ -679,6 +682,7 @@ impl App {
             repairs: Repairs::default(),
             power: Power::default(),
             plots: Plots::default(),
+            measured: Default::default(),
             switch_on: SwitchOn::default(),
             remarks: Default::default(),
             broken: Broken::default(),
@@ -931,6 +935,7 @@ impl App {
         self.forget_checks();
         self.forget_power();
         self.forget_plots();
+        self.forget_measured();
         self.forget_switch_on();
         self.forget_remarks();
         self.forget_broken();
@@ -1368,6 +1373,7 @@ impl App {
             Command::Battery => self.battery_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
+            Command::Measured => self.measured_or_not(),
             Command::Model => self.choose_model(),
             Command::Analyzer => self.analyzer_or_not(),
             Command::Signals => self.signals_or_not(),
@@ -1404,6 +1410,9 @@ impl App {
                 if self.shows_plots() {
                     // There is room for one of them below the pages.
                     self.plots_or_not();
+                }
+                if self.shows_measured() {
+                    self.measured_or_not();
                 }
                 self.script_or_not();
             }
@@ -1648,6 +1657,7 @@ impl App {
         self.look_at_case();
         self.look_at_power();
         self.look_at_plots();
+        self.look_at_measured();
         self.look_at_switch_on();
         self.look_at_remarks();
         self.look_at_broken();
@@ -1794,6 +1804,9 @@ impl App {
                 }
                 if ecad_bench::is_program(&path) {
                     return self.take_program(path);
+                }
+                if crate::measured::is_measured(&path) {
+                    return self.take_measured(path);
                 }
                 if crate::chip_models::is_model(&path) {
                     return self.take_signal_model(&path);
@@ -2892,7 +2905,7 @@ impl App {
         let own = own.chain(self.time_to_keep_scripts()).chain(self.time_to_count());
         let own = own.chain(self.time_to_keep_work()).chain(self.time_to_lay());
         let own = own.chain(self.time_to_make()).chain(self.time_to_compare());
-        let own = own.chain(self.time_to_film()).chain(self.time_to_analyze()).chain(self.time_to_plot());
+        let own = own.chain(self.time_to_film()).chain(self.time_to_analyze()).chain(self.time_to_plot()).chain(self.time_to_measure());
         let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide()).chain(self.time_to_team());
         let own = own.chain(self.joined.as_ref().and_then(|p| p.case.time_to_refine(self.now)));
         notice.into_iter().chain(own).chain(self.time_to_follow()).reduce(f64::min)

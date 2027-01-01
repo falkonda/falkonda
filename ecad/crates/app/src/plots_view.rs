@@ -34,6 +34,7 @@ const VIEWS: [(&str, View); 4] =
 enum Goal {
     Select(String),
     Drive(String),
+    Measured,
     Model(Wants),
 }
 
@@ -111,6 +112,7 @@ impl App {
         match goal {
             Some(Goal::Select(signal)) => self.select_signal(&signal),
             Some(Goal::Drive(net)) => self.drive_net(&net),
+            Some(Goal::Measured) => return self.run(crate::app::Command::Measured),
             Some(Goal::Model(wants)) => self.want_model(wants),
             None => {}
         }
@@ -291,6 +293,11 @@ impl Plots {
             *goal = Some(Goal::Model(wants));
         }
         self.signals(ui, at, y, goal);
+        let button = Area::new(at.x, *y + 4.0, at.w, theme::BUTTON).inset(14.0, 0.0);
+        *y += theme::BUTTON + 2.0 * GAP;
+        if ui.side_button("compare with a measurement", button, "Compare with a measurement") {
+            *goal = Some(Goal::Measured);
+        }
         let Some(f) = &self.found else { return };
         let odd = on_board(f).map(|b| b.problems.iter().chain(&b.record.problems).cloned().collect::<Vec<_>>()).unwrap_or_default();
         if !odd.is_empty() && self.sees_board() {

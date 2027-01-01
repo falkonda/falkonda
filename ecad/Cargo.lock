@@ -1012,6 +1012,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1208,6 +1209,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1388,6 +1390,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -2160,6 +2163,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
+]
+
+[[package]]
 name = "ecad-mend"
 version = "0.2.0"
 dependencies = [
@@ -2736,6 +2748,7 @@ dependencies = [
  "ecad-ibis",
  "ecad-intent",
  "ecad-library",
+ "ecad-measured",
  "ecad-project",
  "ecad-roles",
  "ecad-rules",

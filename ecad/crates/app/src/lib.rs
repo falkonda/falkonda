@@ -167,6 +167,7 @@ mod parts;
 mod plain;
 mod plans;
 mod plot;
+pub mod measured;
 pub mod plots;
 mod plots_view;
 pub mod power;

@@ -45,6 +45,7 @@ mod live;
 /// What logic chips do.
 pub use live::logic;
 mod lost;
+pub mod measured;
 mod made;
 pub mod module;
 mod noise;
