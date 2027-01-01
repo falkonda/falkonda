@@ -110,7 +110,7 @@ $ ecad parts instead board.kicad_sch U1 --take NCP1117-3.3_SOT223
 ```
 
 The simulation does not know every part. Falkonda says so then, and names what to compare in the data sheets before you order.
-Trying parts on your board, other pins, and other packages come with the version after 0.8.0.
+Trying parts on your board, other pins, and other packages come with the version after 0.8.1.
 
 ## Parts from everyone
 
