@@ -295,6 +295,8 @@ impl Reader<'_> {
         let name = std::iter::once(base.clone()).chain(more).find(|n| !self.names.contains(n))?;
         self.names.insert(name.clone());
         self.placed.insert(net, self.plan.uses.len());
+        // What somebody wrote into a symbol goes into texts of every language.
+        let to = to.replace("~{", "").replace(['{', '}', '\\'], "").replace('"', "'");
         self.plan.uses.push(Use { name, pin, number, job, to });
         Some(self.plan.uses.len() - 1)
     }

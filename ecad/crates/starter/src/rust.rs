@@ -184,7 +184,41 @@ pub fn pins(plan: &Plan, name: &str) -> String {
             p.line(*text);
         }
     }
-    p.text
+    without_unused(&p.text)
+}
+
+/// Takes out what is brought in and not needed, as the compiler would speak of it. Traits are left alone: their names
+/// are never seen where they are used.
+fn without_unused(text: &str) -> String {
+    const PLAIN: &[&str] = &[
+        "Pull", "Level", "Input", "Output", "Speed", "OutputDrive", "InputConfig", "OutputConfig", "peripherals", "Peri", "Rate",
+        "Blocking", "Delay",
+    ];
+    let is_use = |l: &str| l.starts_with("use ");
+    let rest: Vec<&str> = text.lines().filter(|l| !is_use(l)).collect();
+    let is_needed = |name: &str| {
+        if name == "DelayNs" {
+            return rest.iter().any(|l| l.contains(".delay_"));
+        }
+        !PLAIN.contains(&name) || rest.iter().any(|l| l.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|w| w == name))
+    };
+    let mut out = String::new();
+    for line in text.lines() {
+        let mut line = line.to_owned();
+        if let Some((head, names)) = line.split_once("::{").filter(|_| is_use(&line)) {
+            let left: Vec<&str> = names.trim_end_matches("};").split(", ").filter(|n| is_needed(n)).collect();
+            line = match left[..] {
+                [] => continue,
+                [one] if one != "self" => format!("{head}::{one};"),
+                _ => format!("{head}::{{{}}};", left.join(", ")),
+            };
+        } else if is_use(&line) && !is_needed(line.trim_end_matches(';').rsplit("::").next().unwrap_or("")) {
+            continue;
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
 }
 
 const KINDS: &str = "

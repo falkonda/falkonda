@@ -71,8 +71,8 @@ impl Family {
         let esp = |all: &[&str]| all.iter().any(|w| name.contains(&format!("ESP32-{w}")) || name.contains(&format!("ESP32{w}")));
         Some(match () {
             () if name.starts_with("STM32") => Family::Stm32,
-            () if has(&["RP2350", "RP2354", "PICO2", "PICO_2"]) => Family::Rp { is_new: true },
-            () if has(&["RP2040", "RASPBERRYPI_PICO", "RASPBERRYPIPICO"]) => Family::Rp { is_new: false },
+            () if has(&["RP2350", "RP2354", "PICO2", "PICO_2"]) && !has(&["PICO2040"]) => Family::Rp { is_new: true },
+            () if has(&["RP2040", "PICO2040", "RASPBERRYPI_PICO", "RASPBERRYPIPICO"]) => Family::Rp { is_new: false },
             // Not looked up yet.
             () if esp(&["C5", "C61", "P4", "H4", "E22"]) => return None,
             () if esp(&["C3", "MINI-C3"]) || has(&["ESP32-C3"]) => Family::Esp(Esp::C3),
@@ -152,6 +152,34 @@ const STM32: &[(&str, &[&str])] = &[
     ("PB13", &["SPI2_SCK"]), ("PB14", &["SPI2_MISO"]), ("PB15", &["SPI2_MOSI"]),
 ];
 
+/// The number by which a chip is ordered. Symbols leave parts of it open, and some are called like a board.
+fn order(name: &str) -> String {
+    const BOARDS: &[(&str, &str)] = &[
+        ("F429I", "STM32F429ZITX"),
+        ("F407", "STM32F407VGTX"),
+        ("F411", "STM32F411VETX"),
+        ("F303", "STM32F303VCTX"),
+        ("F3", "STM32F303VCTX"),
+        ("L476", "STM32L476VGTX"),
+        ("F103", "STM32F103C8TX"),
+    ];
+    if ["DISC", "BLUEPILL", "BLUE_PILL"].iter().any(|w| name.contains(w)) {
+        if let Some(b) = BOARDS.iter().find(|b| name.contains(b.0)) {
+            return b.1.to_owned();
+        }
+    }
+    // The family has nine letters, then come the pins and the memory. The smallest usual one is right for all.
+    let mut all: Vec<char> = name.chars().filter(char::is_ascii_alphanumeric).collect();
+    all.resize(all.len().max(11), 'X');
+    if !"DYFEGKTSCURJMOVQZAIBNPLH".contains(all[9]) {
+        all[9] = 'C';
+    }
+    if !"3468BCDEFGHIJZ".contains(all[10]) {
+        all[10] = if all[5] == 'F' && matches!(all[6], '0' | '1') || all[5] == 'G' { '8' } else { 'E' };
+    }
+    all.into_iter().collect()
+}
+
 impl Brain {
     /// A processor for which a program can be written, or nothing if a part is something else.
     pub fn of(design: &Design, chip: &Chip) -> Option<Brain> {
@@ -181,7 +209,7 @@ impl Brain {
                 }
             }
         }
-        Some(Brain { reference: chip.reference.clone(), name: chip.name.clone(), family, chip: name, made, functions })
+        Some(Brain { reference: chip.reference.clone(), name: chip.name.clone(), family, chip: if family == Family::Stm32 { order(&name) } else { name }, made, functions })
     }
 
     /// The pin behind one of its pads, by name and number.
@@ -324,4 +352,17 @@ impl Brain {
 /// Whether a pin of a schematic is for power or for nothing.
 pub fn is_supply(kind: PinKind) -> bool {
     matches!(kind, PinKind::PowerIn | PinKind::PowerOut | PinKind::NoConnect)
+}
+
+#[test]
+fn chips_have_whole_names() {
+    for (name, whole) in [
+        ("STM32F411CEUX", "STM32F411CEUX"),
+        ("STM32F103X8", "STM32F103C8"),
+        ("STM32F429IDISCOVERY", "STM32F429ZITX"),
+        ("STM32F405", "STM32F405CE"),
+        ("STM32L433RC_T_X", "STM32L433RCTX"),
+    ] {
+        assert_eq!(order(name), whole);
+    }
 }
