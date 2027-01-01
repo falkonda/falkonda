@@ -528,6 +528,27 @@ fn the_guide_names_what_is_there() {
     d.s.f.app.reel_part_new(body);
     d.go("wait 100");
     seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    // a clip of one's own, a voice longer than its scene, and words
+    d.s.f.app.clip_add(crate::walk_clips::flashes("guide.mp4", 2.0, &[1.0]), None);
+    d.go("wait 200; click Title; type Made; wait 50");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.s.f.app.voice_made(48000, (0..48000 * 9).map(|i| (i as f32 * 0.05).sin() * 0.5).collect(), 0);
+    d.go("wait 100");
+    let at = d.app().page().unwrap().reel.plan.as_ref().unwrap().begins(0);
+    d.s.f.app.reel_to(at + 0.1);
+    d.go("wait 100");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.s.f.app.voice_speak();
+    d.s.f.tick();
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.go("click Throw it away; wait 50; click Record; wait 50");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.go("click Start recording; wait 300");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.s.f.app.rec_seen(1600, 4000, [90, 90, 90, 255].repeat(1600 * 4000));
+    d.go("wait 200; click Stop recording; wait 200");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.s.f.app.rec_forget();
     // the page is called like the button before it
     let missing: Vec<_> = names.iter().filter(|n| !seen.contains(n)).collect();
     assert!(missing.is_empty(), "{missing:?}");
@@ -543,4 +564,7 @@ fn the_guide_names_what_is_there() {
     assert!(d.app().page().is_none());
     d.go("key Ctrl K; type product video; key Enter; wait 100");
     assert_eq!(d.app().page().unwrap().guide, Some(1));
+    d.go("click Clips, voice; wait 100");
+    assert!(d.app().page().unwrap().guide == Some(2) && d.says("Good to know"));
+    assert_eq!(d.s.cut(), Vec::<String>::new());
 }

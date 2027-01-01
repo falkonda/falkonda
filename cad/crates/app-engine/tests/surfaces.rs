@@ -42,7 +42,8 @@ fn fine(p: &Part) -> Vec<(bool, f64)> {
     let newest = p.steps.iter().any(|s| matches!(s.does, Does::Patch(_)));
     let new = p.steps.iter().any(|s| match &s.does { Does::Extend(_) => true, Does::Sheet(q) => q.d.0 != "0", Does::Split(q) => q.with.is_some(), _ => false });
     let strip = p.steps.iter().any(|s| matches!(s.does, Does::Ruled(_)));
-    assert!(t.starts_with(if strip { "(cad-project 26" } else if newest { "(cad-project 24" } else if new { "(cad-project 23" } else { "(cad-project 20" }) || !p.steps.iter().any(|s| s.skin() || matches!(s.does, Does::Sheet(_))), "{}", &t[..40]);
+    let smooth = p.steps.iter().any(|s| match &s.does { Does::Span(_) | Does::Net(_) | Does::Match(_) | Does::Untrim(_) => true, Does::Patch(q) => q.bend || !q.odd.is_empty() || !q.through.is_empty(), Does::Split(q) => q.of != 0, Does::Loft(q) => !q.a.is_empty() || !q.b.is_empty(), _ => false });
+    assert!(t.starts_with(if smooth { "(cad-project 49" } else if strip { "(cad-project 26" } else if newest { "(cad-project 24" } else if new { "(cad-project 23" } else { "(cad-project 20" }) || !p.steps.iter().any(|s| s.skin() || matches!(s.does, Does::Sheet(_))), "{}", &t[..40]);
     assert_eq!(Project::read(&t).unwrap(), all, "{t}");
     amounts(&b)
 }
@@ -698,4 +699,298 @@ fn strips_typed_in_the_console() {
     area(&q, 400.0 * PI + 125.0 * PI + 100.0 * PI + 175.0 * PI);
     say(&mut q, &format!("{name}=sew({name},patch({name}))"));
     assert!(matches!(fine(&q)[..], [(false, _)]));
+}
+
+/// How two faces of one body meet at an edge that lies here: gap in mm, angle in degrees, jump of the curvature as a part of it.
+fn meets(b: &Built, body: usize, at: impl Fn(kern_math::Vec3) -> bool) -> Vec<[f64; 3]> {
+    let s = &b.bodies[body].body;
+    s.edges().unwrap().iter().enumerate().filter(|(_, e)| e.faces[0] != e.faces[1] && at(e.mid)).map(|(i, _)| { let q = Occt.seam(s, i).unwrap(); [q.gap, q.angle.to_degrees(), q.jump] }).collect()
+}
+#[track_caller]
+fn flows(b: &Built, body: usize, at: impl Fn(kern_math::Vec3) -> bool) {
+    let l = meets(b, body, at);
+    assert!(!l.is_empty(), "no edge there");
+    for m in l { assert!(m[0] < 1e-3 && m[1] < 0.05 && m[2] < 0.01, "{m:?}"); }
+}
+fn rail(edges: Vec<Edge>, how: Joint) -> Rail { Rail { edges, how, ..Default::default() } }
+fn drawn(of: u32) -> Rail { Rail { of, ..Default::default() } }
+/// A round tube as a surface, from this height on.
+fn tube(q: &mut Part, r: f64, z: f64, h: f64) -> u32 {
+    let on = if z == 0.0 { On::Top } else { On::Plane(q.add(Does::Plane(Plane { d: z.into(), ..Default::default() }))) };
+    let s = paper(q, on, |s| { s.circle(p(0., 0.), r).unwrap(); });
+    q.add(Does::Extrude(Extrude { h: h.into(), ..skin(s) }))
+}
+
+#[test]
+fn a_surface_joins_two_others() {
+    let mut q = Part::new("t");
+    let (a, _) = (tube(&mut q, 10.0, 0.0, 20.0), tube(&mut q, 6.0, 45.0, 10.0));
+    let b = built(&q);
+    let (low, high) = (rims(&b, 0, |m| m.z > 19.0), rims(&b, 1, |m| m.z < 46.0));
+    let span = |how: Joint, sew: bool| Span { a: rail(low.clone(), how.clone()), b: rail(high.clone(), how), sew, ..Default::default() };
+    let mut r = q.clone();
+    r.add(Does::Span(span(Joint::Bend, true)));
+    let one = fine(&r);
+    assert!(matches!(one[..], [(true, _)]), "{one:?}");
+    let b = built(&r);
+    assert_eq!(b.bodies[0].id, body(a), "the first one keeps its name");
+    flows(&b, 0, |m| (m.z - 20.0).abs() < 1e-3 || (m.z - 45.0).abs() < 1e-3);
+    // tight: a straight cone
+    let mut r = q.clone();
+    r.add(Does::Span(span(Joint::Touch, false)));
+    let three = fine(&r);
+    assert_eq!(three.len(), 3);
+    near(three[2].1, PI * 16.0 * (25.0f64 * 25.0 + 16.0).sqrt());
+    // one pull changes it, and too much of it is said
+    let mut r = q.clone();
+    let mut s = span(Joint::Flow, true);
+    s.b.pull = 160.0.into();
+    let n = r.add(Does::Span(s.clone()));
+    assert!((fine(&r)[0].1 - one[0].1).abs() > 0.1);
+    s.b.pull = 2000.0.into();
+    r.step_mut(n).unwrap().does = Does::Span(s);
+    let f = why(&r);
+    assert!(f.why.contains("pull"), "{f:?}");
+    f.fixes[0].apply(&mut r).unwrap();
+    fine(&r);
+    // the lower tube grows: the joint goes along
+    let mut r = q.clone();
+    r.add(Does::Span(span(Joint::Bend, true)));
+    if let Does::Extrude(x) = &mut r.step_mut(a).unwrap().does { x.h = 25.0.into(); }
+    fine(&r);
+    flows(&built(&r), 0, |m| (m.z - 25.0).abs() < 1e-3);
+    let mut r = q.clone();
+    r.add(Does::Span(Span { a: rail(low, Joint::Bend), ..Default::default() }));
+    assert!(why(&r).why.contains("where it ends"), "{:?}", why(&r));
+}
+
+/// Four lines around and one through the middle, picked in no order.
+#[test]
+fn a_net_of_lines_becomes_a_surface() {
+    let mut q = Part::new("t");
+    let side = |q: &mut Part, y: f64, h: f64| { let on = On::Plane(q.add(Does::Plane(Plane { from: On::Front, d: (-y).into(), ..Default::default() }))); paper(q, on, |s| { s.spline(&[p(0., 0.), p(20., h), p(40., 0.)].map(Into::into), false).unwrap(); }) };
+    let l: Vec<u32> = [(0.0, 4.0), (30.0, 6.0), (60.0, 4.0)].map(|(y, h)| side(&mut q, y, h)).into();
+    let across = [0.0, 40.0].map(|x| { let on = On::Plane(q.add(Does::Plane(Plane { from: On::Right, d: x.into(), ..Default::default() }))); paper(&mut q, on, |s| { s.line(p(0., 0.), p(60., 0.)).unwrap(); }) });
+    let mut r = q.clone();
+    r.add(Does::Net(Net { a: [l[2], l[0], l[1]].map(drawn).into(), b: across.map(drawn).into(), sew: true }));
+    let v = fine(&r);
+    assert!(matches!(v[..], [(true, a)] if a > 2400.0), "{v:?}");
+    let top = Occt.bounds(&built(&r).bodies[0].body).unwrap().max.z;
+    assert!((top - 6.0).abs() < 1e-3, "{top}");
+    // the other way round it is the same one
+    let mut t = q.clone();
+    t.add(Does::Net(Net { a: across.map(drawn).into(), b: [l[1], l[2], l[0]].map(drawn).into(), sew: true }));
+    assert!((fine(&t)[0].1 - v[0].1).abs() < 0.05 * v[0].1);
+    // only the lines that go one way
+    let mut t = q.clone();
+    t.add(Does::Net(Net { a: l.iter().copied().map(drawn).collect(), b: vec![], sew: true }));
+    assert!((fine(&t)[0].1 - v[0].1).abs() < 0.02 * v[0].1);
+    let mut t = q.clone();
+    t.add(Does::Net(Net { a: vec![drawn(l[0])], b: vec![], sew: true }));
+    assert!(why(&t).why.contains("two lines or more"), "{:?}", why(&t));
+}
+
+#[test]
+fn an_edge_moves_onto_another() {
+    // two bent strips that miss each other by 2 mm
+    let mut q = Part::new("t");
+    let arc = |q: &mut Part, x: f64, z: f64| { let s = paper(q, On::Front, |s| { s.spline(&[p(x, z), p(x + 10.0, z + 3.0), p(x + 20.0, z + 4.0)].map(Into::into), false).unwrap(); }); q.add(Does::Extrude(Extrude { h: 30.0.into(), ..skin(s) })) };
+    let (a, b) = (arc(&mut q, 0.0, 0.0), arc(&mut q, 22.0, 5.0));
+    let r = built(&q);
+    let (to, own) = (rims(&r, 0, |m| (m.x - 20.0).abs() < 1e-6), rims(&r, 1, |m| (m.x - 22.0).abs() < 1e-6));
+    assert_eq!((to.len(), own.len()), (1, 1));
+    let with = |how: Joint, sew: bool, reach: f64| Match { edges: own.clone(), to: rail(to.clone(), how), reach: reach.into(), sew };
+    for (how, sew) in [(Joint::Bend, true), (Joint::Flow, false), (Joint::Touch, true)] {
+        let mut t = q.clone();
+        t.add(Does::Match(with(how.clone(), sew, 100.0)));
+        assert_eq!(fine(&t).len(), if sew { 1 } else { 2 });
+        let done = built(&t);
+        assert_eq!(done.bodies.iter().any(|x| x.id == body(a)), !sew);
+        assert!(done.bodies.iter().any(|x| x.id == body(b)));
+        if sew { let m = meets(&done, 0, |m| (m.x - 20.0).abs() < 1e-3); assert!(m.len() == 1 && m[0][0] < 1e-3 && (how == Joint::Touch || m[0][1] < 0.05 && m[0][2] < 0.01), "{m:?}"); }
+    }
+    let mut t = q.clone();
+    t.add(Does::Match(with(Joint::Bend, false, 40.0)));
+    fine(&t);
+    let mut t = q.clone();
+    t.add(Does::Match(with(Joint::Bend, false, 0.0)));
+    assert!(why(&t).why.contains("reaches back"), "{:?}", why(&t));
+}
+
+#[test]
+fn what_was_cut_away_comes_back() {
+    let mut q = Part::new("t");
+    let s = paper(&mut q, On::Top, |s| { s.rect(p(-20., -20.), p(20., 20.)).unwrap(); s.circle(p(8., 0.), 5.0).unwrap(); s.circle(p(-8., 0.), 3.0).unwrap(); });
+    let f = q.add(Does::Sheet(Sheet { of: s, shapes: vec![], ..Default::default() }));
+    let _ = f;
+    let b = built(&q);
+    let first = b.bodies.iter().position(|b| Occt.mass(&b.body).unwrap().area > 1000.0).unwrap();
+    let small = rims(&b, first, |m| m.x < -4.0 && m.x > -12.0 && m.y.abs() < 4.0);
+    assert_eq!(small.len(), 1);
+    let id = b.bodies[first].id;
+    let of = |q: &Part| { let v: Vec<f64> = fine(q).iter().map(|a| a.1).collect(); v.into_iter().fold(0.0, f64::max) };
+    let was = of(&q);
+    let mut r = q.clone();
+    r.add(Does::Untrim(Untrim { edges: small, bodies: vec![] }));
+    near(of(&r), was + 9.0 * PI);
+    let mut r = q.clone();
+    r.add(Does::Untrim(Untrim { edges: vec![], bodies: vec![id] }));
+    assert!(of(&r) > 1599.0, "{}", of(&r));
+}
+
+#[test]
+fn a_patch_joins_each_edge_in_its_own_way() {
+    let mut q = Part::new("t");
+    tube(&mut q, 10.0, 0.0, 20.0);
+    let top = rims(&built(&q), 0, |m| m.z > 19.0);
+    let mut r = q.clone();
+    r.add(Does::Patch(Patch { edges: top.clone(), smooth: true, bend: true, ..Default::default() }));
+    assert!(matches!(fine(&r)[..], [(true, _)]));
+    flows(&built(&r), 0, |m| (m.z - 20.0).abs() < 1e-3);
+    // through a line
+    let mut r = q.clone();
+    let l = paper(&mut r, On::Front, |s| { s.spline(&[p(-6., 24.), p(0., 25.), p(6., 24.)].map(Into::into), false).unwrap(); });
+    r.add(Does::Patch(Patch { edges: top, smooth: true, through: vec![l], ..Default::default() }));
+    fine(&r);
+    // it touches the line all along: small balls on it reach the surface
+    let b = built(&r);
+    for (x, z) in [(-6., 24.), (0., 25.), (6., 24.)] {
+        let ball = Occt.sphere(&kern_script::kernel::Ctx::new(0, Default::default()), &kern_math::Frame::WORLD.with_origin(kern_math::Vec3::new(x, 0.0, z)), 0.002).unwrap();
+        assert!(Occt.distance(&kern_script::kernel::Ctx::new(0, Default::default()), &b.bodies[0].body, &ball).unwrap() < 1e-6, "{x}");
+    }
+    // a box without a lid: two sides upright into it, two tight
+    let mut q = Part::new("t");
+    let s = paper(&mut q, On::Top, |s| { s.rect(p(0., 0.), p(40., 30.)).unwrap(); });
+    q.add(Does::Extrude(Extrude { h: 20.0.into(), ..skin(s) }));
+    let top = rims(&built(&q), 0, |m| m.z > 19.0);
+    let odd: Vec<_> = rims(&built(&q), 0, |m| m.z > 19.0 && (m.x < 1.0)).into_iter().map(|e| (e, Joint::Flow)).collect();
+    assert_eq!(odd.len(), 1);
+    q.add(Does::Patch(Patch { edges: top, odd, sew: false, ..Default::default() }));
+    fine(&q);
+}
+
+#[test]
+fn a_loft_goes_over_into_faces() {
+    let mut q = Part::new("t");
+    tube(&mut q, 10.0, 0.0, 20.0);
+    let low = rims(&built(&q), 0, |m| m.z > 19.0);
+    let on = |q: &mut Part, z: f64| On::Plane(q.add(Does::Plane(Plane { d: z.into(), ..Default::default() })));
+    let (m, n) = (on(&mut q, 35.0), on(&mut q, 50.0));
+    let l: Vec<u32> = [(m, 14.0), (n, 8.0)].into_iter().map(|(o, r)| paper(&mut q, o, |s| { s.circle(p(0., 0.), r).unwrap(); })).collect();
+    for result in [Blend::Skin, Blend::New] {
+        let mut r = q.clone();
+        r.add(Does::Loft(Loft { through: l.clone(), a: rail(low.clone(), Joint::Bend), result: result.clone(), ..Default::default() }));
+        let v = fine(&r);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[1].0, result == Blend::Skin);
+    }
+}
+
+#[test]
+fn lines_of_a_sketch_split() {
+    let mut q = Part::new("t");
+    block(&mut q, 40.0, 20.0);
+    let s = paper(&mut q, On::Top, |s| row(s, &[(-10., -5.), (0., 7.), (10., 5.)]));
+    for (one, flip) in [(false, false), (true, false), (true, true)] {
+        let mut r = q.clone();
+        r.add(Does::Split(Split { of: s, one, flip, ..Default::default() }));
+        let v = fine(&r);
+        assert_eq!(v.len(), if one { 1 } else { 2 });
+        if !one { near(v.iter().map(|a| a.1).sum::<f64>(), 32000.0); }
+    }
+    // a round piece of a surface
+    let mut q = Part::new("t");
+    let s = paper(&mut q, On::Top, |s| { s.rect(p(-20., -20.), p(20., 20.)).unwrap(); });
+    let f = q.add(Does::Sheet(Sheet { of: s, ..Default::default() }));
+    let c = paper(&mut q, On::Top, |s| { s.circle(p(0., 0.), 5.0).unwrap(); });
+    let v: Vec<f64> = [false, true].map(|flip| { let mut r = q.clone(); r.add(Does::Split(Split { bodies: vec![body(f)], of: c, one: true, flip, ..Default::default() })); let a = fine(&r); assert_eq!(a.len(), 1); a[0].1 }).into();
+    near(v[0] + v[1], 1600.0);
+    near(v[0].min(v[1]), 25.0 * PI);
+}
+
+#[test]
+fn joins_typed_in_the_console() {
+    let say = |q: &mut Part, l: &str| -> Result<(), String> {
+        let e = Engine::default();
+        let b = e.build(q, &Order::default()).unwrap();
+        match read(&e, q, &b, &write(&e, q, &b), l) { Ok(Said::Part { part, .. }) => { *q = *part; Ok(()) } Ok(_) => Err(format!("{l} makes nothing")), Err(e) => Err(e.to_string()) }
+    };
+    let mut q = Part::new("t");
+    tube(&mut q, 10.0, 0.0, 20.0);
+    tube(&mut q, 6.0, 45.0, 10.0);
+    let names: Vec<String> = { let e = Engine::default(); let b = e.build(&q, &Order::default()).unwrap(); write(&e, &q, &b).text().lines().filter_map(|l| l.split_once('=').map(|l| l.0.to_string())).collect() };
+    println!("{names:?}");
+    let [a, b] = &names[..] else { panic!("{names:?}") };
+    let mut r = q.clone();
+    say(&mut r, &format!("neck=blend({a}.edges(top),{b}.edges(bottom),join=[\"curvature\",\"tangent\"],strength=[1,1.2])")).unwrap();
+    assert_eq!(fine(&r).len(), 3);
+    assert!(matches!(&r.steps.last().unwrap().does, Does::Span(s) if s.b.how == Joint::Flow && s.a.how == Joint::Bend && !s.sew));
+    let mut r = q.clone();
+    say(&mut r, &format!("{a}=sew({a},{b},blend({a}.edges(top),{b}.edges(bottom)))")).unwrap();
+    assert_eq!(fine(&r).len(), 1);
+    say(&mut r, &format!("{a}=sew({a},patch({a}.edges(top),join=\"curvature\"))")).unwrap();
+    fine(&r);
+    assert!(matches!(&r.steps.last().unwrap().does, Does::Patch(s) if s.bend));
+    let mut r = q.clone();
+    say(&mut r, &format!("{b}={b}.match({a}.edges(top),bottom,join=\"touch\")")).unwrap();
+    assert_eq!(fine(&r).len(), 2);
+    assert!(say(&mut r, &format!("n=blend({a}.edges(top))")).unwrap_err().contains("From where"));
+    assert!(say(&mut r, "n=blend(path([0,0,0],[1,0,0]),path([0,9,0],[1,9,0]))").unwrap_err().contains("make a sketch"));
+    assert!(say(&mut r, &format!("n=patch({a}.edges(top),join=\"smooth\")")).unwrap_err().contains("curvature"));
+}
+
+/// All joins between two faces that are meant to be smooth: how many, and the worst gap, angle and jump of the curvature.
+fn joins(b: &Built) -> (usize, [f64; 3]) {
+    let mut w = (0, [0.0f64; 3]);
+    for i in 0..b.bodies.len() { for m in meets(b, i, |_| true).into_iter().filter(|m| m[1] < 5.0) { w.0 += 1; for k in 0..3 { w.1[k] = w.1[k].max(m[k]); } } }
+    w
+}
+
+/// A computer mouse: a wall around it, a domed top through a net of lines that is trimmed, and a blend between both.
+fn mouse() -> Part {
+    let mut q = Part::new("Mouse");
+    let ring = |k: f64| [(58., 0.), (44., 26.), (8., 30.), (-34., 27.), (-54., 0.), (-34., -27.), (8., -30.), (44., -26.)].map(|(x, y): (f64, f64)| p(x * k, y * k));
+    let foot = paper(&mut q, On::Top, |s| { s.spline(&ring(1.0).map(Into::into), true).unwrap(); });
+    let wall = q.add(Does::Extrude(Extrude { h: 12.0.into(), ..skin(foot) }));
+    let plane = |q: &mut Part, from: On, d: f64| On::Plane(q.add(Does::Plane(Plane { from, d: d.into(), ..Default::default() })));
+    let along: Vec<u32> = [(-32.0, 26.0), (0.0, 34.0), (32.0, 26.0)].into_iter().map(|(y, h)| { let on = plane(&mut q, On::Front, -y); paper(&mut q, on, |s| { s.spline(&[p(-60., h - 10.0), p(-15., h), p(60., h - 12.0)].map(Into::into), false).unwrap(); }) }).collect();
+    let across: Vec<u32> = [(-60.0, 10.0), (60.0, 12.0)].into_iter().map(|(x, l)| { let on = plane(&mut q, On::Right, x); paper(&mut q, on, |s| { s.spline(&[p(-32., 26.0 - l), p(0., 34.0 - l), p(32., 26.0 - l)].map(Into::into), false).unwrap(); }) }).collect();
+    let top = q.add(Does::Net(Net { a: along.into_iter().map(drawn).collect(), b: across.into_iter().map(drawn).collect(), sew: true }));
+    let hat = paper(&mut q, On::Top, |s| { s.spline(&ring(0.72).map(Into::into), true).unwrap(); });
+    q.add(Does::Split(Split { bodies: vec![body(top)], of: hat, one: true, ..Default::default() }));
+    let small = { let b = built(&q); let i = b.bodies.iter().position(|x| x.id == body(top)).unwrap(); Occt.bounds(&b.bodies[i].body).unwrap().size().x < 100.0 };
+    { let b = built(&q); eprintln!("{}", write(&Engine::default(), &q, &b).text()); }
+    if !small { if let Does::Split(s) = &mut q.steps.last_mut().map(std::sync::Arc::make_mut).unwrap().does { s.flip = true; } }
+    let b = built(&q);
+    let at = |id: u32| b.bodies.iter().position(|x| x.id == body(id)).unwrap();
+    let (low, high) = (rims(&b, at(wall), |m| m.z > 11.0), rims(&b, at(top), |_| true));
+    q.add(Does::Span(Span { a: rail(low, Joint::Bend), b: rail(high, Joint::Bend), ..Default::default() }));
+    q
+}
+/// A mudguard: an arch along the wheel, and a lip on each side that hangs down from it.
+fn mudguard() -> Part {
+    let mut q = Part::new("Mudguard");
+    let arch = |s: &mut Paper, r: f64| { s.arc(p(0., 0.), p(r, 0.), p(-r * 0.8, r * 0.6)).unwrap(); };
+    let line = paper(&mut q, On::Front, |s| arch(s, 330.0));
+    let top = q.add(Does::Extrude(Extrude { h: 60.0.into(), to: To::Both, ..skin(line) }));
+    for y in [-45.0, 45.0] {
+        let on = On::Plane(q.add(Does::Plane(Plane { from: On::Front, d: (-y).into(), ..Default::default() })));
+        let low = paper(&mut q, on, |s| arch(s, 300.0));
+        let b = built(&q);
+        let side = rims(&b, 0, |m| (m.y - y / 1.5).abs() < 1e-3);
+        assert_eq!(side.len(), 1);
+        q.add(Does::Span(Span { a: rail(side, Joint::Bend), b: drawn(low), ..Default::default() }));
+    }
+    let _ = top;
+    q
+}
+#[test]
+fn a_mouse_and_a_mudguard_are_smooth() {
+    for (q, want) in [(mouse(), 2), (mudguard(), 2)] {
+        let v = fine(&q);
+        assert_eq!(v.len(), 1, "{}: {v:?}", q.name);
+        let (n, w) = joins(&built(&q));
+        println!("{}: {n} joins, gap {:.2e} mm, angle {:.2e}°, curvature {:.4} %", q.name, w[0], w[1], w[2] * 100.0);
+        assert!(n >= want && w[0] < 1e-3 && w[1] < 0.05 && w[2] < 0.01, "{}: {n} {w:?}", q.name);
+    }
 }

@@ -20,6 +20,17 @@ Give the count a name if it may change, such as `holes`. More about it: [Numbers
 
 **A sketch has a pattern too.** Take the one here for steps such as holes. It is faster with many copies, and the sketch stays simple.
 
+### Single copies
+
+In the card of a pattern every copy has a dot on the part. Click one:
+
+- **Leave it out**, or press `Del`. The others stay where they are.
+- **Move it** shifts this copy alone.
+- **Its own size** lists the numbers of the steps that are repeated. Choose one and type what it should be here.
+- **Like the others** takes that back, and **Make all alike again** does it for all of them.
+
+A blue dot is a copy like the others, an orange one is different, a ring is left out.
+
 ## Mirror
 
 ![The other side gets the same post](images/tools/mirror.webp)

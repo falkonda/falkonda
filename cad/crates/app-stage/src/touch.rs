@@ -167,6 +167,46 @@ impl Skin {
             .filter(|d| self.mesh.ray(Ray { o: p, d: *d }, None).is_some_and(|h| h.normal.dot(*d) > 0.0)).count() >= 2
     }
 
+    /// What of its surface is nearer to a point than `most`, the nearest first: how far, below zero inside of the material, the way out, and
+    /// the face. In a corner that is one for each wall. A shape without an inside, a `sheet`, is never below zero.
+    pub fn walls(&self, p: Point3, most: f64, sheet: bool, out: &mut Vec<(f64, Vec3, u32)>) {
+        let (m, from) = (&self.mesh, out.len());
+        if m.tree.is_empty() { return; }
+        let mut best: Option<(f64, u32, Point3, bool)> = None;
+        let mut open = vec![0u32];
+        while let Some(i) = open.pop() {
+            let b = &m.tree[i as usize];
+            if room(b).from(p) > most { continue; }
+            if b.n == 0 { open.extend([b.at, b.at + 1]); continue; }
+            for t in &m.order[b.at as usize..(b.at + b.n) as usize] {
+                let c = tri(m, *t);
+                let (q, inner) = nearest_on(c, p);
+                let d = (p - q).norm();
+                if d > most { continue; }
+                if best.is_none_or(|b| d < b.0 - 1e-9 || (d < b.0 + 1e-9 && inner && !b.3)) { best = Some((d, *t, q, inner)); }
+                // seen straight from the front
+                if inner && d > 1e-9 && let Some(n) = (c[1] - c[0]).cross(c[2] - c[0]).normalized() && n.dot(p - q) > 0.0 {
+                    match out[from..].iter_mut().find(|o| o.1.dot(n) > 0.8) { Some(o) => if d < o.0 { *o = (d, n, m.face_of(*t as usize)); }, None => out.push((d, n, m.face_of(*t as usize))) }
+                }
+            }
+        }
+        let Some((d, t, q, inner)) = best else { return };
+        let [a, b, c] = tri(m, t);
+        let up = (b - a).cross(c - a).normalized().unwrap_or(Vec3::Z);
+        let to = (p - q).normalized().filter(|_| d > 1e-9);
+        let inside = !sheet && match to { None => false, Some(to) if inner => to.dot(up) < 0.0, Some(_) => self.inside(p) };
+        let f = m.face_of(t as usize);
+        // deep in the material only the way out counts
+        if inside { out.truncate(from); out.push((-d, -to.unwrap_or(-up), f)); return; }
+        let n = to.unwrap_or(up);
+        out.retain({ let mut i = 0; move |o| { i += 1; i <= from || o.1.dot(n) <= 0.8 } });
+        out.insert(from, (d, n, f));
+    }
+    /// The nearest of [`Skin::walls`].
+    pub fn away(&self, p: Point3, most: f64, sheet: bool) -> Option<(f64, Vec3, u32)> { let mut v = vec![]; self.walls(p, most, sheet, &mut v); v.first().copied() }
+    /// The box around it.
+    pub fn bounds(&self) -> kern_math::Aabb3 { self.mesh.bounds }
+
     /// Every curved face that comes nearer to a point than `most`.
     fn round_by(&self, p: Point3, most: f64) -> Vec<u32> {
         let (m, mut out) = (&self.mesh, vec![]);
@@ -207,7 +247,9 @@ impl Skin {
 
     /// Whether two solids run into each other deeper than [`SLACK`]. `t` brings `o` to where this one is; the answer is seen from this one.
     /// With `first` it stops at the first place, which is enough to know that they do.
-    pub fn touch(&self, o: &Self, t: &Transform, first: bool) -> Option<Touch> {
+    pub fn touch(&self, o: &Self, t: &Transform, first: bool) -> Option<Touch> { self.touch_until(o, t, |_| first) }
+    /// The same, but it stops at the first place that is enough for whoever asks. If none is, the deepest comes back.
+    pub fn touch_until(&self, o: &Self, t: &Transform, enough: impl Fn(&Touch) -> bool) -> Option<Touch> {
         let back = t.inverse();
         let pairs = self.pairs(o, t);
         let mut best: Option<Touch> = None;
@@ -225,7 +267,12 @@ impl Skin {
             }
             let mut look = |p: Point3, face: u32, t: u32| -> bool {
                 let (p, more) = one.true_point(p, face, t);
-                if let Some((d, f)) = two.deep(to.point(p), more) && d > SLACK && best.is_none_or(|b| d > b.depth) { best = Some(Touch { depth: d, at: home.point(p), faces: if own { [face, f] } else { [f, face] } }); return first; }
+                if let Some((d, f)) = two.deep(to.point(p), more) && d > SLACK {
+                    let new = Touch { depth: d, at: home.point(p), faces: if own { [face, f] } else { [f, face] } };
+                    let over = enough(&new);
+                    if over || best.is_none_or(|b| d > b.depth) { best = Some(new); }
+                    return over;
+                }
                 false
             };
             for ((x, y), (t, mut s)) in cuts {
@@ -263,7 +310,7 @@ impl Skin {
                 let half = (p - h.p).norm() * 0.5;
                 if let (Some((x, _)), Some((y, g))) = (self.deep(mid, 0.0), o.deep(back.point(mid), 0.0)) && x > SLACK && y > SLACK && best.is_none_or(|b| b.depth < y.min(half)) {
                     best = Some(Touch { depth: y.min(half), at: mid, faces: [f, g] });
-                    if first { return best; }
+                    if best.as_ref().is_some_and(&enough) { return best; }
                 }
             }
         }

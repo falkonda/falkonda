@@ -101,6 +101,20 @@ Makes a hole for a screw, without a sketch. It knows how wide a hole for an M4 i
 
 **On a circle** in the card spreads the holes evenly, for example six around a flange.
 
+**Many holes at once.** Draw a sketch with points or circles where the holes should be, take **Hole** and choose **Points of a sketch**.
+Every point and the middle of every circle gets one. Click a dot on the part to leave that hole out, click it again to have it back.
+When the sketch changes, the holes go along. **The other way** drills to the other side of the sketch.
+
+**Metric**, **Inch** and **Pipe** in the card say which sizes you want.
+
+- **Inch** has the screws from #2-56 to 1 inch, coarse (UNC) and fine (UNF).
+- **Pipe** has **G** (also called BSPP, as wide everywhere, sealed with a ring), **Rc** (BSPT) and **NPT** (the American one). The last two
+  get narrower and seal in the thread itself. The size of a pipe thread is that of the pipe inside, so G 1/4 is 13.16 mm wide, and the card says so.
+- You can type it into the search too: `1/4-20`, `G1/4`, `1/2 NPT`.
+
+**Own size** is a hole by numbers. Switch **Tapered** on for one that gets narrower on its way in, for a taper pin (1:50) or a cone.
+You say how wide it is at the wide end or at the narrow one.
+
 **Why not cut a circle?** You can, but then you look up every size yourself, and the [drawing](drawings.md) does not know that it is an M4.
 
 ## Thread
@@ -169,5 +183,18 @@ A sketch needs something flat. Most often a face of the part is there. If not, *
 A plane that goes by a face moves with it.
 
 **Canvas** puts a photo or a scan there in its true size, to [draw over or to trace](sketches.md).
+
+### Planes, axes and points
+
+They change nothing of the part. They are there so that other things can go by them, and they follow when the part changes.
+
+| | |
+| --- | --- |
+| **Plane** | **Offset**: at a distance from a face, or tilted around an axis. **3 points**: through three corners, middles or points. **Tangent**: touches a round face. **Midplane**: halfway between two faces. **Across a line**: square to an edge or a curve, at a point of it. |
+| **Axis** | **Along** a round face, an edge or a line, through **2 points**, where **2 planes** meet, or **Square to a face** through a point. |
+| **Point** | **At a place** by numbers, or so far from another point, **Between** two or more, or at the **Crossing** of a line with a plane. |
+
+Take the tool and click on the part: corners, the middles of edges and of circles light up under the pointer. With a round face picked, a right click
+offers **Axis through its middle** and **Plane that touches it**. A click on the name of an axis or a point on the stage picks it.
 
 Next: [Edges, walls and faces](edges.md).

@@ -62,8 +62,10 @@ impl App {
             At::Row(i, p) => Info { value, sign: "", kind: Kind::Length, min: -10000.0, max: 10000.0, sum, drives: None, name: format!("{}, {p}", w.part.variants.get(*i)?.name) },
             At::Step(id, k) => {
                 let s = w.part.step(*id)?;
+                // the number that one copy of a pattern has for itself is known by the step it belongs to
+                if k.0 == "own" && matches!(s.does, app_doc::Does::Pattern(_)) { let (of, q) = w.instead(*id, k.1)?; let i = self.info(&doc(of, q))?; return Some(Info { value, sum, drives: None, ..i }); }
                 let (name, sign, kind) = if k.0 == "size" { self.size_about(*id, k.1)? } else { let a = s.about(*k); (a.0.to_string(), a.1, a.2) };
-                let (min, max) = match (k.0, kind) { (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge" | "pull" | "pull2", _) => (1.0, 1000.0), ("scale" | "sx" | "sy" | "sz", _) => (0.1, 100000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_) | app_doc::Does::Push(_)) => (-10000.0, 10000.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
+                let (min, max) = match (k.0, kind) { (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge" | "pull" | "pull2", _) => (1.0, 1000.0), ("scale" | "sx" | "sy" | "sz", _) => (0.1, 100000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_) | app_doc::Does::Push(_)) => (-10000.0, 10000.0), ("taper", _) if matches!(s.does, app_doc::Does::Hole(_)) => (0.01, 150.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
                 Info { value, sign, kind, min, max, sum, drives: w.part.driver(at).map(|d| d.0), name }
             }
         })
@@ -201,7 +203,7 @@ impl App {
         }
     }
     /// What was typed stays.
-    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") || k.starts_with("print ") || k.starts_with("mill ") { self.settle(); } } }
+    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("form ") || k.starts_with("paper ") || k.starts_with("print ") || k.starts_with("mill ") { self.settle(); } } }
 
     /// Typing is over. Unless it was called off, what stands there is taken if it works.
     pub fn typed(&mut self, keep: bool, enter: bool, text: Option<String>) {

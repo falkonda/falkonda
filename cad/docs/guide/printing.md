@@ -38,8 +38,8 @@ A print breaks most easily between two layers. Each side says where that is: do 
 | | What to choose |
 | --- | --- |
 | **Quality** | **Normal** for most parts, **Fine** for small ones, **Draft** to try something out |
-| **Walls** | 3 for most parts. More walls help more than more filling |
-| **Filling** | 15 to 20 % for most parts |
+| **Walls** | 3 for most parts. More walls help more than more infill |
+| **Infill** | 15 to 20 % for most parts |
 | **Support** | leave it on: it only comes where it is needed |
 | **Brim** | 5 mm for tall or narrow parts, and against corners that lift |
 | **Correct holes** | for screws and shafts: printed holes come out too tight |

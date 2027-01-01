@@ -5,17 +5,20 @@ use crate::kit::*;
 use crate::num::{How, N};
 use crate::reel::{FILMS, Grip, scene_name};
 use crate::theme::*;
-use app_doc::reel::{Cut, Pace, Scene};
+use app_doc::reel::{Come, Cut, Pace, Place, Scene};
 use app_ui::el::{Cursor, Field, Phase, Put, col, draw, field, icon, row, stack, text};
 use app_ui::geom::{Rect, rect};
 use std::rc::Rc;
 
 const HIGH: f32 = 96.0;
 /// How high the strip is, 0 without a video.
-pub fn high(a: &App) -> f32 { if a.page().is_some() && a.pic().is_some_and(|p| p.film > 0) { HIGH + lanes(a) as f32 * LANE } else { 0.0 } }
+pub fn high(a: &App) -> f32 { if a.page().is_some() && a.pic().is_some_and(|p| p.film > 0) { HIGH + (lanes(a) + voices(a)) as f32 * LANE } else { 0.0 } }
 const LANE: f32 = 23.0;
 /// Rows for parts that move. As many as the fullest scene has, so that the stage keeps its size from scene to scene.
 fn lanes(a: &App) -> usize { a.page().and_then(|p| p.reel.plan.as_ref()).map_or(0, |p| p.scenes().iter().map(|s| s.moves.len()).max().unwrap_or(0).min(5)) }
+
+/// A row for voices, if somebody speaks.
+fn voices(a: &App) -> usize { usize::from(a.page().and_then(|p| p.reel.plan.as_ref()).is_some_and(|p| p.scenes().iter().any(|s| s.voice.is_some()))) }
 
 /// Films that make themselves.
 pub fn ready(v: &V<'_>) -> El {
@@ -57,19 +60,72 @@ pub fn scene(v: &V<'_>) -> Option<El> {
             .kid(off(ib_small(t, "left", false, act(|a| a.reel_move(false))).tip("Earlier", "", ""), i == 0)).kid(off(ib_small(t, "right", false, act(|a| a.reel_move(true))).tip("Later", "", ""), i + 1 == n))
             .kid(off(ib_small(t, "trash", false, act(|a| a.reel_drop())).tip("Delete this scene", "", ""), n == 1)))
         .kid(row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line("Takes", body(), t.ink2)).kid(row().gap(5.0).kid(a.num(N::Own("pic scene long"), "panel", How::Plain)).kid(text("s", body()).ink(t.ink3))))
-        .kid(label(t, "The part"))
+;
+    if s.show.is_some() { return Some(saying(v, clip(v, e, s), s, i)); }
+    e = e.kid(label(t, "The part"))
         .kid(choose(t, "does", &list, does, |s, k| { s.turn = if k == Does::Turns { 360.0 } else { 0.0 }; s.apart = match k { Does::Apart => [0.0, 1.0], Does::Back => [1.0, 0.0], _ => if s.apart[0] == s.apart[1] { s.apart } else { [0.0; 2] } }; }));
     if let Some(j) = crate::asm::film::joints(v, s, i) { e = e.kid(j); }
     if does == Some(Does::Turns) { e = e.kid(row().min_h(34.0).gap(10.0).justify(Put::Between).margin(4.0, 0.0, 0.0, 0.0).kid(line("Turns by", body(), t.ink2)).kid(a.num(N::Own("pic scene turn"), "panel", How::Plain))); }
     e = e.kid(parts(v, s)).kid(label(t, "The camera"))
         .kid(row().gap(8.0).kid(btn(t, None, "Begin here", Look::Plain, act(|a| a.reel_here(false))).even().tip("Begin here", "", "Turn the part and zoom, then this scene begins with what you see")).kid(btn(t, None, "End here", Look::Plain, act(|a| a.reel_here(true))).even().tip("End here", "", "Turn the part and zoom, then this scene ends with what you see")))
         .kid(choose(t, "pace", &[(Pace::Soft, "Starts gently"), (Pace::Even, "Evenly")], Some(s.pace), |s, k| s.pace = k).margin(8.0, 0.0, 0.0, 0.0))
-        .kid(label(t, "Blur behind")).kid(choose(t, "scene-blur", &[(0u8, "Off"), (1, "Little"), (2, "Strong")], Some(if s.to.blur == 0.0 { 0 } else if s.to.blur < 0.6 { 1 } else { 2 }), |s, k| { let b = [0.0, 0.4, 0.8][usize::from(k)]; (s.from.blur, s.to.blur) = (b, b); }))
-        .kid(label(t, "Words")).kid(words(t, "scene-title", &s.title, "Title", |s, w| s.title = w)).kid(words(t, "scene-say", &s.say, "A line below it", |s, w| s.say = w))
-        .kid(label(t, "Begins"));
+        .kid(label(t, "Blur behind")).kid(choose(t, "scene-blur", &[(0u8, "Off"), (1, "Little"), (2, "Strong")], Some(if s.to.blur == 0.0 { 0 } else if s.to.blur < 0.6 { 1 } else { 2 }), |s, k| { let b = [0.0, 0.4, 0.8][usize::from(k)]; (s.from.blur, s.to.blur) = (b, b); }));
+    Some(saying(v, e, s, i))
+}
+/// What every scene has: words, a voice, and how it begins.
+fn saying(v: &V<'_>, e: El, s: &Scene, i: usize) -> El {
+    let t = v.t;
+    let mut e = e.kid(label(t, "Words")).kid(words(t, "scene-title", &s.title, "Title", |s, w| s.title = w)).kid(words(t, "scene-say", &s.say, "A line below it", |s, w| s.say = w));
+    if !s.title.is_empty() || !s.say.is_empty() {
+        e = e.kid(choose(t, "come", &[(Come::Rise, "Fade"), (Come::Each, "By word"), (Come::Type, "Typed"), (Come::Slide, "Slide"), (Come::Grow, "Grow")], Some(s.come), |s, k| s.come = k))
+            .kid(choose(t, "place", &[(Place::Low, "Below"), (Place::Middle, "Middle"), (Place::High, "Above"), (Place::Under, "Subtitle")], Some(s.place), |s, k| s.place = k).margin(6.0, 0.0, 0.0, 0.0));
+    }
     let mut starts = vec![(Cut::Hard, "At once"), (Cut::Mix, "Melts"), (Cut::Fade, "Fades in")];
-    if i > 0 { starts.push((Cut::On, "Goes on")); } else { starts.remove(1); }
-    Some(e.kid(choose(t, "starts", &starts, Some(s.cut), |s, k| s.cut = k)))
+    if i > 0 { if s.show.is_none() { starts.push((Cut::On, "Goes on")); } } else { starts.remove(1); }
+    e.kid(voice(v, s)).kid(label(t, "Begins")).kid(choose(t, "starts", &starts, Some(s.cut), |s, k| s.cut = k))
+}
+fn number(a: &App, t: T, n: &str, k: &'static str, unit: &str) -> El { row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line(n, body(), t.ink2)).kid(row().gap(5.0).kid(a.num(N::Own(k), "panel", How::Plain)).kid(text(unit, body()).ink(t.ink3))) }
+
+/// A film or a picture of one's own instead of the part.
+fn clip(v: &V<'_>, e: El, s: &Scene) -> El {
+    let (a, t) = (v.a, v.t);
+    let Some(q) = &s.show else { return e };
+    let long = a.clip_long();
+    let c = a.pic().and_then(|p| p.reel.clip(&q.clip));
+    let mut e = e.kid(label(t, if long.is_some() { "The video" } else { "The picture" }))
+        .kid(row().min_h(32.0).gap(8.0).kid(icon(if long.is_some() { "film" } else { "image" }, 18.0).ink(t.ink2)).kid(line(&q.clip, body(), t.ink).grow(1.0)).kid(link(t, "Another", act(App::clip_dialog_for))));
+    let Some(c) = c else { return e.kid(para("It is not in the project any more. Take another one.", body(), t.ink2)) };
+    e = e.kid(choose(t, "fits", &[(false, "Fills the picture"), (true, "All of it")], Some(q.whole), |s, k| if let Some(q) = &mut s.show { q.whole = k; }).margin(4.0, 0.0, 0.0, 0.0));
+    let way = |n: [f64; 2]| if n[1] > n[0] { 1u8 } else if n[1] < n[0] { 2 } else { 0 };
+    e = e.kid(choose(t, "nears", &[(0u8, "Stands"), (1, "Goes nearer"), (2, "Goes away")], Some(way(q.near)), |s, k| if let Some(q) = &mut s.show { q.near = [[1.0, 1.0], [1.0, 1.15], [1.15, 1.0]][usize::from(k)]; }).margin(6.0, 0.0, 0.0, 0.0));
+    let Some(long) = long else { return e };
+    e = e.kid(number(a, t, "Begins at", "pic clip from", "s")).kid(label(t, "How fast"))
+        .kid(seg_words(t, "clip-speed", [(0.5, "Half"), (1.0, "As it is"), (2.0, "Twice"), (4.0, "4 times")].into_iter().map(|(k, n)| (None, n.to_string(), q.speed == k, act(move |a| a.clip_speed(k)))).collect()));
+    if c.heard { e = if q.speed == 1.0 { e.kid(number(a, t, "Its sound", "pic clip loud", "%")) } else { e.kid(para("It is silent unless it runs as it is.", size(14.0), t.ink3).margin(4.0, 0.0, 0.0, 0.0)) }; }
+    let need = (long - q.from) / q.speed;
+    if (s.long() - need) > 0.05 { e = e.kid(para("The video ends before the scene. Its last picture stays.", size(14.0), t.ink3).margin(4.0, 0.0, 0.0, 0.0)); }
+    e.maybe(a.clip_rest().filter(|r| (r - s.long()).abs() > 0.05).map(|r| row().min_h(34.0).kid(link(t, &format!("Show it to its end: {}", App::long_words(r)), act(move |a| a.reel_set(|s| s.long = r.min(120.0)))))))
+}
+
+/// Somebody speaks: how loud and how long, and how to end it. It stands still while the scenes go by.
+fn speaking(a: &App, t: T) -> Option<El> {
+    let k = a.page()?.reel.stage.speaks.as_ref()?;
+    let (loud, long, on) = (k.loud.sqrt().clamp(0.0, 1.0), k.long(), k.on());
+    let bar = draw(move |b, n| { b.fill(n.r, 3.0, t.well); b.fill(rect(n.r.x, n.r.y, n.r.w * loud, n.r.h), 3.0, t.red); }).size(120.0, 6.0);
+    Some(row().h(34.0).gap(12.0).kid(icon("mic", 20.0).ink(t.red)).kid(text(if on { format!("Speak now: {}", App::long_words(long)) } else { "The microphone is getting ready".into() }, bold().even()).ink(t.ink)).kid(bar).kid(gap())
+        .kid(btn(t, None, "Throw it away", Look::Plain, act(App::voice_forget))).kid(btn(t, None, "Done", Look::Main, act(App::voice_speak))))
+}
+/// What is spoken in a scene, and how to get it there.
+fn voice(v: &V<'_>, s: &Scene) -> El {
+    let (a, t) = (v.a, v.t);
+    let e = col().kid(label(t, "Voice"));
+    if a.page().is_some_and(|p| p.reel.stage.speaks.is_some()) { return e.kid(para("The video runs along while you speak. Below it is the button to end.", body(), t.ink2)); }
+    let get = row().gap(8.0).kid(btn(t, Some("mic"), "Speak it", Look::Plain, act(App::voice_speak)).even().tip("Speak it", "", "The video runs along while you speak into the microphone")).kid(btn(t, None, "Take a file", Look::Plain, act(App::voice_dialog)).even().tip("Take a file", "", "A recording of yours: MP3, WAV, M4A, or a video with sound"));
+    let Some(q) = &s.voice else { return e.kid(get) };
+    let ends = a.voice_ends(s).unwrap_or(0.0);
+    let mut e = e.kid(kv(t, &q.sound, value(t, App::long_words(ends - q.at)))).kid(number(a, t, "Begins after", "pic voice at", "s")).kid(number(a, t, "Loudness", "pic voice loud", "%"));
+    if ends > s.long() + 0.05 { e = e.kid(para("It is longer than the scene and goes on over the next one.", size(14.0), t.ink3).margin(2.0, 0.0, 0.0, 0.0)).kid(row().min_h(34.0).kid(link(t, "Make the scene as long as the voice", act(App::voice_fits)))); }
+    e.kid(get.margin(4.0, 0.0, 0.0, 0.0)).kid(row().min_h(34.0).kid(link(t, "Take the voice out", act(App::voice_drop))))
 }
 
 /// The parts that move in a scene, and the numbers of the one that is open.
@@ -110,10 +166,14 @@ pub fn strip(v: &V<'_>, room: Rect) -> El {
     let head = row().h(34.0).gap(8.0).kid(ib(t, if p.plays() { "pause" } else { "play" }, false, act(|a| a.reel_play())).tip(if p.plays() { "Pause the video" } else { "Play the video" }, "Space", ""))
         .kid(text(format!("{} / {}", time(at), time(all)), mid().even()).ink(t.ink))
         .maybe((!p.reel.on).then(|| row().gap(8.0).kid(line("This is your own view.", body(), t.ink3)).kid(link(t, "Back to the video", act(|a| a.reel_back())))))
-        .kid(gap()).kid(btn(t, Some("plus"), "Add a scene", Look::Plain, act(|a| a.reel_add())));
+        .maybe(a.film_has_sound().then(|| ib(t, if a.set.film_quiet { "mute" } else { "sound" }, false, act(|a| { a.set.film_quiet = !a.set.film_quiet; a.keep_settings(); a.dirty = true; })).tip(if a.set.film_quiet { "Play with sound" } else { "Play without sound" }, "", "The saved video always has its sound")))
+        .kid(gap()).kids(p.reel.stage.loads.iter().enumerate().map(|(k, l)| { let far = l.far.load(std::sync::atomic::Ordering::Relaxed); row().gap(8.0).kid(line(if far == 0 { format!("Reading {}", l.name) } else { format!("Packing {}: {} %", l.name, far / 10) }, body(), t.ink2)).kid(link(t, "Stop", act(move |a| a.clip_stop(k)))) }))
+        .kid(btn(t, Some("film"), "Add a clip", Look::Plain, act(App::clip_dialog)).tip("Add a clip", "", "A video or a picture of yours becomes a scene after this one")).kid(btn(t, Some("record"), "Record", Look::Plain, act(App::rec_open)).tip("Record the window", "", "A film of your work in this window, for the video or a guide")).kid(btn(t, Some("plus"), "Add a scene", Look::Plain, act(|a| a.reel_add())));
+    let head = speaking(a, t).unwrap_or(head);
     let wide = room.w - 24.0;
     let mut x = 0.0f32;
-    let mut l = stack().h(44.0 + lanes(a) as f32 * LANE);
+    let mut l = stack().h(44.0 + (lanes(a) + voices(a)) as f32 * LANE);
+    let below = 48.0 + voices(a) as f32 * LANE;
     let (names, per, open) = (a.reel_bodies(), wide / all.max(1e-6) as f32, a.reel_part());
     for (i, s) in plan.scenes().iter().enumerate() {
         let w = (s.long() / all) as f32 * wide;
@@ -122,6 +182,13 @@ pub fn strip(v: &V<'_>, room: Rect) -> El {
         let e = col().id(("scene", i)).cover().pad(9.0, 5.0).round(R2).clip().cursor(Cursor::Hand).click(act(move |a| a.reel_scene(i))).tip(&name, "", "")
             .kid(line(name, if on { bold() } else { body() }, if on { t.blue_ink } else { t.ink })).kid(line(format!("{} s{more}", fmt(s.long(), 1)), small().even(), if on { t.blue_ink } else { t.ink3 }));
         l = l.kid(stack().abs(Some(x), Some(0.0), None, None).size((w - 3.0).max(3.0), 44.0).kid(if on { e.fill(t.blue_soft) } else { e.fill(t.well).hover(t.hover) }));
+        // who speaks, over as many scenes as it takes
+        if let Some((q, ends)) = s.voice.as_ref().zip(a.voice_ends(s)) {
+            let (n, from) = (q.sound.clone(), q.at);
+            let w = (((ends - from) as f32) * per - 3.0).min(wide - x - from as f32 * per).max(14.0);
+            let pull = move |d: app_ui::el::Drag| { let by = f64::from((d.at.x - d.from.x) / per); Some(act(move |a: &mut App| a.voice_pull(i, d.phase, by))) };
+            l = l.kid(row().id(("voice", i)).size(w, LANE - 4.0).pad(6.0, 0.0).gap(5.0).round(4.0).clip().fill(if on { t.blue_soft } else { t.well }).cursor(Cursor::Hand).drag(pull).tip(&n, "", "Pull it to another time").kid(icon("mic", 14.0).ink(t.ink2)).kid(line(n, small(), if on { t.blue_ink } else { t.ink2 })).abs(Some(x + from as f32 * per), Some(48.0), None, None));
+        }
         // below it, when which part moves: to be pulled along, and longer or shorter at its ends
         for (k, m) in s.moves.iter().enumerate().take(5) {
             let (from, to) = if m.to > m.from { (m.from, m.to.min(s.long())) } else { (0.0, s.long()) };
@@ -131,7 +198,7 @@ pub fn strip(v: &V<'_>, room: Rect) -> El {
             let end = |g: Grip| row().id(("end", i, k, g)).size(6.0, LANE - 4.0).shrink(0.0).round(2.0).hover(t.blue).cursor(Cursor::Slide).drag(pull(g));
             let bar = row().id(("part", i, k)).size(w, LANE - 4.0).round(4.0).clip().fill(if on { t.blue_soft } else { t.well }).kid(end(Grip::From))
                 .kid(row().id(("hold", i, k)).grow(1.0).h(LANE - 4.0).pad(3.0, 0.0).clip().cursor(Cursor::Hand).drag(pull(Grip::All)).tip(&n, "", "Pull it along, or pull at its ends").kid(line(n, small(), if on { t.blue_ink } else { t.ink2 }))).kid(end(Grip::To));
-            l = l.kid(bar.abs(Some(x + from as f32 * per), Some(48.0 + k as f32 * LANE), None, None));
+            l = l.kid(bar.abs(Some(x + from as f32 * per), Some(below + k as f32 * LANE), None, None));
         }
         x += w;
     }

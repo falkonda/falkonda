@@ -22,6 +22,8 @@ pub enum What { Face(usize), Edge(usize) }
 pub struct Held { pub at: Connector, pub grip: Grip, pub piece: usize, pub what: What }
 #[derive(Clone, Debug, Default)]
 pub struct Joining {
+    /// It is a motion link that is being made, and none of what follows counts.
+    pub link: Option<super::linking::Linking>,
     pub first: Option<Held>,
     /// The place under the pointer, and all others it could be.
     pub hot: Option<Held>, pub near: Vec<Connector>,
@@ -128,6 +130,7 @@ impl Asm {
             if to != [joint.a, joint.b] { moved |= self.doc.mech.edit(id, |q| { [q.a, q.b] = to; }).is_ok(); }
         }
         if moved { self.doc.mech.solve(); }
+        self.regrip_cables();
     }
 }
 
@@ -144,9 +147,10 @@ pub fn holds(d: &mut Assembly) -> Result<(), String> { if d.mech.solve().ok { Ok
 impl App {
     /// Begins a joint, or ends it when one is being made.
     pub fn join_start(&mut self) {
+        self.close_howto();
         self.asm_halt();
         let Some(a) = self.asm() else { return };
-        if a.joining.is_some() { self.asm_escape(); return; }
+        if a.joining.as_ref().is_some_and(|j| j.link.is_none()) { self.asm_escape(); return; }
         if a.doc.mech.components().iter().filter(|c| !c.hollow).count() < 2 { self.tell("A joint holds two parts together. Insert another one first.", None); return; }
         let t = self.t;
         if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.sel.clear(); a.hot = None; a.list = false; (a.apart, a.apart_to, a.explode) = (0.0, 0.0, false); a.joining = Some(Joining::default()); } w.stand(); w.paint_asm(t, false); }
@@ -169,6 +173,7 @@ impl App {
     }
     pub fn joining_hover(&mut self, p: Pt) -> bool {
         if self.asm().is_none_or(|a| a.joining.is_none()) { return false; }
+        if self.linking_hover(p) { return true; }
         let under = self.place_under(p);
         let t = self.t;
         let Some(w) = self.work_mut() else { return true };
@@ -187,6 +192,7 @@ impl App {
     pub fn joining_click(&mut self, p: Pt) -> bool {
         if self.asm().is_none_or(|a| a.joining.is_none()) { return false; }
         self.joining_hover(p);
+        if self.linking_click(p) { return true; }
         let Some(j) = self.asm_mut().and_then(|a| a.joining.as_mut()) else { return true };
         let Some(h) = j.hot.clone() else { return true };
         match &j.first {

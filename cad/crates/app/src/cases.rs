@@ -81,7 +81,7 @@ impl Work {
     }
     pub fn put_boards(&mut self) {
         self.put_circuits();
-        if self.asm.is_some() { return; }
+        if self.asm.is_some() { self.put_cables(); return; }
         let up = self.high() * f64::from(self.lift);
         for i in 0..self.shown.len() { if self.is_lid(self.shown[i].solid.id) && let Some(q) = self.scene.items.get_mut(i) { q.place = Transform::translation(Vec3::new(0.0, 0.0, up)); q.ghost |= self.lift > 0.0; } }
         if self.pale { return; }

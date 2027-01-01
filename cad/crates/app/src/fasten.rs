@@ -22,6 +22,8 @@ use std::collections::BTreeSet;
 
 /// The kinds that a hole can get instead.
 const KINDS: [&str; 5] = ["iso4762", "iso7380", "iso4017", "iso10642", "iso8734"];
+/// The same for a hole in inches.
+const KINDS_IN: [&str; 3] = ["b18.3", "b18.3f", "iso8734"];
 const SIZES: [&str; 5] = ["M3", "M4", "M5", "M6", "M8"];
 /// So many are drawn with their outline, the others as a dot.
 const DRAWN: usize = 60;
@@ -46,12 +48,14 @@ struct Line { say: String, of: &'static str, sure: bool, on: bool, holes: Vec<us
 
 impl App {
     pub fn open_fasten(&mut self) {
+        self.close_howto();
         if self.asm().is_none() { return; }
         self.close_norms();
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_make();
         self.close_wear();
         self.close_stock();
         self.asm_halt();
@@ -115,7 +119,7 @@ impl App {
             let mut left: Vec<CompId> = s.all.iter().map(|q| q.0).collect();
             let height = |c: CompId| { let t = a.doc.mech.world(c).transform(); let z = a.doc.mech.world(s.screw).transform().vector(Vec3::Z); -t.point(Vec3::ZERO).dot(z) };
             left.sort_by(|x, y| height(*x).total_cmp(&height(*y)));
-            let group = |of: &str| match of { "insert" => 0, "iso7089" | "iso7093" => 1, _ => family(of).map_or(9, |f| f.group as usize + 2) };
+            let group = |of: &str| match of { "insert" => 0, "iso7089" | "iso7093" | "b18.21.1" => 1, _ => family(of).map_or(9, |f| f.group as usize + 2) };
             let mut pairs = vec![];
             for i in &plan.items { let k = left.iter().position(|c| self.norm_of(*c).is_some_and(|n| group(&n.of) == group(&i.norm.of)) && a.doc.mech.joints_of(*c).any(|j| j.b.on == *c && j.kind == Kind::Rigid && a.doc.grips.contains_key(&j.id.number()))); let Some(k) = k else { break }; pairs.push((left.remove(k), i.clone())); }
             if left.is_empty() && pairs.len() == plan.items.len() {
@@ -365,6 +369,7 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
 
     let mut e = section(t, true).kid(head(t, "Empty holes"));
     if !q.fast.done && lines.is_empty() { e = e.kid(check(t, Mood::Plain, if a.shapes_busy() > 0 { "The parts are being built" } else { "Looking for holes" }, None)); }
+    else if lines.is_empty() && q.fast.empty.iter().any(|e| e.plan.is_err()) {}
     else if lines.is_empty() { e = e.kid(check(t, Mood::Good, if q.fast.stacks.is_empty() { "There is no hole for a screw yet" } else { "Every hole is filled" }, None)); }
     let mut told = true;
     for (i, l) in lines.iter().enumerate() {
@@ -374,7 +379,7 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
         let (key, holes, of) = ((l.say.clone(), l.sure), l.holes.clone(), l.of);
         let under = format!("{}{}{with}", count(l.holes.len(), "hole", "holes"), if with.is_empty() { "" } else { ", " });
         let to = app_ui::el::key(("fasten kind", i));
-        let menu = act(move |a: &mut App| { let l = KINDS.iter().filter_map(|k| { let (f, holes) = (family(k)?, holes.clone()); let k = *k; Some(entry(Some(crate::norms::sign(f)), f.name, act(move |a| a.fasten_kind(&holes, k))).on(k == of)) }).collect(); a.open_menu(To::Key(to), Side::BelowEnd, l); });
+        let menu = act(move |a: &mut App| { let l = if family(of).is_some_and(app_doc::norms::Family::is_inch) { &KINDS_IN[..] } else { &KINDS[..] }.iter().filter_map(|k| { let (f, holes) = (family(k)?, holes.clone()); let k = *k; Some(entry(Some(crate::norms::sign(f)), f.name, act(move |a| a.fasten_kind(&holes, k))).on(k == of)) }).collect(); a.open_menu(To::Key(to), Side::BelowEnd, l); });
         e = e.kid(row().id(("fasten", i)).min_h(44.0).pad(9.0, 5.0).margin(0.0, -9.0, 0.0, -9.0).gap(9.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| { if let Some(f) = &mut a.fasten && !f.turned.remove(&key) { f.turned.insert(key.clone()); } a.dirty = true; }))
             .kid(icon(family(l.of).map_or("norm", crate::norms::sign), 24.0).ink(if l.on { t.ink2 } else { t.ink3 })).kid(col().grow(1.0).shrink(1.0).kid(para(name, body(), if l.on { t.ink } else { t.ink3 })).kid(para(under, small(), t.ink3)))
             .kid(ib_small(t, "down", false, menu).id(("fasten kind", i)).tip("Another kind", "", "")).kid(knob(t, l.on)));

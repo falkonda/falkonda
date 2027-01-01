@@ -52,6 +52,9 @@ package. The sample files in `crates/app-exchange/tests/data` come from the same
 
 ## Packages from crates.io
 
+Those that read films and sounds: `rusty_h264-encoder` and `-decoder` (BSD-2-Clause), `rust_h265` (MIT or Apache-2.0), `rusty_aac` and `rusty_mp3` (Apache-2.0), `cpal` and `pulseaudio` for the sound card. This is the licence of the
+code only. **Patents** are another matter: H.265, and in some countries still H.264, are covered by pools, which ask makers of programs that pack or read them. Nobody was asked; look at it before the program is sold.
+
 `NOTICES.txt` of Falkonda, the program that holds this one and the board app, names every package in it with its notices. Its
 `cargo xtask notices` writes that file, and the download carries it. The package of the CAD app alone does not have it yet, so do not
 hand that one out.
