@@ -24,6 +24,11 @@ fn a_filter_goes_away_from_its_converter() {
     assert!(is_well, "{said}");
     let said = ecad(&["distances", "far.kicad_pcb"]).1;
     assert!(said.starts_with("Far enough") && said.contains("from U1"), "{said}");
+    // On a board without room for them it says what that costs, without being asked.
+    std::fs::write(at.join("small.kicad_pcb"), supply::board(Some(44.0)).replace("(end 70 20)", "(end 20 16)")).unwrap();
+    let (is_well, said) = ecad(&["arrange", "small.kicad_pcb", "-o", "tight.kicad_pcb", "--all"]);
+    assert!(is_well && said.contains("goes past the filter") && said.contains("instead of"), "{said}");
+
     // What a person says is written down, and an error where it isn't kept.
     let (is_well, said) = ecad(&["fix", "near.kicad_pcb", "J1", "far", "from", "U1", "400"]);
     assert!(is_well && said.contains("J1: far from U1 400 mm"), "{said}");
