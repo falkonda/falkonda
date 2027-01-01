@@ -35,6 +35,74 @@ fn ends(scene: &Scene, strip: &Strip, is_copper: bool) -> Vec<End> {
         .collect()
 }
 
+/// Pieces of track that are too short for a strip, such as those between a pad and the print around it.
+fn stubs(copper: &Gray, clear: &Mask, metal: &Mask, per_mm: f64) -> Vec<End> {
+    let (w, h) = (copper.w, copper.h);
+    let bare = Mask { w, h, v: (0..w * h).map(|i| clear.v[i] && !metal.v[i] && copper.v[i] > 0.5).collect() };
+    let spots = bare.spots(false);
+    let most = (per_mm * 0.9) as usize;
+    let mut out = Vec::new();
+    for (n, s) in spots.all.iter().enumerate() {
+        if s.size < 8 || s.x.1 - s.x.0 > most || s.y.1 - s.y.0 > most || s.x.0 == 0 || s.y.0 == 0 || s.x.1 + 2 >= w || s.y.1 + 2 >= h {
+            continue;
+        }
+        // Where it goes below something, piece by piece along its rim.
+        let mut rim: Vec<(f64, f64)> = Vec::new();
+        let (mut mx, mut my, mut c) = (0.0, 0.0, 0.0);
+        for y in s.y.0..=s.y.1 {
+            for x in s.x.0..=s.x.1 {
+                if spots.of[y * w + x] != n as u32 + 1 {
+                    continue;
+                }
+                (mx, my, c) = (mx + x as f64 + 0.5, my + y as f64 + 0.5, c + 1.0);
+                for (qx, qy) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                    let i = qy * w + qx;
+                    if !clear.v[i] && !metal.v[i] {
+                        rim.push((qx as f64 + 0.5, qy as f64 + 0.5));
+                    }
+                }
+            }
+        }
+        let (mx, my) = (mx / c, my / c);
+        let mut groups: Vec<Vec<(f64, f64)>> = Vec::new();
+        while let Some(p) = rim.pop() {
+            let mut group = vec![p];
+            let mut k = 0;
+            while k < group.len() {
+                let q = group[k];
+                rim.retain(|r| {
+                    let near = (r.0 - q.0).abs() < 1.6 && (r.1 - q.1).abs() < 1.6;
+                    if near {
+                        group.push(*r);
+                    }
+                    !near
+                });
+                k += 1;
+            }
+            groups.push(group);
+        }
+        for g in groups {
+            let k = g.len() as f64;
+            let (x, y) = g.iter().fold((0.0, 0.0), |s, p| (s.0 + p.0 / k, s.1 + p.1 / k));
+            let (xx, yy, xy) = g.iter().fold((0.0, 0.0, 0.0), |s, p| (s.0 + (p.0 - x).powi(2), s.1 + (p.1 - y).powi(2), s.2 + (p.0 - x) * (p.1 - y)));
+            let a = 0.5 * (2.0 * xy).atan2(xx - yy);
+            let (along, across) = ((a.cos(), a.sin()), (-a.sin(), a.cos()));
+            let reach = |d: (f64, f64)| {
+                let v = g.iter().map(|p| (p.0 - x) * d.0 + (p.1 - y) * d.1);
+                v.clone().fold(f64::MIN, f64::max) - v.fold(f64::MAX, f64::min) + 1.0
+            };
+            let wide = reach(along);
+            // A track ends in a straight cut. Along something slanted it is a step or two deeper.
+            if wide < per_mm * 0.08 || wide > per_mm * 0.6 || reach(across) > 3.0 + wide * 0.4 {
+                continue;
+            }
+            let sign = if (mx - x) * across.0 + (my - y) * across.1 > 0.0 { 1.0 } else { -1.0 };
+            out.push(End { is_copper: true, x, y, out: (across.0 * sign, across.1 * sign), wide });
+        }
+    }
+    out
+}
+
 /// From 0 to 1, how well one strip goes on as the other, and the bend between them.
 fn fits(scene: &Scene, a: &End, b: &End) -> Option<(f64, Option<(f64, f64)>)> {
     let per_mm = scene.per_mm;
@@ -79,7 +147,13 @@ pub fn go_on(copper: &mut Gray, clear: &Mask, metal: &Mask, per_mm: f64) -> Vec<
     let scene = Scene { copper: &seen, clear, metal, per_mm };
     let (tracks, gaps) = rayon::join(|| find(&scene, true), || find(&scene, false));
     let strips: Vec<(&Strip, bool)> = tracks.iter().map(|s| (s, true)).chain(gaps.iter().map(|s| (s, false))).collect();
-    let ends: Vec<End> = strips.par_iter().flat_map_iter(|(s, class)| ends(&scene, s, *class)).collect();
+    let mut ends: Vec<End> = strips.par_iter().flat_map_iter(|(s, class)| ends(&scene, s, *class)).collect();
+    for e in stubs(&seen, clear, metal, per_mm) {
+        if !ends.iter().any(|o| o.is_copper && (o.x - e.x).hypot(o.y - e.y) < per_mm * 0.12) {
+            ends.push(e);
+        }
+    }
+    let ends = ends;
     // Who can go on as whom.
     let cell = per_mm * 1.8;
     let mut near: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
