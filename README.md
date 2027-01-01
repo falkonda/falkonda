@@ -39,7 +39,7 @@
 <p align="center"><i>The same board, close to its processor and memory.</i></p>
 
 - **From the schematic to the board:** Falkonda places the parts and lays the tracks by itself, or you do it by hand.
-- **It opens and saves KiCad's own files**, and reads those of Altium, Eagle, OrCAD, Allegro, PADS, EasyEDA and DipTrace.
+- **It opens and saves KiCad's own files**, and reads those of Altium, Eagle, OrCAD, Allegro, PADS, EasyEDA, DipTrace, CADSTAR and P-CAD.
 - **It checks** the rules of the board, its supply, fast signals and heat, and says how to repair what is wrong.
 - **It makes the files for the factory**, also for boards that bend and for several boards in one product.
 
@@ -132,7 +132,7 @@ If the graphics card makes trouble, Falkonda tries other ways to draw by itself 
 
 ## What is missing
 
-- **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
+- **Windows** was hardly tried on real computers so far. On a **Mac** nobody has tried it yet: it only runs on GitHub's test machines, and [you have to build it yourself](docs/guide/install.md#mac).
 - **3D parts:** strength and heat are an estimate for single parts, not for assemblies. Some rounds fail where many edges meet;
   Falkonda says so then. A ball cut by a rod that just touches its pole can come out empty or whole without a warning.
 - **3D printing, sheet metal and boards that bend** were checked by calculation and tests only. Nothing was made from them yet.
@@ -158,7 +158,7 @@ cargo run --release -- board.kicad_pcb
 cargo test
 ```
 
-`cargo xtask package` makes the download for Linux, `cargo xtask windows` the one for Windows (needs Inno Setup 6). The first needs `zig` and `cargo-zigbuild`, both more than an hour and 8 GB of memory, most of it for the
+`cargo xtask package` makes the download for Linux, `cargo xtask windows` the one for Windows (needs Inno Setup 6), `cargo xtask mac` the one for a Mac (on a Mac). The first needs `zig` and `cargo-zigbuild`, both more than an hour and 8 GB of memory, most of it for the
 small program that opens Fusion 360 and SolidWorks.
 
 ## Where to change what

@@ -1,0 +1,16 @@
+[package]
+name = "ecad-pcad"
+description = "Reads boards, schematics and libraries of P-CAD, as text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-geom.workspace = true
+ecad-import.workspace = true
+ecad-poly.workspace = true
+ecad-text.workspace = true
+
+[lints]
+workspace = true

@@ -70,7 +70,7 @@ impl App {
     pub(crate) fn choose_model(&mut self) {
         self.look_at_selected();
         let Some(part) = self.plots.picked_part.clone() else {
-            return self.tell("Select a part of the schematic first".into(), true);
+            return self.tell(ecad_say::say!("Select a part of the schematic first"), true);
         };
         if !self.plots.open {
             self.plots_or_not();

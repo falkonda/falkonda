@@ -65,6 +65,9 @@ Many makers offer a file for their chip (`.lib`, `.mod`, `.cir`, `.sub`). Right-
 The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**. The file is
 copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.7.0.
 
+Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a chip that holds a level, sends waves or bits, or listens. This
+comes with the version after 0.7.0.
+
 ### The same on its board
 
 A board has copper, and copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same

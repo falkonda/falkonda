@@ -42,7 +42,7 @@ pub fn run(top: &str, options: &[&str]) -> Outcome {
             }
         }
         if !only_try {
-            std::fs::write(&path, design.pages[page].1.doc.write(Default::default()))?;
+            ecad_save::write(&path, design.pages[page].1.doc.write(Default::default()))?;
             eprintln!("saved {}", path.display());
         }
     }

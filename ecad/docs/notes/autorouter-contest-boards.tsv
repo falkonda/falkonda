@@ -1,0 +1,275 @@
+group	board	licence	source
+small	0001_rufs__autosave-simple_kicad_schema_and_pcb_v1	apache-2.0	https://github.com/mik4el/rufs
+small	0002_rufs_simple_kicad_schema_and_pcb_v1	apache-2.0	https://github.com/mik4el/rufs
+small	0003_kitspace_grove_adaptor	MIT	https://github.com/BeeHive-org/BeeHive
+small	0004_S1G-Mod_JST_Adapter	CERN-OHL-1.2 (README)	https://github.com/adamjvr/S1G-Mod
+small	0005_AVR-Playground_hello_world	gpl-3.0	https://github.com/BonfaceKilz/AVR-Playground
+small	0011_PixyWirelessShield_Shield PIXY	gpl-3.0	https://github.com/aeracoop/PixyWirelessShield
+small	0012_kitspace_ir_sensor	MIT	https://github.com/BeeHive-org/BeeHive
+small	0013_crossover-schiit-stack_xover4schiit	mit	https://github.com/introprose/crossover-schiit-stack
+small	0015_kitspace_tt_opt101_module_b1	CC-BY-SA-4.0	https://github.com/vektorious/test_tube_photometer
+small	0016_breakout-boards_avr-isp-x2	mit	https://github.com/myelin/breakout-boards
+small	0017_Blink-Eras_AVR_ISP_Pogo	cc-by-4.0	https://github.com/kbob/Blink-Eras
+small	0020_Cherry-Mx-Bitboard_Cherry Mx Bitboard	CC-BY-4.0 (README)	https://github.com/ogatatsu/Cherry-Mx-Bitboard
+small	0021_RPi-PWM-Fan-interface_RPi PWM Fan interface	gpl-3.0	https://github.com/roens/RPi-PWM-Fan-interface
+small	0022_OpenVNAVI_motor unit	gpl-3.0	https://github.com/davidanton/OpenVNAVI
+small	0025_kitspace_hum_temp_sensor	MIT	https://github.com/BeeHive-org/BeeHive
+small	0026_PCB_constant_current_ac_hv	gpl-3.0	https://github.com/theopenbar/PCB
+small	0031_kitspace_Potentiometer_mount_4LED	CERN-OHL-1.2 (PCB/LICENSE)	https://github.com/BadenLab/LED-Zappelin
+small	0032_kitspace_Potentiometer_mount_8LED	CERN-OHL-1.2 (PCB/LICENSE)	https://github.com/BadenLab/LED-Zappelin
+small	0033_breakout-boards_swd-to-wires	mit	https://github.com/myelin/breakout-boards
+small	0034_NavigationThing_NavigationThingBacklight	mit	https://github.com/yaqwsx/NavigationThing
+small	0036_nRF24breakoutBoard_nRF24-breakout	mit	https://github.com/pilinux/nRF24breakoutBoard
+small	0038_PCB_serie_led_strip	gpl-3.0	https://github.com/theopenbar/PCB
+small	0039_drawduino_drawduino	apache-2.0	https://github.com/Miceuz/drawduino
+small	0040_oshtimer_transponder	CERN-OHL (README)	https://github.com/Informatic/oshtimer
+small	0041_FogDrive_attiny45_slim	gpl-3.0	https://github.com/DLFW/FogDrive
+small	0042_starsynctrackers_reset_switch	lgpl-2.1	https://github.com/bluthen/starsynctrackers
+small	0043_breakout-boards_swd-and-uart	mit	https://github.com/myelin/breakout-boards
+small	0044_blink-errr_blink-errr	gpl-3.0	https://github.com/valerionew/blink-errr
+small	0045_retroreflectors_TANGOFLOCK	GNU General Public License v2.0	https://github.com/mossmann/retroreflectors
+small	0052_breakout-boards_50-to-100	mit	https://github.com/myelin/breakout-boards
+small	0056_nrf2rfm69_nrf2rfm69	CERN-OHL-1.2	https://github.com/tbowmo/nrf2rfm69
+small	0057_tepmachcha_tepmachcha	mit	https://github.com/DAI-Maker-Lab/tepmachcha
+small	0058_scimpy_powersupply	gpl-3.0	https://github.com/maqifrnswa/scimpy
+small	0059_marlin-neopixel-bridge_ATtiny85_Marneo	gpl-3.0	https://github.com/c-/marlin-neopixel-bridge
+small	0060_Paperino_HW_paperino_breakout	cc-by-4.0	https://github.com/JohnnyKaramello/Paperino_HW
+small	0061_kitspace_temp_breakout	MIT	https://github.com/BeeHive-org/BeeHive
+small	0067_radio_saw_dcc6c	gpl-2.0	https://github.com/hedj/radio
+small	0069_C-BISCUIT_crowbar	gpl-2.0	https://github.com/AllAboutCircuits/C-BISCUIT
+small	0071_hackyflasher_Flasher	TAPR-OHL (README)	https://github.com/splatski/hackyflasher
+small	0072_esp8266_wi07_3_adapter_esp	mit	https://github.com/mbialon/esp8266_wi07_3_adapter
+small	0073_z2amiller_sensorboard_programmer	MIT License	https://github.com/z2amiller/sensorboard
+small	0074_kitspace_12V5A_breakout	MIT	https://github.com/BeeHive-org/BeeHive
+small	0076_breakout-boards_usb-5v-3v3	mit	https://github.com/myelin/breakout-boards
+small	0080_kitspace_RPi_shield	MIT	https://github.com/matiasandina/FEDWatcher
+small	0083_DustSensorShield_DustSensorShield	CC-BY-SA-4.0	https://github.com/danfei/DustSensorShield
+small	0084_kitspace__autosave-nunchuk_breakout	GPL-3.0	https://github.com/Jana-Marie/hoverboard-breakout
+small	0086_BB-PWR-8009_BB-PWR-8009_revA	apache-2.0	https://github.com/OLIMEX/BB-PWR-8009
+small	0087_solar-lanterns_proto1	gpl-3.0	https://github.com/jithinbp/solar-lanterns
+small	0088_DA_Lamp_attiny44a_servo_i2c	MIT (README)	https://github.com/kevinphys/DA_Lamp
+small	0089_cobwebb-junction-box_CobwebbJunctionBox	TAPR-OHL-1.0	https://github.com/efosmark/cobwebb-junction-box
+small	0091_rufs_dra818v_breakout_board	apache-2.0	https://github.com/mik4el/rufs
+small	0093_kitspace_nunchuk_breakout	GPL-3.0	https://github.com/Jana-Marie/hoverboard-breakout
+small	0094_kitspace_gas_sensor	MIT	https://github.com/BeeHive-org/BeeHive
+small	0095_PsuFanController_FanController	gpl-3.0	https://github.com/bbtinkerer/PsuFanController
+small	0100_smt-zvs-driver_IH10-mc	gpl-3.0	https://github.com/hardboiledfrog/smt-zvs-driver
+middle	0102_ponyser-pcb_Ponyser	gpl-2.0	https://github.com/pouyanh/ponyser-pcb
+middle	0105_filament_extruder_sensor	agpl-3.0	https://github.com/mtu-most/filament_extruder
+middle	0106_IR-Transponder-ATTiny85-v2_Transponder_v2	mit	https://github.com/Aether4E0A/IR-Transponder-ATTiny85-v2
+middle	0108_BB-PWR-3608_BB-PWR-3608_revA	apache-2.0	https://github.com/OLIMEX/BB-PWR-3608
+middle	0109_kitspace_CH330	GNU	https://github.com/Jana-Marie/CH330_Hardware
+middle	0115_4N35-TTL-Serial-Optoisolator_4N35-TTL-Serial-Optoisolator	mit	https://github.com/pepaslabs/4N35-TTL-Serial-Optoisolator
+middle	0116_kitspace_power_supply	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0122_Usb-Serial-Breakout-Cp2102_cp2102	mit	https://github.com/Lembed/Usb-Serial-Breakout-Cp2102
+middle	0123_uext-esp32_UEXT_ESP32	cc-by-sa-4.0	https://github.com/LibreSolar/uext-esp32
+middle	0128_kitspace_4_switch_array	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0129_pi_plant_MCP3002	mit	https://github.com/rringler/pi_plant
+middle	0131_busblaster-to-swd_busblaster-to-swd	mit	https://github.com/ianrrees/busblaster-to-swd
+middle	0133_esp-leipa_esp-12	mit	https://github.com/sisuware/esp-leipa
+middle	0134_continuity-tester_continuity-tester	gpl-3.0	https://github.com/iromero91/continuity-tester
+middle	0142_kitspace_12_24_boost_converter	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0143_kitspace_solenoid_driver	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0149_smt-zvs-driver_IH10-sl	gpl-3.0	https://github.com/hardboiledfrog/smt-zvs-driver
+middle	0151_BB-PWR-8113_BB-PWR-8113_revA	apache-2.0	https://github.com/OLIMEX/BB-PWR-8113
+middle	0153_6N137-TTL-Serial-Optoisolator_6N137-TTL-Serial-Optoisolator	mit	https://github.com/pepaslabs/6N137-TTL-Serial-Optoisolator
+middle	0156_esp12-breakout_ESP12Breakout	apache-2.0	https://github.com/itmarshall/esp12-breakout
+middle	0159_CAL430FR_CAL430F_watch	mit	https://github.com/kentN/CAL430FR
+middle	0161_spisolator_spisolator	mit	https://github.com/urjaman/spisolator
+middle	0163_kika-in-space_analog-test-board	gpl-3.0	https://github.com/skopjehacklab/kika-in-space
+middle	0178_gamelights_leds	bsd-2-clause	https://github.com/skorokithakis/gamelights
+middle	0180_beer-gauge_sensorboard	mit	https://github.com/jeffkub/beer-gauge
+middle	0181_kitspace_pmt_combiner	GNU	https://github.com/Sussex-Neuroscience/pmt-combiner
+middle	0182_Teensy-Hats_Temperature-Monitor-Hat	gpl-3.0	https://github.com/wickerbox/Teensy-Hats
+middle	0185_HES-V2__autosave-hes	gpl-3.0	https://github.com/HackerSchool/HES-V2
+middle	0186_HES-V2_hes	gpl-3.0	https://github.com/HackerSchool/HES-V2
+middle	0189_AnalogThermometer_AnalogThermometer	unlicense	https://github.com/devttys0/AnalogThermometer
+middle	0190_LAUNCHXL-F28027-isolation-PCB_project1	mit	https://github.com/stawiski/LAUNCHXL-F28027-isolation-PCB
+middle	0193_Teensy-Hats_Teensy-7-Segment-Hat	gpl-3.0	https://github.com/wickerbox/Teensy-Hats
+middle	0194_kitspace_postcard	MIT	https://github.com/ollyoid/ShenzhenPostcard
+middle	0195_kitspace__autosave-postcard	MIT	https://github.com/ollyoid/ShenzhenPostcard
+middle	0196_kitspace_level_shifter	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0197_RFM69HCW_ATSHA204A_Breakout_RFM69HCW_ATSHA204A_Breakout	gpl-3.0	https://github.com/kvoit/RFM69HCW_ATSHA204A_Breakout
+middle	0199_kitspace_USB-LED-Otter	CERN	https://github.com/Jana-Marie/USB-LED-Otter
+middle	0200_rufs_spv1040_power_controller	apache-2.0	https://github.com/mik4el/rufs
+middle	0203_MOD-MPU9150_mod-mpu9150	apache-2.0	https://github.com/OLIMEX/MOD-MPU9150
+middle	0205_atmel-programmer_atmel_programmer	apache-2.0	https://github.com/stackmagic/atmel-programmer
+middle	0212_kitspace_trans_switch_volt_amp	GNU	https://github.com/Sussex-Neuroscience/voltage-amplifier
+middle	0213_kika-in-space_DS8500	gpl-3.0	https://github.com/skopjehacklab/kika-in-space
+middle	0218_kitspace_GPSMux	Apache	https://github.com/weirdgyn/GPSMux
+middle	0219_tbd_tbd	cc-by-4.0	https://github.com/al177/tbd
+middle	0220_makerspace-emonth_resistor_board	cc-by-4.0	https://github.com/google/makerspace-emonth
+middle	0222_xwhatits-capsense-controller_model-f-3178-adaptor	gpl-3.0	https://github.com/BASLQC/xwhatits-capsense-controller
+middle	0232_ATtiny461Breakout_ATTiny461DevBoard	lgpl-3.0	https://github.com/ffleurey/ATtiny461Breakout
+middle	0235_miniboard-opamp_miniboard-opamp	mit	https://github.com/hyves42/miniboard-opamp
+middle	0236_sv650sds_sds_tool	gpl-3.0	https://github.com/synfinatic/sv650sds
+middle	0237_Paperino_HW_Paperino_shield	cc-by-4.0	https://github.com/JohnnyKaramello/Paperino_HW
+middle	0238_usb2serial-CH340G_USB2TTL-CH340G	mit	https://github.com/smslit/usb2serial-CH340G
+middle	0242_photon_Sprinkler_sprinkler	gpl-3.0	https://github.com/broncosis/photon_Sprinkler
+middle	0245_kitspace_DIY_detector	BSD,CERN	https://github.com/ozel/DIY_particle_detector
+middle	0247_denbit_basic	mit	https://github.com/theapi/denbit
+middle	0249_RN2483shield_RN2483shield	cc0-1.0	https://github.com/jpmeijers/RN2483shield
+middle	0251_kitspace_hp_led_switch	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0254_kitspace_esp8266	GNU	https://github.com/alpharesearch/ESP8266_DS18B20
+middle	0255_audio_relay_input_switch_relay_switch	mit	https://github.com/jjrh/audio_relay_input_switch
+middle	0257_xwhatits-capsense-controller_solenoid-driver	gpl-3.0	https://github.com/BASLQC/xwhatits-capsense-controller
+middle	0259_kitspace_Potentiometer_mount_16LED	CERN-OHL-1.2 (PCB/LICENSE)	https://github.com/BadenLab/LED-Zappelin
+middle	0263_kitspace_led_driver	MIT	https://github.com/eulerlab/open-visual-stimulator
+middle	0271_devttys0_IRis	The Unlicense	https://github.com/devttys0/IRis
+middle	0273_omega-dock-new_omega-dock-new	cc-by-sa-4.0	https://github.com/valerionew/omega-dock-new
+middle	0274_kitspace_OpenSpritzer_1.3	GNU	https://github.com/BadenLab/Openspritzer
+middle	0275_roomba-ESP12E_roomba-esp	gpl-3.0	https://github.com/gnurbs/roomba-ESP12E
+middle	0277_kitspace_bobbycar	GPL-3.0	https://github.com/Jana-Marie/hoverboard-breakout
+middle	0278_1-Wire-Wing-pcb_1-Wire_Wing	mit	https://github.com/j3270/1-Wire-Wing-pcb
+middle	0284_kitspace_PIS	Creative Commons,CERN	https://github.com/nerdyscout/NodeMCU
+middle	0285_kitspace_Lcr_addon	MIT	https://github.com/eulerlab/open-visual-stimulator
+middle	0286_breakout-boards_esp8266-jtag	mit	https://github.com/myelin/breakout-boards
+middle	0288_raspberrypi-3-usb-hub_usb_hub	gpl-3.0	https://github.com/ar13pit/raspberrypi-3-usb-hub
+middle	0289_supply-ldo-adj-single_supply-ldo-adj-single	gpl-3.0	https://github.com/nalamat/supply-ldo-adj-single
+middle	0291_C-BISCUIT_buck-reg-5v	gpl-2.0	https://github.com/AllAboutCircuits/C-BISCUIT
+middle	0294_esp8266-12f-board_esp8266	mit	https://github.com/bm0/esp8266-12f-board
+middle	0297_scimpy_crossover	gpl-3.0	https://github.com/maqifrnswa/scimpy
+middle	0298_kitspace_tt_nano_HAT_b1	CC-BY-SA-4.0	https://github.com/vektorious/test_tube_photometer
+middle	0301_flatpack2-adapter_EltekFlatpack2	cc-by-sa-4.0	https://github.com/neggles/flatpack2-adapter
+middle	0302_disco-dongle_DiscoDongle	mit	https://github.com/jgillick/disco-dongle
+middle	0307_LVDS2TMDS_LVDS2TMDS	mit	https://github.com/chriz2600/LVDS2TMDS
+middle	0309_ESPLux_Board	cc-by-sa-4.0	https://github.com/pretenda/ESPLux
+middle	0310_rufs_smart_psu	apache-2.0	https://github.com/mik4el/rufs
+middle	0311_soil-moisture-sensor-analog_analog-moist-sensor	apache-2.0	https://github.com/Miceuz/soil-moisture-sensor-analog
+middle	0312_S4A-Mini-board_s4a-mini-board	gpl-3.0	https://github.com/SindormirNet/S4A-Mini-board
+middle	0313_Teensy-Hats_Teensy-LCD-LiDAR-Hat	gpl-3.0	https://github.com/wickerbox/Teensy-Hats
+middle	0314_nikon_gps_nikon_gps	mit	https://github.com/4x1md/nikon_gps
+middle	0318_kitspace_hbridge_driver	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0320_kitspace_Arduino_uno_sheild	Apache	https://github.com/nasa-jpl/open-source-rover
+middle	0325_nanoSwinSidC_nanoSwinSidC	mit	https://github.com/UzixLS/nanoSwinSidC
+middle	0327_SMDBreakouts_smd_breakout	gpl-3.0	https://github.com/IGBC/SMDBreakouts
+middle	0328_SMDBreakouts_smd_breakout_quad	gpl-3.0	https://github.com/IGBC/SMDBreakouts
+middle	0334_esp-serial-terminal_esp-com	gpl-2.0	https://github.com/dima-ch/esp-serial-terminal
+middle	0339_TTNEnschedeMote_ArduinoNanoRN2483	cc0-1.0	https://github.com/jpmeijers/TTNEnschedeMote
+middle	0340_kitspace_Brk40p	CERN	https://github.com/SdtElectronics/Xassette-Asterisk
+middle	0344_mavbridge_mavbridge	mit	https://github.com/festlv/mavbridge
+middle	0345_Paperino_HW_paperino_module	cc-by-4.0	https://github.com/JohnnyKaramello/Paperino_HW
+middle	0347_kitspace_peltier	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0349_kitspace_8_switch_array	MIT	https://github.com/BeeHive-org/BeeHive
+middle	0352_usb_rs232c_usb_rs232c_rev_a	mit	https://github.com/4x1md/usb_rs232c
+middle	0353_RC2014_RC2014 IDE	gpl-3.0	https://github.com/tebl/RC2014
+middle	0356_kitspace_ideal_diode	CERN	https://github.com/InaneCoding/KOS01_IdealDiode20A
+middle	0359_kitspace_tt_nano_HAT_b2	CC-BY-SA-4.0	https://github.com/vektorious/test_tube_photometer
+middle	0360_PCB_small_halogen_replacement	gpl-3.0	https://github.com/theopenbar/PCB
+middle	0361_phone_rtty_interface_phone_rtty_rev_b	mit	https://github.com/4x1md/phone_rtty_interface
+middle	0362_prog-cc-100mA_prog-cc-100mA	mit	https://github.com/pepaslabs/prog-cc-100mA
+middle	0364_scimpy_volumebuffer	gpl-3.0	https://github.com/maqifrnswa/scimpy
+middle	0367_pcb-usb-ft245r-parallel-adapter_pcb-usb-ft245r-parallel-adapter	mit	https://github.com/yeokm1/pcb-usb-ft245r-parallel-adapter
+middle	0376_cat-trainer_teensy_base_pcb	bsd-3-clause-clear	https://github.com/james481/cat-trainer
+middle	0378_airqualitystation_hardware	mit	https://github.com/tiefpunkt/airqualitystation
+middle	0379_kicad-esp8266-led-shld_ESP8266_LED_shld	gpl-3.0	https://github.com/papricasix/kicad-esp8266-led-shld
+middle	0383_FRM16_Relay_Module_I2C_Controller_relay_controller	mit	https://github.com/Junes-PhD/FRM16_Relay_Module_I2C_Controller
+middle	0386_onion2-breakout_onion2 breakout	gpl-3.0	https://github.com/washingtonian88/onion2-breakout
+middle	0387_RC2014_RC2014 RAM	gpl-3.0	https://github.com/tebl/RC2014
+large	0388_kitspace_piezo_amplifier	MIT	https://github.com/BeeHive-org/BeeHive
+large	0390_radio_antenna-iridium	gpl-2.0	https://github.com/hedj/radio
+large	0394_LiPoSensor_lipo_sensor	gpl-2.0	https://github.com/cody82/LiPoSensor
+large	0396_kitspace_ss_relay	MIT	https://github.com/eulerlab/open-visual-stimulator
+large	0400_laptimer58_Chickadee	CC-BY-SA-4.0 (pcb/LICENSE)	https://github.com/chickadee-tech/laptimer58
+large	0401_Hypfer-RGB-W-LED-Controller_led_strip_controller	mit	https://github.com/Duckle29/Hypfer-RGB-W-LED-Controller
+large	0402_DualLM317BenchSupply_DualLM317BenchSupply	mit	https://github.com/pepaslabs/DualLM317BenchSupply
+large	0406_QRPCard_QRPCard	mit	https://github.com/devttys0/QRPCard
+large	0408_LoRaCatTrack_GPSLoRa	agpl-3.0	https://github.com/ElectronicCats/LoRaCatTrack
+large	0409_nextbusclock_NextBusClockV1	mit	https://github.com/chrisgillis/nextbusclock
+large	0410_Open-Source-Power-Supply_PowerSupply_PCB	mit	https://github.com/Ardelean-Calin/Open-Source-Power-Supply
+large	0411_R1002_R1002	gpl-3.0	https://github.com/pluggee/R1002
+large	0413_bmw-ibus-bluetooth_bmw_bt_cdcemu_analog	lgpl-3.0	https://github.com/the-vty/bmw-ibus-bluetooth
+large	0415_pcb-covox-amp_pcb-covox-amp	mit	https://github.com/yeokm1/pcb-covox-amp
+large	0416_kitspace_beehive	MIT	https://github.com/BeeHive-org/BeeHive
+large	0417_Open-Source-Power-Supply_PowerSupply_PCB_backup	mit	https://github.com/Ardelean-Calin/Open-Source-Power-Supply
+large	0420_rufs_aprs_tracker	apache-2.0	https://github.com/mik4el/rufs
+large	0426_kitspace_CO2	Creative Commons,CERN	https://github.com/nerdyscout/NodeMCU
+large	0429_R1007_R1007	gpl-3.0	https://github.com/pluggee/R1007
+large	0430_bldc-gimbal-1d_gimbal-board	mit	https://github.com/swedishhat/bldc-gimbal-1d
+large	0431_bldc-gimbal-1d_r1_gimbal-board	mit	https://github.com/swedishhat/bldc-gimbal-1d
+large	0432_RaspberryPi-PoE_PoELLi_PI	gpl-3.0	https://github.com/ojousima/RaspberryPi-PoE
+large	0434_Prototyping_Workshop_Prototyping_PCB	mit	https://github.com/Drc3p0/Prototyping_Workshop
+large	0435_filament_extruder_extruder	agpl-3.0	https://github.com/mtu-most/filament_extruder
+large	0439_scimpy_amp	gpl-3.0	https://github.com/maqifrnswa/scimpy
+large	0441_kitspace_spike_n_hold	GNU,Creative Commons	https://github.com/Sussex-Neuroscience/odour-stimulator
+large	0446_kitspace_flypi_v2	MIT	https://github.com/BeeHive-org/BeeHive
+large	0449_small-scope-electronics_small-scope	gpl-3.0	https://github.com/marvin-sinister/small-scope-electronics
+large	0454_komputer-klavier_KomputerKlavier	mit	https://github.com/haramcore/komputer-klavier
+large	0460_medusa_medusa_rs422_rx	gpl-2.0	https://github.com/sharebrained/medusa
+large	0462_HellScribe_HellScribe	unlicense	https://github.com/devttys0/HellScribe
+large	0465_rgb2ypbpr_rgb2ypbpr	mit	https://github.com/UzixLS/rgb2ypbpr
+large	0467_pmtoy-hardware-pcb_PMToy	bsd-2-clause	https://github.com/pmtoy/pmtoy-hardware-pcb
+large	0469_NRC2016_usb_sio	mit	https://github.com/alangarf/NRC2016
+large	0471_BlueBerry-Zero_blueberry	gpl-2.0	https://github.com/IdleHandsProject/BlueBerry-Zero
+large	0473_data-manager_data-manager	cc-by-sa-4.0	https://github.com/LibreSolar/data-manager
+large	0474_smt-zvs-driver_IH10	gpl-3.0	https://github.com/hardboiledfrog/smt-zvs-driver
+large	0475_ESP_BaPoTeSta_ESP_BaPoTeSta	gpl-3.0	https://github.com/schumar/ESP_BaPoTeSta
+large	0486_WyoManiacalDisplay_WyoDisplay	mit	https://github.com/ManiacalLabs/WyoManiacalDisplay
+large	0488_stm32_ccd_camera_ccd	gpl-3.0	https://github.com/trlsmax/stm32_ccd_camera
+large	0493_gdrom_adapter_board_adapter	gpl-3.0	https://github.com/zeldin/gdrom_adapter_board
+large	0496_kitspace_f-91w	GPL-3.0	https://github.com/carrotIndustries/pluto
+large	0497_kitspace_threeboard	GNU,CERN,Creative Commons	https://github.com/taylorconor/threeboard
+large	0498_kitspace_Spikeling_V2.1	GNU	https://github.com/MaxZimmer/Spikeling-V2
+large	0499_fan_controller_fan_controller	mit	https://github.com/slightlynybbled/fan_controller
+large	0508_kitspace_sympetrum-v2%20NFF1.1	MIT	https://github.com/borgel/sympetrum-v2
+large	0509_LiFePO4-Charge-Controller_LiFePO4-Charge-Controller	gpl-3.0	https://github.com/spmp/LiFePO4-Charge-Controller
+large	0520_RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD_negative	MIT (README)	https://github.com/ReclaimerLabs/RGBMatrixPanelCPLD-PhotonBackpack
+large	0521_RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD_positive	MIT (README)	https://github.com/ReclaimerLabs/RGBMatrixPanelCPLD-PhotonBackpack
+large	0524_Baofeng-Interface_BaofengInterfaceIsolated	mit	https://github.com/AG6GR/Baofeng-Interface
+large	0525_pcb-covox-amp-v2_pcb-covox-amp-v2	mit	https://github.com/yeokm1/pcb-covox-amp-v2
+large	0526_makerspace-emonth_load_box	cc-by-4.0	https://github.com/google/makerspace-emonth
+large	0528_esp8266_esp-output	gpl-3.0	https://github.com/panStamp/esp8266
+large	0529_kitspace_flypi	GNU	https://github.com/amchagas/Flypi
+large	0530_RC2014_RC2014 Tandy Sound Card	gpl-3.0	https://github.com/tebl/RC2014
+large	0531_mini_ice40_mini_ice40	lgpl-3.0	https://github.com/hacklabmikkeli/mini_ice40
+large	0532_rxadc_14_rxadc_14	mit	https://github.com/emeb/rxadc_14
+large	0534_kitspace_Driverino-Shield	CERN	https://github.com/weirdgyn/Driverino-Shield
+large	0539_antdroid-board_antdroid-board	cc-by-sa-4.0	https://github.com/antdroid-hexapod/antdroid-board
+large	0548_kitspace_training_board_v02	MIT	https://github.com/BeeHive-org/BeeHive
+large	0549_bmw-ibus-bluetooth_bmw_bt_cdcemu_digital	lgpl-3.0	https://github.com/the-vty/bmw-ibus-bluetooth
+large	0555_analogevse_AnalogEVSE	bsd-2-clause	https://github.com/helmutheinz2002/analogevse
+large	0556_UniversalBoard4Nucleo_Nucleo_Universal_Board	cc0-1.0	https://github.com/noritsuna/UniversalBoard4Nucleo
+large	0563_OpAmpPassXsistorBenchSupply_OpAmpPassXsistorBenchSupply	mit	https://github.com/pepaslabs/OpAmpPassXsistorBenchSupply
+large	0566_TinyTracker_ub-minimal	mit	https://github.com/daveshah1/TinyTracker
+large	0567_kitspace_T32_ref	MIT	https://github.com/sci-bots/teensy-3.2-clone.kicad
+large	0568_ESCPT_data	gpl-3.0	https://github.com/hanya/ESCPT
+large	0571_Brushless_ESC_Brushless_ESC	gpl-2.0	https://github.com/FordPrfkt/Brushless_ESC
+large	0573_battmanpi_battmanpi	gpl-3.0	https://github.com/andrewerrington/battmanpi
+large	0575_kitspace_USBee32-S2	MIT	https://github.com/dhairyashah1/USBee32-S2
+large	0576_srambo_1_srambo_1	gpl-3.0	https://github.com/piotr-wiszowaty/srambo_1
+large	0581_a123-battery-integration_BCM	mit	https://github.com/MITEVT/a123-battery-integration
+large	0586_kitspace_aquarius	MIT	https://github.com/LincolnUehara/Aquarius
+large	0587_xwhatits-capsense-controller_amkey-usb	gpl-3.0	https://github.com/BASLQC/xwhatits-capsense-controller
+large	0594_kitspace_sensor	CERN	https://github.com/less-smog/hardware
+large	0598_PDB_OSD_HARDWARE_Quadcopter Power Board	mit	https://github.com/ckflight/PDB_OSD_HARDWARE
+large	0599_RGBMatrixPanelCPLD-PhotonBackpack_RGBMatrixPanel_CPLD	MIT (README)	https://github.com/ReclaimerLabs/RGBMatrixPanelCPLD-PhotonBackpack
+large	0601_kitspace_USB-C-Screen-Adapter	GNU	https://github.com/Jana-Marie/OtterScreenAdapter
+large	0604_recalbox-gpio-board__autosave-board	mit	https://github.com/ChristopheBraud/recalbox-gpio-board
+large	0605_recalbox-gpio-board_board	mit	https://github.com/ChristopheBraud/recalbox-gpio-board
+large	0608_cdi-tach_cdi-tach	gpl-3.0	https://github.com/windsorschmidt/cdi-tach
+large	0609_avr_ledprojector_avr_ledprojection	mit	https://github.com/cnlohr/avr_ledprojector
+large	0611_avr_ledprojector_avr_ledprojection-0402	mit	https://github.com/cnlohr/avr_ledprojector
+large	0614_rfcx-sentinel-pcb_Mainboard	apache-2.0	https://github.com/rfcx/rfcx-sentinel-pcb
+large	0619_Apple-M0110-BT_Apple M0110	gpl-3.0	https://github.com/anthonyagarza/Apple-M0110-BT
+large	0625_digital_clock_led_clock_v1	gpl-3.0	https://github.com/PrabhuSammandam/digital_clock
+large	0626_TOBS_HybridChargeController	gpl-3.0	https://github.com/soldesign/TOBS
+large	0628_digital_clock_led_clock_3_and_4_digit	gpl-3.0	https://github.com/PrabhuSammandam/digital_clock
+large	0633_NRC2016_z80	mit	https://github.com/alangarf/NRC2016
+large	0634_arduino-led-driver_arduino-led-driver	unlicense	https://github.com/daniestevez/arduino-led-driver
+large	0639_pwm-2420-lus_pwm-2420-lus	cc-by-sa-4.0	https://github.com/LibreSolar/pwm-2420-lus
+large	0640_kitspace_d20_r0.1	BSD	https://github.com/gregdavill/d20-hardware
+large	0641_tiny-8088_Computer	gpl-2.0	https://github.com/nkeck720/tiny-8088
+large	0642_rjw57_cpu-board	MIT License	https://github.com/rjw57/buri
+large	0646_juno-chorus-clone_juno-chorus-clone	gpl-3.0	https://github.com/gligli/juno-chorus-clone
+large	0648_zx-sizif-128_sizif128	mit	https://github.com/UzixLS/zx-sizif-128
+large	0649_kitspace_mppt-1210-hus	CERN,GPL	https://github.com/LibreSolar/mppt-1210-hus
+large	0650_kitspace_PSLab	Apache	https://github.com/fossasia/pslab-hardware
+large	0656_Horticulture_Light_EQ_3-Band_light	gpl-3.0	https://github.com/Faust-Lighting/Horticulture_Light_EQ_3-Band
+large	0657_mppt-2420-hpx_mppt-2420-hpx	cc-by-sa-4.0	https://github.com/LibreSolar/mppt-2420-hpx
+large	0658_sweet-sixteen_sweet-sixteen	bsd-2-clause	https://github.com/MaZderMind/sweet-sixteen
+large	0663_bms-8s50-ic_bms-8s50-ic	cc-by-sa-4.0	https://github.com/LibreSolar/bms-8s50-ic
+large	0665_kitspace_d20_tri_r0.2	BSD	https://github.com/gregdavill/d20-hardware
+large	0666_kitspace_d20_tri_r0.3	BSD	https://github.com/gregdavill/d20-hardware
+large	0667_kitspace_tri_panel_4up_r0.1	BSD	https://github.com/gregdavill/d20-hardware
+large	0674_opendous_Upconverter	The Unlicense	https://github.com/opendous/Upconverter1v3
+large	0677_kitspace_glasgow	BSD,Apache	https://github.com/GlasgowEmbedded/glasgow

@@ -102,6 +102,9 @@ pub(crate) struct Branch {
     pub place: Place,
 }
 
+/// So many bodies may lie in each other. Real ones go three or four deep.
+const DEEPEST: u32 = 50;
+
 impl Netlist {
     /// Reads a netlist file and all files it includes.
     pub fn open(path: &Path, dialect: Dialect) -> Result<Netlist, Error> {
@@ -131,7 +134,7 @@ impl Netlist {
         let title = reader.main(name, text, folder)?;
         let mut netlist = Netlist { title, dialect, ..Netlist::default() };
         let mut statements = reader.statements.into_iter();
-        netlist.body = netlist.read(&mut statements, End::File, &Place::default())?.0;
+        netlist.body = netlist.read(&mut statements, End::File, &Place::default(), 0)?.0;
         Ok(netlist)
     }
 
@@ -141,7 +144,12 @@ impl Netlist {
         statements: &mut impl Iterator<Item = Statement>,
         end: End,
         start: &Place,
+        depth: u32,
     ) -> Result<(Body, Option<Statement>), Error> {
+        if depth > DEEPEST {
+            let message = "there are too many subcircuits and conditions inside of each other".to_owned();
+            return Err(Error { place: start.clone(), message });
+        }
         let mut body = Body::default();
         while let Some(statement) = statements.next() {
             let Statement { text, place } = &statement;
@@ -150,7 +158,7 @@ impl Netlist {
             match command.as_str() {
                 ".subckt" | ".macro" => {
                     let (name, mut subcircuit) = Subcircuit::header(rest).map_err(fail)?;
-                    subcircuit.body = self.read(statements, End::Subcircuit, place)?.0;
+                    subcircuit.body = self.read(statements, End::Subcircuit, place, depth + 1)?.0;
                     body.subcircuits.insert(name, subcircuit);
                 }
                 ".ends" | ".eom" if end == End::Subcircuit => return Ok((body, None)),
@@ -166,7 +174,7 @@ impl Netlist {
                             ".else" => None,
                             _ => Some(Expr::parse(rest).map_err(fail)?),
                         };
-                        let (body, end) = self.read(statements, End::Branch, &place)?;
+                        let (body, end) = self.read(statements, End::Branch, &place, depth + 1)?;
                         branches.push(Branch { condition, body, place });
                         next = end;
                     }

@@ -595,7 +595,9 @@ impl<'a> Reader<'a> {
         let smooth = round && self.yes(a.take("smooth"))?;
         let (to, ease) = if round { (a.take("to"), a.take("ease")) } else { (None, None) };
         let vary = match to { Some(e) => Some(self.vary(e, &r, ease)?), None if ease.is_some() => return Err("ease belongs to a radius that changes, such as b.fillet(1,Z,to=4,ease=True)".into()), None => None };
-        if smooth && vary.is_some() { return Err("A smooth round cannot change its size: leave out smooth or to".into()); }
+        if smooth && vary.is_some() { return Err("A smooth fillet cannot change its size: leave out smooth or to".into()); }
+        let ends = match a.take("chain") { Some(e) => !self.yes(Some(e))?, None => false };
+        if ends && (smooth || vary.is_some()) { return Err("chain=False works only for plain fillets of one size: leave out smooth and to".into()); }
         let (d2, on) = (a.take("d2").filter(|_| !round), a.take("on").filter(|_| !round));
         let l = self.look(of)?;
         let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
@@ -605,11 +607,11 @@ impl<'a> Reader<'a> {
         if at.is_empty() { return Err("There is no corner here: the faces already meet smoothly".into()); }
         let n = hit.iter().filter(|i| l.topo.edges[**i].bend != Bend::Smooth).count();
         let say = format!("{n} {} {}", if n == 1 { "edge" } else { "edges" }, if vary.is_some() { "rounded with a changing radius" } else if smooth { "smoothly rounded" } else if round { "rounded" } else { "chamfered" });
-        if round { self.make(Does::Round(Round { at, r, smooth, vary })); return Ok(self.ready(say)); }
-        let Some(d2) = d2 else { self.make(Does::Chamfer(Chamfer { at, r, ..Default::default() })); return Ok(self.ready(say)) };
+        if round { self.make(Does::Round(Round { at, r, smooth, vary, ends })); return Ok(self.ready(say)); }
+        let Some(d2) = d2 else { self.make(Does::Chamfer(Chamfer { at, r, ends, ..Default::default() })); return Ok(self.ready(say)) };
         // two sizes: it counts which side is which
         let other = self.more(Some(d2), "")?;
-        if (self.v(&other) - self.v(&r)).abs() < 1e-12 { self.make(Does::Chamfer(Chamfer { at, r, ..Default::default() })); return Ok(self.ready(say)); }
+        if (self.v(&other) - self.v(&r)).abs() < 1e-12 { self.make(Does::Chamfer(Chamfer { at, r, ends, ..Default::default() })); return Ok(self.ready(say)); }
         let on = on.ok_or("With two sizes it has to be said where the first one is measured, such as on=top")?;
         let s = self.sel(&l, on)?;
         let sides = self.fits(&l, &s, What::Faces)?;
@@ -623,8 +625,8 @@ impl<'a> Reader<'a> {
             let lead = if Self::face_of(&l, f[1]) < Self::face_of(&l, f[0]) { f[1] } else { f[0] };
             if side == lead { mine.push(p); } else { turned.push(p); }
         }
-        if !mine.is_empty() { self.make(Does::Chamfer(Chamfer { at: mine, r: r.clone(), other: Some(other.clone()), ..Default::default() })); }
-        if !turned.is_empty() { self.make(Does::Chamfer(Chamfer { at: turned, r: other, other: Some(r), ..Default::default() })); }
+        if !mine.is_empty() { self.make(Does::Chamfer(Chamfer { at: mine, r: r.clone(), other: Some(other.clone()), ends, ..Default::default() })); }
+        if !turned.is_empty() { self.make(Does::Chamfer(Chamfer { at: turned, r: other, other: Some(r), ends, ..Default::default() })); }
         Ok(self.ready(say))
     }
 

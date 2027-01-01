@@ -11,6 +11,7 @@ use crate::legacy;
 use crate::library::Library;
 use crate::model::Model;
 use crate::nodes::{fill, node_name};
+use crate::pin;
 use crate::run::Study;
 use crate::several::{shared_pins, wrap};
 use crate::sources::Sources;
@@ -412,8 +413,8 @@ impl<'a> Reader<'a> {
 
     fn library(&mut self, name: &str) -> Result<&Library, String> {
         let path = self.sources.find(name, None).ok_or_else(|| format!("no file `{name}`"))?;
-        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ibs")) {
-            return Err("models of IBIS files can't be simulated yet".to_owned());
+        if pin::is_file(&path) {
+            return Err(format!("`{name}` describes the pins of chips (IBIS), so the part has to be of that type"));
         }
         if !self.libraries.contains_key(&path) {
             let text = self.sources.read(&path).map(ecad_spice::decode);
@@ -457,10 +458,21 @@ impl<'a> Reader<'a> {
                 fields.set(PINS, all.join(" "));
             }
         }
-        let (base_name, mut model) = self.model(index, &mut fields)?;
         let mut definition = String::new();
         let model_name;
-        if let Some(shared) = shared {
+        let is_pin = fields.get(DEVICE) == "IBIS";
+        let (base_name, mut model) = match is_pin {
+            true => (String::new(), Model::new(Kind::subcircuit())),
+            false => self.model(index, &mut fields)?,
+        };
+        if is_pin {
+            let (made, says) = pin::of_maker(&fields, self.sources)?;
+            says.iter().for_each(|text| self.warn(index, text));
+            model = made.model;
+            model.pair_pins(&self.numbers(index));
+            model.read_pins(fields.get(PINS))?;
+            (model_name, definition) = (made.name, made.definition);
+        } else if let Some(shared) = shared {
             if model.kind.family != Family::Subcircuit || base_name.is_empty() {
                 return Err("only a subcircuit can be there once for each unit".to_owned());
             }
@@ -578,9 +590,6 @@ impl<'a> Reader<'a> {
             return Ok((base_name, model));
         }
 
-        if fields.get(DEVICE) == "IBIS" {
-            return Err("models of IBIS files can't be simulated yet".to_owned());
-        }
         let mut model = Model::new(kind.unwrap_or(&crate::kinds()[0]));
         model.pair_pins(&numbers);
         let result = model

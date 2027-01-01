@@ -1,5 +1,6 @@
 //! The app itself, without a window: takes events, gives frames.
 
+use ecad_say::Said;
 use crate::add_parts::{self, Adding};
 use crate::advice::Advice;
 use crate::aide::Aide;
@@ -146,6 +147,8 @@ pub enum Request {
     ChooseModel(Option<PathBuf>),
     /// A file of a network analyzer.
     ChooseMeasured(Option<PathBuf>),
+    /// Wants the signal model of a chip, as `Event::File`. Starts in this folder.
+    ChooseSignalModel(Option<PathBuf>),
     /// A file with colours of KiCad, as `Event::File`.
     ChooseColors,
     /// Wants files with parts, each as `Event::File`.
@@ -203,7 +206,7 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
                 || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
@@ -242,6 +245,7 @@ impl Command {
                     | Print
                     | ForCase
                     | Turning
+                    | Soldering
                     | Many
                     | Drawings
                     | Product
@@ -315,9 +319,19 @@ struct Loading {
 }
 
 pub struct Notice {
+    /// In English, for scripts and tests.
     pub text: String,
+    pub said: Said,
     pub error: bool,
     pub until: f64,
+}
+
+impl Notice {
+    /// More words behind the others.
+    pub(crate) fn add(&mut self, more: Said) {
+        self.text += more.english();
+        self.said += more;
+    }
 }
 
 /// Which parts of the picture need new shapes.
@@ -465,6 +479,7 @@ pub struct App {
     pub(crate) made: Option<Weak<Board>>,
     pub(crate) chooser: Option<Chooser>,
     pub(crate) blocks: Option<Blocks>,
+    pub(crate) supplies: Option<crate::supplies::Supplies>,
     pub(crate) variants: Option<Variants>,
     pub(crate) followed: Option<Box<Followed>>,
     pub(crate) shelves: Shelves,
@@ -664,6 +679,7 @@ impl App {
             made: None,
             chooser: None,
             blocks: None,
+            supplies: None,
             variants: None,
             followed: None,
             shelves: Shelves::default(),
@@ -927,8 +943,9 @@ impl App {
         }
     }
 
-    pub fn tell(&mut self, text: String, error: bool) {
-        self.notice = Some(Notice { text, error, until: self.now + if error { 8.0 } else { 5.0 } });
+    pub fn tell(&mut self, text: impl Into<Said>, error: bool) {
+        let text = text.into();
+        self.notice = Some(Notice { text: text.english().to_owned(), said: text, error, until: self.now + if error { 8.0 } else { 5.0 } });
     }
 
     /// Room that the panels take from the board, in pixels.
@@ -1266,6 +1283,7 @@ impl App {
             Command::Backdrill => self.open_backdrill(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
+            Command::Soldering => self.save_whole(crate::case_file::As::Page),
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
             Command::Number => self.number_parts(),
             Command::Names => self.choose_names(),
@@ -1273,6 +1291,7 @@ impl App {
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
             Command::Blocks => self.open_blocks(),
+            Command::Supplies => self.open_supplies("", None),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
             Command::Check => {
@@ -1368,7 +1387,7 @@ impl App {
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
         let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals)
-            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning);
+            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1688,8 +1707,14 @@ impl App {
                 if ecad_bench::is_program(&path) {
                     return self.take_program(path);
                 }
+                if crate::chip_models::is_model(&path) {
+                    return self.take_signal_model(&path);
+                }
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
+                }
+                if crate::encased::is_case(&path) && self.take_case_of_product(&path) {
+                    return;
                 }
                 if self.shows_encased() && crate::encased::is_case(&path) {
                     return self.take_case(&path);
@@ -1774,6 +1799,7 @@ impl App {
             || self.sheets.is_some()
             || self.followed.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.chooser.is_some()
     }
@@ -1783,6 +1809,7 @@ impl App {
         self.palette.is_some()
             || self.chooser.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.typing.is_some()
             || self.menu.as_ref().is_some_and(|m| m.is_long())
@@ -1825,6 +1852,7 @@ impl App {
         let query = self.palette.as_mut().map(|p| p.query_mut());
         let query = query.or(self.chooser.as_mut().map(|c| c.query_mut()));
         let query = query.or(self.blocks.as_mut().map(|b| b.query_mut()));
+        let query = query.or(self.supplies.as_mut().map(|s| s.line()));
         let query = query.or(self.variants.as_mut().map(|v| v.query_mut()));
         let query = query.or(self.new_part.line());
         let query = query.or(self.naming.as_mut().map(|n| n.line()));
@@ -1970,6 +1998,7 @@ impl App {
         }
         if self.chooser.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.new_part.open
             || self.naming.is_some()
@@ -2649,7 +2678,7 @@ impl App {
             };
             let back = if doc.is_schematic() { theme::PAGE } else { theme::BOARD };
             let one = |color: [f32; 4]| -> Vec<Paint> {
-                if differs { paints.iter().map(|p| crate::differs::paint(p, color)).collect() } else { Vec::new() }
+                if differs { self.differs_paints(&paints, color) } else { Vec::new() }
             };
             let [gone, new] = crate::differs::colors(back).map(one);
             let [over_gone, over_new] = if differs { self.differs_opacity() } else { [0.0; 2] };

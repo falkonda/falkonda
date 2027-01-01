@@ -23,10 +23,10 @@ fn place((x, y): At) -> Pt {
 pub struct Item {
     pub symbol: &'static str,
     pub at: At,
-    /// Lying: pin 1 is on the left.
-    pub lies: bool,
+    /// Quarters of a turn against the clock. After one, what stood lies with pin 1 on the left.
+    pub turns: u8,
     pub value: String,
-    pub footprint: &'static str,
+    pub footprint: String,
     /// What it is for. Empty for signs of the supply.
     pub role: &'static str,
     pub why: String,
@@ -38,6 +38,8 @@ pub struct Drawing {
     pub wires: Vec<Vec<At>>,
     /// Name, shape, place and whether the words go to the right.
     pub ports: Vec<(&'static str, Shape, At, bool)>,
+    /// Names of nets, and the direction in which their words lead away.
+    pub labels: Vec<(&'static str, At, At)>,
     pub crosses: Vec<At>,
     /// Where the page says that ground has a source. Left out if the design says so already.
     pub ground_flag: Vec<At>,
@@ -50,11 +52,11 @@ impl Drawing {
         symbol: &'static str,
         at: At,
         value: String,
-        footprint: &'static str,
+        footprint: &str,
         role: &'static str,
         why: String,
     ) -> &mut Item {
-        self.items.push(Item { symbol, at, lies: false, value, footprint, role, why });
+        self.items.push(Item { symbol, at, turns: 0, value, footprint: footprint.to_owned(), role, why });
         self.items.last_mut().expect("one was just added")
     }
 
@@ -75,13 +77,17 @@ impl Drawing {
         self.wires.push(points.to_vec());
     }
 
+    pub fn label(&mut self, name: &'static str, at: At, out: At) {
+        self.labels.push((name, at, out));
+    }
+
     /// An upright part with two pins from `at` to the ground below it.
     pub fn grounded(
         &mut self,
         symbol: &'static str,
         (x, y): At,
         value: String,
-        footprint: &'static str,
+        footprint: &str,
         role: &'static str,
         why: String,
     ) {
@@ -106,7 +112,9 @@ impl Drawing {
                 head.push_str(&format!("({name} {})", quoted(&like.doc.text(value))));
             }
         }
-        head.push_str(&format!("(uuid \"{}\")(paper \"A4\")(lib_symbols))", new_id()));
+        let far = self.ports.iter().map(|p| p.2.0).max().unwrap_or(0);
+        let paper = if far > 214 { "A3" } else { "A4" };
+        head.push_str(&format!("(uuid \"{}\")(paper \"{paper}\")(lib_symbols))", new_id()));
         let page = Page::parse(head).map_err(|e| read(e.to_string()))?;
         let mut items = self.items.clone();
         let mut wires = self.wires.clone();
@@ -149,14 +157,14 @@ impl Drawing {
         for item in items {
             let at = place(item.at);
             let node = e.add_symbol(&symbols[item.symbol], item.symbol, at, 1)?;
-            if item.lies {
+            for _ in 0..item.turns {
                 e.rotate(&[node], at, true)?;
             }
             if !item.value.is_empty() {
                 e.set_field(node, "Value", &item.value)?;
             }
             if !item.footprint.is_empty() {
-                e.set_field(node, "Footprint", item.footprint)?;
+                e.set_field(node, "Footprint", &item.footprint)?;
             }
             nodes.push(node);
         }
@@ -167,6 +175,9 @@ impl Drawing {
         for (name, shape, at, right) in &self.ports {
             let out = pt(if *right { 1 } else { -1 }, 0);
             e.add(&label("hierarchical_label", name, Some(*shape), place(*at), out))?;
+        }
+        for (name, at, out) in &self.labels {
+            e.add(&label("label", name, None, place(*at), pt(out.0.into(), out.1.into())))?;
         }
         for at in &self.crosses {
             let at = place(*at);

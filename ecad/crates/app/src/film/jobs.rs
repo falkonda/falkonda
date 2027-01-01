@@ -91,6 +91,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Blocks => {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
         }
+        Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
         Command::Signal => (3.6, "Lights the way of a signal, through all it passes.", signal),
@@ -98,6 +99,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::DrawSymbol => (3.8, "Pins, box and lines, drawn by hand.", draw_symbol),
         Command::DrawFootprint => (3.8, "Pads, holes and print, drawn by hand.", draw_footprint),
         Command::AddParts => (3.6, "Choose the files, or drop them on the window.", add_parts),
+        Command::Soldering => (4.4, "Click a value, and all its places light up. Tick what is done.", soldering),
         Command::Buy => (4.2, "Each part with its price, from the shop that has it.", buy),
         Command::Give => (3.8, "Your part goes into the collection, and all can find it.", packs),
         Command::Packs => (3.8, "A pack holds many parts in one file.", packs),
@@ -1360,6 +1362,29 @@ fn circuit(s: &mut Stage, [x, y]: At) {
     s.ground([x + 46.0, y + 16.0]);
 }
 
+fn supplies(s: &mut Stage) {
+    let said = "12 V to 5 V, 3 A";
+    let letters = ((s.t / 0.07) as usize).min(said.len());
+    s.words([10.0, 14.0], &said[..letters], 9.0, theme::TEXT);
+    // Three answers, as long bars where more is lost.
+    for (i, lost) in [16.0, 26.0, 34.0].into_iter().enumerate() {
+        let near = s.since(1.3 + 0.15 * i as f32, 0.4);
+        if near > 0.0 {
+            let (x, is_it) = (10.0 + 42.0 * i as f32, i == 0 && s.t > 2.3);
+            s.field([x, 28.0], [x + 36.0, 52.0], 2.0, theme::TEXT.fade(if is_it { 0.25 } else { 0.08 } * near));
+            s.line(&[[x + 4.0, 44.0], [x + 4.0 + lost * 0.8 * near, 44.0]], WIRE + 1.0, theme::TEXT.fade(near));
+        }
+    }
+    let there = s.since(2.8, 0.5);
+    if there > 0.0 {
+        let body = ink(Ink::Body).fade(there);
+        let (a, b) = ([48.0, 62.0], [92.0, 88.0]);
+        s.line(&[a, [b[0], a[1]], b, [a[0], b[1]], a], 1.6, body);
+        s.line(&[[30.0, 74.0], [48.0, 74.0]], WIRE + 0.4, good().fade(there));
+        s.line(&[[92.0, 74.0], [110.0, 74.0]], WIRE + 0.4, good().fade(there));
+    }
+}
+
 fn blocks(s: &mut Stage) {
     let (a, b) = ([6.0, 8.0], [64.0, 48.0]);
     let way = [(0.1, [50.0, 80.0]), (0.6, a), (0.8, a), (1.5, b), (2.1, b), (3.2, [104.0, 74.0])];
@@ -1506,6 +1531,26 @@ fn add_parts(s: &mut Stage) {
 }
 
 /// Parts go from a list into two parcels, each to the shop that has them.
+/// A line of the list is picked, its places light up, and each turns green once it is done.
+fn soldering(s: &mut Stage) {
+    for i in 0..3usize {
+        let y = 22.0 + 20.0 * i as f32;
+        if i == 1 && s.t > 0.8 {
+            s.field([8.0, y - 7.0], [48.0, y + 7.0], 1.5, front().fade(0.3));
+        }
+        s.line(&[[12.0, y], [32.0 - 6.0 * (i % 2) as f32, y]], 2.4, theme::QUIET);
+    }
+    tick(s, [39.0, 42.0], s.since(3.3, 0.3));
+    board(s, [[54.0, 10.0], [128.0, 76.0]]);
+    let lit = s.since(0.8, 0.3);
+    for (i, [x, y]) in [[66.0, 22.0], [90.0, 22.0], [114.0, 34.0], [70.0, 60.0], [94.0, 62.0], [112.0, 60.0]].into_iter().enumerate() {
+        let is_one = i % 2 == 0;
+        let done = s.since(1.6 + 0.3 * i as f32, 0.3);
+        let color = if is_one { theme::QUIET.mix(front(), lit).mix(good(), done) } else { theme::QUIET };
+        s.field([x - 5.0, y - 3.0], [x + 5.0, y + 3.0], 0.5, color);
+    }
+}
+
 fn buy(s: &mut Stage) {
     for i in 0..4usize {
         let y = 20.0 + 17.0 * i as f32;

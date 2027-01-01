@@ -145,6 +145,9 @@ fn schematic(s: &Schematic, name: &str) -> Value {
     if !s.variants.is_empty() {
         out["variants"] = s.variants.iter().map(|v| json!({ "name": v })).collect();
     }
+    if let Some(grid) = s.grid {
+        out["connection_grid_size"] = json!(f64::from(grid) / 25_400.0);
+    }
     if s.frame.is_some() {
         out["page_layout_descr_file"] = json!(super::FRAME);
     }
