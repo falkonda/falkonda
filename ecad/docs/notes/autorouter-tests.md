@@ -17,6 +17,29 @@
 - Large runs one at a time, on cores of their own (`taskset`), nothing beside them. How far a run gets depends on the time that it has.
 
 ## Numbers
+- 2027-01-01, equal circuits alike (`alike.rs`): the 15 boards here that have circuits standing alike, KiCad 11, two at a time on two cores each, without it in brackets. **All have 0 open and 0 violations, both times.**
+  "Equal" is the share of the copies' track that lies like the model's, then their vias (`alike` of `ecad-repeat`). All other boards of the 41 have no such circuits. "By people" is how equal the makers laid them.
+
+  | Board | Copies | Equal before | Equal now | Equal by people | Track, m | Vias | Time, s |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | multichannel_mixer | 3 | 66 %, 20 of 76 | 100 %, 72 of 73 | 100 %, 36 of 36 | 1.72 (1.82) | 86 (84) | 3.9 (3.8) |
+  | issue25458_garland | 22 | 47 %, 0 of 32 | 96 %, 0 of 1 | 49 %, 0 of 5 | 7.64 (7.63) | 265 (263) | 55.6 (70.6) |
+  | issue14559 | 16 | 30 %, 250 of 373 | 43 %, 270 of 365 | 32 %, 354 of 393 | 3.12 (3.08) | 400 (408) | 34.8 (32.6) |
+  | issue22826 | 7 | 52 %, 10 of 21 | 92 %, 12 of 15 | 89 %, 18 of 31 | 1.33 (1.33) | 220 (224) | 21.2 (16.7) |
+  | issue6260 | 7 | 21 % | 94 % | 79 % | 0.43 (0.43) | 8 (8) | 0.5 (0.3) |
+  | issue8909 | 6 | 36 %, 2 of 19 | 96 %, 18 of 18 | 94 %, 4 of 14 | 2.86 (2.86) | 340 (340) | 23.9 (18.5) |
+  | tinytapeout-demo | 6 | 81 %, 0 of 1 | 99 % | 55 %, 0 of 4 | 6.14 (6.13) | 366 (366) | 61.1 (63.1) |
+  | StickHub | 5 | 2 %, 0 of 57 | 2 %, 0 of 51 | 3 %, 0 of 138 | 0.58 (0.58) | 81 (82) | 25.5 (20.8) |
+  | issue3812 | 2 | 0 %, 0 of 4 | 100 %, 4 of 4 | 46 % | 7.22 (7.22) | 449 (449) | 54.7 (66.4) |
+  | kit-dev-coldfire | 2 | 0 %, 0 of 4 | 100 %, 4 of 4 | 46 % | 7.24 (7.24) | 488 (488) | 59.0 (77.3) |
+  | One-Air-Max | 1 | 0 % | 100 % | 0 % | 2.97 (2.95) | 340 (340) | 27.0 (28.0) |
+  | issue7325 | 1 | 53 % | 88 % | 67 %, 2 of 17 | 2.72 (2.72) | 118 (118) | 22.2 (21.2) |
+  | pic_programmer | 1 | 0 % | 74 % | 98 % | 1.38 (1.38) | 5 (5) | 6.0 (5.0) |
+  | issue4774 | 1 | 0 % | 74 % | 98 % | 1.39 (1.39) | 3 (3) | 4.6 (4.0) |
+  | connect | 1 | 7 %, 2 of 13 | 28 %, 12 of 14 | 76 %, 24 of 24 | 1.15 (1.15) | 88 (87) | 18.3 (15.4) |
+
+  In all 443.7 s before and 418.3 now: the maps beside mains take less time (garland, `Task::missing`), and the copies themselves take 1 to 5 s, so smaller boards are slower by that. What is not equal says why in the log. issue14559: in most channels
+  the area of copper at the sink does not reach all that the first one's does, and the PWM lines lead off another way. StickHub: no room for the pairs of the other ports, and parts that stand differently.
 - 2026-12-31, tracks judged like an engineer does (`autorouter-contest.md`), pushed vias and room between neighbours, together with the longer boards: the same 41 boards, KiCad 11, 6 open (issue21482) and 8 violations as before the last steps (antenna of issue24951, solder jumper of bb-ch340t, one on issue22475, where the parts themselves overlap: 409 as people laid it). 112.6 m of track, 6,903 vias (6,974),
   937 s with two boards at a time on two cores each (1,060). `ecad quality`, ours and the engineers in brackets: groups side by side 65 % (52), vias in fast signals 215 (283), loops at capacitors spoiled 3 (4), lengths wrong 0 (4), fast pairs apart 5 (11), bad way back 5 (5), vias without those of the ground 4,465 (6,822).
 - 2026-12-31, three boards of professionals again with the newest version, KiCad 11, three cores with nothing beside it, all complete and without a violation of tracks or vias: CutiePi 6.1 m, 665 vias, 50 of 50 lengths,

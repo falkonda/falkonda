@@ -196,7 +196,7 @@ fn vias_between_areas_are_the_same_too() {
     let b = board(&FOUR[..2], area);
     let mut found = routed(&b, &Wishes { no_alike: true, ..Wishes::default() });
     // One that leads to no pad, in the second channel only.
-    let (x, y) = FOUR[1].place((3.5, 2.0));
+    let (x, y) = FOUR[1].place((3.5, 0.7));
     let at = ecad_geom::Pt { x: (x * 1e6) as i32, y: (y * 1e6) as i32 };
     let one = NewVia { at, in_pad: None, short: None, ..found.copper.vias[0].clone() };
     assert_eq!(b.nets[one.net.0 as usize], "GND");
@@ -205,6 +205,7 @@ fn vias_between_areas_are_the_same_too() {
     let all = of_routed(&mut after, &HashSet::new(), &Compute::new(Default::default()), &Watch::default()).unwrap();
     let same = all[0].copies[0].same;
     assert!(same.vias > 0 && same.same_vias == same.vias, "{same:?}");
+    assert!(after.vias.iter().all(|v| v.position != at));
 }
 
 #[test]
