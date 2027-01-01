@@ -26,6 +26,8 @@ pub struct Seen {
     pub is_dark: bool,
     /// How bright the lacquer is there, in logarithms.
     pub level: Gray,
+    /// Straight pieces of tracks.
+    pub strips: Vec<crate::strips::Strip>,
 }
 
 const DIM: f32 = 0.03;
@@ -293,9 +295,8 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
             .collect(),
     };
     guess(&mut copper, &own, &metal, board, per_mm);
-    let pieces = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| copper.v[i] > 0.5).collect() }.spots(false).of;
-    bridge(&mut copper, &pieces, &own, &metal, &print, &dark, per_mm);
-    Seen { per_mm, metal, print, dark, lacquer, copper, contrast: 1.0 / noise, is_dark, level }
+    let strips = crate::below::go_on(&mut copper, &own, &metal, per_mm);
+    Seen { per_mm, metal, print, dark, lacquer, copper, contrast: 1.0 / noise, is_dark, level, strips }
 }
 
 /// Below print, edges go on the shortest way: each hidden point again and again becomes what most points around it
@@ -332,117 +333,9 @@ fn guess(copper: &mut Gray, own: &Mask, metal: &Mask, board: &Mask, per_mm: f64)
         .collect();
     for (n, i) in hidden.iter().enumerate() {
         let yes: u8 = all.iter().map(|a| a[n]).sum();
-        copper.v[*i] = [0.1, 0.38, 0.46, 0.56, 0.66, 0.9][usize::from(yes)];
+        copper.v[*i] = [0.1, 0.2, 0.3, 0.4, 0.47, 0.9][usize::from(yes)];
     }
 }
-
-/// Copper that goes below a stroke of print comes out on its other side.
-fn bridge(copper: &mut Gray, pieces: &[u32], own: &Mask, metal: &Mask, print: &Mask, dark: &Mask, per_mm: f64) {
-    let (w, h) = (copper.w, copper.h);
-    // Further than this only a track goes that clearly ends at the print and begins again behind it.
-    let (near, far) = ((per_mm * 0.45) as i32, (per_mm * 1.1) as i32);
-    let found: Vec<(usize, f32)> = (0..w * h)
-        .into_par_iter()
-        .filter(|i| !own.v[*i] && !metal.v[*i] && copper.v[*i] < 0.7 && (print.v[*i] || copper.v[*i] > 0.0))
-        .filter_map(|i| {
-            let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
-            // How far the first visible point is that way, and whether it is copper.
-            let look = |a: f64| {
-                let (sin, cos) = a.sin_cos();
-                let mut was_print = false;
-                for k in 1..=far {
-                    let (px, py) = ((x + cos * f64::from(k)).floor() as isize, (y + sin * f64::from(k)).floor() as isize);
-                    if px < 0 || py < 0 || px as usize >= w || py as usize >= h {
-                        return None;
-                    }
-                    let j = py as usize * w + px as usize;
-                    was_print |= print.v[j];
-                    if own.v[j] || metal.v[j] {
-                        return Some((k, copper.v[j] > 0.6, was_print));
-                    }
-                }
-                None
-            };
-            // The same strip comes out again: it goes on, and is as wide to the left and the right as before.
-            let value = |x: f64, y: f64| copper.at(x.floor() as isize, y.floor() as isize);
-            let goes_on = |k: i32, a: f64| {
-                let (sin, cos) = a.sin_cos();
-                (1..=3).all(|n| {
-                    let k = f64::from(k) + per_mm * 0.07 * f64::from(n);
-                    value(x + cos * k, y + sin * k) > 0.55
-                })
-            };
-            let wide = |k: i32, a: f64| {
-                let (sin, cos) = a.sin_cos();
-                let k = f64::from(k) + per_mm * 0.12;
-                let (px, py) = (x + cos * k, y + sin * k);
-                let is_pad = metal.is(px.floor() as isize, py.floor() as isize);
-                let most = per_mm * 4.0;
-                (is_pad, [-1.0, 1.0].map(|side| (1..most as i32).map(f64::from).find(|n| value(px - sin * side * n, py + cos * side * n) < 0.4).unwrap_or(most)))
-            };
-            // From 0 to 1, a half at the limit.
-            let same = |one: (bool, [f64; 2]), two: (bool, [f64; 2])| {
-                if one.1.iter().chain(&two.1).any(|v| *v > per_mm * 0.6) {
-                    return 0.0;
-                }
-                let off = |a: f64, b: f64| (a - b).abs() / (per_mm * 0.07 + a.min(b) * 0.2);
-                let narrow = |w: [f64; 2]| w[0] + w[1] < per_mm * 0.6;
-                // What is left of the one is right of the other, as they look in opposite ways.
-                let off = if one.0 && narrow(two.1) || two.0 && narrow(one.1) { 0.3 } else { off(one.1[0], two.1[1]).max(off(one.1[1], two.1[0])) };
-                1.0 / (1.0 + off * off)
-            };
-            // A narrow strip that comes straight here and that nothing else leaves must go on below the print.
-            let ends_here = |k: i32, a: f64| {
-                let (sin, cos) = a.sin_cos();
-                let (cx, cy) = (x + cos * f64::from(k), y + sin * f64::from(k));
-                const N: usize = 48;
-                let r = per_mm * 0.33;
-                let piece = |x: f64, y: f64| if x < 0.0 || y < 0.0 || x as usize >= w || y as usize >= h { 0 } else { pieces[y as usize * w + x as usize] };
-                let this = piece(cx, cy);
-                let on: Vec<bool> = (0..N).map(|n| {
-                    let (sin, cos) = (a + n as f64 * std::f64::consts::TAU / N as f64).sin_cos();
-                    let (px, py) = (cx + r * cos, cy + r * sin);
-                    this != 0 && piece(px, py) == this
-                }).collect();
-                let starts = (0..N).filter(|n| on[*n] && !on[(n + N - 1) % N]).count();
-                // The rim of a hole is no strip.
-                if (1..(per_mm * 0.45) as i32).any(|n| dark.is((cx + cos * f64::from(n)).floor() as isize, (cy + sin * f64::from(n)).floor() as isize)) {
-                    return false;
-                }
-                // The one strip is where the line points to.
-                starts == 1 && on.iter().filter(|v| **v).count() < N / 3 && (0..N / 9).any(|n| on[n] || on[(N - n) % N])
-            };
-            (0..24).filter_map(|n| {
-                let a = f64::from(n) * std::f64::consts::PI / 24.0;
-                let b = a + std::f64::consts::PI;
-                let (one, two) = (look(a)?, look(b)?);
-                let is_way = one.1 && two.1 && (one.2 || two.2) && one.0 + two.0 <= far;
-                let piece = |k: i32, a: f64| {
-                    let (px, py) = (x + a.cos() * f64::from(k), y + a.sin() * f64::from(k));
-                    pieces[(py.floor() as usize).min(h - 1) * w + (px.floor() as usize).min(w - 1)]
-                };
-                let is_near = one.0 + two.0 <= near;
-                (is_way && piece(one.0, a) != piece(two.0, b)).then(|| {
-                    let same = same(wide(one.0, a), wide(two.0, b));
-                    if !is_near {
-                        return (same > 0.5 && goes_on(one.0, a) && goes_on(two.0, b) && ends_here(one.0, a) && ends_here(two.0, b)).then_some(0.5 + 0.5 * same);
-                    }
-                    Some(match (goes_on(one.0, a) && goes_on(two.0, b), ends_here(one.0, a), ends_here(two.0, b)) {
-                        (true, true, true) => 0.7 + 0.3 * same,
-                        (true, false, false) | (false, ..) => same * 0.4,
-                        _ => 0.6 + 0.3 * same,
-                    })
-                }).flatten().map(|same| MAYBE_BELOW + (BELOW_PRINT - MAYBE_BELOW) * same as f32)
-            }).max_by(f32::total_cmp).map(|v| (i, v))
-        })
-        .collect();
-    found.into_iter().for_each(|(i, v)| copper.v[i] = copper.v[i].max(v));
-}
-
-/// How sure copper is that is only thought to go on below print.
-const BELOW_PRINT: f32 = 0.64;
-/// And where it may just as well be two pieces.
-const MAYBE_BELOW: f32 = 0.36;
 
 /// The nearest point of a mask for each point.
 fn nearest(m: &Mask) -> Vec<Option<u32>> {
@@ -577,12 +470,19 @@ fn glyphs(pale: &Mask, per_mm: f64) -> Mask {
             edge[n - 1] += [(i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)].into_iter().filter(|(x, y)| !pale.is(*x, *y)).count();
         }
     }
+    // Steps of a slanted edge are longer than the edge.
+    let round: Vec<f64> = edge.iter().map(|e| *e as f64 * std::f64::consts::FRAC_PI_4).collect();
+    let wide: Vec<f64> = spots.all.iter().zip(&round).map(|(s, r)| 2.0 * s.size as f64 / r.max(1.0)).collect();
+    // Pads that strokes join are thicker than the strokes, letters only where lines meet.
+    let mut thick = vec![0usize; spots.all.len()];
+    for (n, d) in spots.of.iter().zip(&depth.v).filter(|(n, _)| **n != 0) {
+        let n = *n as usize - 1;
+        thick[n] += usize::from(f64::from(*d) > wide[n] * 0.5 + 1.0);
+    }
     let is_one: Vec<bool> = spots.all.iter().enumerate().map(|(n, s)| {
-        // Steps of a slanted edge are longer than the edge.
-        let round = edge[n] as f64 * std::f64::consts::FRAC_PI_4;
-        let wide = 2.0 * s.size as f64 / round.max(1.0);
+        let (round, wide) = (round[n], wide[n]);
         let deep = f64::from(deep[n]);
-        full[n + 1].0 < 0.78 && wide < per_mm * 0.5 && deep < wide * 0.75 && round > wide * 9.0
+        full[n + 1].0 < 0.78 && wide < per_mm * 0.5 && deep < wide * 0.95 && (thick[n] as f64) < s.size as f64 * 0.06 && round > wide * 9.0
     }).collect();
     Mask { w, h, v: spots.of.par_iter().map(|n| *n != 0 && is_one[*n as usize - 1]).collect() }
 }

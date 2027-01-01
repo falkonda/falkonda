@@ -121,6 +121,65 @@ fn way(w: &Whole, t: &Truth, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -
     told.join(" ")
 }
 
+/// Where the real copper between two pads of one net is missing in what came back.
+fn gap(w: &Whole, t: &Truth, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -> String {
+    let layers = w.copper();
+    let (wide, size) = (w.w, w.w * w.h);
+    let side = |p: &Pad| usize::from(!p.sides[0]);
+    let start = side(pa) * size + a.1 as usize * wide + a.0 as usize;
+    let end = side(pb) * size + b.1 as usize * wide + b.0 as usize;
+    let (sx, sy) = (f64::from(t.edge.max.x - t.edge.min.x) / w.w as f64, f64::from(t.edge.max.y - t.edge.min.y) / w.h as f64);
+    let real = |i: usize| t.layers[i / size].at(ecad_geom::pt(t.edge.min.x + ((i % size % wide) as f64 * sx) as i32, t.edge.min.y + ((i % size / wide) as f64 * sy) as i32));
+    let mut hop: BTreeMap<usize, Vec<(usize, bool)>> = BTreeMap::new();
+    for h in &t.holes {
+        let (x, y) = (f64::from(h.x - t.edge.min.x) / sx, f64::from(h.y - t.edge.min.y) / sy);
+        let known = w.joints.iter().any(|j| (j.x - x).hypot(j.y - y) < w.per_mm * 0.15);
+        let around: Vec<usize> = (0..2).flat_map(|l| (0..240).map(move |k| {
+            let (sin, cos) = (f64::from(k) * 0.2618).sin_cos();
+            let r = w.per_mm * 0.1 * f64::from(k / 24);
+            l * size + (y + r * sin) as usize * wide + (x + r * cos) as usize
+        })).filter(|i| *i < layers.len() * size).collect();
+        let here = around.iter().copied().find(|i| *i < size && real(*i).is_some()).zip(around.iter().copied().find(|i| *i >= size && real(*i).is_some()));
+        if let Some((a, b)) = here {
+            hop.entry(a).or_default().push((b, known));
+            hop.entry(b).or_default().push((a, known));
+        }
+    }
+    let mut from = vec![u32::MAX; size * layers.len()];
+    let mut cost = vec![u32::MAX; size * layers.len()];
+    let mut is_real: Vec<Option<bool>> = vec![None; size * layers.len()];
+    let mut next = std::collections::VecDeque::from([start]);
+    (from[start], cost[start]) = (start as u32, 0);
+    while let Some(i) = next.pop_front() {
+        if i == end { break; }
+        let p = i % size;
+        let near = [(p % wide > 0).then(|| i - 1), (p % wide + 1 < wide).then(|| i + 1), (p >= wide).then(|| i - wide), (p + wide < size).then(|| i + wide)];
+        for (n, known) in near.into_iter().flatten().map(|n| (n, true)).chain(hop.get(&i).into_iter().flatten().copied()) {
+            if !*is_real[n].get_or_insert_with(|| real(n).is_some()) { continue; }
+            let more = u32::from(layers[n / size].v[n % size] <= 0.5) + if known { 0 } else { 10 };
+            if cost[i] + more < cost[n] {
+                cost[n] = cost[i] + more;
+                from[n] = i as u32;
+                if more == 0 { next.push_front(n) } else { next.push_back(n) }
+            }
+        }
+    }
+    if from[end] == u32::MAX { return "no way".into(); }
+    let mut path = vec![end];
+    while let Some(l) = path.last().copied().filter(|l| *l != start) { path.push(from[l] as usize); }
+    let mm = |i: usize| format!("{}({:.1}, {:.1})", ["front ", "back "][i / size], (i % size % wide) as f64 / w.per_mm, (i % size / wide) as f64 / w.per_mm);
+    let mut told: Vec<String> = Vec::new();
+    let mut was = false;
+    for p in path.windows(2) {
+        let now = layers[p[0] / size].v[p[0] % size] <= 0.5;
+        if now && !was { told.push(mm(p[0])); }
+        was = now;
+        if p[0] / size != p[1] / size && cost[p[0]] - cost[p[1]] > 9 { told.push(format!("no hole {}", mm(p[0]))); }
+    }
+    told.truncate(5);
+    told.join(" ")
+}
+
 #[derive(Default, Clone, Copy, Debug)]
 struct Score {
     links: usize,
@@ -160,6 +219,13 @@ fn score(w: &Whole, t: &Truth, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64,
             all.iter().for_each(|(n, p)| groups.entry(*n).or_default().push(format!("{} ({:.1}, {:.1})", p.name, p.at.0, p.at.1)));
             let mut g: Vec<_> = groups.into_values().collect();
             g.sort_by_key(|g| std::cmp::Reverse(g.len()));
+            let at = |n: Option<u32>| all.iter().find(|p| p.0 == n).expect("one").1;
+            let most = all.iter().map(|p| p.0).filter(Option::is_some).max_by_key(|n| all.iter().filter(|p| p.0 == *n).count()).flatten();
+            let rest: BTreeSet<Option<u32>> = all.iter().map(|p| p.0).filter(|n| *n != most && n.is_some()).collect();
+            for other in rest.iter().take(4) {
+                let (a, b) = (at(most), at(*other));
+                println!("      gap {} to {}: {}", a.name, b.name, gap(w, t, place(a.at), place(b.at), a, b));
+            }
             println!("    {net} in {pieces} pieces: {}", g[1..].iter().take(6).map(|g| g[..g.len().min(4)].join(" ")).collect::<Vec<_>>().join(" | "));
         }
     }
