@@ -110,6 +110,8 @@ impl Pico {
     }
 
     pub fn step_from_here(&mut self, which: usize, range: (u32, u32)) {
+        // One that the program has not begun yet has no instruction to do. Then the other one steps.
+        let (which, range) = if self.cpus[which & 1].is_off { (1 - (which & 1), (0, 0)) } else { (which, range) };
         self.probe.step(self.at(which), range);
     }
 

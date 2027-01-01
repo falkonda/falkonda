@@ -45,6 +45,7 @@ the board stands. The board can also stand still by itself: at a voltage, an edg
 - `crates/debug/tests/gdb.rs` drives the real `gdb-multiarch`: stop, step, break points, watch points, registers, memory on an STM32F103 and an
   ESP32-C3; 100 stops against none; the next line of ours against gdb's `next`, 14 lines on each. Without gdb on the computer these tests say so and pass;
   `NEEDS_GDB=1` makes that a mistake.
+  The RP2040 shows both of its processors as threads.
 - `crates/bench/tests/stand.rs` does the same without gdb, `live.rs` the edges of a bus with pull-ups, `crates/app/tests/app/stands.rs` the window.
 - Tried by hand on 1 January 2027: VS Code for Linux with the extension C/C++ 1.35.6 of Microsoft (break point, step over, variables, calls on the STM32F103;
   joining and going on on an ESP32-C6) and Cortex-Debug 1.12.1 (the same on the STM32F103), `avr-gdb` on an ATmega328P. Not tried: Windows, macOS, CLion, Zed, a real board beside it.

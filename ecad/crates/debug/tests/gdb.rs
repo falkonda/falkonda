@@ -18,6 +18,10 @@ const PROGRAMS: [&str; 2] = ["../mcu/tests/swing-arm.elf", "../mcu/tests/swing-r
 
 /// Lets the board run for so many frames beside gdb, or as long as gdb wants if that is more. Gives what gdb wrote.
 fn gdb(t: &mut Table, is_risc: bool, frames: usize, commands: &[&str]) -> Option<String> {
+    gdb_with(t, &PROGRAMS[usize::from(is_risc)..][..1], frames, commands)
+}
+
+fn gdb_with(t: &mut Table, program: &[&str], frames: usize, commands: &[&str]) -> Option<String> {
     let name = ["gdb-multiarch", "gdb"].into_iter().find(|n| {
         let asked = Command::new(n).args(["--batch", "-ex", "set architecture arm"]).output();
         asked.is_ok_and(|o| o.status.success() && !String::from_utf8_lossy(&o.stderr).contains("Undefined"))
@@ -38,7 +42,7 @@ fn gdb(t: &mut Table, is_risc: bool, frames: usize, commands: &[&str]) -> Option
     // Into a file, as it says more than fits in a pipe that nobody empties.
     let log = std::env::temp_dir().join(format!("falkonda-gdb-{}-{door}.log", std::process::id()));
     let file = std::fs::File::create(&log).unwrap();
-    all.arg(PROGRAMS[usize::from(is_risc)]).stdin(Stdio::null()).stderr(file.try_clone().unwrap()).stdout(file);
+    all.args(program).stdin(Stdio::null()).stderr(file.try_clone().unwrap()).stdout(file);
     let mut child = all.spawn().unwrap();
     // It has to be there before the board runs.
     while !debugger.holds() {
@@ -186,4 +190,34 @@ fn gdb_loads_a_program() {
         let Some(said) = gdb(&mut t, is_risc, 0, &commands) else { return };
         assert_eq!(said.matches(" = 0\n").count(), 2, "{said}");
     }
+}
+
+/// An RP2040 has two processors. Each is a thread, they stand and go on together, and a step moves only one.
+#[test]
+fn it_sees_both_processors_of_an_rp2040() {
+    let pico = || {
+        let names = "0 1 GND 2 3 4 5 GND 6 7 8 9 GND 10 11 12 13 GND 14 15 16 17 GND 18 19 20 21 GND 22 RUN 26 27 GND 28 AGND VREF 3V3 EN GND VSYS VBUS";
+        let pins: Vec<(String, String)> = names.split(' ').enumerate().map(|(k, n)| ((k + 1).to_string(), n.to_owned())).collect();
+        let named: Vec<String> = pins.iter().map(|p| if p.1.parse::<u32>().is_ok() { format!("GP{}", p.1) } else { p.1.clone() }).collect();
+        let pads: Vec<_> = pins.iter().zip(&named).map(|(p, n)| (&*p.0, if n == "GND" { "GND" } else { "" }, &**n, "passive")).collect();
+        let mut t = Table::new(&[common::part("Module:RaspberryPi_Pico", "U1", "RaspberryPi_Pico", &pads)]);
+        let part = t.live.processors()[0].part;
+        let program = ecad_bench::read_firmware(include_bytes!("../../mcu/tests/pico.bin")).unwrap();
+        t.live.load(part, &program).unwrap();
+        t.run(0.05);
+        t
+    };
+    let places = |t: &mut Table| {
+        let part = t.live.processors()[0].part;
+        let core = t.live.core(part).unwrap();
+        [0, 1].map(|k| core.registers(k).iter().map(|r| r.value).collect::<Vec<_>>())
+    };
+    let mut t = pico();
+    (0..6).for_each(|_| t.run(FRAME));
+    let plain = places(&mut t);
+    let mut t = pico();
+    let commands = ["info threads", "thread 1", "stepi", "print $pc", "thread 2", "print $pc", "stepi", "print $pc", "x/2hx 0x10000100", "detach"];
+    let Some(said) = gdb_with(&mut t, &[], 6, &commands) else { return };
+    assert!(said.contains("Thread 1") && said.contains("Thread 2"), "{said}");
+    assert_eq!(places(&mut t), plain, "{said}");
 }
