@@ -54,6 +54,48 @@ pub fn saved(tidy: &Tidy<'_>, s: &Strand, points: &[Vec2]) -> f64 {
     TIE * beside.sum::<f64>()
 }
 
+/// The places beside the lines of a group.
+struct Beside {
+    /// How many of the lines each place is close to.
+    count: Vec<u16>,
+    /// Those that one of them is or was close to.
+    known: Vec<u32>,
+    /// What each line is close to.
+    of_net: BTreeMap<u32, Vec<u32>>,
+}
+
+impl Beside {
+    fn add(&mut self, router: &Router<'_>, net: u32) {
+        let places = router.places_beside(net, &mut self.count);
+        for &i in &places {
+            self.count[i as usize] += 1;
+        }
+        self.known.extend(&places);
+        self.of_net.insert(net, places);
+    }
+
+    fn remove(&mut self, net: u32) {
+        for i in self.of_net.remove(&net).unwrap_or_default() {
+            self.count[i as usize] -= 1;
+        }
+    }
+
+    /// Those that a line is close to now.
+    fn now(&mut self) -> Vec<u32> {
+        self.known.sort_unstable();
+        self.known.dedup();
+        self.known.retain(|&i| self.count[i as usize] > 0);
+        self.known.clone()
+    }
+
+    fn clear(&mut self) {
+        while let Some((&net, _)) = self.of_net.first_key_value() {
+            self.remove(net);
+        }
+        self.known.clear();
+    }
+}
+
 impl Router<'_> {
     /// Lays the lines of each group again, rather beside each other.
     pub(crate) fn keep_together(&mut self, nets: &[u32]) {
@@ -63,20 +105,26 @@ impl Router<'_> {
         if groups.is_empty() {
             return;
         }
-        let (before, part) = (self.length(), self.share(&groups));
+        let mut beside = Beside { count: vec![0; self.maps.history.len()], known: Vec::new(), of_net: BTreeMap::new() };
+        let (before, part) = (self.length(), self.share(&groups, &mut beside));
+        let vias = self.maps.history_at(self.maps.grid.layers, 0, 0);
         self.costs.least = BESIDE;
         for round in 0..ROUNDS {
             for group in &groups {
-                for (i, &net) in group.iter().enumerate() {
+                beside.clear();
+                // At first only beside those that have their way already, or each would go to another one.
+                if round > 0 {
+                    group.iter().for_each(|&n| beside.add(self, n));
+                }
+                for &net in group {
                     if self.is_stopped() {
                         self.costs.least = 1.0;
                         return;
                     }
-                    // At first only beside those that have their way already, or each would go to another one.
-                    let places = self.beside(if round == 0 { &group[..i] } else { group }, net);
-                    let old: Vec<(usize, f32)> = places.iter().map(|(&i, _)| (i, self.maps.history[i])).collect();
-                    for (&i, &times) in &places {
-                        self.maps.learn(i, (times - 1.0) * (1.0 + self.maps.history[i]));
+                    beside.remove(net);
+                    let old: Vec<(usize, f32)> = beside.now().into_iter().map(|i| (i as usize, self.maps.history[i as usize])).collect();
+                    for &(i, old) in &old {
+                        self.maps.learn(i, (if i < vias { BESIDE } else { VIA_BESIDE } - 1.0) * (1.0 + old));
                     }
                     self.price_these(&[net]);
                     self.improve_one(net);
@@ -84,29 +132,35 @@ impl Router<'_> {
                         self.maps.learn(i, old - self.maps.history[i]);
                     }
                     self.price_these(&[net]);
+                    beside.add(self, net);
                 }
             }
         }
         self.costs.least = 1.0;
-        let beside = self.share(&groups);
+        let share = self.share(&groups, &mut beside);
         self.mend(nets);
-        self.say(|| format!("{} groups laid together: {before:.0} to {:.0} mm, beside each other {part:.2} to {beside:.2}", groups.len(), self.length()));
+        self.say(|| format!("{} groups laid together: {before:.0} to {:.0} mm, beside each other {part:.2} to {share:.2}", groups.len(), self.length()));
     }
 
     /// How much of the lines of some groups lies beside others of the same.
-    fn share(&self, groups: &[Vec<u32>]) -> f64 {
+    fn share(&self, groups: &[Vec<u32>], beside: &mut Beside) -> f64 {
         let sheet = self.maps.grid.sheet;
-        let (mut all, mut beside) = (0, 0);
-        for (group, &net) in groups.iter().flat_map(|g| g.iter().map(move |n| (g, n))) {
-            let places = self.beside(group, net);
-            for &node in self.routes[net as usize].wires.iter().flat_map(|w| &w.nodes) {
-                let (layer, at) = (node as usize / sheet, node as usize % sheet);
-                let i = self.maps.history_at(layer, at % self.maps.grid.columns, at / self.maps.grid.columns);
-                all += 1;
-                beside += usize::from(places.contains_key(&i));
+        let (mut all, mut close) = (0, 0);
+        for group in groups {
+            beside.clear();
+            group.iter().for_each(|&n| beside.add(self, n));
+            for &net in group {
+                let own = std::mem::take(beside.of_net.get_mut(&net).unwrap());
+                for &node in self.routes[net as usize].wires.iter().flat_map(|w| &w.nodes) {
+                    let (layer, at) = (node as usize / sheet, node as usize % sheet);
+                    let i = self.maps.history_at(layer, at % self.maps.grid.columns, at / self.maps.grid.columns);
+                    all += 1;
+                    close += usize::from(usize::from(beside.count[i]) > usize::from(own.binary_search(&(i as u32)).is_ok()));
+                }
+                beside.of_net.insert(net, own);
             }
         }
-        beside as f64 / all.max(1) as f64
+        close as f64 / all.max(1) as f64
     }
 
     /// The lines of a group as they lie beside each other, the middle one first and then to both sides.
@@ -134,30 +188,33 @@ impl Router<'_> {
         out.into_iter().map(|o| o.1).collect()
     }
 
-    /// The places beside the lines of a group but one, and how much cheaper they are.
-    fn beside(&self, group: &[u32], but: u32) -> BTreeMap<usize, f32> {
+    /// The places close to a line, in order. `count` is only used to mark those that are found already, and stays as it is.
+    fn places_beside(&self, net: u32, count: &mut [u16]) -> Vec<u32> {
+        const FOUND: u16 = 1 << 15;
         let grid = &self.maps.grid;
-        let mut out = BTreeMap::new();
-        for &mate in group.iter().filter(|&&n| n != but) {
-            for wire in &self.routes[mate as usize].wires {
-                for (i, &node) in wire.nodes.iter().enumerate() {
-                    let (layer, at) = (node as usize / grid.sheet, node as usize % grid.sheet);
-                    let (x, y) = ((at % grid.columns) as i64, (at / grid.columns) as i64);
-                    let is_via = wire.nodes.get(i + 1).is_some_and(|&n| n as usize / grid.sheet != layer);
-                    let reach = ((self.task.nets[mate as usize].width[layer] + ROOM) / grid.step).ceil() as i64;
-                    for (dx, dy) in (-reach..=reach).flat_map(|dy| (-reach..=reach).map(move |dx| (dx, dy))) {
-                        let (x, y) = (x + dx, y + dy);
-                        if dx * dx + dy * dy > reach * reach || !(0..grid.columns as i64).contains(&x) || !(0..grid.rows as i64).contains(&y) {
-                            continue;
-                        }
-                        out.insert(self.maps.history_at(layer, x as usize, y as usize), BESIDE);
-                        if is_via {
-                            out.insert(self.maps.history_at(grid.layers, x as usize, y as usize), VIA_BESIDE);
+        let mut out = Vec::new();
+        for wire in &self.routes[net as usize].wires {
+            for (i, &node) in wire.nodes.iter().enumerate() {
+                let (layer, at) = (node as usize / grid.sheet, node as usize % grid.sheet);
+                let (x, y) = ((at % grid.columns) as i64, (at / grid.columns) as i64);
+                let is_via = wire.nodes.get(i + 1).is_some_and(|&n| n as usize / grid.sheet != layer);
+                let reach = ((self.task.nets[net as usize].width[layer] + ROOM) / grid.step).ceil() as i64;
+                for dy in -reach.min(y)..=reach.min(grid.rows as i64 - 1 - y) {
+                    let wide = ((reach * reach - dy * dy) as f64).sqrt() as i64;
+                    for x in (x - wide).max(0)..=(x + wide).min(grid.columns as i64 - 1) {
+                        for layer in [Some(layer), is_via.then_some(grid.layers)].into_iter().flatten() {
+                            let i = self.maps.history_at(layer, x as usize, (y + dy) as usize);
+                            if count[i] & FOUND == 0 {
+                                count[i] |= FOUND;
+                                out.push(i as u32);
+                            }
                         }
                     }
                 }
             }
         }
+        out.iter().for_each(|&i| count[i as usize] &= !FOUND);
+        out.sort_unstable();
         out
     }
 }

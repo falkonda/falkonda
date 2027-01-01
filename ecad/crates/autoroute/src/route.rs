@@ -133,7 +133,7 @@ pub struct Router<'a> {
     /// How many points were looked at for each net the last time.
     work: Vec<u64>,
     /// The history when the last plan was done.
-    learned: Vec<f32>,
+    pub(crate) learned: Vec<f32>,
     /// What it cost by then to be in the way of others.
     last_price: f32,
     /// How many were looked at in all, how many of those in rescues, and since the last one that
@@ -169,7 +169,7 @@ pub struct Router<'a> {
     /// what does not move.
     no_help: Vec<Vec<(u32, u32)>>,
     /// Who had the points before that the lines of pairs closed.
-    closed: HashMap<u32, (Vec<crate::grid::Span>, Vec<u8>)>,
+    closed: HashMap<u32, (Vec<Span>, Vec<u8>)>,
     pub log: bool,
     started: Instant,
 }
@@ -489,7 +489,7 @@ impl<'a> Router<'a> {
             }
             changed = Some(places);
         }
-        self.trade(nets);
+        self.better_together(nets);
         self.keep_ground_whole(nets);
         self.keep_together(nets);
         self.is_settled = false;
@@ -834,8 +834,10 @@ impl<'a> Router<'a> {
         let dear = &self.task.nets[net as usize].dear;
         /// A step where a fast signal has no plane beside it.
         const ALONE: f32 = 2.0;
-        /// A via of a fast signal: it sends back a part of it, and leaves its plane.
+        /// A via of a fast signal: it sends back a part of it, and leaves its plane. People go far around to have only one at each end
+        /// of a line. That is what it costs in the end; while everything still looks for a place, that would leave no room for others.
         const FAST_VIA: f32 = 2.0;
+        const FAST_VIA_SETTLED: f32 = 10.0;
         let alone = self.task.nets[net as usize].alone;
         let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 });
         let layers = self.costs.layers.iter().enumerate().map(|(l, costs)| costs.map(|c| c * times(l))).collect();
@@ -843,7 +845,9 @@ impl<'a> Router<'a> {
         // Each ball has its place to go down once all have a way, and vias that are not needed for that are as bad as elsewhere.
         let via = if goes_down && !self.is_settled { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
         let is_fast = (!goes_down || self.is_settled) && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
-        let via = if is_fast { via * FAST_VIA } else { via };
+        let via = if is_fast { via * if self.is_settled { FAST_VIA_SETTLED } else { FAST_VIA } } else { via };
+        // A laser hole takes less room, but is no better for the signal.
+        let short = if is_fast && self.is_settled { self.costs.short.max(1.0) } else { self.costs.short };
         // What goes down below a chip has to come up at its other end, but nowhere in between.
         let steps = |mm: f64| (mm * MM / self.maps.grid.step) as f32;
         // Nets with more pads are supplies, whose vias lead to a plane.
@@ -855,7 +859,7 @@ impl<'a> Router<'a> {
         } else {
             (Vec::new(), (0.0, 0.0))
         };
-        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, near, far, ..self.costs })
+        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, near, far, short, ..self.costs })
     }
 
     /// Finds what the wires cost with the current costs.
@@ -1199,7 +1203,7 @@ impl<'a> Router<'a> {
         /// The board gets dearer, so a few wires on a small one are left for [`Router::go_less_deep`].
         const LEAST: usize = 50;
         let bad = bad + self.hopeless() as usize;
-        let may = !self.task.shorts.is_empty() && self.task.plan.shorts.most.is_none() && !self.is_full();
+        let may = !self.is_settled && !self.task.shorts.is_empty() && self.task.plan.shorts.most.is_none() && !self.is_full();
         if !may || bad < LEAST || !is_slow && (bad as f64) < MANY * f64::from(self.wanted) {
             return false;
         }
@@ -1221,7 +1225,7 @@ impl<'a> Router<'a> {
         self.runs(net, w).iter().map(holes).sum()
     }
 
-    fn short_vias(&self) -> usize {
+    pub(crate) fn short_vias(&self) -> usize {
         self.nets().into_iter().map(|n| self.routes[n as usize].wires.iter().map(|w| self.short_vias_of(n, w)).sum::<usize>()).sum()
     }
 
@@ -1319,7 +1323,7 @@ impl<'a> Router<'a> {
     }
 
     /// Routes nets again and again, until none are in the way of others.
-    fn negotiate(&mut self, nets: &[u32], rounds: usize) {
+    pub(crate) fn negotiate(&mut self, nets: &[u32], rounds: usize) {
         /// Above this, a search looks at half the board before it crosses another net. What was learned
         /// about places goes on making them dearer. Once few wires are left in conflict, they have to give in.
         const DEAREST: f32 = 20.0;
@@ -1342,7 +1346,7 @@ impl<'a> Router<'a> {
         let (mut most, mut waited) = (0, 0);
         for round in 1..=rounds {
             self.round = round;
-            if round > WAITS {
+            if round > WAITS && !self.is_settled {
                 self.make_thin(&self.wide_ones());
             }
             let mut again = Vec::new();
@@ -2319,7 +2323,7 @@ impl<'a> Router<'a> {
 
     /// Takes away wires until nothing is in conflict, and looks for ways that are free. For these there is one try for each net,
     /// also if there is no time for more.
-    fn settle_fights(&mut self, nets: &[u32]) {
+    pub(crate) fn settle_fights(&mut self, nets: &[u32]) {
         let mut open = Vec::new();
         // Pairs go before others.
         let is_single = |n: u32| self.task.nets[n as usize].pins.iter().all(|&p| self.task.pins[p as usize].gates.is_empty());
@@ -2409,6 +2413,7 @@ impl<'a> Router<'a> {
     /// The same for a pair, once it has its two lines. Next to vias these need more room in some places
     /// than the wide track had, and less in others.
     pub fn set_lines(&mut self, net: u32, lines: &[Vec<Piece>; 2]) {
+        // What it closed for the lines it had would stay closed for good.
         self.free_lines(net);
         let mut spans = Vec::new();
         for p in lines.iter().flatten() {
@@ -2425,9 +2430,8 @@ impl<'a> Router<'a> {
         let old = std::mem::replace(&mut self.routes[net as usize].spans, spans);
         self.maps.change(&old, &self.routes[net as usize].spans);
         // They stay there, so nobody needs to try to push them aside.
-        let spans = self.routes[net as usize].spans.clone();
-        let before = self.maps.block(&spans);
-        self.closed.insert(net, (spans, before));
+        let before = self.maps.block(&self.routes[net as usize].spans);
+        self.closed.insert(net, (self.routes[net as usize].spans.clone(), before));
     }
 
     /// Gives a net the ways back that it had before.
@@ -2578,7 +2582,7 @@ impl<'a> Router<'a> {
 
     /// Routes each wire once more, now that the others are where they are. If that was done before, only where
     /// something changed since.
-    fn improve(&mut self, nets: &[u32], changed: Option<&Places>) {
+    pub(crate) fn improve(&mut self, nets: &[u32], changed: Option<&Places>) {
         /// So many go at the same time. The result must not depend on the number of threads.
         const TOGETHER: usize = 64;
         let mut nets: Vec<u32> = nets.iter().copied().filter(|&n| !self.routes[n as usize].wires.is_empty()).collect();
@@ -2637,7 +2641,7 @@ impl<'a> Router<'a> {
 }
 
 /// Where something changed, on all layers together.
-struct Places {
+pub(crate) struct Places {
     sheet: usize,
     columns: usize,
     size: usize,

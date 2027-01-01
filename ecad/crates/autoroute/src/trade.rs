@@ -18,10 +18,12 @@ const TIMES: u64 = 2;
 const ROUNDS: usize = 2;
 
 impl Router<'_> {
-    pub(crate) fn trade(&mut self, nets: &[u32]) {
+    fn trade(&mut self, nets: &[u32]) {
         let limit = self.looked * (1 + TIMES);
         let before = self.cost();
         let usual = self.costs.conflict;
+        // Leads that stand too close to something count as well. They are not the business of others, and would stop every try.
+        let stuck = self.fighting(nets, &[]);
         for _ in 0..ROUNDS {
             let (mut tried, mut better) = (0, 0);
             let at_first = self.cost();
@@ -30,7 +32,7 @@ impl Router<'_> {
                     break;
                 }
                 tried += 1;
-                better += usize::from(self.try_trade(net, nets));
+                better += usize::from(self.try_trade(net, nets, &stuck));
             }
             self.say(|| format!("traded: {better} of {tried} nets better, {at_first:.0} to {:.0}, {:.0} mm, {} vias", self.cost(), self.length(), self.via_count()));
             if self.cost() > 0.995 * at_first {
@@ -63,7 +65,7 @@ impl Router<'_> {
         wishes.into_iter().map(|w| w.0).collect()
     }
 
-    fn try_trade(&mut self, net: u32, nets: &[u32]) -> bool {
+    fn try_trade(&mut self, net: u32, nets: &[u32], stuck: &[u32]) -> bool {
         let mut changed: BTreeMap<u32, NetRoute> = BTreeMap::from([(net, self.routes[net as usize].clone())]);
         let mut queue = VecDeque::from([net]);
         self.costs.conflict = PRICE;
@@ -72,7 +74,7 @@ impl Router<'_> {
             let Some(next) = queue.pop_front() else { break };
             self.route(&[(next, self.routes[next as usize].wires.clone())]);
             for other in self.fighting(nets, &[next]) {
-                if other != next && self.fights(other).iter().any(|&f| f > 0) {
+                if other != next && !stuck.contains(&other) && self.fights(other).iter().any(|&f| f > 0) {
                     changed.entry(other).or_insert_with(|| self.routes[other as usize].clone());
                     self.clear_fights(other);
                     if !queue.contains(&other) {
@@ -86,7 +88,7 @@ impl Router<'_> {
         }
         let all: Vec<u32> = changed.keys().copied().collect();
         self.price_these(&all);
-        let is_whole = queue.is_empty() && all.iter().all(|&n| self.routes[n as usize].missing <= changed[&n].missing && !self.fights(n).iter().any(|&f| f > 0));
+        let is_whole = queue.is_empty() && all.iter().all(|&n| self.routes[n as usize].missing <= changed[&n].missing && (stuck.contains(&n) || !self.fights(n).iter().any(|&f| f > 0)));
         let now: f64 = all.iter().map(|&n| sum(&self.routes[n as usize])).sum();
         if is_whole && now < changed.values().map(sum).sum::<f64>() - 1.0 {
             return true;
@@ -95,6 +97,59 @@ impl Router<'_> {
             self.put_back(net, route);
         }
         false
+    }
+
+    /// Better ways that no net finds alone.
+    pub(crate) fn better_together(&mut self, nets: &[u32]) {
+        // Some connections may only have a way by vias that go less deep. They keep the right to them.
+        let short = self.costs.short;
+        if !self.is_full() && self.goes_less_deep && self.task.plan.shorts.most.is_none() && self.short_vias() > 0 {
+            self.costs.short = crate::search::SHORT_VIA;
+            self.price_these(nets);
+        }
+        self.fight_for_better(nets);
+        self.trade(nets);
+        if self.costs.short != short {
+            self.costs.short = short;
+            self.price_these(nets);
+        }
+    }
+
+    /// Lets all nets that would have a better way without the others fight for it once more, now that everything has its real price:
+    /// the first time, each ball of a large chip went down for nearly nothing. It is kept only if all of it together is better.
+    fn fight_for_better(&mut self, nets: &[u32]) {
+        /// Fewer than these are left to [`Router::trade`].
+        const LEAST: usize = 20;
+        /// What crossing another net costs in the first round.
+        const START: f32 = 3.0;
+        const ROUNDS: usize = 40;
+        let wishes = self.wishes_of(nets);
+        self.costs.conflict = f32::INFINITY;
+        if wishes.len() < LEAST || self.is_stopped() {
+            return;
+        }
+        let (before, missing, vias) = (self.cost(), self.missing(), self.via_count());
+        let old = self.routes.clone();
+        // Which places many nets want is known from the first time.
+        if self.learned.len() == self.maps.history.len() {
+            let learned = std::mem::take(&mut self.learned);
+            self.maps.set_history(&learned);
+        }
+        self.costs.conflict = START;
+        wishes.iter().for_each(|&n| self.clear(n));
+        self.route(&wishes.iter().map(|&n| (n, Vec::new())).collect::<Vec<_>>());
+        self.negotiate(nets, ROUNDS);
+        self.settle_fights(nets);
+        self.mend(nets);
+        self.price_these(nets);
+        self.improve(nets, None);
+        self.mend(nets);
+        let (now, open) = (self.cost(), self.missing());
+        self.say(|| format!("fought once more: {} nets, {before:.0} to {now:.0}, {vias} to {} vias, {missing} missing to {open}", wishes.len(), self.via_count()));
+        if open > missing || open == missing && now >= before {
+            self.restore(old);
+            self.price_these(nets);
+        }
     }
 
     fn via_count(&self) -> usize {
