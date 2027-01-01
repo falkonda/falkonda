@@ -86,7 +86,7 @@ A debugger joins the board like a real one with a probe: break points, steps, va
 Without VS Code it is one line: `gdb-multiarch program.elf -ex "target remote localhost:3333"`. There `monitor help` lists what the board itself
 can do, such as `monitor stop +3V3 < 3`.
 
-While a debugger holds the board, only the debugger lets it go on. All of this comes with the version after 0.8.0.
+While a debugger holds the board, only the debugger lets it go on. All of this comes with the version after 0.8.1.
 
 ## Without a window
 
@@ -106,7 +106,7 @@ Lights
 
 It also lists all that you can press, plug in or set, such as `set U3.Temperature=30`.
 
-With the version after 0.8.0 the board stands still when something happens, and tells the line that ran then. `--gdb` lets a debugger join:
+With the version after 0.8.1 the board stands still when something happens, and tells the line that ran then. `--gdb` lets a debugger join:
 
 ```text
 $ ecad live climate.kicad_pcb stop "/SDA falls" wait 0.3
@@ -298,7 +298,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 ## How long the battery lasts
 
 **Battery life** (`Alt B`, or in the list of *Simulate*) runs your real program from the battery until it has slept and woken a few
-times, and says how many days that gives. This comes with the version after 0.8.0.
+times, and says how many days that gives. This comes with the version after 0.8.1.
 
 ![Battery life: days, what would help and what empties the battery](../pictures/battery-life.webp)
 
