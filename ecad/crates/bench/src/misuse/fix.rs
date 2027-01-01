@@ -123,6 +123,11 @@ impl Fix {
         self.cost()
     }
 
+    /// What it costs, and what it takes: a diode eats 0.4 V, which is a tenth of a battery and nothing at 24 V. In cents.
+    pub(crate) fn worth(&self, volts: f64) -> f64 {
+        self.cost() + if self.kind == Kind::Diode { 40.0 / volts.max(1.0) } else { 0.0 }
+    }
+
     fn diode(nets: &[NetId], n: Needs) -> Option<Fix> {
         let (value, cents) = match n.most {
             v if v <= 36.0 => ("SS34", 4.0),
@@ -146,7 +151,8 @@ impl Fix {
             true => Some(ZENERS.iter().copied().find(|z| 0.95 * z + BASE >= 1.05 * n.volts)?),
             false => None,
         };
-        let one = |spot| Bought { spot, symbol: "Device:Q_PMOS", value: fet.name.to_owned(), footprint: fet.footprint, cents: fet.cents };
+        let symbol = if fet.footprint.ends_with("SOT-23") { "Transistor_FET:Q_PMOS_GSD" } else { "Transistor_FET:Q_PMOS_GDS" };
+        let one = |spot| Bought { spot, symbol, value: fet.name.to_owned(), footprint: fet.footprint, cents: fet.cents };
         let zener = |spot, volts: f64| {
             let value = format!("BZT52C{}", if volts < 10.0 { format!("{volts:.1}").replace('.', "V") } else { three(volts) });
             Bought { spot, symbol: "Device:D_Zener", value, footprint: "Diode_SMD:D_SOD-123", cents: 2.0 }
@@ -157,7 +163,7 @@ impl Fix {
         bought.push(resistor(Spot::Gate, 47e3));
         bought.extend((fet.gate * GATE < at_gate).then(|| zener(Spot::GateZener, 10.0)));
         if let Some(volts) = trips {
-            let off = Bought { spot: Spot::Off, symbol: "Device:Q_PNP", value: "MMBT3906".to_owned(), footprint: "Package_TO_SOT_SMD:SOT-23", cents: 1.5 };
+            let off = Bought { spot: Spot::Off, symbol: "Transistor_BJT:Q_PNP_BEC", value: "MMBT3906".to_owned(), footprint: "Package_TO_SOT_SMD:SOT-23", cents: 1.5 };
             let off = if n.most > 36.0 { Bought { value: "MMBT5401".to_owned(), cents: 2.5, ..off } } else { off };
             bought.extend([off, zener(Spot::OffZener, volts), resistor(Spot::OffBase, 10e3), resistor(Spot::OffLine, 4.7e3)]);
         }
@@ -172,7 +178,7 @@ impl Fix {
             nets: nets.to_vec(),
             bought: vec![
                 ptc(*fuse),
-                Bought { spot: Spot::Across, symbol: "Device:D_TVS", value: format!("SMBJ{diode:.1}A").replace(".0A", if diode < 10.0 { ".0A" } else { "A" }), footprint: "Diode_SMD:D_SMB", cents: 6.0 },
+                Bought { spot: Spot::Across, symbol: "Device:D_Zener", value: format!("SMBJ{diode:.1}A").replace(".0A", if diode < 10.0 { ".0A" } else { "A" }), footprint: "Diode_SMD:D_SMB", cents: 6.0 },
             ],
         })
     }

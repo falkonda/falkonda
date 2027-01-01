@@ -34,6 +34,7 @@ pub(crate) enum Tip {
 
 #[derive(Clone, Debug)]
 pub(crate) enum Thing {
+    /// From four quarters on, left and right change places first.
     Part { lib: String, at: Pt, quarters: u32, value: String, footprint: String },
     Tip { tip: Tip, at: Pt, out: Pt, ground: bool },
     Wire(Vec<Pt>),
@@ -1051,7 +1052,10 @@ fn apply(all: &mut EditAll, page: usize, things: &[Thing], names: &[NodeId]) -> 
                 let (library, name) = lib.split_once(':').unwrap_or(("Device", lib));
                 let doc = symbol(library, name).ok_or(()).map_err(missing)?;
                 let node = e.add_symbol(&doc, lib, *at, 1)?;
-                for _ in 0..*quarters {
+                if *quarters >= 4 {
+                    e.mirror(&[node], *at, ecad_schematic::Mirror::LeftRight)?;
+                }
+                for _ in 0..*quarters % 4 {
                     e.rotate(&[node], *at, true)?;
                 }
                 e.set_field(node, "Value", value)?;

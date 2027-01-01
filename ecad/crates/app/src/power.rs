@@ -408,6 +408,7 @@ impl App {
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
             (self.conducted.open, Command::Conducted),
+            (self.misuse.open, Command::Misuse),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
             (self.pairs.open, Command::Pairs),
@@ -428,6 +429,9 @@ impl App {
         self.remarks.open &= keep == Command::Remarks;
         if self.encased.open && keep != Command::Encase {
             self.encase_or_not();
+        }
+        if self.misuse.open && keep != Command::Misuse {
+            self.misuse_or_not();
         }
         if self.broken.open && keep != Command::Broken {
             self.broken_or_not();

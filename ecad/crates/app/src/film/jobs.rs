@@ -65,6 +65,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
+        Command::Misuse => (4.8, "The battery is put in the wrong way round. A transistor of a few cents keeps the chip alive.", misuse),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
@@ -1005,6 +1006,35 @@ fn shocks(s: &mut Stage) {
         let gone = s.since(start + 0.6, 0.3);
         s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * gone));
         s.words([95.0, 78.0], "15 A", 11.0, theme::ERROR.fade(gone));
+    }
+}
+
+/// Twice the same battery the wrong way round: once the chip dies, once a transistor at the plug stays closed.
+fn misuse(s: &mut Stage) {
+    board(s, [[44.0, 20.0], [128.0, 80.0]]);
+    let is_saved = s.t > 2.5;
+    let start = if is_saved { 2.9 } else { 0.3 };
+    // The battery comes from the left, with plus where minus belongs.
+    let x = -34.0 * (1.0 - s.since(start, 0.5));
+    s.field([8.0 + x, 38.0], [36.0 + x, 62.0], 2.0, theme::CONTROL);
+    s.field([36.0 + x, 42.0], [40.0 + x, 48.0], 1.0, theme::QUIET);
+    s.field([36.0 + x, 52.0], [40.0 + x, 58.0], 1.0, theme::QUIET);
+    s.words([28.0 + x, 45.0], "-", 12.0, theme::TEXT);
+    s.words([28.0 + x, 55.0], "+", 12.0, theme::TEXT);
+    s.line(&[[44.0, 45.0], [96.0, 45.0]], 2.0, front());
+    s.line(&[[44.0, 55.0], [96.0, 55.0]], 2.0, front());
+    chip(s, [107.0, 50.0]);
+    let runs = s.since(start + 0.6, 0.4);
+    if is_saved {
+        let there = s.since(2.5, 0.3);
+        s.field([60.0, 39.0], [72.0, 51.0], 2.0, Color::hex(0x44506B).fade(there));
+        s.line(&[[44.0, 45.0], [44.0 + 15.0 * runs, 45.0]], 3.4, theme::ERROR.fade(runs));
+        s.dot([66.0, 45.0], 4.0, good().fade(s.since(start + 1.0, 0.3)));
+        s.words([95.0, 72.0], "survives", 9.0, theme::QUIET.fade(s.since(start + 1.1, 0.3)));
+    } else {
+        let near = 1.0 - s.since(2.2, 0.3);
+        s.line(&[[44.0, 45.0], [44.0 + 50.0 * runs, 45.0]], 3.4, theme::ERROR.fade(runs * near));
+        s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * s.since(start + 1.0, 0.3) * near));
     }
 }
 

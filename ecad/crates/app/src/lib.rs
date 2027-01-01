@@ -195,6 +195,7 @@ mod sketch;
 mod smith;
 pub mod conducted;
 pub mod shocks;
+pub mod misuse;
 pub mod space;
 mod spots;
 mod stack;

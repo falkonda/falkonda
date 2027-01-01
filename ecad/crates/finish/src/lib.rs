@@ -38,7 +38,7 @@ pub use making::extra_for_back;
 pub use layouts::{Aim, Allowed, Ask, Layout, aims, layouts};
 pub use fine::{keep_sizes, sizes_beside};
 pub use pools::{add_supply_areas, told_supply_areas};
-pub use quiet::add_emi_filter;
+pub use quiet::{add_emi_filter, add_protection};
 pub use ready::{Ready, is_open, marked, ready, titled, with_open_edge};
 pub use spread::{HEAT, add_heat_areas};
 pub use sizes::{ALL_NETS, Limit, NetClass, Size, Sizes, amps, too_large, why, why_limit};

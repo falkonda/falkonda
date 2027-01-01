@@ -640,10 +640,11 @@ impl Bench<'_> {
         }).collect();
         out.retain(|o| !o.saves.is_empty());
         // One that costs more and saves nothing else is no offer.
+        let right = self.right_volts(plug);
         out.sort_by(|a, b| a.fix.cents().total_cmp(&b.fix.cents()));
         let mut kept: Vec<Offer> = Vec::new();
         for o in out {
-            if !kept.iter().any(|k| o.saves.iter().all(|m| k.saves.contains(m))) {
+            if !kept.iter().any(|k| k.fix.worth(right) <= o.fix.worth(right) && o.saves.iter().all(|m| k.saves.contains(m))) {
                 kept.push(o);
             }
         }
@@ -652,7 +653,7 @@ impl Bench<'_> {
         while !missing.is_empty() {
             let count = |o: &Offer| o.saves.iter().filter(|m| missing.contains(m)).count();
             let Some(best) = (0..kept.len()).filter(|k| !kept[*k].is_best).max_by(|a, b| {
-                count(&kept[*a]).cmp(&count(&kept[*b])).then(kept[*b].fix.cents().total_cmp(&kept[*a].fix.cents()))
+                count(&kept[*a]).cmp(&count(&kept[*b])).then(kept[*b].fix.worth(right).total_cmp(&kept[*a].fix.worth(right)))
             }) else { break };
             kept[best].is_best = true;
             let own = kept[best].saves.clone();
