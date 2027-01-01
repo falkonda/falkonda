@@ -243,3 +243,21 @@ impl Circuit {
         Ok(Ready::new(self.title.into(), self.source.into(), Vec::new(), p.d, below))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_circuit_can_be_drawn_in_every_size() {
+        let all = circuits().unwrap();
+        assert!(all.len() > 30);
+        let legs = Legs::new();
+        for c in all {
+            assert!(c.count() > 0);
+            for size in SIZES {
+                c.draw(To::Supply("power:+3V3"), size, &legs).unwrap_or_else(|e| panic!("{}: {e}", c.title));
+            }
+        }
+    }
+}
