@@ -91,7 +91,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         println!();
         hunt.feeds.iter().for_each(|f| println!("{f}"));
     }
-    question(&board, &hunt, &now, true);
+    question(&board, &hunt, &known, &now, true);
     Ok(ExitCode::SUCCESS)
 }
 
@@ -224,13 +224,16 @@ fn suspects(board: &Board, hunt: &Hunt, now: &Outcome, most: usize) {
 }
 
 /// What to measure next. `is_word`: whether to say how to go on from the command line.
-fn question(board: &Board, hunt: &Hunt, now: &Outcome, is_word: bool) {
+fn question(board: &Board, hunt: &Hunt, known: &Known, now: &Outcome, is_word: bool) {
     let Some(next) = now.next else {
         println!("\nNo other measurement would tell much more.");
         return;
     };
     let p = &hunt.places[next];
     println!("\nMeasure {}{}", lower(&p.title), if now.is_found { ", to be sure" } else { "" });
+    if known.read.iter().any(|r| r.0 == next) {
+        println!("  Once more, to be sure that the first reading was no slip.");
+    }
     println!("  {}", how(p.take));
     println!("  {}", crate::first::places(board, &p.tips));
     if let Some(r) = hunt.range(next) {
@@ -301,7 +304,7 @@ fn ask(board: &Board, hunt: &Hunt, known: &mut Known) -> Result<(), String> {
             suspects(board, hunt, &now, 3);
         }
         let Some(next) = now.next else {
-            question(board, hunt, &now, false);
+            question(board, hunt, known, &now, false);
             return Ok(());
         };
         let wants = hunt.places[next].take.has_power();
@@ -313,7 +316,7 @@ fn ask(board: &Board, hunt: &Hunt, known: &mut Known) -> Result<(), String> {
             }
             has_power = Some(wants);
         }
-        question(board, hunt, &now, false);
+        question(board, hunt, known, &now, false);
         loop {
             let Some(words) = answer("It shows (or skip, back, end):") else { return Ok(()) };
             match words.to_lowercase().as_str() {

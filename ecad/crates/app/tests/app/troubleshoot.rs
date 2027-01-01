@@ -95,6 +95,15 @@ fn practice_plays_the_meter() {
     p.wait(0.3);
     let t = &p.app.troubleshoot;
     assert_eq!(t.readings_count(), 1, "the meter was read");
+    // It never asks for ever.
+    for _ in 0..40 {
+        if p.app.troubleshoot.asks().is_none() {
+            break;
+        }
+        p.presses(Key::Enter);
+        p.wait(0.1);
+    }
+    assert!(p.app.troubleshoot.asks().is_none(), "{} readings and still no end", p.app.troubleshoot.readings_count());
     p.clicks_button("troubleshoot anew");
     p.wait(0.2);
     assert!(p.app.troubleshoot.hidden().is_none() && p.app.troubleshoot.asks().is_none());

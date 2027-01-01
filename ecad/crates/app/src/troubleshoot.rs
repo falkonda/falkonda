@@ -160,10 +160,11 @@ impl Troubleshoot {
             return;
         };
         let title = at.title.clone();
-        match self.read.iter_mut().find(|r| r.0 == title) {
-            Some(old) => old.1 = value,
-            None => self.read.push((title, value)),
+        // Who measures again by themselves knows that the first was wrong. Else both count.
+        if self.again.is_some() {
+            self.read.retain(|r| r.0 != title);
         }
+        self.read.push((title, value));
         self.again = None;
         self.think(board);
     }
@@ -548,6 +549,10 @@ impl Troubleshoot {
         let place = &hunt.places[asked];
         let take = place.take;
         *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), &place.title, 21.0, text(theme::TITLE, theme::TEXT).medium()) + 4.0;
+        if self.again.is_none() && self.read.iter().any(|r| r.0 == place.title) {
+            paragraph(ui, at, y, say!("Once more, to be sure that the first reading was no slip."), small);
+            *y += 4.0;
+        }
         // Whether it has power decides what the meter may be set to, so it stands first and is never missed.
         if take.has_power() {
             paragraph(ui, at, y, say!("Power on, meter on direct volts."), body.medium());
