@@ -1298,7 +1298,7 @@ Built on the work of KiCad and others
 ~ 建立在 KiCad 和其他项目的成果之上
 
 Falkonda began as a port of KiCad. Large parts are made from the source of the KiCad Developers, and the part libraries inside are by the KiCad library team (CC-BY-SA 4.0). It is a project of its own now: not connected with the KiCad project, nor endorsed by it.
-~ Falkonda 最初是 KiCad 的移植版。大部分代码源自 KiCad 开发者的源代码，内置的元件库来自 KiCad 库团队 (CC-BY-SA 4.0)。它现在是独立的项目：与 KiCad 项目没有关联，也未获其认可。
+~ Falkonda 最初是 KiCad 的移植版。大部分代码源自 KiCad 开发者的源代码，内置的元件库来自 KiCad 库团队（CC-BY-SA 4.0）。它现在是独立的项目：与 KiCad 项目没有关联，也未获其认可。
 
 Version {1}
 ~ 版本 {1}
@@ -1850,7 +1850,7 @@ The antenna is as its maker's file says, so with the ground of the maker's own t
 ~ 天线按其制造商文件计算，也就是带有制造商测试板的接地。
 
 Only its maker knows how it radiates, so it is taken as perfect here. With the maker's file (.s1p) this gets real.
-~ 它的辐射特性只有制造商知道，所以这里按理想天线计算。有了制造商的文件 (.s1p)，结果才真实。
+~ 它的辐射特性只有制造商知道，所以这里按理想天线计算。有了制造商的文件（.s1p），结果才真实。
 
 it was stopped
 ~ 计算已停止
@@ -2821,7 +2821,7 @@ It takes
 # ---- bends
 
 Rigid-flex
-~ 软硬结合
+~ 软硬结合板
 
 {angle}° down
 ~ 向下 {angle}°
@@ -3021,10 +3021,10 @@ You have a {title} already. Again to replace it
 ~ 你已经有一个 {title}。再点一次即可替换
 
 The same page once more. Its parts have numbers of their own
-~ 再放一个同样的页面。其中的元件有自己的编号
+~ 再放一张同样的图纸。其中的元件有自己的编号
 
 The same page once more
-~ 再放一个同样的页面
+~ 再放一张同样的图纸
 
 {1}. {why}
 ~ {1}。{why}
@@ -3078,7 +3078,7 @@ Turn {count} selected part into “{name}”|Turn {count} selected parts into �
 ~ 把选中的 {count} 个元件做成“{name}”
 
 They get a page of their own. Here stays a box with their pins
-~ 它们会有自己的页面。这里留下一个带有其引脚的方框
+~ 它们会有自己的图纸。这里留下一个带有其引脚的方框
 
 Keep “{name}” for other projects
 ~ 保留“{name}”供其他工程使用
@@ -3777,7 +3777,7 @@ Press O and draw where the board ends. The factory cuts it there.
 ~ 按 O，绘制电路板的边界。工厂会沿着它切割。
 
 Take a lower part, put it on the other side, or allow more height at the board's edge (O).
-~ 换用更矮的元件，放到另一面，或者在板框处 (O) 允许更大的高度。
+~ 换用更矮的元件，放到另一面，或者在板框处（O）允许更大的高度。
 
 Draw a wire to it. If it stays open on purpose, put a “Not used” mark on it.
 ~ 画一条导线连到它。如果有意不连接，请加上“未使用”标记。
@@ -3792,7 +3792,7 @@ Two pins of these types work against each other on one net.
 ~ 同一网络上，这两种类型的引脚会相互冲突。
 
 The label on the page and the pin of the sheet symbol above need the same name.
-~ 页面上的标签和上级图纸符号的引脚必须同名。
+~ 图纸上的标签和上级图纸符号的引脚必须同名。
 
 Move the label onto a wire or a pin.
 ~ 把标签移到导线或引脚上。
@@ -3867,7 +3867,7 @@ Choose one that exists, or make it in the rules.
 ~ 选择一个已有的，或者在规则中创建。
 
 A part of this chip is not on any page. Place it, so that its pins are connected.
-~ 这个芯片的一个单元不在任何页面上。请放置它，使它的引脚得到连接。
+~ 这个芯片的一个单元不在任何图纸上。请放置它，使它的引脚得到连接。
 
 These are too close, and could touch once made. Move one away.
 ~ 它们靠得太近，做出来可能会相碰。请移开一个。
@@ -4124,7 +4124,7 @@ none
 ~ {known}/{all}
 
 Many makers give out a signal model (IBIS) of a chip. With it, edges and eyes are those of the real chip and not only usual ones.
-~ 许多制造商提供芯片的信号模型 (IBIS)。有了它，边沿和眼图就是真实芯片的，而不只是常见值。
+~ 许多制造商提供芯片的信号模型（IBIS）。有了它，边沿和眼图就是真实芯片的，而不只是常见值。
 
 From its maker
 ~ 来自制造商
@@ -4251,7 +4251,7 @@ a drawing
 # ---- clip
 
 A sheet cannot be copied. Ctrl D uses its page once more
-~ 图纸不能复制。按 Ctrl D 可再次使用它的页面
+~ 图纸不能复制。按 Ctrl D 可再次使用它的图纸
 
 Copied. {keys} puts it where the pointer is
 ~ 已复制。按 {keys} 放到指针所在位置
@@ -5689,7 +5689,7 @@ Clock
 ~ 时钟
 
 Hidden on the page
-~ 在页面上隐藏
+~ 在图纸上隐藏
 
 Draw a new symbol, or change one of yours. To change another one, choose it in the schematic first.
 ~ 绘制新的符号，或者更改你自己的符号。要更改其他符号，请先在原理图中选中它。
@@ -5813,7 +5813,7 @@ Nothing is selected
 ~ 没有选择任何对象
 
 Only the selected ({n})
-~ 仅选中的 ({n})
+~ 仅选中的（{n}）
 
 Whole board
 ~ 整块电路板
@@ -6268,7 +6268,7 @@ The name of this net. Wires on this page with the same name are connected.
 ~ 这个网络的名称。这一页上同名的导线相互连接。
 
 The name of this net. It is the same net on every page that has it.
-~ 这个网络的名称。在所有使用它的页面上都是同一网络。
+~ 这个网络的名称。在所有使用它的图纸上都是同一网络。
 
 The name of this net. It goes on as a pin of the box that stands for this page.
 ~ 这个网络的名称。它延续为代表这一页的方框上的一个引脚。
@@ -6738,7 +6738,7 @@ Part of
 ~ 属于
 
 {part} pin {name} ({pad})
-~ {part} 引脚 {name} ({pad})
+~ {part} 引脚 {name}（{pad}）
 
 {part} pin {name}
 ~ {part} 引脚 {name}
@@ -6877,7 +6877,7 @@ Making boards to compare…
 ~ 正在生成用于比较的电路板…
 
 Tidying up the page…
-~ 正在整理页面…
+~ 正在整理图纸…
 
 Filling the copper areas…
 ~ 正在填充覆铜区…
@@ -6894,7 +6894,7 @@ Parts, tracks and a last check, one after the other.
 ~ 依次处理元件、走线和最后的检查。
 
 What is new on the page comes to the board.
-~ 把页面上新增的内容带到电路板上。
+~ 把图纸上新增的内容带到电路板上。
 
 Each symbol gets the pads that most people take.
 ~ 每个符号都采用最常用的封装。
@@ -7101,7 +7101,7 @@ One that swings, and the same with other parts at its amplifier.
 ~ 一个会振荡的电路，和放大器处换了元件的同一电路。
 
 Say what goes in and out, choose one, and it is on the page.
-~ 填写输入和输出，选择一种，它就会出现在页面上。
+~ 填写输入和输出，选择一种，它就会出现在图纸上。
 
 Every part gets a number of its own.
 ~ 每个元件都得到自己的编号。
@@ -7534,7 +7534,7 @@ Draw the area
 ~ {1} 使用 {2}
 
 Now click on the page where it goes
-~ 现在点击页面上要放的位置
+~ 现在点击图纸上要放的位置
 
 {n} of {1}
 ~ {n}/{1}
@@ -9559,10 +9559,10 @@ Another folder
 ~ {1}。连接保持不变。按 Ctrl Z 撤消
 
 The page could not be tidied up: {e}
-~ 无法整理页面：{e}
+~ 无法整理图纸：{e}
 
 The page is tidy already
-~ 页面已经很整齐
+~ 图纸已经很整齐
 
 The schematic changed meanwhile, so nothing was tidied up
 ~ 原理图在此期间有更改，所以没有整理
@@ -9907,7 +9907,7 @@ By rows
 ~ 按行
 
 Order on a page
-~ 页面上的顺序
+~ 图纸上的顺序
 
 First on sheet 2
 ~ 图纸 2 的起始编号
@@ -9939,13 +9939,13 @@ The {count} pages are numbered in their order. Drag one in the list of sheets to
 ~ {count} 页已按顺序编号。在图纸列表中拖动即可移动
 
 The pages are in their order already. Drag one in the list of sheets to move it
-~ 页面已按顺序排列。在图纸列表中拖动即可移动
+~ 图纸已按顺序排列。在图纸列表中拖动即可移动
 
 That is page {number} now. All others stay in their order
-~ 它现在是第 {number} 页。其他页面保持顺序
+~ 它现在是第 {number} 页。其他图纸保持顺序
 
 Order of the pages
-~ 页面顺序
+~ 图纸顺序
 
 The order did not change: {e}
 ~ 顺序没有更改：{e}
@@ -10756,16 +10756,16 @@ Changes the schematic and the board. Undo takes it back, in each of them
 ~ {1} mm 和 {crossings}
 
 {1} ({2}): nothing to gain
-~ {1} ({2})：没有改善的余地
+~ {1}（{2}）：没有改善的余地
 
 as nets that have tracks stay where they are
 ~ 因为已有走线的网络保持不动
 
 {1} ({2}) is on good pins: nothing to gain
-~ {1} ({2}) 的引脚已经合适：没有改善的余地
+~ {1}（{2}）的引脚已经合适：没有改善的余地
 
 {1} ({2}), in straight lines:
-~ {1} ({2})，按直线计算：
+~ {1}（{2}），按直线计算：
 
 {1} instead of {2}
 ~ {1}，原为 {2}
@@ -10815,7 +10815,7 @@ Two pins work against each other
 ~ 两个引脚相互冲突
 
 Sheet and page don't have the same connections
-~ 图纸符号与页面的连接不一致
+~ 图纸符号与图纸的连接不一致
 
 Four wires meet in one point
 ~ 四条导线相交于一点
@@ -10941,16 +10941,16 @@ Part has more units than its symbol
 ~ 元件的单元数超过其符号
 
 A unit of this part is on no page
-~ 这个元件有一个单元不在任何页面上
+~ 这个元件有一个单元不在任何图纸上
 
 Inputs of this part are on no page
-~ 这个元件的输入不在任何页面上
+~ 这个元件的输入不在任何图纸上
 
 Pins of this part are on no page
-~ 这个元件的引脚不在任何页面上
+~ 这个元件的引脚不在任何图纸上
 
 Supply pins of this part are on no page
-~ 这个元件的电源引脚不在任何页面上
+~ 这个元件的电源引脚不在任何图纸上
 
 Halves of one part have different values
 ~ 同一元件的各部分值不同
@@ -11172,7 +11172,7 @@ The copper of the board…
 ~ {1} 种情况
 
 Once all has settled. Click a line in the lists to find it on the page.
-~ 一切稳定之后的状态。点击列表中的一行，可在页面上找到它。
+~ 一切稳定之后的状态。点击列表中的一行，可在图纸上找到它。
 
 How long
 ~ 时长
@@ -11214,7 +11214,7 @@ Usual models, as these have none
 ~ 使用常用模型，因为这些没有自己的模型
 
 Nothing feeds this circuit. Click a wire on the page to give it a voltage.
-~ 这个电路没有供电。点击页面上的导线，给它加上电压。
+~ 这个电路没有供电。点击图纸上的导线，给它加上电压。
 
 Feeds {1}
 ~ 为 {1} 供电
@@ -11265,10 +11265,10 @@ Shown
 ~ 显示的内容
 
 Selected on the page
-~ 在页面上选中的
+~ 在图纸上选中的
 
 Click a wire or a part on the page to see it here.
-~ 点击页面上的导线或元件，就会在这里显示。
+~ 点击图纸上的导线或元件，就会在这里显示。
 
 {a} to {b}
 ~ {a} 到 {b}
@@ -11283,7 +11283,7 @@ Simulating. This follows each change of the schematic.
 ~ 正在仿真。结果会随原理图的每次更改而更新。
 
 Click a wire on the page to see its voltage, or a part to see its current.
-~ 点击页面上的导线查看电压，点击元件查看电流。
+~ 点击图纸上的导线查看电压，点击元件查看电流。
 
 Gain
 ~ 增益
@@ -11806,7 +11806,7 @@ Needles: {1}
 ~ 探针：{1}
 
 {p} ({mm} mm)
-~ {p} ({mm} mm)
+~ {p}（{mm} mm）
 
 Tall parts, for which the frame is milled out
 ~ 较高的元件，夹具需要为它们铣出空位
@@ -12539,7 +12539,7 @@ It is on the board, which is not here
 ~ 它在电路板上，而电路板没有打开
 
 The page of this remark is not in the schematic any more
-~ 这条注释所在的页面已不在原理图中
+~ 这条注释所在的图纸已不在原理图中
 
 {n} remark is still open. Check, then Remarks shows it|{n} remarks are still open. Check, then Remarks shows them
 ~ 还有 {n} 条注释未处理。可在“检查”的“注释”中查看
@@ -12569,7 +12569,7 @@ Keep it
 ~ 保留
 
 Click what it is about on the page.
-~ 请在页面上点击它所指的内容。
+~ 请在图纸上点击它所指的内容。
 
 Click what it is about on the board.
 ~ 请在电路板上点击它所指的内容。
@@ -12761,7 +12761,7 @@ Only if nothing stands beside it
 ~ 全字匹配
 
 {1} ({count})
-~ {1} ({count})
+~ {1}（{count}）
 
 Type what you look for. All sheets and the board are searched
 ~ 输入要查找的内容。会搜索所有图纸和电路板
@@ -13100,7 +13100,7 @@ Rows of vias   Click a track, or along a line. Pull an area open. Enter goes rou
 ~ 过孔排   点击走线，或沿一条线点击。拖动可拉出区域。Enter 沿板边一周
 
 Click somewhere else   Esc puts the tool away
-~ 请点击别处   Esc 退出工具
+~ 请点击别处   Esc 放下工具
 
 Enter puts them on the board   Esc leaves it as it was
 ~ Enter 放到电路板上   Esc 保持原样
@@ -13557,7 +13557,7 @@ A shape of its own
 ~ 自定义形状
 
 From a drawing (DXF)
-~ 来自图形文件 (DXF)
+~ 来自图形文件（DXF）
 
 Drawn in
 ~ 图形单位
@@ -14162,7 +14162,7 @@ Report it
 # ---- steady
 
 Worked out from the data sheet of the chip and the parts on the page, also cold, hot and old. Against seven loops that others measured this was off by 15 % in frequency and 6° on average. Only a measurement on the board is sure.
-~ 根据芯片的数据手册和页面上的元件计算，也包括低温、高温和老化的情况。与其他人实测过的七个环路相比，频率平均相差 15 %，相位平均相差 6°。只有在电路板上实测才能确定。
+~ 根据芯片的数据手册和图纸上的元件计算，也包括低温、高温和老化的情况。与其他人实测过的七个环路相比，频率平均相差 15 %，相位平均相差 6°。只有在电路板上实测才能确定。
 
 Amplifier gm
 ~ 放大器 gm
@@ -14293,7 +14293,7 @@ Laying the tracks along your line…
 ~ 正在沿你的线布线…
 
 Tracks along a line   Hold the button and draw from one part to another   Esc puts the tool away
-~ 沿线布线   按住按键，从一个元件画到另一个元件   Esc 退出工具
+~ 沿线布线   按住按键，从一个元件画到另一个元件   Esc 放下工具
 
 {1} track if you end it here|{1} tracks if you end it here
 ~ 在这里结束则布 {1} 条走线
@@ -14376,7 +14376,7 @@ Its control loop, and what a jump of the load does
 ~ 它的控制环路，以及负载跳变的影响
 
 Put it on the page
-~ 放到页面上
+~ 放到图纸上
 
 Worked out from the makers’ data sheets, not measured
 ~ 根据制造商的数据手册计算，未经实测
@@ -15282,7 +15282,7 @@ Page 1, 2, 3 as in the list on the left, where you can drag them
 ~ 第 1、2、3 页，按左侧列表的顺序，可以在那里拖动
 
 Tidy up page
-~ 整理页面
+~ 整理图纸
 
 Parts and wires in good order
 ~ 使元件和导线排列整齐
@@ -15569,7 +15569,7 @@ For wide tracks that carry current or radio. Once more makes them round
 ~ 用于承载电流或射频的宽走线。再按一次变为圆角
 
 Design rule check (DRC)
-~ 设计规则检查 (DRC)
+~ 设计规则检查（DRC）
 + 错误, 检查
 
 Distances, holes, connections and solder, with a way to put them right
@@ -15835,7 +15835,7 @@ The whole window for the design
 ~ 整个窗口用于设计
 
 Fabrication files (Gerber)
-~ 制板文件 (Gerber)
+~ 制板文件（Gerber）
 + 生产文件, 制造文件, 钻孔
 
 Copper, holes, mask and part places in one folder
@@ -15848,7 +15848,7 @@ What makes the board dearer than it has to be, and ways to change that
 ~ 哪些地方让电路板比必要的更贵，以及如何改变
 
 Bill of materials (BOM)
-~ 物料清单 (BOM)
+~ 物料清单（BOM）
 + 元件清单, 采购, 价格
 
 Parts to buy: what they cost, who has them, and lists to order by
@@ -16016,7 +16016,7 @@ Switch to board
 ~ 切换到电路板
 
 Electrical rule check (ERC)
-~ 电气规则检查 (ERC)
+~ 电气规则检查（ERC）
 
 Mirror horizontally
 ~ 水平镜像
@@ -16069,7 +16069,7 @@ there is no schematic in it
 ~ 其中没有原理图
 
 trouble with its page {page}: {why}
-~ 它的页面 {page} 有问题：{why}
+~ 它的图纸 {page} 有问题：{why}
 
 its folder is not there any more
 ~ 它的文件夹已不存在
@@ -16801,7 +16801,7 @@ how warmth spreads in a board; 2 °C as the limit is our own opinion
 ~ 热量在电路板中的扩散；2 °C 的限值是我们自己的看法
 
 how warmth spreads in a board; each 10 °C halve the life (Nippon Chemi-Con)
-~ 热量在电路板中的扩散；每升高 10 °C 寿命减半 (Nippon Chemi-Con)
+~ 热量在电路板中的扩散；每升高 10 °C 寿命减半（Nippon Chemi-Con）
 
 the field Far from
 ~ 字段 Far from
@@ -17295,7 +17295,7 @@ The board is too full for vias that all go through it
 ~ {n} 条连接没有空间使用贯穿整板的过孔
 
 {what} ({1})
-~ {what} ({1})
+~ {what}（{1}）
 
 {vias} via ends inside it|{vias} vias end inside it
 ~ {vias} 个过孔止于板内
@@ -18228,10 +18228,10 @@ make {1} {2}
 ~ 把 {1} 改为 {2}
 
 put {1} ({size}) right beside {2}
-~ 紧靠 {2} 放置 {1} ({size})
+~ 紧靠 {2} 放置 {1}（{size}）
 
 put {n} × {1} ({size}) right beside {2}
-~ 紧靠 {2} 放置 {n} × {1} ({size})
+~ 紧靠 {2} 放置 {n} × {1}（{size}）
 
 # ---- asks
 
@@ -18340,7 +18340,7 @@ needs that for itself, by its data sheet
 ~ 自身需要这些电流，根据数据手册
 
 needs that for itself ({1})
-~ 自身需要这些电流 ({1})
+~ 自身需要这些电流（{1}）
 
 what it needs for itself is in no sheet that was read, so it isn't counted
 ~ 它自身消耗多少，在读取过的数据手册中都没有，所以没有计入
@@ -18364,7 +18364,7 @@ never rests
 ~ 从不休眠
 
 {says} ({1})
-~ {says} ({1})
+~ {says}（{1}）
 
 as its field Load tells
 ~ 根据它的字段 Load
@@ -18394,7 +18394,7 @@ leads current to ground
 ~ 使电流流向接地
 
 leads that back while nothing charges ({1})
-~ 不充电时使其反向流回 ({1})
+~ 不充电时使其反向流回（{1}）
 
 what it takes back from the battery is in no sheet that was read, so it isn't counted
 ~ 它从电池反向取用多少，在读取过的数据手册中都没有，所以没有计入
@@ -18488,7 +18488,7 @@ a {1}th of what is drawn
 ~ {1} 方向装反
 
 {name} makes nothing: a bad joint, turned round or broken, or its pin {pad} ({pin}) keeps it off
-~ {name} 没有输出：焊点不良、方向装反或损坏，或者它的引脚 {pad} ({pin}) 使它保持关闭
+~ {name} 没有输出：焊点不良、方向装反或损坏，或者它的引脚 {pad}（{pin}）使它保持关闭
 
 {name} makes nothing: a bad joint, turned round or broken
 ~ {name} 没有输出：焊点不良、方向装反或损坏
@@ -18578,7 +18578,7 @@ There are up to {1} V on it. More than {TOUCH} V can hurt or kill: touch nothing
 ~ 它上面的电压最高达 {1} V。超过 {TOUCH} V 就可能伤人或致命：通电时不要触碰任何地方，并把一只手放在远处。断电之后，它的电容仍然带电。
 
 A lithium battery gives as much current as a short takes, and can burn. Leave it off ({1}) until all steps are done, and feed the board from a supply that limits the current in its place. Check which way round the plug of your battery is: makers differ.
-~ 锂电池短路时会输出极大的电流，可能起火。在所有步骤完成之前请不要接上它 ({1})，改用可以限制电流的电源为电路板供电。请检查电池插头的方向：各制造商不同。
+~ 锂电池短路时会输出极大的电流，可能起火。在所有步骤完成之前请不要接上它（{1}），改用可以限制电流的电源为电路板供电。请检查电池插头的方向：各制造商不同。
 
 No list finds every mistake. Switch off at once if something smells, smokes, or gets too hot to touch.
 ~ 没有任何清单能找出所有错误。如果有异味、冒烟，或者烫得不能触碰，请立即断电。
@@ -19114,7 +19114,7 @@ Nothing gets that hot: either it burns, or it is taken for something that it isn
 ~ 没有东西会这么热：要么它会烧毁，要么它被误认为是别的元件。
 
 Nothing gets that hot: either it burns, or it is taken for something that it isn't ({says}).
-~ 没有东西会这么热：要么它会烧毁，要么它被误认为是别的元件 ({says})。
+~ 没有东西会这么热：要么它会烧毁，要么它被误认为是别的元件（{says}）。
 
 # ---- ready
 
@@ -19217,7 +19217,7 @@ more than {1} kV
 ~ {part} 引脚 {1}
 
 {part} pin {1} ({name})
-~ {part} 引脚 {1} ({name})
+~ {part} 引脚 {1}（{name}）
 
 at the edge, for hands and cables
 ~ 在板边，手和电缆能接触到
@@ -19232,10 +19232,10 @@ inside, only if a hand gets there
 ~ {own}，其他引脚
 
 its pin {1} ({2})
-~ 它的引脚 {1} ({2})
+~ 它的引脚 {1}（{2}）
 
 pin {1} ({2}), the weakest of these {count}
-~ 引脚 {1} ({2})，这 {count} 个中最弱的
+~ 引脚 {1}（{2}），这 {count} 个中最弱的
 
 {called}: a spark reaches no chip
 ~ {called}：静电放电不会到达芯片
@@ -20097,13 +20097,13 @@ there already is such a file
 ~ 已经有这样的文件
 
 the page of the block is not there
-~ 图块的页面不存在
+~ 图块的图纸不存在
 
 a block cannot contain itself
 ~ 图块不能包含自身
 
 a page of the block cannot be read
-~ 无法读取图块的一个页面
+~ 无法读取图块的一张图纸
 
 # ---- calm
 
@@ -20139,7 +20139,7 @@ by the name of its net
 ~ 根据它的网络名称
 
 as its chip allows, since the page does not say it
-~ 按芯片允许的值，因为页面上没有说明
+~ 按芯片允许的值，因为图纸上没有说明
 
 {1} at the input, {from}
 ~ 输入端 {1}，{from}
@@ -20390,7 +20390,7 @@ switching
 ~ {why}；开关频率为 {1}
 
 {why} ({1})
-~ {why} ({1})
+~ {why}（{1}）
 
 it needs {needs} V at its input for this current
 ~ 输出这个电流时，它的输入需要 {needs} V
@@ -20557,7 +20557,7 @@ power only, no data pins
 ~ 只供电，没有数据引脚
 
 tells the source that a device is there. Each CC pin needs its own, and 10% or better to tell 1.5 A and 3 A sources apart (ST AN5225, table 6)
-~ 告诉供电端已连接设备。每个 CC 引脚都需要自己的电阻，精度为 10% 或更高，才能区分 1.5 A 和 3 A 的供电端 (ST AN5225, table 6)
+~ 告诉供电端已连接设备。每个 CC 引脚都需要自己的电阻，精度为 10% 或更高，才能区分 1.5 A 和 3 A 的供电端（ST AN5225, table 6）
 
 CC resistor
 ~ CC 电阻
@@ -20784,7 +20784,7 @@ Lengths between the pins of nets that have more than two
 # ---- silk
 
 The copy of the silkscreen that the program makes for the films (AUTOSILK) is left out, as the drawings it was made of are here
-~ 程序为底片制作的丝印副本 (AUTOSILK) 没有带入，因为生成它的原始图形就在这里
+~ 程序为底片制作的丝印副本（AUTOSILK）没有带入，因为生成它的原始图形就在这里
 
 # ---- zones
 
@@ -20809,7 +20809,7 @@ Places in the file that could not be read, so something can be missing
 ~ 文件中有无法读取的部分，所以可能缺少内容
 
 This folder of the design is not below its top folder, so OrCAD has its designators only as they are on the page
-~ 设计的这个文件夹不在其顶层文件夹之下，所以位号与 OrCAD 页面上的相同
+~ 设计的这个文件夹不在其顶层文件夹之下，所以位号与 OrCAD 图纸上的相同
 
 Parts without a drawing, so they have no symbol
 ~ 没有图形的元件，所以没有符号
@@ -20934,7 +20934,7 @@ Things in the file that are not known
 ~ 文件中未知的内容
 
 The table of drills, which KiCad makes anew (Place, Add Drill Table)
-~ 钻孔表，KiCad 会重新生成它 (Place, Add Drill Table)
+~ 钻孔表，KiCad 会重新生成它（Place, Add Drill Table）
 
 Variants of the assembly, with the parts that they leave out. The board has all parts as the main one has them
 ~ 装配变体，以及它们省略的元件。电路板包含主变体的全部元件
@@ -20980,7 +20980,7 @@ Symbols with another number of pins than their part says
 ~ 引脚数与其元件不符的符号
 
 Parts whose symbol is in another file got a box with their pins. The file has to be next to this one (.csa)
-~ 符号在另一个文件中的元件用带引脚的方框代替。那个文件必须放在这个文件旁边 (.csa)
+~ 符号在另一个文件中的元件用带引脚的方框代替。那个文件必须放在这个文件旁边（.csa）
 
 # ---- mod
 
@@ -21165,7 +21165,7 @@ only its I²C is simulated, not its SPI
 ~ 只仿真它的 I²C，不仿真 SPI
 
 the processor for motion (DMP) inside the chip
-~ 芯片内的运动处理器 (DMP)
+~ 芯片内的运动处理器（DMP）
 
 chips behind this one on its own bus
 ~ 接在它自己总线上的其他芯片
@@ -21237,7 +21237,7 @@ Resistance to gas
 # ---- sound
 
 more than two places in a frame (TDM) are missing
-~ 没有一帧中多于两个位置的方式 (TDM)
+~ 没有一帧中多于两个位置的方式（TDM）
 
 what its outputs give is played as it is, and isn't seen by a probe or by what follows
 ~ 它的输出直接播放，探头和后级电路都看不到
@@ -22073,7 +22073,7 @@ This is an XML export of DipTrace. Open the file that DipTrace itself saves (.di
 ~ 这是 DipTrace 的 XML 导出文件。请打开 DipTrace 自己保存的文件（.dip、.dch、.eli 或 .lib）
 
 This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help
-~ 这个 DipTrace 文件已损坏，或者它的版本 ({version}) 目前还无法读取。用另一个版本的 DipTrace 保存可能会有帮助
+~ 这个 DipTrace 文件已损坏，或者它的版本（{version}）目前还无法读取。用另一个版本的 DipTrace 保存可能会有帮助
 
 DipTrace does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
 ~ DipTrace 不测量丝印与焊盘、其他丝印和板边的距离，所以 KiCad 的这些检查已关闭
@@ -22654,10 +22654,10 @@ Net chain {chain} nets have multiple tuning profiles assigned
 ~ 网络链 {chain} 的网络指定了多个调节配置
 
 Stub length ({v}) out of range for net chain '{chain}' on net '{net}'.
-~ 网络 '{net}' 上网络链 '{chain}' 的残桩长度 ({v}) 超出范围。
+~ 网络 '{net}' 上网络链 '{chain}' 的残桩长度（{v}）超出范围。
 
 Stub length ({v}) out of range for net chain '{chain}'.
-~ 网络链 '{chain}' 的残桩长度 ({v}) 超出范围。
+~ 网络链 '{chain}' 的残桩长度（{v}）超出范围。
 
 Net chain '{name}' has no copper return path on reference layer '{layer}'.
 ~ 网络链 '{name}' 在参考层 '{layer}' 上没有铜回流路径。
@@ -22805,10 +22805,10 @@ Footprint has malformed courtyard
 ~ 封装的元件外框有错误
 
 PTH inside courtyard
-~ 元件外框内有金属化孔 (PTH)
+~ 元件外框内有金属化孔（PTH）
 
 NPTH inside courtyard
-~ 元件外框内有非金属化孔 (NPTH)
+~ 元件外框内有非金属化孔（NPTH）
 
 Item on a disabled copper layer
 ~ 对象位于已停用的铜层
@@ -23114,13 +23114,13 @@ Missing footprint {1} ({2})
 ~ 缺少封装 {1}（{2}）
 
 Value ({value}) doesn't match symbol value ({1})
-~ 值 ({value}) 与符号的值 ({1}) 不符
+~ 值（{value}）与符号的值（{1}）不符
 
 {name} doesn't match footprint given by symbol ({wanted})
-~ {name} 与符号指定的封装 ({wanted}) 不符
+~ {name} 与符号指定的封装（{wanted}）不符
 
 {name} doesn't match symbol's footprint filters ({filters})
-~ {name} 与符号的封装筛选条件 ({filters}) 不符
+~ {name} 与符号的封装筛选条件（{filters}）不符
 
 Do not populate
 ~ 不作装配
@@ -23144,10 +23144,10 @@ No corresponding pin found in schematic
 ~ 在原理图中没有找到对应的引脚
 
 Pad missing net given by schematic ({wanted})
-~ 焊盘缺少原理图指定的网络 ({wanted})
+~ 焊盘缺少原理图指定的网络（{wanted}）
 
 Pad net ({net}) doesn't match net given by schematic ({wanted})
-~ 焊盘网络 ({net}) 与原理图指定的网络 ({wanted}) 不符
+~ 焊盘网络（{net}）与原理图指定的网络（{wanted}）不符
 
 No pad found for pin {pin} in schematic
 ~ 没有找到与原理图中引脚 {pin} 对应的焊盘
@@ -23898,10 +23898,10 @@ There is no 3D model of this part, so its place is an estimate.
 ~ 这个元件没有 3D 模型，所以它的位置是估计值。
 
 The opening for {what} is {1} too far {2}
-~ {what} 的开口{2}偏差 {1}
+~ {what} 的开口{2}偏了 {1}
 
 Move the opening {1}, or the part the other way. Room now: {2}.
-~ 把开口{1}，或者把元件向相反方向移动。现在的空间：{2}。
+~ 请把开口{1}移动，或者把元件向相反方向移动。现在的空间：{2}。
 
 The opening for {what} is {1}, so no plug goes in
 ~ {what} 的开口{1}，所以插头插不进去
@@ -23991,25 +23991,25 @@ A finger reaches {what}
 ~ 手指能按到 {what}
 
 The button of the case ({name}) always presses {what}: it reaches {1} mm too far
-~ 外壳的按键 ({name}) 始终压住 {what}：它长出 {1} mm
+~ 外壳的按键（{name}）始终压住 {what}：它长出 {1} mm
 
 Make it shorter, so that 0.2 mm of air stay between them.
 ~ 把它缩短，使两者之间保留 0.2 mm 的空隙。
 
 The button of the case ({name}) is {1} too far {2} for {what}
-~ 外壳的按键 ({name}) 相对于 {what} {2}偏差 {1}
+~ 外壳的按键（{name}）相对于 {what} {2}偏了 {1}
 
 Move it {1}.
 ~ 把它{1}。
 
 The button of the case ({name}) has {gap} mm of air before it reaches {what}
-~ 外壳的按键 ({name}) 在碰到 {what} 之前有 {gap} mm 的空隙
+~ 外壳的按键（{name}）在碰到 {what} 之前有 {gap} mm 的空隙
 
 Buttons on boards move by about 0.3 mm. Make it longer, so that 0.2 mm stay.
 ~ 电路板上的按键行程约为 0.3 mm。请把它加长，使空隙保留 0.2 mm。
 
 The button of the case ({name}) presses {what}, with {gap} mm of air between
-~ 外壳的按键 ({name}) 能按下 {what}，中间有 {gap} mm 的空隙
+~ 外壳的按键（{name}）能按下 {what}，中间有 {gap} mm 的空隙
 
 {1} (knob)
 ~ {1}（旋钮）
@@ -24051,7 +24051,7 @@ Make a window. The screen is {1} with its edges.
 ~ 开一个窗口。屏幕连同边缘为 {1}。
 
 The window for {what} is {1} too far {2}
-~ {what} 的窗口{2}偏差 {1}
+~ {what} 的窗口{2}偏了 {1}
 
 Move it {1}. This goes by the middle of the whole screen. If what lights up is not in its middle, compare with the drawing of its maker.
 ~ 把它{1}。这是按整个屏幕的中心计算的。如果发光部分不在中心，请与制造商的图纸比较。

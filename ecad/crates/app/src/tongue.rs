@@ -12,7 +12,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::SystemTime;
 
 /// What comes with the app. Each is a text file that anybody can mend.
-pub(crate) const SHIPPED: [(&str, &str); 1] = [("de", include_str!("../../../languages/de.txt"))];
+pub(crate) const SHIPPED: [(&str, &str); 2] =
+    [("de", include_str!("../../../languages/de.txt")), ("zh-Hans", include_str!("../../../languages/zh-Hans.txt"))];
 const REPORTS: &str = "https://github.com/falkonda/falkonda/issues/new";
 const ROW: f32 = 44.0;
 /// A language with less than this is not offered at the start, in percent.
