@@ -207,6 +207,7 @@ pub mod conducted;
 pub mod steady;
 pub mod shocks;
 pub mod space;
+mod spare;
 mod spots;
 mod stack;
 mod stand_in;

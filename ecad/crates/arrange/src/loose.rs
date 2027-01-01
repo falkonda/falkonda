@@ -308,8 +308,9 @@ pub(crate) struct Taken {
 }
 
 pub(crate) fn overlap(a: &Rect, b: &Rect) -> f64 {
-    let (w, h) = (a.max.x.min(b.max.x) - a.min.x.max(b.min.x), a.max.y.min(b.max.y) - a.min.y.max(b.min.y));
-    if w <= 0 || h <= 0 { 0.0 } else { f64::from(w) * f64::from(h) / f64::from(MM).powi(2) }
+    // A drawing without anything in it has the farthest corners there are, the wrong way around.
+    let long = |to: Nm, from: Nm| (f64::from(to) - f64::from(from)).max(0.0) / f64::from(MM);
+    long(a.max.x.min(b.max.x), a.min.x.max(b.min.x)) * long(a.max.y.min(b.max.y), a.min.y.max(b.min.y))
 }
 
 impl Taken {
@@ -742,5 +743,17 @@ impl Piece {
             }
         }
         Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_lies_over_nothing() {
+        let (none, some) = (Rect::of([]), Rect::of([pt(-MM, -MM), pt(MM, 2 * MM)]));
+        assert_eq!([overlap(&none, &none), overlap(&none, &some), overlap(&some, &none)], [0.0; 3]);
+        assert_eq!(overlap(&some, &Rect::of([pt(0, 0), pt(5 * MM, 5 * MM)])), 2.0);
     }
 }

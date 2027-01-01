@@ -160,5 +160,8 @@ impl App {
 
 /// Giving back much memory takes a while too, which is not for the window to wait for.
 pub(crate) fn let_go<T: Send + 'static>(old: T) {
-    std::thread::spawn(move || drop(old));
+    std::thread::spawn(move || {
+        drop(old);
+        crate::spare::freed();
+    });
 }

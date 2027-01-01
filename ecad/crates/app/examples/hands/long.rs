@@ -82,6 +82,11 @@ pub fn run(changes: usize, boards: &[PathBuf]) -> Result<ExitCode, Failure> {
         times("doing again", again);
     }
     println!("{} MB, at most {} MB", memory()[0], memory()[1]);
+    std::thread::sleep(Duration::from_secs(20));
+    for hand in &mut hands {
+        hand.does(&Step { what: What::Wait(60.0) });
+    }
+    println!("{} MB after a while", memory()[0]);
     Ok(if is_wrong { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
