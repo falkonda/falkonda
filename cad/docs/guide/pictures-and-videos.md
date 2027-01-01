@@ -29,6 +29,15 @@ In the program, **How to** on the page **Picture** shows these steps beside your
 
 ![The page Picture, ready for a video](images/video.png)
 
+## Add your own clips, a voice and moving words
+
+1. Open the page **Picture** and choose **Video**. Above the strip, click **Add a clip** and choose a video, or a picture. It becomes a scene of its own. You can also drop the file on the page.
+2. On the right, say where the clip **Begins at** and **How fast** it runs, and whether it **Fills the picture** or you see **All of it**. **Its sound** is heard as loud as you say, or not at all with 0.
+3. To show your work in Falkonda, click **Record**. A small bar opens: choose **Silent** or **With my voice**, then **Start recording**. Work as always, and click **Stop recording** in the bar. **Put it in the video** makes it a scene, **Save it** makes it a file.
+4. For a voice, choose the scene and click **Speak it** under **Voice**. The video runs along while you speak; **Done** ends it. **Take a file** takes a recording you have already.
+5. The voice stands below the strip. Pull it to where it should begin, or type it at **Begins after**. If it is longer than its scene, click **Make the scene as long as the voice**.
+6. Type a **Title** and **A line below it** under **Words**. Then choose how they come: **Fade**, **By word**, **Typed**, **Slide** or **Grow**, and where they stand: **Below**, **Middle**, **Above** or **Subtitle**.
+
 ## Place the lamps yourself
 
 1. Under **Light**, choose **Own**. Below it, **Lamps to begin with** has four ready setups: **One**, **Three**, **Edges** and **Above**.
@@ -56,14 +65,16 @@ The logo is kept in the project. It moves with its part in a video, and it stays
 
 ## Put your music under a video
 
-1. Open the page **Picture** and choose **Video**. On the right, below the scene, stands **Music**: click **Add your music** and choose an MP3. You can also drop it on the page.
+1. Open the page **Picture** and choose **Video**. On the right, below the scene, stands **Music**: click **Add your music** and choose an MP3, a WAV or an M4A. You can also drop it on the page.
 2. Set its **Loudness**.
-3. Click **Save video**. You hear the music in the saved file, not on the page.
+3. Play the video to hear it, and click **Save video**.
 
 It fades out at the end. Music that is shorter than the video begins again. It is kept in the project, up to five minutes of it. Falkonda brings no music along: use a piece that you may use for your video.
 
 ## Good to know
 
+- **Hear it on the page:** the loudspeaker beside the time switches the sound of the video on and off. The saved file always has it. While somebody speaks, the music and the clips step back by themselves.
+- **A recording** shows only the window of Falkonda, nothing else on your screen.
 - **How long it takes** stands above the button for a video, and under **File** for a picture. After the first file the program knows your computer better.
 - **How sharp a video is:** Draft is 640 points wide, Good 1280 and Best 1920.
 - **For a phone:** choose **Screen** under **Size** and switch **Upright** on. For most social pages **Square** fits.
@@ -74,6 +85,7 @@ It fades out at the end. Music that is shorter than the video begins again. It i
 - **The same everywhere:** the appearance of a face or a part shows here and while you design. It does not matter where you choose it. The surface under **Surface**, with nothing picked, is for the picture alone.
 - **Your colours stay:** some looks bring a surface, such as **Catalogue** with blue anodised. With a face or a part picked, it goes only there. With nothing picked, it only goes on what you gave no colour and no material. That is so in every ready look, picture and video. To cover those too, click **Replace all colours** under **Surface**: the small picture shows it before you click, and `Ctrl Z` takes it back.
 - **A quick look first:** choose the quality **Draft**, and make the real one with **Good** or **Best**.
-- **Other sound files:** the music has to be an MP3. Any music program can save a WAV or an M4A as one.
+- **Which files:** clips are MP4, MOV or M4V with H.264 or H.265 pictures, as cameras and phones make them, or a PNG or JPG. Music and voices are MP3, WAV or M4A, or the sound of a video.
+- **How long and how large:** clips and voices are kept in the project, so it can be moved to another computer. A clip has at most five minutes; one that is wider than 1920 points or larger than 40 MB is made smaller when you add it.
 - **From a script:** click **Script** above the part to see your choices as text, and to change them by typing. One PartScript can make the part and its video, see [Videos from a script](videos-from-a-script.md).
 - **Faster:** with an NVIDIA graphics card, look at the settings under **Speed**.

@@ -49,7 +49,7 @@ impl Script {
             self.held[0] = self.held[0].max(beat.elapsed().as_secs_f64());
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
-            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.print_busy() || self.f.app.mill_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.make_busy() || self.f.app.inertia_busy() || self.f.app.print_busy() || self.f.app.mill_busy() || self.f.app.nest_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
         }
         Ok(())
     }
@@ -109,6 +109,8 @@ impl Script {
         use std::io::Write;
         // while something moves by itself, the search for parts that meet waits until it stands
         if self.f.app.asm().is_some_and(|a| a.play.is_some()) { self.f.tick(); } else { self.settle()?; }
+        // what runs goes on by the clock of the film, however long a picture takes
+        if self.f.app.asm().is_some_and(crate::asm::Asm::runs) { self.run_on(1.0 / 30.0)?; }
         while self.f.waits() { self.settle()?; }
         let size = self.size;
         let d = card(&mut self.draw, self.power)?;
@@ -228,6 +230,7 @@ impl Script {
             "words" => { self.rest()?; for e in &self.f.ui.tree.n { if let Kind::Text(q) = &e.kind && !e.r.meet(e.seen).is_empty() { println!("{:5.0} {:5.0} {:5.0} {:4.0}  {}", e.r.x, e.r.y, e.r.w, e.r.h, q.spans.iter().map(|s| s.text.as_str()).collect::<String>()); } } }
             "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
             "flat" => { self.rest()?; if self.f.app.laid().is_none() { self.f.app.open_flat(None); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.flat_write(PathBuf::from(p)); } println!("{}", crate::metal::report(&self.f.app)?); }
+            "nest" => { self.rest()?; if self.f.app.nests().is_none() { self.f.app.open_nest(); } self.rest()?; let to = Some(w.join(" ")).filter(|p| !p.is_empty()).map(PathBuf::from); print!("{}", crate::nest::report(&self.f.app, to.as_deref())?); }
             "print" => { self.rest()?; if self.f.app.prints().is_none() { self.f.app.open_print(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { let p = PathBuf::from(p); let steps = p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("3mf")); crate::print::report(&self.f.app)?; let make = self.f.app.print_bytes(steps).ok_or("nothing is sliced")?; app_doc::file::replace(&p, &make()).map_err(|e| format!("{}: {e}", p.display()))?; } }
             // every file beside this one, the setup sheet too
             "mill" => { self.rest()?; if self.f.app.mills().is_none() { self.f.app.open_mill(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { crate::mill::report(&self.f.app)?; let l = self.f.app.mill_files(&PathBuf::from(p)); if l.is_empty() { return Err("there is nothing to mill".into()); } for (p, t) in l { app_doc::file::replace(&p, t.as_bytes()).map_err(|e| format!("{}: {e}", p.display()))?; println!("{}", p.display()); } } }
@@ -241,6 +244,7 @@ impl Script {
             "run" => { self.rest()?; self.run_on(w.first().map_or(Ok(1.0), |x| x.parse()).map_err(|_| "run wants seconds")?)?; }
             "press" => { let id = w.join(" "); if !self.f.app.asm().is_some_and(crate::asm::Asm::runs) { self.run_on(0.0)?; } self.f.app.run_tell(app_board::runner::Order::Tap(id)); }
             "ran" => println!("{}", self.f.app.run_told().ok_or("nothing runs")?),
+            "makes" => { self.rest()?; println!("{}", crate::make::report(&self.f.app)?); }
             "stands" => { self.rest()?; println!("{}", crate::trial::report(self.f.app.work().ok_or("no part is open")?)); }
             "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
             "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
@@ -254,6 +258,7 @@ impl Script {
         for q in self.f.wants() {
             match q {
                 crate::app::Want::Picture(p) => { let d = card(&mut self.draw, self.power)?; let (s, px) = self.f.stage_picture(d)?; std::fs::write(&p, png(&px, s.w, s.h).ok_or("no picture")?).map_err(|e| e.to_string())?; self.f.app.exported(&p, Ok(())); }
+                crate::app::Want::Snap(p) => { let r = self.shot(&p); self.f.app.snapped(&p, r); }
                 crate::app::Want::Again => again = true,
                 _ => {}
             }
@@ -343,7 +348,7 @@ impl Script {
     }
 }
 fn card(d: &mut Option<Draw>, p: Power) -> Result<&mut Draw, String> {
-    if d.is_none() { *d = Some(Draw::new(Gpu::new(&Gpu::instance(), None, p)?, wgpu::TextureFormat::Rgba8Unorm)); }
+    if d.is_none() { *d = Some(Draw::new(Gpu::alone(p)?, wgpu::TextureFormat::Rgba8Unorm)); }
     d.as_mut().ok_or_else(|| "no graphics card".into())
 }
 pub fn size_of(s: &str) -> Option<Size> { let (w, h) = s.split_once('x')?; Some(Size { w: w.parse().ok()?, h: h.parse().ok()? }) }

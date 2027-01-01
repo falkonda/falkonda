@@ -1,5 +1,5 @@
 //! From the question in the document to an answer that can be shown: see `Cargo.toml`.
-mod draw;
+pub mod draw;
 mod heat;
 mod strength;
 

@@ -12,7 +12,7 @@ impl Default for Surface { fn default() -> Self { Self { color: [0.80, 0.81, 0.8
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u32)]
-pub enum Mode { #[default] Normal = 0, /** See-through. */ Glass = 1, /** Stripes that show how smooth faces join. */ Stripes = 2, /** Colours by the angle to the pull direction. */ Draft = 3, /** Colours by the value of each corner. */ Values = 4 }
+pub enum Mode { #[default] Normal = 0, /** See-through. */ Glass = 1, /** Stripes that show how smooth faces join. */ Stripes = 2, /** Colours by the angle to the pull direction. */ Draft = 3, /** Colours by the value of each corner. */ Values = 4, /** Reflections of long lamps that turn with the part, so that they stay where they are on it. */ Lines = 5 }
 
 /// Colours laid over faces or edges: red, green, blue and how much. They fade in and out.
 #[derive(Clone, Debug, Default)]
@@ -116,9 +116,9 @@ pub struct Print { pub id: u64, pub levels: Vec<(u32, u32, Vec<u8>)> }
 #[derive(Clone, Debug)]
 pub struct Sheet { pub print: Arc<Print>, pub at: [Point3; 4], pub alpha: f32, /** Also in front of what hides it. */ pub over: bool }
 
-pub struct Scene { pub cam: Cam, pub items: Vec<Item>, pub look: Look, pub cut: Option<Cut>, pub mode: Mode, pub floor: bool, pub edges: bool, pub pull: Point3, pub tris: Vec<Tris>, pub sheets: Vec<Sheet>, pub scale: f64 }
+pub struct Scene { pub cam: Cam, pub items: Vec<Item>, pub look: Look, pub cut: Option<Cut>, pub mode: Mode, pub floor: bool, pub edges: bool, pub pull: Point3, pub tris: Vec<Tris>, pub sheets: Vec<Sheet>, pub scale: f64, /** For [`Mode::Lines`]: the axis the lamps lie along, 0 to 2, and how many there are around the part. */ pub lamps: u8, pub lines: u32 }
 
-impl Default for Scene { fn default() -> Self { Self { cam: Cam::default(), items: vec![], look: Look::LIGHT, cut: None, mode: Mode::Normal, floor: true, edges: true, pull: Point3::Z, tris: vec![], sheets: vec![], scale: 1.0 } } }
+impl Default for Scene { fn default() -> Self { Self { cam: Cam::default(), items: vec![], look: Look::LIGHT, cut: None, mode: Mode::Normal, floor: true, edges: true, pull: Point3::Z, tris: vec![], sheets: vec![], scale: 1.0, lamps: 0, lines: 16 } } }
 
 #[derive(Clone, Copy, Debug)]
 pub struct PickedEdge { pub item: usize, pub edge: usize, pub p: Point3, /** Distance from the pointer in pixels. */ pub off: f64 }

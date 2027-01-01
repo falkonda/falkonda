@@ -3,15 +3,16 @@
 use crate::who;
 use crate::app::App;
 use crate::kit::act;
-use crate::send::percent;
 use std::backtrace::Backtrace;
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind, set_hook, take_hook};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 thread_local! { static SAID: RefCell<Option<String>> = const { RefCell::new(None) }; }
+/// What was said last on any thread, and that nobody has written down.
+static LEFT: Mutex<Option<String>> = Mutex::new(None);
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 /// So many reports are kept.
 const KEPT: usize = 20;
@@ -23,7 +24,9 @@ pub fn watch(dir: PathBuf) {
     if DIR.set(dir).is_err() { return; }
     let old = take_hook();
     set_hook(Box::new(move |p| {
-        SAID.with(|s| *s.borrow_mut() = Some(format!("{p}\n\n{}", Backtrace::force_capture())));
+        let said = format!("{p}\n\n{}", Backtrace::force_capture());
+        if let Ok(mut l) = LEFT.lock() { *l = Some(said.clone()); }
+        SAID.with(|s| *s.borrow_mut() = Some(said));
         old(p);
     }));
 }
@@ -35,6 +38,9 @@ pub fn guard<R>(what: &str, f: impl FnOnce() -> R) -> Result<R, Option<PathBuf>>
         DIR.get().and_then(|d| write(d, what, &said))
     })
 }
+
+/// Writes down what went wrong on a thread of somebody else, who caught it there.
+pub fn elsewhere() -> Option<PathBuf> { let said = LEFT.lock().ok()?.take()?; write(DIR.get()?, "beside a board", &said) }
 
 /// Seconds since 1970 as a date and a time, in Greenwich.
 pub fn stamp(s: u64) -> String {
@@ -63,10 +69,9 @@ pub fn ends() { if let Some(d) = DIR.get() { let _ = std::fs::write(d.join(ENDED
 /// Whether that is what happened last time. Asked once, it is forgotten.
 pub fn ended() -> bool { DIR.get().is_some_and(|d| std::fs::remove_file(d.join(ENDED)).is_ok()) }
 
-/// Where everybody can tell us about a mistake, with what we would ask for first filled in already. Nothing is sent by that.
-pub fn form() -> String {
-    let system = match std::env::consts::OS { "windows" => "Windows", "macos" => "macOS", _ => "Linux" };
-    format!("https://github.com/falkonda/falkonda/issues/new?template=1-problem.yml&version={}&system={system}", percent(&format!("{} {}", who().name, who().version)))
+/// What was written down last.
+pub fn latest() -> Option<PathBuf> {
+    std::fs::read_dir(DIR.get()?).ok()?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).max()
 }
 
 impl App {
@@ -75,19 +80,13 @@ impl App {
         (self.grab, self.live, self.typing, self.menu, self.ring) = (None, None, None, None, None);
         self.file.busy = false;
         if !self.works.is_empty() && !self.first { self.file.touch(self.clock); }
-        self.tell("Something went wrong inside the program. Your work is still here.", report.map(|p| ("Show the report", act(move |a| a.show_file(&p)))));
+        self.tell("Something went wrong inside the program. Your work is still here.", report.map(|p| ("Report it", act(move |a| a.open_tells(Some(&p))))));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_form_knows_the_version() {
-        let f = form();
-        assert!(f.starts_with("https://github.com/falkonda/falkonda/issues/new?template=1-problem.yml&version=Falkonda%20CAD%20") && f.contains(&percent(who().version)) && !f.contains(' '), "{f}");
-    }
 
     #[test]
     fn dates_are_right() {

@@ -23,8 +23,8 @@ pub enum Knows {
     Turn { frame: Frame, lines: Lines, caps: Caps, o: Vec3, axis: Vec3 },
     /// Led from one plane to another in some other way.
     Way { from: Frame, lines: Lines, to: Option<Frame> },
-    /// `frame.z()` leads into the material. `seat` is its width and depth, `sink` how deep a cone goes.
-    Hole { frame: Frame, seat: Option<(f64, f64)>, sink: Option<f64> },
+    /// `frame.z()` leads into the material. `seat` is its width and depth, `sink` how deep a cone goes, `deep` where its tip begins.
+    Hole { frame: Frame, seat: Option<(f64, f64)>, sink: Option<f64>, deep: f64, /** Behind a pipe thread that runs together the drill goes on, from here. */ drill: Option<f64> },
     /// A bend and the flat piece behind it. `along` leads from its bend to its end, `out` out of its outer face, `mid` is its middle along `e`.
     Bent { foot: Vec3, e: Vec3, along: Vec3, out: Vec3, r: f64, t: f64, mid: f64 },
     /// Along edges, each with its mark.
@@ -112,16 +112,40 @@ fn along(p: &[Vec3], q: Vec3) -> f64 {
 fn nearest(lines: &Lines, at: &[Point2], sits: &Sits) -> Option<u32> {
     if at.is_empty() { return None; }
     let fits = |p: &Piece| match sits { Sits::Plane { .. } => p.is_line(), Sits::Cylinder { .. } | Sits::Sphere { .. } | Sits::Torus { .. } => !p.is_line(), _ => true };
-    let off = |p: &Piece| at.iter().map(|q| p.distance(*q)).sum::<f64>();
-    let best = |all: bool| lines.iter().filter(|l| all || fits(&l.1)).min_by(|a, b| off(&a.1).total_cmp(&off(&b.1)));
+    let best = |all: bool| least(lines.iter().filter(|l| all || fits(&l.1)), at, |l| Near::new(&l.1), |n, q, _| n.piece.distance(q));
     best(false).or_else(|| best(true)).map(|l| l.0)
+}
+
+/// A line of the drawing and how far it goes, which says without a search that it is too far away.
+struct Near<'a> { piece: &'a Piece, lo: Point2, hi: Point2 }
+impl<'a> Near<'a> {
+    fn new(piece: &'a Piece) -> Self { let (lo, hi) = piece.bounds(); Self { piece, lo, hi } }
+    /// It is not nearer than this. The box of a free curve goes by places on it, so the curve can stand out by a hair.
+    fn least(&self, p: Point2) -> f64 { (self.lo.x - p.x).max(p.x - self.hi.x).max(0.0).hypot((self.lo.y - p.y).max(p.y - self.hi.y).max(0.0)) - 1e-3 * self.lo.dist(self.hi) }
+}
+
+/// The first one with the smallest sum of its distances to all places. One that is already further away than the best is given up.
+fn least<'a, T, N>(all: impl Iterator<Item = &'a T>, at: &[Point2], ready: impl Fn(&'a T) -> N, off: impl Fn(&N, Point2, f64) -> f64) -> Option<&'a T> {
+    let mut best = None;
+    let mut sum = f64::INFINITY;
+    for t in all {
+        let n = ready(t);
+        let mut s = 0.0;
+        for q in at { s += off(&n, *q, sum - s); if s >= sum { break; } }
+        if best.is_none() || s < sum { (best, sum) = (Some(t), s); }
+    }
+    best
 }
 
 /// The number of the shape that these places belong to.
 fn cap(caps: &Caps, at: &[Point2]) -> u32 {
     if let [one] = &caps[..] { return one.0; }
-    let off = |c: &[Piece]| at.iter().map(|q| c.iter().map(|p| p.distance(*q)).fold(f64::INFINITY, f64::min)).sum::<f64>();
-    caps.iter().min_by(|a, b| off(&a.1).total_cmp(&off(&b.1))).map_or(0, |c| c.0)
+    // with many letters nearly all of their lines are too far away to be looked at
+    let off = |c: &Vec<Near>, q: Point2, most: f64| {
+        if c.iter().all(|n| n.least(q) > most) { return f64::INFINITY; }
+        c.iter().fold(f64::INFINITY, |s, n| if n.least(q) < s { s.min(n.piece.distance(q)) } else { s })
+    };
+    least(caps.iter(), at, |c| c.1.iter().map(Near::new).collect::<Vec<_>>(), off).map_or(0, |c| c.0)
 }
 
 impl Knows {
@@ -159,12 +183,13 @@ impl Knows {
                 if to.as_ref().is_some_and(cap) { return Side::End(0); }
                 nearest(lines, &on(from), &Sits::Other).map_or(Side::Piece(0), Side::Wall)
             }
-            Knows::Hole { frame, seat, sink } => {
+            Knows::Hole { frame, seat, sink, deep, drill } => {
                 let z = |p: Vec3| frame.to_local(p).z;
                 match l.sits {
                     Sits::Plane { o, .. } => if seat.is_some_and(|(_, d)| (z(o) - d).abs() < 1e-5) { Side::SeatFloor } else { Side::Tip },
-                    Sits::Cylinder { r, .. } => if seat.is_some_and(|(w, _)| (2.0 * r - w).abs() < 1e-6) { Side::Seat } else { Side::Bore },
-                    Sits::Cone { .. } => if sink.is_some_and(|d| z(middle(l)) < d + 1e-5) { Side::Sink } else { Side::Tip },
+                    Sits::Cylinder { r, .. } => if seat.is_some_and(|(w, _)| (2.0 * r - w).abs() < 1e-6) { Side::Seat } else if drill.is_some_and(|d| z(middle(l)) > d + 1e-5) { Side::Piece(0) } else { Side::Bore },
+                    // a tapered bore is a cone too
+                    Sits::Cone { .. } => { let m = z(middle(l)); if sink.is_some_and(|d| m < d + 1e-5) { Side::Sink } else if m < deep - 1e-5 { Side::Bore } else { Side::Tip } }
                     _ => Side::Bore,
                 }
             }
