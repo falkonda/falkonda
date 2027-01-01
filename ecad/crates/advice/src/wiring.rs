@@ -251,7 +251,7 @@ impl Advisor {
             self.add_stretches(i, &segments, &places, &mut spots, &mut wiring.stretches);
         }
         let mut joined = Joined((0..spots.all.len()).collect());
-        self.add_barrels(barrels, &mut spots, &mut joined, &mut wiring);
+        self.add_barrels(board, barrels, &mut spots, &mut joined, &mut wiring);
         self.add_joints(board, nets, &mut spots, &mut joined, &mut wiring);
         // What is joined becomes one.
         joined.0.extend(joined.0.len()..spots.all.len());
@@ -526,8 +526,21 @@ impl Advisor {
         }
     }
 
-    /// Joins holes to the ends of tracks at them.
-    fn add_barrels(&self, barrels: Vec<Barrel>, spots: &mut Spots, joined: &mut Joined, wiring: &mut Wiring) {
+    /// Joins holes to the ends of tracks at them, and to the pads and other holes they stand on, where no track is
+    /// needed.
+    fn add_barrels(
+        &self,
+        board: &Board,
+        barrels: Vec<Barrel>,
+        spots: &mut Spots,
+        joined: &mut Joined,
+        wiring: &mut Wiring,
+    ) {
+        for (a, b) in self.met(board, &barrels) {
+            let [a, b] = [a, b].map(|s| spots.at(s.net, s.layer, s.at));
+            joined.0.extend(joined.0.len()..spots.all.len());
+            joined.join(a, b);
+        }
         for mut b in barrels {
             for layer in b.layers[0]..=b.layers[1] {
                 let near = |s: &(usize, &Spot)| {
@@ -548,6 +561,31 @@ impl Advisor {
             }
             wiring.barrels.push(b);
         }
+    }
+
+    /// Where holes stand on pads without one, as in the balls of a dense chip, and on each other, as the small ones of
+    /// outer layers do: the place of the hole and that of the other, on the layer where they meet.
+    fn met(&self, board: &Board, barrels: &[Barrel]) -> Vec<(Spot, Spot)> {
+        let mut met = Vec::new();
+        for (i, b) in barrels.iter().enumerate() {
+            let ring = |b: &Barrel, layer: usize| b.on[layer - b.layers[0]].ring.unwrap_or(b.drill) / 2.0;
+            let here = |layer: usize| Spot { net: b.net, layer, at: b.at };
+            for pad in &self.roles.nets[b.net.0 as usize].pads {
+                let p = &board.footprints[pad.part as usize].pads[pad.pad as usize];
+                let on = |&l: &usize| p.layers.contains(self.picture.layers[l]);
+                let Some(layer) = (b.layers[0]..=b.layers[1]).find(on).filter(|_| p.drill.is_none()) else { continue };
+                if away(p, b.at) < ring(b, layer) * f64::from(MM) {
+                    met.push((here(layer), Spot { at: p.position, ..here(layer) }));
+                }
+            }
+            for o in barrels[i + 1..].iter().filter(|o| o.net == b.net) {
+                let layer = b.layers[0].max(o.layers[0]);
+                if layer <= b.layers[1].min(o.layers[1]) && mm(b.at, o.at) < ring(b, layer) + ring(o, layer) {
+                    met.push((here(layer), Spot { at: o.at, ..here(layer) }));
+                }
+            }
+        }
+        met
     }
 
     /// Joins pads to the tracks that end on them.
@@ -592,10 +630,16 @@ impl Advisor {
 
 /// Whether a point is on a pad, as if it were a rectangle.
 fn covers(p: &ecad_board::Pad, at: Pt) -> bool {
+    away(p, at) <= 0.0
+}
+
+/// How far a point is from a pad, as if it were a rectangle, in nanometres.
+fn away(p: &ecad_board::Pad, at: Pt) -> f64 {
     let layer = if p.layers.contains(Layer::F_CU) { Layer::F_CU } else { Layer::B_CU };
     let copper = p.stack.on(layer);
     let turned = (at - p.position).rotated(-p.angle) - copper.offset;
-    2 * turned.x.abs() <= copper.size.x && 2 * turned.y.abs() <= copper.size.y
+    let over = |way: Nm, size: Nm| (f64::from(way.abs()) - f64::from(size) / 2.0).max(0.0);
+    over(turned.x, copper.size.x).hypot(over(turned.y, copper.size.y))
 }
 
 /// Notes where the tracks of two nets are side by side. Each part of a track gets one partner at most, the

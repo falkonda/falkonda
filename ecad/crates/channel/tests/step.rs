@@ -7,6 +7,11 @@ use ecad_rules::{NoShapes, Rules};
 
 /// Two chips 60 mm apart, with a track that has about 50 ohms, 0.2 mm over its plane.
 fn board() -> Board {
+    with(r#"(segment (start 10 20) (end 70 20) (width 0.36) (layer "F.Cu") (net "/LINE"))"#)
+}
+
+/// The same with another way from pad to pad.
+fn with(way: &str) -> Board {
     let whole = "(xy 1 1) (xy 119 1) (xy 119 59) (xy 1 59)";
     let chip = |name: &str, x: f64| {
         format!(
@@ -28,8 +33,7 @@ fn board() -> Board {
             (layer "dielectric 3" (type "prepreg") (thickness 0.2) (epsilon_r 4.3) (loss_tangent 0.02))
             (layer "B.Cu" (type "copper") (thickness 0.035))))
         (gr_rect (start 0 0) (end 120 60) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
-        {}{}
-        (segment (start 10 20) (end 70 20) (width 0.36) (layer "F.Cu") (net "/LINE"))
+        {}{}{way}
         (zone (net "GND") (layer "In1.Cu") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2)
             (fill yes) (polygon (pts {whole})) (filled_polygon (layer "In1.Cu") (pts {whole}))))"#,
         chip("U1", 10.0),
@@ -82,4 +86,19 @@ fn many_edges_add_up() {
     // A blink that is much shorter than the edge does not get through.
     let blink = own.follow(0.0, &[(10e-9, 3.3), (10.02e-9, 0.0)], &[10e-9 + late, 10.1e-9 + late]);
     assert!(blink.iter().all(|v| *v < 0.5), "{blink:?}");
+}
+
+#[test]
+fn holes_in_pads_and_on_each_other_need_no_track() {
+    // A small hole in the pad of one chip, a buried one beside it, and a hole through all layers in the other pad.
+    let way = r#"(segment (start 10.2 20) (end 70 20) (width 0.36) (layer "B.Cu") (net "/LINE"))
+        (via micro (at 10 20.02) (size 0.3) (drill 0.1) (layers "F.Cu" "In1.Cu") (net "/LINE"))
+        (via buried (at 10.2 20) (size 0.4) (drill 0.2) (layers "In1.Cu" "B.Cu") (net "/LINE"))
+        (via (at 70 20) (size 0.4) (drill 0.2) (layers "F.Cu" "B.Cu") (net "/LINE"))"#;
+    let whole = step(&with(way), QUICK);
+    assert!((whole.end() - 1.0).abs() < 0.01, "{}", whole.end());
+    assert!((0.3e-9..0.5e-9).contains(&whole.shape().late), "{:?}", whole.shape());
+    // The buried one too far away, and nothing arrives.
+    let apart = way.replace("10.2 20", "10.4 20");
+    assert!(step(&with(&apart), QUICK).end().abs() < 0.1, "an open way stays open");
 }

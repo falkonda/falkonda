@@ -115,6 +115,58 @@ fn lengths(board: &Board, nets: &[NetId]) -> HashMap<NetId, i64> {
     all.into_iter().filter(|w| !w.is_open).map(|w| (w.nets[0], w.length)).collect()
 }
 
+/// What is the same in all rounds.
+struct Task<'a> {
+    first: &'a Advisor,
+    /// Only for the groups with bad lines.
+    options: &'a Options,
+    only: &'a [NetId],
+    models: Option<&'a Models>,
+    along: bool,
+    told: &'a dyn Fn(usize),
+}
+
+impl Task<'_> {
+    /// The best board of a few rounds. `trusts`: nobody looks whether teeth cut an area apart.
+    fn rounds(&self, original: &Board, buses: &[Bus], trusts: bool) -> Result<((usize, f64), Board), EditError> {
+        let partner = |net: NetId| self.first.intent.net(net).partner;
+        let mut buses = buses.to_vec();
+        let mut best = (harm(&buses), original.clone());
+        let mut tried = original.clone();
+        let mut has_changed = self.along;
+        // Lines that could not be made shorter.
+        let mut stuck: HashSet<NetId> = HashSet::new();
+        for round in 0..ROUNDS {
+            (self.told)(round);
+            let all = groups(&buses);
+            let nets: Vec<NetId> = all.iter().flat_map(|g| g.lines.keys().flatten().copied().chain([Some(g.with), partner(g.with)].into_iter().flatten())).collect();
+            let long = lengths(&tried, &nets);
+            let (goals, shorter) = goals(&all, &long, &stuck, self.only, partner);
+            if goals.is_empty() {
+                break;
+            }
+            let how = ecad_tune::Options { along: has_changed, trusts, ..Default::default() };
+            let done = tune(&mut tried, &Ask::Each(goals.into_iter().collect()), &how)?;
+            has_changed |= done.has_changed();
+            let too_long = done.all.iter().filter(|t| t.length > t.want.most).map(|t| t.want.nets[0]);
+            let new: Vec<NetId> = too_long.filter(|n| shorter.contains(n)).filter(|n| !stuck.contains(n)).collect();
+            if !done.has_changed() && new.is_empty() {
+                break;
+            }
+            stuck.extend(new);
+            buses = check(&advisor(&tried, Some(self.first)), &tried, self.options, self.models);
+            let harm = harm(&buses);
+            if is_better(harm, best.0) {
+                best = (harm, tried.clone());
+            }
+            if harm.0 == 0 {
+                break;
+            }
+        }
+        Ok(best)
+    }
+}
+
 /// Repairs those of the lines that have too little time, or only some of them. The board stays as it was if that does
 /// not help. It is one step to undo. `told` hears which round has begun.
 pub fn repair(board: &mut Board, options: &Options, only: &[NetId], models: Option<&Models>, along: bool, told: impl Fn(usize)) -> Result<Repaired, EditError> {
@@ -129,39 +181,13 @@ pub fn repair(board: &mut Board, options: &Options, only: &[NetId], models: Opti
     }
     let original = board.clone();
     let of_groups = Options { only: Some(bad_groups.clone()), ..options.clone() };
-    let partner = |net: NetId| first.intent.net(net).partner;
     let mut buses: Vec<Bus> = before.clone();
     buses.iter_mut().for_each(|b| b.lines.retain(|l| bad_groups.contains(&l.with)));
-    let mut best = (harm(&buses), original.clone());
-    let mut tried = original.clone();
-    let mut has_changed = along;
-    // Lines that could not be made shorter.
-    let mut stuck: HashSet<NetId> = HashSet::new();
-    for round in 0..ROUNDS {
-        told(round);
-        let all = groups(&buses);
-        let nets: Vec<NetId> = all.iter().flat_map(|g| g.lines.keys().flatten().copied().chain([Some(g.with), partner(g.with)].into_iter().flatten())).collect();
-        let long = lengths(&tried, &nets);
-        let (goals, shorter) = goals(&all, &long, &stuck, only, partner);
-        if goals.is_empty() {
-            break;
-        }
-        let done = tune(&mut tried, &Ask::Each(goals.into_iter().collect()), &ecad_tune::Options { along: has_changed, ..Default::default() })?;
-        has_changed |= done.has_changed();
-        let too_long = done.all.iter().filter(|t| t.length > t.want.most).map(|t| t.want.nets[0]);
-        let new: Vec<NetId> = too_long.filter(|n| shorter.contains(n)).filter(|n| !stuck.contains(n)).collect();
-        if !done.has_changed() && new.is_empty() {
-            break;
-        }
-        stuck.extend(new);
-        buses = check(&advisor(&tried, Some(&first)), &tried, &of_groups, models);
-        let harm = harm(&buses);
-        if is_better(harm, best.0) {
-            best = (harm, tried.clone());
-        }
-        if harm.0 == 0 {
-            break;
-        }
+    let task = Task { first: &first, options: &of_groups, only, models, along, told: &told };
+    let mut best = task.rounds(&original, &buses, true)?;
+    // That seldom happens, and to look for it in each round takes most of the time.
+    if is_better(best.0, harm(&buses)) && ecad_tune::is_cut(&best.1, &original) {
+        best = task.rounds(&original, &buses, false)?;
     }
     let after = check(&advisor(&best.1, Some(&first)), &best.1, options, models);
     let is_worth = is_better(harm(&after), harm(&before));

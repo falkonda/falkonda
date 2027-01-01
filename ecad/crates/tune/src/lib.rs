@@ -45,11 +45,14 @@ pub struct Options {
     pub only: Option<HashSet<NetId>>,
     /// Makes it a part of the last step to undo.
     pub along: bool,
+    /// Doesn't look whether what it lays cuts an area apart, which takes most of the time. Who asks for that has to look
+    /// at the end, with `is_cut`.
+    pub trusts: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { tuning: Tuning::default(), again: false, rounds: 6, only: None, along: false }
+        Options { tuning: Tuning::default(), again: false, rounds: 6, only: None, along: false, trusts: false }
     }
 }
 
@@ -206,7 +209,9 @@ pub fn tune(board: &mut Board, ask: &Ask, options: &Options) -> Result<Done, Edi
         shapes = found.store_each(board, LABEL, has_changed)?;
         settle_nets(board);
         let new: Vec<NodeId> = shapes.iter().copied().flatten().collect();
-        gone = areas::keep_whole(board, &known, &before, &new, LABEL)?;
+        if !options.trusts {
+            gone = areas::keep_whole(board, &known, &before, &new, LABEL)?;
+        }
     }
     // Measured anew, not added up.
     let mut now = find(board);
@@ -224,7 +229,7 @@ pub fn tune(board: &mut Board, ask: &Ask, options: &Options) -> Result<Done, Edi
         now = find(board);
         bent.extend(which);
     }
-    if let Some(before) = unbent && areas::is_cut(board, &known, &before) {
+    if let Some(before) = unbent && !options.trusts && areas::is_cut(board, &known, &before) {
         *board = before;
         now = find(board);
         bent.clear();
@@ -259,6 +264,11 @@ pub fn tune_new(board: &mut Board, new: HashSet<NetId>) -> Result<(usize, usize)
     let done = room::look(board, done, &new, &options)?;
     let all = || done.all.iter().filter(|t| !t.want.is_open);
     Ok((all().filter(|t| t.is_good()).count(), all().count()))
+}
+
+/// Whether more connections are open than `before`, once the areas are filled.
+pub fn is_cut(board: &Board, before: &Board) -> bool {
+    areas::is_cut(board, &Known::of(before), before)
 }
 
 const LABEL: &str = "Match lengths";
