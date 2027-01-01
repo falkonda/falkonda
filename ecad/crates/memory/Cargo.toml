@@ -1,0 +1,20 @@
+[package]
+name = "ecad-memory"
+description = "How much time each line of a memory has to spare, and what takes the rest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-advice.workspace = true
+ecad-board.workspace = true
+ecad-channel.workspace = true
+ecad-intent.workspace = true
+ecad-roles.workspace = true
+ecad-rules.workspace = true
+ecad-shape.workspace = true
+ecad-tune.workspace = true
+
+[lints]
+workspace = true

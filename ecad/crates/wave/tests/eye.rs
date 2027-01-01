@@ -91,3 +91,37 @@ fn no_row_of_bits_is_worse_than_the_edges_say() {
     let height = least - most;
     assert!(height >= eye.height() - 1e-9 && height < eye.height() + 0.03, "{height} {}", eye.height());
 }
+
+/// Half of an edge through a resistor into a capacitor is there after ln 2 of its time. One that goes up and down all the
+/// time never gets to its ends, and so is there earlier.
+#[test]
+fn edges_arrive_when_they_should() {
+    let (bit, tau) = (0.4e-9, 0.25e-9);
+    let clocking = Clocking::new(bit, 10e-12, 10e-9);
+    let eye = Eye::of(&clocking, &clocking.pulse(&slow(tau, &clocking)), &[], 0.0);
+    let (once, always) = (tau * 2f64.ln(), tau * (2.0 / (1.0 + (-bit / tau).exp())).ln());
+    assert!((eye.edge - once).abs() < 1e-12, "{} {once}", eye.edge);
+    assert!((eye.beat - always).abs() < 1e-12, "{} {always}", eye.beat);
+
+    let after = |t: f64| if t > 0.0 { 1.0 - (-t / tau).exp() } else { 0.0 };
+    let each = |i: usize| after(i as f64 * bit / STEPS as f64);
+    let own = Edges { up: (0..16 * STEPS).map(each).collect(), down: (0..16 * STEPS).map(|i| 1.0 - each(i)).collect() };
+    let (same, _) = Eye::of_edges(&clocking, &own, &[], 0.0);
+    assert!((same.edge - once).abs() < 1e-12 && (same.beat - always).abs() < 1e-12, "{} {}", same.edge, same.beat);
+}
+
+/// The eye opens and shuts where its height says, and later and earlier with a neighbour.
+#[test]
+fn an_eye_tells_from_when_to_when_it_is_open() {
+    let clocking = Clocking::new(0.4e-9, 40e-12, 10e-9);
+    let pulse = clocking.pulse(&slow(0.05e-9, &clocking));
+    let other: Vec<f64> = pulse.iter().map(|v| 0.1 * v).collect();
+    let eye = Eye::of(&clocking, &pulse, &[other], 0.0);
+    let [calm, loud] = [true, false].map(|c| eye.times(0.3, c).unwrap());
+    assert!(calm[0] < loud[0] && loud[1] < calm[1], "{calm:?} {loud:?}");
+    let width = (loud[1] - loud[0]) / clocking.bit;
+    assert!((width - eye.width(0.3)).abs() < 2.5 / STEPS as f64, "{width} {}", eye.width(0.3));
+    // 30 % of the whole eye is there when 65 % of the edge are, which takes 1.05 of its time.
+    assert!((calm[0] - 1.05 * 0.05e-9).abs() < 4e-12, "{:e}", calm[0]);
+    assert!(eye.times(2.0, true).is_none());
+}

@@ -1386,6 +1386,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-memory",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -2143,6 +2144,20 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-memory"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-tune",
 ]
 
 [[package]]

@@ -29,6 +29,7 @@ mod eye;
 mod noise;
 mod quality;
 mod packed;
+mod memory;
 mod pairs;
 mod returns;
 mod vna;
@@ -977,6 +978,7 @@ pub fn run() -> ExitCode {
         ["noise", board, options @ ..] => noise::run(board, options),
         ["quality", words @ ..] => quality::run(words),
         ["returns", board, nets @ ..] => returns::run(board, nets),
+        ["memory", board, options @ ..] => memory::run(board, options),
         ["pairs", board, options @ ..] => pairs::run(board, options),
         ["vna", board, options @ ..] => vna::run(board, options),
         ["update", schematic, board, options @ ..] => update::run(schematic, board, options),

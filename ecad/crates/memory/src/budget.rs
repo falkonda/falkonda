@@ -1,0 +1,411 @@
+//! Adds up what takes the time of each line.
+
+use crate::numbers::{Level, Numbers, Takes, numbers};
+use crate::speed::{Controller, Own, Speed, speed};
+use ecad_advice::Advisor;
+use ecad_board::{Board, NetId};
+use ecad_channel::{Eyes, Models, Sight, Traffic, usual};
+use ecad_intent::{Duty, Lane, Memory, MemoryKind, MemoryPin};
+use std::collections::{BTreeMap, HashMap};
+
+/// Of half a clock, for commands: what Micron takes for a controller that says nothing, 200 ps on each side at
+/// DDR3-1600, and for the error of its clock, 30 ps.
+const COMMANDS: f64 = 230.0 / 1250.0;
+const PICO: f64 = 1e-12;
+
+#[derive(Clone, Default, Debug)]
+pub struct Options {
+    /// Of data lines, in millions of bits per second, for those who know better.
+    pub speed: Option<f64>,
+}
+
+/// What takes some of the time of a line, or gives some to it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Share {
+    /// From the edge of a bit to its middle, where it is read.
+    Half,
+    /// The moment to read is moved to where it suits the whole byte.
+    Moved,
+    /// What the chip that reads asks for.
+    Reader,
+    /// How inexact the chip that sends is.
+    Sender,
+    /// The line comes earlier or later than its strobe or clock.
+    Length,
+    /// The edge takes its time, and echoes of earlier bits shift it.
+    Echoes,
+    /// Lines beside it, and beside its strobe.
+    Neighbours,
+    /// The voltage that it is compared with is not exact.
+    Reference,
+}
+
+/// One line, one way.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Line {
+    /// Where it is received. A strobe or a clock has two nets.
+    pub nets: Vec<NetId>,
+    /// The parts that send and receive.
+    pub from: u32,
+    pub to: u32,
+    pub duty: Duty,
+    pub lane: Option<Lane>,
+    pub channel: Option<char>,
+    pub is_read: bool,
+    /// What is left over before and after the moment that it is read at, in picoseconds.
+    pub left: [f64; 2],
+    /// What the worse side is made of. All of them together are what is left.
+    pub shares: Vec<(Share, f64)>,
+    /// How much later it comes than the strobe or clock that it is read with.
+    pub late: f64,
+    /// It never gets to the volts that the reader asks for, whenever it is read.
+    pub is_shut: bool,
+    /// The neighbour that disturbs it the most, and its volts.
+    pub loudest: Option<(NetId, f64)>,
+    /// How much of its way could not be worked out, in millimetres.
+    pub unknown: f64,
+}
+
+impl Line {
+    /// On the worse side.
+    pub fn spare(&self) -> f64 {
+        self.left[0].min(self.left[1])
+    }
+
+    pub fn is_good(&self) -> bool {
+        self.spare() >= 0.0
+    }
+
+    /// Whether it has too little before it is read, so that it comes too late.
+    pub fn is_late(&self) -> bool {
+        self.left[0] < self.left[1]
+    }
+
+    pub fn share(&self, share: Share) -> f64 {
+        self.shares.iter().filter(|s| s.0 == share).map(|s| s.1).sum()
+    }
+}
+
+/// A memory with the chip that uses it.
+#[derive(Clone, Debug)]
+pub struct Bus {
+    pub memory: u32,
+    pub controller: Option<u32>,
+    pub kind: MemoryKind,
+    /// The supply of the lines, and whether the board says it.
+    pub volts: f64,
+    pub speed: Speed,
+    /// `None` if no numbers are known for the kind or the speed, so there is no verdict.
+    pub numbers: Option<Numbers>,
+    /// What is known of the controller.
+    pub known: Option<&'static Controller>,
+    /// The worst first.
+    pub lines: Vec<Line>,
+    /// Lines without copper all the way.
+    pub open: Vec<NetId>,
+}
+
+impl Bus {
+    pub fn is_good(&self) -> bool {
+        self.lines.iter().all(Line::is_good) && self.open.is_empty()
+    }
+
+    /// How long a bit of data lasts, in picoseconds.
+    pub fn bit(&self) -> f64 {
+        1e6 / self.speed.rate
+    }
+}
+
+/// What is known about a memory before its lines are looked at.
+struct Plan<'a> {
+    memory: &'a Memory,
+    controller: Option<u32>,
+    volts: f64,
+    speed: Speed,
+    known: Option<&'static Controller>,
+}
+
+fn plans<'a>(advisor: &'a Advisor, board: &Board, options: &Options) -> Vec<Plan<'a>> {
+    let all = advisor.intent.memories.iter().filter(|m| m.pins.iter().any(|p| p.duty == Duty::Strobe));
+    let each = all.map(|memory| {
+        let controller = controller(advisor, memory);
+        let value = |p: u32| board.footprints[p as usize].value();
+        let name = controller.map(value);
+        let known = name.and_then(Controller::named);
+        let speed = speed(memory.kind, value(memory.part), name, options.speed);
+        Plan { memory, controller, volts: volts(advisor, board, memory), speed, known }
+    });
+    each.collect()
+}
+
+/// The part that is on most data lines of a memory, and no memory itself.
+fn controller(advisor: &Advisor, memory: &Memory) -> Option<u32> {
+    let is_memory = |p: u32| advisor.intent.memories.iter().any(|m| m.part == p);
+    let mut count: BTreeMap<u32, usize> = BTreeMap::new();
+    for p in memory.pins.iter().filter(|p| p.duty == Duty::Data) {
+        let nets = advisor.intent.line(p.net).iter();
+        let mut parts: Vec<u32> = nets.flat_map(|n| &advisor.roles.nets[n.0 as usize].pads).map(|p| p.part).collect();
+        parts.sort_unstable();
+        parts.dedup();
+        parts.retain(|&p| !is_memory(p) && !ecad_channel::is_small(advisor.roles.parts[p as usize].kind));
+        parts.into_iter().for_each(|p| *count.entry(p).or_default() += 1);
+    }
+    count.into_iter().max_by_key(|&(_, n)| n).map(|(p, _)| p)
+}
+
+/// The supply of a memory's lines: what the names of its supplies say, else its part number, else what is usual.
+fn volts(advisor: &Advisor, board: &Board, memory: &Memory) -> f64 {
+    let range = match memory.kind {
+        MemoryKind::Ddr3 => 1.2..=1.6,
+        MemoryKind::Ddr4 => 1.1..=1.3,
+        _ => 1.0..=1.2,
+    };
+    let pads = &advisor.roles.parts[memory.part as usize].pads;
+    let told = pads.iter().filter_map(|p| advisor.intent.net(p.net).volts).find(|v| range.contains(v));
+    let name = board.footprints[memory.part as usize].value().to_uppercase();
+    let is_low = name.contains("DDR3L") || name.starts_with("MT41K") || name.starts_with("D25");
+    told.unwrap_or(match memory.kind {
+        MemoryKind::Ddr3 if is_low => 1.35,
+        MemoryKind::Ddr3 => 1.5,
+        MemoryKind::Ddr4 => 1.2,
+        _ => 1.1,
+    })
+}
+
+/// What goes over each line of a board with memories at the speeds that they really have.
+pub fn traffic<'a>(advisor: &'a Advisor, board: &Board, options: &Options) -> impl Fn(NetId, Option<Duty>) -> Option<Traffic> + Sync + use<'a> {
+    let mut own: HashMap<NetId, (f64, f64)> = HashMap::new();
+    for plan in plans(advisor, board, options) {
+        for p in &plan.memory.pins {
+            for &net in advisor.intent.line(p.net) {
+                own.insert(net, (plan.speed.rate * 1e6, plan.volts));
+            }
+        }
+    }
+    move |net, duty| {
+        let t = usual(advisor, net, duty)?;
+        let Some(&(speed, volts)) = own.get(&net) else { return Some(t) };
+        // What is usual stands for the quickest ones. A slower one has the same drivers with the same edges.
+        let data = usual(advisor, net, Some(Duty::Data)).map_or(t.speed, |d| d.speed);
+        let supply = match advisor.intent.net(net).bus {
+            ecad_intent::Bus::Memory(MemoryKind::Ddr3) => 1.5,
+            ecad_intent::Bus::Memory(MemoryKind::Ddr4) => 1.2,
+            _ => 1.1,
+        };
+        Some(Traffic { speed: speed * t.speed / data, volts: t.volts * volts / supply, ..t })
+    }
+}
+
+/// What is left over for each line of each memory on a board.
+pub fn check(advisor: &Advisor, board: &Board, options: &Options, models: Option<&Models>) -> Vec<Bus> {
+    let plans = plans(advisor, board, options);
+    if plans.is_empty() {
+        return Vec::new();
+    }
+    let eyes = Eyes::told(advisor, board, traffic(advisor, board, options), models);
+    let line_of = |n: NetId| advisor.intent.net(n).line;
+    let mut wanted: HashMap<u32, ()> = HashMap::new();
+    for p in plans.iter().flat_map(|p| &p.memory.pins).filter(|p| p.duty != Duty::Slow) {
+        wanted.insert(line_of(p.net), ());
+    }
+    let sights = eyes.sights(|nets| nets.iter().any(|&n| wanted.contains_key(&line_of(n))));
+    let mut seen: HashMap<(u32, u32, u32), &Sight> = HashMap::new();
+    for s in &sights {
+        for &n in &s.nets {
+            seen.insert((line_of(n), s.from, s.to), s);
+        }
+    }
+    let find = |net: NetId, from: u32, to: u32| seen.get(&(line_of(net), from, to)).copied();
+    let pin = |p: &MemoryPin, part: u32| advisor.roles.parts[part as usize].pads[p.pad as usize].function.to_uppercase();
+    // A memory never sends its masks.
+    let is_mask = |p: &MemoryPin, part: u32| pin(p, part).split('/').any(|n| n.contains("DM") || n.contains("DQM"));
+    plans.iter().map(|plan| plan.bus(&find, &|p| is_mask(p, plan.memory.part))).collect()
+}
+
+/// How inexact a sender is before and after the middle of the bit, and what the reader asks for.
+struct Chips<'a> {
+    sender: [f64; 2],
+    reader: &'a Takes,
+    /// For how much of a bit the reader looks later than the middle of what it is read with.
+    reference: f64,
+    half: f64,
+}
+
+/// A line before the moment to read it is known.
+struct Found {
+    /// By side. The time that is left and what it is made of.
+    sides: [(f64, Vec<(Share, f64)>); 2],
+    late: f64,
+    is_shut: bool,
+}
+
+impl Plan<'_> {
+    fn bus<'s>(&self, find: &impl Fn(NetId, u32, u32) -> Option<&'s Sight>, is_mask: &dyn Fn(&MemoryPin) -> bool) -> Bus {
+        let memory = self.memory;
+        let numbers = numbers(memory.kind, self.speed.rate, self.volts);
+        let mut bus = Bus {
+            memory: memory.part,
+            controller: self.controller,
+            kind: memory.kind,
+            volts: self.volts,
+            speed: self.speed.clone(),
+            numbers: None,
+            known: self.known,
+            lines: Vec::new(),
+            open: Vec::new(),
+        };
+        let (Some(controller), Some(n)) = (self.controller, numbers) else { return bus };
+        let bit = bus.bit();
+        let clock = 2.0 * bit;
+        let own = self.known.and_then(|k| k.own);
+        let is_trained = n.is_trained || self.known.is_some_and(|k| k.is_trained);
+        let hears = own.map(|o| heard(o, bit));
+        // A controller that says nothing is taken to be as exact as the memory itself.
+        let data = own.map_or(n.sends, |o| (o.data)(bit));
+        let commands = own.map_or([COMMANDS * clock; 2], |o| (o.commands)(clock));
+        let writes = Chips { sender: data, reader: &n.data, reference: n.reference, half: bit / 2.0 };
+        let reads = Chips { sender: n.sends, reader: hears.as_ref().unwrap_or(&n.data), reference: n.reference, half: bit / 2.0 };
+        let takes = Chips { sender: commands, reader: &n.commands, reference: n.reference, half: bit };
+
+        for lane in memory.lanes() {
+            let strobe = memory.of_lane(lane).find(|p| p.duty == Duty::Strobe && p.is_positive != Some(false));
+            for is_read in [false, true] {
+                let (from, to, chips) = if is_read { (memory.part, controller, &reads) } else { (controller, memory.part, &writes) };
+                let Some(strobe) = strobe.and_then(|s| find(s.net, from, to)) else { continue };
+                let mut all = Vec::new();
+                for p in memory.of_lane(lane).filter(|p| p.duty == Duty::Data && !(is_read && is_mask(p))) {
+                    match find(p.net, from, to) {
+                        Some(s) => all.push((s, chips.line(s, strobe, true))),
+                        None => bus.open.push(p.net),
+                    }
+                }
+                let moved = if is_trained { best_moment(&all.iter().map(|l| l.1.left()).collect::<Vec<_>>()) } else { 0.0 };
+                bus.lines.extend(all.into_iter().map(|(s, f)| f.told(s, Duty::Data, Some(lane), lane.channel, is_read, moved)));
+            }
+        }
+        for channel in memory.channels() {
+            let mut pins = memory.commands(channel);
+            let Some(c) = pins.find(|p| p.duty == Duty::Clock && p.is_positive != Some(false)) else { continue };
+            let Some(c) = find(c.net, controller, memory.part) else { continue };
+            for p in memory.commands(channel).filter(|p| p.duty == Duty::Command) {
+                match find(p.net, controller, memory.part) {
+                    Some(s) => {
+                        let found = takes.line(s, c, false);
+                        bus.lines.push(found.told(s, Duty::Command, None, channel, false, 0.0));
+                    }
+                    None => bus.open.push(p.net),
+                }
+            }
+        }
+        bus.open.sort_unstable();
+        bus.open.dedup();
+        bus.lines.sort_by(|a, b| a.spare().total_cmp(&b.spare()));
+        bus.numbers = Some(n);
+        bus
+    }
+}
+
+/// What a controller needs to see, as levels around the moment that it reads at.
+fn heard(own: Own, bit: f64) -> Takes {
+    let [before, after] = (own.hears)(bit).map(|ps| vec![Level { volts: 0.0, ps }]);
+    Takes { before: vec![before], after }
+}
+
+/// By how much later the whole byte is best read, in picoseconds: where the most lines are read well, and of those with
+/// the most to spare.
+fn best_moment(all: &[[f64; 2]]) -> f64 {
+    let mut best = (0, f64::NEG_INFINITY, 0.0);
+    for a in all {
+        for b in all {
+            let moved = (b[1] - a[0]) / 2.0;
+            let spares = || all.iter().map(|l| (l[0] + moved).min(l[1] - moved));
+            let count = spares().filter(|s| *s >= 0.0).count();
+            let least = spares().filter(|s| count == 0 || *s >= 0.0).fold(f64::INFINITY, f64::min);
+            if (count, least) > (best.0, best.1) {
+                best = (count, least, moved);
+            }
+        }
+    }
+    best.2
+}
+
+impl Chips<'_> {
+    /// Adds up both sides of a line that is read with a strobe or a clock. `is_strobe`: one that begins anew each time.
+    fn line(&self, s: &Sight, with: &Sight, is_strobe: bool) -> Found {
+        let ps = |seconds: f64| seconds / PICO;
+        let (own, edge) = (&s.eye, &with.eye);
+        // A strobe that goes up and down all the time has its edges elsewhere than its first one.
+        let first = if is_strobe { edge.edge } else { edge.beat };
+        let middle = ps(edge.beat);
+        let apart = [middle - ps(edge.beat.min(first)), ps(edge.beat.max(first)) - middle];
+        // Neighbours shift the edge of the strobe too.
+        let shift = |side: usize| match (edge.times(0.0, true), edge.times(0.0, false)) {
+            (Some(calm), Some(loud)) => ps(loud[side] - calm[side]).abs(),
+            _ => self.half,
+        };
+        let arrives = ps(own.edge);
+        let mut is_shut = false;
+        let mut side = |k: usize, levels: &[Level]| -> (f64, Vec<(Share, f64)>) {
+            let sign = [1.0, -1.0][k];
+            let jitter = shift(k);
+            let each = levels.iter().map(|l| {
+                // How long before the edge that reads it, or after it, a level is kept.
+                let time = |volts: f64, is_calm: bool| own.times(2.0 * volts, is_calm).map(|t| ps(t[k]));
+                let calm = time(l.volts, true);
+                let exact = time(l.volts + self.reference, true);
+                let loud = time(l.volts + self.reference, false);
+                let bound = arrives + k as f64 * 2.0 * self.half;
+                // What never gets there is lost for the whole time.
+                let lost = bound + sign * 2.0 * self.half;
+                is_shut |= loud.is_none();
+                let (calm, exact, loud) = (calm.unwrap_or(lost), exact.unwrap_or(lost), loud.unwrap_or(lost));
+                let shares = vec![
+                    (Share::Half, self.half),
+                    (Share::Reader, -l.ps),
+                    (Share::Sender, -self.sender[k]),
+                    (Share::Length, sign * (middle - arrives)),
+                    (Share::Echoes, -sign * (calm - bound) - apart[k]),
+                    (Share::Reference, -sign * (exact - calm)),
+                    (Share::Neighbours, -sign * (loud - exact) - jitter),
+                ];
+                (shares.iter().map(|s| s.1).sum::<f64>(), shares)
+            });
+            each.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap_or((f64::INFINITY, Vec::new()))
+        };
+        let before = self.reader.before.iter().map(|c| side(0, c)).max_by(|a, b| a.0.total_cmp(&b.0));
+        let sides = [before.unwrap_or((f64::INFINITY, Vec::new())), side(1, &self.reader.after)];
+        Found { sides, late: arrives - middle, is_shut }
+    }
+}
+
+impl Found {
+    fn left(&self) -> [f64; 2] {
+        [self.sides[0].0, self.sides[1].0]
+    }
+
+    fn told(self, s: &Sight, duty: Duty, lane: Option<Lane>, channel: Option<char>, is_read: bool, moved: f64) -> Line {
+        let left = self.left();
+        let left = [left[0] + moved, left[1] - moved];
+        let worse = usize::from(left[1] < left[0]);
+        let [before, after] = self.sides;
+        let mut shares = if worse == 0 { before.1 } else { after.1 };
+        if moved != 0.0 {
+            shares.insert(1, (Share::Moved, [moved, -moved][worse]));
+        }
+        Line {
+            nets: s.nets.clone(),
+            from: s.from,
+            to: s.to,
+            duty,
+            lane,
+            channel,
+            is_read,
+            left,
+            shares,
+            late: self.late,
+            is_shut: self.is_shut,
+            loudest: s.noises.first().copied(),
+            unknown: s.unknown,
+        }
+    }
+}

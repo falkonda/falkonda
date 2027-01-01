@@ -38,6 +38,8 @@ const ECHOES: f64 = 12.0;
 const SLOWEST: f64 = 7.5e-12;
 /// The way from the ball of a chip to its silicon, where the footprint does not tell, in ohms.
 const PACKAGE: f64 = 50.0;
+/// Half of a usual edge is there so many times its length, from 10 % to 90 %, after the driver began.
+pub(crate) const LATE: f64 = 3.0 / 2.563;
 /// What a part against static discharge holds: for slow lines, and for those of 1 Gbit/s and more.
 const PROTECTION: [f64; 2] = [2e-12, 0.5e-12];
 /// What comes through as less than this part of what was sent has no way at all.
@@ -192,10 +194,19 @@ impl<'a> Eyes<'a> {
         models: Option<&'a Models>,
     ) -> Eyes<'a> {
         let traffic = |net: NetId, duty: Option<Duty>| {
-            let bus = advisor.intent.line(net).iter().map(|&n| advisor.intent.net(n).bus);
-            let traffic = bus.filter_map(|b| Traffic::of(b, duty)).next()?;
+            let traffic = usual(advisor, net, duty)?;
             Some(speed(net).map_or(traffic, |s| traffic.at(s)))
         };
+        Eyes::told(advisor, board, traffic, models)
+    }
+
+    /// `traffic` says what goes over each line, and `None` for those to leave out. What is usual: [`usual`].
+    pub fn told(
+        advisor: &'a Advisor,
+        board: &Board,
+        traffic: impl Fn(NetId, Option<Duty>) -> Option<Traffic> + Sync,
+        models: Option<&'a Models>,
+    ) -> Eyes<'a> {
         let signals = Signal::all(advisor, board, &traffic, models);
         let mut lasting: HashMap<(u64, u64), f64> = HashMap::new();
         for s in &signals {
@@ -396,6 +407,12 @@ impl<'a> Eyes<'a> {
     pub fn advisor(&self) -> &Advisor {
         self.advisor
     }
+}
+
+/// What is usual for the bus of a net. `duty` is what it does at a memory.
+pub fn usual(advisor: &Advisor, net: NetId, duty: Option<Duty>) -> Option<Traffic> {
+    let mut bus = advisor.intent.line(net).iter().map(|&n| advisor.intent.net(n).bus);
+    bus.find_map(|b| Traffic::of(b, duty))
 }
 
 /// How long echoes go to and fro on a signal, in seconds.
@@ -636,7 +653,10 @@ impl Signal {
             let nodes: Vec<Node> = way.ports.iter().map(|p| p.at).collect();
             let edges = way.ends.play(&self.channel, &nodes, &way.traffic, step_of(clocking.bit), lasts(self));
             if let Some(edges) = edges {
-                let (eye, levels) = Eye::of_edges(clocking, &edges, together, more);
+                let (mut eye, levels) = Eye::of_edges(clocking, &edges, together, more);
+                // Counted from when half of the edge leaves the driver, as for usual values.
+                let late = way.ends.sends.first().map_or(LATE * way.traffic.edge, |s| s.late);
+                [&mut eye.delay, &mut eye.edge, &mut eye.beat].into_iter().for_each(|t| *t -= late);
                 return (eye, Some(levels));
             }
         }

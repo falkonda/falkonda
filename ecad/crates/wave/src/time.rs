@@ -112,6 +112,14 @@ pub struct Eye {
     pub noise: f64,
     /// From the start of the bit at the driver to the middle of the eye, in seconds.
     pub delay: f64,
+    /// The same as [`Eye::open`] for two bits, so that it shows how the eye shuts on both sides, and what neighbours
+    /// take of it at each place. How long a bit lasts.
+    pub wide: Vec<[f64; 2]>,
+    pub bit: f64,
+    /// When half of a lone edge is there, in seconds after it left the driver. And the same for one of a line that goes
+    /// up and down with every bit for a long time, as clocks do.
+    pub edge: f64,
+    pub beat: f64,
 }
 
 impl Eye {
@@ -129,12 +137,12 @@ impl Eye {
         // energy of a bit is the largest.
         let window = |start: usize| -> f64 { (0..STEPS).map(|i| own[(start + i) % own.len()]).sum() };
         let start = (0..own.len()).max_by(|&a, &b| window(a).total_cmp(&window(b))).unwrap_or(0);
-        let noise: Vec<f64> = (0..STEPS).map(|at| more + others.iter().map(|o| sum(o, at)).sum::<f64>()).collect();
+        let noise_at: Vec<f64> = (0..STEPS).map(|at| more + others.iter().map(|o| sum(o, at)).sum::<f64>()).collect();
         let each = (0..STEPS).map(|i| {
             let here = (start + i) % own.len();
             let main = own[here];
             let echoes = sum(own, here % STEPS) - main.abs();
-            (main, echoes, noise[here % STEPS])
+            (main, echoes, noise_at[here % STEPS])
         });
         let each: Vec<(f64, f64, f64)> = each.collect();
         let open: Vec<f64> = each.iter().map(|(m, e, n)| m - e - n).collect();
@@ -145,13 +153,38 @@ impl Eye {
         let to = (best..STEPS).take_while(is_open).last().unwrap_or(best);
         let middle = (from + to) / 2;
         let (full, echoes, noise) = each[middle];
-        let turned = (0..STEPS).map(|i| {
-            let at = middle as i64 + i as i64 - STEPS as i64 / 2;
-            if (0..STEPS as i64).contains(&at) { open[at as usize] } else { f64::MIN.max(-full.abs()) }
-        });
+        let turned = |values: &dyn Fn(usize) -> f64, none: f64| -> Vec<f64> {
+            let at = |i: usize| (middle + i).checked_sub(STEPS / 2).filter(|&at| at < STEPS);
+            (0..STEPS).map(|i| at(i).map_or(none, values)).collect()
+        };
         // The pulse waits one bit before it begins.
         let delay = ((start + middle) as f64 / STEPS as f64 - 1.0) * clocking.bit;
-        Eye { open: turned.collect(), full, echoes, noise, delay }
+        // All bits one after the other are an edge that stays up.
+        let mut step = own.to_vec();
+        (STEPS..step.len()).for_each(|i| step[i] += step[i - STEPS]);
+        let wide = (0..2 * STEPS).map(|i| {
+            let here = (start + middle + i + own.len() - STEPS) % own.len();
+            let noise = noise_at[here % STEPS];
+            [own[here] + own[here].abs() - sum(own, here % STEPS) - noise, noise]
+        });
+        let wide = wide.collect();
+        let end = step[step.len() - STEPS..].iter().sum::<f64>() / STEPS as f64;
+        let half = crossing(&step, end / 2.0).unwrap_or(0.0);
+        // Every second bit, on and on.
+        let twice = 2 * STEPS;
+        let round: Vec<f64> = (0..2 * twice).map(|i| own.iter().skip(i % twice).step_by(twice).sum()).collect();
+        let time = |place: f64| (place / STEPS as f64 - 1.0) * clocking.bit;
+        Eye {
+            open: turned(&|at| open[at], f64::MIN.max(-full.abs())),
+            full,
+            echoes,
+            noise,
+            delay,
+            wide,
+            bit: clocking.bit,
+            edge: time(half),
+            beat: time(beat(&round, end / 2.0, half)),
+        }
     }
 
     /// The height in the middle.
@@ -166,6 +199,20 @@ impl Eye {
         self.open.windows(count).map(least).fold(f64::MIN, f64::max)
     }
 
+    /// From when to when the eye is as high as `height`, in seconds after the start of the bit at the driver, and if
+    /// `is_calm` as if there were no neighbours. `None` if it is never as high.
+    pub fn times(&self, height: f64, is_calm: bool) -> Option<[f64; 2]> {
+        let high = |i: usize| self.wide[i][0] + if is_calm { self.wide[i][1] } else { 0.0 };
+        let all = self.wide.len();
+        let best = (STEPS / 2..all - STEPS / 2).max_by(|&a, &b| high(a).total_cmp(&high(b))).filter(|&b| high(b) >= height)?;
+        let from = (0..=best).rev().take_while(|&i| high(i) >= height).last()?;
+        let to = (best..all).take_while(|&i| high(i) >= height).last()?;
+        let part = |inner: usize, outer: usize| (high(inner) - height) / (high(inner) - high(outer));
+        let first = from as f64 - if from > 0 { part(from, from - 1) } else { 0.0 };
+        let last = to as f64 + if to + 1 < all { part(to, to + 1) } else { 0.0 };
+        Some([first, last].map(|i| self.delay + (i / STEPS as f64 - 1.0) * self.bit))
+    }
+
     /// For which part of a bit the eye is higher than `height`.
     pub fn width(&self, height: f64) -> f64 {
         let is_open = |i: &usize| self.open[*i] >= height;
@@ -173,6 +220,25 @@ impl Eye {
         let after = (STEPS / 2..STEPS).take_while(is_open).count();
         (before + after) as f64 / STEPS as f64
     }
+}
+
+/// Where values first go over `level`, between two of them.
+fn crossing(values: &[f64], level: f64) -> Option<f64> {
+    let is_over = |v: f64| (v >= level) == (level >= values[0]);
+    let i = (1..values.len()).find(|&i| is_over(values[i]))?;
+    Some(i as f64 - (values[i] - level) / (values[i] - values[i - 1]))
+}
+
+/// Where a line that goes up and down all the time goes up over `level`, nearest to `half`. `round` holds it twice.
+fn beat(round: &[f64], level: f64, half: f64) -> f64 {
+    let long = round.len() as f64 / 2.0;
+    let ups = (1..round.len()).filter(|&i| round[i - 1] < level && round[i] >= level);
+    let each = ups.map(|i| i as f64 - (round[i] - level) / (round[i] - round[i - 1]));
+    let off = |place: f64| {
+        let off = (place - half).rem_euclid(long);
+        if off > long / 2.0 { off - long } else { off }
+    };
+    each.map(off).min_by(|a, b| a.abs().total_cmp(&b.abs())).map_or(half, |off| half + off)
 }
 
 /// The most that a neighbour can do with any bits, at the worst time.
@@ -305,6 +371,22 @@ impl Eye {
         let middle = (from + to) / 2;
         let (levels, full, noise) = each[middle];
         let shut = f64::MIN.max(-full.abs());
+        let rests = own.rests();
+        let level = (rests[0] + rests[1]) / 2.0;
+        let edges = [&own.up, &own.down].map(|e| crossing(e, level).unwrap_or(0.0));
+        let half = (edges[0] + edges[1]) / 2.0;
+        // So many bits that all that came before the last two is gone.
+        let count = 2 * long.div_ceil(2 * STEPS) + 2;
+        let bits: Vec<bool> = (0..count + 2).map(|i| i % 2 == 0).collect();
+        let wide = (0..2 * STEPS).map(|i| {
+            // Nothing is there before the driver begins.
+            let here = (start + middle + i).checked_sub(STEPS);
+            let noise = each[(middle + i) % STEPS].2;
+            [here.map_or(shut, |here| own.worst(true, here) - own.worst(false, here) - noise), noise]
+        });
+        let wide = wide.collect();
+        let time = |place: f64| place / STEPS as f64 * clocking.bit;
+        let (edge, beat) = (time(half), time(beat(&own.follow(&bits)[(count - 2) * STEPS..], level, half)));
         let turned = |i: usize| (i + middle).checked_sub(STEPS / 2).filter(|&at| at < STEPS);
         let volts = |i: usize| {
             let at = turned(i).unwrap_or(if i < STEPS / 2 { 0 } else { STEPS - 1 });
@@ -316,6 +398,10 @@ impl Eye {
             echoes: full - (levels[1] - levels[0]),
             noise,
             delay: (start + middle) as f64 / STEPS as f64 * clocking.bit,
+            wide,
+            bit: clocking.bit,
+            edge,
+            beat,
         };
         (eye, (0..STEPS).map(volts).collect())
     }

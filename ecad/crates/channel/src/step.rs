@@ -1,7 +1,7 @@
 //! What comes out at each receiver when a chip switches its line once. From that follows what any ones and zeros
 //! become, such as those of a board that runs in the simulation: a line only adds up what goes in.
 
-use crate::eye::{Signal, Way, lasts};
+use crate::eye::{LATE, Signal, Way, lasts};
 use crate::models::Models;
 use crate::pins::Named;
 use crate::traffic::Traffic;
@@ -151,7 +151,7 @@ fn real(s: &Signal, w: &Way) -> Option<Step> {
     let all = edges.up.iter().chain(&edges.down);
     let peaks = all.fold([f64::INFINITY, f64::NEG_INFINITY], |p, v| [p[0].min(*v), p[1].max(*v)]);
     let sender = w.ends.sends.first();
-    let late = sender.map_or(3.0 / 2.563 * w.traffic.edge, |s| s.late);
+    let late = sender.map_or(LATE * w.traffic.edge, |s| s.late);
     let skip = ((late / every).round() as usize).min(edges.up.len() / 2);
     let step = |is_up: bool| {
         let volts = if is_up { &edges.up } else { &edges.down };
