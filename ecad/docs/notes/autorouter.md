@@ -114,8 +114,10 @@ places of their pads (`stand.rs`), moved, turned, mirrored or on the other side:
   it), plus what has no room in the others. A circuit that somebody routed by hand goes before all others, also if it costs more; what somebody
   laid in the others stays as it is. Trap: the first version counted how many pads a circuit's own tracks join. That took the circuit with the *most* copper, as others had left the same to areas: 43 vias more on issue14559 instead of 9 less.
 - Each piece of the model that keeps all rules in a copy (`World::fits`) replaces the copy's own. Pieces without room are left out, and both lines of a pair with them. What is in the way of
-  new pieces goes, and the usual router lays what is open then, with all equal copper fixed. Loose ends are cut last: with what was left of them the way around is cheaper (issue14559 7725 instead of 7783).
+  new pieces goes, and the usual router lays what is open then, with all equal copper fixed. Loose ends are cut first, as the copies
+  would be led back to their old tracks by them (garland 86 % equal instead of 96). If that makes the board dearer or a fast signal longer, it tries once more with them (D0+ of issue22826).
 - What only a copy has stays: tracks at pads that are free in the model, or at parts it lacks. Trap: they were taken away like the rest and laid anew, and issue14559 had its USB lines apart.
+  Vias between areas lead to no pad, but they do follow the model (multichannel_mixer lost 28 equal ones when they did not).
   Pairs and fast signals that lead past a copy don't make way either (`stays` in `lay_alike`).
 - Where most of a board is equal circuits (at least half of its tracks), the second round for fewer vias (`fewer.rs`) starts with the tracks of one circuit in all of them, and only the rest is
   laid anew. That takes less time and costs less on multichannel_mixer. With fewer equal tracks it was slower and not better (issue22826 10 s, issue14559 19 s more).

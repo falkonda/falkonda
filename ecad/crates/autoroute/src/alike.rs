@@ -385,11 +385,12 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     let mut pads_on: HashMap<NetId, usize> = HashMap::new();
     board.footprints.iter().flat_map(|f| &f.pads).filter(|p| p.net != NetId::NONE).for_each(|p| *pads_on.entry(p.net).or_default() += 1);
     // What leads only to pads that are free in the circuit `j`, or not there, is `i`'s own. So is what it keeps for the sake of others.
+    // Vias between areas lead to no pad at all.
     let is_own = |i: usize, j: usize, r: &ecad_repeat::Run| {
         let leads_on = |part: usize, pad: &ecad_board::Pad| board.footprints[part].pads.iter().any(|q| q.number == pad.number && pads_on.get(&q.net).is_some_and(|n| *n > 1));
         let there = |part: usize| twins[i].parts.iter().position(|p| *p == Some(part)).and_then(|s| twins[j].parts[s]);
         let is_there = |p: &(usize, usize)| there(own[i].parts[p.0]).is_some_and(|q| leads_on(q, &board.footprints[own[i].parts[p.0]].pads[p.1]));
-        banned.contains_key(&(group, i, r.net)) || !r.pads.iter().any(is_there)
+        banned.contains_key(&(group, i, r.net)) || !r.pads.is_empty() && !r.pads.iter().any(is_there)
     };
     // Their own copper goes, or makes way.
     let is_always_own = |i: usize, r: &ecad_repeat::Run| (0..twins.len()).all(|j| j == i || is_own(i, j, r));
@@ -476,7 +477,7 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     Some(((best, told), most > 0))
 }
 
-/// Takes away what is too close to tracks that are alike now. What hangs loose then is often of use for the way around.
+/// Takes away what is too close to tracks that are alike now.
 fn clear(task: &Task, fixed: &World, state: &mut State) -> usize {
     let mut world = fixed.clone();
     let tracks = state.tracks.iter().filter(|t| t.of.is_some()).filter_map(|t| piece_of_track(task, &t.is));
@@ -751,6 +752,8 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
     let mut banned = Banned::new();
     let mut near = NEAR.into_iter();
     let mut cheaper = 0..CHEAPER;
+    // Without the loose ends of their old tracks they become more alike. With them, fast signals more often keep a short way.
+    let mut keeps_ends = false;
     loop {
         let mut state = State::of(out);
         let (mut told, mut kept, mut by_hand) = (Vec::new(), Vec::new(), false);
@@ -762,6 +765,9 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
             }
         }
         let gone = clear(&task, &fixed, &mut state);
+        if !keeps_ends {
+            trim(board, &task, &mut state, &[], true);
+        }
         say(format!("{} groups are alike, {gone} pieces are in the way", kept.len()));
         let own = Race::new((steps / PART).max(LEAST)).part(&watch.quiet_part());
         let new = finished(board, rules, &task, plan, &own, &state, out);
@@ -776,7 +782,14 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
                     let all = if round > 0 { ban_all(board, &task, &groups, &harmed, &mut banned) } else { 0 };
                     all + ban_dear(board, &task, &state, &harmed, [&out.copper, &new.copper], &mut banned)
                 };
-                if !(is_worth_it && harmed.is_empty()) && !watch.is_late() && cheaper.next().is_some_and(|round| give_way(round) > 0) {
+                let is_good = is_worth_it && harmed.is_empty();
+                if !is_good && !keeps_ends && !watch.is_late() {
+                    say("once more with the loose ends".into());
+                    keeps_ends = true;
+                    continue;
+                }
+                keeps_ends = false;
+                if !is_good && !watch.is_late() && cheaper.next().is_some_and(|round| give_way(round) > 0) {
                     say(format!("{} nets of circuits have ways of their own", banned.len()));
                     continue;
                 }
