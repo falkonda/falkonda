@@ -1406,6 +1406,7 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-keys",
+ "ecad-letters",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
@@ -1470,6 +1471,7 @@ dependencies = [
  "rayon",
  "rfd",
  "serde_json",
+ "unicode-script",
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
@@ -2453,6 +2455,10 @@ dependencies = [
  "ecad-say",
  "ecad-sexpr",
 ]
+
+[[package]]
+name = "ecad-letters"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-library"
@@ -5479,6 +5485,7 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
+ "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",
