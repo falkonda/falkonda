@@ -43,8 +43,11 @@ impl<'a> Libraries<'a> {
 }
 
 impl<'a> Device<'a> {
+    /// The gates, each name once as in Eagle. In KiCad each gate lists the pins of all, so thousands would fill the memory.
     pub fn gates(self) -> impl Iterator<Item = &'a Node> {
-        self.set.list("gates", "gate")
+        const MOST_GATES: usize = 1000;
+        let mut seen = HashSet::new();
+        self.set.list("gates", "gate").filter(move |g| seen.insert(g.str("name"))).take(MOST_GATES)
     }
 
     /// The drawing of a gate.
