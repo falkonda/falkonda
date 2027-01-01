@@ -343,7 +343,15 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (
         Command::Ages,
         &[],
-        &["Lifetime", "Wear", "MTBF", "Reliability", "Battery life", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
+        &["Lifetime", "Wear", "MTBF", "Reliability", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
+    ),
+    (
+        Command::Battery,
+        &[],
+        &[
+            "Battery", "Runtime", "How long does the battery last", "Days", "mAh", "LiPo", "Coin cell", "Current consumption", "Power consumption", "Power budget",
+            "Low power", "Deep sleep", "Sleep current", "Quiescent current", "Standby", "Power profiler", "Energy",
+        ],
     ),
     (
         Command::Shocks,
@@ -687,7 +695,8 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Simulate, &[], &["Warm", "Hot", "Watts", "Voltage", "Loss", "Cooling", "Power and heat", "Power the board up, and see how warm it gets"]),
     (Command::Shocks, &[], &["Sparks and kicks", "Static electricity", "Touch it with a finger", "Shock", "Burned chip"]),
     (Command::Broken, &[], &["Break each part once", "What if a part breaks", "Is it safe", "What if it fails"]),
-    (Command::Ages, &[], &["What ages, and when", "How long does it last", "Years", "Old", "Warranty", "Empty battery"]),
+    (Command::Ages, &[], &["What ages, and when", "How long does it last", "Years", "Old", "Warranty"]),
+    (Command::Battery, &[], &["What empties the battery", "Empty battery"]),
     (Command::Analyzer, &[], &["Measure antennas and lines, as a network analyzer does", "Range of the radio", "Wi-Fi", "WLAN", "Bluetooth", "NFC"]),
     (Command::Space, &[], &["Picture", "Look at the board", "See the board in 3D", "Show the board in 3D, or flat again"]),
     (Command::Fit, &[], &["See everything", "Whole board", "Overview", "Show the whole board"]),

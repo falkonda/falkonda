@@ -13,6 +13,7 @@ mod rom;
 mod sio;
 
 use crate::esp::Memory;
+use crate::meter::{Phase, Spent};
 use crate::{Firmware, Pin, Stop};
 use cpu::{Cpu, Fault, Size};
 pub use legs::{is_pico, numbered, pin_of};
@@ -577,6 +578,18 @@ impl Pico {
         let sleeps = self.cpus.iter().all(|c| c.sleeps || c.is_off);
         let waited = self.w.parts.waited as f64 / TICKS;
         (self.w.parts.meter.charge(self.now(), waited), if sleeps { need.waits } else { need.works })
+    }
+
+    /// The same by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        self.weigh();
+        self.w.parts.meter.spent(self.now(), self.w.parts.waited as f64 / TICKS)
+    }
+
+    pub fn phase(&mut self) -> Phase {
+        self.weigh();
+        let sleeps = self.cpus.iter().all(|c| c.sleeps || c.is_off);
+        self.w.parts.meter.phase(sleeps)
     }
 
     /// Whether all its clocks stand still. That a program waits for the next beat of a timer is no sleep.

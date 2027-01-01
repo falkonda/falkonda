@@ -75,6 +75,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
+        Command::Battery => (4.6, "The board sleeps and wakes, and its battery empties. The bars say by what.", battery),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
@@ -1197,6 +1198,34 @@ fn ages(s: &mut Stage) {
         if is_gone {
             s.words([88.0, y - 6.0], words, 9.0, if i == 0 { theme::ERROR } else { theme::TEXT });
         }
+    }
+}
+
+/// A battery that empties in steps, each time the board wakes, and what took it.
+fn battery(s: &mut Stage) {
+    let time = s.since(0.3, 3.4);
+    // Three times awake: the level falls then, and hardly in between.
+    let gone: f32 = (0..3).map(|k| ((time - 0.12 - 0.3 * k as f32) / 0.08).clamp(0.0, 1.0)).sum::<f32>() / 3.0;
+    s.line(&[[14.0, 16.0], [54.0, 16.0], [54.0, 36.0], [14.0, 36.0], [14.0, 16.0]], 1.4, theme::TEXT);
+    s.line(&[[58.0, 22.0], [58.0, 30.0]], 2.4, theme::TEXT);
+    let full = 34.0 * (1.0 - 0.75 * gone);
+    s.line(&[[17.0, 26.0], [17.0 + full, 26.0]], 12.0, if gone > 0.9 { theme::WARNING } else { good() });
+    let mut wave = vec![[68.0, 34.0]];
+    for k in 0..3 {
+        let x = 68.0 + 58.0 * (0.12 + 0.3 * k as f32);
+        wave.extend([[x, 34.0], [x, 18.0], [x + 5.0, 18.0], [x + 5.0, 34.0]]);
+    }
+    wave.push([126.0, 34.0]);
+    let until = 68.0 + 58.0 * time;
+    wave.retain(|p| p[0] <= until);
+    let level = wave.last().map_or(34.0, |p| p[1]);
+    wave.push([until, level]);
+    s.line(&wave, 1.6, theme::TRACES[0].on(theme::GROUND));
+    for (i, (name, part)) in [("Processor", 0.8), ("Lamp", 0.3), ("Regulator", 0.12)].into_iter().enumerate() {
+        let y = 52.0 + 16.0 * i as f32;
+        s.words([14.0, y - 4.0], name, 8.0, theme::QUIET);
+        let long = (62.0 * part * gone).max(0.5);
+        s.line(&[[64.0, y], [64.0 + long, y]], 3.0, if i == 0 { theme::WARNING } else { theme::QUIET });
     }
 }
 

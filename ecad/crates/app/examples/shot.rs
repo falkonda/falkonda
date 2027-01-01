@@ -273,6 +273,14 @@ fn main() -> Outcome<()> {
                 }
                 run.settle(0.2);
             }
+            "battery" => {
+                run.settle(0.1);
+                while run.app.battery.is_busy() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    run.settle(0.02);
+                }
+                run.settle(0.2);
+            }
             "shocks" => {
                 run.settle(0.1);
                 while run.app.shocks.is_busy() {

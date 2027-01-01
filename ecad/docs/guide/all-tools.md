@@ -168,6 +168,7 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. |
 | **Failure analysis** | `Alt F12` | Breaks each part once: what dies, and whether your test finds it. |
 | **Lifetime** | `Alt A` | What ages, and when: relays, fans, batteries, lamps, memories. |
+| **Battery life** | `Alt B` | How many days a battery lasts with your real program, and what empties it. *After 0.8.0* |
 | **Network analyzer** | `F12` | Measures antennas, coils and fast lines |
 
 ## Look

@@ -235,6 +235,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. |
 | `ecad ages BOARD` | what wears out first, and when. |
+| `ecad battery BOARD` | how many days a battery lasts with the real program, and what would help; `--battery "LiPo 1200 mAh"`, `--program FILE`. *After 0.8.0* |
 | `ecad first BOARD` | the first switch-on of the real board: where to measure, and what is broken |
 
 ### Files for the factory

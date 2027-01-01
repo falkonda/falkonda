@@ -16,6 +16,7 @@ mod space;
 pub mod xtensa;
 
 use cores::{Codes, Cores};
+use crate::meter::{Phase, Spent};
 use crate::{Ask, Told, Firmware, Message, Pin, Stop, Tones};
 pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
@@ -63,7 +64,7 @@ impl EspKind {
         };
         let is = |w: &str| rest.contains(w);
         // Those with the flash in their case.
-        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") { 8 } else { 4 });
+        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") || is("MINI-02") { 8 } else { 4 });
         let flash = rest.split(['-', '_']).find_map(size).or_else(own).map(|n: usize| n << 20);
         // `N16R8`, `R2` or `FH4R2`, with the megabytes behind the R.
         let beside = |w: &str| {
@@ -279,12 +280,15 @@ impl Esp {
             if self.parts.rest.sleep == Sleep::Soon {
                 if self.parts.fall_asleep() {
                     self.reset_for_sleep();
+                } else {
+                    self.parts.see_pins(self.cores.now());
                 }
                 self.parts.hunger.is_new = true;
                 continue;
             }
             if self.parts.is_asleep() {
                 if self.parts.wakes_up() {
+                    self.parts.see_pins(self.cores.now());
                     self.parts.hunger.is_new = true;
                     continue;
                 }
@@ -325,6 +329,18 @@ impl Esp {
         let need = self.parts.hunger.meter.need;
         let amps = if self.cores.sleeps() { need.waits } else { need.works };
         (self.parts.hunger.meter.charge(self.now(), self.waited()), amps)
+    }
+
+    /// The same by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        self.weigh();
+        self.parts.hunger.meter.spent(self.now(), self.waited())
+    }
+
+    pub fn phase(&mut self) -> Phase {
+        self.weigh();
+        let sleeps = self.cores.sleeps();
+        self.parts.hunger.meter.phase(sleeps)
     }
 
     /// Whether nearly all of it is off until something wakes it.
