@@ -186,7 +186,12 @@ impl Wire {
             return 0;
         }
         let value = self.read(0, is_ap, at, board);
-        if is_ap { self.ports[0].buffer } else { value }
+        match at {
+            _ if is_ap => self.ports[0].buffer,
+            // `RDBUFF` has nothing to say here, as each answer comes with the next scan anyway.
+            0xC => 0,
+            _ => value,
+        }
     }
 
     fn written(&mut self, request: u32, ack: u32, data: u32, board: &mut Board) {

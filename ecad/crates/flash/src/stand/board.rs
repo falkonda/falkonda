@@ -35,6 +35,7 @@ pub struct Faults {
 pub struct Board {
     pub chip: Chip,
     pub core: Core,
+    quartz: Option<f64>,
     pub faults: Faults,
     /// Nobody may read its flash from outside.
     pub is_locked: bool,
@@ -56,19 +57,20 @@ pub struct Board {
 }
 
 impl Board {
-    /// One with this program on it, or an empty one.
-    pub fn new(chip: Chip, program: Option<&Firmware>) -> Result<Board, String> {
+    /// One with this program on it, or an empty one, and with a quartz of so many hertz.
+    pub fn new(chip: Chip, program: Option<&Firmware>, quartz: Option<f64>) -> Result<Board, String> {
         let core = match (program, &chip) {
-            (Some(firmware), _) => chip.start(firmware, None)?,
-            (None, Chip::Stm32(c)) => Core::Arm(Box::new(Arm::new(&[], *c, None))),
-            (None, Chip::Nrf(c)) => Core::Arm(Box::new(Arm::nrf(&[], *c, None, 0, &[]))),
-            (None, Chip::Pico) => Core::Pico(Box::new(ecad_mcu::Pico::new(&[], 2 << 20, None))),
+            (Some(firmware), _) => chip.start(firmware, quartz)?,
+            (None, Chip::Stm32(c)) => Core::Arm(Box::new(Arm::new(&[], *c, quartz))),
+            (None, Chip::Nrf(c)) => Core::Arm(Box::new(Arm::nrf(&[], *c, quartz, 0, &[]))),
+            (None, Chip::Pico) => Core::Pico(Box::new(ecad_mcu::Pico::new(&[], 2 << 20, quartz))),
             (None, _) => return Err("Only chips with a probe can be empty here.".to_owned()),
         };
         let time = core.now();
         Ok(Board {
             chip,
             core,
+            quartz,
             faults: Faults::default(),
             is_locked: false,
             count: 0,
@@ -250,7 +252,7 @@ impl Board {
 
     /// Everything on it is erased, and then it isn't locked any more.
     pub fn open(&mut self) {
-        let empty = Board::new(self.chip, None);
+        let empty = Board::new(self.chip, None, self.quartz);
         if let Ok(empty) = empty {
             self.core = empty.core;
             self.core.rest(self.time);

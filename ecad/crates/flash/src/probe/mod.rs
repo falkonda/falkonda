@@ -32,7 +32,15 @@ pub(crate) fn trouble(error: &(dyn Error + 'static)) -> Trouble {
         is_silent |= matches!(e.downcast_ref(), Some(DapError::NoAcknowledge));
         next = e.source();
     }
-    if is_silent { Trouble::Silent(LOOK) } else { Trouble::Said(error.to_string()) }
+    if is_silent {
+        return Trouble::Silent(LOOK);
+    }
+    // The lowest one says most.
+    let mut last = error;
+    while let Some(e) = last.source() {
+        last = e;
+    }
+    Trouble::Said(last.to_string())
 }
 
 pub(crate) fn from_io(io: &std::io::Error, what: &str) -> Trouble {

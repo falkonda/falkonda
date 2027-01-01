@@ -73,6 +73,7 @@ pub struct Arm {
     pub(super) chip: Chip,
     found: Found,
     is_locked: bool,
+    is_jtag: bool,
     /// What its flash held when it was read last.
     seen: Option<Vec<u8>>,
 }
@@ -137,6 +138,7 @@ impl Arm {
             chip: *chip,
             found: Found::default(),
             is_locked: false,
+            is_jtag: protocol == WireProtocol::Jtag,
             seen: None,
         };
         arm.look_who(dp == pico)?;
@@ -220,7 +222,19 @@ impl Arm {
     pub(super) fn memory<T>(&mut self, does: impl FnOnce(&mut dyn ArmMemoryInterface) -> Result<T, ArmError>) -> Done<T> {
         let ap = self.ap.clone();
         let mut memory = self.face().memory_interface(&ap).map_err(|e| trouble(&e))?;
-        does(&mut *memory).map_err(|e| trouble(&e))
+        let out = does(&mut *memory).map_err(|e| trouble(&e))?;
+        drop(memory);
+        if self.is_jtag {
+            // Over four wires an access that failed looks like any other, and the library doesn't ask.
+            let dp = self.ap.dp();
+            let now = Ctrl(self.face().read_raw_dp_register(dp, Ctrl::ADDRESS).map_err(|e| trouble(&e))?);
+            if now.sticky_err() {
+                // Written back, the bit takes itself away.
+                self.face().write_raw_dp_register(dp, Ctrl::ADDRESS, now.0).map_err(|e| trouble(&e))?;
+                return Err(Trouble::Said("the chip has nothing at this address".to_owned()));
+            }
+        }
+        Ok(out)
     }
 
     pub(super) fn word(&mut self, at: u32) -> Done<u32> {
