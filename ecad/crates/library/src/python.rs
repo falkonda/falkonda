@@ -2,6 +2,7 @@
 //! this program, as nobody needs all of its builds.
 
 use crate::{outside, own_folder};
+use ecad_say::{Told, say};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Error, ErrorKind, Result};
@@ -142,8 +143,8 @@ impl Python {
         }
         let bytes = outside::read(self.address, 0, self.size + 1)?;
         if !self.is_right(&bytes) {
-            let why = "MicroPython didn't arrive as it should. Try again.";
-            return Err(Error::new(ErrorKind::InvalidData, why));
+            let why = say!("MicroPython didn't arrive as it should. Try again.");
+            return Err(Error::new(ErrorKind::InvalidData, Told(why)));
         }
         if let Some(file) = self.file() {
             // Without a place to keep it, it is loaded again next time.

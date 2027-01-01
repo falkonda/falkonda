@@ -150,7 +150,7 @@ fn seen(own: &Path) -> Seen {
         let team = match Team::peek(&one.folder) {
             Ok(team) => team,
             Err(e) => {
-                out.notes.push((one.name, e.to_string().into()));
+                out.notes.push((one.name, Said::of(&e)));
                 continue;
             }
         };

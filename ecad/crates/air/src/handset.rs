@@ -2,6 +2,7 @@
 //! and reads, writes and listens, as every such app does.
 
 use ecad_mcu::{Address, Ask, Shown, Told};
+use ecad_say::{Said, say, word};
 use std::collections::VecDeque;
 
 /// Seconds after which somebody who doesn't show itself any more is gone.
@@ -72,11 +73,16 @@ impl Kind {
         self.name().map_or_else(|| self.to_string(), str::to_owned)
     }
 
+    /// The same for the window.
+    pub fn title(&self) -> Said {
+        self.name().map_or_else(|| Said::name(self.to_string()), Said::known)
+    }
+
     /// Its name, if it is one of those that the Bluetooth SIG or many programs use.
     pub fn name(&self) -> Option<&'static str> {
         /// The long ones by their first four bytes, as they are written.
         const OWN: [(u32, &str); 3] =
-            [(0x6E40_0001, "Serial port"), (0x6E40_0002, "Text to the board"), (0x6E40_0003, "Text from the board")];
+            [(0x6E40_0001, word!("Serial port")), (0x6E40_0002, word!("Text to the board")), (0x6E40_0003, word!("Text from the board"))];
         match self {
             Kind::Known(number) => KNOWN.iter().find(|k| k.0 == *number).map(|k| k.1),
             Kind::Own(b) => {
@@ -90,47 +96,47 @@ impl Kind {
 }
 
 const KNOWN: [(u16, &str); 41] = [
-    (0x1800, "About the device"),
-    (0x1801, "Changes of the services"),
-    (0x1802, "Alarm at once"),
-    (0x1805, "Time"),
-    (0x1809, "Thermometer"),
-    (0x180A, "Maker and model"),
-    (0x180D, "Heart rate"),
-    (0x180F, "Battery"),
-    (0x1812, "Keyboard, mouse or gamepad"),
-    (0x1815, "Inputs and outputs"),
-    (0x1816, "Bicycle"),
-    (0x181A, "Weather and air"),
-    (0x2A00, "Name"),
-    (0x2A01, "What it looks like"),
-    (0x2A04, "Wished times"),
-    (0x2A05, "Services changed"),
-    (0x2A06, "Alarm"),
-    (0x2A19, "Charge of the battery"),
-    (0x2A1C, "Temperature of a body"),
-    (0x2A23, "Number of the system"),
-    (0x2A24, "Model"),
-    (0x2A25, "Serial number"),
-    (0x2A26, "Version of the firmware"),
-    (0x2A27, "Version of the hardware"),
-    (0x2A28, "Version of the software"),
-    (0x2A29, "Maker"),
-    (0x2A2B, "Time now"),
-    (0x2A37, "Beats"),
-    (0x2A38, "Where it is worn"),
-    (0x2A39, "Orders for the heart rate"),
-    (0x2A56, "Digital"),
-    (0x2A58, "Analog"),
-    (0x2A5B, "Wheel and crank"),
-    (0x2A6D, "Air pressure"),
-    (0x2A6E, "Temperature"),
-    (0x2A6F, "Humidity"),
-    (0x2A76, "Ultraviolet light"),
-    (0x2A77, "Brightness of the sun"),
-    (0x2AA6, "Can hide its address"),
-    (0x2B29, "What the phone can"),
-    (0x2B3A, "What the board can"),
+    (0x1800, word!("About the device")),
+    (0x1801, word!("Changes of the services")),
+    (0x1802, word!("Alarm at once")),
+    (0x1805, word!("Time")),
+    (0x1809, word!("Thermometer")),
+    (0x180A, word!("Maker and model")),
+    (0x180D, word!("Heart rate")),
+    (0x180F, word!("Battery")),
+    (0x1812, word!("Keyboard, mouse or gamepad")),
+    (0x1815, word!("Inputs and outputs")),
+    (0x1816, word!("Bicycle")),
+    (0x181A, word!("Weather and air")),
+    (0x2A00, word!("Name")),
+    (0x2A01, word!("What it looks like")),
+    (0x2A04, word!("Wished times")),
+    (0x2A05, word!("Services changed")),
+    (0x2A06, word!("Alarm")),
+    (0x2A19, word!("Charge of the battery")),
+    (0x2A1C, word!("Temperature of a body")),
+    (0x2A23, word!("Number of the system")),
+    (0x2A24, word!("Model")),
+    (0x2A25, word!("Serial number")),
+    (0x2A26, word!("Version of the firmware")),
+    (0x2A27, word!("Version of the hardware")),
+    (0x2A28, word!("Version of the software")),
+    (0x2A29, word!("Maker")),
+    (0x2A2B, word!("Time now")),
+    (0x2A37, word!("Beats")),
+    (0x2A38, word!("Where it is worn")),
+    (0x2A39, word!("Orders for the heart rate")),
+    (0x2A56, word!("Digital")),
+    (0x2A58, word!("Analog")),
+    (0x2A5B, word!("Wheel and crank")),
+    (0x2A6D, word!("Air pressure")),
+    (0x2A6E, word!("Temperature")),
+    (0x2A6F, word!("Humidity")),
+    (0x2A76, word!("Ultraviolet light")),
+    (0x2A77, word!("Brightness of the sun")),
+    (0x2AA6, word!("Can hide its address")),
+    (0x2B29, word!("What the phone can")),
+    (0x2B3A, word!("What the board can")),
 ];
 
 impl std::fmt::Display for Kind {
@@ -195,40 +201,45 @@ impl Value {
         self.says.clone().or(self.kind.name().map(str::to_owned)).unwrap_or_else(|| self.kind.to_string())
     }
 
+    /// The same for the window.
+    pub fn title(&self) -> Said {
+        self.says.clone().map_or_else(|| self.kind.title(), Said::name)
+    }
+
     /// What it is now, in words.
-    pub fn words(&self) -> Option<String> {
+    pub fn words(&self) -> Option<Said> {
         self.now.as_ref().map(|now| words(&self.kind, now))
     }
 }
 
 /// Bytes as people read them: by their kind if everybody knows it, or as text, or as they are.
-pub fn words(kind: &Kind, bytes: &[u8]) -> String {
+pub fn words(kind: &Kind, bytes: &[u8]) -> Said {
     match (kind, bytes) {
-        (_, []) => return "empty".into(),
-        (Kind::Known(0x2A19), [percent]) => return format!("{percent} %"),
-        (Kind::Known(0x2A6E), [a, b]) => return format!("{:.2} °C", f64::from(i16::from_le_bytes([*a, *b])) / 100.0),
-        (Kind::Known(0x2A6F), [a, b]) => return format!("{:.2} %", f64::from(u16::from_le_bytes([*a, *b])) / 100.0),
+        (_, []) => return say!("empty"),
+        (Kind::Known(0x2A19), [percent]) => return Said::measure(format!("{percent} %")),
+        (Kind::Known(0x2A6E), [a, b]) => return Said::measure(format!("{:.2} °C", f64::from(i16::from_le_bytes([*a, *b])) / 100.0)),
+        (Kind::Known(0x2A6F), [a, b]) => return Said::measure(format!("{:.2} %", f64::from(u16::from_le_bytes([*a, *b])) / 100.0)),
         (Kind::Known(0x2A6D), [a, b, c, d]) => {
-            return format!("{:.1} hPa", f64::from(u32::from_le_bytes([*a, *b, *c, *d])) / 1000.0);
+            return Said::measure(format!("{:.1} hPa", f64::from(u32::from_le_bytes([*a, *b, *c, *d])) / 1000.0));
         }
         // The first bit says whether the beats take one byte or two.
-        (Kind::Known(0x2A37), [0 | 6 | 16 | 22, beats, ..]) => return format!("{beats} beats a minute"),
+        (Kind::Known(0x2A37), [0 | 6 | 16 | 22, beats, ..]) => return say!("{beats} beats a minute"),
         _ => {}
     }
     // Many programs send the zero at the end of their texts, too.
     let text = std::str::from_utf8(bytes).ok().map(|t| t.trim_end_matches('\0'));
     let is_text = |t: &&str| !t.is_empty() && t.chars().all(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'));
     if let Some(text) = text.filter(is_text) {
-        return format!("\"{}\"", text.trim_end());
+        return Said::name(format!("\"{}\"", text.trim_end()));
     }
     let hex: Vec<String> = bytes.iter().map(|b| format!("{b:02X}")).collect();
     let number = match bytes {
         [a] => u32::from(*a),
         [a, b] => u32::from(u16::from_le_bytes([*a, *b])),
         [a, b, c, d] => u32::from_le_bytes([*a, *b, *c, *d]),
-        _ => return hex.join(" "),
+        _ => return Said::name(hex.join(" ")),
     };
-    format!("{number} ({})", hex.join(" "))
+    Said::name(format!("{number} ({})", hex.join(" ")))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -295,11 +306,11 @@ fn pair(b: &[u8]) -> u16 {
 /// What the numbers for trouble mean.
 fn trouble(number: u8) -> &'static str {
     match number {
-        0x02 => "It can't be read.",
-        0x03 => "It can't be written.",
-        0x05 | 0x08 | 0x0C | 0x0F => "The board wants a pairing first, which isn't simulated.",
-        0x07 | 0x0D => "It has another length.",
-        _ => "The board refused.",
+        0x02 => word!("It can't be read."),
+        0x03 => word!("It can't be written."),
+        0x05 | 0x08 | 0x0C | 0x0F => word!("The board wants a pairing first, which isn't simulated."),
+        0x07 | 0x0D => word!("It has another length."),
+        _ => word!("The board refused."),
     }
 }
 
@@ -419,7 +430,7 @@ impl Handset {
             Task::Write(s, v, bytes) => {
                 let value = self.value(*s, *v)?;
                 if bytes.len() > size {
-                    value.trouble = Some("That is too long for one message.");
+                    value.trouble = Some(word!("That is too long for one message."));
                     return None;
                 }
                 let code = if value.writes_silently { 0x52 } else { 0x12 };
@@ -449,9 +460,9 @@ impl Handset {
                 let is_wanted = why == 0x16;
                 self.forget();
                 self.gone = (!is_wanted).then_some(match why {
-                    0x08 => "The board doesn't answer any more.",
-                    0x13 | 0x15 => "The board ended it.",
-                    _ => "The board gave it up.",
+                    0x08 => word!("The board doesn't answer any more."),
+                    0x13 | 0x15 => word!("The board ended it."),
+                    _ => word!("The board gave it up."),
                 });
             }
             Told::Did(..) => {}

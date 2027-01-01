@@ -1343,7 +1343,7 @@ impl App {
             }
             Pressed::Own(name) => {
                 let Some(store) = store else { return };
-                let text = std::fs::read_to_string(store.symbol_file(&name)).map_err(|e| Wrong(e.to_string().into()));
+                let text = std::fs::read_to_string(store.symbol_file(&name)).map_err(|e| Wrong(Said::of(&e)));
                 match text.and_then(|t| SymbolDraft::read(&t, None)) {
                     Ok(draft) => {
                         let id = format!("{}:{}", store.name(), draft.name());

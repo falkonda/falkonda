@@ -313,7 +313,7 @@ impl App {
                     last = Some(p.symbol);
                 }
                 Err(e) => {
-                    self.tell(Said::known(e.to_string()), true);
+                    self.tell(e.said(), true);
                     return true;
                 }
             }

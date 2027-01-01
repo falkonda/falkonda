@@ -18,7 +18,7 @@ pub struct Sensor {
     pub name: String,
     pub service: BlueKind,
     /// What its values are, what they say, and whether the board is told when they change.
-    pub values: Vec<(BlueKind, String, bool)>,
+    pub values: Vec<(BlueKind, Said, bool)>,
     pub is_joined: bool,
     pub is_near: bool,
 }
@@ -94,7 +94,8 @@ impl Live {
                 let used = ui.text(row, Side::Right, say!("told when it changes"), text(theme::SMALL, theme::QUIET));
                 row.cut_right(used + 8.0);
             }
-            ui.text(row, Side::Left, &kind.called(), text(theme::SMALL, theme::TEXT));
+            ui.text(row, Side::Left, &kind.title(), text(theme::SMALL, theme::TEXT));
+            let words = words.english();
             let own = words.strip_prefix('"').and_then(|w| w.strip_suffix('"')).unwrap_or(words);
             self.field(ui, at, y, Typed::Sensor(part, Own::Now(k)), [say!("says"), Said::default()], Some(own));
         }

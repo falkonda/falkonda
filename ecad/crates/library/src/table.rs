@@ -1,4 +1,4 @@
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use crate::pack::{Pack, PackedLibrary};
 use crate::team::Shared;
 use crate::{Places, kept};
@@ -85,7 +85,7 @@ pub(crate) fn add_own(places: &Places, list: &mut Vec<Library>, ending: &str) {
     let at = list.iter().take_while(|l| l.scope == Scope::Project).count();
     let library = |(name, path): (String, PathBuf)| {
         let is_first = name == OWN_LIBRARY;
-        let about = if is_first { "Parts that you added" } else { "A library that you added" };
+        let about = if is_first { word!("Parts that you added") } else { word!("A library that you added") };
         in_folder(Scope::User, name, path, about, &origin)
     };
     list.splice(at..at, own.into_iter().map(library));

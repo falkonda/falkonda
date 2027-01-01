@@ -117,7 +117,7 @@ pub fn shown(name: &str, phone: &Phone) -> Vec<String> {
                 (value.is_told, "tells by itself"),
             ];
             let can: Vec<&str> = can.iter().filter(|c| c.0).map(|c| c.1).collect();
-            let now = value.words().map_or(String::new(), |w| format!(": {w}"));
+            let now = value.words().map_or(String::new(), |w| format!(": {}", w.english()));
             let trouble = value.trouble.map_or(String::new(), |t| format!(". {t}"));
             lines.push(format!("    {}{now} ({}){trouble}", value.name(), can.join(", ")));
         }
@@ -165,7 +165,7 @@ pub fn sensor(name: &str, beside: &Beside) -> Vec<String> {
     let mut lines = vec![format!("A sensor over Bluetooth, \"{}\", with {}. {state}", sensor.name, sensor.service.called())];
     for (k, o) in sensor.offers.iter().enumerate() {
         let told = if o.is_told { " (told when it changes)" } else { "" };
-        lines.push(format!("  {} {}: {}{told}", k + 1, o.kind.called(), o.words()));
+        lines.push(format!("  {} {}: {}{told}", k + 1, o.kind.called(), o.words().english()));
     }
     lines
 }
