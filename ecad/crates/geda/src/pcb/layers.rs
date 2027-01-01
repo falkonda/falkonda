@@ -94,9 +94,3 @@ pub fn read(root: &[Item]) -> Layers {
     Layers { all, defs }
 }
 
-impl Layers {
-    /// Those of the copper of a layer, by their number.
-    pub fn of(&self, layer: Layer) -> impl Iterator<Item = usize> + '_ {
-        self.all.iter().filter(move |o| o.layer == layer).map(|o| o.index)
-    }
-}

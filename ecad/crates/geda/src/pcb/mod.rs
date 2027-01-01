@@ -323,3 +323,11 @@ pub fn library(name: &str, data: &[u8]) -> Option<Library> {
     out.add_footprints(board, Models::default());
     Some(out)
 }
+
+/// What a board calls its parts and nets.
+pub fn names(data: &[u8]) -> Option<ecad_import::pair::Names> {
+    let board = import("", data)?.board?;
+    // Nets that got a name here would fit no schematic.
+    let nets = board.nets.iter().map(String::as_str).filter(|n| !n.is_empty() && !n.starts_with("Net-("));
+    Some(ecad_import::pair::Names::new(true, board.footprints.iter().map(|f| f.reference()).filter(|r| !r.starts_with("UNK")), nets))
+}

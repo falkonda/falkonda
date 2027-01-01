@@ -59,7 +59,8 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
             .or_else(|| ecad_pads::import_pair(&name, &data, &other))
             .or_else(|| ecad_diptrace::import_pair(&name, &data, &other))
             .or_else(|| ecad_cadstar::import_pair(&name, &data, &other))
-            .or_else(|| ecad_pcad::import_pair(&name, &data, &other));
+            .or_else(|| ecad_pcad::import_pair(&name, &data, &other))
+            .or_else(|| ecad_geda::import_pair(&name, (&data, path), (&other, &partner)));
         if let Some(mut design) = pair {
             let file = partner.file_name().unwrap_or_default().to_string_lossy();
             let text = format!("{file} was brought along, because it has the same parts and nets");
@@ -91,7 +92,7 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     {
         return Ok(Some(design));
     }
-    if let Some(design) = ecad_geda::import(&name, &data) {
+    if let Some(design) = ecad_geda::import(&name, &data, Some(path)) {
         return Ok(Some(design));
     }
     let trouble = ecad_pads::trouble(&data)
