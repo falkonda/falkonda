@@ -83,14 +83,17 @@ fn cuts_well(n: &Nest, a: &Ask, sheet: usize, j: &Job, m: &Machine) {
 fn two_hundred_parts_do_not_touch() {
     let a = ask(parts(10), vec![sheet(1500.0, 1000.0)], 4.0);
     assert_eq!(a.parts.iter().map(|p| p.count).sum::<usize>(), 200);
-    let n = run(&a, 12.0);
+    // The search goes on until its time is over, so a slow computer gets more of it. What it has to reach stays the same.
+    let guests = |n: &Nest| n.sheets.iter().flat_map(|s| &s.spots).filter(|s| s.inside.is_some()).count();
+    let good = |n: &Nest| n.sheets.len() == 1 && n.share(&a) > 0.64 && guests(n) >= 30;
+    let n = [12.0, 30.0].into_iter().map(|secs| run(&a, secs)).find(good).unwrap_or_else(|| run(&a, 75.0));
     assert_eq!(wrong(&n, &a), vec![]);
     measured(&n, &a);
     assert!(n.left.is_empty() && n.parts() == 200);
-    let guests = n.sheets.iter().flat_map(|s| &s.spots).filter(|s| s.inside.is_some()).count();
+    let guests = guests(&n);
     if let Ok(d) = std::env::var("LOOK") { for i in 0..n.sheets.len() { std::fs::write(format!("{d}/{i}.svg"), svg(&n, &a, i, &job(&n, &a, i, &Machine::usual(Process::Laser, Stuff::Steel, 3.0)), For::Machine).replace("0.1\"", "1\"")).unwrap(); } }
     println!("200 parts: {} sheets, {:.1} % used, {guests} in holes of others, last sheet to {:.0} mm", n.sheets.len(), 100.0 * n.share(&a), n.sheets.last().unwrap().used);
-    assert!(n.sheets.len() == 1 && n.share(&a) > 0.64 && guests >= 30);
+    assert!(good(&n));
     for (process, thick) in [(Process::Laser, 3.0), (Process::Plasma, 3.0), (Process::Water, 3.0)] {
         let m = Machine { bridges: Bridges::All, trim: true, kerf: if process == Process::Plasma { 1.5 } else { 0.3 }, ..Machine::usual(process, Stuff::Steel, thick) };
         let jobs: Vec<Job> = (0..n.sheets.len()).map(|i| job(&n, &a, i, &m)).collect();

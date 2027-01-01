@@ -147,6 +147,9 @@ impl App {
     pub fn rec_runs(&self) -> bool { matches!(self.rec, Some(Rec::Runs(_))) }
     /// So long it records, in seconds.
     pub fn rec_long(&self) -> f64 { if let Some(Rec::Runs(r)) = &self.rec { (self.clock - r.from).max(0.0) / 1000.0 } else { 0.0 } }
+    /// Waits until all pictures are packed. The clock of a test runs faster than any computer packs, and then pictures are left out.
+    #[cfg(test)]
+    pub fn rec_keeps_up(&self) { if let Some(Rec::Runs(r)) = &self.rec { while r.waits.load(Ordering::Relaxed) > 0 && r.packs.as_ref().is_some_and(|p| !p.is_finished()) { std::thread::sleep(std::time::Duration::from_millis(1)); } } }
     pub fn rec_stop(&mut self) {
         let Some(Rec::Runs(mut r)) = self.rec.take() else { return };
         let long = (self.clock - r.from).max(0.0);
