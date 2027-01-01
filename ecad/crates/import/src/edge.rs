@@ -457,6 +457,8 @@ fn outlines(pieces: &[Piece]) -> Vec<bool> {
     (0..pieces.len()).map(|i| outer.contains(&i)).collect()
 }
 
+const MOST_SLOTS: usize = 2000;
+
 /// What a tool cuts that moves along some lines.
 fn slots(lines: &[Drawing]) -> Vec<Geometry> {
     if let [Drawing { geometry: Geometry::Line(a, b), width, .. }] = lines
@@ -468,6 +470,10 @@ fn slots(lines: &[Drawing]) -> Vec<Geometry> {
         slot.push_arc(Arc { start: *b - side, mid: *b + along, end: *b + side });
         slot.push_arc(Arc { start: *a + side, mid: *a - along, end: *a - side });
         return vec![Geometry::Polygon(slot)];
+    }
+    // So many that cross each other are no slots, and joining them would take hours. They stay lines.
+    if lines.len() > MOST_SLOTS {
+        return lines.iter().map(|d| d.geometry.clone()).collect();
     }
     let mut area = PolySet::new();
     lines.iter().for_each(|d| area.append(stroke(&d.geometry, d.width)));

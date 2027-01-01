@@ -1,6 +1,6 @@
 //! Opens designs of other programs. What a file is shows in its content, not in its name.
 
-use ecad_board::Board;
+use ecad_board::{Board, Layer};
 use ecad_geom::Rect;
 use ecad_import::Compound;
 pub use ecad_import::{Import, Level, Note, Report};
@@ -285,7 +285,7 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
     if design.board.as_ref().is_some_and(has_unpoured) {
         let filled = pour(&board)?;
         if !filled {
-            let text = "Thousands of copper areas lie on top of each other, so they have no copper yet. Filling them can take hours. Fill zones in the window does it";
+            let text = "Thousands of copper areas lie on top of each other, or the board's edge has tens of thousands of lines, so the areas have no copper yet. Filling them can take hours. Fill zones in the window does it";
             report.add(ecad_import::Level::Lost, text);
         }
     }
@@ -350,6 +350,11 @@ fn pour(path: &Path) -> io::Result<bool> {
 /// Whether so many zones lie on each other that filling them would not end soon. Teardrops are thousands too, but each touches few.
 fn is_heaped(board: &Board) -> bool {
     const MOST_PAIRS: usize = 300_000;
+    // No board has an edge of so many lines, and the copper leaves room around each.
+    const MOST_EDGES: usize = 20_000;
+    if board.shapes.iter().filter(|s| s.layers.contains(Layer::EDGE)).count() > MOST_EDGES {
+        return true;
+    }
     let zones: Vec<_> = board.zones.iter().map(|z| (z.layers, Rect::of(z.outline.iter().flat_map(|c| c.points().iter().copied())))).collect();
     let pairs = zones.iter().enumerate().flat_map(|(i, a)| zones[i + 1..].iter().map(move |b| (a, b)));
     pairs.filter(|(a, b)| !(a.0 & b.0).is_empty() && a.1.touches(&b.1)).nth(MOST_PAIRS).is_some()
