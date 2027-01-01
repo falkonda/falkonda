@@ -328,6 +328,7 @@ commands! {
     Preferences "Preferences" "Ctrl ," Help Sliders Any Nothing "Keys of the program you know, size, processor cores",
     Keys "Keyboard shortcuts" "" Help Keyboard Any Nothing "Your own keys and mouse buttons for any tool, and for your scripts",
     Newer "Check for updates" "" Help Newer Any Nothing "And what is new in it",
+    Problem "Report a problem" "" Help Letter Any Nothing "For a mistake, an idea or a question: a form opens, and you press send",
     About "About Falkonda" "" Help Info Any Nothing "Its version, and whose work is in it",
 }
 

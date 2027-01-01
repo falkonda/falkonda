@@ -1,7 +1,7 @@
 //! What the app is called, which version it is, and whose work is in it.
 
+use crate::app::{App, Command};
 use ecad_say::{Said, say};
-use crate::app::App;
 use crate::input::Key;
 use crate::notices::Notices;
 use crate::theme::{self, Color};
@@ -76,6 +76,10 @@ impl App {
         }
         if self.ui.side_button("notices", foot.cut_left(150.0), say!("Notices of others")) {
             self.notices = Some(Notices::default());
+        }
+        foot.cut_left(8.0);
+        if self.ui.side_button("problem", foot.cut_left(140.0), say!("Report a problem")) {
+            self.run(Command::Problem);
         }
         close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0));
         self.about_open = !close;
