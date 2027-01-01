@@ -148,7 +148,7 @@ impl App {
             }
             Ok(Err(e)) => {
                 let why = crate::unread::unwritten(&e);
-                self.tell(say!("This could not be written: {}", why.english()), true);
+                self.tell(say!("This could not be written: {}", why), true);
             }
             Err(_) => self.tell(say!("The board could not be written"), true),
         }
