@@ -77,7 +77,7 @@ pub fn run(file: &str, options: &[&str]) -> Outcome {
     }
     let [w, h, _] = made.frame.base.size();
     let (found, all) = made.tester.found();
-    println!("The frame: {w:.0} x {h:.0} mm, {} needles that press with {:.0} N, {} multiplexers at a Raspberry Pi Pico", made.frame.needles.len(), made.frame.force, made.tester.muxes());
+    println!("The frame: {w:.0} x {h:.0} mm, {} needles that press with {:.0} N, {} at a Raspberry Pi Pico", made.frame.needles.len(), made.frame.force, match made.tester.muxes() { 1 => "1 multiplexer".to_owned(), n => format!("{n} multiplexers") });
     println!("Its program finds {found} of the {all} faults that one broken part can make and that change something");
     for t in made.tester.missed().iter().take(if is_all { usize::MAX } else { 5 }) {
         println!("  not {} {}: {}", made.tester.trials.parts[t.part as usize], t.what, t.happens);

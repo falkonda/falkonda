@@ -280,7 +280,7 @@ impl Tester {
     /// Each needle with its wire, as a table (CSV).
     pub fn wires(&self, frame: &Frame) -> String {
         let quoted = |s: &str| if s.contains([',', '"']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_owned() };
-        let mut out = "Needle,Net,Right (mm),Up (mm),Needle type,Goes to,Should be (V)\n".to_owned();
+        let mut out = "Needle,Net,Right from above (mm),Up (mm),Needle type,Goes to,Should be (V)\n".to_owned();
         let mut wired = BTreeSet::new();
         for (i, n) in frame.needles.iter().enumerate() {
             let own = self.channels.iter().find(|c| c.net == n.net);
@@ -334,8 +334,8 @@ impl Tester {
         let _ = writeln!(out, "\n## Build\n\n1. Push the rods up through the base and the plate. Their nuts sit below in the base.\n2. Lay the gauge {hold} of the plate. Push each sleeve with its needle up from below until the needle touches the gauge. A drop of glue holds it.\n3. Solder the wires as `wires.csv` says. `wires.svg` shows the needles from below with their numbers.");
         let _ = writeln!(out, "4. All multiplexers together: SIG to GP26, S0 to S3 to GP2 to GP5, VCC to 3V3, GND to ground. EN of the first to GP6, of the second to GP7, and so on.");
         let lifted = if self.divider.is_lifted { ", and the same to 3V3" } else { "" };
-        let _ = writeln!(out, "5. At each channel from C2 on: {} kΩ to ground{lifted}. The 100 kΩ sit at the side of the needles.", three(self.divider.down / 1e3));
-        let _ = writeln!(out, "6. Channel 1 C0: the LM4040, with 1 kΩ to 3V3. Channel 1 C1: ground.\n7. Relay at GP0, button from GP1 to ground, green lamp at GP22, red lamp at GP27.");
+        let _ = writeln!(out, "5. At each input that wires.csv names: {} kΩ to ground{lifted}. The 100 kΩ sit at the side of the needles.", three(self.divider.down / 1e3));
+        let _ = writeln!(out, "6. Multiplexer 1 C0: the LM4040, with 1 kΩ to 3V3. Multiplexer 1 C1: ground.\n7. Relay at GP0, button from GP1 to ground, green lamp at GP22, red lamp at GP27.");
         match feeds.is_empty() {
             true => { let _ = writeln!(out, "8. The supply goes through the relay to the plug of the board."); }
             false => { let _ = writeln!(out, "8. The supply goes through the relay to the needles of {}.", feeds.join(", ")); }
@@ -371,12 +371,17 @@ impl Tester {
             let points: Vec<String> = ring.iter().map(|p| { let (x, y) = at(*p); format!("{x:.2},{y:.2}") }).collect();
             let _ = writeln!(out, "<polygon points=\"{}\" fill=\"#f2f4f6\" stroke=\"#999\" stroke-width=\"0.2\"/>", points.join(" "));
         }
+        let all: Vec<(f64, f64)> = frame.needles.iter().map(|n| at(n.at)).collect();
         for (i, n) in frame.needles.iter().enumerate() {
-            let (x, y) = at(n.at);
+            let (x, y) = all[i];
+            // Its number stands where it covers no other needle.
+            let sides = [(0.8, 0.45), (-2.1, 0.45), (-0.6, -0.9), (-0.6, 1.9)];
+            let is_free = |(a, b): &&(f64, f64)| all.iter().enumerate().all(|(k, o)| k == i || o.0 < x + a - 0.7 || o.0 > x + a + 2.0 || o.1 < y + b - 1.7 || o.1 > y + b + 0.7);
+            let (right, down) = *sides.iter().find(is_free).unwrap_or(&sides[0]);
             let own = self.channels.iter().find(|c| c.net == n.net);
             let color = match own { None => "#333", Some(c) if c.feed.is_some() => "#c22", Some(_) => "#26a" };
             let name = own.map_or("ground", |c| &c.name).replace('&', "&amp;").replace('<', "&lt;");
-            let _ = writeln!(out, "<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"0.6\" fill=\"{color}\"><title>{name}</title></circle><text x=\"{:.2}\" y=\"{:.2}\" font-size=\"1.5\" fill=\"{color}\">{}</text>", x + 0.7, y + 0.5, i + 1);
+            let _ = writeln!(out, "<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"0.6\" fill=\"{color}\"><title>{name}</title></circle><text x=\"{:.2}\" y=\"{:.2}\" font-size=\"1.3\" fill=\"{color}\">{}</text>", x + right, y + down, i + 1);
         }
         let _ = writeln!(out, "<text x=\"3\" y=\"{:.2}\" font-size=\"2\" fill=\"#333\">Seen from below. Red: supply, black: ground.</text>\n</svg>", h - 2.0);
         out

@@ -1,17 +1,20 @@
 //! Places for test probes: which nets needles reach on the finished board, why not the others, new spots for them,
 //! and the list for whoever builds the frame.
 
-use crate::app::App;
+use crate::app::{App, Request};
 use crate::input::Key;
 use crate::mini::Mini;
 use crate::pins::{STROKES, over};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
-use ecad_board::{Board, NetId};
+use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Nm, Pt, Rect, format_mm};
+use ecad_jig::{Ask, Wants, make};
 use ecad_probes::{Machine, On, Plan, Sides, Wish, list, plan, put};
 use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Weak};
 
 const LIST: f32 = 400.0;
@@ -24,6 +27,28 @@ struct Found {
     /// A pad of each net that is not reached, in the order of `Plan::missed`.
     missed: Vec<Pt>,
     names: Vec<String>,
+}
+
+/// A frame to print that was made, or what went wrong with it.
+struct Framed {
+    /// Not there if none could be made.
+    folder: Option<PathBuf>,
+    /// What there is to know: a line, and what stands below it.
+    says: Vec<(String, String)>,
+}
+
+/// A frame is being worked out.
+struct Making {
+    answer: Receiver<Result<Framed, String>>,
+    /// How many faults were tried, and of how many.
+    done: Arc<[AtomicUsize; 2]>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Making {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
 }
 
 /// The page.
@@ -39,6 +64,8 @@ pub struct Probes {
     exact: bool,
     /// What was done, or what went wrong with it.
     said: Option<(String, bool)>,
+    making: Option<Making>,
+    framed: Option<Framed>,
 }
 
 /// A distance that a person can change, how it is called, and how far it goes with one click.
@@ -73,6 +100,8 @@ impl App {
             looking: None,
             exact: false,
             said: None,
+            making: None,
+            framed: None,
         });
     }
 
@@ -118,8 +147,23 @@ impl App {
             }
             _ => {}
         }
+        match page.making.as_ref().map(|m| m.answer.try_recv()) {
+            Some(Err(TryRecvError::Empty)) | None => {}
+            Some(answer) => {
+                page.making = None;
+                match answer.unwrap_or_else(|_| Err("The frame could not be made".to_owned())) {
+                    Ok(framed) => {
+                        let name = framed.folder.as_ref().and_then(|f| f.file_name()).unwrap_or_default().to_string_lossy();
+                        page.said = Some((format!("The frame is in {name}, beside the board. Begin with BUILD.md"), false));
+                        page.framed = Some(framed);
+                    }
+                    Err(e) => page.framed = Some(Framed { folder: None, says: vec![("No frame could be made".to_owned(), e)] }),
+                }
+            }
+        }
         // The copper of the areas follows by itself soon after new spots.
         if !std::ptr::eq(page.of.as_ptr(), Arc::as_ptr(&board)) {
+            (page.making, page.framed) = (None, None);
             self.look_for_probes(&mut page, board);
         }
         self.ui.covered = true;
@@ -155,7 +199,7 @@ impl App {
         match &page.found {
             Some(found) => {
                 picture(&mut self.ui, rest.inset(12.0, 12.0), found);
-                told(&mut self.ui, side, found, page.wish.machine);
+                told(&mut self.ui, side, found, page.wish.machine, page.framed.as_ref());
             }
             None => _ = self.ui.text(rest, Side::Center, "Looking where needles can touch…", quiet),
         }
@@ -185,6 +229,23 @@ impl App {
                 page.said = Some(self.save_probes(&found.plan));
             }
             foot.cut_right(8.0);
+            if !done && !found.plan.probes.is_empty() && page.wish.machine == Machine::Bed && page.wish.sides != Sides::Both {
+                match page.framed.as_ref().map(|f| &f.folder) {
+                    Some(Some(folder)) => {
+                        if self.ui.side_button("Show the folder", foot.cut_right(120.0), "Show the folder") {
+                            self.requests.push(Request::Show(folder.clone()));
+                        }
+                    }
+                    None if page.making.is_none() => {
+                        if self.ui.side_button("frame", foot.cut_right(144.0), "Make a test frame") {
+                            page.said = None;
+                            page.making = self.make_frame(&page.wish, page.selected.as_ref().filter(|s| s.1).map(|s| &s.0));
+                        }
+                    }
+                    _ => {}
+                }
+                foot.cut_right(8.0);
+            }
             page.found = Some(found);
         }
         if page.found.as_ref().is_none_or(|f| f.plan.new_spots() > 0) || is_busy {
@@ -193,6 +254,14 @@ impl App {
         let small = text(theme::SMALL, theme::QUIET);
         match &page.said {
             _ if (is_busy || again) && page.found.is_some() => _ = self.ui.text(foot, Side::Left, "Looking again…", small),
+            _ if page.making.is_some() => {
+                let [now, all] = page.making.as_ref().map_or([0, 0], |m| [0, 1].map(|k| m.done[k].load(Ordering::Relaxed)));
+                let words = match all {
+                    0 => "Making the frame…".to_owned(),
+                    _ => format!("Trying what its program finds, {now} of {all} faults…"),
+                };
+                self.ui.text(foot, Side::Left, &words, small);
+            }
             Some((words, is_bad)) => {
                 let color = if *is_bad { theme::ERROR } else { theme::TEXT };
                 self.ui.text(foot, Side::Left, words, text(theme::SMALL, color));
@@ -218,6 +287,47 @@ impl App {
         Ok(())
     }
 
+    /// Makes a frame to print for the board as it is now, and puts it into a folder beside it.
+    fn make_frame(&mut self, wish: &Wish, left_out: Option<&BTreeSet<String>>) -> Option<Making> {
+        let doc = self.halves().find(|d| !d.is_schematic())?;
+        let board = doc.board.clone();
+        let settings = self.power.settings(doc);
+        let folder = doc.path.with_file_name(format!("{}-test-frame", doc.path.file_stem().unwrap_or_default().to_string_lossy()));
+        let design = self.drawing();
+        let ask = Ask { side: if wish.sides == Sides::Front { Layer::F_CU } else { Layer::B_CU }, ..Ask::default() };
+        let without = board.nets.iter().enumerate().filter(|(_, n)| left_out.is_some_and(|l| l.contains(*n)));
+        let wants = Wants { without: without.map(|(i, _)| NetId(i as u32)).collect(), ..Wants::default() };
+        let (send, answer) = channel();
+        let (done, stop): (Arc<[AtomicUsize; 2]>, Arc<AtomicBool>) = Default::default();
+        let making = Making { answer, done: done.clone(), stop: stop.clone() };
+        let (wake, compute) = (self.wake.clone(), self.compute.clone());
+        // It waits for work of the pool, so it is not one of it.
+        std::thread::spawn(move || {
+            let goes_on = |now: usize, all: usize| {
+                done[1].store(all, Ordering::Relaxed);
+                if done[0].fetch_max(now, Ordering::Relaxed) * 50 / all.max(1) < now * 50 / all.max(1) {
+                    wake();
+                }
+                !stop.load(Ordering::Relaxed)
+            };
+            let own = Board::clone(&board);
+            drop(board);
+            let time = ecad_fab::Stamp::now().time;
+            let made = make(own, design.as_ref(), &settings, &ask, &wants, compute, &time, &goes_on);
+            let framed = made.and_then(|made| match stop.load(Ordering::Relaxed) {
+                true => Err("stopped".to_owned()),
+                false => match made.save(&folder) {
+                    Ok(_) => Ok(Framed { says: says(&made), folder: Some(folder) }),
+                    Err(e) => Err(format!("{}: {e}", folder.display())),
+                },
+            });
+            if send.send(framed).is_ok() {
+                wake();
+            }
+        });
+        Some(making)
+    }
+
     /// Writes the list beside the board.
     fn save_probes(&self, plan: &Plan) -> (String, bool) {
         let Some(doc) = self.halves().find(|d| !d.is_schematic()) else { return Default::default() };
@@ -229,6 +339,22 @@ impl App {
             Err(e) => (crate::unread::unwritten(&e).into(), true),
         }
     }
+}
+
+/// What to know about a frame, in the order in which it counts.
+fn says(made: &ecad_jig::Made) -> Vec<(String, String)> {
+    let (found, all) = made.tester.found();
+    let [w, h, _] = made.frame.base.size();
+    let missed: Vec<String> = made.tester.missed().iter().map(|t| format!("{} {}", made.tester.trials.parts[t.part as usize], t.what)).collect();
+    let mut out = vec![
+        (format!("The frame finds {found} of {all} faults"), "Each part was broken once in the simulation".to_owned()),
+        (format!("{} needles on {w:.0} × {h:.0} mm", made.frame.needles.len()), "Print the four files, and solder the wires as wires.csv says. A Raspberry Pi Pico measures".to_owned()),
+    ];
+    out.extend(made.cautions().map(|c| ("Look at this".to_owned(), c.clone())));
+    if !missed.is_empty() {
+        out.push(("It doesn't find".to_owned(), missed.join(", ")));
+    }
+    out
 }
 
 /// What the person decides.
@@ -337,7 +463,7 @@ fn sign(ui: &mut Ui, [x, y]: [f32; 2], r: f32, is_reached: bool, is_old: bool) {
 }
 
 /// How much they reach, and why not the rest.
-fn told(ui: &mut Ui, mut area: Area, found: &Found, machine: Machine) {
+fn told(ui: &mut Ui, mut area: Area, found: &Found, machine: Machine, framed: Option<&Framed>) {
     let plan = &found.plan;
     let body = text(theme::BODY, theme::TEXT);
     let small = text(theme::SMALL, theme::QUIET);
@@ -349,7 +475,7 @@ fn told(ui: &mut Ui, mut area: Area, found: &Found, machine: Machine) {
     ui.text(area.cut_top(18.0), Side::Left, &format!("{old}, {new}"), body);
     area.cut_top(8.0);
     let name = |n: NetId| crate::facts::connected(&found.names[n.0 as usize]).into_owned();
-    let mut all: Vec<(String, String)> = Vec::new();
+    let mut all: Vec<(String, String)> = framed.map_or(Vec::new(), |f| f.says.clone());
     for (why, nets) in plan.missed_by_reason() {
         let names: Vec<String> = nets.iter().map(|n| name(*n)).collect();
         all.push((format!("{} not reached: {}", nets.len(), why.words()), names.join(", ")));
@@ -369,9 +495,9 @@ fn told(ui: &mut Ui, mut area: Area, found: &Found, machine: Machine) {
             all.push(("Tall parts, for which the frame is milled out".to_owned(), parts.join(", ")));
         }
         if plan.holes < 2 {
-            let why = "The frame holds the board by two holes of 3 mm without copper, in opposite corners";
+            let why = "Test houses hold it by two holes of 3 mm without copper, in opposite corners. A frame that you print here holds its edge";
             let has = if plan.holes == 0 { "no hole" } else { "only one hole" };
-            all.push((format!("The board has {has} for the frame"), why.to_owned()));
+            all.push((format!("The board has {has} for a frame"), why.to_owned()));
         }
     }
     ui.scrolled("probes", area, |ui, mut inside| {
