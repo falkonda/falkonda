@@ -93,7 +93,7 @@ fn disc(area: &PolySet) -> Option<Disc> {
     let [p] = &area.polygons[..] else { return None };
     let (radius, middle) = round(&p.outline)?;
     // Holes for screws are not the hole of a ring.
-    let hole = p.holes.iter().filter_map(|h| round(h)).filter(|(_, at)| (*at - middle).length() < 0.05 * radius);
+    let hole = p.holes.iter().filter_map(round).filter(|(_, at)| (*at - middle).length() < 0.05 * radius);
     Some(Disc { middle, outside: radius, inside: hole.map(|h| h.0).fold(0.0, f64::max) })
 }
 

@@ -32,7 +32,7 @@ stay on top. *Top only* hides it.
 
 ## Lamps, buttons and other equal parts
 
-![The tool Pattern on a round lamp](../pictures/pattern.webp)
+![The tool Pattern on a round lamp](../pictures/pattern-lamp.webp)
 
 A board with many LEDs is taken for a lamp, and comes out the way lamp makers build them: each string has its own part of the board, the LEDs stand
 evenly, plug and drivers stand together in the middle or at the side, and copper covers the whole front to carry the heat away. To
@@ -49,6 +49,8 @@ together to make room.
 As a command: `ecad pattern lamp.kicad_pcb rings 12 6 across 45 --route`. This comes with the version after 0.7.0.
 
 ## A board on aluminium
+
+![A finished round lamp: each string has its own third of the board, and copper covers all of it](../pictures/aluminium-lamp.webp)
 
 Bright LEDs and power parts get hot. A sheet of aluminium behind the board takes that away. In *Copper layers*, tick **One layer on aluminium**
 and pick the thickness, how well it conducts, and white or black. Or from the schematic:
