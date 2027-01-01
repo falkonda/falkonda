@@ -46,7 +46,7 @@ It says how far it is from one to the next, and from which distance a wall shows
 later, all of them move. How many there are comes from the schematic: draw four more there, press `F8`, and all of them move closer
 together to make room.
 
-As a command: `ecad pattern lamp.kicad_pcb rings 12 6 across 45 --route`. This comes with the version after 0.7.0.
+As a command: `ecad pattern lamp.kicad_pcb rings 12 6 across 45 --route`. This comes with the version after 0.8.0.
 
 ## A board on aluminium
 
@@ -66,7 +66,7 @@ ecad make lamp.kicad_sch --layers aluminium --shape "circle 60"
 **Mains on such a board?** Only a tenth of a millimetre lies between it and the metal. No program can tell you that this is safe: someone qualified has to
 check it.
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 ## A module on two rows of pins
 

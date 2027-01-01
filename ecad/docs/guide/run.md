@@ -55,22 +55,22 @@ one value changes. The voltages stand on the wires, too, and follow each change 
 - Click a wire and choose **Put a signal in** to try out a filter or an amplifier.
 - **Values** tries several values of a part at once, **Tolerances** shows how far real parts move the result, and which one matters.
 - Parts without a model get a usual one: diodes, LEDs, transistors, amplifiers, comparators, regulators, and with the
-  version after 0.7.0 also logic, converters, batteries and several transistors in one package. The list at the left says which, and what
+  version after 0.8.0 also logic, converters, batteries and several transistors in one package. The list at the left says which, and what
   is not simulated.
 
 ### The model of the maker
 
 Many makers offer a file for their chip (`.lib`, `.mod`, `.cir`, `.sub`). Right-click the part and choose **Assign SPICE model…**. The button for it also stands beside the plots.
 The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**. The file is
-copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.7.0.
+copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.8.0.
 
 Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a chip that holds a level, sends waves or bits, or listens. This
-comes with the version after 0.7.0.
+comes with the version after 0.8.0.
 
 ### The same on its board
 
 A board has copper, and copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same
-circuit with the copper of the board. The list says how far each signal is off, at which pin, and why. This comes with the version after 0.7.0.
+circuit with the copper of the board. The list says how far each signal is off, at which pin, and why. This comes with the version after 0.8.0.
 
 ```text
 $ ecad simulate amplifier.kicad_sch --signal /in=10m,1k
