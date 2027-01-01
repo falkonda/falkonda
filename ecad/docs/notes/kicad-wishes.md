@@ -1,7 +1,7 @@
 # What KiCad's users vote for
 
 The 80 open wishes with the most votes in KiCad's list on GitLab, looked up on 31 December 2026, and what this app has of
-them. **Have**: it was there. **New**: built for this list, comes with the version after 0.7.0. **Half**: a part of it, the
+them. **Have**: it was there. **New**: built for this list, comes after 0.8.0. **Half**: a part of it, the
 rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kicad/-/issues/N`.
 
 **30 were there, 24 are new, 10 are half there, 16 are missing.** One of the missing belongs to the reader of Gerber files (10599).
