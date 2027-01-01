@@ -7,7 +7,7 @@ use crate::quiet;
 use crate::real::Seen;
 use crate::route::{NetRoute, Router, Wire};
 use crate::solid::side_to_side;
-use crate::task::{SLACK, Task};
+use crate::task::{LAST_SLACK, Task};
 use crate::world::{Handle, Piece, World};
 use ecad_connect::Gap;
 use ecad_geom::{Angle, Nm, Pt, Rect, Vec2};
@@ -378,7 +378,7 @@ fn guard<'a>(router: &mut Router<'a>, tidy: &mut Tidy<'a>) -> Vec<u32> {
                 _ => {
                     router.say(|| {
                         let own = if let What::Via(i) = what { tidy.vias[i].handle } else { None };
-                        format!("{:.0} nm are missing for {piece:?} beside {}", f.missing, tidy.world.say_beside(&piece, own))
+                        format!("{:.0} nm are missing for {piece:?} beside {}, in {:?}", f.missing, tidy.world.say_beside(&piece, own), strand.map(|i| (&tidy.strands[i].points, tidy.strands[i].half, neck)))
                     });
                     router.avoid(&piece);
                     router.remove(net, wire.unwrap_or(0));
@@ -766,13 +766,13 @@ impl<'a> Tidy<'a> {
                 let piece = track_piece(s, w[0], w[1]);
                 Fault { what: What::Side(i, side), piece, missing: self.world.missing(&piece, true) }
             });
-            sides.filter(|f| f.missing > SLACK).collect()
+            sides.filter(|f| f.missing > LAST_SLACK).collect()
         };
         let mut out: Vec<Fault> = self.strands.par_iter().enumerate().flat_map_iter(of_strand).collect();
         out.par_extend(self.vias.par_iter().enumerate().filter_map(|(i, v)| {
             let piece = via_piece(self.task, v);
             let missing = self.world.missing_but(&piece, true, v.handle);
-            (missing > SLACK).then_some(Fault { what: What::Via(i), piece, missing })
+            (missing > LAST_SLACK).then_some(Fault { what: What::Via(i), piece, missing })
         }));
         out
     }
@@ -791,7 +791,7 @@ impl<'a> Tidy<'a> {
                 (What::Via(i), self.vias[i].handle)
             }
         };
-        (self.world.missing_but(&f.piece, true, own) > SLACK).then_some(what)
+        (self.world.missing_but(&f.piece, true, own) > LAST_SLACK).then_some(what)
     }
 
     /// Moves things by a few micrometres to where they fit. Gives the faults that are left.
@@ -853,7 +853,7 @@ impl<'a> Tidy<'a> {
                     // The ends of tracks stay, with a small step next to them.
                     if side + 2 < p.len() { new[side + 1] = b + off } else { new.insert(side + 1, b + off + (a - b).scaled(by.abs() / long)) }
                     if side > 0 { new[side] = a + off } else { new.insert(1, a + off + (b - a).scaled(by.abs() / long)) }
-                    if self.fits(s, &new) {
+                    if self.fits_where_new(s, &new) {
                         found = Some(new);
                         break 'found;
                     }
@@ -904,7 +904,7 @@ impl<'a> Tidy<'a> {
         };
         let inner: Vec<usize> = [side, side + 1].into_iter().filter(|&k| k > 0 && k < last).collect();
         let (mut now, mut step) = (off(&points), missing.max(4.0 * LEAST));
-        while now > SLACK / 2.0 && step > LEAST {
+        while now > LAST_SLACK / 2.0 && step > LEAST {
             let before = now;
             for &k in &inner {
                 let from = points[k];
@@ -922,7 +922,7 @@ impl<'a> Tidy<'a> {
                 step /= 2.0;
             }
         }
-        let is_good = !inner.is_empty() && self.fits(s, &points);
+        let is_good = !inner.is_empty() && self.fits_where_new(s, &points);
         if is_good {
             self.strands[i].points = points;
         }
@@ -1007,6 +1007,12 @@ impl<'a> Tidy<'a> {
 
     pub(crate) fn fits(&self, s: &Strand, points: &[Vec2]) -> bool {
         self.leaves_gates(s, points) && points.windows(2).all(|w| w[0] == w[1] || self.world.fits(&track_piece(s, w[0], w[1])))
+    }
+
+    /// Whether the sides fit that a track did not have before. Others may still be too close to something: each is mended by itself.
+    fn fits_where_new(&self, s: &Strand, points: &[Vec2]) -> bool {
+        let is_old = |w: &[Vec2]| s.points.windows(2).any(|o| o == w);
+        self.leaves_gates(s, points) && points.windows(2).all(|w| w[0] == w[1] || is_old(w) || self.world.fits(&track_piece(s, w[0], w[1])))
     }
 
     /// Whether the track of a pair does not turn back at its gates, over the ways from its own pads.

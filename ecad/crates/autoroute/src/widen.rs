@@ -3,7 +3,7 @@
 
 use crate::current::Planes;
 use crate::polish::Joint;
-use crate::task::{MOST_WISHED, SLACK, Wide};
+use crate::task::{MOST_WISHED, LAST_SLACK, Wide};
 use crate::tidy::{Strand, Tidy, track_piece};
 use crate::world::Piece;
 use ecad_geom::{Rect, Vec2};
@@ -111,7 +111,7 @@ impl Tidy<'_> {
             };
             let out: Vec<Strand> = runs.iter().map(strand).collect();
             // A rule for an area holds for all of a track that reaches into it. A part that does not may need more room there.
-            let fits = |s: &Strand| s.points.windows(2).all(|w| self.world.missing(&track_piece(s, w[0], w[1]), true) <= SLACK);
+            let fits = |s: &Strand| s.points.windows(2).all(|w| self.world.missing(&track_piece(s, w[0], w[1]), true) <= LAST_SLACK);
             let Some(bad) = out.iter().position(|s| !fits(s)) else { return Some(out) };
             let from = runs[..bad].iter().map(|r| r.len()).sum::<usize>();
             let to = from + runs[bad].len();

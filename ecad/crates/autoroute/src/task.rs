@@ -25,8 +25,11 @@ use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-/// KiCad lets things be this much closer than the rules say, so rounding does not matter.
+/// Things may be this much closer than the rules say, so rounding does not matter. KiCad allows 500.
 pub const SLACK: f64 = 300.0;
+/// The same for tracks as they are drawn in the end. Through the tightest places the grid finds ways that miss the first by a
+/// few nanometres when they are drawn exactly, and they were thrown away for that.
+pub const LAST_SLACK: f64 = 400.0;
 /// The least distance, for boards whose rules ask for none. Touching is not allowed there either.
 pub(crate) const LEAST_GAP: f64 = 1_000.0;
 /// No track is made thinner than this, even if the board's rules know no limit, unless its class asks for it.
