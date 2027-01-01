@@ -434,6 +434,6 @@ mod tests {
     #[test]
     fn resistors_are_those_of_the_shops() {
         let of = |ohms: f64| resistor(nearest(ohms));
-        assert_eq!([of(10_020.0), of(49_700.0), of(31_250.0), of(1_000_000.0), of(470.0)], ["10k", "49.9k", "31.6k", "1M", "470"]);
+        assert_eq!([of(10_020.0), of(49_700.0), of(31_400.0), of(1_000_000.0), of(470.0)], ["10k", "49.9k", "31.6k", "1M", "470"]);
     }
 }

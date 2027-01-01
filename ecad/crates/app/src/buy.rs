@@ -29,6 +29,8 @@ const LINE: f32 = 18.0;
 const GAP: f32 = 8.0;
 /// The part that is chosen, with its offers.
 const DETAIL: f32 = 178.0;
+/// While other parts are listed there, which takes more lines each.
+const DETAIL_OPEN: f32 = 400.0;
 /// The columns: how many, at home, price, sum, stock and shop.
 const COLUMNS: [(&str, f32); 6] =
     [("Needed", 62.0), ("At home", 72.0), ("In stock", 88.0), ("Each", 100.0), ("Together", 100.0), ("Shop", 92.0)];
@@ -783,6 +785,10 @@ impl App {
             }
         }
         self.behind = taken.board.is_none();
+        let marks = [true, false].map(|on_page| self.half(on_page).and_then(|d| d.versions.mark()));
+        if let ([Some(page), Some(board)], true) = (marks, taken.board.is_some()) {
+            self.twins.push([page, board]);
+        }
         self.after_change();
         self.needs_again();
         let (names, name) = (some(&of.references), offer.part.name);
@@ -998,7 +1004,8 @@ impl App {
         // The head, the wishes and the names of the columns, and the foot with the sums.
         let (head, foot) = (28.0 + 8.0, 44.0);
         let fixed = 36.0 + head + warn + foot;
-        let inside = if b.at_shops { b.tall } else { 34.0 + intro + 24.0 + list + DETAIL };
+        let detail = if b.stands.is_open { DETAIL_OPEN } else { DETAIL };
+        let inside = if b.at_shops { b.tall } else { 34.0 + intro + 24.0 + list + detail };
         let h = (fixed + inside).min(most);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         ui.panel(area);
@@ -1050,7 +1057,7 @@ impl App {
             }
             ui.text(names.cut_left(118.0), Side::Left, "Parts", quiet());
             ui.text(names, Side::Left, "Order number or value", quiet());
-            let detail = rest.cut_bottom(DETAIL.min(rest.h * 0.6));
+            let detail = rest.cut_bottom(detail.min(rest.h * if b.stands.is_open { 0.7 } else { 0.6 }));
             let before = b.chosen;
             ui.scrolled("parts to buy", rest, |ui, at| b.list(ui, at, &mut pressed));
             b.detail(ui, detail, can_change, &mut pressed);

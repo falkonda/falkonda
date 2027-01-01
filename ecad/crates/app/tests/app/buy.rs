@@ -172,5 +172,33 @@ fn another_part_takes_the_place() {
     p.presses(Key::Escape);
     p.command('z');
     assert_eq!(field(&p, "Value").as_deref(), Some("AMS1117-3.3"));
+
+    // With a board beside it both change, and one step takes both back.
+    p.presses(Key::F8);
+    p.waits_until("the board can be made", |p| p.app.review.is_some());
+    p.presses(Key::Enter);
+    let values = |p: &Person| {
+        let halves = [p.app.doc.as_ref(), p.app.other.as_ref().map(|o| &o.doc)];
+        let mut all: Vec<String> = halves.into_iter().flatten().flat_map(|d| match &d.pages {
+            Some(pages) => vec![pages.design.symbol(&pages.design.parts[0]).field("Value").unwrap().to_owned()],
+            None => d.board.footprints.iter().map(|f| f.value().to_owned()).collect(),
+        }).collect();
+        all.dedup();
+        all
+    };
+    assert_eq!(values(&p), ["AMS1117-3.3"]);
+    assert!(!p.doc().is_schematic() && p.app.other.is_some());
+    p.app.run(Command::Buy);
+    p.clicks_button("what else fits");
+    p.waits_until("it is looked for", |p| p.app.shown_stand_ins().is_some());
+    let first = p.app.shown_stand_ins().unwrap()[0].0.clone();
+    p.clicks_button("take part 0");
+    p.waits_until("it is taken", |p| notice(p).contains("U1 is"));
+    assert_eq!(values(&p), [&*first]);
+    p.presses(Key::Escape);
+    p.command('z');
+    assert_eq!(values(&p), ["AMS1117-3.3"], "{}", notice(&p));
+    p.command('y');
+    assert_eq!(values(&p), [&*first], "{}", notice(&p));
     std::fs::remove_dir_all(dir).unwrap();
 }

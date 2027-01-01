@@ -13,6 +13,7 @@ use crate::blocks::Blocks;
 use crate::bring::Bringing;
 use crate::camera::{Camera, Insets, Point, Pose};
 use crate::carry::Carry;
+use crate::change::Mark;
 use crate::checks::{Checks, is_blank};
 use crate::colors::Colors;
 use crate::compare::{Along, Compared};
@@ -430,6 +431,8 @@ pub struct App {
     /// Finished boards to choose from, and the packages in the schematic that came with one.
     pub(crate) compared: Option<Compared>,
     pub(crate) along: Vec<Along>,
+    /// Changes of the schematic and the board that are one: undo takes both back.
+    pub(crate) twins: Vec<[Mark; 2]>,
     pub(crate) noted: Vec<Noted>,
     pub(crate) layers: crate::layers::Layers,
     pub(crate) arrival: Option<Arrival>,
@@ -634,6 +637,7 @@ impl App {
             placed: Vec::new(),
             compared: None,
             along: Vec::new(),
+            twins: Vec::new(),
             noted: Vec::new(),
             layers: Default::default(),
             arrival: None,
