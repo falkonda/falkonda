@@ -1,7 +1,7 @@
 # Damaged files and power cuts
 
-- State 2027-01-01: the runner kept 54 files that broke a reader, some by the same fault. 51 are mended, and 3 come to an end but take 8 to 45 seconds with the slow build of
-  the runner (a PDF, an Eagle library, a KiCad board with one huge copper area). 4 more faults came from zip files made by hand. All files of a design are saved so that the power can go off at any point.
+- State 2027-01-01: the runner kept 54 files that broke a reader, some by the same fault. 52 are mended, and 2 come to an end but take 8 to 11 seconds with the slow build of
+  the runner (an Eagle library, a KiCad board with one huge copper area). 4 more faults came from zip files made by hand. All files of a design are saved so that the power can go off at any point.
 - **Nothing here is a proof.** The runner says how long it looked, not that nothing is left.
 
 ## The runner
@@ -20,7 +20,7 @@ ecad-harm shrink [--reader NAME] FILE [OUT]                    # the same fault 
 ```
 
 - Without these flags it runs too, but sees no new places in the code and only damages blindly.
-- Limits: 1.5 GB of memory, 1 MB of stack, 20 seconds (40 for `kicad-board-checks`, 60 for `data-sheet`, whose PDF reader goes over long gaps again and again; `HARM_SECONDS` changes it). Coverage makes all of it slower than the app.
+- Limits: 1.5 GB of memory, 1 MB of stack, 20 seconds (40 for `kicad-board-checks`; `HARM_SECONDS` changes it). Coverage makes all of it slower than the app.
 - `WORK/<reader>/finds` holds a file for each fault with a `.why` beside it, `WORK/<reader>/quiet` the minutes since the last new one.
   A find ends the count, so mend it, move it away and run again.
 - Real files as seeds stay outside of the repository: KiCad's own test files are GPL, others may not be passed on at all. What was found is in

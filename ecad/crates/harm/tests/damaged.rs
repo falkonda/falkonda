@@ -107,6 +107,12 @@ fn an_outline_that_crosses_itself() {
     reads("kicad-board", "kicad_pcb", format!("{begin}{areas})"));
 }
 
+#[test]
+fn a_data_sheet_of_remarks() {
+    reads("data-sheet", "pdf", format!("%PDF-1.7\n{}", "%PDF0 360\n".repeat(100_000)));
+    reads("data-sheet", "pdf", format!("%PDF-1.7\n{}", "<% 0 %bj] 25 ".repeat(80_000)));
+}
+
 /// An ellipse that goes around a billion times.
 #[test]
 fn round_and_round() {

@@ -80,8 +80,35 @@ impl fmt::Display for NotAPdf {
 
 impl std::error::Error for NotAPdf {}
 
+/// Whether looking for the parts of a damaged file would not end soon: after each number it goes over all gaps and
+/// remarks that follow, which can be the rest of the file.
+fn is_endless(data: &[u8]) -> bool {
+    const MOST_STEPS: usize = 2_000_000_000;
+    // Where gaps and remarks end that begin at the last place, and at the last end of a line.
+    let (mut end, mut end_of_line) = (data.len(), data.len());
+    let mut steps = 0usize;
+    for (i, &b) in data.iter().enumerate().rev() {
+        let is_gap = matches!(b, 0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ');
+        if b.is_ascii_digit() {
+            steps = steps.saturating_add(end - i);
+        }
+        if b == b'%' {
+            end = end_of_line;
+        } else if !is_gap {
+            end = i;
+        }
+        if matches!(b, b'\r' | b'\n') {
+            end_of_line = end;
+        }
+    }
+    steps > MOST_STEPS
+}
+
 /// Reads all pages.
 pub fn read(data: Vec<u8>) -> Result<Vec<Page>, NotAPdf> {
+    if is_endless(&data) {
+        return Err(NotAPdf("it is damaged".to_owned()));
+    }
     let pdf = Pdf::new(data).map_err(|e| NotAPdf(format!("{e:?}")))?;
     let cache = InterpreterCache::new();
     let mut out = Vec::new();
