@@ -311,7 +311,7 @@ impl App {
 
     /// Takes a board off the start screen. Nothing happens to its files.
     fn forget_recent(&mut self, path: &Path) {
-        self.recent.retain(|p| p != path);
+        self.recent.retain(|p| !crate::recent::same_design(p, path));
         self.requests.push(Request::Forget(path.to_owned()));
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         self.tell(say!("{name} is off this list. Its files are still there."), false);

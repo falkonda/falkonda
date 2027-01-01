@@ -141,7 +141,8 @@ impl Measured {
             tracks: board.tracks.iter().map(|t| (mm(t.width), vec![t.node])).collect(),
             holes: drilled.filter(|h| h.0 > 0.0).chain(vias.iter().map(|v| v.1.clone())).collect(),
             vias,
-            gaps: of(Kind::Clearance),
+            // Copper that touches has no gap. If it is a short, the design checks say so.
+            gaps: of(Kind::Clearance).into_iter().filter(|g| g.0 > 0.0).collect(),
             rings: of(Kind::AnnularWidth),
             edge: of(Kind::CopperEdgeClearance),
             between_holes: of(Kind::HoleToHole),

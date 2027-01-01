@@ -944,7 +944,7 @@ impl App {
         self.at_start = false;
         self.requests.push(Request::Recent);
         let file = file_of(doc.path.clone());
-        self.recent.retain(|p| *p != file);
+        self.recent.retain(|p| !crate::recent::same_design(p, &file));
         self.recent.insert(0, file.clone());
         self.recent.truncate(crate::recent::MOST);
         let warnings = doc.pages.as_ref().map_or(0, |p| p.design.warnings.len());
@@ -1922,7 +1922,7 @@ impl App {
         self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
     }
 
-    fn windows(&self) -> [(&'static str, bool); 47] {
+    fn windows(&self) -> [(&'static str, bool); 49] {
         [
             ("palette", self.palette.is_some()),
             ("question", self.question.is_some()),
@@ -1969,6 +1969,8 @@ impl App {
             ("blocks", self.blocks.is_some()),
             ("supplies", self.supplies.is_some()),
             ("listed", self.listed.is_some()),
+            ("keying", self.keying.is_some()),
+            ("tying", self.tying.is_some()),
             ("variants", self.variants.is_some()),
             ("chooser", self.chooser.is_some()),
         ]

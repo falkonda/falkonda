@@ -437,7 +437,7 @@ impl App {
         (of.edges, of.ways, of.heard) = (None, None, None);
         let file = Some(doc.path.clone()).filter(|p| p.is_file());
         of.running = Some(Running { stop: stop.clone(), news });
-        let (compute, wake, told) = (self.compute.clone(), self.wake.clone(), of.told.clone());
+        let (compute, wake, told) = (self.compute.for_long(), self.wake.clone(), of.told.clone());
         std::thread::spawn(move || {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.

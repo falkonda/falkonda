@@ -95,7 +95,8 @@ pub(crate) enum Search {
     /// The board has changed since.
     #[default]
     Due,
-    Running(Receiver<Loose>),
+    /// `None` if the board was another one before it came to it.
+    Running(Receiver<Option<Loose>>),
     Done,
 }
 
@@ -228,9 +229,12 @@ impl App {
             Search::Done => {}
             Search::Due => {
                 let (send, result) = channel();
-                let (wake, board) = (self.wake.clone(), doc.board.clone());
+                let wake = self.wake.clone();
+                // Many quick changes would wait here one after the other, each with its own board.
+                let board = Arc::downgrade(&doc.board);
                 self.compute.pool.spawn(move || {
-                    let found = Loose::of(&board);
+                    let board = board.upgrade();
+                    let found = board.as_deref().map(Loose::of);
                     // Before the answer, so that the next change need not copy the board.
                     drop(board);
                     if send.send(found).is_ok() {
@@ -242,7 +246,11 @@ impl App {
             Search::Running(result) => match result.try_recv() {
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => doc.search = Search::Done,
-                Ok(found) => {
+                Ok(None) => {
+                    doc.search = Search::Due;
+                    self.look_for_loose();
+                }
+                Ok(Some(found)) => {
                     (doc.loose, doc.search) = (Some(found), Search::Done);
                     self.pull_again();
                     self.pass(0.0);

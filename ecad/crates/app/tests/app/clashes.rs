@@ -1,6 +1,7 @@
 //! What is too close to something that moves, told while it moves.
 
 use crate::person::Person;
+use ecad_app::app::Command;
 use ecad_app::document::Document;
 use ecad_app::input::Key;
 use ecad_board::Board;
@@ -152,4 +153,29 @@ fn a_copy_is_in_the_way_of_what_it_was_made_of() {
     assert_eq!(p.holds_it_at(20.0, 12.0), nothing());
     let (count, words) = p.holds_it_at(11.0, 11.0);
     assert!(count > 0 && words.contains("R1"), "{words}");
+}
+
+#[test]
+fn boards_of_quick_changes_do_not_wait_in_line() {
+    let mut p = person();
+    // Something else keeps all helpers busy for a while.
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let wait = std::sync::Arc::new(std::sync::Mutex::new(wait));
+    for _ in 0..p.app.compute.pool.current_num_threads() {
+        let wait = wait.clone();
+        p.app.compute.pool.spawn(move || drop(wait.lock().unwrap().recv()));
+    }
+    p.clicks(10.0, 10.0);
+    let mut before = Vec::new();
+    for i in 0..10 {
+        before.push(std::sync::Arc::downgrade(&p.doc().board));
+        p.app.run(Command::Move);
+        p.points(20.0 + f64::from(i), 10.0);
+        p.clicks(20.0 + f64::from(i), 10.0);
+        p.wait(0.05);
+    }
+    assert_eq!(p.doc().board.steps_back(), 10);
+    let kept = before.iter().filter(|b| b.strong_count() > 0).count();
+    assert!(kept <= 3, "{kept} of 10 old boards are still there");
+    drop(go);
 }

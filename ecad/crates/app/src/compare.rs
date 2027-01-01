@@ -336,7 +336,7 @@ impl App {
         let watch = Arc::new(ecad_compute::Watch::default());
         let (send, found) = channel();
         c.running = Some(Running { watch: watch.clone(), since: Instant::now(), found });
-        let (compute, wake) = (self.compute.clone(), self.wake.clone());
+        let (compute, wake) = (self.compute.for_long(), self.wake.clone());
         // Its own thread, as the work itself spreads over the pool.
         std::thread::spawn(move || {
             static COUNT: AtomicUsize = AtomicUsize::new(0);

@@ -8,6 +8,7 @@ use crate::change::Stamp;
 use crate::document::Document;
 use crate::question::Question;
 use ecad_board::Board;
+use ecad_say::say;
 use ecad_schematic::Design;
 use ecad_sexpr::{Doc, Kind, NodeId};
 use std::collections::HashMap;
@@ -46,6 +47,8 @@ struct Reading {
     stamps: Stamps,
     result: Receiver<Result<Read, String>>,
     read: Option<Read>,
+    /// The person knows that it waits.
+    is_told: bool,
 }
 
 /// A half of the project as its files are now.
@@ -205,9 +208,14 @@ impl App {
                     wake();
                 }
             });
-            self.elsewhere.reading = Some(Reading { on_page, stamps, result, read: None });
+            self.elsewhere.reading = Some(Reading { on_page, stamps, result, read: None, is_told: false });
             return;
         }
+    }
+
+    /// Whether another program wrote the files and what is here had no time for it yet.
+    pub fn is_read_later(&self) -> bool {
+        self.elsewhere.reading.is_some()
     }
 
     /// Why what was written elsewhere has to wait here.
@@ -242,6 +250,13 @@ impl App {
             return;
         }
         if self.is_in_the_way() {
+            // Work can take minutes, hands are soon free.
+            if let Some(what) = self.works_on().filter(|_| !std::mem::replace(&mut reading.is_told, true)) {
+                let known = stamps_of(doc);
+                let file = known.iter().zip(&reading.stamps).find(|(a, b)| a.1 != b.1).and_then(|(a, _)| a.0.file_name());
+                let name = file.unwrap_or_default().to_string_lossy();
+                self.tell(say!("Another program changed {name}. You see it as soon as {what} is done"), false);
+            }
             self.elsewhere.reading = Some(reading);
             return;
         }

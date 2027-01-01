@@ -231,7 +231,9 @@ const CAPITALS: f32 = 0.698;
 fn words(text: &str) -> Vec<(String, bool)> {
     /// More letters than any word of a language that has spaces.
     const LONG: usize = 36;
-    const UNITS: [&str; 13] = ["%", "times", "dB", "mm", "µm", "A", "mA", "V", "W", "Ω", "°C", "ms", "s"];
+    const UNITS: [&str; 22] = [
+        "mm", "µm", "A", "mA", "µA", "V", "mV", "W", "mW", "Ω", "kΩ", "°C", "ms", "µs", "s", "Hz", "kHz", "MHz", "GHz", "%", "times", "dB",
+    ];
     let is_wide = |c: char| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}');
     let ends = |c: char| "，。、；：？！）》」』”’％".contains(c);
     let opens = |c: char| "（《「『“‘".contains(c);

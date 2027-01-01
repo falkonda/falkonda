@@ -168,3 +168,41 @@ fn a_design_whose_file_was_destroyed_can_be_saved() {
         std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
     }
 }
+
+/// Placing takes a while, and what comes from elsewhere would be lost under it. It waits, and one knows why.
+#[test]
+fn what_waits_for_work_says_so() {
+    let part = |i: usize| {
+        let (x, y) = (10 + i % 20 * 5, 10 + i / 20 * 5);
+        let nets = [i, (i * 7 + 3) % 24].map(|n| format!("N{n}"));
+        format!(
+            "(footprint \"R:R\" (layer \"F.Cu\") (at {x} {y}) (property \"Reference\" \"R{i}\" (at 0 0) (layer \"F.SilkS\"))
+            (pad \"1\" smd rect (at -1 0) (size 1 1) (layers \"F.Cu\") (net \"{}\")) (pad \"2\" smd rect (at 1 0) (size 1 1) (layers \"F.Cu\") (net \"{}\")))",
+            nets[0], nets[1]
+        )
+    };
+    let all: String = (0..24).map(part).collect();
+    let text = format!(
+        "(kicad_pcb (version 20260206) (generator \"x\") (general (thickness 1.6))
+        (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (17 \"Dwgs.User\" user) (25 \"Edge.Cuts\" user)) {all})"
+    );
+    let file = project("work").with_extension("kicad_pcb");
+    std::fs::write(&file, text).unwrap();
+    let mut p = Person::at(Document::open(&file).unwrap());
+    p.app.run(Command::Arrange);
+    p.waits_until("it is being placed", |p| p.app.works_on().is_some());
+    on_board(&file, "track((10,210),(30,210),layer=\"F.Cu\",w=0.3)");
+    p.waits_until("it says that it waits", |p| {
+        let says = p.app.notice.as_ref().map_or(String::new(), |n| n.text.to_string());
+        says == "Another program changed lamp.kicad_pcb. You see it as soon as placing is done"
+    });
+    assert!(p.doc().board.tracks.is_empty() && p.app.is_read_later());
+    // The layouts are still tried one after the other, until one is enough.
+    let was = p.doc().board.footprints[0].transform.translate;
+    p.waits_until("the parts are placed", |p| p.doc().board.footprints[0].transform.translate != was);
+    p.presses(ecad_app::input::Key::Escape);
+    p.waits_until("it asks, as the parts lie elsewhere now", |p| p.app.question == Some(Question::WrittenElsewhere));
+    p.clicks_button("Show the new one");
+    p.waits_until("the track comes", |p| p.doc().board.tracks.len() == 1);
+    std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
+}

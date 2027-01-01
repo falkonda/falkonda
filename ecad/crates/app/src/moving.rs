@@ -639,8 +639,10 @@ impl App {
         let (label, held) = (m.label(), self.held(&m.nodes));
         let before = self.doc.as_ref().map(|d| d.board.clone());
         let Some(doc) = &mut self.doc else { return };
+        let steps = doc.board.steps_back();
         doc.take_ready(ready);
-        doc.versions.went_on();
+        // A move by nothing is no step.
+        doc.versions.went_on_by(doc.board.steps_back().saturating_sub(steps));
         self.after_change();
         self.keep_up(label, held);
         self.push_after(before);

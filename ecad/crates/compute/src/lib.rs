@@ -49,33 +49,29 @@ pub fn cores() -> usize {
 #[derive(Clone, Debug)]
 pub struct Compute {
     pub pool: Arc<ThreadPool>,
+    /// For what takes long. None if nobody waits for anything else meanwhile.
+    long: Option<Arc<ThreadPool>>,
     faults: Arc<AtomicU32>,
 }
 
 impl Compute {
     pub fn new(choice: Choice) -> Compute {
-        Compute::with(choice, || {}, || {})
+        let faults = Arc::new(AtomicU32::new(0));
+        Compute { pool: pool(choice, Arc::new(|| {}), || {}, &faults), long: None, faults }
     }
 
     /// For work beside a window. It gives way to it where both want the same core, and `wake` is called when
     /// work has ended with a fault.
     pub fn watched(choice: Choice, wake: impl Fn() + Send + Sync + 'static) -> Compute {
-        Compute::with(choice, wake, give_way)
+        let (faults, wake) = (Arc::new(AtomicU32::new(0)), Arc::new(wake));
+        let long = pool(choice, wake.clone(), || give_way(15), &faults);
+        Compute { pool: pool(choice, wake, || give_way(10), &faults), long: Some(long), faults }
     }
 
-    fn with(choice: Choice, wake: impl Fn() + Send + Sync + 'static, begin: fn()) -> Compute {
-        let faults = Arc::new(AtomicU32::new(0));
-        let count = faults.clone();
-        let pool = ThreadPoolBuilder::new()
-            .num_threads(choice.cores_here())
-            .thread_name(|i| format!("work {i}"))
-            .start_handler(move |_| begin())
-            // Without one, rayon ends the whole program.
-            .panic_handler(move |_| {
-                count.fetch_add(1, Relaxed);
-                wake();
-            });
-        Compute { pool: Arc::new(pool.build().expect("threads can be started")), faults }
+    /// For searches that go on for seconds or minutes. In the pool of everything else, a click, a save or a print
+    /// would stand in line behind them, also behind one that is given up and has not noticed yet.
+    pub fn for_long(&self) -> Compute {
+        Compute { pool: self.long.clone().unwrap_or_else(|| self.pool.clone()), long: None, faults: self.faults.clone() }
     }
 
     /// How many times work has ended with a fault since this was asked last.
@@ -84,12 +80,28 @@ impl Compute {
     }
 }
 
+fn pool(choice: Choice, wake: Arc<dyn Fn() + Send + Sync>, begin: fn(), faults: &Arc<AtomicU32>) -> Arc<ThreadPool> {
+    let count = faults.clone();
+    let pool = ThreadPoolBuilder::new()
+        .num_threads(choice.cores_here())
+        .thread_name(|i| format!("work {i}"))
+        .start_handler(move |_| begin())
+        // Without one, rayon ends the whole program.
+        .panic_handler(move |_| {
+            count.fetch_add(1, Relaxed);
+            wake();
+        });
+    Arc::new(pool.build().expect("threads can be started"))
+}
+
 /// This thread gets a core only if no other thread of the computer needs it more. Only Linux has a way to
 /// say that for one thread without unsafe code.
-fn give_way() {
+fn give_way(by: i32) {
     #[cfg(target_os = "linux")]
     // It works as well without, only less smoothly.
-    let _ = rustix::process::setpriority_process(None, 10);
+    let _ = rustix::process::setpriority_process(None, by);
+    #[cfg(not(target_os = "linux"))]
+    let _ = by;
 }
 
 /// Lets the window follow work that takes long, and stop it. Both sides hold on to the same one.
@@ -303,6 +315,22 @@ impl Watch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Saving a board waited over twenty seconds behind a search for layouts that was given up.
+    #[test]
+    fn a_click_does_not_wait_behind_a_search() {
+        let compute = Compute::watched(Choice::default(), || {});
+        let (ends, end) = std::sync::mpsc::channel::<()>();
+        let end = Arc::new(Mutex::new(end));
+        for _ in 0..2 * compute.pool.current_num_threads() {
+            let end = end.clone();
+            compute.for_long().for_long().pool.spawn(move || drop(end.lock().map(|e| e.recv())));
+        }
+        let (send, answer) = std::sync::mpsc::channel();
+        compute.pool.spawn(move || send.send(42).unwrap_or(()));
+        assert_eq!(answer.recv_timeout(Duration::from_secs(30)), Ok(42));
+        drop(ends);
+    }
 
     #[test]
     fn one_core_stays_free_unless_said_otherwise() {

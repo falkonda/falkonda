@@ -9,16 +9,9 @@ impl Document {
     pub(crate) fn order_sheets(&mut self, order: &[usize], label: &str) -> Result<bool, EditError> {
         let Some(pages) = &self.pages else { return Ok(false) };
         let design = &pages.design;
-        let mut is_other = false;
-        let mut number = 1;
-        for &i in order {
-            if design.sheets[i].parent.is_none() {
-                continue;
-            }
-            number += 1;
-            is_other |= design.sheets[i].number != number.to_string();
-        }
-        if !is_other {
+        // The first sheet is the design itself.
+        let below = order.iter().map(|&i| &design.sheets[i]).filter(|s| s.parent.is_some());
+        if below.zip(2..).all(|(s, number): (_, usize)| s.number == number.to_string()) {
             return Ok(false);
         }
         self.change_many(label, |all| all.order_sheets(order)).map(|()| true)

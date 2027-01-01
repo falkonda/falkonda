@@ -181,7 +181,7 @@ impl App {
         let wake = self.wake.clone();
         page.trial = Some(Trial { work, title: hint.title.clone() });
         (page.said, page.stuck) = (None, Vec::new());
-        self.compute.pool.spawn(move || {
+        self.compute.for_long().pool.spawn(move || {
             let done = prove(&board, design.as_ref(), &hint, &know).map(Box::new);
             if send.send(done).is_ok() {
                 wake();

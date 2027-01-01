@@ -149,12 +149,11 @@ impl Document {
         true
     }
 
-    /// The copper is in the areas. Nothing was different if the board has as many steps as `before`.
+    /// What changed nothing is no step: `before` is how many steps back there were.
     fn filled(&mut self, along: bool, before: usize) {
-        let count = self.board.steps_back().saturating_sub(before);
         match along {
             true => self.versions.became_another(),
-            false => self.versions.went_on_by(count),
+            false => self.versions.went_on_by(self.board.steps_back().saturating_sub(before)),
         }
     }
 }
@@ -378,7 +377,10 @@ impl App {
     }
 
     /// What is going on in the background and is worth waiting for.
-    pub(crate) fn work_note(&self) -> Option<String> {
+    pub fn work_note(&self) -> Option<String> {
+        if self.saving.is_some() {
+            return Some("Saving as soon as the copper areas are filled…".to_owned());
+        }
         if let Some(now) = self.whole_progress().filter(|_| !self.guide.shown || !self.panels) {
             return Some(ecad_say::say!("{}, {}", now.title, now.time).into());
         }

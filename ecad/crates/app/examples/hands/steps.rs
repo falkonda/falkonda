@@ -162,6 +162,15 @@ pub struct Hand {
     is_outside: bool,
 }
 
+/// What is new and should be tried much: `ECAD_HANDS_OFTEN=Pattern,SelectAll`. Every other row begins with one of these
+/// each fifteen steps. `Outside` is another program that writes the open file.
+fn often() -> Vec<What> {
+    let names = std::env::var("ECAD_HANDS_OFTEN").unwrap_or_default();
+    let wants = |name: &str| names.split(',').any(|n| n == name);
+    let commands = Command::ALL.iter().copied().filter(|c| wants(&format!("{c:?}"))).map(What::Run);
+    commands.chain(wants("Outside").then_some(What::Outside)).collect()
+}
+
 impl Hand {
     pub fn new(board: &Path, seed: u64) -> Result<Hand, Failure> {
         let folder = board.parent().ok_or("no folder")?.to_owned();
@@ -199,7 +208,7 @@ impl Hand {
         let within = if self.seed % 2 == 1 { i % 15 } else { 99 };
         let often = often();
         let roll = match within {
-            0 if !often.is_empty() => return Step { what: What::Run(often[d.below(often.len())]) },
+            0 if !often.is_empty() => return Step { what: often[d.below(often.len())].clone() },
             0 => 80,
             1..15 => [5, 25, 25, 25, 25, 25, 25, 30, 30, 48, 58, 67, 93, 95, 90][d.below(15)],
             _ => d.below(100),
@@ -470,16 +479,20 @@ impl Hand {
         let were: Vec<bool> = halves(&self.app).map(|d| d.path.exists() || d.is_unsaved()).collect();
         self.app.run(Command::Save);
         self.goes_on(1);
-        // Another program wrote the file, and ours is wanted.
-        if let Some(at) = self.app.place_of_button("Save anyway") {
-            self.clicks(at, Click::Once);
-        }
+        // It can wait for copper, or for work that is going on, and ask only then.
         let from = Instant::now();
-        while self.app.is_unsaved() && from.elapsed() < Duration::from_secs(20) {
+        while (self.app.is_unsaved() || self.app.is_saving() || self.app.is_read_later()) && from.elapsed() < Duration::from_secs(60) {
+            // Another program wrote the file, and ours is wanted.
+            if let Some(at) = self.app.place_of_button("Save anyway") {
+                self.clicks(at, Click::Once);
+            } else if let Some(at) = self.app.place_of_button("Keep mine") {
+                self.clicks(at, Click::Once);
+                self.app.run(Command::Save);
+            }
             self.waits(0.1);
         }
-        if self.app.is_unsaved() {
-            return Some(("it is not saved after Ctrl S".to_owned(), self.says()));
+        if self.app.is_unsaved() || self.app.is_saving() {
+            return Some(("it is not saved after Ctrl S".to_owned(), format!("{:?} {:?} {}", self.app.work_note(), self.app.open_windows(), self.says())));
         }
         // Copper that was filled for it may be new.
         let own: Vec<String> = halves(&self.app).map(in_words).collect();
