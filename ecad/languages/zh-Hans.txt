@@ -32848,3 +32848,950 @@ the frequencies do not rise
 
 {kind}-parameters are not supported
 ~ 不支持 {kind} 参数
+
+# ---- blinker
+
+A lamp that blinks
+~ 会闪烁的灯
+
+A timer chip, a capacitor that fills and empties, and a lamp that blinks once a second.
+~ 一个定时器芯片，一个反复充电和放电的电容，还有一盏每秒闪烁一次的灯。
+
+Put down the timer chip
+~ 放置定时器芯片
+
+The 555 is a timer from 1972 and still made. Search for NE555P and put it in the middle of the page.
+~ 555 是 1972 年问世的定时器，至今仍在生产。搜索 NE555P，把它放在图纸中间。
+
+Add the connector and the lamp
+~ 添加连接器和灯
+
+Put a connector with two pins on the left and an LED on the right.
+~ 在左边放一个两引脚的连接器，在右边放一个 LED。
+
+Bring in the supply
+~ 接入电源
+
+Press {{Power}} and put +5V on one pin of the connector and GND on the other. All symbols of the same name are joined, without a wire.
+~ 按 {{Power}}，把 +5V 放到连接器的一个引脚上，把 GND 放到另一个引脚上。名称相同的符号都是相连的，不需要导线。
+
+Power the chip
+~ 给芯片供电
+
+Put +5V on the pin VCC of the chip, and GND on its pin GND.
+~ 把 +5V 放到芯片的 VCC 引脚，把 GND 放到它的 GND 引脚。
+
+Do not hold it in reset
+~ 不要让它一直复位
+
+Pin 4, RST, stops the timer when it is low. We never want that, so it goes to +5V as well.
+~ 引脚 4（RST）为低电平时，定时器会停止。我们不需要这样，所以它也接 +5V。
+
+The first timing resistor
+~ 第一个定时电阻
+
+Place a resistor from +5V to pin 7, DISCH. The capacitor fills through it.
+~ 在 +5V 和引脚 7（DISCH）之间放一个电阻。电容通过它充电。
+
+The second timing resistor
+~ 第二个定时电阻
+
+Another one from DISCH to pin 6, THRES. The capacitor fills and empties through it, so it sets most of the time.
+~ 在 DISCH 和引脚 6（THRES）之间再放一个。电容通过它充电和放电，所以它决定了大部分时间。
+
+Watch the capacitor
+~ 监测电容
+
+Place a capacitor from THRES to GND. The chip lets it fill to two thirds of the supply, then empties it to one third.
+~ 在 THRES 和 GND 之间放一个电容。芯片让它充电到电源电压的三分之二，再放电到三分之一。
+
+Join both inputs
+~ 连接两个输入
+
+TRIG looks for one third, THRES for two thirds. Both watch the same capacitor, so wire them together.
+~ TRIG 检测三分之一，THRES 检测三分之二。两者监测的是同一个电容，所以用导线把它们连在一起。
+
+Connect the lamp
+~ 连接灯
+
+From the output, pin 3, through a resistor to the LED, and from there to GND.
+~ 从输出（引脚 3）经过一个电阻接到 LED，再从那里接到 GND。
+
+A capacitor right at the chip
+~ 紧靠芯片的电容
+
+The 555 takes a strong pulse of current each time it switches. Put 100n between +5V and GND for that.
+~ 555 每次切换时都会吸取一个很强的电流脉冲。为此在 +5V 和 GND 之间放一个 100n。
+
+Keep noise out
+~ 隔绝噪声
+
+Pin 5, CONT, holds the level that the timer compares with. A small capacitor from there to GND keeps it steady.
+~ 引脚 5（CONT）保持着定时器用来比较的电平。从那里到 GND 接一个小电容，可以让它保持稳定。
+
+Set the values
+~ 设置各个值
+
+Each part gets its own value, one after the other. With 10k, 68k and 10u the lamp blinks about once a second. Larger ones make it slower.
+~ 依次给每个元件设置自己的值。用 10k、68k 和 10u 时，灯大约每秒闪烁一次。值越大，闪得越慢。
+
+Leave no pin open
+~ 不要留下未连接的引脚
+
+Everything that is still open is listed below, on the step Schematic.
+~ 所有还没连接的地方都列在下面的“原理图”步骤里。
+
+Choose footprints and fill the board
+~ 选择封装并布置电路板
+
+The usual ones fit: a chip with legs, and small parts of size 0805, which can still be soldered by hand.
+~ 常用的就合适：一个带插脚的芯片，以及 0805 大小的小元件，这种大小还能手工焊接。
+
+The chip first, in the middle. Then its 100n right next to VCC, the timing parts around it, connector and LED at the edge.
+~ 先把芯片放在中间，再把它的 100n 放在 VCC 旁边，定时元件放在周围，连接器和 LED 放在板边。
+
+Fill it with ground, lay the tracks
+~ 填充接地，布线
+
+The app fills the free room with ground, then lays the tracks. By hand: choose Back, press {{Zone}} and Enter, then {{Track}}.
+~ 软件会用接地填充空余的地方，然后布线。手动操作：选择背面，按 {{Zone}} 和 Enter，然后按 {{Track}}。
+
+Check it
+~ 检查
+
+The check looks for what a manufacturer would send back.
+~ 检查会找出制造商会退回来的问题。
+
+Get your files
+~ 获取文件
+
+Well done. This board has all that larger ones have: a chip, its supply, timing, an output and a ground area.
+~ 做得好。大电路板有的，这块电路板都有：芯片、芯片的电源、定时、输出和接地区域。
+
+# ---- light
+
+Light an LED
+~ 点亮一个 LED
+
+Your first board: a connector, a resistor and a lamp. From an empty page to files that you can order.
+~ 你的第一块电路板：一个连接器、一个电阻和一盏灯。从空白图纸到可以下单的文件。
+
+R1
+~ R1
+
+Put down an LED
+~ 放置一个 LED
+
+Click LED in the list of usual parts, or the button here. Then click on the page to put it down. Esc puts a tool away.
+~ 点击常用元件列表中的 LED，或者点击这里的按钮。然后点击图纸把它放下。按 Esc 收起工具。
+
+Add a resistor
+~ 添加一个电阻
+
+It keeps the LED from burning out. Put it beside the LED. R rotates it while it hangs on the pointer.
+~ 它能防止 LED 烧坏。把它放在 LED 旁边。元件跟随指针时，按 R 旋转。
+
+Two pins are enough: one for plus, one for minus. Wires or a plug go there later. A pin header, a screw terminal or a battery will do.
+~ 两个引脚就够了：一个接正极，一个接负极。以后电线或插头就接在那里。排针、螺钉端子或电池都可以。
+
+Wire plus to the resistor
+~ 把正极连到电阻
+
+Click the end of a pin, then the end of the other one. The first pin of the connector is our plus.
+~ 点击一个引脚的末端，再点击另一个引脚的末端。连接器的第一个引脚是我们的正极。
+
+Join the resistor and the LED
+~ 连接电阻和 LED
+
+Connect the other end of the resistor to the LED. Current flows the way the triangle points: in at its wide side, out at the line.
+~ 把电阻的另一端连到 LED。电流沿三角形所指的方向流动：从宽的一边流入，从短线那边流出。
+
+Close the loop
+~ 接成回路
+
+Current only flows in a loop. Wire the last free pin of the LED back to the other pin of the connector.
+~ 电流只在回路中流动。用导线把 LED 最后一个空着的引脚连回连接器的另一个引脚。
+
+Give the resistor its value
+~ 给电阻设置值
+
+The resistor sets how bright the LED is. 330 fits a supply of 5 V. For 3.3 V take 150.
+~ 电阻决定 LED 的亮度。330 适合 5 V 电源。3.3 V 时用 150。
+
+Each part needs its form for the board. The usual ones can be soldered by hand, and you can choose others.
+~ 每个元件都需要自己在电路板上的封装。常用的可以手工焊接，你也可以选择别的。
+
+Outline the board, place parts
+~ 画板框，放置元件
+
+Let the app find good places, and choose the layout you like. Then move with M what you want elsewhere.
+~ 让软件找到合适的位置，然后选择你喜欢的布局。再按 M 移动你想换位置的元件。
+
+Connect everything with copper
+~ 用铜连接所有地方
+
+Thin lines show what belongs together. Let the app lay all tracks at once, or press {{Track}} and lead them from pad to pad.
+~ 细线表示哪些地方要连在一起。可以让软件一次布完所有走线，也可以按 {{Track}}，把走线从一个焊盘引到另一个焊盘。
+
+That is a real board. Make the files, upload the one ending in gerber.zip to a board house, and in a week or two you hold it in your hand.
+~ 这是一块真正的电路板。生成文件，把以 gerber.zip 结尾的那个上传到 PCB 制造商，一两周后你就能把它拿在手里。
+
+# ---- checks
+
+Checks before you order
+~ 下单前的检查
+
+The program compares the board with the schematic and with what a manufacturer can make. An error found here costs a click, one found later costs a week.
+~ 程序会把电路板与原理图以及制造商的能力进行比较。在这里发现错误只需点一下，以后才发现就要多花一周。
+
+too close
+~ 太近
+
+room around it is fine
+~ 周围有足够空间
+
+The most common finds are copper too close to other copper, connections that are missing, and parts too near to the edge.
+~ 最常见的问题是铜与其他铜太近、缺少连接，以及元件离板边太近。
+
+0.2 mm for tracks and gaps is made everywhere at the lowest price, 0.15 mm by most.
+~ 走线和间距为 0.2 mm 时，各家都能以最低价格制造；0.15 mm 大多数也能做。
+
+A check cannot know what you want. It does not see that a connector is the wrong way round. Print the board on paper at full size and lay the parts on it. That finds what no program can.
+~ 检查无法知道你想要什么。它看不出连接器方向装反了。把电路板按实际大小打印在纸上，再把元件摆上去。这样能发现任何程序都发现不了的问题。
+
+# ---- courtyard
+
+Courtyards: room for each part
+~ 元件外框：给每个元件留出空间
+
+The courtyard is the area that a part needs for itself, a little more than its body. If two of them overlap, the parts may touch or cannot be soldered.
+~ 元件外框是元件自身需要的区域，比元件本体稍大一点。如果两个外框重叠，元件可能会碰到，或者无法焊接。
+
+courtyard
+~ 元件外框
+
+Machines need this room to set the part down, and you need it for the tip of the iron.
+~ 机器放置元件时需要这个空间，你的烙铁头也需要。
+
+Parts on the front and on the back may lie above each other, unless they have legs that go through.
+~ 正面和背面的元件可以上下重叠，除非它们有穿过电路板的插脚。
+
+# ---- crystal
+
+A crystal close to its chip
+~ 晶振要靠近它的芯片
+
+A crystal keeps the beat for a chip. Its signal is weak, so the way to the chip should be as short as it can be.
+~ 晶振为芯片提供节拍。它的信号很弱，所以到芯片的路径应尽可能短。
+
+chip
+~ 芯片
+
+12M
+~ 12M
+
+two capacitors
+~ 两个电容
+
+The chip pushes a little, the crystal swings, and the chip listens. Long tracks between them catch noise from around, and the beat gets restless. They also send some of the beat out as radio waves.
+~ 芯片轻轻推动，晶振振荡，芯片再接收。两者之间的走线太长，会从周围拾取噪声，节拍就不稳定，还会把一部分节拍以无线电波的形式发射出去。
+
+Within 10 mm of the chip, the two small capacitors right beside the crystal, and no other tracks between or below them.
+~ 距离芯片不超过 10 mm，两个小电容紧靠晶振，它们之间和下方没有其他走线。
+
+Put the crystal down right after the chip, before all other small parts, so that the place is still free.
+~ 放好芯片后马上放晶振，先于所有其他小元件，这样位置还空着。
+
+# ---- current
+
+How much a track can carry
+~ 一条走线能承受多大电流
+
+A track gets warm from the current in it, and some of the voltage is lost on the way. Both get less the wider it is.
+~ 走线会因电流而发热，途中还会损失一部分电压。走线越宽，这两者就越小。
+
+stays cool
+~ 保持低温
+
+gets warm here
+~ 这里会变热
+
+Copper is only 35 µm thick on an ordinary board, thinner than a sheet of paper, and often half of that on inner layers. So for a lot of current it has to be wide.
+~ 普通电路板上的铜只有 35 µm 厚，比一张纸还薄，内层往往只有一半。所以电流大时，铜必须宽。
+
+A short thin piece at a pad does no harm, because the wide copper on both sides takes its heat away. A long one gets as warm as it can.
+~ 焊盘处短短的一段细走线没有害处，因为两边的宽铜会把它的热量带走。很长的细走线则会热到极限。
+
+At 10 °C warmer than the board, an outer track carries 1 A with 0.3 mm, 2 A with 1 mm and 3 A with 2 mm. From there on, pour an area of copper instead.
+~ 比电路板高 10 °C 时，外层走线 0.3 mm 可承受 1 A，1 mm 可承受 2 A，2 mm 可承受 3 A。电流更大时，改用覆铜区。
+
+Only the first part of a supply carries all of its current. Behind each branch it is less, and tracks to a single chip can be thin.
+~ 只有电源的第一段承受全部电流。每经过一个分支，电流就会变小，通往单个芯片的走线可以很细。
+
+# ---- decoupling
+
+Small capacitors next to chips
+~ 芯片旁边的小电容
+
+A chip takes its current in very short bursts. A capacitor right at its supply pin delivers them, because the supply itself is too far away.
+~ 芯片以很短的脉冲吸取电流。紧靠电源引脚的去耦电容负责提供这些电流，因为电源本身离得太远。
+
+from the supply
+~ 来自电源
+
+100n
+~ 100n
+
+The shorter the way from pin to capacitor and back to ground, the better it works. That matters more than its exact value. On boards with whole layers for supply and ground it can be farther away, because those lead the current there with next to no delay.
+~ 从引脚到电容再回到接地的路径越短，效果越好。这比准确的值更重要。在电源和接地各占一整层的电路板上，它可以放得远一些，因为这些层几乎没有延迟就能把电流送过去。
+
+One capacitor of 100 nF for each supply pin of each chip, within 2 to 3 mm, and one of about 10 µF where the supply comes in.
+~ 每个芯片的每个电源引脚配一个 100 nF 的电容，距离不超过 2 到 3 mm；电源进入的地方再放一个约 10 µF 的。
+
+# ---- edge
+
+The board's edge
+~ 板边
+
+The manufacturer cuts the board along the lines on the layer Edge.Cuts. They must go all the way around without a gap.
+~ 制造商沿 Edge.Cuts 层上的线切割电路板。这些线必须围成一圈，不能有缺口。
+
+50 × 20 mm
+~ 50 × 20 mm
+
+holes for screws, 3.2 mm for M3
+~ 螺钉孔，M3 用 3.2 mm
+
+Any shape works, also round ones, and closed shapes inside are cut out. If the board goes into a case, start from the case: its size, the screws, and where the connectors must be.
+~ 任何形状都可以，圆形也行，内部的封闭形状会被切掉。如果电路板要装进外壳，就从外壳开始：它的大小、螺钉，以及连接器必须在的位置。
+
+Keep copper at least 0.3 mm from the edge, and parts about 1 mm or more. Round corners are free and do not scratch.
+~ 铜离板边至少 0.3 mm，元件约 1 mm 或更远。圆角不额外收费，也不会划伤手。
+
+Press {{Outline}} to choose a shape and type its size.
+~ 按 {{Outline}} 选择形状并输入大小。
+
+# ---- files
+
+What the manufacturer needs
+~ 制造商需要什么
+
+One file for each layer, called Gerber files, and one for the holes. If parts are to be soldered for you, a parts list and their places too.
+~ 每层一个文件，叫做 Gerber 文件，孔另有一个文件。如果要让厂家替你焊接元件，还需要物料清单和元件坐标。
+
+front
+~ 正面
+
+back
+~ 背面
+
+print
+~ 丝印
+
+Every board house reads these files. You upload them as one zip, see a picture of your board and choose colour and number. For a small board of two layers, five pieces cost a few dollars plus shipping.
+~ 每家 PCB 制造商都能读取这些文件。你把它们作为一个 ZIP 文件上传，就能看到电路板的图片，再选择颜色和数量。两层的小电路板，五块只要几美元，运费另计。
+
+Look at the preview of the board house once more before you pay: holes at their places, the edge all around, print the right way round.
+~ 付款前再看一遍 PCB 制造商的预览：孔在各自的位置上，板边围成一圈，丝印方向正确。
+
+# ---- flexible
+
+Boards that bend
+~ 可以弯曲的电路板
+
+Film instead of the stiff sheet makes a board flexible. It joins rigid boards without plugs and cables, or is a thin board of its own.
+~ 用薄膜代替硬板，电路板就有了柔性。它可以不用插头和线缆就连接几块刚性电路板，也可以自己就是一块薄电路板。
+
+bend
+~ 弯曲
+
+rigid
+~ 刚性
+
+film
+~ 薄膜
+
+inside copper goes on through the film,
+~ 内部的铜穿过薄膜继续延伸，
+
+the outer layers end where it begins
+~ 外层在薄膜开始处结束
+
+A flexible part of a rigid board keeps only the copper layers in its middle. That is called rigid-flex, and few factories make it. A board that is film all over costs much less, and gets plates glued behind its parts, so that they do not break off: stiffeners.
+~ 刚性电路板的柔性区只保留中间的铜层。这叫软硬结合板，能制造的工厂很少。整块都是薄膜的电路板便宜得多，元件背后会粘上硬片，防止元件脱落：这就是补强板。
+
+The inside radius of a bend is at least 10 times as thick as the film, and 100 times if it bends again and again. Tracks go straight over it, and holes stay 1.5 mm away.
+~ 弯曲的内侧半径至少是薄膜厚度的 10 倍，反复弯曲时是 100 倍。走线要笔直越过弯曲处，孔要离开 1.5 mm。
+
+Press {{Search}} and type flexible. Draw the part that bends, click where it is folded, and look at it in 3D.
+~ 按 {{Search}} 并输入“柔性”。画出要弯曲的区域，点击折弯的位置，再在 3D 中查看。
+
+# ---- fly-by
+
+One line from chip to chip
+~ 一条线从芯片到芯片
+
+Addresses and commands of DDR3 and newer memories pass one chip after the other and end in a resistor behind the last one.
+~ DDR3 及更新存储器的地址和命令依次经过每个芯片，最后在末端芯片后面的电阻处结束。
+
+processor
+~ 处理器
+
+memories
+~ 存储器
+
+end
+~ 末端
+
+Each place where a track splits throws a part of the signal back. The echo runs to the other chips and spoils what they see there, even if the way they are on is perfect.
+~ 走线每分叉一次，就会把一部分信号反射回来。回波会传到其他芯片，破坏它们收到的信号，哪怕它们自己的路径很完美。
+
+So the track passes close to each chip, with only a very short side way to its ball. At the end a resistor takes the signal in, so that nothing comes back. Each chip gets its commands a little later than the one before; the controller finds out by itself how much.
+~ 所以走线要紧挨着每个芯片经过，只用很短的分支连到它的焊球。末端的电阻吸收信号，不让任何信号返回。每个芯片收到命令的时间都比前一个稍晚，控制器会自己测出晚了多少。
+
+Keep side ways below 2 mm. Put the resistors behind the last chip, not between two of them.
+~ 分支要短于 2 mm。把电阻放在最后一个芯片后面，不要放在两个芯片之间。
+
+# ---- footprint
+
+Footprints: the part on the board
+~ 封装：元件在电路板上的样子
+
+A symbol says what a part does. The footprint says what it needs on the board: pads to solder, holes, and its outline.
+~ 符号说明元件做什么。封装说明它在电路板上需要什么：用来焊接的焊盘、孔和它的外形。
+
+symbol
+~ 符号
+
+pads
+~ 焊盘
+
+outline
+~ 外形
+
+One part comes in many packages. A resistor can be 0603, which is 1.6 × 0.8 mm, or 0805 with 2.0 × 1.25 mm, or have long legs for holes. Take the one that you will buy.
+~ 同一种元件有多种规格。电阻可以是 0603，即 1.6 × 0.8 mm，也可以是 0805，即 2.0 × 1.25 mm，还可以是插孔的长引线。选择你要买的那一种。
+
+For soldering by hand, 0805 and larger is comfortable, 0603 works with practice. Smaller ones are for machines.
+~ 手工焊接时，0805 及更大的比较轻松，0603 练习后也可以。更小的留给机器。
+
+Select a part and press Shift P to choose a footprint with a picture.
+~ 选择一个元件，按 Shift P，就能看着图片选择封装。
+
+# ---- ground-plane
+
+An area of copper for ground
+~ 用于接地的一片铜
+
+Fill what is left of the board with copper on ground. Each part then has its way back right below it, and the board becomes quieter.
+~ 用接地的铜填满电路板上剩余的地方。这样每个元件的回流路径就在正下方，电路板的噪声也更小。
+
+return, right below
+~ 回流，就在正下方
+
+back side filled with ground
+~ 背面填满接地
+
+Fast signals take their way back directly under the track. A gap in the copper forces them into a detour, and that works like an antenna.
+~ 高速信号的电流在走线正下方返回。铜上的缺口会迫使它绕路，这就像天线一样。
+
+On two layers, put tracks on the front and keep the back as one whole area of ground, with as few and short cuts as you can.
+~ 两层板上，把走线放在正面，背面保留为一整片接地，切断处尽量少、尽量短。
+
+On the board press P, choose GND and draw around the whole board.
+~ 在电路板上按 P，选择 GND，围着整块电路板画一圈。
+
+# ---- ground
+
+Ground: the way back
+~ 接地：回流的路径
+
+Current always runs in a loop. Ground is the shared way back to the supply, and all voltages are measured from it.
+~ 电流总是在回路中流动。接地是共用的、回到电源的路径，所有电压都以它为基准测量。
+
+there
+~ 去
+
+and back
+~ 回
+
+If two boards or devices exchange signals, their grounds must be connected too. Otherwise nobody knows what 0 and 1 mean.
+~ 如果两块电路板或两台设备交换信号，它们的接地也必须相连。否则谁也不知道 0 和 1 是什么意思。
+
+On the board, ground is mostly not a track but a whole area of copper, because everything returns through it.
+~ 在电路板上，接地通常不是一条走线，而是一整片铜，因为所有电流都经过它返回。
+
+# ---- heat
+
+How warm a board gets
+~ 电路板会有多热
+
+All power that goes into a board ends as heat. A few parts make most of it, and copper carries it away to where air can take it.
+~ 进入电路板的所有功率最终都变成热量。大部分热量来自少数几个元件，铜把它带到空气能带走的地方。
+
+copper spreads it, air takes it
+~ 铜散开热量，空气把它带走
+
+The part that gets warm is nearly always one that turns a voltage into a lower one, drives a motor or lights, or sends radio. What it loses is the voltage across it times its current: a linear regulator from 5 V to 3.3 V at 0.3 A turns half a watt into heat.
+~ 发热的几乎总是这类元件：把电压变成较低电压的、驱动电机或灯的，或者发射无线电的。它损耗的功率是它两端的电压乘以它的电流：线性稳压器把 5 V 变成 3.3 V，在 0.3 A 时会把半瓦变成热量。
+
+Heat leaves a small part through its pads. So the way to keep it cool is copper: a wide area at the pad, and vias to an area on the other side.
+~ 小元件的热量通过焊盘散出。所以让它保持低温的办法就是铜：焊盘处有一大片铜，再用过孔连到另一面的铜。
+
+In still air a board of 5 by 5 cm gets about 20 °C warmer for each watt, one of 10 by 10 cm about 5 °C. The place at a warm part gets much warmer than that.
+~ 在静止的空气中，5 × 5 cm 的电路板每瓦大约升温 20 °C，10 × 10 cm 的大约 5 °C。发热元件所在的位置要热得多。
+
+Most chips can take 125 °C inside. A lithium battery should not be charged above 45 °C, so keep it away from warm parts.
+~ 大多数芯片内部可以承受 125 °C。锂电池不应在 45 °C 以上充电，所以要让它远离发热元件。
+
+The board under power shows where the heat goes. It takes the current of most chips from what is common for their kind, so tell it what you know better, such as the voltage at a connector.
+~ 通电的电路板会显示热量去了哪里。大多数芯片的电流按同类芯片的常见值计算，所以你更清楚的数据请告诉它，例如某个连接器上的电压。
+
+# ---- impedance
+
+The right width for fast signals
+~ 高速信号的合适宽度
+
+A fast signal runs along its track like a wave. Where the track suddenly gets wider or thinner, part of the wave bounces back and disturbs what comes next.
+~ 高速信号像波一样沿走线传播。走线突然变宽或变窄时，一部分波会反射回来，干扰后面的信号。
+
+50 Ω
+~ 50 Ω
+
+25 Ω
+~ 25 Ω
+
+part of it bounces back
+~ 一部分会反射回来
+
+What counts is called impedance and is given in ohms. It comes from the width of the track, from how far the ground below is away, and from what is in between. It is not the resistance that a meter shows.
+~ 起作用的量叫做阻抗，单位是欧姆。它取决于走线的宽度、到下方接地的距离，以及两者之间的材料。它不是万用表显示的电阻。
+
+Chips and cables are made for a certain value: mostly 50 Ω for one track, 90 Ω for the pair of USB, and 100 Ω for the pairs of Ethernet and HDMI.
+~ 芯片和线缆都是为特定的值设计的：单条走线大多是 50 Ω，USB 差分对是 90 Ω，以太网和 HDMI 差分对是 100 Ω。
+
+This matters on long tracks only. A signal that switches within 1 ns notices it from about 25 mm on, one that takes 5 ns from about 130 mm on.
+~ 这只对长走线重要。在 1 ns 内切换的信号从约 25 mm 起就会受影响，需要 5 ns 的从约 130 mm 起。
+
+The width for your board is worked out from its layers. If the maker of the board uses other thicknesses, it changes, so fill in the layers as the maker lists them.
+~ 你的电路板所需的宽度由它的各层算出。如果 PCB 制造商使用别的厚度，宽度就会变，所以请按制造商列出的数据填写各层。
+
+# ---- layers
+
+Layers of a board
+~ 电路板的各层
+
+A board is a stack: a stiff sheet with copper on both sides, a coloured mask over the copper, and white print on top.
+~ 电路板是叠起来的：一块两面有铜的硬板，铜上面是带颜色的阻焊，最上面是白色的丝印。
+
+silkscreen
+~ 丝印
+
+solder mask
+~ 阻焊
+
+front copper
+~ 正面铜
+
+FR4, 1.6 mm
+~ FR4，1.6 mm
+
+back copper
+~ 背面铜
+
+Tracks on the front and the back can cross each other. A via, a small hole with copper inside, joins them. Boards with four and more layers have more copper inside the sheet, mostly for ground and supply.
+~ 正面和背面的走线可以相互交叉。过孔是内壁有铜的小孔，把它们连接起来。四层及以上的电路板内部还有铜，大多用于接地和电源。
+
+Two layers are enough for most first boards. Four layers cost more, but make fast signals and dense boards much easier.
+~ 对大多数人的第一块电路板来说，两层就够了。四层更贵，但高速信号和密集的电路板会容易得多。
+
+Press 1 for the front, 2 for the back, and Shift F to look from the other side.
+~ 按 1 看正面，按 2 看背面，按 Shift F 从另一面看。
+
+# ---- led
+
+Why an LED needs a resistor
+~ LED 为什么需要电阻
+
+An LED does not limit its own current. Without a resistor in line it takes far too much and burns out.
+~ LED 不会限制自己的电流。没有串联电阻时，它会吸取过大的电流而烧坏。
+
+5 V
+~ 5 V
+
+3 V left here
+~ 这里剩下 3 V
+
+2 V used here
+~ 这里用掉 2 V
+
+A red LED takes about 2 V whatever the current is. The rest of the supply falls on the resistor, and that sets the current: current = rest ÷ resistance. With 5 V and 330 Ω that is 3 V ÷ 330 Ω = 9 mA, bright enough and safe.
+~ 不管电流多大，红色 LED 上大约都是 2 V。电源其余的电压落在电阻上，由此决定电流：电流 = 剩余电压 ÷ 电阻。5 V 和 330 Ω 时就是 3 V ÷ 330 Ω = 9 mA，够亮也安全。
+
+Up to 20 mA is usual for small LEDs, and 2 to 10 mA is plenty for a lamp that only shows something. Blue and white ones take about 3 V.
+~ 小 LED 一般最多 20 mA，只用来指示的灯 2 到 10 mA 就足够。蓝色和白色的大约是 3 V。
+
+The LED only works one way round. Current goes in at A (anode) and out at K (cathode), where the symbol has its bar.
+~ LED 只能按一个方向工作。电流从 A（阳极）流入，从 K（阴极）流出，也就是符号上有短线的那一端。
+
+# ---- mask
+
+The coloured coat: solder mask
+~ 彩色的涂层：阻焊
+
+The solder mask covers all copper but the pads. It keeps solder where it belongs and is what makes boards green.
+~ 阻焊覆盖焊盘以外的所有铜。它让焊锡留在该在的地方，电路板的绿色也来自它。
+
+pads stay open
+~ 焊盘保持开窗
+
+tracks are covered
+~ 走线被覆盖
+
+You draw what is open, not what is covered. Footprints bring their openings with them, so there is mostly nothing to do.
+~ 你画的是开窗的地方，不是被覆盖的地方。封装自带开窗，所以大多不用做什么。
+
+The colour is a matter of taste. Green is often the cheapest and fastest.
+~ 颜色看个人喜好。绿色往往最便宜，也最快。
+
+# ---- net
+
+Nets: what is connected
+~ 网络：哪些地方相连
+
+A net is everything that is joined by wires. All of its pins become one piece of copper on the board.
+~ 网络就是用导线连在一起的所有部分。它的所有引脚在电路板上会成为同一片铜。
+
+U1
+~ U1
+
+U2
+~ U2
+
+one net
+~ 一个网络
+
+A net can have a name. Wires with the same label are joined, even without a line between them. That keeps a page free of long wires.
+~ 网络可以有名称。网络标签相同的导线是相连的，即使中间没有线。这样图纸上就不会有很长的导线。
+
+Click a wire and press N. The whole net lights up, on the schematic and on the board.
+~ 点击一条导线并按 N。整个网络会在原理图和电路板上亮起。
+
+# ---- noise
+
+Quiet tracks beside loud ones
+~ 安静的走线和嘈杂的走线
+
+When the voltage on a track jumps, it pulls its neighbours along a little. Most do not mind, but weak signals do.
+~ 一条走线上的电压跳变时，会把旁边的走线也带动一点。大多数走线不在乎，但弱信号会受影响。
+
+loud
+~ 强干扰
+
+weak, and too near
+~ 信号弱，又太近
+
+far enough
+~ 足够远
+
+Two tracks side by side form a small capacitor. The longer they run together and the nearer they are, the more gets across.
+~ 两条并排的走线会形成一个小电容。并行越长、距离越近，耦合过去的就越多。
+
+Loud are the pin of a switching regulator that leads to its coil, which jumps by the whole supply, and clocks. Weak are the pins of a crystal, and the feedback of a regulator, which it steers by.
+~ 干扰强的有：开关稳压器通往电感的引脚，它的电压跳变等于整个电源电压；还有时钟。信号弱的有：晶振的引脚，以及稳压器用来调节的反馈。
+
+Keep a weak track 2 mm away from loud ones, or put ground between them. With a ground layer right below, 1 mm is enough. Crossing is fine, running along is not.
+~ 让弱信号的走线与干扰强的走线保持 2 mm，或者在中间放接地。正下方有接地层时，1 mm 就够了。交叉没有问题，并行则不行。
+
+# ---- open-pin
+
+Pins that are not connected
+~ 没有连接的引脚
+
+A pin with nothing on it is most often a forgotten wire. If it is meant to be free, a small cross says so to you, to others and to the checks.
+~ 什么都没接的引脚，大多是忘了接导线。如果是有意空着，一个小叉号会告诉你、其他人和检查。
+
+forgotten?
+~ 忘了？
+
+The data sheet says what an unused pin needs. Unused inputs of logic chips must often be tied to supply or ground, because an open input can flip by itself. Unused outputs can stay open.
+~ 数据手册说明了不用的引脚需要怎么接。逻辑芯片不用的输入往往必须接到电源或接地，因为悬空的输入可能自己翻转。不用的输出可以空着。
+
+Press {{Unused}} and click the end of a pin to mark it as unused.
+~ 按 {{Unused}}，再点击引脚的末端，把它标记为不使用。
+
+# ---- outputs
+
+Outputs must not fight
+~ 输出不能互相冲突
+
+Only one part at a time may drive a net. If one output says high and another says low, a large current runs through both.
+~ 同一时间只能有一个元件驱动一个网络。如果一个输出为高电平，另一个为低电平，就会有很大的电流流过两者。
+
+short circuit
+~ 短路
+
+Two kinds of outputs may share a net. Open collector or open drain outputs only pull down, and a resistor pulls up, as on an I²C bus. Three-state outputs can let go, as long as the design makes sure that only one is active.
+~ 有两类输出可以共用一个网络。集电极开路或漏极开路的输出只会拉低，由电阻拉高，I²C 总线就是这样。三态输出可以断开，只要设计保证同一时间只有一个有效。
+
+# ---- pairs
+
+Two tracks for one signal
+~ 两条走线传一个信号
+
+USB, Ethernet and HDMI send a signal over two tracks at once, one always the opposite of the other. Keep the two side by side and equally long, from end to end.
+~ USB、以太网和 HDMI 同时用两条走线发送一个信号，一条总是与另一条相反。从头到尾都要让两条并排，并且长度相等。
+
+plus
+~ 正
+
+minus
+~ 负
+
+same width, same gap
+~ 宽度相同，间距相同
+
+The receiver looks only at the difference between the two. Noise from outside hits both alike and cancels out, and so does most of what the pair itself sends out.
+~ 接收端只看两者之差。外来的噪声对两条的影响相同，会相互抵消，差分对自己发射的大部分也是如此。
+
+This works as long as both halves arrive together. If one track is longer, its half comes late, and for a moment they no longer cancel out. A small wiggle in the shorter track makes up for it, best near the place where the difference came about.
+~ 只有两半同时到达时，这才有效。如果一条走线更长，它那一半就会迟到，有一小段时间两者不再抵消。在较短的走线上加一小段绕线可以补偿，最好靠近产生长度差的地方。
+
+a wiggle makes up the length
+~ 一小段绕线补足长度
+
+Width and gap together give the impedance, so keep both the same all the way. Pull the tracks apart only right at the pads.
+~ 宽度和间距共同决定阻抗，所以全程都要保持两者不变。只在紧靠焊盘的地方才把走线分开。
+
+# ---- placement
+
+Good placement is most of the work
+~ 好的布局是大部分工作
+
+Put parts that are connected close together. If the placement is good, the tracks are short and nearly draw themselves.
+~ 把相连的元件放在一起。布局好了，走线就短，几乎可以自己画出来。
+
+long and crossed
+~ 又长又交叉
+
+short and clear
+~ 又短又清楚
+
+Start with what must be at one place: connectors at the edge, screw holes, buttons and lamps. Then the main chip, then what belongs to it, such as its capacitors and its crystal, right next to its pins. Everything else follows the thin lines.
+~ 先放必须在固定位置的：板边的连接器、螺钉孔、按钮和灯。然后放主芯片，再把属于它的元件，例如它的电容和晶振，紧挨着它的引脚放。其他的都跟着细线走。
+
+Turn a part before you give up on it. A quarter turn often untangles its lines.
+~ 先旋转元件试试，再考虑放弃。转四分之一圈往往就能理顺它的连线。
+
+Click a part, then drag it. Press {{Turn}} while you hold it to rotate it.
+~ 点击一个元件，然后拖动。拖动时按 {{Turn}} 旋转。
+
+# ---- power
+
+Where the power comes in
+~ 电源从哪里进来
+
+Every chip needs a supply and a way back. Something on the board has to bring both: a connector, a battery or a regulator.
+~ 每个芯片都需要电源和回流路径。电路板上必须有东西提供这两者：连接器、电池或稳压器。
+
+regulator
+~ 稳压器
+
+5 V to 3.3 V
+~ 5 V 转 3.3 V
+
+GND
+~ GND
+
+Look at the voltage that each part takes, in its data sheet under “recommended operating conditions”. A chip for 3.3 V can be destroyed by 5 V.
+~ 在每个元件的数据手册的“recommended operating conditions”下查看它所用的电压。3.3 V 的芯片可能会被 5 V 损坏。
+
+Supply symbols such as +5V and GND are names for nets: all symbols with the same name are joined, on every page.
+~ +5V 和 GND 这样的电源符号是网络的名称：在每张图纸上，名称相同的符号都是相连的。
+
+A linear regulator turns the voltage it takes away into heat: 5 V to 3.3 V at 0.5 A is 0.85 W, and that is already hot for a small part.
+~ 线性稳压器把它降掉的电压变成热量：0.5 A 时 5 V 转 3.3 V 就是 0.85 W，对小元件来说已经很烫了。
+
+Press {{Power}} to place a supply or ground symbol.
+~ 按 {{Power}} 放置电源符号或接地符号。
+
+# ---- reference
+
+Names of parts: R1, C3, U2
+~ 元件的名称：R1、C3、U2
+
+Each part has a name of its own, so that the schematic, the board and the parts list talk about the same thing.
+~ 每个元件都有自己的名称，这样原理图、电路板和物料清单说的是同一个东西。
+
+The letter says what it is: R for resistors, C for capacitors, L for coils, D for diodes and LEDs, Q for transistors, U for chips, J for connectors, Y for crystals. The number only tells them apart.
+~ 字母说明它是什么：R 是电阻，C 是电容，L 是电感，D 是二极管和 LED，Q 是晶体管，U 是芯片，J 是连接器，Y 是晶振。数字只用来区分它们。
+
+Names are printed on the board next to the parts. Whoever solders or repairs it finds R7 on the board and in the schematic.
+~ 名称印在电路板上的元件旁边。焊接或维修的人可以在电路板和原理图上找到 R7。
+
+Select a part and press E to rename it.
+~ 选择一个元件并按 E 重命名。
+
+# ---- return-path
+
+The way back
+~ 回流的路径
+
+Every signal sends a current back to where it came from. A fast one comes back in the copper right below its track, so this copper should have no gaps there.
+~ 每个信号都会让电流回到它来的地方。高速信号的电流在走线正下方的铜里返回，所以那里的铜不应有缺口。
+
+the way back
+~ 回流的路径
+
+a gap in the ground below
+~ 下方接地的缺口
+
+With a gap in the way, the current has to walk around it. Signal and way back then form a loop, and a loop is an antenna: it sends noise out and picks noise up. The signal itself is held up too, and part of it bounces back.
+~ 路上有缺口时，电流必须绕过去。信号和回流路径就围成一个环路，而环路就是天线：它会发射噪声，也会拾取噪声。信号本身也会被延迟，一部分还会反射回来。
+
+The same happens where a track changes to a layer with another area of ground below it. The way back has to change over as well, and it needs a via to do so.
+~ 走线换到另一层，而那一层下方是另一片接地时，情况也一样。回流路径也必须跟着换层，为此需要一个过孔。
+
+ground via
+~ 接地过孔
+
+ground layers
+~ 接地层
+
+Lead fast tracks around gaps. Where one changes layers, put a ground via beside it, the closer the better.
+~ 让高速走线绕开缺口。在它换层的地方，旁边放一个接地过孔，越近越好。
+
+Slow signals, such as buttons, LEDs and most sensors, don't care. That is why there is no tip about them.
+~ 按钮、LED 和大多数传感器等低速信号不受影响。所以没有关于它们的提示。
+
+# ---- schematic
+
+What a schematic is
+~ 什么是原理图
+
+It says which parts there are and what is connected to what. Where things stand on the page does not matter for the board, so draw it so that it reads well.
+~ 它说明有哪些元件，以及哪些与哪些相连。东西在图纸上的位置对电路板没有影响，所以画得便于阅读就好。
+
+R1 330
+~ R1 330
+
+D1 LED
+~ D1 LED
+
+Each symbol stands for a part, each line for a connection. Two lines that end on each other are joined. Two lines that cross are not, unless there is a dot.
+~ 每个符号代表一个元件，每条线代表一个连接。末端相接的两条线是相连的。交叉的两条线不相连，除非那里有一个圆点。
+
+Let signals run from left to right, supply at the top and ground at the bottom. Others can then read your page at a glance.
+~ 让信号从左到右，电源在上，接地在下。这样别人一眼就能看懂你的图纸。
+
+Press {{Part}} to search for a part, {{Wire}} to draw a wire.
+~ 按 {{Part}} 搜索元件，按 {{Wire}} 画导线。
+
+# ---- silkscreen
+
+Print: help for the person who solders
+~ 丝印：给焊接的人帮忙
+
+The white print names the parts and shows which way round they go. Nothing electrical depends on it, but every repair does.
+~ 白色的丝印标出元件的名称和方向。电气上没有什么依赖它，但每次维修都要靠它。
+
+Print the name and version of the board, which pin of a connector is number 1, and what plus and minus are. These are the things that one looks for later.
+~ 印上电路板的名称和版本、连接器的哪个引脚是 1 号，以及哪里是正、哪里是负。这些都是以后要找的。
+
+Letters 1 mm high with lines of 0.15 mm are easy to read. Below 0.8 mm they often blur.
+~ 字高 1 mm、线宽 0.15 mm 的字容易看清。低于 0.8 mm 时往往会模糊。
+
+Print over pads is cut off by the manufacturer, so move names to where there is room.
+~ 制造商会切掉焊盘上的丝印，所以把名称移到有空间的地方。
+
+Click on a name on the board and drag it. Press Shift T to write a text of your own.
+~ 在电路板上点击一个名称并拖动。按 Shift T 写你自己的文字。
+
+# ---- tracks
+
+Tracks: wires made of copper
+~ 走线：用铜做的导线
+
+A track connects pads. Keep it short, wide enough for its current, and away from other copper.
+~ 走线连接焊盘。走线要短，宽度要够承受它的电流，并且远离其他铜。
+
+The width decides how much current a track can carry before it gets warm. Signals carry next to nothing, supplies and motors do.
+~ 宽度决定走线能承受多大电流而不发热。信号几乎没有电流，电源和电机则有。
+
+On ordinary copper of 35 µm, 0.25 mm is fine for signals and up to about 0.5 A. Take 0.5 mm for 1 A, 1 mm for 2 A, or wider if there is room.
+~ 在普通的 35 µm 铜上，0.25 mm 适合信号和大约 0.5 A 以内的电流。1 A 用 0.5 mm，2 A 用 1 mm，有空间就更宽。
+
+Bends of 45° are usual because they keep things compact. A square corner does no harm at ordinary speeds.
+~ 常用 45° 拐角，因为这样比较紧凑。在普通速度下，直角没有害处。
+
+# ---- update
+
+From the schematic to the board
+~ 从原理图到电路板
+
+Updating the board brings over new parts, changed values and changed connections. What you have placed and drawn stays as it is.
+~ 更新电路板会带来新元件、改过的值和改过的连接。你放置和画好的内容保持不变。
+
+New parts land beside the board. Thin lines between pads show what the schematic wants to have connected.
+~ 新元件会落在电路板旁边。焊盘之间的细线表示原理图要求连接的地方。
+
+You can go back and forth as often as you like. Change the schematic, update, and go on with the board. It asks first if a part would go or get another footprint, or if something is missing. One undo takes it all back.
+~ 你可以随意来回多少次。修改原理图，更新，再继续做电路板。如果某个元件会被去掉或换成别的封装，或者缺少什么，它会先询问。撤消一次就能全部恢复。
+
+Press F8 to update, and Tab to go from a part on the schematic to the same part on the board.
+~ 按 F8 更新，按 Tab 从原理图上的元件跳到电路板上的同一个元件。
+
+# ---- value
+
+Values: 10k, 100n, 4k7
+~ 值：10k、100n、4k7
+
+The value says which part to buy and solder. 10k is 10,000 ohms, 100n is 100 nanofarads.
+~ 值说明要购买和焊接哪种元件。10k 是 10,000 欧姆，100n 是 100 纳法。
+
+p
+~ p
+
+n
+~ n
+
+u
+~ u
+
+m
+~ m
+
+k
+~ k
+
+M
+~ M
+
+4k7 = 4.7 k = 4,700
+~ 4k7 = 4.7 k = 4,700
+
+A letter in place of the point cannot get lost in a bad copy, so 4k7 is common for 4.7k.
+~ 用字母代替小数点，复印不清楚时也不会丢失，所以 4.7k 常写成 4k7。
+
+Parts come in fixed steps, for resistors 10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82 and so on. Take the nearest one.
+~ 元件的值按固定的级别提供，电阻有 10、12、15、18、22、27、33、39、47、56、68、82 等。选最接近的一个。
+
+Select a part and press V to change its value.
+~ 选择一个元件并按 V 修改它的值。
+
+# ---- via
+
+Vias: from one side to the other
+~ 过孔：从一面到另一面
+
+A via is a small hole with copper on its wall. It takes a track from the front to the back, so that it can pass under others.
+~ 过孔是内壁有铜的小孔。它把走线从正面带到背面，好从其他走线下方穿过。
+
+Each via costs a little room on both sides, but no money. Use them freely for ordinary signals. Supplies with much current want several next to each other.
+~ 每个过孔在两面都占一点地方，但不花钱。普通信号可以随意使用。电流大的电源需要几个并排放置。
+
+0.3 mm hole and 0.6 mm copper is made everywhere at no extra cost, and carries about 1 A.
+~ 0.3 mm 的孔配 0.6 mm 的铜，各家都能做，不额外收费，大约可承受 1 A。
+
+A fast signal that changes layers wants a ground via close by, so that its way back can change over as well.
+~ 换层的高速信号旁边需要一个接地过孔，这样它的回流路径也能跟着换层。

@@ -334,6 +334,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ecad_guide::{Block, Drawn, Figure, courses, lessons};
 
     #[test]
     fn the_system_says_its_language_in_many_ways() {
@@ -357,5 +358,37 @@ mod tests {
         let page = report("de", "Route all", "Alles & jedes verlegen");
         assert!(page.starts_with(REPORTS) && page.contains("Route%20all") && page.contains("Alles%20%26%20jedes"));
         assert!(!page.contains(' ') && !page.contains('\n'));
+    }
+
+
+    fn words(figure: &'static Figure) -> impl Iterator<Item = &'static str> {
+        figure.marks.iter().filter_map(|m| if let Drawn::Text { words, .. } = m { Some(words.as_str()) } else { None })
+    }
+
+    #[test]
+    fn lessons_and_courses_are_translated_too() {
+        let mut said: Vec<&str> = Vec::new();
+        for lesson in lessons() {
+            said.extend([lesson.title.as_str(), &lesson.short]);
+            for block in &lesson.blocks {
+                match block {
+                    Block::Text(t) | Block::Rule(t) | Block::Try(t) => said.push(t),
+                    Block::Figure(f) => said.extend(words(f)),
+                }
+            }
+        }
+        for course in courses() {
+            said.extend([course.title.as_str(), &course.short]);
+            said.extend(course.figure.iter().flat_map(words));
+            said.extend(course.tasks.iter().flat_map(|t| [t.title.as_str(), &t.says]));
+        }
+        said.retain(|t| t.chars().any(char::is_alphabetic));
+        assert!(said.len() > 250, "{}", said.len());
+        for tongue in shipped() {
+            for text in &said {
+                let key = text.replace('{', "{{").replace('}', "}}").replace('|', "||");
+                assert!(tongue.language.entry(&key, "").is_some(), "{} lacks “{text}”", tongue.language.id);
+            }
+        }
     }
 }

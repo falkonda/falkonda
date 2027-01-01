@@ -11,11 +11,16 @@ pub fn gather(folders: &[&Path]) -> Result<Vec<(String, Told)>, String> {
     let mut seen = HashSet::new();
     let mut all = Vec::new();
     for folder in folders {
-        for path in source::files(folder) {
+        for path in source::files(folder).into_iter().chain(source::lessons(folder)) {
             let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let found = source::look(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            let is_lesson = path.extension().is_some_and(|e| e == "md");
+            let found = if is_lesson {
+                source::read_lesson(&text)
+            } else {
+                source::look(&text).map_err(|e| format!("{}: {e}", path.display()))?.told
+            };
             let place = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            for mut told in found.told {
+            for mut told in found {
                 // The room around a text is no matter of a translation.
                 told.key = told.key.trim().to_owned();
                 if seen.insert((told.key.clone(), told.sense.clone())) {

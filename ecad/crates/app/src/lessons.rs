@@ -1,6 +1,6 @@
 //! The panel in which lessons are read, with their drawings.
 
-use ecad_say::{Say, say};
+use ecad_say::{Name, Say, Word, say};
 use crate::app::App;
 use crate::icons::Icon;
 use crate::search::Names;
@@ -43,9 +43,9 @@ impl App {
         self.ui.scrolled("lesson", rest, |ui, at| {
             let mut body = Area { h: 1e5, ..at.inset(PAD, 0.0) };
             let title = text(theme::LARGE, theme::TEXT).semibold();
-            body.y += ui.paragraph(body, &shown.title, 26.0, title) + 6.0;
+            body.y += ui.paragraph(body, Word(&shown.title), 26.0, title) + 6.0;
             let short = text(theme::BODY, theme::TEXT);
-            body.y += ui.paragraph(body, &shown.short, 20.0, short) + 14.0;
+            body.y += ui.paragraph(body, Word(&shown.short), 20.0, short) + 14.0;
             for block in &shown.blocks {
                 body.y += draw_block(ui, body, block, rest, time, &names) + 14.0;
             }
@@ -61,7 +61,7 @@ impl App {
                     ui.fill(row, theme::SMALL_RADIUS, theme::HOVER);
                 }
                 let style = text(theme::BODY, theme::TEXT).medium();
-                ui.text(row.inset(10.0, 0.0), Side::Left, &other.title, style);
+                ui.text(row.inset(10.0, 0.0), Side::Left, Word(&other.title), style);
                 if r.clicked {
                     next = Some(other.id);
                 }
@@ -83,7 +83,7 @@ impl App {
 fn draw_block(ui: &mut Ui, at: Area, block: &Block, seen: Area, time: f64, names: &Names) -> f32 {
     let body = text(theme::BODY, theme::QUIET.mix(theme::TEXT, 0.45));
     match block {
-        Block::Text(t) => ui.paragraph(at, &names.with_keys(t), STEP, body),
+        Block::Text(t) => ui.paragraph(at, Name(&names.with_keys(t)), STEP, body),
         Block::Rule(t) => boxed(ui, at, say!("Rule of thumb"), &names.with_keys(t), theme::WARNING),
         Block::Try(t) => boxed(ui, at, say!("Try it"), &names.with_keys(t), theme::TEXT),
         Block::Figure(f) => {
@@ -101,12 +101,12 @@ fn draw_block(ui: &mut Ui, at: Area, block: &Block, seen: Area, time: f64, names
 fn boxed(ui: &mut Ui, at: Area, name: impl Say, words: &str, color: Color) -> f32 {
     let style = text(theme::BODY, theme::TEXT);
     let inner = at.w - 28.0;
-    let h = ui.wrapped(words, inner, 40, style).len() as f32 * STEP + 38.0;
+    let h = ui.wrapped(Name(words), inner, 40, style).len() as f32 * STEP + 38.0;
     let area = Area { h, ..at };
     ui.fill(area, theme::SMALL_RADIUS, theme::HOVER);
     let mut rest = area.inset(14.0, 9.0);
     ui.text(rest.cut_top(20.0), Side::Left, name, text(theme::SMALL, color).semibold());
-    ui.paragraph(Area { h: 1e4, ..rest }, words, STEP, style);
+    ui.paragraph(Area { h: 1e4, ..rest }, Name(words), STEP, style);
     h
 }
 
@@ -189,7 +189,7 @@ pub(crate) fn draw_figure(
                     ecad_guide::Side::Right => (x - 400.0, Side::Right),
                 };
                 let style = text(theme::SMALL * k, ink(*pencil)).medium();
-                ui.text(Area::new(left, y - 8.0, 400.0, 16.0), side, words, style);
+                ui.text(Area::new(left, y - 8.0, 400.0, 16.0), side, Word(words), style);
             }
         }
     }

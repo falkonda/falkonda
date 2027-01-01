@@ -78,6 +78,68 @@ pub fn files(at: &Path) -> Vec<PathBuf> {
     all
 }
 
+/// The texts of lessons and courses, which are files of their own: `.md` in a folder `en`.
+pub fn lessons(at: &Path) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = Vec::new();
+    for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() && !path.ends_with("target") {
+            all.extend(lessons(&path));
+        } else if at.ends_with("en") && path.extension().is_some_and(|e| e == "md") {
+            all.push(path);
+        }
+    }
+    all.sort();
+    all
+}
+
+/// What a lesson or a course says: titles, paragraphs, and the words in its figures.
+pub fn read_lesson(text: &str) -> Vec<Told> {
+    /// Lines that are for the program.
+    const SILENT: [&str; 6] = ["see:", "minutes:", "level:", "goal:", "do:", "lesson:"];
+    const SPOKEN: [&str; 3] = ["short:", "rule:", "try:"];
+    let mut all: Vec<Told> = Vec::new();
+    let mut add = |line: usize, text: &str| {
+        let text = text.trim();
+        if text.chars().any(char::is_alphabetic) {
+            all.push(Told { line, key: crate::pattern::plain_key(text), sense: String::new() });
+        }
+    };
+    let (mut paragraph, mut start, mut is_figure) = (String::new(), 0, false);
+    for (i, line) in text.lines().chain([""]).enumerate() {
+        let (at, line) = (i + 1, line.trim());
+        if line.starts_with("```") {
+            is_figure = !is_figure && line.starts_with("```figure");
+            continue;
+        }
+        if is_figure {
+            let mut words = line.split_whitespace();
+            if words.next() == Some("text") {
+                add(at, &words.skip(3).collect::<Vec<_>>().join(" "));
+            }
+            continue;
+        }
+        let title = line.strip_prefix("## ").or(line.strip_prefix("# "));
+        let is_silent = SILENT.iter().any(|s| line.starts_with(s));
+        if line.is_empty() || is_silent || title.is_some() {
+            add(start, &std::mem::take(&mut paragraph));
+            title.into_iter().for_each(|t| add(at, t));
+            continue;
+        }
+        let spoken = SPOKEN.iter().find_map(|s| line.strip_prefix(s));
+        if spoken.is_some() {
+            add(start, &std::mem::take(&mut paragraph));
+        }
+        if paragraph.is_empty() {
+            start = at;
+        } else {
+            paragraph.push(' ');
+        }
+        paragraph += spoken.unwrap_or(line).trim();
+    }
+    all
+}
+
 /// Puts `say!` around all that is forgotten. What does not compile after it wants a look by hand.
 pub fn wrapped(source: &str) -> Result<String, String> {
     let found = look(source)?;

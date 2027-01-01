@@ -32869,3 +32869,950 @@ the frequencies do not rise
 
 {kind}-parameters are not supported
 ~ {kind}-Parameter werden nicht unterstützt
+
+# ---- blinker
+
+A lamp that blinks
+~ Eine Lampe, die blinkt
+
+A timer chip, a capacitor that fills and empties, and a lamp that blinks once a second.
+~ Ein Timer-Chip, ein Kondensator, der sich füllt und leert, und eine Lampe, die einmal in der Sekunde blinkt.
+
+Put down the timer chip
+~ Den Timer-Chip platzieren
+
+The 555 is a timer from 1972 and still made. Search for NE555P and put it in the middle of the page.
+~ Der 555 ist ein Timer von 1972 und wird noch immer hergestellt. Suchen Sie nach NE555P und setzen Sie ihn in die Mitte des Blatts.
+
+Add the connector and the lamp
+~ Steckverbinder und Lampe hinzufügen
+
+Put a connector with two pins on the left and an LED on the right.
+~ Setzen Sie links einen Steckverbinder mit zwei Pins und rechts eine LED.
+
+Bring in the supply
+~ Die Versorgung anschließen
+
+Press {{Power}} and put +5V on one pin of the connector and GND on the other. All symbols of the same name are joined, without a wire.
+~ Drücken Sie {{Power}} und setzen Sie +5V an einen Pin des Steckverbinders und GND an den anderen. Alle Symbole mit demselben Namen sind verbunden, auch ohne Leitung.
+
+Power the chip
+~ Den Chip versorgen
+
+Put +5V on the pin VCC of the chip, and GND on its pin GND.
+~ Setzen Sie +5V an den Pin VCC des Chips und GND an seinen Pin GND.
+
+Do not hold it in reset
+~ Den Chip nicht im Reset halten
+
+Pin 4, RST, stops the timer when it is low. We never want that, so it goes to +5V as well.
+~ Pin 4, RST, hält den Timer an, solange er auf Low liegt. Das wollen wir nie, also kommt auch er an +5V.
+
+The first timing resistor
+~ Der erste Zeitwiderstand
+
+Place a resistor from +5V to pin 7, DISCH. The capacitor fills through it.
+~ Setzen Sie einen Widerstand von +5V an Pin 7, DISCH. Über ihn lädt sich der Kondensator.
+
+The second timing resistor
+~ Der zweite Zeitwiderstand
+
+Another one from DISCH to pin 6, THRES. The capacitor fills and empties through it, so it sets most of the time.
+~ Noch einer von DISCH an Pin 6, THRES. Über ihn lädt und entlädt sich der Kondensator, also bestimmt er den größten Teil der Zeit.
+
+Watch the capacitor
+~ Den Kondensator beobachten
+
+Place a capacitor from THRES to GND. The chip lets it fill to two thirds of the supply, then empties it to one third.
+~ Setzen Sie einen Kondensator von THRES nach GND. Der Chip lädt ihn auf zwei Drittel der Versorgung und entlädt ihn dann auf ein Drittel.
+
+Join both inputs
+~ Beide Eingänge verbinden
+
+TRIG looks for one third, THRES for two thirds. Both watch the same capacitor, so wire them together.
+~ TRIG achtet auf ein Drittel, THRES auf zwei Drittel. Beide beobachten denselben Kondensator, also verbinden Sie sie miteinander.
+
+Connect the lamp
+~ Die Lampe anschließen
+
+From the output, pin 3, through a resistor to the LED, and from there to GND.
+~ Vom Ausgang, Pin 3, über einen Widerstand zur LED und von dort nach GND.
+
+A capacitor right at the chip
+~ Ein Kondensator direkt am Chip
+
+The 555 takes a strong pulse of current each time it switches. Put 100n between +5V and GND for that.
+~ Der 555 zieht bei jedem Umschalten einen kräftigen Stromstoß. Setzen Sie dafür 100n zwischen +5V und GND.
+
+Keep noise out
+~ Störungen fernhalten
+
+Pin 5, CONT, holds the level that the timer compares with. A small capacitor from there to GND keeps it steady.
+~ Pin 5, CONT, hält die Spannung, mit der der Timer vergleicht. Ein kleiner Kondensator von dort nach GND hält sie ruhig.
+
+Set the values
+~ Die Werte eintragen
+
+Each part gets its own value, one after the other. With 10k, 68k and 10u the lamp blinks about once a second. Larger ones make it slower.
+~ Jedes Bauteil bekommt seinen eigenen Wert, eines nach dem anderen. Mit 10k, 68k und 10u blinkt die Lampe etwa einmal in der Sekunde. Mit größeren Werten wird sie langsamer.
+
+Leave no pin open
+~ Keinen Pin offen lassen
+
+Everything that is still open is listed below, on the step Schematic.
+~ Alles, was noch offen ist, steht unten beim Schritt „Schaltplan“.
+
+Choose footprints and fill the board
+~ Footprints wählen und Leiterplatte füllen
+
+The usual ones fit: a chip with legs, and small parts of size 0805, which can still be soldered by hand.
+~ Die üblichen passen: ein Chip mit Beinchen und kleine Bauteile der Größe 0805, die sich noch von Hand löten lassen.
+
+The chip first, in the middle. Then its 100n right next to VCC, the timing parts around it, connector and LED at the edge.
+~ Zuerst der Chip in die Mitte. Dann sein 100n direkt neben VCC, die Zeitbauteile darum herum, Steckverbinder und LED an den Rand.
+
+Fill it with ground, lay the tracks
+~ Mit Masse füllen, Leiterbahnen verlegen
+
+The app fills the free room with ground, then lays the tracks. By hand: choose Back, press {{Zone}} and Enter, then {{Track}}.
+~ Die App füllt den freien Platz mit Masse und verlegt dann die Leiterbahnen. Von Hand: Wählen Sie die Rückseite, drücken Sie {{Zone}} und Enter, dann {{Track}}.
+
+Check it
+~ Prüfen
+
+The check looks for what a manufacturer would send back.
+~ Die Prüfung sucht nach dem, was ein Hersteller zurückschicken würde.
+
+Get your files
+~ Ihre Dateien holen
+
+Well done. This board has all that larger ones have: a chip, its supply, timing, an output and a ground area.
+~ Gut gemacht. Diese Leiterplatte hat alles, was größere auch haben: einen Chip, seine Versorgung, einen Takt, einen Ausgang und eine Massefläche.
+
+# ---- light
+
+Light an LED
+~ Eine LED zum Leuchten bringen
+
+Your first board: a connector, a resistor and a lamp. From an empty page to files that you can order.
+~ Ihre erste Leiterplatte: ein Steckverbinder, ein Widerstand und eine Lampe. Vom leeren Blatt bis zu Dateien, die Sie bestellen können.
+
+R1
+~ R1
+
+Put down an LED
+~ Eine LED platzieren
+
+Click LED in the list of usual parts, or the button here. Then click on the page to put it down. Esc puts a tool away.
+~ Klicken Sie in der Liste der üblichen Bauteile auf LED oder hier auf die Schaltfläche. Klicken Sie dann auf das Blatt, um sie abzusetzen. Esc legt ein Werkzeug weg.
+
+Add a resistor
+~ Einen Widerstand hinzufügen
+
+It keeps the LED from burning out. Put it beside the LED. R rotates it while it hangs on the pointer.
+~ Er schützt die LED vor dem Durchbrennen. Setzen Sie ihn neben die LED. R dreht ihn, solange er am Mauszeiger hängt.
+
+Two pins are enough: one for plus, one for minus. Wires or a plug go there later. A pin header, a screw terminal or a battery will do.
+~ Zwei Pins genügen: einer für Plus, einer für Minus. Später kommen dort Kabel oder ein Stecker dran. Eine Stiftleiste, eine Schraubklemme oder eine Batterie eignet sich.
+
+Wire plus to the resistor
+~ Plus mit dem Widerstand verbinden
+
+Click the end of a pin, then the end of the other one. The first pin of the connector is our plus.
+~ Klicken Sie auf das Ende eines Pins, dann auf das Ende des anderen. Der erste Pin des Steckverbinders ist unser Plus.
+
+Join the resistor and the LED
+~ Widerstand und LED verbinden
+
+Connect the other end of the resistor to the LED. Current flows the way the triangle points: in at its wide side, out at the line.
+~ Verbinden Sie das andere Ende des Widerstands mit der LED. Der Strom fließt in die Richtung, in die das Dreieck zeigt: an der breiten Seite hinein, am Strich heraus.
+
+Close the loop
+~ Den Stromkreis schließen
+
+Current only flows in a loop. Wire the last free pin of the LED back to the other pin of the connector.
+~ Strom fließt nur im Kreis. Verbinden Sie den letzten freien Pin der LED mit dem anderen Pin des Steckverbinders.
+
+Give the resistor its value
+~ Dem Widerstand seinen Wert geben
+
+The resistor sets how bright the LED is. 330 fits a supply of 5 V. For 3.3 V take 150.
+~ Der Widerstand bestimmt, wie hell die LED ist. 330 passt zu einer Versorgung mit 5 V. Nehmen Sie bei 3,3 V 150.
+
+Each part needs its form for the board. The usual ones can be soldered by hand, and you can choose others.
+~ Jedes Bauteil braucht seine Form für die Leiterplatte. Die üblichen lassen sich von Hand löten, und Sie können andere wählen.
+
+Outline the board, place parts
+~ Umriss zeichnen, Bauteile platzieren
+
+Let the app find good places, and choose the layout you like. Then move with M what you want elsewhere.
+~ Lassen Sie die App gute Plätze finden und wählen Sie das Layout, das Ihnen gefällt. Verschieben Sie dann mit M, was Sie woanders haben wollen.
+
+Connect everything with copper
+~ Alles mit Kupfer verbinden
+
+Thin lines show what belongs together. Let the app lay all tracks at once, or press {{Track}} and lead them from pad to pad.
+~ Dünne Linien zeigen, was zusammengehört. Lassen Sie die App alle Leiterbahnen auf einmal verlegen, oder drücken Sie {{Track}} und führen Sie sie von Pad zu Pad.
+
+That is a real board. Make the files, upload the one ending in gerber.zip to a board house, and in a week or two you hold it in your hand.
+~ Das ist eine echte Leiterplatte. Erstellen Sie die Dateien, laden Sie die mit der Endung gerber.zip bei einem Leiterplattenhersteller hoch, und in ein bis zwei Wochen halten Sie sie in der Hand.
+
+# ---- checks
+
+Checks before you order
+~ Prüfungen vor der Bestellung
+
+The program compares the board with the schematic and with what a manufacturer can make. An error found here costs a click, one found later costs a week.
+~ Das Programm vergleicht die Leiterplatte mit dem Schaltplan und mit dem, was ein Hersteller fertigen kann. Ein Fehler, der hier auffällt, kostet einen Klick, ein später gefundener eine Woche.
+
+too close
+~ zu nah
+
+room around it is fine
+~ rundum genug Platz
+
+The most common finds are copper too close to other copper, connections that are missing, and parts too near to the edge.
+~ Am häufigsten findet sie Kupfer zu nah an anderem Kupfer, fehlende Verbindungen und Bauteile zu nah am Rand.
+
+0.2 mm for tracks and gaps is made everywhere at the lowest price, 0.15 mm by most.
+~ 0,2 mm für Leiterbahnen und Abstände fertigt jeder zum niedrigsten Preis, 0,15 mm die meisten.
+
+A check cannot know what you want. It does not see that a connector is the wrong way round. Print the board on paper at full size and lay the parts on it. That finds what no program can.
+~ Eine Prüfung kann nicht wissen, was Sie wollen. Sie sieht nicht, dass ein Steckverbinder falsch herum sitzt. Drucken Sie die Leiterplatte in Originalgröße auf Papier und legen Sie die Bauteile darauf. So finden Sie, was kein Programm findet.
+
+# ---- courtyard
+
+Courtyards: room for each part
+~ Abstandsflächen: Platz für jedes Bauteil
+
+The courtyard is the area that a part needs for itself, a little more than its body. If two of them overlap, the parts may touch or cannot be soldered.
+~ Die Abstandsfläche ist der Platz, den ein Bauteil für sich braucht, etwas mehr als sein Körper. Überlappen sich zwei, können sich die Bauteile berühren oder lassen sich nicht löten.
+
+courtyard
+~ Abstandsfläche
+
+Machines need this room to set the part down, and you need it for the tip of the iron.
+~ Maschinen brauchen diesen Platz zum Absetzen des Bauteils, und Sie brauchen ihn für die Lötspitze.
+
+Parts on the front and on the back may lie above each other, unless they have legs that go through.
+~ Bauteile auf der Vorderseite und der Rückseite dürfen übereinander liegen, außer wenn ihre Beinchen durch die Leiterplatte gehen.
+
+# ---- crystal
+
+A crystal close to its chip
+~ Ein Quarz nah an seinem Chip
+
+A crystal keeps the beat for a chip. Its signal is weak, so the way to the chip should be as short as it can be.
+~ Ein Quarz gibt einem Chip den Takt vor. Sein Signal ist schwach, also sollte der Weg zum Chip so kurz wie möglich sein.
+
+chip
+~ Chip
+
+12M
+~ 12M
+
+two capacitors
+~ zwei Kondensatoren
+
+The chip pushes a little, the crystal swings, and the chip listens. Long tracks between them catch noise from around, and the beat gets restless. They also send some of the beat out as radio waves.
+~ Der Chip stößt ein wenig an, der Quarz schwingt, und der Chip hört zu. Lange Leiterbahnen dazwischen fangen Störungen aus der Umgebung ein, und der Takt wird unruhig. Außerdem strahlen sie einen Teil des Takts als Funkwellen ab.
+
+Within 10 mm of the chip, the two small capacitors right beside the crystal, and no other tracks between or below them.
+~ Höchstens 10 mm vom Chip, die beiden kleinen Kondensatoren direkt neben dem Quarz und keine anderen Leiterbahnen dazwischen oder darunter.
+
+Put the crystal down right after the chip, before all other small parts, so that the place is still free.
+~ Platzieren Sie den Quarz gleich nach dem Chip, vor allen anderen kleinen Bauteilen, damit der Platz noch frei ist.
+
+# ---- current
+
+How much a track can carry
+~ Wie viel eine Leiterbahn verträgt
+
+A track gets warm from the current in it, and some of the voltage is lost on the way. Both get less the wider it is.
+~ Eine Leiterbahn erwärmt sich durch ihren Strom, und ein Teil der Spannung geht unterwegs verloren. Je breiter sie ist, desto weniger von beidem.
+
+stays cool
+~ bleibt kühl
+
+gets warm here
+~ hier wird es warm
+
+Copper is only 35 µm thick on an ordinary board, thinner than a sheet of paper, and often half of that on inner layers. So for a lot of current it has to be wide.
+~ Kupfer ist auf einer normalen Leiterplatte nur 35 µm dick, dünner als ein Blatt Papier, und auf Innenlagen oft nur halb so dick. Für viel Strom muss es also breit sein.
+
+A short thin piece at a pad does no harm, because the wide copper on both sides takes its heat away. A long one gets as warm as it can.
+~ Ein kurzes dünnes Stück an einem Pad schadet nicht, denn das breite Kupfer auf beiden Seiten leitet die Wärme ab. Ein langes erwärmt sich voll.
+
+At 10 °C warmer than the board, an outer track carries 1 A with 0.3 mm, 2 A with 1 mm and 3 A with 2 mm. From there on, pour an area of copper instead.
+~ Bei 10 °C über der Leiterplatte trägt eine äußere Leiterbahn 1 A mit 0,3 mm, 2 A mit 1 mm und 3 A mit 2 mm. Nehmen Sie darüber hinaus eine Kupferfläche.
+
+Only the first part of a supply carries all of its current. Behind each branch it is less, and tracks to a single chip can be thin.
+~ Nur der erste Teil einer Versorgung trägt den ganzen Strom. Hinter jedem Abzweig ist es weniger, und Leiterbahnen zu einem einzelnen Chip dürfen dünn sein.
+
+# ---- decoupling
+
+Small capacitors next to chips
+~ Kleine Kondensatoren neben Chips
+
+A chip takes its current in very short bursts. A capacitor right at its supply pin delivers them, because the supply itself is too far away.
+~ Ein Chip zieht seinen Strom in sehr kurzen Stößen. Ein Abblockkondensator direkt am Versorgungspin liefert sie, denn die Versorgung selbst ist zu weit weg.
+
+from the supply
+~ von der Versorgung
+
+100n
+~ 100n
+
+The shorter the way from pin to capacitor and back to ground, the better it works. That matters more than its exact value. On boards with whole layers for supply and ground it can be farther away, because those lead the current there with next to no delay.
+~ Je kürzer der Weg vom Pin zum Kondensator und zurück zur Masse, desto besser wirkt er. Das zählt mehr als der genaue Wert. Auf Leiterplatten mit ganzen Lagen für Versorgung und Masse darf er weiter weg sein, denn diese führen den Strom fast ohne Verzögerung dorthin.
+
+One capacitor of 100 nF for each supply pin of each chip, within 2 to 3 mm, and one of about 10 µF where the supply comes in.
+~ Ein Kondensator mit 100 nF für jeden Versorgungspin jedes Chips, höchstens 2 bis 3 mm entfernt, und einer mit etwa 10 µF dort, wo die Versorgung hereinkommt.
+
+# ---- edge
+
+The board's edge
+~ Der Rand der Leiterplatte
+
+The manufacturer cuts the board along the lines on the layer Edge.Cuts. They must go all the way around without a gap.
+~ Der Hersteller schneidet die Leiterplatte entlang der Linien auf der Lage Edge.Cuts aus. Sie müssen ohne Lücke ganz herumgehen.
+
+50 × 20 mm
+~ 50 × 20 mm
+
+holes for screws, 3.2 mm for M3
+~ Bohrungen für Schrauben, 3,2 mm für M3
+
+Any shape works, also round ones, and closed shapes inside are cut out. If the board goes into a case, start from the case: its size, the screws, and where the connectors must be.
+~ Jede Form geht, auch runde, und geschlossene Formen im Inneren werden ausgeschnitten. Kommt die Leiterplatte in ein Gehäuse, beginnen Sie mit dem Gehäuse: seiner Größe, den Schrauben und den Stellen für die Steckverbinder.
+
+Keep copper at least 0.3 mm from the edge, and parts about 1 mm or more. Round corners are free and do not scratch.
+~ Halten Sie Kupfer mindestens 0,3 mm vom Rand weg und Bauteile etwa 1 mm oder mehr. Runde Ecken kosten nichts und kratzen nicht.
+
+Press {{Outline}} to choose a shape and type its size.
+~ Drücken Sie {{Outline}}, um eine Form zu wählen und ihre Größe einzutippen.
+
+# ---- files
+
+What the manufacturer needs
+~ Was der Hersteller braucht
+
+One file for each layer, called Gerber files, and one for the holes. If parts are to be soldered for you, a parts list and their places too.
+~ Eine Datei je Lage, die Gerber-Dateien, und eine für die Bohrungen. Sollen Bauteile für Sie bestückt werden, auch eine Stückliste und ihre Plätze.
+
+front
+~ vorne
+
+back
+~ hinten
+
+print
+~ Aufdruck
+
+Every board house reads these files. You upload them as one zip, see a picture of your board and choose colour and number. For a small board of two layers, five pieces cost a few dollars plus shipping.
+~ Jeder Leiterplattenhersteller liest diese Dateien. Sie laden sie als eine ZIP-Datei hoch, sehen ein Bild Ihrer Leiterplatte und wählen Farbe und Stückzahl. Bei einer kleinen Leiterplatte mit zwei Lagen kosten fünf Stück ein paar Dollar plus Versand.
+
+Look at the preview of the board house once more before you pay: holes at their places, the edge all around, print the right way round.
+~ Sehen Sie sich vor dem Bezahlen noch einmal die Vorschau des Herstellers an: Bohrungen an ihrem Platz, der Rand ganz herum, der Aufdruck richtig herum.
+
+# ---- flexible
+
+Boards that bend
+~ Leiterplatten, die sich biegen
+
+Film instead of the stiff sheet makes a board flexible. It joins rigid boards without plugs and cables, or is a thin board of its own.
+~ Folie statt der steifen Platte macht eine Leiterplatte flexibel. Sie verbindet starre Leiterplatten ohne Stecker und Kabel oder ist selbst eine dünne Leiterplatte.
+
+bend
+~ Biegung
+
+rigid
+~ starr
+
+film
+~ Folie
+
+inside copper goes on through the film,
+~ inneres Kupfer läuft durch die Folie weiter,
+
+the outer layers end where it begins
+~ die äußeren Lagen enden, wo sie beginnt
+
+A flexible part of a rigid board keeps only the copper layers in its middle. That is called rigid-flex, and few factories make it. A board that is film all over costs much less, and gets plates glued behind its parts, so that they do not break off: stiffeners.
+~ Der Flexbereich einer starren Leiterplatte behält nur die Kupferlagen in ihrer Mitte. Das heißt Starrflex, und nur wenige Hersteller fertigen es. Eine Leiterplatte ganz aus Folie kostet viel weniger. Hinter ihre Bauteile werden Platten geklebt, damit sie nicht abbrechen: Versteifungen.
+
+The inside radius of a bend is at least 10 times as thick as the film, and 100 times if it bends again and again. Tracks go straight over it, and holes stay 1.5 mm away.
+~ Der innere Biegeradius beträgt mindestens das 10-Fache der Foliendicke, und das 100-Fache, wenn sie immer wieder gebogen wird. Leiterbahnen laufen gerade darüber, und Bohrungen bleiben 1,5 mm entfernt.
+
+Press {{Search}} and type flexible. Draw the part that bends, click where it is folded, and look at it in 3D.
+~ Drücken Sie {{Search}} und tippen Sie Flex ein. Zeichnen Sie den Flexbereich, klicken Sie dort, wo er gebogen wird, und sehen Sie ihn sich in 3D an.
+
+# ---- fly-by
+
+One line from chip to chip
+~ Eine Leitung von Chip zu Chip
+
+Addresses and commands of DDR3 and newer memories pass one chip after the other and end in a resistor behind the last one.
+~ Adressen und Befehle von DDR3 und neueren Speichern laufen an einem Chip nach dem anderen vorbei und enden hinter dem letzten in einem Widerstand.
+
+processor
+~ Prozessor
+
+memories
+~ Speicher
+
+end
+~ Ende
+
+Each place where a track splits throws a part of the signal back. The echo runs to the other chips and spoils what they see there, even if the way they are on is perfect.
+~ Jede Stelle, an der sich eine Leiterbahn teilt, wirft einen Teil des Signals zurück. Das Echo läuft zu den anderen Chips und verdirbt, was dort ankommt, auch wenn ihr eigener Weg perfekt ist.
+
+So the track passes close to each chip, with only a very short side way to its ball. At the end a resistor takes the signal in, so that nothing comes back. Each chip gets its commands a little later than the one before; the controller finds out by itself how much.
+~ Die Leiterbahn läuft also dicht an jedem Chip vorbei, mit nur einem sehr kurzen Abzweig zu seinem Ball. Am Ende nimmt ein Widerstand das Signal auf, damit nichts zurückkommt. Jeder Chip bekommt seine Befehle etwas später als der davor; der Controller findet selbst heraus, um wie viel.
+
+Keep side ways below 2 mm. Put the resistors behind the last chip, not between two of them.
+~ Halten Sie Abzweige unter 2 mm. Setzen Sie die Widerstände hinter den letzten Chip, nicht zwischen zwei Chips.
+
+# ---- footprint
+
+Footprints: the part on the board
+~ Footprints: das Bauteil auf der Leiterplatte
+
+A symbol says what a part does. The footprint says what it needs on the board: pads to solder, holes, and its outline.
+~ Ein Symbol sagt, was ein Bauteil tut. Der Footprint sagt, was es auf der Leiterplatte braucht: Pads zum Löten, Bohrungen und seinen Umriss.
+
+symbol
+~ Symbol
+
+pads
+~ Pads
+
+outline
+~ Umriss
+
+One part comes in many packages. A resistor can be 0603, which is 1.6 × 0.8 mm, or 0805 with 2.0 × 1.25 mm, or have long legs for holes. Take the one that you will buy.
+~ Ein Bauteil gibt es in vielen Gehäusen. Ein Widerstand kann 0603 sein, also 1,6 × 0,8 mm, oder 0805 mit 2,0 × 1,25 mm, oder lange Beinchen für Bohrungen haben. Nehmen Sie das, was Sie kaufen werden.
+
+For soldering by hand, 0805 and larger is comfortable, 0603 works with practice. Smaller ones are for machines.
+~ Von Hand lässt sich 0805 und größer bequem löten, 0603 mit etwas Übung. Kleinere sind für Maschinen.
+
+Select a part and press Shift P to choose a footprint with a picture.
+~ Wählen Sie ein Bauteil und drücken Sie Shift P, um einen Footprint mit Bild zu wählen.
+
+# ---- ground-plane
+
+An area of copper for ground
+~ Eine Kupferfläche für die Masse
+
+Fill what is left of the board with copper on ground. Each part then has its way back right below it, and the board becomes quieter.
+~ Füllen Sie, was auf der Leiterplatte frei ist, mit Kupfer auf Masse. Dann hat jedes Bauteil seinen Rückweg direkt unter sich, und die Leiterplatte wird ruhiger.
+
+return, right below
+~ Rückweg, direkt darunter
+
+back side filled with ground
+~ Rückseite mit Masse gefüllt
+
+Fast signals take their way back directly under the track. A gap in the copper forces them into a detour, and that works like an antenna.
+~ Schnelle Signale nehmen ihren Rückweg direkt unter der Leiterbahn. Eine Lücke im Kupfer zwingt sie zu einem Umweg, und der wirkt wie eine Antenne.
+
+On two layers, put tracks on the front and keep the back as one whole area of ground, with as few and short cuts as you can.
+~ Legen Sie bei zwei Lagen die Leiterbahnen auf die Vorderseite und lassen Sie die Rückseite eine einzige Massefläche, mit so wenigen und kurzen Unterbrechungen wie möglich.
+
+On the board press P, choose GND and draw around the whole board.
+~ Drücken Sie auf der Leiterplatte P, wählen Sie GND und ziehen Sie den Rahmen um die ganze Leiterplatte.
+
+# ---- ground
+
+Ground: the way back
+~ Masse: der Rückweg
+
+Current always runs in a loop. Ground is the shared way back to the supply, and all voltages are measured from it.
+~ Strom fließt immer im Kreis. Masse ist der gemeinsame Rückweg zur Versorgung, und alle Spannungen werden gegen sie gemessen.
+
+there
+~ hin
+
+and back
+~ und zurück
+
+If two boards or devices exchange signals, their grounds must be connected too. Otherwise nobody knows what 0 and 1 mean.
+~ Tauschen zwei Leiterplatten oder Geräte Signale aus, müssen auch ihre Massen verbunden sein. Sonst weiß keiner, was 0 und 1 bedeuten.
+
+On the board, ground is mostly not a track but a whole area of copper, because everything returns through it.
+~ Auf der Leiterplatte ist Masse meist keine Leiterbahn, sondern eine ganze Kupferfläche, denn alles fließt über sie zurück.
+
+# ---- heat
+
+How warm a board gets
+~ Wie warm eine Leiterplatte wird
+
+All power that goes into a board ends as heat. A few parts make most of it, and copper carries it away to where air can take it.
+~ Alle Leistung, die in eine Leiterplatte geht, endet als Wärme. Wenige Bauteile erzeugen das meiste davon, und Kupfer bringt sie dorthin, wo die Luft sie aufnehmen kann.
+
+copper spreads it, air takes it
+~ Kupfer verteilt sie, Luft nimmt sie auf
+
+The part that gets warm is nearly always one that turns a voltage into a lower one, drives a motor or lights, or sends radio. What it loses is the voltage across it times its current: a linear regulator from 5 V to 3.3 V at 0.3 A turns half a watt into heat.
+~ Warm wird fast immer ein Bauteil, das eine Spannung in eine niedrigere wandelt, einen Motor oder Lampen treibt oder funkt. Es verliert die Spannung, die an ihm abfällt, mal seinen Strom: Ein Linearregler von 5 V auf 3,3 V macht bei 0,3 A ein halbes Watt zu Wärme.
+
+Heat leaves a small part through its pads. So the way to keep it cool is copper: a wide area at the pad, and vias to an area on the other side.
+~ Aus einem kleinen Bauteil geht die Wärme über seine Pads heraus. Kühl bleibt es also durch Kupfer: eine breite Fläche am Pad und Vias zu einer Fläche auf der anderen Seite.
+
+In still air a board of 5 by 5 cm gets about 20 °C warmer for each watt, one of 10 by 10 cm about 5 °C. The place at a warm part gets much warmer than that.
+~ In ruhender Luft wird eine Leiterplatte von 5 mal 5 cm je Watt etwa 20 °C wärmer, eine von 10 mal 10 cm etwa 5 °C. Die Stelle an einem warmen Bauteil wird noch viel wärmer.
+
+Most chips can take 125 °C inside. A lithium battery should not be charged above 45 °C, so keep it away from warm parts.
+~ Die meisten Chips vertragen innen 125 °C. Ein Lithium-Akku sollte über 45 °C nicht geladen werden, also halten Sie ihn von warmen Bauteilen fern.
+
+The board under power shows where the heat goes. It takes the current of most chips from what is common for their kind, so tell it what you know better, such as the voltage at a connector.
+~ Die Leiterplatte unter Strom zeigt, wohin die Wärme geht. Den Strom der meisten Chips nimmt die App so an, wie er für ihre Art üblich ist. Sagen Sie ihr also, was Sie besser wissen, zum Beispiel die Spannung an einem Steckverbinder.
+
+# ---- impedance
+
+The right width for fast signals
+~ Die richtige Breite für schnelle Signale
+
+A fast signal runs along its track like a wave. Where the track suddenly gets wider or thinner, part of the wave bounces back and disturbs what comes next.
+~ Ein schnelles Signal läuft wie eine Welle an seiner Leiterbahn entlang. Wird die Leiterbahn plötzlich breiter oder dünner, prallt ein Teil der Welle zurück und stört, was danach kommt.
+
+50 Ω
+~ 50 Ω
+
+25 Ω
+~ 25 Ω
+
+part of it bounces back
+~ ein Teil prallt zurück
+
+What counts is called impedance and is given in ohms. It comes from the width of the track, from how far the ground below is away, and from what is in between. It is not the resistance that a meter shows.
+~ Was zählt, heißt Impedanz und wird in Ohm angegeben. Sie ergibt sich aus der Breite der Leiterbahn, dem Abstand zur Masse darunter und dem, was dazwischen liegt. Sie ist nicht der Widerstand, den ein Messgerät zeigt.
+
+Chips and cables are made for a certain value: mostly 50 Ω for one track, 90 Ω for the pair of USB, and 100 Ω for the pairs of Ethernet and HDMI.
+~ Chips und Kabel sind für einen bestimmten Wert gemacht: meist 50 Ω für eine Leiterbahn, 90 Ω für das Paar von USB und 100 Ω für die Paare von Ethernet und HDMI.
+
+This matters on long tracks only. A signal that switches within 1 ns notices it from about 25 mm on, one that takes 5 ns from about 130 mm on.
+~ Das zählt nur bei langen Leiterbahnen. Ein Signal, das in 1 ns umschaltet, merkt es ab etwa 25 mm, eines, das 5 ns braucht, ab etwa 130 mm.
+
+The width for your board is worked out from its layers. If the maker of the board uses other thicknesses, it changes, so fill in the layers as the maker lists them.
+~ Die Breite für Ihre Leiterplatte wird aus ihren Lagen berechnet. Nimmt der Hersteller andere Dicken, ändert sie sich. Tragen Sie die Lagen also so ein, wie der Hersteller sie angibt.
+
+# ---- layers
+
+Layers of a board
+~ Die Lagen einer Leiterplatte
+
+A board is a stack: a stiff sheet with copper on both sides, a coloured mask over the copper, and white print on top.
+~ Eine Leiterplatte ist ein Stapel: eine steife Platte mit Kupfer auf beiden Seiten, eine farbige Maske über dem Kupfer und weißer Aufdruck obenauf.
+
+silkscreen
+~ Bestückungsdruck
+
+solder mask
+~ Lötstoppmaske
+
+front copper
+~ Kupfer vorne
+
+FR4, 1.6 mm
+~ FR4, 1,6 mm
+
+back copper
+~ Kupfer hinten
+
+Tracks on the front and the back can cross each other. A via, a small hole with copper inside, joins them. Boards with four and more layers have more copper inside the sheet, mostly for ground and supply.
+~ Leiterbahnen auf der Vorderseite und der Rückseite können sich kreuzen. Ein Via, eine kleine Bohrung mit Kupfer darin, verbindet sie. Leiterplatten mit vier und mehr Lagen haben weiteres Kupfer im Inneren, meist für Masse und Versorgung.
+
+Two layers are enough for most first boards. Four layers cost more, but make fast signals and dense boards much easier.
+~ Zwei Lagen genügen für die meisten ersten Leiterplatten. Vier Lagen kosten mehr, machen aber schnelle Signale und dichte Leiterplatten viel einfacher.
+
+Press 1 for the front, 2 for the back, and Shift F to look from the other side.
+~ Drücken Sie 1 für die Vorderseite, 2 für die Rückseite und Shift F, um von der anderen Seite zu schauen.
+
+# ---- led
+
+Why an LED needs a resistor
+~ Warum eine LED einen Widerstand braucht
+
+An LED does not limit its own current. Without a resistor in line it takes far too much and burns out.
+~ Eine LED begrenzt ihren Strom nicht selbst. Ohne Widerstand in Reihe zieht sie viel zu viel und brennt durch.
+
+5 V
+~ 5 V
+
+3 V left here
+~ 3 V bleiben hier
+
+2 V used here
+~ 2 V fallen hier ab
+
+A red LED takes about 2 V whatever the current is. The rest of the supply falls on the resistor, and that sets the current: current = rest ÷ resistance. With 5 V and 330 Ω that is 3 V ÷ 330 Ω = 9 mA, bright enough and safe.
+~ Eine rote LED braucht etwa 2 V, egal wie groß der Strom ist. Der Rest der Versorgung fällt am Widerstand ab, und das bestimmt den Strom: Strom = Rest ÷ Widerstand. Mit 5 V und 330 Ω sind das 3 V ÷ 330 Ω = 9 mA, hell genug und sicher.
+
+Up to 20 mA is usual for small LEDs, and 2 to 10 mA is plenty for a lamp that only shows something. Blue and white ones take about 3 V.
+~ Bis 20 mA sind bei kleinen LEDs üblich, und 2 bis 10 mA reichen gut für eine Lampe, die nur etwas anzeigt. Blaue und weiße brauchen etwa 3 V.
+
+The LED only works one way round. Current goes in at A (anode) and out at K (cathode), where the symbol has its bar.
+~ Die LED funktioniert nur in einer Richtung. Der Strom geht bei A (Anode) hinein und bei K (Kathode) heraus, dort, wo das Symbol seinen Strich hat.
+
+# ---- mask
+
+The coloured coat: solder mask
+~ Der farbige Überzug: die Lötstoppmaske
+
+The solder mask covers all copper but the pads. It keeps solder where it belongs and is what makes boards green.
+~ Die Lötstoppmaske bedeckt alles Kupfer außer den Pads. Sie hält das Lot dort, wo es hingehört, und macht Leiterplatten grün.
+
+pads stay open
+~ Pads bleiben offen
+
+tracks are covered
+~ Leiterbahnen sind bedeckt
+
+You draw what is open, not what is covered. Footprints bring their openings with them, so there is mostly nothing to do.
+~ Gezeichnet wird, was offen ist, nicht, was bedeckt ist. Footprints bringen ihre Öffnungen mit, also ist meist nichts zu tun.
+
+The colour is a matter of taste. Green is often the cheapest and fastest.
+~ Die Farbe ist Geschmackssache. Grün ist oft am günstigsten und am schnellsten.
+
+# ---- net
+
+Nets: what is connected
+~ Netze: was verbunden ist
+
+A net is everything that is joined by wires. All of its pins become one piece of copper on the board.
+~ Ein Netz ist alles, was durch Leitungen verbunden ist. Alle seine Pins werden auf der Leiterplatte ein Stück Kupfer.
+
+U1
+~ U1
+
+U2
+~ U2
+
+one net
+~ ein Netz
+
+A net can have a name. Wires with the same label are joined, even without a line between them. That keeps a page free of long wires.
+~ Ein Netz kann einen Namen haben. Leitungen mit demselben Netzbezeichner sind verbunden, auch ohne Linie dazwischen. So bleibt ein Blatt frei von langen Leitungen.
+
+Click a wire and press N. The whole net lights up, on the schematic and on the board.
+~ Klicken Sie auf eine Leitung und drücken Sie N. Das ganze Netz leuchtet auf, im Schaltplan und auf der Leiterplatte.
+
+# ---- noise
+
+Quiet tracks beside loud ones
+~ Ruhige Leiterbahnen neben lauten
+
+When the voltage on a track jumps, it pulls its neighbours along a little. Most do not mind, but weak signals do.
+~ Springt die Spannung auf einer Leiterbahn, zieht sie ihre Nachbarn ein wenig mit. Den meisten macht das nichts aus, schwachen Signalen schon.
+
+loud
+~ laut
+
+weak, and too near
+~ schwach und zu nah
+
+far enough
+~ weit genug weg
+
+Two tracks side by side form a small capacitor. The longer they run together and the nearer they are, the more gets across.
+~ Zwei Leiterbahnen nebeneinander bilden einen kleinen Kondensator. Je länger sie nebeneinander laufen und je näher sie sich sind, desto mehr geht hinüber.
+
+Loud are the pin of a switching regulator that leads to its coil, which jumps by the whole supply, and clocks. Weak are the pins of a crystal, and the feedback of a regulator, which it steers by.
+~ Laut sind Takte und der Pin eines Schaltreglers, der zu seiner Spule führt und um die ganze Versorgungsspannung springt. Schwach sind die Pins eines Quarzes und die Rückkopplung eines Reglers, nach der er sich richtet.
+
+Keep a weak track 2 mm away from loud ones, or put ground between them. With a ground layer right below, 1 mm is enough. Crossing is fine, running along is not.
+~ Halten Sie eine schwache Leiterbahn 2 mm von lauten fern oder legen Sie Masse dazwischen. Mit einer Masselage direkt darunter genügt 1 mm. Kreuzen ist in Ordnung, nebeneinander laufen nicht.
+
+# ---- open-pin
+
+Pins that are not connected
+~ Pins, die nicht verbunden sind
+
+A pin with nothing on it is most often a forgotten wire. If it is meant to be free, a small cross says so to you, to others and to the checks.
+~ Ein Pin, an dem nichts hängt, ist meist eine vergessene Leitung. Soll er frei bleiben, sagt ein kleines Kreuz das Ihnen, anderen und den Prüfungen.
+
+forgotten?
+~ vergessen?
+
+The data sheet says what an unused pin needs. Unused inputs of logic chips must often be tied to supply or ground, because an open input can flip by itself. Unused outputs can stay open.
+~ Was ein unbenutzter Pin braucht, steht im Datenblatt. Unbenutzte Eingänge von Logikchips müssen oft an Versorgung oder Masse gelegt werden, denn ein offener Eingang kann von selbst umschalten. Unbenutzte Ausgänge dürfen offen bleiben.
+
+Press {{Unused}} and click the end of a pin to mark it as unused.
+~ Drücken Sie {{Unused}} und klicken Sie auf das Ende eines Pins, um ihn als unbenutzt zu kennzeichnen.
+
+# ---- outputs
+
+Outputs must not fight
+~ Ausgänge dürfen nicht gegeneinander arbeiten
+
+Only one part at a time may drive a net. If one output says high and another says low, a large current runs through both.
+~ Nur ein Bauteil darf ein Netz zur selben Zeit treiben. Gibt ein Ausgang High aus und ein anderer Low, fließt ein großer Strom durch beide.
+
+short circuit
+~ Kurzschluss
+
+Two kinds of outputs may share a net. Open collector or open drain outputs only pull down, and a resistor pulls up, as on an I²C bus. Three-state outputs can let go, as long as the design makes sure that only one is active.
+~ Zwei Arten von Ausgängen dürfen sich ein Netz teilen. Ausgänge mit offenem Kollektor oder Open Drain ziehen nur nach unten, und ein Widerstand zieht nach oben, wie bei einem I²C-Bus. Tri-State-Ausgänge können loslassen, solange die Schaltung dafür sorgt, dass immer nur einer aktiv ist.
+
+# ---- pairs
+
+Two tracks for one signal
+~ Zwei Leiterbahnen für ein Signal
+
+USB, Ethernet and HDMI send a signal over two tracks at once, one always the opposite of the other. Keep the two side by side and equally long, from end to end.
+~ USB, Ethernet und HDMI senden ein Signal über zwei Leiterbahnen zugleich, die eine immer als Gegenteil der anderen. Führen Sie beide nebeneinander und gleich lang, von einem Ende zum anderen.
+
+plus
+~ Plus
+
+minus
+~ Minus
+
+same width, same gap
+~ gleiche Breite, gleicher Abstand
+
+The receiver looks only at the difference between the two. Noise from outside hits both alike and cancels out, and so does most of what the pair itself sends out.
+~ Der Empfänger sieht nur den Unterschied zwischen beiden. Störungen von außen treffen beide gleich und heben sich auf, ebenso das meiste, was das Paar selbst abstrahlt.
+
+This works as long as both halves arrive together. If one track is longer, its half comes late, and for a moment they no longer cancel out. A small wiggle in the shorter track makes up for it, best near the place where the difference came about.
+~ Das klappt, solange beide Hälften gleichzeitig ankommen. Ist eine Leiterbahn länger, kommt ihre Hälfte zu spät, und für einen Moment heben sie sich nicht mehr auf. Ein kleiner Schlenker in der kürzeren Leiterbahn gleicht das aus, am besten nahe der Stelle, an der der Unterschied entstanden ist.
+
+a wiggle makes up the length
+~ ein Schlenker gleicht die Länge aus
+
+Width and gap together give the impedance, so keep both the same all the way. Pull the tracks apart only right at the pads.
+~ Breite und Abstand ergeben zusammen die Impedanz, also lassen Sie beide auf dem ganzen Weg gleich. Führen Sie die Leiterbahnen erst direkt an den Pads auseinander.
+
+# ---- placement
+
+Good placement is most of the work
+~ Gute Platzierung ist die halbe Arbeit und mehr
+
+Put parts that are connected close together. If the placement is good, the tracks are short and nearly draw themselves.
+~ Setzen Sie verbundene Bauteile nah zusammen. Ist die Platzierung gut, sind die Leiterbahnen kurz und verlegen sich fast von selbst.
+
+long and crossed
+~ lang und gekreuzt
+
+short and clear
+~ kurz und klar
+
+Start with what must be at one place: connectors at the edge, screw holes, buttons and lamps. Then the main chip, then what belongs to it, such as its capacitors and its crystal, right next to its pins. Everything else follows the thin lines.
+~ Beginnen Sie mit dem, was an einer bestimmten Stelle sitzen muss: Steckverbinder am Rand, Schraubenlöcher, Taster und Lampen. Dann der wichtigste Chip, dann direkt neben seinen Pins, was zu ihm gehört, wie seine Kondensatoren und sein Quarz. Alles andere folgt den dünnen Linien.
+
+Turn a part before you give up on it. A quarter turn often untangles its lines.
+~ Drehen Sie ein Bauteil, bevor Sie aufgeben. Eine Vierteldrehung entwirrt oft seine Linien.
+
+Click a part, then drag it. Press {{Turn}} while you hold it to rotate it.
+~ Klicken Sie auf ein Bauteil und ziehen Sie es. Drücken Sie dabei {{Turn}}, um es zu drehen.
+
+# ---- power
+
+Where the power comes in
+~ Wo der Strom hereinkommt
+
+Every chip needs a supply and a way back. Something on the board has to bring both: a connector, a battery or a regulator.
+~ Jeder Chip braucht eine Versorgung und einen Rückweg. Etwas auf der Leiterplatte muss beides liefern: ein Steckverbinder, eine Batterie oder ein Spannungsregler.
+
+regulator
+~ Regler
+
+5 V to 3.3 V
+~ 5 V auf 3,3 V
+
+GND
+~ GND
+
+Look at the voltage that each part takes, in its data sheet under “recommended operating conditions”. A chip for 3.3 V can be destroyed by 5 V.
+~ Sehen Sie im Datenblatt jedes Bauteils unter „recommended operating conditions“ nach, welche Spannung es verträgt. Ein Chip für 3,3 V kann durch 5 V zerstört werden.
+
+Supply symbols such as +5V and GND are names for nets: all symbols with the same name are joined, on every page.
+~ Versorgungssymbole wie +5V und GND sind Namen für Netze: Alle Symbole mit demselben Namen sind verbunden, auf jedem Blatt.
+
+A linear regulator turns the voltage it takes away into heat: 5 V to 3.3 V at 0.5 A is 0.85 W, and that is already hot for a small part.
+~ Ein Linearregler macht die Spannung, die er wegnimmt, zu Wärme: 5 V auf 3,3 V bei 0,5 A sind 0,85 W, und das ist für ein kleines Bauteil schon heiß.
+
+Press {{Power}} to place a supply or ground symbol.
+~ Drücken Sie {{Power}}, um ein Versorgungs- oder Massesymbol zu setzen.
+
+# ---- reference
+
+Names of parts: R1, C3, U2
+~ Namen von Bauteilen: R1, C3, U2
+
+Each part has a name of its own, so that the schematic, the board and the parts list talk about the same thing.
+~ Jedes Bauteil hat einen eigenen Namen, damit Schaltplan, Leiterplatte und Stückliste von demselben reden.
+
+The letter says what it is: R for resistors, C for capacitors, L for coils, D for diodes and LEDs, Q for transistors, U for chips, J for connectors, Y for crystals. The number only tells them apart.
+~ Der Buchstabe sagt, was es ist: R für Widerstände, C für Kondensatoren, L für Spulen, D für Dioden und LEDs, Q für Transistoren, U für Chips, J für Steckverbinder, Y für Quarze. Die Nummer unterscheidet sie nur.
+
+Names are printed on the board next to the parts. Whoever solders or repairs it finds R7 on the board and in the schematic.
+~ Die Namen stehen auf der Leiterplatte neben den Bauteilen. Wer sie lötet oder repariert, findet R7 auf der Leiterplatte und im Schaltplan.
+
+Select a part and press E to rename it.
+~ Wählen Sie ein Bauteil und drücken Sie E, um es umzubenennen.
+
+# ---- return-path
+
+The way back
+~ Der Rückweg
+
+Every signal sends a current back to where it came from. A fast one comes back in the copper right below its track, so this copper should have no gaps there.
+~ Jedes Signal schickt einen Strom dorthin zurück, woher es kam. Bei einem schnellen fließt er im Kupfer direkt unter der Leiterbahn zurück, also sollte dieses Kupfer dort keine Lücken haben.
+
+the way back
+~ der Rückweg
+
+a gap in the ground below
+~ eine Lücke in der Masse darunter
+
+With a gap in the way, the current has to walk around it. Signal and way back then form a loop, and a loop is an antenna: it sends noise out and picks noise up. The signal itself is held up too, and part of it bounces back.
+~ Ist eine Lücke im Weg, muss der Strom um sie herum. Signal und Rückweg bilden dann eine Schleife, und eine Schleife ist eine Antenne: Sie strahlt Störungen ab und fängt Störungen auf. Auch das Signal selbst wird aufgehalten, und ein Teil davon prallt zurück.
+
+The same happens where a track changes to a layer with another area of ground below it. The way back has to change over as well, and it needs a via to do so.
+~ Dasselbe geschieht, wo eine Leiterbahn auf eine Lage mit einer anderen Massefläche darunter wechselt. Der Rückweg muss mitwechseln und braucht dafür ein Via.
+
+ground via
+~ Masse-Via
+
+ground layers
+~ Masselagen
+
+Lead fast tracks around gaps. Where one changes layers, put a ground via beside it, the closer the better.
+~ Führen Sie schnelle Leiterbahnen um Lücken herum. Setzen Sie dort, wo eine die Lage wechselt, ein Masse-Via daneben, je näher, desto besser.
+
+Slow signals, such as buttons, LEDs and most sensors, don't care. That is why there is no tip about them.
+~ Langsamen Signalen wie denen von Tastern, LEDs und den meisten Sensoren ist das egal. Deshalb gibt es zu ihnen keinen Hinweis.
+
+# ---- schematic
+
+What a schematic is
+~ Was ein Schaltplan ist
+
+It says which parts there are and what is connected to what. Where things stand on the page does not matter for the board, so draw it so that it reads well.
+~ Er sagt, welche Bauteile es gibt und was womit verbunden ist. Wo etwas auf dem Blatt steht, ist für die Leiterplatte egal, also zeichnen Sie ihn so, dass er sich gut liest.
+
+R1 330
+~ R1 330
+
+D1 LED
+~ D1 LED
+
+Each symbol stands for a part, each line for a connection. Two lines that end on each other are joined. Two lines that cross are not, unless there is a dot.
+~ Jedes Symbol steht für ein Bauteil, jede Linie für eine Verbindung. Zwei Linien, die aneinander enden, sind verbunden. Zwei Linien, die sich kreuzen, sind es nicht, außer dort ist ein Punkt.
+
+Let signals run from left to right, supply at the top and ground at the bottom. Others can then read your page at a glance.
+~ Lassen Sie Signale von links nach rechts laufen, die Versorgung oben, die Masse unten. Dann verstehen andere Ihr Blatt auf einen Blick.
+
+Press {{Part}} to search for a part, {{Wire}} to draw a wire.
+~ Drücken Sie {{Part}}, um ein Bauteil zu suchen, und {{Wire}}, um eine Leitung zu zeichnen.
+
+# ---- silkscreen
+
+Print: help for the person who solders
+~ Aufdruck: Hilfe für alle, die löten
+
+The white print names the parts and shows which way round they go. Nothing electrical depends on it, but every repair does.
+~ Der weiße Aufdruck nennt die Bauteile und zeigt, wie herum sie gehören. Elektrisch hängt nichts davon ab, aber jede Reparatur.
+
+Print the name and version of the board, which pin of a connector is number 1, and what plus and minus are. These are the things that one looks for later.
+~ Drucken Sie Namen und Version der Leiterplatte auf, welcher Pin eines Steckverbinders die Nummer 1 ist und was Plus und Minus sind. Danach sucht man später.
+
+Letters 1 mm high with lines of 0.15 mm are easy to read. Below 0.8 mm they often blur.
+~ Buchstaben von 1 mm Höhe mit Linien von 0,15 mm sind gut lesbar. Unter 0,8 mm verschwimmen sie oft.
+
+Print over pads is cut off by the manufacturer, so move names to where there is room.
+~ Aufdruck über Pads schneidet der Hersteller weg, also verschieben Sie Namen dorthin, wo Platz ist.
+
+Click on a name on the board and drag it. Press Shift T to write a text of your own.
+~ Klicken Sie auf der Leiterplatte auf einen Namen und ziehen Sie ihn. Drücken Sie Shift T, um einen eigenen Text zu schreiben.
+
+# ---- tracks
+
+Tracks: wires made of copper
+~ Leiterbahnen: Leitungen aus Kupfer
+
+A track connects pads. Keep it short, wide enough for its current, and away from other copper.
+~ Eine Leiterbahn verbindet Pads. Halten Sie sie kurz, breit genug für ihren Strom und fern von anderem Kupfer.
+
+The width decides how much current a track can carry before it gets warm. Signals carry next to nothing, supplies and motors do.
+~ Die Breite entscheidet, wie viel Strom eine Leiterbahn trägt, bevor sie warm wird. Signale führen fast keinen, Versorgungen und Motoren schon.
+
+On ordinary copper of 35 µm, 0.25 mm is fine for signals and up to about 0.5 A. Take 0.5 mm for 1 A, 1 mm for 2 A, or wider if there is room.
+~ Auf normalem Kupfer mit 35 µm genügen 0,25 mm für Signale und bis etwa 0,5 A. Nehmen Sie 0,5 mm für 1 A, 1 mm für 2 A, oder breiter, wenn Platz ist.
+
+Bends of 45° are usual because they keep things compact. A square corner does no harm at ordinary speeds.
+~ Knicke von 45° sind üblich, weil so alles kompakt bleibt. Eine rechtwinklige Ecke schadet bei normalen Geschwindigkeiten nicht.
+
+# ---- update
+
+From the schematic to the board
+~ Vom Schaltplan zur Leiterplatte
+
+Updating the board brings over new parts, changed values and changed connections. What you have placed and drawn stays as it is.
+~ Das Aktualisieren der Leiterplatte übernimmt neue Bauteile, geänderte Werte und geänderte Verbindungen. Was Sie platziert und gezeichnet haben, bleibt, wie es ist.
+
+New parts land beside the board. Thin lines between pads show what the schematic wants to have connected.
+~ Neue Bauteile landen neben der Leiterplatte. Dünne Linien zwischen Pads zeigen, was nach dem Schaltplan verbunden sein soll.
+
+You can go back and forth as often as you like. Change the schematic, update, and go on with the board. It asks first if a part would go or get another footprint, or if something is missing. One undo takes it all back.
+~ Sie können so oft hin und her wechseln, wie Sie wollen. Ändern Sie den Schaltplan, aktualisieren Sie, und machen Sie auf der Leiterplatte weiter. Die App fragt vorher, wenn ein Bauteil wegfallen oder einen anderen Footprint bekommen würde oder wenn etwas fehlt. Ein einziges Rückgängig nimmt alles zurück.
+
+Press F8 to update, and Tab to go from a part on the schematic to the same part on the board.
+~ Drücken Sie F8 zum Aktualisieren und Tab, um von einem Bauteil im Schaltplan zum selben Bauteil auf der Leiterplatte zu kommen.
+
+# ---- value
+
+Values: 10k, 100n, 4k7
+~ Werte: 10k, 100n, 4k7
+
+The value says which part to buy and solder. 10k is 10,000 ohms, 100n is 100 nanofarads.
+~ Der Wert sagt, welches Bauteil zu kaufen und zu löten ist. 10k sind 10.000 Ohm, 100n sind 100 Nanofarad.
+
+p
+~ p
+
+n
+~ n
+
+u
+~ u
+
+m
+~ m
+
+k
+~ k
+
+M
+~ M
+
+4k7 = 4.7 k = 4,700
+~ 4k7 = 4,7 k = 4.700
+
+A letter in place of the point cannot get lost in a bad copy, so 4k7 is common for 4.7k.
+~ Ein Buchstabe anstelle des Kommas kann in einer schlechten Kopie nicht verloren gehen, deshalb ist 4k7 für 4,7k üblich.
+
+Parts come in fixed steps, for resistors 10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82 and so on. Take the nearest one.
+~ Bauteile gibt es in festen Stufen, bei Widerständen 10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82 und so weiter. Nehmen Sie die nächste.
+
+Select a part and press V to change its value.
+~ Wählen Sie ein Bauteil und drücken Sie V, um seinen Wert zu ändern.
+
+# ---- via
+
+Vias: from one side to the other
+~ Vias: von einer Seite zur anderen
+
+A via is a small hole with copper on its wall. It takes a track from the front to the back, so that it can pass under others.
+~ Ein Via ist eine kleine Bohrung mit Kupfer an der Wand. Es führt eine Leiterbahn von der Vorderseite zur Rückseite, damit sie unter anderen hindurchkann.
+
+Each via costs a little room on both sides, but no money. Use them freely for ordinary signals. Supplies with much current want several next to each other.
+~ Jedes Via kostet etwas Platz auf beiden Seiten, aber kein Geld. Setzen Sie sie bei normalen Signalen nach Belieben ein. Versorgungen mit viel Strom brauchen mehrere nebeneinander.
+
+0.3 mm hole and 0.6 mm copper is made everywhere at no extra cost, and carries about 1 A.
+~ 0,3 mm Bohrung und 0,6 mm Kupfer fertigt jeder ohne Aufpreis, und das trägt etwa 1 A.
+
+A fast signal that changes layers wants a ground via close by, so that its way back can change over as well.
+~ Ein schnelles Signal, das die Lage wechselt, braucht ein Masse-Via in der Nähe, damit auch sein Rückweg wechseln kann.

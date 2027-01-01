@@ -1,6 +1,6 @@
 //! One search for everything: parts, nets, layers and commands.
 
-use ecad_say::{Language, Said, say};
+use ecad_say::{Language, Said, Say, say};
 use crate::app::{App, Command};
 use crate::document::{Document, Goal, Target};
 use crate::origin::{Origin, Word};
@@ -59,14 +59,16 @@ pub struct Names {
 }
 
 impl Names {
-    /// Fills in the keys of commands, which stand in a text as `{Wire}`.
+    /// Fills in the keys of commands, which stand in a text of a lesson as `{Wire}`, and says it in the language of the window.
     pub fn with_keys(&self, said: &str) -> String {
         let of = |name: &str| {
             let all = self.keys.iter();
             all.filter(|(c, _)| format!("{c:?}") == name).map(|k| k.1).find(|k| !k.is_empty())
         };
         let mut whole = String::new();
-        let mut rest = said;
+        let said = ecad_say::Word(said);
+        let said = said.shown(&self.language);
+        let mut rest = &*said;
         while let Some((before, after)) = rest.split_once('{') {
             let Some((name, after)) = after.split_once('}') else { break };
             whole += before;
@@ -136,13 +138,15 @@ pub fn find(
         }
     }
     for lesson in lessons().iter().filter(|_| doc.is_some() && !query.is_empty()) {
-        if let Some(score) = score(&query, &lesson.title).max(score(&query, lesson.id)) {
+        let title = Said::known(lesson.title.clone());
+        let in_its_words = score(&query, &title.shown(&names.language).to_lowercase());
+        if let Some(score) = score(&query, &lesson.title).max(score(&query, lesson.id)).max(in_its_words) {
             found.push((
                 // Whoever types what they want to do gets that first, and then what there is to read.
                 score - 450,
                 Entry {
                     kind: say!("Learn"),
-                    title: Said::known(lesson.title.clone()),
+                    title,
                     also: Said::default(),
                     note: Said::default(),
                     action: Action::Read(lesson.id),

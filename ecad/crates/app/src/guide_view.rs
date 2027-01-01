@@ -474,7 +474,7 @@ impl App {
             Piece::Head { title: Said::default(), note: say!("Step {} of {total}", i + 1) },
             Piece::Progress(i, total),
             Piece::Title(Said::known(task.title.clone())),
-            Piece::Says(Said::from(self.names().with_keys(&task.says))),
+            Piece::Says(Said::name(self.names().with_keys(&task.says))),
         ];
         let act = run.act();
         let label = match act {

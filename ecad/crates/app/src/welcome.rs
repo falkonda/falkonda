@@ -335,9 +335,9 @@ impl App {
         let w = self.ui.width(&note, quiet);
         self.ui.text(line.cut_right(w), Side::Left, &note, quiet);
         line.cut_right(8.0);
-        self.ui.text(line, Side::Left, &c.title, text(theme::BODY, theme::TEXT).semibold());
+        self.ui.text(line, Side::Left, Word(&c.title), text(theme::BODY, theme::TEXT).semibold());
         words.cut_top(2.0);
-        self.ui.paragraph(words, &c.short, 17.0, quiet);
+        self.ui.paragraph(words, Word(&c.short), 17.0, quiet);
         r.clicked
     }
 

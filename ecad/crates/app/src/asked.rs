@@ -1,6 +1,6 @@
 //! "What is this?" A small window beside whatever is under the pointer says what it is.
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, Word, say};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::explain::{CLOSE, Explained};
@@ -313,7 +313,7 @@ impl App {
             let mut words = row.inset(PAD - 4.0, 0.0);
             let keys = text(theme::SMALL, theme::QUIET);
             self.ui.text(words.cut_right(24.0), Side::Right, self.keys_for(Command::What), keys);
-            let label = say!("Lesson: {}", more.title);
+            let label = say!("Lesson: {}", Word(&more.title));
             self.ui.text(words, Side::Left, &label, text(theme::BODY, theme::TEXT).medium());
             if clicked {
                 return self.read(more.id);
