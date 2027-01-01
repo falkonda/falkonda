@@ -3,7 +3,9 @@ use ecad_board::{BLANK, Board};
 use ecad_library::Libraries;
 use ecad_repeat::Wish;
 use ecad_schematic::{Audience, Design, Nets};
+use ecad_sexpr::NodeId;
 use ecad_update::Options;
+use std::collections::HashSet;
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -60,8 +62,27 @@ pub fn run(schematic: &str, board: &str, words: &[&str]) -> crate::Outcome {
     if write && (new || !report.is_empty()) {
         crate::files::save(&board, path)?;
     }
+    if write && !new && let Some((all, fresh)) = ecad_arrange::joins(&board, &report.added.iter().copied().collect()) {
+        println!("{fresh} of the new parts belong to a pattern: `ecad pattern {} {} --route` puts all {} in place", path.display(), names(&board, &all), all.len());
+    }
     let done = if write { "made" } else { "to make" };
     let parts = components.len();
     eprintln!("{} changes {done} for {parts} parts, in {took:.1?}", report.changes.len());
     Ok(ExitCode::SUCCESS)
+}
+
+/// The names of parts, those in a row as "D1-D12".
+fn names(board: &Board, parts: &HashSet<NodeId>) -> String {
+    let all = board.footprints.iter().filter(|f| parts.contains(&f.node)).map(|f| f.reference());
+    let mut all: Vec<(&str, u32)> = all.filter_map(|r| {
+        let word = r.trim_end_matches(|c: char| c.is_ascii_digit());
+        Some((word, r[word.len()..].parse().ok()?))
+    }).collect();
+    all.sort_unstable();
+    let runs = all.chunk_by(|a, b| a.0 == b.0 && a.1 + 1 == b.1);
+    let run = |r: &[(&str, u32)]| {
+        let [first, last] = [r[0], r[r.len() - 1]].map(|(word, n)| format!("{word}{n}"));
+        if r.len() == 1 { first } else { format!("{first}-{last}") }
+    };
+    runs.map(run).collect::<Vec<_>>().join(" ")
 }

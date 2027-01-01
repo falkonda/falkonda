@@ -103,13 +103,37 @@ fn a_new_symbol_is_drawn_from_nothing() {
     assert_eq!(p.name_of("2"), "GND");
 
     // It is not lost by Escape.
-    p.presses(Key::Escape);
-    p.presses(Key::Escape);
-    p.presses(Key::Escape);
+    for _ in 0..12 {
+        p.presses(Key::Escape);
+    }
     assert!(p.app.wrong_with_symbol().is_some());
     p.command('s');
     assert!(p.app.wrong_with_symbol().is_none());
     let text = std::fs::read_dir(dir.join("own")).unwrap().count();
     assert!(text > 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_drawn_symbol_can_be_thrown_away_on_purpose() {
+    let (mut p, dir) = Person::with_schematic("draw-away");
+    p.app.own_parts = Some(dir.join("own"));
+    p.app.run(Command::DrawSymbol);
+    p.wait(0.1);
+    p.clicks_button("Draw a new one");
+    p.wait(0.1);
+    p.clicks_button("draw Pin");
+    let [x, y, w, h] = p.app.place_of_symbol().unwrap();
+    p.does(Event::Pointer([x + w * 0.2, y + h * 0.4]));
+    p.does(Event::Press(Button::Left));
+    p.does(Event::Release(Button::Left));
+    p.presses(Key::Escape);
+
+    p.clicks_button("close symbol");
+    p.wait(0.1);
+    assert_eq!(p.app.open_windows(), ["desk"], "it asks first");
+    p.clicks_button("close symbol");
+    p.wait(0.1);
+    assert!(p.app.open_windows().is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }

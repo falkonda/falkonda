@@ -200,6 +200,7 @@ commands! {
     // Repeat and reuse
     Duplicate "Duplicate" "Ctrl D" Reuse Duplicate Any Selected "One more of it, on the pointer",
     Repeat "Replicate layout" "" Reuse Repeat Board PartOnBoard "Select a part of the finished circuit. Equal ones get the same layout",
+    Pattern "Pattern" "" Reuse Pattern Board Parts "Equal parts in rings, a grid, a row or along the edge: LEDs, keys, sensors",
     Blocks "Design blocks" "Shift B" Reuse Block Page Pages "A circuit to use again, such as a USB plug with all it needs",
     Variants "Assembly variants" "Shift V" Reuse Variants Any Design "The same board with other parts on it",
     MakePart "Part from datasheet" "" Reuse FromSheet Any Nothing "Reads pins and size from the PDF",
@@ -313,6 +314,7 @@ commands! {
     Colors "Colours" "" Help Palette Any Nothing "Of the window and the design, light or dark",
     Preferences "Preferences" "Ctrl ," Help Sliders Any Nothing "Keys of the program you know, size, processor cores",
     Newer "Check for updates" "" Help Newer Any Nothing "And what is new in it",
+    Problem "Report a problem" "" Help Letter Any Nothing "For a mistake, an idea or a question: a form opens, and you press send",
     About "About Falkonda" "" Help Info Any Nothing "Its version, and whose work is in it",
 }
 
@@ -374,7 +376,7 @@ pub(crate) mod on {
     use super::Command::{self, *};
 
     pub const PART: &[Command] = &[
-        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
+        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, Alike, Duplicate, Repeat, Pattern, Track, What, ZoomToSelection,
     ];
     pub const SYMBOL: &[Command] = &[
         Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,
@@ -392,7 +394,7 @@ pub(crate) mod on {
     pub const DRAWN: &[Command] = &[Move, Turn, Swap, Delete, Edit, Lock, Alike, Duplicate, What, ZoomToSelection];
     pub const SEVERAL: &[Command] = &[
         Move, Turn, Swap, Delete, Value, Width, Footprint, Lock, Keep, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross,
-        SpreadDown, Duplicate, Blocks, ZoomToSelection,
+        SpreadDown, Duplicate, Pattern, Blocks, ZoomToSelection,
     ];
     /// Nothing is there.
     pub const BOARD: &[Command] = &[

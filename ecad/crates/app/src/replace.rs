@@ -231,7 +231,9 @@ impl App {
         self.find_again(&mut r);
 
         let (w, h) = (780.0f32.min(window.w - 24.0), 600.0f32.min(window.h - 16.0));
-        let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
+        // Its top stays where it is once there is something to list.
+        let is_new = r.what.text().is_empty() && r.done.is_none();
+        let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, if is_new { h.min(220.0) } else { h });
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let quiet = text(theme::BODY, theme::QUIET);

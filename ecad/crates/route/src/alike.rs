@@ -37,7 +37,7 @@ impl Router<'_> {
         let Some(goals) = goes_to(own.net).filter(|g| !g.is_empty()) else { return vec![first] };
         let half = |i: &Item| {
             let b = i.shape_on(layer).bounds();
-            (b.max.x - b.min.x, b.max.y - b.min.y)
+            (b.max.x.saturating_sub(b.min.x), b.max.y.saturating_sub(b.min.y))
         };
         let is_far = |a: Nm, b: Nm| (a - b).abs() > a.max(b) / 10;
         let is_like = |i: &Item| {

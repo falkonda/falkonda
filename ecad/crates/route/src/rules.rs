@@ -101,8 +101,8 @@ impl Pour {
             return false;
         }
         let middle = pt(
-            area.min.x + (area.max.x - area.min.x) / 2,
-            area.min.y + (area.max.y - area.min.y) / 2,
+            area.min.x + area.max.x.saturating_sub(area.min.x) / 2,
+            area.min.y + area.max.y.saturating_sub(area.min.y) / 2,
         );
         if self.contains(middle) && shape.contains(middle) {
             return true;
