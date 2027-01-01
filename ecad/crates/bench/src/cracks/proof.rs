@@ -148,3 +148,18 @@ fn falls_as_published() {
     }
     report(&all, 11, 1);
 }
+
+/// Calculations with solid elements of the same board: the stress of the corner part falls by more than 30 % when the
+/// screw is 7 instead of 5 mm away both ways (Dhiman, Fan, Zhou, ECTC 2009), and farther out the part in the middle
+/// becomes the weaker one (Fan, Ranouta, IEEE Trans. CPMT 2, 2012, <https://doi.org/10.1109/TCPMT.2012.2204884>).
+/// Here it falls by a quarter. Nearer than 3 mm nothing was found to hold it against.
+#[test]
+fn a_screw_beside_a_part_pulls_as_hard_as_elsewhere_calculated() {
+    let p = jedec(1.0, &[], 0.15, &fifteen());
+    let moved = hit(&p.modes, 1500.0, 0.5, &|_| 7.0);
+    let corner = |away: f64| most(&p, [52.5 - away - 1.0, 35.5 - away - 1.0], [1.0; 2], |e| hardest(&p.modes, e, &moved));
+    let less = 1.0 - corner(7.0) / corner(5.0);
+    assert!((0.2..0.4).contains(&less), "{less}");
+    let middle = most(&p, [0.0; 2], [3.0; 2], |e| hardest(&p.modes, e, &moved));
+    assert!(corner(5.0) > middle && corner(12.0) < middle, "{} {} {middle}", corner(5.0), corner(12.0));
+}

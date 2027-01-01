@@ -413,7 +413,7 @@ impl Joints {
         let swing = w.whole.max(w.air + own);
         let (less, high) = j.hung.grows(grows);
         let shear = j.far * less.abs() * 1e-6 * swing / high;
-        ((swing > 0.0).then(|| rules::turns(solder, shear, w.cold + swing / 2.0, w.stays) / w.a_year.max(1e-6)), swing)
+        ((swing > 0.0 && w.a_year > 0.0).then(|| rules::turns(solder, shear, w.cold + swing / 2.0, w.stays) / w.a_year), swing)
     }
 
     fn row(&self, plate: &Plate, moved: Option<&[Vec<f64>]>, index: usize, j: &Joint, own: f64, how: &Use, solder: Solder) -> Row {

@@ -38,12 +38,32 @@ enum List {
     Falls,
 }
 
+impl List {
+    fn key(self) -> &'static str {
+        match self {
+            List::Bent => "bent",
+            List::Years => "years",
+            List::Falls => "falls",
+        }
+    }
+}
+
 /// What can be typed: one of the numbers of the own use.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Spot {
     Warm,
     Shaken,
     Falls,
+}
+
+impl Spot {
+    fn key(self) -> &'static str {
+        match self {
+            Spot::Warm => "warm",
+            Spot::Shaken => "shaken",
+            Spot::Falls => "falls",
+        }
+    }
 }
 
 /// A joint and what it is asked about: in which use, by its name.
@@ -418,7 +438,8 @@ fn sums_up(joints: &Joints, how: &Use, rows: &[Row]) -> Said {
     let name = |r: &Row| joints.name(joints.all[r.joint].part).to_owned();
     let mut out = Vec::new();
     if let Some((first, [early, half])) = rows.iter().find_map(|r| Some((r, r.years?))) {
-        let (name, early_says, half) = (name(first), years(early), years(half));
+        let full = |y: f64| if y >= MOST_YEARS { say!("more than {most:.0} years", most = MOST_YEARS) } else { years(y) };
+        let (name, early_says, half) = (name(first), full(early), full(half));
         out.push(match first.cause {
             _ if early >= MOST_YEARS => say!("No joint is known to crack within {most:.0} years.", most = MOST_YEARS),
             Cause::Shaking => say!("{name} cracks first, from shaking: on 1 of 100 boards after {early_says}, on half of them after {half}."),
@@ -428,7 +449,8 @@ fn sums_up(joints: &Joints, how: &Use, rows: &[Row]) -> Said {
     if let (Some(first), Some(metres)) = (Joints::by_falls(rows).first(), how.fall)
         && let Some([early, half]) = first.falls
     {
-        let (name, early_says, half) = (name(first), falls(early), falls(half));
+        let full = |n: f64| if n >= MOST_FALLS { say!("more than {most:.0} falls", most = MOST_FALLS) } else { falls(n) };
+        let (name, early_says, half) = (name(first), full(early), full(half));
         out.push(match early >= MOST_FALLS {
             true => say!("Falls from {metres} m crack nothing."),
             false => say!("When it falls from {metres} m, {name} cracks first: on 1 of 100 boards after {early_says}, on half of them after {half}."),
@@ -490,9 +512,12 @@ impl Page {
             }
             self.list(ui, at, &mut y, joints, List::Bent, say!("May break when the board is bent"), &Joints::broken(rows), &mut pressed);
             let timed: Vec<Row> = rows.iter().filter(|r| r.years.is_some()).copied().collect();
-            self.list(ui, at, &mut y, joints, List::Years, say!("What cracks first over the years"), &timed, &mut pressed);
-            if let Some(metres) = how.fall {
-                self.list(ui, at, &mut y, joints, List::Falls, say!("When it falls from {metres} m"), &Joints::by_falls(rows), &mut pressed);
+            let over_years = (List::Years, say!("What cracks first over the years"), timed);
+            let in_falls = (List::Falls, say!("When it falls from {metres} m", metres = how.fall.unwrap_or_default()), Joints::by_falls(rows));
+            // What goes wrong stands above what lasts.
+            let lasts = over_years.2.first().and_then(|r| r.years).is_none_or(|y| y[0] >= MOST_YEARS);
+            for (list, title, rows) in if lasts { [in_falls, over_years] } else { [over_years, in_falls] } {
+                self.list(ui, at, &mut y, joints, list, title, &rows, &mut pressed);
             }
             self.about(ui, inner, at, &mut y, joints, how);
             y - at.y
@@ -514,11 +539,17 @@ impl Page {
                 self.now = i;
                 (self.picked, self.typing, self.wrong) = (None, None, None);
             }
-            if let Some([early, _]) = rows.iter().find_map(|r| r.years) {
-                let color = if early < SOON { theme::WARNING } else { theme::QUIET };
-                let used = ui.text(inner, Side::Right, years(early), text(theme::SMALL, color));
-                inner.cut_right(used + GAP);
-            }
+            let early = rows.iter().find_map(|r| r.years).map(|y| y[0]);
+            let fall = Joints::by_falls(rows).first().and_then(|r| r.falls).map(|f| f[0]);
+            let says = match (early.map(years), fall) {
+                (Some(years), Some(n)) if n < 1.5 => say!("{years}, 1 fall"),
+                (Some(years), Some(n)) if n < MOST_FALLS => say!("{years}, {n:.0} falls"),
+                (None, Some(n)) => falls(n),
+                (years, _) => years.unwrap_or_default(),
+            };
+            let is_soon = early.is_some_and(|y| y < SOON) || fall.is_some_and(|n| n < FEW_FALLS);
+            let used = ui.text(inner, Side::Right, says, text(theme::SMALL, if is_soon { theme::WARNING } else { theme::QUIET }));
+            inner.cut_right(used + GAP);
             let style = text(theme::BODY, if is_now { theme::TEXT } else { theme::QUIET });
             ui.text(inner, Side::Left, place(how), if is_now { style.medium() } else { style });
         }
@@ -530,7 +561,14 @@ impl Page {
             return;
         }
         head(ui, at, y, title, rows.len());
-        let shown = if self.whole.contains(&list) || rows.len() <= FEW + 1 { rows.len() } else { FEW };
+        // What lasts longer than anybody asks for is only there for whoever wants to see all.
+        let lasts = |r: &&Row| match list {
+            List::Bent => false,
+            List::Years => r.years.is_none_or(|y| y[0] >= MOST_YEARS),
+            List::Falls => r.falls.is_none_or(|f| f[0] >= MOST_FALLS),
+        };
+        let few = rows.iter().filter(|r| !lasts(r)).count().clamp(1, FEW);
+        let shown = if self.whole.contains(&list) || rows.len() <= few + 1 { rows.len() } else { few };
         for r in &rows[..shown] {
             self.joint(ui, at, y, joints, list, r, pressed);
         }
@@ -568,7 +606,7 @@ impl Page {
                 (falls(early), if early < FEW_FALLS { theme::WARNING } else { theme::TEXT }, hung(joints.all[r.joint].hung), half)
             }
         };
-        let (inner, clicked) = row(ui, at, y, HIGH, ("crack", list, name.as_str()));
+        let (inner, clicked) = row(ui, at, y, HIGH, ("crack", list.key(), name.as_str()));
         let mut is_open = self.picked.as_ref().is_some_and(|p| p.0 == list && p.1 == name);
         if clicked {
             is_open = !is_open;
@@ -646,7 +684,7 @@ impl Page {
             says(ui, inner, y, say!("It gets {degrees:.0} °C warmer and colder {a_year:.0} times a year, and parts that make warmth more than that."), theme::QUIET);
         }
         if how.fall.is_some() {
-            says(ui, inner, y, say!("It falls flat on a hard floor, with nothing soft around it: the hardest case."), theme::QUIET);
+            says(ui, inner, y, say!("It falls flat on a hard floor, with nothing soft around it: the hardest case. Right beside a screw the number is on the short side."), theme::QUIET);
         }
         let beyond = joints.beyond();
         if !beyond.is_empty() {
@@ -660,7 +698,7 @@ impl Page {
         let mut line = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + 4.0;
         ui.text(line.cut_left(LABEL), Side::Left, label, text(theme::BODY, theme::TEXT));
-        let r = ui.sense(id(("crack field", spot)), line);
+        let r = ui.sense(id(("crack field", spot.key())), line);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == spot);
         let wrong = self.wrong.as_ref().filter(|w| w.0 == spot).map(|w| w.1.clone());
         let edge = match (is_now, &wrong) {

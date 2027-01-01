@@ -129,7 +129,10 @@ impl Use {
     /// In one line.
     pub fn sums_up(&self) -> String {
         let w = self.warmth;
-        let mut out = format!("{} times a year {:.0} °C colder and warmer", w.a_year.round(), w.whole.max(w.air));
+        let mut out = match w.a_year > 0.0 {
+            true => format!("{} times a year {:.0} °C colder and warmer", w.a_year.round(), w.whole.max(w.air)),
+            false => "always as warm".to_owned(),
+        };
         if let Some((shake, hours)) = &self.shake {
             let hours = if *hours >= 10.0 { format!("{hours:.0}") } else { format!("{hours:.1}") };
             out += &match shake {
@@ -148,7 +151,7 @@ impl Use {
 impl Use {
     /// Where nothing happens, to be filled.
     pub fn nothing() -> Use {
-        let warmth = Warmth { air: 0.0, whole: 0.0, cold: 20.0, a_year: 1.0, stays: 120.0 };
+        let warmth = Warmth { air: 0.0, whole: 0.0, cold: 20.0, a_year: 0.0, stays: 120.0 };
         Use { key: "own", says: "with these numbers", warmth, shake: None, fall: None, from: "what was told" }
     }
 
