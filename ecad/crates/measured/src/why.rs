@@ -106,7 +106,7 @@ pub fn reasons(channel: &Channel, pair: &Pair, real: &Shape, ideal: &Shape, pace
             _ => {}
         }
     } else if has_volts && pair.offset.abs() > SOME * height {
-        add(false, say!("It is {} {} than it should be. âBoard bring-upâ (`ecad first`) says which part is probably the cause.", with_unit(pair.offset.abs(), "V"), if pair.offset > 0.0 { say!("higher") } else { say!("lower") }));
+        add(false, say!("It is {} {} than it should be. “Board bring-up” (`ecad first`) says which part is probably the cause.", with_unit(pair.offset.abs(), "V"), if pair.offset > 0.0 { say!("higher") } else { say!("lower") }));
     }
     if (pace - 1.0).abs() > 1e-3 && moves {
         let way = if pace > 1.0 { say!("faster") } else { say!("slower") };

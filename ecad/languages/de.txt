@@ -2331,6 +2331,95 @@ From a dot to everything else
 Draw each dot, so that KiCad 10 can read them
 ~ Jeden Punkt zeichnen, damit KiCad 10 sie lesen kann
 
+# ---- battery
+
+Say which battery it is
+~ Batterie angeben
+
+Say what a part takes
+~ Angeben, was ein Bauteil verbraucht
+
+Runs, {seconds} s
+~ Läuft, {seconds} s
+
+The board runs from its battery with its real program, until it has slept and woken a few times. All that takes a current is counted.
+~ Die Leiterplatte läuft mit ihrem echten Programm an ihrer Batterie, bis sie ein paar Mal geschlafen hat und aufgewacht ist. Gezählt wird alles, was Strom zieht.
+
+Without its program the processor counts as if it always worked. With it the battery may last many times as long.
+~ Ohne Programm zählt der Prozessor, als würde er immer arbeiten. Mit Programm hält die Batterie vielleicht um ein Vielfaches länger.
+
+Run it from {name} instead, {what}
+~ Stattdessen mit {name} betreiben, {what}
+
+What would help most, each for itself
+~ Was am meisten helfen würde, jedes für sich
+
+The whole board, by what its processor is at
+~ Die ganze Leiterplatte, je nachdem, was ihr Prozessor gerade tut
+
+{1}, {2} of the time
+~ {1}, {2} der Zeit
+
+No processor runs a program from it.
+~ Kein Prozessor an ihr führt ein Programm aus.
+
+Below {1} V the first supply gets too low, with about {2} still in the battery. That part isn’t counted.
+~ Unter {1} V reicht es für die erste Versorgung nicht mehr, und rund {2} bleiben in der Batterie. Dieser Teil ist nicht mitgezählt.
+
+The figure of {1} was written down from memory ({source}). Look into its data sheet.
+~ Der Wert von {1} wurde aus dem Gedächtnis notiert ({source}). Sehen Sie in das Datenblatt.
+
+On boards that others measured this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold.
+~ Bei Leiterplatten, die andere gemessen haben, lag dies um höchstens etwa ein Viertel daneben, nach oben wie nach unten. Eine echte Batterie verliert auch durch Alter und Kälte.
+
+Battery
+~ Batterie
+
+Nothing on the board looks like a battery. Type which one shall take its place, such as LiPo 1200 mAh, CR2032 or 3xAA.
+~ Auf der Leiterplatte sieht nichts nach einer Batterie aus. Geben Sie ein, welche ihren Platz einnehmen soll, etwa LiPo 1200 mAh, CR2032 oder 3xAA.
+
+Type what is printed on it, such as LiPo 1200 mAh, CR2032 or 3xAA.
+~ Geben Sie ein, was darauf steht, etwa LiPo 1200 mAh, CR2032 oder 3xAA.
+
+Taken as {1}.
+~ Verstanden als {1}.
+
+Taken as {1} at {name}.
+~ Verstanden als {1} an {name}.
+
+Program
+~ Programm
+
+Choose…
+~ Auswählen…
+
+none yet
+~ noch keine
+
+What empties the battery
+~ Was die Batterie leert
+
+Something else
+~ Etwas anderes
+
+While the board is awake
+~ Während die Leiterplatte wach ist
+
+While it sleeps
+~ Während sie schläft
+
+{1} more
+~ {1} weitere
+
+Not known
+~ Nicht bekannt
+
+{1}: {why}.
+~ {1}: {why}.
+
+It takes
+~ Verbraucht
+
 # ---- bends
 
 Rigid-flex
@@ -2482,9 +2571,6 @@ The film
 
 With {1} µm of copper{good}.
 ~ Mit {1} µm Kupfer{good}.
-
-{1} more
-~ {1} weitere
 
 It bends like this, and can be made.
 ~ So biegt sie sich und lässt sich fertigen.
@@ -2881,6 +2967,9 @@ Fill in {known} order numbers
 For
 ~ Für
 
+boards
+~ Leiterplatten
+
 Cheapest for each part
 ~ Das Günstigste für jedes Bauteil
 
@@ -3206,6 +3295,9 @@ Pads, and ends and middles of lines
 
 Hold Alt to leave both off for a moment.
 ~ Halten Sie Alt, um beides kurz auszusetzen.
+
+Moving never joins two nets
+~ Verschieben verbindet nie zwei Netze
 
 Parts make way for one that is put down
 ~ Bauteile machen Platz, wenn eines abgelegt wird
@@ -4184,6 +4276,12 @@ The program of the processor
 Programs
 ~ Programme
 
+What was measured
+~ Was gemessen wurde
+
+Files of oscilloscopes and logic analysers
+~ Dateien von Oszilloskopen und Logikanalysatoren
+
 The model that the maker offers
 ~ Das Modell, das der Hersteller anbietet
 
@@ -4273,6 +4371,9 @@ Save what happens when each part breaks
 
 Save what ages, and when
 ~ Speichern, was altert und wann
+
+Save what empties the battery
+~ Speichern, was die Batterie leert
 
 No other window can be opened: {e}
 ~ Es lässt sich kein weiteres Fenster öffnen: {e}
@@ -4441,8 +4542,8 @@ Take it out again
 Bring this back
 ~ Wiederherstellen
 
-{what}: yours {mine}, theirs {theirs}
-~ {what}: bei Ihnen {mine}, auf der anderen Seite {theirs}
+{1}: yours {2}, theirs {3}
+~ {1}: bei Ihnen {2}, dort {3}
 
 # ---- document
 
@@ -5115,8 +5216,8 @@ Save the symbol
 Compare each pin with the datasheet
 ~ Vergleichen Sie jeden Pin mit dem Datenblatt
 
-{name} could not be opened: {e}
-~ {name} konnte nicht geöffnet werden: {e}
+{name} could not be opened: {1}
+~ {name} ließ sich nicht öffnen: {1}
 
 Change a symbol
 ~ Symbol ändern
@@ -5940,9 +6041,6 @@ Relay
 A small current switches a separate, larger one.
 ~ Ein kleiner Strom schaltet einen getrennten, größeren.
 
-Battery
-~ Batterie
-
 Feeds the circuit.
 ~ Speist die Schaltung.
 
@@ -6434,8 +6532,14 @@ One part after the other breaks, and the list says what happens then.
 The shortest line goes first. It says what would help.
 ~ Die kürzeste Zeile kommt zuerst. Sie sagt, was helfen würde.
 
+The board sleeps and wakes, and its battery empties. The bars say by what.
+~ Die Leiterplatte schläft und wacht auf, und ihre Batterie wird leer. Die Balken zeigen, wodurch.
+
 Click a wire to see its voltage.
 ~ Klicken Sie auf eine Leitung, um ihre Spannung zu sehen.
+
+What you measured goes over the simulation, and it says why it differs.
+~ Was Sie gemessen haben, liegt über der Simulation, und Sie sehen, warum sie abweicht.
 
 How well an antenna takes its frequency.
 ~ Wie gut eine Antenne ihre Frequenz aufnimmt.
@@ -6505,6 +6609,9 @@ One connector for all supplies and ground.
 
 Select a circuit, keep it as a block, and place it again.
 ~ Schaltung auswählen, als Block speichern und wieder platzieren.
+
+One that swings, and the same with other parts at its amplifier.
+~ Eine, die schwingt, und dieselbe mit anderen Bauteilen an ihrem Verstärker.
 
 Say what goes in and out, choose one, and it is on the page.
 ~ Sagen Sie, was hinein- und hinausgeht, wählen Sie eine aus, und sie ist auf der Seite.
@@ -6619,6 +6726,12 @@ Fan
 
 10 years
 ~ 10 Jahre
+
+Processor
+~ Prozessor
+
+Lamp
+~ Lampe
 
 Lite
 ~ Lite
@@ -6740,9 +6853,6 @@ How tall parts may be is noted. The board has the right size
 
 The board fits its case already
 ~ Die Leiterplatte passt schon in ihr Gehäuse
-
-{LABEL} did not work: {e}
-~ {LABEL} hat nicht geklappt: {e}
 
 The plugs move. The shape is one of its own: press O to change it
 ~ Die Stecker bewegen sich. Die Form ist eine eigene: Drücken Sie O, um sie zu ändern
@@ -7156,6 +7266,9 @@ here
 type a place…
 ~ Platz eingeben …
 
+far from another part…
+~ weit weg von einem anderen Bauteil…
+
 left edge
 ~ linker Rand
 
@@ -7177,8 +7290,8 @@ on the front
 on the back
 ~ auf der Rückseite
 
-left edge 12, or at 10 5
-~ left edge 12 oder at 10 5
+left edge 12, at 10 5, far from U1 20
+~ left edge 12, at 10 5, far from U1 20
 
 Say where a part has to be
 ~ Festlegen, wo ein Bauteil sein muss
@@ -7188,6 +7301,12 @@ Say where a part has to be
 
 at {1}, {2}
 ~ bei {1}, {2}
+
+far from {t}
+~ weit weg von {t}
+
+{place}, {far}
+~ {place}, {far}
 
 Select parts first
 ~ Wählen Sie zuerst Bauteile aus
@@ -7213,6 +7332,21 @@ The board needs an edge first, as places are measured from it. Press O
 {count} parts go there when the parts are placed
 ~ {count} Bauteile kommen dorthin, wenn die Bauteile platziert werden
 
+Type which part it has to be far from, such as: far from U1 20
+~ Geben Sie ein, von welchem Bauteil es weit weg sein muss, etwa: far from U1 20
+
+There is no other part {name}
+~ Es gibt kein anderes Bauteil {name}
+
+Say what a part has to be far from
+~ Angeben, wovon ein Bauteil weit weg sein muss
+
+{name}: far from {far}, when the parts are placed
+~ {name}: weit weg von {far}, sobald die Bauteile platziert werden
+
+{name}: far from {far}, and is far enough already
+~ {name}: weit weg von {far}, und ist schon weit genug entfernt
+
 Select one of the two rows of pins
 ~ Wählen Sie eine der beiden Stiftreihen aus
 
@@ -7233,9 +7367,6 @@ Say how far apart rows of pins are
 
 This is locked, so it stays here. Press Shift L to unlock it
 ~ Das ist gesperrt, deshalb bleibt es hier. Umschalt L entsperrt es
-
-{label} did not work: {e}
-~ {label} hat nicht geklappt: {e}
 
 Its new place is kept
 ~ Sein neuer Platz ist gespeichert
@@ -7603,6 +7734,14 @@ Rule of thumb
 Try it
 ~ Ausprobieren
 
+# ---- links
+
+Thin lines show which places are joined by their names. Supplies have theirs while they are selected
+~ Dünne Linien zeigen, welche Stellen durch ihre Namen verbunden sind. Versorgungen zeigen ihre, solange sie ausgewählt sind
+
+Only what is selected shows where else its net is
+~ Nur was ausgewählt ist, zeigt, wo sein Netz sonst noch ist
+
 # ---- glass
 
 {1} answer to the same address, 0x{address}, on the same bus. A program hears them at once, so give each its own.
@@ -7650,6 +7789,9 @@ Running board
 
 Plugging the board in. Large boards take some seconds.
 ~ Die Leiterplatte wird eingeschaltet. Große Leiterplatten dauern einige Sekunden.
+
+Compare with a measurement
+~ Mit Messung vergleichen
 
 So much happens here that it only gets to {1} of this speed.
 ~ Hier geschieht so viel, dass nur {1} dieser Geschwindigkeit erreicht werden.
@@ -7806,9 +7948,6 @@ Write text, or a byte such as \x01
 
 Open the board first that this program is for.
 ~ Öffnen Sie zuerst die Leiterplatte, für die dieses Programm ist.
-
-Program
-~ Programm
 
 No program
 ~ Kein Programm
@@ -8642,6 +8781,92 @@ Too short or too long. A click goes there.
 {sign}{1}
 ~ {sign}{1}
 
+# ---- measured
+
+Open the board or the schematic first that this was measured on.
+~ Öffnen Sie zuerst die Leiterplatte oder den Schaltplan, an dem gemessen wurde.
+
+The simulation stopped because of a fault in this program.
+~ Die Simulation ist wegen eines Fehlers in diesem Programm stehen geblieben.
+
+Nothing is known about {net} in the simulation.
+~ Über {net} ist in der Simulation nichts bekannt.
+
+{1} long
+~ {1} lang
+
+Save what your oscilloscope or logic analyser shows as a CSV file, and drop it here. It is laid over the simulation by itself.
+~ Speichern Sie als CSV-Datei, was Ihr Oszilloskop oder Logikanalysator zeigt, und ziehen Sie sie hierher. Sie legt sich von selbst über die Simulation.
+
+Files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek and sigrok, other tables with times, VCD and WAV.
+~ Dateien von Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek und sigrok, andere Tabellen mit Zeiten, VCD und WAV.
+
+Open a measurement
+~ Messung öffnen
+
+Open another
+~ Andere öffnen
+
+A table.
+~ Eine Tabelle.
+
+From {1}.
+~ Von {1}.
+
+Nothing changes in the circuit, so this is how it is switched on.
+~ In der Schaltung ändert sich nichts, deshalb sehen Sie hier, wie sie eingeschaltet wird.
+
+Only {1} were simulated, as more would take too long. The rest is not compared.
+~ Nur {1} wurden simuliert, da mehr zu lange dauern würden. Der Rest wird nicht verglichen.
+
+What would explain it best
+~ Was es am besten erklären würde
+
+{1}. Then {2} % of the difference is left.
+~ {1}. Dann bleiben {2} % der Abweichung.
+
+Is looked for…
+~ Wird gesucht…
+
+Say where it was
+~ Messstelle angeben
+
+It fits no signal of the simulation.
+~ Passt zu keinem Signal der Simulation.
+
+A steady voltage could be at many places, so say where it was.
+~ Eine gleichbleibende Spannung könnte an vielen Stellen liegen. Geben Sie deshalb an, wo es war.
+
+Measured
+~ Gemessen
+
+Simulated
+~ Simuliert
+
+{1} apart, {2} at most
+~ {1} Abweichung, höchstens {2}
+
+Likely: {1}
+~ Wahrscheinlich: {1}
+
+{1} at {2}, {3}
+~ {1} an {2}, {3}
+
+Show all {1}
+~ Alle {1} zeigen
+
+Click the track, the pad or the wire that the tip was on. Or choose one of these:
+~ Klicken Sie auf die Leiterbahn, das Pad oder die Leitung, an der die Spitze war. Oder wählen Sie eines davon:
+
+Find it by itself
+~ Selbst finden lassen
+
+Show all
+~ Alle zeigen
+
+{words}, measured {1}, simulated {2}
+~ {words}, gemessen {1}, simuliert {2}
+
 # ---- model3d
 
 Place a 3D model
@@ -8687,6 +8912,9 @@ Tracks follow what moves
 
 Tracks stay where they are
 ~ Leiterbahnen bleiben, wo sie sind
+
+Left where it was, as it would join {names} there. Ctrl Shift Z puts it there anyway
+~ Blieb, wo es war, da es dort {names} verbinden würde. Strg+Umschalt+Z setzt es trotzdem dorthin
 
 Flip
 ~ Umdrehen
@@ -10403,6 +10631,9 @@ Frequencies
 Sweep
 ~ Durchlauf
 
+no simulation model
+~ kein Simulationsmodell
+
 {1}: {why}
 ~ {1}: {why}
 
@@ -10438,6 +10669,9 @@ What changes
 
 Use {name}, which is selected
 ~ {name} nehmen, das ausgewählt ist
+
+Powers of ten along the axis
+~ Zehnerpotenzen auf der Achse
 
 Signal into {1}
 ~ Signal in {1}
@@ -10502,6 +10736,9 @@ Beside the same on its board
 the same
 ~ dasselbe
 
+{1}. Copper: {why}
+~ {1}. Kupfer: {why}
+
 Shown
 ~ Gezeigt
 
@@ -10553,11 +10790,17 @@ On the board: {why}
 Working out the copper of the board. This takes a moment, once for each board.
 ~ Das Kupfer der Leiterplatte wird berechnet. Das dauert einen Moment, einmal je Leiterplatte.
 
-Show all
-~ Alle zeigen
+Scale
+~ Maßstab
 
 {name} at {1}
 ~ {name} bei {1}
+
+Powers of ten
+~ Zehnerpotenzen
+
+As it fits
+~ Passend
 
 {owner}, pin {pin}
 ~ {owner}, Pin {pin}
@@ -11533,7 +11776,7 @@ What each pin meets
 ~ Worauf jeder Pin trifft
 
 open @joined to nothing
-?
+~ mit nichts verbunden
 
 Join pins by their names
 ~ Pins nach Namen verbinden
@@ -12053,9 +12296,6 @@ Click on another track to see its current.
 Fast signals, the worst first
 ~ Schnelle Signale, die schlechtesten zuerst
 
-signal back
-?
-
 {far} mm aside
 ~ {far} mm daneben
 
@@ -12076,9 +12316,6 @@ If it were slow
 
 Where it leaves its way
 ~ Wo er seinen Weg verlässt
-
-trouble back
-?
 
 Change of layer
 ~ Lagenwechsel
@@ -12457,6 +12694,9 @@ The app worked this out by itself, from the layers and the parts. A class of you
 
 {own}. {words}
 ~ {own}. {words}
+
+Colour
+~ Farbe
 
 What is grey is as for all nets. Empty a field to go back to that.
 ~ Was grau ist, ist wie bei allen Netzen. Leeren Sie ein Feld, um dazu zurückzukehren.
@@ -12902,9 +13142,6 @@ Nothing yet. Add a view on the right
 
 Take them off
 ~ Entfernen
-
-Scale
-~ Maßstab
 
 <> is what is measured
 ~ <> ist, was gemessen wird
@@ -13390,6 +13627,101 @@ Report
 Report it
 ~ Melden
 
+# ---- steady
+
+Worked out from the data sheet of the chip and the parts on the page, also cold, hot and old. Against seven loops that others measured this was off by 15 % in frequency and 6° on average. Only a measurement on the board is sure.
+~ Berechnet aus dem Datenblatt des Chips und den Bauteilen auf dem Blatt, auch kalt, heiß und gealtert. Gegenüber sieben Regelkreisen, die andere gemessen haben, lag dies um 15 % bei der Frequenz und im Mittel um 6° daneben. Sicher ist nur eine Messung an der Leiterplatte.
+
+Amplifier gm
+~ gm des Verstärkers
+
+COMP to current gm
+~ gm von COMP zum Strom
+
+Peak current limit
+~ Spitzenstromgrenze
+
+Frequency
+~ Frequenz
+
+Feedback voltage
+~ Feedback-Spannung
+
+{1} is {2} now
+~ {1} ist jetzt {2}
+
+{words}. "Update the board" brings it there. Ctrl Z takes it back
+~ {words}. „Leiterplatte aktualisieren“ bringt es dorthin. Strg+Z nimmt es zurück
+
+{n} not calm
+~ {n} nicht stabil
+
+A switched supply corrects its output all the time. If the correction comes too late, the output swings.
+~ Ein Schaltregler korrigiert seinen Ausgang ständig. Kommt die Korrektur zu spät, schwingt der Ausgang.
+
+No switched supply was found: a chip with a coil at its pin SW, and pins VIN, GND and FB. "Power supply designer" draws one.
+~ Kein Schaltregler gefunden: ein Chip mit einer Spule an seinem Pin SW und den Pins VIN, GND und FB. „Versorgung entwerfen“ zeichnet einen.
+
+Looking for supplies…
+~ Versorgungen werden gesucht…
+
+{1} makes {2} V, {3}
+~ {1} erzeugt {2} V, {3}
+
+What makes it calm
+~ Was sie stabil macht
+
+The margin is then {1}.
+~ Die Phasenreserve beträgt dann {1}.
+
+Change these parts
+~ Diese Bauteile ändern
+
+Counted with
+~ Gerechnet mit
+
+Most at the output
+~ Höchstens am Ausgang
+
+{c}.
+~ {c}.
+
+From its data sheet
+~ Aus dem Datenblatt
+
+Gain in dB, green with other parts
+~ Verstärkung in dB, grün mit anderen Bauteilen
+
+Gain in dB
+~ Verstärkung in dB
+
+40
+~ 40
+
+{v} dB at {1}
+~ {v} dB bei {1}
+
+Degrees left until it swings, calm from 45
+~ Grad, bis sie schwingt, stabil ab 45
+
+135
+~ 135
+
+{v}° at {1}
+~ {v}° bei {1}
+
+Output in mV after {1} A more
+~ Ausgang in mV nach {1} A mehr
+
+{drawn} (now: swings on)
+~ {drawn} (jetzt: schwingt weiter)
+
+If more current is drawn at once, the output swings without an end.
+~ Wird auf einmal mehr Strom gezogen, schwingt der Ausgang endlos.
+
+{v} mV after {1}
+~ {v} mV nach {1}
+
 # ---- stroke
 
 Sketch route
@@ -13507,6 +13839,9 @@ Best all round
 
 Another way
 ~ Ein anderer Weg
+
+Its control loop, and what a jump of the load does
+~ Der Regelkreis, und was ein Lastsprung bewirkt
 
 Put it on the page
 ~ Auf die Seite setzen
@@ -13715,14 +14050,8 @@ The last change is taken back
 The clipboard
 ~ Die Zwischenablage
 
-table filter
-?
-
 Filter, such as 0402 100n
 ~ Filter, zum Beispiel 0402 100n
-
-table column
-?
 
 New column…
 ~ Neue Spalte …
@@ -13880,21 +14209,6 @@ Taken out of the library {1}. It stays in this design
 ~ Aus der Bibliothek {1} entfernt. In diesem Entwurf bleibt es
 
 # ---- team_page
-
-team address
-?
-
-team name
-?
-
-team who
-?
-
-team find
-?
-
-team note
-?
 
 Everybody in it has the same parts, sees who changed what, and can say that a part is good. It needs no account and no server: only a folder that all of you can open, or a git repository.
 ~ Alle darin haben dieselben Bauteile, sehen, wer was geändert hat, und können ein Bauteil freigeben. Es braucht kein Konto und keinen Server: nur einen Ordner, den Sie alle öffnen können, oder ein Git-Repository.
@@ -14759,11 +15073,21 @@ SPICE simulation
 The circuit in plots: voltages and currents over time and frequency
 ~ Die Schaltung in Kurven: Spannungen und Ströme über Zeit und Frequenz
 
+Lay the file of your oscilloscope over the simulation: what differs, and why
+~ Die Datei Ihres Oszilloskops über die Simulation legen: was abweicht, und warum
+
 Assign SPICE model…
 ~ SPICE-Modell zuweisen …
 
 The file that the maker of a chip offers, for the selected part
 ~ Die Datei, die der Hersteller eines Chips anbietet, für das ausgewählte Bauteil
+
+Loop stability
+~ Stabilität des Regelkreises
++ Regelschleife, Phasenreserve, Bode-Diagramm, Schaltregler, Lastsprung
+
+Does a switched supply stay calm when its load jumps? And parts that calm it
+~ Bleibt ein Schaltregler stabil, wenn seine Last springt? Mit Bauteilen, die ihn stabil machen
 
 Power and thermal analysis
 ~ Strom- und Wärmeanalyse + Temperatur, Spannungsabfall
@@ -14794,6 +15118,13 @@ Lifetime
 
 What ages, and when: relays, fans, batteries, lamps, memories
 ~ Was altert, und wann: Relais, Lüfter, Batterien, Lampen, Speicher
+
+Battery life
+~ Batterielaufzeit
++ Akku, Akkulaufzeit, Stromverbrauch, Ruhestrom, Batterielebensdauer
+
+How many days a battery lasts with the real program, and what empties it
+~ Wie viele Tage eine Batterie mit dem echten Programm hält, und was sie leert
 
 Measures antennas, coils and fast lines
 ~ Misst Antennen, Spulen und schnelle Leitungen
@@ -14861,8 +15192,8 @@ What is not joined yet
 Ratsnest
 ~ Luftlinien + Netzlinien, Ratsnest
 
-Hides or shows the thin lines from pad to pad that are not joined yet
-~ Zeigt oder verbirgt die dünnen Linien von Pad zu Pad, die noch nicht verbunden sind
+Thin lines between pads without a track, and between equal names on a sheet
+~ Dünne Linien zwischen Pads ohne Leiterbahn und zwischen gleichen Namen auf einem Blatt
 
 Show front layers
 ~ Vordere Lagen zeigen + oben
@@ -15450,15 +15781,6 @@ no limit
 15 min
 ~ 15 min
 
-wished via price
-?
-
-wished gaps
-?
-
-wished width
-?
-
 This could not be kept in the project: {e}
 ~ Das konnte nicht im Projekt gespeichert werden: {e}
 
@@ -15650,8 +15972,8 @@ Ctrl O
 Bring over a folder
 ~ Ordner übernehmen
 
-Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, or Gerber files
-~ Oder ziehen Sie Dateien oder Ordner hierher, von KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR oder P-CAD, oder Gerber-Dateien
+Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR, P-CAD or LTspice, or Gerber files
+~ Oder ziehen Sie Dateien oder Ordner hierher, von KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR, P-CAD oder LTspice, oder Gerber-Dateien
 
 Back to {name}
 ~ Zurück zu {name}
@@ -15685,9 +16007,6 @@ This file can't be read
 
 Drawing it…
 ~ Wird gezeichnet …
-
-forget {1}
-?
 
 {name} is off this list. Its files are still there.
 ~ {name} steht nicht mehr in dieser Liste. Die Dateien sind noch da.
@@ -15810,6 +16129,535 @@ There is nothing on it yet.
 {1} can't be judged from the board alone.
 ~ {1} lassen sich allein anhand der Leiterplatte nicht beurteilen.
 
+# ---- art
+
+Turn over
+~ Umdrehen
+
+Place logos
+~ Logos platzieren
+
+# ---- distance
+
+its field would go past the filter of the supply cable
+~ sein Feld würde am Filter des Versorgungskabels vorbeigehen
+
+its coil disturbs what the antenna hears
+~ seine Spule stört, was die Antenne empfängt
+
+the current in the coil turns the compass
+~ der Strom in der Spule lenkt den Kompass ab
+
+its field gets into the weak signal
+~ sein Feld gerät in das schwache Signal
+
+the sensor would measure its warmth
+~ der Sensor würde dessen Wärme messen
+
+its warmth dries the capacitor out
+~ dessen Wärme trocknet den Kondensator aus
+
+you said so
+~ Ihre Vorgabe
+
+worked out by `ecad conducted`, with a rule of thumb of our own for the field
+~ berechnet mit `ecad conducted`, mit einer eigenen Faustregel für das Feld
+
+Espressif, Hardware Design Guidelines: 15 mm free around an antenna
+~ Espressif, Hardware Design Guidelines: 15 mm frei um eine Antenne
+
+Bosch Sensortec about the BMM150: 1 cm from the coil of a converter
+~ Bosch Sensortec zum BMM150: 1 cm von der Spule eines Wandlers
+
+our own opinion, which most boards of professionals keep to
+~ unsere eigene Einschätzung, an die sich die meisten Leiterplatten von Profis halten
+
+how warmth spreads in a board; 2 °C as the limit is our own opinion
+~ wie sich Wärme in einer Leiterplatte ausbreitet; 2 °C als Grenze sind unsere eigene Einschätzung
+
+how warmth spreads in a board; each 10 °C halve the life (Nippon Chemi-Con)
+~ wie sich Wärme in einer Leiterplatte ausbreitet; je 10 °C halbieren die Lebensdauer (Nippon Chemi-Con)
+
+the field Far from
+~ das Feld Far from
+
+{a} is {is} mm from {b}, and needs {needs}: {1}
+~ {a} ist {is} mm von {b} entfernt und braucht {needs}: {1}
+
+{a} is {is} mm from {b} instead of {needs}: {loses}
+~ {a} ist {is} mm von {b} entfernt statt {needs}: {loses}
+
+the field of {other} goes past the filter, and the noise on the supply cable is about {1} dB over the limit for homes
+~ das Feld von {other} geht am Filter vorbei, und die Störungen auf dem Versorgungskabel liegen etwa {1} dB über der Grenze für Wohnräume
+
+the field of {other} goes past the filter. The noise on the supply cable stays below the limit, but only by about {1} dB
+~ das Feld von {other} geht am Filter vorbei. Die Störungen auf dem Versorgungskabel bleiben unter der Grenze, aber nur um etwa {1} dB
+
+the antenna hears about {decibels} dB more of the noise of that coil
+~ die Antenne empfängt etwa {decibels} dB mehr Störungen von dieser Spule
+
+up to {1} µT of its {amps} A reach the compass, and the earth has only 25 to 65
+~ bis zu {1} µT von ihren {amps} A erreichen den Kompass, und die Erde hat nur 25 bis 65
+
+the compass gets about {decibels} dB more of the field of that coil
+~ der Kompass bekommt etwa {decibels} dB mehr vom Feld dieser Spule
+
+about {decibels} dB more of the noise of that coil get into the weak signal
+~ etwa {decibels} dB mehr Störungen von dieser Spule geraten in das schwache Signal
+
+{other} warms it by about {1} °C, and that is what it measures
+~ {other} erwärmt es um etwa {1} °C, und genau das misst es
+
+{other} warms it by about {degrees} °C
+~ {other} erwärmt es um etwa {degrees} °C
+
+{warm}, so it lasts about {1} without pause instead of {2}
+~ {warm}, deshalb hält es ohne Pause etwa {1} statt {2}
+
+{warm}, so {own} lasts only {1} % as long
+~ {warm}, deshalb hält {own} nur {1} % so lange
+
+the field Far from wants more
+~ das Feld Far from verlangt mehr
+
+"{text}" names no parts; write it as U1, or as U1 20 mm
+~ „{text}“ nennt keine Bauteile; schreiben Sie es als U1 oder als U1 20 mm
+
+The field {FIELD} of {name} cannot be read: {e}
+~ Das Feld {FIELD} von {name} ist nicht lesbar: {e}
+
+{name} is to stay far from {other}, but there is no such part
+~ {name} soll weit weg von {other} bleiben, aber dieses Bauteil gibt es nicht
+
+{name} is only {1} mm from {other}, and its field {FIELD} wants {2}
+~ {name} ist nur {1} mm von {other} entfernt, und das Feld {FIELD} verlangt {2}
+
+# ---- fit
+
+The parts take {1} and the board has {2}, so they cannot all fit
+~ Die Bauteile brauchen {1}, und die Leiterplatte hat {2}, also können nicht alle darauf passen
+
+The parts take {share} % of the board, but not all find a place with their shapes
+~ Die Bauteile brauchen {share} % der Leiterplatte, aber nicht alle finden mit ihrer Form einen Platz
+
+a board {1} % longer and wider
+~ eine {1} % längere und breitere Leiterplatte
+
+{what}. Larger boards of the same shape do not help either
+~ {what}. Auch größere Leiterplatten derselben Form helfen nicht
+
+{what}. What helps: parts on both sides
+~ {what}. Was hilft: Bauteile auf beiden Seiten
+
+{what}. What helps: {larger}
+~ {what}. Was hilft: {larger}
+
+{what}. What helps: {larger}, or parts on both sides
+~ {what}. Was hilft: {larger}, oder Bauteile auf beiden Seiten
+
+# ---- names
+
+Names
+~ Namen
+
+# ---- plugged
+
+"{text}" says no distance; write it as 25.4 from U1A
+~ „{text}“ nennt keinen Abstand; schreiben Sie es als 25.4 from U1A
+
+The field {FIELD} of {1} cannot be read: {e}
+~ Das Feld {FIELD} von {1} ist nicht lesbar: {e}
+
+{rows} hold one module
+~ {rows} tragen ein Modul
+
+{rows} hold one module, with about {mm} mm between its rows
+~ {rows} tragen ein Modul, mit etwa {mm} mm zwischen den Reihen
+
+{rows} hold one module, with {mm} mm between its rows
+~ {rows} tragen ein Modul, mit {mm} mm zwischen den Reihen
+
+they do not lie the same way
+~ sie liegen nicht in derselben Richtung
+
+one of them stands the wrong way round or on the wrong side of the other
+~ eine davon steht verkehrt herum oder auf der falschen Seite der anderen
+
+they are {1} mm apart and not level with each other
+~ sie sind {1} mm auseinander und nicht auf gleicher Höhe
+
+they are {1} mm apart
+~ sie sind {1} mm auseinander
+
+{holds}, but they are on different sides of the board
+~ {holds}, liegen aber auf verschiedenen Seiten der Leiterplatte
+
+{holds}, which does not fit there: {fault}
+~ {holds}, das dort nicht passt: {fault}
+
+{1} mm between {rows} is a guess. Measure it on the module, from the middle of one row of pins to that of the other
+~ {1} mm zwischen {rows} ist geschätzt. Messen Sie am Modul, von der Mitte der einen Pinreihe zur Mitte der anderen
+
+{name} is under the module on {rows}, where nobody can reach it
+~ {name} liegt unter dem Modul auf {rows}, wo niemand herankommt
+
+{name} is under the module on {rows} and {mm} mm tall, but usual sockets leave only {UNDER} mm there
+~ {name} liegt unter dem Modul auf {rows} und ist {mm} mm hoch, aber übliche Buchsenleisten lassen dort nur {UNDER} mm
+
+{name} is under the module on {rows} and about {mm} mm tall, but usual sockets leave only {UNDER} mm there
+~ {name} liegt unter dem Modul auf {rows} und ist etwa {mm} mm hoch, aber übliche Buchsenleisten lassen dort nur {UNDER} mm
+
+# ---- proposal
+
+no room where it is wanted: {1}
+~ kein Platz, wo es hin soll: {1}
+
+where it is wanted: {1}
+~ wo es hin soll: {1}
+
+on the front as it is wanted, {1}
+~ auf der Vorderseite, wie gewünscht, {1}
+
+on the back as it is wanted, {1}
+~ auf der Rückseite, wie gewünscht, {1}
+
+on the front as the back has room for only {mm} mm, {usual}
+~ auf der Vorderseite, da die Rückseite nur für {mm} mm Platz hat, {usual}
+
+on the back as the front has room for only {mm} mm, {usual}
+~ auf der Rückseite, da die Vorderseite nur für {mm} mm Platz hat, {usual}
+
+with the rest of {1}, which is finished and moves as one piece
+~ beim Rest von {1}, der fertig ist und sich als ein Stück bewegt
+
+together with {1}, as both hold the same thing
+~ zusammen mit {1}, da beide dasselbe halten
+
+where the pins of the module are that it holds together with {1}
+~ wo die Pins des Moduls sind, das es zusammen mit {1} trägt
+
+where it was, as locked tracks lead from it to other parts
+~ wo es war, da gesperrte Leiterbahnen von dort zu anderen Bauteilen führen
+
+where it holds the board
+~ wo es die Leiterplatte hält
+
+where the part is that it belongs to
+~ wo das Bauteil ist, zu dem es gehört
+
+to the edge, with its opening outwards
+~ an den Rand, mit der Öffnung nach außen
+
+to the edge, with its antenna away from the copper
+~ an den Rand, mit der Antenne weg vom Kupfer
+
+to the edge, where it can be reached
+~ an den Rand, wo man herankommt
+
+over the parts that it shields from noise
+~ über die Bauteile, die es vor Störungen schirmt
+
+pin {1} of {name}
+~ Pin {1} von {name}
+
+under {at} on the other side, because it steadies its supply
+~ unter {at} auf der anderen Seite, weil es dort die Versorgung stützt
+
+next to {at}, because it steadies its supply
+~ neben {at}, weil es dort die Versorgung stützt
+
+near {at}, because it stores energy for its supply
+~ nahe bei {at}, weil es Energie für dessen Versorgung speichert
+
+right at {at}, because a small loop of switched current radiates less
+~ direkt an {at}, weil eine kleine Schleife aus geschaltetem Strom weniger abstrahlt
+
+close to {at}, because fast switching tracks must be short
+~ dicht an {at}, weil schnell schaltende Leiterbahnen kurz sein müssen
+
+at {at}, because it belongs between two of its pins
+~ an {at}, weil es zwischen zwei seiner Pins gehört
+
+close to {at}, because clock tracks must be short
+~ dicht an {at}, weil Taktleiterbahnen kurz sein müssen
+
+next to {at}, because it is part of the clock circuit
+~ neben {at}, weil es zur Taktschaltung gehört
+
+close to {at}, because this signal picks up noise easily
+~ dicht an {at}, weil dieses Signal leicht Störungen aufnimmt
+
+next to {at}, because it filters the signal there
+~ neben {at}, weil es dort das Signal filtert
+
+close to {at}, because it must catch surges right where they come in
+~ dicht an {at}, weil es Überspannungen genau dort abfangen muss, wo sie hereinkommen
+
+right at {at}, because it stops echoes only where the signal starts
+~ direkt an {at}, weil es Echos nur dort stoppt, wo das Signal beginnt
+
+near {at}, because the power of that plug passes through it
+~ nahe bei {at}, weil der Strom dieses Steckers durch es fließt
+
+away from {1}, because that gets hot and this part minds warmth
+~ weg von {1}, weil das heiß wird und dieses Bauteil Wärme nicht verträgt
+
+{1} signals
+~ {1}-Signale
+
+near {1}, to keep the {what} between them short
+~ nahe bei {1}, damit die Wege dazwischen kurz bleiben ({what})
+
+near {1}, to keep their connection short
+~ nahe bei {1}, damit die Verbindung kurz bleibt
+
+near {1}, to keep their {count} connections short
+~ nahe bei {1}, damit die {count} Verbindungen kurz bleiben
+
+where there is room, because it has no signals
+~ wo Platz ist, weil es keine Signale hat
+
+# ---- review
+
+Nothing in the way
+~ Nichts im Weg
+
+Modules go in
+~ Module passen hinein
+
+Helpers at their pins
+~ Helfer an ihren Pins
+
+Short ways
+~ Kurze Wege
+
+Sockets at the edge
+~ Buchsen am Rand
+
+Weak signals in quiet
+~ Schwache Signale in Ruhe
+
+Kept apart
+~ Auf Abstand
+
+Channels the same way
+~ Kanäle gleich angeordnet
+
+Rows for hands
+~ Reihen für die Hände
+
+Marks the same way
+~ Markierungen gleich ausgerichtet
+
+In line
+~ In einer Linie
+
+No larger than needed
+~ Nicht größer als nötig
+
+each part has its own room
+~ jedes Bauteil hat seinen eigenen Platz
+
+a module needs its pins where the board has them, and room under it
+~ ein Modul braucht seine Pins dort, wo die Leiterplatte sie hat, und Platz darunter
+
+capacitors, crystals and the like work only right beside their chip
+~ Kondensatoren, Quarze und Ähnliches wirken nur direkt neben ihrem Chip
+
+small parts stand at what they are connected to
+~ kleine Bauteile stehen an dem, womit sie verbunden sind
+
+a plug gets in from outside
+~ ein Stecker kommt von außen hinein
+
+parts near the edge crack when boards are broken apart
+~ Bauteile nahe am Rand brechen, wenn Leiterplatten auseinandergebrochen werden
+
+switched coils disturb clocks and weak signals
+~ geschaltete Spulen stören Takte und schwache Signale
+
+some parts disturb others that stand too near
+~ manche Bauteile stören andere, die zu nahe stehen
+
+equal channels are used the same way
+~ gleiche Kanäle werden gleich bedient
+
+knobs, buttons and sockets are easy to find
+~ Knöpfe, Taster und Buchsen sind leicht zu finden
+
+a part that is soldered in the wrong way round meets the eye
+~ ein verkehrt herum gelötetes Bauteil fällt auf
+
+a tidy board is easier to read, to build and to repair
+~ eine ordentliche Leiterplatte ist leichter zu lesen, zu bestücken und zu reparieren
+
+people pay for the area of a board, and a small one fits into more cases
+~ die Fläche einer Leiterplatte kostet Geld, und eine kleine passt in mehr Gehäuse
+
+switched current jumps through it
+~ geschalteter Strom springt hindurch
+
+it steadies the supply there
+~ es stützt dort die Versorgung
+
+the voltage between them jumps
+~ die Spannung dazwischen springt
+
+it works between two pins there
+~ es arbeitet dort zwischen zwei Pins
+
+its signal is weak
+~ sein Signal ist schwach
+
+it belongs to the clock
+~ es gehört zum Takt
+
+the signal there is weak
+~ das Signal dort ist schwach
+
+it keeps noise away from there
+~ es hält dort Störungen fern
+
+surges come in there
+~ dort kommen Überspannungen herein
+
+it stops echoes only right at the pin that drives
+~ es stoppt Echos nur direkt an dem Pin, der treibt
+
+the power of that plug passes through it
+~ der Strom dieses Steckers fließt hindurch
+
+The board could be smaller: its parts need only about {1} % of it, unless a case decides its size
+~ Die Leiterplatte könnte kleiner sein: Die Bauteile brauchen nur etwa {1} % davon, außer ein Gehäuse gibt die Größe vor
+
+{1} is in the way of {2}
+~ {1} ist {2} im Weg
+
+{1} is {away} mm from {2}, though {3}
+~ {1} ist {away} mm von {2} entfernt, aber {3}
+
+{1} is {away} mm from {2}, the nearest part on one of its signals
+~ {1} ist {away} mm von {2} entfernt, dem nächsten Bauteil an einem seiner Signale
+
+The opening of {1} is not at the edge that it looks to
+~ Die Öffnung von {1} ist nicht an dem Rand, zu dem sie zeigt
+
+{1} is only {away} mm from the edge of the board
+~ {1} ist nur {away} mm vom Rand der Leiterplatte entfernt
+
+{1} carries a weak signal, {away} mm from the coil {2}
+~ {1} führt ein schwaches Signal, {away} mm von der Spule {2} entfernt
+
+{first} and {1} parts like it lie {2} different ways
+~ {first} und {1} gleichartige Bauteile liegen in {2} verschiedenen Richtungen
+
+{1} is not in line with any part like it
+~ {1} liegt mit keinem gleichartigen Bauteil in einer Linie
+
+{1} is not in line with its neighbours
+~ {1} liegt nicht in einer Linie mit seinen Nachbarn
+
+# ---- tall
+
+on the front in that area
+~ auf der Vorderseite in diesem Bereich
+
+on the back in that area
+~ auf der Rückseite in diesem Bereich
+
+{name} is {mm} mm tall, but only {1} mm are free {place}
+~ {name} ist {mm} mm hoch, aber {place} sind nur {1} mm frei
+
+{name} is about {mm} mm tall, but only {1} mm are free {place}. Nothing says its height, so this is a guess; a field Height settles it
+~ {name} ist etwa {mm} mm hoch, aber {place} sind nur {1} mm frei. Nichts nennt die Höhe, deshalb ist sie geschätzt; ein Feld Height legt sie fest
+
+The pins of {name} stick out about {mm} mm, but only {1} mm are free {place}
+~ Die Pins von {name} ragen etwa {mm} mm heraus, aber {place} sind nur {1} mm frei
+
+# ---- title
+
+Print the name of the board
+~ Den Namen der Leiterplatte aufdrucken
+
+# ---- trial
+
+Print words
+~ Wörter aufdrucken
+
+# ---- whole
+
+Take up
+~ Aufnehmen
+
+# ---- wish
+
+a part can only be at one place
+~ ein Bauteil kann nur an einer Stelle sein
+
+after "at" come two numbers, from the left and from the top of the board
+~ nach „at“ kommen zwei Zahlen, von links und von oben auf der Leiterplatte
+
+after "turned" comes an angle in degrees
+~ nach „turned“ kommt ein Winkel in Grad
+
+"{word}" says no place; use left, right, top, bottom, middle, at X Y, front, back, turned ANGLE
+~ „{word}“ nennt keinen Ort; verwenden Sie left, right, top, bottom, middle, at X Y, front, back, turned ANGLE
+
+an angle alone is not enough; say where the part is too, or lock it on the board
+~ ein Winkel allein reicht nicht; geben Sie auch an, wo das Bauteil ist, oder sperren Sie es auf der Leiterplatte
+
+The field {FIELD} of {name} says "{said}", which cannot be read: {e}
+~ Das Feld {FIELD} von {name} sagt „{said}“, was nicht lesbar ist: {e}
+
+{name} is not where its field {FIELD} wants it: {1}
+~ {name} ist nicht, wo das Feld {FIELD} es haben will: {1}
+
+{name} is off the board, as its field {FIELD} wants it: {1}
+~ {name} liegt außerhalb der Leiterplatte, wo das Feld {FIELD} es haben will: {1}
+
+# ---- lib
+
+Remove tracks
+~ Leiterbahnen entfernen
+
+# ---- reasons
+
+{1} and {2} are {3} apart, but the {4} asks for {5} between them. No track can change that: move the parts apart, or change the rule
+~ {1} und {2} sind {3} voneinander entfernt, aber {4} verlangt {5} dazwischen. Daran kann keine Leiterbahn etwas ändern: Rücken Sie die Bauteile auseinander oder ändern Sie die Regel
+
+The rules ask for {1} to other nets, and there is no way that keeps so far away from all of them
+~ Die Regeln verlangen {1} zu anderen Netzen, und kein Weg bleibt so weit von allen entfernt
+
+What is on the board already leaves no way through: parts, holes, edges or old tracks
+~ Was schon auf der Leiterplatte ist, lässt keinen Weg hindurch: Bauteile, Bohrungen, Ränder oder alte Leiterbahnen
+
+a rule area
+~ einem Regelbereich
+
+the rule area {1}
+~ dem Regelbereich {1}
+
+{what} lies in {area}, which forbids tracks and vias. Allow them there, or make the area smaller
+~ {what} liegt in {area}, wo Leiterbahnen und Vias verboten sind. Erlauben Sie sie dort oder verkleinern Sie den Bereich
+
+{what} lies in {area}, which forbids tracks. Allow them there, or make the area smaller
+~ {what} liegt in {area}, wo Leiterbahnen verboten sind. Erlauben Sie sie dort oder verkleinern Sie den Bereich
+
+A rule or a wish allows no tracks or vias where it would need them
+~ Eine Regel oder ein Wunsch erlaubt keine Leiterbahnen oder Vias, wo sie nötig wären
+
+Not found in the time
+~ In der Zeit nicht gefunden
+
+No way was found past the other tracks
+~ An den anderen Leiterbahnen vorbei fand sich kein Weg
+
+a part without a name.{1}
+~ ein Bauteil ohne Namen.{1}
+
+{1} joins its pads {2} and {last} with copper of its own, but isn't marked as a net tie. So every check calls it a short circuit, and the tracks to it as well. If that is meant, mark it as a net tie
+~ {1} verbindet seine Pads {2} und {last} mit eigenem Kupfer, ist aber nicht als Netzverbinder gekennzeichnet. Deshalb nennt jede Prüfung es einen Kurzschluss, und die Leiterbahnen dorthin ebenso. Wenn das so gewollt ist, kennzeichnen Sie es als Netzverbinder
+
 # ---- short
 
 others
@@ -15832,6 +16680,50 @@ The board is too full for vias that all go through it
 
 {vias} via ends inside the board, where one through all of it had no room.|{vias} vias end inside the board, where one through all of it had no room.
 ~ {vias} Via endet in der Leiterplatte, wo für eines ganz hindurch kein Platz war.|{vias} Vias enden in der Leiterplatte, wo für eines ganz hindurch kein Platz war.
+
+# ---- wishes
+
+No part is called {name}
+~ Kein Bauteil heißt {name}
+
+{1}: {part} should be like NET: In1.Cu In2.Cu
+~ {1}: {part} sollte aussehen wie NET: In1.Cu In2.Cu
+
+{1}: {part} should be like F.Cu across
+~ {1}: {part} sollte aussehen wie F.Cu across
+
+{1}: {part} should be like NET: 1.5 mm
+~ {1}: {part} sollte aussehen wie NET: 1.5 mm
+
+{1}: {text} should be a length in millimetres
+~ {1}: {text} sollte eine Länge in Millimetern sein
+
+{1}: {text} should be yes or no
+~ {1}: {text} sollte yes oder no sein
+
+{1}: {b} should be like no, most 2, at U1 U3 or in 10 20 40 50
+~ {1}: {b} sollte aussehen wie no, most 2, at U1 U3 oder in 10 20 40 50
+
+No net and no net class is called {name}
+~ Kein Netz und keine Netzklasse heißt {name}
+
+No copper layer is called {name}
+~ Keine Kupferlage heißt {name}
+
+one more connection stays open|{n} more connections stay open
+~ eine Verbindung mehr bleibt offen|{n} Verbindungen mehr bleiben offen
+
+tracks are {1} mm longer in all
+~ die Leiterbahnen sind insgesamt {1} mm länger
+
+there is one more via|there are {n} more vias
+~ es gibt ein Via mehr|es gibt {n} Vias mehr
+
+The wishes cost nothing
+~ Die Wünsche kosten nichts
+
+The wishes cost something: {1}
+~ Die Wünsche kosten etwas: {1}
 
 # ---- lib
 
@@ -16703,6 +17595,214 @@ put {1} ({size}) right beside {2}
 put {n} × {1} ({size}) right beside {2}
 ~ {n} × {1} ({size}) direkt neben {2} setzen
 
+# ---- asks
+
+nothing on this board looks like a battery, a plug for one or another supply
+~ auf dieser Leiterplatte sieht nichts nach einer Batterie, einem Stecker dafür oder einer Versorgung aus
+
+{name} is no battery, no plug for one and no net of this board
+~ {name} ist keine Batterie, kein Stecker dafür und kein Netz dieser Leiterplatte
+
+there is no processor on the board whose program can be run here
+~ auf der Leiterplatte ist kein Prozessor, dessen Programm hier laufen kann
+
+{1}: {e}
+~ {1}: {e}
+
+it is written in Python, and MicroPython has to be loaded first, with `ecad live` or in the window
+~ es ist in Python geschrieben, und MicroPython muss zuerst geladen werden, mit `ecad live` oder im Fenster
+
+# ---- mod
+
+`{text}` can't be read as a battery. It should look like LiPo 1200 mAh, CR2032 or 3xAA
+~ `{text}` ist nicht als Batterie lesbar. Es sollte aussehen wie LiPo 1200 mAh, CR2032 oder 3xAA
+
+it should look like LiPo 1200 mAh, CR2032 or 3xAA
+~ es sollte aussehen wie LiPo 1200 mAh, CR2032 oder 3xAA
+
+a lithium cell
+~ eine Lithiumzelle
+
+{n} lithium cells in a row
+~ {n} Lithiumzellen in Reihe
+
+a coin cell
+~ eine Knopfzelle
+
+{n} coin cells in a row
+~ {n} Knopfzellen in Reihe
+
+an alkaline cell
+~ eine Alkalizelle
+
+{n} alkaline cells in a row
+~ {n} Alkalizellen in Reihe
+
+a battery
+~ eine Batterie
+
+{of} with {1} V
+~ {of} mit {1} V
+
+awake, computing
+~ wach, rechnet
+
+awake, waiting
+~ wach, wartet
+
+light sleep
+~ leichter Schlaf
+
+deep sleep
+~ Tiefschlaf
+
+radio listening
+~ Funk empfängt
+
+radio sending
+~ Funk sendet
+
+{YEARS} years or more
+~ {YEARS} Jahre oder länger
+
+{1} years
+~ {1} Jahre
+
+{1} days
+~ {1} Tage
+
+{1} minutes
+~ {1} Minuten
+
+about {1}
+~ etwa {1}
+
+It takes {1} on average
+~ Sie braucht im Mittel {1}
+
+so {1} mAh last about {2}
+~ damit halten {1} mAh etwa {2}
+
+so each 1000 mAh last about {1}
+~ damit halten je 1000 mAh etwa {1}
+
+It wakes every {1} and is awake {2} % of the time.
+~ Sie wacht alle {1} auf und ist {2} % der Zeit wach.
+
+It sleeps, and nothing on the board woke it while it was watched.
+~ Sie schläft, und während der Beobachtung hat sie nichts auf der Leiterplatte geweckt.
+
+Its program didn't sleep once in the {1} that were watched.
+~ Ihr Programm hat in den beobachteten {1} kein einziges Mal geschlafen.
+
+{takes}, {lasts}. {how}
+~ {takes}, {lasts}. {how}
+
+nothing feeds this board
+~ nichts versorgt diese Leiterplatte
+
+the board didn't run
+~ die Leiterplatte lief nicht
+
+needs that for itself, by its data sheet
+~ braucht das für sich selbst, laut Datenblatt
+
+needs that for itself ({1})
+~ braucht das für sich selbst ({1})
+
+what it needs for itself is in no sheet that was read, so it isn't counted
+~ was es für sich selbst braucht, steht in keinem gelesenen Datenblatt, deshalb ist es nicht mitgezählt
+
+has no program here, so it counts as if it always worked
+~ hat hier kein Programm und zählt deshalb, als würde es immer arbeiten
+
+without its program
+~ ohne sein Programm
+
+what hangs on the board, as told
+~ was an der Leiterplatte hängt, wie angegeben
+
+rests by itself between two measurements
+~ ruht von selbst zwischen zwei Messungen
+
+works until its program tells it to sleep
+~ arbeitet, bis das Programm ihm sagt, dass es schlafen soll
+
+never rests
+~ ruht nie
+
+{says} ({1})
+~ {says} ({1})
+
+as its field Load tells
+~ wie sein Feld Load angibt
+
+has no supply now
+~ hat gerade keine Versorgung
+
+nothing tells what it takes, so {1} by its size
+~ nichts gibt an, was es braucht, deshalb {1} nach seiner Größe
+
+nothing tells what it takes at rest, so {1} as if it always worked
+~ nichts gibt an, was es in Ruhe braucht, deshalb {1}, als würde es immer arbeiten
+
+{says}. Its field Load tells it, such as Load = 5 uA
+~ {says}. Sein Feld Load gibt es an, etwa Load = 5 uA
+
+what it shows
+~ was es anzeigt
+
+shines
+~ leuchtet
+
+lead from a supply to ground
+~ führen von einer Versorgung zur Masse
+
+leads current to ground
+~ leitet Strom zur Masse
+
+leads that back while nothing charges ({1})
+~ leitet das zurück, solange nichts lädt ({1})
+
+what it takes back from the battery is in no sheet that was read, so it isn't counted
+~ was es von der Batterie zurücknimmt, steht in keinem gelesenen Datenblatt, deshalb ist es nicht mitgezählt
+
+by its program
+~ laut seinem Programm
+
+nothing on this board takes a current from there
+~ nichts auf dieser Leiterplatte zieht dort Strom
+
+Take a regulator for {name} that needs only {1} for itself
+~ Für {name} einen Regler nehmen, der für sich selbst nur {1} braucht
+
+Leave {name} out, or switch it off while nobody looks
+~ {name} weglassen oder ausschalten, solange niemand hinsieht
+
+Let {name} shine only for a moment
+~ {name} nur für einen Moment leuchten lassen
+
+Switch the supply of {name} off while the board sleeps
+~ Die Versorgung von {name} ausschalten, während die Leiterplatte schläft
+
+Take ten times the ohms for {name}, or switch their supply off in sleep
+~ Für {name} den zehnfachen Widerstand nehmen oder deren Versorgung im Schlaf ausschalten
+
+Let {name} wake only every {1} instead of every {2}
+~ {name} nur alle {1} statt alle {2} aufwachen lassen
+
+Let {name} sleep while it only waits, which is {1} % of the time that it is awake
+~ {name} schlafen lassen, solange es nur wartet, das sind {1} % der Zeit, die es wach ist
+
+Let {name} go into deep sleep instead of light sleep
+~ {name} in den Tiefschlaf statt in den leichten Schlaf schicken
+
+Let {name} sleep while it only waits, which is {1} % of the time. That is the most it can bring
+~ {name} schlafen lassen, solange es nur wartet, das sind {1} % der Zeit. Mehr kann das nicht bringen
+
+Send with the radio of {name} half as often, and switch it off in between
+~ Mit dem Funk von {name} halb so oft senden und ihn dazwischen ausschalten
+
 # ---- drive
 
 off, as its pin {1} is at ground
@@ -17029,9 +18129,6 @@ a load of {1}, as told
 {1} months
 ~ {1} Monate
 
-{1} days
-~ {1} Tage
-
 {name} gets {1} warm in normal use, and is made for {made_for}. It dries out soon.
 ~ {name} wird bei üblichem Gebrauch {1} warm und ist für {made_for} gebaut. Er trocknet bald aus.
 
@@ -17194,6 +18291,26 @@ Loudspeaker
 Buzzer
 ~ Summer
 
+# ---- watch
+
+it isn't counted
+~ es ist nicht mitgezählt
+
+its program went wrong: {why}
+~ sein Programm ist fehlgeschlagen: {why}
+
+it gets nothing or too little from this battery, or is held in reset, so its program never ran
+~ es bekommt von dieser Batterie nichts oder zu wenig oder wird im Reset gehalten, deshalb lief sein Programm nie
+
+it runs what its maker put in, as its pin BOOT0 is high, and not the program
+~ es führt aus, was der Hersteller eingebaut hat, da sein Pin BOOT0 high ist, und nicht das Programm
+
+it waits for a new program, as {1} was low when it started
+~ es wartet auf ein neues Programm, da {1} beim Start low war
+
+its program uses {1}, which isn't simulated. What that takes is missing here
+~ sein Programm verwendet {1}, was nicht simuliert wird. Der Verbrauch davon fehlt hier
+
 # ---- wired
 
 its name doesn't tell at how much it switches, {usual} V is a guess
@@ -17201,6 +18318,20 @@ its name doesn't tell at how much it switches, {usual} V is a guess
 
 its name doesn't tell which kind it is, {usual} is a guess
 ~ sein Name sagt nicht, welche Art es ist, {usual} ist geschätzt
+
+# ---- measured
+
+Nothing is known about {1} in the simulation.
+~ Über {1} ist in der Simulation nichts bekannt.
+
+The file has no channel {1}, but {2}.
+~ Die Datei hat keinen Kanal {1}, sondern {2}.
+
+There is no net {1}.
+~ Es gibt kein Netz {1}.
+
+{1} is only high or low, so its voltage is not known.
+~ {1} ist nur high oder low, deshalb ist seine Spannung nicht bekannt.
 
 # ---- module
 
@@ -18230,9 +19361,6 @@ Yes, by the current of its supply: {1} instead of {2}
 No. {1} would tell: {2} V, not {3}
 ~ Nein. {1} würde es zeigen: {2} V, nicht {3}
 
-Not known
-~ Nicht bekannt
-
 No, and no voltage at rest tells it
 ~ Nein, und keine Spannung im Ruhezustand verrät es
 
@@ -18280,10 +19408,582 @@ what comes through {1}
 many things together
 ~ vieles zusammen
 
-# ---- choices
+# ---- layout
 
-{1}: {e}
-~ {1}: {e}
+Update from schematic
+~ Aus Schaltplan aktualisieren
+
+# ---- lib
+
+there already is a file {1}
+~ es gibt schon eine Datei {1}
+
+# ---- make
+
+the block needs a name
+~ der Designblock braucht einen Namen
+
+no part is chosen
+~ kein Bauteil ist ausgewählt
+
+this page already has a block with that name
+~ dieses Blatt hat schon einen Designblock mit diesem Namen
+
+Make a block
+~ Designblock erstellen
+
+there already is a file with this name
+~ es gibt schon eine Datei mit diesem Namen
+
+there is no room for the block on this page; a larger paper would help
+~ auf diesem Blatt ist kein Platz für den Designblock; ein größeres Papier würde helfen
+
+this would change what is connected
+~ das würde ändern, was verbunden ist
+
+this would change the numbers of parts
+~ das würde die Nummern von Bauteilen ändern
+
+# ---- put
+
+that page is no longer there
+~ dieses Blatt gibt es nicht mehr
+
+the block is on another drive
+~ der Designblock liegt auf einem anderen Laufwerk
+
+Add a block
+~ Designblock hinzufügen
+
+there already is such a file
+~ diese Datei gibt es schon
+
+the page of the block is not there
+~ das Blatt des Designblocks ist nicht da
+
+a block cannot contain itself
+~ ein Designblock kann sich nicht selbst enthalten
+
+a page of the block cannot be read
+~ ein Blatt des Designblocks ist nicht lesbar
+
+# ---- calm
+
+Nothing switches
+~ Nichts schaltet
+
+{1}°, at worst {2}°
+~ {1}°, im schlimmsten Fall {2}°
+
+# ---- chips
+
+the maker's plot shows 11.6 mV where this gives 4.7: its wave has a step at each turn of the switch, as 5 nH of tracks between its capacitors and its probe make. With a short way to the ground that part goes.
+~ das Diagramm des Herstellers zeigt 11,6 mV, wo hier 4,7 herauskommt: Seine Kurve hat bei jedem Umschalten eine Stufe, wie sie 5 nH an Leiterbahnen zwischen seinen Kondensatoren und seinem Tastkopf machen. Mit einem kurzen Weg zur Masse verschwindet dieser Anteil.
+
+the maker's plot shows 3.9 mV at 3 V where this gives 2.5: a step of its scope is 0.6 mV there, and its line is 1 mV thick.
+~ das Diagramm des Herstellers zeigt 3,9 mV bei 3 V, wo hier 2,5 herauskommt: Eine Stufe seines Oszilloskops sind dort 0,6 mV, und seine Linie ist 1 mV dick.
+
+the maker's plot shows 25 mV from 2.4 V and 4.5 mV from 4.2 V, up to twice what this gives: its capacitors are of size 0603, which have half as much left at 3.3 V as the larger ones here.
+~ das Diagramm des Herstellers zeigt 25 mV ab 2,4 V und 4,5 mV ab 4,2 V, bis zum Doppelten von dem, was hier herauskommt: Seine Kondensatoren haben die Größe 0603, und denen bleibt bei 3,3 V halb so viel wie den größeren hier.
+
+# ---- found
+
+{1} with {2} mohm, a guess for one that is not ceramic; write it behind the value, as 20mohm
+~ {1} mit {2} mohm, geschätzt für einen, der nicht keramisch ist; schreiben Sie es hinter den Wert, etwa als 20mohm
+
+{1} at the output, {2}
+~ {1} am Ausgang, {2}
+
+all that the chip gives
+~ alles, was der Chip hergibt
+
+by the name of its net
+~ nach dem Namen seines Netzes
+
+as its chip allows, since the page does not say it
+~ wie der Chip es zulässt, da das Blatt es nicht angibt
+
+{1} at the input, {from}
+~ {1} am Eingang, {from}
+
+There is no capacitor from {1} to ground.
+~ Von {1} zur Masse gibt es keinen Kondensator.
+
+The resistor and the capacitor from its amplifier to ground are missing, or not found.
+~ Der Widerstand und der Kondensator vom Verstärker zur Masse fehlen oder wurden nicht gefunden.
+
+What its data sheet says of the loop is not known here. Type it in: the transconductance of the amplifier, that from COMP to the current, the peak current limit, the frequency and the feedback voltage.
+~ Was das Datenblatt über den Regelkreis sagt, ist hier nicht bekannt. Geben Sie es ein: die Steilheit des Verstärkers, die von COMP zum Strom, die Spitzenstromgrenze, die Frequenz und die Feedback-Spannung.
+
+Its control loop is in the chip, and nothing is known here of it.
+~ Der Regelkreis ist im Chip, und hier ist nichts darüber bekannt.
+
+Loop resistor
+~ Widerstand im Regelkreis
+
+Loop capacitor
+~ Kondensator im Regelkreis
+
+Loop filter capacitor
+~ Filterkondensator im Regelkreis
+
+Feed-forward capacitor
+~ Feed-Forward-Kondensator
+
+These parts help, but it is not calm yet: it needs more capacitors at its output.
+~ Diese Bauteile helfen, aber stabil ist sie noch nicht: Sie braucht mehr Kondensatoren am Ausgang.
+
+Other parts at its amplifier would not help: it needs more capacitors at its output, or a smaller coil.
+~ Andere Bauteile am Verstärker würden nicht helfen: Sie braucht mehr Kondensatoren am Ausgang oder eine kleinere Spule.
+
+The loop in the chip was made for what its data sheet shows, {1} and {count} x {2}
+~ Der Regelkreis im Chip ist für das gemacht, was sein Datenblatt zeigt, {1} und {count} x {2}
+
+{sheet}. The capacitors here have {1}% of that: it can swing. Add some.
+~ {sheet}. Die Kondensatoren hier haben {1} % davon: Sie kann schwingen. Fügen Sie welche hinzu.
+
+{sheet}. {1} has {2}: take one near that.
+~ {sheet}. {1} hat {2}: Nehmen Sie eine, die näher daran liegt.
+
+It gives {1} at most and stops at {most} A in the coil.
+~ Sie liefert höchstens {1} und hört bei {most} A in der Spule auf.
+
+Make the supply calm
+~ Versorgung stabil machen
+
+Not calm
+~ Nicht stabil
+
+It can swing
+~ Sie kann schwingen
+
+It swings
+~ Sie schwingt
+
+{word}: it crosses at {1} with a margin of {2}°, and {least}° at worst
+~ {word}: Durchtritt bei {1} mit einer Phasenreserve von {2}°, im schlimmsten Fall {least}°
+
+It crosses at about {1}; its data sheet does not say the margin
+~ Durchtritt bei etwa {1}; das Datenblatt nennt die Phasenreserve nicht
+
+Its margin is not known
+~ Die Phasenreserve ist nicht bekannt
+
+# ---- lay
+
+Lay out
+~ Auslegen
+
+Lay areas
+~ Flächen legen
+
+Take the edge away
+~ Rand wegnehmen
+
+Leave out loose ends
+~ Lose Enden weglassen
+
+# ---- offers
+
+Linear
+~ Linear
+
+Switched, down
+~ Geschaltet, abwärts
+
+Switched, diode
+~ Geschaltet, mit Diode
+
+Switched, up
+~ Geschaltet, aufwärts
+
+Up and down
+~ Auf- und abwärts
+
+coolest
+~ am kühlsten
+
+quietest
+~ am ruhigsten
+
+smallest
+~ am kleinsten
+
+cheapest
+~ am billigsten
+
+{a} to {b}%
+~ {a} bis {b} %
+
+low
+~ niedrig
+
+medium
+~ mittel
+
+high
+~ hoch
+
+about {1} mV
+~ etwa {1} mV
+
+How it works
+~ Funktionsweise
+
+Efficiency
+~ Wirkungsgrad
+
+Chip gets
+~ Chip wird
+
+Output ripple
+~ Ripple am Ausgang
+
+Input ripple
+~ Ripple am Eingang
+
+Phase margin
+~ Phasenreserve
+
+Dips if load jumps
+~ Einbruch bei Lastsprung
+
+Room on the board
+~ Platz auf der Leiterplatte
+
+Price
+~ Preis
+
+Type what goes in and what shall come out, such as 12V to 5V 3A, or usb to 3.3V 500mA quiet
+~ Geben Sie ein, was hineingeht und was herauskommen soll, etwa 12V to 5V 3A oder usb to 3.3V 500mA quiet
+
+# ---- pair
+
+{1} from {2}, first switching and then linear: {3} efficient
+~ {1} aus {2}, erst geschaltet und dann linear: {3} Wirkungsgrad
+
+Ripple: {1} mV arrive at the linear one, and at most {2} mV are left behind it, by calculation from its pass transistor and the capacitor at its output. Its datasheet shows how well it keeps ripple out only up to 100 kHz, and the ways around it, through ground and the air, are not in this: keep the coil away from its output.
+~ Ripple: {1} mV kommen am linearen Regler an, und dahinter bleiben höchstens {2} mV, berechnet aus seinem Durchlasstransistor und dem Kondensator an seinem Ausgang. Sein Datenblatt zeigt nur bis 100 kHz, wie gut er Ripple fernhält, und die Wege daran vorbei, über Masse und Luft, sind hier nicht enthalten: Halten Sie die Spule von seinem Ausgang fern.
+
+The control loop of which that is said is the one of the switched supply.
+~ Gemeint ist der Regelkreis des Schaltreglers.
+
+{1} supply
+~ {1}-Versorgung
+
+Switched, then linear
+~ Geschaltet, dann linear
+
+# ---- supply
+
+the voltages and the current must be more than zero
+~ die Spannungen und der Strom müssen größer als null sein
+
+the lowest input is above the highest
+~ der kleinste Eingang liegt über dem größten
+
+the chips known here work from -40 to 85 °C
+~ die hier bekannten Chips arbeiten von -40 bis 85 °C
+
+no chip is known for this
+~ dafür ist kein Chip bekannt
+
+{1}. {2} would work
+~ {1}. {2} würde gehen
+
+{name}: together they cannot do it
+~ {name}: Zusammen schaffen sie es nicht
+
+'{name}' is not among the chips with known figures: {1}
+~ „{name}“ ist nicht unter den Chips mit bekannten Werten: {1}
+
+{name}: {1}
+~ {name}: {1}
+
+it is made for an input that can be below and above the output
+~ er ist für einen Eingang gemacht, der unter und über dem Ausgang liegen kann
+
+the input can be below and above the output, and it steps only up
+~ der Eingang kann unter und über dem Ausgang liegen, und er wandelt nur aufwärts
+
+the input can be below and above the output, and it steps only down
+~ der Eingang kann unter und über dem Ausgang liegen, und er wandelt nur abwärts
+
+it steps up
+~ er wandelt aufwärts
+
+it steps down
+~ er wandelt abwärts
+
+it makes {1} only
+~ er erzeugt nur {1}
+
+its input must be {1}
+~ sein Eingang muss {1} sein
+
+it gives {1} at most
+~ er liefert höchstens {1}
+
+it would turn {1} into heat and reach {hot} °C
+~ er würde {1} in Wärme umsetzen und {hot} °C erreichen
+
+Too hot: {why}. It needs more copper than the board of the datasheet, or moving air.
+~ Zu heiß: {why}. Er braucht mehr Kupfer als die Leiterplatte im Datenblatt oder bewegte Luft.
+
+linear
+~ linear
+
+switching up
+~ schaltet aufwärts
+
+switching up and down
+~ schaltet auf- und abwärts
+
+switching
+~ geschaltet
+
+{1} ({2} to {3} V), {4} from {5}, {kind}: {6} efficient
+~ {1} ({2} bis {3} V), {4} aus {5}, {kind}: {6} Wirkungsgrad
+
+{1} ({2} to {3} V), {4}
+~ {1} ({2} bis {3} V), {4}
+
+{hot} °C hot in air of {ambient} °C, as it turns up to {1} into heat
+~ {hot} °C heiß bei Luft von {ambient} °C, da er bis zu {1} in Wärme umsetzt
+
+{why}; switches at {1}
+~ {why}; schaltet bei {1}
+
+{why} ({1})
+~ {why} ({1})
+
+it needs {needs} V at its input for this current
+~ er braucht für diesen Strom {needs} V am Eingang
+
+the value of the datasheet; rated for twice the voltage, as ceramic capacitors lose value near their limit
+~ der Wert aus dem Datenblatt; für die doppelte Spannung ausgelegt, da Keramikkondensatoren nahe ihrer Grenze an Kapazität verlieren
+
+Input capacitor
+~ Eingangskondensator
+
+Output capacitor
+~ Ausgangskondensator
+
+larger than in the datasheet, as it is what holds the ripple back at the speed of the first supply
+~ größer als im Datenblatt, da er bei der Schaltfrequenz der ersten Versorgung den Ripple zurückhält
+
+no capacitor is rated for this
+~ dafür ist kein Kondensator ausgelegt
+
+The heat is worked out with {thermal} K/W, the value of the datasheet for a small board without a heat sink. Copper at its ground pin helps.
+~ Die Wärme ist mit {thermal} K/W berechnet, dem Wert aus dem Datenblatt für eine kleine Leiterplatte ohne Kühlkörper. Kupfer am Massepin hilft.
+
+The heat is worked out with {thermal} K/W, the value of the datasheet for a small board without a heat sink. Copper at its large pad, which is the output, helps.
+~ Die Wärme ist mit {thermal} K/W berechnet, dem Wert aus dem Datenblatt für eine kleine Leiterplatte ohne Kühlkörper. Kupfer am großen Pad, das der Ausgang ist, hilft.
+
+its input must stay below {1}% of the output, {2} V
+~ sein Eingang muss unter {1} % des Ausgangs bleiben, {2} V
+
+from {1} its switch would have to be on for {2} ns only, and it cannot do less than {3} ns
+~ ab {1} müsste sein Schalter nur {2} ns lang an sein, und weniger als {3} ns schafft er nicht
+
+At {1} the switch is on for {2} ns, close to its shortest time of {3} ns.
+~ Bei {1} ist der Schalter {2} ns lang an, nahe an der kürzesten Zeit von {3} ns.
+
+it needs about {needs} V at its input for this current
+~ er braucht für diesen Strom etwa {needs} V am Eingang
+
+the current in its coil would reach {highest} A, and it may stop at {most} A
+~ der Strom in der Spule würde {highest} A erreichen, und er hört womöglich schon bei {most} A auf
+
+the current in its coil would stay above {lowest} A, and it may stop at {most} A
+~ der Strom in der Spule würde über {lowest} A bleiben, und er hört womöglich schon bei {most} A auf
+
+no usual coil of {1} carries {saturates} A
+~ keine übliche Spule mit {1} verträgt {saturates} A
+
+swings by {1}, {share}% of what flows in it, and peaks at {highest} A; {2} at most, for {3} all the time
+~ schwankt um {1}, {share} % von dem, was in ihr fließt, mit Spitzen von {highest} A; höchstens {2}, für {3} auf Dauer
+
+carries the coil while the switch is off, {1} on average; a Schottky one with 0.5 V or less
+~ trägt den Spulenstrom, während der Schalter aus ist, im Mittel {1}; eine Schottky-Diode mit höchstens 0,5 V
+
+Inductor: take a shielded one that does not saturate at {1} A and resists {2} at most. That is usual for this size; all figures here count on it.
+~ Spule: Nehmen Sie eine geschirmte, die bei {1} A nicht in Sättigung geht und höchstens {2} Widerstand hat. Das ist für diese Größe üblich; alle Werte hier rechnen damit.
+
+At a small load it leaves out pulses to save power. The output then moves by 20 to 50 mV, more slowly.
+~ Bei kleiner Last lässt er Pulse aus, um Energie zu sparen. Der Ausgang schwankt dann um 20 bis 50 mV, langsamer.
+
+The coil swings by {share}% of the current: more than usual, as this chip is made for {1}.
+~ Der Strom in der Spule schwankt um {share} %: mehr als üblich, da dieser Chip für {1} gemacht ist.
+
+The losses are worked out from the resistance of its switches; what turning them costs is only what is usual.
+~ Die Verluste sind aus dem Widerstand der Schalter berechnet; was das Umschalten kostet, ist nur ein üblicher Wert.
+
+The datasheet has an example for 5 V only. The coil and the capacitors here follow from its formulas.
+~ Das Datenblatt hat nur ein Beispiel für 5 V. Die Spule und die Kondensatoren hier folgen aus seinen Formeln.
+
+no capacitor is rated for this input
+~ für diesen Eingang ist kein Kondensator ausgelegt
+
+carries {1} of ripple and lets the input move by {2}; rated for 1.5 times the input
+~ trägt {1} Ripplestrom und lässt den Eingang um {2} schwanken; für das 1,5-Fache des Eingangs ausgelegt
+
+Fast capacitor
+~ Schneller Kondensator
+
+takes the quick edges of the switches, so it is the closest to the chip
+~ nimmt die schnellen Flanken der Schalter auf, deshalb liegt er am nächsten am Chip
+
+Boost capacitor
+~ Bootstrap-Kondensator
+
+drives the upper switch, the value of the datasheet
+~ treibt den oberen Schalter, der Wert aus dem Datenblatt
+
+no capacitor is rated for this output
+~ für diesen Ausgang ist kein Kondensator ausgelegt
+
+as many as in the datasheet; for small waves {1} are left of them at {2}, so the output moves by {3}
+~ so viele wie im Datenblatt; für kleine Wellen bleiben davon {1} bei {2}, deshalb schwankt der Ausgang um {3}
+
+{really} V, as the chip holds the middle at {usual} V
+~ {really} V, da der Chip die Mitte auf {usual} V hält
+
+Upper divider resistor
+~ Oberer Teilerwiderstand
+
+Lower divider resistor
+~ Unterer Teilerwiderstand
+
+near the {1} of the datasheet
+~ nahe an {1} aus dem Datenblatt
+
+answers faster when the load changes, the value of the datasheet
+~ reagiert schneller, wenn sich die Last ändert, der Wert aus dem Datenblatt
+
+Its control loop is calm: it crosses at {crosses} with a margin of {degrees}°, and {least}° at worst, with its parts cold, hot and old, at each input and load. Against seven measured loops this was off by 6° on average and 11° at most.
+~ Der Regelkreis ist stabil: Durchtritt bei {crosses} mit einer Phasenreserve von {degrees}°, im schlimmsten Fall {least}°, mit kalten, heißen und gealterten Bauteilen, bei jedem Eingang und jeder Last. Gegenüber sieben gemessenen Regelkreisen lag dies im Mittel um 6° und höchstens um 11° daneben.
+
+Its control loop is NOT calm: it crosses at {crosses} with a margin of {degrees}°, and {least}° at worst, with its parts cold, hot and old, at each input and load. Against seven measured loops this was off by 6° on average and 11° at most.
+~ Der Regelkreis ist NICHT stabil: Durchtritt bei {crosses} mit einer Phasenreserve von {degrees}°, im schlimmsten Fall {least}°, mit kalten, heißen und gealterten Bauteilen, bei jedem Eingang und jeder Last. Gegenüber sieben gemessenen Regelkreisen lag dies im Mittel um 6° und höchstens um 11° daneben.
+
+Its control loop is in the chip. By its datasheet it crosses at about {1}, but the margin to swinging is not said, so nobody knows it. It rests on staying near the coil and capacitors of the datasheet.
+~ Der Regelkreis ist im Chip. Laut Datenblatt liegt der Durchtritt bei etwa {1}, aber der Abstand zum Schwingen ist nicht genannt, also kennt ihn niemand. Verlass ist darauf nur nahe an der Spule und den Kondensatoren aus dem Datenblatt.
+
+Its control loop is in the chip, and its datasheet does not say how far it is from swinging, so its margin is not known. It rests on staying near the coil and capacitors of the datasheet.
+~ Der Regelkreis ist im Chip, und das Datenblatt sagt nicht, wie weit er vom Schwingen entfernt ist, deshalb ist seine Phasenreserve nicht bekannt. Verlass ist darauf nur nahe an der Spule und den Kondensatoren aus dem Datenblatt.
+
+Ripple: {1}
+~ Ripple: {1}
+
+sets how fast it answers: it crosses at {1}
+~ legt fest, wie schnell sie reagiert: Durchtritt bei {1}
+
+holds the output exactly; it works below {1}
+~ hält den Ausgang genau; wirkt unterhalb von {1}
+
+keeps the steps of the switches out, above {1}
+~ hält die Stufen der Schalter fern, oberhalb von {1}
+
+brings the correction earlier, so more is left until it swings
+~ bringt die Korrektur früher, damit bis zum Schwingen mehr Abstand bleibt
+
+Enable resistor
+~ Enable-Widerstand
+
+turns the chip on with its input, the value of the datasheet
+~ schaltet den Chip mit seinem Eingang ein, der Wert aus dem Datenblatt
+
+Capacitor of its own supply
+~ Kondensator der eigenen Versorgung
+
+holds the 5 V that the chip makes for itself, the value of the datasheet
+~ hält die 5 V, die der Chip für sich selbst erzeugt, der Wert aus dem Datenblatt
+
+Frequency resistor
+~ Frequenzwiderstand
+
+makes it switch at {1}
+~ lässt ihn bei {1} schalten
+
+Soft start capacitor
+~ Soft-Start-Kondensator
+
+brings the output up in {1} ms, so that the input is not pulled down
+~ bringt den Ausgang in {1} ms hoch, damit der Eingang nicht einbricht
+
+# ---- usb
+
+power and USB 2.0
+~ Strom und USB 2.0
+
+power only, no data pins
+~ nur Strom, keine Datenpins
+
+tells the source that a device is there. Each CC pin needs its own, and 10% or better to tell 1.5 A and 3 A sources apart (ST AN5225, table 6)
+~ zeigt der Quelle, dass ein Gerät da ist. Jeder CC-Pin braucht seinen eigenen, mit 10 % oder besser, um Quellen mit 1,5 A und 3 A zu unterscheiden (ST AN5225, Tabelle 6)
+
+CC resistor
+~ CC-Widerstand
+
+takes the jump away that comes when a live cable is plugged in: without it 5 V jumps to more than 7 V for some microseconds, and most 5 V chips bear 6 V. It loses 0.24 V at 0.5 A
+~ nimmt den Sprung weg, der beim Einstecken eines Kabels unter Spannung entsteht: Ohne ihn springen 5 V für einige Mikrosekunden auf mehr als 7 V, und die meisten 5-V-Chips vertragen 6 V. Er kostet 0,24 V bei 0,5 A
+
+Inrush resistor
+~ Widerstand gegen Einschaltstrom
+
+VBUS capacitor
+~ VBUS-Kondensator
+
+large enough to take the jump away together with the resistor, and small enough for USB, which limits what a device may have on VBUS when it is plugged in
+~ groß genug, um zusammen mit dem Widerstand den Sprung wegzunehmen, und klein genug für USB, das begrenzt, was ein Gerät beim Einstecken an VBUS haben darf
+
+ESD protection
+~ ESD-Schutz
+
+keeps static from fingers and plugs away from the data pins of the chip; place it right at the connector
+~ hält Entladungen von Fingern und Steckern von den Datenpins des Chips fern; platzieren Sie ihn direkt am Stecker
+
+How much current the source gives: 500 mA is usual for USB 2.0. The CC pins say if it is 1.5 A or 3 A, but nothing here measures them.
+~ Wie viel Strom die Quelle liefert: 500 mA sind für USB 2.0 üblich. Die CC-Pins sagen, ob es 1,5 A oder 3 A sind, aber nichts hier misst sie.
+
+The capacitors of all that hangs on VBUS count together. 10 uF is the limit that is widely used; look it up in the USB-C specification, table VBUS Sink Characteristics.
+~ Die Kondensatoren von allem, was an VBUS hängt, zählen zusammen. 10 uF ist die Grenze, die weithin verwendet wird; sehen Sie in der USB-C-Spezifikation nach, Tabelle VBUS Sink Characteristics.
+
+The resistor in VBUS gets too warm from 0.7 A on. For more take a switch for hot plugging that starts slowly instead, and look at the jump in the simulation.
+~ Der Widerstand in VBUS wird ab 0,7 A zu warm. Nehmen Sie für mehr stattdessen einen Hot-Plug-Schalter, der langsam einschaltet, und sehen Sie sich den Sprung in der Simulation an.
+
+The shield is joined with ground. Some designs put a resistor and a capacitor between.
+~ Der Schirm ist mit Masse verbunden. Manche Entwürfe setzen einen Widerstand und einen Kondensator dazwischen.
+
+The footprint is that of one maker. Choose the one of the connector you buy.
+~ Der Footprint ist der eines Herstellers. Wählen Sie den des Steckers, den Sie kaufen.
+
+Route D+ and D- as a pair of 90 ohm. Some chips want resistors in series: see the datasheet of yours.
+~ Verlegen Sie D+ und D- als Paar mit 90 Ohm. Manche Chips wollen Serienwiderstände: Sehen Sie in das Datenblatt Ihres Chips.
+
+5 V and USB 2.0 data, no power delivery
+~ 5 V und USB-2.0-Daten, kein Power Delivery
+
+5 V only, no power delivery
+~ nur 5 V, kein Power Delivery
+
+USB-C input with data
+~ USB-C-Eingang mit Daten
+
+USB-C input
+~ USB-C-Eingang
+
+{title}: {about}
+~ {title}: {about}
+
+# ---- shelf
+
+the block was not kept
+~ der Designblock wurde nicht behalten
+
+# ---- choices
 
 this is no file about signal models
 ~ das ist keine Datei über Signalmodelle
@@ -18536,6 +20236,134 @@ writing all of it at once is missing
 
 the clock from outside
 ~ der Takt von außen
+
+# ---- check
+
+the name of a library has only letters, digits, - and _
+~ der Name einer Bibliothek besteht nur aus Buchstaben, Ziffern, - und _
+
+Falkonda has a library of this name already, so nobody would see this one
+~ Falkonda hat schon eine Bibliothek mit diesem Namen, deshalb würde niemand diese sehen
+
+this 3D file has more than 5 MB. Leave out what nobody sees
+~ diese 3D-Datei hat mehr als 5 MB. Lassen Sie weg, was niemand sieht
+
+{other} has the same name
+~ {other} hat denselben Namen
+
+Falkonda has {other} already. Is this one better?
+~ Falkonda hat {other} schon. Ist dieses besser?
+
+this file belongs to no part
+~ diese Datei gehört zu keinem Bauteil
+
+no footprint uses this 3D file
+~ kein Footprint verwendet diese 3D-Datei
+
+this file can't be read: {e}
+~ diese Datei ist nicht lesbar: {e}
+
+{what} names a file of somebody's computer
+~ {what} nennt eine Datei auf dem Computer von jemandem
+
+this names a file of somebody's computer
+~ hier steht eine Datei auf dem Computer von jemandem
+
+a file has one symbol
+~ eine Datei hat ein Symbol
+
+the symbol is called {1}, but its file {stem}
+~ das Symbol heißt {1}, seine Datei aber {stem}
+
+this symbol is only a variation of another one. Each part has to be complete
+~ dieses Symbol ist nur eine Variante eines anderen. Jedes Bauteil muss vollständig sein
+
+Reference has to be letters such as U, Q or J
+~ Reference muss aus Buchstaben wie U, Q oder J bestehen
+
+Value has to be the name of the part
+~ Value muss der Name des Bauteils sein
+
+Description has to say what the part is, or nobody finds it
+~ Description muss sagen, was das Bauteil ist, sonst findet es niemand
+
+Datasheet has to be the address of its data sheet, at the maker if possible
+~ Datasheet muss die Adresse des Datenblatts sein, möglichst beim Hersteller
+
+Manufacturer is missing
+~ Manufacturer fehlt
+
+this symbol has no pins
+~ dieses Symbol hat keine Pins
+
+the pin {1} has no number
+~ der Pin {1} hat keine Nummer
+
+there is more than one pin with the number {1}
+~ es gibt mehr als einen Pin mit der Nummer {1}
+
+wires can't meet the pins {1}: they are off the grid of 1.27 mm
+~ Leitungen können die Pins {1} nicht treffen: Sie liegen nicht auf dem Raster von 1,27 mm
+
+the pins {1} and {2} lie on each other, so a wire would join them
+~ die Pins {1} und {2} liegen aufeinander, also würde eine Leitung sie verbinden
+
+nobody said what kind of pin {1} is, so mistakes there aren't found
+~ niemand hat angegeben, welche Art von Pin {1} ist, deshalb werden Fehler dort nicht gefunden
+
+no pin takes a supply. Is that right for a chip?
+~ kein Pin nimmt eine Versorgung auf. Ist das bei einem Chip richtig?
+
+Footprint is missing
+~ Footprint fehlt
+
+there is no footprint {id}
+~ es gibt keinen Footprint {id}
+
+{id} has no pad for the pins {1}
+~ {id} hat kein Pad für die Pins {1}
+
+no pin has the pads {1} of {id}
+~ kein Pin hat die Pads {1} von {id}
+
+these pads touch each other, but their pins are not the same signal: {1}
+~ diese Pads berühren sich, aber ihre Pins sind nicht dasselbe Signal: {1}
+
+this is not a footprint of KiCad 6 or newer
+~ das ist kein Footprint von KiCad 6 oder neuer
+
+the footprint has another name than its file {stem}
+~ der Footprint hat einen anderen Namen als seine Datei {stem}
+
+the pad {1} has no place or size
+~ das Pad {1} hat keinen Ort oder keine Größe
+
+the hole of the pad {1} is as large as the pad, so no copper is left
+~ die Bohrung des Pads {1} ist so groß wie das Pad, also bleibt kein Kupfer übrig
+
+this footprint has no pads
+~ dieser Footprint hat keine Pads
+
+these pads touch each other: {1}. Is that meant?
+~ diese Pads berühren sich: {1}. Ist das so gewollt?
+
+the courtyard is missing, which keeps other parts away
+~ der Platzbedarf fehlt, der andere Bauteile fernhält
+
+nothing is printed around the part
+~ um das Bauteil herum ist nichts aufgedruckt
+
+nothing says if this part is soldered on the surface or through holes
+~ nichts sagt, ob dieses Bauteil auf die Oberfläche oder durch Bohrungen gelötet wird
+
+the 3D file {own} is missing
+~ die 3D-Datei {own} fehlt
+
+a 3D file has to be named like {FOLDER_VARIABLE}/Maker.3dshapes/part.step
+~ eine 3D-Datei muss heißen wie {FOLDER_VARIABLE}/Maker.3dshapes/part.step
+
+this part has no 3D file. Falkonda makes a plain body for it
+~ dieses Bauteil hat keine 3D-Datei. Falkonda erzeugt dafür einen einfachen Körper
 
 # ---- board
 
@@ -18949,6 +20777,290 @@ git cannot be started: {e}
 
 git says: {words}
 ~ git meldet: {words}
+
+# ---- footprint
+
+There is no footprint in this file
+~ In dieser Datei ist kein Footprint
+
+The footprint needs a name
+~ Der Footprint braucht einen Namen
+
+Rename
+~ Umbenennen
+
+Change a text
+~ Text ändern
+
+Change the 3D model
+~ 3D-Modell ändern
+
+Change how it is put on
+~ Bestückungsart ändern
+
+Add a pad
+~ Pad hinzufügen
+
+A line needs two places
+~ Eine Linie braucht zwei Punkte
+
+A box needs width and height
+~ Ein Rechteck braucht Breite und Höhe
+
+A circle needs a size
+~ Ein Kreis braucht eine Größe
+
+An arc needs three places
+~ Ein Bogen braucht drei Punkte
+
+An area needs three corners
+~ Eine Fläche braucht drei Ecken
+
+A line can't be thinner than nothing
+~ Eine Linie kann nicht dünner als nichts sein
+
+Change a drawing
+~ Zeichnung ändern
+
+This is no text
+~ Das ist kein Text
+
+Letters need a height
+~ Buchstaben brauchen eine Höhe
+
+Show or hide words
+~ Wörter zeigen oder ausblenden
+
+This drawing is gone
+~ Diese Zeichnung ist nicht mehr da
+
+This drawing has no such point
+~ Diese Zeichnung hat keinen solchen Punkt
+
+Every footprint has a name and a value on it. Hide the text instead
+~ Jeder Footprint trägt einen Namen und einen Wert. Blenden Sie den Text stattdessen aus
+
+It can be copied up to 2000 times
+~ Es lässt sich bis zu 2000 Mal kopieren
+
+The copies would lie too far away
+~ Die Kopien würden zu weit weg liegen
+
+Choose what to copy
+~ Wählen Sie, was kopiert werden soll
+
+The first number has to end with a digit, such as 1 or A1
+~ Die erste Nummer muss mit einer Ziffer enden, etwa 1 oder A1
+
+Count the pads
+~ Pads nummerieren
+
+Choose two pads
+~ Wählen Sie zwei Pads
+
+Swap two pads
+~ Zwei Pads tauschen
+
+The room can't be smaller than the part
+~ Der Platzbedarf kann nicht kleiner als das Bauteil sein
+
+Draw pads or the body first
+~ Zeichnen Sie zuerst Pads oder den Körper
+
+Draw the free room
+~ Platzbedarf zeichnen
+
+There are no pads yet
+~ Es gibt noch keine Pads
+
+Move the origin
+~ Nullpunkt verschieben
+
+Choose one pad and the drawings to join with it
+~ Wählen Sie ein Pad und die Zeichnungen, die damit verbunden werden sollen
+
+Choose a drawing too, to join with the pad
+~ Wählen Sie auch eine Zeichnung, die mit dem Pad verbunden werden soll
+
+Texts and areas can't be a part of a pad
+~ Texte und Flächen können nicht Teil eines Pads sein
+
+The pad can't be changed
+~ Das Pad lässt sich nicht ändern
+
+The hole of {name} is as large as the pad, so no copper is left around it
+~ Die Bohrung von {name} ist so groß wie das Pad, also bleibt kein Kupfer darum herum
+
+The hole of {name} breaks out of the pad, so no copper is left around it
+~ Die Bohrung von {name} bricht aus dem Pad aus, also bleibt kein Kupfer darum herum
+
+{name} has no hole
+~ {name} hat keine Bohrung
+
+{name} is on no layer
+~ {name} ist auf keiner Lage
+
+The mask covers {name}, so it can't be soldered
+~ Die Lötstoppmaske bedeckt {name}, deshalb lässt es sich nicht löten
+
+The pads {1} and {2} touch
+~ Die Pads {1} und {2} berühren sich
+
+Nothing says how much room the part needs
+~ Nichts gibt an, wie viel Platz das Bauteil braucht
+
+The line around the free room has a gap
+~ Die Linie um den Platzbedarf hat eine Lücke
+
+It says that the part is soldered on the surface, but its pads go through
+~ Angegeben ist Löten auf der Oberfläche, aber die Pads gehen hindurch
+
+It says that the part goes through the board, but no pad does
+~ Angegeben ist Löten durch die Leiterplatte, aber kein Pad geht hindurch
+
+a hole
+~ eine Bohrung
+
+a pad without a number
+~ ein Pad ohne Nummer
+
+pad {1}
+~ Pad {1}
+
+A pad needs a width and a height
+~ Ein Pad braucht Breite und Höhe
+
+A hole needs a size
+~ Eine Bohrung braucht eine Größe
+
+Only pads that go through the board have a hole
+~ Nur Pads, die durch die Leiterplatte gehen, haben eine Bohrung
+
+Corners take from 0 to 50 % of the shorter side
+~ Ecken dürfen 0 bis 50 % der kürzeren Seite haben
+
+{shape} is no form of a pad. There are {1}
+~ {shape} ist keine Form eines Pads. Es gibt {1}
+
+For a pad of its own form, draw it on copper and join it with the pad
+~ Für ein Pad mit eigener Form zeichnen Sie sie auf Kupfer und verbinden sie mit dem Pad
+
+# ---- picture
+
+This footprint can't be drawn: {e}
+~ Dieser Footprint lässt sich nicht zeichnen: {e}
+
+This footprint can't be drawn: some of its parts are not known
+~ Dieser Footprint lässt sich nicht zeichnen: Einige seiner Teile sind nicht bekannt
+
+# ---- slot
+
+Plated slot
+~ Metallisiertes Langloch
+
+# ---- symbol
+
+{kind} is no kind of pin. There are {1}
+~ {kind} ist keine Art von Pin. Es gibt {1}
+
+There is no symbol in this file
+~ In dieser Datei ist kein Symbol
+
+This symbol only refers to another one. Copy it into your parts first
+~ Dieses Symbol verweist nur auf ein anderes. Kopieren Sie es zuerst in Ihre Bauteile
+
+The part needs a name
+~ Das Bauteil braucht einen Namen
+
+Change a pin
+~ Pin ändern
+
+Each pin has its own number
+~ Jeder Pin hat seine eigene Nummer
+
+A pin needs a number
+~ Ein Pin braucht eine Nummer
+
+Pin {number} is there already, as {1}
+~ Pin {number} ist schon da, als {1}
+
+{look} is no form of a pin. There are {1}
+~ {look} ist keine Form eines Pins. Es gibt {1}
+
+A pin can't be shorter than nothing
+~ Ein Pin kann nicht kürzer als nichts sein
+
+Grow
+~ Vergrößern
+
+Move a pin
+~ Pin verschieben
+
+This pin has no place
+~ Dieser Pin hat keinen Ort
+
+Add a pin
+~ Pin hinzufügen
+
+Pin {number} is there already
+~ Pin {number} ist schon da
+
+This box has no size
+~ Dieses Rechteck hat keine Größe
+
+This circle has no size
+~ Dieser Kreis hat keine Größe
+
+A line has two ends
+~ Eine Linie hat zwei Enden
+
+There is no text
+~ Es gibt keinen Text
+
+This shape is gone
+~ Diese Form ist nicht mehr da
+
+This shape has no such point
+~ Diese Form hat keinen solchen Punkt
+
+Change a shape
+~ Form ändern
+
+Choose two pins
+~ Wählen Sie zwei Pins
+
+Swap two pins
+~ Zwei Pins tauschen
+
+Arrange
+~ Anordnen
+
+This symbol can be drawn in two ways. Arrange it by hand
+~ Dieses Symbol lässt sich auf zwei Arten zeichnen. Ordnen Sie es von Hand an
+
+There is no symbol
+~ Es gibt kein Symbol
+
+There are no pins yet
+~ Es gibt noch keine Pins
+
+The pin {1} has no number
+~ Der Pin {1} hat keine Nummer
+
+Two pins have the number {1}
+~ Zwei Pins haben die Nummer {1}
+
+Wires can't meet pin {1}: it is off the grid
+~ Leitungen können Pin {1} nicht treffen: Er liegt nicht auf dem Raster
+
+The pins {1} and {2} lie on each other, so a wire joins them
+~ Die Pins {1} und {2} liegen aufeinander, also verbindet eine Leitung sie
+
+Nobody said what kind of pin {1} is
+~ Niemand hat angegeben, welche Art von Pin {1} ist
+
+without a name
+~ ohne Namen
 
 # ---- alike
 
@@ -19749,6 +21861,9 @@ Part is not in the schematic
 
 Pad is connected in another way than in the schematic
 ~ Pad ist anders verbunden als im Schaltplan
+
+Part differs from the schematic
+~ Bauteil weicht vom Schaltplan ab
 
 Pads don't fit the way the part is soldered
 ~ Pads passen nicht dazu, wie das Bauteil gelötet wird
@@ -20835,6 +22950,17 @@ it has no name
 
 {1} is already there
 ~ {1} gibt es schon
+
+# ---- distances
+
+and {more} more part is nearer to others than it should be; `ecad distances` lists them|and {more} more parts are nearer to others than they should be; `ecad distances` lists them
+~ und {more} weiteres Bauteil liegt näher an anderen, als es soll; `ecad distances` zeigt sie|und {more} weitere Bauteile liegen näher an anderen, als sie sollen; `ecad distances` zeigt sie
+
+less than the insulation takes, so don't plug it in
+~ weniger, als die Isolation verlangt. Schließen Sie es also nicht an
+
+{a} is {is} mm from {b}, and needs {needs}: {reason}
+~ {a} ist {is} mm von {b} entfernt und braucht {needs}: {reason}
 
 # ---- doubts
 
@@ -22464,6 +24590,119 @@ diode
 crystal
 ~ Quarz
 
+# ---- lib
+
+resistance when on
+~ Einschaltwiderstand
+
+made for low voltages
+~ für niedrige Spannungen gemacht
+
+the first family
+~ die erste Familie
+
+family {f}
+~ Familie {f}
+
+{1} instead of {2}: supply, levels and speed differ
+~ {1} statt {2}: Versorgung, Pegel und Geschwindigkeit sind anders
+
+Holds {1} instead of {2}
+~ Verträgt {1} statt {2}
+
+nobody says if it bears {1}
+~ niemand sagt, ob es {1} verträgt
+
+{1} {2} instead of {3}
+~ {1} {2} statt {3}
+
+gives
+~ liefert
+
+loses
+~ verliert
+
+offset
+~ Offset
+
+bandwidth
+~ Bandbreite
+
+resistance of the upper switch
+~ Widerstand des oberen Schalters
+
+resistance of the lower switch
+~ Widerstand des unteren Schalters
+
+needs
+~ braucht
+
+needs for each
+~ braucht für jeden
+
+needs when off
+~ braucht ausgeschaltet
+
+stops at
+~ hört auf bei
+
+input up to {1} instead of {2}
+~ Eingang bis {1} statt {2}
+
+input from {1} instead of {2}
+~ Eingang ab {1} statt {2}
+
+compares with {1} instead of {2}: its resistors change
+~ vergleicht mit {1} statt {2}: seine Widerstände ändern sich
+
+look whether it comes in this package
+~ prüfen, ob es in diesem Gehäuse erhältlich ist
+
+the gate voltage it needs, and its resistance when on
+~ die nötige Gate-Spannung und der Einschaltwiderstand
+
+its gain, and how it bears heat
+~ die Verstärkung und wie es Wärme verträgt
+
+its tolerance and power
+~ Toleranz und Leistung
+
+the voltage it loses, its leakage and how fast it is
+~ die Flussspannung, der Leckstrom und die Geschwindigkeit
+
+its clamping voltage and capacitance
+~ Klemmspannung und Kapazität
+
+its tolerance
+~ die Toleranz
+
+the voltage it loses, and the capacitors it needs
+~ die Spannung, die es verliert, und die Kondensatoren, die es braucht
+
+its coil, capacitors and compensation
+~ Spule, Kondensatoren und Kompensation
+
+its supply, and how near its inputs and outputs come to it
+~ die Versorgung und wie nahe Eingänge und Ausgänge an sie herankommen
+
+its supply and kind of output
+~ die Versorgung und die Art des Ausgangs
+
+its supply and the voltage of its logic pins
+~ die Versorgung und die Spannung der Logikpins
+
+its supply and speed
+~ Versorgung und Geschwindigkeit
+
+its commands and speed
+~ Befehle und Geschwindigkeit
+
+its memory, and whether your program must be built again
+~ der Speicher, und ob Ihr Programm neu gebaut werden muss
+
+its supply, limits and timing
+~ Versorgung, Grenzwerte und Timing
+
 # ---- bus
 
 USB 2.0
@@ -22747,6 +24986,549 @@ The library has no counterpart of {1}. Choose its footprint in the schematic
 Nothing tells what kind of plug {1} is, so the new board got the same one and a cable
 ~ Nichts sagt, was für ein Stecker {1} ist, deshalb hat die neue Leiterplatte den gleichen bekommen, und ein Kabel
 
+# ---- beside
+
+Level
+~ Pegel
+
+High for
+~ High für
+
+Rises in
+~ Steigt in
+
+Falls in
+~ Fällt in
+
+Its zero lies at {1} of the simulation.
+~ Der Nullpunkt liegt bei {1} der Simulation.
+
+The real board runs {1} % {2}.
+~ Die echte Leiterplatte läuft {1} % {2}.
+
+faster
+~ schneller
+
+slower
+~ langsamer
+
+As it repeats, it fits as well {1} beside.
+~ Da es sich wiederholt, passt es {1} daneben genauso gut.
+
+Its lines were not found in the simulation.
+~ Die zugehörigen Signale wurden in der Simulation nicht gefunden.
+
+In the simulation nothing is said there.
+~ In der Simulation wird dort nichts gesendet.
+
+bytes
+~ Bytes
+
+messages
+~ Nachrichten
+
+Nothing whole was said while both were seen.
+~ Solange beide zu sehen waren, wurde nichts vollständig gesendet.
+
+The simulation says the same, {count} {what}.
+~ Die Simulation sendet dasselbe, {count} {what}.
+
+measured {1}, simulated {2}
+~ gemessen {1}, simuliert {2}
+
+measured {1}, simulated nothing
+~ gemessen {1}, simuliert nichts
+
+measured nothing, simulated {1}
+~ gemessen nichts, simuliert {1}
+
+After {count} {what} alike it differs at {1}: {text}.
+~ Nach {count} gleichen {what} weicht es bei {1} ab: {text}.
+
+# ---- bus
+
+Serial port
+~ Serielle Schnittstelle
+
+no parity
+~ keine Parität
+
+even parity
+~ gerade Parität
+
+odd parity
+~ ungerade Parität
+
+{1} baud, 8 bits, {says}
+~ {1} Baud, 8 Bit, {says}
+
+{1}, read when the clock {2}
+~ {1}, gelesen, wenn der Takt {2}
+
+rises
+~ steigt
+
+falls
+~ fällt
+
+# ---- line_up
+
+Nothing was simulated that it could be compared with.
+~ Es wurde nichts simuliert, womit sich das vergleichen ließe.
+
+Nothing moves on any channel, so it can't be found by itself which signals these are. Say it, such as CH1=/OUT.
+~ Auf keinem Kanal bewegt sich etwas, deshalb lässt sich nicht von selbst erkennen, welche Signale das sind. Geben Sie es an, etwa CH1=/OUT.
+
+None of the channels looks like a simulated signal. Say which signal each one is, and check that the board does the same in both.
+~ Keiner der Kanäle sieht aus wie ein simuliertes Signal. Geben Sie an, welches Signal jeder ist, und prüfen Sie, ob die Leiterplatte in beiden dasselbe tut.
+
+# ---- open
+
+{name} can't be opened: {e}.
+~ {name} lässt sich nicht öffnen: {e}.
+
+{name} is larger than 2 GB. Save a shorter part of the measurement.
+~ {name} ist größer als 2 GB. Speichern Sie einen kürzeren Teil der Messung.
+
+{name} can't be read: {e}.
+~ {name} ist nicht lesbar: {e}.
+
+{name}: {why}
+~ {name}: {why}
+
+This file is empty.
+~ Diese Datei ist leer.
+
+This is no text and none of the files that can be read here. Save the measurement as CSV, please.
+~ Das ist weder Text noch eine der Dateien, die hier gelesen werden können. Speichern Sie die Messung als CSV.
+
+There are no measured values in this file.
+~ In dieser Datei sind keine Messwerte.
+
+# ---- sigrok
+
+This packed file is damaged.
+~ Diese gepackte Datei ist beschädigt.
+
+There is too much in this file. Save a shorter part of the measurement.
+~ In dieser Datei ist zu viel. Speichern Sie einen kürzeren Teil der Messung.
+
+This packed file is not one of sigrok.
+~ Diese gepackte Datei ist nicht von sigrok.
+
+This file doesn't say how fast it was sampled.
+~ Diese Datei sagt nicht, wie schnell abgetastet wurde.
+
+This file doesn't say how its samples are packed.
+~ Diese Datei sagt nicht, wie ihre Abtastwerte gepackt sind.
+
+{bad} values of {name} are no numbers.
+~ {bad} Werte von {name} sind keine Zahlen.
+
+There are no samples in this file.
+~ In dieser Datei sind keine Abtastwerte.
+
+# ---- sound
+
+This file of sound ends too early.
+~ Diese Tondatei endet zu früh.
+
+This is no file of sound.
+~ Das ist keine Tondatei.
+
+This file of sound doesn't say how it is packed.
+~ Diese Tondatei sagt nicht, wie sie gepackt ist.
+
+The sound in this file is packed in a way that can't be read here. Save it as plain WAV with 16 bits.
+~ Der Ton in dieser Datei ist auf eine Art gepackt, die hier nicht gelesen werden kann. Speichern Sie ihn als einfaches WAV mit 16 Bit.
+
+This file of sound has no channels or no pace.
+~ Diese Tondatei hat keine Kanäle oder keine Abtastrate.
+
+a file of sound
+~ eine Tondatei
+
+There is no sound in this file.
+~ In dieser Datei ist kein Ton.
+
+# ---- table
+
+a table
+~ eine Tabelle
+
+There are no columns with numbers in this file.
+~ In dieser Datei sind keine Spalten mit Zahlen.
+
+There are no rows with numbers in this file.
+~ In dieser Datei sind keine Zeilen mit Zahlen.
+
+This file holds a spectrum, not what happened over time.
+~ Diese Datei enthält ein Spektrum, nicht einen zeitlichen Verlauf.
+
+One line
+~ Eine Zeile
+
+{bad} lines
+~ {bad} Zeilen
+
+{what} between the numbers could not be read.
+~ Zwischen den Zahlen nicht lesbar: {what}.
+
+The times in this file don't go forward.
+~ Die Zeiten in dieser Datei laufen nicht vorwärts.
+
+The time starts again within this file. Only the first part is read.
+~ Die Zeit beginnt innerhalb dieser Datei von vorn. Nur der erste Teil wird gelesen.
+
+{name} has no values.
+~ {name} hat keine Werte.
+
+There are times in this file, but nothing that was measured.
+~ In dieser Datei sind Zeiten, aber nichts Gemessenes.
+
+This file doesn't say how much time passes from one value to the next. Tell it with --sampled, such as --sampled 1us.
+~ Diese Datei sagt nicht, wie viel Zeit von einem Wert zum nächsten vergeht. Geben Sie es mit --sampled an, etwa --sampled 1us.
+
+{name} went beyond the range of the instrument for {percent} % of the time.
+~ {name} lag {percent} % der Zeit außerhalb des Bereichs des Messgeräts.
+
+# ---- vcd
+
+a value change dump
+~ eine VCD-Datei (Value Change Dump)
+
+`{1}` stands where the signals should be named.
+~ `{1}` steht dort, wo die Signale benannt sein sollten.
+
+The time scale of this file can't be read.
+~ Die Zeitskala dieser Datei ist nicht lesbar.
+
+A signal of this file has no name.
+~ Ein Signal dieser Datei hat keinen Namen.
+
+The signal {name} of this file has no width.
+~ Das Signal {name} dieser Datei hat keine Breite.
+
+No signal is named in this file.
+~ In dieser Datei ist kein Signal benannt.
+
+`{word}` is no time.
+~ `{word}` ist keine Zeit.
+
+`{word}` is no number.
+~ `{word}` ist keine Zahl.
+
+`{1}` is no change of a value.
+~ `{1}` ist keine Wertänderung.
+
+{unknown} changes belong to signals that have no name.
+~ {unknown} Änderungen gehören zu Signalen ohne Namen.
+
+{left} more signals are left out.
+~ {left} weitere Signale sind weggelassen.
+
+No signal in this file has a value.
+~ Kein Signal in dieser Datei hat einen Wert.
+
+# ---- why
+
+It is upside down: the channel is inverted, or the two wires of the probe are swapped.
+~ Es steht auf dem Kopf: Der Kanal ist invertiert, oder die beiden Anschlüsse des Tastkopfs sind vertauscht.
+
+All is ten times as high: the probe is at 1x, and the instrument thinks 10x.
+~ Alles ist zehnmal so hoch: Der Tastkopf steht auf 1x, und das Messgerät rechnet mit 10x.
+
+All is a tenth as high: the probe is at 10x, and the instrument thinks 1x.
+~ Alles ist ein Zehntel so hoch: Der Tastkopf steht auf 10x, und das Messgerät rechnet mit 1x.
+
+All is off by a factor of 100: look at the setting of the probe.
+~ Alles ist um den Faktor 100 falsch: Prüfen Sie die Einstellung des Tastkopfs.
+
+All is half as high: the input of the instrument is at 50 Ω instead of 1 MΩ, or something loads the net as much as what drives it.
+~ Alles ist halb so hoch: Der Eingang des Messgeräts steht auf 50 Ω statt 1 MΩ, oder etwas belastet das Netz so stark wie das, was es treibt.
+
+It doesn't come down to where it should: something else holds it up, or what pulls it down is too weak.
+~ Es geht nicht so weit herunter, wie es soll: Etwas anderes hält es oben, oder was es herunterzieht, ist zu schwach.
+
+It gets only {1} % as high: something loads the net, or its supply is lower.
+~ Es wird nur {1} % so hoch: Etwas belastet das Netz, oder die Versorgung ist niedriger.
+
+It gets {1} % higher: its supply is higher than thought, or a load is missing.
+~ Es wird {1} % höher: Die Versorgung ist höher als gedacht, oder eine Last fehlt.
+
+All of it lies {1} {2}: the zero of the channel is off, or the ground of the board isn't that of the probe.
+~ Alles liegt {1} {2}: Der Nullpunkt des Kanals stimmt nicht, oder die Masse der Leiterplatte ist nicht die des Tastkopfs.
+
+higher
+~ höher
+
+lower
+~ niedriger
+
+It is {1} {2} than it should be. “Board bring-up” (`ecad first`) says which part is probably the cause.
+~ Es liegt {1} {2}, als es soll. „Inbetriebnahme“ (`ecad first`) sagt, welches Bauteil wahrscheinlich die Ursache ist.
+
+The board runs {1} % {way}: a clock without a quartz is off by that much.
+~ Die Leiterplatte läuft {1} % {way}: Um so viel weicht ein Takt ohne Quarz ab.
+
+The board runs {1} % {way}: look at the part that sets its clock.
+~ Die Leiterplatte läuft {1} % {way}: Sehen Sie sich das Bauteil an, das den Takt vorgibt.
+
+It {way} faster, in {times}: there is less capacitance than thought, or a stronger driver.
+~ Es {way} schneller, in {times}: Es ist weniger Kapazität da als gedacht, oder ein stärkerer Treiber.
+
+, about what a probe adds
+~ , etwa so viel, wie ein Tastkopf hinzufügt
+
+It {way} slower, in {times}: {1} more than thought at {name} ({2}){probe}.
+~ Es {way} langsamer, in {times}: {1} mehr als gedacht an {name} ({2}){probe}.
+
+It {way} slower, in {times}: more capacitance than thought, or a weaker driver.
+~ Es {way} langsamer, in {times}: mehr Kapazität als gedacht oder ein schwächerer Treiber.
+
+It goes {1} % beyond its height at the edges: often that is only the long ground wire of the probe. Try the short spring.
+~ Es schwingt an den Flanken um {1} % über: Oft liegt das nur an der langen Masseleitung des Tastkopfs. Versuchen Sie es mit der kurzen Massefeder.
+
+{1} of hum with {hertz} Hz from the mains: the ground clip has no contact, or the wires make a wide loop.
+~ {1} Brummen mit {hertz} Hz aus dem Stromnetz: Die Masseklemme hat keinen Kontakt, oder die Leitungen bilden eine große Schleife.
+
+# ---- change
+
+{1} mm of track
+~ {1} mm Leiterbahn
+
+{track} and {vias}
+~ {track} und {vias}
+
+Marks {part} as a net tie: its own copper joins the pads {pads} on purpose.
+~ Kennzeichnet {part} als Netzverbinder: Sein eigenes Kupfer verbindet die Pads {pads} mit Absicht.
+
+Makes the via {size} mm wide, with a hole of {hole} mm.
+~ Macht das Via {size} mm breit, mit einer Bohrung von {hole} mm.
+
+Makes the track {1} mm wide.
+~ Macht die Leiterbahn {1} mm breit.
+
+Takes away a tiny rest of a track, which nothing needs.
+~ Entfernt einen winzigen Rest einer Leiterbahn, den nichts braucht.
+
+Takes away {1}, which nothing needs.
+~ Entfernt, was nichts braucht: {1}.
+
+Joins {nets} with {1}.
+~ Verbindet {nets} mit {1}.
+
+Lays {nets} anew here: {1} instead of {2}.
+~ Verlegt {nets} hier neu: {1} statt {2}.
+
+# ---- lib
+
+There is no automatic repair for this kind yet.
+~ Für diese Art gibt es noch keine automatische Reparatur.
+
+This is about parts, and a repair can only change tracks and vias.
+~ Hier geht es um Bauteile, und eine Reparatur kann nur Leiterbahnen und Vias ändern.
+
+The tracks here are locked, so they stay as they are.
+~ Die Leiterbahnen hier sind gesperrt, deshalb bleiben sie, wie sie sind.
+
+These tracks are a pair that has to stay together. Lay it by hand.
+~ Diese Leiterbahnen sind ein Paar, das zusammenbleiben muss. Verlegen Sie es von Hand.
+
+The part joins these pads with copper of its own. If that is meant, repair it alone: that marks it as a net tie.
+~ Das Bauteil verbindet diese Pads mit eigenem Kupfer. Wenn das so gewollt ist, reparieren Sie es einzeln: Das kennzeichnet es als Netzverbinder.
+
+No repair was found that does not cause another mistake.
+~ Es wurde keine Reparatur gefunden, die nicht einen anderen Fehler verursacht.
+
+Bridges and narrower tracks are not enough here, or have no room. Move vias away from this pad, or ask the factory to warm the board more slowly.
+~ Stege und schmalere Leiterbahnen reichen hier nicht oder haben keinen Platz. Verschieben Sie Vias weg von diesem Pad, oder bitten Sie den Hersteller, die Leiterplatte langsamer zu erwärmen.
+
+The openings for solder paste are drawn by hand in this footprint. Make them equal there.
+~ Die Öffnungen für Lötpaste sind in diesem Footprint von Hand gezeichnet. Machen Sie sie dort gleich groß.
+
+Move the via beside the pad, or have the factory fill and cap it.
+~ Verschieben Sie das Via neben das Pad, oder lassen Sie es vom Hersteller füllen und verschließen.
+
+# ---- stand
+
+The ends are then {now} °C apart instead of {then}.
+~ Die Enden sind dann {now} °C auseinander statt {then}.
+
+It is then {1} mm² instead of {2}, as much as on the other pad.
+~ Es sind dann {1} mm² statt {2}, so viel wie am anderen Pad.
+
+Joins pad {number} to the copper area by bridges, {wide} mm wide and {gap} mm long, instead of solidly.
+~ Verbindet Pad {number} über Stege mit der Kupferfläche, {wide} mm breit und {gap} mm lang, statt vollflächig.
+
+Makes the bridges from pad {number} to the copper area {wide} mm wide and {gap} mm long.
+~ Macht die Stege von Pad {number} zur Kupferfläche {wide} mm breit und {gap} mm lang.
+
+Joins pad {1} to the copper area by a single bridge of {2} mm. That is enough for {3} A.
+~ Verbindet Pad {1} über einen einzigen Steg von {2} mm mit der Kupferfläche. Das reicht für {3} A.
+
+Makes the track narrower for the first millimetre at pad {1}: {2} mm instead of {3} mm. That is enough for {4} A.
+~ Macht die Leiterbahn auf dem ersten Millimeter an Pad {1} schmaler: {2} mm statt {3} mm. Das reicht für {4} A.
+
+Makes the track wider for the first millimetre at pad {1}, so that it warms up later: {2} mm instead of {3} mm.
+~ Macht die Leiterbahn auf dem ersten Millimeter an Pad {1} breiter, damit es später warm wird: {2} mm statt {3} mm.
+
+Makes the opening for solder paste on pad {1} smaller.
+~ Macht die Öffnung für Lötpaste auf Pad {1} kleiner.
+
+# ---- lib
+
+yours cannot be read: {e}
+~ Ihre ist nicht lesbar: {e}
+
+the other one cannot be read: {e}
+~ die andere ist nicht lesbar: {e}
+
+the one from before cannot be read: {e}
+~ die frühere ist nicht lesbar: {e}
+
+changed too. Such a file can only be taken as a whole
+~ auch geändert. Eine solche Datei lässt sich nur als Ganzes übernehmen
+
+changed
+~ geändert
+
+# ---- part
+
+unit {u}
+~ Einheit {u}
+
+description
+~ Beschreibung
+
+keywords
+~ Stichwörter
+
+drawing
+~ Zeichnung
+
+and {more} more changes
+~ und {more} weitere Änderungen
+
+{above}: hidden now
+~ {above}: jetzt ausgeblendet
+
+{above}: shown now
+~ {above}: jetzt sichtbar
+
+{what} changed
+~ {what} geändert
+
+{what} is new, {1}
+~ {what} ist neu, {1}
+
+{what} is new: {1}
+~ {what} ist neu: {1}
+
+{what} is new
+~ {what} ist neu
+
+{1} moved
+~ {1} verschoben
+
+{above}: looks of its text changed
+~ {above}: Aussehen des Textes geändert
+
+{what} is gone
+~ {what} ist weg
+
+{what}: {new}
+~ {what}: {new}
+
+{what}: empty instead of {old}
+~ {what}: leer statt {old}
+
+{what}: {new} instead of {old}
+~ {what}: {new} statt {old}
+
+# ---- settings
+
+the project cannot be read: {e}
+~ das Projekt ist nicht lesbar: {e}
+
+taken out
+~ herausgenommen
+
+# ---- tree
+
+these are two kinds of files
+~ das sind zwei verschiedene Arten von Dateien
+
+they are from different versions of the format. Open and save each with the same version first
+~ sie stammen aus verschiedenen Versionen des Formats. Öffnen und speichern Sie zuerst beide mit derselben Version
+
+a sheet
+~ ein Blatt
+
+sheet {s}
+~ Blatt {s}
+
+place
+~ Ort
+
+a track of {n}
+~ eine Leiterbahn von {n}
+
+a wire
+~ eine Leitung
+
+a copper area
+~ eine Kupferfläche
+
+copper area {n}
+~ Kupferfläche {n}
+
+label {1}
+~ Netzbezeichner {1}
+
+Reference
+~ Referenz
+
+text “{1}”
+~ Text „{1}“
+
+shape
+~ Form
+
+{above}: {own}
+~ {above}: {own}
+
+changed otherwise
+~ anders geändert
+
+the file
+~ die Datei
+
+# ---- look
+
+Too many folders in each other
+~ Zu viele Ordner ineinander
+
+Files for a factory. The design that they were made of is here too, and knows more
+~ Dateien für den Hersteller. Der Entwurf, aus dem sie entstanden sind, ist auch hier und weiß mehr
+
+None of the sheets and boards that this project names is there
+~ Keines der Blätter und keine der Leiterplatten, die dieses Projekt nennt, ist da
+
+# ---- run
+
+Libraries, where only designs were wanted
+~ Bibliotheken, wo nur Entwürfe gewünscht waren
+
+The file cannot be read. It may be damaged, or of another version
+~ Die Datei ist nicht lesbar. Vielleicht ist sie beschädigt oder aus einer anderen Version
+
+An error in this program: {text}
+~ Ein Fehler in diesem Programm: {text}
+
+An error in this program: no reason is known
+~ Ein Fehler in diesem Programm: Ein Grund ist nicht bekannt
+
 # ---- board
 
 there is no area of ground or supply on the board; are the areas filled?
@@ -22759,6 +25541,335 @@ FCC part 15, class B
 
 CISPR 32 / EN 55032, class B
 ~ CISPR 32 / EN 55032, Klasse B
+
+# ---- form
+
+Height of the part
+~ Höhe des Bauteils
+
+Gap between board and body
+~ Spalt zwischen Leiterplatte und Körper
+
+Thickness of the leads
+~ Dicke der Anschlüsse
+
+Places without a pin, counted like pins
+~ Plätze ohne Pin, gezählt wie Pins
+
+Pin numbers skip these places too
+~ Auch die Pinnummern überspringen diese Plätze
+
+Leads at two sides: SOIC, TSSOP, SOT-23
+~ Anschlüsse an zwei Seiten: SOIC, TSSOP, SOT-23
+
+Leads at four sides: QFP, LQFP, TQFP
+~ Anschlüsse an vier Seiten: QFP, LQFP, TQFP
+
+Contacts under two edges: DFN, SON
+~ Kontakte unter zwei Kanten: DFN, SON
+
+Contacts under four edges: QFN
+~ Kontakte unter vier Kanten: QFN
+
+Balls in a grid: BGA, LGA, CSP
+~ Kugeln in einem Raster: BGA, LGA, CSP
+
+Two contacts at the ends: resistors, capacitors
+~ Zwei Kontakte an den Enden: Widerstände, Kondensatoren
+
+Leads through the board in two rows: DIP
+~ Anschlüsse durch die Leiterplatte in zwei Reihen: DIP
+
+Pins through the board in one or two rows: headers
+~ Pins durch die Leiterplatte in einer oder zwei Reihen: Stiftleisten
+
+Leads and a wide metal tab: TO-252, TO-263, SOT-223
+~ Anschlüsse und eine breite Metallfahne: TO-252, TO-263, SOT-223
+
+Upright on a row of leads: TO-220, TO-247, TO-92
+~ Aufrecht auf einer Reihe Anschlüsse: TO-220, TO-247, TO-92
+
+Metal joined to one row: PowerPAK, TDSON, power MOSFETs of 5 × 6 mm
+~ Metall mit einer Reihe verbunden: PowerPAK, TDSON, Leistungs-MOSFETs mit 5 × 6 mm
+
+Body, across × along the pins
+~ Körper, quer × längs der Pins
+
+Across, from lead tip to lead tip
+~ Quer, von Anschlussspitze zu Anschlussspitze
+
+Lead length on the board
+~ Auflagelänge der Anschlüsse
+
+Lead width
+~ Breite der Anschlüsse
+
+Pitch
+~ Rastermaß
+
+Metal area below, across × along
+~ Metallfläche unten, quer × längs
+
+First lead, if it is wider: width × moved inwards
+~ Erster Anschluss, falls breiter: Breite × nach innen versetzt
+
+Leads lie flat on the board, without a bend
+~ Anschlüsse liegen flach auf der Leiterplatte, ohne Biegung
+
+Pins, or left × top
+~ Pins oder links × oben
+
+Body, across × down
+~ Körper, Breite × Höhe
+
+From lead tip to lead tip, across × down
+~ Von Anschlussspitze zu Anschlussspitze, Breite × Höhe
+
+Metal area below, across × down
+~ Metallfläche unten, Breite × Höhe
+
+Contact length
+~ Kontaktlänge
+
+Contact width
+~ Kontaktbreite
+
+The metal area is turned by 45°
+~ Die Metallfläche ist um 45° gedreht
+
+Balls, across × down
+~ Kugeln, Breite × Höhe
+
+Ball diameter
+~ Kugeldurchmesser
+
+Pitch, or across × down
+~ Rastermaß oder Breite × Höhe
+
+Places without a ball
+~ Plätze ohne Kugel
+
+It matters which way round it is
+~ Die Einbaurichtung ist wichtig
+
+Thickest lead, corner to corner
+~ Dickster Anschluss, von Ecke zu Ecke
+
+From row to row
+~ Von Reihe zu Reihe
+
+Leads, with one that is cut short
+~ Anschlüsse, einschließlich eines gekürzten
+
+Leads that are cut short
+~ Gekürzte Anschlüsse
+
+Pin that the tab is joined to
+~ Pin, mit dem die Metallfahne verbunden ist
+
+Body, away from × along the leads
+~ Körper, von den Anschlüssen weg × längs der Anschlüsse
+
+From the lead tips to the end of the tab
+~ Von den Anschlussspitzen bis zum Ende der Metallfahne
+
+How far the tab stands out
+~ Wie weit die Metallfahne herausragt
+
+Tab on the board, away from × along the leads
+~ Metallfahne auf der Leiterplatte, von den Anschlüssen weg × längs der Anschlüsse
+
+Leads
+~ Anschlüsse
+
+Body, along the leads × thickness
+~ Körper, längs der Anschlüsse × Dicke
+
+From the middle of the leads to the back
+~ Von der Mitte der Anschlüsse bis zur Rückseite
+
+Height above the board
+~ Höhe über der Leiterplatte
+
+Metal without its contacts, across × along
+~ Metall ohne seine Kontakte, quer × längs
+
+Number of the whole metal, if not 5, 6, 7, 8
+~ Nummer des ganzen Metalls, falls nicht 5, 6, 7, 8
+
+Pins, or rows × pins in a row
+~ Pins oder Reihen × Pins je Reihe
+
+Thickest pin, corner to corner
+~ Dickster Pin, von Ecke zu Ecke
+
+Two sides with the same number of pins need an even one
+~ Zwei Seiten mit gleich vielen Pins brauchen eine gerade Zahl
+
+'{p}' is not a number. Write such as 5, 7
+~ „{p}“ ist keine Zahl. Schreiben Sie etwa 5, 7
+
+Four equal sides need a number that 4 divides. Otherwise write left x top, such as 10 x 6
+~ Vier gleiche Seiten brauchen eine durch 4 teilbare Zahl. Schreiben Sie sonst links x oben, etwa 10 x 6
+
+One side has fewer pins, so say which places are without a pin
+~ Eine Seite hat weniger Pins. Geben Sie deshalb an, welche Plätze ohne Pin sind
+
+There can be one row or two, such as 2 x 5
+~ Möglich sind eine oder zwei Reihen, etwa 2 x 5
+
+Write yes or no
+~ Schreiben Sie yes oder no
+
+This is missing. It looks like {example}
+~ Das fehlt. Es sieht aus wie {example}
+
+'{1}' is not a number of pins
+~ „{1}“ ist keine Anzahl von Pins
+
+Write how many there are in all
+~ Schreiben Sie, wie viele es insgesamt sind
+
+# ---- lib
+
+The height must be between 0.05 and 200 mm.
+~ Die Höhe muss zwischen 0,05 und 200 mm liegen.
+
+Place {gap} cannot be empty: there are only {places} places.
+~ Platz {gap} kann nicht leer sein: Es gibt nur {places} Plätze.
+
+Place {gap} is named twice.
+~ Platz {gap} ist zweimal genannt.
+
+width of the first lead
+~ Breite des ersten Anschlusses
+
+The first lead can only stand nearer to the middle.
+~ Der erste Anschluss kann nur näher an der Mitte stehen.
+
+body width
+~ Körperbreite
+
+body height
+~ Körperhöhe
+
+lead length
+~ Anschlusslänge
+
+lead width
+~ Anschlussbreite
+
+width over the leads
+~ Breite über die Anschlüsse
+
+The width over the leads is smaller than the body.
+~ Die Breite über die Anschlüsse ist kleiner als der Körper.
+
+height over the leads
+~ Höhe über die Anschlüsse
+
+The height over the leads is smaller than the body.
+~ Die Höhe über die Anschlüsse ist kleiner als der Körper.
+
+pad in the middle
+~ Pad in der Mitte
+
+Metal that is turned needs 4 contacts, one at each corner.
+~ Gedrehtes Metall braucht 4 Kontakte, einen an jeder Ecke.
+
+contact width
+~ Kontaktbreite
+
+contact length
+~ Kontaktlänge
+
+metal area
+~ Metallfläche
+
+The metal area reaches the contacts of the first row.
+~ Die Metallfläche reicht bis an die Kontakte der ersten Reihe.
+
+ball
+~ Kugel
+
+length
+~ Länge
+
+contact
+~ Kontakt
+
+The two contacts together are longer than the part.
+~ Die beiden Kontakte sind zusammen länger als das Bauteil.
+
+lead
+~ Anschluss
+
+distance of the rows
+~ Abstand der Reihen
+
+length with the leads
+~ Länge mit den Anschlüssen
+
+tab length
+~ Länge der Metallfahne
+
+tab width
+~ Breite der Metallfahne
+
+The length with leads and tab is smaller than the body and the tab.
+~ Die Länge mit Anschlüssen und Metallfahne ist kleiner als Körper und Metallfahne.
+
+There are only {1} places for leads.
+~ Es gibt nur {1} Plätze für Anschlüsse.
+
+body thickness
+~ Körperdicke
+
+The leads have to be between the front and the back of the body.
+~ Die Anschlüsse müssen zwischen Vorder- und Rückseite des Körpers liegen.
+
+The {what} has to be more than 0 and at most 500 mm.
+~ Folgendes muss größer als 0 und höchstens 500 mm sein: {what}.
+
+The pitch has to be between 0.05 and 100 mm.
+~ Das Rastermaß muss zwischen 0,05 und 100 mm liegen.
+
+There have to be 1 to {MOST} pins.
+~ Es müssen 1 bis {MOST} Pins sein.
+
+{count} pins with a pitch of {1} mm are {2} mm long, but the body has only {3} mm.
+~ {count} Pins mit einem Rastermaß von {1} mm sind {2} mm lang, aber der Körper hat nur {3} mm.
+
+The metal in the middle leaves no room for the contacts.
+~ Das Metall in der Mitte lässt keinen Platz für die Kontakte.
+
+The contacts at the corners touch those of the next side.
+~ Die Kontakte an den Ecken berühren die der nächsten Seite.
+
+The contacts do not fit under the body.
+~ Die Kontakte passen nicht unter den Körper.
+
+The leads are too thick for this pitch: no copper is left around the holes.
+~ Die Anschlüsse sind zu dick für dieses Rastermaß: Um die Bohrungen bleibt kein Kupfer.
+
+The leads leave no room for a pad. Please check their length and width.
+~ Die Anschlüsse lassen keinen Platz für ein Pad. Prüfen Sie Länge und Breite.
+
+Pads {1} and {2} would touch. Please check the pitch, the lead width and the number of pins.
+~ Die Pads {1} und {2} würden sich berühren. Prüfen Sie Rastermaß, Anschlussbreite und Anzahl der Pins.
+
+# ---- size
+
+'{1}' is not a size. Write it like 3.9, 3.8..4.0 or 3.9±0.1
+~ „{1}“ ist kein Maß. Schreiben Sie es wie 3.9, 3.8..4.0 oder 3.9±0.1
+
+# ---- symbol
+
+The pin '{1}' has no number
+~ Der Pin „{1}“ hat keine Nummer
+
+Pin {n} is there twice, as '{other}' and as '{name}'
+~ Pin {n} ist zweimal da, als „{other}“ und als „{name}“
 
 # ---- along
 
@@ -22856,6 +25967,151 @@ Most of it from the glass {1} beside {2}, where it runs {straight} mm straight a
 A slight zigzag or a turned board helps.
 ~ Ein leichter Zickzack oder eine gedrehte Leiterplatte hilft.
 
+# ---- lib
+
+A panel needs a board
+~ Ein Nutzen braucht eine Leiterplatte
+
+The copies could not be made: {e}
+~ Die Kopien ließen sich nicht erstellen: {e}
+
+# ---- list
+
+{1} can't be read: {why}
+~ {1} ist nicht lesbar: {why}
+
+it says nothing
+~ es nennt keinen Grund
+
+a newer Falkonda wrote it
+~ ein neueres Falkonda hat sie geschrieben
+
+It is on the sheet already. Change how many there are
+~ Sie ist schon auf dem Nutzen. Ändern Sie die Anzahl
+
+# ---- mixed
+
+A panel holds 1 to {MOST} boards
+~ Ein Nutzen fasst 1 bis {MOST} Leiterplatten
+
+{1} can't have grooves: {why}
+~ {1} kann keine Ritzlinien haben: {why}
+
+Grooves don't work here, as {why}. Bridges hold any boards
+~ Ritzen geht hier nicht, denn {why}. Stege halten jede Leiterplatte
+
+Grooves go from edge to edge of the sheet, and these boards can't be laid so that none goes through a board, on a sheet of {1} to {2} mm. Bridges hold any boards
+~ Ritzlinien gehen von Rand zu Rand des Nutzens, und diese Leiterplatten lassen sich auf einem Nutzen von {1} bis {2} mm nicht so legen, dass keine durch eine Leiterplatte geht. Stege halten jede Leiterplatte
+
+Such a panel is far too large
+~ Ein solcher Nutzen ist viel zu groß
+
+There is no place for bridges that would hold {1}: parts, copper or curves are along its edges. Leave 5 mm free in two places of each side
+~ Es gibt keine Stelle für Stege, die {1} halten würden: Am Rand sind Bauteile, Kupfer oder Bögen. Lassen Sie an zwei Stellen jeder Seite 5 mm frei
+
+{no}. Strips around the boards help, as boards of different sizes can hang on them
+~ {no}. Streifen um die Leiterplatten helfen, da Leiterplatten verschiedener Größe daran hängen können
+
+Copper lies close to the edge, so the holes sit {rest} mm further out than usual. File the edges smooth after breaking
+~ Kupfer liegt nahe am Rand, deshalb sitzen die Löcher {rest} mm weiter außen als üblich. Feilen Sie die Kanten nach dem Brechen glatt
+
+{1} board on one sheet of {2} × {3} mm|{1} boards on one sheet of {2} × {3} mm
+~ {1} Leiterplatte auf einem Nutzen von {2} × {3} mm|{1} Leiterplatten auf einem Nutzen von {2} × {3} mm
+
+They break apart along straight grooves (V-cut), which go from edge to edge of the sheet
+~ Sie brechen an geraden Ritzlinien (V-Cut) auseinander, die von Rand zu Rand des Nutzens gehen
+
+Careful with the grooves (V-cut): {why}
+~ Vorsicht bei den Ritzlinien (V-Cut): {why}
+
+Small bridges with holes hold them, as {why}
+~ Kleine Stege mit Löchern halten sie, denn {why}
+
+Small bridges with holes hold them: grooves go from edge to edge, and would go through some of the boards or leave the sheet too small
+~ Kleine Stege mit Löchern halten sie: Ritzlinien gehen von Rand zu Rand und würden durch einige der Leiterplatten gehen oder den Nutzen zu klein lassen
+
+Small bridges with holes hold them
+~ Kleine Stege mit Löchern halten sie
+
+The strips of {1} mm at the edges are for the machine that puts the parts on, with three marks and four holes
+~ Die Streifen von {1} mm an den Rändern sind für den Bestückungsautomaten, mit drei Passermarken und vier Löchern
+
+Careful: copper lies less than {1} mm from the edge of {names}, too near for the mill
+~ Vorsicht: Kupfer liegt weniger als {1} mm vom Rand von {names}, zu nahe für den Fräser
+
+Grooves cost extra at JLCPCB for boards narrower than {1} mm
+~ Ritzen kostet bei JLCPCB extra, wenn Leiterplatten schmaler als {1} mm sind
+
+Careful: sheets over {1} mm are too large for some machines that put parts on
+~ Vorsicht: Nutzen über {1} mm sind für manche Bestückungsautomaten zu groß
+
+When you order, say that you bring the panel yourself, with {n} designs in it. Board houses charge extra for each. Uncut, with printed lines to saw along, some count it as one
+~ Geben Sie bei der Bestellung an, dass Sie den Nutzen selbst mitbringen, mit {n} Entwürfen darin. Hersteller berechnen für jeden extra. Ungeschnitten, mit aufgedruckten Linien zum Sägen, zählen ihn manche als einen
+
+When you order, say that you bring the panel yourself, with one design in it. The number to order is then that of the sheets
+~ Geben Sie bei der Bestellung an, dass Sie den Nutzen selbst mitbringen, mit einem Entwurf darin. Die Bestellmenge ist dann die der Nutzen
+
+Careful: {1} has {here} copper layers and is made with {there} here, as {2} needs them
+~ Vorsicht: {1} hat {here} Kupferlagen und wird hier mit {there} gefertigt, da {2} sie braucht
+
+Careful: {1} is {a} mm thick by itself, and {b} mm on this sheet. A sheet has one thickness
+~ Vorsicht: {1} ist für sich {a} mm dick und auf diesem Nutzen {b} mm. Ein Nutzen hat eine Dicke
+
+Careful: the solder mask of {1} is {a} by itself, and {b} on this sheet
+~ Vorsicht: Die Lötstoppmaske von {1} ist für sich {a} und auf diesem Nutzen {b}
+
+Careful: the print of {1} is {a} by itself, and {b} on this sheet
+~ Vorsicht: Der Bestückungsdruck von {1} ist für sich {a} und auf diesem Nutzen {b}
+
+Careful: the surface of {1} is {a} by itself, and {b} on this sheet
+~ Vorsicht: Die Oberfläche von {1} ist für sich {a} und auf diesem Nutzen {b}
+
+# ---- piece
+
+The board has no closed outline yet, so nobody can say where one copy ends
+~ Die Leiterplatte hat noch keinen geschlossenen Umriss, deshalb weiß niemand, wo eine Kopie endet
+
+# ---- plan
+
+Nothing is cut, so for the board house it is one board. You saw them apart along the printed lines
+~ Nichts wird geschnitten, für den Hersteller ist es also eine Leiterplatte. Sie sägen sie an den aufgedruckten Linien auseinander
+
+the board is not a plain rectangle
+~ die Leiterplatte ist kein einfaches Rechteck
+
+a part stands out over the edge
+~ ein Bauteil ragt über den Rand hinaus
+
+a board of {1} mm is too thin for grooves
+~ eine Leiterplatte von {1} mm ist zu dünn für Ritzlinien
+
+copper lies {1} mm from the edge, and grooves need {2} mm
+~ Kupfer liegt {1} mm vom Rand, und Ritzlinien brauchen {2} mm
+
+Two of these boards are longer than {1} mm together. If you want a panel all the same, say how many boards it holds
+~ Zwei dieser Leiterplatten sind zusammen länger als {1} mm. Wenn Sie trotzdem einen Nutzen wollen, geben Sie an, wie viele Leiterplatten er fasst
+
+They break apart along straight grooves (V-cut), as the board is a rectangle and nothing lies close to its edge
+~ Sie brechen an geraden Ritzlinien (V-Cut) auseinander, da die Leiterplatte ein Rechteck ist und nichts nahe an ihrem Rand liegt
+
+Small bridges with holes hold them, as a sheet with grooves needs {1} to {2} mm on both sides
+~ Kleine Stege mit Löchern halten sie, da ein Nutzen mit Ritzlinien auf beiden Seiten {1} bis {2} mm braucht
+
+Careful: a sheet with grooves needs {1} to {2} mm on both sides
+~ Vorsicht: Ein Nutzen mit Ritzlinien braucht auf beiden Seiten {1} bis {2} mm
+
+At JLCPCB, sheets with grooves need the standard assembly, not the economic one
+~ Bei JLCPCB brauchen Nutzen mit Ritzlinien die Standardbestückung, nicht die günstige Economic-Bestückung
+
+There is no place for bridges that would hold the boards: parts, copper or curves are along the edges. Leave 5 mm free in two places of each side
+~ Es gibt keine Stelle für Stege, die die Leiterplatten halten würden: Am Rand sind Bauteile, Kupfer oder Bögen. Lassen Sie an zwei Stellen jeder Seite 5 mm frei
+
+Parts stand out over the edge, so there are up to {1} mm between the boards
+~ Bauteile ragen über den Rand hinaus, deshalb sind bis zu {1} mm zwischen den Leiterplatten
+
+Careful: copper lies {1} mm from the edge of the board, and the mill needs {2} mm
+~ Vorsicht: Kupfer liegt {1} mm vom Rand der Leiterplatte, und der Fräser braucht {2} mm
+
 # ---- found
 
 Too large for the files of a part
@@ -22900,6 +26156,123 @@ it says that it has {units} units
 
 {own}: its field {name} named a file of this computer, so it is empty
 ~ {own}: Das Feld {name} nannte eine Datei dieses Computers, deshalb ist es leer
+
+# ---- draw
+
+another part touches one of the pins
+~ ein anderes Bauteil berührt einen der Pins
+
+this would change other nets too
+~ das würde auch andere Netze ändern
+
+# ---- lib
+
+has tracks already
+~ hat schon Leiterbahnen
+
+there is no processor {reference}
+~ es gibt keinen Prozessor {reference}
+
+It knows STM32, RP2040, RP2350, ESP32, ESP32-S2, S3, C3 and C6, nRF52832, nRF52840 and ATmega328
+~ Bekannt sind STM32, RP2040, RP2350, ESP32, ESP32-S2, S3, C3 und C6, nRF52832, nRF52840 und ATmega328
+
+the pins of {1} ({reference}) are not known. {2}
+~ die Pins von {1} ({reference}) sind nicht bekannt. {2}
+
+you keep it here
+~ Sie behalten es hier
+
+{reference} is not on the board yet
+~ {reference} ist noch nicht auf der Leiterplatte
+
+is on a good pin already
+~ ist schon auf einem guten Pin
+
+any free pin will do
+~ jeder freie Pin genügt
+
+it can make pulses there too, to dim or steer
+~ dort kann er auch Pulse erzeugen, zum Dimmen oder Steuern
+
+any pin with a number of its own can tell the program
+~ jeder Pin mit eigener Nummer kann es dem Programm melden
+
+measured by {unit}
+~ gemessen von {unit}
+
+{new} instead of {w}, which is the same
+~ {new} statt {w}, was dasselbe ist
+
+{w} has it there too
+~ {w} gibt es auch dort
+
+{1} can be on any free pin
+~ {1} kann an jedem freien Pin sein
+
+Choose better pins
+~ Bessere Pins wählen
+
+# ---- uses
+
+its page is used more than once
+~ das Blatt wird mehr als einmal verwendet
+
+nothing else is on its wire yet
+~ an dieser Leitung ist noch nichts anderes
+
+goes to several pins
+~ geht zu mehreren Pins
+
+works with a higher voltage, which not every pin stands
+~ arbeitet mit einer höheren Spannung, die nicht jeder Pin verträgt
+
+measures a voltage
+~ misst eine Spannung
+
+this chip moves all lines of a function together
+~ dieser Chip verlegt alle Signale einer Funktion gemeinsam
+
+{1}, which this pin was picked for
+~ {1}, wofür dieser Pin gewählt wurde
+
+has a job when the chip starts, or can do only this
+~ hat beim Start des Chips eine Aufgabe oder kann nur das
+
+called like the pin
+~ heißt wie der Pin
+
+a line of a wide interface
+~ eine Leitung einer breiten Schnittstelle
+
+may be a voltage in between
+~ kann eine Spannung dazwischen sein
+
+needs a timer, and which one is not in the schematic
+~ braucht einen Timer, und welchen, steht nicht im Schaltplan
+
+nothing says whether any pin will do
+~ nichts sagt, ob jeder Pin genügt
+
+tells the program at once, which only two pins do
+~ meldet es dem Programm sofort, was nur zwei Pins können
+
+{1}, which has pins of its own
+~ {1}, das eigene Pins hat
+
+{1}, whose lines this chip moves only together
+~ {1}, dessen Signale dieser Chip nur gemeinsam verlegt
+
+{1}, whose pins belong side by side
+~ {1}, dessen Pins nebeneinander gehören
+
+{1}, on the pins that also load the program
+~ {1}, an den Pins, die auch das Programm laden
+
+{1} on a pin that has none
+~ {1} an einem Pin, der keinen hat
+
+one of many lines to {reference}
+~ eine von vielen Leitungen zu {reference}
 
 # ---- add
 
@@ -23380,9 +26753,6 @@ no such board
 {name} has no board yet
 ~ {name} hat noch keine Leiterplatte
 
-{name}: {1}
-~ {name}: {1}
-
 # ---- member
 
 {1} has neither a schematic nor a board
@@ -23602,6 +26972,75 @@ a WCH-LinkE
 with a 16 MHz crystal
 ~ mit einem 16-MHz-Quarz
 
+# ---- ask
+
+{shop} did not answer in time
+~ {shop} hat nicht rechtzeitig geantwortet
+
+{shop} could not be reached
+~ {shop} war nicht erreichbar
+
+{shop} did not accept the key
+~ {shop} hat den Schlüssel nicht angenommen
+
+{shop} was asked too often. Try again in a while
+~ {shop} wurde zu oft gefragt. Versuchen Sie es später noch einmal
+
+{shop} has trouble itself. Try again in a while
+~ {shop} hat selbst ein Problem. Versuchen Sie es später noch einmal
+
+{shop} broke off
+~ {shop} hat abgebrochen
+
+There is no account at {shop} yet
+~ Es gibt noch kein Konto bei {shop}
+
+# ---- farnell
+
+Farnell's answer can't be read: {e}
+~ Die Antwort von Farnell ist nicht lesbar: {e}
+
+Farnell says: {fault}
+~ Farnell sagt: {fault}
+
+# ---- memory
+
+{1} can't be read: {e}
+~ {1} ist nicht lesbar: {e}
+
+price is {1} day old|price is {1} days old
+~ Preis ist {1} Tag alt|Preis ist {1} Tage alt
+
+# ---- offer
+
+ends soon, not for new designs
+~ läuft bald aus, nicht für neue Entwürfe
+
+no longer made
+~ wird nicht mehr hergestellt
+
+# ---- table
+
+This table can't be read: {e}
+~ Diese Tabelle ist nicht lesbar: {e}
+
+{name} has no list of parts: one line has to name the columns, such as Part number, Stock and Price
+~ {name} enthält keine Liste von Bauteilen: Eine Zeile muss die Spalten nennen, etwa Part number, Stock und Price
+
+# ---- tme
+
+TME's answer can't be read: {e}
+~ Die Antwort von TME ist nicht lesbar: {e}
+
+TME says: {why}
+~ TME sagt: {why}
+
+TME says: nothing that can be read
+~ TME sagt: nichts Lesbares
+
+TME did not let you in. Look at the token and the secret
+~ TME hat Sie nicht hineingelassen. Prüfen Sie Token und Secret
+
 # ---- material
 
 usual foil
@@ -23615,6 +27054,805 @@ smooth foil
 
 very smooth foil
 ~ sehr glatte Folie
+
+# ---- lib
+
+nothing sets {name}: a node may have no path to ground, or sources may be in a loop
+~ nichts legt {name} fest: Ein Knoten hat vielleicht keinen Weg zur Masse, oder Quellen bilden eine Schleife
+
+no state at rest was found
+~ kein Ruhezustand gefunden
+
+no state at rest was found, as {name} doesn't settle
+~ kein Ruhezustand gefunden, da {name} nicht zur Ruhe kommt
+
+no solution was found after {1} s, even with the shortest step
+~ nach {1} s keine Lösung gefunden, auch nicht mit dem kürzesten Schritt
+
+stopped
+~ angehalten
+
+`{name}` cannot be swept: it is no source, resistor or `temp`
+~ `{name}` lässt sich nicht durchfahren: Es ist weder Quelle noch Widerstand noch `temp`
+
+# ---- apart
+
+no analysis is given
+~ keine Analyse angegeben
+
+With the coils of the tracks no answer was found, so only their resistance counts
+~ Mit den Induktivitäten der Leiterbahnen wurde keine Lösung gefunden, deshalb zählt nur ihr Widerstand
+
+{by} lower
+~ {by} niedriger
+
+{by} higher
+~ {by} höher
+
+{by} less
+~ {by} weniger
+
+{by} more
+~ {by} mehr
+
+{by} at {part} pin {pin}
+~ {by} an {part} Pin {pin}
+
+{by}, after {1}
+~ {by}, nach {1}
+
+{by}, at {1}
+~ {by}, bei {1}
+
+no copper leads there yet, so it counts as joined
+~ dorthin führt noch kein Kupfer, deshalb zählt es als verbunden
+
+{1} and {2} up to there
+~ {1} und {2} bis dorthin
+
+{1} up to there
+~ {1} bis dorthin
+
+{along}, {around} in all
+~ {along}, {around} insgesamt
+
+{around} in all
+~ {around} insgesamt
+
+# ---- ask
+
+no part on these pages can be simulated
+~ kein Bauteil auf diesen Blättern lässt sich simulieren
+
+the sweep has no values
+~ der Durchlauf hat keine Werte
+
+nothing here has a value that can be swept
+~ nichts hier hat einen Wert, der sich durchfahren lässt
+
+{name} can't be swept. Sources, resistors and temp can
+~ {name} lässt sich nicht durchfahren. Quellen, Widerstände und temp schon
+
+{name} has no value that can be swept
+~ {name} hat keinen Wert, der sich durchfahren lässt
+
+the sweep ends where it starts
+~ der Durchlauf endet, wo er beginnt
+
+nothing drives this circuit. Put a signal in at a net
+~ nichts treibt diese Schaltung. Speisen Sie an einem Netz ein Signal ein
+
+# ---- cause
+
+{1} more than thought at {2}
+~ {1} mehr als gedacht an {2}
+
+{1} has {2} instead of {3}
+~ {1} hat {2} statt {3}
+
+# ---- circuit
+
+{reference}: {why}
+~ {reference}: {why}
+
+it has no simulation model, and `{1}` is no value
+~ es hat kein Simulationsmodell, und `{1}` ist kein Wert
+
+no file `{name}`
+~ keine Datei `{name}`
+
+`{name}` describes the pins of chips (IBIS), so the part has to be of that type
+~ `{name}` beschreibt die Pins von Chips (IBIS), deshalb muss das Bauteil von diesem Typ sein
+
+`{name}` is locked by its maker, so that only one program can read it
+~ `{name}` ist vom Hersteller gesperrt, sodass nur ein Programm es lesen kann
+
+can't read `{name}`: {e}
+~ `{name}` ist nicht lesbar: {e}
+
+only a subcircuit can be there once for each unit
+~ nur ein Subcircuit kann für jede Einheit einmal da sein
+
+no file `{1}`
+~ keine Datei `{1}`
+
+another part has this reference too
+~ ein anderes Bauteil hat dieselbe Referenz
+
+the field `{NAME}` does not say which model of `{library}`
+~ das Feld `{NAME}` sagt nicht, welches Modell aus `{library}`
+
+`{library}` has no model `{base_name}`
+~ `{library}` hat kein Modell `{base_name}`
+
+it has no simulation model
+~ es hat kein Simulationsmodell
+
+unknown model `{device} {1}`
+~ unbekanntes Modell `{device} {1}`
+
+# ---- fields
+
+expected `name=value` at `{rest}`
+~ `name=value` erwartet bei `{rest}`
+
+expected `pin=name` at `{word}`
+~ `pin=name` erwartet bei `{word}`
+
+`{value}` is no value
+~ `{value}` ist kein Wert
+
+# ---- give
+
+{shown} describes the pins of a chip for fast signals (IBIS), not what the chip does
+~ {shown} beschreibt die Pins eines Chips für schnelle Signale (IBIS), nicht was der Chip tut
+
+can't read {shown}: {e}
+~ {shown} ist nicht lesbar: {e}
+
+{shown} is locked by its maker, so that only one program can read it. Ask for a file without encryption
+~ {shown} ist vom Hersteller gesperrt, sodass nur ein Programm es lesen kann. Fragen Sie nach einer Datei ohne Verschlüsselung
+
+{shown} has no model for SPICE in it
+~ {shown} enthält kein Modell für SPICE
+
+this part has no symbol
+~ dieses Bauteil hat kein Symbol
+
+the model has no pin '{joint}'
+~ das Modell hat keinen Pin „{joint}“
+
+the part has no pin {number}
+~ das Bauteil hat keinen Pin {number}
+
+# ---- kind
+
+Coupled inductors
+~ Gekoppelte Spulen
+
+Transmission line
+~ Übertragungsleitung
+
+NPN transistor
+~ NPN-Transistor
+
+PNP transistor
+~ PNP-Transistor
+
+N-channel JFET
+~ N-Kanal-JFET
+
+P-channel JFET
+~ P-Kanal-JFET
+
+N-channel MOSFET
+~ N-Kanal-MOSFET
+
+P-channel MOSFET
+~ P-Kanal-MOSFET
+
+N-channel MESFET
+~ N-Kanal-MESFET
+
+P-channel MESFET
+~ P-Kanal-MESFET
+
+Voltage source
+~ Spannungsquelle
+
+Current source
+~ Stromquelle
+
+Voltage source controlled by a voltage
+~ Spannungsgesteuerte Spannungsquelle
+
+Current source controlled by a current
+~ Stromgesteuerte Stromquelle
+
+Current source controlled by a voltage
+~ Spannungsgesteuerte Stromquelle
+
+Voltage source controlled by a current
+~ Stromgesteuerte Spannungsquelle
+
+Subcircuit
+~ Subcircuit
+
+Code model
+~ Code-Modell
+
+SPICE text
+~ SPICE-Text
+
+Ideal
+~ Ideal
+
+Formula
+~ Formel
+
+Potentiometer
+~ Potentiometer
+
+Characteristic impedance
+~ Wellenwiderstand
+
+Controlled by a voltage
+~ Spannungsgesteuert
+
+Controlled by a current
+~ Stromgesteuert
+
+Gummel-Poon
+~ Gummel-Poon
+
+HICUM level 2
+~ HICUM Level 2
+
+Shichman-Hodges
+~ Shichman-Hodges
+
+Parker-Skellern
+~ Parker-Skellern
+
+Statz
+~ Statz
+
+Ytterdal
+~ Ytterdal
+
+Power MOSFET (VDMOS)
+~ Leistungs-MOSFET (VDMOS)
+
+Classical quadratic (MOS1)
+~ Klassisch quadratisch (MOS1)
+
+Grove-Frohman (MOS2)
+~ Grove-Frohman (MOS2)
+
+Sine
+~ Sinus
+
+Pulse
+~ Puls
+
+Exponential
+~ Exponentiell
+
+Amplitude modulation
+~ Amplitudenmodulation
+
+Frequency modulation
+~ Frequenzmodulation
+
+Piecewise linear
+~ Stückweise linear
+
+White noise
+~ Weißes Rauschen
+
+Pink noise (1/f)
+~ Rosa Rauschen (1/f)
+
+Burst noise
+~ Burst-Rauschen
+
+Random, uniform
+~ Zufällig, gleichverteilt
+
+Random, Gaussian
+~ Zufällig, gaußverteilt
+
+Random, exponential
+~ Zufällig, exponentialverteilt
+
+Random, Poisson
+~ Zufällig, poissonverteilt
+
+Device
+~ Gerät
+
+DC driver
+~ DC-Treiber
+
+Rectangular wave driver
+~ Rechtecktreiber
+
+Random bits driver
+~ Treiber für zufällige Bits
+
+# ---- laid
+
+{1} has no pad {2} on the board
+~ {1} hat auf der Leiterplatte kein Pad {2}
+
+{name} is more than one net on the board, so its copper is left out. Update the board from the schematic
+~ {name} ist auf der Leiterplatte mehr als ein Netz, deshalb ist sein Kupfer weggelassen. Aktualisieren Sie die Leiterplatte aus dem Schaltplan
+
+{other} and {name} are one net on the board. Update the board from the schematic
+~ {other} und {name} sind auf der Leiterplatte ein Netz. Aktualisieren Sie die Leiterplatte aus dem Schaltplan
+
+{all} is not on the board
+~ {all} ist nicht auf der Leiterplatte
+
+{all} are not on the board
+~ {all} sind nicht auf der Leiterplatte
+
+{all} are not joined by copper all the way yet. They count as joined here
+~ {all} sind noch nicht durchgehend mit Kupfer verbunden. Hier zählen sie als verbunden
+
+No copper joins {name} to {1} yet. It counts as joined here
+~ Kein Kupfer verbindet {name} mit {1}. Hier zählt es als verbunden
+
+{all} is not filled with copper yet, so nothing is lost there
+~ {all} ist noch nicht mit Kupfer gefüllt, deshalb geht dort nichts verloren
+
+{all} are not filled with copper yet, so nothing is lost there
+~ {all} sind noch nicht mit Kupfer gefüllt, deshalb geht dort nichts verloren
+
+{a}, {b}, {c} and {1} more
+~ {a}, {b}, {c} und {1} weitere
+
+# ---- library
+
+{1} includes `{name}`, which is missing
+~ {1} bindet `{name}` ein, was fehlt
+
+# ---- measure
+
+`{key}` needs a number, found `{text}`
+~ `{key}` braucht eine Zahl, gefunden wurde `{text}`
+
+`{key}` needs a count
+~ `{key}` braucht eine Anzahl
+
+`{text}` needs a value to reach, as in `V(out)=1`
+~ `{text}` braucht einen Zielwert, wie in `V(out)=1`
+
+a signal is missing
+~ ein Signal fehlt
+
+this measures nothing
+~ das misst nichts
+
+`{what}` needs `at=` or `when`
+~ `{what}` braucht `at=` oder `when`
+
+`trig` needs `targ`
+~ `trig` braucht `targ`
+
+this kind of measurement is not known
+~ diese Art von Messung ist nicht bekannt
+
+`{signal}` is not known
+~ `{signal}` ist nicht bekannt
+
+`{1}` never gets there
+~ `{1}` kommt nie dorthin
+
+there are no results in this range
+~ in diesem Bereich gibt es keine Ergebnisse
+
+there are no results at this place
+~ an dieser Stelle gibt es keine Ergebnisse
+
+# ---- model
+
+unknown parameter `{name}`
+~ unbekannter Parameter `{name}`
+
+the model has no pin `{name}`
+~ das Modell hat keinen Pin `{name}`
+
+# ---- nodes
+
+a group without nodes
+~ eine Gruppe ohne Knoten
+
+`{c}` does not fit into the pattern `{pattern}`
+~ `{c}` passt nicht in das Muster `{pattern}`
+
+the pattern `{pattern}` ends too early
+~ das Muster `{pattern}` endet zu früh
+
+the pattern `{pattern}` is for {some} nodes, but there are {all}
+~ das Muster `{pattern}` ist für {some} Knoten, aber es gibt {all}
+
+# ---- pin
+
+the field `{LIBRARY}` does not say which IBIS file
+~ das Feld `{LIBRARY}` sagt nicht, welche IBIS-Datei
+
+no file `{library}`
+~ keine Datei `{library}`
+
+can't read `{library}`: {e}
+~ `{library}` ist nicht lesbar: {e}
+
+`{library}` is no IBIS file
+~ `{library}` ist keine IBIS-Datei
+
+a pair of pins by an IBIS file can't be simulated yet, one pin can
+~ ein Paar von Pins aus einer IBIS-Datei lässt sich noch nicht simulieren, ein einzelner Pin schon
+
+the field `{NAME}` does not say which chip of `{library}`
+~ das Feld `{NAME}` sagt nicht, welcher Chip aus `{library}`
+
+`{library}` has no chip `{chip}`
+~ `{library}` hat keinen Chip `{chip}`
+
+`{1}` has no pin `{2}`
+~ `{1}` hat keinen Pin `{2}`
+
+`{library}` has no model `{wanted}`
+~ `{library}` hat kein Modell `{wanted}`
+
+`{v}` is no value for `{name}`
+~ `{v}` ist kein Wert für `{name}`
+
+`{name}` has to say how long or how fast
+~ `{name}` muss angeben, wie lange oder wie schnell
+
+unknown model `IBIS {other}`
+~ unbekanntes Modell `IBIS {other}`
+
+`{name}` is not used for a pin of an IBIS file
+~ `{name}` wird für einen Pin einer IBIS-Datei nicht verwendet
+
+`{wanted}` of `{library}`: {e}
+~ `{wanted}` aus `{library}`: {e}
+
+# ---- run
+
+`{line}`: {e}
+~ `{line}`: {e}
+
+`{name}`: {error}
+~ `{name}`: {error}
+
+`{command}` is not an analysis that is known
+~ `{command}` ist keine bekannte Analyse
+
+# ---- several
+
+`{base_name}` has parameters, so it can't be there for each unit
+~ `{base_name}` hat Parameter, deshalb kann es nicht für jede Einheit da sein
+
+`{base_name}` has no pin `{pin}` that its units could share
+~ `{base_name}` hat keinen Pin `{pin}`, den sich seine Einheiten teilen könnten
+
+`{base_name}` has no pin `{pin}`
+~ `{base_name}` hat keinen Pin `{pin}`
+
+two pins of a unit go to `{pin}` of `{base_name}`
+~ zwei Pins einer Einheit gehen zu `{pin}` von `{base_name}`
+
+the shared pin `{pin}` is there more than once
+~ der gemeinsame Pin `{pin}` ist mehr als einmal da
+
+no unit has the shared pin `{pin}`
+~ keine Einheit hat den gemeinsamen Pin `{pin}`
+
+no unit has the pin `{pin}` of `{base_name}`
+~ keine Einheit hat den Pin `{pin}` von `{base_name}`
+
+no unit has a pin of its own
+~ keine Einheit hat einen eigenen Pin
+
+# ---- signal
+
+there is no net `{name}`
+~ es gibt kein Netz `{name}`
+
+there is no net `{text}`
+~ es gibt kein Netz `{text}`
+
+`{text}` needs a pin, as in `V({text}:1)`
+~ `{text}` braucht einen Pin, wie in `V({text}:1)`
+
+there is no part `{text}`
+~ es gibt kein Bauteil `{text}`
+
+the current of `{text}` is not known
+~ der Strom von `{text}` ist nicht bekannt
+
+small signals have no power
+~ Kleinsignale haben keine Leistung
+
+the power of `{text}` is not known
+~ die Leistung von `{text}` ist nicht bekannt
+
+a bracket after `{word}` is not closed
+~ eine Klammer nach `{word}` ist nicht geschlossen
+
+this formula cannot be read
+~ diese Formel ist nicht lesbar
+
+`{of}` needs real values, such as `mag(...)`
+~ `{of}` braucht reelle Werte, etwa `mag(...)`
+
+`{name}` needs {count} values
+~ `{name}` braucht {count} Werte
+
+there is no function `{name}`
+~ es gibt keine Funktion `{name}`
+
+# ---- sum
+
+at rest
+~ in Ruhe
+
+least
+~ Minimum
+
+most
+~ Maximum
+
+average
+~ Mittelwert
+
+at the end
+~ am Ende
+
+highest
+~ Spitze
+
+at
+~ bei
+
+from
+~ von
+
+up to
+~ bis
+
+# ---- logic
+
+the logic chip {name} with the levels and delays that its family usually has
+~ der Logikchip {name} mit den Pegeln und Verzögerungen, die seine Familie üblicherweise hat
+
+{says}, on {OWN_SUPPLY} V of its own because its supply isn't drawn
+~ {says}, an eigenen {OWN_SUPPLY} V, da seine Versorgung nicht gezeichnet ist
+
+# ---- mod
+
+a common LED of {volts} V
+~ eine übliche LED mit {volts} V
+
+a common comparator with an open output
+~ ein üblicher Komparator mit offenem Ausgang
+
+a common comparator
+~ ein üblicher Komparator
+
+an operational amplifier of {1} MHz, as the data sheet of {name} says
+~ ein Operationsverstärker mit {1} MHz, wie das Datenblatt von {name} angibt
+
+a common operational amplifier of 1 MHz
+~ ein üblicher Operationsverstärker mit 1 MHz
+
+a battery of {volts} V with {ohms} Ω inside
+~ eine Batterie mit {volts} V und {ohms} Ω Innenwiderstand
+
+a fuse that is whole, of 50 mΩ
+~ eine intakte Sicherung mit 50 mΩ
+
+a ferrite bead of 0.1 Ω, without what it does to noise
+~ eine Ferritperle mit 0,1 Ω, ohne ihre Wirkung auf Störungen
+
+a resistor of {ohms} Ω, as it is at 25 °C
+~ ein Widerstand mit {ohms} Ω, wie er bei 25 °C ist
+
+a resistor of {1} kΩ, as it is in dim light of ten lux
+~ ein Widerstand mit {1} kΩ, wie er bei schwachem Licht von zehn Lux ist
+
+{1} set to the middle
+~ {1}, in Mittelstellung
+
+# ---- package
+
+two
+~ zwei
+
+three
+~ drei
+
+four
+~ vier
+
+a rectifier of {1} common silicon diodes
+~ ein Gleichrichter aus {1} üblichen Siliziumdioden
+
+{1} common LEDs in one package
+~ {1} übliche LEDs in einem Gehäuse
+
+{1} resistors of {2}Ω in one package
+~ {1} Widerstände mit {2}Ω in einem Gehäuse
+
+{n} common diodes that hold {volts} V in one package
+~ {n} übliche Dioden, die {volts} V halten, in einem Gehäuse
+
+{n} common Schottky diodes in one package
+~ {n} übliche Schottky-Dioden in einem Gehäuse
+
+{n} common silicon diodes in one package
+~ {n} übliche Siliziumdioden in einem Gehäuse
+
+two common {1} transistors as a current mirror
+~ zwei übliche {1}-Transistoren als Stromspiegel
+
+a common IGBT
+~ ein üblicher IGBT
+
+{says} with {base} kΩ in its base and {emitter} kΩ to its emitter
+~ {says} mit {base} kΩ in der Basis und {emitter} kΩ zum Emitter
+
+{says} with {base} kΩ in its base
+~ {says} mit {base} kΩ in der Basis
+
+{says} with {base} kΩ in each base and {emitter} kΩ to each emitter
+~ {says} mit {base} kΩ in jeder Basis und {emitter} kΩ zu jedem Emitter
+
+{says} with {base} kΩ in each base
+~ {says} mit {base} kΩ in jeder Basis
+
+{says}, which is a guess
+~ {says}, was geschätzt ist
+
+a common {1} Darlington transistor
+~ ein üblicher {1}-Darlington-Transistor
+
+a common {1} transistor
+~ ein üblicher {1}-Transistor
+
+a common {first} and a common {last} Darlington transistor
+~ ein üblicher {first}- und ein üblicher {last}-Darlington-Transistor
+
+a common {first} and a common {last} transistor
+~ ein üblicher {first}- und ein üblicher {last}-Transistor
+
+{1}, in this order
+~ {1}, in dieser Reihenfolge
+
+{1} common {2} Darlington transistors in one package
+~ {1} übliche {2}-Darlington-Transistoren in einem Gehäuse
+
+{1} common {2} transistors in one package
+~ {1} übliche {2}-Transistoren in einem Gehäuse
+
+a common {1}-channel JFET that turns off at 2 V
+~ ein üblicher {1}-Kanal-JFET, der bei 2 V sperrt
+
+{says} of {1}Ω
+~ {says} mit {1}Ω
+
+a common {1}-channel transistor
+~ ein üblicher {1}-Kanal-Transistor
+
+a common {1}-channel and a common {2}-channel transistor
+~ ein üblicher {1}-Kanal- und ein üblicher {2}-Kanal-Transistor
+
+{1} common {2}-channel transistors
+~ {1} übliche {2}-Kanal-Transistoren
+
+{1} in one package
+~ {1} in einem Gehäuse
+
+{many} Darlington transistors that pull down, with their diodes, with {ohms} kΩ at each input
+~ {many} Darlington-Transistoren, die nach unten ziehen, mit ihren Dioden, mit {ohms} kΩ an jedem Eingang
+
+{many} Darlington transistors that pull up, with {ohms} kΩ at each input
+~ {many} Darlington-Transistoren, die nach oben ziehen, mit {ohms} kΩ an jedem Eingang
+
+# ---- power
+
+{says}. What its pins {1} do is left out
+~ {says}. Was die Pins {1} tun, ist weggelassen
+
+a reference that holds {volts} V
+~ eine Referenz, die {volts} V hält
+
+a reference that holds {volts} V at its third pin
+~ eine Referenz, die {volts} V an ihrem dritten Pin hält
+
+a module that makes {volts} of up to {1} A out of {usual} V, apart from its input
+~ ein Modul, das {volts} mit bis zu {1} A aus {usual} V erzeugt, getrennt von seinem Eingang
+
+{says}, without regulation
+~ {says}, ohne Regelung
+
+{says}, switched on and off by its own pin
+~ {says}, über einen eigenen Pin ein- und ausgeschaltet
+
+a regulator that makes what {1} µA drop at its resistor
+~ ein Regler, der erzeugt, was {1} µA an seinem Widerstand abfallen lassen
+
+a regulator that holds {volts} V at the pin that sets its voltage
+~ ein Regler, der {volts} V an dem Pin hält, der seine Spannung festlegt
+
+a common regulator that makes {1} V
+~ ein üblicher Regler, der {1} V erzeugt
+
+{says} and resists {1} Ω, for {2} A
+~ {says} und hat {1} Ω Widerstand, für {2} A
+
+{says} and needs {loses} V more, for {1} A
+~ {says} und braucht {loses} V mehr, für {1} A
+
+a common step-up converter that makes {volts} V at its output
+~ ein üblicher Aufwärtswandler, der {volts} V am Ausgang erzeugt
+
+a common step-up converter that holds {volts} V at its feedback pin
+~ ein üblicher Aufwärtswandler, der {volts} V an seinem Feedback-Pin hält
+
+a common step-down converter that makes {volts} V at its output
+~ ein üblicher Abwärtswandler, der {volts} V am Ausgang erzeugt
+
+a common step-down converter that holds {volts} V at its feedback pin
+~ ein üblicher Abwärtswandler, der {volts} V an seinem Feedback-Pin hält
+
+{says}, switches at {often} kHz, which is a guess, and gives {most} A
+~ {says}, schaltet mit {often} kHz, was geschätzt ist, und liefert {most} A
+
+{says}, switches at {often} kHz and gives {most} A
+~ {says}, schaltet mit {often} kHz und liefert {most} A
+
+{says}. It starts from zero, so it needs a transient analysis
+~ {says}. Er beginnt bei null, deshalb braucht er eine Transientenanalyse
+
+a converter that makes {volts} V of up to {most} A, without the ripple of its switching
+~ ein Wandler, der {volts} V mit bis zu {most} A erzeugt, ohne den Ripple seines Schaltens
+
+a converter that holds {volts} V at its feedback pin, of up to {most} A, without the ripple of its switching
+~ ein Wandler, der {volts} V an seinem Feedback-Pin hält, mit bis zu {most} A, ohne den Ripple seines Schaltens
+
+# ---- vary
+
+in at {source}
+~ hinein an {source}
+
+there is no source {source}
+~ es gibt keine Quelle {source}
+
+{v} °C
+~ {v} °C
+
+{name} has no value that can be changed
+~ {name} hat keinen Wert, der sich ändern lässt
+
+{1} = {2}
+~ {1} = {2}
+
+`{1}` is no value
+~ `{1}` ist kein Wert
+
+say 2 to 200 steps
+~ geben Sie 2 bis 200 Schritte an
+
+say some values, such as 1k,2k,5k
+~ geben Sie Werte an, etwa 1k,2k,5k
+
+case {1}
+~ Fall {1}
 
 # ---- look
 
@@ -23825,6 +28063,73 @@ Vias between layers {1} and vias between layers {2} can't be on one board: the l
 The laser vias between layers {1} are {2} mm deep but only {3} mm wide. A laser hole can't be deeper than wide: take a stack with less between these layers
 ~ Die Laservias zwischen den Lagen {1} sind {2} mm tief, aber nur {3} mm breit. Eine Laserbohrung darf nicht tiefer als breit sein: einen Lagenaufbau mit weniger zwischen diesen Lagen nehmen
 
+# ---- find
+
+you keep it
+~ Sie behalten es
+
+{n} gates
+~ {n} Gatter
+
+{n} channels
+~ {n} Kanäle
+
+{n} inputs of a gate
+~ {n} Eingänge eines Gatters
+
+{n} resistors in one case
+~ {n} Widerstände in einem Gehäuse
+
+{n} ends of a resistor
+~ {n} Enden eines Widerstands
+
+{n} pins of an FPGA
+~ {n} Pins eines FPGA
+
+{n} pairs of an FPGA
+~ {n} Paare eines FPGA
+
+{n} pins that you named
+~ {n} von Ihnen genannte Pins
+
+another part touches one of its pins in the schematic
+~ ein anderes Bauteil berührt im Schaltplan einen seiner Pins
+
+pin {1} ({2}) of {3}
+~ Pin {1} ({2}) von {3}
+
+resistor {n} in {reference}
+~ Widerstand {n} in {reference}
+
+line {line} in block {block} of {reference}
+~ Leitung {line} in Block {block} von {reference}
+
+line {line} of {reference}
+~ Leitung {line} von {reference}
+
+pair {pair} in bank {bank} of {reference}
+~ Paar {pair} in Bank {bank} von {reference}
+
+# ---- lib
+
+Swap gates and pins
+~ Gatter und Pins tauschen
+
+{1} and {2} change places
+~ {1} und {2} tauschen die Plätze
+
+What was on {1} is on {2}
+~ Was an {1} war, ist an {2}
+
+nothing says that {a} and {b} do the same
+~ nichts sagt, dass {a} und {b} dasselbe tun
+
+{says}. {1}: {2}
+~ {says}. {1}: {2}
+
+{count} times {words}
+~ {count} Mal {words}
+
 # ---- acts
 
 {name} comes without its footprint: {e}
@@ -23921,16 +28226,8 @@ track
 via
 ~ Via
 
-drawing
-~ Zeichnung
-
 zone
 ~ Kupferfläche
-
-# ---- lib
-
-Update from schematic
-~ Aus Schaltplan aktualisieren
 
 # ---- report
 
