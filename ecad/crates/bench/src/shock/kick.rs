@@ -250,10 +250,10 @@ fn switches(ground: &Ground, wired: &HashMap<u32, Fit>, steppers: &[Stepper], ne
 /// A diode that is sold everywhere, for a current that comes for an instant again and again.
 fn diode(amps: f64, volts: f64) -> Said {
     match (amps, volts) {
-        (a, v) if a <= 0.15 && v <= 60.0 => "1N4148W".into(),
-        (a, v) if a <= 1.0 && v <= 30.0 => "SS14".into(),
-        (a, _) if a <= 1.0 => "M7 (1N4007)".into(),
-        (a, v) if a <= 3.0 && v <= 30.0 => "SS34".into(),
+        (a, v) if a <= 0.15 && v <= 60.0 => Said::same("1N4148W"),
+        (a, v) if a <= 1.0 && v <= 30.0 => Said::same("SS14"),
+        (a, _) if a <= 1.0 => Said::same("M7 (1N4007)"),
+        (a, v) if a <= 3.0 && v <= 30.0 => Said::same("SS34"),
         _ => say!("diode for {} and more than {} V", crate::amps(amps), crate::three(1.3 * volts)),
     }
 }

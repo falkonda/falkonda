@@ -9,7 +9,7 @@ mod shapes;
 #[cfg(test)]
 mod tests;
 
-use ecad_say::{Said, word};
+use ecad_say::{Said, say};
 use crate::design::{Design, Unit};
 use ecad_geom::Vec2;
 use lines::{Lines, Words, number, section};
@@ -153,7 +153,7 @@ impl Reader {
             }
             match self.item(&name, kind, &mut w) {
                 Some(item) => self.design.items.push(item),
-                None => self.skip(word!("drawings")),
+                None => self.skip(say!("drawings")),
             }
         }
     }

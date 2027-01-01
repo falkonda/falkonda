@@ -115,7 +115,7 @@ pub(crate) fn solve(text: &str, seconds: f64, volts: &[&str], amps: &[&str]) -> 
         probes.push(simulation.current(name).ok_or_else(|| Said::name(format!("no element {name}")))?);
     }
     let analysis = netlist.analyses().map_err(|e| Said::name(e.to_string()))?;
-    let analysis = analysis.into_iter().next().ok_or("no analysis")?;
+    let analysis = analysis.into_iter().next().ok_or(Said::same("no analysis"))?;
     let results = match simulation.run(&analysis, &probes, &mut |_| true) {
         Ok(results) => results,
         Err(Error::Partly(why, _)) => return Err(why.said()),

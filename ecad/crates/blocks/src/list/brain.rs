@@ -256,7 +256,7 @@ pub fn page(brain: &Brain, given: &[Given], legs: &Legs) -> Result<Ready, Refusa
                 p.hang(V33, vec![(resistor("10k", "Start resistor", why), net(name))])?;
             }
             usb("22", "damps the edges on the data line of USB. The maker suggests to begin with 22 or 33 ohm", &mut p)?;
-            check.push("Leave the end of the module with the antenna at the edge of the board, without copper below and beside it.".into());
+            check.push(Said::same("Leave the end of the module with the antenna at the edge of the board, without copper below and beside it."));
         }
         Kind::Rp2040 => {
             let v11 = To::Supply("power:+1V1");

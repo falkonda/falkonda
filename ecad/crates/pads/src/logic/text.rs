@@ -1,6 +1,6 @@
 //! Reads schematics that PADS Logic exports as text (`.txt`), also those of other programs.
 
-use ecad_say::word;
+use ecad_say::say;
 use super::design::*;
 use ecad_geom::{Pt, pt};
 use ecad_import::letters;
@@ -343,7 +343,7 @@ impl Reader {
             let words: Vec<&str> = line.split_whitespace().collect();
             let n: Vec<i32> = words.iter().skip(2).map_while(|w| number(w)).collect();
             if n.len() < 3 {
-                self.design.skip(word!("drawings"));
+                self.design.skip(say!("drawings"));
                 continue;
             }
             let pieces = self.pieces(n[2].max(0) as usize);
@@ -375,7 +375,7 @@ impl Reader {
             let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((&line, ""));
             let (n, _) = split(rest);
             if n.len() < 10 {
-                self.design.skip(word!("drawings of symbols"));
+                self.design.skip(say!("drawings of symbols"));
                 continue;
             }
             let count = |i: usize| n[i].max(0) as usize;
@@ -428,7 +428,7 @@ impl Reader {
             let words: Vec<&str> = line.split_whitespace().collect();
             let n: Vec<i32> = words.iter().skip(2).map_while(|w| number(w)).collect();
             if n.len() < 3 {
-                self.design.skip(word!("types of parts"));
+                self.design.skip(say!("types of parts"));
                 continue;
             }
             let mut out = Type {
@@ -591,7 +591,7 @@ impl Reader {
             let (name, kind) = (words.next().unwrap_or_default(), words.next().unwrap_or_default());
             let n: Vec<i32> = words.map_while(number).collect();
             if n.len() < 11 {
-                self.design.skip(word!("parts"));
+                self.design.skip(say!("parts"));
                 continue;
             }
             self.fonts();
@@ -620,11 +620,11 @@ impl Reader {
         while let Some(line) = self.next() {
             let words: Vec<&str> = line.split_whitespace().collect();
             let [key, name, count] = words[..] else {
-                self.design.skip(word!("buses"));
+                self.design.skip(say!("buses"));
                 continue;
             };
             let Some(count) = number(count).filter(|c| *c >= 2) else {
-                self.design.skip(word!("buses"));
+                self.design.skip(say!("buses"));
                 continue;
             };
             let bus = Bus {
@@ -633,7 +633,7 @@ impl Reader {
                 corners: self.points(count as usize),
             };
             if bus.corners.len() != count as usize {
-                self.design.skip(word!("buses"));
+                self.design.skip(say!("buses"));
             }
             if bus.corners.len() > 1 {
                 self.sheet().buses.push(bus);
@@ -649,7 +649,7 @@ impl Reader {
             let (key, net, kind) = (word(), word(), word());
             let n: Vec<i32> = words.map_while(number).collect();
             if n.len() < 4 {
-                self.design.skip(word!("signs of nets"));
+                self.design.skip(say!("signs of nets"));
                 continue;
             }
             let kind = match kind.as_str() {
@@ -667,7 +667,7 @@ impl Reader {
             let (key, rest) = line.split_once(char::is_whitespace).unwrap_or((&line, ""));
             match split(rest).0[..] {
                 [x, y, ..] => self.sheet().dots.push((key.to_owned(), pt(x, y))),
-                _ => self.design.skip(word!("dots on wires")),
+                _ => self.design.skip(say!("dots on wires")),
             }
         }
     }
@@ -688,7 +688,7 @@ impl Reader {
             let words: Vec<&str> = line.split_whitespace().collect();
             let count = words.get(2).and_then(|w| number(w)).unwrap_or_default();
             if words.len() < 3 || count < 1 {
-                self.design.skip(word!("wires"));
+                self.design.skip(say!("wires"));
                 continue;
             }
             let ends = [words[0].to_owned(), words[1].to_owned()];
@@ -706,7 +706,7 @@ impl Reader {
             let (beside, rest) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
             let (n, own) = split(rest);
             if n.len() < 4 {
-                self.design.skip(word!("names of nets"));
+                self.design.skip(say!("names of nets"));
                 continue;
             }
             let size = |i: usize| n.get(i).copied().unwrap_or_default();

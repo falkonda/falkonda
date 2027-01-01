@@ -125,7 +125,7 @@ impl Found {
             Ok(bytes)
         });
         match read {
-            Ok(bytes) if bytes.len() as u64 == LARGEST => self.leave(&name, TOO_LARGE),
+            Ok(bytes) if bytes.len() as u64 == LARGEST => self.leave(&name, Said::known(TOO_LARGE)),
             Ok(bytes) => {
                 self.add_at(&name, &bytes, depth);
                 // Libraries of the same name can be in several folders.
@@ -317,7 +317,7 @@ impl Found {
         }
         for i in 0..zip.len() {
             if self.size > MOST_IN_ALL {
-                return self.leave(file, TOO_LARGE);
+                return self.leave(file, Said::known(TOO_LARGE));
             }
             let mut content = Vec::new();
             let entry = zip.by_index(i).and_then(|f| Ok((f.name()?.into_owned(), f)));

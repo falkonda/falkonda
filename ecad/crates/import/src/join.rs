@@ -37,7 +37,7 @@ impl Import {
             pages.push((PathBuf::from(file), page));
         }
         let project = write::project(self, &name);
-        let project = Project::parse(&name, project.as_bytes()).ok_or("the project")?;
+        let project = Project::parse(&name, project.as_bytes()).ok_or(Said::same("the project"))?;
         let first = PathBuf::from(format!("{name}.kicad_sch"));
         let design = Design::assemble(project, &first, pages).map_err(|e| Said::of(&e))?;
         let components = design.components(&Nets::new(&design), Audience::Board);

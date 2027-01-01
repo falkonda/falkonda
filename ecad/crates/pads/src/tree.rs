@@ -1,6 +1,6 @@
 //! The part of a board that is a tree of words: layers, rules, attributes and films.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{Said, say};
 use crate::design::*;
 use crate::text::lines::number;
 use crate::text::{BASIC, unit};
@@ -118,7 +118,7 @@ impl Tree<'_> {
             for pair in design.all("DIF_PAIR") {
                 let mut nets = pair.all("NET").map(|n| n.value.clone());
                 let (Some(one), Some(two)) = (nets.next(), nets.next()) else {
-                    self.skip(word!("differential pairs of pins"));
+                    self.skip(say!("differential pairs of pins"));
                     continue;
                 };
                 let mut layers = Vec::new();

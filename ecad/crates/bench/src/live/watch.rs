@@ -2,7 +2,7 @@
 
 use super::tally::Count;
 use super::{Doing, Host, Live};
-use ecad_say::{Said, code, say};
+use ecad_say::{Said, say};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -72,7 +72,7 @@ impl Live {
             let Some(tally) = tally.as_mut() else { return Err(say!("it isn't counted")) };
             let seconds = tally.count.all_seconds();
             if !tell(seconds) {
-                return Err(code("stopped").into());
+                return Err(Said::same("stopped"));
             }
             if is_forever {
                 break Rhythm::Forever;

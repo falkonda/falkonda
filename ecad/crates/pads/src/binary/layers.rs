@@ -1,6 +1,6 @@
 //! Layers: what they are for and what they are made of.
 
-use ecad_say::word;
+use ecad_say::say;
 use super::file::{Record, list};
 use super::{Reader, length};
 use crate::design::*;
@@ -29,7 +29,7 @@ impl Reader<'_> {
         for (i, r) in all.iter().enumerate() {
             let flags = r.int(0);
             if flags & !(PARTS | POURED | HARMLESS) != 0 {
-                self.skip(word!("layers with a mark that is not known, perhaps planes shown as negatives"));
+                self.skip(say!("layers with a mark that is not known, perhaps planes shown as negatives"));
             }
             let kind = match r.int(2) {
                 0 => LayerKind::Unknown,

@@ -1,6 +1,6 @@
 //! Footprints, part types and parts.
 
-use ecad_say::{say, word};
+use ecad_say::say;
 use super::Reader;
 use super::lines::{Words, number};
 use crate::design::*;
@@ -248,7 +248,7 @@ impl Reader {
             let kind = w.word();
             let place = (w.number(), w.number(), w.number());
             let (Some(x), Some(y), Some(angle)) = place else {
-                self.skip(word!("parts"));
+                self.skip(say!("parts"));
                 continue;
             };
             let fixed = w.word() == "G";
