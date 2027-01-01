@@ -45,7 +45,26 @@ pub struct Drawing {
     pub ground_flag: Vec<At>,
     /// Short words above a group of parts.
     pub heads: Vec<(String, At)>,
+    /// A symbol, and the numbers of pins that bring a supply although it calls them plain outputs.
+    pub brings: Vec<(&'static str, &'static [&'static str])>,
     pub words: (String, At),
+}
+
+/// Makes plain outputs of a symbol to sources. Chips that run from them would else have none, and the sign for a source
+/// is no way out: two outputs on one net are a mistake too.
+fn bring(doc: &mut Doc, numbers: &[&str]) {
+    let mut open = vec![doc.root()];
+    while let Some(node) = open.pop() {
+        open.extend(doc.args(node).filter(|n| doc.head(*n).is_some()));
+        if doc.head(node) != Some("pin") {
+            continue;
+        }
+        let number = doc.find(node, "number").and_then(|n| doc.arg(n, 0)).map(|n| doc.text(n).into_owned());
+        let kind = doc.arg(node, 0).filter(|k| doc.raw(*k) == "output");
+        if let (Some(kind), true) = (kind, number.is_some_and(|n| numbers.contains(&&*n))) {
+            doc.set_atom(kind, "power_out");
+        }
+    }
 }
 
 /// Lines that fit on the page.
@@ -160,7 +179,11 @@ impl Drawing {
         for item in &items {
             if !symbols.contains_key(item.symbol) {
                 let found = libraries.symbol(item.symbol).map_err(|e| read(e.to_string()))?;
-                symbols.insert(item.symbol, found.doc);
+                let mut doc = found.doc;
+                for (_, numbers) in self.brings.iter().filter(|b| b.0 == item.symbol) {
+                    bring(&mut doc, numbers);
+                }
+                symbols.insert(item.symbol, doc);
             }
         }
         // Not next to the design: nothing there has a say in it.
