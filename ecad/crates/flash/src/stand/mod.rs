@@ -3,9 +3,15 @@
 //! board gets them too.
 
 pub mod board;
+#[cfg(unix)]
+mod esp;
+mod loader;
 pub mod probe;
 mod tap;
 mod wire;
 
 pub use board::{Board, Faults};
+#[cfg(unix)]
+pub use esp::StandInEsp;
+pub use loader::{End, StandInPort};
 pub use probe::{Shared, StandInProbe, lock};

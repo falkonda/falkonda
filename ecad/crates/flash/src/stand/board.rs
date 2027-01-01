@@ -1,7 +1,7 @@
 //! A board on a table that isn't there: a chip with its real program, from the simulation, and around it what a probe
 //! sees of it. So what we write to it is run as a processor does, and its flash is as slow and as strict as a real one.
 
-use ecad_mcu::{Arm, Chip, Core, Firmware, Halt, Stop};
+use ecad_mcu::{Arm, Chip, Core, Esp, Firmware, Halt, Stop};
 
 /// What a debugger reads and writes in the core itself (ARMv6-M and ARMv7-M, "Debug registers in the SCS").
 const DHCSR: u32 = 0xE000_EDF0;
@@ -54,18 +54,50 @@ pub struct Board {
     /// How many keys for its settings were right, and whether they are open.
     keys: usize,
     is_open: bool,
+    /// All of its flash from the first byte on, while a loader has it, and always for those that no probe can write here.
+    store: Vec<u8>,
+    /// Its own loader runs, not the program.
+    is_loading: bool,
+    /// There is nothing on it that could run.
+    is_blank: bool,
+}
+
+/// Bytes of the flash of this chip, or of the one beside it.
+pub fn size(chip: &Chip) -> u32 {
+    match chip {
+        Chip::Esp(kind) => kind.flash.unwrap_or(4 << 20) as u32,
+        Chip::Pico => 2 << 20,
+        _ => chip.flash().map_or(0, |f| f.1),
+    }
+}
+
+fn plain(bytes: Vec<u8>) -> Firmware {
+    Firmware { pieces: vec![(0, bytes)], is_plain: true, ..Firmware::default() }
 }
 
 impl Board {
     /// One with this program on it, or an empty one, and with a quartz of so many hertz.
     pub fn new(chip: Chip, program: Option<&Firmware>, quartz: Option<f64>) -> Result<Board, String> {
+        let mut store = Vec::new();
         let core = match (program, &chip) {
+            (None, Chip::Esp(kind)) => Core::Esp(Box::new(Esp::empty(*kind, quartz))),
+            // A jump to itself.
+            (None, Chip::Avr(_)) => chip.start(&plain(vec![0xFF, 0xCF]), quartz)?,
             (Some(firmware), _) => chip.start(firmware, quartz)?,
             (None, Chip::Stm32(c)) => Core::Arm(Box::new(Arm::new(&[], *c, quartz))),
             (None, Chip::Nrf(c)) => Core::Arm(Box::new(Arm::nrf(&[], *c, quartz, 0, &[]))),
             (None, Chip::Pico) => Core::Pico(Box::new(ecad_mcu::Pico::new(&[], 2 << 20, quartz))),
-            (None, _) => return Err("Only chips with a probe can be empty here.".to_owned()),
         };
+        if let Chip::Esp(_) | Chip::Avr(_) = &chip {
+            store = vec![0xFF; size(&chip) as usize];
+            for (at, bytes) in match (program, &chip) {
+                (Some(firmware), Chip::Esp(kind)) => Esp::for_flash(firmware, *kind)?,
+                (Some(firmware), _) => vec![(0, firmware.image(0, size(&chip) as usize))],
+                _ => Vec::new(),
+            } {
+                store[at as usize..][..bytes.len()].copy_from_slice(&bytes);
+            }
+        }
         let time = core.now();
         Ok(Board {
             chip,
@@ -84,6 +116,9 @@ impl Board {
             stops: 0,
             keys: 0,
             is_open: false,
+            store,
+            is_loading: false,
+            is_blank: program.is_none(),
         })
     }
 
@@ -100,6 +135,9 @@ impl Board {
     /// Time goes by, and the chip does what it does in it.
     pub fn pass(&mut self, seconds: f64) {
         self.time += seconds;
+        if self.is_loading || self.is_blank && !self.can_probe() {
+            return;
+        }
         if self.is_held {
             return self.core.rest(self.time);
         }
@@ -152,6 +190,60 @@ impl Board {
             Chip::Pico => (0x0BC1_2477, 0x0477_0031),
             _ => (0x2BA0_1477, 0x2477_0011),
         }
+    }
+
+    /// Whether a probe can hold and write this one here.
+    fn can_probe(&self) -> bool {
+        matches!(self.chip, Chip::Stm32(_) | Chip::Nrf(_) | Chip::Pico)
+    }
+
+    pub fn is_loading(&self) -> bool {
+        self.is_loading
+    }
+
+    /// Its own loader takes over.
+    pub fn enter(&mut self) {
+        if !std::mem::replace(&mut self.is_loading, true) && self.can_probe() {
+            let from = self.chip.flash().map_or(0, |f| f.0);
+            self.store = self.core.peek(0, from, size(&self.chip)).unwrap_or_else(|| vec![0xFF; size(&self.chip) as usize]);
+        }
+    }
+
+    /// The loader is done, and what is in the flash now begins.
+    pub fn leave(&mut self) {
+        if !std::mem::take(&mut self.is_loading) {
+            return;
+        }
+        self.is_blank = true;
+        if let Ok(core) = self.chip.start(&plain(crate::link::trimmed(self.store.clone())), self.quartz) {
+            (self.core, self.is_blank) = (core, false);
+            self.time = self.core.now();
+        } else if let Ok(empty) = Board::new(self.chip, None, self.quartz) {
+            self.core = empty.core;
+            self.time = self.core.now();
+        }
+    }
+
+    /// The flash as its loader has it.
+    pub fn store(&mut self) -> &mut Vec<u8> {
+        &mut self.store
+    }
+
+    pub fn erase(&mut self, at: u32, count: u32) -> bool {
+        let (at, count) = (at as usize, count as usize);
+        self.store.get_mut(at..at + count).map(|s| s.fill(0xFF)).is_some()
+    }
+
+    /// Writing only takes ones away.
+    pub fn burn(&mut self, at: u32, bytes: &[u8]) -> bool {
+        let worn = self.faults.worn;
+        let Some(to) = self.store.get_mut(at as usize..at as usize + bytes.len()) else { return false };
+        for (k, (to, from)) in to.iter_mut().zip(bytes).enumerate() {
+            if worn != Some(at + k as u32) {
+                *to &= from;
+            }
+        }
+        true
     }
 
     fn is_flash(&self, at: u32) -> bool {

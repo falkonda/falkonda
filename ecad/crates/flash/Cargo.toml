@@ -12,9 +12,12 @@ ecad-mcu.workspace = true
 # let us pass it on. Ours is in `probe/burn.rs`.
 probe-rs = { version = "0.32", default-features = false, features = ["cmsisdap_v1"] }
 espflash = { version = "4.7", default-features = false, features = ["serialport"] }
-serialport = { version = "4.10", default-features = false }
+serialport = { version = "4.10", default-features = false, features = ["usbportinfo-interface"] }
 nusb = "0.2"
 bitvec = "1"
+# Both only for the stand-in of an ESP32, which checks and unpacks as the real loader does.
+flate2 = "1"
+md-5 = "0.11"
 
 [lints]
 workspace = true

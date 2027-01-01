@@ -162,6 +162,11 @@ impl Esp {
         Ok(esp)
     }
 
+    /// One without any program.
+    pub fn empty(kind: EspKind, quartz: Option<f64>) -> Esp {
+        Esp::new(kind.model, &[], kind.flash.unwrap_or(4 << 20), quartz.unwrap_or(kind.model.quartz()))
+    }
+
     /// What goes into the flash of a real chip for a program: the same that starts here, in pieces. Where nothing is
     /// for at least a page of 4096 bytes, there is no piece, so that what the last program kept there stays.
     pub fn for_flash(firmware: &Firmware, kind: EspKind) -> Result<Vec<(u32, Vec<u8>)>, String> {
