@@ -40,7 +40,7 @@ fn keep(name: &str, s: Size, px: &[u8]) {
 /// A computer without a graphics card cannot run these; that is said, not hidden.
 fn card() -> Option<Draw> { card_for(wgpu::TextureFormat::Rgba8Unorm) }
 fn card_for(format: wgpu::TextureFormat) -> Option<Draw> {
-    match Gpu::alone(if std::env::var("THRIFTY").is_ok() { Power::Thrifty } else { Power::Fast }) {
+    match Gpu::new(&Gpu::instance(), None, if std::env::var("THRIFTY").is_ok() { Power::Thrifty } else { Power::Fast }) {
         Ok(g) => { eprintln!("on {} ({}, {})", g.card.name, g.card.kind, g.card.driver); Some(Draw::new(g, format)) }
         Err(e) => { eprintln!("not checked: {e}"); None }
     }

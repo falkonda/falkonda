@@ -10,6 +10,7 @@ description = "Small interface library: elements, layout, text, icons, input. Kn
 workspace = true
 
 [dependencies]
+ecad-keys = { workspace = true }
 fontdb = { version = "0.23", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
 harfrust = "0.7"
 skrifa = "0.42"

@@ -38,57 +38,25 @@ fn wait<T>(f: impl Future<Output = T>) -> T {
 /// WGPU_BACKEND asks for another way to the card, where the usual one does not work.
 fn backends() -> wgpu::Backends { wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY) }
 
-/// A way to the graphics cards, with the window they are to draw in.
-pub type Way = (wgpu::Instance, Option<wgpu::Surface<'static>>);
-/// A window that can be drawn in.
-pub trait Shows: wgpu::WindowHandle + wgpu::wgt::WgpuHasDisplayHandle + Clone + 'static {}
-impl<W: wgpu::WindowHandle + wgpu::wgt::WgpuHasDisplayHandle + Clone + 'static> Shows for W {}
-type Found = (wgpu::Instance, Option<wgpu::Surface<'static>>, Gpu);
-
-fn find(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, power: Power) -> Result<wgpu::Adapter, String> {
-    let pref = if power == Power::Fast { wgpu::PowerPreference::HighPerformance } else { wgpu::PowerPreference::LowPower };
-    let ask = |fallback| wait(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: pref, compatible_surface: surface, force_fallback_adapter: fallback, ..Default::default() }));
-    ask(false).or_else(|_| ask(true)).map_err(|e| format!("no graphics card can be used: {e}"))
-}
-
 impl Gpu {
-    /// A card for a program without a window.
-    pub fn alone(power: Power) -> Result<Self, String> {
-        let way = |b| { let d = wgpu::InstanceDescriptor { backends: b, ..wgpu::InstanceDescriptor::new_without_display_handle() }; Ok((wgpu::Instance::new(d), None)) };
-        Self::first(way(backends()), power, way).map(|w| w.2)
+    pub fn instance() -> wgpu::Instance {
+        let mut d = wgpu::InstanceDescriptor::new_without_display_handle();
+        d.backends = backends();
+        wgpu::Instance::new(d)
     }
 
-    /// The usual way to the cards from this window. Windows and macOS only let the thread of the window make it.
-    pub fn way<W: Shows>(window: &W) -> Result<Way, String> { Self::way_by(window, backends()) }
-    fn way_by<W: Shows>(window: &W, b: wgpu::Backends) -> Result<Way, String> {
-        let i = wgpu::Instance::new(wgpu::InstanceDescriptor { backends: b, ..wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window.clone())) });
-        let s = i.create_surface(window.clone()).map_err(|e| format!("nothing can be drawn in the window: {e}"))?;
-        Ok((i, Some(s)))
-    }
-    /// A card for this window, from what [`Gpu::way`] gave, and the way that led to it. Any thread can do this.
-    pub fn for_window<W: Shows>(usual: Result<Way, String>, window: &W, power: Power) -> Result<(wgpu::Instance, wgpu::Surface<'static>, Self), String> {
-        let (i, s, g) = Self::first(usual, power, |b| Self::way_by(window, b))?;
-        Ok((i, s.ok_or("the window is gone")?, g))
-    }
-
-    /// The usual way first. Cards from before about 2012 only know OpenGL: there Vulkan finds no card at all, or lets the processor draw,
-    /// which is far slower. OpenGL is only looked at then, as that takes time and could wake a sleeping card.
-    fn first(usual: Result<Way, String>, power: Power, other: impl Fn(wgpu::Backends) -> Result<Way, String>) -> Result<Found, String> {
-        let look = |way: Result<Way, String>| { let (i, s) = way?; let a = find(&i, s.as_ref(), power)?; let real = a.get_info().device_type != wgpu::DeviceType::Cpu; Ok::<_, String>((i, s, a, real)) };
-        let usual = look(usual);
-        // Windows always has DirectX, and lets no other thread make a way to the window
-        if cfg!(target_os = "linux") && wgpu::Backends::from_env().is_none() && !matches!(&usual, Ok(u) if u.3) && let Ok((i, s, a, real)) = look(other(wgpu::Backends::GL)) && (real || usual.is_err()) {
-            match Self::of(a) { Ok(g) => return Ok((i, s, g)), Err(e) if usual.is_err() => return Err(e), Err(_) => {} }
-        }
-        let (i, s, a, _) = usual?;
-        Ok((i, s, Self::of(a)?))
+    /// The same for a program with a window; the handle leads to its screen.
+    pub fn instance_for(screen: Box<dyn wgpu::wgt::WgpuHasDisplayHandle>) -> wgpu::Instance {
+        let mut d = wgpu::InstanceDescriptor::new_with_display_handle(screen);
+        d.backends = backends();
+        wgpu::Instance::new(d)
     }
 
     /// `surface` is the window it has to be able to draw to.
     pub fn new(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, power: Power) -> Result<Self, String> {
-        Self::of(find(instance, surface, power)?)
-    }
-    fn of(adapter: wgpu::Adapter) -> Result<Self, String> {
+        let pref = if power == Power::Fast { wgpu::PowerPreference::HighPerformance } else { wgpu::PowerPreference::LowPower };
+        let ask = |fallback| wait(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: pref, compatible_surface: surface, force_fallback_adapter: fallback, ..Default::default() }));
+        let adapter = ask(false).or_else(|_| ask(true)).map_err(|e| format!("no graphics card can be used: {e}"))?;
         let info = adapter.get_info();
         // never more than the card has: one with OpenGL 3.3 has no compute shaders, and needs none here
         let have = adapter.limits();

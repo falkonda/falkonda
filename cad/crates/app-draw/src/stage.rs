@@ -4,7 +4,6 @@ use crate::room::{Room, Spot};
 use crate::{Gpu, Size};
 use app_stage::{EdgeLine, Item, Mesh, Mode, Print, Scene, corner};
 use kern_math::{Aabb3, Point3, Transform, Vec3};
-use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use wgpu::*;
 
@@ -21,12 +20,7 @@ struct Slot { turn: (u64, u64, u64, u64, u64), faces: bool, edges: bool }
 /// How an item is drawn in this frame.
 struct Way { /** Its shape on the card, or none for the box around it. */ kin: Option<u64>, /** Neither outside of the picture nor too small to be seen. */ seen: bool, /** Large enough for lines. */ lines: bool, bent: bool, /** See [`Item::parts`]. */ parts: Option<Vec<std::ops::Range<u32>>> }
 struct Views { size: Size, color: TextureView, depth: TextureView, out: TextureView, normal: TextureView, deep: TextureView, a: TextureView, b: TextureView, dark: BindGroup, blur_a: BindGroup, blur_b: BindGroup, mesh: BindGroup }
-/// The programs for the card, first those that every part needs. Old cards take a tenth of a second and more for each,
-/// so each is made when it is needed first, or while nobody waits: see [`Stage::warm`].
-#[derive(Clone, Copy, Debug)]
-enum Pipe { Back, Solid, Edge, Low, SpreadX, SpreadY, Floor, Deep, Dark, BlurX, BlurY, Free, FreeTop, Sheet, SheetTop, GlassBack, GlassFront, OnlyDepth, Hidden, Skin, Cap, Wipe }
-const PIPES: [Pipe; 22] = { use Pipe::*; [Back, Solid, Edge, Low, SpreadX, SpreadY, Floor, Deep, Dark, BlurX, BlurY, Free, FreeTop, Sheet, SheetTop, GlassBack, GlassFront, OnlyDepth, Hidden, Skin, Cap, Wipe] };
-struct Pipes { d: Device, m: ShaderModule, layouts: [PipelineLayout; 4], made: [OnceCell<RenderPipeline>; PIPES.len()] }
+struct Pipes { deep: RenderPipeline, dark: RenderPipeline, blur_x: RenderPipeline, blur_y: RenderPipeline, low: RenderPipeline, spread_x: RenderPipeline, spread_y: RenderPipeline, back: RenderPipeline, floor: RenderPipeline, solid: RenderPipeline, skin: RenderPipeline, cap: RenderPipeline, wipe: RenderPipeline, edge: RenderPipeline, hidden: RenderPipeline, glass_back: RenderPipeline, glass_front: RenderPipeline, only_depth: RenderPipeline, free: RenderPipeline, free_top: RenderPipeline, sheet: RenderPipeline, sheet_top: RenderPipeline }
 
 pub struct Stage {
     p: Pipes, item_l: BindGroupLayout, pic_l: BindGroupLayout, frame: Buffer, frame_g: BindGroup,
@@ -55,7 +49,7 @@ impl Stage {
         let m = d.create_shader_module(ShaderModuleDescriptor { label: Some("stage"), source: ShaderSource::Wgsl(look.into()) });
         // a pass only has to bring what its shader reads
         let layout = |item: bool, pic: bool| d.create_pipeline_layout(&PipelineLayoutDescriptor { label: Some("stage"), bind_group_layouts: &[Some(&frame_l), item.then_some(&item_l), pic.then_some(&pic_l)], immediate_size: 0 });
-        let p = Pipes { d: d.clone(), m, layouts: [layout(false, false), layout(true, false), layout(false, true), layout(true, true)], made: Default::default() };
+        let p = pipes(d, &m, &[layout(false, false), layout(true, false), layout(false, true), layout(true, true)]);
         let sampler = d.create_sampler(&SamplerDescriptor { mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, mipmap_filter: MipmapFilterMode::Linear, anisotropy_clamp: 8, ..Default::default() });
         let uniform = |label, size| d.create_buffer(&BufferDescriptor { label: Some(label), size, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
         let frame = uniform("frame", FRAME as u64 * 4);
@@ -67,9 +61,6 @@ impl Stage {
         let shadow_g = [0, 1].map(|i| pictures(g, &pic_l, &shadow[i], &one, &shadow[i]));
         Self { p, item_l, pic_l, frame, frame_g, solids: HashMap::new(), corners: Room::new("corners", BufferUsages::VERTEX), triangles: Room::new("triangles", BufferUsages::INDEX), lines: Room::new("lines", BufferUsages::VERTEX), block: None, left: HashSet::new(), short: 0, slots: vec![], ways: vec![], items: None, paint: List::new(g, "colours"), shifts: List::new(g, "bending"), group: None, step: (ITEM as u32 * 4).next_multiple_of(d.limits().min_uniform_buffer_offset_alignment), views: None, free: None, one, prints: HashMap::new(), sheet_at: None, shadow, shadow_g, shadow_depth, shadow_of: vec![] }
     }
-
-    /// Makes the next program for the card that no picture has needed yet. False if all are there.
-    pub fn warm(&self) -> bool { PIPES.into_iter().find(|p| self.p.made[*p as usize].get().is_none()).inspect(|p| { self.p.get(*p); }).is_some() }
 
     pub fn picture(&self) -> Option<&TextureView> { self.views.as_ref().map(|v| &v.out) }
     /// Only these shapes are still needed: the first numbers of [`Mesh::kin`].
@@ -291,11 +282,11 @@ impl Stage {
             {
                 let mut p = pass(enc, "shadow", &self.shadow[0], None, Some(Color::BLACK), Some((&self.shadow_depth, false)));
                 p.set_bind_group(0, &self.frame_g, &[]);
-                p.set_pipeline(self.p.get(Pipe::Low));
+                p.set_pipeline(&self.p.low);
                 let mut h = Held::default();
                 for n in &throws { self.mesh(&mut p, &mut h, *n); }
             }
-            for (to, pipe) in [(1, self.p.get(Pipe::SpreadX)), (0, self.p.get(Pipe::SpreadY))] {
+            for (to, pipe) in [(1, &self.p.spread_x), (0, &self.p.spread_y)] {
                 let mut p = pass(enc, "spread", &self.shadow[to], None, Some(Color::BLACK), None);
                 p.set_bind_group(0, &self.frame_g, &[]);
                 p.set_bind_group(2, &self.shadow_g[1 - to], &[]);
@@ -308,11 +299,11 @@ impl Stage {
         {
             let mut p = pass(enc, "deep", &v.normal, None, Some(Color { r: 0.5, g: 0.5, b: 1.0, a: 1.0 }), Some((&v.deep, false)));
             p.set_bind_group(0, &self.frame_g, &[]);
-            p.set_pipeline(self.p.get(Pipe::Deep));
+            p.set_pipeline(&self.p.deep);
             let mut h = Held::default();
             for n in &solid { if self.ways[*n].seen { self.mesh(&mut p, &mut h, *n); } }
         }
-        for (to, from, pipe) in [(&v.a, &v.dark, self.p.get(Pipe::Dark)), (&v.b, &v.blur_a, self.p.get(Pipe::BlurX)), (&v.a, &v.blur_b, self.p.get(Pipe::BlurY))] {
+        for (to, from, pipe) in [(&v.a, &v.dark, &self.p.dark), (&v.b, &v.blur_a, &self.p.blur_x), (&v.a, &v.blur_b, &self.p.blur_y)] {
             let mut p = pass(enc, "dark corners", to, None, Some(Color::WHITE), None);
             p.set_bind_group(0, &self.frame_g, &[]);
             p.set_bind_group(2, from, &[]);
@@ -320,39 +311,39 @@ impl Stage {
         }
         let mut p = pass(enc, "stage", &v.color, Some(&v.out), Some(Color::BLACK), Some((&v.depth, true)));
         p.set_bind_group(0, &self.frame_g, &[]);
-        p.set_pipeline(self.p.get(Pipe::Back));
+        p.set_pipeline(&self.p.back);
         p.draw(0..3, 0..1);
-        if floor && up > 0.01 { p.set_bind_group(2, &self.shadow_g[0], &[]); p.set_pipeline(self.p.get(Pipe::Floor)); p.draw(0..4, 0..1); }
+        if floor && up > 0.01 { p.set_bind_group(2, &self.shadow_g[0], &[]); p.set_pipeline(&self.p.floor); p.draw(0..4, 0..1); }
         p.set_bind_group(2, &v.mesh, &[]);
-        p.set_pipeline(self.p.get(Pipe::Solid));
+        p.set_pipeline(&self.p.solid);
         let mut h = Held::default();
         for n in &solid { if self.ways[*n].seen { self.mesh(&mut p, &mut h, *n); } }
         if s.cut.is_some() {
             p.set_stencil_reference(0);
             for n in solid.iter().filter(|n| list[**n].cut && list[**n].cap) {
-                p.set_pipeline(self.p.get(Pipe::Skin));
+                p.set_pipeline(&self.p.skin);
                 self.mesh(&mut p, &mut h, *n);
-                p.set_pipeline(self.p.get(Pipe::Cap));
+                p.set_pipeline(&self.p.cap);
                 p.draw(0..4, 0..1);
-                p.set_pipeline(self.p.get(Pipe::Wipe));
+                p.set_pipeline(&self.p.wipe);
                 p.draw(0..3, 0..1);
             }
         }
         if s.edges { self.edges(&mut p, &solid, &list, s); self.edges(&mut p, &wires, &list, s); }
         self.sheets(&mut p, s, false);
-        if below > 0 && let Some(b) = &self.free { p.set_pipeline(self.p.get(Pipe::Free)); p.set_vertex_buffer(0, b.slice(..)); p.draw(0..below, 0..1); }
+        if below > 0 && let Some(b) = &self.free { p.set_pipeline(&self.p.free); p.set_vertex_buffer(0, b.slice(..)); p.draw(0..below, 0..1); }
         let mut h = Held::default();
         for n in glass.iter().filter(|n| self.ways[**n].seen) {
             let i = list[*n];
             let through = i.mode == Mode::Glass || s.mode == Mode::Glass;
-            p.set_pipeline(if through { self.p.get(Pipe::GlassBack) } else { self.p.get(Pipe::OnlyDepth) });
+            p.set_pipeline(if through { &self.p.glass_back } else { &self.p.only_depth });
             self.mesh(&mut p, &mut h, *n);
-            p.set_pipeline(self.p.get(Pipe::GlassFront));
+            p.set_pipeline(&self.p.glass_front);
             self.mesh(&mut p, &mut h, *n);
         }
         if s.edges { self.edges(&mut p, &glass, &list, s); }
         self.sheets(&mut p, s, true);
-        if free.len() as u32 > below && let Some(b) = &self.free { p.set_pipeline(self.p.get(Pipe::FreeTop)); p.set_vertex_buffer(0, b.slice(..)); p.draw(below..free.len() as u32, 0..1); }
+        if free.len() as u32 > below && let Some(b) = &self.free { p.set_pipeline(&self.p.free_top); p.set_vertex_buffer(0, b.slice(..)); p.draw(below..free.len() as u32, 0..1); }
     }
 
     /// Those behind what stands before them, or those above all.
@@ -361,7 +352,7 @@ impl Stage {
         for (n, q) in s.sheets.iter().enumerate().filter(|q| q.1.over == over) {
             let Some(pic) = self.prints.get(&q.print.id) else { continue };
             p.set_bind_group(2, pic, &[]);
-            p.set_pipeline(if over { self.p.get(Pipe::SheetTop) } else { self.p.get(Pipe::Sheet) });
+            p.set_pipeline(if over { &self.p.sheet_top } else { &self.p.sheet });
             p.set_vertex_buffer(0, b.slice(..));
             p.draw(n as u32 * 6..n as u32 * 6 + 6, 0..1);
         }
@@ -382,7 +373,7 @@ impl Stage {
     }
     fn edges(&self, p: &mut RenderPass<'_>, which: &[usize], list: &[&Item], s: &Scene) {
         for hidden in [true, false] {
-            p.set_pipeline(if hidden { self.p.get(Pipe::Hidden) } else { self.p.get(Pipe::Edge) });
+            p.set_pipeline(if hidden { &self.p.hidden } else { &self.p.edge });
             for n in which {
                 let (i, w) = (list[*n], &self.ways[*n]);
                 if !w.seen || !w.lines || !i.show_edges || hidden && s.mode != Mode::Glass && i.hidden <= 0.0 { continue; }
@@ -541,9 +532,7 @@ fn pass<'e>(enc: &'e mut CommandEncoder, label: &str, view: &TextureView, resolv
 
 fn f3(p: Point3) -> [f32; 3] { [p.x as f32, p.y as f32, p.z as f32] }
 
-impl Pipes { fn get(&self, p: Pipe) -> &RenderPipeline { self.made[p as usize].get_or_init(|| pipe(p, &self.d, &self.m, &self.layouts)) } }
-
-fn pipe(p: Pipe, d: &Device, m: &ShaderModule, layouts: &[PipelineLayout; 4]) -> RenderPipeline {
+fn pipes(d: &Device, m: &ShaderModule, layouts: &[PipelineLayout; 4]) -> Pipes {
     let corner = vertex_attr_array![0 => Float32x3, 1 => Snorm16x2, 2 => Uint32];
     // the same places four times, each time one further
     let places = [vertex_attr_array![0 => Float32x3, 1 => Uint32], vertex_attr_array![2 => Float32x3, 3 => Uint32], vertex_attr_array![4 => Float32x3, 5 => Uint32], vertex_attr_array![6 => Float32x3, 7 => Uint32]];
@@ -574,25 +563,25 @@ fn pipe(p: Pipe, d: &Device, m: &ShaderModule, layouts: &[PipelineLayout; 4]) ->
     let (all, none, r8) = (ColorWrites::ALL, ColorWrites::empty(), TextureFormat::R8Unorm);
     let full = |label: &str, fs: &str, format| make(label, "full_vs", Some(fs), &[], List, None, Some(format), None, all, None, 1);
     let lifted = DepthStencilState { bias: DepthBiasState { constant: 2, slope_scale: 1.0, clamp: 0.0 }, ..main(true, LessEqual) };
-    match p {
-        Pipe::Deep => make("deep", "mesh_vs", Some("deep_fs"), &mesh, List, None, Some(COLOR), None, all, deep.clone(), 1),
-        Pipe::Dark => full("dark", "dark_fs", r8), Pipe::BlurX => full("blur x", "blur_x", r8), Pipe::BlurY => full("blur y", "blur_y", r8),
-        Pipe::Low => make("low", "low_vs", Some("low_fs"), &mesh, List, None, Some(COLOR), None, all, deep, 1),
-        Pipe::SpreadX => full("spread x", "spread_x", COLOR), Pipe::SpreadY => full("spread y", "spread_y", COLOR),
-        Pipe::Back => make("back", "full_vs", Some("back_fs"), &[], List, None, Some(COLOR), None, all, Some(main(false, Always)), 4),
-        Pipe::Floor => make("floor", "floor_vs", Some("floor_fs"), &[], Strip, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
-        Pipe::Solid => make("solid", "mesh_vs", Some("mesh_fs"), &mesh, List, None, Some(COLOR), None, all, Some(lifted), 4),
-        Pipe::Skin => make("skin", "mesh_vs", Some("skin_fs"), &mesh, List, None, Some(COLOR), None, none, Some(stencil(Always, StencilOperation::Invert, false, Always)), 4),
-        Pipe::Cap => make("cap", "cap_vs", Some("cap_fs"), &[], Strip, None, Some(COLOR), None, all, Some(stencil(NotEqual, StencilOperation::Keep, true, LessEqual)), 4),
-        Pipe::Wipe => make("wipe", "full_vs", Some("wipe_fs"), &[], List, None, Some(COLOR), None, none, Some(stencil(Always, StencilOperation::Zero, false, Always)), 4),
-        Pipe::Edge => make("edge", "edge_vs", Some("edge_fs"), &edge, Strip, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
-        Pipe::Hidden => make("hidden", "edge_vs", Some("hidden_fs"), &edge, Strip, None, Some(COLOR), over, all, Some(main(false, Greater)), 4),
-        Pipe::GlassBack => make("glass back", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Front), Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
-        Pipe::GlassFront => make("glass front", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Back), Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
-        Pipe::OnlyDepth => make("only depth", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Back), Some(COLOR), over, none, Some(main(true, LessEqual)), 4),
-        Pipe::Sheet => make("sheet", "sheet_vs", Some("sheet_fs"), &sheet, List, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
-        Pipe::SheetTop => make("sheet top", "sheet_vs", Some("sheet_fs"), &sheet, List, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
-        Pipe::Free => make("free", "free_vs", Some("free_fs"), &free, List, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
-        Pipe::FreeTop => make("free top", "free_vs", Some("free_fs"), &free, List, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
+    Pipes {
+        deep: make("deep", "mesh_vs", Some("deep_fs"), &mesh, List, None, Some(COLOR), None, all, deep.clone(), 1),
+        dark: full("dark", "dark_fs", r8), blur_x: full("blur x", "blur_x", r8), blur_y: full("blur y", "blur_y", r8),
+        low: make("low", "low_vs", Some("low_fs"), &mesh, List, None, Some(COLOR), None, all, deep, 1),
+        spread_x: full("spread x", "spread_x", COLOR), spread_y: full("spread y", "spread_y", COLOR),
+        back: make("back", "full_vs", Some("back_fs"), &[], List, None, Some(COLOR), None, all, Some(main(false, Always)), 4),
+        floor: make("floor", "floor_vs", Some("floor_fs"), &[], Strip, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
+        solid: make("solid", "mesh_vs", Some("mesh_fs"), &mesh, List, None, Some(COLOR), None, all, Some(lifted), 4),
+        skin: make("skin", "mesh_vs", Some("skin_fs"), &mesh, List, None, Some(COLOR), None, none, Some(stencil(Always, StencilOperation::Invert, false, Always)), 4),
+        cap: make("cap", "cap_vs", Some("cap_fs"), &[], Strip, None, Some(COLOR), None, all, Some(stencil(NotEqual, StencilOperation::Keep, true, LessEqual)), 4),
+        wipe: make("wipe", "full_vs", Some("wipe_fs"), &[], List, None, Some(COLOR), None, none, Some(stencil(Always, StencilOperation::Zero, false, Always)), 4),
+        edge: make("edge", "edge_vs", Some("edge_fs"), &edge, Strip, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
+        hidden: make("hidden", "edge_vs", Some("hidden_fs"), &edge, Strip, None, Some(COLOR), over, all, Some(main(false, Greater)), 4),
+        glass_back: make("glass back", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Front), Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
+        glass_front: make("glass front", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Back), Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
+        only_depth: make("only depth", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Back), Some(COLOR), over, none, Some(main(true, LessEqual)), 4),
+        sheet: make("sheet", "sheet_vs", Some("sheet_fs"), &sheet, List, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
+        sheet_top: make("sheet top", "sheet_vs", Some("sheet_fs"), &sheet, List, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
+        free: make("free", "free_vs", Some("free_fs"), &free, List, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
+        free_top: make("free top", "free_vs", Some("free_fs"), &free, List, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
     }
 }
