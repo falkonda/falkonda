@@ -22,7 +22,7 @@ fn board(layers: usize, edge: &str, inside: &str) -> Board {
     Board::parse(text).unwrap()
 }
 
-fn doit(b: &mut Board, plan: Result<Plan, String>) {
+fn doit(b: &mut Board, plan: Result<Plan, ecad_say::Said>) {
     let plan = plan.unwrap();
     b.edit(plan.label, |e| plan.apply(e)).unwrap();
     assert!(!is_unsettled(b));
@@ -62,7 +62,7 @@ fn a_flexible_area_is_in_the_file() {
     let b = bone("");
     let flex = Flex::of(&b);
     let a = &flex.areas[0];
-    assert_eq!((a.name().as_str(), a.kept.len(), flex.is_whole), ("Flex 1", 2, false));
+    assert_eq!((a.name().english(), a.kept.len(), flex.is_whole), ("Flex 1", 2, false));
     assert!((a.area.area() * 1e-12 - 200.0).abs() < 1e-6);
     // 18 + 50 + 18 µm, and film of 27.5 µm on both sides.
     let layup = a.layup.as_ref().unwrap();
@@ -253,7 +253,7 @@ fn finds_bends_that_break() {
     bent(&mut b, 30.0, way("0.5", false));
     let found = check(&b);
     assert_eq!((found[0].kind, found[0].severity), (Kind::Radius, Severity::Error));
-    assert!(found[0].text.contains("0.5 mm") && found[0].text.contains("1.5 mm or more"), "{}", found[0].text);
+    assert!(found[0].text.contains("0.5 mm") && found[0].text.contains("1.5 mm or more"), "{}", found[0].text.english());
     let set = |b: &mut Board, to: Way| {
         let flex = Flex::of(b);
         let plan = set_bend(&flex, &flex.bends[0], to);
@@ -315,8 +315,8 @@ fn finds_holes_that_crack() {
     bent(&mut b, 30.0, Way::default());
     let found = check(&b);
     let of = |k: Kind| found.iter().filter(|f| f.kind == k).map(|f| (f.text.clone(), f.is_forbidden, f.nodes.len())).collect::<Vec<_>>();
-    assert_eq!(of(Kind::HoleAtEdge), [("A via of GND is less than 1.27 mm from where Flex 1 begins, where the plating of holes cracks".to_owned(), true, 1)]);
-    assert_eq!(of(Kind::HoleAtBend), [("A via of GND is less than 1.5 mm from Bend 1, where holes crack".to_owned(), false, 1)]);
+    assert_eq!(of(Kind::HoleAtEdge), [("A via of GND is less than 1.27 mm from where Flex 1 begins, where the plating of holes cracks".to_owned().into(), true, 1)]);
+    assert_eq!(of(Kind::HoleAtBend), [("A via of GND is less than 1.5 mm from Bend 1, where holes crack".to_owned().into(), false, 1)]);
 }
 
 #[test]
@@ -444,7 +444,7 @@ fn a_board_without_an_outline_is_told_so() {
     doit(&mut b, Ok(plan));
     let found = check(&b);
     assert_eq!((found.len(), found[0].severity), (1, Severity::Warning));
-    assert!(found[0].text.starts_with("The board has no closed outline yet"), "{}", found[0].text);
+    assert!(found[0].text.starts_with("The board has no closed outline yet"), "{}", found[0].text.english());
 }
 
 fn plane(net: u32, name: &str, layers: &str, priority: u32, [x0, y0, x1, y1]: [f64; 4]) -> String {

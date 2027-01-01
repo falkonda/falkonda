@@ -715,12 +715,12 @@ impl App {
             self.draw_link(link);
         }
         if let Some((row, words)) = note {
-            self.note_beside(row, &words);
+            self.note_beside(row, words);
         }
     }
 
     /// Says more about a row of the panel at the right, next to it.
-    fn note_beside(&mut self, row: Area, words: &str) {
+    fn note_beside(&mut self, row: Area, words: Said) {
         let style = text(theme::SMALL, theme::TEXT);
         let lines = self.ui.wrapped(words, NOTE - 24.0, 8, style);
         let h = lines.len() as f32 * LINE + 16.0;

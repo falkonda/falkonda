@@ -4,6 +4,7 @@
 //! Only tracks that are there are moved, and only near the bend. Each change is looked at by the design rule check
 //! before it is taken, and what finds no room stays as it was and is told.
 
+use ecad_say::{Said, say, word};
 use crate::change::{Plan, Step};
 use crate::flex::{Area, Bend, Flex, cut, strip};
 use crate::lanes::{Lane, Way, places, turns};
@@ -242,11 +243,15 @@ enum Reason {
 }
 
 impl Reason {
-    fn text(self) -> &'static str {
-        match self {
-            Reason::Fixed => "locked, or part of a group",
-            Reason::Joined => "joined to something in the bend",
-            Reason::Back => "turned round in the bend",
+    /// What is told of the tracks of these nets, if they have names.
+    fn told(self, of: Option<Said>) -> Said {
+        match (self, of) {
+            (Reason::Fixed, None) => say!("The tracks are locked, or part of a group, so they stay as they are"),
+            (Reason::Fixed, Some(of)) => say!("The tracks of {of} are locked, or part of a group, so they stay as they are"),
+            (Reason::Joined, None) => say!("The tracks are joined to something in the bend, so they stay as they are"),
+            (Reason::Joined, Some(of)) => say!("The tracks of {of} are joined to something in the bend, so they stay as they are"),
+            (Reason::Back, None) => say!("The tracks are turned round in the bend, so they stay as they are"),
+            (Reason::Back, Some(of)) => say!("The tracks of {of} are turned round in the bend, so they stay as they are"),
         }
     }
 }
@@ -264,7 +269,7 @@ struct Looked {
     is_fine: bool,
     /// By their numbers in [`Wires`].
     bad: Vec<usize>,
-    says: Option<String>,
+    says: Option<Said>,
 }
 
 fn change(e: &mut Edit, wires: &Wires, old: &[NodeId], names: &[String]) -> Result<Vec<(NodeId, usize)>, EditError> {
@@ -305,7 +310,11 @@ impl<'a> Work<'a> {
                 continue;
             }
             out.is_fine = false;
-            out.says.get_or_insert_with(|| f.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(" and "));
+            out.says.get_or_insert_with(|| match &f.items[..] {
+                [one] => Said::from(one.name.clone()),
+                [one, other] => say!("{} and {}", Said::from(one.name.clone()), Said::from(other.name.clone())),
+                all => Said::join(all.iter().map(|i| Said::from(i.name.clone())), ", "),
+            });
             out.bad.extend(new.iter().filter(|(n, _)| f.items.iter().any(|i| i.node == *n)).map(|n| n.1));
         }
         out
@@ -680,15 +689,14 @@ fn room(flex: &Flex, bend: usize, frame: &Frame) -> [f64; 2] {
     out
 }
 
-/// "Tracks of A, B and 3 more are ..."
-fn told(board: &Board, nets: &[NetId], what: &str) -> String {
+/// "A, B and 3 more", if they have names.
+fn named(board: &Board, nets: &[NetId]) -> Option<Said> {
     let names: Vec<String> = nets.iter().filter_map(|n| board.nets.get(n.0 as usize).filter(|n| !n.is_empty()).cloned()).collect();
-    let whose = if names.is_empty() { String::new() } else { format!(" of {}", crate::check::listed(&names)) };
-    format!("The tracks{whose} are {what}, so they stay as they are")
+    (!names.is_empty()).then(|| crate::check::listed(&names))
 }
 
 /// Moves the tracks over one bend. Gives how far from it they were changed.
-fn straighten(work: &mut Work, wires: &mut Wires, old: &[NodeId], flex: &Flex, bend: usize, notes: &mut Vec<String>) -> Option<f64> {
+fn straighten(work: &mut Work, wires: &mut Wires, old: &[NodeId], flex: &Flex, bend: usize, notes: &mut Vec<Said>) -> Option<f64> {
     let b = &flex.bends[bend];
     let area = &flex.areas[b.area?];
     let frame = Frame::new(b);
@@ -697,7 +705,7 @@ fn straighten(work: &mut Work, wires: &mut Wires, old: &[NodeId], flex: &Flex, b
     for why in [Reason::Fixed, Reason::Joined, Reason::Back] {
         let nets: Vec<NetId> = left.iter().filter(|l| l.1 == why).map(|l| l.0).collect();
         if !nets.is_empty() {
-            notes.push(told(work.board, &nets, why.text()));
+            notes.push(why.told(named(work.board, &nets)));
         }
     }
     if all.is_empty() {
@@ -723,7 +731,7 @@ fn straighten(work: &mut Work, wires: &mut Wires, old: &[NodeId], flex: &Flex, b
     layers.sort_unstable();
     layers.dedup();
     let mut says = None;
-    let attempt = |work: &mut Work, wires: &mut Wires, says: &mut Option<String>, layers: &[usize], is_staggered: bool| {
+    let attempt = |work: &mut Work, wires: &mut Wires, says: &mut Option<Said>, layers: &[usize], is_staggered: bool| {
         for skip in [0, 3, 8] {
             let wishes = [Wish::Before, Wish::After, Wish::Between];
             let mut laid: Vec<Laid> = wishes.iter().filter_map(|w| bending.lay(layers, *w, is_staggered, skip)).collect();
@@ -751,26 +759,26 @@ fn straighten(work: &mut Work, wires: &mut Wires, old: &[NodeId], flex: &Flex, b
         return Some(far);
     }
     if layers.len() > 1 {
-        notes.push(format!("There is no room in {} to lay the tracks of all layers beside each other", b.name()));
+        notes.push(say!("There is no room in {} to lay the tracks of all layers beside each other", b.name()));
     }
     let mut furthest: Option<f64> = None;
     for layer in layers {
         match attempt(work, wires, &mut says, &[layer], false) {
             Some(far) => furthest = Some(furthest.unwrap_or(0.0).max(far)),
             None => {
-                let why = if bending.line_up(&[layer], Wish::Between, false).is_none() {
-                    ", as there are too many for its width"
+                let what = say!("There is no room to lay the tracks on {} straight over {}", area.kept[layer].name(), b.name());
+                notes.push(if bending.line_up(&[layer], Wish::Between, false).is_none() {
+                    say!("{what}, as there are too many for its width")
                 } else if says.is_none() {
-                    ", as something is joined to them right beside it"
+                    say!("{what}, as something is joined to them right beside it")
                 } else {
-                    ""
-                };
-                notes.push(format!("There is no room to lay the tracks on {} straight over {}{why}", area.kept[layer].name(), b.name()));
+                    what
+                });
             }
         }
     }
     if let Some(says) = says {
-        notes.push(format!("In the way: {says}"));
+        notes.push(say!("In the way: {says}"));
     }
     furthest
 }
@@ -897,13 +905,13 @@ fn round(work: &mut Work, wires: &mut Wires, old: &[NodeId], shape: &PolySet, ke
 
 /// Lays the tracks over some bends straight across and beside each other, and makes them round around these bends and in
 /// some of the flexible parts. Both by their places in [`Flex`].
-pub fn lay_tracks(board: &Board, bends: &[usize], areas: &[usize]) -> Result<Plan, String> {
+pub fn lay_tracks(board: &Board, bends: &[usize], areas: &[usize]) -> Result<Plan, Said> {
     let flex = Flex::of(board);
     let mut wires = Wires::of(board);
     let kept: HashSet<Layer> = flex.areas.iter().flat_map(|a| a.kept.iter().copied()).collect();
     let old: Vec<NodeId> = wires.iter().filter(|(_, w)| kept.contains(&w.layer) && !w.is_fixed).filter_map(|(_, w)| w.node).collect();
     if old.is_empty() {
-        return Err("No tracks are there that could be moved".to_owned());
+        return Err(say!("No tracks are there that could be moved"));
     }
     let first = wires.clone();
     let mut notes = Vec::new();
@@ -934,13 +942,13 @@ pub fn lay_tracks(board: &Board, bends: &[usize], areas: &[usize]) -> Result<Pla
     }
     let is_changed = |(a, b): (&Option<Wire>, &Option<Wire>)| a.as_ref().map(|w| w.node) != b.as_ref().map(|w| w.node);
     if first.0.len() == wires.0.len() && !first.0.iter().zip(&wires.0).any(is_changed) {
-        return Err(if notes.is_empty() { "The tracks there are laid well already".to_owned() } else { notes.join(". ") });
+        return Err(if notes.is_empty() { say!("The tracks there are laid well already") } else { Said::join(notes, ". ") });
     }
     let kept: HashSet<NodeId> = wires.iter().filter_map(|(_, w)| w.node).collect();
     let mut steps: Vec<Step> = moving.iter().filter(|n| !kept.contains(n)).map(|n| Step::Remove(*n)).collect();
     let name = |net: NetId| board.nets.get(net.0 as usize).cloned().unwrap_or_default();
     steps.extend(wires.iter().filter(|(_, w)| w.node.is_none()).map(|(_, w)| Step::Track(Box::new(w.clone()), name(w.net))));
-    Ok(Plan { label: "Tracks where the board bends", stack: None, notes, steps })
+    Ok(Plan { label: word!("Tracks where the board bends"), stack: None, notes, steps })
 }
 
 impl Flex {

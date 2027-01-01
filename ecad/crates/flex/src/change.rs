@@ -1,5 +1,6 @@
 //! Changes what a board says about its flexible parts.
 
+use ecad_say::{Said, say, word};
 use crate::flex::{Area, Bend, ERROR, Flex, NOTHING, Stiffener, copper, cut, less, size, strip};
 use crate::hatch::{self, Lines};
 use crate::limits::{FROM_EDGE_COPPER, FROM_EDGE_HOLES};
@@ -28,7 +29,7 @@ pub struct Plan {
     /// The list of materials and how thick the board is with it, if that changes.
     pub stack: Option<(String, Nm)>,
     /// What could not be done, and why, for people.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     pub(crate) steps: Vec<Step>,
 }
 
@@ -248,14 +249,14 @@ pub fn settle(e: &mut Edit) -> Result<bool, EditError> {
     Ok(has_changed)
 }
 
-fn corners_say_area(corners: &[Pt]) -> Result<Ring, String> {
+fn corners_say_area(corners: &[Pt]) -> Result<Ring, Said> {
     let mut ring = match corners {
         &[a, b] => vec![a, pt(b.x, a.y), b, pt(a.x, b.y)],
         _ => corners.to_vec(),
     };
     ring.dedup();
     if ring.len() < 3 || size(&PolySet::from(ring.clone())) < 0.01 {
-        return Err("Name two corners across from each other, or all of them".to_owned());
+        return Err(say!("Name two corners across from each other, or all of them"));
     }
     Ok(ring)
 }
@@ -269,29 +270,29 @@ pub fn usual_layers(board: &Board) -> Vec<Layer> {
 
 /// Makes an area flexible: only these copper layers go on through it. The insulation between them becomes film if it
 /// is none.
-pub fn add_area(board: &Board, corners: &[Pt], kept: &[Layer]) -> Result<Plan, String> {
+pub fn add_area(board: &Board, corners: &[Pt], kept: &[Layer]) -> Result<Plan, Said> {
     let ring = corners_say_area(corners)?;
     let flex = Flex::of(board);
     let all = copper(board);
     if all.len() < 3 && !flex.is_whole {
-        return Err("A board with two layers is flexible all over or not at all. Make all of it flexible and put stiffeners \
-                    where it has to be rigid, or give it four layers"
+        return Err(say!("A board with two layers is flexible all over or not at all. Make all of it flexible and put stiffeners \
+                    where it has to be rigid, or give it four layers")
             .to_owned());
     }
     let on: LayerSet = kept.iter().copied().collect();
     if on.is_empty() {
-        return Err("At least one copper layer has to go on".to_owned());
+        return Err(say!("At least one copper layer has to go on"));
     }
     let shape = PolySet::from(ring.clone());
     let outline = ecad_shape::closed::board_area(board, ERROR);
     if !outline.is_good {
-        return Err("The board needs a closed outline first".to_owned());
+        return Err(say!("The board needs a closed outline first"));
     }
     if size(&cut(&shape, &outline.area)) < NOTHING {
-        return Err("Nothing of the board is there".to_owned());
+        return Err(say!("Nothing of the board is there"));
     }
     if let Some(other) = flex.areas.iter().find(|a| a.node.is_some() && size(&cut(&a.area, &shape)) > NOTHING) {
-        return Err(format!("{} is there already", other.name()));
+        return Err(say!("{} is there already", other.name()));
     }
     let ends: Vec<Layer> = all.iter().copied().filter(|l| !on.contains(*l)).collect();
     let is_film = flex.is_whole || crate::Layup::new(&flex.sheets, board.thickness, kept).is_some_and(|l| l.is_film);
@@ -301,35 +302,35 @@ pub fn add_area(board: &Board, corners: &[Pt], kept: &[Layer]) -> Result<Plan, S
     // KiCad forbids a part by its side, although this one is soldered onto the film itself.
     no.footprints &= !board.footprints.iter().any(|f| has_pad_on(f, kept, &shape));
     let area = KeepOut { corners: ring, layers, no, name: write(number, &Meaning::Area(false)) };
-    Ok(Plan { label: "Flexible area", stack, notes: Vec::new(), steps: vec![Step::Add(area)] })
+    Ok(Plan { label: word!("Flexible area"), stack, notes: Vec::new(), steps: vec![Step::Add(area)] })
 }
 
 /// Lets other copper layers go on through a flexible area.
-pub fn set_area(board: &Board, flex: &Flex, area: &Area, kept: &[Layer]) -> Result<Plan, String> {
-    let node = area.node.ok_or("The whole board is flexible, with all its layers")?;
+pub fn set_area(board: &Board, flex: &Flex, area: &Area, kept: &[Layer]) -> Result<Plan, Said> {
+    let node = area.node.ok_or(say!("The whole board is flexible, with all its layers"))?;
     let on: LayerSet = kept.iter().copied().collect();
     if on.is_empty() {
-        return Err("At least one copper layer has to go on".to_owned());
+        return Err(say!("At least one copper layer has to go on"));
     }
     let ends: Vec<Layer> = copper(board).into_iter().filter(|l| !on.contains(*l)).collect();
     if ends.is_empty() {
-        return Err("At least one copper layer has to end there, or the board stays as thick as it is".to_owned());
+        return Err(say!("At least one copper layer has to end there, or the board stays as thick as it is"));
     }
     let is_film = flex.is_whole || crate::Layup::new(&flex.sheets, board.thickness, kept).is_some_and(|l| l.is_film);
     let stack = if is_film || on.len() == 1 { None } else { Some(part_film(board, on)?) };
-    Ok(Plan { label: "Layers of a flexible part", stack, notes: Vec::new(), steps: vec![Step::Layers(node, ends)] })
+    Ok(Plan { label: word!("Layers of a flexible part"), stack, notes: Vec::new(), steps: vec![Step::Layers(node, ends)] })
 }
 
 /// Makes crossed lines of all copper areas in a flexible part, or solid ones again.
-pub fn hatch_area(area: &Area, is_hatched: bool) -> Result<Plan, String> {
-    let node = area.node.ok_or("The whole board is flexible. Choose crossed lines for its bends, or for the copper area itself")?;
+pub fn hatch_area(area: &Area, is_hatched: bool) -> Result<Plan, Said> {
+    let node = area.node.ok_or(say!("The whole board is flexible. Choose crossed lines for its bends, or for the copper area itself"))?;
     let name = write(area.number, &Meaning::Area(is_hatched));
-    Ok(Plan { label: if is_hatched { "Hatched copper" } else { "Solid copper" }, stack: None, notes: Vec::new(), steps: vec![Step::Name(node, name)] })
+    Ok(Plan { label: if is_hatched { word!("Hatched copper") } else { word!("Solid copper") }, stack: None, notes: Vec::new(), steps: vec![Step::Name(node, name)] })
 }
 
 /// Makes the whole board flexible.
 pub fn make_whole(board: &Board, film: Film) -> Plan {
-    Plan { label: "Flexible board", stack: Some(all_film(board, film)), notes: Vec::new(), steps: Vec::new() }
+    Plan { label: word!("Flexible board"), stack: Some(all_film(board, film)), notes: Vec::new(), steps: Vec::new() }
 }
 
 /// Where a line from a point meets the end of an area, and whether the board ends there too.
@@ -395,24 +396,24 @@ pub fn across(flex: &Flex, at: Pt, way: Option<Vec2>, bend: &Way) -> Option<[Pt;
 }
 
 /// Adds a bend along a line, which has to go over the whole flexible part, see [`across`].
-pub fn add_bend(board: &Board, line: [Pt; 2], way: Way) -> Result<Plan, String> {
+pub fn add_bend(board: &Board, line: [Pt; 2], way: Way) -> Result<Plan, Said> {
     let flex = Flex::of(board);
     let layers = copper(board);
     if flex.areas.is_empty() {
-        return Err("Nothing of this board is flexible yet".to_owned());
+        return Err(say!("Nothing of this board is flexible yet"));
     }
     if line[0].distance(line[1]) < 1e5 {
-        return Err("A bend needs a line across the flexible part".to_owned());
+        return Err(say!("A bend needs a line across the flexible part"));
     }
     let Some(area) = flex.area_of(&strip(line, MM / 10)) else {
-        return Err("The board is not flexible there".to_owned());
+        return Err(say!("The board is not flexible there"));
     };
     let (radius, width) = flex.sizes(Some(area), &way);
     let number = Flex::free_number(flex.bends.iter().map(|b| b.number));
     // The radius is written down, so that it stays when the layers change.
     let name = write(number, &Meaning::Bend(Way { radius: Some(radius), ..way }));
     let area = KeepOut { corners: strip(line, width), layers, no: ON_BEND, name };
-    Ok(Plan { label: "Bend", stack: None, notes: Vec::new(), steps: vec![Step::Add(area)] })
+    Ok(Plan { label: word!("Bend"), stack: None, notes: Vec::new(), steps: vec![Step::Add(area)] })
 }
 
 /// Changes how a bend is made. Its line stays.
@@ -420,20 +421,20 @@ pub fn set_bend(flex: &Flex, bend: &Bend, way: Way) -> Plan {
     let (radius, width) = flex.sizes(bend.area, &way);
     let name = write(bend.number, &Meaning::Bend(Way { radius: Some(radius), ..way }));
     let steps = vec![Step::Name(bend.node, name), Step::Shape(bend.node, strip(bend.line, width))];
-    Plan { label: "Change a bend", stack: None, notes: Vec::new(), steps }
+    Plan { label: word!("Change a bend"), stack: None, notes: Vec::new(), steps }
 }
 
 /// Adds a stiffener on a side, `F.Cu` or `B.Cu`.
-pub fn add_stiffener(board: &Board, corners: &[Pt], side: Layer, material: Material, thickness: Nm) -> Result<Plan, String> {
+pub fn add_stiffener(board: &Board, corners: &[Pt], side: Layer, material: Material, thickness: Nm) -> Result<Plan, Said> {
     let corners = corners_say_area(corners)?;
     if thickness <= 0 {
-        return Err("A stiffener has to be thicker than nothing".to_owned());
+        return Err(say!("A stiffener has to be thicker than nothing"));
     }
     let flex = Flex::of(board);
     let number = Flex::free_number(flex.stiffeners.iter().map(|s| s.number));
     let name = write(number, &Meaning::Stiffener(material, thickness));
     let area = KeepOut { corners, layers: vec![side], no: NOTHING_FORBIDDEN, name };
-    Ok(Plan { label: "Stiffener", stack: None, notes: Vec::new(), steps: vec![Step::Add(area)] })
+    Ok(Plan { label: word!("Stiffener"), stack: None, notes: Vec::new(), steps: vec![Step::Add(area)] })
 }
 
 /// Changes what a stiffener is made of, and the side that it is on.
@@ -442,7 +443,7 @@ pub fn set_stiffener(s: &Stiffener, side: Layer, material: Material, thickness: 
     if side != s.side {
         steps.push(Step::Layers(s.node, vec![side]));
     }
-    Plan { label: "Change a stiffener", stack: None, notes: Vec::new(), steps }
+    Plan { label: word!("Change a stiffener"), stack: None, notes: Vec::new(), steps }
 }
 
 /// Points that a drawing lies between.
@@ -502,9 +503,9 @@ pub(crate) fn is_tail(f: &Footprint) -> bool {
 
 /// Puts a stiffener under a part: behind it, or on its own side if its pins go through the board, as they are soldered
 /// on the other one.
-pub fn stiffen(board: &Board, footprint: usize) -> Result<Plan, String> {
-    let f = board.footprints.get(footprint).ok_or("There is no such part")?;
-    let corners = around(f, AROUND_PART).ok_or(format!("{} has no pads", f.reference()))?;
+pub fn stiffen(board: &Board, footprint: usize) -> Result<Plan, Said> {
+    let f = board.footprints.get(footprint).ok_or(say!("There is no such part"))?;
+    let corners = around(f, AROUND_PART).ok_or(say!("{} has no pads", f.reference()))?;
     let has_pins = f.pads.iter().any(|p| p.kind == PadKind::ThroughHole);
     let other = if f.side == Layer::F_CU { Layer::B_CU } else { Layer::F_CU };
     let side = if has_pins { f.side } else { other };
@@ -522,7 +523,7 @@ pub fn stiffen(board: &Board, footprint: usize) -> Result<Plan, String> {
 
 /// Takes out areas, bends and stiffeners.
 pub fn remove(nodes: &[NodeId]) -> Plan {
-    Plan { label: "Take out", stack: None, notes: Vec::new(), steps: nodes.iter().map(|n| Step::Remove(*n)).collect() }
+    Plan { label: word!("Take out"), stack: None, notes: Vec::new(), steps: nodes.iter().map(|n| Step::Remove(*n)).collect() }
 }
 
 /// What is not yet stiff under a part, for [`crate::check`].
@@ -537,7 +538,7 @@ pub(crate) fn unsupported(flex: &Flex, f: &Footprint, soft: &PolySet) -> f64 {
 }
 
 /// Puts stiffeners under several parts. Those that touch become one.
-pub(crate) fn stiffen_all(board: &Board, footprints: &[usize]) -> Result<Plan, String> {
+pub(crate) fn stiffen_all(board: &Board, footprints: &[usize]) -> Result<Plan, Said> {
     let mut groups: Vec<((Layer, Material, Nm), PolySet)> = Vec::new();
     for &f in footprints {
         for s in stiffen(board, f)?.steps {
@@ -550,7 +551,7 @@ pub(crate) fn stiffen_all(board: &Board, footprints: &[usize]) -> Result<Plan, S
             }
         }
     }
-    let mut plan = Plan { label: "Stiffeners", ..Plan::default() };
+    let mut plan = Plan { label: word!("Stiffeners"), ..Plan::default() };
     let mut number = Flex::free_number(Flex::of(board).stiffeners.iter().map(|s| s.number));
     for ((side, material, thickness), mut shape) in groups {
         shape.simplify();

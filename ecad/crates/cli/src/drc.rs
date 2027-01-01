@@ -94,7 +94,7 @@ pub fn run(board: &str, options: &[&str]) -> crate::Outcome {
         let is_wanted = |t: &&ecad_guide::Tip| !errors_only || t.level == ecad_guide::Level::Problem;
         crate::names::tell(&printed.iter().filter(is_wanted).cloned().collect::<Vec<_>>());
         unwanted.iter().for_each(|b| println!("error: {}", b.text));
-        bends.iter().for_each(|f| println!("{}: {} [{}]", f.severity.name(), f.text, f.kind.key()));
+        bends.iter().for_each(|f| println!("{}: {} [{}]", f.severity.name(), f.text.english(), f.kind.key()));
         touching.iter().for_each(|t| println!("{}: {}", t.0.name(), t.1));
     }
     if let Some(e) = &checked.rule_error {

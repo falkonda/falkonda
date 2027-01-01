@@ -127,7 +127,7 @@ impl Zones {
                     extras.push(Extra { name, kind, is_back, area: PolySet::new(), openings: openings.clone() });
                 }
             }
-            let name = a.name();
+            let name = a.name().english().to_owned();
             parts.push(Part { stack: Stack { name: name.clone(), sheets: own }, name, area });
         }
         if !rigid.is_empty() {

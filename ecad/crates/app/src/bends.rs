@@ -144,9 +144,12 @@ fn full(b: &Bend) -> Way {
 }
 
 /// `90° up`.
-fn turn(way: &Way) -> String {
-    let to = if way.angle < 0.0 { "down" } else { "up" };
-    format!("{}° {to}", (way.angle.abs() * 10.0).round() / 10.0)
+fn turn(way: &Way) -> Said {
+    let angle = (way.angle.abs() * 10.0).round() / 10.0;
+    match way.angle < 0.0 {
+        true => say!("{angle}° down"),
+        false => say!("{angle}° up"),
+    }
 }
 
 impl Known {
@@ -301,7 +304,7 @@ impl App {
             Ok(Some(added).filter(|a| !a.is_empty()))
         });
         if !plan.notes.is_empty() {
-            self.tell(plan.notes.join(". "), false);
+            self.tell(Said::join(plan.notes.clone(), ". "), false);
         }
     }
 
@@ -370,7 +373,7 @@ impl App {
                 }
             }
         };
-        let name = |ui: &mut Ui, at: [f32; 2], words: &str, color: theme::Color| {
+        let name = |ui: &mut Ui, at: [f32; 2], words: &Said, color: theme::Color| {
             let w = ui.width(words, text(theme::SMALL, color)) + 10.0;
             let place = Area::new(at[0] - w / 2.0, at[1] - 9.0, w, 18.0);
             ui.fill(place, theme::SMALL_RADIUS, theme::PANEL.fade(0.85));
@@ -387,9 +390,9 @@ impl App {
             around(ui, &s.area, 1.0, paint(Some(s.node)));
             let b = s.area.bounds();
             let (low, high) = (on(b.min), on(b.max));
-            name(ui, [(low[0] + high[0]) / 2.0, low[1].max(high[1]) + 12.0], &s.name(), paint(Some(s.node)));
+            name(ui, [(low[0] + high[0]) / 2.0, low[1].max(high[1]) + 12.0], &Said::name(s.name()), paint(Some(s.node)));
         }
-        let bend = |ui: &mut Ui, line: [Pt; 2], width: Nm, words: &str, color: theme::Color| {
+        let bend = |ui: &mut Ui, line: [Pt; 2], width: Nm, words: &Said, color: theme::Color| {
             let way = line[1].vec() - line[0].vec();
             let aside = Vec2::new(-way.y, way.x).scaled(f64::from(width) / 2.0 / way.length().max(1.0));
             for side in [-1.0, 1.0] {
@@ -406,7 +409,7 @@ impl App {
             name(ui, at, words, color);
         };
         for b in &known.flex.bends {
-            bend(ui, b.line, b.width, &format!("{} {}", b.name(), turn(&b.way)), paint(Some(b.node)));
+            bend(ui, b.line, b.width, &say!("{} {}", b.name(), turn(&b.way)), paint(Some(b.node)));
         }
         let Some(f) = self.drawing.as_ref().and_then(|d| d.flexing.as_ref()) else { return };
         if let (Pen::Bend, Some(line)) = (f.pen, f.line) {
@@ -704,8 +707,8 @@ impl Page<'_> {
             flow.head(say!("Flexible parts"));
         }
         for (a, node) in areas {
-            let thick = a.layup.as_ref().map_or(String::new(), |l| self.length(l.thickness));
-            if self.line(flow, node, &a.name(), &thick) {
+            let thick = a.layup.as_ref().map_or(Said::default(), |l| Said::measure(self.length(l.thickness)));
+            if self.line(flow, node, &a.name(), thick) {
                 self.area(flow, node, a);
             }
         }
@@ -713,8 +716,8 @@ impl Page<'_> {
             flow.head(say!("Bends"));
         }
         for b in &flex.bends {
-            let note = format!("{}, {}", turn(&b.way), self.length(b.radius));
-            if self.line(flow, b.node, &b.name(), &note) {
+            let note = say!("{}, {}", turn(&b.way), Said::measure(self.length(b.radius)));
+            if self.line(flow, b.node, &Said::name(b.name()), note) {
                 self.bend(flow, b);
             }
         }
@@ -722,18 +725,18 @@ impl Page<'_> {
             flow.head(say!("Stiffeners"));
         }
         for s in &flex.stiffeners {
-            let note = format!("{} {}", s.material.name(), self.length(s.thickness));
-            if self.line(flow, s.node, &s.name(), &note) {
+            let note = say!("{} {}", Said::known(s.material.name()), Said::measure(self.length(s.thickness)));
+            if self.line(flow, s.node, &Said::name(s.name()), note) {
                 self.stiffener(flow, s);
             }
         }
     }
 
     /// One of the lists. Tells whether it is chosen, so that what one can choose about it follows.
-    fn line(&mut self, flow: &mut Flow, node: NodeId, name: &str, note: &str) -> bool {
+    fn line(&mut self, flow: &mut Flow, node: NodeId, name: &Said, note: Said) -> bool {
         let row = flow.rest.cut_top(theme::ROW);
         let is_chosen = self.chosen == Some(node);
-        let r = flow.ui.sense(id(&*format!("flexible {name}")), row);
+        let r = flow.ui.sense(id(&*format!("flexible {}", name.english())), row);
         if is_chosen || r.hovered {
             flow.ui.fill(row, 0.0, if is_chosen { theme::PRESSED } else { theme::HOVER });
         }

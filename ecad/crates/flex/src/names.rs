@@ -1,6 +1,7 @@
 //! The names of rule areas that stand for something flexible, such as "Bend 1: 90° up, radius 2 mm".
 //! People may write them by hand in KiCad, so what can be left out has a usual value.
 
+use ecad_say::{Said, Word, say, word};
 use ecad_geom::{Nm, format_mm, parse_mm};
 use std::fmt;
 
@@ -20,9 +21,9 @@ impl Material {
     pub fn name(self) -> &'static str {
         match self {
             Material::Fr4 => "FR4",
-            Material::Polyimide => "Polyimide",
-            Material::Steel => "Steel",
-            Material::Aluminium => "Aluminium",
+            Material::Polyimide => word!("Polyimide"),
+            Material::Steel => word!("Steel"),
+            Material::Aluminium => word!("Aluminium"),
         }
     }
 
@@ -30,9 +31,9 @@ impl Material {
     pub fn in_words(self) -> &'static str {
         match self {
             Material::Fr4 => "FR4",
-            Material::Polyimide => "polyimide",
-            Material::Steel => "steel",
-            Material::Aluminium => "aluminium",
+            Material::Polyimide => word!("polyimide"),
+            Material::Steel => word!("steel"),
+            Material::Aluminium => word!("aluminium"),
         }
     }
 
@@ -130,25 +131,25 @@ pub(crate) fn read(name: &str) -> Option<(u32, Meaning)> {
 }
 
 /// What a rule area of this name is, and what it does. `None` for any other.
-pub fn explain(name: &str) -> Option<(String, &'static str)> {
+pub fn explain(name: &str) -> Option<(Said, &'static str)> {
     let (number, meaning) = read(name)?;
     Some(match meaning {
         Meaning::Area(_) => (
-            format!("Flexible part {number}"),
-            "Only film and the copper layers that go on are here, so the board bends. The layers named here end at its edge.",
+            say!("Flexible part {number}"),
+            word!("Only film and the copper layers that go on are here, so the board bends. The layers named here end at its edge."),
         ),
-        Meaning::Bend(way) => (format!("Bend {number}: {way}"), "The board is folded here. Tracks go straight over it, and holes and parts stay away."),
+        Meaning::Bend(way) => (Said::name(format!("Bend {number}: {way}")), word!("The board is folded here. Tracks go straight over it, and holes and parts stay away.")),
         Meaning::Stiffener(material, thickness) => (
-            format!("Stiffener {number}: {} {} mm", material.name(), format_mm(thickness)),
-            "A plate that is glued to the film, so that it does not bend where parts are soldered.",
+            say!("Stiffener {number}: {} {} mm", Word(material.name()), format_mm(thickness)),
+            word!("A plate that is glued to the film, so that it does not bend where parts are soldered."),
         ),
         Meaning::Edge(Free::Vias) => (
-            "Edge of a flexible part".to_owned(),
-            "Holes this near to where the rigid board ends crack when it is bent.",
+            say!("Edge of a flexible part"),
+            word!("Holes this near to where the rigid board ends crack when it is bent."),
         ),
         Meaning::Edge(Free::Copper) => (
-            "Edge of a flexible part".to_owned(),
-            "The layers that end here have to keep their copper back a little.",
+            say!("Edge of a flexible part"),
+            word!("The layers that end here have to keep their copper back a little."),
         ),
     })
 }
@@ -157,10 +158,10 @@ pub fn explain(name: &str) -> Option<(String, &'static str)> {
 pub fn heading(name: &str) -> Option<(&'static str, String)> {
     let (number, meaning) = read(name)?;
     let (kind, title) = match meaning {
-        Meaning::Area(_) => ("Flexible part", "Flex"),
-        Meaning::Bend(_) => ("Bend of the board", "Bend"),
-        Meaning::Stiffener(..) => ("Plate on the film", "Stiffener"),
-        Meaning::Edge(_) => ("Kept up to date by the program", "Edge of Flex"),
+        Meaning::Area(_) => (word!("Flexible part"), "Flex"),
+        Meaning::Bend(_) => (word!("Bend of the board"), "Bend"),
+        Meaning::Stiffener(..) => (word!("Plate on the film"), "Stiffener"),
+        Meaning::Edge(_) => (word!("Kept up to date by the program"), "Edge of Flex"),
     };
     Some((kind, format!("{title} {number}")))
 }

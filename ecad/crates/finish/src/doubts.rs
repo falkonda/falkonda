@@ -201,7 +201,7 @@ pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
     // What the rules forbid is counted with those already.
     for f in ecad_flex::check(board) {
         if f.severity == ecad_flex::Severity::Error && !f.is_forbidden {
-            add(About::Bends, f.text.into(), f.nodes);
+            add(About::Bends, f.text, f.nodes);
         }
     }
     for text in ecad_drawing::doubts(board) {

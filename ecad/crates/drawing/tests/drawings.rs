@@ -80,14 +80,13 @@ fn neck() -> Board {
     let mut board = Board::parse(text.to_owned()).unwrap();
     let mm = |x: i32, y: i32| ecad_geom::pt(x * 1_000_000, y * 1_000_000);
     let corners = [mm(20, 0), mm(40, 0), mm(40, 20), mm(20, 20)];
-    let take = |plan: Result<ecad_flex::Plan, String>, board: &mut Board| {
-        let plan = plan.unwrap();
+    let take = |plan: ecad_flex::Plan, board: &mut Board| {
         board.edit(plan.label, |e| plan.apply(e)).unwrap();
     };
-    let plan = ecad_flex::add_area(&board, &corners, &ecad_flex::usual_layers(&board));
+    let plan = ecad_flex::add_area(&board, &corners, &ecad_flex::usual_layers(&board)).unwrap();
     take(plan, &mut board);
     let way = ecad_flex::Way { angle: 90.0, radius: Some(3_000_000), moves: false, is_hatched: false };
-    let plan = ecad_flex::add_bend(&board, [mm(30, 0), mm(30, 20)], way);
+    let plan = ecad_flex::add_bend(&board, [mm(30, 0), mm(30, 20)], way).unwrap();
     take(plan, &mut board);
     board
 }

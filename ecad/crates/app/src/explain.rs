@@ -191,7 +191,7 @@ impl Circuit<'_> {
             Source::Zone(i) => {
                 let z = &board.zones[i as usize];
                 if let Some((title, says)) = ecad_flex::explain(&z.name).filter(|_| z.keepout.is_some()) {
-                    return Some(Explained { title: Said::known(title), says: vec![Said::known(says)], lesson: Some("flexible") });
+                    return Some(Explained { title, says: vec![Said::known(says)], lesson: Some("flexible") });
                 }
                 if z.keepout.is_none() && ecad_flex::is_hatched(&z.name) {
                     let what = say!("Crossed lines of copper, as solid copper cracks where the board bends. The program makes them from \

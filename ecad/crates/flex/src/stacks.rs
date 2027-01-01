@@ -1,5 +1,6 @@
 //! What makers build flexible boards of. The sources are in `docs/notes/rigid-flex.md`.
 
+use ecad_say::{Said, say};
 use crate::flex::copper;
 use crate::sheets::{cover, sheets};
 use ecad_board::{Board, Layer, LayerSet, stack_word};
@@ -131,9 +132,9 @@ fn span(all: &[Layer], kept: LayerSet) -> Option<(usize, usize)> {
 }
 
 /// The list for a rigid board in which these layers go on through flexible areas. The board stays as thick as it is.
-pub(crate) fn part_film(board: &Board, kept: LayerSet) -> Result<(String, Nm), String> {
+pub(crate) fn part_film(board: &Board, kept: LayerSet) -> Result<(String, Nm), Said> {
     let all = copper(board);
-    let (first, last) = span(&all, kept).ok_or("The layers that go on have to be next to each other")?;
+    let (first, last) = span(&all, kept).ok_or(say!("The layers that go on have to be next to each other"))?;
     let known = sheets(board);
     let high = |i: usize, l: Layer| {
         if (first..=last).contains(&i) {
@@ -149,7 +150,7 @@ pub(crate) fn part_film(board: &Board, kept: LayerSet) -> Result<(String, Nm), S
     let share = |count: usize| if above + below == 0 { 0 } else { (i64::from(room) * count as i64 / (above + below) as i64) as Nm };
     let too_thin = || {
         let least = f64::from(thinnest(all.len(), last + 1 - first)) / f64::from(MM);
-        format!("The rigid part has to be thicker: about {least:.1} mm or more for {} layers", all.len())
+        say!("The rigid part has to be thicker: about {least:.1} mm or more for {} layers", all.len())
     };
     let mut front = rigid_side(above, share(above)).ok_or_else(too_thin)?;
     let back = rigid_side(below, share(below)).ok_or_else(too_thin)?;

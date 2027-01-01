@@ -1,6 +1,7 @@
 //! What would break when the board is bent, or can't be made. The sources of the numbers are in
 //! `docs/notes/rigid-flex.md`.
 
+use ecad_say::{Said, say, word};
 use crate::change::{Plan, across, is_tail, is_unsettled, set_bend, stiffen_all, unsupported};
 use crate::flex::{Area, Bend, Flex, NOTHING, copper, cut, less, size, strip};
 use crate::fold::{Fold, Stuck};
@@ -41,24 +42,24 @@ impl Kind {
     /// What is wrong, as the head of a list.
     pub fn title(self) -> &'static str {
         match self {
-            Kind::Unsettled => "Flexible part is out of date",
-            Kind::Layers => "Flexible part without layers",
-            Kind::Stack => "Rigid material where the board bends",
-            Kind::CutOff => "Copper where its layer ends",
-            Kind::Rigid => "Bend in a rigid part",
-            Kind::NotAcross => "Bend does not go all the way across",
-            Kind::Ring => "Bends that do not fit together",
-            Kind::Overlap => "Bends overlap",
-            Kind::Radius => "Bend is too sharp",
-            Kind::TooStiff => "Too many layers to bend often",
-            Kind::HoleAtBend => "Hole near a bend",
-            Kind::HoleAtEdge => "Hole near a flexible part",
-            Kind::Slant => "Track at a slant over a bend",
-            Kind::Stacked => "Tracks above each other in a bend",
-            Kind::Solid => "Solid copper in a bend that moves",
-            Kind::Bare => "Part without a stiffener",
-            Kind::Stiffener => "Stiffener in the wrong place",
-            Kind::Corner => "Sharp inside corner in film",
+            Kind::Unsettled => word!("Flexible part is out of date"),
+            Kind::Layers => word!("Flexible part without layers"),
+            Kind::Stack => word!("Rigid material where the board bends"),
+            Kind::CutOff => word!("Copper where its layer ends"),
+            Kind::Rigid => word!("Bend in a rigid part"),
+            Kind::NotAcross => word!("Bend does not go all the way across"),
+            Kind::Ring => word!("Bends that do not fit together"),
+            Kind::Overlap => word!("Bends overlap"),
+            Kind::Radius => word!("Bend is too sharp"),
+            Kind::TooStiff => word!("Too many layers to bend often"),
+            Kind::HoleAtBend => word!("Hole near a bend"),
+            Kind::HoleAtEdge => word!("Hole near a flexible part"),
+            Kind::Slant => word!("Track at a slant over a bend"),
+            Kind::Stacked => word!("Tracks above each other in a bend"),
+            Kind::Solid => word!("Solid copper in a bend that moves"),
+            Kind::Bare => word!("Part without a stiffener"),
+            Kind::Stiffener => word!("Stiffener in the wrong place"),
+            Kind::Corner => word!("Sharp inside corner in film"),
         }
     }
 
@@ -115,13 +116,13 @@ impl Repair {
     /// What a button says.
     pub fn title(&self) -> &'static str {
         match self {
-            Repair::Settle => "Bring up to date",
-            Repair::Film(_) => "Use film there",
-            Repair::Radius(_) => "Bend it wider",
-            Repair::Across(_) => "Make it reach across",
-            Repair::Hatch(_) => "Hatch the copper there",
-            Repair::Tracks(_) => "Lay these tracks well",
-            Repair::Stiffen(_) => "Add stiffeners",
+            Repair::Settle => word!("Bring up to date"),
+            Repair::Film(_) => word!("Use film there"),
+            Repair::Radius(_) => word!("Bend it wider"),
+            Repair::Across(_) => word!("Make it reach across"),
+            Repair::Hatch(_) => word!("Hatch the copper there"),
+            Repair::Tracks(_) => word!("Lay these tracks well"),
+            Repair::Stiffen(_) => word!("Add stiffeners"),
         }
     }
 }
@@ -130,7 +131,7 @@ impl Repair {
 pub struct Fault {
     pub kind: Kind,
     pub severity: Severity,
-    pub text: String,
+    pub text: Said,
     pub at: Pt,
     pub nodes: Vec<NodeId>,
     pub repair: Option<Repair>,
@@ -138,7 +139,7 @@ pub struct Fault {
     pub is_forbidden: bool,
 }
 
-fn fault(kind: Kind, severity: Severity, text: String, at: Pt, nodes: Vec<NodeId>) -> Fault {
+fn fault(kind: Kind, severity: Severity, text: Said, at: Pt, nodes: Vec<NodeId>) -> Fault {
     Fault { kind, severity, text, at, nodes, repair: None, is_forbidden: false }
 }
 
@@ -149,14 +150,14 @@ impl Fault {
 }
 
 /// How the change is made that puts something right.
-pub fn repair(board: &Board, repair: &Repair) -> Result<Plan, String> {
+pub fn repair(board: &Board, repair: &Repair) -> Result<Plan, Said> {
     let flex = Flex::of(board);
-    let gone = "It is not there any more".to_owned();
+    let gone = say!("It is not there any more");
     match repair {
-        Repair::Settle => Ok(Plan { label: "Bring up to date", ..Plan::default() }),
+        Repair::Settle => Ok(Plan { label: word!("Bring up to date"), ..Plan::default() }),
         Repair::Film(area) => {
             let kept: LayerSet = flex.areas.get(*area).ok_or(gone)?.kept.iter().copied().collect();
-            Ok(Plan { label: "Film between layers", stack: Some(part_film(board, kept)?), ..Plan::default() })
+            Ok(Plan { label: word!("Film between layers"), stack: Some(part_film(board, kept)?), ..Plan::default() })
         }
         Repair::Radius(bend) => {
             let b = flex.bends.get(*bend).ok_or(gone)?;
@@ -164,14 +165,14 @@ pub fn repair(board: &Board, repair: &Repair) -> Result<Plan, String> {
         }
         Repair::Hatch(bend) => {
             let b = flex.bends.get(*bend).ok_or(gone)?;
-            Ok(Plan { label: "Hatched copper", ..set_bend(&flex, b, Way { is_hatched: true, ..b.way }) })
+            Ok(Plan { label: word!("Hatched copper"), ..set_bend(&flex, b, Way { is_hatched: true, ..b.way }) })
         }
         Repair::Across(bend) => {
             let b = flex.bends.get(*bend).ok_or(gone)?;
             let middle = middle(b);
             let line = across(&flex, middle, Some(b.line[1].vec() - b.line[0].vec()), &b.way);
             let line = line.or_else(|| across(&flex, middle, None, &b.way));
-            let line = line.ok_or("A rigid part is in the way there. Draw the bend again")?;
+            let line = line.ok_or(say!("A rigid part is in the way there. Draw the bend again"))?;
             Ok(set_bend(&flex, &Bend { line, ..b.clone() }, b.way))
         }
         Repair::Tracks(bend) => lay_tracks(board, &[*bend], &[]),
@@ -183,23 +184,24 @@ fn middle(b: &Bend) -> Pt {
     (b.line[0].vec() + b.line[1].vec()).scaled(0.5).round()
 }
 
-fn mm(v: Nm) -> String {
-    format_mm((v + 5_000) / 10_000 * 10_000)
+fn mm(v: Nm) -> Said {
+    Said::measure(format_mm((v + 5_000) / 10_000 * 10_000))
 }
 
 /// "R1, R2 and 5 more".
-pub(crate) fn listed(names: &[String]) -> String {
-    const MOST: usize = 4;
-    match names {
-        [] => String::new(),
-        [one] => one.clone(),
-        [some @ .., last] if names.len() <= MOST => format!("{} and {last}", some.join(", ")),
-        _ => format!("{} and {} more", names[..MOST - 1].join(", "), names.len() - MOST + 1),
-    }
+pub(crate) fn listed(names: &[String]) -> Said {
+    listed_as(&names.iter().cloned().map(Said::name).collect::<Vec<_>>())
 }
 
-fn is_or_are(n: usize) -> &'static str {
-    if n == 1 { "is" } else { "are" }
+fn listed_as(all: &[Said]) -> Said {
+    const MOST: usize = 4;
+    let join = |some: &[Said]| Said::join(some.iter().cloned(), ", ");
+    match all {
+        [] => Said::default(),
+        [one] => one.clone(),
+        [some @ .., last] if all.len() <= MOST => say!("{} and {last}", join(some)),
+        _ => say!("{} and {} more", join(&all[..MOST - 1]), all.len() - MOST + 1),
+    }
 }
 
 /// All that is wrong, by kind and then in the order of the numbers.
@@ -209,16 +211,16 @@ pub fn check(board: &Board) -> Vec<Fault> {
         return Vec::new();
     }
     if flex.board.is_empty() {
-        let text = "The board has no closed outline yet, so nobody can tell how it bends";
+        let text = say!("The board has no closed outline yet, so nobody can tell how it bends");
         let drawn = flex.areas.iter().find(|a| !a.drawn.is_empty());
         let at = drawn.map_or(Pt::default(), |a| center(&a.drawn));
-        return vec![fault(Kind::Layers, Severity::Warning, text.to_owned(), at, Vec::new())];
+        return vec![fault(Kind::Layers, Severity::Warning, text, at, Vec::new())];
     }
     let mut out = Vec::new();
     if is_unsettled(board) {
         let at = flex.board.bounds().min;
-        let text = "The free strips around the flexible parts or the widths of the bends don't fit any more to what was drawn";
-        out.push(fault(Kind::Unsettled, Severity::Warning, text.to_owned(), at, Vec::new()).with(Repair::Settle));
+        let text = say!("The free strips around the flexible parts or the widths of the bends don't fit any more to what was drawn");
+        out.push(fault(Kind::Unsettled, Severity::Warning, text, at, Vec::new()).with(Repair::Settle));
     }
     let copper = copper(board);
     for (i, a) in flex.areas.iter().enumerate() {
@@ -258,14 +260,14 @@ fn area(flex: &Flex, i: usize, a: &Area, copper: &[Layer]) -> Option<Fault> {
     let nodes: Vec<NodeId> = a.node.into_iter().collect();
     let say = |kind, severity, text| Some(fault(kind, severity, text, center(&a.drawn), nodes.clone()));
     if a.area.is_empty() {
-        return say(Kind::Layers, Severity::Warning, format!("{name} lies beside the board"));
+        return say(Kind::Layers, Severity::Warning, say!("{name} lies beside the board"));
     }
     let place = |l: &Layer| copper.iter().position(|c| c == l);
     let (Some(first), Some(last)) = (a.kept.first().and_then(place), a.kept.last().and_then(place)) else {
-        return say(Kind::Layers, Severity::Error, format!("No copper layer goes on through {name}"));
+        return say(Kind::Layers, Severity::Error, say!("No copper layer goes on through {name}"));
     };
     if last - first + 1 != a.kept.len() {
-        let text = format!("The layers that go on through {name} are not next to each other. A factory can't make that");
+        let text = say!("The layers that go on through {name} are not next to each other. A factory can't make that");
         return say(Kind::Layers, Severity::Error, text);
     }
     let is_film = a.layup.as_ref()?.is_film;
@@ -273,7 +275,7 @@ fn area(flex: &Flex, i: usize, a: &Area, copper: &[Layer]) -> Option<Fault> {
     let between = &flex.sheets[from(copper[first])?..=from(copper[last])?];
     if is_film {
         let thick = between.iter().find(|s| s.layer.is_none() && s.thickness > THICK_FILM)?;
-        let text = format!(
+        let text = say!(
             "{} mm of {} lie between the layers that go on through {name}, by the list of materials. Film is a tenth of a millimetre or less, so \
              the part bends more easily than is said here",
             mm(thick.thickness),
@@ -283,8 +285,10 @@ fn area(flex: &Flex, i: usize, a: &Area, copper: &[Layer]) -> Option<Fault> {
         return say(Kind::Stack, Severity::Warning, text).map(|f| if a.node.is_some() { f.with(Repair::Film(i)) } else { f });
     }
     let hard = between.iter().find(|s| s.layer.is_none() && !s.is_film())?;
-    let what = if hard.material.is_empty() { "nothing that bends" } else { &hard.material };
-    let text = format!("Between the layers that go on through {name} lies {what}, by the list of materials. It has to be film");
+    let text = match hard.material.is_empty() {
+        true => say!("Between the layers that go on through {name} lies nothing that bends, by the list of materials. It has to be film"),
+        false => say!("Between the layers that go on through {name} lies {}, by the list of materials. It has to be film", hard.material),
+    };
     say(Kind::Stack, Severity::Error, text).map(|f| f.with(Repair::Film(i)))
 }
 
@@ -304,17 +308,19 @@ fn cut_off(board: &Board, a: &Area, copper: &[Layer]) -> Option<Fault> {
     let is_part = |f: &&ecad_board::Footprint| f.pads.iter().any(|p| on(p.layers) && a.area.contains(p.position));
     let parts: Vec<_> = board.footprints.iter().filter(is_part).collect();
     let at = tracks.first().map(|t| t.start).or(vias.first().map(|v| v.position)).or(parts.first().map(|f| f.transform.translate))?;
-    let count = |n: usize, one: &str| match n {
-        0 => None,
-        1 => Some(format!("1 {one}")),
-        _ => Some(format!("{n} {one}s")),
-    };
     let names: Vec<String> = parts.iter().map(|f| f.reference().to_owned()).collect();
-    let what: Vec<String> =
-        [count(tracks.len(), "track"), count(vias.len(), "via"), (!names.is_empty()).then(|| listed(&names))].into_iter().flatten().collect();
-    let sum = tracks.len() + vias.len() + parts.len();
-    let name = if a.node.is_none() { "the flexible part".to_owned() } else { a.name() };
-    let text = format!("{} {} on layers that end where {name} begins", listed(&what), is_or_are(sum));
+    let (n, k) = (tracks.len(), vias.len());
+    let what = [
+        (n > 0).then(|| say!("{n} track|{n} tracks")),
+        (k > 0).then(|| say!("{k} via|{k} vias")),
+        (!names.is_empty()).then(|| listed(&names)),
+    ];
+    let what = listed_as(&what.into_iter().flatten().collect::<Vec<_>>());
+    let name = if a.node.is_none() { say!("the flexible part") } else { a.name() };
+    let text = match n + k + parts.len() {
+        1 => say!("{what} is on layers that end where {name} begins"),
+        _ => say!("{what} are on layers that end where {name} begins"),
+    };
     let nodes = tracks.iter().map(|t| t.node).chain(vias.iter().map(|v| v.node)).chain(parts.iter().map(|f| f.node)).collect();
     Some(Fault { is_forbidden: true, ..fault(Kind::CutOff, Severity::Error, text, at, nodes) })
 }
@@ -324,14 +330,14 @@ fn bend(flex: &Flex, i: usize, b: &Bend) -> Vec<Fault> {
     let mut out = Vec::new();
     let say = |kind, severity, text| fault(kind, severity, text, middle(b), vec![b.node]);
     let Some(area) = b.area.map(|a| &flex.areas[a]) else {
-        return vec![say(Kind::Rigid, Severity::Error, format!("{name} is where the board can't bend"))];
+        return vec![say(Kind::Rigid, Severity::Error, say!("{name} is where the board can't bend"))];
     };
     let shape = PolySet::from(b.strip());
     // Only what is left between the ends of the line: beyond it there is no board.
     let hard = less(&cut(&shape, &flex.board), &area.area);
     if size(&hard) > NOTHING {
         let far = [-1.0, 1.0].map(|side| reach(&hard, b, side)).into_iter().fold(0.0, f64::max);
-        let text = format!(
+        let text = say!(
             "{name} takes {} mm of the board across its line and reaches {} mm into what is not flexible",
             mm(b.width),
             mm(ecad_geom::round(far))
@@ -340,25 +346,32 @@ fn bend(flex: &Flex, i: usize, b: &Bend) -> Vec<Fault> {
     }
     if let Some(l) = area.limits(b.way.moves) {
         let layers = area.kept.len();
-        let of = if layers == 1 { "1 copper layer".to_owned() } else { format!("{layers} copper layers") };
+
         let thick = area.layup.as_ref().map_or(0, |l| l.thickness);
-        let sheet = format!("{of} and {} mm in all", format_mm(thick / 1_000 * 1_000));
-        let how = if b.way.moves { " that moves again and again" } else { "" };
+        let sheet = say!("{layers} copper layer and {} mm in all|{layers} copper layers and {} mm in all", format_mm(thick / 1_000 * 1_000));
         if b.radius < l.least {
-            let text = format!("{name} is too sharp: its radius is {} mm. With {sheet} the copper cracks below {} mm, and {} mm or more is good for a bend{how}", mm(b.radius), mm(l.least), mm(l.round()));
+            let (own, least, good) = (mm(b.radius), mm(l.least), mm(l.round()));
+            let text = match b.way.moves {
+                false => say!("{name} is too sharp: its radius is {own} mm. With {sheet} the copper cracks below {least} mm, and {good} mm or more is good for a bend"),
+                true => say!("{name} is too sharp: its radius is {own} mm. With {sheet} the copper cracks below {least} mm, and {good} mm or more is good for a bend that moves again and again"),
+            };
             out.push(say(Kind::Radius, Severity::Error, text).with(Repair::Radius(i)));
         } else if b.radius < l.good {
-            let text = format!("{name} has a radius of {} mm. With {sheet} a bend{how} should have {} mm or more", mm(b.radius), mm(l.round()));
+            let (own, good) = (mm(b.radius), mm(l.round()));
+            let text = match b.way.moves {
+                false => say!("{name} has a radius of {own} mm. With {sheet} a bend should have {good} mm or more"),
+                true => say!("{name} has a radius of {own} mm. With {sheet} a bend that moves again and again should have {good} mm or more"),
+            };
             out.push(say(Kind::Radius, Severity::Warning, text).with(Repair::Radius(i)));
         }
         if l.is_too_stiff {
-            let text = format!("{name} moves again and again, but has {layers} copper layers. Such a part should have one or two");
+            let text = say!("{name} moves again and again, but has {layers} copper layers. Such a part should have one or two");
             out.push(say(Kind::TooStiff, Severity::Warning, text));
         }
     }
     for other in &flex.bends[i + 1..] {
         if size(&cut(&cut(&shape, &PolySet::from(other.strip())), &flex.board)) > NOTHING {
-            let mut f = say(Kind::Overlap, Severity::Error, format!("{name} and {} overlap", other.name()));
+            let mut f = say(Kind::Overlap, Severity::Error, say!("{name} and {} overlap", other.name()));
             f.nodes.push(other.node);
             out.push(f);
         }
@@ -392,11 +405,11 @@ fn folds(flex: &Flex) -> Vec<Fault> {
         let (name, at, nodes) = (b.name(), middle(b), vec![b.node]);
         out.push(match kind {
             Kind::NotAcross => {
-                let text = format!("{name} doesn't go all the way across, so the board holds together beside it and can't bend there");
+                let text = say!("{name} doesn't go all the way across, so the board holds together beside it and can't bend there");
                 fault(kind, Severity::Error, text, at, nodes).with(Repair::Across(i))
             }
             _ => {
-                let text = format!("The board has a hole with bends on more than one side, and they lead to different places. {name} is one of them");
+                let text = say!("The board has a hole with bends on more than one side, and they lead to different places. {name} is one of them");
                 fault(kind, Severity::Error, text, at, nodes)
             }
         });
@@ -409,7 +422,7 @@ struct Hole {
     at: Pt,
     radius: Nm,
     node: NodeId,
-    name: String,
+    name: Said,
     is_via: bool,
 }
 
@@ -420,32 +433,34 @@ fn holes(board: &Board) -> Vec<Hole> {
         radius: v.drill / 2,
         node: v.node,
         name: match net(v.net) {
-            "" => "a via".to_owned(),
-            n => format!("a via of {n}"),
+            "" => say!("a via"),
+            n => say!("a via of {n}"),
         },
         is_via: true,
     });
     let pads = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (f, p))).filter_map(|(f, p)| {
         let size = p.drill?.size;
-        let name = if p.kind == PadKind::Mechanical { format!("a hole of {}", f.reference()) } else { format!("pad {} of {}", p.number, f.reference()) };
+        let name = if p.kind == PadKind::Mechanical { say!("a hole of {}", f.reference()) } else { say!("pad {} of {}", p.number, f.reference()) };
         Some(Hole { at: p.position, radius: size.x.max(size.y) / 2, node: p.node, name, is_via: false })
     });
     vias.chain(pads).collect()
 }
 
 /// Tells of all holes that are nearer than they may be, the vias apart from the rest.
-fn near(found: Vec<Hole>, kind: Kind, text: &str, is_forbidden: impl Fn(&Hole) -> bool, out: &mut Vec<Fault>) {
+fn near(found: Vec<Hole>, kind: Kind, text: &Said, is_forbidden: impl Fn(&Hole) -> bool, out: &mut Vec<Fault>) {
     for (is_via, forbidden) in [(true, true), (true, false), (false, true), (false, false)] {
         let some: Vec<&Hole> = found.iter().filter(|h| h.is_via == is_via && is_forbidden(h) == forbidden).collect();
         let Some(first) = some.first() else { continue };
         let what = match some.len() {
             1 => first.name.clone(),
-            n if is_via => format!("{n} vias"),
-            _ => listed(&some.iter().map(|h| h.name.clone()).collect::<Vec<_>>()),
+            n if is_via => say!("{n} vias"),
+            _ => listed_as(&some.iter().map(|h| h.name.clone()).collect::<Vec<_>>()),
         };
-        let mut what = what.chars();
-        let what = what.next().map_or(String::new(), |c| c.to_uppercase().collect::<String>() + what.as_str());
-        let text = format!("{what} {} {text}", is_or_are(some.len()));
+        let text = match some.len() {
+            1 => say!("{what} is {text}"),
+            _ => say!("{what} are {text}"),
+        };
+        let text = text.large();
         let nodes = some.iter().map(|h| h.node).collect();
         out.push(Fault { is_forbidden: forbidden, ..fault(kind, Severity::Warning, text, first.at, nodes) });
     }
@@ -458,7 +473,7 @@ fn is_near(shape: &PolySet, at: Pt, far: Nm) -> bool {
 fn holes_at_bend(board: &Board, b: &Bend, out: &mut Vec<Fault>) {
     let shape = PolySet::from(b.strip());
     let found = holes(board).into_iter().filter(|h| is_near(&shape, h.at, FROM_BEND + h.radius)).collect();
-    let text = format!("less than {} mm from {}, where holes crack", mm(FROM_BEND), b.name());
+    let text = say!("less than {} mm from {}, where holes crack", mm(FROM_BEND), b.name());
     near(found, Kind::HoleAtBend, &text, |h| shape.contains(h.at), out);
 }
 
@@ -478,7 +493,7 @@ fn holes_at_edge(board: &Board, flex: &Flex, a: &Area, out: &mut Vec<Fault>) {
         return;
     }
     let found = holes(board).into_iter().filter(|h| is_near(&line, h.at, FROM_EDGE_HOLES + h.radius)).collect();
-    let text = format!("less than {} mm from where {} begins, where the plating of holes cracks", mm(FROM_EDGE_HOLES), a.name());
+    let text = say!("less than {} mm from where {} begins, where the plating of holes cracks", mm(FROM_EDGE_HOLES), a.name());
     near(found, Kind::HoleAtEdge, &text, |h| h.is_via, out);
 }
 
@@ -536,8 +551,10 @@ fn slant(board: &Board, b: &Bend, area: &Area) -> Option<Fault> {
     nets.sort_unstable();
     nets.dedup();
     let names: Vec<String> = nets.iter().filter_map(|n| board.nets.get(n.0 as usize).filter(|n| !n.is_empty()).cloned()).collect();
-    let whose = if names.is_empty() { String::new() } else { format!(" of {}", listed(&names)) };
-    let text = format!("Tracks{whose} go over {} at a slant or turn in it. They last longer if they go straight across", b.name());
+    let text = match names.is_empty() {
+        true => say!("Tracks go over {} at a slant or turn in it. They last longer if they go straight across", b.name()),
+        false => say!("Tracks of {} go over {} at a slant or turn in it. They last longer if they go straight across", listed(&names), b.name()),
+    };
     let mut nodes: Vec<NodeId> = found.iter().map(|t| t.node).collect();
     nodes.dedup();
     let at = (first.start.vec() + first.end.vec()).scaled(0.5).round();
@@ -563,7 +580,7 @@ fn stacked(board: &Board, b: &Bend, area: &Area) -> Option<Fault> {
     let is_over = |a: &PolySet, b: &PolySet| size(&cut(a, b)) > LOOSE * wide;
     let pairs = (0..layers.len()).flat_map(|i| (i + 1..layers.len()).map(move |j| (i, j)));
     let (i, j) = pairs.into_iter().find(|&(i, j)| is_over(&layers[i].1, &layers[j].1))?;
-    let text = format!(
+    let text = say!(
         "Tracks on {} and {} lie right above each other in {}, which moves. Beside each other they last longer",
         layers[i].0.name(),
         layers[j].0.name(),
@@ -595,8 +612,10 @@ fn solid(board: &Board, b: &Bend, area: &Area) -> Option<Fault> {
     let found: Vec<&ecad_board::Zone> = board.zones.iter().filter(is_plane).filter(|z| covers(z)).collect();
     let first = found.first()?;
     let net = board.nets.get(first.net.0 as usize).filter(|n| !n.is_empty());
-    let whose = net.map_or(String::new(), |n| format!(" of {n}"));
-    let text = format!("The copper area{whose} is solid over {}, which moves. Crossed lines of copper bend better and don't crack", b.name());
+    let text = match net {
+        None => say!("The copper area is solid over {}, which moves. Crossed lines of copper bend better and don't crack", b.name()),
+        Some(n) => say!("The copper area of {n} is solid over {}, which moves. Crossed lines of copper bend better and don't crack", b.name()),
+    };
     Some(fault(Kind::Solid, Severity::Warning, text, middle(b), found.iter().map(|z| z.node).collect()))
 }
 
@@ -615,10 +634,12 @@ fn bare(board: &Board, flex: &Flex) -> Option<Fault> {
     let found: Vec<(usize, &ecad_board::Footprint)> = board.footprints.iter().enumerate().filter(is_bare).collect();
     let first = found.first()?;
     let names: Vec<String> = found.iter().map(|(_, f)| f.reference().to_owned()).collect();
-    let text = if found.iter().all(|(_, f)| is_tail(f)) {
-        format!("{} {} pushed into a socket and needs a stiffener behind, so that it is thick enough", listed(&names), is_or_are(names.len()))
-    } else {
-        format!("{} {} on film without a stiffener. The joints crack when it bends", listed(&names), is_or_are(names.len()))
+    let all = listed(&names);
+    let text = match (found.iter().all(|(_, f)| is_tail(f)), names.len()) {
+        (true, 1) => say!("{all} is pushed into a socket and needs a stiffener behind, so that it is thick enough"),
+        (true, _) => say!("{all} are pushed into a socket and need a stiffener behind, so that it is thick enough"),
+        (false, 1) => say!("{all} is on film without a stiffener. The joints crack when it bends"),
+        (false, _) => say!("{all} are on film without a stiffener. The joints crack when it bends"),
     };
     let nodes = found.iter().map(|(_, f)| f.node).collect();
     let all = found.iter().map(|(i, _)| *i).collect();
@@ -634,11 +655,11 @@ fn stiffeners(board: &Board, flex: &Flex, out: &mut Vec<Fault>) {
             out.push(fault(Kind::Stiffener, severity, text, center(&s.drawn), nodes));
         };
         if s.area.is_empty() {
-            say(Severity::Warning, format!("{name} lies beside the board"), Vec::new());
+            say(Severity::Warning, say!("{name} lies beside the board"), Vec::new());
             continue;
         }
         if size(&cut(&s.area, &soft)) < NOTHING {
-            say(Severity::Warning, format!("{name} is on the rigid part, where it does nothing"), Vec::new());
+            say(Severity::Warning, say!("{name} is on the rigid part, where it does nothing"), Vec::new());
         }
         let is_covered = |p: &ecad_board::Pad| {
             p.drill.is_none() && p.layers.contains(s.side) && s.area.contains(p.position)
@@ -646,20 +667,22 @@ fn stiffeners(board: &Board, flex: &Flex, out: &mut Vec<Fault>) {
         let covered: Vec<&ecad_board::Footprint> = board.footprints.iter().filter(|f| f.pads.iter().any(is_covered)).collect();
         if !covered.is_empty() {
             let names: Vec<String> = covered.iter().map(|f| f.reference().to_owned()).collect();
-            let side = if s.side == Layer::B_CU { "back" } else { "front" };
-            let text = format!("{name} covers pads of {} on the {side}", listed(&names));
+            let text = match s.side == Layer::B_CU {
+                true => say!("{name} covers pads of {} on the back", listed(&names)),
+                false => say!("{name} covers pads of {} on the front", listed(&names)),
+            };
             say(Severity::Error, text, covered.iter().map(|f| f.node).collect());
         }
         for b in &flex.bends {
             let on = cut(&s.area, &PolySet::from(b.strip()));
             if size(&on) > NOTHING {
-                say(Severity::Error, format!("{name} lies on {}, which can't bend with it", b.name()), vec![b.node]);
+                say(Severity::Error, say!("{name} lies on {}, which can't bend with it", b.name()), vec![b.node]);
                 continue;
             }
             let mut near = PolySet::from(b.strip());
             near.inflate(STIFFENER_FROM_BEND - 5_000, Corners::AllowAcute, 5_000);
             if size(&cut(&s.area, &near)) > NOTHING {
-                let text = format!("{name} is less than {} mm from {}, so the board bends sharply at its edge", mm(STIFFENER_FROM_BEND), b.name());
+                let text = say!("{name} is less than {} mm from {}, so the board bends sharply at its edge", mm(STIFFENER_FROM_BEND), b.name());
                 say(Severity::Warning, text, vec![b.node]);
             }
         }
@@ -691,7 +714,9 @@ fn corners(flex: &Flex) -> Option<Fault> {
         }
     }
     let first = *found.first()?;
-    let (has, them) = if found.len() == 1 { ("has a sharp corner on the inside", "it") } else { ("has sharp corners on the inside", "them") };
-    let text = format!("The film {has} of its outline, where it tears. Round {them} with 1.5 mm or more");
+    let text = match found.len() {
+        1 => say!("The film has a sharp corner on the inside of its outline, where it tears. Round it with 1.5 mm or more"),
+        _ => say!("The film has sharp corners on the inside of its outline, where it tears. Round them with 1.5 mm or more"),
+    };
     Some(fault(Kind::Corner, Severity::Warning, text, first, Vec::new()))
 }

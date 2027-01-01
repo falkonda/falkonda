@@ -1,7 +1,7 @@
 //! Looks at what is on a board, and says which factory can make that, where it can't, and what costs extra.
 //! The rules of the board don't count here: they may allow what nobody used, and forbid what every factory makes.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{Said, Word, say, word};
 use crate::doubts::CURVES;
 use crate::factories::{Can, FACTORIES, Factory, Film, Sort, is_less, short};
 use crate::making::{SPECIAL, extra_for_back};
@@ -206,7 +206,7 @@ fn stiffener(factory: &Factory, s: &Stiffener) -> Option<Point> {
         return None;
     }
     let all: Vec<String> = has.iter().map(f64::to_string).collect();
-    point(say!("{} is {} mm thick. Of {} it has {} mm", s.name(), short(is), s.material.in_words(), all.join(", ")))
+    point(say!("{} is {} mm thick. Of {} it has {} mm", s.name(), short(is), Word(s.material.in_words()), all.join(", ")))
 }
 
 fn judge(factory: Factory, m: &Measured) -> Suits {

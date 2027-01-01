@@ -75,7 +75,7 @@ fn laid(b: &mut Board, name: &str) -> Vec<String> {
     b.edit(plan.label, |e| plan.apply(e)).unwrap();
     keep(b, name);
     assert_eq!(wrong(b), before);
-    plan.notes
+    plan.notes.into_iter().map(String::from).collect()
 }
 
 fn kinds(b: &Board) -> Vec<Kind> {
@@ -145,8 +145,8 @@ fn what_finds_no_room_is_told() {
     let before = b.tracks.iter().filter(|t| t.net.0 == 2).cloned().collect::<Vec<_>>();
     let plan = lay_tracks(&b, &[0], &[]);
     let says = match &plan {
-        Ok(p) => p.notes.join(". "),
-        Err(says) => says.clone(),
+        Ok(p) => p.notes.iter().map(|n| n.english()).collect::<Vec<_>>().join(". "),
+        Err(says) => says.clone().into(),
     };
     assert!(says.contains("The tracks of N2 are locked, or part of a group"), "{says}");
     if let Ok(plan) = plan {
@@ -216,7 +216,7 @@ fn whatever_the_tracks_are_nothing_new_is_wrong() {
         let plan = match lay_tracks(&b, &[0], &[0]) {
             Ok(plan) => plan,
             Err(says) => {
-                println!("{seed}: {says}");
+                println!("{seed}: {}", says.english());
                 continue;
             }
         };
@@ -229,7 +229,7 @@ fn whatever_the_tracks_are_nothing_new_is_wrong() {
             assert!(!kinds(&b).iter().any(|k| matches!(k, Kind::Slant | Kind::Stacked)), "{seed} {:?}", check(&b));
             good += 1;
         } else {
-            println!("{seed}: {}", plan.notes.join(". "));
+            println!("{seed}: {}", plan.notes.iter().map(|n| n.english()).collect::<Vec<_>>().join(". "));
             told += 1;
         }
     }
