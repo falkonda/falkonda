@@ -223,15 +223,12 @@ pub fn with_first_ways(board: &Board, task: &Task, rules: &Rules) -> Option<(Boa
     let before = now.as_ref().unwrap_or(task);
     let mut more = fanout::lead_out(before);
     if !more.tracks.is_empty() {
-        let led = unwalled::without_walls(before, &mut more, |more| {
-            let mut led = with.clone();
-            more.add_to(&mut led).ok()?;
-            let mut task = planned(&led);
-            fanout::mark(&mut task, more);
-            Some((led, task))
-        })?;
-        now = Some(led.1);
-        with = led.0;
+        unwalled::without_walls(before, &mut more);
+        more.add_to(&mut with).ok()?;
+        let mut led = planned(&with);
+        fanout::mark(&mut led, &more);
+        now = Some(led);
+
         first.tracks.extend(more.tracks);
         first.vias.extend(more.vias);
     }
@@ -677,6 +674,19 @@ pub fn heat_areas(board: &Board) -> Vec<NodeId> {
 pub(crate) const KNOWS_FILLED: u32 = 20250228;
 
 impl Copper {
+    /// As pieces in the world of a task.
+    fn pieces(&self, task: &Task) -> Vec<world::Piece> {
+        let nets: HashMap<u32, u32> = (0..task.nets.len() as u32).rev().map(|n| (task.on_board(n), n)).collect();
+        let all = (1u32 << task.layers.len()) - 1;
+        let net = |n: NetId| nets.get(&n.0).copied();
+        let tracks = self.tracks.iter().filter_map(|t| {
+            let layer = task.layers.iter().position(|l| *l == t.layer)?;
+            Some(world::Piece { net: net(t.net)?, layers: 1 << layer, a: t.a.vec(), b: t.b.vec(), half: t.width as f64 / 2.0, drill: 0.0 })
+        });
+        let vias = self.vias.iter().filter_map(|v| Some(world::Piece { net: net(v.net)?, layers: all, a: v.at.vec(), b: v.at.vec(), half: v.width as f64 / 2.0, drill: v.drill as f64 }));
+        tracks.chain(vias).collect()
+    }
+
     pub fn add_to(&self, board: &mut Board) -> Result<(), EditError> {
         let names = board.nets.clone();
         board.edit("Route", |e| self.store(e, &names))
