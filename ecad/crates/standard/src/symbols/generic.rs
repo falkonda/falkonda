@@ -94,6 +94,7 @@ fn draw(
                 length: REACH - EDGE + gap,
                 name: format!("Pin_{number}"),
                 number: number.clone(),
+                size: 1.27,
                 is_hidden: false,
             });
         }
@@ -145,6 +146,7 @@ fn leg_below(at: (f64, f64), length: f64, name: &str, number: &str) -> Leg {
         length,
         name: name.to_owned(),
         number: number.to_owned(),
+        size: 1.27,
         is_hidden: false,
     }
 }

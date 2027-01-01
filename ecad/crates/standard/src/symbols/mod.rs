@@ -40,6 +40,16 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("logic_7400.txt")),
         },
         Symbols {
+            name: "Amplifier_Operational",
+            description: "Operational amplifiers by their order numbers",
+            symbols: table::read(include_str!("amplifier_operational.txt")),
+        },
+        Symbols {
+            name: "Comparator",
+            description: "Comparators by their order numbers",
+            symbols: table::read(include_str!("comparator.txt")),
+        },
+        Symbols {
             name: "Connector",
             description: "Connectors of every kind, jacks, holders for cards, buses, test points",
             symbols: connector::all(),
@@ -83,6 +93,11 @@ pub fn symbols() -> Vec<Symbols> {
             name: "LED",
             description: "Light emitting diodes by their order numbers",
             symbols: named::read(include_str!("led.txt")),
+        },
+        Symbols {
+            name: "Regulator_Linear",
+            description: "Linear voltage regulators by their order numbers",
+            symbols: table::read(include_str!("regulator_linear.txt")),
         },
         Symbols {
             name: "Switch",

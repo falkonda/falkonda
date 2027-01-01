@@ -1,7 +1,7 @@
 //! Symbols that stand in tables: see `device.txt` for how one is written.
 
 use super::figures::draw;
-use super::sign::{Leg, Shape, Sign, Tell};
+use super::sign::{Leg, Point, Shape, Sign, Tell};
 use std::collections::HashMap;
 
 pub(crate) type Legs = Vec<Leg>;
@@ -101,6 +101,7 @@ fn leg(word: &str) -> Leg {
             length: rest[..end].parse().ok()?,
             name: name.to_owned(),
             number: number.to_owned(),
+            size: 1.27,
             is_hidden: rest.ends_with("hidden"),
         })
     };
@@ -111,10 +112,49 @@ pub(crate) fn legs(words: &str) -> Legs {
     words.split_whitespace().map(leg).collect()
 }
 
+/// Writes names smaller that would meet those of the other side, or leave the drawing.
+fn fit(shape: &Shape, legs: &mut Legs) {
+    let (low, high) = shape.bounds();
+    let end = |l: &Leg| {
+        let (sin, cos) = (l.turn as f64).to_radians().sin_cos();
+        (l.at.0 + l.length * cos, l.at.1 + l.length * sin)
+    };
+    // `~{RESET}` and `V_{CC}` have marks that nobody sees.
+    let letters = |l: &Leg| l.name.chars().filter(|c| !"~{}_".contains(*c)).count() as f64;
+    let sizes: Vec<f64> = (legs.iter())
+        .map(|l| {
+            let is_upright = l.turn == 90 || l.turn == 270;
+            // Along the pin, and across.
+            let turned = |p: Point| if is_upright { (p.1, p.0) } else { p };
+            let (own, low, high) = (turned(end(l)), turned(low), turned(high));
+            let other = legs.iter().find(|o| {
+                !o.is_hidden
+                    && o.turn == (l.turn + 180) % 360
+                    && (turned(end(o)).1 - own.1).abs() < 0.1
+            });
+            let middle = (low.0 + high.0) / 2.0;
+            let room = match other {
+                Some(o) => (turned(end(o)).0 - own.0).abs(),
+                None => 2.0 * (middle - own.0).abs(),
+            };
+            let names = letters(l) + other.map_or(0.0, letters);
+            // The names begin 1.016 mm behind the line, and need a space between.
+            let largest = (room - 2.032) / (names + 0.5).max(1.0);
+            [1.27, 1.016, 0.762, 0.635].into_iter().find(|s| *s <= largest * 1.05).unwrap_or(0.508)
+        })
+        .collect();
+    legs.iter_mut().zip(sizes).for_each(|(l, size)| l.size = size);
+}
+
 /// One part of several in a case. Behind ` // ` stands a second way to draw it, with its pins.
 pub(crate) fn unit(drawing: &str, pins: &str, is_full: bool) -> (Shape, Legs) {
     let mut looks = drawing.split(" // ").zip(pins.split(" // "));
-    let mut one = || looks.next().map(|(d, p)| (draw(d, is_full), legs(p)));
+    let mut one = || {
+        let (d, p) = looks.next()?;
+        let (shape, mut legs) = (draw(d, is_full), legs(p));
+        fit(&shape, &mut legs);
+        Some((shape, legs))
+    };
     let (mut shape, pins) = one().expect("splitting gives one at least");
     shape.second = one().map(Box::new);
     (shape, pins)

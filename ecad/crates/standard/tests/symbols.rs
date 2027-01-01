@@ -117,9 +117,10 @@ fn every_symbol_can_be_used() {
                     let place = inner(&doc, pin);
                     let way = units.iter().map(|&u| from_drawing(&doc, u, place));
                     let way = way.fold(f64::MAX, f64::min);
-                    // One that leads nowhere and isn't shown needs no end.
-                    let is_nothing = doc.text(doc.arg(pin, 0).unwrap()) == "no_connect";
-                    if way > 0.03 && !is_nothing {
+                    // One that leads nowhere or that nobody sees needs no end.
+                    let is_unseen = doc.text(doc.arg(pin, 0).unwrap()) == "no_connect"
+                        || doc.find(pin, "hide").is_some();
+                    if way > 0.03 && !is_unseen {
                         say(format!("pin {number} ends {way:.3} mm before the drawing"));
                     }
                 }

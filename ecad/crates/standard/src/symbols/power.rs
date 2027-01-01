@@ -52,6 +52,7 @@ fn power(
             // KiCad's has a name, and lists of nets show it.
             name: if name == "VINT" { name.to_owned() } else { String::new() },
             number: "1".to_owned(),
+            size: 1.27,
             is_hidden: false,
         }],
     }

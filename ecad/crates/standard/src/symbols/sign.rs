@@ -133,6 +133,8 @@ pub(crate) struct Leg {
     pub length: f64,
     pub name: String,
     pub number: String,
+    /// How large the name is written.
+    pub size: f64,
     /// It lies on another one that is seen.
     pub is_hidden: bool,
 }
@@ -141,7 +143,7 @@ impl Leg {
     fn write(&self, out: &mut String) {
         let _ = write!(
             out,
-            "(pin {} {} (at {} {} {}) (length {}){} (name \"{}\" (effects (font (size 1.27 1.27)))) \
+            "(pin {} {} (at {} {} {}) (length {}){} (name \"{}\" (effects (font (size {size} {size})))) \
              (number \"{}\" (effects (font (size 1.27 1.27)))))",
             self.kind,
             self.look,
@@ -151,7 +153,8 @@ impl Leg {
             mm(self.length),
             if self.is_hidden { " (hide yes)" } else { "" },
             self.name,
-            self.number
+            self.number,
+            size = mm(self.size),
         );
     }
 }

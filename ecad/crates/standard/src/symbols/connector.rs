@@ -23,6 +23,7 @@ fn leg(number: String, to: (f64, f64), turn: u32) -> Leg {
         length: LEAD,
         name: format!("Pin_{number}"),
         number,
+        size: 1.27,
         is_hidden: false,
     }
 }
