@@ -277,7 +277,7 @@ ecad: tools for KiCad boards and schematics
       --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
-      set RV1=0.3               a knob, from 0 to 1
+      set RV1=0.3               a knob, from 0 to 1; also a dial without an end (one turn) and the light on a sensor
       set U1.PB0=high           a pin that a program would move: high, low, free, 5Hz, or 1kHz@20
                                 for one that is high for 20 % of the time
       pull J1  plug J1          a cable or battery
