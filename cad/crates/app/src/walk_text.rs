@@ -47,7 +47,7 @@ fn a_text_on_a_plate() {
     d.hit(0.0, 0.0, 10.0).go("click Raise; wait 400");
     assert!((d.gap(24000.0) + gone).abs() < 1e-3, "{}", d.gap(24000.0));
     d.go("key Enter");
-    assert_eq!(d.steps(), ["Block", "Text"]);
+    assert_eq!(d.steps(), ["Box", "Text"]);
     d.holds(24000.0 + gone);
     // the next one is raised as well, but says something of its own
     d.tool("text3d");
@@ -71,7 +71,7 @@ fn a_text_without_words() {
     d.go("key Esc");
     assert!(d.app().work().unwrap().tool.is_some(), "the first Esc only leaves the field");
     d.go("key Esc");
-    assert_eq!(d.steps(), ["Block"]);
+    assert_eq!(d.steps(), ["Box"]);
     d.holds(24000.0);
 
     d.tool("text3d").hit(0.0, 0.0, 10.0).go("type Top side");
@@ -84,7 +84,7 @@ fn a_text_without_words() {
     assert_eq!(d.text().words, "Top 5\nmm");
     // an empty line that is left over goes when the tool is done
     d.go("key Shift Enter; key Enter");
-    assert_eq!((d.steps(), d.text().words.as_str()), (vec!["Block", "Text"], "Top 5\nmm"));
+    assert_eq!((d.steps(), d.text().words.as_str()), (vec!["Box", "Text"], "Top 5\nmm"));
 }
 
 #[test]

@@ -13,6 +13,9 @@ const RIGHT = {
     ['return [g.c[0] + (x[0] - g.c[0]) / l * g.r,', 'if (x[0] === g.c[0] && x[1] === g.c[1]) return [g.c[0] + g.r, g.c[1]]; return [g.c[0] + (x[0] - g.c[0]) / l * g.r,'],
   ],
   'sketch.js': [
+    // A drag ended while a width that hardly costs anything was still on its way, so the shape trembled under the hand and could jump.
+    ['if (rho < 1e-4 || gain < 1e-2 * strain) break;', 'if (rho < 1e-4 || gain < 1e-9 * strain) break;'],
+    ['if (t * step < 1e-7 * size || gain < 1e-2 * strain || (miss < 1e-5 * size && ++there > 1)) break;', 'if (t * step < 1e-7 * size || gain < 1e-9 * strain) break;'],
     // A circle must not shrink to nothing, just like a line. And what is on its way there is as good as gone.
     ['const shrunk = (S, x0) => { const { x, size } = S;', 'const shrunk = (S, x0) => { const { x, size, R0 } = S, none = max(1e-6 * size, sqrt(8 * size * leftover(S))); for (let i = 0; i < S.nE; i++) if ((S.ET[i] === 1 || S.ET[i] === 2) && x[R0 + i] < none && x0[R0 + i] > none) return true;'],
     ['if (l(x) < 1e-6 * size && l(x0) > 1e-6 * size) return true;', 'if (l(x) < none && l(x0) > none) return true;'],

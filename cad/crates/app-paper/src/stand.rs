@@ -3,7 +3,7 @@
 use crate::refs::{GONE, Spot};
 use crate::see::Flat;
 use crate::sheet::{Cutting, Half, SCALES, Sheet, View, ViewId, What};
-use crate::solids::{How, Slice, Solids};
+use crate::solids::{How, Lay, Slice, Solids};
 use crate::space::Look;
 use crate::trace::{Border, Put, Rect, Trace};
 use kern_math::Vec2;
@@ -97,8 +97,10 @@ pub(crate) struct Stand {
     /// Around the paper, as far again as it is long. What is further away is not drawn.
     pub area: Rect,
     pub trouble: Option<String>,
-    /// The parts are pulled apart in it.
-    pub apart: bool,
+    /// How it has the parts.
+    pub lay: Lay,
+    /// How thick the sheet is that it shows flat.
+    pub thick: Option<f64>,
 }
 
 impl Stand {
@@ -156,10 +158,11 @@ impl Sheet {
 
     fn stand(&self, all: &Solids, no: usize, v: &View, of: Option<&Stand>) -> Stand {
         let scale = self.scale_of(v.id);
-        let apart = v.apart || of.is_some_and(|p| p.apart);
-        let all = all.at(apart);
+        let lay = if v.flat || of.is_some_and(|p| p.lay == Lay::Flat) { Lay::Flat } else if v.apart || of.is_some_and(|p| p.lay == Lay::Apart) { Lay::Apart } else { Lay::Whole };
+        let bent = lay == Lay::Flat && !all.unfolds();
+        let all = all.at(lay);
         let how = How { hidden: v.hidden, crumb: CRUMB / scale };
-        let (mut trouble, mut round, mut plan, mut at) = (None, None, None, v.at);
+        let (mut trouble, mut round, mut plan, mut at) = (bent.then(|| "The part can not be laid flat any more, so this view shows it as it is.".to_string()), None, None, v.at);
         let (look, flat) = match (&v.what, of) {
             (What::Section { from, cut, .. }, Some(p)) => {
                 let look = p.look.beside(*from);
@@ -202,7 +205,7 @@ impl Sheet {
             (None, Some(b)) => Rect::of([fold.on(b.min), fold.on(b.max)]),
             _ => Rect::of([at]),
         };
-        Stand { id: v.id, no, look, flat, fold, round, plan, on, area: around(self.size()), trouble, apart }
+        Stand { id: v.id, no, look, flat, fold, round, plan, on, area: around(self.size()), trouble, lay, thick: (lay == Lay::Flat && !bent).then(|| all.bounds().size().z) }
     }
 
     /// The pieces of a section, in the view it is taken from. Tells as well whether something it needs is gone.
@@ -235,15 +238,15 @@ impl Sheet {
     /// What is wrong with a sheet as the part is now, in whole sentences: views and sizes that lost what they were taken from.
     pub fn troubles(&self, all: &Solids) -> Vec<Trouble> {
         let stands = self.stands(all);
-        let mut out: Vec<Trouble> = stands.iter().filter_map(|s| Some(Trouble { view: Some(s.id), size: None, why: s.trouble.clone()? })).collect();
-        for s in &self.sizes { if s.what.refs().iter().any(|r| !all.has(r)) { out.push(Trouble { view: None, size: Some(s.id), why: format!("{}: {}", s.what.name(), GONE.to_lowercase()) }); } }
+        let mut out: Vec<Trouble> = stands.iter().filter_map(|s| Some(Trouble { view: Some(s.id), size: None, table: None, why: s.trouble.clone()? })).collect();
+        for s in &self.sizes { let all = all.at(self.lay(s.view)); if s.what.refs().iter().any(|r| !all.has(r)) { out.push(Trouble { view: None, size: Some(s.id), table: None, why: format!("{}: {}", s.what.name(), GONE.to_lowercase()) }); } }
         out
     }
 }
 
 /// Something that no longer works, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Trouble { pub view: Option<ViewId>, pub size: Option<crate::sheet::SizeId>, pub why: String }
+pub struct Trouble { pub view: Option<ViewId>, pub size: Option<crate::sheet::SizeId>, pub table: Option<crate::sheet::TableId>, pub why: String }
 
 pub(crate) fn section_name(letter: &str) -> String { if letter.is_empty() { String::new() } else { format!("{letter}-{letter}") } }
 

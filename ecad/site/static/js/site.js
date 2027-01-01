@@ -118,3 +118,30 @@ find.addEventListener('keydown', (e) => {
   const at = links.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
   (links[at] ?? input).focus();
 });
+
+// Films of the guide: one plays while most of it can be seen, and starts anew when one comes back to it. A click stops it.
+const films = [...document.querySelectorAll('.film video')];
+if (films.length) {
+  const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>';
+  const STOP = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>';
+  const seen = new IntersectionObserver((l) => l.forEach(({ target: v, isIntersecting }) => {
+    if (!isIntersecting) v.pause();
+    else if (!calm.matches && !v.dataset.stopped) { v.currentTime = 0; v.play().catch(() => {}); }
+  }), { threshold: 0.6 });
+  for (const v of films) {
+    const box = v.parentElement;
+    const button = Object.assign(document.createElement('button'), { type: 'button' });
+    const bar = document.createElement('i');
+    const show = () => { box.classList.toggle('waits', v.paused); button.innerHTML = v.paused ? PLAY : STOP; button.ariaLabel = v.paused ? 'Play' : 'Stop'; };
+    const flip = () => { if (v.paused) { delete v.dataset.stopped; v.play().catch(() => {}); } else { v.dataset.stopped = '1'; v.pause(); } };
+    const run = () => { if (v.duration) box.style.setProperty('--p', v.currentTime / v.duration); if (!v.paused) requestAnimationFrame(run); };
+    v.controls = false;
+    v.addEventListener('play', () => { show(); run(); });
+    v.addEventListener('pause', show);
+    v.addEventListener('click', flip);
+    button.addEventListener('click', flip);
+    box.append(bar, button);
+    show();
+    seen.observe(v);
+  }
+}
