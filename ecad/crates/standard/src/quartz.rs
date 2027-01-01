@@ -22,7 +22,7 @@ const fn four(name: &'static str, at: [f64; 2], size: [f64; 2]) -> Crystal {
     Crystal { name, pins: 4, at, size, has_hand: true, has_body: true }
 }
 
-const CRYSTALS: [Crystal; 24] = [
+const CRYSTALS: [Crystal; 25] = [
     // The sheets of Micro Crystal.
     two("Crystal_SMD_MicroCrystal_CC4V-T1A-2Pin_5.0x1.9mm", 2.1, [1.3, 2.2]),
     two("Crystal_SMD_MicroCrystal_CC5V-T1A-2Pin_4.1x1.5mm", 1.7, [1.1, 1.9]),
@@ -77,6 +77,11 @@ const CRYSTALS: [Crystal; 24] = [
     Crystal {
         has_hand: false,
         ..four("Crystal_SMD_2016-4Pin_2.0x1.6mm", [0.725, 0.575], [0.95, 0.85])
+    },
+    // 1.9 by 1.1 mm, 3.7 mm from middle to middle, and 1.2 mm between them make the 2.3 mm of the sheet.
+    Crystal {
+        has_body: false,
+        ..four("Crystal_SMD_EuroQuartz_MJ-4Pin_5.0x3.2mm", [1.85, 1.15], [1.9, 1.1])
     },
     four("Crystal_SMD_3225-4Pin_3.2x2.5mm", [1.1, 0.8], [1.4, 1.2]),
     // A ceramic resonator of Murata, with its two capacitors inside.

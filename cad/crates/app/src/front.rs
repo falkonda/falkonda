@@ -28,6 +28,8 @@ pub struct Front {
     start: Instant,
     /// Milliseconds added by a script that lets time pass at once.
     pub ahead: f64,
+    /// While it is filmed, time only goes on from picture to picture.
+    pub frozen: Option<f64>,
     /// The stage in screen pixels as it was drawn last, and of which part.
     drawn: (Size, Option<u32>),
     /// The last frame showed something other than now.
@@ -46,9 +48,9 @@ impl Front {
         let mut app = App::new(set, homes);
         app.shade();
         app.sweep();
-        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, drawn: Default::default(), stale: true })
+        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, frozen: None, drawn: Default::default(), stale: true })
     }
-    pub fn now(&self) -> f64 { self.start.elapsed().as_secs_f64() * 1e3 + self.ahead }
+    pub fn now(&self) -> f64 { if let Some(t) = self.frozen { return t; } self.start.elapsed().as_secs_f64() * 1e3 + self.ahead }
 
     /// The window has this many pixels, and the screen asks for this size of things.
     pub fn resize(&mut self, s: Size, scale: f64) {
@@ -77,6 +79,24 @@ impl Front {
     }
     pub fn release(&mut self, button: u8) { if self.guest_up(button) { return; } let v = self.ui.release(button); self.run(v); }
     pub fn wheel(&mut self, by: f32) { if self.guest_wheel(Input::Wheel(-by as f64 / 100.0)) { return; } let v = self.ui.wheel(by); self.run(v); }
+    /// Two fingers moving apart come nearer to what lies between them, whatever the wheel does.
+    pub fn pinched(&mut self, by: f64) {
+        let was = self.ui.mods;
+        self.ui.mods.ctrl = true;
+        // as the stage reckons a wheel with Ctrl
+        self.wheel((-(1.0 + by.max(-0.9)).ln() / 0.006) as f32);
+        self.ui.mods = was;
+    }
+    /// A key as the menus write it, pressed and let go, with nothing else held down.
+    pub fn press(&mut self, name: &str) {
+        if matches!(name, "F1" | "F2" | "F6") && !self.guest_open() { return self.plain(name); }
+        if let Some(n) = name.strip_prefix('F').and_then(|n| n.parse().ok()) { return self.guest(Input::Key(Press::F(n))); }
+        let Some((k, m, t)) = crate::shot::key_of(name) else { return };
+        let was = self.ui.mods;
+        self.mods(m);
+        self.key(Some(k), Some(&t[..]).filter(|t| !t.is_empty()));
+        self.mods(was);
+    }
     /// Hands can be faster than pictures: a press or a key always meets what the one before it brought about.
     fn up_to_date(&mut self) { if self.app.dirty { self.view(); } }
     pub fn mods(&mut self, m: Mods) {

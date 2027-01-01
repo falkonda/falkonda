@@ -61,16 +61,16 @@ Type: files; Name: "{app}\NOTICES.txt"
 
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\Falkonda.exe"; Comment: "Design circuit boards, the cases around them and any other part"
-Name: "{autodesktop}\{#Name}"; Filename: "{app}\Falkonda.exe"; Tasks: desktop
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\Falkonda.exe"; Tasks: desktop; Check: IconIsWanted
 
 ; In the list "Open with" always, whatever was chosen: the program offers to show the other half when such a file is opened.
-; KiCad keeps its files unless the user chose otherwise.
+; KiCad keeps its files unless the user chose otherwise. Who opened them before is written down, and gets them back in [Code].
 #define Kind(Ending, Words, Task) \
   'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '"; ValueType: string; ValueData: "' + Words + '"; Flags: uninsdeletekey' + NewLine + \
   'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '\DefaultIcon"; ValueType: string; ValueData: "{app}\Falkonda.exe,0"' + NewLine + \
   'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '\shell\open\command"; ValueType: string; ValueData: """{app}\Falkonda.exe"" ""%1"""' + NewLine + \
   'Root: HKA; Subkey: "Software\Classes\.' + Ending + '\OpenWithProgids"; ValueType: string; ValueName: "Falkonda.' + Ending + '"; ValueData: ""; Flags: uninsdeletevalue' + NewLine + \
-  'Root: HKA; Subkey: "Software\Classes\.' + Ending + '"; ValueType: string; ValueData: "Falkonda.' + Ending + '"; Tasks: ' + Task + '; Flags: uninsclearvalue'
+  'Root: HKA; Subkey: "Software\Classes\.' + Ending + '"; ValueType: string; ValueData: "Falkonda.' + Ending + '"; Tasks: ' + Task + '; Check: FilesAreWanted(''' + Ending + ''')'
 
 [Registry]
 #emit Kind("kicad_pro", "KiCad project", "files")
@@ -110,8 +110,14 @@ const
   Boards = 1;
   Both = 2;
 
+  Classes = 'Software\Classes\';
+  { The endings of [Registry]. }
+  Endings = 'kicad_pro,kicad_sch,kicad_pcb,cad,step,stp';
+
 var
   IsDone: Boolean;
+  { An update that the program does by itself: nobody sees the questions. }
+  IsUpdate: Boolean;
   UsesPage: TInputOptionWizardPage;
   { What the program is told, or nothing. }
   Chosen: String;
@@ -196,6 +202,7 @@ end;
 { Before anything is replaced, as what is there says who installs this. }
 procedure Decide;
 begin
+  IsUpdate := WizardSilent and HasBefore;
   case Answer of
     Parts: Chosen := 'parts';
     Boards: Chosen := 'boards';
@@ -209,6 +216,30 @@ begin
       Chosen := 'boards';
     { Else the program asks at its first start. }
   end;
+end;
+
+{ The program that a double click opens now. }
+function Opener(Ending: String): String;
+begin
+  if not RegQueryStringValue(HKA, Classes + '.' + Ending, '', Result) then
+    Result := '';
+end;
+
+{ Whoever gave the files to another program since then does not want them back with every update. }
+function FilesAreWanted(Ending: String): Boolean;
+var
+  Now: String;
+begin
+  Now := Opener(Ending);
+  Result := not IsUpdate or (Now = 'Falkonda.' + Ending);
+  if Result and (Now <> '') and (Now <> 'Falkonda.' + Ending) then
+    RegWriteStringValue(HKA, Classes + 'Falkonda.' + Ending, 'Before', Now);
+end;
+
+{ The same for an icon that was thrown away. }
+function IconIsWanted: Boolean;
+begin
+  Result := not IsUpdate or FileExists(ExpandConstant('{autodesktop}\{#Name}.lnk'));
 end;
 
 { For the first window, which takes the file away. An answer that still waits there is not replaced by an update. }
@@ -248,6 +279,26 @@ begin
   except
     Result := False;
   end;
+end;
+
+{ What is open stays behind half removed, so it has to be closed first. }
+function InitializeUninstall: Boolean;
+var
+  Own: String;
+  I: Integer;
+begin
+  Own := ExpandConstant('{app}\');
+  Result := False;
+  repeat
+    { It may just have been closed. }
+    for I := 1 to 8 do
+    begin
+      Result := IsFree(Own + 'Falkonda.exe') and IsFree(Own + 'cad-exchange.exe') and IsFree(Own + 'bin\ecad.exe');
+      if Result then
+        exit;
+      Sleep(250);
+    end;
+  until SuppressibleMsgBox('{#Name} is still open. Save your work and close it, then press Retry.', mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY;
 end;
 
 { The program and the command that asked for this are still about to end. }
@@ -296,7 +347,12 @@ begin
     exit;
   Tell;
   if not RegQueryStringValue(HKCU, Settings, 'Path', Path) then
+  begin
+    { It is there and cannot be read: better without the command than without all the others. }
+    if RegValueExists(HKCU, Settings, 'Path') then
+      exit;
     Path := '';
+  end;
   if Pos(';' + Lowercase(Folder) + ';', ';' + Lowercase(Path) + ';') > 0 then
     exit;
   if (Path <> '') and (Path[Length(Path)] <> ';') then
@@ -304,13 +360,35 @@ begin
   RegWriteExpandStringValue(HKCU, Settings, 'Path', Path + Folder);
 end;
 
+{ The files go back to whoever opened them before, unless somebody else has them by now. An empty value would hide
+  what the whole computer opens them with. }
+procedure GiveBack(Ending: String);
+var
+  Before: String;
+begin
+  if Opener(Ending) <> 'Falkonda.' + Ending then
+    exit;
+  if RegQueryStringValue(HKA, Classes + 'Falkonda.' + Ending, 'Before', Before) and RegKeyExists(HKCR, Before) then
+    RegWriteStringValue(HKA, Classes + '.' + Ending, '', Before)
+  else
+    RegDeleteValue(HKA, Classes + '.' + Ending, '');
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Path: String;
+  All: String;
   At: Integer;
 begin
   if Step <> usUninstall then
     exit;
+  All := Endings + ',';
+  while All <> '' do
+  begin
+    At := Pos(',', All);
+    GiveBack(Copy(All, 1, At - 1));
+    Delete(All, 1, At);
+  end;
   if not RegQueryStringValue(HKCU, Settings, 'Path', Path) then
     exit;
   At := Pos(';' + Lowercase(Folder) + ';', ';' + Lowercase(Path) + ';');

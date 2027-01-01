@@ -95,3 +95,18 @@ fn another_tool_keeps_it_and_the_origin_stays() {
     d.typed("sk move y", 10.0).go("key Enter");
     assert!(d.corner_at(15.0, 50.0) && d.corner_at(15.0, 40.0), "{}", d.told());
 }
+
+/// The marks of the constraints lie over a thin shape, and a click for a dimension goes through all of them, their edges too.
+#[test]
+fn marks_are_not_in_the_way_of_a_dimension() {
+    let mut d = Desk::sketch("marks");
+    d.go("key R").click(-20.0, 0.0).go("type 40; key Tab; type 1; key Enter; key Esc; key Esc; key D");
+    let mut n = 0;
+    for x in -19..19 {
+        d.click(x as f64, 1.0);
+        n += usize::from(d.app().session().unwrap().tool.is_some());
+        assert!(d.sketched().entities().len() == 4 && d.app().session().unwrap().sel.iter().all(|s| !matches!(s, crate::sketch::Thing::Con(_))), "{x}: {}", d.told());
+        d.go("key Esc; key Esc; key D");
+    }
+    assert_eq!(n, 38);
+}

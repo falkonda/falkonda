@@ -4,7 +4,12 @@ Every part can be read and written as text. The steps and the text are the same 
 
 Click **`</>`** beside **Steps** to see the text, and again to return to the steps.
 
+**When?** When typing is quicker than clicking: twenty holes in a row, a part that comes out of a formula, or one that you want to keep in Git.
+You need not choose. Click a while, type a line, and click on.
+
 ## Your first lines
+
+![Three typed lines make a drilled and rounded block](images/partscript/lines.webp)
 
 1. Make a new project, and click `</>`.
 2. Click the field at the bottom left, type this line and press `Enter`:
