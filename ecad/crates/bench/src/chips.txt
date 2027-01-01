@@ -2,8 +2,9 @@
 # sheets for the whole family, rounded. The start of the name decides, the longest one wins.
 # program: does what its firmware says. chip: anything else. ampN: N operational amplifiers.
 # protector: watches a battery and drives its transistors. compN: N comparators with open collectors.
-ESP32 program 80 500
-ESP32-C program 60 350
+# Those with Wi-Fi: as they listen, which they do whenever it is on.
+ESP32 program 100 500
+ESP32-C program 80 350
 ESP32-S3 program 90 500
 ESP32-H2 program 25 140
 ESP8266 program 80 350

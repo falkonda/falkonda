@@ -97,6 +97,10 @@ impl<'a> View<'a> {
         if kind == Kind::Inductor && known::bead(&names).is_some() {
             return Kind::Ferrite;
         }
+        // Such as `CON_PICO_40W`: called like what is plugged in.
+        if kind == Kind::Connector && names.split_whitespace().any(|w| w.starts_with("CON_") || w.starts_with("CONN_")) {
+            return kind;
+        }
         let is_unsure =
             matches!(kind, Kind::Chip | Kind::Resistor | Kind::Transistor | Kind::Connector);
         // A processor may have a regulator of its own, for itself or its memory.
