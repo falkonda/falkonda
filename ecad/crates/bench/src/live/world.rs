@@ -4,6 +4,7 @@
 //! goes back to a copy of itself and comes again up to that moment.
 
 use super::brain::Brain;
+use super::fpga;
 use super::ports::{Chip, Drive, Input, OFF, Output, Place, Scale, Sense};
 use super::web::{Far, Link, Web};
 use ecad_chips::{Act, Change, Drive as Does, Frames, Talk};
@@ -850,8 +851,40 @@ impl Host {
         Host { circuit, world }
     }
 
+    /// Lamps at pins of their own have their current, or as much as the eye sees of it.
+    fn hold_amps(&mut self) {
+        let World { brains, outputs, around, time, .. } = &mut self.world;
+        for brain in brains {
+            let Some(own) = brain.core.as_mut().and_then(|c| c.as_fpga()) else { continue };
+            for glow in &mut brain.glows {
+                let Some(joint) = brain.joints.iter().find(|j| j.pin == glow.pin) else { continue };
+                let output = &mut outputs[joint.output];
+                let Place::Circuit { high, low } = &mut output.place else { continue };
+                let (side, is_on) = match glow.is_high {
+                    true => (high, output.now == Drive::High),
+                    false => (low, output.now == Drive::Low),
+                };
+                let Some((element, old)) = side else { continue };
+                let Scale::Of(top) = joint.sense.scale else { continue };
+                let from = if glow.is_high { top } else { joint.sense.ground };
+                let volts = (around[joint.sense.node] - around[from]).abs();
+                let held = own.held(glow.pin);
+                if !is_on && held.is_some() {
+                    continue;
+                }
+                if let Some(new) = fpga::ohms(glow, held, *time, volts, *old) {
+                    *old = new;
+                    if is_on {
+                        self.circuit.set(*element, new);
+                    }
+                }
+            }
+        }
+    }
+
     /// Lets the circuit know what was switched.
     pub fn settle(&mut self) {
+        self.hold_amps();
         for (output, drive) in std::mem::take(&mut self.world.changes) {
             let Place::Circuit { high, low } = self.world.outputs[output].place else { continue };
             for (side, is_on) in [(high, drive == Drive::High), (low, drive == Drive::Low)] {

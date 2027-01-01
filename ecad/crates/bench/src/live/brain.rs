@@ -4,6 +4,7 @@
 //! thing that is known to happen. With several of them on a board, one may change a pin that another
 //! one sees. Then that one goes back to where both were together, and comes again with the new input.
 
+use super::fpga::Glows;
 use super::ports::{Drive, Sense};
 use super::world::{Giver, Load};
 use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Stop, Told, Tones};
@@ -51,6 +52,8 @@ pub(crate) struct Brain {
     pub givers: Vec<(usize, Giver)>,
     /// Clocks that come in at pins all the time, in hertz.
     pub beats: Vec<(usize, f64)>,
+    /// Its pins with nothing but a lamp.
+    pub glows: Vec<Glows>,
     /// The pins at a chip that leads to USB: where the design talks and where it listens.
     pub serial: Option<(usize, usize)>,
     /// Pins that sit on the supply or on ground, and whether they are high.
@@ -169,6 +172,7 @@ impl Brain {
         core.watch(&watched);
         if let Some(own) = core.as_fpga() {
             own.beat(&self.beats);
+            own.lamps(&self.glows.iter().map(|g| (g.pin, g.is_high)).collect::<Vec<_>>());
             if let Some((out, into)) = self.serial {
                 own.talks(out, into);
             }

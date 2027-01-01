@@ -1,7 +1,7 @@
 //! Writes the circuit of a board that runs, and finds out what its chips, buttons and lights do.
 
 use super::{Feel, fit};
-use super::fpga::{beat, serial};
+use super::fpga::{Glows, beat, lamp, serial};
 use super::formula::Bit;
 use super::brain::{Brain, Joint};
 use super::hands::{Touch, contacts, joins};
@@ -299,6 +299,11 @@ impl<'a> Plan<'a> {
             let mut own = self.bench.elements.iter().filter(|e| e.part == part).peekable();
             own.peek().is_some() && own.all(|e| matches!(e.does, Does::Resistor { .. }))
         };
+        // A plug behind a resistor, with nothing in it.
+        let is_stub = |pads: &[PadRef]| {
+            let of = |kind: Kind| pads.iter().filter(|r| v.part_kind(r.part) == kind).count();
+            of(Kind::Resistor) == 1 && of(Kind::Connector) > 0 && of(Kind::Resistor) + of(Kind::Connector) + of(Kind::TestPoint) == pads.len()
+        };
         let mut is_quiet: Vec<bool> = (0..count as u32)
             .map(|n| {
                 let net = NetId(n);
@@ -318,7 +323,7 @@ impl<'a> Plan<'a> {
                 };
                 net != NetId::NONE
                     && v.roles.kind(net) == NetKind::Signal
-                    && pads.iter().any(is_chip)
+                    && (pads.iter().any(is_chip) || is_stub(pads))
                     && pads.iter().filter(|r| !v.is_absent(r.part)).all(is_plain)
                     && !pads.iter().any(|r| wakers.contains(r))
             })
@@ -1518,6 +1523,7 @@ impl<'a> Plan<'a> {
             joints: Vec::new(),
             givers: Vec::new(),
             beats: Vec::new(),
+            glows: Vec::new(),
             serial: None,
             tied: Vec::new(),
             analog: [None; 40],
@@ -1567,6 +1573,11 @@ impl<'a> Plan<'a> {
                         brain.givers.push((brain.joints.len(), giver));
                     }
                     let node = self.nodes.at(&node);
+                    if matches!(chip, Processor::Fpga(_))
+                        && let Some(is_high) = lamp(self.bench, pad)
+                    {
+                        brain.glows.push(Glows::new(pin, is_high));
+                    }
                     brain.joints.push(Joint { pin, sense: sense(node), output, pull, pull_down });
                     if let Some(k) = chip.channel(leg) {
                         brain.analog[k] = Some(node);

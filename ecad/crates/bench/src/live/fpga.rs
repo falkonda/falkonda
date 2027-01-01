@@ -1,9 +1,12 @@
 //! FPGAs on a running board: the clock that comes in, the flash with their design, and the serial line to a computer.
 
 use super::Live;
+use crate::Bench;
+use crate::element::Does;
 use crate::view::View;
+use ecad_board::NetId;
 use ecad_mcu::Chip;
-use ecad_roles::{Kind, PadRef};
+use ecad_roles::{Kind, NetKind, PadRef};
 
 /// What a mark says if the design didn't come from a flash.
 const STRAIGHT: &str = "no flash chip that is known is at its pins, so the design went straight into it";
@@ -93,6 +96,92 @@ pub(super) fn serial(v: &View, part: u32, pin: &dyn Fn(PadRef) -> Option<usize>)
             Some((far(find(listens, by_listen)?)?, far(find(talks, by_talk)?)?))
         })
     })
+}
+
+/// A lamp at a pin of an FPGA with nothing else there.
+#[derive(Clone, Debug)]
+pub(crate) struct Glows {
+    pub pin: usize,
+    /// It is lit when the pin is high.
+    pub is_high: bool,
+    /// Since when it is dimmed too quickly to see, and the current that it has when it is lit, once that was seen.
+    since: Option<f64>,
+    full: Option<f64>,
+    /// What the resistor of the pin was before.
+    usual: Option<f64>,
+}
+
+impl Glows {
+    pub fn new(pin: usize, is_high: bool) -> Glows {
+        Glows { pin, is_high, since: None, full: None, usual: None }
+    }
+}
+
+/// The voltage below which a driver for lamps can't hold its current, and how long a lamp takes to be lit.
+const LEAST: f64 = 0.5;
+const LIGHTS: f64 = 2e-6;
+
+/// What the resistor of a pin has to be that lets a lamp have its current, or the part of it that the eye sees.
+/// `held`: as the chip gives it. `volts`: how much the pin lacks. None if it stays as it is.
+pub(super) fn ohms(glow: &mut Glows, held: Option<(Option<f64>, f64)>, now: f64, volts: f64, old: f64) -> Option<f64> {
+    let Some((sinks, share)) = held else {
+        glow.since = None;
+        return glow.usual.take().filter(|u| *u != old);
+    };
+    let amps = match sinks.or(glow.full) {
+        Some(amps) => amps * share,
+        None => {
+            let since = *glow.since.get_or_insert(now);
+            if now - since < LIGHTS {
+                return None;
+            }
+            glow.full = Some(volts / old);
+            volts / old * share
+        }
+    };
+    glow.usual.get_or_insert(old);
+    let least = if sinks.is_some() { LEAST } else { 0.0 };
+    // Half the way, as the voltage goes with it.
+    let new = ((volts.max(least) / amps.max(1e-9)).clamp(1.0, 1e9) * old).sqrt();
+    ((new / old - 1.0).abs() > 0.005).then_some(new)
+}
+
+/// Whether nothing but lamps is at a pin, maybe behind resistors and closed jumpers, and whether they are lit when
+/// it is high.
+pub(super) fn lamp(bench: &Bench, pad: PadRef) -> Option<bool> {
+    let v = &bench.view();
+    let mut nets = vec![v.net(pad)];
+    let mut lit = None;
+    let mut k = 0;
+    while let Some(&net) = nets.get(k) {
+        k += 1;
+        for r in v.on(net).iter().filter(|r| **r != pad) {
+            let own = || bench.elements.iter().filter(|e| e.part == r.part && e.ends.iter().any(|n| n.net(v) == Some(net)));
+            match v.part_kind(r.part) {
+                Kind::Connector | Kind::TestPoint => {}
+                // It only drives this pin to load the chip, and nothing in it is simulated.
+                Kind::Chip if BRIDGES.iter().any(|b| v.names(r.part).contains(b.0)) => {}
+                Kind::Led if ecad_chips::find(&v.names(r.part)).is_none() => {
+                    for e in own().filter(|e| matches!(e.does, Does::Diode(_))) {
+                        let is_high = e.ends[0].net(v) == Some(net);
+                        if lit.replace(is_high).is_some_and(|old| old != is_high) {
+                            return None;
+                        }
+                    }
+                }
+                Kind::Resistor | Kind::Jumper => {
+                    let far = own().flat_map(|e| &e.ends).filter_map(|n| n.net(v)).filter(|n| v.roles.kind(*n) == NetKind::Signal);
+                    let new: Vec<NetId> = far.filter(|n| !nets.contains(n)).collect();
+                    nets.extend(new);
+                }
+                _ => return None,
+            }
+        }
+        if nets.len() > 6 {
+            return None;
+        }
+    }
+    lit
 }
 
 impl Live {

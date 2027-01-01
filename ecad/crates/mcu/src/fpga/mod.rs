@@ -1,5 +1,6 @@
 //! An FPGA on a board. It reads its design from the flash beside it, as the real one does, and then runs it.
 
+mod glow;
 mod line;
 
 use crate::{Firmware, Message, Pin, Stop, Worn};
@@ -9,6 +10,7 @@ use ecad_fpga::ice40::{self, Loads, Part};
 use ecad_fpga::run::{self, Machine, SECOND};
 use ecad_fpga::simplify::simplify;
 use ecad_fpga::words::Plan;
+use glow::Glow;
 use line::Line;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -47,6 +49,17 @@ struct Joined {
     rest: Pin,
     is_open: bool,
     sinks: Option<f64>,
+}
+
+impl Joined {
+    fn does(&self, machine: &Machine) -> Pin {
+        match (machine.level(self.drives), machine.level(self.out)) {
+            (false, _) => self.rest,
+            (true, true) if self.is_open || self.sinks.is_some() => self.rest,
+            (true, true) => Pin::High,
+            (true, false) => Pin::Low,
+        }
+    }
 }
 
 /// Where it is on its way to run.
@@ -103,6 +116,8 @@ struct State {
     levels: Vec<bool>,
     pins: Vec<Pin>,
     line: Option<Line>,
+    /// Pins with nothing but a lamp.
+    glows: Vec<Glow>,
     /// Bits that came from somebody who leads.
     bits: u32,
 }
@@ -218,6 +233,7 @@ impl Fpga {
             levels: vec![true; count + 1],
             pins: vec![Pin::Up; count + 1],
             line: None,
+            glows: Vec::new(),
             bits: 0,
         };
         let mut out = Fpga {
@@ -262,9 +278,16 @@ impl Fpga {
         self.beats = beats.to_vec();
     }
 
+    /// Pins with nothing but a lamp, and whether that is lit when they are high.
+    pub fn lamps(&mut self, all: &[(usize, bool)]) {
+        let new = |&(pin, is_high): &(usize, bool)| Glow::new(pin, if is_high { Pin::High } else { Pin::Low });
+        self.state.glows = all.iter().map(new).collect();
+    }
+
     /// Where a computer is joined to its serial line: the pin where the design talks, and where it listens.
     pub fn talks(&mut self, out: usize, into: usize) {
         self.state.line = Some(Line::new(out, into));
+        self.state.levels[into] = true;
     }
 
     /// Lets the chip begin, after power came or its reset pin was let go.
@@ -286,7 +309,10 @@ impl Fpga {
         }
         if let Some(line) = &mut own.line {
             line.rest();
+            // The line to the design is high while nobody types.
+            own.levels[line.into] = true;
         }
+        own.glows.iter_mut().for_each(Glow::rest);
         own.changed = own.now;
     }
 
@@ -585,12 +611,15 @@ impl Fpga {
         let mut is_news = false;
         let mut own = Vec::new();
         for p in &made.pins {
-            let does = match (machine.level(p.drives), machine.level(p.out)) {
-                (false, _) => p.rest,
-                (true, true) if p.is_open || p.sinks.is_some() => p.rest,
-                (true, true) => Pin::High,
-                (true, false) => Pin::Low,
-            };
+            let does = p.does(machine);
+            if let Some(glow) = self.state.glows.iter_mut().find(|g| g.pin == p.pin) {
+                let was_dimmed = glow.share().is_some();
+                let is_told = glow.change(self.state.now, does == glow.lit);
+                let shown = glow.shows(does);
+                let is_same = std::mem::replace(&mut self.state.pins[p.pin], shown) == shown;
+                is_news |= is_told && !(is_same && was_dimmed == glow.share().is_some());
+                continue;
+            }
             if std::mem::replace(&mut self.state.pins[p.pin], does) == does {
                 continue;
             }
@@ -610,8 +639,37 @@ impl Fpga {
         is_news
     }
 
+    /// Looks at the lamps that are dimmed. Whether somebody has to know.
+    fn count_glows(&mut self) -> bool {
+        let now = self.state.now;
+        let mut is_news = false;
+        for k in 0..self.state.glows.len() {
+            let glow = &mut self.state.glows[k];
+            if glow.due() > now {
+                continue;
+            }
+            is_news |= glow.look(now);
+            if glow.share().is_none() {
+                // It is switched again, so the pin shows what it does.
+                let pin = glow.pin;
+                self.state.pins[pin] = self.does(pin);
+            }
+        }
+        if is_news {
+            self.state.changed = now + self.delay();
+        }
+        is_news
+    }
+
+    fn does(&self, pin: usize) -> Pin {
+        let pins = self.made.iter().flat_map(|m| &m.pins);
+        let own = pins.into_iter().find(|p| p.pin == pin).zip(self.machines.last());
+        own.map_or(Pin::Up, |(p, (_, machine))| p.does(machine))
+    }
+
     fn go_on(&mut self, until: f64) -> Option<Stop> {
-        let due = self.state.line.as_ref().map_or(f64::INFINITY, |l| l.due());
+        let counted = self.state.glows.iter().map(Glow::due).fold(f64::INFINITY, f64::min);
+        let due = self.state.line.as_ref().map_or(f64::INFINITY, |l| l.due()).min(counted);
         let born = self.state.born;
         let (_, machine) = self.machines.last_mut()?;
         let to = (until.min(due) - born).max(0.0) * SECOND;
@@ -627,6 +685,10 @@ impl Fpga {
         }
         if has_changed {
             return None;
+        }
+        if counted <= due && due <= until {
+            self.state.now = counted.max(self.state.now);
+            return self.count_glows().then_some(Stop::Pins);
         }
         if due <= until {
             if let Some((pin, is_high)) = self.state.line.as_mut().and_then(Line::next) {
@@ -684,9 +746,12 @@ impl Fpga {
         self.state.pins.get(pin).copied().unwrap_or_default()
     }
 
-    /// The current with which a pin pulls down, if it is a driver for lamps.
-    pub fn sinks(&self, pin: usize) -> Option<f64> {
-        self.made.as_ref()?.pins.iter().find(|p| p.pin == pin)?.sinks
+    /// The current with which a pin pulls down, if it is a driver for lamps, and the part of the time in which a
+    /// lamp is lit that is dimmed too quickly to see. None if it is a pin like others.
+    pub fn held(&self, pin: usize) -> Option<(Option<f64>, f64)> {
+        let sinks = self.made.as_ref()?.pins.iter().find(|p| p.pin == pin)?.sinks;
+        let share = self.state.glows.iter().find(|g| g.pin == pin).and_then(Glow::share);
+        (sinks.is_some() || share.is_some()).then_some((sinks, share.unwrap_or(1.0)))
     }
 
     pub fn watch(&mut self, pins: &[usize]) {
