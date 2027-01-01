@@ -5,6 +5,7 @@
 
 mod panel;
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command, Drag};
 use crate::change::Mark;
 use crate::document::{Document, Target};
@@ -76,7 +77,7 @@ pub(crate) struct Step {
     /// What it touched, with the page of each.
     nodes: Vec<(usize, Vec<NodeId>)>,
     /// That in words, such as "3 parts and 1 track".
-    what: String,
+    what: Said,
     /// The AI knows that it was taken back.
     is_told: bool,
 }
@@ -148,10 +149,10 @@ struct Programs {
     looking: Option<Receiver<Found>>,
     /// Its name, while it is being told of us.
     busy: Option<&'static str>,
-    said: Option<Result<String, String>>,
+    said: Option<Result<Said, Said>>,
 }
 
-type Found = (Vec<(Program, bool)>, Option<Result<String, String>>);
+type Found = (Vec<(Program, bool)>, Option<Result<Said, Said>>);
 
 #[derive(Default)]
 pub struct Aide {
@@ -278,8 +279,8 @@ fn on_sheets(old: &Design, last: &Last, sheet: usize, selected: &[NodeId], again
 }
 
 /// Things counted by their kind.
-fn counted(kinds: &[String]) -> String {
-    let mut all: Vec<(&str, usize)> = Vec::new();
+fn counted(kinds: &[Said]) -> Said {
+    let mut all: Vec<(&Said, usize)> = Vec::new();
     for kind in kinds {
         match all.iter_mut().find(|k| k.0 == kind) {
             Some(k) => k.1 += 1,
@@ -288,21 +289,24 @@ fn counted(kinds: &[String]) -> String {
     }
     all.sort_by_key(|k| std::cmp::Reverse(k.1));
     let rest: usize = all.iter().skip(3).map(|k| k.1).sum();
-    let mut words: Vec<String> = all.iter().take(3).map(|(kind, n)| {
-        let kind = if kind.chars().skip(1).any(char::is_uppercase) { (*kind).to_owned() } else { kind.to_lowercase() };
-        match (*n, kind.as_str()) {
-            (1, _) => format!("1 {kind}"),
-            (_, k) if k.ends_with('y') => format!("{n} {}ies", &k[..k.len() - 1]),
-            (_, k) if k.ends_with('s') => format!("{n} {k}"),
-            _ => format!("{n} {kind}s"),
-        }
+    let mut words: Vec<Said> = all.iter().take(3).map(|(kind, n)| match kind.english() {
+        "Part" | "part" => say!("{n} part|{n} parts"),
+        "Track" => say!("{n} track|{n} tracks"),
+        "Via" => say!("{n} via|{n} vias"),
+        "Wire" => say!("{n} wire|{n} wires"),
+        "Label" => say!("{n} label|{n} labels"),
+        "Text" => say!("{n} text|{n} texts"),
+        "Copper area" => say!("{n} copper area|{n} copper areas"),
+        "Drawing" => say!("{n} drawing|{n} drawings"),
+        _ => say!("{n} × {}", (*kind).clone()),
     }).collect();
     if rest > 0 {
-        words.push(format!("{rest} more"));
+        words.push(say!("{rest} more"));
     }
-    match words.split_last() {
-        Some((last, before)) if !before.is_empty() => format!("{} and {last}", before.join(", ")),
-        _ => words.concat(),
+    let last = words.pop().unwrap_or_default();
+    match words.is_empty() {
+        true => last,
+        false => say!("{} and {last}", Said::join(words, ", ")),
     }
 }
 
@@ -313,7 +317,7 @@ impl Document {
             self.versions.went_back();
         }
         match after {
-            After::Board(new) => self.take_moved(*new, "Change"),
+            After::Board(new) => self.take_moved(*new, word!("Change")),
             After::Sheets(new, pages) => self.take_design(*new, &pages),
         }
         if !changed {
@@ -575,8 +579,8 @@ impl App {
         if self.beside().is_empty() && !self.is_comparing() && !self.is_at_start() {
             return self.aide_or_not();
         }
-        let name = self.aide.asks().unwrap_or("An AI program").to_owned();
-        self.tell(format!("{name} wants to work on this design. The star in the bar shows the question"), false);
+        let name = self.aide.asks().map_or_else(|| say!("An AI program"), |n| Said::name(n.to_owned()));
+        self.tell(say!("{name} wants to work on this design. The star in the bar shows the question"), false);
     }
 
     /// Lets the program in that asks, or not.
@@ -848,7 +852,7 @@ impl App {
                     self.aide.count += 1;
                     let id = self.aide.count;
                     let says = last.says.clone();
-                    text += &format!("changed: {what}\n");
+                    text += &format!("changed: {}\n", what.english());
                     self.aide.steps.push(Step { id, from, says, on_page, mark, nodes, what, is_told: false });
                     last.step = Some(id);
                     self.aide.is_longer = true;
@@ -884,7 +888,7 @@ impl App {
             self.aide_or_not();
         }
         if !self.aide.open {
-            self.tell(format!("{says}: {what}"), false);
+            self.tell(say!("{says}: {what}"), false);
         }
         self.aide.steps.push(Step { id, from: 0, says, on_page, mark, nodes, what, is_told: true });
         self.aide.is_longer = true;
@@ -895,8 +899,8 @@ impl App {
     }
 
     /// What a step touched, in a few words.
-    fn words_for(&self, on_page: bool, nodes: &[(usize, Vec<NodeId>)]) -> String {
-        let Some(doc) = self.half(on_page) else { return String::new() };
+    fn words_for(&self, on_page: bool, nodes: &[(usize, Vec<NodeId>)]) -> Said {
+        let Some(doc) = self.half(on_page) else { return Said::default() };
         let count: usize = nodes.iter().map(|n| n.1.len()).sum();
         let targets = doc.touched_here(nodes);
         // Each part once, without its names and pads.
@@ -905,15 +909,15 @@ impl App {
             _ => true,
         }).take(2000).collect();
         let unit = self.unit;
-        let kinds: Vec<String> = whole.iter().map(|&t| match t {
-            Target::Part(_) if !on_page => "part".to_owned(),
-            _ => doc.facts(t, unit).kind.into(),
+        let kinds: Vec<Said> = whole.iter().map(|&t| match t {
+            Target::Part(_) if !on_page => say!("Part"),
+            _ => doc.facts(t, unit).kind,
         }).collect();
         match (kinds.is_empty(), count) {
             (false, _) => counted(&kinds),
-            (true, 0) => "something was removed".to_owned(),
-            (true, 1) => "1 thing on another sheet".to_owned(),
-            (true, n) => format!("{n} things on other sheets"),
+            (true, 0) => say!("something was removed"),
+            (true, 1) => say!("1 thing on another sheet"),
+            (true, n) => say!("{n} things on other sheets"),
         }
     }
 
@@ -1028,8 +1032,8 @@ impl App {
             self.aide.undecided = None;
         }
         let words = match count {
-            1 => format!("Taken back: {says}"),
-            n => format!("Taken back: {n} changes, from \"{says}\" on"),
+            1 => say!("Taken back: {says}"),
+            n => say!("Taken back: {n} changes, from “{says}” on"),
         };
         self.tell(words, false);
     }
@@ -1095,7 +1099,7 @@ impl App {
     /// The person moved the view, so it no longer goes where the AI works.
     pub(crate) fn stop_following_ai(&mut self) {
         if std::mem::take(&mut self.aide.follows) {
-            self.tell("You moved the view, so it no longer follows the AI".to_owned(), false);
+            self.tell(say!("You moved the view, so it no longer follows the AI"), false);
         }
     }
 
@@ -1142,8 +1146,8 @@ impl App {
         (programs.busy, programs.said) = (connect.as_ref().map(|p| p.name), None);
         std::thread::spawn(move || {
             let said = connect.map(|p| match p.connect(&server) {
-                Ok(()) => Ok(format!("{} knows Falkonda now. Start it again if it is open.", p.name)),
-                Err(why) => Err(format!("{} could not be connected: {why}. Copy the setup below and add it by hand.", p.name)),
+                Ok(()) => Ok(say!("{} knows Falkonda now. Start it again if it is open.", p.name)),
+                Err(why) => Err(say!("{} could not be connected: {why}. Copy the setup below and add it by hand.", p.name)),
             });
             let found = ecad_link::programs::found(&home).into_iter();
             let found = found.map(|p| {
@@ -1182,11 +1186,11 @@ mod tests {
 
     #[test]
     fn things_are_counted_in_words() {
-        let all = |kinds: &[&str]| counted(&kinds.iter().map(|k| (*k).to_owned()).collect::<Vec<_>>());
+        let all = |kinds: &[&str]| counted(&kinds.iter().map(|k| Said::known((*k).to_owned())).collect::<Vec<_>>());
         assert_eq!(all(&[]), "");
         assert_eq!(all(&["Track"]), "1 track");
         assert_eq!(all(&["Track", "part", "Track"]), "2 tracks and 1 part");
-        assert_eq!(all(&["a", "a", "b", "c", "d"]), "2 as, 1 b, 1 c and 1 more");
+        assert_eq!(all(&["a", "a", "b", "c", "d"]), "2 × a, 1 × b, 1 × c and 1 more");
     }
 
     #[test]

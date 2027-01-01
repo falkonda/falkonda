@@ -2,6 +2,7 @@
 //! dialogs and the clipboard, and draws its frames. The app's own window (`window.rs`) uses it, and
 //! so does a program that shows a board in one of its tabs.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request, Wake};
 use crate::film;
 use crate::gpu::Stage;
@@ -96,8 +97,8 @@ pub struct Desk {
     heard: bool,
 }
 
-fn script_dialog(dialog: rfd::AsyncFileDialog, folder: Option<PathBuf>) -> rfd::AsyncFileDialog {
-    let dialog = dialog.add_filter("Script", &["kern"]);
+fn script_dialog(dialog: rfd::AsyncFileDialog, kind: String, folder: Option<PathBuf>) -> rfd::AsyncFileDialog {
+    let dialog = dialog.add_filter(kind, &["kern"]);
     match folder {
         Some(folder) => dialog.set_directory(folder),
         None => dialog,
@@ -117,15 +118,23 @@ fn open_another() -> std::io::Result<()> {
     Ok(())
 }
 
-fn show_folder(folder: &Path) -> std::io::Result<()> {
-    let program = if cfg!(windows) {
+pub(crate) fn show(what: &Path) -> std::io::Result<()> {
+    let is_page = what.to_str().is_some_and(|w| w.starts_with("https://"));
+    let program = if cfg!(windows) && is_page {
+        // The file manager opens a folder instead of a page whose address has a "?" in it.
+        "rundll32"
+    } else if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {
         "open"
     } else {
         "xdg-open"
     };
-    let mut child = std::process::Command::new(program).arg(folder).spawn()?;
+    let mut call = std::process::Command::new(program);
+    if program == "rundll32" {
+        call.arg("url.dll,FileProtocolHandler");
+    }
+    let mut child = call.arg(what).spawn()?;
     // Nobody else waits for it to end.
     std::thread::spawn(move || child.wait());
     Ok(())
@@ -276,16 +285,16 @@ impl Desk {
                 Request::Prefs => prefs::save(&self.app.prefs),
                 Request::FindCards => self.find_cards(),
                 Request::Show(folder) => {
-                    if let Err(e) = show_folder(&folder) {
-                        self.app.tell(format!("This cannot be shown: {e}"), true);
+                    if let Err(e) = show(&folder) {
+                        self.app.tell(say!("This cannot be shown: {e}"), true);
                     }
                 }
                 Request::Keep => self.app.kept.save(),
                 Request::ChooseFile => self.choose(),
                 Request::ChooseBoard(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("Another board")
-                        .add_filter("Projects of KiCad", &["kicad_pro", "kicad_pcb", "kicad_sch"]);
+                        .set_title(self.words(say!("Another board")))
+                        .add_filter(self.words(say!("Projects of KiCad")), &["kicad_pro", "kicad_pcb", "kicad_sch"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -294,9 +303,8 @@ impl Desk {
                 }
                 Request::ChooseProgram(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("The program of the processor")
-                        .add_filter(
-                            "Programs",
+                        .set_title(self.words(say!("The program of the processor")))
+                        .add_filter(self.words(say!("Programs")),
                             &["hex", "elf", "bin", "uf2", "ihex", "py", "HEX", "ELF", "BIN", "UF2"],
                         );
                     let dialog = match folder {
@@ -307,9 +315,9 @@ impl Desk {
                 }
                 Request::ChooseModel(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("The model that the maker offers")
-                        .add_filter("Models for SPICE", &crate::maker::endings())
-                        .add_filter("All files", &["*"]);
+                        .set_title(self.words(say!("The model that the maker offers")))
+                        .add_filter(self.words(say!("Models for SPICE")), &crate::maker::endings())
+                        .add_filter(self.words(say!("All files")), &["*"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -318,8 +326,8 @@ impl Desk {
                 }
                 Request::ChooseDrawing(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("A drawing of the case or the board")
-                        .add_filter("DXF drawings", &["dxf", "DXF"]);
+                        .set_title(self.words(say!("A drawing of the case or the board")))
+                        .add_filter(self.words(say!("DXF drawings")), &["dxf", "DXF"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -328,8 +336,8 @@ impl Desk {
                 }
                 Request::ChooseCase(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("The case of the board")
-                        .add_filter("Cases as STEP files", &["step", "stp", "stpz", "STEP", "STP", "STPZ"]);
+                        .set_title(self.words(say!("The case of the board")))
+                        .add_filter(self.words(say!("Cases as STEP files")), &["step", "stp", "stpz", "STEP", "STP", "STPZ"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -338,8 +346,8 @@ impl Desk {
                 }
                 Request::ChooseBody(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("A 3D model for the board")
-                        .add_filter("3D models", &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);
+                        .set_title(self.words(say!("A 3D model for the board")))
+                        .add_filter(self.words(say!("3D models")), &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -348,9 +356,8 @@ impl Desk {
                 }
                 Request::ChooseMeasured(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("A file of a network analyzer")
-                        .add_filter(
-                            "Touchstone",
+                        .set_title(self.words(say!("A file of a network analyzer")))
+                        .add_filter(self.words(say!("Touchstone")),
                             &["s1p", "s2p", "s4p", "ts", "S1P", "S2P", "S4P"],
                         );
                     let dialog = match folder {
@@ -361,8 +368,8 @@ impl Desk {
                 }
                 Request::ChooseSignalModel(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("The signal model of a chip")
-                        .add_filter("IBIS files and archives", &["ibs", "IBS", "zip", "ZIP"]);
+                        .set_title(self.words(say!("The signal model of a chip")))
+                        .add_filter(self.words(say!("IBIS files and archives")), &["ibs", "IBS", "zip", "ZIP"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -371,61 +378,61 @@ impl Desk {
                 }
                 Request::ChooseColors => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("A colour file of KiCad")
-                        .add_filter("Colour files", &["json", "JSON"]);
+                        .set_title(self.words(say!("A colour file of KiCad")))
+                        .add_filter(self.words(say!("Colour files")), &["json", "JSON"]);
                     self.ask(dialog, None);
                 }
                 Request::ChooseScript(folder) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Open a script");
-                    self.ask(script_dialog(dialog, folder), None);
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Open a script")));
+                    self.ask(script_dialog(dialog, self.words(say!("Script")), folder), None);
                 }
                 Request::ChooseParts => self.choose_parts(),
                 Request::ChooseFolder(what) => self.choose_folder(what),
                 Request::NameScript(folder, name) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Save the script");
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Save the script")));
                     let dialog = dialog.set_file_name(format!("{name}.kern"));
-                    self.ask(script_dialog(dialog, folder), Some(Call::SaveScript));
+                    self.ask(script_dialog(dialog, self.words(say!("Script")), folder), Some(Call::SaveScript));
                 }
                 Request::NamePack(name) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Save the pack of parts");
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Save the pack of parts")));
                     let dialog = dialog.set_file_name(format!("{name}.pack"));
-                    let dialog = dialog.add_filter("Pack of parts", &["pack"]);
+                    let dialog = dialog.add_filter(self.words(say!("Pack of parts")), &["pack"]);
                     self.ask(dialog, Some(Call::SavePack));
                 }
                 Request::ChooseShopList => {
                     let all = ["csv", "tsv", "xls", "xlsx", "ods", "CSV", "XLS", "XLSX"];
-                    let dialog = rfd::AsyncFileDialog::new().set_title("The list that a shop gave you");
-                    self.ask(dialog.add_filter("Tables", &all), None);
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("The list that a shop gave you")));
+                    self.ask(dialog.add_filter(self.words(say!("Tables")), &all), None);
                 }
                 Request::NameOrder(name) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Save the list to order by");
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Save the list to order by")));
                     let dialog = dialog.set_file_name(format!("{name}-order.csv"));
-                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveOrder));
+                    self.ask(dialog.add_filter(self.words(say!("Tables")), &["csv"]), Some(Call::SaveOrder));
                 }
                 Request::ChooseTable => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("A table of parts");
-                    self.ask(dialog.add_filter("Tables", &["csv", "tsv", "CSV", "TSV"]), None);
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("A table of parts")));
+                    self.ask(dialog.add_filter(self.words(say!("Tables")), &["csv", "tsv", "CSV", "TSV"]), None);
                 }
                 Request::ChooseOther => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("The design to compare with");
-                    let dialog = dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]);
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("The design to compare with")));
+                    let dialog = dialog.add_filter(self.words(say!("Boards and schematics")), &["kicad_pcb", "kicad_sch"]);
                     let all = [ecad_formats::FOR_FACTORY, &["art", "pho", "gbx", "GTL", "GBL", "GBR", "TXT", "ART"]].concat();
-                    self.ask(dialog.add_filter("Gerber and drill files, ODB++, or a zip of them", &all).add_filter("All files", &["*"]), None);
+                    self.ask(dialog.add_filter(self.words(say!("Gerber and drill files, ODB++, or a zip of them")), &all).add_filter(self.words(say!("All files")), &["*"]), None);
                 }
                 Request::NameTable(name) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Save the table of parts");
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Save the table of parts")));
                     let dialog = dialog.set_file_name(format!("{name}-parts.csv"));
-                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveTable));
+                    self.ask(dialog.add_filter(self.words(say!("Tables")), &["csv"]), Some(Call::SaveTable));
                 }
                 Request::NameFaults(name) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what happens when each part breaks");
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Save what happens when each part breaks")));
                     let dialog = dialog.set_file_name(format!("{name}-broken-parts.csv"));
-                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveFaults));
+                    self.ask(dialog.add_filter(self.words(say!("Tables")), &["csv"]), Some(Call::SaveFaults));
                 }
                 Request::NameAges(name) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Save what ages, and when")));
                     let dialog = dialog.set_file_name(format!("{name}-ageing.csv"));
-                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveAges));
+                    self.ask(dialog.add_filter(self.words(say!("Tables")), &["csv"]), Some(Call::SaveAges));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),
@@ -435,7 +442,7 @@ impl Desk {
                 }
                 Request::Window => {
                     if let Err(e) = open_another() {
-                        self.app.tell(format!("No other window can be opened: {e}"), true);
+                        self.app.tell(say!("No other window can be opened: {e}"), true);
                     }
                 }
                 Request::Copy(text) => {
@@ -530,9 +537,9 @@ impl Desk {
             .flat_map(|e| [(*e).to_owned(), e.to_lowercase(), e.to_uppercase()]);
         let all: Vec<String> = ours.iter().cloned().chain(others).collect();
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("Open a design")
-            .add_filter("Designs of KiCad and other programs", &all)
-            .add_filter("KiCad project, board or schematic", &ours);
+            .set_title(self.words(say!("Open a design")))
+            .add_filter(self.words(say!("Designs of KiCad and other programs")), &all)
+            .add_filter(self.words(say!("KiCad project, board or schematic")), &ours);
         if let Some(dir) = self.app.doc.as_ref().and_then(|d| d.path.parent()) {
             dialog = dialog.set_directory(dir);
         }
@@ -547,13 +554,18 @@ impl Desk {
         });
     }
 
+    /// Words for a window of the system, which knows nothing of languages.
+    fn words(&self, words: Said) -> String {
+        words.shown(&self.app.ui.language).into_owned()
+    }
+
     /// Asks for a folder with designs of another program.
     fn choose_folder(&mut self, what: &str) {
         if self.choosing {
             return;
         }
         self.choosing = true;
-        let dialog = rfd::AsyncFileDialog::new().set_title(what);
+        let dialog = rfd::AsyncFileDialog::new().set_title(self.words(Said::known(what.to_owned())));
 
         let answer = self.over_window(dialog).pick_folder();
         let mail = self.mail.clone();
@@ -574,8 +586,8 @@ impl Desk {
         let all: Vec<String> =
             all.flat_map(|e| [(*e).to_owned(), e.to_lowercase(), e.to_uppercase()]).collect();
         let dialog = rfd::AsyncFileDialog::new()
-            .set_title("Add downloaded parts")
-            .add_filter("Zips of part sites, libraries, symbols and footprints", &all);
+            .set_title(self.words(say!("Add downloaded parts")))
+            .add_filter(self.words(say!("Zips of part sites, libraries, symbols and footprints")), &all);
         let answer = self.over_window(dialog).pick_files();
         let mail = self.mail.clone();
         std::thread::spawn(move || {
@@ -615,7 +627,7 @@ impl Desk {
         }
         self.choosing = true;
         let mut dialog =
-            rfd::AsyncFileDialog::new().set_title("Name the new project").set_file_name("project");
+            rfd::AsyncFileDialog::new().set_title(self.words(say!("Name the new project"))).set_file_name("project");
         // Next to the folder of the project that is open.
         let folder = self.app.doc.as_ref().and_then(|d| d.path.parent()?.parent());
         if let Some(folder) = folder {

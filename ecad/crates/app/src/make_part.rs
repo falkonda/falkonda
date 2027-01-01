@@ -228,7 +228,7 @@ impl NewPart {
             let name = self.text(Spot::Name).trim();
             let symbol = Symbol {
                 // The picture need not wait for it.
-                name: if name.is_empty() { "New part".to_owned() } else { name.to_owned() },
+                name: if name.is_empty() { say!("New part").english().to_owned() } else { name.to_owned() },
                 pins: table.pins.clone(),
                 reference: self.text(Spot::Letter).trim().to_uppercase(),
                 description: self.text(Spot::About).trim().to_owned(),
@@ -691,7 +691,7 @@ impl App {
                     let w = row.w / 5.0;
                     for &kind in some {
                         let place = row.cut_left(w).inset(1.0, 1.0);
-                        let name = say!("kind {}", kind_name(kind));
+                        let name = ecad_say::plain!("kind {}", kind_name(kind).english());
                         if ui.button(&name, place, kind_name(kind), kind == pin.kind) {
                             said = Some((pin.number.clone(), kind));
                         }

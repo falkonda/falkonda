@@ -192,11 +192,6 @@ fn places_at(along: &Along, way: f64) -> Option<[Pt; 2]> {
     Some(mark.points.map(|[a, b]| Pt { x: on(a.x, b.x), y: on(a.y, b.y) }))
 }
 
-fn sentence(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
-}
-
 /// What mending did, as a whole.
 fn mended_says(nets: &[String], all: &[Option<Mended>]) -> (Said, bool) {
     let is_ruled = all.iter().flatten().any(|m| m.but == Some(RULED));

@@ -1,7 +1,7 @@
 //! Tools that make new things: wires, labels, text and marks for unused pins on a schematic. Those
 //! for boards are in `sketch.rs`.
 
-use ecad_say::Said;
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::camera::Point;
 use crate::document::Document;
@@ -734,7 +734,7 @@ impl App {
         self.changed.all();
         if let Err(e) = tried {
             self.drop_begun();
-            self.tell(format!("This cannot be drawn: {e}"), true);
+            self.tell(say!("This cannot be drawn: {e}"), true);
         }
     }
 
@@ -835,7 +835,7 @@ impl App {
     fn finish_wire(&mut self) {
         let Some(d) = &mut self.drawing else { return };
         let wire = d.wire().filter(|w| w.points.len() > 1);
-        let label = if d.is_bus() { "Draw a bus" } else { "Draw a wire" };
+        let label = if d.is_bus() { word!("Draw a bus") } else { word!("Draw a wire") };
         self.drop_begun();
         if let Some(wire) = wire {
             self.commit(label, &wire, |_| Some(Vec::new()));
@@ -847,12 +847,12 @@ impl App {
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
         let old = pages.page().no_connects.iter().find(|m| m.at == at.at).map(|m| m.node);
         if old.is_none() && !matches!(at.on, Some(On::Pin | On::SheetPin)) {
-            return self.tell("Click on the end of a pin".to_owned(), false);
+            return self.tell(say!("Click on the end of a pin"), false);
         }
         let place = format!("{} {}", format_mm(at.at.x), format_mm(at.at.y));
         let text = if old.is_some() { String::new() } else { format!("(no_connect (at {place}))") };
         let mark = NewItem { text, instead: old, wired: false };
-        self.commit("Mark a pin as unused", &mark, |_| Some(Vec::new()));
+        self.commit(word!("Mark a pin as unused"), &mark, |_| Some(Vec::new()));
     }
 
     /// Asks for the words of a label or text at a place.
@@ -902,7 +902,7 @@ impl App {
         if !is_text {
             self.habits.name = words.line.text().trim().to_owned();
         }
-        let label = if is_text { "Add a text" } else { "Add a label" };
+        let label = if is_text { word!("Add a text") } else { word!("Add a label") };
         self.commit(label, &item, |_| Some(Vec::new()));
     }
 
@@ -1078,19 +1078,19 @@ impl App {
             return Some(self.stroke_note().into());
         }
         let words = match (d.tool, d.is_busy()) {
-            (Tool::Wire, false) => "Wire   Click where it starts   Esc puts the tool away",
-            (Tool::Bus, false) => "Bus   Click where it starts   Esc puts the tool away",
+            (Tool::Wire, false) => say!("Wire   Click where it starts   Esc puts the tool away"),
+            (Tool::Bus, false) => say!("Bus   Click where it starts   Esc puts the tool away"),
             (Tool::Wire | Tool::Bus, true) => {
-                "Click for a corner, double click ends   F bends the other way, Backspace goes back"
+                say!("Click for a corner, double click ends   F bends the other way, Backspace goes back")
             }
-            (Tool::Label, false) => "Label   Click on a wire or pin",
-            (Tool::Label, true) => "Enter puts the label down, Tab changes its kind",
-            (Tool::Text, false) => "Text   Click where it goes",
-            (Tool::Text, true) => "Enter puts the text down, Shift Enter starts a new line",
-            (Tool::Unused, _) => "Unused pin   Click on a pin to mark it, again to take it back",
+            (Tool::Label, false) => say!("Label   Click on a wire or pin"),
+            (Tool::Label, true) => say!("Enter puts the label down, Tab changes its kind"),
+            (Tool::Text, false) => say!("Text   Click where it goes"),
+            (Tool::Text, true) => say!("Enter puts the text down, Shift Enter starts a new line"),
+            (Tool::Unused, _) => say!("Unused pin   Click on a pin to mark it, again to take it back"),
             _ => return None,
         };
-        Some(words.into())
+        Some(words)
     }
 
     /// The small window that asks for words, next to their place.
@@ -1132,7 +1132,7 @@ impl App {
         let style = text(14.0, theme::TEXT);
         let inner = field.inset(10.0, 0.0);
         if words.line.text().is_empty() {
-            let hint = if is_text { "Text" } else { "Name of the net" };
+            let hint = if is_text { say!("Text") } else { say!("Name of the net") };
             self.ui.text(inner, Side::Left, hint, text(14.0, theme::FAINT));
         }
         self.ui.typed(id("words"), inner, &mut words.line, LINE, style);
@@ -1141,14 +1141,14 @@ impl App {
             let mut row = rest.cut_top(30.0);
             row.cut_top(4.0);
             let mut kinds =
-                vec![(LabelKind::Local, "On this sheet"), (LabelKind::Global, "Global")];
+                vec![(LabelKind::Local, say!("On this sheet")), (LabelKind::Global, say!("Global"))];
             if above {
-                kinds.push((LabelKind::Hierarchical, "Sheet above"));
+                kinds.push((LabelKind::Hierarchical, say!("Sheet above")));
             }
             let w = row.w / kinds.len() as f32;
             for (this, name) in kinds {
                 let place = row.cut_left(w).inset(1.0, 0.0);
-                if self.ui.button(name, place, name, this == kind) {
+                if self.ui.button(&name, place, &name, this == kind) {
                     take = Some(this);
                 }
             }
@@ -1321,7 +1321,7 @@ pub(crate) fn named(typed: &str) -> String {
 }
 
 /// Which nets the name of a bus stands for, in a few words.
-fn members(typed: &str) -> Option<String> {
+fn members(typed: &str) -> Option<Said> {
     let name = named(typed);
     let (prefix, all) = match ecad_project::bus::group(&name) {
         Some((prefix, all)) if prefix.is_empty() => (prefix, all),
@@ -1331,5 +1331,5 @@ fn members(typed: &str) -> Option<String> {
     let all: Vec<String> = all.into_iter().flat_map(|m| ecad_project::bus::vector(&m).unwrap_or(vec![m])).collect();
     let (first, last) = (all.first()?, all.last()?);
     let between = if all.len() > 2 { " … " } else { " " };
-    Some(format!("{} nets: {prefix}{first}{between}{prefix}{last}", all.len()))
+    Some(say!("{} nets: {prefix}{first}{between}{prefix}{last}", all.len()))
 }

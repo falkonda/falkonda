@@ -166,13 +166,13 @@ impl Setting {
 }
 
 /// Where the row of a setting is in the side panel. The title is a row without a name.
-type Rows = Vec<(String, Setting)>;
+type Rows = Vec<(Said, Setting)>;
 
 const TITLE: &str = "";
 pub(crate) const NO_NET: &str = word!("no net");
 
 fn rows<const N: usize>(all: [(&str, Setting); N]) -> Rows {
-    all.into_iter().map(|(name, s)| (name.to_owned(), s)).collect()
+    all.into_iter().map(|(name, s)| (Said::known(name.to_owned()), s)).collect()
 }
 
 impl Setting {
@@ -218,12 +218,12 @@ impl Document {
                 Source::Track(_) => {
                     let mut all = rows([(TITLE, Layer), (word!("Width"), Width)]);
                     let ends = self.has_square_ends(self.node(t));
-                    all.extend(ends.map(|_| (cuts::ENDS.to_owned(), SquareEnds)));
+                    all.extend(ends.map(|_| (Said::known(cuts::ENDS), SquareEnds)));
                     all
                 }
                 source @ Source::Via(_) => {
                     let mut all = rows([(word!("Diameter"), Diameter), (word!("Hole"), Hole), ("X", X), ("Y", Y)]);
-                    all.extend(self.has_drops(source).then(|| (drops::ROW.to_owned(), Teardrop)));
+                    all.extend(self.has_drops(source).then(|| (Said::known(drops::ROW), Teardrop)));
                     all
                 }
                 source @ Source::Pad { .. } if self.has_drops(source) => rows([(drops::ROW, Teardrop)]),
@@ -237,7 +237,7 @@ impl Document {
                     let mut all = match z.keepout {
                         Some(_) => {
                             let mut all = rows([(TITLE, AreaName)]);
-                            all.extend(FORBIDS.map(|(name, word)| (name.to_owned(), Forbids(word))));
+                            all.extend(FORBIDS.map(|(name, word)| (Said::known(name), Forbids(word))));
                             all
                         }
                         None => rows([
@@ -276,8 +276,8 @@ impl Document {
         all.filter(move |l| is_copper && l.is_copper())
     }
 
-    pub(crate) fn layer_tick(&self, l: Layer) -> String {
-        format!("On {}", self.layer_name(l))
+    pub(crate) fn layer_tick(&self, l: Layer) -> Said {
+        say!("On {}", self.layer_name(l))
     }
 
     fn page_settings(&self, pages: &Pages, t: Target) -> Rows {
@@ -302,7 +302,7 @@ impl Document {
                 ]);
                 let has_row = |name: &str| ["Reference", "Value", FIELD, names::FIELD].contains(&name);
                 let own = s.fields.iter().filter(|f| !has_row(&f.name));
-                all.extend(own.map(|f| (f.name.clone(), Field(f.name.clone()))));
+                all.extend(own.map(|f| (Said::name(f.name.clone()), Field(f.name.clone()))));
                 all
             }
             Meant::Whole(Owner::Sheet(_)) => rows([(TITLE, SheetName), (word!("Page"), Page)]),
@@ -312,18 +312,26 @@ impl Document {
             },
             Meant::Whole(Owner::Directive(i)) => {
                 let all = &page.directives[i as usize].fields;
-                all.iter().map(|f| (f.name.clone(), Field(f.name.clone()))).collect()
+                all.iter().map(|f| (Said::name(f.name.clone()), Field(f.name.clone()))).collect()
             }
             Meant::Field(o, name) => match (o, &*name) {
                 (Owner::Symbol(_), "Reference") => rows([(TITLE, Reference)]),
                 (Owner::Symbol(_), "Value") => rows([(TITLE, Value)]),
                 (Owner::Sheet(_), "Sheetname" | "Sheet name") => rows([(TITLE, SheetName)]),
                 (Owner::Sheet(_), "Sheetfile" | "Sheet file") => Vec::new(),
-                _ => vec![(TITLE.to_owned(), Field(name))],
+                _ => vec![(Said::default(), Field(name))],
             },
             Meant::SheetPin(..) => rows([(TITLE, Words), (word!("Shape"), Shape)]),
             Meant::Note(_) => rows([(TITLE, Words), (word!("Size"), Size)]),
             Meant::Other => Vec::new(),
+        }
+    }
+
+    /// A value that can be chosen, for the eye. Inside it stays as it is in English.
+    pub(crate) fn value_words(&self, s: &Setting, text: &str) -> Said {
+        match s {
+            Setting::Layer => self.layers.iter().map(LayerRow::title).find(|t| *t == *text).unwrap_or_else(|| Said::name(text.to_owned())),
+            _ => Said::known(text.to_owned()),
         }
     }
 
@@ -354,7 +362,7 @@ impl Document {
                 let copper = self.selection.iter().any(on_copper);
                 let all = self.layers.iter().filter(|r| r.layer().is_some());
                 let all = all.filter(|r| !copper || r.is_copper());
-                Control::Choose(all.map(LayerRow::title).collect())
+                Control::Choose(all.map(|r| r.title().into()).collect())
             }
             Setting::Net => Control::Choose(self.nets_by_size()),
             Setting::Units => Control::Choose(UNITS.map(|u| u.1.to_owned()).to_vec()),
@@ -427,12 +435,12 @@ impl Document {
         let words = |t: &Text| match s {
             Setting::Words => Some(t.text.clone()),
             Setting::Size => Some(unit.size_of(t.size.x, t.size.y)),
-            _ => Some(self.layer_name(t.layer)),
+            _ => Some(self.layer_name(t.layer).into()),
         };
         match source {
             Source::Track(i) => {
                 let t = &b.tracks[i as usize];
-                if *s == Setting::Width { length(t.width) } else { Some(self.layer_name(t.layer)) }
+                if *s == Setting::Width { length(t.width) } else { Some(self.layer_name(t.layer).into()) }
             }
             Source::Via(i) => {
                 let v = &b.vias[i as usize];
@@ -446,7 +454,7 @@ impl Document {
                 let shape = &b.shapes[i as usize];
                 match s {
                     Setting::Width => length(shape.width),
-                    _ => shape.layers.iter().next().map(|l| self.layer_name(l)),
+                    _ => shape.layers.iter().next().map(|l| self.layer_name(l).into()),
                 }
             }
             Source::Text(i) => words(&b.texts[i as usize]),
@@ -455,7 +463,7 @@ impl Document {
                 let c = &b.barcodes[i as usize];
                 match s {
                     Setting::Words => Some(c.text.text.clone()),
-                    _ => Some(self.layer_name(c.layer)),
+                    _ => Some(self.layer_name(c.layer).into()),
                 }
             }
             Source::Dimension(i) => {

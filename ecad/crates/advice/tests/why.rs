@@ -60,7 +60,7 @@ fn why(board: &Board, x: f64, y: f64) -> Vec<Because> {
     let via = board.vias.iter().find(|v| at(v.position)).map(Laid::Via);
     let laid = via.or(track).expect("nothing is there");
     let advisor = Advisor::new(board, &Rules::load(board, &NoShapes));
-    advisor.reasons(board, None, &[laid], &|l: Layer| l.name()).remove(0).1
+    advisor.reasons(board, None, &[laid], &|l: Layer| l.name().into()).remove(0).1
 }
 
 fn told(board: &Board, x: f64, y: f64) -> Vec<(Verdict, String)> {
@@ -115,7 +115,7 @@ fn a_loose_end_goes_with_all_that_leads_to_it() {
     assert_eq!(first.says, "It leads nowhere: no pin is joined beyond it. It can go.");
     let last = board.tracks.iter().find(|t| t.layer == Layer::B_CU).unwrap();
     let advisor = Advisor::new(&board, &Rules::load(&board, &NoShapes));
-    let all = advisor.reasons(&board, None, &[Laid::Track(last)], &|l| l.name()).remove(0).1;
+    let all = advisor.reasons(&board, None, &[Laid::Track(last)], &|l| l.name().into()).remove(0).1;
     assert!(all[0].says.starts_with("It leads nowhere"), "{}", all[0].says.english());
     let Some(Change::Board(change)) = all[0].fix.clone().map(|f| f.change) else { panic!() };
     let mut new = board.clone();
@@ -158,7 +158,7 @@ fn a_board_is_judged_as_a_whole() {
     let branch = track("F.Cu", "/SIG", &[(20.0, 20.0), (20.0, 12.0), (24.0, 8.0)]);
     let board = board(&[&track("F.Cu", "/SIG", &STRAIGHT), &branch]);
     let advisor = Advisor::new(&board, &Rules::load(&board, &NoShapes));
-    let judged = advisor.judge(&board, None, None, &|l| l.name());
+    let judged = advisor.judge(&board, None, None, &|l| l.name().into());
     // The two resistors are fine as well.
     assert_eq!((judged.fine, judged.flawed, judged.open), (3, 2, 0));
     // Both tracks of the branch have the same one.

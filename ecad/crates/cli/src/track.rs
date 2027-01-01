@@ -406,7 +406,7 @@ fn tell(board: &Board, laid: &Laid, tracks: &[Track], vias: &[Via]) {
         println!("{}: {:.2} mm of track{vias}", board.nets[net.0 as usize], length(net));
     }
     let gap = laid.gap.map_or(String::new(), |g| format!(", {} mm apart", format_mm(g)));
-    let why = laid.reason.as_ref().map_or(String::new(), |r| format!(" ({})", r.says(|l| l.name()).english()));
+    let why = laid.reason.as_ref().map_or(String::new(), |r| format!(" ({})", r.says(|l| l.name().into()).english()));
     println!("  {} mm wide{gap}{why}", format_mm(laid.width));
     let is_other = |p: &Place| match p {
         Place::Track(i) => !laid.nets.contains(&board.tracks[*i as usize].net),

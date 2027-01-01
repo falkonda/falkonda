@@ -748,7 +748,7 @@ fn show_one(
             fact(ui, at, y, say!("Through capacitors"), &one.caps.join(", "), None);
         }
     }
-    let mut on: Vec<String> = Vec::new();
+    let mut on: Vec<Said> = Vec::new();
     for step in back.ways.iter().flat_map(|w| &w.steps) {
         if let Step::Track { layer, .. } = step {
             let name = doc.layer_name(*layer);
@@ -758,7 +758,7 @@ fn show_one(
         }
     }
     head(ui, at, y, say!("Drawn on the board"), "");
-    let on = if on.len() > 3 { say!("{} layers", on.len()) } else { on.join(", ").into() };
+    let on = if on.len() > 3 { say!("{} layers", on.len()) } else { Said::join(on, ", ") };
     fact(ui, at, y, say!("The signal"), &on, Some(theme::TEXT));
     // The two lines of a pair do most of it by themselves.
     let whole = if back.ways.len() == 2 { 1.0 - s.near } else { 1.0 };

@@ -138,7 +138,7 @@ impl App {
             ),
             Question::ChangedElsewhere(_) => (
                 say!("{name} was changed by another program"),
-                say!("Saving replaces what that program wrote. It stays under Earlier versions."),
+                say!("Saving replaces what that program wrote. It stays under File, Version history."),
                 vec![(say!("Save anyway"), Answer::Save), (say!("Cancel"), Answer::Cancel)],
             ),
             Question::WrittenElsewhere => (

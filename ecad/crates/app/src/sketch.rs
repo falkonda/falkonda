@@ -806,7 +806,7 @@ impl App {
             }
             _ => return None,
         };
-        let layer = Said::known(doc.layer_in_words(s.layer));
+        let layer = doc.layer_in_words(s.layer);
         let on = match d.tool {
             Tool::ViaArea | Tool::KeepOut | Tool::Slot => Said::default(),
             Tool::Zone if s.net.is_empty() => say!("On {layer} for no net"),

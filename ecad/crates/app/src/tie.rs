@@ -132,7 +132,7 @@ impl App {
                 let of = design.sheets[sheet].page;
                 Ok(match tie(design, sheet, &names, bridge)? {
                     Ok(parts) => {
-                        let words = say!("Drew {}. The nets meet there and nowhere else. Ctrl Z takes it back", parts.join(" and "));
+                        let words = say!("Drew {}. The nets meet there and nowhere else. Ctrl Z takes it back", Said::names(&parts, " and "));
                         Outcome { pages: vec![of], words, parts }
                     }
                     Err(why) => Outcome { pages: Vec::new(), words: why, parts: Vec::new() },

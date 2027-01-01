@@ -123,16 +123,13 @@ fn clear_layers(board: &mut Board, count: usize) -> Result<Option<Said>, EditErr
         }
         e.delete(&all)
     })?;
-    let count = |n: usize, one: Said, many: Said| match n {
-        0 => None,
-        1 => Some(say!("1 {one}")),
-        n => Some(say!("{n} {many}")),
-    };
+    let some = |n: usize, words: Said| (n > 0).then_some(words);
+    let [t, v, z, o] = [tracks.len(), vias.len(), zones.len(), others.len()];
     let lost = [
-        count(tracks.len(), say!("piece of track"), say!("pieces of track")),
-        count(vias.len(), say!("via"), say!("vias")),
-        count(zones.len(), say!("filled area"), say!("filled areas")),
-        count(others.len(), say!("drawing"), say!("drawings")),
+        some(t, say!("{t} piece of track|{t} pieces of track")),
+        some(v, say!("{v} via|{v} vias")),
+        some(z, say!("{z} filled area|{z} filled areas")),
+        some(o, say!("{o} drawing|{o} drawings")),
     ];
     let lost: Vec<Said> = lost.into_iter().flatten().collect();
     Ok((!lost.is_empty()).then(|| Said::join(lost, ", ")))

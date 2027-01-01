@@ -764,7 +764,7 @@ impl Page<'_> {
         for layer in &self.known.copper {
             let (on, name) = (kept.contains(layer), self.doc.layer_name(*layer).to_owned());
             let row = flow.row(theme::ROW);
-            if flow.ui.check(&format!("goes on {name}"), row, &name, on) {
+            if flow.ui.check(&format!("goes on {}", name.english()), row, &name, on) {
                 let is_there = |l: &&Layer| if *l == layer { !on } else { kept.contains(l) };
                 self.press(Pressed::Layers(node, self.known.copper.iter().filter(is_there).copied().collect()));
             }

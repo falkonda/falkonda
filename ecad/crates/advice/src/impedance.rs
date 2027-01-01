@@ -90,7 +90,7 @@ pub enum Reason {
 
 impl Reason {
     /// In a few words. `name` gives the names of layers.
-    pub fn says(&self, name: impl Fn(Layer) -> String) -> Said {
+    pub fn says(&self, name: impl Fn(Layer) -> Said) -> Said {
         match self {
             Reason::Class => say!("From the net class"),
             Reason::Profile => say!("From the impedance table of the board"),

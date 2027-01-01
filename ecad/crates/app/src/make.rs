@@ -324,7 +324,7 @@ impl App {
             }
         }
         let read = suits.first().map(|s| {
-            format!("From their own pages, read on {}. Look there before you order.", s.factory.read)
+            say!("From their own pages, read on {}. Look there before you order.", s.factory.read)
         });
         let makers = if suits.is_empty() {
             0.0
@@ -508,7 +508,7 @@ impl App {
                 None => o.columns.push(name),
             }
             if let Err(e) = ecad_finish::set_columns(&doc.path, &o.columns) {
-                self.tell(format!("The project file could not be written: {e}"), true);
+                self.tell(say!("The project file could not be written: {e}"), true);
             }
             (making.looking, making.written) = (self.look_at_order(), false);
         }

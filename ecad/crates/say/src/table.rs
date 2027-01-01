@@ -2,7 +2,7 @@
 
 use crate::language::{By, Language, What, join, lines};
 use crate::source::{self, Told};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 use std::path::Path;
 
@@ -15,7 +15,9 @@ pub fn gather(folders: &[&Path]) -> Result<Vec<(String, Told)>, String> {
             let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let found = source::look(&text).map_err(|e| format!("{}: {e}", path.display()))?;
             let place = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            for told in found.told {
+            for mut told in found.told {
+                // The room around a text is no matter of a translation.
+                told.key = told.key.trim().to_owned();
                 if seen.insert((told.key.clone(), told.sense.clone())) {
                     all.push((place.clone(), told));
                 }
@@ -165,4 +167,80 @@ pub fn off_the_list(terms: &str, anywhere: &[&str], except: &str, file: &str) ->
         }
     }
     off
+}
+
+/// Whether a line says how a text is translated: `= `, `~ ` or `?`.
+fn is_answer(line: &str) -> bool {
+    line == "?" || line.starts_with("= ") || line.starts_with("~ ")
+}
+
+/// The texts of a file that have no translation yet, each with its number in the file and under the page it is from.
+pub fn listed(file: &str, numbers: std::ops::RangeInclusive<usize>) -> String {
+    let (mut out, mut place, mut key, mut number) = (String::new(), None, "", 0);
+    for line in file.lines() {
+        if let Some(at) = line.strip_prefix("# ---- ") {
+            place = Some(at);
+        } else if is_answer(line) {
+            number += 1;
+            if line == "?" && numbers.contains(&number) {
+                if let Some(at) = place.take() {
+                    let _ = writeln!(out, "# {at}");
+                }
+                let _ = writeln!(out, "{number} {key}");
+            }
+        } else if !line.is_empty() {
+            key = line;
+        }
+    }
+    out
+}
+
+/// The file with the translations of `by`, whose lines are `12 Datei` and, for the one before, `+ search, words`. They count as
+/// those of a machine, and never take the place of one that a person wrote. And what is wrong with them.
+pub fn filled(file: &str, by: &str) -> (String, Vec<String>) {
+    let mut new: BTreeMap<usize, (String, Option<&str>)> = BTreeMap::new();
+    let (mut last, mut faults) = (0, Vec::new());
+    for line in by.lines().filter(|l| !l.trim().is_empty() && !l.starts_with("# ")) {
+        if line.starts_with("+ ") {
+            if let Some(n) = new.get_mut(&last) {
+                n.1 = Some(line);
+            }
+            continue;
+        }
+        match line.split_once(' ').and_then(|(n, text)| Some((n.parse().ok()?, text))) {
+            Some((n, text)) => {
+                last = n;
+                if new.insert(n, (text.to_owned(), None)).is_some() {
+                    faults.push(format!("{n} is there twice"));
+                }
+            }
+            None => faults.push(format!("no number: {line}")),
+        }
+    }
+    let (mut out, mut number, mut skips) = (String::new(), 0, false);
+    for line in file.lines() {
+        if std::mem::take(&mut skips) && line.starts_with("+ ") {
+            continue;
+        }
+        let mut line = line.to_owned();
+        if is_answer(&line) {
+            number += 1;
+            if let Some((text, words)) = new.remove(&number) {
+                if line.starts_with("= ") {
+                    faults.push(format!("{number} was written by a person: {line}"));
+                } else {
+                    line = if text == "?" { text } else { format!("~ {text}") };
+                    if let Some(words) = words {
+                        line = format!("{line}\n{words}");
+                        skips = true;
+                    }
+                }
+            }
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    faults.extend(new.keys().map(|n| format!("there is no text {n}")));
+    faults.extend(Language::read("", &out).1.iter().map(ToString::to_string));
+    (out, faults)
 }

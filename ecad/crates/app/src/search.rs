@@ -202,10 +202,10 @@ pub fn find(
         for r in &doc.layers {
             // Under both names, as in the list of layers.
             let title = r.title();
-            if let Some(score) = score(&query, &title).max(score(&query, &r.name)) {
+            if let Some(score) = score(&query, title.english()).max(score(&query, &r.name)) {
                 let also = if title == r.name { Said::default() } else { Said::name(r.name.clone()) };
                 let (note, action) = (Said::default(), Action::Layer(r.surface));
-                found.push((score, Entry { kind: say!("Layer"), title: Said::name(title), also, note, action }));
+                found.push((score, Entry { kind: say!("Layer"), title, also, note, action }));
             }
         }
     }

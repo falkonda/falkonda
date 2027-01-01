@@ -72,7 +72,7 @@ impl Along {
 
 impl Weave {
     /// `name` says how people call a layer.
-    pub fn words(&self, bit: Option<f64>, name: impl Fn(Layer) -> String) -> Said {
+    pub fn words(&self, bit: Option<f64>, name: impl Fn(Layer) -> Said) -> Said {
         let (usual, worst) = (ps(self.usual), ps(self.worst.max(self.usual)));
         let adds = match self.part(bit) {
             Some(p) => say!("The glass adds up to {usual} on 19 of 20 boards, {:.0} % of a bit, {worst} at worst.", p * 100.0),

@@ -18,6 +18,7 @@ ecad-poly.workspace = true
 ecad-roles.workspace = true
 ecad-route.workspace = true
 ecad-rules.workspace = true
+ecad-say.workspace = true
 ecad-shape.workspace = true
 rayon.workspace = true
 

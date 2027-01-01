@@ -83,8 +83,7 @@ impl Value {
 
     fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
         match self {
-            Value::Name(t) if language::is_measure(t) => language.number(t),
-            Value::Name(t) => Cow::Borrowed(t),
+            Value::Name(t) => language.bare(t),
             Value::Number(t) | Value::Count(_, t) => language.number(t),
             Value::Said(s) => s.shown(language),
         }
@@ -143,6 +142,11 @@ impl Said {
         Said { english: Cow::Owned(english), made: Made::Joined(Arc::new((all, between.to_owned()))) }
     }
 
+    /// Names of nets, parts or files after another.
+    pub fn names<T: AsRef<str>>(all: impl IntoIterator<Item = T>, between: &str) -> Said {
+        Said::join(all.into_iter().map(|n| Said::name(n.as_ref().to_owned())), between)
+    }
+
     /// What was said, then this.
     pub fn then(self, next: Said, between: &str) -> Said {
         Said::join([self, next], between)
@@ -190,8 +194,8 @@ impl Said {
     /// The text in this language, or in English if it lacks it.
     pub fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
         match &self.made {
-            Made::Plain if language::is_measure(&self.english) => language.number(&self.english),
-            Made::Name | Made::Plain => Cow::Borrowed(&self.english),
+            Made::Plain => language.bare(&self.english),
+            Made::Name => Cow::Borrowed(&self.english),
             Made::Known => language.words(&pattern::plain_key(&self.english), "", &self.english),
             Made::Measure => language.number(&self.english),
             Made::Words(key, sense) => language.words(key, sense, &self.english),
@@ -207,7 +211,7 @@ impl Said {
                 if language.is_english() {
                     return Cow::Borrowed(&self.english);
                 }
-                Cow::Owned(all.0.iter().map(|s| s.shown(language)).collect::<Vec<_>>().join(&all.1))
+                Cow::Owned(all.0.iter().map(|s| s.shown(language)).collect::<Vec<_>>().join(&language.between(&all.1)))
             }
         }
     }
@@ -461,7 +465,7 @@ impl Say for str {
         self
     }
     fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
-        if language::is_measure(self) { language.number(self) } else { Cow::Borrowed(self) }
+        language.bare(self)
     }
     fn is_plain(&self) -> bool {
         true

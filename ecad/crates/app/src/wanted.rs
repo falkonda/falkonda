@@ -430,7 +430,7 @@ impl Wanted {
         let w = row.w / 2.0;
         for (never, label) in [(false, say!("Where they help")), (true, say!("Never"))] {
             let place = row.cut_left(w).inset(2.0, 0.0);
-            if ui.button(&say!("short vias {label}"), place, label, now.never == never) && now.never != never {
+            if ui.button(&ecad_say::plain!("short vias {}", label.english()), place, label, now.never == never) && now.never != never {
                 set(ShortVias { never, ..now.clone() });
             }
         }
@@ -675,7 +675,7 @@ impl Wanted {
                 for l in &copper {
                     let own_name = l.name();
                     let given = rules.layer_name(*l);
-                    let label = &*layer_title(*l, Some(given));
+                    let label = &layer_title(*l, Some(given));
                     let w = ui.width(label, body.medium()) + 16.0;
                     if w > row.w {
                         row = Area { y: row.bottom(), h: theme::BUTTON, ..whole };

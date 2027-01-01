@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// What a change is called that makes tracks longer.
-pub(crate) const LONGER: &str = "Match lengths";
+pub(crate) const LONGER: &str = ecad_say::word!("Match lengths");
 
 /// Which state of the board is on screen, and which one is in the file.
 #[derive(Default)]
@@ -242,8 +242,8 @@ impl Document {
             left.extend(fresh.iter().flat_map(|f| f.parts.iter().chain(&f.others)));
         }
         // Names that somebody asked for in the schematic. Without them the update is as good.
-        let _ = board.edit_along("Update", ecad_arrange::names::obey);
-        take_along(&sizes, board, "Update");
+        let _ = board.edit_along(ecad_say::word!("Update"), ecad_arrange::names::obey);
+        take_along(&sizes, board, ecad_say::word!("Update"));
         self.versions.went_on();
         self.redraw();
         let new: Vec<Kept> = left.into_iter().map(Kept::Node).collect();

@@ -1048,8 +1048,8 @@ impl App {
         let mut side = rest.cut_right(if w > 620.0 { 340.0 } else { 0.0 });
         if side.w > 0.0 && (c.hit().is_some() || c.blocks.get(c.chosen).is_some()) {
             let label = match c.kind {
-                Kind::Footprint(_) => "Take this one",
-                _ => "Place it",
+                Kind::Footprint(_) => say!("Take this one"),
+                _ => say!("Place it"),
             };
             let row = side.cut_bottom(40.0);
             // In line with the picture above and the buttons beside it.

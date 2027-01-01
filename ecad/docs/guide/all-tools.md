@@ -250,4 +250,5 @@ For the program itself, for scripts and for an AI: [Commands and scripts](comman
 | **Preferences** | `Ctrl ,` | Keys of the program you know, size, processor cores |
 | **Keyboard shortcuts** |  | Your own keys and mouse buttons for any tool, and for your scripts. *After 0.8.0* |
 | **Check for updates** |  | And what is new in it |
+| **Report a problem** |  | For a mistake, an idea or a question: a form opens, and you press send. *After 0.8.0* |
 | **About Falkonda** |  | Its version, and whose work is in it |

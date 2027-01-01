@@ -219,7 +219,7 @@ impl Live {
         let style = text(theme::SMALL, if asks { theme::INK } else { theme::TEXT }).medium();
         let w = (ui.width(&words, style) + 2.0 * ROOM).max(CAP);
         let place = Area { x: area.right() - w, w, ..area }.inset(0.0, 2.0);
-        self.mark(ui, say!("key {}", name_of(doc, &self.shown.hands[hand])), place);
+        self.mark(ui, ecad_say::plain!("key {}", name_of(doc, &self.shown.hands[hand])), place);
         let r = ui.sense(id(("live key", hand)), place);
         let fill = if asks { theme::TEXT } else { theme::FIELD };
         let edge = if r.hovered { theme::TEXT } else { theme::CONTROL };

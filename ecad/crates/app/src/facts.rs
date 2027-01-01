@@ -105,20 +105,20 @@ pub struct Facts {
 
 impl Document {
     /// The same inside of a sentence.
-    pub(crate) fn layer_in_words(&self, l: Layer) -> String {
+    pub(crate) fn layer_in_words(&self, l: Layer) -> Said {
         let user = self.board.layers.iter().find(|d| d.layer == l);
         layer_in_words(l, user.and_then(|d| d.user_name.as_deref()))
     }
 
     /// What a layer is, as the list of layers says it.
-    pub fn layer_name(&self, l: Layer) -> String {
+    pub fn layer_name(&self, l: Layer) -> Said {
         let user = self.board.layers.iter().find(|d| d.layer == l);
         layer_title(l, user.and_then(|d| d.user_name.as_deref()))
     }
 
     /// The same, for the window.
     fn layer_said(&self, l: Layer) -> Said {
-        Said::known(self.layer_name(l))
+        self.layer_name(l)
     }
 
     fn layer_names(&self, set: LayerSet) -> Said {
@@ -249,7 +249,10 @@ impl Document {
     /// What can only be on or off about a thing, and whether it is.
     fn ticks_of(&self, t: Target, unit: Unit) -> Vec<(Said, Said)> {
         let all = self.settings(t).into_iter().filter(|(_, s)| s.is_tick());
-        all.map(|(name, s)| (Said::known(name), Said::known(self.setting(t, &s, unit)))).collect()
+        all.map(|(name, s)| {
+            let value = self.value_words(&s, &self.setting(t, &s, unit));
+            (name, value)
+        }).collect()
     }
 
     /// The pads on a net, with their parts.

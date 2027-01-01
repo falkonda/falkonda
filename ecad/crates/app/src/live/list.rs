@@ -225,7 +225,7 @@ impl Live {
                 row.cut_right(used + 8.0);
             }
             let name = name_of(doc, hand);
-            self.mark(ui, say!("press {name}"), place);
+            self.mark(ui, ecad_say::plain!("press {name}"), place);
             let used = ui.text(row, Side::Left, &name, text(theme::BODY, theme::TEXT));
             row.cut_left(used + 8.0);
             let value = hand.part.map_or("", |p| doc.board.footprints[p as usize].value());
@@ -239,7 +239,7 @@ impl Live {
 
     fn hand(&mut self, ui: &mut Ui, doc: &Document, place: Area, i: usize, hand: &Hand) {
         let is_on = hand.value >= 0.5;
-        let name = say!("live hand {i}");
+        let name = ecad_say::plain!("live hand {i}");
         let words = match hand.touch {
             Touch::Button => {
                 let r = ui.sense(id(&name), place);
@@ -278,7 +278,7 @@ impl Live {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW;
             let close = row.cut_right(24.0);
-            let name = say!("take off {}", probe.name);
+            let name = ecad_say::plain!("take off {}", probe.name);
             if ui.icon_button(&name, close.inset(0.0, 1.0), Icon::Close, false) {
                 self.probe(doc, probe.net, None);
             }
@@ -325,7 +325,7 @@ impl Live {
                 Told::Is(Drive::High) => (2, None),
                 Told::Blinks { hertz, high } => (3, Some((hertz, high))),
             };
-            let name = say!("pin {i}");
+            let name = ecad_say::plain!("pin {i}");
             if let Some(n) = choice(ui, row, name.english(), &words, Some(lit)) {
                 let blink = Told::Blinks { hertz: BLINKS[0].0, high: 0.5 };
                 let told =
@@ -363,7 +363,7 @@ impl Live {
             let row = Area::new(at.x, *y, at.w, theme::ROW);
             *y += theme::ROW;
             let (part, number) = pin_name(doc, pin);
-            self.mark(ui, say!("pin {part}.{number}"), row);
+            self.mark(ui, ecad_say::plain!("pin {part}.{number}"), row);
             let r = ui.sense(id(("live pin", &part, &number)), row);
             if r.hovered {
                 ui.fill(row, 0.0, theme::HOVER);

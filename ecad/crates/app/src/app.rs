@@ -203,7 +203,7 @@ impl Command {
             matches!(
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | Keys | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+            ) || matches!(self, Units | Colors | Preferences | Keys | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
@@ -216,7 +216,7 @@ impl Command {
         use Command::*;
         matches!(
             self,
-            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Newer | Window | What
+            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
         ) || matches!(self, New | Open | Start | Look | Guide)
     }
 
@@ -237,6 +237,7 @@ impl Command {
                     | Preferences
                     | Keys
                     | About
+                    | Problem
                     | Newer
                     | AddParts
                     | Bring
@@ -1294,6 +1295,10 @@ impl App {
             Command::Preferences => self.open_prefs(),
             Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
+            Command::Problem => {
+                let link = crate::start::blank_letter().link();
+                self.requests.push(Request::Show(link.into()));
+            }
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
             Command::Earlier => self.open_earlier(),
@@ -1464,13 +1469,16 @@ impl App {
             let words = if self.on_schematic() { say!("There is only one sheet") } else { say!("Sheets are in the schematic") };
             return self.tell(words, false);
         }
-        let place = if command.is_for_board() { say!("on the board") } else { say!("in the schematic") };
-        let keys = self.keys_for(Switch);
-        let way = match self.halves().nth(1) {
-            Some(_) if !keys.is_empty() => say!(". {keys} goes there"),
-            _ => Said::default(),
+        let name = ecad_say::Word(command.name());
+        let mut words = match command.is_for_board() {
+            true => say!("“{name}” works on the board"),
+            false => say!("“{name}” works in the schematic"),
         };
-        self.tell(say!("“{}” works {place}{way}", ecad_say::Word(command.name())), false);
+        let keys = self.keys_for(Switch);
+        if self.halves().nth(1).is_some() && !keys.is_empty() {
+            words += say!(". {keys} goes there");
+        }
+        self.tell(words, false);
     }
 
     /// Says it where a command would do its work on nothing.
@@ -1509,8 +1517,11 @@ impl App {
         nets.sort_unstable_by_key(|n| n.0);
         nets.dedup();
         if nets.is_empty() {
-            let what = if doc.is_schematic() { say!("wire, pin or label") } else { say!("track, pad or via") };
-            self.tell(say!("Select a {what} first, then press N"), false);
+            let words = match doc.is_schematic() {
+                true => say!("Select a wire, pin or label first, then press N"),
+                false => say!("Select a track, pad or via first, then press N"),
+            };
+            self.tell(words, false);
         } else {
             self.select(nets.into_iter().map(Target::Net).collect());
         }

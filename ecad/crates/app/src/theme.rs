@@ -200,9 +200,9 @@ impl Shade {
 
     pub fn name(self) -> &'static str {
         match self {
-            Shade::Dark => "Dark",
-            Shade::Light => "Light",
-            Shade::Strong => "High contrast",
+            Shade::Dark => ecad_say::word!("Dark"),
+            Shade::Light => ecad_say::word!("Light"),
+            Shade::Strong => ecad_say::word!("High contrast"),
         }
     }
 
