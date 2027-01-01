@@ -51,7 +51,10 @@ fn give(live: &mut Live, roles: &Roles, programs: &Programs) -> Vec<String> {
     let all: Vec<(u32, &'static str)> = live.processors().iter().map(|p| (p.part, p.name)).collect();
     let name = |part: u32| &roles.parts[part as usize].reference;
     let mut begin = |(part, chip): (u32, &str), path: &Path| {
-        let program = Program::open(path, chip).map_err(|e| e.to_string())?;
+        let program = Program::open(path, chip).map_err(|lack| match lack {
+            Lack::Python(_) => "it is written in Python, and MicroPython has to be loaded first".to_owned(),
+            Lack::Other(why) => why,
+        })?;
         live.begin(part, &program)?;
         Ok::<String, String>(format!("{} runs {}.", name(part), path.file_name().unwrap_or_default().to_string_lossy()))
     };

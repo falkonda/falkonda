@@ -53,6 +53,8 @@ const OUTPUT: f64 = 40.0;
 const GONE: f64 = 0.3;
 /// More than this through the diode of a pin, in amperes, is more than most sheets allow.
 const MUCH: f64 = 5e-3;
+/// So little does nothing if the supply stays low: most sheets allow it for ever.
+const HARMLESS: f64 = 1e-3;
 /// Less than this is nothing.
 const LITTLE: f64 = 2e-4;
 /// A chip that is fed up to this part of its supply may run, or not start anew.
@@ -316,6 +318,9 @@ impl Bench<'_> {
                 // Above half of it, it would take its usual current again.
                 let volts = state.volts[net.0 as usize].min(if is_low(&state, net) { f64::INFINITY } else { rest.volts[net.0 as usize] });
                 let is_lifted = volts > RUNS * rest.volts[net.0 as usize];
+                if !is_lifted && worst.amps < HARMLESS {
+                    continue;
+                }
                 out.push(self.fed_find(&case, worst, own.len(), lines, net, volts, is_lifted));
             }
         }

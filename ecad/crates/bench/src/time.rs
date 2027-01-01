@@ -217,7 +217,7 @@ impl Bench<'_> {
         let nodes: Vec<String> = nodes.collect();
         let sources: Vec<String> = self.inputs.iter().map(|input| format!("r{}", input.element)).collect();
         let key = Digest::new("story").all(&text).all(&nodes).all(&sources).done();
-        let run = self.memory.or(key, || solve(&text, &nodes, &sources));
+        let run = self.memory.or(key, || solve(&text, &nodes, &sources, usize::MAX));
         let (axis, samples) = run.as_ref().as_ref().map_err(|e: &String| e.clone())?;
         let times: Vec<f64> = axis.iter().map(|t| t - PLUG).collect();
         let of = |i: usize| match &samples[i] {
@@ -642,6 +642,10 @@ impl Bench<'_> {
     pub(crate) fn is_made_here(&self, element: usize) -> bool {
         let view = self.view();
         let Some(input) = self.inputs.iter().find(|i| i.element == element) else { return false };
+        // `DNP` and the like as its value.
+        if input.part.is_some_and(|p| matches!(&*view.footprint(p).value().to_uppercase(), "DNP" | "DNF" | "NP" | "NM")) {
+            return true;
+        }
         let rail = self.rails.of(input.net);
         let is_on = |end: &End| end.net(&view).is_some_and(|n| self.rails.of(n) == rail);
         let by_coil = self.elements.iter().any(|e| matches!(e.does, Does::Coil { henries, .. } if henries > 3e-7) && e.ends.iter().filter(|x| is_on(x)).count() == 1);
@@ -841,8 +845,9 @@ impl Bench<'_> {
     }
 }
 
-/// Solves a circuit over time: when, and then the voltages of nodes and the currents into elements.
-pub(crate) fn solve(text: &str, nodes: &[String], sources: &[String]) -> Result<(Vec<f64>, Vec<Samples>), String> {
+/// Solves a circuit over time: when, and then the voltages of nodes and the currents into elements. Gives up after
+/// `most` steps.
+pub(crate) fn solve(text: &str, nodes: &[String], sources: &[String], most: usize) -> Result<(Vec<f64>, Vec<Samples>), String> {
     let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
     let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
     simulation.options_mut().method = Method::Gear;
@@ -853,8 +858,14 @@ pub(crate) fn solve(text: &str, nodes: &[String], sources: &[String]) -> Result<
     }
     let all = netlist.analyses().map_err(|e| e.to_string())?;
     let analysis = all.into_iter().next().ok_or("no analysis")?;
-    match simulation.run(&analysis, &probes, &mut |_| true) {
+    let mut steps = 0;
+    let mut goes_on = |_| {
+        steps += 1;
+        steps <= most
+    };
+    match simulation.run(&analysis, &probes, &mut goes_on) {
         Ok(results) => Ok((results.axis, results.samples)),
+        Err(Error::Partly(..)) if steps > most => Err("something on this board goes on and off so quickly that it takes too long".into()),
         Err(Error::Partly(why, _)) => Err(why.to_string()),
         Err(why) => Err(why.to_string()),
     }

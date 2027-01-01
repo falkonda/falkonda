@@ -18,6 +18,8 @@ const FIRST: f64 = 1e-5;
 /// metre, the thinner ones of USB more ohms.
 const LONG: (f64, f64) = (0.15, 1.5e-6);
 const LONG_USB: (f64, f64) = (0.35, 1e-6);
+/// Steps of a scene, after which it is given up. The most that any of 90 public boards took was some 7,000.
+const STEPS: usize = 30_000;
 /// Points that are kept for a picture.
 const KEPT: usize = 1500;
 
@@ -88,7 +90,7 @@ impl Bench<'_> {
         let nodes: Vec<String> = nets.iter().map(|n| End::Net(*n).node(&view, &HashMap::new())).collect();
         let sources: Vec<String> = plugs.iter().map(|i| format!("vs{}", self.inputs[*i].element)).collect();
         let key = Digest::new("cycle").all(&text).all(&nodes).all(&sources).done();
-        let run = self.memory.or(key, || solve(&text, &nodes, &sources));
+        let run = self.memory.or(key, || solve(&text, &nodes, &sources, STEPS));
         let (axis, samples) = run.as_ref().as_ref().map_err(|e: &String| e.clone())?;
         let of = |i: usize| match &samples[i] {
             Samples::Real(values) => values.clone(),

@@ -78,6 +78,8 @@ const RINGS: f64 = 2e-4;
 const USB: f64 = 1e-5;
 /// A bit more is a matter of tolerance.
 const ROOM: f64 = 1.3;
+/// What flows for longer than this fills no capacitors, in seconds.
+const SURGE: f64 = 3e-3;
 /// What a port of USB gives while nothing counts yet, in amperes.
 const IDLE: f64 = 0.1;
 /// A chip is surely on from this part of its supply at the pin that resets it.
@@ -245,8 +247,10 @@ impl Bench<'_> {
                 continue;
             }
             let is_small = energy < 0.25 * SPARK;
+            // How a regulator answers is known only roughly, unlike the ringing of a cable.
+            let is_made = self.elements.iter().any(|e| matches!(e.does, Does::Linear { .. } | Does::Switching { .. }) && e.ends[1..].iter().step_by(2).any(|end| end.net(&view).is_some_and(|n| self.rails.of(n) == self.rails.of(s.net))));
             out.push(Find {
-                weight: if is_small { Weight::Look } else { Weight::Bad },
+                weight: if is_small || is_made { Weight::Look } else { Weight::Bad },
                 about: About::Jump,
                 scenes: over.iter().map(|x| x.0).collect(),
                 part: Some(part),
@@ -254,7 +258,7 @@ impl Bench<'_> {
                 text: format!(
                     "{name} jumps to {} V, and {} is made for {} V.{}",
                     three(worst), view.name(part), three(limit),
-                    if is_small { format!(" There are only {} µJ in it, which most chips bear.", three(energy * 1e6)) } else { String::new() }
+                    if is_made { " Its regulator is known only roughly, so measure it.".to_owned() } else if is_small { format!(" There are only {} µJ in it, which most chips bear.", three(energy * 1e6)) } else { String::new() }
                 ),
                 cure,
                 source: "",
@@ -276,11 +280,18 @@ impl Bench<'_> {
             let called = input.part.map_or_else(|| view.net_name(input.net).to_owned(), |p| view.name(p));
             let usual = -rest.amps[input.element][0];
             let peak = flows.iter().copied().fold(0.0, f64::max);
-            // All that comes in above what the board takes anyway.
-            let mut charge = 0.0;
+            // All that comes in at once above what the board takes anyway, as the test of USB counts it: until the
+            // current is gone for the first time.
+            let above = |a: f64| (a - usual.max(IDLE)).max(0.0);
+            let (mut charge, mut own, mut since) = (0.0f64, 0.0, 0.0);
             for (k, t) in quick.times.windows(2).enumerate() {
-                let above = |a: f64| (a - usual.max(IDLE)).max(0.0);
-                charge += (t[1] - t[0]) * (above(flows[k]) + above(flows[k + 1])) / 2.0;
+                if above(flows[k]) <= 0.0 {
+                    (own, since) = (0.0, t[0]);
+                }
+                if t[1] - since < SURGE {
+                    own += (t[1] - t[0]) * (above(flows[k]) + above(flows[k + 1])) / 2.0;
+                    charge = charge.max(own);
+                }
             }
             let farads = charge / input.volts.abs().max(1.0);
             let is_usb = input.part.is_some_and(|p| view.about(p).contains("USB"));
