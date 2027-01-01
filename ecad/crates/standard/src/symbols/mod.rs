@@ -110,6 +110,21 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("regulator_switching.txt")),
         },
         Symbols {
+            name: "Converter_ACDC",
+            description: "Ready supplies for the mains",
+            symbols: table::read(include_str!("converter_acdc.txt")),
+        },
+        Symbols {
+            name: "Reference_Voltage",
+            description: "Voltage references by their order numbers",
+            symbols: table::read(include_str!("reference_voltage.txt")),
+        },
+        Symbols {
+            name: "Timer",
+            description: "Timers and clocks by their order numbers",
+            symbols: table::read(include_str!("timer.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),
