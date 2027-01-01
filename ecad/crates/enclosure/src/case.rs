@@ -1,5 +1,6 @@
 //! The case as its bodies, with triangles that rays find.
 
+use ecad_say::{Said, code, plain, say};
 use crate::matter::{Matter, PLASTIC};
 use crate::tree::{NOWHERE, P, Room, Tree, Triangle, both, cross, dot, size};
 use ecad_solid::{Error, Fineness, Solid};
@@ -21,6 +22,16 @@ pub struct Piece {
     pub is_clear: bool,
     /// It is no case, but belongs to this board, by its number in the product.
     pub guest: Option<usize>,
+}
+
+impl Piece {
+    /// Its name as people see it.
+    pub fn title(&self) -> Said {
+        match self.name.strip_prefix("piece ").and_then(|n| n.parse::<u32>().ok()) {
+            Some(n) => say!("piece {}", n.to_string()),
+            None => Said::name(self.name.clone()),
+        }
+    }
 }
 
 /// A case, in the coordinates of its file, in millimetres.
@@ -60,7 +71,7 @@ impl Case {
             let name = match name {
                 Some(n) if count > 0 => format!("{n} ({})", count + 1),
                 Some(n) => n,
-                None => format!("piece {}", pieces.len() + 1),
+                None => plain!("piece {}", pieces.len() + 1),
             };
             let is_clear = b.solid.pieces.iter().all(|p| p.material.opacity < 0.95);
             pieces.push(Piece { name, room, volume: volume.abs(), matter: known.unwrap_or(PLASTIC), is_guess: known.is_none(), is_clear, guest: None, solid: b.solid });
@@ -127,7 +138,7 @@ impl Case {
 /// `Body1`, `Solid 3`, `Extrude2` and the like, which programs give by themselves.
 fn is_number(name: &str) -> bool {
     let own = name.trim_end_matches(|c: char| c.is_ascii_digit() || " _-.()".contains(c)).to_lowercase();
-    ["", "body", "solid", "shell", "part", "component", "brep", "solidbody", "manifold", "extrude", "boss-extrude", "open cascade step translator"].contains(&own.as_str())
+    ["", "body", "solid", "shell", "part", "component", "brep", "solidbody", "manifold", "extrude", "boss-extrude", code("open cascade step translator")].contains(&own.as_str())
 }
 
 pub(crate) fn triangles(solid: &Solid, of: u32) -> impl Iterator<Item = Triangle> {

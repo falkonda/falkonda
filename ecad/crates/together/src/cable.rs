@@ -2,6 +2,7 @@
 
 use crate::plug::Mouth;
 use crate::stand::Stood;
+use ecad_say::plain;
 use ecad_space::vector::{V, add, cross, length, mul, normal, sub};
 use ecad_product::{Whole, family};
 use ecad_solid::{Material, Piece, Solid};
@@ -103,7 +104,7 @@ pub fn cables(whole: &Whole, stood: &Stood) -> Vec<(String, Solid)> {
             let outs = [mouths[0].axes[2], mouths[1].axes[2]];
             out.pieces.push(tube(&way([a, b], outs, cable.length_mm as f32), radius, color.looks().0));
         }
-        all.push((format!("Cable {}", link.title()), out));
+        all.push((plain!("Cable {}", link.title()), out));
     }
     all
 }

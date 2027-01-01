@@ -128,7 +128,7 @@ fn finds_what_is_in_the_way() {
     // Under the other board, which is 11 mm above.
     let found = case(14.0, [26.0, 12.0]).look().1;
     assert_eq!(found.len(), 1, "{found:#?}");
-    assert!(found[0].says.starts_with("C1 of a and the board b"), "{}", found[0].says);
+    assert!(found[0].says.starts_with("C1 of a and the board b"), "{}", found[0].says.english());
     assert!(case(10.0, [26.0, 12.0]).look().1.is_empty());
     // Beside it.
     assert!(case(14.0, [50.0, 30.0]).look().1.is_empty());
@@ -149,7 +149,7 @@ fn two_plugs_have_to_fit_at_once() {
     let found = boards(1.3).look().1;
     let beside: Vec<_> = found.iter().filter(|f| f.kind == "beside").collect();
     assert_eq!(beside.len(), 1, "{found:#?}");
-    assert!(beside[0].says.contains("1.3 mm"), "{}", beside[0].says);
+    assert!(beside[0].says.contains("1.3 mm"), "{}", beside[0].says.english());
 }
 
 /// One row, as many boards for headers have them.
@@ -170,7 +170,7 @@ fn one_row_goes_in_from_both_sides() {
     let main = board([60.0, 40.0], &[plug("J1", "PinHeader", 3, [10.0, 12.0], 0.0, "F"), row("J2", "PinHeader", [40.0, 12.0], 0.0, "B")]);
     let small = board([60.0, 40.0], &[plug("J1", "PinSocket", 3, [50.0, 12.0], 0.0, "F"), row("J2", "PinSocket", [20.0, 12.0], 0.0, "F")]);
     let found = Case::new(vec![main, small], vec![plugged("a.J1", "b.J1"), plugged("a.J2", "b.J2")]).look().1;
-    let of: Vec<_> = found.iter().filter(|f| f.kind != "clash").map(|f| (f.kind, &*f.says)).collect();
+    let of: Vec<_> = found.iter().filter(|f| f.kind != "clash").map(|f| (f.kind, f.says.english())).collect();
     assert_eq!(of, [("soldered-behind", "a.J2 has to be soldered to the other side of its board than the file says")]);
 }
 

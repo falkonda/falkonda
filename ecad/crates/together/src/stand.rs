@@ -3,6 +3,7 @@
 
 use crate::body::Body;
 use crate::plug::{Mouth, mouth};
+use ecad_say::{Said, say};
 use ecad_space::vector::{NOWHERE, Room, V, add, both, depth, dot, length, moved, mul, sub};
 use ecad_product::family::{Half, family};
 use ecad_product::meet::Fit;
@@ -52,7 +53,7 @@ pub struct Stood {
     pub findings: Vec<Finding>,
 }
 
-fn finding(whole: &Whole, level: Level, kind: &'static str, link: usize, says: String, help: String) -> Finding {
+fn finding(whole: &Whole, level: Level, kind: &'static str, link: usize, says: Said, help: Said) -> Finding {
     let key = format!("{kind}: {}", whole.product.links[link].title());
     let is_accepted = whole.product.accepted.contains(&key);
     let ends = whole.links[link].ends;
@@ -384,8 +385,8 @@ impl Stand<'_, '_> {
                     (aside <= LOOSE && out.abs() <= 0.5).then_some((k, mouths))
                 });
                 if let Some((k, mouths)) = behind {
-                    let says = format!("{} has to be soldered to the other side of its board than the file says", title(k));
-                    let help = "The other plugs hold the boards that way round. Put it on the other side in the file too, so that the factory does it right".to_owned();
+                    let says = say!("{} has to be soldered to the other side of its board than the file says", title(k));
+                    let help = say!("The other plugs hold the boards that way round. Put it on the other side in the file too, so that the factory does it right");
                     self.out.findings.push(finding(self.whole, Level::Note, "soldered-behind", link, says, help));
                     self.mouths[link] = Some(mouths);
                     continue;
@@ -393,13 +394,18 @@ impl Stand<'_, '_> {
             }
             if aside > LOOSE {
                 let level = Level::Wrong;
-                let says = format!("{} does not go into {}: with the other plugs in, it is {aside:.1} mm beside it", title(1), title(0));
-                let help = format!("Move one of the two plugs by {aside:.1} mm, or join them by a cable");
+                let says = say!("{} does not go into {}: with the other plugs in, it is {aside:.1} mm beside it", title(1), title(0));
+                let help = say!("Move one of the two plugs by {aside:.1} mm, or join them by a cable");
                 self.out.findings.push(finding(self.whole, level, "beside", link, says, help));
             } else if out.abs() > 0.5 {
                 let level = if joint.is_guess { Level::Doubt } else { Level::Wrong };
-                let says = format!("{} and {} hold the boards {:.1} mm {} than the other plugs do", title(0), title(1), out.abs(), if out > 0.0 { "closer together" } else { "further apart" });
-                let help = "Choose plugs of the same height, or say how far apart the boards are".to_owned();
+                let away = out.abs();
+                let says = if out > 0.0 {
+                    say!("{} and {} hold the boards {away:.1} mm closer together than the other plugs do", title(0), title(1))
+                } else {
+                    say!("{} and {} hold the boards {away:.1} mm further apart than the other plugs do", title(0), title(1))
+                };
+                let help = say!("Choose plugs of the same height, or say how far apart the boards are");
                 self.out.findings.push(finding(self.whole, level, "height", link, says, help));
             }
         }

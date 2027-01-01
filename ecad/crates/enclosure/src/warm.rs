@@ -1,5 +1,6 @@
 //! A board that is powered up, in the open air and in its case.
 
+use ecad_say::{Said, say, word};
 use crate::fitted::Fitted;
 use crate::inside::Inside;
 use crate::look::{Finding, Look, of_heat};
@@ -10,7 +11,7 @@ use ecad_heat::{Air, Around, Body, Flow, Source, Warmth};
 use ecad_intent::Intent;
 use std::sync::Arc;
 
-const NO_OUTLINE: &str = "this board has no outline yet";
+const NO_OUTLINE: &str = word!("this board has no outline yet");
 
 #[derive(Clone, Debug)]
 pub struct Warm {
@@ -47,25 +48,25 @@ pub(crate) struct Run {
 
 impl Warm {
     /// `about` is the case as [`Look::inside`] gives it. `settings` say how the board is used; a case in them doesn't count.
-    pub fn new(about: Arc<Inside>, fitted: &Fitted, intent: &Intent, mut settings: Settings) -> Result<Warm, String> {
+    pub fn new(about: Arc<Inside>, fitted: &Fitted, intent: &Intent, mut settings: Settings) -> Result<Warm, Said> {
         // Wind outside is no wind for the board, so there is none in the open air either.
         let wind = std::mem::replace(&mut settings.wind, 0.0);
         settings.case = None;
         let is_told = Bench::new(fitted.board, fitted.roles, intent, &settings).inputs.is_empty();
         if is_told && settings.heat.is_empty() {
-            return Err("nothing was found that feeds this board".to_owned());
+            return Err(say!("nothing was found that feeds this board"));
         }
         let run = |settings: &Settings| if is_told { by_word(fitted, settings) } else { powered(fitted, intent, settings) };
         let mut boxed = settings.clone();
         boxed.wind = wind;
         boxed.case = Some(about.clone());
         let (open, boxed) = rayon::join(|| run(&settings), || run(&boxed));
-                Warm::told(open?, boxed?, about, settings.around, is_told, 0.0)
+        Warm::told(open?, boxed?, about, settings.around, is_told, 0.0)
     }
 
     /// Joins what a board did in the open air and in its case.
-    pub(crate) fn told(open: Run, boxed: Run, about: Arc<Inside>, outside: f64, is_told: bool, others: f64) -> Result<Warm, String> {
-        let around = boxed.around.ok_or("the case has no size")?;
+    pub(crate) fn told(open: Run, boxed: Run, about: Arc<Inside>, outside: f64, is_told: bool, others: f64) -> Result<Warm, Said> {
+        let around = boxed.around.ok_or_else(|| say!("the case has no size"))?;
         let open_at = |part: u32| open.parts.iter().find(|f| f.0 == part).map_or(outside, |f| f.1);
         let mut parts: Vec<(u32, f64, f64)> = boxed.parts.iter().map(|&(p, c)| (p, open_at(p), c)).collect();
         parts.sort_by(|a, b| b.2.total_cmp(&a.2));
@@ -73,7 +74,7 @@ impl Warm {
     }
 
     /// The same from what was said about the case.
-    pub fn of(look: &Look, fitted: &Fitted, setup: &Setup, intent: &Intent, mut settings: Settings) -> Result<Warm, String> {
+    pub fn of(look: &Look, fitted: &Fitted, setup: &Setup, intent: &Intent, mut settings: Settings) -> Result<Warm, Said> {
         setup.heats(fitted.board, &mut settings);
         Warm::new(Arc::new(look.inside(fitted, setup)?), fitted, intent, settings)
     }
@@ -84,19 +85,20 @@ impl Warm {
     }
 
     /// Which way the warmth goes, in a sentence or two.
-    pub fn says(&self) -> String {
-        let by = |w: f64| format!("{} %", (100.0 * w / (self.watts + self.others).max(1e-9)).round());
+    pub fn says(&self) -> Said {
+        let by = |w: f64| Said::measure(format!("{} %", (100.0 * w / (self.watts + self.others).max(1e-9)).round()));
+        let three = |v: f64| Said::measure(ecad_bench::three(v));
         let (around, open) = (&self.around, self.about.open_area() / 100.0);
         match around.flow > 0.001 {
-            true => format!(
+            true => say!(
                 "{} litres of air a minute go through openings of {} cm², and take {} of the warmth. The walls take {}.",
-                ecad_bench::three(around.flow),
-                ecad_bench::three(open),
+                three(around.flow),
+                three(open),
                 by(around.by_air),
                 by(around.by_walls)
             ),
-            false if open > 0.05 => format!("Air hardly goes through its openings of {} cm², as they are all at one height. Some below and some above let it through.", ecad_bench::three(open)),
-            false => "All warmth goes through the walls, as there are no openings for air.".to_owned(),
+            false if open > 0.05 => say!("Air hardly goes through its openings of {} cm², as they are all at one height. Some below and some above let it through.", three(open)),
+            false => say!("All warmth goes through the walls, as there are no openings for air."),
         }
     }
 }
@@ -105,9 +107,9 @@ fn warmest(warmth: &Warmth, body: &Body, around: f64) -> f64 {
     [Layer::F_CU, Layer::B_CU].iter().filter_map(|l| warmth.warmest(body, *l)).map(|w| w.1).fold(around, f64::max)
 }
 
-pub(crate) fn powered(fitted: &Fitted, intent: &Intent, settings: &Settings) -> Result<Run, String> {
+pub(crate) fn powered(fitted: &Fitted, intent: &Intent, settings: &Settings) -> Result<Run, Said> {
     let bench = Bench::new(fitted.board, fitted.roles, intent, settings);
-    let body = bench.warm_body().ok_or(NO_OUTLINE)?;
+    let body = bench.warm_body().ok_or_else(|| Said::known(NO_OUTLINE))?;
     let runs = bench.run_all(&body)?;
     let hot = bench.hot(&runs);
     let (parts, heats) = hot.iter().map(|h| ((h.part, h.celsius), (h.part, h.most))).unzip();
@@ -117,8 +119,8 @@ pub(crate) fn powered(fitted: &Fitted, intent: &Intent, settings: &Settings) -> 
 }
 
 /// Only with the heat of parts that somebody told.
-pub(crate) fn by_word(fitted: &Fitted, settings: &Settings) -> Result<Run, String> {
-    let mut body = Body::new(fitted.board).ok_or(NO_OUTLINE)?;
+pub(crate) fn by_word(fitted: &Fitted, settings: &Settings) -> Result<Run, Said> {
+    let mut body = Body::new(fitted.board).ok_or_else(|| Said::known(NO_OUTLINE))?;
     if let Some(case) = &settings.case {
         body = body.within(&**case);
     }

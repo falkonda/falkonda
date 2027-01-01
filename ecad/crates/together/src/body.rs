@@ -1,5 +1,6 @@
 //! A board with its parts as bodies.
 
+use ecad_say::{Said, say};
 use ecad_space::vector::{NOWHERE, Room, both, moved};
 use ecad_board::{Board, Footprint, Layer};
 use ecad_compute::Compute;
@@ -76,8 +77,8 @@ impl Body {
 }
 
 /// Reads a board, for [`bodies`].
-pub fn open(path: &Path) -> Result<Arc<Board>, String> {
-    Board::open(path).map(Arc::new).map_err(|e| format!("{}: {e}", path.display()))
+pub fn open(path: &Path) -> Result<Arc<Board>, Said> {
+    Board::open(path).map(Arc::new).map_err(|e| say!("{}: {e}", path.display().to_string()))
 }
 
 /// The bodies of the boards of a product, each with what the product calls its project.
@@ -91,17 +92,17 @@ pub fn bodies(
     product: &Product,
     file: &Path,
     known: &mut Known,
-    open: impl Fn(&Path) -> Result<Arc<Board>, String>,
+    open: impl Fn(&Path) -> Result<Arc<Board>, Said>,
     folder: Option<PathBuf>,
     compute: &Compute,
-) -> Vec<Result<Arc<Body>, String>> {
+) -> Vec<Result<Arc<Body>, Said>> {
     let mut one = |used: &Used| {
         if let Some((_, body)) = known.iter().find(|k| k.0 == used.project) {
             return Ok(body.clone());
         }
         let path = Product::project_of(file, used).with_extension("kicad_pcb");
         if !path.is_file() {
-            return Err(format!("{} has no board yet", used.name));
+            return Err(say!("{} has no board yet", used.name));
         }
         let body = Arc::new(Body::new(open(&path)?, folder.clone(), compute));
         known.push((used.project.clone(), body.clone()));

@@ -67,7 +67,7 @@ pub fn change(product: &mut Product, boards: Boards, what: &str, words: &[&str])
                     _ => return Err(format!("unknown option {o}")),
                 }
             }
-            let at = branch(product, &boards, ends, mm, chosen).map_err(|e| if e.starts_with("nothing") { format!("{e}. Say which pins: --pins 1=1,2=2") } else { e })?;
+            let at = branch(product, &boards, ends, mm, chosen).map_err(|e| if e.starts_with("nothing") { format!("{}. Say which pins: --pins 1=1,2=2", e.english()) } else { e.into() })?;
             joined(&product.links[at..=at]);
             let whole = Whole::new(product, boards);
             judge(&whole).iter().filter(|f| f.link == Some(at)).for_each(|f| println!("{}", line(f)));
@@ -152,7 +152,7 @@ pub fn change(product: &mut Product, boards: Boards, what: &str, words: &[&str])
             let chosen = match *color {
                 "auto" => None,
                 c => Some(Color::parse(c).ok_or_else(|| {
-                    let all: Vec<String> = Color::all().map(|c| format!("{c} {}", c.name())).collect();
+                    let all: Vec<String> = Color::all().map(|c| format!("{c} {}", c.name().english())).collect();
                     format!("{c} is no colour of a wire. There are {}, and two together such as WHBK for white with a black stripe", all.join(", "))
                 })?),
             };
@@ -183,7 +183,7 @@ pub fn bundles(whole: &Whole) {
         println!("bundle {}", h.name);
         for (i, w) in h.tree.ways.iter().enumerate() {
             let [long, about] = plan::at_way(h, i);
-            println!("  {:<28} {long:>9}  {about}", w.title());
+            println!("  {:<28} {long:>9}  {about}", w.title().english());
         }
     }
 }

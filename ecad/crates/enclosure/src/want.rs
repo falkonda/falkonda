@@ -1,5 +1,6 @@
 //! What parts want of a case: an opening for a plug, a button that is pressed, a lamp that is seen.
 
+use ecad_say::{Said, word};
 use crate::fitted::{Fitted, PartBody};
 use crate::tree::{NOWHERE, P, add, along, cross, dot, mul, sub};
 use ecad_board::Footprint;
@@ -26,17 +27,17 @@ impl Outline {
         a - r + (r * r - over * over).max(0.0).sqrt()
     }
 
-    pub fn says(&self) -> String {
+    pub fn says(&self) -> Said {
         if (self.wide - self.high).abs() < 0.02 && self.round > 0.45 * self.wide {
-            return format!("⌀ {}", mm(self.wide));
+            return Said::measure(format!("⌀ {} mm", number(self.wide)));
         }
-        format!("{} × {} mm", number(self.wide), number(self.high))
+        Said::measure(format!("{} × {} mm", number(self.wide), number(self.high)))
     }
 }
 
 /// `3.2 mm`, without zeros at the end.
-pub fn mm(v: f64) -> String {
-    format!("{} mm", number(v))
+pub fn mm(v: f64) -> Said {
+    Said::measure(format!("{} mm", number(v)))
 }
 
 fn number(v: f64) -> String {
@@ -68,25 +69,25 @@ const fn o(wide: f64, high: f64, round: f64) -> Option<Outline> {
 /// Noses go by the standards of the plugs, and grips by the largest that these allow or, if they say nothing, by what
 /// cables usually have.
 const PLUGS: [Plug; 19] = [
-    Plug { words: &["USB_C", "USB-C", "TYPE-C", "TYPEC", "USB3.1_C", "USB4"], name: "USB-C", nose: o(8.25, 2.4, 1.2), grip: o(12.35, 6.5, 2.6), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["USB_MICRO", "MICRO-USB", "MICRO_USB", "USB_MICROB", "MICROUSB"], name: "Micro USB", nose: o(6.9, 1.9, 0.5), grip: o(10.6, 8.5, 1.5), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["USB_MINI", "MINI-USB", "MINI_USB", "MINIUSB"], name: "Mini USB", nose: o(6.9, 3.1, 0.5), grip: o(11.0, 8.5, 1.5), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["USB_A", "USB-A", "USB3_A"], name: "USB-A", nose: o(12.1, 4.6, 0.3), grip: o(16.0, 8.0, 1.5), reach: 1.0, is_outer: true, middle: None },
-    Plug { words: &["USB_B", "USB-B"], name: "USB-B", nose: o(8.5, 7.8, 1.0), grip: o(12.5, 11.0, 1.5), reach: 1.0, is_outer: true, middle: None },
-    Plug { words: &["HDMI_MICRO", "MICRO_HDMI", "HDMI_D"], name: "Micro HDMI", nose: o(5.9, 2.4, 0.4), grip: o(11.0, 8.0, 1.5), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["HDMI_MINI", "MINI_HDMI", "HDMI_C"], name: "Mini HDMI", nose: o(10.5, 2.5, 0.5), grip: o(16.0, 9.0, 1.5), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["HDMI"], name: "HDMI", nose: o(14.0, 4.6, 1.0), grip: o(21.0, 12.0, 2.0), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["DISPLAYPORT"], name: "DisplayPort", nose: o(16.1, 4.8, 0.5), grip: o(21.0, 12.0, 2.0), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["BARREL"], name: "round power plug", nose: o(5.5, 5.5, 2.75), grip: o(10.0, 10.0, 5.0), reach: 1.0, is_outer: true, middle: Some(6.5) },
-    Plug { words: &["JACK_6.35", "6.35MM"], name: "large audio plug", nose: o(6.35, 6.35, 3.17), grip: o(14.0, 14.0, 7.0), reach: 1.0, is_outer: true, middle: None },
-    Plug { words: &["JACK_3.5", "JACK_2.5", "CONNECTOR_AUDIO"], name: "audio plug", nose: o(3.6, 3.6, 1.8), grip: o(8.0, 8.0, 4.0), reach: 0.8, is_outer: true, middle: None },
-    Plug { words: &["RJ45", "RJ11", "RJ12", "RJ9", "MAGJACK"], name: "network plug", nose: o(11.8, 8.3, 0.3), grip: o(14.0, 11.0, 1.0), reach: 6.0, is_outer: true, middle: None },
-    Plug { words: &["MICROSD", "MICRO_SD", "MICRO-SD", "TF_CARD"], name: "memory card", nose: o(11.0, 1.0, 0.1), grip: None, reach: 0.0, is_outer: true, middle: None },
-    Plug { words: &["SD_CARD", "SDCARD", "SD_KYOCERA", "CONNECTOR_CARD:SD"], name: "memory card", nose: o(24.0, 2.1, 0.1), grip: None, reach: 0.0, is_outer: true, middle: None },
-    Plug { words: &["SMA_"], name: "antenna plug", nose: o(6.4, 6.4, 3.2), grip: o(9.3, 9.3, 4.65), reach: 0.0, is_outer: true, middle: None },
-    Plug { words: &["BNC"], name: "BNC plug", nose: o(9.8, 9.8, 4.9), grip: o(14.6, 14.6, 7.3), reach: 0.0, is_outer: true, middle: None },
-    Plug { words: &["DSUB", "D-SUB", "VGA"], name: "D-Sub plug", nose: None, grip: None, reach: 0.0, is_outer: true, middle: None },
-    Plug { words: &["TERMINALBLOCK", "TERMINAL_BLOCK", "TERMINAL-BLOCK"], name: "wires", nose: None, grip: None, reach: 0.0, is_outer: false, middle: None },
+    Plug { words: &["USB_C", "USB-C", "TYPE-C", "TYPEC", "USB3.1_C", "USB4"], name: word!("USB-C"), nose: o(8.25, 2.4, 1.2), grip: o(12.35, 6.5, 2.6), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["USB_MICRO", "MICRO-USB", "MICRO_USB", "USB_MICROB", "MICROUSB"], name: word!("Micro USB"), nose: o(6.9, 1.9, 0.5), grip: o(10.6, 8.5, 1.5), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["USB_MINI", "MINI-USB", "MINI_USB", "MINIUSB"], name: word!("Mini USB"), nose: o(6.9, 3.1, 0.5), grip: o(11.0, 8.5, 1.5), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["USB_A", "USB-A", "USB3_A"], name: word!("USB-A"), nose: o(12.1, 4.6, 0.3), grip: o(16.0, 8.0, 1.5), reach: 1.0, is_outer: true, middle: None },
+    Plug { words: &["USB_B", "USB-B"], name: word!("USB-B"), nose: o(8.5, 7.8, 1.0), grip: o(12.5, 11.0, 1.5), reach: 1.0, is_outer: true, middle: None },
+    Plug { words: &["HDMI_MICRO", "MICRO_HDMI", "HDMI_D"], name: word!("Micro HDMI"), nose: o(5.9, 2.4, 0.4), grip: o(11.0, 8.0, 1.5), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["HDMI_MINI", "MINI_HDMI", "HDMI_C"], name: word!("Mini HDMI"), nose: o(10.5, 2.5, 0.5), grip: o(16.0, 9.0, 1.5), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["HDMI"], name: word!("HDMI"), nose: o(14.0, 4.6, 1.0), grip: o(21.0, 12.0, 2.0), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["DISPLAYPORT"], name: word!("DisplayPort"), nose: o(16.1, 4.8, 0.5), grip: o(21.0, 12.0, 2.0), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["BARREL"], name: word!("round power plug"), nose: o(5.5, 5.5, 2.75), grip: o(10.0, 10.0, 5.0), reach: 1.0, is_outer: true, middle: Some(6.5) },
+    Plug { words: &["JACK_6.35", "6.35MM"], name: word!("large audio plug"), nose: o(6.35, 6.35, 3.17), grip: o(14.0, 14.0, 7.0), reach: 1.0, is_outer: true, middle: None },
+    Plug { words: &["JACK_3.5", "JACK_2.5", "CONNECTOR_AUDIO"], name: word!("audio plug"), nose: o(3.6, 3.6, 1.8), grip: o(8.0, 8.0, 4.0), reach: 0.8, is_outer: true, middle: None },
+    Plug { words: &["RJ45", "RJ11", "RJ12", "RJ9", "MAGJACK"], name: word!("network plug"), nose: o(11.8, 8.3, 0.3), grip: o(14.0, 11.0, 1.0), reach: 6.0, is_outer: true, middle: None },
+    Plug { words: &["MICROSD", "MICRO_SD", "MICRO-SD", "TF_CARD"], name: word!("memory card"), nose: o(11.0, 1.0, 0.1), grip: None, reach: 0.0, is_outer: true, middle: None },
+    Plug { words: &["SD_CARD", "SDCARD", "SD_KYOCERA", "CONNECTOR_CARD:SD"], name: word!("memory card"), nose: o(24.0, 2.1, 0.1), grip: None, reach: 0.0, is_outer: true, middle: None },
+    Plug { words: &["SMA_"], name: word!("antenna plug"), nose: o(6.4, 6.4, 3.2), grip: o(9.3, 9.3, 4.65), reach: 0.0, is_outer: true, middle: None },
+    Plug { words: &["BNC"], name: word!("BNC plug"), nose: o(9.8, 9.8, 4.9), grip: o(14.6, 14.6, 7.3), reach: 0.0, is_outer: true, middle: None },
+    Plug { words: &["DSUB", "D-SUB", "VGA"], name: word!("D-Sub plug"), nose: None, grip: None, reach: 0.0, is_outer: true, middle: None },
+    Plug { words: &["TERMINALBLOCK", "TERMINAL_BLOCK", "TERMINAL-BLOCK"], name: word!("wires"), nose: None, grip: None, reach: 0.0, is_outer: false, middle: None },
 ];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -323,7 +324,7 @@ mod tests {
         assert!((round.reach(1.0, false) - 3f64.sqrt()).abs() < 1e-9);
         let plug = Outline::new(8.0, 2.0, 1.0);
         assert_eq!((plug.reach(0.0, false), plug.reach(0.0, true), plug.reach(2.9, true)), (4.0, 1.0, 1.0));
-        assert_eq!((round.says(), plug.says()), ("⌀ 4 mm".to_owned(), "8 × 2 mm".to_owned()));
+        assert_eq!((round.says().english(), plug.says().english()), ("⌀ 4 mm", "8 × 2 mm"));
         assert!(jst_side("CONNECTOR_JST:JST_PH_S2B-PH-K_1X02") && !jst_side("CONNECTOR_JST:JST_PH_B2B-PH-K_1X02"));
     }
 }

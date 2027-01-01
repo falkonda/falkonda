@@ -1,7 +1,8 @@
 //! Finds where a board stands in a case. The file of a case says nothing about it, but the case itself does: posts under
 //! the screw holes, openings where the plugs are, and room for all parts.
 
-use crate::case::{Case, triangles};
+use ecad_say::{Said, say};
+use crate::case::{Case, Piece, triangles};
 use crate::fitted::{Fitted, Seat};
 use crate::meet::is_open;
 use crate::tree::{P, Room, add, dot, length, middle, mul, size, sub, unit};
@@ -29,16 +30,16 @@ pub enum How {
 }
 
 impl How {
-    pub fn says(&self, case: &Case) -> String {
+    pub fn says(&self, case: &Case) -> Said {
         match self {
-            How::Told => "where you put it".to_owned(),
-            How::Drawn(i) => format!("where the case has a board drawn, {}", case.pieces.get(*i).map_or("", |p| &p.name)),
-            How::Holes(a, b) if a == b => format!("by its {a} screw holes, which are over posts of the case"),
-            How::Holes(a, b) => format!("by its screw holes: {a} of {b} are over posts of the case"),
-            How::Origin => "by the zero point, which case and board share".to_owned(),
-            How::Fits => "in the middle between walls that are close to it, on what it lies on".to_owned(),
-            How::Plugged => "by the boards that it is plugged to".to_owned(),
-            How::Middle => "a guess: in the middle of the room, as no post fits its screw holes".to_owned(),
+            How::Told => say!("where you put it"),
+            How::Drawn(i) => say!("where the case has a board drawn, {}", case.pieces.get(*i).map(Piece::title).unwrap_or_default()),
+            How::Holes(a, b) if a == b => say!("by its {a} screw holes, which are over posts of the case"),
+            How::Holes(a, b) => say!("by its screw holes: {a} of {b} are over posts of the case"),
+            How::Origin => say!("by the zero point, which case and board share"),
+            How::Fits => say!("in the middle between walls that are close to it, on what it lies on"),
+            How::Plugged => say!("by the boards that it is plugged to"),
+            How::Middle => say!("a guess: in the middle of the room, as no post fits its screw holes"),
         }
     }
 }

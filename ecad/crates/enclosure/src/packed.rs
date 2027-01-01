@@ -1,17 +1,18 @@
 //! All boards of a product in one case: where each of them stands, and everything that a look at them tells.
 
+use ecad_say::{Said, say};
 use crate::cable::Run;
 use crate::case::{Case, Piece};
 use crate::clash::clashes;
 use crate::fitted::{Fitted, Seat};
 use crate::grid::Grid;
-use crate::look::{About, Finding, bends, materials, of_clash, of_matter};
+use crate::look::{About, Finding, and_deep, bends, materials, of_clash, of_matter};
 use crate::meet::{Level, Meeting, by_weight, in_order};
 use crate::seat::{How, posts, rings};
 use crate::setup::Setup;
 use crate::several::{One, Put, Tie, put};
 use crate::tree::{P, Tree, middle};
-use crate::want::{Want, What, mm, wants};
+use crate::want::{Want, What, wants};
 use ecad_product::{Place as Spotted, Spot, Whole};
 use ecad_together::{Body, Stood, stand};
 use rayon::prelude::*;
@@ -54,24 +55,24 @@ fn is_out(setup: &Setup, name: &str) -> bool {
 impl Packed {
     /// `bodies` and `fitted` are in the order of the boards of the product. What the setup says of boards that the product
     /// has no more is passed over, so that it is there again if somebody takes such a board back.
-    pub fn new(mut case: Case, whole: &Whole, bodies: &[Option<Arc<Body>>], fitted: &[Option<Fitted>], setup: &Setup) -> Result<Packed, String> {
+    pub fn new(mut case: Case, whole: &Whole, bodies: &[Option<Arc<Body>>], fitted: &[Option<Fitted>], setup: &Setup) -> Result<Packed, Said> {
         let boards = &whole.product.boards;
         materials(&mut case, setup)?;
         let mut told: Vec<Told> = Vec::new();
         let mut say = |board: Option<usize>, finding: Finding| told.push(Told { board, finding });
-        let place = |level, title: String, help: &str| Finding { about: About::Place, level, title, help: help.to_owned(), footprint: None, at: middle(case.room), meeting: None };
+        let place = |level, title: Said, help: Said| Finding { about: About::Place, level, title, help, footprint: None, at: middle(case.room), meeting: None };
 
         let stood = stand(whole, bodies);
         let is_in = |b: usize| fitted[b].is_some() && stood.places[b].is_some() && !is_out(setup, &boards[b].name);
         for (b, own) in boards.iter().enumerate() {
             if is_out(setup, &own.name) {
-                say(Some(b), place(Level::Note, format!("{} is not in this case, as you said", own.name), ""));
+                say(Some(b), place(Level::Note, say!("{} is not in this case, as you said", own.name), Said::default()));
             } else if !is_in(b) {
-                say(Some(b), place(Level::Doubt, format!("{} has no board yet, so it is not in the check", own.name), "Lay out its board, or say that it is not in this case"));
+                say(Some(b), place(Level::Doubt, say!("{} has no board yet, so it is not in the check", own.name), say!("Lay out its board, or say that it is not in this case")));
             }
         }
         if !(0..boards.len()).any(is_in) {
-            return Err("No board of this product is in the case".to_owned());
+            return Err(say!("No board of this product is in the case"));
         }
 
         // Plugs that go to another board in the case need no opening.
@@ -115,7 +116,7 @@ impl Packed {
         let own: Vec<usize> = there.iter().flat_map(|t| t.2.own.iter().copied()).collect();
         let bare = case.clone().without(&own);
         if bare.pieces.is_empty() {
-            return Err("This file holds only the boards, and no case around them".to_owned());
+            return Err(say!("This file holds only the boards, and no case around them"));
         }
         let guests: Vec<Vec<Piece>> = (0..boards.len())
             .into_par_iter()
@@ -141,7 +142,7 @@ impl Packed {
             let mut all: Vec<Finding> = own.iter().enumerate().map(|(i, m)| of_meeting(m, i)).collect();
             for c in clashes(&bare, f, &p.seat, &[]) {
                 match all.iter_mut().find(|f| f.level == Level::Wrong && f.footprint == c.footprint) {
-                    Some(f) => f.help = format!("{}{}It is {} deep in the case", f.help.trim_end_matches('.'), if f.help.is_empty() { "" } else { ". " }, mm(c.deep)),
+                    Some(f) => f.help = and_deep(&f.help, c.deep),
                     None => all.push(of_clash(&bare, c)),
                 }
             }
@@ -213,32 +214,39 @@ fn places(whole: &Whole, case: &Case, bare: &Case, there: &[(usize, &Fitted, &Pu
     let rings = rings(bare);
     for &(b, f, p) in there {
         let name = whole.name(b);
-        let mut say = |level, title: String, help: &str| {
-            let finding = Finding { about: About::Place, level, title, help: help.to_owned(), footprint: None, at: p.seat.origin, meeting: None };
+        let mut say = |level, title: Said, help: Said| {
+            let finding = Finding { about: About::Place, level, title, help, footprint: None, at: p.seat.origin, meeting: None };
             out.push(Told { board: Some(b), finding });
         };
         let is_first = there.iter().find(|t| t.2.group == p.group).is_some_and(|t| t.0 == b);
-        let mates: Vec<&str> = there.iter().filter(|t| t.2.group == p.group && t.0 != b).map(|t| whole.name(t.0)).collect();
-        let with = if mates.is_empty() { String::new() } else { format!(", with {}", mates.join(" and ")) };
+        let mates = there.iter().filter(|t| t.2.group == p.group && t.0 != b).map(|t| Said::name(whole.name(t.0).to_owned())).reduce(|a, b| say!("{a} and {b}"));
         let is_guess = there.iter().filter(|t| t.2.group == p.group).all(|t| matches!(t.2.how, How::Middle | How::Plugged));
         if is_first && is_guess {
             say(
                 Level::Doubt,
-                format!("Where {name} belongs in the case{with} is a guess"),
-                "No posts of the case fit its screw holes. Say where it is, or draw the boards into the case and save all as STEP",
+                match &mates {
+                    Some(others) => say!("Where {name} belongs in the case, with {others} is a guess"),
+                    None => say!("Where {name} belongs in the case is a guess"),
+                },
+                say!("No posts of the case fit its screw holes. Say where it is, or draw the boards into the case and save all as STEP"),
             );
         } else if is_first && !p.is_sure {
             let how = there.iter().filter(|t| t.2.group == p.group).map(|t| t.2.how).find(|h| !matches!(h, How::Middle | How::Plugged)).unwrap_or(p.how);
-            say(Level::Note, format!("{name}{with} also fits another way: this place was found {}", how.says(case)), "Look whether it stands the right way round. If not, take the next place or turn it");
+            let how = how.says(case);
+            let title = match &mates {
+                Some(others) => say!("{name}, with {others} also fits another way: this place was found {how}"),
+                None => say!("{name} also fits another way: this place was found {how}"),
+            };
+            say(Level::Note, title, say!("Look whether it stands the right way round. If not, take the next place or turn it"));
         }
         // A board that hangs on its plugs, with posts under it that don't reach it.
         if let Some((_, gap)) = posts(&rings, f, &p.seat).filter(|(_, gap)| *gap > 0.05 && matches!(p.how, How::Plugged | How::Told)) {
             let level = if gap > 0.4 { Level::Wrong } else { Level::Doubt };
             let title = match p.how {
-                How::Plugged => format!("The posts for {name} end {gap:.1} mm below it: its plugs hold it higher"),
-                _ => format!("The posts for {name} end {gap:.1} mm below it"),
+                How::Plugged => say!("The posts for {name} end {gap:.1} mm below it: its plugs hold it higher"),
+                _ => say!("The posts for {name} end {gap:.1} mm below it"),
             };
-            say(level, title, &format!("Screws would bend the board or pull the plugs out. Make the posts {gap:.1} mm higher, or take plugs of another height"));
+            say(level, title, say!("Screws would bend the board or pull the plugs out. Make the posts {gap:.1} mm higher, or take plugs of another height"));
         }
     }
     out
@@ -259,9 +267,9 @@ fn hidden<'a>(bare: &Case, with: &Case, guests: &[Vec<Piece>], board: usize, sea
             in_order(&one, seat, &wants[i..=i], &[])[0].level > was.level
         };
         let who = (0..guests.len()).filter(|g| *g != board && !guests[*g].is_empty()).find(is_it);
-        let who = who.map_or("another board", &name);
-        let title = format!("{who} is in the way of {} ({})", was.name, was.what);
-        *was = Meeting { title, help: format!("{}. Move one of the two boards, or put the part somewhere else", is.title), ..is };
+        let who = who.map_or_else(|| say!("another board"), |g| Said::name(name(g).to_owned()));
+        let title = say!("{who} is in the way of {} ({})", was.name, was.what);
+        *was = Meeting { title, help: say!("{}. Move one of the two boards, or put the part somewhere else", is.title), ..is };
     }
 }
 

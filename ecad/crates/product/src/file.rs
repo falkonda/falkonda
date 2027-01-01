@@ -1,6 +1,7 @@
 //! The file that says which boards belong together, and what joins them. It is JSON, like the project files
 //! beside it. What this version does not know in it stays there.
 
+use ecad_say::{Said, say};
 use crate::bundle::{Bundle, Node, Way};
 use crate::color::Color;
 use serde_json::{Map, Value, json};
@@ -171,20 +172,20 @@ impl Product {
         Product { name: name.into(), ..Product::default() }
     }
 
-    pub fn parse(text: &str) -> Result<Product, String> {
-        let value: Value = serde_json::from_str(text).map_err(|e| format!("it can't be read: {e}"))?;
-        let Value::Object(mut rest) = value else { return Err("it is not a product of several boards".to_owned()) };
+    pub fn parse(text: &str) -> Result<Product, Said> {
+        let value: Value = serde_json::from_str(text).map_err(|e| say!("it can't be read: {e}"))?;
+        let Value::Object(mut rest) = value else { return Err(say!("it is not a product of several boards")) };
         match rest.remove(MARK).and_then(|v| v.as_u64()) {
-            None => return Err("it is not a product of several boards".to_owned()),
-            Some(v) if v > VERSION => return Err("it was made by a newer version of this program".to_owned()),
+            None => return Err(say!("it is not a product of several boards")),
+            Some(v) if v > VERSION => return Err(say!("it was made by a newer version of this program")),
             Some(_) => {}
         }
         let mut out = Product { name: take_text(&mut rest, "name").unwrap_or_default(), ..Product::default() };
         for mut b in take_objects(&mut rest, "boards") {
-            let name = take_text(&mut b, "name").ok_or("a board in it has no name")?;
-            let project = take_text(&mut b, "project").ok_or(format!("the board {name} in it has no project"))?;
+            let name = take_text(&mut b, "name").ok_or(say!("a board in it has no name"))?;
+            let project = take_text(&mut b, "project").ok_or(say!("the board {name} in it has no project"))?;
             if out.board(&name).is_some() {
-                return Err(format!("two boards in it are called {name}"));
+                return Err(say!("two boards in it are called {name}"));
             }
             let spot = b.get("spot").and_then(Spot::read);
             if spot.is_some() {
@@ -194,8 +195,8 @@ impl Product {
         }
         for mut l in take_objects(&mut rest, "links") {
             let mut end = |key: &str| {
-                let text = take_text(&mut l, key).ok_or("a connection in it lacks one of its ends")?;
-                End::parse(&text).ok_or(format!("{text} in it is not a plug, such as Main.J3"))
+                let text = take_text(&mut l, key).ok_or(say!("a connection in it lacks one of its ends"))?;
+                End::parse(&text).ok_or(say!("{text} in it is not a plug, such as Main.J3"))
             };
             let ends = [end("from")?, end("to")?];
             let by = match l.remove("cable") {
@@ -218,25 +219,25 @@ impl Product {
             if let Some(Value::Object(all)) = l.remove("colours") {
                 for (pin, value) in all {
                     let text = value.as_str().unwrap_or_default();
-                    colors.insert(pin, Color::parse(text).ok_or(format!("{value} in it is not the colour of a wire, such as RD"))?);
+                    colors.insert(pin, Color::parse(text).ok_or(say!("{value} in it is not the colour of a wire, such as RD"))?);
                 }
             }
             out.links.push(Link { ends, by, pins, gap_mm, colors, rest: l });
         }
         for mut b in take_objects(&mut rest, "bundles") {
-            let mut bundle = Bundle { name: take_text(&mut b, "name").ok_or("a bundle in it has no name")?, ..Bundle::default() };
+            let mut bundle = Bundle { name: take_text(&mut b, "name").ok_or(say!("a bundle in it has no name"))?, ..Bundle::default() };
             for mut w in take_objects(&mut b, "ways") {
                 let mut end = |key: &str| {
-                    let text = take_text(&mut w, key).ok_or(format!("a way of {} in it lacks one of its ends", bundle.name))?;
-                    Node::parse(&text).ok_or(format!("{text} in it is neither a plug nor a branch"))
+                    let text = take_text(&mut w, key).ok_or(say!("a way of {} in it lacks one of its ends", bundle.name))?;
+                    Node::parse(&text).ok_or(say!("{text} in it is neither a plug nor a branch"))
                 };
                 let ends = [end("from")?, end("to")?];
                 let length_mm = w.remove("length_mm").and_then(|v| v.as_f64()).filter(|v| *v > 0.0 && v.is_finite());
-                let length_mm = length_mm.ok_or(format!("a way of {} in it has no length", bundle.name))?;
+                let length_mm = length_mm.ok_or(say!("a way of {} in it has no length", bundle.name))?;
                 bundle.ways.push(Way { ends, length_mm, rest: w });
             }
             if let Some(why) = bundle.trouble() {
-                return Err(format!("the bundle {} in it can't be made: {why}", bundle.name));
+                return Err(say!("the bundle {} in it can't be made: {why}", bundle.name));
             }
             bundle.is_bare = b.remove("bare").and_then(|v| v.as_bool()).unwrap_or(false);
             bundle.rest = b;
@@ -321,9 +322,9 @@ impl Product {
         text
     }
 
-    pub fn open(path: &Path) -> Result<Product, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Product::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+    pub fn open(path: &Path) -> Result<Product, Said> {
+        let text = std::fs::read_to_string(path).map_err(|e| say!("{}: {e}", path.display().to_string()))?;
+        Product::parse(&text).map_err(|e| say!("{}: {e}", path.display().to_string()))
     }
 
     /// Writes it in one go, so that nobody finds half a file.
@@ -363,13 +364,13 @@ impl Product {
         self.settle();
     }
 
-    pub fn rename(&mut self, old: &str, new: &str) -> Result<(), String> {
+    pub fn rename(&mut self, old: &str, new: &str) -> Result<(), Said> {
         let new = new.trim();
         if new.is_empty() {
-            return Err("A board needs a name".to_owned());
+            return Err(say!("A board needs a name"));
         }
         if new != old && self.board(new).is_some() {
-            return Err(format!("There is another board with the name {new}"));
+            return Err(say!("There is another board with the name {new}"));
         }
         let ends = self.links.iter_mut().flat_map(|l| l.ends.iter_mut().map(|e| &mut e.board));
         let nodes = self.bundles.iter_mut().flat_map(|b| &mut b.ways).flat_map(|w| &mut w.ends);

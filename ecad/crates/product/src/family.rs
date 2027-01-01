@@ -2,6 +2,7 @@
 //! carries. The numbers are the usual ones for the thickest wire that fits. They are there to find a cable that is
 //! clearly too thin, and don't replace the maker's data sheet. The names of the housings are those one orders.
 
+use ecad_say::word;
 use crate::member::Part;
 
 /// Which half of a pair a plug is.
@@ -45,10 +46,10 @@ const FAMILIES: [(&[&str], Family); 15] = [
     (&["PICOBLADE"], wired("Molex PicoBlade", 1.0, [0.03, 0.14], "51021-##00", "50079-8000")),
     (&["MICRO-FIT", "MICROFIT"], Family { cable: None, ..wired("Molex Micro-Fit", 5.0, [0.05, 0.5], "", "") }),
     (&["MINI-FIT", "MINIFIT"], Family { cable: None, ..wired("Molex Mini-Fit", 9.0, [0.2, 1.3], "", "") }),
-    (&["IDC-HEADER", "IDC_HEADER"], Family { cable: None, ..wired("ribbon cable 2.54 mm", 1.0, [0.08, 0.09], "", "") }),
-    (&["TERMINALBLOCK", "TERMINAL_BLOCK", "SCREW_TERMINAL"], Family { cable: None, is_keyed: false, ..wired("screw terminal", 8.0, [0.14, 1.5], "", "") }),
+    (&["IDC-HEADER", "IDC_HEADER"], Family { cable: None, ..wired(word!("ribbon cable 2.54 mm"), 1.0, [0.08, 0.09], "", "") }),
+    (&["TERMINALBLOCK", "TERMINAL_BLOCK", "SCREW_TERMINAL"], Family { cable: None, is_keyed: false, ..wired(word!("screw terminal"), 8.0, [0.14, 1.5], "", "") }),
     (&["PINHEADER", "PIN_HEADER", "PINSOCKET", "PIN_SOCKET", "SOCKET_STRIP", "HDR-TH", "HDR-SMD"], Family {
-        name: "pin header",
+        name: word!("pin header"),
         amps: 2.0,
         wires: [0.05, 0.35],
         cable: None,
@@ -56,14 +57,14 @@ const FAMILIES: [(&[&str], Family); 15] = [
         stacks: true,
     }),
     (&["HIROSE_DF40", "HIROSE_DF12", "HIROSE_BM", "SAMTEC_", "MOLEX_SLIMSTACK", "AXK5F", "AXK6F", "PANASONIC_AXE", "FX18", "FX10"], Family {
-        name: "board-to-board plug",
+        name: word!("board-to-board plug"),
         amps: 0.3,
         wires: [0.0, 0.0],
         cable: None,
         is_keyed: true,
         stacks: true,
     }),
-    (&["FFC", "FPC"], Family { cable: None, ..wired("flat flexible cable", 0.4, [0.02, 0.05], "", "") }),
+    (&["FFC", "FPC"], Family { cable: None, ..wired(word!("flat flexible cable"), 0.4, [0.02, 0.05], "", "") }),
     (&["USB_", "USB-", "USB4"], Family { cable: None, ..wired("USB", 3.0, [0.03, 0.35], "", "") }),
 ];
 

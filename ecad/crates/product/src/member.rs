@@ -2,6 +2,7 @@
 //! says what is joined, as it is ahead of the board while one works. The board says where the plugs are, and is
 //! enough if there is no schematic.
 
+use ecad_say::{Said, say};
 use ecad_board::{Board, Layer, PadKind};
 use ecad_intent::Intent;
 use ecad_roles::{Kind, NetKind, Pins, Roles};
@@ -99,12 +100,12 @@ impl Net {
 
 impl Member {
     /// Reads the files of a project. Either of the two is enough.
-    pub fn open(project: &Path) -> Result<Member, String> {
+    pub fn open(project: &Path) -> Result<Member, Said> {
         let (page, board) = (project.with_extension("kicad_sch"), project.with_extension("kicad_pcb"));
         let old = project.with_extension("sch");
         let page = [page, old].into_iter().find(|p| p.is_file());
         if page.is_none() && !board.is_file() {
-            return Err(format!("{} has neither a schematic nor a board", project.with_extension("").display()));
+            return Err(say!("{} has neither a schematic nor a board", project.with_extension("").display()));
         }
         let (design, board) = rayon::join(
             || page.map(|p| Design::load(&p).map_err(|e| e.to_string())).transpose(),

@@ -4,6 +4,7 @@ use crate::case::{Piece, about};
 use crate::fitted::{Fitted, Seat, cube};
 use crate::matter::{PART, circuit};
 use crate::tree::{P, Triangle};
+use ecad_say::plain;
 use ecad_solid::Solid;
 use std::collections::HashMap;
 
@@ -19,13 +20,13 @@ pub(crate) fn pieces(fitted: &Fitted, seat: &Seat, board: usize, name: &str, pas
         let (room, volume) = about(&solid);
         Piece { name, solid, room, volume: volume.abs(), matter, is_guess: false, is_clear: false, guest: Some(board) }
     };
-    let mut out = vec![piece(format!("the board {name}"), plate(fitted), circuit(passes, passes > SHUTS))];
+    let mut out = vec![piece(plain!("the board {name}"), plate(fitted), circuit(passes, passes > SHUTS))];
     for p in &fitted.parts {
         // Pins that stick out on the other side don't make the part larger there.
         let (mut r, half) = (p.room, fitted.half);
         if Fitted::is_behind(&fitted.board.footprints[p.footprint]) { r[1][2] = r[1][2].min(-half) } else { r[0][2] = r[0][2].max(half) }
         if (0..3).all(|k| r[1][k] - r[0][k] > 0.05) {
-            out.push(piece(format!("{} of {name}", p.name), cube(r, 0), PART));
+            out.push(piece(plain!("{} of {name}", p.name), cube(r, 0), PART));
         }
     }
     out

@@ -1,5 +1,6 @@
 //! What a case may do wrong besides openings: let a finger touch the mains, and keep radio in.
 
+use ecad_say::{Said, say};
 use crate::case::Case;
 use crate::fitted::{Fitted, Seat};
 use crate::grid::{Air, Grid};
@@ -34,7 +35,7 @@ pub(crate) fn fingers(case: &Case, fitted: &Fitted, seat: &Seat) -> Vec<Finding>
     let circuits = ecad_isolation::circuits(fitted.board, fitted.roles);
     struct Live {
         footprint: usize,
-        name: String,
+        name: Said,
         at: [f64; 2],
         radius: f64,
         sides: [bool; 2],
@@ -49,7 +50,7 @@ pub(crate) fn fingers(case: &Case, fitted: &Fitted, seat: &Seat) -> Vec<Finding>
             let is_front = !Fitted::is_behind(f);
             live.push(Live {
                 footprint: i,
-                name: format!("{} pad {}", f.reference(), p.number),
+                name: say!("{} pad {}", f.reference(), p.number),
                 at: [away(p.position.x, zero.x), away(zero.y, p.position.y)],
                 radius: f64::from(size.x.min(size.y)) / f64::from(MM) / 2.0,
                 sides: [is_through || is_front, is_through || !is_front],
@@ -107,23 +108,26 @@ pub(crate) fn fingers(case: &Case, fitted: &Fitted, seat: &Seat) -> Vec<Finding>
         return vec![Finding {
             about: About::Finger,
             level: Level::Note,
-            title: "A finger doesn't get to the mains".to_owned(),
-            help: "Only a finger 12 mm thick and 80 mm long was tried. Wires, tools, small fingers and the thickness of walls were not: somebody qualified has to check a device on the mains".to_owned(),
+            title: say!("A finger doesn't get to the mains"),
+            help: say!("Only a finger 12 mm thick and 80 mm long was tried. Wires, tools, small fingers and the thickness of walls were not: somebody qualified has to check a device on the mains"),
             footprint: Some(live[0].footprint),
             at: seat.point([live[0].at[0], live[0].at[1], 0.0]),
             meeting: None,
         }];
     };
-    let mut names: Vec<&str> = touched.iter().map(|t| t.0.name.as_str()).collect();
+    let mut names: Vec<Said> = touched.iter().map(|t| t.0.name.clone()).collect();
     let more = names.len().saturating_sub(4);
     names.truncate(4);
-    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
-    let title = if long < 1.0 { format!("The mains lies open: {} has no case over it", first.name) } else { format!("A finger gets to the mains: {}", first.name) };
+    let names = Said::join(names, ", ");
+    let title = if long < 1.0 { say!("The mains lies open: {} has no case over it", first.name) } else { say!("A finger gets to the mains: {}", first.name) };
     vec![Finding {
         about: About::Finger,
         level: Level::Wrong,
         title,
-        help: format!("Make openings near it narrower than 12 mm, put a wall between, or move it further in. Within reach: {}{more}", names.join(", ")),
+        help: match more {
+            0 => say!("Make openings near it narrower than 12 mm, put a wall between, or move it further in. Within reach: {names}"),
+            more => say!("Make openings near it narrower than 12 mm, put a wall between, or move it further in. Within reach: {names} and {more} more"),
+        },
         footprint: Some(first.footprint),
         at,
         meeting: None,
@@ -178,17 +182,17 @@ pub(crate) fn radios(case: &Case, fitted: &Fitted, seat: &Seat) -> Vec<Finding> 
             }
         }
         let part_shut = f64::from(shut) / RAYS as f64;
-        let finding = |level, title: String, help: &str| Finding { about: About::Radio, level, title, help: help.to_owned(), footprint: Some(i), at: from, meeting: None };
+        let finding = |level, title: Said, help: Said| Finding { about: About::Radio, level, title, help, footprint: Some(i), at: from, meeting: None };
         let percent = (part_shut * 100.0).round();
         if part_shut > 0.9 {
-            let title = format!("{name} has its antenna inside of metal: {percent} % of the directions are shut");
-            out.push(finding(Level::Wrong, title, "Radio hardly gets out of metal, and small openings don't help. Make the part over the antenna of plastic, or take a module with a socket and an antenna outside"));
+            let title = say!("{name} has its antenna inside of metal: {percent} % of the directions are shut");
+            out.push(finding(Level::Wrong, title, say!("Radio hardly gets out of metal, and small openings don't help. Make the part over the antenna of plastic, or take a module with a socket and an antenna outside")));
         } else if part_shut > 0.5 || near < 5.0 {
             let title = match near < 5.0 {
-                true => format!("{name} has metal {} from its antenna", mm(near)),
-                false => format!("Metal shuts {percent} % of the directions of the antenna of {name}"),
+                true => say!("{name} has metal {} from its antenna", mm(near)),
+                false => say!("Metal shuts {percent} % of the directions of the antenna of {name}"),
             };
-            out.push(finding(Level::Doubt, title, "Metal near an antenna detunes it and takes reach. Keep it 10 mm away or more, or make that piece of plastic"));
+            out.push(finding(Level::Doubt, title, say!("Metal near an antenna detunes it and takes reach. Keep it 10 mm away or more, or make that piece of plastic")));
         }
     }
     out

@@ -54,8 +54,8 @@ pub fn into(settings: &mut Settings, file: &str, case: Option<&str>, board: &Boa
     let setup = setup(file, case)?;
     let solids = solids(file, board);
     let fitted = solids.fitted(board, roles);
-    let look = Look::new(Case::open(&setup.case_path(Path::new(file)))?, &fitted, &setup)?;
-    println!("In the case {}. Place of the board: {}", setup.file, look.found.how.says(&look.case));
+    let look = Look::new(Case::open(&setup.case_path(Path::new(file)))?, &fitted, &setup).map_err(String::from)?;
+    println!("In the case {}. Place of the board: {}", setup.file, look.found.how.says(&look.case).english());
     setup.heats(board, settings);
     settings.case = Some(Arc::new(look.inside(&fitted, &setup)?));
     Ok(())
@@ -102,10 +102,10 @@ impl<'a> Said<'a> {
                 "--place" => out.place = Some(options.next().and_then(|n| n.parse::<usize>().ok()).filter(|n| *n > 0).ok_or("--place wants the number of a place, such as 2")?),
                 "--find" => out.find = true,
                 "--made-of" => {
-                    let text = options.next().ok_or_else(|| format!("--made-of wants a material: {}", Matter::names()))?;
+                    let text = options.next().ok_or_else(|| format!("--made-of wants a material: {}", Matter::names().english()))?;
                     let (piece, matter) = text.split_once('=').unwrap_or(("", text));
                     if Matter::named(matter).is_none() {
-                        return Err(format!("\"{matter}\" is no material that is known here. There are: {}", Matter::names()));
+                        return Err(format!("\"{matter}\" is no material that is known here. There are: {}", Matter::names().english()));
                     }
                     setup.say_made_of(piece, matter);
                 }
@@ -179,7 +179,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let solids = solids(file, &board);
     let fitted = solids.fitted(&board, &roles);
     let case = Case::open(&setup.case_path(Path::new(file)))?;
-    let mut look = Look::new(case.clone(), &fitted, &setup)?;
+    let mut look = Look::new(case.clone(), &fitted, &setup).map_err(String::from)?;
     if said.is_moved() {
         let seat = match said.place {
             Some(1) | None => look.found.seat,
@@ -187,7 +187,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         };
         let middle = ecad_enclosure::middle(fitted.plate);
         setup.seat = Some(turned(&seat, middle, said.turn, said.flip).moved(said.by));
-        look = Look::new(case, &fitted, &setup)?;
+        look = Look::new(case, &fitted, &setup).map_err(String::from)?;
     }
     let mut findings = look.findings.clone();
     let heat = (!said.cold).then(|| Ok(Warm::of(&look, &fitted, &setup, &intent, simulated.settings(fitted.board, fitted.roles)?)?));
@@ -202,7 +202,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         print(file, &look, &fitted, &setup, &findings, &heat, said.all);
     }
     if said.keep {
-        setup.save(Path::new(file))?;
+        setup.save(Path::new(file)).map_err(String::from)?;
         if !said.as_json {
             println!("\nKept in {}. From now on `ecad case {file}` is enough.", Setup::path(Path::new(file)).display());
         }
@@ -223,11 +223,11 @@ fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Fi
     let of_case: Vec<usize> = (0..look.case.pieces.len()).filter(|i| !look.found.own.contains(i)).collect();
     let wide = ecad_enclosure::size(look.case.room).map(|v| three(v));
     println!("{file} in {}: {} pieces, {} mm", setup.file, of_case.len(), wide.join(" × "));
-    println!("Place of the board: {}.", look.found.how.says(&look.case));
+    println!("Place of the board: {}.", look.found.how.says(&look.case).english());
     if !look.others.is_empty() && (all || !look.found.is_sure) {
         println!("Other places:");
         for (i, o) in look.others.iter().enumerate().take(if all { 8 } else { 3 }) {
-            println!("  --place {}  {}", i + 2, o.how.says(&look.case));
+            println!("  --place {}  {}", i + 2, o.how.says(&look.case).english());
         }
     }
     if all {
@@ -241,13 +241,13 @@ fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Fi
     let shown: Vec<&Finding> = findings.iter().filter(|f| f.level > Level::Good).collect();
     let good: Vec<&Finding> = findings.iter().filter(|f| f.level == Level::Good).collect();
     for f in &shown {
-        println!("{:<6} {}", mark(f.level), f.title);
+        println!("{:<6} {}", mark(f.level), f.title.english());
         if !f.help.is_empty() {
-            println!("       {}", f.help);
+            println!("       {}", f.help.english());
         }
     }
     for f in good.iter().take(if all { good.len() } else { 12 }) {
-        println!("{:<6} {}", mark(f.level), f.title);
+        println!("{:<6} {}", mark(f.level), f.title.english());
     }
     if look.meetings.is_empty() {
         println!("No plug, button, lamp or screen of this board needs an opening, as far as names and shapes tell.");
@@ -268,7 +268,7 @@ pub(crate) fn warmth(h: &Warm, fitted: &Fitted, pads: &[String], all: bool) {
         vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch).english().to_owned()],
     ];
     parts(h, fitted, more, all);
-    println!("  {}", h.says());
+    println!("  {}", h.says().english());
     padded(h, fitted, pads);
 }
 
@@ -292,7 +292,7 @@ pub(crate) fn padded(h: &Warm, fitted: &Fitted, pads: &[String]) {
     for name in pads {
         let of = fitted.board.footprints.iter().position(|f| f.reference() == name);
         match of.and_then(|i| h.about.pad_thick(i)) {
-            Some(thick) => println!("  The pad on {name} has to be {} thick.", ecad_enclosure::mm(thick)),
+            Some(thick) => println!("  The pad on {name} has to be {} thick.", ecad_enclosure::mm(thick).english()),
             None => println!("  A pad on {name} reaches nothing: there is no case within 12 mm over it."),
         }
     }
@@ -317,12 +317,12 @@ pub(crate) fn as_json<'a>(f: &Finding, meeting: Option<&ecad_enclosure::Meeting>
         Level::Doubt => "doubt",
         Level::Wrong => "wrong",
     };
-    let mut out = json!({ "about": about, "level": level, "title": f.title, "help": f.help, "at": f.at.map(short) });
+    let mut out = json!({ "about": about, "level": level, "title": f.title.english(), "help": f.help.english(), "at": f.at.map(short) });
     if let Some(i) = f.footprint {
         out["part"] = json!(name(i));
     }
     if let Some(m) = meeting {
-        out["kind"] = json!(m.what);
+        out["kind"] = json!(m.what.english());
         out["gaps"] = json!(m.gaps.map(|g| g.map(|v| if v.is_finite() { Some(short(v)) } else { None })));
         out["off"] = json!(m.off.map(|o| o.map(short)));
         out["behind"] = json!(m.behind.map(short));
@@ -352,7 +352,7 @@ fn told(look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat:
     let seat = look.found.seat;
     let mut out = json!({
         "case": setup.file,
-        "board": { "at": seat.origin.map(short), "x": seat.axes[0], "z": seat.axes[2], "found": look.found.how.says(&look.case), "is_sure": look.found.is_sure },
+        "board": { "at": seat.origin.map(short), "x": seat.axes[0], "z": seat.axes[2], "found": look.found.how.says(&look.case).english(), "is_sure": look.found.is_sure },
         "move": look.shift.map(|s| s.map(short)),
         "findings": all.collect::<Vec<_>>(),
     });

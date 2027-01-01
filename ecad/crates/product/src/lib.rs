@@ -31,19 +31,20 @@ pub use member::{Member, Net, Pad, Part, Pin, Sort, Stands, is_contact};
 pub use suggest::{Suggestion, how, join_sure, partners, suggest};
 pub use whole::{At, Seen, Whole, Wire};
 
+use ecad_say::{Said, say};
 use std::path::Path;
 use std::sync::Arc;
 
 /// Reads all boards of a product that lies at `file`, those that several of its boards share only once.
-pub fn members(product: &Product, file: &Path) -> Vec<Result<Arc<Member>, String>> {
+pub fn members(product: &Product, file: &Path) -> Vec<Result<Arc<Member>, Said>> {
     use rayon::prelude::*;
     let mut projects: Vec<&str> = product.boards.iter().map(|b| &*b.project).collect();
     projects.sort_unstable();
     projects.dedup();
-    let read: Vec<Result<Arc<Member>, String>> = projects
+    let read: Vec<Result<Arc<Member>, Said>> = projects
         .par_iter()
         .map(|p| {
-            let used = product.boards.iter().find(|b| b.project == **p).ok_or("no such board")?;
+            let used = product.boards.iter().find(|b| b.project == **p).ok_or(say!("no such board"))?;
             Member::open(&Product::project_of(file, used)).map(Arc::new)
         })
         .collect();

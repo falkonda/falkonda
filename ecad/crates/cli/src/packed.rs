@@ -21,7 +21,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     if case.is_some() {
         options.remove(0);
     }
-    let product = Product::open(path)?;
+    let product = Product::open(path).map_err(String::from)?;
     let mut setup = setup(file, case)?;
     let said = Said::read(options, &mut setup)?;
     let simulated = Options::read(&said.rest)?;
@@ -45,16 +45,16 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         setup.boards.retain(|b| said.board.is_some_and(|name| b.0 != name));
     }
 
-    let boards = members(&product, path).into_iter().map(|m| m.map_err(|e| eprintln!("{e}")).ok()).collect();
+    let boards = members(&product, path).into_iter().map(|m| m.map_err(|e| eprintln!("{}", e.english())).ok()).collect();
     let whole = Whole::new(&product, boards);
     let is_cold = said.cold;
     // Copper areas carry most of the warmth, so they are filled where they are not yet.
     let open = |p: &Path| {
         let board = ecad_together::open(p)?;
-        if is_cold { Ok(board) } else { ecad_bench::filled((*board).clone()).map(Arc::new).map_err(String::from) }
+        if is_cold { Ok(board) } else { ecad_bench::filled((*board).clone()).map(Arc::new).map_err(Into::into) }
     };
     let read = bodies(&product, path, &mut Vec::new(), open, None, &Compute::new(Choice::default()));
-    let bodies: Vec<_> = read.into_iter().map(|b| b.map_err(|e| eprintln!("{e}")).ok()).collect();
+    let bodies: Vec<_> = read.into_iter().map(|b| b.map_err(|e| eprintln!("{}", e.english())).ok()).collect();
     let about: Vec<Option<(Roles, Intent)>> = product
         .boards
         .iter()
@@ -71,12 +71,12 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             Some(s) => Seat { origin, ..s },
             None => Seat { axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], origin },
         };
-        look(&setup)?.say_seat(&mut setup, which, seat);
+        look(&setup).map_err(String::from)?.say_seat(&mut setup, which, seat);
     }
     if said.place.is_some() {
         setup.boards.clear();
     }
-    let mut packed = look(&setup)?;
+    let mut packed = look(&setup).map_err(String::from)?;
     if said.is_moved() {
         let name = &product.boards[which].name;
         let put = packed.boards[which].as_ref().ok_or_else(|| format!("{name} is not in the case"))?;
@@ -93,7 +93,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             seat = turned(&seat, ecad_enclosure::middle(f.plate), said.turn, said.flip).moved(said.by);
         }
         packed.say_seat(&mut setup, which, seat);
-        packed = look(&setup)?;
+        packed = look(&setup).map_err(String::from)?;
     }
 
     let heat = match said.cold {
@@ -109,7 +109,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                 let settings = simulated.of_board(&used.name, product.boards.len() == 1).settings(f.board, f.roles)?;
                 works.push(Some(Works { fitted: f, intent, settings }));
             }
-            Some(Shared::new(&packed, &whole, &works, &setup))
+            Some(Shared::new(&packed, &whole, &works, &setup).map_err(String::from))
         }
     };
     let mut findings = packed.findings.clone();
@@ -124,7 +124,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         print(file, &packed, &whole, &fitted, &setup, &findings, &heat, said.all);
     }
     if said.keep {
-        setup.save(path)?;
+        setup.save(path).map_err(String::from)?;
         if !said.as_json {
             println!("\nKept in {}. From now on `ecad case {file}` is enough.", Setup::path(path).display());
         }
@@ -135,8 +135,8 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
 /// The name of the board before what is said about it, unless the words say it already.
 fn line(packed: &Packed, f: &Told) -> String {
     match f.board.map(|b| &packed.name[b]) {
-        Some(name) if !f.finding.title.contains(name.as_str()) => format!("{name}: {}", f.finding.title),
-        _ => f.finding.title.clone(),
+        Some(name) if !f.finding.title.contains(name.as_str()) => format!("{name}: {}", f.finding.title.english()),
+        _ => f.finding.title.english().to_owned(),
     }
 }
 
@@ -149,7 +149,7 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
     println!("{file} in {}: {there} board{}, {} pieces, {} mm", setup.file, if there == 1 { "" } else { "s" }, of_case.len(), wide.join(" × "));
     for (b, put) in packed.boards.iter().enumerate() {
         let Some(put) = put else { continue };
-        println!("  {:<16} {}", packed.name[b], put.how.says(&packed.case));
+        println!("  {:<16} {}", packed.name[b], put.how.says(&packed.case).english());
         let others = packed.others.iter().find(|o| o.0 == b).map_or(0, |o| o.1.len());
         if others > 0 && (all || !put.is_sure) {
             println!("  {:<16} {} more: --board {} --place 2{}", "", if others == 1 { "one place".to_owned() } else { format!("{others} places") }, packed.name[b], if others > 1 { format!(" to {}", others + 1) } else { String::new() });
@@ -167,7 +167,7 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
     for f in &shown {
         println!("{:<6} {}", mark(f.finding.level), line(packed, f));
         if !f.finding.help.is_empty() {
-            println!("       {}", f.finding.help);
+            println!("       {}", f.finding.help.english());
         }
     }
     for f in good.iter().take(if all { good.len() } else { 12 }) {
@@ -178,7 +178,7 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
     }
     if !packed.runs.is_empty() {
         println!("\nCables, on the shortest way that is free");
-        table(&packed.runs.iter().map(|r| vec![whole.product.links[r.link].title(), mm(r.long.ceil()), format!("about {} thick", mm((r.thick * 10.0).round() / 10.0))]).collect::<Vec<_>>());
+        table(&packed.runs.iter().map(|r| vec![whole.product.links[r.link].title(), mm(r.long.ceil()).into(), format!("about {} thick", mm((r.thick * 10.0).round() / 10.0).english())]).collect::<Vec<_>>());
     }
     match heat {
         None => {}
@@ -186,7 +186,7 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
         Some(Ok(h)) => {
             println!("\nWarmth of all boards together, with {} W", three(h.watts));
             println!("  The air inside gets {} warm, and the outside of the case {} at its warmest place", degrees(h.air).english(), degrees(h.touch().around.touch).english());
-            println!("  {}", h.says());
+            println!("  {}", h.says().english());
             for f in &h.feeds {
                 println!("  {} gives {} {} V and {} on {}", packed.name[f.from], packed.name[f.to], three(f.volts), amps(f.amps), f.name);
             }
@@ -224,7 +224,7 @@ fn told(packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], setup: &Setup
         None => json!({ "name": packed.name[b], "is_in": false }),
         Some(p) => json!({
             "name": packed.name[b], "is_in": true, "at": p.seat.origin.map(short), "x": p.seat.axes[0], "z": p.seat.axes[2],
-            "found": p.how.says(&packed.case), "is_sure": p.is_sure,
+            "found": p.how.says(&packed.case).english(), "is_sure": p.is_sure,
         }),
     });
     let cables = packed.runs.iter().map(|r| {

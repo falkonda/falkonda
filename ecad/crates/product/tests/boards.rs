@@ -133,7 +133,7 @@ fn a_short_is_the_worst() {
     let other = ["+3V3", "GND", "SDA", "SCL"];
     let found = look(&p, vec![main_board(&RIGHT), sensor(&other)]);
     assert_eq!(found[0].kind, "short");
-    assert!(found[0].says.starts_with("GND of Main lies on +3V3 of Sensor"), "{}", found[0].says);
+    assert!(found[0].says.starts_with("GND of Main lies on +3V3 of Sensor"), "{}", found[0].says.english());
     // Said to be fine, it stays, but marked, and still is when it is read again.
     p.accepted.push(found[0].key.clone());
     let again = look(&p, vec![main_board(&RIGHT), sensor(&other)]);

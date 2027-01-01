@@ -58,7 +58,7 @@ impl Case {
     fn wrong(&self) -> Vec<String> {
         let all = members(&self.product, &self.file).into_iter().map(|m| Some(m.unwrap())).collect();
         let found = judge(&Whole::new(&self.product, all));
-        found.into_iter().filter(|f| f.level != Level::Note).map(|f| f.says).collect()
+        found.into_iter().filter(|f| f.level != Level::Note).map(|f| f.says.into()).collect()
     }
 
     fn new_board(&self) -> Board {

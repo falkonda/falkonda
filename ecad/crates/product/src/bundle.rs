@@ -4,6 +4,7 @@
 //! both of its plugs do, and is as long as its way through the tree. So the ways are what counts, and
 //! [`Product::settle`] writes the lengths of the cables by them.
 
+use ecad_say::{Said, say};
 use crate::file::{By, End, Link, Product, Rest};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -75,8 +76,8 @@ impl Way {
     }
 
     /// `Main.J3 to A`.
-    pub fn title(&self) -> String {
-        format!("{} to {}", self.ends[0], self.ends[1])
+    pub fn title(&self) -> Said {
+        say!("{} to {}", self.ends[0], self.ends[1])
     }
 }
 
@@ -141,7 +142,7 @@ impl Bundle {
     }
 
     /// Why it can't be made, if somebody wrote it by hand.
-    pub fn trouble(&self) -> Option<String> {
+    pub fn trouble(&self) -> Option<Said> {
         let nodes = self.nodes();
         let mut known: BTreeSet<&Node> = nodes.first().copied().into_iter().collect();
         while let Some(next) = self.ways.iter().find_map(|w| {
@@ -151,13 +152,13 @@ impl Bundle {
             known.insert(next);
         }
         if let Some(far) = nodes.iter().find(|n| !known.contains(*n)) {
-            return Some(format!("{far} is not joined to {}", nodes[0]));
+            return Some(say!("{far} is not joined to {}", nodes[0]));
         }
         if self.ways.len() + 1 != nodes.len().max(1) {
-            return Some("its ways make a loop".to_owned());
+            return Some(say!("its ways make a loop"));
         }
         let through = nodes.iter().find(|n| n.plug().is_some() && self.at(n).len() > 1);
-        through.map(|n| format!("{n} is a plug, so only one way can end there"))
+        through.map(|n| say!("{n} is a plug, so only one way can end there"))
     }
 
     fn free_knot(&self) -> Node {
@@ -317,7 +318,7 @@ impl Product {
     }
 
     /// The bundle that all of these are in from now on.
-    fn put_together(&mut self, links: &[usize]) -> Result<usize, String> {
+    fn put_together(&mut self, links: &[usize]) -> Result<usize, Said> {
         // One that is there stays as it is, with all that somebody measured.
         let base = links.iter().filter_map(|l| self.bundle_of(*l)).min();
         let mut others: Vec<usize> = links.iter().filter_map(|l| self.bundle_of(*l)).filter(|b| Some(*b) != base).collect();
@@ -331,7 +332,7 @@ impl Product {
         while !open.is_empty() {
             let Some(at) = open.iter().position(|l| bundle.take(&self.links[*l].ends, length(l))) else {
                 let names = |l: &usize| self.links[*l].title();
-                return Err(format!("{} goes to no board of the others, so it can’t run with them", names(&open[0])));
+                return Err(say!("{} goes to no board of the others, so it can’t run with them", names(&open[0])));
             };
             open.remove(at);
         }
@@ -355,15 +356,15 @@ impl Product {
 
     /// Ties cables into one bundle. A good place for each branch is found, so that every cable keeps its length where that
     /// is possible. Cables that share a plug with one of them come along. Gives the name of the bundle.
-    pub fn tie(&mut self, links: &[usize]) -> Result<String, String> {
+    pub fn tie(&mut self, links: &[usize]) -> Result<String, Said> {
         if let Some(plugged) = links.iter().find(|l| self.links[**l].cable().is_none()) {
-            return Err(format!("{} is no cable", self.links[*plugged].title()));
+            return Err(say!("{} is no cable", self.links[*plugged].title()));
         }
         let mut all: Vec<usize> = links.iter().flat_map(|l| self.sharing(*l)).collect();
         all.sort_unstable();
         all.dedup();
         if all.len() < 2 {
-            return Err("a bundle needs two cables".to_owned());
+            return Err(say!("a bundle needs two cables"));
         }
         let mut next = self.clone();
         let at = next.put_together(&all)?;
@@ -380,10 +381,10 @@ impl Product {
     }
 
     /// Takes one cable out of its bundle.
-    pub fn take_out(&mut self, link: usize) -> Result<(), String> {
-        let bundle = self.bundle_of(link).ok_or(format!("{} is in no bundle", self.links[link].title()))?;
+    pub fn take_out(&mut self, link: usize) -> Result<(), Said> {
+        let bundle = self.bundle_of(link).ok_or(say!("{} is in no bundle", self.links[link].title()))?;
         if self.sharing(link).len() > 1 {
-            return Err(format!("{} shares a plug with another cable", self.links[link].title()));
+            return Err(say!("{} shares a plug with another cable", self.links[link].title()));
         }
         let rest = self.cables_of(bundle).into_iter().filter(|c| *c != link);
         let needed = rest.flat_map(|c| self.links[c].ends.clone()).collect();
@@ -401,18 +402,18 @@ impl Product {
     }
 
     /// Takes the ways of a bundle as somebody says, if every cable still has its plugs there.
-    pub fn set_ways(&mut self, bundle: usize, ways: Vec<Way>) -> Result<(), String> {
+    pub fn set_ways(&mut self, bundle: usize, ways: Vec<Way>) -> Result<(), Said> {
         let new = Bundle { ways, ..self.bundles[bundle].clone() };
         if let Some(why) = new.trouble() {
-            return Err(format!("{} can’t be made: {why}", new.name));
+            return Err(say!("{} can’t be made: {why}", new.name));
         }
         let cables = self.cables_of(bundle);
         let plugs: BTreeSet<&End> = cables.iter().flat_map(|c| &self.links[*c].ends).collect();
         if let Some(gone) = plugs.iter().find(|p| !new.has_plug(p)) {
-            return Err(format!("no way leads to {gone}"));
+            return Err(say!("no way leads to {gone}"));
         }
         if let Some(open) = new.nodes().into_iter().find(|n| new.at(n).len() == 1 && n.plug().is_none_or(|p| !plugs.contains(p))) {
-            return Err(format!("no cable goes to {open}"));
+            return Err(say!("no cable goes to {open}"));
         }
         self.bundles[bundle] = new;
         self.settle();
@@ -420,9 +421,9 @@ impl Product {
     }
 
     /// Makes one cable so long, where it runs alone if it is in a bundle.
-    pub fn set_length(&mut self, link: usize, length_mm: f64) -> Result<(), String> {
+    pub fn set_length(&mut self, link: usize, length_mm: f64) -> Result<(), Said> {
         let title = self.links[link].title();
-        let By::Cable(cable) = &mut self.links[link].by else { return Err(format!("{title} is no cable")) };
+        let By::Cable(cable) = &mut self.links[link].by else { return Err(say!("{title} is no cable")) };
         let now = cable.length_mm;
         cable.length_mm = length_mm;
         let Some(b) = self.bundle_of(link) else { return Ok(()) };
@@ -439,18 +440,18 @@ impl Product {
         self.measure();
         let name = &self.bundles[b].name;
         Err(match wanted {
-            None => format!("{title} runs with others all the way: change the lengths in {name}"),
-            Some(_) => format!("{title} can’t be that short in {name}: make the ways that it shares shorter"),
+            None => say!("{title} runs with others all the way: change the lengths in {name}"),
+            Some(_) => say!("{title} can’t be that short in {name}: make the ways that it shares shorter"),
         })
     }
 
     /// Joins two plugs by one more cable, and leaves what is at them already: the cable branches.
-    pub(crate) fn lay_branch(&mut self, link: Link) -> Result<usize, String> {
+    pub(crate) fn lay_branch(&mut self, link: Link) -> Result<usize, Said> {
         if link.cable().is_none() {
-            return Err("only a cable can branch".to_owned());
+            return Err(say!("only a cable can branch"));
         }
         if let Some(l) = self.links.iter().find(|l| l.cable().is_none() && link.ends.iter().any(|e| l.has(e))) {
-            return Err(format!("{} are plugged together, so no cable fits there", l.title()));
+            return Err(say!("{} are plugged together, so no cable fits there", l.title()));
         }
         self.links.retain(|l| !link.ends.iter().all(|e| l.has(e)));
         self.links.push(link);

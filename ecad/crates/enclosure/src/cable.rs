@@ -4,6 +4,7 @@
 //! The way is looked for in the free air of the [`Grid`], as thick as the cable is, and then drawn straight wherever
 //! nothing is between.
 
+use ecad_say::{Said, say};
 use crate::grid::{Air, Grid};
 use crate::look::{About, Finding};
 use crate::meet::Level;
@@ -103,16 +104,16 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
         cable: Cable,
         mouths: &'a [Mouth; 2],
         ends: [P; 2],
-        title: String,
+        title: Said,
         long: f64,
     }
     let mut all: Vec<Hung> = Vec::new();
     for (link, own) in whole.product.links.iter().enumerate() {
         let Some(is) = own.cable() else { continue };
-        let title = own.title();
-        let mut say = |level, title: String, help: String, at: P| told.push(Finding { about: About::Cable, level, title, help, footprint: None, at, meeting: None });
+        let title = Said::name(own.title());
+        let mut say = |level, title: Said, help: Said, at: P| told.push(Finding { about: About::Cable, level, title, help, footprint: None, at, meeting: None });
         let (Some(cable), Some(mouths)) = (Cable::of(whole, link), stood.mouths[link].as_ref()) else {
-            say(Level::Note, format!("The cable {title} was not checked: only one of its plugs is in the case"), String::new(), [0.0; 3]);
+            say(Level::Note, say!("The cable {title} was not checked: only one of its plugs is in the case"), Said::default(), [0.0; 3]);
             continue;
         };
         let ends = whole.links[link].ends.unwrap_or_default();
@@ -125,8 +126,8 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
             if free < sticks[k] {
                 say(
                     Level::Wrong,
-                    format!("The plug of the cable has no room at {end}: {} are free before it, and it sticks out by about {}", mm(tenth(free)), mm(sticks[k])),
-                    "Turn the plug to the side, move it, or make more room there".to_owned(),
+                    say!("The plug of the cable has no room at {end}: {} are free before it, and it sticks out by about {}", mm(tenth(free)), mm(sticks[k])),
+                    say!("Turn the plug to the side, move it, or make more room there"),
                     tips[k],
                 );
             } else if free < needs {
@@ -138,8 +139,8 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
                 };
                 say(
                     level,
-                    format!("The cable has to bend hard at {end}: {} are free before the plug, and it wants {}", mm(tenth(free)), mm(needs.ceil())),
-                    format!("Its bundle is about {} thick. Take a plug that opens to the side, or make more room before it", mm(tenth(cable.thick))),
+                    say!("The cable has to bend hard at {end}: {} are free before the plug, and it wants {}", mm(tenth(free)), mm(needs.ceil())),
+                    say!("Its bundle is about {} thick. Take a plug that opens to the side, or make more room before it", mm(tenth(cable.thick))),
                     tips[k],
                 );
             }
@@ -157,7 +158,7 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
     let inside = grid.air.iter().filter(|a| **a == Air::Inside).count() as f64 * grid.step.powi(3);
     let mut heap = 0.0;
     for h in &all {
-        let mut say = |level, title: String, help: String, at: P| told.push(Finding { about: About::Cable, level, title, help, footprint: None, at, meeting: None });
+        let mut say = |level, title: Said, help: Said, at: P| told.push(Finding { about: About::Cable, level, title, help, footprint: None, at, meeting: None });
         let c = &h.cable;
         // As a bundle, and if that doesn't go, with its wires beside each other.
         let as_bundle = way(&grid, h.ends, c.thick / 2.0);
@@ -165,8 +166,8 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
         let Some(found) = as_bundle.or_else(|| way(&grid, h.ends, c.one / 2.0)) else {
             say(
                 Level::Wrong,
-                format!("There is no way through the case for the cable {}", h.title),
-                format!("Not even one wire of {} gets from one plug to the other. Make an opening in what is between them", mm(tenth(c.one))),
+                say!("There is no way through the case for the cable {}", h.title),
+                say!("Not even one wire of {} gets from one plug to the other. Make an opening in what is between them", mm(tenth(c.one))),
                 h.ends[0],
             );
             continue;
@@ -181,8 +182,8 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
             let at = narrowest(&grid, &found);
             say(
                 Level::Doubt,
-                format!("The cable {} is too thick for the narrowest place on its way: about {}, and there are {}", h.title, mm(tenth(c.thick)), mm(tenth(low))),
-                "Its wires have to lie beside each other there. Leave them loose, or make more room".to_owned(),
+                say!("The cable {} is too thick for the narrowest place on its way: about {}, and there are {}", h.title, mm(tenth(c.thick)), mm(tenth(low))),
+                say!("Its wires have to lie beside each other there. Leave them loose, or make more room"),
                 at,
             );
         }
@@ -196,27 +197,27 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
         if h.long < long {
             say(
                 Level::Wrong,
-                format!("The cable {} is too short: it has {}, and its shortest way through the case is {}", h.title, mm(h.long), mm(long.ceil())),
-                format!("Make it {} long, or bring the plugs closer together", mm(wants)),
+                say!("The cable {} is too short: it has {}, and its shortest way through the case is {}", h.title, mm(h.long), mm(long.ceil())),
+                say!("Make it {} long, or bring the plugs closer together", mm(wants)),
                 middle,
             );
         } else if h.long < long * TIGHT {
             say(
                 Level::Doubt,
-                format!("The cable {} is pulled tight: it has {}, and its shortest way is {}", h.title, mm(h.long), mm(long.ceil())),
-                format!("Make it {} long, so that the plugs can be put in before the case is closed", mm(wants)),
+                say!("The cable {} is pulled tight: it has {}, and its shortest way is {}", h.title, mm(h.long), mm(long.ceil())),
+                say!("Make it {} long, so that the plugs can be put in before the case is closed", mm(wants)),
                 middle,
             );
         } else {
-            say(Level::Good, format!("The cable {} has room: its way is {} long, and it has {}", h.title, mm(long.ceil()), mm(h.long)), String::new(), middle);
+            say(Level::Good, say!("The cable {} has room: its way is {} long, and it has {}", h.title, mm(long.ceil()), mm(h.long)), Said::default(), middle);
         }
         heap += HEAP * c.wires as f64 * std::f64::consts::FRAC_PI_4 * c.one * c.one * h.long;
         out.push(Run { link: h.link, way: points, long, thick: c.thick, wants: (h.long < long * TIGHT).then_some(wants) });
     }
     if inside > 1.0 && heap > FILLS * inside {
-        let title = format!("The cables fill {:.0} % of the free air in the case", (100.0 * heap / inside).min(999.0));
+        let title = say!("The cables fill {:.0} % of the free air in the case", (100.0 * heap / inside).min(999.0));
         let level = if heap > inside { Level::Wrong } else { Level::Doubt };
-        told.push(Finding { about: About::Cable, level, title, help: "Make them shorter, or take thinner wires".to_owned(), footprint: None, at: all[0].ends[0], meeting: None });
+        told.push(Finding { about: About::Cable, level, title, help: say!("Make them shorter, or take thinner wires"), footprint: None, at: all[0].ends[0], meeting: None });
     }
     (out, told)
 }

@@ -1,5 +1,6 @@
 //! One more cable at a plug that has one already: which of its pins it takes.
 
+use ecad_say::{Said, say};
 use crate::file::{By, Cable, End, Link, Product};
 use crate::member::{Member, Net};
 use crate::names::plain;
@@ -55,7 +56,7 @@ fn branched(whole: &Whole, ends: [End; 2], length_mm: f64) -> Link {
 /// Joins two plugs by one more cable, and leaves the cables that are at them already: together they are one cable that
 /// branches. Its pins are found by the names of the nets if nobody says them. A pin that led nowhere in another cable goes
 /// to this one. Gives the place of the link.
-pub fn branch(product: &mut Product, boards: &[Option<Arc<Member>>], ends: [End; 2], length_mm: f64, pins: Option<Vec<[String; 2]>>) -> Result<usize, String> {
+pub fn branch(product: &mut Product, boards: &[Option<Arc<Member>>], ends: [End; 2], length_mm: f64, pins: Option<Vec<[String; 2]>>) -> Result<usize, Said> {
     let whole = Whole::new(product, boards.to_vec());
     for e in &ends {
         whole.plug(e)?;
@@ -63,7 +64,7 @@ pub fn branch(product: &mut Product, boards: &[Option<Arc<Member>>], ends: [End;
     let mut link = branched(&whole, ends.clone(), length_mm);
     link.pins = pins.or(link.pins);
     if link.pins.as_ref().is_some_and(Vec::is_empty) {
-        return Err(format!("nothing at {} belongs to {}, by the names of the nets", ends[0], ends[1]));
+        return Err(say!("nothing at {} belongs to {}, by the names of the nets", ends[0], ends[1]));
     }
     let new = whole.see(&link);
     let mut freed: Vec<(usize, Vec<[String; 2]>)> = Vec::new();

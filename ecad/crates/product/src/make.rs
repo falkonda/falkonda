@@ -1,6 +1,7 @@
 //! All that has to be ordered for a product, in one folder: the files for the factory of each board, one list of
 //! the parts of all boards, and the tables of the cables.
 
+use ecad_say::{Said, say};
 use crate::cables::{harnesses, orders_csv, row, wires_csv};
 use crate::file::Product;
 use crate::member::Member;
@@ -16,7 +17,7 @@ use std::sync::Arc;
 pub struct Folder {
     pub files: usize,
     /// What is not finished yet, by board.
-    pub doubts: Vec<String>,
+    pub doubts: Vec<Said>,
 }
 
 /// A board with how many of it are in the product, and by which names.
@@ -35,27 +36,27 @@ pub fn make(product: &Product, members: &[Option<Arc<Member>>], file: &Path, fol
         }
     }
     let mut out = Folder::default();
-    let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
+    let write = |name: &str, bytes: &[u8]| -> Result<(), Said> {
         let path = folder.join(name);
         let parent = path.parent().unwrap_or(folder);
-        std::fs::create_dir_all(parent).and_then(|()| ecad_save::write(&path, bytes)).map_err(|e| format!("{}: {e}", path.display()))
+        std::fs::create_dir_all(parent).and_then(|()| ecad_save::write(&path, bytes)).map_err(|e| say!("{}: {e}", path.display().to_string()))
     };
-    let kinds: Vec<Result<(Kind, usize, Vec<String>), String>> = groups
+    let kinds: Vec<Result<(Kind, usize, Vec<Said>), Said>> = groups
         .into_par_iter()
         .map(|(_, used)| {
             let path = Product::project_of(file, used[0]).with_extension("kicad_pcb");
             let name = used[0].name.clone();
             if !path.is_file() {
-                return Err(format!("{name} has no board yet"));
+                return Err(say!("{name} has no board yet"));
             }
-            let mut board = Board::open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let mut board = Board::open(&path).map_err(|e| say!("{}: {e}", path.display().to_string()))?;
             ecad_connect::settle_nets(&mut board);
             let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
             let files = ecad_finish::files(&board, &stem);
             for f in &files {
                 write(&format!("{}/{}", in_a_path(&name), f.name), &f.bytes)?;
             }
-            let doubts = ecad_finish::doubts(&board, false).into_iter().map(|d| format!("{name}: {}", d.text)).collect();
+            let doubts = ecad_finish::doubts(&board, false).into_iter().map(|d| say!("{name}: {}", d.text)).collect();
             Ok((Kind { names: used.iter().map(|u| &*u.name).collect(), board }, files.len(), doubts))
         })
         .collect();

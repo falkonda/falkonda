@@ -60,10 +60,10 @@ struct Seen {
 }
 
 enum News {
-    Look(Arc<Read>, Box<Seen>, Result<Arc<dyn Enclose>, String>),
+    Look(Arc<Read>, Box<Seen>, Result<Arc<dyn Enclose>, Said>),
     /// The place of the pads, by the names of their parts, and the warmth.
-    Warm(Vec<(String, Option<f64>)>, Box<Result<Warm, String>>),
-    Trouble(String),
+    Warm(Vec<(String, Option<f64>)>, Box<Result<Warm, Said>>),
+    Trouble(Said),
 }
 
 /// What the warmth goes by, besides the board and the case.
@@ -90,9 +90,9 @@ pub(crate) struct Encased {
     setup: Option<Setup>,
     read: Option<Arc<Read>>,
     seen: Option<Seen>,
-    warm: Option<Result<Warm, String>>,
+    warm: Option<Result<Warm, Said>>,
     pads: Vec<(String, Option<f64>)>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// The board that this is about.
     board: Weak<Board>,
     given: Given,
@@ -177,7 +177,7 @@ struct Job {
 }
 
 impl Job {
-    fn work(self, send: &dyn Fn(News) -> bool) -> Result<(), String> {
+    fn work(self, send: &dyn Fn(News) -> bool) -> Result<(), Said> {
         let file = self.setup.case_path(&self.path);
         let time = time_of(&file);
         let read = match self.read.filter(|r| r.file == file && r.time == time) {
@@ -304,7 +304,7 @@ impl App {
     }
 
     /// What is known about the board in its case: the look, and the warmth once it is worked out.
-    pub fn in_case(&self) -> Option<(&Look, Option<&Result<Warm, String>>)> {
+    pub fn in_case(&self) -> Option<(&Look, Option<&Result<Warm, Said>>)> {
         Some((self.encased.look()?, self.encased.warm.as_ref()))
     }
 
@@ -579,7 +579,7 @@ pub(crate) fn color(level: Level) -> Color {
 }
 
 /// Lines of text in a row that can be clicked, with a dot before them. Gives where it began, and whether it was clicked.
-fn finding(ui: &mut Ui, at: Area, y: &mut f32, i: usize, words: &str, level: Level, is_picked: bool) -> bool {
+fn finding(ui: &mut Ui, at: Area, y: &mut f32, i: usize, words: &Said, level: Level, is_picked: bool) -> bool {
     let style = text(theme::BODY, if level > Level::Good { theme::TEXT } else { theme::QUIET });
     let style = if is_picked { style.medium() } else { style };
     let lines = ui.wrapped(words, at.w - 28.0 - 16.0, 6, style);
@@ -658,7 +658,7 @@ impl Encased {
         ui.scrolled("in its case", rest, |ui, at| {
             let mut y = at.y;
             if let Some(trouble) = &self.trouble {
-                says(ui, at, &mut y, &format!("{}.", trouble.trim_end_matches('.')), theme::ERROR);
+                says(ui, at, &mut y, &trouble.clone().sentence(), theme::ERROR);
                 if buttons(ui, at, &mut y, code("case trouble"), &[say!("Choose another file…")]).is_some() {
                     pressed = Some(Pressed::Choose);
                 }
@@ -699,7 +699,7 @@ impl Encased {
         board.or(more(ui, area, &mut y))
     }
 
-    fn findings(&mut self, ui: &mut Ui, at: Area, y: &mut f32, look: &Look, warm: Option<&Result<Warm, String>>, pressed: &mut Option<Pressed>) {
+    fn findings(&mut self, ui: &mut Ui, at: Area, y: &mut f32, look: &Look, warm: Option<&Result<Warm, Said>>, pressed: &mut Option<Pressed>) {
         let hot = match warm {
             Some(Ok(w)) => w.findings(),
             _ => Vec::new(),
@@ -719,7 +719,7 @@ impl Encased {
             for f in hot {
                 // It has no place in the list of the look, as it comes later.
                 finding(ui, at, y, usize::MAX, &f.title, level, false);
-                says(ui, Area { x: at.x + 16.0, w: at.w - 16.0, ..at }, y, &format!("{}.", f.help), theme::QUIET);
+                says(ui, Area { x: at.x + 16.0, w: at.w - 16.0, ..at }, y, &f.help.clone().sentence(), theme::QUIET);
             }
             let is_long = level == Level::Good && own.len() > FEW + 1 && !self.whole.contains(&List::Fits);
             let shown = if is_long { FEW } else { own.len() };
@@ -736,7 +736,7 @@ impl Encased {
                 if is_picked {
                     let inner = Area { x: at.x + 16.0, w: at.w - 16.0, ..at };
                     if !f.help.is_empty() {
-                        says(ui, inner, y, &format!("{}.", f.help.trim_end_matches('.')), theme::QUIET);
+                        says(ui, inner, y, &f.help.clone().sentence(), theme::QUIET);
                     }
                     if std::mem::take(&mut self.reveal) {
                         ui.reveal("in its case", self.room, top - at.y, *y - at.y);
@@ -808,12 +808,12 @@ impl Encased {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn warmth(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, seen: &Seen, warm: Option<&Result<Warm, String>>, setup: &Setup, pressed: &mut Option<Pressed>) {
+    fn warmth(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, seen: &Seen, warm: Option<&Result<Warm, Said>>, setup: &Setup, pressed: &mut Option<Pressed>) {
         head(ui, at, y, say!("How warm it gets"), "");
         let name = |part: u32| doc.board.footprints.get(part as usize).map(|f| f.reference());
         match warm {
             None => says(ui, at, y, say!("Working it out…"), theme::QUIET),
-            Some(Err(why)) => says(ui, at, y, &say!("It can’t be told: {}. Select a part to say how much heat it makes.", why.trim_end_matches('.')), theme::QUIET),
+            Some(Err(why)) => says(ui, at, y, &say!("It can’t be told: {why}. Select a part to say how much heat it makes."), theme::QUIET),
             Some(Ok(w)) => {
                 let mut line = |ui: &mut Ui, words: &Said, open: Option<f64>, inside: Option<f64>, part: Option<u32>| {
                     let quiet = text(theme::SMALL, theme::QUIET);
