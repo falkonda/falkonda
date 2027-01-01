@@ -2,33 +2,37 @@
 
 You changed a lot and want to know what. Or two people worked on the same board, and both changes should be in it.
 
+![A part has moved: where it was is red, where it is now is green](../pictures/what-has-changed.webp)
+
 ## See what has changed
 
-Open the board or the schematic, then *Check → Compare versions*. It begins with what fits best: the last save, or
-the last commit if the project is in git.
+1. Open the board or the schematic, then *Check → Compare versions*.
+2. It begins with what fits best: the last save, or the last commit if the project is in git. **Compare with something else** takes any earlier save, any commit
+   of git, or **Another file**, such as the one that a colleague sent.
+3. Click a line to go there. Click it again to see all changes.
+
+**When you need it:** before each order. "What is different from the board that worked?" is the best question of all.
 
 - The list says in words what is different: "R1: Value 4k7 → 10k", "U3: Turned by 90°", a new track, another rule.
 - On the design, what is new is green, and what was there before is red. All else is dark.
-- Click a line to go there. Click it again to see all changes.
 - The list goes along while you work, so you always see what you did since.
 - What only looks different, such as a part that moved on its page, is left out. Tick **Also what only looks different** to
   see it, too.
 
-Press **Compare with something else** for any earlier save, any commit of git, or **Another file**, such as the one that
-a colleague sent.
+## Compare it with what the factory got
 
-## Compare with what a factory got
+*Comes after 0.8.0.*
 
-This comes with the version after 0.7.0.
+Is the board that lies here the one that was ordered?
 
-Is the board that lies here the one that was ordered? Open it, press *Check → Compare versions*, **Compare with something else**,
-then **Another file**, and choose the zip that went to the factory, or one of its Gerber files. The others beside it come along.
+1. Open it, choose *Check → Compare versions*, then **Compare with something else** and **Another file**.
+2. Choose the zip that went to the factory, or one of its Gerber files. The others beside it come along.
 
-Falkonda makes the files of your board as it is now and lays both on each other: all copper, the solder mask, the paste, the
-printing and every hole. Each place that differs is one line with its size. Green is only on yours, red is only in the files.
-What is narrower than 0.005 mm counts as the same, as programs round.
+Falkonda makes the files of your board as it is now, and lays both on each other: all copper, the solder mask, the paste, the print and every hole. Each
+place that differs is one line with its size. Green is only on yours, red is only in the files. What is narrower than 0.005 mm counts as the same, as
+programs round.
 
-For two sets of files, without any board: `ecad diff old.zip new.zip`.
+**When you need it:** somebody wants to order the board again after a year, and nobody knows which file it was.
 
 ## See what the board does differently
 
@@ -52,6 +56,8 @@ It goes along with your changes. On large boards that take longer, press **Work 
 ## Bring one change back
 
 Click a line, then **Bring this back**. Only that change goes back to how it was, and all else stays. `Ctrl Z` takes that back.
+
+![An earlier version is chosen from the list, and the board is as it was](../pictures/go-back.webp)
 
 For a whole earlier version: *File → Version history*.
 
@@ -85,19 +91,27 @@ ecad merge --git
 From then on `git merge` and `git pull` put both sides together by parts and tracks. If both changed the same, git stops
 as it always does: open the design, and *Compare versions* shows the other side. When it is as you want it, save, then `git add` and `git commit`.
 
-## With commands
+## As a command
 
 ```sh
-ecad diff board.kicad_pcb                  # since the last commit, or else since the last save
-ecad diff board.kicad_pcb --git v1.0       # since a commit, a tag or a branch
-ecad diff old.kicad_pcb new.kicad_pcb      # between two files
-ecad diff old.kicad_pcb new.kicad_pcb --does   # and what the new one does differently
+# since the last commit, or else since the last save
+ecad diff board.kicad_pcb
+
+# since a commit, a tag or a branch
+ecad diff board.kicad_pcb --git v1.0
+
+# between two files
+ecad diff old.kicad_pcb new.kicad_pcb
+
+# a board and what the factory got
+ecad diff board.kicad_pcb sent.zip
+
+# two sets of Gerber files or ODB++, without any board
+ecad diff old.zip new.zip
+
+# and what the new one does differently
+ecad diff old.kicad_pcb new.kicad_pcb --does
 ecad merge before.kicad_pcb mine.kicad_pcb theirs.kicad_pcb -o both.kicad_pcb
-```
-
-```sh
-ecad diff board.kicad_pcb sent.zip         # a board and what the factory got
-ecad diff old.zip new.zip                  # two sets of Gerber files or ODB++
 ```
 
 `--does` also works with `--git` and `--back`. `--supply +5V=9`, `--load U1=80m`, `--around 40` and `--wind 1` tell the

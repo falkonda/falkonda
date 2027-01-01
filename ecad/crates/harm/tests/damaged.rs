@@ -80,6 +80,13 @@ fn many_things_in_one_place() {
     reads("kicad-board-checks", "kicad_pcb", format!("{begin}(footprint \"a\" (layer \"F.Cu\") (at 5 5) {}))", pad.repeat(400)));
 }
 
+#[test]
+fn many_wires_from_one_place() {
+    let wire = |i: usize| format!("(wire (pts (xy 50 50) (xy {} 100)) (uuid \"{i:08}-0000-0000-0000-000000000000\"))", i as f64 * 1.27);
+    let wires: String = (0..8000).map(wire).collect();
+    reads("kicad-schematic", "kicad_sch", format!("(kicad_sch (version 20250114) (paper \"A4\") {wires})"));
+}
+
 /// The same sheet many times, and pages that hold each other again and again.
 #[test]
 fn many_sheets() {
@@ -94,6 +101,17 @@ fn an_outline_that_crosses_itself() {
     let begin = "(kicad_pcb (version 20241229) (layers (0 \"F.Cu\" signal))";
     let area = format!("{begin}(gr_poly (pts {}) (layer \"F.Cu\") (width 0) (fill yes)))", points(3000));
     reads("kicad-board", "kicad_pcb", area);
+    // Few corners, but two metres wide.
+    let mut far = |n: usize| (0..n).map(|_| format!("(xy {} {})", dice.below(2_000_000_000) as f64 / 1e6, dice.below(2_000_000_000) as f64 / 1e6)).collect::<String>();
+    let areas: String = (0..10).map(|_| format!("(gr_poly (pts {}) (layer \"F.Cu\") (width 0) (fill yes))", far(108))).collect();
+    reads("kicad-board", "kicad_pcb", format!("{begin}{areas})"));
+}
+
+/// An ellipse that goes around a billion times.
+#[test]
+fn round_and_round() {
+    let ellipse = "0\nELLIPSE\n8\n0\n10\n0\n20\n0\n11\n5\n21\n0\n40\n0.5\n41\n0\n42\n1e300\n";
+    reads("dxf", "dxf", format!("0\nSECTION\n2\nENTITIES\n{ellipse}0\nENDSEC\n0\nEOF\n"));
 }
 
 #[test]

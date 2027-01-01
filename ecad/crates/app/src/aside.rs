@@ -7,7 +7,8 @@ use crate::clashes::Stand;
 use crate::document::{Document, Target};
 use crate::lane::{blank_like, draw};
 use crate::moving::{Moving, Step};
-use ecad_board::{Board, Footprint, Layer, NetId, PadKind};
+use crate::coming::{Coming, Ready, Then, changed};
+use ecad_board::{Board, EditError, Footprint, Layer, NetId, PadKind};
 use ecad_geom::{Angle, Pt};
 use ecad_route::{Changes, Place, Pose, Router, Settings};
 use ecad_rules::Rules;
@@ -30,6 +31,8 @@ const REST: Duration = Duration::from_millis(120);
 const WAIT: Duration = Duration::from_millis(4);
 /// Parts with more pads than this together just move.
 const MOST_PADS: usize = 3000;
+/// Parts with fewer pads are worth any effort.
+const FEW: usize = 40;
 /// How far straight pieces of the board's edge may be off from its arcs. Only asks who is outside.
 const ROUGH: i32 = 50_000;
 
@@ -43,13 +46,15 @@ pub(crate) enum Ask {
 /// How it all would be with the parts at a place.
 pub(crate) struct Answer {
     stand: Stand,
-    changes: Changes,
+    changes: Arc<Changes>,
     /// Tracks and vias in their new places.
     shown: Scene,
     /// What is not connected any more, as there is no way.
     pub open: Vec<(NetId, Pt)>,
     /// Looking longer does not help.
     pub is_final: bool,
+    /// It is the last one for this place, unless something is put down there.
+    pub is_last: bool,
 }
 
 /// The thread, seen from the window. It ends when this goes away.
@@ -103,10 +108,12 @@ fn work(
         router.carry_to(&stand.pose(load.about), patience);
         // More time only helps if it ran out.
         let is_final = router.is_ok() || start.elapsed() < patience;
-        let changes = router.changes();
+        let changes = Arc::new(router.changes());
         let shown = draw(&mut blank, changes.shown().cloned().collect());
-        Answer { stand, changes, shown, open: router.open_ends(), is_final }
+        Answer { stand, changes, shown, open: router.open_ends(), is_final, is_last: is_final || patience > QUICK }
     };
+    let pads: usize = load.parts.iter().map(|&p| board.footprints[p as usize].pads.len()).sum();
+    let pads = pads.max(FEW);
     let mut count = 0;
     // Where it could look once more.
     let mut again: Option<Stand> = None;
@@ -135,7 +142,11 @@ fn work(
             },
             Err(RecvTimeoutError::Disconnected) => return,
         };
-        let answer = look(stand, patience);
+        let mut answer = look(stand, patience);
+        // Where most of a large chip has no room at all, looking longer changes nothing that matters.
+        if is_put && 2 * answer.open.len() > pads {
+            answer.is_final = true;
+        }
         let (stand, open) = (answer.stand.clone(), answer.open.len());
         let could_be_better = !answer.is_final;
         again = (could_be_better && patience == QUICK).then(|| stand.clone());
@@ -264,9 +275,9 @@ impl App {
         heard
     }
 
-    /// Whether something was put down, but still waits for the router.
+    /// Whether something was put down or taken back, but is not on the board yet.
     pub fn is_landing(&self) -> bool {
-        self.moving.as_ref().is_some_and(|m| m.lands)
+        self.moving.as_ref().is_some_and(|m| m.lands) || self.coming.is_some()
     }
 
     /// Waits for the last answer of the router, then puts what moves down.
@@ -283,6 +294,7 @@ impl App {
 
     /// Does not let go before what was put down is on the board.
     pub(crate) fn settle_move(&mut self) {
+        self.settle_change();
         let until = Instant::now() + 2 * THOROUGH;
         while let Some(mut m) = self.moving.take_if(|m| m.lands) {
             let has_answer = |m: &Moving| m.aside.as_ref().is_none_or(|a| a.at(&m.stand()).is_some());
@@ -295,18 +307,40 @@ impl App {
             self.moving = Some(m);
             if lands {
                 self.land();
+                self.settle_change();
             }
         }
     }
 
-    /// Puts the parts down, with the tracks as the router found them.
+    /// Puts the parts down, with the tracks as the router found them. On a large board that is worked out in the
+    /// background first, and they stay where they are shown.
     fn land(&mut self) {
+        if self.coming.is_some() {
+            return self.look_at_coming();
+        }
+        if let (Some(m), Some(doc)) = (&self.moving, &self.doc)
+            && doc.is_large()
+            && let Some(put) = m.with_tracks()
+        {
+            let label = m.label();
+            let change = move |board: &mut Board| changed(board, label, put);
+            self.coming = Some(Coming::new(doc, Then::Put(m.stand()), change, &self.wake));
+            return self.look_at_coming();
+        }
+        self.land_with(None);
+    }
+
+    /// Without a board that was worked out for it, all is done now.
+    pub(crate) fn land_with(&mut self, ready: Option<Result<Box<Ready>, EditError>>) {
         let Some(m) = self.moving.take() else { return };
         self.changed.hidden = true;
         let found = m.aside.as_ref().and_then(|a| a.at(&m.stand()));
         let words = found.and_then(|a| self.open_words(&a.open));
         let before = found.and(self.doc.as_ref()).and_then(|d| d.board_to_join());
-        self.put(m);
+        match ready {
+            Some(Ok(ready)) => self.put_ready(&m, ready),
+            _ => self.put(m),
+        }
         if let Some(doc) = &mut self.doc {
             doc.join_again_later(before);
         }
@@ -363,7 +397,7 @@ fn has_landed(aside: &Aside, stand: &Stand) -> bool {
 }
 
 impl Answer {
-    pub fn changes(&self) -> &Changes {
-        &self.changes
+    pub fn changes(&self) -> Arc<Changes> {
+        self.changes.clone()
     }
 }

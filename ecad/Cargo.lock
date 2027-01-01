@@ -1003,6 +1003,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1050,6 +1051,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-tell",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1199,6 +1201,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1236,6 +1239,7 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-sim",
  "ecad-update",
  "rayon",
 ]
@@ -1378,6 +1382,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1484,6 +1489,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -1867,8 +1873,10 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
@@ -2112,6 +2120,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+]
+
+[[package]]
 name = "ecad-mate"
 version = "0.2.0"
 dependencies = [
@@ -2145,6 +2161,15 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
 ]
 
 [[package]]
@@ -2729,6 +2754,7 @@ dependencies = [
  "ecad-ibis",
  "ecad-intent",
  "ecad-library",
+ "ecad-measured",
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
@@ -2902,6 +2928,10 @@ dependencies = [
  "rayon",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-tell"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-text"
@@ -3458,6 +3488,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glob"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+
+[[package]]
 name = "glow"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3995,6 +4031,16 @@ dependencies = [
  "libc",
  "plain",
  "redox_syscall 0.9.5",
+]
+
+[[package]]
+name = "libwebp-sys"
+version = "0.9.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733"
+dependencies = [
+ "cc",
+ "glob",
 ]
 
 [[package]]
@@ -6680,6 +6726,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "webp"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c071456adef4aca59bf6a583c46b90ff5eb0b4f758fc347cea81290288f37ce1"
+dependencies = [
+ "libwebp-sys",
+]
+
+[[package]]
 name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7293,9 +7348,11 @@ dependencies = [
  "ecad-sexpr",
  "ecad-solid",
  "ecad-standard",
+ "image",
  "rayon",
  "resvg",
  "serde_json",
+ "webp",
  "zstd",
 ]
 

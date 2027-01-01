@@ -106,6 +106,9 @@ impl Import {
         for (file, content) in &self.models {
             out.add(Path::new(MODELS).join(file), content.as_slice());
         }
+        for (file, content) in &self.files {
+            out.add(file.as_str(), content.as_slice());
+        }
         out
     }
 }

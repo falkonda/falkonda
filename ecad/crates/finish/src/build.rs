@@ -233,7 +233,9 @@ pub fn build_with(
     }
     all.extend(homeless);
     all.extend(doubts(&board, false));
-    notes.extend(ecad_isolation::hints(&board, &Roles::of(&board)));
+    let roles = Roles::with_hints(&board, &Drawn::of(design));
+    notes.extend(ecad_isolation::hints(&board, &roles));
+    notes.extend(crate::distances::told_of_distances(&board, &roles));
     notes.extend(ecad_autoroute::short::told_of(&board));
     notes.extend(told_of_names(&before, &board, &printed));
     Ok(Built { board, update, doubts: all, layers, signals, notes, swaps })

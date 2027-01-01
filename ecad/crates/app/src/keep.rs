@@ -10,6 +10,7 @@ use crate::line::Line;
 use crate::settings::Setting;
 use crate::theme;
 use crate::ui::Area;
+use ecad_arrange::distance::{self, Far};
 use ecad_arrange::plugged::{self, ALONE, Apart};
 use ecad_arrange::wish::{Spot, wish};
 use ecad_arrange::{FIELD, Here, Wish};
@@ -23,6 +24,7 @@ use std::collections::HashMap;
 pub(crate) const FREE: &str = word!("wherever it fits");
 pub(crate) const HERE: &str = word!("here");
 pub(crate) const TYPED: &str = word!("type a place…");
+pub(crate) const FAR: &str = word!("far from another part…");
 const SPOTS: [(&str, Spot); 5] = [
     (word!("left edge"), Spot::Edge(2, None)),
     (word!("right edge"), Spot::Edge(0, None)),
@@ -32,7 +34,7 @@ const SPOTS: [(&str, Spot); 5] = [
 ];
 const SIDES: [&str; 2] = [word!("on the front"), word!("on the back")];
 /// Shown in the empty field while one types a place.
-pub(crate) const HINT: &str = word!("left edge 12, or at 10 5");
+pub(crate) const HINT: &str = word!("left edge 12, at 10 5, far from U1 20");
 const LABEL: &str = word!("Say where a part has to be");
 /// Width of the sign at a part, and the least size of a part on screen that gets one.
 const SIGN: f32 = 14.0;
@@ -90,7 +92,7 @@ struct Change {
 pub(crate) fn choices(on_board: bool) -> Vec<String> {
     let here = on_board.then_some(HERE);
     let spots = SPOTS.iter().map(|s| s.0);
-    let all = [FREE].into_iter().chain(here).chain(spots).chain(SIDES).chain([TYPED]);
+    let all = [FREE].into_iter().chain(here).chain(spots).chain(SIDES).chain([FAR, TYPED]);
     all.map(str::to_owned).collect()
 }
 
@@ -129,6 +131,16 @@ pub(crate) fn words(text: &str, unit: Unit) -> Said {
     };
     let all = Said::join(spot.into_iter().chain(side), ", ");
     if all.is_empty() { Said::known(FREE) } else { all }
+}
+
+/// The same together with what the part has to be far from.
+pub(crate) fn both(place: &str, far: Option<&str>, unit: Unit) -> Said {
+    let far = far.filter(|t| !t.trim().is_empty()).map(|t| say!("far from {t}"));
+    match (words(place, unit), far) {
+        (place, None) => place,
+        (place, Some(far)) if place == FREE => far,
+        (place, Some(far)) => say!("{place}, {far}"),
+    }
 }
 
 /// Writes a field of a footprint, or takes it away if there is nothing to say.
@@ -286,6 +298,9 @@ impl App {
         if new.eq_ignore_ascii_case(ALONE) || new.parse::<Apart>().is_ok_and(|a| a.from.is_some()) {
             return self.set_apart(new);
         }
+        if new.to_lowercase().starts_with("far") {
+            return self.set_far(new);
+        }
         let Some(doc) = &self.doc else { return false };
         let old = |text: &str| text.parse::<Wish>().unwrap_or_default();
         let merged = |text: &str| -> Result<Wish, String> {
@@ -346,7 +361,11 @@ impl App {
         let count = all.len();
         let name = Said::name(if count == 1 { all[0].0.reference().to_owned() } else { String::new() });
         let wishes = all.iter().map(|(f, w)| (f.node, w.to_string())).collect();
-        self.write_places(LABEL, wishes, false);
+        let is_far = new == FREE && all.iter().any(|(f, _)| f.field(distance::FIELD).is_some());
+        if is_far {
+            self.write_fields(LABEL, distance::FIELD, nodes.iter().map(|n| (*n, String::new())).collect(), false);
+        }
+        self.write_places(LABEL, wishes, is_far);
         let text = match new {
             FREE if count == 1 => say!("{name} goes wherever it fits best"),
             FREE => say!("{count} parts go wherever they fit best"),
@@ -360,6 +379,41 @@ impl App {
             }
         };
         self.tell(text, false);
+        true
+    }
+
+    /// Says which parts the selected ones have to be far from, such as "far from U1 20".
+    pub fn set_far(&mut self, new: &str) -> bool {
+        let far = match new.parse::<Far>() {
+            Ok(far) if !far.0.is_empty() => far,
+            _ => {
+                self.tell("Type which part it has to be far from, such as: far from U1 20".to_owned(), true);
+                return false;
+            }
+        };
+        let Some(doc) = &self.doc else { return false };
+        if doc.is_schematic() {
+            return self.set_directly(&Setting::Field(distance::FIELD.to_owned()), &far.to_string());
+        }
+        let nodes = self.picked();
+        let all = &doc.board.footprints;
+        let is_there = |name: &str| all.iter().any(|f| f.reference() == name && !nodes.contains(&f.node));
+        if let Some((name, _)) = far.0.iter().find(|f| !is_there(&f.0)) {
+            self.tell(format!("There is no other part {name}"), true);
+            return false;
+        }
+        let names: Vec<&str> = all.iter().filter(|f| nodes.contains(&f.node)).map(|f| f.reference()).collect();
+        let name = if let [one] = *names { one.to_owned() } else { format!("{} parts", names.len()) };
+        let is_open = ecad_finish::is_open(&doc.board);
+        self.write_fields("Say what a part has to be far from", distance::FIELD, nodes.iter().map(|n| (*n, far.to_string())).collect(), false);
+        let Some(doc) = &self.doc else { return false };
+        let is_near = distance::too_near(&doc.board).iter().any(|b| nodes.contains(&b.node));
+        if is_near && !is_open {
+            self.put_there();
+            return true;
+        }
+        let when = if is_open { "when the parts are placed" } else { "and is far enough already" };
+        self.tell(format!("{name}: far from {far}, {when}"), false);
         true
     }
 
@@ -425,6 +479,18 @@ impl App {
         self.type_setting(Setting::Place, Area::default());
         if let (Some(typing), Some(before)) = (&mut self.typing, before) {
             typing.line = Line::new(before);
+        }
+    }
+
+    /// Lets one type which part the selected ones have to be far from.
+    pub fn type_far(&mut self, under: Area) {
+        // Layouts to choose from would hide the field.
+        self.end_layouts();
+        self.type_setting(Setting::Place, under);
+        if let Some(typing) = &mut self.typing {
+            // The name is typed behind it.
+            typing.line = Line::new(String::new());
+            typing.line.insert("far from ");
         }
     }
 

@@ -23,7 +23,22 @@
   </details>
   <article class="prose" data-pagefind-body>
     <h1>{{ here.title }}</h1>
+    {% if page %}
     {{ here.content | safe }}
+    {% else %}
+    {# The first page: its tables become cards, one for each page, with the picture that it begins with. #}
+    {{ here.content | split(pat="<h2 id=\"find-") | first | split(pat="<table") | first | safe }}
+    {% set_global last = "" %}
+    {% for p in guide.pages %}
+      {% if p.extra.group != last %}{% if last %}</div>{% endif %}<h2>{{ p.extra.group }}</h2><div class="cards">{% set_global last = p.extra.group %}{% endif %}
+      <a href="{{ p.permalink }}">
+        {% if p.extra.picture %}<img src="{{ p.extra.picture }}" alt="" loading="lazy" width="480" height="300">{% else %}<i></i>{% endif %}
+        <span><b>{{ p.extra.menu }}</b>{% if p.extra.wish %}{{ p.extra.wish }}{% endif %}</span>
+      </a>
+    {% endfor %}
+    </div>
+    <blockquote>{{ here.content | split(pat="<blockquote>") | last | safe }}
+    {% endif %}
     <footer class="next" data-pagefind-ignore>
       {% if page and page.lower %}<a href="{{ page.lower.permalink }}"><span>Before</span>{{ page.lower.extra.menu }}</a>{% endif %}
       {% if page and page.higher %}<a class="on" href="{{ page.higher.permalink }}"><span>Next</span>{{ page.higher.extra.menu }}</a>{% endif %}
@@ -32,7 +47,7 @@
     <p class="edit" data-pagefind-ignore><a href="{{ config.extra.repository }}/edit/main/{{ here.extra.source }}">Improve this page</a>. The guide describes the newest state of the source. What your version doesn't have yet comes with the next one.</p>
   </article>
   <aside class="toc">
-    {% if here.toc | length > 1 %}
+    {% if page and here.toc | length > 1 %}
     <nav aria-label="On this page">
       <p>On this page</p>
       {% for h in here.toc %}<a href="#{{ h.id }}">{{ h.title }}</a>{% endfor %}

@@ -152,8 +152,8 @@ pub struct Document {
     pub board: Arc<Board>,
     /// Of a schematic. The scene shows one of them.
     pub pages: Option<Pages>,
-    pub scene: Scene,
-    pub index: Index,
+    pub scene: Arc<Scene>,
+    pub index: Arc<Index>,
     /// Copper from the front to the back, then everything else. Holes are not listed.
     pub layers: Vec<LayerRow>,
     /// The layer drawn above the others.
@@ -180,7 +180,7 @@ pub struct Document {
     /// Pages of a schematic that were changed since they were read or saved.
     pub(crate) touched: HashSet<usize>,
     /// Makes drawing the board again fast.
-    memory: Memory,
+    pub(crate) memory: Memory,
     /// What was not connected when it was last looked at.
     pub loose: Option<Loose>,
     pub(crate) search: Search,
@@ -210,7 +210,7 @@ const BACK: [Layer; 6] = [
 ];
 
 /// What follows from the board or the page alone.
-struct Drawn {
+pub(crate) struct Drawn {
     scene: Scene,
     index: Index,
     parts: Vec<Range<u32>>,
@@ -220,11 +220,11 @@ struct Drawn {
 
 impl Drawn {
     /// Goes faster with what is left of the time before a change.
-    fn new(
+    pub fn new(
         board: &Board,
         pages: Option<&mut Pages>,
         memory: &mut Memory,
-        before: Option<(&Scene, Index)>,
+        before: Option<(&Scene, &Index)>,
     ) -> Drawn {
         let shapes = |scene: &Scene| match before {
             Some((old, index)) => Index::again(scene, &old.sheets, index),
@@ -316,14 +316,14 @@ impl Document {
             path,
             board: Arc::new(board),
             pages,
-            scene: Scene {
+            scene: Arc::new(Scene {
                 sheets: Vec::new(),
                 tiles: Vec::new(),
                 items: Vec::new(),
                 bounds: Rect::EMPTY,
                 bad_outlines: Vec::new(),
-            },
-            index: Index::default(),
+            }),
+            index: Arc::default(),
             layers: Vec::new(),
             active: None,
             selection: Vec::new(),
@@ -394,10 +394,15 @@ impl Document {
     /// Brings everything up to date after the board has changed. Lets go of the selection, as
     /// items may have other numbers now.
     pub(crate) fn redraw(&mut self) {
-        let before = Some((&self.scene, std::mem::take(&mut self.index)));
-        let Drawn { scene, index, parts, bodies, nets } =
-            Drawn::new(&self.board, self.pages.as_mut(), &mut self.memory, before);
-        (self.wide_pads, self.wide_tracks) = nameable(&self.board);
+        let before = Some((&*self.scene, &*self.index));
+        let drawn = Drawn::new(&self.board, self.pages.as_mut(), &mut self.memory, before);
+        self.show_drawn(drawn, nameable(&self.board));
+    }
+
+    /// Shows the board as it was drawn.
+    pub(crate) fn show_drawn(&mut self, drawn: Drawn, wide: (Vec<Nameable>, Vec<Nameable>)) {
+        let Drawn { scene, index, parts, bodies, nets } = drawn;
+        (self.wide_pads, self.wide_tracks) = wide;
         let first = |s: Source| scene.items.iter().position(|i| i.source == s).unwrap_or(0) as u32;
         (self.first_track, self.first_via) = (first(Source::Track(0)), first(Source::Via(0)));
         self.net_names = match &self.pages {
@@ -407,8 +412,8 @@ impl Document {
         let layers = rows(&self.board, &scene, self.all_layers);
         let before = std::mem::replace(&mut self.layers, layers);
         self.keep_look(&before, self.active);
-        self.scene = scene;
-        self.index = index;
+        self.scene = Arc::new(scene);
+        self.index = Arc::new(index);
         self.parts = parts;
         self.bodies = bodies;
         self.nets = nets;
@@ -984,7 +989,7 @@ pub fn track_length(t: &ecad_board::Track) -> f64 {
     }
 }
 
-fn nameable(board: &Board) -> (Vec<Nameable>, Vec<Nameable>) {
+pub(crate) fn nameable(board: &Board) -> (Vec<Nameable>, Vec<Nameable>) {
     let mut pads = Vec::new();
     for (f, fp) in board.footprints.iter().enumerate() {
         for (i, p) in fp.pads.iter().enumerate() {

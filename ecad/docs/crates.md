@@ -57,6 +57,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
+| `tell` | What a person tells us about the program: the ready-filled form on GitHub, with everything private taken out |
 | `team` | Parts that several people share through a folder or git: history, approvals, changes put together, what is newer |
 | `table` | The parts of a schematic as a table, to change many at once, and as CSV |
 | `replace` | Finds words in a schematic and on a board, puts others there, and tells which nets that would join |
@@ -70,7 +71,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `mate` | A new board from the plugs of another one: the plugs that fit, with the same nets, where they meet |
 | `together` | Boards of one product in space: where each stands, what is in the way, and the cables |
 | `render3d` | Draws the board in 3D on the graphics card, with shadows; says what the pointer meets |
-| `blocks` | Turns parts of a schematic into a block with pins, uses blocks again, and keeps them for other projects in KiCad's own form, with their finished layout. Has ready blocks with calculated values: a USB-C input, and supplies with two or three answers side by side, which it also lays out |
+| `blocks` | Turns parts of a schematic into a block with pins, uses blocks again, and keeps them for other projects in KiCad's own form, with their finished layout. Has ready blocks with calculated values: a USB-C input, and supplies with two or three answers side by side, which it also lays out; tells whether switched supplies stay calm, and which parts calm them |
 | `library` | All symbols and footprints of the KiCad libraries in one small file inside the program, a search that understands order numbers and typing mistakes, and the libraries of a project |
 | `package` | Footprints from the dimensions of a package and symbols from a pasted table of pins, as datasheets give them |
 | `parts` | The parts of the user: takes over downloaded zips and KiCad files, new and old, and keeps symbol, footprint and 3D model together |
@@ -83,6 +84,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `bench` | Powers up a whole board in simulation, without setup: voltages, currents, losses and warmth, and what gets lost in the copper. Parts get models by their values and names, and it tells which are guesses and what is left out. Then it plugs the board in: how high the supply jumps, in which order all come up, and how far they fall when all chips take their most at once. For each chip it knows the impedance of its supply over frequency, what it should be, why it is too high and which capacitor repairs that. It also works out what switching converters send back into the supply cable, and the smallest filter against it. In the app, F10 draws the warmth on the board and each supply over time. It can also run on and on while buttons are pressed, knobs turned and pins switched, with lights, logic chips, timers, amplifiers, relays, drivers of motors and lines, motors, steppers, fans and servos that turn, optocouplers and analog sensors at work, and with an ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 that runs its real program, in Python too on the last three, and speaks to the displays and sensors: in the app with F11, where LEDs glow on the board, its buttons and knobs are used where they are, and a click on a track shows its voltage over time |
 | `memory` | Keeps what was worked out, found again by all that went into it, so that a simulation or a fill works out only what changed |
 | `copper` | How currents spread over the real copper of a net, through tracks, vias and areas, and what they lose; how large a coil it is over its ground, and how areas ring |
+| `measured` | What oscilloscopes and logic analysers save (CSV of many makers, sigrok, VCD, WAV): reads it, lines it up in time with a simulation, says what differs and why, and reads buses out as text |
 | `enclosure` | A board, or all boards of a product, in its real case from a STEP file: where it stands, whether plugs, buttons, lamps and screens meet their openings, what is in the way, fingers and mains, antennas in metal, whether cables have room, and how warm it gets inside |
 | `heat` | How warm each place of a board and each part gets, with all copper layers, vias and the air around it, and a picture of it |
 | `sim` | Circuit simulation: the state at rest, sweeps, small signals and behaviour over time |
@@ -118,6 +120,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `diptrace` | Reads boards, schematics and libraries of DipTrace |
 | `cadstar` | Reads boards, schematics and libraries of CADSTAR |
 | `pcad` | Reads boards, schematics and libraries of P-CAD, as text |
+| `ltspice` | Reads schematics and symbols of LTspice, with all that its simulation needs |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |
