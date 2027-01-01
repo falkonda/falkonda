@@ -356,13 +356,13 @@ fn units_of(text: &str) -> Units {
 fn upright_box(start: Pt, end: Pt, angle: Angle, fp: Option<&Transform>) -> [Pt; 4] {
     let mut r = Rect::of([start, end]);
     if let Some(fp) = fp {
-        let middle = pt((start.x + end.x) / 2, (start.y + end.y) / 2);
+        let middle = pt(start.x.midpoint(end.x), start.y.midpoint(end.y));
         let half = |a: Nm, b: Nm, scale: f64| round(((b - a).abs() / 2) as f64 * scale).abs();
         let half = pt(half(start.x, end.x, fp.scale.0), half(start.y, end.y, fp.scale.1));
         let middle = fp.apply(middle);
         r = Rect { min: middle - half, max: middle + half };
     }
-    let center = pt((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2);
+    let center = pt(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y));
     [r.min, pt(r.max.x, r.min.y), r.max, pt(r.min.x, r.max.y)]
         .map(|p| (p - center).rotated(angle) + center)
 }
@@ -393,7 +393,7 @@ fn anchor(t: &Text, c: &[Pt; 4], [left, top, right, bottom]: [Nm; 4]) -> Pt {
         (HAlign::Right, true) => HAlign::Left,
         (h, _) => h,
     };
-    let mean = |a: Pt, b: Pt| pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+    let mean = |a: Pt, b: Pt| pt(a.x.midpoint(b.x), a.y.midpoint(b.y));
     let along = |a: Pt, b: Pt| match h {
         HAlign::Left => a,
         HAlign::Center => mean(a, b),

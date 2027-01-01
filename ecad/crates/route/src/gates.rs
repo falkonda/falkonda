@@ -111,7 +111,7 @@ impl Ends {
                 return item.width();
             }
             let size = shape_of(item).bounds();
-            (size.max.x - size.min.x).min(size.max.y - size.min.y)
+            size.max.x.saturating_sub(size.min.x).min(size.max.y.saturating_sub(size.min.y))
         };
         of(&self.items[P]).min(of(&self.items[N]))
     }
@@ -421,7 +421,7 @@ impl Gates {
             }
             shape => {
                 let b = shape.bounds();
-                let (w, h) = (b.max.x - b.min.x, b.max.y - b.min.y);
+                let (w, h) = (b.max.x.saturating_sub(b.min.x), b.max.y.saturating_sub(b.min.y));
                 [(w.max(h) + 1) * 3 / 2, w.max(h) - w.min(h)]
             }
         };

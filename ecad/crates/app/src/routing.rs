@@ -226,6 +226,7 @@ impl App {
         let fans = self.fanout().is_some_and(Fanout::is_due);
         let lays = self.drawn().is_some_and(crate::stroke::Drawn::is_due);
         self.laying().is_some_and(Laying::is_due) || self.is_matching() || fans || lays || self.rows().is_some_and(Rows::is_due)
+            || self.patterning().is_some_and(crate::pattern::Patterning::is_due)
     }
 
     /// What is being laid, dragged or made longer, other copper that moves aside, and the items
@@ -245,7 +246,7 @@ impl App {
             return Some(Ghost { head, pushed, hidden: &t.hidden, is_ok, is_on: t.is_on });
         }
         let ghost = d.matching.as_ref().map(Matching::ghost).or(d.fanout.as_ref().map(Fanout::ghost));
-        ghost.or(d.rows.as_ref().map(Rows::ghost))
+        ghost.or(d.rows.as_ref().map(Rows::ghost)).or(d.pattern.as_ref().map(crate::pattern::Patterning::ghost))
     }
 
     /// Takes up the tool. If it is in use already, it starts a track where the pointer is, or

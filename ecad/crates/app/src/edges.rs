@@ -10,9 +10,9 @@ const TOLERANCE: f64 = 5_000.0;
 
 /// Draws them into the scene, as shapes of their zones.
 pub(crate) fn add(board: &Board, scene: &mut Scene) {
-    // Those around a flexible part are made by themselves, and more lines there only confuse.
+    // Those around a flexible part and over the back of aluminium are made by themselves, and more lines there only confuse.
     let own = (0..).map(Source::Zone).zip(&board.zones);
-    let mut wanted: Vec<(Source, &Zone)> = own.filter(|(_, z)| is_bare(z) && !ecad_flex::is_edge(&z.name)).collect();
+    let mut wanted: Vec<(Source, &Zone)> = own.filter(|(_, z)| is_bare(z) && !ecad_flex::is_edge(&z.name) && z.name != ecad_metal::AREA).collect();
     for (f, footprint) in (0..).zip(&board.footprints) {
         for (z, zone) in (0..).zip(&footprint.zones).filter(|(_, z)| is_bare(z)) {
             wanted.push((Source::FootprintZone { footprint: f, zone: z }, zone));
@@ -134,7 +134,7 @@ fn ticks(outline: &[Pt]) -> Vec<(Pt, Pt)> {
 
 /// The part of a line that is in the box.
 fn cut(a: Pt, b: Pt, within: Rect) -> Option<(Pt, Pt)> {
-    let ends = [a, b].map(|p| [(p.x - within.min.x) as f64, (p.y - within.min.y) as f64]);
+    let ends = [a, b].map(|p| [f64::from(p.x) - f64::from(within.min.x), f64::from(p.y) - f64::from(within.min.y)]);
     let (w, h) = within.size();
     let [a, b] = crate::loose::clipped(ends, [w as f64, h as f64])?
         .map(|[x, y]| pt(within.min.x + x.round() as i32, within.min.y + y.round() as i32));
@@ -195,7 +195,7 @@ mod tests {
         let found = ticks(&area);
         assert!(found.len() > 30, "{}", found.len());
         for (a, b) in found {
-            let m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+            let m = pt(a.x.midpoint(b.x), a.y.midpoint(b.y));
             assert!(!(10_000_000..=20_000_000).contains(&m.x) || (4_000_000..=5_000_000).contains(&m.y), "{a:?} {b:?}");
             assert!((0..=30_000_000).contains(&m.x) && (0..=10_000_000).contains(&m.y));
         }

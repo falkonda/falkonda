@@ -86,6 +86,7 @@ pub mod exchange;
 mod explain;
 pub mod facts;
 mod fanout;
+mod pattern;
 mod rows;
 mod stroke;
 mod supplies;

@@ -26,18 +26,19 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
 | `ecad why BOARD [PLACE]` | why things are as they are |
 | `ecad simulate BOARD` | volts, amps and heat, how long capacitors last; `--lost NET` tells where a supply loses voltage |
-| `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances; `--board` the same once more with the copper of its board (with the version after 0.7.0) |
-| `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together (with the version after 0.7.0) |
+| `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances; `--board` the same once more with the copper of its board (with the version after 0.8.0) |
+| `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together (with the version after 0.8.0) |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
 | `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
 | `ecad quality BOARD [OTHER]` | whether the tracks are good for currents and signals, and not only allowed; two boards side by side |
 | `ecad pairs BOARD [NET]` | where one line of a pair falls behind, `--mend` puts it right there; `--zigzag` or `--turn 10` against the glass in the board, `--material` for another one |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
-| `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other |
+| `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other. Comes with the version after 0.8.0 |
 | `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
 | `ecad exact BOARD [PIN]` | how exactly it measures voltages, currents, temperatures and weights, and which part is to blame; `--sensor J3="ntc 10k 3950 1%"`, `--warm -20..60`, `--years 5`, `--samples 16`. This comes with the version after 0.8.0 |
 | `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. Comes with the version after 0.7.0 |
+| `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |
@@ -50,6 +51,8 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad probes BOARD` | which nets needles reach to test the finished board, new spots for the others, and a list for the test house |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
 | `ecad swap BOARD` | swaps gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short; `U3A U3C` for just these two |
+| `ecad pattern BOARD D1-D12 rings 8 4` | spreads LEDs or other equal parts evenly, and says how even that is. Comes with the version after 0.8.0 |
+| `ecad aluminium BOARD on` | one layer on aluminium: rules, files and heat; alone it checks what would touch the metal. Comes with the version after 0.8.0 |
 | `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly, with their tracks. Works for schematics too |
 | `ecad repeat BOARD U1` | lays all equal circuits out like the finished one that `U1` is in, with their tracks |
 | `ecad replace SCHEMATIC SDA SCL` | find and replace on all sheets, or in the texts of a board |
@@ -59,7 +62,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad remarks PROJECT` | what people say about the design and what is open; also adds, answers and ticks off |
 | `ecad review PROJECT` | the list to go through before a board is made |
 | `ecad fab BOARD FOLDER` | files for the factory |
-| `ecad build BOARD [OUT.html]` | a page for the browser for soldering by hand: where each part goes, and what is done (after 0.7.0) |
+| `ecad build BOARD [OUT.html]` | a page for the browser for soldering by hand: where each part goes, and what is done (after 0.8.0) |
 | `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader |
 | `ecad parts buy SCHEMATIC` | what the parts cost and who has them, and a list to order by |
 | `ecad parts instead SCHEMATIC U1` | other parts that fit in its place, and what is worse about them |

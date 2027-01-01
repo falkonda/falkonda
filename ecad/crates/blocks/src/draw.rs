@@ -182,7 +182,7 @@ impl Layout {
         let wide = least_width(title, file, ports, &sides);
         let rows: Vec<Nm> = wires().filter(|w| w.2.y == 0).map(|w| w.1.y).collect();
         let columns: Vec<Nm> = wires().filter(|w| w.2.x == 0).map(|w| w.1.x).collect();
-        let middle = pt((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
+        let middle = pt(area.min.x.midpoint(area.max.x), area.min.y.midpoint(area.max.y));
         let middle = pt(middle.x / STEP * STEP, middle.y / STEP * STEP);
         let first = rows.iter().min().map_or(middle.y - 4 * STEP, |y| y - 2 * STEP);
         let last = rows.iter().max().copied().unwrap_or(first);
@@ -282,7 +282,7 @@ impl Layout {
         let mut layout = Layout::free(names.0, names.1, &named);
         let all = layout.drawing(names.0, names.1, Vec::new());
         let all = all.boxes.iter().fold(Rect::EMPTY, |a, b| a.union(*b));
-        let middle = pt((near.min.x + near.max.x) / 2, (near.min.y + near.max.y) / 2);
+        let middle = pt(near.min.x.midpoint(near.max.x), near.min.y.midpoint(near.max.y));
         // Everything stays on the grid if the corner that is looked for is on it.
         let min = pt(all.min.x.div_euclid(STEP) * STEP, all.min.y.div_euclid(STEP) * STEP);
         let at = room.place(all.max - min, middle, pt(0, 0))?;

@@ -251,10 +251,10 @@ impl Moves {
             // Only in line, and as far from it as before.
             let keeps = slides && random.below(2) == 0;
             let at = if side < 2 {
-                let across = if side == 0 { other.max.x - own.min.x } else { other.min.x - own.max.x };
+                let across = if side == 0 { other.max.x.saturating_sub(own.min.x) } else { other.min.x.saturating_sub(own.max.x) };
                 pt(if keeps { place.at.x } else { at.x + across }, at.y + along(random, |p| p.y))
             } else {
-                let across = if side == 2 { other.max.y - own.min.y } else { other.min.y - own.max.y };
+                let across = if side == 2 { other.max.y.saturating_sub(own.min.y) } else { other.min.y.saturating_sub(own.max.y) };
                 pt(at.x + along(random, |p| p.x), if keeps { place.at.y } else { at.y + across })
             };
             out.push((i, Place { at, ..place }));

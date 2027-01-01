@@ -46,7 +46,7 @@ fn show_if_new<'a>(known: &[Choice], choice: &'a Choice) -> Option<&'a Choice> {
 /// A number of copper layers that somebody typed.
 pub fn number(text: &str) -> Result<usize, String> {
     let layers = text.parse().ok().filter(|n: &usize| n.is_multiple_of(2) && (2..=MOST).contains(n));
-    layers.ok_or(format!("expected an even number of layers from 2 to {MOST}, not {text}"))
+    layers.ok_or(format!("expected an even number of layers from 2 to {MOST} or the word aluminium, not {text}"))
 }
 
 /// All layers from the front to the back.

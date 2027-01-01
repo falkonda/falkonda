@@ -26,12 +26,13 @@ impl Field {
 
     /// The middle of a point.
     pub fn at(&self, x: usize, y: usize) -> Pt {
-        self.origin + pt(x as Nm * self.step + self.step / 2, y as Nm * self.step + self.step / 2)
+        let at = |from: Nm, n: usize| (i64::from(from) + n as i64 * i64::from(self.step) + i64::from(self.step) / 2).min(i64::from(Nm::MAX)) as Nm;
+        pt(at(self.origin.x, x), at(self.origin.y, y))
     }
 
     pub fn point(&self, p: Pt) -> Option<(usize, usize)> {
-        let x = usize::try_from((p.x - self.origin.x).div_euclid(self.step)).ok()?;
-        let y = usize::try_from((p.y - self.origin.y).div_euclid(self.step)).ok()?;
+        let x = usize::try_from((i64::from(p.x) - i64::from(self.origin.x)).div_euclid(i64::from(self.step))).ok()?;
+        let y = usize::try_from((i64::from(p.y) - i64::from(self.origin.y)).div_euclid(i64::from(self.step))).ok()?;
         (x < self.w && y < self.h).then_some((x, y))
     }
 }
@@ -71,7 +72,7 @@ impl Bits {
         let mut cuts: Vec<Vec<f64>> = Vec::new();
         for p in &set.polygons {
             let around = Rect::of(p.outline.iter().copied());
-            let row = |y: Nm| (f64::from(y - f.origin.y) / step - 0.5).ceil().clamp(0.0, f.h as f64) as usize;
+            let row = |y: Nm| ((f64::from(y) - f64::from(f.origin.y)) / step - 0.5).ceil().clamp(0.0, f.h as f64) as usize;
             let (first, last) = (row(around.min.y), row(around.max.y));
             if first >= last {
                 continue;
@@ -82,10 +83,10 @@ impl Bits {
                 for (i, a) in ring.iter().enumerate() {
                     let b = ring[(i + 1) % ring.len()];
                     let (a, b) = if a.y < b.y { (*a, b) } else { (b, *a) };
-                    let slope = f64::from(b.x - a.x) / f64::from((b.y - a.y).max(1));
+                    let slope = (f64::from(b.x) - f64::from(a.x)) / (f64::from(b.y) - f64::from(a.y)).max(1.0);
                     for y in row(a.y)..row(b.y) {
-                        let at = f64::from(f.origin.y - a.y) + (y as f64 + 0.5) * step;
-                        cuts[y - first].push(f64::from(a.x - f.origin.x) + at * slope);
+                        let at = (f64::from(f.origin.y) - f64::from(a.y)) + (y as f64 + 0.5) * step;
+                        cuts[y - first].push((f64::from(a.x) - f64::from(f.origin.x)) + at * slope);
                     }
                 }
             }

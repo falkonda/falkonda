@@ -124,7 +124,7 @@ fn along(a: Pt, b: Pt, width: Nm) -> Vec<Rect> {
     let steps = (dx.min(dy) / width.max(100_000) + 1).min(1000);
     let at = |i: Nm| {
         let share = f64::from(i) / f64::from(steps);
-        let one = |a: Nm, b: Nm| a + (f64::from(b - a) * share).round() as Nm;
+        let one = |a: Nm, b: Nm| a + ((f64::from(b) - f64::from(a)) * share).round() as Nm;
         Pt { x: one(a.x, b.x), y: one(a.y, b.y) }
     };
     (0..steps).map(|i| Rect::of([at(i), at(i + 1)]).grown(width / 2)).collect()
