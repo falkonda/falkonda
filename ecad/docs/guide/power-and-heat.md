@@ -44,7 +44,7 @@ On a ground it is the other way round: its voltage rises.
 
 ## What it takes asleep
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 **Asleep** in the list of *Power and thermal analysis* adds up what the board takes while its programs sleep: chips at rest, regulators without a load, lamps and
 resistors that nobody can turn off. You need no program for it, so you see early that a power lamp takes more than all chips together.
@@ -54,7 +54,7 @@ resistors that nobody can turn off. You need no program for it, so you see early
 
 ## How far off is this?
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Below the numbers stands how far off they usually are, for instance "usually 30 % off, at worst 5.5 times". It comes from 45 boards that others built, measured and
 published, each compared with what Falkonda says of the same board. All of them, with their sources and what is weak, are

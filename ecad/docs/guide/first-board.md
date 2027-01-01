@@ -16,7 +16,7 @@ empties.
 
 ## A board from a list
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 You say what the board shall do, and Falkonda makes all of it. You need not draw anything.
 

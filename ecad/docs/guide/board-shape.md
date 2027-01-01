@@ -62,7 +62,7 @@ measure. Measure your module from the middle of one row of pins to that of the o
 
 ## A screw, a display or a finger: 3D models without a part
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Some things are no part of the circuit, but they need room: a screw with its head, a display on a cable, the finger that presses a button.
 

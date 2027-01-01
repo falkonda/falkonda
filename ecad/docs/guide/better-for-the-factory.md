@@ -48,7 +48,7 @@ Good to know:
 
 ## A test frame to print yourself
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![A test frame is made for a board, and the page lists what it finds](../pictures/test-frame.webp)
 
@@ -118,5 +118,5 @@ That only shows it, and `--write` does it.
 | --- | --- |
 | `ecad balance` | `--layers`, `--goal`, `--size` and `--apart` choose for yourself |
 | `ecad probes` | `--list probes.csv` writes the list, `--flying` is for needles that fly |
-| `ecad frame` | `--front` has the needles at the front, `--needles long` is for tall pins, `--without` leaves nets out. *After 0.8.0* |
+| `ecad frame` | `--front` has the needles at the front, `--needles long` is for tall pins, `--without` leaves nets out. *After 0.8.1* |
 | `ecad backdrill` | `--none --write` takes it back |

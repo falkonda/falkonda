@@ -46,7 +46,7 @@ How much a chip bears is taken as usual for chips. If its data sheet says more, 
 
 ## Switch it on and off
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Power cycling: the supply jumps when the plug goes in, and what helps](../pictures/power-cycling.webp)
 
@@ -86,7 +86,7 @@ rest: what a program does, tracks that burn, and what a dying part does to other
 
 ## How long the battery lasts
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Battery life: days, what would help and what empties the battery](../pictures/battery-life.webp)
 
@@ -102,7 +102,7 @@ the router is far.
 
 ## Which solder joints crack
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Which solder joints crack: where the board is used, what goes first, and what helps](../pictures/solder-cracks.webp)
 

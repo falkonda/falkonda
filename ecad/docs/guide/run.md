@@ -72,7 +72,7 @@ evening.
 
 ## The first program
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Your schematic knows already what each pin does. **Generate code** (in the list of *Make*, or a right click on the processor) writes a
 program from it: each pin with the name of its net, lamps, buttons and voltages set up, the chips on the buses with their addresses, and a
@@ -111,17 +111,17 @@ You want to know if a filter filters, long before you place a single part.
 | **Sweep** | From which input voltage on does it work? |
 
 **Want to look closer?** The wheel zooms along the axis. **Scale** above a plot sets from where to where it goes, and whether by powers of ten.
-**Powers of ten along the axis** does the same for time and frequencies. *After 0.8.0*
+**Powers of ten along the axis** does the same for time and frequencies. *After 0.8.1*
 
 **Which value is best?** **Values** tries several values of a part at once and draws all curves. **Tolerances** shows how far real parts move the result, and
 which one matters. So you pay for one good resistor, and not for ten.
 
-Parts without a model get a usual one: diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators. After 0.8.0 also logic,
+Parts without a model get a usual one: diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators. After 0.8.1 also logic,
 converters, batteries, and several transistors in one package. The list at the left says which, and what is not simulated.
 
 ### The model of the maker
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 A usual amplifier is good enough to see whether a filter filters. How near to the supply its output comes, only its maker knows, and many offer a file with
 that (`.lib`, `.mod`, `.cir`, `.sub`).
@@ -136,7 +136,7 @@ Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a ch
 
 ### The same on its board
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same circuit with the copper of the board.
 The list says how far each signal is off, at which pin, and why.
@@ -153,7 +153,7 @@ What else can be tried: [how warm it gets](power-and-heat.md), and [what happens
 
 ## Compare with a measurement
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Save what your oscilloscope or logic analyser shows as a file, and drop it onto the board or the schematic. The measured curves
 lie over the simulated ones. Which channel was where, and when, is found by itself.

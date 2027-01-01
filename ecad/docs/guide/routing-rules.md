@@ -27,7 +27,7 @@ A motor needs wide tracks, and the rest of the board doesn't. A net class is a n
 2. Under **Net classes**, press **New net class** and give it a name, such as "Motor".
 3. Type its sizes. What is grey is as for all nets.
 4. Under **Add nets**, type more names. `USB_*` takes all that begin with USB_.
-5. Pick a colour, if you like. The wires of the schematic and the lines of missing connections take it. *After 0.8.0*
+5. Pick a colour, if you like. The wires of the schematic and the lines of missing connections take it. *After 0.8.1*
 
 **When you need it:** for currents above 1 A, for mains, where the gap has to be wide, and for lines with an impedance.
 

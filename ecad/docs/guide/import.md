@@ -55,7 +55,7 @@ window, or add it with `ecad parts add parts.lib`.
 
 ### P-CAD
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Falkonda reads the text files of P-CAD, not those that it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type, for boards (`.pcb`) and
 schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
@@ -67,7 +67,7 @@ Supply pins that a schematic of P-CAD does not show stand below the drawing, eac
 
 ### LTspice
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Open a schematic (`.asc`), and press **Simulate**: sources, commands and models come along. With a command:
 
@@ -88,7 +88,7 @@ Not taken over: `.step` (the first value counts, others are set with `--step`), 
 
 ### Sprint-Layout
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Open a board of version 6 (`.lay6`). A file with several boards gives a project each. Older boards (`.lay`) open in Sprint-Layout 6, which saves them anew.
 
@@ -98,7 +98,7 @@ Open a board of version 6 (`.lay6`). A file with several boards gives a project 
 
 ### gEDA and Lepton EDA
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 | | File |
 | --- | --- |
@@ -115,7 +115,7 @@ Open the board or the schematic. If both lie in one folder, both come along.
 
 ## Only the factory files are left: Gerber and ODB++
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 The board was made years ago, its design is lost, and only the zip for the factory is there. That is enough for a board that you can open, measure and turn in 3D.
 

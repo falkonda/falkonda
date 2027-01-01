@@ -3,7 +3,7 @@
 The boards are here, and fifty tiny parts lie in bags. Which one goes where, and which way round? Falkonda makes a page for your browser that lies open
 beside the soldering iron.
 
-*This page comes after 0.8.0.*
+*This page comes after 0.8.1.*
 
 ![A line is clicked, and all its places light up on the board](../pictures/soldering-page.webp)
 

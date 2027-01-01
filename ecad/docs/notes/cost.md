@@ -1,6 +1,6 @@
 # What makes a board dear
 
-State: 1 January 2027, comes with the version after 0.8.0. `crates/thrift` (`ecad-thrift`), `ecad cost BOARD`, *Make → Cost check*
+State: 1 January 2027, comes with the version after 0.8.1. `crates/thrift` (`ecad-thrift`), `ecad cost BOARD`, *Make → Cost check*
 (`Command::Cost`, `crates/app/src/cost.rs`).
 
 **How it works**
