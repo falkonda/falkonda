@@ -1,3 +1,5 @@
+(p.sides.is_some()
+                || p.package == package && (has_metal(&p.pins) || !has_metal(&pins)))
 //! Puts together what the table of pins and the drawing of the part say, pin by pin, and keeps
 //! where they differ. A pin is only sure when both say the same.
 
@@ -380,9 +382,7 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
         let mut title = d.title.clone();
         // `MAX488/MAX490` above the numbers in the table tells it better than the top of the page.
         if let Some(l) = list {
-            let said = crate::make::names_in(&title);
-            let own = crate::make::names_in(&l.heading);
-            if !own.is_empty() && !own.iter().all(|n| said.contains(n) && own.len() == said.len()) {
+            if tells_better(&l.heading, &title) {
                 title = format!("{} {package}", l.heading);
             }
         }
@@ -434,6 +434,7 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
         }
         let package = package_of(&l.heading);
         let title = l.heading.clone();
+        let has_metal = |all: &[(Pin, Sure)]| all.iter().any(|p| p.0.number == "EP");
         // Newer sheets have the pins once more at their end.
         let has_all = |p: &Part| {
             let same = |a: &Pin, b: &Pin| {
@@ -798,7 +799,15 @@ pub(crate) fn metal_text<'a>(pages: impl IntoIterator<Item = &'a crate::Page>) -
     out
 }
 
-/// Gives the metal area the name of the pin that it has to be connected to.
+/// Whether the heading of a table names other parts than the title of a drawing. `SGM4041` above a
+/// column for the `SGM4041B/C-ADJ` leaves out what the two kinds are told apart by.
+pub(crate) fn tells_better(heading: &str, title: &str) -> bool {
+    let (own, said) = (crate::make::names_in(heading), crate::make::names_in(title));
+    let is_longer = |n: &String| said.iter().any(|s| s.starts_with(n.as_str()));
+    let is_told = |s: &String| own.iter().any(|n| s.starts_with(n.as_str()));
+    !own.is_empty() && !(own.iter().all(is_longer) && said.iter().all(is_told))
+}
+
 /// The part with its metal area connected as one of these texts says, the first that says it.
 pub(crate) fn with_metal(part: &Part, texts: &[Vec<String>]) -> Part {
     let mut bare = part.clone();
@@ -819,6 +828,7 @@ pub(crate) fn with_metal(part: &Part, texts: &[Vec<String>]) -> Part {
     bare
 }
 
+/// Gives the metal area the name of the pin that it has to be connected to.
 fn connect_metal(part: &mut Part, text: &[String]) {
     for (pin, _) in part.pins.iter_mut().filter(|p| p.0.number == "EP") {
         if !pin.name.contains(char::is_alphanumeric) {

@@ -34,3 +34,5 @@ pub use page::{NotAPdf, Page, Rule, Stroke, Word, read};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod makers;

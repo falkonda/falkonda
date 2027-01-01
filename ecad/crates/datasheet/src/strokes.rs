@@ -154,13 +154,14 @@ fn apart(a: &[Point], b: &[Point], limit: f64) -> f64 {
             let near = b.iter().map(|q| (*p - *q).hypot2()).fold(f64::MAX, f64::min).sqrt();
             sum += near;
             most = most.max(near);
-            if sum > 2.0 * limit * a.len() as f64 {
+            if sum / a.len() as f64 + 0.25 * most > limit {
                 return f64::MAX;
             }
         }
         sum / a.len() as f64 + 0.25 * most
     };
-    one(a, b).max(one(b, a))
+    let there = one(a, b);
+    if there == f64::MAX { there } else { there.max(one(b, a)) }
 }
 
 /// The letter that fits best, and how far it is off. `points` are one capital letter high.
@@ -274,10 +275,9 @@ fn rows(shapes: &[Shape]) -> Vec<Vec<&Shape>> {
     out
 }
 
-/// All words that are drawn with lines.
-pub fn words(page: &Page) -> Vec<Word> {
-    let mut out: Vec<(Word, f64)> = Vec::new();
-    for turns in [0, 1, 3] {
+/// The shapes of a page that can be letters, for each way that text can go.
+fn turned_shapes(page: &Page) -> [(u8, Vec<Shape>); 3] {
+    [0, 1, 3].map(|turns| {
         let strokes: Vec<Stroke> = page
             .strokes
             .iter()
@@ -287,11 +287,37 @@ pub fn words(page: &Page) -> Vec<Word> {
                 is_filled: false,
             })
             .collect();
-        for row in rows(&shapes(&strokes)) {
+        (turns, shapes(&strokes))
+    })
+}
+
+/// All words that are drawn with lines.
+pub fn words(page: &Page) -> Vec<Word> {
+    said(&turned_shapes(page), 1)
+}
+
+/// The same where they are the words of a drawing with sizes. Most pages have none, and the long
+/// words alone tell that quickly.
+pub(crate) fn text(page: &Page) -> Option<Vec<Word>> {
+    let all = turned_shapes(page);
+    let is_it = is_text(&each_way(&all, SHORTEST).into_iter().map(|w| w.0).collect::<Vec<_>>());
+    is_it.then(|| said(&all, 1)).filter(|w| is_text(w))
+}
+
+/// The words in rows of at least so many signs, whichever way they go.
+fn each_way(all: &[(u8, Vec<Shape>)], least: usize) -> Vec<(Word, f64)> {
+    let mut out: Vec<(Word, f64)> = Vec::new();
+    for (turns, shapes) in all {
+        let turns = *turns;
+        for row in rows(shapes) {
             let row = signs(&row);
+            if row.len() < least {
+                continue;
+            }
             let area = row.iter().map(|s| s.0).reduce(|a, b| a.union(b)).unwrap_or_default();
             let high = area.height();
-            let mut found: Option<(Vec<(char, f64)>, f64, f64, f64)> = None;
+            // Its signs, how far they are off, how high they are and where they stand.
+            let mut found = None::<(Vec<(char, f64)>, f64, f64, f64)>;
             // The highest and the lowest sign can be capital letters, small ones, or go below the line.
             for (over, under) in [(1.0, 0.0), (14.0 / HIGH, 0.0), (1.0, 7.0 / HIGH), (14.0 / HIGH, 7.0 / HIGH), (1.0, 4.0 / HIGH), (18.0 / 21.0, 0.0)] {
                 let size = high / (over + under);
@@ -335,7 +361,12 @@ pub fn words(page: &Page) -> Vec<Word> {
             }
         }
     }
-    // The same lines, read the other way round.
+    out
+}
+
+/// The same without those that are other words read the wrong way round.
+fn said(all: &[(u8, Vec<Shape>)], least: usize) -> Vec<Word> {
+    let mut out = each_way(all, least);
     let rooms: Vec<(Rect, f64)> = out.iter().map(|(w, off)| (w.area(), *off)).collect();
     let is_best = |i: usize| {
         rooms.iter().enumerate().all(|(j, (r, off))| {
@@ -371,6 +402,9 @@ fn in_context(text: &str) -> String {
     all.iter().enumerate().map(one).collect()
 }
 
+/// How long the words are at least by which a drawing is known.
+const SHORTEST: usize = 3;
+
 /// Whether these are the words of a drawing with sizes, and not lines that look like letters.
 pub(crate) fn is_text(words: &[Word]) -> bool {
     const USUAL: [&str; 20] = [
@@ -383,4 +417,81 @@ pub(crate) fn is_text(words: &[Word]) -> bool {
         .collect();
     found.dedup_by(|a, b| a.trim_end_matches(['.', ':']) == b.trim_end_matches(['.', ':']));
     found.len() > 1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Writes with the lines of the first letter of each kind, so high, at this place.
+    fn draw(page: &mut Page, text: &str, at: Point, high: f64, wide: f64) {
+        let mut x = at.x;
+        for sign in text.chars() {
+            let line = include_str!("strokes.txt").lines().skip(1);
+            let line = line.filter_map(|l| l.split_once(' ')).find(|l| l.0 == sign.to_string());
+            let lines = line.unwrap_or_else(|| panic!("no {sign}")).1;
+            let scale = high / HIGH;
+            let of = |p: &str| {
+                let (px, py) = p.split_once(',').unwrap();
+                let (px, py): (f64, f64) = (px.parse().unwrap(), py.parse().unwrap());
+                Point::new(x + px * scale * wide, at.y - py * scale)
+            };
+            let all: Vec<Vec<Point>> =
+                lines.split('/').map(|l| l.split(' ').map(of).collect()).collect();
+            let end = all.iter().flatten().map(|p| p.x).fold(x, f64::max);
+            page.strokes.extend(all.into_iter().map(|points| Stroke { points, is_filled: false }));
+            x = end + 0.15 * high;
+        }
+    }
+
+    fn read(page: &Page) -> Vec<String> {
+        let mut all = words(page);
+        all.sort_by(|a, b| a.base.total_cmp(&b.base).then(a.from.total_cmp(&b.from)));
+        all.into_iter().map(|w| w.text).collect()
+    }
+
+    #[test]
+    fn drawn_numbers_keep_all_their_digits() {
+        for (high, wide) in [(5.0, 1.0), (4.0, 0.8), (7.0, 1.15)] {
+            let mut page = Page { size: (612.0, 792.0), ..Page::default() };
+            let all = ["0.95", "2.64", "1.37", "MIN", "MAX", "VIEW", "SEATING"];
+            for (i, text) in all.iter().enumerate() {
+                draw(&mut page, text, Point::new(100.0, 100.0 + 30.0 * i as f64), high, wide);
+            }
+            // The frame around it is no letter.
+            page.strokes.push(Stroke {
+                points: vec![Point::new(80.0, 80.0), Point::new(104.0, 80.0)],
+                is_filled: false,
+            });
+            assert_eq!(read(&page), all, "{high} high, {wide} wide");
+            assert!(is_text(&words(&page)));
+        }
+    }
+
+    #[test]
+    fn a_sign_that_is_no_letter_stays_in_the_number() {
+        let mut page = Page { size: (612.0, 792.0), ..Page::default() };
+        draw(&mut page, "1.2", Point::new(100.0, 100.0), 6.0, 1.0);
+        let end = page.strokes.iter().flat_map(|s| &s.points).map(|p| p.x).fold(0.0, f64::max);
+        let star = [(0.0, 0.0), (4.0, -6.0), (4.0, 0.0), (0.0, -6.0), (2.0, 0.0), (2.0, -6.0)];
+        let points = star.map(|(x, y)| Point::new(end + 1.0 + x, 100.0 + y)).to_vec();
+        page.strokes.push(Stroke { points, is_filled: false });
+        let found = read(&page);
+        assert!(!found.iter().any(|t| t == "1.2"), "{found:?}");
+    }
+
+    #[test]
+    fn a_drawing_without_words_is_no_text() {
+        let mut page = Page { size: (612.0, 792.0), ..Page::default() };
+        draw(&mut page, "12", Point::new(100.0, 100.0), 6.0, 1.0);
+        assert!(!is_text(&words(&page)));
+        assert!(words(&Page::default()).is_empty());
+    }
+
+    #[test]
+    fn letters_that_look_alike_go_by_their_neighbours() {
+        assert_eq!(in_context("O.5O"), "0.50");
+        assert_eq!(in_context("B0TT0M"), "BOTTOM");
+        assert_eq!(in_context("MI1"), "MI1");
+    }
 }

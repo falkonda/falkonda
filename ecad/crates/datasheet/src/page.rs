@@ -281,8 +281,7 @@ impl Sheet {
         let mut words = words(letters);
         words.iter_mut().for_each(|w| set_bars(w, &page));
         page.words = words.into_iter().map(|w| w.0).collect();
-        let drawn = crate::strokes::words(&page);
-        if crate::strokes::is_text(&drawn) {
+        if let Some(drawn) = crate::strokes::text(&page) {
             page.words.extend(drawn);
             page.words.sort_by(|a, b| {
                 let line = |w: &Word| (w.turns, (w.base / 1.5).round() as i64);

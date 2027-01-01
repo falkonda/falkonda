@@ -389,10 +389,10 @@ fn starts_again(t: &Table, c: &Columns, lists: &[PinList]) -> bool {
 }
 
 /// `PIN(1) SAMD2xE` without the number of a note, which may stand over any of the columns.
-fn unnoted(heading: &String) -> String {
+fn unnoted(heading: &str) -> String {
     let is_note = |w: &&str| w.len() == 1 && w.bytes().all(|b| b.is_ascii_digit());
     let words: Vec<&str> = heading.split(' ').filter(|w| !is_note(w)).collect();
-    if words.is_empty() { heading.clone() } else { words.join(" ") }
+    if words.is_empty() { heading.to_owned() } else { words.join(" ") }
 }
 
 /// `P47*1` without the mark of a note.
@@ -500,7 +500,7 @@ pub fn lists(tables: &[Table]) -> Vec<PinList> {
         let goes_on = last.is_some_and(|(before, count)| {
             let headings = out[out.len() - count.min(out.len())..].iter().map(|l| &l.heading);
             count == many
-                && (c.head == 0 || headings.map(unnoted).eq(c.numbers.iter().map(|n| unnoted(&n.1))))
+                && (c.head == 0 || headings.map(|h| unnoted(h)).eq(c.numbers.iter().map(|n| unnoted(&n.1))))
                 // Below the same heading, another package starts from 1 again.
                 && (c.head == 0 || !starts_again(t, &c, &out[out.len() - count..]))
                 && t.page <= before.page + 1

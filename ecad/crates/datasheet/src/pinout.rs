@@ -442,7 +442,7 @@ pub(crate) fn title(
     below.sort_by(|a, b| a.base.total_cmp(&b.base));
     // The one above belongs to the drawing above.
     let is_figure = |p: &&Word| p.text.starts_with("Figure ");
-    if lines.last().is_some_and(|p| is_figure(&p))
+    if lines.last().is_some_and(|p| is_figure(p))
         && let Some(own) = below.first().copied().filter(is_figure)
     {
         return own.text.clone();
