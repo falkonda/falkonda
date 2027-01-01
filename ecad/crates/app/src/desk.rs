@@ -34,6 +34,7 @@ pub enum Call {
     SaveBattery(PathBuf),
     SaveCracks(PathBuf),
     SaveCycles(PathBuf),
+    SaveExact(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -273,6 +274,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveCycles(path));
             }
+            Call::SaveExact(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveExact(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -480,6 +485,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save all curves");
                     let dialog = dialog.set_file_name(format!("{name}-power-cycling.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveCycles));
+                }
+                Request::NameExact(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save how exactly it measures");
+                    let dialog = dialog.set_file_name(format!("{name}.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveExact));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

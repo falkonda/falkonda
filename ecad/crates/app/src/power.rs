@@ -1,7 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
-use ecad_say::Said;
+use ecad_say::{Said, Say};
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -410,6 +410,7 @@ impl App {
             (self.battery.open, Command::Battery),
             (self.cracks.open, Command::Cracks),
             (self.cycling.open, Command::Cycle),
+            (self.exact.open, Command::Exact),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
@@ -454,6 +455,9 @@ impl App {
         }
         if self.cracks.open && keep != Command::Cracks {
             self.cracks_or_not();
+        }
+        if self.exact.open && keep != Command::Exact {
+            self.exact_or_not();
         }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();

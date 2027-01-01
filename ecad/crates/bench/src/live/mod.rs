@@ -33,6 +33,8 @@ pub use ecad_air::handset::Kind as BlueKind;
 pub use find::{is_program, programs_near};
 pub use hands::{Knob, STEPS, Touch};
 pub(crate) use wired::is_known as is_wired;
+pub(crate) use formula::Bit;
+pub(crate) use wired::Fit;
 pub use mark::{Likeness, Mark};
 pub use motor::{Sort, Turning};
 pub use ecad_chips::{Edge, Feel, Screen};

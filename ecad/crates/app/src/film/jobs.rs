@@ -79,6 +79,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Cracks => (4.6, "Say where the board is used. The joint that cracks first stands on top, with what helps.", cracks),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Battery => (4.6, "The board sleeps and wakes, and its battery empties. The bars say by what.", battery),
+        Command::Exact => (4.4, "How far off the number can be, and how much less with a better part.", exact),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Measured => (4.4, "What you measured goes over the simulation, and it says why it differs.", measured),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
@@ -1307,6 +1308,26 @@ fn cycling(s: &mut Stage) {
     s.line(&all, WIRE + 0.4, good());
     if wide > 78.0 {
         s.line(&[[80.0, 64.0], [80.0, 71.0]], 1.2, theme::WARNING);
+    }
+}
+
+fn exact(s: &mut Stage) {
+    // A scale with the number, and around it how far off it can be. Then the part with the longest line is replaced.
+    let wide = s.since(0.3, 0.9) * (1.0 - 0.72 * s.since(2.4, 0.9));
+    s.line(&[[14.0, 30.0], [126.0, 30.0]], 1.0, theme::CONTROL);
+    for i in 0..=8 {
+        let x = 14.0 + 14.0 * i as f32;
+        s.line(&[[x, 30.0], [x, if i % 4 == 0 { 22.0 } else { 26.0 }]], 1.0, theme::QUIET);
+    }
+    if wide > 0.0 {
+        s.line(&[[70.0 - 44.0 * wide, 30.0], [70.0 + 44.0 * wide, 30.0]], 4.0, good());
+    }
+    s.line(&[[70.0, 18.0], [70.0, 36.0]], 1.6, theme::TEXT);
+    for (i, (name, part, after)) in [("Reference", 1.0, 0.1), ("Resistor", 0.3, 0.3), ("Amplifier", 0.16, 0.16)].into_iter().enumerate() {
+        let y = 54.0 + 20.0 * i as f32;
+        s.words([14.0, y - 4.0], name, 9.0, theme::QUIET);
+        let now = (part + (after - part) * s.since(2.4, 0.9)) * s.since(0.5 + 0.2 * i as f32, 0.7);
+        s.line(&[[68.0, y], [68.0 + 58.0 * now.max(0.01), y]], 3.0, if i == 0 && s.since(2.4, 0.9) < 1.0 { theme::WARNING } else { good() });
     }
 }
 

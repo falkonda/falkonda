@@ -380,6 +380,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         ],
     ),
     (
+        Command::Exact,
+        &[],
+        &["Error budget", "Accuracy", "Precision", "Tolerance analysis", "Worst case", "Uncertainty", "Offset", "Drift", "Noise floor", "Resolution", "ENOB", "ADC error", "Sensor", "Calibration", "Temperature sensor", "Thermistor", "Load cell", "Shunt"],
+    ),
+    (
         Command::Shocks,
         &[],
         &["ESD", "Static discharge", "Electrostatic discharge", "Lightning", "Surge", "TVS diode", "IEC 61000-4-2", "Protection", "Flyback diode", "Freewheeling diode", "Snubber", "Back EMF"],
@@ -746,6 +751,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Ages, &[], &["What ages, and when", "How long does it last", "Years", "Old", "Warranty"]),
     (Command::Battery, &[], &["What empties the battery", "Empty battery"]),
     (Command::Cracks, &[], &["Joints that crack"]),
+    (Command::Exact, &[], &["How exactly it measures"]),
     (Command::Analyzer, &[], &["Measure antennas and lines, as a network analyzer does", "Range of the radio", "Wi-Fi", "WLAN", "Bluetooth", "NFC"]),
     (Command::Space, &[], &["Picture", "Look at the board", "See the board in 3D", "Show the board in 3D, or flat again"]),
     (Command::Fit, &[], &["See everything", "Whole board", "Overview", "Show the whole board"]),

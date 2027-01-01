@@ -219,6 +219,30 @@ The list says how far each signal is off, at which pin, and why.
 
 **When you need it:** the circuit worked on the page, and the finished board doesn't do quite the same.
 
+## How exactly it measures
+
+*Comes after 0.8.1.*
+
+**Measurement accuracy** (`Alt M`, or in the list of *Simulate*) lists everything that your board measures, such as a voltage
+behind a divider, a current through a shunt, a thermistor or a load cell, and how far off each number can be: "±0.4 °C, half of it
+from the reference".
+
+![How exactly it measures: a battery voltage, and which part makes most of the error](../pictures/measurement-accuracy.webp)
+
+- It finds them by itself, from the converter back to the plug or the sensor.
+- A click on a line opens it: how good it is when new, what is left if your program is set right at two points, its noise, and
+  each part with its share of the error, the largest first. Below is what a better part brings, and the line for your program.
+- **Around it**, **For** and **Mean of** are the warmth around the board, its years, and how many samples your program takes the mean of.
+- What hangs at a plug can't be seen on a board. Type it at **Sensor**, such as `ntc 10k 3950 1%`, `pt1000`, `bridge 2mV/V 5kg` or
+  `amps`, and the number is in °C, kg or A. It is kept in the field `Sensor` of the plug.
+- **Always the same number** warns of a pin that looks at a part of the very supply that the converter goes by.
+- If a data sheet tells more than the app knows, write it into the field `Figures` of the part, such as `vos=-~-~0.00005 drift=1e-7`.
+
+997 of 1,000 boards are no further off than that, if each part keeps its promise. Noise that tracks beside it bring in isn't counted. If
+figures of a part are not compared with its data sheet yet, it says so.
+
+As a command: `ecad exact board.kicad_pcb`, and for one pin all about it: `ecad exact board.kicad_pcb U1.PA0 --sensor J3="ntc 10k 3950 1%"`.
+
 ## Is it true?
 
 It is as true as what is known about the parts. Falkonda knows the common ones from their data sheets, and says "typical" or "guessed" where it doesn't. What a

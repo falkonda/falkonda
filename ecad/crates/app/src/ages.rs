@@ -277,7 +277,12 @@ impl App {
     }
 }
 
-fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
+pub(crate) fn capital(words: &str) -> String {
+    let mut letters = words.chars();
+    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
+}
+
+pub(crate) fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
     *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::BODY, color)) + GAP;
 }
 

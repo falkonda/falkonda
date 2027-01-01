@@ -177,6 +177,8 @@ pub enum Request {
     NameTable(String),
     /// Wants a file for the list of broken parts, as `Event::SaveFaults`. With a name to start with.
     NameFaults(String),
+    /// Wants a file for all about one measurement, as `Event::SaveExact`. With a name to start with.
+    NameExact(String),
     /// Wants a file for the list of what ages, as `Event::SaveAges`. With a name to start with.
     NameAges(String),
     /// The same for what empties the battery, as `Event::SaveBattery`.
@@ -221,7 +223,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | Listed | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Cost | Program | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+                || matches!(self, Balance | Backdrill | Cost | Program | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
 
@@ -241,7 +243,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+            || matches!(self, Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -484,6 +486,7 @@ pub struct App {
     pub battery: crate::battery::Page,
     pub cracks: crate::cracks::Page,
     pub cycling: crate::cycling::Page,
+    pub exact: crate::exact::Page,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
@@ -721,6 +724,7 @@ impl App {
             battery: Default::default(),
             cracks: Default::default(),
             cycling: Default::default(),
+            exact: Default::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
@@ -981,6 +985,7 @@ impl App {
         self.forget_battery();
         self.forget_cracks();
         self.forget_cycling();
+        self.forget_exact();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
@@ -1426,6 +1431,7 @@ impl App {
             Command::Battery => self.battery_or_not(),
             Command::Cracks => self.cracks_or_not(),
             Command::Cycle => self.cycling_or_not(),
+            Command::Exact => self.exact_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Measured => self.measured_or_not(),
@@ -1520,7 +1526,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1566,7 +1572,7 @@ impl App {
             self.tell(say!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1722,6 +1728,7 @@ impl App {
         self.look_at_battery();
         self.look_at_cracks();
         self.look_at_cycling();
+        self.look_at_exact();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_returns();
@@ -1850,6 +1857,7 @@ impl App {
             Event::SaveBattery(file) => self.save_battery(file),
             Event::SaveCracks(file) => self.save_cracks(file),
             Event::SaveCycles(file) => self.save_cycles(file),
+            Event::SaveExact(file) => self.save_exact(file),
             Event::Cards(cards) => self.cards = Some(cards),
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
@@ -2010,6 +2018,7 @@ impl App {
             || self.battery.is_typing()
             || self.cost.as_ref().is_some_and(|c| c.is_typing())
             || self.cracks.is_typing()
+            || self.exact.is_typing()
             || self.plots.is_typing()
             || self.loops.is_typing()
             || self.switch_on.is_typing()
@@ -2188,7 +2197,7 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.ages.is_typing() || self.battery.is_typing() || self.cracks.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.battery.is_typing() || self.cracks.is_typing() || self.exact.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_pattern()
@@ -2318,6 +2327,7 @@ impl App {
             (true, _) => return,
             (_, Key::Mouse(4)) if Command::SheetAbove.fits(self.doc.as_ref()) => Command::SheetAbove,
             (_, Key::Mouse(5)) if Command::OpenSheet.fits(self.doc.as_ref()) => Command::OpenSheet,
+            (_, Key::Letter('m')) if mods.alt => Command::Exact,
             (_, Key::Letter('m')) if mods.shift => Command::Arrange,
             (_, Key::Letter('m')) => Command::Move,
             (_, Key::Letter('r')) if mods.alt => Command::TurnView,
@@ -2432,8 +2442,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Cracks, Cycle, Encase, FirstOn, Live, Misuse, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Cracks, Cycle, Encase, Exact, FirstOn, Live, Misuse, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }

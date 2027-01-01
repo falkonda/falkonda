@@ -273,6 +273,7 @@ commands! {
     Conducted "Conducted emissions" "Alt F10" Simulate Quiet Board Parts "Noise on the supply cable against CISPR and FCC, and the filter for it",
     Misuse "Misuse analysis" "" Simulate Wrong Board Parts "A battery turned round, 24 V into the 5 V plug, a short: what dies, what saves",
     Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",
+    Exact "Measurement accuracy" "Alt M" Simulate Scales Board Parts "How far off a measured weight, temperature or current is, and through what",
     Ages "Lifetime" "Alt A" Simulate Hourglass Board Parts "What ages, and when: relays, fans, batteries, lamps, memories",
     Battery "Battery life" "Alt B" Simulate Battery Board Parts "How many days a battery lasts with the real program, and what empties it",
     Cracks "Solder joint fatigue" "Alt J" Simulate Crack Board Parts "Which joints crack first from warmth, shaking and falls, and what helps",

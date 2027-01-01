@@ -239,6 +239,7 @@ Words in capitals are yours to fill in. What says *After 0.8.1* comes with the v
 | `ecad simulate BOARD` | volts, amps and heat of the whole board, what it takes asleep, and how far off such numbers usually are; `--lost NET` tells where a supply loses voltage |
 | `ecad live BOARD STEP` | runs the board as if it lay on the table: which lamps shine, what turns. Also `stop "LED falls"`, `stop main.c:42`, and `--gdb` for debuggers, *after 0.8.1* |
 | `ecad cycle BOARD` | what fails when the board is switched on slowly, plugged in live, unplugged, and plugged in again; `--program FILE`, `--table FILE`. *After 0.8.1* |
+| `ecad exact BOARD [PIN]` | how exactly it measures voltages, currents, temperatures and weights, and which part is to blame; `--sensor J3="ntc 10k 3950 1%"`, `--warm -20..60`, `--years 5`, `--samples 16`. *After 0.8.1* |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. |
 | `ecad misuse BOARD` | what survives a battery turned round, the wrong supply or a short at each plug, and which small circuit saves it; `--draw` puts it into the schematic. *After 0.8.1* |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. |
