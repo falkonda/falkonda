@@ -9,12 +9,12 @@ use crate::solid::Outline;
 use crate::tidy::Tidy;
 use crate::world::Piece;
 use ecad_board::{Board, NetId};
-use ecad_connect::Gap;
+use ecad_connect::{Gap, Joins, may_lose_copper};
 use ecad_fill::filled;
 use ecad_geom::Vec2;
 use ecad_poly::{Polygon, PolySet};
-use ecad_rules::Rules;
-use std::collections::BTreeSet;
+use ecad_rules::{Item, Rules};
+use std::collections::{BTreeSet, HashMap};
 
 /// What a board looks like with its planes filled.
 pub struct Seen {
@@ -43,13 +43,20 @@ pub fn look<'a>(router: &mut Router<'a>, tidy: &Tidy<'a>, board: &Board, rules: 
         }
     }
     let nets: BTreeSet<NetId> = gaps.iter().map(|g| g.net).collect();
+    // A pin that keeps no copper on inner layers has only a hole there if no plane comes close enough to its middle.
+    let joins = Joins::of(&board);
+    let pads: HashMap<_, Item> = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (p.node, Item::Pad(f, p)))).collect();
+    let is_bare = |pin: u32, layer| {
+        let pad = task.pins[pin as usize].node.and_then(|n| pads.get(&n).map(|&p| (n, p)));
+        pad.is_some_and(|(n, p)| may_lose_copper(p, layer) && joins.of_hole(n).none.contains(layer))
+    };
     for net in nets {
         let pieces = |zone: usize, layer| {
             let fills = board.zones[zone].fills.iter().filter(|f| f.layer == layer);
             let polygons = fills.map(|f| Polygon { outline: ecad_shape::item::ring_of(&f.outline), holes: Vec::new() });
             polygons.map(|p| Outline::new(&PolySet { polygons: vec![p] })).collect()
         };
-        router.correct(net.0, pieces);
+        router.correct(net.0, pieces, is_bare);
     }
     gaps.retain(|g| task.plan.counts(g.ends[0].at, g.ends[1].at));
     let mut bridges = bridges(router.task, &board, tidy);

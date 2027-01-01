@@ -94,8 +94,8 @@ pub struct Sheet {
 impl Sheet {
     /// Takes away the points and spokes where the real copper is not, though nothing is in its way, and points between two of
     /// its pieces that are closer to each other than a step. Gives how many there were. The net itself must not be counted in
-    /// the maps.
-    pub fn correct(&mut self, maps: &Maps, real: &[Outline]) -> usize {
+    /// the maps. Pins that are `bare` have no copper on the layer after all, so nothing joins them there.
+    pub fn correct(&mut self, maps: &Maps, real: &[Outline], bare: impl Fn(u32) -> bool) -> usize {
         let grid = &maps.grid;
         let cells = maps.on(self.map, self.layer);
         let is_free = |n: usize| cells.is_open(n, self.net) && cells.uses(n) == 0;
@@ -134,7 +134,8 @@ impl Sheet {
         }
         self.spokes.retain(|s| {
             let has_copper = |&n: &u32| real.iter().any(|r| r.contains(grid.point(n as usize)));
-            let is_there = !s.nodes.iter().all(|&n| is_free(n as usize)) || s.nodes.iter().all(has_copper);
+            let is_there = !bare(s.pin) && (!s.nodes.iter().all(|&n| is_free(n as usize)) || s.nodes.iter().all(has_copper));
+
             count += !is_there as usize;
             is_there
         });

@@ -116,16 +116,24 @@ How it is measured, and the numbers: `autorouter-tests.md`.
   `ends::trim` has to know them, or it cuts off what ends there.
 - Tried and dropped: both balls of a pair down or both on top (cute: 2 open); a rough plan of layers and lanes for the whole board first (it found the same fights as the first rounds,
   only later).
+- To leave such a via on another layer costs as much as any other via (`Pin.home`, `fanout::mark`). When it cost nothing, lines went down only because there was one already: BeagleBone
+  Black 821 vias without those of the ground instead of 752 (643 as laid by a person). What no second layer uses goes away at the end (`fanout::drop_idle`).
+- The vias can shut others in: a supply without a plane is often too wide to pass between two of them. `unwalled` asks after the leading out which nets can't be joined now but could without it,
+  and takes the vias around their balls away, further around each time, four times at most.
+
 - Pairs that find no way as a pair are planned again as two single lines, with all others still there. Before, they only got their turn when everybody else had settled.
+  Only on huge boards (`Task::is_huge`): on the BeagleBone Black most of them find a way together later, and three pairs went apart for nothing.
 
 ## A better way at the expense of others (`trade`)
 - When ways get better, each net looks only between all others. So a line stays below the board because of a neighbour that could just as well go elsewhere. Now a net that would have a much better way alone gets it, up to ten others in its way look for a new one, and all that is kept only if the sum is better.
 - (`buses.rs`: places close to a line are counted, not collected again for each. On two-layer boards with a plug of 40 pins that had taken 6 s of 7.)
 - It is worth most on full boards (BeagleBone Black: 1,157 to 1,114 vias, 25 s) and may look at no more than twice as many points as all before it.
-- Vias in fast signals below large chips are still behind people: 285 beside 218 there, 660 beside 382 on BeagleBone AI. The rounds that look for room decide which layer a line is on, with cheap vias, and what comes after moves few of them.
+- Vias in fast signals below large chips are still behind people: 263 beside 218 there. The rounds that look for room decide which layer a line is on, with cheap vias, and what comes after moves few of them.
 - Trap: on a full board a few nets are in conflict all the time (their leads stand too close to something). `fighting` found them after each try and sent them looking too, so no trade was ever kept there: 0 of 197 on the BeagleBone Black, 84 of 208 since they are left alone.
 - Before it, `fight_for_better`: the first fight is fought at other prices (each ball of a large chip goes down for nearly nothing, a via of a fast signal is only twice as dear), and no net can leave its place alone afterwards. So all that would have a better way without the others (from 20 nets on) are taken out and fight once more at the real prices, where a via of a fast signal is worth 30 mm. It stays only if all of it together costs less and nothing more is open.
-- Tried and left out: a layer chosen for each line of a group beforehand, by crossings and vias needed. Groups lay more side by side (69 % instead of 55 % on the BeagleBone Black) but lines took more vias to get to their layer, and something stayed open.
+- If up to eight more connections are missing after that fight, they get room one by one (`make_room_singly`). One line that was left over gave up what 180 others had gained.
+- Tried and left out: a layer chosen
+ for each line of a group beforehand, by crossings and vias needed. Groups lay more side by side (69 % instead of 55 % on the BeagleBone Black) but lines took more vias to get to their layer, and something stayed open.
 
 ## Vias in pads
 - Open holes only stand in pads that lead heat away: large ones of chips, transistors and LEDs, and tabs that are more than twice as large as the other pads of their part. All other pads only hold a part (`Pin.keeps_solder`, `find_cold_pads`), and a hole would draw their solder off, however large they are. Touch keys and the like, where the solder mask is closed, may have holes: nothing is soldered there (issue5093 has eight that can be reached no other way). Contacts of plugs at the edge of a board have none either. Before, capacitors, diodes and the contacts of a USB plug got some (`quality` counts them).

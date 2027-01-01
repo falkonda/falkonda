@@ -28,6 +28,7 @@ mod cut;
 mod ends;
 mod fewer;
 mod trade;
+mod unwalled;
 pub mod cuts;
 pub mod exits;
 pub mod fanout;
@@ -169,6 +170,7 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
         let (plans, notes) = wishes.plans(board, rules);
         let mut out = Outcome { notes, ..Outcome::default() };
         let whole = board;
+        let mut led = Vec::new();
         let mut board = Cow::Borrowed(board);
         let count = plans.len();
         for (i, plan) in plans.into_iter().enumerate() {
@@ -180,6 +182,7 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
             if i == 0 && let Some((with, again, first)) = with_first_ways(&board, &task, rules) {
                 board = Cow::Owned(with);
                 task = again;
+                led = first.vias.clone();
                 out.copper = first;
             }
             let is_short = is_short && (task.layers.len() == 1 || task.nets.iter().zip(0..).any(|(n, i)| n.pins.len() > 1 && task.widest_gap(i) >= task.plan.through()));
@@ -197,6 +200,9 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
             out.copper.vias.extend(found.copper.vias);
             out.short_vias.extend(found.short_vias);
             out.open = found.open;
+            if i + 1 == count {
+                fanout::drop_idle(whole, &mut out.copper, &led);
+            }
             if i + 1 == count && out.wanted > 0 {
                 stitch::add_ground_vias(whole, rules, &plan, watch, &mut out);
             }
@@ -212,11 +218,20 @@ pub fn with_first_ways(board: &Board, task: &Task, rules: &Rules) -> Option<(Boa
     let mut first = stitch::first_ways_down(board, task, rules);
     let mut with = board.clone();
     first.add_to(&mut with).ok()?;
-    let mut now = (!first.vias.is_empty()).then(|| Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
-    let more = fanout::lead_out(now.as_ref().unwrap_or(task));
+    let planned = |with: &Board| Task::planned(with, rules, &Places::new(with), task.plan.clone());
+    let mut now = (!first.vias.is_empty()).then(|| planned(&with));
+    let before = now.as_ref().unwrap_or(task);
+    let mut more = fanout::lead_out(before);
     if !more.tracks.is_empty() {
-        more.add_to(&mut with).ok()?;
-        now = Some(Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
+        let led = unwalled::without_walls(before, &mut more, |more| {
+            let mut led = with.clone();
+            more.add_to(&mut led).ok()?;
+            let mut task = planned(&led);
+            fanout::mark(&mut task, more);
+            Some((led, task))
+        })?;
+        now = Some(led.1);
+        with = led.0;
         first.tracks.extend(more.tracks);
         first.vias.extend(more.vias);
     }
@@ -465,7 +480,8 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
     }
     // Pairs that find no way together still need one for each line, and not only once all others lie fast.
     let lost: BTreeSet<usize> = links.iter().filter(|l| router.missing_of(l.net) > 0).map(|l| l.pair).collect();
-    if !lost.is_empty() && !router.is_stopped() {
+    // On smaller boards most of them find one later, when those in their way go elsewhere.
+    if !lost.is_empty() && whole.is_huge() && !router.is_stopped() {
         let mut made = whole.clone();
         thin.iter().chain(&thinner).for_each(|&p| _ = made.pairs[p].slim());
         never.iter().chain(&lost).for_each(|&p| made.pairs[p].is_apart = true);

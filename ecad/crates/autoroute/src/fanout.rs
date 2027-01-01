@@ -3,11 +3,16 @@
 //!
 //! The search for ways finds this pattern only by accident, as each via for itself looks just as good beside it.
 
-use crate::Copper;
+use crate::solid::point_to_side;
+use crate::{Copper, NewTrack, NewVia};
 use crate::balls::Site;
 use crate::task::{Pin, Task};
 use crate::world::{Piece, World};
-use ecad_geom::Vec2;
+use ecad_board::{Board, Layer, NetId};
+
+
+use ecad_geom::{Pt, Vec2};
+
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// A ball that needs a way down.
@@ -138,6 +143,37 @@ fn share(balls: &[Ball], count: usize) -> Vec<Option<usize>> {
         }
     }
     has
+}
+
+/// Says of the vias in a task that lead balls out where their tracks are.
+pub fn mark(task: &mut Task, led: &Copper) {
+    let mut home: HashMap<Pt, u32> = HashMap::new();
+    for t in &led.tracks {
+        let layer = task.layers.iter().position(|l| *l == t.layer).map_or(0, |l| 1 << l);
+        [t.a, t.b].iter().for_each(|&p| *home.entry(p).or_default() |= layer);
+    }
+    let vias: HashSet<(u32, Pt)> = led.vias.iter().map(|v| (v.net.0, v.at)).collect();
+    for i in 0..task.pins.len() {
+        let (net, at) = (task.on_board(task.pins[i].net), task.pins[i].center.round());
+        if !task.pins[i].is_pad && task.pins[i].layers().count_ones() > 1 && vias.contains(&(net, at)) {
+            task.pins[i].home = home.get(&at).copied().unwrap_or(0);
+        }
+    }
+}
+
+/// Takes away the vias of `first` from all copper that is new on a board if no second layer uses them, and the tracks that lead to
+/// them only. Gives how many there were.
+pub fn drop_idle(board: &Board, copper: &mut Copper, first: &[NewVia]) -> usize {
+    let first: HashSet<(NetId, Pt)> = first.iter().map(|v| (v.net, v.at)).collect();
+    let has_plane: HashSet<NetId> = board.zones.iter().map(|z| z.net).collect();
+    let mut tracks: HashMap<NetId, Vec<&NewTrack>> = HashMap::new();
+    copper.tracks.iter().for_each(|t| tracks.entry(t.net).or_default().push(t));
+    let touching = |v: &NewVia| -> Vec<Layer> { tracks.get(&v.net).into_iter().flatten().filter(|t| point_to_side(v.at.vec(), t.a.vec(), t.b.vec()) < (v.width + t.width) as f64 / 2.0).map(|t| t.layer).collect() };
+    let is_idle = |v: &NewVia| first.contains(&(v.net, v.at)) && !has_plane.contains(&v.net) && touching(v).into_iter().collect::<HashSet<_>>().len() < 2;
+    let idle: HashMap<Pt, usize> = copper.vias.iter().filter(|v| is_idle(v)).map(|v| (v.at, touching(v).len())).collect();
+    copper.vias.retain(|v| !idle.contains_key(&v.at));
+    copper.tracks.retain(|t| ![t.a, t.b].iter().any(|p| idle.get(p) == Some(&1)));
+    idle.len()
 }
 
 /// Short tracks and vias for the balls of all chips that have [places](Site) for them.
@@ -313,31 +349,78 @@ mod tests {
     /// A chip with ten rows of ten balls on a board with four layers. `net` names the net of a ball, and each net has another pad
     /// far away from the chip.
     fn led(turn: f64, net: impl Fn(i32, i32) -> String) -> (Task, Copper) {
+        let board = chip(turn, &net, &net);
+        let task = task(&board);
+        let copper = lead_out(&task);
+        (task, copper)
+    }
+
+    fn task(board: &Board) -> Task {
+        let places = Places::new(board);
+        Task::new(board, &Rules::load(board, &places), &places)
+    }
+
+    /// The same with other nets at the `far` pads.
+    fn chip(turn: f64, net: impl Fn(i32, i32) -> String, far: impl Fn(i32, i32) -> String) -> Board {
         let at = |i: i32, k: i32| (i as f64 * 0.8 - 3.6, k as f64 * 0.8 - 3.6);
         let mut balls = String::new();
         let mut pads = String::new();
         for (i, k) in (0..100).map(|n| (n % 10, n / 10)) {
-            let ((x, y), net) = (at(i, k), net(i, k));
+            let ((x, y), net, far) = (at(i, k), net(i, k), far(i, k));
+            // Too far apart to be a chip with many balls, too.
+            let (right, down) = (i as f64 * 1.4, k as f64 * 1.4);
             balls += &format!(r#"(pad "{i}.{k}" smd circle (at {x} {y} {turn}) (size 0.4 0.4) (layers "F.Cu") (net "{net}") (uuid "b{i}.{k}"))"#);
-            pads += &format!(r#"(pad "{i}.{k}" smd rect (at {i} {k}) (size 0.3 0.3) (layers "F.Cu") (net "{net}") (uuid "p{i}.{k}"))"#);
+            pads += &format!(r#"(pad "{i}.{k}" smd rect (at {right} {down}) (size 0.3 0.3) (layers "F.Cu") (net "{far}") (uuid "p{i}.{k}"))"#);
         }
         let text = format!(
             r#"(kicad_pcb (version 20260710) (generator "x") (layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
             (gr_rect (start 0 0) (end 40 20) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts") (uuid "r"))
             (footprint "BGA" (layer "F.Cu") (uuid "U") (at 10 10 {turn}) (property "Reference" "U1" (at 0 0) (layer "F.SilkS")) {balls})
-            (footprint "P" (layer "F.Cu") (uuid "J") (at 25 5) (property "Reference" "J1" (at 0 0) (layer "F.SilkS")) {pads}))"#
+            (footprint "P" (layer "F.Cu") (uuid "J") (at 25 4) (property "Reference" "J1" (at 0 0) (layer "F.SilkS")) {pads}))"#
         );
         let mut board = Board::parse(text).unwrap();
         let settings = serde_json::json!({
-            "board": {"design_settings": {"rules": {"min_track_width": 0.1, "min_clearance": 0.1}}},
+            "board": {"design_settings": {"rules": {"min_track_width": 0.1, "min_clearance": 0.1, "min_via_diameter": 0.4, "min_through_hole_diameter": 0.2, "min_hole_clearance": 0.1}
+}},
             "net_settings": {"classes": [{"name": "Default", "clearance": 0.1, "track_width": 0.1, "via_diameter": 0.45, "via_drill": 0.2}], "meta": {"version": 3}}
         });
         board.beside.settings = Some(settings.to_string().into());
-        let places = Places::new(&board);
-        let task = Task::new(&board, &Rules::load(&board, &places), &places);
-        let copper = lead_out(&task);
-        (task, copper)
+        board
     }
+
+    /// The via of a ball is no reason to go down, and nobody needs it then.
+    #[test]
+    fn a_via_that_is_there_already_is_not_free() {
+        // Only one ball of the second row is connected, and there is room for its track between two others.
+        let far = |i: i32, k: i32| if (i, k) == (0, 5) { "N8.5".into() } else { format!("F{i}.{k}") };
+        let board = chip(0.0, |i, k| format!("N{i}.{k}"), far);
+        assert_eq!(lead_out(&task(&board)).vias.len(), 1);
+        let places = Places::new(&board);
+        let found = crate::route(&board, &Rules::load(&board, &places), &ecad_compute::Compute::new(Default::default()), &ecad_compute::Watch::default());
+        assert_eq!((found.open.len(), found.copper.vias.len()), (0, 0), "{:?}", found.copper);
+        assert!(found.copper.tracks.iter().all(|t| t.layer == Layer::F_CU));
+    }
+
+    /// Vias that lead to other layers stay, and so does what joins two balls through one that goes.
+    #[test]
+    fn only_vias_without_use_go_away() {
+        let board = chip(0.0, |i, k| format!("N{i}.{k}"), |i, k| format!("N{i}.{k}"));
+        let first = lead_out(&task(&board));
+        let used = first.vias[0].clone();
+        let mut copper = first.clone();
+        copper.tracks.push(NewTrack { a: used.at, b: used.at + Pt { x: 5_000_000, y: 0 }, width: 100_000, layer: Layer::B_CU, net: used.net });
+        assert_eq!(drop_idle(&board, &mut copper, &first.vias), 63);
+        assert_eq!((copper.vias, copper.tracks.len()), (vec![used.clone()], 2));
+        // Others that were not led out are nobody's business here.
+        let mut copper = first.clone();
+        assert_eq!(drop_idle(&board, &mut copper, &[used]), 1);
+        let mut with = board.clone();
+        first.add_to(&mut with).unwrap();
+        let mut now = task(&with);
+        mark(&mut now, &first);
+        assert_eq!(now.pins.iter().filter(|p| p.home == 1).count(), 64);
+    }
+
 
     /// The balls of the chip that a net has, by how far they are from its middle.
     fn ball(task: &Task, net: u32) -> Vec2 {

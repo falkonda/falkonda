@@ -353,7 +353,10 @@ impl Task {
                     self.nets.push(Net { pins: Vec::new(), ..self.nets[first as usize].clone() });
                     self.nets.len() as u32 - 1
                 };
-                let pins = [gate_pin(net, &stations[a]), gate_pin(net, &stations[b])];
+                let pins = [a, b].map(|s| {
+                    let home = stations[s].pins.iter().fold(0, |all, &p| all | self.pins[p as usize].home);
+                    Pin { home, ..gate_pin(net, &stations[s]) }
+                });
                 self.nets[net as usize].pins = vec![self.pins.len() as u32, self.pins.len() as u32 + 1];
                 self.pins.extend(pins);
                 links.push(Link { pair, net });
@@ -830,6 +833,7 @@ fn gate_pin(net: u32, s: &Station) -> Pin {
     Pin {
         net, node: None, copper: copper.collect(), center: s.middle, width: 2.0 * DOT, is_pad: false, takes_vias: false, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle: None,
         // No pad has these numbers.
-        group: u32::MAX - s.pins[0], joints: Vec::new(), gates: s.gates.clone(),
+        group: u32::MAX - s.pins[0], home: 0, joints
+: Vec::new(), gates: s.gates.clone(),
     }
 }

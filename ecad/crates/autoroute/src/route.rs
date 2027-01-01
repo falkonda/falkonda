@@ -1074,7 +1074,7 @@ impl<'a> Router<'a> {
     }
 
     /// Makes room for one net after the other, and takes back what did not help. `again` are the nets that may find a way after that.
-    fn make_room_singly(&mut self, nets: &[u32], again: &[u32], lacking: &impl Fn(&Self) -> u32) {
+    pub(crate) fn make_room_singly(&mut self, nets: &[u32], again: &[u32], lacking: &impl Fn(&Self) -> u32) {
         const PRICES: [f32; 2] = [20.0, 60.0];
         /// So many nets may look for another way, and so many may wait for one.
         const STEPS: usize = 25;
@@ -1974,15 +1974,19 @@ impl<'a> Router<'a> {
             // For nets with planes, those of the part that it looks for a way for, and whether pieces belong to it.
             let is_own = |i: usize| (islands.is_some() || is_urgent) && part_of[i] == part_of[from.0];
             let (mut own_ends, mut own_islands) = (Vec::new(), Vec::new());
+            let via = own_costs.as_ref().unwrap_or(&self.costs).via;
             // For pairs, the gates of both.
             let mut at_gates: [Vec<(u32, Landing, Option<Both>)>; 2] = [Vec::new(), Vec::new()];
             for (i, &p) in pins.iter().enumerate() {
                 let ports = &self.entries[p as usize].ports;
                 let list = if is_start(i) { &mut starts } else { &mut ends };
                 let gates = &task.pins[p as usize].gates;
+                let home = task.pins[p as usize].home;
+                let down = |q: &Port| if home == 0 || home >> (q.node as usize / sheet) & 1 == 1 { 0.0 } else { via };
                 if gates.is_empty() {
+                    let ports = ports.iter().map(|q| Port { cost: q.cost + down(q), ..*q });
+                    own_ends.extend(ports.clone().filter(|_| is_own(i)));
                     list.extend(ports);
-                    own_ends.extend(ports.iter().filter(|_| is_own(i)));
                     continue;
                 }
                 let leads = self.ways_to_gates(net, p);
@@ -1993,7 +1997,8 @@ impl<'a> Router<'a> {
                     if more < f32::INFINITY {
                         let own = ports.iter().zip(&self.entries[p as usize].landings).filter(|(_, l)| l.gate == k as u32);
                         for (q, l) in own.filter(|(q, _)| q.side == g.side()) {
-                            list.push(Port { cost: q.cost + more, ..*q });
+                            list.push(Port { cost: q.cost + more + down(q), ..*q });
+
                             at_gates[!is_start(i) as usize].push((p, *l, leads.clone()));
                         }
                     }
@@ -2505,13 +2510,15 @@ impl<'a> Router<'a> {
 
     /// Learns where the planes of a net really have copper. `real` tells it for a zone and a layer. If that
     /// is nothing new, the net lost its plane when its tracks were drawn, so from now on they stay on the grid.
-    pub fn correct(&mut self, net: u32, real: impl Fn(usize, Layer) -> Vec<Outline>) {
+    pub fn correct(&mut self, net: u32, real: impl Fn(usize, Layer) -> Vec<Outline>, is_bare: impl Fn(u32, Layer) -> bool) {
         let spans = self.routes[net as usize].spans.clone();
         self.maps.count(&spans, false);
         let mut count = 0;
         for s in &mut self.sheets[net as usize] {
-            let pieces = real(self.task.planes[s.plane as usize].zone, self.task.layers[s.layer]);
-            count += s.correct(&self.maps, &pieces);
+            let layer = self.task.layers[s.layer];
+            let pieces = real(self.task.planes[s.plane as usize].zone, layer);
+            count += s.correct(&self.maps, &pieces, |pin| is_bare(pin, layer));
+
         }
         self.maps.count(&spans, true);
         if count == 0 {

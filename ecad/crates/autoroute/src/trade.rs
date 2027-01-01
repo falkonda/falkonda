@@ -123,6 +123,8 @@ impl Router<'_> {
         /// What crossing another net costs in the first round.
         const START: f32 = 3.0;
         const ROUNDS: usize = 40;
+        /// If more than these are left open, there is no room for what they all want.
+        const FEW: u32 = 8;
         let wishes = self.wishes_of(nets);
         self.costs.conflict = f32::INFINITY;
         if wishes.len() < LEAST || self.is_stopped() {
@@ -141,6 +143,11 @@ impl Router<'_> {
         self.negotiate(nets, ROUNDS);
         self.settle_fights(nets);
         self.mend(nets);
+        // One or two that are left over are no reason to give up what all others gained.
+        if (missing + 1..=missing + FEW).contains(&self.missing()) {
+            self.make_room_singly(nets, nets, &|r| r.missing());
+            self.costs.conflict = f32::INFINITY;
+        }
         self.price_these(nets);
         self.improve(nets, None);
         self.mend(nets);

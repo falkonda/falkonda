@@ -178,6 +178,9 @@ pub struct Pin {
     pub middle: Option<Middle>,
     /// Pins of the same group are connected already.
     pub group: u32,
+    /// For a via that leads a ball [out](crate::fanout), the layers where its track lies. To leave it on another one costs as much as
+    /// any other via, or lines go down only because there is one already. Else nothing.
+    pub home: u32,
     /// How planes join it. Where nothing is said, copper that touches is connected.
     pub joints: Vec<Joint>,
     /// The places where a pair of lines can start, for the pins of such pairs.
@@ -1116,7 +1119,7 @@ impl Task {
                 _ => None,
             };
             let takes_vias = plan.vias_in_pads && matches!(c.item, Item::Pad(_, p) if p.kind == PadKind::Smd && p.drill.is_none());
-            pins.push(Pin { net: c.net.0, node, copper, center, width, is_pad, takes_vias, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle, group: groups.of(i) as u32, joints, gates: Vec::new() });
+            pins.push(Pin { net: c.net.0, node, copper, center, width, is_pad, takes_vias, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle, group: groups.of(i) as u32, home: 0, joints, gates: Vec::new() });
         }
         if rules.has_custom(Kind::TrackWidth) {
             r.thin_as_asked();

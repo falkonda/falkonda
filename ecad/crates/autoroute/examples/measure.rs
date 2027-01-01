@@ -1,7 +1,8 @@
 //! Takes the tracks off finished boards, routes them again, and lets KiCad compare both.
 
 use ecad_autoroute::wishes::{VARIABLES, Wishes};
-use ecad_autoroute::{Outcome, route_whole_task, with_first_ways, stitch::add_ground_vias, strip, task::Task};
+use ecad_autoroute::{Outcome, fanout::drop_idle, 
+route_whole_task, with_first_ways, stitch::add_ground_vias, strip, task::Task};
 use ecad_board::Board;
 use ecad_compute::Watch;
 use ecad_fill::gaps;
@@ -122,7 +123,11 @@ fn main() {
             Some((with, task, first)) => {
                 let mut found = route_whole_task(task, &with, &rules, &watch, log);
                 found.copper.tracks.extend(first.tracks);
-                found.copper.vias.extend(first.vias);
+                found.copper.vias.extend(first.vias.iter().cloned());
+                let idle = drop_idle(&board, &mut found.copper, &first.vias);
+                if log {
+                    eprintln!("{idle} vias that lead balls out are not used");
+                }
                 found
             }
             None => route_whole_task(task, &board, &rules, &watch, log),

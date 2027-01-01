@@ -63,3 +63,26 @@ fn a_hole_without_copper_only_asks_for_the_distance_of_holes() {
     let least = nearest(&mut board(2.0));
     assert!(least < GAP, "{least} mm");
 }
+
+/// A pin that only has copper where something is connected has none in a plane that comes no closer to its middle than the gap around
+/// its copper, so it needs a track.
+#[test]
+fn a_pin_without_copper_in_its_plane_gets_a_track() {
+    let pad = |name: &str, x: f64, size: &str, drill: &str| {
+        format!(r#"(pad "{name}" thru_hole oval (at {x} 5) (size {size}) (drill oval {drill}) (layers "*.Cu" "*.Mask") (remove_unused_layers yes) (keep_end_layers yes) (net "G") (uuid "p{name}"))"#)
+    };
+    let pads = pad("1", 5.0, "3.4 2", "2.4 1") + &pad("2", 25.0, "2 2", "1 1");
+    let mut b = Board::parse(format!(
+        r#"(kicad_pcb (version 20260710) (generator "x")
+        (layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
+        (gr_rect (start 0 0) (end 40 28) (stroke (width 0.1) (type solid)) (layer "Edge.Cuts"))
+        (footprint "P" (layer "F.Cu") (uuid "f") (at 0 0) (property "Reference" "J1" (at 0 0) (layer "F.SilkS")) {pads})
+        (zone (net "G") (layer "In1.Cu") (uuid "z") (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.1) (fill yes (thermal_gap 0.25) (thermal_bridge_width 0.25))
+            (polygon (pts (xy 3.7 4.3) (xy 10 4.3) (xy 10 1) (xy 35 1) (xy 35 20) (xy 10 20) (xy 10 5.8) (xy 3.7 5.8)))))"#
+    )).unwrap();
+    let rules = Rules::new(&b, Settings::new(&b, &serde_json::json!({})), None, &Places::new(&b));
+    let found = route(&b, &rules, &Compute::new(Default::default()), &Watch::default());
+    found.copper.add_to(&mut b).unwrap();
+    assert_eq!(ecad_fill::gaps(&b, &rules), []);
+    assert!(!b.tracks.is_empty());
+}
