@@ -205,7 +205,7 @@ impl Builder<'_> {
             Kind::Ferrite | Kind::Fuse => {
                 let rating = ecad_intent::fuse_amps(v.footprint(part));
                 let ohms = match v.part(part).kind {
-                    Kind::Fuse => (0.1 / rating.unwrap_or(2.0)).min(1.0),
+                    Kind::Fuse => (0.1 / rating.unwrap_or(crate::trial::USUAL_FUSE)).min(1.0),
                     _ => 0.03,
                 };
                 self.through(part, &pads, ohms);
@@ -544,7 +544,9 @@ impl Builder<'_> {
         let mut says = "";
         for n in ["", "1", "2"] {
             if let (Some(d), Some(g), Some(s)) = (one("D", n), one("G", n), one("S", n)) {
-                let is_p = made.is_p.unwrap_or_else(|| self.is_p_field(about, d, s));
+                // One with its gate on ground in a line of plus would never do anything as N-channel.
+                let is_held = v.kind(g) == NetKind::Ground && v.kind(d) != NetKind::Ground && v.kind(s) != NetKind::Ground;
+                let is_p = made.is_p.unwrap_or_else(|| self.is_p_field(about, d, s) || is_held);
                 let is_small = has(about, &["2N700", "BSS138", "BS170", "BSS84", "BSS123"]);
                 let is_large = has(about, &["IRF", "TO-220", "TO-247", "IRLZ", "STP"]);
                 let (starts, ohms) = match (is_small, is_large) {

@@ -240,6 +240,7 @@ Words in capitals are yours to fill in. What says *After 0.8.1* comes with the v
 | `ecad live BOARD STEP` | runs the board as if it lay on the table: which lamps shine, what turns. Also `stop "LED falls"`, `stop main.c:42`, and `--gdb` for debuggers, *after 0.8.1* |
 | `ecad cycle BOARD` | what fails when the board is switched on slowly, plugged in live, unplugged, and plugged in again; `--program FILE`, `--table FILE`. *After 0.8.1* |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. |
+| `ecad misuse BOARD` | what survives a battery turned round, the wrong supply or a short at each plug, and which small circuit saves it; `--draw` puts it into the schematic. *After 0.8.1* |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. |
 | `ecad ages BOARD` | what wears out first, and when. |
 | `ecad cracks BOARD` | which solder joints crack first from warmth, shaking and falls, and what helps; `--use 'in a pocket'`, or your own numbers: `--warm 60=2/day`, `--shake 3@120=20`, `--fall 1.5`. *After 0.8.1* |

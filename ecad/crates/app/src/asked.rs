@@ -360,7 +360,7 @@ fn about(command: Command) -> Option<&'static str> {
         Arrange | Keep | Repeat | Pattern => "placement",
         Check => "checks",
         Simulate | Encase | Ages | Cracks => "heat",
-        Battery | Cycle | Live | FirstOn | Broken | Shocks | Conducted | Measured => "current",
+        Battery | Cycle | Live | FirstOn | Broken | Shocks | Conducted | Measured | Misuse => "current",
         Make => "files",
         BoardText => "silkscreen",
         Front | Back | Copper | Default | OnFront | OnBack | Flip | MirrorDown | Swap => "layers",

@@ -390,6 +390,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["EMI filter", "Noise on the supply cable", "Noise on the cable", "Conducted noise", "LISN", "CISPR 25", "CISPR 32", "EN 55032", "FCC part 15", "EMC", "Input filter", "Pi filter", "LC filter", "Common mode choke", "Interference", "Middlebrook"],
     ),
     (
+        Command::Misuse,
+        &[],
+        &["Used the wrong way", "Reverse polarity", "Reverse battery", "Overvoltage", "Input protection", "Polarity protection", "Short circuit", "Ideal diode", "Crowbar", "PTC fuse", "Wrong power supply", "Foolproof", "Abuse test", "Hot plug"],
+    ),
+    (
         Command::Broken,
         &[],
         &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],

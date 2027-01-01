@@ -65,6 +65,35 @@ capacitor of 100 µF beside them calms it.
 It knows what some common chips ask of their supply, and names all others under **Chips that are not known**. The jump at the plug comes out a bit low: where
 somebody measured almost 40 V, it says 29.
 
+## Used the wrong way
+
+*Comes after 0.8.1.*
+
+A battery goes in the wrong way round. Somebody plugs the 24 V supply into the 5 V socket. **Misuse analysis** (in the list of
+*Simulate*) does that to every plug of your board, one mistake at a time, and says how it ends.
+
+![A plug that gets 12 V instead of 5 V, and the circuit that saves the board](../pictures/used-the-wrong-way.webp)
+
+- It finds the plugs by itself, and tries what fits each: turned round, one pin beside, too many volts, the cable of another
+  socket, an output on ground, a wet finger, a USB charger that gives 20 V without being asked.
+- Each line says what survives, what dies and why. A click shows the parts on the board.
+- **What saves it** is a circuit of a few cents. It was tried in the same simulation, and is only offered if it works there.
+- **Draw it into the schematic** puts it between the plug and the board. *Update the board* brings the parts there: place them
+  right at the plug.
+
+```text
+$ ecad misuse board.kicad_pcb
+BT1 18650, battery holder
+  Kills parts: the battery put in the wrong way round
+      U3 (ATmega328P-AU) gets 3.7 V the wrong way round.
+  1. a transistor AO3401A in the plus line, which closes if it comes the wrong way round, about 6 ct, the best here
+```
+
+`--draw` draws the best circuits, `--draw 2` the second of the list, `--volts 24V` tries that voltage, `--table misuse.csv` saves all lines.
+
+> It doesn't make a board safe and replaces no test. What hangs on the mains or has more than 60 V is not tried: that is work for
+> somebody who is trained. What chips bear is from memory of their data sheets, so look it up before you rely on it.
+
 ## Break each part once
 
 ![What a chip that sits the wrong way round does](../pictures/broken-parts.webp)

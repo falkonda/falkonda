@@ -99,6 +99,7 @@ mod ages;
 mod battery;
 mod cracks;
 mod broken;
+mod misuse;
 mod impedance;
 mod live;
 mod stops;
@@ -307,6 +308,16 @@ ecad: tools for KiCad boards and schematics
       --no-program              without any
       --supply VIN=12           and --load, --variant, as for `ecad simulate`
       --table FILE.csv          all curves
+  ecad misuse BOARD [PLUG...]   what people do wrong at the plugs: battery turned round, 24 V into the 5 V plug, a plug
+                                in the wrong socket, an output on ground, a wet finger. What survives, what dies, and
+                                which circuit of a few cents saves it
+      --draw [N]                draws the best circuits into the schematic, or number N of the list
+      --into FILE.kicad_sch     the schematic, if it isn't beside the board with the same name
+      --volts 24V               this wrong voltage, in place of the usual ones; no more than 60 V
+      --limit 2A                the most that a supply outside gives
+      --supply VIN=12           and --around and --variant, as for `ecad simulate`
+      --all                     what happens in full, also where nothing breaks
+      --table FILE.csv          the whole list, with an empty column for who has checked each line
   ecad ages BOARD               what wears out or gets empty first, in years, and what would help: capacitors,
                                 relays, fans, lamps, batteries, memories, plugs and buttons. A part of which
                                 nothing is known is named
@@ -1100,6 +1111,7 @@ pub fn run() -> ExitCode {
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["cycle", board, options @ ..] => cycle::run(board, options),
+        ["misuse", board, options @ ..] => misuse::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
             simulate::run_netlist(file, options)

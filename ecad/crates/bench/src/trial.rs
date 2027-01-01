@@ -201,16 +201,18 @@ pub struct Trials {
 }
 
 /// What a part resists that is shorted, in ohms.
-const SHORT: f64 = 0.01;
+pub(crate) const SHORT: f64 = 0.01;
 /// A fuse blows soon from so many times its current on.
-const BLOWS: f64 = 2.0;
+pub(crate) const BLOWS: f64 = 2.0;
+/// What a fuse is made for if nobody tells, in amperes.
+pub(crate) const USUAL_FUSE: f64 = 2.0;
 /// So often something may go to its limit or blow, until the board is at rest.
 const ROUNDS: usize = 24;
 /// And so often the limit of a regulator is set, until it gives what it should.
 const TUNES: usize = 5;
 /// The most that a power supply of the usual kind gives before it goes to its limit, in amperes, and one with USB.
-const GIVES: f64 = 5.0;
-const USB: f64 = 3.0;
+pub(crate) const GIVES: f64 = 5.0;
+pub(crate) const USB: f64 = 3.0;
 /// That of a coin cell, of a cell that can be charged, and of others.
 const COIN: f64 = 0.2;
 const LITHIUM: f64 = 30.0;
@@ -218,17 +220,17 @@ const CELL: f64 = 10.0;
 /// From so many amperes on, a battery without a fuse in the way is a fire.
 const FIRE: f64 = 5.0;
 /// Regulators switch themselves off at about this, in °C.
-const GUARDS: f64 = 150.0;
+pub(crate) const GUARDS: f64 = 150.0;
 /// Something burns above this, in °C.
-const BURNS: f64 = 300.0;
+pub(crate) const BURNS: f64 = 300.0;
 /// What gets hotter than this is worked out with care, in °C.
 const HOT: f64 = 70.0;
 /// From so much more heat on it is worked out how warm the board gets, in watts.
-const WARMS: f64 = 0.03;
+pub(crate) const WARMS: f64 = 0.03;
 /// What a supply resists at least that is the wrong way round, in ohms.
-const BACKWARDS: f64 = 1e3;
+pub(crate) const BACKWARDS: f64 = 1e3;
 /// A supply that is off by this part of its voltage doesn't do its work.
-const OFF: f64 = 0.1;
+pub(crate) const OFF: f64 = 0.1;
 /// More than this is a lot for a small light, in amperes.
 const LIGHT: f64 = 0.03;
 /// A test takes a current as wrong that is so many times the usual one, or only this part of it. That of chips
@@ -247,27 +249,31 @@ const PLACES: usize = 5;
 
 /// What is done to the circuit.
 #[derive(Clone, Default, Debug)]
-struct Change {
-    does: Vec<(usize, Does)>,
-    ends: Vec<(usize, Vec<End>)>,
-    more: Vec<Element>,
+pub(crate) struct Change {
+    pub does: Vec<(usize, Does)>,
+    pub ends: Vec<(usize, Vec<End>)>,
+    pub more: Vec<Element>,
+    /// Fuses among `more`, by their places there, with their amperes.
+    pub fuses: Vec<(usize, f64)>,
 }
 
-struct Job {
-    part: u32,
-    how: How,
-    what: String,
-    change: Change,
+pub(crate) struct Job {
+    pub part: u32,
+    pub how: How,
+    pub what: String,
+    pub change: Change,
     /// It is at least this bad, whatever the voltages say.
-    least: Level,
+    pub least: Level,
     /// What to say if no voltage changes.
-    quiet: String,
+    pub quiet: String,
 }
 
 /// Something that ends a short, or tries to.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Event {
+pub(crate) enum Event {
     Blows(u32),
+    /// One that isn't on the board, by its place in [`Change::fuses`].
+    BlowsNew(usize),
     /// A regulator gives no more than this.
     Limits(u32, f64),
     /// So does what feeds the board, by its place in [`Bench::inputs`].
@@ -277,49 +283,65 @@ enum Event {
 }
 
 /// The board at rest again.
-struct Settled {
-    state: State,
-    events: Vec<Event>,
+pub(crate) struct Settled {
+    pub state: State,
+    pub events: Vec<Event>,
     /// What it was before a fuse blew.
-    before: Vec<State>,
+    pub before: Vec<State>,
     /// Elements that are off or blown.
-    gone: BTreeSet<usize>,
+    pub gone: BTreeSet<usize>,
 }
 
 /// Something that another part gets.
-struct Harm {
-    part: u32,
-    text: String,
-    is_fire: bool,
+pub(crate) struct Harm {
+    pub part: u32,
+    pub text: String,
+    pub is_fire: bool,
+    /// The voltage that does it, if it is one. Below zero if it is the wrong way round.
+    pub volts: Option<f64>,
+    /// Nobody told what it bears.
+    pub is_doubt: bool,
+    /// Whether it only carries more than it is made for, which takes a while to do harm.
+    pub is_flow: bool,
 }
 
 /// How warm the good board gets.
-struct Heat<'a> {
+pub(crate) struct Heat<'a> {
     body: &'a Body<'a>,
     warmth: Warmth,
     /// By part, in °C.
-    celsius: Vec<f64>,
+    pub(crate) celsius: Vec<f64>,
+}
+
+/// The board at rest with a fault.
+pub(crate) struct Warm<'g, 'b> {
+    pub now: Settled,
+    pub normal: Settled,
+    pub heat_of: &'g Heat<'b>,
+    /// Regulators that switch themselves off, with the heat that makes them do so.
+    pub cooled: BTreeMap<u32, f64>,
 }
 
 /// What stays the same for all trials.
-struct Ground<'a> {
-    runs: &'a Runs,
-    cases: &'a Cases,
+pub(crate) struct Ground<'a> {
+    /// With most work and with what the copper loses, if that was looked at.
+    pub full: &'a State,
+    pub cases: Option<&'a Cases>,
     /// The state of a good board with normal and with most work, without what the copper loses.
-    normal: State,
-    most: State,
+    pub normal: State,
+    pub most: State,
     /// The good board in few cells, which is quick, and in many, for what gets hot.
-    heats: [Heat<'a>; 2],
+    pub heats: [Heat<'a>; 2],
     /// Where one can measure.
-    probes: Vec<NetId>,
+    pub probes: Vec<NetId>,
     /// What parts have to bear on a good board, as a part of what they are made for.
-    strains: BTreeMap<(u32, What), f64>,
+    pub strains: BTreeMap<(u32, What), f64>,
     /// By input: the most that it gives, if more than that is not to be had.
-    gives: Vec<Option<f64>>,
-    programs: Vec<u32>,
+    pub gives: Vec<Option<f64>>,
+    pub programs: Vec<u32>,
     /// A meter at each net that bears it, and the nets that nothing else holds.
-    meters: Vec<Element>,
-    loose: BTreeSet<NetId>,
+    pub meters: Vec<Element>,
+    pub loose: BTreeSet<NetId>,
 }
 
 impl Ground<'_> {
@@ -331,8 +353,8 @@ impl Ground<'_> {
             let volts = self.normal.volts[net.0 as usize];
             return (volts - LEAKS, volts + LEAKS);
         }
-        let (low, high) = self.cases.range(net);
         let volts = self.normal.volts[net.0 as usize];
+        let (low, high) = self.cases.map_or((volts, volts), |c| c.range(net));
         if (low..=high).contains(&volts) {
             return (low, high);
         }
@@ -344,14 +366,14 @@ impl Ground<'_> {
 
 impl Bench<'_> {
     /// The most that an input gives.
-    fn gives(&self, place: usize, runs: &Runs, told: Option<f64>) -> Option<f64> {
+    pub(crate) fn gives(&self, place: usize, most: &State, told: Option<f64>) -> Option<f64> {
         let view = self.view();
         let input = &self.inputs[place];
         if told.is_some() {
             return told;
         }
         let about = input.part.map(|p| view.about(p)).unwrap_or_default();
-        let own = runs.most.amps[input.element][0].abs();
+        let own = most.amps[input.element][0].abs();
         let usual = if input.cells > 0 {
             LITHIUM
         } else if input.part.is_some_and(|p| view.part_kind(p) == Kind::Battery) {
@@ -701,9 +723,24 @@ impl Bench<'_> {
         add(How::Turned, words("turned round"), Change { does: gone, more, ..Change::default() }, Level::Stops, words("Nothing else at rest: only what it does itself is gone"));
     }
 
+    /// The current of a fuse of the board, by its element. If nobody told, one that is usual, and that bears a good day.
+    fn fuse_blows(&self, i: usize, g: &Ground) -> f64 {
+        let told = ecad_intent::fuse_amps(self.view().footprint(self.elements[i].part));
+        // What the board takes on a good day is a guess of its own, and no reason to let a fuse go.
+        told.unwrap_or(USUAL_FUSE).max(g.most.amps[i][0].abs())
+    }
+
+    /// A sentence about the fuses of which nobody told the current, if there are any.
+    pub(crate) fn fuses_untold(&self) -> Option<String> {
+        let view = self.view();
+        let is_one = |p: &u32| view.part_kind(*p) == Kind::Fuse && !view.is_absent(*p) && ecad_intent::fuse_amps(view.footprint(*p)).is_none();
+        let all: Vec<String> = (0..self.parts.len() as u32).filter(is_one).map(|p| view.name(p)).collect();
+        (!all.is_empty()).then(|| format!("Nobody told the current of {}: taken as {}. Write it into the value.", all.join(", "), crate::amps(USUAL_FUSE)))
+    }
+
     /// Lets the board come to rest with a change: regulators and supplies go to their limits, and fuses blow.
     /// `caps`: what regulators give that are too hot, by their places.
-    fn settle(&self, job: &Job, work: Work, caps: &BTreeMap<usize, f64>, g: &Ground) -> Result<Settled, String> {
+    pub(crate) fn settle(&self, job: &Job, work: Work, caps: &BTreeMap<usize, f64>, g: &Ground) -> Result<Settled, String> {
         let view = self.view();
         let right = if work == Work::Most { &g.most } else { &g.normal };
         let mut list = self.elements.clone();
@@ -715,11 +752,13 @@ impl Bench<'_> {
         list.extend(g.meters.iter().cloned());
         let own = 0..self.elements.len();
         let is_maker = |e: &Element| matches!(e.does, Does::Linear { .. } | Does::Switching { .. });
-        let limits: Vec<(usize, f64)> = own.clone().filter(|&i| is_maker(&list[i])).map(|i| (i, caps.get(&i).copied().unwrap_or_else(|| self.limit(i, &g.runs.most)))).collect();
+        let limits: Vec<(usize, f64)> = own.clone().filter(|&i| is_maker(&list[i])).map(|i| (i, caps.get(&i).copied().unwrap_or_else(|| self.limit(i, g.full)))).collect();
         let fuses: Vec<(usize, f64)> = own
             .filter(|&i| view.part_kind_of(self.elements[i].part) == Some(Kind::Fuse) && self.elements[i].part != job.part)
-            .filter_map(|i| Some((i, ecad_intent::fuse_amps(view.footprint(self.elements[i].part))?)))
+            .map(|i| (i, self.fuse_blows(i, g)))
             .collect();
+        let new = self.elements.len()..self.elements.len() + job.change.more.len();
+        let fuses: Vec<(usize, f64)> = fuses.into_iter().chain(job.change.fuses.iter().map(|(k, most)| (new.start + k, *most))).collect();
         let mut soft: BTreeMap<usize, Does> = BTreeMap::new();
         let mut gone: BTreeSet<usize> = BTreeSet::new();
         let mut tuned: BTreeMap<usize, usize> = BTreeMap::new();
@@ -770,15 +809,16 @@ impl Bench<'_> {
             let load = |i: usize| state.amps[i][0].abs();
             let worst = fuses.iter().filter(|f| !gone.contains(&f.0)).max_by(|a, b| (load(a.0) / a.1).total_cmp(&(load(b.0) / b.1)));
             if let Some(&(i, _)) = worst.filter(|f| load(f.0) >= BLOWS * f.1) {
+                let own = self.elements.get(i).map(|e| e.part);
                 // Several elements may be one fuse.
-                for (k, _) in fuses.iter().filter(|f| self.elements[f.0].part == self.elements[i].part) {
+                for (k, _) in fuses.iter().filter(|f| f.0 == i || own.is_some() && self.elements.get(f.0).map(|e| e.part) == own) {
                     list[*k].does = NOTHING;
                     gone.insert(*k);
                 }
                 soft.clear();
                 tuned.clear();
                 events.retain(|e| !matches!(e, Event::Limits(..) | Event::GivesUp(..)));
-                events.push(Event::Blows(self.elements[i].part));
+                events.push(own.map_or(Event::BlowsNew(i - new.start), Event::Blows));
                 before.push(state);
                 continue;
             }
@@ -860,15 +900,16 @@ impl Bench<'_> {
     }
 
     /// What other parts get that they aren't made for.
-    fn harms(&self, job: &Job, now: &Settled, g: &Ground, heat_of: &Heat, cooled: &BTreeMap<u32, f64>) -> Vec<Harm> {
+    pub(crate) fn harms(&self, job: &Job, now: &Settled, g: &Ground, heat_of: &Heat, cooled: &BTreeMap<u32, f64>) -> Vec<Harm> {
         let view = self.view();
         let mut out: Vec<Harm> = Vec::new();
         let state = &now.state;
         let right = &g.most;
+        let (mut volts_at, mut doubts, mut flows): (BTreeMap<u32, f64>, BTreeSet<u32>, BTreeSet<u32>) = Default::default();
         let mut add = |part: u32, text: String, is_fire: bool| match out.iter_mut().find(|h| h.part == part) {
-            Some(h) if is_fire && !h.is_fire => *h = Harm { part, text, is_fire },
+            Some(h) if is_fire && !h.is_fire => *h = Harm { part, text, is_fire, volts: None, is_doubt: false, is_flow: false },
             Some(_) => {}
-            None => out.push(Harm { part, text, is_fire }),
+            None => out.push(Harm { part, text, is_fire, volts: None, is_doubt: false, is_flow: false }),
         };
         // The heat first, as it tells the most.
         for (part, &celsius) in state.celsius.iter().enumerate() {
@@ -888,7 +929,8 @@ impl Bench<'_> {
             }
             let name = if part == job.part { "The broken part itself".to_owned() } else { view.name(part) };
             if !cooled.contains_key(&part) {
-                add(part, format!("{name} gets {} hot, from {}", degrees(celsius), watts(heat)), celsius > BURNS);
+                let from = if heat < 0.1 { " beside what burns".to_owned() } else { format!(", from {}", watts(heat)) };
+                add(part, format!("{name} gets {} hot{from}", degrees(celsius)), celsius > BURNS);
             }
         }
         let is_new = |s: &Strain| {
@@ -926,6 +968,12 @@ impl Bench<'_> {
                 _ => (format!("{name} gets {is}, and is made for {limit}"), false),
             };
             add(s.part, text, is_fire);
+            match s.what {
+                What::Turned => _ = volts_at.entry(s.part).or_insert(-s.is),
+                What::Supply => _ = volts_at.entry(s.part).or_insert(s.is),
+                What::Contact | What::Amps if s.share() < 3.0 => _ = flows.insert(s.part),
+                _ => {}
+            }
         }
         for state in now.before.iter().chain([state]) {
             for (i, e) in self.elements.iter().enumerate() {
@@ -940,15 +988,19 @@ impl Bench<'_> {
                         let (volts, was) = (across(state), across(right));
                         if was > 0.3 && volts < -0.5 {
                             add(e.part, format!("{} gets {} V the wrong way round", name(), three(-volts)), false);
+                            volts_at.entry(e.part).or_insert(volts);
                         }
                         let limit = view.supply_volts(e.part);
                         let is_more = was > 0.3 && volts > 1.15 * was + 0.2;
                         match limit {
                             Some(limit) if is_more && volts > 1.02 * limit => {
                                 add(e.part, format!("{} gets {} V, and is made for {} V", name(), three(volts), three(limit)), false);
+                                volts_at.entry(e.part).or_insert(volts);
                             }
                             None if is_more => {
                                 add(e.part, format!("{} gets {} V instead of {} V, and nobody told what it bears", name(), three(volts), three(was)), false);
+                                volts_at.entry(e.part).or_insert(volts);
+                                doubts.insert(e.part);
                             }
                             _ => {}
                         }
@@ -964,7 +1016,62 @@ impl Bench<'_> {
                 }
             }
         }
+        for h in &mut out {
+            h.volts = volts_at.get(&h.part).copied();
+            h.is_doubt = doubts.contains(&h.part) && h.text.contains("nobody told");
+            h.is_flow = flows.contains(&h.part) && h.text.contains(" carries ");
+        }
         out
+    }
+
+    /// The board at rest with a fault, with all chips at their most and as usual, and as warm as it gets.
+    pub(crate) fn warmed<'g, 'b>(&self, job: &Job, g: &'g Ground<'b>) -> Result<Warm<'g, 'b>, String> {
+        let mut caps: BTreeMap<usize, f64> = BTreeMap::new();
+        let mut cooled: BTreeMap<u32, f64> = BTreeMap::new();
+        let mut now = self.settle(job, Work::Most, &caps, g)?;
+        let mut heat_of = &g.heats[0];
+        let mut warmth: Option<Warmth> = None;
+        let mut round = 0;
+        // How warm it gets, if anything gets warmer at all.
+        while now.state.watts.iter().zip(&g.most.watts).any(|(a, b)| a - b > WARMS) {
+            warmth = Some(self.warm_about(heat_of.body, &mut now.state, Some(warmth.as_ref().unwrap_or(&heat_of.warmth))));
+            let hot: Vec<(usize, f64)> = self.elements.iter().enumerate().filter_map(|(i, e)| {
+                let celsius = *now.state.celsius.get(e.part as usize)?;
+                let own = heat_of.celsius.get(e.part as usize).copied().unwrap_or(self.around);
+                let is_maker = matches!(e.does, Does::Linear { .. } | Does::Switching { .. });
+                if !is_maker || e.part == job.part || now.gone.contains(&i) {
+                    return None;
+                }
+                let heat = now.state.watts[e.part as usize];
+                let gives = now.state.amps[i][1].abs() * ((GUARDS - self.around) / (celsius - self.around).max(1.0)).clamp(0.05, 3.0);
+                let gives = gives.max(1e-3);
+                let is_hot = celsius > (GUARDS + 5.0).max(own + 10.0) && heat > 1.2 * g.most.watts[e.part as usize] + 0.02;
+                // Too much was taken off before.
+                let is_cold = caps.get(&i).is_some_and(|cap| celsius < GUARDS - 5.0 && gives > *cap) && now.events.iter().any(|e| matches!(e, Event::Limits(p, _) if *p == self.elements[i].part));
+                if is_hot {
+                    cooled.entry(e.part).or_insert(heat);
+                }
+                (is_hot || is_cold).then(|| (i, gives.min(self.limit(i, g.full))))
+            }).collect();
+            round += 1;
+            if !hot.is_empty() && round < COOLS {
+                caps.extend(hot);
+                now = self.settle(job, Work::Most, &caps, g)?;
+                continue;
+            }
+            // Many cells only where it matters: a regulator that looks after itself is as hot as it is.
+            let is_hot = |(p, c): (usize, &f64)| {
+                let own = heat_of.celsius.get(p).copied().unwrap_or(self.around);
+                *c > HOT.max(own + 10.0) && now.state.watts[p] > 0.02 && !cooled.contains_key(&(p as u32))
+            };
+            if std::ptr::eq(heat_of, &g.heats[1]) || !now.state.celsius.iter().enumerate().any(is_hot) {
+                break;
+            }
+            (heat_of, warmth, round) = (&g.heats[1], None, 0);
+        }
+        cooled.retain(|p, _| caps.iter().any(|(i, cap)| self.elements[*i].part == *p && *cap < 0.99 * self.limit(*i, g.full)));
+        let normal = self.settle(job, Work::Normal, &caps, g)?;
+        Ok(Warm { now, normal, heat_of, cooled })
     }
 
     fn try_one(&self, job: &Job, g: &Ground) -> Trial {
@@ -973,55 +1080,7 @@ impl Bench<'_> {
             part: job.part, how: job.how, what: job.what.clone(), level: Level::Unknown, happens: String::new(), harmed: Vec::new(),
             hottest: None, found: Found::Nowhere, tells: Vec::new(), takes: None, noticed: None, nets: Vec::new(), reads: Vec::new(),
         };
-        let mut caps: BTreeMap<usize, f64> = BTreeMap::new();
-        let mut cooled: BTreeMap<u32, f64> = BTreeMap::new();
-        let mut both = || {
-            let mut now = self.settle(job, Work::Most, &caps, g)?;
-            let mut heat_of = &g.heats[0];
-            let mut warmth: Option<Warmth> = None;
-            let mut round = 0;
-            // How warm it gets, if anything gets warmer at all.
-            while now.state.watts.iter().zip(&g.most.watts).any(|(a, b)| a - b > WARMS) {
-                warmth = Some(self.warm_about(heat_of.body, &mut now.state, Some(warmth.as_ref().unwrap_or(&heat_of.warmth))));
-                let hot: Vec<(usize, f64)> = self.elements.iter().enumerate().filter_map(|(i, e)| {
-                    let celsius = *now.state.celsius.get(e.part as usize)?;
-                    let own = heat_of.celsius.get(e.part as usize).copied().unwrap_or(self.around);
-                    let is_maker = matches!(e.does, Does::Linear { .. } | Does::Switching { .. });
-                    if !is_maker || e.part == job.part || now.gone.contains(&i) {
-                        return None;
-                    }
-                    let heat = now.state.watts[e.part as usize];
-                    let gives = now.state.amps[i][1].abs() * ((GUARDS - self.around) / (celsius - self.around).max(1.0)).clamp(0.05, 3.0);
-                    let gives = gives.max(1e-3);
-                    let is_hot = celsius > (GUARDS + 5.0).max(own + 10.0) && heat > 1.2 * g.most.watts[e.part as usize] + 0.02;
-                    // Too much was taken off before.
-                    let is_cold = caps.get(&i).is_some_and(|cap| celsius < GUARDS - 5.0 && gives > *cap) && now.events.iter().any(|e| matches!(e, Event::Limits(p, _) if *p == self.elements[i].part));
-                    if is_hot {
-                        cooled.entry(e.part).or_insert(heat);
-                    }
-                    (is_hot || is_cold).then(|| (i, gives.min(self.limit(i, &g.runs.most))))
-                }).collect();
-                round += 1;
-                if !hot.is_empty() && round < COOLS {
-                    caps.extend(hot);
-                    now = self.settle(job, Work::Most, &caps, g)?;
-                    continue;
-                }
-                // Many cells only where it matters: a regulator that looks after itself is as hot as it is.
-                let is_hot = |(p, c): (usize, &f64)| {
-                    let own = heat_of.celsius.get(p).copied().unwrap_or(self.around);
-                    *c > HOT.max(own + 10.0) && now.state.watts[p] > 0.02 && !cooled.contains_key(&(p as u32))
-                };
-                if std::ptr::eq(heat_of, &g.heats[1]) || !now.state.celsius.iter().enumerate().any(is_hot) {
-                    break;
-                }
-                (heat_of, warmth, round) = (&g.heats[1], None, 0);
-            }
-            cooled.retain(|p, _| caps.iter().any(|(i, cap)| self.elements[*i].part == *p && *cap < 0.99 * self.limit(*i, &g.runs.most)));
-            let normal = self.settle(job, Work::Normal, &caps, g)?;
-            Ok::<_, String>((now, normal, heat_of))
-        };
-        let (now, normal, heat_of) = match both() {
+        let Warm { now, normal, heat_of, cooled } = match self.warmed(job, g) {
             Ok(both) => both,
             Err(why) => {
                 trial.happens = format!("The simulation found no answer: {why}.");
@@ -1032,6 +1091,7 @@ impl Bench<'_> {
         for event in &now.events {
             says.push(match *event {
                 Event::Limits(part, _) if cooled.contains_key(&part) => continue,
+                Event::BlowsNew(_) => continue,
                 Event::Blows(part) => format!("{} blows", view.name(part)),
                 Event::Limits(part, most) => format!("{} goes to its limit of about {}", view.name(part), amps(most)),
                 Event::GivesUp(k, most) => {
@@ -1212,6 +1272,39 @@ impl Bench<'_> {
         Ok((meters.collect(), loose))
     }
 
+    /// The good board, which every fault is compared with. `right`: its state in normal use and with most work. `bodies`:
+    /// in few cells and in many.
+    pub(crate) fn good_board<'b>(
+        &self,
+        right: [&'b State; 2],
+        bodies: [&'b Body<'b>; 2],
+        cases: Option<&'b Cases>,
+        probes: Vec<NetId>,
+        gives: Option<f64>,
+        loads: &[(NetId, f64)],
+    ) -> Result<Ground<'b>, String> {
+        let (mut meters, loose) = self.meters(right[0])?;
+        for &(net, ohms) in loads {
+            meters.retain(|m| m.ends[0] != End::Net(net));
+            meters.push(Element { part: NOBODY, does: Does::Resistor { ohms }, ends: vec![End::Net(net), End::Ground] });
+        }
+        let list: Vec<Element> = self.elements.iter().chain(&meters).cloned().collect();
+        let good = |work| self.run_with(work, false, &Other { list: Some(&list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new());
+        let [normal, mut most] = [good(Work::Normal)?, good(Work::Most)?];
+        let heats = bodies.map(|body| {
+            let warmth = self.warm_about(body, &mut most, None);
+            Heat { body, warmth, celsius: most.celsius.clone() }
+        });
+        Ok(Ground {
+            strains: self.strains(&[&normal, &most]).into_iter().map(|s| ((s.part, s.what), s.share())).collect(),
+            normal, most, heats, full: right[1], cases, probes,
+            gives: (0..self.inputs.len()).map(|i| self.gives(i, right[1], gives)).collect(),
+            programs: self.programs(),
+            meters,
+            loose,
+        })
+    }
+
     /// Breaks each part once, in each way that it can be. `first` is the first switch-on of this board. `goes_on` hears how
     /// many of how many are done, and ends it early if it gives `false`.
     pub fn trials(&self, runs: &Runs, body: &Body, first: &First, ask: &Ask, goes_on: &GoesOn) -> Result<Trials, String> {
@@ -1230,29 +1323,8 @@ impl Bench<'_> {
             (points.into_iter().collect(), Tested::Points)
         };
         let probes: BTreeSet<NetId> = first.tips.keys().chain(&usual.0).chain(&ask.test).copied().collect();
-        let (mut meters, loose) = self.meters(&runs.normal)?;
-        for &(net, ohms) in &ask.loads {
-            meters.retain(|m| m.ends[0] != End::Net(net));
-            meters.push(Element { part: NOBODY, does: Does::Resistor { ohms }, ends: vec![End::Net(net), End::Ground] });
-        }
-        let list: Vec<Element> = self.elements.iter().chain(&meters).cloned().collect();
-        let good = |work| self.run_with(work, false, &Other { list: Some(&list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new());
-        let [normal, mut most] = [good(Work::Normal)?, good(Work::Most)?];
         let rough = self.in_case(Body::rough(self.board).ok_or("this board has no outline yet")?);
-        let heats = [&rough, body].map(|body| {
-            let warmth = self.warm_about(body, &mut most, None);
-            Heat { body, warmth, celsius: most.celsius.clone() }
-        });
-        let ground = Ground {
-            strains: self.strains(&[&normal, &most]).into_iter().map(|s| ((s.part, s.what), s.share())).collect(),
-            normal, most, heats, runs,
-            cases: &first.cases,
-            probes: probes.into_iter().collect(),
-            gives: (0..self.inputs.len()).map(|i| self.gives(i, runs, ask.gives)).collect(),
-            programs: self.programs(),
-            meters,
-            loose,
-        };
+        let ground = self.good_board([&runs.normal, &runs.most], [&rough, body], Some(&first.cases), probes.into_iter().collect(), ask.gives, &ask.loads)?;
         let done = AtomicUsize::new(0);
         let all: Option<Vec<Trial>> = jobs.par_iter().map(|job| {
             let is_wanted = goes_on(done.load(Ordering::Relaxed), jobs.len());
@@ -1276,6 +1348,7 @@ impl Bench<'_> {
             assumes.push(format!("{at} gives {} V{says}.", three(input.volts)));
         }
         assumes.push(format!("Fuses blow from {} times their current on. Regulators limit their current, and switch themselves off at {}.", three(BLOWS), degrees(GUARDS)));
+        assumes.extend(self.fuses_untold());
         assumes.push("Seen at rest, with all chips at their most: what programs do, tracks that burn, and what happens while something is switched isn't in it.".to_owned());
         let names = (0..self.board.nets.len() as u32).map(|n| shown(&view, NetId(n))).collect();
         let kinds = (0..self.board.footprints.len() as u32).map(|p| (view.part_kind(p), self.board.footprints[p as usize].value().to_owned())).collect();
@@ -1301,7 +1374,7 @@ fn turned(end: End, to: &[u32]) -> End {
 }
 
 /// `+3V3 falls from 3.3 to 0 V`.
-fn change(name: &str, was: f64, now: f64) -> String {
+pub(crate) fn change(name: &str, was: f64, now: f64) -> String {
     let word = if now * was < 0.0 && now.abs() > 0.1 {
         "turns"
     } else if now.abs() < was.abs() {
@@ -1312,12 +1385,12 @@ fn change(name: &str, was: f64, now: f64) -> String {
     format!("{name} {word} from {} to {} V", three(was), three(now))
 }
 
-fn sentences(all: &[String]) -> String {
+pub(crate) fn sentences(all: &[String]) -> String {
     let mut out: Vec<String> = Vec::new();
     for text in all {
         let mut letters = text.chars();
         // Names of nets and parts begin as they are written.
-        let first = letters.next().map(|c| if text.starts_with("a contact") { c.to_ascii_uppercase() } else { c });
+        let first = letters.next().map(|c| if text.starts_with("a contact") || text.starts_with("pin ") { c.to_ascii_uppercase() } else { c });
         let whole: String = first.into_iter().chain(letters).collect();
         if !out.contains(&whole) {
             out.push(whole);

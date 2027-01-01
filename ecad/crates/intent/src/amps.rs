@@ -76,7 +76,23 @@ pub fn of_fuse<'a>(value: &'a str, descriptions: impl Iterator<Item = &'a str>) 
         let words = text.to_uppercase();
         let words = words.replace("MA", "mA").replace(['/', '_', ',', '(', ')'], " ");
         in_words(&words)
-    })
+    }).or_else(|| of_resettable(value))
+}
+
+/// The current that a fuse that comes back (PTC) holds, from its order number: three digits behind the name of its family,
+/// in hundredths of an ampere, such as `MF-PSML075` or `1812L110`. Bel writes four.
+fn of_resettable(value: &str) -> Option<f64> {
+    const FAMILIES: [&str; 18] = [
+        "SMDC", "PSML", "ASML", "MSMF", "NSMF", "USMF", "FSMF", "MF-R", "RXEF", "RXE", "RUEF", "RGEF", "0603L", "0805L", "1206L", "1210L", "1812L", "2920L",
+    ];
+    let words = value.to_uppercase();
+    let digits = |from: usize, count: usize| {
+        let rest = &words[from..];
+        let own = rest.bytes().take_while(u8::is_ascii_digit).count();
+        (own == count).then(|| rest[..own].parse::<f64>().ok()).flatten().map(|n| n / 100.0).filter(|a| *a > 0.0)
+    };
+    let bel = words.find("0ZC").filter(|at| words.as_bytes().get(at + 3).is_some_and(u8::is_ascii_alphabetic));
+    FAMILIES.iter().find_map(|f| digits(words.find(f)? + f.len(), 3)).or_else(|| digits(bel? + 4, 4))
 }
 
 #[cfg(test)]
@@ -94,6 +110,10 @@ mod tests {
         assert_eq!(fuse("24 V 1.5 A"), Some(1.5));
         assert_eq!(fuse("Polyfuse 1.1A"), Some(1.1));
         assert_eq!(fuse("MF-R"), None);
+        for (number, amps) in [("MF-PSML075_12-2", 0.75), ("MF-R110", 1.1), ("1812L050", 0.5), ("FEMTOSMDC016F-2", 0.16), ("0ZCM0002FF2G", 0.02), ("MINISMDC200F", 2.0)] {
+            assert_eq!(fuse(number), Some(amps), "{number}");
+        }
+        assert_eq!(fuse("Fuse_1206"), None);
         assert_eq!(of_fuse("0603L075SL", ["750mA-6V"].into_iter()), Some(0.75));
     }
 

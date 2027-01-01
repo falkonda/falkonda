@@ -170,6 +170,7 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | **Power and thermal analysis** | `F10` | How warm it gets, and where voltage is lost |
 | **Power cycling** | `Alt O` | Switched on, unplugged and plugged in again: what fails then, and the cure. *After 0.8.1* |
 | **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. |
+| **Misuse analysis** |  | What survives a battery turned round or the wrong supply at each plug, and the circuit that saves it. *After 0.8.1* |
 | **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. |
 | **Failure analysis** | `Alt F12` | Breaks each part once: what dies, and whether your test finds it. |
 | **Lifetime** | `Alt A` | What ages, and when: relays, fans, batteries, lamps, memories. |

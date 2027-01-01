@@ -110,16 +110,20 @@ pub fn light(text: &str) -> (f64, bool) {
     }
 }
 
-pub const P_FIELD: [&str; 27] = [
+pub const P_FIELD: [&str; 57] = [
     "P-CH", "P CH", "PMOS", "P-MOS", "PCH", "AO3401", "AO3407", "AO3413", "AO3415", "AO3423",
     "SI2301", "SI2305", "SI2307", "SI2323", "SI4435", "DMG2305", "DMP", "IRLML64", "IRLML93",
     "IRLML52", "BSS84", "FDN340", "FDN338", "IRF9", "IRF49", "IRF53", "TP0610",
+    "AO3419", "AOD403", "AOD409", "AOD413", "AOD4185", "AONR213", "SI2309", "SI2319", "SI2333", "SI2343",
+    "SI3401", "DMG1013", "DMG2301", "DMG2307", "DMG3401", "DMG3407", "DMG3413", "DMG3415", "FDN302P", "FDN304P",
+    "FDN306P", "FDN308P", "FDN358P", "FDN360P", "NDS0605", "NDS332P", "NTR4101", "CSD25", "CJ2301", "IRF5210",
 ];
 
-pub const PNP: [&str; 29] = [
+pub const PNP: [&str; 34] = [
     "PNP", "BC556", "BC557", "BC558", "BC559", "BC807", "BC856", "BC857", "BC858", "BC859",
     "BC860", "BC327", "BC328", "BC307", "2N3906", "2N2907", "3906", "2907", "S8550", "MPSA92",
     "A92", "TIP32", "TIP42", "BD136", "BD138", "BD140", "S9012", "S9015", "2SA",
+    "FMMT717", "FMMT718", "FMMT720", "FMMT591", "BC640",
 ];
 
 pub const N_FIELD: [&str; 22] = [

@@ -221,7 +221,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | Listed | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Cost | Program | Live | FirstOn | Broken | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+                || matches!(self, Balance | Backdrill | Cost | Program | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
 
@@ -241,7 +241,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+            || matches!(self, Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -491,6 +491,7 @@ pub struct App {
     pub shocks: crate::shocks::Shocks,
     pub conducted: crate::conducted::Conducted,
     pub loops: crate::steady::Loops,
+    pub misuse: crate::misuse::Misuse,
     pub(crate) wanted: Wanted,
     pub(crate) ruled: Ruled,
     pub(crate) bends: Bends,
@@ -727,6 +728,7 @@ impl App {
             shocks: Default::default(),
             conducted: Default::default(),
             loops: Default::default(),
+            misuse: Default::default(),
             wanted: Wanted::default(),
             ruled: Ruled::default(),
             bends: Bends::default(),
@@ -986,6 +988,7 @@ impl App {
         self.forget_shocks();
         self.forget_conducted();
         self.forget_loops();
+        self.forget_misuse();
         self.forget_wanted();
         self.forget_ruled();
         self.forget_differs();
@@ -1434,6 +1437,7 @@ impl App {
             Command::Shocks => self.shocks_or_not(),
             Command::Conducted => self.conducted_or_not(),
             Command::Loops => self.loops_or_not(),
+            Command::Misuse => self.misuse_or_not(),
             Command::Wanted => self.wanted_or_not(),
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
@@ -1516,7 +1520,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1562,7 +1566,7 @@ impl App {
             self.tell(say!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1725,6 +1729,7 @@ impl App {
         self.look_at_shocks();
         self.look_at_conducted();
         self.look_at_loops();
+        self.look_at_misuse();
         self.look_at_live();
         self.look_at_new_parts();
         self.look_at_team();
@@ -2427,8 +2432,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Cracks, Cycle, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Cracks, Cycle, Encase, FirstOn, Live, Misuse, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }

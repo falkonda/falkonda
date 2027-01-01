@@ -271,6 +271,7 @@ commands! {
     Cycle "Power cycling" "Alt O" Simulate Cycling Board Parts "Switched on, unplugged and plugged in again: what fails then, and the cure",
     Shocks "ESD and surge" "Alt F11" Simulate Spark Board Parts "What a static spark or a coil that is switched off breaks, and the cure",
     Conducted "Conducted emissions" "Alt F10" Simulate Quiet Board Parts "Noise on the supply cable against CISPR and FCC, and the filter for it",
+    Misuse "Misuse analysis" "" Simulate Wrong Board Parts "A battery turned round, 24 V into the 5 V plug, a short: what dies, what saves",
     Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",
     Ages "Lifetime" "Alt A" Simulate Hourglass Board Parts "What ages, and when: relays, fans, batteries, lamps, memories",
     Battery "Battery life" "Alt B" Simulate Battery Board Parts "How many days a battery lasts with the real program, and what empties it",

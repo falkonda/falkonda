@@ -216,6 +216,7 @@ pub mod conducted;
 pub mod cycling;
 pub mod steady;
 pub mod shocks;
+pub mod misuse;
 pub mod space;
 mod spare;
 mod spots;

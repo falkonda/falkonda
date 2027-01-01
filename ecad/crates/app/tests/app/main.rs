@@ -20,6 +20,7 @@ mod clashes;
 mod clip;
 mod colors;
 mod conducted;
+mod misuse;
 mod corners;
 mod cost;
 mod draw_footprint;

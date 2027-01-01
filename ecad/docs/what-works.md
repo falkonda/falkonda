@@ -12,6 +12,7 @@
 | **Lifetime** | Relays, fans, batteries, lamps, LEDs, memories, plugs, capacitors: which goes first, after how many years, and what helps. A part without data is named, not guessed |
 | **Power cycling** | What fails when the board is switched on slowly, plugged in live, unplugged for a moment and plugged in again, and the cure (not measured on a board yet) |
 | **ESD and surge** | What a static discharge at a plug or button, or a relay that is switched off, breaks, and the smallest thing that protects it (no replacement for a laboratory) |
+| **Used the wrong way** | A battery turned round, 24 V into the 5 V plug, an output on ground: what survives at each plug, what dies, and the circuit of a few cents that saves it, drawn by one click (after 0.8.1; no proof that a board is safe) |
 | **Board bring-up** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |
 | **Solder joints** | Which crack first in a pocket, in a car or on a machine, and what helps. Within a factor of two in 51 of 66 published tests. Comes with the version after 0.8.1 |
