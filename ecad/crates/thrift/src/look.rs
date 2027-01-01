@@ -420,7 +420,7 @@ fn values(board: &Board, joins: Vec<Join>, kind: Kind, prices: &Prices) -> Optio
         ),
         _ => (
             format!("{} could go", count(n, "resistor value", "resistor values")),
-            "These only hold a pin high or low or limit the current of a light, so a value that is on the board already does it as well. The simulation shows whether that is so.".to_owned(),
+            "These hold a pin high or low, or limit the current of a light, so a value that is on the board already does it as well. A smaller one takes a little more current while its pin is pulled the other way.".to_owned(),
         ),
     };
     let mut hint = Hint::new(kind, title, text).costs(prices, What::PartKind, n);

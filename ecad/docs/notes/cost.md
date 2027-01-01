@@ -24,7 +24,7 @@ State: 1 January 2027, comes with the version after 0.8.0. `crates/thrift` (`eca
 
 **Checked** with 32 boards of strangers from GitHub:
 - Looking takes 11 to 800 ms. 31 of them get hints (1 to 7), one gets an honest "nothing". The commonest are parts with
-  legs (26 boards), parts on one side too many (12), values written in two ways and layers that may not be needed (9 each).
+  legs (26 boards), parts on both sides (16), values written in two ways and layers that may not be needed (9 each).
 - All changes at once (`--change all`) changed 10 boards, in 3 to 70 s. Our checks find nothing new on any. KiCad 11's own check finds
   on all 10 exactly as many things of each kind as before (0 to 692), and no connection more that is open. All 10 were simulated before
   and after.

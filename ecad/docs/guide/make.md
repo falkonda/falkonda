@@ -36,7 +36,9 @@ As a command: `ecad factory board.kicad_pcb`, or `ecad factory board.kicad_pcb J
 
 This comes with the version after 0.8.0.
 
-Small things can double the price of a board: one thin hole, a few parts on the back, the same resistor under two names.
+Small things make a board much dearer: one thin hole, a few parts on the back, the same resistor under two names.
+
+![A list of what makes the weather station dear, with three resistors lit on the board and a button to change them](../pictures/cost-check.webp)
 
 1. Open the board, click **Make** at the top and then **Cost check**.
 2. Choose your factory above the list. What costs most stands first.
@@ -55,7 +57,7 @@ Small things can double the price of a board: one thin hole, a few parts on the 
   the tick away from parts that have to stay.
 - **Amounts** are shown only where a factory has them on a public page, with the day they were read. They change. Tick
   **Prices of my own factory** and type in yours; they stay for all boards and count more.
-- **Fewer layers** is a guess from the connections and signals. Try it on a copy before you believe it.
+- **Fewer layers:** this is a guess from the connections and signals. Try it on a copy before you believe it.
 
 As a command: `ecad cost board.kicad_pcb`. `--change all --write` does everything that does no harm, in the schematic too.
 `--change holes -o cheaper.kicad_pcb` makes one change in a copy, and `--price side=40` is a price of your own.
