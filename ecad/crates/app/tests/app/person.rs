@@ -76,6 +76,11 @@ impl Person {
     fn looks_at_the_words(&mut self) {
         static TOLD: Mutex<Option<HashSet<String>>> = Mutex::new(None);
         let Some((_, file)) = &*TONGUE else { return };
+        // Small windows cut off in English too.
+        let size = self.app.camera.size();
+        if size[0] < 1200.0 || size[1] < 800.0 {
+            return;
+        }
         let kept = self.app.ui.written.replace(Vec::new());
         self.now += 0.01;
         self.app.update([], self.now);
