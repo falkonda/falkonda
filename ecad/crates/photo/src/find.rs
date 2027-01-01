@@ -31,6 +31,8 @@ impl Found {
             ((p.0 / by).floor() as isize, (p.1 / by).floor() as isize)
         };
         let own = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| { let p = at(i % w, i / w); self.shape.is(p.0, p.1) }).collect() };
+        // Contacts of an edge connector have the lacquer between them, which the table has not.
+        let own = own.closed(per_mm * 1.4);
         let least = per_mm * 1.2;
         let gone = own.not();
         let deep = gone.opened(least * 0.5);
