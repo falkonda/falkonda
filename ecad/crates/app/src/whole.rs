@@ -361,7 +361,7 @@ impl App {
             so_far: None,
             is_worth: false,
         });
-        let (compute, wake) = (self.compute.clone(), self.wake.clone());
+        let (compute, wake) = (self.compute.for_long(), self.wake.clone());
         // Its own thread, as the work itself spreads over the pool.
         std::thread::spawn(move || {
             let own = Board::clone(&again.board);

@@ -472,15 +472,19 @@ impl Hand {
         let were: Vec<bool> = halves(&self.app).map(|d| d.path.exists() || d.is_unsaved()).collect();
         self.app.run(Command::Save);
         self.goes_on(1);
-        // Another program wrote the file, and ours is wanted.
-        if let Some(at) = self.app.place_of_button("Save anyway") {
-            self.clicks(at, Click::Once);
-        }
+        // It can wait for copper, or for work that is going on, and ask only then.
         let from = Instant::now();
-        while self.app.is_unsaved() && from.elapsed() < Duration::from_secs(60) {
+        while (self.app.is_unsaved() || self.app.is_saving() || self.app.is_read_later()) && from.elapsed() < Duration::from_secs(60) {
+            // Another program wrote the file, and ours is wanted.
+            if let Some(at) = self.app.place_of_button("Save anyway") {
+                self.clicks(at, Click::Once);
+            } else if let Some(at) = self.app.place_of_button("Keep mine") {
+                self.clicks(at, Click::Once);
+                self.app.run(Command::Save);
+            }
             self.waits(0.1);
         }
-        if self.app.is_unsaved() {
+        if self.app.is_unsaved() || self.app.is_saving() {
             return Some(("it is not saved after Ctrl S".to_owned(), format!("{:?} {:?} {}", self.app.work_note(), self.app.open_windows(), self.says())));
         }
         // Copper that was filled for it may be new.

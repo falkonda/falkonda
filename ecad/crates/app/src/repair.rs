@@ -146,7 +146,7 @@ impl App {
         let (send, work) = channel();
         let (board, path) = (doc.board.clone(), doc.path.clone());
         let (compute, wake, watch) =
-            (self.compute.clone(), self.wake.clone(), Arc::new(Watch::default()));
+            (self.compute.for_long(), self.wake.clone(), Arc::new(Watch::default()));
         let stops = watch.clone();
         let weak = Arc::downgrade(&board);
         std::thread::spawn(move || {
@@ -273,7 +273,7 @@ impl App {
         self.changed.all();
         let (send, work) = channel();
         let (compute, wake, watch) =
-            (self.compute.clone(), self.wake.clone(), Arc::new(Watch::default()));
+            (self.compute.for_long(), self.wake.clone(), Arc::new(Watch::default()));
         let (weak, own) = (Arc::downgrade(&board), watch.clone());
         std::thread::spawn(move || {
             let mender = Mender::new(Board::clone(&board));

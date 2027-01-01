@@ -84,6 +84,11 @@ impl App {
         }
     }
 
+    /// Whether it is asked to save and waits for copper.
+    pub fn is_saving(&self) -> bool {
+        self.saving.is_some()
+    }
+
     /// Goes on with saving that has waited.
     pub(crate) fn save_at_last(&mut self) {
         if self.saving.is_some()

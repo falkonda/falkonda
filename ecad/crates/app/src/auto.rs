@@ -391,7 +391,7 @@ impl App {
                 since: Instant::now(),
                 result,
             };
-            let (compute, wake) = (self.compute.clone(), self.wake.clone());
+            let (compute, wake) = (self.compute.for_long(), self.wake.clone());
             // Its own thread, as the work itself spreads over the pool.
             std::thread::spawn(move || {
                 if send.send(work(board, job, &compute, &watch)).is_ok() {
@@ -455,7 +455,7 @@ impl App {
         }
         let cost = if found.wishes.shape_tracks() && !stopped && found.wanted > 0 {
             let with = (found.before, found.rules, found.wishes);
-            Cost::Asked(compare(with, self.compute.clone(), self.wake.clone()))
+            Cost::Asked(compare(with, self.compute.for_long(), self.wake.clone()))
         } else {
             Cost::None
         };
