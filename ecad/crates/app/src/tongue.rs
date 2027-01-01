@@ -288,6 +288,11 @@ impl App {
         is_it
     }
 
+    fn end_reporting(&mut self) {
+        self.tongues.reports = false;
+        self.ui.written = None;
+    }
+
     /// Before anything is drawn.
     pub(crate) fn begin_reporting(&mut self) {
         if self.tongues.reports {
@@ -300,7 +305,7 @@ impl App {
         if !self.tongues.reports {
             return;
         }
-        let written = self.ui.written.take().unwrap_or_default();
+        let written = self.ui.written.clone().unwrap_or_default();
         let picks = std::mem::take(&mut self.tongues.picks);
         let at = self.ui.input.pointer.filter(|_| self.ui.input.mods.alt || picks);
         if let Some((found, area)) = at.and_then(|at| written_at(&written, at)) {
@@ -308,7 +313,7 @@ impl App {
             if picks {
                 let page = report(&self.ui.language.id, &found.english, &found.shown);
                 self.requests.push(Request::Show(page.into()));
-                self.tongues.reports = false;
+                self.end_reporting();
                 return self.tell(say!("A page opens in the browser. Nothing is sent before you do it there"), false);
             }
         }
@@ -319,7 +324,7 @@ impl App {
         self.ui.panel(bar);
         let mut inner = bar.inset(12.0, 5.0);
         if self.ui.side_button("stop reporting", inner.cut_right(90.0), say!("Cancel")) {
-            self.tongues.reports = false;
+            self.end_reporting();
         }
         self.ui.text(inner, Side::Left, words, style);
     }

@@ -257,7 +257,7 @@ impl App {
         self.ui.text(row, Side::Left, say!("Pictures at the tools"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
-        let label = Said::known(self.shade().name()).then("…", "");
+        let label = Said::known(self.shade().name()).then(Said::same("…"), "");
         let colors = self.ui.side_button("choose colours", row.cut_right(168.0), &label);
         self.ui.text(row, Side::Left, say!("Colours"), body);
 

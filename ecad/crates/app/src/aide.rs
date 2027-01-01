@@ -290,7 +290,7 @@ fn counted(kinds: &[Said]) -> Said {
     all.sort_by_key(|k| std::cmp::Reverse(k.1));
     let rest: usize = all.iter().skip(3).map(|k| k.1).sum();
     let mut words: Vec<Said> = all.iter().take(3).map(|(kind, n)| match kind.english() {
-        "Part" => say!("{n} part|{n} parts"),
+        "Part" | "part" => say!("{n} part|{n} parts"),
         "Track" => say!("{n} track|{n} tracks"),
         "Via" => say!("{n} via|{n} vias"),
         "Wire" => say!("{n} wire|{n} wires"),
@@ -1190,7 +1190,7 @@ mod tests {
         assert_eq!(all(&[]), "");
         assert_eq!(all(&["Track"]), "1 track");
         assert_eq!(all(&["Track", "part", "Track"]), "2 tracks and 1 part");
-        assert_eq!(all(&["a", "a", "b", "c", "d"]), "2 as, 1 b, 1 c and 1 more");
+        assert_eq!(all(&["a", "a", "b", "c", "d"]), "2 × a, 1 × b, 1 × c and 1 more");
     }
 
     #[test]

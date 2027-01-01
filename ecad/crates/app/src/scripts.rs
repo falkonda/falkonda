@@ -100,11 +100,11 @@ const NAMES_OF_EXAMPLES: [&str; 10] = [
     word!("Give the board round corners"),
     word!("Measure the nets"),
     word!("Check the board"),
+    word!("List the parts"),
     word!("Count the parts by value"),
     word!("Find parts without a footprint"),
     word!("Set a field on the selected parts"),
     word!("Check the schematic"),
-    word!("List the parts"),
 ];
 
 /// A script by its first line, without the sign of a comment.
