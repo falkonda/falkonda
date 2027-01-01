@@ -126,6 +126,13 @@ places of their pads (`stand.rs`), moved, turned, mirrored or on the other side:
 - If something stays open, the copies give up tracks near those places, 0.5 mm around them first, then 1.5, 5 and all of them. If the board got more than 1 % dearer, the
   nets that cost most do. So do pairs whose lines lie apart for a millimetre more than before, and fast signals that take longer ways (`harmed`): the plug of USB-C is a circuit
   that lies like itself turned by 180 degrees, and its copy tore the two lines apart. A net that was given up keeps what it had before. So in the end it is the old board at worst, and never one with more open.
+- "In the way" is only what a copy comes closer to than something was before (`is_closer`). Trap: tracks that lie a little too close to a pad, as people and older versions laid them, counted as in the way of copies far
+  off: 192 pieces instead of 74 on an older vme-wren, and its long nets to the processor were laid anew in vain.
+- Who has no way at all between the copies is known after the router's first look (`no_way`). Copies on the old tracks of such a net give way at once (`ban_there`), before all others are routed for nothing.
+  Nets with areas don't count there, as nobody knows yet how far these reach.
+- All tries together may take a quarter of the steps of the whole board. With more than 1,000 nets, no more than a fifth of them may lose tracks for it, or the board stays as it was and says so, after seconds.
+  On vme-wren it would be 441 of 1,303: routing these anew took more than 7 minutes and was not done then. One kind of circuit after the other took over 90 s for the smallest kind, as each round draws all maps anew.
+  What would help there: lay the circuits first, before the rest of the board is full, as `fewer.rs` does on smaller boards.
 - What differs is told with its reason (`Copied::why`): no room, another way out, a part that stands differently.
 - Stub ends at the border of a circuit stay while the rest is routed, and go at the end if nobody used them.
 - A trial of a placement leaves it out (`no_alike`), and so does who routes only some nets. `complete` in `ecad-finish` calls `of_routed` once all is laid.

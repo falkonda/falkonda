@@ -244,7 +244,8 @@ Circuits that stand alike, such as the channels of an amplifier or a row of ligh
 turned, mirrored or on the other side of the board. Falkonda takes those of the best one. If you have routed one of them
 yourself, the others get yours: route one channel, choose **Autoroute**, and all of them look like it. Afterwards it says how
 much is the same. *Equal tracks for equal circuits* in *Autorouter settings* switches it off, and as a command it is
-`ecad route my-board.kicad_pcb --alike no`. This comes with the version after 0.8.0.
+`ecad route my-board.kicad_pcb --alike no`. On large boards it is only done where most other tracks can stay.
+This comes with the version after 0.8.1.
 
 ### Round corners
 
