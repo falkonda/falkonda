@@ -231,7 +231,10 @@ fn companions(board: &Board, w: &Wanted, places: &HashMap<usize, Wish>, parts: &
     let (fixed, free): (Vec<usize>, Vec<usize>) = others.partition(|&i| parts[i].is_fixed || parts[i].wish.is_some());
     let own = w.group.own.unwrap_or(0.0);
     let roles = Roles::of(board);
-    let ask = ecad_lamp::Companions { board, roles: &roles, lights, poses: &poses, strings: &w.group.strings, own, area, free: &free, fixed: &fixed };
+    let holes = (0..parts.len()).filter(|&i| parts[i].kind == Kind::MountingHole && !parts[i].is_fixed).count();
+    let plugs = free.iter().filter(|i| parts[**i].kind == Kind::Connector);
+    let plugs: Vec<(usize, Option<u8>)> = plugs.map(|&i| (i, crate::edge::facing(&board.footprints[i], Kind::Connector).map(|f| f.quarter))).collect();
+    let ask = ecad_lamp::Companions { board, roles: &roles, lights, poses: &poses, strings: &w.group.strings, own, area, free: &free, fixed: &fixed, holes, plugs: &plugs };
     let found = ecad_lamp::companions(&ask).unwrap_or_default();
     found.into_iter().map(|(i, (at, turned))| {
         let to = at - corner;

@@ -2,7 +2,7 @@
 //! for and the others are copies, turned or moved along with their string. Ways are tried out for the best places, and
 //! those with the shortest ones win.
 
-use crate::body::{Body, Pose, hits, is_on, turned};
+use crate::body::{Body, Pose, hits, is_on, mm, turned};
 use crate::grid::Frame;
 use crate::scene::{Item, Rule, frame_of, task};
 use ecad_board::{Board, NetId, is_on_metal};
@@ -27,6 +27,11 @@ pub struct Companions<'a> {
     pub free: &'a [usize],
     /// Parts that stay where they are.
     pub fixed: &'a [usize],
+    /// So many holes for screws will go to the corners.
+    pub holes: usize,
+    /// Plugs that go to an edge, and the quarter of a part that is not turned in which their wires go off, if they do,
+    /// counterclockwise from the right.
+    pub plugs: &'a [(usize, Option<u8>)],
 }
 
 /// With more parts than this it is a board with lights and not a lamp.
@@ -37,6 +42,10 @@ const ROOM: f64 = 0.15;
 const TRIED: usize = 14;
 const STEP: f64 = 0.4;
 const COARSE: f64 = 0.2;
+/// So many places at the edge are tried for a plug, each with the best drivers, and so much room a screw needs in a corner.
+const PLUGS: usize = 10;
+const DRIVERS: usize = 3;
+const SCREW: f64 = 9.0;
 
 /// How a string has to be moved to lie on another one: turned around a point, then shifted.
 #[derive(Clone, Copy, Debug)]
@@ -153,7 +162,14 @@ pub fn companions(ask: &Companions) -> Option<Vec<(usize, Pose)>> {
     let mut inner = ask.area.clone();
     inner.inflate(-(rule.edge * f64::from(MM)) as i32, ecad_poly::Corners::RoundAll, 10_000);
     let taken = ask.lights.iter().zip(ask.poses).map(|(&i, p)| bodies[i].yard(*p, ROOM));
-    let taken = taken.chain(ask.fixed.iter().map(|&i| bodies[i].yard(Body::pose(ask.board, i), ROOM))).collect();
+    let taken = taken.chain(ask.fixed.iter().map(|&i| bodies[i].yard(Body::pose(ask.board, i), ROOM)));
+    let b = ask.area.bounds();
+    let corners = if ask.holes > 0 && frame == Frame::Flat { 4 } else { 0 };
+    let screws = [(b.min.x, b.min.y), (b.max.x, b.min.y), (b.max.x, b.max.y), (b.min.x, b.max.y)].into_iter().take(corners).map(|(x, y)| {
+        let at = mm(ecad_geom::pt(x, y));
+        [[-SCREW, -SCREW], [SCREW, -SCREW], [SCREW, SCREW], [-SCREW, SCREW]].map(|[x, y]| at + Vec2::new(x, y))
+    });
+    let taken = taken.chain(screws).collect();
     let core = match frame {
         Frame::Round(middle) => {
             let sides = ask.lights.iter().zip(ask.poses).flat_map(|(&i, p)| {
@@ -299,8 +315,10 @@ impl Plan<'_> {
             start.iter().for_each(|(i, p)| self.learn(&mut known, *i, *p));
             tries.extend(self.with_clusters(start, &known));
         }
-        // On a board with sides, plugs belong to an edge, and the placer knows which.
-        let whole = |own: Vec<(usize, Pose)>| -> Option<Vec<(usize, Pose)>> { if is_round { self.with_rest(own, &rest) } else { Some(own) } };
+        if !is_round {
+            tries = self.with_plugs(tries);
+        }
+        let whole = |own: Vec<(usize, Pose)>| self.with_rest(own, &rest);
         let done: Vec<Vec<(usize, Pose)>> = tries.into_par_iter().filter_map(whole).collect();
         let (within, beside): (Vec<_>, Vec<_>) = done.into_iter().partition(|own| own.iter().all(|(i, p)| self.is_inside(*i, *p)));
         let best = |all: Vec<Vec<(usize, Pose)>>| {
@@ -313,6 +331,55 @@ impl Plan<'_> {
         }
         let second = best(beside);
         first.into_iter().chain(second).min_by(|a, b| a.0.0.cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1))).map(|f| f.1)
+    }
+
+    /// The same with plugs at the edge, in several places. Those go beside the lights, as their wires would lie over them.
+    fn with_plugs(&self, tries: Vec<Vec<(usize, Pose)>>) -> Vec<Vec<(usize, Pose)>> {
+        let plugs: Vec<&(usize, Option<u8>)> = self.ask.plugs.iter().filter(|p| self.ask.free.contains(&p.0)).collect();
+        if plugs.is_empty() {
+            return tries;
+        }
+        let b = self.ask.area.bounds();
+        let (min, max) = (mm(b.min), mm(b.max));
+        let one = |own: Vec<(usize, Pose)>| -> Vec<Vec<(usize, Pose)>> {
+            let mut all = vec![own];
+            for (i, facing) in &plugs {
+                all = all.into_iter().flat_map(|own| {
+                    let mut known = Known::new();
+                    self.ask.lights.iter().zip(self.ask.poses).for_each(|(&i, p)| self.learn(&mut known, i, *p));
+                    own.iter().for_each(|(i, p)| self.learn(&mut known, *i, *p));
+                    let mut found: Vec<(f64, Pose)> = Vec::new();
+                    for side in 0..4u8 {
+                        let out = [Vec2::new(1.0, 0.0), Vec2::new(0.0, -1.0), Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0)][usize::from(side)];
+                        let angles: Vec<u8> = facing.map_or((0..4).collect(), |f| vec![(side + 4 - f) % 4]);
+                        for angle in angles.into_iter().map(|a| f64::from(a) * 90.0) {
+                            // Its room ends where copper has to end.
+                            let yard = self.bodies[*i].yard((Vec2::default(), angle), self.rule.edge + 0.05);
+                            let reach = yard.iter().map(|p| p.dot(out)).fold(f64::NEG_INFINITY, f64::max);
+                            let edge = [max.x, -min.y, -min.x, max.y][usize::from(side)];
+                            let (from, to) = if out.x != 0.0 { (min.y, max.y) } else { (min.x, max.x) };
+                            for k in 0..((to - from) as usize) {
+                                let along = Vec2::new(out.y.abs(), out.x.abs()).scaled(from + 0.5 + k as f64);
+                                let pose = (along + out.scaled(edge - reach), angle);
+                                if self.is_free(*i, pose, &own) {
+                                    found.push((self.pull(*i, pose, &known), pose));
+                                }
+                            }
+                        }
+                    }
+                    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let mut best: Vec<Pose> = Vec::new();
+                    for (_, pose) in found {
+                        if best.len() < PLUGS && best.iter().all(|o| (o.0 - pose.0).length() > 4.0) {
+                            best.push(pose);
+                        }
+                    }
+                    best.into_iter().map(|pose| own.iter().copied().chain([(*i, pose)]).collect()).collect::<Vec<_>>()
+                }).collect();
+            }
+            all
+        };
+        tries.into_iter().take(DRIVERS).flat_map(one).collect()
     }
 
     /// Places for what drives the strings, some good ones.
@@ -351,7 +418,9 @@ impl Plan<'_> {
     fn with_rest(&self, mut own: Vec<(usize, Pose)>, rest: &[usize]) -> Option<Vec<(usize, Pose)>> {
         let mut known = Known::new();
         own.iter().for_each(|(i, p)| self.learn(&mut known, *i, *p));
-        let start = own.first().filter(|o| Some(&o.0) == rest.first()).map(|o| o.1.0);
+        // Around the plug, whatever else there is.
+        let plug = self.ask.plugs.first().and_then(|p| own.iter().find(|o| o.0 == p.0));
+        let start = plug.or(own.first().filter(|o| Some(&o.0) == rest.first())).map(|o| o.1.0);
         for &i in rest {
             if own.iter().any(|o| o.0 == i) {
                 continue;

@@ -43,6 +43,8 @@ struct Band {
     to: f64,
     /// Where lights cut it, in order.
     cuts: Vec<f64>,
+    /// How far across its lights reach.
+    lights: [f64; 2],
 }
 
 pub struct Bands {
@@ -63,6 +65,43 @@ pub struct Shared {
     pub core: PolySet,
 }
 
+/// Where a net pays more for its way: between the lights, which are to have the copper there.
+pub struct Crowd {
+    way: Way,
+    across: [f64; 2],
+    along: [f64; 2],
+}
+
+impl Crowd {
+    /// `lights` are their places and the ways through them, in degrees.
+    pub fn of(frame: Frame, lights: &[(Vec2, f64)]) -> Crowd {
+        let way = way_of(frame, lights);
+        let all: Vec<[f64; 2]> = lights.iter().map(|l| way.of(l.0)).collect();
+        let span = |k: usize| all.iter().fold([f64::INFINITY, f64::NEG_INFINITY], |[l, h], p| [l.min(p[k]), h.max(p[k])]);
+        // A little more than the lights themselves take.
+        let grown = |[l, h]: [f64; 2], by: f64| [l - by, h + by];
+        let along = if matches!(way, Way::Round(_)) { [f64::NEG_INFINITY, f64::INFINITY] } else { grown(span(1), 1.0) };
+        Crowd { way, across: grown(span(0), 3.0), along }
+    }
+
+    /// How many times as much a way costs at a point.
+    pub fn price(&self, p: Vec2) -> f32 {
+        let [u, v] = self.way.of(p);
+        let is_in = |x: f64, [l, h]: [f64; 2]| x > l && x < h;
+        if is_in(u, self.across) && is_in(v, self.along) { 2.0 } else { 1.0 }
+    }
+}
+
+fn way_of(frame: Frame, lights: &[(Vec2, f64)]) -> Way {
+    match frame {
+        Frame::Round(m) => Way::Round(m),
+        Frame::Flat => {
+            let level = lights.iter().filter(|p| p.1.to_radians().cos().abs() > 0.7).count();
+            if 2 * level >= lights.len() { Way::Rows } else { Way::Columns }
+        }
+    }
+}
+
 /// Lights that are no further apart across the band than this are in the same one.
 const SAME: f64 = 0.6;
 
@@ -71,23 +110,18 @@ impl Bands {
     pub fn of(board: &Board, group: &Group, area: &PolySet) -> Option<Bands> {
         let own = group.own?;
         let poses: Vec<_> = group.parts.iter().map(|&i| Body::pose(board, i)).map(|(at, a)| (at, a + own)).collect();
-        let way = match frame_of(area, &poses)? {
-            Frame::Round(m) => Way::Round(m),
-            Frame::Flat => {
-                let is_level = |a: f64| a.to_radians().cos().abs() > 0.7;
-                if 2 * poses.iter().filter(|p| is_level(p.1)).count() >= poses.len() { Way::Rows } else { Way::Columns }
-            }
-        };
+        let way = way_of(frame_of(area, &poses)?, &poses);
         let cuts = group.parts.iter().map(|&i| {
             let body = Body::of(board, i);
             let pose = Body::pose(board, i);
             let yard = body.yard(pose, 0.0).map(|p| way.of(p)[0]);
             let low = yard.into_iter().fold(f64::INFINITY, f64::min);
-            gap(&body, pose).map(|g| (way.of(g.middle()), low))
+            let high = yard.into_iter().fold(f64::NEG_INFINITY, f64::max);
+            gap(&body, pose).map(|g| (way.of(g.middle()), low, high))
         });
-        let mut cuts: Vec<([f64; 2], f64)> = cuts.collect::<Option<_>>()?;
+        let mut cuts: Vec<([f64; 2], f64, f64)> = cuts.collect::<Option<_>>()?;
         cuts.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-        let mut rows: Vec<Vec<([f64; 2], f64)>> = Vec::new();
+        let mut rows: Vec<Vec<([f64; 2], f64, f64)>> = Vec::new();
         for c in cuts {
             match rows.last_mut().filter(|r| c.0[0] - r[0].0[0] < SAME) {
                 Some(row) => row.push(c),
@@ -101,7 +135,7 @@ impl Bands {
         let b = area.bounds();
         let bounds = [mm(b.min), mm(b.max)];
         let far = (bounds[1] - bounds[0]).length();
-        let middle = |r: &[([f64; 2], f64)]| r.iter().map(|c| c.0[0]).sum::<f64>() / r.len() as f64;
+        let middle = |r: &[([f64; 2], f64, f64)]| r.iter().map(|c| c.0[0]).sum::<f64>() / r.len() as f64;
         let first = match way {
             Way::Round(_) => {
                 // The disc inside of the inner ring belongs to all other parts.
@@ -119,7 +153,8 @@ impl Bands {
             let to = rows.get(k + 1).map_or(far, |n| (middle(r) + middle(n)) / 2.0);
             let mut cuts: Vec<f64> = r.iter().map(|c| c.0[1]).collect();
             cuts.sort_by(f64::total_cmp);
-            bands.push(Band { from, to, cuts });
+            let lights = [r.iter().map(|c| c.1).fold(f64::INFINITY, f64::min), r.iter().map(|c| c.2).fold(f64::NEG_INFINITY, f64::max)];
+            bands.push(Band { from, to, cuts, lights });
             from = to;
         }
         Some(Bands { way, bands, far, bounds })
@@ -132,10 +167,12 @@ impl Bands {
         let sites: Vec<([f64; 2], u32)> = sites.iter().filter(|s| is_net(s.1)).map(|(p, n)| (self.way.of(*p), *n)).collect();
         // Where two nets meet, the cut goes on in the next band without a step.
         let mut met: Vec<(u32, u32, f64)> = Vec::new();
-        for band in &self.bands {
+        for band in &self.with_rims(&sites) {
             let n = band.cuts.len();
             let mut slots: Vec<(f64, f64)> = band.cuts.windows(2).map(|w| (w[0], w[1])).collect();
-            if is_round {
+            if n == 0 {
+                slots.push(if is_round { (0.0, TAU) } else { (-self.far, 2.0 * self.far) });
+            } else if is_round {
                 slots.push((band.cuts[n - 1], band.cuts[0] + TAU));
             } else {
                 slots.insert(0, (-self.far, band.cuts[0]));
@@ -191,10 +228,37 @@ impl Bands {
             }
         }
         if let (Way::Round(_), Some(first)) = (self.way, self.bands.first()) {
-            let core = Band { from: 0.0, to: first.from, cuts: Vec::new() };
+            let core = Band { from: 0.0, to: first.from, cuts: Vec::new(), lights: [0.0; 2] };
             out.core.push(self.slot(&core, 0.0, TAU));
         }
         out.left.simplify();
+        out
+    }
+
+    /// The bands, and one more without lights at each outer side where something runs along the edge, such as the supply.
+    fn with_rims(&self, sites: &[([f64; 2], u32)]) -> Vec<Band> {
+        /// So far a net at the edge reaches from the middle of its track towards the lights, in millimetres.
+        const RIM: f64 = 1.2;
+        let mut out: Vec<Band> = self.bands.iter().map(|b| Band { cuts: b.cuts.clone(), ..*b }).collect();
+        let (first, last) = (0, out.len() - 1);
+        for (k, side) in [(first, 0), (last, 1)] {
+            if side == 0 && matches!(self.way, Way::Round(_)) {
+                continue;
+            }
+            let band = &out[k];
+            let (light, sign) = (band.lights[side], if side == 0 { -1.0 } else { 1.0 });
+            let is_beside = |v: f64| matches!(self.way, Way::Round(_)) || v > band.cuts[0] && v < band.cuts[band.cuts.len() - 1];
+            let out_there = sites.iter().filter(|(p, _)| is_beside(p[1]) && (p[0] - light) * sign > 0.2).map(|(p, _)| (p[0] - light) * sign);
+            let near = out_there.fold(f64::INFINITY, f64::min);
+            if near.is_infinite() {
+                continue;
+            }
+            let limit = light + sign * (near - RIM).max(near / 2.0);
+            let end = if side == 0 { band.from } else { band.to };
+            let rim = Band { from: limit.min(end), to: limit.max(end), cuts: Vec::new(), lights: [0.0; 2] };
+            if side == 0 { out[k].from = limit } else { out[k].to = limit }
+            out.push(rim);
+        }
         out
     }
 

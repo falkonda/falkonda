@@ -86,6 +86,14 @@ impl Body {
         2.0 * self.half[0].max(self.half[1])
     }
 
+    /// The middle of a light, and the way from its first pad to the others in degrees.
+    pub fn way(&self, pose: Pose) -> Option<(Vec2, f64)> {
+        let mut pads = self.pads(pose);
+        let first = pads.next()?;
+        let to = pads.find(|p| p.0 != first.0)?.1.middle() - first.1.middle();
+        Some((self.yard(pose, 0.0).into_iter().fold(Vec2::default(), |a, b| a + b.scaled(0.25)), (-to.y).atan2(to.x).to_degrees()))
+    }
+
     /// The corners of its room, and so much more on each side.
     pub fn yard(&self, (at, angle): Pose, more: f64) -> [Vec2; 4] {
         let [x, y] = self.half.map(|h| h + more);

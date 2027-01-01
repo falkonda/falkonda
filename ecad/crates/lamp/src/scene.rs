@@ -1,5 +1,6 @@
 //! All that a way on a board of lights has to know: pads, edges, and the order in which nets are laid.
 
+use crate::bands::Crowd;
 use crate::body::{Body, Pose, gap, is_net, mm};
 use crate::grid::{Frame, Grid};
 use crate::maze::{Shape, Task};
@@ -71,7 +72,11 @@ pub fn task(items: &[Item], area: &PolySet, frame: Frame, rule: Rule, roles: &Ro
     order.sort_by_key(|n| (rank(n), count(n), *n));
     let firm = order.iter().filter(|n| rank(n) == 0).count();
     let b = area.bounds();
-    Task { grid: Grid::new(frame, mm(b.min), mm(b.max), step), pins, blocks, clearance: rule.clearance, width: rule.width, nets: order, firm }
+    let grid = Grid::new(frame, mm(b.min), mm(b.max), step);
+    let ways = items.iter().filter(|i| i.is_light).filter_map(|i| i.body.way(i.pose));
+    let crowd = Crowd::of(frame, &ways.collect::<Vec<_>>());
+    let price = (0..grid.len()).map(|i| crowd.price(grid.at(i))).collect();
+    Task { grid, pins, blocks, clearance: rule.clearance, width: rule.width, nets: order, firm, price }
 }
 
 /// How the lights lie: around the middle of a round board, or along its sides. `None` if neither says enough.

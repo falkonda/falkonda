@@ -102,6 +102,8 @@ pub struct Task {
     /// The nets in the order in which they are laid at first. Those before `firm` never give way.
     pub nets: Vec<u32>,
     pub firm: usize,
+    /// How many times as much each place costs for those that are not firm.
+    pub price: Vec<f32>,
 }
 
 /// A way of a net, as places of the grid's frame where it bends.
@@ -177,9 +179,11 @@ impl Task {
             // Pads of a net that lie on each other or on the way are there already.
             let goals: Vec<usize> = left.iter().map(|p| self.grid.nearest(p.middle())).collect();
             let need = self.clearance + self.width / 2.0;
+            let is_firm = self.nets[..self.firm].contains(&net);
+            let times = |i: usize| if is_firm { 1.0 } else { f64::from(self.price[i]) };
             let Some((path, cost)) = search.run(&self.grid, &tree, &goals, |i| {
                 let free = near.foreign(i, net);
-                (free >= need).then(|| 1.0 + TIGHT * ((LIKES - free) / LIKES).max(0.0).powi(2))
+                (free >= need).then(|| times(i) + TIGHT * ((LIKES - free) / LIKES).max(0.0).powi(2))
             }) else {
                 found.open.push(net);
                 return;
