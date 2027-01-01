@@ -11,7 +11,7 @@ use std::time::Instant;
 #[derive(Default, Clone, Copy)]
 struct Sum {
     all: usize,
-    /// By the place of the real one: first, among three, and its part among those of the first three.
+    /// By the place of the real one: first, among three, and among the first three places to look.
     first: usize,
     three: usize,
     part: usize,
@@ -36,7 +36,7 @@ impl Sum {
 
     fn says(&self) -> String {
         let of = |a: usize, b: usize| format!("{a}/{b}");
-        format!("first three {:>8}  first {:>8}  part {:>8}  seen {:>8}  told {:>8}  after {:.1}", of(self.three, self.all), of(self.first, self.all), of(self.part, self.all),
+        format!("first three {:>8}  first {:>8}  place {:>8}  seen {:>8}  told {:>8}  after {:.1}", of(self.three, self.all), of(self.first, self.all), of(self.part, self.all),
             of(self.seen_three, self.seen), of(self.right, self.found), self.took as f64 / self.found.max(1) as f64)
     }
 }
@@ -110,9 +110,9 @@ fn main() {
                     let end = all.last().expect("one at least");
                     let place = end.suspects.iter().position(|s| s.entry == h.entry);
                     let own = &hunt.entries[h.entry];
-                    let named = end.suspects.iter().take(3).any(|s| own.parts.iter().take(2).any(|p| hunt.entries[s.entry].parts.iter().take(2).any(|q| q == p)));
+                    let named = end.lines.iter().take(3).any(|l| l.entries.contains(&h.entry));
                     let found = all.iter().position(|o| o.is_found);
-                    let is_right = found.is_some_and(|f| all[f].suspects[0].entry == h.entry);
+                    let is_right = found.is_some_and(|f| all[f].lines[0].entries.contains(&h.entry));
                     let one = Sum {
                         all: 1, first: usize::from(place == Some(0)), three: usize::from(place.is_some_and(|p| p < 3)), part: usize::from(named),
                         seen: usize::from(!own.is_unseen), seen_three: usize::from(!own.is_unseen && place.is_some_and(|p| p < 3)),

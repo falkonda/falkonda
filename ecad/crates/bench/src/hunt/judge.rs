@@ -143,16 +143,27 @@ pub struct Suspect {
     pub share: f64,
 }
 
+/// What one looks at together: all that can be wrong with one part itself, or a joint, or solder between two nets.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Line {
+    /// By their places in [`Hunt::entries`], the likeliest first.
+    pub entries: Vec<usize>,
+    /// How likely it is one of them, of 1.
+    pub share: f64,
+}
+
 /// What readings tell so far.
 #[derive(Clone, PartialEq, Default, Debug)]
 pub struct Outcome {
     /// The likeliest first.
     pub suspects: Vec<Suspect>,
+    /// The same by where to look, the likeliest first.
+    pub lines: Vec<Line>,
     /// Where to measure next, by its place in [`Hunt::places`]. None if nothing would tell much more.
     pub next: Option<usize>,
     /// Readings that don't fit the likeliest, by their places. They may be slips of the hand.
     pub doubted: Vec<usize>,
-    /// Whether one thing is left that is much likelier than all others together.
+    /// Whether one place to look is left that is much likelier than all others together.
     pub is_found: bool,
 }
 
@@ -202,6 +213,15 @@ impl Hunt {
         out
     }
 
+    /// By line.
+    fn by_line(&self, shares: &[f64]) -> Vec<f64> {
+        let mut out = vec![0.0; self.lines.last().map_or(0, |l| *l as usize + 1)];
+        for (line, p) in self.lines.iter().zip(shares) {
+            out[*line as usize] += p;
+        }
+        out
+    }
+
     /// How much a reading at a place is expected to tell, in bits.
     fn tells(&self, place: usize, fits: &[f64], shares: &[f64]) -> f64 {
         let p = &self.places[place];
@@ -244,19 +264,20 @@ impl Hunt {
         let mut used = 0.0;
         let mut inside = 0.0;
         let mut i = 0;
-        // Guesses of one entry stand beside each other.
+        // Guesses of one line stand beside each other.
+        let line_of = |g: u32| self.lines[self.guesses[g as usize].entry as usize];
         while i < own.len() {
-            let entry = self.guesses[own[i].0 as usize].entry;
+            let line = line_of(own[i].0);
             let mut here = [0.0; BINS];
             let mut sum = 0.0;
-            while i < own.len() && self.guesses[own[i].0 as usize].entry == entry {
+            while i < own.len() && line_of(own[i].0) == line {
                 let fit = fits[own[i].0 as usize];
                 let one = spread(&own[i].1);
                 here.iter_mut().zip(&one).for_each(|(h, o)| *h += fit * o);
                 sum += fit;
                 i += 1;
             }
-            let rest = (shares[entry as usize] - sum).max(0.0);
+            let rest = (shares[line as usize] - sum).max(0.0);
             here.iter_mut().zip(&good).for_each(|(h, g)| *h += rest * g);
             let all = sum + rest;
             inside += all * chaos(&here, all);
@@ -274,6 +295,18 @@ impl Hunt {
         let shares = self.shares(&fits);
         let mut suspects: Vec<Suspect> = shares.iter().enumerate().filter(|s| *s.1 > 1e-4).map(|(entry, share)| Suspect { entry, share: *share }).collect();
         suspects.sort_by(|a, b| b.share.total_cmp(&a.share).then(a.entry.cmp(&b.entry)));
+        let by_line = self.by_line(&shares);
+        let mut lines: Vec<Line> = Vec::new();
+        let mut places: std::collections::HashMap<u32, usize> = Default::default();
+        for s in &suspects {
+            let line = self.lines[s.entry];
+            let place = *places.entry(line).or_insert_with(|| {
+                lines.push(Line { entries: Vec::new(), share: by_line[line as usize] });
+                lines.len() - 1
+            });
+            lines[place].entries.push(s.entry);
+        }
+        lines.sort_by(|a, b| b.share.total_cmp(&a.share));
         let doubted = self.doubted(read, &fits, suspects.first());
         let has_power = read.last().and_then(|r| self.places.get(r.0)).map(|p| p.take.has_power());
         let score = |place: usize| {
@@ -283,15 +316,15 @@ impl Hunt {
                 return 0.0;
             }
             // The same again tells only whether the first was a slip.
-            let gain = if times == 1 { self.slipped(seen, place, read, &fits) } else { self.tells(place, &fits, &shares) };
+            let gain = if times == 1 { self.slipped(seen, place, read, &fits) } else { self.tells(place, &fits, &by_line) };
             // Legs are hard to touch, and the power isn't switched for nothing.
             let ease = if matches!(take, Take::Joint(_)) { 0.9 } else { 1.0 };
             let stays = if has_power.is_none_or(|p| p == take.has_power()) { 1.0 } else { 0.95 };
             gain * ease * stays
         };
         let best = (0..self.places.len()).into_par_iter().map(|p| (score(p), p)).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
-        let is_found = suspects.first().is_some_and(|s| s.share > SURE);
-        Outcome { suspects, next: best.filter(|b| b.0 > LITTLE).map(|b| b.1), doubted, is_found }
+        let is_found = lines.first().is_some_and(|s| s.share > SURE);
+        Outcome { suspects, lines, next: best.filter(|b| b.0 > LITTLE).map(|b| b.1), doubted, is_found }
     }
 
     /// What is told by reading the same once more, in bits: whether the first one was a slip.

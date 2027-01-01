@@ -12,7 +12,7 @@ use super::{Hunt, Lit, OFF, Outcome, Seen, Spot, Take, Wrong};
 use crate::element::{Curve, Does, Element, End};
 use crate::input::NOBODY;
 use crate::trial::Change;
-use crate::{Bench, Settings, Work};
+use crate::{Bench, Settings, State, Work};
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
 use ecad_roles::{Kind, NetKind, Roles};
@@ -181,6 +181,11 @@ impl Hunt {
         if !self.is_cold {
             goods.meters[0].extend(bench.lively(&goods.right[0].volts, dice));
         }
+        // Lights that a program keeps dark are no fault.
+        let right = if self.is_cold { goods.right[0].clone() } else {
+            let volts = bench.volts_with(&goods, &Change::default(), 0)?.0;
+            State { volts, ..goods.right[0].clone() }
+        };
         let all = bench.all_faults(&cold);
         for _ in 0..50 {
             let kinds: Vec<f64> = (0..KINDS).map(|k| if all.iter().any(|f| kind(&f.wrong) == Some(k)) { 1.0 } else { 0.0 }).collect();
@@ -190,14 +195,14 @@ impl Hunt {
             let weights: Vec<f64> = own.iter().map(|f| if wanted == 1 { f.spots.iter().map(Spot::weight).sum() } else { 1.0 }).collect();
             let Some(found) = own.get(dice.one_of(&weights)) else { continue };
             // What nobody notices, nobody looks for, such as one of ten capacitors that is missing.
-            if let Some(hidden) = self.hide_this(bench, &cold, &goods, found, dice).filter(|h| h.seen.is_some()) {
+            if let Some(hidden) = self.hide_this(bench, &cold, &goods, &right, found, dice).filter(|h| h.seen.is_some()) {
                 return Some(hidden);
             }
         }
         None
     }
 
-    fn hide_this(&self, bench: &Bench, cold: &Cold, goods: &super::Goods, found: &Found, dice: &mut Dice) -> Option<Hidden> {
+    fn hide_this(&self, bench: &Bench, cold: &Cold, goods: &super::Goods, right: &State, found: &Found, dice: &mut Dice) -> Option<Hidden> {
         let entry = self.entry_of(found.wrong)?;
         let mut more = String::new();
         let way = &found.ways[dice.one_of(&found.ways.iter().map(|w| w.weight).collect::<Vec<_>>())];
@@ -215,7 +220,7 @@ impl Hunt {
             let (low, high) = (low.max(0.01), high.max(0.01));
             (low.ln() + (high.ln() - low.ln()) * part).exp()
         };
-        let stops = bench.stops(found.wrong, &goods.right[0], Some(&volts[..]).filter(|v| !v.is_empty()), &self.can_fail);
+        let stops = bench.stops(found.wrong, right, Some(&volts[..]).filter(|v| !v.is_empty()), &self.can_fail);
         let seen = if f64::from(stops.all) > 0.5 && dice.part() < f64::from(stops.all) {
             Some(Seen::Nothing)
         } else if stops.parts.is_empty() {

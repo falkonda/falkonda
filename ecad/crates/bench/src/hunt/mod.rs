@@ -16,7 +16,7 @@ mod practice;
 mod told;
 mod words;
 
-pub use judge::{Outcome, Suspect};
+pub use judge::{Line, Outcome, Suspect};
 pub use practice::{Hidden, Slip};
 pub use told::Seen;
 pub use words::{ohms, reading};
@@ -64,6 +64,14 @@ pub enum Wrong {
 }
 
 impl Wrong {
+    /// The part that is wrong itself: one looks at it and puts in a new one, whatever it is.
+    fn itself(self) -> Option<u32> {
+        match self {
+            Wrong::Open(p) | Wrong::Turned(p) | Wrong::Value(p) | Wrong::Dead(p) => Some(p),
+            _ => None,
+        }
+    }
+
     /// The part to look at.
     pub fn part(self) -> Option<u32> {
         match self {
@@ -173,6 +181,8 @@ pub struct Hunt {
     pub can_fail: Vec<u32>,
     /// Faults that were not simulated, to save time.
     pub left_out: usize,
+    /// By entry: what is looked at together, such as all that can be wrong with one part itself.
+    lines: Vec<u32>,
     guesses: Vec<Guess>,
     /// For each place, the guesses with which it shows something else than on a good board.
     changed: Vec<Vec<(u32, Expect)>>,
@@ -275,6 +285,8 @@ impl Bench<'_> {
         let goods = self.goods(&fed.unplugged, most)?;
         let cold = Cold::of(self);
         let mut found = self.all_faults(&cold);
+        // What is wrong with one part stands together.
+        found.sort_by_key(|f| f.wrong.itself().unwrap_or(NOBODY));
         for (i, f) in found.iter_mut().enumerate() {
             f.ways.iter_mut().for_each(|w| w.entry = i);
         }
@@ -507,9 +519,14 @@ impl Bench<'_> {
         entries.push(self.worded(Wrong::Nothing, &[], false));
         guesses.push(Guess { entry: entries.len() as u32 - 1, weight: NOTHING_SEEN, stops: Stops::default() });
         let (cautions, feeds) = (self.cautions(is_cold), self.feeds(&goods.right[0], &fed));
+        let mut lines: Vec<u32> = Vec::new();
+        for (i, e) in entries.iter().enumerate() {
+            let is_same = i > 0 && e.wrong.itself().is_some() && e.wrong.itself() == entries[i - 1].wrong.itself();
+            lines.push(lines.last().map_or(0, |l| if is_same { *l } else { l + 1 }));
+        }
         // Places that never show anything else than on a good board tell nothing.
         let (places, changed) = places.into_iter().zip(changed).filter(|p| !p.1.is_empty()).unzip();
-        Ok(Hunt { cautions, feeds, is_cold, places, entries, can_fail, left_out, guesses, changed })
+        Ok(Hunt { cautions, feeds, is_cold, places, entries, can_fail, left_out, lines, guesses, changed })
     }
 
     /// Where the tips go for ohms between two nets: at parts other than the one between them if they can be reached as well, since
