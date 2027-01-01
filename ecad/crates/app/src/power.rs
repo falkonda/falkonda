@@ -399,11 +399,13 @@ impl App {
             (self.differs.open, Command::Differs),
             (self.power.open, Command::Simulate),
             (self.live.open, Command::Live),
+            (self.measured.open, Command::Measured),
             (self.switch_on.open, Command::FirstOn),
             (self.remarks.open, Command::Remarks),
             (self.broken.open, Command::Broken),
             (self.encased.open, Command::Encase),
             (self.ages.open, Command::Ages),
+            (self.battery.open, Command::Battery),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
@@ -432,6 +434,9 @@ impl App {
         }
         if self.broken.open && keep != Command::Broken {
             self.broken_or_not();
+        }
+        if self.battery.open && keep != Command::Battery {
+            self.battery_or_not();
         }
         if self.ages.open && keep != Command::Ages {
             self.ages_or_not();
@@ -611,7 +616,8 @@ impl App {
     }
 
     /// A ring around a place on the board, with words beside it.
-    pub(crate) fn ring(&mut self, Pt { x, y }: Pt, words: &str) {
+    pub(crate) fn ring(&mut self, Pt { x, y }: Pt, words: impl ecad_say::Say) {
+        let words = &words;
         let k = self.ui.scale;
         let [x, y] = self.camera.to_screen([f64::from(x), f64::from(y)]).map(|v| v as f32 / k);
         for (r, color) in [(9.0, theme::GROUND), (7.5, theme::TEXT)] {
@@ -639,7 +645,10 @@ impl App {
             (_, View::Warmth) => self.warmth_here().map(|c| (Some(c), format!("{} here", degrees(c)))),
             (_, View::Lost) => {
                 let lost = self.shown_loss();
-                self.loss_here().zip(lost).map(|(volts, lost)| crate::lost::said(lost, volts))
+                self.loss_here().zip(lost).map(|(volts, lost)| {
+                let (at, words) = crate::lost::said(lost, volts);
+                (at, words.into())
+            })
             }
         };
         let before = (self.power.view, self.power.lost.clone(), self.power.layer);
@@ -701,7 +710,7 @@ impl App {
 }
 
 /// The head of a part of the list, with how many there are.
-pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: Option<usize>) {
+pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl ecad_say::Say, count: Option<usize>) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
@@ -751,7 +760,7 @@ impl Power {
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
         let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(top, crate::app::Command::Simulate.name(), note, "close power") {
+        if ui.closable(top, ecad_say::Word(crate::app::Command::Simulate.name()), note, "close power") {
             self.open = false;
         }
         rest.cut_top(8.0);

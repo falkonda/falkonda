@@ -1,6 +1,7 @@
 //! A folder with work from another program, or a zip of one, is dropped on the window or chosen.
 //! A page says what is in it, and one button brings all designs and libraries over.
 
+use ecad_say::{Said, Say, say};
 use crate::parts::FAULT;
 use crate::app::{App, Request};
 use crate::input::Key;
@@ -36,7 +37,7 @@ enum State {
 
 /// What is said about some files that could not be brought over, or need a look.
 struct Note {
-    text: String,
+    text: Said,
     is_bad: bool,
 }
 
@@ -50,16 +51,16 @@ fn name_of(path: &Path) -> String {
     path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
+fn count(n: usize, one: Said, many: Said) -> Said {
+    say!("{n} {}", if n == 1 { one } else { many })
 }
 
 /// The first few names, and how many more there are.
-fn few<'a>(all: impl ExactSizeIterator<Item = &'a Path>) -> String {
+fn few<'a>(all: impl ExactSizeIterator<Item = &'a Path>) -> Said {
     let more = all.len().saturating_sub(NAMED);
-    let names: Vec<String> = all.take(NAMED).map(name_of).collect();
-    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
-    names.join(", ") + &more
+    let names = Said::join(all.take(NAMED).map(|p| Said::name(name_of(p))), ", ");
+    let more = if more > 0 { say!(" and {more} more") } else { Said::default() };
+    names + more
 }
 
 impl App {
@@ -150,12 +151,12 @@ impl App {
                 Ok(Ok(plan)) => bringing.state = State::Found(Box::new(plan)),
                 Ok(Err(e)) => {
                     self.bringing = None;
-                    self.tell(format!("{name} could not be read: {e}"), true);
+                    self.tell(say!("{name} could not be read: {e}"), true);
                 }
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => {
                     self.bringing = None;
-                    self.tell(format!("{name} could not be read: {FAULT}"), true);
+                    self.tell(say!("{name} could not be read: {FAULT}"), true);
                 }
             },
             State::Working(_, coming) => match coming.try_recv() {
@@ -176,12 +177,12 @@ impl App {
                 }
                 Ok(Err(e)) => {
                     self.bringing = None;
-                    self.tell(format!("{name} could not be brought over: {e}"), true);
+                    self.tell(say!("{name} could not be brought over: {e}"), true);
                 }
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => {
                     self.bringing = None;
-                    self.tell(format!("{name} could not be brought over: {FAULT}"), true);
+                    self.tell(say!("{name} could not be brought over: {FAULT}"), true);
                 }
             },
             State::Found(_) | State::Done(_) => {}
@@ -196,8 +197,8 @@ impl App {
         }
         let others: Vec<&str> = plan.others.keys().copied().collect();
         let why = match others[..] {
-            [] => format!("There are no designs or libraries in {name}"),
-            _ => format!("{name} has files of {}, which cannot be read yet", others.join(", ")),
+            [] => say!("There are no designs or libraries in {name}"),
+            _ => say!("{name} has files of {}, which cannot be read yet", others.join(", ")),
         };
         self.tell(why, true);
     }
@@ -213,19 +214,19 @@ impl App {
         match &mut bringing.state {
             State::Looking(count, _) => {
                 let n = count.load(Ordering::Relaxed);
-                let says = if n > 0 { format!("{n} files so far") } else { String::new() };
-                close |= self.busy(window, &format!("Looking through “{name}”"), &says, None);
+                let says = if n > 0 { say!("{n} files so far") } else { Said::default() };
+                close |= self.busy(window, &say!("Looking through “{name}”"), &says, None);
             }
             State::Working(progress, _) => {
                 let now = progress.lock().map(|p| p.clone());
                 let (says, part) = match now {
                     Ok(p) if p.total > 0 => (
-                        format!("{} of {}: {}", p.done, p.total, p.last),
+                        say!("{} of {}: {}", p.done, p.total, p.last),
                         Some(p.done as f32 / p.total as f32),
                     ),
-                    _ => (String::new(), Some(0.0)),
+                    _ => (Said::default(), Some(0.0)),
                 };
-                close |= self.busy(window, &format!("Bringing over “{name}”"), &says, part);
+                close |= self.busy(window, &say!("Bringing over “{name}”"), &says, part);
             }
             State::Found(plan) => {
                 let (go, no) = self.offer(window, &name, plan);
@@ -250,12 +251,12 @@ impl App {
         if !close {
             self.bringing = Some(bringing);
         } else if matches!(bringing.state, State::Working(..)) {
-            self.tell("Stopped. What was done until then stays".to_owned(), false);
+            self.tell(say!("Stopped. What was done until then stays"), false);
         }
     }
 
     /// While something takes long. True if one has enough of it.
-    fn busy(&mut self, window: Area, title: &str, says: &str, part: Option<f32>) -> bool {
+    fn busy(&mut self, window: Area, title: impl Say, says: impl Say, part: Option<f32>) -> bool {
         let w = 460.0f32.min(window.w - 24.0);
         let area = Area::new((window.w - w) / 2.0, window.h * 0.4 - 66.0, w, 132.0);
         self.ui.panel(area);
@@ -269,26 +270,26 @@ impl App {
             None => self.ui.moving_line(line, self.now),
         }
         let mut row = rest.cut_bottom(28.0);
-        self.ui.side_button("stop bringing", row.cut_right(90.0), "Stop")
+        self.ui.side_button("stop bringing", row.cut_right(90.0), say!("Stop"))
     }
 
     /// What was found. Whether to begin, and whether to leave it.
     fn offer(&mut self, window: Area, name: &str, plan: &Plan) -> (bool, bool) {
         let mut found = Vec::new();
         if !plan.designs.is_empty() {
-            found.push(count(plan.designs.len(), "design", "designs"));
+            found.push(count(plan.designs.len(), say!("design"), say!("designs")));
         }
         if !plan.libraries.is_empty() {
-            found.push(count(plan.libraries.len(), "library of parts", "libraries of parts"));
+            found.push(count(plan.libraries.len(), say!("library of parts"), say!("libraries of parts")));
         }
-        let title = format!("{} in “{name}”", found.join(" and "));
-        let mut says = "The old files stay as they are.".to_owned();
+        let title = say!("{} in “{name}”", Said::join(found, " and "));
+        let mut says = say!("The old files stay as they are.");
         if !plan.designs.is_empty() {
-            says = format!("Each design becomes a project in the new folder “{name} (imported)”. ")
-                + &says;
+            says = say!("Each design becomes a project in the new folder “{name} (imported)”. ")
+                + says;
         }
         if !plan.libraries.is_empty() {
-            says += " The libraries become your own, for every project.";
+            says += say!(" The libraries become your own, for every project.");
         }
         let notes = left(plan.others.iter().map(|(p, f)| (*p, f)), &plan.unreadable);
         let files: Vec<&Path> = plan.designs.iter().map(|d| &*d.shown).collect();
@@ -311,7 +312,7 @@ impl App {
             }
             files.len() as f32 * row
         };
-        self.page(window, &title, &says, &notes, "Bring all over", Some("Cancel"), list)
+        self.page(window, &title, &says, &notes, say!("Bring all over"), Some(say!("Cancel")), list)
     }
 
     /// What came of it. A project to open, and whether to leave the page.
@@ -319,29 +320,29 @@ impl App {
         let (projects, libraries) = (done.projects().count(), done.new_libraries().count());
         let mut all = Vec::new();
         if !done.designs.is_empty() {
-            all.push(count(projects, "project", "projects"));
+            all.push(count(projects, say!("project"), say!("projects")));
         }
         if libraries > 0 {
-            all.push(count(libraries, "library", "libraries"));
+            all.push(count(libraries, say!("library"), say!("libraries")));
         }
         if all.is_empty() {
-            all.push("Nothing".to_owned());
+            all.push(say!("Nothing"));
         }
-        let title = format!("{} from “{name}”", all.join(" and "));
+        let title = say!("{} from “{name}”", Said::join(all, " and "));
         let folder = name_of(&done.folder);
-        let says = format!("They are in the new folder “{folder}”, and notes about all of it too.");
+        let says = say!("They are in the new folder “{folder}”, and notes about all of it too.");
         let mut notes = left(std::iter::empty(), &done.left);
         if let Some(e) = &done.library_error {
-            let text = format!("The libraries could not be stored: {e}");
+            let text = say!("The libraries could not be stored: {e}");
             notes.insert(0, Note { text, is_bad: true });
         }
         for l in done.libraries.iter().filter(|l| !l.without_footprint.is_empty()) {
-            let n = count(l.without_footprint.len(), "symbol names", "symbols name");
+            let n = count(l.without_footprint.len(), say!("symbol names"), say!("symbols name"));
             let text =
-                format!("Library {}: {n} a footprint that is in none of the libraries", l.name);
+                say!("Library {}: {n} a footprint that is in none of the libraries", l.name);
             notes.push(Note { text, is_bad: false });
         }
-        let yes = if only_project(done).is_some() { "Go on" } else { "Close" };
+        let yes = if only_project(done).is_some() { say!("Go on") } else { say!("Close") };
         let mut open = None;
         let list = |ui: &mut Ui, at: Area, place: Area| {
             let is_good = |d: &&_| -> bool { matches!(d, &&(_, Ok(_))) };
@@ -358,13 +359,13 @@ impl App {
                 let (says, color) = match result {
                     Ok(new) => {
                         let button = inner.cut_right(70.0).inset(0.0, 4.0);
-                        if ui.side_button(&format!("open project {i}"), button, "Open") {
+                        if ui.side_button(&format!("open project {i}"), button, say!("Open")) {
                             open = Some(new.project.clone());
                         }
                         inner.cut_right(12.0);
                         (came(&new.report), theme::QUIET)
                     }
-                    Err(e) => (format!("Not brought over: {e}"), theme::WARNING),
+                    Err(e) => (say!("Not brought over: {e}"), theme::WARNING),
                 };
                 let name = match result {
                     Ok(new) => new.project.file_stem().unwrap_or_default().to_string_lossy(),
@@ -386,15 +387,15 @@ impl App {
                 }
                 let mut inner = row.inset(0.0, 4.0);
                 let own = text(theme::BODY, theme::TEXT).medium();
-                ui.text(inner.cut_top(18.0), Side::Left, &format!("Library {}", l.name), own);
-                let symbols = count(l.symbols, "symbol", "symbols");
-                let says = format!("{symbols}, {}", count(l.footprints, "footprint", "footprints"));
+                ui.text(inner.cut_top(18.0), Side::Left, &say!("Library {}", l.name), own);
+                let symbols = count(l.symbols, say!("symbol"), say!("symbols"));
+                let says = Said::join([symbols, count(l.footprints, say!("footprint"), say!("footprints"))], ", ");
                 ui.text(inner, Side::Left, &says, text(theme::SMALL, theme::QUIET));
             }
             y - at.y
         };
         let (close, show) =
-            self.page(window, &title, &says, &notes, yes, Some("Show the folder"), list);
+            self.page(window, &title, &says, &notes, yes, Some(say!("Show the folder")), list);
         if show {
             self.requests.push(Request::Show(done.folder.clone()));
         }
@@ -406,18 +407,18 @@ impl App {
     fn page(
         &mut self,
         window: Area,
-        title: &str,
-        says: &str,
+        title: impl Say,
+        says: impl Say,
         notes: &[Note],
-        yes: &str,
-        other: Option<&str>,
+        yes: impl Say,
+        other: Option<Said>,
         mut list: impl FnMut(&mut Ui, Area, Area) -> f32,
     ) -> (bool, bool) {
         let w = 640.0f32.min(window.w - 24.0);
         let inside = w - 48.0;
         let quiet = text(theme::BODY, theme::QUIET);
         let away = Area::new(0.0, -1e6, inside, 0.0);
-        let about = self.ui.paragraph(Area { h: 8.0 * LINE, ..away }, says, LINE, quiet);
+        let about = self.ui.paragraph(Area { h: 8.0 * LINE, ..away }, &says, LINE, quiet);
         let write = |ui: &mut Ui, at: Area| {
             let mut y = at.y;
             for note in notes {
@@ -447,13 +448,13 @@ impl App {
         self.ui.scrolled("notes on all", place, write);
         rest.cut_top(18.0);
         let mut row = rest.cut_top(34.0);
-        let width = self.ui.width(yes, text(theme::BODY, theme::TEXT).medium()) + 40.0;
+        let width = self.ui.width(&yes, text(theme::BODY, theme::TEXT).medium()) + 40.0;
         let yes = self.ui.main_button(yes, row.cut_right(width.max(90.0)));
         row.cut_right(8.0);
         let other = other.is_some_and(|label| {
             let place = row.cut_right(130.0);
             self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
-            self.ui.button(label, place, label, false)
+            self.ui.button(&label, place, &label, false)
         });
         (yes, other)
     }
@@ -479,13 +480,13 @@ fn says_nothing(done: &Done) -> bool {
 }
 
 /// How well a design came over, in a line.
-fn came(report: &Report) -> String {
+fn came(report: &Report) -> Said {
     let mut missing = report.notes.iter().filter(|n| n.level == Level::Lost);
     match (missing.next(), missing.count(), report.notes.len()) {
-        (None, _, 0) => "Everything came over".to_owned(),
-        (None, _, n) => format!("Nothing is missing. {} in its folder", count(n, "note", "notes")),
-        (Some(first), 0, _) => format!("Missing: {}", first.line()),
-        (Some(first), n, _) => format!("Missing, with {n} more in its notes: {}", first.line()),
+        (None, _, 0) => say!("Everything came over"),
+        (None, _, n) => say!("Nothing is missing. {} in its folder", count(n, say!("note"), say!("notes"))),
+        (Some(first), 0, _) => say!("Missing: {}", first.line()),
+        (Some(first), n, _) => say!("Missing, with {n} more in its notes: {}", first.line()),
     }
 }
 
@@ -494,20 +495,20 @@ fn left<'a>(
     others: impl Iterator<Item = (&'a str, &'a Vec<PathBuf>)>,
     unreadable: &[(PathBuf, String)],
 ) -> Vec<Note> {
-    let mut all: Vec<(String, Vec<&Path>)> = Vec::new();
+    let mut all: Vec<(Said, Vec<&Path>)> = Vec::new();
     for (program, files) in others {
-        let why = format!("Files of {program}, which cannot be brought over yet");
+        let why = say!("Files of {program}, which cannot be brought over yet");
         all.push((why, files.iter().map(PathBuf::as_path).collect()));
     }
     for (file, why) in unreadable {
         match all.iter_mut().find(|(w, _)| w == why) {
             Some((_, files)) => files.push(file),
-            None => all.push((why.clone(), vec![file])),
+            None => all.push((why.clone().into(), vec![file])),
         }
     }
-    let note = |(why, files): (String, Vec<&Path>)| {
-        let text = format!("{why}: {}", few(files.into_iter()));
-        Note { text, is_bad: true }
+    let note = |(why, files): (Said, Vec<&Path>)| {
+        let text = say!("{why}: {}", few(files.into_iter()));
+        Note { text: text.into(), is_bad: true }
     };
     all.into_iter().map(note).collect()
 }

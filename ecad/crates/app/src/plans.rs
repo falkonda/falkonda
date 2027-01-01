@@ -1,6 +1,7 @@
 //! An outline from a drawing of the case: all its closed lines are shown on the board, and one
 //! chooses with clicks which of them is the board and which are holes.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command, REACH, Request};
 use crate::camera::Point;
 use crate::document::Document;
@@ -92,26 +93,26 @@ impl Planned {
     }
 
     /// The unit it is drawn in, and whether we only think so.
-    pub fn unit(&self) -> String {
+    pub fn unit(&self) -> Said {
         let d = &self.plan.drawing;
         let name = UNITS.iter().find(|u| u.1 == d.unit).map_or("?", |u| u.0);
-        if d.is_guess { format!("{name}, I think") } else { name.to_owned() }
+        if d.is_guess { say!("{name}, I think") } else { name.to_owned().into() }
     }
 
     /// What was left out or mended.
-    pub fn notes(&self) -> Option<String> {
+    pub fn notes(&self) -> Option<Said> {
         let d = &self.plan.drawing;
         let gaps = match d.mended {
-            0 => String::new(),
-            1 => "Closed a small gap. ".to_owned(),
-            n => format!("Closed {n} small gaps. "),
+            0 => Said::default(),
+            1 => say!("Closed a small gap. "),
+            n => say!("Closed {n} small gaps. "),
         };
         let open = match d.open {
-            0 => String::new(),
-            1 => "1 line closes nothing and is left out.".to_owned(),
-            n => format!("{n} lines close nothing and are left out."),
+            0 => Said::default(),
+            1 => say!("1 line closes nothing and is left out."),
+            n => say!("{n} lines close nothing and are left out."),
         };
-        let all = gaps + &open;
+        let all = gaps + open;
         (!all.is_empty()).then_some(all)
     }
 }
@@ -140,7 +141,7 @@ impl App {
             self.run(Command::Switch);
         }
         if self.doc.as_ref().is_none_or(|d| d.is_schematic()) {
-            let what = "Open the board first, then the drawing for its edge";
+            let what = say!("Open the board first, then the drawing for its edge");
             return self.tell(what.to_owned(), true);
         }
         if self.in_space() {
@@ -212,20 +213,20 @@ impl App {
     }
 
     /// Says what a click does.
-    pub(crate) fn plan_words(&self) -> Option<String> {
+    pub(crate) fn plan_words(&self) -> Option<Said> {
         let planned = self.shaping()?.plan()?;
         let what = match planned.over.map(|l| (l, planned.click(l))) {
-            None => "Click on the line that is the board, or on a hole to leave it out",
-            Some((_, None)) => "This is the board",
-            Some((_, Some(Click::Board))) => "Click to take this line as the board",
-            Some((_, Some(Click::NoHole))) => "Click to leave this hole out",
-            Some((_, Some(Click::Hole))) => "Click to cut this out",
+            None => say!("Click on the line that is the board, or on a hole to leave it out"),
+            Some((_, None)) => say!("This is the board"),
+            Some((_, Some(Click::Board))) => say!("Click to take this line as the board"),
+            Some((_, Some(Click::NoHole))) => say!("Click to leave this hole out"),
+            Some((_, Some(Click::Hole))) => say!("Click to cut this out"),
         };
         let size = planned.over.map(|l| {
             let (w, h) = planned.plan.drawing.loops[l].path.bounds().size();
             self.unit.sides(w as i32, h as i32) + "   "
         });
-        Some(size.unwrap_or_default() + what)
+        Some(size.map(Said::from).unwrap_or_default() + what)
     }
 
     /// All lines of the drawing, with those that are cut above them.

@@ -338,6 +338,20 @@ impl Age {
     }
 }
 
+/// The ampere hours of a coin cell or another one with a name of its own.
+pub(crate) fn cell(name: &str) -> Option<f64> {
+    read::row(name, "cell")?.figures.as_ref()?.capacity
+}
+
+/// Those of a battery on a board, as far as it is drawn or known.
+pub(crate) fn capacity(view: &View, part: u32) -> Option<f64> {
+    let drawn = view.footprint(part).field("Capacity").and_then(figures).and_then(|f| f.capacity);
+    let drawn = drawn.or_else(|| figures(&view.about(part))?.capacity);
+    drawn.or_else(|| cell(&view.names(part)))
+}
+
+pub(crate) use rules::{empties, gives};
+
 /// What on a board wears out.
 #[derive(Clone, PartialEq, Default, Debug)]
 pub struct Ages {

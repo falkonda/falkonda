@@ -2,7 +2,7 @@
 //! schematic and on the board alike, and makes, renames and deletes them. What is changed about a
 //! part while one is chosen is only for that one.
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::around::first_large;
 use crate::document::Document;
@@ -26,14 +26,14 @@ const LINES: usize = 10;
 const OLDEST: u32 = 20230620;
 
 /// What the design is called without a variant.
-pub(crate) const STANDARD: &str = "Standard";
+pub(crate) const STANDARD: Said = say!("Standard");
 
 /// One of the variants, or the design without one, whose name is empty.
 #[derive(Clone)]
 struct Listed {
     name: String,
     /// The parts that differ, and how.
-    parts: Vec<(String, String)>,
+    parts: Vec<(String, Said)>,
 }
 
 /// Something to do, one row of the list.
@@ -58,7 +58,7 @@ pub(crate) struct Variants {
     open: bool,
     found: Vec<Deed>,
     chosen: usize,
-    trouble: Option<String>,
+    trouble: Option<Said>,
 }
 
 impl Variants {
@@ -75,9 +75,9 @@ impl Variants {
             return vec![Deed::Rename];
         }
         let typed = self.typed().to_lowercase();
-        let fits = |l: &&Listed| title(&l.name).to_lowercase().contains(&typed);
+        let fits = |l: &&Listed| title(&l.name).english().to_lowercase().contains(&typed);
         let mut out: Vec<Deed> = self.all.iter().filter(fits).cloned().map(Deed::Choose).collect();
-        let is_taken = self.all.iter().any(|l| title(&l.name).to_lowercase() == typed);
+        let is_taken = self.all.iter().any(|l| title(&l.name).english().to_lowercase() == typed);
         if self.open && !typed.is_empty() && !is_taken {
             out.push(Deed::Make { like: None });
             let now = Some(self.now.clone()).filter(|n| !n.is_empty());
@@ -87,45 +87,45 @@ impl Variants {
     }
 
     /// What a row says, and more about it below.
-    fn words(&self, deed: &Deed) -> (String, String) {
+    fn words(&self, deed: &Deed) -> (Said, Said) {
         match deed {
             Deed::Choose(l) if l.name.is_empty() => {
-                (STANDARD.to_owned(), "All parts as they are drawn".to_owned())
+                (STANDARD, say!("All parts as they are drawn"))
             }
             Deed::Choose(l) => {
-                let names: Vec<&str> = l.parts.iter().map(|p| &*p.0).collect();
+                let names: Vec<&str> = l.parts.iter().map(|p| p.0.as_str()).collect();
                 let note = match names[..] {
-                    [] => "No part differs yet".to_owned(),
-                    [one] => format!("{one} differs"),
+                    [] => say!("No part differs yet"),
+                    [one] => say!("{one} differs"),
                     [..] if names.len() <= 6 => {
-                        format!("{} parts differ: {}", names.len(), names.join(", "))
+                        say!("{} parts differ: {}", names.len(), names.join(", "))
                     }
-                    _ => format!("{} parts differ: {}…", names.len(), names[..6].join(", ")),
+                    _ => say!("{} parts differ: {}…", names.len(), names[..6].join(", ")),
                 };
-                (l.name.clone(), note)
+                (l.name.clone().into(), note)
             }
             Deed::Make { like: None } => (
-                format!("Make “{}”", self.typed()),
-                "Starts like the standard. Then change its parts".to_owned(),
+                say!("Make “{}”", self.typed()),
+                say!("Starts like the standard. Then change its parts"),
             ),
             Deed::Make { like: Some(other) } => (
-                format!("Make “{}” out of “{other}”", self.typed()),
-                format!("Starts with all that is different in {other}"),
+                say!("Make “{}” out of “{other}”", self.typed()),
+                say!("Starts with all that is different in {other}"),
             ),
             Deed::Rename => {
                 let old = self.renames.as_deref().unwrap_or("");
                 let new = match self.typed() {
-                    "" => "Type its new name".to_owned(),
-                    new => format!("Rename “{old}” to “{new}”"),
+                    "" => say!("Type its new name"),
+                    new => say!("Rename “{old}” to “{new}”"),
                 };
-                (new, "Its parts stay as they are".to_owned())
+                (new, say!("Its parts stay as they are"))
             }
         }
     }
 }
 
-pub(crate) fn title(name: &str) -> &str {
-    if name.is_empty() { STANDARD } else { name }
+pub(crate) fn title(name: &str) -> Said {
+    if name.is_empty() { STANDARD } else { name.to_owned().into() }
 }
 
 /// What a variant says about a part, in words.
@@ -138,29 +138,27 @@ struct Variation<'a> {
 
 impl Variation<'_> {
     /// `usual` is how a field is without the variant.
-    fn words(self, usual: impl Fn(&str) -> Option<String>) -> String {
+    fn words(self, usual: impl Fn(&str) -> Option<String>) -> Said {
         let mut out = Vec::new();
-        let flag = |on: Option<bool>, yes: &str, no: &str| {
-            on.map(|on| if on { yes } else { no }.to_owned())
-        };
-        out.extend(flag(self.fitted, "fitted", "not fitted"));
+        let flag = |on: Option<bool>, yes: Said, no: Said| on.map(|on| if on { yes } else { no });
+        out.extend(flag(self.fitted, say!("fitted"), say!("not fitted")));
         for (name, new) in self.fields {
             let old = usual(name).unwrap_or_default();
             if old == *new {
                 continue;
             }
-            let show = |s: &str| if s.is_empty() { "nothing".to_owned() } else { unescape(s) };
-            let what = if name == "Value" { String::new() } else { format!("{name} ") };
-            out.push(format!("{what}{} instead of {}", show(new), show(&old)));
+            let show = |s: &str| if s.is_empty() { say!("nothing") } else { Said::name(unescape(s)) };
+            let (new, old) = (show(new), show(&old));
+            out.push(if name == "Value" { say!("{new} instead of {old}") } else { say!("{name} {new} instead of {old}") });
         }
-        out.extend(flag(self.in_bom, "in the parts list", "not in the parts list"));
-        out.extend(flag(self.on_board, "on the board", "not on the board"));
-        first_large(&out.join(", "))
+        out.extend(flag(self.in_bom, say!("in the parts list"), say!("not in the parts list")));
+        out.extend(flag(self.on_board, say!("on the board"), say!("not on the board")));
+        Said::join(out, ", ").large()
     }
 }
 
-fn differences(doc: &Document, variant: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
+fn differences(doc: &Document, variant: &str) -> Vec<(String, Said)> {
+    let mut out: Vec<(String, Said)> = Vec::new();
     match &doc.pages {
         Some(pages) => {
             let design = &pages.design;
@@ -175,13 +173,13 @@ fn differences(doc: &Document, variant: &str) -> Vec<(String, String)> {
                 };
                 let mut words = said.words(|name| usual.field(name).map(str::to_owned));
                 if d.symbol.is_some() && words.is_empty() {
-                    words = "Another symbol".to_owned();
+                    words = say!("Another symbol");
                 }
                 out.push((part.reference.clone(), words));
             }
             for i in 0..design.sheets.len() {
                 if design.sheet_difference(i, variant).is_some_and(|d| d.dnp == Some(true)) {
-                    out.push((crate::pages::sheet_name(design, i).to_owned(), "None of its parts are fitted".to_owned()));
+                    out.push((crate::pages::sheet_name(design, i).to_owned(), say!("None of its parts are fitted")));
                 }
             }
         }
@@ -272,7 +270,7 @@ impl Document {
         if self.is_schematic() {
             let pages = self.pages.iter().flat_map(|p| &p.design.pages);
             if let Some((_, old)) = pages.into_iter().find(|(_, p)| p.version < OLDEST) {
-                let why = "variants need a file of KiCad 8 or newer. Save it there once";
+                let why = word!("variants need a file of KiCad 8 or newer. Save it there once");
                 return Err(EditError::Unsupported(old.doc.root(), why));
             }
             return self.change_variants(like.unwrap_or(""), |d| match like {
@@ -334,7 +332,7 @@ impl App {
         if !shown {
             self.behind = true;
             let keys = self.keys_for(crate::app::Command::Update);
-            self.tell(format!("The board does not know {name} yet. {keys} updates it"), false);
+            self.tell(say!("The board does not know {name} yet. {keys} updates it"), false);
         }
     }
 
@@ -379,7 +377,7 @@ impl App {
     /// What the list of variants offers.
     pub fn offered_variants(&self) -> Vec<String> {
         let Some(v) = &self.variants else { return Vec::new() };
-        v.found.iter().map(|d| v.words(d).0).collect()
+        v.found.iter().map(|d| v.words(d).0.into()).collect()
     }
 
     fn do_with_variant(&mut self, mut v: Variants, deed: Deed) {
@@ -393,31 +391,31 @@ impl App {
                 self.choose_variant(&l.name);
                 let edits = is_new && !l.name.is_empty() && v.open;
                 if edits && self.doc.as_ref().is_some_and(|d| d.variant() == l.name) {
-                    let words = "What you change about a part now is only for it";
-                    self.tell(format!("{} is shown. {words}", l.name), false);
+                    let words = say!("What you change about a part now is only for it");
+                    self.tell(say!("{} is shown. {words}", l.name), false);
                 }
                 return;
             }
             Deed::Make { like } => {
                 let words =
-                    format!("{name} is shown. What you change about a part now is only for it");
+                    say!("{name} is shown. What you change about a part now is only for it");
                 (home.make_variant(&name, like.as_deref()), name, words)
             }
             Deed::Rename => {
                 let old = v.renames.clone().unwrap_or_default();
                 if name.is_empty() || name == old {
-                    v.trouble = Some("Type its new name first".to_owned());
+                    v.trouble = Some(say!("Type its new name first"));
                     self.variants = Some(v);
                     return;
                 }
                 let done = home.change_variants(&old, |d| d.rename_variant(&old, &name));
                 let show = if v.now == old { name.clone() } else { v.now.clone() };
-                let words = format!("{old} is called {name} now");
+                let words = say!("{old} is called {name} now");
                 (done, show, words)
             }
         };
         if let Err(e) = done {
-            v.trouble = Some(first_large(&e.to_string()));
+            v.trouble = Some(first_large(&e.to_string()).into());
             self.variants = Some(v);
             return;
         }
@@ -431,12 +429,12 @@ impl App {
         let Some(home) = self.home() else { return };
         let (is_schematic, had) = (home.is_schematic(), !differences(home, name).is_empty());
         if let Err(e) = home.delete_variant(name) {
-            return self.tell(format!("This did not work: {e}"), true);
+            return self.tell(say!("This did not work: {e}"), true);
         }
         self.behind |= is_schematic && has_board;
         self.choose_variant(if v.now == name { "" } else { &v.now });
         let back = if had { ". Ctrl Z brings it back" } else { "" };
-        self.tell(format!("{name} is deleted{back}"), false);
+        self.tell(say!("{name} is deleted{back}"), false);
         self.open_variants();
     }
 
@@ -487,15 +485,15 @@ impl App {
                 break;
             }
             for (i, line) in lines.into_iter().enumerate() {
-                out.push((if i == 0 { name.as_str().to_owned().into() } else { Said::default() }, line));
+                out.push((if i == 0 { name.clone().into() } else { Said::default() }, line));
             }
         }
         out
     }
 
     pub(crate) fn show_variants(&mut self, window: Area) {
-        const ABOUT: &str = "A variant is the same board with other parts on it, such as one \
-                             without the radio. Type a name to make one, then change parts as usual.";
+        const ABOUT: Said = say!("A variant is the same board with other parts on it, such as one \
+                             without the radio. Type a name to make one, then change parts as usual.");
         let Some(mut v) = self.variants.take() else { return };
         self.ui.covered = true;
         self.ui.fill(window, 0.0, Color::hex(0).fade(0.35));
@@ -545,9 +543,9 @@ impl App {
         field.cut_right(16.0);
         if v.query.text().is_empty() {
             let hint = match (&v.renames, v.open) {
-                (Some(_), _) => "New name of the variant",
-                (_, true) => "Find a variant, or type a name for a new one",
-                (_, false) => "Find a variant",
+                (Some(_), _) => say!("New name of the variant"),
+                (_, true) => say!("Find a variant, or type a name for a new one"),
+                (_, false) => say!("Find a variant"),
             };
             self.ui.text(field, Side::Left, hint, text(16.0, theme::FAINT));
         }
@@ -574,7 +572,7 @@ impl App {
         let list = rest.inset(0.0, 6.0);
         if deeds.is_empty() {
             let quiet = text(theme::BODY, theme::QUIET);
-            self.ui.text(list, Side::Center, "Nothing found", quiet);
+            self.ui.text(list, Side::Center, say!("Nothing found"), quiet);
         }
         self.ui.scrolled("variants", list, |ui, at| {
             for (i, deed) in deeds.iter().enumerate() {

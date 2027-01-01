@@ -6,7 +6,7 @@ use crate::facts::{Link, Unit};
 use crate::icons::Icon;
 use crate::input::Key;
 use crate::joins::Joints;
-use crate::keep::{self, Said};
+use crate::keep::{self, Told};
 use crate::line::Line;
 use crate::settings::{Control, Setting};
 use crate::theme;
@@ -160,7 +160,7 @@ impl Document {
         rows.extend(settings.into_iter().map(|(name, s)| Row {
             name: if name.is_empty() { "Layer".to_owned() } else { name },
             value: match self.common(&s, unit) {
-                Some(text) if s == Setting::Place => keep::words(&text, unit),
+                Some(text) if s == Setting::Place => keep::words(&text, unit).into(),
                 Some(text) => text,
                 None => "different".to_owned(),
             },
@@ -221,6 +221,13 @@ impl App {
         }
     }
 
+    /// Fills in what is likely, all of it picked, so that typing replaces it. Enter takes it.
+    pub(crate) fn offer_value(&mut self, value: String) {
+        if let Some(t) = self.typing.as_mut().filter(|t| t.what == Some(Setting::Value)) {
+            t.line = Line::new(value);
+        }
+    }
+
     /// Changes a setting of the selection. Gives `false` if that cannot be done.
     pub(crate) fn set(&mut self, what: &Setting, new: &str) -> bool {
         match what {
@@ -239,7 +246,7 @@ impl App {
         self.typing = Some(Typing { what: Some(what), line, before, area: under });
     }
 
-    pub(crate) fn set_directly(&mut self, what: &Setting, new: &str) -> bool {
+    pub fn set_directly(&mut self, what: &Setting, new: &str) -> bool {
         if self.refuses() {
             return false;
         }
@@ -253,6 +260,10 @@ impl App {
             self.tell(why, true);
             return false;
         }
+        if *what == Setting::Width {
+            self.remember_slot();
+        }
+        let Some(doc) = &self.doc else { return false };
         let taken = *what == Setting::Reference
             && matches!(doc.selection.as_slice(), [t] if doc.is_taken(*t, new.trim()));
         let rewired = doc.pages.as_ref().zip(before);
@@ -260,7 +271,7 @@ impl App {
         let label = format!("Change the {}", what.name());
         // A variant is kept with the schematic in its own way.
         let is_plain = self.doc.as_ref().is_some_and(|d| !d.is_schematic() && d.variant().is_empty());
-        let said = Said::of(what).filter(|_| is_plain);
+        let said = Told::of(what).filter(|_| is_plain);
         let mut is_told = false;
         if let Some(said) = said {
             let all = self.said_of_picked(what);
@@ -272,7 +283,7 @@ impl App {
             self.keep_up(&label, held);
         }
         if let Some(words) = rewired {
-            self.tell(format!("{words}. Ctrl Z takes it back"), true);
+            self.tell(ecad_say::say!("{words}. Ctrl Z takes it back"), true);
         } else if taken {
             self.tell(format!("Another part is called {} too", new.trim()), true);
         } else if is_told {
@@ -622,7 +633,7 @@ impl App {
         if has_alike && rest.h > theme::BUTTON {
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.side_button("alike", row, crate::app::Command::Alike.name()) {
+            if self.ui.side_button("alike", row, ecad_say::Word(crate::app::Command::Alike.name())) {
                 self.offer_alike(Some(row));
             }
         }
@@ -812,6 +823,7 @@ impl App {
             match menu.what {
                 None => self.select_alike(option),
                 Some(what) if option == keep::TYPED => self.type_setting(what, menu.under),
+                Some(_) if option == keep::FAR => self.type_far(menu.under),
                 Some(what) => drop(self.set(&what, option)),
             }
         } else if !done && (self.ui.input.pressed.is_none() || self.ui.hovers(area)) {

@@ -11,6 +11,7 @@ use crate::plot::{self, Plot};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_bench::three;
+use ecad_say::{Said, say};
 use ecad_blocks::ready::{CALM, Curves, Looked, Own, SWINGS, Steady, Told, look, make_calm};
 use ecad_schematic::Nets;
 use std::collections::HashMap;
@@ -238,8 +239,8 @@ impl App {
             pages.sort_unstable();
             pages.dedup();
             let parts: Vec<String> = l.changes.iter().map(|c| c.reference.clone()).collect();
-            let words = l.changes.iter().map(|c| format!("{} is {} now", c.reference, c.to)).collect::<Vec<_>>().join(", ");
-            Ok(Outcome { pages, words: format!("{words}. \"Update the board\" brings it there. Ctrl Z takes it back"), parts })
+            let words = Said::join(l.changes.iter().map(|c| say!("{} is {} now", c.reference, c.to)), ", ");
+            Ok(Outcome { pages, words: say!("{words}. \"Update the board\" brings it there. Ctrl Z takes it back"), parts })
         });
     }
 }
@@ -441,7 +442,7 @@ pub(crate) fn draw(ui: &mut Ui, at: Area, y: &mut f32, now: &Curves, then: Optio
     let line = |v: f64, words: &str, color: Color| (v, words.to_owned(), color);
     let edge = theme::PANEL_EDGE;
     let one = Plot {
-        words: if then.is_some() { "Gain in dB, green with other parts" } else { "Gain in dB" },
+        words: if then.is_some() { say!("Gain in dB, green with other parts") } else { say!("Gain in dB") },
         trace: seen(now, gain),
         more: more(gain),
         band: None,
@@ -450,11 +451,11 @@ pub(crate) fn draw(ui: &mut Ui, at: Area, y: &mut f32, now: &Curves, then: Optio
         ticks: ticks.clone(),
         levels: vec![line(0.0, "0", theme::CONTROL), line(40.0, "40", edge), line(-40.0, "-40", edge)],
         limit: None,
-        dot: crossing.map(|c| ([c.0.log10(), 0.0], Some(hertz(c.0)))),
+        dot: crossing.map(|c| ([c.0.log10(), 0.0], Some(hertz(c.0).into()))),
     };
-    one.show(ui, at, y, |f, v| format!("{v:.0} dB at {}", hertz(10f64.powf(f))));
+    one.show(ui, at, y, |f, v| say!("{v:.0} dB at {}", hertz(10f64.powf(f))));
     let two = Plot {
-        words: "Degrees left until it swings, calm from 45",
+        words: say!("Degrees left until it swings, calm from 45"),
         trace: seen(now, left),
         more: more(left),
         band: None,
@@ -463,16 +464,16 @@ pub(crate) fn draw(ui: &mut Ui, at: Area, y: &mut f32, now: &Curves, then: Optio
         ticks,
         levels: vec![line(0.0, "0", theme::ERROR), line(CALM, "45", theme::CONTROL), line(135.0, "135", edge)],
         limit: None,
-        dot: crossing.map(|c| ([c.0.log10(), c.2], Some(format!("{:.0}°", c.2)))),
+        dot: crossing.map(|c| ([c.0.log10(), c.2], Some(format!("{:.0}°", c.2).into()))),
     };
-    two.show(ui, at, y, |f, v| format!("{v:.0}° at {}", hertz(10f64.powf(f))));
+    two.show(ui, at, y, |f, v| say!("{v:.0}° at {}", hertz(10f64.powf(f))));
     let long = [Some(now), then].into_iter().flatten().filter_map(|c| c.jump.curve.last()).map(|p| p.0).fold(1e-6, f64::max);
     let of = |c: &Curves| -> Vec<[f64; 2]> { c.jump.curve.iter().map(|p| [p.0, 1e3 * p.1]).collect() };
     let trace = of(now);
-    let drawn = format!("Output in mV after {} A more", three(now.amps));
+    let drawn = say!("Output in mV after {} A more", three(now.amps));
     let words = match (trace.is_empty(), then) {
         (false, _) => drawn,
-        (true, Some(_)) => format!("{drawn} (now: swings on)"),
+        (true, Some(_)) => say!("{drawn} (now: swings on)"),
         (true, None) => {
             let words = "If more current is drawn at once, the output swings without an end.";
             *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::SMALL, theme::ERROR)) + GAP;
@@ -486,7 +487,7 @@ pub(crate) fn draw(ui: &mut Ui, at: Area, y: &mut f32, now: &Curves, then: Optio
     let first = (low / each).ceil() as i64;
     let levels = (first..).map(|i| i as f64 * each).take_while(|v| *v <= high);
     let three = Plot {
-        words: &words,
+        words: words,
         trace: trace.clone(),
         more: then.map(|c| (of(c), green)).into_iter().collect(),
         band: None,
@@ -497,5 +498,5 @@ pub(crate) fn draw(ui: &mut Ui, at: Area, y: &mut f32, now: &Curves, then: Optio
         limit: None,
         dot: None,
     };
-    three.show(ui, at, y, |t, v| format!("{v:.0} mV after {}", plot::seconds(t)));
+    three.show(ui, at, y, |t, v| say!("{v:.0} mV after {}", plot::seconds(t)));
 }

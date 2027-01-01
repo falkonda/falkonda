@@ -11,7 +11,7 @@ use crate::spots::{self, Spot, Wish, way_past};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, TextStyle, id, text};
 use ecad_geom::{Pt, pt};
-use ecad_guide::{Act, Do, Gap, Level, Shape, Stage, State, Tip, lesson};
+use ecad_guide::{Act, Do, Gap, Level, Plug, Shape, Stage, State, Tip, lesson};
 
 /// Rows of tips that are seen at once.
 const ROWS: f32 = 8.0;
@@ -19,6 +19,10 @@ const ROWS: f32 = 8.0;
 const STEP: f32 = 19.0;
 /// Around the text.
 const PAD: f32 = 10.0;
+/// The first button is at least this wide.
+const FIRST: f32 = 170.0;
+/// So much higher than the padding asks for do buttons below the text stand, and lower those beside it: then all are at one height.
+const HIGHER: f32 = 6.0;
 /// Text narrower than this is hard to read, so the buttons go below it.
 const LEAST: f32 = 280.0;
 
@@ -46,11 +50,24 @@ pub(crate) enum Click {
     /// Goes back to the course.
     Course,
     EndCourse,
+    /// Leaves a chip without the parts that others put around it.
+    Without,
+    /// Draws plugs for the pins of the part that a tip is about.
+    Plugs(usize),
+    /// Draws a supply that makes the second voltage out of the first.
+    Supply(f64, f64),
     /// Ends the work on the whole board.
     Stop,
     /// Takes the newer parts of a shared library into the design, or leaves them for now.
     TakeNewer,
     LaterNewer,
+}
+
+impl Click {
+    /// It is not what one is here for, also if nothing else is offered.
+    fn is_aside(self) -> bool {
+        matches!(self, Click::Read(_) | Click::Course | Click::List | Click::Stop)
+    }
 }
 
 /// A part of the prompt.
@@ -117,7 +134,7 @@ impl Prompt {
     fn height(&self) -> f32 {
         let lines = 1 + self.says.len() + self.part.is_some() as usize;
         let text = lines as f32 * STEP + 2.0 * PAD;
-        if self.below { text + theme::BUTTON + 6.0 } else { text.max(theme::BUTTON + 2.0 * PAD) }
+        if self.below { text + theme::BUTTON + 6.0 + HIGHER } else { text.max(theme::BUTTON + 2.0 * PAD) }
     }
 }
 
@@ -126,8 +143,10 @@ fn own_button(tip: &Tip) -> Option<(&'static str, Command)> {
     match tip.key {
         "open-pin" | "open-power" => Some(("Draw a wire", Command::Wire)),
         "no-footprint" => Some(("Choose a footprint", Command::Footprint)),
-        "no-value" => Some(("Set the value", Command::Value)),
+        "no-value" | "unfit-value" => Some(("Set the value", Command::Value)),
         "no-reference" | "same-reference" => Some(("Name it", Command::Edit)),
+        "own-voltage" => Some(("Draw what it needs", Command::Around)),
+        "asleep" => Some(("Draw a wire", Command::Wire)),
         "outside" => Some(("Pick up", Command::Move)),
         _ => None,
     }
@@ -155,8 +174,17 @@ fn buttons(tip: &Tip, i: usize) -> Vec<(String, Click)> {
     if tip.key == "no-supply" {
         all.push(("Draw a connector".to_owned(), Click::Run(Command::Feed)));
     }
+    if let Some((from, to)) = tip.supply {
+        all.insert(0, (format!("Draw a {to} V supply"), Click::Supply(from, to)));
+    }
     if tip.key == "open-power" {
         all.insert(0, ("Connect the power".to_owned(), Click::Run(Command::Feed)));
+    }
+    match tip.plug {
+        Some(Plug::Motors) => all.insert(0, ("Draw the plugs".to_owned(), Click::Plugs(i))),
+        Some(Plug::Program) => all.insert(0, ("Draw the plug".to_owned(), Click::Plugs(i))),
+        Some(Plug::Pins(n)) => all.push((format!("Bring all {n} to a plug"), Click::Plugs(i))),
+        None => {}
     }
     if tip.key == "no-memory" {
         all.insert(0, ("Add its memory".to_owned(), Click::Memory(i)));
@@ -282,10 +310,24 @@ impl App {
         if let Some(now) = self.whole_progress() {
             return vec![
                 Piece::Moving,
-                Piece::Head { title: now.time, note: String::new() },
+                Piece::Head { title: now.time.into(), note: String::new() },
                 Piece::Title(now.title.into()),
                 Piece::Says(now.says.into()),
                 Piece::Buttons(vec![(now.button.into(), Click::Stop)]),
+            ];
+        }
+        if let Some((chip, count)) = self.lacks_around() {
+            let parts = if count == 1 { "one more part".to_owned() } else { format!("{count} more parts") };
+            let says = "Small parts that its maker asks for, such as a capacitor at its power pin. They are \
+                        drawn beside it in one go.";
+            return vec![
+                Piece::Head { title: String::new(), note: String::new() },
+                Piece::Title(format!("{chip} needs {parts} to work well")),
+                Piece::Says(says.to_owned()),
+                Piece::Buttons(vec![
+                    ("Draw them".to_owned(), Click::Run(Command::Around)),
+                    ("Without them".to_owned(), Click::Without),
+                ]),
             ];
         }
         let Some(path) = self.guide.path() else { return Vec::new() };
@@ -295,7 +337,8 @@ impl App {
         }
         let nowhere = || Piece::Head { title: String::new(), note: String::new() };
         if let Some((title, says, row)) = self.newer_words().filter(|_| self.guide.stage.is_none()) {
-            return vec![nowhere(), Piece::Title(title), Piece::Says(says), Piece::Buttons(row)];
+            let row = row.into_iter().map(|(label, click)| (label.into(), click)).collect();
+            return vec![nowhere(), Piece::Title(title.into()), Piece::Says(says.into()), Piece::Buttons(row)];
         }
         let wrong = self.wrong_in_schematic().map(String::from);
         // Who is in the schematic already sees what to fix there.
@@ -453,7 +496,12 @@ impl App {
             // Which part it is, as each has a value of its own.
             let tips = self.guide.path().map_or(&[][..], |p| &p.step(Stage::Schematic).tips);
             let bare = tips.iter().find(|t| t.key == "no-value" && *act == Do::Value);
-            all.extend(bare.map(|t| Piece::Part(t.title.clone())));
+            let wanted = run.ask.as_ref().and_then(|a| a.value.as_ref());
+            let part = wanted.map(|w| format!("{} gets {}", w.reference, w.value));
+            all.extend(part.or(bare.map(|t| t.title.clone())).map(Piece::Part));
+            if matches!(act, Do::Place(_) | Do::Power(_)) && self.part_note().is_some() {
+                all.push(Piece::Part("Now click on the page where it goes".to_owned()));
+            }
             let own = [(label.to_owned(), Click::Act)];
             all.push(Piece::Buttons(own.into_iter().chain(why).collect()));
             return all;
@@ -469,7 +517,9 @@ impl App {
             }
         } else {
             let next = path.next_in(stage).and_then(|n| App::command_for(n.act));
-            let own = next.map(|(l, c)| (l.to_owned(), Click::Run(c)));
+            // Before one pays for it one can see whether it works.
+            let tries = next.is_some_and(|(_, c)| c == Command::Make).then(|| ("Try it out".to_owned(), Click::Run(Command::Live)));
+            let own = next.map(|(l, c)| (l.to_owned(), Click::Run(c))).into_iter().chain(tries);
             all.push(Piece::Buttons(own.into_iter().chain(why).collect()));
         }
         all
@@ -511,6 +561,8 @@ impl App {
             };
             let own = self.ui.width(&label, text(theme::BODY, theme::TEXT).semibold());
             let own = own + room + if does == Click::List { 60.0 } else { 26.0 };
+            // As wide for most words, so that it does not jump from step to step.
+            let own = if i == 0 && !does.is_aside() { own.max(FIRST) } else { own };
             out.wide += own + 8.0;
             out.buttons.push((label, does, keys, own, room));
         }
@@ -557,11 +609,14 @@ impl App {
             click = Some(Click::Close);
         }
         rest.cut_right(6.0);
+        // From the right, so that the button one presses again and again stays under the hand.
         let mut row = if all.below {
+            rest.cut_bottom(HIGHER);
             rest.cut_bottom(theme::BUTTON)
         } else {
+            // As high above the foot as below the text, so that a second click meets the next one too.
             let own = rest.cut_right(all.wide);
-            Area { y: own.y + (own.h - theme::BUTTON) / 2.0, h: theme::BUTTON, ..own }
+            Area { y: own.bottom() - HIGHER - theme::BUTTON, h: theme::BUTTON, ..own }
         };
         let mut line = rest.cut_top(STEP);
         let style = text(theme::BODY, theme::TEXT).semibold();
@@ -578,11 +633,9 @@ impl App {
             self.ui.text(line, Side::Left, part, text(theme::BODY, theme::TEXT));
         }
         for (i, (label, does, keys, w, room)) in all.buttons.iter().enumerate() {
-            let place = row.cut_left(*w);
-            row.cut_left(8.0);
-            let is_aside =
-                matches!(does, Click::Read(_) | Click::Course | Click::List | Click::Stop);
-            let is_main = i == 0 && !is_aside;
+            let place = row.cut_right(*w);
+            row.cut_right(8.0);
+            let is_main = i == 0 && !does.is_aside();
             let clicked = if is_main {
                 let clicked = self.ui.main_button_wide(label, place, *room);
                 let small = text(theme::SMALL, theme::INK.fade(0.75));
@@ -621,6 +674,9 @@ impl App {
             Some(Click::Act) => self.do_task(),
             Some(Click::Course) => self.guide.stage = None,
             Some(Click::EndCourse) => self.end_course(),
+            Some(Click::Without) => self.leave_around(),
+            Some(Click::Plugs(i)) => self.draw_plugs(i),
+            Some(Click::Supply(from, to)) => self.draw_supply(from, to),
             Some(Click::Stop) => self.stop_whole(),
         }
     }

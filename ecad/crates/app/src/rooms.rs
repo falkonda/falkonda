@@ -38,7 +38,7 @@ pub(crate) struct Rooms {
     /// The list of mistakes, or what the board does under power, or while it runs.
     pub checks: Area,
     pub side: Area,
-    /// What the circuit does, below its pages.
+    /// What the circuit does, below its pages, or what was measured.
     pub plots: Area,
     /// What to do next, above the foot.
     pub prompt: Area,
@@ -61,7 +61,7 @@ impl App {
         rest.cut_bottom(SEAM);
         let (mut tools, mut side, mut prompt) = <(Area, Area, Area)>::default();
         let (mut left, mut tabs) = <(Area, Area)>::default();
-        let is_beside = self.shows_checks() || self.shows_power() || self.shows_switch_on() || self.shows_broken() || self.shows_encased() || self.shows_ages() || self.shows_shocks() || self.shows_conducted() || self.shows_signals();
+        let is_beside = self.shows_checks() || self.shows_power() || self.shows_switch_on() || self.shows_broken() || self.shows_encased() || self.shows_ages() || self.shows_battery() || self.shows_shocks() || self.shows_conducted() || self.shows_signals();
         let is_beside =
             is_beside || self.shows_returns() || self.shows_pairs() || self.shows_live() || self.shows_analyzer() || self.shows_wanted();
         let is_beside = is_beside || self.shows_ruled() || self.shows_bends() || self.shows_aide() || self.shows_differs() || self.shows_remarks() || self.shows_loops();
@@ -95,7 +95,10 @@ impl App {
             rest.cut_bottom(SEAM);
         }
         let mut plots = Area::default();
-        if self.shows_plots() {
+        if self.shows_measured() {
+            plots = rest.cut_bottom(self.height_of_measured(rest.h));
+            rest.cut_bottom(SEAM);
+        } else if self.shows_plots() {
             plots = rest.cut_bottom(self.height_of_plots(rest.h));
             rest.cut_bottom(SEAM);
         }

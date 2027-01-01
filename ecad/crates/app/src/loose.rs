@@ -1,5 +1,6 @@
 //! Connections that a board still needs, as thin lines between the places that belong together.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::document::{Document, Target, footprint_of};
 use crate::fanout::Fanout;
@@ -13,6 +14,7 @@ use ecad_sexpr::NodeId;
 use ecad_shape::item::Outlines;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 /// How far curves may be off when it is worked out what touches.
@@ -264,10 +266,10 @@ impl App {
         let lines = self.doc.as_ref().and_then(|d| d.loose.as_ref()).map(|l| l.lines.len());
         let keys = self.keys_for(Command::Loose);
         let words = match (lines, self.loose) {
-            (Some(0), _) => "Everything is connected, so there are no open connections to show".to_owned(),
-            (_, false) if keys.is_empty() => "Open connections are hidden".to_owned(),
-            (_, false) => format!("Open connections are hidden. {keys} shows them again"),
-            (_, true) => "Open connections are shown".to_owned(),
+            (Some(0), _) => say!("Everything is connected, so there are no open connections to show"),
+            (_, false) if keys.is_empty() => say!("Open connections are hidden"),
+            (_, false) => say!("Open connections are hidden. {keys} shows them again"),
+            (_, true) => say!("Open connections are shown"),
         };
         self.tell(words, false);
     }
@@ -277,15 +279,15 @@ impl App {
         let Some(doc) = &mut self.doc else { return };
         let Some(loose) = &mut doc.loose else { return };
         if loose.lines.is_empty() {
-            return self.tell("Everything is connected".to_owned(), false);
+            return self.tell(say!("Everything is connected"), false);
         }
         let count = loose.lines.len();
         let next = loose.shown.map_or(0, |i| (i + 1) % count);
         loose.shown = Some(next);
         let line = loose.lines[next];
         let ends = line.ends.map(|e| doc.item_at(e.node));
-        let area = || "the copper area".to_owned();
-        let name = |t: Option<Target>| t.map_or_else(area, |t| doc.place_name(t));
+        let area = || say!("the copper area");
+        let name = |t: Option<Target>| t.map_or_else(area, |t| doc.place_name(t).into());
         let (from, to) = (name(ends[0]), name(ends[1]));
         let (net, length) = (
             doc.net_shown(line.net),
@@ -300,11 +302,41 @@ impl App {
             false => self.zoom_to(around),
         }
         self.loose = true;
-        self.tell(format!("{} of {count}: {net} from {from} to {to}, {length}", next + 1), false);
+        self.tell(say!("{} of {count}: {net} from {from} to {to}, {length}", next + 1), false);
+    }
+
+    /// Whether the lines of a net have a colour of their own.
+    pub fn is_colored(&self, net: NetId) -> bool {
+        self.net_colors.1.contains_key(&net)
+    }
+
+    /// Finds out which nets have a colour of their own, by their class.
+    fn color_nets(&mut self) {
+        let Some(board) = self.doc.as_ref().filter(|d| !d.is_schematic()).map(|d| &d.board) else { return };
+        if std::sync::Weak::as_ptr(&self.net_colors.0) == Arc::as_ptr(board) {
+            return;
+        }
+        let mut found = HashMap::new();
+        let classes = ecad_finish::Sizes::of(board).classes();
+        let own: HashMap<&str, theme::Color> = classes
+            .iter()
+            .filter_map(|c| c.color.map(|[r, g, b]| (&*c.name, theme::Color::hex(u32::from_be_bytes([0, r, g, b])))))
+            .collect();
+        if !own.is_empty() {
+            let rules = ecad_rules::Rules::load(board, &ecad_shape::Places::new(board));
+            for n in (1..board.nets.len() as u32).map(NetId) {
+                let color = rules.net_class(n).parts.iter().find_map(|p| own.get(&**p));
+                found.extend(color.map(|c| (n, *c)));
+            }
+        }
+        self.net_colors = (Arc::downgrade(board), found);
     }
 
     /// Draws a line for each connection that is missing.
     pub(crate) fn loose_lines(&mut self) {
+        if self.loose {
+            self.color_nets();
+        }
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
         let pulls = self.moving.as_ref().filter(|m| !m.copy).map(|m| &m.pulls);
         let mut lines: Vec<([Pt; 2], f32, theme::Color)> = Vec::new();
@@ -335,8 +367,13 @@ impl App {
             for l in loose.lines.iter().filter(is_still) {
                 let bright =
                     nets.contains(&l.net) || l.ends.iter().any(|e| marked.contains(&e.node));
-                let (width, color) =
-                    if bright { (1.5, self.ui.light.fade(0.9)) } else { (1.0, quiet) };
+                let own = self.net_colors.1.get(&l.net);
+                let (width, color) = match (own, bright) {
+                    (Some(c), true) => (2.0, *c),
+                    (Some(c), false) => (1.25, c.fade(if marked.is_empty() && nets.is_empty() { 0.85 } else { 0.45 })),
+                    (None, true) => (1.5, self.ui.light.fade(0.9)),
+                    (None, false) => (1.0, quiet),
+                };
                 lines.push((l.ends.map(|e| e.at), width, color));
             }
         }
@@ -396,18 +433,18 @@ impl Document {
     }
 
     /// `R1.2` for a pad, or what it is.
-    fn place_name(&self, t: Target) -> String {
+    fn place_name(&self, t: Target) -> Said {
         let source = match t {
             Target::Item(i) => self.item(i).source,
-            _ => return String::new(),
+            _ => return Said::default(),
         };
         match (source, footprint_of(source)) {
             (Source::Pad { pad, .. }, Some(f)) => {
                 let part = &self.board.footprints[f as usize];
-                format!("{}.{}", part.reference(), part.pads[pad as usize].number)
+                Said::from(format!("{}.{}", part.reference(), part.pads[pad as usize].number))
             }
-            (Source::Via(_), _) => "a via".to_owned(),
-            _ => "a track".to_owned(),
+            (Source::Via(_), _) => say!("a via"),
+            _ => say!("a track"),
         }
     }
 }

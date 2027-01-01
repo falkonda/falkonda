@@ -1405,6 +1405,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1452,6 +1453,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-tell",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1592,6 +1594,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1766,6 +1769,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1839,6 +1843,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -2208,8 +2213,10 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
@@ -2411,6 +2418,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+]
+
+[[package]]
 name = "ecad-mate"
 version = "0.2.0"
 dependencies = [
@@ -2444,6 +2459,15 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
 ]
 
 [[package]]
@@ -2999,6 +3023,7 @@ dependencies = [
  "ecad-geom",
  "ecad-ibis",
  "ecad-library",
+ "ecad-measured",
  "ecad-project",
  "ecad-roles",
  "ecad-schematic",
@@ -3048,6 +3073,7 @@ dependencies = [
  "ecad-board",
  "ecad-casing",
  "ecad-compute",
+ "ecad-edit",
  "ecad-flex",
  "ecad-geom",
  "ecad-library",
@@ -3153,6 +3179,10 @@ dependencies = [
  "rayon",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-tell"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-text"
@@ -5305,7 +5335,6 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
- "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",

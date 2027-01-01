@@ -1,6 +1,7 @@
 //! New versions of the app itself: the page about them, and restarting into one. The work is done by
 //! `ecad-renew`.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::input::Key;
 use crate::question::Next;
@@ -44,10 +45,10 @@ fn is_here(share: f32) -> bool {
     share >= 0.995
 }
 
-fn on_its_way(share: f32) -> String {
+fn on_its_way(share: f32) -> Said {
     match is_here(share) {
-        true => "All of it is here. Checking and unpacking it.".to_owned(),
-        false => format!("{:.0} % is here.", (share * 100.0).floor()),
+        true => say!("All of it is here. Checking and unpacking it."),
+        false => say!("{:.0} % is here.", (share * 100.0).floor()),
     }
 }
 
@@ -74,29 +75,28 @@ pub fn settle(place: Option<&Place>, end: Result<(), Error>, args: &[OsString]) 
 }
 
 /// How long ago something was, in the largest unit that still says something.
-pub(crate) fn ago(seconds: u64) -> String {
+pub(crate) fn ago(seconds: u64) -> Said {
     /// In minutes.
     const DAY: u64 = 24 * 60;
-    let (n, unit) = match seconds / 60 {
-        0 => return "just now".to_owned(),
-        m if m < 60 => (m, "minute"),
-        m if m < 48 * 60 => (m / 60, "hour"),
-        m if m < 14 * DAY => (m / DAY, "day"),
-        m if m < 60 * DAY => (m / DAY / 7, "week"),
-        m if m < 730 * DAY => (m / DAY / 30, "month"),
-        m => (m / DAY / 365, "year"),
-    };
-    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
+    match seconds / 60 {
+        0 => say!("just now"),
+        n if n < 60 => say!("{n} minute ago|{n} minutes ago"),
+        m if m < 48 * 60 => say!("{} hour ago|{} hours ago", m / 60),
+        m if m < 14 * DAY => say!("{} day ago|{} days ago", m / DAY),
+        m if m < 60 * DAY => say!("{} week ago|{} weeks ago", m / DAY / 7),
+        m if m < 730 * DAY => say!("{} month ago|{} months ago", m / DAY / 30),
+        m => say!("{} year ago|{} years ago", m / DAY / 365),
+    }
 }
 
 /// What happens with a new version, for as long as there is none.
-fn how() -> (String, Vec<String>) {
+fn how() -> (Said, Vec<Said>) {
     let lines = [
-        "• It is fetched while you work, and nothing changes until you restart.",
-        "• Your designs and settings stay. You are asked about what is not saved.",
-        "• This version is kept. If the new one does not open, this one comes back.",
+        say!("• It is fetched while you work, and nothing changes until you restart."),
+        say!("• Your designs and settings stay. You are asked about what is not saved."),
+        say!("• This version is kept. If the new one does not open, this one comes back."),
     ];
-    ("When there is a new one".to_owned(), lines.map(str::to_owned).to_vec())
+    (say!("When there is a new one"), lines.to_vec())
 }
 
 /// What the main button of the page does.
@@ -128,14 +128,14 @@ impl App {
     }
 
     /// What stands beside "New versions" on the start screen.
-    pub(crate) fn newer_note(&self) -> String {
+    pub(crate) fn newer_note(&self) -> Said {
         let own = crate::whole().unwrap_or(env!("CARGO_PKG_VERSION"));
         match self.renewal.as_ref().map(Renewal::step) {
-            Some(Step::Ready(r)) => format!("{} is ready", r.version),
-            Some(Step::Found(r)) => format!("{} is out", r.version),
-            Some(Step::Coming(_, share)) if is_here(share) => "Unpacking".to_owned(),
-            Some(Step::Coming(_, share)) => format!("{:.0} %", (share * 100.0).floor()),
-            _ => own.to_owned(),
+            Some(Step::Ready(r)) => say!("{} is ready", r.version),
+            Some(Step::Found(r)) => say!("{} is out", r.version),
+            Some(Step::Coming(_, share)) if is_here(share) => say!("Unpacking"),
+            Some(Step::Coming(_, share)) => say!("{:.0} %", (share * 100.0).floor()),
+            _ => own.to_owned().into(),
         }
     }
 
@@ -184,58 +184,57 @@ impl App {
         let body = text(theme::BODY, theme::TEXT);
         let quiet = text(theme::BODY, theme::QUIET);
         let mut rest = area.inset(24.0, 18.0);
-        self.ui.text(rest.cut_top(24.0), Side::Left, "New versions", title);
+        self.ui.text(rest.cut_top(24.0), Side::Left, say!("New versions"), title);
         rest.cut_top(6.0);
         let own = env!("CARGO_PKG_VERSION");
         let (says, more, main, new) = match &step {
             None => (
-                format!("This is Falkonda {own}"),
-                "It was not installed here, so it can't renew itself. The newest one is on its page."
-                    .to_owned(),
-                Some((Main::Download, "Open the page".to_owned())),
+                say!("This is Falkonda {own}"),
+                say!("It was not installed here, so it can't renew itself. The newest one is on its page."),
+                Some((Main::Download, say!("Open the page"))),
                 None,
             ),
             Some(Step::Quiet) => (
-                format!("This is Falkonda {own}"),
+                say!("This is Falkonda {own}"),
                 match (left, looked) {
-                    (Some(v), _) => format!("You are back from {v}, so that one only comes when you look for it."),
-                    (_, Some(s)) => format!("Looked for a new one {}.", ago(s)),
-                    _ => "Nobody has looked for a new one yet.".to_owned(),
+                    (Some(v), _) => say!("You are back from {v}, so that one only comes when you look for it."),
+                    (_, Some(s)) => say!("Looked for a new one {}.", ago(s)),
+                    _ => say!("Nobody has looked for a new one yet."),
                 },
-                Some((Main::Look, "Look now".to_owned())),
+                Some((Main::Look, say!("Look now"))),
                 None,
             ),
             Some(Step::Looking) => {
-                (format!("This is Falkonda {own}"), "Looking for a new one…".to_owned(), None, None)
+                (say!("This is Falkonda {own}"), say!("Looking for a new one…"), None, None)
             }
             Some(Step::Newest) => (
-                format!("Falkonda {own} is the newest version"),
-                looked.map_or(String::new(), |s| format!("Looked {}.", ago(s))),
-                Some((Main::Look, "Look again".to_owned())),
+                say!("Falkonda {own} is the newest version"),
+                looked.map_or(Said::default(), |s| say!("Looked {}.", ago(s))),
+                Some((Main::Look, say!("Look again"))),
                 None,
             ),
             Some(Step::Found(r)) => (
-                format!("Falkonda {} is out", r.version),
-                format!("You have {own}. The new one is {} MB.", (r.bytes / 1_000_000).max(1)),
-                Some((Main::Fetch, "Get it".to_owned())),
+                say!("Falkonda {} is out", r.version),
+                say!("You have {own}. The new one is {} MB.", (r.bytes / 1_000_000).max(1)),
+                Some((Main::Fetch, say!("Get it"))),
                 Some(r),
             ),
             Some(Step::Coming(r, share)) => (
-                format!("Falkonda {} is on its way", r.version),
-                format!("{} You can go on with your work.", on_its_way(*share)),
+                say!("Falkonda {} is on its way", r.version),
+                say!("{} You can go on with your work.", on_its_way(*share)),
                 None,
                 Some(r),
             ),
             Some(Step::Ready(r)) => (
-                format!("Falkonda {} is ready", r.version),
-                format!("You have {own}. Restarting takes a moment, and your design opens again."),
-                Some((Main::Restart, format!("Restart into {}", r.version))),
+                say!("Falkonda {} is ready", r.version),
+                say!("You have {own}. Restarting takes a moment, and your design opens again."),
+                Some((Main::Restart, say!("Restart into {}", r.version))),
                 Some(r),
             ),
             Some(Step::Failed { why, .. }) => (
-                format!("This is Falkonda {own}"),
-                if why.ends_with('?') { why.clone() } else { format!("{why}.") },
-                Some((Main::Look, "Try again".to_owned())),
+                say!("This is Falkonda {own}"),
+                if why.ends_with('?') { why.clone().into() } else { say!("{why}.") },
+                Some((Main::Look, say!("Try again"))),
                 None,
             ),
         };
@@ -266,13 +265,13 @@ impl App {
         let mut set = None;
         if self.renewal.is_some() {
             let small = text(theme::SMALL, theme::QUIET);
-            let why = "Every few hours it asks GitHub for the newest version, and tells nothing about you or \
-                your designs. You decide when to restart.";
+            let why = say!("Every few hours it asks GitHub for the newest version, and tells nothing about you or \
+                your designs. You decide when to restart.");
             let mut place = rest.cut_bottom(36.0);
             place.cut_left(24.0);
             self.ui.paragraph(place, why, 17.0, small);
             let on = self.prefs.renew;
-            if self.ui.check("renew", rest.cut_bottom(28.0), "Get new versions automatically", on) {
+            if self.ui.check("renew", rest.cut_bottom(28.0), say!("Get new versions automatically"), on) {
                 set = Some(!on);
             }
             rest.cut_bottom(10.0);
@@ -280,7 +279,7 @@ impl App {
 
         // What is new in the one that waits, or else in the one of now. Without that, what happens.
         let news = new.cloned().or_else(|| known.and_then(|k| k.news));
-        let news = news.map(|n| (format!("What is new in {}", n.version), plain(&n.notes)));
+        let news = news.map(|n| (say!("What is new in {}", n.version), plain(&n.notes).into_iter().map(Said::from).collect::<Vec<_>>()));
         let news = news.filter(|(_, lines)| !lines.is_empty());
         let news = news.or_else(|| self.renewal.as_ref().map(|_| how()));
         if let Some((head, lines)) = news {
@@ -316,9 +315,9 @@ impl App {
                 }
             }
         }
-        close |= self.ui.side_button("close the new versions", foot.cut_right(80.0), "Close");
+        close |= self.ui.side_button("close the new versions", foot.cut_right(80.0), say!("Close"));
         if let Some(before) = before {
-            let label = format!("Go back to {before}");
+            let label = say!("Go back to {before}");
             let place = foot.cut_left(self.ui.width(&label, bold) + 32.0);
             if self.ui.side_button("version before", place, &label) {
                 close = true;

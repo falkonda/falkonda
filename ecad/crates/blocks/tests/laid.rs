@@ -101,7 +101,9 @@ fn all_start_up() {
         .map(|&(chip, input, output, current)| {
             let board = laid(chip, input, output, current);
             let net = |end: &str| {
-                let at = board.nets.iter().position(|n| n.rsplit('/').next() == Some(end));
+                // The output goes by the name of its voltage once the supply stands on a page.
+                let is_it = |n: &str| n.rsplit('/').next() == Some(end) || end == "VOUT" && n.starts_with('+');
+                let at = board.nets.iter().position(|n| is_it(n));
                 ecad_board::NetId(at.unwrap_or_else(|| panic!("{end} in {:?}", board.nets)) as u32)
             };
             let (from, to) = (net("VIN"), net("VOUT"));

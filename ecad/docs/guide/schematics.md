@@ -1,19 +1,60 @@
-# Schematics
+# Draw a circuit
 
-| To | Press |
-| --- | --- |
-| place a part | `A`, then search for a name, a value or what it does |
-| draw a wire | `W`, then click one pin and the other; it keeps off other parts and wires |
-| place ground or a supply | `P` |
-| name a net | `L`; wires with the same name belong together |
-| set a value | `V`; a resistor without one is asked for before the board is made |
-| mark a pin as unused | `X` |
-| number all parts | `Shift N` |
+You draw a small circuit from an empty page: a plug, a resistor and a lamp, and then a chip with everything that it needs around it. It takes
+about ten minutes. You need no experience.
 
-## Let Falkonda draw the boring parts
+![A plug, a resistor and a lamp are placed and joined](../pictures/draw-a-circuit.webp)
 
-**Application circuit** (`Shift A`) adds the capacitors and resistors that belong around a chip, already
-wired. It says why, and how sure it is:
+Whatever you do, `Ctrl Z` takes it back. So click around, nothing can break.
+
+## 1. Place the parts
+
+![Each part is taken from the list and put on the page](../pictures/place-the-parts.webp)
+
+1. Click **New circuit board** on the first page, give it a name and click **Begin**. An empty page opens.
+2. Press `A` and type what you look for: a name, a value, or what it does. "Lamp", "usb c" and "10k" all work.
+3. Take one from the list with a click, or with `Enter`. It hangs on the pointer.
+4. Press `R` if it should stand the other way. Then click where it goes.
+5. `Esc` puts the tool away.
+
+Place parts roughly the way the current flows: the plug at the left, what it feeds to the right of it, ground at the bottom. The next person
+who reads it will thank you, and that is mostly you, in half a year.
+
+## 2. Join them
+
+![Wires go from pin to pin](../pictures/join-the-parts.webp)
+
+1. Press `W`.
+2. Click one pin, then the other. The wire finds its own way around other parts and wires.
+3. Join the rest the same way.
+
+A dot shows where wires are joined. Wires that only cross have none, and are not joined.
+
+**Too far away for a wire?** Press `L` at both ends and give both the same name. Wires with the same name belong together, wherever they are.
+Names are worth it anyway: they show in the simulation, on the test list and in the check. "MOTOR_ON" tells you more than "Net-(R7-Pad2)".
+
+## 3. Say what they are
+
+![The resistor gets its value, 330 ohms](../pictures/give-a-value.webp)
+
+1. Click a part and press `V`. Type its value, such as `330`, `4k7` or `100n`, and press `Enter`.
+2. Press `P` for ground and for supplies, such as +5V. Place one wherever it is needed, instead of long wires.
+3. Press `X`, then click the pins of a chip that stay open on purpose. The check then knows that you didn't forget them.
+4. Press `Shift N`. All parts get their numbers: R1, R2, C1.
+
+A resistor without a value is asked for before the board is made, so nothing gets lost.
+
+## 4. Let Falkonda draw what a chip needs
+
+![A chip is placed, and its capacitor and resistor are drawn around it](../pictures/what-a-chip-needs.webp)
+
+Nearly every chip needs a few small parts around it, and its data sheet says which on page 14. Falkonda knows them.
+
+1. Place a chip and click it.
+2. Press `Shift A`. **Application circuit** shows what belongs around it.
+3. Take it. The capacitors and resistors are drawn, already wired.
+
+It tells you why each part is there, and how sure it is:
 
 ```text
 $ ecad around weather-station.kicad_sch
@@ -22,111 +63,75 @@ U5 pin 2 VCC: capacitor 100nF to ground
   72% sure: 51 of 75 open designs with a pin of this name have it
 ```
 
-`ecad around FILE --add` draws them.
+A few more things that it does for you:
 
-**Connect the power** is offered when a chip takes power but nothing feeds it. It draws one connector for all
-such supplies, the ground symbols and all wires. `ecad feed FILE --add` does the same.
+- **Connect the power** is offered when a chip takes power but nothing feeds it. It draws one connector for all such supplies, with the
+  ground symbols and all wires.
+- **A regulator feeds what fits.** Put an AMS1117-3.3 and an ATtiny85 on a page and draw what each of them needs: the chip gets +3V3 from the
+  regulator, and a line says so: "U2 runs from U1 (3.3 V)". An ESP32 beside a 5 V regulator is not joined, as it takes 3 to 3.6 V, and
+  Falkonda says that too. It knows the common chips from their data sheets. For others it asks you to look, and never guesses.
+- **Add its memory** is offered for an RP2040 or RP2350, which starts from a flash chip beside it. One click draws that chip with all its
+  lines and parts.
+- **Mark all** says of all other open pins of a chip that they stay unused.
 
-**A regulator feeds what fits.** Put an AMS1117-3.3 and an ATtiny85 on a page and draw what each of them needs:
-the chip gets +3V3 from the regulator, and a line says so: "U2 runs from U1 (3.3 V)". An ESP32 beside a 5 V
-regulator is not joined, as it takes 3 to 3.6 V, and Falkonda says that too. It knows the common chips from
-their datasheets. For others it asks you to look, and never guesses.
+## 5. Make it easy to read
 
-**Add its memory** is offered for an RP2040 or RP2350, which starts from a flash chip beside it. One click draws
-that chip with all its lines and parts.
+1. Press `Shift T`. **Tidy up page** puts parts and wires in good order. What is connected stays the same.
+2. Does a name lie over a wire? Click the part and press `O`. **Autoplace fields** puts name and value where they are easy to read.
+3. Press `T` for a title or a note, such as "2 A at most".
 
-**Mark all** says of all other open pins of a chip that they stay unused.
+## 6. Look for mistakes
 
-## Power supply designer
+![A click on a finding leads to its place](../pictures/find-mistakes-in-a-circuit.webp)
 
-*Schematic → Power supply designer* works out a supply from what you type:
+Press `F7`. It names pins that are open, wires that end nowhere, two outputs on one wire, and parts without a value. Click a line and you are
+at the place.
 
-1. Type what goes in and what shall come out: `12 V battery, 5 V at 3 A, quiet`, `usb to 3.3V 500mA` or
-   `9-15V to 1.8V 1A small`. Words that count: quiet, cool, small, cheap.
-2. Two or three finished supplies stand side by side, with their efficiency, heat, ripple, size and price class. Click one, or
-   go through them with the arrow keys. Below is why each part has its value, and what you have to check.
-3. **Put it on the page** adds it as a block with a page of its own. Connect its pins VIN and VOUT.
+It also looks for what is allowed but probably wrong: SDA and SCL swapped, a missing resistor at a bus, 5 V at a chip for 3.3 V, or a battery
+plug that can be put in the wrong way round.
 
-When you update the board (`F8`), its parts come with a finished layout: the capacitor at the switch and the chip
-closest to each other, wide copper where much current flows, and vias down to the ground.
-This comes with the version after 0.7.0.
+**When it finds nothing, you are not done yet.** It can't know what you want the circuit to do. Try it: `Shift F11` shows the voltages of the
+circuit before there is a board at all, see [Run your board](run.md#a-circuit-before-there-is-a-board).
 
-All numbers are worked out from the makers' data sheets. The coil is taken as a usual one of its size, so compare the
-one you buy with the two limits that stand there. What can't be done says why, and never offers a chip whose data
-sheet was not read.
+## Now make a board of it
 
-The next version brings more kinds: up and down in one (`3-5.3 V to 3.3 V 0.8 A`, from a lithium cell), up to 6 A, and with the
-word `quiet` a linear one behind a switched one, which leaves about a tenth of the ripple or less.
+| Next | With |
+| --- | --- |
+| Give all parts their usual size | `Shift U`. It asks nothing if all have one already |
+| Make the whole board in one go | `Shift F8`, see [Place and route](place-and-route.md) |
+| Draw on, over several sheets | [Bigger schematics](bigger-schematics.md) |
+| Make a supply from its numbers | [A power supply](power-supply.md) |
+| Find a part you can really buy | [Find and buy parts](parts.md) |
 
-```text
-ecad block my-board.kicad_sch ready supply "12 V battery, 5 V at 3 A, quiet" --try
-```
+Can't find something? `Ctrl K` finds every tool by its name and in your own words. "Make this track wider" works too.
 
-## Loop stability
+## All keys of this page
 
-*Simulate → Loop stability* looks at each switched supply in your schematic, also at those you drew yourself. It comes with the
-next version.
+| To | Press |
+| --- | --- |
+| place a part | `A` |
+| draw a wire, a bus | `W`, `B` |
+| place ground or a supply | `P` |
+| name a net | `L` |
+| write a text | `T` |
+| set a value, a name | `V`, `E` |
+| mark a pin as unused | `X` |
+| number all parts | `Shift N` |
+| draw what a chip needs | `Shift A` |
+| tidy up | `Shift T` |
 
-- A **tick** is calm. A **!** can swing when the load jumps. A **?** means that the chip's data sheet doesn't say enough. Falkonda
-  then says that the margin is not known, and compares coil and capacitors with those in the data sheet.
-- Three curves show the gain, how many degrees are left until it swings, and the output while more current is drawn.
-- **Change these parts** puts in the values that calm it. In green you see what they do, before you click. `Ctrl Z` takes it back.
-- It counts with the whole input range and the highest current of the chip, until you type yours. For a chip it doesn't know,
-  type five numbers of its data sheet.
-
-Against seven loops that others measured it was off by 15 % in frequency and 6° on average. Before you build many, measure one.
-
-```text
-ecad supply my-board.kicad_sch --in 9-15 --current 2
-```
-
-shows the same table, and without `--try` it puts the first one on the page (`--chip NAME` takes another).
-
-## Order
-
-- **Tidy up page** (`Shift T`) puts parts and wires in good order. What is connected stays the same.
-- **Blocks** (`Shift B`) are circuits to use again, also in other projects and
-  [with their finished layout](place-and-route.md#use-a-finished-layout-again). A USB-C input and [supplies](#power-supply-designer) are ready-made.
-- **Trace signal** (`S`) shows its way through all sheets.
-- **Open the file of any sheet** and the whole design opens, at that sheet.
-- **Variants** (`Shift V`) are the same board with other parts on it.
-
-## Find and replace
-
-`Ctrl H` finds words on all sheets and on the board: names of nets, values, names of parts, footprints, and texts.
-
-1. Type what you look for, press `Tab`, and type what to put there.
-2. Each line shows a place, before and after. Take the tick away where it has to stay. **Show** goes there.
-3. Click the button at the bottom right. It says how many places change.
-
-A net is renamed on all sheets at once and stays one net. Where the new name is that of another net or part, the line
-says so and has no tick, because the two nets would be joined. Afterwards `F8` brings the new names to the board.
-
-As a command: `ecad replace my-board.kicad_sch SDA I2C_SDA` shows it, and `--write` does it.
-
-## Change many parts at once
-
-Select a part and click **Select similar** (`Ctrl Shift A`), for example all with the same value. What you change at the right then
-changes for all of them. On the board this works for tracks, vias and texts too.
-
-## All parts in a table
-
-**Symbol fields table** in the list of all commands shows every part of every sheet, with its value, footprint and all its fields.
-
-1. Parts that are alike share a line. Take the tick away at **One line for all that are alike** to see each part.
-2. Click a cell and type. `Enter` goes down, `Tab` to the right. Drag over several cells first, and all of them change.
-3. **New column…** adds a field of your own, such as an order number. The tick under *Fitted* says whether a part is put on the board.
-4. `Ctrl Z` takes a change back.
-
-A click on the name of a column sorts by it, and the field at the top left shows only parts with these words. Cells can be copied
-to a spreadsheet and back. For more work there, click **Save as CSV…**, change the file, and take it back with **Open a CSV…**.
-
-As commands: `ecad table my-board.kicad_sch parts.csv` writes the table. After you changed it,
-`ecad table my-board.kicad_sch --from parts.csv` shows what is new, and `--write` puts it into the schematic.
-
-## Mistakes
+## As a command
 
 ```sh
-ecad erc my-board.kicad_sch        # electrical check
-ecad mistakes my-board.kicad_sch   # swapped lines, missing pull-ups, levels that are too high, battery plugs that can be swapped
+# draw what the chips need
+ecad around my-board.kicad_sch --add
+
+# draw a connector for the power
+ecad feed my-board.kicad_sch --add
+
+# electrical check
+ecad erc my-board.kicad_sch
+
+# swapped lines, missing pull-ups, levels that are too high, plugs that can be swapped
+ecad mistakes my-board.kicad_sch
 ```

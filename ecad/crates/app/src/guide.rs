@@ -80,6 +80,13 @@ impl Guide {
         self.run.as_ref()
     }
 
+    /// Where the course has rings on the page.
+    pub(crate) fn rings(&self) -> impl Iterator<Item = Pt> {
+        let ask = self.run.as_ref().and_then(|r| r.ask.as_ref());
+        let gap = ask.and_then(|a| a.gap).map(|g| [g.from, g.to]);
+        ask.and_then(|a| a.pin).map(|p| p.1).into_iter().chain(gap.into_iter().flatten())
+    }
+
     /// Whether the course marks this pin for a part. With its middle there, the part would lie on the pin.
     pub(crate) fn marks_place_beside(&self, at: Pt) -> bool {
         let ask = self.run.as_ref().and_then(|r| r.ask.as_ref());
@@ -469,7 +476,8 @@ impl App {
         let places = tip.at.into_iter().chain(tip.marks.iter().flat_map(|m| points(&m.shape)));
         let area = Rect::of(places);
         if !area.is_empty() && !self.sees(area.grown(AROUND / 8)) {
-            let closest = 24.0 * self.ui.scale as f64 / 1e6;
+            // Of a page one has to see what a pin could go to.
+            let closest = if tip.sheet.is_some() { 9.0 } else { 24.0 } * self.ui.scale as f64 / 1e6;
             self.camera.fly(area.grown(AROUND), self.insets(), closest);
         }
     }
@@ -517,8 +525,19 @@ impl App {
 
     /// Selects what a tip is about, and starts a command with it.
     pub(crate) fn settle_tip(&mut self, i: usize, command: Command) {
+        let pin = self.tip_at(i).and_then(|t| t.at).filter(|_| command == Command::Wire);
+        let seen = self.camera.clone();
         self.show_tip(i);
         self.take_or_keep(command);
+        let Some(pin) = pin.filter(|_| self.on_schematic()) else { return };
+        // The other end of the wire is somewhere in what one sees now.
+        let now = std::mem::replace(&mut self.camera, seen);
+        if !self.sees_whole(Rect::of([pin])) {
+            self.camera = now;
+        }
+        // It begins at the pin that is open.
+        self.draw_down(self.camera.to_screen([pin.x as f64, pin.y as f64]));
+        self.draw_up();
     }
 
     /// Runs a command, but a tool that is in use already stays, where its key would put it away.
@@ -566,6 +585,13 @@ impl App {
             }
             Do::Wire => self.take_or_keep(Command::Wire),
             Do::Value => {
+                let wanted = self.guide.run().and_then(|r| r.ask.as_ref()?.value.clone());
+                if let Some(w) = wanted {
+                    self.go_to_all(vec![Goal::There(w.sheet, Source::Node(w.node))]);
+                    self.run(Command::Value);
+                    self.offer_value(w.value);
+                    return;
+                }
                 if let Some(tip) = lacking(self, Stage::Schematic, "no-value") {
                     self.go_to_tip(&tip);
                 }

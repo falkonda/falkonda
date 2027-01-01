@@ -1,6 +1,7 @@
 //! Part libraries that a team shares: brings them together in the background, and tells what is newer there than in the
 //! design. Their window is `team_page.rs`, and all the work is that of `ecad-team`.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::change::Mark;
 use crate::guide_view::Click;
@@ -26,12 +27,12 @@ const CALM: f64 = 1.0;
 const LINE: f32 = 18.0;
 
 /// Something that takes a moment, or waits for a server. It gets the folder of the own parts.
-type Work = Box<dyn FnOnce(&Path) -> Said + Send>;
+type Work = Box<dyn FnOnce(&Path) -> Told + Send>;
 
 /// What came of it.
 #[derive(Default)]
-pub(crate) struct Said {
-    pub notice: Option<(String, bool)>,
+pub(crate) struct Told {
+    pub notice: Option<(Said, bool)>,
     /// For the window about it.
     pub reply: Option<Reply>,
 }
@@ -40,7 +41,7 @@ pub(crate) enum Reply {
     Joined(String),
     /// What became of parts that were given to the library with this name.
     Put(String, Put),
-    Failed(String),
+    Failed(Said),
     Done,
 }
 
@@ -48,19 +49,19 @@ pub(crate) enum Reply {
 struct Seen {
     teams: Vec<Team>,
     /// What people have to know, with the name of the library.
-    notes: Vec<(String, String)>,
+    notes: Vec<(String, Said)>,
     /// Another number, other parts.
     stamp: u64,
 }
 
 pub(crate) struct Crew {
     pub teams: Arc<Vec<Team>>,
-    pub notes: Vec<(String, String)>,
+    pub notes: Vec<(String, Said)>,
     stamp: u64,
     /// Somebody has looked whether there are any.
     is_known: bool,
     waiting: VecDeque<Work>,
-    running: Option<Receiver<(Seen, Said)>>,
+    running: Option<Receiver<(Seen, Told)>>,
     /// When the next look at the others is due.
     next: Option<f64>,
     rounds: usize,
@@ -127,14 +128,13 @@ fn now() -> u64 {
 }
 
 /// `by Anna, 3 days ago`
-pub(crate) fn by(who: &str, when: u64) -> String {
+pub(crate) fn by(who: &str, when: u64) -> Said {
     let ago = crate::newer::ago(now().saturating_sub(when));
-    if who.is_empty() { ago } else { format!("by {who}, {ago}") }
+    if who.is_empty() { ago } else { say!("by {who}, {ago}") }
 }
 
-pub(crate) fn large(words: &str) -> String {
-    let mut all = words.chars();
-    all.next().map_or(String::new(), |c| c.to_uppercase().chain(all).collect())
+pub(crate) fn large(words: impl Into<Said>) -> Said {
+    words.into().large()
 }
 
 /// Every one of them, without waiting for a program that is changing it.
@@ -150,7 +150,7 @@ fn seen(own: &Path) -> Seen {
         let team = match Team::peek(&one.folder) {
             Ok(team) => team,
             Err(e) => {
-                out.notes.push((one.name, e.to_string()));
+                out.notes.push((one.name, e.to_string().into()));
                 continue;
             }
         };
@@ -159,7 +159,7 @@ fn seen(own: &Path) -> Seen {
             (&p.change.id, p.approved.is_some()).hash(&mut hash);
         }
         for name in team.hidden(&libraries) {
-            let words = format!("Another library of yours is called {name}, too. That one is used, and not the shared one");
+            let words = say!("Another library of yours is called {name}, too. That one is used, and not the shared one");
             out.notes.push((team.name.clone(), words));
         }
         out.teams.push(team);
@@ -168,31 +168,31 @@ fn seen(own: &Path) -> Seen {
     out
 }
 
-pub(crate) fn failed(why: impl ToString) -> Said {
-    Said { notice: None, reply: Some(Reply::Failed(large(&why.to_string()))) }
+pub(crate) fn failed(why: impl ToString) -> Told {
+    Told { notice: None, reply: Some(Reply::Failed(large(why.to_string()))) }
 }
 
 /// What a person hears after they asked for it.
-fn told(name: &str, report: &Report, waiting: usize) -> (String, bool) {
-    let count = |n: usize| if n == 1 { "1 change".to_owned() } else { format!("{n} changes") };
+fn told(name: &str, report: &Report, waiting: usize) -> (Said, bool) {
+    let count = |n: usize| say!("{n} change|{n} changes");
     if report.away.is_some() {
-        let more = if waiting > 0 { format!(". {} of yours will go there later", count(waiting)) } else { String::new() };
-        return (format!("{name} is away just now. Your copy goes on working{more}"), false);
+        let more = if waiting > 0 { say!(". {} of yours will go there later", count(waiting)) } else { Said::default() };
+        return (say!("{name} is away just now. Your copy goes on working{more}"), false);
     }
     if let [first, ..] = &report.clashes[..] {
-        return (format!("Two people changed the same thing in {}. Look at it in the list", first.id), true);
+        return (say!("Two people changed the same thing in {}. Look at it in the list", first.id), true);
     }
     let words = match (report.brought.len(), report.sent) {
-        (0, 0) => format!("{name} is the same everywhere"),
-        (new, 0) => format!("{} came from the others", count(new)),
-        (0, sent) => format!("{} went to the others", count(sent)),
-        (new, sent) => format!("{} came from the others, and {} went to them", count(new), count(sent)),
+        (0, 0) => say!("{name} is the same everywhere"),
+        (new, 0) => say!("{} came from the others", count(new)),
+        (0, sent) => say!("{} went to the others", count(sent)),
+        (new, sent) => say!("{} came from the others, and {} went to them", count(new), count(sent)),
     };
     (words, false)
 }
 
 /// Opens a library, does something with it and sends that to the others.
-pub(crate) fn with_team(folder: &Path, act: impl FnOnce(&mut Team) -> Result<Said, ecad_team::Error>) -> Said {
+pub(crate) fn with_team(folder: &Path, act: impl FnOnce(&mut Team) -> Result<Told, ecad_team::Error>) -> Told {
     let done = || {
         let mut team = Team::open(folder)?;
         team.look()?;
@@ -207,8 +207,8 @@ pub(crate) fn with_team(folder: &Path, act: impl FnOnce(&mut Team) -> Result<Sai
 }
 
 /// Looks at all shared places once, those of git only now and then.
-fn round(own: &Path, with_git: bool) -> Said {
-    let mut said = Said::default();
+fn round(own: &Path, with_git: bool) -> Told {
+    let mut said = Told::default();
     for one in ecad_library::team::teams(own) {
         let is_git = Team::peek(&one.folder).is_ok_and(|t| t.is_git());
         if is_git && !with_git {
@@ -230,7 +230,7 @@ impl App {
     }
 
     /// Does something with the shared libraries, after what was asked before.
-    pub(crate) fn ask_team(&mut self, work: impl FnOnce(&Path) -> Said + Send + 'static) {
+    pub(crate) fn ask_team(&mut self, work: impl FnOnce(&Path) -> Told + Send + 'static) {
         self.crew.waiting.push_back(Box::new(work));
         self.look_at_team();
     }
@@ -239,7 +239,7 @@ impl App {
     pub(crate) fn sync_team(&mut self, folder: PathBuf) {
         self.ask_team(move |_| {
             let done = Team::open(&folder).and_then(|mut t| Ok((t.sync()?, t)));
-            done.map_or_else(failed, |(report, team)| Said {
+            done.map_or_else(failed, |(report, team)| Told {
                 notice: Some(told(&team.name, &report, team.waiting())),
                 reply: Some(Reply::Done),
             })
@@ -290,7 +290,7 @@ impl App {
         if let Some(work) = work {
             let Some(own) = self.own_folder() else {
                 (self.crew.next, self.crew.is_known) = (None, true);
-                return self.hear_of_team(failed("No folder for your own parts was found"));
+                return self.hear_of_team(Told { notice: None, reply: Some(Reply::Failed(say!("No folder for your own parts was found"))) });
             };
             let (send, news) = channel();
             let wake = self.wake.clone();
@@ -306,7 +306,7 @@ impl App {
         self.look_for_newer();
     }
 
-    fn hear_of_team(&mut self, said: Said) {
+    fn hear_of_team(&mut self, said: Told) {
         if let Some((words, is_bad)) = said.notice {
             self.tell(words, is_bad);
         }
@@ -394,7 +394,7 @@ impl App {
     }
 
     /// What the line above the foot says about parts that are newer in a shared library: its title, more, and buttons.
-    pub(crate) fn newer_words(&self) -> Option<(String, String, Vec<(String, Click)>)> {
+    pub(crate) fn newer_words(&self) -> Option<(Said, Said, Vec<(Said, Click)>)> {
         if !self.crew.look.is_told {
             return None;
         }
@@ -405,35 +405,35 @@ impl App {
             [] => return None,
             [one] => {
                 let what = match &one.what[..] {
-                    [] => "drawn anew".to_owned(),
-                    [w] => w.clone(),
-                    [w, more @ ..] => format!("{w}, and {} more", more.len()),
+                    [] => say!("drawn anew"),
+                    [w] => w.clone().into(),
+                    [w, more @ ..] => say!("{w}, and {} more", more.len()),
                 };
 
                 let name = one.id.split_once(':').map_or(one.id.as_str(), |(_, n)| n);
-                (format!("Newer: {name}"), format!("Changed in the shared library {}: {what}. ", by(&one.who, one.when)))
+                (say!("Newer: {name}"), say!("Changed in the shared library {}: {what}. ", by(&one.who, one.when)))
             }
             _ => {
                 let names: Vec<String> = all.iter().map(|n| n.id.clone()).collect();
-                (format!("{} parts are newer in the shared library", all.len()), format!("{}. ", crate::draw_part::few(&names)))
+                (say!("{} parts are newer in the shared library", all.len()), say!("{}. ", Said::name(crate::draw_part::few(&names))))
             }
         };
         let take = match (all.len(), easy) {
-            (1, 1) => "Take it in".to_owned(),
-            (n, e) if n == e => "Take them in".to_owned(),
-            (_, e) => format!("Take in {e}"),
+            (1, 1) => say!("Take it in"),
+            (n, e) if n == e => say!("Take them in"),
+            (_, e) => say!("Take in {e}"),
         };
-        says += &match all.len() - easy {
-            0 => format!("{undo} takes it back."),
-            1 if easy == 0 => "It needs a look first, as something would end in the open.".to_owned(),
-            n => format!("{n} of them need a look first."),
+        says += match all.len() - easy {
+            0 => say!("{undo} takes it back."),
+            1 if easy == 0 => say!("It needs a look first, as something would end in the open."),
+            n => say!("{n} of them need a look first."),
         };
         let mut row = Vec::new();
         if easy > 0 {
             row.push((take, Click::TakeNewer));
         }
-        row.push(("See what is new".to_owned(), Click::Run(Command::NewerParts)));
-        row.push(("Later".to_owned(), Click::LaterNewer));
+        row.push((say!("See what is new"), Click::Run(Command::NewerParts)));
+        row.push((say!("Later"), Click::LaterNewer));
         Some((title, says, row))
     }
 
@@ -474,7 +474,7 @@ impl App {
             None => {
                 let mut board = ecad_board::Board::clone(&doc.board);
                 let done = ecad_team::take_in_board(&libraries, &mut board, &ids);
-                done.inspect(|n| if *n > 0 { doc.take_moved(board, "Take in newer parts") })
+                done.inspect(|n| if *n > 0 { doc.take_moved(board, word!("Take in newer parts")) })
             }
         };
         let is_page = doc.is_schematic();
@@ -483,13 +483,12 @@ impl App {
                 self.behind |= is_page;
                 self.after_change();
                 let undo = self.keys_for(Command::Undo);
-                let it = if n == 1 { "1 part is" } else { &format!("{n} parts are") };
-                self.tell(format!("{it} as in the shared library now. {undo} takes it back"), false);
+                self.tell(say!("{n} part is as in the shared library now. {undo} takes it back|{n} parts are as in the shared library now. {undo} takes it back"), false);
                 // Who takes that back does not want to be told again.
                 self.leave_newer();
                 self.crew.look.found.retain(|f| !ids.contains(&f.id));
             }
-            Err(e) => self.tell(format!("They could not be taken in: {e}"), true),
+            Err(e) => self.tell(say!("They could not be taken in: {e}"), true),
         }
     }
 
@@ -530,7 +529,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(28.0), Side::Left, "Newer in the shared library", title);
+        self.ui.text(rest.cut_top(28.0), Side::Left, say!("Newer in the shared library"), title);
         let place = rest.cut_top(tall);
         let mut foot = rest.cut_bottom(30.0);
         foot.cut_right(8.0);
@@ -541,9 +540,9 @@ impl App {
             now = match found.is_empty() {
                 true => {
                     let words = match (has_team, is_busy) {
-                        (_, true) => "Comparing the parts of this design with the library…",
-                        (true, _) => "Nothing. All parts of this design that come from a shared library are as they are there.",
-                        _ => "You share no library yet. With one, a team has the same parts, and each design says when one of its parts was changed.",
+                        (_, true) => say!("Comparing the parts of this design with the library…"),
+                        (true, _) => say!("Nothing. All parts of this design that come from a shared library are as they are there."),
+                        _ => say!("You share no library yet. With one, a team has the same parts, and each design says when one of its parts was changed."),
                     };
                     ui.paragraph(at, words, LINE, text(theme::BODY, theme::QUIET))
                 }
@@ -558,19 +557,19 @@ impl App {
         let is_on = |n: &&Newer| n.news != News::Gone && *review.ticks.get(&n.id).unwrap_or(&n.is_easy());
         let ids: Vec<String> = self.crew.look.found.iter().filter(is_on).map(|n| n.id.clone()).collect();
         if !has_team && !is_busy {
-            if self.ui.main_button("Share parts with a team", foot.cut_right(190.0)) || go {
+            if self.ui.main_button(say!("Share parts with a team"), foot.cut_right(190.0)) || go {
                 self.crew.review = None;
                 return self.open_team();
             }
             foot.cut_right(8.0);
         } else if !ids.is_empty() {
-            let label = if ids.len() == 1 { "Take in 1 part".to_owned() } else { format!("Take in {} parts", ids.len()) };
+            let label = if ids.len() == 1 { say!("Take in 1 part") } else { say!("Take in {} parts", ids.len()) };
             if self.ui.main_button(&label, foot.cut_right(150.0)) || go {
                 return self.take_newer(ids);
             }
             foot.cut_right(8.0);
         }
-        if self.ui.side_button("close newer parts", foot.cut_right(80.0), "Close") || close || go {
+        if self.ui.side_button("close newer parts", foot.cut_right(80.0), say!("Close")) || close || go {
             return;
         }
         self.crew.review = Some(review);
@@ -607,19 +606,19 @@ impl App {
             };
             let notice = match done() {
                 Ok((report, _)) if !report.clashes.is_empty() => told(&lent.team, &report, 0),
-                Ok((report, _)) if report.away.is_some() => (format!("{words}. {} is away, so the others get it later", lent.team), false),
-                Ok(_) => (format!("{words} for all who share {}", lent.team), false),
+                Ok((report, _)) if report.away.is_some() => (say!("{words}. {} is away, so the others get it later", lent.team), false),
+                Ok(_) => (say!("{words} for all who share {}", lent.team), false),
                 Err(why) => {
                     let ending = if lent.part.ends_with("kicad_sym") { "kicad_sym" } else { "kicad_mod" };
                     let name = id.rsplit(':').next().unwrap_or("part");
                     let mut found = ecad_parts::Found::default();
                     found.add(&format!("{name}.{ending}"), new.as_bytes());
                     let kept = store.and_then(|s| s.add(&found, ecad_parts::Same::KeepBoth).ok());
-                    let more = if kept.is_some() { ". It is among your own parts now" } else { "" };
-                    (format!("{id} could not be saved in {}: {why}{more}", lent.team), true)
+                    let more = if kept.is_some() { say!(". It is among your own parts now") } else { Said::default() };
+                    (say!("{id} could not be saved in {}: {why}{more}", lent.team), true)
                 }
             };
-            Said { notice: Some(notice), reply: None }
+            Told { notice: Some(notice), reply: None }
         });
     }
 }
@@ -634,33 +633,33 @@ fn rows(ui: &mut Ui, at: Area, all: &[Newer], ticks: &mut HashMap<String, bool>)
         }
         let mut line = rest.cut_top(24.0);
         let where_ = match n.count {
-            1 => n.places.join(", "),
-            c if n.places.len() == 1 => format!("{}, {c} times", n.places[0]),
-            _ => crate::draw_part::few(&n.places),
+            1 => Said::from(n.places.join(", ")),
+            c if n.places.len() == 1 => say!("{}, {c} times", n.places[0]),
+            _ => crate::draw_part::few(&n.places).into(),
         };
         let used = ui.width(&where_, small).min(200.0);
         ui.text(line.cut_right(used + 4.0), Side::Right, &where_, small);
-        let kind = if n.is_symbol { "" } else { ", the footprint" };
+        let kind = if n.is_symbol { Said::default() } else { say!(", the footprint") };
         if n.news == News::Gone {
-            ui.text(line, Side::Left, &format!("{}{kind}", n.id), text(theme::BODY, theme::TEXT));
+            ui.text(line, Side::Left, &say!("{}{kind}", n.id), text(theme::BODY, theme::TEXT));
         } else {
             let on = ticks.get(&n.id).copied().unwrap_or(n.is_easy());
-            if ui.check(&format!("newer {}", n.id), line, &format!("{}{kind}", n.id), on) {
+            if ui.check(&format!("newer {}", n.id), line, &say!("{}{kind}", n.id), on) {
                 ticks.insert(n.id.clone(), !on);
             }
         }
         rest.x += 26.0;
         rest.w -= 26.0;
-        let good = if n.approved.is_some() { ", approved" } else { "" };
+        let good = if n.approved.is_some() { say!(", approved") } else { Said::default() };
         let says = match n.news {
-            News::Newer => format!("Changed {}{good}", by(&n.who, n.when)),
-            News::Changed => "It was changed in this design. Taking it in takes that away".to_owned(),
-            News::Gone => format!("Taken out of the library {}. It stays in this design", by(&n.who, n.when)),
+            News::Newer => say!("Changed {}{good}", by(&n.who, n.when)),
+            News::Changed => say!("It was changed in this design. Taking it in takes that away"),
+            News::Gone => say!("Taken out of the library {}. It stays in this design", by(&n.who, n.when)),
         };
         let style = if n.news == News::Changed { warn } else { small };
         ui.text(rest.cut_top(LINE), Side::Left, &says, style);
         for (words, style) in n.care.iter().map(|c| (c, warn)).chain(n.what.iter().map(|w| (w, small))) {
-            let h = ui.paragraph(rest, &large(words), LINE, style);
+            let h = ui.paragraph(rest, &large(words.clone()), LINE, style);
             rest.cut_top(h);
         }
         rest.x -= 26.0;

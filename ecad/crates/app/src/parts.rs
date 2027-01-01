@@ -21,7 +21,7 @@ use crate::theme::{self, Color};
 use crate::trial::Attempt;
 use crate::ui::{Area, Side, id, text};
 use ecad_compute::Compute;
-use ecad_geom::{Pt, pt};
+use ecad_geom::{Pt, Rect, pt};
 use ecad_library::Symbol;
 use ecad_library::passive::Passive;
 use ecad_parts::sheet;
@@ -33,6 +33,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 const ROW: f32 = 42.0;
+/// How far beside the pin that a course shows a part goes, in nanometres.
+const BESIDE: i32 = 10_160_000;
+const GRID: i32 = 2_540_000;
 
 /// What the window lets one choose.
 enum Kind {
@@ -226,6 +229,20 @@ impl Held {
 
     pub fn is_power(&self) -> bool {
         self.sample.info.is_power
+    }
+
+    /// A part with many pins, of which one wants one and not a second one right after it.
+    fn is_single(&self) -> bool {
+        let info = &self.sample.info;
+        info.pins > 2 && info.units == 1 && !info.is_power
+    }
+
+    /// Where a power symbol is, as seen from its end.
+    fn way_in(&self) -> Pt {
+        let name = self.value.as_ref().unwrap_or(&self.sample.info.name);
+        // A pin that leads this way has its part on the other side.
+        let is_ground = ecad_roles::NetKind::of_name(name) == Some(ecad_roles::NetKind::Ground);
+        pt(0, if is_ground { -1 } else { 1 })
     }
 
     pub fn turn(&mut self, step: Step) {
@@ -822,20 +839,65 @@ impl App {
         }
     }
 
+    /// Away from the part whose pin ends there.
+    fn way_out(&self, at: Pt) -> Option<Pt> {
+        let pages = self.doc.as_ref()?.pages.as_ref()?;
+        let parts = pages.design.parts.iter().filter(|p| p.sheet == pages.sheet);
+        let mut pins = parts.flat_map(|p| pages.design.pins(p).map(move |q| (p, q)));
+        let (part, pin) = pins.find(|(p, q)| q.at == at && !p.reference.starts_with('#'))?;
+        // The angle leads from the end of the pin to the body.
+        let (x, y) = [(-1, 0), (0, 1), (1, 0), (0, -1)][usize::from(pin.pin.angle / 90 % 4)];
+        Some(pages.design.symbol(part).turn.apply(pt(x, y)))
+    }
+
     /// Puts down the part that hangs on the pointer, and holds the next one.
+    /// Where there is room for the part in hand, away from a pin in the direction that it leads.
+    fn free_beside(&self, pin: Pt, out: Pt) -> Pt {
+        let usual = pin + pt(out.x * BESIDE, out.y * BESIDE);
+        let pages = self.doc.as_ref().and_then(|d| d.pages.as_ref());
+        let held = self.drawing.as_ref().and_then(|d| d.part.as_ref());
+        let (Some(pages), Some(held)) = (pages, held) else { return usual };
+        let pins = held.sample.pins.get(held.unit as usize - 1).map_or(&[][..], |p| p);
+        let half = pins.iter().fold(pt(0, 0), |m, p| pt(m.x.max(p.x.abs()), m.y.max(p.y.abs())));
+        let half = if held.steps.len() % 2 == 1 { pt(half.y, half.x) } else { half };
+        // Its name and value stand at its right.
+        let (least, most) = (half + pt(GRID, GRID), half + pt(4 * GRID, GRID));
+        let room = ecad_helper::room::Room::new(&pages.design, pages.sheet);
+        let places = (0..16).flat_map(|k| (-16..=16).map(move |j| (k, j)));
+        let places = places.filter_map(|(k, j)| {
+            let across = pt(out.y * j * GRID, out.x * j * GRID);
+            let at = usual + pt(out.x * k * GRID, out.y * k * GRID) + across;
+            let shape = ecad_helper::room::Shape { boxes: vec![Rect::of([at - least, at + most])], ..Default::default() };
+            Some((room.cost(&shape)? as i32 + 3 * k + 3 * j.abs(), k, j, at))
+        });
+        places.min_by_key(|p| (p.0, p.1, p.2)).map_or(usual, |p| p.3)
+    }
+
     pub(crate) fn put_part(&mut self, at: Spot) {
-        if self.guide.marks_place_beside(at.at) {
-            return self.tell("Put it beside the pin, then a wire joins them".to_owned(), false);
+        let out = self.way_out(at.at);
+        // On the ring of a course lies a pin, and a wire joins the two later.
+        let place = match out {
+            Some(out) if self.guide.marks_place_beside(at.at) => self.free_beside(at.at, out),
+            _ => at.at,
+        };
+        let Some(held) = self.drawing.as_mut().and_then(|d| d.part.as_mut()) else { return };
+        // Upside down it stands beside the part, and else on top of it.
+        let is_over = held.is_power() && held.steps.is_empty() && out == Some(held.way_in());
+        if is_over {
+            held.steps = vec![Step::Turn(2)];
         }
-        let Some(held) = self.drawing.as_ref().and_then(|d| d.part.as_ref()) else { return };
-        let (what, label) = (held.at(at.at), format!("Place {}", held.sample.info.name));
+        let (what, label) = (held.at(place), format!("Place {}", held.sample.info.name));
         let mut new = None;
         self.commit(&label, &*what, |nodes| {
             new = nodes.first().copied();
             Some(Vec::new())
         });
         self.has_put(new);
-        if self.drawing.as_ref().is_some_and(|d| d.once) {
+        if is_over && let Some(held) = self.drawing.as_mut().and_then(|d| d.part.as_mut()) {
+            held.steps.clear();
+        }
+        // Of chips one wants one, of resistors many.
+        if self.drawing.as_ref().is_some_and(|d| d.once || d.part.as_ref().is_some_and(Held::is_single)) {
             self.drop_tool();
         }
         let pages = self.doc.as_ref().and_then(|d| d.pages.as_ref());
@@ -982,7 +1044,19 @@ impl App {
         self.ui.fill(Area::new(area.x + 1.0, rest.y, area.w - 2.0, 1.0), 0.0, theme::PANEL_EDGE);
         rest = rest.inset(0.0, 6.0);
 
-        let side = rest.cut_right(if w > 620.0 { 340.0 } else { 0.0 });
+        let mut side = rest.cut_right(if w > 620.0 { 340.0 } else { 0.0 });
+        if side.w > 0.0 && (c.hit().is_some() || c.blocks.get(c.chosen).is_some()) {
+            let label = match c.kind {
+                Kind::Footprint(_) => "Take this one",
+                _ => "Place it",
+            };
+            let row = side.cut_bottom(40.0);
+            // In line with the picture above and the buttons beside it.
+            let place = Area::new(row.x + 6.0, row.bottom() - theme::BUTTON, row.w - 18.0, theme::BUTTON);
+            if self.ui.main_button(label, place) {
+                (go, block) = (c.hit().cloned(), c.blocks.get(c.chosen).cloned());
+            }
+        }
         if matches!(c.kind, Kind::Part) {
             let mut foot = rest.cut_bottom(34.0);
             self.ui.fill(Area { h: 1.0, ..foot }, 0.0, theme::PANEL_EDGE);
@@ -1074,7 +1148,9 @@ impl App {
                 let mut inner = row.inset(12.0, 4.0);
                 let mut first = inner.cut_top(18.0);
                 let faint = text(theme::SMALL, theme::FAINT);
-                ui.text(first.cut_right(40.0), Side::Right, "Block", faint);
+                // What is ready with everything it needs says so. "Block" alone would tell a beginner nothing.
+                let kind = if matches!(deed, Deed::Ready(_)) { "Ready circuit" } else { "Block" };
+                ui.text(first.cut_right(80.0), Side::Right, kind, faint);
                 ui.text(first, Side::Left, &title, text(theme::BODY, theme::TEXT).medium());
                 let quiet = text(theme::SMALL, theme::QUIET);
                 ui.text(inner.cut_top(16.0), Side::Left, &note, quiet);
@@ -1096,7 +1172,7 @@ impl App {
                 }
                 let known = shelf.known(&c.used, hit.at);
                 let plain = is_plain.then(|| crate::usual::plain_name(&known.id)).flatten();
-                let name = plain.as_deref().unwrap_or(&known.info.name);
+                let name = plain.as_ref().map_or(&*known.info.name, |n| n.english());
                 let says = crate::usual::told(&known.info.description);
                 let bare = says.is_empty() || says == name;
                 let mut inner = row.inset(12.0, if bare { 12.0 } else { 4.0 });
@@ -1207,7 +1283,7 @@ impl App {
         rest.cut_top(12.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
         let plain = (self.origin() != Origin::KiCad).then(|| crate::usual::plain_name(&known.id));
-        let name = plain.flatten().unwrap_or(known.info.name.clone());
+        let name = plain.flatten().map_or(known.info.name.clone(), String::from);
         self.ui.text(rest.cut_top(22.0), Side::Left, &name, title);
         let quiet = text(theme::BODY, theme::QUIET);
         let mut words = rest;

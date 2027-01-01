@@ -69,8 +69,8 @@ Error without the sign, mean and worst, in dB. Nothing was fitted to one of them
 - Edges that ring, transformers and mains inputs, drivers for motors and lights, heat sinks, shields.
 - What an adapter does: a device with one is measured at the wall.
 - Chokes in both wires: their footprint is left open, as makers number the pins in different ways.
-- **Our own placement doesn't know the distance yet.** On a board of 1 cm² it puts the filter right beside the converter, and the tool
-  then says that the field goes past it. Next: a wish "far from U1" for the parts of the filter in `ecad make`.
+- The placement keeps the distance by itself: `fronts.rs` hands it over, see [keep-apart](keep-apart.md). `near` measures from pads and tracks
+  in front of the filter, not from areas.
 
 ## Good to know
 
