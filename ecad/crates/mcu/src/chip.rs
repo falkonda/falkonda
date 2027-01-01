@@ -5,8 +5,8 @@ use crate::meter::{Phase, Spent};
 use crate::esp::{Pad, first_channel, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
-    Ask, Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Told, Tones,
-    Worn,
+    Ask, Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Family, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Probe, Register,
+    Stm32, Stop, Told, Tones, Worn,
 };
 use std::sync::Arc;
 
@@ -715,6 +715,98 @@ impl Core {
             Core::Pico(a) => a.waits(),
             _ => false,
         }
+    }
+
+    // For a debugger. A chip with two processors is asked for each of them by its number.
+
+    /// What kind a debugger has to know, and whether it can look into it here.
+    pub fn family(&self) -> (Family, bool) {
+        match self {
+            Core::Avr(_) => (Family::Avr, true),
+            Core::Arm(a) => (Family::Arm { has_unit: a.has_unit() }, true),
+            Core::Pico(_) => (Family::Arm { has_unit: false }, true),
+            Core::Esp(a) if a.is_risc() => (Family::RiscV, true),
+            Core::Esp(_) => (Family::Xtensa, false),
+        }
+    }
+
+    /// How many processors it has.
+    pub fn count(&self) -> usize {
+        if matches!(self, Core::Pico(_)) { 2 } else { 1 }
+    }
+
+    pub fn probe(&self) -> &Probe {
+        each!(self, a => &a.probe)
+    }
+
+    /// To ask for something else. Loops that only wait are looked at anew.
+    pub fn probe_mut(&mut self) -> &mut Probe {
+        match self {
+            Core::Arm(a) => a.forget_marks(),
+            Core::Pico(a) => a.forget_marks(),
+            _ => {}
+        }
+        each!(self, a => &mut a.probe)
+    }
+
+    /// Its registers, by the names and in the order that gdb has for them.
+    pub fn registers(&self, which: usize) -> Vec<Register> {
+        match self {
+            Core::Avr(a) => a.registers(),
+            Core::Arm(a) => a.registers(),
+            Core::Esp(a) => a.registers(),
+            Core::Pico(a) => a.registers(which),
+        }
+    }
+
+    pub fn set_register(&mut self, which: usize, register: usize, value: u64) {
+        match self {
+            Core::Avr(a) => a.set_register(register, value as u32),
+            Core::Arm(a) => a.set_register(register, value),
+            Core::Esp(a) => a.set_register(register, value as u32),
+            Core::Pico(a) => a.set_register(which, register, value as u32),
+        }
+    }
+
+    /// What is in the memory, if there is something. To look changes nothing, also in the parts.
+    pub fn peek(&mut self, which: usize, at: u32, count: u32) -> Option<Vec<u8>> {
+        match self {
+            Core::Avr(a) => a.peek(at, count),
+            Core::Arm(a) => a.peek(at, count),
+            Core::Esp(a) => a.peek(at, count),
+            Core::Pico(a) => a.peek(which, at, count),
+        }
+    }
+
+    /// Writes to the memory, or to a part as the program would. False if nothing is there.
+    pub fn poke(&mut self, which: usize, at: u32, bytes: &[u8]) -> bool {
+        match self {
+            Core::Avr(a) => a.poke(at, bytes),
+            Core::Arm(a) => a.poke(at, bytes),
+            Core::Esp(a) => a.poke(at, bytes),
+            Core::Pico(a) => a.poke(which, at, bytes),
+        }
+    }
+
+    /// Stops when one of these pieces of memory has changed, each an address and how many bytes from there.
+    pub fn watch_memory(&mut self, places: Vec<(u32, u32)>) {
+        each!(self, a => a.watch_memory(places));
+    }
+
+    /// Goes on by one instruction, or until it leaves these addresses. Interrupts on the way run through.
+    pub fn step(&mut self, which: usize, range: (u32, u32)) {
+        match self {
+            Core::Avr(a) => a.step_from_here(range),
+            Core::Arm(a) => a.step_from_here(range),
+            Core::Esp(a) => a.step_from_here(range),
+            Core::Pico(a) => a.step_from_here(which, range),
+        }
+    }
+
+    /// Where the next instruction is.
+    pub fn place(&self, which: usize) -> u32 {
+        let name = if matches!(self, Core::Avr(_)) { "PC" } else { "pc" };
+        self.registers(which).iter().find(|r| r.name == name).map_or(0, |r| r.value as u32)
     }
 
     /// What the program has turned on that isn't simulated.

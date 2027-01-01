@@ -11,6 +11,7 @@ const ON: f64 = 1.0;
 const STAYS_OFF: f64 = 2.0;
 const STAYS_ON: f64 = 3.0;
 
+#[derive(Clone)]
 pub struct Switch {
     pair: Pair,
     /// Two nodes, or a current and ground.

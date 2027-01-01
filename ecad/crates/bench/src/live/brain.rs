@@ -6,7 +6,7 @@
 
 use super::ports::{Drive, Sense};
 use super::world::{Giver, Load};
-use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Spent, Stop, Told, Tones};
+use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Halt, Kept, Message, Pin, Reference, Source, Spent, Stop, Told, Tones};
 use std::sync::Arc;
 
 /// A pin where something is simulated.
@@ -73,6 +73,8 @@ pub(crate) struct Brain {
     pub is_sudden: bool,
     /// One of its pins gives another voltage from now on.
     pub gives_anew: bool,
+    /// It stands still for a debugger from now on: which of its processors, and why.
+    pub stands: Option<(usize, Halt)>,
 }
 
 /// Its current is looked at so many seconds after the last time, unless it changes much.
@@ -113,6 +115,8 @@ pub(crate) struct Run {
     is_other: bool,
     /// What its pins did when it was asked last, by the joints.
     did: Vec<Option<Pin>>,
+    /// The instruction that ran when that changed last, if somebody wants to know.
+    by: Vec<u32>,
 }
 
 impl Run {
@@ -170,6 +174,7 @@ impl Brain {
             lost_power: true,
             is_other: false,
             did: vec![None; self.joints.len()],
+            by: vec![0; self.joints.len()],
         });
         self.core = Some(core);
         self.meal = Meal { due: now, until: now, begun: now, ..Meal::default() };
@@ -438,12 +443,17 @@ impl Brain {
             }
             // The world has replied already, or it makes the edges.
             Stop::Bytes | Stop::Tones | Stop::Power => Vec::new(),
+            Stop::Halt => {
+                self.stands = core.probe().why;
+                Vec::new()
+            }
             Stop::Pins => {
                 let mut out = Vec::new();
                 for (k, (j, did)) in self.joints.iter().zip(&mut run.did).enumerate() {
                     let new = Some(core.pin(j.pin));
                     if new != *did {
                         *did = new;
+                        run.by[k] = core.probe().ran_last();
                         out.extend(j.does(core.pin(j.pin)));
                         if let Some((_, giver)) = self.givers.iter_mut().find(|g| g.0 == k) {
                             giver.share = match core.pin(j.pin) {
@@ -457,6 +467,35 @@ impl Brain {
                 out
             }
         }
+    }
+
+    /// The processor as it is at this moment, for a debugger. None without a program.
+    pub fn here(&mut self, now: f64) -> Option<&mut Core> {
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return None };
+        run.go_back(core, now);
+        Some(core)
+    }
+
+    /// The instruction that changed a pin last, by its joint.
+    pub fn moved_by(&self, joint: usize) -> Option<u32> {
+        let run = self.run.as_ref()?;
+        matches!(run.did[joint], Some(Pin::High | Pin::Low)).then(|| run.by[joint])
+    }
+
+    /// Begins again at once, as if its reset pin had been low. Gives what its pins do then.
+    pub fn restart(&mut self, now: f64) -> Vec<(usize, Drive)> {
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return Vec::new() };
+        run.go_back(core, now);
+        if run.waits.is_some() {
+            return Vec::new();
+        }
+        core.reset(false);
+        (run.begun, run.next) = (now - core.now(), None);
+        run.did.fill(None);
+        self.givers.iter_mut().for_each(|g| g.1.share = None);
+        self.gives_anew = true;
+        self.meal.due = now;
+        self.joints.iter().flat_map(|j| j.does(Pin::Free)).collect()
     }
 
     /// Takes what it said over its serial port.

@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 
 /// Two pairs of nodes with a wave in each direction. A wave is the voltage at an end plus the
 /// current into it times the impedance.
+#[derive(Clone)]
 pub struct Line {
     /// Both nodes of the first end, then of the second one.
     nodes: [usize; 4],

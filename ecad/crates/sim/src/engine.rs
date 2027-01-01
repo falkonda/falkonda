@@ -8,6 +8,7 @@ use crate::state::{Goal, Options, Phase, Sim, SmallSignal, State, almost_equal};
 use crate::{Error, Failure};
 use ecad_spice::Circuit;
 
+#[derive(Clone)]
 pub(crate) struct Engine {
     pub sim: Sim,
     pub devices: Vec<Box<dyn Device>>,
@@ -33,6 +34,7 @@ pub(crate) struct Engine {
 }
 
 /// A node with a given voltage at the start.
+#[derive(Clone)]
 struct Held {
     node: usize,
     voltage: f64,

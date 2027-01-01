@@ -8,6 +8,7 @@
 
 mod cpu;
 mod legs;
+mod looks;
 mod parts;
 mod rom;
 mod sio;
@@ -231,6 +232,7 @@ pub struct PicoKept {
     parts: Parts,
     calls: [u32; 4],
     second_was_off: bool,
+    probe: crate::Probe,
 }
 
 /// The chip with its program.
@@ -242,6 +244,8 @@ pub struct Pico {
     /// What the second processor has been told so far to begin: how many words, and three of them.
     calls: [u32; 4],
     second_was_off: bool,
+    /// What a debugger has asked for.
+    pub probe: crate::Probe,
 }
 
 impl Clone for Pico {
@@ -252,7 +256,7 @@ impl Clone for Pico {
             ram: self.w.ram.clone(),
             parts: self.w.parts.clone(),
         };
-        Pico { cpus: self.cpus.clone(), w, quartz: self.quartz, calls: self.calls, second_was_off: self.second_was_off }
+        Pico { cpus: self.cpus.clone(), w, quartz: self.quartz, calls: self.calls, second_was_off: self.second_was_off, probe: self.probe.clone() }
     }
 }
 
@@ -267,7 +271,7 @@ impl Pico {
             ram: Memory::new((RAM_SIZE + STORE_SIZE) as usize, 0),
             parts: Parts::new(quartz, size as u32),
         };
-        Pico { cpus: [Cpu::new(0, 0), Cpu::new(1, 0)], w, quartz, calls: [0; 4], second_was_off: true }
+        Pico { cpus: [Cpu::new(0, 0), Cpu::new(1, 0)], w, quartz, calls: [0; 4], second_was_off: true, probe: crate::Probe::default() }
     }
 
     /// Puts a program in, in any form in which the tools write it.
@@ -297,6 +301,7 @@ impl Pico {
             parts: self.w.parts.clone(),
             calls: self.calls,
             second_was_off: self.second_was_off,
+            probe: self.probe.clone(),
         }
     }
 
@@ -307,6 +312,7 @@ impl Pico {
         self.w.parts.clone_from(&kept.parts);
         self.calls = kept.calls;
         self.second_was_off = kept.second_was_off;
+        self.probe.clone_from(&kept.probe);
     }
 
     pub fn forget(&mut self, before: &PicoKept) {
@@ -474,7 +480,16 @@ impl Pico {
                 limit = limit.min(other.now);
             }
             if self.cpus[k].irq.is_due {
+                if self.probe.is_on {
+                    self.probe.interrupted(self.at(k));
+                }
                 self.cpus[k].interrupt(&mut self.w);
+            } else if self.probe.is_on
+                && let Some(stands) = self.stands(k)
+            {
+                if stands {
+                    return Stop::Halt;
+                }
             } else {
                 self.cpus[k].step(&mut self.w, limit);
             }

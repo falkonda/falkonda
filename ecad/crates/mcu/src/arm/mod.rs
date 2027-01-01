@@ -9,6 +9,7 @@ mod big;
 mod float;
 mod four;
 pub(crate) mod interrupts;
+mod looks;
 mod memory;
 mod model;
 pub(crate) mod nrf;
@@ -157,6 +158,8 @@ pub struct Arm {
     is_dead: bool,
     /// The first thing that went wrong, and where.
     pub trouble: Option<(u32, Fault)>,
+    /// What a debugger has asked for.
+    pub probe: crate::Probe,
 }
 
 impl Arm {
@@ -226,6 +229,7 @@ impl Arm {
             wants_reset: false,
             is_dead: false,
             trouble: None,
+            probe: crate::Probe::default(),
         };
         arm.reset(Why::Power);
         arm
@@ -322,6 +326,9 @@ impl Arm {
                 self.core.sleeps = false;
             }
             if self.irq.is_due {
+                if self.probe.is_on {
+                    self.probe.interrupted(self.at());
+                }
                 self.interrupt();
                 continue;
             }
@@ -331,6 +338,14 @@ impl Arm {
                     self.waited += (next - self.core.now) as f64 / self.hz;
                 }
                 self.core.now = next;
+                continue;
+            }
+            if self.probe.is_on
+                && let Some(stands) = self.stands()
+            {
+                if stands {
+                    return Stop::Halt;
+                }
                 continue;
             }
             self.step();

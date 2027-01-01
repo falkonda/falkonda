@@ -13,6 +13,7 @@ const CATHODE: usize = 1;
 const VOLTAGE: usize = 0;
 const CHARGE: usize = 1;
 
+#[derive(Clone)]
 pub struct Diode {
     block: Block,
     /// The anode behind the series resistance.
@@ -23,6 +24,7 @@ pub struct Diode {
 }
 
 /// A junction with what it remembers. Power transistors have one too.
+#[derive(Clone)]
 pub struct Junction {
     law: Law,
     state: State,
@@ -33,6 +35,7 @@ pub struct Junction {
 }
 
 /// The current and the charge of a diode at a temperature.
+#[derive(Clone)]
 pub struct Law {
     vt: f64,
     /// Emission coefficients: forward, side, breakdown, recombination, tunnelling.

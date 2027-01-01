@@ -8,6 +8,7 @@ use ecad_spice::{Element, Shape, Source, Wave};
 use std::f64::consts::TAU;
 
 /// What a source puts out over time.
+#[derive(Clone)]
 struct Signal {
     source: Source,
     /// From this moment on the next jump is asked for.
@@ -21,6 +22,7 @@ struct Signal {
 }
 
 /// The times of a pulse.
+#[derive(Clone)]
 struct Pulse {
     delay: f64,
     rise: f64,
@@ -294,6 +296,7 @@ impl Signal {
     }
 }
 
+#[derive(Clone)]
 pub struct VoltageSource {
     branch: Branch,
     signal: Signal,
@@ -334,6 +337,7 @@ impl Device for VoltageSource {
     }
 }
 
+#[derive(Clone)]
 pub struct CurrentSource {
     nodes: [usize; 2],
     count: f64,

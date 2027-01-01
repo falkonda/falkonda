@@ -24,6 +24,7 @@ const CHARGE_SUB: usize = 9;
 const CHARGE_EPI: usize = 11;
 const CHARGE_OUTER: usize = 13;
 
+#[derive(Clone)]
 pub struct Bipolar {
     block: Block,
     law: Law,
@@ -43,7 +44,7 @@ pub struct Bipolar {
 }
 
 /// Values for small signals.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Small {
     base: f64,
     pi: f64,
@@ -61,6 +62,7 @@ struct Small {
     epi_capacitance: f64,
 }
 
+#[derive(Clone)]
 struct Law {
     vt: f64,
     /// Emission coefficients times the thermal voltage: forward, reverse, leaks, substrate.
@@ -105,6 +107,7 @@ struct Law {
 }
 
 /// The lightly doped part of the collector, by the model of Kull.
+#[derive(Clone)]
 struct Epi {
     resistance: f64,
     voltage: f64,

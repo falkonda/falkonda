@@ -19,6 +19,7 @@ mod python;
 mod rule;
 mod shaft;
 mod sound;
+mod stand;
 pub(crate) mod tally;
 pub(crate) mod watch;
 mod web;
@@ -37,6 +38,7 @@ pub use motor::{Sort, Turning};
 pub use ecad_chips::{Edge, Feel, Screen};
 pub use ports::Drive;
 pub use shaft::{Burden, Shaft};
+pub use stand::{Stand, When};
 pub use python::{Lack, Program, Python, Script, changed as program_changed, is_python};
 
 pub use sound::{Heard, RATE, together};
@@ -480,7 +482,7 @@ impl Live {
 
     /// Seconds since it was put on the table.
     pub fn time(&self) -> f64 {
-        self.host.circuit.time()
+        self.host.time()
     }
 
     /// How often the equations were solved so far.
@@ -490,12 +492,7 @@ impl Live {
 
     /// The voltage of a net now. None if nothing is known at it.
     pub fn volts(&self, net: NetId) -> Option<f64> {
-        let of = |n: usize| match n {
-            0 => 0.0,
-            n if self.host.world.is_own(n) => self.host.world.volts(n),
-            n => self.host.circuit.volts(n),
-        };
-        self.nets[net.0 as usize].map(of)
+        self.nets[net.0 as usize].map(|n| self.host.volts(n))
     }
 
     pub fn hands(&self) -> Vec<Hand> {
@@ -511,6 +508,7 @@ impl Live {
 
     /// Moves something, by its place in [`Live::hands`].
     pub fn set(&mut self, hand: usize, value: f64) {
+        self.host.touch();
         let now = self.time();
         let handle = &mut self.handles[hand];
         let value = value.clamp(0.0, 1.0);
@@ -579,6 +577,7 @@ impl Live {
             return;
         }
         self.told[pin] = told;
+        self.host.touch();
         self.host.world.forget(output);
         let now = self.time();
         match told {
@@ -652,6 +651,7 @@ impl Live {
 
     /// Changes what a sensor feels, by its place in [`Live::feels`].
     pub fn feel(&mut self, which: usize, value: f64) {
+        self.host.touch();
         let mut left = which;
         for device in &mut self.host.world.devices {
             let own = device.act.feels();
@@ -843,6 +843,9 @@ impl Live {
                 until = until.min(self.time() + python::LOOKS);
             }
             result = self.stretch(until, &mut last);
+            if !self.stands().is_empty() {
+                break;
+            }
             self.carry();
             self.carry_near();
             self.teach();

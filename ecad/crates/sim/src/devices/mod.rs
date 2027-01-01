@@ -21,7 +21,7 @@ use crate::matrix::{Complex, Entries, Entry};
 use crate::state::{Options, Sim, SmallSignal, State};
 use ecad_spice::{Circuit, Element, Error, Kind, Settings};
 
-pub(crate) trait Device: Send {
+pub(crate) trait Device: Copied + Send {
     /// Adds to the equations at the voltages of the last iteration.
     fn load(&mut self, sim: &mut Sim);
 
@@ -54,6 +54,23 @@ pub(crate) trait Device: Send {
         x: &[Complex],
         terminal: usize,
     ) -> Complex;
+}
+
+/// Lets a whole circuit be copied, to see how it goes on.
+pub(crate) trait Copied {
+    fn copied(&self) -> Box<dyn Device>;
+}
+
+impl<T: Device + Clone + 'static> Copied for T {
+    fn copied(&self) -> Box<dyn Device> {
+        Box::new(self.clone())
+    }
+}
+
+impl Clone for Box<dyn Device> {
+    fn clone(&self) -> Box<dyn Device> {
+        (**self).copied()
+    }
 }
 
 /// What an unknown stands for.

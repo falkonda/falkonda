@@ -19,6 +19,7 @@ const GD: usize = 1;
 const CURRENTS: usize = 2;
 const SLOPES: usize = 4;
 
+#[derive(Clone)]
 pub struct JunctionFet {
     block: Block,
     /// Nodes behind the resistances.

@@ -10,6 +10,7 @@ use super::web::{Far, Link, Web};
 use ecad_chips::{Act, Change, Drive as Does, Frames, Talk};
 use ecad_mcu::{Kept, Message, Tones};
 use ecad_sim::{Failure, Live as Circuit};
+use super::stand::{Against, Eye, Stand};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
@@ -38,6 +39,8 @@ pub(super) enum Who {
     Brain(usize, usize),
     /// A pin of a chip at a bus.
     Device(usize, usize),
+    /// Somebody who wants the board to stand still then, by the number of what they look for.
+    Eye(u32),
 }
 
 /// Somebody who has to know when a net between digital pins changes.
@@ -156,6 +159,8 @@ enum Why {
     Changes,
     /// A processor or chip wants to know a voltage.
     Sample,
+    /// The board has to stand still: [`World::stands`].
+    Stand,
 }
 
 /// The digital side of the board.
@@ -195,6 +200,14 @@ pub(crate) struct World {
     probed: Arc<Vec<usize>>,
     since: f64,
     traced: Traced,
+    /// Why it stands still. Empty while it goes on.
+    pub stands: Vec<Stand>,
+    /// What makes it stand still, at nets of any kind.
+    pub eyes: Vec<Eye>,
+    /// When one of those at the nets of the circuit sees something, as far as that is known.
+    seen_at: Option<(f64, u32)>,
+    /// It runs on over everything that would make it stand still, to see what comes behind.
+    is_passing: bool,
 }
 
 impl World {
@@ -243,6 +256,10 @@ impl World {
             probed: Arc::default(),
             since: 0.0,
             traced: Vec::new(),
+            stands: Vec::new(),
+            eyes: Vec::new(),
+            seen_at: None,
+            is_passing: false,
             spots: Arc::new(spots),
         };
         world.watch_webs();
@@ -399,8 +416,12 @@ impl World {
     /// Runs up to a moment, or to the first one that the circuit has to know of.
     fn run(&mut self, limit: f64) -> Why {
         self.settle();
+        // It may have stood still just here.
+        if !self.changes.is_empty() || self.news <= self.time {
+            return Why::Changes;
+        }
         loop {
-            let mut next = limit;
+            let mut next = limit.min(self.seen_at.map_or(f64::INFINITY, |s| s.0));
             next = next.min(self.events.last().map_or(f64::INFINITY, |e| e.at));
             next = self.watchers.iter().fold(next, |n, w| n.min(w.at));
             next = self.devices.iter().fold(next, |n, d| n.min(d.due)).min(self.news);
@@ -414,12 +435,19 @@ impl World {
                 self.is_fresh = false;
             }
             self.time = next;
-            if !self.meet() {
-                return Why::Sample;
+            let has_met = self.meet();
+            if let Some((_, eye)) = self.seen_at.take_if(|s| s.0 <= self.time) {
+                self.sees(eye);
+            }
+            if !has_met {
+                return if self.stands.is_empty() { Why::Sample } else { Why::Stand };
             }
             self.pass();
             self.see();
             self.settle();
+            if !self.stands.is_empty() {
+                return Why::Stand;
+            }
             if !self.changes.is_empty() || self.news <= self.time {
                 return Why::Changes;
             }
@@ -456,6 +484,11 @@ impl World {
             };
             for (output, drive) in brains[i].meet(*time, &volts) {
                 self.drive(output, drive);
+            }
+            if let Some((core, halt)) = self.brains[i].stands.take()
+                && !self.is_passing
+            {
+                self.stands.push(Stand::Program { part: self.brains[i].part, core, halt });
             }
             self.pass_on(i);
             self.weigh(i);
@@ -653,6 +686,11 @@ impl World {
                 self.react(i);
             }
             Who::Brain(i, k) => self.brains[i].see(self.time, k, is_high),
+            Who::Eye(eye) => {
+                if self.eyes.iter().any(|e| e.id == eye && e.rises == is_high) {
+                    self.sees(eye);
+                }
+            }
             Who::Device(i, k) => {
                 if let Some(s) = &mut self.devices[i].pins[k] {
                     s.is_high = is_high;
@@ -831,6 +869,64 @@ impl World {
         self.traced = vec![Vec::new(); self.probed.len()];
     }
 
+    fn sees(&mut self, eye: u32) {
+        if !self.is_passing {
+            self.stands.push(Stand::Eye(eye));
+        }
+    }
+
+    /// Runs over everything that would make it stand still.
+    fn pass(&mut self) {
+        self.is_passing = true;
+        self.stands.clear();
+        self.brains.iter_mut().filter_map(|b| b.core.as_mut()).for_each(|c| c.probe_mut().pass(true));
+    }
+
+    /// Stands still when a net gets over or below a voltage, from now on.
+    pub fn look_for(&mut self, eye: Eye) {
+        if let Some(own) = eye.node.checked_sub(self.nodes) {
+            let (web, spot) = self.spots[own];
+            let (scale, level) = match eye.against {
+                Against::Volts(volts) => (Scale::Volts, volts),
+                Against::Half(supply) => (Scale::Of(supply), 0.5),
+            };
+            let is_high = eye.behind(&|n| self.volts(n)) >= 0.0;
+            let sense = Sense { node: eye.node, ground: 0, scale, up: level, down: level, is_high: is_high == eye.rises };
+            self.watchers.push(Watcher { web, spot, sense, who: Who::Eye(eye.id), at: f64::INFINITY, late: [f64::INFINITY; 2] });
+            Arc::make_mut(&mut self.seen_by)[web].push(self.watchers.len() - 1);
+            self.look_ahead(self.watchers.len() - 1, self.time);
+        }
+        self.eyes.push(eye);
+    }
+
+    pub fn look_away(&mut self, eye: u32) {
+        self.eyes.retain(|e| e.id != eye);
+        self.watchers.retain(|w| w.who != Who::Eye(eye));
+        let mut seen_by = vec![Vec::new(); self.webs.len()];
+        self.watchers.iter().enumerate().for_each(|(i, w)| seen_by[w.web].push(i));
+        self.seen_by = Arc::new(seen_by);
+    }
+
+    /// Whether somebody looks for something at a net of the circuit.
+    fn has_far_eyes(&self) -> bool {
+        self.eyes.iter().any(|e| !self.is_own(e.node))
+    }
+
+    /// The first moment after another one at which somebody sees something at a net of the circuit.
+    fn seen_in(&self, course: &Course, after: f64) -> Option<(f64, u32)> {
+        let far = self.eyes.iter().filter(|e| !self.is_own(e.node));
+        let first = |e: &Eye| {
+            let at = |k: usize| e.behind(&|n| course[k].1[n]);
+            (1..course.len()).find_map(|k| {
+                let (before, now) = (at(k - 1), at(k));
+                let part = (before < 0.0 && now >= 0.0).then(|| before / (before - now))?;
+                let time = course[k - 1].0 + part * (course[k].0 - course[k - 1].0);
+                (time > after).then_some((time, e.id))
+            })
+        };
+        far.filter_map(first).min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
     pub fn is_own(&self, node: usize) -> bool {
         node >= self.nodes
     }
@@ -839,17 +935,32 @@ impl World {
 /// A piece of the curve of each net between digital pins that is probed: moments and voltages.
 pub(crate) type Traced = Vec<Vec<(f64, f64)>>;
 
+/// The voltages of the circuit after each step, and when that was.
+type Course = Vec<(f64, Vec<f64>)>;
+
+/// A piece of the way that is known already, as something makes the board stand still in it. The circuit itself is
+/// still at its begin, so that it takes the same steps as if nobody had stopped anything.
+struct Known {
+    /// How all was at the begin, without the processors.
+    from: World,
+    /// Up to where the digital side runs, and to where it ran before the circuit was asked.
+    limit: f64,
+    to: f64,
+    course: Course,
+}
+
 /// The circuit with all that is on the board.
 pub(crate) struct Host {
     pub circuit: Circuit,
     pub world: World,
     /// Counts what everything takes, if somebody wants to know.
     pub tally: Option<Box<Tally>>,
+    known: Option<Known>,
 }
 
 impl Host {
     pub fn new(circuit: Circuit, world: World) -> Host {
-        Host { circuit, world, tally: None }
+        Host { circuit, world, tally: None, known: None }
     }
 
     /// Lets the circuit know what was switched.
@@ -923,7 +1034,63 @@ impl Host {
         if is_forever { f64::INFINITY } else { seconds }
     }
 
-    /// Goes on until a moment. `each` is called after each step of the circuit, `curves` with what
+    /// The moment at which all of it is.
+    pub fn time(&self) -> f64 {
+        if self.known.is_some() { self.world.time } else { self.circuit.time() }
+    }
+
+    /// The voltage of a node now.
+    pub fn volts(&self, node: usize) -> f64 {
+        if node == 0 {
+            return 0.0;
+        }
+        if self.world.is_own(node) {
+            return self.world.volts(node);
+        }
+        let Some(known) = &self.known else { return self.circuit.volts(node) };
+        let (course, now) = (&known.course, self.world.time);
+        let k = course.partition_point(|c| c.0 < now).clamp(1, course.len() - 1);
+        let ((a, before), (b, after)) = (&course[k - 1], &course[k]);
+        let part = ((now - a) / (b - a)).clamp(0.0, 1.0);
+        before[node] + part * (after[node] - before[node])
+    }
+
+    /// Somebody changes something, so what comes is no longer known. The circuit gets to where the rest stands.
+    pub fn touch(&mut self) {
+        let Some(known) = self.known.take() else { return };
+        self.world.seen_at = None;
+        let now = self.world.time;
+        while now - self.circuit.time() > NEAR.max(now.abs() * 4.0 * f64::EPSILON) {
+            // If that fails it does so again as soon as it goes on, and is told then.
+            if self.circuit.step(now, |a, b| known.from.crosses(a, b)).is_err() {
+                break;
+            }
+            if let Some(tally) = &mut self.tally {
+                tally.follow(&self.circuit);
+            }
+        }
+        (0..self.world.webs.len()).for_each(|w| self.world.trace(w));
+        self.world.join(self.circuit.all_volts());
+        self.settle();
+    }
+
+    /// Follows a copy of the circuit up to where the digital side is, or to where it has to go back to. Gives what the
+    /// circuit did, and whether it is the latter.
+    fn follow(&self, from: &World, near: f64) -> Result<(Course, bool), Failure> {
+        let to = self.world.time;
+        let mut circuit = self.circuit.clone();
+        let mut course = vec![(circuit.time(), circuit.all_volts().to_vec())];
+        while to - circuit.time() > near {
+            let has_crossed = circuit.step(to, |a, b| from.crosses(a, b))?;
+            course.push((circuit.time(), circuit.all_volts().to_vec()));
+            if to - circuit.time() > near && (has_crossed || self.world.has_moved(circuit.all_volts())) {
+                return Ok((course, true));
+            }
+        }
+        Ok((course, false))
+    }
+
+    /// Goes on until a moment, or until something makes the board stand still. `each` is called after each step of the circuit, `curves` with what
     /// probes saw between digital pins.
     pub fn run(
         &mut self,
@@ -933,12 +1100,52 @@ impl Host {
     ) -> Result<(), Failure> {
         // Moments that are this near are the same.
         let near = NEAR.max(until.abs() * 4.0 * f64::EPSILON);
-        self.settle();
-        while until - self.circuit.time() > near {
+        if !self.world.stands.is_empty() {
+            return Ok(());
+        }
+        if self.known.is_none() {
+            self.settle();
+        }
+        while self.known.is_some() || until - self.circuit.time() > near {
+            if let Some(known) = &self.known {
+                // On from where it stood. The circuit then takes the steps that are known already.
+                self.world.seen_at = self.world.seen_in(&known.course, self.world.time);
+                if self.world.run(known.limit) == Why::Stand {
+                    return Ok(());
+                }
+                self.world.seen_at = None;
+                for _ in 1..known.course.len() {
+                    self.circuit.step(known.to, |a, b| known.from.crosses(a, b))?;
+                    each(&self.circuit);
+                    if let Some(tally) = &mut self.tally {
+                        tally.follow(&self.circuit);
+                    }
+                }
+                self.known = None;
+                self.join(&mut curves);
+                continue;
+            }
             self.world.since = self.world.time;
             let kept = self.world.keep();
             let limit = until.min(self.circuit.time() + AHEAD);
-            self.world.run(limit);
+            let mut stands = self.world.run(limit) == Why::Stand;
+            if stands || self.world.has_far_eyes() {
+                // It only stands there if the circuit has no say before. So it is followed first, up to where the
+                // digital side would have got.
+                if stands {
+                    self.world.pass();
+                    self.world.run(limit);
+                }
+                let (course, goes_back) = self.follow(&kept.0, near)?;
+                stands |= self.world.seen_in(&course, 0.0).is_some();
+                if stands {
+                    let to = self.world.time;
+                    let limit = if goes_back { course[course.len() - 1].0 } else { limit };
+                    self.world.go_back(&kept);
+                    self.known = Some(Known { from: kept.0, limit, to, course });
+                    continue;
+                }
+            }
             let to = self.world.time;
             while to - self.circuit.time() > near {
                 let world = &self.world;
@@ -956,14 +1163,19 @@ impl Host {
                 self.world.run(self.circuit.time());
                 break;
             }
-            if !self.world.probed.is_empty() {
-                (0..self.world.webs.len()).for_each(|w| self.world.trace(w));
-                let empty = vec![Vec::new(); self.world.probed.len()];
-                curves(std::mem::replace(&mut self.world.traced, empty));
-            }
-            self.world.join(self.circuit.all_volts());
-            self.settle();
+            self.join(&mut curves);
         }
         Ok(())
+    }
+
+    /// The circuit and the digital side are at the same moment, and see each other.
+    fn join(&mut self, curves: &mut impl FnMut(Traced)) {
+        if !self.world.probed.is_empty() {
+            (0..self.world.webs.len()).for_each(|w| self.world.trace(w));
+            let empty = vec![Vec::new(); self.world.probed.len()];
+            curves(std::mem::replace(&mut self.world.traced, empty));
+        }
+        self.world.join(self.circuit.all_volts());
+        self.settle();
     }
 }

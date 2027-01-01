@@ -15,6 +15,7 @@ pub const REFERENCE: f64 = 300.15;
 ///
 /// Nodes are named by their place in the device. Currents are positive if they flow through the
 /// device from the first node to the second.
+#[derive(Clone)]
 pub struct Block {
     pub nodes: Vec<usize>,
     entries: Vec<Entry>,
