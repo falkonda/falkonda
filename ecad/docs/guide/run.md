@@ -108,6 +108,58 @@ can do, such as `monitor stop +3V3 < 3`.
 
 While a debugger holds the board, only the debugger lets it go on. All of this comes with the version after 0.8.0.
 
+## Onto the real board
+
+It runs here. Now it goes there: **Put it on the real chip** below the program, or **Flash firmware** in the list of *Make*. This comes
+with the version after 0.8.1.
+
+![The program is on the chip: what was on it is kept, and its text and pins are seen](../pictures/onto-the-chip.webp)
+
+1. **Plug it in.** Falkonda lists what leads to this chip, and where each wire goes on your board. A click on a wire shows the connector.
+2. **Look at the big button.** It names the file and the chip, such as *Write lamp.elf to U1 (STM32F103x8)*. Nothing is written before you press it.
+3. **Press it.** What was on the chip is kept in a file first, in the folder `kept-programs` beside the board. Then the program is written, read
+   back, compared and started. **Put the old program back** undoes it.
+
+| Chip | How it gets there |
+| --- | --- |
+| ATmega328P | its USB or serial port if the loader of an Arduino is on it; for an empty chip an Arduino with the sketch ArduinoISP |
+| STM32F103 | a probe (ST-Link, J-Link, CMSIS-DAP), or an adapter from USB to serial while BOOT0 is high |
+| STM32F4 | the same, or its USB port while BOOT0 is high |
+| nRF52 | a probe |
+| RP2040 | its USB port, at the first time with BOOTSEL held; or a probe |
+| ESP32, S2, S3, C3, C6, H2 | its USB port or an adapter from USB to serial |
+
+- **Serial port** shows what the program writes, and you can type to it. If the letters look wrong, choose another speed.
+- **Inside the chip** shows its pins and the variables of the program while it runs: with a probe, and on an ESP32-C3, C6 and H2 by their USB port.
+  Variables need an `.elf` with its debug information (`-g`).
+- A program in Python brings MicroPython along. Its files go onto the chip after it.
+- If something goes wrong, it says what, whether the chip still has its old program, and what to do. A locked chip opens only if
+  everything on it is erased, and only if you press the button for that.
+
+No board at hand? **Practise with a simulated chip** takes all the same steps.
+
+**This was only tried with simulated chips** that answer as the published papers say. Nobody has tried it on a real board yet. If you do,
+[tell us](https://github.com/falkonda/falkonda/issues) how it went, also if it worked.
+
+**On Linux** probes and ports open only by a rule. Run this once, then plug your board in again:
+
+```console
+$ ecad flash rules | sudo tee /etc/udev/rules.d/69-falkonda.rules
+```
+
+**On Windows** an ST-Link and a J-Link need the driver of their maker. An RP2040 shows itself as a drive, which needs none. The USB port of an
+STM32F4 needs the driver WinUSB, which the free program [Zadig](https://zadig.akeo.ie) installs.
+
+As a command: `ecad flash board.kicad_pcb` shows what is plugged in and where the wires go, and writes nothing.
+
+```console
+$ ecad flash board.kicad_pcb write lamp.elf listen 10 look
+$ ecad flash board.kicad_pcb back
+$ ecad flash board.kicad_pcb --stand-in write lamp.elf look
+```
+
+The last one is for practice, without a board.
+
 ## Without a window
 
 Steps run one after the other:

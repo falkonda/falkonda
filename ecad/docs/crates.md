@@ -40,7 +40,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `earlier` | Keeps what a board or schematic was before it is saved over, and goes back to it: in the window and as `ecad earlier` |
 | `diff` | What is different between two boards or schematics, in words, also against a commit of git |
 | `behaviour` | What two versions of a board do differently: both are powered up and run, and voltages, currents, start, lights, heat, limits, noise and fast signals are compared. It knows how much the calculation itself is off, and tells nothing below that |
-| `debug` | Lets gdb, VS Code and others join the programs on a running board, as they join a real one with a probe. Also stops the board at a voltage, an edge, a line or a function, tells the line that ran, and goes on to the next line |
+| `debug` | Lets gdb, VS Code and others join the programs on a running board, as they join a real one with a probe. Also stops the board at a voltage, an edge, a line or a function, tells the line that ran, and goes on to the next line. Reads the variables of a program from its `.elf` |
+| `flash` | Puts a program onto the real chip by a probe, the serial port or USB, keeps what was on it, and shows its text, pins and variables while it runs. Brings a simulated chip that stands in for a real one |
 | `merge` | Puts what two people changed in the same file into one, by parts and tracks, and says where they disagree |
 | `remarks` | What people say about places of a design, and the list of a review, in a file that git can merge |
 | `guide` | What a design still needs and why: open points as tips, short [lessons](../crates/guide/lessons/en), and courses that build a real board |

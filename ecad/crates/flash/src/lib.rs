@@ -17,6 +17,9 @@ mod trouble;
 pub mod usb;
 mod ways;
 
+/// What opens probes and ports on Linux to those who sit at the computer, for the folder `/etc/udev/rules.d`.
+pub const RULES: &str = include_str!("linux.rules");
+
 pub use inside::{State, Use, pins, shows_pins};
 pub use link::{Found, Link, Look, Piece, Step, Tell};
 pub use load::{Load, kept, save};

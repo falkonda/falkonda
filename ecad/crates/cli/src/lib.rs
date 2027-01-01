@@ -327,6 +327,7 @@ ecad: tools for KiCad boards and schematics
       --port PATH  --baud 9600  the serial port, such as /dev/ttyUSB0 or COM3, and its speed; else 115200
       --keep-nothing            write without reading what was on it
       --stand-in                a simulated chip instead of a real one, to try all of this
+  ecad flash rules              on Linux: the rule that lets you use probes and ports, for /etc/udev/rules.d
   ecad erc SCHEMATIC            find electrical mistakes
       --errors                  leave out warnings
       --all  --json             add what the project excluded; print for programs

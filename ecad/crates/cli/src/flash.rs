@@ -10,7 +10,7 @@ use ecad_fab::Stamp;
 use ecad_flash::stand::{self, Shared};
 use ecad_flash::{How, Load, Monitor, Step, Talk, Trouble, Use, Way, job, kept, pins, shows_pins, talks, ways};
 use ecad_mcu::Chip;
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
@@ -26,6 +26,13 @@ struct Table<'a> {
     names: Option<Names<'a>>,
 }
 
+impl Table<'_> {
+    fn called(&self) -> String {
+        let chip = self.own.chip.name();
+        if self.names.is_some() { format!("{} ({chip})", self.own.name) } else { chip.to_owned() }
+    }
+}
+
 /// What was asked for besides the steps.
 #[derive(Default)]
 struct Asks<'a> {
@@ -38,6 +45,10 @@ struct Asks<'a> {
 }
 
 pub fn run(what: &str, words: &[&str]) -> crate::Outcome {
+    if what == "rules" {
+        print!("{}", ecad_flash::RULES);
+        return Ok(ExitCode::SUCCESS);
+    }
     let (mut asks, mut steps) = (Asks::default(), Vec::new());
     let mut words = words;
     loop {
@@ -197,7 +208,7 @@ fn go(t: &Table, asks: &Asks, steps: &[&str]) -> crate::Outcome {
 /// What is there and what it would take. Nothing is connected for that.
 fn overview(t: &Table, all: &[Way]) -> crate::Outcome {
     let chip = &t.own.chip;
-    println!("{}: {}", t.own.name, chip.name());
+    println!("{}", t.called());
     if t.names.is_some()
         && let Some(path) = programs_near(&t.folder).first()
     {
@@ -232,9 +243,10 @@ fn overview(t: &Table, all: &[Way]) -> crate::Outcome {
 /// Shows each step in the same line.
 fn progress() -> impl FnMut(Step, f32) -> bool {
     let mut last = (None, 0);
+    let is_seen = std::io::stderr().is_terminal();
     move |step, part| {
         let percent = (part * 100.0) as u32 / 10 * 10;
-        if last != (Some(step), percent) {
+        if is_seen && last != (Some(step), percent) {
             last = (Some(step), percent);
             eprint!("\r{:<40}", format!("{} {percent} %", step.says()));
             let _ = std::io::stderr().flush();
@@ -250,7 +262,7 @@ fn write(t: &Table, way: &Way, path: &Path, asks: &Asks, chosen: Option<&Talk>) 
     let chip = &t.own.chip;
     let program = opened(path, chip.name())?;
     let load = Load::new(&program.firmware, path, chip)?;
-    println!("Writing {} to {} ({}) by {}, {}", load.name(), t.own.name, chip.name(), way.says(), way.name);
+    println!("Writing {} to {} by {}, {}", load.name(), t.called(), way.says(), way.name);
     let day = Stamp::now().time;
     let keep = (!asks.is_not_kept).then(|| job::place(&t.folder, &t.own.name, chip, &day));
     let told = match job::write(way, &load, keep.as_deref(), &mut progress()) {

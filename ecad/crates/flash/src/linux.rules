@@ -1,0 +1,8 @@
+# Lets whoever sits at the computer use probes, loaders and boards at the USB port. Written by `ecad flash rules`.
+# Probes: ST-Link, J-Link, WCH-Link, FTDI, Raspberry Pi, and every CMSIS-DAP by its name.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483|1366|1a86|0403|2e8a|0d28|03eb", TAG+="uaccess"
+SUBSYSTEM=="usb|hidraw", ATTRS{product}=="*CMSIS-DAP*", TAG+="uaccess"
+# Chips of Espressif at their own USB port.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="303a", TAG+="uaccess"
+# Serial ports, also those of adapters.
+SUBSYSTEM=="tty", SUBSYSTEMS=="usb", TAG+="uaccess"

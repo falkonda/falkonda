@@ -70,8 +70,8 @@ impl fmt::Display for Trouble {
             Forbidden(what) => {
                 write!(f, "This computer doesn't let you use the {what}. ")?;
                 f.write_str(if cfg!(target_os = "linux") {
-                    "On Linux your user has to be in the group dialout for serial ports, and a udev rule has to open probes. \
-                     The guide says how."
+                    "Linux opens probes and ports only by a rule. Run this once in a terminal, then plug it in again: \
+                     ecad flash rules | sudo tee /etc/udev/rules.d/69-falkonda.rules"
                 } else {
                     "Look if its driver is installed. The guide says how."
                 })

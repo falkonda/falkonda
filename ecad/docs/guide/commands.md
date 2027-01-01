@@ -50,6 +50,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad probes BOARD` | which nets needles reach to test the finished board, new spots for the others, and a list for the test house |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
 | `ecad program SCHEMATIC rust` | the first program for the board, with its pins and addresses: `arduino`, `micropython`, `rust`, `zephyr` or `all`; without one it only shows the pins (with the version after 0.8.0) |
+| `ecad flash BOARD write FILE` | the program goes onto the real chip, and what was on it is kept; also `back`, `keep FILE`, `listen 10`, `say TEXT`, `look`. Without a step it says what to connect. `--stand-in` to practise (with the version after 0.8.1) |
 | `ecad swap BOARD` | swaps gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short; `U3A U3C` for just these two |
 | `ecad pattern BOARD D1-D12 rings 8 4` | spreads LEDs or other equal parts evenly, and says how even that is. Comes with the version after 0.8.0 |
 | `ecad aluminium BOARD on` | one layer on aluminium: rules, files and heat; alone it checks what would touch the metal. Comes with the version after 0.8.0 |
