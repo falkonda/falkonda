@@ -1015,6 +1015,86 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("4xxx_ieee.txt")),
         },
         Symbols {
+            name: "CPLD_Altera",
+            description: "Programmable logic of Altera (now Intel)",
+            symbols: table::read(include_str!("cpld_altera.txt")),
+        },
+        Symbols {
+            name: "CPLD_Microchip",
+            description: "Programmable logic of Microchip (Atmel)",
+            symbols: table::read(include_str!("cpld_microchip.txt")),
+        },
+        Symbols {
+            name: "CPLD_Renesas",
+            description: "Small programmable chips with logic and analog parts (GreenPAK)",
+            symbols: table::read(include_str!("cpld_renesas.txt")),
+        },
+        Symbols {
+            name: "CPLD_Xilinx",
+            description: "Programmable logic of Xilinx (now AMD)",
+            symbols: table::read(include_str!("cpld_xilinx.txt")),
+        },
+        Symbols {
+            name: "FPGA_Altera_MAX10",
+            description: "FPGAs of Altera (now Intel), MAX 10",
+            symbols: table::read(include_str!("fpga_altera_max10.txt")),
+        },
+        Symbols {
+            name: "FPGA_CologneChip_GateMate",
+            description: "FPGAs of Cologne Chip, GateMate",
+            symbols: table::read(include_str!("fpga_colognechip_gatemate.txt")),
+        },
+        Symbols {
+            name: "FPGA_Efinix_Trion",
+            description: "FPGAs of Efinix, Trion",
+            symbols: table::read(include_str!("fpga_efinix_trion.txt")),
+        },
+        Symbols {
+            name: "FPGA_Lattice",
+            description: "FPGAs of Lattice: iCE40, ECP5, XP2",
+            symbols: table::read(include_str!("fpga_lattice.txt")),
+        },
+        Symbols {
+            name: "FPGA_Microsemi",
+            description: "FPGAs of Microchip (Microsemi, Actel)",
+            symbols: table::read(include_str!("fpga_microsemi.txt")),
+        },
+        Symbols {
+            name: "FPGA_Xilinx",
+            description: "FPGAs of Xilinx (now AMD), older families",
+            symbols: table::read(include_str!("fpga_xilinx.txt")),
+        },
+        Symbols {
+            name: "FPGA_Xilinx_Artix7",
+            description: "FPGAs of Xilinx (now AMD), Artix-7",
+            symbols: table::read(include_str!("fpga_xilinx_artix7.txt")),
+        },
+        Symbols {
+            name: "FPGA_Xilinx_Kintex7",
+            description: "FPGAs of Xilinx (now AMD), Kintex-7",
+            symbols: table::read(include_str!("fpga_xilinx_kintex7.txt")),
+        },
+        Symbols {
+            name: "FPGA_Xilinx_Spartan6",
+            description: "FPGAs of Xilinx (now AMD), Spartan-6",
+            symbols: table::read(include_str!("fpga_xilinx_spartan6.txt")),
+        },
+        Symbols {
+            name: "FPGA_Xilinx_Virtex5",
+            description: "FPGAs of Xilinx (now AMD), Virtex-5",
+            symbols: table::read(include_str!("fpga_xilinx_virtex5.txt")),
+        },
+        Symbols {
+            name: "FPGA_Xilinx_Virtex6",
+            description: "FPGAs of Xilinx (now AMD), Virtex-6",
+            symbols: table::read(include_str!("fpga_xilinx_virtex6.txt")),
+        },
+        Symbols {
+            name: "FPGA_Xilinx_Virtex7",
+            description: "FPGAs of Xilinx (now AMD), Virtex-7",
+            symbols: table::read(include_str!("fpga_xilinx_virtex7.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),

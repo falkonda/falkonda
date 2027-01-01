@@ -113,8 +113,26 @@ fn leg(word: &str) -> Leg {
     read().unwrap_or_else(|| panic!("{word:?} is no pin"))
 }
 
+/// Pins without a place follow the one before at the usual distance: down, or to the right where pins stand.
 pub(crate) fn legs(words: &str) -> Legs {
-    words.split_whitespace().map(leg).collect()
+    let mut legs: Legs = Vec::new();
+    for word in words.split_whitespace() {
+        let next = if word.contains('@') {
+            leg(word)
+        } else {
+            let (number, name) = word.split_once('=').unwrap_or((word, ""));
+            let mut next = legs.last().unwrap_or_else(|| panic!("{word:?} has no place")).clone();
+            (next.number, next.name) = (number.to_owned(), name.to_owned());
+            if next.turn == 0 || next.turn == 180 {
+                next.at.1 = ((next.at.1 - 2.54) * 1000.0).round() / 1000.0;
+            } else {
+                next.at.0 = ((next.at.0 + 2.54) * 1000.0).round() / 1000.0;
+            }
+            next
+        };
+        legs.push(next);
+    }
+    legs
 }
 
 /// What a pin can be besides: `NAME` or `NAME:kind:look`, with commas between.
@@ -260,8 +278,16 @@ pub(crate) fn sign(
         let y = if right().any(is_middle) { 2.54 } else { 1.27 };
         [Some(((x, y), "left")), Some(((x, -y), "left"))]
     } else {
-        // Beside the wires.
-        let beside = |turn| match from(turn).map(|l| l.at.0).reduce(f64::max) {
+        // Beside the wires, also those of the other parts if they pass at the height of the text.
+        let passes = |l: &&Leg| match l.turn {
+            270 => l.at.1 > high.1 + 0.1 && l.at.1 - l.length < high.1 + 2.54,
+            _ => l.at.1 < low.1 - 0.1 && l.at.1 + l.length > low.1 - 2.54,
+        };
+        let beside = |turn| match (every().filter(|l| l.turn == turn).filter(passes))
+            .chain(from(turn))
+            .map(|l| l.at.0)
+            .reduce(f64::max)
+        {
             Some(x) => (x + 1.27, "left"),
             None => ((low.0 + high.0) / 2.0, ""),
         };
