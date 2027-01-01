@@ -40,7 +40,7 @@ fn one_click_draws_the_filter() {
     let (mut p, dir) = person("draws", None);
     let item = p.app.conducted.found().expect("it is worked out").items[0].clone();
     assert!(item.over.unwrap() > 20.0 && !item.offers.is_empty(), "{:?}", item.says);
-    assert!(item.says.head.starts_with("J1 (VIN)"), "{:?}", item.says.head);
+    assert!(item.says.head.starts_with("J1 (VIN)"), "{}", item.says.head.english());
     p.clicks_button("draw emi filter");
     for _ in 0..5_000 {
         p.wait(0.01);

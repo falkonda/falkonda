@@ -7,8 +7,9 @@ macro_rules! pages {
 /// File name and text of each guide, in the order in which someone needs them. `install.md` is left out: it is about
 /// the program for circuit boards alone.
 pub const PAGES: &[(&str, &str)] = pages![
-    "first-board.md", "schematics.md", "parts.md", "place-and-route.md", "routing-rules.md", "check.md", "run.md", "make.md", "flexible-boards.md", "several-boards.md", "compare.md",
-    "import.md", "work-with-an-ai.md", "commands.md", "keys.md"
+    "way-of-a-board.md", "first-board.md", "schematics.md", "bigger-schematics.md", "power-supply.md", "parts.md", "own-parts.md", "import.md", "board-shape.md", "place-and-route.md", "by-hand.md",
+    "routing-rules.md", "flexible-boards.md", "several-boards.md", "check.md", "signals.md", "run.md", "power-and-heat.md", "what-can-go-wrong.md", "compare.md", "make.md", "solder-by-hand.md", "panels.md",
+    "drawings.md", "better-for-the-factory.md", "all-tools.md", "work-with-an-ai.md", "commands.md", "keys.md"
 ];
 
 #[cfg(test)]
@@ -72,6 +73,19 @@ mod tests {
             let menus = menus.map(|m| m.1).filter(|m| !window.contains(&format!("\"{m}")));
             lost.extend(bold.chain(menus).map(|b| format!("{file}: {b}")));
         }
+        assert_eq!(lost, [""; 0]);
+    }
+
+    /// Whoever adds a tool or a command says in a guide what it is for.
+    #[test]
+    fn every_tool_and_command_is_in_a_guide() {
+        let all: String = PAGES.iter().map(|p| p.1.replace('\n', " ")).collect();
+        let tools = crate::app::Command::ALL.iter().map(|c| c.name().trim_end_matches('…'));
+        let mut lost: Vec<String> = tools.filter(|n| !all.to_lowercase().contains(&n.to_lowercase())).map(str::to_owned).collect();
+        let help = include_str!("../../cli/src/lib.rs").split_once("const HELP: &str = ").unwrap().1.split_once("\n\";").unwrap().0;
+        let commands = help.lines().filter_map(|l| l.strip_prefix("  ecad ")?.split(' ').next()).filter(|c| c.starts_with(char::is_lowercase));
+        lost.extend(commands.map(|c| format!("ecad {c}")).filter(|c| !all.contains(c.as_str())));
+        lost.dedup();
         assert_eq!(lost, [""; 0]);
     }
 

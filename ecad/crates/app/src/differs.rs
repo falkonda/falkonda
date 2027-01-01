@@ -8,7 +8,7 @@ use crate::doing::{Asked, Doing};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::{Board, Layer};
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use ecad_diff::{Change, Commit, Did, Kind, Place, State, What, commits, summary};
 use ecad_earlier::Version;
 use ecad_geom::Rect;
@@ -260,7 +260,7 @@ fn join(old: &Old, choices: &[Base], mine: Vec<Content>, path: &Path) -> Result<
     };
     let known = choices.iter().filter(|b| !b.is_theirs());
     let (base, _) = known.filter_map(|b| Some((b, far(b)?))).min_by_key(|b| b.1).ok_or(
-        "nobody knows what both started from, as no earlier state is kept. Click the changes below one by one to take them",
+        say!("nobody knows what both started from, as no earlier state is kept. Click the changes below one by one to take them"),
     )?;
     let their_top = if let Base::File(f) = &old.base { f.as_path() } else { path };
     let before = by_place(path, base.texts(path)?);
@@ -293,7 +293,7 @@ fn join(old: &Old, choices: &[Base], mine: Vec<Content>, path: &Path) -> Result<
         && !board.zones.is_empty()
     {
         let new = ecad_fill::refill(Board::clone(board));
-        board.edit("Fill zones", |e| new.store(e)).map_err(|e| Said::from(e.to_string()))?;
+        board.edit(word!("Fill zones"), |e| new.store(e)).map_err(|e| Said::from(e.to_string()))?;
     }
     Ok(Box::new(Joined { what, files, note }))
 }
@@ -565,10 +565,10 @@ impl App {
     }
 
     fn take_joined(&mut self, joined: Joined) {
-        const LABEL: &str = "Put two versions together";
+        const LABEL: &str = word!("Put two versions together");
         let is_same = self.doc.as_ref().is_some_and(|d| self.differs.seen.is(d, None));
         if !is_same || self.has_hands_full() {
-            return self.tell("The design has changed meanwhile, so nothing was put together. Try again".to_owned(), true);
+            return self.tell(say!("The design has changed meanwhile, so nothing was put together. Try again"), true);
         }
         self.drop_tool();
         let Some(doc) = &mut self.doc else { return };
@@ -576,11 +576,11 @@ impl App {
             What::Board(board) => {
                 let old = Board::clone(&doc.board);
                 doc.take_board(board.in_place_of(old, LABEL));
-                Ok("Both are in it now. Undo brings back yours alone")
+                Ok(say!("Both are in it now. Undo brings back yours alone"))
             }
             What::Pages(design) => {
                 let done = doc.take_pages(*design, &joined.files, self.store.as_ref(), LABEL);
-                done.map(|()| "Both are in it now. Yours alone is under Earlier versions")
+                done.map(|()| say!("Both are in it now. Yours alone is under Earlier versions"))
             }
         };
         match done {
@@ -669,7 +669,7 @@ impl App {
         let sheet = c.new.first().map(|p| p.sheet).or_else(|| c.old.first().and_then(now_of));
         let Some(sheet) = sheet else {
             if !c.old.is_empty() {
-                self.tell("The sheet it was on is gone".to_owned(), false);
+                self.tell(say!("The sheet it was on is gone"), false);
             }
             return;
         };
@@ -718,7 +718,7 @@ impl App {
         }
         self.cancel_move();
         let (Some(doc), Some(old)) = (&mut self.doc, &self.differs.old) else { return };
-        let label = "Bring back what was before";
+        let label = word!("Bring back what was before");
         let done = match (&doc.pages, &old.doc.pages) {
             (Some(now), Some(before)) => {
                 let new = c.new.iter().map(|p| (now.design.sheets[p.sheet].page, p.sheet, true, p.node));
@@ -806,16 +806,16 @@ impl App {
         let mut foot = rest.cut_bottom(theme::BUTTON + 2.0 * GAP).inset(14.0, GAP);
         if d.chooses {
             let wide = if d.old.is_some() { (foot.w - GAP) / 2.0 } else { foot.w };
-            if ui.side_button("compare with a file", foot.cut_left(wide), "Another file") {
+            if ui.side_button("compare with a file", foot.cut_left(wide), say!("Another file")) {
                 pressed = Some(Pressed::File);
             }
             foot.cut_left(GAP);
-            if d.old.is_some() && ui.side_button("compare no more", foot, "Back") {
+            if d.old.is_some() && ui.side_button("compare no more", foot, say!("Back")) {
                 pressed = Some(Pressed::Choose);
             }
             let words = match d.choices.is_empty() {
-                true => "There is no earlier state yet. Each time you save, what was there before is kept. Until then, take another file: a board, or what a factory got.",
-                false => "Compare with which state?",
+                true => say!("There is no earlier state yet. Each time you save, what was there before is kept. Until then, take another file: a board, or what a factory got."),
+                false => say!("Compare with which state?"),
             };
             let h = ui.paragraph(rest.inset(14.0, 0.0), words, STEP, small);
             rest.cut_top(h + GAP);
@@ -841,7 +841,7 @@ impl App {
             });
             return pressed;
         }
-        if ui.side_button("choose a state", foot, "Compare with something else") {
+        if ui.side_button("choose a state", foot, say!("Compare with something else")) {
             pressed = Some(Pressed::Choose);
         }
         let mut says = |ui: &mut crate::ui::Ui, words: &Said, style| {
