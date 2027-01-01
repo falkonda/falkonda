@@ -83,6 +83,24 @@
 
 <p align="center"><i>The engine from the top of this page in the window, turning. Falkonda looks whether parts run into each other.</i></p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/simulate-still.webp">
+    <img src="docs/pictures/simulate.webp" width="100%" alt="A red and white barrier beside its circuit board in Falkonda. A click on Run, a click on the button of the board, and the arm swings up, waits and comes down again, while the speed and the current of the motor are drawn beside it">
+  </picture>
+</p>
+
+<p align="center"><i>The whole product runs before it exists: the program on the board turns the motor, and the motor lifts the arm with its true weight.</i></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/milling-still.webp">
+    <img src="docs/pictures/milling.webp" width="100%" alt="An aluminium part is milled from both sides in Falkonda's simulation: the tool clears the block, layer by layer, until the part is left">
+  </picture>
+</p>
+
+<p align="center"><i>Falkonda proposes the tools and steps for a mill and writes the G-code. No real machine has run it yet.</i></p>
+
 | | |
 | --- | --- |
 | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/strength-still.webp"><img src="docs/pictures/strength.webp" alt="A force pulls on an arm. It bends, and colours from blue to red show where the load is high"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/printing-still.webp"><img src="docs/pictures/printing.webp" alt="The arm grows on the plate of a 3D printer, layer by layer"></picture> |
