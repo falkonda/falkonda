@@ -73,10 +73,11 @@ impl Glow {
             }
         }
         if self.share.is_none() && self.times >= MANY {
-            self.share = Some(self.mean());
             self.told = self.mean();
+            self.share = Some(self.told);
+            return true;
         }
-        self.share.is_none() || self.times == MANY && is_lit
+        self.share.is_none()
     }
 
     /// When it is to be looked at again.

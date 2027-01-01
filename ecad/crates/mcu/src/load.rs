@@ -108,6 +108,9 @@ pub fn open(path: &Path) -> Result<Firmware, Trouble> {
     if is_for_flash && !is_whole {
         out.beside = beside(path).unwrap_or_default();
     }
+    if out.is_plain && crate::fpga::is_design(&bytes) {
+        out.beside = crate::fpga::beside(path);
+    }
     Ok(out)
 }
 

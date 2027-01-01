@@ -1,5 +1,6 @@
 //! An FPGA on a board. It reads its design from the flash beside it, as the real one does, and then runs it.
 
+mod beside;
 mod glow;
 mod line;
 
@@ -10,6 +11,7 @@ use ecad_fpga::ice40::{self, Loads, Part};
 use ecad_fpga::run::{self, Machine, SECOND};
 use ecad_fpga::simplify::simplify;
 use ecad_fpga::words::Plan;
+pub use beside::beside;
 use glow::Glow;
 use line::Line;
 use std::collections::HashMap;
