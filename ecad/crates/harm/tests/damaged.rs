@@ -148,6 +148,13 @@ fn a_gerber_file_of_remarks() {
     reads("gerber", "gbr", format!("%FSLAX46Y46*%%MOMM*%{}M02*", "G04 a*".repeat(150_000)));
 }
 
+/// Each line looked through all of them for the number of its layer.
+#[test]
+fn a_layer_without_a_number() {
+    let lines = "(line (pt 3.54 -1.0) (pt 3.54 3.0) (width 0))\n".repeat(20_000);
+    reads("pcad", "pcb", format!("ACCEL_ASCII \"a.pcb\"\n(pcbDesign \"a\"\n(layerContents\n{lines}))\n"));
+}
+
 /// An ellipse that goes around a billion times.
 #[test]
 fn round_and_round() {

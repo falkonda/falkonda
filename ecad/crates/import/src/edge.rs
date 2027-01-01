@@ -294,6 +294,7 @@ fn crossing(a: (Pt, Pt), b: (Pt, Pt)) -> Option<Pt> {
 }
 
 const MOST_STEPS: usize = 200_000_000;
+const MOST_CUTS: usize = 100_000;
 
 /// Cuts all pieces where others touch or cross them.
 fn split(pieces: &[Piece]) -> Vec<Piece> {
@@ -331,6 +332,10 @@ fn split(pieces: &[Piece]) -> Vec<Piece> {
                 }
             }
         }
+    }
+    // No edge of a board has so many. What looks at them afterwards would take minutes.
+    if cuts.iter().map(Vec::len).sum::<usize>() > MOST_CUTS {
+        return pieces.to_vec();
     }
     pieces.iter().zip(cuts).flat_map(|(p, c)| p.cut(c)).collect()
 }
@@ -457,7 +462,31 @@ fn outlines(pieces: &[Piece]) -> Vec<bool> {
     (0..pieces.len()).map(|i| outer.contains(&i)).collect()
 }
 
-const MOST_SLOTS: usize = 2000;
+const MOST_SLOTS: usize = 20_000;
+/// How many of them may meet.
+const MOST_MEETINGS: usize = 50_000;
+
+/// Whether so many lines lie on each other that joining them would take minutes.
+fn is_tangle(lines: &[Drawing]) -> bool {
+    let around = |d: &Drawing| {
+        let side = d.width / 2;
+        let points = Piece::of(&d.geometry, None).map_or(Vec::new(), |p| p.points());
+        // Damaged places can be at the very end of the numbers.
+        let sides = |p: Pt| [-side, side].map(|s| pt(p.x.saturating_add(s), p.y.saturating_add(s)));
+        Rect::of(points.into_iter().flat_map(sides))
+    };
+    let mut boxes: Vec<Rect> = lines.iter().map(around).collect();
+    boxes.sort_by_key(|b| b.min.x);
+    let mut meetings = 0;
+    for (i, a) in boxes.iter().enumerate() {
+        let near = boxes[i + 1..].iter().take_while(|b| b.min.x <= a.max.x);
+        meetings += near.filter(|b| b.min.y <= a.max.y && a.min.y <= b.max.y).count();
+        if meetings > MOST_MEETINGS {
+            return true;
+        }
+    }
+    false
+}
 
 /// What a tool cuts that moves along some lines.
 fn slots(lines: &[Drawing]) -> Vec<Geometry> {
@@ -472,7 +501,7 @@ fn slots(lines: &[Drawing]) -> Vec<Geometry> {
         return vec![Geometry::Polygon(slot)];
     }
     // So many that cross each other are no slots, and joining them would take hours. They stay lines.
-    if lines.len() > MOST_SLOTS {
+    if lines.len() > MOST_SLOTS || is_tangle(lines) {
         return lines.iter().map(|d| d.geometry.clone()).collect();
     }
     let mut area = PolySet::new();
@@ -767,6 +796,15 @@ mod tests {
 
     fn on(b: &Board, l: Layer) -> usize {
         b.drawings.iter().filter(|d| d.layers.contains(l)).count()
+    }
+
+    /// Thousands of wide lines through one place: they end soon, and slots that lie apart are still slots.
+    #[test]
+    fn tangles() {
+        let star = |i: i32| line((i * 10, 0), (20_000 - i * 10, 20_000), 200_000);
+        assert!(is_tangle(&(0..1500).map(star).collect::<Vec<_>>()));
+        let apart = |i: i32| line((i % 60 * 3000, i / 60 * 3000), (i % 60 * 3000 + 2000, i / 60 * 3000), 1_000_000);
+        assert!(!is_tangle(&(0..3000).map(apart).collect::<Vec<_>>()));
     }
 
     #[test]
