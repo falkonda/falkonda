@@ -94,7 +94,7 @@ const SUPPLY: f64 = 0.05;
 const LITTLE: f64 = 2e-4;
 
 /// The tolerance that the drawing tells for a part, as a part of the whole.
-fn told(view: &View, part: u32) -> Option<f64> {
+pub(crate) fn told(view: &View, part: u32) -> Option<f64> {
     let percent = |text: &str| {
         let words = text.split(|c: char| c.is_whitespace() || matches!(c, '_' | '/' | ',' | '(' | ')'));
         words.filter_map(|w| w.trim_start_matches(['±', '+', '-']).strip_suffix('%')).find_map(|n| n.parse::<f64>().ok())

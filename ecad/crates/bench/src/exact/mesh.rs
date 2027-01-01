@@ -150,6 +150,16 @@ impl Reach {
         (self.all[to] - self.all[from]).magnitude()
     }
 
+    /// The same at rest, with its sign.
+    pub fn amps(&self, [from, to]: [usize; 2]) -> f64 {
+        self.all[to].re - self.all[from].re
+    }
+
+    /// For a volt more in a source or at an amplifier, at rest and with its sign.
+    pub fn volts(&self, item: usize) -> f64 {
+        self.all[self.branch[item]].re
+    }
+
     /// For a volt more at the input of an amplifier, or in a source.
     pub fn of_volts(&self, item: usize) -> f64 {
         self.all[self.branch[item]].magnitude()

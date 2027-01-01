@@ -81,8 +81,12 @@ pub(crate) struct Path {
     pub nets: Vec<Option<NetId>>,
     /// Outputs with the supplies that they stay between, as nodes or volts: item, output, low, high.
     pub limits: Vec<(usize, f64, f64)>,
+    /// The supplies that amplifiers and chips by formulas run from, by their items.
+    pub feeds: Vec<(usize, NetId)>,
     /// Parts on the way whose work isn't followed.
     pub unread: Vec<u32>,
+    /// The supply that is measured itself.
+    pub measured: Option<NetId>,
     /// Diodes that hang on the way.
     pub diodes: Vec<(u32, usize)>,
 }
@@ -375,7 +379,9 @@ impl Finder<'_, '_> {
                 let ends = [plus, minus, out].map(|p| self.node(End::Pad(pads[p])));
                 let speed = ecad_roles::amps::find(&self.view.names(part)).map_or(SPEED, |a| a.speed);
                 let item = self.path.add(Item::Amplifier { ends, gain: OPEN, speed, offset: 0.0 }, Stands::Amplifier(part));
-                self.path.limits.push((ends[2], low, high));
+                let (above, below) = ecad_roles::amps::find(&self.view.names(part)).map_or((0.0, 0.0), |a| (a.above, a.below));
+                self.path.limits.push((ends[2], low + below, high - above));
+                self.path.feeds.push((item, self.view.net(pads[own.high])));
                 self.path.gates.push(Gate { part, node: ends[0], is_plus: true, item });
                 self.path.gates.push(Gate { part, node: ends[1], is_plus: false, item });
             }
@@ -452,6 +458,9 @@ impl Finder<'_, '_> {
                 let volts = |k: Option<usize>| k.map_or(0.0, |k| self.volts(self.view.net(pads[k])));
                 let (low, high) = (volts(give.span.low), volts(give.span.high));
                 self.path.limits.push((out, low, high));
+                if let Some(high) = give.span.high {
+                    self.path.feeds.push((item, self.view.net(pads[high])));
+                }
                 let inputs: Vec<(usize, bool)> = give.formula.iter().filter_map(|b| if let Bit::Pin(p) = b { Some(*p) } else { None })
                     .filter_map(|p| match self.view.pin(pads[p]) {
                         n if n.contains('+') || n.contains("INP") => Some((p, true)),

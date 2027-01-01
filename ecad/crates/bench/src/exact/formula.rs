@@ -232,7 +232,7 @@ mod tests {
                     '[' | '{' => depth += 1,
                     ']' | '}' => {
                         depth -= 1;
-                        bare += "1.0";
+                        bare += if depth == 0 { "1.0" } else { "" };
                     }
                     _ if depth == 0 => bare.push(c),
                     _ => {}
