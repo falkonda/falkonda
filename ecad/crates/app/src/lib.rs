@@ -127,6 +127,7 @@ pub mod make;
 mod maker;
 mod many;
 mod product;
+mod program;
 mod pins;
 mod probes;
 mod swap;

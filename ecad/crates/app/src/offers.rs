@@ -92,7 +92,7 @@ impl App {
             [one] => doc.offers_for(*one),
             _ => on::SEVERAL,
         };
-        let can = |c: &Command| c.fits(Some(doc)) && self.what_lacks(Does::Run(*c)).is_none() && doc.has_what_it_changes(*c);
+        let can = |c: &Command| c.fits(Some(doc)) && self.what_lacks(Does::Run(*c)).is_none() && doc.has_what_it_changes(*c) && (*c != Command::Program || self.picked_brain().is_some());
         list.iter().copied().filter(can).collect()
     }
 

@@ -8,7 +8,7 @@ displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (
 ## With your program
 
 An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
-`.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+`.uf2`, and `main.py` on an RP2040, STM32F411, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
 
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
@@ -25,6 +25,26 @@ is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM,
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.
+
+## The first program
+
+Your schematic knows already what each pin does. **Generate code** (in the list of *Make*, or a right click on the processor) writes a
+program from it: each pin with the name of its net, lamps, buttons and voltages set up, the chips on the buses with their addresses, and a
+loop that tries every part once and says what it finds.
+
+![The pins of the board, and the program in MicroPython](../pictures/first-program.webp)
+
+- **Arduino**, **MicroPython** or **Rust** (`embedded-hal`), and for **Zephyr** an overlay with the pins and parts. Below stands step by step how it gets
+  onto the board.
+- The program is yours. When the schematic changes, call it again: only the file with the pins is made anew. If you wrote
+  into that one too, yours is kept beside it.
+- A pin that can't do what its net asks for, such as `SDA` on a pin without I²C, is told and left out. Better now than on the finished board.
+- The program in MicroPython runs on the simulated board at once: **Try it on the simulated board**. The others do once they are built.
+
+It knows STM32, RP2040, RP2350, ESP32 (also S2, S3, C2, C3, C6 and H2), nRF52832, nRF52840 and ATmega328, and how to talk to about 160 usual sensors and
+displays. Of other chips it tells the address. It comes with the version after 0.8.0.
+
+As a command: `ecad program board.kicad_sch` shows the pins, `ecad program board.kicad_sch rust` writes the files into the folder `firmware`.
 
 ## Look into your program while it runs
 

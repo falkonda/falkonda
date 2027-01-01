@@ -88,6 +88,8 @@ pub enum Need {
     NetSelected,
     Sheets,
     SheetSelected,
+    /// A processor for which programs can be written.
+    Processor,
     ToUndo,
     ToRedo,
 }
@@ -293,6 +295,7 @@ commands! {
     Probes "Test points" "" Make Probes Any Tracks "What the needles of a factory reach, and new spots for the rest",
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
+    Program "Generate code" "" Make Code Any Processor "First program for the processor: its pins, and a loop that tries each part",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
 
     // File
@@ -377,10 +380,10 @@ pub(crate) mod on {
     use super::Command::{self, *};
 
     pub const PART: &[Command] = &[
-        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, Alike, Duplicate, Repeat, Pattern, Track, What, ZoomToSelection,
+        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, Alike, Duplicate, Repeat, Pattern, Track, What, ZoomToSelection, Program,
     ];
     pub const SYMBOL: &[Command] = &[
-        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,
+        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet, Program,
     ];
     pub const PAD: &[Command] = &[SelectNet, Track, Pair, Fanout, What, Returns, ZoomToSelection];
     pub const TRACK: &[Command] = &[

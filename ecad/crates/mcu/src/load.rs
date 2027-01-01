@@ -100,8 +100,16 @@ pub fn read(bytes: &[u8]) -> Result<Firmware, Trouble> {
 
 /// Reads a program from its file, and what the tools have put beside it for the same flash.
 pub fn open(path: &Path) -> Result<Firmware, Trouble> {
-    let bytes = std::fs::read(path).map_err(|_| Trouble("This file can't be read.".to_owned()))?;
+    let mut bytes = std::fs::read(path).map_err(|_| Trouble("This file can't be read.".to_owned()))?;
     let mut out = read(&bytes)?;
+    // Zephyr loads its programs for these chips by itself, from places in the flash that only its other file has.
+    let is_told = |p: &(u32, Vec<u8>)| p.1.starts_with(&0xABCD_5432u32.to_le_bytes());
+    if matches!(out.machine, Some(RISC | XTENSA)) && !out.pieces.iter().any(is_told) {
+        if let Some(whole) = std::fs::read(path.with_extension("bin")).ok().filter(|b| b.first() == Some(&0xE9)) {
+            out = read(&whole)?;
+            bytes = whole;
+        }
+    }
     let is_for_flash = matches!(out.machine, Some(RISC | XTENSA)) || out.is_plain && bytes[0] == 0xE9;
     // A file with a table of what is where has everything already.
     let is_whole = out.is_plain && bytes.get(0x8000..0x8002) == Some(&[0xAA, 0x50]);

@@ -93,7 +93,7 @@ mod lists {
         Run(Live), Run(Plots), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Battery), Run(Ages), Run(Analyzer), Run(Differs),
     ];
     pub const MAKE: &[Does] = &[
-        Run(Make), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(FirstOn),
+        Run(Make), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(Program), Run(FirstOn),
         Run(Measure), Run(Note), Run(Names), Run(Variants), Run(Space),
     ];
 }
@@ -498,6 +498,8 @@ impl App {
             Need::Pages => (pages.is_some() || waits, no_pages),
             Need::Symbols if pages.is_none() => (waits, no_pages),
             Need::Symbols => (pages.is_some_and(|p| !p.design.parts.is_empty()), "Place a part in the schematic first"),
+            Need::Processor if pages.is_none() => (waits, no_pages),
+            Need::Processor => (!self.brains().is_empty(), "There is no processor in the schematic"),
             Need::Board => (board.is_some() || waits, no_board),
             Need::Parts => (has_parts || waits, "Place the parts first"),
             Need::Tracks | Need::Areas if board.is_none() => (waits, no_board),

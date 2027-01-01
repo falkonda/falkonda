@@ -76,6 +76,7 @@ mod balance;
 mod probes;
 mod cable;
 mod product;
+mod program;
 mod replace;
 mod table;
 mod teardrops;
@@ -653,6 +654,15 @@ ecad: tools for KiCad boards and schematics
       --code                    only write the pins as they are for the program
       --keep 3,4  --free 7      pins that stay, and pins that may move although the schematic does not tell
       --routed-too              also nets that have tracks already; those tracks go
+  ecad program SCHEMATIC [LANGUAGE...]
+                                the first program for the board: each pin of the processor with its name from the
+                                net and what it does, the addresses of the chips, and a loop that tries each part
+                                once. LANGUAGE is arduino, micropython, rust, zephyr (an overlay) or all; without
+                                one it only shows what it found. A pin that can't do what its net asks for is told
+                                and not written. Called again after a change of the schematic, it writes only what
+                                comes from there, never what you wrote
+      --chip U3                 this processor, if there are several
+      --out FOLDER              instead of the folder firmware beside the schematic
   ecad swap BOARD [A B]         swaps gates, lines of a buffer, inputs, resistors in one case and pins of an FPGA
                                 that do the same, so that tracks get short. With A and B just these two, such
                                 as U3A U3C, or U5.3 U5.4
@@ -979,6 +989,7 @@ pub fn run() -> ExitCode {
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
+        ["program", file, options @ ..] => program::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
         ["backdrill", file, options @ ..] => backdrill::run(file, options),
         ["balance", file, options @ ..] => balance::run(file, options),
