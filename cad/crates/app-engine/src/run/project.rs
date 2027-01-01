@@ -85,7 +85,9 @@ fn thin(p: &Piece, left: bool) -> Shape {
             vec![p.clone(), line(b, y), Piece::Arc { a: y, b: x, c, r: r * k, left: !ccw, full: false }, line(x, a)]
         }
     };
-    let ring = outer.into_iter().zip(1..).map(|(p, n)| (n, p)).collect();
+    let mut ring: Vec<(u32, Piece)> = outer.into_iter().zip(1..).map(|(p, n)| (n, p)).collect();
+    // an outline has to run counter-clockwise
+    if ring.len() > 1 && app_sketch::area(ring.iter().map(|p| &p.1)) < 0.0 { ring = ring.into_iter().rev().map(|(n, p)| (n, p.flip())).collect(); }
     // a full circle stands in a larger one the second time
     match *p {
         Piece::Free(ref f) if f.full => {

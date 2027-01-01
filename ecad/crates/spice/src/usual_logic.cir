@@ -1,0 +1,70 @@
+what digital parts take whose library is not there
+* Levels of common families, as their data sheets have them. A real library of PSpice wins.
+.model d0_gate ugate
+.model d0_tgate utgate
+.model d0_eff ueff
+.model d0_gff ugff
+.model d0_dly udly
+.model io_std uio drvh=130 drvl=30 atod1=atod_ttl dtoa1=dtoa_ttl
+.model io_std_st uio drvh=130 drvl=30 atod1=atod_ttl_st dtoa1=dtoa_ttl
+.model io_std_oc uio drvh=1meg drvl=30 atod1=atod_ttl dtoa1=dtoa_ttl_oc
+.model io_cmos uio drvh=50 drvl=50 atod1=atod_cmos dtoa1=dtoa_cmos
+.model io_cmos_st uio drvh=50 drvl=50 atod1=atod_cmos_st dtoa1=dtoa_cmos
+.model io_cmos_oc uio drvh=1meg drvl=50 atod1=atod_cmos dtoa1=dtoa_cmos_oc
+.model io_hct uio drvh=50 drvl=50 atod1=atod_ttl dtoa1=dtoa_cmos
+.model io_stm uio drvh=1 drvl=1 atod1=atod_cmos dtoa1=dtoa_stm
+.model in_ttl doutput s0name=0 s0vlo=-1k s0vhi=1.5 s1name=1 s1vlo=1.3 s1vhi=1k
+.model in_ttl_st doutput s0name=0 s0vlo=-1k s0vhi=1.7 s1name=1 s1vlo=0.9 s1vhi=1k
+.model in_cmos doutput part=1 s0name=0 s0vlo=-1k s0vhi=0.52 s1name=1 s1vlo=0.48 s1vhi=1k
+.model in_cmos_st doutput part=1 s0name=0 s0vlo=-1k s0vhi=0.6 s1name=1 s1vlo=0.4 s1vhi=1k
+.model out_ttl dinput s0name=0 s0tsw=3n s0rlo=30 s0rhi=1g s1name=1 s1tsw=3n s1rlo=280 s1rhi=130
++ s2name=x s2tsw=3n s2rlo=60 s2rhi=160 s3name=z s3tsw=3n s3rlo=1g s3rhi=1g
+.model out_ttl_oc dinput s0name=0 s0tsw=3n s0rlo=30 s0rhi=1g s1name=1 s1tsw=3n s1rlo=1g s1rhi=1g
++ s2name=x s2tsw=3n s2rlo=100 s2rhi=1g s3name=z s3tsw=3n s3rlo=1g s3rhi=1g
+.model out_cmos dinput s0name=0 s0tsw=2n s0rlo=50 s0rhi=1g s1name=1 s1tsw=2n s1rlo=1g s1rhi=50
++ s2name=x s2tsw=2n s2rlo=100 s2rhi=100 s3name=z s3tsw=2n s3rlo=1g s3rhi=1g
+.model out_cmos_oc dinput s0name=0 s0tsw=2n s0rlo=50 s0rhi=1g s1name=1 s1tsw=2n s1rlo=1g s1rhi=1g
++ s2name=x s2tsw=2n s2rlo=100 s2rhi=1g s3name=z s3tsw=2n s3rlo=1g s3rhi=1g
+.model out_stm dinput s0name=0 s0tsw=0.5n s0rlo=1 s0rhi=1g s1name=1 s1tsw=0.5n s1rlo=1g s1rhi=1
++ s2name=x s2tsw=0.5n s2rlo=2 s2rhi=2 s3name=z s3tsw=0.5n s3rlo=1g s3rhi=1g
+.subckt atod_ttl a d dpwr dgnd params: capacitance=0
+o1 a dgnd in_ttl dgtlnet=d
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt atod_ttl_st a d dpwr dgnd params: capacitance=0
+o1 a dgnd in_ttl_st dgtlnet=d
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt atod_cmos a d dpwr dgnd params: capacitance=0
+o1 a dgnd in_cmos dgtlnet=d supply=dpwr
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt atod_cmos_st a d dpwr dgnd params: capacitance=0
+o1 a dgnd in_cmos_st dgtlnet=d supply=dpwr
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt dtoa_ttl d a dpwr dgnd params: capacitance=0 drvh=0 drvl=0
+n1 a dgnd dpwr out_ttl dgtlnet=d
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt dtoa_ttl_oc d a dpwr dgnd params: capacitance=0 drvh=0 drvl=0
+n1 a dgnd dpwr out_ttl_oc dgtlnet=d
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt dtoa_cmos d a dpwr dgnd params: capacitance=0 drvh=0 drvl=0
+n1 a dgnd dpwr out_cmos dgtlnet=d
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt dtoa_cmos_oc d a dpwr dgnd params: capacitance=0 drvh=0 drvl=0
+n1 a dgnd dpwr out_cmos_oc dgtlnet=d
+c1 a dgnd {capacitance+3p}
+.ends
+.subckt dtoa_stm d a dpwr dgnd params: capacitance=0 drvh=0 drvl=0
+n1 a dgnd dpwr out_stm dgtlnet=d
+c1 a dgnd {capacitance+0.1p}
+.ends
+.subckt digifpwr agnd optional: dpwr=$g_dpwr dgnd=$g_dgnd params: voltage=5 reference=0
+vdpwr dpwr dgnd {voltage}
+vdgnd dgnd agnd {reference}
+.ends
+.end

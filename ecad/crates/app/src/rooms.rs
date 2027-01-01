@@ -38,7 +38,7 @@ pub(crate) struct Rooms {
     /// The list of mistakes, or what the board does under power, or while it runs.
     pub checks: Area,
     pub side: Area,
-    /// What the circuit does, below its pages, or what was measured.
+    /// What the circuit does, below its pages.
     pub plots: Area,
     /// What to do next, above the foot.
     pub prompt: Area,
@@ -95,10 +95,7 @@ impl App {
             rest.cut_bottom(SEAM);
         }
         let mut plots = Area::default();
-        if self.shows_measured() {
-            plots = rest.cut_bottom(self.height_of_measured(rest.h));
-            rest.cut_bottom(SEAM);
-        } else if self.shows_plots() {
+        if self.shows_plots() {
             plots = rest.cut_bottom(self.height_of_plots(rest.h));
             rest.cut_bottom(SEAM);
         }

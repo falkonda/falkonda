@@ -1,0 +1,17 @@
+[package]
+name = "ecad-save"
+description = "Replaces files so that the power can go off at any point and either the old or the new one is there"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# For tests: ends all writing after some steps, as if the power went off.
+cut = []
+
+[dev-dependencies]
+ecad-save = { path = ".", features = ["cut"] }
+
+[lints]
+workspace = true

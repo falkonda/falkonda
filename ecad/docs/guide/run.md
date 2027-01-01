@@ -55,13 +55,30 @@ one value changes. The voltages stand on the wires, too, and follow each change 
 - A supply called `+5V` has 5 V. Does the power come through a plug? Click a wire and feed it with a voltage.
 - Click a wire and choose **Put a signal in** to try out a filter or an amplifier.
 - **Values** tries several values of a part at once, **Tolerances** shows how far real parts move the result, and which one matters.
-- Diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators without a model get a usual one. The
-  list at the left says which, and what is not simulated.
+- Parts without a model get a usual one: diodes, LEDs, transistors, amplifiers, comparators, regulators, and with the
+  version after 0.7.0 also logic, converters, batteries and several transistors in one package. The list at the left says which, and what
+  is not simulated.
+
+### The model of the maker
+
+Many makers offer a file for their chip (`.lib`, `.mod`, `.cir`, `.sub`). Right-click the part and choose **Assign SPICE model…**. The button for it also stands beside the plots.
+The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**. The file is
+copied into your project. A file that is locked for one other program can't be read. This comes with the version after 0.7.0.
+
+Parts of the type IBIS in schematics from KiCad are simulated too: a pin of a chip that holds a level, sends waves or bits, or listens. This
+comes with the version after 0.7.0.
+
+### The same on its board
+
+A board has copper, and copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same
+circuit with the copper of the board. The list says how far each signal is off, at which pin, and why. This comes with the version after 0.7.0.
 
 ```text
 $ ecad simulate amplifier.kicad_sch --signal /in=10m,1k
 $ ecad simulate filter.kicad_sch --run ".ac dec 20 10 100k" --step C1=10n,22n,47n
 $ ecad simulate supply.kicad_sch --supply /VIN=12
+$ ecad simulate supply.kicad_sch --board
+$ ecad model supply.kicad_sch U1 Downloads/lm358.lib
 ```
 
 ## Power and heat
@@ -188,32 +205,6 @@ As a command, `ecad first board.kicad_pcb` prints all steps, and `ecad first boa
 
 It breaks each part once in the simulation and compares. So it knows single mistakes, not two at once, and it can be wrong. On a
 board with mains it ends before the power: that is work for somebody who is trained.
-
-## Compare with a measurement
-
-*Comes with the version after 0.7.0.*
-
-Save what your oscilloscope or logic analyser shows as a file, and drop it onto the board or the schematic. The measured curves
-lie over the simulated ones. Which channel was where, and when, is found by itself.
-
-![What an oscilloscope measured lies over the running board](../pictures/measured.webp)
-
-- White is measured, green is simulated. What differs is marked, with the likely reason, such as "rises slower: 158 pF more
-  than thought at R5".
-- In a schematic it also tries other values of the parts, and names those that would explain it.
-- I²C, SPI and serial ports are read out as text, and it says whether the simulated board says the same.
-- **Show it** goes to the place where both are furthest apart.
-- Was the tip somewhere else? Click the net on the board, then the button beside the channel.
-- The board runs as you set it: its program, its buttons and what its sensors feel. Set it like the real one was.
-
-It takes CSV files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek
-and sigrok, most other tables with times, sessions of sigrok (`.sr`), VCD and WAV. A file without times needs to be told how
-far its samples are apart: `ecad measured file.csv --sampled 1us`.
-
-As a command: `ecad live board.kicad_pcb --measured scope.csv`, or `ecad simulate circuit.kicad_sch --measured scope.csv`. Where a tip
-was is told with `--as CH1=/SCL`. `ecad measured scope.csv` only reads a file, without a board.
-
-A likely reason is a guess from the shape of the curve. The tip and the cable of the instrument add some 10 pF themselves.
 
 ## Break each part once
 

@@ -11,6 +11,7 @@ rust-version = "1.95"
 [workspace.dependencies]
 ecad-diptrace = { path = "crates/diptrace" }
 ecad-cadstar = { path = "crates/cadstar" }
+ecad-pcad = { path = "crates/pcad" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
 ecad-gerber = { path = "crates/gerber" }
@@ -48,12 +49,14 @@ ecad-draft = { path = "crates/draft" }
 ecad-collection = { path = "crates/collection" }
 ecad-casing = { path = "crates/casing" }
 ecad-earlier = { path = "crates/earlier" }
+ecad-save = { path = "crates/save" }
 ecad-solid = { path = "crates/solid" }
 ecad-models = { path = "crates/models" }
 ecad-space = { path = "crates/space" }
 ecad-step = { path = "crates/step" }
 ecad-u3d = { path = "crates/u3d" }
 ecad-drawing = { path = "crates/drawing" }
+ecad-hand = { path = "crates/hand" }
 ecad-even = { path = "crates/even" }
 ecad-repeat = { path = "crates/repeat" }
 ecad-exchange = { path = "crates/exchange" }
@@ -99,7 +102,6 @@ ecad-guide = { path = "crates/guide" }
 ecad-sim = { path = "crates/sim" }
 ecad-simulate = { path = "crates/simulate" }
 ecad-library = { path = "crates/library" }
-ecad-measured = { path = "crates/measured" }
 ecad-merge = { path = "crates/merge" }
 ecad-mate = { path = "crates/mate" }
 ecad-mend = { path = "crates/mend" }
@@ -108,9 +110,12 @@ ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
 ecad-roles = { path = "crates/roles" }
 ecad-keys = { path = "crates/keys" }
+ecad-say = { path = "crates/say" }
+ecad-say-macro = { path = "crates/say-macro" }
 ecad-arrange = { path = "crates/arrange" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
+ecad-ibis = { path = "crates/ibis" }
 ecad-intent = { path = "crates/intent" }
 ecad-advice = { path = "crates/advice" }
 ecad-script = { path = "crates/script" }

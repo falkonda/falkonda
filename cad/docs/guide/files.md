@@ -19,7 +19,7 @@ A STEP file has exact faces, but no steps. From Fusion 360 and SolidWorks, Falko
 
 ## Open a mesh
 
-A mesh is only triangles. Falkonda makes a real solid of it: it closes gaps, and finds the exact holes, rounds, balls and cones behind the
+A mesh is only triangles. Falkonda makes a real solid of it: it closes gaps, and finds the exact holes, fillets, balls and cones behind the
 triangles. You can cut it, round it, measure it and export it as STEP.
 
 - Look at its **Size** on the right. An STL file doesn't say its unit, so choose there what **One unit in the file is**.
@@ -51,6 +51,10 @@ To slice it in another program instead: **Export**, **3D printing**, **Save file
 
 **Put it on its best side** lays the part so that it needs little support. **Finest** is only worth it for large round shapes.
 Measure a printed part before you print ten: every printer is off by a little.
+
+## Mill a part
+
+Click **Mill it** for a block, tools and G-code for a milling machine: [Milling](milling.md).
 
 ## Order a part
 

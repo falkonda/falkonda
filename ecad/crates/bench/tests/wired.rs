@@ -192,6 +192,32 @@ fn light_goes_through_an_optocoupler() {
     near(of("4.7k"), 11.8, 0.2);
 }
 
+/// An LTV-817 rises in 4 µs and falls in 3 µs with 100 Ω, says the shop LCSC, C62715.
+#[test]
+fn an_optocoupler_takes_its_time() {
+    let mut t = Table::new(&[
+        plug("5V"), other_plug("12V"),
+        resistor("R1", "2.2k", "+5V", "/A"),
+        chip("U1", "LTV-817S", "1 =/A,2 =/K,3 =/E,4 =+12V"),
+        resistor("R2", "100", "/E", "GND"),
+        knob("RV1", "/K", "+5V"),
+    ]);
+    let time = |t: &mut Table, knob: u8, parts: [f64; 2]| {
+        let from = t.volts("/E");
+        t.turn(&[knob], 0.0);
+        let mut at = [0.0; 2];
+        let all: Vec<f64> = (0..200).map(|_| { t.run(2e-7); t.volts("/E") }).collect();
+        let end = all[199];
+        for (at, part) in at.iter_mut().zip(parts) {
+            *at = all.iter().position(|v| (v - from) / (end - from) > part).unwrap() as f64 * 2e-7;
+        }
+        at[1] - at[0]
+    };
+    t.turn(&[1], 1e-4);
+    near(time(&mut t, 0, [0.1, 0.9]), 4e-6, 1.5e-6);
+    near(time(&mut t, 1, [0.1, 0.9]), 4e-6, 1.5e-6);
+}
+
 /// 6N137: light pulls its output low, and the other side may have a ground of its own.
 #[test]
 fn fast_optocouplers_and_gate_drivers_follow_their_light() {

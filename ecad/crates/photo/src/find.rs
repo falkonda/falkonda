@@ -95,7 +95,7 @@ pub fn hull(mut p: Vec<Spot>) -> Vec<Spot> {
         return p;
     }
     let turn = |a: Spot, b: Spot, c: Spot| (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
-    let mut half = |all: &mut dyn Iterator<Item = Spot>| {
+    let half = |all: &mut dyn Iterator<Item = Spot>| {
         let mut out: Vec<Spot> = Vec::new();
         for q in all {
             while out.len() > 1 && turn(out[out.len() - 2], out[out.len() - 1], q) <= 0.0 {

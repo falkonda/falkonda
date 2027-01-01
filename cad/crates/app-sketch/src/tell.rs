@@ -170,7 +170,7 @@ impl Scene {
                     else if n > 1 && real.iter().all(|&j| rounds.contains(&ents[j].id)) {
                         let many = if n == rounds.len() { "the".into() } else { n.to_string() };
                         let of = name(i).find(" of the ").map_or("", |at| &name(i)[at..]);
-                        say = format!("{many} rounds{of} can change size");
+                        say = format!("{many} fillets{of} can change size");
                     } else if n > 1 && real.iter().all(|&j| like.contains(&ents[j].id)) {
                         let many = if n == like.len() { "the".into() } else { n.to_string() };
                         say = format!("{many} {}s can change size", sort(f.id));

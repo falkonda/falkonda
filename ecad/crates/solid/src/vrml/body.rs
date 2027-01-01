@@ -4,6 +4,9 @@ use crate::{Material, Piece};
 use earcut::Earcut;
 use std::f32::consts::{PI, TAU};
 
+/// Faces with more corners than this are left out. No model of a part has them.
+const MOST_CORNERS: usize = 10_000;
+
 type Vector = [f32; 3];
 
 fn sub(a: Vector, b: Vector) -> Vector {
@@ -268,7 +271,8 @@ impl Faces {
         let mut ear = Earcut::new();
         let mut cut: Vec<u32> = Vec::new();
         for (f, (_, corners)) in self.faces.iter().enumerate() {
-            let good = corners.len() >= 3
+            // Cutting takes four times as long for twice the corners.
+            let good = (3..=MOST_CORNERS).contains(&corners.len())
                 && corners.iter().all(|i| (*i as usize) < self.points.len())
                 && wanted(f);
             let Some(own) = unit(directions[f]).filter(|_| good) else { continue };

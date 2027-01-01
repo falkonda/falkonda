@@ -148,8 +148,10 @@ fn hold_of(sk: &Sketch, w: &Way, free: usize, off: &AtomicBool) -> Option<ConKin
     }
     next
 }
-/// Every way is tried out for itself, on as many cores as there are.
+/// Every way that stands in the list is tried out for itself, on as many cores as there are. In a large drawing the others would take a
+/// hundred times as long, and nobody sees them.
 fn all_holds(sk: &Sketch, l: &[Way], free: usize, off: &AtomicBool) -> Vec<Option<ConKind>> {
+    let l = &l[..l.len().min(HELD.len())];
     let n = std::thread::available_parallelism().map_or(2, |n| n.get()).min(l.len()).max(1);
     let next = AtomicUsize::new(0);
     let mut out = vec![None; l.len()];
@@ -258,7 +260,7 @@ impl App {
                 let n = ids.len();
                 a.commit(t, true);
                 a.show_fresh(ids);
-                a.tell(&format!("{}{}", if n > 1 { format!("{n} sizes and rules added.") } else { "1 size added.".into() }, if free > 0 { format!(" {free} can still move.") } else { " Everything stays where it is.".into() }), App::undo_act());
+                a.tell(&format!("{}{}", if n > 1 { format!("{n} dimensions and constraints added.") } else { "1 size added.".into() }, if free > 0 { format!(" {free} can still move.") } else { " Everything stays where it is.".into() }), App::undo_act());
             }
         });
     }

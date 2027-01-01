@@ -142,7 +142,6 @@ impl App {
             self.show_checks(rooms.checks);
             self.show_power(rooms.checks);
             self.show_plots(rooms.plots);
-            self.show_measured(rooms.plots);
             self.show_switch_on(rooms.checks);
             self.show_remarks(rooms.checks);
             self.show_broken(rooms.checks);
@@ -906,7 +905,7 @@ impl App {
 
     fn notices(&mut self, window: Area) {
         let Some(notice) = &self.notice else { return };
-        let (label, error) = (notice.text.clone(), notice.error);
+        let (label, error) = (notice.said.clone(), notice.error);
         let style = text(theme::BODY, theme::TEXT);
         let w = (self.ui.width(&label, style) + 40.0).min(window.w - 24.0);
         let show = self.ui.appear(id(("notice", &label)));

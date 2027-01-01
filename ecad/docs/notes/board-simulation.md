@@ -167,8 +167,6 @@ Known gaps of noise: the plane next to a supply is taken as ground, so a supply 
 
 Sparks from hands and coils that are switched off: [sparks-and-kicks](sparks-and-kicks.md).
 
-What was measured on the real board, over the running one: [measured](measured.md).
-
 Known gaps of what parts bear: the voltage at a gate that a processor pulls up to more than its own supply, current through a contact of USB-C.
 
 Known gaps: heat sinks and cases; the warmth of a thin track beside its cell of the board; heat that leaves through cables and connectors; tubes, transformers, unknown zeners and drivers of lights are left out; the current of motors and of whatever else hangs outside on a connector has to be told with `--load`; a net's name can win over a 0 Ω jumper that joins two supplies.

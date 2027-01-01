@@ -1,6 +1,7 @@
 //! The sensor beside a running board whose program looks for others over Bluetooth. It fits the program by itself, and
 //! everything on it can be changed.
 
+use ecad_say::{Said, say};
 use super::list::{head, note};
 use super::run::Order;
 use super::{Live, Typed};
@@ -57,7 +58,7 @@ impl Live {
         if sensors.is_empty() {
             return;
         }
-        head(ui, at, y, "Sensor nearby (Bluetooth)");
+        head(ui, at, y, say!("Sensor nearby (Bluetooth)"));
         for sensor in &sensors {
             self.sensor(ui, doc, at, y, sensor);
         }
@@ -68,8 +69,8 @@ impl Live {
         let chip = doc.board.footprints[part as usize].reference();
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON;
-        self.mark(ui, format!("sensor {chip}"), Area { w: 16.0, ..row });
-        let words = format!("Something that {chip} can find is near");
+        self.mark(ui, say!("sensor {chip}"), Area { w: 16.0, ..row });
+        let words = say!("Something that {chip} can find is near");
         if ui.check(&format!("sensor {part}"), row, &words, sensor.is_near) {
             self.send(Order::Adjust(part, Adjust::Near(!sensor.is_near)));
         }
@@ -77,28 +78,28 @@ impl Live {
             return;
         }
         let state = if sensor.is_joined {
-            format!("{chip} has joined it.")
+            say!("{chip} has joined it.")
         } else {
-            format!("{chip} hasn't joined it yet. If the program looks for a certain name or service, write it here.")
+            say!("{chip} hasn't joined it yet. If the program looks for a certain name or service, write it here.")
         };
         note(ui, at, y, &state);
-        self.field(ui, at, y, Typed::Sensor(part, Own::Name), ["Name", ""], Some(&sensor.name));
+        self.field(ui, at, y, Typed::Sensor(part, Own::Name), [say!("Name"), Said::default()], Some(&sensor.name));
         let service = sensor.service.called();
-        self.field(ui, at, y, Typed::Sensor(part, Own::Service), ["Service", ""], Some(&service));
+        self.field(ui, at, y, Typed::Sensor(part, Own::Service), [say!("Service"), Said::default()], Some(&service));
         self.wrong(ui, at, y, Typed::Sensor(part, Own::Service));
         for (k, (kind, words, is_told)) in sensor.values.iter().enumerate() {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW;
             if *is_told {
-                let used = ui.text(row, Side::Right, "told when it changes", text(theme::SMALL, theme::QUIET));
+                let used = ui.text(row, Side::Right, say!("told when it changes"), text(theme::SMALL, theme::QUIET));
                 row.cut_right(used + 8.0);
             }
             ui.text(row, Side::Left, &kind.called(), text(theme::SMALL, theme::TEXT));
             let own = words.strip_prefix('"').and_then(|w| w.strip_suffix('"')).unwrap_or(words);
-            self.field(ui, at, y, Typed::Sensor(part, Own::Now(k)), ["says", ""], Some(own));
+            self.field(ui, at, y, Typed::Sensor(part, Own::Now(k)), [say!("says"), Said::default()], Some(own));
         }
-        let hint = "its number, such as 2A6E";
-        self.field(ui, at, y, Typed::Sensor(part, Own::More), ["One more", hint], None);
+        let hint = say!("its number, such as 2A6E");
+        self.field(ui, at, y, Typed::Sensor(part, Own::More), [say!("One more"), hint], None);
         self.wrong(ui, at, y, Typed::Sensor(part, Own::More));
     }
 
@@ -107,7 +108,7 @@ impl Live {
         if let Some((Typed::Sensor(_, own), line)) = self.typing.as_ref().filter(|t| t.0 == what)
             && !is_understood(*own, line.text())
         {
-            note(ui, at, y, "Four digits such as 181A, a long number with dashes, or a known name such as Battery.");
+            note(ui, at, y, say!("Four digits such as 181A, a long number with dashes, or a known name such as Battery."));
         }
     }
 

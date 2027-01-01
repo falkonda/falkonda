@@ -303,11 +303,11 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
-                Request::ChooseCurves(folder) => {
-                    let all: Vec<String> = ecad_measured::ENDINGS.iter().flat_map(|e| [(*e).to_owned(), e.to_uppercase()]).collect();
+                Request::ChooseModel(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("What was measured")
-                        .add_filter("Files of oscilloscopes and logic analysers", &all);
+                        .set_title("The model that the maker offers")
+                        .add_filter("Models for SPICE", &crate::maker::endings())
+                        .add_filter("All files", &["*"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -341,6 +341,16 @@ impl Desk {
                             "Touchstone",
                             &["s1p", "s2p", "s4p", "ts", "S1P", "S2P", "S4P"],
                         );
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseSignalModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The signal model of a chip")
+                        .add_filter("IBIS files and archives", &["ibs", "IBS", "zip", "ZIP"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,

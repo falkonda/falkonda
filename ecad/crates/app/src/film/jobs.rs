@@ -68,7 +68,6 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
-        Command::Measured => (4.4, "What you measured goes over the simulation, and it says why it differs.", measured),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
         Command::Pins => (3.6, "Each net starts where its part is, so fewer of them cross.", compare),
@@ -99,6 +98,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::DrawSymbol => (3.8, "Pins, box and lines, drawn by hand.", draw_symbol),
         Command::DrawFootprint => (3.8, "Pads, holes and print, drawn by hand.", draw_footprint),
         Command::AddParts => (3.6, "Choose the files, or drop them on the window.", add_parts),
+        Command::Soldering => (4.4, "Click a value, and all its places light up. Tick what is done.", soldering),
         Command::Buy => (4.2, "Each part with its price, from the shop that has it.", buy),
         Command::Give => (3.8, "Your part goes into the collection, and all can find it.", packs),
         Command::Packs => (3.8, "A pack holds many parts in one file.", packs),
@@ -1096,26 +1096,6 @@ fn plots(s: &mut Stage) {
     s.hand(&[(0.1, [64.0, 58.0]), (0.6, [28.0, 25.0]), (1.4, [28.0, 25.0]), (2.0, [104.0, 25.0])], &[0.8, 2.1]);
 }
 
-/// The simulated curve lies there, the measured one comes and slides over it, and where they differ words come.
-fn measured(s: &mut Stage) {
-    s.line(&[[12.0, 12.0], [12.0, 88.0], [128.0, 88.0]], 0.8, theme::CONTROL);
-    let curve = |slow: f32, by: f32| -> Vec<At> {
-        (0..=110).map(|i| {
-            let turn = (i as f32 / 44.0).fract() * 44.0;
-            let up = if turn < 24.0 { 1.0 - (-turn / slow).exp() } else { (-(turn - 24.0) / 0.8).exp() };
-            [14.0 + i as f32 + by, 78.0 - 46.0 * up]
-        }).collect()
-    };
-    s.line(&curve(1.5, 0.0), 1.6, good());
-    let there = s.since(0.6, 0.4);
-    if there > 0.0 {
-        let by = 26.0 * (1.0 - s.since(1.3, 0.9));
-        let real: Vec<At> = curve(6.0, by).into_iter().filter(|p| p[0] < 126.0).collect();
-        s.line(&real, 1.8, theme::TEXT.fade(there));
-    }
-    s.words([70.0, 18.0], "220 pF more", 10.0, theme::TEXT.fade(s.since(2.6, 0.3)));
-}
-
 fn analyzer(s: &mut Stage) {
     // The antenna, and waves that leave it.
     let mut points = vec![[14.0, 84.0], [14.0, 24.0]];
@@ -1522,6 +1502,26 @@ fn add_parts(s: &mut Stage) {
 }
 
 /// Parts go from a list into two parcels, each to the shop that has them.
+/// A line of the list is picked, its places light up, and each turns green once it is done.
+fn soldering(s: &mut Stage) {
+    for i in 0..3usize {
+        let y = 22.0 + 20.0 * i as f32;
+        if i == 1 && s.t > 0.8 {
+            s.field([8.0, y - 7.0], [48.0, y + 7.0], 1.5, front().fade(0.3));
+        }
+        s.line(&[[12.0, y], [32.0 - 6.0 * (i % 2) as f32, y]], 2.4, theme::QUIET);
+    }
+    tick(s, [39.0, 42.0], s.since(3.3, 0.3));
+    board(s, [[54.0, 10.0], [128.0, 76.0]]);
+    let lit = s.since(0.8, 0.3);
+    for (i, [x, y]) in [[66.0, 22.0], [90.0, 22.0], [114.0, 34.0], [70.0, 60.0], [94.0, 62.0], [112.0, 60.0]].into_iter().enumerate() {
+        let is_one = i % 2 == 0;
+        let done = s.since(1.6 + 0.3 * i as f32, 0.3);
+        let color = if is_one { theme::QUIET.mix(front(), lit).mix(good(), done) } else { theme::QUIET };
+        s.field([x - 5.0, y - 3.0], [x + 5.0, y + 3.0], 0.5, color);
+    }
+}
+
 fn buy(s: &mut Stage) {
     for i in 0..4usize {
         let y = 20.0 + 17.0 * i as f32;

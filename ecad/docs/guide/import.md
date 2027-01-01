@@ -5,7 +5,7 @@
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD
 
 Drop a file or a whole folder on the start screen, or press **Bring over a folder**. With a command:
 
@@ -44,6 +44,29 @@ footprints along. Add a library by dropping it on the window, or with `ecad part
 
 3D models are not in these files, only their names. Falkonda draws the parts itself.
 
+### CADSTAR
+
+This comes with the next version, 0.7.0 cannot read these files yet.
+
+Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
+*CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.
+
+Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. A library is three files:
+the list of parts (`.lib`), its symbols (`.csa`) and its footprints (`.cpa`). Leave them together and drop the list on the
+window, or add it with `ecad parts add parts.lib`.
+
+### P-CAD
+
+This comes with the version after 0.7.0.
+
+Falkonda reads the text files of P-CAD, not those it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type,
+for boards (`.pcb`) and schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
+
+Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. Add a library by dropping it on
+the window, or with `ecad parts add parts.lia`.
+
+Supply pins that a schematic of P-CAD does not show stand below the drawing, each with the name of its net.
+
 ## Gerber files and ODB++
 
 This comes with the version after 0.7.0.
@@ -73,16 +96,6 @@ ecad info sent.zip                 # which file is which layer
 ecad import sent.zip my-folder     # make a project of it
 ecad diff board.kicad_pcb sent.zip # is this the same board?
 ```
-### CADSTAR
-
-This comes with the next version, 0.7.0 cannot read these files yet.
-
-Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
-*CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.
-
-Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. A library is three files:
-the list of parts (`.lib`), its symbols (`.csa`) and its footprints (`.cpa`). Leave them together and drop the list on the
-window, or add it with `ecad parts add parts.lib`.
 
 ## Keys you know
 

@@ -17,8 +17,9 @@ const LEAST: f32 = 22.0;
 const NAMES: usize = 3;
 
 /// In one or two words.
-fn word(like: Likeness) -> &'static str {
-    match like {
+fn word(mark: &Mark) -> &'static str {
+    match mark.like {
+        Likeness::Typical if mark.partly.is_some() => "Checked in part",
         Likeness::Program => "Real program",
         Likeness::Sheet => "By data sheet",
         Likeness::Typical => "Not checked",
@@ -67,6 +68,7 @@ fn sentence(mark: &Mark) -> String {
         Likeness::Program => "Runs its real program, instruction by instruction",
         Likeness::Sheet => "Works as its data sheet says",
         Likeness::Typical if mark.sheet.is_some() => "Works by its data sheet as far as that goes",
+        Likeness::Typical if mark.partly.is_some() => "Works as its data sheet says",
         Likeness::Typical => {
             "Works as its data sheet says, but with typical values that nobody has checked against it yet"
         }
@@ -76,6 +78,10 @@ fn sentence(mark: &Mark) -> String {
     let mut all = first.to_owned();
     if !mark.says.is_empty() {
         all = format!("{all}: {}", mark.says);
+    }
+    if let Some(own) = &mark.partly {
+        let open = own.open.unwrap_or_default();
+        return format!("{all}. Compared with {}: {}. Not compared: {open}.", own.with, own.what);
     }
     match (mark.like, &mark.sheet) {
         (Likeness::Near, None) => format!("{all}. Its values are typical ones, not checked."),
@@ -109,7 +115,7 @@ impl Live {
             let place = inner.cut_left(20.0);
             sign(ui, [place.x + SIGN / 2.0, place.y + place.h / 2.0], mark.like);
             let small = text(theme::SMALL, theme::QUIET);
-            ui.text(inner.cut_right(94.0), Side::Right, word(mark.like), small);
+            ui.text(inner.cut_right(94.0), Side::Right, word(mark), small);
             let name = |p: &u32| doc.board.footprints[*p as usize].reference();
             let mut names: Vec<&str> = parts.iter().take(NAMES).map(name).collect();
             let more = format!("+{}", parts.len().saturating_sub(NAMES));

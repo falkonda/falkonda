@@ -17,10 +17,12 @@ struct Family {
     tab: [[f64; 2]; 2],
     /// Name, whether the lead in the middle is cut short, the number of the tab, and the 3D body.
     names: &'static [(&'static str, bool, u32, &'static str)],
+    /// Places for leads.
+    rows: u32,
     standard: &'static str,
 }
 
-const FAMILIES: [Family; 3] = [
+const FAMILIES: [Family; 4] = [
     // Alpha & Omega PO-00152, NXP SOT223-1.
     Family {
         body: [[3.3, 3.7], [6.3, 6.7]],
@@ -31,6 +33,7 @@ const FAMILIES: [Family; 3] = [
         pitch: 2.3,
         tab: [[0.8, 1.2], [2.95, 3.15]],
         names: &[("SOT-223-3_TabPin2", false, 2, "SOT-223"), ("SOT-223", false, 4, "SOT-223")],
+        rows: 3,
         standard: "TO-261",
     },
     // Alpha & Omega PO-00009, Vishay 64424. The metal is up to 6.65 mm long. Pads take less of it, so
@@ -49,6 +52,7 @@ const FAMILIES: [Family; 3] = [
             ("TO-252-3_TabPin2", false, 2, "TO-252-3_TabPin2"),
             ("TO-252-3_TabPin4", false, 4, "TO-252-3_TabPin4"),
         ],
+        rows: 3,
         standard: "TO-252",
     },
     // Alpha & Omega PO-00005, Diodes TO263AB.
@@ -65,6 +69,24 @@ const FAMILIES: [Family; 3] = [
             ("TO-263-3_TabPin2", false, 2, "TO-263-3_TabPin2"),
             ("TO-263-3_TabPin4", false, 4, "TO-263-3_TabPin4"),
         ],
+        rows: 3,
+        standard: "TO-263",
+    },
+    // The same with 7 leads: MCC TO-263-7, sizes else as above.
+    Family {
+        body: [[8.38, 9.65], [9.65, 10.67]],
+        span: [14.6, 15.88],
+        out: [1.02, 1.68],
+        foot: [1.78, 2.79],
+        width: [0.5, 0.9],
+        pitch: 1.27,
+        tab: [[7.3, 9.7], [9.65, 10.67]],
+        names: &[
+            ("TO-263-6", true, 4, "TO-263-6"),
+            ("TO-263-7_TabPin4", false, 4, "TO-263-7_TabPin4"),
+            ("TO-263-7_TabPin8", false, 8, "TO-263-7_TabPin8"),
+        ],
+        rows: 7,
         standard: "TO-263",
     },
 ];
@@ -85,8 +107,8 @@ impl Family {
             lead_width: size(self.width),
             pitch: self.pitch,
             pins: Pins {
-                rows: 3,
-                gaps: if is_cut { vec![2] } else { Vec::new() },
+                rows: self.rows,
+                gaps: if is_cut { vec![self.rows.div_ceil(2)] } else { Vec::new() },
                 keeps_numbers: true,
                 ..Pins::default()
             },
@@ -94,7 +116,7 @@ impl Family {
             tab_pin: Some(tab_pin),
         };
         let made = package.footprint(Density::Nominal).expect("the sizes above are those of parts");
-        let leads = if is_cut { 2 } else { 3 };
+        let leads = self.rows - u32::from(is_cut);
         let about = format!(
             "{}, {leads} leads and a tab with number {tab_pin}, pitch {} mm, pads by IPC-7351B",
             self.standard, self.pitch

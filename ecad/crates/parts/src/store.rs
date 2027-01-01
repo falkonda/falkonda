@@ -239,10 +239,7 @@ pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let mut new = path.as_os_str().to_owned();
-    new.push(format!(".{}.new", std::process::id()));
-    fs::write(&new, bytes)?;
-    fs::rename(&new, path)
+    ecad_save::write(path, bytes)
 }
 
 /// A name that every system takes for a file, and that cannot lead to another folder.

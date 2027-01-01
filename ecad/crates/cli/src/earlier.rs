@@ -24,8 +24,8 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             let paths: Vec<PathBuf> = files.iter().map(|f| f.0.clone()).collect();
             // The one of now must not get lost either, so without it nothing is written.
             store.keep(path, &paths, &["Go back to an earlier version".to_owned()])?;
-            for (path, text) in files {
-                std::fs::write(&path, text)?;
+            ecad_save::write_all(&files)?;
+            for path in paths {
                 println!("wrote {}, as it was {}", path.display(), version.age().to_lowercase());
             }
         }

@@ -3,7 +3,7 @@
 //! `shot BOARD WIDTH HEIGHT SCALE STEP...` where a step is one of
 //! `at X Y`, `press`, `release`, `click`, `right`, `job N`, `middle`, `wheel N`, `key NAME`, `do COMMAND`, `type TEXT`, `new FOLDER/NAME`, `drop FILE`,
 //! `ctrl`, `shift`, `alt`, `up`, `wait SECONDS`, `sleep SECONDS` for work in the background, `models` until all 3D models
-//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `broken` until each part was broken, `case` until the board was looked at in its case, `shocks` until the sparks are, `conducted` until the noise on the cable is, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `measured` until a measurement lies over the simulation, `save FILE`, `time`, and `took` for the step before
+//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `plots` until those of the circuit are, `broken` until each part was broken, `case` until the board was looked at in its case, `shocks` until the sparks are, `conducted` until the noise on the cable is, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `save FILE`, `time`, and `took` for the step before
 //! it. `button NAME` clicks one by its name. `ai TOOL JSON` calls a tool as an AI program does, through the real
 //! command `ecad serve` in `ECAD_COMMAND`, and `heard` waits for the answer. `strip X Y WIDTH HEIGHT N SECONDS` takes N pictures of a place while something moves, and `sheet FILE` saves
 //! all strips below each other. Places are in points.
@@ -209,6 +209,15 @@ fn main() -> Outcome<()> {
                 }
                 run.settle(0.2);
             }
+            "plots" => {
+                // The simulation of the circuit starts with the next picture.
+                run.settle(0.1);
+                while run.app.plots.is_busy() {
+                    run.settle(0.05);
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                run.settle(0.4);
+            }
             "ages" => {
                 run.settle(0.1);
                 while run.app.ages.is_busy() {
@@ -251,14 +260,6 @@ fn main() -> Outcome<()> {
                 run.settle(0.6);
             }
             // Until the board is plugged in.
-            "measured" => {
-                run.settle(0.1);
-                while run.app.measured.is_busy() {
-                    std::thread::sleep(std::time::Duration::from_millis(5));
-                    run.settle(0.02);
-                }
-                run.settle(0.2);
-            }
             "live" => {
                 run.settle(0.1);
                 while !run.app.live.is_on() && run.app.live.shown().trouble.is_none() {

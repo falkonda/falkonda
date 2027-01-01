@@ -94,6 +94,27 @@ impl<'a> Options<'a> {
         }
     }
 
+    /// Of what was said about the boards of a product, such as `Main.U1=2W`, what is about one of them.
+    pub fn of_board(&self, name: &str, is_only: bool) -> Options<'a> {
+        let own = |n: &'a str| n.strip_prefix(name).and_then(|n| n.strip_prefix('.')).or(is_only.then_some(n));
+        Options {
+            supplies: self.supplies.iter().filter_map(|s| Some((own(s.0)?, s.1))).collect(),
+            loads: self.loads.iter().filter_map(|l| Some((own(l.0)?, l.1, l.2))).collect(),
+            around: self.around,
+            wind: self.wind,
+            ..Options::default()
+        }
+    }
+
+    /// Whether each name says which board of the product it is on.
+    pub fn are_of(&self, product: &ecad_product::Product) -> Result<(), String> {
+        let is_one = |n: &str| product.boards.len() == 1 || product.boards.iter().any(|b| n.strip_prefix(&*b.name).is_some_and(|n| n.starts_with('.')));
+        match self.supplies.iter().map(|s| s.0).chain(self.loads.iter().map(|l| l.0)).find(|n| !is_one(n)) {
+            Some(name) => Err(format!("which {name}? Say the board as well, such as {}.{name}", product.boards.first().map_or("Main", |b| &b.name))),
+            None => Ok(()),
+        }
+    }
+
     pub fn settings(&self, board: &Board, roles: &Roles) -> Result<Settings, String> {
         let net = |name: &str| net_of(board, name);
         let part = |name: &str| roles.parts.iter().position(|p| p.reference.eq_ignore_ascii_case(name));
@@ -271,7 +292,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                     text += &format!("\n{t:e}");
                     story.courses.iter().for_each(|c| text += &format!(",{:.5}", c.volts[i]));
                 }
-                std::fs::write(file, text + "\n")?;
+                ecad_save::write(file, text + "\n")?;
             }
         }
         Err(why) => println!("\nOver time: {why}"),
@@ -463,12 +484,12 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     if let Some((file, lost)) = options.picture.zip(lost) {
         let picture = lost.picture(&body, 1800);
         let png = crate::draw::png(&picture.dots, picture.width as u32, picture.height as u32)?;
-        std::fs::write(file, png)?;
+        ecad_save::write(file, png)?;
         println!("  {file} shows how much is lost where.");
     } else if let Some(file) = options.picture {
         let picture = warmth.picture(&body, around, 1800);
         let png = crate::draw::png(&picture.dots, picture.width as u32, picture.height as u32)?;
-        std::fs::write(file, png)?;
+        ecad_save::write(file, png)?;
         println!("  {file} shows how warm it gets where.");
     }
 

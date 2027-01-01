@@ -5,7 +5,7 @@ use crate::qfn::{Look, files};
 
 /// For each pitch, how wide a contact is, and how long. From drawings of NXP (SOT908, SOT782), Nexperia
 /// (SOT8047), Renesas (L10.3x3D, L8.4x4B), Alpha & Omega (DFN2x2) and Diodes (W-DFN2020, U-DFN1610).
-const CONTACTS: [(f64, [f64; 2], [f64; 2]); 4] = [
+pub(crate) const CONTACTS: [(f64, [f64; 2], [f64; 2]); 4] = [
     (0.4, [0.15, 0.25], [0.3, 0.5]),
     (0.5, [0.18, 0.3], [0.3, 0.5]),
     (0.65, [0.25, 0.35], [0.3, 0.5]),
@@ -181,6 +181,7 @@ fn all(chips: &[Chip]) -> Vec<(String, String)> {
                 });
             out.extend(files(&Look {
                 first,
+                name: None,
                 contacts,
                 body,
                 pitch,
