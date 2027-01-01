@@ -30,6 +30,10 @@ pub(crate) struct Converter {
     pub makes: Vec<(PadRef, f64)>,
     /// Whether its pins can be used for anything else as well.
     pub is_processor: bool,
+    /// Whether it goes by the reference in the chip instead of its supply.
+    pub is_inner: bool,
+    /// The same, and its pin for a reference has nothing but capacitors.
+    pub is_free: bool,
 }
 
 struct Line {
@@ -126,10 +130,6 @@ impl Converter {
                 if minus.is_some() && other.is_none() || channels.iter().any(|c| c.0 == a && c.1 == other) {
                     continue;
                 }
-                // One that is measured against its neighbour isn't measured against ground as well.
-                if minus.is_none() && channels.iter().any(|c| c.0 == a && c.1.is_some()) {
-                    continue;
-                }
                 channels.push((a, other));
             }
         }
@@ -155,6 +155,8 @@ impl Converter {
             is_two: line.is_two,
             makes: makes.into_iter().collect(),
             is_processor: line.is_processor,
+            is_inner: false,
+            is_free: false,
         })
     }
 }

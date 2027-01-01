@@ -270,6 +270,18 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
       --case [CASE.step]        in its case, where it gets warmer and lasts less long
       --all  --table FILE.csv   all of them; save the list
+  ecad exact BOARD [PIN...]     how exactly it measures a voltage, a current, a temperature or a weight: what it is
+                                off by over warmth and age, which part is to blame, and what a better one brings.
+                                Without a pin all that the board measures; else as U1.PA0, a net, or U3.1-U3.7
+      --sensor J3="ntc 10k 3950 1%"   what hangs at a plug; also pt100, "bridge 2mV/V 5kg", volts, amps, ohms.
+                                It can stand in the field Sensor of the part
+      --from J3                 where it comes in, if there are several ways
+      --warm -20..60 --years 5  how cold and warm it gets, and how old; else 0..50 °C and 10 years
+      --samples 16 --rate 100   the program takes the mean of 16, with so many a second
+      --at 25                   look at this value; --gain 3 the third range of the converter; --band 0.1..10k in Hz
+      --quiet                   without the noise of the board's own converters
+      --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
+      --table FILE.csv          all about one of them, for a spreadsheet
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1

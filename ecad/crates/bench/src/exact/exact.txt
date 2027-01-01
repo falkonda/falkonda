@@ -10,7 +10,9 @@
 # Converters: bits, total the sum of all errors in steps, inl how far its line bends in steps, off zero in steps, offv
 #   and offdrift zero in V and V/K, gerr and gdrift gain with its own reference, noise rms in V `@r=` for a range,
 #   totalv the sum of all errors in V `@r=`, nlsb noise rms in steps, rate samples a second, zin resistance of an input, leak current into it in A, cs and ts
-#   capacitor and time to sample with, iref what it takes at its reference, band in Hz.
+#   capacitor and time to sample with, iref what it takes at its reference, band in Hz, inner volts of a
+#   reference in the chip that it can go by, tells the same of one that only tells the program how high the
+#   supply is, buffer of one that comes out at the pin for a reference.
 # Sensors: total off by so much in the unit of what they feel, gerr part of it.
 
 # Amplifiers
@@ -74,14 +76,14 @@ ADS1220 sheet=by_heart way=adc bits=24 offv=-~4e-6~3e-5 offdrift=8e-8 gerr=-~1.5
 NAU7802 sheet=by_heart way=adc bits=23 inl=-~-~84 noise=5e-8 rate=10
 
 # Processors
-ATMEGA328|ATMEGA168|ATMEGA88|ATMEGA48 sheet=by_heart way=adc bits=10 total=-~-~2 inl=-~-~0.5 cs=1.4e-11 ts=1.2e-5
-ATMEGA2560|ATMEGA1280|ATMEGA640|ATMEGA32U4|ATMEGA16U4 sheet=by_heart way=adc bits=10 total=-~-~2.5 inl=-~-~0.6 cs=1.4e-11 ts=1.2e-5
-STM32 sheet=by_heart way=adc bits=12 total=-~2~5 inl=-~1~2.5 cs=5e-12 ts=1e-6 leak=-~-~1e-7
-STM32H7 sheet=by_heart way=adc bits=16 total=-~10~30 inl=-~5~12 cs=4e-12 ts=1e-6
+ATMEGA328|ATMEGA168|ATMEGA88|ATMEGA48 sheet=by_heart way=adc bits=10 total=-~-~2 inl=-~-~0.5 cs=1.4e-11 ts=1.2e-5 inner=1~1.1~1.2
+ATMEGA2560|ATMEGA1280|ATMEGA640|ATMEGA32U4|ATMEGA16U4 sheet=by_heart way=adc bits=10 total=-~-~2.5 inl=-~-~0.6 cs=1.4e-11 ts=1.2e-5 inner=2.4~2.56~2.8
+STM32 sheet=by_heart way=adc bits=12 total=-~2~5 inl=-~1~2.5 cs=5e-12 ts=1e-6 leak=-~-~1e-7 tells=1.16~1.2~1.24 buffer=2.49~2.5~2.51
+STM32H7 sheet=by_heart way=adc bits=16 total=-~10~30 inl=-~5~12 cs=4e-12 ts=1e-6 tells=1.16~1.2~1.24
 SAMD21|ATSAMD21 sheet=by_heart way=adc bits=12 total=-~4~10 inl=-~1.3~5 cs=3.5e-12 ts=3e-6
 NRF52832|NRF52840|NRF52833 sheet=by_heart way=adc bits=12 gerr=-~-~0.03 off=-~2~10 inl=-~1~3
-ATTINY25|ATTINY45|ATTINY85 sheet=by_heart way=adc bits=10 total=-~2~4 inl=-~0.5~1.5 cs=1.4e-11 ts=1.2e-5
-STM32F103|STM32F101|STM32F100 sheet=by_heart way=adc bits=12 total=-~2~5 inl=-~0.8~2 cs=8e-12 ts=1.7e-5 leak=-~-~1e-6
+ATTINY25|ATTINY45|ATTINY85 sheet=by_heart way=adc bits=10 total=-~2~4 inl=-~0.5~1.5 cs=1.4e-11 ts=1.2e-5 inner=1~1.1~1.2
+STM32F103|STM32F101|STM32F100 sheet=by_heart way=adc bits=12 total=-~2~5 inl=-~0.8~2 cs=8e-12 ts=1.7e-5 leak=-~-~1e-6 tells=1.16~1.2~1.24
 RP2040 sheet=Pico_data_sheet_4.3_and_pico-adc.markomo.me way=adc bits=12 inl=-~-~7.85 nlsb=0.97 iref=1.5e-4
 ESP32-C6 sheet=ESP32-C6_data_sheet_1.6,_table_5-6 way=adc bits=12 totalv=-~-~0.04@r=3.3;-~-~0.023@r=1.9;-~-~0.012@r=1.3;-~-~0.012@r=1 inl=-~-~10
 ESP32-C3 sheet=ESP32-C3_data_sheet,_table_5-6 way=adc bits=12 totalv=-~-~0.035@r=2.5;-~-~0.01@r=1.3;-~-~0.01@r=1;-~-~0.01@r=0.75 inl=-~-~12

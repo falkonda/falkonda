@@ -95,8 +95,11 @@ impl Meter {
             Start::Feels(..) => 0,
             Start::Changes(..) => 1,
             Start::Shunt(..) => 2,
-            Start::Pad(r) if view.part_kind(r.part) != Kind::TestPoint => 3,
-            Start::Pad(_) => 4,
+            Start::Pad(r) => match view.part_kind(r.part) {
+                Kind::TestPoint => 5,
+                Kind::Chip | Kind::Regulator | Kind::Transistor | Kind::Relay | Kind::Transformer => 4,
+                _ => 3,
+            },
         };
         let part = |s: &Start| match s {
             Start::Feels(p, _) | Start::Changes(p, _) | Start::Shunt(p, _) => *p,
@@ -118,6 +121,7 @@ impl Meter {
             level = Some(rank(start));
             let sensor = told.iter().find(|t| t.0 == part(start)).map(|t| t.1);
             let Some(mut own) = Meter::from(view, &path, eye, start, sensor) else { continue };
+            own.only_what_counts();
             let Some(range) = own.find_range() else { continue };
             own.range = range;
             if !own.is_through(start) {
@@ -167,10 +171,12 @@ impl Meter {
     fn held(mut path: Path, eye: Eye) -> Option<Meter> {
         let against = eye.looks.against.map_or([0, 0], |a| a);
         let all: Vec<usize> = (0..path.stands.len()).filter(|i| matches!(path.stands[*i], Stands::Held(..))).collect();
+        // What only feeds the reference isn't measured.
+        let looks = Looks { against: None, ..eye.looks };
         let found = all.into_iter().filter_map(|i| {
             let Item::Volts { ends, .. } = path.mesh.items[i] else { return None };
             let rest = path.mesh.rest()?;
-            let strong = path.mesh.reach(0.0, &rest, &eye.looks)?.of_volts(i);
+            let strong = path.mesh.reach(0.0, &rest, &looks)?.of_volts(i);
             (!against.contains(&ends[0]) && strong > 1e-9).then_some((strong, i))
         });
         let (_, item) = found.max_by(|a, b| a.0.total_cmp(&b.0))?;
@@ -184,6 +190,7 @@ impl Meter {
         }
         own.range = own.find_range()?;
         // One that the converter is fed from as well tells nothing of itself.
+        let volts = if volts.abs() > 0.01 { volts } else { own.range.1 / 2.0 };
         let now = own.at(volts)?.read - own.at(0.9 * volts)?.read;
         (now.abs() > 1e-3).then_some(own)
     }
@@ -232,7 +239,7 @@ impl Meter {
                 && let Some(n) = path.at(view, *o)
                 && n != node
                 && !others.iter().any(|x| x.1 == n)
-                && view.part_kind(o.part) != Kind::TestPoint
+                && !matches!(view.part_kind(o.part), Kind::TestPoint | Kind::Chip | Kind::Regulator | Kind::Transistor | Kind::Relay | Kind::Transformer)
             {
                 others.push((*o, n));
             }
@@ -252,8 +259,13 @@ impl Meter {
         let takes_current = path.mesh.items.iter().any(|i| matches!(i, Item::Amplifier { ends: [_, minus, _], .. } if *minus == node));
         // What is held against a resistor that carries the same current.
         let is_ratio = eye.looks.against.is_some_and(|[a, b]| a != 0 && !held(&path, a) && b != a && (b != 0 || !leads(&path, &|n| n == a).is_empty()));
+        // Outputs of chips that tell a current by a current: IMON, ILIM, ISENSE.
+        let pin = view.pin(r);
+        let is_monitor = view.part_kind(part) == Kind::Chip && pin.starts_with('I') && !pin.starts_with("IN") && !pin.starts_with("IO") && up.is_empty() && !down.is_empty();
         let guess = || {
-            if is_ratio {
+            if is_monitor {
+                Sensor::Amps
+            } else if is_ratio {
                 Sensor::Ohms
             } else if takes_current || down.iter().any(|o| BURDEN.contains(o)) && up.is_empty() && !is_differential {
                 Sensor::Amps
@@ -358,12 +370,20 @@ impl Meter {
         read.is_finite().then_some(Here { mesh, rest, read })
     }
 
+    /// Forgets how far outputs can go that don't move the reading: another amplifier may hang at the same wire.
+    fn only_what_counts(&mut self) {
+        let reach = [0.0, 1e-3, 1.0].into_iter().find_map(|x| self.at(x).and_then(|here| here.mesh.reach(0.0, &here.rest, &self.eye.looks)));
+        if let Some(reach) = reach {
+            self.path.limits.retain(|l| reach.of_volts(l.0) > 1e-7);
+        }
+    }
+
     /// Whether the converter and all outputs on the way can follow.
     fn fits(&self, x: f64) -> bool {
         let Some(here) = self.at(x) else { return false };
         let least = if self.eye.is_two { -1.0 } else { 0.0 };
         (least - 1e-6..=1.0 + 1e-6).contains(&here.read)
-            && self.path.limits.iter().all(|&(n, low, high)| high <= low || (low - 2e-3..=high + 2e-3).contains(&here.rest.volts(n)))
+            && self.path.limits.iter().all(|&(_, n, low, high)| high <= low || (low - 2e-3..=high + 2e-3).contains(&here.rest.volts(n)))
     }
 
     /// From where to where it can measure.
@@ -407,7 +427,9 @@ impl Meter {
         };
         let low = if a == 0 { all[0] } else { edge(all[a], all[a - 1]) };
         let high = if b == all.len() { all[b - 1] } else { edge(all[b - 1], all[b]) };
-        (high > low).then_some((low, high))
+        // Halving ends near a zero, and not at it.
+        let clean = |v: f64| if v.abs() < 3e-5 * (high - low) { 0.0 } else { v };
+        (high > low).then_some((clean(low), clean(high)))
     }
 
     /// How much the reading changes for one unit of what is measured.
@@ -418,17 +440,36 @@ impl Meter {
         (slope.abs() > 1e-15).then_some(slope)
     }
 
+    /// What is measured where the reading is at some part of the way between its ends. The reading of a resistance goes
+    /// by a curve that has no end, so a part of the resistance would say little.
+    fn where_reads(&self, part: f64) -> Option<f64> {
+        let (mut low, mut high) = self.range;
+        let (a, b) = (self.at(low)?.read, self.at(high)?.read);
+        let goal = a + (b - a) * part;
+        for _ in 0..60 {
+            let mid = (low + high) / 2.0;
+            if (self.at(mid)?.read < goal) == (a < b) { low = mid } else { high = mid }
+        }
+        Some((low + high) / 2.0)
+    }
+
     /// Where it is looked at if nobody says: where it is warm as in a room, or else in the middle.
     pub fn usual(&self) -> f64 {
         let (low, high) = self.range;
         if self.unit == Unit::Celsius && (low..=high).contains(&25.0) {
             return 25.0;
         }
+        if let Some(half) = self.where_reads(0.5).filter(|_| self.unit == Unit::Ohms) {
+            return half;
+        }
         if low <= high * 0.05 { high / 2.0 } else { (low + high) / 2.0 }
     }
 
     /// Two places where it could be set right, far from each other but where people get to.
     pub fn marks(&self) -> [f64; 2] {
+        if self.unit == Unit::Ohms && let (Some(a), Some(b)) = (self.where_reads(0.1), self.where_reads(0.9)) {
+            return [a.min(b), a.max(b)];
+        }
         let (mut low, mut high) = self.range;
         if self.unit == Unit::Celsius && low < 90.0 && high > 10.0 {
             (low, high) = (low.max(0.0), high.min(100.0));

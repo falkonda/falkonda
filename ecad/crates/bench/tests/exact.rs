@@ -294,3 +294,35 @@ fn current_into_a_reference_is_seen() {
     let load = own.causes.iter().find(|c| c.why == Why::Load).expect("its reference is loaded");
     near("Pico, V", load.new, 0.03);
 }
+
+/// A regulator that switches makes a supply shake, and so the number of whoever measures it. A capacitor keeps it away.
+#[test]
+fn ripple_of_the_own_regulator_is_seen() {
+    let shaken = |more: &[String]| {
+        let adc = part("Package_SO:SOIC-16", "U2", "MCP3008", &[
+            ("1", "SENSE", "CH0", "input"), ("14", "GND", "AGND", "power_in"), ("15", "+3.3V", "VREF", "input"), ("16", "+3.3V", "VDD", "power_in"),
+        ]);
+        let chip = part("Package_SO:SOIC-8", "U1", "TPS54331", &[("2", "+12V", "VIN", "power_in"), ("7", "GND", "GND", "power_in"), ("8", "/PH", "PH", "power_out")]);
+        let mut parts = vec![
+            two("Connector:Conn_01x02", "J1", "Conn", "+12V", "GND"),
+            chip,
+            two("Inductor_SMD:L_10x10", "L1", "6.8uH", "/PH", "+3.3V"),
+            capacitor("C1", "10uF", "+12V"),
+            capacitor("C2", "22uF", "+3.3V"),
+            resistor("R1", "47k", "+12V", "SENSE"),
+            resistor("R2", "10k", "SENSE", "GND"),
+            adc,
+        ];
+        parts.extend_from_slice(more);
+        Desk::new(&parts).on(&[("+12V", 12.0), ("+3.3V", 3.3)], |bench, state| {
+            let noise = bench.noise(&bench.run(Work::Most).unwrap());
+            let own = bench.exact(state, &bench.measured(state)[0], Some(&noise), &Asked::default()).expect("it is understood");
+            own.hiss.iter().filter(|h| h.why == Why::Ripple).map(|h| h.rms.powi(2)).sum::<f64>().sqrt()
+        })
+    };
+    // The supply of 12 V goes up and down by 28 mV, which is 10 mV rms.
+    let (bare, calm) = (shaken(&[]), shaken(&[capacitor("C3", "100nF", "SENSE")]));
+    println!("ripple {bare:.3e} V, with a capacitor {calm:.3e} V");
+    assert!((0.005..0.02).contains(&bare), "{bare}");
+    assert!(calm < bare / 100.0, "{calm} instead of {bare}");
+}

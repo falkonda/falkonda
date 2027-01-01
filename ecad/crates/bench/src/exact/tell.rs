@@ -3,7 +3,7 @@
 use super::converter::Converter;
 use super::sensor::{Sensor, Unit};
 use super::{Cause, Ends, Exact, When, Why};
-use crate::Bench;
+use crate::{Bench, State};
 use ecad_roles::{Kind, PadRef};
 use std::fmt::Write;
 
@@ -115,6 +115,17 @@ impl Bench<'_> {
         if own.is_empty() { Err(format!("there is no converter at {text}. Name a pin as U1.PA0, or a net that leads to one")) } else { Ok(own) }
     }
 
+    /// The same, and where a pin may be measured alone or against its neighbour only what fits to the circuit.
+    pub fn named(&self, state: &State, text: &str) -> Result<Vec<Ends>, String> {
+        let all = self.ends(text)?;
+        if all.len() < 2 {
+            return Ok(all);
+        }
+        let seen = self.measured(state);
+        let own: Vec<Ends> = all.iter().copied().filter(|e| seen.contains(e)).collect();
+        Ok(if own.is_empty() { all } else { own })
+    }
+
     /// Who is to blame, in a few words: `reference U3`.
     pub fn blames(&self, cause: &Cause) -> String {
         match cause.part {
@@ -162,7 +173,7 @@ impl Bench<'_> {
             let places = (4 - v.abs().max(1e-30).log10().floor() as i32).clamp(0, 16) as usize;
             format!("{:.*}", places, v.abs())
         };
-        let is_small = start.abs() < own.step.unwrap_or(0.0) * 0.01;
+        let is_small = start.abs() < own.step.unwrap_or(0.0) * 0.1;
         let rest = if is_small { String::new() } else { format!(" {} {}", if start < 0.0 { "-" } else { "+" }, five(start)) };
         Some(format!("{} = {}{} × number{rest}", own.unit.says(), if slope < 0.0 { "-" } else { "" }, five(slope)))
     }

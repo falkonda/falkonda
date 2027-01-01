@@ -94,13 +94,19 @@ impl Figures {
         Some((best.value()?, s.clone()))
     }
 
-    /// Whether its figures, or their limits, were written down without looking at a data sheet.
-    pub fn is_remembered(&self) -> bool {
-        matches!(self.all.first(), Some((Source::Sheet(s), _)) if s.contains("by_heart") || s.contains("by heart"))
+    /// Of a converter that goes by the reference in the chip: its error is that of all that it reads.
+    pub fn goes_by_its_own(&mut self, key: &str) {
+        let Some(off) = [key, "tells"].iter().find_map(|k| self.get(k)).map(|(f, _)| f.clone()) else { return };
+        let Some(usual) = off.usual else { return };
+        let most = [off.least, off.most].into_iter().flatten().map(|v| (v / usual - 1.0).abs()).fold(0.0, f64::max);
+        if let Ok(own) = format!("gerr=-~-~{most}").parse::<Facts>() {
+            self.all.insert(0, (Source::Sheet(String::new()), own));
+        }
     }
 
-    pub fn way(&self) -> Option<&str> {
-        self.all.iter().find_map(|(_, f)| f.way.as_deref())
+    /// Whether its figures, or their limits, were written down without looking at a data sheet.
+    pub fn is_remembered(&self) -> bool {
+        matches!(self.all.iter().find(|(s, _)| *s != Source::Sheet(String::new())), Some((Source::Sheet(s), _)) if s.contains("by_heart") || s.contains("by heart"))
     }
 }
 
@@ -126,9 +132,9 @@ mod tests {
         }
     }
 
-    const KEYS: [&str; 39] = [
+    const KEYS: [&str; 42] = [
         "vos", "drift", "ib", "ios", "en", "corner", "in", "gbw", "cin", "gerr", "gdrift", "tol", "tc", "age", "npp", "nd", "psrr",
-        "bits", "total", "off", "offv", "offdrift", "inl", "noise", "nlsb", "rate", "zin", "leak", "band", "cs", "ts", "iref", "totalv",
+        "bits", "total", "off", "offv", "offdrift", "inl", "noise", "nlsb", "rate", "zin", "leak", "band", "cs", "ts", "iref", "totalv", "inner", "tells", "buffer",
         "vout", "gain", "drive", "span", "two", "iq",
     ];
 }

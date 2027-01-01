@@ -18,6 +18,7 @@ mod tell;
 pub use sensor::{Sensor, Unit};
 
 use crate::noise::Noise;
+use crate::view::View;
 use crate::{Bench, State};
 use converter::{Against, Converter};
 use ecad_board::NetId;
@@ -329,7 +330,7 @@ impl Exact {
 }
 
 /// Names of nets that a program drives, even if they speak of a current.
-const DRIVEN: [&str; 6] = ["PWM", "_SEL", "_EN", "SET", "_CTRL", "RESET"];
+const DRIVEN: [&str; 10] = ["PWM", "_SEL", "_EN", "SET", "_CTRL", "RESET", "_ALT", "ALERT", "_INT", "FAULT"];
 
 /// Names of nets and pins that tell of something that is measured.
 const MEASURED: [&str; 24] = [
@@ -350,6 +351,13 @@ impl Bench<'_> {
             Some(Ends { plus: *plus, minus: *minus, from: None })
         };
         let mut out: Vec<Ends> = all.par_iter().filter_map(fits).collect();
+        // Many can measure between two pins or from each of them to ground. What comes in at both from the same place
+        // is one thing.
+        let both: Vec<(Ends, bool)> = out.iter().filter(|e| e.minus.is_some() && out.iter().any(|o| o.plus == e.plus && o.minus.is_none())).map(|e| (*e, self.is_one(state, e))).collect();
+        out.retain(|e| match both.iter().find(|b| b.0.plus == e.plus || b.0.minus == Some(e.plus)) {
+            Some(b) => b.1 == e.minus.is_some(),
+            None => true,
+        });
         // The same net may be at two pins.
         let mut seen: Vec<(u32, NetId, Option<NetId>)> = Vec::new();
         out.retain(|e| {
@@ -359,6 +367,30 @@ impl Bench<'_> {
             is_new
         });
         out
+    }
+
+    /// Whether two pins of a converter look at one thing: a resistor with a current, or two wires of a plug that are
+    /// called so.
+    fn is_one(&self, state: &State, ends: &Ends) -> bool {
+        let view = self.view();
+        let Some(minus) = ends.minus else { return false };
+        let of = |r: PadRef| {
+            let path = path::Path::find(self, state, r.part, &[r]);
+            let parts = path.starts.iter().filter_map(|s| match s {
+                Start::Feels(p, _) | Start::Changes(p, _) | Start::Shunt(p, _) => Some((*p, None)),
+                Start::Pad(o) => Some((o.part, Some(view.net_name(view.net(*o)).to_uppercase()))),
+            });
+            parts.collect::<Vec<_>>()
+        };
+        let (a, b) = (of(ends.plus), of(minus));
+        let is_pair = |x: &Option<String>, y: &Option<String>| match (x, y) {
+            (Some(x), Some(y)) if x != y => [("+", "-"), ("P", "N"), ("P", "M"), ("HI", "LO"), ("H", "L")].iter().any(|(p, n)| {
+                let bare = |t: &str, end: &str| t.strip_suffix(end).map(str::to_owned);
+                bare(x, p).is_some_and(|x| bare(y, n).is_some_and(|y| x == y))
+            }),
+            _ => true,
+        };
+        a.iter().any(|(p, x)| b.iter().any(|(q, y)| p == q && is_pair(x, y)))
     }
 
     /// Whether what is at a pin of a processor looks as if its voltage counts.
@@ -387,12 +419,56 @@ impl Bench<'_> {
             _ => None,
         });
         let ends: Vec<usize> = ends.collect();
-        // A divider: one to ground, another to somewhere else.
-        if ends.contains(&0) && ends.iter().any(|n| *n != 0) {
+        // A divider: one to ground, another to somewhere else. One at a pin of another chip mostly only turns a digital
+        // signal into another voltage.
+        let is_outside = path.starts.iter().any(|s| matches!(s, Start::Pad(o) if matches!(view.part_kind(o.part), Kind::Connector | Kind::Battery))) || path.stands.iter().any(|s| matches!(s, Stands::Held(..)));
+        if is_outside && ends.contains(&0) && ends.iter().any(|n| *n != 0) {
             return true;
         }
         let is_open = path.starts.iter().any(|s| matches!(s, Start::Pad(_)));
         is_open && MEASURED.iter().any(|w| if w.len() == 2 { name == *w } else { name.contains(w) })
+    }
+
+    /// The circuit at one place where a number is made, with what the converter goes by there.
+    fn meter(&self, state: &State, ends: &Ends, view: &View, own: Option<Converter>, sensors: &[(u32, Sensor)], ask: &Ask) -> Option<(Option<Converter>, Meter)> {
+        let Some(own) = own else { return Some((None, Meter::outside(self, state, ends.plus, ends.minus, sensors, ends.from)?)) };
+        let (figures, named) = (Figures::named(own.name), Figures::of(view, own.part));
+        let number = |key: &str| named.number(key).or_else(|| figures.number(key));
+        let steps = number("bits").map(|b| 2f64.powf(if own.is_two { b - 1.0 } else { b }));
+        let of = |own: &Converter| {
+            let range = own.ranges[ask.range.unwrap_or(own.usual).min(own.ranges.len() - 1)];
+            Meter::new(self, state, own, (ends.plus, ends.minus), sensors, ends.from, steps, range)
+        };
+        if let Some(meter) = of(&own) {
+            return Some((Some(own), meter));
+        }
+        // What is fed by the same supply as the converter, such as half of it, always gives the same number. Then the
+        // program goes by the reference in the chip, if there is one. It may also come out at a pin with nothing but a
+        // capacitor.
+        let Against::Pads(supply, _) = own.against else { return None };
+        let on = view.on(view.net(supply));
+        let is_free = on.iter().all(|o| o.part == own.part || view.part_kind(o.part) == Kind::Capacitor);
+        let inner = if is_free {
+            number("buffer")?
+        } else if let Some(volts) = number("inner") {
+            volts
+        } else {
+            number("tells").map(|_| state.volts[view.net(supply).0 as usize])?
+        };
+        let own = Converter { against: Against::Own, ranges: vec![inner], usual: 0, is_inner: true, is_free, ..own };
+        let meter = of(&own)?;
+        // No use if its voltage is above all that.
+        let is_within = meter.path.measured.is_none_or(|net| (meter.range.0..=meter.range.1).contains(&state.volts[net.0 as usize]));
+        is_within.then_some((Some(own), meter))
+    }
+
+    /// Whether what comes in there is a part of the voltage that the converter goes by, so that its number never changes.
+    pub fn goes_by_itself(&self, state: &State, ends: &Ends) -> bool {
+        let view = self.view();
+        let Some(own) = Converter::of(&view, ends.plus.part).filter(|c| c.against != Against::Own) else { return false };
+        let own = Converter { against: Against::Own, ranges: vec![10.0], usual: 0, is_inner: true, ..own };
+        let meter = Meter::new(self, state, &own, (ends.plus, ends.minus), &[], ends.from, None, 10.0);
+        meter.is_some_and(|m| m.path.measured.is_some())
     }
 
     /// How exactly something is measured. None if what comes in doesn't move the number, or if that isn't understood.
@@ -403,17 +479,7 @@ impl Bench<'_> {
         let told = |part: u32| view.footprint(part).field("Sensor").and_then(Sensor::read);
         let mut sensors = ask.sensors.clone();
         sensors.extend((0..self.parts.len() as u32).filter_map(|p| Some((p, told(p)?))));
-        let meter = match &own {
-            Some(own) => {
-                let figures = Figures::named(own.name);
-                let named = Figures::of(&view, own.part);
-                let bits = named.number("bits").or_else(|| figures.number("bits"));
-                let steps = bits.map(|b| 2f64.powf(if own.is_two { b - 1.0 } else { b }));
-                let range = own.ranges[ask.range.unwrap_or(own.usual).min(own.ranges.len() - 1)];
-                Meter::new(self, state, own, (ends.plus, ends.minus), &sensors, ends.from, steps, range)?
-            }
-            None => Meter::outside(self, state, ends.plus, ends.minus, &sensors, ends.from)?,
-        };
+        let (own, meter) = self.meter(state, ends, &view, own, &sensors, ask)?;
         let mut parts: Vec<u32> = meter.path.stands.iter().filter_map(|s| match s {
             Stands::Resistor(p) | Stands::Amplifier(p) | Stands::Chip(p) | Stands::Inside(p) => Some(*p),
             Stands::Held(_, Some(e)) => Some(self.elements[*e].part),
@@ -426,7 +492,11 @@ impl Bench<'_> {
         if let Some(own) = &own {
             // A ready board is called otherwise than the chip on it.
             let named = Figures::of(&view, own.part);
-            figures.insert(own.part, if named.is_empty() { Figures::named(own.name) } else { named });
+            let mut named = if named.is_empty() { Figures::named(own.name) } else { named };
+            if own.is_inner {
+                named.goes_by_its_own(if own.is_free { "buffer" } else { "inner" });
+            }
+            figures.insert(own.part, named);
         }
         let teller = Teller { bench: self, meter: &meter, own: own.as_ref(), ask, celsius: &state.celsius, figures };
         let at = ask.at.unwrap_or_else(|| meter.usual()).clamp(meter.range.0, meter.range.1);

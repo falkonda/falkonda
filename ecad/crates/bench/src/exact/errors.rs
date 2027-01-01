@@ -140,7 +140,7 @@ impl Teller<'_, '_> {
             match (item, *stands) {
                 (Item::Ohms { ends, ohms }, Stands::Resistor(part)) if !matches!(self.meter.drive, Drive::Ohms(own, _) if own == i) => {
                     let one = reach.amps([ends[1], ends[0]]) * (volts(ends[0]) - volts(ends[1])) / ohms;
-                    if view.part_kind(part) != ecad_roles::Kind::Resistor {
+                    if part as usize >= self.bench.roles.parts.len() || view.part_kind(part) != ecad_roles::Kind::Resistor {
                         continue;
                     }
                     let told = spread::told(&view, part).or_else(|| self.figures(part).number("tol"));
@@ -455,7 +455,9 @@ impl Teller<'_, '_> {
                 let Some(reach) = here.mesh.reach(ripple.hertz, &here.rest, &looks) else { continue };
                 let mut all = 0.0;
                 for (i, stands) in self.meter.path.stands.iter().enumerate() {
-                    if matches!(stands, Stands::Held(net, _) if *net == hum.net) {
+                    // The supply that is measured shakes as well, and not only those around it.
+                    let is_measured = self.meter.path.measured == Some(hum.net) && matches!(self.meter.drive, Drive::Volts(own) if own == i);
+                    if is_measured || matches!(stands, Stands::Held(net, _) if *net == hum.net) {
                         all += reach.of_volts(i);
                     }
                 }

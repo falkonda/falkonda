@@ -83,17 +83,22 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let noise = if is_quiet { None } else { Some(bench.noise(&bench.run(Work::Most)?)) };
     let mut all = Vec::new();
     for name in &wanted {
-        all.extend(bench.ends(name)?);
+        all.extend(bench.named(&state, name)?);
     }
     if wanted.is_empty() {
         all = bench.measured(&state);
     }
     all.iter_mut().for_each(|e| e.from = from);
-    let told: Vec<(String, Option<Exact>)> = all.iter().map(|e| (bench.reads(e), bench.exact(&state, e, noise.as_ref(), &ask))).collect();
+    let told: Vec<(String, Option<Exact>)> = all.iter().map(|e| {
+        let own = bench.exact(&state, e, noise.as_ref(), &ask);
+        let reads = bench.reads(e);
+        (if own.is_some() { reads } else { format!("{reads} at {}", bench.read_net(e)) }, own)
+    }).collect();
+    let same: Vec<String> = all.iter().zip(&told).filter(|(e, t)| t.1.is_none() && bench.goes_by_itself(&state, e)).map(|(_, t)| t.0.clone()).collect();
     type Told = (String, Option<Exact>);
-    let (known, open): (Vec<&Told>, Vec<&Told>) = told.iter().partition(|t| t.1.is_some());
+    let (known, open): (Vec<&Told>, Vec<&Told>) = told.iter().filter(|t| !same.contains(&t.0)).partition(|t| t.1.is_some());
     match &known[..] {
-        [] if open.is_empty() => {
+        [] if open.is_empty() && same.is_empty() => {
             println!("Nothing on this board seems to measure. Name a pin where you want to know it, as `ecad exact {file} U1.PA0`.");
         }
         [] => {}
@@ -113,6 +118,9 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             table(&rows.collect::<Vec<_>>());
             println!("\nAll about one of them: `ecad exact {file} {}`.", all[0].0.split(" and ").next().unwrap_or("").replacen(' ', ".", 1));
         }
+    }
+    if !same.is_empty() {
+        println!("\nAlways the same number: {}. What comes in there is a part of the supply that the converter goes by. A reference of its own would tell them apart.", same.join(", "));
     }
     if !open.is_empty() {
         let names: Vec<&str> = open.iter().map(|o| &*o.0).collect();

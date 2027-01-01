@@ -82,7 +82,7 @@ pub(crate) struct Path {
     /// The net of each node, if it has one.
     pub nets: Vec<Option<NetId>>,
     /// Outputs with the supplies that they stay between, as nodes or volts: item, output, low, high.
-    pub limits: Vec<(usize, f64, f64)>,
+    pub limits: Vec<(usize, usize, f64, f64)>,
     /// The supplies that amplifiers and chips by formulas run from, by their items.
     pub feeds: Vec<(usize, NetId)>,
     /// Parts on the way whose work isn't followed.
@@ -326,6 +326,14 @@ impl Finder<'_, '_> {
         }
     }
 
+    /// Something may come in here whose own work isn't followed.
+    fn begins(&mut self, r: PadRef) {
+        let is_known = self.path.starts.iter().any(|s| matches!(s, Start::Pad(o) if o.part == r.part && self.view.net(*o) == self.view.net(r)));
+        if !is_known {
+            self.path.starts.push(Start::Pad(r));
+        }
+    }
+
     fn pad(&mut self, r: PadRef, own: usize) {
         let part = r.part;
         if part == self.own || self.view.is_absent(part) && !self.view.is_entry(part) {
@@ -343,12 +351,15 @@ impl Finder<'_, '_> {
         match kind {
             Kind::Chip | Kind::Regulator => self.chip(part, r, own),
             Kind::Connector | Kind::TestPoint | Kind::Battery => {
-                let is_new = !self.path.starts.iter().any(|s| matches!(s, Start::Pad(o) if self.view.net(*o) == self.view.net(r)));
-                if is_new {
-                    self.path.starts.push(Start::Pad(r));
+                self.begins(r);
+            }
+            Kind::Transistor | Kind::Relay | Kind::Transformer => {
+                self.miss(part);
+                let pin = self.view.pin(r);
+                if !pin.starts_with(['G', 'B']) {
+                    self.begins(r);
                 }
             }
-            Kind::Transistor | Kind::Relay | Kind::Transformer => self.miss(part),
             _ => {}
         }
     }
@@ -388,7 +399,7 @@ impl Finder<'_, '_> {
                 }
                 let item = self.path.add(Item::Amplifier { ends, gain: OPEN, speed, offset: 0.0 }, Stands::Amplifier(part));
                 let (above, below) = ecad_roles::amps::find(&self.view.names(part)).map_or((0.0, 0.0), |a| (a.above, a.below));
-                self.path.limits.push((ends[2], low + below, high - above));
+                self.path.limits.push((item, ends[2], low + below, high - above));
                 self.path.feeds.push((item, self.view.net(pads[own.high])));
                 self.path.gates.push(Gate { part, node: ends[0], is_plus: true, item });
                 self.path.gates.push(Gate { part, node: ends[1], is_plus: false, item });
@@ -401,6 +412,7 @@ impl Finder<'_, '_> {
         let is_quiet = crate::view::is_supply_pin(&self.view.pin(r)) || known::reference(&self.view.names(part)).is_some();
         if !is_quiet && own != 0 {
             self.miss(part);
+            self.begins(r);
         }
     }
 
@@ -465,7 +477,7 @@ impl Finder<'_, '_> {
                 }
                 let volts = |k: Option<usize>| k.map_or(0.0, |k| self.volts(self.view.net(pads[k])));
                 let (low, high) = (volts(give.span.low), volts(give.span.high));
-                self.path.limits.push((out, low, high));
+                self.path.limits.push((item, out, low, high));
                 if let Some(high) = give.span.high {
                     self.path.feeds.push((item, self.view.net(pads[high])));
                 }
