@@ -142,7 +142,7 @@ Words in capitals are yours to fill in. What says *After 0.8.1* comes with the v
 | `ecad parts check FOLDER`, `ecad parts collect` | for people who look after a collection of parts |
 | `ecad parts keep SCHEMATIC` | copies the parts into the project, so that it opens on any computer |
 | `ecad parts buy SCHEMATIC` | what the parts cost and who has them, and a list to order by |
-| `ecad parts instead SCHEMATIC U1` | other parts that fit in its place, and what is worse about them |
+| `ecad parts instead SCHEMATIC U1` | other parts that do its job on this board, with what differs, and `--take NAME` puts one in |
 | `ecad parts have PART COUNT` | what you have at home, which need not be bought |
 | `ecad parts shops` | the shops that can be asked, and how to get a free key |
 
