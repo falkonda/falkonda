@@ -300,8 +300,10 @@ impl Task {
             let barred = (0..=last).filter(|l| !good.contains(l)).fold(own.barred, |b, l| b | 1 << l);
             let fat: Vec<f64> = (0..=last).map(|l| if good.contains(&l) { fat_on(l) } else { fat_on(0) }).collect();
             let pitch = good.iter().map(|&l| pair.pitch(l)).fold(0.0, f64::max);
-            // Between the vias of large chips they get thin and close, as engineers draw them.
-            let neck: Vec<f64> = (0..=last).map(|l| { let (width, gap) = pair.thin[l]; if good.contains(&l) { (CORNER * (width + gap) + width).min(fat[l]) } else { fat[l] } }).collect();
+            // Between the vias of large chips they get thin and close, as engineers draw them. Elsewhere that only parts them later.
+            let is_led = stations.iter().flat_map(|s| &s.pins).any(|&p| self.pins[p as usize].home != 0);
+            let neck: Vec<f64> = (0..=last).map(|l| { let (width, gap) = pair.thin[l]; if is_led && good.contains(&l) {
+ (CORNER * (width + gap) + width).min(fat[l]) } else { fat[l] } }).collect();
             let class = *classes.entry((base, fat.iter().map(|f| f.to_bits()).collect(), [pitch.to_bits(), pair.wide_in])).or_insert_with(|| self.add_class(base, &fat, pitch));
             let net = self.nets.len() as u32;
             self.nets.push(Net { class, width: fat, neck, narrow: 1.5, barred, dear, alone, goes_down, no_vias, whole, of_pair: Some(i), ..Default::default() });
@@ -833,7 +835,6 @@ fn gate_pin(net: u32, s: &Station) -> Pin {
     Pin {
         net, node: None, copper: copper.collect(), center: s.middle, width: 2.0 * DOT, is_pad: false, takes_vias: false, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle: None,
         // No pad has these numbers.
-        group: u32::MAX - s.pins[0], home: 0, joints
-: Vec::new(), gates: s.gates.clone(),
+        group: u32::MAX - s.pins[0], home: 0, joints: Vec::new(), gates: s.gates.clone(),
     }
 }
