@@ -66,7 +66,12 @@ fn bits(b: u64, kind: &str) -> Flags {
         is_square: has(0x100) && (is_pin || kind == "pad"),
         is_octagon: is_pin && has(0x800),
         is_locked: has(0x2000),
-        spokes: if is_pin && has(0x400) { vec![(None, Spokes::Straight)] } else { Vec::new() },
+        // A bit for each layer. An even older one was for all of them.
+        spokes: match is_pin {
+            true if b >> 16 & 0xff != 0 => (0..8).filter(|l| has(0x1_0000 << l)).map(|l| (Some(l), Spokes::Slanted)).collect(),
+            true if has(0x400) => vec![(None, Spokes::Slanted)],
+            _ => Vec::new(),
+        },
         shape: None,
     }
 }

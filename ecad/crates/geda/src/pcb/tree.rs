@@ -98,7 +98,7 @@ impl Reader<'_> {
     }
 
     /// Something between quotes.
-    fn quoted(&mut self, quote: u8) -> Option<String> {
+    fn quoted(&mut self) -> Option<String> {
         self.at += 1;
         let mut out = Vec::new();
         loop {
@@ -109,7 +109,7 @@ impl Reader<'_> {
                     out.push(*self.text.get(self.at)?);
                     self.at += 1;
                 }
-                c if c == quote => return Some(crate::letters(&out)),
+                b'"' => return Some(crate::letters(&out)),
                 c => out.push(c),
             }
         }
@@ -139,8 +139,15 @@ impl Reader<'_> {
         loop {
             match self.peek()? {
                 b']' | b')' => break,
-                b'"' => out.words.push(Word::Text(self.quoted(b'"')?)),
-                b'\'' => out.words.push(Word::Text(self.quoted(b'\'')?)),
+                b'"' => out.words.push(Word::Text(self.quoted()?)),
+                // One letter, which can be a quote itself.
+                b'\'' => {
+                    let rest = &self.text[self.at + 1..];
+                    let from = usize::from(rest.first() == Some(&b'\\') && rest.get(2) == Some(&b'\''));
+                    let n = from + 1 + rest.get(from + 1..)?.iter().position(|c| *c == b'\'')?;
+                    out.words.push(Word::Text(crate::letters(&rest[from..n])));
+                    self.at += n + 2;
+                }
                 // `Hole (` has its corners at once.
                 b'[' | b'(' => out.items.push(self.item(deep + 1)?),
                 _ => {

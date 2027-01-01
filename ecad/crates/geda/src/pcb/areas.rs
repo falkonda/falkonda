@@ -5,7 +5,7 @@ use super::flags::{self, Spokes};
 use super::parts::{Part, Pin};
 use super::tree::Item;
 use ecad_geom::{Angle, Geometry, Nm, Rect, pt};
-use ecad_import::board::{Connect, Islands, Layer, LayerSet, Zone};
+use ecad_import::board::{Connect, Drawing, Islands, Layer, LayerSet, Zone};
 use ecad_import::outline;
 use ecad_poly::{Corners, Polygon, PolySet, Ring};
 
@@ -100,7 +100,10 @@ pub fn read(items: &[&Item], layer: Layer, index: usize, pins: &[&Pin], around_i
             for f in around_it.all.iter().filter(|f| f.0 == layer && f.1.bounds.touches(&bounds)) {
                 free.append(f.1.area.clone());
             }
-            let reach = |p: &Pin| Rect::of([p.at]).inflated(p.size.max(p.hole) + p.gap);
+            let reach = |p: &Pin| {
+                let far = p.size.max(p.hole) + p.gap;
+                Rect::of([p.at - pt(far, far), p.at + pt(far, far)])
+            };
             for p in pins.iter().filter(|p| reach(p).touches(&bounds)) {
                 if let Some(a) = around(p, index, fingers) {
                     free.append(a);
@@ -144,3 +147,9 @@ fn touches(whole: &Polygon, part: &Polygon) -> bool {
     !both.is_empty()
 }
 
+
+/// Areas on a layer that is no copper.
+pub fn drawn(items: &[&Item], layer: Layer) -> Vec<Drawing> {
+    let all = items.iter().map(|i| ring(&i.items)).filter(|r| r.len() > 2);
+    all.map(|r| Drawing::filled(Geometry::Polygon(ecad_geom::Chain::from_points(r)), layer)).collect()
+}

@@ -148,6 +148,8 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
             let with = with.iter().filter_map(|f| find(folder, f)).collect();
             Kind::Design(Files { with, order: 2 })
         }
+        "pcb" if ecad_geda::is_one(&head()?) => Kind::Design(Files { order: 1, ..Files::default() }),
+        "fp" | "sym" if ecad_geda::is_part(&head()?) => Kind::Library,
         "lay6" | "lay" if ecad_sprint::is_one(&head()?) => Kind::Design(Files::default()),
         "lmk" if ecad_sprint::is_one(&head()?) => Kind::Library,
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),

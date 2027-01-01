@@ -83,6 +83,20 @@ impl Board {
         pads.chain(tracks).chain(areas).filter(|n| **n == gone).for_each(|n| *n = keep);
     }
 
+    /// Takes out nets that nothing has.
+    pub fn drop_unused_nets(&mut self) {
+        fn all(b: &mut Board) -> Vec<&mut Net> {
+            let pads = b.footprints.iter_mut().flat_map(|f| f.pads.iter_mut().map(|p| &mut p.net));
+            let tracks = b.tracks.iter_mut().map(|t| &mut t.net).chain(b.vias.iter_mut().map(|v| &mut v.net));
+            let areas = b.zones.iter_mut().map(|z| &mut z.net).chain(b.drawings.iter_mut().map(|d| &mut d.net));
+            pads.chain(tracks).chain(areas).collect()
+        }
+        let used: std::collections::BTreeSet<Net> = all(self).into_iter().map(|n| *n).chain([0]).collect();
+        let new: HashMap<Net, Net> = used.iter().enumerate().map(|(i, n)| (*n, i)).collect();
+        all(self).into_iter().for_each(|n| *n = new[n]);
+        self.nets = used.into_iter().filter_map(|n| self.nets.get(n).cloned()).collect();
+    }
+
     /// A rule for the smallest distance between the copper of two nets, if it is less than `below`.
     pub fn closest_nets(&self, below: Nm) -> Option<Nm> {
         let mut all = self.areas(|_| true);

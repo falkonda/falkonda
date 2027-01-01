@@ -57,7 +57,8 @@ impl Font {
             }
             // The usual letters are 30 mil wide and stand 10 mil below their place.
             let usual = Letter { lines: vec![(pt(0, 10 * MIL), pt(24 * MIL, 50 * MIL))], wide: 36 * MIL, pen: 8 * MIL };
-            let l = self.letters.get(&c).unwrap_or(if c == ' ' { &Letter { wide: 30 * MIL, ..Letter::default() } } else { &usual }).clone();
+            let gap = Letter { wide: 30 * MIL, ..Letter::default() };
+            let l = self.letters.get(&c).unwrap_or(if c == ' ' { &gap } else { &usual });
             points.extend(l.lines.iter().flat_map(|(a, b)| [*a, *b]).map(|p| p + pt(at, line)));
             at += l.wide;
             pen = pen.max(l.pen);

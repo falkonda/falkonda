@@ -1867,6 +1867,7 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geda",
  "ecad-gerber",
  "ecad-import",
  "ecad-ltspice",
@@ -1876,6 +1877,15 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-sprint",
+]
+
+[[package]]
+name = "ecad-geda"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
 ]
 
 [[package]]
@@ -2810,7 +2820,6 @@ dependencies = [
  "ecad-geom",
  "ecad-import",
  "ecad-poly",
- "ecad-text",
 ]
 
 [[package]]

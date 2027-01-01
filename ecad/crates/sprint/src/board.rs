@@ -177,6 +177,7 @@ fn via(t: &Thing, d: &Design) -> Option<Via> {
         capped: false,
         unconnected: Unconnected::Keep,
         group: None,
+        joined: Default::default(),
     })
 }
 

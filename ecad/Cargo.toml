@@ -13,6 +13,7 @@ ecad-diptrace = { path = "crates/diptrace" }
 ecad-cadstar = { path = "crates/cadstar" }
 ecad-pcad = { path = "crates/pcad" }
 ecad-sprint = { path = "crates/sprint" }
+ecad-geda = { path = "crates/geda" }
 ecad-ltspice = { path = "crates/ltspice" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }

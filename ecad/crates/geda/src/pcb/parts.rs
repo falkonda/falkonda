@@ -4,7 +4,7 @@
 use super::flags::{self, Flags, Spokes};
 use super::font::Font;
 use super::tree::Item;
-use ecad_geom::{Angle, Arc, Chain, Geometry, Nm, Pt, pt};
+use ecad_geom::{Angle, Arc, Geometry, Nm, Pt, pt};
 use ecad_import::board::*;
 use ecad_import::{Level, Report, map_geometry};
 use std::collections::HashMap;
@@ -127,25 +127,25 @@ pub struct Part {
 }
 
 /// Where an arc goes. Zero degrees is on the left, and more is to the left on the screen.
-pub fn arc(center: Pt, size: (Nm, Nm), start: f64, delta: f64) -> Option<Geometry> {
+pub fn arc(center: Pt, size: (Nm, Nm), start: f64, delta: f64) -> Vec<Geometry> {
     let at = |turn: f64| {
         let (y, x) = turn.to_radians().sin_cos();
         center + pt(-(f64::from(size.0) * x).round() as Nm, (f64::from(size.1) * y).round() as Nm)
     };
     if size.0 <= 0 || size.1 <= 0 || delta == 0.0 {
-        return None;
+        return Vec::new();
     }
     let is_whole = delta.abs() >= 359.99;
     if size.0 != size.1 {
         let n = (delta.abs().min(360.0) / 5.0).ceil().max(2.0);
-        let points = (0..=n as usize).map(|i| at(start + delta.clamp(-360.0, 360.0) * i as f64 / n)).collect();
-        return Some(Geometry::Polygon(Chain { closed: is_whole, ..Chain::from_points(points) }));
+        let points: Vec<Pt> = (0..=n as usize).map(|i| at(start + delta.clamp(-360.0, 360.0) * i as f64 / n)).collect();
+        return points.windows(2).map(|w| Geometry::Line(w[0], w[1])).collect();
     }
     if is_whole {
-        return Some(Geometry::Circle { center, radius: size.0 });
+        return vec![Geometry::Circle { center, radius: size.0 }];
     }
     let (start, delta) = if delta < 0.0 { (start + delta, -delta) } else { (start, delta) };
-    Some(Geometry::Arc(Arc { start: at(start), mid: at(start + delta / 2.0), end: at(start + delta) }))
+    vec![Geometry::Arc(Arc { start: at(start), mid: at(start + delta / 2.0), end: at(start + delta) })]
 }
 
 pub fn read(e: &Item) -> Part {
@@ -181,7 +181,7 @@ pub fn read(e: &Item) -> Part {
         } else if i.is("ElementLine") {
             out.drawings.push((Geometry::Line(p(0), p(2)), i.length(4)));
         } else if i.is("ElementArc") {
-            out.drawings.extend(arc(p(0), (i.length(2), i.length(3)), i.number(4), i.number(5)).map(|g| (g, i.length(6))));
+            out.drawings.extend(arc(p(0), (i.length(2), i.length(3)), i.number(4), i.number(5)).into_iter().map(|g| (g, i.length(6))));
         } else if i.is("Attribute") {
             out.more.push((i.text(0).to_owned(), i.text(1).to_owned()));
         }
