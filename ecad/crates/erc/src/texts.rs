@@ -1,7 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Variables in texts that nothing has a value for, and names of fields with stray spaces.
 
-use ecad_say::say;
+use ecad_say::{Said, say};
 use crate::facts::full_uuid;
 use crate::hierarchy::sheet_symbol;
 use crate::report::Report;
@@ -88,7 +88,7 @@ fn text(
             let rest = &raw[i + start.len()..];
             let Some(end) = rest.find('}') else { continue };
             has_reminder = true;
-            r.rate(kind, severity, rest[..end].to_owned(), sheet, at, vec![owner.clone()]);
+            r.rate(kind, severity, Said::name(rest[..end].to_owned()), sheet, at, vec![owner.clone()]);
         }
     }
     if has_reminder {

@@ -1,5 +1,6 @@
 //! Lines, areas and texts.
 
+use ecad_say::say;
 use super::file::{Record, list};
 use super::{Reader, angle, length, offset};
 use crate::design::*;
@@ -63,7 +64,7 @@ impl Reader<'_> {
                 // only for the screen.
                 2 | 11 => continue,
                 other => {
-                    self.skip(&format!("drawings of the kind {other}"));
+                    self.skip(say!("drawings of the kind {other}"));
                     continue;
                 }
             };
@@ -107,7 +108,7 @@ impl Reader<'_> {
                 // Nothing is in it.
                 None if count == 0 => continue,
                 None => {
-                    *self.design.skipped.entry(format!("lines of the kind {code}")).or_default() += 1;
+                    crate::skip(&mut self.design.skipped, say!("lines of the kind {code}"));
                     corner = corner.saturating_add(count);
                     continue;
                 }

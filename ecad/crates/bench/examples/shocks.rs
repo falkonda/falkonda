@@ -30,7 +30,7 @@ fn main() {
         let rest = match bench.run(Work::Normal) {
             Ok(rest) => rest,
             Err(why) => {
-                println!("== {file}: {why}");
+                println!("== {file}: {}", why.english());
                 continue;
             }
         };

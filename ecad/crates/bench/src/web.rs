@@ -421,7 +421,7 @@ impl Cause {
         {
             // One of them is a coil there and the other a capacitor.
             let short = |c: &Cause| match c {
-                Cause::Small(p) => name(*p).into(),
+                Cause::Small(p) => Said::name(name(*p)),
                 c => c.says(name),
             };
             return say!("{} and {} ring with each other", short(a), short(b));

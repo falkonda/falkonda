@@ -9,6 +9,7 @@ mod file;
 mod plate;
 mod shell;
 
+use ecad_say::{Said, say};
 use crate::file::{File, Id, Product};
 use ecad_board::Board;
 use ecad_solid::{Exact, Solid};
@@ -56,34 +57,34 @@ pub struct Written {
 
 impl Written {
     /// For people, a line each.
-    pub fn says(&self) -> Vec<String> {
+    pub fn says(&self) -> Vec<Said> {
         let mut out = Vec::new();
         if !self.has_outline {
-            out.push("The board's edge is not closed, so a box stands in for it".to_owned());
+            out.push(say!("The board's edge is not closed, so a box stands in for it"));
         }
-        for (names, what) in [(&self.missing, "Without a body"), (&self.guessed, "Height is an estimate")] {
-            if !names.is_empty() {
-                out.push(format!("{what}: {}", some(names)));
-            }
+        if !self.missing.is_empty() {
+            out.push(say!("Without a body: {}", some(&self.missing)));
+        }
+        if !self.guessed.is_empty() {
+            out.push(say!("Height is an estimate: {}", some(&self.guessed)));
         }
         if self.bends > 0 {
-            let s = if self.bends == 1 { "bend" } else { "bends" };
-            out.push(format!("Folded at {} {s}. The largest rigid part lies flat, and zero is measured on it", self.bends));
+            out.push(say!("Folded at {} bend. The largest rigid part lies flat, and zero is measured on it|Folded at {} bends. The largest rigid part lies flat, and zero is measured on it", self.bends));
         }
         out.push(match self.from_origin {
-            true => "Zero is the board's drill origin, half way through the board".to_owned(),
-            false => "Zero is the middle of the board, half way through it".to_owned(),
+            true => say!("Zero is the board's drill origin, half way through the board"),
+            false => say!("Zero is the middle of the board, half way through it"),
         });
         out
     }
 }
 
 /// The first few names, and how many more there are.
-fn some(names: &[String]) -> String {
+fn some(names: &[String]) -> Said {
     const MOST: usize = 8;
     match names.len().saturating_sub(MOST) {
-        0 => names.join(", "),
-        more => format!("{} and {more} more", names[..MOST].join(", ")),
+        0 => Said::names(names, ", "),
+        more => say!("{} and {more} more", Said::names(&names[..MOST], ", ")),
     }
 }
 
@@ -297,15 +298,15 @@ fn bent(f: &mut File, zero: Id, board: &Board, space: &Space, folded: &Folded, o
         round[i] = true;
         let m = &c.place;
         let place = Place { axes: m.axes.map(|a| a.map(|v| v as f32)), origin: m.shift.map(|v| v as f32) };
-        out.push(painted(f, zero, &bend.name(), vec![c.item], &slat.space.look, place));
+        out.push(painted(f, zero, bend.name().english(), vec![c.item], &slat.space.look, place));
     }
     for (p, stand) in plates.iter().zip(folded.stand_of(&plates, &how)) {
         if p.strip().is_some_and(|i| round[i]) {
             continue;
         }
         let name = match (p.stiffener, p.strip()) {
-            (Some(i), _) => folded.flex.stiffeners[i].name(),
-            (None, Some(i)) => folded.flex.bends[folded.fold.strips[i].bend].name(),
+            (Some(i), _) => folded.flex.stiffeners[i].name().english().to_owned(),
+            (None, Some(i)) => folded.flex.bends[folded.fold.strips[i].bend].name().english().to_owned(),
             (None, None) if p.is_rigid => "Board".to_owned(),
             (None, None) => "Flexible part".to_owned(),
         };

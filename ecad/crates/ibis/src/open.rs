@@ -1,5 +1,6 @@
 //! IBIS files as makers give them out: alone, or several in a zip.
 
+use ecad_say::word;
 use crate::file::File;
 use std::io::{Cursor, Read};
 use std::path::Path;
@@ -21,7 +22,7 @@ pub struct Opened {
 pub fn open(path: &Path) -> std::io::Result<Opened> {
     let length = std::fs::metadata(path)?.len();
     if length > LARGEST {
-        return Err(std::io::Error::other("this is too large for an IBIS file"));
+        return Err(std::io::Error::other(word!("this is too large for an IBIS file")));
     }
     let bytes = std::fs::read(path)?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

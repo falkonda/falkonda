@@ -82,7 +82,7 @@ impl<'s, 'a> Report<'s, 'a> {
         let [to_have, is] = pair(wanted, actual);
         // For the report. People read `wanted` and `actual` in words of their own.
         let detail = format!("({source} {name} {to_have}; actual {is}{more})");
-        let f = self.add(kind, Some(limit), detail, at, layer, items)?;
+        let f = self.add(kind, Some(limit), Said::name(detail), at, layer, items)?;
         (f.wanted, f.actual) = (Some(wanted), Some(actual));
         Some(f)
     }

@@ -9,6 +9,7 @@ mod shapes;
 #[cfg(test)]
 mod tests;
 
+use ecad_say::{Said, say};
 use crate::design::{Design, Unit};
 use ecad_geom::Vec2;
 use lines::{Lines, Words, number, section};
@@ -109,8 +110,8 @@ pub fn read(data: &[u8]) -> Option<Design> {
 }
 
 impl Reader {
-    fn skip(&mut self, what: &str) {
-        *self.design.skipped.entry(what.to_owned()).or_default() += 1;
+    fn skip(&mut self, what: impl Into<Said>) {
+        crate::skip(&mut self.design.skipped, what.into());
     }
 
     fn settings(&mut self) {
@@ -152,7 +153,7 @@ impl Reader {
             }
             match self.item(&name, kind, &mut w) {
                 Some(item) => self.design.items.push(item),
-                None => self.skip("drawings"),
+                None => self.skip(say!("drawings")),
             }
         }
     }

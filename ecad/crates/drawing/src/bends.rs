@@ -37,7 +37,7 @@ fn inside(s: &mut Sheet, facts: &Facts, flex: &Flex, v: &View) {
         t.area.rings().for_each(|r| s.canvas.ring(&v.all(r), THIN));
         let r = Rect::of(t.area.rings().flatten().copied());
         let [a, b] = [v.at(r.min.vec()), v.at(r.max.vec())];
-        s.canvas.text(&t.name(), [(a[0] + b[0]) / 2.0, b[1] + LETTER], Stand::middle(LETTER));
+        s.canvas.text(t.name().english(), [(a[0] + b[0]) / 2.0, b[1] + LETTER], Stand::middle(LETTER));
     }
     for line in &facts.edge {
         s.canvas.line(&v.all(line), THICK);
@@ -53,7 +53,7 @@ fn inside(s: &mut Sheet, facts: &Facts, flex: &Flex, v: &View) {
         let top = if a[1] < z[1] || (a[1] == z[1] && a[0] > z[0]) { beyond(a, -4.0) } else { beyond(z, 4.0) };
         let is_level = way[1].abs() < 0.3;
         let (at, stand) = if is_level { ([top[0] + 1.0, top[1]], Stand::left(LETTER)) } else { ([top[0], top[1] - LETTER], Stand::middle(LETTER)) };
-        s.canvas.text(&b.name(), at, stand);
+        s.canvas.text(b.name().english(), at, stand);
     }
 }
 
@@ -146,7 +146,7 @@ fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<(String, Table)> {
             let [a, z] = b.line.map(at);
             let side = if b.way.angle < 0.0 { "back" } else { "front" };
             vec![
-                b.name(),
+                b.name().english().to_owned(),
                 format!("{}°", mm(b.way.angle.abs())),
                 side.to_owned(),
                 mm(of(b.radius)),
@@ -168,7 +168,7 @@ fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<(String, Table)> {
             let corner = at(Pt { x: r.min.x, y: r.max.y });
             let film: Option<Nm> = flex.areas.iter().find(|a| touches(&a.area, &t.area)).and_then(|a| Some(a.layup.as_ref()?.thickness));
             vec![
-                t.name(),
+                t.name().english().to_owned(),
                 if t.side == Layer::B_CU { "back" } else { "front" }.to_owned(),
                 t.material.name().to_owned(),
                 mm(of(t.thickness)),
@@ -203,7 +203,7 @@ fn notes(flex: &Flex) -> Vec<String> {
     if !flex.bends.is_empty() {
         out.push("The board is delivered flat. Radius is the inside of the bend. A bend towards the front closes over the front.".to_owned());
     }
-    let moving: Vec<String> = flex.bends.iter().filter(|b| b.way.moves).map(ecad_flex::Bend::name).collect();
+    let moving: Vec<String> = flex.bends.iter().filter(|b| b.way.moves).map(|b| b.name().english().to_owned()).collect();
     if !moving.is_empty() {
         let bend = if moving.len() == 1 { "bends" } else { "bend" };
         out.push(format!("{} {bend} again and again while the board is used. Rolled copper is needed there, with its grain across the bend.", moving.join(", ")));

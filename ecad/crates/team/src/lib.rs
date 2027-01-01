@@ -32,6 +32,7 @@ pub use newer::{Newer, News, of_board, of_design, take_in_board, take_in_design,
 pub use part::id as name_of;
 pub use sync::{Brought, Report};
 
+use ecad_say::{Said, say};
 use ledger::{Known, Ledger, write};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -48,22 +49,29 @@ const SEEN: &str = "seen.json";
 pub enum Error {
     File(PathBuf, std::io::Error),
     /// Something that a person has to know, in a sentence.
-    Told(String),
+    Told(Said),
+}
+
+impl Error {
+    /// The same as it is written, for every language.
+    pub fn said(&self) -> Said {
+        match self {
+            Error::File(path, e) => say!("{}: {}", path.display().to_string(), Said::of(e)),
+            Error::Told(words) => words.clone(),
+        }
+    }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::File(path, e) => write!(f, "{}: {e}", path.display()),
-            Error::Told(words) => f.write_str(words),
-        }
+        f.write_str(self.said().english())
     }
 }
 
 impl std::error::Error for Error {}
 
-impl From<String> for Error {
-    fn from(words: String) -> Error {
+impl From<Said> for Error {
+    fn from(words: Said) -> Error {
         Error::Told(words)
     }
 }
@@ -90,7 +98,7 @@ pub struct Team {
     /// When both were last brought together, in seconds since 1970.
     pub synced: Option<u64>,
     /// Why the shared place could not be reached the last time.
-    pub away: Option<String>,
+    pub away: Option<Said>,
     /// Changes that only this computer has.
     unsent: Vec<String>,
     /// Of the copy, and of the shared place.
@@ -137,7 +145,7 @@ impl Team {
         let found = all.iter().find(|t| t.name == name).or_else(|| all.iter().find(|t| t.name.eq_ignore_ascii_case(name)));
         match found {
             Some(t) => Team::open(&t.folder),
-            None => Err(format!("there is no shared library {name}").into()),
+            None => Err(say!("there is no shared library {name}").into()),
         }
     }
 
@@ -156,7 +164,7 @@ impl Team {
 
     fn read(folder: &Path, lock: Option<File>) -> Result<Team, Error> {
         let card = Ledger::card(folder).map_err(failed(folder))?;
-        let (id, name) = card.ok_or_else(|| Error::Told(format!("{} is no shared library", folder.display())))?;
+        let (id, name) = card.ok_or_else(|| Error::Told(say!("{} is no shared library", folder.display().to_string())))?;
         let read = |name: &str| std::fs::read(folder.join(name)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
         let (here, seen) = (read(HERE).unwrap_or_default(), read(SEEN).unwrap_or_default());
         let text = |name: &str| here[name].as_str().unwrap_or_default().to_owned();
@@ -173,7 +181,7 @@ impl Team {
             is_git: here["git"] == true,
             who: text("who"),
             synced: here["synced"].as_u64(),
-            away: here["away"].as_str().map(str::to_owned),
+            away: here["away"].as_str().map(|w| Said::known(w.to_owned())),
             unsent: here["unsent"].as_array().into_iter().flatten().filter_map(|v| Some(v.as_str()?.to_owned())).collect(),
             seen: [side(&seen["here"]), side(&seen["there"])],
             known: Known::read(&ledger).map_err(failed(&ledger.root))?,
@@ -183,10 +191,10 @@ impl Team {
 
     pub(crate) fn store_state(&self) -> Result<(), Error> {
         if self.lock.is_none() {
-            return Err("this library was only opened to be read".to_owned().into());
+            return Err(say!("this library was only opened to be read").into());
         }
         let here = json!({
-            "address": self.address, "git": self.is_git, "who": self.who, "synced": self.synced, "away": self.away,
+            "address": self.address, "git": self.is_git, "who": self.who, "synced": self.synced, "away": self.away.as_ref().map(Said::english),
             "unsent": self.unsent,
         });
         let side = |s: &Seen| s.iter().map(|(k, (len, time, v))| (k.clone(), json!([len, time, v]))).collect::<serde_json::Map<_, _>>();
@@ -261,9 +269,9 @@ impl Team {
         let mut found: Vec<&PartNow> = parts.iter().filter(is_it).collect();
         found.sort_by_key(|p| !p.is_symbol);
         match found[..] {
-            [] => Err(format!("{} has no part {name}", self.name).into()),
+            [] => Err(say!("{} has no part {name}", self.name).into()),
             [one] => Ok(one.part.clone()),
-            [a, b, ..] if a.is_symbol && b.is_symbol => Err(format!("there are {} and {}: say which", a.id, b.id).into()),
+            [a, b, ..] if a.is_symbol && b.is_symbol => Err(say!("there are {} and {}: say which", a.id, b.id).into()),
             [one, ..] => Ok(one.part.clone()),
         }
     }

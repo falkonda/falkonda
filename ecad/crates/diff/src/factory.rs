@@ -90,7 +90,7 @@ pub fn beside(board: &Board, name: &str, files: &Set) -> Result<Beside, Said> {
         }
     }
     text += ")";
-    let board = Board::parse(text).map_err(|e| Said::from(e.to_string()))?;
+    let board = Board::parse(text).map_err(|e| Said::of(&e))?;
     for (shape, (i, is_own)) in board.shapes.iter().zip(owners) {
         let place = Place { sheet: 0, node: shape.node };
         if is_own { changes[i].new.push(place) } else { changes[i].old.push(place) }

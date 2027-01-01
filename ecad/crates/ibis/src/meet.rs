@@ -4,6 +4,7 @@
 //! becomes what it answers to a short push at each pin, and time is followed step by step: the pins push, and all
 //! that they pushed before comes back. What the silicon holds is worked out exactly, as it is the quickest of all.
 
+use ecad_say::word;
 use crate::buffer::Buffer;
 use ecad_wave::{Branch, Complex, GROUND, Network, Node, Port};
 use std::f64::consts::{PI, TAU};
@@ -61,8 +62,8 @@ pub enum Fault {
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(match self {
-            Fault::Network => "the network can't be worked out",
-            Fault::NoRest => "the pins find no voltage that suits all of them",
+            Fault::Network => word!("the network can't be worked out"),
+            Fault::NoRest => word!("the pins find no voltage that suits all of them"),
         })
     }
 }

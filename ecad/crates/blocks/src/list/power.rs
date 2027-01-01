@@ -1,6 +1,7 @@
 //! Where a board from a list gets its power: a battery with its charger, a plug for more voltage, and the diode that lets
 //! USB step in.
 
+use ecad_say::Said;
 use super::plate::{Bit, Legs, Plate, To, bit, capacitor, net, resistor};
 use crate::Refusal;
 use crate::ready::Ready;
@@ -77,12 +78,12 @@ pub fn battery(from: To, cell: f64, legs: &Legs) -> Result<Ready, Refusal> {
     p.flag(net("CELL+"));
     let below = p.below();
     let check = vec![
-        "Take a cell with a protection circuit in it (most with a plug have one). The charger stops when it is full, but nothing here turns the board off when the cell is empty.".into(),
-        "The charger does not feel how warm the cell is. Don't charge below 0 °C or above 45 °C.".into(),
-        "While a cable is plugged in, a battery that is the wrong way round is not kept off.".into(),
+        Said::same("Take a cell with a protection circuit in it (most with a plug have one). The charger stops when it is full, but nothing here turns the board off when the cell is empty."),
+        Said::same("The charger does not feel how warm the cell is. Don't charge below 0 °C or above 45 °C."),
+        Said::same("While a cable is plugged in, a battery that is the wrong way round is not kept off."),
     ];
     let summary = format!("Battery with charger: {:.0} mA from USB, the board runs from the cable while there is one", 1e3 * amps);
-    Ok(Ready::new("Battery".into(), summary.into(), check, p.d, below))
+    Ok(Ready::new(Said::same("Battery"), Said::name(summary), check, p.d, below))
 }
 
 fn pmos(role: &'static str, why: &str) -> Bit {
@@ -106,8 +107,8 @@ pub fn plug(legs: &Legs) -> Result<Ready, Refusal> {
     p.hang(PLUG, vec![(Bit { top: "1", ..bit("Diode:SMAJ24A", "SMAJ24A", "Diode_SMD:D_SMA", "Surge diode", spike) }, To::Ground)])?;
     p.flag(PLUG);
     let below = p.below();
-    let check = vec!["The plug has no fuse. The power supply should have a limit, as nearly all with a plug do; put a fuse into the cable of a car or lead battery.".into()];
-    Ok(Ready::new("Power plug".into(), "Power input: 7 to 24 V, kept from the wrong way round".into(), check, p.d, below))
+    let check = vec![Said::same("The plug has no fuse. The power supply should have a limit, as nearly all with a plug do; put a fuse into the cable of a car or lead battery.")];
+    Ok(Ready::new(Said::same("Power plug"), Said::same("Power input: 7 to 24 V, kept from the wrong way round"), check, p.d, below))
 }
 
 /// Lets USB feed 5 V while the plug has nothing.
@@ -118,5 +119,5 @@ pub fn usb_diode(legs: &Legs) -> Result<Ready, Refusal> {
     p.hang(VBUS, vec![(schottky(why), FIVE)])?;
     p.hang(FIVE, vec![(capacitor("10uF 16V X5R", "Capacitor", "steadies 5 V"), To::Ground)])?;
     let below = p.below();
-    Ok(Ready::new("USB or plug".into(), "USB takes over while nothing is at the plug".into(), Vec::new(), p.d, below))
+    Ok(Ready::new(Said::same("USB or plug"), Said::same("USB takes over while nothing is at the plug"), Vec::new(), p.d, below))
 }

@@ -16,6 +16,7 @@ mod usb;
 mod volts;
 mod wave;
 
+use ecad_say::word;
 use super::around::{Answer, Burn, Move, Shape, Waits, Why};
 use crate::meter::{Need, Phase};
 use crate::{Pin, Reference, Source, Stop};
@@ -920,28 +921,28 @@ impl Parts {
 
     pub fn misses(&self) -> Vec<&'static str> {
         let all = [
-            (1, "the radio"),
-            (5, "NFC"),
-            (0xF, "the ciphers of the radio"),
-            (0x12, "the counter for turning knobs"),
-            (0x13, "the comparator"),
-            (0x1D, "digital microphones"),
-            (0x25, "I²S"),
-            (0x29, "a flash at QSPI"),
-            (42, "the block for ciphers"),
+            (1, word!("the radio")),
+            (5, word!("NFC")),
+            (0xF, word!("the ciphers of the radio")),
+            (0x12, word!("the counter for turning knobs")),
+            (0x13, word!("the comparator")),
+            (0x1D, word!("digital microphones")),
+            (0x25, word!("I²S")),
+            (0x29, word!("a flash at QSPI")),
+            (42, word!("the block for ciphers")),
         ];
         let mut out: Vec<&str> = all.into_iter().filter(|m| self.missing >> m.0 & 1 != 0).map(|m| m.1).collect();
         if self.buses.iter().any(|b| b.follows) {
-            out.push("SPI and I²C where another one gives the clock");
+            out.push(word!("SPI and I²C where another one gives the clock"));
         }
         if self.needs_library {
-            out.push("Bluetooth, for which Nordic's own library (SoftDevice) would have to be there");
+            out.push(word!("Bluetooth, for which Nordic's own library (SoftDevice) would have to be there"));
         }
         if self.is_far {
-            out.push("a list in the flash for a part that only reaches the memory, so it got zeros");
+            out.push(word!("a list in the flash for a part that only reaches the memory, so it got zeros"));
         }
         if self.pins.is_refused {
-            out.push("P0.09 and P0.10 as pins, as they are for NFC until the program turns that off");
+            out.push(word!("P0.09 and P0.10 as pins, as they are for NFC until the program turns that off"));
         }
         out
     }

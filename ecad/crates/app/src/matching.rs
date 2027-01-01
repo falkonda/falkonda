@@ -1,7 +1,7 @@
 //! The tool that makes tracks longer, so that their signals arrive together. The shapes are found
 //! beside the window, see `matcher.rs`.
 
-use ecad_say::{Say, Said, say};
+use ecad_say::{Said, Say, say};
 use crate::app::{App, STEADY};
 use crate::beside::News;
 use crate::camera::Point;
@@ -127,6 +127,14 @@ impl Matching {
         let shown = self.shown.as_ref();
         let (head, pushed) = (shown.map(|s| &s.head), shown.map(|s| &s.pushed));
         Ghost { head, pushed, hidden: &self.hidden, is_ok: true, is_on: shown.is_some() }
+    }
+}
+
+/// Why lengths have to agree: `USB 2.0 pair`, or the name of a rule.
+fn reason(why: &str) -> Said {
+    match why.strip_suffix(" pair") {
+        Some(kind) => say!("{} pair", Said::known(kind.to_owned())),
+        None => Said::name(why.to_owned()),
     }
 }
 
@@ -926,7 +934,7 @@ impl View<'_> {
             shown.has_goal.then(|| (say!("Should be"), range(want, unit))),
             (!want.why.is_empty()).then(|| match want.why.strip_prefix("rule '") {
                 Some(rule) => (say!("Rule"), Said::name(rule.trim_end_matches('\'').to_owned())),
-                None => (say!("Because it is a"), want.why.clone().into()),
+                None => (say!("Because it is a"), reason(&want.why)),
             }),
             apart.filter(|_| shown.lines.len() > 1).map(|a| (say!("One line is longer by"), say(a))),
         ];

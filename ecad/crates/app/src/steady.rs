@@ -11,7 +11,7 @@ use crate::plot::{self, Plot};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_bench::three;
-use ecad_say::{Said, Word, code, say, word};
+use ecad_say::{word, Word, say, Said, code};
 use ecad_blocks::ready::{CALM, Curves, Looked, Own, SWINGS, Steady, Told, look, make_calm};
 use ecad_schematic::Nets;
 use std::collections::HashMap;
@@ -259,7 +259,7 @@ impl Loops {
             (_, n) => say!("{n} not calm"),
         };
         let mut asked = None;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Loops.name(), &note, "close loop stability") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), Word(Command::Loops.name()), &note, "close loop stability") {
             asked = Some(Asked::Close);
         }
         let found = self.found.take();

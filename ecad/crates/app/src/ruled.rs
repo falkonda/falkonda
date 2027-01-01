@@ -1,7 +1,7 @@
 //! "Rules of this board": sizes of tracks, gaps and vias, net classes, and the limits of the check. Good values are
 //! filled in, each says why it is so, and the page says at once which board house can make them.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{Said, say, Word, word};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::facts::Unit;
@@ -398,7 +398,7 @@ impl Ruled {
                 let mut row = Area { h: theme::BUTTON, ..inner(y) };
                 y += theme::BUTTON + 2.0;
                 let field = row.cut_right(FIELD);
-                ui.text(row, Side::Left, size.name(), body);
+                ui.text(row, Side::Left, Word(size.name()), body);
                 let what = What::Size(ALL_NETS.to_owned(), size);
                 let shown = length(sizes.get(ALL_NETS, size));
                 pressed = self.field(ui, field, what, &Said::name(shown), true, &sizes, unit).or(pressed.take());
@@ -420,7 +420,7 @@ impl Ruled {
                 y += theme::BUTTON + 2.0;
                 let button = row.cut_right(FIELD);
                 if is_chosen {
-                    ui.text(button, Side::Right, "chosen", body.semibold());
+                    ui.text(button, Side::Right, say!("chosen"), body.semibold());
                 } else if verdict != Verdict::Unknown && ui.side_button(&format!("factory {}", f.name), button, say!("Take limits")) {
                     let mut new = sizes.clone();
                     if f.apply(&mut new, sort).is_some() {
@@ -470,10 +470,10 @@ impl Ruled {
                 let mut row = Area { h: theme::BUTTON, ..inner(y) };
                 y += theme::BUTTON + 2.0;
                 let field = row.cut_right(FIELD);
-                ui.text(row, Side::Left, of.name(), body);
+                ui.text(row, Side::Left, Word(of.name()), body);
                 let shown = length(sizes.limit(of).max(0.0));
                 pressed = self.field(ui, field, What::Limit(of), &Said::name(shown), true, &sizes, unit).or(pressed.take());
-                says(ui, &mut y, why_limit(of).to_owned().into(), small);
+                says(ui, &mut y, Said::known(why_limit(of)), small);
             }
             }
             y - at.y
@@ -543,7 +543,7 @@ impl Ruled {
             let mut row = Area { h: theme::BUTTON, ..inner(*y) };
             *y += theme::BUTTON + 2.0;
             let field = row.cut_right(FIELD);
-            ui.text(row, Side::Left, size.name(), body);
+            ui.text(row, Side::Left, Word(size.name()), body);
             let shown = unit.length(sizes.get(&class.name, size) * 1e6);
             let what = What::Size(class.name.clone(), size);
             pressed = self.field(ui, field, what, &Said::name(shown), own.is_some(), sizes, unit).or(pressed);

@@ -2,7 +2,7 @@
 //! board, or below the pages of a circuit. A dropped file is enough. Which channel was where, and when, is found by
 //! itself, and can be said.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Say, Said, Word, say};
 use crate::app::{App, Command, Request};
 use crate::chart::{self, Along, Trace};
 use crate::document::Document;
@@ -405,7 +405,7 @@ impl Beside {
             (None, Some(m)) if self.answer.is_some() => say!("{} long", with_unit(m.span().1 - m.span().0, "s")),
             _ => Said::default(),
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Measured.name(), &note, "close measured") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), Word(Command::Measured.name()), &note, "close measured") {
             return Some(Goal::Close);
         }
         if let Some(r) = &self.running {
@@ -507,7 +507,7 @@ impl Beside {
             for (what, a, b, is_same) in numbers {
                 let mut line = Area::new(at.x, *y, at.w, STEP).inset(14.0, 0.0);
                 *y += STEP;
-                ui.text(line.cut_left(line.w * 0.34), Side::Left, what, small(theme::QUIET));
+                ui.text(line.cut_left(line.w * 0.34), Side::Left, Word(what), small(theme::QUIET));
                 let own = if is_same { small(theme::TEXT) } else { small(theme::WARNING).semibold() };
                 ui.text(line.cut_left(line.w / 2.0), Side::Left, &a, own);
                 ui.text(line, Side::Left, &b, small(theme::TEXT));

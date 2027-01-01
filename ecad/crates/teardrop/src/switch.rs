@@ -1,6 +1,7 @@
 //! Switches teardrops on and off. Each pad and via says in the file whether it wants some, and the
 //! project says it for the ends of tracks, and for pads and vias that come later.
 
+use ecad_say::word;
 use crate::{STYLES, are_made};
 use ecad_board::{Board, Edit, EditError, Footprint, Pad, PadKind, PadShape, Via};
 use ecad_geom::Nm;
@@ -84,13 +85,9 @@ pub enum Refused {
 impl fmt::Display for Refused {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Refused::Old => f.write_str(
-                "this board is from KiCad 7 or older, whose files cannot say what wants teardrops. Save it once in a newer KiCad",
-            ),
-            Refused::Drawn => f.write_str(
-                "the teardrops of this board were made by an older program. Switch them on for the whole board first, \
-                 then new ones take their place",
-            ),
+            Refused::Old => f.write_str(word!("this board is from KiCad 7 or older, whose files cannot say what wants teardrops. Save it once in a newer KiCad")),
+            Refused::Drawn => f.write_str(word!("the teardrops of this board were made by an older program. Switch them on for the whole board first, \
+                 then new ones take their place")),
             Refused::Edit(e) => e.fmt(f),
         }
     }

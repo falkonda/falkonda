@@ -73,7 +73,7 @@ pub struct InSpace {
     folding: Option<Folding>,
     pub(crate) fold: Fold,
     /// What is in the way then, and whether that is only an estimate.
-    in_the_way: Option<Vec<(bool, String)>>,
+    in_the_way: Option<Vec<(bool, Said)>>,
     finder: Option<Finder>,
     shelf: Option<Shelf>,
     /// The board has changed since `space` was made.
@@ -201,7 +201,7 @@ impl InSpace {
     }
 
     /// What touches when the board is folded, and whether that is only an estimate. `None` until all models are read.
-    pub(crate) fn in_the_way(&mut self, board: &Board) -> Option<&[(bool, String)]> {
+    pub(crate) fn in_the_way(&mut self, board: &Board) -> Option<&[(bool, Said)]> {
         let (space, shelf) = (self.space.as_ref()?, self.shelf.as_ref()?);
         let folded = &self.folding.as_ref()?.folded;
         if self.stale || shelf.waiting() > 0 {
@@ -209,7 +209,7 @@ impl InSpace {
         }
         let find = || {
             let all = ecad_space::touching(board, &space.parts, shelf, folded);
-            all.iter().map(|t| (t.is_guess, format!("{}. {}.", t.title(board, folded), t.help(folded)))).collect()
+            all.iter().map(|t| (t.is_guess, say!("{}. {}.", t.title(board, folded), t.help(folded)))).collect()
         };
         Some(self.in_the_way.get_or_insert_with(find))
     }
@@ -1057,13 +1057,13 @@ impl App {
                 if let (true, Some(now)) = (is_mask, painted) {
                     let mut dots = left.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
                     dots.cut_left(26.0 - DOT / 2.0 + 4.0);
-                    let named = usual_masks().find(|m| m.1 == now).map_or(say!("Own colour"), |m| m.0.to_owned().into());
+                    let named = usual_masks().find(|m| m.1 == now).map_or(say!("Own colour"), |m| Said::known(m.0));
                     let mut name = (named, theme::QUIET);
                     for (color, look) in usual_masks() {
                         let place = dots.cut_left(DOT);
                         let r = ui.sense(id(("mask", color)), place);
                         if r.hovered {
-                            name = (color.to_owned().into(), theme::TEXT);
+                            name = (Said::known(color), theme::TEXT);
                         }
                         let [red, green, blue, _] = look;
                         let size = if look == now { 14.0 } else { 12.0 };

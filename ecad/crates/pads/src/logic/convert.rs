@@ -1,6 +1,6 @@
 //! Turns a schematic of PADS Logic into one of ours.
 
-use ecad_say::word;
+use ecad_say::{say, word};
 use super::design::*;
 use super::symbol::{self, Maker, figures, length, place, style};
 use super::nets;
@@ -145,9 +145,9 @@ pub fn convert(name: &str, design: &Design) -> Import {
         report.add(Level::Info, text);
         out.schematic_severities.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     }
-    for (what, count) in &design.skipped {
+    for (what, count) in design.skipped.values() {
         let text = word!("Things in the file that could not be read");
-        report.item(Level::Lost, text, format!("{what} ({count})"));
+        report.item(Level::Lost, text, say!("{what} ({count})"));
     }
     let mut schematic = Schematic {
         grid: None,

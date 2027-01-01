@@ -3,6 +3,7 @@
 //! From the hardware design guidelines of Espressif for the ESP32-C3, C6 and S3 (docs.espressif.com, page "Schematic
 //! Checklist") and "Hardware design with RP2040" of Raspberry Pi (pages 7 to 11), read on 2026-12-31.
 
+use ecad_say::Said;
 use super::plate::{Bit, Legs, Plate, To, V33, bit, capacitor, net, resistor};
 use crate::Refusal;
 use crate::ready::Ready;
@@ -255,7 +256,7 @@ pub fn page(brain: &Brain, given: &[Given], legs: &Legs) -> Result<Ready, Refusa
                 p.hang(V33, vec![(resistor("10k", "Start resistor", why), net(name))])?;
             }
             usb("22", "damps the edges on the data line of USB. The maker suggests to begin with 22 or 33 ohm", &mut p)?;
-            check.push("Leave the end of the module with the antenna at the edge of the board, without copper below and beside it.".into());
+            check.push(Said::same("Leave the end of the module with the antenna at the edge of the board, without copper below and beside it."));
         }
         Kind::Rp2040 => {
             let v11 = To::Supply("power:+1V1");
@@ -315,5 +316,5 @@ pub fn page(brain: &Brain, given: &[Given], legs: &Legs) -> Result<Ready, Refusa
     let below = p.below();
     let radio = if brain.name.starts_with("ESP32") { " with Wi-Fi and Bluetooth" } else { "" };
     let summary = format!("{}: the processor{radio}, with all that it needs to start and to take a program over USB", brain.name);
-    Ok(Ready::new(format!("Processor {}", brain.name).into(), summary.into(), check, p.d, below))
+    Ok(Ready::new(Said::name(format!("Processor {}", brain.name)), Said::name(summary), check, p.d, below))
 }

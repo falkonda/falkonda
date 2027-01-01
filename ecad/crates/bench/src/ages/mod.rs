@@ -486,7 +486,7 @@ fn told(view: &View, part: u32, wears: Wears) -> Result<Told, Said> {
                 let by = if row.is_usual || is_hint { By::Usual } else { By::Library };
                 let from = match is_hint {
                     true => say!("only by the name of its footprint: {}", row.source),
-                    false => row.source.into(),
+                    false => Said::same(row.source),
                 };
                 Some(Told { figures: figures.clone(), is_mean: false, by, from })
             }

@@ -221,11 +221,11 @@ impl Edit<'_> {
             }
             Vary::Setting(setting, on) => {
                 let Some(word) = word(setting) else {
-                    let why = "only the schematic can leave a part off the board";
+                    let why = word!("only the schematic can leave a part off the board");
                     return Err(EditError::Unsupported(footprint, why));
                 };
                 if setting == Setting::InSimulation && !has_simulation {
-                    let why = "this file cannot say what is left out of simulations";
+                    let why = word!("this file cannot say what is left out of simulations");
                     return Err(EditError::Unsupported(footprint, why));
                 }
                 let attributes = doc.find(footprint, "attr");
@@ -241,7 +241,7 @@ impl Edit<'_> {
                 }
             }
             Vary::Field(name, _) if name == "Reference" => {
-                let why = "parts have one name in all variants";
+                let why = word!("parts have one name in all variants");
                 return Err(EditError::Unsupported(footprint, why));
             }
             Vary::Field(name, value) => {
@@ -305,7 +305,7 @@ impl Edit<'_> {
             return Ok(());
         }
         if from < OLDEST_TO_RAISE {
-            let why = "this needs a file of KiCad 8 or newer: save it there once";
+            let why = word!("this needs a file of KiCad 8 or newer: save it there once");
             return Err(EditError::Unsupported(root, why));
         }
         let doc = &self.board.doc;
@@ -320,7 +320,7 @@ impl Edit<'_> {
             }
         }
         if let Some(&pad) = delays.first().filter(|_| from <= LAST_SMALL_DELAYS) {
-            let why = "this file has delays in an old form: save it with KiCad 10 once";
+            let why = word!("this file has delays in an old form: save it with KiCad 10 once");
             return Err(EditError::Unsupported(pad, why));
         }
         if from < since::NO_FILL_PEN {

@@ -59,8 +59,8 @@ pub struct Bend {
 }
 
 impl Bend {
-    pub fn name(&self) -> String {
-        format!("Bend {}", self.number)
+    pub fn name(&self) -> Said {
+        say!("Bend {}", self.number)
     }
 
     /// Along the line and across it, each of length 1. Across points to the right of the line, as the board lies
@@ -105,8 +105,8 @@ pub struct Stiffener {
 }
 
 impl Stiffener {
-    pub fn name(&self) -> String {
-        format!("Stiffener {}", self.number)
+    pub fn name(&self) -> Said {
+        say!("Stiffener {}", self.number)
     }
 }
 

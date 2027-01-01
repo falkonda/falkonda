@@ -88,7 +88,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         As::Step => {
             let w = ecad_step::write(board, &space, &shelf, &name, &time, Default::default());
             ecad_save::write(&file, &w.text)?;
-            let mut says: Vec<Said> = w.says().into_iter().map(Said::from).collect();
+            let mut says: Vec<Said> = w.says();
             // The last line is only where zero is.
             says.pop();
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
@@ -96,7 +96,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         As::Pdf => {
             let w = ecad_u3d::write(board, &space, &shelf, &name, &time[..10], Default::default());
             ecad_save::write(&file, &w.pdf)?;
-            let mut says: Vec<Said> = w.says().into_iter().map(Said::from).collect();
+            let mut says: Vec<Said> = w.says();
             says.push(say!("Adobe Acrobat Reader turns it. Other programs show a still picture"));
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }

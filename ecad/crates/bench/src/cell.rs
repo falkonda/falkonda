@@ -54,7 +54,7 @@ impl Bench<'_> {
 
     /// The first supply that gets too low while the battery at an input goes down from `usual` to `empty` volts, found to
     /// a `step`.
-    pub(crate) fn fade(&self, most: &State, i: usize, [empty, usual]: [f64; 2], step: f64) -> Result<Option<Fades>, String> {
+    pub(crate) fn fade(&self, most: &State, i: usize, [empty, usual]: [f64; 2], step: f64) -> Result<Option<Fades>, Said> {
         // The battery itself gets lower, which is no fault.
         let mut watched: Vec<_> = self.supplies(most);
         watched.retain(|s| {

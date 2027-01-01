@@ -67,7 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("Not simulated: {what}.");
     }
     if let Some((at, fault)) = arm.trouble {
-        eprintln!("{fault} at {at:#x}.");
+        eprintln!("{} at {at:#x}.", fault.said().english());
     }
     Ok(())
 }

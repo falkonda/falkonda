@@ -125,7 +125,7 @@ impl Found {
             Ok(bytes)
         });
         match read {
-            Ok(bytes) if bytes.len() as u64 == LARGEST => self.leave(&name, TOO_LARGE),
+            Ok(bytes) if bytes.len() as u64 == LARGEST => self.leave(&name, Said::known(TOO_LARGE)),
             Ok(bytes) => {
                 self.add_at(&name, &bytes, depth);
                 // Libraries of the same name can be in several folders.
@@ -133,7 +133,7 @@ impl Found {
                     piece.0 = path.to_string_lossy().into_owned();
                 }
             }
-            Err(e) => self.leave(&name, e.to_string()),
+            Err(e) => self.leave(&name, Said::of(&e)),
         }
     }
 
@@ -317,7 +317,7 @@ impl Found {
         }
         for i in 0..zip.len() {
             if self.size > MOST_IN_ALL {
-                return self.leave(file, TOO_LARGE);
+                return self.leave(file, Said::known(TOO_LARGE));
             }
             let mut content = Vec::new();
             let entry = zip.by_index(i).and_then(|f| Ok((f.name()?.into_owned(), f)));
@@ -325,7 +325,7 @@ impl Found {
                 Ok((name, f)) if f.is_dir() || !is_of_use(&name) => continue,
                 Ok((name, f)) => {
                     let read = f.take(LARGEST).read_to_end(&mut content);
-                    let read = read.map_err(|e| Said::from(e.to_string()));
+                    let read = read.map_err(|e| Said::of(&e));
                     (
                         name,
                         read.and_then(|n| {
@@ -333,7 +333,7 @@ impl Found {
                         }),
                     )
                 }
-                Err(e) => (format!("file {}", i + 1), Err(e.to_string().into())),
+                Err(e) => (format!("file {}", i + 1), Err(Said::of(&e))),
             };
             let name = format!("{file}/{name}");
             match read {
@@ -344,7 +344,7 @@ impl Found {
     }
 
     fn add_symbols(&mut self, file: &str, text: String) -> Result<(), Said> {
-        let library = SymbolLibrary::parse("", Path::new(file), text).map_err(|e| e.to_string())?;
+        let library = SymbolLibrary::parse("", Path::new(file), text).map_err(|e| Said::of(&e))?;
         for name in library.names() {
             match library.symbol(name) {
                 Ok(symbol) => {
@@ -353,14 +353,14 @@ impl Found {
                         self.symbols.insert(name.to_owned(), symbol.doc);
                     }
                 }
-                Err(e) => self.leave(file, e.to_string()),
+                Err(e) => self.leave(file, Said::of(&e)),
             }
         }
         Ok(())
     }
 
     fn add_footprint(&mut self, file: &str, text: String) -> Result<(), Said> {
-        let doc = Doc::parse(text).map_err(|e| e.to_string())?;
+        let doc = Doc::parse(text).map_err(|e| Said::of(&e))?;
         let root = doc.root();
         if !matches!(doc.head(root), Some("footprint" | "module")) {
             return Err(say!("Holds no footprint"));

@@ -73,7 +73,7 @@ fn both_lines_of_a_pair_or_none() {
     let led = r#"(segment (start 10 19.55) (end 20 19.55) (width 0.2) (layer "In4.Cu") (net "/LED"))"#;
     let p = plan(&board(0.5, led), &at(16.0));
     let of = |x: i32, y: i32| p.stubs.iter().find(|s| (s.at.x, s.at.y) == (x * 1_000_000, y * 1_000_000)).unwrap();
-    assert_eq!(of(15, 20).verdict, Verdict::NoRoom(inner(4), "a track of /LED".to_owned()));
+    assert_eq!(of(15, 20).verdict, Verdict::NoRoom(inner(4), "a track of /LED".into()));
     assert_eq!(of(15, 21).verdict, Verdict::Pair("/PCIE_TX0_P".to_owned()));
     assert_eq!((of(55, 20).verdict.clone(), of(55, 21).verdict.clone()), (Verdict::Drill, Verdict::Drill));
     // On a layer that the drill doesn't reach, it is not in the way.

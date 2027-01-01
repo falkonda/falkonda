@@ -171,7 +171,7 @@ impl App {
         let by = match offsets(&things, way, grid) {
             Ok(by) => by,
             Err(why) => {
-                let words = Said::from(why.to_string()).large();
+                let words = Said::of(&why).large();
                 return self.tell(say!("{words}. Unlock them, or select others"), true);
             }
         };

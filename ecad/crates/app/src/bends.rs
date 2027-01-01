@@ -2,7 +2,7 @@
 //! board, flat or in 3D, so that one sees what each choice does. What one draws here are rule areas with names, so the
 //! board stays one that KiCad knows, and all that moves and deletes areas works on them, too.
 
-use ecad_say::{Said, Say, say, word};
+use ecad_say::{word, say, Said, Word, Say};
 use crate::app::{App, Command};
 use crate::camera::Point;
 use crate::document::{Document, Target};
@@ -390,7 +390,7 @@ impl App {
             around(ui, &s.area, 1.0, paint(Some(s.node)));
             let b = s.area.bounds();
             let (low, high) = (on(b.min), on(b.max));
-            name(ui, [(low[0] + high[0]) / 2.0, low[1].max(high[1]) + 12.0], &Said::name(s.name()), paint(Some(s.node)));
+            name(ui, [(low[0] + high[0]) / 2.0, low[1].max(high[1]) + 12.0], &s.name(), paint(Some(s.node)));
         }
         let bend = |ui: &mut Ui, line: [Pt; 2], width: Nm, words: &Said, color: theme::Color| {
             let way = line[1].vec() - line[0].vec();
@@ -575,7 +575,7 @@ struct Page<'a> {
     /// How far the board is folded, if it is seen in 3D.
     fold: Option<f64>,
     /// See [`crate::space::InSpace::in_the_way`].
-    in_the_way: Option<&'a [(bool, String)]>,
+    in_the_way: Option<&'a [(bool, Said)]>,
     unit: Unit,
     typing: Option<(What, Line)>,
     pressed: Option<Pressed>,
@@ -631,7 +631,7 @@ impl Page<'_> {
 
     fn show(&mut self, ui: &mut Ui, area: Area) {
         let mut rest = area;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), LABEL, "", "close flexible parts") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), Word(LABEL), "", "close flexible parts") {
             self.press(Pressed::Close);
         }
         self.hear(ui);
@@ -717,7 +717,7 @@ impl Page<'_> {
         }
         for b in &flex.bends {
             let note = say!("{}, {}", turn(&b.way), Said::measure(self.length(b.radius)));
-            if self.line(flow, b.node, &Said::name(b.name()), note) {
+            if self.line(flow, b.node, &b.name(), note) {
                 self.bend(flow, b);
             }
         }
@@ -726,7 +726,7 @@ impl Page<'_> {
         }
         for s in &flex.stiffeners {
             let note = say!("{} {}", Said::known(s.material.name()), Said::measure(self.length(s.thickness)));
-            if self.line(flow, s.node, &Said::name(s.name()), note) {
+            if self.line(flow, s.node, &s.name(), note) {
                 self.stiffener(flow, s);
             }
         }
@@ -865,7 +865,7 @@ impl Page<'_> {
     fn stiffener(&mut self, flow: &mut Flow, s: &Stiffener) {
         flow.gap(4.0);
         let row = flow.row(theme::BUTTON + 4.0);
-        let materials = Material::ALL.map(|m| (m.name().to_owned(), m));
+        let materials = Material::ALL.map(|m| (Word(m.name()), m));
         if let Some(material) = flow.ui.one_of("made of", row, &materials, s.material) {
             let near = material.sizes().iter().min_by_key(|t| (**t - s.thickness).abs());
             self.press(Pressed::Stiffener(s.node, s.side, material, near.copied().unwrap_or(s.thickness)));
@@ -916,7 +916,7 @@ impl Page<'_> {
             let color = if f.severity == Severity::Error { theme::ERROR } else { theme::WARNING };
             flow.words(&f.text, theme::SMALL, color);
             if let Some(repair) = &f.repair
-                && flow.button(&format!("repair {i}"), repair.title())
+                && flow.button(&format!("repair {i}"), Word(repair.title()))
             {
                 self.press(Pressed::Repair(i));
             }

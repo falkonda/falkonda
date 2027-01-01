@@ -121,7 +121,7 @@ fn a_bend_goes_straight_across() {
     let flex = Flex::of(&b);
     let bend = &flex.bends[0];
     // Ten times 0.141 mm, rounded up.
-    assert_eq!((bend.radius, bend.name().as_str()), (1_500_000, "Bend 1"));
+    assert_eq!((bend.radius, bend.name().english()), (1_500_000, "Bend 1"));
     assert_eq!(b.zones.iter().filter(|z| z.name == "Bend 1: 90° up, radius 1.5 mm").count(), 1);
     // A quarter of a circle through the middle of the sheet.
     let long = std::f64::consts::FRAC_PI_2 * 1.5705;

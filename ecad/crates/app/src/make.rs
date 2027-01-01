@@ -1,7 +1,7 @@
 //! Writes the files that a board house needs. Shows first what they will hold, and what does not
 //! look finished yet.
 
-use ecad_say::{Said, Word, say};
+use ecad_say::{Word, Said, say};
 use crate::parts::{FAULT, answered};
 use crate::app::{App, Command, Request};
 use crate::facts::Unit;
@@ -412,7 +412,7 @@ impl App {
                 }
                 let color = if s.can() { theme::QUIET } else { theme::WARNING };
                 ui.text(row, Side::Right, Word(s.word()), text(theme::BODY, color));
-                ui.text(row, Side::Left, name, body);
+                ui.text(row, Side::Left, Word(name), body);
                 for (i, (p, is_no, told)) in points.iter().enumerate().filter(|_| is_open) {
                     let mut place = rest.cut_top(told.height);
                     place.cut_left(18.0);
@@ -443,7 +443,7 @@ impl App {
                 let mut row = rest.cut_top(ROW);
                 for name in pair {
                     let place = row.cut_left(rest.w / 2.0);
-                    if ui.check(&format!("column {name}"), place, name, columns.contains(name)) {
+                    if ui.check(&format!("column {name}"), place, Word(name), columns.contains(name)) {
                         column = Some((*name).clone());
                     }
                 }

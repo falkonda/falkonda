@@ -10,6 +10,7 @@ mod sheet;
 #[cfg(test)]
 mod tests;
 
+use ecad_say::word;
 use board::Converted;
 use document::{Document, File, Kind};
 use ecad_import::{Import, Level, PageNames, Severity, join};
@@ -31,7 +32,7 @@ pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     let (first, others) = all.split_first()?;
     let mut out = read_design(name, first);
     for b in &file.broken {
-        out.report.item(Level::Lost, "Files that could not be read", b.as_str());
+        out.report.item(Level::Lost, word!("Files that could not be read"), b.as_str());
     }
     let mut names = PageNames::default();
     names.take(name);
@@ -160,15 +161,15 @@ fn add_schematic(out: &mut Import, sheets: &[&Document], board: Option<&mut Conv
             }
         }
         (Some(_), Err(e)) => {
-            let text = "The board and the schematic could not be compared";
+            let text = word!("The board and the schematic could not be compared");
             report.item(Level::Lost, text, e);
         }
         (None, _) => {
-            let text = "The footprints of the parts are not in the file, only their names. Each part has the name in its field \"Package\"";
+            let text = word!("The footprints of the parts are not in the file, only their names. Each part has the name in its field \"Package\"");
             report.add(Level::Changed, text);
         }
     }
-    let text = "EasyEDA does not tell pins that give power from those that take it, so the check for power inputs without a supply is off";
+    let text = word!("EasyEDA does not tell pins that give power from those that take it, so the check for power inputs without a supply is off");
     report.add(Level::Info, text);
     out.schematic_severities.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     out.report.append(report);
@@ -178,7 +179,7 @@ fn add_board(out: &mut Import, mut c: Converted) {
     c.board.repair_edge().tell(&mut c.report);
     c.board.allow_mask_bridges();
     c.board.center_on_page();
-    let text = "EasyEDA does not check the silkscreen, nor how near holes and copper are to each other and to the board's edge. These checks are off, and can be turned on in the board setup";
+    let text = word!("EasyEDA does not check the silkscreen, nor how near holes and copper are to each other and to the board's edge. These checks are off, and can be turned on in the board setup");
     c.report.add(Level::Info, text);
     for kind in ["silk_over_copper", "silk_overlap", "silk_edge_clearance"] {
         out.severities.push((kind.to_owned(), Severity::Ignore));

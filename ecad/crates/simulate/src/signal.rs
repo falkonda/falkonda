@@ -330,7 +330,7 @@ impl<'a> Finder<'a> {
             plain.push(')');
             rest = &inside[end + 1..];
         }
-        Ok(Signal { expr: Expr::parse(&plain)?, leaves })
+        Ok(Signal { expr: Expr::parse(&plain).map_err(Said::name)?, leaves })
     }
 }
 

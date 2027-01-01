@@ -208,7 +208,7 @@ impl<'s, 'a> Check<'_, 's, 'a> {
         }
         let [none, _] = pair(0, hit.distance);
         let detail = format!("({} clearance {none}; actual < 0)", limit.title());
-        self.report.add(Kind::HoleClearance, Some(&limit), detail, hit.at, Some(self.layer()), &items);
+        self.report.add(Kind::HoleClearance, Some(&limit), Said::name(detail), hit.at, Some(self.layer()), &items);
     }
 
     /// A pad and another one, or a text.

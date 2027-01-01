@@ -4,6 +4,7 @@
 //! known loads. From these follows how much of each half is on at every moment of an edge (Muranyi's two equations),
 //! and with that what the pin does into any other load.
 
+use ecad_say::word;
 use crate::curve::Curve;
 use crate::file::{Corner, File, Model, Slope, Three, Wave};
 
@@ -50,9 +51,9 @@ pub enum Flaw {
 impl std::fmt::Display for Flaw {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(match self {
-            Flaw::Listens => "this model only listens",
-            Flaw::NoCurrents => "this model has no currents in the file",
-            Flaw::NoSpeed => "this model does not say how quick it is",
+            Flaw::Listens => word!("this model only listens"),
+            Flaw::NoCurrents => word!("this model has no currents in the file"),
+            Flaw::NoSpeed => word!("this model does not say how quick it is"),
         })
     }
 }

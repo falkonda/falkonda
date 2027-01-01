@@ -9,6 +9,7 @@
 //!
 //! **Switched off as long as [`SIGNERS`] is empty.**
 
+use ecad_say::say;
 use crate::{Result, Version};
 use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED, ED25519, UnparsedPublicKey};
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -34,9 +35,9 @@ const END: &str = "-----END SSH SIGNATURE-----";
 pub fn list(repository: &str, version: Version, files: &[&Path]) -> Result<String> {
     let mut out = head(repository, version);
     for file in files {
-        let name = file.file_name().and_then(|n| n.to_str()).ok_or("a file without a name")?;
+        let name = file.file_name().and_then(|n| n.to_str()).ok_or(say!("a file without a name"))?;
         if name.contains(['\n', '\r']) {
-            return Err(format!("{name:?} cannot stand in a list").into());
+            return Err(say!("{name:?} cannot stand in a list").into());
         }
         let mut hash = Sha256::new();
         std::io::copy(&mut std::fs::File::open(file)?, &mut hash)?;
@@ -61,13 +62,13 @@ pub fn check(
     file: &str,
 ) -> Result<String> {
     if !signatures.split_inclusive(END).any(|one| is_signed(signers, list, one)) {
-        return Err(format!("The signature of version {version} is not Falkonda's, so it is not used").into());
+        return Err(say!("The signature of version {version} is not Falkonda's, so it is not used").into());
     }
     let files = list
         .strip_prefix(&head(repository, version))
-        .ok_or(format!("The signature is not for version {version}, so it is not used"))?;
+        .ok_or(say!("The signature is not for version {version}, so it is not used"))?;
     let sum = files.lines().filter_map(|l| l.split_once("  ")).find(|(_, name)| *name == file);
-    let (sum, _) = sum.ok_or(format!("The signature of version {version} leaves out {file}, so it is not used"))?;
+    let (sum, _) = sum.ok_or(say!("The signature of version {version} leaves out {file}, so it is not used"))?;
     Ok(sum.to_owned())
 }
 

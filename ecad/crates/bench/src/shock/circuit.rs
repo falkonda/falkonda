@@ -1,5 +1,6 @@
 //! Small circuits for what is over in a millionth of a second, and how they are solved.
 
+use ecad_say::Said;
 use crate::capacitor::Make;
 use ecad_sim::{Error, Method, Samples, Simulation};
 use ecad_spice::{Dialect, Netlist};
@@ -97,28 +98,28 @@ pub(crate) struct Run {
 }
 
 /// Lets a circuit run from rest on, for so many seconds.
-pub(crate) fn solve(text: &str, seconds: f64, volts: &[&str], amps: &[&str]) -> Result<Run, String> {
+pub(crate) fn solve(text: &str, seconds: f64, volts: &[&str], amps: &[&str]) -> Result<Run, Said> {
     let step = seconds / 500.0;
     let text = format!("{text}.options rshunt=1e9\n.tran {step:e} {seconds:e} 0 {step:e}\n.end\n");
-    let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
-    let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+    let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| Said::name(e.to_string()))?;
+    let mut simulation = Simulation::new(&netlist).map_err(|e| e.said())?;
     let options = simulation.options_mut();
     options.method = Method::Gear;
     // Thousands of volts for some nanoseconds: nobody needs a millionth of one.
     (options.vntol, options.abstol, options.reltol) = (1e-4, 1e-6, 2e-3);
     let mut probes = Vec::new();
     for node in volts.iter().filter(|n| **n != "0") {
-        probes.push(simulation.voltage(node).ok_or_else(|| format!("no node {node}"))?);
+        probes.push(simulation.voltage(node).ok_or_else(|| Said::name(format!("no node {node}")))?);
     }
     for name in amps {
-        probes.push(simulation.current(name).ok_or_else(|| format!("no element {name}"))?);
+        probes.push(simulation.current(name).ok_or_else(|| Said::name(format!("no element {name}")))?);
     }
-    let analysis = netlist.analyses().map_err(|e| e.to_string())?;
-    let analysis = analysis.into_iter().next().ok_or("no analysis")?;
+    let analysis = netlist.analyses().map_err(|e| Said::name(e.to_string()))?;
+    let analysis = analysis.into_iter().next().ok_or(Said::same("no analysis"))?;
     let results = match simulation.run(&analysis, &probes, &mut |_| true) {
         Ok(results) => results,
-        Err(Error::Partly(why, _)) => return Err(why.to_string()),
-        Err(why) => return Err(why.to_string()),
+        Err(Error::Partly(why, _)) => return Err(why.said()),
+        Err(why) => return Err(why.said()),
     };
     let mut samples = results.samples.into_iter().map(|s| match s {
         Samples::Real(values) => values,

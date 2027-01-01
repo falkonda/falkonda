@@ -215,8 +215,8 @@ impl Design {
     fn is_free(&self, name: &str) -> Result<(), EditError> {
         let taken = self.variants().iter().any(|v| v.name.to_lowercase() == name.to_lowercase());
         let why = match () {
-            _ if name.trim().is_empty() => "a variant needs a name",
-            _ if taken => "there is a variant of this name already",
+            _ if name.trim().is_empty() => word!("a variant needs a name"),
+            _ if taken => word!("there is a variant of this name already"),
             _ => return Ok(()),
         };
         Err(EditError::Unsupported(self.pages[0].1.doc.root(), why))
@@ -416,7 +416,7 @@ impl Edit<'_> {
                 let (word, opposite) = word(setting);
                 let is_box = doc.head(item) == Some("sheet");
                 if is_box && matches!(setting, Setting::OnBoard | Setting::InPositionFiles) {
-                    let why = "files cannot say this about a sheet in a variant";
+                    let why = word!("files cannot say this about a sheet in a variant");
                     return Err(EditError::Unsupported(item, why));
                 }
                 // What is not in the file is yes, but for the opposites.
@@ -465,7 +465,7 @@ impl Edit<'_> {
         match self.page.version {
             VARIANTS.. => return Ok(()),
             ..OLDEST_TO_RAISE => {
-                let why = "variants need a file of KiCad 8 or newer: save it there once";
+                let why = word!("variants need a file of KiCad 8 or newer: save it there once");
                 return Err(EditError::Unsupported(item, why));
             }
             _ => {}

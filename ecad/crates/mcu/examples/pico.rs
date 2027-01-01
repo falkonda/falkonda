@@ -11,7 +11,7 @@ fn main() {
     let last: f64 = args.get(1).map_or(1.0, |s| s.parse().expect("seconds"));
     let mut types = args.get(2).map(|t| t.replace("\\n", "\r\n").replace("\\x04", "\x04"));
     let firmware = open(file.as_ref()).unwrap_or_else(|e| panic!("{e}"));
-    let mut core = Chip::Pico.start(&firmware, Some(12e6)).unwrap_or_else(|e| panic!("{e}"));
+    let mut core = Chip::Pico.start(&firmware, Some(12e6)).unwrap_or_else(|e| panic!("{}", e.english()));
     let shows = std::env::var("PINS").is_ok();
     core.watch(if shows { (1 << 30) - 1 } else { 0 });
     let begun = std::time::Instant::now();

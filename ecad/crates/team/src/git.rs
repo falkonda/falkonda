@@ -2,6 +2,7 @@
 //! too. So it never has to merge there: it takes what is newest, adds what is missing, and tries again if others were
 //! quicker.
 
+use ecad_say::{Said, say};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::io::Read;
@@ -29,7 +30,7 @@ pub(crate) fn is_address(address: &str) -> bool {
 }
 
 /// Runs git without ever asking a person something, and ends it if it takes too long.
-fn git<S: AsRef<OsStr>>(folder: &Path, words: &[S], longest: Duration) -> Result<String, String> {
+fn git<S: AsRef<OsStr>>(folder: &Path, words: &[S], longest: Duration) -> Result<String, Said> {
     let mut command = Command::new("git");
     command.arg("-C").arg(folder).args(["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]);
     command.args(words).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -48,8 +49,8 @@ fn git<S: AsRef<OsStr>>(folder: &Path, words: &[S], longest: Duration) -> Result
         command.creation_flags(0x0800_0000);
     }
     let mut child = command.spawn().map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => "git is not installed on this computer".to_owned(),
-        _ => format!("git cannot be started: {e}"),
+        std::io::ErrorKind::NotFound => say!("git is not installed on this computer"),
+        _ => say!("git cannot be started: {e}"),
     })?;
     let all = |from: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
@@ -63,12 +64,12 @@ fn git<S: AsRef<OsStr>>(folder: &Path, words: &[S], longest: Duration) -> Result
     let start = Instant::now();
     let mut pause = Duration::from_millis(2);
     let status = loop {
-        match child.try_wait().map_err(|e| e.to_string())? {
+        match child.try_wait().map_err(|e| Said::of(&e))? {
             Some(status) => break status,
             None if start.elapsed() > longest => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("the server does not answer".to_owned());
+                return Err(say!("the server does not answer"));
             }
             None => std::thread::sleep(pause),
         }
@@ -80,22 +81,22 @@ fn git<S: AsRef<OsStr>>(folder: &Path, words: &[S], longest: Duration) -> Result
     }
     let is_word = |l: &&str| l.starts_with("fatal:") || l.starts_with("error:") || l.contains("denied");
     let why = wrong.lines().find(is_word).or(wrong.lines().last()).unwrap_or("no reason given");
-    Err(format!("git says: {}", why.trim_start_matches("fatal: ").trim_start_matches("error: ")))
+    Err(say!("git says: {}", why.trim_start_matches("fatal: ").trim_start_matches("error: ")))
 }
 
-pub(crate) fn clone(address: &str, to: &Path) -> Result<(), String> {
+pub(crate) fn clone(address: &str, to: &Path) -> Result<(), Said> {
     let above = to.parent().unwrap_or(Path::new("."));
     git(above, &[OsStr::new("clone"), OsStr::new("-q"), OsStr::new("--"), OsStr::new(address), to.as_os_str()], FOR_ALL).map(drop)
 }
 
-fn branch(clone: &Path) -> Result<String, String> {
+fn branch(clone: &Path) -> Result<String, Said> {
     Ok(git(clone, &["symbolic-ref", "--short", "HEAD"], USUAL)?.trim().to_owned())
 }
 
 /// Makes the clone as the server is now. A repository without any commit is as good as one.
-pub(crate) fn fetch(clone: &Path) -> Result<(), String> {
+pub(crate) fn fetch(clone: &Path) -> Result<(), Said> {
     if !clone.join(".git").exists() {
-        return Err("its clone on this computer is gone. Leave the library and join it again".to_owned());
+        return Err(say!("its clone on this computer is gone. Leave the library and join it again"));
     }
     git(clone, &["fetch", "-q", "origin"], FOR_ALL)?;
     let there = format!("origin/{}", branch(clone)?);
@@ -107,7 +108,7 @@ pub(crate) fn fetch(clone: &Path) -> Result<(), String> {
 }
 
 /// Sends all that is new in the clone. `false` if somebody else was quicker.
-pub(crate) fn push(clone: &Path, who: &str, line: &str) -> Result<bool, String> {
+pub(crate) fn push(clone: &Path, who: &str, line: &str) -> Result<bool, Said> {
     git(clone, &["add", "-A"], USUAL)?;
     let branch = branch(clone)?;
     if !git(clone, &["status", "--porcelain"], USUAL)?.trim().is_empty() {

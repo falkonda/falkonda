@@ -37,6 +37,6 @@ pub fn run(file: &str, out: &str, words: &[&str]) -> crate::Outcome {
     let size = done.pdf.len() as f64 / 1e6;
     println!("wrote {}: the board and {} parts, {} triangles, {size:.1} MB", out.display(), done.parts, done.triangles);
     println!("  To turn it, open it in Adobe Acrobat Reader and click the picture. Other programs show a still picture");
-    done.says().iter().for_each(|l| println!("  {l}"));
+    done.says().iter().for_each(|l| println!("  {}", l.english()));
     Ok(ExitCode::SUCCESS)
 }

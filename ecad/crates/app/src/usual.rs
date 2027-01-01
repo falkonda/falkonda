@@ -1,6 +1,6 @@
 //! Footprints for all parts that have none, without asking for each of them.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{say, Said, Word, word};
 use crate::app::{App, Command};
 use crate::shelf::{self, Fit};
 use crate::theme;
@@ -89,7 +89,7 @@ impl App {
                     self.ui.fill(place, 0.0, theme::HOVER);
                 }
                 let ink = if is_held { self.ui.light.ink() } else { theme::TEXT };
-                self.ui.text(place.inset(theme::PADDING, 0.0), Side::Left, name, text(theme::BODY, ink));
+                self.ui.text(place.inset(theme::PADDING, 0.0), Side::Left, Word(name), text(theme::BODY, ink));
                 if r.clicked {
                     self.take_part(part);
                 }

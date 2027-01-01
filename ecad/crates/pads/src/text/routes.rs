@@ -1,5 +1,6 @@
 //! Nets with their tracks, poured copper and test points.
 
+use ecad_say::say;
 use super::Reader;
 use super::lines::{Words, number, section};
 use crate::design::*;
@@ -161,7 +162,7 @@ impl Reader {
                 "PADTHERM" | "VIATHERM" => PourKind::Spokes,
                 other => {
                     if !other.is_empty() && number(other).is_none() {
-                        self.skip(&format!("areas of the kind {other}"));
+                        self.skip(say!("areas of the kind {other}"));
                     }
                     continue;
                 }

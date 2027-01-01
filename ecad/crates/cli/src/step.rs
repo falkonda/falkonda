@@ -47,6 +47,6 @@ pub fn run(file: &str, out: &str, words: &[&str]) -> crate::Outcome {
         n => format!(", {n} with the exact surfaces of their models"),
     };
     println!("wrote {}: the board and {} parts{exact}", out.display(), done.parts);
-    done.says().iter().for_each(|l| println!("  {l}"));
+    done.says().iter().for_each(|l| println!("  {}", l.english()));
     Ok(ExitCode::SUCCESS)
 }

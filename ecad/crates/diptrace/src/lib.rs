@@ -10,7 +10,7 @@ pub mod schematic;
 #[cfg(test)]
 mod tests;
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use binary::bytes::Bytes;
 use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Library, Severity};
@@ -141,7 +141,7 @@ pub fn import_library(data: &[u8]) -> Option<Library> {
 fn import_board(name: &str, mut c: board::Converted) -> Import {
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
     for name in c.board.repair_courtyards() {
-        let text = "Lines in courtyards that enclose nothing moved to the fabrication layer";
+        let text = word!("Lines in courtyards that enclose nothing moved to the fabrication layer");
         c.report.item(Level::Info, text, name);
     }
     c.board.repair_edge().tell(&mut c.report);
@@ -150,7 +150,7 @@ fn import_board(name: &str, mut c: board::Converted) -> Import {
     c.board.name_variants();
     c.board.allow_mask_bridges();
     c.board.center_on_page();
-    let text = "DipTrace does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off";
+    let text = word!("DipTrace does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off");
     c.report.add(Level::Info, text);
     for kind in ["silk_over_copper", "silk_overlap", "silk_edge_clearance"] {
         out.severities.push((kind.to_owned(), Severity::Ignore));

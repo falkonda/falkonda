@@ -46,7 +46,7 @@ impl Program {
     /// Opens a program for a processor of this name. One in Python runs on the MicroPython that lies near
     /// it, or else on the one that was loaded from its site. Beside MicroPython, `main.py` is taken too.
     pub fn open(path: &Path, chip: &str) -> Result<Program, Lack> {
-        let other = |e: ecad_mcu::Trouble| Lack::Other(Said::from(e.to_string()));
+        let other = |e: ecad_mcu::Trouble| Lack::Other(e.0);
         if !is_python(path) {
             let firmware = open(path).map_err(other)?;
             let main = path.with_file_name("main.py");

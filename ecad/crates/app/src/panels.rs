@@ -1,6 +1,6 @@
 //! The panels around the board: the bar on top, layers, facts, search, and the status line.
 
-use ecad_say::{Measure, Said, say};
+use ecad_say::{Measure, say, Word, Said};
 use crate::app::{App, Command};
 use crate::document::{Document, Goal, Target};
 use crate::icons::Icon;
@@ -284,7 +284,7 @@ impl App {
             let used = self.ui.text(own.inset(4.0, 0.0), Side::Left, &name, style);
             own.cut_left(used + 11.0);
             if unsaved {
-                self.ui.text(own, Side::Left, "edited", text(theme::BODY, theme::FAINT));
+                self.ui.text(own, Side::Left, say!("edited"), text(theme::BODY, theme::FAINT));
             }
         }
         self.variant_sign(&mut row);
@@ -468,13 +468,13 @@ impl App {
         }
         let (name, keys) = (command.title(self.doc.as_ref()), self.keys_for(command));
         let own = self.ready_words(under);
-        let name = own.as_ref().map_or(name, |n| n.english());
+        let name = own.clone().unwrap_or_else(|| Said::known(name));
         let (main, side) = (text(theme::SMALL, theme::TEXT), text(theme::SMALL, theme::QUIET));
-        let (a, b) = (self.ui.width(name, main), self.ui.width(keys, side));
+        let (a, b) = (self.ui.width(&name, main), self.ui.width(keys, side));
         let lacks = self.what_lacks(Does::Run(command));
         let note = lacks.unwrap_or(command.note(self.doc.as_ref()));
         let note = if own.is_some() { "" } else { note };
-        let w = (a + b + 32.0).max(self.ui.width(note, side) + 20.0).min(window.w - 12.0);
+        let w = (a + b + 32.0).max(self.ui.width(Word(note), side) + 20.0).min(window.w - 12.0);
         let most = window.w - 6.0 - w;
         let x = (under.x + under.w / 2.0 - w / 2.0).min(most).max(6.0);
         let h = if note.is_empty() { 26.0 } else { 44.0 };
@@ -487,9 +487,9 @@ impl App {
         self.ui.frame(area, theme::SMALL_RADIUS, theme::PRESSED, theme::GROUND);
         let mut inner = area.inset(10.0, if note.is_empty() { 0.0 } else { 3.0 });
         let first = if note.is_empty() { inner } else { inner.cut_top(20.0) };
-        self.ui.text(first, Side::Left, name, main);
+        self.ui.text(first, Side::Left, &name, main);
         self.ui.text(first, Side::Right, keys, side);
-        self.ui.text(inner, Side::Left, note, side);
+        self.ui.text(inner, Side::Left, Word(note), side);
     }
 
     /// What the design is made of: its layers, or its sheets and parts.
@@ -1071,7 +1071,7 @@ impl App {
                         let used = ui.text(inner, Side::Right, &e.note, text(theme::BODY, theme::QUIET));
                         inner.cut_right(used + 12.0);
                         if e.also.is_empty() || is_off {
-                            ui.text(inner, Side::Left, says, text(theme::SMALL, theme::QUIET));
+                            ui.text(inner, Side::Left, Word(says), text(theme::SMALL, theme::QUIET));
                         }
                     }
                     _ => {
@@ -1098,7 +1098,7 @@ impl App {
             match entry.action {
                 Action::Run(c) | Action::There(c) if self.what_lacks(Does::Run(c)).is_some() => {
                     let lacks = self.what_lacks(Does::Run(c)).unwrap_or_default();
-                    self.tell(lacks.to_owned(), false);
+                    self.tell(Said::known(lacks), false);
                 }
                 Action::Run(c) => self.run(c),
                 Action::There(c) => {

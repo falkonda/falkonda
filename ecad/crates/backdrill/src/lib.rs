@@ -1,6 +1,7 @@
 //! Drilling back: which plated holes go on beyond the last layer that needs them, how much of that a fast signal
 //! stands, and a second, wider drill from outside that takes the rest away.
 
+use ecad_say::{Said, say};
 use ecad_advice::Advisor;
 use ecad_board::{Board, Edit, EditError, Layer, NetId, Via, ViaKind};
 use ecad_channel::{Eyes, Talk, Traffic, is_worth};
@@ -72,7 +73,7 @@ pub enum Verdict {
     /// more harm than two ends.
     Pair(String),
     /// This copper is too close to the wider drill on a layer.
-    NoRoom(Layer, String),
+    NoRoom(Layer, Said),
     /// The next layer is so close to the one that has to stay that a drill can't stop between them.
     NoDepth,
 }
@@ -348,7 +349,7 @@ impl Looker<'_> {
     }
 
     /// Copper or a hole that the wider drill would come too close to. Poured areas make room by themselves.
-    fn in_the_way(&self, own: usize, drill: &Shape, layer: Layer) -> Option<String> {
+    fn in_the_way(&self, own: usize, drill: &Shape, layer: Layer) -> Option<Said> {
         let contacts = &self.network.contacts;
         let outlines = contacts.outlines;
         let near = drill.bounds().grown(self.apart);
@@ -366,16 +367,16 @@ impl Looker<'_> {
         None
     }
 
-    fn name(&self, item: ecad_rules::Item<'_>, net: NetId) -> String {
-        let net = match net {
-            NetId::NONE => String::new(),
-            n => format!(" of {}", self.board.nets[n.0 as usize]),
+    fn name(&self, item: ecad_rules::Item<'_>, net: NetId) -> Said {
+        let of = |what: Said| match net {
+            NetId::NONE => what,
+            n => say!("{what} of {}", self.board.nets[n.0 as usize]),
         };
         match item {
-            ecad_rules::Item::Pad(f, p) => format!("pad {} of {}", p.number, f.reference()),
-            ecad_rules::Item::Via(_) => format!("a via{net}"),
-            ecad_rules::Item::Track(_) => format!("a track{net}"),
-            _ => format!("copper{net}"),
+            ecad_rules::Item::Pad(f, p) => say!("pad {} of {}", p.number, f.reference()),
+            ecad_rules::Item::Via(_) => of(say!("a via")),
+            ecad_rules::Item::Track(_) => of(say!("a track")),
+            _ => of(say!("copper")),
         }
     }
 }

@@ -1,5 +1,6 @@
 //! Footprints, part types and parts.
 
+use ecad_say::say;
 use super::Reader;
 use super::lines::{Words, number};
 use crate::design::*;
@@ -68,7 +69,7 @@ impl Reader {
             }
             "RA" | "SA" => Form::Anti { round: name == "RA" },
             _ => {
-                self.skip(&format!("pads of the shape {name}"));
+                self.skip(say!("pads of the shape {name}"));
                 Form::Odd
             }
         };
@@ -247,7 +248,7 @@ impl Reader {
             let kind = w.word();
             let place = (w.number(), w.number(), w.number());
             let (Some(x), Some(y), Some(angle)) = place else {
-                self.skip("parts");
+                self.skip(say!("parts"));
                 continue;
             };
             let fixed = w.word() == "G";

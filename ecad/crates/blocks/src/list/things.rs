@@ -1,5 +1,6 @@
 //! What the board has besides its processor and its power: sensors, a display, buttons, lamps, outputs and sockets.
 
+use ecad_say::Said;
 use super::brain::{Given, Need};
 use super::plate::{Bit, Legs, Plate, To, V33, bit, capacitor, net, resistor};
 use super::power::PLUG;
@@ -24,7 +25,7 @@ const QUICK: &str = "100nF 16V X7R";
 
 fn done(p: Plate, title: &'static str, summary: &'static str, check: &[&'static str]) -> Result<Ready, Refusal> {
     let below = p.below();
-    Ok(Ready::new(title.into(), summary.into(), check.iter().map(|c| (*c).into()).collect(), p.d, below))
+    Ok(Ready::new(Said::same(title), Said::same(summary), check.iter().map(|c| Said::same(c)).collect(), p.d, below))
 }
 
 pub fn temperature(legs: &Legs) -> Result<Ready, Refusal> {

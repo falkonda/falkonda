@@ -91,13 +91,13 @@ pub fn begin(product: &mut Product, file: &Path, from: From, plugs: &[&str], nam
     write(&schematic, page.text)?;
     let path = schematic.with_extension("kicad_pcb");
     let old = project.with_extension("kicad_pcb");
-    let read = (other.is_none() && old.is_file()).then(|| Board::open(&old).map_err(|e| e.to_string())).transpose()?;
+    let read = (other.is_none() && old.is_file()).then(|| Board::open(&old).map_err(|e| Said::of(&e))).transpose()?;
     let old = other.or(read.as_ref());
     let Laid { board: new, mut notes, mut doubts, edge_gap } = board::lay(&schematic, &path, old, board, &pairs, size, &libraries)?;
     write(&path, new.doc.write(Default::default()))?;
     if let Some(gap) = edge_gap {
         let set = |json: &mut serde_json::Value| json["board"]["design_settings"]["rules"]["min_copper_edge_clearance"] = gap.into();
-        ecad_project::change_file(&path, set).map_err(|e| e.to_string())?;
+        ecad_project::change_file(&path, set).map_err(|e| Said::of(&e))?;
         notes.push(say!("The plugs come within {gap} mm of its edge as on {board}, so that is what its rules allow"));
     }
     notes.extend(page.notes);

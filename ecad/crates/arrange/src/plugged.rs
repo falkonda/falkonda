@@ -708,8 +708,8 @@ pub(crate) fn guesses(board: &Board, found: &[Plugged]) -> Vec<(NodeId, String)>
 /// Names one after the other: "U1A and U1B".
 fn list(names: &[&str]) -> Said {
     match names {
-        [all @ .., last] if !all.is_empty() => say!("{} and {last}", Said::join(all.iter().map(|n| Said::from(n.to_string())), ", ")),
-        _ => names.concat().into(),
+        [all @ .., last] if !all.is_empty() => say!("{} and {last}", Said::names(all.iter(), ", ")),
+        _ => Said::name(names.concat()),
     }
 }
 

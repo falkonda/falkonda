@@ -11,7 +11,7 @@ mod rules;
 mod texts;
 mod zones;
 
-use ecad_say::word;
+use ecad_say::{Said, say, word};
 use crate::document::Document;
 use crate::layers::{Layers, Place, thickness};
 use crate::props::Props;
@@ -236,7 +236,7 @@ impl Converter<'_> {
     }
 
     /// Our layers for one of Altium's. Says so if there are none.
-    fn layers_of(&mut self, number: u32, what: &str) -> Vec<Layer> {
+    fn layers_of(&mut self, number: u32, what: &'static str) -> Vec<Layer> {
         match self.layers.place(number) {
             Place::One(l) => vec![l],
             // How many the board will have is not known in a library.
@@ -248,8 +248,8 @@ impl Converter<'_> {
                 Vec::new()
             }
             Place::Nowhere => {
-                let text = format!("{what} on layers the board does not have");
-                self.report.item(Level::Lost, text, self.layers.name(number));
+                let text = say!("{} on layers the board does not have", Said::known(what));
+                self.report.item(Level::Lost, text, Said::name(self.layers.name(number)));
                 Vec::new()
             }
         }

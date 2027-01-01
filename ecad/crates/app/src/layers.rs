@@ -283,7 +283,7 @@ impl App {
         let with_layers = with_layers(&doc.board, offer.best());
         let selection = std::mem::take(&mut doc.selection);
         if let Some(label) = doc.undo() {
-            doc.take_layers(with_layers, label);
+            doc.take_layers(with_layers, Said::known(label));
         }
         doc.selection = selection;
         let notice = self.notice.take();

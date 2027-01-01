@@ -10,7 +10,7 @@ pub(crate) fn merge(base: &str, mine: &str, theirs: &str, winner: Winner) -> Res
     let base = if base.trim().is_empty() { Value::Object(Map::new()) } else { read(base)? };
     let mut clashes = Vec::new();
     let out = value(Some(&base), Some(&mine), Some(&theirs), "", winner, &mut clashes).unwrap_or_default();
-    let text = serde_json::to_string_pretty(&out).map_err(|e| e.to_string())? + "\n";
+    let text = serde_json::to_string_pretty(&out).map_err(|e| Said::of(&e))? + "\n";
     Ok(Merged { text, clashes, is_mixed: true, twice: Vec::new() })
 }
 

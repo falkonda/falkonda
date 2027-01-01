@@ -66,7 +66,7 @@ pub(crate) fn symbols(file: &str) -> Vec<(String, Result<Doc, Said>)> {
         let aliases = aliases.flat_map(str::split_whitespace).filter(|a| seen.insert(a)).take(MOST_ALIASES).map(str::to_owned);
         for own in std::iter::once(name.clone()).chain(aliases) {
             let text = symbol(&body, &name, &own);
-            let doc = text.and_then(|t| Doc::parse(t).map_err(|e| Said::from(e.to_string())));
+            let doc = text.and_then(|t| Doc::parse(t).map_err(|e| Said::of(&e)));
             out.push((own, doc));
         }
     }

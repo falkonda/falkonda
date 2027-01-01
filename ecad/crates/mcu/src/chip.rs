@@ -1,5 +1,6 @@
 //! All processors of this crate in one form, with what a circuit has to know about them.
 
+use ecad_say::{Said, say};
 use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
 use crate::meter::{Phase, Spent};
 use crate::esp::{Pad, first_channel, numbered, pad_of};
@@ -310,7 +311,7 @@ impl Chip {
     }
 
     /// Puts a program in. `quartz` is the clock at its pins, if there is one.
-    pub fn start(&self, firmware: &Firmware, quartz: Option<f64>) -> Result<Core, String> {
+    pub fn start(&self, firmware: &Firmware, quartz: Option<f64>) -> Result<Core, Said> {
         let name = self.name();
         let (machine, from, size) = match self {
             Chip::Avr(m) => (IS_AVR, 0, m.flash),
@@ -322,12 +323,12 @@ impl Chip {
             }
             Chip::Pico => {
                 if firmware.machine.is_some_and(|m| m != IS_ARM) {
-                    return Err(format!("This program is for another kind of processor than {name}."));
+                    return Err(say!("This program is for another kind of processor than {name}."));
                 }
                 return Ok(Core::Pico(Box::new(Pico::start(firmware, quartz)?)));
             }
         };
-        let other = || Err(format!("This program is for another kind of processor than {name}."));
+        let other = || Err(say!("This program is for another kind of processor than {name}."));
         if firmware.machine.is_some_and(|m| m != machine) {
             return other();
         }
@@ -341,7 +342,7 @@ impl Chip {
             _ => firmware.outside(0, 0) - firmware.outside(from, 0x100_0000),
         };
         if length > size {
-            return Err(format!("The program has {length} bytes, and {name} only holds {size}."));
+            return Err(say!("The program has {length} bytes, and {name} only holds {size}."));
         }
         match self {
             Chip::Avr(m) => {
@@ -351,7 +352,7 @@ impl Chip {
                 // Every program begins with a jump over the table of its interrupts.
                 let first = u16::from_le_bytes([flash[0], flash.get(1).copied().unwrap_or(0)]);
                 if firmware.is_plain && first != 0x940C && first & 0xF000 != 0xC000 {
-                    return Err("This file is no program.".to_owned());
+                    return Err(say!("This file is no program."));
                 }
                 let mut avr = Avr::new(&flash, quartz.unwrap_or(AVR.inner), *m);
                 avr.keep(&firmware.image(KEPT, 1024));
@@ -363,7 +364,7 @@ impl Chip {
                     let kept = kept.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect::<Vec<_>>();
                     Ok(Core::Arm(Box::new(Arm::nrf(&flash, *c, quartz, start, &kept))))
                 }
-                None if firmware.is_plain => Err("This file is no program.".to_owned()),
+                None if firmware.is_plain => Err(say!("This file is no program.")),
                 None => other(),
             },
             Chip::Esp(_) | Chip::Pico => other(),
@@ -376,10 +377,10 @@ impl Chip {
                 if !is_program {
                     let begins = firmware.pieces.iter().map(|p| p.0).min().unwrap_or(0);
                     return match begins {
-                        FLASH..=0x08FF_FFFF if begins > FLASH => Err(format!(
+                        FLASH..=0x08FF_FFFF if begins > FLASH => Err(say!(
                             "The program begins at {begins:#x}, behind a bootloader that isn't here."
                         )),
-                        _ if firmware.is_plain => Err("This file is no program.".to_owned()),
+                        _ if firmware.is_plain => Err(say!("This file is no program.")),
                         _ => other(),
                     };
                 }
@@ -728,10 +729,10 @@ impl Core {
     }
 
     /// What went wrong in the program, in words for a person.
-    pub fn trouble(&self) -> Option<String> {
+    pub fn trouble(&self) -> Option<Said> {
         match self {
-            Core::Avr(a) => a.trouble.map(|at| format!("There is no instruction at {at:#x}")),
-            Core::Arm(a) => a.trouble.map(|(at, fault)| format!("{fault} at {at:#x}")),
+            Core::Avr(a) => a.trouble.map(|at| say!("There is no instruction at {at:#x}")),
+            Core::Arm(a) => a.trouble.map(|(at, fault)| say!("{} at {at:#x}", fault.said())),
             // It tells its troubles itself, over its serial port.
             Core::Esp(_) => None,
             Core::Pico(a) => a.trouble(),

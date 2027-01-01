@@ -877,7 +877,7 @@ impl Bench<'_> {
             if celsius <= bears {
                 continue;
             }
-            let name = if part == job.part { say!("The broken part itself") } else { view.name(part).into() };
+            let name = if part == job.part { say!("The broken part itself") } else { Said::name(view.name(part)) };
             if !cooled.contains_key(&part) {
                 add(part, say!("{name} gets {} hot, from {}", degrees(celsius), watts(heat)), celsius > BURNS);
             }
@@ -1437,7 +1437,7 @@ impl Trials {
     /// Where the test measures, in words.
     pub fn tests(&self) -> Said {
         let nets: Vec<&str> = self.test.iter().map(|n| self.name(*n)).collect();
-        let nets = if nets.is_empty() { say!("no voltage") } else { nets.join(", ").into() };
+        let nets = if nets.is_empty() { say!("no voltage") } else { Said::names(&nets, ", ") };
         let from = match self.tested {
             Tested::Told => say!("as told"),
             Tested::Points => say!("the test points of the board"),

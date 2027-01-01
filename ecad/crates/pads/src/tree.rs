@@ -1,5 +1,6 @@
 //! The part of a board that is a tree of words: layers, rules, attributes and films.
 
+use ecad_say::{Said, say};
 use crate::design::*;
 use crate::text::lines::number;
 use crate::text::{BASIC, unit};
@@ -52,8 +53,8 @@ impl Tree<'_> {
         }
     }
 
-    fn skip(&mut self, what: &str) {
-        *self.design.skipped.entry(what.to_owned()).or_default() += 1;
+    fn skip(&mut self, what: impl Into<Said>) {
+        crate::skip(&mut self.design.skipped, what.into());
     }
 
     /// The length of one unit in a section, whose head can name one.
@@ -117,7 +118,7 @@ impl Tree<'_> {
             for pair in design.all("DIF_PAIR") {
                 let mut nets = pair.all("NET").map(|n| n.value.clone());
                 let (Some(one), Some(two)) = (nets.next(), nets.next()) else {
-                    self.skip("differential pairs of pins");
+                    self.skip(say!("differential pairs of pins"));
                     continue;
                 };
                 let mut layers = Vec::new();
@@ -166,7 +167,7 @@ impl Tree<'_> {
                 "ROUTE_RULE" => RuleKind::Route,
                 "FOR" | "AGAINST" | "LAYER" => continue,
                 other => {
-                    self.skip(&format!("rules of the kind {other}"));
+                    self.skip(say!("rules of the kind {other}"));
                     continue;
                 }
             };

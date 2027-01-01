@@ -13,7 +13,7 @@ use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
 use ecad_bench::{BATTERY, Drain, Drained, Drains, Settings, Taker, amps, three};
 use ecad_board::Board;
-use ecad_say::{Said, Say, Word, code, plain, say, word};
+use ecad_say::{Say, code, Word, Said, say, plain, word};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -326,7 +326,7 @@ impl Page {
             0 => say!("Working…"),
             seconds => say!("Runs, {seconds} s"),
         });
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Battery.name(), &note, "close battery life") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), Word(Command::Battery.name()), &note, "close battery life") {
             pressed = Some(Pressed::Close);
         }
         let told = self.told.take();

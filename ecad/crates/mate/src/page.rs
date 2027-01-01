@@ -132,11 +132,11 @@ pub fn draw(member: &Member, board: &str, pairs: &mut [Pair], libraries: &Librar
     let mut sheet = Sheet { names, libraries, places, supplies: snap(supplies), far };
 
     let blank = BLANK.replace("UUID", &new_id()).replace("(paper \"A4\")", &format!("(paper \"{paper}\")"));
-    let page = Page::parse(blank).map_err(|e| e.to_string())?;
+    let page = Page::parse(blank).map_err(|e| Said::of(&e))?;
     // Not next to a design: nothing there has a say in it.
     let mut design = Design::new(&PathBuf::from("new.kicad_sch"), page);
     let mut trouble = None;
-    let nodes = design.edit_all("Draw", |all| sheet.draw(all, board, pairs, &mut trouble)).map_err(|e| e.to_string())?;
+    let nodes = design.edit_all("Draw", |all| sheet.draw(all, board, pairs, &mut trouble)).map_err(|e| Said::of(&e))?;
     if let Some(why) = trouble {
         return Err(why);
     }
@@ -153,7 +153,7 @@ pub fn draw(member: &Member, board: &str, pairs: &mut [Pair], libraries: &Librar
 
 impl Sheet<'_> {
     fn library_symbol(&self, id: &str) -> Result<Doc, Said> {
-        self.libraries.symbol(id).map(|s| s.doc).map_err(|e| e.to_string().into())
+        self.libraries.symbol(id).map(|s| s.doc).map_err(|e| e.said())
     }
 
     fn draw(&mut self, all: &mut EditAll, board: &str, pairs: &[Pair], trouble: &mut Option<Said>) -> Result<Vec<NodeId>, EditError> {

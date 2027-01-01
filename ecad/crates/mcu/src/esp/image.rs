@@ -4,6 +4,7 @@
 //! The bootloader is that of ESP-IDF 5.4.1 with its usual settings (Apache-2.0, by Espressif). It is only
 //! taken where the program comes without its own.
 
+use ecad_say::{Said, say, word};
 use super::space::Map;
 use crate::Firmware;
 use md5::Md5;
@@ -37,17 +38,17 @@ const USUAL: [(&str, u8, u8, u32, u32); 6] = [
 /// The chips of Espressif by their numbers in a file.
 fn chip_name(number: u16) -> &'static str {
     match number {
-        0 => "an ESP32",
-        2 => "an ESP32-S2",
-        5 => "an ESP32-C3",
-        9 => "an ESP32-S3",
-        12 => "an ESP32-C2",
-        13 => "an ESP32-C6",
-        16 => "an ESP32-H2",
-        18 => "an ESP32-P4",
-        20 => "an ESP32-C61",
-        23 => "an ESP32-C5",
-        _ => "another chip",
+        0 => word!("an ESP32"),
+        2 => word!("an ESP32-S2"),
+        5 => word!("an ESP32-C3"),
+        9 => word!("an ESP32-S3"),
+        12 => word!("an ESP32-C2"),
+        13 => word!("an ESP32-C6"),
+        16 => word!("an ESP32-H2"),
+        18 => word!("an ESP32-P4"),
+        20 => word!("an ESP32-C61"),
+        23 => word!("an ESP32-C5"),
+        _ => word!("another chip"),
     }
 }
 
@@ -72,14 +73,14 @@ fn has_table(flash: &[u8]) -> bool {
 }
 
 /// All that is in the flash, for a program in any form.
-pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, String> {
+pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, Said> {
     let beside = Firmware { pieces: firmware.beside.clone(), ..Firmware::default() };
     let mut flash = beside.image(0, usize::MAX);
     let mut app = match firmware.machine {
         Some(m) if m == kind.machine => app_of(firmware, kind)?,
-        Some(RISC) => return Err("This program is for an ESP32 of the newer kind (RISC-V).".to_owned()),
-        Some(XTENSA) => return Err("This program is for an ESP32 of the older kind (Xtensa).".to_owned()),
-        Some(_) => return Err("This program is for another kind of processor.".to_owned()),
+        Some(RISC) => return Err(say!("This program is for an ESP32 of the newer kind (RISC-V).")),
+        Some(XTENSA) => return Err(say!("This program is for an ESP32 of the older kind (Xtensa).")),
+        Some(_) => return Err(say!("This program is for another kind of processor.")),
         None => firmware.image(0, usize::MAX),
     };
     let is_at = |file: &[u8], at: usize| file.get(at) == Some(&MAGIC);
@@ -92,17 +93,17 @@ pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, S
     let head = if is_at(&app, 0) || !has_table(&app) { 0 } else { kind.begins };
     if !is_at(&app, head) && !(app.is_empty() && is_at(&flash, kind.begins)) {
         return Err(if firmware.is_plain {
-            "This file is no program for a chip of Espressif.".to_owned()
+            say!("This file is no program for a chip of Espressif.")
         } else {
-            "This program is for another kind of processor.".to_owned()
+            say!("This program is for another kind of processor.")
         });
     }
     let number = app.get(head + 12..head + 14).map_or(kind.number, |b| u16::from_le_bytes([b[0], b[1]]));
     if number != kind.number {
-        return Err(format!(
+        return Err(say!(
             "This program is for {}, and here is {}.",
-            chip_name(number),
-            chip_name(kind.number)
+            Said::known(chip_name(number)),
+            Said::known(chip_name(kind.number))
         ));
     }
     if has_table(&app) {
@@ -120,7 +121,7 @@ pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, S
         put(&mut flash, at, &app);
     }
     if flash.len() > size {
-        return Err(format!(
+        return Err(say!(
             "The program needs {} bytes of flash, and there are {size}.",
             flash.len()
         ));
@@ -204,16 +205,16 @@ fn table(size: usize, app: usize) -> Vec<u8> {
 
 /// Makes the file that goes into the flash from an ELF file. Each piece of it that is read from the flash
 /// itself has to lie as far into a page there as in the memory of the chip.
-fn app_of(firmware: &Firmware, kind: &Kind) -> Result<Vec<u8>, String> {
+fn app_of(firmware: &Firmware, kind: &Kind) -> Result<Vec<u8>, Said> {
     let is_flash = |at: u32| kind.map.is_flash(at);
     let mut pieces: Vec<(u32, Vec<u8>)> = Vec::new();
     let mut sorted: Vec<_> = firmware.pieces.iter().collect();
     sorted.sort_by_key(|p| p.0);
     for (at, bytes) in sorted {
         if !is_flash(*at) && !kind.map.is_ram(*at) {
-            return Err(format!(
+            return Err(say!(
                 "This program is for another chip than {}: it has something at {at:#x}.",
-                chip_name(kind.number)
+                Said::known(chip_name(kind.number))
             ));
         }
         if let Some((from, last)) = pieces.last_mut() {

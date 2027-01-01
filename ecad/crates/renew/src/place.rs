@@ -1,5 +1,6 @@
 //! The installed program on the disk: the version of now, the one before, and the next one.
 
+use ecad_say::{Said, say};
 use crate::{Memory, Release, Result, Version};
 use std::fs;
 use std::io::{self, BufReader};
@@ -109,7 +110,7 @@ impl Place {
                 Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
             }
         }
-        Err("Another window is just fetching a new version. Try again in a moment".into())
+        Err(say!("Another window is just fetching a new version. Try again in a moment").into())
     }
 
     fn lock_file(&self) -> io::Result<fs::File> {
@@ -145,7 +146,7 @@ impl Place {
         away(&next)?;
         fs::create_dir_all(&next)?;
         // Never a path, whatever the name says.
-        let name = Path::new(&release.name).file_name().ok_or("this file has no name")?;
+        let name = Path::new(&release.name).file_name().ok_or(say!("this file has no name"))?;
         Ok(next.join(name))
     }
 
@@ -156,9 +157,9 @@ impl Place {
             let packed = BufReader::new(fs::File::open(file)?);
             let mut all = tar::Archive::new(lzma_rust2::XzReader::new(packed, true));
             all.unpack(next.join(UNPACKED))
-                .map_err(|e| format!("The new version could not be unpacked: {e}"))?;
+                .map_err(|e| say!("The new version could not be unpacked: {e}"))?;
             fs::remove_file(file)?;
-            self.installer(release).ok_or("The new version lacks its program")?;
+            self.installer(release).ok_or(say!("The new version lacks its program"))?;
         }
         // Last of all, so that it is only ready when it is whole.
         fs::write(next.join(ABOUT), release.write())?;
@@ -188,10 +189,10 @@ impl Place {
             return match self.memory().installed {
                 // Another window was faster.
                 Some(v) if v == release.version => Ok(()),
-                _ => Err("The new version is not here any more. Look for it again".into()),
+                _ => Err(say!("The new version is not here any more. Look for it again").into()),
             };
         }
-        let installer = self.installer(release).ok_or("The new version is not here any more")?;
+        let installer = self.installer(release).ok_or(say!("The new version is not here any more"))?;
         self.keep()?;
         fs::write(self.home.join(NEWS), release.write())?;
         Memory::change(&self.home, |m| {
@@ -227,7 +228,7 @@ impl Place {
                 m.told = true;
             })?;
             let (new, now) = (release.version, self.now);
-            return Err(format!("Version {new} does not run here, so {now} stays: {e}").into());
+            return Err(say!("Version {new} does not run here, so {now} stays: {e}").into());
         }
         away(&self.home.join(NEXT))?;
         Ok(())
@@ -379,6 +380,6 @@ fn ends_well(program: &Path, what: &str) -> Result<()> {
         return Ok(());
     }
     let said = String::from_utf8_lossy(&out.stderr);
-    let said = said.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("it said nothing");
-    Err(format!("{said} ({})", out.status).into())
+    let said = said.lines().rfind(|l| !l.trim().is_empty()).map_or_else(|| say!("it said nothing"), |l| Said::name(l.to_owned()));
+    Err(say!("{said} ({})", out.status).into())
 }

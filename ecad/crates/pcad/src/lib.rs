@@ -9,7 +9,7 @@ pub mod shape;
 pub mod text;
 pub mod tree;
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Severity};
 use tree::Node;
@@ -125,7 +125,7 @@ fn import_board(name: &str, mut c: board::Converted) -> Import {
     c.board.center_on_page();
     out.rules = c.rules;
     if out.rules.minimum.silk_clearance.is_none() {
-        let text = "This board has no rule for silkscreen, so those checks of KiCad are off";
+        let text = word!("This board has no rule for silkscreen, so those checks of KiCad are off");
         c.report.add(Level::Info, text);
         for kind in ["silk_over_copper", "silk_overlap", "silk_edge_clearance"] {
             out.severities.push((kind.to_owned(), Severity::Ignore));

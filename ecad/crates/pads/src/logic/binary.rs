@@ -237,7 +237,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
         let at = usize::try_from(r.long(0)).unwrap_or(end);
         let own = Lists::read(data, at, SHEET);
         let Some(lists) = own.or_else(|| Lists::read(data, end, SHEET)) else {
-            design.skip("sheets");
+            design.skip(say!("sheets"));
             design.sheets.push(Sheet::default());
             continue;
         };
@@ -325,7 +325,7 @@ impl Page<'_, '_> {
         }
         for list in sheet::UNKNOWN {
             for _ in 0..self.lists.count(list) {
-                self.design.skip("details beside wires");
+                self.design.skip(say!("details beside wires"));
             }
         }
         out
@@ -386,7 +386,7 @@ impl Page<'_, '_> {
                 4 => PieceKind::Filled,
                 5 => PieceKind::FilledCircle,
                 _ => {
-                    self.design.skip("lines of a kind that is not known");
+                    self.design.skip(say!("lines of a kind that is not known"));
                     at = at.saturating_add(count);
                     continue;
                 }
@@ -415,7 +415,7 @@ impl Page<'_, '_> {
             }
             let own = self.lists.all(sheet::SYMBOLS).find(|s| s.text(0, 40) == name);
             let Some(s) = own else {
-                self.design.skip("drawings of symbols");
+                self.design.skip(say!("drawings of symbols"));
                 continue;
             };
             let size = |i: usize| (s.word(44 + i), i32::from(s.byte(96 + i)));
@@ -529,7 +529,7 @@ impl Page<'_, '_> {
         let mut label = 0;
         for r in self.lists.all(sheet::PARTS) {
             let Some(own) = usize::try_from(r.word(14)).ok().and_then(|i| self.parts.get(i)) else {
-                self.design.skip("parts");
+                self.design.skip(say!("parts"));
                 continue;
             };
             let drawing = self.symbol_name(r.word(34));
@@ -588,7 +588,7 @@ impl Page<'_, '_> {
         for (i, b) in self.lists.all(sheet::BUSES).enumerate() {
             let corners = corners(b.long(2), b.byte(39), sheet::WAY_CORNERS);
             if corners.len() < 2 {
-                self.design.skip("buses");
+                self.design.skip(say!("buses"));
                 continue;
             }
             let name = name(b.word(4)).unwrap_or_default();
@@ -640,11 +640,11 @@ impl Page<'_, '_> {
             net_of.push(w.word(4));
             let corners = corners(w.long(2), w.byte(35), sheet::WAY_CORNERS);
             let (Some(a), Some(b)) = (end(w.word(6)), end(w.word(7))) else {
-                self.design.skip("wires");
+                self.design.skip(say!("wires"));
                 continue;
             };
             if corners.len() < 2 || name(w.word(4)).is_none() {
-                self.design.skip("wires");
+                self.design.skip(say!("wires"));
                 continue;
             }
             nets.entry(w.word(4)).or_default().push(Way { ends: [a, b], corners });
@@ -653,7 +653,7 @@ impl Page<'_, '_> {
             let at = l.on_page(11);
             let net = usize::try_from(l.word(4)).ok().and_then(|w| net_of.get(w));
             let Some(net) = net.and_then(|n| name(*n)) else {
-                self.design.skip("signs of nets");
+                self.design.skip(say!("signs of nets"));
                 continue;
             };
             let kind = match l.byte(30) as i8 {
@@ -690,7 +690,7 @@ fn objects(data: &[u8], end: usize, design: &mut Design) {
         let size = usize::try_from(long(at)).unwrap_or(usize::MAX);
         let file = at.checked_add(4).and_then(|a| data.get(a..a.checked_add(size)?));
         let Some(file) = file else {
-            (i..count).for_each(|_| design.skip("pictures"));
+            (i..count).for_each(|_| design.skip(say!("pictures")));
             return;
         };
         at += 4 + size + CODE + 16;

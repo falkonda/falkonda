@@ -11,6 +11,7 @@ mod symbols;
 #[cfg(test)]
 mod tests;
 
+use ecad_say::word;
 use crate::board::Converted;
 use archive::{Archive, Document, Sheets};
 use board::Drawn;
@@ -76,7 +77,7 @@ pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     let (first, others) = all.split_first()?;
     let mut out = read_design(name, &file, first);
     for b in &file.broken {
-        out.report.item(Level::Lost, "Files that could not be read", b.as_str());
+        out.report.item(Level::Lost, word!("Files that could not be read"), b.as_str());
     }
     let mut names = PageNames::default();
     names.take(name);
@@ -147,11 +148,11 @@ fn add_schematic(
             }
         }
         Err(e) => {
-            let text = "The board and the schematic could not be compared";
+            let text = word!("The board and the schematic could not be compared");
             report.item(Level::Lost, text, e);
         }
     }
-    let text = "Parts of EasyEDA often call all their pins inputs, and do not tell those that give power, so the checks for inputs without a source are off";
+    let text = word!("Parts of EasyEDA often call all their pins inputs, and do not tell those that give power, so the checks for inputs without a source are off");
     report.add(Level::Info, text);
     for kind in ["power_pin_not_driven", "pin_not_driven"] {
         out.schematic_severities.push((kind.to_owned(), Severity::Ignore));
@@ -190,7 +191,7 @@ fn add_board(out: &mut Import, mut c: Converted) {
     c.board.repair_edge().tell(&mut c.report);
     c.board.allow_mask_bridges();
     c.board.center_on_page();
-    let text = "EasyEDA does not check the silkscreen. These checks are off, and can be turned on in the board setup";
+    let text = word!("EasyEDA does not check the silkscreen. These checks are off, and can be turned on in the board setup");
     c.report.add(Level::Info, text);
     for kind in ["silk_over_copper", "silk_overlap", "silk_edge_clearance"] {
         out.severities.push((kind.to_owned(), Severity::Ignore));

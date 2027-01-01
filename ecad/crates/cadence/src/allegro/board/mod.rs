@@ -15,6 +15,7 @@ mod stackup;
 mod tests;
 mod zones;
 
+use ecad_say::word;
 use super::blocks::{self, Block, Definitions, Key, Letters};
 use super::file::File;
 use ecad_geom::{Geometry, Pt};
@@ -107,7 +108,7 @@ pub fn convert(file: &File) -> Converted {
     c.void_areas();
     let opened = crossed::open(&mut c.board);
     if opened > 0 {
-        let text = "Tracks or vias lie in areas that forbid them, so these areas now allow them";
+        let text = word!("Tracks or vias lie in areas that forbid them, so these areas now allow them");
         c.report.item(Level::Changed, text, format!("{opened} areas"));
     }
     c.board.merge_zones();
@@ -216,7 +217,7 @@ impl<'a> Converter<'a> {
                             }
                         };
                         if s.width <= 0 {
-                            let text = "Tracks without a width";
+                            let text = word!("Tracks without a width");
                             self.report.item(Level::Lost, text, self.board.nets[net].as_str());
                             continue;
                         }
@@ -254,7 +255,7 @@ impl<'a> Converter<'a> {
     /// A via without a hole is only a spot of copper, such as a test point.
     fn pad_on_board(&mut self, v: &super::blocks::Via, net: Net) {
         let Some(Block::Stack(s)) = self.file.get(v.stack) else {
-            let text = "Vias whose padstack is missing in the file";
+            let text = word!("Vias whose padstack is missing in the file");
             self.report.item(Level::Lost, text, self.board.nets[net].as_str());
             return;
         };
@@ -263,7 +264,7 @@ impl<'a> Converter<'a> {
             let count = self.board.footprints.len();
             self.board.footprints.push(ecad_import::lone(pad, count));
         }
-        let text = "Vias without a hole are pads now";
+        let text = word!("Vias without a hole are pads now");
         self.report.item(Level::Changed, text, self.file.string(s.name));
     }
 

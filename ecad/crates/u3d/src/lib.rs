@@ -14,6 +14,7 @@ pub use file::write as u3d;
 pub use picture::draw;
 pub use view::View;
 
+use ecad_say::{Said, say};
 use ecad_board::Board;
 use ecad_paper::Turning;
 use ecad_solid::Solid;
@@ -58,20 +59,27 @@ pub struct Written {
 
 impl Written {
     /// For people, a line each.
-    pub fn says(&self) -> Vec<String> {
+    pub fn says(&self) -> Vec<Said> {
         let mut out = Vec::new();
         if !self.has_outline {
-            out.push("The board's edge is not closed, so a box stands in for it".to_owned());
+            out.push(say!("The board's edge is not closed, so a box stands in for it"));
         }
-        for (names, what) in [(&self.missing, "Without a body"), (&self.guessed, "Height is an estimate")] {
-            const MOST: usize = 8;
-            match names.len() {
-                0 => {}
-                n if n <= MOST => out.push(format!("{what}: {}", names.join(", "))),
-                n => out.push(format!("{what}: {} and {} more", names[..MOST].join(", "), n - MOST)),
-            }
+        if !self.missing.is_empty() {
+            out.push(say!("Without a body: {}", some(&self.missing)));
+        }
+        if !self.guessed.is_empty() {
+            out.push(say!("Height is an estimate: {}", some(&self.guessed)));
         }
         out
+    }
+}
+
+/// The first few names, and how many more there are.
+fn some(names: &[String]) -> Said {
+    const MOST: usize = 8;
+    match names.len().saturating_sub(MOST) {
+        0 => Said::names(names, ", "),
+        more => say!("{} and {more} more", Said::names(&names[..MOST], ", ")),
     }
 }
 
@@ -87,8 +95,8 @@ pub fn model(board: &Board, space: &Space, shelf: &Shelf, o: Options, out: &mut 
             let group = model.group("Board", None);
             for (p, stand) in f.plates.iter().zip(f.stand(&how)) {
                 let name = match (p.stiffener, p.strip()) {
-                    (Some(i), _) => f.flex.stiffeners[i].name(),
-                    (None, Some(i)) => f.flex.bends[f.fold.strips[i].bend].name(),
+                    (Some(i), _) => f.flex.stiffeners[i].name().english().to_owned(),
+                    (None, Some(i)) => f.flex.bends[f.fold.strips[i].bend].name().english().to_owned(),
                     (None, None) if p.is_rigid => "Rigid part".to_owned(),
                     (None, None) => "Flexible part".to_owned(),
                 };

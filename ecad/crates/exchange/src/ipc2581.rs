@@ -484,7 +484,7 @@ fn angle(degrees: f64) -> String {
 fn bends_and_zones(x: &mut Xml, zones: &Zones) {
     for b in &zones.bends {
         let moves = if b.way.moves { word!("Bends again and again in use") } else { "Bent once" };
-        x.open("BendArea", &[("name", &b.name()), ("comment", moves)]);
+        x.open("BendArea", &[("name", b.name().english()), ("comment", moves)]);
         // The inside is the side that it comes up to.
         let side = if b.way.angle < 0.0 { "BOTTOM" } else { "TOP" };
         let (radius, degrees) = (length(b.radius), angle(b.way.angle.abs()));

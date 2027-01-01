@@ -1,7 +1,7 @@
 //! The parts that a person added: their own ones, and packs from others. Packs can be loaded whole
 //! for work without a network, and taken away. The own ones can be made into a pack for others.
 
-use ecad_say::{say, Said, Say};
+use ecad_say::{Say, Said, say};
 use crate::add_parts::is_address;
 use crate::app::{App, Request};
 use crate::give::{self, Given, Giving};
@@ -353,7 +353,7 @@ impl Packs {
         let mut line = rest.cut_top(theme::BUTTON + 6.0).inset(0.0, 3.0);
         let button = line.cut_right(100.0);
         line.cut_right(GAP);
-        self.field(ui, line, Field::Address, "Address of a pack: https://…");
+        self.field(ui, line, Field::Address, say!("Address of a pack: https://…"));
         if ui.side_button("fetch pack", button, say!("Add")) {
             self.settle();
             *pressed = Some(Pressed::Fetch);
@@ -628,7 +628,7 @@ impl App {
                     }
                 }
                 News::Lost => {
-                    let fault = || say!("This stopped: {}", crate::parts::FAULT);
+                    let fault = || say!("This stopped: {}", Said::known(crate::parts::FAULT));
                     packs.own.get_or_insert_with(|| Err(fault()));
                     for row in packs.rows.iter_mut().filter(|r| r.is_loading) {
                         (row.is_loading, row.why) = (false, Some(fault()));
@@ -793,8 +793,7 @@ impl App {
                 self.adding.fetch(&std::mem::take(&mut packs.address));
             }
             Pressed::Fetch => {
-                let words = "Type the address of the pack first. It begins with https://";
-                self.tell(words.to_owned(), true);
+                self.tell(say!("Type the address of the pack first. It begins with https://"), true);
             }
             Pressed::Load(i) => {
                 let row = &mut packs.rows[i];

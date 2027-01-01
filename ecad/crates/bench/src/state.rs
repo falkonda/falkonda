@@ -1,13 +1,13 @@
 //! Solves the circuit and gives the results back to the board.
 
-use ecad_say::code;
+use ecad_say::Said;
 use crate::element::{Does, Element, End, Terminals};
 use crate::input::NOBODY;
 use crate::{Bench, Work};
 use ecad_board::NetId;
 use ecad_copper::memory::{Digest, rounded};
 use ecad_roles::{NetKind, PadRef};
-use ecad_sim::{Probe, Samples, Simulation};
+use ecad_sim::{Failure, Probe, Samples, Simulation};
 use ecad_spice::{Dialect, Netlist};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
@@ -113,20 +113,43 @@ struct Rest {
 }
 
 /// Finds the state of a circuit at rest.
-fn rest_of(text: &str, ends: &[Vec<Terminals>]) -> Result<Rest, String> {
-    let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
-    let simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+/// Why no state at rest was found.
+enum Why {
+    /// It may name a node of the circuit.
+    Fails(Failure),
+    Else(Said),
+}
+
+impl From<ecad_sim::Error> for Why {
+    fn from(e: ecad_sim::Error) -> Why {
+        match e {
+            ecad_sim::Error::Failed(f) | ecad_sim::Error::Partly(f, _) => Why::Fails(f),
+            e => Why::Else(e.said()),
+        }
+    }
+}
+
+impl From<ecad_spice::Error> for Why {
+    fn from(e: ecad_spice::Error) -> Why {
+        Why::Else(Said::name(e.to_string()))
+    }
+}
+
+fn rest_of(text: &str, ends: &[Vec<Terminals>]) -> Result<Rest, Why> {
+    let lost = |what| Why::Else(Said::same(what));
+    let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE)?;
+    let simulation = Simulation::new(&netlist)?;
     let circuit = simulation.circuit();
     let elements: HashMap<&str, usize> =
         circuit.elements.iter().enumerate().map(|(i, e)| (e.name.as_str(), i)).collect();
     // First the voltages of all nodes, then all currents.
     let mut probes: Vec<Probe> = (0..circuit.nodes.len()).map(Probe::Voltage).collect();
     for (name, terminal) in ends.iter().flatten().flatten() {
-        let element = *elements.get(name.as_str()).ok_or(code("an element got lost"))?;
+        let element = *elements.get(name.as_str()).ok_or_else(|| lost("an element got lost"))?;
         probes.push(Probe::Current { element, terminal: *terminal });
     }
-    let analysis = netlist.analysis(".op")?.ok_or(code("no analysis"))?;
-    let results = simulation.run(&analysis, &probes, &mut |_| true).map_err(|e| e.to_string())?;
+    let analysis = netlist.analysis(".op").map_err(|e| Why::Else(Said::name(e)))?.ok_or_else(|| lost("no analysis"))?;
+    let results = simulation.run(&analysis, &probes, &mut |_| true)?;
     let value = |s: &Samples| match s {
         Samples::Real(values) => values.first().copied().unwrap_or(0.0),
         Samples::Complex(_) => 0.0,
@@ -191,12 +214,12 @@ impl Bench<'_> {
     }
 
     /// Powers the board up and waits until nothing changes any more.
-    pub fn run(&self, work: Work) -> Result<State, String> {
+    pub fn run(&self, work: Work) -> Result<State, Said> {
         self.run_with(work, false, &Other::of(&|_| None), &HashMap::new())
     }
 
     /// The same with elements that do something else.
-    pub(crate) fn run_changed(&self, work: Work, change: &dyn Fn(usize) -> Option<Does>, near: Option<&State>) -> Result<State, String> {
+    pub(crate) fn run_changed(&self, work: Work, change: &dyn Fn(usize) -> Option<Does>, near: Option<&State>) -> Result<State, Said> {
         self.run_with(work, false, &Other { near, ..Other::of(change) }, &HashMap::new())
     }
 
@@ -215,7 +238,7 @@ impl Bench<'_> {
         is_charging: bool,
         other: &Other,
         drops: &HashMap<PadRef, f64>,
-    ) -> Result<State, String> {
+    ) -> Result<State, Said> {
         let (text, ends) = self.circuit(work, is_charging, other, drops);
         let rest = if other.keeps {
             let key = Digest::new("rest").all(&text).all(&ends).done();
@@ -262,7 +285,17 @@ impl Bench<'_> {
     }
 
     /// The same words with the names of nets and parts instead of those of the circuit for the simulator.
-    pub(crate) fn plainly(&self, words: &str) -> String {
+    fn plainly(&self, why: &Why) -> Said {
+        match why {
+            Why::Fails(Failure::NoSolution(node)) => Failure::NoSolution(self.called(node)).said(),
+            Why::Fails(Failure::NotSettled(node)) => Failure::NotSettled(self.called(node)).said(),
+            Why::Fails(f) => f.said(),
+            Why::Else(said) => said.clone(),
+        }
+    }
+
+    /// A node of the circuit for the simulator, as people call it.
+    fn called(&self, words: &str) -> String {
         let of = |node: &str| -> Option<String> {
             let view = self.view();
             let (kind, rest) = node.split_at_checked(1)?;

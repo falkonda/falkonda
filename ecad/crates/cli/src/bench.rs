@@ -295,7 +295,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                 ecad_save::write(file, text + "\n")?;
             }
         }
-        Err(why) => println!("\nOver time: {why}"),
+        Err(why) => println!("\nOver time: {}", why.english()),
     }
 
     let noise = &runs.noise;

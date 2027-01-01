@@ -1,5 +1,6 @@
 //! Looks for new versions while a window is open, without ever being in the way.
 
+use ecad_say::{Said, say};
 use crate::release::{Release, Source, newest};
 use crate::{Memory, Place, Result, Then, Version};
 use std::path::Path;
@@ -32,7 +33,7 @@ pub enum Step {
     /// It takes the place of the version of now when a person wants to restart.
     Ready(Release),
     /// It did not work, and why. With `by_hand` somebody waits for the answer.
-    Failed { why: String, by_hand: bool },
+    Failed { why: Said, by_hand: bool },
 }
 
 enum Call {
@@ -119,11 +120,11 @@ impl Renewal {
 
     /// Puts the version that is ready in place. See [`Place::install`].
     pub fn install(&self, file: Option<&Path>) -> Result<Version> {
-        let Step::Ready(release) = self.step() else { return Err("There is no new version yet".into()) };
+        let Step::Ready(release) = self.step() else { return Err(say!("There is no new version yet").into()) };
         self.place.install(&release, Then::Open(file)).inspect_err(|e| {
             // One that does not run here is gone already.
             if self.place.ready().is_none() {
-                let failed = Step::Failed { why: e.to_string(), by_hand: true };
+                let failed = Step::Failed { why: Said::of(&**e), by_hand: true };
                 *self.step.lock().unwrap_or_else(PoisonError::into_inner) = failed;
             }
         })?;
@@ -131,19 +132,19 @@ impl Renewal {
     }
 
     /// What has to be said once after a start: a new version is here, or it did not work.
-    pub fn greeting(&self) -> Option<String> {
+    pub fn greeting(&self) -> Option<Said> {
         let m = self.place.memory();
         let now = self.place.now;
         if let Some(failed) = m.failed.filter(|_| !m.told) {
             let _ = Memory::change(&self.place.home, |m| m.told = true);
-            return Some(format!("Version {failed} did not open here, so {now} is back"));
+            return Some(say!("Version {failed} did not open here, so {now} is back"));
         }
         // The setup of Windows has ended without it, or this would be the new one.
         if let Some(new) = m.proving.filter(|v| *v > now) {
             let _ = Memory::change(&self.place.home, |m| (m.installed, m.proving) = (None, None));
-            return Some(format!("Version {new} could not be put in place, so this is still {now}"));
+            return Some(say!("Version {new} could not be put in place, so this is still {now}"));
         }
-        self.place.is_proving().then(|| format!("This is version {now} now"))
+        self.place.is_proving().then(|| say!("This is version {now} now"))
     }
 }
 
@@ -209,7 +210,7 @@ impl Worker {
             Ok(r) => self.say(Step::Found(r)),
             // One that is ready stays so.
             Err(_) if matches!(before, Step::Ready(_)) => self.say(before),
-            Err(e) => self.say(Step::Failed { why: e.to_string(), by_hand }),
+            Err(e) => self.say(Step::Failed { why: Said::of(&*e), by_hand }),
         }
     }
 
@@ -219,7 +220,7 @@ impl Worker {
             Ok(()) => self.say(Step::Ready(release)),
             // The person has just switched it off.
             Err(_) if !by_hand && !self.alone.load(SeqCst) => self.say(Step::Found(release)),
-            Err(e) => self.say(Step::Failed { why: e.to_string(), by_hand }),
+            Err(e) => self.say(Step::Failed { why: Said::of(&*e), by_hand }),
         }
     }
 

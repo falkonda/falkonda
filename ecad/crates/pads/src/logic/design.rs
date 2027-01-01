@@ -1,6 +1,7 @@
 //! What a schematic or a library of PADS says, whichever kind of file it was in. Lengths are mils
 //! and y goes up. Angles are degrees against the clock.
 
+use ecad_say::Said;
 use ecad_geom::{Pt, pt};
 use std::collections::BTreeMap;
 
@@ -316,7 +317,7 @@ pub struct Design {
     pub types: BTreeMap<String, Type>,
     pub sheets: Vec<Sheet>,
     /// Things that could not be read, and how many of each.
-    pub skipped: BTreeMap<String, usize>,
+    pub skipped: crate::Skipped,
 }
 
 impl Design {
@@ -326,8 +327,8 @@ impl Design {
         !(self.types.is_empty() && self.drawings.is_empty()) && self.sheets.iter().all(is_empty)
     }
 
-    pub fn skip(&mut self, what: &str) {
-        *self.skipped.entry(what.to_owned()).or_default() += 1;
+    pub fn skip(&mut self, what: impl Into<Said>) {
+        crate::skip(&mut self.skipped, what.into());
     }
 }
 

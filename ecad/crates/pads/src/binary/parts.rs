@@ -1,5 +1,6 @@
 //! Pads, footprints, part types and parts.
 
+use ecad_say::say;
 use super::file::{Record, list};
 use super::{Reader, angle, length, offset};
 use crate::design::*;
@@ -84,7 +85,7 @@ impl Reader<'_> {
 
     fn form(&mut self, code: u8, words: [i32; 2], corner: f64, angle: f64) -> Form {
         form(code, words, corner, angle).unwrap_or_else(|| {
-            self.skip(&format!("pads of the shape {code}"));
+            self.skip(say!("pads of the shape {code}"));
             Form::Odd
         })
     }
@@ -128,7 +129,7 @@ impl Reader<'_> {
 
     pub fn types(&mut self) {
         if self.file.count(list::NET_PINS) > 0 {
-            self.skip("lists of pins that always have the same net");
+            self.skip(say!("lists of pins that always have the same net"));
         }
         for r in self.file.all(list::TYPES) {
             let mut out = PartType { name: r.text(0, 40), ..PartType::default() };

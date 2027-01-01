@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Sharp points of copper that can break off while the board is made.
 
+use ecad_say::Said;
 use crate::Kind;
 use crate::report::Report;
 use crate::sheet::Sheet;
@@ -27,7 +28,7 @@ pub(crate) fn slivers(site: &Site) -> Vec<Finding<Kind>> {
         let detail = format!("({})", site.rules.layer_name(sheet.layer));
         for p in &joined(site, sheet).polygons {
             for at in sharp_corners(&p.outline) {
-                report.add(Kind::CopperSliver, None, detail.clone(), at, Some(sheet.layer), &[]);
+                report.add(Kind::CopperSliver, None, Said::name(detail.clone()), at, Some(sheet.layer), &[]);
             }
         }
         report.found

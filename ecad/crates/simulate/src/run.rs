@@ -86,7 +86,7 @@ impl<'a> Study<'a> {
             }
         }
         for (_, line) in statements(commands.unwrap_or(&own), 0, dialect) {
-            if study.netlist.analysis(&line)?.is_some() {
+            if study.netlist.analysis(&line).map_err(Said::name)?.is_some() {
                 study.commands.push(line);
             }
         }
@@ -188,7 +188,7 @@ impl<'a> Study<'a> {
 
     /// Reads the line of an analysis.
     pub fn analysis(&self, command: &str) -> Result<Analysis, Said> {
-        let analysis = self.netlist.analysis(command)?;
+        let analysis = self.netlist.analysis(command).map_err(Said::name)?;
         analysis.ok_or_else(|| say!("`{command}` is not an analysis that is known"))
     }
 
@@ -212,7 +212,7 @@ impl<'a> Study<'a> {
 /// Lines of the netlist mean nothing to a person who only sees the schematic, unlike those of a
 /// library.
 fn explain(error: &ecad_spice::Error) -> Said {
-    Said::from(match &*error.place.file {
+    Said::name(match &*error.place.file {
         NETLIST => error.message.clone(),
         _ => error.to_string(),
     })

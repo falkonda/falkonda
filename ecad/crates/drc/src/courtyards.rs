@@ -108,7 +108,7 @@ fn overlap<'a>(report: &mut Report<'_, 'a>, side: usize, a: &Part<'a>, b: &Part<
         _ => format!("({} clearance {wanted}; actual {actual})", limit.title()),
     };
     let (at, layer) = (at.unwrap_or(hit.at), Some(SIDES[side].0));
-    if let Some(f) = report.add(Kind::CourtyardsOverlap, Some(&limit), detail, at, layer, &[a.item(), b.item()]) {
+    if let Some(f) = report.add(Kind::CourtyardsOverlap, Some(&limit), Said::name(detail), at, layer, &[a.item(), b.item()]) {
         (f.wanted, f.actual) = (Some(limit.min()), Some(hit.distance));
     }
 }

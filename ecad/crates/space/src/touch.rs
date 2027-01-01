@@ -1,5 +1,6 @@
 //! What is where something else is already. The bodies themselves are compared, not the boxes around them.
 
+use ecad_say::{Said, say};
 use crate::vector::{NOWHERE, Room, V, both, cross, depth, dot, moved, shared, sub, with};
 use crate::{Folded, How, Part, Place, Shelf, Space};
 use ecad_board::Board;
@@ -220,34 +221,34 @@ pub struct Touch {
 }
 
 impl Touch {
-    pub fn title(&self, board: &Board, folded: &Folded) -> String {
+    pub fn title(&self, board: &Board, folded: &Folded) -> Said {
         let name = |w: Which| match w {
-            Which::Part(i) => board.footprints[i].reference().to_owned(),
+            Which::Part(i) => Said::name(board.footprints[i].reference().to_owned()),
             Which::Stiffener(i) => folded.flex.stiffeners[i].name(),
             Which::Bend(i) => folded.flex.bends[i].name(),
-            Which::Board(_) => "the board".to_owned(),
+            Which::Board(_) => say!("the board"),
         };
         let [a, b] = self.what.map(name);
-        let when = if self.far < 1.0 { format!("on the way, {:.0} % folded", self.far * 100.0) } else { "when folded".to_owned() };
+        let when = if self.far < 1.0 { say!("on the way, {:.0} % folded", self.far * 100.0) } else { say!("when folded") };
         match self.what {
-            [Which::Board(_), Which::Board(_)] => format!("The board is in its own way {when}, {:.1} mm deep", self.deep),
-            _ => format!("{a} and {b} are in the same place {when}, {:.1} mm deep", self.deep),
+            [Which::Board(_), Which::Board(_)] => say!("The board is in its own way {when}, {:.1} mm deep", self.deep),
+            _ => say!("{a} and {b} are in the same place {when}, {:.1} mm deep", self.deep),
         }
     }
 
-    pub fn help(&self, folded: &Folded) -> String {
-        let bends: Vec<String> = self.bends.iter().map(|&b| folded.flex.bends[b].name()).collect();
+    pub fn help(&self, folded: &Folded) -> Said {
+        let bends: Vec<Said> = self.bends.iter().map(|&b| folded.flex.bends[b].name()).collect();
         let wider = match &bends[..] {
-            [] => String::new(),
-            [one] => format!(", or give {one} a larger radius"),
-            more => format!(", or give one of {} a larger radius", more.join(", ")),
+            [] => Said::default(),
+            [one] => say!(", or give {one} a larger radius"),
+            more => say!(", or give one of {} a larger radius", Said::join(more.iter().cloned(), ", ")),
         };
         let first = match self.what[0] {
-            Which::Part(_) => "Move the part, or take a lower one",
-            _ => "Change the shape of the board",
+            Which::Part(_) => say!("Move the part, or take a lower one"),
+            _ => say!("Change the shape of the board"),
         };
-        let guess = if self.is_guess { ". Its height is an estimate: the field Height on the part makes it sure" } else { "" };
-        format!("{first}{wider}{guess}")
+        let guess = if self.is_guess { say!(". Its height is an estimate: the field Height on the part makes it sure") } else { Said::default() };
+        say!("{first}{wider}{guess}")
     }
 }
 
@@ -386,7 +387,7 @@ mod tests {
         shelf.fetch(&board, &space);
         shelf.finish();
         let all = touching(&board, &space.parts, &shelf, &folded);
-        let says = all.iter().map(|t| t.title(&board, &folded)).collect();
+        let says = all.iter().map(|t| t.title(&board, &folded).into()).collect();
         (board, all, says)
     }
 

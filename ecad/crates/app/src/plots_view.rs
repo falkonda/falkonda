@@ -1,6 +1,6 @@
 //! The panel with the plots of a circuit: what is asked at the left, the plots at the right.
 
-use ecad_say::{Said, Say, Word, code, plain, say, word};
+use ecad_say::{word, plain, Said, say, Word, code, Say};
 use crate::app::App;
 use crate::chart::{self, Scale, Trace, Up};
 use crate::input::Key;
@@ -716,7 +716,7 @@ impl Plots {
         let mut row = whole;
         for (words, spot, w) in [(word!("From"), Spot::Lowest, 158.0), (word!("To"), Spot::Highest, 140.0)] {
             let field = row.cut_left(w);
-            self.field(ui, Area { x: field.x - 14.0, w: w + 14.0, ..field }, &mut { row.y }, words, spot);
+            self.field(ui, Area { x: field.x - 14.0, w: w + 14.0, ..field }, &mut { row.y }, Said::known(words), spot);
         }
         if is_low {
             row = Area { y: whole.y + theme::BUTTON + 6.0, ..whole };

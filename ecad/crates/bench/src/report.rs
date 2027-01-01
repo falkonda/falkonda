@@ -41,7 +41,7 @@ pub struct Runs {
     pub losses: Losses,
     pub warmth: Warmth,
     /// From being plugged in on, or why that can't be told.
-    pub story: Result<Story, String>,
+    pub story: Result<Story, Said>,
     /// The same losses, place by place.
     pub lost: Vec<Lost>,
     /// How quiet the supplies are while all chips take their most.
@@ -263,7 +263,7 @@ pub fn filled(mut board: Board) -> Result<Board, Said> {
     }
     if has_copper.values().any(|has| !has) {
         let new = ecad_fill::refill(board.clone());
-        board.edit(word!("Fill zones"), |e| new.store(e)).map_err(|e| e.to_string())?;
+        board.edit(word!("Fill zones"), |e| new.store(e)).map_err(|e| Said::of(&e))?;
     }
     Ok(board)
 }

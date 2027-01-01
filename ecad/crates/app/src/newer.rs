@@ -233,7 +233,7 @@ impl App {
             ),
             Some(Step::Failed { why, .. }) => (
                 say!("This is Falkonda {own}"),
-                if why.ends_with('?') { why.clone().into() } else { say!("{why}.") },
+                if why.ends_with("?") { why.clone() } else { say!("{why}.") },
                 Some((Main::Look, say!("Try again"))),
                 None,
             ),

@@ -1,6 +1,6 @@
 //! Brings the copy on this computer and the shared place together.
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use crate::ledger::{Change, Clash, Entry, Ledger, Way, hash, now};
 use crate::{Error, PartNow, Team, failed, git, part};
 use ecad_merge::{Winner, merge, told};
@@ -41,7 +41,7 @@ pub struct Report {
     /// Parts that two people changed in different ways, put together just now.
     pub clashes: Vec<PartNow>,
     /// Why the shared place could not be reached. The copy here goes on working.
-    pub away: Option<String>,
+    pub away: Option<Said>,
     /// What people have to know, a sentence each.
     pub notes: Vec<Said>,
 }
@@ -49,7 +49,7 @@ pub struct Report {
 /// Why the two could not be brought together.
 pub(crate) enum Stop {
     /// It can be tried again later.
-    Away(String),
+    Away(Said),
     Wrong(Error),
 }
 
@@ -70,7 +70,7 @@ impl From<Error> for Stop {
 }
 
 fn away(place: &Path) -> impl Fn(io::Error) -> Stop + '_ {
-    |e| Stop::Away(format!("{}: {e}", place.display()))
+    |e| Stop::Away(say!("{}: {e}", place.display().to_string()))
 }
 
 /// The length of a file and its time in nanoseconds.
@@ -88,21 +88,21 @@ fn kept_stamp((len, time): (u64, u64)) -> (u64, u64) {
 
 /// Whether this is the shared library that is meant. A folder on a drive that is not plugged in can be there and empty, and
 /// one on a server that is off never answers.
-pub(crate) fn reach(place: &Path) -> Result<(String, String), String> {
+pub(crate) fn reach(place: &Path) -> Result<(String, String), Said> {
     let (send, answer) = std::sync::mpsc::channel();
     let path = place.to_owned();
     std::thread::spawn(move || {
         let found = match path.is_dir() {
-            true => Ledger::card(&path).map_err(|e| e.to_string()),
-            false => Err("it is not there".to_owned()),
+            true => Ledger::card(&path).map_err(|e| Said::of(&e)),
+            false => Err(say!("it is not there")),
         };
         let _ = send.send(found);
     });
     match answer.recv_timeout(PATIENCE) {
         Ok(Ok(Some(card))) => Ok(card),
-        Ok(Ok(None)) => Err(format!("the folder {} is there, but no library is in it", place.display())),
-        Ok(Err(why)) => Err(format!("{}: {why}", place.display())),
-        Err(_) => Err(format!("{} does not answer", place.display())),
+        Ok(Ok(None)) => Err(say!("the folder {} is there, but no library is in it", place.display().to_string())),
+        Ok(Err(why)) => Err(say!("{}: {why}", place.display().to_string())),
+        Err(_) => Err(say!("{} does not answer", place.display().to_string())),
     }
 }
 
@@ -182,13 +182,13 @@ impl Team {
                 }
             }
         }
-        Err(Stop::Away("others change it all the time just now".to_owned()))
+        Err(Stop::Away(say!("others change it all the time just now")))
     }
 
     fn is_the_one(&self, id: &str) -> Result<(), Error> {
         match id == self.id {
             true => Ok(()),
-            false => Err(format!("another library is at {} now, so nothing was changed there", self.address).into()),
+            false => Err(say!("another library is at {} now, so nothing was changed there", self.address).into()),
         }
     }
 
@@ -423,7 +423,7 @@ impl Team {
         let by = |c: &Change| if c.who.is_empty() { String::new() } else { format!(" by {}", c.who) };
         // Whoever changed a part needs it, so it stays.
         let gone = |stays: &Change, gone: &Change| {
-            let clash = Clash { what: "the part".to_owned(), stays: format!("changed{}", by(stays)), other: format!("taken out{}", by(gone)) };
+            let clash = Clash { what: word!("the part").to_owned(), stays: format!("changed{}", by(stays)), other: format!("taken out{}", by(gone)) };
             made(stays.version.clone(), Vec::new(), vec![clash])
         };
         let (own, other) = match (&mine.version, &theirs.version) {
@@ -447,7 +447,7 @@ impl Team {
                 if base.is_empty() {
                     all = vec![whole(mine, theirs, turned)];
                 }
-                let twice = |what: String| Clash { what, stays: "there twice now".to_owned(), other: "one of them has to go".to_owned() };
+                let twice = |what: String| Clash { what, stays: word!("there twice now").to_owned(), other: word!("one of them has to go").to_owned() };
                 all.extend(m.twice.into_iter().map(twice));
                 (m.text, all)
             }
@@ -525,14 +525,14 @@ impl Team {
     }
 }
 
-/// Two parts of one name that were made apart, of which one stays.
 /// The ledger is shared, maybe with people of another language, so it is written in one.
 fn in_english(words: Vec<Said>) -> Vec<String> {
     words.into_iter().map(|w| w.english().to_owned()).collect()
 }
 
+/// Two parts of one name that were made apart, of which one stays.
 fn whole(mine: &Change, theirs: &Change, turned: bool) -> Clash {
-    let by = |c: &Change| if c.who.is_empty() { "one of them".to_owned() } else { format!("that of {}", c.who) };
+    let by = |c: &Change| if c.who.is_empty() { word!("one of them").to_owned() } else { format!("that of {}", c.who) };
     let (stays, other) = if turned { (theirs, mine) } else { (mine, theirs) };
-    Clash { what: "two parts of one name".to_owned(), stays: by(stays), other: by(other) }
+    Clash { what: word!("two parts of one name").to_owned(), stays: by(stays), other: by(other) }
 }

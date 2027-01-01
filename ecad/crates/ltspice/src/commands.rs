@@ -1,5 +1,6 @@
 //! Texts with commands for the simulation, as ours and that of KiCad read them.
 
+use ecad_say::word;
 use crate::library::{INCLUDES, command};
 use crate::model::Models;
 use crate::text;
@@ -22,7 +23,7 @@ pub fn convert(content: &str, models: &mut Models) -> Said {
                 Some(line) => out.push(line),
                 None => {
                     // The parts that need it say so themselves.
-                    let text = "Files with models that are not beside the schematic. The commands for them are switched off with a * in front";
+                    let text = word!("Files with models that are not beside the schematic. The commands for them are switched off with a * in front");
                     models.report.item(Level::Changed, text, rest);
                     out.push(format!("* {line}"));
                 }
@@ -37,14 +38,14 @@ pub fn convert(content: &str, models: &mut Models) -> Said {
                 None => line.to_owned(),
             });
         } else if let Some(rest) = command(line, &["step"]) {
-            let text = "Values that change step by step (.step) stay as a text, and the simulation takes the first one. Several values for a part are set in the panel there, or with --step";
+            let text = word!("Values that change step by step (.step) stay as a text, and the simulation takes the first one. Several values for a part are set in the panel there, or with --step");
             models.report.item(Level::Changed, text, line);
             out.push(format!("* {line}"));
             if let Some((name, value)) = first_step(rest).filter(|(n, _)| models.params.insert(n.to_lowercase())) {
                 out.push(format!(".param {name}={value}"));
             }
         } else if command(line, &["backanno", "wave", "net", "ferret", "savebias", "loadbias", "machine", "endmachine", "state", "rule", "output", "text"]).is_some() {
-            let text = "Commands that only LTspice has. They are switched off with a * in front";
+            let text = word!("Commands that only LTspice has. They are switched off with a * in front");
             models.report.item(Level::Lost, text, line);
             out.push(format!("* {line}"));
         } else if let Some(pairs) = pairs(line) {
@@ -104,7 +105,7 @@ fn transient(rest: &str, models: &mut Models) -> String {
         if o.eq_ignore_ascii_case("uic") {
             more = " uic";
         } else {
-            let text = "Ways of LTspice to begin or end a run (startup, steady, nodiscard, step) that have no place here";
+            let text = word!("Ways of LTspice to begin or end a run (startup, steady, nodiscard, step) that have no place here");
             models.report.item(Level::Lost, text, o.as_str());
         }
     }

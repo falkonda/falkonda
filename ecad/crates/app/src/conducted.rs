@@ -1,7 +1,7 @@
 //! "Conducted emissions": what switching converters send back into the supply cable, against the limits, and filters
 //! that bring it below. A click draws one into the schematic.
 
-use ecad_say::{say, Said};
+use ecad_say::{say, Word, Said};
 use crate::app::{App, Command};
 use crate::around::Outcome;
 use crate::document::{Document, Target};
@@ -297,7 +297,7 @@ impl Conducted {
                     y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), &words, STEP, small) + GAP;
                 }
             }
-            y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), NO_LAB, STEP, small) + GAP;
+            y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), Word(NO_LAB), STEP, small) + GAP;
             y - at.y
         });
         self.found = found;

@@ -148,7 +148,7 @@ impl Zones {
                 if !on.is_empty() {
                     let mut sheets = p.stack.sheets.clone();
                     sheets.insert(if is_back { sheets.len() } else { 0 }, sheet.clone());
-                    let name = format!("{} with {}", p.name, s.name());
+                    let name = format!("{} with {}", p.name, s.name().english());
                     next.push(Part { stack: Stack { name: name.clone(), sheets }, name, area: on });
                 }
                 if !off.is_empty() {

@@ -30,7 +30,7 @@ pub(crate) fn merge(base: Option<Doc>, mine: Doc, mut theirs: Doc, winner: Winne
     let (of_library, is_new) = (is_of_library(&mine), base.is_none());
     let mut base = match base {
         Some(base) => base,
-        None => Doc::parse(format!("({})", head(&mine))).map_err(|e| e.to_string())?,
+        None => Doc::parse(format!("({})", head(&mine))).map_err(|e| Said::of(&e))?,
     };
     let has_numbers = |d: &Doc| net_numbers(d).next().is_some();
     if has_numbers(&mine) != has_numbers(&theirs) || !is_new && has_numbers(&base) != has_numbers(&mine) {

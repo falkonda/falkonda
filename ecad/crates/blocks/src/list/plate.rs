@@ -50,7 +50,7 @@ pub struct Bit {
 pub fn bit(symbol: &'static str, value: &str, footprint: &'static str, role: &'static str, why: &str) -> Bit {
     // Current runs down: into the anode, out of the cathode.
     let top = if symbol.contains(":LED") || symbol.contains(":D") || symbol.contains("Diode:") { "2" } else { "1" };
-    Bit { symbol, value: value.to_owned(), footprint, role, why: why.to_owned().into(), top }
+    Bit { symbol, value: value.to_owned(), footprint, role, why: Said::name(why.to_owned()), top }
 }
 
 const R0603: &str = "Resistor_SMD:R_0603_1608Metric";

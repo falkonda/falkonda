@@ -161,7 +161,7 @@ impl Look {
         let count = self.parts.len();
         let fast = match fastest >= 10.0 {
             true => say!("even 10"),
-            false => format!("{:.1}", (fastest * 10.0).floor() / 10.0).into(),
+            false => Said::measure(format!("{:.1}", (fastest * 10.0).floor() / 10.0)),
         };
         Some(match count {
             1 => say!(

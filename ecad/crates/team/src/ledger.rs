@@ -8,6 +8,7 @@
 //! - `changes/2026-12/….json`: what one person did at once
 //! - `versions/ab/….zst`: a part as it was after a change
 
+use ecad_say::word;
 use crate::part;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -80,13 +81,13 @@ impl Change {
     /// What was done, before the name of who did it.
     pub fn in_words(&self) -> &'static str {
         match self.way {
-            _ if self.version.is_none() => "taken out",
-            Way::Together => "two changes put together",
-            Way::Outside if self.after.is_empty() => "new, from another program",
-            Way::Outside => "changed with another program",
-            Way::Back => "an older version again",
-            Way::Made if self.after.is_empty() => "new",
-            Way::Made => "changed",
+            _ if self.version.is_none() => word!("taken out"),
+            Way::Together => word!("two changes put together"),
+            Way::Outside if self.after.is_empty() => word!("new, from another program"),
+            Way::Outside => word!("changed with another program"),
+            Way::Back => word!("an older version again"),
+            Way::Made if self.after.is_empty() => word!("new"),
+            Way::Made => word!("changed"),
         }
     }
 }
@@ -198,7 +199,7 @@ impl Ledger {
         };
         let Ok(all) = serde_json::from_slice::<Value>(&bytes) else { return Ok(None) };
         if all["form"].as_u64().is_some_and(|f| f > FORM) {
-            return Err(io::Error::other("a newer Falkonda has made it. Renew this one"));
+            return Err(io::Error::other(word!("a newer Falkonda has made it. Renew this one")));
         }
         let text = |name: &str| all[name].as_str().map(str::to_owned);
         Ok(text("id").filter(|i| !i.is_empty()).zip(text("name")))

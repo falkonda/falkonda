@@ -67,7 +67,7 @@ impl Error {
     /// The same as it is written, for every language. What is wrong with a netlist stays as it is.
     pub fn said(&self) -> Said {
         match self {
-            Error::Netlist(error) => Said::from(error.to_string()),
+            Error::Netlist(error) => Said::name(error.to_string()),
             Error::NoSuchSource(name) => say!("`{name}` cannot be swept: it is no source, resistor or `temp`"),
             Error::Failed(failure) | Error::Partly(failure, _) => failure.said(),
         }

@@ -72,7 +72,7 @@ impl Converter<'_> {
 
     /// A pad on a layer without copper is only a drawing.
     fn pad_drawing(&mut self, p: &records::Pad, owner: Owner) {
-        for l in self.layers_of(p.head.layer, "Pads") {
+        for l in self.layers_of(p.head.layer, word!("Pads")) {
             let c = copper(&p.layers[0], false);
             let size = c.size;
             let part = self.part_angle(owner);

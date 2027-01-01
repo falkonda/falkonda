@@ -265,7 +265,7 @@ impl Bench<'_> {
         let names = |parts: &[u32], most: usize| {
             let own: Vec<&str> = parts.iter().take(most).map(|p| view.part(*p).reference.as_str()).collect();
             match parts.len().saturating_sub(most) {
-                0 => own.join(", ").into(),
+                0 => Said::names(&own, ", "),
                 n => say!("{} and {n} more", own.join(", ")),
             }
         };

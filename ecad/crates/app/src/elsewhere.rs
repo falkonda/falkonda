@@ -233,7 +233,7 @@ impl App {
                 }
                 Err(TryRecvError::Disconnected) => {
                     self.elsewhere.left[i] = Some(reading.stamps);
-                    let words = say!("Another program wrote a file that could not be read, so yours stays: {}", crate::parts::FAULT);
+                    let words = say!("Another program wrote a file that could not be read, so yours stays: {}", Said::known(crate::parts::FAULT));
                     return self.tell(words, true);
                 }
             }

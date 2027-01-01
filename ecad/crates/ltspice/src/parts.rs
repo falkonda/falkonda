@@ -1,5 +1,6 @@
 //! A symbol of LTspice as a part for a library.
 
+use ecad_say::word;
 use crate::shelf::{self, field};
 use crate::{PROGRAM, asy, text};
 use ecad_import::{Level, Library};
@@ -30,13 +31,13 @@ pub fn import(name: &str, data: &[u8]) -> Option<Library> {
         for (name, value) in [("Sim.Library", file), ("Sim.Name", model), ("Sim.Pins", &pins.join(" "))] {
             symbol.fields.push(field(name, value, true));
         }
-        let text = "Symbols whose model is in a file of its own. Put the file into the folder of the project and it simulates";
+        let text = word!("Symbols whose model is in a file of its own. Put the file into the folder of the project and it simulates");
         out.report.item(Level::Info, text, format!("{title}: {file}"));
     }
     if numbers.is_empty() {
-        out.report.item(Level::Info, "Symbols without pins, in LTspice too", title);
+        out.report.item(Level::Info, word!("Symbols without pins, in LTspice too"), title);
     }
-    out.report.add(Level::Info, "LTspice knows no footprints, so choose one for each part that goes on a board");
+    out.report.add(Level::Info, word!("LTspice knows no footprints, so choose one for each part that goes on a board"));
     out.symbols.push(symbol);
     Some(out)
 }

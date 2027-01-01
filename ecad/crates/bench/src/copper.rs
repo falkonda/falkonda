@@ -3,6 +3,7 @@
 //! The current of a part is shared equally by its pads on a net. The voltage of a net is that at
 //! the part where its current comes from.
 
+use ecad_say::Said;
 use crate::element::{Does, End};
 use crate::state::Other;
 use crate::view::{View, pin_name};
@@ -290,7 +291,7 @@ impl Bench<'_> {
         &self,
         copper: &mut Copper,
         work: Work,
-    ) -> Result<(State, Losses), String> {
+    ) -> Result<(State, Losses), Said> {
         let view = self.view();
         let no_drops = HashMap::new();
         let drops = match &copper.drops {
@@ -409,7 +410,7 @@ impl Bench<'_> {
         state: State,
         drops: HashMap<PadRef, f64>,
         work: Work,
-    ) -> Result<(State, HashMap<PadRef, f64>), String> {
+    ) -> Result<(State, HashMap<PadRef, f64>), Said> {
         let view = self.view();
         let most = done.iter().filter(|s| view.roles.kind(s.takes.net) != NetKind::Ground);
         let Some(Solved { takes: full, .. }) = most.max_by(|a, b| a.takes.amps().total_cmp(&b.takes.amps())) else {

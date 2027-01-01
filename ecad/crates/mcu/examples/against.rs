@@ -212,7 +212,7 @@ fn here(image: &[u8]) -> String {
         arm.run(arm.now() + 1.0);
         said += &String::from_utf8_lossy(&arm.said());
         if let Some((at, fault)) = arm.trouble {
-            said += &format!("{at:08x}! {fault}");
+            said += &format!("{at:08x}! {}", fault.said().english());
         }
     }
     said

@@ -1,7 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Rules about the angles between tracks and the length of each piece.
 
-use ecad_say::code;
+use ecad_say::{Said, code};
 use crate::Kind;
 use crate::numbers::angles;
 use crate::report::Broken;
@@ -43,7 +43,7 @@ pub(crate) fn track_angles(site: &Site) -> Vec<Finding<Kind>> {
             };
             let [to_have, is] = angles(wanted as f64, actual);
             let detail = format!("({} {name} {to_have}; actual {is})", limit.title());
-            report.add(Kind::TrackAngle, Some(&limit), detail, at, Some(a.layer), &items);
+            report.add(Kind::TrackAngle, Some(&limit), Said::name(detail), at, Some(a.layer), &items);
         }
     })
 }
