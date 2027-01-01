@@ -1,5 +1,6 @@
 //! The drawing that shows where each part goes on one side.
 
+use ecad_say::word;
 use crate::changes::SheetChange;
 use crate::pen::{Pen, around};
 use crate::plate::{self, Facts, View, lines};
@@ -199,16 +200,16 @@ pub fn draw(facts: &Facts, side: Layer, page: [usize; 2], change: &SheetChange) 
     let own = change.paper.as_deref().and_then(paper_of);
     let paper = own.unwrap_or_else(|| *good.or_else(best).unwrap_or(&PAPERS[4]));
     let scale = change.own("view").scale.unwrap_or_else(|| scale_on(paper.1));
-    let title = if is_back { "Parts on the back, seen from the back" } else { "Parts on the front" };
+    let title = if is_back { word!("Parts on the back, seen from the back") } else { word!("Parts on the front") };
     let mut s = Sheet::new(paper, title, &facts.about, scale, page, change);
     let place = room(paper.1);
     let at = [place.middle()[0], place.middle()[1] - foot / 2.0];
     let v = View::new(all.bounds, scale, change.own("view").at.unwrap_or(at), is_back);
     let mut says = Vec::new();
-    s.piece("view", if is_back { "Parts on the back" } else { "Parts on the front" }, Sort::View, at, Some(v), |s, _| says = all.draw(s, facts, &v));
+    s.piece("view", if is_back { word!("Parts on the back") } else { word!("Parts on the front") }, Sort::View, at, Some(v), |s, _| says = all.draw(s, facts, &v));
     let says: Vec<String> = says.iter().flat_map(|t| wrapped(t, place.size()[0])).collect();
     let from = [place.min[0], place.max[1] - LINE * (says.len().saturating_sub(1)) as f64];
-    s.piece("notes", "Notes", Sort::Note, from, None, |s, at| {
+    s.piece("notes", word!("Notes"), Sort::Note, from, None, |s, at| {
         for (i, line) in says.iter().enumerate() {
             s.canvas.text(line, [at[0], at[1] + LINE * i as f64], Stand::left(LETTER));
         }

@@ -1,5 +1,6 @@
 //! Pads and vias, which are kinds with a size for each layer.
 
+use ecad_say::word;
 use super::layers::Layers;
 use crate::path::{ERROR, nm, turn};
 use crate::tree::Node;
@@ -171,7 +172,7 @@ pub fn pads(code: &Code, side: Side, layers: &Layers, number: &str, at: Pt, angl
     let mut pad = Pad::smd(number, at, front.copper.size, LayerSet::EMPTY);
     pad.angle = (angle + front.angle).normalized();
     if others.iter().any(|(_, f)| f.angle != front.angle) {
-        trouble = Some("Pads that are turned otherwise on some layers. They are turned like the front one there");
+        trouble = Some(word!("Pads that are turned otherwise on some layers. They are turned like the front one there"));
     }
     let all: Vec<(Layer, Copper)> = copper.iter().map(|(l, f)| (*l, f.copper.clone())).collect();
     match code.hole {

@@ -1,7 +1,7 @@
 //! Better pins for the processor: shows which nets could start nearer to where they go, changes the schematic and
 //! the board, and writes the pins down for the program.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{say, word, Said};
 use crate::app::{App, Command, Request};
 use crate::input::Key;
 use crate::mini::Mini;
@@ -108,7 +108,7 @@ impl App {
     }
 
     /// Changes the schematic, and the board after it.
-    fn change_pins(&mut self, plan: &Plan) -> Result<(), String> {
+    fn change_pins(&mut self, plan: &Plan) -> Result<(), Said> {
         let gone = self.halves().find(|d| !d.is_schematic()).map_or(Vec::new(), |d| plan.old_tracks(&d.board));
         let docs = || say!("The project was closed meanwhile");
         let old = self.halves().find_map(|d| d.pages.as_ref()).ok_or_else(docs)?;
@@ -132,7 +132,7 @@ impl App {
         Ok(())
     }
 
-    fn write_pins(&self, plan: &Plan) -> Result<PathBuf, String> {
+    fn write_pins(&self, plan: &Plan) -> Result<PathBuf, Said> {
         let board = self.halves().find(|d| !d.is_schematic());
         let folder = board.and_then(|d| d.path.parent()).map_or(PathBuf::new(), |p| p.join(FOLDER));
         let write = || {

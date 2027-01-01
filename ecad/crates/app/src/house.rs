@@ -2,6 +2,7 @@
 //! something new. The window has a door of its own for that (`ecad_link::window`), apart from the one of
 //! its design (`aide.rs`). Nothing but the view changes by it, so nobody is asked.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Wake};
 use ecad_link::door::{Design, Door, What};
 use ecad_link::mcp::Content;
@@ -55,11 +56,11 @@ impl App {
             let What::Call(call) = ask.what else { continue };
             let file = Path::new(call.arguments["file"].as_str().unwrap_or_default());
             let answer = match dunce::canonicalize(file) {
-                _ if call.tool != OPEN => Err("a window only opens files".to_owned()),
-                Err(e) => Err(format!("{}: {e}", file.display())),
+                _ if call.tool != OPEN => Err(say!("a window only opens files")),
+                Err(e) => Err(say!("{}: {e}", file.display())),
                 Ok(file) => self.take_in(file, &files, call.arguments["for_ai"] == true),
             };
-            call.reply.send(answer.map(|()| Content::Text("it is on its way".to_owned())));
+            call.reply.send(answer.map(|()| Content::Text("it is on its way".to_owned())).map_err(String::from));
         }
         let (mut opens, is_loading) = (None, self.is_loading());
         if let Some(coming) = &mut self.house.coming {
@@ -79,11 +80,11 @@ impl App {
         opens
     }
 
-    fn take_in(&mut self, file: PathBuf, open: &[PathBuf], for_ai: bool) -> Result<(), String> {
+    fn take_in(&mut self, file: PathBuf, open: &[PathBuf], for_ai: bool) -> Result<(), Said> {
         let is_coming = self.house.coming.as_ref().is_some_and(|c| c.file == file);
         let is_free = self.doc.is_none() && self.house.coming.is_none() && !self.is_loading();
         if !is_coming && !is_free && !open.contains(&file) {
-            return Err(BUSY.to_owned());
+            return Err(Said::known(BUSY));
         }
         let begun = is_coming && self.house.coming.as_ref().is_some_and(|c| c.begun);
         self.house.coming = Some(Coming { file, for_ai, begun });

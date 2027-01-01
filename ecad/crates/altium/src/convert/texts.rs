@@ -1,4 +1,5 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
+use ecad_say::word;
 use super::parts::reference;
 use super::{Converter, Owner, angle};
 use crate::names;
@@ -173,7 +174,7 @@ impl Converter<'_> {
 
     fn barcode(&mut self, t: &records::Text, owner: Owner, layer: Layer, code39: bool) {
         if t.size.x <= 0 || t.size.y <= 0 {
-            self.report.item(Level::Lost, "Barcodes without a size", t.text.as_str());
+            self.report.item(Level::Lost, word!("Barcodes without a size"), t.text.as_str());
             return;
         }
         let turned = angle(t.angle);

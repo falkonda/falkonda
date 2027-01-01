@@ -1,5 +1,6 @@
 //! Footprints that are files of their own.
 
+use ecad_say::word;
 use super::draw::usual_width;
 use super::layers::class;
 use super::parts::hidden;
@@ -17,7 +18,7 @@ pub fn footprint(file: &File, name: &str) -> Converted {
     for (_, b) in file.all() {
         let Block::Pin(p) = b else { continue };
         let Some(Block::Stack(s)) = file.get(p.stack) else {
-            let text = "Pads whose padstack is missing in the file";
+            let text = word!("Pads whose padstack is missing in the file");
             c.report.item(ecad_import::Level::Lost, text, name);
             continue;
         };

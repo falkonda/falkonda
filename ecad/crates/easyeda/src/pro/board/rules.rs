@@ -1,6 +1,7 @@
 //! Design rules. Each has a kind and a name, and nets, classes of nets, regions and copper areas
 //! name those that count for them. Of every kind there is one for all the others.
 
+use ecad_say::word;
 use super::super::archive::Document;
 use super::super::row::{Row, number, text};
 use super::super::shape::mil;
@@ -345,7 +346,7 @@ impl<'a> Book<'a> {
             (a, b) if a == b => a,
             (Connect::Solid, Connect::Thermal) => Connect::HolesThermal,
             (a, _) => {
-                let text = "Copper areas that join pads with holes otherwise than others do it one way now";
+                let text = word!("Copper areas that join pads with holes otherwise than others do it one way now");
                 report.item(Level::Changed, text, rule.name.as_str());
                 a
             }
@@ -525,7 +526,7 @@ pub fn rules(
             let max = max.map(|v| v.saturating_add(LENGTHS_DIFFER));
             let range = Constraint::range("length", min, None, max);
             if range.min.is_some() || range.max.is_some() {
-                let text = "The lengths that nets may have are 0.1 mm more or less than they were, because KiCad measures the ends of tracks in pads in another way";
+                let text = word!("The lengths that nets may have are 0.1 mm more or less than they were, because KiCad measures the ends of tracks in pads in another way");
                 report.item(Level::Changed, text, name.as_str());
                 w.rule(format!("{name}: length"), has("A"), range);
             }
@@ -618,7 +619,7 @@ fn pairs(book: &Book, report: &mut Report) {
         if let [a, b] = &nets[..]
             && !is_pair(a, b)
         {
-            let text = "Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -";
+            let text = word!("Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -");
             report.item(Level::Lost, text, format!("{pair}: {a}, {b}"));
         }
     }

@@ -226,7 +226,7 @@ impl App {
     fn change_dots(
         &mut self,
         change: impl FnOnce(&mut ecad_board::Edit) -> Result<(), ecad_board::EditError>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Said> {
         let shown = self.doc.as_ref().is_some_and(|d| !d.is_schematic());
         let doc = if shown { self.doc.as_mut() } else { self.other.as_mut().map(|o| &mut o.doc) };
         let doc = doc.ok_or(say!("The board was closed meanwhile"))?;

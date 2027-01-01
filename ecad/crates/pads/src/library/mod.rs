@@ -1,6 +1,7 @@
 //! Libraries of parts. PADS keeps footprints, drawings of symbols and types of parts in files of
 //! their own, so several files make up one library.
 
+use ecad_say::word;
 use crate::binary::library as binary;
 use crate::design::{Decal, Design, Label, Owner, Part, PartType, Show, Text};
 use crate::logic::design as logic;
@@ -171,23 +172,23 @@ impl Shelf {
     /// Says what could not be read.
     fn tell(&mut self, report: &mut Report) {
         for (what, count) in &self.odd {
-            let text = "Things in the file that could not be read";
+            let text = word!("Things in the file that could not be read");
             report.item(Level::Lost, text, format!("{count} {what}"));
         }
         for name in self.without_drawing.drain(..) {
-            let text = "Footprints whose outline could not be read, so they have only their pads";
+            let text = word!("Footprints whose outline could not be read, so they have only their pads");
             report.item(Level::Lost, text, name);
         }
         for name in self.without_pins.drain(..) {
-            let text = "Parts whose pins could not be read from the file of PADS itself. Export the library as text (.p) in the library manager of PADS, which brings them along";
+            let text = word!("Parts whose pins could not be read from the file of PADS itself. Export the library as text (.p) in the library manager of PADS, which brings them along");
             report.item(Level::Lost, text, name);
         }
         for name in self.closed.drain(..) {
-            let text = "Drawings of symbols cannot be read from the files of PADS itself (.ld9) yet. Export them as text (.c) in the library manager of PADS";
+            let text = word!("Drawings of symbols cannot be read from the files of PADS itself (.ld9) yet. Export them as text (.c) in the library manager of PADS");
             report.item(Level::Lost, text, name);
         }
         if self.lines > 0 {
-            let text = "Drawings that are no parts, such as frames and logos, stay behind. They come along with a design that uses them";
+            let text = word!("Drawings that are no parts, such as frames and logos, stay behind. They come along with a design that uses them");
             report.add(Level::Lost, text);
         }
     }
@@ -322,7 +323,7 @@ impl Shelf {
         self.footprints.retain(|d| {
             let is_new = seen.insert(d.name.clone());
             if !is_new {
-                let text = "Footprints that are there twice, of which only the first one is used";
+                let text = word!("Footprints that are there twice, of which only the first one is used");
                 out.report.item(Level::Lost, text, d.name.as_str());
             }
             is_new
@@ -370,7 +371,7 @@ impl Shelf {
         design.decals = std::mem::take(&mut self.footprints);
         let mut made = board::convert_parts(&design);
         for name in made.board.repair_courtyards() {
-            let text = "Lines in courtyards that enclose nothing moved to the fabrication layer";
+            let text = word!("Lines in courtyards that enclose nothing moved to the fabrication layer");
             made.report.item(Level::Info, text, name);
         }
         for f in &mut made.board.footprints {
@@ -387,7 +388,7 @@ impl Shelf {
             }
         }
         for name in opened {
-            let text = "Copper that belongs to a pin has the same openings in mask and paste as the pin now";
+            let text = word!("Copper that belongs to a pin has the same openings in mask and paste as the pin now");
             made.report.item(Level::Changed, text, name);
         }
         out.report.append(made.report);
@@ -409,7 +410,7 @@ impl Shelf {
         for k in &mut self.kinds {
             let is_sign = !matches!(k.of.role, logic::Role::Part | logic::Role::Connector);
             if !is_sign && !taken.insert(k.of.name.to_lowercase()) {
-                let text = "Parts that are there twice, of which only the first one is used";
+                let text = word!("Parts that are there twice, of which only the first one is used");
                 out.report.item(Level::Lost, text, k.of.name.as_str());
                 continue;
             }
@@ -422,7 +423,7 @@ impl Shelf {
                 let pads = if k.names.is_empty() { pads } else { Some(&k.names) };
                 let pads = pads.filter(|p| !p.is_empty());
                 let Some(pads) = pads.filter(|_| !k.of.footprints.is_empty()) else {
-                    let text = "Parts for which the library has no pins, so they have no symbol";
+                    let text = word!("Parts for which the library has no pins, so they have no symbol");
                     out.report.item(Level::Lost, text, k.of.name.as_str());
                     continue;
                 };
@@ -437,7 +438,7 @@ impl Shelf {
                 gate.variants.retain(known);
                 if gate.variants.is_empty() && !gate.pins.is_empty() {
                     let name = format!("{} box {i}", k.of.name);
-                    let text = "Parts whose symbol has no drawing in the library, so it is a plain box with the pins";
+                    let text = word!("Parts whose symbol has no drawing in the library, so it is a plain box with the pins");
                     out.report.item(Level::Changed, text, k.of.name.as_str());
                     design.drawings.insert(name.clone(), kinds::plain_box(&name, gate));
                     gate.variants.push(logic::Variant { drawing: name, ..logic::Variant::default() });
@@ -449,7 +450,7 @@ impl Shelf {
             let prefix = if known.is_empty() { symbol::prefix(&k.of.family) } else { known };
             let mut symbol = symbol::part(&k.of, &mut m, prefix, None);
             for missing in m.missing {
-                let text = "Drawings of symbols that are not in the file, so something is missing there";
+                let text = word!("Drawings of symbols that are not in the file, so something is missing there");
                 out.report.item(Level::Lost, text, missing);
             }
             let footprint = k.of.footprints.iter().find_map(|f| {
@@ -463,7 +464,7 @@ impl Shelf {
         used.extend(of_pins);
         let alone = design.drawings.values().filter(|d| !d.pins.is_empty() && !used.contains(&d.name));
         for d in alone.filter(|d| !d.name.contains(" box ")) {
-            let text = "Drawings of symbols that no type of part (.p) uses. Their pins have no numbers, so they are no parts";
+            let text = word!("Drawings of symbols that no type of part (.p) uses. Their pins have no numbers, so they are no parts");
             out.report.item(Level::Lost, text, d.name.as_str());
         }
     }

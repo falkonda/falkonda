@@ -65,7 +65,7 @@ fn show(hits: &[Hit], sheet: impl Fn(usize) -> String) {
     for h in hits {
         let on = h.sheet.map_or(String::new(), |s| format!(" on {}", sheet(s)));
         let why = h.trouble.map_or(String::new(), |t: Trouble| format!("  (left out: {})", t.words()));
-        println!("{}{on}: {} -> {}{why}", h.of, h.before, h.after);
+        println!("{}{on}: {} -> {}{why}", h.of.english(), h.before, h.after);
     }
 }
 

@@ -10,6 +10,7 @@ rust-version.workspace = true
 ecad-board.workspace = true
 ecad-geom.workspace = true
 ecad-poly.workspace = true
+ecad-say.workspace = true
 ecad-sexpr.workspace = true
 ecad-shape.workspace = true
 

@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Symbol libraries: `.lib` files, with descriptions in `.dcm` files beside them.
 
+use ecad_say::say;
 use crate::Error;
 use crate::lines::{Line, Lines};
 use crate::write::{Field, Look, MIL, mm, quote};
@@ -54,7 +55,7 @@ impl Library {
         if !(first.takes("EESchema-LIBRARY") || first.takes("EESchema-LIB"))
             || !first.takes("Version")
         {
-            return Err(first.error("this is no symbol library of KiCad"));
+            return Err(first.error(say!("this is no symbol library of KiCad")));
         }
         // The oldest have the date in this place.
         let word = first.need()?;
@@ -372,7 +373,7 @@ fn read_drawing(s: &mut Symbol, lines: &mut Lines, version: (u32, u32)) -> Resul
                 (at, item)
             }
             _ if word.starts_with('#') => continue,
-            _ => return Err(line.error("unknown part of a symbol")),
+            _ => return Err(line.error(say!("unknown part of a symbol"))),
         };
         s.drawing.entry(at).or_default().push(item);
     }
@@ -396,7 +397,7 @@ fn fill(line: &mut Line) -> Result<String, Error> {
         Some("F") => "outline",
         Some("f") => "background",
         Some("N") | None => "none",
-        _ => return Err(line.error("unknown fill")),
+        _ => return Err(line.error(say!("unknown fill"))),
     };
     Ok(format!("(fill (type {kind}))"))
 }
@@ -454,7 +455,7 @@ fn read_pin(line: &mut Line) -> Result<Pin, Error> {
         "C" => "open_collector",
         "E" => "open_emitter",
         "N" => "no_connect",
-        _ => return Err(line.error("unknown type of pin")),
+        _ => return Err(line.error(say!("unknown type of pin"))),
     };
     let shape = line.word().unwrap_or("");
     let has = |c| shape.contains(c);
@@ -469,7 +470,7 @@ fn read_pin(line: &mut Line) -> Result<Pin, Error> {
         (false, false, false, true, false, false) => "output_low",
         (false, false, false, false, true, false) => "edge_clock_high",
         (false, false, false, false, false, true) => "non_logic",
-        _ => return Err(line.error("unknown shape of a pin")),
+        _ => return Err(line.error(say!("unknown shape of a pin"))),
     };
     let text = format!(
         "(pin {kind} {shape} (at {x} {y} {angle}) (length {length}){hide} (name {name} {name_look}) \
@@ -594,7 +595,7 @@ ENDDEF
     #[test]
     fn broken_files_say_where() {
         let error = Library::parse(&TEXT.replace("10 0 0 0", "10 x 0 0"), None).unwrap_err();
-        assert_eq!((error.line, error.what.as_str()), (10, "expected a number"));
+        assert_eq!((error.line, error.what.english()), (10, "expected a number"));
         assert!(Library::parse("PCBNEW", None).is_err());
         // Whatever is cut off, this does not panic.
         for i in 3..TEXT.len() {

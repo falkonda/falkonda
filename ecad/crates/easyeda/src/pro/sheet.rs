@@ -1,5 +1,6 @@
 //! Schematics.
 
+use ecad_say::word;
 use super::archive::{Archive, Device, Document, Sheets, find, wanted};
 use super::look::{at, corners, figure, pen, style, turned, words};
 use super::row::Row;
@@ -31,7 +32,7 @@ impl Library {
             let (d, left_out) = Drawing::new(doc);
             // Our page has a frame of its own.
             for kind in left_out.iter().filter(|_| d.purpose != Purpose::Frame) {
-                let text = "Things inside of symbols that have no place here";
+                let text = word!("Things inside of symbols that have no place here");
                 report.item(Level::Lost, text, format!("{kind} in {}", d.symbol.name));
             }
             (id.clone(), d)
@@ -186,7 +187,7 @@ impl<'a> Sheet<'a> {
             let Some(drawing) = library.get(&symbol) else {
                 let name = said("Designator");
                 let name = if name.is_empty() { row.text("partId") } else { name };
-                let text = "Parts whose symbol is not in the file";
+                let text = word!("Parts whose symbol is not in the file");
                 report.item(Level::Lost, text, format!("{name} on {}", doc.title));
                 continue;
             };
@@ -284,7 +285,7 @@ pub fn draw(archive: &Archive, all: &Sheets, link: Link, report: &mut Report) ->
         let symbol = symbols.add(first.drawing.changed(&changes));
         for (i, name) in first.drawing.units.iter().enumerate() {
             if units.iter().all(|u| u.0 != i as u32 + 1) {
-                let text = "Units of parts that are on no sheet, in the original too";
+                let text = word!("Units of parts that are on no sheet, in the original too");
                 report.item(Level::Info, text, format!("{reference} ({name})"));
             }
         }
@@ -453,7 +454,7 @@ impl Maker<'_> {
         let name = net_name(&c.value("Name"));
         let Some(pin) = c.drawing.pins(1).next() else { return };
         if name.is_empty() {
-            let text = "Ports without a name, in the original too";
+            let text = word!("Ports without a name, in the original too");
             self.to.report.item(Level::Info, text, format!("on {}", self.to.title));
             return;
         }
@@ -578,7 +579,7 @@ impl Maker<'_> {
         match self.archive.picture(&r.text("content"), &r.text("type")) {
             Some((_, data)) => self.to.image(at, size, &data, is_turned || r.yes("isMirror")),
             None => {
-                let text = "Pictures that are not in the file";
+                let text = word!("Pictures that are not in the file");
                 self.to.report.item(Level::Lost, text, self.to.title);
             }
         }

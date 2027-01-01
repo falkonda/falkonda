@@ -1,5 +1,6 @@
 //! Finds words in a schematic, on all its sheets, and on a board, and puts others in their place.
 
+use ecad_say::{Said, say, word};
 use ecad_board::{Board, EditError};
 use ecad_schematic::{Design, DrawingKind, LabelKind, Nets, Power, unescape};
 use ecad_sexpr::NodeId;
@@ -7,7 +8,7 @@ use ecad_sexpr::markup::escape_net_name;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// What a change is called.
-pub const NAME: &str = "Find and replace";
+pub const NAME: &str = word!("Find and replace");
 
 /// What the words are.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -77,9 +78,9 @@ impl Trouble {
 
     pub fn words(self) -> &'static str {
         match self {
-            Trouble::Joins => "there is such a net already, and the two would be joined",
-            Trouble::Taken => "another part has this name",
-            Trouble::Empty => "nothing would be left of it",
+            Trouble::Joins => word!("there is such a net already, and the two would be joined"),
+            Trouble::Taken => word!("another part has this name"),
+            Trouble::Empty => word!("nothing would be left of it"),
         }
     }
 }
@@ -89,7 +90,7 @@ pub struct Hit {
     pub spot: Spot,
     pub kind: Kind,
     /// What it belongs to: the name of a part and of its field, or what it is.
-    pub of: String,
+    pub of: Said,
     /// The first sheet it is on. None for a board.
     pub sheet: Option<usize>,
     pub before: String,
@@ -125,7 +126,7 @@ impl Wish {
         found.then_some(out)
     }
 
-    fn hit(&self, spot: Spot, kind: Kind, of: String, sheet: Option<usize>, before: String) -> Option<Hit> {
+    fn hit(&self, spot: Spot, kind: Kind, of: Said, sheet: Option<usize>, before: String) -> Option<Hit> {
         let after = self.replaced(&before)?;
         // Only the words themselves count, such as with other capital letters.
         let trouble = (after.trim().is_empty() && !matches!(kind, Kind::Value | Kind::Field)).then_some(Trouble::Empty);
@@ -148,7 +149,7 @@ pub fn in_design(design: &Design, wish: &Wish) -> Vec<Hit> {
         for p in sheet.parts.clone() {
             let part = &design.parts[p];
             if !design.is_virtual(p) {
-                out.extend(wish.hit(Spot::Part(p), Kind::Name, "part".to_owned(), Some(s), part.reference.clone()));
+                out.extend(wish.hit(Spot::Part(p), Kind::Name, say!("part"), Some(s), part.reference.clone()));
             }
         }
         if !is_first {
@@ -163,15 +164,15 @@ pub fn in_design(design: &Design, wish: &Wish) -> Vec<Hit> {
                 let words = unescape(&f.value);
                 match (f.name.as_str(), power) {
                     ("Reference", _) => {}
-                    ("Value", Power::No) => out.extend(wish.hit(spot(f.node), Kind::Value, name.clone(), Some(s), words)),
+                    ("Value", Power::No) => out.extend(wish.hit(spot(f.node), Kind::Value, Said::name(name.clone()), Some(s), words)),
                     ("Value", _) => {
                         let to = if power == Power::Local { Some(number) } else { None };
                         names.insert((to, words.clone()));
                         reach.insert(f.node, to);
-                        out.extend(wish.hit(spot(f.node), Kind::Net, "supply".to_owned(), Some(s), words));
+                        out.extend(wish.hit(spot(f.node), Kind::Net, say!("supply"), Some(s), words));
                     }
                     (_, Power::No) => {
-                        let of = format!("{name} {}", f.name);
+                        let of = Said::name(format!("{name} {}", f.name));
                         out.extend(wish.hit(spot(f.node), Kind::Field, of, Some(s), words));
                     }
                     _ => {}
@@ -183,21 +184,21 @@ pub fn in_design(design: &Design, wish: &Wish) -> Vec<Hit> {
             let to = if l.kind == LabelKind::Global { None } else { Some(number) };
             names.insert((to, words.clone()));
             reach.insert(l.node, to);
-            out.extend(wish.hit(spot(l.node), Kind::Net, "label".to_owned(), Some(s), words));
+            out.extend(wish.hit(spot(l.node), Kind::Net, say!("label"), Some(s), words));
         }
         for d in &page.directives {
             let fields = d.fields.iter();
             out.extend(fields.filter_map(|f| {
-                wish.hit(spot(f.node), Kind::Field, format!("flag {}", f.name), Some(s), unescape(&f.value))
+                wish.hit(spot(f.node), Kind::Field, say!("flag {}", f.name), Some(s), unescape(&f.value))
             }));
         }
         for symbol in &page.sheets {
             let own = symbol.fields.iter().find(|f| matches!(&*f.name, "Sheetname" | "Sheet name"));
             out.extend(own.and_then(|f| {
-                wish.hit(spot(f.node), Kind::Text, "name of a sheet".to_owned(), Some(s), unescape(&f.value))
+                wish.hit(spot(f.node), Kind::Text, say!("name of a sheet"), Some(s), unescape(&f.value))
             }));
             for pin in &symbol.pins {
-                let of = format!("pin of sheet {}", symbol.name);
+                let of = say!("pin of sheet {}", symbol.name);
                 // It goes with the label on the sheet below, which is what can join nets.
                 out.extend(wish.hit(spot(pin.node), Kind::Net, of, Some(s), unescape(&pin.name)));
             }
@@ -208,7 +209,7 @@ pub fn in_design(design: &Design, wish: &Wish) -> Vec<Hit> {
                 DrawingKind::Box(b) => &b.text,
                 _ => continue,
             };
-            out.extend(wish.hit(spot(d.node), Kind::Text, "text".to_owned(), Some(s), unescape(words)));
+            out.extend(wish.hit(spot(d.node), Kind::Text, say!("text"), Some(s), unescape(words)));
         }
     }
     // A name that goes away can be taken.
@@ -264,9 +265,9 @@ pub fn in_board(board: &Board, wish: &Wish, with_parts: bool) -> Vec<Hit> {
             let name = f.reference();
             for t in &f.texts {
                 let (kind, of) = match t.field.as_deref() {
-                    Some("Reference") => (Kind::Name, "part".to_owned()),
-                    Some("Value") => (Kind::Value, name.to_owned()),
-                    Some(field) => (Kind::Field, format!("{name} {field}")),
+                    Some("Reference") => (Kind::Name, say!("part")),
+                    Some("Value") => (Kind::Value, Said::name(name.to_owned())),
+                    Some(field) => (Kind::Field, Said::name(format!("{name} {field}"))),
                     None => continue,
                 };
                 out.extend(wish.hit(Spot::Board(t.node), kind, of, None, t.text.clone()));
@@ -278,10 +279,10 @@ pub fn in_board(board: &Board, wish: &Wish, with_parts: bool) -> Vec<Hit> {
             h.trouble = taken.contains(&*h.after).then_some(Trouble::Taken);
         }
     }
-    let texts = board.texts.iter().map(|t| ("text", t));
-    let texts = texts.chain(board.text_boxes.iter().map(|t| ("text", &t.text)));
-    let texts = texts.chain(board.barcodes.iter().map(|b| ("barcode", &b.text)));
-    out.extend(texts.filter_map(|(of, t)| wish.hit(Spot::Board(t.node), Kind::Text, of.to_owned(), None, t.text.clone())));
+    let texts = board.texts.iter().map(|t| (say!("text"), t));
+    let texts = texts.chain(board.text_boxes.iter().map(|t| (say!("text"), &t.text)));
+    let texts = texts.chain(board.barcodes.iter().map(|b| (say!("barcode"), &b.text)));
+    out.extend(texts.filter_map(|(of, t)| wish.hit(Spot::Board(t.node), Kind::Text, of, None, t.text.clone())));
     out.retain(|h| h.after != h.before);
     out
 }

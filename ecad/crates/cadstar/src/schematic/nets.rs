@@ -1,5 +1,6 @@
 //! The nets of a schematic: their names, their pins, and the wires between them.
 
+use ecad_say::word;
 use super::drawing::round;
 use super::shelf::{self, Shelf, sign};
 use super::{Design, Drawer, label_style_of, way_of_text};
@@ -140,7 +141,7 @@ impl<'a> Drawer<'a, '_> {
             Some(p) => {
                 let path = Path::read(p, Frame::default());
                 if path.parts.iter().any(|p| p.0.is_some()) {
-                    self.to.report.item(Level::Changed, "Round wires are made of straight ones now", self.to.title);
+                    self.to.report.item(Level::Changed, word!("Round wires are made of straight ones now"), self.to.title);
                 }
                 let mut all: Vec<Pt> = path.chain().flat(ERROR * 20.0).into_iter().map(round).collect();
                 if path.is_closed() {
@@ -155,7 +156,7 @@ impl<'a> Drawer<'a, '_> {
             let off = |p: Pt, end: Option<Pt>| end.filter(|e| p.distance(*e) > 1_000.0);
             let (a, b) = (off(first, ends[0]), off(last, ends[1]));
             if a.is_some() || b.is_some() {
-                self.to.report.item(Level::Changed, "Wires that ended beside the pin they lead to go up to it now", net_name(net));
+                self.to.report.item(Level::Changed, word!("Wires that ended beside the pin they lead to go up to it now"), net_name(net));
             }
             if let Some(a) = a {
                 out.insert(0, a);
@@ -219,9 +220,9 @@ impl<'a> Drawer<'a, '_> {
         self.inner_ends(&mut own);
         let places = self.to.page.places(&self.shelf.symbols.all);
         let changed = keep_apart(&mut own, &open, &places);
-        let shorter = "Wires that end where something else is without being connected to it now end a little earlier, because here they would connect";
-        let around = "Wires that ran over something without being connected to it now lead around it, because here they would connect";
-        let touching = "Wires that touch something without being connected to it in the original, but are here. Please move them apart";
+        let shorter = word!("Wires that end where something else is without being connected to it now end a little earlier, because here they would connect");
+        let around = word!("Wires that ran over something without being connected to it now lead around it, because here they would connect");
+        let touching = word!("Wires that touch something without being connected to it in the original, but are here. Please move them apart");
         for (level, text, nets) in [
             (Level::Changed, shorter, changed.shorter),
             (Level::Changed, around, changed.around),

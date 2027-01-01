@@ -2,7 +2,7 @@
 //! window goes along with it at once: each time is one step that can be taken back, and stands in the
 //! same list as what an AI does here by itself (`aide.rs`).
 
-use ecad_say::{say, word};
+use ecad_say::{word, say, Said};
 use crate::aide::Outside;
 use crate::app::{App, Wake};
 use crate::change::Stamp;
@@ -45,7 +45,7 @@ pub(crate) struct Elsewhere {
 struct Reading {
     on_page: bool,
     stamps: Stamps,
-    result: Receiver<Result<Read, String>>,
+    result: Receiver<Result<Read, Said>>,
     read: Option<Read>,
 }
 
@@ -139,7 +139,7 @@ fn unlike(old: &Doc, new: &Doc) -> Vec<NodeId> {
     new.args(new.root()).filter(is_new).collect()
 }
 
-fn read(path: &Path, board: &Board, design: Option<&Design>) -> Result<Read, String> {
+fn read(path: &Path, board: &Board, design: Option<&Design>) -> Result<Read, Said> {
     let new = Document::open(path)?;
     match (new.pages, design) {
         (Some(pages), Some(old)) => {

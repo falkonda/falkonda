@@ -67,7 +67,7 @@ pub struct Found {
 
 impl Found {
     /// Works all of it out.
-    pub fn of(board: &Board, settings: &Settings, kilovolts: f64) -> Result<Found, String> {
+    pub fn of(board: &Board, settings: &Settings, kilovolts: f64) -> Result<Found, Said> {
         let roles = Roles::of(board);
         let intent = Intent::of(board, &roles, &Rules::load(board, &NoShapes));
         let bench = Bench::new(board, &roles, &intent, settings);

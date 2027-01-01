@@ -1,6 +1,6 @@
 //! 3D models on the board that belong to no part: a screw, a cable, a display.
 
-use ecad_say::{say, word};
+use ecad_say::{word, say, Said};
 use crate::app::{App, Request};
 use crate::document::{Document, Target};
 use crate::settings::Setting;
@@ -21,7 +21,7 @@ struct Read {
 pub(crate) struct Loosely {
     /// The next file is for this and not a part or a case.
     asked: bool,
-    coming: Option<(PathBuf, Receiver<Result<Read, String>>)>,
+    coming: Option<(PathBuf, Receiver<Result<Read, Said>>)>,
 }
 
 impl Document {
@@ -66,7 +66,7 @@ impl App {
         let (file, wake) = (path.clone(), self.wake.clone());
         self.compute.pool.spawn(move || {
             let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let read = std::fs::read(&file).map_err(|e| e.to_string());
+            let read = std::fs::read(&file).map_err(|e| Said::of(&e));
             let read = read.and_then(|bytes| Ok(Read { loose: Loose::read(&name, &bytes)?, name, bytes }));
             if send.send(read).is_ok() {
                 wake();
@@ -80,13 +80,13 @@ impl App {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let read = match result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err(crate::parts::FAULT.to_owned()),
+            Err(TryRecvError::Disconnected) => Err(Said::known(crate::parts::FAULT)),
             Ok(read) => read,
         };
         self.loosely.coming = None;
         let Read { name, bytes, loose } = match read {
             Ok(read) => read,
-            Err(why) => return self.tell(format!("{name}: {why}"), true),
+            Err(why) => return self.tell(say!("{name}: {why}"), true),
         };
         if self.doc.as_ref().is_none_or(|d| d.is_schematic()) {
             return;

@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Files before KiCad 6 are lines of words.
 
+use ecad_say::{Said, say};
 use crate::Error;
 use crate::write::MIL;
 
@@ -15,8 +16,8 @@ impl<'a> Line<'a> {
         Line { rest: text.trim(), number }
     }
 
-    pub fn error(&self, what: &str) -> Error {
-        Error { line: self.number, what: what.to_owned() }
+    pub fn error(&self, what: impl Into<Said>) -> Error {
+        Error { line: self.number, what: what.into() }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -39,7 +40,7 @@ impl<'a> Line<'a> {
     }
 
     pub fn need(&mut self) -> Result<&'a str, Error> {
-        self.word().ok_or_else(|| self.error("the line ends too early"))
+        self.word().ok_or_else(|| self.error(say!("the line ends too early")))
     }
 
     /// Goes on if the next word is this one.
@@ -54,7 +55,7 @@ impl<'a> Line<'a> {
     /// Goes on after this text, which may be a part of a word.
     pub fn skip(&mut self, text: &str) -> Result<(), Error> {
         let rest = self.rest.strip_prefix(text);
-        self.rest = rest.ok_or_else(|| self.error(&format!("expected '{text}'")))?;
+        self.rest = rest.ok_or_else(|| self.error(say!("expected '{text}'")))?;
         Ok(())
     }
 
@@ -64,7 +65,7 @@ impl<'a> Line<'a> {
         let digits = word.trim_start_matches(['-', '+']);
         let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
         let length = word.len() - digits.len() + end;
-        let value = word[..length].parse().map_err(|_| self.error("expected a number"))?;
+        let value = word[..length].parse().map_err(|_| self.error(say!("expected a number")))?;
         self.rest = self.rest[length..].trim_start();
         Ok(value)
     }
@@ -85,7 +86,7 @@ impl<'a> Line<'a> {
         let mut all = word.chars();
         match (all.next(), all.next()) {
             (Some(c), None) => Ok(c),
-            _ => Err(self.error("expected a single letter")),
+            _ => Err(self.error(say!("expected a single letter"))),
         }
     }
 
@@ -94,7 +95,7 @@ impl<'a> Line<'a> {
         if self.rest.is_empty() {
             return Ok(String::new());
         }
-        let inside = self.rest.strip_prefix('"').ok_or_else(|| self.error("expected a quote"))?;
+        let inside = self.rest.strip_prefix('"').ok_or_else(|| self.error(say!("expected a quote")))?;
         let mut text = String::new();
         let mut chars = inside.char_indices();
         while let Some((i, c)) = chars.next() {
@@ -106,7 +107,7 @@ impl<'a> Line<'a> {
                 '\\' => match chars.next() {
                     Some((_, c @ ('"' | '\\'))) => text.push(c),
                     Some((_, c)) => text.extend(['\\', c]),
-                    None => return Err(self.error("the line ends too early")),
+                    None => return Err(self.error(say!("the line ends too early"))),
                 },
                 c => text.push(c),
             }
@@ -133,12 +134,12 @@ impl<'a> Lines<'a> {
         Some(Line::new(text, i + 1))
     }
 
-    pub fn error(&self, what: &str) -> Error {
-        Error { line: self.last, what: what.to_owned() }
+    pub fn error(&self, what: impl Into<Said>) -> Error {
+        Error { line: self.last, what: what.into() }
     }
 
     pub fn need(&mut self) -> Result<Line<'a>, Error> {
-        let error = self.error("the file ends too early");
+        let error = self.error(say!("the file ends too early"));
         self.next().ok_or(error)
     }
 }

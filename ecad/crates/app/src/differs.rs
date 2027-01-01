@@ -8,7 +8,7 @@ use crate::doing::{Asked, Doing};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::{Board, Layer};
-use ecad_say::{Said, say, word};
+use ecad_say::{Said, word, say};
 use ecad_diff::{Change, Commit, Did, Kind, Place, State, What, commits, summary};
 use ecad_earlier::Version;
 use ecad_geom::Rect;
@@ -59,7 +59,7 @@ impl Base {
     fn read(&self, path: &Path) -> Result<State, Said> {
         match self {
             Base::Saved => State::open(path),
-            Base::Version(v) => State::of_texts(path, v.read().map_err(|e| Said::from(e.to_string()))?),
+            Base::Version(v) => State::of_texts(path, v.read().map_err(|e| Said::of(&e))?),
             Base::Commit(c) => State::of_git(path, &c.id),
             Base::Other(id) => State::of_git(path, id),
             Base::File(f) => State::open(f),
@@ -70,7 +70,7 @@ impl Base {
     fn texts(&self, path: &Path) -> Result<Vec<Content>, Said> {
         match self {
             Base::Saved => ecad_diff::file_texts(path),
-            Base::Version(v) => v.read().map_err(|e| Said::from(e.to_string())),
+            Base::Version(v) => v.read().map_err(|e| Said::of(&e)),
             Base::Commit(c) => ecad_diff::git_texts(path, &c.id),
             Base::Other(id) => ecad_diff::git_texts(path, id),
             Base::File(f) => ecad_diff::file_texts(f),
@@ -222,10 +222,10 @@ fn load(base: Base, path: &Path) -> Result<Box<Old>, (Base, Said)> {
 
 /// What is in files for a factory, with an empty board to draw on.
 fn layers(files: &Path) -> Result<(ecad_gerber::set::Set, Board), Said> {
-    let all = ecad_gerber::open::open(files).map_err(|e| Said::from(e.to_string()))?.unwrap_or_default();
+    let all = ecad_gerber::open::open(files).map_err(|e| Said::of(&e))?.unwrap_or_default();
     let mut all = all.into_iter();
     match (all.next(), all.next()) {
-        (Some(one), None) => Ok((one, Board::parse("(kicad_pcb (version 20241229) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))".to_owned()).map_err(|e| Said::from(e.to_string()))?)),
+        (Some(one), None) => Ok((one, Board::parse("(kicad_pcb (version 20241229) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))".to_owned()).map_err(|e| Said::of(&e))?)),
         (None, _) => Err(say!("there are no Gerber files, drill files or ODB++ in it")),
         _ => Err(say!("it has the files of several boards. Take the folder or the zip of one")),
     }
@@ -293,7 +293,7 @@ fn join(old: &Old, choices: &[Base], mine: Vec<Content>, path: &Path) -> Result<
         && !board.zones.is_empty()
     {
         let new = ecad_fill::refill(Board::clone(board));
-        board.edit(word!("Fill zones"), |e| new.store(e)).map_err(|e| Said::from(e.to_string()))?;
+        board.edit(word!("Fill zones"), |e| new.store(e)).map_err(|e| Said::of(&e))?;
     }
     Ok(Box::new(Joined { what, files, note }))
 }

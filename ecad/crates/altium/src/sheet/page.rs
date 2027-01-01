@@ -1,5 +1,6 @@
 //! One sheet as a page.
 
+use ecad_say::word;
 use super::draw::{Artist, Thing};
 use super::file::{Record, SheetFile, kind};
 use super::harness::{self, Harnesses};
@@ -441,7 +442,7 @@ impl Maker<'_> {
                 extra.extend(segments(&[port.start, port.end], bus, Pen::default()));
             }
             if !start.0 && !end.0 {
-                let text = "Ports that are not connected to anything";
+                let text = word!("Ports that are not connected to anything");
                 report.item(
                     Level::Info,
                     text,
@@ -514,7 +515,7 @@ impl Maker<'_> {
             buses.iter().any(|b| touches(b, *p)) && !self.page.entries.iter().any(|e| e.has(*p))
         });
         if bare {
-            let text = "Wires that end on a bus are connected to it by their names only";
+            let text = word!("Wires that end on a bus are connected to it by their names only");
             report.item(Level::Info, text, self.job.name);
         }
         at.extend(&self.hot);
@@ -567,7 +568,7 @@ impl Maker<'_> {
                     self.page.no_connects.push(at);
                 }
             } else {
-                let text = "Marks that switch checks off at one place are left out where something is connected";
+                let text = word!("Marks that switch checks off at one place are left out where something is connected");
                 report.item(Level::Info, text, self.job.name);
             }
         }
@@ -596,7 +597,7 @@ impl Maker<'_> {
                 let name = match name.to_uppercase().as_str() {
                     "CLASSNAME" => "Netclass",
                     "RULE" => {
-                        let text = "Design rules set on wires in the schematic are not carried over. Those the board already has are";
+                        let text = word!("Design rules set on wires in the schematic are not carried over. Those the board already has are");
                         let mut parts = value.split(['¦', '\u{8e}', '|']);
                         let what = parts.find_map(|p| p.strip_prefix("NAME="));
                         report.item(Level::Lost, text, what.unwrap_or("Rule"));
@@ -651,7 +652,7 @@ impl Maker<'_> {
                 corners.extend(corners.first().copied());
             }
             if mask {
-                let text = "Compile masks became areas whose parts are not fitted. Wires in them still connect";
+                let text = word!("Compile masks became areas whose parts are not fitted. Wires in them still connect");
                 report.item(Level::Changed, text, self.job.name);
             }
             self.page.areas.push(Area {

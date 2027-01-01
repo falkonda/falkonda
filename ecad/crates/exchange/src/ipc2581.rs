@@ -1,5 +1,6 @@
 //! IPC-2581, revision C: one XML file for the board house and for assembly.
 
+use ecad_say::word;
 use crate::design::{
     Design, P2, Package, Run, degrees, dielectrics, facts, flashes, flat, is_fitted, length, lines, middle, number,
 };
@@ -296,7 +297,7 @@ fn specs(x: &mut Xml, d: &Design, between: &[(usize, usize, String)], zones: &Zo
     if d.stack.controlled_impedance {
         x.open("Spec", &[("name", "IMPEDANCE")]);
         x.open("General", &[("type", "INSTRUCTION"), ("comment", "impedance")]);
-        x.leaf("Property", &[("text", "Keep the thickness and material of all insulation")]);
+        x.leaf("Property", &[("text", word!("Keep the thickness and material of all insulation"))]);
         x.close();
         x.close();
     }
@@ -313,7 +314,7 @@ fn extra_spec(x: &mut Xml, e: &Extra) {
     let (material, note) = match e.kind {
         Kind::Cover => ("Polyimide coverlay", ""),
         Kind::Glue => ("Coverlay adhesive", ""),
-        Kind::Stiffener(m) => (m.name(), "Glued on. The thickness is that of the plate without its glue"),
+        Kind::Stiffener(m) => (m.name(), word!("Glued on. The thickness is that of the plate without its glue")),
     };
     x.open("Spec", &[("name", &spec_name(&e.name))]);
     for (kind, what, text) in [("MATERIAL", "material", material), ("INSTRUCTION", "assembly", note)] {
@@ -482,7 +483,7 @@ fn angle(degrees: f64) -> String {
 /// Where the board is bent, and which layers it has where.
 fn bends_and_zones(x: &mut Xml, zones: &Zones) {
     for b in &zones.bends {
-        let moves = if b.way.moves { "Bends again and again in use" } else { "Bent once" };
+        let moves = if b.way.moves { word!("Bends again and again in use") } else { "Bent once" };
         x.open("BendArea", &[("name", &b.name()), ("comment", moves)]);
         // The inside is the side that it comes up to.
         let side = if b.way.angle < 0.0 { "BOTTOM" } else { "TOP" };

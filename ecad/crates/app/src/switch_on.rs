@@ -1,7 +1,7 @@
 //! "First switch-on": the real board lies on the table. Step by step the panel says what to look at and where to
 //! measure, marks both tips of the meter on the board, takes what was read, and says what is probably broken.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -54,7 +54,7 @@ pub struct SwitchOn {
     first: Option<First>,
     trouble: Option<Said>,
     seen: Weak<Board>,
-    running: Option<Receiver<Result<First, String>>>,
+    running: Option<Receiver<Result<First, Said>>>,
     page: Page,
     went: Vec<Option<Went>>,
     /// What the meter showed, by the names of the nets.
@@ -251,7 +251,7 @@ impl App {
         self.compute.pool.spawn(move || {
             let own = Board::clone(&board);
             drop(board);
-            if send.send(First::of(own, design.as_ref(), &settings).map_err(String::from)).is_ok() {
+            if send.send(First::of(own, design.as_ref(), &settings)).is_ok() {
                 wake();
             }
         });

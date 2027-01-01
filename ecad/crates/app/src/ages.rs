@@ -2,7 +2,7 @@
 //! would help. What a data sheet says, and how often something is used, is typed right here. It goes into the
 //! fields of the part, on the board and in the schematic, so that it stays with the design.
 
-use ecad_say::{Said, Say, say, word};
+use ecad_say::{say, word, Said, Say};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -67,7 +67,7 @@ pub struct Page {
     board: Weak<Board>,
     /// The voltages, the air and the wind that it was worked out for.
     given: Option<Settings>,
-    running: Option<Receiver<Result<Ages, String>>>,
+    running: Option<Receiver<Result<Ages, Said>>>,
     habits: Habits,
     /// The part that is shown whole, by its name. Of parts that nothing is known of, the first one.
     picked: Option<String>,
@@ -202,7 +202,7 @@ impl App {
             None => {}
             Some(answer) => {
                 of.running = None;
-                let fault = |_| Err(String::from(say!("the simulation stopped because of a fault in this program")));
+                let fault = |_| Err(say!("the simulation stopped because of a fault in this program"));
                 (of.ages, of.trouble) = match answer.unwrap_or_else(fault) {
                     Ok(ages) => (Some(ages), None),
                     Err(trouble) => (None, Some(trouble.into())),
@@ -224,7 +224,7 @@ impl App {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.
             drop(board);
-            if send.send(Ages::of(own, design.as_ref(), &settings).map_err(String::from)).is_ok() {
+            if send.send(Ages::of(own, design.as_ref(), &settings)).is_ok() {
                 wake();
             }
         });

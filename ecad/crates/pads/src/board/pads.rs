@@ -1,5 +1,6 @@
 //! Pads and vias, both of which are made from padstacks.
 
+use ecad_say::word;
 use super::Converter;
 use super::draw::{angle, length};
 use super::layers::Shown;
@@ -219,7 +220,7 @@ impl Converter<'_> {
         let has_copper = all.iter().filter_map(|(_, c)| c.as_ref()).any(covers);
         let plated = s.plated || (has_copper && net != 0);
         if plated && !s.plated {
-            let text = "Holes that were not plated, but have copper with a net around them. KiCad knows them as plated only";
+            let text = word!("Holes that were not plated, but have copper with a net around them. KiCad knows them as plated only");
             self.report.item(Level::Changed, text, decal);
         }
         let kind = if plated { PadKind::ThroughHole } else { PadKind::Mechanical };
@@ -404,7 +405,7 @@ impl Converter<'_> {
             };
             let Some(r) = row(&v.stack, n, place) else { continue };
             if !matches!(r.form, Form::Round) {
-                let text = "Vias that are not round now are";
+                let text = word!("Vias that are not round now are");
                 self.report.item(Level::Changed, text, v.name.as_str());
             }
             let size = length(r.size);

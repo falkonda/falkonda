@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Which of our layers each of Altium's becomes, and how the board is built up.
 
+use ecad_say::word;
 use crate::props::Props;
 use crate::records::{MECHANICAL, layer, layer_number};
 use ecad_geom::Nm;
@@ -176,7 +177,7 @@ impl Layers {
             at = p.int(&format!("LAYER{at}NEXT")).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
         }
         if chain.len() > 32 {
-            report.add(Level::Lost, "More than 32 copper layers");
+            report.add(Level::Lost, word!("More than 32 copper layers"));
             chain.truncate(32);
         }
         if chain.len() < 2 && !p.has("LAYER1NEXT") {
@@ -210,7 +211,7 @@ impl Layers {
         if let Some(layer) = added.and_then(ours) {
             self.define(layer, LayerKind::Signal, "[unused]");
             let text =
-                "Boards have an even number of copper layers here, so an empty one was added";
+                word!("Boards have an even number of copper layers here, so an empty one was added");
             report.add(Level::Changed, text);
         }
         self.defs.sort_by_key(|d| d.layer.copper_depth());
@@ -219,7 +220,7 @@ impl Layers {
 
     fn read_stackup(&mut self, p: &Props, report: &mut Report) {
         if p.has("V9_SUBSTACK1_NAME") {
-            let text = "The board has areas with different layer stacks. The full stack is used everywhere";
+            let text = word!("The board has areas with different layer stacks. The full stack is used everywhere");
             report.add(Level::Changed, text);
         }
         let mut stack = self.new_stackup(p, "V9_STACK_LAYER", "_");
@@ -464,7 +465,7 @@ impl Layers {
             }
             let own = Some(m.index).filter(|n| free.contains(n));
             let Some(n) = own.or_else(|| free.last().copied()) else {
-                let text = "There are only 45 user layers here, so these layers share the last one";
+                let text = word!("There are only 45 user layers here, so these layers share the last one");
                 report.item(Level::Changed, text, m.name.as_str());
                 self.map.extend(user(USERS).map(|l| (m.number, l)));
                 continue;

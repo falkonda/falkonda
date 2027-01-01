@@ -1,5 +1,6 @@
 //! Tracks, vias, lines, texts and dimensions that belong to no part.
 
+use ecad_say::word;
 use super::{Converter, said};
 use crate::names::plain;
 use crate::shape::{self, ERROR};
@@ -104,7 +105,7 @@ impl<'a> Converter<'a> {
         let position = v.place();
         let net = self.net(v.word("netnameref"));
         let Some(style) = self.vias.get(v.word("viastyleref")) else {
-            self.report.item(Level::Lost, "Vias of a style that the file does not have", said(position));
+            self.report.item(Level::Lost, word!("Vias of a style that the file does not have"), said(position));
             return;
         };
         let here: Vec<(Layer, Nm)> = style.stack(&self.layers).iter().map(|(l, c)| (*l, c.map_or(0, |c| c.size.x.min(c.size.y)))).collect();
@@ -211,7 +212,7 @@ impl<'a> Converter<'a> {
                 _ => self.board.drawings.extend(shape::stroke(g).map(|s| Drawing::line(s, shape::width(g), layer))),
             }
         }
-        let text = "Dimensions of radii, diameters and angles are lines and words now, which do not measure any more";
+        let text = word!("Dimensions of radii, diameters and angles are lines and words now, which do not measure any more");
         self.report.item(Level::Changed, text, words);
     }
 }

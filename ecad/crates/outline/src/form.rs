@@ -1,5 +1,6 @@
 //! Shapes that a person can choose, with their sizes.
 
+use ecad_say::{Said, Word, say, word};
 use crate::path::Path;
 use ecad_geom::{MM, Nm, Pt, format_mm, parse_mm, pt};
 use std::fmt::{self, Display, Formatter};
@@ -38,16 +39,19 @@ pub enum Form {
     Ell { width: Nm, height: Nm, cut: [Nm; 2], radius: Nm, corner: Corner },
 }
 
+/// What the size of round corners is called.
+const RADIUS: &str = word!("Corner radius");
+
 impl Kind {
     pub const ALL: [Kind; 5] =
         [Kind::Rectangle, Kind::Rounded, Kind::Circle, Kind::Ring, Kind::Ell];
 
     pub fn name(self) -> &'static str {
         match self {
-            Kind::Rectangle => "Rectangle",
-            Kind::Rounded => "Rounded",
-            Kind::Circle => "Circle",
-            Kind::Ring => "Ring",
+            Kind::Rectangle => word!("Rectangle"),
+            Kind::Rounded => word!("Rounded"),
+            Kind::Circle => word!("Circle"),
+            Kind::Ring => word!("Ring"),
             Kind::Ell => "L",
         }
     }
@@ -59,10 +63,10 @@ impl Corner {
 
     pub fn name(self) -> &'static str {
         match self {
-            Corner::TopRight => "top right",
-            Corner::BottomRight => "bottom right",
-            Corner::BottomLeft => "bottom left",
-            Corner::TopLeft => "top left",
+            Corner::TopRight => word!("top right"),
+            Corner::BottomRight => word!("bottom right"),
+            Corner::BottomLeft => word!("bottom left"),
+            Corner::TopLeft => word!("top left"),
         }
     }
 
@@ -122,22 +126,22 @@ impl Form {
     pub fn sizes(&self) -> Vec<(&'static str, Nm)> {
         match *self {
             Form::Rectangle { width, height, radius } => {
-                vec![("Width", width), ("Height", height), ("Corner radius", radius)]
+                vec![(word!("Width"), width), (word!("Height"), height), (RADIUS, radius)]
             }
-            Form::Circle { diameter } => vec![("Diameter", diameter)],
-            Form::Ring { diameter, hole } => vec![("Diameter", diameter), ("Hole", hole)],
+            Form::Circle { diameter } => vec![(word!("Diameter"), diameter)],
+            Form::Ring { diameter, hole } => vec![(word!("Diameter"), diameter), (word!("Hole"), hole)],
             Form::Ell { width, height, cut, radius, .. } => vec![
-                ("Width", width),
-                ("Height", height),
-                ("Cut width", cut[0]),
-                ("Cut height", cut[1]),
-                ("Corner radius", radius),
+                (word!("Width"), width),
+                (word!("Height"), height),
+                (word!("Cut width"), cut[0]),
+                (word!("Cut height"), cut[1]),
+                (RADIUS, radius),
             ],
         }
     }
 
     /// The same with another size, or why that cannot be.
-    pub fn with(&self, size: usize, to: Nm) -> Result<Form, String> {
+    pub fn with(&self, size: usize, to: Nm) -> Result<Form, Said> {
         let mut new = *self;
         let slot = match (&mut new, size) {
             (Form::Rectangle { width, .. } | Form::Ell { width, .. }, 0) => width,
@@ -146,11 +150,11 @@ impl Form {
             (Form::Circle { diameter } | Form::Ring { diameter, .. }, 0) => diameter,
             (Form::Ring { hole, .. }, 1) => hole,
             (Form::Ell { cut, .. }, 2 | 3) => &mut cut[size - 2],
-            _ => return Err("There is no such size".to_owned()),
+            _ => return Err(say!("There is no such size")),
         };
         *slot = to;
         // The corners get as round as there is room, unless their radius is what was asked for.
-        let is_radius = self.sizes().get(size).is_some_and(|s| s.0 == "Corner radius");
+        let is_radius = self.sizes().get(size).is_some_and(|s| s.0 == RADIUS);
         if !is_radius {
             new = new.tidy();
         }
@@ -177,27 +181,27 @@ impl Form {
     }
 
     /// Itself if it can be made, or else what is wrong with it.
-    pub fn checked(self) -> Result<Form, String> {
+    pub fn checked(self) -> Result<Form, Said> {
         for (i, (name, v)) in self.sizes().into_iter().enumerate() {
-            let is_radius = name == "Corner radius";
+            let is_radius = name == RADIUS;
             if v < if is_radius { 0 } else { LEAST } {
                 return Err(match is_radius {
-                    true => "A radius can't be less than 0".to_owned(),
-                    false => format!("{name} has to be 1 mm or more"),
+                    true => say!("A radius can't be less than 0"),
+                    false => say!("{name} has to be 1 mm or more", name = Word(name)),
                 });
             }
             if i < 2 && v > MOST {
-                return Err(format!("{name} can be 2000 mm at most"));
+                return Err(say!("{name} can be 2000 mm at most", name = Word(name)));
             }
         }
         match self {
             Form::Ring { diameter, hole } if hole > diameter - 2 * LEAST => {
-                return Err("The hole has to be smaller than the board".to_owned());
+                return Err(say!("The hole has to be smaller than the board"));
             }
             Form::Ell { width, height, cut, .. }
                 if cut[0] > width - LEAST || cut[1] > height - LEAST =>
             {
-                return Err("The cut has to be smaller than the board".to_owned());
+                return Err(say!("The cut has to be smaller than the board"));
             }
             _ => {}
         }
@@ -206,7 +210,7 @@ impl Form {
                 if radius > self.roundest() =>
             {
                 let most = format_mm(self.roundest());
-                Err(format!("The corners can have a radius of {most} mm at most"))
+                Err(say!("The corners can have a radius of {most} mm at most"))
             }
             _ => Ok(self),
         }
@@ -350,13 +354,10 @@ impl Display for Form {
 }
 
 impl FromStr for Form {
-    type Err = String;
+    type Err = Said;
 
-    fn from_str(text: &str) -> Result<Form, String> {
-        let help = || {
-            "A shape is written as 40x30, 40x30 r3, circle 50, ring 60/20 or L 60x40/30x20, in mm"
-                .to_owned()
-        };
+    fn from_str(text: &str) -> Result<Form, Said> {
+        let help = || say!("A shape is written as 40x30, 40x30 r3, circle 50, ring 60/20 or L 60x40/30x20, in mm");
         let low = text.trim().to_lowercase();
         let mut corner = Corner::TopRight;
         let mut rest = low.as_str();
@@ -371,7 +372,7 @@ impl FromStr for Form {
             let s = s.trim().trim_end_matches("mm");
             parse_mm(s).ok_or_else(help)
         };
-        let pair = |s: &str| -> Result<[Nm; 2], String> {
+        let pair = |s: &str| -> Result<[Nm; 2], Said> {
             let (a, b) = s.split_once(['x', '×', '*']).ok_or_else(help)?;
             Ok([size(a)?, size(b)?])
         };

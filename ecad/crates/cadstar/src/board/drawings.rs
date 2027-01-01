@@ -1,5 +1,6 @@
 //! Lines, texts, symbols and dimensions that belong to no part.
 
+use ecad_say::word;
 use super::{Converter, said};
 use crate::path::{self, ERROR, Frame, Kind, Shape, nm};
 use crate::text;
@@ -62,7 +63,7 @@ impl<'a> Converter<'a> {
     pub fn drawings(&mut self) {
         for f in self.every("FIGURE") {
             let Some(shape) = Shape::of(f, Frame::default()) else {
-                self.report.item(Level::Lost, "Drawings of a kind that is not known", f.text(0));
+                self.report.item(Level::Lost, word!("Drawings of a kind that is not known"), f.text(0));
                 continue;
             };
             let group = self.group(f);
@@ -82,7 +83,7 @@ impl<'a> Converter<'a> {
             for a in b.all("ATTR") {
                 let name = self.attributes.get(a.text(0)).copied().unwrap_or_default();
                 if SIGNALS.contains(&name) {
-                    self.report.item(Level::Lost, "Values of the board for calculations of signals. The layers of the board say most of that here", name);
+                    self.report.item(Level::Lost, word!("Values of the board for calculations of signals. The layers of the board say most of that here"), name);
                 } else if !a.text(1).trim().is_empty() && a.text(1) != crate::attributes::ABSENT && !name.starts_with('(') {
                     self.board.title.comments.push(format!("{name}: {}", text::plain(a.text(1))));
                 }
@@ -90,14 +91,14 @@ impl<'a> Converter<'a> {
         }
         let comments = &mut self.board.title.comments;
         if comments.len() > 9 {
-            let text = "Attributes of the board, of which KiCad has room for nine";
+            let text = word!("Attributes of the board, of which KiCad has room for nine");
             comments.drain(9..).for_each(|c| self.report.item(Level::Lost, text, c));
         }
         let symbols: Vec<&Node> = self.root.at(&["LIBRARY"]).into_iter().flat_map(|l| l.all("SYMDEF")).collect();
         for d in self.every("DOCSYMBOL") {
             match symbols.iter().find(|s| s.text(0) == d.text(1)) {
                 Some(s) => self.symbol(d, s),
-                None => self.report.item(Level::Lost, "Symbols that the file does not have", d.text(1)),
+                None => self.report.item(Level::Lost, word!("Symbols that the file does not have"), d.text(1)),
             }
         }
     }
@@ -236,7 +237,7 @@ impl<'a> Converter<'a> {
         let text = d.get("TEXT").and_then(|t| self.text(t, 1, Frame::default(), None));
         let text_said = text.as_ref().map_or(String::new(), |t| format!("{} at {}", t.text, said(t.position)));
         self.board.texts.extend(text);
-        let text = "Dimensions of radii, diameters and angles are lines and words now, which do not measure any more";
+        let text = word!("Dimensions of radii, diameters and angles are lines and words now, which do not measure any more");
         self.report.item(Level::Changed, text, text_said);
     }
 }

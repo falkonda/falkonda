@@ -4,15 +4,16 @@ mod csv;
 
 pub use csv::{read_csv, split, write_csv};
 
+use ecad_say::{Said, say, word};
 use ecad_edit::values::set_value;
 use ecad_schematic::{Design, EditError, Symbol, natural_order, unescape};
 use ecad_sexpr::NodeId;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// What a change is called.
-pub const NAME: &str = "Change parts in the table";
+pub const NAME: &str = word!("Change parts in the table");
 /// The column that tells whether a part is put on the board, with `yes` or `no`.
-pub const FITTED: &str = "Fitted";
+pub const FITTED: &str = word!("Fitted");
 /// The first columns, also if no part has anything there.
 const FIRST: [&str; 3] = ["Value", "Footprint", FITTED];
 
@@ -184,11 +185,11 @@ pub fn check(design: &Design, changes: &[Change]) -> Checked {
 }
 
 /// Whether this text can stand in this column.
-pub fn fits(column: &str, text: &str) -> Result<(), String> {
+pub fn fits(column: &str, text: &str) -> Result<(), Said> {
     match (column, text) {
         (FITTED, "yes" | "no") => Ok(()),
-        (FITTED, other) => Err(format!("{FITTED} is yes or no, not “{other}”")),
-        ("Value", "") => Err("A part needs a value".to_owned()),
+        (FITTED, other) => Err(say!("{FITTED} is yes or no, not “{other}”", FITTED = Said::known(FITTED))),
+        ("Value", "") => Err(say!("A part needs a value")),
         _ => Ok(()),
     }
 }

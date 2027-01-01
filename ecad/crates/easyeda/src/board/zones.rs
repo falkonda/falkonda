@@ -1,5 +1,6 @@
 //! Copper areas and regions.
 
+use ecad_say::word;
 use super::Converter;
 use super::layers::number;
 use crate::path::{Path, area};
@@ -33,7 +34,7 @@ impl<'a> Converter<'a> {
         let net = self.net(r.text(3));
         let outlines = Path::read(r.text(4)).outlines(self.origin);
         if layers.is_empty() || outlines.is_empty() {
-            let text = "Copper areas without an outline";
+            let text = word!("Copper areas without an outline");
             self.report.item(Level::Lost, text, r.text(3));
             return;
         }
@@ -49,7 +50,7 @@ impl<'a> Converter<'a> {
         copper.fracture();
         if r.text(6) == "none" {
             let text =
-                "Copper areas that are set to have no copper stay empty until they are filled";
+                word!("Copper areas that are set to have no copper stay empty until they are filled");
             self.report.item(Level::Info, text, r.text(3));
         }
         for layer in layers {
@@ -104,7 +105,7 @@ pub fn empty(b: &mut Board, report: &mut Report) {
     let used: HashSet<Net> = pads.chain(tracks).collect();
     for z in b.zones.iter_mut().filter(|z| z.empty && !used.contains(&z.net)) {
         z.keepout = Some(NO_COPPER);
-        let text = "Copper areas of nets without pads only keep other copper away. They are now areas where no copper is poured";
+        let text = word!("Copper areas of nets without pads only keep other copper away. They are now areas where no copper is poured");
         let net = b.nets.get(z.net).map_or("", |n| n.as_str());
         report.item(Level::Changed, text, net);
         (z.net, z.priority) = (0, 0);

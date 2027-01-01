@@ -1,3 +1,4 @@
+use ecad_say::word;
 use super::parts::hidden;
 use super::{Converter, Owner, angle};
 use crate::layers::Place;
@@ -206,7 +207,7 @@ impl Converter<'_> {
             }
         });
         if p.hole_shape == HoleShape::Square && hole {
-            let text = "Square holes became round ones of the same width, as KiCad boards have no square ones";
+            let text = word!("Square holes became round ones of the same width, as KiCad boards have no square ones");
             self.report.item(Level::Changed, text, format!("{name} pad {}", p.name));
         }
 
@@ -214,7 +215,7 @@ impl Converter<'_> {
         // Copper that ends where the hole begins can not be plated.
         let ring = p.layers.iter().any(|l| l.size.x > p.hole || l.size.y > p.hole);
         if hole && p.plated && !ring && net == 0 {
-            let text = "Plated holes without any copper around them became unplated ones";
+            let text = word!("Plated holes without any copper around them became unplated ones");
             self.report.item(Level::Changed, text, format!("{name} pad {}", p.name));
         }
         let kind = match hole {
@@ -301,7 +302,7 @@ impl Converter<'_> {
             && a != b
             && single.is_none()
         {
-            let text = "Pads with different solder mask openings on front and back got the front one on both";
+            let text = word!("Pads with different solder mask openings on front and back got the front one on both");
             self.report.item(Level::Changed, text, format!("{name} pad {}", p.name));
         }
         self.board.footprints[part].pads.extend(out);
@@ -441,7 +442,7 @@ impl Converter<'_> {
                     "TOPPASTE" => true,
                     "BOTTOMPASTE" => false,
                     other => {
-                        let text = "Openings of a shape of their own on other layers than paste";
+                        let text = word!("Openings of a shape of their own on other layers than paste");
                         self.report.item(Level::Lost, text, other);
                         continue;
                     }

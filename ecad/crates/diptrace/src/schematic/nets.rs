@@ -1,5 +1,6 @@
 //! Compares the nets of the result with those that the file lists with their pins.
 
+use ecad_say::word;
 use super::{BUS, TEXT, marks, shelf};
 use crate::binary::schematic::Schematic as File;
 use crate::design::{barred, net_names};
@@ -34,7 +35,7 @@ pub fn check(out: &mut Import, file: &File, names: &[String], keys: &[Option<(us
         }));
     }
     for name in lost {
-        out.report.item(Level::Lost, "Parts that are on no sheet", name);
+        out.report.item(Level::Lost, word!("Parts that are on no sheet"), name);
     }
     compare_nets(out, names, &all);
 }
@@ -62,7 +63,7 @@ pub fn names(file: &File, report: &mut Report) -> Vec<String> {
         if names.contains(shown) || nets_of[shown].len() > 1 || has_name || is_label(id) {
             continue;
         }
-        let text = "Nets whose signs all show another name have that name now";
+        let text = word!("Nets whose signs all show another name have that name now");
         report.item(Level::Changed, text, format!("{}: {shown}", names[i]));
         names[i].clone_from(shown);
     }

@@ -1,7 +1,7 @@
 //! Makes a part from what its datasheet says: the table of pins becomes a symbol, the dimensions
 //! of the package become a footprint. Both are shown while one types.
 
-use ecad_say::{Said, Say, Word, say};
+use ecad_say::{Said, Word, Say, say};
 use crate::app::{App, Request};
 use crate::input::{Key, Mods};
 use crate::line::Line;
@@ -368,7 +368,7 @@ impl App {
 
     /// Looks whether the part in the window about a new one can be made: why not, or what to look
     /// at. `None` if that window is closed.
-    pub fn new_part(&self) -> Option<Result<Vec<String>, String>> {
+    pub fn new_part(&self) -> Option<Result<Vec<String>, Said>> {
         let new = Some(&self.new_part).filter(|n| n.open)?;
         Some(new.missing().map_or_else(|| Ok(new.hints().into_iter().map(String::from).collect()), |why| Err(why.into())))
     }

@@ -1,7 +1,7 @@
 //! What fast signals do on the board: whether clocks ring, whether receivers see enough, and how
 //! loud all of it is for a radio 3 m away. It takes some seconds, so it is worked out when one asks.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{say, Say, Said};
 use crate::app::{App, Command};
 use crate::chip_models::{self, who};
 use crate::document::Target;
@@ -370,7 +370,7 @@ fn work(
     if stop.load(Ordering::Relaxed) {
         return;
     }
-    send(News::Heard(heard.map_err(|e| Said::from(e.to_string())).map(|n| Heard {
+    send(News::Heard(heard.map_err(|e| Said::of(&e)).map(|n| Heard {
         signals: n.signals.iter().map(|s| loud(board, s)).collect(),
         up_to: n.up_to,
         unknown: n.unknown.iter().map(|n| board.nets[n.0 as usize].to_string()).collect(),

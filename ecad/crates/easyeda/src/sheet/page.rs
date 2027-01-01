@@ -1,5 +1,6 @@
 //! One sheet: its parts, wires, names and drawings.
 
+use ecad_say::word;
 use super::Setting;
 use super::build::shown;
 use super::known::hidden;
@@ -57,7 +58,7 @@ impl<'a> Maker<'a> {
             }
         }
         for kind in &d.left_out {
-            let text = "Things inside of symbols that have no place here";
+            let text = word!("Things inside of symbols that have no place here");
             self.to.report.item(Level::Lost, text, format!("{kind} in {}", d.name));
         }
         let part = self.to.add(&d.id, placed, fields);
@@ -134,7 +135,7 @@ impl<'a> Maker<'a> {
         let source = r.rest(6);
         let data = source.strip_prefix("data:").and_then(|d| d.split_once(";base64,"));
         let Some((_, data)) = data else {
-            let text = "Pictures that are only on the web, not in the file";
+            let text = word!("Pictures that are only on the web, not in the file");
             let address = source.split('~').next().unwrap_or_default();
             let address: String = address.chars().take(200).collect();
             self.to.report.item(Level::Lost, text, address);

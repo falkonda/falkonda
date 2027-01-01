@@ -6,6 +6,7 @@ mod nets;
 pub mod shelf;
 mod variants;
 
+use ecad_say::word;
 use crate::PROGRAM;
 use crate::attributes::{self, attribute_names, bars};
 use crate::board::version;
@@ -171,7 +172,7 @@ pub fn convert(name: &str, root: &Node) -> Import {
     });
     title(&d, &mut pages);
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
-    let words = "CADSTAR does not say which pins give power to others, so the check for power inputs without a supply is off";
+    let words = word!("CADSTAR does not say which pins give power to others, so the check for power inputs without a supply is off");
     report.add(Level::Info, words);
     out.schematic_severities.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     let mut schematic = Schematic { tops: tree.tops(), pages, symbols: shelf.symbols.all.clone(), ..Schematic::default() };
@@ -215,25 +216,25 @@ fn untold(d: &Design, report: &mut Report) {
     for c in codes.into_iter().flat_map(|c| c.all("NETCLASS").chain(c.all("SPCCLASSNAME"))) {
         let used = |n: &Node| ["NETCLASSREF", "SPACINGCLASS"].iter().any(|w| n.get(w).is_some_and(|r| r.text(0) == c.text(0)));
         if d.every("NET").any(used) {
-            let text = "Net classes of a schematic. The board has its own, which come along with it";
+            let text = word!("Net classes of a schematic. The board has its own, which come along with it");
             report.item(Level::Lost, text, c.text(1));
         }
     }
     let links = d.every("TEXT").flat_map(|t| text::links(t.text(1)));
     for l in links.filter(|l| !l.starts_with("http")) {
-        report.item(Level::Info, "Texts that link to files on another computer", l);
+        report.item(Level::Info, word!("Texts that link to files on another computer"), l);
     }
     let aslant = d.every("TEXT").filter(|t| is_aslant(t, d.version)).count();
     let aslant = aslant + d.symbols.values().filter(|s| shelf::has_aslant(s, d.version)).count();
     if aslant > 0 {
-        report.item(Level::Changed, "Texts at an angle, which are level or upright now", aslant.to_string());
+        report.item(Level::Changed, word!("Texts at an angle, which are level or upright now"), aslant.to_string());
     }
     let kinds = ["SYMBOL", "FIGURE", "DOCSYMBOL", "BUS", "TEXT", "BLOCK", "NET", "GROUP", "VHIERARCHY"];
     let mut other: Vec<&str> = d.sheet().map(|n| n.name.as_str()).filter(|n| !kinds.contains(n)).collect();
     other.sort_unstable();
     other.dedup();
     for o in other {
-        report.item(Level::Lost, "Things of a kind that is not known here", o);
+        report.item(Level::Lost, word!("Things of a kind that is not known here"), o);
     }
 }
 
@@ -280,7 +281,7 @@ impl<'a> Drawer<'a, '_> {
     /// A sign that leads to other sheets is a label with its name.
     fn reference(&mut self, s: &'a Node, symbol: &'a Node, at: Pt) {
         let Some((net, term)) = self.nets.at_first_pin(s.text(0)) else {
-            let text = "Signs that lead to other sheets, but are at no net";
+            let text = word!("Signs that lead to other sheets, but are at no net");
             return self.to.report.item(Level::Info, text, self.to.title);
         };
         let turn = shelf::turn_of(s, self.d.version);
@@ -304,7 +305,7 @@ impl<'a> Drawer<'a, '_> {
         let own = ecad_import::letters::net(&bars(name));
         let value = known.map_or_else(|| own.clone(), |(n, _)| self.nets.names[n].clone());
         if value != own {
-            let text = "Signs that show another name than that of their net show the net now";
+            let text = word!("Signs that show another name than that of their net show the net now");
             self.to.report.item(Level::Changed, text, format!("{own}: {value}"));
         }
         let mut out = vec![shelf::field("Reference", "#PWR", true), shelf::field("Value", &value, true)];

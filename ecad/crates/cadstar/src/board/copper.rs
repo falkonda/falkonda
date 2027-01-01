@@ -1,5 +1,6 @@
 //! Copper areas, the copper that was poured into them, planes and areas that forbid something.
 
+use ecad_say::word;
 use super::{Converter, said};
 use crate::path::{ERROR, Frame, Kind, Shape, nm};
 use crate::tree::Node;
@@ -36,7 +37,7 @@ impl<'a> Converter<'a> {
         self.board.rank_zones();
         self.board.merge_zones();
         for name in unpoured {
-            let text = "Copper areas that were not poured in the original. They are poured here";
+            let text = word!("Copper areas that were not poured in the original. They are poured here");
             self.report.item(Level::Changed, text, name);
         }
         for c in free {
@@ -44,7 +45,7 @@ impl<'a> Converter<'a> {
         }
         self.planes();
         for zone in stale::clear(&mut self.board) {
-            let text = "Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here";
+            let text = word!("Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here");
             self.report.item(Level::Changed, text, zone);
         }
     }
@@ -52,7 +53,7 @@ impl<'a> Converter<'a> {
     /// Copper that somebody drew.
     fn piece(&mut self, c: &'a Node) {
         let Some(shape) = Shape::of(c, Frame::default()) else {
-            self.report.item(Level::Lost, "Copper of a kind that is not known", c.text(0));
+            self.report.item(Level::Lost, word!("Copper of a kind that is not known"), c.text(0));
             return;
         };
         let layer = self.layers.of(c.text(2));
@@ -81,7 +82,7 @@ impl<'a> Converter<'a> {
         area.simplify();
         for p in &area.polygons {
             let zone = Zone::new(outline::chains(p), LayerSet::of(&[layer]));
-            self.board.zones.push(Zone { keepout: Some(NO_COPPER), name: "Gap in the plane".to_owned(), ..zone });
+            self.board.zones.push(Zone { keepout: Some(NO_COPPER), name: word!("Gap in the plane").to_owned(), ..zone });
         }
     }
 
@@ -91,7 +92,7 @@ impl<'a> Converter<'a> {
         let shape = Shape::of(t, Frame::default());
         let chains = shape.as_ref().and_then(Shape::chains);
         let (Some(shape), Some(chains), true) = (shape, chains, layer.is_copper()) else {
-            let text = "Copper areas that are not closed or on no copper layer";
+            let text = word!("Copper areas that are not closed or on no copper layer");
             self.report.item(Level::Lost, text, name);
             return None;
         };
@@ -107,7 +108,7 @@ impl<'a> Converter<'a> {
         copper.fracture();
         let (pins, vias) = (!rules.has("NOPINRELIEF"), !rules.has("NOVIARELIEF"));
         if pins != vias {
-            let text = "Copper areas that join pads and vias in different ways. Vias are always joined all around in KiCad";
+            let text = word!("Copper areas that join pads and vias in different ways. Vias are always joined all around in KiCad");
             self.report.item(Level::Changed, text, name.as_str());
         }
         let clearance = self.near();
@@ -159,7 +160,7 @@ impl<'a> Converter<'a> {
             let wanted = ecad_import::letters::net(&crate::attributes::bars(name.trim()));
             let net = self.board.nets.iter().position(|n| !n.is_empty() && n.eq_ignore_ascii_case(&wanted));
             if net.is_none() {
-                let text = "Planes that no net has the name of, so nothing is joined to them";
+                let text = word!("Planes that no net has the name of, so nothing is joined to them");
                 self.report.item(Level::Changed, text, name.as_str());
             }
             // Those with areas of their own say more than the layer.
@@ -204,7 +205,7 @@ impl<'a> Converter<'a> {
             footprints: words.contains("KEEPOUT"),
         };
         if !(what.tracks || what.vias || what.footprints) {
-            let text = "Areas that say where parts are placed or tracks are laid by the automatic of CADSTAR";
+            let text = word!("Areas that say where parts are placed or tracks are laid by the automatic of CADSTAR");
             self.report.item(Level::Lost, text, place);
             return;
         }
@@ -215,12 +216,12 @@ impl<'a> Converter<'a> {
             layers = LayerSet::of(&[if layer.is_back() { Layer::B_CU } else { Layer::F_CU }]);
         }
         let Some(chains) = shape.and_then(|s| s.chains()) else {
-            self.report.item(Level::Lost, "Areas that are not closed", place);
+            self.report.item(Level::Lost, word!("Areas that are not closed"), place);
             return;
         };
         if a.has("AREAHEIGHT") && what.footprints {
             let high = ecad_geom::format_mm(a.get("AREAHEIGHT").map_or(0, |h| nm(h.int(0))));
-            let text = "Areas where parts may be up to a height. KiCad has none, so no part may be there";
+            let text = word!("Areas where parts may be up to a height. KiCad has none, so no part may be there");
             self.report.item(Level::Changed, text, format!("{place}, {high} mm"));
         }
         // KiCad has no holes in rule areas of parts, but in zones.

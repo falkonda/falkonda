@@ -7,6 +7,7 @@ pub mod values;
 pub use history::{History, Step};
 pub use ids::{Members, id, is_group, new_id, renew_ids, with_members};
 
+use ecad_say::word;
 use ecad_sexpr::NodeId;
 use std::fmt;
 
@@ -26,12 +27,12 @@ pub enum EditError {
 impl fmt::Display for EditError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            EditError::NotAnItem(_) => f.write_str("this is not an item that can be changed"),
+            EditError::NotAnItem(_) => f.write_str(word!("this is not an item that can be changed")),
             EditError::PartOfAnother(_) => {
-                f.write_str("only the whole item that this belongs to can do this")
+                f.write_str(word!("only the whole item that this belongs to can do this"))
             }
             EditError::Unsupported(_, why) => f.write_str(why),
-            EditError::Stopped => f.write_str("the change was called off"),
+            EditError::Stopped => f.write_str(word!("the change was called off")),
             EditError::Syntax(e) => e.fmt(f),
         }
     }

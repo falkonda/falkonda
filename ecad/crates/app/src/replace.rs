@@ -143,7 +143,7 @@ impl App {
     }
 
     /// Replaces what is ticked, in both halves of the project.
-    fn replace_all(&mut self, hits: &[Hit]) -> Result<Said, String> {
+    fn replace_all(&mut self, hits: &[Hit]) -> Result<Said, Said> {
         let on_board = board_texts(hits);
         let on_pages: Vec<&Hit> = hits.iter().filter(|h| !matches!(h.spot, Spot::Board(_))).collect();
         let (parts, nets) = (on_pages.iter().filter(|h| h.kind != Kind::Text).count(), on_pages.iter().any(|h| h.kind == Kind::Net));
@@ -309,13 +309,13 @@ impl App {
             let sheets = self.halves().find_map(|d| d.pages.as_ref());
             let of = |h: &Hit| {
                 let place = match (h.sheet, sheets) {
-                    (Some(s), Some(p)) if p.design.sheets.len() > 1 => p.sheet_name(s).to_owned(),
-                    (None, _) => "board".to_owned(),
-                    _ => String::new(),
+                    (Some(s), Some(p)) if p.design.sheets.len() > 1 => Said::name(p.sheet_name(s).to_owned()),
+                    (None, _) => say!("board"),
+                    _ => Said::default(),
                 };
-                if place.is_empty() { h.of.clone() } else { format!("{}, {place}", h.of) }
+                if place.is_empty() { h.of.clone() } else { say!("{}, {place}", h.of) }
             };
-            let of: Vec<String> = shown.iter().map(of).collect();
+            let of: Vec<Said> = shown.iter().map(of).collect();
             let is_finding = r.with.text().is_empty() && !r.on_with;
             let mut turned = None;
             self.ui.scrolled("replace", rest, |ui, at| {

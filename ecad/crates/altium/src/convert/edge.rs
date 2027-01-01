@@ -1,3 +1,4 @@
+use ecad_say::word;
 use super::Converter;
 use crate::records::{RegionKind, Vertex, VertexArc};
 use crate::shapes::{
@@ -36,7 +37,7 @@ impl Converter<'_> {
         let jogs = remove_jogs(&mut outline_edges);
         if jogs > 0 {
             let text =
-                "Tiny steps back along the board's edge were removed, as they made it cross itself";
+                word!("Tiny steps back along the board's edge were removed, as they made it cross itself");
             self.report.add(Level::Info, text);
         }
         let regions = if self.doc.shape_regions.is_empty() {
@@ -52,7 +53,7 @@ impl Converter<'_> {
         let mut all: Vec<Edge> = Vec::new();
         let board = chain(&outline_edges);
         if board.points().len() < 3 {
-            self.report.add(Level::Lost, "The board's outline, which the file does not have");
+            self.report.add(Level::Lost, word!("The board's outline, which the file does not have"));
             cutouts.iter().for_each(|c| all.extend(edges(c)));
         } else {
             let mut material = area(&board, &[]);

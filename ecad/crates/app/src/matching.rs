@@ -1,7 +1,7 @@
 //! The tool that makes tracks longer, so that their signals arrive together. The shapes are found
 //! beside the window, see `matcher.rs`.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Say, Said, say};
 use crate::app::{App, STEADY};
 use crate::beside::News;
 use crate::camera::Point;
@@ -644,7 +644,7 @@ impl App {
             Err(TryRecvError::Disconnected) => {
                 Some(Err(say!("this program has a fault there")))
             }
-            Ok(done) => Some(done.map_err(|e| e.to_string().into())),
+            Ok(done) => Some(done.map_err(|e| Said::of(&e))),
         };
         if let Some(m) = self.matching_mut() {
             m.everything = None;

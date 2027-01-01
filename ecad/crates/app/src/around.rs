@@ -1,7 +1,7 @@
 //! What belongs around a chip: with one selected, the parts that it still needs, and with two,
 //! the interfaces that can join them. One click draws them, with their wires.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::pages::{Owner, Pages};
@@ -522,7 +522,7 @@ impl App {
         let done = match drawn.result.try_recv() {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
-            Ok(done) => done.map_err(|e| e.to_string()).map_err(Said::from),
+            Ok(done) => done.map_err(|e| Said::of(&e)),
         };
         self.around.drawn = None;
         let (design, Outcome { pages, words, parts }) = match done {

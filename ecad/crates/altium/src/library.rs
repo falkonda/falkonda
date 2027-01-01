@@ -1,5 +1,6 @@
 //! Libraries: symbols, footprints, and files that hold both.
 
+use ecad_say::word;
 use crate::Compound;
 use crate::convert::convert;
 use crate::document::{Document, inflate, models};
@@ -74,7 +75,7 @@ fn footprints(file: &Compound, report: &mut Report) -> Option<Document> {
         let texts = |i: u32| Some(numbers_to_text(texts.get(&format!("ENCODEDTEXT{i}"))?));
         let places = d.add_primitives(&mut r, &texts);
         if !r.is_empty() || r.failed {
-            let text = "Parts of the file are damaged and could not be read";
+            let text = word!("Parts of the file are damaged and could not be read");
             report.item(Level::Lost, text, name.as_str());
         }
         let mut more = Reader::new(

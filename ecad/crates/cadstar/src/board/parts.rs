@@ -1,5 +1,6 @@
 //! Parts, and the footprints of the library.
 
+use ecad_say::word;
 use super::pads::{self, Side};
 use super::Converter;
 use crate::pins::{is_number, pad_names};
@@ -75,7 +76,7 @@ impl<'a> Converter<'a> {
                 continue;
             }
             let Some(symbol) = symbols.get(c.text(3)) else {
-                self.report.item(Level::Lost, "Parts whose footprint is not in the file", c.text(1));
+                self.report.item(Level::Lost, word!("Parts whose footprint is not in the file"), c.text(1));
                 continue;
             };
             let part = parts.get(c.text(2)).copied();
@@ -116,7 +117,7 @@ impl<'a> Converter<'a> {
             let side = own.and_then(|e| e.side).unwrap_or(Side::of(p.text(2)));
             let angle = own.and_then(|e| e.angle).unwrap_or(crate::path::angle(p, self.version));
             let Some(code) = self.pads.get(id) else {
-                self.report.item(Level::Lost, "Pads of a kind that the file does not have", format!("{} {}", f.name, p.text(0)));
+                self.report.item(Level::Lost, word!("Pads of a kind that the file does not have"), format!("{} {}", f.name, p.text(0)));
                 continue;
             };
             let name = wanted.pins.get(&number).cloned().unwrap_or_else(|| own_name(p));

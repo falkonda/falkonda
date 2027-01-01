@@ -7,6 +7,7 @@ mod pads;
 pub mod parts;
 mod rules;
 
+use ecad_say::word;
 use crate::attributes::{attribute_names, net_name};
 use crate::path::{Frame, nm};
 use crate::text::{self, Letters};
@@ -181,7 +182,7 @@ impl<'a> Converter<'a> {
     fn route(&mut self, r: &Node, net: Net, locked: bool, group: Option<usize>, code: &str) {
         let layer = self.layers.of(r.text(0));
         if !layer.is_copper() {
-            let text = "Tracks on a layer that is not copper";
+            let text = word!("Tracks on a layer that is not copper");
             self.report.item(Level::Lost, text, self.board.nets[net].clone());
             return;
         }
@@ -223,7 +224,7 @@ impl<'a> Converter<'a> {
     fn via(&mut self, v: &Node, net: Net) {
         let position = Frame::default().of(v);
         let Some(code) = self.vias.get(v.text(1)) else {
-            let text = "Vias of a kind that the file does not have";
+            let text = word!("Vias of a kind that the file does not have");
             self.report.item(Level::Lost, text, self.board.nets[net].clone());
             return;
         };
@@ -284,10 +285,10 @@ impl<'a> Converter<'a> {
         others.sort_unstable();
         others.dedup();
         for name in others {
-            self.report.item(Level::Lost, "Things in the file that are not known", name);
+            self.report.item(Level::Lost, word!("Things in the file that are not known"), name);
         }
         for _ in self.every("DRILLTABLE") {
-            self.report.add(Level::Lost, "The table of drills, which KiCad makes anew (Place, Add Drill Table)");
+            self.report.add(Level::Lost, word!("The table of drills, which KiCad makes anew (Place, Add Drill Table)"));
         }
         for v in self.every("VHIERARCHY") {
             for v in v.all("VARIANT") {
@@ -313,7 +314,7 @@ impl<'a> Converter<'a> {
 }
 
 /// Said of variants when only the board is there.
-pub const VARIANTS: &str = "Variants of the assembly, with the parts that they leave out. The board has all parts as the main one has them";
+pub const VARIANTS: &str = word!("Variants of the assembly, with the parts that they leave out. The board has all parts as the main one has them");
 
 /// The place of something as one reads it in the report.
 pub fn said(p: Pt) -> String {

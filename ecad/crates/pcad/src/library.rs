@@ -1,5 +1,6 @@
 //! Libraries (`.lia`): symbols, footprints, and the components that tie them.
 
+use ecad_say::word;
 use crate::board::{self, parts};
 use crate::names::original;
 use crate::schematic::shelf::{self, Shop};
@@ -43,7 +44,7 @@ fn symbols(root: &Node, report: &mut Report) -> Vec<ecad_import::schematic::Symb
             }
         }
         if !whole {
-            let text = "Parts whose symbol is in another library";
+            let text = word!("Parts whose symbol is in another library");
             report.item(Level::Lost, text, original(c));
         }
         let made = shelf::library_symbol(&shop, c);
@@ -73,7 +74,7 @@ fn footprints(root: &Node, out: &mut Library) {
     let mut all = Vec::new();
     for p in inside(root, "patterndefextended").chain(inside(root, "patterndef")) {
         let Some(drawn) = parts::graphics(p, "") else {
-            c.report.item(Level::Lost, "Footprints without a drawing", original(p));
+            c.report.item(Level::Lost, word!("Footprints without a drawing"), original(p));
             continue;
         };
         let name = original(p);

@@ -46,7 +46,7 @@ pub struct Libraries {
     /// Footprints that stand in where a library has gone, or has them no longer. By `Library:Name`.
     pub spare: HashMap<String, Footprint>,
     /// What went wrong with the tables themselves.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Said>,
 }
 
 impl Libraries {
@@ -140,9 +140,9 @@ impl LibraryError {
                 say!("the library '{library}' is of type {kind}, which cannot be read yet", library = name(library), kind = name(kind))
             }
             LibraryError::NotFound { library, name: own } => say!("the library '{library}' has no '{part}'", library = name(library), part = name(own)),
-            LibraryError::File(path, e) => trouble(path, e.to_string()),
+            LibraryError::File(path, e) => file(path).then(Said::of(e), ": "),
             LibraryError::Syntax(path, e) => trouble(path, e.to_string()),
-            LibraryError::Old(path, e) => trouble(path, e.to_string()),
+            LibraryError::Old(path, e) => file(path).then(e.said(), ": "),
             LibraryError::WrongFile(path) => say!("{file} is not a library file", file = file(path)),
         }
     }

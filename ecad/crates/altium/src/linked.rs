@@ -1,5 +1,6 @@
 //! Which part of the board is which symbol, and what follows from it.
 
+use ecad_say::word;
 use crate::convert::PartLink;
 use crate::listing::{Channels, Variant};
 use ecad_import::board::Footprint;
@@ -220,7 +221,7 @@ impl Links {
                     all.filter(|p| named(p)).min().copied()
                 });
                 let Some((at, part)) = place else {
-                    let text = "Parts that variants name, but that are not in the schematic";
+                    let text = word!("Parts that variants name, but that are not in the schematic");
                     let what = format!("{} in {}", change.designator, v.name);
                     report.item(Level::Lost, text, what);
                     continue;

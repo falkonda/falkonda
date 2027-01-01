@@ -1,6 +1,7 @@
 //! The silkscreen that the program makes for the films: a copy of the drawings and texts of all
 //! layers for it, cut where pads are, with texts moved aside. Only one of the two can stay.
 
+use ecad_say::word;
 use super::Converter;
 use super::layers::AUTOSILK;
 use crate::allegro::blocks::{Block, On};
@@ -63,7 +64,7 @@ impl Converter<'_> {
                 self.board.texts.push(t);
             }
         }
-        let text = "The copy of the silkscreen that the program makes for the films (AUTOSILK) is left out, as the drawings it was made of are here";
+        let text = word!("The copy of the silkscreen that the program makes for the films (AUTOSILK) is left out, as the drawings it was made of are here");
         self.report.add(Level::Info, text);
     }
 }

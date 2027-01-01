@@ -1,5 +1,6 @@
 //! Tidies a page and proves that everything is connected as before.
 
+use ecad_say::word;
 use crate::faults::{Faults, faults};
 use crate::grid::{Cells, lines};
 use crate::model::{Cell, Model, STEP};
@@ -145,7 +146,7 @@ pub fn tidy(design: &mut Design, sheet: usize) -> Result<Tidied, EditError> {
         let mut trial = design.clone();
         let page = design.sheets[sheet].page;
         let mut done = nothing(before.clone());
-        trial.edit(page, "Tidy up", |e| write(e, &state, &puts, &mut done))?;
+        trial.edit(page, word!("Tidy up"), |e| write(e, &state, &puts, &mut done))?;
         if done.is_nothing() {
             return Ok(done);
         }

@@ -1,7 +1,7 @@
 //! Putting parts on a page: the window to choose a symbol or a footprint, and the part that
 //! hangs on the pointer.
 
-use ecad_say::{Said, code, say, word};
+use ecad_say::{word, say, code, Said};
 use crate::app::{App, Command, Wake};
 use crate::blocks::{Deed, to_use};
 use crate::document::{Document, Target};
@@ -65,8 +65,8 @@ pub(crate) struct Chooser {
     /// Counts the blocks first, then the parts.
     chosen: usize,
     /// The last one that was asked for, and what came of it.
-    pictured: Option<(Place, Result<Arc<Sample>, String>)>,
-    asked: Option<(Place, Receiver<Result<Sample, String>>)>,
+    pictured: Option<(Place, Result<Arc<Sample>, Said>)>,
+    asked: Option<(Place, Receiver<Result<Sample, Said>>)>,
     /// How the pins of the pictured one go with the pads of its footprint, if it has one that could
     /// be read. This takes longer than the picture.
     checked: Option<(Place, Option<Pairing>)>,
@@ -480,7 +480,7 @@ impl Chooser {
         if let Some((at, answer)) = &self.asked
             && let Some(sample) = answered(answer)
         {
-            let sample = sample.unwrap_or_else(|| Err(FAULT.to_owned()));
+            let sample = sample.unwrap_or_else(|| Err(Said::known(FAULT)));
             self.pictured = Some((*at, sample.map(Arc::new)));
             self.asked = None;
             self.fresh = true;
@@ -549,7 +549,7 @@ impl Chooser {
         shelf: &Shelf,
         doc: Option<&Document>,
         hit: &Hit,
-    ) -> Result<Arc<Sample>, String> {
+    ) -> Result<Arc<Sample>, Said> {
         if let Some((_, sample)) = self.pictured.take_if(|p| p.0 == hit.at) {
             return sample;
         }

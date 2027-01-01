@@ -1,5 +1,6 @@
 //! The nets of a schematic: their names, their pins, and the wires between them.
 
+use ecad_say::word;
 use super::drawing::{self, near_turn, round, text};
 use super::{Design, Drawer};
 use crate::names;
@@ -231,9 +232,9 @@ impl<'a> Drawer<'a, '_> {
         }
         let places = self.to.page.places(&self.shelf.symbols.all);
         let changed = keep_apart(&mut own, &self.open, &places);
-        let shorter = "Wires that end where something else is without being connected to it now end a little earlier, because here they would connect";
-        let around = "Wires that ran over something without being connected to it now lead around it, because here they would connect";
-        let touching = "Wires that touch something without being connected to it in the original, but are here. Please move them apart";
+        let shorter = word!("Wires that end where something else is without being connected to it now end a little earlier, because here they would connect");
+        let around = word!("Wires that ran over something without being connected to it now lead around it, because here they would connect");
+        let touching = word!("Wires that touch something without being connected to it in the original, but are here. Please move them apart");
         for (level, text, nets) in [
             (Level::Changed, shorter, changed.shorter),
             (Level::Changed, around, changed.around),
@@ -275,7 +276,7 @@ impl<'a> Drawer<'a, '_> {
         for p in self.sheet.all("port") {
             let at = self.to.snap(round(p.place()));
             let Some(net) = self.nets.all.get(p.word("netnameref")).copied() else {
-                let text = "Ports that are at no net";
+                let text = word!("Ports that are at no net");
                 self.to.report.item(Level::Info, text, self.to.title);
                 continue;
             };

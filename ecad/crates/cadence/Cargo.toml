@@ -11,6 +11,7 @@ ecad-geom.workspace = true
 ecad-import.workspace = true
 ecad-poly.workspace = true
 ecad-project.workspace = true
+ecad-say.workspace = true
 ecad-schematic.workspace = true
 ecad-text.workspace = true
 flate2 = "1"

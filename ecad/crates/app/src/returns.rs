@@ -1,7 +1,7 @@
 //! Where the current of a fast signal comes back, drawn over the board: it glows in the colour of the
 //! layer that it flows in, and dots go along with it. A panel says in words whether that is good.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Say, Said, say};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::film::Films;
@@ -107,7 +107,7 @@ fn mm(a: Pt, b: Pt) -> f64 {
 }
 
 fn one(advisor: &Advisor, board: &Board, net: NetId) -> Result<One, Said> {
-    let back = Back::of(advisor, board, net).map_err(|e| e.to_string())?;
+    let back = Back::of(advisor, board, net).map_err(|e| Said::of(&e))?;
     let name = |p: u32| board.footprints[p as usize].reference().to_owned();
     let [from, to] = back.ways[0].ends.map(|e| name(e.part));
     let caps = back.quick.jumps.iter().filter(|j| j.amps.abs() > 0.15);

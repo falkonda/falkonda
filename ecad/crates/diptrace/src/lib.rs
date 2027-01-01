@@ -10,6 +10,7 @@ pub mod schematic;
 #[cfg(test)]
 mod tests;
 
+use ecad_say::{Said, say};
 use binary::bytes::Bytes;
 use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Library, Severity};
@@ -52,10 +53,10 @@ pub fn is_library(head: &[u8]) -> bool {
 
 /// Why a file of DipTrace can't be read, in words for its owner. `None` if it can, or if it is not
 /// one of DipTrace.
-pub fn trouble(data: &[u8]) -> Option<String> {
+pub fn trouble(data: &[u8]) -> Option<Said> {
     let head = &data[..data.len().min(1_000)];
     if head.windows(15).any(|w| w == b"Type=\"DipTrace-") {
-        return Some("This is an XML export of DipTrace. Open the file that DipTrace itself saves (.dip, .dch, .eli or .lib) instead".to_owned());
+        return Some(say!("This is an XML export of DipTrace. Open the file that DipTrace itself saves (.dip, .dch, .eli or .lib) instead"));
     }
     let (kind, at) = kind(data)?;
     let mut bytes = Bytes { data, at, wide: true };
@@ -66,7 +67,8 @@ pub fn trouble(data: &[u8]) -> Option<String> {
         FileKind::Patterns => binary::library::patterns(&mut bytes).is_some(),
     };
     let version = Bytes { data, at, wide: true }.int().unwrap_or_default();
-    (!can).then(|| format!("This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help"))
+    let version = version.to_string();
+    (!can).then(|| say!("This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help"))
 }
 
 /// What a design calls its parts and nets. `None` if the file is something else.

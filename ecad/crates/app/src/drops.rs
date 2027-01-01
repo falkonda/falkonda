@@ -1,7 +1,7 @@
 //! Teardrops: tracks that get wider towards pads and vias. Switched on and off for the whole board or for what
 //! is selected, on a page of its own, and with a tick at one pad or via.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{word, say, Said};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::input::Key;
@@ -44,7 +44,7 @@ impl Size {
     }
 }
 
-type Outcome = Result<(Board, usize), String>;
+type Outcome = Result<(Board, usize), Said>;
 
 /// The page to switch them on and off.
 pub struct Dropping {
@@ -71,9 +71,9 @@ pub(crate) fn are_wanted(board: &Board) -> bool {
 }
 
 fn made(mut board: Board, wish: &Switch) -> Outcome {
-    switch(&mut board, wish, LABEL).map_err(|e| e.to_string())?;
+    switch(&mut board, wish, LABEL).map_err(|e| Said::of(&e))?;
     let new = ecad_fill::refill(board.clone());
-    board.edit_along(LABEL, |e| new.store(e)).map_err(|e| e.to_string())?;
+    board.edit_along(LABEL, |e| new.store(e)).map_err(|e| Said::of(&e))?;
     let count = board.zones.iter().filter(|z| z.teardrop.is_some() && z.layers.iter().any(|l| l.is_copper())).count();
     Ok((board, count))
 }
@@ -174,7 +174,7 @@ impl App {
         match page.from.as_ref().map(|f| f.try_recv()) {
             None | Some(Err(TryRecvError::Empty)) => {}
             Some(Ok(Ok((new, count)))) => return self.take_drops(new, count),
-            Some(Ok(Err(e))) => (page.from, page.trouble) = (None, Some(Said::from(sentence(&e)))),
+            Some(Ok(Err(e))) => (page.from, page.trouble) = (None, Some(e.large())),
             Some(Err(TryRecvError::Disconnected)) => {
                 (page.from, page.trouble) = (None, Some(say!("This did not work")));
             }
@@ -260,8 +260,3 @@ impl App {
     }
 }
 
-/// The first letter as a sentence begins.
-fn sentence(words: &str) -> String {
-    let mut all = words.chars();
-    all.next().map_or(String::new(), |c| c.to_uppercase().collect::<String>() + all.as_str())
-}

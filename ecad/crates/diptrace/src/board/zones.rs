@@ -1,5 +1,6 @@
 //! Copper areas with the copper as DipTrace has poured it.
 
+use ecad_say::word;
 use super::{Converter, said};
 use crate::binary::board::Pour;
 use crate::design::{nm, point};
@@ -22,7 +23,7 @@ impl Converter<'_> {
         self.board.rank_zones();
         self.board.merge_zones();
         for zone in stale::clear(&mut self.board) {
-            let text = "Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here";
+            let text = word!("Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here");
             self.report.item(Level::Changed, text, zone);
         }
     }
@@ -31,12 +32,12 @@ impl Converter<'_> {
         let edge: Vec<Pt> = p.outline.iter().map(|q| point(q.int(0), q.int(1))).collect();
         let place = format!("at {}", said(edge.first()));
         let Some(layer) = self.layer(p.row.int(7)) else {
-            let text = "Copper areas on a layer that is not there";
+            let text = word!("Copper areas on a layer that is not there");
             self.report.item(Level::Lost, text, place);
             return None;
         };
         if edge.len() < 3 {
-            self.report.item(Level::Lost, "Copper areas without an outline", place);
+            self.report.item(Level::Lost, word!("Copper areas without an outline"), place);
             return None;
         }
         let pen = nm(p.row.int(3)).max(1_000);
@@ -46,7 +47,7 @@ impl Converter<'_> {
             n => {
                 let gap = (nm(p.width.int(2)) - pen).max(pen / 2);
                 if n < 3 {
-                    let text = "Copper areas of lines in one direction. Poured again they have crossed ones";
+                    let text = word!("Copper areas of lines in one direction. Poured again they have crossed ones");
                     self.report.item(Level::Changed, text, place.clone());
                 }
                 Some(Hatch {

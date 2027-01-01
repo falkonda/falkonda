@@ -1,5 +1,6 @@
 //! Turns a schematic of PADS Logic into one of ours.
 
+use ecad_say::word;
 use super::design::*;
 use super::symbol::{self, Maker, figures, length, place, style};
 use super::nets;
@@ -94,7 +95,7 @@ pub fn convert(name: &str, design: &Design) -> Import {
     let mut report = Report::default();
     let shelf = Shelf::new(design);
     for name in &shelf.missing {
-        let text = "Drawings of symbols that are not in the file, so something is missing there";
+        let text = word!("Drawings of symbols that are not in the file, so something is missing there");
         report.item(Level::Lost, text, name.as_str());
     }
     let mut titles = PageNames::default();
@@ -140,12 +141,12 @@ pub fn convert(name: &str, design: &Design) -> Import {
         s.items.iter().any(|i| matches!(&i.thing, SymbolThing::Pin(p) if p.kind == PinKind::PowerIn))
     };
     if shelf.symbols.all.iter().any(supply) {
-        let text = "PADS does not tell pins that give power from those that take it, so the check for power inputs without a supply is off";
+        let text = word!("PADS does not tell pins that give power from those that take it, so the check for power inputs without a supply is off");
         report.add(Level::Info, text);
         out.schematic_severities.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     }
     for (what, count) in &design.skipped {
-        let text = "Things in the file that could not be read";
+        let text = word!("Things in the file that could not be read");
         report.item(Level::Lost, text, format!("{what} ({count})"));
     }
     let mut schematic = Schematic {
@@ -225,7 +226,7 @@ impl Drawer<'_, '_> {
             let at = pt(a.x.min(b.x), a.y.min(b.y));
             let size = ((a.x - b.x).abs(), (a.y - b.y).abs());
             if p.data.is_empty() || size.0 == 0 || size.1 == 0 {
-                let text = "Things of other programs in the drawing, such as pictures, without a preview that can be read";
+                let text = word!("Things of other programs in the drawing, such as pictures, without a preview that can be read");
                 self.to.report.item(Level::Lost, text, title);
             } else {
                 self.to.image(at, size, &p.data, false);
@@ -238,7 +239,7 @@ impl Drawer<'_, '_> {
             let kind = self.design.types.get(&p.kind);
             let found = kind.zip(self.shelf.parts.get(&p.kind)).zip(self.design.unit(p));
             let Some(((kind, index), unit)) = found else {
-                let text = "Parts whose type is not in the file";
+                let text = word!("Parts whose type is not in the file");
                 self.to.report.item(Level::Lost, text, format!("{} ({})", p.name, p.kind));
                 self.keys.push(None);
                 continue;

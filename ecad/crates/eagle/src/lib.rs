@@ -12,6 +12,7 @@ mod sheet;
 mod values;
 mod xml;
 
+use ecad_say::word;
 use board::{Classes, Converted};
 use ecad_import::board::{Board, Islands};
 use ecad_import::{Import, Level, Report, Rules, Severity, join};
@@ -66,7 +67,7 @@ pub fn import(name: &str, data: &[u8], files: &dyn Fn(&str) -> Option<Vec<u8>>) 
 
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
     if [Some(data), other.as_deref()].into_iter().flatten().any(is_cut_off) {
-        let text = "The end of the file is missing, and with it a part of the design";
+        let text = word!("The end of the file is missing, and with it a part of the design");
         out.report.add(Level::Lost, text);
     }
     let mut converted = board.as_ref().and_then(|b| board::convert(b, sheets.as_ref()));
@@ -79,7 +80,7 @@ pub fn import(name: &str, data: &[u8], files: &dyn Fn(&str) -> Option<Vec<u8>>) 
     }
     for (name, value) in variables {
         if value.is_empty() {
-            let text = "Texts name values the design does not have. They can be set in the project's text variables";
+            let text = word!("Texts name values the design does not have. They can be set in the project's text variables");
             out.report.item(Level::Changed, text, name.as_str());
         }
         let value = if value.is_empty() { format!(">{name}") } else { value };
@@ -122,7 +123,7 @@ fn add_schematic(
                 c.classes.all.iter_mut().flat_map(|c| &mut c.nets).for_each(new);
             }
             Err(e) => {
-                let text = "The board and the schematic could not be compared";
+                let text = word!("The board and the schematic could not be compared");
                 report.item(Level::Lost, text, e);
             }
         }
@@ -133,7 +134,7 @@ fn add_schematic(
         }
         out.rules = Rules { classes: demands::plain_classes(own), ..Rules::default() };
     }
-    let text = "Eagle does not tell pins that give power from those that take it, so the check for power inputs without a supply is off";
+    let text = word!("Eagle does not tell pins that give power from those that take it, so the check for power inputs without a supply is off");
     report.add(Level::Info, text);
     out.schematic_severities.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     out.footprints = alone.map(|(board, _)| board);
@@ -161,7 +162,7 @@ fn packages(drawing: &Node, report: &mut Report) -> (Board, Packages) {
 
 fn add_board(out: &mut Import, mut c: Converted, variables: &mut BTreeMap<String, String>) {
     for name in c.board.repair_courtyards() {
-        let text = "Lines in courtyards that enclose nothing moved to the fabrication layer";
+        let text = word!("Lines in courtyards that enclose nothing moved to the fabrication layer");
         c.report.item(Level::Info, text, name);
     }
     c.board.repair_edge().tell(&mut c.report);
@@ -174,7 +175,7 @@ fn add_board(out: &mut Import, mut c: Converted, variables: &mut BTreeMap<String
             *known = value;
         }
     }
-    let text = "Eagle does not check the silkscreen, so the checks of it are off. They can be turned on in the board setup";
+    let text = word!("Eagle does not check the silkscreen, so the checks of it are off. They can be turned on in the board setup");
     c.report.add(Level::Info, text);
     for kind in ["silk_over_copper", "silk_overlap", "silk_edge_clearance"] {
         out.severities.push((kind.to_owned(), Severity::Ignore));

@@ -1,5 +1,6 @@
 //! The order of the sheets, which is that of their page numbers.
 
+use ecad_say::word;
 use crate::{Design, EditAll, EditError};
 use ecad_edit::values::{quoted, set_value};
 
@@ -35,7 +36,7 @@ impl EditAll<'_> {
         let design = self.refresh();
         if design.sheets.iter().filter(|s| s.parent.is_none()).count() > 1 {
             let node = design.page(0).doc.root();
-            return Err(EditError::Unsupported(node, "a design with several top sheets has their order in its project"));
+            return Err(EditError::Unsupported(node, word!("a design with several top sheets has their order in its project")));
         }
         let old = design.page_with_references();
         let mut todo = Vec::new();

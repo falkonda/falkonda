@@ -1,7 +1,7 @@
 //! Designs of other programs: they become a project of their own, and a page says what did not
 //! come over as it was.
 
-use ecad_say::say;
+use ecad_say::{say, Said};
 use crate::app::{App, Request};
 use crate::document::Document;
 use crate::input::Key;
@@ -21,11 +21,11 @@ pub struct Arrival(Imported);
 pub(crate) fn open(
     path: &Path,
     home: Option<&Path>,
-) -> Result<(Document, Option<Imported>), String> {
+) -> Result<(Document, Option<Imported>), Said> {
     let is_ours = path.extension().is_some_and(|e| e.to_string_lossy().starts_with("kicad_"));
     let imported = match is_ours {
         true => None,
-        false => import(path, Goal::Beside(home)).map_err(|e| e.to_string())?,
+        false => import(path, Goal::Beside(home)).map_err(|e| Said::of(&e))?,
     };
     let doc = match &imported {
         Some(i) => Document::open(&file_of(i.project.clone()))?,
@@ -104,13 +104,13 @@ fn notes(ui: &mut Ui, report: &Report, at: Area) -> f32 {
             y += 10.0;
         }
         let head = text(theme::BODY, theme::TEXT).medium();
-        ui.text(Area::new(at.x, y, at.w, 24.0), Side::Left, title, head);
+        ui.text(Area::new(at.x, y, at.w, 24.0), Side::Left, &Said::known(title), head);
         y += 24.0;
         let color = if level == Level::Lost { theme::WARNING } else { theme::FAINT };
         for n in all {
             ui.fill(Area::new(at.x + 1.0, y + 7.0, 6.0, 6.0), 3.0, color);
             let place = Area::new(at.x + 18.0, y, at.w - 18.0 - 10.0, 40.0 * LINE);
-            y += ui.paragraph(place, &n.line(), LINE, text(theme::BODY, theme::QUIET)) + 5.0;
+            y += ui.paragraph(place, &n.said(), LINE, text(theme::BODY, theme::QUIET)) + 5.0;
         }
     }
     y - at.y

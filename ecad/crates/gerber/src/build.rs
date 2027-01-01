@@ -1,6 +1,7 @@
 //! Makes a board of the files of a factory: tracks, pads, vias, copper areas and nets, as far as
 //! the files know them. Whatever is not known stays a drawing, so the picture is always whole.
 
+use ecad_say::{Said, say, word};
 use crate::drill::Hole;
 use crate::edge::{self, Edge};
 use crate::model::{Object, Path, Plot, Shape, Step, What, geometry};
@@ -160,7 +161,7 @@ fn copper(set: &Set, sheets: &[usize], edge: &Edge, board: &mut Board, report: &
     if !stack.len().is_multiple_of(2) {
         // With the back it is even.
     } else {
-        let text = "Boards have an even number of copper layers here, so an empty one was added";
+        let text = word!("Boards have an even number of copper layers here, so an empty one was added");
         report.item(Weight::Changed, text, format!("In{}.Cu", stack.len()));
         stack.push(Vec::new());
     }
@@ -910,61 +911,64 @@ fn others(set: &Set, edge: &Edge, board: &mut Board) {
 fn tell(set: &Set, nets: &Nets, board: &Board, is_guess: bool, outline: Option<String>, poured: bool, report: &mut Report) {
     use Weight::{Changed, Info, Lost};
     let files = set.sheets.iter().filter_map(|s| {
-        let side = |b: bool| if b { "back" } else { "front" };
-        let what = match s.role? {
-            Role::Copper(Level::Front) => "copper, front".to_owned(),
-            Role::Copper(Level::Back) => "copper, back".to_owned(),
-            Role::Copper(_) => "copper, inside".to_owned(),
-            Role::Mask(b) => format!("solder mask, {}", side(b)),
-            Role::Paste(b) => format!("solder paste, {}", side(b)),
-            Role::Silk(b) => format!("silkscreen, {}", side(b)),
+        let file = &s.file;
+        Some(match s.role? {
+            Role::Copper(Level::Front) => say!("{file} is copper, front"),
+            Role::Copper(Level::Back) => say!("{file} is copper, back"),
+            Role::Copper(_) => say!("{file} is copper, inside"),
+            Role::Mask(false) => say!("{file} is solder mask, front"),
+            Role::Mask(true) => say!("{file} is solder mask, back"),
+            Role::Paste(false) => say!("{file} is solder paste, front"),
+            Role::Paste(true) => say!("{file} is solder paste, back"),
+            Role::Silk(false) => say!("{file} is silkscreen, front"),
+            Role::Silk(true) => say!("{file} is silkscreen, back"),
             _ => return None,
-        };
-        Some(format!("{} is {what}", s.file))
+        })
     });
-    files.for_each(|f| report.item(Info, "Which layer each file is", f));
+    files.for_each(|f| report.item(Info, word!("Which layer each file is"), f));
     for s in set.sheets.iter().filter(|s| s.role.is_none()) {
-        report.item(Changed, "Nothing says what these files show, so each is on a layer of its own", s.file.as_str());
+        report.item(Changed, word!("Nothing says what these files show, so each is on a layer of its own"), s.file.as_str());
     }
     for (kind, file) in &set.remarks {
         let (weight, text) = match kind {
-            Remark::Broken => (Lost, "These files can't be read"),
-            Remark::Odd => (Lost, "Something in these files is not understood"),
-            Remark::Order => (Changed, "The names of the inner layers don't say their order, so it is a guess. Check it"),
-            Remark::Form => (Changed, "The numbers in these drill files are not what they say, as the holes missed all pads. They are read so that they fit"),
-            Remark::Moved => (Changed, "These files start at another place than the copper. They were moved to where the pads are"),
-            Remark::Astray => (Lost, "The holes in these files don't fit to the pads"),
-            Remark::Itself => (Info, "The board itself is among these files. Unpacked and opened, it has more to say than files for a factory"),
-            Remark::Unknown => (Info, "These files are no part of a board"),
+            Remark::Broken => (Lost, word!("These files can't be read")),
+            Remark::Odd => (Lost, word!("Something in these files is not understood")),
+            Remark::Order => (Changed, word!("The names of the inner layers don't say their order, so it is a guess. Check it")),
+            Remark::Form => (Changed, word!("The numbers in these drill files are not what they say, as the holes missed all pads. They are read so that they fit")),
+            Remark::Moved => (Changed, word!("These files start at another place than the copper. They were moved to where the pads are")),
+            Remark::Astray => (Lost, word!("The holes in these files don't fit to the pads")),
+            Remark::Itself => (Info, word!("The board itself is among these files. Unpacked and opened, it has more to say than files for a factory")),
+            Remark::Unknown => (Info, word!("These files are no part of a board")),
         };
-        report.item(weight, text, file.as_str());
+        report.item(weight, text, file.clone());
     }
     for b in &set.bores {
-        b.drills.faults.iter().for_each(|f| report.item(Lost, "Something in the drill files is not understood", format!("{}: {f}", b.file)));
+        b.drills.faults.iter().for_each(|f| report.item(Lost, word!("Something in the drill files is not understood"), say!("{}: {f}", b.file)));
     }
     if set.bores.is_empty() {
-        report.add(Lost, "There is no drill file, so the board has no holes and nothing joins its layers");
+        report.add(Lost, word!("There is no drill file, so the board has no holes and nothing joins its layers"));
     } else if set.bores.iter().flat_map(|b| &b.drills.holes).any(|h| h.plated.is_none()) {
-        report.add(Info, "The drill files don't say which holes are plated. Holes in a larger pad are taken for plated ones");
+        report.add(Info, word!("The drill files don't say which holes are plated. Holes in a larger pad are taken for plated ones"));
     }
     match outline {
-        _ if is_guess => report.add(Changed, "No file has the outline of the board, so it is a rectangle around all copper"),
-        Some(file) => report.item(Info, "Where the outline of the board is from", file),
+        _ if is_guess => report.add(Changed, word!("No file has the outline of the board, so it is a rectangle around all copper")),
+        Some(file) => report.item(Info, word!("Where the outline of the board is from"), file),
         None => {}
     }
     let has_parts = board.footprints.iter().any(|f| !f.board_only);
     if !has_parts {
-        report.add(Lost, "The files don't know the parts, so each pad stands for itself");
+        report.add(Lost, word!("The files don't know the parts, so each pad stands for itself"));
     }
     if nets.invented > 0 {
-        let text = "The files don't name all nets. They were found by the copper that touches and have names such as N1";
+        let text = word!("The files don't name all nets. They were found by the copper that touches and have names such as N1");
         report.add(Changed, text);
     }
     for all in nets.touching.iter().take(50) {
-        report.item(Lost, "The copper of these nets touches", all.join(" and "));
+        let all = all.iter().map(|n| Said::name(n.to_string())).reduce(|a, b| say!("{a} and {b}"));
+        report.item(Lost, word!("The copper of these nets touches"), all.unwrap_or_default());
     }
     if poured {
-        report.add(Info, "Copper areas are as in the files. Pouring them again changes them, as nobody knows the distances they were made with");
+        report.add(Info, word!("Copper areas are as in the files. Pouring them again changes them, as nobody knows the distances they were made with"));
     }
-    report.add(Info, "Files for a factory have no schematic, and no rules for distances and widths");
+    report.add(Info, word!("Files for a factory have no schematic, and no rules for distances and widths"));
 }

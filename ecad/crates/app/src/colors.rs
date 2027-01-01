@@ -1,7 +1,7 @@
 //! The page with colours to choose from, for the window and for the design in it. Each choice is
 //! seen at once.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::{App, Request};
 use crate::input::Key;
 use crate::prefs::Prefs;
@@ -167,11 +167,11 @@ pub(crate) fn holds_colors(path: &Path) -> bool {
 
 fn read(path: &Path) -> Result<Look, Said> {
     // Nothing that holds colours is that large.
-    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    let size = std::fs::metadata(path).map_err(|e| Said::of(&e))?.len();
     if size > 1 << 20 {
         return Err(say!("This file is too large to hold colours"));
     }
-    let mut look = Look::read(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
+    let mut look = Look::read(&std::fs::read_to_string(path).map_err(|e| Said::of(&e))?)?;
     if look.name == Look::kicad().name
         && let Some(stem) = path.file_stem()
     {

@@ -1,5 +1,6 @@
 //! Distances and widths.
 
+use ecad_say::word;
 use super::Converter;
 use super::layers::number;
 use crate::tree::{Node, length};
@@ -116,7 +117,7 @@ impl<'a> Converter<'a> {
             let gap = value(c, "DiffPairGap");
             let via = c.attribute("ViaStyle").and_then(|v| self.vias.get(v));
             for (a, _) in c.attributes().filter(|a| !USED.iter().chain(PAIRS.iter().map(|p| &p.0)).any(|u| u.eq_ignore_ascii_case(a.0))) {
-                let text = "Rules of classes of nets that have to be made anew in KiCad";
+                let text = word!("Rules of classes of nets that have to be made anew in KiCad");
                 self.report.item(Level::Lost, text, format!("{name}: {a} {}", c.attribute(a).unwrap_or_default()));
             }
             if near.is_none() && width.is_none() && gap.is_none() && via.is_none() && (nets.is_empty() || name.eq_ignore_ascii_case("DEFAULT")) {
@@ -171,7 +172,7 @@ impl<'a> Converter<'a> {
         for (a, v) in n.attributes() {
             let is_known = ["TieNet", "Clearance", "Width"].iter().chain(PAIRS.iter().map(|p| &p.0)).any(|k| k.eq_ignore_ascii_case(a));
             if !is_known && !v.trim().is_empty() && !a.starts_with("$$") {
-                self.report.item(Level::Lost, "Rules of single nets that have to be made anew in KiCad", format!("{name}: {a} {v}"));
+                self.report.item(Level::Lost, word!("Rules of single nets that have to be made anew in KiCad"), format!("{name}: {a} {v}"));
             }
         }
     }

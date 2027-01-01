@@ -1,5 +1,6 @@
 //! The table as a file for spreadsheets, and back.
 
+use ecad_say::{Said, say};
 use crate::{Change, Table};
 
 const PARTS: &str = "Parts";
@@ -30,22 +31,22 @@ pub fn write_csv(table: &Table) -> String {
 const DIFFERENT: &str = "<different>";
 
 /// What a file asks for. Its first column names the parts. Commas, semicolons and tabs are known.
-pub fn read_csv(text: &str) -> Result<Vec<Change>, String> {
+pub fn read_csv(text: &str) -> Result<Vec<Change>, Said> {
     let text = text.trim_start_matches('\u{feff}');
     let first = text.lines().next().unwrap_or_default();
     let count = |c: char| first.matches(c).count();
     let between = [',', ';', '\t'].into_iter().max_by_key(|c| count(*c)).unwrap_or(',');
     let mut rows = split(text, between).into_iter().filter(|r| r.iter().any(|c| !c.is_empty()));
-    let head = rows.next().ok_or("the file is empty")?;
+    let head = rows.next().ok_or_else(|| say!("the file is empty"))?;
     if head.first().map(|h| h.trim()) != Some(PARTS) {
-        return Err(format!("the first column has to be called {PARTS}"));
+        return Err(say!("the first column has to be called {PARTS}"));
     }
     let mut out = Vec::new();
     for row in rows {
         let names: Vec<String> =
             row[0].split([' ', ',', ';']).filter(|n| !n.is_empty()).map(str::to_owned).collect();
         for (column, text) in head.iter().zip(&row).skip(1).filter(|(c, t)| !c.is_empty() && *t != DIFFERENT) {
-            crate::fits(column, text).map_err(|e| format!("{}: {e}", names.join(" ")))?;
+            crate::fits(column, text).map_err(|e| say!("{}: {e}", names.join(" ")))?;
             out.push(Change { names: names.clone(), column: column.clone(), text: text.clone() });
         }
     }

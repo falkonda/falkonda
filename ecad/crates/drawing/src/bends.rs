@@ -1,6 +1,7 @@
 //! The sheet about what can be bent: where it is flexible and what is left of it there, where it is bent and how,
 //! and the plates that are glued on.
 
+use ecad_say::word;
 use crate::changes::SheetChange;
 use crate::facts::{mm, of};
 use crate::plate::{Facts, View, laid, size};
@@ -23,7 +24,7 @@ pub fn draw(facts: &Facts, of: [usize; 2], change: &SheetChange) -> Option<Sheet
     }
     let tables = tables(facts.board, &flex, facts.bounds);
     let notes = Notes(notes(&flex));
-    Some(laid("Flexible parts, seen from the front", facts, &tables, &notes, of, change, |s, v| inside(s, facts, &flex, v)))
+    Some(laid(word!("Flexible parts, seen from the front"), facts, &tables, &notes, of, change, |s, v| inside(s, facts, &flex, v)))
 }
 
 fn inside(s: &mut Sheet, facts: &Facts, flex: &Flex, v: &View) {
@@ -155,7 +156,7 @@ fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<(String, Table)> {
             ]
         };
         out.push(("bends".to_owned(), Table {
-            title: "Bends, from the lower left corner".to_owned(),
+            title: word!("Bends, from the lower left corner").to_owned(),
             head: words(&["Name", "Angle", "Towards", "Radius inside", "From", "To", "Bent"]),
             rows: flex.bends.iter().map(row).collect(),
         }));
@@ -177,7 +178,7 @@ fn tables(board: &Board, flex: &Flex, bounds: Rect) -> Vec<(String, Table)> {
             ]
         };
         out.push(("stiffeners".to_owned(), Table {
-            title: "Stiffeners, from the lower left corner".to_owned(),
+            title: word!("Stiffeners, from the lower left corner").to_owned(),
             head: words(&["Name", "Side", "Made of", "Thick", "With film", "Size", "Corner"]),
             rows: flex.stiffeners.iter().map(row).collect(),
         }));

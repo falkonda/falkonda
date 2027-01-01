@@ -1,6 +1,6 @@
 //! What can stand in for a part, on the page with the parts to buy.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::theme;
 use crate::ui::{Area, Side, Ui, text};
 use ecad_instead::{Note, Original, Shelf, StandIn, Unknown};
@@ -110,9 +110,9 @@ impl Stands {
     }
 
     /// The symbol of a stand-in.
-    pub fn symbol(&self, new: &StandIn) -> Result<Symbol, String> {
+    pub fn symbol(&self, new: &StandIn) -> Result<Symbol, Said> {
         let shelf = self.shelf.as_ref().ok_or(say!("the libraries are not read yet"))?;
-        shelf.symbol(&new.id).map_err(|e| e.to_string())
+        shelf.symbol(&new.id).map_err(|e| Said::of(&e))
     }
 
     /// The names that are listed, with whether nothing speaks against them.

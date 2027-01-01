@@ -1,6 +1,7 @@
 //! Net classes and rules. Sets of widths and sets of distances have names, and nets, pairs, buses,
 //! classes and regions choose one of each. Any of them can also have numbers of its own.
 
+use ecad_say::word;
 use super::{Converter, code};
 use crate::allegro::blocks::{Block, Constraints, Definitions, Key, Spacing, Value};
 use crate::allegro::reader::Version::{V172, V175};
@@ -488,7 +489,7 @@ impl<'a> Converter<'a> {
             width_rules(&sets, by, &tracked, &who, Some(&tracks), &mut out.custom, &mut lowest);
             for r in out.custom[first..].iter().filter(|r| !r.comments.is_empty()) {
                 let text =
-                    "Many tracks are thinner than the rule for their nets, so it now allows them";
+                    word!("Many tracks are thinner than the rule for their nets, so it now allows them");
                 self.report.item(Level::Changed, text, r.name.as_str());
             }
         }
@@ -496,7 +497,7 @@ impl<'a> Converter<'a> {
         self.length_rules(&lengths, &phases, &pairs, &mut out.custom);
         for key in matched {
             if let Some(Block::Table(t)) = file.get(key) {
-                let text = "Groups of nets that were to have the same length. Please tell the lengths again";
+                let text = word!("Groups of nets that were to have the same length. Please tell the lengths again");
                 self.report.item(Level::Lost, text, file.string(t.name));
             }
         }
@@ -506,7 +507,7 @@ impl<'a> Converter<'a> {
         let holes: Vec<Nm> =
             used.iter().flat_map(|l| HOLES.map(|at| sets.distance(&usual.0, at, *l))).collect();
         if rounded.get() {
-            let text = "This board is metric but some of its rules are in mils. They now count 1 mil as 0.025 mm, as the tracks do";
+            let text = word!("This board is metric but some of its rules are in mils. They now count 1 mil as 0.025 mm, as the tracks do");
             self.report.add(Level::Info, text);
         }
         let hole = holes.iter().copied().min().unwrap_or(0);
@@ -516,7 +517,7 @@ impl<'a> Converter<'a> {
         let (many, least) = self.board.close_holes(apart);
         if many >= MANY {
             let text =
-                "Many holes are closer to each other than the rule says, so it now allows them";
+                word!("Many holes are closer to each other than the rule says, so it now allows them");
             let what = format!("{} instead of {}", millimetres(least), millimetres(apart));
             self.report.item(Level::Changed, text, what);
             apart = least;
@@ -579,7 +580,7 @@ impl<'a> Converter<'a> {
                 RuleLayer::All,
                 Constraint::min("edge_clearance", v),
             );
-            let text = "Pads are closer to the edge of the board than tracks may be, so they have a rule of their own";
+            let text = word!("Pads are closer to the edge of the board than tracks may be, so they have a rule of their own");
             self.report.item(Level::Info, text, millimetres(v));
         }
         out
@@ -597,7 +598,7 @@ impl<'a> Converter<'a> {
             constraints: vec![Constraint::min("clearance", v)],
             ..Rule::default()
         });
-        let text = "Pads of the same part are closer to each other than others may be, so they have a rule of their own";
+        let text = word!("Pads of the same part are closer to each other than others may be, so they have a rule of their own");
         self.report.item(Level::Info, text, millimetres(v));
     }
 
@@ -698,11 +699,11 @@ impl<'a> Converter<'a> {
             };
             let found = couples(nets);
             if found.is_empty() {
-                self.report.item(Level::Lost, "Differential pairs without two nets that belong together", title);
+                self.report.item(Level::Lost, word!("Differential pairs without two nets that belong together"), title);
             }
             for [a, b] in found {
                 if !is_pair(a, b) {
-                    let text = "Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -";
+                    let text = word!("Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -");
                     self.report.item(Level::Lost, text, format!("{title}: {a}, {b}"));
                 }
                 let class = class_of.get(a).copied().unwrap_or("Default");
@@ -757,14 +758,14 @@ impl<'a> Converter<'a> {
             let mut ends = said.split(':').map(length);
             let (min, max) = (ends.next().flatten(), ends.next().flatten());
             if min.is_none() && max.is_none() {
-                let text = "Delays that nets may have. Only lengths can be checked";
+                let text = word!("Delays that nets may have. Only lengths can be checked");
                 nets.iter().for_each(|n| self.report.item(Level::Lost, text, n.as_str()));
                 continue;
             }
             // The length of a net with more than two ends is that of all its parts.
             let two = |n: &&String| pads.get(n.as_str()) == Some(&2);
             for n in nets.iter().filter(|n| !two(n)) {
-                let text = "Lengths between the pins of nets that have more than two";
+                let text = word!("Lengths between the pins of nets that have more than two");
                 self.report.item(Level::Lost, text, n.as_str());
             }
             let condition = names(&mut nets.iter().filter(two));

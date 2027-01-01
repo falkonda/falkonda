@@ -1,7 +1,7 @@
 //! The parts that a person added: their own ones, and packs from others. Packs can be loaded whole
 //! for work without a network, and taken away. The own ones can be made into a pack for others.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{say, Said, Say};
 use crate::add_parts::is_address;
 use crate::app::{App, Request};
 use crate::give::{self, Given, Giving};
@@ -35,8 +35,8 @@ enum News {
     /// Symbols and footprints of one's own.
     Counted(Result<(usize, usize), Said>),
     /// All of the pack at this address is here, or why not.
-    Loaded(String, Result<(), String>),
-    Shared(Result<Shared, String>),
+    Loaded(String, Result<(), Said>),
+    Shared(Result<Shared, Said>),
     /// Some work ended without an answer. It could have been any.
     Lost,
     Given(Given),
@@ -92,7 +92,7 @@ struct Sharing {
 /// The window while it is open.
 pub(crate) struct Packs {
     rows: Vec<Row>,
-    wrong: Vec<String>,
+    wrong: Vec<Said>,
     /// The libraries that are shared with others, in words.
     team: String,
     has_team: bool,
@@ -549,7 +549,7 @@ impl App {
             packs.own = Some(Err(say!("No folder for your own parts was found")));
             return;
         };
-        self.in_background(move || News::Counted(store.count_parts().map_err(|e| e.to_string()).map_err(Said::from)));
+        self.in_background(move || News::Counted(store.count_parts().map_err(|e| Said::of(&e))));
     }
 
     fn in_background(&self, work: impl FnOnce() -> News + Send + 'static) {
@@ -801,7 +801,7 @@ impl App {
                 (row.is_loading, row.why) = (true, None);
                 let added = row.added.clone();
                 self.in_background(move || {
-                    let result = added.load_all().map_err(|e| e.to_string());
+                    let result = added.load_all().map_err(|e| Said::of(&e));
                     News::Loaded(added.address, result)
                 });
             }
@@ -848,7 +848,7 @@ impl App {
                 let chosen = s.libraries.iter().filter(|l| l.1).map(|l| l.0.clone());
                 let chosen: Vec<String> = chosen.collect();
                 self.in_background(move || {
-                    News::Shared(store.share(&chosen, about).map_err(|e| e.to_string()))
+                    News::Shared(store.share(&chosen, about).map_err(|e| Said::of(&e)))
                 });
             }
             Pressed::Save => {

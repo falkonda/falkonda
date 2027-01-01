@@ -278,7 +278,7 @@ impl App {
         }
         if let Some(done) = making.writing.as_ref().and_then(answered) {
             making.writing = None;
-            let done = done.unwrap_or_else(|| Err(FAULT.into()));
+            let done = done.unwrap_or_else(|| Err(Said::known(FAULT)));
             if let Err(e) = done {
                 return self.tell(ecad_say::say!("The files could not be written: {e}"), true);
             }

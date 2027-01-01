@@ -1,5 +1,6 @@
 //! Net classes and distances.
 
+use ecad_say::word;
 use super::Converter;
 use crate::binary::board::Class;
 use crate::binary::bytes::Row;
@@ -37,7 +38,7 @@ impl Converter<'_> {
             let checked = out.minimum.clearance;
             let mut clearance = get(3).or(checked);
             if i == 0 && checked.is_some_and(|c| clearance > Some(c)) {
-                let text = "DipTrace routes with a larger distance than it checks for. The one that it checks is the rule here";
+                let text = word!("DipTrace routes with a larger distance than it checks for. The one that it checks is the rule here");
                 let mm = |v: Option<Nm>| ecad_geom::format_mm(v.unwrap_or(0));
                 self.report.item(Level::Changed, text, format!("{} mm, {} mm", mm(clearance), mm(checked)));
                 clearance = checked;

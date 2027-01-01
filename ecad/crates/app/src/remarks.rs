@@ -1,7 +1,7 @@
 //! Remarks at places of the board and of the pages, with answers and "done", and the list that one goes through
 //! before the board is made. Both are in a file beside the project (`ecad_remarks`), and written at once.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Say, say, Said};
 use crate::app::{App, Command, Request};
 use crate::camera::Point as Pointed;
 use crate::document::Target;
@@ -62,7 +62,7 @@ pub struct Panel {
     file: PathBuf,
     written: Option<SystemTime>,
     looked: f64,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// The next click on the design says what a remark is about.
     placing: bool,
     writing: Option<(Words, Line)>,
@@ -137,7 +137,7 @@ impl Panel {
         (self.file, self.written) = (file, written);
         match Remarks::load(design) {
             Ok(all) => (self.all, self.trouble) = (all, None),
-            Err(e) => (self.all, self.trouble) = (Remarks::default(), Some(e.to_string())),
+            Err(e) => (self.all, self.trouble) = (Remarks::default(), Some(e.said())),
         }
         self.renew();
     }
@@ -259,7 +259,7 @@ impl App {
         }
         let event = Event::new(&self.remarks.author, what);
         if let Err(e) = self.remarks.all.add(&path, event) {
-            self.tell(e.to_string(), true);
+            self.tell(e.said(), true);
             return false;
         }
         self.remarks.written = std::fs::metadata(&self.remarks.file).and_then(|m| m.modified()).ok();

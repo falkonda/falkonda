@@ -4,6 +4,7 @@
 //! left out. So a file is read as it claims to be, and again in other ways if its holes are not
 //! where the pads are.
 
+use ecad_say::{Said, say};
 use crate::model::{Motion, Path, Step};
 use ecad_geom::{Nm, Pt, Vec2, pt, round};
 use std::collections::HashMap;
@@ -55,7 +56,7 @@ pub struct Drills {
     pub span: Option<(u32, u32)>,
     pub remarks: Vec<String>,
     pub program: Option<String>,
-    pub faults: Vec<String>,
+    pub faults: Vec<Said>,
     pub form: Form,
     /// The file itself says all of [`Drills::form`].
     pub is_sure: bool,
@@ -120,9 +121,9 @@ struct Reader<'a> {
 }
 
 /// Reads a file as it says, or in another form.
-pub fn read(data: &[u8], forced: Option<Form>) -> Result<Drills, String> {
+pub fn read(data: &[u8], forced: Option<Form>) -> Result<Drills, Said> {
     if data.contains(&0) {
-        return Err("it is no text, so it is no drill file or it is damaged".to_owned());
+        return Err(say!("it is no text, so it is no drill file or it is damaged"));
     }
     let text = String::from_utf8_lossy(data);
     let form = forced.unwrap_or(Form { inches: true, whole: 2, after: 4, zeros: Zeros::WithoutLeading });
@@ -171,12 +172,12 @@ pub fn read(data: &[u8], forced: Option<Form>) -> Result<Drills, String> {
         }
         r.line(line);
         if r.out.holes.len() > MOST_HOLES {
-            return Err("it asks for more holes than any board has, so it is damaged".to_owned());
+            return Err(say!("it asks for more holes than any board has, so it is damaged"));
         }
     }
     r.end_way();
     if !has_end {
-        r.fault("the end of the drill file is missing, so there may be more holes");
+        r.fault(say!("the end of the drill file is missing, so there may be more holes"));
     }
     let mut out = r.out;
     let before = out.holes.len();
@@ -205,7 +206,7 @@ fn digits(text: &str) -> Option<(u32, u32)> {
 }
 
 impl Reader<'_> {
-    fn fault(&mut self, text: impl Into<String>) {
+    fn fault(&mut self, text: impl Into<Said>) {
         let text = text.into();
         if self.out.faults.len() < MOST_FAULTS && !self.out.faults.contains(&text) {
             self.out.faults.push(text);
@@ -378,7 +379,7 @@ impl Reader<'_> {
             return self.incremental = up.ends_with("ON");
         }
         if !line.is_ascii() {
-            return self.fault("some characters in the drill file are damaged");
+            return self.fault(say!("some characters in the drill file are damaged"));
         }
         match bytes[0] {
             b'T' => self.tool_line(line),
@@ -389,7 +390,7 @@ impl Reader<'_> {
             b'%' | b'F' | b'S' | b'C' | b'N' | b'V' | b'D' | b'(' | b'/' | b'P' | b'Z' | b'H' => {}
             _ => {
                 let start: String = line.chars().take(24).collect();
-                self.fault(format!("“{start}” is not understood"));
+                self.fault(say!("“{start}” is not understood"));
             }
         }
     }
@@ -422,7 +423,7 @@ impl Reader<'_> {
         let moved = moved + by;
         self.pattern = Some((from, Some(to), moved));
         if to - from > MOST_HOLES.saturating_sub(self.out.holes.len()) {
-            return self.fault("a pattern is repeated without end");
+            return self.fault(say!("a pattern is repeated without end"));
         }
         for i in from..to {
             let h = self.out.holes[i].clone();
@@ -473,7 +474,7 @@ impl Reader<'_> {
             _ => (1.0, text),
         };
         let Ok(v) = digits.parse::<u64>() else {
-            self.fault("some numbers in the drill file are damaged");
+            self.fault(say!("some numbers in the drill file are damaged"));
             return 0.0;
         };
         let after = match f.zeros {
@@ -599,8 +600,8 @@ impl Reader<'_> {
     fn put(&mut self, at: Pt, way: Option<Path>) {
         let Some(tool) = self.tool.and_then(|t| self.tools.get(&t)) else {
             let what = match self.tool {
-                Some(t) => format!("the size of tool {t} is missing, so its holes are"),
-                None => "holes come before any tool".to_owned(),
+                Some(t) => say!("the size of tool {t} is missing, so its holes are"),
+                None => say!("holes come before any tool"),
             };
             return self.fault(what);
         };

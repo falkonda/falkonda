@@ -172,10 +172,6 @@ fn far([ax, ay]: [f32; 2], [bx, by]: [f32; 2]) -> f32 {
     (ax - bx).hypot(ay - by)
 }
 
-fn capital(words: &str) -> String {
-    let mut all = words.chars();
-    all.next().map_or(String::new(), |c| c.to_uppercase().chain(all).collect())
-}
 
 fn number(words: &str) -> Option<f64> {
     words.trim().trim_start_matches(['+', '-', '±']).replace(',', ".").parse().ok().filter(|v: &f64| v.is_finite())
@@ -527,14 +523,14 @@ impl Sheets {
     }
 
     /// Adds something that finds its own place, and chooses it.
-    fn add_free(&mut self, made: Result<(Thing, P2), String>, wake: &crate::app::Wake) {
+    fn add_free(&mut self, made: Result<(Thing, P2), Said>, wake: &crate::app::Wake) {
         match made {
             Ok((thing, at)) => {
                 let id = self.add(thing, at, wake);
                 self.take(Tool::Choose);
                 self.chosen = id.into_iter().collect();
             }
-            Err(e) => self.why = Some(Said::known(capital(&e))),
+            Err(e) => self.why = Some(e.large()),
         }
     }
 
@@ -961,7 +957,7 @@ impl Sheets {
                 ui.text(cells.cut_right(26.0), Side::Right, d.paper, small);
                 let style = text(theme::BODY, theme::TEXT);
                 let style = if is_now { style.semibold() } else { style };
-                ui.clipped(cells, |ui| ui.text(cells, Side::Left, &d.title, style));
+                ui.clipped(cells, |ui| ui.text(cells, Side::Left, &Said::known(d.title.clone()), style));
                 if r.clicked {
                     go = Some(d.key.clone());
                 }
@@ -971,7 +967,7 @@ impl Sheets {
                 if ui.button(&format!("bring back {name}"), row.cut_right(76.0), say!("Bring back"), false) {
                     back = Some((*key).to_owned());
                 }
-                ui.text(row, Side::Left, name, text(theme::BODY, theme::FAINT));
+                ui.text(row, Side::Left, &Said::known((*name).to_owned()), text(theme::BODY, theme::FAINT));
             }
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
@@ -995,7 +991,7 @@ impl Sheets {
                 let cells = row.inset(theme::PADDING, 0.0);
                 let style = text(theme::BODY, theme::TEXT);
                 let style = if is_chosen { style.semibold() } else { style };
-                ui.clipped(cells, |ui| ui.text(cells, Side::Left, &p.name, style));
+                ui.clipped(cells, |ui| ui.text(cells, Side::Left, &Said::known(p.name.clone()), style));
                 let icon = if p.is_added { Icon::Delete } else { Icon::Eye };
                 if ui.icon_button(&format!("take off {}", p.id), end, icon, false) {
                     off = Some(p.id.clone());
@@ -1008,7 +1004,7 @@ impl Sheets {
                 let mut row = rest.cut_top(theme::ROW);
                 let end = row.cut_right(30.0);
                 let cells = row.inset(theme::PADDING, 0.0);
-                ui.clipped(cells, |ui| ui.text(cells, Side::Left, name, text(theme::BODY, theme::FAINT)));
+                ui.clipped(cells, |ui| ui.text(cells, Side::Left, &Said::known((*name).to_owned()), text(theme::BODY, theme::FAINT)));
                 if ui.icon_button(&format!("bring back {key}"), end, Icon::EyeOff, false) {
                     on = Some(key.clone());
                 }
@@ -1160,7 +1156,7 @@ impl Sheets {
         for why in &on.doubts {
             let mut row = *rest;
             ui.text(row.cut_left(14.0).cut_top(LINE), Side::Left, "!", text(theme::BODY, theme::WARNING).semibold());
-            let h = ui.paragraph(row, &capital(why), LINE, text(theme::BODY, theme::TEXT));
+            let h = ui.paragraph(row, &why.clone().large(), LINE, text(theme::BODY, theme::TEXT));
             rest.cut_top(h + STEP);
         }
         let mut row = rest.cut_top(theme::BUTTON);
@@ -1294,7 +1290,7 @@ impl App {
         sheets.hear(Instant::now());
         if let Some(done) = sheets.writing.as_ref().and_then(answered) {
             sheets.writing = None;
-            match done.unwrap_or_else(|| Err(FAULT.into())) {
+            match done.unwrap_or_else(|| Err(Said::known(FAULT))) {
                 Ok(file) => {
                     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
                     self.tell(say!("“{name}” is written next to the board"), false);

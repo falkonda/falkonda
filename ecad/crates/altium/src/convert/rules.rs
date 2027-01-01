@@ -1,5 +1,6 @@
 //! Altium's design rules in KiCad's words.
 
+use ecad_say::word;
 use crate::document::Document;
 use crate::layers::Layers;
 use crate::props::Props;
@@ -166,7 +167,7 @@ impl<'a> Maker<'a> {
     /// Keeps a rule as a comment and tells about it.
     fn cannot(&mut self, r: &Rule, word: Option<&str>) {
         let text =
-            "Design rules that do not exist here. They are kept as comments in the rules file";
+            word!("Design rules that do not exist here. They are kept as comments in the rules file");
         let word = word.map_or(String::new(), |w| format!(" ({w})"));
         let kind =
             if r.name.starts_with(&r.kind) { String::new() } else { format!("{}: ", r.kind) };
@@ -256,7 +257,7 @@ impl<'a> Maker<'a> {
             && let Some(r) = rules.iter().find(|r| r.scopes.iter().all(Scope::is_all))
         {
             // Nobody wants that. A usual rule was made one for pairs, perhaps by mistake.
-            let text = "The only general clearance holds just for pairs there, so that nothing checks the distance of other nets. Here it holds for all";
+            let text = word!("The only general clearance holds just for pairs there, so that nothing checks the distance of other nets. Here it holds for all");
             self.report.item(Level::Changed, text, r.name.as_str());
             self.out.classes[0].clearance = gap(r);
         }
@@ -276,7 +277,7 @@ impl<'a> Maker<'a> {
             least(&rules, rules.iter().flat_map(|r| copper(r).chain(gap(r))));
         self.out.minimum.hole_clearance = least(&rules, rules.iter().map(|r| holes(r)));
         for r in rules.iter().filter(|r| finer_than_ours(&own(r))) {
-            let text = "Clearances of arcs or fills that differ from those of tracks and other shapes. Here they are the same";
+            let text = word!("Clearances of arcs or fills that differ from those of tracks and other shapes. Here they are the same");
             self.report.item(Level::Changed, text, r.name.as_str());
         }
         let minimum = self.out.minimum.clone();
@@ -515,7 +516,7 @@ impl<'a> Maker<'a> {
         for (name, p, n) in &self.called.classes.pair_nets {
             let (p, n) = ((self.called.net)(p), (self.called.net)(n));
             if !is_pair(&p, &n) {
-                let text = "Differential pairs that are not seen as such here, as their nets do not differ in + and - or P and N";
+                let text = word!("Differential pairs that are not seen as such here, as their nets do not differ in + and - or P and N");
                 self.report.item(Level::Changed, text, format!("{name} ({p}, {n})"));
             }
         }

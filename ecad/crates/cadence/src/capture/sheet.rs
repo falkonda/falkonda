@@ -1,5 +1,6 @@
 //! Turns one page of OrCAD Capture into a page of a schematic.
 
+use ecad_say::word;
 use super::design::{Design, Page, Scope};
 use super::look::{self, Drawing, Thing, beside, color, is_made_up, net_name, pen, place};
 use super::records::{Block, Graphic, PinAt, Shown, Turned};
@@ -206,7 +207,7 @@ impl Maker<'_> {
             let reference = if reference.is_empty() { part.reference.trim() } else { reference };
             let reference = if reference.is_empty() { "?" } else { reference };
             let Some(found) = found else {
-                let text = "Parts whose symbol is not in the file";
+                let text = word!("Parts whose symbol is not in the file");
                 self.to.report.item(Level::Lost, text, format!("{reference} ({})", part.symbol));
                 continue;
             };
@@ -273,7 +274,7 @@ impl Maker<'_> {
             (p.not_on_board, p.not_in_positions) = (is_drawing, is_drawing);
             p.not_fitted = left_out;
             if left_out {
-                let text = "Parts are marked as not fitted because one of their properties says so";
+                let text = word!("Parts are marked as not fitted because one of their properties says so");
                 self.to.report.item(Level::Info, text, reference);
             }
             self.pictures(drawn, part.at, part.turned);
@@ -292,7 +293,7 @@ impl Maker<'_> {
             let size = place(b - a);
             let corners = [from, to].map(|p| place(at) + turned.apply(p, size));
             self.picture(corners[0], corners[1], &data, turned != Turned::default());
-            let text = "Pictures inside of symbols are on the sheet now, where their part is";
+            let text = word!("Pictures inside of symbols are on the sheet now, where their part is");
             self.to.report.item(Level::Changed, text, drawn.name.as_str());
         }
     }
@@ -329,7 +330,7 @@ impl Maker<'_> {
         for g in page.ports.iter().chain(&page.links) {
             let name = self.job.names.get(&g.name);
             if name.is_empty() {
-                let text = "Ports without a name are left out";
+                let text = word!("Ports without a name are left out");
                 self.to.report.item(Level::Info, text, self.job.title);
                 continue;
             }
@@ -386,7 +387,7 @@ impl Maker<'_> {
                 name = format!("{own} {i}");
             }
             let Some(target) = (self.job.target)(b) else {
-                let text = "Blocks that lead back to a sheet above them are left out";
+                let text = word!("Blocks that lead back to a sheet above them are left out");
                 self.to.report.item(Level::Changed, text, format!("{name} on {}", self.job.title));
                 continue;
             };
@@ -512,7 +513,7 @@ impl Maker<'_> {
             self.things(drawing.things);
         }
         if !self.job.page.markers.is_empty() {
-            let text = "Marks from the design check of OrCAD are left out";
+            let text = word!("Marks from the design check of OrCAD are left out");
             self.to.report.item(Level::Info, text, self.job.title);
         }
     }

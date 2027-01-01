@@ -1,5 +1,6 @@
 //! Puts what is in the files of a design together.
 
+use ecad_say::word;
 use crate::convert::{Called, Converted, convert, design_rules};
 use crate::linked::Links;
 use crate::listing::Listing;
@@ -78,7 +79,7 @@ pub fn import_project(name: &str, data: &[u8], files: Files) -> Option<Import> {
     let mut report = Report::default();
     let listing = Listing::read(data)?;
     let mut s = Source { program: PROGRAM.to_owned(), ..Source::default() };
-    let missing = "Files of the project that are not there or cannot be read";
+    let missing = word!("Files of the project that are not there or cannot be read");
     let mut names = HashSet::new();
     for path in listing.files(&["schdoc"]) {
         // Sheets are known by the names of their files.
@@ -125,7 +126,7 @@ pub fn import_project(name: &str, data: &[u8], files: Files) -> Option<Import> {
         let ending = path.rsplit_once('.').map_or("", |(_, e)| e).to_lowercase();
         if !known.contains(&ending.as_str()) {
             let text =
-                "Files of the project that are for the other program only, or not brought over yet";
+                word!("Files of the project that are for the other program only, or not brought over yet");
             report.item(Level::Info, text, file_of(path));
         }
     }
@@ -241,7 +242,7 @@ impl Source {
             if let Some(value) = self.listing.values.get(&upper) {
                 variables.insert(upper, value.clone());
             } else if !variables.get(&upper).is_some_and(|v| !v.is_empty()) {
-                let text = "Texts on the board name values the project does not have. They can be set in the project's text variables";
+                let text = word!("Texts on the board name values the project does not have. They can be set in the project's text variables");
                 report.item(Level::Changed, text, v.as_str());
                 variables.insert(upper, format!(".{v}"));
             }
@@ -265,7 +266,7 @@ impl Source {
                     part_classes = classes.into_iter().map(named).collect();
                 }
                 Err(e) => {
-                    let text = "The board and the schematic could not be compared";
+                    let text = word!("The board and the schematic could not be compared");
                     report.item(Level::Lost, text, e);
                 }
             }
@@ -290,7 +291,7 @@ fn board(name: &str, doc: &Document) -> Converted {
     let mut c = convert(doc);
     c.board.footprints.iter_mut().for_each(|f| name.clone_into(&mut f.library));
     for name in c.board.repair_courtyards() {
-        let text = "Lines in courtyards that enclose nothing moved to the fabrication layer";
+        let text = word!("Lines in courtyards that enclose nothing moved to the fabrication layer");
         c.report.item(Level::Info, text, name);
     }
     c.board.allow_mask_bridges();
@@ -305,13 +306,13 @@ fn schematic_severities(s: &Schematic, report: &mut Report) -> Vec<(String, Seve
         |i: &SymbolItem| matches!(&i.thing, SymbolThing::Pin(p) if p.kind == PinKind::PowerIn);
     let mut out = Vec::new();
     if s.symbols.iter().any(|s| s.items.iter().any(supply)) {
-        let text = "Altium does not tell pins that give power from those that take it, so the check for power inputs without a supply is off";
+        let text = word!("Altium does not tell pins that give power from those that take it, so the check for power inputs without a supply is off");
         report.add(Level::Info, text);
         out.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     }
     let pins = s.pages.iter().flat_map(|p| &p.sheets).flat_map(|s| &s.pins);
     if pins.into_iter().any(|p| is_bus(&p.name)) {
-        let text = "Altium connects the nets of buses by their order, so the check for buses that share no names is off";
+        let text = word!("Altium connects the nets of buses by their order, so the check for buses that share no names is off");
         report.add(Level::Info, text);
         out.push(("bus_to_bus_conflict".to_owned(), Severity::Ignore));
     }
@@ -456,7 +457,7 @@ mod tests {
         assert_eq!(joined.nets, [0, 1, 2, 3, 4]);
         assert_eq!(board.footprints[0].sheet_name, "/CH1-2/CH2/");
         assert!(board.footprints[2].board_only);
-        let notes: Vec<String> = report.notes.iter().map(|n| n.items.join(";")).collect();
+        let notes: Vec<String> = report.notes.iter().map(|n| n.about(";")).collect();
         assert_eq!(notes, ["X", "R1_CH1", "J1.3 no net / /COMMON"]);
     }
 }

@@ -1,3 +1,4 @@
+use ecad_say::word;
 use super::texts::{font_scale, scaled};
 use super::{Converter, Place, angle};
 use crate::props::Props;
@@ -86,7 +87,7 @@ impl Converter<'_> {
                 kind::BASELINE => "baseline",
                 _ => "of an unknown kind",
             };
-            self.report.item(Level::Lost, "Dimensions of kinds that KiCad does not have", what);
+            self.report.item(Level::Lost, word!("Dimensions of kinds that KiCad does not have"), what);
         }
     }
 
@@ -97,11 +98,11 @@ impl Converter<'_> {
         if let Some(number) = crate::records::layer_number(name)
             && self.layers.place(number) == Place::Off
         {
-            let text = "Drawings on mechanical layers that are switched off were left out";
+            let text = word!("Drawings on mechanical layers that are switched off were left out");
             self.report.item(Level::Info, text, self.layers.name(number));
             return None;
         }
-        self.report.item(Level::Lost, "Dimensions on layers the board does not have", name);
+        self.report.item(Level::Lost, word!("Dimensions on layers the board does not have"), name);
         None
     }
 
@@ -250,7 +251,7 @@ impl Converter<'_> {
         let edge = super::edge::vertices(&self.doc.board).into_iter().filter_map(|v| v.arc);
         let mut all = arcs.chain(edge.map(|a| (a.center, a.radius)));
         let Some((_, radius)) = all.find(|(c, r)| c.distance(center) < NEAR && *r > 0) else {
-            let text = "Dimensions of a radius whose arc is not there any more. Check their value";
+            let text = word!("Dimensions of a radius whose arc is not there any more. Check their value");
             self.report.item(
                 Level::Changed,
                 text,

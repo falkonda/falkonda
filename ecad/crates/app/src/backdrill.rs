@@ -1,7 +1,7 @@
 //! Holes drilled back: which plated holes go on beyond the last layer of a fast signal, which of them are worth a
 //! second drill from outside, and how fast the signals are.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::App;
 use crate::document::layer_title;
 use crate::input::Key;
@@ -240,7 +240,7 @@ impl App {
         }
     }
 
-    fn change_ends(&mut self, change: impl FnOnce(&mut Edit) -> Result<(), EditError>) -> Result<(), String> {
+    fn change_ends(&mut self, change: impl FnOnce(&mut Edit) -> Result<(), EditError>) -> Result<(), Said> {
         let shown = self.doc.as_ref().is_some_and(|d| !d.is_schematic());
         let doc = if shown { self.doc.as_mut() } else { self.other.as_mut().map(|o| &mut o.doc) };
         let doc = doc.ok_or(say!("The board was closed meanwhile"))?;

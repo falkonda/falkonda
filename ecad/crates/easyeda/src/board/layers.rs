@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Which layer of ours each of theirs is.
 
+use ecad_say::word;
 use crate::document::Document;
 use crate::record::Record;
 use ecad_geom::Nm;
@@ -87,7 +88,7 @@ impl Layers {
         if l.inner.len() % 2 == 1
             && let Some(layer) = place(l.inner.len())
         {
-            let text = "KiCad needs an even number of copper layers, so an empty one was added";
+            let text = word!("KiCad needs an even number of copper layers, so an empty one was added");
             report.item(Level::Changed, text, layer.name());
             l.defs.push(LayerDef { layer, name: None, kind: LayerKind::Signal });
         }

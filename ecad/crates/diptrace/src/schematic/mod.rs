@@ -8,6 +8,7 @@ mod sheet;
 
 pub use drawing::Drawing;
 
+use ecad_say::word;
 use crate::PROGRAM;
 use crate::binary::bytes::Row;
 use crate::binary::schematic::{Net, Part, Schematic as File};
@@ -70,7 +71,7 @@ pub fn convert(name: &str, file: &File) -> Import {
     spread(file, &names, &mut pages, &shelf.symbols.all);
     pages.iter_mut().for_each(|p| labels::move_to_ends(p, &shelf.symbols.all));
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
-    let text = "DipTrace does not tell pins that give power from those that take it, so the check for power inputs without a supply is off";
+    let text = word!("DipTrace does not tell pins that give power from those that take it, so the check for power inputs without a supply is off");
     report.add(Level::Info, text);
     out.schematic_severities.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     let mut schematic = Schematic {
@@ -153,18 +154,18 @@ fn link(library: &str, p: &Part, all: &mut Footprints) -> String {
 fn said(file: &File, report: &mut Report) {
     for p in &file.parts {
         if !p.spice.is_empty() || !p.sheet_of_data.text(0).trim().is_empty() {
-            let text = "Simulation models of parts are not taken over";
+            let text = word!("Simulation models of parts are not taken over");
             report.item(Level::Lost, text, p.row.text(14));
         }
         if p.row.int(22) == shelf::BLOCK {
-            let text = "Blocks that stand for a sheet are parts here, and are not joined with their sheet";
+            let text = word!("Blocks that stand for a sheet are parts here, and are not joined with their sheet");
             report.item(Level::Lost, text, p.row.text(14));
         }
     }
     for c in &file.classes {
         let own = [2, 3].into_iter().any(|i| c.int(i) > 0);
         if own {
-            let text = "Net classes of a schematic. The board has its own, which come along with it";
+            let text = word!("Net classes of a schematic. The board has its own, which come along with it");
             report.item(Level::Lost, text, c.text(0));
         }
     }
@@ -248,7 +249,7 @@ impl<'a> Drawer<'a, '_> {
         let [mark, _] = marks::marks(&self.file.settings, p);
         if mark.shown == Shown::Name && !shown.is_empty() {
             if of_net.is_some_and(|n| n != shown) {
-                let text = "Signs that show another name than that of their net show the net now";
+                let text = word!("Signs that show another name than that of their net show the net now");
                 self.to.report.item(Level::Changed, text, format!("{shown}: {}", fields[1].value));
             }
             mark.show(&mut fields[1], at, &shelf::drawing(p), (p.row.int(11), p.row.int(12)));
@@ -298,9 +299,9 @@ impl<'a> Drawer<'a, '_> {
         }
         let places = self.to.page.places(&self.shelf.symbols.all);
         let changed = keep_apart(&mut own, &open, &places);
-        let shorter = "Wires that end where something else is without being connected to it now end a little earlier, because here they would connect";
-        let around = "Wires that ran over something without being connected to it now lead around it, because here they would connect";
-        let touching = "Wires that touch something without being connected to it in the original, but are here. Please move them apart";
+        let shorter = word!("Wires that end where something else is without being connected to it now end a little earlier, because here they would connect");
+        let around = word!("Wires that ran over something without being connected to it now lead around it, because here they would connect");
+        let touching = word!("Wires that touch something without being connected to it in the original, but are here. Please move them apart");
         for (level, text, nets) in [
             (Level::Changed, shorter, changed.shorter),
             (Level::Changed, around, changed.around),
@@ -416,7 +417,7 @@ impl<'a> Drawer<'a, '_> {
                     }
                 }
                 11 => {
-                    let text = "Pictures, which the file only names";
+                    let text = word!("Pictures, which the file only names");
                     self.to.report.item(Level::Lost, text, row.text(13));
                 }
                 0..=9 => {

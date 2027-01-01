@@ -1,6 +1,7 @@
 //! The symbols of a schematic. The library of the file has drawings with numbered pins, and the
 //! components say what each pin is. Here both are one, with the parts of a component as its units.
 
+use ecad_say::word;
 use super::drawing::{self, figure, letters, round, sign, step, text};
 use crate::names::{bars, original};
 use crate::text::Letters;
@@ -280,7 +281,7 @@ impl Shelf {
         for (i, item) in all.iter().enumerate() {
             let name = item.node.word("refdesref");
             if shop.drawing(item.node.word("symbolref")).is_none() {
-                report.item(Level::Lost, "Parts whose symbol is not in the file", name);
+                report.item(Level::Lost, word!("Parts whose symbol is not in the file"), name);
                 continue;
             }
             if is_power(item.component) {
@@ -314,7 +315,7 @@ impl Shelf {
             let free = gates.iter().position(|g| g.number == part && g.on_sheet.is_none());
             let unit = free.unwrap_or_else(|| {
                 if component.is_some() {
-                    let text = "Parts that stand on the sheets twice under the same name. Please check them";
+                    let text = word!("Parts that stand on the sheets twice under the same name. Please check them");
                     report.item(Level::Changed, text, name);
                 }
                 gates.push(Gate { drawing, on_sheet: None, number: part });
@@ -324,7 +325,7 @@ impl Shelf {
             units.push(unit);
         }
         for g in gates.iter().filter(|g| g.on_sheet.is_none()) {
-            report.item(Level::Info, "Gates of parts that stand on no sheet", format!("{name} gate {}", g.number));
+            report.item(Level::Info, word!("Gates of parts that stand on no sheet"), format!("{name} gate {}", g.number));
         }
         let hidden = hidden_pins(component);
         let pins: Vec<String> = hidden.iter().map(|p| plain(&bars(&p.number))).collect();
@@ -344,7 +345,7 @@ impl Shelf {
 
             self.supplies.push(Supply { reference: name.to_owned(), symbol, unit: count, pins });
         } else if !hidden.is_empty() {
-            report.item(Level::Info, "Supply pins that no drawing shows and that are at no net", name);
+            report.item(Level::Info, word!("Supply pins that no drawing shows and that are at no net"), name);
         }
     }
 }

@@ -10,18 +10,26 @@ mod write;
 
 pub use library::{Library, Symbol};
 pub use project::{Failure, schematic};
+use ecad_say::{Said, say};
 use std::fmt;
 
 /// What is wrong with a file, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub line: usize,
-    pub what: String,
+    pub what: Said,
+}
+
+impl Error {
+    /// For the window, in every language.
+    pub fn said(&self) -> Said {
+        say!("line {}: {}", self.line.to_string(), self.what)
+    }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.what)
+        f.write_str(self.said().english())
     }
 }
 

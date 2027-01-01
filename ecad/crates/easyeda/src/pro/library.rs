@@ -1,6 +1,7 @@
 //! Libraries: parts that were saved by themselves, and those of projects. A device ties a symbol to
 //! a footprint and says what one can buy, so each of them becomes a symbol of ours.
 
+use ecad_say::word;
 use super::PROGRAM;
 use super::archive::{Archive, Device, find, wanted};
 use super::board::{self, Need, need};
@@ -19,7 +20,7 @@ pub fn import_library(data: &[u8]) -> Option<Library> {
     let file = Archive::read("", data)?;
     let mut out = Library { source: PROGRAM.to_owned(), ..Library::default() };
     for b in &file.broken {
-        out.report.item(Level::Lost, "Files that could not be read", b.as_str());
+        out.report.item(Level::Lost, word!("Files that could not be read"), b.as_str());
     }
     let mut needs: Vec<Need> =
         file.devices.values().map(|d| need(&|n| value(&d.values, n))).collect();
@@ -67,14 +68,14 @@ fn symbols(file: &Archive, names: &HashMap<Need, String>, is_design: bool) -> Li
             continue;
         }
         for kind in lost {
-            let text = "Things inside of symbols that have no place here";
+            let text = word!("Things inside of symbols that have no place here");
             out.report.item(Level::Lost, text, format!("{kind} in {}", d.symbol.name));
         }
         drawings.insert(id, d);
     }
     // Projects always have them.
     if left_out > 0 && !is_design {
-        let text = "Symbols for nets, ports and page frames are left out, because we have our own";
+        let text = word!("Symbols for nets, ports and page frames are left out, because we have our own");
         out.report.add(Level::Info, text);
     }
     let mut used: HashSet<&str> = HashSet::new();
@@ -87,7 +88,7 @@ fn symbols(file: &Archive, names: &HashMap<Need, String>, is_design: bool) -> Li
                 all.push(symbol(drawing, Some(d), names, &mut out.report));
             }
         } else if !id.is_empty() && !file.symbols.contains_key(id) {
-            let text = "Parts whose symbol is not in the file";
+            let text = word!("Parts whose symbol is not in the file");
             out.report.item(Level::Lost, text, d.title.as_str());
         }
     }
@@ -127,7 +128,7 @@ fn symbol(
     let need = need(&value);
     let footprint = names.get(&need).cloned().unwrap_or_default();
     if footprint.is_empty() && !need.footprint.is_empty() {
-        let text = "Parts whose footprint is not in the file";
+        let text = word!("Parts whose footprint is not in the file");
         report.item(Level::Lost, text, out.name.as_str());
     }
     let about = first(&["Description"]).or(device.map(|d| content(&d.description)));

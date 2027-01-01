@@ -1,4 +1,4 @@
-use ecad_say::{By, Language, Measure, Name, Plural, Said, Say, number, say};
+use ecad_say::{By, Language, Measure, Name, Plural, Said, Say, Told, number, say};
 
 fn german() -> Language {
     let (l, faults) = Language::read(
@@ -166,4 +166,28 @@ fn keys_lists_and_the_room_around_a_text_fit_the_language() {
     assert_eq!(say!(" and {n} more").shown(&de), " und 3 weitere");
     let (zh, _) = Language::read("zh", "small: and = 和\n\nOpen\n~ 打开\n");
     assert_eq!(Said::names(["R1", "R2"], " and ").shown(&zh), "R1和R2");
+}
+
+#[derive(Debug)]
+struct Stopped;
+
+impl std::fmt::Display for Stopped {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Not yet there")
+    }
+}
+
+impl std::error::Error for Stopped {}
+
+/// The code that made the error holds its text in a `word!`.
+#[test]
+fn errors_are_shown_in_the_language() {
+    let (de, _) = Language::read("de", "name: Deutsch\nplural: one\ndecimal: ,\n\nIt failed: {e}\n~ Es ging nicht: {e}\n\nNot yet there\n~ Noch nicht da\n");
+    let e = Stopped;
+
+    assert_eq!(say!("It failed: {e}").shown(&de), "Es ging nicht: Noch nicht da");
+    let e = std::io::Error::other(Told(say!("It failed: {e}")));
+    assert_eq!((e.to_string().as_str(), &*Said::of(&e).shown(&de)), ("It failed: Not yet there", "Es ging nicht: Noch nicht da"));
+    assert_eq!(Said::of(&std::io::Error::other("Not yet there")).shown(&de), "Noch nicht da");
+    assert_eq!(say!("It failed: {e}", e = "Not yet there").shown(&de), "Es ging nicht: Not yet there");
 }

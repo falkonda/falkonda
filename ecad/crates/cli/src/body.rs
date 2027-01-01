@@ -42,7 +42,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     }
     let bytes = std::fs::read(model).map_err(|e| format!("{model}: {e}"))?;
     let name = Path::new(model).file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let mut loose = Loose::read(&name, &bytes).map_err(|why| format!("{model}: {why}"))?;
+    let mut loose = Loose::read(&name, &bytes).map_err(|why| format!("{model}: {}", why.english()))?;
     (loose.rise, loose.turn) = (rise, turn);
     board.edit("3D model", |e| {
         let node = loose.add(e, &name, &bytes, at, side)?;

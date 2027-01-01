@@ -1,5 +1,6 @@
 //! Lines, areas, texts and pictures.
 
+use ecad_say::word;
 use super::super::row::Row;
 use super::super::shape::{self, MIL, mil};
 use super::Converter;
@@ -74,7 +75,7 @@ impl Converter<'_> {
         let count = out.len();
         out.retain(|d| is_near(&d.geometry));
         if out.len() < count {
-            let text = "Lines that lie more than a metre away from the board";
+            let text = word!("Lines that lie more than a metre away from the board");
             self.report.item(Level::Lost, text, r.kind.as_str());
         }
         out
@@ -86,7 +87,7 @@ impl Converter<'_> {
         let there = area.bounds();
         let (w, h) = there.size();
         if area.is_empty() || w <= 0 || h <= 0 {
-            self.report.item(Level::Lost, "Pictures that nothing here reads", r.kind.as_str());
+            self.report.item(Level::Lost, word!("Pictures that nothing here reads"), r.kind.as_str());
             return PolySet::new();
         }
         let get = |name: &str| r.number(name).unwrap_or(0.0) * MIL;
@@ -153,7 +154,7 @@ impl Converter<'_> {
                 continue;
             };
             self.has_fonts = had_fonts;
-            let words = "Texts in other fonts are drawings now, so that they look the same on every computer";
+            let words = word!("Texts in other fonts are drawings now, so that they look the same on every computer");
             self.report.item(Level::Changed, words, what.as_ref());
             self.group(&what, solid(&letters, layer));
         }
@@ -212,12 +213,12 @@ impl Converter<'_> {
         for l in self.on(r) {
             let l = if l == Layer::EDGE { Layer::DWGS } else { l };
             let [a, over_a, .., b] = points[..] else {
-                let text = "Dimensions of a kind that is not known here";
+                let text = word!("Dimensions of a kind that is not known here");
                 self.report.item(Level::Lost, text, r.text("dimensionType"));
                 return;
             };
             if r.text("dimensionType") != "LENGTH" || points.len() != 4 {
-                let text = "Dimensions of angles and circles became lines, which do not follow what they measure";
+                let text = word!("Dimensions of angles and circles became lines, which do not follow what they measure");
                 self.report.add(Level::Changed, text);
                 let lines = points.windows(2).map(|p| Geometry::Line(p[0], p[1]));
                 self.board.drawings.extend(lines.map(|g| Drawing::line(g, width, l)));

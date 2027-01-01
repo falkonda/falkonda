@@ -1,5 +1,6 @@
 //! Poured copper, planes, areas that forbid something, and places where nets are joined on purpose.
 
+use ecad_say::word;
 use super::layers::Kind;
 use super::parts::OTHER_KEEPOUTS;
 use super::{Converter, said};
@@ -90,7 +91,7 @@ impl<'a> Converter<'a> {
         let mut unpoured = Vec::new();
         for (p, layer) in self.drawn_on("copperpour95") {
             let Some(mut zone) = self.pour(p, layer) else {
-                let text = "Copper areas that are not closed";
+                let text = word!("Copper areas that are not closed");
                 self.report.item(Level::Lost, text, format!("{} on {}", p.word("netnameref"), layer.name()));
                 continue;
             };
@@ -110,12 +111,12 @@ impl<'a> Converter<'a> {
         self.board.rank_zones();
         self.board.merge_zones();
         for name in unpoured {
-            let text = "Copper areas that were not poured in the original. They are poured here";
+            let text = word!("Copper areas that were not poured in the original. They are poured here");
             self.report.item(Level::Changed, text, name);
         }
         self.planes();
         for zone in stale::clear(&mut self.board) {
-            let text = "Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here";
+            let text = word!("Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here");
             self.report.item(Level::Changed, text, zone);
         }
         let all = self.layers.all_copper();
@@ -191,7 +192,7 @@ impl<'a> Converter<'a> {
         let kind = p.word("thermaltype").to_ascii_lowercase();
         let vias = p.word("viathermaltype").to_ascii_lowercase();
         if !vias.is_empty() && vias != "notherm" {
-            let text = "Copper areas that reach vias with spokes. Vias are always joined all around in KiCad";
+            let text = word!("Copper areas that reach vias with spokes. Vias are always joined all around in KiCad");
             self.report.item(Level::Changed, text, self.board.nets[net].clone());
         }
         let removal = p.get("islandremoval");
@@ -244,7 +245,7 @@ impl<'a> Converter<'a> {
         for c in copper.iter().filter(|c| c.kind == Kind::Plane) {
             let net = self.net(&c.net);
             if edges.is_empty() {
-                let text = "Planes of a board without a closed edge, which say nothing of where they are";
+                let text = word!("Planes of a board without a closed edge, which say nothing of where they are");
                 self.report.item(Level::Lost, text, c.layer.name());
             }
             for e in &edges {
@@ -257,7 +258,7 @@ impl<'a> Converter<'a> {
             all
         }).collect();
         for (chains, layer) in drawn {
-            let name = "Gap in the plane".to_owned();
+            let name = word!("Gap in the plane").to_owned();
             self.board.zones.push(Zone { keepout: Some(NO_COPPER), name, ..Zone::new(chains, LayerSet::of(&[layer])) });
         }
     }
@@ -289,7 +290,7 @@ impl<'a> Converter<'a> {
                 });
             }
             if pads.len() < 2 {
-                let text = "Copper that joins nets on purpose, where no tracks of these nets end. It is only copper now";
+                let text = word!("Copper that joins nets on purpose, where no tracks of these nets end. It is only copper now");
                 self.report.item(Level::Changed, text, format!("{tie} at {}", said(at)));
                 self.board.drawings.push(Drawing::filled(position, layer));
                 continue;

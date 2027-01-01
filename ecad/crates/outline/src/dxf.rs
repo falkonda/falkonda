@@ -3,6 +3,7 @@
 //!
 //! What is no line is left out: words, dimensions, hatches, and layers that are switched off.
 
+use ecad_say::{Said, say};
 use ecad_geom::Vec2;
 use std::collections::HashMap;
 use std::f64::consts::TAU;
@@ -477,10 +478,10 @@ fn unit(code: i64) -> Option<f64> {
     })
 }
 
-pub fn lines(bytes: &[u8]) -> Result<Lines, String> {
+pub fn lines(bytes: &[u8]) -> Result<Lines, Said> {
     let unpacked;
     let bytes = if bytes.starts_with(BINARY) {
-        unpacked = as_text(bytes).ok_or("The drawing ends too early")?;
+        unpacked = as_text(bytes).ok_or_else(|| say!("The drawing ends too early"))?;
         &unpacked[..]
     } else {
         bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)
@@ -540,11 +541,11 @@ pub fn lines(bytes: &[u8]) -> Result<Lines, String> {
         }
     }
     if !has_section {
-        return Err("This is not a DXF drawing".into());
+        return Err(say!("This is not a DXF drawing"));
     }
     reader.draw(&drawn, HERE, None, 0);
     if reader.out.len() > MOST {
-        return Err(format!("The drawing has more than {MOST} lines, which is no outline"));
+        return Err(say!("The drawing has more than {MOST} lines, which is no outline"));
     }
     out.strokes = reader.out;
     Ok(out)

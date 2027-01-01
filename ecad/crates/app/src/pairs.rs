@@ -1,7 +1,7 @@
 //! Pairs of lines, side by side: where along its way one of them falls behind, what the glass in the board adds to
 //! that, and buttons that put it right at that very place.
 
-use ecad_say::{Said, Say, say, word};
+use ecad_say::{Say, Said, word, say};
 use crate::app::{App, Command};
 use crate::icons::Icon;
 use crate::noise::{head, says, short};
@@ -68,7 +68,7 @@ struct Work {
     done: Arc<AtomicUsize>,
     all: usize,
     /// The board, if anything was changed.
-    result: Receiver<Result<(Option<Board>, Done), String>>,
+    result: Receiver<Result<(Option<Board>, Done), Said>>,
 }
 
 struct Done {
@@ -321,7 +321,7 @@ impl App {
     }
 
     /// Changes tracks on a copy of the board, as that takes a while.
-    fn work_on_pairs(&mut self, words: Said, all: usize, work: impl FnOnce(&mut Board, &AtomicUsize) -> Result<Done, String> + Send + 'static) {
+    fn work_on_pairs(&mut self, words: Said, all: usize, work: impl FnOnce(&mut Board, &AtomicUsize) -> Result<Done, Said> + Send + 'static) {
         if self.refuses() || self.pairs.work.is_some() {
             return;
         }
@@ -382,7 +382,7 @@ impl App {
         self.work_on_pairs(say!("Laying teeth where a line falls behind"), names.len(), move |board, done| {
             let nets = names.iter().filter_map(|n| board.nets.iter().position(|b| **b == **n)).map(|i| NetId(i as u32));
             let nets: Vec<NetId> = nets.collect();
-            let all = mend(board, &nets, how, word!("Mend pairs"), false, |n| done.store(n, Relaxed)).map_err(|e| e.to_string())?;
+            let all = mend(board, &nets, how, word!("Mend pairs"), false, |n| done.store(n, Relaxed)).map_err(|e| Said::of(&e))?;
             let (says, is_ruled) = mended_says(&names, &all);
             let now = names.into_iter().zip(&all).filter_map(|(n, m)| Some((n, m.as_ref()?.after.clone()))).collect();
             Ok(Done { says, now, is_ruled, has_changed: all.iter().flatten().any(Mended::has_changed) })
@@ -393,7 +393,7 @@ impl App {
         let Some(net) = self.pairs.net.clone() else { return };
         self.work_on_pairs(say!("Leading it in a slight zigzag"), 1, move |board, _| {
             let id = board.nets.iter().position(|b| **b == *net).ok_or(say!("it is gone"))?;
-            let done = weave(board, NetId(id as u32), None, word!("Zigzag over the glass"), false).map_err(|e| e.to_string())?;
+            let done = weave(board, NetId(id as u32), None, word!("Zigzag over the glass"), false).map_err(|e| Said::of(&e))?;
             let name = short(&net);
             Ok(match done {
                 None => Done { says: say!("{name} is not connected all the way yet"), now: Vec::new(), has_changed: false, is_ruled: false },

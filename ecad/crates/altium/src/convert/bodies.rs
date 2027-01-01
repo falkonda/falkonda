@@ -1,3 +1,4 @@
+use ecad_say::word;
 use super::parts::hidden;
 use super::{Converter, angle};
 use crate::props::Props;
@@ -149,13 +150,13 @@ impl Converter<'_> {
         let owner = part.map_or("the board", |i| self.board.footprints[i].reference());
         let what = format!("{name} of {owner}");
         let Some(content) = known.and_then(|m| m.1.as_ref()) else {
-            let text = "3D models that are not in the board's file, only linked";
+            let text = word!("3D models that are not in the board's file, only linked");
             self.report.item(Level::Lost, text, what);
             return;
         };
         let begin = content.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(0);
         if !content[begin..].starts_with(b"ISO-10303-21") {
-            let text = "3D models in a format other than STEP";
+            let text = word!("3D models in a format other than STEP");
             self.report.item(Level::Lost, text, what);
             return;
         }

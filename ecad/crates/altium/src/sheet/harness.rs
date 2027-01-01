@@ -1,6 +1,7 @@
 //! Harnesses: several nets, and buses, in one thick line. KiCad has buses with named members for
 //! the same purpose.
 
+use ecad_say::word;
 use super::draw::middle;
 use super::file::kind;
 use super::look::{self, from_top, pen, raw, size};
@@ -134,7 +135,7 @@ pub fn connect(
             .or_else(|| port.map(|p| p.props.text("HARNESSTYPE").trim().to_owned()))
             .or_else(|| entry.as_ref().map(|(_, (_, kind))| kind.clone()));
         if kind.is_none_or(|k| k.is_empty()) {
-            let text = "Signal harnesses without a type connect nothing";
+            let text = word!("Signal harnesses without a type connect nothing");
             report.item(Level::Info, text, maker.job.name);
             continue;
         }
@@ -183,7 +184,7 @@ pub fn connect(
         for c in &connectors_here {
             for (member, at, side, inner) in &c.members {
                 if !inner.is_empty() {
-                    let text = "Harnesses inside of harnesses are not connected. KiCad's buses cannot hold them";
+                    let text = word!("Harnesses inside of harnesses are not connected. KiCad's buses cannot hold them");
                     report.item(Level::Lost, text, format!("{member} on {}", maker.job.name));
                     continue;
                 }

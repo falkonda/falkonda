@@ -1,5 +1,6 @@
 //! Compares the nets of a schematic with those that its file lists with their pins.
 
+use ecad_say::{say, word};
 use crate::{Import, Level};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,7 +22,7 @@ pub fn compare_nets(out: &mut Import, names: &[String], pins: &[KnownPin]) {
     let circuit = match out.circuit() {
         Ok(circuit) => circuit,
         Err(e) => {
-            let text = "The nets could not be compared with those in the file";
+            let text = word!("The nets could not be compared with those in the file");
             return out.report.item(Level::Changed, text, e);
         }
     };
@@ -50,7 +51,7 @@ pub fn compare_nets(out: &mut Import, names: &[String], pins: &[KnownPin]) {
             }
             (None, Some(net)) => open.push((name, net)),
             (Some(known), None) => {
-                notes.push(("Pins that are open here", format!("{name} of {}", names[known])));
+                notes.push((word!("Pins that are open here"), format!("{name} of {}", names[known])));
             }
             (None, None) => {}
         }
@@ -61,20 +62,20 @@ pub fn compare_nets(out: &mut Import, names: &[String], pins: &[KnownPin]) {
     };
     for (net, own) in ours.iter().filter(|(_, n)| n.len() > 1) {
         let parts: Vec<String> = own.values().map(|pins| list(pins)).collect();
-        let text = "Nets that are in pieces here, but whole in the original";
+        let text = word!("Nets that are in pieces here, but whole in the original");
         notes.push((text, format!("{}: {}", names[*net], parts.join(" and "))));
     }
     for (net, own) in theirs.iter().filter(|(_, n)| n.len() > 1) {
         let parts: Vec<String> =
             own.iter().map(|n| format!("{} ({})", names[*n], list(&ours[n][net]))).collect();
-        notes.push(("Nets that are one here, but several in the original", parts.join(", ")));
+        notes.push((word!("Nets that are one here, but several in the original"), parts.join(", ")));
     }
     for (pin, net) in open.into_iter().filter(|(_, net)| theirs.contains_key(net)) {
-        let text = "Pins that are open in the original, but connected here";
+        let text = word!("Pins that are open in the original, but connected here");
         notes.push((text, format!("{pin} to {net}")));
     }
     if notes.is_empty() && count > 0 {
-        let text = format!(
+        let text = say!(
             "Checked: all {} nets with their {count} pins are the same as in the original",
             ours.len()
         );

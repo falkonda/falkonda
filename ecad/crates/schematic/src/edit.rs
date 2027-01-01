@@ -1,6 +1,7 @@
 //! Changes to a page. Every change is made to the file's own tree, so what the model does not
 //! know survives, and undo gives back exactly the bytes from before.
 
+use ecad_say::word;
 use crate::model::*;
 use crate::motion::Motion;
 use ecad_edit::values::*;
@@ -147,7 +148,7 @@ impl Edit<'_> {
         let doc = &mut self.page.doc;
         for f in found.iter().filter(|f| f.owner.is_some()) {
             if doc.head(f.node) == Some("property") && is_required(doc, f.node) {
-                return Err(EditError::Unsupported(f.node, "this field cannot be deleted"));
+                return Err(EditError::Unsupported(f.node, word!("this field cannot be deleted")));
             }
         }
         let gone: HashSet<NodeId> = found.iter().map(|f| f.node).collect();
@@ -250,7 +251,7 @@ impl Edit<'_> {
                 if owner.is_some_and(|o| doc.head(o) == Some("symbol"))
                     && field_name(doc, node).is_some_and(|a| doc.text(a) == "Reference")
                 {
-                    return Err(EditError::Unsupported(node, "use set_reference for this"));
+                    return Err(EditError::Unsupported(node, word!("use set_reference for this")));
                 }
                 1
             }
@@ -258,7 +259,7 @@ impl Edit<'_> {
                 "text" | "text_box" | "label" | "global_label" | "hierarchical_label" | "pin"
                 | "directive_label" | "netclass_flag",
             ) => 0,
-            _ => return Err(EditError::Unsupported(node, "this item has no text")),
+            _ => return Err(EditError::Unsupported(node, word!("this item has no text"))),
         };
         let first = field_name(doc, node);
         let word = if index == 0 {
@@ -268,7 +269,7 @@ impl Edit<'_> {
         };
         match word {
             Some(word) => doc.set_str(word, text),
-            None => return Err(EditError::Unsupported(node, "this item has no text")),
+            None => return Err(EditError::Unsupported(node, word!("this item has no text"))),
         }
         Ok(())
     }
@@ -283,7 +284,7 @@ impl Edit<'_> {
             return self.set_text(field, value);
         }
         let Some(at) = doc.find(item, "at") else {
-            return Err(EditError::Unsupported(item, "this item has no fields"));
+            return Err(EditError::Unsupported(item, word!("this item has no fields")));
         };
         let at = point(doc, at);
         let field = doc.new_from_text(&format!(
@@ -392,7 +393,7 @@ impl Edit<'_> {
         let here = known.into_iter().find(|&p| doc.arg(p, 0).is_some_and(|a| doc.text(a) == path));
         match here {
             Some(here) => set_value(doc, here, name, value),
-            None => Err(EditError::Unsupported(symbol, "this symbol is not on that sheet")),
+            None => Err(EditError::Unsupported(symbol, word!("this symbol is not on that sheet"))),
         }
     }
 
@@ -532,7 +533,7 @@ impl Edit<'_> {
         self.whole(node)?;
         match self.page.doc.head(node) {
             Some("symbol") => Ok(()),
-            _ => Err(EditError::Unsupported(node, "this is not a symbol")),
+            _ => Err(EditError::Unsupported(node, word!("this is not a symbol"))),
         }
     }
 

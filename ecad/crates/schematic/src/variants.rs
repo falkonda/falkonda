@@ -5,6 +5,7 @@
 //! give the items as they are in it, and so does everything built on them. The design as such is
 //! the variant with the empty name.
 
+use ecad_say::word;
 use crate::design::{Design, Part, Sheet};
 use crate::edit::{Edit, instances};
 use crate::edit_all::EditAll;
@@ -323,7 +324,7 @@ impl EditAll<'_> {
         let symbols: Vec<_> = design.parts.iter().filter(is_it).map(on).collect();
         if symbols.is_empty() {
             let root = design.pages[0].1.doc.root();
-            return Err(EditError::Unsupported(root, "there is no part of this name"));
+            return Err(EditError::Unsupported(root, word!("there is no part of this name")));
         }
         for (page, node, path, reference, unit) in symbols {
             if !self.page(page).knows_sheet(node, &path) {
@@ -377,7 +378,7 @@ impl Edit<'_> {
     ) -> Result<(), EditError> {
         self.whole(item)?;
         if variant.is_empty() {
-            return Err(EditError::Unsupported(item, "a variant needs a name"));
+            return Err(EditError::Unsupported(item, word!("a variant needs a name")));
         }
         self.raise_for_variants(item)?;
         let version = self.page.version;
@@ -394,7 +395,7 @@ impl Edit<'_> {
         let doc = &mut self.page.doc;
         let is_here = |&p: &NodeId| doc.arg(p, 0).is_some_and(|a| doc.text(a) == path);
         let Some(here) = instances(doc, item).into_iter().find(is_here) else {
-            return Err(EditError::Unsupported(item, "this is not on that sheet"));
+            return Err(EditError::Unsupported(item, word!("this is not on that sheet")));
         };
         let is_it = |doc: &Doc, n: NodeId, name: &str| {
             let a = doc.find(n, "name").and_then(|n| doc.arg(n, 0));
@@ -437,7 +438,7 @@ impl Edit<'_> {
                 }
             }
             Vary::Field(name, _) if name == "Reference" => {
-                return Err(EditError::Unsupported(item, "parts have one name in all variants"));
+                return Err(EditError::Unsupported(item, word!("parts have one name in all variants")));
             }
             Vary::Field(name, value) => {
                 doc.remove_where(v, |doc, n| doc.head(n) == Some("field") && is_it(doc, n, name));

@@ -271,7 +271,7 @@ impl Found {
                 let new = free_name(&self.symbols, &name, |old| is_same(old, &doc));
                 self.symbols.entry(new).or_insert(doc);
             }
-            self.notes.extend(library.report.notes.iter().map(|n| Said::from(format!("{file}: {}", n.line()))));
+            self.notes.extend(library.report.notes.iter().map(|n| say!("{file}: {}", n.said())));
         }
     }
 

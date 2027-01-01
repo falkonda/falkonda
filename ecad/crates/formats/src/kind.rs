@@ -1,5 +1,6 @@
 //! Tells what a file is without turning it into anything.
 
+use ecad_say::word;
 use crate::library::PIECES;
 use crate::partner::{copies, partner};
 use crate::{find, is_library, is_piece, orcad, read_library, twin};
@@ -115,7 +116,7 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
             } else if head.starts_with(b"EESchema") || head.starts_with(b"PCBNEW") {
                 Kind::Own
             } else {
-                Kind::Other(other(&ending, &head).unwrap_or("another program"))
+                Kind::Other(other(&ending, &head).unwrap_or(word!("another program")))
             }
         }
         "kicad_sch" | "kicad_pcb" => Kind::Own,
@@ -138,7 +139,7 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
                 let with = partner(path, &data).map(|p| p.0);
                 Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "cpa" { 1 } else { 2 } })
             } else {
-                Kind::Other("another program")
+                Kind::Other(word!("another program"))
             }
         }
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
@@ -160,7 +161,7 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
                     with.extend(partner(path, &data).map(|p| p.0));
                     Kind::Design(Files { with, order: 1 })
                 }
-                None => Kind::Other("another program"),
+                None => Kind::Other(word!("another program")),
             }
         }
         "dsn" if head()?.starts_with(b"ISIS SCHEMATIC FILE") => Kind::Other("Proteus"),
@@ -186,7 +187,7 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
         "pcb" if ecad_pcad::is_one(&head()?) => pcad(path, 1)?,
         "pcb" | "asc" | "txt" => match other(&ending, &head()?) {
             Some(program) => Kind::Other(program),
-            None if ending == "pcb" => Kind::Other("another program"),
+            None if ending == "pcb" => Kind::Other(word!("another program")),
             None => return Ok(None),
         },
         _ => match OTHERS.iter().find(|(e, _)| *e == ending) {

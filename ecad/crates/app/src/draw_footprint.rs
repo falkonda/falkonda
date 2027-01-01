@@ -1,7 +1,7 @@
 //! The window to draw the footprint of a part, or to change it: pads, holes, lines, texts and the free
 //! room. What it does is done by `ecad-draft`, as in `ecad parts pads`.
 
-use ecad_say::{Said, Say, code, say, word};
+use ecad_say::{say, word, Said, code, Say};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -1746,7 +1746,7 @@ impl App {
         let folder = doc.and_then(|d| d.path.parent()).unwrap_or(std::path::Path::new(""));
         let of_library = || {
             let all = crate::shelf::libraries(folder, self.own_parts.as_deref());
-            all.footprint(id).map(|f| f.doc.write(Style::Normal)).map_err(|e| Said::known(e.to_string()))
+            all.footprint(id).map(|f| f.doc.write(Style::Normal)).map_err(|e| Said::of(&e))
         };
         let read = |text: String| FootprintDraft::read(&text).map_err(|e| e.0);
         let library = mine.map_or_else(of_library, Ok).and_then(read);

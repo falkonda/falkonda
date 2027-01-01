@@ -1,5 +1,6 @@
 //! Libraries: parts with their footprints, or footprints alone.
 
+use ecad_say::word;
 use crate::binary::library::{Part, Parts, Patterns};
 use crate::pattern::{Pens, footprint};
 use crate::schematic::drawing::{Drawing, has_sign, join};
@@ -49,7 +50,7 @@ impl Footprints {
             let is_free = |n: &String| !self.known.contains_key(&n.to_lowercase());
             f.name = (2..).map(|i| format!("{base}_{i}")).find(is_free).unwrap_or(base);
             self.known.insert(f.name.to_lowercase(), Vec::new());
-            let text = "Several footprints have the same name and are not the same, so some got another one";
+            let text = word!("Several footprints have the same name and are not the same, so some got another one");
             self.report.item(Level::Changed, text, f.name.as_str());
         }
         let name = f.name.clone();
@@ -86,7 +87,7 @@ pub fn patterns(file: &Patterns) -> Library {
     for a in &file.all {
         let p = rows::alone(a);
         if p.pads.is_empty() && p.shapes.is_empty() && p.bores.is_empty() {
-            let text = "Footprints with nothing in them are left out";
+            let text = word!("Footprints with nothing in them are left out");
             out.report.item(Level::Info, text, p.name.as_str());
             continue;
         }
@@ -124,7 +125,7 @@ fn symbol(units: &[Part], footprint: Option<String>, report: &mut Report) -> to:
     let is_sign = first.row.int(3) == PORT && units.len() == 1 && first.pins.iter().filter(|p| p.flag(0)).count() == 1;
     let name = Some(file_name(text(9))).filter(|n| !n.is_empty()).unwrap_or_else(|| "Part".to_owned());
     for p in units.iter().flat_map(|u| &u.pins).filter(|p| p.flag(0) && !has_sign(p.int(1))) {
-        let what = "Signs of pins that we don't have, such as the one for hysteresis, are left out";
+        let what = word!("Signs of pins that we don't have, such as the one for hysteresis, are left out");
         report.item(Level::Lost, what, format!("{name} pin {}", p.text(8)));
     }
     let mut drawings: Vec<Drawing> = units.iter().map(drawing).collect();
@@ -160,7 +161,7 @@ fn symbol(units: &[Part], footprint: Option<String>, report: &mut Report) -> to:
     let words = units.iter().flat_map(|u| &u.other_names).map(|n| n.text(0).trim());
     out.keywords = words.filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
     if units.iter().any(|u| u.spice.int(0) != 0) {
-        let what = "Models for the simulation in DipTrace are left out";
+        let what = word!("Models for the simulation in DipTrace are left out");
         report.item(Level::Lost, what, name.as_str());
     }
     let around = out.bounds();

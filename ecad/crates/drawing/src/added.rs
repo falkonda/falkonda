@@ -1,5 +1,6 @@
 //! Draws what a person put on a sheet.
 
+use ecad_say::{Said, say, word};
 use crate::Drawing;
 use crate::anchor::Anchor;
 use crate::changes::{Added, How, Thing};
@@ -34,7 +35,7 @@ pub fn draw(s: &mut Sheet, facts: &Facts) {
         };
         if let Err(why) = result {
             // It stays on the list, so that a person can take it off or put it right.
-            s.doubts.push(format!("{}: {why}", capital(&a.id)));
+            s.doubts.push(say!("{}: {why}", capital(&a.id)));
         }
     }
 }
@@ -78,7 +79,7 @@ pub fn around_part(facts: &Facts, name: &str) -> Option<[f64; 4]> {
 fn view(s: &mut Sheet, facts: &Facts, a: &Added, views: &mut u8) {
     let Thing::View { of, scale, title, area, marked } = &a.what else { return };
     let Some(shows) = Shows::parse(facts.board, of) else {
-        return s.doubts.push(format!("{}: this board has no {of}", capital(&a.id)));
+        return s.doubts.push(say!("{}: this board has no {of}", capital(&a.id)));
     };
     let bounds = shown(facts, shows, *area);
     let scale = scale.unwrap_or_else(|| usual_scale(facts, shows, *area, s.size));
@@ -115,7 +116,7 @@ fn view(s: &mut Sheet, facts: &Facts, a: &Added, views: &mut u8) {
     }
 }
 
-fn table(s: &mut Sheet, facts: &Facts, a: &Added, of: &str, title: Option<&str>) -> Result<(), String> {
+fn table(s: &mut Sheet, facts: &Facts, a: &Added, of: &str, title: Option<&str>) -> Result<(), Said> {
     let mut tables = tables(facts, of)?;
     if let Some(title) = title {
         tables[0].title = title.to_owned();
@@ -137,7 +138,7 @@ fn table(s: &mut Sheet, facts: &Facts, a: &Added, of: &str, title: Option<&str>)
 }
 
 /// What a table with this name says.
-pub fn tables(facts: &Facts, of: &str) -> Result<Vec<Table>, String> {
+pub fn tables(facts: &Facts, of: &str) -> Result<Vec<Table>, Said> {
     let board = facts.board;
     let out = match of {
         "layers" => vec![facts::layers(board).0],
@@ -145,8 +146,8 @@ pub fn tables(facts: &Facts, of: &str) -> Result<Vec<Table>, String> {
         "screws" => plate::screw_table(facts).into_iter().collect(),
         "parts" => parts(facts).into_iter().collect(),
         other => {
-            let name = other.strip_prefix("pins ").ok_or(format!("there is no table {other}: say layers, holes, screws, parts or pins J1"))?;
-            let f = board.footprints.iter().find(|f| f.reference().eq_ignore_ascii_case(name)).ok_or(format!("there is no part {name} on the board"))?;
+            let name = other.strip_prefix("pins ").ok_or_else(|| say!("there is no table {other}: say layers, holes, screws, parts or pins J1"))?;
+            let f = board.footprints.iter().find(|f| f.reference().eq_ignore_ascii_case(name)).ok_or_else(|| say!("there is no part {name} on the board"))?;
             let doc = &board.doc;
             let does = |p: &ecad_board::Pad| {
                 let node = doc.find(p.node, "pinfunction")?;
@@ -168,7 +169,7 @@ pub fn tables(facts: &Facts, of: &str) -> Result<Vec<Table>, String> {
             vec![Table { title: format!("Pins of {}", f.reference()), head: words(if is_named { &["Pin", "Name", "Net"] } else { &["Pin", "Net"] }), rows }]
         }
     };
-    if out.is_empty() { Err(format!("this board has nothing for a table of {of}")) } else { Ok(out) }
+    if out.is_empty() { Err(say!("this board has nothing for a table of {of}")) } else { Ok(out) }
 }
 
 fn parts(facts: &Facts) -> Option<Table> {
@@ -180,7 +181,7 @@ fn parts(facts: &Facts) -> Option<Table> {
         std::iter::once(first).chain(more).collect::<Vec<_>>()
     };
     let rows: Vec<Vec<String>> = lines.iter().flat_map(row).collect();
-    (!rows.is_empty()).then(|| Table { title: "Parts".to_owned(), head: words(&["Count", "Names", "Value", "Package"]), rows })
+    (!rows.is_empty()).then(|| Table { title: word!("Parts").to_owned(), head: words(&["Count", "Names", "Value", "Package"]), rows })
 }
 
 /// Names in lines that are not too long.
@@ -202,17 +203,17 @@ fn broken(names: &[String]) -> Vec<String> {
 }
 
 /// What a size measures now.
-pub fn measured(facts: &Facts, how: How, of: &[String]) -> Result<Measured, String> {
+pub fn measured(facts: &Facts, how: How, of: &[String]) -> Result<Measured, Said> {
     if of.len() != how.places() {
-        return Err(format!("a size of the kind {} needs {} places", how.name(), how.places()));
+        return Err(say!("a size of the kind {} needs {} places", how.name(), how.places()));
     }
     let anchors = of.iter().map(|t| Anchor::parse(t)).collect::<Result<Vec<_>, _>>()?;
-    let gone = |t: &str| format!("{t} is not on the board any more");
+    let gone = |t: &str| say!("{t} is not on the board any more");
     let places = || anchors.iter().zip(of).map(|(a, t)| a.place(facts).ok_or_else(|| gone(t))).collect::<Result<Vec<_>, _>>();
     match how {
         How::Diameter | How::Radius => {
             places()?;
-            let (at, r) = anchors[0].round(facts).ok_or_else(|| format!("there is no round hole or edge at {}", of[0]))?;
+            let (at, r) = anchors[0].round(facts).ok_or_else(|| say!("there is no round hole or edge at {}", of[0]))?;
             Ok(Measured::Round(at, r))
         }
         How::Angle => {
@@ -226,19 +227,19 @@ pub fn measured(facts: &Facts, how: How, of: &[String]) -> Result<Measured, Stri
     }
 }
 
-fn size(s: &mut Sheet, facts: &Facts, a: &Added, how: How, of: &[String], view: &str, says: &Says) -> Result<(), String> {
-    let v = s.view(view).ok_or("the view it was on is gone")?;
+fn size(s: &mut Sheet, facts: &Facts, a: &Added, how: How, of: &[String], view: &str, says: &Says) -> Result<(), Said> {
+    let v = s.view(view).ok_or_else(|| say!("the view it was on is gone"))?;
     let what = measured(facts, how, of)?;
     let name = says.text(&size::value(how, &what).unwrap_or_default());
     s.put(piece(a, name, Sort::Size, None), |s| size::draw(s, &v, how, &what, a.at, says));
     Ok(())
 }
 
-fn note(s: &mut Sheet, facts: &Facts, a: &Added, text: &str, to: Option<(&str, &str)>, height: f64) -> Result<(), String> {
+fn note(s: &mut Sheet, facts: &Facts, a: &Added, text: &str, to: Option<(&str, &str)>, height: f64) -> Result<(), Said> {
     let target = to.map(|(to, view)| {
-        let v = s.view(view).ok_or("the view it points at is gone".to_owned())?;
-        let p = Anchor::parse(to)?.place(facts).ok_or_else(|| format!("{to} is not on the board any more"))?;
-        Ok::<P2, String>(v.at(p.vec()))
+        let v = s.view(view).ok_or_else(|| say!("the view it points at is gone"))?;
+        let p = Anchor::parse(to)?.place(facts).ok_or_else(|| say!("{to} is not on the board any more"))?;
+        Ok::<P2, Said>(v.at(p.vec()))
     });
     let (target, why) = match target {
         Some(Ok(t)) => (Some(t), None),
@@ -275,8 +276,8 @@ pub fn from_corner(facts: &Facts, at: ecad_geom::Pt) -> P2 {
 
 /// A view with the scale that suits it, and where on the sheet there is room for it. A part of the board, which `area`
 /// is, is marked on the first view, or on `marked`.
-pub fn new_view(facts: &Facts, on: &Drawing, of: &str, area: Option<[f64; 4]>, scale: Option<Scale>, marked: Option<&str>) -> Result<(Thing, P2), String> {
-    let shows = Shows::parse(facts.board, of).ok_or(format!("a view can show board, front, back, side, \"right side\" or a layer, not {of}"))?;
+pub fn new_view(facts: &Facts, on: &Drawing, of: &str, area: Option<[f64; 4]>, scale: Option<Scale>, marked: Option<&str>) -> Result<(Thing, P2), Said> {
+    let shows = Shows::parse(facts.board, of).ok_or_else(|| say!("a view can show board, front, back, side, \"right side\" or a layer, not {of}"))?;
     let area = area.filter(|_| shows.is_flat());
     let scale = scale.unwrap_or_else(|| usual_scale(facts, shows, area, on.size));
     let [w, h] = plate::size(shown(facts, shows, area)).map(|v| v * scale.factor());
@@ -287,14 +288,14 @@ pub fn new_view(facts: &Facts, on: &Drawing, of: &str, area: Option<[f64; 4]>, s
 }
 
 /// A table, and where on the sheet there is room for it.
-pub fn new_table(facts: &Facts, on: &Drawing, of: &str) -> Result<(Thing, P2), String> {
+pub fn new_table(facts: &Facts, on: &Drawing, of: &str) -> Result<(Thing, P2), Said> {
     let size = table_size(facts, of)?;
     let [x, y] = crate::edit::free_place(on, size);
     Ok((Thing::Table { of: of.to_owned(), title: None }, [x - size[0] / 2.0, y - size[1] / 2.0]))
 }
 
 /// The room that a table takes.
-fn table_size(facts: &Facts, of: &str) -> Result<P2, String> {
+fn table_size(facts: &Facts, of: &str) -> Result<P2, Said> {
     let all = tables(facts, of)?;
     let sizes = || all.iter().map(Table::size);
     Ok([sizes().map(|s| s[0] + 4.0).sum::<f64>() - 4.0, sizes().map(|s| s[1]).fold(0.0, f64::max)])

@@ -1,6 +1,6 @@
 //! The versions of a design from before each save, and the page to go back to one of them.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{say, word, Said};
 use crate::app::App;
 use crate::change::Versions;
 use crate::document::Document;
@@ -46,20 +46,20 @@ enum State {
 }
 
 impl State {
-    fn read(path: &Path, version: &Version) -> Result<State, String> {
-        let files = version.read().map_err(|e| e.to_string())?;
+    fn read(path: &Path, version: &Version) -> Result<State, Said> {
+        let files = version.read().map_err(|e| Said::of(&e))?;
         if path.extension().is_none_or(|e| e != "kicad_sch") {
             let (_, text) = files.into_iter().next().ok_or(say!("nothing was kept"))?;
-            return Board::open_as(path, text).map(State::Board).map_err(|e| e.to_string());
+            return Board::open_as(path, text).map(State::Board).map_err(|e| Said::of(&e));
         }
         let (mut known, mut names) = (Vec::new(), Vec::new());
         for (path, text) in files {
-            known.push((path.clone(), Page::parse(text).map_err(|e| e.to_string())?));
+            known.push((path.clone(), Page::parse(text).map_err(|e| Said::of(&e))?));
             names.push(path);
         }
         // Names were made whole when they were kept, and pages are looked up by their names.
         let path = dunce::canonicalize(path).unwrap_or_else(|_| path.to_owned());
-        let design = Design::load_with(&path, known).map_err(|e| e.to_string())?;
+        let design = Design::load_with(&path, known).map_err(|e| Said::of(&e))?;
         Ok(State::Pages(design, names))
     }
 
@@ -267,7 +267,7 @@ impl App {
 impl Document {
     /// Goes on with another state of all pages, of which these are to be written. Pages cannot be undone all at
     /// once, so the state of now becomes a version.
-    pub(crate) fn take_pages(&mut self, design: Design, names: &[PathBuf], store: Option<&Store>, label: &str) -> Result<(), String> {
+    pub(crate) fn take_pages(&mut self, design: Design, names: &[PathBuf], store: Option<&Store>, label: &str) -> Result<(), Said> {
         if let Some(store) = store {
             let kept = store.keep_as(&self.path, &self.texts(), SystemTime::now(), &[label.to_owned()]);
             kept.map_err(|e| say!("what you have now could not be kept: {e}"))?;

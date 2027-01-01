@@ -5,6 +5,7 @@ pub mod parts;
 mod rules;
 mod zones;
 
+use ecad_say::word;
 use crate::binary::board::{Board as File, Shape as Item};
 use crate::binary::bytes::Row;
 use crate::binary::details::Details;
@@ -181,12 +182,12 @@ impl<'a> Converter<'a> {
                 continue;
             }
             if p.int(7) != 0 {
-                let text = "Wire bridges. They are not tracks, so their ends are open here";
+                let text = word!("Wire bridges. They are not tracks, so their ends are open here");
                 self.report.item(Level::Lost, text, self.board.nets[net].clone());
                 continue;
             }
             let Some(layer) = self.layer(p.int(2)) else {
-                let text = "Tracks on a layer that is not there";
+                let text = word!("Tracks on a layer that is not there");
                 self.report.item(Level::Lost, text, self.board.nets[net].clone());
                 continue;
             };
@@ -229,7 +230,7 @@ impl<'a> Converter<'a> {
         for s in &self.file.shapes {
             let shape = free_shape(s);
             let Some(shape) = shape else {
-                self.report.item(Level::Lost, "Drawings of a kind that is not known", s.row.int(6).to_string());
+                self.report.item(Level::Lost, word!("Drawings of a kind that is not known"), s.row.int(6).to_string());
                 continue;
             };
             self.shape(s, &shape);
@@ -239,7 +240,7 @@ impl<'a> Converter<'a> {
     fn shape(&mut self, s: &Item, shape: &Shape) {
         let net = self.net(s.text.int(3));
         if shape.kind == Kind::Picture {
-            let text = "Pictures on the board";
+            let text = word!("Pictures on the board");
             self.report.item(Level::Lost, text, format!("at {}", said(shape.points.first())));
             return;
         }
@@ -251,7 +252,7 @@ impl<'a> Converter<'a> {
                         self.board.zones.push(keepout(shape.place, area, copper));
                     }
                     None => {
-                        let text = "Lines around nothing that say where no track may be";
+                        let text = word!("Lines around nothing that say where no track may be");
                         self.report.item(Level::Lost, text, format!("at {}", said(shape.points.first())));
                     }
                 }
@@ -299,7 +300,7 @@ impl<'a> Converter<'a> {
                 (DimensionKind::Aligned { height: height.round() as Nm }, a, b)
             }
             _ => {
-                let text = "Dimensions of a radius and pointers with a note";
+                let text = word!("Dimensions of a radius and pointers with a note");
                 self.report.item(Level::Lost, text, format!("{} at {}", d.text(26), said(Some(&a))));
                 return;
             }

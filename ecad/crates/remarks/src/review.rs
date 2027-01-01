@@ -1,5 +1,6 @@
 //! The list one goes through before a board is made: what no program can see. What our checks find is not in it.
 
+use ecad_say::word;
 use crate::{Half, Remarks, Seen, What};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -69,27 +70,27 @@ pub struct Review {
 type Ready = (&'static str, bool, &'static str);
 
 const SCHEMATIC: [Ready; 8] = [
-    ("supplies", false, "Every chip gets the voltage that its data sheet asks for"),
-    ("resets", false, "Reset, enable and boot pins have a clear level when the power comes"),
-    ("plugs", false, "The pins of every plug fit the cable or board on the other side"),
-    ("pins", false, "The pins of diodes, transistors and new parts are numbered as in their data sheets"),
-    ("ratings", false, "Voltage, current and power of each part have room to spare"),
-    ("touch", false, "What people touch or plug in is protected against static, short circuits and wrong polarity"),
-    ("program", false, "The processor can be programmed, and there is a way to find faults"),
-    ("buy", false, "Every part can be bought, and there is another one for those that may run out"),
+    ("supplies", false, word!("Every chip gets the voltage that its data sheet asks for")),
+    ("resets", false, word!("Reset, enable and boot pins have a clear level when the power comes")),
+    ("plugs", false, word!("The pins of every plug fit the cable or board on the other side")),
+    ("pins", false, word!("The pins of diodes, transistors and new parts are numbered as in their data sheets")),
+    ("ratings", false, word!("Voltage, current and power of each part have room to spare")),
+    ("touch", false, word!("What people touch or plug in is protected against static, short circuits and wrong polarity")),
+    ("program", false, word!("The processor can be programmed, and there is a way to find faults")),
+    ("buy", false, word!("Every part can be bought, and there is another one for those that may run out")),
 ];
 
 const BOARD: [Ready; 10] = [
-    ("size", true, "Size, corners and mounting holes fit the case"),
-    ("reach", true, "Plugs, buttons and lights are where hands and cables reach them"),
-    ("height", true, "Nothing stands higher than the case allows"),
-    ("footprints", true, "Footprints of new parts were compared with their data sheets"),
-    ("near", true, "Capacitors stand right at the supply pins of their chips"),
-    ("wide", false, "Tracks and vias of the supplies are wide enough for their current"),
-    ("ground", false, "The ground has no gaps below fast and sensitive signals"),
-    ("heat", false, "What gets hot has copper or air, and nothing delicate stands beside it"),
-    ("printed", false, "Pin 1, plus, and the name and version of the board can be read"),
-    ("mains", false, "Mains voltage: somebody qualified has checked all distances"),
+    ("size", true, word!("Size, corners and mounting holes fit the case")),
+    ("reach", true, word!("Plugs, buttons and lights are where hands and cables reach them")),
+    ("height", true, word!("Nothing stands higher than the case allows")),
+    ("footprints", true, word!("Footprints of new parts were compared with their data sheets")),
+    ("near", true, word!("Capacitors stand right at the supply pins of their chips")),
+    ("wide", false, word!("Tracks and vias of the supplies are wide enough for their current")),
+    ("ground", false, word!("The ground has no gaps below fast and sensitive signals")),
+    ("heat", false, word!("What gets hot has copper or air, and nothing delicate stands beside it")),
+    ("printed", false, word!("Pin 1, plus, and the name and version of the board can be read")),
+    ("mains", false, word!("Mains voltage: somebody qualified has checked all distances")),
 ];
 
 impl Remarks {

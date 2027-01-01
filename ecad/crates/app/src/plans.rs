@@ -19,7 +19,7 @@ pub(crate) struct Planned {
     pub name: String,
     pub plan: Plan,
     /// What is cut, in its place on the board.
-    pub paths: Result<Vec<Path>, String>,
+    pub paths: Result<Vec<Path>, Said>,
     /// The lines of that, to draw them.
     cut: Vec<Ring>,
     /// From the drawing to the board.
@@ -41,7 +41,7 @@ impl Planned {
         Planned {
             name,
             plan,
-            paths: Err(String::new()),
+            paths: Err(Said::default()),
             cut: Vec::new(),
             by: Pt::default(),
             over: None,
@@ -132,10 +132,10 @@ impl App {
     /// Shows a drawing on the board, so that its lines can become the edge.
     pub fn open_drawing(&mut self, path: &std::path::Path) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let read = std::fs::read(path).map_err(|e| e.to_string());
+        let read = std::fs::read(path).map_err(|e| Said::of(&e));
         let plan = match read.and_then(|bytes| Plan::read(&bytes)) {
             Ok(plan) => plan,
-            Err(why) => return self.tell(format!("{name}: {why}"), true),
+            Err(why) => return self.tell(say!("{name}: {why}"), true),
         };
         if self.on_schematic() {
             self.run(Command::Switch);

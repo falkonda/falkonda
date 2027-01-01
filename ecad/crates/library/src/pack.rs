@@ -16,6 +16,7 @@
 //! The index is text: tables, their columns, and the values in them, divided by control characters.
 //! Written by columns, it becomes a third smaller.
 
+use ecad_say::word;
 use crate::outside::Far;
 use crate::{SymbolInfo, SymbolLibrary, skim};
 use ecad_sexpr::{Doc, Kind, Style};
@@ -93,7 +94,7 @@ impl Head {
     pub(crate) fn read(bytes: &[u8]) -> Result<Option<Head>> {
         let begins = |magic: &[u8]| bytes.starts_with(magic);
         if bytes.len() >= MAGIC.len() && !begins(MAGIC) && !begins(CHECKED) {
-            return Err(Error::new(ErrorKind::InvalidData, "this is not a pack of parts"));
+            return Err(Error::new(ErrorKind::InvalidData, word!("this is not a pack of parts")));
         }
         let number = |i: usize| {
             let at = MAGIC.len() + 4 * i;
@@ -211,7 +212,7 @@ pub fn of_kicad() -> &'static Pack {
 }
 
 pub(crate) fn broken() -> Error {
-    Error::new(ErrorKind::InvalidData, "the file of libraries is damaged")
+    Error::new(ErrorKind::InvalidData, word!("the file of libraries is damaged"))
 }
 
 fn unpack(bytes: &[u8]) -> Result<String> {

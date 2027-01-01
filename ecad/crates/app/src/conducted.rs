@@ -1,7 +1,7 @@
 //! "Conducted emissions": what switching converters send back into the supply cable, against the limits, and filters
 //! that bring it below. A click draws one into the schematic.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::{App, Command};
 use crate::around::Outcome;
 use crate::document::{Document, Target};
@@ -63,7 +63,7 @@ pub struct Found {
 
 impl Found {
     /// Works all of it out.
-    pub fn of(board: &Board, settings: &Settings, rule: Rule) -> Result<Found, String> {
+    pub fn of(board: &Board, settings: &Settings, rule: Rule) -> Result<Found, Said> {
         let roles = Roles::of(board);
         let intent = Intent::of(board, &roles, &Rules::load(board, &NoShapes));
         let bench = Bench::new(board, &roles, &intent, settings);
@@ -102,7 +102,7 @@ pub struct Conducted {
     found: Option<Found>,
     trouble: Option<Said>,
     seen: Weak<Board>,
-    running: Option<Receiver<Result<Found, String>>>,
+    running: Option<Receiver<Result<Found, Said>>>,
     /// The plug that is open, by its place in the list.
     pub picked: Option<usize>,
     /// The one that the view was moved to.

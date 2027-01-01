@@ -1,5 +1,6 @@
 //! Places of the board that sizes and arrows hold on to, so that they follow when the board changes.
 
+use ecad_say::{Said, say};
 use crate::plate::Facts;
 use crate::sheet::P2;
 use ecad_board::{Board, Footprint, Geometry, Layer, Pad};
@@ -44,7 +45,7 @@ fn two(text: &str) -> Option<P2> {
 impl Anchor {
     /// Reads what [`fmt::Display`] writes, and `left`, `top`, `right`, `bottom` for the outline, as in
     /// `edge left bottom`.
-    pub fn parse(text: &str) -> Result<Anchor, String> {
+    pub fn parse(text: &str) -> Result<Anchor, Said> {
         let text = text.trim();
         if let Some(rest) = text.strip_prefix("edge ") {
             if let Some(at) = two(rest) {
@@ -57,7 +58,7 @@ impl Anchor {
                     "right" => at[0] = 1.0,
                     "top" => at[1] = 0.0,
                     "bottom" => at[1] = 1.0,
-                    other => return Err(format!("{other} is no place of the outline: say left, right, top or bottom")),
+                    other => return Err(say!("{other} is no place of the outline: say left, right, top or bottom")),
                 }
             }
             return Ok(Anchor::Edge(at));
@@ -66,7 +67,7 @@ impl Anchor {
             return Ok(Anchor::Spot(at));
         }
         match text.rsplit_once('.') {
-            _ if text.is_empty() => Err("a place is missing".to_owned()),
+            _ if text.is_empty() => Err(say!("a place is missing")),
             Some((part, pad)) if !part.is_empty() && !pad.is_empty() => Ok(Anchor::Pad(part.to_owned(), pad.to_owned())),
             _ => Ok(Anchor::Part(text.to_owned())),
         }

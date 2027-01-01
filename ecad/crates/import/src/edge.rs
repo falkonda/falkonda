@@ -2,6 +2,7 @@
 //! Others allow slots that are lines as wide as the tool, lines that end anywhere, and lines that
 //! are there twice.
 
+use ecad_say::word;
 use crate::board::{Board, Drawing, Layer, LayerSet};
 use crate::motion::map_geometry;
 use crate::outline::stroke;
@@ -44,18 +45,18 @@ pub struct EdgeRepair {
 impl EdgeRepair {
     /// Says what the user has to know about it.
     pub fn tell(&self, report: &mut Report) {
-        let mut tell = |yes: bool, level, text: &str| {
+        let mut tell = |yes: bool, level, text: &'static str| {
             if yes {
                 report.add(level, text);
             }
         };
-        let text = "Slots that were drawn as wide lines are now cut-outs with their outline";
+        let text = word!("Slots that were drawn as wide lines are now cut-outs with their outline");
         tell(self.slots > 0, Level::Changed, text);
-        let text = "Small gaps in the board's outline were closed";
+        let text = word!("Small gaps in the board's outline were closed");
         tell(self.gaps > 0, Level::Changed, text);
-        let text = "Lines on the board's edge that enclose nothing moved to the layer for drawings";
+        let text = word!("Lines on the board's edge that enclose nothing moved to the layer for drawings");
         tell(self.loose > 0, Level::Changed, text);
-        let text = "The board has no closed outline. Draw one on the layer Edge.Cuts";
+        let text = word!("The board has no closed outline. Draw one on the layer Edge.Cuts");
         tell(self.open, Level::Lost, text);
     }
 }

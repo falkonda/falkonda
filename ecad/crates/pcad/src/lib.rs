@@ -9,6 +9,7 @@ pub mod shape;
 pub mod text;
 pub mod tree;
 
+use ecad_say::{Said, say};
 use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Severity};
 use tree::Node;
@@ -65,22 +66,22 @@ pub fn import_library(data: &[u8]) -> Option<ecad_import::Library> {
 
 /// Why a file of P-CAD can't be read, in words for its owner. `None` if it can, or if it is not one
 /// of P-CAD.
-pub fn trouble(data: &[u8]) -> Option<String> {
+pub fn trouble(data: &[u8]) -> Option<Said> {
     let head = &data[..data.len().min(400)];
     if is_one(head) {
         return match read(data).as_ref().and_then(kind_of) {
-            Some(FileKind::Library) => Some("This is a library of P-CAD. Drop it on the window while a project is open, or add it with: ecad parts add FILE".to_owned()),
+            Some(FileKind::Library) => Some(say!("This is a library of P-CAD. Drop it on the window while a project is open, or add it with: ecad parts add FILE")),
             Some(_) => None,
-            None => Some("This file of P-CAD is damaged, or ends too early. Save it again: File, Save As, with ASCII Files as the type".to_owned()),
+            None => Some(say!("This file of P-CAD is damaged, or ends too early. Save it again: File, Save As, with ASCII Files as the type")),
         };
     }
     if head.starts_with(b"Personal CAD Systems") {
-        return Some("This file is from P-CAD for DOS. Later versions of P-CAD open it and save it as ASCII, which can be read here".to_owned());
+        return Some(say!("This file is from P-CAD for DOS. Later versions of P-CAD open it and save it as ASCII, which can be read here"));
     }
     let has = |word: &[u8]| head.windows(word.len()).any(|w| w == word);
     let is_binary = head.starts_with(b"II") && (has(b"P-CAD") || has(b"ACCEL"));
     is_binary.then(|| {
-        "This file of P-CAD is not a text. Open it in P-CAD and save it as one: File, Save As, with ASCII Files as the type. Libraries: Library Manager, Library, Save As, ASCII".to_owned()
+        say!("This file of P-CAD is not a text. Open it in P-CAD and save it as one: File, Save As, with ASCII Files as the type. Libraries: Library Manager, Library, Save As, ASCII")
     })
 }
 

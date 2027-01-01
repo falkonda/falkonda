@@ -1,7 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
-use ecad_say::{Said, Say, code, say};
+use ecad_say::{say, Said, code, Say};
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -129,7 +129,7 @@ pub struct Power {
     drawn: Option<bool>,
     /// The state of the board that was looked at last.
     seen: Weak<Board>,
-    running: Option<Receiver<Result<Report, String>>>,
+    running: Option<Receiver<Result<Report, Said>>>,
     /// What was worked out for the last few states of the board. A change makes only what it touches new.
     memory: Arc<Memory>,
     /// Whether the board has changed, but its copper or a move isn't finished yet.
@@ -534,7 +534,7 @@ impl App {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.
             drop(board);
-            if send.send(Report::again(own, design.as_ref(), &settings, &memory).map_err(String::from)).is_ok() {
+            if send.send(Report::again(own, design.as_ref(), &settings, &memory)).is_ok() {
                 wake();
             }
         });

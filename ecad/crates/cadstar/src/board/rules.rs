@@ -1,5 +1,6 @@
 //! Distances and widths.
 
+use ecad_say::word;
 use super::Converter;
 use crate::path::nm;
 use crate::tree::Node;
@@ -92,7 +93,7 @@ impl<'a> Converter<'a> {
         self.widths(codes, &mut out.custom);
         self.spacing_classes(codes, &mut out);
         for r in codes.all("RULESET") {
-            let text = "Sets of rules that hold in areas or for some nets. They have to be made anew in KiCad";
+            let text = word!("Sets of rules that hold in areas or for some nets. They have to be made anew in KiCad");
             self.report.item(Level::Lost, text, r.text(1));
         }
         out

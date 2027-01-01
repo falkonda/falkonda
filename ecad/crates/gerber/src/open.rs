@@ -1,5 +1,6 @@
 //! Finds the files that belong together: in a folder, in a packed file, or beside one of them.
 
+use ecad_say::{Said, Told, say};
 use crate::set::{self, Remark, Set};
 use crate::{odb, pack, sets};
 use std::fs::{self, File};
@@ -85,7 +86,7 @@ fn is_layer(data: &[u8]) -> bool {
 
 fn unpacked(path: &Path) -> io::Result<Files> {
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    pack::unpack(&name, fs::read(path)?).map_err(io::Error::other)
+    pack::unpack(&name, fs::read(path)?).map_err(|e| io::Error::other(Told(e)))
 }
 
 /// All files of a folder with their paths from there. `depth` is how far down it goes.
@@ -196,7 +197,7 @@ pub fn open(path: &Path) -> io::Result<Option<Vec<Set>>> {
             }
         }
     };
-    let itself = files.iter().find(|f| f.0.ends_with(".kicad_pcb")).map(|f| (Remark::Itself, f.0.clone()));
+    let itself = files.iter().find(|f| f.0.ends_with(".kicad_pcb")).map(|f| (Remark::Itself, Said::name(f.0.clone())));
     let is_any = odb::is_among(files.iter().map(|f| f.0.as_str())) || files.iter().any(|f| is_layer(&f.1));
     if !is_any {
         return Ok(None);
@@ -207,7 +208,7 @@ pub fn open(path: &Path) -> io::Result<Option<Vec<Set>>> {
     }
     if found.iter().all(is_empty) {
         let why = found.iter().flat_map(|s| &s.remarks).find(|r| r.0 == Remark::Broken).map(|r| r.1.clone());
-        return Err(io::Error::other(why.unwrap_or_else(|| "The files are for a factory, but nothing is drawn in them".to_owned())));
+        return Err(io::Error::other(Told(why.unwrap_or_else(|| say!("The files are for a factory, but nothing is drawn in them")))));
     }
     Ok(Some(found.into_iter().filter(|s| !is_empty(s)).collect()))
 }

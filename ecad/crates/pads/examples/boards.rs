@@ -15,7 +15,7 @@ fn main() {
     for path in args {
         let data = std::fs::read(&path).expect("the file can be read");
         let Some(own) = binary::read(&data) else {
-            println!("{path}: {}", binary::trouble(&data).unwrap_or_default());
+            println!("{path}: {}", binary::trouble(&data).unwrap_or_default().english());
             continue;
         };
         let twin = std::fs::read(path.replace(".pcb", ".asc")).ok().and_then(|t| text::read(&t));

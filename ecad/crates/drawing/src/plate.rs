@@ -1,5 +1,6 @@
 //! The drawing for the board house.
 
+use ecad_say::word;
 use crate::changes::{How, SheetChange};
 use crate::facts::{self, About, mm, of};
 use crate::pen::Pen;
@@ -190,7 +191,7 @@ pub fn screw_table(facts: &Facts) -> Option<Table> {
         vec![s.name.clone(), mm(x), mm(y), mm(of(s.diameter))]
     };
     let more = screws.len().saturating_sub(MOST);
-    let title = "Mounting holes and pins, from the lower left corner".to_owned();
+    let title = word!("Mounting holes and pins, from the lower left corner").to_owned();
     let title = if more > 0 { format!("{title}; {more} more are not listed") } else { title };
     let rows = screws.iter().take(MOST).map(row).collect();
     Some(Table { title, head: ["Name", "X", "Y", "Diameter"].map(String::from).to_vec(), rows })
@@ -203,7 +204,7 @@ pub fn draw(facts: &Facts, count: [usize; 2], change: &SheetChange) -> Sheet {
     tables.extend(facts::holes(facts.board).into_iter().enumerate().map(|(i, t)| (format!("holes {}", i + 1), t)));
     tables.extend(screw_table(facts).map(|t| ("screws".to_owned(), t)));
     let notes = Notes(facts::notes(facts.board, (!facts.edge.is_empty()).then_some(real), is_chosen));
-    laid("Board, seen from the front", facts, &tables, &notes, count, change, |s, v| outline(s, facts, v))
+    laid(word!("Board, seen from the front"), facts, &tables, &notes, count, change, |s, v| outline(s, facts, v))
 }
 
 /// The edge of the board with all of its holes, and the names of those for screws.
@@ -222,8 +223,8 @@ pub fn outline(s: &mut Sheet, facts: &Facts, v: &View) {
 /// How large the board is, and where its lower left corner is.
 fn sizes(s: &mut Sheet, facts: &Facts, v: &View) {
     let ends = [
-        ("width", "Width of the board", How::Level, [[0.0, 1.0], [1.0, 1.0]]),
-        ("height", "Height of the board", How::Upright, [[0.0, 0.0], [0.0, 1.0]]),
+        ("width", word!("Width of the board"), How::Level, [[0.0, 1.0], [1.0, 1.0]]),
+        ("height", word!("Height of the board"), How::Upright, [[0.0, 0.0], [0.0, 1.0]]),
     ];
     for (id, name, how, ends) in ends {
         let own = s.change.own(id);
@@ -301,7 +302,7 @@ pub fn laid(
     let middle = left.middle();
     let at = [middle[0] + AROUND / 4.0, middle[1] - AROUND / 4.0];
     let v = View::new(facts.bounds, scale, change.own("view").at.unwrap_or(at), false);
-    s.piece("view", "The board", Sort::View, at, Some(v), |s, _| inside(s, &v));
+    s.piece("view", word!("The board"), Sort::View, at, Some(v), |s, _| inside(s, &v));
     if !facts.edge.is_empty() && !change.own("view").hidden {
         sizes(&mut s, facts, &v);
     }
@@ -311,7 +312,7 @@ pub fn laid(
                 let t = Table { title: change.own(id).words.unwrap_or_else(|| t.title.clone()), ..t.clone() };
                 s.piece(id, &t.title, Sort::Table, *at, None, |s, at| t.draw(s, at));
             }
-            None => s.piece("notes", "Notes", Sort::Note, *at, None, |s, at| notes.draw(s, at, width)),
+            None => s.piece("notes", word!("Notes"), Sort::Note, *at, None, |s, at| notes.draw(s, at, width)),
         }
     }
     s

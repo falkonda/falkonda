@@ -25,7 +25,7 @@ fn main() {
             println!(
                 "  {:?} {}: {:?} ({})",
                 n.level,
-                n.text,
+                n.text.english(),
                 &n.items[..n.items.len().min(6)],
                 n.items.len()
             );

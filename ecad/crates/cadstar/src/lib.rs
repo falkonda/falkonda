@@ -12,6 +12,7 @@ mod tests;
 pub mod text;
 pub mod tree;
 
+use ecad_say::{Said, say};
 use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Severity};
 use tree::Node;
@@ -53,14 +54,13 @@ pub fn is_one(head: &[u8]) -> bool {
 }
 
 /// Why a file of CADSTAR can't be read. `None` if it can, or is something else.
-pub fn trouble(data: &[u8]) -> Option<String> {
+pub fn trouble(data: &[u8]) -> Option<Said> {
     kind(data)?;
-    let what = match read(data) {
+    Some(match read(data) {
         Some(root) if ["LAYOUT", "SCHEMATIC", "LIBRARY"].iter().any(|n| root.has(n)) => return None,
-        Some(_) => "has nothing in it",
-        None => "is damaged, or ends too early",
-    };
-    Some(format!("This archive of CADSTAR {what}. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format"))
+        Some(_) => say!("This archive of CADSTAR has nothing in it. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format"),
+        None => say!("This archive of CADSTAR is damaged, or ends too early. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format"),
+    })
 }
 
 /// What the parts and nets are called, for finding the board of a schematic. `None` if it is

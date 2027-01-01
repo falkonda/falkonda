@@ -1,5 +1,6 @@
 //! 3D models, which are inside of the file.
 
+use ecad_say::word;
 use super::{Converter, code};
 use crate::allegro::blocks::{Block, Key, Value};
 use ecad_import::board::Model;
@@ -56,7 +57,7 @@ impl Converter<'_> {
         let solid = self.solids.get(&footprint.trim().to_uppercase()).cloned();
         let Some(solid) = solid else {
             if let Some(name) = named {
-                let text = "3D models that are not in the file, but only named in it";
+                let text = word!("3D models that are not in the file, but only named in it");
                 self.report.item(Level::Lost, text, format!("{name} for {footprint}"));
             }
             return None;

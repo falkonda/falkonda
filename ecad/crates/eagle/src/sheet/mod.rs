@@ -6,6 +6,7 @@ mod page;
 mod scope;
 mod symbol;
 
+use ecad_say::word;
 use check::Connected;
 pub use check::check;
 pub use look::pin_place;
@@ -128,7 +129,7 @@ fn tell_hidden(drawing: &Node, node: &Node, hidden: &HashSet<u32>, report: &mut 
         .list("layers", "layer")
         .filter(|l| used.iter().any(|u| Some(i64::from(*u)) == l.int("number")))
     {
-        let text = "Drawings on layers that are switched off in the original are left out";
+        let text = word!("Drawings on layers that are switched off in the original are left out");
         report.item(Level::Info, text, l.str("name"));
     }
 }
@@ -212,7 +213,7 @@ impl<'a> Artist<'a, '_> {
     fn module(&mut self, n: &'a Node, on: usize) -> Option<Sheet> {
         let name = n.str("module");
         let Some(module) = self.modules.get(name).copied() else {
-            let text = "Modules that are not in the file";
+            let text = word!("Modules that are not in the file");
             self.common.report.item(Level::Lost, text, name);
             return None;
         };
@@ -289,7 +290,7 @@ impl<'a> Artist<'a, '_> {
             append(&mut whole, next);
         }
         if sheets.len() > 1 {
-            let text = "Modules with several sheets have them side by side on one page";
+            let text = word!("Modules with several sheets have them side by side on one page");
             self.common.report.item(Level::Changed, text, name);
         }
         whole.name = self.names.take(name);
