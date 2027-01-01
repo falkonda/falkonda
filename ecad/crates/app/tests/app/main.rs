@@ -55,6 +55,7 @@ mod loose;
 mod make;
 mod many;
 mod make_part;
+mod measured;
 mod newer;
 mod noise;
 mod number;

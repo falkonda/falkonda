@@ -313,8 +313,38 @@ impl App {
         self.tell(say!("{} of {count}: {net} from {from} to {to}, {length}", next + 1), false);
     }
 
+    /// Whether the lines of a net have a colour of their own.
+    pub fn is_colored(&self, net: NetId) -> bool {
+        self.net_colors.1.contains_key(&net)
+    }
+
+    /// Finds out which nets have a colour of their own, by their class.
+    fn color_nets(&mut self) {
+        let Some(board) = self.doc.as_ref().filter(|d| !d.is_schematic()).map(|d| &d.board) else { return };
+        if std::sync::Weak::as_ptr(&self.net_colors.0) == Arc::as_ptr(board) {
+            return;
+        }
+        let mut found = HashMap::new();
+        let classes = ecad_finish::Sizes::of(board).classes();
+        let own: HashMap<&str, theme::Color> = classes
+            .iter()
+            .filter_map(|c| c.color.map(|[r, g, b]| (&*c.name, theme::Color::hex(u32::from_be_bytes([0, r, g, b])))))
+            .collect();
+        if !own.is_empty() {
+            let rules = ecad_rules::Rules::load(board, &ecad_shape::Places::new(board));
+            for n in (1..board.nets.len() as u32).map(NetId) {
+                let color = rules.net_class(n).parts.iter().find_map(|p| own.get(&**p));
+                found.extend(color.map(|c| (n, *c)));
+            }
+        }
+        self.net_colors = (Arc::downgrade(board), found);
+    }
+
     /// Draws a line for each connection that is missing.
     pub(crate) fn loose_lines(&mut self) {
+        if self.loose {
+            self.color_nets();
+        }
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
         let pulls = self.moving.as_ref().filter(|m| !m.copy).map(|m| &m.pulls);
         let mut lines: Vec<([Pt; 2], f32, theme::Color)> = Vec::new();
@@ -345,8 +375,13 @@ impl App {
             for l in loose.lines.iter().filter(is_still) {
                 let bright =
                     nets.contains(&l.net) || l.ends.iter().any(|e| marked.contains(&e.node));
-                let (width, color) =
-                    if bright { (1.5, self.ui.light.fade(0.9)) } else { (1.0, quiet) };
+                let own = self.net_colors.1.get(&l.net);
+                let (width, color) = match (own, bright) {
+                    (Some(c), true) => (2.0, *c),
+                    (Some(c), false) => (1.25, c.fade(if marked.is_empty() && nets.is_empty() { 0.85 } else { 0.45 })),
+                    (None, true) => (1.5, self.ui.light.fade(0.9)),
+                    (None, false) => (1.0, quiet),
+                };
                 lines.push((l.ends.map(|e| e.at), width, color));
             }
         }

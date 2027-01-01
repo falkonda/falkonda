@@ -399,6 +399,7 @@ impl App {
             (self.differs.open, Command::Differs),
             (self.power.open, Command::Simulate),
             (self.live.open, Command::Live),
+            (self.measured.open, Command::Measured),
             (self.switch_on.open, Command::FirstOn),
             (self.remarks.open, Command::Remarks),
             (self.broken.open, Command::Broken),

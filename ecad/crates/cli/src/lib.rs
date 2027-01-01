@@ -63,6 +63,7 @@ mod keep_out;
 mod layers;
 mod layouts;
 mod measure;
+mod measured;
 mod model;
 mod merge;
 mod mistakes;
@@ -209,6 +210,8 @@ ecad: tools for KiCad boards and schematics
       --table FILE.csv          save all values
       --signals                 list the signals that there are
       --netlist                 write the netlist for SPICE instead
+      --measured FILE           lay what was really measured over an analysis over time, with the likely reason for
+                                a difference: other values of parts are tried. --as CH1=/out says where it was
   ecad simulate FILE.cir        the same for a netlist for SPICE (.cir .ckt .sp .spi .spice .net)
   ecad model SCHEMATIC U1 FILE [NAME]
                                 give a part the SPICE model that its maker offers (.lib .mod .cir .sub …): its
@@ -234,6 +237,7 @@ ecad: tools for KiCad boards and schematics
       --netlist --over-time     that of the board when it is plugged in
   ecad first BOARD              the first switch-on of the real board: what to look at, where to measure, what
                                 it should be, and what is probably broken if it is not
+      --measured FILE           take the voltages from a file of an oscilloscope; --as CH1=+3V3 says where it was
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
   ecad case BOARD [CASE.step]   the board in its case: do plugs, buttons, lamps and screens meet their openings, is
@@ -320,7 +324,16 @@ ecad: tools for KiCad boards and schematics
                                 or, for nRF52, RP2040 and ESP32 but the H2, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
+      --measured FILE           lay what was really measured over it, as for `ecad measured`: it is lined up by itself,
+                                the difference is told in numbers with its likely reason, and buses are read out
+      --as CH1=SDA              where a channel was, if its name doesn't say it and it isn't found right
       --netlist                 write the netlist for SPICE
+  ecad measured FILE            what an oscilloscope or a logic analyser saved: levels, frequencies, and what I2C, SPI
+                                and serial ports say. CSV and text files of Rigol, Siglent, Tektronix, Keysight,
+                                Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek and sigrok,
+                                other tables with times, .sr, .vcd and .wav
+      --sampled 1us             the time from one value to the next, if the file doesn't say it
+      --all                     everything that was said on buses
   ecad erc SCHEMATIC            find electrical mistakes
       --errors                  leave out warnings
       --all  --json             add what the project excluded; print for programs
@@ -821,7 +834,7 @@ ecad: tools for KiCad boards and schematics
   ecad rules BOARD              track widths, gaps, vias, net classes and limits, and which board
                                 houses can make them; the router and the check go by them
       NAME=VALUE...             change some, in millimetres, as in track=0.15 gap=0.15 edge=0.3;
-                                for a net class Motor.track=1.5 Motor.nets=\"OUT*,+24V\"
+                                for a net class Motor.track=1.5 Motor.nets=\"OUT*,+24V\" Motor.color=#ff8800
       factory=NAME              take the limits of JLCPCB, PCBWay, \"OSH Park\" or AISLER
       --remove CLASS            its nets are as all others then
   ecad track BOARD FROM TO...   lay a track between pads and points such as U1.3 and 120.5,80, and
@@ -1003,6 +1016,7 @@ pub fn run() -> ExitCode {
         }
         ["simulate", schematic, options @ ..] => simulate::run(schematic, options),
         ["live", board, words @ ..] => live::run(board, words),
+        ["measured", file, options @ ..] => measured::run(file, options),
         ["erc", schematic, options @ ..] => erc::run(schematic, options),
         ["number", schematic, options @ ..] => number::run(schematic, options),
         ["place", schematic, id, place @ ..] => place::run(schematic, id, place),
