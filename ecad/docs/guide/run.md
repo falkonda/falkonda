@@ -203,6 +203,30 @@ As a command, `ecad first board.kicad_pcb` prints all steps, and `ecad first boa
 It breaks each part once in the simulation and compares. So it knows single mistakes, not two at once, and it can be wrong. On a
 board with mains it ends before the power: that is work for somebody who is trained.
 
+## Find out why a board doesn't work
+
+Your board does nothing, and you have a multimeter. **Troubleshoot** (in the list of *Make*) asks for one measurement at a time,
+always the one that tells the most. This comes with the version after 0.8.1.
+
+![Troubleshoot: where to hold the tips, and what is likeliest so far](../pictures/troubleshoot.webp)
+
+1. Say what doesn't work: click the chip, light, plug or switch on the board, or choose **Nothing works at all**.
+2. Both tips of your meter are marked on the board. Type what it shows, such as `3.3`, `4.7k` or `OL`, and press Enter.
+   **Can't get at it** asks for another place.
+3. The list below names the likeliest faults with how sure it is: a joint that isn't soldered, two pads joined, a part that is
+   the wrong way round or has another value, a dead chip. A click on one shows where it is.
+4. **Found it** says what to do.
+
+A reading that doesn't fit the others gets a mark. Click it and measure again. **Practise** hides a fault in your board by chance
+and plays your meter, so you can try it without a broken board.
+
+As a command, `ecad troubleshoot board.kicad_pcb` asks you the same. `ecad troubleshoot board.kicad_pcb fails=D1 +3V3=0.1` tells it
+what you know at once, and `--try 20` hides 20 faults in your board and counts how many it finds.
+
+> It knows one fault at a time, and only what a meter shows while nothing happens: no programs, no data lines. On 20 boards
+> of other people with 400 hidden faults, the real one was among the first three in 342 after at most eight measurements. With a large
+> chip it often only says which chip to look at. A board on the mains is only measured unplugged.
+
 ## Break each part once
 
 **Failure analysis** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a

@@ -87,6 +87,10 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     }
     let now = hunt.judge(&known.seen, &known.read, &known.skips);
     so_far(&board, &hunt, &known, &now);
+    if now.next.is_some_and(|n| hunt.places[n].take.has_power()) && !known.read.iter().any(|r| hunt.places[r.0].take.has_power()) {
+        println!();
+        hunt.feeds.iter().for_each(|f| println!("{f}"));
+    }
     question(&board, &hunt, &now, true);
     Ok(ExitCode::SUCCESS)
 }
@@ -114,8 +118,14 @@ fn key(board: &Board, take: Take) -> String {
 /// Takes one word: what somebody sees, or what a meter shows.
 fn tell(board: &Board, hunt: &Hunt, known: &mut Known, word: &str) -> Result<(), String> {
     let part = |name: &str| {
-        let one = hunt.can_fail.iter().copied().find(|p| board.footprints[*p as usize].reference().eq_ignore_ascii_case(name));
-        one.ok_or_else(|| format!("{name} is no part that one sees working: name a chip, a light, a plug or a switch"))
+        let reference = |p: u32| board.footprints[p as usize].reference();
+        if let Some(one) = hunt.can_fail.iter().copied().find(|p| reference(*p).eq_ignore_ascii_case(name)) {
+            return Ok(one);
+        }
+        let some: Vec<&str> = hunt.can_fail.iter().take(12).map(|p| reference(*p)).collect();
+        let is_there = board.footprints.iter().any(|f| f.reference().eq_ignore_ascii_case(name));
+        let why = if is_there { "nobody sees without a meter whether it works" } else { "there is no such part" };
+        Err(format!("{name}: {why}. Name what doesn't do its job, such as {}", some.join(", ")))
     };
     if word.eq_ignore_ascii_case("nothing") {
         known.seen.push(Seen::Nothing);
@@ -146,10 +156,12 @@ fn tell(board: &Board, hunt: &Hunt, known: &mut Known, word: &str) -> Result<(),
 fn begin(hunt: &Hunt) {
     println!("Before you begin");
     hunt.cautions.iter().for_each(|c| println!("  ! {c}"));
+    if hunt.is_cold {
+        println!("  This board is made for the mains. You only measure while it is unplugged.");
+    }
     if hunt.left_out > 0 {
         println!("  {} faults are only known roughly, as working them all out would take too long.", hunt.left_out);
     }
-    println!();
 }
 
 /// A reading with its unit.
@@ -187,6 +199,10 @@ fn so_far(board: &Board, hunt: &Hunt, known: &Known, now: &Outcome) {
 }
 
 fn suspects(board: &Board, hunt: &Hunt, now: &Outcome, most: usize) {
+    if let Some((part, share)) = hunt.around(now) {
+        let name = board.footprints[part as usize].reference();
+        println!("  {:.0} % of all that fits is at {name}. Look at each of its joints with a magnifier, and go over them with fresh solder.", 100.0 * share);
+    }
     for (i, line) in now.lines.iter().filter(|l| l.share > 0.005).take(most).enumerate() {
         let Some(&first) = line.entries.first() else { continue };
         let entry = &hunt.entries[first];
@@ -245,6 +261,10 @@ fn capital(text: &str) -> String {
     letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
 }
 
+fn is_end(words: &str) -> bool {
+    matches!(words.to_lowercase().as_str(), "end" | "quit" | "exit" | "q")
+}
+
 /// Asks one question after the other.
 fn ask(board: &Board, hunt: &Hunt, known: &mut Known) -> Result<(), String> {
     let mut lines = std::io::stdin().lock().lines();
@@ -258,6 +278,9 @@ fn ask(board: &Board, hunt: &Hunt, known: &mut Known) -> Result<(), String> {
         let Some(words) = answer("What doesn't work? A part such as U3 or D1, `nothing` if nothing works at all, or Enter:") else { return Ok(()) };
         if words.is_empty() {
             break;
+        }
+        if is_end(&words) {
+            return Ok(());
         }
         let word = if words.eq_ignore_ascii_case("nothing") { words } else { format!("fails={words}") };
         match tell(board, hunt, known, &word) {
@@ -294,7 +317,7 @@ fn ask(board: &Board, hunt: &Hunt, known: &mut Known) -> Result<(), String> {
         loop {
             let Some(words) = answer("It shows (or skip, back, end):") else { return Ok(()) };
             match words.to_lowercase().as_str() {
-                "end" | "quit" | "exit" | "q" => return Ok(()),
+                _ if is_end(&words) => return Ok(()),
                 "skip" | "s" => known.skips.push(next),
                 "back" | "b" => drop(known.read.pop()),
                 _ => match reading(&words, hunt.places[next].take) {

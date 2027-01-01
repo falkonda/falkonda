@@ -293,6 +293,7 @@ commands! {
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
+    Troubleshoot "Troubleshoot" "" Make FindFault Board Parts "Your real board doesn't work: a multimeter and a few questions find the fault",
 
     // File
     New "New project…" "Ctrl N" File NewFile Any Nothing "An empty schematic and its board",

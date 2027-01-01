@@ -33,6 +33,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad quality BOARD [OTHER]` | whether the tracks are good for currents and signals, and not only allowed; two boards side by side |
 | `ecad pairs BOARD [NET]` | where one line of a pair falls behind, `--mend` puts it right there; `--zigzag` or `--turn 10` against the glass in the board, `--material` for another one |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
+| `ecad troubleshoot BOARD` | your board doesn't work and you have a multimeter: one measurement at a time, then the likeliest faults; `fails=U3 +3V3=0.1 GND:SDA=47k` says what you know, `--practice` hides a fault to find. Comes with the version after 0.8.1 |
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
 | `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other. Comes with the version after 0.8.0 |
 | `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |

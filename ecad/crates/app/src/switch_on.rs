@@ -17,8 +17,8 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
 
 /// Between lines, and around what belongs together.
-const STEP: f32 = 18.0;
-const GAP: f32 = 8.0;
+pub(crate) const STEP: f32 = 18.0;
+pub(crate) const GAP: f32 = 8.0;
 /// The field for what the meter shows.
 const FIELD: f32 = 96.0;
 /// What is shown around the tips, in nanometres.
@@ -273,7 +273,13 @@ impl App {
             return;
         }
         self.switch_on.shown = Some(self.switch_on.page);
-        let Some(tips) = self.switch_on.tips() else { return };
+        if let Some(tips) = self.switch_on.tips() {
+            self.fly_to_tips(tips);
+        }
+    }
+
+    /// Brings both tips into view.
+    pub(crate) fn fly_to_tips(&mut self, tips: Tips) {
         let (Some((red, is_back)), Some((black, _))) = (self.place_of(tips.red), self.place_of(tips.black)) else { return };
         if is_back != self.camera.flipped() {
             self.camera.flip();
@@ -284,10 +290,12 @@ impl App {
 
     /// Marks where the two tips of the meter go.
     pub(crate) fn mark_tips(&mut self) {
-        if !self.shows_switch_on() || self.in_space() {
-            return;
-        }
-        let Some(tips) = self.switch_on.tips() else { return };
+        let (tips, [plus, minus]) = match (self.shows_switch_on(), self.shows_troubleshoot()) {
+            (true, _) => (self.switch_on.tips(), self.switch_on.leads()),
+            (_, true) => (self.troubleshoot.tips(), leads(Act::Volts)),
+            _ => return,
+        };
+        let Some(tips) = tips.filter(|_| !self.in_space()) else { return };
         let k = self.ui.scale;
         // The names stand on the outer sides, so that they never cover each other or the other tip.
         let across = match (self.place_of(tips.red), self.place_of(tips.black)) {
@@ -297,7 +305,6 @@ impl App {
             }
             _ => 0.0,
         };
-        let [plus, minus] = self.switch_on.leads();
         for (r, words, color) in [(tips.black, minus, BLACK), (tips.red, plus, RED)] {
             let Some((at, is_back)) = self.place_of(r) else { continue };
             let [x, y] = self.camera.to_screen([f64::from(at.x), f64::from(at.y)]).map(|v| v as f32 / k);
@@ -344,9 +351,14 @@ fn between((low, high): (f64, f64), unit: &str) -> Said {
     }
 }
 
-fn capital(words: &str) -> String {
+pub(crate) fn capital(words: &str) -> String {
     let mut letters = words.chars();
     letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
+}
+
+/// Where the two tips of a meter go, in words.
+pub(crate) fn tips_in_words(ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, tips: &Tips) {
+    SwitchOn::places(ui, at, y, doc, tips, leads(Act::Volts));
 }
 
 impl SwitchOn {

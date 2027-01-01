@@ -15,6 +15,8 @@ struct Sum {
     first: usize,
     three: usize,
     part: usize,
+    /// The part that most is at is the right one.
+    at: usize,
     /// Without those that a meter can only see at the joint itself.
     seen: usize,
     seen_three: usize,
@@ -27,7 +29,7 @@ struct Sum {
 impl Sum {
     fn add(&mut self, o: &Sum) {
         for (a, b) in [
-            (&mut self.all, o.all), (&mut self.first, o.first), (&mut self.three, o.three), (&mut self.part, o.part), (&mut self.seen, o.seen),
+            (&mut self.all, o.all), (&mut self.first, o.first), (&mut self.three, o.three), (&mut self.part, o.part), (&mut self.at, o.at), (&mut self.seen, o.seen),
             (&mut self.seen_three, o.seen_three), (&mut self.found, o.found), (&mut self.right, o.right), (&mut self.took, o.took),
         ] {
             *a += b;
@@ -36,7 +38,7 @@ impl Sum {
 
     fn says(&self) -> String {
         let of = |a: usize, b: usize| format!("{a}/{b}");
-        format!("first three {:>8}  first {:>8}  place {:>8}  seen {:>8}  told {:>8}  after {:.1}", of(self.three, self.all), of(self.first, self.all), of(self.part, self.all),
+        format!("first three {:>8}  first {:>8}  place {:>8}  at {:>8}  seen {:>8}  told {:>8}  after {:.1}", of(self.three, self.all), of(self.first, self.all), of(self.part, self.all), of(self.at, self.all),
             of(self.seen_three, self.seen), of(self.right, self.found), self.took as f64 / self.found.max(1) as f64)
     }
 }
@@ -115,6 +117,7 @@ fn main() {
                     let is_right = found.is_some_and(|f| all[f].lines[0].entries.contains(&h.entry));
                     let one = Sum {
                         all: 1, first: usize::from(place == Some(0)), three: usize::from(place.is_some_and(|p| p < 3)), part: usize::from(named),
+                        at: usize::from(end.parts.first().is_some_and(|p| own.parts.iter().take(2).any(|o| o == &p.0))),
                         seen: usize::from(!own.is_unseen), seen_three: usize::from(!own.is_unseen && place.is_some_and(|p| p < 3)),
                         found: usize::from(found.is_some()), right: usize::from(is_right), took: found.unwrap_or(0),
                     };

@@ -353,7 +353,12 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (
         Command::FirstOn,
         &[],
-        &["Bring-up", "Bringup", "Test the board", "Debug the board", "Fault finding", "Troubleshoot", "Multimeter", "Test points", "Board is dead", "Repair a board"],
+        &["Bring-up", "Bringup", "Test the board", "Test points"],
+    ),
+    (
+        Command::Troubleshoot,
+        &[],
+        &["Debug the board", "Fault finding", "Find the fault", "Board is dead", "Doesn't work", "Repair a board", "Multimeter", "Cold solder joint", "Short circuit", "Diagnose"],
     ),
     (
         Command::Live,

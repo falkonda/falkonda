@@ -201,6 +201,7 @@ mod stack;
 mod stand_in;
 pub mod remarks;
 pub mod switch_on;
+pub mod troubleshoot;
 pub mod broken;
 mod cased;
 mod encased;

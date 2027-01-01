@@ -71,6 +71,7 @@ use crate::bends::Bends;
 use crate::ruled::Ruled;
 use crate::remarks::Tab;
 use crate::switch_on::SwitchOn;
+use crate::troubleshoot::Troubleshoot;
 use crate::broken::Broken;
 use crate::encased::Encased;
 use crate::wanted::Wanted;
@@ -209,7 +210,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Troubleshoot | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -229,7 +230,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Troubleshoot | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -456,6 +457,7 @@ pub struct App {
     pub power: Power,
     pub plots: Plots,
     pub switch_on: SwitchOn,
+    pub troubleshoot: Troubleshoot,
     pub remarks: crate::remarks::Panel,
     pub broken: Broken,
     pub(crate) encased: Encased,
@@ -656,6 +658,7 @@ impl App {
             power: Power::default(),
             plots: Plots::default(),
             switch_on: SwitchOn::default(),
+            troubleshoot: Troubleshoot::default(),
             remarks: Default::default(),
             broken: Broken::default(),
             encased: Encased::default(),
@@ -894,6 +897,7 @@ impl App {
         self.forget_power();
         self.forget_plots();
         self.forget_switch_on();
+        self.forget_troubleshoot();
         self.forget_remarks();
         self.forget_broken();
         self.forget_encased();
@@ -1316,6 +1320,7 @@ impl App {
             }
             Command::Simulate => self.power_up_or_not(),
             Command::FirstOn => self.switch_on_or_not(),
+            Command::Troubleshoot => self.troubleshoot_or_not(),
             Command::Remarks => self.remarks_or_not(Tab::Remarks),
             Command::Review => self.remarks_or_not(Tab::Review),
             Command::Broken => self.broken_or_not(),
@@ -1395,7 +1400,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Troubleshoot | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1441,7 +1446,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Troubleshoot | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1584,6 +1589,7 @@ impl App {
         self.look_at_power();
         self.look_at_plots();
         self.look_at_switch_on();
+        self.look_at_troubleshoot();
         self.look_at_remarks();
         self.look_at_broken();
         self.look_at_ages();
@@ -1838,6 +1844,7 @@ impl App {
             || self.ages.is_typing()
             || self.plots.is_typing()
             || self.switch_on.is_typing()
+            || self.troubleshoot.is_typing()
             || self.remarks.is_typing()
             || self.analyzer.is_typing()
             || self.wanted.is_typing()
@@ -1997,7 +2004,7 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.troubleshoot.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_pattern()
@@ -2231,8 +2238,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate, Troubleshoot};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Troubleshoot | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }

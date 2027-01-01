@@ -12,6 +12,7 @@
 | **Lifetime** | Relays, fans, batteries, lamps, LEDs, memories, plugs, capacitors: which goes first, after how many years, and what helps. A part without data is named, not guessed |
 | **ESD and surge** | What a static discharge at a plug or button, or a relay that is switched off, breaks, and the smallest thing that protects it (no replacement for a laboratory) |
 | **Board bring-up** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
+| **Troubleshoot** | A board that doesn't work and a multimeter: one measurement at a time, where to hold the tips, then the likeliest faults in order. Comes with the version after 0.8.1 |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |
 | **In its case** | A case from a STEP file around the board: plugs, buttons, lamps and screens that miss their openings, parts in the way, fingers near the mains, antennas in metal, and how warm it gets inside |
 | **3D** | Real bodies with colours, in any colour of solder mask |

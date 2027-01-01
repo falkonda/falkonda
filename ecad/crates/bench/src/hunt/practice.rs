@@ -176,8 +176,8 @@ impl Hunt {
     fn hide_one(&self, bench: &Bench, dice: &mut Dice) -> Option<Hidden> {
         let cold = Cold::of(bench);
         let most = bench.run_changed(Work::Most, &|_| None, None).ok()?;
-        let fed = bench.starts_with(&most);
-        let mut goods = bench.goods(&fed.unplugged, most).ok()?;
+        // It is fed as the hunt says.
+        let mut goods = bench.goods(&self.unplugged, most).ok()?;
         if !self.is_cold {
             goods.meters[0].extend(bench.lively(&goods.right[0].volts, dice));
         }

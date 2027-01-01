@@ -97,6 +97,7 @@ mod encased;
 mod together;
 mod swap;
 mod switch_on;
+mod troubleshoot;
 mod team;
 mod tiny;
 mod tools;

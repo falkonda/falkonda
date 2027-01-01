@@ -62,6 +62,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Simulate => (3.6, "The brighter, the hotter.", heat),
         Command::Differs => (3.8, "Both versions run, and it says what is different.", versions),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
+        Command::Troubleshoot => (4.8, "Each measurement rules out the most. What is left is the fault.", troubleshoot),
         Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
@@ -954,6 +955,27 @@ fn first_on(s: &mut Stage) {
     }
     let found = s.since(2.4, 0.5);
     s.dot(PLACES[0].0, 11.0, theme::ERROR.fade(0.55 * found));
+}
+
+/// Two measurements, and after each one fewer parts are left that can be it.
+fn troubleshoot(s: &mut Stage) {
+    board(s, BOARD);
+    for (i, p) in PLACES.iter().enumerate() {
+        put(s, i, p.0);
+    }
+    let second = s.since(2.0, 0.5);
+    let [a, b, c] = [PLACES[1].0, PLACES[2].0, PLACES[0].0];
+    let away = 26.0 * (1.0 - s.since(0.3, 0.6));
+    let between = |from: [f32; 2], to: [f32; 2]| [from[0] + (to[0] - from[0]) * second, from[1] + (to[1] - from[1]) * second - away];
+    s.dot(between(a, b), 5.0, Color::hex(0xE5484D));
+    s.dot(between(b, c), 5.0, Color::hex(0x101214));
+    // All may be it, then two, then one.
+    let [first, last] = [s.since(1.3, 0.4), s.since(3.0, 0.4)];
+    s.dot(PLACES[0].0, 11.0, theme::ERROR.fade(0.25 + 0.3 * last));
+    s.dot(PLACES[1].0, 11.0, theme::ERROR.fade(0.25 * (1.0 - last)));
+    s.dot(PLACES[2].0, 11.0, theme::ERROR.fade(0.25 * (1.0 - first)));
+    let left = if s.t > 3.2 { "1 left" } else if s.t > 1.5 { "2 left" } else { "3 left" };
+    s.words([20.0, 80.0], left, 12.0, theme::TEXT);
 }
 
 /// A spectrum on a cable, the limit above which it is too loud, and a coil that brings it below.

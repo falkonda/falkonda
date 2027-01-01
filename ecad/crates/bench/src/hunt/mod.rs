@@ -181,6 +181,8 @@ pub struct Hunt {
     pub can_fail: Vec<u32>,
     /// Faults that were not simulated, to save time.
     pub left_out: usize,
+    /// The sources that it is not fed from, by their elements.
+    unplugged: Vec<usize>,
     /// By entry: what is looked at together, such as all that can be wrong with one part itself.
     lines: Vec<u32>,
     guesses: Vec<Guess>,
@@ -526,7 +528,7 @@ impl Bench<'_> {
         }
         // Places that never show anything else than on a good board tell nothing.
         let (places, changed) = places.into_iter().zip(changed).filter(|p| !p.1.is_empty()).unzip();
-        Ok(Hunt { cautions, feeds, is_cold, places, entries, can_fail, left_out, lines, guesses, changed })
+        Ok(Hunt { cautions, feeds, is_cold, places, entries, can_fail, left_out, unplugged: fed.unplugged, lines, guesses, changed })
     }
 
     /// Where the tips go for ohms between two nets: at parts other than the one between them if they can be reached as well, since

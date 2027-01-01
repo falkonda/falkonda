@@ -7,7 +7,7 @@ use ecad_bench::Act;
 use ecad_board::Board;
 
 /// 5 V, a resistor of 1 kΩ and one of 1 kΩ to ground: 2.5 V in between.
-fn board() -> Board {
+pub fn board() -> Board {
     let part = |lib: &str, name: &str, value: &str, x: f64, nets: [&str; 2]| {
         let pad = |n: usize, y: f64| {
             let net = nets[n - 1];

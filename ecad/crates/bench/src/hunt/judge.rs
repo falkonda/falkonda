@@ -159,6 +159,8 @@ pub struct Outcome {
     pub suspects: Vec<Suspect>,
     /// The same by where to look, the likeliest first.
     pub lines: Vec<Line>,
+    /// How much of what is left is at a part, the most first. With one fault of 80 joints of a chip no joint is likely, but the chip is.
+    pub parts: Vec<(u32, f64)>,
     /// Where to measure next, by its place in [`Hunt::places`]. None if nothing would tell much more.
     pub next: Option<usize>,
     /// Readings that don't fit the likeliest, by their places. They may be slips of the hand.
@@ -289,6 +291,12 @@ impl Hunt {
         (chaos(&total, used + rest) - inside - rest * calm).max(0.0)
     }
 
+    /// The part that most of what is left is at, if that says more than the likeliest line.
+    pub fn around(&self, now: &Outcome) -> Option<(u32, f64)> {
+        let most = now.lines.first().map_or(0.0, |l| l.share);
+        now.parts.first().copied().filter(|p| !now.is_found && p.1 > 0.3 && p.1 > 1.5 * most)
+    }
+
     /// What was read at places, by their places in [`Hunt::places`]. `skips` are places that nobody can get at.
     pub fn judge(&self, seen: &[Seen], read: &[(usize, f64)], skips: &[usize]) -> Outcome {
         let fits = self.fits(seen, read);
@@ -307,6 +315,16 @@ impl Hunt {
             lines[place].entries.push(s.entry);
         }
         lines.sort_by(|a, b| b.share.total_cmp(&a.share));
+        let mut parts: Vec<(u32, f64)> = Vec::new();
+        for s in &suspects {
+            for p in self.entries[s.entry].parts.iter().take(2) {
+                match parts.iter_mut().find(|o| o.0 == *p) {
+                    Some(own) => own.1 += s.share,
+                    None => parts.push((*p, s.share)),
+                }
+            }
+        }
+        parts.sort_by(|a, b| b.1.total_cmp(&a.1));
         let doubted = self.doubted(read, &fits, suspects.first());
         let has_power = read.last().and_then(|r| self.places.get(r.0)).map(|p| p.take.has_power());
         let score = |place: usize| {
@@ -324,7 +342,7 @@ impl Hunt {
         };
         let best = (0..self.places.len()).into_par_iter().map(|p| (score(p), p)).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
         let is_found = lines.first().is_some_and(|s| s.share > SURE);
-        Outcome { suspects, lines, next: best.filter(|b| b.0 > LITTLE).map(|b| b.1), doubted, is_found }
+        Outcome { suspects, lines, parts, next: best.filter(|b| b.0 > LITTLE).map(|b| b.1), doubted, is_found }
     }
 
     /// What is told by reading the same once more, in bits: whether the first one was a slip.
