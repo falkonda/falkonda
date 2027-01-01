@@ -50,7 +50,7 @@ First table: 26 December 2026. Second: 31 December, with the newer router and a 
 
 | Board, 31 December 2026 | Usual | Smallest | Saved | How | KiCad 11, errors and open, usual / smallest |
 | --- | --- | --- | --- | --- | --- |
-| ecc83 | 51 × 36 mm | 49 × 35 mm | 7 % | fine tracks | 0, 0 / 0, 0 |
+| ecc83 | 51 × 36 mm | 48.5 × 34.5 mm | 9 % | closer | 0, 0 / 0, 0 |
 | bmps | 33 × 24 mm | 30 × 21.5 mm | 19 % | fine tracks | 0, 0 / 0, 0 |
 | high-current-power | 34 × 25 mm | 27 × 19.5 mm | 38 % | closer, smaller packages, both sides, fine tracks | 8, 0 / 2, 0 |
 | sidloc-rffe, 4 layers | 37 × 26 mm | 40 × 18.5 mm | 23 % | fine tracks | 0, 0 / 0, 0 |
@@ -58,7 +58,7 @@ First table: 26 December 2026. Second: 31 December, with the newer router and a 
 
 - **Laser vias and vias in pads win nothing on these four** once a size is tried three times: the best board with usual vias is as small or smaller. What holds the size are the parts themselves and the radio lines, not the vias. Both steps stay for boards with fine balls; the board with usual vias always stands beside them.
 - `CHANCES` 3 instead of 1, high-current-power: 27 × 19.5 mm instead of 27.5 × 20 (main of that day: 28 × 20). Time is about the same, 13 minutes on one or two cores.
-- ecc83 was 55.5 × 25.5 mm on 26 December and is 49 × 35 mm with main and with this branch alike, high-current-power was 24.5 × 17.5 mm. What changed in between is not looked into.
+- ecc83 was 55.5 × 25.5 mm on 26 December and is 48.5 × 34.5 mm now (49 × 35 with main of 31 December), high-current-power was 24.5 × 17.5 mm. What changed in between is not looked into.
 - The errors of high-current-power lie between pads of one chip: 0.15 mm, where the project asks for 0.16.
 
 - The usual board of bmps had 2 connections open, a tighter one of the same parts has none: the router's luck still decides there.
