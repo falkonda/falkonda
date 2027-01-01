@@ -28,7 +28,7 @@ struct Piece {
     of: &'static [&'static str],
 }
 
-const PIECES: [Piece; 12] = [
+const PIECES: [Piece; 13] = [
     Piece { name: "KiCad", texts: &["xtask/notices/kicad.txt"], of: &[] },
     Piece {
         name: "Curves, triangles and points in areas after KiCad",
@@ -69,6 +69,11 @@ const PIECES: [Piece; 12] = [
         name: "Triangles after delaunator",
         texts: &["connect/DELAUNATOR-LICENSE"],
         of: &["connect/DELAUNATOR-LICENSE"],
+    },
+    Piece {
+        name: "The program in an ESP32 that writes its flash",
+        texts: &["xtask/notices/esp-flasher-stub.txt"],
+        of: &[],
     },
     Piece {
         name: "Files of the ESP32, ESP32-C3, C6, H2, S2 and S3, by Espressif",

@@ -44,7 +44,7 @@ person with a real board should try each way, `keep` first.
 
 ## Traps
 
-- `probe-rs` and `espflash` are `MIT OR Apache-2.0`, `serialport` is `MPL-2.0`. The loaders that `espflash` brings for the chips are made from code of Espressif.
+- Licences: `probe-rs`, `espflash` and the small program that it runs in the chip are `MIT OR Apache-2.0`, `serialport` is `MPL-2.0`.
 - A chip in its loader doesn't run its program. So the monitor and the watcher let go of the port before something is written, and come back after.
 - The USB port of a program is another one than that of its loader, often with a new name. `talk_after` waits for it.
 - Linux: probes need the rule that `ecad flash rules` prints. Windows: PICOBOOT and DfuSe need the driver WinUSB; an RP2040 then still goes by its drive.
