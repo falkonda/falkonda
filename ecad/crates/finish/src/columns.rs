@@ -52,6 +52,6 @@ pub fn set_columns(board: &Path, columns: &[String]) -> io::Result<()> {
     json[PLACE][KEY] = json!(columns);
     // Never leaves half a file behind.
     let beside = file.with_extension("kicad_pro.new");
-    std::fs::write(&beside, format!("{json:#}\n"))?;
+    ecad_save::write(&beside, format!("{json:#}\n"))?;
     std::fs::rename(beside, file)
 }

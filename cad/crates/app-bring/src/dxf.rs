@@ -1,6 +1,6 @@
 //! DXF files of any version, as text or binary.
 use crate::shape::{Place, Shape, bulged, round};
-use crate::{Drawing, Line, MOST};
+use crate::{Drawing, Line, MOST, Words};
 use app_sketch::Point2;
 use kern_math::{Vec2, Vec3};
 use std::borrow::Cow;
@@ -24,16 +24,18 @@ impl Item<'_> {
 /// Layers whose lines only guide others: dashed, hidden, centre lines.
 fn guides(kind: &str) -> bool { let k = kind.to_ascii_uppercase(); ["DASH", "HIDDEN", "CENTER", "PHANTOM", "DOT", "DIVIDE", "BORDER", "ACAD_ISO"].iter().any(|w| k.contains(w)) && k != "ACAD_ISO01W100" }
 
-struct Layer { name: String, on: bool, help: bool }
+struct Layer { name: String, on: bool, help: bool, width: Option<f64> }
 /// Where things are put, and what those in a block take over from it.
 #[derive(Clone, Copy)]
 struct Here<'a> { at: Place, /** For things of a block on layer 0. */ layer: Option<&'a str>, /** And for those with the kind of line of the block. */ help: bool, deep: u32 }
-struct Reader { out: Drawing, layers: HashMap<String, Layer>, steps: usize }
+struct Reader { out: Drawing, layers: HashMap<String, Layer>, steps: usize, /** Words are wanted too. */ paper: bool }
+/// Thickness in hundredths of a millimetre; what is less than nought means something else.
+fn thick(i: &Item<'_>) -> Option<f64> { i.text(370).and_then(number).filter(|w| *w >= 0.0).map(|w| w / 100.0) }
 
 const EMPTY: &str = "There is nothing drawn in it";
 type Blocks<'a> = HashMap<String, (Point2, Vec<Item<'a>>)>;
 
-pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
+pub fn read(bytes: &[u8], paper: bool) -> Result<Drawing, String> {
     let text;
     let pairs = if bytes.starts_with(b"AutoCAD Binary DXF\r\n\x1a\0") { binary(&bytes[22..]) } else {
         if bytes.starts_with(b"AC10") { return Err("This is a DWG file with another name. Save it as DXF in the program it comes from".into()); }
@@ -48,7 +50,7 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
     if !items.iter().any(|i| i.kind == "SECTION") { return Err("It is no DXF file".into()); }
 
     let (mut section, mut block) = (String::new(), None::<String>);
-    let mut r = Reader { out: Drawing::default(), layers: HashMap::new(), steps: 2_000_000 };
+    let mut r = Reader { out: Drawing::default(), layers: HashMap::new(), steps: 2_000_000, paper };
     let (mut blocks, mut main): (Blocks<'_>, Vec<Item<'_>>) = (HashMap::new(), vec![]);
     let mut inches = None;
     for i in items {
@@ -63,7 +65,7 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
                 }
             }
             ("ENDSEC", _) => section.clear(),
-            ("LAYER", "TABLES") => if let Some(n) = i.text(2) { r.layers.insert(n.to_uppercase(), Layer { name: words(n), on: i.num(62, 7.0) >= 0.0 && i.flag(70) & 1 == 0, help: i.text(6).is_some_and(guides) }); },
+            ("LAYER", "TABLES") => if let Some(n) = i.text(2) { r.layers.insert(n.to_uppercase(), Layer { name: words(n), on: i.num(62, 7.0) >= 0.0 && i.flag(70) & 1 == 0, help: i.text(6).is_some_and(guides), width: thick(&i) }); },
             ("BLOCK", "BLOCKS") => { let n = i.text(2).unwrap_or("").to_uppercase(); blocks.insert(n.clone(), (i.point(10), vec![])); block = Some(n); }
             ("ENDBLK", _) => block = None,
             (_, "BLOCKS") => if let Some(b) = block.as_ref().and_then(|b| blocks.get_mut(b)) { b.1.push(i); },
@@ -74,9 +76,8 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
     // the file does not say its unit, but whether it was drawn in inches
     r.out.inches = r.out.unit.is_none() && inches == Some(true);
     // the paper holds only frames and views of the drawing, unless there is nothing else
-    let paper = |i: &Item<'_>| i.flag(67) == 1;
-    let both = main.iter().all(paper);
-    main.retain(|i| both || !paper(i));
+    let on = |i: &Item<'_>| i.flag(67) == 1;
+    if paper { if main.iter().any(|i| on(i) && i.kind != "VIEWPORT") { main.retain(on); } } else if !main.iter().all(on) { main.retain(|i| !on(i)); }
     r.items(&main, &blocks, Here { at: Place::HERE, layer: None, help: false, deep: 16 });
     if r.steps == 0 || r.out.lines.len() > MOST { return Err(format!("It has more than {MOST} lines. Save only the part that you need")); }
     if r.out.lines.is_empty() && r.out.left.is_empty() { return Err(EMPTY.into()); }
@@ -93,6 +94,37 @@ fn words(s: &str) -> String {
         match c { Some(c) => { o.push(c); rest = &rest[i + 7..]; } None => { o.push_str("\\U+"); rest = &rest[i + 3..]; } }
     }
     o + rest
+}
+
+/// The lines of a text without what says how it looks: `{\fArial|b0;ACME} \H2x;Ltd.\PMill` is `ACME Ltd.` and `Mill`.
+fn plain(s: &str) -> Vec<String> {
+    let s = words(s);
+    let mut out = vec![String::new()];
+    let mut l = s.chars().peekable();
+    // brackets that only hold together what looks alike begin with how it looks; all others are meant
+    let mut held = vec![];
+    while let Some(c) = l.next() {
+        let o = out.last_mut().expect("one line is always there");
+        match c {
+            '%' if l.peek() == Some(&'%') => {
+                l.next();
+                match l.next().map(|c| c.to_ascii_lowercase()) { Some('c') => o.push('⌀'), Some('d') => o.push('°'), Some('p') => o.push('±'), Some('%') => o.push('%'), Some('u' | 'o' | 'k') => {}, Some(k) => { o.push_str("%%"); o.push(k); } None => o.push_str("%%") }
+            }
+            '\\' => match l.next() {
+                Some('P' | 'N' | 'X') => out.push(String::new()),
+                Some('~') => o.push(' '),
+                Some('L' | 'l' | 'O' | 'o' | 'K' | 'k') => {}
+                Some('S') => for c in l.by_ref() { if c == ';' { break; } o.push(if matches!(c, '^' | '#') { '/' } else { c }); },
+                Some('f' | 'F' | 'H' | 'W' | 'Q' | 'T' | 'C' | 'c' | 'A' | 'p') => for c in l.by_ref() { if c == ';' { break; } },
+                Some(c) => o.push(c),
+                None => o.push('\\'),
+            },
+            '{' => { let look = l.peek() == Some(&'\\'); held.push(look); if !look { o.push(c); } }
+            '}' => if held.pop() != Some(true) { o.push(c); },
+            _ => o.push(c),
+        }
+    }
+    out
 }
 
 /// The pairs of a binary file, with numbers as text.
@@ -142,11 +174,17 @@ impl Reader {
             let from = i;
             if e.kind == "POLYLINE" { while i < items.len() && items[i].kind == "VERTEX" { i += 1; } }
             let corners = &items[from..i];
+            // what is filled into the fields of a block follows it
+            let filled = i;
+            if e.kind == "INSERT" { while i < items.len() && items[i].kind == "ATTRIB" { i += 1; } }
+            let filled = &items[filled..i];
             // invisible ones, and what only closes a row
-            if e.flag(60) == 1 || matches!(e.kind.as_ref(), "SEQEND" | "ATTRIB" | "ATTDEF" | "VIEWPORT" | "ACAD_PROXY_ENTITY" | "") { continue; }
+            if e.flag(60) == 1 || matches!(e.kind.as_ref(), "SEQEND" | "ATTRIB" | "VIEWPORT" | "ACAD_PROXY_OBJECT" | "ACAD_PROXY_ENTITY" | "") { continue; }
+            if self.paper && matches!(e.kind.as_ref(), "TEXT" | "MTEXT" | "ATTDEF") { self.words(e, &h.at); continue; }
             let own = e.text(8).unwrap_or("0");
             let layer = if own == "0" { h.layer.unwrap_or(own) } else { own };
             let info = self.layers.get(&layer.to_uppercase());
+            let width = thick(e).or_else(|| info.and_then(|l| l.width));
             let help = match e.text(6) { None | Some("BYLAYER" | "ByLayer") => info.is_some_and(|l| l.help), Some("BYBLOCK" | "ByBlock") => h.help, Some(k) => guides(k) };
             if e.kind == "INSERT" {
                 let Some((base, inner)) = e.text(2).and_then(|n| blocks.get(&n.to_uppercase())) else { self.out.skip("block without its content"); continue };
@@ -160,7 +198,9 @@ impl Reader {
                     if self.steps == 0 { return; }
                     let o = o + x * ((k % nx) as f64 * e.num(44, 0.0)) + y * ((k / nx) as f64 * e.num(45, 0.0));
                     let put = Place { x: x * sx, y: y * sy, o: o - x * (sx * base.x) - y * (sy * base.y) };
+                    let from = self.out.words.len();
                     self.items(inner, blocks, Here { at: at.after(&put), layer: Some(layer), help, deep: h.deep - 1 });
+                    for w in &mut self.out.words[from..] { if let Some(f) = filled.iter().find(|f| w.tag.is_some() && f.text(2) == w.tag.as_deref()) { w.text = plain(f.text(1).unwrap_or("")).join(" "); } }
                 }
                 continue;
             }
@@ -170,7 +210,38 @@ impl Reader {
             let (name, on) = info_of(&self.layers, layer);
             let layer = self.out.layer(&name);
             self.out.layers[layer].shown = on;
-            self.out.lines.extend(l.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help }));
+            self.out.lines.extend(l.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help, width }));
+        }
+    }
+
+    fn words(&mut self, e: &Item<'_>, at: &Place) {
+        let long = e.kind == "MTEXT";
+        let h = e.num(40, 2.5);
+        // where it is held: how far to the right, and how far up of its height
+        let (side, up, from) = if long {
+            let k = (e.num(71, 1.0).clamp(1.0, 9.0) as usize) - 1;
+            ((k % 3) as f64 / 2.0, 1.0 - (k / 3) as f64 / 2.0, e.point(10))
+        } else {
+            let (x, y) = (e.flag(72), e.flag(if e.kind == "ATTDEF" { 74 } else { 73 }).max(e.flag(73)));
+            let other = x != 0 || y != 0;
+            let (side, y, from) = match x { 1 => (0.5, y, 11), 2 => (1.0, y, 11), 4 => (0.5, 2, 11), 3 | 5 => (0.0, y, 10), _ => (0.0, y, if other { 11 } else { 10 }) };
+            (side, match y { 2 => 0.5, 3 => 1.0, _ => 0.0 }, e.point(from))
+        };
+        let turn = if long && e.text(11).is_some() { let d = e.point(11); d.y.atan2(d.x) } else { e.num(50, 0.0).to_radians() };
+        let at = if long { *at } else { at.after(&plane(e)) };
+        let (x, y) = (at.way(Vec2::new(turn.cos(), turn.sin())), at.way(Vec2::new(-turn.sin(), turn.cos())));
+        let t: String = e.codes.iter().filter(|c| c.0 == 3 && long).chain(e.codes.iter().filter(|c| c.0 == 1)).map(|c| c.1.as_ref()).collect();
+        let lines = if long { plain(&t) } else { vec![plain(&t).join(" ")] };
+        let step = h * 5.0 / 3.0 * e.num(44, 1.0);
+        let whole = h + step * (lines.len() as f64 - 1.0);
+        let room = if long { e.num(41, 0.0) } else if matches!(e.flag(72), 3 | 5) { e.point(10).dist(e.point(11)) } else { 0.0 };
+        let tag = (e.kind == "ATTDEF").then(|| e.text(2).unwrap_or("").to_string());
+        for (i, text) in lines.into_iter().enumerate() {
+            if text.trim().is_empty() && tag.is_none() { continue; }
+            let down = up * whole - (whole - h - step * i as f64);
+            let at = at.at(from) - y * down;
+            let w = Words { text: text.trim().into(), tag: tag.clone(), at, side, h: h * y.norm(), turn: x.y.atan2(x.x), room: room * x.norm() };
+            if at.is_finite() && w.h > 0.0 && w.h.is_finite() && w.turn.is_finite() { self.out.words.push(w); }
         }
     }
 

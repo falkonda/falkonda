@@ -2,7 +2,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use ecad_app::install::Reach;
-use ecad_app::{install, start, window};
+use ecad_app::{install, speed, start, window};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -27,7 +27,7 @@ again. A double click on the program installs it too, while its name begins with
 
 fn main() -> ExitCode {
     if std::env::args_os().next().is_some_and(|name| install::is_command(Path::new(&name))) {
-        return ecad_cli::run();
+        return speed::or_command();
     }
     let mut args = std::env::args_os().skip(1).peekable();
     // An AI program that is to work in the window starts it like this.

@@ -1,4 +1,5 @@
 //! Surfaces: along lines, out of faces and flat shapes, sewn together, and made solid.
+use kern_script::kernel::Join;
 use super::*;
 use app_doc::steps::{Extend, Patch, Pick, Ruled, Sew, Sheet, Thicken};
 
@@ -141,8 +142,9 @@ impl Run<'_> {
         let f = self.eng.own(s.id, 0);
         let key = on.iter().fold(Mix::new("patch").num(bulge).int(u32::from(q.smooth)).int(f), |m, (i, e)| e.iter().fold(m.key(self.bodies[*i].key).int(number(e.len())), |m, e| m.int(number(*e)))).done();
         let made = {
-            let rims: Vec<(&Body, &[usize])> = on.iter().map(|(i, e)| (&self.bodies[*i].body, &e[..])).collect();
-            self.op(key, f, |cx| Occt.patch(cx, &rims, &[], q.smooth, bulge))?
+            let join = if q.smooth { Join::Tangent } else { Join::Touch };
+            let rims: Vec<(&Body, &[usize], Join)> = on.iter().map(|(i, e)| (&self.bodies[*i].body, &e[..], join)).collect();
+            self.op(key, f, |cx| Occt.patch(cx, &rims, &[], &[], bulge))?
         };
         self.know_pieces(f, &made)?;
         let around: Vec<usize> = on.keys().copied().filter(|i| self.bodies[*i].body.sheet).collect();

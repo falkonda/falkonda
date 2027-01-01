@@ -112,6 +112,11 @@ impl Versions {
         }
     }
 
+    /// The last change was taken `back`, or made again.
+    pub fn stepped(&mut self, back: bool) {
+        if back { self.went_back() } else { self.now += 1 }
+    }
+
     /// More was added to the last change.
     pub fn became_another(&mut self) {
         if matches!(self.saved, Saved::At(v) if v == self.now) {
@@ -506,7 +511,7 @@ pub(crate) fn middle(r: Rect) -> Pt {
 }
 
 /// Takes the sizes along that measure what was moved, as a part of the last change.
-fn take_along(sizes: &Follow, board: &mut Board, label: &str) {
+pub(crate) fn take_along(sizes: &Follow, board: &mut Board, label: &str) {
     // If it can't be done nothing is changed, and the sizes stay where they were.
     let _ = sizes.go(board, label);
     // What lies around a flexible part and how wide a bend is follows from where they are now.

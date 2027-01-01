@@ -37,13 +37,35 @@ pub struct Drawing {
     pub items: Vec<Item>,
     pub wires: Vec<Vec<At>>,
     /// Name, shape, place and whether the words go to the right.
-    pub ports: Vec<(&'static str, Shape, At, bool)>,
+    pub ports: Vec<(String, Shape, At, bool)>,
     /// Names of nets, and the direction in which their words lead away.
-    pub labels: Vec<(&'static str, At, At)>,
+    pub labels: Vec<(String, At, At)>,
     pub crosses: Vec<At>,
     /// Where the page says that ground has a source. Left out if the design says so already.
     pub ground_flag: Vec<At>,
+    /// Short words above a group of parts.
+    pub heads: Vec<(String, At)>,
     pub words: (String, At),
+}
+
+/// Lines that fit on the page.
+fn wrapped(words: &str) -> String {
+    const LONG: usize = 180;
+    let mut out: Vec<String> = Vec::new();
+    for line in words.lines() {
+        let mut now = String::new();
+        for word in line.split(' ') {
+            if !now.is_empty() && now.chars().count() + word.chars().count() >= LONG {
+                out.push(std::mem::replace(&mut now, " ".into()));
+            }
+            if !now.is_empty() {
+                now.push(' ');
+            }
+            now.push_str(word);
+        }
+        out.push(now);
+    }
+    out.join("\n")
 }
 
 impl Drawing {
@@ -60,8 +82,13 @@ impl Drawing {
         self.items.last_mut().expect("one was just added")
     }
 
+    /// The sign of a supply or of ground, turned so many quarters against the clock.
+    pub fn sign_turned(&mut self, symbol: &'static str, at: At, turns: u8) {
+        self.part(symbol, at, String::new(), "", "", String::new()).turns = turns;
+    }
+
     fn sign(&mut self, symbol: &'static str, at: At) {
-        self.part(symbol, at, String::new(), "", "", String::new());
+        self.sign_turned(symbol, at, 0);
     }
 
     pub fn ground(&mut self, at: At) {
@@ -77,8 +104,8 @@ impl Drawing {
         self.wires.push(points.to_vec());
     }
 
-    pub fn label(&mut self, name: &'static str, at: At, out: At) {
-        self.labels.push((name, at, out));
+    pub fn label(&mut self, name: &str, at: At, out: At) {
+        self.labels.push((name.to_owned(), at, out));
     }
 
     /// An upright part with two pins from `at` to the ground below it.
@@ -112,8 +139,12 @@ impl Drawing {
                 head.push_str(&format!("({name} {})", quoted(&like.doc.text(value))));
             }
         }
-        let far = self.ports.iter().map(|p| p.2.0).max().unwrap_or(0);
-        let paper = if far > 214 { "A3" } else { "A4" };
+        let far = self.ports.iter().map(|p| p.2.0).chain(self.items.iter().map(|i| i.at.0 + 8)).max().unwrap_or(0);
+        let low = self.items.iter().map(|i| i.at.1).max().unwrap_or(0);
+        // Lines of words are 2.06 mm high, and longer ones than the page is wide go on in the next line.
+        let words = wrapped(&self.words.0);
+        let end = self.words.1.1 + words.lines().count() as i32 * 165 / 100;
+        let paper = if far > 214 || low > 125 || end > 150 { "A3" } else { "A4" };
         head.push_str(&format!("(uuid \"{}\")(paper \"{paper}\")(lib_symbols))", new_id()));
         let page = Page::parse(head).map_err(|e| read(e.to_string()))?;
         let mut items = self.items.clone();
@@ -183,10 +214,16 @@ impl Drawing {
             let at = place(*at);
             e.add(&format!("(no_connect (at {} {}))", format_mm(at.x), format_mm(at.y)))?;
         }
+        for (head, at) in &self.heads {
+            let at = place(*at);
+            let (x, y) = (format_mm(at.x), format_mm(at.y));
+            let look = "(effects (font (size 1.5 1.5) (bold yes)) (justify left bottom))";
+            e.add(&format!("(text {} (at {x} {y} 0) {look})", quoted(head)))?;
+        }
         let at = place(self.words.1);
         e.add(&format!(
             "(text {} (at {} {} 0) (effects (font (size 1.27 1.27)) (justify left top)))",
-            quoted(&self.words.0),
+            quoted(&wrapped(&self.words.0)),
             format_mm(at.x),
             format_mm(at.y)
         ))?;

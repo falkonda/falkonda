@@ -14,9 +14,9 @@ const CLOSE: f64 = 0.002;
 
 /// A layer of the file: its name, its color and its sort of line.
 struct Sheet { name: &'static str, color: u32, line: &'static str }
-const LAYERS: [Sheet; 11] = [
+const LAYERS: [Sheet; 12] = [
     Sheet { name: "VISIBLE", color: 7, line: "CONTINUOUS" }, Sheet { name: "HIDDEN", color: 8, line: "HIDDEN" }, Sheet { name: "THIN", color: 8, line: "CONTINUOUS" }, Sheet { name: "CENTRE", color: 1, line: "CENTRE" },
-    Sheet { name: "HATCH", color: 8, line: "CONTINUOUS" }, Sheet { name: "SIZES", color: 5, line: "CONTINUOUS" }, Sheet { name: "FRAME", color: 7, line: "CONTINUOUS" },
+    Sheet { name: "HATCH", color: 8, line: "CONTINUOUS" }, Sheet { name: "SIZES", color: 5, line: "CONTINUOUS" }, Sheet { name: "FRAME", color: 7, line: "CONTINUOUS" }, Sheet { name: "FRAME_THIN", color: 8, line: "CONTINUOUS" },
     Sheet { name: "OUTSIDE", color: 7, line: "CONTINUOUS" }, Sheet { name: "HOLES", color: 1, line: "CONTINUOUS" },
     Sheet { name: "BEND_UP", color: 3, line: "HIDDEN" }, Sheet { name: "BEND_DOWN", color: 6, line: "HIDDEN" },
 ];
@@ -202,7 +202,9 @@ impl Drawing {
         for i in self.items.iter().filter(|i| i.is_finite() && i.layer != Layer::Shade) {
             let on = layer(i.layer);
             match &i.draw {
-                Draw::Line { trace, dash, .. } => {
+                Draw::Line { trace, dash, pen } => {
+                    // this form of the file knows no thickness, so thin lines of the frame lie on a layer of their own
+                    let on = if i.layer == Layer::Frame && *pen < 0.3 { "FRAME_THIN" } else { on };
                     // the file knows two sorts of dashes by itself; on any other layer they are drawn one by one
                     let known = matches!((i.layer, dash), (_, Dash::None) | (Layer::Hidden, Dash::Hidden) | (Layer::Centre, Dash::Chain(_)));
                     if known { w.trace(on, trace); } else { for p in dash.pieces(trace, 1.0) { w.trace(on, &p); } }

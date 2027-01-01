@@ -110,7 +110,7 @@ fn main() {
     let b = build(&p);
     let floors: Vec<Pick> = find(&b, pockets, &|f| matches!(f.side, Side::End(_))).into_iter().map(Pick::Face).collect();
     assert_eq!(floors.len(), 3);
-    add(&mut p, "Round pocket floors", Does::Round(Round { at: floors, r: 3.0.into(), ..Default::default() }));
+    add(&mut p, "Fillet pocket floors", Does::Round(Round { at: floors, r: 3.0.into(), ..Default::default() }));
     let b = build(&p);
     let edges = |b: &Built, f: &dyn Fn(&Face, &Face) -> bool| -> Vec<Pick> {
         let s = &b.bodies[0];
@@ -119,7 +119,7 @@ fn main() {
     // One edge of each side is enough: a round follows where they go on smoothly.
     let outer: Vec<Pick> = [top, bottom].iter().filter_map(|t| edges(&b, &|g, h| g == t && h.step == plate && matches!(h.side, Side::Wall(_))).into_iter().next()).collect();
     assert_eq!(outer.len(), 2);
-    add(&mut p, "Round outer edges", Does::Round(Round { at: outer, r: 2.0.into(), ..Default::default() }));
+    add(&mut p, "Fillet outer edges", Does::Round(Round { at: outer, r: 2.0.into(), ..Default::default() }));
     let b = build(&p);
     let mut bores = vec![];
     for (step, side, on) in [(s1, Side::Seat, top), (s1, Side::Bore, bottom), (s2, Side::Seat, top), (s2, Side::Bore, bottom), (bolts, Side::Seat, top)] { bores.extend(edges(&b, &|g, h| *g == on && h.step == step && h.side == side)); }

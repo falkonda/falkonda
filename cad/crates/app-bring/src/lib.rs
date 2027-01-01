@@ -22,7 +22,21 @@ use kern_math::Point2;
 
 /// A line of the file, and on which layer it lies.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Line { pub shape: Shape, pub layer: usize, /** Dashed or a centre line: it only guides others. */ pub help: bool }
+pub struct Line { pub shape: Shape, pub layer: usize, /** Dashed or a centre line: it only guides others. */ pub help: bool, /** How thick it is on paper in mm, if the file says so. */ pub width: Option<f64> }
+
+/// Words on a frame, see [`sheet`]. Up is up.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Words {
+    pub text: String,
+    /// The name of the field, where it is one that somebody fills in. `text` is then what stands in it so far.
+    pub tag: Option<String>,
+    /// On the line the letters stand on: their left end for a `side` of 0, their middle for 0.5, their right end for 1.
+    pub at: Point2, pub side: f64,
+    /// How high a capital letter is, and how far the line is turned to the left.
+    pub h: f64, pub turn: f64,
+    /// How wide they may get. 0 if the file does not say so.
+    pub room: f64,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer { pub name: String, /** How many lines lie on it. */ pub count: usize, /** The file itself shows it. */ pub shown: bool }
@@ -32,6 +46,8 @@ pub struct Layer { pub name: String, /** How many lines lie on it. */ pub count:
 pub struct Drawing {
     pub lines: Vec<Line>,
     pub layers: Vec<Layer>,
+    /// Only of a frame, see [`sheet`].
+    pub words: Vec<Words>,
     /// How many mm one unit of the file is, if it says so.
     pub unit: Option<f64>,
     /// It does not, but was probably drawn in inches.
@@ -53,8 +69,14 @@ impl Kind {
 }
 
 /// Reads a file. The error is a sentence for the user.
-pub fn read(kind: Kind, bytes: &[u8]) -> Result<Drawing, String> {
-    let mut d = match kind { Kind::Dxf => dxf::read(bytes)?, Kind::Svg => svg::read(bytes)? };
+pub fn read(kind: Kind, bytes: &[u8]) -> Result<Drawing, String> { take(kind, bytes, false) }
+
+/// Reads a sheet of paper with a frame: with its words, and at its place on the paper. What a program keeps on its paper goes before what
+/// is drawn beside it.
+pub fn sheet(kind: Kind, bytes: &[u8]) -> Result<Drawing, String> { take(kind, bytes, true) }
+
+fn take(kind: Kind, bytes: &[u8], paper: bool) -> Result<Drawing, String> {
+    let mut d = match kind { Kind::Dxf => dxf::read(bytes, paper)?, Kind::Svg => svg::read(bytes, paper)? };
     for (what, n) in std::mem::take(&mut d.left) { d.notes.push(if n == 1 { format!("One {what} was left out.") } else { format!("{n} {} were left out.", several(what)) }); }
     if d.lines.is_empty() { return Err(match d.notes.first() { Some(n) => format!("There is nothing in it that a sketch can take. {n}"), None => "There is nothing drawn in it".into() }); }
     if d.lines.len() > MOST { return Err(format!("It has {} lines, and a sketch takes at most {MOST}. Save only the part that you need", d.lines.len())); }

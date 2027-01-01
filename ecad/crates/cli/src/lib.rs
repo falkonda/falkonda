@@ -4,6 +4,7 @@ mod advice;
 mod along;
 mod around;
 mod block;
+mod supply;
 mod buy;
 mod case;
 mod cases;
@@ -20,6 +21,7 @@ mod build;
 mod drawing;
 mod exchange;
 mod diff;
+mod distances;
 mod draw;
 mod earlier;
 mod drc;
@@ -61,6 +63,7 @@ mod keep_out;
 mod layers;
 mod layouts;
 mod measure;
+mod measured;
 mod model;
 mod merge;
 mod mistakes;
@@ -88,6 +91,7 @@ mod script;
 pub mod serve;
 mod bench;
 mod ages;
+mod battery;
 mod broken;
 mod impedance;
 mod live;
@@ -126,8 +130,17 @@ ecad: tools for KiCad boards and schematics
 
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
+  ecad new FOLDER/NAME --with 'ESP32, battery with charger, temperature, small display, two buttons'
+                                a new project with a schematic of finished blocks that is right and joined, and a first
+                                program for the board; `ecad new --blocks` lists what there is
+      --make                    also the board with its tracks, and the files for the factory
+      --cell 2000               what the battery holds, in mAh, else 1000: it sets how fast it is charged
+      --no-program              without the first program (main.py, for MicroPython)
   ecad info PATH...             what is on a board, or what we cannot read on many. Of Gerber files or ODB++:
                                 which file is which layer, and what a board of them would have
+  ecad speed BOARD              how fast the window is on this board: opening, moving, dragging a part with live
+                                checks, undo, copper, 3D. Marks where one would feel a wait; --json; --no-card
+                                without a graphics card. Nothing is changed
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
                                 Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), P-CAD
                                 (.pcb and .sch as ASCII), LTspice (.asc), Sprint-Layout (.lay6),
@@ -198,6 +211,8 @@ ecad: tools for KiCad boards and schematics
       --table FILE.csv          save all values
       --signals                 list the signals that there are
       --netlist                 write the netlist for SPICE instead
+      --measured FILE           lay what was really measured over an analysis over time, with the likely reason for
+                                a difference: other values of parts are tried. --as CH1=/out says where it was
   ecad simulate FILE.cir        the same for a netlist for SPICE (.cir .ckt .sp .spi .spice .net)
   ecad model SCHEMATIC U1 FILE [NAME]
                                 give a part the SPICE model that its maker offers (.lib .mod .cir .sub …): its
@@ -223,6 +238,7 @@ ecad: tools for KiCad boards and schematics
       --netlist --over-time     that of the board when it is plugged in
   ecad first BOARD              the first switch-on of the real board: what to look at, where to measure, what
                                 it should be, and what is probably broken if it is not
+      --measured FILE           take the voltages from a file of an oscilloscope; --as CH1=+3V3 says where it was
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
   ecad case BOARD [CASE.step]   the board in its case: do plugs, buttons, lamps and screens meet their openings, is
@@ -276,6 +292,14 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
       --case [CASE.step]        in its case, where it gets warmer and lasts less long
       --all  --table FILE.csv   all of them; save the list
+  ecad battery BOARD            how long a battery lasts while the board runs its program: what it takes awake, asleep
+                                and while it sends, which part eats the most, and what would help most
+      --battery 'LiPo 1200 mAh' what feeds it, also CR2032 or 3xAA; else its field Capacity
+      --from J2                 the battery, the plug for it, or a net; else the one found
+      --program FILE.elf        if it isn't beside the board; --wifi, --password and --internet, as for `ecad live`
+      --run 60                  watch it for so many seconds at least; else 10, and three rounds of sleep
+      --supply VIN=12           and --load, --around and --variant, as for `ecad simulate`
+      --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1
@@ -301,7 +325,16 @@ ecad: tools for KiCad boards and schematics
                                 or, for nRF52, RP2040 and ESP32 but the H2, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
+      --measured FILE           lay what was really measured over it, as for `ecad measured`: it is lined up by itself,
+                                the difference is told in numbers with its likely reason, and buses are read out
+      --as CH1=SDA              where a channel was, if its name doesn't say it and it isn't found right
       --netlist                 write the netlist for SPICE
+  ecad measured FILE            what an oscilloscope or a logic analyser saved: levels, frequencies, and what I2C, SPI
+                                and serial ports say. CSV and text files of Rigol, Siglent, Tektronix, Keysight,
+                                Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek and sigrok,
+                                other tables with times, .sr, .vcd and .wav
+      --sampled 1us             the time from one value to the next, if the file doesn't say it
+      --all                     everything that was said on buses
   ecad erc SCHEMATIC            find electrical mistakes
       --errors                  leave out warnings
       --all  --json             add what the project excluded; print for programs
@@ -348,6 +381,15 @@ ecad: tools for KiCad boards and schematics
       --chip NAME               take this one of them
       or --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
          [--wish quiet|cool|small|cheap]   the same in numbers
+  ecad supply SCHEMATIC [CHIP]
+                            whether its switched supplies stay calm: the margin of their control loops, and
+                            how far they dip if the load jumps
+      --calm                change the parts at the amplifier so that it is calm
+      --in LOW[-HIGH]  --current AMPS   where the page does not say it
+      --curve               gain and phase over frequency
+      --gm 1160u --power-gm 17 --limit 14.5 --frequency 500k --feedback 0.6
+                            from the data sheet of a chip that is not known here: the transconductance of
+                            its amplifier and from COMP to the current, its peak current limit
   ecad trace SCHEMATIC NET PAGE.kicad_sch
                             draw one signal through all sheets on a page of its own
   ecad place SCHEMATIC LIBRARY:NAME [X Y]
@@ -466,6 +508,7 @@ ecad: tools for KiCad boards and schematics
                                 left, right, top or bottom edge, with the millimetres from its end if
                                 you like; middle; at X Y; front, back; turned ANGLE; or free
                                 (X Y from the upper left corner, y down, to the origin of the footprint).
+                                Or far from U1 20: so many millimetres at least between the two
                                 For two rows of pins that hold one module: 25.4 from U1A, or alone
   ecad heights FILE [front MM] [back MM]
                                 how tall parts may be on a side, and how tall they are. A rule area
@@ -707,6 +750,9 @@ ecad: tools for KiCad boards and schematics
                                 over the board, and what could be better; who placed them does not matter
       --all                     every remark, not only the worst
       --json                    for other programs
+  ecad distances BOARD          what has to stand away from what, how far and why, such as a filter from its
+                                converter or a coil from an antenna, and what it costs if it is too near
+      --json                    for other programs
   ecad mask BOARD COLOR [-o FILE]
                                 the colour of the solder mask: green, red, yellow, blue, white,
                                 black, purple, or your own as #RRGGBB
@@ -789,7 +835,7 @@ ecad: tools for KiCad boards and schematics
   ecad rules BOARD              track widths, gaps, vias, net classes and limits, and which board
                                 houses can make them; the router and the check go by them
       NAME=VALUE...             change some, in millimetres, as in track=0.15 gap=0.15 edge=0.3;
-                                for a net class Motor.track=1.5 Motor.nets=\"OUT*,+24V\"
+                                for a net class Motor.track=1.5 Motor.nets=\"OUT*,+24V\" Motor.color=#ff8800
       factory=NAME              take the limits of JLCPCB, PCBWay, \"OSH Park\" or AISLER
       --remove CLASS            its nets are as all others then
   ecad track BOARD FROM TO...   lay a track between pads and points such as U1.3 and 120.5,80, and
@@ -957,10 +1003,11 @@ pub fn run() -> ExitCode {
         ["info", paths @ ..] if !paths.is_empty() => info::run(paths),
         ["import", words @ ..] if !words.is_empty() => import::run(words),
         ["convert", files @ ..] if !files.is_empty() => convert::run(files),
-        ["new", path] => new::run(path),
+        ["new", path, options @ ..] => new::run(path, options),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
+        ["battery", board, options @ ..] => battery::run(board, options),
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
@@ -970,6 +1017,7 @@ pub fn run() -> ExitCode {
         }
         ["simulate", schematic, options @ ..] => simulate::run(schematic, options),
         ["live", board, words @ ..] => live::run(board, words),
+        ["measured", file, options @ ..] => measured::run(file, options),
         ["erc", schematic, options @ ..] => erc::run(schematic, options),
         ["number", schematic, options @ ..] => number::run(schematic, options),
         ["place", schematic, id, place @ ..] => place::run(schematic, id, place),
@@ -1023,6 +1071,7 @@ pub fn run() -> ExitCode {
         ["why", board, places @ ..] => why::run(board, places),
         ["arrange", board, options @ ..] => arrange::run(board, options),
         ["judge", options @ ..] => judge::run(options),
+        ["distances", board, options @ ..] => distances::run(board, options),
         ["mask", board, color, options @ ..] => mask::run(board, color, options),
         ["repair", board, options @ ..] => repair::run(board, options),
         ["case", board, options @ ..] => case::run(board, options),
@@ -1056,6 +1105,7 @@ pub fn run() -> ExitCode {
             print!("{}", ecad_script::SHEET_GUIDE);
             Ok(ExitCode::SUCCESS)
         }
+        ["speed", ..] => Err("this is about the window, which this small download has not. Get Falkonda itself: its command `ecad` can do it".into()),
         ["script", board, script, options @ ..] => script::run(board, script, options),
         ["tidy", schematic, options @ ..] => tidy::run(schematic, options),
         ["around", schematic, words @ ..] => around::run(schematic, words),
@@ -1076,6 +1126,7 @@ pub fn run() -> ExitCode {
         ["pair", schematic, plus, minus, name] => pair::run(schematic, plus, minus, Some(name)),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),
+        ["supply", words @ ..] => supply::run(words),
         ["repeat", file, options @ ..] => repeat::run(file, options),
         ["mistakes", schematic] => mistakes::run(schematic),
         ["trace", schematic, net, page] => trace::run(schematic, net, page),

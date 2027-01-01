@@ -51,7 +51,7 @@ A switching supply takes its current in blocks. What its capacitors don't delive
 2. Choose whose limit counts: homes, offices or cars.
 3. Look at the filters it offers. They are the smallest ones that are enough, with values and footprints.
 4. Click **Draw it into the schematic**. The filter goes between the plug and the supply. `F8` brings its parts to the board.
-5. Place them at the plug, as far from the converter as it says. A filter that is too near is jumped over by the field.
+5. The automatic placement keeps them far enough from the converter. By hand, place them at the plug, as far away as it says. A filter that is too near is jumped over by the field.
 
 > An estimate, never a pass. Against published measurements it was 3 to 11 dB off in the mean. Only a laboratory can tell.
 

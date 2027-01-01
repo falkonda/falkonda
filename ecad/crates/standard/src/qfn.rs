@@ -5,7 +5,7 @@ use crate::draw::renamed;
 use ecad_package::{Density, Package, Pins, Size};
 
 /// For each pitch, how wide a contact is, and how long.
-const CONTACTS: [(f64, [f64; 2], [f64; 2]); 4] = [
+pub(crate) const CONTACTS: [(f64, [f64; 2], [f64; 2]); 4] = [
     (0.4, [0.15, 0.25], [0.3, 0.5]),
     (0.5, [0.18, 0.3], [0.3, 0.5]),
     (0.65, [0.23, 0.35], [0.45, 0.75]),
@@ -333,9 +333,7 @@ pub(crate) fn all() -> Vec<(String, String)> {
     for &(contacts, body @ [across, down], pitch, kinds) in CHIPS {
         let (_, width, length) =
             CONTACTS.into_iter().find(|(p, ..)| *p == pitch).expect("a pitch of the standard");
-        // A longer side has as many more contacts as fit. A shorter one has as many less.
-        let more = ((down - across) / pitch).round() as i32;
-        let rows = ((contacts as i32 / 2 - more) / 2 + more) as u32;
+        let rows = rows(contacts, body, pitch);
         let same = format!("-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_");
         for &(first, metal) in kinds {
             // QFN and VQFN are both 0.9 mm thick, WQFN 0.75 mm.
@@ -354,6 +352,7 @@ pub(crate) fn all() -> Vec<(String, String)> {
                 model.or_else(|| near.iter().find_map(like)).map(|b| ("Package_DFN_QFN", b));
             out.extend(files(&Look {
                 first,
+                name: None,
                 contacts,
                 body,
                 pitch,
@@ -369,9 +368,17 @@ pub(crate) fn all() -> Vec<(String, String)> {
     out
 }
 
+/// Contacts at the left side: a longer side has as many more as fit, a shorter one has as many less.
+pub(crate) fn rows(contacts: u32, [across, down]: [f64; 2], pitch: f64) -> u32 {
+    let more = ((down - across) / pitch).round() as i32;
+    ((contacts as i32 / 2 - more) / 2 + more) as u32
+}
+
 /// What makes one chip without leads.
 pub(crate) struct Look {
     pub first: &'static str,
+    /// If it is not made of the sizes alone.
+    pub name: Option<&'static str>,
     pub contacts: u32,
     /// Across and down, as the metal.
     pub body: [f64; 2],
@@ -389,9 +396,13 @@ pub(crate) struct Look {
 
 /// Without vias in the metal, and with them.
 pub(crate) fn files(chip: &Look) -> Vec<(String, String)> {
-    let Look { first, contacts, body, pitch, metal, width, length, rows, standard, model } = *chip;
+    let Look { first, contacts, body, pitch, metal, width, length, rows, standard, model, .. } =
+        *chip;
     let ([across, down], [x, y]) = (body, metal);
-    let name = format!("{first}-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_EP{x}x{y}mm");
+    let name = chip.name.map_or_else(
+        || format!("{first}-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_EP{x}x{y}mm"),
+        str::to_owned,
+    );
     let package = Package::NoLead {
         name: first.to_owned(),
         body: body.map(|b| Size::within(b, 0.1)),
@@ -403,7 +414,9 @@ pub(crate) fn files(chip: &Look) -> Vec<(String, String)> {
         middle: Some(metal.map(Size::exact)),
         is_turned: false,
     };
-    let made = package.footprint(Density::Nominal).expect("the sizes above are those of chips");
+    let made = package
+        .footprint(Density::Nominal)
+        .unwrap_or_else(|e| panic!("the sizes of {name} are not those of a chip: {e:?}"));
     let about = format!(
         "{first}, {contacts} contacts, {across} x {down} mm, pitch {pitch} mm, metal of {x} x {y} mm in the middle, \
          JEDEC {standard}, pads by IPC-7351B"

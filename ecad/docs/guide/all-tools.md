@@ -162,12 +162,15 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | --- | --- | --- |
 | **Live simulation** | `F11` | Switch the board on and try it out: buttons, lights, voltages |
 | **SPICE simulation** | `Shift F11` | The circuit in plots: voltages and currents over time and frequency |
+| **Compare with a measurement** |  | Lay the file of your oscilloscope over the simulation: what differs, and why. *After 0.8.0* |
+| **Loop stability** |  | Whether a switched supply stays calm when its load jumps, and parts that calm it. *After 0.8.0* |
 | **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *After 0.8.0* |
 | **Power and thermal analysis** | `F10` | How warm it gets, and where voltage is lost |
 | **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. |
 | **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. |
 | **Failure analysis** | `Alt F12` | Breaks each part once: what dies, and whether your test finds it. |
 | **Lifetime** | `Alt A` | What ages, and when: relays, fans, batteries, lamps, memories. |
+| **Battery life** | `Alt B` | How many days a battery lasts with your real program, and what empties it. *After 0.8.0* |
 | **Network analyzer** | `F12` | Measures antennas, coils and fast lines |
 
 ## Look
@@ -187,7 +190,7 @@ These change only what you see, never the design.
 | **Switch to schematic** | `Tab` | The other half of the project |
 | **Trace signal** | `S` | Follow it through all sheets, from its source to its end |
 | **Next unrouted connection** | `J` | What is not joined yet |
-| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet |
+| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet; in the schematic the lines between equal names (*after 0.8.0*) |
 | **Show front layers** | `1` | Without the back |
 | **Show back layers** | `2` | Without the front |
 | **Show all copper layers** | `3` | Every copper layer and nothing else |

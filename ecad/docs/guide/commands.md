@@ -89,10 +89,12 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | Command | What it does |
 | --- | --- |
 | `ecad new FOLDER/NAME` | a new project: an empty schematic, and an empty board beside it |
+| `ecad new FOLDER/NAME --with "ESP32, temperature"` | a new project with a schematic of finished blocks that are joined; `--make` also makes the board. *After 0.8.0* |
 | `ecad info PATH` | what is on a board |
 | `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, of Gerber files, or of a whole folder of them |
 | `ecad convert FILE` | files of today from those of KiCad 5 and older |
 | `ecad show FILE` | shows it in the window, which goes along with each change |
+| `ecad speed BOARD` | how fast the window is on a board: opening, moving parts, filling, 3D. *After 0.8.0* |
 | `ecad roundtrip PATH` | reads and writes files, and checks that nothing changes |
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |
 | `ecad notices` | whose work is in Falkonda, and the licences |
@@ -110,6 +112,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad feed SCHEMATIC` | which supplies nothing feeds |
 | `ecad block SCHEMATIC ready usb-c` | adds a finished block, such as a USB-C input or a supply; `make`, `keep` and `put` are for blocks of your own |
 | `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. |
+| `ecad supply SCHEMATIC` | whether its switched supplies stay calm when the load jumps; `--calm` puts in better parts, `--curve` lists gain and phase. *After 0.8.0* |
 | `ecad number SCHEMATIC` | gives a number to the parts that have none |
 | `ecad sheets SCHEMATIC` | the pages of a design; `in-order` numbers them 1, 2, 3, and `NAME PAGE` moves one. *After 0.8.0* |
 | `ecad tidy SCHEMATIC` | makes the pages easier to read; what is connected stays the same |
@@ -164,6 +167,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad body BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back`. *After 0.8.0* |
 | `ecad repeat BOARD U1` | lays equal circuits out like the finished one that `U1` is in |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
+| `ecad distances BOARD` | what has to stand away from what, how far and why, and what it costs if it is too near. *After 0.8.0* |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
 | `ecad swap BOARD` | swaps gates, resistors in one case and pins of an FPGA, so that tracks get short. |
 | `ecad names BOARD` | printed names that are wrong, missing or beside another part |
@@ -173,7 +177,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 
 | Command | What it does |
 | --- | --- |
-| `ecad rules BOARD` | widths, gaps, vias, net classes, and who can make them |
+| `ecad rules BOARD` | widths, gaps, vias, net classes and their colours, and who can make them |
 | `ecad widths BOARD` | the layers of the board, and the widths for usual impedances |
 | `ecad route BOARD` | lays the missing tracks |
 | `ecad track BOARD U1.3 J1.2` | one track between pads and points |
@@ -234,7 +238,9 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. |
 | `ecad ages BOARD` | what wears out first, and when. |
+| `ecad battery BOARD` | how many days a battery lasts with the real program, and what would help; `--battery "LiPo 1200 mAh"`, `--program FILE`. *After 0.8.0* |
 | `ecad first BOARD` | the first switch-on of the real board: where to measure, and what is broken |
+| `ecad measured FILE` | what an oscilloscope or logic analyser saved, with its buses as text; `--measured FILE` after `ecad live`, `simulate` or `first` lays it over the simulation. *After 0.8.0* |
 
 ### Files for the factory
 

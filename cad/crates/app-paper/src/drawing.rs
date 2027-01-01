@@ -1,7 +1,7 @@
 //! What is on the paper: lines, letters and filled shapes, each with what it belongs to. x leads right and y down, in millimetres.
 
 use crate::letters::strokes;
-use crate::sheet::{SizeId, ViewId};
+use crate::sheet::{SizeId, TableId, ViewId};
 use crate::once::Of;
 use crate::trace::{Rect, Trace};
 use kern_math::Vec2;
@@ -21,6 +21,8 @@ pub enum Tag {
     /// The line in another view that tells where this section or detail is taken.
     From(ViewId),
     Size(SizeId),
+    /// A table that stands free, and what belongs to it in a view.
+    Table(TableId),
 }
 
 /// Sorts of lines, as they are kept apart in a DXF.
@@ -71,6 +73,7 @@ pub struct Drawing {
     /// Where the views stand, so that one can point at the part through the paper.
     pub views: Vec<crate::draw::Shown>,
     pub sizes: Vec<crate::draw::Measured>,
+    pub tables: Vec<crate::tables::Placed>,
     /// What could not be drawn, and why.
     pub troubles: Vec<crate::stand::Trouble>,
 }

@@ -1,6 +1,7 @@
 //! Opens designs of other programs. What a file is shows in its content, not in its name.
 
 use ecad_board::Board;
+use ecad_geom::Rect;
 use ecad_import::Compound;
 pub use ecad_import::{Import, Level, Note, Report};
 use ecad_schematic::Design;
@@ -297,7 +298,11 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
     let mut report = design.report;
     let board = folder.join(format!("{name}.kicad_pcb"));
     if design.board.as_ref().is_some_and(has_unpoured) {
-        pour(&board)?;
+        let filled = pour(&board)?;
+        if !filled {
+            let text = "Thousands of copper areas lie on top of each other, so they have no copper yet. Filling them can take hours. Fill zones in the window does it";
+            report.add(ecad_import::Level::Lost, text);
+        }
     }
     if design.schematic.is_some() {
         accept_designators(&folder.join(format!("{name}.kicad_sch")), &mut report)?;
@@ -347,14 +352,26 @@ fn has_unpoured(board: &ecad_import::Board) -> bool {
 }
 
 /// Fills the zones that have no copper, such as planes, which other programs store without their
-/// holes. Those that came with copper keep it as it is.
-fn pour(path: &Path) -> io::Result<()> {
+/// holes. Those that came with copper keep it as it is. Gives whether it was done.
+fn pour(path: &Path) -> io::Result<bool> {
     let mut board = Board::open(path).map_err(io::Error::other)?;
+    if is_heaped(&board) {
+        return Ok(false);
+    }
     let mut new = ecad_fill::refill(board.clone());
     let empty = |node| board.zones.iter().any(|z| z.node == node && z.fills.is_empty());
     new.zones.retain(|(node, _)| empty(*node));
     board.edit("Fill zones", |e| new.store(e)).map_err(io::Error::other)?;
-    ecad_save::write(path, board.doc.write(Default::default()))
+    ecad_save::write(path, board.doc.write(Default::default()))?;
+    Ok(true)
+}
+
+/// Whether so many zones lie on each other that filling them would not end soon. Teardrops are thousands too, but each touches few.
+fn is_heaped(board: &Board) -> bool {
+    const MOST_PAIRS: usize = 300_000;
+    let zones: Vec<_> = board.zones.iter().map(|z| (z.layers, Rect::of(z.outline.iter().flat_map(|c| c.points().iter().copied())))).collect();
+    let pairs = zones.iter().enumerate().flat_map(|(i, a)| zones[i + 1..].iter().map(move |b| (a, b)));
+    pairs.filter(|(a, b)| !(a.0 & b.0).is_empty() && a.1.touches(&b.1)).nth(MOST_PAIRS).is_some()
 }
 
 /// A folder that is not there yet.

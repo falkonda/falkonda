@@ -54,6 +54,7 @@ mod settings;
 mod shove;
 mod sketch;
 mod slide;
+mod stack;
 #[cfg(test)]
 mod tests;
 mod together;

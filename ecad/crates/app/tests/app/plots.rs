@@ -11,9 +11,9 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 /// The name, the value, and the nets above and below, 30 mm from one part to the next.
-type Part<'a> = (&'a str, &'a str, [&'a str; 2]);
+pub type Part<'a> = (&'a str, &'a str, [&'a str; 2]);
 
-const DIVIDER: [Part; 3] =
+pub const DIVIDER: [Part; 3] =
     [("R1", "10k", ["+5V", "MID"]), ("R2", "10k", ["MID", "GND"]), ("C1", "100n", ["MID", "GND"])];
 
 fn page(parts: &[Part]) -> String {
@@ -46,7 +46,7 @@ fn page(parts: &[Part]) -> String {
     )
 }
 
-fn open(name: &str, parts: &[Part]) -> (Person, PathBuf) {
+pub fn open(name: &str, parts: &[Part]) -> (Person, PathBuf) {
     let dir = std::env::temp_dir().join(format!("ecad-plots-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("t.kicad_sch");
@@ -134,6 +134,40 @@ fn a_signal_is_put_in_at_the_selected_wire() {
     p.waits_for_plots();
     assert!((p.found().long - 5e-4).abs() < 1e-9, "{}", p.found().long);
     assert_eq!(p.app.plots.trouble(), None);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn heights_and_powers_of_ten_are_chosen_beside_a_plot() {
+    let (mut p, dir) = open("scales", &DIVIDER);
+    p.opens_plots();
+    p.clicks_button("plots view Over time");
+    p.waits_for_plots();
+    p.clicks(67.0, 45.0);
+    p.wait(0.1);
+    p.clicks_button("drive picked");
+    p.waits_for_plots();
+    p.clicks_button("scale Voltage");
+    p.wait(0.1);
+    let (fits, is_tens) = p.app.plots.scale().unwrap();
+    assert!(!is_tens && fits[0] < fits[1]);
+    p.fills_plot("Lowest", "-20 mV");
+    p.fills_plot("Highest", "4 V");
+    p.wait(0.1);
+    assert_eq!(p.app.plots.scale().unwrap(), ([-0.02, 4.0], false));
+    // Below zero there are no powers of ten, so that end goes by what fits.
+    p.clicks_button("scale by tens");
+    p.wait(0.1);
+    let (ends, is_tens) = p.app.plots.scale().unwrap();
+    assert!(is_tens && ends[0] > 0.0 && (ends[1] - 4.0).abs() < 1e-9, "{ends:?}");
+    p.clicks_button("axis by tens");
+    p.wait(0.1);
+    p.clicks_button("scale fits");
+    p.wait(0.1);
+    assert!(!p.app.plots.scale().unwrap().1);
+    p.clicks_button("scale Voltage");
+    p.wait(0.1);
+    assert_eq!(p.app.plots.scale(), None);
     std::fs::remove_dir_all(dir).unwrap();
 }
 

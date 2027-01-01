@@ -5,6 +5,7 @@ use crate::person::Person;
 use ecad_app::app::Command;
 use ecad_app::document::Document;
 use ecad_app::input::Key;
+use ecad_board::NetId;
 use ecad_finish::{ALL_NETS, Limit, Size, Sizes};
 use std::path::PathBuf;
 
@@ -96,6 +97,17 @@ fn a_net_class_for_what_is_selected() {
     p.wait(0.1);
     let own = sizes(&p).classes();
     assert_eq!((own[0].name.as_str(), &own[0].nets[..]), ("Motor", &["/A".to_owned()][..]));
+    // Its lines get a colour, which the others don't have.
+    let net = |p: &Person, name: &str| NetId(p.doc().board.nets.iter().position(|n| *n == *name).unwrap() as u32);
+    let (own, ground) = (net(&p, "/A"), net(&p, "GND"));
+    assert!(!p.app.is_colored(own));
+    p.clicks_button("class color 1");
+    p.wait(0.1);
+    assert_eq!(sizes(&p).classes()[0].color, Some([240, 140, 40]));
+    assert!(p.app.is_colored(own) && !p.app.is_colored(ground));
+    p.clicks_button("class color none");
+    p.wait(0.1);
+    assert!(!p.app.is_colored(own));
     types_into(&mut p, "class track", "0.8");
     p.app.run(Command::Route);
     p.waits_for_tracks();

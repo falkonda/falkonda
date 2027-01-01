@@ -6,7 +6,7 @@
 
 use super::ports::{Drive, Sense};
 use super::world::{Giver, Load};
-use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Stop, Told, Tones};
+use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Spent, Stop, Told, Tones};
 use std::sync::Arc;
 
 /// A pin where something is simulated.
@@ -258,6 +258,51 @@ impl Brain {
         let Meal { charge, until, begun, most, .. } = self.meal;
         let charge = charge + load.amps * (now - until).max(0.0);
         super::Takes { now: load.amps, most, charge, seconds: now - begun }
+    }
+
+    /// Whether it sleeps in a way that a battery notices.
+    pub fn is_quiet(&mut self) -> bool {
+        const LITTLE: f64 = 1e-3;
+        let is_on = self.run.as_ref().is_some_and(|r| r.waits.is_none());
+        is_on && self.core.as_mut().is_some_and(|c| c.sleeps() && c.charge().1 < LITTLE)
+    }
+
+    /// All that it took so far by what it was at, if its supply always had these volts.
+    pub fn spent(&mut self, volts: f64) -> Option<Spent> {
+        let usual = self.chip.facts().grows;
+        let mut spent = self.core.as_mut().filter(|_| self.run.is_some())?.spent();
+        let grows = usual.map_or(1.0, |usual| volts.max(0.0) / usual);
+        spent.charge.iter_mut().for_each(|c| *c *= grows);
+        Some(spent)
+    }
+
+    /// How long it would go on sleeping, up to a limit. None if it is at something else.
+    pub fn rests(&mut self, most: f64) -> Option<f64> {
+        let run = self.run.as_ref()?;
+        if run.waits.is_some() || run.next.is_some() || !self.is_quiet() {
+            return None;
+        }
+        let core = self.core.as_mut()?;
+        let kept = core.keep();
+        let from = core.now();
+        core.run(from + most);
+        let rests = core.now() - from;
+        core.go_back(&kept);
+        Some(rests)
+    }
+
+    /// It sleeps so many seconds that the board never sees.
+    pub fn leap(&mut self, seconds: f64) {
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return };
+        let to = core.now() + seconds;
+        core.run(to);
+        run.begun -= seconds;
+        run.kept = None;
+        if let Some(load) = &self.load {
+            self.meal.charge += load.amps * seconds;
+        }
+        self.meal.begun -= seconds;
+        self.meal.seen = None;
     }
 
     /// The bytes that it is about to send, if it could do so without the edges.

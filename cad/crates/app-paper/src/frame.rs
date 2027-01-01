@@ -4,11 +4,11 @@ use crate::drawing::{Dash, Draw, Item, Layer, Tag, Text};
 use crate::fits::General;
 use crate::letters::text_width;
 use crate::sheet::{Sheet, SizeId, scale_name};
-use crate::size::{Measure, Tolerance};
-use crate::solids::Solids;
-use crate::told::signed;
-use crate::trace::{Rect, Trace};
+use crate::size::{Measure, Size, Tolerance};
+use crate::units::Unit;
 use crate::words::num;
+use crate::solids::Solids;
+use crate::trace::{Rect, Trace};
 use kern_math::Vec2;
 
 /// A field of the title block.
@@ -18,7 +18,7 @@ pub enum Cell { Title, Number, Revision, Material, Mass, Scale, By, Date, Tolera
 const W: f64 = 180.0;
 const H: f64 = 43.0;
 /// How high a row of a table is.
-const ROW: f64 = 7.0;
+pub(crate) const ROW: f64 = 7.0;
 
 impl Cell {
     pub const ALL: [Cell; 13] = [Cell::Title, Cell::Number, Cell::Revision, Cell::Material, Cell::Mass, Cell::Scale, Cell::By, Cell::Date, Cell::Tolerances, Cell::Surfaces, Cell::Edges, Cell::Page, Cell::Angle];
@@ -40,22 +40,26 @@ impl Cell {
 }
 
 /// Collects what belongs to the frame.
-struct Pen<'a> { out: &'a mut Vec<Item>, thin: f64 }
+pub(crate) struct Pen<'a> { pub out: &'a mut Vec<Item>, pub thin: f64 }
 impl Pen<'_> {
-    fn line(&mut self, of: Tag, a: Vec2, b: Vec2, pen: f64) { self.out.push(Item { of, layer: Layer::Frame, draw: Draw::Line { trace: Trace::line(a, b), pen, dash: Dash::None } }); }
-    fn rect(&mut self, of: Tag, r: &Rect, pen: f64) { let p = [r.min, Vec2::new(r.max.x, r.min.y), r.max, Vec2::new(r.min.x, r.max.y)]; for i in 0..4 { self.line(of, p[i], p[(i + 1) % 4], pen); } }
-    fn text(&mut self, of: Tag, at: Vec2, t: &str, h: f64) { if !t.is_empty() { self.out.push(Item { of, layer: Layer::Frame, draw: Draw::Text(Text::new(at, t, h)) }); } }
+    pub(crate) fn line(&mut self, of: Tag, a: Vec2, b: Vec2, pen: f64) { self.out.push(Item { of, layer: Layer::Frame, draw: Draw::Line { trace: Trace::line(a, b), pen, dash: Dash::None } }); }
+    pub(crate) fn rect(&mut self, of: Tag, r: &Rect, pen: f64) { let p = [r.min, Vec2::new(r.max.x, r.min.y), r.max, Vec2::new(r.min.x, r.max.y)]; for i in 0..4 { self.line(of, p[i], p[(i + 1) % 4], pen); } }
+    pub(crate) fn text(&mut self, of: Tag, at: Vec2, t: &str, h: f64) { if !t.is_empty() { self.out.push(Item { of, layer: Layer::Frame, draw: Draw::Text(Text::new(at, t, h)) }); } }
     /// Letters that become smaller when there is not enough room.
-    fn fitted(&mut self, of: Tag, at: Vec2, t: &str, h: f64, room: f64) { let w = text_width(t, h); self.text(of, at, t, if w > room { h * room / w } else { h }); }
+    pub(crate) fn fitted(&mut self, of: Tag, at: Vec2, t: &str, h: f64, room: f64) { let w = text_width(t, h); self.text(of, at, t, if w > room { h * room / w } else { h }); }
 }
 
 impl Sheet {
     /// Inside of the frame.
-    pub(crate) fn inner(&self) -> Rect { let s = self.size(); Rect::new(20.0, 10.0, s.x - 30.0, s.y - 20.0) }
-    /// The title block: always in the lower right corner.
-    pub(crate) fn block(&self) -> Rect { let r = self.inner(); Rect::new(r.max.x - W, r.max.y - H, W, H) }
+    pub(crate) fn inner(&self) -> Rect { if let Some(p) = self.page() { return p.inner; } let s = self.size(); Rect::new(20.0, 10.0, s.x - 30.0, s.y - 20.0) }
+    /// The title block: in the lower right corner, unless somebody drew the frame.
+    pub(crate) fn block(&self) -> Rect { if let Some(b) = self.own_block() { return b; } let (r, h) = (self.inner(), H + self.extra()); Rect::new(r.max.x - W, r.max.y - h, W, h) }
+    /// What stands on the sheet before anything is drawn on it.
+    pub(crate) fn blocks(&self) -> Vec<Rect> { self.page().map_or_else(|| vec![self.block()], |p| p.keep.clone()) }
+    /// The title block with the width that the tables above it have.
+    fn below(&self) -> Rect { let b = self.block(); Rect::new(b.max.x - W, b.min.y, W, b.h()) }
     /// Where a field of the title block lies on the paper, for somebody who wants to write in it.
-    pub fn cell_box(&self, c: Cell) -> Rect { let (x, y, w, h, _) = c.place(); let b = self.block(); Rect::new(b.min.x + x, b.min.y + y, w, h) }
+    pub fn cell_box(&self, c: Cell) -> Rect { let (x, y, w, h, _) = c.place(); let b = self.block(); Rect::new(b.min.x + x, b.max.y - H + y, w, h) }
 
     /// What stands in a field: what was written there, else what the part and the sheet say.
     pub fn cell(&self, c: Cell, all: &Solids) -> String {
@@ -64,9 +68,9 @@ impl Sheet {
         match c {
             Cell::Title => own(&t.title, &|| match &all.all[..] { _ if !all.name.is_empty() => all.name.clone(), [one] => one.name.clone(), _ => String::new() }),
             Cell::Number => t.number.clone(),
-            Cell::Revision => t.revision.clone(),
+            Cell::Revision => own(&t.revision, &|| self.changes.last().map_or(String::new(), |c| c.letter.clone())),
             Cell::Material => own(&t.material, &|| match all.all.first() { Some(f) if all.all.iter().all(|s| s.material == f.material) => f.material.clone(), Some(_) => "See list of parts".into(), None => String::new() }),
-            Cell::Mass => own(&t.mass, &|| { let m: Option<f64> = all.all.iter().map(|s| s.mass).sum(); m.filter(|m| *m > 0.0).map_or(String::new(), mass) }),
+            Cell::Mass => own(&t.mass, &|| { let m: Option<f64> = all.all.iter().map(|s| s.mass).sum(); m.filter(|m| *m > 0.0).map_or(String::new(), |m| self.style().mass(m)) }),
             Cell::Scale if self.list > 0 => String::new(),
             Cell::Scale => {
                 let own = crate::stand::sane(self.scale);
@@ -78,7 +82,14 @@ impl Sheet {
             }
             Cell::By => t.by.clone(),
             Cell::Date => t.date.clone(),
-            Cell::Tolerances => format!("ISO 2768-{}", self.general.letter()),
+            Cell::Tolerances => own(&t.tolerances, &|| if self.unit == Unit::Mm { format!("ISO 2768-{}", self.general.letter()) } else {
+                let (l, turn) = self.general.places();
+                let short = |v: f64| { let t = num(v, 4); t.strip_prefix('0').map(str::to_string).unwrap_or(t) };
+                // those for four decimals only where a size has them
+                let four = self.places == Some(4) || self.sizes.iter().any(|q| q.places == Some(4));
+                let rows: Vec<String> = l.iter().filter(|p| p.0 < 4 || four).map(|(n, v)| format!(".{} ±{}", "X".repeat(*n), short(*v))).collect();
+                format!("{}  ∠ ±{}°", rows.join("  "), short(turn))
+            }),
             Cell::Surfaces => t.surfaces.clone(),
             Cell::Edges => t.edges.clone(),
             Cell::Page => format!("{} of {}, {}", t.page, t.pages.max(t.page), self.paper.name()),
@@ -91,6 +102,14 @@ impl Sheet {
         let s = self.size();
         let k = self.k();
         let (thin, thick) = (0.25 * k, 0.7 * k);
+        if let Some(page) = self.page() {
+            self.own_frame(all, page, out);
+            let (block, mut keep, mut p) = (self.below(), page.keep.clone(), Pen { out, thin });
+            let mut top = block.min.y;
+            if self.list > 0 { keep.push(self.list_page(all, &mut p)); } else if self.parts { let r = self.list(all, &mut p, &block); top = r.min.y; keep.push(r); }
+            if self.fits { keep.extend(self.fit_table(values, &mut p, &block, top, &page.keep)); }
+            return keep;
+        }
         let mut p = Pen { out, thin };
         let (outer, inner) = (Rect::new(15.0, 5.0, s.x - 20.0, s.y - 10.0), self.inner());
         p.rect(Tag::Frame, &outer, thin);
@@ -111,20 +130,26 @@ impl Sheet {
             let t = c.to_string();
             for x in [outer.min.x + 2.5, inner.max.x + 2.5] { p.text(Tag::Frame, Vec2::new(x - 0.5 * text_width(&t, h), y + 0.5 * h), &t, h); }
         }
-        for (a, b) in [(Vec2::new(m.x, 5.0), Vec2::new(m.x, 15.0)), (Vec2::new(m.x, s.y - 15.0), Vec2::new(m.x, s.y - 5.0)), (Vec2::new(15.0, m.y), Vec2::new(25.0, m.y)), (Vec2::new(s.x - 15.0, m.y), Vec2::new(s.x - 5.0, m.y))] {
-            // where the title block or a table begins there, the mark ends at the frame
-            // a list reaches up to the frame, so there they end at it
-            let (a, b) = if self.list == 0 { (a, b) } else if a.y == b.y { if a.x < m.x { (a, Vec2::new(inner.min.x, a.y)) } else { (Vec2::new(inner.max.x, a.y), b) } } else if a.y < m.y { (a, Vec2::new(a.x, inner.min.y)) } else { (a, b) };
-            let b = if b.y > a.y && a.y > m.y { (Vec2::new(m.x, if m.x > self.block().min.x { inner.max.y } else { a.y }), b) } else { (a, b) };
-            p.line(Tag::Frame, b.0, b.1, thick);
-        }
+
         let block = self.block();
         let mut keep = vec![block];
         self.title(all, &mut p, &block, thick);
         let mut top = block.min.y;
         if self.list > 0 { keep.push(self.list_page(all, &mut p)); } else if self.parts { let r = self.list(all, &mut p, &block); top = r.min.y; keep.push(r); }
-        if self.fits { keep.extend(self.table(values, &mut p, &block, top)); }
+        if self.fits { keep.extend(self.fit_table(values, &mut p, &block, top, &[])); }
         keep
+    }
+
+    /// The marks in the middle of every side. Where the title block or a table begins there, they end at the frame.
+    pub(crate) fn middles(&self, keep: &[Rect], out: &mut Vec<Item>) {
+        if self.page().is_some() { return; }
+        let (s, r, k) = (self.size(), self.inner(), self.k());
+        let m = s * 0.5;
+        let mut p = Pen { out, thin: 0.25 * k };
+        for (from, on, d) in [(Vec2::new(m.x, 5.0), Vec2::new(m.x, r.min.y), Vec2::new(0.0, 5.0)), (Vec2::new(m.x, s.y - 5.0), Vec2::new(m.x, r.max.y), Vec2::new(0.0, -5.0)), (Vec2::new(15.0, m.y), Vec2::new(r.min.x, m.y), Vec2::new(5.0, 0.0)), (Vec2::new(s.x - 5.0, m.y), Vec2::new(r.max.x, m.y), Vec2::new(-5.0, 0.0))] {
+            let taken = keep.iter().any(|b| b.meets(&Rect::of([on, on + d])));
+            p.line(Tag::Frame, from, if taken { on } else { on + d }, 0.7 * k);
+        }
     }
 
     fn title(&self, all: &Solids, p: &mut Pen, b: &Rect, thick: f64) {
@@ -134,7 +159,8 @@ impl Sheet {
             // lines between the fields, the outer ones thick
             if r.min.x > b.min.x + 0.1 { p.line(Tag::Frame, r.min, Vec2::new(r.min.x, r.max.y), p.thin); }
             if r.min.y > b.min.y + 0.1 { p.line(Tag::Frame, r.min, Vec2::new(r.max.x, r.min.y), p.thin); }
-            p.text(tag, Vec2::new(r.min.x + 1.6, r.min.y + 3.4), c.label(self.third), 1.8);
+            let label = match (c, self.unit, self.both) { (Cell::Tolerances, Unit::Mm, true) => "General tolerances, sizes in mm [inches]", (Cell::Tolerances, Unit::Inch, true) => "General tolerances, sizes in inches [mm]", (Cell::Tolerances, Unit::Inch, false) => "General tolerances, sizes in inches", _ => c.label(self.third) };
+            p.text(tag, Vec2::new(r.min.x + 1.6, r.min.y + 3.4), label, 1.8);
             let base = r.max.y - if h > 4.0 { 0.5 * (r.h() - 4.5 - h) + 0.6 } else { 3.0 };
             let (t, x) = (self.cell(c, all), r.min.x + 2.0);
             // both have a sign of their own: a surface, and an edge with how much of it is taken off
@@ -146,6 +172,7 @@ impl Sheet {
             p.fitted(tag, Vec2::new(x + lead, base - if c == Cell::Edges && lead > 0.0 { 1.0 } else { 0.0 }), &t, h, r.w() - 4.0 - lead);
             if c == Cell::Angle { self.symbol(p, tag, Vec2::new(r.min.x + 0.5 * r.w(), r.max.y - 5.4)); }
         }
+        self.company(p, b);
         p.line(Tag::Frame, b.min, Vec2::new(b.max.x, b.min.y), thick);
         p.line(Tag::Frame, b.min, Vec2::new(b.min.x, b.max.y), thick);
     }
@@ -172,7 +199,7 @@ impl Sheet {
     }
     /// How many rows stand above each other over the title block, and how many columns of them fit.
     fn list_shape(&self) -> (usize, usize) {
-        let (r, b) = (self.inner(), self.block());
+        let (r, b) = (self.inner(), self.below());
         let air = if self.list > 0 { 6.0 } else { 0.0 };
         ((((b.min.y - r.min.y - air) / ROW).floor() as usize).saturating_sub(1).max(1), ((r.w() / W + 1e-6) as usize).max(1))
     }
@@ -224,27 +251,30 @@ impl Sheet {
             let own: Vec<_> = all.all.iter().filter(|q| q.part == *id && (std::ptr::eq(*q, s) || (q.piece.is_some() && q.piece == s.piece))).collect();
             let kind = if own.iter().all(|q| q.material == s.material) { s.material.clone() } else { "Several".into() };
             let (no, y) = (first + i, low(i + 1) - 1.9);
-            let cells = [(no + 1).to_string(), if s.name.is_empty() { format!("Part {}", no + 1) } else { s.name.clone() }, kind, own.iter().map(|q| q.mass).sum::<Option<f64>>().map_or(String::new(), mass), n.to_string()];
+            let cells = [(no + 1).to_string(), if s.name.is_empty() { format!("Part {}", no + 1) } else { s.name.clone() }, kind, own.iter().map(|q| q.mass).sum::<Option<f64>>().map_or(String::new(), |m| self.style().mass(m)), n.to_string()];
             for (j, t) in cells.iter().enumerate() { p.fitted(Tag::Part(no as u32), Vec2::new(left + X[j] + 2.0, y), t, 3.5, X[j + 1] - X[j] - 4.0); }
         }
     }
 
     /// What the fits on this sheet mean.
-    fn table(&self, values: &[(SizeId, f64)], p: &mut Pen, b: &Rect, top: f64) -> Option<Rect> {
+    fn fit_table(&self, values: &[(SizeId, f64)], p: &mut Pen, b: &Rect, top: f64, taken: &[Rect]) -> Option<Rect> {
         let mut rows: Vec<(String, f64, String, String)> = vec![];
         for q in &self.sizes {
             let Tolerance::Fit { code, .. } = &q.tolerance else { continue };
             let Some(v) = values.iter().find(|v| v.0 == q.id).map(|v| v.1) else { continue };
             let Ok(Some((up, lo))) = q.tolerance.limits(v) else { continue };
-            let name = format!("{}{} {code}", if matches!(q.what, Measure::Hole { .. } | Measure::Diameter { .. }) { "⌀" } else { "" }, num(v, 3));
-            if !rows.iter().any(|r| r.0 == name) { rows.push((name, v, signed(up), signed(lo))); }
+            let sty = self.style_of(q);
+            let n = sty.digits(&q.tolerance, v);
+            let name = format!("{}{} {code}", if matches!(q.what, Measure::Hole { .. } | Measure::Diameter { .. }) { "⌀" } else { "" }, sty.put(v, n));
+            if !rows.iter().any(|r| r.0 == name) { rows.push((name, v, sty.signed(up, n), sty.signed(lo, n))); }
         }
         if rows.is_empty() { return None; }
         rows.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         let (w, h) = (66.0, 7.0 * (rows.len() + 1) as f64);
         // left of the title block, or above it where the sheet is too narrow
         let inner = self.inner();
-        let r = if b.min.x - w >= inner.min.x - 0.1 { Rect::new(b.min.x - w, inner.max.y - h, w, h) } else { Rect::new(b.max.x - w, top - h, w, h) };
+        let left = Rect::new(b.min.x - w, inner.max.y - h, w, h);
+        let r = if left.min.x >= inner.min.x - 0.1 && !taken.iter().any(|t| t.grown(-0.1).meets(&left)) { left } else { Rect::new(b.max.x - w, top - h, w, h) };
         p.rect(Tag::Frame, &r, 0.5 * self.k());
         for i in 1..=rows.len() { let y = r.min.y + 7.0 * i as f64; p.line(Tag::Frame, Vec2::new(r.min.x, y), Vec2::new(r.max.x, y), if i == 1 { 0.5 * self.k() } else { p.thin }); }
         for x in [26.0, 46.0] { p.line(Tag::Frame, Vec2::new(r.min.x + x, r.min.y), Vec2::new(r.min.x + x, r.max.y), p.thin); }
@@ -253,9 +283,20 @@ impl Sheet {
         Some(r)
     }
 
+    /// What is the same on every sheet of a drawing: the title block and its frame, the unit, the angle and the changes.
+    pub fn like(&mut self, o: &Sheet) { (self.title, self.template, self.general, self.third, self.changes, self.unit, self.both, self.places) = (o.title.clone(), o.template.clone(), o.general, o.third, o.changes.clone(), o.unit, o.both, o.places); }
+    /// A length as this sheet writes it, with the decimals of a size if it is one. Without its unit.
+    pub fn length(&self, of: Option<&Size>, mm: f64) -> String { of.map_or(self.style(), |q| self.style_of(q)).len(mm) }
+    /// What a tolerance allows, with as many decimals as it needs and with its unit.
+    pub fn zone(&self, mm: f64) -> String { format!("{} {}", self.style().zone(mm), self.unit.name()) }
     /// What the sheet allows for a length nobody says anything about.
     pub fn allows(&self, length: f64) -> Option<f64> { General::length(self.general, length) }
+    /// How far a length may be off that has no tolerance itself, in millimetres: by how long it is, or in inches by its decimals.
+    pub fn loose(&self, q: &Size, length: f64) -> Option<f64> {
+        if !self.title.tolerances.trim().is_empty() { return None; }
+        if self.unit == Unit::Mm { return self.allows(length); }
+        let n = self.style_of(q).least();
+        self.general.places().0.iter().find(|p| p.0 == n).map(|p| p.1 * Unit::Inch.mm())
+    }
 }
 
-/// Grams, or kilograms from one on.
-fn mass(g: f64) -> String { if g >= 1000.0 { format!("{} kg", num(g / 1000.0, 2)) } else { format!("{} g", num(g, if g < 10.0 { 2 } else { 1 })) } }

@@ -26,6 +26,7 @@ pub mod anneal;
 mod apart;
 pub mod art;
 pub mod cover;
+pub mod distance;
 pub mod edge;
 pub mod fit;
 pub mod frame;
@@ -58,6 +59,7 @@ pub mod wish;
 
 pub use art::{is_art, place_art};
 pub use fit::{Fit, fit};
+pub use distance::{Far, Kept, Why, distances};
 pub use frame::{Form, Outline};
 pub use measure::Report;
 pub use here::Here;
