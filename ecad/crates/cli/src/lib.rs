@@ -4,6 +4,7 @@ mod advice;
 mod along;
 mod around;
 mod block;
+mod supply;
 mod buy;
 mod case;
 mod cases;
@@ -128,6 +129,12 @@ ecad: tools for KiCad boards and schematics
 
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
+  ecad new FOLDER/NAME --with 'ESP32, battery with charger, temperature, small display, two buttons'
+                                a new project with a schematic of finished blocks that is right and joined, and a first
+                                program for the board; `ecad new --blocks` lists what there is
+      --make                    also the board with its tracks, and the files for the factory
+      --cell 2000               what the battery holds, in mAh, else 1000: it sets how fast it is charged
+      --no-program              without the first program (main.py, for MicroPython)
   ecad info PATH...             what is on a board, or what we cannot read on many. Of Gerber files or ODB++:
                                 which file is which layer, and what a board of them would have
   ecad speed BOARD              how fast the window is on this board: opening, moving, dragging a part with live
@@ -360,6 +367,15 @@ ecad: tools for KiCad boards and schematics
       --chip NAME               take this one of them
       or --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
          [--wish quiet|cool|small|cheap]   the same in numbers
+  ecad supply SCHEMATIC [CHIP]
+                            whether its switched supplies stay calm: the margin of their control loops, and
+                            how far they dip if the load jumps
+      --calm                change the parts at the amplifier so that it is calm
+      --in LOW[-HIGH]  --current AMPS   where the page does not say it
+      --curve               gain and phase over frequency
+      --gm 1160u --power-gm 17 --limit 14.5 --frequency 500k --feedback 0.6
+                            from the data sheet of a chip that is not known here: the transconductance of
+                            its amplifier and from COMP to the current, its peak current limit
   ecad trace SCHEMATIC NET PAGE.kicad_sch
                             draw one signal through all sheets on a page of its own
   ecad place SCHEMATIC LIBRARY:NAME [X Y]
@@ -973,7 +989,7 @@ pub fn run() -> ExitCode {
         ["info", paths @ ..] if !paths.is_empty() => info::run(paths),
         ["import", words @ ..] if !words.is_empty() => import::run(words),
         ["convert", files @ ..] if !files.is_empty() => convert::run(files),
-        ["new", path] => new::run(path),
+        ["new", path, options @ ..] => new::run(path, options),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
@@ -1095,6 +1111,7 @@ pub fn run() -> ExitCode {
         ["pair", schematic, plus, minus, name] => pair::run(schematic, plus, minus, Some(name)),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),
+        ["supply", words @ ..] => supply::run(words),
         ["repeat", file, options @ ..] => repeat::run(file, options),
         ["mistakes", schematic] => mistakes::run(schematic),
         ["trace", schematic, net, page] => trace::run(schematic, net, page),

@@ -89,6 +89,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | Command | What it does |
 | --- | --- |
 | `ecad new FOLDER/NAME` | a new project: an empty schematic, and an empty board beside it |
+| `ecad new FOLDER/NAME --with "ESP32, temperature"` | a new project with a schematic of finished blocks that are joined; `--make` also makes the board. *After 0.8.0* |
 | `ecad info PATH` | what is on a board |
 | `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, of Gerber files, or of a whole folder of them |
 | `ecad convert FILE` | files of today from those of KiCad 5 and older |
@@ -111,6 +112,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad feed SCHEMATIC` | which supplies nothing feeds |
 | `ecad block SCHEMATIC ready usb-c` | adds a finished block, such as a USB-C input or a supply; `make`, `keep` and `put` are for blocks of your own |
 | `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. |
+| `ecad supply SCHEMATIC` | whether its switched supplies stay calm when the load jumps; `--calm` puts in better parts, `--curve` lists gain and phase. *After 0.8.0* |
 | `ecad number SCHEMATIC` | gives a number to the parts that have none |
 | `ecad sheets SCHEMATIC` | the pages of a design; `in-order` numbers them 1, 2, 3, and `NAME PAGE` moves one. *After 0.8.0* |
 | `ecad tidy SCHEMATIC` | makes the pages easier to read; what is connected stays the same |

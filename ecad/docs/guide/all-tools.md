@@ -162,6 +162,7 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | --- | --- | --- |
 | **Live simulation** | `F11` | Switch the board on and try it out: buttons, lights, voltages |
 | **SPICE simulation** | `Shift F11` | The circuit in plots: voltages and currents over time and frequency |
+| **Loop stability** |  | Whether a switched supply stays calm when its load jumps, and parts that calm it. *After 0.8.0* |
 | **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *After 0.8.0* |
 | **Power and thermal analysis** | `F10` | How warm it gets, and where voltage is lost |
 | **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. |
