@@ -17,6 +17,19 @@ the last commit if the project is in git.
 Press **Compare with something else** for any earlier save, any commit of git, or **Another file**, such as the one that
 a colleague sent.
 
+## Compare with what a factory got
+
+This comes with the version after 0.7.0.
+
+Is the board that lies here the one that was ordered? Open it, press *Check → Compare versions*, **Compare with something else**,
+then **Another file**, and choose the zip that went to the factory, or one of its Gerber files. The others beside it come along.
+
+Falkonda makes the files of your board as it is now and lays both on each other: all copper, the solder mask, the paste, the
+printing and every hole. Each place that differs is one line with its size. Green is only on yours, red is only in the files.
+What is narrower than 0.005 mm counts as the same, as programs round.
+
+For two sets of files, without any board: `ecad diff old.zip new.zip`.
+
 ## See what the board does differently
 
 For a board, **What it does** stands above that list. *Simulate → Compare versions* leads there, too. Falkonda powers up both versions in simulation and says what is different:
@@ -80,6 +93,11 @@ ecad diff board.kicad_pcb --git v1.0       # since a commit, a tag or a branch
 ecad diff old.kicad_pcb new.kicad_pcb      # between two files
 ecad diff old.kicad_pcb new.kicad_pcb --does   # and what the new one does differently
 ecad merge before.kicad_pcb mine.kicad_pcb theirs.kicad_pcb -o both.kicad_pcb
+```
+
+```sh
+ecad diff board.kicad_pcb sent.zip         # a board and what the factory got
+ecad diff old.zip new.zip                  # two sets of Gerber files or ODB++
 ```
 
 `--does` also works with `--git` and `--back`. `--supply +5V=9`, `--load U1=80m`, `--around 40` and `--wind 1` tell the

@@ -83,7 +83,7 @@ impl Enclose for Box {
     fn shell(&self, body: &Body) -> Shell {
         let face = Face { gap: 5.0, to: 0, sees: [0; 4], glows: 0.9, is_out: false };
         let area = 6.0 * self.0 * self.0 * 1e6;
-        let skin = Skin { lump: 0, area, up: 0.0, gap: 5.0, glows: 0.9, passes: 2.0, long: self.0, sees: [0; 4], is_shut: false };
+        let skin = Skin { lump: 0, area, up: 0.0, gap: 5.0, glows: 0.9, passes: 2.0, long: self.0, sees: [0; 4], is_shut: false, is_other: false, near: ecad_heat::shell::NONE };
         let faces = [(); 2].map(|_| vec![face; body.numbered().len()]);
         Shell { count: 1, faces, inner: vec![skin], outer: vec![skin], front: 1.0, stands: self.0, ..Shell::default() }
     }

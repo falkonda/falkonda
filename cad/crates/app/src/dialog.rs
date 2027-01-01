@@ -34,6 +34,11 @@ pub fn save(a: &mut App, title: &str, name: &str, kind: (&str, &str), then: impl
     });
 }
 
+/// Asks for the program of a processor, first in this folder.
+pub fn program(a: &mut App, chip: &str, folder: Option<PathBuf>, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    ask(a, Ask { title: format!("Program for {chip}"), name: None, kinds: vec![("Programs".into(), ["elf", "hex", "bin", "uf2", "py"].map(String::from).to_vec())], folder }, then);
+}
+
 /// Asks for a photo.
 pub fn photo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
@@ -50,6 +55,12 @@ pub fn drawing(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'stati
 pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
     ask(a, Ask { title: "Choose a picture".into(), name: None, kinds: vec![("Pictures".into(), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
+/// Asks for the sign of a company.
+pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose the logo".into(), name: None, kinds: vec![("Pictures and drawings".into(), crate::base::ENDS.iter().chain(&app_bring::Kind::ENDS).map(|e| e.to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for music.
@@ -93,12 +104,14 @@ impl App {
     pub fn open_folder(&mut self, p: &Path) { self.show_place(p.to_path_buf(), false); }
     /// Opens a page of the web in the browser.
     pub fn open_page(&mut self, url: &str) {
+        if self.unseen { return; }
         let u = url.to_string();
         self.worker.later(move |_| { let r = system::show(Path::new(&u), false); move |a: &mut App| if let Err(e) = r { a.tell(&format!("The page cannot be opened: {e}"), Some(("Copy its address", act(move |a| a.clip = Some(u.clone()))))); } });
     }
     /// Opens the folder a file lies in, with the file picked.
     pub fn show_file(&mut self, p: &Path) { self.show_place(p.to_path_buf(), true); }
     fn show_place(&mut self, p: PathBuf, file: bool) {
+        if self.unseen { return; }
         self.worker.later(move |_| { let r = system::show(&p, file); move |a: &mut App| if let Err(e) = r { let q = p.clone(); a.tell(&format!("The folder cannot be shown: {e}"), Some(("Copy its path", act(move |a| a.clip = Some(q.to_string_lossy().into_owned()))))); } });
     }
 }

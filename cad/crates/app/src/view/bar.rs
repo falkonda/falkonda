@@ -99,6 +99,7 @@ pub fn strip(v: &mut V<'_>) -> El {
     if a.test().is_some() { return super::trial::strip(v, r, &tool, &rule); }
     if a.laid().is_some() { return super::metal::strip(v, r, &tool, &rule); }
     if a.prints().is_some() { return super::print::strip(v, r, &tool, &rule); }
+    if a.mills().is_some() { return super::mill::strip(v, r, &tool, &rule); }
     if w.asm.is_some() { return crate::asm::stage::strip(v, r, &tool, &rule); }
     let open = w.tool.as_ref().map(|t| t.id);
     // what fits, from the most used tool to the least used
@@ -117,25 +118,39 @@ pub fn strip(v: &mut V<'_>) -> El {
 /// The name of the part and what is saved, with undo and redo beside it.
 pub fn name_block(v: &V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
-    let state = if a.file.failed.is_some() { ("Not saved", t.red) } else if a.file.at.is_some() || a.file.busy { ("Saving", t.ink3) } else if a.file.path.is_some() { ("Saved on this computer", t.ink3) } else { ("Nothing to save yet", t.ink3) };
+    let state = if a.file.failed.is_some() { ("Not saved", t.red) } else if a.file.at.is_some() || a.file.busy { ("Saving", t.ink3) } else if a.file.path.is_some() { ("Saved", t.ink3) } else { ("Nothing to save yet", t.ink3) };
     let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Part)) { super::left::naming(v).w(170.0) } else {
         col().id("doc").shrink(1.0).pads(4.0, 8.0, 4.0, 8.0).round(R2).hover(t.hover).press(t.press).cursor(Cursor::Hand).click(act(|a| a.part_menu(key("doc")))).kid(row().gap(4.0).kid(text(w.part.name.clone(), size(16.5).weight(600)).high(1.2).shrink(1.0)).kid(icon("down", 15.0).ink(t.ink3))).kid(line(state.0, size(13.0), state.1))
     };
+    // the same word in the same place as beside a circuit board
+    let file = row().id("file").h(32.0).shrink(0.0).pad(8.0, 0.0).round(R2).ink(t.ink2).hover(t.hover).hover_ink(t.ink).press(t.press).cursor(Cursor::Hand).click(act(|a| a.file_menu(key("file")))).kid(text("File", body())).tip("File", "", "New, open, save, export, settings and help");
     let holds = w.holds();
     // a sketch goes back step by step, but never past the point where it was opened
     let (back, on) = if w.sketch.is_some() { (a.sketch_can_undo(), a.sketch_can_redo()) } else { (holds || w.past.can_undo(), !holds && w.past.can_redo()) };
-    row().w(LEFT - 16.0).shrink(0.0).gap(2.0).kid(row().grow(1.0).kid(name))
+    row().w(LEFT - 16.0).shrink(0.0).gap(2.0).kid(file).kid(row().grow(1.0).shrink(1.0).kid(name))
         .kid(off(ib(t, "undo", false, act(|a| a.undo())), !back).tip(if holds { "Leave the tool" } else { "Undo" }, "Ctrl Z", "")).kid(off(ib(t, "redo", false, act(|a| a.redo())), !on).tip("Redo", "Ctrl Y", ""))
 }
 
 impl App {
+    /// Everything about whole files, and what one looks for there: settings and help.
+    pub fn file_menu(&mut self, k: u64) {
+        let Some(w) = self.work() else { return };
+        let asm = w.asm.is_some();
+        let mut l = vec![entry(Some("part"), "New part", act(|a| a.new_part())).key("Ctrl N"), entry(Some("asm"), "New assembly", act(|a| a.new_assembly(None))),
+            entry(Some("import"), if asm { "Import as a part" } else { "Import into this part" }, act(|a| a.open_dialog())).key("Ctrl O"), divider(),
+            entry(Some("folder"), "Save as", act(|a| a.save_as())).key("Ctrl Shift S"), entry(Some("export"), "Export", act(|a| a.open_export())).key("Ctrl E")];
+        l.extend([self.versions_entry(k), divider()]);
+        l.push(entry(Some("settings"), "Settings", act(|a| a.sheet = Some(Sheet::Settings("look")))).key("Ctrl ,"));
+        l.push(entry(Some("book"), "Guides", act(|a| a.open_manual())).key("F1"));
+        l.push(entry(Some("mark"), "All projects", act(|a| a.go(None))));
+        self.open_menu(To::Key(k), Side::Below, l);
+    }
+    fn versions_entry(&self, k: u64) -> Entry { let none = self.versions().is_empty(); entry(Some("history"), "Versions", act(move |a| a.versions_menu(k))).off(none).hint(if none { "None yet" } else { "" }) }
+    /// What can be done with the open part itself.
     pub fn part_menu(&mut self, k: u64) {
         let Some(w) = self.work() else { return };
         let id = w.id;
-        let mut l = vec![entry(Some("text"), "Rename", act(|a| a.rename(Named::Part))).key("F2"), entry(Some("copy"), "Make a copy", act(|a| a.copy_part())), entry(Some("import"), if w.asm.is_some() { "Insert a file as a part" } else { "Bring a file into this part" }, act(|a| a.open_dialog())).key("Ctrl O"), divider(),
-            entry(Some("folder"), "Save it elsewhere", act(|a| a.save_as())).key("Ctrl Shift S")];
-        let old = self.versions();
-        l.push(entry(Some("history"), "Versions", act(move |a| a.versions_menu(k))).off(old.is_empty()).hint(if old.is_empty() { "None yet" } else { "" }));
+        let mut l = vec![entry(Some("text"), "Rename", act(|a| a.rename(Named::Part))).key("F2"), entry(Some("copy"), "Make a copy", act(|a| a.copy_part())), self.versions_entry(k)];
         if self.works.len() > 1 { l.push(divider()); l.push(entry(Some("trash"), if w.asm.is_some() { "Delete this assembly" } else { "Delete this part" }, act(move |a| a.delete_part(id)))); }
         self.open_menu(To::Key(k), Side::Below, l);
     }
@@ -156,6 +171,7 @@ pub fn foot(v: &mut V<'_>) -> El {
     let state = if let Some(o) = over { text(o, small()).ink(t.ink2) }
         else if bad > 0 && w.have == w.no { row().gap(5.0).kid(icon("warn", 16.0).ink(t.red)).kid(text(if bad == 1 { "One step does not fit".to_string() } else { format!("{bad} steps do not fit") }, small()).ink(t.red)).cursor(Cursor::Hand).click(act(|a| a.show_trouble())) }
         else if a.worker.building() && a.clock - w.touched > 250.0 { text("Building", small()).ink(t.ink3) }
+        else if let Some(s) = super::mill::foot(a) { text(s, small().even()).ink(t.ink3) }
         else if let Some(s) = super::print::foot(a) { text(s, small().even()).ink(t.ink3) }
         else if let Some(b) = &w.built { text(if w.part.steps.is_empty() { String::new() } else { format!("Rebuilt in {} ms", fmt(b.ms, if b.ms < 100.0 { 1 } else { 0 })) }, small().even()).ink(t.ink3) } else { row() };
     let e = row().pad(14.0, 0.0).gap(16.0).kid(marked(&crate::keys::said(&hint), small(), t.ink3, t.ink2).shrink(1.0));
@@ -171,6 +187,7 @@ fn hint_line(a: &App, w: &Work) -> String {
     if a.test().is_some() && a.live.is_none() && w.tool.is_none() { return super::trial::hint(a); }
     if a.laid().is_some() && a.live.is_none() { return super::metal::hint(a); }
     if a.prints().is_some() && a.live.is_none() { return super::print::hint(a); }
+    if a.mills().is_some() && a.live.is_none() { return super::mill::hint(a); }
     if w.asm.is_some() && w.tool.is_none() && a.live.is_none() { return crate::asm::stage::hint(a); }
     if let Some(l) = &a.live { return if l.moving { "**Pull away** for finer steps, **Esc** puts it back".into() } else { "**Up and down** one step, **Shift** ten, **Alt** a tenth".into() }; }
     if a.held.is_some() { return "**Move away** from the line for finer steps, **Esc** puts it back".into(); }

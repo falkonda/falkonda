@@ -85,7 +85,7 @@ const MORE: [&str; 6] = [
 ];
 
 /// The same by the names of their makers. As many balls as places: the grid is full.
-const MAKERS: [&str; 43] = [
+const MAKERS: [&str; 44] = [
     "Micron_FBGA-78_7.5x10.6mm_Layout9x13_P0.8mm",
     "Micron_FBGA-78_8x10.5mm_Layout9x13_P0.8mm",
     "Micron_FBGA-78_9x10.5mm_Layout9x13_P0.8mm",
@@ -116,6 +116,7 @@ const MAKERS: [&str; 43] = [
     "TFBGA-48_6x10mm_Layout6x8_P0.75mm",
     "Texas_BGA-289_15x15mm_Layout17x17_P0.8mm",
     "Texas_DSBGA-12_2.11x1.61mm_Layout4x3_P0.5mm",
+    "Texas_DSBGA-12_1.61x2.11mm_Layout3x4_P0.5mm",
     "Texas_DSBGA-28_1.9x3mm_Layout4x7_P0.4mm",
     "Texas_DSBGA-49_3.33x3.488mm_Layout7x7_P0.4mm",
     "Texas_DSBGA-4_1.46x0.99mm_Layout2x2_P0.5mm",
@@ -187,7 +188,7 @@ const XILINX: [(&str, f64, usize, f64); 38] = [
 ];
 
 /// Those whose 3D body the program has. The others get one that is estimated.
-const WITH_BODY: [&str; 54] = [
+const WITH_BODY: [&str; 55] = [
     "DiodesInc_GEA20_WLCSP-20_1.7x2.1mm_Layout4x5_P0.4mm",
     "NXP_SOT1444-5_WLCSP-49_3.44x3.44mm_Layout7x7_P0.4mm",
     "NXP_SOT1450-2_WLCSP-100_5.07x5.07mm_Layout10x10_P0.5mm",
@@ -237,6 +238,7 @@ const WITH_BODY: [&str; 54] = [
     "NXP_VFBGA-42_2.6x3mm_Layout6x7_P0.4mm",
     "Texas_BGA-289_15x15mm_Layout17x17_P0.8mm",
     "Texas_DSBGA-12_2.11x1.61mm_Layout4x3_P0.5mm",
+    "Texas_DSBGA-12_1.61x2.11mm_Layout3x4_P0.5mm",
     "Texas_DSBGA-49_3.33x3.488mm_Layout7x7_P0.4mm",
     "Texas_DSBGA-4_1.46x0.99mm_Layout2x2_P0.5mm",
     "Texas_DSBGA-8_0.705x1.468mm_Layout2x4_P0.4mm",

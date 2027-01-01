@@ -253,7 +253,7 @@ fn straight(t: &mut Topology, face: usize, n: usize, p: Vec3, q: Vec3, middle: O
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use crate::solid::{Measure, Solids};
     use cadmpeg_ir::{Codec, DecodeOptions, brep::Topology};
     use kern_occt::Occt;
@@ -261,7 +261,7 @@ mod tests {
     use std::f64::consts::PI;
 
     #[track_caller]
-    fn sound(t: &Topology) -> f64 {
+    pub fn sound(t: &Topology) -> f64 {
         let solids = Solids::default();
         let ids: Vec<_> = t.bodies.iter().map(|b| b.id.clone()).collect();
         let (good, lost, _) = solids.read(t, &ids);
@@ -272,23 +272,26 @@ mod tests {
     }
     fn file(n: &str) -> Topology { crate::decode(&std::fs::read(format!("{}/tests/data/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap().1.ir().geometry.clone() }
 
-    /// A cone on a base whose rim has two edges. Its tip is only a corner in the face.
-    #[test]
-    fn a_tip_gets_its_line() {
+    /// A solid 3 wide on a flat base, whose rim has two edges. STEP numbers from 100 on are free for its round face.
+    pub fn cap(round: &str, rims: &str, tip: Option<f64>) -> Topology {
         let step = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;
 #1=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));\n#2=(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.));\n#3=(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT());
 #4=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-6),#1,'distance_accuracy_value','');\n#5=(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#4)) GLOBAL_UNIT_ASSIGNED_CONTEXT((#1,#2,#3)) REPRESENTATION_CONTEXT('',''));
 #6=CARTESIAN_POINT('',(0.,0.,0.));\n#7=DIRECTION('',(0.,0.,1.));\n#8=DIRECTION('',(1.,0.,0.));\n#9=DIRECTION('',(0.,0.,-1.));\n#10=AXIS2_PLACEMENT_3D('',#6,#7,#8);\n#11=AXIS2_PLACEMENT_3D('',#6,#9,#8);
-#12=CARTESIAN_POINT('',(3.,0.,0.));\n#13=CARTESIAN_POINT('',(-3.,0.,0.));\n#14=CARTESIAN_POINT('',(0.,0.,3.));\n#15=VERTEX_POINT('',#12);\n#16=VERTEX_POINT('',#13);\n#17=VERTEX_POINT('',#14);
-#18=CIRCLE('',#10,3.);\n#19=EDGE_CURVE('',#15,#16,#18,.T.);\n#20=EDGE_CURVE('',#16,#15,#18,.T.);
+#12=CARTESIAN_POINT('',(3.,0.,0.));\n#13=CARTESIAN_POINT('',(-3.,0.,0.));\n#14=CARTESIAN_POINT('',(0.,0.,TIP));\n#15=VERTEX_POINT('',#12);\n#16=VERTEX_POINT('',#13);\n#17=VERTEX_POINT('',#14);
+RIMS\n#19=EDGE_CURVE('',#15,#16,#18,.T.);\n#20=EDGE_CURVE('',#16,#15,#98,.T.);
 #21=ORIENTED_EDGE('',*,*,#19,.T.);\n#22=ORIENTED_EDGE('',*,*,#20,.T.);\n#23=EDGE_LOOP('',(#21,#22));\n#24=FACE_BOUND('',#23,.T.);\n#25=VERTEX_LOOP('',#17);\n#26=FACE_BOUND('',#25,.T.);
-#27=CONICAL_SURFACE('',#11,3.,0.7853981633974483);\n#28=ADVANCED_FACE('',(#24,#26),#27,.T.);
+ROUND
 #29=ORIENTED_EDGE('',*,*,#20,.F.);\n#30=ORIENTED_EDGE('',*,*,#19,.F.);\n#31=EDGE_LOOP('',(#29,#30));\n#32=FACE_BOUND('',#31,.T.);\n#33=PLANE('',#11);\n#34=ADVANCED_FACE('',(#32),#33,.T.);
 #35=CLOSED_SHELL('',(#28,#34));\n#36=MANIFOLD_SOLID_BREP('',#35);\n#37=ADVANCED_BREP_SHAPE_REPRESENTATION('',(#36),#5);
 #38=APPLICATION_CONTEXT('');\n#39=PRODUCT_CONTEXT('',#38,'mechanical');\n#40=PRODUCT('a','a','',(#39));\n#41=PRODUCT_DEFINITION_FORMATION('','',#40);\n#42=PRODUCT_DEFINITION_CONTEXT('part definition',#38,'design');\n#43=PRODUCT_DEFINITION('','',#41,#42);\n#44=PRODUCT_DEFINITION_SHAPE('','',#43);\n#45=SHAPE_DEFINITION_REPRESENTATION(#44,#37);\nENDSEC;\nEND-ISO-10303-21;\n";
-        let d = cadmpeg_codec_step::StepCodec::default().decode(&mut std::io::Cursor::new(step.as_bytes()), &DecodeOptions::default()).unwrap();
-        assert!((sound(&d.ir().geometry) - 9.0 * PI).abs() < 1e-6);
+        let step = step.replace("RIMS", rims).replace("ROUND", round).replace("TIPS", if tip.is_some() { "(#24,#26)" } else { "(#24)" }).replace("TIP", &format!("{:?}", tip.unwrap_or(1.0)));
+        cadmpeg_codec_step::StepCodec::default().decode(&mut std::io::Cursor::new(step.as_bytes()), &DecodeOptions::default()).unwrap().ir().geometry.clone()
     }
+    pub const RIMS: &str = "#18=CIRCLE('',#10,3.);\n#98=CIRCLE('',#10,3.);";
+    /// A cone whose tip is only a corner in the face.
+    #[test]
+    fn a_tip_gets_its_line() { assert!((sound(&cap("#27=CONICAL_SURFACE('',#11,3.,0.7853981633974483);\n#28=ADVANCED_FACE('',TIPS,#27,.T.);", RIMS, Some(3.0))) - 9.0 * PI).abs() < 1e-6); }
     /// A pulled ellipse, whose face has no seam in the file, and which is only a rule there.
     #[test]
     fn a_pulled_curve_stays_exact() { assert!((sound(&file("sldprt/sketch_ellipse.SLDPRT")) - PI * 5.0 * 2.5 * 5.0).abs() < 1e-6); }

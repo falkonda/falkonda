@@ -1,6 +1,6 @@
 //! Finds the files that a schematic names: beside it, inside it, or in a folder for models.
 
-use crate::stand_in::{MADE, library};
+use crate::usual::{MADE, library};
 use ecad_library::Places;
 use ecad_project::{embedded_file, embedded_file_in};
 use ecad_schematic::Design;

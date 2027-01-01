@@ -193,7 +193,9 @@ fn exact(k: &Plan<'_>, t: &Try, g: u32, q: Vec3) -> Option<Wall> {
 impl Work {
     /// Opens the cut through the middle, and takes away the half that stands before the eye: the cut face is seen at once.
     pub fn lay_cut(&mut self, axis: usize) {
-        let c = self.bounds().center();
+        let b = self.bounds();
+        // everything may be hidden or undone while the cut stays open
+        let c = if b.is_empty() { Vec3::ZERO } else { b.center() };
         let at = app_doc::sums::round4([c.x, c.y, c.z][axis]);
         let e = self.eye().at;
         self.cut = Cutting { open: true, axis, at, flip: [e.x, e.y, e.z][axis] > at };

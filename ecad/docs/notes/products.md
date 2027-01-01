@@ -33,6 +33,7 @@ Crate `ecad-together`, page `crates/app/src/in_case.rs`, words `together`, `step
 - `ecad_render3d::Renderer` has members, each with its own board, parts and place. Its calls for one board are for member 0. The last
   one holds the cables. `set_loose`, `set_place` and the like begin the picture anew: call them only when something has changed.
 - The picture lies under the interface as `Frame::inset`.
+- With a case the same picture shows it as one more member, and the places come from `ecad-enclosure` instead: see [real-case](real-case.md).
 
 ## Cables that branch
 - `bundle.rs`: a bundle is a tree of ways between plugs and knots (`A`, `B`). A cable is in it if both its plugs are leaves of it. **The
@@ -77,5 +78,5 @@ Tried with KiCad's demos: the four-pin I2C plugs of RoyalBlue54L and CM5 Minima 
 No public product with several finished KiCad boards was at hand, so false alarms on real pairs are not counted yet.
 
 ## Next
-The case itself from a STEP file in the same picture, bundles that branch in 3D (each cable still hangs by itself there), cables with a shield,
+Bundles that branch in 3D (each cable still hangs by itself there), cables with a shield,
 the simulation of all boards at once.

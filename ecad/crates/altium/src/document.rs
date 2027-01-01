@@ -260,7 +260,8 @@ pub fn wide_strings(data: &[u8]) -> HashMap<u32, String> {
 
 pub fn inflate(data: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
-    let mut r = flate2::read::ZlibDecoder::new(data);
+    // A picture or a model. A damaged file can hold a small one that unpacks to more than fits.
+    let mut r = std::io::Read::take(flate2::read::ZlibDecoder::new(data), 256 << 20);
     std::io::Read::read_to_end(&mut r, &mut out).ok()?;
     Some(out)
 }

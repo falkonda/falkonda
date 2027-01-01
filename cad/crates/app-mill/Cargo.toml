@@ -1,0 +1,16 @@
+# Milling: from a part and a block to paths, G-code and an answer to whether it will work. The finished G-code is read again and run on a
+# simulated block, so what is checked is what the machine gets. Knows nothing of the window: triangles in, numbers, lines and text out.
+[package]
+name = "app-mill"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# only its flat areas: exact unions and offsets on a grid of 0.1 µm
+app-print = { path = "../app-print" }
+rayon = "1"

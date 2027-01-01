@@ -12,6 +12,7 @@ mod compound;
 mod copper;
 mod edge;
 mod finish;
+mod found;
 mod frame;
 mod grid;
 mod group;

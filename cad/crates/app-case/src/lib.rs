@@ -35,6 +35,14 @@ const BUTTON: f64 = 4.0;
 const DRIVER: f64 = 3.6;
 /// The numbers with the range they may have.
 pub const RANGE: [(&str, f64, f64); 14] = [("gap", 0.2, 20.0), ("wall", 0.4, 10.0), ("floor", 0.4, 10.0), ("lid", 0.6, 10.0), ("below", 0.0, 50.0), ("above", 0.0, 80.0), ("corner", 0.5, 50.0), ("room", 0.0, 5.0), ("post", 3.0, 20.0), ("light", 0.5, 12.0), ("wide", 5.0, 1000.0), ("deep", 5.0, 1000.0), ("high", 3.0, 500.0), ("along", 0.0, 1000.0)];
+/// As the card of the case calls them, which may be closed when something does not fit.
+fn called(k: &str) -> &'static str {
+    match k {
+        "gap" => "The room around the board", "wall" => "The walls", "floor" => "The floor", "lid" => "The lid", "below" => "The room below the board", "above" => "The room over the tallest part",
+        "corner" => "The corners", "room" => "The room around the plugs", "post" => "The posts", "light" => "The holes over the lights", "wide" => "The width", "deep" => "The depth", "high" => "The height",
+        _ => "The place along the wall",
+    }
+}
 /// So high the walls stand over the board at least.
 pub(crate) const RISE: f64 = 4.0;
 
@@ -55,7 +63,7 @@ impl Set {
         let num = |k: &'static str, no: u32, n: &app_doc::Num| {
             let x = v.num(n).map_err(|why| Wrong { key: Key(k, no), why, works: None })?;
             let (_, lo, hi) = RANGE.into_iter().find(|r| r.0 == k).unwrap_or((k, 0.0, 100.0));
-            if (lo - 1e-9..=hi + 1e-9).contains(&x) { Ok(x) } else { Err(Wrong { key: Key(k, no), why: format!("It has to be between {} and {} mm", say(lo), say(hi)), works: Some(x.clamp(lo, hi)) }) }
+            if (lo - 1e-9..=hi + 1e-9).contains(&x) { Ok(x) } else { Err(Wrong { key: Key(k, no), why: format!("{} can be {} to {} mm", called(k), say(lo), say(hi)), works: Some(x.clamp(lo, hi)) }) }
         };
         Ok(Set {
             gap: num("gap", 0, &c.gap)?, wall: num("wall", 0, &c.wall)?, floor: num("floor", 0, &c.floor)?, lid: num("lid", 0, &c.lid)?, below: num("below", 0, &c.below)?, above: num("above", 0, &c.above)?,

@@ -49,8 +49,6 @@ impl Memory {
         if m.told {
             text += "told\n";
         }
-        let new = home.join(format!("{FILE}.{}", std::process::id()));
-        std::fs::write(&new, text)?;
-        std::fs::rename(new, home.join(FILE))
+        ecad_save::write(home.join(FILE), text)
     }
 }

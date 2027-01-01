@@ -12,6 +12,7 @@ pub mod paper;
 pub mod picture;
 pub mod reel;
 pub mod trial;
+pub mod mill;
 pub mod print;
 pub mod right;
 pub mod script;

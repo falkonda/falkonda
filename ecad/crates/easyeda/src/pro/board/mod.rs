@@ -415,6 +415,7 @@ impl Converter<'_> {
             filled: false,
             capped: false,
             unconnected: parts::unconnected(r),
+            joined: Default::default(),
         })
     }
 
