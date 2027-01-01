@@ -31,6 +31,7 @@ mod cure;
 pub mod conducted;
 mod copper;
 mod drain;
+pub mod cracks;
 mod drive;
 mod element;
 mod fault;

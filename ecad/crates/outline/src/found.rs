@@ -200,7 +200,7 @@ pub fn find(board: &Board) -> Option<Found> {
 /// The bounds as they are in the drawings, as those of a curve made of lines are a little off.
 fn drawn(r: Rect, parts: &[&Shape]) -> Rect {
     let own = Rect::of(parts.iter().flat_map(|s| points(&s.geometry)));
-    let side = |own: Nm, r: Nm| if (own - r).abs() <= NEAR { own } else { r };
+    let side = |own: Nm, r: Nm| if own.abs_diff(r) <= NEAR.unsigned_abs() { own } else { r };
     Rect {
         min: pt(side(own.min.x, r.min.x), side(own.min.y, r.min.y)),
         max: pt(side(own.max.x, r.max.x), side(own.max.y, r.max.y)),
@@ -284,4 +284,16 @@ pub fn room(board: &Board) -> f64 {
         board.footprints.iter().filter(|f| f.side.is_back() == back).map(area).sum()
     };
     side(false).max(side(true)) / f64::from(MM) / f64::from(MM) * ROOM
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Hands at random drew such an outline: none of its drawings lies on it, and nothing has no size.
+    #[test]
+    fn an_outline_without_its_drawings_keeps_its_size() {
+        let r = Rect { min: pt(-5 * MM, 0), max: pt(9 * MM, 7 * MM) };
+        assert_eq!(drawn(r, &[]), r);
+    }
 }

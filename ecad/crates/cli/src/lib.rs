@@ -96,6 +96,7 @@ pub mod serve;
 mod bench;
 mod ages;
 mod battery;
+mod cracks;
 mod broken;
 mod impedance;
 mod live;
@@ -304,6 +305,15 @@ ecad: tools for KiCad boards and schematics
       --program FILE.elf        if it isn't beside the board; --wifi, --password and --internet, as for `ecad live`
       --run 60                  watch it for so many seconds at least; else 10, and three rounds of sleep
       --supply VIN=12           and --load, --around and --variant, as for `ecad simulate`
+      --all  --table FILE.csv   all of them; save the list
+  ecad cracks BOARD             which solder joints crack first, by where the board is used: warm and cold, shaking and
+                                falls, after how long, and what helps
+      --use 'in a pocket'       one use in full: desk, pocket, outside, machine, truck, car, bonnet, engine
+      --warm 60=2/day           your own numbers: 60 °C colder and warmer, twice a day
+      --shake 3@120=20          3 g at 120 Hz for 20 hours a year, or g²/Hz at each Hz: 10:0.015,500:0.0002=20
+      --fall 1.5                from so many metres
+      --leaded                  soldered with lead
+      --supply VIN=12           and --load, --around, --wind, --case and --variant, as for `ecad simulate`
       --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
@@ -1056,6 +1066,7 @@ pub fn run() -> ExitCode {
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
         ["battery", board, options @ ..] => battery::run(board, options),
+        ["cracks", board, options @ ..] => cracks::run(board, options),
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),

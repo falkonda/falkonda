@@ -74,6 +74,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
+        Command::Cracks => (4.6, "Say where the board is used. The joint that cracks first stands on top, with what helps.", cracks),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Battery => (4.6, "The board sleeps and wakes, and its battery empties. The bars say by what.", battery),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
@@ -1186,6 +1187,29 @@ fn broken(s: &mut Stage) {
             s.line(&[[x + a, y - 6.0], [x + b, y + 6.0]], 2.0, theme::TEXT.fade(lit));
         }
         s.words([42.0, 88.0], words, 12.0, color.fade(lit));
+    }
+}
+
+/// A board swings, and the joint of the part in its middle cracks.
+fn cracks(s: &mut Stage) {
+    let now = s.since(0.3, 3.0);
+    let swing = 9.0 * (now * 38.0).sin() * (1.0 - now * 0.35);
+    let at = |x: f32| [x, 58.0 - swing * (std::f32::consts::PI * (x - 16.0) / 108.0).sin()];
+    let board: Vec<At> = (0..=27).map(|i| at(16.0 + 4.0 * i as f32)).collect();
+    s.line(&board, 4.0, theme::CONTROL);
+    for x in [16.0, 124.0] {
+        s.line(&[[x, 50.0], [x, 74.0]], 3.0, theme::QUIET);
+    }
+    let is_cracked = now >= 0.75;
+    let high = at(70.0)[1] - 10.0;
+    s.line(&[[52.0, high], [88.0, high]], 10.0, theme::QUIET);
+    for x in [54.0, 86.0] {
+        let color = if is_cracked && x > 80.0 { theme::ERROR } else { good() };
+        s.line(&[[x, high + 5.0], [x, at(x)[1] - 2.0]], 4.0, color);
+    }
+    if is_cracked {
+        s.line(&[[92.0, high - 2.0], [95.0, high + 3.0], [91.0, high + 6.0], [95.0, high + 11.0]], 1.6, theme::ERROR);
+        s.words([58.0, 26.0], "9 months", 9.0, theme::ERROR);
     }
 }
 

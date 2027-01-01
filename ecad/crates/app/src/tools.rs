@@ -272,6 +272,7 @@ commands! {
     Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",
     Ages "Lifetime" "Alt A" Simulate Hourglass Board Parts "What ages, and when: relays, fans, batteries, lamps, memories",
     Battery "Battery life" "Alt B" Simulate Battery Board Parts "How many days a battery lasts with the real program, and what empties it",
+    Cracks "Solder joint fatigue" "Alt J" Simulate Crack Board Parts "Which joints crack first from warmth, shaking and falls, and what helps",
     Analyzer "Network analyzer" "F12" Simulate Analyzer Board Parts "Measures antennas, coils and fast lines",
 
     // Look

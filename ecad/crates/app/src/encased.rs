@@ -320,7 +320,7 @@ impl App {
 
     /// Looks at the board in its case in the background: when one has opened the page, or wants to know how warm it gets.
     pub(crate) fn look_at_case(&mut self) {
-        let is_wanted = self.shows_encased() || self.shows_power() || self.shows_broken();
+        let is_wanted = self.shows_encased() || self.shows_power() || self.shows_broken() || self.shows_cracks();
         if !is_wanted {
             return;
         }

@@ -189,6 +189,9 @@ ecad live X.kicad_pcb --watch OUT --table out.csv wait 3
 `ecad ages X.kicad_pcb` tells which part wears out or gets empty first and after how many years. `--often K1=20/day` and `--on 8` (hours a day)
 say how the board is used. Parts without data are named with the field to fill in: look into their data sheets, don't guess.
 
+`ecad cracks X.kicad_pcb --use 'in a car, under the bonnet'` tells which solder joints crack first from warmth, shaking and falls, and what
+helps; without `--use` one line for each use. Good for finding the weak spot, to a factor of two at best: say so.
+
 Before the board is ordered, `ecad shocks X.kicad_pcb` tells which plugs and buttons need a diode against sparks from hands, and which
 relay or motor has none for its kick. It is no replacement for a test in a laboratory: say so.
 

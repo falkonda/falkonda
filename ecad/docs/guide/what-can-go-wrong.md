@@ -79,6 +79,27 @@ rest: what a program does, tracks that burn, and what a dying part does to other
 On four boards that others measured, each with its real program in it, this was off by about a quarter at most, to both sides. Without the program it is less sure, and the page says how much. A real battery also loses with age and in the cold, and Wi-Fi takes more where
 the router is far.
 
+## Which solder joints crack
+
+*Comes after 0.8.0.*
+
+![Which solder joints crack: where the board is used, what goes first, and what helps](../pictures/solder-cracks.webp)
+
+Metal gets tired when it is bent often enough. Warmth, shaking and falls bend the joints of a board a little each time, until one breaks.
+
+1. Press `Alt J`. **Solder joint fatigue** tells which joints break first, and what helps.
+2. Pick **Where is it used?** in words: in a pocket, on a machine, in a car under the bonnet. Each line already says how long all goes well there. With
+   *your own numbers* you type how warm it gets, how it is shaken and from where it falls.
+3. Click a part. It is shown on the board, and Falkonda tries what helps: another place, turned round, a smaller one, a thicker board, one more screw.
+   `2 ×` means twice as long.
+
+- **May break when the board is bent** lists large ceramic capacitors near a screw or an edge. They crack inside and can burn later.
+- **Without a number** names the parts that it can't judge, and why: plugs, modules, very large ones.
+
+The times are for 1 of 100 boards; *half* is when half of them have a crack. Held against 66 published tests, 51 came out within a factor of two and 4 too long. So it is
+good for finding the weak spot, and no promise. Shake and drop a real one before you sell it. The board counts as held at its screw holes. Without two of them it is
+taken as held at its shorter sides.
+
 ## What ages, and when
 
 ![A motor, a fan, a plug and a button of a board, and how long each lasts](../pictures/what-wears-out.webp)

@@ -56,6 +56,7 @@ Falkonda's own.
 | `Shift F5` | check in enclosure |
 | `Alt A` | lifetime: what ages, and when |
 | `Alt B` | battery life: how many days, after 0.8.0 |
+| `Alt J` | solder joint fatigue: which joints crack first. *After 0.8.0* |
 | `Alt F12` | failure analysis: break each part once |
 | `Ctrl M` | fabrication files (Gerber) |
 | `Ctrl P` | print, or make a PDF |

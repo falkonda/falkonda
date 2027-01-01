@@ -408,6 +408,7 @@ impl App {
             (self.encased.open, Command::Encase),
             (self.ages.open, Command::Ages),
             (self.battery.open, Command::Battery),
+            (self.cracks.open, Command::Cracks),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
@@ -442,6 +443,9 @@ impl App {
         }
         if self.ages.open && keep != Command::Ages {
             self.ages_or_not();
+        }
+        if self.cracks.open && keep != Command::Cracks {
+            self.cracks_or_not();
         }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();

@@ -32,6 +32,7 @@ pub enum Call {
     SaveFaults(PathBuf),
     SaveAges(PathBuf),
     SaveBattery(PathBuf),
+    SaveCracks(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -255,6 +256,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveFaults(path));
             }
+            Call::SaveCracks(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveCracks(path));
+            }
             Call::SaveAges(path) => {
                 self.choosing = false;
                 self.events.push(Event::SaveAges(path));
@@ -450,6 +455,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what happens when each part breaks");
                     let dialog = dialog.set_file_name(format!("{name}-broken-parts.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveFaults));
+                }
+                Request::NameCracks(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save which joints crack first");
+                    let dialog = dialog.set_file_name(format!("{name}-joints.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveCracks));
                 }
                 Request::NameAges(name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");

@@ -351,6 +351,14 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     ),
     (Command::Encase, &[Altium], &["MCAD CoDesigner"]),
     (
+        Command::Cracks,
+        &[],
+        &[
+            "Vibration", "Shock", "Drop test", "Thermal cycling", "Solder fatigue", "Cracked solder", "Broken solder", "Solder breaks", "Norris-Landzberg", "Coffin-Manson",
+            "Steinberg", "Sherlock", "Cracked capacitor", "Flex crack", "Underfill", "Shaking", "Falls down", "Dropped", "In a car", "In a pocket", "Resonance", "Strain",
+        ],
+    ),
+    (
         Command::Ages,
         &[],
         &["Lifetime", "Wear", "MTBF", "Reliability", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
@@ -715,6 +723,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Broken, &[], &["Break each part once", "What if a part breaks", "Is it safe", "What if it fails"]),
     (Command::Ages, &[], &["What ages, and when", "How long does it last", "Years", "Old", "Warranty"]),
     (Command::Battery, &[], &["What empties the battery", "Empty battery"]),
+    (Command::Cracks, &[], &["Joints that crack"]),
     (Command::Analyzer, &[], &["Measure antennas and lines, as a network analyzer does", "Range of the radio", "Wi-Fi", "WLAN", "Bluetooth", "NFC"]),
     (Command::Space, &[], &["Picture", "Look at the board", "See the board in 3D", "Show the board in 3D, or flat again"]),
     (Command::Fit, &[], &["See everything", "Whole board", "Overview", "Show the whole board"]),
