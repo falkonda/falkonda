@@ -1013,7 +1013,7 @@ The board and the schematic could not be compared
 ~ Leiterplatte und Schaltplan ließen sich nicht vergleichen
 
 Lines in courtyards that enclose nothing moved to the fabrication layer
-~ Linien im Platzbedarf, die nichts umschließen, liegen jetzt auf der Fertigungslage
+~ Linien in Abstandsflächen, die nichts umschließen, liegen jetzt auf der Fertigungslage
 
 Altium does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
 ~ Altium unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
@@ -4797,10 +4797,10 @@ Back assembly
 ~ BestÃ¼ckungsplan hinten
 
 Front room
-~ Platzbedarf vorn
+~ Abstandsfläche vorn
 
 Back room
-~ Platzbedarf hinten
+~ Abstandsfläche hinten
 
 Drawings
 ~ Zeichnungen
@@ -20960,7 +20960,7 @@ these pads touch each other: {1}. Is that meant?
 ~ diese Pads berühren sich: {1}. Ist das so gewollt?
 
 the courtyard is missing, which keeps other parts away
-~ der Platzbedarf fehlt, der andere Bauteile fernhält
+~ die Abstandsfläche fehlt, die andere Bauteile fernhält
 
 nothing is printed around the part
 ~ um das Bauteil herum ist nichts aufgedruckt
@@ -21761,13 +21761,13 @@ Swap two pads
 ~ Zwei Pads tauschen
 
 The room can't be smaller than the part
-~ Der Platzbedarf kann nicht kleiner als das Bauteil sein
+~ Die Abstandsfläche kann nicht kleiner als das Bauteil sein
 
 Draw pads or the body first
 ~ Zeichnen Sie zuerst Pads oder den Körper
 
 Draw the free room
-~ Platzbedarf zeichnen
+~ Abstandsfläche zeichnen
 
 There are no pads yet
 ~ Es gibt noch keine Pads
@@ -21809,7 +21809,7 @@ Nothing says how much room the part needs
 ~ Nichts gibt an, wie viel Platz das Bauteil braucht
 
 The line around the free room has a gap
-~ Die Linie um den Platzbedarf hat eine Lücke
+~ Die Linie der Abstandsfläche hat eine Lücke
 
 It says that the part is soldered on the surface, but its pads go through
 ~ Angegeben ist Löten auf der Oberfläche, aber die Pads gehen hindurch
@@ -25418,13 +25418,13 @@ They lie outside the edge. Drag them onto the board. Start with those that must 
 ~ {1} und {2} überlappen sich
 
 Each part has a courtyard, the room that it and the soldering need. These two share some of it, so they may not fit next to each other.
-~ Jedes Bauteil hat einen Platzbedarf für sich und das Löten. Bei diesen beiden überschneidet er sich, deshalb passen sie vielleicht nicht nebeneinander.
+~ Jedes Bauteil hat eine Abstandsfläche: den Platz für sich und das Löten. Bei diesen beiden überschneidet sie sich, deshalb passen sie vielleicht nicht nebeneinander.
 
 {1} parts stand closer than their courtyards
-~ {1} Bauteile stehen enger als ihr Platzbedarf
+~ {1} Bauteile stehen enger, als ihre Abstandsflächen vorsehen
 
 A courtyard is the room that a part and the soldering need. On dense boards parts often share it. Ask who puts the parts on whether that is fine.
-~ Der Platzbedarf ist der Raum, den ein Bauteil und das Löten brauchen. Auf dichten Leiterplatten teilen Bauteile ihn oft. Den Bestücker fragen, ob das in Ordnung ist.
+~ Die Abstandsfläche ist der Platz, den ein Bauteil und das Löten brauchen. Auf dichten Leiterplatten teilen Bauteile sie oft. Den Bestücker fragen, ob das in Ordnung ist.
 
 # ---- on_page
 
