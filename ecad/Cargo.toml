@@ -105,6 +105,7 @@ ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
 ecad-roles = { path = "crates/roles" }
 ecad-keys = { path = "crates/keys" }
+ecad-access = { path = "crates/access" }
 ecad-arrange = { path = "crates/arrange" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
