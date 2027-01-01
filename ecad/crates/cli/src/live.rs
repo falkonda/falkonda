@@ -408,7 +408,7 @@ fn opened(path: &Path, chip: &str) -> Result<Program, String> {
     };
     lack.map_err(|e| match e {
         Lack::Python(_) => "MicroPython could not be kept on this computer.".into(),
-        Lack::Other(why) => why.into(),
+        Lack::Other(why) => why,
     })
 }
 
@@ -725,7 +725,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             Doing::Sleeps => "sleeps until something wakes it".to_owned(),
             Doing::Other => "waits for a program over its serial port, as BOOT0 is high".to_owned(),
             Doing::Waits(pin) => format!("waits for a new program, as {pin} was low when it started"),
-            Doing::Lost(why) => format!("failed: {}", why.english()),
+            Doing::Lost(why) => format!("failed: {why}"),
         };
         println!("\n{} {does}", names.part(p.part));
         let t = p.takes;

@@ -66,7 +66,7 @@ impl Live {
         let clock = Instant::now();
         let has_program = self.processors().iter().any(|p| p.does != Doing::Nothing);
         let rhythm = loop {
-            self.run(PIECE)?;
+            self.go(PIECE)?;
             let is_forever = self.host.leap(DAY).is_infinite();
             let Host { circuit, world, tally } = &mut self.host;
             let Some(tally) = tally.as_mut() else { return Err(say!("it isn't counted")) };

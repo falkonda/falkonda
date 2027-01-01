@@ -10,7 +10,7 @@ use crate::input::Key;
 use crate::line::Line;
 use crate::theme;
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Doing, Tap, Wifi, amps};
+use ecad_bench::{Doing, Tap, Why, Wifi, amps};
 use std::path::PathBuf;
 
 /// So many lines of what a processor said are seen.
@@ -137,7 +137,7 @@ impl Live {
 
         if let Some(trouble) = &w.trouble {
             note(ui, at, y, trouble);
-        } else if let Doing::Lost(why) = &w.is.does {
+        } else if let Doing::Lost(Why(why)) = &w.is.does {
             let words = say!(
                 "{why}. The program may have a mistake, be damaged, or be made for another processor."
             );
