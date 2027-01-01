@@ -402,7 +402,7 @@ impl Bench<'_> {
                 }
             }
         }
-        let fed = self.fed_by(plug, case);
+        let fed = self.fed_at(plug, case);
         if let Some((pin, volts)) = case.drives {
             let gives = (volts - self.volts_of(&now.state, End::Pad(pin.pad)) + self.volts_of(&now.state, pin.ground)) / pins::HELD;
             let most = pins::gives(&view, pin.pad.part);
@@ -456,7 +456,7 @@ impl Bench<'_> {
     }
 
     /// The nets that the power of a plug gets to by itself, without a regulator in between.
-    fn fed_by(&self, plug: &Plug, case: &Case) -> BTreeSet<NetId> {
+    fn fed_at(&self, plug: &Plug, case: &Case) -> BTreeSet<NetId> {
         let view = self.view();
         let is_one = |n: &NetId| !matches!(view.roles.kind(*n), NetKind::Ground | NetKind::None);
         let outside = case.outer.iter().filter(|o| matches!(o.does, Does::Source { .. })).flat_map(|o| o.ends).filter_map(|e| e.net(&view));

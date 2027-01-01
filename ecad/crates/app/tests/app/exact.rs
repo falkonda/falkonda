@@ -5,7 +5,7 @@ use ecad_app::app::Request;
 use ecad_app::document::{Document, Target};
 use ecad_app::input::{Event, Key, Mods};
 use ecad_app::ui::id;
-use ecad_bench::{Reading, Unit, When};
+use ecad_bench::{Moment as When, Reading, Unit};
 use ecad_board::Board;
 
 fn part(lib: &str, name: &str, value: &str, [x, y]: [f64; 2], pins: &[(&str, &str, &str)]) -> String {

@@ -18,7 +18,6 @@ use crate::trial::{Attempt, Trial};
 use ecad_board::{Board, Dimension, Edit, EditError};
 use ecad_draft::Dragged;
 use ecad_geom::{Angle, Pt, Rect, pt};
-use ecad_say::say;
 use ecad_scene::{Scene, Source, Surface};
 use ecad_schematic::EditAll;
 use ecad_sexpr::NodeId;

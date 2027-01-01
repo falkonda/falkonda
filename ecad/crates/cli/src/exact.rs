@@ -2,7 +2,7 @@
 //! better.
 
 use crate::bench::{Options, table};
-use ecad_bench::{Asked, Bench, Exact, Sensor, When, Work, Wrong as Cause};
+use ecad_bench::{Asked, Bench, Exact, Moment as When, OffBy as Cause, Sensor, Work};
 use std::path::Path;
 use std::process::ExitCode;
 

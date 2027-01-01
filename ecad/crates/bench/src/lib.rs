@@ -109,7 +109,7 @@ pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};
 pub use spread::{Spread, Spreads};
-pub use exact::{Ask as Asked, Better, Cause as Wrong, Ends, Exact, Exacts, Hiss, Lacks, Reading, Sensor, Unit, When, Why};
+pub use exact::{Ask as Asked, Better, Cause as OffBy, Ends, Exact, Exacts, Hiss, Lacks, Reading, Sensor, Unit, When as Moment, Why as Reason};
 pub use strain::{Choice, Strain, What};
 pub use trial::{Ask, Found, GoesOn, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};

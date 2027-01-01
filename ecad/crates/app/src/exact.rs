@@ -12,7 +12,7 @@ use crate::power::{head, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
-use ecad_bench::{Asked, Exacts, Reading, Sensor, Settings, When};
+use ecad_bench::{Asked, Exacts, Reading, Sensor, Settings, Moment as When};
 use ecad_board::Board;
 use ecad_say::{Said, Say, say};
 use std::path::PathBuf;

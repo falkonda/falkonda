@@ -214,12 +214,12 @@ impl Bench<'_> {
     /// All connectors and batteries of the board, those that anybody reaches first.
     pub fn plugs(&self) -> Vec<Plug> {
         let view = self.view();
-        let mut out: Vec<Plug> = (0..self.parts.len() as u32).filter_map(|part| self.plug(&view, part)).collect();
+        let mut out: Vec<Plug> = (0..self.parts.len() as u32).filter_map(|part| self.plug_of(&view, part)).collect();
         out.sort_by_key(|p| (p.who, p.feeds().next().is_none()));
         out
     }
 
-    fn plug(&self, view: &View, part: u32) -> Option<Plug> {
+    fn plug_of(&self, view: &View, part: u32) -> Option<Plug> {
         let kind = view.part_kind(part);
         // Something with a model of its own, such as a sensor on a socket, is more than a connector.
         let does = |e: &&crate::Element| e.part == part && !matches!(e.does, Does::Source { .. });

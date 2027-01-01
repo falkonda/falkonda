@@ -13,7 +13,6 @@ use crate::ui::{Area, Side, TextStyle, Ui, id, text};
 use crate::unread::unwritten;
 use ecad_edit::values::set_value;
 use ecad_board::Board;
-use ecad_say::say;
 use ecad_schematic::{EditError, Edit};
 use ecad_shops::need::{self, Place};
 use ecad_shops::accounts::{self, Farnell, Tme};

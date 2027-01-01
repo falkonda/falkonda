@@ -378,7 +378,7 @@ fn act(live: &mut Live, names: &Names, stops: &mut Stops, steps: &[&str]) -> Res
 }
 
 /// Runs the board as long as was measured, from the moment it is plugged in, and lays the measurement over it.
-fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, told: &[(String, String)], steps: &[&str]) -> crate::Outcome {
+fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, told: &[(String, String)], stops: &mut Stops, steps: &[&str]) -> crate::Outcome {
     let named = ecad_bench::measured::named(names.board, measured, told)?;
     let nets: Vec<NetId> = named.iter().map(|n| n.1).collect();
     let mut recorder = Recorder::new(live, names.roles, &nets, named.len() == measured.channels.len());
@@ -390,7 +390,7 @@ fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, to
         true
     };
     recorder.run(live, SETTLES, Instant::now() + MEASURING, &mut progress)?;
-    act(live, names, steps)?;
+    act(live, names, stops, steps)?;
     recorder.take(live);
     let laid = recorder.compare(live, names.board, names.roles, measured, &named, MEASURING, &mut progress);
     if is_watched {
@@ -624,7 +624,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     }
     let start = Instant::now();
     if let Some(measured) = measured {
-        return beside(&mut live, &names, &measured, &asked.told, &steps);
+        return beside(&mut live, &names, &measured, &asked.told, &mut stops, &steps);
     }
     live.run(SETTLES)?;
     let nets = watched.iter().map(|n| names.net(n)).collect::<Result<Vec<_>, _>>()?;
@@ -838,5 +838,5 @@ mod tests {
 
 /// Gives the processors of a board their programs, for other commands that run it.
 pub fn load_programs(live: &mut Live, board: &Board, roles: &Roles, file: &str, named: &[&str]) -> Result<(), String> {
-    load(live, &Names { board, roles }, file, named)
+    load(live, &Names { board, roles }, file, named).map(drop)
 }

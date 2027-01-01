@@ -1,7 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
-use ecad_say::{Said, Say};
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};

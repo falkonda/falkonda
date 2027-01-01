@@ -8,7 +8,7 @@ mod common;
 mod table;
 
 use common::{board, part, two};
-use ecad_bench::{Asked, Bench, Ends, Exact, Sensor, Settings, State, Unit, When, Why, Work};
+use ecad_bench::{Asked, Bench, Ends, Exact, Sensor, Settings, State, Unit, Moment as When, Reason as Why, Work};
 use ecad_board::Board;
 use ecad_intent::Intent;
 use ecad_roles::{PadRef, Roles};
@@ -244,7 +244,7 @@ fn the_converter_of_an_uno_is_as_exact_as_measured() {
     ]);
     let own = desk.tell(&[("+5V", 5.0)], &Asked::default());
     assert_eq!(own.unit, Unit::Volts);
-    let of = |when: fn(&ecad_bench::Wrong) -> f64| own.causes.iter().filter(|c| c.why != Why::Supply).map(when).sum::<f64>();
+    let of = |when: fn(&ecad_bench::OffBy) -> f64| own.causes.iter().filter(|c| c.why != Why::Supply).map(when).sum::<f64>();
     say(&own);
     near("Uno, V", of(|c| c.new), (11.69e-3 + 11.62e-3 + 12.53e-3) / 3.0);
     near("Uno after setting it right, V", of(|c| c.set), (3.74e-3 + 4.87e-3 + 4.12e-3) / 3.0);

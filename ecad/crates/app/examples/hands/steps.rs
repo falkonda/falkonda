@@ -144,12 +144,6 @@ impl Dice {
     }
 }
 
-/// What is new and should be tried much: `ECAD_HANDS_OFTEN=Pattern,SelectAll`. Every other row begins with one of these
-/// each fifteen steps.
-fn often() -> Vec<Command> {
-    let names = std::env::var("ECAD_HANDS_OFTEN").unwrap_or_default();
-    Command::ALL.iter().copied().filter(|c| names.split(',').any(|n| n == format!("{c:?}"))).collect()
-}
 
 /// Commands that only leave the design, open another or need the net.
 fn leaves_out(c: Command) -> bool {

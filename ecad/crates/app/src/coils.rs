@@ -364,7 +364,7 @@ impl App {
             && let Some(f) = self.doc.as_ref().and_then(|d| d.board.footprints.iter().find(|f| f.node == node))
         {
             let all = [(node, f.lib_id.clone())];
-            self.tell_schematic("Coil", &crate::keep::Said::Field("Footprint"), &all);
+            self.tell_schematic("Coil", &crate::keep::Told::Field("Footprint"), &all);
         }
         self.after_change();
         let hangs = c.part.is_none() && own.is_none();
