@@ -172,6 +172,12 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
         v: (0..w * h).into_par_iter().map(|i| board.v[i] && !lacquer.v[i] && f(soft.v[i] - level.v[i], tint.v[i])).collect(),
     };
     let pale = other(&|over, tint| if is_colored { over > 0.1 || tint < 0.3 && over > -0.35 } else { over > 0.3 });
+    // An edge is where half the brightness is reached, or narrow gaps between pads close.
+    let pale = {
+        let over = Gray { w, h, v: (0..w * h).into_par_iter().map(|i| if board.v[i] { soft.v[i] - level.v[i] } else { -1.0 }).collect() };
+        let most = over.most(((per_mm * 0.09).round() as usize).max(2));
+        Mask { w, h, v: (0..w * h).into_par_iter().map(|i| pale.v[i] && over.v[i] > most.v[i].min(1.2) * 0.42).collect() }
+    };
     let mut dark = other(&|over, _| over < -0.35);
     // Without colour and not bright either: dull metal if it is large, a hole if it is small.
     let pale = {
@@ -266,8 +272,15 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
         let bare = if bare.count() > 0 { let solid = left.opened((per_mm * 0.05).max(1.5)); metal.with(&solid, |a, b| a && !b).with(&bare.grown(3.0), |a, b| a && b) } else { bare };
         value.v.par_iter_mut().zip(&bare.v).filter(|(_, b)| **b).for_each(|(v, _)| *v = 0.0);
         own = own.with(&bare, |a, b| a || b);
-        metal.with(&bare, |a, b| a && !b)
+        let metal = metal.with(&bare, |a, b| a && !b);
+        // Print that touches bare board was one with it until now.
+        let thin = metal.with(&metal.opened(per_mm * 0.1).grown(per_mm * 0.04 + 1.0), |a, b| a && !b);
+        let near = bare.grown(per_mm * 0.25);
+        Mask { w, h, v: (0..w * h).into_par_iter().map(|i| metal.v[i] && !(thin.v[i] && near.v[i])).collect() }
     };
+    // Between pads no step says which is which, and their shine falls on it. Copper there would be clearly seen.
+    let between = metal.closed(per_mm * 0.3);
+    value.v.par_iter_mut().enumerate().filter(|(i, v)| between.v[*i] && own.v[*i] && !metal.v[*i] && **v < 0.75).for_each(|(_, v)| *v *= 0.5);
     let print = pale.with(&metal, |a, b| a && !b);
     // What can't be seen is as the nearest thing that can.
     let mut near = nearest(&own);
@@ -509,10 +522,12 @@ fn metal(pale: &Mask, lacquer: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_
     let (ink_over, ink_red, ink_blue) = (of_ink(over), of_ink(red), of_ink(blue));
     // Strokes may run into pads: what is thicker than a stroke is looked at apart from it.
     let core = filled.opened(per_mm * 0.105).grown(per_mm * 0.03 + 1.0).with(&filled, |a, b| a && b);
+    let solid;
     let parts = {
         let mut a = core.spots(true);
         let b = pale.with(&core, |a, b| a && !b).closed(per_mm * 0.03).with(&core, |a, b| a && !b).spots(true);
         let n = a.all.len() as u32;
+        solid = n as usize;
         a.of.par_iter_mut().zip(&b.of).filter(|(a, b)| **a == 0 && **b != 0).for_each(|(a, b)| *a = b + n);
         a.all.extend(b.all);
         a
@@ -547,6 +562,15 @@ fn metal(pale: &Mask, lacquer: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_
     // Pads this thin stand in rows, letters don't.
     let mut in_glyph = vec![0usize; parts.all.len()];
     parts.of.iter().zip(&glyphs.v).filter(|(n, g)| **n != 0 && **g).for_each(|(n, _)| in_glyph[*n as usize - 1] += 1);
+    // Where strokes meet they are thicker. Such a knot has strokes on most sides.
+    let mut rim = vec![(0usize, 0usize); parts.all.len()];
+    for i in (w..w * (h - 1)).filter(|i| parts.of[*i] != 0 && parts.of[*i] as usize <= solid) {
+        let n = parts.of[i];
+        for k in [i - 1, i + 1, i - w, i + w].into_iter().map(|k| parts.of[k]).filter(|k| *k != n) {
+            rim[n as usize - 1].0 += 1;
+            rim[n as usize - 1].1 += usize::from(k as usize > solid);
+        }
+    }
     let in_row = |n: usize| {
         let (a, s) = (sizes[n], &parts.all[n]);
         let like = |k: &usize| *k != n && (parts.all[*k].middle.0 - s.middle.0).hypot(parts.all[*k].middle.1 - s.middle.1) < per_mm * 1.1 && (sizes[*k].0 / a.0 - 1.0).abs() < 0.15 && (sizes[*k].1 / a.1 - 1.0).abs() < 0.15;
@@ -567,6 +591,9 @@ fn metal(pale: &Mask, lacquer: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_
             if deep < 0.07 || deep < 0.125 && !in_row(n - 1) || deep < 0.2 && full[n].0 < 0.62 || deep < 0.6 && (full[n].0 < 0.55 || full[n].1 < 0.74) {
                 return false;
             }
+            if deep < 0.2 && rim[n - 1].1 as f64 > rim[n - 1].0 as f64 * 0.3 {
+                return false;
+            }
             let mean = o.over / o.count;
             // Small and no brighter than the lacquer: a hole.
             if deep < 0.3 && mean < 0.02 {
@@ -580,6 +607,10 @@ fn metal(pale: &Mask, lacquer: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_
                 let apart = (mean - f64::from(ink_over)).abs() / 0.12
                     + ((o.red / o.count - f64::from(ink_red)).hypot(o.blue / o.count - f64::from(ink_blue))) / 0.10;
                 print += (1.6 - apart).clamp(-2.0, 1.6);
+                // No metal is so even, and just as bright as print.
+                if apart < 0.7 && wavy < 0.05 && long > 6.0 && deep < 0.5 {
+                    print += 2.0;
+                }
                 print += if wavy < 0.06 { 0.4 } else { -0.4 };
             }
             print += ((long - 4.0) / 4.0).clamp(-0.6, 2.5);

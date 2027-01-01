@@ -254,6 +254,24 @@ impl Gray {
         (Gray { w: self.w, h: self.h, v }, near)
     }
 
+    /// The largest value within a square around each point.
+    pub fn most(&self, r: usize) -> Gray {
+        let (w, h) = (self.w, self.h);
+        let mut flat = vec![0.0f32; w * h];
+        flat.par_chunks_mut(w).zip(self.v.par_chunks(w)).for_each(|(out, row)| {
+            for (x, o) in out.iter_mut().enumerate() {
+                *o = row[x.saturating_sub(r)..(x + r + 1).min(w)].iter().copied().fold(f32::MIN, f32::max);
+            }
+        });
+        let mut v = vec![f32::MIN; w * h];
+        v.par_chunks_mut(w).enumerate().for_each(|(y, out)| {
+            for k in y.saturating_sub(r)..(y + r + 1).min(h) {
+                out.iter_mut().zip(&flat[k * w..(k + 1) * w]).for_each(|(o, f)| *o = o.max(*f));
+            }
+        });
+        Gray { w, h, v }
+    }
+
     pub fn over(&self, limit: f32) -> Mask {
         Mask { w: self.w, h: self.h, v: self.v.par_iter().map(|v| *v > limit).collect() }
     }
