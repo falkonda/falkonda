@@ -306,7 +306,7 @@ impl Session {
             _ => {}
         }
         if let Some(acts) = text.strip_prefix("vCont;") {
-            let Some(acts) = acts.split(';').map(|a| act(a)).collect() else { return wrong() };
+            let Some(acts) = acts.split(';').map(act).collect() else { return wrong() };
             return self.go_on(acts, live);
         }
         if let Some(rest) = text.strip_prefix("qXfer:") {
@@ -485,7 +485,7 @@ fn pair(text: &str) -> Option<(u32, u32)> {
 
 fn bytes(text: &str) -> Option<Vec<u8>> {
     let own = text.as_bytes();
-    if own.len() % 2 != 0 {
+    if !own.len().is_multiple_of(2) {
         return None;
     }
     own.chunks(2).map(|p| number(p).map(|n| n as u8)).collect()

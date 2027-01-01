@@ -268,7 +268,7 @@ impl Live {
                 }
                 let mut row = row.inset(8.0, 0.0);
                 let quiet = TextStyle { color: if is_here { theme::TEXT } else { theme::FAINT }, ..LETTERS };
-                ui.text(row.cut_left(30.0), Side::Left, &number.to_string(), quiet);
+                ui.text(row.cut_left(30.0), Side::Left, number.to_string(), quiet);
                 let color = if is_here { theme::TEXT } else { theme::QUIET };
                 let line = line.get(shift..).unwrap_or("");
                 ui.text(row, Side::Left, line, TextStyle { color, ..LETTERS });
@@ -307,7 +307,7 @@ impl Live {
             if ui.icon_button(format!("forget {wish}"), close.inset(0.0, 1.0), Icon::Close, false) {
                 self.wish(wish.clone(), false);
             }
-            ui.text(row, Side::Left, &crate::facts::connected(wish), text(theme::BODY, theme::TEXT));
+            ui.text(row, Side::Left, crate::facts::connected(wish), text(theme::BODY, theme::TEXT));
         }
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
@@ -330,7 +330,7 @@ impl Live {
             }
         }
         if let Some(trouble) = &halted.trouble {
-            note(ui, at, y, &Said::from(trouble.clone()));
+            note(ui, at, y, Said::from(trouble.clone()));
         }
     }
 
@@ -342,7 +342,7 @@ impl Live {
             return note(ui, at, y, say!("Its program can't be stopped at a line yet, and no debugger can join."));
         }
         if let Some(why) = &halted.closed {
-            note(ui, at, y, &Said::from(why.clone()));
+            note(ui, at, y, Said::from(why.clone()));
         }
         if let Some(port) = port {
             let number = port.number.to_string();

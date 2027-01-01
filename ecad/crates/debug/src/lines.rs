@@ -504,7 +504,8 @@ impl Units<'_> {
                     break;
                 }
                 let folder = head.number()? as usize;
-                (head.number()?, head.number()?);
+                head.number()?;
+                head.number()?;
                 files.push(self.file(joined(folders.get(folder).map_or("", |f| f), name)));
             }
         }
