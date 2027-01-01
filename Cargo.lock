@@ -1317,6 +1317,7 @@ version = "0.2.0"
 dependencies = [
  "aes",
  "ecad-mcu",
+ "ecad-say",
  "sha1",
  "smoltcp",
 ]
@@ -2457,6 +2458,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-save",
+ "ecad-say",
  "serde_json",
  "uuid",
 ]
@@ -2510,6 +2512,7 @@ dependencies = [
 name = "ecad-measured"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "flate2",
  "rayon",
  "zip",
