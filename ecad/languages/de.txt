@@ -872,6 +872,210 @@ Who holds the board in hand sees only names such as {1}. The words for the pins 
 Print them
 ~ Aufdrucken
 
+# ---- bodies
+
+3D models that are not in the board's file, only linked
+~ 3D-Modelle, die nicht in der Datei der Leiterplatte sind, sondern nur verknüpft
+
+3D models in a format other than STEP
+~ 3D-Modelle in einem anderen Format als STEP
+
+# ---- copper
+
+Cavities in the board for embedded parts, which KiCad boards can not have
+~ Aussparungen für eingebettete Bauteile, die es in KiCad-Leiterplatten nicht gibt
+
+Shapes of an unknown kind
+~ Formen unbekannter Art
+
+Vias between layers the board does not have
+~ Vias zwischen Lagen, die die Leiterplatte nicht hat
+
+Vias in footprints that did not go through the whole board do so now
+~ Vias in Footprints, die nicht durch die ganze Leiterplatte gingen, tun das jetzt
+
+# ---- dimensions
+
+Dimensions of kinds that KiCad does not have
+~ Maße von Arten, die KiCad nicht hat
+
+Drawings on mechanical layers that are switched off were left out
+~ Zeichnungen auf ausgeschalteten mechanischen Lagen wurden weggelassen
+
+Dimensions on layers the board does not have
+~ Maße auf Lagen, die die Leiterplatte nicht hat
+
+Dimensions of a radius whose arc is not there any more. Check their value
+~ Radiusmaße, deren Bogen nicht mehr da ist. Prüfen Sie ihren Wert
+
+# ---- edge
+
+Tiny steps back along the board's edge were removed, as they made it cross itself
+~ Winzige Rücksprünge am Rand der Leiterplatte wurden entfernt, da er sich dadurch selbst schnitt
+
+The board's outline, which the file does not have
+~ Der Umriss der Leiterplatte, den die Datei nicht hat
+
+# ---- mod
+
+Parts of the file are damaged and could not be read
+~ Teile der Datei sind beschädigt und waren nicht lesbar
+
+Nets without a name got one
+~ Netze ohne Namen haben einen bekommen
+
+# ---- pads
+
+Square holes became round ones of the same width, as KiCad boards have no square ones
+~ Eckige Bohrungen wurden zu runden derselben Breite, da KiCad-Leiterplatten keine eckigen haben
+
+Plated holes without any copper around them became unplated ones
+~ Metallisierte Bohrungen ohne Kupfer darum herum wurden zu nicht metallisierten
+
+Pads with different solder mask openings on front and back got the front one on both
+~ Pads mit unterschiedlichen Öffnungen der Lötstoppmaske vorn und hinten haben jetzt auf beiden die vordere
+
+Openings of a shape of their own on other layers than paste
+~ Öffnungen mit eigener Form auf anderen Lagen als der für Lötpaste
+
+# ---- parts
+
+Parts without a designator got one
+~ Bauteile ohne Referenzbezeichner haben einen bekommen
+
+# ---- rules
+
+Design rules that do not exist here. They are kept as comments in the rules file
+~ Designregeln, die es hier nicht gibt. Sie bleiben als Kommentare in der Regeldatei
+
+The only general clearance holds just for pairs there, so that nothing checks the distance of other nets. Here it holds for all
+~ Der einzige allgemeine Abstand gilt dort nur für Paare, sodass nichts den Abstand anderer Netze prüft. Hier gilt er für alle
+
+Clearances of arcs or fills that differ from those of tracks and other shapes. Here they are the same
+~ Abstände von Bögen oder Füllungen, die von denen der Leiterbahnen und anderer Formen abweichen. Hier sind sie gleich
+
+Differential pairs that are not seen as such here, as their nets do not differ in + and - or P and N
+~ Differenzialpaare, die hier nicht als solche erkannt werden, da sich ihre Netze nicht durch + und - oder P und N unterscheiden
+
+# ---- texts
+
+Barcodes without a size
+~ Barcodes ohne Größe
+
+# ---- zones
+
+Copper areas on layers the board does not have
+~ Kupferflächen auf Lagen, die die Leiterplatte nicht hat
+
+Shelved copper areas, which are not part of the board, were left out
+~ Zurückgestellte Kupferflächen, die nicht Teil der Leiterplatte sind, wurden weggelassen
+
+Copper areas hatched in one direction are hatched in both when they are poured again
+~ In eine Richtung schraffierte Kupferflächen sind nach dem nächsten Füllen in beide Richtungen schraffiert
+
+Copper areas that were not poured yet are poured now
+~ Noch nicht gefüllte Kupferflächen sind jetzt gefüllt
+
+Holes have no copper ring on inner layers where nothing connects to them, as Altium's planes have none
+~ Bohrungen haben auf Innenlagen, wo nichts an sie anschließt, keinen Kupferring, da die Flächen von Altium keinen haben
+
+# ---- layers
+
+More than 32 copper layers
+~ Mehr als 32 Kupferlagen
+
+Boards have an even number of copper layers here, so an empty one was added
+~ Leiterplatten haben hier eine gerade Anzahl von Kupferlagen, deshalb kam eine leere hinzu
+
+The board has areas with different layer stacks. The full stack is used everywhere
+~ Die Leiterplatte hat Bereiche mit unterschiedlichem Lagenaufbau. Der vollständige gilt jetzt überall
+
+There are only 45 user layers here, so these layers share the last one
+~ Hier gibt es nur 45 eigene Lagen, deshalb teilen sich diese die letzte
+
+# ---- linked
+
+Parts that variants name, but that are not in the schematic
+~ Bauteile, die in Varianten genannt werden, aber nicht im Schaltplan sind
+
+# ---- project
+
+Files of the project that are not there or cannot be read
+~ Dateien des Projekts, die nicht da oder nicht lesbar sind
+
+Files of the project that are for the other program only, or not brought over yet
+~ Dateien des Projekts, die nur für das andere Programm sind oder noch nicht übernommen werden
+
+Texts on the board name values the project does not have. They can be set in the project's text variables
+~ Texte auf der Leiterplatte nennen Werte, die das Projekt nicht hat. Sie lassen sich in den Textvariablen des Projekts festlegen
+
+The board and the schematic could not be compared
+~ Leiterplatte und Schaltplan ließen sich nicht vergleichen
+
+Lines in courtyards that enclose nothing moved to the fabrication layer
+~ Linien im Platzbedarf, die nichts umschließen, liegen jetzt auf der Fertigungslage
+
+Altium does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+~ Altium unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+Altium connects the nets of buses by their order, so the check for buses that share no names is off
+~ Altium verbindet die Netze von Bussen nach ihrer Reihenfolge, deshalb ist die Prüfung auf Busse ohne gemeinsame Namen aus
+
+# ---- design
+
+Texts name values the design does not have. They stay empty until they are set in the project's text variables
+~ Texte nennen Werte, die der Entwurf nicht hat. Sie bleiben leer, bis sie in den Textvariablen des Projekts festgelegt sind
+
+Boxes that stand for several sheets: only the first is below its box, the others stand alone
+~ Blattsymbole, die für mehrere Blätter stehen: Nur das erste liegt unter seinem Symbol, die anderen stehen für sich
+
+Sheets that are not there. Their boxes lead to empty pages
+~ Blätter, die nicht da sind. Ihre Blattsymbole führen zu leeren Blättern
+
+Boxes that lead back to a sheet above them are left out
+~ Blattsymbole, die zu einem Blatt über ihnen zurückführen, sind weggelassen
+
+# ---- draw
+
+Signal marks (IEEE symbols) drawn in symbols are left out
+~ In Symbole gezeichnete Signalzeichen (IEEE-Symbole) sind weggelassen
+
+Pictures that are only linked, not part of the file, are missing
+~ Bilder, die nur verknüpft und nicht Teil der Datei sind, fehlen
+
+Pictures in a format we cannot show are missing
+~ Bilder in einem Format, das hier nicht angezeigt werden kann, fehlen
+
+# ---- harness
+
+Signal harnesses without a type connect nothing
+~ Signal-Harnesses ohne Typ verbinden nichts
+
+Harnesses inside of harnesses are not connected. KiCad's buses cannot hold them
+~ Harnesses in Harnesses sind nicht verbunden. Die Busse von KiCad können sie nicht aufnehmen
+
+# ---- page
+
+Ports that are not connected to anything
+~ Ports, die mit nichts verbunden sind
+
+Wires that end on a bus are connected to it by their names only
+~ Leitungen, die an einem Bus enden, sind nur durch ihre Namen mit ihm verbunden
+
+Marks that switch checks off at one place are left out where something is connected
+~ Zeichen, die Prüfungen an einer Stelle ausschalten, sind dort weggelassen, wo etwas angeschlossen ist
+
+Design rules set on wires in the schematic are not carried over. Those the board already has are
+~ Designregeln, die im Schaltplan an Leitungen stehen, werden nicht übernommen. Die schon in der Leiterplatte vorhandenen schon
+
+Compile masks became areas whose parts are not fitted. Wires in them still connect
+~ Compile-Masken wurden zu Bereichen, deren Bauteile nicht bestückt werden. Leitungen darin verbinden weiterhin
+
+# ---- symbol
+
+Symbols have no pictures here, so those in them are missing
+~ Symbole haben hier keine Bilder, deshalb fehlen die darin
+
 # ---- band
 
 868 and 915 MHz
@@ -955,11 +1159,17 @@ No part was added. {why}
 {1}: these pins have no pad in its footprint: {2}
 ~ {1}: Diese Pins haben im Footprint kein Pad: {2}
 
+{name}: {1}
+~ {name}: {1}
+
 {name} isn't about {order}. Save its datasheet, or drop {name} here to use it anyway
 ~ {name} handelt nicht von {order}. Speichern Sie das richtige Datenblatt, oder ziehen Sie {name} hierher, um es trotzdem zu verwenden
 
 No pins were found in {name}. Make the part from its sizes instead
 ~ In {name} wurden keine Pins gefunden. Erstellen Sie das Bauteil stattdessen aus seinen Maßen
+
+{1}: {o}
+~ {1}: {o}
 
 Save the datasheet of {order} and drop it here
 ~ Speichern Sie das Datenblatt von {order} und ziehen Sie es hierher
@@ -1638,6 +1848,9 @@ Without the maker's file
 ~ Ohne die Herstellerdatei
 
 # ---- app
+
+reading it failed unexpectedly
+~ das Lesen ist unerwartet fehlgeschlagen
 
 Your changes are back. Ctrl S saves them
 ~ Ihre Änderungen sind wieder da. Strg S speichert sie
@@ -6324,14 +6537,8 @@ Take tracks that fit
 Use all layers
 ~ Alle Lagen nutzen
 
-1 pad stays
-~ 1 Pad bleibt
-
-{n} pads stay
-~ {n} Pads bleiben
-
-{count} open, as {1}. A click goes there.
-~ {count} offen, Grund: {1}. Ein Klick führt hin.
+{1}. A click goes there.
+~ {1}. Ein Klick führt dorthin.
 
 If you want it otherwise
 ~ Wenn Sie es anders möchten
@@ -7051,6 +7258,14 @@ Now click on the page where it goes
 
 {n} of {1}
 ~ {n} von {1}
+
+# ---- house
+
+a window only opens files
+~ ein Fenster öffnet nur Dateien
+
+{1}: {e}
+~ {1}: {e}
 
 # ---- hum
 
@@ -8868,6 +9083,9 @@ Show all
 ~ {words}, gemessen {1}, simuliert {2}
 
 # ---- model3d
+
+{name}: {why}
+~ {name}: {why}
 
 Place a 3D model
 ~ 3D-Modell platzieren
@@ -11775,8 +11993,8 @@ From the 3D models of the plugs
 What each pin meets
 ~ Worauf jeder Pin trifft
 
-open @joined to nothing
-~ mit nichts verbunden
+open @loose
+~ offen
 
 Join pins by their names
 ~ Pins nach Namen verbinden
@@ -12252,6 +12470,9 @@ Both words are the same
 
 “{1}” is nowhere on the sheets or the board
 ~ „{1}“ steht nirgends auf den Blättern oder der Leiterplatte
+
+{1}, {place}
+~ {1}, {place}
 
 Not ticked, as {1}
 ~ Ohne Haken: {1}
@@ -15455,8 +15676,20 @@ it is not a board or schematic that {1} can read
 its end is missing, as if it was not copied or saved completely
 ~ das Ende fehlt, als wäre sie nicht vollständig kopiert oder gespeichert
 
+the file is larger than 4 GiB
+~ die Datei ist größer als 4 GiB
+
+line {1}: there are more brackets inside of brackets here than any real file has
+~ Zeile {1}: Hier sind mehr Klammern ineinander als in jeder echten Datei
+
+line {1}: there is text after the end of the file's list
+~ Zeile {1}: Nach dem Ende der Liste in der Datei kommt noch Text
+
 there is no board in it
 ~ es ist keine Leiterplatte darin
+
+board format {1} is too old to read
+~ das Leiterplattenformat {1} ist zu alt, um gelesen zu werden
 
 there is no schematic in it
 ~ es ist kein Schaltplan darin
@@ -16725,6 +16958,11 @@ The wishes cost nothing
 The wishes cost something: {1}
 ~ Die Wünsche kosten etwas: {1}
 
+# ---- dots
+
+Spread the copper evenly
+~ Kupfer gleichmäßig verteilen
+
 # ---- lib
 
 which is little
@@ -17605,9 +17843,6 @@ nothing on this board looks like a battery, a plug for one or another supply
 
 there is no processor on the board whose program can be run here
 ~ auf der Leiterplatte ist kein Prozessor, dessen Programm hier laufen kann
-
-{1}: {e}
-~ {1}: {e}
 
 it is written in Python, and MicroPython has to be loaded first, with `ecad live` or in the window
 ~ es ist in Python geschrieben, und MicroPython muss zuerst geladen werden, mit `ecad live` oder im Fenster
@@ -19697,9 +19932,6 @@ no chip is known for this
 '{name}' is not among the chips with known figures: {1}
 ~ „{name}“ ist nicht unter den Chips mit bekannten Werten: {1}
 
-{name}: {1}
-~ {name}: {1}
-
 it is made for an input that can be below and above the output
 ~ er ist für einen Eingang gemacht, der unter und über dem Ausgang liegen kann
 
@@ -19982,6 +20214,386 @@ USB-C input
 
 the block was not kept
 ~ der Designblock wurde nicht behalten
+
+# ---- edit
+
+its nets have other numbers, as the file is from another version
+~ seine Netze haben andere Nummern, da die Datei aus einer anderen Version ist
+
+this item has no line width
+~ dieses Element hat keine Linienbreite
+
+this item is not on one layer
+~ dieses Element ist nicht auf einer einzelnen Lage
+
+this item needs a layer
+~ dieses Element braucht eine Lage
+
+this item has no text
+~ dieses Element hat keinen Text
+
+this item has no letters
+~ dieses Element hat keine Buchstaben
+
+this item cannot be hidden
+~ dieses Element lässt sich nicht ausblenden
+
+this item is always shown
+~ dieses Element ist immer sichtbar
+
+the other board has another version
+~ die andere Leiterplatte hat eine andere Version
+
+this is not a field like the other
+~ das ist kein Feld wie das andere
+
+this item cannot be on a net
+~ dieses Element kann nicht zu einem Netz gehören
+
+this item cannot be filled
+~ dieses Element lässt sich nicht füllen
+
+# ---- place
+
+a footprint that was made larger or smaller
+~ ein vergrößerter oder verkleinerter Footprint
+
+# ---- variants
+
+a variant needs a name
+~ eine Variante braucht einen Namen
+
+# ---- layers
+
+Drawings that none of the films for manufacturing has are on layers of their own, or on the fabrication layer
+~ Zeichnungen, die auf keinem der Fertigungsfilme sind, liegen auf eigenen Lagen oder auf der Fertigungslage
+
+KiCad has 45 layers for other drawings, so the least used ones share one
+~ KiCad hat 45 Lagen für andere Zeichnungen, deshalb teilen sich die am wenigsten verwendeten eine
+
+KiCad needs an even number of copper layers, so an empty one was added
+~ KiCad braucht eine gerade Anzahl von Kupferlagen, deshalb kam eine leere hinzu
+
+Pads without a connection had no copper on this layer. KiCad does this on all inner layers or on none, so they have it now
+~ Pads ohne Verbindung hatten auf dieser Lage kein Kupfer. KiCad macht das auf allen Innenlagen oder auf keiner, deshalb haben sie jetzt welches
+
+# ---- library
+
+Pads whose padstack is missing in the file
+~ Pads, deren Padstack in der Datei fehlt
+
+# ---- models
+
+3D models that are not in the file, but only named in it
+~ 3D-Modelle, die nicht in der Datei sind, sondern darin nur genannt werden
+
+# ---- pads
+
+Pads whose shape is missing in the file
+~ Pads, deren Form in der Datei fehlt
+
+Pads with a shape that is not known here became rectangles
+~ Pads mit einer hier unbekannten Form wurden zu Rechtecken
+
+Pads with several holes now have one
+~ Pads mit mehreren Bohrungen haben jetzt eine
+
+Pads with a net whose hole has no copper
+~ Pads mit einem Netz, deren Bohrung kein Kupfer hat
+
+Laser vias on top of each other are now marked as filled with copper, as they have to be
+~ Übereinanderliegende Laser-Vias sind jetzt als mit Kupfer gefüllt gekennzeichnet, wie es sein muss
+
+Vias that are not round now are
+~ Nicht runde Vias sind jetzt rund
+
+# ---- parts
+
+Parts that join two nets on purpose are net ties now
+~ Bauteile, die zwei Netze absichtlich verbinden, sind jetzt Netzverbinder
+
+# ---- rules
+
+Many tracks are thinner than the rule for their nets, so it now allows them
+~ Viele Leiterbahnen sind dünner als die Regel für ihre Netze, deshalb lässt sie das jetzt zu
+
+Groups of nets that were to have the same length. Please tell the lengths again
+~ Gruppen von Netzen, die gleich lang sein sollten. Geben Sie die Längen noch einmal an
+
+This board is metric but some of its rules are in mils. They now count 1 mil as 0.025 mm, as the tracks do
+~ Diese Leiterplatte ist metrisch, aber einige ihrer Regeln sind in mil. 1 mil zählt jetzt als 0,025 mm, wie bei den Leiterbahnen
+
+Many holes are closer to each other than the rule says, so it now allows them
+~ Viele Bohrungen liegen näher beieinander, als die Regel sagt, deshalb lässt sie das jetzt zu
+
+Pads are closer to the edge of the board than tracks may be, so they have a rule of their own
+~ Pads liegen näher am Rand der Leiterplatte, als Leiterbahnen dürfen, deshalb haben sie eine eigene Regel
+
+Pads of the same part are closer to each other than others may be, so they have a rule of their own
+~ Pads desselben Bauteils liegen näher beieinander, als andere dürfen, deshalb haben sie eine eigene Regel
+
+Differential pairs without two nets that belong together
+~ Differenzialpaare ohne zwei zusammengehörige Netze
+
+Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -
+~ Differenzialpaare, deren Netze KiCad nicht als Paar erkennt, da ihre Namen auf P und N oder + und - enden müssen
+
+Delays that nets may have. Only lengths can be checked
+~ Erlaubte Laufzeiten von Netzen. Prüfen lassen sich nur Längen
+
+Lengths between the pins of nets that have more than two
+~ Längen zwischen den Pins von Netzen, die mehr als zwei haben
+
+# ---- silk
+
+The copy of the silkscreen that the program makes for the films (AUTOSILK) is left out, as the drawings it was made of are here
+~ Die Kopie des Bestückungsdrucks, die das Programm für die Filme erstellt (AUTOSILK), ist weggelassen, da die Zeichnungen, aus denen sie entstand, hier sind
+
+# ---- zones
+
+Copper areas without an outline
+~ Kupferflächen ohne Umriss
+
+Areas without a net that made no copper
+~ Flächen ohne Netz, aus denen kein Kupfer wurde
+
+# ---- convert
+
+Files or folders that blocks stand for are not there. Their blocks lead to empty sheets. Put the files next to this one and open it again
+~ Dateien oder Ordner, für die Blöcke stehen, sind nicht da. Ihre Blöcke führen zu leeren Blättern. Legen Sie die Dateien neben diese und öffnen Sie sie noch einmal
+
+Blocks with nothing below them, in the original too. They lead to empty sheets
+~ Blöcke, unter denen nichts liegt, auch im Original nicht. Sie führen zu leeren Blättern
+
+Sheets that are used several times have the same values each time here. These parts had others
+~ Mehrfach verwendete Blätter haben hier jedes Mal dieselben Werte. Diese Bauteile hatten andere
+
+Places in the file that could not be read, so something can be missing
+~ Stellen in der Datei, die nicht lesbar waren, sodass etwas fehlen kann
+
+This folder of the design is not below its top folder, so OrCAD has its designators only as they are on the page
+~ Dieser Ordner des Entwurfs liegt nicht unter seinem obersten Ordner, deshalb hat OrCAD seine Referenzbezeichner nur so, wie sie auf dem Blatt stehen
+
+Parts without a drawing, so they have no symbol
+~ Bauteile ohne Zeichnung, die deshalb kein Symbol haben
+
+# ---- nets
+
+The nets could not be compared with those in the file
+~ Die Netze ließen sich nicht mit denen in der Datei vergleichen
+
+Nets that are in pieces here, but whole in the original
+~ Netze, die hier in Stücken sind, im Original aber ganz
+
+Pins that a wire runs over without a connection in the original. Please look at them, because here they are connected
+~ Pins, über die im Original eine Leitung ohne Verbindung läuft. Sehen Sie sie sich an, denn hier sind sie verbunden
+
+Nets that are one here, but several in the original
+~ Netze, die hier eines sind, im Original aber mehrere
+
+Pins that are open in the original, but connected here
+~ Pins, die im Original offen sind, hier aber verbunden
+
+Checked: all {count} nets with their {pins} pins are the same as in the original
+~ Geprüft: Alle {count} Netze mit ihren {pins} Pins sind gleich wie im Original
+
+Supplies that are connected to each other, in the original too, so they are one net
+~ Versorgungen, die miteinander verbunden sind, auch im Original, und deshalb ein Netz bilden
+
+# ---- sheet
+
+Parts whose symbol is not in the file
+~ Bauteile, deren Symbol nicht in der Datei ist
+
+Parts are marked as not fitted because one of their properties says so
+~ Bauteile gelten als nicht bestückt, weil eine ihrer Eigenschaften das sagt
+
+Pictures inside of symbols are on the sheet now, where their part is
+~ Bilder in Symbolen liegen jetzt auf dem Blatt, dort wo ihr Bauteil ist
+
+Ports without a name are left out
+~ Ports ohne Namen sind weggelassen
+
+Blocks that lead back to a sheet above them are left out
+~ Blöcke, die zu einem Blatt über ihnen zurückführen, sind weggelassen
+
+Marks from the design check of OrCAD are left out
+~ Zeichen aus der Designprüfung von OrCAD sind weggelassen
+
+# ---- lib
+
+This file is from a version before 16, which cannot be read. Allegro and its free viewer from 16 on can save it anew
+~ Diese Datei ist aus einer Version vor 16, die nicht gelesen werden kann. Allegro und sein kostenloser Viewer ab 16 können sie neu speichern
+
+This file is from a version of the program that is newer than all we know. Please compare it with the original
+~ Diese Datei ist aus einer neueren Version des Programms als alle hier bekannten. Vergleichen Sie sie mit dem Original
+
+Allegro does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+~ Allegro misst Bestückungsdruck nicht gegen Pads, anderen Bestückungsdruck und den Rand der Leiterplatte, deshalb sind diese Prüfungen von KiCad aus
+
+# ---- copper
+
+Copper areas that were not poured in the original. They are poured here
+~ Kupferflächen, die im Original nicht gefüllt waren. Hier sind sie gefüllt
+
+Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here
+~ Kupferflächen, die im Original über andere Netze laufen, da nach dem Füllen etwas verschoben wurde. Hier sind sie neu gefüllt
+
+Copper of a kind that is not known
+~ Kupfer unbekannter Art
+
+Gap in the plane
+~ Lücke in der Fläche
+
+Copper areas that are not closed or on no copper layer
+~ Kupferflächen, die nicht geschlossen oder auf keiner Kupferlage sind
+
+Copper areas that join pads and vias in different ways. Vias are always joined all around in KiCad
+~ Kupferflächen, die Pads und Vias unterschiedlich anbinden. Vias werden in KiCad immer ringsum angebunden
+
+Planes that no net has the name of, so nothing is joined to them
+~ Flächen, deren Namen kein Netz hat, sodass nichts an sie angeschlossen ist
+
+Areas that say where parts are placed or tracks are laid by the automatic of CADSTAR
+~ Bereiche, die der Automatik von CADSTAR sagen, wo Bauteile platziert oder Leiterbahnen verlegt werden
+
+Areas that are not closed
+~ Flächen, die nicht geschlossen sind
+
+Areas where parts may be up to a height. KiCad has none, so no part may be there
+~ Bereiche, in denen Bauteile bis zu einer Höhe erlaubt sind. KiCad kennt das nicht, deshalb ist dort kein Bauteil erlaubt
+
+# ---- drawings
+
+Drawings of a kind that is not known
+~ Zeichnungen unbekannter Art
+
+Values of the board for calculations of signals. The layers of the board say most of that here
+~ Werte der Leiterplatte für Signalberechnungen. Die Lagen der Leiterplatte sagen hier das meiste davon
+
+Attributes of the board, of which KiCad has room for nine
+~ Attribute der Leiterplatte, von denen KiCad neun aufnehmen kann
+
+Symbols that the file does not have
+~ Symbole, die die Datei nicht hat
+
+Dimensions of radii, diameters and angles are lines and words now, which do not measure any more
+~ Maße von Radien, Durchmessern und Winkeln sind jetzt Linien und Wörter, die nicht mehr messen
+
+# ---- layers
+
+KiCad has 45 layers for other drawings, so these are with the comments
+~ KiCad hat 45 Lagen für andere Zeichnungen, deshalb liegen diese bei den Kommentaren
+
+# ---- mod
+
+Tracks on a layer that is not copper
+~ Leiterbahnen auf einer Lage, die kein Kupfer ist
+
+Vias of a kind that the file does not have
+~ Vias einer Art, die die Datei nicht hat
+
+Things in the file that are not known
+~ Unbekannte Dinge in der Datei
+
+The table of drills, which KiCad makes anew (Place, Add Drill Table)
+~ Die Bohrtabelle, die KiCad neu erstellt (Place, Add Drill Table)
+
+Variants of the assembly, with the parts that they leave out. The board has all parts as the main one has them
+~ Bestückungsvarianten mit den Bauteilen, die sie weglassen. Die Leiterplatte hat alle Bauteile so, wie die Hauptvariante sie hat
+
+# ---- pads
+
+Pads that are turned otherwise on some layers. They are turned like the front one there
+~ Pads, die auf manchen Lagen anders gedreht sind. Dort sind sie jetzt gedreht wie das vordere
+
+# ---- parts
+
+Parts whose footprint is not in the file
+~ Bauteile, deren Footprint nicht in der Datei ist
+
+Pads of a kind that the file does not have
+~ Pads einer Art, die die Datei nicht hat
+
+# ---- rules
+
+Sets of rules that hold in areas or for some nets. They have to be made anew in KiCad
+~ Regelsätze, die in Bereichen oder für manche Netze gelten. Sie müssen in KiCad neu erstellt werden
+
+# ---- lib
+
+This archive of CADSTAR has nothing in it. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format
+~ In diesem Archiv von CADSTAR ist nichts. Exportieren Sie es noch einmal: File, Export, mit CADSTAR PCB Archive oder CADSTAR Schematic Archive als Format
+
+This archive of CADSTAR is damaged, or ends too early. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format
+~ Dieses Archiv von CADSTAR ist beschädigt oder endet zu früh. Exportieren Sie es noch einmal: File, Export, mit CADSTAR PCB Archive oder CADSTAR Schematic Archive als Format
+
+# ---- library
+
+Simulation models of parts are not taken over
+~ Simulationsmodelle von Bauteilen werden nicht übernommen
+
+Signs that lead to other sheets are labels here, which need no symbol
+~ Zeichen, die zu anderen Blättern führen, sind hier Netzbezeichner, die kein Symbol brauchen
+
+Symbols with another number of pins than their part says
+~ Symbole mit einer anderen Anzahl von Pins, als ihr Bauteil sagt
+
+Parts whose symbol is in another file got a box with their pins. The file has to be next to this one (.csa)
+~ Bauteile, deren Symbol in einer anderen Datei ist, haben einen Kasten mit ihren Pins bekommen. Die Datei muss neben dieser liegen (.csa)
+
+# ---- mod
+
+CADSTAR does not say which pins give power to others, so the check for power inputs without a supply is off
+~ CADSTAR sagt nicht, welche Pins andere mit Strom versorgen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+Net classes of a schematic. The board has its own, which come along with it
+~ Netzklassen eines Schaltplans. Die Leiterplatte hat eigene, die mit ihr kommen
+
+Texts that link to files on another computer
+~ Texte, die auf Dateien auf einem anderen Computer verweisen
+
+Texts at an angle, which are level or upright now
+~ Schräge Texte, die jetzt waagerecht oder senkrecht sind
+
+Things of a kind that is not known here
+~ Dinge einer hier unbekannten Art
+
+Signs that lead to other sheets, but are at no net
+~ Zeichen, die zu anderen Blättern führen, aber an keinem Netz sind
+
+Signs that show another name than that of their net show the net now
+~ Zeichen, die einen anderen Namen als den ihres Netzes zeigen, zeigen jetzt das Netz
+
+# ---- nets
+
+Round wires are made of straight ones now
+~ Runde Leitungen bestehen jetzt aus geraden
+
+Wires that ended beside the pin they lead to go up to it now
+~ Leitungen, die neben dem Pin endeten, zu dem sie führen, gehen jetzt bis zu ihm
+
+Wires that end where something else is without being connected to it now end a little earlier, because here they would connect
+~ Leitungen, die dort enden, wo etwas anderes ist, ohne damit verbunden zu sein, enden jetzt etwas früher, weil sie sich hier verbinden würden
+
+Wires that ran over something without being connected to it now lead around it, because here they would connect
+~ Leitungen, die über etwas liefen, ohne damit verbunden zu sein, führen jetzt darum herum, weil sie sich hier verbinden würden
+
+Wires that touch something without being connected to it in the original, but are here. Please move them apart
+~ Leitungen, die im Original etwas berühren, ohne damit verbunden zu sein, hier aber verbunden sind. Rücken Sie sie auseinander
+
+# ---- shelf
+
+Parts that stand on the sheets twice under the same name. Please check them
+~ Bauteile, die auf den Blättern zweimal unter demselben Namen stehen. Prüfen Sie sie
+
+Gates of parts that stand on no sheet
+~ Gatter von Bauteilen, die auf keinem Blatt stehen
+
+# ---- variants
+
+Assembly variants came along
+~ Bestückungsvarianten wurden übernommen
 
 # ---- choices
 
@@ -20364,6 +20976,201 @@ a 3D file has to be named like {FOLDER_VARIABLE}/Maker.3dshapes/part.step
 
 this part has no 3D file. Falkonda makes a plain body for it
 ~ dieses Bauteil hat keine 3D-Datei. Falkonda erzeugt dafür einen einfachen Körper
+
+# ---- book
+
+the sizes of {code} are from one other data sheet
+~ die Maße von {code} stammen aus einem anderen Datenblatt
+
+{key} is {a}, but {b} in other data sheets of {1}
+~ {key} ist {a}, aber {b} in anderen Datenblättern von {1}
+
+# ---- copper
+
+{1} pads are drawn
+~ {1} Pads sind gezeichnet
+
+only {1} pads are drawn
+~ nur {1} Pads sind gezeichnet
+
+a pad is {1} mm away from where it is drawn
+~ ein Pad liegt {1} mm von der gezeichneten Stelle entfernt
+
+# ---- ecad
+
+{d} and {e} pins at the sides are not {pins}
+~ {d} und {e} Pins an den Seiten ergeben nicht {pins}
+
+the pitch is {d} at one side and {e} at the other
+~ das Rastermaß ist {d} auf einer Seite und {e} auf der anderen
+
+# ---- jeita
+
+the sizes are not those in its code {1}
+~ die Maße sind nicht die in seinem Code {1}
+
+# ---- labels
+
+the pitch was found only once
+~ das Rastermaß wurde nur einmal gefunden
+
+more numbers than contacts have sizes
+~ mehr Zahlen als Kontakte haben Maße
+
+the sizes fit in more ways than one
+~ die Maße passen auf mehr als eine Art
+
+no size of a metal area below
+~ unten ist kein Maß einer Metallfläche angegeben
+
+the pads that the maker shows have other sizes
+~ die Pads, die der Hersteller zeigt, haben andere Maße
+
+the length was not found, only the width
+~ die Länge wurde nicht gefunden, nur die Breite
+
+more than one number can be the length
+~ mehr als eine Zahl kann die Länge sein
+
+the size of the metal area below was not found
+~ das Maß der Metallfläche unten wurde nicht gefunden
+
+# ---- make
+
+{n} of {all} pins were only found in the drawing of the pins
+~ {n} von {all} Pins wurden nur in der Zeichnung der Pins gefunden
+
+{n} of {all} pins were only found in the table of pins
+~ {n} von {all} Pins wurden nur in der Tabelle der Pins gefunden
+
+pin {1} is {2} in the drawing and {other} in the table
+~ Pin {1} ist {2} in der Zeichnung und {other} in der Tabelle
+
+no name for {1}
+~ kein Name für {1}
+
+{1} is an odd name for pin {2}
+~ {1} ist ein ungewöhnlicher Name für Pin {2}
+
+pins {1} and {2} have the same name {3}
+~ die Pins {1} und {2} haben denselben Namen {3}
+
+{package}: {d}
+~ {package}: {d}
+
+{package}: no size of a metal area below
+~ {package}: kein Maß einer Metallfläche unten
+
+what the metal area below connects to was not found
+~ womit die Metallfläche unten verbunden ist, wurde nicht gefunden
+
+pads without a pin: {a}; pins without a pad: {b}
+~ Pads ohne Pin: {a}; Pins ohne Pad: {b}
+
+{package}: {1}
+~ {package}: {1}
+
+the sizes of its package were not found
+~ die Maße seines Gehäuses wurden nicht gefunden
+
+the drawing does not say which of {1} it is
+~ die Zeichnung sagt nicht, welches von {1} es ist
+
+pin {n} is {1} and not {2}
+~ Pin {n} ist {1} und nicht {2}
+
+pin orders of this package: {w}, page {page}, {apart}
+~ Pinbelegungen dieses Gehäuses: {w}, Seite {page}, {apart}
+
+pin orders of this package: page {page}, {apart}
+~ Pinbelegungen dieses Gehäuses: Seite {page}, {apart}
+
+two drawings of this package have different pins
+~ zwei Zeichnungen dieses Gehäuses haben verschiedene Pins
+
+# ---- outline
+
+the pitch has wide limits
+~ das Rastermaß hat weite Grenzen
+
+no whole number of balls fits along {1}
+~ entlang {1} passt keine ganze Anzahl von Kugeln
+
+leads end at {1} but the body is {2}
+~ die Anschlüsse enden bei {1}, aber der Körper ist {2}
+
+the leads are longer than there is room beside the body
+~ die Anschlüsse sind länger, als neben dem Körper Platz ist
+
+no usual {family} is {1} wide
+~ kein übliches {family} ist {1} breit
+
+the metal area touches the contacts
+~ die Metallfläche berührt die Kontakte
+
+a lead of {1} at a pitch of {2}
+~ ein Anschluss von {1} bei einem Rastermaß von {2}
+
+{in_row} pins don't fit along {1}
+~ {in_row} Pins passen nicht entlang {1}
+
+{in_row} pins need much less than {1}
+~ {in_row} Pins brauchen viel weniger als {1}
+
+a height of {1}
+~ eine Höhe von {1}
+
+# ---- page
+
+this PDF cannot be read: {1}
+~ dieses PDF ist nicht lesbar: {1}
+
+# ---- power
+
+the length of the tab is not in the drawing, so that of JEDEC was taken
+~ die Länge der Metallfahne ist nicht in der Zeichnung, deshalb wurde die von JEDEC genommen
+
+the length of the leads is not in the drawing, so that of JEDEC was taken
+~ die Länge der Anschlüsse ist nicht in der Zeichnung, deshalb wurde die von JEDEC genommen
+
+the sheet has no sizes, so those of the standard JEDEC {family} were taken
+~ das Datenblatt nennt keine Maße, deshalb wurden die der Norm JEDEC {family} genommen
+
+the drawing of {1} is a picture, read by eye only
+~ die Zeichnung von {1} ist ein Bild, nur mit dem Auge abgelesen
+
+{1} not found in the sheet for {2}
+~ {1} im Datenblatt für {2} nicht gefunden
+
+# ---- sgmicro
+
+the body is not that in the name {title}
+~ der Körper ist nicht der im Namen {title}
+
+the drawing of the copper couldn't be compared
+~ die Zeichnung des Kupfers ließ sich nicht vergleichen
+
+the pitch {pitch} is not in the drawing of the copper
+~ das Rastermaß {pitch} ist nicht in der Zeichnung des Kupfers
+
+no copper is drawn for leads that go over {tips}
+~ für Anschlüsse, die über {tips} gehen, ist kein Kupfer gezeichnet
+
+the tab is odd
+~ die Metallfahne ist ungewöhnlich
+
+# ---- sold
+
+the maker's list says {1} x {2} mm for {3}, not {short} x {long}
+~ die Liste des Herstellers sagt {1} x {2} mm für {3}, nicht {short} x {long}
+
+the maker's list says a pitch of {1} mm, not {pitch}
+~ die Liste des Herstellers sagt ein Rastermaß von {1} mm, nicht {pitch}
+
+# ---- standard
+
+the sheet has no sizes, so those of the standard JEDEC {1} were taken
+~ das Datenblatt nennt keine Maße, deshalb wurden die der Norm JEDEC {1} genommen
 
 # ---- board
 
@@ -20778,6 +21585,98 @@ git cannot be started: {e}
 git says: {words}
 ~ git meldet: {words}
 
+# ---- marks
+
+Texts beside parts of a kind that is not known. The designators stand there instead
+~ Texte unbekannter Art neben Bauteilen. Dort stehen stattdessen die Referenzbezeichner
+
+# ---- mod
+
+Wire bridges. They are not tracks, so their ends are open here
+~ Drahtbrücken. Sie sind keine Leiterbahnen, deshalb sind ihre Enden hier offen
+
+Tracks on a layer that is not there
+~ Leiterbahnen auf einer Lage, die es nicht gibt
+
+Pictures on the board
+~ Bilder auf der Leiterplatte
+
+Lines around nothing that say where no track may be
+~ Linien um nichts herum, die sagen, wo keine Leiterbahn sein darf
+
+Dimensions of a radius and pointers with a note
+~ Radiusmaße und Hinweispfeile mit Notiz
+
+# ---- parts
+
+This version of DipTrace writes the angles of parts and the round corners of pads in a way that is not known. Parts that are not turned by 90 degrees stand wrong
+~ Diese Version von DipTrace schreibt die Winkel von Bauteilen und die runden Ecken von Pads auf unbekannte Art. Bauteile, die nicht um 90 Grad gedreht sind, stehen falsch
+
+# ---- rules
+
+DipTrace routes with a larger distance than it checks for. The one that it checks is the rule here
+~ DipTrace routet mit einem größeren Abstand, als es prüft. Der geprüfte ist hier die Regel
+
+# ---- zones
+
+Copper areas on a layer that is not there
+~ Kupferflächen auf einer Lage, die es nicht gibt
+
+Copper areas of lines in one direction. Poured again they have crossed ones
+~ Kupferflächen aus Linien in eine Richtung. Neu gefüllt haben sie gekreuzte
+
+# ---- lib
+
+This is an XML export of DipTrace. Open the file that DipTrace itself saves (.dip, .dch, .eli or .lib) instead
+~ Das ist ein XML-Export von DipTrace. Öffnen Sie stattdessen die Datei, die DipTrace selbst speichert (.dip, .dch, .eli oder .lib)
+
+This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help
+~ Diese Datei von DipTrace ist beschädigt, oder ihre Version ({version}) kann noch nicht gelesen werden. Es kann helfen, sie mit einer anderen Version von DipTrace zu speichern
+
+# ---- library
+
+Several footprints have the same name and are not the same, so some got another one
+~ Mehrere Footprints haben denselben Namen und sind nicht gleich, deshalb haben einige einen anderen bekommen
+
+Footprints with nothing in them are left out
+~ Footprints, in denen nichts ist, sind weggelassen
+
+Signs of pins that we don't have, such as the one for hysteresis, are left out
+~ Zeichen an Pins, die es hier nicht gibt, etwa das für Hysterese, sind weggelassen
+
+Models for the simulation in DipTrace are left out
+~ Modelle für die Simulation in DipTrace sind weggelassen
+
+# ---- pattern
+
+Dimensions inside of patterns
+~ Maße in Footprints
+
+3D models, which DipTrace keeps in folders of its own
+~ 3D-Modelle, die DipTrace in eigenen Ordnern ablegt
+
+Pictures, which DipTrace keeps in files of their own
+~ Bilder, die DipTrace in eigenen Dateien ablegt
+
+# ---- mod
+
+DipTrace does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+~ DipTrace unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+Blocks that stand for a sheet are parts here, and are not joined with their sheet
+~ Blöcke, die für ein Blatt stehen, sind hier Bauteile und nicht mit ihrem Blatt verbunden
+
+Pictures, which the file only names
+~ Bilder, die die Datei nur nennt
+
+# ---- nets
+
+Parts that are on no sheet
+~ Bauteile, die auf keinem Blatt sind
+
+Nets whose signs all show another name have that name now
+~ Netze, deren Zeichen alle einen anderen Namen zeigen, haben jetzt diesen Namen
+
 # ---- footprint
 
 There is no footprint in this file
@@ -21061,6 +21960,100 @@ Nobody said what kind of pin {1} is
 
 without a name
 ~ ohne Namen
+
+# ---- added
+
+{1}: this board has no {of}
+~ {1}: Diese Leiterplatte hat kein {of}
+
+there is no table {other}: say layers, holes, screws, parts or pins J1
+~ es gibt keine Tabelle {other}: schreiben Sie layers, holes, screws, parts oder pins J1
+
+there is no part {name} on the board
+~ auf der Leiterplatte gibt es kein Bauteil {name}
+
+this board has nothing for a table of {of}
+~ diese Leiterplatte hat nichts für eine Tabelle {of}
+
+a size of the kind {1} needs {2} places
+~ ein Maß der Art {1} braucht {2} Stellen
+
+{t} is not on the board any more
+~ {t} ist nicht mehr auf der Leiterplatte
+
+there is no round hole or edge at {1}
+~ bei {1} ist keine runde Bohrung und keine Kante
+
+the view it was on is gone
+~ die Ansicht, auf der es war, ist nicht mehr da
+
+the view it points at is gone
+~ die Ansicht, auf die es zeigt, ist nicht mehr da
+
+{to} is not on the board any more
+~ {to} ist nicht mehr auf der Leiterplatte
+
+a view can show board, front, back, side, "right side" or a layer, not {of}
+~ eine Ansicht kann board, front, back, side, "right side" oder eine Lage zeigen, nicht {of}
+
+# ---- anchor
+
+{other} is no place of the outline: say left, right, top or bottom
+~ {other} ist keine Stelle des Umrisses: schreiben Sie left, right, top oder bottom
+
+a place is missing
+~ eine Stelle fehlt
+
+# ---- bends
+
+Flexible parts, seen from the front
+~ Flexible Teile, von vorn gesehen
+
+Bends, from the lower left corner
+~ Biegungen, ab der unteren linken Ecke
+
+Stiffeners, from the lower left corner
+~ Versteifungen, ab der unteren linken Ecke
+
+# ---- facts
+
+Layers, from the front
+~ Lagen, von vorn
+
+# ---- lib
+
+What you changed on the drawings can't be read: {why}
+~ Ihre Änderungen an den Zeichnungen sind nicht lesbar: {why}
+
+Drawing “{1}”: {why}
+~ Zeichnung „{1}“: {why}
+
+# ---- parts
+
+Parts on the back, seen from the back
+~ Bauteile auf der Rückseite, von hinten gesehen
+
+# ---- plate
+
+Mounting holes and pins, from the lower left corner
+~ Befestigungsbohrungen und Stifte, ab der unteren linken Ecke
+
+Board, seen from the front
+~ Leiterplatte, von vorn gesehen
+
+Width of the board
+~ Breite der Leiterplatte
+
+Height of the board
+~ Höhe der Leiterplatte
+
+# ---- views
+
+Seen from its lower edge
+~ Von der unteren Kante gesehen
+
+Seen from its right edge
+~ Von der rechten Kante gesehen
 
 # ---- alike
 
@@ -21913,6 +22906,117 @@ Signal has no whole copper area beside it
 Pieces of one signal are tuned in different ways
 ~ Stücke eines Signals sind verschieden abgestimmt
 
+# ---- board
+
+Nets that are not completely routed, in the original too
+~ Netze, die nicht vollständig verlegt sind, auch im Original nicht
+
+Vias with a shape of their own became round
+~ Vias mit eigener Form wurden rund
+
+Parts whose package is not in the file
+~ Bauteile, deren Gehäuse nicht in der Datei ist
+
+Names of values written next to parts became texts of the board
+~ Namen von Werten neben Bauteilen wurden zu Texten der Leiterplatte
+
+The 3D models are not in the file, only links to Autodesk's servers
+~ Die 3D-Modelle sind nicht in der Datei, nur Verknüpfungen zu Servern von Autodesk
+
+# ---- layers
+
+Drawings on layers beyond the 45 that KiCad has for them
+~ Zeichnungen auf mehr als den 45 Lagen, die KiCad dafür hat
+
+# ---- lib
+
+The end of the file is missing, and with it a part of the design
+~ Das Ende der Datei fehlt und damit ein Teil des Entwurfs
+
+Texts name values the design does not have. They can be set in the project's text variables
+~ Texte nennen Werte, die der Entwurf nicht hat. Sie lassen sich in den Textvariablen des Projekts festlegen
+
+Eagle does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+~ Eagle unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+Eagle does not check the silkscreen, so the checks of it are off. They can be turned on in the board setup
+~ Eagle prüft den Bestückungsdruck nicht, deshalb sind diese Prüfungen aus. Sie lassen sich in den Einstellungen der Leiterplatte einschalten
+
+# ---- library
+
+The end of the file is missing, and with it some of the parts
+~ Das Ende der Datei fehlt und damit einige der Bauteile
+
+Drawings of symbols that no device uses are left out
+~ Zeichnungen von Symbolen, die kein Device verwendet, sind weggelassen
+
+# ---- package
+
+Dimensions inside packages
+~ Maße in Packages
+
+Lines on restrict layers, which enclose nothing
+~ Linien auf Sperrlagen, die nichts umschließen
+
+# ---- check
+
+The nets could not be compared with those of the file
+~ Die Netze ließen sich nicht mit denen der Datei vergleichen
+
+Nets that do not connect the same pins as in the original. Please compare them
+~ Netze, die nicht dieselben Pins verbinden wie im Original. Vergleichen Sie sie
+
+Pins that are open in the original are connected here. Please compare the nets
+~ Pins, die im Original offen sind, sind hier verbunden. Vergleichen Sie die Netze
+
+Checked: all {nets} nets of the schematic connect the same {known} pins as in the original
+~ Geprüft: Alle {nets} Netze des Schaltplans verbinden dieselben {known} Pins wie im Original
+
+# ---- mod
+
+Drawings on layers that are switched off in the original are left out
+~ Zeichnungen auf Lagen, die im Original ausgeschaltet sind, sind weggelassen
+
+Modules that are not in the file
+~ Module, die nicht in der Datei sind
+
+Modules with several sheets have them side by side on one page
+~ Module mit mehreren Blättern haben sie nebeneinander auf einem Blatt
+
+# ---- page
+
+Parts on a sheet that are not in the list of parts, or have no drawing in the file
+~ Bauteile auf einem Blatt, die nicht in der Bauteilliste sind oder in der Datei keine Zeichnung haben
+
+Gates that are not in the library of the file
+~ Gatter, die nicht in der Bibliothek der Datei sind
+
+Gates with supply pins that were on no sheet are now below the drawing, connected by the names of their pins
+~ Gatter mit Versorgungspins, die auf keinem Blatt waren, liegen jetzt unter der Zeichnung, verbunden durch die Namen ihrer Pins
+
+Supply pins without a wire, which Eagle connects by their names, now have a label that says so
+~ Versorgungspins ohne Leitung, die Eagle nach ihren Namen verbindet, haben jetzt einen Netzbezeichner, der das zeigt
+
+Dimensions on sheets
+~ Maße auf Blättern
+
+Names of nets that Eagle does not show now have a label, so that they stay the same
+~ Namen von Netzen, die Eagle nicht anzeigt, haben jetzt einen Netzbezeichner, damit sie gleich bleiben
+
+Pins that are open in the original, too, have a mark that says so
+~ Pins, die auch im Original offen sind, haben ein Zeichen, das das zeigt
+
+# ---- scope
+
+Parts whose library entry is not in the file
+~ Bauteile, deren Bibliothekseintrag nicht in der Datei ist
+
+Supply symbols on a net with another name show the name of the net now
+~ Versorgungssymbole an einem Netz mit anderem Namen zeigen jetzt den Namen des Netzes
+
+Simulation models of parts are not carried over
+~ Simulationsmodelle von Bauteilen werden nicht übernommen
+
 # ---- lib
 
 Before: {labels}
@@ -21938,6 +23042,163 @@ Less than a minute ago
 
 {days} days ago
 ~ Vor {days} Tagen
+
+# ---- draw
+
+Lines that lie more than a metre away from the board
+~ Linien, die mehr als einen Meter von der Leiterplatte entfernt liegen
+
+Dimensions became lines, which do not follow what they measure
+~ Maße wurden zu Linien, die nicht mehr mitgehen mit dem, was sie messen
+
+Areas that are cut out of drawings
+~ Flächen, die aus Zeichnungen ausgeschnitten sind
+
+# ---- mod
+
+The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines stand in for them, some with a guessed height
+~ Die 3D-Modelle sind nur auf den Servern von EasyEDA, nicht in der Datei. Einfache Körper mit den richtigen Umrissen stehen dafür, manche mit geschätzter Höhe
+
+The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines and heights stand in for them
+~ Die 3D-Modelle sind nur auf den Servern von EasyEDA, nicht in der Datei. Einfache Körper mit den richtigen Umrissen und Höhen stehen dafür
+
+Texts in other fonts now have the usual letters, at the same places and as large as before
+~ Texte in anderen Schriften haben jetzt die üblichen Buchstaben, an denselben Stellen und so groß wie vorher
+
+Things on layers that have no place here
+~ Dinge auf Lagen, die hier keinen Platz haben
+
+# ---- parts
+
+Copper areas inside of parts
+~ Kupferflächen in Bauteilen
+
+Pads without a size
+~ Pads ohne Größe
+
+Pads without a shape
+~ Pads ohne Form
+
+Holes in pads that are only on one side
+~ Bohrungen in Pads, die nur auf einer Seite sind
+
+# ---- rules
+
+Design rules that name no nets. They are here as net classes, which nets can be put into
+~ Designregeln, die keine Netze nennen. Sie sind hier als Netzklassen da, denen Netze zugeordnet werden können
+
+# ---- zones
+
+Copper areas that are set to have no copper stay empty until they are filled
+~ Kupferflächen, die auf kein Kupfer eingestellt sind, bleiben leer, bis sie gefüllt werden
+
+Copper areas of nets without pads only keep other copper away. They are now areas where no copper is poured
+~ Kupferflächen von Netzen ohne Pads halten nur anderes Kupfer fern. Sie sind jetzt Bereiche, in die kein Kupfer gefüllt wird
+
+# ---- library
+
+Files that could not be read
+~ Dateien, die nicht lesbar waren
+
+# ---- draw
+
+Pictures that nothing here reads
+~ Bilder, die hier nichts lesen kann
+
+Texts in other fonts are drawings now, so that they look the same on every computer
+~ Texte in anderen Schriften sind jetzt Zeichnungen, damit sie auf jedem Computer gleich aussehen
+
+Dimensions of a kind that is not known here
+~ Maße einer hier unbekannten Art
+
+Dimensions of angles and circles became lines, which do not follow what they measure
+~ Maße von Winkeln und Kreisen wurden zu Linien, die nicht mehr mitgehen mit dem, was sie messen
+
+# ---- layers
+
+Layers that have no place here
+~ Lagen, die hier keinen Platz haben
+
+# ---- mod
+
+Texts in other fonts now have the usual letters, at the same places
+~ Texte in anderen Schriften haben jetzt die üblichen Buchstaben, an denselben Stellen
+
+Pictures and files that were put into the drawing
+~ Bilder und Dateien, die in die Zeichnung eingefügt wurden
+
+Copper that joins several nets on purpose. The design check will report it as a short circuit
+~ Kupfer, das absichtlich mehrere Netze verbindet. Die Designregelprüfung meldet es als Kurzschluss
+
+Vias that only join some layers and now go through the whole board, as the file does not say which layers
+~ Vias, die nur manche Lagen verbinden und jetzt durch die ganze Leiterplatte gehen, da die Datei die Lagen nicht nennt
+
+# ---- parts
+
+Pads without a size or a shape
+~ Pads ohne Größe oder Form
+
+Pads that have another shape on some layers now have one on all
+~ Pads, die auf manchen Lagen eine andere Form haben, haben jetzt auf allen eine
+
+Parts whose footprints are not in the file
+~ Bauteile, deren Footprints nicht in der Datei sind
+
+# ---- rules
+
+Copper areas that join pads with holes otherwise than others do it one way now
+~ Kupferflächen, die Pads mit Bohrung anders anbinden als andere, tun es jetzt auf eine Art
+
+The lengths that nets may have are 0.1 mm more or less than they were, because KiCad measures the ends of tracks in pads in another way
+~ Die erlaubten Längen von Netzen sind 0,1 mm größer oder kleiner als vorher, weil KiCad die Enden von Leiterbahnen in Pads anders misst
+
+# ---- zones
+
+Copper areas with a grid are poured solid when they are filled anew
+~ Kupferflächen mit Gitter werden beim nächsten Füllen vollflächig
+
+What regions forbid and KiCad has no word for
+~ Was Bereiche verbieten und wofür KiCad kein Wort hat
+
+# ---- library
+
+Things inside of symbols that have no place here
+~ Dinge in Symbolen, die hier keinen Platz haben
+
+Symbols for nets, ports and page frames are left out, because we have our own
+~ Symbole für Netze, Ports und Zeichnungsrahmen sind weggelassen, weil es hier eigene gibt
+
+# ---- sheet
+
+Units of parts that are on no sheet, in the original too
+~ Einheiten von Bauteilen, die auf keinem Blatt sind, auch im Original nicht
+
+Ports without a name, in the original too
+~ Ports ohne Namen, auch im Original
+
+Pictures that are not in the file
+~ Bilder, die nicht in der Datei sind
+
+# ---- mod
+
+Voltage probes of the simulation are left out
+~ Spannungsmesser der Simulation sind weggelassen
+
+# ---- page
+
+Pictures that are only on the web, not in the file
+~ Bilder, die nur im Internet sind, nicht in der Datei
+
+# ---- lib
+
+this is not an item that can be changed
+~ das ist kein Element, das sich ändern lässt
+
+only the whole item that this belongs to can do this
+~ das kann nur das ganze Element, zu dem dies gehört
+
+the change was called off
+~ die Änderung wurde abgebrochen
 
 # ---- cable
 
@@ -22914,6 +24175,36 @@ Unit {1}, body style {2}: pin '{3}'
 Unit {unit}, body style {body}: candidate has extra pin '{1}'
 ~ Einheit {unit}, Darstellung {body}: Die Alternative hat zusätzlich Pin „{1}“
 
+# ---- lib
+
+Spread evenly
+~ Gleichmäßig verteilen
+
+Line up
+~ Ausrichten
+
+there are too few things
+~ es sind zu wenige Dinge
+
+locked parts leave no room for the others
+~ gesperrte Bauteile lassen keinen Platz für die anderen
+
+all of them are locked
+~ alle sind gesperrt
+
+# ---- ipc2581
+
+Keep the thickness and material of all insulation
+~ Dicke und Material aller Isolierungen beibehalten
+
+Glued on. The thickness is that of the plate without its glue
+~ Aufgeklebt. Die Dicke ist die der Platte ohne ihren Kleber
+
+# ---- odb
+
+Manufacturer Part Number
+~ Herstellernummer
+
 # ---- build
 
 {1} could not keep the finished layout, as connections would stay open
@@ -23805,6 +25096,295 @@ The tracks there are laid well already
 Tracks where the board bends
 ~ Leiterbahnen, wo sich die Leiterplatte biegt
 
+# ---- kind
+
+another program
+~ ein anderes Programm
+
+# ---- lib
+
+{file} was brought along, because it has the same parts and nets
+~ {file} wurde mit übernommen, weil es dieselben Bauteile und Netze hat
+
+{file} belongs to the project {1}, so all of it was brought over
+~ {file} gehört zum Projekt {1}, deshalb wurde alles davon übernommen
+
+The file has several designs. The others are projects of their own, with their own notes, in folders of this one
+~ Die Datei enthält mehrere Entwürfe. Die anderen sind eigene Projekte mit eigenen Notizen, in Ordnern von diesem
+
+Thousands of copper areas lie on top of each other, so they have no copper yet. Filling them can take hours. Fill zones in the window does it
+~ Tausende Kupferflächen liegen übereinander, deshalb haben sie noch kein Kupfer. Sie zu füllen kann Stunden dauern. „Alle Kupferflächen neu füllen“ im Fenster tut es
+
+Designators that end in a letter count as unfinished here. They stay as they are, and the check of them is told so
+~ Referenzbezeichner, die mit einem Buchstaben enden, gelten hier als unfertig. Sie bleiben, wie sie sind, und der Prüfung ist das mitgeteilt
+
+{one} and others like it
+~ {one} und weitere dieser Art
+
+# ---- build
+
+{file} is copper, front
+~ {file} ist Kupfer, vorn
+
+{file} is copper, back
+~ {file} ist Kupfer, hinten
+
+{file} is copper, inside
+~ {file} ist Kupfer, innen
+
+{file} is solder mask, front
+~ {file} ist Lötstoppmaske, vorn
+
+{file} is solder mask, back
+~ {file} ist Lötstoppmaske, hinten
+
+{file} is solder paste, front
+~ {file} ist Lötpaste, vorn
+
+{file} is solder paste, back
+~ {file} ist Lötpaste, hinten
+
+{file} is silkscreen, front
+~ {file} ist Bestückungsdruck, vorn
+
+{file} is silkscreen, back
+~ {file} ist Bestückungsdruck, hinten
+
+Which layer each file is
+~ Welche Lage jede Datei ist
+
+Nothing says what these files show, so each is on a layer of its own
+~ Nichts sagt, was diese Dateien zeigen, deshalb liegt jede auf einer eigenen Lage
+
+These files can't be read
+~ Diese Dateien sind nicht lesbar
+
+Something in these files is not understood
+~ Etwas in diesen Dateien ist unverständlich
+
+The names of the inner layers don't say their order, so it is a guess. Check it
+~ Die Namen der Innenlagen nennen ihre Reihenfolge nicht, deshalb ist sie geschätzt. Prüfen Sie sie
+
+The numbers in these drill files are not what they say, as the holes missed all pads. They are read so that they fit
+~ Die Zahlen in diesen Bohrdateien stimmen nicht mit ihrer Angabe überein, denn die Bohrungen verfehlten alle Pads. Sie sind so gelesen, dass sie passen
+
+These files start at another place than the copper. They were moved to where the pads are
+~ Diese Dateien beginnen an einer anderen Stelle als das Kupfer. Sie wurden dorthin verschoben, wo die Pads sind
+
+The holes in these files don't fit to the pads
+~ Die Bohrungen in diesen Dateien passen nicht zu den Pads
+
+The board itself is among these files. Unpacked and opened, it has more to say than files for a factory
+~ Die Leiterplatte selbst ist unter diesen Dateien. Entpackt und geöffnet sagt sie mehr als Dateien für den Hersteller
+
+These files are no part of a board
+~ Diese Dateien sind kein Teil einer Leiterplatte
+
+Something in the drill files is not understood
+~ Etwas in den Bohrdateien ist unverständlich
+
+{1}: {f}
+~ {1}: {f}
+
+There is no drill file, so the board has no holes and nothing joins its layers
+~ Es gibt keine Bohrdatei, deshalb hat die Leiterplatte keine Bohrungen, und nichts verbindet ihre Lagen
+
+The drill files don't say which holes are plated. Holes in a larger pad are taken for plated ones
+~ Die Bohrdateien sagen nicht, welche Bohrungen metallisiert sind. Bohrungen in einem größeren Pad gelten als metallisiert
+
+No file has the outline of the board, so it is a rectangle around all copper
+~ Keine Datei enthält den Umriss der Leiterplatte, deshalb ist er ein Rechteck um alles Kupfer
+
+Where the outline of the board is from
+~ Woher der Umriss der Leiterplatte stammt
+
+The files don't know the parts, so each pad stands for itself
+~ Die Dateien kennen die Bauteile nicht, deshalb steht jedes Pad für sich
+
+The files don't name all nets. They were found by the copper that touches and have names such as N1
+~ Die Dateien nennen nicht alle Netze. Sie wurden über das sich berührende Kupfer gefunden und heißen etwa N1
+
+The copper of these nets touches
+~ Das Kupfer dieser Netze berührt sich
+
+Copper areas are as in the files. Pouring them again changes them, as nobody knows the distances they were made with
+~ Kupferflächen sind wie in den Dateien. Neu füllen ändert sie, da niemand die Abstände kennt, mit denen sie gemacht wurden
+
+Files for a factory have no schematic, and no rules for distances and widths
+~ Dateien für den Hersteller haben keinen Schaltplan und keine Regeln für Abstände und Breiten
+
+# ---- drill
+
+it is no text, so it is no drill file or it is damaged
+~ es ist kein Text, also keine Bohrdatei, oder es ist beschädigt
+
+it asks for more holes than any board has, so it is damaged
+~ es verlangt mehr Bohrungen, als jede Leiterplatte hat, also ist es beschädigt
+
+the end of the drill file is missing, so there may be more holes
+~ das Ende der Bohrdatei fehlt, deshalb könnte es mehr Bohrungen geben
+
+some characters in the drill file are damaged
+~ einige Zeichen in der Bohrdatei sind beschädigt
+
+“{start}” is not understood
+~ „{start}“ ist unverständlich
+
+a pattern is repeated without end
+~ ein Muster wird endlos wiederholt
+
+some numbers in the drill file are damaged
+~ einige Zahlen in der Bohrdatei sind beschädigt
+
+the size of tool {t} is missing, so its holes are
+~ die Größe von Werkzeug {t} fehlt, und damit auch seine Bohrungen
+
+holes come before any tool
+~ Bohrungen kommen vor dem ersten Werkzeug
+
+# ---- macros
+
+a macro has “{1}”, which is no shape
+~ ein Makro hat „{1}“, was keine Form ist
+
+a macro has a shape of the unknown kind {n}
+~ ein Makro hat eine Form der unbekannten Art {n}
+
+a macro has a shape without all of its numbers
+~ ein Makro hat eine Form, der Zahlen fehlen
+
+a macro has an outline without all of its corners
+~ ein Makro hat einen Umriss, dem Ecken fehlen
+
+# ---- model
+
+{n} things lie almost a metre away or more, which no board does, so they are left out
+~ {n} Dinge liegen fast einen Meter oder weiter entfernt, was bei keiner Leiterplatte vorkommt, deshalb sind sie weggelassen
+
+# ---- odb
+
+{bad} features could not be read
+~ {bad} Features waren nicht lesbar
+
+{file}: {x}
+~ {file}: {x}
+
+nobody described the shape {n}, so it is missing
+~ niemand hat die Form {n} beschrieben, deshalb fehlt sie
+
+# ---- open
+
+The files are for a factory, but nothing is drawn in them
+~ Die Dateien sind für einen Hersteller, aber darin ist nichts gezeichnet
+
+# ---- pack
+
+more than {MOST_FILES} files are packed in it
+~ mehr als {MOST_FILES} Dateien sind darin gepackt
+
+it is too large once it is unpacked
+~ entpackt ist es zu groß
+
+{name} cannot be unpacked: {e}
+~ {name} lässt sich nicht entpacken: {e}
+
+{own} in {name} cannot be unpacked: {e}
+~ {own} in {name} lässt sich nicht entpacken: {e}
+
+{name} cannot be unpacked: it is damaged
+~ {name} lässt sich nicht entpacken: Es ist beschädigt
+
+it is too large
+~ es ist zu groß
+
+# ---- plot
+
+it is no text, so it is no Gerber file or it is damaged
+~ es ist kein Text, also keine Gerber-Datei, oder es ist beschädigt
+
+the file ends in the middle of a command
+~ die Datei endet mitten in einem Befehl
+
+the end of the file is missing, so there may be more to it
+~ das Ende der Datei fehlt, deshalb könnte noch mehr dazugehören
+
+a block of shapes has no end
+~ ein Block von Formen hat kein Ende
+
+“{c}” is no command
+~ „{c}“ ist kein Befehl
+
+“{other}” is no unit
+~ „{other}“ ist keine Einheit
+
+a turn without its angle
+~ eine Drehung ohne Winkel
+
+a scale without its number
+~ eine Skalierung ohne Zahl
+
+a picture that is stretched in one direction only is shown as it was before
+~ ein nur in eine Richtung gestrecktes Bild ist so gezeigt, wie es vorher war
+
+a part of the picture is in another file, “{1}”
+~ ein Teil des Bildes ist in einer anderen Datei, „{1}“
+
+the command “{name}” is not known
+~ der Befehl „{name}“ ist nicht bekannt
+
+the number of digits is missing in the head
+~ die Anzahl der Stellen fehlt im Kopf
+
+an aperture without a number, “{text}”
+~ eine Blende ohne Nummer, „{text}“
+
+the shape “{name}” is not described
+~ die Form „{name}“ ist nicht beschrieben
+
+it asks for more shapes than any board has, so it is damaged
+~ es verlangt mehr Formen, als jede Leiterplatte hat, also ist es beschädigt
+
+it has blocks inside blocks without an end, so it is damaged
+~ es hat endlos Blöcke in Blöcken, also ist es beschädigt
+
+a block of shapes ends that never began
+~ ein Block von Formen endet, der nie begann
+
+some characters are damaged
+~ einige Zeichen sind beschädigt
+
+“D{value}” is no command
+~ „D{value}“ ist kein Befehl
+
+the command “G{n}” is not known
+~ der Befehl „G{n}“ ist nicht bekannt
+
+nothing says how many digits the numbers have, so 2 before and 4 after the point were taken
+~ nichts sagt, wie viele Stellen die Zahlen haben, deshalb wurden 2 vor und 4 nach dem Punkt angenommen
+
+some numbers are too long or damaged
+~ einige Zahlen sind zu lang oder beschädigt
+
+some arcs do not end on their circle
+~ einige Bögen enden nicht auf ihrem Kreis
+
+a line comes before any aperture
+~ eine Linie kommt vor der ersten Blende
+
+the aperture D{t} is not described
+~ die Blende D{t} ist nicht beschrieben
+
+a line cannot be drawn with a block of shapes
+~ eine Linie lässt sich nicht mit einem Block von Formen zeichnen
+
+a shape comes before any aperture
+~ eine Form kommt vor der ersten Blende
+
+# ---- set
+
+{1}: {fault}
+~ {1}: {fault}
+
 # ---- on_board
 
 The manufacturer cuts along the drawing on Edge.Cuts, so it has to go all the way around. Drag the ends together where it is open.
@@ -24590,6 +26170,86 @@ diode
 crystal
 ~ Quarz
 
+# ---- builder
+
+Net labels that touch no wire, in the original too
+~ Netzbezeichner, die keine Leitung berühren, auch im Original nicht
+
+Marks for open pins are left out where something is connected, or nothing is
+~ Zeichen für offene Pins sind dort weggelassen, wo etwas angeschlossen ist oder kein Pin liegt
+
+Pictures that were turned are upright now
+~ Gedrehte Bilder stehen jetzt aufrecht
+
+Pictures in formats that schematics can't show here
+~ Bilder in Formaten, die Schaltpläne hier nicht zeigen können
+
+# ---- check
+
+Pins that are open here
+~ Pins, die hier offen sind
+
+Checked: all {1} nets with their {count} pins are the same as in the original
+~ Geprüft: Alle {1} Netze mit ihren {count} Pins sind gleich wie im Original
+
+# ---- edge
+
+Slots that were drawn as wide lines are now cut-outs with their outline
+~ Schlitze, die als breite Linien gezeichnet waren, sind jetzt Ausschnitte mit ihrem Umriss
+
+Small gaps in the board's outline were closed
+~ Kleine Lücken im Umriss der Leiterplatte wurden geschlossen
+
+Lines on the board's edge that enclose nothing moved to the layer for drawings
+~ Linien am Rand der Leiterplatte, die nichts umschließen, liegen jetzt auf der Lage für Zeichnungen
+
+The board has no closed outline. Draw one on the layer Edge.Cuts
+~ Die Leiterplatte hat keinen geschlossenen Umriss. Zeichnen Sie einen auf der Lage Edge.Cuts
+
+# ---- finish
+
+Designators that several parts have, in the original too
+~ Referenzbezeichner, die mehrere Bauteile haben, auch im Original
+
+# ---- join
+
+Parts on the board that are not in the schematic, in the original too
+~ Bauteile auf der Leiterplatte, die nicht im Schaltplan sind, auch im Original nicht
+
+Parts that have another designator on the board than in the schematic, in the original too
+~ Bauteile, die auf der Leiterplatte einen anderen Referenzbezeichner haben als im Schaltplan, auch im Original
+
+Parts of the schematic that are not on the board, in the original too
+~ Bauteile des Schaltplans, die nicht auf der Leiterplatte sind, auch im Original nicht
+
+Pins on a net whose part on the board has no pad for them, in the original too
+~ Pins an einem Netz, deren Bauteil auf der Leiterplatte kein Pad dafür hat, auch im Original nicht
+
+Checked: the schematic and the board agree on all {nets} nets of the {matching} parts they share
+~ Geprüft: Schaltplan und Leiterplatte stimmen bei allen {nets} Netzen der {matching} gemeinsamen Bauteile überein
+
+Unused pins whose part on the board has no pad for them, in the original too
+~ Unbenutzte Pins, deren Bauteil auf der Leiterplatte kein Pad dafür hat, auch im Original nicht
+
+Pads whose net on the board is not that of the schematic, in the original too. Updating the board from the schematic would change them
+~ Pads, deren Netz auf der Leiterplatte nicht das des Schaltplans ist, auch im Original nicht. Die Leiterplatte aus dem Schaltplan zu aktualisieren würde sie ändern
+
+# ---- library
+
+Several footprints have the same name, so some got another one
+~ Mehrere Footprints haben denselben Namen, deshalb haben einige einen anderen bekommen
+
+# ---- report
+
+{1}: {2} and more ({3} in all)
+~ {1}: {2} und weitere (insgesamt {3})
+
+Missing
+~ Fehlt
+
+Changed
+~ Geändert
+
 # ---- lib
 
 resistance when on
@@ -24888,6 +26548,88 @@ Its two sides are only {1} apart, so there is a slot between them, and the way a
 
 # ---- lib
 
+line {1}: {2}
+~ Zeile {1}: {2}
+
+# ---- library
+
+this is no symbol library of KiCad
+~ das ist keine Symbolbibliothek von KiCad
+
+unknown part of a symbol
+~ unbekannter Teil eines Symbols
+
+unknown fill
+~ unbekannte Füllung
+
+unknown type of pin
+~ unbekannter Pintyp
+
+unknown shape of a pin
+~ unbekannte Form eines Pins
+
+# ---- lines
+
+the line ends too early
+~ die Zeile endet zu früh
+
+expected '{text}'
+~ „{text}“ erwartet
+
+expected a number
+~ eine Zahl erwartet
+
+expected a single letter
+~ ein einzelner Buchstabe erwartet
+
+expected a quote
+~ ein Anführungszeichen erwartet
+
+the file ends too early
+~ die Datei endet zu früh
+
+# ---- page
+
+this is no schematic of KiCad
+~ das ist kein Schaltplan von KiCad
+
+unknown item
+~ unbekanntes Element
+
+unknown kind of line
+~ unbekannte Art von Linie
+
+expected 'Line'
+~ „Line“ erwartet
+
+unknown kind of bus entry
+~ unbekannte Art von Busanschluss
+
+unknown kind of text
+~ unbekannte Art von Text
+
+unknown shape of a label
+~ unbekannte Form eines Netzbezeichners
+
+broken picture
+~ beschädigtes Bild
+
+unknown type of a sheet pin
+~ unbekannter Typ eines Blattpins
+
+unknown side of a sheet
+~ unbekannte Seite eines Blatts
+
+the symbol is turned in no known way
+~ das Symbol ist auf unbekannte Art gedreht
+
+# ---- footprints
+
+a name in the path of the library is not known on this computer
+~ ein Name im Pfad der Bibliothek ist auf diesem Computer nicht bekannt
+
+# ---- lib
+
 '{id}' does not say which library it is from
 ~ '{id}' sagt nicht, aus welcher Bibliothek es ist
 
@@ -24905,6 +26647,51 @@ the library '{library}' has no '{part}'
 
 {file} is not a library file
 ~ {file} ist keine Bibliotheksdatei
+
+# ---- outside
+
+{1} is not the same any more, please load it again
+~ {1} ist nicht mehr dasselbe, laden Sie es noch einmal
+
+this pack is of an old form without check sums
+~ dieses Paket hat eine alte Form ohne Prüfsummen
+
+there is no pack from {address}
+~ von {address} gibt es kein Paket
+
+{newest} does not name a pack
+~ {newest} nennt kein Paket
+
+this program cannot load {address}
+~ dieses Programm kann {address} nicht laden
+
+{host} has no such file
+~ {host} hat keine solche Datei
+
+{host} refuses it (code {code})
+~ {host} lehnt es ab (Code {code})
+
+{host} cannot be trusted ({e})
+~ {host} ist nicht vertrauenswürdig ({e})
+
+{host} cannot be reached. Are you online?
+~ {host} ist nicht erreichbar. Sind Sie online?
+
+# ---- pack
+
+this is not a pack of parts
+~ das ist kein Bauteilpaket
+
+the file of libraries is damaged
+~ die Datei der Bibliotheken ist beschädigt
+
+# ---- table
+
+library tables name each other in a circle
+~ Bibliothekstabellen nennen sich gegenseitig im Kreis
+
+cannot find the library table {1}
+~ die Bibliothekstabelle {1} ist nicht zu finden
 
 # ---- board
 
@@ -25092,9 +26879,6 @@ None of the channels looks like a simulated signal. Say which signal each one is
 
 {name} can't be read: {e}.
 ~ {name} ist nicht lesbar: {e}.
-
-{name}: {why}
-~ {name}: {why}
 
 This file is empty.
 ~ Diese Datei ist leer.
@@ -25529,6 +27313,11 @@ An error in this program: {text}
 An error in this program: no reason is known
 ~ Ein Fehler in diesem Programm: Ein Grund ist nicht bekannt
 
+# ---- tidy
+
+Tidy up
+~ Aufräumen
+
 # ---- board
 
 there is no area of ground or supply on the board; are the areas filled?
@@ -25541,6 +27330,78 @@ FCC part 15, class B
 
 CISPR 32 / EN 55032, class B
 ~ CISPR 32 / EN 55032, Klasse B
+
+# ---- dxf
+
+The drawing ends too early
+~ Die Zeichnung endet zu früh
+
+This is not a DXF drawing
+~ Das ist keine DXF-Zeichnung
+
+The drawing has more than {MOST} lines, which is no outline
+~ Die Zeichnung hat mehr als {MOST} Linien, das ist kein Umriss
+
+# ---- form
+
+Ring
+~ Ring
+
+top right
+~ oben rechts
+
+bottom right
+~ unten rechts
+
+bottom left
+~ unten links
+
+top left
+~ oben links
+
+Cut width
+~ Breite des Ausschnitts
+
+Cut height
+~ Höhe des Ausschnitts
+
+There is no such size
+~ Dieses Maß gibt es nicht
+
+A radius can't be less than 0
+~ Ein Radius kann nicht kleiner als 0 sein
+
+{name} has to be 1 mm or more
+~ {name}: mindestens 1 mm
+
+{name} can be 2000 mm at most
+~ {name}: höchstens 2000 mm
+
+The hole has to be smaller than the board
+~ Das Loch muss kleiner als die Leiterplatte sein
+
+The cut has to be smaller than the board
+~ Der Ausschnitt muss kleiner als die Leiterplatte sein
+
+The corners can have a radius of {most} mm at most
+~ Die Ecken können höchstens {most} mm Radius haben
+
+A shape is written as 40x30, 40x30 r3, circle 50, ring 60/20 or L 60x40/30x20, in mm
+~ Eine Form schreibt man als 40x30, 40x30 r3, circle 50, ring 60/20 oder L 60x40/30x20, in mm
+
+# ---- plan
+
+The drawing has no lines
+~ Die Zeichnung hat keine Linien
+
+The drawing is {1} m large
+~ Die Zeichnung ist {1} m groß
+
+Nothing in the drawing is closed all around
+~ Nichts in der Zeichnung ist ringsum geschlossen
+
+The gap leaves nothing
+~ Der Abstand lässt nichts übrig
 
 # ---- form
 
@@ -25871,6 +27732,137 @@ The pin '{1}' has no number
 Pin {n} is there twice, as '{other}' and as '{name}'
 ~ Pin {n} ist zweimal da, als „{other}“ und als „{name}“
 
+# ---- mod
+
+This board of PADS Layout is damaged or not complete. In PADS Layout, File > Export saves it as text (.asc), which can be read
+~ Diese Leiterplatte von PADS Layout ist beschädigt oder unvollständig. In PADS Layout speichert File > Export sie als Text (.asc), der gelesen werden kann
+
+This board of PADS Layout is of version {version}, and only 2021 to 2027 can be read so far. In PADS Layout, File > Export saves it as text (.asc), which can be read
+~ Diese Leiterplatte von PADS Layout hat die Version {version}, und bisher sind nur 2021 bis 2027 lesbar. In PADS Layout speichert File > Export sie als Text (.asc), der gelesen werden kann
+
+# ---- layers
+
+Drawings that none of the films for the factory shows are on layers of their own, or on the fabrication layer
+~ Zeichnungen, die keiner der Filme für den Hersteller zeigt, liegen auf eigenen Lagen oder auf der Fertigungslage
+
+Not on films
+~ Nicht auf Filmen
+
+# ---- pads
+
+Holes that were not plated, but have copper with a net around them. KiCad knows them as plated only
+~ Nicht metallisierte Bohrungen, um die Kupfer mit einem Netz liegt. KiCad kennt sie nur metallisiert
+
+# ---- parts
+
+Parts whose footprint is not in the file, so they have no pads
+~ Bauteile, deren Footprint nicht in der Datei ist und die deshalb keine Pads haben
+
+Pins that nets have, but the footprints do not
+~ Pins, die Netze haben, die Footprints aber nicht
+
+# ---- rules
+
+Distances between things of the same net, which KiCad does not check
+~ Abstände zwischen Dingen desselben Netzes, die KiCad nicht prüft
+
+Distances for groups of pins, connections or footprints
+~ Abstände für Gruppen von Pins, Verbindungen oder Footprints
+
+Tracks are thinner or wider than the rule for their nets, so it now allows them
+~ Leiterbahnen sind dünner oder breiter als die Regel für ihre Netze, deshalb lässt sie das jetzt zu
+
+Rules for lengths and speed of groups of pins, connections or footprints
+~ Regeln für Länge und Geschwindigkeit von Gruppen aus Pins, Verbindungen oder Footprints
+
+Rules for delays, stubs and nets beside each other
+~ Regeln für Laufzeiten, Stichleitungen und benachbarte Netze
+
+# ---- zones
+
+Poured copper that belongs to no area
+~ Gefülltes Kupfer, das zu keiner Fläche gehört
+
+Areas to be poured on a layer without copper
+~ Zu füllende Flächen auf einer Lage ohne Kupfer
+
+The file has only the outlines of these areas, so their copper is poured now
+~ Die Datei hat nur die Umrisse dieser Flächen, deshalb wurde ihr Kupfer jetzt gefüllt
+
+Planes whose net is not clear
+~ Flächen, deren Netz unklar ist
+
+Areas that forbid something on a layer without copper
+~ Bereiche, die auf einer Lage ohne Kupfer etwas verbieten
+
+Areas that limit the height of parts. They only have their names now
+~ Bereiche, die die Höhe von Bauteilen begrenzen. Sie haben jetzt nur noch ihre Namen
+
+Areas that forbid test points
+~ Bereiche, die Testpunkte verbieten
+
+# ---- mod
+
+Things in the file that could not be read
+~ Dinge in der Datei, die nicht lesbar waren
+
+Footprints whose outline could not be read, so they have only their pads
+~ Footprints, deren Umriss nicht lesbar war und die deshalb nur ihre Pads haben
+
+Parts whose pins could not be read from the file of PADS itself. Export the library as text (.p) in the library manager of PADS, which brings them along
+~ Bauteile, deren Pins sich aus der Datei von PADS selbst nicht lesen ließen. Exportieren Sie die Bibliothek in der Bibliotheksverwaltung von PADS als Text (.p), der sie mitbringt
+
+Drawings of symbols cannot be read from the files of PADS itself (.ld9) yet. Export them as text (.c) in the library manager of PADS
+~ Zeichnungen von Symbolen sind aus den Dateien von PADS selbst (.ld9) noch nicht lesbar. Exportieren Sie sie in der Bibliotheksverwaltung von PADS als Text (.c)
+
+Drawings that are no parts, such as frames and logos, stay behind. They come along with a design that uses them
+~ Zeichnungen, die keine Bauteile sind, etwa Rahmen und Logos, bleiben zurück. Sie kommen mit einem Entwurf, der sie verwendet
+
+Footprints that are there twice, of which only the first one is used
+~ Doppelt vorhandene Footprints, von denen nur der erste verwendet wird
+
+Copper that belongs to a pin has the same openings in mask and paste as the pin now
+~ Kupfer, das zu einem Pin gehört, hat jetzt dieselben Öffnungen in Lötstoppmaske und Lötpaste wie der Pin
+
+Parts that are there twice, of which only the first one is used
+~ Doppelt vorhandene Bauteile, von denen nur das erste verwendet wird
+
+Parts for which the library has no pins, so they have no symbol
+~ Bauteile, für die die Bibliothek keine Pins hat und die deshalb kein Symbol haben
+
+Parts whose symbol has no drawing in the library, so it is a plain box with the pins
+~ Bauteile, deren Symbol in der Bibliothek keine Zeichnung hat und deshalb ein einfacher Kasten mit den Pins ist
+
+Drawings of symbols that are not in the file, so something is missing there
+~ Zeichnungen von Symbolen, die nicht in der Datei sind, sodass dort etwas fehlt
+
+Drawings of symbols that no type of part (.p) uses. Their pins have no numbers, so they are no parts
+~ Zeichnungen von Symbolen, die kein Bauteiltyp (.p) verwendet. Ihre Pins haben keine Nummern, deshalb sind sie keine Bauteile
+
+# ---- binary
+
+This schematic of PADS Logic is damaged or not complete. In PADS Logic, File > Export saves it as text (.txt), which can be read
+~ Dieser Schaltplan von PADS Logic ist beschädigt oder unvollständig. In PADS Logic speichert File > Export ihn als Text (.txt), der gelesen werden kann
+
+This schematic of PADS Logic is of file version {v}, and only {known} can be read so far. In PADS Logic, File > Export saves it as text (.txt), which can be read
+~ Dieser Schaltplan von PADS Logic hat die Dateiversion {v}, und bisher ist nur {known} lesbar. In PADS Logic speichert File > Export ihn als Text (.txt), der gelesen werden kann
+
+# ---- convert
+
+PADS does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+~ PADS unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+Things of other programs in the drawing, such as pictures, without a preview that can be read
+~ Dinge anderer Programme in der Zeichnung, etwa Bilder, ohne lesbare Vorschau
+
+Parts whose type is not in the file
+~ Bauteile, deren Typ nicht in der Datei ist
+
+# ---- nets
+
+Wires that lead to pins that are not in the file
+~ Leitungen, die zu Pins führen, die nicht in der Datei sind
+
 # ---- along
 
 at the pads
@@ -26132,6 +28124,9 @@ A library of another program
 Holds no part
 ~ Enthält kein Bauteil
 
+{file}: {1}
+~ {file}: {1}
+
 Not a zip that can be read: {e}
 ~ Kein lesbares ZIP: {e}
 
@@ -26156,6 +28151,104 @@ it says that it has {units} units
 
 {own}: its field {name} named a file of this computer, so it is empty
 ~ {own}: Das Feld {name} nannte eine Datei dieses Computers, deshalb ist es leer
+
+# ---- copper
+
+Copper areas that are not closed
+~ Kupferflächen, die nicht geschlossen sind
+
+Copper areas that reach vias with spokes. Vias are always joined all around in KiCad
+~ Kupferflächen, die Vias mit Stegen anbinden. Vias werden in KiCad immer ringsum angebunden
+
+Planes of a board without a closed edge, which say nothing of where they are
+~ Flächen einer Leiterplatte ohne geschlossenen Rand, die nicht sagen, wo sie sind
+
+Copper that joins nets on purpose, where no tracks of these nets end. It is only copper now
+~ Kupfer, das absichtlich Netze verbindet und an dem keine Leiterbahnen dieser Netze enden. Es ist jetzt nur noch Kupfer
+
+# ---- drawings
+
+Vias of a style that the file does not have
+~ Vias eines Stils, den die Datei nicht hat
+
+# ---- mod
+
+Copper without a net that joins pads without one. These are nets now, with a name like Net-(R1-Pad1)
+~ Kupfer ohne Netz, das Pads ohne Netz verbindet. Das sind jetzt Netze mit einem Namen wie Net-(R1-Pad1)
+
+The file has no nets. What copper joins is one net now, with a name like Net-(R1-Pad1)
+~ Die Datei hat keine Netze. Was Kupfer verbindet, ist jetzt ein Netz mit einem Namen wie Net-(R1-Pad1)
+
+Areas that keep printed letters away, which our boards do not have
+~ Bereiche, die Aufdruck fernhalten und die es auf Leiterplatten hier nicht gibt
+
+Points for machines and errors, which our boards do not have
+~ Punkte für Maschinen und Fehler, die es auf Leiterplatten hier nicht gibt
+
+Tables and pictures
+~ Tabellen und Bilder
+
+Rooms, which say where parts are to be placed
+~ Räume, die sagen, wo Bauteile platziert werden sollen
+
+# ---- parts
+
+Vias of footprints that no pad has under it. They are pads without a net
+~ Vias von Footprints, über denen kein Pad liegt. Sie sind Pads ohne Netz
+
+Pads of a style that the file does not have
+~ Pads eines Stils, den die Datei nicht hat
+
+# ---- rules
+
+Rules of classes of nets that have to be made anew in KiCad
+~ Regeln von Netzklassen, die in KiCad neu erstellt werden müssen
+
+Rules of single nets that have to be made anew in KiCad
+~ Regeln einzelner Netze, die in KiCad neu erstellt werden müssen
+
+# ---- lib
+
+This is a library of P-CAD. Drop it on the window while a project is open, or add it with: ecad parts add FILE
+~ Das ist eine Bibliothek von P-CAD. Ziehen Sie sie auf das Fenster, während ein Projekt offen ist, oder fügen Sie sie hinzu mit: ecad parts add FILE
+
+This file of P-CAD is damaged, or ends too early. Save it again: File, Save As, with ASCII Files as the type
+~ Diese Datei von P-CAD ist beschädigt oder endet zu früh. Speichern Sie sie noch einmal: File, Save As, mit ASCII Files als Typ
+
+This file is from P-CAD for DOS. Later versions of P-CAD open it and save it as ASCII, which can be read here
+~ Diese Datei ist von P-CAD für DOS. Spätere Versionen von P-CAD öffnen sie und speichern sie als ASCII, das hier lesbar ist
+
+This file of P-CAD is not a text. Open it in P-CAD and save it as one: File, Save As, with ASCII Files as the type. Libraries: Library Manager, Library, Save As, ASCII
+~ Diese Datei von P-CAD ist kein Text. Öffnen Sie sie in P-CAD und speichern Sie sie als Text: File, Save As, mit ASCII Files als Typ. Bibliotheken: Library Manager, Library, Save As, ASCII
+
+# ---- library
+
+Parts whose symbol is in another library
+~ Bauteile, deren Symbol in einer anderen Bibliothek ist
+
+Footprints without a drawing
+~ Footprints ohne Zeichnung
+
+# ---- mod
+
+P-CAD does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+~ P-CAD unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+Things at an angle, which are level or upright now
+~ Schräge Dinge, die jetzt waagerecht oder senkrecht sind
+
+Supply pins that P-CAD connects without showing them are now below the drawing, each with the name of its net
+~ Versorgungspins, die P-CAD verbindet, ohne sie zu zeigen, liegen jetzt unter der Zeichnung, jeder mit dem Namen seines Netzes
+
+# ---- nets
+
+Ports that are at no net
+~ Ports, die an keinem Netz sind
+
+# ---- shelf
+
+Supply pins that no drawing shows and that are at no net
+~ Versorgungspins, die keine Zeichnung zeigt und die an keinem Netz sind
 
 # ---- draw
 
@@ -26803,6 +28896,81 @@ the current of {chip} goes {way} mm to {capacitor} and {ground} mm on to ground,
 {1} and {2} lie side by side for {3} % of their way
 ~ {1} und {2} liegen auf {3} % ihres Wegs nebeneinander
 
+# ---- file
+
+{1} cannot be read: {e}
+~ {1} ist nicht lesbar: {e}
+
+{1} cannot be written: {e}
+~ {1} lässt sich nicht schreiben: {e}
+
+{1} is not a file of remarks, so nothing is written to it
+~ {1} ist keine Datei mit Anmerkungen, deshalb wird nichts hineingeschrieben
+
+# ---- review
+
+Every chip gets the voltage that its data sheet asks for
+~ Jeder Chip bekommt die Spannung, die sein Datenblatt verlangt
+
+Reset, enable and boot pins have a clear level when the power comes
+~ Reset-, Enable- und Boot-Pins haben einen eindeutigen Pegel, wenn die Versorgung kommt
+
+The pins of every plug fit the cable or board on the other side
+~ Die Pins jedes Steckers passen zum Kabel oder zur Leiterplatte auf der anderen Seite
+
+The pins of diodes, transistors and new parts are numbered as in their data sheets
+~ Die Pins von Dioden, Transistoren und neuen Bauteilen sind nummeriert wie in ihren Datenblättern
+
+Voltage, current and power of each part have room to spare
+~ Spannung, Strom und Leistung jedes Bauteils haben Reserve
+
+What people touch or plug in is protected against static, short circuits and wrong polarity
+~ Was Menschen berühren oder einstecken, ist gegen Entladungen, Kurzschlüsse und Verpolung geschützt
+
+The processor can be programmed, and there is a way to find faults
+~ Der Prozessor lässt sich programmieren, und es gibt einen Weg, Fehler zu finden
+
+Every part can be bought, and there is another one for those that may run out
+~ Jedes Bauteil ist erhältlich, und für die, die ausgehen könnten, gibt es ein anderes
+
+Size, corners and mounting holes fit the case
+~ Größe, Ecken und Befestigungsbohrungen passen zum Gehäuse
+
+Plugs, buttons and lights are where hands and cables reach them
+~ Stecker, Taster und Lampen sind dort, wo Hände und Kabel sie erreichen
+
+Nothing stands higher than the case allows
+~ Nichts ist höher, als das Gehäuse erlaubt
+
+Footprints of new parts were compared with their data sheets
+~ Footprints neuer Bauteile wurden mit ihren Datenblättern verglichen
+
+Capacitors stand right at the supply pins of their chips
+~ Kondensatoren stehen direkt an den Versorgungspins ihrer Chips
+
+Tracks and vias of the supplies are wide enough for their current
+~ Leiterbahnen und Vias der Versorgungen sind breit genug für ihren Strom
+
+The ground has no gaps below fast and sensitive signals
+~ Die Masse hat unter schnellen und empfindlichen Signalen keine Lücken
+
+What gets hot has copper or air, and nothing delicate stands beside it
+~ Was heiß wird, hat Kupfer oder Luft, und nichts Empfindliches steht daneben
+
+Pin 1, plus, and the name and version of the board can be read
+~ Pin 1, Plus sowie Name und Version der Leiterplatte sind lesbar
+
+Mains voltage: somebody qualified has checked all distances
+~ Netzspannung: Eine Fachkraft hat alle Abstände geprüft
+
+# ---- kicad
+
+This is no colour file: {e}
+~ Das ist keine Farbdatei: {e}
+
+This file holds no colours of KiCad
+~ Diese Datei enthält keine Farben von KiCad
+
 # ---- lay
 
 a part of this board cannot be read by itself
@@ -26870,6 +29038,38 @@ like {like}
 
 {what}, some beside the board as there is no more room
 ~ {what}, einige neben der Leiterplatte, da kein Platz mehr ist
+
+# ---- lib
+
+there is such a net already, and the two would be joined
+~ dieses Netz gibt es schon, und die beiden würden verbunden
+
+another part has this name
+~ ein anderes Bauteil hat diesen Namen
+
+nothing would be left of it
+~ davon würde nichts übrig bleiben
+
+part
+~ Bauteil
+
+label
+~ Netzbezeichner
+
+flag {1}
+~ Flagge {1}
+
+name of a sheet
+~ Name eines Blatts
+
+pin of sheet {1}
+~ Pin von Blatt {1}
+
+text
+~ Text
+
+barcode
+~ Barcode
 
 # ---- back
 
@@ -26971,6 +29171,192 @@ a WCH-LinkE
 
 with a 16 MHz crystal
 ~ mit einem 16-MHz-Quarz
+
+# ---- words
+
+nothing to lead out: these pads have a track already, or lead nowhere
+~ nichts herauszuführen: Diese Pads haben schon eine Leiterbahn oder führen nirgendwohin
+
+the pad is led out
+~ das Pad ist herausgeführt
+
+both pads are led out
+~ beide Pads sind herausgeführt
+
+all {all} pads are led out
+~ alle {all} Pads sind herausgeführt
+
+{done} of {all} pads are led out
+~ {done} von {all} Pads sind herausgeführt
+
+{pads}, with {n} via|{pads}, with {n} vias
+~ {pads}, mit {n} Via|{pads}, mit {n} Vias
+
+{n} on {1}
+~ {n} auf {1}
+
+{total} track leads past the last pads on {1}|{total} tracks lead past the last pads on {1}
+~ {total} Leiterbahn führt auf {1} über die letzten Pads hinaus|{total} Leiterbahnen führen auf {1} über die letzten Pads hinaus
+
+{total} track leads past the last pads: {1}|{total} tracks lead past the last pads: {1}
+~ {total} Leiterbahn führt über die letzten Pads hinaus: {1}|{total} Leiterbahnen führen über die letzten Pads hinaus: {1}
+
+{total} pad goes to copper that its net fills on {1}|{total} pads go to copper that their net fills on {1}
+~ {total} Pad geht an Kupfer, das sein Netz auf {1} füllt|{total} Pads gehen an Kupfer, das ihr Netz auf {1} füllt
+
+{total} pad goes to copper that its net fills: {1}|{total} pads go to copper that their net fills: {1}
+~ {total} Pad geht an Kupfer, das sein Netz füllt: {1}|{total} Pads gehen an Kupfer, das ihr Netz füllt: {1}
+
+it ends {1} mm past the last pads, as vias find room there for more pads
+~ es endet {1} mm hinter den letzten Pads, da Vias dort Platz für weitere Pads finden
+
+tracks {1} wide
+~ Leiterbahnen {1} breit
+
+tracks {1} wide at the pads and {2} on the other layers
+~ Leiterbahnen {1} breit an den Pads und {2} auf den anderen Lagen
+
+{sizes}, as you chose
+~ {sizes}, wie von Ihnen gewählt
+
+{sizes}, as the project asks for these nets
+~ {sizes}, wie das Projekt es für diese Netze verlangt
+
+{sizes}, as {1} has no room between the pads
+~ {sizes}, da {1} zwischen den Pads keinen Platz hat
+
+{sizes}, as the project asks for some of these nets
+~ {sizes}, wie das Projekt es für einige dieser Netze verlangt
+
+vias of {1} with a hole of {2}
+~ Vias mit {1} und einer Bohrung von {2}
+
+{sizes}, as {1} leaves no room between the pads for them and for tracks
+~ {sizes}, da {1} zwischen den Pads keinen Platz für sie und für Leiterbahnen lässt
+
+{filled} via stands in a pad: the factory has to fill and cap them, which costs more|{filled} vias stand in a pad: the factory has to fill and cap them, which costs more
+~ {filled} Via steht in einem Pad: Der Hersteller muss es füllen und verschließen, was mehr kostet|{filled} Vias stehen in einem Pad: Der Hersteller muss sie füllen und verschließen, was mehr kostet
+
+This board file is too old to say so by itself, so tell the factory
+~ Diese Leiterplattendatei ist zu alt, um das selbst anzugeben, sagen Sie es also dem Hersteller
+
+the rules ask for tracks of {1} at least
+~ die Regeln verlangen Leiterbahnen mit mindestens {1}
+
+the rules ask for vias of {1} with a hole of {2} at least
+~ die Regeln verlangen Vias mit mindestens {1} und einer Bohrung von {2}
+
+{before} pad has a track, a via or a hole already|{before} pads have a track, a via or a hole already
+~ {before} Pad hat schon eine Leiterbahn, ein Via oder eine Bohrung|{before} Pads haben schon eine Leiterbahn, ein Via oder eine Bohrung
+
+{alone} pad is connected to nothing else|{alone} pads are connected to nothing else
+~ {alone} Pad ist mit nichts anderem verbunden|{alone} Pads sind mit nichts anderem verbunden
+
+the via takes {via}, and between the pads there is room for {room} mm
+~ das Via braucht {via}, und zwischen den Pads sind {room} mm Platz
+
+{n} pad stays open, as the via takes {via}, and between the pads there is room for {room} mm|{n} pads stay open, as the via takes {via}, and between the pads there is room for {room} mm
+~ {n} Pad bleibt offen, da das Via {via} braucht und zwischen den Pads {room} mm Platz sind|{n} Pads bleiben offen, da das Via {via} braucht und zwischen den Pads {room} mm Platz sind
+
+what is on the board already is in the way
+~ was schon auf der Leiterplatte ist, ist im Weg
+
+{n} pad stays open, as what is on the board already is in the way|{n} pads stay open, as what is on the board already is in the way
+~ {n} Pad bleibt offen, da im Weg ist, was schon auf der Leiterplatte liegt|{n} Pads bleiben offen, da im Weg ist, was schon auf der Leiterplatte liegt
+
+all ways between the pads are taken on {layers}
+~ alle Wege zwischen den Pads auf {layers} sind belegt
+
+{n} pad stays open, as all ways between the pads are taken on {layers}|{n} pads stay open, as all ways between the pads are taken on {layers}
+~ {n} Pad bleibt offen, da alle Wege zwischen den Pads auf {layers} belegt sind|{n} Pads bleiben offen, da alle Wege zwischen den Pads auf {layers} belegt sind
+
+other ways were tried too, and none leads out more. Tracks near these pads would have to go first
+~ andere Wege wurden auch versucht, und keiner führt mehr heraus. Zuerst müssten Leiterbahnen nahe an diesen Pads weg
+
+other ways were tried too, and none leads out more. More layers or smaller gaps in the rules would help
+~ andere Wege wurden auch versucht, und keiner führt mehr heraus. Mehr Lagen oder kleinere Abstände in den Regeln würden helfen
+
+with vias in the pads all pads get out, but the factory has to fill and cap them, which costs more
+~ mit Vias in den Pads kommen alle Pads heraus, aber der Hersteller muss sie füllen und verschließen, was mehr kostet
+
+with vias in the pads only {n} pad stays open, but the factory has to fill and cap them, which costs more|with vias in the pads only {n} pads stay open, but the factory has to fill and cap them, which costs more
+~ mit Vias in den Pads bleibt nur {n} Pad offen, aber der Hersteller muss sie füllen und verschließen, was mehr kostet|mit Vias in den Pads bleiben nur {n} Pads offen, aber der Hersteller muss sie füllen und verschließen, was mehr kostet
+
+with vias that fit between these pads all pads get out
+~ mit Vias, die zwischen diese Pads passen, kommen alle Pads heraus
+
+with vias that fit between these pads only {n} pad stays open|with vias that fit between these pads only {n} pads stay open
+~ mit Vias, die zwischen diese Pads passen, bleibt nur {n} Pad offen|mit Vias, die zwischen diese Pads passen, bleiben nur {n} Pads offen
+
+with tracks that fit between these pads all pads get out
+~ mit Leiterbahnen, die zwischen diese Pads passen, kommen alle Pads heraus
+
+with tracks that fit between these pads only {n} pad stays open|with tracks that fit between these pads only {n} pads stay open
+~ mit Leiterbahnen, die zwischen diese Pads passen, bleibt nur {n} Pad offen|mit Leiterbahnen, die zwischen diese Pads passen, bleiben nur {n} Pads offen
+
+with tracks on all layers all pads get out
+~ mit Leiterbahnen auf allen Lagen kommen alle Pads heraus
+
+with tracks on all layers only {n} pad stays open|with tracks on all layers only {n} pads stay open
+~ mit Leiterbahnen auf allen Lagen bleibt nur {n} Pad offen|mit Leiterbahnen auf allen Lagen bleiben nur {n} Pads offen
+
+# ---- row
+
+There is no room for a via
+~ Kein Platz für ein Via
+
+All of them are there already
+~ Alle sind schon da
+
+{new} via, {apart} mm apart, no room for {blocked}|{new} vias, {apart} mm apart, no room for {blocked}
+~ {new} Via, {apart} mm auseinander, kein Platz für {blocked}|{new} Vias, {apart} mm auseinander, kein Platz für {blocked}
+
+{new} via, {apart} mm apart|{new} vias, {apart} mm apart
+~ {new} Via, {apart} mm auseinander|{new} Vias, {apart} mm auseinander
+
+They join nothing yet: the net needs copper areas on two layers there
+~ Sie verbinden noch nichts: Das Netz braucht dort Kupferflächen auf zwei Lagen
+
+{idle} of them join nothing yet: the net needs copper areas on two layers there
+~ {idle} davon verbinden noch nichts: Das Netz braucht dort Kupferflächen auf zwei Lagen
+
+# ---- edit
+
+this field cannot be deleted
+~ dieses Feld lässt sich nicht löschen
+
+use set_reference for this
+~ dafür set_reference verwenden
+
+this item has no fields
+~ dieses Element hat keine Felder
+
+this symbol is not on that sheet
+~ dieses Symbol ist nicht auf diesem Blatt
+
+this is not a symbol
+~ das ist kein Symbol
+
+# ---- motion
+
+pictures cannot be turned yet
+~ Bilder lassen sich noch nicht drehen
+
+# ---- order
+
+a design with several top sheets has their order in its project
+~ bei einem Entwurf mit mehreren obersten Blättern steht ihre Reihenfolge im Projekt
+
+# ---- variants
+
+there is no part of this name
+~ es gibt kein Bauteil mit diesem Namen
+
+this is not on that sheet
+~ das ist nicht auf diesem Blatt
+
+parts have one name in all variants
+~ Bauteile haben in allen Varianten einen Namen
 
 # ---- ask
 
@@ -27949,6 +30335,11 @@ The file says that the board is {1} mm thick, which makes it worse. Is that righ
 {1} has a via with an open hole of {2} mm in it, pad {3} has none. Solder runs into the hole, and the other end pulls the part up. Move the via beside the pad, or have the factory fill and cap it, which costs more.
 ~ {1} hat ein Via mit einer offenen Bohrung von {2} mm darin, Pad {3} hat keines. Lot läuft in die Bohrung, und das andere Ende zieht das Bauteil hoch. Verschieben Sie das Via neben das Pad, oder lassen Sie es vom Hersteller füllen und verschließen, was mehr kostet.
 
+# ---- loose
+
+there is no body in it
+~ es ist kein Körper darin
+
 # ---- needs
 
 {name} needs ground beside its tracks and a layer between two planes
@@ -28129,6 +30520,22 @@ nothing says that {a} and {b} do the same
 
 {count} times {words}
 ~ {count} Mal {words}
+
+# ---- csv
+
+the first column has to be called {PARTS}
+~ die erste Spalte muss {PARTS} heißen
+
+# ---- lib
+
+Change parts in the table
+~ Bauteile in der Tabelle ändern
+
+{FITTED} is yes or no, not “{other}”
+~ {FITTED} ist yes oder no, nicht „{other}“
+
+A part needs a value
+~ Ein Bauteil braucht einen Wert
 
 # ---- acts
 
