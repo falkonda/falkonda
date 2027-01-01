@@ -248,8 +248,9 @@ impl Nets {
         }
     }
 
-    /// The way from one place to another whose weakest spot is strongest: that spot, and how strong it is.
-    pub fn weakest(layers: &[&Gray], joints: &[Joint], a: u32, b: u32) -> Option<(u32, f32)> {
+    /// The way from one place to another whose weakest spot is strongest: that spot, how strong it is, and two places of
+    /// the way before and after it. What is tied is one place.
+    pub fn weakest(layers: &[&Gray], joints: &[Joint], ties: &[[u32; 2]], [a, b]: [u32; 2], off: usize) -> Option<(u32, f32, [u32; 2])> {
         let (w, h) = (layers[0].w, layers[0].h);
         let size = w * h;
         let mut hop: std::collections::HashMap<u32, Vec<u32>> = std::collections::HashMap::new();
@@ -259,6 +260,10 @@ impl Nets {
                 (l, j.x + (j.r + 1.0) * cos, j.y + (j.r + 1.0) * sin)
             })).filter(|(_, x, y)| *x >= 0.0 && *y >= 0.0 && (*x as usize) < w && (*y as usize) < h).map(|(l, x, y)| (l * size + y as usize * w + x as usize) as u32).collect();
             around.iter().for_each(|i| hop.entry(*i).or_default().extend(&around));
+        }
+        for [p, q] in ties {
+            hop.entry(*p).or_default().push(*q);
+            hop.entry(*q).or_default().push(*p);
         }
         let value = |i: u32| (layers[i as usize / size].v[i as usize % size] * 1000.0) as u32;
         let mut from = vec![u32::MAX; size * layers.len()];
@@ -285,15 +290,13 @@ impl Nets {
         if from[b as usize] == u32::MAX {
             return None;
         }
-        let (mut i, mut least) = (b, (b, f32::MAX));
-        while i != a {
-            let v = layers[i as usize / size].v[i as usize % size];
-            if v < least.1 {
-                least = (i, v);
-            }
-            i = from[i as usize];
+        let mut way = vec![b];
+        while way[way.len() - 1] != a {
+            way.push(from[way[way.len() - 1] as usize]);
         }
-        Some(least)
+        let strong = |i: u32| layers[i as usize / size].v[i as usize % size];
+        let k = (0..way.len()).min_by(|p, q| strong(way[*p]).total_cmp(&strong(way[*q])))?;
+        Some((way[k], strong(way[k]), [way[(k + off).min(way.len() - 1)], way[k.saturating_sub(off)]]))
     }
 
     pub fn of(&self, place: u32) -> u32 {

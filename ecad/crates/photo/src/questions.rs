@@ -179,7 +179,7 @@ pub fn about<'a>(answers: &'a [Answer], pieces: &Pieces, p: &Part) -> impl Itera
 /// Takes a bridge away. What is clearly copper stays, and all that is as weak as it goes, so that no other way is left
 /// beside it.
 pub fn cut(c: &mut Gray, at: P, level: f32, per_mm: f64) {
-    let r = per_mm * 0.9;
+    let r = per_mm * 0.25;
     for y in (at.1 - r).max(0.0) as usize..((at.1 + r) as usize + 1).min(c.h) {
         for x in (at.0 - r).max(0.0) as usize..((at.0 + r) as usize + 1).min(c.w) {
             let far = (x as f64 + 0.5 - at.0).hypot(y as f64 + 0.5 - at.1);

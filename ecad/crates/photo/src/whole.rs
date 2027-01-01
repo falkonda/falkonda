@@ -79,22 +79,41 @@ impl Whole {
         let pairs = |want: bool| facts.iter().filter(|f| f.1 == want).map(|f| f.0).collect::<Vec<_>>();
         let (ties, apart) = (pairs(true), pairs(false));
         // What is apart has to be cut where it is joined most weakly, until no way is left.
-        for _ in 0..8 {
+        let (size, off) = (self.w * self.h, (self.per_mm * 0.6) as usize);
+        let mut made: Vec<(u32, [u32; 2])> = Vec::new();
+        for _ in 0..24 {
             self.nets = join(&self.sides, &self.joints, &apart);
-            let cuts: Vec<(u32, f32)> = {
+            self.nets.tie(&ties);
+            let cuts: Vec<(u32, f32, [u32; 2])> = {
                 let layers = self.copper();
-                apart.par_iter().filter(|p| self.nets.of(p[0]) == self.nets.of(p[1])).filter_map(|p| Nets::weakest(&layers, &self.joints, p[0], p[1])).filter(|c| c.1 < 0.97).collect()
+                apart.par_iter().filter(|p| self.nets.of(p[0]) == self.nets.of(p[1])).filter_map(|p| Nets::weakest(&layers, &self.joints, &ties, *p, off)).filter(|c| c.1 < 0.97).collect()
             };
             if cuts.is_empty() {
                 break;
             }
-            let size = self.w * self.h;
-            for (i, level) in cuts {
+            for (i, level, beside) in cuts {
+                made.push((i, beside));
                 let (layer, i) = (i as usize / size, i as usize % size);
                 questions::cut(&mut self.sides[layer].seen.copper, ((i % self.w) as f64 + 0.5, (i / self.w) as f64 + 0.5), level, self.per_mm);
             }
         }
-        self.nets.tie(&ties);
+        // The weakest spot isn't always the wrong one. So what came apart there is asked about too.
+        let ends = ends(&self.sides);
+        for (i, beside) in made {
+            let (layer, p) = (i as usize / size, i as usize % size);
+            let at = (p % self.w, p / self.w);
+            let pads = beside.map(|b| {
+                let net = self.nets.of(b);
+                let far = |e: &(usize, f64, f64)| (e.1 - at.0 as f64).hypot(e.2 - at.1 as f64);
+                let places = ends.iter().map(|e| (far(e), (e.0 * size + e.2 as usize * self.w + e.1 as usize) as u32));
+                places.filter(|e| self.nets.of(e.1) == net).min_by(|a, b| a.0.total_cmp(&b.0)).map(|e| e.1)
+            });
+            let [Some(a), Some(b)] = pads else { continue };
+            let is_new = !self.nets.doubts.iter().any(|d| d.pads == [a, b] || d.pads == [b, a]);
+            if self.nets.of(a) != self.nets.of(b) && is_new {
+                self.nets.doubts.push(nets::Doubt { layer, x: at.0 as f64 + 0.5, y: at.1 as f64 + 0.5, level: 0.5, between: beside, pads: [a, b], is_weak: false });
+            }
+        }
     }
 
     pub fn copper(&self) -> Vec<&Gray> {
@@ -175,11 +194,12 @@ pub fn read(front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Whole, Strin
 
 fn join(sides: &[Side], joints: &[Joint], apart: &[[u32; 2]]) -> Nets {
     let layers: Vec<&Gray> = sides.iter().map(|s| &s.seen.copper).collect();
-    let mut ends: Vec<(usize, f64, f64)> = Vec::new();
-    for (l, s) in sides.iter().enumerate() {
-        ends.extend(s.seen.metal.spots(true).all.iter().map(|p| (l, p.middle.0, p.middle.1)));
-    }
-    nets::join(&layers, joints, &ends, apart)
+    nets::join(&layers, joints, &ends(sides), apart)
+}
+
+/// The middles of all pads.
+fn ends(sides: &[Side]) -> Vec<(usize, f64, f64)> {
+    sides.iter().enumerate().flat_map(|(l, s)| s.seen.metal.spots(true).all.into_iter().map(move |p| (l, p.middle.0, p.middle.1))).collect()
 }
 
 /// Holes, by what both sides say.

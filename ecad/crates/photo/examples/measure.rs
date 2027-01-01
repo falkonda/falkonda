@@ -564,7 +564,7 @@ fn main() {
                 // Somebody who looks at the board answers all questions about copper.
                 let mut answers = Vec::new();
                 let mut found = ecad_photo::design::made("board", w, &[]);
-                for round in 1..=2 {
+                for round in 1..=4 {
                     let new: Vec<_> = ecad_photo::questions::open(&found, &answers).iter().filter(|q| matches!(q.ask, Ask::Joined { .. })).map(|q| truly(&real, &found.whole, q)).collect();
                     if new.is_empty() { break; }
                     if has("tellanswers") { print!("{}", ecad_photo::questions::written(&new)) }
