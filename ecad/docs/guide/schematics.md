@@ -49,7 +49,6 @@ that chip with all its lines and parts.
 
 When you update the board (`F8`), its parts come with a finished layout: the capacitor at the switch and the chip
 closest to each other, wide copper where much current flows, and vias down to the ground.
-This comes with the version after 0.7.0.
 
 All numbers are worked out from the makers' data sheets. The coil is taken as a usual one of its size, so compare the
 one you buy with the two limits that stand there. What can't be done says why, and never offers a chip whose data

@@ -182,7 +182,7 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
                 task = again;
                 out.copper = first;
             }
-            let is_short = is_short && task.nets.iter().zip(0..).any(|(n, i)| n.pins.len() > 1 && task.widest_gap(i) >= task.plan.through());
+            let is_short = is_short && (task.layers.len() == 1 || task.nets.iter().zip(0..).any(|(n, i)| n.pins.len() > 1 && task.widest_gap(i) >= task.plan.through()));
             let found = route_with(task, &board, rules, watch, false, is_short, tries_again);
             out.is_cut_short |= found.is_cut_short;
             out.wanted += found.wanted;
@@ -249,7 +249,7 @@ fn route_with(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool
     const COUNT: usize = task::VIA_PRICES.len();
     const FEW: usize = 5;
     let trial = Trial { task: &task, board, rules, log };
-    let effort = Arc::new(Effort::new(is_short));
+    let effort = Arc::new(Effort::new(is_short, task.layers.len() == 1));
     // On full boards much depends on what goes first. Another price leads to another order.
     let is_last = effort.is_over();
     let before = watch.steps();
@@ -646,7 +646,15 @@ pub fn loose_copper(board: &Board) -> Vec<NodeId> {
     let tracks = board.tracks.iter().filter(|t| !t.locked).map(|t| t.node);
     let vias = board.vias.iter().filter(|v| !v.locked).map(|v| v.node);
     let areas = board.zones.iter().filter(|z| z.name == SUPPLY_AREA && z.keepout.is_none()).map(|z| z.node);
-    tracks.chain(vias).chain(areas).collect()
+    tracks.chain(vias).chain(areas).chain(heat_areas(board)).collect()
+}
+
+/// The name of the areas that take the heat of lights away. They follow the tracks and are made anew after them.
+pub const HEAT_AREA: &str = "Spreads heat";
+
+/// The areas that take the heat of lights away. While tracks are laid they are off, or these would lean on them.
+pub fn heat_areas(board: &Board) -> Vec<NodeId> {
+    board.zones.iter().filter(|z| z.name == HEAT_AREA && z.keepout.is_none()).map(|z| z.node).collect()
 }
 
 /// Older files cannot say that a hole is filled.

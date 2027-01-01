@@ -70,12 +70,13 @@ impl Pages {
         &mut self,
         label: &str,
         f: impl FnOnce(&mut EditAll) -> Result<R, EditError>,
-    ) -> Result<R, EditError> {
-        let path = self.path().to_owned();
+    ) -> Result<(R, Vec<usize>), EditError> {
+        let (path, before) = (self.path().to_owned(), self.design.steps_back());
         let result = self.design.edit_all(label, f)?;
+        let changed = self.design.last_pages(self.design.steps_back() - before);
         self.show_again(&path);
         (self.nets, self.classes) = connect(&self.design);
-        Ok(result)
+        Ok((result, changed))
     }
 
     /// Shows the design as it is in a variant. Tells whether there is such a one.

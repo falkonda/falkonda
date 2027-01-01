@@ -17,12 +17,15 @@ fn surroundings(way: vec3<f32>, rough: f32) -> vec3<f32> {
     let up = vec3(way.xy, abs(way.z));
     let soft = 0.06 + rough * 0.9;
     let sky = mix(0.10, 0.62, smoothstep(-0.05 - soft, 0.75 + soft, up.z));
+    // A room is not the same all around: walls and windows. Only what is smooth shows it.
+    let around = sin(way.x * 5.0 + 1.0) * cos(way.y * 4.0 - 0.6);
+    let walls = 1.0 + 0.45 * around * (1.0 - smoothstep(0.1, 0.5, rough));
     let key = dot(up, normalize(vec3(-0.45, 0.55, 0.75)));
     let fill = dot(up, normalize(vec3(0.75, -0.25, 0.55)));
     let wide = 0.10 + rough * 0.6;
     let boxes = 2.1 / (1.0 + rough * 5.0) * smoothstep(1.0 - wide - 0.10, 1.0 - 0.06, key)
         + 1.0 / (1.0 + rough * 4.0) * smoothstep(1.0 - wide, 1.0 - 0.05, fill);
-    return vec3(sky) * vec3(0.96, 0.99, 1.05) + vec3(1.0, 0.98, 0.94) * boxes;
+    return vec3(sky * walls) * vec3(0.96, 0.99, 1.05) + vec3(1.0, 0.98, 0.94) * boxes;
 }
 
 struct Surface {

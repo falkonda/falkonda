@@ -396,6 +396,10 @@ impl App {
             // With the board beside them, which is where they have to go.
             self.zoom_to(doc.outline().union(doc.bounds_of(&doc.selection)));
         }
+        if !is_new && let Some((new, all)) = self.join_pattern() {
+            let one = if new == 1 { "The new one belongs".to_owned() } else { format!("{new} new ones belong") };
+            return self.tell(format!("{one} to a pattern. Enter puts all {all} in place"), false);
+        }
         let undo = self.keys_for(Command::Undo);
         let arrange = self.keys_for(Command::Arrange);
         let words = match report.added.len() {

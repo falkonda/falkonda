@@ -28,25 +28,18 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     files.push(ecad_exchange::ipc2581(&job));
     files.extend(assembly(&job, origin).into_iter().flat_map(|a| [a.places, a.parts]));
     std::fs::create_dir_all(folder)?;
-    for f in &files {
-        ecad_save::write(Path::new(folder).join(&f.name), &f.text)?;
-        println!("{}", f.name);
-    }
+    let mut all: Vec<(String, Vec<u8>, &str)> = files.into_iter().map(|f| (f.name, f.text.into(), "")).collect();
     let zip = ecad_finish::archive(&job, origin);
-    ecad_save::write(Path::new(folder).join(&zip.name), zip.bytes)?;
-    println!("{}  <- all that a board house wants, to upload", zip.name);
+    all.push((zip.name, zip.bytes, "  <- all that a board house wants, to upload"));
     let (odb, bytes) = ecad_exchange::odb(&job);
-    ecad_save::write(Path::new(folder).join(&odb), bytes)?;
-    println!("{odb}");
+    all.push((odb, bytes, ""));
     if let Some(map) = ecad_paper::drill_map(&board, &name) {
-        let file = format!("{name}-drill-map.pdf");
-        ecad_save::write(Path::new(folder).join(&file), map)?;
-        println!("{file}");
+        all.push((format!("{name}-drill-map.pdf"), map, ""));
     }
     let drawings = ecad_drawing::drawings(&board, &name, stamp.time.split('T').next().unwrap_or(""));
-    let file = format!("{name}-drawing.pdf");
-    ecad_save::write(Path::new(folder).join(&file), ecad_drawing::as_pdf(&drawings))?;
-    println!("{file}");
+    all.push((format!("{name}-drawing.pdf"), ecad_drawing::as_pdf(&drawings), ""));
+    ecad_save::write_all(&all.iter().map(|f| (Path::new(folder).join(&f.0), &f.1)).collect::<Vec<_>>())?;
+    all.iter().for_each(|f| println!("{}{}", f.0, f.2));
     if let Some(says) = ecad_stackup::Pressing::of(&board).says_with_price() {
         println!("{says}");
     }

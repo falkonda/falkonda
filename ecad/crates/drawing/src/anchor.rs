@@ -132,7 +132,7 @@ impl Anchor {
             }
         }
         let (min, (w, h)) = (facts.bounds.min, facts.bounds.size());
-        let part = |v: i32, from: i32, long: i64| if long == 0 { 0.0 } else { f64::from(v - from) / long as f64 };
+        let part = |v: i32, from: i32, long: i64| if long == 0 { 0.0 } else { (f64::from(v) - f64::from(from)) / long as f64 };
         for c in &facts.corners {
             take(at.distance(*c), *c, &|| Anchor::Edge([part(c.x, min.x, w), part(c.y, min.y, h)]));
         }
@@ -160,7 +160,7 @@ pub fn near_round(facts: &Facts, at: Pt, reach: f64) -> Option<Anchor> {
         }
     }
     let (min, (w, h)) = (facts.bounds.min, facts.bounds.size());
-    let part = |v: i32, from: i32, long: i64| if long == 0 { 0.0 } else { f64::from(v - from) / long as f64 };
+    let part = |v: i32, from: i32, long: i64| if long == 0 { 0.0 } else { (f64::from(v) - f64::from(from)) / long as f64 };
     for (middle, r) in &facts.rounds {
         take(*middle, *r, &|| {
             let by_edge = Anchor::Edge([part(middle.x, min.x, w), part(middle.y, min.y, h)]);

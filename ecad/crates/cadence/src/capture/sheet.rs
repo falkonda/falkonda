@@ -363,7 +363,7 @@ impl Maker<'_> {
             return Way::of(tip - end);
         }
         let (a, b) = self.job.shelf.space(g);
-        Way::of(pt((a.x + b.x) / 2, (a.y + b.y) / 2) - tip)
+        Way::of(pt(a.x.midpoint(b.x), a.y.midpoint(b.y)) - tip)
     }
 
     fn blocks(&mut self) {
