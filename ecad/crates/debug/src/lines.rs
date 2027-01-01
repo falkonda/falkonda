@@ -92,6 +92,7 @@ impl Lines {
                 lists: own(".debug_rnglists"),
                 addresses: own(".debug_addr"),
                 texts: own(".debug_str"),
+                text_places: own(".debug_str_offsets"),
                 line_texts: own(".debug_line_str"),
             };
             let tables = units.tables;
@@ -315,7 +316,7 @@ impl Lines {
 }
 
 /// Whether a file came with the compiler, and nobody wants to see it.
-fn is_library(file: &str) -> bool {
+pub(crate) fn is_library(file: &str) -> bool {
     ["/rustc/", "/library/core/", "/library/alloc/"].iter().any(|w| file.contains(w)) || file.starts_with("rust/")
 }
 
@@ -323,7 +324,7 @@ pub(crate) fn word(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
 
-fn half(bytes: &[u8], at: usize) -> Option<u16> {
+pub(crate) fn half(bytes: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
 }
 
@@ -336,13 +337,13 @@ fn is_arm(bytes: &[u8]) -> bool {
     half(bytes, 18) == Some(40)
 }
 
-struct Section {
-    name: String,
-    bytes: Vec<u8>,
+pub(crate) struct Section {
+    pub name: String,
+    pub bytes: Vec<u8>,
 }
 
 /// The sections that are read here.
-fn sections(bytes: &[u8]) -> Option<Vec<Section>> {
+pub(crate) fn sections(bytes: &[u8]) -> Option<Vec<Section>> {
     // 32 bits, the low byte first.
     if !bytes.starts_with(b"\x7FELF\x01\x01") {
         return None;
@@ -359,8 +360,8 @@ fn sections(bytes: &[u8]) -> Option<Vec<Section>> {
     let mut out = Vec::new();
     for h in (0..count).filter_map(head) {
         let name = text(names, word(h, 0)? as usize).unwrap_or("").to_owned();
-        const MORE: [&str; 8] =
-            [".debug_info", ".debug_abbrev", ".debug_ranges", ".debug_rnglists", ".debug_addr", ".debug_str", ".symtab", ".strtab"];
+        const MORE: [&str; 9] =
+            [".debug_info", ".debug_abbrev", ".debug_ranges", ".debug_rnglists", ".debug_addr", ".debug_str", ".debug_str_offsets", ".symtab", ".strtab"];
         if !(name.starts_with(".debug_line") || MORE.contains(&&*name)) {
             continue;
         }
@@ -610,7 +611,7 @@ fn joined(folder: &str, name: &str) -> String {
 
 /// The name of a function as people wrote it: `_ZN5swing3add17h0123456789abcdefE` is `swing::add`. What a C++ or Rust
 /// compiler puts behind the name is left out.
-fn plain_name(name: &str) -> String {
+pub(crate) fn plain_name(name: &str) -> String {
     let parts = || {
         let (is_nested, mut rest) = match name.strip_prefix("_ZN") {
             Some(rest) => (true, rest.trim_start_matches('K')),

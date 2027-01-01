@@ -61,12 +61,14 @@ pub(crate) struct Sections<'a> {
     pub lists: &'a [u8],
     pub addresses: &'a [u8],
     pub texts: &'a [u8],
+    /// Where each text lies, by number.
+    pub text_places: &'a [u8],
     pub line_texts: &'a [u8],
 }
 
 /// What a value says.
 #[derive(Clone, Copy, Debug)]
-enum Value<'a> {
+pub(crate) enum Value<'a> {
     Number(u64),
     /// An address, and a place in the table of addresses.
     Address(u32),
@@ -77,17 +79,19 @@ enum Value<'a> {
     Text(&'a str),
     /// A place in a list of ranges, by number.
     RangeListed(u64),
+    /// A little program that works out a place.
+    Block(&'a [u8]),
     Other,
 }
 
 /// How entries of one kind look: what they are, whether others lie in them, and their values with forms and constants.
-struct Shape {
-    tag: u64,
-    has_more: bool,
-    values: Vec<(u64, u64, i64)>,
+pub(crate) struct Shape {
+    pub tag: u64,
+    pub has_more: bool,
+    pub values: Vec<(u64, u64, i64)>,
 }
 
-fn shapes(bytes: &[u8]) -> Option<HashMap<u64, Shape>> {
+pub(crate) fn shapes(bytes: &[u8]) -> Option<HashMap<u64, Shape>> {
     let mut r = Reader(bytes);
     let mut out = HashMap::new();
     loop {
@@ -110,20 +114,21 @@ fn shapes(bytes: &[u8]) -> Option<HashMap<u64, Shape>> {
 }
 
 /// The unit that is read.
-struct Unit {
-    version: u16,
+pub(crate) struct Unit {
+    pub version: u16,
     /// Bytes of an address.
-    size: usize,
-    begin: u32,
-    addresses: usize,
-    lists: usize,
+    pub size: usize,
+    pub begin: u32,
+    pub addresses: usize,
+    pub lists: usize,
+    pub texts: usize,
 }
 
-fn small(bytes: &[u8]) -> u64 {
+pub(crate) fn small(bytes: &[u8]) -> u64 {
     bytes.iter().rev().fold(0, |all, b| all << 8 | u64::from(*b))
 }
 
-fn value<'a>(r: &mut Reader<'a>, form: u64, constant: i64, unit: &Unit, s: &Sections<'a>) -> Option<Value<'a>> {
+pub(crate) fn value<'a>(r: &mut Reader<'a>, form: u64, constant: i64, unit: &Unit, s: &Sections<'a>) -> Option<Value<'a>> {
     use Value::*;
     let mut number = |count: usize| r.take(count).map(small);
     Some(match form {
@@ -162,12 +167,10 @@ fn value<'a>(r: &mut Reader<'a>, form: u64, constant: i64, unit: &Unit, s: &Sect
         0x2B => Listed(number(3)?),
         0x2C => Listed(number(4)?),
         0x23 => RangeListed(r.number()?),
-        0x1A | 0x22 => {
+        0x1A => Text(unit.text(r.number()?, s).unwrap_or("?")),
+        0x25..=0x28 => Text(unit.text(number(form as usize - 0x24)?, s).unwrap_or("?")),
+        0x22 => {
             r.number()?;
-            Other
-        }
-        0x25..=0x28 => {
-            number(form as usize - 0x24)?;
             Other
         }
         0x1D => {
@@ -181,8 +184,7 @@ fn value<'a>(r: &mut Reader<'a>, form: u64, constant: i64, unit: &Unit, s: &Sect
                 0x04 => number(4)?,
                 _ => r.number()?,
             };
-            r.take(usize::try_from(length).ok()?)?;
-            Other
+            Block(r.take(usize::try_from(length).ok()?)?)
         }
         0x16 => {
             let own = r.number()?;
@@ -196,7 +198,12 @@ fn value<'a>(r: &mut Reader<'a>, form: u64, constant: i64, unit: &Unit, s: &Sect
 }
 
 impl Unit {
-    fn listed(&self, k: u64, s: &Sections) -> Option<u32> {
+    fn text<'a>(&self, k: u64, s: &Sections<'a>) -> Option<&'a str> {
+        let at = self.texts.checked_add(usize::try_from(k).ok()?.checked_mul(4)?)?;
+        text(s.texts, crate::lines::word(s.text_places, at)? as usize)
+    }
+
+    pub fn listed(&self, k: u64, s: &Sections) -> Option<u32> {
         let at = self.addresses.checked_add(usize::try_from(k).ok()?.checked_mul(self.size)?)?;
         Some(small(s.addresses.get(at..at.checked_add(self.size)?)?) as u32)
     }
@@ -335,7 +342,7 @@ fn unit<'a>(
         return None;
     }
     let shapes = shapes(s.shapes.get(from as usize..)?)?;
-    let mut unit = Unit { version, size: size.into(), begin: 0, addresses: 8, lists: 12 };
+    let mut unit = Unit { version, size: size.into(), begin: 0, addresses: 8, lists: 12, texts: 8 };
     let mut files: &[u32] = &[];
     // For each level whether it is a call.
     let mut levels: Vec<bool> = Vec::new();
