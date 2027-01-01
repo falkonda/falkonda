@@ -1548,6 +1548,7 @@ impl<'a> Plan<'a> {
             meal: Default::default(),
             is_sudden: false,
             gives_anew: false,
+            stands: None,
             lacks: ready.map_or("", |r| r.lacks),
             run: None,
             core: None,

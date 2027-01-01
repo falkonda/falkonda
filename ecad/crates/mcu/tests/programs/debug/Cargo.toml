@@ -1,0 +1,15 @@
+[package]
+name = "swing"
+description = "Swings with a resistor and a capacitor, for the tests of the debugger"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[profile.release]
+opt-level = 1
+debug = 2
+codegen-units = 1
+lto = true
+panic = "abort"
+
+[workspace]

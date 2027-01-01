@@ -3,7 +3,7 @@
 mod common;
 
 use common::{part, two};
-use ecad_bench::{Doing, Drive, Likeness, Told, Knob, Touch, read_firmware};
+use ecad_bench::{Doing, Drive, Likeness, Told, Knob, Touch, When, read_firmware};
 
 #[path = "common/table.rs"]
 mod table;
@@ -800,9 +800,8 @@ fn on_the_bus(lib: &str, name: &str, value: &str, pads: &[(&str, &str, &str)]) -
     part(lib, name, value, &pads)
 }
 
-/// A sensor that is warmed by hand, and a display that shows it, both spoken to by a program.
-#[test]
-fn a_program_speaks_to_a_sensor_and_a_display() {
+/// An ATmega328P with a sensor and a display on its bus.
+fn reader() -> Table {
     let mut t = arduino(&[
         resistor("R5", "4.7k", "+5V", "/SDA"),
         resistor("R6", "4.7k", "+5V", "/SCL"),
@@ -816,6 +815,37 @@ fn a_program_speaks_to_a_sensor_and_a_display() {
     ]);
     let processor = t.live.processors()[0].part;
     t.live.load(processor, &read_firmware(READER.as_bytes()).unwrap()).unwrap();
+    t
+}
+
+/// A wire that only a resistor pulls up rises slowly, and is let go just when it got to the level. It stands still
+/// for each edge once.
+#[test]
+fn it_stands_still_for_each_edge_of_a_bus() {
+    for when in [When::Falls, When::Rises] {
+        let mut t = reader();
+        let wire = t.net("/SDA");
+        t.live.look_for(wire, when).unwrap();
+        let (mut count, mut last) = (0, -1.0);
+        let end = t.live.time() + 0.4;
+        while end - t.live.time() > 1e-9 {
+            t.live.run(end - t.live.time()).unwrap();
+            if !t.live.stands().is_empty() {
+                assert!(t.live.time() > last, "{} {last}", t.live.time());
+                last = t.live.time();
+                count += 1;
+                t.live.go_on();
+            }
+        }
+        assert!(count > 20, "{count} until {last}");
+    }
+}
+
+/// A sensor that is warmed by hand, and a display that shows it, both spoken to by a program.
+#[test]
+fn a_program_speaks_to_a_sensor_and_a_display() {
+    let mut t = reader();
+    let processor = t.live.processors()[0].part;
     let feels = t.live.feels();
     let [(_, feel)] = &feels[..] else { panic!("{feels:?}") };
     assert_eq!((feel.name, feel.unit), ("Temperature", "°C"));

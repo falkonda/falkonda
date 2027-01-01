@@ -990,6 +990,7 @@ dependencies = [
  "ecad-connect",
  "ecad-count",
  "ecad-datasheet",
+ "ecad-debug",
  "ecad-diff",
  "ecad-draft",
  "ecad-drawing",
@@ -1380,6 +1381,7 @@ dependencies = [
  "ecad-compute",
  "ecad-connect",
  "ecad-datasheet",
+ "ecad-debug",
  "ecad-diff",
  "ecad-draft",
  "ecad-drawing",
@@ -1575,6 +1577,18 @@ dependencies = [
  "hayro-interpret",
  "hayro-syntax",
  "kurbo",
+]
+
+[[package]]
+name = "ecad-debug"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "flate2",
 ]
 
 [[package]]

@@ -203,6 +203,7 @@ impl Live {
             Typed::Name => &mut self.wifi.name,
             Typed::Password => &mut self.wifi.password,
             Typed::Sensor(part, own) => return self.settle_sensor(part, own, &line),
+            Typed::Stop => return if let Some(text) = new { self.wish(text, true) },
             Typed::Say(_) | Typed::Write(..) => return,
         };
         if *own != new {

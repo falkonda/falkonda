@@ -12,6 +12,7 @@ const ON: f64 = 1.0;
 const STAYS_OFF: f64 = 2.0;
 const STAYS_ON: f64 = 3.0;
 
+#[derive(Clone)]
 pub struct Switch {
     pair: Pair,
     /// Two nodes, or a current and ground.
@@ -150,6 +151,7 @@ pub fn is_gliding(model: &Settings) -> bool {
 
 /// A switch of PSpice. Between off and on its resistance follows a smooth curve, equal steps of which are
 /// equal factors.
+#[derive(Clone)]
 pub struct Glide {
     pair: Pair,
     /// The entries for what works it, in the equations of both ends.

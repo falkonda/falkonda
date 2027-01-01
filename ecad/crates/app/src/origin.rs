@@ -402,7 +402,10 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (
         Command::Live,
         &[],
-        &["Run", "Oscilloscope", "Scope", "Probe", "Simulation", "Press a button", "Light an LED"],
+        &[
+            "Run", "Oscilloscope", "Scope", "Probe", "Simulation", "Press a button", "Light an LED", "Debugger", "Breakpoint", "Step through the program", "gdb", "VS Code",
+            "Trigger",
+        ],
     ),
     (Command::Live, &[KiCad, OrCad], &["Transient"]),
     (Command::Live, &[Altium], &["Mixed Simulation"]),

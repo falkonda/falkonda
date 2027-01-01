@@ -20,6 +20,7 @@ const HALF_GD: usize = 2;
 const CHARGE_GS: usize = 3;
 const CHARGE_GD: usize = 5;
 
+#[derive(Clone)]
 pub struct Vdmos {
     block: Block,
     /// Nodes behind the resistances.
@@ -43,6 +44,7 @@ pub struct Vdmos {
 }
 
 /// How the current of the channel follows the voltages.
+#[derive(Clone)]
 struct Channel {
     beta: f64,
     threshold: f64,

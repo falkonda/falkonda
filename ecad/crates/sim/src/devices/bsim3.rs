@@ -31,6 +31,7 @@ type Dual = dual::Dual<3>;
 
 /// What the equations give: currents from the drain to source and body, and the charges of the
 /// channel at gate, body and drain.
+#[derive(Clone)]
 struct Channel {
     threshold: f64,
     current: Dual,
@@ -39,6 +40,7 @@ struct Channel {
 }
 
 /// The values of one size of a transistor at its temperature.
+#[derive(Clone)]
 struct Law {
     mobility_kind: i64,
     capacitance_kind: i64,
@@ -802,6 +804,7 @@ impl Law {
 }
 
 /// A junction between the body and the drain or the source.
+#[derive(Clone)]
 struct Side {
     saturation: f64,
     /// The voltage from which the current is a straight line.
@@ -809,6 +812,7 @@ struct Side {
     layers: [Depletion; 3],
 }
 
+#[derive(Clone)]
 pub struct Bsim3 {
     block: Block,
     ports: Ports,
@@ -826,7 +830,7 @@ pub struct Bsim3 {
 
 /// Slopes of currents and charges for small signals: from where to where, and by the voltages of
 /// gate, drain and body from the source.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Small {
     flows: Vec<([usize; 2], Dual, Dual)>,
 }

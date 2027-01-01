@@ -19,6 +19,7 @@ mod python;
 mod rule;
 mod shaft;
 mod sound;
+mod stand;
 pub(crate) mod tally;
 pub(crate) mod watch;
 mod web;
@@ -37,6 +38,7 @@ pub use motor::{Sort, Turning};
 pub use ecad_chips::{Edge, Feel, Screen};
 pub use ports::Drive;
 pub use shaft::{Burden, Shaft};
+pub use stand::{Ran, Stopped, When};
 pub use python::{Lack, Program, Python, Script, changed as program_changed, is_python};
 
 pub use sound::{Heard, RATE, together};
@@ -294,6 +296,10 @@ pub struct Live {
     /// Those that put files onto processors now, and what processors said that nobody has read yet.
     teachers: Vec<python::Teacher>,
     left: Vec<(u32, Vec<u8>)>,
+    /// To where it was on its way when it came to stand still: the end, and the next moment to look around.
+    on_its_way: Option<(f64, f64)>,
+    /// The number of the next that is looked for.
+    eyes: u32,
 }
 
 impl Bench<'_> {
@@ -474,6 +480,8 @@ impl Live {
             phones: near::Phones::default(),
             teachers: Vec::new(),
             left: Vec::new(),
+            on_its_way: None,
+            eyes: 0,
         };
         live.watch(&[]);
         for k in 0..live.handles.len() {
@@ -486,7 +494,7 @@ impl Live {
 
     /// Seconds since it was put on the table.
     pub fn time(&self) -> f64 {
-        self.host.circuit.time()
+        self.host.time()
     }
 
     /// How often the equations were solved so far.
@@ -496,12 +504,7 @@ impl Live {
 
     /// The voltage of a net now. None if nothing is known at it.
     pub fn volts(&self, net: NetId) -> Option<f64> {
-        let of = |n: usize| match n {
-            0 => 0.0,
-            n if self.host.world.is_own(n) => self.host.world.volts(n),
-            n => self.host.circuit.volts(n),
-        };
-        self.nets[net.0 as usize].map(of)
+        self.nets[net.0 as usize].map(|n| self.host.volts(n))
     }
 
     pub fn hands(&self) -> Vec<Hand> {
@@ -522,6 +525,7 @@ impl Live {
 
     /// Moves something, by its place in [`Live::hands`].
     pub fn set(&mut self, hand: usize, value: f64) {
+        self.touch();
         let now = self.time();
         let handle = &mut self.handles[hand];
         let value = value.clamp(0.0, 1.0);
@@ -609,6 +613,7 @@ impl Live {
             return;
         }
         self.told[pin] = told;
+        self.touch();
         self.host.world.forget(output);
         let now = self.time();
         match told {
@@ -682,6 +687,7 @@ impl Live {
 
     /// Changes what a sensor feels, by its place in [`Live::feels`].
     pub fn feel(&mut self, which: usize, value: f64) {
+        self.touch();
         let mut left = which;
         for device in &mut self.host.world.devices {
             let own = device.act.feels();
@@ -776,6 +782,7 @@ impl Live {
 
     /// Gives a processor its program, and starts it.
     pub fn load(&mut self, part: u32, firmware: &Firmware) -> Result<(), String> {
+        self.touch();
         let now = self.time();
         let brain = self.host.world.brains.iter_mut().find(|b| b.part == part);
         let brain = brain.ok_or("The program of this part can't be run here.")?;
@@ -813,6 +820,7 @@ impl Live {
 
     /// Types something to the serial port of a processor.
     pub fn say(&mut self, part: u32, bytes: &[u8]) {
+        self.touch();
         let now = self.time();
         if let Some(brain) = self.host.world.brains.iter_mut().find(|b| b.part == part) {
             brain.hear(now, bytes);
@@ -825,6 +833,7 @@ impl Live {
 
     /// Remembers the voltages of these nets from now on.
     pub fn watch(&mut self, nets: &[NetId]) {
+        self.touch();
         self.watched = nets.iter().map(|n| self.nets[n.0 as usize]).collect();
         self.trace = Trace { times: Vec::new(), volts: vec![Vec::new(); nets.len()] };
         let own = self.watched.iter().flatten().copied();
@@ -857,22 +866,32 @@ impl Live {
         !self.voices.is_empty()
     }
 
-    /// Goes on for so many seconds.
+    /// Goes on for so many seconds, or until something makes the board [stand still](Live::stands). After that it
+    /// first goes to where it was on its way, whatever `seconds` says, so that it takes the same steps as without.
     pub fn run(&mut self, seconds: f64) -> Result<(), String> {
+        if !self.stands().is_empty() {
+            return Ok(());
+        }
         let start = self.time();
         let mut last = start;
         for light in &mut self.lights {
             (light.amps, light.peak) = (0.0, 0.0);
         }
         self.spins.iter_mut().for_each(|s| s.begin(start));
-        let end = start + seconds;
+        let mut on_its_way = self.on_its_way.take();
+        let end = on_its_way.map_or(start + seconds, |w| w.0);
         let mut result = Ok(());
         while result.is_ok() {
             let mut until = self.until_air(end);
             if !self.teachers.is_empty() {
                 until = until.min(self.time() + python::LOOKS);
             }
-            result = self.stretch(until, &mut last);
+            until = on_its_way.take().map_or(until, |w| w.1);
+            result = self.stretch(Some(until), &mut last);
+            if !self.stands().is_empty() {
+                self.on_its_way = Some((end, until));
+                break;
+            }
             self.carry();
             self.carry_near();
             self.teach();
@@ -897,8 +916,15 @@ impl Live {
         result
     }
 
-    /// Goes on until a moment. `last` is the one up to which the lights are counted.
-    fn stretch(&mut self, until: f64, last: &mut f64) -> Result<(), String> {
+    /// Somebody is about to change something.
+    fn touch(&mut self) {
+        let mut last = self.host.circuit.time();
+        // A fault of the circuit comes again as soon as it goes on.
+        let _ = self.stretch(None, &mut last);
+    }
+
+    /// Goes on until a moment, or brings all to where it stands. `last` is the one up to which the lights are counted.
+    fn stretch(&mut self, until: Option<f64>, last: &mut f64) -> Result<(), String> {
         let Live { host, lamps, lights, watched, trace, spins, voices, .. } = self;
         let trace = RefCell::new(trace);
         let begun = Cell::new(trace.borrow().times.len());
@@ -936,7 +962,13 @@ impl Live {
             trace.join(begun.get(), &own, &curves);
             begun.set(trace.times.len());
         };
-        let result = host.run(until, each, curves).map_err(|e| e.to_string());
+        let result = match until {
+            Some(until) => host.run(until, each, curves).map_err(|e| e.to_string()),
+            None => {
+                host.touch(each, curves);
+                Ok(())
+            }
+        };
         sound::listen(voices, &mut host.world.devices, host.circuit.time());
         result
     }

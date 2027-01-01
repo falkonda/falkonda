@@ -43,7 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Stop::Sample(Source::Band, _) => arm.give(1.21 / 3.3),
             Stop::Sample(Source::Warmth, _) => arm.give(0.76 / 3.3),
             Stop::Sample(..) => arm.give(part),
-            Stop::Bytes | Stop::Tones | Stop::Power => {}
+            Stop::Bytes | Stop::Tones | Stop::Power | Stop::Halt => {}
             Stop::Pins => {
                 for (k, old) in pins.iter_mut().enumerate() {
                     let new = arm.pin(k);

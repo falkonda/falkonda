@@ -8,6 +8,7 @@ use ecad_spice::{Element, Formula};
 use std::collections::VecDeque;
 
 /// An expression in the equation of a node.
+#[derive(Clone)]
 struct Input {
     follower: Follower,
     entries: Vec<Entry>,
@@ -39,6 +40,7 @@ impl Input {
 }
 
 /// The integral of an expression over time (`idt`, `sdt`).
+#[derive(Clone)]
 pub struct Integral {
     node: usize,
     own: Entry,
@@ -106,6 +108,7 @@ impl Device for Integral {
 }
 
 /// An expression as it was a while ago (`delay`).
+#[derive(Clone)]
 pub struct Delay {
     node: usize,
     own: Entry,
@@ -210,6 +213,7 @@ impl Device for Delay {
 ///
 /// The unknown `x` with `below * x = input` and its rates of change are unknowns of their own, each by
 /// a speed smaller, so that all have about the same size. The result is `above * x`.
+#[derive(Clone)]
 pub struct Transfer {
     own: Entry,
     /// `x`, then its rates of change.

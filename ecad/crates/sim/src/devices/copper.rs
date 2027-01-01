@@ -10,6 +10,7 @@ use crate::matrix::{Complex, Entry};
 use crate::state::{Sim, SmallSignal, State};
 use ecad_spice::Element;
 
+#[derive(Clone)]
 pub struct Copper {
     /// The first is where the currents come back.
     nodes: Vec<usize>,
@@ -22,6 +23,7 @@ pub struct Copper {
     lag: f64,
 }
 
+#[derive(Clone)]
 struct Row {
     /// The current in the equations of its node and of the first.
     leaves: [Entry; 2],

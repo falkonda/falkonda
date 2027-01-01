@@ -38,6 +38,7 @@ const TRUST: f64 = 1.0;
 /// assert!((live.volts(out) - 5.0).abs() < 1e-3);
 /// # Ok::<(), ecad_sim::Error>(())
 /// ```
+#[derive(Clone)]
 pub struct Live {
     engine: Engine,
     circuit: Circuit,
