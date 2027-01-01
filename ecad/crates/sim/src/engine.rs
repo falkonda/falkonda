@@ -6,7 +6,8 @@ use crate::devices::{Device, Setup, Unknown};
 use crate::matrix::{Complex, Entry, Factors, Pattern, Singular};
 use crate::state::{Goal, Options, Phase, Sim, SmallSignal, State, almost_equal};
 use crate::{Error, Failure};
-use ecad_spice::Circuit;
+use ecad_spice::{Circuit, Kind};
+use std::collections::HashSet;
 
 #[derive(Clone)]
 pub(crate) struct Engine {
@@ -18,6 +19,8 @@ pub(crate) struct Engine {
     factors: Option<Factors<f64>>,
     /// Each node with its entry in its own equation.
     diagonals: Vec<(usize, Entry)>,
+    /// Those of them whose voltage no source sets.
+    loose: Vec<(usize, Entry)>,
     /// A conductance from each node to the voltage that it had, while it is let go slowly.
     anchor: f64,
     anchored: Vec<f64>,
@@ -46,6 +49,27 @@ struct Held {
     has_currents: bool,
 }
 
+/// The nodes that voltage sources connect to ground, one after another. To pull at them would send
+/// currents through the sources that other parts may multiply.
+fn set_by_sources(circuit: &Circuit) -> HashSet<usize> {
+    let mut set = HashSet::from([0]);
+    let sources = circuit.elements.iter().filter(|e| matches!(e.kind, Kind::VoltageSource(_)));
+    let mut open: Vec<[usize; 2]> = sources.map(|e| [e.nodes[0], e.nodes[1]]).collect();
+    loop {
+        let before = open.len();
+        open.retain(|&[a, b]| {
+            let reaches = set.contains(&a) || set.contains(&b);
+            if reaches {
+                set.extend([a, b]);
+            }
+            !reaches
+        });
+        if open.len() == before {
+            return set;
+        }
+    }
+}
+
 /// How far a search for a solution went.
 type Found = Result<(), Failure>;
 
@@ -61,6 +85,8 @@ impl Engine {
             .filter(|&node| is_node[node])
             .map(|node| (node, setup.entries.at(node, node)))
             .collect();
+        let is_set = set_by_sources(circuit);
+        let loose = diagonals.iter().filter(|(node, _)| !is_set.contains(node)).copied().collect();
         let held = circuit.starts.iter().filter(|start| start.node != 0).map(|start| {
             let row = setup.entries.row(start.node);
             let voltages = row.iter().filter(|(column, _)| is_node[*column]);
@@ -80,7 +106,9 @@ impl Engine {
         let (unknowns, warnings) = (setup.unknowns, setup.warnings);
         let charges = setup.charges.into_iter().map(|c| (c, 1.0)).collect();
         let charges_from = setup.charges_from;
+        let world = std::mem::take(&mut setup.world);
         let mut sim = Sim::new(options);
+        sim.world = world;
         sim.x = vec![0.0; size];
         sim.right = vec![0.0; size];
         sim.matrix = vec![0.0; values];
@@ -93,6 +121,7 @@ impl Engine {
             pattern,
             factors: None,
             diagonals,
+            loose,
             anchor: 0.0,
             anchored: Vec::new(),
             held,
@@ -112,6 +141,9 @@ impl Engine {
         for device in &mut self.devices {
             device.load(sim);
         }
+        if sim.is_dc() && sim.world.settle() {
+            sim.unsettled = true;
+        }
         let shunt = sim.shunt + 1.0 / sim.options.rshunt;
         if shunt != 0.0 {
             for &(_, entry) in &self.diagonals {
@@ -119,7 +151,7 @@ impl Engine {
             }
         }
         if self.anchor != 0.0 {
-            for &(node, entry) in &self.diagonals {
+            for &(node, entry) in &self.loose {
                 sim.matrix[entry] += self.anchor;
                 sim.right[node] += self.anchor * self.anchored[node];
             }
@@ -244,6 +276,17 @@ impl Engine {
                 }
                 Phase::Predict | Phase::SmallSignal => Phase::Float,
             };
+            // What jumps to and fro around a steep place gets there in smaller steps.
+            let part = match round {
+                _ if self.anchor == 0.0 => 1.0,
+                ..=12 => 1.0,
+                ..=40 => 0.5,
+                _ => 0.2,
+            };
+            if part < 1.0 {
+                let old = self.sim.x.iter();
+                self.sim.right.iter_mut().zip(old).for_each(|(new, old)| *new = old + part * (*new - old));
+            }
             std::mem::swap(&mut self.sim.x, &mut self.sim.right);
         }
         unreachable!("the loop ends at the limit")
@@ -253,6 +296,7 @@ impl Engine {
     pub fn rest(&mut self, goal: Goal, limit: usize) -> Found {
         self.sim.goal = goal;
         self.sim.phase = Phase::Junction;
+        self.sim.world.search_anew();
         let Err(first) = self.iterate(limit) else { return Ok(()) };
         if self.held.iter().any(|h| !h.holds) && self.let_go_of_guesses(limit).is_ok()
             || self.let_go_slowly(limit).is_ok()
@@ -345,8 +389,8 @@ impl Engine {
         let most = self.sim.options.iterations[1].max(1);
         self.anchored = self.sim.x.clone();
         self.anchor = 1.0;
-        let mut kept = None;
         let mut found = Err(Failure::NotSettled(String::new()));
+        let mut kept = None;
         for _ in 0..STEPS {
             let before = self.rounds;
             if self.iterate(most).is_ok() {
@@ -600,6 +644,15 @@ impl Engine {
     pub fn accept(&mut self) {
         for device in &mut self.devices {
             device.accept(&mut self.sim);
+        }
+        if !self.sim.world.is_empty() {
+            let now = self.sim.time;
+            if let Some(next) = self.sim.world.run(now) {
+                self.sim.breaks.add(next, now);
+            }
+            for device in &mut self.devices {
+                device.respond(&mut self.sim);
+            }
         }
         if self.sim.time > self.sim.breaks.times[0] {
             self.sim.breaks.next();

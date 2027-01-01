@@ -184,3 +184,29 @@ fn the_card_of_a_case() {
     });
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// File stands at the left of every bar, and holds what one looks for there. The name beside it is about the part alone.
+#[test]
+fn file_is_always_at_the_left() {
+    let mut d = Desk::new("file-menu");
+    d.go("sample; wait 10; click File; wait 10");
+    assert!(["New part", "New assembly", "Save as", "Export", "Settings", "Guides", "All projects"].iter().all(|w| d.says(w)));
+    d.go("click Settings; wait 10");
+    assert!(d.app().sheet.is_some() && d.says("Mouse and keys"));
+    d.go("key Esc; key Shift S; key 1; wait 10; click File; wait 10");
+    assert!(d.app().menu.is_some(), "not in a sketch");
+    d.go("key Esc; key Enter; wait 10; click File; click New assembly; wait 50; click File; wait 10");
+    assert!(d.says("Import as a part"), "not in an assembly");
+}
+
+/// In a sketch without a line, tools that change lines are faint, do nothing, and say what is missing.
+#[test]
+fn an_empty_sketch_offers_what_can_be_done() {
+    let mut d = Desk::sketch("empty-sketch");
+    for k in ["T", "F", "O", "M", "D"] {
+        d.go(&format!("key {k}"));
+        assert!(d.app().session().unwrap().tool.is_none() && d.told().contains("Draw something first"), "{k}: {}", d.told());
+    }
+    d.go("key C").click(0.0, 0.0).go("type 20; key Enter; key Esc; key T");
+    assert!(d.app().session().unwrap().tool.is_some(), "{}", d.told());
+}

@@ -2,14 +2,15 @@
 //! The files of a project or a library: its drawings, and what is said about them.
 
 use super::row::{self, Row, from_list, from_pair, number, put_styles, text, yes};
+use crate::document::LONGEST;
 use crate::record::base64;
 use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Read};
 
-/// Larger files are not read out of an archive.
-const LARGEST: u64 = 512 << 20;
+/// More is not read out of an archive.
+const LARGEST: u64 = 256 << 20;
 
 /// How deep archives are looked for in others.
 const DEPTH: u32 = 3;
@@ -165,6 +166,8 @@ struct Raw {
 
 #[derive(Default)]
 struct Loader {
+    /// The size of all that came out of archives, also of those in archives.
+    unpacked: u64,
     raw: Vec<(Kind, Raw)>,
     /// The list of all parts of the project, by their kind and id.
     index: HashMap<String, Map<String, Value>>,
@@ -213,7 +216,7 @@ impl Loader {
         } else if line.starts_with('{') {
             let name = stem(path).trim_end_matches('2');
             if LISTS.contains(&name) {
-                match serde_json::from_slice(data) {
+                match serde_json::from_slice(&data[..data.len().min(LONGEST)]) {
                     Ok(Value::Object(all)) => self.list(all),
                     _ => self.broken.push(path.to_owned()),
                 }
@@ -238,7 +241,9 @@ impl Loader {
             };
             let mut content = Vec::new();
             // What could be read counts, even if the rest is damaged.
-            if entry.take(LARGEST).read_to_end(&mut content).is_err() {
+            let read = entry.take(LARGEST.saturating_sub(self.unpacked)).read_to_end(&mut content);
+            self.unpacked += content.len() as u64;
+            if read.is_err() || self.unpacked >= LARGEST {
                 self.broken.push(name.clone());
             }
             self.add(&name, &content, depth);

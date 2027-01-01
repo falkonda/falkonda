@@ -2,6 +2,7 @@
 //! places for all parts, ground, tracks and a check. It is the same work as `ecad make` does. Meanwhile
 //! one sees the board as it is so far, and a single undo takes all of it back.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::layers::{chosen, count};
@@ -23,7 +24,7 @@ use std::sync::{Arc, Weak};
 use std::time::Instant;
 
 /// What the change is called.
-pub(crate) const LABEL: &str = "Place and route";
+pub(crate) const LABEL: &str = word!("Place and route");
 /// How far curves may be off when the board's edge is worked out.
 const CURVES: i32 = 10_000;
 
@@ -77,7 +78,7 @@ pub(crate) struct Again {
 pub(crate) struct Outcome {
     /// Said until the board changes.
     pub version: usize,
-    pub facts: String,
+    pub facts: Said,
     pub is_ready: bool,
 }
 
@@ -108,29 +109,29 @@ impl Whole {
 
 /// What is said while it works.
 pub(crate) struct Progress {
-    pub title: &'static str,
-    pub says: String,
+    pub title: Said,
+    pub says: Said,
     pub time: String,
-    pub button: &'static str,
+    pub button: Said,
 }
 
 fn lacks_footprint(c: &Component) -> bool {
     c.footprint.is_empty() && !c.dnp
 }
 
-pub(crate) fn facts(board: &Board, layers: Option<&str>, unit: crate::facts::Unit) -> String {
+pub(crate) fn facts(board: &Board, layers: Option<&str>, unit: crate::facts::Unit) -> Said {
     let (w, h) = board_area(board, CURVES).area.bounds().size();
     // Nobody needs to know a board's size to the nanometre.
     let tidy = |nm: i64| ((nm + 50_000) / 100_000 * 100_000) as i32;
     let copper = board.layers.iter().filter(|l| l.layer.is_copper()).count();
-    let layers = layers.map_or(format!("{copper} copper layers"), str::to_owned);
+    let layers = layers.map_or(say!("{copper} copper layer|{copper} copper layers"), |l| Said::from(l.to_owned()));
     let size = match ecad_outline::find(board).and_then(|f| f.form).map(|f| f.kind()) {
-        Some(Kind::Circle) => format!("Round, {}", unit.length(f64::from(tidy(w)))),
-        Some(Kind::Ring) => format!("A ring of {}", unit.length(f64::from(tidy(w)))),
-        Some(Kind::Ell) => format!("An L of {}", unit.sides(tidy(w), tidy(h))),
-        _ => unit.sides(tidy(w), tidy(h)),
+        Some(Kind::Circle) => say!("Round, {}", unit.length(f64::from(tidy(w)))),
+        Some(Kind::Ring) => say!("A ring of {}", unit.length(f64::from(tidy(w)))),
+        Some(Kind::Ell) => say!("An L of {}", unit.sides(tidy(w), tidy(h))),
+        _ => unit.sides(tidy(w), tidy(h)).into(),
     };
-    format!("{size}, {layers}")
+    say!("{size}, {layers}")
 }
 
 impl App {
@@ -180,12 +181,12 @@ impl App {
             return;
         }
         let Some(pages) = self.halves().find_map(|d| d.pages.as_ref()) else {
-            return self.tell("There is no schematic next to this board".to_owned(), false);
+            return self.tell(say!("There is no schematic next to this board"), false);
         };
         let parts = pages.design.components(&pages.nets, Audience::Board);
         if parts.is_empty() {
             let keys = self.keys_for(Command::Part);
-            return self.tell(format!("There are no parts yet. {keys} places one"), false);
+            return self.tell(say!("There are no parts yet. {keys} places one"), false);
         }
         let lacks_number = parts.iter().any(|c| c.reference.ends_with('?'));
         let lacks_footprint = parts.iter().any(lacks_footprint);
@@ -263,7 +264,7 @@ impl App {
     pub(crate) fn whole_is_in_the_way(&mut self) -> bool {
         let is_busy = self.whole.running.is_some();
         if is_busy {
-            self.tell("The board is being made. Stop that first to change it".to_owned(), false);
+            self.tell(say!("The board is being made. Stop that first to change it"), false);
         }
         is_busy
     }
@@ -383,7 +384,7 @@ impl App {
         }
         self.whole.running = None;
         self.behind = true;
-        self.tell("Stopped. The board is as it was".to_owned(), false);
+        self.tell(say!("Stopped. The board is as it was"), false);
     }
 
     pub(crate) fn look_at_whole(&mut self) {
@@ -404,7 +405,7 @@ impl App {
         if now.is_none_or(|n| n.0 != running.board.as_ptr()) {
             self.whole.running = None;
             self.behind = true;
-            let text = "Making the board has stopped, as the board was changed";
+            let text = say!("Making the board has stopped, as the board was changed");
             return self.tell(text.to_owned(), false);
         }
         for (picture, board) in running.pictures.try_iter() {
@@ -414,8 +415,8 @@ impl App {
         running.is_worth |= running.watch.stage().contains("laying");
         let built = match running.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("this program has a fault there".to_owned()),
-            Ok(built) => built,
+            Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
+            Ok(built) => built.map_err(Said::from),
         };
         let again = running.again.clone();
         self.whole.running = None;
@@ -423,7 +424,7 @@ impl App {
             Ok(built) => self.take_whole(built, again),
             Err(e) => {
                 self.behind = true;
-                self.tell(format!("The board could not be made: {e}"), true);
+                self.tell(say!("The board could not be made: {e}"), true);
             }
         }
     }
@@ -450,11 +451,11 @@ impl App {
             [] if on_board => {}
             [] => {
                 let keys = self.keys_for(Command::Switch);
-                self.tell(format!("The board is ready. {keys} shows it"), false);
+                self.tell(say!("The board is ready. {keys} shows it"), false);
             }
             [Doubt { text, .. }, rest @ ..] => {
-                let more = if rest.is_empty() { "" } else { ", and more" };
-                self.tell(format!("The board is made, but not finished. {text}{more}"), false);
+                let more = if rest.is_empty() { Said::default() } else { say!(", and more") };
+                self.tell(say!("The board is made, but not finished. {text}{more}"), false);
             }
         }
     }
@@ -468,48 +469,48 @@ impl App {
     pub(crate) fn whole_progress(&self) -> Option<Progress> {
         if self.whole.waits {
             return Some(Progress {
-                title: "Choosing the usual footprints",
-                says: "Reading the libraries.".to_owned(),
+                title: say!("Choosing the usual footprints"),
+                says: say!("Reading the libraries."),
                 time: String::new(),
-                button: "Stop",
+                button: say!("Stop"),
             });
         }
         let running = self.whole.running.as_ref()?;
         let (title, mut says) = match running.watch.stage() {
             "placing the parts" => {
-                ("Placing the parts", "Trying thousands of places for each of them.".to_owned())
+                (say!("Placing the parts"), say!("Trying thousands of places for each of them."))
             }
             "trying a smaller board" | "looking for the smallest board" => {
-                ("Making the board smaller", "As long as everything still gets connected.".to_owned())
+                (say!("Making the board smaller"), say!("As long as everything still gets connected."))
             }
             "laying tracks" => {
-                ("Laying the tracks", "The layout with the best tracks is taken.".to_owned())
+                (say!("Laying the tracks"), say!("The layout with the best tracks is taken."))
             }
             "laying what is still open" => {
-                ("Laying the tracks", "Joining what is still open.".to_owned())
+                (say!("Laying the tracks"), say!("Joining what is still open."))
             }
             "filling the copper areas" => {
-                ("Filling the copper areas", "Copper flows around tracks and pads.".to_owned())
+                (say!("Filling the copper areas"), say!("Copper flows around tracks and pads."))
             }
             "checking the board" => {
-                ("Checking the board", "Every distance, hole and connection.".to_owned())
+                (say!("Checking the board"), say!("Every distance, hole and connection."))
             }
-            _ => ("Bringing the parts to the board", "With their connections.".to_owned()),
+            _ => (say!("Bringing the parts to the board"), say!("With their connections.")),
         };
         // Nobody knows how many tries it takes, so there is no part of a whole to show.
-        let searches = ["placing the parts", "trying a smaller board", "looking for the smallest board", "laying tracks"];
-        let tries = running.watch.tries().filter(|t| t.most > 1 && searches.contains(&running.watch.stage()));
+        let searches = [say!("placing the parts"), say!("trying a smaller board"), say!("looking for the smallest board"), say!("laying tracks")];
+        let tries = running.watch.tries().filter(|t| t.most > 1 && searches.contains(&Said::from(running.watch.stage().to_owned())));
         if let Some(t) = tries {
-            says = format!("Try {} of at most {}. {says}", t.now, t.most);
+            says = say!("Try {} of at most {}. {says}", t.now, t.most);
         }
         Some(Progress {
             title,
             says,
             time: crate::auto::time(running.since.elapsed()),
             button: match (running.watch.is_stopped(), running.is_worth) {
-                (true, _) => "Stopping…",
-                (_, true) => "Stop and keep this",
-                _ => "Stop",
+                (true, _) => say!("Stopping…"),
+                (_, true) => say!("Stop and keep this"),
+                _ => say!("Stop"),
             },
         })
     }
@@ -525,7 +526,7 @@ impl App {
     }
 
     /// Size and layers of a board that was just finished without anything left to do.
-    pub(crate) fn finished_whole(&self) -> Option<&str> {
+    pub(crate) fn finished_whole(&self) -> Option<Said> {
         // What the schematic says about the board counts too, such as pins without a pad.
         let is_wrong = |path: &ecad_guide::Path| {
             [Stage::Parts, Stage::Check].iter().any(|s| path.step(*s).problems() > 0)
@@ -533,17 +534,17 @@ impl App {
         let is_wrong = self.guide.path().is_some_and(is_wrong);
         let is_new = |o: &&Outcome| o.is_ready && !is_wrong && !self.has_made_files();
         let outcome = self.whole.outcome.as_ref().filter(is_new)?;
-        Some(&outcome.facts)
+        Some(outcome.facts.clone())
     }
 
     /// What is wrong in the schematic itself, in words: the board repeats it faithfully, so its own check
     /// finds nothing.
-    pub(crate) fn wrong_in_schematic(&self) -> Option<String> {
+    pub(crate) fn wrong_in_schematic(&self) -> Option<Said> {
         let step = self.guide.path()?.step(Stage::Schematic);
         let first = &step.first_problem()?.title;
         Some(match step.problems() {
-            1 => first.clone(),
-            n => format!("{first}, and {} more", n - 1),
+            1 => Said::from(first.clone()),
+            n => say!("{first}, and {} more", n - 1),
         })
     }
 

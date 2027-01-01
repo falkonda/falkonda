@@ -30,7 +30,7 @@ use kern_math::{Aabb3, Frame, Transform, Vec3};
 use kern_occt::show::{Sits, faced, features, lies, trace, turns};
 use kern_occt::{Body, Occt};
 use kern_script::Kernel;
-use kern_script::kernel::{BoolOp, By, Chamfer as Bevel, Ctx, EdgeKind, KResult, Path, Profile, Seg2, Seg3, wound};
+use kern_script::kernel::{BoolOp, By, Chamfer as Bevel, Ctx, EdgeKind, KResult, Path, Profile, Seg2, Seg3, Strip, wound};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::f64::consts::{PI, TAU};
@@ -203,11 +203,11 @@ impl<'a> Run<'a> {
             Does::Ruled(q) => self.ruled(s, q),
             Does::Extend(q) => self.extend(s, q),
             Does::Hole(h) => self.hole(s, h),
-            Does::Round(Round { at, r, smooth, vary }) => { let r = self.size(s.id, "r", r, 1.0)?; let w = vary.as_ref().map(|v| self.widths(s.id, r, v)).transpose()?; self.blend_edges(s, at, r, None, *smooth, w) }
-            Does::Chamfer(Chamfer { at, r, other, angle, turn }) => {
+            Does::Round(Round { at, r, smooth, vary, ends }) => { let r = self.size(s.id, "r", r, 1.0)?; let w = vary.as_ref().map(|v| self.widths(s.id, r, v)).transpose()?; self.blend_edges(s, at, r, None, *smooth, w, *ends) }
+            Does::Chamfer(Chamfer { at, r, other, angle, turn, ends }) => {
                 let r = self.size(s.id, "r", r, 1.0)?;
                 let by = match (angle, other) { (Some(a), _) => Second::Angle(self.lean(s.id, a)?, *turn), (_, Some(o)) => Second::Size(self.size(s.id, "r2", o, 1.0)?), _ => Second::Size(r) };
-                self.blend_edges(s, at, r, Some(by), false, None)
+                self.blend_edges(s, at, r, Some(by), false, None, *ends)
             }
             Does::Shell(q) => self.shell(s, q),
             Does::Draft(q) => self.draft(s, q),
@@ -731,7 +731,9 @@ impl<'a> Run<'a> {
         Stop::Fault(f)
     }
 
-    fn blend_edges(&mut self, s: &Step, picks: &[app_doc::steps::Pick], r: f64, bevel: Option<Second>, smooth: bool, vary: Option<crate::vary::Widths>) -> Do<()> {
+    fn blend_edges(&mut self, s: &Step, picks: &[app_doc::steps::Pick], r: f64, bevel: Option<Second>, smooth: bool, vary: Option<crate::vary::Widths>, ends: bool) -> Do<()> {
+        // a smooth one and one that changes always go on
+        let ends = ends && !smooth && vary.is_none();
         if self.bodies.is_empty() { return no("There is nothing solid yet"); }
         let found = self.edges(s.id, picks)?;
         let f = self.eng.own(s.id, 0);
@@ -763,16 +765,17 @@ impl<'a> Run<'a> {
             Ok(r * a.to_radians().sin() / (whole - a.to_radians()).sin())
         };
         if let Some(Second::Angle(..)) = bevel { self.did.backs = found.iter().flat_map(|(b, e)| e.iter().map(|e| (*b, *e))).map(|(b, e)| back(b, e)).collect::<Do<Vec<_>>>()?; }
-        let what = if bevel.is_some() { "chamfer" } else if vary.is_some() { "changing radius" } else if smooth { "smooth round" } else { "radius" };
+        let what = if bevel.is_some() { "chamfer" } else if vary.is_some() { "changing radius" } else if smooth { "smooth fillet" } else { "radius" };
         let change = found.par_iter().map(|(b, edges)| {
             let q = &self.bodies[*b];
             let sides = edges.iter().map(|e| side(*b, *e)).collect::<KResult<Vec<_>>>()?;
             let backs = edges.iter().map(|e| back(*b, *e)).collect::<Do<Vec<_>>>()?;
             let key = edges.iter().zip(&sides).fold(Mix::new(what).key(q.key).num(r).num(match bevel { Some(Second::Size(o)) => o, _ => 0.0 }).int(f), |m, (e, s)| { let m = m.int(number(*e)); if let Some(s) = s { m.int(number(*s)) } else { m } });
             let key = vary.iter().flat_map(|w| [&w.open, &w.rim]).fold(key, |m, l| l.at.iter().fold(m.int(u32::from(l.smooth)).int(number(l.at.len())), |m, p| m.num(p[0]).num(p[1])));
-            let key = if turned || matches!(bevel, Some(Second::Angle(..))) { backs.iter().fold(key, |m, o| m.num(*o)) } else { key }.done();
+            let key = if turned || matches!(bevel, Some(Second::Angle(..))) { backs.iter().fold(key, |m, o| m.num(*o)) } else { key };
+            let key = if ends { key.text("ends") } else { key }.done();
             let why = |m: &str| -> Option<String> {
-                if m.contains("already runs along") { return Some(if edges.len() == 1 { "This edge is already rounded by another step".into() } else { "These edges are already rounded by another step".into() }); }
+                if m.contains("already runs along") { return Some(if edges.len() == 1 { "This edge is already filleted by another step".into() } else { "These edges are already filleted by another step".into() }); }
                 if m.contains("does not fit") { return Some(format!("A {what} of {} does not fit here", mm(r))); }
                 None
             };
@@ -787,9 +790,11 @@ impl<'a> Run<'a> {
                 })?;
                 return Ok((*b, vec![m]));
             }
+            let bevels = || edges.iter().zip(&sides).zip(&backs).map(|((e, s), o)| (*e, Bevel { d1: r, d2: *o, face: *s })).collect::<Vec<_>>();
             let m = self.sized(key, f, s.id, "r", why, |cx| match bevel {
+                _ if ends => Occt.alone(cx, &q.body, &if bevel.is_some() { bevels().into_iter().map(|(e, b)| (e, Strip::Bevel(b))).collect() } else { edges.iter().map(|e| (*e, Strip::Round(r))).collect::<Vec<_>>() }),
                 None => { let e: Vec<(usize, f64)> = edges.iter().map(|e| (*e, r)).collect(); if smooth { Occt.smooth(cx, &q.body, &e) } else { Occt.fillet(cx, &q.body, &e) } }
-                Some(_) => Occt.chamfer(cx, &q.body, &edges.iter().zip(&sides).zip(&backs).map(|((e, s), o)| (*e, Bevel { d1: r, d2: *o, face: *s })).collect::<Vec<_>>()),
+                Some(_) => Occt.chamfer(cx, &q.body, &bevels()),
             })?;
             Ok((*b, vec![m]))
         }).collect::<Do<Vec<_>>>()?;

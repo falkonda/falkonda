@@ -2,29 +2,46 @@
 
 An assembly holds several parts, says how they are joined, and moves the way the real thing will. You see what bumps into what before anything is made.
 
+![A small robot arm that moves in both joints](images/assemblies/arm.webp)
+
+**When?** As soon as two parts have to fit. Draw each part by itself first, and put them together early: then you see that a hole is in the
+wrong place while it is still one number, and not a finished part.
+
+**How it is thought.** An assembly does not copy its parts, it shows them. Change a part, and it changes here too. One part stands on the
+ground, and every other one hangs on it by a joint. A joint says two things at once: where a part sits, and how it may still move.
+
 ## Make one
+
+![Insert offers a new part, a circuit board or a file](images/assemblies/insert.webp)
 
 1. Click the plus beside the tabs, then **Assembly**. If a part is open, the menu also offers an assembly that begins with it.
 2. Click **Insert** and choose a part of this project, **A new part**, **A circuit board** or a file. The first one stands on the ground: it never moves.
 3. Insert the next part, and drag it to where you can see it well.
 4. Click **Joint**, or press `J`. Click a place on the part that should move, such as a hole, then the place on the other part where it belongs.
 
+![Two clicks on two holes, and the arm hangs on its hinge](images/assemblies/joint.webp)
+
 The part jumps into its place. Falkonda looks at both places and picks the joint that fits, and says why. Is it another one? Change **Kind** at the right.
 
 | Kind | |
 | --- | --- |
-| **Fixed** | nothing moves, as with screws or glue |
-| **Turns** | a hinge or a wheel |
-| **Slides** | a drawer |
-| **Turns and slides** | a rod in a hole |
-| **Lies flat** | slides and turns on a face |
+| **Rigid** | nothing moves, as with screws or glue |
+| **Revolute** | a hinge or a wheel |
+| **Slider** | a drawer |
+| **Cylindrical** | a rod in a hole |
+| **Planar** | slides and turns on a face |
 | **Ball** | turns every way about a point |
 | **Screw** | turning drives it along |
-| **Pin in a slot** | a pin in a long hole |
+| **Pin slot** | a pin in a long hole |
+
+**Which one?** Ask yourself what the real part may still do. Screwed on: **Rigid**. Turns on a pin: **Revolute**. Runs on a rail: **Slider**. When
+you are not sure, take what Falkonda picked and drag the part: you see at once whether it moves as it should.
 
 Is it the wrong way round? **Turn over**, or **Quarter** for a quarter turn. **Distance** leaves a gap between the two places.
 
 ## Screw it together
+
+![Fasten fills five empty holes at once](images/assemblies/screws.webp)
 
 Press `F`, or click **Fasten** in the bar.
 
@@ -55,6 +72,8 @@ Threads are only drawn, which is fast. **Cut the real thread** makes them for a 
 
 ## Move it
 
+![The arm follows the pointer](images/assemblies/move.webp)
+
 - **Drag** a part. Everything that is joined to it comes along, also when the parts form a closed chain.
 - Click a joint and type a number, or pull the slider.
 - **Turns only so far**, or **Goes only so far**, gives a joint its two ends.
@@ -68,6 +87,8 @@ To play a movement, click the plus beside **Poses**, move the parts, and click t
 
 Look at **Checks** at the right, with nothing picked.
 
+![A joint is turned too far, and the clash is marked](images/assemblies/fits.webp)
+
 - Parts that run into each other are marked, with how deep. **Show** goes there. A press fit or a screw in plastic is right that way: **It is meant to** takes it off the list.
 - "It can move in 2 ways" says what is still loose. **Everything is held** means nothing moves any more.
 - Click two parts with `Ctrl` held down to see how near they are to each other.
@@ -80,12 +101,41 @@ Look at **Checks** at the right, with nothing picked.
 - **Group** puts what is picked together. A group can be moved, hidden and folded away as one thing.
 - An assembly can be put into another assembly.
 - Change a part once, and it changes everywhere it is used. Double-click a part to open it.
-- **Pull apart** shows how everything goes together.
+![Exploded view pulls the arm apart](images/assemblies/apart.webp)
+
+- **Exploded view** shows how everything goes together.
 - **Parts list** counts equal parts and gives material and mass. **Save as a table** writes it for a spreadsheet.
 
 ## Boards and cases
 
 **Insert**, **A circuit board** puts a KiCad board in with all its parts. If a [case](case.md) made around that board is there too, the board goes to its place in it by itself. When the board changes, the assembly follows.
+
+## Simulate the whole product
+
+**Simulate** stands in the bar as soon as a joint moves or a part is held by nothing. Parts fall, swing and push each other. With a circuit board in the assembly it also switches the board on, runs the real program on its processor, and lets the motors on it move the joints. The joints press the switches of the board, turn its knobs, and their weight pulls at the motors.
+
+1. Click **Simulate**. A single motor and a single joint find each other by themselves. Otherwise say at the right which motor moves which joint, and how far for one turn.
+2. Choose the program of the processor. A program with the name of the board beside it is found by itself.
+3. Say what the board feels: which joint presses which switch, and where.
+4. Under **Contact**, say which parts are loose. See below.
+5. Click **Run** at the right, or press `Space`. Press the buttons of the board at the right, or drag a part to hold it back by hand.
+
+You see speed and current of each motor, what the program says, and whether a motor is stuck. `Space` pauses, `Esc` stops, and every joint goes back to where it was.
+
+### Parts that push each other
+
+An arm stops at what stands in its way, a gripper holds what it closes on, and a ball rolls down a slope. Parts touch with their true surface, so a peg goes into its hole.
+
+- **Add a loose part**: loose parts fall and get pushed around. Every other part without a joint stays where it is, and others run against it. **All without a joint** makes all of them loose at once.
+- **Friction coefficient**: oiled steel has about 0.1, dry metal and plastic 0.3, rubber 0.8.
+- **Bounce**: 0 stays where it falls, 1 jumps back as high as it came from.
+- **Floor under everything**: a floor at the height of the lowest point, so that nothing falls away. It is there unless you turn it off.
+
+While it runs, **Contact forces** says how hard two parts press on each other. Parts that a joint holds together right where they touch, such as a shaft in its hole, don't push each other: the joint does that. Two parts that stand in each other at the start go through each other, and a warning names them. A loose part needs a material, or it weighs nothing.
+
+Turn **Parts push each other** off if only joints and weight should count.
+
+Without a window: `cad-app run product.cad press SW1 wait 3 --table run.csv --shot end.png`. The table also says where each loose part is.
 
 ## Colours and surfaces
 

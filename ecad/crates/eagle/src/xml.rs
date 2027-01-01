@@ -1,6 +1,9 @@
 //! Just enough of XML for the files of Eagle. Small mistakes in a file are passed over, because
 //! Eagle itself reads files that others wrote by hand or with scripts.
 
+/// Files of Eagle go about ten deep.
+const DEEPEST: usize = 100;
+
 /// An element with what is in it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Node {
@@ -61,7 +64,8 @@ impl Node {
                     None => (tag, false),
                 };
                 open.push(read_tag(tag));
-                if empty {
+                // One that is nested deeper counts as empty, and what is in it lies beside it.
+                if empty || open.len() > DEEPEST {
                     let at = open.len() - 1;
                     close(&mut open, at);
                 }

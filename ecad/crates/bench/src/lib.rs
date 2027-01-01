@@ -39,12 +39,14 @@ mod first;
 mod guard;
 mod heat;
 mod input;
-mod known;
+pub mod known;
 mod life;
 mod live;
+/// What logic chips do.
+pub use live::logic;
 mod lost;
 mod made;
-mod module;
+pub mod module;
 mod noise;
 mod web;
 mod note;
@@ -88,7 +90,7 @@ pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
-pub use note::{During, Note, degrees, watts};
+pub use note::{During, HOT, HOT_BOARD, Note, degrees, watts};
 pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
@@ -387,7 +389,7 @@ impl<'a> Bench<'a> {
         let is_one = |part: &u32| {
             self.parts[*part as usize].grade == Grade::Known
                 && matches!(view.part_kind(*part), Kind::Chip | Kind::Regulator)
-                && checked::checked(&view.names(*part)).is_none()
+                && checked::checked(&view.names(*part)).is_none_or(|c| c.open.is_some())
                 && view.facts(*part).is_none()
         };
         (0..self.parts.len() as u32).filter(is_one).collect()

@@ -84,3 +84,23 @@ fn a_broken_version_is_left_out() {
     fs::write(folder.join("00000002.version"), "saved 12\nfile").unwrap();
     assert_eq!(store.versions(&board).len(), 1);
 }
+
+/// Whenever the power goes off, what was kept before can still be read, and so can what is in the list.
+#[test]
+fn a_power_cut_loses_no_version() {
+    let files = |board: &PathBuf| vec![(board.clone(), b"second".to_vec())];
+    for steps in 0.. {
+        let (board, store) = place("cut");
+        store.keep_as(&board, &[(board.clone(), b"first".to_vec())], SystemTime::now(), &[]).unwrap();
+        let was_cut = ecad_save::cut::after(steps, || _ = store.keep_as(&board, &files(&board), SystemTime::now(), &[]));
+        let read = || -> Vec<String> { store.versions(&board).iter().map(|v| v.read().unwrap()[0].1.clone()).collect() };
+        assert!([&["first"][..], &["second", "first"]].contains(&&read().iter().map(String::as_str).collect::<Vec<_>>()[..]), "{steps}: {:?}", read());
+        // It goes on from there.
+        store.keep_as(&board, &files(&board), SystemTime::now(), &[]).unwrap();
+        assert_eq!(read(), ["second", "first"], "{steps}");
+        if !was_cut {
+            assert!(steps > 8, "{steps}");
+            break;
+        }
+    }
+}

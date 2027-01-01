@@ -4,6 +4,9 @@
 use crate::dense::{ONE, Square};
 use ecad_sim::Complex;
 
+/// More would only be a damaged number.
+const MOST_PORTS: usize = 1000;
+
 /// S-parameters at a number of frequencies.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Touchstone {
@@ -24,6 +27,8 @@ pub enum Fault {
     Number(usize),
     /// The number of values does not fit the number of ports.
     Count { ports: usize },
+    /// Nothing has so many ports, or none.
+    Ports(usize),
     /// Frequencies have to rise.
     Order,
     /// Only S, Y and Z are read.
@@ -37,6 +42,7 @@ impl std::fmt::Display for Fault {
             Fault::Option(word) => write!(f, "`{word}` in the line with # is not known"),
             Fault::Number(line) => write!(f, "line {line} has something that is no number"),
             Fault::Count { ports } => write!(f, "the number of values does not fit {ports} ports"),
+            Fault::Ports(ports) => write!(f, "{ports} ports can not be right"),
             Fault::Order => write!(f, "the frequencies do not rise"),
             Fault::Kind(kind) => write!(f, "{kind}-parameters are not supported"),
         }
@@ -166,6 +172,9 @@ impl Touchstone {
             Some(7) => 3,
             _ => 4,
         });
+        if !(1..=MOST_PORTS).contains(&ports) {
+            return Err(Fault::Ports(ports));
+        }
         let count = match layout {
             Layout::Full => ports * ports,
             _ => ports * (ports + 1) / 2,

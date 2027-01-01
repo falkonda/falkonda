@@ -19,7 +19,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 /// Endings of files that hold parts, or something of a part.
-pub(crate) const ENDINGS: [&str; 24] = [
+pub(crate) const ENDINGS: [&str; 25] = [
     "pack",
     "pdf",
     "zip",
@@ -44,6 +44,7 @@ pub(crate) const ENDINGS: [&str; 24] = [
     "efoo",
     "dra",
     "eli",
+    "lia",
 ];
 
 const ROW: f32 = 44.0;

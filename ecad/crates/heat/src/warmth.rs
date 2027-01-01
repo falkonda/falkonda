@@ -245,6 +245,9 @@ impl Body<'_> {
         let n = Numbers { board: self.len(), parts: parts.len(), lumps: shell.count };
         let all: f64 = watts.iter().sum();
         watts.resize(n.air(), 0.0);
+        for &(lump, own) in &shell.heats {
+            watts[n.board + n.parts + lump as usize] += own;
+        }
         let mut rise = vec![shell.guess(all); n.all()];
         if let Some(before) = before.filter(|b| b.all.len() == n.all()) {
             rise.copy_from_slice(&before.all);
