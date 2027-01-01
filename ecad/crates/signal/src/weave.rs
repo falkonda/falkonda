@@ -485,7 +485,7 @@ mod tests {
             let grid = Grid::new(&s).unwrap();
             let cells: Vec<f64> = grid.cells().map(|[a, b, c, d]| s.material([(a + b) / 2.0, (c + d) / 2.0])).collect();
             let c = grid.capacitance(&[0, 1], &cells).unwrap();
-            let exact = s.capacitance().unwrap();
+            let exact = s.capacitance(&s.reach()).unwrap();
             println!("{}x{}: {:.2} for {:.2} pF/m, {:.2} for {:.2}", grid.x.len(), grid.y.len(), c[0][0] * 1e12, exact[0][0] * 1e12, c[0][1] * 1e12, exact[0][1] * 1e12);
             assert!((c[0][0] / exact[0][0] - 1.0).abs() < 0.03);
             assert!((c[0][1] / exact[0][1] - 1.0).abs() < 0.05);
