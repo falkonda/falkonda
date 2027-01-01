@@ -105,6 +105,7 @@ mod swap;
 mod team;
 mod tidy;
 mod trace;
+mod troubleshoot;
 mod track;
 mod tune;
 mod update;
@@ -220,6 +221,13 @@ ecad: tools for KiCad boards and schematics
                                 it should be, and what is probably broken if it is not
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
+  ecad troubleshoot BOARD       your board doesn't work, and you have a multimeter: asks for one measurement after the
+                                other, always the one that tells the most, and names the likeliest faults
+      fails=U3  nothing         what you see: this part doesn't do its job, or nothing works; works=D1
+      +3V3=0.1  GND:SDA=47k     what your meter showed, without being asked: volts on a net, ohms between two
+      D1=0.6  diode:SDA=OL      the range for diodes across a part, or from ground to a net; U3.5=0.2 for a leg
+      --practice 7              hides a fault by chance and shows how it is found
+      --try 20                  hides so many and counts how many come out among the first three
   ecad case BOARD [CASE.step]   the board in its case: do plugs, buttons, lamps and screens meet their openings, is
                                 anything in the way, can a finger reach the mains, do antennas get out, and how
                                 warm it gets inside. The place of the board is found by its screw holes
@@ -941,6 +949,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["troubleshoot", board, options @ ..] => troubleshoot::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),

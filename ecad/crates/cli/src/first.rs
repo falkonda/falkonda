@@ -48,7 +48,7 @@ fn name(board: &Board, net: NetId) -> &str {
 }
 
 /// `red on C5 pin 1 (12.3, 40 on the back)`.
-fn places(board: &Board, tips: &Tips) -> String {
+pub fn places(board: &Board, tips: &Tips) -> String {
     let place = |r: ecad_roles::PadRef| {
         let f = &board.footprints[r.part as usize];
         let pad = &f.pads[r.pad as usize];
