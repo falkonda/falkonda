@@ -23,17 +23,14 @@
 
 ## What was tried
 
-On GitHub's Mac with macOS 15.8, 31 December 2026, with what the CAD app has of its own now:
+On GitHub's Mac with macOS 15.8, 31 December 2026 and 1 January 2027:
 
 | | |
 | --- | --- |
 | The image | Builds in 85 minutes, 60 of them `cad-exchange`. It needs no library but the system's. `spctl` refuses it, as it has no signature |
 | The window | Menu, Cmd K, the file dialog, full screen, Cmd Q, a board and a part by double click, before and while it runs |
 | The command | `ecad new`, `script`, `make`, `draw`; a case around a board without a window |
-| Tests, all pass | `cad-exchange`, and the window of the boards (`ecad-app`) |
-| Tests, CAD app | 386 of 390 of `app`; 4 fail because "Option" is longer than "Alt" and is cut off in the cards of sketches. `long_drags` of `app-sketch` fails by a last digit, on Linux too with a path changed that little; it is mended in the CAD app |
-| Tests, the rest of the boards | **Not finished:** `product::from_two_boards_to_a_cable` of `ecad-cli` never ends there, so nobody knows yet about the crates after it |
-| `cargo test` of what joins both | Never got a Mac |
+| Tests | All pass, 1 January 2027: the CAD app, `cad-exchange`, the boards, and what joins both. Until then a test that waits for ever was the usual fault: a message on the screen that nobody clicks, or threads that wait for each other, as these Macs have 3 cores |
 
 Never tried: a real Mac, a screen with twice as many dots, a trackpad, sound, macOS older than 15, an Intel Mac (not built).
 Logging out of the Mac while Falkonda runs is stopped, as it saves and closes by itself first; then log out again.
