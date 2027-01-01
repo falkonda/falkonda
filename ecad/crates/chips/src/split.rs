@@ -4,6 +4,7 @@
 //! pulls it down on the other, which looks the same to all that hang there. No data sheet of these was
 //! read for this file; its register was compared with the driver of Linux 7.4, i2c-mux-pca954x.c.
 
+use ecad_say::word;
 use crate::slave::{SCL, SDA, all_addresses};
 use crate::{Act, Change, Drive, Model, PLAIN, Talks, Wire};
 
@@ -26,7 +27,7 @@ pub const MODELS: &[Model] = &[
         ],
         least: 1.65,
         ohms: 10.0,
-        lacks: "it pulls lines down itself instead of joining them",
+        lacks: word!("it pulls lines down itself instead of joining them"),
         make: |name| Box::new(Split::new(name)),
         ..PLAIN
     },
@@ -40,7 +41,7 @@ pub const MODELS: &[Model] = &[
         ],
         least: 1.65,
         ohms: 10.0,
-        lacks: "it pulls lines down itself instead of joining them, and its alarms are missing",
+        lacks: word!("it pulls lines down itself instead of joining them, and its alarms are missing"),
         make: |name| Box::new(Split::new(name)),
         ..PLAIN
     },

@@ -90,7 +90,7 @@ impl Live {
             ui.text(row.cut_right(84.0), Side::Right, &does, body.semibold());
             let used = ui.text(row, Side::Left, doc.board.footprints[s.part as usize].reference(), body);
             row.cut_left(used + 8.0);
-            ui.text(row, Side::Left, s.name, small);
+            ui.text(row, Side::Left, &s.name, small);
         }
         self.rest(ui, at, y, List::Sounds, sounds.len());
     }

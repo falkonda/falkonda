@@ -126,7 +126,7 @@ impl Pace {
         };
         let mut live: Live = match begin() {
             Ok(live) => live,
-            Err(why) => return Some(Err(why)),
+            Err(why) => return Some(Err(why.into())),
         };
         let nets = (0..board.nets.len() as u32).map(NetId);
         // What only one pad has leads nowhere.

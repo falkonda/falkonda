@@ -6,6 +6,7 @@
 //! others too low: 997 of 1,000 stay within the likely range, for parts that are anywhere within their
 //! tolerance.
 
+use ecad_say::{Said, code, say};
 use crate::element::{Curve, Does, Element, End};
 use crate::input::NOBODY;
 use crate::fault::Fault;
@@ -100,7 +101,7 @@ fn told(view: &View, part: u32) -> Option<f64> {
         words.filter_map(|w| w.trim_start_matches(['±', '+', '-']).strip_suffix('%')).find_map(|n| n.parse::<f64>().ok())
     };
     let f = view.footprint(part);
-    let field = f.texts.iter().filter(|t| t.field.as_deref().is_some_and(|f| f.eq_ignore_ascii_case("Tolerance")));
+    let field = f.texts.iter().filter(|t| t.field.as_deref().is_some_and(|f| f.eq_ignore_ascii_case(code("Tolerance"))));
     let field = field.map(|t| &t.text).find(|t| !t.trim().is_empty());
     let own = field.and_then(|t| percent(t).or_else(|| number(t.trim().trim_start_matches('±'))));
     let own = own.or_else(|| percent(f.value())).or_else(|| percent(&view.about(part)));
@@ -199,7 +200,7 @@ impl Bench<'_> {
 
     /// How far supplies, and voltages that chips look at, can be off. `state` is that in normal use. Looks at
     /// no more than `most` parts, those first that have most to say.
-    pub fn spreads(&self, state: &State, most: usize) -> Result<Spreads, String> {
+    pub fn spreads(&self, state: &State, most: usize) -> Result<Spreads, Said> {
         let view = self.view();
         let mut causes = self.causes(state);
         let at = |end: End| end.net(&view).map_or(0.0, |n| state.volts[n.0 as usize]);
@@ -312,24 +313,25 @@ impl Bench<'_> {
         for s in spreads.nets.iter().filter(|s| s.is_supply && s.knob.is_none()) {
             let name = view.net_name(s.net);
             let by: Vec<String> = s.by.iter().filter(|b| b.1 > 0.2).filter_map(|b| Some(view.name(b.0?))).collect();
-            let why = if by.is_empty() { String::new() } else { format!(" That is mostly because of {}.", by.join(" and ")) };
+            let why = if by.is_empty() { Said::default() } else { say!("That is mostly because of {}.", by.join(" and ")) };
             let high = s.volts + s.likely;
             let weakest = self.weakest(s.net).filter(|w| s.volts <= w.1 && high > w.1);
             let text = match weakest {
-                Some((part, limit)) => format!(
-                    "{name} can be up to {} V on some boards, as parts differ, and {} is made for {} V.{why}",
+                Some((part, limit)) => say!(
+                    "{name} can be up to {} V on some boards, as parts differ, and {} is made for {} V.",
                     three(high),
                     view.name(part),
                     three(limit)
                 ),
                 // What comes in from outside isn't up to this board.
-                None if s.likely > FINE * 1.2 * s.volts.abs() && !by.is_empty() => format!(
-                    "{name} can be anywhere from {} to {} V, as parts differ.{why}",
+                None if s.likely > FINE * 1.2 * s.volts.abs() && !by.is_empty() => say!(
+                    "{name} can be anywhere from {} to {} V, as parts differ.",
                     three(s.volts - s.likely),
                     three(high)
                 ),
                 None => continue,
             };
+            let text = text.then(why, " ");
             out.push(Note { part: weakest.map(|w| w.0), net: Some(s.net), during: None, is_bad: false, text });
         }
         out

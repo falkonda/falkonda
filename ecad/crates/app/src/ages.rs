@@ -12,7 +12,7 @@ use crate::power::{head, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
-use ecad_bench::{Age, Ages, By, Habits, Often, Settings, Until, Wears, rate};
+use ecad_bench::{Age, Ages, By, Habits, Often, Settings, Until, Wears, only_why, rate};
 use ecad_board::Board;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -224,7 +224,7 @@ impl App {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.
             drop(board);
-            if send.send(Ages::of(own, design.as_ref(), &settings)).is_ok() {
+            if send.send(Ages::of(own, design.as_ref(), &settings).map_err(String::from)).is_ok() {
                 wake();
             }
         });
@@ -399,7 +399,7 @@ impl Page {
         let ten = normal.a_day().map_or(Said::default(), |d| say!("{} for 10 years", rate(d)));
         let is_usual = known.by == By::Usual;
         let ten = if ten.is_empty() && is_usual { say!("as usual ones") } else { ten };
-        let is_open = self.line(ui, at, y, &names, ages.value(age.part), (right, color), [Said::known(age.wears.says()), ten], pressed);
+        let is_open = self.line(ui, at, y, &names, ages.value(age.part), (right, color), [age.wears.says(), ten], pressed);
         if let Until::Years(years, _) = normal {
             // So one sees at a glance what is far behind the others.
             let full = Area::new(at.x + 30.0, *y - 3.0, at.w - 44.0, 2.0);
@@ -413,13 +413,13 @@ impl Page {
         let inner = Area { x: at.x + 30.0, w: at.w - 44.0, ..at };
         *y += 4.0;
         if let Until::TooMuch(what) = normal {
-            says(ui, inner, y, &Said::from(what.to_string()).sentence(), theme::ERROR);
+            says(ui, inner, y, &what.clone().sentence(), theme::ERROR);
         }
         if most != normal {
             says(ui, inner, y, &say!("With all chips at their most: {}.", most.says()), theme::TEXT);
         }
         if let Some((often, use_says)) = age.often(&self.habits).zip(age.wears.use_says()) {
-            says(ui, inner, y, &say!("{} {}.", Said::known(use_says).large(), often.says()), theme::TEXT);
+            says(ui, inner, y, &say!("{} {}.", use_says.large(), often.says()), theme::TEXT);
         }
         says(ui, inner, y, &say!("Made for {}.", known.told), theme::TEXT);
         if !known.under.is_empty() {
@@ -439,14 +439,14 @@ impl Page {
         for (wears, why, parts) in &all {
             let names: Vec<String> = parts.iter().map(|p| ages.name(*p).to_owned()).collect();
             let value = if let [one] = parts[..] { ages.value(one) } else { "" };
-            if !self.line(ui, at, y, &names, value, (say!("not known"), theme::QUIET), [Said::known(wears.says()), Said::default()], pressed) {
+            if !self.line(ui, at, y, &names, value, (say!("not known"), theme::QUIET), [wears.says(), Said::default()], pressed) {
                 continue;
             }
             let inner = Area { x: at.x + 30.0, w: at.w - 44.0, ..at };
             *y += 4.0;
             // Where to write it is right below.
-            let why = why.split(". Write it into").next().unwrap_or(why);
-            says(ui, inner, y, &Said::from(why.to_string()).sentence(), theme::TEXT);
+            let why = only_why(why);
+            says(ui, inner, y, &why.sentence(), theme::TEXT);
             if names.len() > 1 {
                 says(ui, inner, y, &say!("What you type here counts for all {}: {}.", names.len(), names.join(", ")), theme::QUIET);
             }

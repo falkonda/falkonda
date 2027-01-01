@@ -66,7 +66,7 @@ mod triangle;
 mod view;
 mod warm;
 
-pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
+pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, only_why, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
 pub use drive::Switched;
@@ -87,7 +87,7 @@ pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
-pub use note::{During, HOT, HOT_BOARD, Note, degrees, watts};
+pub use note::{During, HOT, HOT_BOARD, Note, degrees, degrees_short, watts};
 pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
@@ -99,6 +99,7 @@ pub use time::{Course, Plugged, Story};
 
 pub use ecad_copper::memory::Memory;
 
+use ecad_say::{Said, say};
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
 use ecad_roles::{Kind, Roles};
@@ -125,7 +126,7 @@ pub enum Grade {
 pub struct Stand {
     pub grade: Grade,
     /// What was assumed, or why it is left out. Empty if there is nothing to say.
-    pub says: String,
+    pub says: Said,
 }
 
 /// The parts and the name of a net want different voltages.
@@ -241,7 +242,7 @@ impl<'a> Bench<'a> {
         let nets = (0..board.nets.len() as u32).into_par_iter();
         let returns: Vec<bool> = nets.map(|n| first.is_return(NetId(n))).collect();
         let view = View { returns: &returns, ..first };
-        let plain = Stand { grade: Grade::Value, says: String::new() };
+        let plain = Stand { grade: Grade::Value, says: Said::default() };
         let parts = vec![plain; roles.parts.len()];
         let mut b = Builder { view, elements: Vec::new(), parts, off: Vec::new(), heat: Vec::new(), sets: Vec::new(), gated: Vec::new(), leads: Vec::new(), is_loose: false };
         let count = roles.parts.len() as u32;
@@ -287,9 +288,9 @@ impl<'a> Bench<'a> {
                 match view.regulator(part).map(|k| k.way) {
                     Some(known::Way::Charger) => b.charger(part),
                     Some(known::Way::Lights) => {
-                        b.say(part, Grade::Out, "sends a set current through lights")
+                        b.say(part, Grade::Out, say!("sends a set current through lights"))
                     }
-                    _ => b.say(part, Grade::Out, "what it makes from what isn't known"),
+                    _ => b.say(part, Grade::Out, say!("what it makes from what isn't known")),
                 }
             }
             waiting.extend(found);
@@ -322,7 +323,7 @@ impl<'a> Bench<'a> {
         for &(part, watts) in &settings.heat {
             b.heat.retain(|h| h.0 != part);
             b.heat.push((part, watts, watts));
-            b.say(part, Grade::Value, format!("makes {} of heat, as told", note::watts(watts)));
+            b.say(part, Grade::Value, say!("makes {} of heat, as told", note::watts(watts)));
         }
         // Loads take less than their current only where the voltage is far too low.
         for e in &mut b.elements {
@@ -403,7 +404,7 @@ fn is_module(view: &View, part: u32) -> bool {
 /// Shares a current among the supply pins of a part, as it was shared before.
 fn set_load(b: &mut Builder, part: u32, amps: f64) {
     if !b.elements.iter().any(|e| e.part == part && matches!(e.does, Does::Load { .. })) {
-        return b.say(part, Grade::Out, "takes nothing from a supply by itself, so only heat can be told for it");
+        return b.say(part, Grade::Out, say!("takes nothing from a supply by itself, so only heat can be told for it"));
     }
     let own = |e: &&mut Element| e.part == part && matches!(e.does, Does::Load { .. });
     let shares = b.elements.iter_mut().filter(own).filter_map(|e| match &mut e.does {
@@ -417,7 +418,7 @@ fn set_load(b: &mut Builder, part: u32, amps: f64) {
         *normal = if sum > 0.0 { *normal / sum * amps } else { amps / count };
         *most = *normal;
     }
-    b.say(part, Grade::Value, format!("a load of {}, as told", crate::amps(amps)));
+    b.say(part, Grade::Value, say!("a load of {}, as told", crate::amps(amps)));
 }
 
 /// `35 mA`, `1.2 A`.

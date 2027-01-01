@@ -51,7 +51,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     // Copper areas carry most of the warmth, so they are filled where they are not yet.
     let open = |p: &Path| {
         let board = ecad_together::open(p)?;
-        if is_cold { Ok(board) } else { ecad_bench::filled((*board).clone()).map(Arc::new) }
+        if is_cold { Ok(board) } else { ecad_bench::filled((*board).clone()).map(Arc::new).map_err(String::from) }
     };
     let read = bodies(&product, path, &mut Vec::new(), open, None, &Compute::new(Choice::default()));
     let bodies: Vec<_> = read.into_iter().map(|b| b.map_err(|e| eprintln!("{e}")).ok()).collect();
@@ -185,7 +185,7 @@ fn print(file: &str, packed: &Packed, whole: &Whole, fitted: &[Option<Fitted>], 
         Some(Err(why)) => println!("\nHow warm it gets can't be told: {why}. Say what gets warm, such as --load {}.U1=2W", packed.name[0]),
         Some(Ok(h)) => {
             println!("\nWarmth of all boards together, with {} W", three(h.watts));
-            println!("  The air inside gets {} warm, and the outside of the case {} at its warmest place", degrees(h.air), degrees(h.touch().around.touch));
+            println!("  The air inside gets {} warm, and the outside of the case {} at its warmest place", degrees(h.air).english(), degrees(h.touch().around.touch).english());
             println!("  {}", h.says());
             for f in &h.feeds {
                 println!("  {} gives {} {} V and {} on {}", packed.name[f.from], packed.name[f.to], three(f.volts), amps(f.amps), f.name);

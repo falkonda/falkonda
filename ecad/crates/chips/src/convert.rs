@@ -1,6 +1,7 @@
 //! Between voltages and numbers: ADS1115 and ADS1015, INA219 and INA226, MCP3008 and its like, and
 //! the other way the MCP4725.
 
+use ecad_say::word;
 use crate::noise::Noise;
 use crate::slave::{Slave, on};
 use crate::{Act, Change, Drive, Model, PLAIN, Talks};
@@ -23,7 +24,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[6, 5, 7, 8, 1, 2, 0, 0]), (10, &[4, 5, 2, 1, 10, 9, 3, 8])],
         listens: &[1, 2, 3, 4, 5, 6, 7],
         least: 2.7,
-        lacks: "its alarm is missing",
+        lacks: word!("its alarm is missing"),
         make: |name| on(Shunt::new(name)),
         ..PLAIN
     },

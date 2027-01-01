@@ -40,6 +40,7 @@ pub use python::{Lack, Program, Python, Script, changed as program_changed, is_p
 pub use sound::{Heard, RATE, together};
 
 
+use ecad_say::{Said, say};
 use crate::element::End;
 use crate::known::{self, ChipKind};
 use crate::module;
@@ -226,12 +227,12 @@ fn webs(
     plan: &Plan,
     first: usize,
     node: &dyn Fn(&str) -> Option<usize>,
-) -> Result<(Vec<Web>, Vec<(usize, usize)>), String> {
+) -> Result<(Vec<Web>, Vec<(usize, usize)>), Said> {
     let count = plan.quiet.len();
     let mut group: Vec<usize> = (0..count).collect();
     let mut links = Vec::new();
     for (a, b, ohms) in &plan.links {
-        let find = |n: &str| node(n).ok_or_else(|| format!("{n} got lost"));
+        let find = |n: &str| node(n).ok_or_else(|| say!("{n} got lost"));
         let (a, b) = (find(a)?, find(b)?);
         // The first one is always at such a net.
         let (a, b) = if a >= first { (a, b) } else { (b, a) };
@@ -293,7 +294,7 @@ pub struct Live {
 impl Bench<'_> {
     /// Puts the board on the table. It is plugged in at once. `story` tells what its regulators wait
     /// for, if it is there.
-    pub fn live(&self, rest: &State, most: &State, story: Option<&Story>) -> Result<Live, String> {
+    pub fn live(&self, rest: &State, most: &State, story: Option<&Story>) -> Result<Live, Said> {
         let plan = Plan::new(self, rest, &self.wakers(rest));
         let text = self.live_text(&plan, rest, most, story);
         Live::new(self, plan, &text)
@@ -312,15 +313,15 @@ impl Bench<'_> {
 }
 
 impl Live {
-    fn new(bench: &Bench, mut plan: Plan, text: &str) -> Result<Live, String> {
+    fn new(bench: &Bench, mut plan: Plan, text: &str) -> Result<Live, Said> {
         let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
         let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
         simulation.options_mut().method = Method::Gear;
         let circuit = simulation.live(LONGEST).map_err(|e| e.to_string())?;
         // From names to places.
         let find = |names: &[String], place: &dyn Fn(&str) -> Option<usize>| {
-            let found = names.iter().map(|n| place(n).ok_or_else(|| format!("{n} got lost")));
-            found.collect::<Result<Vec<usize>, String>>()
+            let found = names.iter().map(|n| place(n).ok_or_else(|| say!("{n} got lost")));
+            found.collect::<Result<Vec<usize>, Said>>()
         };
         let own = circuit.all_volts().len();
         let quiet: HashMap<&str, usize> =
@@ -438,7 +439,7 @@ impl Live {
         let shining = world.devices.iter().filter(|d| d.act.light().is_some());
         let dark = |d: &Device| Light { part: d.part, colour: [255; 3], amps: 0.0, peak: 0.0 };
         lights.extend(shining.map(dark));
-        let spins = plan.motors.into_iter().map(|m| Spin::new(m, &circuit).ok_or("a motor got lost"));
+        let spins = plan.motors.into_iter().map(|m| Spin::new(m, &circuit).ok_or(say!("a motor got lost")));
         let spins: Vec<Spin> = spins.collect::<Result<_, _>>()?;
         let mut circuit = circuit;
         spins.iter().for_each(|s: &Spin| s.calm(&mut circuit));
@@ -628,7 +629,7 @@ impl Live {
             if let Some(misses) = device.act.misses()
                 && let Some(mark) = all.iter_mut().find(|m| m.part == device.part)
             {
-                (mark.like, mark.says) = (Likeness::Near, format!("the program uses what is missing: {misses}"));
+                (mark.like, mark.says) = (Likeness::Near, say!("the program uses what is missing: {misses}"));
             }
         }
         let is_missing = |m: &Mark| {
@@ -722,17 +723,17 @@ impl Live {
     }
 
     /// What programs do wrong with chips, as the ends of sentences that begin with their names.
-    pub fn warnings(&self) -> Vec<(u32, String)> {
+    pub fn warnings(&self) -> Vec<(u32, Said)> {
         let devices = self.host.world.devices.iter();
-        let devices = devices.filter_map(|d| Some((d.part, d.act.warns()?.to_owned())));
+        let devices = devices.filter_map(|d| Some((d.part, Said::known(d.act.warns()?))));
         // Its transistors would have to take what the coils still hold.
         let open = |s: &Spin| s.motor.open.clone();
         let mut open: Vec<u32> = self.spins.iter().flat_map(open).collect();
         open.sort_unstable();
         open.dedup();
-        let says = "has no diodes in it against the kick of a motor, and there are none at its outputs. \
-                    Without two at each it breaks sooner or later";
-        devices.chain(open.into_iter().map(|p| (p, says.to_owned()))).collect()
+        let says = say!("has no diodes in it against the kick of a motor, and there are none at its outputs. \
+                    Without two at each it breaks sooner or later");
+        devices.chain(open.into_iter().map(|p| (p, says.clone()))).collect()
     }
 
     /// What the displays on the board show, by their parts.
@@ -743,10 +744,10 @@ impl Live {
     }
 
     /// Gives a processor its program, and starts it.
-    pub fn load(&mut self, part: u32, firmware: &Firmware) -> Result<(), String> {
+    pub fn load(&mut self, part: u32, firmware: &Firmware) -> Result<(), Said> {
         let now = self.time();
         let brain = self.host.world.brains.iter_mut().find(|b| b.part == part);
-        let brain = brain.ok_or("The program of this part can't be run here.")?;
+        let brain = brain.ok_or(say!("The program of this part can't be run here."))?;
         brain.load(firmware, now)?;
         for (free, told) in self.free.iter().zip(&mut self.told) {
             if free.pad.part == part {
@@ -826,7 +827,7 @@ impl Live {
     }
 
     /// Goes on for so many seconds.
-    pub fn run(&mut self, seconds: f64) -> Result<(), String> {
+    pub fn run(&mut self, seconds: f64) -> Result<(), Said> {
         let start = self.time();
         let mut last = start;
         for light in &mut self.lights {
@@ -866,7 +867,7 @@ impl Live {
     }
 
     /// Goes on until a moment. `last` is the one up to which the lights are counted.
-    fn stretch(&mut self, until: f64, last: &mut f64) -> Result<(), String> {
+    fn stretch(&mut self, until: f64, last: &mut f64) -> Result<(), Said> {
         let Live { host, lamps, lights, watched, trace, spins, voices, .. } = self;
         let trace = RefCell::new(trace);
         let begun = Cell::new(trace.borrow().times.len());
@@ -904,7 +905,7 @@ impl Live {
             trace.join(begun.get(), &own, &curves);
             begun.set(trace.times.len());
         };
-        let result = host.run(until, each, curves).map_err(|e| e.to_string());
+        let result = host.run(until, each, curves).map_err(|e| Said::from(e.to_string()));
         sound::listen(voices, &mut host.world.devices, host.circuit.time());
         result
     }

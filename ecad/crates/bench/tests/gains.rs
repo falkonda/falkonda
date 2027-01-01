@@ -40,7 +40,7 @@ impl Table {
     /// What the running board says of the only chip.
     fn says(&self) -> String {
         let marks = self.live.marks();
-        format!("{:?}: {}", marks[0].like, marks[0].says)
+        format!("{:?}: {}", marks[0].like, marks[0].says.english())
     }
 }
 

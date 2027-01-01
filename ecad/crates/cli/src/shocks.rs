@@ -64,7 +64,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         let (part, pin) = wanted.rsplit_once('.').map_or((wanted, None), |(a, b)| (a, Some(b)));
         let is_it = |s: &&ecad_bench::Spark| name(s.pad.part) == part && pin.is_none_or(|p| roles.pad(s.pad).number == p);
         if let Some(spark) = sparks.all.iter().find(is_it) {
-            let flash = bench.flash(&rest, spark, kilovolts)?;
+            let flash = bench.flash(&rest, spark, kilovolts).map_err(String::from)?;
             if netlist {
                 print!("{}", bench.spark_as_spice(&rest, spark, kilovolts));
                 return Ok(ExitCode::SUCCESS);
@@ -97,14 +97,14 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         let Some(kick) = kicks.all.iter().find(|k| name(k.part) == part || name(k.switch) == part) else {
             let why = sparks.left_out.iter().find(|l| name(l.0.part) == part).map(|l| l.1.clone());
             let why = why.or_else(|| kicks.left_out.iter().find(|l| name(l.0) == part).map(|l| l.1.clone()));
-            return Err(why.map_or_else(|| format!("{wanted} is no plug, no button and no coil"), |why| format!("{wanted}: {why}")).into());
+            return Err(why.map_or_else(|| format!("{wanted} is no plug, no button and no coil"), |why| format!("{wanted}: {}", why.english())).into());
         };
         if netlist {
             print!("{}", bench.kick_as_spice(&rest, kick).ok_or("the chip that switches it catches it by itself, so there is no circuit")?);
             return Ok(ExitCode::SUCCESS);
         }
         say(&bench.kick_says(kick));
-        if let (Some(file), Some(jump)) = (table, bench.jump(&rest, kick)?) {
+        if let (Some(file), Some(jump)) = (table, bench.jump(&rest, kick).map_err(String::from)?) {
             write_table(file, "ms,switch V,coil A", (0..jump.times.len()).map(|i| [jump.times[i] * 1e3, jump.volts[i], jump.amps[i]]))?;
         }
         println!();
@@ -120,13 +120,13 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     for reach in [Reach::Outside, Reach::Finger, Reach::Inside] {
         let own: Vec<_> = pins.iter().filter(|p| p.reach == reach && p.fails.is_some()).collect();
         if !own.is_empty() {
-            println!("\n{}", capital(bench.reach_says(reach)));
+            println!("\n{}", capital(&bench.reach_says(reach).english()));
         }
         // Plugs inside are told in short: there may be many, and most never see a hand.
         for p in own {
             let says = bench.spark_says(&rest, &sparks, p);
             if reach == Reach::Inside && !all {
-                println!("  {} ({})", says.head, pins_of(p.sparks.len()));
+                println!("  {} ({})", says.head.english(), pins_of(p.sparks.len()));
             } else {
                 say(&says);
             }
@@ -154,14 +154,14 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     }
     kicks.bare.iter().for_each(|b| say(&bench.bare_says(b)));
     for (part, why) in &kicks.left_out {
-        println!("  {} was not looked at: {why}", name(*part));
+        println!("  {} was not looked at: {}", name(*part), why.english());
     }
     // The same reason only once for each part.
     let mut told: Vec<(u32, &str, usize)> = Vec::new();
     for (pad, why) in &sparks.left_out {
-        match told.iter_mut().find(|t| t.0 == pad.part && t.1 == why) {
+        match told.iter_mut().find(|t| t.0 == pad.part && t.1 == why.english()) {
             Some(own) => own.2 += 1,
-            None => told.push((pad.part, why, 1)),
+            None => told.push((pad.part, why.english(), 1)),
         }
     }
     if !told.is_empty() {
@@ -179,10 +179,10 @@ fn pins_of(count: usize) -> String {
 }
 
 pub(crate) fn say(says: &Says) {
-    println!("  {}", says.head);
-    wrapped(&says.what, "    ");
+    println!("  {}", says.head.english());
+    wrapped(&says.what.english(), "    ");
     if !says.cure.is_empty() {
-        wrapped(&format!("-> {}", says.cure), "    ");
+        wrapped(&format!("-> {}", says.cure.english()), "    ");
     }
 }
 

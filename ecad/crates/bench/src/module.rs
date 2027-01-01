@@ -3,6 +3,7 @@
 //! What they make is in their description, as KiCad writes it, or else in their name. The rest here is
 //! usual for modules of their size.
 
+use ecad_say::say;
 use crate::element::{Does, End};
 use crate::figures::{Loss, USUAL};
 use crate::stand::Builder;
@@ -560,16 +561,22 @@ impl Builder<'_> {
         ];
         self.add(part, does, ends);
         let all: Vec<String> = own.makes.iter().map(|m| crate::three(m.volts)).collect();
-        let from = match own.told.takes {
-            Takes::Mains => " from the mains",
-            _ if own.told.is_loose => ", which follow its input and its load",
-            _ => "",
+        let (volts, amps) = (all.join(" and "), crate::amps(own.told.amps));
+        let says = match own.told.takes {
+            Takes::Mains => say!("a module that makes {volts} V from the mains, up to {amps}"),
+            _ if own.told.is_loose && all.len() == 1 => {
+                say!("a module that makes {volts} V, which follows its input and its load, up to {amps}")
+            }
+            _ if own.told.is_loose => {
+                say!("a module that makes {volts} V, which follow its input and its load, up to {amps}")
+            }
+            _ => say!("a module that makes {volts} V, up to {amps}"),
         };
-        let from = if all.len() == 1 { from.replace("follow ", "follows ") } else { from.to_owned() };
-        let by = if own.told.is_named { "by its name" } else { "by its description" };
+        let says = match own.told.is_named {
+            true => say!("{says}, by its name"),
+            false => say!("{says}, by its description"),
+        };
         let grade = if own.told.is_named { Grade::Guess } else { Grade::Known };
-        let amps = crate::amps(own.told.amps);
-        let says = format!("a module that makes {} V{from}, up to {amps}, {by}", all.join(" and "));
         self.say(part, grade, says);
     }
 }

@@ -82,7 +82,7 @@ fn power_up(board: &Board, change: impl Fn(&mut Settings, &dyn Fn(&str) -> NetId
     let notes = bench
         .notes(&normal, &most, bench.charging(&normal).unwrap().as_ref())
         .into_iter()
-        .map(|n| n.text)
+        .map(|n| n.text.into())
         .collect();
     let references: Vec<String> = roles.parts.iter().map(|p| p.reference.clone()).collect();
     let place = move |name: &str| references.iter().position(|r| r == name).unwrap();

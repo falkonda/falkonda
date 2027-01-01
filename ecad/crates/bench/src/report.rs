@@ -1,5 +1,6 @@
 //! Everything that a board on the bench tells, in one go and in the form in which it is shown.
 
+use ecad_say::{Said, say, word};
 use crate::copper::Losses;
 use crate::ages::Ages;
 use crate::life::Life;
@@ -73,9 +74,9 @@ impl Runs {
 
 impl Bench<'_> {
     /// Powers the board up in all states.
-    pub fn run_all(&self, body: &Body) -> Result<Runs, String> {
+    pub fn run_all(&self, body: &Body) -> Result<Runs, Said> {
         if self.inputs.is_empty() {
-            return Err("no supply was found on this board, so there is nothing to power up".into());
+            return Err(say!("no supply was found on this board, so there is nothing to power up"));
         }
         let mut copper: Copper = self.copper();
         let (normal, _) = self.run_in_copper(&mut copper, Work::Normal)?;
@@ -254,7 +255,7 @@ pub struct Report {
 }
 
 /// Fills the areas of a board if a net has some of which none ever was.
-pub fn filled(mut board: Board) -> Result<Board, String> {
+pub fn filled(mut board: Board) -> Result<Board, Said> {
     let mut has_copper: BTreeMap<u32, bool> = BTreeMap::new();
     let areas = board.zones.iter().filter(|z| z.keepout.is_none() && z.net != NetId::NONE);
     for z in areas.filter(|z| z.layers.iter().any(Layer::is_copper)) {
@@ -262,7 +263,7 @@ pub fn filled(mut board: Board) -> Result<Board, String> {
     }
     if has_copper.values().any(|has| !has) {
         let new = ecad_fill::refill(board.clone());
-        board.edit("Fill zones", |e| new.store(e)).map_err(|e| e.to_string())?;
+        board.edit(word!("Fill zones"), |e| new.store(e)).map_err(|e| e.to_string())?;
     }
     Ok(board)
 }
@@ -277,14 +278,14 @@ pub fn all_pins(board: &Board, design: Option<&Design>) -> Pins {
 
 impl Report {
     /// Powers a board up. `design` is its schematic, if there is one.
-    pub fn of(board: Board, design: Option<&Design>, know: &Settings) -> Result<Report, String> {
+    pub fn of(board: Board, design: Option<&Design>, know: &Settings) -> Result<Report, Said> {
         Report::again(board, design, know, &Arc::default())
     }
 
     /// The same after something was changed. Only what the change touches is worked out anew, all else comes
     /// from the memory that the last ones filled. What comes out is the same as without one, to the last
     /// digit.
-    pub fn again(board: Board, design: Option<&Design>, know: &Settings, memory: &Arc<Memory>) -> Result<Report, String> {
+    pub fn again(board: Board, design: Option<&Design>, know: &Settings, memory: &Arc<Memory>) -> Result<Report, Said> {
         memory.next();
         let board = filled(board)?;
         let (body, (roles, intent)) = rayon::join(
@@ -295,7 +296,7 @@ impl Report {
                 (roles, intent)
             },
         );
-        let body = body.ok_or("this board has no outline yet")?;
+        let body = body.ok_or(say!("this board has no outline yet"))?;
         let bench = Bench::new(&board, &roles, &intent, know).with_memory(memory.clone());
         let body = bench.in_case(body);
         let runs = bench.run_all(&body)?;

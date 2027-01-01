@@ -19,7 +19,7 @@ fn found(board: &Board, most: usize) -> (Vec<(String, Vec<String>, Spread)>, Spr
     let nets = all.nets.iter().map(|s| {
         (board.nets[s.net.0 as usize].clone(), s.by.iter().map(name).collect(), s.clone())
     });
-    (nets.collect(), all.clone(), bench.spread_notes(&all).into_iter().map(|n| n.text).collect())
+    (nets.collect(), all.clone(), bench.spread_notes(&all).into_iter().map(|n| n.text.into()).collect())
 }
 
 fn of<'a>(all: &'a [(String, Vec<String>, Spread)], net: &str) -> &'a Spread {

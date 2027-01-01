@@ -120,7 +120,7 @@ fn a_linear_regulator_that_breaks_through_gives_all_of_its_input() {
     assert!(celsius > 40.0, "{celsius}");
     // C2 bears 4 V.
     assert!(t.level <= Level::Dies, "{t:#?}");
-    assert!(t.happens.contains("C2") && t.happens.contains("made for 4 V"), "{}", t.happens);
+    assert!(t.happens.contains("C2") && t.happens.contains("made for 4 V"), "{:?}", t.happens);
     assert!(matches!(t.found, Found::Volts { net: n, .. } if n == net(board, "+3V3")), "{:?}", t.found);
 }
 
@@ -132,11 +132,11 @@ fn a_light_without_its_resistor_burns_and_one_that_is_shorted_stays_dark() {
     let t = find(board, all, "D1", How::Shorted, "");
     // 5² / 330 = 76 mW in its resistor.
     is_near(t.hottest.map_or(0.0, |h| h.2), 25.0 / 330.0, 0.02);
-    assert!(t.happens.contains("stays dark"), "{}", t.happens);
+    assert!(t.happens.contains("stays dark"), "{:?}", t.happens);
     for (part, how) in [("D1", How::Turned), ("D1", How::Open), ("R2", How::Open)] {
         let t = find(board, all, part, how, "");
         assert_eq!(t.level, Level::Wrong, "{t:#?}");
-        assert!(t.happens.contains("stays dark"), "{}", t.happens);
+        assert!(t.happens.contains("stays dark"), "{:?}", t.happens);
     }
 }
 
@@ -144,7 +144,7 @@ fn a_light_without_its_resistor_burns_and_one_that_is_shorted_stays_dark() {
 fn a_shorted_output_makes_a_linear_regulator_switch_itself_off() {
     let (board, all) = linears();
     let t = find(board, all, "C2", How::Shorted, "");
-    assert!(t.happens.contains("U1 (AMS1117-3.3) gets too hot") && t.happens.contains("again and again"), "{}", t.happens);
+    assert!(t.happens.contains("U1 (AMS1117-3.3) gets too hot") && t.happens.contains("again and again"), "{:?}", t.happens);
     assert!(volts(board, t, "+3V3") < 0.05);
     let (part, celsius, _) = t.hottest.unwrap();
     assert_eq!(board.footprints[part as usize].reference(), "U1");
@@ -203,12 +203,12 @@ fn a_lost_feedback_resistor_lets_a_regulator_give_all_it_has() {
 fn a_fuse_ends_a_short() {
     let (board, all) = switchings();
     let t = find(board, all, "C2", How::Shorted, "");
-    assert!(t.happens.starts_with("F1 (1A) blows"), "{}", t.happens);
-    assert!(!t.happens.contains("gives all it can"), "{}", t.happens);
+    assert!(t.happens.starts_with("F1 (1A) blows"), "{:?}", t.happens);
+    assert!(!t.happens.contains("gives all it can"), "{:?}", t.happens);
     // 0.8 A are not enough for that.
     let all = tried(board, &Ask { gives: Some(0.8), ..Ask::default() });
     let t = find(board, &all, "C2", How::Shorted, "");
-    assert!(t.happens.contains("gives all it can") && !t.happens.contains("blows"), "{}", t.happens);
+    assert!(t.happens.contains("gives all it can") && !t.happens.contains("blows"), "{:?}", t.happens);
 }
 
 /// The same numbers as on a board that is really built with the fault.

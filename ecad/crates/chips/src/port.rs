@@ -1,5 +1,6 @@
 //! More pins for a processor: PCF8574, MCP23017, PCA9555 and their like.
 
+use ecad_say::word;
 use crate::slave::{Slave, on};
 use crate::{Act, Bus, Change, Drive, Model, PLAIN, Swaps, Talks};
 
@@ -41,7 +42,7 @@ pub const MODELS: &[Model] = &[
         ohms: 35.0,
         // It drives high only with about 100 µA.
         pull: 40_000.0,
-        lacks: "the short strong push as a pin goes high is missing",
+        lacks: word!("the short strong push as a pin goes high is missing"),
         make: |name| on(Expander::new(Kind::Half, name)),
         ..PLAIN
     },
@@ -344,7 +345,7 @@ impl Slave for Expander {
 
     fn misses(&self) -> Option<&'static str> {
         let is_down = self.pulls & !self.ups & self.is_input != 0;
-        is_down.then_some("pulls down at its pins")
+        is_down.then_some(word!("pulls down at its pins"))
     }
 }
 

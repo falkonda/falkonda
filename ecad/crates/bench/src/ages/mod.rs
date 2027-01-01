@@ -11,6 +11,7 @@ mod rules;
 pub use read::{Often, often};
 pub use rules::Load;
 
+use ecad_say::{Said, code, say};
 use crate::element::{Does, Element, End};
 use crate::life::{self, Aging, Life, years};
 use crate::made::By;
@@ -62,39 +63,39 @@ pub enum Wears {
 }
 
 impl Wears {
-    pub fn says(self) -> &'static str {
+    pub fn says(self) -> Said {
         match self {
-            Wears::Capacitor => "capacitor, dries out",
-            Wears::Contacts => "contacts of a relay",
-            Wears::Fan => "bearings of a fan",
-            Wears::Motor => "motor",
-            Wears::Filament => "lamp, its wire burns through",
-            Wears::Light => "LED, gets darker",
-            Wears::Accumulator => "battery, holds less and less",
-            Wears::Cell => "battery, gets empty",
-            Wears::Memory => "memory, can be written so often",
-            Wears::Plug => "plug",
-            Wears::Button => "button or switch",
-            Wears::Knob => "knob",
-            Wears::Other => "as its field Life says",
+            Wears::Capacitor => say!("capacitor, dries out"),
+            Wears::Contacts => say!("contacts of a relay"),
+            Wears::Fan => say!("bearings of a fan"),
+            Wears::Motor => say!("motor"),
+            Wears::Filament => say!("lamp, its wire burns through"),
+            Wears::Light => say!("LED, gets darker"),
+            Wears::Accumulator => say!("battery, holds less and less"),
+            Wears::Cell => say!("battery, gets empty"),
+            Wears::Memory => say!("memory, can be written so often"),
+            Wears::Plug => say!("plug"),
+            Wears::Button => say!("button or switch"),
+            Wears::Knob => say!("knob"),
+            Wears::Other => say!("as its field Life says"),
         }
     }
 
     /// What has to be known of such a part, as it would be written into its fields.
     pub fn asks(self) -> &'static str {
         match self {
-            Wears::Capacitor => "Life = 2000 h at 105 °C",
-            Wears::Contacts => "Life = 100000 at 10 A",
-            Wears::Fan => "Life = 50000 h at 40 °C",
-            Wears::Motor => "Life = 1000 h",
-            Wears::Filament => "Life = 1500 h at 14 V",
-            Wears::Light => "Life = 50000 h at 85 °C",
-            Wears::Accumulator => "Life = 500 charges and Capacity = 1200 mAh",
-            Wears::Cell => "Capacity = 225 mAh",
-            Wears::Memory => "Life = 100000 times",
-            Wears::Plug => "Life = 1500 times",
-            Wears::Button | Wears::Knob => "Life = 100000 times",
-            Wears::Other => "Life = 10000 h, or 5000 times",
+            Wears::Capacitor => code("Life = 2000 h at 105 °C"),
+            Wears::Contacts => code("Life = 100000 at 10 A"),
+            Wears::Fan => code("Life = 50000 h at 40 °C"),
+            Wears::Motor => code("Life = 1000 h"),
+            Wears::Filament => code("Life = 1500 h at 14 V"),
+            Wears::Light => code("Life = 50000 h at 85 °C"),
+            Wears::Accumulator => code("Life = 500 charges and Capacity = 1200 mAh"),
+            Wears::Cell => code("Capacity = 225 mAh"),
+            Wears::Memory => code("Life = 100000 times"),
+            Wears::Plug => code("Life = 1500 times"),
+            Wears::Button | Wears::Knob => code("Life = 100000 times"),
+            Wears::Other => code("Life = 10000 h, or 5000 times"),
         }
     }
 
@@ -134,15 +135,15 @@ impl Wears {
     }
 
     /// What is counted as one use, if uses wear it out.
-    pub fn use_says(self) -> Option<&'static str> {
+    pub fn use_says(self) -> Option<Said> {
         Some(match self {
-            Wears::Contacts => "switched on",
-            Wears::Accumulator => "charged",
-            Wears::Memory => "written at the same place",
-            Wears::Plug => "plugged in",
-            Wears::Button => "pressed",
-            Wears::Knob => "turned",
-            Wears::Other => "used",
+            Wears::Contacts => say!("switched on"),
+            Wears::Accumulator => say!("charged"),
+            Wears::Memory => say!("written at the same place"),
+            Wears::Plug => say!("plugged in"),
+            Wears::Button => say!("pressed"),
+            Wears::Knob => say!("turned"),
+            Wears::Other => say!("used"),
             _ => return None,
         })
     }
@@ -196,7 +197,7 @@ pub enum Store {
 pub enum Fate {
     Wears(Store),
     /// More than it is made for, and what.
-    TooMuch(String),
+    TooMuch(Said),
 }
 
 /// What is known of a part that wears out.
@@ -211,10 +212,10 @@ pub struct Known {
     pub often: Option<Often>,
     pub by: By,
     /// What its maker promises, and who says so.
-    pub told: String,
+    pub told: Said,
     /// What it has to bear here.
-    pub under: String,
-    pub helps: String,
+    pub under: Said,
+    pub helps: Said,
 }
 
 /// A part that wears out.
@@ -223,7 +224,7 @@ pub struct Age {
     pub part: u32,
     pub wears: Wears,
     /// Else what is missing.
-    pub known: Result<Known, String>,
+    pub known: Result<Known, Said>,
 }
 
 /// How long something lasts.
@@ -233,15 +234,15 @@ pub enum Until {
     Years(f64, bool),
     /// So many uses, as nobody has said how often it is used.
     Times(f64),
-    TooMuch(String),
+    TooMuch(Said),
 }
 
 impl Until {
-    pub fn says(&self) -> String {
+    pub fn says(&self) -> Said {
         match self {
-            Until::Years(y, true) => format!("{} or more", years(y * YEAR)),
+            Until::Years(y, true) => say!("{} or more", years(y * YEAR)),
             Until::Years(y, false) => years(y * YEAR),
-            Until::Times(n) => format!("{} times", count(*n)),
+            Until::Times(n) => say!("{} times", count(*n)),
             Until::TooMuch(what) => what.clone(),
         }
     }
@@ -281,21 +282,21 @@ pub fn count(n: f64) -> String {
 }
 
 /// How often something happens: `20 times a day`, `twice a week`.
-pub fn rate(a_day: f64) -> String {
+pub fn rate(a_day: f64) -> Said {
     let (n, unit) = match a_day {
-        d if d >= 0.95 => (d, "a day"),
-        d if 7.0 * d >= 0.95 => (7.0 * d, "a week"),
-        d if 365.25 / 12.0 * d >= 0.95 => (365.25 / 12.0 * d, "a month"),
-        d => (365.25 * d, "a year"),
+        d if d >= 0.95 => (d, say!("a day")),
+        d if 7.0 * d >= 0.95 => (7.0 * d, say!("a week")),
+        d if 365.25 / 12.0 * d >= 0.95 => (365.25 / 12.0 * d, say!("a month")),
+        d => (365.25 * d, say!("a year")),
     };
     times(n, unit)
 }
 
-fn times(n: f64, unit: &str) -> String {
+fn times(n: f64, unit: Said) -> Said {
     match n {
-        n if (0.95..1.05).contains(&n) => format!("once {unit}"),
-        n if n < 9.95 => format!("{} times {unit}", three((n * 10.0).round() / 10.0)),
-        n => format!("{} times {unit}", count(n)),
+        n if (0.95..1.05).contains(&n) => say!("once {unit}"),
+        n if n < 9.95 => say!("{} times {unit}", three((n * 10.0).round() / 10.0)),
+        n => say!("{} times {unit}", count(n)),
     }
 }
 
@@ -329,7 +330,7 @@ impl Age {
                     let often = often.unwrap_or(24.0 * on * amps / ah);
                     match rules::fades(charges, often, celsius) {
                         Some(years) => cap(years),
-                        None => Until::TooMuch(format!("no number for a battery at {}", degrees(celsius))),
+                        None => Until::TooMuch(say!("no number for a battery at {}", degrees(celsius))),
                     }
                 }
             }
@@ -348,12 +349,12 @@ pub struct Ages {
 
 impl Ages {
     /// Works them out for a board. `design` is its schematic, if there is one.
-    pub fn of(board: Board, design: Option<&Design>, know: &Settings) -> Result<Ages, String> {
+    pub fn of(board: Board, design: Option<&Design>, know: &Settings) -> Result<Ages, Said> {
         let board = filled(board)?;
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let bench = Bench::new(&board, &roles, &intent, know);
-        let body = bench.warm_body().ok_or("this board has no outline yet")?;
+        let body = bench.warm_body().ok_or(say!("this board has no outline yet"))?;
         let runs = bench.run_all(&body)?;
         Ok(bench.ages(&runs, &bench.lives(&runs)))
     }
@@ -372,8 +373,8 @@ impl Ages {
     }
 
     /// Those without one, by what is missing: the parts and why.
-    pub fn unknown(&self) -> Vec<(Wears, String, Vec<u32>)> {
-        let mut out: Vec<(Wears, String, Vec<u32>)> = Vec::new();
+    pub fn unknown(&self) -> Vec<(Wears, Said, Vec<u32>)> {
+        let mut out: Vec<(Wears, Said, Vec<u32>)> = Vec::new();
         for age in &self.all {
             let Err(why) = &age.known else { continue };
             match out.iter_mut().find(|o| o.0 == age.wears && o.1 == *why) {
@@ -391,33 +392,36 @@ impl Ages {
     }
 
     /// One sentence for all of it.
-    pub fn sums_up(&self, habits: &Habits) -> String {
+    pub fn sums_up(&self, habits: &Habits) -> Said {
         let first = self.first(habits);
         let name = |a: &Age| self.name(a.part);
         let hidden = self.all.len() - first.len();
         let rest = match hidden {
-            0 => String::new(),
-            1 => " Of 1 more part nothing is known.".to_owned(),
-            n => format!(" Of {n} more parts nothing is known."),
+            0 => Said::default(),
+            n => say!("Of {n} more part nothing is known.|Of {n} more parts nothing is known."),
         };
         match first.first() {
-            None if hidden == 0 => "Nothing on this board is known to wear out.".to_owned(),
-            None => format!("Nothing tells how long the {hidden} parts last that wear out."),
-            Some((a, [Until::TooMuch(what), _])) => format!("{} goes first: {what}.{rest}", name(a)),
+            None if hidden == 0 => say!("Nothing on this board is known to wear out."),
+            None => say!("Nothing tells how long the {hidden} parts last that wear out."),
+            Some((a, [Until::TooMuch(what), _])) => say!("{} goes first: {what}.", name(a)).then(rest, " "),
             Some((a, [Until::Years(y, true), _])) => {
-                format!("All that is known lasts {} or more, {} among them.{rest}", years(y * YEAR), name(a))
+                say!("All that is known lasts {} or more, {} among them.", years(y * YEAR), name(a)).then(rest, " ")
             }
-            Some((a, [u @ Until::Years(..), _])) => format!("{} goes first, after about {}.{rest}", name(a), u.says()),
+            Some((a, [u @ Until::Years(..), _])) => say!("{} goes first, after about {}.", name(a), u.says()).then(rest, " "),
             Some((a, [u, _])) => {
-                let often = u.a_day().map_or(String::new(), |d| format!(", which is {} for ten years", rate(d)));
-                format!("{} can be used least often, {}{often}.{rest}", name(a), u.says())
+                let (name, uses) = (name(a), u.says());
+                let text = match u.a_day() {
+                    Some(d) => say!("{name} can be used least often, {uses}, which is {} for ten years.", rate(d)),
+                    None => say!("{name} can be used least often, {uses}."),
+                };
+                text.then(rest, " ")
             }
         }
     }
 
     /// A table that other programs open.
     pub fn csv(&self, habits: &Habits) -> String {
-        let mut out = String::from("Part,Value,What wears,Normal use,All chips at their most,Used,Promised,Here,What helps\n");
+        let mut out = String::from(code("Part,Value,What wears,Normal use,All chips at their most,Used,Promised,Here,What helps\n"));
         let mut row = |part: u32, cells: [&str; 7]| {
             let (name, value) = &self.parts[part as usize];
             let all = [name.as_str(), value].into_iter().chain(cells);
@@ -426,11 +430,12 @@ impl Ages {
         };
         for (age, [normal, most]) in self.first(habits) {
             let Ok(known) = &age.known else { continue };
-            let often = age.often(habits).map_or(String::new(), Often::says);
-            row(age.part, [age.wears.says(), &normal.says(), &most.says(), &often, &known.told, &known.under, &known.helps]);
+            let often = age.often(habits).map_or(Said::default(), Often::says);
+            let cells = [&age.wears.says(), &normal.says(), &most.says(), &often, &known.told, &known.under, &known.helps];
+            row(age.part, cells.map(Said::english));
         }
         for (wears, why, parts) in self.unknown() {
-            parts.iter().for_each(|p| row(*p, [wears.says(), "not known", "not known", "", &why, "", ""]));
+            parts.iter().for_each(|p| row(*p, [wears.says().english(), code("not known"), code("not known"), "", why.english(), "", ""]));
         }
         out
     }
@@ -443,19 +448,19 @@ struct Told {
     is_mean: bool,
     by: By,
     /// Behind what it promises.
-    from: String,
+    from: Said,
 }
 
 /// The names of fields that tell how long a part lasts.
 fn life_field<'a>(view: &View<'a>, part: u32) -> Option<&'a str> {
     let own = view.footprint(part).texts.iter().filter(|t| {
         let name = t.field.as_deref().unwrap_or("").to_lowercase();
-        ["life", "endurance", "load life"].iter().any(|w| name.starts_with(w)) && !name.starts_with("lifecycle") && !name.starts_with("life cycle")
+        ["life", "endurance", code("load life")].iter().any(|w| name.starts_with(w)) && !name.starts_with("lifecycle") && !name.starts_with("life cycle")
     });
     own.map(|t| t.text.trim()).find(|t| !t.is_empty())
 }
 
-fn told(view: &View, part: u32, wears: Wears) -> Result<Told, String> {
+fn told(view: &View, part: u32, wears: Wears) -> Result<Told, Said> {
     let row = read::row(&view.names(part), wears.word());
     let mut own = match row {
         Some(row) => match &row.figures {
@@ -465,36 +470,41 @@ fn told(view: &View, part: u32, wears: Wears) -> Result<Told, String> {
                 let own = names.strip_suffix(&view.footprint(part).lib_id.rsplit(':').next().unwrap_or("").to_uppercase());
                 let is_hint = !matches!(wears, Wears::Plug | Wears::Button) && !own.is_some_and(|own| read::row(own, wears.word()).is_some());
                 let by = if row.is_usual || is_hint { By::Usual } else { By::Library };
-                let hint = if is_hint { "only by the name of its footprint: " } else { "" };
-                Some(Told { figures: figures.clone(), is_mean: false, by, from: format!("{hint}{}", row.source) })
+                let from = match is_hint {
+                    true => say!("only by the name of its footprint: {}", row.source),
+                    false => row.source.into(),
+                };
+                Some(Told { figures: figures.clone(), is_mean: false, by, from })
             }
             None => None,
         },
         None => None,
     };
     if let Some(text) = life_field(view, part) {
-        let mut drawn = figures(text).ok_or_else(|| format!("its field Life says \"{text}\", which can't be read as in {}", wears.asks()))?;
+        let mut drawn = figures(text).ok_or_else(|| say!("its field Life says \"{text}\", which can't be read as in {}", wears.asks()))?;
         // The rest is as it is known.
         if let Some(own) = &own {
             drawn.remembers = drawn.remembers.or(own.figures.remembers);
             drawn.capacity = drawn.capacity.or(own.figures.capacity);
         }
-        own = Some(Told { is_mean: false, figures: drawn, by: By::Drawing, from: "its field Life".to_owned() });
+        own = Some(Told { is_mean: false, figures: drawn, by: By::Drawing, from: say!("its field Life") });
     }
-    let capacity = view.footprint(part).field("Capacity").and_then(figures).and_then(|f| f.capacity);
+    let capacity = view.footprint(part).field(code("Capacity")).and_then(figures).and_then(|f| f.capacity);
     let capacity = capacity.or_else(|| figures(&view.about(part))?.capacity);
     if let Some(ah) = capacity {
-        let base = || Told { figures: Figures::default(), is_mean: true, by: By::Drawing, from: "as drawn".to_owned() };
+        let base = || Told { figures: Figures::default(), is_mean: true, by: By::Drawing, from: say!("as drawn") };
         let own = own.get_or_insert_with(base);
         (own.figures.capacity, own.is_mean) = (Some(ah), true);
     }
     own.ok_or_else(|| missing(view, part, wears))
 }
 
-fn missing(view: &View, part: u32, wears: Wears) -> String {
+fn missing(view: &View, part: u32, wears: Wears) -> Said {
     let is_banned = wears == Wears::Memory && read::row(&view.names(part), "memory").is_some();
-    let why = if is_banned { "its data sheet is not for programs to read" } else { "nothing tells how long it lasts" };
-    format!("{why}. Write it into a field, as {}", wears.asks())
+    match is_banned {
+        true => say!("its data sheet is not for programs to read. Write it into a field, as {}", wears.asks()),
+        false => say!("nothing tells how long it lasts. Write it into a field, as {}", wears.asks()),
+    }
 }
 
 /// What a relay switches, as its field `Switches` has it: `3 A`, `2 A motor`, `0.5 A lamp`.
@@ -619,7 +629,7 @@ impl Bench<'_> {
         for part in 0..self.parts.len() as u32 {
             let Some(wears) = self.wears(part) else { continue };
             let known = self.known_age(runs, part, wears).map(|mut known| {
-                known.often = view.footprint(part).field("Used").and_then(often);
+                known.often = view.footprint(part).field(code("Used")).and_then(often);
                 known
             });
             all.push(Age { part, wears, known });
@@ -632,27 +642,27 @@ impl Bench<'_> {
         let known = l.endures.map(|e| {
             let of = |s: &crate::Lasts| match s.hours {
                 Some(hours) => Fate::Wears(Store::Hours(hours)),
-                None => Fate::TooMuch(format!("it gets {} warm, and is made for {} °C", degrees(s.celsius + s.warmer), e.celsius)),
+                None => Fate::TooMuch(say!("it gets {} warm, and is made for {} °C", degrees(s.celsius + s.warmer), e.celsius)),
             };
-            let base = if l.aging == Aging::Hybrid { "1.7 times or twice" } else { "twice" };
+            let base = if l.aging == Aging::Hybrid { say!("1.7 times or twice") } else { say!("twice") };
             Known {
                 normal: of(&l.normal),
                 most: of(&l.most),
                 longest: None,
                 often: None,
                 by: e.by,
-                told: format!("{} hours at {} °C, {}", count(e.hours), e.celsius, if e.by == By::Library { "by its order number" } else { "as drawn" }),
-                under: format!("{} inside", degrees(l.normal.celsius + l.normal.warmer)),
-                helps: format!("10 °C less make it last {base} as long. So does one made for more hours."),
+                told: say!("{} hours at {} °C, {}", count(e.hours), e.celsius, if e.by == By::Library { say!("by its order number") } else { say!("as drawn") }),
+                under: say!("{} inside", degrees(l.normal.celsius + l.normal.warmer)),
+                helps: say!("10 °C less make it last {base} as long. So does one made for more hours."),
             }
         });
         Age { part: l.part, wears: Wears::Capacitor, known: known.ok_or_else(|| missing(&self.view(), l.part, Wears::Capacitor)) }
     }
 
-    fn known_age(&self, runs: &Runs, part: u32, wears: Wears) -> Result<Known, String> {
+    fn known_age(&self, runs: &Runs, part: u32, wears: Wears) -> Result<Known, Said> {
         let view = self.view();
         let own = told(&view, part, wears)?;
-        let lacks = || format!("what is told of it lacks something. It should be as in {}", wears.asks());
+        let lacks = || say!("what is told of it lacks something. It should be as in {}", wears.asks());
         let f = &own.figures;
         let states: [&State; 2] = [&runs.normal, runs.hardest(part)];
         let celsius = states.map(|s| match view.part_kind(part) {
@@ -662,24 +672,24 @@ impl Bench<'_> {
         });
         let warm = degrees(celsius[0]);
         let both = |of: &dyn Fn(usize) -> Fate| -> [Fate; 2] { [of(0), of(1)] };
-        let hours = |hours: Option<f64>, else_: &dyn Fn() -> String| match hours {
+        let hours = |hours: Option<f64>, else_: &dyn Fn() -> Said| match hours {
             Some(h) => Fate::Wears(Store::Hours(h)),
             None => Fate::TooMuch(else_()),
         };
         let mut longest = None;
-        let (promises, fates, under, helps): (String, [Fate; 2], String, String) = match wears {
+        let (promises, fates, under, helps): (Said, [Fate; 2], Said, Said) = match wears {
             Wears::Contacts => {
                 let volts = self.contact_volts(runs, part);
                 let points = f.times_by_amps_at(volts, CALM);
                 if points.is_empty() && !f.times_by_amps().is_empty() {
                     let v = three(volts);
-                    return Err(format!(
+                    return Err(say!(
                         "it switches {v} V of direct current. Above {CALM} V sparks last longer, and its figure is not for that. Write what its data sheet says for it into a field, as Life = 100000 at 0.3 A {v} V DC"
                     ));
                 }
                 let rated = points.iter().map(|p| p.1).reduce(f64::max).ok_or_else(lacks)?;
-                let drawn = match view.footprint(part).field("Switches").map(str::trim).filter(|t| !t.is_empty()) {
-                    Some(text) => Some(switches(text).ok_or_else(|| format!("its field Switches says \"{text}\", which can't be read as 3 A, 2 A motor or 0.5 A lamp"))?),
+                let drawn = match view.footprint(part).field(code("Switches")).map(str::trim).filter(|t| !t.is_empty()) {
+                    Some(text) => Some(switches(text).ok_or_else(|| say!("its field Switches says \"{text}\", which can't be read as 3 A, 2 A motor or 0.5 A lamp"))?),
                     None => None,
                 };
                 let ends: String = relay::of(&view, part).iter().flat_map(|r| r.contacts.iter().flatten().flatten().copied().collect::<Vec<_>>())
@@ -689,51 +699,52 @@ impl Bench<'_> {
                 let amps = found.unwrap_or([rated; 2]);
                 let mechanical = f.mechanical().unwrap_or(f64::INFINITY);
                 let bears = |amps: f64| rules::contacts(&points, amps, load).map(|n| n.min(mechanical));
+                let bears_so = crate::amps(amps[0]);
                 let what = match load {
-                    Load::Plain => "",
-                    Load::Coil => " of a motor or coil",
-                    Load::Lamp => " of a lamp",
+                    Load::Plain => say!("switches {bears_so}"),
+                    Load::Coil => say!("switches {bears_so} of a motor or coil"),
+                    Load::Lamp => say!("switches {bears_so} of a lamp"),
                 };
                 let from = match (drawn, found) {
-                    (Some(_), _) => ", as its field Switches says",
-                    (None, Some(_)) => ", as simulated",
-                    (None, None) => ", the most it is made for, as nothing tells what hangs on it. A field Switches = 3 A does",
+                    (Some(_), _) => say!("as its field Switches says"),
+                    (None, Some(_)) => say!("as simulated"),
+                    (None, None) => say!("the most it is made for, as nothing tells what hangs on it. A field Switches = 3 A does"),
                 };
                 // Nobody has said what it is, and a motor or a lamp wears them faster.
                 let but = match (drawn, load) {
-                    (None, Load::Plain) => ". Counted for neither a motor nor a lamp, which wear them faster: say so with Switches = 2 A motor",
-                    _ => "",
+                    (None, Load::Plain) => say!("Counted for neither a motor nor a lamp, which wear them faster: say so with Switches = 2 A motor"),
+                    _ => Said::default(),
                 };
                 let fate = |k: usize| match bears(amps[k]) {
                     Some(n) => Fate::Wears(Store::Times(n)),
-                    None => Fate::TooMuch(format!("its contacts switch {}, and are made for {rated} A", crate::amps(amps[k]))),
+                    None => Fate::TooMuch(say!("its contacts switch {}, and are made for {rated} A", crate::amps(amps[k]))),
                 };
                 let gains = bears(amps[0] / 2.0).zip(bears(amps[0])).map(|(a, b)| a / b).filter(|g| *g >= 1.15);
                 let helps = match gains {
-                    Some(gain) => format!("With half the current they last {gain:.1} times as long. A switch without contacts, such as a solid state relay, doesn't wear out."),
-                    None => "Switch it less often, or take one without contacts, such as a solid state relay.".to_owned(),
+                    Some(gain) => say!("With half the current they last {gain:.1} times as long. A switch without contacts, such as a solid state relay, doesn't wear out."),
+                    None => say!("Switch it less often, or take one without contacts, such as a solid state relay."),
                 };
-                let promises: Vec<String> = points.iter().map(|(n, a)| format!("{} times at {a} A", count(*n))).collect();
-                (promises.join(", "), both(&fate), format!("switches {}{what}{from}{but}", crate::amps(amps[0])), helps)
+                let promises: Vec<Said> = points.iter().map(|(n, a)| say!("{} times at {a} A", count(*n))).collect();
+                (Said::join(promises, ", "), both(&fate), what.then(from, ", ").then(but, ". "), helps)
             }
             Wears::Fan => {
                 let points = f.hours_by_celsius();
                 if points.is_empty() {
                     return Err(lacks());
                 }
-                let fate = |k: usize| hours(rules::fan(&points, celsius[k]), &|| format!("its air of {} is warmer than fans are made for", degrees(celsius[k])));
-                let promises: Vec<String> = points.iter().map(|(h, c)| format!("{} hours at {c} °C", count(*h))).collect();
-                let helps = "Cooler air, and letting it stand still or turn slowly while nothing is warm.";
-                (promises.join(", "), both(&fate), format!("in air of {warm}"), helps.to_owned())
+                let fate = |k: usize| hours(rules::fan(&points, celsius[k]), &|| say!("its air of {} is warmer than fans are made for", degrees(celsius[k])));
+                let promises: Vec<Said> = points.iter().map(|(h, c)| say!("{} hours at {c} °C", count(*h))).collect();
+                let helps = say!("Cooler air, and letting it stand still or turn slowly while nothing is warm.");
+                (Said::join(promises, ", "), both(&fate), say!("in air of {warm}"), helps)
             }
             Wears::Light => {
                 let points = f.hours_by_celsius();
                 if points.is_empty() {
                     return Err(lacks());
                 }
-                let fate = |k: usize| hours(rules::light(&points, celsius[k]), &|| format!("it gets {} warm, more than its hours are told for", degrees(celsius[k])));
-                let promises: Vec<String> = points.iter().map(|(h, c)| format!("{} hours at {c} °C", count(*h))).collect();
-                (promises.join(", "), both(&fate), format!("on a board of {warm}"), "More copper under it, or less current.".to_owned())
+                let fate = |k: usize| hours(rules::light(&points, celsius[k]), &|| say!("it gets {} warm, more than its hours are told for", degrees(celsius[k])));
+                let promises: Vec<Said> = points.iter().map(|(h, c)| say!("{} hours at {c} °C", count(*h))).collect();
+                (Said::join(promises, ", "), both(&fate), say!("on a board of {warm}"), say!("More copper under it, or less current."))
             }
             Wears::Filament => {
                 let point = *f.hours_by_volts().first().ok_or_else(lacks)?;
@@ -745,24 +756,28 @@ impl Bench<'_> {
                 let volts = states.map(across);
                 let is_seen = volts[0] > 0.5;
                 let volts = if is_seen { volts } else { [point.1; 2] };
-                let fate = |k: usize| hours(rules::filament(point, volts[k]), &|| format!("it gets {} V, and is made for {} V", three(volts[k]), point.1));
-                let from = if is_seen { "" } else { ", its own voltage, as the simulation doesn't tell what it gets" };
-                let helps = "5 % less voltage makes it last almost twice as long. An LED lasts far longer.";
-                (format!("{} hours at {} V", count(point.0), point.1), both(&fate), format!("at {} V{from}", three(volts[0])), helps.to_owned())
+                let fate = |k: usize| hours(rules::filament(point, volts[k]), &|| say!("it gets {} V, and is made for {} V", three(volts[k]), point.1));
+                let volts_is = three(volts[0]);
+                let under = match is_seen {
+                    true => say!("at {volts_is} V"),
+                    false => say!("at {volts_is} V, its own voltage, as the simulation doesn't tell what it gets"),
+                };
+                let helps = say!("5 % less voltage makes it last almost twice as long. An LED lasts far longer.");
+                (say!("{} hours at {} V", count(point.0), point.1), both(&fate), under, helps)
             }
             Wears::Cell | Wears::Accumulator => {
-                let ah = f.capacity.ok_or_else(|| format!("nothing tells how much is in it. Write it into a field, as {}", wears.asks()))?;
+                let ah = f.capacity.ok_or_else(|| say!("nothing tells how much is in it. Write it into a field, as {}", wears.asks()))?;
                 let mine: Vec<usize> = self.inputs.iter().filter(|i| i.part == Some(part)).map(|i| i.element).collect();
                 let gives = |s: &State| mine.iter().map(|e| -s.amps[*e][0]).sum::<f64>().max(0.0);
                 let amps = states.map(gives);
                 let gives = match mine.is_empty() {
-                    true => "gives nothing in the simulation, so only its age counts".to_owned(),
-                    false => format!("gives {} while the board is awake", crate::amps(amps[0])),
+                    true => say!("gives nothing in the simulation, so only its age counts"),
+                    false => say!("gives {} while the board is awake", crate::amps(amps[0])),
                 };
                 let is_cell = wears == Wears::Cell;
                 let charges = f.times().filter(|_| !is_cell);
                 if !is_cell && charges.is_none() {
-                    return Err(format!("nothing tells how often it can be charged. Write it into a field, as {}", wears.asks()));
+                    return Err(say!("nothing tells how often it can be charged. Write it into a field, as {}", wears.asks()));
                 }
                 let ah = if is_cell && own.is_mean { ah * rules::LEAST } else { ah };
                 let fate = |k: usize| Fate::Wears(match charges {
@@ -770,59 +785,59 @@ impl Bench<'_> {
                     Some(charges) => Store::Accumulator { ah, amps: amps[k], charges, celsius: celsius[k] },
                 });
                 let promises = match charges {
-                    None => format!("{} mAh", three(1e3 * ah)),
-                    Some(n) => format!("{} mAh, {} charges until 80 % are left", three(1e3 * ah), count(n)),
+                    None => say!("{} mAh", three(1e3 * ah)),
+                    Some(n) => say!("{} mAh, {} charges until 80 % are left", three(1e3 * ah), count(n)),
                 };
                 if is_cell {
                     longest = Some(rules::CELL_YEARS);
                 }
                 let helps = match is_cell {
-                    true => "Let the board sleep more, or take a larger one.",
-                    false => "Keep it cool and don't leave it full all the time. A larger one is charged less often.",
+                    true => say!("Let the board sleep more, or take a larger one."),
+                    false => say!("Keep it cool and don't leave it full all the time. A larger one is charged less often."),
                 };
-                (promises, both(&fate), format!("{gives}, at {warm}"), helps.to_owned())
+                (promises, both(&fate), say!("{gives}, at {warm}"), helps)
             }
             Wears::Motor => {
                 let own = f.hours().ok_or_else(lacks)?;
                 let fate = |_| Fate::Wears(Store::Hours(own));
-                (format!("{} hours", count(own)), both(&fate), "turns all the time that the board is on".to_owned(), "Let it turn only while it has to. One without brushes lasts longer.".to_owned())
+                (say!("{} hours", count(own)), both(&fate), say!("turns all the time that the board is on"), say!("Let it turn only while it has to. One without brushes lasts longer."))
             }
             Wears::Memory | Wears::Plug | Wears::Button | Wears::Knob => {
                 let times = f.times().ok_or_else(lacks)?;
                 longest = f.remembers;
                 let (under, helps) = match wears {
-                    Wears::Memory => (format!("counted for the place that is written most, at {warm}"), "Write to ten places by turns, and it lasts ten times as long. Collect what is new, and write less often."),
-                    Wears::Plug => (String::new(), "A short cable that stays in it takes the wear."),
-                    _ => (String::new(), "One that is made for more."),
+                    Wears::Memory => (say!("counted for the place that is written most, at {warm}"), say!("Write to ten places by turns, and it lasts ten times as long. Collect what is new, and write less often.")),
+                    Wears::Plug => (Said::default(), say!("A short cable that stays in it takes the wear.")),
+                    _ => (Said::default(), say!("One that is made for more.")),
                 };
-                let mut promises = format!("{} times", count(times));
+                let promises = match f.remembers {
+                    Some(years) => say!("{} times, and remembers for {years} years", count(times)),
+                    None => say!("{} times", count(times)),
+                };
                 let told_at = f.points.first().and_then(|p| p.celsius).unwrap_or(25.0);
                 let bears = |k: usize| match wears {
                     Wears::Memory => (rules::writes(celsius[k]) / rules::writes(told_at)).min(1.0),
                     _ => 1.0,
                 };
                 let fate = |k: usize| Fate::Wears(Store::Times(times * bears(k)));
-                if let Some(years) = f.remembers {
-                    promises += &format!(", and remembers for {years} years");
-                }
-                (promises, both(&fate), under, helps.to_owned())
+                (promises, both(&fate), under, helps)
             }
             Wears::Other | Wears::Capacitor => {
                 let store = f.hours().map(Store::Hours).or(f.times().map(Store::Times)).ok_or_else(lacks)?;
                 let says = match store {
-                    Store::Hours(h) => format!("{} hours", count(h)),
-                    _ => format!("{} times", count(f.times().unwrap_or(0.0))),
+                    Store::Hours(h) => say!("{} hours", count(h)),
+                    _ => say!("{} times", count(f.times().unwrap_or(0.0))),
                 };
-                (says, both(&|_| Fate::Wears(store)), "taken as it is told, whatever it has to bear".to_owned(), "One that is made for more.".to_owned())
+                (says, both(&|_| Fate::Wears(store)), say!("taken as it is told, whatever it has to bear"), say!("One that is made for more."))
             }
         };
         let [normal, most] = fates;
         let by = match own.by {
             By::Drawing => own.from.clone(),
-            By::Library => format!("data sheet: {}", own.from),
+            By::Library => say!("data sheet: {}", own.from),
             By::Usual => own.from.clone(),
         };
-        Ok(Known { normal, most, longest, often: None, by: own.by, told: format!("{promises} ({by})"), under, helps })
+        Ok(Known { normal, most, longest, often: None, by: own.by, told: say!("{promises} ({by})"), under, helps })
     }
 
     /// Parts that wear out soon or bear too much. Capacitors have notes of their own.
@@ -836,10 +851,10 @@ impl Bench<'_> {
             let name = view.name(age.part);
             let known = age.known.as_ref().ok()?;
             let (is_bad, text) = match (&normal, &most) {
-                (Until::TooMuch(what), _) => (true, format!("{name}: {what}.")),
-                (_, Until::TooMuch(what)) => (false, format!("{name}: {what} when all chips take their most.")),
+                (Until::TooMuch(what), _) => (true, say!("{name}: {what}.")),
+                (_, Until::TooMuch(what)) => (false, say!("{name}: {what} when all chips take their most.")),
                 (Until::Years(y, _), _) if *y < SHORT => {
-                    (false, format!("{name} is worn out after about {}, if the board is always on. {}", normal.says(), known.helps))
+                    (false, say!("{name} is worn out after about {}, if the board is always on. {}", normal.says(), known.helps))
                 }
                 _ => return None,
             };
@@ -871,4 +886,16 @@ mod tests {
         assert_eq!(switches("500 mA lamp"), Some((0.5, Load::Lamp)));
         assert_eq!(switches("a lot"), None);
     }
+}
+
+/// Why something isn't known, without where to write it.
+pub fn only_why(why: &Said) -> Said {
+    let all = [
+        say!("its data sheet is not for programs to read"),
+        say!("nothing tells how long it lasts"),
+        say!("nothing tells how much is in it"),
+        say!("nothing tells how often it can be charged"),
+    ];
+    let own = all.into_iter().find(|s| why.starts_with(&format!("{}. Write it into", s.english())));
+    own.unwrap_or_else(|| why.clone())
 }

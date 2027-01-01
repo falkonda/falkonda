@@ -5,6 +5,7 @@
 //! What is joined to it becomes a small circuit ([`super::zone`]), and the pins of chips in it are compared
 //! with what they bear ([`super::clamp`]). A cure is only told after it was tried in the same circuit.
 
+use ecad_say::{Said, say};
 use super::circuit::{Joined, Piece, joined, solve, write};
 use super::clamp::{BACK, Bears, Gets, protection, usual_for};
 use super::gun;
@@ -133,7 +134,7 @@ pub struct Sparks {
     /// Plugs at the edge first, and there the weakest first.
     pub all: Vec<Spark>,
     /// Pins at which nothing was looked at, and why.
-    pub left_out: Vec<(PadRef, String)>,
+    pub left_out: Vec<(PadRef, Said)>,
 }
 
 const OUTSIDE: [&str; 40] = [
@@ -176,7 +177,7 @@ impl Zone {
         text
     }
 
-    fn shoot(&self, volts: f64) -> Result<Shot, String> {
+    fn shoot(&self, volts: f64) -> Result<Shot, Said> {
         let mut nodes: Vec<&str> = Vec::new();
         for v in &self.victims {
             nodes.extend([v.node.as_str(), v.bears.to()]);
@@ -188,13 +189,13 @@ impl Zone {
     }
 
     /// The worse of both signs.
-    fn both(&self, kilovolts: f64) -> Result<Shot, String> {
+    fn both(&self, kilovolts: f64) -> Result<Shot, Said> {
         let (a, b) = (self.shoot(kilovolts * 1e3)?, self.shoot(-kilovolts * 1e3)?);
         Ok(if a.worst() >= b.worst() { a } else { b })
     }
 
     /// The kilovolts at which the first chip breaks. `from`: what came out at a voltage.
-    fn bears(&self, kilovolts: f64, from: &Shot) -> Result<f64, String> {
+    fn bears(&self, kilovolts: f64, from: &Shot) -> Result<f64, Said> {
         if self.victims.is_empty() || from.worst() <= 0.0 {
             return Ok(MOST);
         }
@@ -302,7 +303,7 @@ impl Ground<'_, '_> {
         m[a][n] / m[a][a]
     }
 
-    fn spark(&self, pad: PadRef, reach: Reach, kilovolts: f64) -> Result<Spark, String> {
+    fn spark(&self, pad: PadRef, reach: Reach, kilovolts: f64) -> Result<Spark, Said> {
         let view = &self.view;
         let net = view.net(pad);
         let zone = self.zone(pad.part, net);
@@ -338,7 +339,7 @@ impl Ground<'_, '_> {
         let worst = (0..zone.victims.len()).max_by(|a, b| shot.gets[*a].share.total_cmp(&shot.gets[*b].share));
         let (mut fails, mut shield) = (None, None);
         if let Some(worst) = worst.filter(|_| bears < kilovolts) {
-            let try_out = |zone: &Zone| -> Result<f64, String> { zone.bears(kilovolts, &zone.both(kilovolts)?) };
+            let try_out = |zone: &Zone| -> Result<f64, Said> { zone.bears(kilovolts, &zone.both(kilovolts)?) };
             let is_signal = view.roles.kind(net) != NetKind::Supply;
             let own = zone.guards.iter().find(|g| guards.first().is_some_and(|n| n.part == g.part) && g.net == net);
             let base = match own {
@@ -395,9 +396,9 @@ impl<'a> Bench<'a> {
                     continue;
                 }
                 if ground.volts(net).abs() > HIGH {
-                    left_out.push((pad, "has a high voltage, for which other tests hold".to_owned()));
+                    left_out.push((pad, say!("has a high voltage, for which other tests hold")));
                 } else if i >= most {
-                    left_out.push((pad, format!("only the first {most} pins of a plug inside of a device are looked at")));
+                    left_out.push((pad, say!("only the first {most} pins of a plug inside of a device are looked at")));
                 } else {
                     entries.push((pad, reach));
                 }
@@ -409,7 +410,7 @@ impl<'a> Bench<'a> {
         for (pad, one) in done {
             match one {
                 Ok(spark) => all.push(spark),
-                Err(why) => left_out.push((pad, format!("couldn't be worked out: {why}"))),
+                Err(why) => left_out.push((pad, say!("couldn't be worked out: {why}"))),
             }
         }
         all.sort_by(|a: &Spark, b| (a.reach, a.bears).partial_cmp(&(b.reach, b.bears)).unwrap_or(std::cmp::Ordering::Equal));
@@ -417,7 +418,7 @@ impl<'a> Bench<'a> {
     }
 
     /// One of the sparks over time.
-    pub fn flash(&self, rest: &State, spark: &Spark, kilovolts: f64) -> Result<Flash, String> {
+    pub fn flash(&self, rest: &State, spark: &Spark, kilovolts: f64) -> Result<Flash, Said> {
         let zone = Ground::new(self, rest).zone(spark.pad.part, spark.net);
         let sign = if spark.is_minus { -1.0 } else { 1.0 };
         let victim = spark.hits.first().and_then(|h| zone.victims.iter().find(|v| v.pad == h.pad));

@@ -3,6 +3,7 @@
 //!
 //! Here is what their pins say. How they hold the current is up to the circuit around them.
 
+use ecad_say::word;
 use crate::{Act, Change, Drive, Feel};
 
 /// The pins of [`Steps`], in the order that they are told in. The last ones aren't those of the
@@ -301,7 +302,7 @@ impl Act for Steps {
     }
 
     fn feels(&self) -> Vec<Feel> {
-        let of = |value| Feel { name: "current limit", unit: "A", least: 0.0, most: MOST, value };
+        let of = |value| Feel { name: word!("current limit"), unit: "A", least: 0.0, most: MOST, value };
         self.limit.map(of).into_iter().collect()
     }
 
@@ -312,12 +313,12 @@ impl Act for Steps {
     fn warns(&self) -> Option<&'static str> {
         let is_open = |pin: usize| !self.is.pins[pin].is_empty() && !self.used[pin] && self.is.lows[pin] && !self.is_up;
         if self.has_power && is_open(RESET) {
-            return Some("is held in reset, as nothing is joined to its pin for that. Join it to the one for sleep, or to its logic supply");
+            return Some(word!("is held in reset, as nothing is joined to its pin for that. Join it to the one for sleep, or to its logic supply"));
         }
         if self.has_power && is_open(SLEEP) && self.is.pins[SLEEP] != "STDBY" {
-            return Some("sleeps, as nothing is joined to its pin for that. Join it to its logic supply");
+            return Some(word!("sleeps, as nothing is joined to its pin for that. Join it to its logic supply"));
         }
-        self.is_short.then_some("gets pulses that are shorter than its data sheet allows, so it may miss steps")
+        self.is_short.then_some(word!("gets pulses that are shorter than its data sheet allows, so it may miss steps"))
     }
 }
 

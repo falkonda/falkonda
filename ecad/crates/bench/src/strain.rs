@@ -1,6 +1,7 @@
 //! What parts have to bear, against what they are made for. At rest only: what happens for a moment when
 //! the board is plugged in is told by its story, and what a coil makes when it is switched off isn't seen.
 
+use ecad_say::{Said, say};
 use crate::capacitor::{Make, make};
 use crate::element::{Curve, Does, End};
 use crate::heat::resistor_watts;
@@ -50,10 +51,10 @@ impl Strain {
     }
 
     /// `14.2 V of 16 V`.
-    pub fn shown(&self) -> String {
+    pub fn shown(&self) -> Said {
         match self.what {
-            What::Turned => format!("{} V the wrong way round", three(self.is)),
-            _ => format!("{} of {}", self.amount(self.is), self.amount(self.limit)),
+            What::Turned => say!("{} V the wrong way round", three(self.is)),
+            _ => say!("{} of {}", self.amount(self.is), self.amount(self.limit)),
         }
     }
 
@@ -66,15 +67,15 @@ impl Strain {
     }
 
     /// What it is about, for a list.
-    pub fn about(&self) -> &'static str {
+    pub fn about(&self) -> Said {
         match self.what {
-            What::Volts | What::Turned => "across it",
-            What::Gate => "at its gate",
-            What::Supply => "as its supply",
-            What::Pin(_) => "at a pin",
-            What::Amps => "through it",
-            What::Contact => "through a contact",
-            What::Watts => "of heat",
+            What::Volts | What::Turned => say!("across it"),
+            What::Gate => say!("at its gate"),
+            What::Supply => say!("as its supply"),
+            What::Pin(_) => say!("at a pin"),
+            What::Amps => say!("through it"),
+            What::Contact => say!("through a contact"),
+            What::Watts => say!("of heat"),
         }
     }
 }
@@ -110,7 +111,7 @@ fn enough(what: What, make: Option<Make>) -> f64 {
 impl Bench<'_> {
     /// The states with the highest and the lowest voltage at each input, if any of them has more than one:
     /// batteries full and empty, or what a connector says.
-    pub fn extremes(&self, near: &State) -> Result<Vec<State>, String> {
+    pub fn extremes(&self, near: &State) -> Result<Vec<State>, Said> {
         let cells = |i: usize| Some(f64::from(self.inputs[i].cells)).filter(|c| *c > 0.0);
         let high = |i: usize| cells(i).map(|c| c * crate::cell::FULL);
         let low = |i: usize| cells(i).map(|c| c * crate::cell::EMPTY).or(self.inputs[i].span.map(|s| s.0));
@@ -335,29 +336,61 @@ impl Bench<'_> {
             }
             let (name, is, limit) = (view.name(s.part), s.amount(s.is), s.amount(s.limit));
             let kind = view.part_kind(s.part);
-            let own = match s.by {
-                By::Drawing => "the drawing says",
-                By::Library => "it is made for",
-                By::Usual => "ones like it are made for",
-            };
             let text = match (s.what, kind) {
-                (What::Turned, _) => format!("{name} is the wrong way round: its minus has {is} more than its plus. It can burst."),
-                (What::Volts, Kind::Capacitor) => format!("{name} has {is} across it, and {own} {limit}. It can burst or burn."),
-                (What::Volts, Kind::Diode) => format!("{name} has to hold {is} back, and {own} {limit}."),
-                (What::Gate, _) => format!(
-                    "{name} gets {is} between its gate and its source, and {own} {limit} at most. Two resistors that \
-                     divide the voltage, or a zener diode from gate to source, help."
-                ),
-                (What::Supply, _) => format!("{name} gets {is}, and is made for {limit} at most."),
-                (What::Pin(r), _) => format!(
+                (What::Turned, _) => say!("{name} is the wrong way round: its minus has {is} more than its plus. It can burst."),
+                (What::Volts, Kind::Capacitor) => match s.by {
+                    By::Drawing => say!("{name} has {is} across it, and the drawing says {limit}. It can burst or burn."),
+                    By::Library => say!("{name} has {is} across it, and it is made for {limit}. It can burst or burn."),
+                    By::Usual => say!("{name} has {is} across it, and ones like it are made for {limit}. It can burst or burn."),
+                },
+                (What::Volts, Kind::Diode) => match s.by {
+                    By::Drawing => say!("{name} has to hold {is} back, and the drawing says {limit}."),
+                    By::Library => say!("{name} has to hold {is} back, and it is made for {limit}."),
+                    By::Usual => say!("{name} has to hold {is} back, and ones like it are made for {limit}."),
+                },
+                (What::Gate, _) => {
+                    let helps = say!(
+                        "Two resistors that divide the voltage, or a zener diode from gate to source, help."
+                    );
+                    let text = match s.by {
+                        By::Drawing => say!(
+                            "{name} gets {is} between its gate and its source, and the drawing says {limit} at most."
+                        ),
+                        By::Library => say!(
+                            "{name} gets {is} between its gate and its source, and it is made for {limit} at most."
+                        ),
+                        By::Usual => say!(
+                            "{name} gets {is} between its gate and its source, and ones like it are made for {limit} at most."
+                        ),
+                    };
+                    text.then(helps, " ")
+                }
+                (What::Supply, _) => say!("{name} gets {is}, and is made for {limit} at most."),
+                (What::Pin(r), _) => say!(
                     "Pin {} of {name} gets {is}, and bears about {limit}, a little above its supply. Two resistors or a level \
                      shifter help.",
                     view.roles.pad(r).number
                 ),
-                (What::Contact, _) => format!("A contact of {name} carries {is}, and {own} {limit}."),
-                (What::Amps, _) => format!("{name} carries {is}, and {own} {limit}."),
-                (What::Watts, _) => format!("{name} turns {is} into heat, and {own} {limit}."),
-                (What::Volts, _) => format!("{name} has {is} across it, and {own} {limit}."),
+                (What::Contact, _) => match s.by {
+                    By::Drawing => say!("A contact of {name} carries {is}, and the drawing says {limit}."),
+                    By::Library => say!("A contact of {name} carries {is}, and it is made for {limit}."),
+                    By::Usual => say!("A contact of {name} carries {is}, and ones like it are made for {limit}."),
+                },
+                (What::Amps, _) => match s.by {
+                    By::Drawing => say!("{name} carries {is}, and the drawing says {limit}."),
+                    By::Library => say!("{name} carries {is}, and it is made for {limit}."),
+                    By::Usual => say!("{name} carries {is}, and ones like it are made for {limit}."),
+                },
+                (What::Watts, _) => match s.by {
+                    By::Drawing => say!("{name} turns {is} into heat, and the drawing says {limit}."),
+                    By::Library => say!("{name} turns {is} into heat, and it is made for {limit}."),
+                    By::Usual => say!("{name} turns {is} into heat, and ones like it are made for {limit}."),
+                },
+                (What::Volts, _) => match s.by {
+                    By::Drawing => say!("{name} has {is} across it, and the drawing says {limit}."),
+                    By::Library => say!("{name} has {is} across it, and it is made for {limit}."),
+                    By::Usual => say!("{name} has {is} across it, and ones like it are made for {limit}."),
+                },
             };
             let net = match s.what {
                 What::Pin(r) => Some(view.net(r)),
@@ -368,10 +401,13 @@ impl Bench<'_> {
         if let Some(first) = near.first() {
             /// More are in the list.
             const FEW: usize = 4;
-            let name = |s: &&Strain| format!("{} ({} {})", view.part(s.part).reference, s.shown(), s.about());
-            let names: Vec<String> = near.iter().take(FEW).map(name).collect();
-            let more = if near.len() > FEW { format!(" and {} more", near.len() - FEW) } else { String::new() };
-            let text = format!("Close to what they are made for, so better take some that bear more: {}{more}.", names.join(", "));
+            let name = |s: &&Strain| say!("{} ({} {})", view.part(s.part).reference, s.shown(), s.about());
+            let names: Vec<Said> = near.iter().take(FEW).map(name).collect();
+            let names = Said::join(names, ", ");
+            let text = match near.len().saturating_sub(FEW) {
+                0 => say!("Close to what they are made for, so better take some that bear more: {names}."),
+                n => say!("Close to what they are made for, so better take some that bear more: {names} and {n} more."),
+            };
             out.push(Note { part: Some(first.part), net: None, during: None, is_bad: false, text });
         }
         out

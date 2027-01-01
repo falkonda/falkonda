@@ -1,6 +1,7 @@
 //! Lamps with a chip of their own: the WS2812 and its like, one after the other on a wire, and the
 //! MAX7219, which lights eight times eight dots.
 
+use ecad_say::word;
 use crate::{Act, Change, Drive, Edge, Model, PLAIN, Screen};
 use std::collections::VecDeque;
 
@@ -24,7 +25,7 @@ pub const MODELS: &[Model] = &[
         least: 4.0,
         needs: 3,
         loads: true,
-        lacks: "what it lights is shown as eight times eight dots, and not at the lamps themselves",
+        lacks: word!("what it lights is shown as eight times eight dots, and not at the lamps themselves"),
         make: |name| Box::new(Dots::new(name)),
         ..PLAIN
     },

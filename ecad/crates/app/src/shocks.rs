@@ -62,7 +62,7 @@ pub struct Found {
     pub kilovolts: f64,
     pub items: Vec<Item>,
     /// What wasn't looked at.
-    pub left_out: Vec<String>,
+    pub left_out: Vec<Said>,
 }
 
 impl Found {
@@ -113,8 +113,8 @@ impl Found {
             items.push(Item { weight: Weight::Maybe, is_coil: true, part: b.pad.part, says: bench.bare_says(b), marks, flash: None, jump: None, rated: 0.0, limit_volts: None });
         }
         items.sort_by_key(|i| i.weight);
-        let mut left_out: Vec<String> = kicks.left_out.iter().map(|(part, why)| format!("{}: {why}", name(*part))).collect();
-        left_out.extend(sparks.left_out.iter().map(|(pad, why)| format!("{}: {why}", name(pad.part))));
+        let mut left_out: Vec<Said> = kicks.left_out.iter().map(|(part, why)| say!("{}: {why}", name(*part))).collect();
+        left_out.extend(sparks.left_out.iter().map(|(pad, why)| say!("{}: {why}", name(pad.part))));
         left_out.dedup();
         Ok(Found { kilovolts, items, left_out })
     }
@@ -400,7 +400,7 @@ impl Shocks {
 
     fn line(&mut self, ui: &mut Ui, at: Area, y: &mut f32, i: usize, item: &Item) {
         let is_open = self.picked == Some(i);
-        let (mut row, clicked) = crate::power::row(ui, at, y, theme::ROW, item.says.head.as_str());
+        let (mut row, clicked) = crate::power::row(ui, at, y, theme::ROW, item.says.head.english());
         let sign = row.cut_left(18.0);
         match item.weight {
             Weight::Bad => _ = ui.text(sign, Side::Left, "!", text(theme::BODY, theme::ERROR).medium()),

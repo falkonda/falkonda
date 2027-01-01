@@ -3,6 +3,7 @@
 //! The PCA9532 goes by the data sheet of its twin CAT9532 (onsemi, CAT9532/D, pages 5 to 9). Of the
 //! others no sheet was read for this file.
 
+use ecad_say::word;
 use crate::slave::{Slave, on};
 use crate::{Change, Drive, Model, PLAIN, Talks};
 
@@ -28,7 +29,7 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         names: &["PCA9635", "PCA9634", "PCA9633", "PCA9632", "TLC59108", "TLC59116", "PCA9624", "PCA9622"],
-        lacks: "it dims with 1 kHz and not with 97 kHz, and blinking all together is missing",
+        lacks: word!("it dims with 1 kHz and not with 97 kHz, and blinking all together is missing"),
         ohms: 15.0,
         ..LAMPS
     },

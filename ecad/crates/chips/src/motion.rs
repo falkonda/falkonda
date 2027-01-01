@@ -1,5 +1,6 @@
 //! Sensors of motion: MPU-6050 and MPU-6500.
 
+use ecad_say::word;
 use crate::noise::Noise;
 use crate::slave::{Pointer, Registers, Slave, on};
 use crate::{Change, Drive, Feel, Model, PLAIN, Talks};
@@ -21,7 +22,7 @@ pub const MODELS: &[Model] = &[
         numbers: PLACES,
         listens: &[1, 2],
         least: 1.71,
-        lacks: "only its I²C is simulated, not its SPI",
+        lacks: word!("only its I²C is simulated, not its SPI"),
         make: |_| on(Motion::new(true)),
         ..PLAIN
     },
@@ -231,21 +232,21 @@ impl Registers for Motion {
                     self.fifo.clear();
                 }
                 if value & 0x80 != 0 {
-                    self.misses = Some("the processor for motion (DMP) inside the chip");
+                    self.misses = Some(word!("the processor for motion (DMP) inside the chip"));
                 } else if value & 0x20 != 0 {
-                    self.misses = Some("chips behind this one on its own bus");
+                    self.misses = Some(word!("chips behind this one on its own bus"));
                 }
             }
             0x38 => {
                 self.regs[own] = value;
                 if value & 0xE0 != 0 {
-                    self.misses = Some("its alarm at a motion");
+                    self.misses = Some(word!("its alarm at a motion"));
                 }
             }
             0x1B | 0x1C => {
                 self.regs[own] = value;
                 if value & 0xE0 != 0 {
-                    self.misses = Some("its test of itself");
+                    self.misses = Some(word!("its test of itself"));
                 }
             }
             0x3A..=0x48 | 0x72 | 0x73 | 0x75 => {}
@@ -335,13 +336,13 @@ impl Slave for Motion {
         let feel = |name, unit, most: f64, value| Feel { name, unit, least: -most, most, value };
         let [side, front, weight, x, y, z, warm] = self.world;
         vec![
-            feel("Tilt sideways", "°", 180.0, side),
-            feel("Tilt forwards", "°", 90.0, front),
-            Feel { name: "Weight", unit: "g", least: 0.0, most: 8.0, value: weight },
-            feel("Turning, x", "°/s", 2000.0, x),
-            feel("Turning, y", "°/s", 2000.0, y),
-            feel("Turning, z", "°/s", 2000.0, z),
-            Feel { name: "Temperature", unit: "°C", least: -40.0, most: 85.0, value: warm },
+            feel(word!("Tilt sideways"), "°", 180.0, side),
+            feel(word!("Tilt forwards"), "°", 90.0, front),
+            Feel { name: word!("Weight"), unit: "g", least: 0.0, most: 8.0, value: weight },
+            feel(word!("Turning, x"), "°/s", 2000.0, x),
+            feel(word!("Turning, y"), "°/s", 2000.0, y),
+            feel(word!("Turning, z"), "°/s", 2000.0, z),
+            Feel { name: word!("Temperature"), unit: "°C", least: -40.0, most: 85.0, value: warm },
         ]
     }
 

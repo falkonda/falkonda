@@ -10,7 +10,7 @@ use crate::noise::{head, says};
 use crate::power::row;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Settings, degrees, three};
+use ecad_bench::{Settings, degrees_short, three};
 use ecad_board::{Board, NetId};
 use ecad_compute::Compute;
 use ecad_enclosure::{About, Case, Level, Look, Matter, P, Seat, Setup, Solids, Warm, middle, turned};
@@ -826,7 +826,7 @@ impl Encased {
                     };
                     let (second, first) = (inner.cut_right(66.0), inner.cut_right(60.0));
                     let is_head = open.is_none() && inside.is_none();
-                    let show = |c: Option<f64>, words: &Said| if is_head { words.to_owned() } else { c.map_or(String::new(), |c| degrees(c).replace("about ", "")).into() };
+                    let show = |c: Option<f64>, words: &Said| if is_head { words.to_owned() } else { c.map_or(String::new(), |c| degrees_short(c)).into() };
                     ui.text(first, Side::Right, &show(open, &say!("In the open")), if is_head { quiet } else { text(theme::BODY, theme::QUIET) });
                     ui.text(second, Side::Right, &show(inside, &say!("In the case")), if is_head { quiet } else { text(theme::BODY, theme::TEXT).medium() });
                     ui.text(inner, Side::Left, words, text(theme::BODY, theme::TEXT));

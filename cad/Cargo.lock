@@ -1426,6 +1426,7 @@ dependencies = [
  "ecad-mcu",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-signal",
  "ecad-sim",
@@ -1811,6 +1812,17 @@ dependencies = [
 
 [[package]]
 name = "ecad-save"
+version = "0.2.0"
+
+[[package]]
+name = "ecad-say"
+version = "0.2.0"
+dependencies = [
+ "ecad-say-macro",
+]
+
+[[package]]
+name = "ecad-say-macro"
 version = "0.2.0"
 
 [[package]]

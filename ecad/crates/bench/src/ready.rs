@@ -4,6 +4,7 @@
 //! What is on them is from the drawings that their makers publish, and what their lamps for power and their
 //! chips for USB take is usual for them.
 
+use ecad_say::{say, word};
 use crate::element::{Curve, Does, End};
 use crate::figures::{Loss, USUAL};
 use crate::input::Input;
@@ -137,7 +138,7 @@ const fn esp(names: &'static [&'static str], chip: &'static str, pins: &'static 
         lamps: &[],
         pins,
         numbers: &[],
-        lacks: "its Bluetooth isn't simulated",
+        lacks: word!("its Bluetooth isn't simulated"),
         glows: None,
         is_red_first: false,
         holds: &[(9, 1e4)],
@@ -192,7 +193,7 @@ const fn kit_s3(names: &'static [&'static str], chip: &'static str) -> Ready {
     Ready {
         glows: Some(48),
         rest: Some((0, 1500.0)),
-        lacks: "its Bluetooth isn't simulated. Its colour lamp is at GPIO48, as on version 1.0; version 1.1 has it at GPIO38",
+        lacks: word!("its Bluetooth isn't simulated. Its colour lamp is at GPIO48, as on version 1.0; version 1.1 has it at GPIO38"),
         ..esp_s3(names, chip, PLAIN_S3)
     }
 }
@@ -203,7 +204,7 @@ const XIAO_C3: &[(&str, &str)] = &[
     ("SDA", "GPIO6"), ("SCL", "GPIO7"), ("SCK", "GPIO8"), ("MISO", "GPIO9"), ("MOSI", "GPIO10"), ("TX", "GPIO21"), ("RX", "GPIO20"),
 ];
 /// Its Bluetooth is.
-const BLUE_LACKS: &str = "its Zigbee and Thread aren't simulated";
+const BLUE_LACKS: &str = word!("its Zigbee and Thread aren't simulated");
 
 const XIAO_C6: &[(&str, &str)] = &[
     ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"), ("D3", "GPIO21"), ("D4", "GPIO22"), ("D5", "GPIO23"), ("D6", "GPIO16"),
@@ -463,7 +464,7 @@ const ALL: &[Ready] = &[
         gives: 0.3,
         // Its lamp hangs on the chip for Wi-Fi.
         lamps: &[],
-        lacks: "its Wi-Fi and the lamp behind that aren't simulated",
+        lacks: word!("its Wi-Fi and the lamp behind that aren't simulated"),
         glows: None,
         is_red_first: false,
         pins: &[],
@@ -566,7 +567,7 @@ const ALL: &[Ready] = &[
             "TX", "RX", "RESET", "GND", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13",
             "3V3", "AREF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "+5V", "RESET", "GND", "VIN",
         ],
-        lacks: "its Bluetooth and the sensors on it aren't simulated",
+        lacks: word!("its Bluetooth and the sensors on it aren't simulated"),
         glows: None,
         is_red_first: false,
         holds: &[],
@@ -592,7 +593,7 @@ const ALL: &[Ready] = &[
             ("D6", "P1.11"), ("D7", "P1.12"), ("D8", "P1.13"), ("D9", "P1.14"), ("D10", "P1.15"),
         ],
         numbers: &[],
-        lacks: "its Bluetooth, sensors, microphone and second flash aren't simulated",
+        lacks: word!("its Bluetooth, sensors, microphone and second flash aren't simulated"),
         glows: None,
         is_red_first: false,
         holds: &[],
@@ -617,7 +618,7 @@ const ALL: &[Ready] = &[
             ("MOSI", "P0.13"), ("MO", "P0.13"), ("MISO", "P0.15"), ("MI", "P0.15"), ("RST", "RESET"),
         ],
         numbers: &[],
-        lacks: "its Bluetooth, colour lamp and second flash aren't simulated",
+        lacks: word!("its Bluetooth, colour lamp and second flash aren't simulated"),
         glows: None,
         is_red_first: false,
         holds: &[],
@@ -647,7 +648,7 @@ const ALL: &[Ready] = &[
             ("107", "P1.07"), ("RST", "RESET"),
         ],
         numbers: &[],
-        lacks: "its Bluetooth and the switch of its VCC at P0.13 aren't simulated",
+        lacks: word!("its Bluetooth and the switch of its VCC at P0.13 aren't simulated"),
         glows: None,
         is_red_first: false,
         holds: &[],
@@ -669,7 +670,7 @@ const ALL: &[Ready] = &[
     Ready { glows: Some(10), is_red_first: true, ..esp(&["ESP32C3ZERO"], "ESP32-C3-N4", ZERO_C3) },
     Ready {
         glows: Some(7),
-        lacks: "its Bluetooth isn't simulated, and D0, D3, D4 and D10 lead nowhere, as its maker tells them only in a picture",
+        lacks: word!("its Bluetooth isn't simulated, and D0, D3, D4 and D10 lead nowhere, as its maker tells them only in a picture"),
         ..esp(&["WEMOSC3MINI", "LOLINC3MINI"], "ESP32-C3-N4", LOLIN_C3)
     },
     Ready {
@@ -699,13 +700,13 @@ const ALL: &[Ready] = &[
     },
     Ready {
         quartz: 32e6,
-        lacks: "its Zigbee and Thread and its own lamp at GPIO0 aren't simulated",
+        lacks: word!("its Zigbee and Thread and its own lamp at GPIO0 aren't simulated"),
         ..esp(&["GLYPHH2", "PCBCUPIDGLYPHH2"], "ESP32-H2-N4", GLYPH_H2)
     },
     Ready { lamps: XIAO_S3_LAMP, ..esp_s3(&["XIAOESP32S3"], "ESP32-S3-N8R8", XIAO_S3) },
     Ready {
         lamps: XIAO_S3_LAMP,
-        lacks: "its Bluetooth, its camera and its microphone aren't simulated",
+        lacks: word!("its Bluetooth, its camera and its microphone aren't simulated"),
         ..esp_s3(&["XIAOESP32S3SENSE"], "ESP32-S3-N8R8", XIAO_S3)
     },
     Ready { lamps: XIAO_S3_LAMP, ..esp_s3(&["XIAOESP32S3PLUS"], "ESP32-S3-N16R8", XIAO_S3) },
@@ -732,11 +733,11 @@ const ALL: &[Ready] = &[
     ),
     Ready {
         glows: Some(38),
-        lacks: "its Bluetooth isn't simulated",
+        lacks: word!("its Bluetooth isn't simulated"),
         ..kit_s3(&["ESP32S3DEVKITC1V11", "ESP32S3DEVKITC1N16R8V11"], "ESP32-S3-WROOM-1-N16R8")
     },
     Ready {
-        lacks: "its Bluetooth isn't simulated",
+        lacks: word!("its Bluetooth isn't simulated"),
         ..kit_s3(&["ESP32S3DEVKITM1", "ESP32S3DEVKITM", "ESP32S3DEVKITM1N8"], "ESP32-S3-MINI-1-N8")
     },
     Ready {
@@ -753,12 +754,12 @@ const ALL: &[Ready] = &[
         core: (2, 0.03, 0.35),
         lamps: &[lamp(13, RED, 1.9, 1000.0, false)],
         glows: Some(33),
-        lacks: "its Bluetooth, its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated",
+        lacks: word!("its Bluetooth, its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated"),
         ..esp_s3(&["FEATHERESP32S3", "ESP32S3FEATHER"], "ESP32-S3-N4R2", FEATHER_S3)
     },
     Ready {
         glows: Some(39),
-        lacks: "its Bluetooth and the switch of its colour lamp at GPIO38 aren't simulated",
+        lacks: word!("its Bluetooth and the switch of its colour lamp at GPIO38 aren't simulated"),
         ..esp_s3(&["QTPYESP32S3"], "ESP32-S3-N8", QTPY_S3)
     },
     // Without more in their names they are those that are still made.
@@ -785,12 +786,12 @@ const ALL: &[Ready] = &[
         core: (2, 0.03, 0.35),
         lamps: &[lamp(13, RED, 1.9, 1000.0, false)],
         glows: Some(33),
-        lacks: "its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated",
+        lacks: word!("its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated"),
         ..esp_s2(&["FEATHERESP32S2", "ESP32S2FEATHER"], "ESP32-S2FN4R2", FEATHER_S3)
     },
     Ready {
         glows: Some(39),
-        lacks: "the switch of its colour lamp at GPIO38 isn't simulated",
+        lacks: word!("the switch of its colour lamp at GPIO38 isn't simulated"),
         ..esp_s2(&["QTPYESP32S2"], "ESP32-S2FN4R2", QTPY_S3)
     },
     esp_first(
@@ -837,7 +838,7 @@ const ALL: &[Ready] = &[
         usb: None,
         rest: None,
         talks: false,
-        lacks: "its Bluetooth, its camera, its card and its bright lamp at GPIO4 aren't simulated",
+        lacks: word!("its Bluetooth, its camera, its card and its bright lamp at GPIO4 aren't simulated"),
         ..esp_first(&["ESP32CAM", "ESP32CAMAITHINKER"], "ESP32-WROVER-N4R8", CAM_FIRST)
     },
     feather_first(&["HUZZAH32", "FEATHERHUZZAH32", "FEATHERESP32", "ESP32FEATHER"], "ESP32-WROOM-32-N4", FEATHER_FIRST),
@@ -847,14 +848,14 @@ const ALL: &[Ready] = &[
     },
     Ready {
         glows: Some(0),
-        lacks: "its Bluetooth and the switch of its colour lamp at GPIO2 aren't simulated",
+        lacks: word!("its Bluetooth and the switch of its colour lamp at GPIO2 aren't simulated"),
         ..feather_first(&["FEATHERESP32V2", "ESP32FEATHERV2"], "ESP32-PICO-V3-02", FEATHER_V2)
     },
     Ready {
         glows: Some(5),
         rest: None,
         ways: &[(0, 1, Way::Linear(3.3, 0.25))],
-        lacks: "its Bluetooth and the switch of its colour lamp at GPIO8 aren't simulated",
+        lacks: word!("its Bluetooth and the switch of its colour lamp at GPIO8 aren't simulated"),
         ..esp_first(&["QTPYESP32", "QTPYESP32PICO"], "ESP32-PICO-V3-02", QTPY_FIRST)
     },
     Ready {
@@ -1063,8 +1064,15 @@ impl Builder<'_> {
             Way::Linear(volts, _) | Way::Coil(volts) => Some(volts),
             _ => None,
         });
-        let makes = volts.map_or(String::new(), |v| format!("makes {} V for up to {} by itself, and ", three(v), amps(own.gives)));
-        let says = format!("a ready board that {makes}takes {normal_ma} for its processor", normal_ma = amps(normal));
+        let normal_ma = amps(normal);
+        let says = match volts {
+            Some(v) => say!(
+                "a ready board that makes {} V for up to {} by itself, and takes {normal_ma} for its processor",
+                three(v),
+                amps(own.gives)
+            ),
+            None => say!("a ready board that takes {normal_ma} for its processor"),
+        };
         self.say(part, Grade::Known, says);
     }
 

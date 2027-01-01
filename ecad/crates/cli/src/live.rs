@@ -181,7 +181,7 @@ fn sounding(names: &Names, h: &Heard) -> Vec<String> {
         None => "sounds".to_owned(),
     };
     let level = if is_silent { String::new() } else { volts(h.volts) };
-    vec![names.part(h.part), h.name.to_lowercase(), tone, level]
+    vec![names.part(h.part), h.name.english().to_lowercase(), tone, level]
 }
 
 /// Draws a display with the eight dots that a letter for the blind has.
@@ -258,7 +258,7 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
     let mut known: Vec<String> = Vec::new();
     let mut late = 0.0;
     while time.is_none_or(|t| live.time() - from < t) {
-        live.run(LOOK)?;
+        live.run(LOOK).map_err(String::from)?;
         // Nobody hears it here.
         drop(live.heard());
         for p in live.processors() {
@@ -322,7 +322,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
                     if live.time() - from > PATIENCE {
                         return Err("the board opens no Wi-Fi network that one could join".into());
                     }
-                    live.run(LOOKS)?;
+                    live.run(LOOKS).map_err(String::from)?;
                 };
                 live.visit(Some(part));
                 rest
@@ -377,7 +377,7 @@ fn opened(path: &Path, chip: &str) -> Result<Program, String> {
     };
     lack.map_err(|e| match e {
         Lack::Python(_) => "MicroPython could not be kept on this computer.".into(),
-        Lack::Other(why) => why,
+        Lack::Other(why) => why.into(),
     })
 }
 
@@ -454,7 +454,7 @@ fn likeness(live: &Live, names: &Names) {
             (_, Some(own), _) => format!("{} compared with {}", own.what, own.with),
             _ => "not checked".to_owned(),
         };
-        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.clone(), with(m)]).collect();
+        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.english().to_owned(), with(m)]).collect();
         if !rows.is_empty() {
             println!("\n{words}");
             table(&rows);
@@ -555,11 +555,11 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
         return Ok(ExitCode::SUCCESS);
     }
     let names = Names { board: &board, roles: &roles };
-    let mut live = bench.live(&rest, &most, story.as_ref())?;
+    let mut live = bench.live(&rest, &most, story.as_ref()).map_err(String::from)?;
     live.set_wifi(wifi);
     load(&mut live, &names, file, &programs)?;
     let start = Instant::now();
-    live.run(SETTLES)?;
+    live.run(SETTLES).map_err(String::from)?;
     let nets = watched.iter().map(|n| names.net(n)).collect::<Result<Vec<_>, _>>()?;
     if !nets.is_empty() {
         live.watch(&nets);
@@ -573,14 +573,14 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let all: Vec<NetId> = all.filter(|&n| leads(n) && live.volts(n).is_some()).collect();
     let shown = if nets.is_empty() { &all } else { &nets };
     live.watch(shown);
-    live.run(GLANCE)?;
+    live.run(GLANCE).map_err(String::from)?;
     let mut last = live.seen();
     let is_busy = nets.is_empty() && last.times.len() > BUSY;
     if is_busy {
         // A fast bus shows all of itself in a moment, and following each edge of it takes long.
         live.watch(&[]);
     }
-    live.run(LOOKS - GLANCE)?;
+    live.run(LOOKS - GLANCE).map_err(String::from)?;
     if !is_busy {
         let more = live.seen();
         last.times.extend(more.times);
@@ -671,7 +671,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
         );
     }
     for (part, says) in live.warnings() {
-        println!("\nMistake: {} {says}", names.part(part));
+        println!("\nMistake: {} {}", names.part(part), says.english());
     }
     for (part, screen) in live.screens() {
         println!("\n{} shows", names.part(part));

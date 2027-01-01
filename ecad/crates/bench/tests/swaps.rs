@@ -116,6 +116,6 @@ fn no_number_is_told_that_nothing_reaches() {
         let (rest, most) = (bench.run(Work::Normal).unwrap(), bench.run(Work::Most).unwrap());
         let notes = bench.notes(&rest, &most, None);
         let own = notes.iter().find(|n| n.part == Some(part("Q1") as u32) && n.text.contains("warm")).unwrap();
-        assert!(own.text.contains("over 300 °C") && own.text.contains("Nothing gets that hot"), "{}", own.text);
+        assert!(own.text.contains("over 300 °C") && own.text.contains("Nothing gets that hot"), "{:?}", own.text);
     });
 }

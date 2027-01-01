@@ -251,7 +251,7 @@ impl App {
         self.compute.pool.spawn(move || {
             let own = Board::clone(&board);
             drop(board);
-            if send.send(First::of(own, design.as_ref(), &settings)).is_ok() {
+            if send.send(First::of(own, design.as_ref(), &settings).map_err(String::from)).is_ok() {
                 wake();
             }
         });
@@ -342,11 +342,6 @@ fn between((low, high): (f64, f64), unit: &str) -> Said {
         true => say!("{} to {} {unit}", three(low), three(high)),
         false => say!("More than {} {unit}", three(low)),
     }
-}
-
-fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
 }
 
 impl SwitchOn {
@@ -493,7 +488,7 @@ impl SwitchOn {
         }
         if self.went[i] == Some(Went::Badly) {
             for words in &step.wrong {
-                *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), &format!("{}.", words.trim_end_matches('.')), STEP, body) + 4.0;
+                *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), &words.clone().sentence(), STEP, body) + 4.0;
             }
             *y += GAP - 4.0;
             return self.onward(ui, at, y, first, i, false);
@@ -543,7 +538,7 @@ impl SwitchOn {
         *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), say!("Switch off. Probably one of these, the likeliest first:"), STEP, small) + 4.0;
         for (n, s) in verdict.suspects.iter().take(FEW).enumerate() {
             let case = &first.cases.all[s.case];
-            let words = format!("{}. {}.", n + 1, capital(&case.says));
+            let words = say!("{}. {}.", n + 1, case.says.clone().large());
             let h = ui.wrapped(&words, at.w, 8, body).len() as f32 * STEP + 4.0;
             let place = Area::new(at.x, *y, at.w, h);
             let r = ui.sense(id(("suspect", n)), place);

@@ -171,10 +171,7 @@ fn told(
     let mut asked = None;
     let wide = Area { x: area.x - 14.0, w: area.w + 28.0, ..area };
     for (i, change) in cure.changes.iter().enumerate() {
-        let words = change.says(name);
-        let mut letters = words.chars();
-        let first = letters.next().into_iter().flat_map(char::to_uppercase);
-        let words = format!("{}{}", first.collect::<String>(), letters.as_str());
+        let words = change.says(name).large();
         let lines = ui.wrapped(&words, area.w, 3, body);
         let (mut inner, clicked) = row(ui, wide, y, lines.len() as f32 * LINE + 6.0, ("cure", hum.net.0, i));
         inner.cut_top(3.0);

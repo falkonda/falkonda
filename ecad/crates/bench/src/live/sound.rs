@@ -1,5 +1,6 @@
 //! What loudspeakers and buzzers of a running board sound like, ready to be played.
 
+use ecad_say::{Said, say};
 use super::world::Device;
 use crate::sounder::{self, Sort};
 use crate::view::View;
@@ -31,7 +32,7 @@ const VOLT: f64 = 0.3;
 pub struct Heard {
     pub part: u32,
     /// What it is, for people.
-    pub name: &'static str,
+    pub name: Said,
     /// The voltage at it that changes, as its root mean square over the last tenth of a second.
     pub volts: f64,
     /// The tone that it plays, if it plays one.
@@ -294,9 +295,9 @@ impl Voice {
 
     pub fn heard(&mut self) -> Heard {
         let name = match self.way {
-            Way::Line => "Line out",
-            Way::Part(Sort::Loudspeaker { .. }) => "Loudspeaker",
-            Way::Part(_) => "Buzzer",
+            Way::Line => say!("Line out"),
+            Way::Part(Sort::Loudspeaker { .. }) => say!("Loudspeaker"),
+            Way::Part(_) => say!("Buzzer"),
         };
         let volts = match self.way {
             Way::Part(Sort::Beeper { .. }) => self.last.1,

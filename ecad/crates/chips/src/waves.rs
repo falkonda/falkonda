@@ -1,5 +1,6 @@
 //! Sixteen outputs that switch on and off in a rhythm, for servos and lamps: PCA9685.
 
+use ecad_say::word;
 use crate::slave::{Slave, on};
 use crate::{Change, Drive, Model, PLAIN, Talks};
 
@@ -245,7 +246,7 @@ impl Slave for Waves {
     }
 
     fn misses(&self) -> Option<&'static str> {
-        (self.modes[0] & 0x40 != 0).then_some("the clock from outside")
+        (self.modes[0] & 0x40 != 0).then_some(word!("the clock from outside"))
     }
 
     fn shared(&self) -> Option<u8> {

@@ -4,6 +4,7 @@
 //! what helps most for what it costs, and goes on from there. One more link between a place and ground
 //! changes all impedances by a formula (Sherman and Morrison), so a try costs next to nothing.
 
+use ecad_say::{Said, say};
 use crate::amps;
 use crate::capacitor::Sold;
 use crate::web::{Link, Web, turning};
@@ -36,13 +37,15 @@ pub enum Change {
 
 impl Change {
     /// What to do, as an order. `name` gives the name of a part.
-    pub fn says(&self, name: &dyn Fn(u32) -> String) -> String {
+    pub fn says(&self, name: &dyn Fn(u32) -> String) -> Said {
         let value = |farads: f64| amps(farads * 1.000001).replace('A', "F");
         match *self {
-            Change::Value { part, farads } => format!("make {} {}", name(part), value(farads)),
+            Change::Value { part, farads } => say!("make {} {}", name(part), value(farads)),
             Change::Beside { part, count, farads, size, .. } => {
-                let times = if count > 1 { format!("{count} × ") } else { String::new() };
-                format!("put {times}{} ({size}) right beside {}", value(farads), name(part))
+                match count {
+                    1 => say!("put {} ({size}) right beside {}", value(farads), name(part)),
+                    n => say!("put {n} × {} ({size}) right beside {}", value(farads), name(part)),
+                }
             }
         }
     }

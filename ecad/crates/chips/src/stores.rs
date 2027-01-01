@@ -1,6 +1,7 @@
 //! Memories on SPI that are written byte by byte (EEPROM, FRAM, MRAM and SRAM), and the small ones
 //! with three wires: 93C46 to 93C86.
 
+use ecad_say::word;
 use crate::memory::Cells;
 use crate::{Act, Bus, Change, Drive, Model, PLAIN, Swaps, Talk, number_behind};
 
@@ -12,7 +13,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[1, 6, 5, 2, 3, 7]), (9, &[1, 6, 5, 2, 3, 7])],
         listens: &[0, 1, 2, 4, 5],
         ohms: 60.0,
-        lacks: "its own number can't be asked for",
+        lacks: word!("its own number can't be asked for"),
         make: |name| Box::new(Store::new(name)),
         needs: 4,
         ..PLAIN
@@ -23,7 +24,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[1, 2, 3, 4, 6]), (6, &[5, 4, 3, 1, 0]), (9, &[1, 2, 3, 4, 6])],
         listens: &[0, 1, 2, 4],
         ohms: 200.0,
-        lacks: "writing all of it at once is missing",
+        lacks: word!("writing all of it at once is missing"),
         make: |name| Box::new(Micro::new(name)),
         needs: 4,
         ..PLAIN

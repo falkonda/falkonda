@@ -4,6 +4,7 @@
 //! No data sheet of these was read for this file, so times and errors are the usual ones. Commands were
 //! compared with the drivers of Linux 7.4, but not those of the DAC8551.
 
+use ecad_say::word;
 use crate::slave::{Slave, on};
 use crate::{Act, Change, Drive, Model, PLAIN, Talks};
 
@@ -18,7 +19,7 @@ const ON_SPI: Model = Model {
     needs: 4,
     least: 2.7,
     ohms: 1.0,
-    lacks: "its usual error",
+    lacks: word!("its usual error"),
     ..PLAIN
 };
 
@@ -68,7 +69,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(10, &[3, 2, 4, 6, 7, 8, 9, 5])],
         least: 2.7,
         ohms: 1.0,
-        lacks: "its usual error, and its address can't be told anew",
+        lacks: word!("its usual error, and its address can't be told anew"),
         make: |_| on(Four { outs: Outs::new(4, 3), ..Four::default() }),
         ..PLAIN
     },
@@ -80,7 +81,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(10, &[8, 7, 6, 4, 5, 1, 2, 0, 0, 10])],
         least: 2.7,
         ohms: 1.0,
-        lacks: "its usual error, its own reference isn't given at its pin, and its address is told as usual for its kind",
+        lacks: word!("its usual error, its own reference isn't given at its pin, and its address is told as usual for its kind"),
         make: |name| on(Fine::new(name)),
         ..PLAIN
     },
@@ -92,7 +93,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(6, &[4, 5, 6, 1, 0, 0]), (8, &[6, 7, 1, 5, 4, 2])],
         least: 2.7,
         ohms: 1.0,
-        lacks: "its usual error",
+        lacks: word!("its usual error"),
         make: |_| on(Short { outs: Outs::new(1, 3), first: 0, said: 0, given: 0, straps: 0, used: [true; 2] }),
         ..PLAIN
     },

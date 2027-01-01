@@ -138,7 +138,7 @@ const MEAN: f64 = 0.3;
 #[derive(Clone, PartialEq, Debug)]
 pub struct Sounding {
     pub part: u32,
-    pub name: &'static str,
+    pub name: Said,
     /// How loud it was lately, from 0 to 1 as ears hear it.
     pub loud: f32,
     /// The tone that it plays, if it plays one.
@@ -172,7 +172,7 @@ pub struct Shown {
     /// Chips that answer to the same address on a bus.
     pub clashes: Vec<(Vec<u32>, u8)>,
     /// What programs do wrong with chips, by their parts, as the ends of sentences.
-    pub warnings: Vec<(u32, String)>,
+    pub warnings: Vec<(u32, Said)>,
     /// How often relays switched and memories were written.
     pub worn: Vec<Worn>,
     /// What is on the air, if a chip uses Wi-Fi.
@@ -544,14 +544,14 @@ impl Runner {
         let chip = place.map_or("", |at| self.workers[at].is.name);
         let program = Program::open(path, chip);
         let is_python = program.as_ref().is_ok_and(|p| p.is_python);
-        let result = program.and_then(|p| self.live.begin(*part, &p).map_err(Lack::Other));
+        let result = program.and_then(|p| self.live.begin(*part, &p).map_err(|e| Lack::Other(e.into())));
         let is_good = result.is_ok();
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
         if let Some(at) = place {
             let w = &mut self.workers[at];
             (w.trouble, w.python) = match result {
                 Ok(()) => (None, None),
-                Err(Lack::Other(why)) => (Some(Said::from(why)), None),
+                Err(Lack::Other(why)) => (Some(why), None),
                 Err(Lack::Python(python)) => {
                     let name = name.as_deref().map_or(say!("The program"), |n| Said::name(n.to_owned()));
                     (Some(say!("{name} is written in Python, and that needs MicroPython.")), Some(python))
@@ -708,7 +708,7 @@ impl Runner {
             let loud = new.max(last * (-went / FALLS).exp() as f32);
             let loud = if loud < 0.02 { 0.0 } else { loud };
             let hertz = h.hertz.filter(|_| loud > 0.0);
-            self.sounds.push(Sounding { part: h.part, name: h.name, loud, hertz });
+            self.sounds.push(Sounding { part: h.part, name: h.name.clone(), loud, hertz });
         }
         let samples = together(&heard);
         if self.player.is_none() && samples.iter().flatten().any(|s| s.abs() > 1e-3) {

@@ -1,5 +1,6 @@
 //! Loudspeakers and buzzers: what they are, by what people call them.
 
+use ecad_say::{Said, say};
 use crate::element::Does;
 use crate::stand::has;
 use crate::view::{View, is_called};
@@ -25,7 +26,7 @@ pub(crate) struct Sounder {
     pub ends: [PadRef; 2],
     /// What it is for the circuit.
     pub does: Does,
-    pub says: String,
+    pub says: Said,
 }
 
 /// Without a voltage in its name.
@@ -53,7 +54,7 @@ fn before(text: &str, units: &[&str]) -> Option<f64> {
 }
 
 /// What a name says of it.
-fn sort_of(about: &str, is_loudspeaker: bool) -> (Sort, Does, String) {
+fn sort_of(about: &str, is_loudspeaker: bool) -> (Sort, Does, Said) {
     let khz = before(about, &["KHZ"]).map(|k| k * 1e3).or_else(|| before(about, &["HZ"]));
     let is_crystal = has(about, &["PIEZO", "CRYSTAL", "PKM", "PS12", "CPT-", "CPE-", "CPI-", "ULTRASOUND"]);
     let plates = Does::Capacitor { farads: PLATES };
@@ -62,8 +63,8 @@ fn sort_of(about: &str, is_loudspeaker: bool) -> (Sort, Does, String) {
         let usual = if has(about, &["EARPHONE", "HEADPHONE"]) { 32.0 } else { 8.0 };
         let ohms = own.unwrap_or(usual);
         let says = match own {
-            Some(_) => String::new(),
-            None => format!("taken as one of {ohms} Ω, its value can say another, such as 4 Ω"),
+            Some(_) => Said::default(),
+            None => say!("taken as one of {ohms} Ω, its value can say another, such as 4 Ω"),
         };
         return (Sort::Loudspeaker { ohms }, Does::Resistor { ohms }, says);
     }
@@ -82,8 +83,8 @@ fn sort_of(about: &str, is_loudspeaker: bool) -> (Sort, Does, String) {
     if is_active {
         let hertz = khz.unwrap_or(2300.0);
         let says = match volts {
-            Some(_) => String::new(),
-            None => format!("taken as one for {own} V"),
+            Some(_) => Said::default(),
+            None => say!("taken as one for {own} V"),
         };
         return (Sort::Beeper { hertz, volts: own }, Does::Resistor { ohms: own / TAKES }, says);
     }
@@ -91,12 +92,12 @@ fn sort_of(about: &str, is_loudspeaker: bool) -> (Sort, Does, String) {
         let hertz = khz.unwrap_or(if is_crystal { 4000.0 } else { 2700.0 });
         let coil = before(about, &["OHMS", "OHM", "Ω", "Ω"]).unwrap_or(COIL);
         let does = if is_crystal { plates } else { Does::Resistor { ohms: coil } };
-        return (Sort::Buzzer { hertz, volts: own }, does, "loudest at a usual frequency".to_owned());
+        return (Sort::Buzzer { hertz, volts: own }, does, say!("loudest at a usual frequency"));
     }
-    let says = "whether it has a tone of its own isn't known, so it takes both, a tone or only its voltage. \
-                Its value can say it: Active buzzer 5V or Passive buzzer";
+    let says = say!("whether it has a tone of its own isn't known, so it takes both, a tone or only its voltage. \
+                Its value can say it: Active buzzer 5V or Passive buzzer");
     let hertz = khz.unwrap_or(2300.0);
-    (Sort::Either { hertz, volts: own }, Does::Resistor { ohms: own / TAKES }, says.to_owned())
+    (Sort::Either { hertz, volts: own }, Does::Resistor { ohms: own / TAKES }, says)
 }
 
 pub(crate) fn of(view: &View, part: u32) -> Option<Sounder> {

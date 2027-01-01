@@ -1,6 +1,7 @@
 //! What is broken on a board, from what a meter reads: each part that could be the cause is broken once in
 //! the simulation, and what then is at each net is compared with what was read.
 
+use ecad_say::{Said, say};
 use crate::element::Does;
 use crate::spread::Set;
 use crate::state::Other;
@@ -55,7 +56,7 @@ impl Fault {
 pub struct Case {
     pub fault: Fault,
     /// What is wrong, as a sentence without its full stop.
-    pub says: String,
+    pub says: Said,
     /// Of each net.
     pub volts: Vec<f64>,
 }
@@ -178,7 +179,7 @@ impl Bench<'_> {
     /// Breaks one part after the other. `wanted` are the supplies and other nets that are going to be
     /// measured, `off` how far each net may be off if all is right,
     /// `unplugged` the elements of inputs that have no power yet.
-    pub fn broken(&self, wanted: &[NetId], off: Vec<f64>, probes: Vec<NetId>, unplugged: &[usize]) -> Result<Cases, String> {
+    pub fn broken(&self, wanted: &[NetId], off: Vec<f64>, probes: Vec<NetId>, unplugged: &[usize]) -> Result<Cases, Said> {
         let view = self.view();
         let right = self.run_without(unplugged)?;
         let mut faults = self.faults(wanted);
@@ -199,8 +200,8 @@ impl Bench<'_> {
     }
 
     /// The board at rest while some of its inputs, by their elements, have no power.
-    pub(crate) fn run_without(&self, unplugged: &[usize]) -> Result<State, String> {
-        self.run_changed(Work::Normal, &|i| unplugged.contains(&i).then_some(NOTHING), None)
+    pub(crate) fn run_without(&self, unplugged: &[usize]) -> Result<State, Said> {
+        Ok(self.run_changed(Work::Normal, &|i| unplugged.contains(&i).then_some(NOTHING), None)?)
     }
 
     /// What could be the cause, the parts that power goes through first.
@@ -253,7 +254,7 @@ impl Bench<'_> {
     }
 
     /// The board at rest with something wrong.
-    pub(crate) fn run_broken(&self, fault: Fault, unplugged: &[usize]) -> Result<State, String> {
+    pub(crate) fn run_broken(&self, fault: Fault, unplugged: &[usize]) -> Result<State, Said> {
         if let Fault::Grounded(net) = fault {
             // What makes this supply limits its current, or switches itself off.
             let makes = |i: usize| {
@@ -266,7 +267,7 @@ impl Bench<'_> {
                 is_here.then_some(NOTHING)
             };
             let other = Other { grounded: Some(net), ..Other::of(&makes) };
-            return self.run_with(Work::Normal, false, &other, &Default::default());
+            return Ok(self.run_with(Work::Normal, false, &other, &Default::default())?);
         }
         let set = |s: &&Set| s.broken.iter().any(|b| b.0 == fault);
         let sets: Vec<(usize, f64)> = self.sets.iter().filter(set).filter_map(|s| {
@@ -302,7 +303,7 @@ impl Bench<'_> {
             }
         };
         let turned = if let Fault::Reversed(part) = fault { Some(part) } else { None };
-        self.run_with(Work::Normal, false, &Other { turned, ..Other::of(&change) }, &Default::default())
+        Ok(self.run_with(Work::Normal, false, &Other { turned, ..Other::of(&change) }, &Default::default())?)
     }
 }
 
@@ -326,34 +327,36 @@ fn enable(view: &View, part: u32) -> Option<PadRef> {
     })
 }
 
-fn says(view: &View, fault: Fault) -> String {
+fn says(view: &View, fault: Fault) -> Said {
     let name = |p: u32| view.name(p);
     match fault {
         Fault::Open(p) => match view.part_kind(p) {
-            Kind::Fuse => format!("{} has blown, or isn't soldered", name(p)),
-            Kind::Switch => format!("{} is open", name(p)),
-            Kind::Transistor => format!("{} doesn't turn on, or isn't soldered", name(p)),
-            _ => format!("{} is missing, broken or not soldered at one end", name(p)),
+            Kind::Fuse => say!("{} has blown, or isn't soldered", name(p)),
+            Kind::Switch => say!("{} is open", name(p)),
+            Kind::Transistor => say!("{} doesn't turn on, or isn't soldered", name(p)),
+            _ => say!("{} is missing, broken or not soldered at one end", name(p)),
         },
-        Fault::Shorted(p) => format!("the ends of {} are joined, maybe by solder", name(p)),
+        Fault::Shorted(p) => say!("the ends of {} are joined, maybe by solder", name(p)),
         Fault::Wrong(p, times) => {
-            let than = if times > 1.0 { format!("{} times what is drawn", three(times)) } else { format!("a {}th of what is drawn", three(1.0 / times)) };
-            format!("{} has the wrong value, about {than}", name(p))
+            let than = if times > 1.0 { say!("{} times what is drawn", three(times)) } else { say!("a {}th of what is drawn", three(1.0 / times)) };
+            say!("{} has the wrong value, about {than}", name(p))
         }
-        Fault::Swapped(a, b) => format!("{} and {} are swapped", name(a), name(b)),
-        Fault::Reversed(p) => format!("{} is the wrong way round", name(p)),
+        Fault::Swapped(a, b) => say!("{} and {} are swapped", name(a), name(b)),
+        Fault::Reversed(p) => say!("{} is the wrong way round", name(p)),
         Fault::Dead(p) => {
-            let also = match enable(view, p) {
+            let name = name(p);
+            match enable(view, p) {
                 Some(r) => {
-                    let pad = view.roles.pad(r);
-                    format!(", or its pin {} ({}) keeps it off", pad.number, view.pin(r))
+                    let (pad, pin) = (&view.roles.pad(r).number, view.pin(r));
+                    say!(
+                        "{name} makes nothing: a bad joint, turned round or broken, or its pin {pad} ({pin}) keeps it off"
+                    )
                 }
-                None => String::new(),
-            };
-            format!("{} makes nothing: a bad joint, turned round or broken{also}", name(p))
+                None => say!("{name} makes nothing: a bad joint, turned round or broken"),
+            }
         }
         Fault::Grounded(net) => {
-            format!("{} is joined to ground: solder between two pins, a broken capacitor or a part turned round", shown(view, net))
+            say!("{} is joined to ground: solder between two pins, a broken capacitor or a part turned round", shown(view, net))
         }
     }
 }

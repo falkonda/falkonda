@@ -1,5 +1,6 @@
 //! A supply as a circuit: what is between its parts and ground, and what a current makes of it.
 
+use ecad_say::{Said, say};
 use ecad_board::NetId;
 use ecad_copper::memory::{Digest, Key};
 use ecad_copper::{Loops, Plate};
@@ -400,19 +401,19 @@ impl Cause {
     }
 
     /// In a few words. `name` gives the name of a part.
-    pub fn says(self, name: &dyn Fn(u32) -> String) -> String {
+    pub fn says(self, name: &dyn Fn(u32) -> String) -> Said {
         match self {
-            Cause::Small(p) => format!("{}, which is too small there", name(p)),
-            Cause::Coil(p) => format!("the way through {}", name(p)),
-            Cause::Resists(p) => format!("the resistance of {}", name(p)),
-            Cause::Way(p) => format!("the way into {} itself", name(p)),
-            Cause::Areas => "the copper areas".to_owned(),
-            Cause::Feeds(p) => format!("what comes through {}", name(p)),
+            Cause::Small(p) => say!("{}, which is too small there", name(p)),
+            Cause::Coil(p) => say!("the way through {}", name(p)),
+            Cause::Resists(p) => say!("the resistance of {}", name(p)),
+            Cause::Way(p) => say!("the way into {} itself", name(p)),
+            Cause::Areas => say!("the copper areas"),
+            Cause::Feeds(p) => say!("what comes through {}", name(p)),
         }
     }
 
     /// Why an impedance is as high as it is, from all its causes.
-    pub fn all_say(causes: &[(Cause, f64)], name: &dyn Fn(u32) -> String) -> String {
+    pub fn all_say(causes: &[(Cause, f64)], name: &dyn Fn(u32) -> String) -> Said {
         const SEEN: f64 = 0.15;
         if let [(a, x), (b, y), ..] = causes
             && x * y < 0.0
@@ -420,19 +421,22 @@ impl Cause {
         {
             // One of them is a coil there and the other a capacitor.
             let short = |c: &Cause| match c {
-                Cause::Small(p) => name(*p),
+                Cause::Small(p) => name(*p).into(),
                 c => c.says(name),
             };
-            return format!("{} and {} ring with each other", short(a), short(b));
+            return say!("{} and {} ring with each other", short(a), short(b));
         }
-        let mut told: Vec<String> = Vec::new();
+        let mut told: Vec<Said> = Vec::new();
         for (cause, share) in causes.iter().filter(|c| c.1 > SEEN).take(3) {
-            let part = format!(" ({:.0} %)", 100.0 * share.min(1.0));
-            told.push(cause.says(name) + if *share > 0.95 { "" } else { &part });
+            let says = cause.says(name);
+            told.push(match *share > 0.95 {
+                true => says,
+                false => say!("{says} ({} %)", format!("{:.0}", 100.0 * share.min(1.0))),
+            });
         }
         match told.is_empty() {
-            true => "many things together".to_owned(),
-            false => told.join(", "),
+            true => say!("many things together"),
+            false => Said::join(told, ", "),
         }
     }
 }

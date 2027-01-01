@@ -7,7 +7,7 @@ use crate::broken::names;
 use crate::encased::color;
 use crate::theme;
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{degrees, three};
+use ecad_bench::{degrees_short, three};
 use ecad_enclosure::{About, Finding, How, Level, Matter, P, Seat, Setup, mm, turned};
 use ecad_product::{By, Cable};
 
@@ -223,7 +223,7 @@ fn warmth(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined) {
         Some(Err(why)) => return says(ui, at, y, &say!("It can’t be told: {why}. Click a part to say how much heat it makes"), theme::QUIET),
         Some(Ok(w)) => w,
     };
-    let short = |c: f64| degrees(c).replace("about ", "");
+    let short = |c: f64| degrees_short(c);
     let mut row = |ui: &mut Ui, words: Said, open: Said, inside: Said, is_head: bool| {
         let mut row = Area { y: *y, h: theme::ROW, ..at };
         *y += theme::ROW;
@@ -340,7 +340,7 @@ pub(super) fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, boa
         Some(Err(why)) => says(ui, at, y, &say!("It can’t be told: {why}"), theme::QUIET),
         Some(Ok(None)) => {}
         Some(Ok(Some(w))) => {
-            let short = |c: f64| degrees(c).replace("about ", "");
+            let short = |c: f64| degrees_short(c);
             for &(p, open, inside) in w.parts.iter().take(WARM) {
                 line(ui, at, y, code("warm part"), name(p as usize), &say!("{} in the open, {} in the case", short(open), short(inside)), None);
             }

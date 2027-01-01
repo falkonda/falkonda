@@ -110,5 +110,5 @@ fn what_a_sheet_does_not_say_is_told() {
     t.run(0.05);
     let marks = t.live.marks();
     assert_eq!(marks[0].like, Likeness::Typical);
-    assert!(marks[0].says.contains("how fast it starts"), "{}", marks[0].says);
+    assert!(marks[0].says.contains("how fast it starts"), "{:?}", marks[0].says);
 }
