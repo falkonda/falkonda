@@ -208,7 +208,7 @@ fn quote_name(name: &str) -> String {
     name.replace('/', "{slash}").replace(':', "{colon}")
 }
 
-fn field(line: &Line, number: u32, base: &str, name: &str) -> Result<String, String> {
+fn field(line: &Line, number: u32, base: &str, name: &str) -> Result<String, Said> {
     let own = match number {
         0 => "Reference",
         1 => "Value",
@@ -268,11 +268,11 @@ fn justify(across: &str, up: &str) -> String {
 }
 
 /// The unit, the body style, and the item. `None` for what we do not know.
-fn item(line: &Line) -> Result<Option<(u32, u32, String)>, String> {
-    let part = |unit: usize, style: usize| -> Result<(u32, u32), String> {
+fn item(line: &Line) -> Result<Option<(u32, u32, String)>, Said> {
+    let part = |unit: usize, style: usize| -> Result<(u32, u32), Said> {
         Ok((line.number(unit)?.max(0.0) as u32, line.number(style)?.max(0.0) as u32))
     };
-    let look = |width: usize, fill: usize| -> Result<String, String> {
+    let look = |width: usize, fill: usize| -> Result<String, Said> {
         // 0 is the usual width, and less than that means no line.
         let width = line.number(width)?;
         let fill = match line.word(fill) {
@@ -282,7 +282,7 @@ fn item(line: &Line) -> Result<Option<(u32, u32, String)>, String> {
         };
         Ok(format!("(stroke (width {}) (type solid)) (fill (type {fill}))", mm(width)))
     };
-    let points = |from: usize, count: usize| -> Result<String, String> {
+    let points = |from: usize, count: usize| -> Result<String, Said> {
         let mut out = String::from("(pts");
         for i in 0..count {
             let _ = write!(out, " (xy {} {})", line.mm(from + 2 * i)?, line.mm(from + 2 * i + 1)?);
@@ -355,7 +355,7 @@ fn item(line: &Line) -> Result<Option<(u32, u32, String)>, String> {
     }))
 }
 
-fn pin(line: &Line) -> Result<String, String> {
+fn pin(line: &Line) -> Result<String, Said> {
     let angle = match line.word(6) {
         "U" => 90,
         "L" => 180,

@@ -586,7 +586,7 @@ fn call(name: &str, mut args: Vec<(Data, Unit)>, axis: &Axis) -> Result<(Data, U
         _ => return Err(wrong(1)),
     };
     let real =
-        |a: Data, f: fn(f64) -> f64| Ok::<_, String>((a.real(name)?.map_real(f), Unit::NONE));
+        |a: Data, f: fn(f64) -> f64| Ok::<_, Said>((a.real(name)?.map_real(f), Unit::NONE));
     let count = axis.values.len();
     let all = |a: &Data| (0..count).map(|i| a.at(i)).collect::<Vec<f64>>();
     let runs = || (0..count).step_by(axis.run.max(1)).map(|at| at..(at + axis.run).min(count));

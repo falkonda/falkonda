@@ -420,7 +420,7 @@ fn says(doc: &Document, hand: &Hand, key: Option<&Said>) -> Said {
 }
 
 /// Words at a place on the board.
-fn tag(ui: &mut Ui, at: [f32; 2], name: &str, value: impl Say) {
+fn tag(ui: &mut Ui, at: [f32; 2], name: &Said, value: impl Say) {
     let strong = text(theme::SMALL, theme::TEXT).medium();
     let quiet = text(theme::SMALL, theme::QUIET);
     let first = if name.is_empty() { 0.0 } else { ui.width(name, quiet).min(150.0) + 6.0 };
@@ -654,7 +654,7 @@ impl App {
         }
 
         if let Some((area, words)) = near {
-            tag(&mut self.ui, [area.right() + 6.0, area.y + area.h / 2.0 - 10.0], "", &words);
+            tag(&mut self.ui, [area.right() + 6.0, area.y + area.h / 2.0 - 10.0], &Said::default(), &words);
         } else if let (Some([x, y]), None) = (pointer, self.drag)
             && let Some(net) = self.pointer.and_then(|p| self.net_at(&doc, p))
             && live.probes.iter().all(|p| p.net != net || p.at.is_none())

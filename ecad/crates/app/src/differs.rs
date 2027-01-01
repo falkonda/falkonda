@@ -585,7 +585,7 @@ impl App {
         };
         match done {
             Ok(words) => {
-                let listed = self.differs.found.iter().flatten().map(|c| c.name.clone().into()).collect();
+                let listed = self.differs.found.iter().flatten().map(|c| c.name.english().to_owned()).collect();
                 self.differs.note = Some(Note { listed, ..joined.note });
                 self.after_change();
                 self.tell(words.to_owned(), false);
@@ -596,7 +596,7 @@ impl App {
 
     /// What both changed otherwise, after two were put together.
     pub fn both_changed(&self) -> Vec<String> {
-        self.differs.unsettled().iter().map(|c| String::from(clash(c))).collect()
+        self.differs.unsettled().iter().map(|c| clash(c).english().to_owned()).collect()
     }
 
     /// Picks out the shapes of what differs, on the sheet that is shown now.

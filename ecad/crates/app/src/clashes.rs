@@ -303,8 +303,8 @@ fn name_of(doc: &Document, node: NodeId) -> Option<(NodeId, Said)> {
             return Some((f.node, say!("the edge")));
         }
     }
-    let of = |what: Said, net: NetId| match doc.net_shown(net).as_str() {
-        "" => what,
+    let of = |what: Said, net: NetId| match doc.net_shown(net) {
+        net if net.is_empty() => what,
         net => say!("{what} of {net}"),
     };
     let track = board.tracks.iter().find(|t| t.node == node).map(|t| of(say!("a track"), t.net));

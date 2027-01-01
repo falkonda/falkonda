@@ -169,7 +169,7 @@ const MOST_FIVE: f64 = 2.8;
 const AMBIENT: f64 = 40.0;
 
 fn best(input: (f64, f64), output: f64, current: f64) -> Result<Offer, String> {
-    ready::offers(Supply { input, output, current, ambient: AMBIENT }, Wish::Balanced).map(|o| o.into_iter().next().expect("at least one")).map_err(String::from)
+    ready::offers(Supply { input, output, current, ambient: AMBIENT }, Wish::Balanced).map(|o| o.into_iter().next().expect("at least one")).map_err(|e| e.english().to_owned())
 }
 
 /// The supply that works down to the lowest voltage of a cell, and that voltage.
@@ -351,7 +351,7 @@ fn carry_out(design: &mut Design, pieces: Vec<Piece>, given: &[Given], legs: &Le
             Ok(())
         })?;
         let title = design.page(0).sheets.iter().find(|s| s.node == put.symbol).map(|s| s.name.clone()).unwrap_or_default();
-        out.push(((title, piece.ready.summary.into()), notes, piece.ready.check.into_iter().map(String::from).collect()));
+        out.push(((title, piece.ready.summary.english().to_owned()), notes, piece.ready.check.iter().map(|c| c.english().to_owned()).collect()));
     }
     let mut words = String::from("Pins of the processor, for the program");
     for g in given {

@@ -1785,7 +1785,7 @@ impl App {
     pub fn wrong_with_footprint(&self) -> Option<Vec<String>> {
         let desk = self.pad_desk.as_ref()?;
         let open = desk.open.as_ref()?;
-        Some(desk.why.iter().cloned().map(String::from).chain(open.mistakes.iter().map(|m| m.text.english().to_owned())).collect())
+        Some(desk.why.iter().map(|w| w.english().to_owned()).chain(open.mistakes.iter().map(|m| m.text.english().to_owned())).collect())
     }
 
     /// Where a place of the open footprint is on screen, in pixels.

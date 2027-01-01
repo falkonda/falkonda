@@ -1458,9 +1458,9 @@ impl Trials {
         rows.extend(self.all.iter().map(|t| {
             let pin = t.noticed.as_ref().map(|(p, pin)| format!("{} pin {pin}", name(*p)));
             vec![
-                name(t.part), board.footprints[t.part as usize].value().to_owned(), t.what.clone().into(), t.level.says().into(), t.happens.clone().into(),
+                name(t.part), board.footprints[t.part as usize].value().to_owned(), t.what.english().to_owned(), t.level.says().english().to_owned(), t.happens.english().to_owned(),
                 names(&t.harmed), t.hottest.map(|h| name(h.0)).unwrap_or_default(), t.hottest.map(|h| if h.1 > BURNS { code("over 300").to_owned() } else { format!("{:.0}", h.1) }).unwrap_or_default(),
-                if t.found.is_by_test() { "yes" } else { "no" }.to_owned(), self.finds(t).into(), pin.unwrap_or_default(), String::new(),
+                if t.found.is_by_test() { "yes" } else { "no" }.to_owned(), self.finds(t).english().to_owned(), pin.unwrap_or_default(), String::new(),
             ]
         }));
         rows.extend(self.skipped.iter().map(|(p, why)| {

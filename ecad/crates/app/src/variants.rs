@@ -376,7 +376,7 @@ impl App {
     /// What the list of variants offers.
     pub fn offered_variants(&self) -> Vec<String> {
         let Some(v) = &self.variants else { return Vec::new() };
-        v.found.iter().map(|d| v.words(d).0.into()).collect()
+        v.found.iter().map(|d| v.words(d).0.english().to_owned()).collect()
     }
 
     fn do_with_variant(&mut self, mut v: Variants, deed: Deed) {

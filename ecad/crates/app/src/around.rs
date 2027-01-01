@@ -574,7 +574,7 @@ impl App {
     /// What is offered for the selected chips.
     pub fn offers_around(&self) -> Vec<String> {
         match self.known_around().map(|k| &k.found) {
-            Some(Found::Parts(all)) => all.iter().map(|a| name(&a.0).into()).collect(),
+            Some(Found::Parts(all)) => all.iter().map(|a| name(&a.0).english().to_owned()).collect(),
             Some(Found::Links(all)) => all.iter().map(|l| l.name.clone()).collect(),
             None => Vec::new(),
         }

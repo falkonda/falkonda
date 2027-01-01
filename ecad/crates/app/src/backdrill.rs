@@ -40,8 +40,8 @@ impl Found {
         self.layers.iter().find(|n| n.0 == layer).map_or_else(|| Said::name(layer.name()), |n| n.1.clone())
     }
 
-    fn net(&self, net: NetId) -> String {
-        crate::facts::connected(&self.nets[net.0 as usize]).into_owned()
+    fn net(&self, net: NetId) -> Said {
+        crate::facts::connected(&self.nets[net.0 as usize])
     }
 }
 
@@ -335,9 +335,9 @@ fn left(found: &Found) -> Vec<(Said, Said)> {
                 let words = say!("{}: {what} on {}", found.net(s.net), found.layer(*l));
                 (say!("no room, as other copper is too close to the drill"), words)
             }
-            Verdict::Pair(_) => (say!("the other line of the pair has no room, and both have to be alike"), Said::name(found.net(s.net))),
-            Verdict::NoGain(..) => (say!("calculated, and the signal gets no better by it"), Said::name(found.net(s.net))),
-            Verdict::NoDepth => (say!("the next layer is too close for a drill to stop in between"), Said::name(found.net(s.net))),
+            Verdict::Pair(_) => (say!("the other line of the pair has no room, and both have to be alike"), found.net(s.net)),
+            Verdict::NoGain(..) => (say!("calculated, and the signal gets no better by it"), found.net(s.net)),
+            Verdict::NoDepth => (say!("the next layer is too close for a drill to stop in between"), found.net(s.net)),
         };
         let own = all.entry(why).or_default();
         own.0 += 1;

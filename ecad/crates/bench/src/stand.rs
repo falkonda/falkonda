@@ -681,8 +681,9 @@ impl Builder<'_> {
                 self.add(part, does, [plus, minus, output, high, low]);
             }
         }
-        let what = if is_open.is_some() { "comparators" } else { "amplifiers" };
-        self.say(part, Grade::Known, say!("ideal {what} that take {}", crate::amps(normal)));
+        let takes = Said::measure(crate::amps(normal));
+        let does = if is_open.is_some() { say!("ideal comparators that take {takes}") } else { say!("ideal amplifiers that take {takes}") };
+        self.say(part, Grade::Known, does);
     }
 }
 

@@ -555,7 +555,7 @@ impl Sizes {
     }
 
     /// The colour of a class, for the board and the schematic. `None` is that of all others.
-    pub fn set_color(&mut self, class: &str, color: Option<[u8; 3]>) -> Result<(), String> {
+    pub fn set_color(&mut self, class: &str, color: Option<[u8; 3]>) -> Result<(), Said> {
         let class = self.class_mut(class)?;
         // As KiCad writes it. What is seen through entirely is no colour.
         let text = color.map_or("rgba(0, 0, 0, 0.000)".to_owned(), |[r, g, b]| format!("rgb({r}, {g}, {b})"));

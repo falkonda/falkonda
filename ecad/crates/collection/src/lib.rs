@@ -115,7 +115,7 @@ impl Collection {
         std::fs::create_dir_all(to)?;
         ecad_save::write(to.join(&name), &shared.bytes)?;
         ecad_save::write(to.join(NEWEST), format!("{name}\n"))?;
-        Ok((name, shared.notes.into_iter().map(String::from).collect()))
+        Ok((name, shared.notes.into_iter().map(|n| n.english().to_owned()).collect()))
     }
 
     /// 3D files are named from where the collection is, not from where it was on this computer.

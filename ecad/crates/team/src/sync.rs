@@ -441,7 +441,7 @@ impl Team {
                 let turned = winner == Winner::Theirs;
                 let clash = |c: ecad_merge::Clash| {
                     let (stays, other) = if turned { (c.theirs, c.mine) } else { (c.mine, c.theirs) };
-                    Clash { what: c.what.into(), stays: stays.into(), other: other.into() }
+                    Clash { what: c.what.english().to_owned(), stays: stays.english().to_owned(), other: other.english().to_owned() }
                 };
                 let mut all: Vec<Clash> = m.clashes.into_iter().map(clash).collect();
                 if base.is_empty() {
@@ -528,7 +528,7 @@ impl Team {
 /// Two parts of one name that were made apart, of which one stays.
 /// The ledger is shared, maybe with people of another language, so it is written in one.
 fn in_english(words: Vec<Said>) -> Vec<String> {
-    words.into_iter().map(String::from).collect()
+    words.into_iter().map(|w| w.english().to_owned()).collect()
 }
 
 fn whole(mine: &Change, theirs: &Change, turned: bool) -> Clash {

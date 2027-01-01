@@ -172,7 +172,7 @@ pub fn notes(board: &Board, size: Option<[f64; 2]>, is_chosen: bool) -> Vec<Stri
         (None, Some(d)) => out.push(format!("Smallest hole {d} mm.")),
         (None, None) => {}
     }
-    out.extend(Pressing::of(board).says().map(String::from).map(|s| if s.ends_with('.') { s } else { format!("{s}.") }));
+    out.extend(Pressing::of(board).says().map(|s| s.english().to_owned()).map(|s| if s.ends_with('.') { s } else { format!("{s}.") }));
     if word("edge_plating").as_deref() == Some("yes") {
         out.push("The edge of the board gets copper.".to_owned());
     }

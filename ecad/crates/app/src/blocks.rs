@@ -195,7 +195,7 @@ impl App {
     /// What the list of blocks offers.
     pub fn offered_blocks(&self) -> Vec<String> {
         let Some(b) = &self.blocks else { return Vec::new() };
-        b.found.iter().map(|d| b.words(d).0.into()).collect()
+        b.found.iter().map(|d| b.words(d).0.english().to_owned()).collect()
     }
 
     /// Draws a supply that makes one voltage out of another, for a usual current.

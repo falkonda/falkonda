@@ -604,8 +604,8 @@ impl Document {
     }
 
     /// A net as people read it.
-    pub(crate) fn net_shown(&self, n: NetId) -> String {
-        crate::facts::connected(self.net_name(n)).into_owned()
+    pub(crate) fn net_shown(&self, n: NetId) -> Said {
+        crate::facts::connected(self.net_name(n))
     }
 
     /// The net with this name, as it is read.

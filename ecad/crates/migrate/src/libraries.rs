@@ -88,7 +88,7 @@ pub fn bring(
             footprints: read.found.footprints.len(),
             without_footprint: missing,
             left_out: std::mem::take(&mut read.found.left_out),
-            notes: std::mem::take(&mut read.found.notes).into_iter().map(String::from).collect(),
+            notes: std::mem::take(&mut read.found.notes).into_iter().map(|n| n.english().to_owned()).collect(),
             copy_of: None,
         });
     }

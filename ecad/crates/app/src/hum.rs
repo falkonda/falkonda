@@ -107,8 +107,8 @@ fn ripple(ui: &mut Ui, area: Area, y: &mut f32, ripple: &Ripple, name: &str) {
     trace.iter().for_each(|p| (low, high) = (p[1].min(low), p[1].max(high)));
     let along = [0.0, TURNS as f64 * turn];
     let spare = SPARE * (high - low).max(1e-6);
-    let about = if ripple.is_guess { "about " } else { "" };
-    let words = say!("{name} switches at {about}{}", hertz(ripple.hertz));
+    let hertz = hertz(ripple.hertz);
+    let words = if ripple.is_guess { say!("{name} switches at about {hertz}") } else { say!("{name} switches at {hertz}") };
     // Two digits are enough beside a guess, and fit.
     let digit = 10f64.powf((high - low).max(1e-9).log10().floor() - 1.0);
     let level = |v: f64| (v, volts((v / digit).round() * digit), theme::PANEL_EDGE);

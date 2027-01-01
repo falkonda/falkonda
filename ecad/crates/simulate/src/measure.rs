@@ -296,7 +296,7 @@ impl Measure {
     pub fn take(&self, record: &Record) -> Result<(f64, Unit), Said> {
         let curve = |signal: &str| {
             let curve = record.curve(signal).ok_or_else(|| say!("`{signal}` is not known"))?;
-            Ok::<_, String>((curve, values(curve)))
+            Ok::<_, Said>((curve, values(curve)))
         };
         let axis = &record.axis;
         let find = |event: &Event| -> Result<f64, Said> {

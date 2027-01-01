@@ -133,7 +133,7 @@ pub(crate) struct Moving {
 impl Moving {
     fn new(doc: &Document, found: Editable, copy: bool, follow: bool) -> Moving {
         let title = match found.targets.as_slice() {
-            [one] => Said::from(doc.brief(*one)),
+            [one] => doc.brief(*one),
             all => say!("{} things", all.len()),
         };
         if let Some(pages) = &doc.pages {

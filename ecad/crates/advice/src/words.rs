@@ -42,7 +42,7 @@ fn wrong(board: &Board, roles: &Roles) -> Vec<Tip> {
         let tip = at.into_iter().fold(tip, Tip::at);
         let mut moved = board.clone();
         let mut is_good = false;
-        let tried = moved.edit(say!("Move"), |e| {
+        let tried = moved.edit("Move", |e| {
             is_good = straighten(e, &s)?;
             Ok(())
         });

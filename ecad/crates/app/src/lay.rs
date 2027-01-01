@@ -1244,7 +1244,7 @@ impl App {
     /// Width and height of each layout to choose from.
     pub fn layout_sizes(&self) -> Vec<String> {
         let all = self.layouts.choice.iter().flat_map(|c| &c.all);
-        all.map(|l| say!("{:.0} × {:.0} mm", l.size[0], l.size[1]).into()).collect()
+        all.map(|l| say!("{:.0} × {:.0} mm", l.size[0], l.size[1]).english().to_owned()).collect()
     }
 
     /// Whether the search for a better layout came to its end by itself, for tests.
@@ -1255,7 +1255,7 @@ impl App {
     /// What is said about the search for a better layout, for tests. Nothing if there is none.
     pub fn layouts_search(&self) -> Option<[String; 2]> {
         let trial = self.layouts.choice.as_ref()?.trial.as_ref()?;
-        Some(words_of_search(&trial.watch, None).map(String::from))
+        Some(words_of_search(&trial.watch, None).map(|w| w.english().to_owned()))
     }
 
     /// What is said about each layout, for tests and trials without a screen.
@@ -1270,7 +1270,7 @@ impl App {
                 0 => Said::default(),
                 n => say!(", {n} on the back"),
             };
-            say!("{w:.0} × {h:.0} mm{}{back} [{}]", tracks.unwrap_or_default(), wrong.join("; ")).into()
+            say!("{w:.0} × {h:.0} mm{}{back} [{}]", tracks.unwrap_or_default(), wrong.join("; ")).english().to_owned()
         };
         self.layouts.choice.iter().flat_map(|c| &c.all).map(word).collect()
     }

@@ -188,7 +188,7 @@ pub fn find(
                     .filter(|&&i| matches!(doc.item(i).source, ecad_scene::Source::Pad { .. }));
                 let entry = Entry {
                     kind: say!("Net"),
-                    title: Said::name(doc.net_shown(net)),
+                    title: doc.net_shown(net),
                     also: Said::default(),
                     note: match pads.count() {
                         1 => say!("1 pad"),
@@ -331,7 +331,7 @@ fn on_pages(doc: &Document, pages: &Pages, query: &str, found: &mut Vec<(i32, En
             });
             let entry = Entry {
                 kind: if net.members.is_empty() { say!("Net") } else { say!("Bus") },
-                title: Said::name(doc.net_shown(NetId(i))),
+                title: doc.net_shown(NetId(i)),
                 also: Said::default(),
                 note: match (pins.count(), net.members.len()) {
                     (_, n) if n > 0 => say!("{n} nets"),

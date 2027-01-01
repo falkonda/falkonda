@@ -370,7 +370,7 @@ impl App {
     /// at. `None` if that window is closed.
     pub fn new_part(&self) -> Option<Result<Vec<String>, Said>> {
         let new = Some(&self.new_part).filter(|n| n.open)?;
-        Some(new.missing().map_or_else(|| Ok(new.hints().into_iter().map(String::from).collect()), |why| Err(why.into())))
+        Some(new.missing().map_or_else(|| Ok(new.hints().iter().map(|h| h.english().to_owned()).collect()), |why| Err(why.into())))
     }
 
     /// Has the symbol pictured in the background.

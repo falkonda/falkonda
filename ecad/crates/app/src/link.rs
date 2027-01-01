@@ -1,5 +1,6 @@
 //! Leads from a board to its schematic and back: what is selected on one, looked up on the other.
 
+use ecad_say::Said;
 use crate::document::{Document, Goal, Target};
 use crate::pages::{Owner, Pages, What};
 use ecad_board::Board;
@@ -44,7 +45,7 @@ impl Pairs {
 }
 
 /// What the selection of one is on the other, and how much of it is not there.
-pub(crate) fn across(from: &Document, to: &Document) -> (Vec<Goal>, Vec<String>) {
+pub(crate) fn across(from: &Document, to: &Document) -> (Vec<Goal>, Vec<Said>) {
     let mut goals = Vec::new();
     let mut missing = Vec::new();
     let pairs = match (&from.pages, &to.pages) {

@@ -85,7 +85,7 @@ impl Document {
         let [one] = *self.selection.as_slice() else { return None };
         let unit = crate::facts::Unit::Millimetre;
         let words = match one {
-            Target::Net(n) => self.net_shown(n).rsplit('/').next().unwrap_or_default().to_owned(),
+            Target::Net(n) => self.net_shown(n).english().rsplit('/').next().unwrap_or_default().to_owned(),
             _ => {
                 let label = self.setting(one, &Setting::Words, unit);
                 if label.is_empty() { self.setting(one, &Setting::Value, unit) } else { label }

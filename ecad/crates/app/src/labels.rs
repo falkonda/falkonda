@@ -133,7 +133,8 @@ impl App {
                     along = self.camera.way_on_screen([sin, cos]);
                 }
                 let along = upright(along);
-                let net = &*connected(short(doc.net_name(p.net)));
+                let net = connected(short(doc.net_name(p.net)));
+                let net = net.english();
                 let (f, i) = n.index;
                 let lit = selected.contains(&Target::Part(f))
                     || doc.pad_item(f, i).is_some_and(|i| selected.contains(&Target::Item(i)));
@@ -222,7 +223,8 @@ impl App {
             let Some((a, b)) = inside(on(track.start), on(track.end), screen) else { continue };
             let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
             let length = dx.hypot(dy);
-            let name = &*connected(short(doc.net_name(track.net)));
+            let name = connected(short(doc.net_name(track.net)));
+            let name = name.english();
             let item = doc.first_track + n.index.0;
             let moves = self.moving.as_ref().filter(|m| !m.copy);
             let is_moved = |items: &[u32]| items.binary_search(&item).is_ok();

@@ -92,7 +92,7 @@ impl Report {
     /// Notes with the same text become one that lists all its items. A text that is no [`Said`] stands in a `word!`.
     pub fn item(&mut self, level: Level, text: impl Into<Said>, item: impl Into<Item>) {
         let (text, Item(item)): (Said, Item) = (text.into(), item.into());
-        let text = if text.is_plain() { Said::known(String::from(text)) } else { text };
+        let text = if text.is_plain() { Said::known(text.english().to_owned()) } else { text };
         let at = self.notes.iter().position(|n| n.level == level && n.text == text);
         let at = at.unwrap_or_else(|| {
             self.notes.push(Note { level, text, items: Vec::new() });

@@ -81,11 +81,11 @@ pub(crate) fn on_board(kind: OnBoard) -> Said {
 }
 
 /// The net that a report names with an item, as in "Track [GND] on F.Cu, length 3.2 mm".
-pub(crate) fn net_in(name: &str) -> Option<String> {
+pub(crate) fn net_in(name: &str) -> Option<Said> {
     let (_, after) = name.split_once(" [")?;
     let ends = ["] on ", "] of ", "]"];
     let (net, _) = ends.iter().find_map(|end| after.split_once(end))?;
-    (net != "<no net>").then(|| connected(net).into_owned())
+    (net != "<no net>").then(|| connected(net))
 }
 
 /// What a report calls an item, as one would say it: "Symbol U2 Pin 5 [VIN, Power input, Line]" is
@@ -138,7 +138,7 @@ pub(crate) fn item(name: &str) -> Said {
         let part = after.strip_prefix("of ").unwrap_or(&after);
         let part = part.split(" on ").next().unwrap_or(part);
         let number = before.trim();
-        let net = if net == "<no net>" { say!("not connected") } else { Said::name(connected(&net).into_owned()) };
+        let net = if net == "<no net>" { say!("not connected") } else { connected(&net) };
         let pad = if number.is_empty() { say!("a pad") } else { say!("pad {number}") };
         // A net that is named after this very pad says nothing more.
         if net.english().strip_prefix(part).is_some_and(|n| n.starts_with(" pin ") && n.ends_with(&format!("({number})"))) {
@@ -220,7 +220,7 @@ fn drawn(name: &str) -> Said {
         "<no net>" if of_net => say!("{what} without a net"),
         "" | "<no net>" => what,
         net if net.starts_with("unconnected-(") => what,
-        net => what.then(Said::name(connected(net).into_owned()), " "),
+        net => what.then(connected(&net), " "),
     };
     if after.is_empty() { what } else { what.then(after, " ") }
 }

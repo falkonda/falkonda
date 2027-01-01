@@ -738,7 +738,7 @@ impl App {
         let mut names = Vec::new();
         if let Some((shown, left)) = nets {
             let list = |nets: &[NetId]| {
-                let all = Said::join(nets.iter().take(NAMES).map(|&n| doc.net_said(n)), ", ");
+                let all = Said::join(nets.iter().take(NAMES).map(|&n| doc.net_shown(n)), ", ");
                 match nets.len().saturating_sub(NAMES) {
                     0 => all,
                     more => say!("{all} and {more} more"),

@@ -120,13 +120,13 @@ fn sorted(mut all: Vec<Change>) -> Vec<Change> {
         }
         let at = *known.entry((c.did, c.words.clone(), c.only_looks)).or_insert(out.len());
         if at == out.len() {
-            out.push((c.clone(), vec![c.name.into()]));
+            out.push((c.clone(), vec![c.name.english().to_owned()]));
         } else {
             let (first, names) = &mut out[at];
             first.count += 1;
             first.old.extend(c.old);
             first.new.extend(c.new);
-            names.push(c.name.into());
+            names.push(c.name.english().to_owned());
         }
     }
     for (c, names) in out.iter_mut().filter(|c| !c.1.is_empty()) {

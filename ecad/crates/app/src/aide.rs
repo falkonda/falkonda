@@ -168,7 +168,7 @@ pub struct Aide {
     door: Option<Door>,
     /// What the door was last told to be for.
     is_for: Option<(PathBuf, bool, bool)>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     guests: Vec<Guest>,
     /// Names of programs that may work on this design.
     allowed: HashSet<String>,
@@ -482,7 +482,7 @@ impl App {
         };
         // It is tried once for each design, not with every picture.
         self.aide.is_for = Some(is_for);
-        self.aide.trouble = done.err().map(|e| crate::unread::unwritten(&e).into());
+        self.aide.trouble = done.err().map(|e| crate::unread::unwritten(&e));
     }
 
     pub(crate) fn look_at_aide(&mut self) {
@@ -970,7 +970,7 @@ impl App {
         };
         let selected = &doc.selection;
         if !selected.is_empty() {
-            let names: Vec<String> = selected.iter().take(NAMED).map(|t| doc.brief(*t)).collect();
+            let names: Vec<String> = selected.iter().take(NAMED).map(|t| doc.brief(*t).english().to_owned()).collect();
             let more = selected.len().saturating_sub(NAMED);
             let more = if more > 0 { format!(" and {more} more") } else { String::new() };
             out += &format!("Selected there (`selected` in scripts): {}{more}.\n", names.join("; "));
