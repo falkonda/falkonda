@@ -38,7 +38,7 @@ into one, and `Alt Up` leaves it.
 
 ### Where else is this net on the sheet?
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Click a wire or a label. Thin lines lead to all other places on the sheet that belong to it by name alone. **Ratsnest** (`K`) shows these lines for every
 signal, and hides them again. Supplies such as ground show theirs only while they are selected.
@@ -97,7 +97,7 @@ The parts list, the positions for the factory and the pictures go by the variant
 
 ## Two nets as a pair
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 USB, CAN, Ethernet and other fast signals run over two lines that belong together. Say so in the schematic, and the autorouter lays them side by side.
 
@@ -108,7 +108,7 @@ Falkonda names them alike, such as `USB_P` and `USB_N`, and changes every label 
 
 ## Grounds that meet at one place
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Two grounds are joined by a small part made of copper](../pictures/net-tie.webp)
 
@@ -124,7 +124,7 @@ The net tie is a small part made of copper. The nets touch in it and nowhere els
 
 ## Names of buses
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 `D[0..7]` stands for eight nets. Falkonda knows shorter names than KiCad: `D[0..3]_P`, `L[0..3]{+ -}` for four pairs, or `M[0..1]_[0..3]`. While you type
 you see which nets they are. In the file they are written out, so KiCad reads them.
@@ -138,7 +138,7 @@ you see which nets they are. In the file they are written out, so KiCad reads th
 
 ### Numbers of parts and order of pages
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 - **Annotate** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first one on sheet 2. New parts go on in the
   style that a design has.

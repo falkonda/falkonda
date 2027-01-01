@@ -77,7 +77,7 @@ The older ones:
 - `way-of-a-board.md` shows how the pages fit together, and when to go back. The order of the menu is the order of the work.
 - Commands stand at the end of a page, below "As a command". Lines of at most 82 characters: a longer explanation stands above its command.
 - `all-tools.md` names each tool of the window and `commands.md` each command. The test `every_tool_and_command_is_in_a_guide` says what is missing.
-- **What the released version can not do yet** has the line `*Comes after 0.8.0.*` below its heading, or `*After 0.8.0*` at the end of a row of
+- **What the released version can not do yet** has the line `*Comes after 0.8.1.*` below its heading, or `*After 0.8.1*` at the end of a row of
   a table, with the number of the last version that lacks it. The website shows both as a small mark. When the version after that one is out: `grep -rn "0.8.0" docs/guide` and take them away.
 - The first page of the website shows a card for each page: the words come from the tables of `../docs/guide/README.md`, the picture is the first one of the page.
 

@@ -125,11 +125,11 @@ those that must make room.
 **When you need it:** below an antenna, first of all. Copper there makes the radio deaf. Then around screw heads, and below parts that must not touch
 anything.
 
-**Is the shape drawn already?** After 0.8.0 you can select lines, circles or arcs and take **Keepout from drawings** in the search (`Ctrl K`). They become such an area.
+**Is the shape drawn already?** After 0.8.1 you can select lines, circles or arcs and take **Keepout from drawings** in the search (`Ctrl K`). They become such an area.
 
 ## Slots
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Two clicks make a slot, and a number makes it wider](../pictures/slot.webp)
 
@@ -163,7 +163,7 @@ Boards of KiCad 7 and older can't say what wants teardrops. Save them once in a 
 
 ## Square track ends
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 A track ends round. An antenna or a wide track sometimes has to end exactly at a line. Select it and tick **Square ends** at the right.
 
@@ -183,11 +183,11 @@ and the others go by it. If a part lies on another one afterwards, or a track fi
 
 In a schematic the same buttons line up symbols, with their wires.
 
-**Align to grid**, the button after them, brings each selected part to the next point of the grid, also a single one. It comes after 0.8.0.
+**Align to grid**, the button after them, brings each selected part to the next point of the grid, also a single one. It comes after 0.8.1.
 
 ## Push parts aside
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![A capacitor goes where a resistor is, and the resistor makes room](../pictures/push-aside.webp)
 
@@ -203,11 +203,11 @@ takes both back.
 
 ## Grid, and the way you look at the board
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 - **Snap and grid:** click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to its points, and to pads, ends and
   middles of lines. Hold `Alt` to leave both off for a moment. In the schematic it also has **Moving never joins two nets**: a part that would touch a
-  foreign wire goes back to where it was. *After 0.8.0*
+  foreign wire goes back to where it was. *After 0.8.1*
 - **Rotate view** (`Alt R`) shows the board a quarter further round, as if you turned your head. Nothing on the board changes. Arrow keys go by what you see.
   Four times brings it back.
 

@@ -38,7 +38,7 @@ They are in the folder `fabrication` beside your board:
 | `….d356` | test points: which places have to be connected |
 
 **More columns for the assembly house:** below the list of files, tick fields of your parts such as *Tolerance* or *MPN*. They become columns of the positions,
-so nobody takes a 1 % resistor for a 0.1 % one. *After 0.8.0*
+so nobody takes a 1 % resistor for a 0.1 % one. *After 0.8.1*
 
 Each assembly variant gets a list of positions and of parts of its own, with its name in the name of the file.
 

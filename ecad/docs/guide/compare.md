@@ -21,7 +21,7 @@ You changed a lot and want to know what. Or two people worked on the same board,
 
 ## Compare it with what the factory got
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Is the board that lies here the one that was ordered?
 

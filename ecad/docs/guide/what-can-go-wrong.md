@@ -65,7 +65,7 @@ rest: what a program does, tracks that burn, and what a dying part does to other
 
 ## How long the battery lasts
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Battery life: days, what would help and what empties the battery](../pictures/battery-life.webp)
 

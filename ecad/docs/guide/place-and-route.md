@@ -52,7 +52,7 @@ for which connections, and roughly what that costs. **The same with normal vias*
 
 ## What disturbs what
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Some parts don't like each other. The placement keeps them apart by itself:
 
@@ -90,7 +90,7 @@ more vias*, or that yours is still the best.
 
 ## Lamps, buttons and other equal parts
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![The tool Pattern on a round lamp](../pictures/pattern-lamp.webp)
 
@@ -110,7 +110,7 @@ As a command: `ecad pattern lamp.kicad_pcb rings 12 6 across 45 --route`.
 
 ## A board on aluminium
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![A finished round lamp: each string has its own third of the board, and copper covers all of it](../pictures/aluminium-lamp.webp)
 

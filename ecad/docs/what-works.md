@@ -18,7 +18,7 @@
 | **Import** | Altium, Eagle, EasyEDA (Standard and Pro), Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD, LTspice with its simulation, KiCad back to version 4, and Gerber files, drill files and ODB++ |
 | **Boards that bend** | Rigid boards with flexible parts, and boards of film with stiffeners: drawn on the board, checked for radius, holes and tracks, folded in 3D and as STEP with what is in the way, and in the factory files |
 | **Several boards** | One product of several boards: which plug goes to which, over which cable, what is wrong between them, all of them in 3D with what is in the way, a new board that fits the plugs of another one, and all files in one go |
-| **Factory** | Gerbers, drill files, part positions, parts list, electrical test, PDF, which factories can make the board, several boards on one sheet, and a page for soldering by hand (after 0.8.0) |
+| **Factory** | Gerbers, drill files, part positions, parts list, electrical test, PDF, which factories can make the board, several boards on one sheet, and a page for soldering by hand (after 0.8.1) |
 | **Earlier versions** | What each save replaces is kept, and comes back with one click or `ecad earlier`. What has changed is told in words and shown in colours, also against git or another file, with what the board does differently: volts, heat, start, lights and fast signals, and the work of two people is put together |
 | **Automation** | Scripts in [PartScript](https://github.com/falkonda/PartScript), and a server (MCP) and a [skill](https://github.com/falkonda/falkonda/blob/main/ecad/.agents/skills/ecad/SKILL.md) for language models |
 

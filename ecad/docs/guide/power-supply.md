@@ -38,7 +38,7 @@ Afterwards try it: `F10` says [how warm it gets](power-and-heat.md), and [the no
 
 ## Does it stay calm?
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 A switched supply measures its own output and corrects it. If it corrects too hard, it swings when the load jumps. *Simulate → Loop stability* looks at each
 switched supply in your schematic, also at those that you drew yourself.
@@ -56,7 +56,7 @@ Against seven loops that others measured it was off by 15 % in frequency and 6°
 
 - All numbers are worked out from the data sheets of the makers. The coil is taken as a usual one of its size, so compare the one that you buy with the
   two limits that stand there.
-- An input that can be above and below the output, such as one lithium cell to 3.3 V, and currents up to 6 A come after 0.8.0. So does the word `quiet` for a linear
+- An input that can be above and below the output, such as one lithium cell to 3.3 V, and currents up to 6 A come after 0.8.1. So does the word `quiet` for a linear
   supply behind a switched one, which leaves about a tenth of the ripple or less.
 - The ripple is best for comparing two supplies. A real one can have three times as much, as switching adds spikes that are not in it.
 - Ten designs of the makers were worked out again, and the efficiency was 1.5 points off at most. None was built and measured by us.
