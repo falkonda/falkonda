@@ -43,7 +43,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     crate::files::keep_pages(&design);
     for (i, (path, page)) in design.pages.iter().enumerate() {
         if design.is_used(i) {
-            std::fs::write(path, page.doc.write(Default::default()))?;
+            ecad_save::write(path, page.doc.write(Default::default()))?;
         }
     }
     println!("made {} with {} blocks: {}", schematic.display(), drawn.blocks.len(), wanted.text());
@@ -51,7 +51,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     tell(&drawn);
     if program {
         let file = schematic.with_file_name("main.py");
-        std::fs::write(&file, list::program(&wanted, &drawn))?;
+        ecad_save::write(&file, list::program(&wanted, &drawn))?;
         println!("{} tries everything on the board: `ecad live BOARD` runs it", file.display());
     }
     if make {
