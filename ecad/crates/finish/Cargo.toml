@@ -33,6 +33,7 @@ ecad-paper.workspace = true
 ecad-pattern.workspace = true
 ecad-poly.workspace = true
 ecad-project.workspace = true
+ecad-lamp.workspace = true
 ecad-library.workspace = true
 ecad-metal.workspace = true
 ecad-repeat.workspace = true

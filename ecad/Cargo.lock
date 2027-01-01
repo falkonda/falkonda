@@ -1088,6 +1088,7 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-lamp",
  "ecad-pattern",
  "ecad-poly",
  "ecad-project",
@@ -1796,6 +1797,7 @@ dependencies = [
  "ecad-heat",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
  "ecad-metal",
  "ecad-panel",
@@ -1970,6 +1972,21 @@ dependencies = [
 [[package]]
 name = "ecad-keys"
 version = "0.2.0"
+
+[[package]]
+name = "ecad-lamp"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-pattern",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
 
 [[package]]
 name = "ecad-legacy"

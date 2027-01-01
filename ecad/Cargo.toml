@@ -108,6 +108,7 @@ ecad-roles = { path = "crates/roles" }
 ecad-keys = { path = "crates/keys" }
 ecad-arrange = { path = "crates/arrange" }
 ecad-pattern = { path = "crates/pattern" }
+ecad-lamp = { path = "crates/lamp" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
 ecad-intent = { path = "crates/intent" }

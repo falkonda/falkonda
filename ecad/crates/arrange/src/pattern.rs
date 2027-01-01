@@ -210,7 +210,33 @@ pub(crate) fn spread(board: &Board, all: &[Wanted], parts: &[Part], area: &PolyS
             is_asked: w.group.is_asked,
         });
     }
+    if let ([w], 1) = (all, out.len()) {
+        places.extend(companions(board, w, &places, parts, area, corner, options));
+    }
     (out, places)
+}
+
+/// Places for all parts besides the lights of a simple lamp. Nothing if it is none.
+fn companions(board: &Board, w: &Wanted, places: &HashMap<usize, Wish>, parts: &[Part], area: &PolySet, corner: Vec2, options: &Options) -> Vec<(usize, Wish)> {
+    let lights = &w.group.parts;
+    if options.only.is_some() || options.both_sides || lights.iter().any(|i| parts[*i].kind != Kind::Led) {
+        return Vec::new();
+    }
+    let pose = |i: &usize| match places.get(i) {
+        Some(Wish { spot: Some(At::At(x, y)), turned: Some(turned), .. }) => Some((corner + Vec2::new(*x, *y), *turned)),
+        _ => None,
+    };
+    let Some(poses) = lights.iter().map(pose).collect::<Option<Vec<_>>>() else { return Vec::new() };
+    let others = (0..parts.len()).filter(|i| !lights.contains(i) && parts[*i].kind != Kind::MountingHole && !board.footprints[*i].pads.is_empty());
+    let (fixed, free): (Vec<usize>, Vec<usize>) = others.partition(|&i| parts[i].is_fixed || parts[i].wish.is_some());
+    let own = w.group.own.unwrap_or(0.0);
+    let roles = Roles::of(board);
+    let ask = ecad_lamp::Companions { board, roles: &roles, lights, poses: &poses, strings: &w.group.strings, own, area, free: &free, fixed: &fixed };
+    let found = ecad_lamp::companions(&ask).unwrap_or_default();
+    found.into_iter().map(|(i, (at, turned))| {
+        let to = at - corner;
+        (i, Wish { spot: Some(At::At(fine(to.x, 1000.0), fine(to.y, 1000.0))), side: None, turned: Some(fine(turned, 100.0)) })
+    }).collect()
 }
 
 fn fine(v: f64, steps: f64) -> f64 {

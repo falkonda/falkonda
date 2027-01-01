@@ -402,6 +402,10 @@ fn try_soon(
         let carried: HashSet<NodeId> = proposal.wholes.values().flatten().copied().collect();
         let has_tracks = placed.tracks.iter().any(|t| !carried.contains(&t.node));
         prepare(&mut placed)?;
+        if !has_tracks && !proposal.spreads.is_empty() {
+            let own = roles.cloned().unwrap_or_else(|| Roles::of(&placed));
+            ecad_lamp::lay_lights(&mut placed, &own)?;
+        }
         let rules = Rules::load(&placed, &Places::new(&placed));
         let own = race.as_ref().map_or_else(|| watch.part(), |r| r.part(watch));
         let routed = route_soon(&placed, &rules, &only_ways(&placed), compute, &own);

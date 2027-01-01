@@ -214,7 +214,7 @@ fn rings(pattern: &Pattern, ask: &Ask, wanted: &[usize]) -> Option<Laid> {
             if r.iter().any(|r| *r > most + 1e-6) {
                 continue;
             }
-            let good = gap(&counts, &r) * if ask.is_whole(&counts) { 1.0 } else { WHOLE };
+            let good = gap(&counts, &r) * if ask.is_whole(&counts) || in_sectors(&counts, ask.strings) { 1.0 } else { WHOLE };
             if best.as_ref().is_none_or(|b| good > b.0 * 1.001) {
                 best = Some((good, counts));
             }
@@ -230,28 +230,52 @@ fn rings(pattern: &Pattern, ask: &Ask, wanted: &[usize]) -> Option<Laid> {
         _ => shared(n, &wanted.iter().map(|w| *w as f64).collect::<Vec<f64>>()),
     };
     let r = place(&counts, true);
-    // Strings run to and fro, so that two of them begin side by side and need one track for that.
     let mut spots = Vec::with_capacity(n);
+    let first = |c: usize| {
+        // The first gap is at the top. A person may turn it.
+        let step = TAU / c as f64;
+        (pattern.starts.map_or(PI / 2.0 + step / 2.0, f64::to_radians), step)
+    };
+    let spot = |radius: f64, angle: f64, runs_back: bool| {
+        let way = angle.to_degrees() + if runs_back { -90.0 } else { 90.0 };
+        Spot { at: on_ring(d.middle, radius, angle), way: way.rem_euclid(360.0) }
+    };
+    if in_sectors(&counts, ask.strings) {
+        // Each string has the same sector of all rings: out on the outer one, back on the next. So all of them look the
+        // same from the middle, and what drives them can stand there, at the inner end of each.
+        let all = ask.strings.len();
+        for s in 0..all {
+            for (line, (&c, &radius)) in counts.iter().zip(&r).enumerate() {
+                let ((first, step), own, runs_back) = (first(c), c / all, line % 2 == 1);
+                spots.extend((0..own).map(|k| {
+                    let k = s * own + if runs_back { own - 1 - k } else { k };
+                    spot(radius, first + step * k as f64, runs_back)
+                }));
+            }
+        }
+        return Some(laid(spots, Pattern { kind: Kind::Rings(counts), ..pattern.clone() }));
+    }
+    // Strings run to and fro, so that two of them begin side by side and need one track for that.
     let mut string = ask.strings.iter().copied().enumerate().flat_map(|(s, n)| (0..n).map(move |k| (s, k, n)));
     for (&c, &radius) in counts.iter().zip(&r) {
-        let step = TAU / c as f64;
-        // The first gap is at the top. A person may turn it.
-        let first = pattern.starts.map_or(PI / 2.0 + step / 2.0, f64::to_radians);
-        let mut ring: Vec<Spot> = Vec::new();
+        let (first, step) = first(c);
         for k in 0..c {
             let (s, at, long) = string.next()?;
             // Within a string that runs back, its last one comes first on the ring. Only for strings that lie on one
             // ring as a whole.
             let runs_back = s % 2 == 1 && at <= k && k - at + long <= c;
             let k = if runs_back { k - at + (long - 1 - at) } else { k };
-            let angle = first + step * k as f64;
-            let way = angle.to_degrees() + if runs_back { -90.0 } else { 90.0 };
-            ring.push(Spot { at: on_ring(d.middle, radius, angle), way: way.rem_euclid(360.0) });
+            spots.push(spot(radius, first + step * k as f64, runs_back));
         }
-        spots.extend(ring);
     }
     let kind = Kind::Rings(counts);
     Some(laid(spots, Pattern { kind, ..pattern.clone() }))
+}
+
+/// Whether each of some equal strings can have the same sector of all rings.
+fn in_sectors(counts: &[usize], strings: &[usize]) -> bool {
+    let long = strings[0];
+    long > 1 && strings.iter().all(|s| *s == long) && counts.iter().all(|c| c.is_multiple_of(strings.len()))
 }
 
 /// So many parts shared out by weight, none left over.
