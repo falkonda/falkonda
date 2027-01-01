@@ -2,6 +2,7 @@
 
 use ecad_say::{Said, say};
 use crate::plot::{self, GAP, LINE, Plot, seconds, volts};
+use ecad_bench::trust::Kind;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Ui, text};
 use ecad_bench::{Course, During, Story};
@@ -149,6 +150,7 @@ pub(crate) fn show(
         let peak = furthest(&story.times, &course.volts, [0.0, view.to], true);
         let dot = is_jump(course).then_some((peak, true));
         Chart { words: say!("Plugged in"), story, course, view, limit, dot }.show(ui, area, y);
+        crate::sure::show(ui, area, y, if is_jump(course) { Kind::Jump } else { Kind::Start });
     }
     if only != Some(During::Start) {
         if (course.dip / course.rest) > 1.0 - STEADY && only.is_none() {

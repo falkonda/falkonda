@@ -11,6 +11,7 @@ use crate::power::{head, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
+use ecad_bench::trust::Kind;
 use ecad_bench::{BATTERY, Battery, Drain, Drained, Drains, Settings, Taker, amps, three};
 use ecad_board::Board;
 use std::path::{Path, PathBuf};
@@ -393,7 +394,9 @@ impl Page {
             for (part, source) in &d.open {
                 says(ui, inner, &mut y, &format!("The figure of {} was written down from memory ({source}). Look into its data sheet.", d.called(&[*part])), theme::QUIET);
             }
-            says(ui, inner, &mut y, "On boards that others measured this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold.", theme::QUIET);
+            crate::sure::show_named(ui, inner, &mut y, Kind::Asleep);
+            crate::sure::show_named(ui, inner, &mut y, Kind::Awake);
+            says(ui, inner, &mut y, "With its real program a board came within a quarter of what was measured. A real battery also loses with age and in the cold.", theme::QUIET);
             y - at.y
         });
         self.told = self.told.take().or(told);

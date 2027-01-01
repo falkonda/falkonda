@@ -14,7 +14,8 @@ use crate::plot::{seconds, volts};
 use crate::settings::Setting;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Change, Course, During, Fed, Hot, Life, Memory, Note, Rail, Report, Settings, Spread, Story, Strain, Wears, amps, three, years};
+use ecad_bench::trust::Kind;
+use ecad_bench::{Asleep, Change, Course, During, Fed, Hot, Life, Memory, Note, Rail, Report, Settings, Sleeper, Spread, Story, Strain, Wears, Why, amps, three, years};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 use ecad_project::Picture;
@@ -114,6 +115,7 @@ enum List {
     Rails,
     Lives,
     Guessed,
+    Asleep,
 }
 
 #[derive(Default)]
@@ -883,6 +885,7 @@ impl Power {
                 ui.text(inner, Side::Left, value, small);
             }
             self.rest(ui, at, &mut y, List::Hot, hot.len());
+            crate::sure::show(ui, at.inset(14.0, 0.0), &mut y, Kind::Warmth);
 
             self.lives(ui, at, &mut y, doc, report, &mut goal);
             if report.ages.all.iter().any(|a| a.wears != Wears::Capacitor) {
@@ -986,6 +989,12 @@ impl Power {
                 }
             }
             self.rest(ui, at, &mut y, List::Rails, rails.len());
+            crate::sure::show(ui, at.inset(14.0, 0.0), &mut y, Kind::Awake);
+            if let Some(own) = &report.asleep {
+                if let Some(asked) = self.asleep(ui, at, &mut y, doc, own) {
+                    goal = Some(asked);
+                }
+            }
 
             self.spreads(ui, at, &mut y, doc, report, &mut goal);
 
@@ -1006,6 +1015,43 @@ impl Power {
             y - at.y
         });
         self.report = report;
+        goal
+    }
+
+    /// What the board takes while its programs sleep, and who takes it.
+    fn asleep(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, own: &Asleep) -> Option<Goal> {
+        let mut goal = None;
+        let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
+        head(ui, at, y, if own.is_battery { "Asleep, from the battery alone" } else { "Asleep" }, None);
+        let mut line = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
+        *y += theme::ROW;
+        ui.text(line.cut_right(80.0), Side::Right, &amps(own.amps), body.medium());
+        ui.text(line, Side::Left, "All together", body);
+        let takers: Vec<&Sleeper> = own.takers.iter().filter(|t| (t.part as usize) < doc.board.footprints.len() && t.amps > 0.02 * own.amps).collect();
+        for t in &takers[..self.shown(List::Asleep, takers.len())] {
+            let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("asleep", t.part));
+            if clicked {
+                goal = Some(Goal::Part(t.part));
+            }
+            ui.text(inner.cut_right(62.0), Side::Right, &amps(t.amps), body);
+            let part = &doc.board.footprints[t.part as usize];
+            ui.text(inner.cut_left(50.0), Side::Left, part.reference(), body);
+            if t.how == Why::Guess {
+                ui.text(inner.cut_right(44.0), Side::Right, "a guess", small);
+            }
+            inner.cut_right(4.0);
+            ui.text(inner, Side::Left, part.value(), small);
+        }
+        self.rest(ui, at, y, List::Asleep, takers.len());
+        let place = at.inset(14.0, 0.0);
+        let mut says = |ui: &mut Ui, words: &str| *y += ui.paragraph(Area { y: *y, h: 1e4, ..place }, words, STEP, small) + GAP;
+        if own.is_battery {
+            says(ui, &format!("1,000 mAh last {} like this. With your program it is counted under “Battery life”.", own.lasts()));
+        }
+        if own.guessed() > 0.1 {
+            says(ui, "A field Sleep at a part, such as 5uA, replaces a guess.");
+        }
+        crate::sure::show(ui, place, y, Kind::Asleep);
         goal
     }
 

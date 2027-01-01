@@ -32,10 +32,12 @@ pub enum Kind {
     /// Currents of what sounds and of what turns.
     Sound,
     Motor,
+    /// What the copper takes away.
+    Lost,
 }
 
 /// All, with the word for each in `measured.tsv`, and what it is in a sentence.
-const KINDS: [(Kind, &str, &str); 15] = [
+const KINDS: [(Kind, &str, &str); 16] = [
     (Kind::Asleep, "asleep", "Currents asleep"),
     (Kind::Awake, "awake", "Currents awake"),
     (Kind::Warmth, "warmth", "Warmth above the air"),
@@ -51,6 +53,7 @@ const KINDS: [(Kind, &str, &str); 15] = [
     (Kind::Spark, "spark", "Sparks that break a chip"),
     (Kind::Sound, "sound", "Currents of buzzers"),
     (Kind::Motor, "motor", "Currents of motors"),
+    (Kind::Lost, "lost", "Voltage lost in the copper"),
 ];
 
 /// How sure a measured value is.
@@ -189,24 +192,52 @@ fn of(kind: Kind, table: &Table) -> Option<Usual> {
     })
 }
 
+/// An error in the form one says it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Far {
+    Percent(f64),
+    Times(f64),
+    Decibels(f64),
+}
+
+impl std::fmt::Display for Far {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Far::Percent(by) => write!(f, "{by} %"),
+            Far::Times(by) => write!(f, "{by} times"),
+            Far::Decibels(by) => write!(f, "{by} dB"),
+        }
+    }
+}
+
 impl Usual {
-    fn far(&self, by: f64) -> String {
+    /// An error, rounded as much as it deserves.
+    pub fn far(&self, by: f64) -> Far {
         match by {
-            by if self.is_decibel => format!("{by:.0} dB"),
-            by if by < 1.095 => format!("{:.0} %", 100.0 * (by - 1.0)),
-            by if by < 1.95 => format!("{:.0} %", 10.0 * (10.0 * (by - 1.0)).round()),
-            by if by < 9.5 => format!("{by:.1} times"),
-            by => format!("{by:.0} times"),
+            by if self.is_decibel => Far::Decibels(by.round()),
+            by if by < 1.095 => Far::Percent((100.0 * (by - 1.0)).round()),
+            by if by < 1.95 => Far::Percent(10.0 * (10.0 * (by - 1.0)).round()),
+            by if by < 9.5 => Far::Times((10.0 * by).round() / 10.0),
+            by => Far::Times(by.round()),
+        }
+    }
+
+    /// Whether ours are mostly lower than what was measured, or mostly higher, if it is one of both.
+    pub fn is_mostly_low(&self) -> Option<bool> {
+        match self.low {
+            _ if self.values < 4 => None,
+            low if low >= 0.75 => Some(true),
+            low if low <= 0.25 => Some(false),
+            _ => None,
         }
     }
 
     /// `usually 20 % off, at worst 2.3 times, mostly too low (31 measured values, 12 boards)`.
     pub fn says(&self) -> String {
-        let side = match self.low {
-            _ if self.values < 4 => "",
-            low if low >= 0.75 => ", mostly too low",
-            low if low <= 0.25 => ", mostly too high",
-            _ => "",
+        let side = match self.is_mostly_low() {
+            Some(true) => ", mostly too low",
+            Some(false) => ", mostly too high",
+            None => "",
         };
         let s = |n: usize| if n == 1 { "" } else { "s" };
         format!(
@@ -247,7 +278,7 @@ mod tests {
         let table = read(text).unwrap();
         let asleep = of(Kind::Asleep, &table).unwrap();
         assert_eq!((asleep.values, asleep.boards, asleep.middle, asleep.worst), (3, 2, 2.0, 2.0));
-        assert_eq!(asleep.says(), "usually 2.0 times off, at worst 2.0 times (3 measured values, 2 boards)");
+        assert_eq!(asleep.says(), "usually 2 times off, at worst 2 times (3 measured values, 2 boards)");
         assert_eq!(of(Kind::Radiated, &table).unwrap().says(), "usually 3 dB off, at worst 3 dB (1 measured value, 1 board)");
         assert_eq!(of(Kind::Motor, &table), None);
         assert_eq!(read("asleep\tnobody\t\t1\t1\tuA\tgood\t\t").err(), Some("asleep\tnobody\t\t1\t1\tuA\tgood\t\t"));

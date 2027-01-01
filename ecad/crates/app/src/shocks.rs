@@ -8,6 +8,7 @@ use crate::icons::Icon;
 use crate::plot::{self, Plot, seconds, volts};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
+use ecad_bench::trust::Kind;
 use ecad_bench::{Bench, Fails, Flash, Jump, NO_LAB, Reach, Says, Settings, USUAL, Work, amps, three};
 use ecad_board::{Board, Layer};
 use ecad_geom::{Pt, Rect};
@@ -330,6 +331,7 @@ impl Shocks {
                 }
             }
             y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), NO_LAB, STEP, small) + GAP;
+            crate::sure::show(ui, inner, &mut y, Kind::Spark);
             y - at.y
         });
         self.found = found;
