@@ -260,7 +260,11 @@ impl Lines {
         }
         if let Some((name, line)) = text.rsplit_once(':')
             && let Ok(line) = line.trim().parse::<u32>()
+            && !name.trim().is_empty()
         {
+            if line == 0 {
+                return Err("The first line of a file is 1.".to_owned());
+            }
             return self.at_line(name.trim(), line);
         }
         let last = |n: &str| n.rsplit("::").next() == Some(text);
