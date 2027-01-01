@@ -289,7 +289,7 @@ The board has no edge yet, so no place on it can be judged.
 ~ 电路板还没有板框，所以无法判断上面的位置是否合适。
 
 It is not on the board yet, so its place has no reason.
-~ 它还不在电路板上，所以谈不上位置的理由。
+~ 它还不在电路板上，所以无法说明它为什么放在那里。
 
 Nothing on the board tells why it is just here.
 ~ 电路板上看不出它为什么在这里。
@@ -1298,7 +1298,7 @@ Built on the work of KiCad and others
 ~ 建立在 KiCad 和其他项目的成果之上
 
 Falkonda began as a port of KiCad. Large parts are made from the source of the KiCad Developers, and the part libraries inside are by the KiCad library team (CC-BY-SA 4.0). It is a project of its own now: not connected with the KiCad project, nor endorsed by it.
-~ Falkonda 最初是 KiCad 的移植版。大部分代码源自 KiCad 开发者的源代码，内置的元件库来自 KiCad 库团队（CC-BY-SA 4.0）。它现在是独立的项目：与 KiCad 项目没有关联，也未获其认可。
+~ Falkonda 最初是 KiCad 的移植版。其中很大一部分基于 KiCad 开发者的源代码，内置的元件库来自 KiCad 库团队（CC-BY-SA 4.0）。它现在是独立的项目：与 KiCad 项目没有关联，也未获其认可。
 
 Version {1}
 ~ 版本 {1}
@@ -2465,10 +2465,10 @@ One via joins areas of copper on several layers.
 ~ 其中 {n} 个过孔连接多层上的覆铜区，多数是接地。
 
 One via is in a pad: the factory has to fill it.
-~ 1 个过孔在焊盘内：工厂必须把它填孔。
+~ 1 个过孔在焊盘内：工厂必须塞孔填平。
 
 {n} vias are in pads: the factory has to fill them.
-~ {n} 个过孔在焊盘内：工厂必须把它们填孔。
+~ {n} 个过孔在焊盘内：工厂必须塞孔填平。
 
 Finding out what your wishes cost…
 ~ 正在计算你的要求要付出什么代价…
@@ -2765,7 +2765,7 @@ No processor runs a program from it.
 ~ 没有处理器从中运行程序。
 
 Below {1} V the first supply gets too low, with about {2} still in the battery. That part isn’t counted.
-~ 低于 {1} V 时，第一路电源就会过低，这时电池中还剩约 {2}。这部分没有计入。
+~ 低于 {1} V 时，就会有一路电源最先过低，这时电池中还剩约 {2}。这部分没有计入。
 
 The figure of {1} was written down from memory ({source}). Look into its data sheet.
 ~ {1} 的数值是凭记忆写下的（{source}）。请查看它的数据手册。
@@ -4251,7 +4251,7 @@ a drawing
 # ---- clip
 
 A sheet cannot be copied. Ctrl D uses its page once more
-~ 图纸不能复制。按 Ctrl D 可再次使用它的图纸
+~ 图纸符号不能复制。按 Ctrl D 可再次使用它所指的图纸
 
 Copied. {keys} puts it where the pointer is
 ~ 已复制。按 {keys} 放到指针所在位置
@@ -4278,10 +4278,10 @@ Pasted. {keys} moves it
 ~ 已粘贴。按 {keys} 移动
 
 Pasted, but for one thing on a layer that this board does not have
-~ 已粘贴，但有一项所在的层在这块电路板中不存在
+~ 已粘贴，但有 1 项没有粘贴：它所在的层在这块电路板中不存在
 
 Pasted, but for {n} things on layers that this board does not have
-~ 已粘贴，但有 {n} 项所在的层在这块电路板中不存在
+~ 已粘贴，但有 {n} 项没有粘贴：它们所在的层在这块电路板中不存在
 
 # ---- colors
 
@@ -4420,7 +4420,7 @@ Vias
 ~ 过孔
 
 Filled, in pads
-~ 填孔，在焊盘内
+~ 塞孔填平，在焊盘内
 
 Ending inside
 ~ 终止于内层
@@ -8067,7 +8067,7 @@ Each gets its tracks now, to see which one is best.
 ~ 现在给每个布局布线，看看哪个最好。
 
 Take one whenever you like. The best new one is right below yours.
-~ 随时可以采用任何一个。最好的新方案就在你的下面。
+~ 随时可以采用任何一个。最好的新方案就在你的方案正下方。
 
 Take one whenever you like. The best one so far is at the top.
 ~ 随时可以采用任何一个。目前最好的在最上面。
@@ -8088,7 +8088,7 @@ The best one is on the board
 ~ 最好的已放到电路板上
 
 The best new one is right below yours. You chose another
-~ 最好的新方案就在你的下面。你选择了另一个
+~ 最好的新方案就在你的方案正下方。你选择了另一个
 
 The best one is at the top. You chose another
 ~ 最好的在最上面。你选择了另一个
@@ -10113,7 +10113,7 @@ What others get in another way
 ~ 其他人需要从别处获取的内容
 
 Send the file to others: they drop it on this program. Or put it on a website: then they only need its address.
-~ 把文件发送给其他人：拖到这个程序上即可。或者放到网站上：这样只需要它的网址。
+~ 把文件发送给其他人：对方把它拖到这个程序上即可。或者放到网站上：这样对方只需要它的网址。
 
 Your parts become one file, with their 3D models inside and no path of this computer.
 ~ 你的元件会成为一个文件，其中包含 3D 模型，不含这台计算机的任何路径。
@@ -16768,10 +16768,10 @@ its field would go past the filter of the supply cable
 ~ 它的磁场会绕过电源电缆的滤波器
 
 its coil disturbs what the antenna hears
-~ 它的线圈会干扰天线接收
+~ 它的电感会干扰天线接收
 
 the current in the coil turns the compass
-~ 线圈中的电流会使罗盘偏转
+~ 电感中的电流会使罗盘偏转
 
 its field gets into the weak signal
 ~ 它的磁场会进入弱信号
@@ -16792,7 +16792,7 @@ Espressif, Hardware Design Guidelines: 15 mm free around an antenna
 ~ Espressif, Hardware Design Guidelines：天线周围留出 15 mm
 
 Bosch Sensortec about the BMM150: 1 cm from the coil of a converter
-~ Bosch Sensortec 关于 BMM150：距转换器的线圈 1 cm
+~ Bosch Sensortec 关于 BMM150：距转换器的电感 1 cm
 
 our own opinion, which most boards of professionals keep to
 ~ 我们自己的看法，多数专业电路板都符合
@@ -16819,16 +16819,16 @@ the field of {other} goes past the filter. The noise on the supply cable stays b
 ~ {other} 的磁场绕过滤波器。电源电缆上的噪声仍低于限值，但只低约 {1} dB
 
 the antenna hears about {decibels} dB more of the noise of that coil
-~ 天线接收到的该线圈噪声增加约 {decibels} dB
+~ 天线接收到的该电感噪声增加约 {decibels} dB
 
 up to {1} µT of its {amps} A reach the compass, and the earth has only 25 to 65
 ~ 它的 {amps} A 有多达 {1} µT 到达罗盘，而地磁场只有 25 到 65 µT
 
 the compass gets about {decibels} dB more of the field of that coil
-~ 罗盘受到的该线圈磁场增加约 {decibels} dB
+~ 罗盘受到的该电感磁场增加约 {decibels} dB
 
 about {decibels} dB more of the noise of that coil get into the weak signal
-~ 进入弱信号的该线圈噪声增加约 {decibels} dB
+~ 进入弱信号的该电感噪声增加约 {decibels} dB
 
 {other} warms it by about {1} °C, and that is what it measures
 ~ {other} 使它升温约 {1} °C，而它测到的就是这个温度
@@ -17099,7 +17099,7 @@ parts near the edge crack when boards are broken apart
 ~ 掰开拼板时，板边附近的元件会开裂
 
 switched coils disturb clocks and weak signals
-~ 开关线圈会干扰时钟和弱信号
+~ 开关电感会干扰时钟和弱信号
 
 some parts disturb others that stand too near
 ~ 有些元件会干扰离得太近的其他元件
@@ -17171,7 +17171,7 @@ The opening of {1} is not at the edge that it looks to
 ~ {1} 距板边只有 {away} mm
 
 {1} carries a weak signal, {away} mm from the coil {2}
-~ {1} 承载弱信号，距线圈 {2} {away} mm
+~ {1} 承载弱信号，距电感 {2} {away} mm
 
 {first} and {1} parts like it lie {2} different ways
 ~ {first} 和 {1} 个同类元件有 {2} 种不同的方向
@@ -18154,7 +18154,7 @@ Most of it goes out in one wire and back in the other: current that the capacito
 ~ 大部分从一根线流出，从另一根线流回：转换器处的电容没有提供的电流，只能由电缆提供。
 
 Most of it goes the same way in both wires: what jumps at its coil pushes a current through the air into the table, and that comes back through the cable. A smaller area of copper there or a shielded coil helps.
-~ 大部分在两根线中方向相同：线圈处跳变的电压使电流经空气流入桌面，再经电缆流回。减小那里的铜面积或使用屏蔽电感会有帮助。
+~ 大部分在两根线中方向相同：电感处跳变的电压使电流经空气流入桌面，再经电缆流回。减小那里的铜面积或使用屏蔽电感会有帮助。
 
 Most of it goes past the filter on the board, through the field of {1}.
 ~ 大部分经由 {1} 的磁场绕过了电路板上的滤波器。
@@ -18190,7 +18190,7 @@ The coil loses {1} V at {2}.
 ~ 电感在 {2} 时损失 {1} V。
 
 The supply keeps still, with short and long cables and with capacitors new, old and cold: its ohms are {1} times below what the converters stand for, and {2} times are needed.
-~ 无论电缆长短，电容是新、旧还是低温，电源都保持稳定：它的阻抗比转换器所对应的低 {1} 倍，而要求是 {2} 倍。
+~ 无论电缆长短，电容是新、旧还是低温，电源都保持稳定：转换器所对应的阻抗是它的 {1} 倍，而要求是 {2} 倍。
 
 more than 50
 ~ 50 以上
@@ -18214,7 +18214,7 @@ No filter of common parts helps here without making the supply swing. Look at th
 ~ 在这里，没有一种常用元件的滤波器能在不引起电源振荡的情况下起作用。请查看转换器本身：紧靠输入增加陶瓷电容，缩短环路，减慢边沿。
 
 No filter in the supply helps here. Other wires go through the same plug, so that a choke in the supply alone would be passed by. Look at the converter: a smaller area of copper at its coil, a shielded coil, a slower edge.
-~ 在这里，电源中的滤波器都不起作用。同一个插座还有其他导线经过，所以只在电源中加扼流圈会被绕过。请查看转换器：减小线圈处的铜面积，使用屏蔽电感，减慢边沿。
+~ 在这里，电源中的滤波器都不起作用。同一个插座还有其他导线经过，所以只在电源中加扼流圈会被绕过。请查看转换器：减小电感处的铜面积，使用屏蔽电感，减慢边沿。
 
 {1} {why}
 ~ {1} {why}
@@ -18575,7 +18575,7 @@ This board is made for the mains, which can kill. Don't plug it in yourself unle
 ~ 这块电路板接市电，可能致命。除非你受过相关培训，否则不要自己接通。这里的帮助到那之前为止：其余步骤请交给电工，并使用隔离变压器。
 
 There are up to {1} V on it. More than {TOUCH} V can hurt or kill: touch nothing while it has power, and keep one hand away. Its capacitors stay full after it is switched off.
-~ 它上面的电压最高达 {1} V。超过 {TOUCH} V 就可能伤人或致命：通电时不要触碰任何地方，并把一只手放在远处。断电之后，它的电容仍然带电。
+~ 它上面的电压最高达 {1} V。超过 {TOUCH} V 就可能伤人或致命：通电时不要触碰任何地方，并让一只手始终远离电路板。断电之后，它的电容仍然带电。
 
 A lithium battery gives as much current as a short takes, and can burn. Leave it off ({1}) until all steps are done, and feed the board from a supply that limits the current in its place. Check which way round the plug of your battery is: makers differ.
 ~ 锂电池短路时会输出极大的电流，可能起火。在所有步骤完成之前请不要接上它（{1}），改用可以限制电流的电源为电路板供电。请检查电池插头的方向：各制造商不同。
@@ -18790,10 +18790,10 @@ with a usual sound
 ~ 采用常见的音调
 
 switches at a usual share of its voltage, after 5 ms, its name doesn't tell its coil, one for {1} V is a guess
-~ 在额定电压的常见比例处切换，5 ms 后，它的名称没有说明线圈，{1} V 的线圈是猜测值
+~ 达到额定电压的常见比例时动作，延时 5 ms；它的名称没有说明线圈电压，{1} V 是猜测值
 
 switches at a usual share of its voltage, after 5 ms
-~ 在额定电压的常见比例处切换，5 ms 后
+~ 达到额定电压的常见比例时动作，延时 5 ms
 
 its own current is guessed
 ~ 它自身的电流为猜测值
@@ -19820,7 +19820,7 @@ never closes
 ~ 从不闭合
 
 Nothing pulls {1} up any more, so nobody can talk on this bus
-~ {1} 不再有上拉，所以这条总线上都无法通信
+~ {1} 不再有上拉，所以这条总线上的所有元件都无法通信
 
 shorted from drain to source
 ~ 漏极和源极之间短路
@@ -20184,7 +20184,7 @@ The loop in the chip was made for what its data sheet shows, {1} and {count} x {
 ~ {sheet}。{1} 为 {2}：请选用接近该值的。
 
 It gives {1} at most and stops at {most} A in the coil.
-~ 它最多输出 {1}，线圈电流达到 {most} A 时停止。
+~ 它最多输出 {1}，电感电流达到 {most} A 时停止。
 
 Make the supply calm
 ~ 使电源稳定
@@ -20301,7 +20301,7 @@ Type what goes in and what shall come out, such as 12V to 5V 3A, or usb to 3.3V 
 ~ 由 {2} 产生 {1}，先开关式再线性式：效率 {3}
 
 Ripple: {1} mV arrive at the linear one, and at most {2} mV are left behind it, by calculation from its pass transistor and the capacitor at its output. Its datasheet shows how well it keeps ripple out only up to 100 kHz, and the ways around it, through ground and the air, are not in this: keep the coil away from its output.
-~ 纹波：到达线性稳压器的有 {1} mV，在它之后最多剩余 {2} mV，由其调整管和输出电容计算得出。它的数据手册只给出 100 kHz 以下的纹波抑制能力，而且这里没有包含经由接地和空气绕过它的路径：请使线圈远离它的输出。
+~ 纹波：到达线性稳压器的有 {1} mV，在它之后最多剩余 {2} mV，由其调整管和输出电容计算得出。它的数据手册只给出 100 kHz 以下的纹波抑制能力，而且这里没有包含经由接地和空气绕过它的路径：请使电感远离它的输出。
 
 The control loop of which that is said is the one of the switched supply.
 ~ 上面所说的控制环路是开关电源的环路。
@@ -20429,10 +20429,10 @@ it needs about {needs} V at its input for this current
 ~ 输出这个电流时，它的输入大约需要 {needs} V
 
 the current in its coil would reach {highest} A, and it may stop at {most} A
-~ 线圈电流会达到 {highest} A，而它可能在 {most} A 时停止
+~ 电感电流会达到 {highest} A，而它可能在 {most} A 时停止
 
 the current in its coil would stay above {lowest} A, and it may stop at {most} A
-~ 线圈电流会保持在 {lowest} A 以上，而它可能在 {most} A 时停止
+~ 电感电流会保持在 {lowest} A 以上，而它可能在 {most} A 时停止
 
 no usual coil of {1} carries {saturates} A
 ~ 没有常见的 {1} 电感能承载 {saturates} A
@@ -20441,7 +20441,7 @@ swings by {1}, {share}% of what flows in it, and peaks at {highest} A; {2} at mo
 ~ 波动 {1}，为流过电流的 {share}%，峰值 {highest} A；最大 {2}，可持续承载 {3}
 
 carries the coil while the switch is off, {1} on average; a Schottky one with 0.5 V or less
-~ 在开关断开时承载线圈电流，平均 {1}；选用压降不超过 0.5 V 的肖特基二极管
+~ 在开关断开时承载电感电流，平均 {1}；选用压降不超过 0.5 V 的肖特基二极管
 
 Inductor: take a shielded one that does not saturate at {1} A and resists {2} at most. That is usual for this size; all figures here count on it.
 ~ 电感：请选用屏蔽型，在 {1} A 时不饱和，电阻最大 {2}。这是该尺寸的常见值；这里的所有数值都以此为前提。
@@ -20450,7 +20450,7 @@ At a small load it leaves out pulses to save power. The output then moves by 20 
 ~ 负载小时，它会跳过脉冲以节省功耗。这时输出会波动 20 到 50 mV，而且更慢。
 
 The coil swings by {share}% of the current: more than usual, as this chip is made for {1}.
-~ 线圈电流的波动为输出电流的 {share}%：高于常见值，因为这个芯片是按 {1} 设计的。
+~ 电感电流的波动为输出电流的 {share}%：高于常见值，因为这个芯片是按 {1} 设计的。
 
 The losses are worked out from the resistance of its switches; what turning them costs is only what is usual.
 ~ 损耗由其开关的导通电阻计算得出；开关动作的损耗只采用常见值。
@@ -20563,7 +20563,7 @@ CC resistor
 ~ CC 电阻
 
 takes the jump away that comes when a live cable is plugged in: without it 5 V jumps to more than 7 V for some microseconds, and most 5 V chips bear 6 V. It loses 0.24 V at 0.5 A
-~ 消除插入带电电缆时的跳变：没有它，5 V 会在几微秒内跳到 7 V 以上，而多数 5 V 芯片只能承受 6 V。0.5 A 时它损失 0.24 V
+~ 消除插入带电电缆时的跳变：没有它，5 V 会跳到 7 V 以上并持续几微秒，而多数 5 V 芯片只能承受 6 V。0.5 A 时它损失 0.24 V
 
 Inrush resistor
 ~ 浪涌限流电阻
@@ -21028,7 +21028,7 @@ Parts that stand on the sheets twice under the same name. Please check them
 ~ 以相同位号在图纸上出现两次的元件。请检查它们
 
 Gates of parts that stand on no sheet
-~ 不在任何图纸上的元件门电路
+~ 不在任何图纸上的元件单元（gate）
 
 # ---- variants
 
@@ -21197,7 +21197,7 @@ Turning, z
 # ---- port
 
 the short strong push as a pin goes high is missing
-~ 没有引脚变为高电平时的短暂强推挽
+~ 没有引脚变为高电平时的短暂强上拉
 
 pulls down at its pins
 ~ 把它的引脚拉低
@@ -21237,7 +21237,7 @@ Resistance to gas
 # ---- sound
 
 more than two places in a frame (TDM) are missing
-~ 没有一帧中多于两个位置的方式（TDM）
+~ 没有一帧中多于两个时隙的方式（TDM）
 
 what its outputs give is played as it is, and isn't seen by a probe or by what follows
 ~ 它的输出直接播放，探头和后级电路都看不到
@@ -21322,7 +21322,7 @@ the symbol is called {1}, but its file {stem}
 ~ 符号名为 {1}，而它的文件名为 {stem}
 
 this symbol is only a variation of another one. Each part has to be complete
-~ 这个符号只是另一个符号的变形。每个元件都必须完整
+~ 这个符号只是从另一个符号派生的。每个元件都必须完整
 
 Reference has to be letters such as U, Q or J
 ~ Reference 必须是字母，例如 U、Q 或 J
@@ -22035,7 +22035,7 @@ Texts beside parts of a kind that is not known. The designators stand there inst
 # ---- mod
 
 Wire bridges. They are not tracks, so their ends are open here
-~ 飞线跳接。它们不是走线，所以其末端在这里是断开的
+~ 跳线。它们不是走线，所以其末端在这里是断开的
 
 Tracks on a layer that is not there
 ~ 在不存在的层上的走线
@@ -22853,7 +22853,7 @@ Footprint with pads is scaled (physical part size unchanged)
 ~ 带焊盘的封装被缩放（实物尺寸不变）
 
 Unresolved text variable
-~ 无法解析的文字变量
+~ 无法解析的文本变量
 
 Assertion failure
 ~ 断言不成立
@@ -23379,7 +23379,7 @@ The end of the file is missing, and with it a part of the design
 ~ 文件缺少结尾，因此设计的一部分也缺失
 
 Texts name values the design does not have. They can be set in the project's text variables
-~ 有文字引用了设计中没有的数值。可以在工程的文字变量中设置它们
+~ 有文字引用了设计中没有的变量值。可以在工程的文本变量中设置
 
 Eagle does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
 ~ Eagle 不区分供电引脚和用电引脚，所以对没有供电的电源输入的检查已关闭
@@ -23434,10 +23434,10 @@ Parts on a sheet that are not in the list of parts, or have no drawing in the fi
 ~ 图纸上不在元件列表中、或者在文件中没有图形的元件
 
 Gates that are not in the library of the file
-~ 文件的库中没有的门电路
+~ 文件的库中没有的元件单元（gate）
 
 Gates with supply pins that were on no sheet are now below the drawing, connected by the names of their pins
-~ 带有电源引脚、但原来不在任何图纸上的门电路，现在位于图纸下方，按引脚名称连接
+~ 带有电源引脚、但原来不在任何图纸上的元件单元（gate），现在位于图纸下方，按引脚名称连接
 
 Supply pins without a wire, which Eagle connects by their names, now have a label that says so
 ~ 没有导线、由 Eagle 按名称连接的电源引脚，现在有标签说明
@@ -23652,7 +23652,7 @@ Voltage probes of the simulation are left out
 # ---- page
 
 Pictures that are only on the web, not in the file
-~ 只在网络上、不在文件中的图片
+~ 只在互联网上、不在文件中的图片
 
 # ---- lib
 
@@ -24154,10 +24154,10 @@ A finger gets to the mains: {1}
 ~ 手指能碰到市电：{1}
 
 Make openings near it narrower than 12 mm, put a wall between, or move it further in. Within reach: {names}
-~ 请把附近的开口改到 12 mm 以内，在中间加隔板，或者把它往里移。能碰到的有：{names}
+~ 请把附近的开口缩小到 12 mm 以下，或者在中间加隔板，或者把它往里移。能碰到的有：{names}
 
 Make openings near it narrower than 12 mm, put a wall between, or move it further in. Within reach: {names} and {more} more
-~ 请把附近的开口改到 12 mm 以内，在中间加隔板，或者把它往里移。能碰到的有：{names}，还有 {more} 个
+~ 请把附近的开口缩小到 12 mm 以下，或者在中间加隔板，或者把它往里移。能碰到的有：{names}，还有 {more} 个
 
 {name} has its antenna inside of metal: {percent} % of the directions are shut
 ~ {name} 的天线在金属内部：{percent} % 的方向被挡住
@@ -25378,7 +25378,7 @@ the flexible part
 ~ {name} 位于电路板不能折弯的地方
 
 {name} takes {1} mm of the board across its line and reaches {2} mm into what is not flexible
-~ {name} 沿其折线的横向需要 {1} mm 的电路板，并伸入非柔性部分 {2} mm
+~ {name} 在垂直于折线的方向上占用电路板 {1} mm，并伸入非柔性部分 {2} mm
 
 {layers} copper layer and {1} mm in all|{layers} copper layers and {1} mm in all
 ~ 共 {layers} 个铜层，{1} mm 厚
@@ -26094,7 +26094,7 @@ It needs none
 ~ 不需要电阻
 
 {1} never wakes up
-~ {1} 永远不会唤醒
+~ {1} 永远不会被唤醒
 
 Its pin {1} has to be high, or no motor ever turns. Join it to the supply of the logic, or to a pin that steers it.
 ~ 它的引脚 {1} 必须为高电平，否则电机不会转动。请把它连接到逻辑电源，或者连接到控制它的引脚。
@@ -26655,7 +26655,7 @@ feeds the driver of the upper switch
 ~ 为上管的驱动器供电
 
 makes the chip start its own program and not the loader
-~ 使芯片启动自己的程序，而不是下载程序
+~ 使芯片启动自己的程序，而不是引导加载程序
 
 I2C parts only pull down, so each line needs one pull-up
 ~ I2C 元件只能拉低，所以每根线都需要一个上拉电阻
@@ -27093,7 +27093,7 @@ The gaps of the mains and of isolated circuits could not be checked against {SOU
 ~ 市电和隔离电路的间距无法按 {SOURCE} 检查
 
 Only {1} mm of insulation between {2} on {3} and {4} on {5}, near {6}, {7}. It takes {8} mm in one layer (reinforced insulation, IEC 62368-1, G.13.5)
-~ {3} 上的 {2} 与 {5} 上的 {4} 之间只有 {1} mm 绝缘，位于 {6}，{7} 附近。单层需要 {8} mm（加强绝缘，IEC 62368-1，G.13.5）
+~ {3} 上的 {2} 与 {5} 上的 {4} 之间只有 {1} mm 绝缘，在 {6}、{7} 附近。单层需要 {8} mm（加强绝缘，IEC 62368-1，G.13.5）
 
 The pads of {name} itself are only {is} mm apart through the air, between {a} and {b}.
 ~ {name} 自身的焊盘 {a} 与 {b} 之间，电气间隙只有 {is} mm。
@@ -28170,7 +28170,7 @@ It goes {1} % beyond its height at the edges: often that is only the long ground
 ~ 它在边沿处超出其高度 {1} %：这往往只是探头的接地线太长。请试用短弹簧接地。
 
 {1} of hum with {hertz} Hz from the mains: the ground clip has no contact, or the wires make a wide loop.
-~ 有 {1} 来自市电的 {hertz} Hz 交流声：接地夹没有接触好，或者导线形成了大环路。
+~ 有 {1} 来自市电的 {hertz} Hz 工频干扰：接地夹没有接触好，或者导线形成了大环路。
 
 # ---- change
 
@@ -28541,7 +28541,7 @@ Pins through the board in one or two rows: headers
 ~ 一排或两排穿板插针：排针
 
 Leads and a wide metal tab: TO-252, TO-263, SOT-223
-~ 引脚加宽金属片：TO-252、TO-263、SOT-223
+~ 引脚和一片宽的金属片：TO-252、TO-263、SOT-223
 
 Upright on a row of leads: TO-220, TO-247, TO-92
 ~ 立在一排引脚上：TO-220、TO-247、TO-92
@@ -29177,7 +29177,7 @@ At most {1} apart, {2} at the end. {allowed}.
 ~ 最多相差 {1}，终点处相差 {2}。{allowed}。
 
 The glass adds up to {usual} on 19 of 20 boards, {1} % of a bit, {worst} at worst.
-~ 20 块电路板中有 19 块，玻纤布最多增加 {usual}，为一位的 {1} %，最坏为 {worst}。
+~ 20 块电路板中有 19 块，玻纤布最多增加 {usual}，为一个比特时间的 {1} %，最坏为 {worst}。
 
 The glass adds up to {usual} on 19 of 20 boards, {worst} at worst.
 ~ 20 块电路板中有 19 块，玻纤布最多增加 {usual}，最坏为 {worst}。
@@ -31868,7 +31868,7 @@ cheaper, but some things get worse
 ~ 更便宜，但有些方面会变差
 
 it brings ground {near} mm below the tracks instead of {height}, so they radiate about {times} times less
-~ 它使接地位于走线下方 {near} mm，而不是 {height}，所以辐射约减少到 {times} 分之一
+~ 它使接地位于走线下方 {near} mm，而不是 {height}，所以辐射约为原来的 1/{times}
 
 nothing on this board needs it
 ~ 这块电路板上没有任何东西需要它

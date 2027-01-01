@@ -1,7 +1,7 @@
 //! What a person wants of the tracks that are laid by themselves. Nothing of it has to be said. It is
 //! asked for with buttons, about what is selected or the whole board, and kept in the project.
 
-use ecad_say::{Said, Word, say, code, word};
+use ecad_say::{Said, say, code, word};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Target, layer_title};
 use crate::drawing::Tool;
