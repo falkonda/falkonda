@@ -10,6 +10,8 @@ use std::collections::HashMap;
 const GRID: f64 = 1e-4;
 /// So far may a corner be from the plane of its face.
 const FLAT: f64 = 1e-4;
+/// A triangle that is narrower has no plane of its own, as models are kept in steps of 0.002 mm. It joins a face beside it.
+const NARROW: f64 = 5e-3;
 
 type Triangle = [u32; 3];
 
@@ -48,6 +50,7 @@ pub fn write(f: &mut File, solid: &Solid, place: Option<&Place>) -> (Vec<Id>, bo
     let (mut out, mut all_closed) = (Vec::new(), true);
     let mut flat: Vec<Vec<Face>> = Vec::new();
     for mut part in parts(&triangles) {
+        open_lines(&mut part, &points);
         let is_closed = is_closed(&part);
         if is_closed && volume(&part, &points) < 0.0 {
             part.iter_mut().for_each(|(_, t)| t.swap(1, 2));
@@ -155,6 +158,51 @@ fn is_closed(part: &[(usize, Triangle)]) -> bool {
     seen.iter().all(|([a, b], n)| *n == 1 && seen.get(&[*b, *a]) == Some(&1))
 }
 
+/// Takes out triangles that are only a line, where a corner of one face lies on the side of another. That other one gets the corner.
+fn open_lines(part: &mut Vec<(usize, Triangle)>, points: &[P3]) {
+    // The side across from the corner in the middle, and that corner.
+    let line = |t: Triangle| {
+        let length = |[a, b]: [u32; 2]| { let d = sub(points[b as usize], points[a as usize]); dot(d, d) };
+        let long = sides(t).into_iter().max_by(|a, b| length(*a).total_cmp(&length(*b)))?;
+        let middle = t.into_iter().find(|c| !long.contains(c))?;
+        let [a, b, c] = t.map(|i| points[i as usize]);
+        let area = cross(sub(b, a), sub(c, a));
+        (dot(area, area) < FLAT * FLAT * length(long)).then_some((long, middle))
+    };
+    let mut beside: HashMap<[u32; 2], Vec<usize>> = HashMap::new();
+    for (i, (_, t)) in part.iter().enumerate() {
+        for side in sides(*t) {
+            beside.entry(side).or_default().push(i);
+        }
+    }
+    let mut gone = vec![false; part.len()];
+    for i in 0..part.len() {
+        let Some(([a, c], middle)) = line(part[i].1) else { continue };
+        // Where bodies touch there can be several. Any that has an area will do.
+        let others = beside.get(&[c, a]).into_iter().flatten().copied();
+        let top = |n: usize| part[n].1.into_iter().find(|k| *k != a && *k != c && *k != middle);
+        let Some((other, top)) = others.filter(|n| *n != i && line(part[*n].1).is_none()).find_map(|n| Some((n, top(n)?))) else { continue };
+        let material = part[other].0;
+        // Of c, a, top: c, middle, top and middle, a, top.
+        part[other].1 = [c, middle, top];
+        part.push((material, [middle, a, top]));
+        gone[i] = true;
+        gone.push(false);
+        beside.entry([c, a]).or_default().retain(|n| *n != other);
+        beside.entry([a, c]).or_default().retain(|n| *n != i);
+        let mut change = |side: [u32; 2], was: usize, now: usize| {
+            beside.entry(side).or_default().iter_mut().filter(|n| **n == was).for_each(|n| *n = now);
+        };
+        change([a, top], other, part.len() - 1);
+        change([c, middle], i, other);
+        change([middle, a], i, part.len() - 1);
+        beside.entry([middle, top]).or_default().push(other);
+        beside.entry([top, middle]).or_default().push(part.len() - 1);
+    }
+    let mut gone = gone.into_iter();
+    part.retain(|_| !gone.next().unwrap_or(false));
+}
+
 fn volume(part: &[(usize, Triangle)], points: &[P3]) -> f64 {
     let of = |t: &Triangle| {
         let [a, b, c] = t.map(|i| points[i as usize]);
@@ -178,6 +226,10 @@ fn faces(part: &[(usize, Triangle)], points: &[P3]) -> Vec<Face> {
     }
     let mut order: Vec<usize> = (0..part.len()).collect();
     let size = |i: usize| dot(spans[i], spans[i]);
+    let is_narrow = |i: usize| {
+        let long = sides(part[i].1).map(|s| { let [a, b] = s.map(|c| points[c as usize]); dot(sub(a, b), sub(a, b)) });
+        size(i) < NARROW * NARROW * long.into_iter().fold(0.0, f64::max)
+    };
     order.sort_by(|a, b| size(*b).total_cmp(&size(*a)).then(a.cmp(b)));
     let mut taken = vec![false; part.len()];
     let mut out = Vec::new();
@@ -191,9 +243,10 @@ fn faces(part: &[(usize, Triangle)], points: &[P3]) -> Vec<Face> {
         let origin = points[first[0] as usize];
         let fits = |i: usize| {
             let (m, t) = &part[i];
+            let far = if is_narrow(i) { NARROW } else { FLAT };
             *m == material
-                && t.iter().all(|c| dot(sub(points[*c as usize], origin), normal).abs() < FLAT)
-                && dot(spans[i], normal) >= 0.0
+                && t.iter().all(|c| dot(sub(points[*c as usize], origin), normal).abs() < far)
+                && (is_narrow(i) || dot(spans[i], normal) >= 0.0)
         };
         let mut group = vec![seed];
         let mut at = 0;
@@ -276,6 +329,22 @@ mod tests {
             [(m, [*a, *b, *c]), (m, [*a, *c, *d])]
         };
         (quads.iter().enumerate().flat_map(cut).collect(), (0..8).map(corner).collect())
+    }
+
+    #[test]
+    fn a_corner_on_a_side_is_no_face() {
+        let (mut triangles, mut points) = cube();
+        let volume_before = volume(&triangles, &points);
+        // The first side of the first triangle gets a corner in its middle, filled by a triangle that is a line.
+        let (m, [a, b, c]) = triangles[0];
+        points.push([0, 1, 2].map(|i| (points[a as usize][i] + points[b as usize][i]) / 2.0));
+        triangles[0] = (m, [a, 8, c]);
+        triangles.push((m, [8, b, c]));
+        triangles.push((m, [a, b, 8]));
+        assert!(is_closed(&triangles));
+        open_lines(&mut triangles, &points);
+        assert!(is_closed(&triangles) && triangles.len() == 14);
+        assert!((volume(&triangles, &points) - volume_before).abs() < 1e-12);
     }
 
     #[test]

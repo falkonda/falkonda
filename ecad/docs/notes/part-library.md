@@ -10,7 +10,7 @@
 - Crate `ecad-parts`, PR 81: downloaded zip or files, KiCad 5 `.lib` included, into the user's own library `My_Parts` in `~/.local/share/ecad/parts` (`Found::open`, `Store::of_user().add`). Check: ignored test `symbols_are_those_of_kicad` with `ECAD_OLD_SYMBOLS`, `ECAD_NEW_SYMBOLS`; 16,147 of 16,348 equal KiCad 11's conversion.
 - PR 85: "4k7 0603 1%" in the chooser gives value, footprint, order number (`ecad_library::passive`). Order numbers only for Yageo RC_L resistors, 0201 to 1210, 1 % and 5 %; no rule for capacitors or inductors was checked, so they get none. Stock is not known.
 - Libraries that are folders are read file by file: 22,839 own symbols took 0.95 s and 334 MB.
-- Crate `ecad-models`: 7,255 of KiCad's 3D models in 14.7 MB (`crates/models/data/models.pack`). Rebuild: `cargo run --release -p xtask --features pack -- models <kicad-packages3D>`, about 17 min on 4 cores; a few large Würth coils take minutes each.
+- Crate `ecad-models`: 7,255 of KiCad's 3D models in 14.7 MB (`crates/models/data/models.pack`). Rebuild: `cargo run --release -p xtask --features pack -- models <kicad-packages3D>`, about 17 min on 4 cores; a few large Würth coils take minutes each. Our own 3D models go before them: [board-3d](board-3d.md).
 - Crate `ecad-casing`: true 3D bodies for parts made from dimensions, see [board-3d](board-3d.md). The form asks for the gap below the body and the thickness of the leads too; without them usual ones are taken.
 - `crates/space/src/made.rs`: estimated bodies for footprints without a model. Check: `cargo run --release -p ecad-space --example made -- 12` (74 % of heights within 10 %).
 - `ecad_schematic::Pairing`: pins without a pad; 78 of KiCad's 18,242 symbols with a footprint have some. The chooser warns.
