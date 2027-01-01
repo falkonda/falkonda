@@ -32,6 +32,7 @@ pub enum Icon {
     Winding,
     NetTie,
     DefinePair,
+    LabelPins,
     SquareEnds,
     TurnView,
     Magnet,
@@ -468,6 +469,7 @@ impl Icon {
             Icon::KeyLayout => "M3 5 L8 5 L8 10 L3 10 Z M10 5 L15 5 L15 10 L10 10 Z M17 5 L21 5 L21 10 L17 10 Z M3 13 L10 13 L10 18 L3 18 Z M12 13 L21 13 L21 18 L12 18 Z",
             Icon::Winding => "M3 20 L3 3 L21 3 L21 18 L6 18 L6 6 L18 6 L18 15 L9 15 L9 9 L15 9 L15 12 L12 12",
             Icon::DefinePair => "M3 8 L13 8 M3 16 L13 16 M16 8 L21 8 M18.5 5.5 L18.5 10.5 M16 16 L21 16",
+            Icon::LabelPins => "M4 4 L11 4 L11 20 L4 20 Z M11 8 L14 8 M11 16 L14 16 M14 5.5 L21 5.5 L21 10.5 L14 10.5 Z M14 13.5 L21 13.5 L21 18.5 L14 18.5 Z",
             Icon::NetTie => "M3 12 L9 12 M15 12 L21 12 M12 15 L12 21 M9 9 L15 9 L15 15 L9 15 Z",
             Icon::SquareEnds => "M3 9 L17 9 L17 15 L3 15 M20 6 L20 18",
             Icon::TurnView => "M6 10 L14 10 L14 20 L6 20 Z M10 5 A8 8 0 0 1 19 13 M16.5 11 L19 13.5 L21.5 11",
@@ -554,7 +556,7 @@ mod tests {
             Plots, Heat, Spark, Broken, Hourglass, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
             Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning, Gltf, BoardView, Mill, Photo, Share,
-            Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, Winding, NetTie, DefinePair, SquareEnds, TurnView, Magnet, Keyboard,
+            Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, Winding, NetTie, DefinePair, LabelPins, SquareEnds, TurnView, Magnet, Keyboard,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");
             let p = icon.pixels(24);

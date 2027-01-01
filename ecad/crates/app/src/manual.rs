@@ -7,9 +7,9 @@ macro_rules! pages {
 /// File name and text of each guide, in the order in which someone needs them. `install.md` is left out: it is about
 /// the program for circuit boards alone.
 pub const PAGES: &[(&str, &str)] = pages![
-    "way-of-a-board.md", "first-board.md", "schematics.md", "bigger-schematics.md", "power-supply.md", "parts.md", "own-parts.md", "import.md", "board-shape.md", "place-and-route.md", "by-hand.md",
-    "routing-rules.md", "flexible-boards.md", "several-boards.md", "check.md", "signals.md", "run.md", "power-and-heat.md", "what-can-go-wrong.md", "compare.md", "make.md", "solder-by-hand.md", "panels.md",
-    "drawings.md", "better-for-the-factory.md", "all-tools.md", "work-with-an-ai.md", "commands.md", "keys.md"
+    "way-of-a-board.md", "first-board.md", "schematics.md", "bigger-schematics.md", "power-supply.md", "parts.md", "own-parts.md", "import.md", "board-shape.md", "place-and-route.md", "by-hand.md", "patterns.md",
+    "routing-rules.md", "flexible-boards.md", "several-boards.md", "check.md", "signals.md", "run.md", "power-and-heat.md", "what-can-go-wrong.md", "compare.md", "make.md", "solder-by-hand.md", "mill-at-home.md", "panels.md",
+    "drawings.md", "better-for-the-factory.md", "all-tools.md", "work-with-an-ai.md", "commands.md", "keys.md", "plugins.md"
 ];
 
 #[cfg(test)]

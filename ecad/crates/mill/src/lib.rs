@@ -153,10 +153,10 @@ fn beside(r: Rect) -> Vec<Pt> {
 }
 
 impl How {
-    /// With a pointed bit: the deeper it goes, the wider it cuts.
+    /// With a pointed bit: the deeper it goes, the wider it cuts, here up to the next hundredth of a millimetre.
     pub fn with_bit(self, degrees: f64, tip: f64) -> How {
         let wide = tip + 2.0 * f64::from(self.depth) / 1e6 * (degrees.clamp(0.0, 170.0) / 2.0).to_radians().tan();
-        How { cut: ecad_geom::round(wide * 1e6), ..self }
+        How { cut: ecad_geom::round((wide * 100.0 - 1e-6).ceil() * 1e4), ..self }
     }
 }
 

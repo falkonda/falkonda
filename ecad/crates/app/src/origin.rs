@@ -185,8 +185,11 @@ const PADS: Keys = &[
     (Always, "S", Command::Search),
 ];
 
+/// A command, where the words come from, and the words.
+pub(crate) type Words = &'static [(Command, &'static [Origin], &'static [&'static str])];
+
 /// What other tools, and people, call things. The tools are left out where a word is common.
-const WORDS: &[(Command, &[Origin], &[&str])] = &[
+const WORDS: Words = &[
     (Command::Part, &[], &["Component", "Symbol", "Chip"]),
     (Command::Part, &[KiCad], &["Place Symbols"]),
     (Command::Part, &[Altium, OrCad], &["Place Part"]),
@@ -455,6 +458,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Barcode, &[KiCad], &["Add Barcode"]),
     (Command::Barcode, &[], &["Data Matrix", "Code 128", "Code 39", "Serial number", "Link", "QR"]),
     (Command::NumberPages, &[], &["Edit Sheet Page Number", "Number Schematic Sheets", "Annotate sheets", "Renumber pages", "Rearrange sheets"]),
+    (Command::LabelPins, &[], &["Name all pins", "Label all pins", "Pin labels", "Net names of pins", "Wire stubs"]),
     (Command::DefinePair, &[Altium], &["Differential Pair Directive", "Place Differential Pair"]),
     (Command::DefinePair, &[], &["Make a differential pair", "USB pair", "Name a pair", "Positive and negative line", "LVDS"]),
     (Command::NetTie, &[], &["Star ground", "Star point", "Net short", "Join grounds", "Short two nets", "Kelvin"]),
@@ -772,11 +776,20 @@ pub struct Word {
 
 impl Word {
     pub fn all() -> impl Iterator<Item = Word> {
+        Word::of(WORDS).chain(Word::plugins())
+    }
+
+    /// The names of what people added to other tools.
+    pub fn plugins() -> impl Iterator<Item = Word> {
+        Word::of(crate::plugins::PLUGINS)
+    }
+
+    fn of(words: Words) -> impl Iterator<Item = Word> {
         let each = |&(command, from, words): &'static (Command, &'static [Origin], _)| {
             let words: &'static [&'static str] = words;
             words.iter().map(move |&word| Word { command, word, from })
         };
-        WORDS.iter().flat_map(each)
+        words.iter().flat_map(each)
     }
 
     /// Whether someone who comes from there says it.

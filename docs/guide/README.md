@@ -47,9 +47,11 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | Find a part, or buy all of them | [Find and buy parts](../../ecad/docs/guide/parts.md) |
 | Make a part that is nowhere | [Make your own parts](../../ecad/docs/guide/own-parts.md) |
 | Bring a design from another program | [Designs from other programs](../../ecad/docs/guide/import.md) |
+| Know what replaces my plugins, scripts and ULPs | [Instead of a plugin](../../ecad/docs/guide/plugins.md) |
 | Choose the shape and the size | [Shape, size and fixed places](../../ecad/docs/guide/board-shape.md) |
 | Turn a schematic into a board | [Place and route](../../ecad/docs/guide/place-and-route.md) |
 | Lay the tracks myself | [Lay tracks yourself](../../ecad/docs/guide/by-hand.md) |
+| Have a ring of LEDs, a keyboard, a coil or my logo on it | [Rings, keyboards, coils and logos](../../ecad/docs/guide/patterns.md) |
 | Set widths, gaps and vias | [Set the routing rules](../../ecad/docs/guide/routing-rules.md) |
 | Have a board that bends or folds | [Boards that bend](../../ecad/docs/guide/flexible-boards.md) |
 | Plug several boards into one product | [Several boards in one product](../../ecad/docs/guide/several-boards.md) |
@@ -61,6 +63,7 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | See what has changed, or join the work of two people | [Compare two versions](../../ecad/docs/guide/compare.md) |
 | Order it | [Files for the factory](../../ecad/docs/guide/make.md) |
 | Put the parts on myself | [Solder it by hand](../../ecad/docs/guide/solder-by-hand.md) |
+| Make the board on my own machine | [Mill it at home](../../ecad/docs/guide/mill-at-home.md) |
 | Order many at once | [Several boards on one sheet](../../ecad/docs/guide/panels.md) |
 | Print it, or give it to a workshop | [Drawings, prints and 3D files](../../ecad/docs/guide/drawings.md) |
 | Make it cheaper to build and test | [Better for the factory](../../ecad/docs/guide/better-for-the-factory.md) |

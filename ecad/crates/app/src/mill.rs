@@ -3,7 +3,8 @@
 
 use crate::app::{App, Request};
 use crate::line::Line;
-use crate::theme::{self, Color};
+use crate::motif;
+use crate::theme;
 use crate::typed::{self, Typing};
 use crate::ui::{Area, Side, text};
 use ecad_art::{Palette, Row, Shapes};
@@ -187,7 +188,8 @@ impl App {
         let Some(mut page) = self.mills.0.take() else { return };
         self.keep_mill_up(&mut page);
         let [mut goes, mut closes] = self.hears_keys(window, &mut page);
-        let h = 20.0 + 22.0 + 12.0 + PICTURE[1] as f32 + 6.0 + 60.0 + 12.0 + FIELDS.len() as f32 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let others = 20.0 + 22.0 + 12.0 + 6.0 + 60.0 + 12.0 + FIELDS.len() as f32 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let (high, h) = motif::heights(window, PICTURE[1] as f32, others);
         let w = WIDE.min(window.w - 16.0);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         self.ui.panel(area);
@@ -202,7 +204,7 @@ impl App {
         }
         rest.cut_top(12.0);
         let has_only_back = job.is_some_and(|j| !j.both && j.runs.iter().any(|r| r.name == "back"));
-        self.mill_picture(&page, page.is_back || has_only_back, rest.cut_top(PICTURE[1] as f32));
+        self.mill_picture(&page, page.is_back || has_only_back, rest.cut_top(high));
         rest.cut_top(6.0);
         let warning = text(theme::BODY, theme::WARNING);
         let mut lines = Vec::new();
@@ -288,13 +290,7 @@ impl App {
     fn mill_picture(&mut self, page: &Page, is_back: bool, area: Area) {
         self.ui.frame(area, theme::SMALL_RADIUS, theme::BOARD, theme::PANEL_EDGE);
         let Some(made) = &page.made else { return };
-        let left = area.x + (area.w - PICTURE[0] as f32) / 2.0;
-        self.ui.clipped(area, |ui| {
-            for r in &made.rows[usize::from(is_back)] {
-                let [red, green, blue] = r.color;
-                ui.fill(Area::new(left + r.from, area.y + r.y as f32, r.to - r.from, 1.0), 0.0, Color::of([red, green, blue, 1.0]));
-            }
-        });
+        motif::paint(&mut self.ui, area, &made.rows[usize::from(is_back)], PICTURE);
     }
 
     fn write_mill(&mut self, job: &Job) {

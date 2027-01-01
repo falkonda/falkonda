@@ -33,7 +33,7 @@ pub fn run(file: &str, layout: &str, words: &[&str]) -> crate::Outcome {
     }
     let by = if plan.by_matrix { "by the rows and columns of the matrix" } else { "in the order of their numbers" };
     println!("{} switches and {} diodes, {by}", plan.switches, plan.diodes);
-    println!("{} x {} mm, {} x {} mm from key to key", format_mm(plan.size[0]), format_mm(plan.size[1]), format_mm(how.pitch[0]), format_mm(how.pitch[1]));
+    println!("{:.1} x {:.1} mm, {} x {} mm from key to key", f64::from(plan.size[0]) / 1e6, f64::from(plan.size[1]) / 1e6, format_mm(how.pitch[0]), format_mm(how.pitch[1]));
     if keys.others > 0 {
         println!("{} keys of other choices in the file are left out", keys.others);
     }

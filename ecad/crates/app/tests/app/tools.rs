@@ -262,3 +262,25 @@ fn the_menu_with_all_tools_says_what_is_missing() {
     p.wait(0.05);
     assert!(p.app.palette.is_some());
 }
+
+/// Each name in the guide for people with plugins finds the tool that stands beside it, and so does each name we know.
+#[test]
+fn a_plugin_is_found_by_its_name() {
+    let (mut p, dir) = Person::with_schematic("plugins");
+    p.wait(0.1);
+    let guide = include_str!("../../../../docs/guide/plugins.md");
+    let rows = guide.lines().filter_map(|l| l.strip_prefix("| ")?.split_once(" | **")).filter_map(|(names, rest)| Some((names, rest.split_once("**")?.0)));
+    let tool = |name: &str| Command::ALL.iter().copied().find(|c| c.name().trim_end_matches('…') == name);
+    let told = rows.flat_map(|(names, name)| names.split(", ").map(move |n| (n, tool(name).unwrap_or_else(|| panic!("no tool is called {name}")))));
+    let known = ecad_app::origin::Word::plugins().map(|w| (w.word, w.command));
+    let (mut count, mut wrong) = (0, Vec::new());
+    for (name, wanted) in told.chain(known) {
+        count += 1;
+        let rank = rank(&p, name, wanted);
+        if rank != Some(1) {
+            wrong.push((name, wanted, rank));
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(wrong.is_empty() && count > 120, "{count} {wrong:#?}");
+}

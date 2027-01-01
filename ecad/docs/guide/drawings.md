@@ -85,6 +85,38 @@ People without a program for boards can turn it, come closer and hide parts.
    of the board.
 3. At the left of Acrobat is the list of parts, with their names from the board, and five ready views.
 
+## A picture of the finished board
+
+*Comes after 0.8.0.*
+
+![The board as it looks when it is made](../pictures/picture-of-the-board.webp)
+
+For a shop, a guide or a page of your project: click **Make** at the top and then **Render picture**. Three files lie next to your board: at an angle, from the front and from
+the back. Around the board they are clear, so they fit on any ground.
+
+## To show the whole design: a web page
+
+*Comes after 0.8.0.*
+
+![A click on a part shows it in the schematic and on the board](../pictures/web-page.webp)
+
+**Share as web page** (under **Make**) puts all sheets and the board into one file, `NAME design.html`. Any browser opens it, also without a network, and also on a phone. Whoever
+gets it can look around, search, click a part or a net and find it on both sides. Nothing in it can be changed, and nobody needs an account. Send it, or put it on your website.
+
+## For Blender and for web pages: glTF
+
+*Comes after 0.8.0.*
+
+**Export 3D for Blender** (under **Make**) writes `NAME.glb`, the board with all its parts, colours and print. In Blender choose *File → Import → glTF 2.0*. Each part has its name from the
+board, so you can move the lid off or let parts fly in. Viewers for 3D on web pages read the same file.
+
+## For whoever repairs it: a board view
+
+*Comes after 0.8.0.*
+
+**Export board view** (under **Make**) writes `NAME.brd` for OpenBoardView, which people in repair shops use. They click a pin and see everything that it is joined to. Tracks
+and values are not in it, but what is joined to what is.
+
 ## As a command
 
 ```sh
@@ -107,4 +139,15 @@ ecad step board.kicad_pcb board.step
 
 # --no-parts, or --fold 50 for a flexible one, half folded
 ecad pdf3d board.kicad_pcb board.pdf
+
+# a picture, 2000 points wide, and one from the back on white
+ecad photo board.kicad_pcb board.png --width 2000
+ecad photo board.kicad_pcb back.png --back --on white
+
+# the design as a page for any browser
+ecad web my-board.kicad_sch
+
+# for Blender, and for OpenBoardView
+ecad glb board.kicad_pcb board.glb
+ecad board-view board.kicad_pcb board.brd
 ```

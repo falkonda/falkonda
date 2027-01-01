@@ -18,12 +18,14 @@
 - [Find and buy parts](guide/parts.md)
 - [Make your own parts](guide/own-parts.md)
 - [Designs from other programs](guide/import.md)
+- [Instead of a plugin](guide/plugins.md)
 
 # Lay out the board
 
 - [Shape, size and fixed places](guide/board-shape.md)
 - [Place and route](guide/place-and-route.md)
 - [Lay tracks yourself](guide/by-hand.md)
+- [Rings, keyboards, coils and logos](guide/patterns.md)
 - [Set the routing rules](guide/routing-rules.md)
 - [Boards that bend](guide/flexible-boards.md)
 - [Several boards in one product](guide/several-boards.md)
@@ -41,6 +43,7 @@
 
 - [Files for the factory](guide/make.md)
 - [Solder it by hand](guide/solder-by-hand.md)
+- [Mill it at home](guide/mill-at-home.md)
 - [Several boards on one sheet](guide/panels.md)
 - [Drawings, prints and 3D files](guide/drawings.md)
 - [Better for the factory](guide/better-for-the-factory.md)

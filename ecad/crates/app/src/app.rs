@@ -1346,6 +1346,7 @@ impl App {
             Command::Feed => self.draw_feed(),
             Command::NetTie => self.choose_tie(),
             Command::DefinePair => self.define_pair(),
+            Command::LabelPins => self.label_pins(),
             Command::NumberPages => self.number_pages(),
             Command::Model3d => self.ask_for_model(),
             Command::Logo => self.design_motif(crate::motif::Of::File),

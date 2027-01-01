@@ -229,6 +229,7 @@ commands! {
     // Connect
     Wire "Wire" "W" Connect Wire Page Symbols "Click on one pin, then on the other",
     Label "Net label" "L" Connect Label Page Symbols "Names a net. Wires with the same name belong together",
+    LabelPins "Label open pins" "" Connect LabelPins Page PartSelected "Each open pin gets a label with its name, so that a chip is connected by names",
     Bus "Bus" "B" Connect Bus Page Symbols "One thick line for many wires",
     Unused "No connect" "X" Connect Unused Page Symbols "A pin that stays open on purpose",
     DefinePair "Define differential pair" "" Connect DefinePair Page TwoNets "Names two nets alike, NAME_P and NAME_N, so that they are routed side by side",
@@ -403,7 +404,7 @@ pub(crate) mod on {
         Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, PushAside, Array, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
     ];
     pub const SYMBOL: &[Command] = &[
-        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,
+        Around, LabelPins, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,
     ];
     pub const PAD: &[Command] = &[SelectNet, Track, Pair, Fanout, What, Returns, ZoomToSelection];
     pub const TRACK: &[Command] = &[

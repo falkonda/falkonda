@@ -35,12 +35,26 @@ They are in the folder `fabrication` beside your board:
 | `…-ipc2581.zip` | the whole board with its parts in one file. Send it instead of the others if a factory asks for IPC-2581 |
 | `…-odb.tgz` | the same, for a factory that asks for ODB++ |
 | `…-drill-map.pdf` | all holes on paper |
+| `…-jlcpcb-parts.csv`, `…-jlcpcb-places.csv` | the same two lists in the form that JLCPCB wants, if it puts the parts on. *After 0.8.0* |
 | `….d356` | test points: which places have to be connected |
 
 **More columns for the assembly house:** below the list of files, tick fields of your parts such as *Tolerance* or *MPN*. They become columns of the positions,
 so nobody takes a 1 % resistor for a 0.1 % one. *After 0.8.0*
 
 Each assembly variant gets a list of positions and of parts of its own, with its name in the name of the file.
+
+## With parts from JLCPCB
+
+*Comes after 0.8.0.*
+
+JLCPCB wants its two lists in columns of its own, and counts the turns of some parts differently. Falkonda writes both for you:
+
+1. Give your parts their numbers at LCSC, such as `C25804`: select a part and add a field `LCSC`, or do all at once in the **Symbol fields table**.
+2. Make the files as above. Below the list stands which parts have no number yet.
+3. At JLCPCB upload `…-gerber.zip`, switch on the assembly, then upload `…-jlcpcb-parts.csv` as BOM and `…-jlcpcb-places.csv` as CPL.
+4. **Look at each chip, diode and plug in its preview.** The turns go by what others found out, and JLCPCB may change them. Parts that nobody has tried are named below the list.
+
+Is a part turned wrongly there? Give it a field `JLCPCB Rotation Offset` with the degrees that are missing, such as `180`, and make the files again.
 
 
 ## 3. See who can make it
@@ -96,6 +110,7 @@ has one stack of layers for the whole board.
 | sizes and notes for whoever makes it | [Drawings, prints and 3D files](drawings.md) |
 | boards that stay flat, and that can be tested | [Better for the factory](better-for-the-factory.md) |
 | to put the parts on yourself | [Solder it by hand](solder-by-hand.md) |
+| to have the board today, from your own machine | [Mill it at home](mill-at-home.md) |
 | the parts | [Find and buy parts](parts.md#buy-the-parts) |
 
 ## As a command

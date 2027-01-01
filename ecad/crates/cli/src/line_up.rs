@@ -201,7 +201,7 @@ fn on_page(file: &str, way: Way, names: &[&str], follow: bool, write: bool, step
 }
 
 /// `ecad array BOARD circle|grid PART... [--radius MM] [--center X Y] [--first DEGREES] [--over DEGREES] [--upright]
-/// [--columns N] [--step X Y] [--leave-tracks] [--try] [--anyway]`. `D1-D12` are all parts from the one to the other.
+/// [--columns N] [--step X [Y]] [--leave-tracks] [--try] [--anyway]`. `D1-D12` are all parts from the one to the other.
 pub fn array(file: &str, how: &str, words: &[&str]) -> crate::Outcome {
     let old = Board::open(Path::new(file)).map_err(|e| format!("{file}: {e}"))?;
     let (mut names, mut options): (Vec<String>, Vec<(&str, Vec<f64>)>) = Default::default();
@@ -217,7 +217,11 @@ pub fn array(file: &str, how: &str, words: &[&str]) -> crate::Outcome {
             "--upright" | "--leave-tracks" | "--try" | "--anyway" => 0,
             _ => return Err(format!("unknown option {word}").into()),
         };
-        let numbers: Vec<f64> = (0..count).filter_map(|_| words.next_if(|w| w.parse::<f64>().is_ok())?.parse().ok()).filter(|v: &f64| v.is_finite()).collect();
+        let mut numbers: Vec<f64> = (0..count).filter_map(|_| words.next_if(|w| w.parse::<f64>().is_ok())?.parse().ok()).filter(|v: &f64| v.is_finite()).collect();
+        // Rows as far apart as columns.
+        if *word == "--step" && numbers.len() == 1 {
+            numbers.push(numbers[0]);
+        }
         if numbers.len() < count {
             return Err(format!("expected {count} number{} after {word}", if count == 1 { "" } else { "s" }).into());
         }

@@ -5,7 +5,7 @@ use crate::app::{App, Command, Request};
 use crate::line::Line;
 use crate::theme::{self, Color};
 use crate::typed::{Typing, field};
-use crate::ui::{Area, Side, text};
+use crate::ui::{Area, Side, Ui, text};
 use ecad_art::{Art, As, Code, End, How, Label, Needs, Palette, Row, Shapes};
 use ecad_barcode::{Correction, Kind};
 use ecad_geom::{Nm, pt};
@@ -198,6 +198,30 @@ impl Page {
 
 }
 
+/// The height of a picture and of the page around it. In a low window the picture gives way, so that the buttons below it
+/// stay in sight.
+pub(crate) fn heights(window: Area, picture: f32, others: f32) -> (f32, f32) {
+    let high = (window.h - 16.0 - others).clamp(picture.min(70.0), picture).floor();
+    (high, others + high)
+}
+
+/// Rows that were made for a picture of this size, in the middle of an area that may be lower.
+pub(crate) fn paint(ui: &mut Ui, area: Area, rows: &[Row], size: [usize; 2]) {
+    let k = (area.h / size[1] as f32).min(1.0);
+    let middle = area.x + area.w / 2.0;
+    let x = |v: f32| middle + (v - size[0] as f32 / 2.0) * k;
+    ui.clipped(area, |ui| {
+        for r in rows {
+            // The row on the screen whose middle falls on this one. A smaller picture leaves some out.
+            let y = (r.y as f32 * k - 0.5).ceil();
+            if ((y + 0.5) / k) as usize == r.y {
+                let [red, green, blue] = r.color;
+                ui.fill(Area::new(x(r.from), area.y + y, (r.to - r.from) * k, 1.0), 0.0, Color::of([red, green, blue, 1.0]));
+            }
+        }
+    });
+}
+
 impl App {
     /// Opens the window, with what was put on the board last if that is what is selected.
     pub(crate) fn design_motif(&mut self, of: Of) {
@@ -279,7 +303,8 @@ impl App {
         let mut choose = false;
         let of = page.wish.of;
         let rows = if of == Of::File { 5.0 } else { 4.0 };
-        let h = 20.0 + 22.0 + 12.0 + PICTURE[1] as f32 + 6.0 + 20.0 + 12.0 + rows * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let others = 20.0 + 22.0 + 12.0 + 6.0 + 20.0 + 12.0 + rows * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let (high, h) = heights(window, PICTURE[1] as f32, others);
         let w = WIDE.min(window.w - 16.0);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         self.ui.panel(area);
@@ -292,7 +317,7 @@ impl App {
         };
         self.ui.text(rest.cut_top(22.0), Side::Left, title, text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(12.0);
-        self.motif_picture(&page, rest.cut_top(PICTURE[1] as f32));
+        self.motif_picture(&page, rest.cut_top(high));
         rest.cut_top(6.0);
         let (words, style) = match page.made.as_ref().map(|m| (&m.why, m.whole)) {
             Some((Some(why), _)) => (why.clone(), text(theme::BODY, theme::WARNING)),
@@ -364,7 +389,7 @@ impl App {
         }
         let mut line = row(if of == Of::Words { say!("Height") } else { say!("Width") }, &mut self.ui);
         let at = wish.at();
-        let typed = line.cut_right(70.0);
+        let typed = line.cut_right(84.0);
         let now = format!("{:.1} mm", mm(wish.size[at]));
         if field(&mut self.ui, typed, "motif size", &mut page.typing, Field::Size, &now, Said::known("")) {
             begin = Some(Field::Size);
@@ -455,12 +480,7 @@ impl App {
         let ground = page.wish.how.palette.color(ecad_art::Seen::Mask);
         self.ui.frame(area, theme::SMALL_RADIUS, color(ground), theme::PANEL_EDGE);
         let Some(made) = &page.made else { return };
-        let left = area.x + (area.w - PICTURE[0] as f32) / 2.0;
-        self.ui.clipped(area, |ui| {
-            for r in &made.rows {
-                ui.fill(Area::new(left + r.from, area.y + r.y as f32, r.to - r.from, 1.0), 0.0, color(r.color));
-            }
-        });
+        paint(&mut self.ui, area, &made.rows, PICTURE);
     }
 
     /// The one on the board that the window changes.

@@ -107,6 +107,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Around => (3.8, "The parts that its maker wants beside it.", around),
         Command::NumberPages => (3.2, "Pages count up as they lie in each other.", number_pages),
         Command::DefinePair => (3.2, "Two wires get names that belong together, and are laid side by side.", name_pair),
+        Command::LabelPins => (3.4, "Labels with the names of the pins come out of a chip, one after the other.", label_pins),
         Command::NetTie => (3.2, "Two grounds stay apart, and meet at just one place.", net_tie),
         Command::Feed => (3.6, "One connector for all supplies and ground.", feed),
         Command::Blocks => {
@@ -1933,4 +1934,18 @@ fn product(s: &mut Stage) {
     let near = s.since(3.0, 0.3);
     tick(s, [73.0, 24.0], near);
     s.hand(&[(0.1, [30.0, 86.0]), (0.8, from), (1.2, from), (1.8, to)], &[0.9, 1.9]);
+}
+
+fn label_pins(s: &mut Stage) {
+    s.chip([14.0, 16.0], [58.0, 84.0]);
+    let green = good();
+    for (i, name) in ["SCK", "MOSI", "MISO", "CS"].iter().enumerate() {
+        let y = 26.0 + 16.0 * i as f32;
+        s.line(&[[58.0, y], [66.0, y]], WIRE, ink(Ink::PinName));
+        let there = s.since(0.7 + 0.45 * i as f32, 0.35);
+        if there > 0.0 {
+            s.line(&[[66.0, y], [66.0 + 46.0 * there, y]], WIRE, green);
+            s.words([74.0, y - 6.0], name, 9.0, theme::TEXT.fade(there));
+        }
+    }
 }

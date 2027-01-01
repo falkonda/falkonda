@@ -104,6 +104,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad place SCHEMATIC LIBRARY:NAME` | puts a part on the page |
 | `ecad around SCHEMATIC U1` | what a chip needs around it, and why; `--add` draws it |
 | `ecad join SCHEMATIC U1 U2` | which pins of two chips belong together, such as I2C or USB; `--add` connects them |
+| `ecad label-pins SCHEMATIC U1` | each open pin of a part gets a label with its name. *After 0.8.0* |
 | `ecad pair SCHEMATIC PLUS MINUS NAME` | names two nets `NAME_P` and `NAME_N`, so that they are a differential pair. *After 0.8.0* |
 | `ecad tie SCHEMATIC NET NET` | a net tie: nets, such as grounds, that meet at one place; `--wide`, `--through`. *After 0.8.0* |
 | `ecad bus 'L[0..3]{+ -}'` | writes a short name of a bus out as KiCad reads it. *After 0.8.0* |
@@ -161,6 +162,11 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad move BOARD U1 to 20,30` | moves parts with their tracks, and pushes others aside |
 | `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly. Works for schematics too. `grid all --grid 0.5` brings each part to the next point of a grid. *After 0.8.0* |
 | `ecad push-aside BOARD PART` | parts that lie in the way of this one make room, with their tracks. *After 0.8.0* |
+| `ecad array BOARD circle D1-D12` | parts in a ring, with `--radius`; or a `grid` with `--columns` and `--step`. *After 0.8.0* |
+| `ecad keyboard BOARD LAYOUT.json` | switches and diodes go where a file of keyboard-layout-editor, VIA or QMK says. *After 0.8.0* |
+| `ecad art BOARD PICTURE` | a logo or a picture on the board, as print, copper or in colours; with `NAME.kicad_mod` a footprint for a library. *After 0.8.0* |
+| `ecad label BOARD TEXT` | words in a filled box. *After 0.8.0* |
+| `ecad code BOARD TEXT` | a QR code or a barcode. *After 0.8.0* |
 | `ecad body BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back`. *After 0.8.0* |
 | `ecad repeat BOARD U1` | lays equal circuits out like the finished one that `U1` is in |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
@@ -186,6 +192,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are; `--from User.1` takes all that is drawn on a layer. *After 0.8.0* |
 | `ecad slot BOARD X,Y X,Y` | a long hole; `--width`, and `--plated NET` for metal inside. *After 0.8.0* |
 | `ecad track-ends BOARD square NET` | tracks that end square, and `round` for the way back. *After 0.8.0* |
+| `ecad coil BOARD` | a coil of tracks for an inductance (`--value 4.7uH`) or with so many turns (`--turns`). *After 0.8.0* |
 | `ecad fill BOARD` | fills the copper areas again; `--only NAME` for one area, net or layer |
 | `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets. |
 
@@ -243,6 +250,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
 | `ecad fab BOARD FOLDER` | Gerbers, drill files, positions of the parts and the list to order by |
 | `ecad build BOARD` | a page for the browser for soldering by hand: where each part goes, and what is done. *After 0.8.0* |
+| `ecad mill BOARD` | files for a small milling machine: gaps around the copper, holes and the outline. *After 0.8.0* |
 | `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory |
 | `ecad drawing BOARD OUT.pdf` | drawings for the board house and for assembly |
 | `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing. |
@@ -252,6 +260,10 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad odb BOARD OUT.tgz` | the same as ODB++ |
 | `ecad step BOARD OUT.step` | the board with its parts for mechanical programs |
 | `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader. |
+| `ecad glb BOARD OUT.glb` | the same for Blender and web pages (glTF). *After 0.8.0* |
+| `ecad photo BOARD OUT.png` | a picture of the finished board, clear all around it. *After 0.8.0* |
+| `ecad web FILE` | the whole design as one page for any browser. *After 0.8.0* |
+| `ecad board-view BOARD OUT.brd` | parts, pins and nets for OpenBoardView, for whoever repairs it. *After 0.8.0* |
 | `ecad print FILE OUT.pdf` | all pages of a schematic, or all layers of a board in true size |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them |

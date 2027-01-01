@@ -2,6 +2,7 @@
 
 use crate::person::Person;
 use ecad_app::app::Command;
+use ecad_app::document::Target;
 use ecad_app::input::{Event, Key, Mods};
 use ecad_schematic::Nets;
 
@@ -77,5 +78,31 @@ fn two_wires_become_a_pair_by_their_names() {
     assert_eq!(labels(&p), ["CAN_N", "CAN_P"]);
     p.app.run(Command::Undo);
     assert_eq!(labels(&p), ["CAN_L", "CAN_H"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn open_pins_of_a_chip_get_their_names() {
+    let (mut p, dir) = Person::with_schematic("label-pins");
+    let count = |p: &Person| p.doc().pages.as_ref().unwrap().page().labels.len();
+    p.app.run(Command::LabelPins);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("Select a part"));
+    let (i, pins) = {
+        let pages = p.doc().pages.as_ref().unwrap();
+        let first = pages.design.sheets[pages.sheet].parts.start;
+        let open = |i: usize| pages.nets.all.iter().filter(|n| n.items.len() == 1 && n.nodes.iter().any(|m| m.reference == pages.design.parts[i].reference)).count();
+        let best = (first..pages.design.sheets[pages.sheet].parts.end).max_by_key(|i| open(*i)).unwrap();
+        (best - first + pages.page().sheets.len(), open(best))
+    };
+    println!("{pins} pins are open");
+    p.app.doc.as_mut().unwrap().selection = vec![Target::Part(i as u32)];
+    let before = count(&p);
+    p.app.run(Command::LabelPins);
+    p.waits_until("the labels", |p| p.app.notice.as_ref().is_some_and(|n| n.text.contains("labels now") || n.text.contains("No pin") || n.text.contains("One pin")));
+    println!("{}", p.app.notice.as_ref().unwrap().text);
+    let now = count(&p);
+    assert!(now > before);
+    p.app.run(Command::Undo);
+    assert_eq!(count(&p), before);
     std::fs::remove_dir_all(dir).unwrap();
 }

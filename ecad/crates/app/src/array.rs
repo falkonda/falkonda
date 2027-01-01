@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::line::Line;
+use crate::motif;
 use crate::theme;
 use crate::typed::{self, Typing};
 use crate::ui::{Area, Side, text};
@@ -183,7 +184,8 @@ impl App {
             return;
         }
         let [mut place, mut close] = self.hears_keys(window, &mut page);
-        let h = 20.0 + 22.0 + 12.0 + PICTURE + 6.0 + 20.0 + 12.0 + 5.0 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let others = 20.0 + 22.0 + 12.0 + 6.0 + 20.0 + 12.0 + 5.0 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let (high, h) = motif::heights(window, PICTURE, others);
         let w = WIDE.min(window.w - 16.0);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         self.ui.panel(area);
@@ -194,7 +196,7 @@ impl App {
         let moves = moves(&parts, page.pattern());
         let boxes = page.boxes(&parts, &moves);
         let on_others: Vec<bool> = (0..boxes.len()).map(|i| (0..boxes.len()).any(|k| k != i && touch(&boxes[i], &boxes[k]))).collect();
-        self.array_picture(rest.cut_top(PICTURE), &parts, &boxes, &on_others);
+        self.array_picture(rest.cut_top(high), &parts, &boxes, &on_others);
         rest.cut_top(6.0);
         let ends = boxes.iter().flatten().fold([[f64::MAX; 2], [f64::MIN; 2]], |e, p| {
             [[e[0][0].min(p[0]), e[0][1].min(p[1])], [e[1][0].max(p[0]), e[1][1].max(p[1])]]

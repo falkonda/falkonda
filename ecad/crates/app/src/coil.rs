@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::document::Target;
 use crate::line::Line;
+use crate::motif;
 use crate::theme;
 use crate::typed::{self, Typing};
 use crate::ui::{Area, Side, text};
@@ -154,21 +155,36 @@ impl App {
         self.settle();
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
         let chosen: Vec<u32> = doc.selection.iter().filter_map(|t| if let Target::Part(p) = t { Some(*p) } else { None }).collect();
+        let mut wanted = None;
         let part = match chosen[..] {
             [p] => {
                 let f = &doc.board.footprints[p as usize];
                 let is_coil = f.pads.iter().all(|p| matches!(p.number.as_str(), "1" | "2" | "3" | "")) && f.pads.iter().any(|p| p.net != NetId::NONE);
                 let is_named = f.reference().to_uppercase().starts_with(['L', 'A']);
-                (is_coil && is_named && !f.locked).then(|| (f.node, f.reference().to_owned()))
+                (is_coil && is_named && !f.locked).then(|| {
+                    wanted = ecad_roles::value::of(ecad_roles::Kind::Inductor, f.value()).map(|v| (v * 1e9).round() / 1e3);
+                    (f.node, f.reference().to_owned())
+                })
             }
             _ => None,
         };
         let edge = ecad_draft::board_edge(&doc.board);
         let third = if edge.is_empty() { 20.0 } else { edge.size().0.min(edge.size().1) as f64 / 3e6 };
         let outer = round(third.clamp(8.0, 30.0).round() * 1e6);
-        let coil = Winding { outer, ..Winding::default() }.on(&doc.board);
-        // About half of what fits, so that one sees a coil and not a warning first.
-        let micro = (Winding { turns: coil.most_turns(), ..coil }.about() * 5e5 * 10.0).round().max(1.0) / 10.0;
+        let mut coil = Winding { outer, ..Winding::default() }.on(&doc.board);
+        let most = |c: &Winding| Winding { turns: c.most_turns(), ..*c }.about() * 1e6;
+        let [least, largest] = Field::Henries.reach();
+        let micro = match wanted.filter(|v| (least..=largest).contains(v)) {
+            // The value of the part, in the smallest of some sizes that hold it: one side, two sides, more of the board.
+            Some(wanted) => {
+                let sizes = [1.0, 1.5, 2.0, 2.5].map(|k| round((third * k).max(8.0).round() * 1e6));
+                let ways = sizes.into_iter().flat_map(|outer| [false, true].map(|both| Winding { outer, both, ..coil }));
+                coil = ways.clone().find(|c| most(c) > wanted * 1.1).or(ways.last()).unwrap_or(coil);
+                wanted
+            }
+            // About half of what fits, so that one sees a coil and not a warning first.
+            None => (most(&coil) * 5.0).round().max(1.0) / 10.0,
+        };
         self.palette = None;
         self.coils.0 = Some(Page { wish: Wish { coil, micro: Some(micro) }, micro, made: None, coming: None, typing: None, part });
     }
@@ -204,7 +220,8 @@ impl App {
         }
         self.keep_coil_up(&mut page);
         let [mut place, mut close] = self.hears_keys(window, &mut page);
-        let h = 20.0 + 22.0 + 12.0 + PICTURE + 6.0 + 40.0 + 12.0 + 6.0 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let others = 20.0 + 22.0 + 12.0 + 6.0 + 40.0 + 12.0 + 6.0 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let (high, h) = motif::heights(window, PICTURE, others);
         let w = WIDE.min(window.w - 16.0);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         self.ui.panel(area);
@@ -212,7 +229,7 @@ impl App {
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::BODY, theme::QUIET));
         self.ui.text(rest.cut_top(22.0), Side::Left, say!("Coil of tracks"), text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(12.0);
-        self.coil_picture(&page, rest.cut_top(PICTURE));
+        self.coil_picture(&page, rest.cut_top(high));
         rest.cut_top(6.0);
         let unit = |v: Nm| self.unit.length(f64::from(v));
         let (strong, is_old) = (body, page.made.as_ref().is_some_and(|m| m.0 != page.wish));

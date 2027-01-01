@@ -17,9 +17,11 @@ experience.
 | Find a part, or buy all of them | [Find and buy parts](guide/parts.md) |
 | Make a part that is nowhere | [Make your own parts](guide/own-parts.md) |
 | Bring a design from another program | [Designs from other programs](guide/import.md) |
+| Know what replaces my plugins, scripts and ULPs | [Instead of a plugin](guide/plugins.md) |
 | Choose the shape and the size | [Shape, size and fixed places](guide/board-shape.md) |
 | Turn a schematic into a board | [Place and route](guide/place-and-route.md) |
 | Lay the tracks myself | [Lay tracks yourself](guide/by-hand.md) |
+| Have a ring of LEDs, a keyboard, a coil or my logo on it | [Rings, keyboards, coils and logos](guide/patterns.md) |
 | Set widths, gaps and vias | [Set the routing rules](guide/routing-rules.md) |
 | Have a board that bends or folds | [Boards that bend](guide/flexible-boards.md) |
 | Plug several boards into one product | [Several boards in one product](guide/several-boards.md) |
@@ -31,6 +33,7 @@ experience.
 | See what has changed, or join the work of two people | [Compare two versions](guide/compare.md) |
 | Order it | [Files for the factory](guide/make.md) |
 | Put the parts on myself | [Solder it by hand](guide/solder-by-hand.md) |
+| Make the board on my own machine | [Mill it at home](guide/mill-at-home.md) |
 | Order many at once | [Several boards on one sheet](guide/panels.md) |
 | Print it, or give it to a workshop | [Drawings, prints and 3D files](guide/drawings.md) |
 | Make it cheaper to build and test | [Better for the factory](guide/better-for-the-factory.md) |

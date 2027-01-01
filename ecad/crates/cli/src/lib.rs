@@ -110,6 +110,7 @@ mod body;
 mod sheets;
 mod team;
 mod tidy;
+mod stubs;
 mod tie;
 mod trace;
 mod track;
@@ -356,6 +357,8 @@ ecad: tools for KiCad boards and schematics
   ecad tie SCHEMATIC NET NET... nets that meet at one place of the board, such as grounds: the first one with all
                                 others. Without nets it lists those that have a name
       --wide  --through         for several amperes, or with holes through the board; --sheet NAME
+  ecad label-pins SCHEMATIC PART...   each open pin of these parts gets a label with its name, but supplies. Nothing gets
+                                joined: a name that is there already is used with that of the part, U2_SDA. --try
   ecad pair SCHEMATIC PLUS MINUS [NAME]
                                 names two nets NAME_P and NAME_N, so that they are a differential pair for the
                                 autorouter, the rules and the checks
@@ -652,7 +655,7 @@ ecad: tools for KiCad boards and schematics
       --json                    for programs
   ecad array BOARD circle PART...   parts in a circle, as LEDs of a clock. D1-D12 are all from the one to the other
       --radius MM  --center X Y   --first DEGREES  --over 180   from the top clockwise; --upright doesn't turn them
-  ecad array BOARD grid PART...     in rows, as keys or pixels: --columns N  --step X Y
+  ecad array BOARD grid PART...     in rows, as keys or pixels: --columns N  --step X [Y]
   ecad keyboard BOARD LAYOUT.json   switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says.
                                 The first switch stays, and if its diode was placed beside it, all others lie alike;
                                 --pitch MM  --leave-diodes  --try
@@ -1122,6 +1125,7 @@ pub fn run() -> ExitCode {
         ["sheets", schematic, words @ ..] => sheets::run(schematic, words),
         ["body", board, words @ ..] => body::run(board, words),
         ["tie", schematic, words @ ..] => tie::run(schematic, words),
+        ["label-pins", schematic, words @ ..] => stubs::run(schematic, words),
         ["pair", schematic, plus, minus] => pair::run(schematic, plus, minus, None),
         ["pair", schematic, plus, minus, name] => pair::run(schematic, plus, minus, Some(name)),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),

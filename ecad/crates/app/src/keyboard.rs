@@ -2,6 +2,7 @@
 
 use crate::app::{App, Request};
 use crate::input::Key;
+use crate::motif;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, text};
 use ecad_geom::Nm;
@@ -94,7 +95,8 @@ impl App {
                 _ => {}
             }
         }
-        let h = 20.0 + 22.0 + 12.0 + PICTURE + 8.0 + 40.0 + 12.0 + 2.0 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let others = 20.0 + 22.0 + 12.0 + 8.0 + 40.0 + 12.0 + 2.0 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
+        let (high, h) = motif::heights(window, PICTURE, others);
         let w = WIDE.min(window.w - 16.0);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         self.ui.panel(area);
@@ -102,10 +104,10 @@ impl App {
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::BODY, theme::QUIET));
         self.ui.text(rest.cut_top(22.0), Side::Left, say!("Keyboard layout"), text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(12.0);
-        self.keyboard_picture(&page, rest.cut_top(PICTURE));
+        self.keyboard_picture(&page, rest.cut_top(high));
         rest.cut_top(8.0);
         let plan = &page.plan;
-        let size = plan.size.map(|v| self.unit.length(f64::from(v)));
+        let size = plan.size.map(|v| self.unit.length((f64::from(v) / 1e5).round() * 1e5));
         let first = say!("{} switches and {} diodes on {} × {}", plan.switches, plan.diodes, size[0], size[1]);
         self.ui.text(rest.cut_top(20.0), Side::Left, first, body);
         let few = |names: &[String]| {
