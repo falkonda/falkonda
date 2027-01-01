@@ -1875,6 +1875,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-fpga"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+]
+
+[[package]]
 name = "ecad-geom"
 version = "0.2.0"
 
