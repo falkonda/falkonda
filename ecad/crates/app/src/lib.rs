@@ -93,6 +93,7 @@ mod supplies;
 mod filling;
 pub mod film;
 pub mod fit_case;
+pub mod flash;
 mod folding;
 mod follow;
 mod give;

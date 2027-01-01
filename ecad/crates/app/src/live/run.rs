@@ -129,6 +129,7 @@ pub struct Worker {
     pub is: Processor,
     /// The name of the file that its program is from.
     pub file: Option<String>,
+    pub path: Option<PathBuf>,
     /// Why the last file was no good.
     pub trouble: Option<Said>,
     /// MicroPython can be loaded for it, because its program needs it or it has none.
@@ -399,6 +400,7 @@ impl Runner {
             python: Python::of(is.name),
             is,
             file: None,
+            path: None,
             trouble: None,
             is_loading: false,
             is_python: false,
@@ -599,6 +601,7 @@ impl Runner {
             };
             if is_good {
                 (w.file, w.is_python) = (name, is_python);
+                w.path = Some(path.clone());
                 w.said.clear();
                 self.raw[at].clear();
                 self.halts.stops.program(&mut self.live, *part, path);

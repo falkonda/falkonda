@@ -101,6 +101,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::AddParts => (3.6, "Choose the files, or drop them on the window.", add_parts),
         Command::Soldering => (4.4, "Click a value, and all its places light up. Tick what is done.", soldering),
         Command::Program => (4.2, "Each pin becomes a line of the program, and the lamp blinks.", program),
+        Command::Flash => (4.4, "The program goes through the cable onto the real chip, and its lamp blinks there.", flash),
         Command::Buy => (4.2, "Each part with its price, from the shop that has it.", buy),
         Command::Give => (3.8, "Your part goes into the collection, and all can find it.", packs),
         Command::Packs => (3.8, "A pack holds many parts in one file.", packs),
@@ -1566,6 +1567,31 @@ fn program(s: &mut Stage) {
     }
     let is_on = s.t > 3.0 && (s.t * 2.5) as i32 % 2 == 1;
     s.field([29.0, 78.0], [37.0, 84.0], 1.0, if is_on { Color::hex(0xFF5A4F) } else { theme::CONTROL });
+}
+
+fn flash(s: &mut Stage) {
+    // The file at the left, the board at the right, a cable between them.
+    s.field([12.0, 28.0], [44.0, 68.0], 1.0, theme::PANEL);
+    for (i, long) in [20.0, 14.0, 22.0, 17.0].into_iter().enumerate() {
+        let y = 36.0 + 8.0 * i as f32;
+        s.line(&[[17.0, y], [17.0 + long, y]], 2.0, theme::TEXT);
+    }
+    s.field([88.0, 22.0], [130.0, 74.0], 1.5, theme::PANEL);
+    s.field([98.0, 36.0], [120.0, 58.0], 1.5, theme::CONTROL);
+    s.line(&[[44.0, 48.0], [88.0, 48.0]], 2.0, theme::QUIET);
+    let done = s.since(0.5, 2.0);
+    for k in 0..6 {
+        let at = s.since(0.5 + 0.3 * k as f32, 0.5);
+        if at > 0.0 && at < 1.0 {
+            let x = 46.0 + 40.0 * at;
+            s.field([x - 1.5, 46.5], [x + 1.5, 49.5], 0.5, good());
+        }
+    }
+    if done > 0.0 {
+        s.line(&[[98.0, 64.0], [98.0 + 22.0 * done, 64.0]], 2.4, good());
+    }
+    let is_on = s.t > 2.7 && (s.t * 2.5) as i32 % 2 == 1;
+    s.field([122.0, 26.0], [127.0, 31.0], 1.0, if is_on { Color::hex(0xFF5A4F) } else { theme::CONTROL });
 }
 
 fn buy(s: &mut Stage) {

@@ -122,6 +122,8 @@ pub struct Live {
     /// The processor for which a file is being chosen.
     asks: Option<String>,
     wants_file: bool,
+    /// The processor, and its file, that go onto the real chip.
+    to_chip: Option<(String, Option<PathBuf>)>,
     typing: Option<(Typed, Line)>,
     /// What the router around the board is told.
     wifi: Wifi,
@@ -174,6 +176,7 @@ impl Default for Live {
             programs: Vec::new(),
             asks: None,
             wants_file: false,
+            to_chip: None,
             typing: None,
             wifi: Wifi::default(),
             volume: LOUD,

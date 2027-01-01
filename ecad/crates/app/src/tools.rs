@@ -296,6 +296,7 @@ commands! {
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     Program "Generate code" "" Make Code Any Processor "First program for the processor: its pins, and a loop that tries each part",
+    Flash "Flash firmware" "" Make ToChip Board Parts "Puts the program on the real chip by USB, serial port or probe, and shows what it does there",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
 
     // File

@@ -12,19 +12,19 @@ use crate::ui::{Area, Side, Ui, id, text};
 use ecad_bench::{Lack, Mounted, Program, Python, all_pins, mounted, programs_near};
 use ecad_board::Board;
 use ecad_debug::{Variable, variables};
-use ecad_drc::{NoShapes, Rules};
 use ecad_fab::Stamp;
 use ecad_flash::stand::{self, Shared};
-use ecad_flash::{How, Load, Monitor, Scan, State, Step, Talk, Trouble, Use, Watch, Way, job, kept, shows_pins, talks};
+use ecad_flash::{How, Load, Monitor, Scan, State, Step, Talk, Trouble, Use, Watch, Way, job, kept, talks};
 use ecad_intent::Intent;
 use ecad_mcu::Chip;
 use ecad_roles::{Drawn, Roles};
+use ecad_rules::{NoShapes, Rules};
 use ecad_say::{Said, Say, say};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 const STEP: f32 = 18.0;
 const GAP: f32 = 8.0;
@@ -73,6 +73,9 @@ struct Work {
     is_unwanted: Arc<AtomicBool>,
 }
 
+/// A file, and when it was written last.
+type Written = (PathBuf, Option<SystemTime>);
+
 /// What is on the board, worked out in the background.
 type Chips = (Vec<Mounted>, Vec<PathBuf>);
 
@@ -98,8 +101,9 @@ pub struct Page {
     baud: Option<u32>,
     talk: Option<Talk>,
     watch: Option<Watch>,
-    /// The variables of this file.
-    named: Option<(PathBuf, Vec<Variable>)>,
+    /// The variables of this file, as it was written then.
+    named: Option<(Written, Vec<Variable>)>,
+    reads: Option<(Written, Receiver<Vec<Variable>>)>,
     is_whole: [bool; 2],
     typing: Option<Line>,
     project: PathBuf,
@@ -321,11 +325,23 @@ impl App {
             of.scan = Some((key.0, key.1, scan));
         }
         // The names of its variables, and where they are read.
-        let program = of.program();
-        if of.named.as_ref().map(|n| &n.0) != program.as_ref() {
-            of.named = program.map(|p| {
-                let all = variables(&p).into_iter().filter(|v| v.is_own && v.kind.size() <= 256).take(200).collect();
-                (p, all)
+        let when = |p: PathBuf| (p.clone(), std::fs::metadata(&p).and_then(|m| m.modified()).ok());
+        let program = of.program().map(when);
+        if let Some(Ok(all)) = of.reads.as_ref().map(|r| r.1.try_recv()) {
+            of.named = of.reads.take().map(|r| (r.0, all));
+        }
+        if of.named.as_ref().map(|n| &n.0) != program.as_ref() && of.reads.as_ref().map(|r| &r.0) != program.as_ref() {
+            of.named = None;
+            of.reads = program.map(|p| {
+                let (send, answer) = channel();
+                let (path, wake) = (p.0.clone(), wake.clone());
+                self.compute.pool.spawn(move || {
+                    let fits = |v: &Variable| v.is_own && v.kind.size() <= 256;
+                    if send.send(variables(&path).into_iter().filter(fits).take(200).collect()).is_ok() {
+                        wake();
+                    }
+                });
+                (p, answer)
             });
         }
         if let (Some(watch), Some((_, all))) = (&of.watch, &of.named) {
@@ -408,7 +424,7 @@ impl App {
             };
             if program.scripts.is_empty() {
                 // Only a port that is the way itself, or that somebody chose, is surely that of this board.
-                let talk = if chosen.is_some() || way.port().is_some() { job::talk_after(&way, chosen.as_ref()) } else { None };
+                let talk = if chosen.is_some() || way.port().is_some() || way.is_stand_in() { job::talk_after(&way, chosen.as_ref()) } else { None };
                 return Ended { talk, ..good };
             }
             let Some(talk) = job::talk_after(&way, chosen.as_ref()) else {
@@ -648,7 +664,10 @@ impl Page {
             // Where it isn't known how long it takes, the line only moves.
             match step {
                 Some(Step::Read | Step::Erase | Step::Write | Step::Check | Step::Files) if part > 0.0 => ui.done_line(line, part),
-                _ => ui.moving_line(line, now),
+                _ => {
+                    ui.moving_line(line, now);
+                    ui.moving = true;
+                }
             }
             *y += 2.0 + GAP;
             let row = Area::new(inner.x, *y, inner.w, theme::BUTTON);

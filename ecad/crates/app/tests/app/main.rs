@@ -35,6 +35,7 @@ mod stroke;
 mod supplies;
 mod filling;
 mod film;
+mod flash;
 mod fit_case;
 mod give;
 mod guide;

@@ -211,7 +211,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Program | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Program | Live | FirstOn | Broken | Encase | Ages | Battery | Flash | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -231,7 +231,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Flash | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -465,6 +465,7 @@ pub struct App {
     pub(crate) encased: Encased,
     pub ages: crate::ages::Page,
     pub battery: crate::battery::Page,
+    pub flash: crate::flash::Page,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
@@ -668,6 +669,7 @@ impl App {
             encased: Encased::default(),
             ages: Default::default(),
             battery: Default::default(),
+            flash: Default::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
@@ -907,6 +909,7 @@ impl App {
         self.forget_encased();
         self.forget_ages();
         self.forget_battery();
+        self.forget_flash();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
@@ -1332,6 +1335,7 @@ impl App {
             Command::Encase => self.encase_or_not(),
             Command::Ages => self.ages_or_not(),
             Command::Battery => self.battery_or_not(),
+            Command::Flash => self.flash_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Model => self.choose_model(),
@@ -1406,7 +1410,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Flash | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1452,7 +1456,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Flash | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1599,6 +1603,7 @@ impl App {
         self.look_at_broken();
         self.look_at_ages();
         self.look_at_battery();
+        self.look_at_flash();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_returns();
@@ -1851,6 +1856,7 @@ impl App {
             || self.power.is_typing()
             || self.ages.is_typing()
             || self.battery.is_typing()
+            || self.flash.is_typing()
             || self.plots.is_typing()
             || self.switch_on.is_typing()
             || self.remarks.is_typing()
@@ -2014,7 +2020,7 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.ages.is_typing() || self.battery.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.battery.is_typing() || self.flash.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_pattern()
@@ -2249,8 +2255,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Encase, FirstOn, Flash, Live, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Flash | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }

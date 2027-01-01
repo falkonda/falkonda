@@ -22,6 +22,9 @@ impl App {
         if self.doc.is_none() {
             return self.tell(say!("Open the board first that this program is for."), true);
         }
+        if self.flash.open {
+            return self.take_flash(path);
+        }
         let live = &mut self.live;
         let part = live.asks.take();
         live.programs.retain(|p| p.0 != part);
@@ -39,6 +42,9 @@ impl App {
         if std::mem::take(&mut self.live.wants_file) {
             let folder = self.doc.as_ref().and_then(|d| d.path.parent()).map(ToOwned::to_owned);
             self.requests.push(Request::ChooseProgram(folder));
+        }
+        if let Some((part, file)) = self.live.to_chip.take() {
+            self.flash_from_live(part, file);
         }
         if let Some(address) = self.live.opens.take() {
             self.requests.push(Request::Show(address.into()));
@@ -197,6 +203,12 @@ impl Live {
         self.mark(ui, say!("restart {name}"), row);
         if ui.side_button(&format!("restart {name}"), row, say!("Start again")) {
             self.send(Order::Restart(w.is.part));
+        }
+        let onto = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
+        *y += theme::BUTTON + GAP;
+        self.mark(ui, say!("onto real {name}"), onto);
+        if ui.side_button(&format!("onto real {name}"), onto, say!("Put it on the real chip")) {
+            self.to_chip = Some((name.clone(), w.path.clone()));
         }
         self.debugger(ui, at, y, w, &name);
         self.talk(ui, at, y, w, &name);
