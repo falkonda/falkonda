@@ -43,7 +43,7 @@ pub struct Slice { pub icon: &'static str, pub name: &'static str, pub off: bool
 pub fn slices(a: &App) -> Vec<Slice> {
     let Some(w) = a.work() else { return vec![] };
     let s = |icon: &'static str, name: &'static str, does: Act| Slice { icon, name, off: false, does };
-    let tool = |id: &'static str| { let q = crate::table::tool(id); s(q.icon, q.name, act(move |a| a.start(id))) };
+    let tool = |id: &'static str| { let q = crate::table::tool(id); Slice { off: a.lacks(id).is_some(), ..s(q.icon, q.name, act(move |a| a.start(id))) } };
     let look = || s("straight", "Look at it", act(|a| a.look_at_it()));
     let fit = || s("fit", "Fit", act(|a| a.see_all()));
     let all = || s("all", "All tools", act(|a| a.open_tools()));
@@ -56,7 +56,7 @@ pub fn slices(a: &App) -> Vec<Slice> {
         return match q.sel[..] {
             [crate::asm::On::Joint(j)] => vec![s("play", "Show it", act(move |a| a.show_joint(j))), s("angle", "Quarter", act(move |a| a.joint_quarter(j))), s("flip", "Turn over", act(move |a| a.joint_flip(j))), fit(), s("trash", "Delete", act(|a| a.asm_delete())), undo()],
             [crate::asm::On::Comp(c)] => vec![asm("joint", "Joint", few, act(|a| a.join_start())), s("part", "Open", act(move |a| a.open_comp(c))), s("copy", "One more", act(move |a| a.copy_comp(c))), s("eyeoff", "Hide", act(move |a| a.show_comp(c))), s("trash", "Delete", act(|a| a.asm_delete())), fit(), undo(), s("group", "Group", act(|a| a.group()))],
-            _ => vec![asm("joint", "Joint", few, act(|a| a.join_start())), asm("explode", "Pull apart", few, act(|a| a.explode())), fit(), tool("section"), s("list", "Parts list", act(|a| a.show_list(true))), undo()],
+            _ => vec![asm("joint", "Joint", few, act(|a| a.join_start())), asm("explode", "Exploded view", few, act(|a| a.explode())), fit(), tool("section"), s("list", "Parts list", act(|a| a.show_list(true))), undo()],
         };
     }
     if w.sketch.is_some() { return crate::sketch::view::slices(a); }

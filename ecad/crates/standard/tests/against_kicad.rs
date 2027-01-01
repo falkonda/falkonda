@@ -30,8 +30,8 @@ fn pads(doc: &Doc) -> Vec<Pad> {
         let layers = doc.find(pad, "layers").unwrap();
         let layers = doc.children(layers).skip(1).map(|c| doc.text(c).into_owned()).collect();
         let drill = numbers(doc.find(pad, "drill"));
-        let (mut size, turned) = (two("size"), numbers(doc.find(pad, "at")).get(2) == Some(&90.0));
-        if turned {
+        let (mut size, turn) = (two("size"), numbers(doc.find(pad, "at")).get(2).copied());
+        if turn.is_some_and(|t| t.abs() % 180.0 == 90.0) {
             size.reverse();
         }
         Pad { number: word(0), kind: word(1), at: two("at"), size, drill, layers }
@@ -49,7 +49,9 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 60] = [
+const PARTLY: [&str; 62] = [
+    "Connector_Hirose",
+    "Package_LCC",
     "Package_CSP",
     "Buzzer_Beeper",
     "Connector_USB",
@@ -232,7 +234,9 @@ fn pads_are_where_kicad_has_them() {
                     return a.at == b.at && is_near(&a.size, &b.size, 1e-6);
                 }
                 // Along the lead, and across it.
-                let (i, j) = if b.at[0].abs() > b.at[1].abs() || library.name != "Package_QFP" {
+                let (i, j) = if b.at[0].abs() > b.at[1].abs()
+                    || !["Package_QFP", "Package_LCC"].contains(&library.name)
+                {
                     (0, 1)
                 } else {
                     (1, 0)
@@ -280,7 +284,8 @@ fn pads_are_where_kicad_has_them() {
             // Pads of these are by the makers, not by KiCad's formula.
             let is_wide = ["CP_EIA", "CP_Elec", "C_Elec"].iter().any(|n| name.starts_with(n));
             let is_power = ["SOT-223", "TO-252", "TO-263"].iter().any(|n| name.starts_with(n));
-            let is_so = ["Package_SO", "Package_QFP", "Package_TO_SOT_SMD"].contains(&library.name);
+            let is_so = ["Package_SO", "Package_QFP", "Package_TO_SOT_SMD"].contains(&library.name)
+                || library.name == "Package_LCC" && !name.contains("THT");
             // KiCad's pads for diodes are not by the leads: SOD-123 is 1.2 mm wide
             // for 0.65 mm, SOD-323 0.6 mm long where leads can lie on 0.8 mm.
             let size_by = match library.name {
@@ -295,6 +300,8 @@ fn pads_are_where_kicad_has_them() {
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
+                // KiCad has a free shape as the first pad of the small ones, and its middle counts here.
+                "Connector_Molex" if name.contains("Nano-Fit") => 0.29,
                 // The copper around the pins is ours: KiCad has it 6 mm long at some.
                 "Converter_DCDC" => 3.51,
                 "Connector_Samtec_HLE_THT" => 0.151,
@@ -321,6 +328,8 @@ fn pads_are_where_kicad_has_them() {
                 "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.301,
                 // Wires of up to 0.65, 0.85 and 1.05 mm do not go through KiCad's holes.
                 "Package_TO_SOT_THT" | "Varistor" => 0.201,
+                // Augat wants 0.89 mm, KiCad has the 0.8 mm of others.
+                "Package_LCC" => 0.091,
                 // The pins of these are as thick as KiCad's holes at most.
                 "Inductor_THT" if name.contains("Schaffner") => 0.151,
                 // The makers want 0.9 to 1.0 mm for their leads of 0.6 mm.
@@ -330,6 +339,8 @@ fn pads_are_where_kicad_has_them() {
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
                 "Package_DIP" if name.contains("SideBrazed") => 0.151,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
+                // Molex wants 1.6 mm, up to 0.05 more, for the pegs of those that lie. KiCad has 1.7.
+                "Connector_Molex" if name.contains("Nano-Fit_105313") => 0.101,
                 // Omron wants 1 mm, KiCad has 0.7 mm. Panasonic and Fujitsu want 1.3 mm.
                 "Battery" => 0.051,
                 // The makers of USB-B say 2.3 mm, KiCad 2.33 at one. Ours has the same copper all around.
@@ -354,12 +365,26 @@ fn pads_are_where_kicad_has_them() {
                 }
             };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
+            let is_array = ["R_Array", "R_Cat16", "R_Shunt"].iter().any(|n| name.starts_with(n));
+            // By other makers than KiCad's: three quarters of the smaller pad lie on the other one.
+            let shares = |a: &Pad, b: &Pad| {
+                let along = |i: usize| {
+                    let end = |p: &Pad, side: f64| p.at[i] + side * p.size[i] / 2.0;
+                    end(a, 1.0).min(end(b, 1.0)) - end(a, -1.0).max(end(b, -1.0))
+                };
+                let area = |p: &Pad| p.size[0] * p.size[1];
+                along(0) > 0.0
+                    && along(1) > 0.0
+                    && along(0) * along(1) > 0.75 * area(a).min(area(b))
+                    && (a.at[1] - b.at[1]).abs() < 0.15
+            };
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
                     && a.kind == b.kind
                     && a.layers == b.layers
                     && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
+                        _ if is_array => shares(a, b),
                         // How much longer they are, and the copper under a can, is ours to say.
                         _ if ["Diode_SMD", "Package_TO_SOT_SMD"].contains(&library.name)
                             && name.to_lowercase().ends_with("_handsoldering") =>
@@ -387,7 +412,9 @@ fn pads_are_where_kicad_has_them() {
                         _ if name.contains("_1EP_style") && a.number == "3" => {
                             is_near(&a.at, &b.at, 0.31) && is_near(&a.size, &b.size, 0.56)
                         }
-                        _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
+                        _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name)
+                            || name.contains("LFCSP") =>
+                        {
                             lies_under(a, b)
                         }
                         _ if is_power || is_wide => lies_on(a, b),

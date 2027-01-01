@@ -1,6 +1,7 @@
 //! The shape of the board: a few to choose from, with sizes one types. It is shown on the board
 //! before it is taken. A board that we made is made again in its new shape.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -22,8 +23,8 @@ use ecad_sexpr::NodeId;
 use ecad_shape::closed::board_area;
 use std::sync::{Arc, Weak};
 
-const DRAW: &str = "Draw the board's outline";
-const CHANGE: &str = "Change the shape of the board";
+const DRAW: &str = word!("Draw the board's outline");
+const CHANGE: &str = word!("Change the shape of the board");
 /// A new board that has no parts yet, in square millimetres.
 const USUAL: f64 = 2000.0;
 /// Between a new board and the parts that wait below it.
@@ -81,13 +82,13 @@ fn icon(kind: Kind) -> Icon {
 }
 
 /// The sizes of a shape by the rows they stand in: across and down in one.
-fn rows(kind: Kind) -> &'static [(&'static str, &'static [usize])] {
+fn rows(kind: Kind) -> Vec<(Said, &'static [usize])> {
     match kind {
-        Kind::Rectangle => &[("Size", &[0, 1])],
-        Kind::Rounded => &[("Size", &[0, 1]), ("Corner radius", &[2])],
-        Kind::Circle => &[("Diameter", &[0])],
-        Kind::Ring => &[("Diameter", &[0]), ("Hole", &[1])],
-        Kind::Ell => &[("Size", &[0, 1]), ("Cut out", &[2, 3]), ("Corner radius", &[4])],
+        Kind::Rectangle => vec![(say!("Size"), &[0, 1])],
+        Kind::Rounded => vec![(say!("Size"), &[0, 1]), (say!("Corner radius"), &[2])],
+        Kind::Circle => vec![(say!("Diameter"), &[0])],
+        Kind::Ring => vec![(say!("Diameter"), &[0]), (say!("Hole"), &[1])],
+        Kind::Ell => vec![(say!("Size"), &[0, 1]), (say!("Cut out"), &[2, 3]), (say!("Corner radius"), &[4])],
     }
 }
 
@@ -112,7 +113,7 @@ fn heights(board: &Board) -> [Option<f64>; 2] {
 
 impl App {
     /// How large the board is, and how much of that its parts need.
-    pub(crate) fn why_so_large(&self, board: &Board) -> String {
+    pub(crate) fn why_so_large(&self, board: &Board) -> Said {
         let area = board_area(board, CURVES).area;
         let (w, h) = area.bounds().size();
         let tidy = |nm: i64| ((nm + 5_000) / 10_000 * 10_000) as Nm;
@@ -122,9 +123,9 @@ impl App {
         match needs > 0.0 {
             true => {
                 let needs = area_of(needs, self.unit);
-                format!("It is {size}, {has} in all. The parts need about {needs} of that.")
+                say!("It is {size}, {has} in all. The parts need about {needs} of that.")
             }
-            false => format!("It is {size}, {has} in all."),
+            false => say!("It is {size}, {has} in all."),
         }
     }
 }
@@ -220,17 +221,17 @@ impl Shaping {
         }
     }
 
-    fn rows(&self) -> &'static [(&'static str, &'static [usize])] {
+    fn rows(&self) -> Vec<(Said, &'static [usize])> {
         match (&self.plan, &self.form) {
-            (Some(_), _) => &[("Gap to the line", &[0])],
+            (Some(_), _) => vec![(say!("Gap to the line"), &[0])],
             (None, Some(form)) => rows(form.kind()),
-            _ => &[],
+            _ => Vec::new(),
         }
     }
 
     /// The fields one can type in, in their order.
     fn fields(&self) -> Vec<usize> {
-        let sizes = self.rows().iter().flat_map(|r| r.1.iter().copied());
+        let sizes = self.rows().into_iter().flat_map(|r| r.1.iter().copied());
         sizes.chain([HEIGHTS, HEIGHTS + 1]).collect()
     }
 
@@ -295,7 +296,7 @@ impl Sketch {
     }
 
     /// How large it is while it is pulled open.
-    pub(crate) fn shape_size(&self, unit: Unit) -> Option<String> {
+    pub(crate) fn shape_size(&self, unit: Unit) -> Option<Said> {
         if self.shape.as_ref().is_some_and(|s| s.plan.is_some()) {
             return None;
         }
@@ -303,9 +304,9 @@ impl Sketch {
         let (w, h) = form.extent();
         Some(match form {
             Form::Circle { .. } | Form::Ring { .. } => {
-                format!("Diameter {}", unit.length(f64::from(w)))
+                say!("Diameter {}", unit.length(f64::from(w)))
             }
-            _ => unit.size_of(w, h),
+            _ => Said::from(unit.size_of(w, h)),
         })
     }
 }
@@ -454,8 +455,8 @@ impl App {
             return self.limit_height(side, &words);
         }
         let new = match measure::length(&words, unit) {
-            Some(to) => s.set(size, to),
-            None => Err(format!("\u{201c}{words}\u{201d} is not a length, such as 25.4 mm")),
+            Some(to) => s.set(size, to).map_err(Said::from),
+            None => Err(say!("\u{201c}{words}\u{201d} is not a length, such as 25.4 mm")),
         };
         match new {
             Ok(()) => {
@@ -477,7 +478,7 @@ impl App {
                 Some(to) if to > 0 => Some(f64::from(to) / f64::from(MM)),
                 _ => {
                     self.tell(
-                        format!("\u{201c}{words}\u{201d} is not a height, such as 5 mm"),
+                        say!("\u{201c}{words}\u{201d} is not a height, such as 5 mm"),
                         true,
                     );
                     return false;
@@ -494,16 +495,16 @@ impl App {
         }
         let Some(doc) = &self.doc else { return true };
         if let Err(e) = ecad_arrange::tall::limit(&doc.board.path, side, new) {
-            self.tell(format!("The project file could not be written: {}", unwritten(&e)), true);
+            self.tell(say!("The project file could not be written: {}", unwritten(&e)), true);
             return true;
         }
         let count = ecad_arrange::tall::too_tall(&doc.board).len();
         let keys = self.keys_for(Command::Arrange);
         let text = match (new, count) {
-            (None, _) => "Parts may be as tall as they are".to_owned(),
-            (_, 0) => "All parts are low enough. New places keep to that too".to_owned(),
-            (_, 1) => format!("1 part is too tall where it is. {keys} places all anew"),
-            (_, n) => format!("{n} parts are too tall where they are. {keys} places all anew"),
+            (None, _) => say!("Parts may be as tall as they are"),
+            (_, 0) => say!("All parts are low enough. New places keep to that too"),
+            (_, 1) => say!("1 part is too tall where it is. {keys} places all anew"),
+            (_, n) => say!("{n} parts are too tall where they are. {keys} places all anew"),
         };
         if let Some(s) = self.shaping_mut() {
             s.heights[side] = new;
@@ -535,14 +536,14 @@ impl App {
             Some(Made::Whole(again)) => {
                 let edge = |b: &mut Board| b.edit(label, |e| draw(e, &new)).map(drop);
                 if let Err(e) = self.make_in_shape(again, edge, layers) {
-                    self.tell(format!("{label} did not work: {e}"), true);
+                    self.tell(say!("{} did not work: {e}", Said::known(label)), true);
                 }
             }
             Some(Made::Placed(origin)) => {
                 let mut base = Board::clone(&origin.base);
                 match base.edit(label, |e| draw(e, &new)) {
                     Ok(_) => self.place_on(base, origin),
-                    Err(e) => self.tell(format!("{label} did not work: {e}"), true),
+                    Err(e) => self.tell(say!("{} did not work: {e}", Said::known(label)), true),
                 }
             }
             _ => self.draw_shape(label, &new),
@@ -563,10 +564,10 @@ impl App {
         let keys = self.keys_for(Command::Arrange);
         match (out, lost) {
             (0, 0) => {}
-            (0, 1) => self.tell("A hole that is not in the new shape is gone".into(), false),
-            (0, n) => self.tell(format!("{n} holes that are not in the new shape are gone"), false),
-            (1, _) => self.tell(format!("1 part is outside now. {keys} places all anew"), true),
-            (n, _) => self.tell(format!("{n} parts are outside now. {keys} places all anew"), true),
+            (0, 1) => self.tell(say!("A hole that is not in the new shape is gone"), false),
+            (0, n) => self.tell(say!("{n} holes that are not in the new shape are gone"), false),
+            (1, _) => self.tell(say!("1 part is outside now. {keys} places all anew"), true),
+            (n, _) => self.tell(say!("{n} parts are outside now. {keys} places all anew"), true),
         }
     }
 
@@ -592,8 +593,8 @@ impl App {
         let mut row = rest.cut_top(38.0).inset(theme::PADDING - 11.0, 2.0);
         let now = s.form.map(|f| f.kind()).filter(|_| s.plan.is_none());
         let mut name = match &s.plan {
-            Some(planned) => &planned.name,
-            None => now.map_or("A shape of its own", Kind::name),
+            Some(planned) => Said::name(planned.name.clone()),
+            None => now.map_or(say!("A shape of its own"), |k| k.name().into()),
         };
         for kind in Kind::ALL {
             let place = row.cut_left(40.0).inset(1.0, 0.0);
@@ -601,7 +602,7 @@ impl App {
                 pressed = Some(Pressed::Kind(kind));
             }
             if ui.hovers(place) {
-                name = kind.name();
+                name = kind.name().into();
             }
         }
         let place = row.cut_left(40.0).inset(1.0, 0.0);
@@ -609,7 +610,7 @@ impl App {
             pressed = Some(Pressed::Drawing);
         }
         if ui.hovers(place) {
-            name = "From a drawing (DXF)";
+            name = say!("From a drawing (DXF)");
         }
         // The name of the one under the pointer stands above them.
         let title = head.inset(theme::PADDING, 0.0);
@@ -618,11 +619,11 @@ impl App {
 
         if let Some(planned) = &s.plan {
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 1.0);
-            ui.text(row, Side::Left, "Size", QUIET);
+            ui.text(row, Side::Left, say!("Size"), QUIET);
             ui.text(row, Side::Right, &plan_size.unwrap_or_default(), BODY);
             let mut row = rest.cut_top(theme::BUTTON + 2.0).inset(theme::PADDING, 1.0);
             let place = row.cut_right(FIELD);
-            ui.text(row, Side::Left, "Drawn in", QUIET);
+            ui.text(row, Side::Left, say!("Drawn in"), QUIET);
             if ui.side_button("unit of the drawing", place, &planned.unit()) {
                 pressed = Some(Pressed::Unit);
             }
@@ -640,18 +641,18 @@ impl App {
             }
             ui.text(row, Side::Left, label, QUIET);
             if s.plan.is_none()
-                && let ("Cut out", Some(Form::Ell { corner, .. })) = (*label, s.form)
+                && let ([2, 3], Some(Form::Ell { corner, .. })) = (in_row, s.form)
             {
                 let mut row = rest.cut_top(theme::BUTTON + 2.0).inset(theme::PADDING, 1.0);
                 let place = row.cut_right(2.0 * FIELD + 18.0);
-                ui.text(row, Side::Left, "At the", QUIET);
+                ui.text(row, Side::Left, say!("At the"), QUIET);
                 if ui.side_button("corner", place, corner.name()) {
                     pressed = Some(Pressed::Corner);
                 }
             }
         }
         rest.cut_top(4.0);
-        for (side, label) in ["Height on the front", "Height on the back"].iter().enumerate() {
+        for (side, label) in [say!("Height on the front"), say!("Height on the back")].iter().enumerate() {
             let mut row = rest.cut_top(theme::BUTTON + 2.0).inset(theme::PADDING, 1.0);
             fields.push((HEIGHTS + side, row.cut_right(FIELD)));
             ui.text(row, Side::Left, label, QUIET);
@@ -687,38 +688,38 @@ impl App {
         let (own, need) = (area_of(has, unit), area_of(s.needs, unit));
         let is_tight = s.needs > has * 1.02;
         let words = match (s.needs > 0.0, is_tight) {
-            (false, _) => own,
-            (_, false) => format!("{own}. The parts need about {need}."),
-            (_, true) => format!("{own}, but the parts need about {need}."),
+            (false, _) => own.into(),
+            (_, false) => say!("{own}. The parts need about {need}."),
+            (_, true) => say!("{own}, but the parts need about {need}."),
         };
         let color = if is_tight { theme::WARNING } else { theme::QUIET };
-        let mut say = |words: &str, color| {
+        let mut tell = |words: &Said, color| {
             let style = text(theme::SMALL, color);
             for line in ui.wrapped(words, area.w - 2.0 * theme::PADDING, 3, style) {
                 ui.text(rest.cut_top(18.0).inset(theme::PADDING, 0.0), Side::Left, &line, style);
             }
         };
         match s.plan.as_ref().map(|p| (&p.paths, p.notes())) {
-            Some((Err(why), _)) => say(why, theme::ERROR),
+            Some((Err(why), _)) => tell(&Said::known(why.clone()), theme::ERROR),
             Some((_, notes)) => {
-                say(&words, color);
-                say(&notes.unwrap_or_default(), theme::QUIET);
+                tell(&words, color);
+                tell(&Said::known(notes.unwrap_or_default()), theme::QUIET);
             }
-            None => say(&words, color),
+            None => tell(&words, color),
         }
         if is_tight && s.form.is_some() && s.plan.is_none() {
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if ui.side_button("fit the parts", row, "Make room for the parts") {
+            if ui.side_button("fit the parts", row, say!("Make room for the parts")) {
                 pressed = Some(Pressed::Fit);
             }
         }
         rest.cut_top(8.0);
         if (s.form.is_some() || s.plan.is_some()) && !s.is_same() {
             let label = match (&made, s.found.is_some()) {
-                (Some(Made::Whole(_) | Made::Placed(_)), _) => "Make the board again",
-                (_, true) => "Take this shape",
-                (_, false) => "Draw it",
+                (Some(Made::Whole(_) | Made::Placed(_)), _) => say!("Make the board again"),
+                (_, true) => say!("Take this shape"),
+                (_, false) => say!("Draw it"),
             };
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
             if ui.main_button(label, row) {

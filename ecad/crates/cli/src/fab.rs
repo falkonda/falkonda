@@ -29,23 +29,23 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     files.extend(assembly(&job, origin).into_iter().flat_map(|a| [a.places, a.parts]));
     std::fs::create_dir_all(folder)?;
     for f in &files {
-        std::fs::write(Path::new(folder).join(&f.name), &f.text)?;
+        ecad_save::write(Path::new(folder).join(&f.name), &f.text)?;
         println!("{}", f.name);
     }
     let zip = ecad_finish::archive(&job, origin);
-    std::fs::write(Path::new(folder).join(&zip.name), zip.bytes)?;
+    ecad_save::write(Path::new(folder).join(&zip.name), zip.bytes)?;
     println!("{}  <- all that a board house wants, to upload", zip.name);
     let (odb, bytes) = ecad_exchange::odb(&job);
-    std::fs::write(Path::new(folder).join(&odb), bytes)?;
+    ecad_save::write(Path::new(folder).join(&odb), bytes)?;
     println!("{odb}");
     if let Some(map) = ecad_paper::drill_map(&board, &name) {
         let file = format!("{name}-drill-map.pdf");
-        std::fs::write(Path::new(folder).join(&file), map)?;
+        ecad_save::write(Path::new(folder).join(&file), map)?;
         println!("{file}");
     }
     let drawings = ecad_drawing::drawings(&board, &name, stamp.time.split('T').next().unwrap_or(""));
     let file = format!("{name}-drawing.pdf");
-    std::fs::write(Path::new(folder).join(&file), ecad_drawing::as_pdf(&drawings))?;
+    ecad_save::write(Path::new(folder).join(&file), ecad_drawing::as_pdf(&drawings))?;
     println!("{file}");
     if let Some(says) = ecad_stackup::Pressing::of(&board).says_with_price() {
         println!("{says}");

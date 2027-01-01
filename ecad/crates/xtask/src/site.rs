@@ -52,7 +52,8 @@ pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&folder)?;
     for (at, page) in pages.iter().enumerate() {
         let text = fs::read_to_string(top.join(&page.source))?;
-        let text = with_head(&text, page, at, |link| point(link, page, &pages, base, repository))
+        let is_film = |picture: &str| top.join(resolve(page.source.parent().unwrap_or(Path::new("")), picture)).with_extension("mp4").exists();
+        let text = with_head(&text, page, at, |link| point(link, page, &pages, base, repository), is_film)
             .ok_or_else(|| format!("{}: no title in the first line", page.source.display()))?;
         fs::write(folder.join(format!("{}.md", page.name)), text)?;
     }
@@ -108,7 +109,7 @@ fn contents(summary: &str) -> Vec<Page> {
 }
 
 /// The page with what Zola wants to know about it in front, and with its links changed.
-fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String) -> Option<String> {
+fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, is_film: impl Fn(&str) -> bool) -> Option<String> {
     let (title, body) = text.strip_prefix("# ")?.split_once('\n')?;
     let mut out = String::from("+++\n");
     let about = about(body);
@@ -121,11 +122,14 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String) 
     writeln!(out, "[extra]\nmenu = {:?}\ngroup = {:?}", page.title, page.group).ok()?;
     writeln!(out, "source = {:?}\n+++", web(&page.source)).ok()?;
 
+    let film_of = |picture: &str| is_film(picture).then(|| link(picture));
     let mut is_code = false;
     for line in body.lines() {
         is_code ^= line.starts_with("```");
         if is_code {
             out.push_str(line);
+        } else if let Some(film) = film(line, &film_of) {
+            out.push_str(&film);
         } else {
             let mut rest = line;
             while let Some((before, after)) = rest.split_once("](") {
@@ -138,6 +142,18 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String) 
         out.push('\n');
     }
     Some(out)
+}
+
+/// A picture that has a film of the same name beside it becomes that film. GitHub and the window, which show no films, keep the
+/// moving picture. `NAME.webp` moves, `NAME.mp4` is the film, `NAME-still.webp` shows until it plays.
+fn film(line: &str, film_of: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let (says, picture) = line.strip_prefix("![")?.strip_suffix(')')?.split_once("](")?;
+    let at = film_of(picture)?;
+    let at = at.strip_suffix(".webp")?;
+    let says = says.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;");
+    Some(format!(
+        "<figure class=\"film\"><video src=\"{at}.mp4\" poster=\"{at}-still.webp\" width=\"1440\" height=\"900\" aria-label=\"{says}\" muted loop playsinline controls preload=\"none\"></video></figure>"
+    ))
 }
 
 /// What a page is about, for searches: the first text on it that is no picture, list or table, as many whole sentences as they show.
@@ -279,10 +295,11 @@ mod tests {
     #[test]
     fn a_page_gets_its_title_and_group() {
         let pages = contents(SUMMARY);
-        let text = "# Install it\n\nRuns on [Linux](a.md).\n\n```sh\necho [a](b)\n```\n";
-        let page = with_head(text, &pages[1], 1, |_| "x".into()).unwrap();
+        let text = "# Install it\n\nRuns on [Linux](a.md).\n\n```sh\necho [a](b)\n```\n\n![A \"cut\"](cut.webp)\n";
+        let page = with_head(text, &pages[1], 1, |l| if l == "cut.webp" { "p/cut.webp".into() } else { "x".into() }, |p| p == "cut.webp").unwrap();
         assert!(page.contains("title = \"Install it\"\ndescription = \"Runs on Linux.\""), "{page}");
         assert!(page.contains("group = \"Start\""));
         assert!(page.contains("[Linux](x)") && page.contains("echo [a](b)"));
+        assert!(page.contains("src=\"p/cut.mp4\" poster=\"p/cut-still.webp\"") && page.contains("aria-label=\"A &quot;cut&quot;\""), "{page}");
     }
 }

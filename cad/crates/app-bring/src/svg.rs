@@ -1,7 +1,7 @@
 //! SVG files. y runs down there, so the drawing is turned over: its lower left corner comes to the origin.
 use crate::fit::{Cubic, cubics};
 use crate::shape::{Place, Shape, round};
-use crate::{Drawing, Line, MOST};
+use crate::{Words, Drawing, Line, MOST};
 use app_sketch::Point2;
 use kern_math::Vec2;
 use roxmltree::{Document, Node, ParsingOptions};
@@ -82,12 +82,14 @@ fn pairs(s: &str) -> impl Iterator<Item = (&str, &str)> { s.split(';').filter_ma
 
 /// What goes for everything inside a group.
 #[derive(Clone)]
-struct Here { at: Place, filled: bool, drawn: bool, dashed: bool, layer: Option<usize>, w: f64, h: f64, deep: u32 }
-struct Reader<'a, 'd> { doc: &'a Document<'d>, sheet: Sheet, out: Drawing, steps: usize }
+struct Here { at: Place, filled: bool, drawn: bool, dashed: bool, layer: Option<usize>, w: f64, h: f64, deep: u32, /** Thickness of lines, height of letters and where they are held, as they are handed down. */ thick: f64, font: f64, side: f64 }
+struct Reader<'a, 'd> { doc: &'a Document<'d>, sheet: Sheet, out: Drawing, steps: usize, /** Words are wanted too. */ paper: bool }
+/// How high a capital letter is, of the size of its font.
+const CAPITAL: f64 = 0.72;
 
 const NAMES: &str = "http://www.inkscape.org/namespaces/inkscape";
 
-pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
+pub fn read(bytes: &[u8], paper: bool) -> Result<Drawing, String> {
     if bytes.starts_with(&[0x1f, 0x8b]) { return Err("It is a packed SVG file (SVGZ). Save it as an ordinary SVG".into()); }
     let text = match bytes { [0xff, 0xfe, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()), [0xfe, 0xff, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()), b => String::from_utf8_lossy(b).into_owned() };
     let doc = Document::parse_with_options(&text, ParsingOptions { allow_dtd: true, nodes_limit: 2_000_000, ..Default::default() }).map_err(|e| format!("It is no SVG file, or damaged: {e}"))?;
@@ -95,16 +97,16 @@ pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
     if root.tag_name().name() != "svg" { return Err("It is no SVG file".into()); }
     let mut sheet = Sheet::default();
     for n in doc.descendants().filter(|n| n.has_tag_name("style") || n.tag_name().name() == "style") { for t in n.children().filter_map(|c| c.text()) { sheet.add(t); } }
-    let mut r = Reader { doc: &doc, sheet, out: Drawing { unit: Some(1.0), ..Default::default() }, steps: 1_000_000 };
+    let mut r = Reader { doc: &doc, sheet, out: Drawing { unit: Some(1.0), ..Default::default() }, steps: 1_000_000, paper };
     if !["width", "height"].iter().any(|k| root.attribute(*k).is_some_and(real)) { r.out.notes.push("The file does not say its real size. Look at the width.".into()); }
     // mm, and up is up
     let k = 25.4 / 96.0;
-    let start = Here { at: Place { x: Vec2::new(k, 0.0), y: Vec2::new(0.0, -k), o: Vec2::ZERO }, filled: true, drawn: false, dashed: false, layer: None, w: 100.0, h: 100.0, deep: 0 };
+    let start = Here { at: Place { x: Vec2::new(k, 0.0), y: Vec2::new(0.0, -k), o: Vec2::ZERO }, filled: true, drawn: false, dashed: false, layer: None, w: 100.0, h: 100.0, deep: 0, thick: 1.0, font: 16.0, side: 0.0 };
     r.node(root, &start, false);
     if r.steps == 0 || r.out.lines.len() > MOST { return Err(format!("It has more than {MOST} lines. Save only the part that you need")); }
     let mut d = r.out;
     // the lower left corner of what is drawn comes to the origin, as nobody knows the edge of the paper any more
-    if let Some((low, _)) = d.lines.iter().map(|l| l.shape.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))) { let at = Place { o: low * -1.0, ..Place::HERE }; for l in &mut d.lines { if let Some(s) = l.shape.moved(&at) { l.shape = s; } } }
+    if !paper && let Some((low, _)) = d.lines.iter().map(|l| l.shape.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))) { let at = Place { o: low * -1.0, ..Place::HERE }; for l in &mut d.lines { if let Some(s) = l.shape.moved(&at) { l.shape = s; } } }
     Ok(d)
 }
 
@@ -136,6 +138,9 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
         let clear = |k: &str| self.style(n, k).and_then(|v| v.trim().trim_end_matches('%').parse::<f64>().ok()) == Some(0.0);
         if clear("opacity") || (!h.filled || clear("fill-opacity")) && (!h.drawn || clear("stroke-opacity")) && (clear("fill-opacity") || clear("stroke-opacity")) { return; }
         if let Some(f) = self.style(n, "stroke-dasharray") { h.dashed = f != "none" && numbers(f).iter().any(|x| *x > 0.0); }
+        if let Some(w) = self.style(n, "stroke-width").and_then(|s| length(s, h.w)) { h.thick = w; }
+        if let Some(w) = self.style(n, "font-size").and_then(|s| length(s, h.font)) { h.font = w; }
+        if let Some(s) = self.style(n, "text-anchor") { h.side = match s { "middle" => 0.5, "end" => 1.0, _ => 0.0 }; }
         let num = |k: &str, of: f64| n.attribute(k).and_then(|s| length(s, of));
         // a layer of Inkscape, or the outermost group with a name
         if tag == "g" {
@@ -165,13 +170,36 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
                 self.node(to, &h, true);
                 return;
             }
-            "text" => { self.out.skip("text"); return; }
+            "text" => { if self.paper { let mut at = Point2::ZERO; self.words(n, &h, &mut at, true); } else { self.out.skip("text"); } return; }
             "image" => { self.out.skip("picture"); return; }
             "foreignObject" => { self.out.skip("thing of another program"); return; }
             "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" => { self.draw(n, tag, &h); return; }
             _ => {}
         }
         for c in n.children() { self.node(c, &h, false); }
+    }
+
+    /// The words of a text. A part of it with a place of its own begins anew, everything else goes on in its line.
+    fn words(&mut self, n: Node<'a, 'd>, up: &Here, now: &mut Point2, first: bool) {
+        let mut h = up.clone();
+        if !first {
+            if let Some(w) = self.style(n, "font-size").and_then(|s| length(s, h.font)) { h.font = w; }
+            if let Some(s) = self.style(n, "text-anchor") { h.side = match s { "middle" => 0.5, "end" => 1.0, _ => 0.0 }; }
+        }
+        let num = |k: &str, of: f64| n.attribute(k).and_then(|s| s.split([' ', ',']).next()).and_then(|s| length(s, of));
+        let (x, y, dx, dy) = (num("x", h.w), num("y", h.h), num("dx", h.font), n.attribute("dy").and_then(|s| s.strip_suffix("em").and_then(|s| s.trim().parse::<f64>().ok()).map(|k| k * h.font)).or_else(|| num("dy", h.h)));
+        let mut anew = first || x.is_some() || y.is_some() || dy.is_some();
+        *now = Point2::new(x.unwrap_or(now.x) + dx.unwrap_or(0.0), y.unwrap_or(now.y) + dy.unwrap_or(0.0));
+        for c in n.children() {
+            if c.is_element() { if matches!(c.tag_name().name(), "tspan" | "textPath" | "a") { self.words(c, &h, now, false); anew = false; } continue; }
+            let t = c.text().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ");
+            if t.is_empty() { continue; }
+            if !anew && let Some(w) = self.out.words.last_mut() { w.text.push(' '); w.text.push_str(&t); continue; }
+            anew = false;
+            let (x, y) = (h.at.way(Vec2::new(1.0, 0.0)), h.at.way(Vec2::new(0.0, 1.0)));
+            let w = Words { text: t, tag: None, at: h.at.at(*now), side: h.side, h: CAPITAL * h.font * y.norm(), turn: x.y.atan2(x.x), room: 0.0 };
+            if w.at.is_finite() && w.h > 0.0 && w.h.is_finite() { self.out.words.push(w); }
+        }
     }
 
     fn draw(&mut self, n: Node<'a, 'd>, tag: &str, h: &Here) {
@@ -213,7 +241,8 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
         let shapes = pen.out;
         if shapes.is_empty() { return; }
         let layer = h.layer.unwrap_or_else(|| self.out.layer("Drawing"));
-        self.out.lines.extend(shapes.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help: h.dashed && !h.filled }));
+        let width = h.drawn.then(|| h.thick * h.at.x.norm());
+        self.out.lines.extend(shapes.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help: h.dashed && !h.filled, width }));
     }
 }
 

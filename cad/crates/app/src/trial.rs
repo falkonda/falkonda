@@ -194,7 +194,7 @@ pub fn trust(q: &Question, a: &Answer) -> Vec<String> {
         match s.peak.trust {
             Trust::Settled(g) if g < 0.02 => l.push("Looking closer at the hardest place did not change it.".into()),
             Trust::Settled(g) => l.push(format!("Looking closer at the hardest place still changed it by {} %.", fmt(g * 100.0, 0))),
-            Trust::Sharp => l.push(format!("The hardest place is a sharp inside corner. It was taken as rounded by {} mm; a larger round there helps most.", fmt(app_trial::ROUND, 1))),
+            Trust::Sharp => l.push(format!("The hardest place is a sharp inside corner. It was taken as rounded by {} mm; a larger fillet there helps most.", fmt(app_trial::ROUND, 1))),
             Trust::Rough => {}
         }
         l.push(format!("Closer than {} mm to a held face nothing counts, look at your screws there yourself.", fmt(s.beside, 1)));
@@ -297,6 +297,7 @@ impl App {
             self.close_paper();
             self.close_flat();
             self.close_print();
+            self.close_mill();
             self.close_trial();
             let clock = self.clock;
             let t = self.t;
@@ -358,12 +359,24 @@ impl App {
         self.dirty = true;
     }
     pub fn trial_remove(&mut self, id: u32) { self.trial_look(None); self.trial_set(|t| t.remove(id)); self.tell_done("Taken away"); }
-    /// The faces that were made alike by the same step, such as all holes of a ring.
+    /// The faces that are like it: made by the same step, such as all holes of a ring, or as wide and as long, such as a hole and its
+    /// mirror image, or two holes of the same size.
     pub fn trial_alike(&self, id: u32) -> Vec<Face> {
         let Some(w) = self.work() else { return vec![] };
         let Some(l) = w.part.trial.faces_of(id) else { return vec![] };
         let [f] = &l[..] else { return vec![] };
-        w.shown.iter().flat_map(|s| s.solid.faces.iter()).filter(|g| g.step == f.step && g.side == f.side && *g != f).copied().collect()
+        // how wide a bore or a pin is, whether it is a bore, which way it points, and how large its face is
+        let round = |g: &Face| {
+            let (b, i) = w.find_face(g)?;
+            let seen = &w.shown[b].seen;
+            let q = seen.faces.get(i)?;
+            let Sits::Cylinder { axis, r, .. } = q.sits else { return None };
+            let area: f64 = seen.mesh.triangles_of(i as u32).map(|[a, b, c]| (b - a).cross(c - a).norm() / 2.0).sum();
+            Some((r, q.hollow, axis, area))
+        };
+        let own = round(f);
+        let like = |g: &Face| own.zip(round(g)).is_some_and(|(a, b)| (a.0 - b.0).abs() < 1e-4 && a.1 == b.1 && a.2.cross(b.2).norm() < 1e-6 && (a.3 - b.3).abs() < 0.02 * a.3);
+        w.shown.iter().flat_map(|s| s.solid.faces.iter()).filter(|g| *g != f && (g.step == f.step && g.side == f.side || like(g))).copied().collect()
     }
 
     // ---- the pointer and the keys ----

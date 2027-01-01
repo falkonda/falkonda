@@ -13,6 +13,9 @@ use std::f64::consts::TAU;
 /// a line keeps its direction and an arc its shape, as long as nothing speaks against it.
 const HARD: f64 = 1e-7;
 const MILD: f64 = 1e-3;
+/// A step is the last one if it wins less than this part of what the shape costs already. With more, a width that hardly costs anything
+/// ends up somewhere else in each frame, and the shape trembles under the hand.
+const NEAR: f64 = 1e-9;
 
 /// One drag, from pressing the button to letting go. Make one for each drag and call [`Drag::step`] whenever the pointer moved.
 ///
@@ -697,7 +700,7 @@ fn follow(s: &mut System, work: &mut Work) -> Option<usize> {
     h.aim(&s.x);
     let pull: f64 = h.d[..h.hard].iter().map(|d| d.abs()).sum();
     let bound = (0.5 * size).max(1.5 * pull); // no step is longer than this
-    let (mut rho, mut there, mut spare, mut missed): (f64, _, _, _) = (1.0, 0, false, false);
+    let (mut rho, mut spare, mut missed): (f64, _, _) = (1.0, false, false);
     let mut found = None;
     for turn in 0..40 {
         for &p in f.act { s.look(p, true); s.load(p); s.factor(p, 0.0); }
@@ -885,7 +888,7 @@ fn follow(s: &mut System, work: &mut Work) -> Option<usize> {
         if now == f64::INFINITY {
             for k in f.each() { s.red.y[k] = s.red.keep[k]; }
             f.place(s);
-            if rho < 1e-4 || gain < 1e-2 * strain { break; }
+            if rho < 1e-4 || gain < NEAR * strain { break; }
             rho *= 3e-2;
             continue;
         }
@@ -896,9 +899,7 @@ fn follow(s: &mut System, work: &mut Work) -> Option<usize> {
             if s.value(what, thing, &s.x) < 1.3 * lim { found = Some(i); break; }
         }
         // near enough: what is left only shifts who gives way a little, and the next frame does the rest
-        let miss = h.d[..h.hard].iter().fold(0.0, |m: f64, d| m.max(d.abs()));
-        if t * step < 1e-7 * size || gain < 1e-2 * strain { break; }
-        if miss < 1e-5 * size { there += 1; if there > 1 { break; } }
+        if t * step < 1e-7 * size || gain < NEAR * strain { break; }
     }
     s.red.skip.fill(false);
     found

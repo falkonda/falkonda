@@ -1,0 +1,13 @@
+[package]
+name = "gate"
+version = "1.0.0"
+edition = "2024"
+description = "The program of the barrier: one button, two switches at the ends, one motor."
+license = "GPL-3.0-or-later"
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+lto = true
+
+[workspace]
