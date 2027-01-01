@@ -156,6 +156,8 @@ struct Plan<'a> {
     rule: Rule,
     /// So far from the middle of a round lamp nothing is in the way of its inner ring.
     core: f64,
+    /// The rectangle around all lights.
+    field: [Vec2; 4],
 }
 
 /// Places for all free parts, or `None` if this is no simple lamp.
@@ -196,7 +198,11 @@ pub fn companions(ask: &Companions) -> Option<Vec<(usize, Pose)>> {
         }
         Frame::Flat => f64::INFINITY,
     };
-    let plan = Plan { ask, bodies, frame, lead, motions, clusters, taken, heads, inner, rule, core };
+    let all: Vec<Vec2> = ask.lights.iter().zip(ask.poses).flat_map(|(&i, p)| bodies[i].yard(*p, 0.0)).collect();
+    let low = all.iter().fold(all[0], |a, p| Vec2::new(a.x.min(p.x), a.y.min(p.y)));
+    let high = all.iter().fold(all[0], |a, p| Vec2::new(a.x.max(p.x), a.y.max(p.y)));
+    let field = [low, Vec2::new(high.x, low.y), high, Vec2::new(low.x, high.y)];
+    let plan = Plan { ask, bodies, frame, lead, motions, clusters, taken, heads, inner, rule, core, field };
     plan.search()
 }
 
@@ -277,7 +283,8 @@ impl Plan<'_> {
     fn is_inside(&self, body: usize, pose: Pose) -> bool {
         match self.frame {
             Frame::Round(middle) => self.bodies[body].yard(pose, 0.0).iter().all(|c| (*c - middle).length() < self.core),
-            Frame::Flat => true,
+            // Beside the field of the lights, so that nothing has to go between them.
+            Frame::Flat => !hits(&self.field, &self.bodies[body].yard(pose, 0.0)),
         }
     }
 
@@ -342,14 +349,6 @@ impl Plan<'_> {
             let ranked = all.into_par_iter().map(|own| (self.rank(&own), own));
             ranked.min_by(|a, b| a.0.0.cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1)))
         };
-        if std::env::var("LAMP").is_ok() {
-            let sig = self.clusters.get(self.lead).and_then(|c| c.iter().max_by_key(|i| self.bodies[**i].pins.len()).copied());
-            for own in within.iter().chain(&beside) {
-                let p = own.iter().find(|o| Some(o.0) == sig).map(|o| o.1);
-                let j = self.ask.plugs.first().and_then(|p| own.iter().find(|o| o.0 == p.0)).map(|o| o.1);
-                eprintln!("LAMP {:?} {p:.2?} plug {j:.2?}", self.rank(own));
-            }
-        }
         let first = best(within);
         if first.as_ref().is_some_and(|f| f.0.0 == 0) {
             return first.map(|f| f.1);
@@ -389,7 +388,7 @@ impl Plan<'_> {
                             }
                         }
                     }
-                    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    found.sort_by(|a, b| self.is_inside(*i, b.1).cmp(&self.is_inside(*i, a.1)).then(a.0.total_cmp(&b.0)));
                     let mut best: Vec<Pose> = Vec::new();
                     for (_, pose) in found {
                         if best.len() < PLUGS && best.iter().all(|o| (o.0 - pose.0).length() > 4.0) {
