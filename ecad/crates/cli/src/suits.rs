@@ -20,8 +20,9 @@ pub fn run(path: &str, name: Option<&str>) -> crate::Outcome {
         s.no.iter().for_each(|p| println!("  outside: {}", p.text));
         s.dearer.iter().for_each(|p| println!("  costs more: {}", p.text));
     }
-    if let Some(s) = all.first() {
-        println!("From their own pages, read on {}. Limits and prices change, so look there before you order.", s.factory.read);
+    let sort = ecad_finish::Sort::of(&board);
+    if let Some(read) = all.iter().map(|s| s.factory.source(sort).1).max() {
+        println!("From their own pages, read on {read}. Limits and prices change, so look there before you order.");
     }
     let can = all.iter().any(ecad_finish::Suits::can);
     Ok(if can { ExitCode::SUCCESS } else { ExitCode::FAILURE })

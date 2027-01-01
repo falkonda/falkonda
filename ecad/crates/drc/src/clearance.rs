@@ -193,7 +193,7 @@ impl<'s, 'a> Check<'_, 's, 'a> {
     fn hole(&mut self, one: &Thing<'a>, shape: &Shape, other: &Thing<'a>) {
         let Some(hole) = other.hole(self.site(), self.layer()) else { return };
         let r = hole.bounds();
-        let center = pt((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2);
+        let center = pt(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y));
         if self.is_tied(other.net.unwrap_or(NetId::NONE), center, one.item) {
             return;
         }
