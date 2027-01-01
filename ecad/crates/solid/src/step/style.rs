@@ -25,7 +25,10 @@ pub fn materials(file: &File) -> HashMap<u64, Material> {
             *known.entry(s).or_insert_with(|| {
                 let mut look = Look::default();
                 walk(file, s, &mut look, 0);
-                look.color.map(|c| Material::of(c, 1.0 - look.transparency))
+                look.color.map(|c| {
+                    let m = Material::of(c, 1.0 - look.transparency);
+                    look.finish.map_or(m, |(metal, roughness)| Material { metal, roughness, ..m })
+                })
             })
         });
         if let Some(m) = found.next() {
@@ -38,7 +41,17 @@ pub fn materials(file: &File) -> HashMap<u64, Material> {
 #[derive(Default)]
 struct Look {
     color: Option<[f32; 3]>,
+    /// Metal or not, and roughness, if the file says so: only our own part models do.
+    finish: Option<(bool, f32)>,
     transparency: f32,
+}
+
+/// Our own part models have it in the name of the colour: `tin, metal, roughness 0.42`.
+fn finish(name: &str) -> Option<(bool, f32)> {
+    let (rest, roughness) = name.rsplit_once(", roughness ")?;
+    let (_, kind) = rest.rsplit_once(", ")?;
+    let roughness = roughness.parse().ok().filter(|r| (0.0..=1.0).contains(r))?;
+    Some((kind == "metal", roughness))
 }
 
 fn walk(file: &File, id: u64, look: &mut Look, depth: u32) {
@@ -48,6 +61,9 @@ fn walk(file: &File, id: u64, look: &mut Look, depth: u32) {
     match name {
         "COLOUR_RGB" => {
             let part = |i: usize| v.get(i).and_then(Value::number).unwrap_or(0.0) as f32;
+            if look.color.is_none() && let Some(Value::Text(name)) = v.first() {
+                look.finish = finish(name);
+            }
             look.color.get_or_insert([part(1), part(2), part(3)]);
         }
         "DRAUGHTING_PRE_DEFINED_COLOUR" | "PRE_DEFINED_COLOUR" => {
@@ -78,5 +94,18 @@ fn walk(file: &File, id: u64, look: &mut Look, depth: u32) {
                 walk(file, id, look, depth + 1);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::finish;
+
+    #[test]
+    fn names_of_colours_can_say_what_it_is() {
+        assert_eq!(finish("tin, metal, roughness 0.42"), Some((true, 0.42)));
+        assert_eq!(finish("epoxy, plain, roughness 0.55"), Some((false, 0.55)));
+        assert_eq!(finish("tin, metal, roughness 7"), None);
+        assert_eq!(finish("light grey"), None);
     }
 }

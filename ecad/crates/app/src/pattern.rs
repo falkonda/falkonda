@@ -617,6 +617,9 @@ impl App {
         if p.parts.is_empty() {
             return "Pattern   Click one of the parts. All that are like it go along".to_owned();
         }
+        if p.problem.is_some() && p.found.is_none() {
+            return "Pattern   Esc puts it away".to_owned();
+        }
         let (Some(shape), Some(spread)) = (p.shape(), p.spread()) else { return "Pattern   Working out the places".to_owned() };
         if p.hold.is_some() {
             return match &spread.pattern.kind {
