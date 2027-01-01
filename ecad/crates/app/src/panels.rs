@@ -1098,7 +1098,7 @@ impl App {
             match entry.action {
                 Action::Run(c) | Action::There(c) if self.what_lacks(Does::Run(c)).is_some() => {
                     let lacks = self.what_lacks(Does::Run(c)).unwrap_or_default();
-                    self.tell(lacks.to_owned(), false);
+                    self.tell(Said::known(lacks), false);
                 }
                 Action::Run(c) => self.run(c),
                 Action::There(c) => {

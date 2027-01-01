@@ -95,8 +95,8 @@ pub fn model(board: &Board, space: &Space, shelf: &Shelf, o: Options, out: &mut 
             let group = model.group("Board", None);
             for (p, stand) in f.plates.iter().zip(f.stand(&how)) {
                 let name = match (p.stiffener, p.strip()) {
-                    (Some(i), _) => f.flex.stiffeners[i].name(),
-                    (None, Some(i)) => f.flex.bends[f.fold.strips[i].bend].name(),
+                    (Some(i), _) => f.flex.stiffeners[i].name().english().to_owned(),
+                    (None, Some(i)) => f.flex.bends[f.fold.strips[i].bend].name().english().to_owned(),
                     (None, None) if p.is_rigid => "Rigid part".to_owned(),
                     (None, None) => "Flexible part".to_owned(),
                 };

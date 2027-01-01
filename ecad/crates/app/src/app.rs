@@ -1,6 +1,6 @@
 //! The app itself, without a window: takes events, gives frames.
 
-use ecad_say::{Said, word, say};
+use ecad_say::{Said, say, word};
 use crate::add_parts::{self, Adding};
 use crate::advice::Advice;
 use crate::aide::Aide;
@@ -2365,13 +2365,13 @@ impl App {
                 return;
             }
             return match self.what_lacks(crate::jobs::Does::Run(command)) {
-                Some(why) => self.tell(why.to_owned(), false),
+                Some(why) => self.tell(Said::known(why), false),
                 None => self.do_next(command),
             };
         }
         if command == Command::Plots && !self.on_schematic() {
             return match self.what_lacks(crate::jobs::Does::Run(command)) {
-                Some(why) => self.tell(why.to_owned(), false),
+                Some(why) => self.tell(Said::known(why), false),
                 None => self.do_next(command),
             };
         }

@@ -601,7 +601,7 @@ pub struct Design {
     pub twins: Vec<Twins>,
     pub values: Vec<(Owner, String, String)>,
     /// Sections and things that could not be read, and how many of each.
-    pub skipped: BTreeMap<String, usize>,
+    pub skipped: crate::Skipped,
 }
 
 impl Design {

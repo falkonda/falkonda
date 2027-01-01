@@ -1,7 +1,7 @@
 //! The parts that a person added: their own ones, and packs from others. Packs can be loaded whole
 //! for work without a network, and taken away. The own ones can be made into a pack for others.
 
-use ecad_say::{say, Said, Say};
+use ecad_say::{Said, Say, say};
 use crate::add_parts::is_address;
 use crate::app::{App, Request};
 use crate::give::{self, Given, Giving};
@@ -793,8 +793,7 @@ impl App {
                 self.adding.fetch(&std::mem::take(&mut packs.address));
             }
             Pressed::Fetch => {
-                let words = "Type the address of the pack first. It begins with https://";
-                self.tell(words.to_owned(), true);
+                self.tell(say!("Type the address of the pack first. It begins with https://"), true);
             }
             Pressed::Load(i) => {
                 let row = &mut packs.rows[i];

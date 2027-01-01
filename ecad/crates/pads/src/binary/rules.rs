@@ -3,6 +3,7 @@
 //! One list says what each rule is for and where it lay in memory. The rules themselves are not in
 //! the table of lists, but the pages of memory they lay on are, with how many were on each.
 
+use ecad_say::word;
 use super::drawings::target;
 use super::file::{Record, list};
 use super::{Reader, length};
@@ -97,7 +98,7 @@ impl<'a> Reader<'a> {
         let all = self.file.classes.as_chunks::<CLASS>().0.iter().map(|r| Record(r));
         self.design.classes = all.map(|r| (r.text(8, 48), Vec::new())).collect();
         if !self.design.classes.is_empty() {
-            self.skip("which nets are in a net class");
+            self.skip(word!("which nets are in a net class"));
         }
     }
 
@@ -109,13 +110,13 @@ impl<'a> Reader<'a> {
         for r in rules {
             let kind = r.int(0);
             let Some(rule) = places.get(&(kind, r.int(1))).copied() else {
-                self.skip("rules of a kind that is not known");
+                self.skip(word!("rules of a kind that is not known"));
                 continue;
             };
             let (of, against) = (self.scope(r.int(2), r.int(3)), self.scope(r.int(4), r.int(5)));
             if kind == PAIRS {
                 let Scope::Net(net) = of else {
-                    self.skip("differential pairs of pins");
+                    self.skip(word!("differential pairs of pins"));
                     continue;
                 };
                 match pairs.iter_mut().find(|p| p.0 == r.int(1)) {
@@ -144,7 +145,7 @@ impl<'a> Reader<'a> {
         }
         for (place, nets) in pairs {
             let ([one, two], Some(rule)) = (&nets[..], places.get(&(PAIRS, place))) else {
-                self.skip("differential pairs that are not of two nets");
+                self.skip(word!("differential pairs that are not of two nets"));
                 continue;
             };
             // The same on each layer. Values for single ones were in no file.

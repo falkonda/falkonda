@@ -510,7 +510,7 @@ fn is_within_part(f: &Finding) -> bool {
 fn remedy(kind: Kind) -> Option<Said> {
     let kind = match kind {
         Kind::Page(k) => k,
-        Kind::Join(k) => return Some(k.remedy().to_owned().into()),
+        Kind::Join(k) => return Some(Said::known(k.remedy())),
         Kind::Board(k) => return remedy_on_board(k),
         // These say themselves what helps.
         Kind::Bend(_) | Kind::Solder(_) | Kind::Wish(Unmet::Place | Unmet::Rows | Unmet::Guess | Unmet::Under) => return None,

@@ -10,11 +10,18 @@ pub mod text;
 mod tests;
 mod tree;
 
-use ecad_say::Said;
+use ecad_say::{Said, word};
 use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Severity};
 
 pub const PROGRAM: &str = "PADS";
+
+/// What was not understood, by its English words, and how often.
+pub(crate) type Skipped = std::collections::BTreeMap<String, (Said, usize)>;
+
+pub(crate) fn skip(all: &mut Skipped, what: Said) {
+    all.entry(what.english().to_owned()).or_insert((what, 0)).1 += 1;
+}
 
 /// Whether a file that begins like this is one that can be read.
 pub fn is_one(head: &[u8]) -> bool {
@@ -67,7 +74,7 @@ pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     let mut c = board::convert(&design);
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
     for name in c.board.repair_courtyards() {
-        let text = "Lines in courtyards that enclose nothing moved to the fabrication layer";
+        let text = word!("Lines in courtyards that enclose nothing moved to the fabrication layer");
         c.report.item(Level::Info, text, name);
     }
     c.board.repair_edge().tell(&mut c.report);
@@ -77,10 +84,10 @@ pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     c.board.allow_mask_bridges();
     c.board.center_on_page();
     if is_binary {
-        let text = "Attributes (maker, description and the like) cannot be read from the files of PADS Layout itself yet. File > Export in PADS Layout saves the board as text (.asc), which brings them along";
+        let text = word!("Attributes (maker, description and the like) cannot be read from the files of PADS Layout itself yet. File > Export in PADS Layout saves the board as text (.asc), which brings them along");
         c.report.add(Level::Lost, text);
     }
-    let text = "PADS does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off";
+    let text = word!("PADS does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off");
     c.report.add(Level::Info, text);
     for kind in ["silk_over_copper", "silk_overlap", "silk_edge_clearance"] {
         out.severities.push((kind.to_owned(), Severity::Ignore));

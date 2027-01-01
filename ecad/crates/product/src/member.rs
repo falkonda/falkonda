@@ -109,7 +109,7 @@ impl Member {
         }
         let (design, board) = rayon::join(
             || page.map(|p| Design::load(&p).map_err(|e| Said::of(&e))).transpose(),
-            || board.is_file().then(|| Board::open(&board).map_err(|e| format!("{}: {e}", board.display()))).transpose(),
+            || board.is_file().then(|| Board::open(&board).map_err(|e| Said::name(format!("{}: {e}", board.display())))).transpose(),
         );
         Ok(Member::new(design?.as_ref(), board?.as_ref()))
     }

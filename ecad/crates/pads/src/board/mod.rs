@@ -11,6 +11,7 @@ mod stackup;
 mod tests;
 mod zones;
 
+use ecad_say::{say, word};
 use crate::design::{self, Design, ItemKind, LAST, LayerKind, Owner, PieceKind, Point, UNROUTED};
 use draw::{length, place};
 use ecad_geom::{Arc, Geometry, Nm, Pt};
@@ -61,12 +62,12 @@ pub fn convert(design: &Design) -> Converted {
     c.board.merge_zones();
     c.rank();
     if c.uneven {
-        let text = "Openings in the solder mask that differ between front and back. KiCad has one distance for both sides, so the smaller one is used";
+        let text = word!("Openings in the solder mask that differ between front and back. KiCad has one distance for both sides, so the smaller one is used");
         c.report.add(Level::Changed, text);
     }
-    for (what, n) in &design.skipped {
-        let text = "Things in the file that are not known, so they are missing";
-        c.report.item(Level::Lost, text, format!("{what} ({n})"));
+    for (what, n) in design.skipped.values() {
+        let text = word!("Things in the file that are not known, so they are missing");
+        c.report.item(Level::Lost, text, say!("{what} ({n})"));
     }
     let defs = c.layers.defs(design, &mut c.report);
     c.board.layers = defs;
@@ -198,7 +199,7 @@ impl<'a> Converter<'a> {
                         self.join(name, &since);
                     }
                     if let Some(name) = &p.jumper {
-                        let text = "Wire bridges, of which only the vias at their ends are there";
+                        let text = word!("Wire bridges, of which only the vias at their ends are there");
                         self.report.item(Level::Lost, text, name.as_str());
                     }
                 }
@@ -208,7 +209,7 @@ impl<'a> Converter<'a> {
 
     fn route_via(&mut self, kind: Option<&design::ViaType>, name: &str, p: &Point, net: Net) {
         let Some(kind) = kind else {
-            let text = "Vias of a kind that the file does not describe";
+            let text = word!("Vias of a kind that the file does not describe");
             self.report.item(Level::Lost, text, name);
             return;
         };
@@ -224,7 +225,7 @@ impl<'a> Converter<'a> {
             let count = self.board.footprints.len();
             self.board.footprints.push(ecad_import::lone(pad, count));
         }
-        self.report.add(Level::Changed, "Vias without a hole are pads now");
+        self.report.add(Level::Changed, word!("Vias without a hole are pads now"));
     }
 
     /// The way from one point of a route to the next.
@@ -259,7 +260,7 @@ impl<'a> Converter<'a> {
             };
             let layer = self.layer(from.layer, What::Lines);
             self.board.drawings.push(Drawing::line(g, width.max(1_000), layer));
-            let text = "Tracks on layers without copper are drawings now";
+            let text = word!("Tracks on layers without copper are drawings now");
             self.report.item(Level::Changed, text, self.board.nets[net].as_str());
             return;
         };
@@ -268,7 +269,7 @@ impl<'a> Converter<'a> {
             return;
         }
         if width <= 0 {
-            let text = "Tracks without a width";
+            let text = word!("Tracks without a width");
             self.report.item(Level::Lost, text, self.board.nets[net].as_str());
             return;
         }
@@ -306,13 +307,13 @@ impl<'a> Converter<'a> {
                         None => self.lone_pad(&kind.stack, at, net),
                     },
                     None => {
-                        let text = "Test points of a kind that the file does not describe";
+                        let text = word!("Test points of a kind that the file does not describe");
                         self.report.item(Level::Lost, text, t.symbol.as_str());
                         continue;
                     }
                 }
             }
-            let text = "KiCad does not mark vias and pins as places to test, so these are only known from this list";
+            let text = word!("KiCad does not mark vias and pins as places to test, so these are only known from this list");
             let mm = |v: Nm| ecad_geom::format_mm(v);
             let what = format!("{} at {}, {} from the {side}", t.net, mm(at.x), mm(-at.y));
             self.report.item(Level::Lost, text, what);
@@ -354,7 +355,7 @@ impl<'a> Converter<'a> {
         if net == 0
             && let Some(name) = item.net.as_ref().filter(|_| item.kind == ItemKind::Copper)
         {
-            let text = "Copper with nets that no part has";
+            let text = word!("Copper with nets that no part has");
             self.report.item(Level::Info, text, name.as_str());
         }
         for (i, p) in item.pieces.iter().enumerate() {

@@ -153,7 +153,7 @@ pub fn draw(member: &Member, board: &str, pairs: &mut [Pair], libraries: &Librar
 
 impl Sheet<'_> {
     fn library_symbol(&self, id: &str) -> Result<Doc, Said> {
-        self.libraries.symbol(id).map(|s| s.doc).map_err(|e| e.to_string().into())
+        self.libraries.symbol(id).map(|s| s.doc).map_err(|e| e.said())
     }
 
     fn draw(&mut self, all: &mut EditAll, board: &str, pairs: &[Pair], trouble: &mut Option<Said>) -> Result<Vec<NodeId>, EditError> {

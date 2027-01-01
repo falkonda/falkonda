@@ -114,8 +114,8 @@ fn offset(r: Record, i: usize) -> Vec2 {
 const DEEPEST: usize = 40;
 
 impl Reader<'_> {
-    fn skip(&mut self, what: &str) {
-        *self.design.skipped.entry(what.to_owned()).or_default() += 1;
+    fn skip(&mut self, what: impl Into<Said>) {
+        crate::skip(&mut self.design.skipped, what.into());
     }
 
     fn place(&self, x: i32, y: i32) -> Vec2 {

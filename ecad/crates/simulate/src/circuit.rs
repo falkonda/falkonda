@@ -173,7 +173,7 @@ impl Circuit {
             let named = text.strip_prefix("there is no parameter `").and_then(|t| t.strip_suffix('`'));
             let text = match named {
                 Some(name) => say!("it has no simulation model, and `{}` is no value", name.to_uppercase()),
-                None => Said::from(text.to_owned()),
+                None => Said::name(text.to_owned()),
             };
             self.usual.retain(|u| u.0 != item.part);
             self.problems.push(Problem::of(item.part, &item.reference, text, true));

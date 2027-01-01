@@ -298,7 +298,7 @@ pub fn draw(archive: &Archive, all: &Sheets, link: Link, report: &mut Report) ->
             if c.drawing.purpose == Purpose::Power {
                 let name = net_name(&c.value("Global Net Name"));
                 if name.is_empty() {
-                    let text = "Power symbols without a name";
+                    let text = word!("Power symbols without a name");
                     report.item(Level::Lost, text, format!("on {}", sheet.doc.title));
                     continue;
                 }

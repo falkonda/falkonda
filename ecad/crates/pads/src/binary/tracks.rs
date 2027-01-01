@@ -4,6 +4,7 @@
 //! chain, and each end knows the other end of its track. The shapes of the tracks lie in the order
 //! of the first ends.
 
+use ecad_say::word;
 use super::Reader;
 use super::drawings::target;
 use super::file::{Record, list};
@@ -159,7 +160,7 @@ impl Reader<'_> {
                 Some((turned, net?, layer?))
             });
             let Some((turned, net, layer)) = found else {
-                self.skip("tracks without a net");
+                self.skip(word!("tracks without a net"));
                 continue;
             };
             // Half of the half.

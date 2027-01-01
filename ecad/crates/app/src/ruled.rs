@@ -473,7 +473,7 @@ impl Ruled {
                 ui.text(row, Side::Left, of.name(), body);
                 let shown = length(sizes.limit(of).max(0.0));
                 pressed = self.field(ui, field, What::Limit(of), &Said::name(shown), true, &sizes, unit).or(pressed.take());
-                says(ui, &mut y, why_limit(of).to_owned().into(), small);
+                says(ui, &mut y, Said::known(why_limit(of)), small);
             }
             }
             y - at.y

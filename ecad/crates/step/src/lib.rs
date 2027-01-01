@@ -298,15 +298,15 @@ fn bent(f: &mut File, zero: Id, board: &Board, space: &Space, folded: &Folded, o
         round[i] = true;
         let m = &c.place;
         let place = Place { axes: m.axes.map(|a| a.map(|v| v as f32)), origin: m.shift.map(|v| v as f32) };
-        out.push(painted(f, zero, &bend.name(), vec![c.item], &slat.space.look, place));
+        out.push(painted(f, zero, bend.name().english(), vec![c.item], &slat.space.look, place));
     }
     for (p, stand) in plates.iter().zip(folded.stand_of(&plates, &how)) {
         if p.strip().is_some_and(|i| round[i]) {
             continue;
         }
         let name = match (p.stiffener, p.strip()) {
-            (Some(i), _) => folded.flex.stiffeners[i].name(),
-            (None, Some(i)) => folded.flex.bends[folded.fold.strips[i].bend].name(),
+            (Some(i), _) => folded.flex.stiffeners[i].name().english().to_owned(),
+            (None, Some(i)) => folded.flex.bends[folded.fold.strips[i].bend].name().english().to_owned(),
             (None, None) if p.is_rigid => "Board".to_owned(),
             (None, None) => "Flexible part".to_owned(),
         };

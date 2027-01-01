@@ -168,8 +168,8 @@ fn names_in(words: &[&str]) -> Vec<String> {
 fn named<'a>(flex: &'a Flex, name: &str) -> Result<Item<'a>, String> {
     let is_it = |n: String| n.eq_ignore_ascii_case(name.trim());
     let area = flex.areas.iter().find(|a| is_it(a.name().into())).and_then(|a| Some(Item::Area(a, a.node?)));
-    let bend = || flex.bends.iter().find(|b| is_it(b.name())).map(Item::Bend);
-    let plate = || flex.stiffeners.iter().find(|s| is_it(s.name())).map(Item::Stiffener);
+    let bend = || flex.bends.iter().find(|b| is_it(b.name().into())).map(Item::Bend);
+    let plate = || flex.stiffeners.iter().find(|s| is_it(s.name().into())).map(Item::Stiffener);
     area.or_else(bend).or_else(plate).ok_or(format!("there is no {name} on this board"))
 }
 
@@ -258,7 +258,7 @@ pub fn touching(board: &Board) -> Vec<(Severity, String, Pt)> {
     let all = ecad_space::touching(board, &space.parts, &shelf, &folded);
     let says = |t: &ecad_space::Touch| {
         let severity = if t.is_guess { Severity::Warning } else { Severity::Error };
-        (severity, format!("{}. {}", t.title(board, &folded), t.help(&folded)), t.at)
+        (severity, format!("{}. {}", t.title(board, &folded).english(), t.help(&folded).english()), t.at)
     };
     all.iter().map(says).collect()
 }
@@ -295,11 +295,11 @@ fn show(board: &Board, as_json: bool) -> Outcome {
         println!("{}\t{} {}{thick}{good}", a.name().english(), layers.join(" "), if layers.len() == 1 { "goes on" } else { "go on" });
     }
     for b in &flex.bends {
-        println!("{}\t{}, takes {} mm of the board", b.name(), full(b), length(b.width));
+        println!("{}\t{}, takes {} mm of the board", b.name().english(), full(b), length(b.width));
     }
     for s in &flex.stiffeners {
         let side = if s.side == Layer::B_CU { "back" } else { "front" };
-        println!("{}\t{} {} mm on the {side}", s.name(), s.material.name(), format_mm(s.thickness));
+        println!("{}\t{} {} mm on the {side}", s.name().english(), s.material.name(), format_mm(s.thickness));
     }
     tell(&found);
     touching.iter().for_each(|t| println!("  {}: {}", t.0.name(), t.1));
@@ -341,7 +341,7 @@ fn to_json(flex: &Flex, found: &[Fault], touching: &[(Severity, String, Pt)]) ->
             "good_radius": a.limits(false).map(|l| mm(l.round())),
         })).collect::<Vec<_>>(),
         "bends": flex.bends.iter().map(|b| json!({
-            "name": b.name(),
+            "name": b.name().english(),
             "angle": b.way.angle.abs(),
             "to": if b.way.angle < 0.0 { "back" } else { "front" },
             "radius": mm(b.radius),
@@ -351,7 +351,7 @@ fn to_json(flex: &Flex, found: &[Fault], touching: &[(Severity, String, Pt)]) ->
             "till": at(b.line[1]),
         })).collect::<Vec<_>>(),
         "stiffeners": flex.stiffeners.iter().map(|s| json!({
-            "name": s.name(),
+            "name": s.name().english(),
             "material": s.material.name(),
             "thickness": mm(s.thickness),
             "side": side(s.side),

@@ -1,5 +1,6 @@
 //! Poured copper.
 
+use ecad_say::say;
 use super::drawings::shape;
 use super::file::{Record, list};
 use super::{Reader, length};
@@ -29,7 +30,7 @@ impl Reader<'_> {
                 HOLE => PourKind::Hole,
                 k if SPOKES.contains(&k) => PourKind::Spokes,
                 other => {
-                    self.skip(&format!("areas of the kind {other}"));
+                    self.skip(say!("areas of the kind {other}"));
                     continue;
                 }
             };

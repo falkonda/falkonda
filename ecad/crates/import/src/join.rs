@@ -33,7 +33,7 @@ impl Import {
         let name = file_name(&self.name);
         let mut pages = Vec::new();
         for (file, text) in write::pages(schematic, &name) {
-            let page = Page::parse(text).map_err(|e| format!("{file}: {e}"))?;
+            let page = Page::parse(text).map_err(|e| Said::name(format!("{file}: {e}")))?;
             pages.push((PathBuf::from(file), page));
         }
         let project = write::project(self, &name);

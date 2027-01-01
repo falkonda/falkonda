@@ -22,7 +22,7 @@ pub fn drawings(data: &[u8]) -> (BTreeMap<String, Drawing>, usize) {
     if is_one_higher(&all) {
         all.values_mut().flat_map(|d| &mut d.pins).for_each(|p| p.stand.mirror >>= 1);
     }
-    (all, r.design.skipped.values().sum())
+    (all, r.design.skipped.values().map(|(_, n)| n).sum())
 }
 
 /// Whether mirrored pins have 2 and 4 in place of 1 and 2, as in the files of PADS itself, where the

@@ -390,7 +390,7 @@ impl App {
             around(ui, &s.area, 1.0, paint(Some(s.node)));
             let b = s.area.bounds();
             let (low, high) = (on(b.min), on(b.max));
-            name(ui, [(low[0] + high[0]) / 2.0, low[1].max(high[1]) + 12.0], &Said::name(s.name()), paint(Some(s.node)));
+            name(ui, [(low[0] + high[0]) / 2.0, low[1].max(high[1]) + 12.0], &s.name(), paint(Some(s.node)));
         }
         let bend = |ui: &mut Ui, line: [Pt; 2], width: Nm, words: &Said, color: theme::Color| {
             let way = line[1].vec() - line[0].vec();
@@ -575,7 +575,7 @@ struct Page<'a> {
     /// How far the board is folded, if it is seen in 3D.
     fold: Option<f64>,
     /// See [`crate::space::InSpace::in_the_way`].
-    in_the_way: Option<&'a [(bool, String)]>,
+    in_the_way: Option<&'a [(bool, Said)]>,
     unit: Unit,
     typing: Option<(What, Line)>,
     pressed: Option<Pressed>,
@@ -717,7 +717,7 @@ impl Page<'_> {
         }
         for b in &flex.bends {
             let note = say!("{}, {}", turn(&b.way), Said::measure(self.length(b.radius)));
-            if self.line(flow, b.node, &Said::name(b.name()), note) {
+            if self.line(flow, b.node, &b.name(), note) {
                 self.bend(flow, b);
             }
         }
@@ -726,7 +726,7 @@ impl Page<'_> {
         }
         for s in &flex.stiffeners {
             let note = say!("{} {}", Said::known(s.material.name()), Said::measure(self.length(s.thickness)));
-            if self.line(flow, s.node, &Said::name(s.name()), note) {
+            if self.line(flow, s.node, &s.name(), note) {
                 self.stiffener(flow, s);
             }
         }

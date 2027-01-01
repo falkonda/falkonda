@@ -1,3 +1,4 @@
+use ecad_say::word;
 use ecad_board::{Board, Layer};
 
 /// Colours of the board itself, as sRGB. The last number says how much it hides, 1 for all.
@@ -24,38 +25,38 @@ const MASK: f32 = 0.83;
 /// The names that KiCad offers, as such boards look when they come from the factory. Green and black
 /// are measured in a photo.
 const MASKS: [(&str, [f32; 4]); 16] = [
-    ("Green", rgb(3, 78, 48, MASK)),
-    ("Light Green", rgb(91, 168, 12, MASK)),
-    ("Saturated Green", rgb(13, 104, 11, MASK)),
-    ("Red", rgb(152, 14, 20, MASK)),
-    ("Light Red", rgb(210, 40, 14, MASK)),
+    (word!("Green"), rgb(3, 78, 48, MASK)),
+    (word!("Light Green"), rgb(91, 168, 12, MASK)),
+    (word!("Saturated Green"), rgb(13, 104, 11, MASK)),
+    (word!("Red"), rgb(152, 14, 20, MASK)),
+    (word!("Light Red"), rgb(210, 40, 14, MASK)),
     ("Red/Orange", rgb(239, 53, 41, MASK)),
-    ("Blue", rgb(6, 48, 132, MASK)),
-    ("Light Blue 1", rgb(54, 79, 116, MASK)),
-    ("Light Blue 2", rgb(61, 85, 130, MASK)),
+    (word!("Blue"), rgb(6, 48, 132, MASK)),
+    (word!("Light Blue 1"), rgb(54, 79, 116, MASK)),
+    (word!("Light Blue 2"), rgb(61, 85, 130, MASK)),
     ("Green/Blue", rgb(21, 70, 80, MASK)),
-    ("Black", rgb(11, 13, 16, MASK)),
-    ("White", rgb(226, 227, 224, MASK)),
-    ("Purple", rgb(52, 14, 84, MASK)),
-    ("Light Purple", rgb(119, 31, 91, MASK)),
-    ("Yellow", rgb(200, 158, 8, MASK)),
-    ("User defined", rgb(128, 128, 128, MASK)),
+    (word!("Black"), rgb(11, 13, 16, MASK)),
+    (word!("White"), rgb(226, 227, 224, MASK)),
+    (word!("Purple"), rgb(52, 14, 84, MASK)),
+    (word!("Light Purple"), rgb(119, 31, 91, MASK)),
+    (word!("Yellow"), rgb(200, 158, 8, MASK)),
+    (word!("User defined"), rgb(128, 128, 128, MASK)),
 ];
 const SILKS: [(&str, [f32; 4]); 7] = [
-    ("Green", rgb(20, 51, 36, 1.0)),
-    ("Red", rgb(181, 19, 21, 1.0)),
-    ("Blue", rgb(2, 59, 162, 1.0)),
-    ("Black", rgb(11, 11, 11, 1.0)),
-    ("White", rgb(245, 245, 245, 1.0)),
-    ("Purple", rgb(32, 2, 53, 1.0)),
-    ("Yellow", rgb(194, 195, 0, 1.0)),
+    (word!("Green"), rgb(20, 51, 36, 1.0)),
+    (word!("Red"), rgb(181, 19, 21, 1.0)),
+    (word!("Blue"), rgb(2, 59, 162, 1.0)),
+    (word!("Black"), rgb(11, 11, 11, 1.0)),
+    (word!("White"), rgb(245, 245, 245, 1.0)),
+    (word!("Purple"), rgb(32, 2, 53, 1.0)),
+    (word!("Yellow"), rgb(194, 195, 0, 1.0)),
 ];
 const BODIES: [(&str, [f32; 4]); 5] = [
     ("FR4 natural", rgb(109, 116, 75, 0.9)),
-    ("PTFE natural", rgb(252, 252, 250, 0.9)),
-    ("Polyimide", rgb(205, 130, 0, 0.7)),
-    ("Phenolic natural", rgb(92, 17, 6, 0.9)),
-    ("Aluminum", rgb(213, 213, 213, 1.0)),
+    (word!("PTFE natural"), rgb(252, 252, 250, 0.9)),
+    (word!("Polyimide"), rgb(205, 130, 0, 0.7)),
+    (word!("Phenolic natural"), rgb(92, 17, 6, 0.9)),
+    (word!("Aluminum"), rgb(213, 213, 213, 1.0)),
 ];
 const COPPER: [f32; 4] = rgb(184, 115, 50, 1.0);
 const GOLD: [f32; 4] = rgb(191, 156, 59, 1.0);
