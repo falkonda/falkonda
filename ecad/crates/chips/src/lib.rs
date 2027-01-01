@@ -281,6 +281,11 @@ pub trait Act: Debug + Send + Sync {
         None
     }
 
+    /// Where its pulses ask it to be, in degrees, for a servo.
+    fn asked(&self) -> Option<f64> {
+        None
+    }
+
     /// How fast it turns now, in degrees a second.
     fn turns_at(&self, _now: f64) -> f64 {
         0.0

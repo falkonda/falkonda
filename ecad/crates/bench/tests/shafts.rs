@@ -192,6 +192,8 @@ fn a_servo_lifts_what_it_can() {
         t.live.tell(0, Told::Blinks { hertz: 50.0, high: 0.12 });
         t.run(0.1);
         let from = t.shaft();
+        // whatever hangs on it, the pulses ask for the same
+        close(from.asked, PI, 1e-3);
         t.run(0.02);
         ((t.shaft().angle - from.angle) / 0.02 * 180.0 / PI, t.live.motors()[0].amps)
     };
