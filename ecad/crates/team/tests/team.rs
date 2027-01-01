@@ -242,7 +242,7 @@ fn parts_are_put_in_with_their_footprints() {
     let other = footprint("SOT", &[("1", -1.0, 1.5), ("2", 1.0, 1.5)]);
     let body = own.join("body.step");
     std::fs::write(&body, "ISO-10303-21;").unwrap();
-    let model = format!("(model \"{}\" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0))))", body.display());
+    let model = format!("(model \"{}\" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0))))", body.display().to_string().replace('\\', "\\\\"));
     write(&own, "My_Parts.pretty/SOT.kicad_mod", &format!("{}{model}", other.strip_suffix(')').unwrap()));
     let places = ecad_library::Places { own: own.clone(), built_in: false, ..ecad_library::Places::of_user(&room.0) };
     let libraries = ecad_library::Libraries::with(&places);
@@ -255,7 +255,7 @@ fn parts_are_put_in_with_their_footprints() {
     assert_eq!(put.done.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["Acme:SOT_2", "Acme:NE555"]);
     assert!(read(anna.folder(), "Acme.kicad_symdir/NE555.kicad_sym").contains("Acme:SOT_2"));
     let stored = read(anna.folder(), "Acme.pretty/SOT_2.kicad_mod");
-    assert!(stored.contains("kicad-embed://body.step") && !stored.contains(&*own.to_string_lossy()));
+    assert!(stored.contains("kicad-embed://body.step") && !stored.contains("Anna"), "{stored}");
     let found = ecad_library::Libraries::with(&places);
     let row = found.symbols.iter().find(|l| l.name == "Acme").unwrap();
     assert_eq!((row.scope, row.description.as_str()), (ecad_library::Scope::Team, "Shared with Acme"));
