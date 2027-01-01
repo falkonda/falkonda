@@ -100,6 +100,9 @@ Falkonda's own.
 | `D`, `S`, `C`, `G`, `Shift D` | line, rectangle, circle, polygon, arc |
 | `Shift S` | write a size, with arrows |
 
+In the window of Falkonda with parts and boards together a finger on a touch screen turns the board in 3D; two fingers move it, spread
+they zoom, and twisted they turn it. A 3D mouse (SpaceMouse, SpaceNavigator) moves it too, without a driver.
+
 ## New names
 
 Since 0.8.0 tools have the names that other CAD programs use, and their note says in plain words what

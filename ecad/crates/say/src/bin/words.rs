@@ -2,8 +2,10 @@
 //!
 //!     words crates/app/src                      what is forgotten: English written straight into the code
 //!     words --wrap crates/app/src/make.rs       puts say! around it
+//!     words --terms languages/terms/de.txt languages/de.txt     where a translation does not use the word of the checked list
 //!     words --into languages crates             brings every file in `languages` up to date, and says how far each is
-
+//!     words --list languages/de.txt 1 200       its texts with their numbers, those without a translation
+//!     words --fill languages/de.txt by.txt      puts translations in by these numbers: `12 Datei`, and `+ ` for search words
 use ecad_say::{source, table};
 use std::path::{Path, PathBuf};
 
@@ -13,6 +15,33 @@ fn main() -> Result<(), String> {
     if let Some(i) = args.iter().position(|a| a == "--into") {
         args.remove(i);
         into = Some(PathBuf::from(if i < args.len() { args.remove(i) } else { return Err("--into wants a folder".to_owned()) }));
+    }
+    if let Some(i) = args.iter().position(|a| a == "--terms") {
+        args.remove(i);
+        let [terms, file] = args.as_slice() else { return Err("--terms wants the list of words and the file of the language".to_owned()) };
+        let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+        let except = std::fs::read_to_string(format!("{}-except.txt", terms.trim_end_matches(".txt"))).unwrap_or_default();
+        let off = table::off_the_list(&read(terms)?, &table::OF_BOARDS, &except, &read(file)?);
+        off.iter().for_each(|o| println!("{o}"));
+        println!("{} words are not those of the list", off.len());
+        return Ok(());
+    }
+    if let Some(i) = args.iter().position(|a| a == "--list") {
+        args.remove(i);
+        let [file, from, to] = args.as_slice() else { return Err("--list wants a file of a language, the first number and the last".to_owned()) };
+        let number = |n: &str| n.parse::<usize>().map_err(|e| format!("{n}: {e}"));
+        let file = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+        print!("{}", table::listed(&file, number(from)?..=number(to)?));
+        return Ok(());
+    }
+    if let Some(i) = args.iter().position(|a| a == "--fill") {
+        args.remove(i);
+        let [path, by] = args.as_slice() else { return Err("--fill wants a file of a language and one with numbers and translations".to_owned()) };
+        let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+        let (new, faults) = table::filled(&read(path)?, &read(by)?);
+        std::fs::write(path, new).map_err(|e| format!("{path}: {e}"))?;
+        faults.iter().for_each(|f| println!("{f}"));
+        return Ok(());
     }
     let wrap = args.iter().position(|a| a == "--wrap").map(|i| args.remove(i)).is_some();
     let folders: Vec<&Path> = args.iter().map(Path::new).collect();

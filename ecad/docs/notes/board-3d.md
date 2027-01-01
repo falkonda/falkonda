@@ -76,3 +76,7 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
 
 ## Not done
 Backdrills and countersinks, taking the board apart by layers, models renamed in newer KiCad libraries (DSUB). Runs on a real graphics card (RTX 3050, Vulkan, Wayland).
+
+- 3D mice and fingers (from 2027-01-01): `Event::Fly` turns, moves and zooms in one step, `Event::Look` shows one side. The program around
+  the board (`crates/falkonda`) sends them; the window of the board app alone does not read a 3D mouse. `Camera::lean` turns freely and
+  then also rolls, `lean_upright` keeps the ground level. Every chosen view levels again. No real 3D mouse was ever tried.
