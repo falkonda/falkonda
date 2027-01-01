@@ -4,7 +4,7 @@
 - `cargo xtask mac [READER]`, one folder up and on a Mac, makes `dist/Falkonda-Mac.dmg`: `Falkonda.app` for Apple chips and macOS 12, with
   `cad-exchange` beside the program and `ecad` as a link to it (the program is that command under this name). READER is a `cad-exchange`
   built before; building it takes most of the time. What opens with it stands in `crates/xtask/src/mac.rs`, a test compares it with Linux.
-- The workflow `mac` tests everything, builds the image and uses it (`crates/falkonda/mac/try.sh`), with pictures. It runs by hand, and on main when
+- The workflow `mac` tests everything, builds the image and uses it (`crates/falkonda/mac/try.sh`), with pictures. It runs by hand, each Monday, and on main when
   its file changes, never for a pull request: GitHub has few Macs, and a job that gets none in about 15 minutes is given up. Then ask again.
 - **To see quickly whether code fits a Mac, on Linux:** `rustup target add aarch64-apple-darwin`, zig and `cargo-zigbuild`, then
   `cargo-zigbuild check -p falkonda --all-targets --target aarch64-apple-darwin`. It cannot link there: Apple's libraries are missing.
