@@ -314,6 +314,7 @@ commands! {
     Colors "Colours" "" Help Palette Any Nothing "Of the window and the design, light or dark",
     Preferences "Preferences" "Ctrl ," Help Sliders Any Nothing "Keys of the program you know, size, processor cores",
     Newer "Check for updates" "" Help Newer Any Nothing "And what is new in it",
+    Problem "Report a problem" "" Help Letter Any Nothing "For a mistake, an idea or a question: a form opens, and you press send",
     About "About Falkonda" "" Help Info Any Nothing "Its version, and whose work is in it",
 }
 

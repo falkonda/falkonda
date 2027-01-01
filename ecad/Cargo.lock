@@ -1060,6 +1060,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-tell",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -2912,6 +2913,10 @@ dependencies = [
  "rayon",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-tell"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-text"
@@ -7297,11 +7302,13 @@ name = "xtask"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-board",
  "ecad-library",
  "ecad-models",
  "ecad-renew",
  "ecad-sexpr",
  "ecad-solid",
+ "ecad-space",
  "ecad-standard",
  "rayon",
  "resvg",
