@@ -48,6 +48,8 @@ pub(crate) struct Kind {
     pub is_drawn: bool,
     pub is_apart: bool,
     pub is_dead: bool,
+    pub is_power: bool,
+    pub simulated: &'static str,
     pub is_locked: bool,
 }
 
@@ -70,6 +72,8 @@ impl Kind {
             is_drawn: false,
             is_apart: false,
             is_dead: false,
+            is_power: false,
+            simulated: "",
             is_locked: false,
         }
     }
@@ -301,11 +305,12 @@ pub(crate) fn sign(
         keywords: kind.keywords,
         filters: kind.filters,
         tell: kind.tell,
-        is_power: false,
+        is_power: kind.is_power,
         texts,
         is_drawn: kind.is_drawn,
         is_apart: kind.is_apart,
         is_dead: kind.is_dead,
+        simulated: kind.simulated,
         is_locked: kind.is_locked,
         footprint: kind.footprint,
         sheet: kind.sheet,
@@ -350,8 +355,8 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
             _ => panic!("{line:?} says not what its pins say"),
         };
         let rest_of_kind: Vec<&str> = kind.collect();
-        let [is_drawn, is_locked, is_apart, is_dead] =
-            ["!", "lock", "apart", "dead"].map(|w| rest_of_kind.contains(&w));
+        let [is_drawn, is_locked, is_apart, is_dead, is_power] =
+            ["!", "lock", "apart", "dead", "power"].map(|w| rest_of_kind.contains(&w));
         let stem = name.trim_end_matches('~');
         for is_full in [false, true] {
             if is_full && stem == name {
@@ -364,6 +369,8 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
                 is_drawn,
                 is_apart,
                 is_dead,
+                is_power,
+                simulated: rest.get(2).copied().unwrap_or_default(),
                 is_locked,
                 ..Kind::new(
                     reference,

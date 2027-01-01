@@ -203,6 +203,8 @@ pub(crate) struct Sign {
     pub is_dead: bool,
     pub shape: Shape,
     pub legs: Vec<Leg>,
+    /// How it is simulated, for what only a simulation knows: `Device=V; Pins=1=+ 2=-`. `Value` is its value.
+    pub simulated: &'static str,
     /// The second part of several in one case and those after it, each with a place of its own on the schematic.
     pub others: Vec<(Shape, Vec<Leg>)>,
 }
@@ -225,9 +227,16 @@ impl Sign {
         let [placed, dead] = [!self.is_apart, self.is_dead].map(|is| if is { "yes" } else { "no" });
         let _ = write!(out, "(exclude_from_sim {dead}) (in_bom {bought}) (on_board {placed})");
         let [reference, value] = self.texts;
+        let simulated: Vec<(&str, String)> = self
+            .simulated
+            .split("; ")
+            .filter_map(|f| f.split_once('='))
+            .map(|(k, v)| (k, v.replace('"', "\\\"")))
+            .collect();
+        let own_value = simulated.iter().find(|f| f.0 == "Value").map_or(&self.name, |f| &f.1);
         let fields = [
             ("Reference", self.reference, reference),
-            ("Value", &self.name, value),
+            ("Value", own_value, value),
             ("Footprint", &self.footprint, None),
             ("Datasheet", self.sheet, None),
             ("Description", &self.about, None),
@@ -254,6 +263,12 @@ impl Sign {
                 }
             }
             out.push_str("))");
+        }
+        for (field, text) in simulated.iter().filter(|f| f.0 != "Value") {
+            let _ = write!(
+                out,
+                "(property \"Sim.{field}\" \"{text}\" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))"
+            );
         }
         if self.is_locked {
             out.push_str("(property \"ki_locked\" \"\" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))");

@@ -130,6 +130,7 @@ fn draw(
         is_drawn: false,
         is_apart: false,
         is_dead: false,
+        simulated: "",
         footprint: String::new(),
         sheet: "",
         figures: String::new(),

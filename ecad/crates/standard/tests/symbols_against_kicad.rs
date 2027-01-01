@@ -301,6 +301,9 @@ fn pins_are_where_kicad_has_them() {
             if ["LED_Dual_KAK", "LED_Dual_KKA"].contains(&name.as_str()) {
                 kicads.silent = [true, false];
             }
+            if library.name == "Simulation_SPICE" && ours.reference == "Q" {
+                kicads.silent[0] = true;
+            }
             if library.name.ends_with("_IEEE") {
                 let wrong = RIGHT_PINS.iter().find(|(n, _)| n == name).map_or("", |(_, pins)| pins);
                 for our in ours.pins.iter().filter(|p| wrong.split(' ').any(|w| w == p.number)) {

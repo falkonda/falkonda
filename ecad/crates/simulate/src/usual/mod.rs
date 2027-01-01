@@ -309,8 +309,14 @@ fn potentiometer(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     Some(made(&format!("potentiometer/{ohms}"), pins, format!("{} set to the middle", about.value)))
 }
 
+/// The file with the models that symbols of KiCad's call built in.
+pub(crate) const KICADS: &str = "Simulation_SPICE.sp";
+
 /// A library that is made here, by its name behind [`MADE`].
 pub(crate) fn library(name: &str) -> Option<String> {
+    if name == KICADS {
+        return Some(include_str!("built_in.sp").to_owned());
+    }
     let words: Vec<&str> = name.split('/').collect();
     let called = called(name);
     let (pins, body) = match words[..] {

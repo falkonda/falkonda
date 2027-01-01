@@ -1100,6 +1100,11 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("regulator_linear.txt")),
         },
         Symbols {
+            name: "Simulation_SPICE",
+            description: "Sources, meters and parts for simulations alone",
+            symbols: table::read(include_str!("simulation_spice.txt")),
+        },
+        Symbols {
             name: "Switch",
             description: "Switches and push buttons",
             symbols: switch::all(),
