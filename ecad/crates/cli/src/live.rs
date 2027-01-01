@@ -416,7 +416,7 @@ fn opened(path: &Path, chip: &str) -> Result<Program, String> {
 pub fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<(), String> {
     let all = live.processors();
     let from = |p: &Processor, path: &Path, live: &mut Live| {
-        let result = opened(path, p.name).and_then(|f| live.begin(p.part, &f));
+        let result = opened(path, p.name).and_then(|f| live.begin(p.part, &f).map_err(String::from));
         result.map_err(|e| format!("{}: {e}", path.display()))?;
         println!("{} runs {}", names.part(p.part), path.display());
         Ok::<(), String>(())

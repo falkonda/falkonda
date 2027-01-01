@@ -564,7 +564,7 @@ impl Runner {
         let chip = place.map_or("", |at| self.workers[at].is.name);
         let program = Program::open(path, chip);
         let is_python = program.as_ref().is_ok_and(|p| p.is_python);
-        let result = program.and_then(|p| self.live.begin(*part, &p).map_err(|e| Lack::Other(e.into())));
+        let result = program.and_then(|p| self.live.begin(*part, &p).map_err(Lack::Other));
         let is_good = result.is_ok();
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
         if let Some(at) = place {
