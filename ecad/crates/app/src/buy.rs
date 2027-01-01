@@ -803,7 +803,16 @@ impl App {
         } else if open == 0 && taken.board.is_some() {
             words = words.then(say!("The checks and the simulation find nothing new"), ". ");
         }
-        self.tell(words, open > 0 || !wrong.is_empty());
+        let moved = &taken.laid.moved;
+        if !moved.is_empty() {
+            let moved = some(moved);
+            words = words.then(say!("{moved} made room for it"), ". ");
+        }
+        let is_open = open > 0 || !wrong.is_empty();
+        if let Some(b) = &mut self.buying {
+            b.stands.tell(&of, words.clone(), is_open);
+        }
+        self.tell(words, is_open);
     }
 
     /// Looks at what is to buy again, after parts of the schematic were changed.

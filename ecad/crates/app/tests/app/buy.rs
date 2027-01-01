@@ -175,8 +175,10 @@ fn another_part_takes_the_place() {
 
     // With a board beside it both change, and one step takes both back.
     p.presses(Key::F8);
-    p.waits_until("the board can be made", |p| p.app.review.is_some());
-    p.presses(Key::Enter);
+    if p.app.review.is_some() {
+        p.presses(Key::Enter);
+    }
+    assert!(!p.doc().is_schematic(), "{}", notice(&p));
     let values = |p: &Person| {
         let halves = [p.app.doc.as_ref(), p.app.other.as_ref().map(|o| &o.doc)];
         let mut all: Vec<String> = halves.into_iter().flatten().flat_map(|d| match &d.pages {

@@ -67,6 +67,9 @@ pub struct Stands {
     found: Option<Result<Found, Said>>,
     news: Option<Receiver<News>>,
     taking: Option<Receiver<Result<Done, String>>>,
+    /// What came of the part that was taken last, for which references, and whether it needs a look. The page covers
+    /// what the app tells otherwise.
+    came: Option<(Vec<String>, Said, bool)>,
 }
 
 pub enum Go {
@@ -172,6 +175,11 @@ impl Stands {
         Some(answer)
     }
 
+    /// Keeps what came of a part that was taken, to read it on the page.
+    pub fn tell(&mut self, of: &Wanted, words: Said, is_open: bool) {
+        self.came = Some((of.references.clone(), words, is_open));
+    }
+
     pub fn is_looking(&self) -> bool {
         self.news.is_some() || self.taking.is_some()
     }
@@ -187,6 +195,11 @@ impl Stands {
         if self.taking.is_some() {
             ui.text(area.cut_top(LINE), Side::Left, say!("Putting it in, laying its tracks and checking all again…"), quiet);
             return None;
+        }
+        if let Some((_, words, is_open)) = self.came.as_ref().filter(|c| c.0 == of.references) {
+            let color = if *is_open { theme::WARNING } else { theme::TEXT };
+            let h = ui.paragraph(area, words, LINE, text(theme::SMALL, color).medium());
+            area.cut_top(h + 6.0);
         }
         let found = match &self.found {
             Some(found) if self.of.as_ref() == Some(of) => found,
@@ -220,7 +233,7 @@ impl Stands {
             let n = found.refused.len();
             let words = say!("{n} fits on paper, but not on this board|{n} fit on paper, but not on this board");
             let mut row = area.cut_bottom(theme::ROW);
-            let label = if self.shows_refused { say!("Hide them") } else { say!("Show why") };
+            let label = if self.shows_refused { say!("Show what fits") } else { say!("Show why") };
             let w = ui.width(&label, text(theme::BODY, theme::TEXT).medium()) + 20.0;
             if ui.button("refused parts", row.cut_right(w), label, self.shows_refused) {
                 go = Some(Go::Refused(!self.shows_refused));
@@ -230,6 +243,14 @@ impl Stands {
         }
         ui.scrolled("stand-ins", area, |ui, at| {
             let mut rest = Area { h: 1e6, w: at.w - 8.0, ..at };
+            if self.shows_refused {
+                for (name, why) in &found.refused {
+                    let words = format!("{name}: {why}");
+                    let h = ui.paragraph(Area { h: 90.0, ..rest }.inset(6.0, 0.0), words, SMALL, quiet);
+                    rest.cut_top(h + 6.0);
+                }
+                return rest.y - at.y;
+            }
             let mut way = None;
             for (i, offer) in found.all.iter().enumerate() {
                 if way != Some(offer.part.way) {
@@ -244,14 +265,6 @@ impl Stands {
                 let can_take = can_change && found.trade.is_some();
                 if let Some(pressed) = show_one(ui, &mut rest, i, offer, can_take, memory) {
                     go = Some(pressed);
-                }
-            }
-            if self.shows_refused {
-                ui.text(rest.cut_top(24.0).inset(6.0, 0.0), Side::Left, say!("Not on this board"), text(theme::SMALL, theme::TEXT).semibold());
-                for (name, why) in &found.refused {
-                    let words = format!("{name}: {why}");
-                    let h = ui.paragraph(Area { h: 90.0, ..rest }.inset(6.0, 0.0), words, SMALL, quiet);
-                    rest.cut_top(h + 4.0);
                 }
             }
             rest.y - at.y
