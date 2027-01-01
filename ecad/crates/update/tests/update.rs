@@ -483,7 +483,7 @@ fn only_parts_that_were_never_placed_wait() {
     };
     let waits = |places: &[(f64, f64)]| {
         let parts: String = places.iter().map(|&(x, y)| new(x, y)).collect();
-        let board = Board::parse(&EMPTY.trim_end().strip_suffix(')').map(|t| format!("{t}{parts})")).unwrap()).unwrap();
+        let board = Board::parse(EMPTY.trim_end().strip_suffix(')').map(|t| format!("{t}{parts})")).unwrap()).unwrap();
         assert_eq!(board.footprints.len(), places.len());
         ecad_update::wait(&board)
     };
