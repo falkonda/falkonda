@@ -103,15 +103,21 @@ impl Drawn {
         let (radius, width) = (outer + (inner - outer) / 2, (outer - inner).abs());
         let (from, to) = (f64::from(t.width) / 1000.0, f64::from(t.end) / 1000.0);
         let round = (to - from).rem_euclid(360.0);
-        if t.shape == 1 {
+        let out = |turn: f64, radius: Nm| {
+            let (y, x) = turn.to_radians().sin_cos();
+            center + pt((f64::from(radius) * x).round() as Nm, -(f64::from(radius) * y).round() as Nm)
+        };
+        if t.shape == 1 && round < 0.01 {
             self.drawings.push(Drawing::filled(Geometry::Circle { center, radius: outer }, on));
+        } else if t.shape == 1 {
+            // Filled up to the line from one end to the other, like the mark at the minus of a capacitor.
+            let steps = (round / 3.0).ceil().max(1.0);
+            let ring = (0..=steps as usize).map(|i| out(from + round * i as f64 / steps, outer)).collect();
+            self.drawings.push(Drawing::filled(Geometry::Polygon(Chain::from_points(ring)), on));
         } else if round < 0.01 {
             self.drawings.push(Drawing::line(Geometry::Circle { center, radius }, width, on));
         } else {
-            let at = |turn: f64| {
-                let (y, x) = turn.to_radians().sin_cos();
-                center + pt((f64::from(radius) * x).round() as Nm, -(f64::from(radius) * y).round() as Nm)
-            };
+            let at = |turn: f64| out(turn, radius);
             self.line(Geometry::Arc(Arc { start: at(from), mid: at(from + round / 2.0), end: at(from + round) }), width, on);
         }
     }

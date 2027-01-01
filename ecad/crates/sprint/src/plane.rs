@@ -114,7 +114,7 @@ fn kept_free(d: &Design, number: u8) -> PolySet {
         let is_hole = t.kind == Kind::Pad && t.inner >= t.outer;
         let mut area = if t.kind == Kind::Text {
             // Our letters are a little different from theirs, and it is ours that are there.
-            texts::copper(&texts::text(t, on))
+            texts::text(t, on).lines()
         } else if !is_pad {
             drawn(t)
         } else if !is_hole && (own || t.is_plated) {

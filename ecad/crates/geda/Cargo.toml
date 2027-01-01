@@ -1,0 +1,15 @@
+[package]
+name = "ecad-geda"
+description = "Reads boards, footprints, schematics and symbols of gEDA"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-geom.workspace = true
+ecad-import.workspace = true
+ecad-poly.workspace = true
+
+[lints]
+workspace = true

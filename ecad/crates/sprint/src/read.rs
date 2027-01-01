@@ -68,7 +68,7 @@ pub struct Thing {
     /// 1 and 3 are the copper of the top and the bottom, 2 and 4 what is printed on them, 5 and 6 the
     /// copper inside, 7 is the outline.
     pub layer: u8,
-    /// Pads: 1 round, 2 eight-sided, 3 square, then the same twice as long. Circles: 1 is a disc.
+    /// Pads: 1 round, 2 eight-sided, 3 square, then the same twice as long. Circles: 1 is filled.
     /// Texts: 1 is a designator, 2 a value. Tracks: which ends are flat.
     pub shape: u8,
     /// Things with the same number are one part. 0 is no part.
