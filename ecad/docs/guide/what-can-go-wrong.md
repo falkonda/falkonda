@@ -46,7 +46,7 @@ How much a chip bears is taken as usual for chips. If its data sheet says more, 
 
 ## Switch it on and off
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Power cycling: the supply jumps when the plug goes in, and what helps](../pictures/power-cycling.webp)
 
