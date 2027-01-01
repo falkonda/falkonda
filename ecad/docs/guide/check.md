@@ -1,168 +1,146 @@
 # Check and repair
 
-**Design rule check (DRC)** (`F7`) checks distances, holes, connections, and whether the board still fits its schematic.
-Each finding is shown on the board. Where Falkonda knows a repair, it draws it first; the board changes only when
-you press **Repair**. A repair is offered only after all checks ran again and nothing new was wrong.
+A board that looks right can have a gap of 0.05 mm too little somewhere among a thousand tracks. The check finds it in a second, says why it matters, and
+repairs what it can. Press `F7` often: after each larger change, and always before you order.
 
-```sh
-ecad drc board.kicad_pcb           # find mistakes
-ecad repair board.kicad_pcb --try  # tell what could be repaired
-ecad repair board.kicad_pcb        # do it
-```
+![Mistakes are found, shown and repaired](../pictures/check-and-repair.webp)
 
-## Will it solder?
+## Look for mistakes
 
-In the oven, the solder at one end of a tiny part can melt first and pull the part upright. The list of mistakes names
-such parts, says why, and offers a repair: thin bridges to the copper area, another track width at the pad, or equal
-paste. If all is well, a line at its end says how fast the oven may warm up. This is an estimate, not a promise.
+1. Press `F7`. **Design rule check (DRC)** looks at distances, holes, connections, and whether the board still fits its schematic.
+2. Click a line. The board shows the place, and the line says what is wrong, by how much, and what to do.
+3. Press **Repair**, or **Repair all that can be** at the top.
 
-```sh
-ecad solder board.kicad_pcb            # which parts, and why
-ecad solder board.kicad_pcb --fix all  # change what can be changed
-```
+Where Falkonda knows a repair, it draws it first. The board changes only when you press the button. A repair is offered only after all checks ran again and
+nothing new was wrong.
 
-## Where the current of a fast signal flows
+**Red or yellow?** Red has to go: a short, an open connection, copper that is too close. Yellow is worth a look, such as print that is cut off at the edge.
+If something is right as it is, say so with **It is right**, and it goes to the end of the list. **Hide this kind** puts away all of the same sort.
 
-Every signal needs a way back. Fast currents come back in the copper right below their track. A gap there sends
-them around it, and signal and way back become an antenna.
+The list follows each change that you make. So leave it open while you put things right.
 
-1. Open *Check → Return current path* (`Shift F12`). The worst signal of the board is shown first.
-2. The dots show the signal going out and its current coming back. The glow has the colour of the layer it flows in.
-3. An orange mark is a gap that does harm, a grey one is harmless. Click on its line in the panel to look there.
-4. The panel says what cuts the copper and what helps. If Falkonda can repair it, there is a button for that.
+## Ask why something is there
 
-Click on any other track to see its current. *If it were slow* shows how different a slow current flows.
+![A note at a chip says what it does here](../pictures/why.webp)
 
-```sh
-ecad returns board.kicad_pcb           # signals whose way back does harm, and what to do
-ecad returns board.kicad_pcb SPI_SCK   # one signal, more exactly
-```
-
-It is worked out from the copper as it is filled now. What happens inside the chips it can't know.
+The check knows rules. It doesn't know whether you meant it that way. Point at a part, a track or a via and press `?`: Falkonda says what it does there, why
+it is so wide or so close, and what would be better.
 
 ## Are the tracks good, not only allowed?
 
-A board can keep every rule and still work badly: a supply track that gets warm, a capacitor that is close to its chip but far
-away along the copper, a pair whose lines go separate ways. When all is joined, *Route* looks for such things by itself and
-lists them in the panel at the side.
+A board can keep every rule and still work badly: a supply track that gets warm, a capacitor that is close to its chip but far away along the copper, a pair
+whose lines go separate ways.
 
-```sh
-ecad quality board.kicad_pcb                   # any board, also one that somebody laid by hand
-ecad quality mine.kicad_pcb theirs.kicad_pcb   # numbers of both side by side
-```
+When all is joined, *Route* looks for such things by itself and lists them in the panel at the side. Behind each line stands where its limit comes from: a rule of
+your board, a calculation, or our opinion.
 
-This comes with the next version. Behind each line stands where its limit comes from: a rule of your board, a calculation, or our opinion.
+**When you need it:** after the autorouter, and even more after you laid tracks yourself. And if somebody gives you a finished board: is it as good as they say?
 
-## Does it fit its case, and how warm does it get inside?
+## Will it solder?
+
+In the oven, the solder at one end of a tiny part can melt first and pull the part upright. The list of mistakes names such parts, says why, and offers a
+repair: thin bridges to the copper area, another track width at the pad, or equal paste. If all is well, a line at its end says how fast the oven may warm
+up. This is an estimate, not a promise.
+
+**When it matters:** for parts of size 0402 and smaller, if a factory puts them on. By hand you would notice.
+
+## Does it fit its case?
+
+You have the case as a drawing, and you want to know if the plug meets its hole.
 
 1. Open *Check → Check in enclosure* (`Shift F5`) and choose the case as a STEP file. Every mechanical program can save one.
-2. The case stands around the board, and one sees through it. The place of the board is found by its screw holes. If it
-   is wrong, turn the board, take the next place, or move it by hand.
-3. The list says what doesn’t fit: an opening that is off, with how far and which way, a button that doesn’t reach, a part
-   under the lid, a finger that could touch the mains, an antenna in metal. Click a line to go there.
-4. Below is how warm the parts, the air and the outside of the case get. Say what the case is made of, whether it stands on
-   a table, which side is up, and whether a fan blows through it. Select a part to lead its heat to the case with a pad.
+2. The case stands around the board, and one sees through it. The place of the board is found by its screw holes. If it is wrong, turn the board, take the
+   next place, or move it by hand.
+3. Go through the list. It says what doesn’t fit: an opening that is off, with how far and which way, a button that doesn’t reach, a part under the lid, a
+   finger that could touch the mains, an antenna in metal. Click a line to go there.
+4. Below is how warm the parts, the air and the outside of the case get. Say what the case is made of, whether it stands on a table, which side is up, and
+   whether a fan blows through it. Select a part to lead its heat to the case with a pad.
 
 Save the case again in the other program, and the list follows by itself. What you said is kept beside the board.
+
+The air inside was within a few percent to 22 % of what makers of cases publish. It doesn’t replace a thermometer in the first real device, and it never says
+that a device is safe.
+
 More boards in the same case? See [several boards](several-boards.md#do-all-boards-fit-into-one-case).
 
-```sh
-ecad case board.kicad_pcb case.step          # what doesn’t fit, and how warm it gets
-ecad case board.kicad_pcb case.step --keep   # remember the case for this board
-ecad simulate board.kicad_pcb --case         # the whole simulation, in the case
-```
+No case yet? Falkonda makes one around your board: [A board and its case](../../../docs/guide/board-and-case.md).
 
-The air inside was within a few percent to 22 % of what makers of cases publish. It doesn’t replace a
-thermometer in the first real device, and it never says that a device is safe.
+## Say something about a place
 
-## Pairs, side by side
+![A question is written at a button, and stays there with a number](../pictures/remark.webp)
 
-Fast plugs such as USB 3, HDMI and PCI Express send each signal over two lines. Both have to arrive together, and run
-side by side all the way. In a bend the outer line falls behind.
+"Is there room for a finger?" belongs at the button, not into an e-mail.
 
-1. Open *Check → Differential pair check* (`Alt F7`). The worst pair is shown first. Click on any track to see its pair.
-2. The curve shows how far one line is behind, from chip to chip. Point at it to see the place on the board.
-3. Click **Mend it where it happens**. Small teeth on the line that is ahead put both side by side again. If a rule of
-   the board stops it, you can do it anyway.
-
-Boards have woven glass inside, and a line over a thread is slower than one between two. The panel says how much that
-can be. **Lead it in a slight zigzag** makes it small, and so does a tick at **The factory turns the board**. Say the turn in your order too:
-some factories want more money for it.
-
-At the end of the panel you choose how fast the signals are, and the material, the glass and the copper of the board.
-
-```sh
-ecad pairs board.kicad_pcb                    # pairs with a line that is behind, and where
-ecad pairs board.kicad_pcb --mend             # put them right there
-ecad pairs board.kicad_pcb USB3 --zigzag      # one pair in a slight zigzag over the glass
-ecad pairs board.kicad_pcb --turn 10          # ask the factory to turn the board
-ecad pairs board.kicad_pcb --material "Megtron 6 1078" --foil hvlp
-```
-
-What the glass does is an estimate: nobody knows where its threads will lie under your pair.
-
-## Fast signals and radio noise
-
-*Check → Signal integrity and EMC* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the
-board is next to the limits of FCC and CE. **This is an estimate, never a pass.** Only a test house can say that.
-
-```sh
-ecad advice board.kicad_pcb   # tips about signals, power and noise
-ecad eye board.kicad_pcb      # what the receivers of fast signals see
-ecad noise board.kicad_pcb    # what a test house would hear
-```
-
-### The chips as their makers describe them
-
-Makers of chips give out signal models, files that end with `.ibs`. They say how hard a pin drives and what it takes.
-Without one, Falkonda goes by usual values, and it says which of the two it used.
-
-1. In *Signal integrity and EMC*, look at **Chips, by their makers**. Click a chip.
-2. **Find it at its maker** searches the site of the maker in your browser. Save the file: Falkonda notices it and puts it into the folder
-   `ibis` beside your board. **Take a file…** does the same with one you already have. You can also drop it on the window.
-3. Some pins have several settings, such as strong and weak. Falkonda takes the one that is nearest to what is usual.
-   Choose another if your program sets it otherwise.
-4. **Slow** and **Fast** show the slowest and the fastest chips that the maker sells. A good board works with both.
-
-```sh
-ecad ibis board.kicad_pcb                          # which chips have a file, and what their pins do
-ecad ibis board.kicad_pcb --take U3=flash.ibs      # give a chip a file
-ecad ibis board.kicad_pcb --chips slow             # then `ecad eye` and `ecad edge` go by slow chips
-```
-
-Falkonda never runs programs that come with such files (AMI). It reads the rest and says so.
-
-This comes with the version after 0.7.0.
-
-## Remarks
-
-Say something about a place, for yourself or for others who work on the design.
-
-1. Click **Check** at the top, then **Comments** (`Shift F9`), then **New remark**.
+1. Press `Shift F9`, then **New remark**.
 2. Click the place, on the board or on a page of the schematic. On a part, the remark stays with the part when it moves.
 3. Write, and press `Enter`. The place gets a number. A click on the number opens the remark again.
 
-Anyone can answer, or press **Done**. **About everything** is for what has no place. Before the files for the factory
-are made, Falkonda says how many remarks are still open.
+Anyone can answer, or press **Done**. **About everything** is for what has no place. Before the files for the factory are made, Falkonda says how many remarks
+are still open.
 
-## Review
+## Go through the list, with somebody else
 
-The tab **Design review** beside it is a list of what no program can see: does the plug fit the cable, is there a way to find
-faults. Go through it before you order, best with somebody who did not draw the design. Click a point and say **Right**,
-**Wrong** or **Doesn't apply**. If the design changes afterwards, the points it matters for ask to be looked at again. You
-can add points of your own. **A finished list is no promise that the board works.**
+![A list of points to look at before the board is ordered](../pictures/the-review.webp)
 
-Remarks and review are in the file `NAME.remarks` beside the project. KiCad leaves it alone. If you use git, commit it
-together with `.gitattributes`: then git puts together what several people wrote.
+**Design review** is a list of what no program can see: does the plug fit the cable, is there a way to find faults, is the right side up?
 
-```sh
-ecad remarks my-board.kicad_pro                          # what people said, and what is open
-ecad remarks my-board.kicad_pro add "Too close?" --at R5 # also: answer, done, open, remove
-ecad review my-board.kicad_pro                           # the list
-ecad review my-board.kicad_pro ok 1 2                    # also: wrong, skip, clear, add, remove
-```
+1. Choose *Check → Design review*. Best sit down with somebody who did not draw the design.
+2. Click a point, look, and say **Right**, **Wrong** or **Doesn't apply**.
+3. Add points of your own. Next time you will know what went wrong this time.
+
+If the design changes afterwards, the points it matters for ask to be looked at again. **A finished list is no promise that the board works.** But the hour
+that it takes is the cheapest hour of the whole project.
+
+Remarks and review are in the file `NAME.remarks` beside the project. KiCad leaves it alone. If you use git, commit it together with `.gitattributes`: then git
+puts together what several people wrote.
 
 ## Mains voltage
 
-Falkonda keeps wide gaps around the mains and tells you what is missing. It never says that a board is safe. Have
-someone qualified look at it before you build it.
+Falkonda keeps wide gaps around the mains and tells you what is missing. It never says that a board is safe. Have someone qualified look at it before you
+build it.
+
+## As a command
+
+```sh
+# find mistakes; --json for other programs
+ecad drc board.kicad_pcb
+
+# tell what could be repaired
+ecad repair board.kicad_pcb --try
+
+# do it
+ecad repair board.kicad_pcb
+
+# are the tracks good, on any board
+ecad quality board.kicad_pcb
+
+# the numbers of two boards side by side
+ecad quality mine.kicad_pcb theirs.kicad_pcb
+
+# parts that would stand up in the oven, and why
+ecad solder board.kicad_pcb
+
+# change what can be changed
+ecad solder board.kicad_pcb --fix all
+
+# what doesn’t fit, and how warm it gets
+ecad case board.kicad_pcb case.step
+
+# remember the case for this board
+ecad case board.kicad_pcb case.step --keep
+
+# the whole simulation, in the case
+ecad simulate board.kicad_pcb --case
+
+# what people said, and what is open
+ecad remarks my-board.kicad_pro
+
+# also: answer, done, open, remove
+ecad remarks my-board.kicad_pro add "Too close?" --at R5
+
+# the list
+ecad review my-board.kicad_pro
+
+# also: wrong, skip, clear, add, remove
+ecad review my-board.kicad_pro ok 1 2
+```
