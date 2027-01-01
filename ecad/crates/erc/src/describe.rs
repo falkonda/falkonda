@@ -46,7 +46,7 @@ fn shape_name(shape: PinShape) -> &'static str {
 }
 
 fn length(a: Pt, b: Pt) -> String {
-    let (x, y) = ((a.x - b.x) as f64, (a.y - b.y) as f64);
+    let (x, y) = (f64::from(a.x) - f64::from(b.x), f64::from(a.y) - f64::from(b.y));
     // Schematics count in steps of 100 nm.
     let steps = (x.hypot(y) / 100.0).round();
     let text = format!("{:.3}", steps / 10_000.0);

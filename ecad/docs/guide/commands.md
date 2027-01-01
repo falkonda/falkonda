@@ -17,7 +17,7 @@ ecad drc my-board.kicad_pcb
 
 `ecad help` lists all commands with all that they take. Many take `--try`: it tells you what would happen and changes nothing.
 
-Is the command not found? [Install the command](install.md) first.
+Is the command not found? [Install the command](https://github.com/falkonda/falkonda/blob/main/ecad/docs/guide/install.md) first.
 
 ## 2. From a schematic to the factory in one line
 
@@ -165,6 +165,8 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly. Works for schematics too. `grid all --grid 0.5` brings each part to the next point of a grid. *After 0.8.0* |
 | `ecad push-aside BOARD PART` | parts that lie in the way of this one make room, with their tracks. *After 0.8.0* |
 | `ecad body BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back`. *After 0.8.0* |
+| `ecad pattern BOARD D1-D12 rings 8 4` | spreads LEDs or other equal parts evenly, and says how even that is. *After 0.8.0* |
+| `ecad aluminium BOARD on` | one layer on aluminium: rules, files and heat; alone it checks what would touch the metal. *After 0.8.0* |
 | `ecad repeat BOARD U1` | lays equal circuits out like the finished one that `U1` is in |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
 | `ecad distances BOARD` | what has to stand away from what, how far and why, and what it costs if it is too near. *After 0.8.0* |

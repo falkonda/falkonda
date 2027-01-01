@@ -64,7 +64,7 @@ impl Person {
     }
 
     fn waits_for_plots(&mut self) {
-        for _ in 0..5_000 {
+        for _ in crate::person::patience() {
             self.wait(0.02);
             if !self.app.plots.is_busy() {
                 return self.wait(0.5);

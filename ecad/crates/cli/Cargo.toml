@@ -17,6 +17,8 @@ path = "src/main.rs"
 ecad-save.workspace = true
 ecad-sexpr.workspace = true
 ecad-advice.workspace = true
+ecad-lamp.workspace = true
+ecad-pattern.workspace = true
 ecad-arrange.workspace = true
 ecad-autoroute.workspace = true
 ecad-bench.workspace = true
@@ -103,6 +105,7 @@ ecad-library = { workspace = true, features = ["net"] }
 ecad-measured.workspace = true
 ecad-merge.workspace = true
 ecad-mend.workspace = true
+ecad-metal.workspace = true
 ecad-migrate.workspace = true
 ecad-together.workspace = true
 ecad-mate.workspace = true

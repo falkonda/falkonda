@@ -1145,7 +1145,7 @@ fn from_text(b: &Board, text: &str, part: &str, number: &str) -> f64 {
     let t = b.texts.iter().find(|t| t.text == text).unwrap();
     let f = b.footprints.iter().find(|f| f.reference() == part).unwrap();
     let p = f.pads.iter().find(|p| p.number == number).unwrap().position;
-    f64::from(t.position.x - p.x).hypot(f64::from(t.position.y - p.y)) / 1e6
+    (f64::from(t.position.x) - f64::from(p.x)).hypot(f64::from(t.position.y) - f64::from(p.y)) / 1e6
 }
 
 #[test]

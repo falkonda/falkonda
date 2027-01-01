@@ -71,7 +71,7 @@ impl World<'_> {
         let others: Vec<ItemId> =
             others.into_iter().filter(|&o| self.item(o).layers == start.layers).collect();
         let size = start.shape.bounds();
-        let middle = size.min + pt((size.max.x - size.min.x) / 2, (size.max.y - size.min.y) / 2);
+        let middle = size.min + pt(size.max.x.saturating_sub(size.min.x) / 2, size.max.y.saturating_sub(size.min.y) / 2);
         // One of some tracks and the one that runs along it.
         let nearest_to = |ids: &[ItemId]| {
             let mut best: Option<(ItemId, ItemId)> = None;

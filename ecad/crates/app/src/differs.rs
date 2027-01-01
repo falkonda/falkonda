@@ -730,7 +730,7 @@ impl App {
                 let mut pages: Vec<usize> = all.iter().map(|a| a.0).collect();
                 pages.sort_unstable();
                 pages.dedup();
-                doc.change_many(label, &pages, |edit| {
+                doc.change_many(label, |edit| {
                     for &page in &pages {
                         let of = |is_new: bool| all.iter().filter(move |a| a.0 == page && a.2 == is_new);
                         let nodes: Vec<_> = of(true).map(|a| a.3).collect();

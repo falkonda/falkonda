@@ -259,8 +259,8 @@ fn search_on(
             break;
         }
         match is_complete(&all) {
-            // A board that is to stay cool keeps its room.
-            true if is_new && options.warmth <= 1.0 && is_shrunk(board) => {
+            // A board that is to stay cool keeps its room, and so does one whose lights say how large it is.
+            true if is_new && options.warmth <= 1.0 && is_shrunk(board) && all[0].proposal.spreads.is_empty() => {
                 let next = |part: &f64| area(&all[0].proposal) * part;
                 // What was too small twice need not be tried again.
                 let is_open = |m: &usize| failed.iter().filter(|&&f| f >= next(&MISSES[*m])).count() < 2;
@@ -404,6 +404,10 @@ fn try_soon(
         let carried: HashSet<NodeId> = proposal.wholes.values().flatten().copied().collect();
         let has_tracks = placed.tracks.iter().any(|t| !carried.contains(&t.node));
         prepare(&mut placed)?;
+        if !has_tracks && !proposal.spreads.is_empty() {
+            let own = roles.cloned().unwrap_or_else(|| Roles::of(&placed));
+            ecad_lamp::lay_lights(&mut placed, &own)?;
+        }
         let rules = Rules::load(&placed, &Places::new(&placed));
         let own = race.as_ref().map_or_else(|| watch.part(), |r| r.part(watch));
         let routed = route_soon(&placed, &rules, &only_ways(&placed), compute, &own);

@@ -197,6 +197,11 @@ impl InCase {
         self.reading.is_some()
     }
 
+    /// The product has changed, and nobody has begun to look at it in its case again.
+    pub(crate) fn is_behind(&self, product: &Product) -> bool {
+        product.boards.len() > 1 && self.around.has_case() && (!self.is_for(product) || self.around.is_behind(self.shown.as_ref()))
+    }
+
     /// What is in the way, if it is still about these links.
     pub(crate) fn findings(&self, product: &Product) -> Vec<Finding> {
         // In a case, the boards stand somewhere else, and all of it is told there.

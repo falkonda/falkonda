@@ -28,5 +28,5 @@ pub use layer::{Layer, LayerSet};
 pub use model::*;
 pub use ecad_project::{Setting, Variant, Vary};
 pub use read::{BLANK, ReadError};
-pub use stackup::{has_chosen_stack, set_mask_color, set_stackup, stack_word};
+pub use stackup::{BEHIND_METAL, METAL_EDGE, METAL_HEADS, METAL_HOLE, conducts, has_chosen_stack, is_aluminium, is_on_metal, metal_hole_room, set_mask_color, set_stackup, sheets, stack_word};
 pub use variants::{Difference, differences};

@@ -139,19 +139,22 @@ impl Document {
     /// Puts new copper into the areas. `along` with the last change, or else as one of its own.
     fn fill(&mut self, new: &Refill, along: bool) -> bool {
         let kept = self.kept();
+        let before = self.board.steps_back();
         if store(Arc::make_mut(&mut self.board), new, along).is_err() {
             return false;
         }
-        self.filled(along);
+        self.filled(along, before);
         self.redraw();
         self.selection = self.found(&kept);
         true
     }
 
-    fn filled(&mut self, along: bool) {
+    /// The copper is in the areas. Nothing was different if the board has as many steps as `before`.
+    fn filled(&mut self, along: bool, before: usize) {
+        let count = self.board.steps_back().saturating_sub(before);
         match along {
             true => self.versions.became_another(),
-            false => self.versions.went_on(),
+            false => self.versions.went_on_by(count),
         }
     }
 }
@@ -329,8 +332,9 @@ impl App {
         let asked = wish == Wish::Person;
         if !new.is_empty() {
             if let Some(ready) = ready {
+                let before = doc.board.steps_back();
                 doc.take_ready(ready);
-                doc.filled(!asked);
+                doc.filled(!asked, before);
             } else if !doc.fill(new, !asked) {
                 return self.tell("The copper areas could not be filled".to_owned(), true);
             }

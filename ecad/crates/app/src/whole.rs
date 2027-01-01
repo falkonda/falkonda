@@ -69,7 +69,7 @@ impl Drop for Running {
 /// What a board was made of, to make it again another way.
 #[derive(Clone)]
 pub(crate) struct Again {
-    board: Arc<Board>,
+    pub(crate) board: Arc<Board>,
     options: Options,
     libraries: Arc<Libraries>,
     layouts: Arc<Layouts>,
@@ -290,7 +290,7 @@ impl App {
     /// The number of layers that was asked for it, or that it got.
     pub(crate) fn layers_making(&self) -> Option<usize> {
         let running = self.whole.running.as_ref()?;
-        running.layers.or(running.so_far.as_ref().map(|s| crate::layers::count(&s.board)))
+        running.layers.or(running.so_far.as_ref().map(|s| self.layers_of(&s.board).layers))
     }
 
     /// The board that is being made, as far as it is. The one of the document waits for the end.
@@ -310,10 +310,15 @@ impl App {
 
     /// Makes the board again with another number of layers. One undo brings the last one back.
     pub(crate) fn make_again(&mut self, mut again: Again, layers: &ecad_stackup::Choice) {
-        if count(&again.board) > 2 {
-            again.board = Arc::new(ecad_stackup::with_layers(&again.board, layers));
+        if count(&again.board) != 2 {
+            again.board = Arc::new(crate::layers::stacked(&again.board, layers));
         }
         self.make(again, Some(layers.layers()));
+    }
+
+    /// Makes it again from another board. One undo brings the last one back.
+    pub(crate) fn make_from(&mut self, again: Again, board: Board, layers: usize) {
+        self.make(Again { board: Arc::new(board), ..again }, Some(layers));
     }
 
     /// Makes the board again in another shape. One undo brings the last one back.

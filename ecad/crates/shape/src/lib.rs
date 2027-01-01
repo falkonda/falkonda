@@ -103,7 +103,7 @@ fn round_line(circle: &Round, s: &Segment, clearance: Nm) -> Option<Hit> {
 }
 
 fn track_line(line: &Segment, width: Nm, s: &Segment, clearance: Nm) -> Option<Hit> {
-    let half = (width + 1) / 2;
+    let half = width.saturating_add(1) / 2;
     if s.a == s.b {
         let d = line.distance_sq_to(s.a);
         let hit = near_enough(d, clearance + half);
@@ -345,7 +345,7 @@ impl Shape {
             (Group(a), _) => a.iter().any(|a| a.touches(other, clearance)),
             (_, Group(b)) => b.iter().any(|b| self.touches(b, clearance)),
             (Track { line, width }, Track { line: b, width: b_width }) => {
-                near::lines(line, b, clearance + b_width / 2 + (width + 1) / 2)
+                near::lines(line, b, clearance + b_width / 2 + width.saturating_add(1) / 2)
             }
             (Rect(r), Track { line, width }) | (Track { line, width }, Rect(r)) => {
                 near::rect_line(r, line, clearance + width / 2)
@@ -389,7 +389,7 @@ impl Shape {
     pub fn bounds(&self) -> Rect {
         match self {
             Shape::Circle { center, radius } => Rect::of([*center]).grown(*radius),
-            Shape::Track { line, width } => Rect::of([line.a, line.b]).grown((width + 1) / 2),
+            Shape::Track { line, width } => Rect::of([line.a, line.b]).grown(width.saturating_add(1) / 2),
             Shape::Arc(a) => a.bounds(),
             Shape::Rect(r) => *r,
             Shape::Polygon(p) => Rect::of(p.iter().copied()),

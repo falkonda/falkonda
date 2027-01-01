@@ -658,11 +658,7 @@ impl Document {
                     }
                     todo.push((reference.clone(), to(symbol.field(name).map(unescape))));
                 }
-                let design = &pages.design;
-                let parts = design.parts.iter();
-                let parts = parts.filter(|p| todo.iter().any(|t| t.0 == p.reference));
-                let changed: Vec<usize> = parts.map(|p| design.sheets[p.sheet].page).collect();
-                self.change_many(&label, &changed, |all| {
+                self.change_many(&label, |all| {
                     todo.iter().try_for_each(|(r, to)| all.vary(r, &variant, *to))
                 })
             }

@@ -9,7 +9,7 @@ publish = false
 
 [features]
 # Compressing well needs the C library. It is only for this job, so it is not built otherwise.
-pack = ["dep:ecad-standard", "dep:ecad-models", "dep:ecad-solid", "dep:zstd"]
+pack = ["dep:ecad-standard", "dep:ecad-models", "dep:ecad-solid", "dep:ecad-space", "dep:ecad-board", "dep:zstd"]
 # The moving pictures of the guide, with the C library as well.
 pictures = ["dep:image", "dep:webp"]
 # Draws the icon for Windows.
@@ -17,6 +17,8 @@ icon = ["dep:resvg"]
 
 [dependencies]
 dunce.workspace = true
+ecad-board = { workspace = true, optional = true }
+ecad-space = { workspace = true, optional = true }
 ecad-models = { workspace = true, optional = true }
 ecad-library.workspace = true
 ecad-renew.workspace = true

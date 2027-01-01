@@ -45,7 +45,9 @@ impl App {
     pub(crate) fn stack(&mut self, area: Area) {
         let mut rest = area;
         // On top, so that they stay where they are when layers come and go.
-        if let Some(h) = self.layers_height() {
+        // In a small window the layers go before the question how many there should be.
+        let room = area.h - theme::HEAD_ROW - TABS - 1.3 * ROW;
+        if let Some(h) = self.layers_height().filter(|h| *h <= room) {
             let numbers = rest.cut_top(h);
             self.layer_numbers(numbers);
         }
@@ -54,7 +56,7 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let rows = doc.layers.clone();
         let active = self.on_top();
-        let between = between(&doc.board, self.unit);
+        let between = between(&self.layers_of(&doc.board).between, self.unit);
         let alone = self.ui.input.mods.alt || self.ui.input.mods.command;
         let mut click = None;
         self.ui.scrolled("layers", rest, |ui, at| {
@@ -177,8 +179,7 @@ impl App {
 }
 
 /// What is between the copper layers, from the front to the back.
-fn between(board: &ecad_board::Board, unit: crate::facts::Unit) -> Vec<String> {
-    let all = ecad_fab::between_copper(board);
+fn between(all: &[(String, i32)], unit: crate::facts::Unit) -> Vec<String> {
     all.iter()
         .map(|(material, thick)| format!("{material}  {}", unit.length(*thick as f64)))
         .collect()

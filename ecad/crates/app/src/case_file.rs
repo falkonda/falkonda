@@ -60,7 +60,7 @@ fn save_page(board: &Board, path: &Path) -> std::io::Result<Written> {
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     let plan = ecad_hand::Plan::new(board, &name, &ecad_fab::Stamp::now().time[..10]);
     let file = free(path, As::Page);
-    std::fs::write(&file, ecad_hand::write(&plan))?;
+    ecad_save::write(&file, ecad_hand::write(&plan))?;
     let [parts, off] = plan.count();
     let mut says = Vec::new();
     if off > 0 {

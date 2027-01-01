@@ -87,6 +87,7 @@ For what is there already. Select it first, then a right click offers all that f
 | **Distribute vertically** |  | The same gaps from top to bottom. The first and the last one stay |
 | **Align to grid** |  | Each selected part goes to the next point of the grid. *After 0.8.0* |
 | **Push aside** |  | Parts that lie in the way of the selected ones make room, with their tracks. *After 0.8.0* |
+| **Pattern** |  | LEDs, buttons or sensors in rings, a grid, a row or along the edge, all equally far apart. *After 0.8.0* |
 
 ## Repeat and reuse
 
