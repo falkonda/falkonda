@@ -1103,7 +1103,12 @@ impl Task {
                 Item::Via(v) => Some(Middle::line(v.position.vec(), v.position.vec())),
                 _ => None,
             };
-            let node = if let Item::Pad(_, p) = c.item { Some(p.node) } else { None };
+            let node = match c.item {
+                Item::Pad(_, p) => Some(p.node),
+                Item::Track(t) => Some(t.node),
+                Item::Via(v) => Some(v.node),
+                _ => None,
+            };
             let takes_vias = plan.vias_in_pads && matches!(c.item, Item::Pad(_, p) if p.kind == PadKind::Smd && p.drill.is_none());
             pins.push(Pin { net: c.net.0, node, copper, center, width, is_pad, takes_vias, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle, group: groups.of(i) as u32, joints, gates: Vec::new() });
         }
