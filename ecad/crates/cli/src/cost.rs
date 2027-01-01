@@ -13,12 +13,12 @@ use std::process::ExitCode;
 /// `ecad cost BOARD [--factory NAME] [--price WORD=AMOUNT] [--save-prices] [--change WORD] [--keep PART] [--write] [-o FILE]`
 pub fn run(file: &str, words: &[&str]) -> Outcome {
     let (mut factory, mut own, mut keep) = (FACTORIES[0], String::new(), Vec::new());
-    let (mut wanted, mut write, mut out, mut keep_prices) = (Vec::new(), false, file, false);
+    let (mut wanted, mut write, mut both, mut out, mut keep_prices) = (Vec::new(), false, false, file, false);
     let mut words = words.iter().copied();
     while let Some(word) = words.next() {
         let mut value = || words.next().ok_or(format!("expected something after {word}"));
         match word {
-            "--write" => write = true,
+            "--write" => (write, both) = (true, true),
             "-o" => (out, write) = (value()?, true),
             "--save-prices" => keep_prices = true,
             "--price" => own += &format!("{}\n", value()?),
@@ -106,9 +106,13 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         _ => {
             files::save(&mut board, out)?;
             println!("wrote {out}");
-            if let (Some(design), Some(old)) = (&design, &old) {
-                save(design, &texts(old))?;
-                println!("wrote the schematic");
+            match (&design, &old) {
+                (Some(design), Some(old)) if both => {
+                    save(design, &texts(old))?;
+                    println!("wrote the schematic");
+                }
+                (Some(design), Some(old)) if texts(design) != texts(old) => println!("the schematic stays as it was: --write changes it too"),
+                _ => {}
             }
         }
     }

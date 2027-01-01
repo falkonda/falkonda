@@ -261,6 +261,12 @@ pub(crate) fn joins(board: &Board, design: Option<&Design>) -> Joins {
             fits.then(|| fields_to(&fields, &s, k, true)).flatten().map(|f| (k, f))
         });
         match into {
+            // Only their pads differ: one part for whoever buys it.
+            Some((k, f)) if f.is_empty() && k.text == s.text => {
+                let at = kept.iter().position(|o| std::ptr::eq(o, k)).unwrap_or_default();
+                kept[at].parts.extend(&s.parts);
+                kept[at].names.extend(s.names);
+            }
             Some((k, f)) => same.push(join(&s, k, f, true)),
             None => kept.push(s),
         }

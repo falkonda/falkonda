@@ -46,11 +46,12 @@ const ROUNDS: usize = 6;
 
 /// Changes what a hint is about, on a copy. `know` is what the person told about its supplies.
 pub fn prove(board: &Board, design: Option<&Design>, hint: &Hint, know: &Settings) -> Result<Done, No> {
-    // Copper that was never filled would look like a harm done by the change.
-    let board = ecad_bench::filled(board.clone()).map_err(No::new)?;
-    let before = Mender::new(board);
+    // The zones flow anew with each change. What that alone does to a board is no harm done by the change, so the board
+    // that it is measured against has them filled anew too.
+    let found = Mender::new(board.clone());
+    let before = found.after_change(LABEL, |_| Ok(())).map_err(|e| No::new(format!("The copper zones could not be filled: {e}")))?;
     let simulated = Report::of(before.board().clone(), design, know);
-    let proof = Proof { before, simulated, design, know };
+    let proof = Proof { found, before, simulated, design, know };
     match &hint.todo {
         Todo::Nothing => Err(No::new("This can only be changed by hand")),
         Todo::Holes { hole, via, ring } => proof.holes(&hint.nodes, *hole, *via, *ring),
@@ -74,7 +75,7 @@ pub fn prove(board: &Board, design: Option<&Design>, hint: &Hint, know: &Setting
             }
             let note = proof.simulate(&after)?;
             let words = format!("The board is {} × {} mm now", format_mm(w as Nm), format_mm(h as Nm));
-            Ok(Done { board: after.board().clone(), design: Vec::new(), words, notes: vec![checked(&after), note] })
+            Ok(Done { board: after.board().clone(), design: Vec::new(), words, notes: vec![proof.checked(&after), note] })
         }
     }
 }
@@ -91,14 +92,10 @@ fn plain(kind: &str) -> String {
     out
 }
 
-fn checked(after: &Mender) -> String {
-    match after.findings().count() {
-        0 => "All checks ran again and find nothing".to_owned(),
-        n => format!("All checks ran again and find nothing new, {n} as before"),
-    }
-}
-
 struct Proof<'a> {
+    /// The board as it came.
+    found: Mender,
+    /// The same with its zones filled anew.
     before: Mender,
     simulated: Result<Report, String>,
     design: Option<&'a Design>,
@@ -106,8 +103,19 @@ struct Proof<'a> {
 }
 
 impl Proof<'_> {
+    fn checked(&self, after: &Mender) -> String {
+        let words = match after.findings().count() {
+            0 => "All checks ran again and find nothing".to_owned(),
+            n => format!("All checks ran again and find nothing new, {n} as before"),
+        };
+        match self.before.new_since(&self.found).len() {
+            0 => words,
+            n => format!("{words}. {n} of them {} only because the copper zones were filled anew", if n == 1 { "is there" } else { "are there" }),
+        }
+    }
+
     fn changed(&self, change: impl FnOnce(&mut Edit) -> Result<(), EditError>) -> Result<Mender, No> {
-        self.before.after_change(LABEL, change).map_err(|e| No::new(format!("This could not be changed: {e}")))
+        self.found.after_change(LABEL, change).map_err(|e| No::new(format!("This could not be changed: {e}")))
     }
 
     /// Whether the board still does what it did. Gives the sentence about it.
@@ -174,7 +182,7 @@ impl Proof<'_> {
         let after = after.map_err(|stuck| self.stuck(nodes, stuck, &format!("have no room for a hole of {} mm", format_mm(hole))))?;
         let note = self.simulate(&after)?;
         let words = format!("{} {} mm wide now", if nodes.len() == 1 { "The hole is".to_owned() } else { format!("{} holes are", nodes.len()) }, format_mm(hole));
-        Ok(Done { board: after.board().clone(), design: Vec::new(), words, notes: vec![checked(&after), note] })
+        Ok(Done { board: after.board().clone(), design: Vec::new(), words, notes: vec![self.checked(&after), note] })
     }
 
     fn through(&self, nodes: &[NodeId]) -> Result<Done, No> {
@@ -188,7 +196,7 @@ impl Proof<'_> {
         let after = after.map_err(|stuck| self.stuck(nodes, stuck, "have something in their way on another layer"))?;
         let note = self.simulate(&after)?;
         let words = format!("{} through the whole board now", if nodes.len() == 1 { "The via goes".to_owned() } else { format!("All {} vias go", nodes.len()) });
-        Ok(Done { board: after.board().clone(), design: Vec::new(), words, notes: vec![checked(&after), note] })
+        Ok(Done { board: after.board().clone(), design: Vec::new(), words, notes: vec![self.checked(&after), note] })
     }
 
     fn stuck(&self, all: &[NodeId], stuck: Vec<NodeId>, why: &str) -> No {
@@ -267,7 +275,7 @@ impl Proof<'_> {
                 false => format!("{names} {} {} now, not {}", if j.names.len() == 1 { "is" } else { "are" }, j.to, j.from),
             }
         }).collect();
-        notes.splice(0..0, [checked(&after), note]);
+        notes.splice(0..0, [self.checked(&after), note]);
         if self.design.is_none() {
             notes.push("No schematic was found. Change it there too, or the next update brings the old values back".to_owned());
         }

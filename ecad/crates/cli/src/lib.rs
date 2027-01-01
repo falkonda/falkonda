@@ -646,7 +646,8 @@ ecad: tools for KiCad boards and schematics
   ecad cost BOARD               what makes the board and putting its parts on dearer than they need to be, and changes that
                                 all checks and the simulation prove to do no harm
       --change holes|vias|size|names|values|all   try this; may be given several times
-      --write  -o FILE          keep it, in the schematic too; the board into another file
+      --write                   keep it, in the board and its schematic
+      -o FILE                   put the changed board into another file and leave both as they are
       --keep R5,R6              the values of these parts stay
       --factory NAME            go by this one: JLCPCB, PCBWay, OSH Park, AISLER
       --price side=40           what your factory wants for one order: kind, side, hand, joint, holes, fine, vias, size,
