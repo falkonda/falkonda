@@ -908,7 +908,7 @@ impl App {
         self.at_start = false;
         self.requests.push(Request::Recent);
         let file = file_of(doc.path.clone());
-        self.recent.retain(|p| *p != file);
+        self.recent.retain(|p| !crate::recent::same_design(p, &file));
         self.recent.insert(0, file.clone());
         self.recent.truncate(crate::recent::MOST);
         let warnings = doc.pages.as_ref().map_or(0, |p| p.design.warnings.len());

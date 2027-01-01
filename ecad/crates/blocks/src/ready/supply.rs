@@ -7,7 +7,7 @@ use super::chips::{CHIPS, Chip, Limit, Loop, Net, Row, Way};
 use super::control::Parts;
 use super::power::{Coil, FEW_MILLIVOLTS, Point, SIZES, input_ripple, left, point, ripple};
 use super::sketch::{Bit, sketch};
-use super::values::{divider, rating, single, text};
+use super::values::{divider, rating, said, single, text};
 
 /// What is asked about a supply. Volts, amperes and degrees Celsius.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -228,7 +228,7 @@ pub(super) fn with(chip: &'static Chip, ask: &Supply, anyway: bool, is_filter: b
         return Err((2.0 + 0.5 / (1.0 + off), format!("its input must be {}", range(chip.input))));
     }
     if current > chip.amps + 1e-9 {
-        return Err((3.0 + 0.01 * chip.amps, format!("it gives {} at most", text(chip.amps, "A"))));
+        return Err((3.0 + 0.01 * chip.amps, format!("it gives {} at most", said(chip.amps, "A"))));
     }
     let row = chip.rows.iter().find(|r| output <= r.volts + 1e-6).or(chip.rows.last()).ok_or((0.0, String::new()))?;
     let mut plan = Plan {
@@ -255,7 +255,7 @@ pub(super) fn with(chip: &'static Chip, ask: &Supply, anyway: bool, is_filter: b
     let worst = points.iter().map(|p| p.chip).fold(0.0, f64::max);
     let hot = ambient + worst * chip.thermal;
     if hot > HOTTEST {
-        let why = format!("it would turn {} into heat and reach {hot:.0} °C", text(worst, "W"));
+        let why = format!("it would turn {} into heat and reach {hot:.0} °C", said(worst, "W"));
         if !anyway {
             return Err((7.0, why));
         }
@@ -283,13 +283,13 @@ pub(super) fn with(chip: &'static Chip, ask: &Supply, anyway: bool, is_filter: b
         volts(output),
         bounds.0,
         bounds.1,
-        text(current, "A"),
+        said(current, "A"),
         range(ask.input),
         figures.percent(),
     );
-    let mut why = format!("{hot:.0} °C hot in air of {ambient} °C, as it turns up to {} into heat", text(worst, "W"));
+    let mut why = format!("{hot:.0} °C hot in air of {ambient} °C, as it turns up to {} into heat", said(worst, "W"));
     if figures.hertz > 0.0 {
-        why.push_str(&format!("; switches at {}", text(figures.hertz, "Hz")));
+        why.push_str(&format!("; switches at {}", said(figures.hertz, "Hz")));
     }
     why.push_str(&format!(" ({})", chip.source));
     let (drawing, words) = sketch(chip, why, &plan.bits);
@@ -421,9 +421,9 @@ impl Plan<'_> {
             role: "Inductor",
             why: format!(
                 "swings by {}, {share:.0}% of what flows in it, and peaks at {highest:.2} A; {} at most, for {} all the time",
-                text(swing, "A"),
+                said(swing, "A"),
                 text(ohms, "ohm"),
-                text(steady, "A")
+                said(steady, "A")
             ),
         };
         self.add(bit, coil.size.0 * coil.size.1, if coil.size.0 > 5.0 { 1.0 } else { 0.5 });
@@ -461,7 +461,7 @@ impl Plan<'_> {
         ));
         self.check.push("At a small load it leaves out pulses to save power. The output then moves by 20 to 50 mV, more slowly.".into());
         if share > 60.0 && !is_up && !is_both {
-            self.check.push(format!("The coil swings by {share:.0}% of the current: more than usual, as this chip is made for {}.", text(chip.amps, "A")));
+            self.check.push(format!("The coil swings by {share:.0}% of the current: more than usual, as this chip is made for {}.", said(chip.amps, "A")));
         }
         if !s.from_curves {
             self.check.push("The losses are worked out from the resistance of its switches; what turning them costs is only what is usual.".into());
@@ -487,7 +487,7 @@ impl Plan<'_> {
         self.figures.input_ripple = moves(count);
         self.figures.at_input = count as f64 * c.left(high);
         let rms = points.iter().map(|p| if p.up { p.swing / 12f64.sqrt() } else { current * (p.on * (1.0 - p.on)).sqrt() }).fold(0.0, f64::max);
-        let why = format!("carries {} of ripple and lets the input move by {}; rated for 1.5 times the input", text(rms / count as f64, "A"), text(moves(count), "V"));
+        let why = format!("carries {} of ripple and lets the input move by {}; rated for 1.5 times the input", said(rms / count as f64, "A"), said(moves(count), "V"));
         if chip.way != Way::Up {
             self.fast((Net::In, Net::Ground), high);
         }
@@ -534,9 +534,9 @@ impl Plan<'_> {
         (self.figures.ripple, self.figures.at_output) = (moves, farads);
         let why = format!(
             "as many as in the datasheet; for small waves {} are left of them at {}, so the output moves by {}",
-            text(farads, "F"),
+            said(farads, "F"),
             volts(output),
-            text(moves, "V")
+            said(moves, "V")
         );
         if is_up {
             self.fast((Net::Out, Net::Ground), output);
@@ -599,7 +599,7 @@ impl Plan<'_> {
                 self.check.push(format!(
                     "Its control loop is {word}: it crosses at {} with a margin of {:.0}°, and {least:.0}° at worst, with its parts cold, hot and old, at each \
                      input and load. Against seven measured loops this was off by 6° on average and 11° at most.",
-                    text(usual.crossing.round(), "Hz"),
+                    said(usual.crossing.round(), "Hz"),
                     usual.degrees
                 ));
             }
@@ -626,11 +626,11 @@ impl Plan<'_> {
         let slow = 1.0 / (std::f64::consts::TAU * p.ohms * p.farads);
         let fast = 1.0 / (std::f64::consts::TAU * p.ohms * p.small);
         let mut all = vec![
-            ("Device:R", (Net::Compare, Net::Middle), format!("{} 1%", text(p.ohms, "")), "Loop resistor", format!("sets how fast it answers: it crosses at {}", text(crossing.round(), "Hz"))),
-            ("Device:C", (Net::Middle, Net::Ground), format!("{} 50V X7R", text(p.farads, "F")), "Loop capacitor", format!("holds the output exactly; it works below {}", text(slow.round(), "Hz"))),
+            ("Device:R", (Net::Compare, Net::Middle), format!("{} 1%", text(p.ohms, "")), "Loop resistor", format!("sets how fast it answers: it crosses at {}", said(crossing.round(), "Hz"))),
+            ("Device:C", (Net::Middle, Net::Ground), format!("{} 50V X7R", text(p.farads, "F")), "Loop capacitor", format!("holds the output exactly; it works below {}", said(slow.round(), "Hz"))),
         ];
         if p.small > 0.0 {
-            all.push(("Device:C", (Net::Compare, Net::Ground), format!("{} 50V C0G", text(p.small, "F")), "Loop filter capacitor", format!("keeps the steps of the switches out, above {}", text(fast.round(), "Hz"))));
+            all.push(("Device:C", (Net::Compare, Net::Ground), format!("{} 50V C0G", text(p.small, "F")), "Loop filter capacitor", format!("keeps the steps of the switches out, above {}", said(fast.round(), "Hz"))));
         }
         if p.forward.0 > 0.0 {
             all.push(("Device:C", (Net::Out, Net::Feedback), format!("{} 50V C0G", text(p.forward.0, "F")), "Feed-forward capacitor", "brings the correction earlier, so more is left until it swings".into()));
@@ -653,7 +653,7 @@ impl Plan<'_> {
         }
         if has(Net::Rate) {
             let hertz = self.figures.hertz;
-            more.push(("Device:R", (Net::Rate, Net::Ground), format!("{} 1%", text(self.chip.rate, "")), "Frequency resistor", format!("makes it switch at {}", text(hertz, "Hz"))));
+            more.push(("Device:R", (Net::Rate, Net::Ground), format!("{} 1%", text(self.chip.rate, "")), "Frequency resistor", format!("makes it switch at {}", said(hertz, "Hz"))));
         }
         if has(Net::Slow) {
             more.push(("Device:C", (Net::Slow, Net::Ground), "10nF 50V X7R".into(), "Soft start capacitor", format!("brings the output up in {} ms, so that the input is not pulled down", self.chip.slow)));

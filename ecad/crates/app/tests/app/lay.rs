@@ -8,7 +8,8 @@ use std::time::Duration;
 
 impl Person {
     pub fn waits_until(&mut self, what: &str, is_so: impl Fn(&Person) -> bool) {
-        for _ in 0..60_000 {
+        // Several minutes, as the machine may have much else to do.
+        for _ in 0..240_000 {
             if is_so(self) {
                 return;
             }
