@@ -4,6 +4,7 @@
 
 mod arc;
 mod area;
+mod beside;
 pub mod closed;
 pub mod item;
 mod line;

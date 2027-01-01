@@ -2,7 +2,7 @@
 
 use crate::corners::smooth;
 use crate::site::Site;
-use ecad_board::{Footprint, Layer, LayerSet, Pour, Zone, ZoneCorners};
+use ecad_board::{Footprint, Layer, LayerSet, Zone, ZoneCorners};
 use ecad_geom::{Nm, Rect};
 use ecad_poly::{Corners, PolySet};
 use ecad_rules::Item;
@@ -63,10 +63,6 @@ impl<'a> Plot<'a> {
     /// Whether zones may not pour copper in this area.
     pub fn forbids_copper(&self) -> bool {
         self.zone.keepout.is_some_and(|k| k.copper)
-    }
-
-    pub fn is_solid(&self) -> bool {
-        self.zone.pour == Pour::Solid
     }
 
     pub fn is_same_net(&self, other: &Plot) -> bool {

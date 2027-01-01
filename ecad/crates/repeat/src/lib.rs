@@ -33,11 +33,12 @@ pub use words::{is_or_are, listed, told};
 use clear::Known;
 use exact::{Fixed, Laying, Own, Piece};
 use ecad_board::{Board, Edit, EditError, NetId};
-use ecad_connect::Network;
+use ecad_connect::{Network, Part};
 use ecad_geom::Pt;
 use ecad_roles::Kind;
 use ecad_sexpr::NodeId;
 use ecad_shape::item::Outlines;
+use rayon::prelude::*;
 use room::spots;
 use std::collections::{HashMap, HashSet};
 
@@ -271,16 +272,27 @@ pub fn is_begun(board: &Board, parts: &[usize]) -> bool {
 
 /// How many connections are still open on nets that only join these parts.
 pub fn open_inside(board: &Board, parts: &[usize]) -> usize {
+    open_inside_each(board, &[parts.to_vec()])[0]
+}
+
+/// The same for several circuits of a board, which takes hardly longer than for one.
+pub fn open_inside_each(board: &Board, circuits: &[Vec<usize>]) -> Vec<usize> {
     let outlines = Outlines::without_rules(board, take::MAX_ERROR);
-    open_in(&Network::new(&outlines), parts)
+    let network = Network::new(&outlines);
+    let clusters = network.clusters();
+    circuits.par_iter().map(|parts| open_among(&network, &clusters, parts)).collect()
 }
 
 fn open_in(network: &Network, parts: &[usize]) -> usize {
+    open_among(network, &network.clusters(), parts)
+}
+
+fn open_among(network: &Network, clusters: &[Vec<Part>], parts: &[usize]) -> usize {
     let board = network.contacts.outlines.board;
     let own: HashSet<NodeId> = parts.iter().flat_map(|&p| board.footprints[p].pads.iter().map(|q| q.node)).collect();
     let inner = take::inner_nets(board, parts);
     let mut groups: HashMap<NetId, usize> = HashMap::new();
-    for cluster in network.clusters().into_iter().filter(|c| inner.contains(&network.net(c[0]))) {
+    for cluster in clusters.iter().filter(|c| inner.contains(&network.net(c[0]))) {
         if cluster.iter().any(|&p| network.node(p).is_some_and(|n| own.contains(&n))) {
             *groups.entry(network.net(cluster[0])).or_default() += 1;
         }

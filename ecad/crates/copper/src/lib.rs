@@ -1,7 +1,7 @@
 //! How currents spread over the copper of a board, and what they lose on the way.
 
 mod loops;
-pub mod memory;
+pub use ecad_memory as memory;
 pub mod mesh;
 mod net;
 pub mod pieces;

@@ -23,19 +23,26 @@ pub struct Bits {
     field: Field,
     /// Words in a row.
     wide: usize,
+    /// The first row that there are words for. Nothing is covered before it and after the last.
+    top: usize,
     words: Vec<u64>,
 }
 
 impl Bits {
     pub fn new(field: Field) -> Bits {
+        Bits::between(field, 0, field.down)
+    }
+
+    /// With room for some rows only, which is all that it can be asked about.
+    pub fn between(field: Field, top: usize, end: usize) -> Bits {
         let wide = field.across.div_ceil(64);
-        Bits { field, wide, words: vec![0; wide * field.down] }
+        Bits { field, wide, top, words: vec![0; wide * end.saturating_sub(top)] }
     }
 
     pub fn cover(&mut self, p: &Polygon) {
-        let (wide, words) = (self.wide, &mut self.words);
+        let (wide, top, words) = (self.wide, self.top, &mut self.words);
         self.field.rows(p, |row, from, to| {
-            let row = &mut words[row * wide..(row + 1) * wide];
+            let Some(row) = row.checked_sub(top).and_then(|r| words.get_mut(r * wide..(r + 1) * wide)) else { return };
             let (first, last) = (from / 64, (to - 1) / 64);
             let start = !0_u64 << (from % 64);
             let end = !0_u64 >> (63 - (to - 1) % 64);
@@ -50,24 +57,26 @@ impl Bits {
     }
 
     pub fn is_on(&self, x: usize, y: usize) -> bool {
-        self.words[y * self.wide + x / 64] >> (x % 64) & 1 == 1
+        self.words[(y - self.top) * self.wide + x / 64] >> (x % 64) & 1 == 1
     }
 
     /// Hashes the words that hold a rectangle, from one corner to the other.
     pub fn mark(&self, [left, top]: [usize; 2], [right, bottom]: [usize; 2], to: &mut impl std::hash::Hasher) {
         for y in top..bottom {
-            for word in &self.words[y * self.wide + left / 64..y * self.wide + right.div_ceil(64)] {
+            let row = &self.words[(y - self.top) * self.wide..];
+            for word in &row[left / 64..right.div_ceil(64)] {
                 to.write_u64(*word);
             }
         }
     }
 
     /// How many dots of a row are covered between two places.
+    #[inline(always)]
     pub fn run(&self, row: usize, from: usize, to: usize) -> u32 {
         if from >= to {
             return 0;
         }
-        let row = &self.words[row * self.wide..(row + 1) * self.wide];
+        let row = &self.words[(row - self.top) * self.wide..][..self.wide];
         let (first, last) = (from / 64, (to - 1) / 64);
         let start = !0_u64 << (from % 64);
         let end = !0_u64 >> (63 - (to - 1) % 64);
@@ -82,8 +91,8 @@ impl Bits {
     fn turned(&self) -> Bits {
         let field = Field { across: self.field.down, down: self.field.across, ..self.field };
         let mut out = Bits::new(field);
-        for y in 0..self.field.down {
-            for (i, &word) in self.words[y * self.wide..(y + 1) * self.wide].iter().enumerate() {
+        for (y, row) in (self.top..).zip(self.words.chunks_exact(self.wide.max(1))) {
+            for (i, &word) in row.iter().enumerate() {
                 let mut left = word;
                 while left != 0 {
                     let x = i * 64 + left.trailing_zeros() as usize;

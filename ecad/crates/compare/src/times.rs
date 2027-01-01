@@ -9,7 +9,7 @@
 
 use crate::probe::Failure;
 use crate::whole::{self, STEPS};
-use std::collections::{BTreeMap, hash_map::DefaultHasher};
+use std::collections::{BTreeMap, BTreeSet, hash_map::DefaultHasher};
 use std::fmt::Write as _;
 use std::fs;
 use std::hash::{Hash, Hasher};
@@ -40,7 +40,28 @@ struct Best {
     work: f64,
     megabytes: u64,
     /// What it said and wrote.
-    result: BTreeMap<String, u64>,
+    result: Said,
+}
+
+/// The files that came out, with a number for each line.
+type Said = BTreeMap<String, Vec<u64>>;
+
+/// Lines that are never the same, such as times, and new names of new things. Nothing for a file where not even the
+/// number of lines stays.
+type Shaky = BTreeMap<String, Option<BTreeSet<usize>>>;
+
+fn add_shaky(shaky: &mut Shaky, a: &Said, b: &Said) {
+    for (name, a) in a {
+        match b.get(name) {
+            Some(b) if a.len() == b.len() => {
+                let lines = (0..a.len()).filter(|&i| a[i] != b[i]);
+                if let Some(own) = shaky.entry(name.clone()).or_insert_with(|| Some(BTreeSet::new())) {
+                    own.extend(lines);
+                }
+            }
+            _ => _ = shaky.insert(name.clone(), None),
+        }
+    }
 }
 
 struct Line {
@@ -48,6 +69,7 @@ struct Line {
     step: &'static str,
     now: Best,
     old: Option<Best>,
+    shaky: Shaky,
 }
 
 impl Line {
@@ -59,7 +81,15 @@ impl Line {
     fn other(&self) -> Option<&str> {
         let old = self.old.as_ref()?;
         let names = self.now.result.keys().chain(old.result.keys());
-        names.into_iter().find(|n| self.now.result.get(*n) != old.result.get(*n)).map(String::as_str)
+        let is_other = |n: &&String| {
+            let (Some(a), Some(b)) = (self.now.result.get(*n), old.result.get(*n)) else { return true };
+            match self.shaky.get(*n) {
+                Some(None) => false,
+                Some(Some(lines)) => a.len() != b.len() || (0..a.len()).any(|i| a[i] != b[i] && !lines.contains(&i)),
+                None => a != b,
+            }
+        };
+        names.into_iter().find(is_other).map(String::as_str)
     }
 }
 
@@ -77,7 +107,7 @@ pub fn run(out: &Path, boards: &[&Path], options: &Options) -> Result<ExitCode, 
         let words = Words::of(&board)?;
         for (step, line) in STEPS.iter().filter(|s| options.only.is_empty() || options.only.iter().any(|o| o == s.0)) {
             let Some(args) = words.fill(line) else { continue };
-            let mut own = Line { board: name.clone(), step, now: once(step, &program, &args, &words.out, options)?, old: None };
+            let mut own = Line { board: name.clone(), step, now: once(step, &program, &args, &words.out, options)?, old: None, shaky: Shaky::new() };
             let mut rounds = 1;
             loop {
                 if let Some(against) = &against {
@@ -92,6 +122,12 @@ pub fn run(out: &Path, boards: &[&Path], options: &Options) -> Result<ExitCode, 
                 }
                 own.now = better(own.now, once(step, &program, &args, &words.out, options)?);
                 rounds += 1;
+            }
+            if let (Some(against), Some(old), Some(_)) = (&against, &own.old, own.other()) {
+                for (program, first) in [(&program, &own.now), (against, old)] {
+                    let again = once(step, program, &args, &words.out, options)?;
+                    add_shaky(&mut own.shaky, &first.result, &again.result);
+                }
             }
             println!("{}", tell(&own));
             lines.push(own);
@@ -133,13 +169,12 @@ fn tell(l: &Line) -> String {
 }
 
 fn better(a: Best, b: Best) -> Best {
-    let result = if a.result == b.result { a.result } else { a.result.into_iter().filter(|(k, v)| b.result.get(k) == Some(v)).collect() };
     Best {
         how: b.how,
         seconds: a.seconds.min(b.seconds),
         work: a.work.min(b.work),
         megabytes: a.megabytes.min(b.megabytes),
-        result,
+        result: a.result,
     }
 }
 
@@ -160,35 +195,21 @@ fn once(step: &'static str, program: &Path, args: &[String], out: &Path, options
     Ok(Best { how: ended.how, seconds: ended.seconds, work, megabytes: ended.megabytes, result })
 }
 
-fn read(folder: &Path, under: &str, all: &mut BTreeMap<String, u64>) -> Result<(), Failure> {
+fn read(folder: &Path, under: &str, all: &mut Said) -> Result<(), Failure> {
     for e in fs::read_dir(folder)?.flatten() {
         let name = format!("{under}{}", e.file_name().to_string_lossy());
         if e.file_type()?.is_dir() {
             read(&e.path(), &format!("{name}/"), all)?;
         } else {
-            let mut h = DefaultHasher::new();
-            let bytes = fs::read(e.path())?;
-            // What a command says about its own time is not a result.
-            if e.path().extension().is_some_and(|e| e == "err") { timeless(&bytes).hash(&mut h) } else { bytes.hash(&mut h) }
-            all.insert(name, h.finish());
+            let number = |line: &[u8]| {
+                let mut h = DefaultHasher::new();
+                line.hash(&mut h);
+                h.finish()
+            };
+            all.insert(name, fs::read(e.path())?.split(|&b| b == b'\n').map(number).collect());
         }
     }
     Ok(())
-}
-
-/// A text without its times, such as "6.6s" or "12 ms".
-fn timeless(text: &[u8]) -> String {
-    let text = String::from_utf8_lossy(text);
-    let is_unit = |w: &str| matches!(w.trim_matches(|c: char| !c.is_alphanumeric()), "s" | "ms" | "seconds");
-    let mut words: Vec<&str> = text.split([' ', '\n']).collect();
-    for i in 0..words.len() {
-        let is_number = words[i].starts_with(|c: char| c.is_ascii_digit());
-        let unit = words[i].trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
-        if is_number && (is_unit(unit) || unit.is_empty() && words.get(i + 1).is_some_and(|w| is_unit(w))) {
-            words[i] = "";
-        }
-    }
-    words.join(" ")
 }
 
 /// Seconds that all programs which this one has started and seen end have worked. Linux only, else 0.

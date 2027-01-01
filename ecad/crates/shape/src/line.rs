@@ -2,6 +2,7 @@
 //! Nearest points of straight lines and circles.
 
 use ecad_geom::{Pt, Vec2, pt, round};
+pub use ecad_poly::rescale;
 use ecad_poly::{Segment, angle, resized};
 
 /// The square of the distance, or the largest number if it is more than that. The centres of two
@@ -21,12 +22,6 @@ pub fn distance(a: Pt, b: Pt) -> i64 {
 pub fn halfway(a: Pt, b: Pt) -> Pt {
     let half = |a: i32, b: i32| a.wrapping_add(b) / 2;
     pt(half(a.x, b.x), half(a.y, b.y))
-}
-
-pub fn rescale(a: i64, b: i64, c: i64) -> i64 {
-    let (n, c) = (a as i128 * b as i128, c as i128);
-    let half = if (n < 0) != (c < 0) { -(c / 2) } else { c / 2 };
-    ((n + half) / c) as i64
 }
 
 /// A point both lines share.

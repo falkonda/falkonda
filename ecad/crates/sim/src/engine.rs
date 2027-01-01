@@ -85,8 +85,10 @@ impl Engine {
             .collect();
         let is_set = set_by_sources(circuit);
         let loose = diagonals.iter().filter(|(node, _)| !is_set.contains(node)).copied().collect();
-        let held = circuit.starts.iter().filter(|start| start.node != 0).map(|start| {
-            let row = setup.entries.row(start.node);
+        let starts = || circuit.starts.iter().filter(|start| start.node != 0);
+        let rows = setup.entries.rows(starts().map(|start| start.node));
+        let held = starts().map(|start| {
+            let row = &rows[&start.node];
             let voltages = row.iter().filter(|(column, _)| is_node[*column]);
             Held {
                 node: start.node,

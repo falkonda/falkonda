@@ -7,7 +7,7 @@
 
 use crate::dots::{Bits, DOT, DOT_MM, Picture, place};
 use crate::small::{Bulk, Made, Small, mm};
-use ecad_board::{Board, Layer, Pad};
+use ecad_board::{Board, Layer, LayerSet, Pad};
 use ecad_copper::solve::{Solver, Web};
 use ecad_geom::{Pt, Rect};
 use ecad_heat::{Paths, Sheet, insulation};
@@ -113,7 +113,22 @@ pub struct Bed<'a> {
     pub picture: Picture,
     floors: Vec<Floor>,
     bulks: Vec<Option<Bulk>>,
+    /// The holes with copper in them, from left to right.
+    holes: Vec<Hole>,
     whole: Whole,
+}
+
+/// A hole with copper on its wall, which joins the layers of the board.
+#[derive(Clone, Copy, Debug)]
+struct Hole {
+    at: Pt,
+    /// How far its copper goes around it, in millimetres.
+    reach: f64,
+    layers: LayerSet,
+    /// Watts for each degree over a millimetre.
+    passes: f64,
+    /// Where it stands among all holes.
+    place: u32,
 }
 
 /// All of a board together, which says how hot the air has to be for it.
@@ -170,6 +185,25 @@ fn floors(board: &Board, stack: &Stack) -> Vec<Floor> {
     out
 }
 
+/// All holes that join layers, from left to right.
+fn holes(board: &Board) -> Vec<Hole> {
+    let vias = board.vias.iter().map(|v| {
+        let around = std::f64::consts::PI * (mm(v.drill) - PLATING).max(0.05) * PLATING;
+        (v.position, mm(v.largest_size()) / 2.0, v.layers(), COPPER * around)
+    });
+    let pads = board.footprints.iter().flat_map(|f| &f.pads).filter_map(|p| {
+        let drill = p.drill.as_ref().filter(|_| p.layers.iter().any(|l| l.is_copper()))?;
+        let (long, wide) = (mm(drill.size.x.max(drill.size.y)), mm(drill.size.x.min(drill.size.y)));
+        let round = std::f64::consts::PI * wide + 2.0 * (long - wide);
+        let size = p.stack.on(Layer::F_CU).size;
+        Some((p.position, mm(size.x.max(size.y)) / 2.0, LayerSet::ALL_COPPER, COPPER * round * PLATING))
+    });
+    let all = vias.chain(pads).zip(0..);
+    let mut all: Vec<Hole> = all.map(|((at, reach, layers, passes), place)| Hole { at, reach, layers, passes, place }).collect();
+    all.sort_unstable_by_key(|h| (h.at.x, h.place));
+    all
+}
+
 impl<'a> Bed<'a> {
     /// `None` for a board without any size.
     pub fn new(board: &'a Board) -> Option<Bed<'a>> {
@@ -180,7 +214,8 @@ impl<'a> Bed<'a> {
         let floors = floors(board, &stack);
         let bulks: Vec<Option<Bulk>> = board.footprints.iter().map(Bulk::of).collect();
         let whole = Whole::of(&picture, &stack, &floors, &bulks);
-        Some(Bed { board, outlines, stack, picture, floors, bulks, whole })
+        let holes = holes(board);
+        Some(Bed { board, outlines, stack, picture, floors, bulks, holes, whole })
     }
 
     /// How thick the board is, in millimetres.
@@ -215,7 +250,7 @@ impl<'a> Bed<'a> {
 
     /// The pads of a part as they come out of the soaking and get to where solder melts.
     pub fn ends(&self, small: &Small, oven: &Oven, grain: Grain) -> Ends {
-        Window::new(self, small, grain).ends(oven, STEPS)
+        Window::new(self, small, grain).ends(oven)
     }
 
     /// A number that stays the same as long as nothing around a part changes that matters to it.
@@ -277,7 +312,7 @@ impl Whole {
 type Lines<'a> = (&'a Bits, Option<&'a Bits>);
 
 /// The surroundings of one part.
-struct Window<'a, 'b> {
+pub(crate) struct Window<'a, 'b> {
     bed: &'b Bed<'a>,
     cuts: [Vec<usize>; 2],
     /// The number of each cell, row by row. Those outside of the board have none.
@@ -296,7 +331,7 @@ struct Window<'a, 'b> {
 }
 
 impl<'a, 'b> Window<'a, 'b> {
-    fn new(bed: &'b Bed<'a>, small: &Small, grain: Grain) -> Window<'a, 'b> {
+    pub fn new(bed: &'b Bed<'a>, small: &Small, grain: Grain) -> Window<'a, 'b> {
         let f = &bed.board.footprints[small.part as usize];
         let field = bed.picture.field;
         let ends = small.ends(bed.board);
@@ -423,7 +458,7 @@ impl<'a, 'b> Window<'a, 'b> {
             min: Pt { x: room(0, first(0)), y: room(1, first(1)) },
             max: Pt { x: room(0, last(0)), y: room(1, last(1)) },
         };
-        let mut out = Bits::new(field);
+        let mut out = Bits::between(field, first(1), last(1));
         for (f, bulk) in self.bed.board.footprints.iter().zip(&self.bed.bulks) {
             let Some(bulk) = bulk.as_ref().filter(|_| f.side == side) else { continue };
             if Rect::of(bulk.corners).touches(&own) {
@@ -497,36 +532,29 @@ impl<'a, 'b> Window<'a, 'b> {
         let bed = self.bed;
         let copper = &bed.stack.copper;
         let mut links = Vec::new();
-        let mut hole = |at: Pt, reach: f64, layers: &dyn Fn(Layer) -> bool, value: f64| {
-            let Some(cell) = self.cell_at(at) else { return };
+        // Only those below the window, in the order that the board has them in.
+        let field = bed.picture.field;
+        let side = |cut: Option<&usize>| i64::from(field.from.x) + cut.map_or(0, |c| *c as i64) * i64::from(DOT);
+        let (from, to) = (side(self.cuts[0].first()), side(self.cuts[0].last()));
+        let first = bed.holes.partition_point(|h| i64::from(h.at.x) < from);
+        let end = bed.holes.partition_point(|h| i64::from(h.at.x) < to);
+        let mut holes: Vec<(u32, u32)> = (first..end.max(first)).filter_map(|i| Some((i as u32, self.cell_at(bed.holes[i].at)?))).collect();
+        holes.sort_unstable_by_key(|h| bed.holes[h.0 as usize].place);
+        for (i, cell) in holes {
+            let Hole { at, reach, layers, passes, .. } = bed.holes[i as usize];
             let is_near = near.contains(at);
             let mut last: Option<usize> = None;
             for (floor, f) in bed.floors.iter().enumerate() {
-                let Some(c) = f.copper.filter(|c| layers(copper[*c].layer)) else { continue };
+                let Some(c) = f.copper.filter(|c| layers.contains(copper[*c].layer)) else { continue };
                 if !is_near && !hangs_on(&bed.picture.copper[c].1, at, reach) {
                     continue;
                 }
                 if let Some(last) = last {
                     let length: f64 = bed.floors[last..floor].iter().map(|f| f.high).sum();
-                    links.push((self.node(cell, last), self.node(cell, floor), value / length));
+                    links.push((self.node(cell, last), self.node(cell, floor), passes / length));
                 }
                 last = Some(floor);
             }
-        };
-        for v in &bed.board.vias {
-            let span = v.layers();
-            let around = std::f64::consts::PI * (mm(v.drill) - PLATING).max(0.05) * PLATING;
-            hole(v.position, mm(v.largest_size()) / 2.0, &|l| span.contains(l), COPPER * around);
-        }
-        for p in bed.board.footprints.iter().flat_map(|f| &f.pads) {
-            let Some(drill) = &p.drill else { continue };
-            if !p.layers.iter().any(|l| l.is_copper()) {
-                continue;
-            }
-            let (long, wide) = (mm(drill.size.x.max(drill.size.y)), mm(drill.size.x.min(drill.size.y)));
-            let round = std::f64::consts::PI * wide + 2.0 * (long - wide);
-            let size = p.stack.on(Layer::F_CU).size;
-            hole(p.position, mm(size.x.max(size.y)) / 2.0, &|_| true, COPPER * round * PLATING);
         }
         self.links.extend(links);
     }
@@ -617,7 +645,7 @@ impl<'a, 'b> Window<'a, 'b> {
         self.links.push((nodes[0], nodes[1], passes * wide * high / (long - metal)));
     }
 
-    fn ends(&self, oven: &Oven, steps: usize) -> Ends {
+    pub fn ends(&self, oven: &Oven) -> Ends {
         // The air is as hot as it has to be for the board here to follow the ramp as a whole. So
         // only what differs from that is left to be found. One step takes all of the way from the
         // soaking on: it is right for what follows at once and for what is much too slow, and at
@@ -626,7 +654,7 @@ impl<'a, 'b> Window<'a, 'b> {
         for &(node, surface) in &self.stands {
             gives[node as usize] = self.open[node as usize] * oven.gives_to(surface) * 1e-6;
         }
-        let seconds = (oven.melts - oven.soak) / oven.ramp / steps as f64;
+        let seconds = (oven.melts - oven.soak) / oven.ramp / STEPS as f64;
         let each = self.bed.each(oven);
         let both = || gives.iter().zip(&self.holds);
         let watts: Vec<f64> = both().map(|(gives, holds)| gives * each - holds * oven.ramp).collect();
@@ -634,7 +662,7 @@ impl<'a, 'b> Window<'a, 'b> {
         let web = Web::new(watts.len(), &self.links, ground);
         let solver = Solver::new(web);
         let mut lead = vec![0.0; watts.len()];
-        for _ in 0..steps {
+        for _ in 0..STEPS {
             let kept = lead.iter().zip(&self.holds).map(|(l, holds)| l * holds / seconds);
             let now: Vec<f64> = watts.iter().zip(kept).map(|(w, k)| w + k).collect();
             lead = solver.solve_until(lead, &now, self.grain.good);

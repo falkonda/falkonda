@@ -149,12 +149,18 @@ impl Entries {
         self.places.len() + 1
     }
 
-    /// The entries of a row with their columns.
-    pub fn row(&self, row: usize) -> Vec<(usize, Entry)> {
-        let mut entries: Vec<_> =
-            self.places.iter().filter(|(at, _)| at.0 == row).map(|(at, e)| (at.1, *e)).collect();
-        entries.sort_unstable();
-        entries
+    /// The entries of each of some rows with their columns.
+    pub fn rows(&self, rows: impl Iterator<Item = usize>) -> HashMap<usize, Vec<(usize, Entry)>> {
+        let mut out: HashMap<usize, Vec<(usize, Entry)>> = rows.map(|row| (row, Vec::new())).collect();
+        if !out.is_empty() {
+            for (&(row, column), &entry) in &self.places {
+                if let Some(own) = out.get_mut(&row) {
+                    own.push((column, entry));
+                }
+            }
+        }
+        out.values_mut().for_each(|own| own.sort_unstable());
+        out
     }
 
     /// The pattern for a number of unknowns.

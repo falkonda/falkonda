@@ -3,7 +3,7 @@
 //! wishes of single pads and footprints come first, and those of zones last.
 
 use std::borrow::Cow;
-use crate::context::{Context, Knows, Orders, Rest, zone_name};
+use crate::context::{Context, Knows, Orders, Rest, any_area, zone_name};
 use crate::dru::{self, RuleError};
 use crate::expr::{Expr, Subject, Units};
 use crate::implicit;
@@ -21,7 +21,7 @@ use crate::shapes::{Part, Shapes};
 use crate::sort::{MANY, Sieve, Sort, Sorts};
 use crate::value::PropertyValue;
 use ecad_board::{Board, Footprint, Layer, LayerSet, NetId, Pad, PadKind, ViaKind, Zone};
-use ecad_geom::{Nm, round};
+use ecad_geom::{Nm, Rect, round};
 use ecad_project::{expand, has_variable};
 use ecad_sexpr::NodeId;
 use std::cell::RefCell;
@@ -398,6 +398,33 @@ impl<'a> Checker<'a> {
         };
         let at_place = kinds.iter().map(|&k| (k, left(k))).collect();
         Checker { at_place, sieve: Arc::default(), ..self.clone() }
+    }
+
+    /// Where the areas are that rules of these kinds ask about. Away from all of them the answer for an item doesn't change
+    /// when it only moves. `None` if rules ask for its place in another way too.
+    pub fn areas(&self, kinds: &[Kind]) -> Option<Vec<Rect>> {
+        /// Outlines are rounded.
+        const SPARE: Nm = 100_000;
+        let mut names: Vec<&str> = Vec::new();
+        let rules = self.rules;
+        for e in kinds.iter().flat_map(|&k| &rules.by_kind[k as usize]) {
+            let Some(condition) = rules.all[e.rule].condition.as_ref().filter(|c| c.needs_place()) else { continue };
+            names.extend(condition.areas()?);
+        }
+        names.sort_unstable();
+        names.dedup();
+        let all = RefCell::new(Vec::new());
+        for name in names {
+            any_area(self.board, &self.named, name, |area| {
+                if let Item::Zone(_, z) = area {
+                    let rings = z.outline.iter().chain(z.fills.iter().map(|f| &f.outline));
+                    let around = rings.fold(Rect::EMPTY, |a, r| a.union(Rect::of(r.points().iter().copied())));
+                    all.borrow_mut().push(around.grown(SPARE + z.min_thickness));
+                }
+                false
+            });
+        }
+        Some(all.into_inner())
     }
 
     /// Whether the hole of an item may be there.

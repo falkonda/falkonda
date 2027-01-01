@@ -3,6 +3,7 @@
 //!
 //! The parts are collected in KiCad's order, because the points of the result depend on it.
 
+use crate::known::{self, Edge};
 use crate::plot::Plot;
 use crate::site::Site;
 use crate::{EXTRA_CLEARANCE, Slots};
@@ -337,8 +338,11 @@ impl<'a> Site<'a> {
         }
         // Teardrops do not change any more, so they count here and not with the other zones.
         for (i, other) in self.neighbours(plot, layer) {
-            if other.is_teardrop() && !other.is_area() {
-                self.add_zone_gap(plot, layer, i, fills, &mut cuts);
+            if other.is_teardrop()
+                && !other.is_area()
+                && let Some((copper, by)) = self.zone_gap(plot, layer, i, fills)
+            {
+                cuts.append(known::grown(copper, by, self.max_error, Edge::Slit));
             }
         }
         cuts.simplify();
@@ -457,33 +461,22 @@ impl<'a> Site<'a> {
         self.plots_near(plot.bounds.grown(self.widest_reach(plot)), layer)
     }
 
-    /// Adds the room that a zone leaves around another one that is filled before it.
-    fn add_zone_gap(&self, plot: &Plot<'a>, layer: Layer, other: usize, fills: &Slots, cuts: &mut PolySet) {
+    /// The copper of another zone that is filled before this one, and how far to keep away from it.
+    fn zone_gap<'f>(&self, plot: &Plot<'a>, layer: Layer, other: usize, fills: &'f Slots) -> Option<(&'f PolySet, Nm)> {
         let around = &self.plots[other];
         if !around.goes_before(plot) || around.is_same_net(plot) || !self.may_interact(plot, around) {
-            return;
+            return None;
         }
         let gap = self.gap(Kind::PhysicalClearance, plot, around.item, layer);
         let gap = gap.max(self.gap(Kind::Clearance, plot, around.item, layer));
         // Without any clearance the zones may touch.
-        if gap >= 0
-            && let Some(copper) = fills.get(&(other, layer)).and_then(|c| c.get())
-        {
-            let mut copper = copper.clone();
-            copper.inflate_fractured(gap + EXTRA_CLEARANCE + self.max_error, Corners::RoundOutside, self.max_error);
-            cuts.append(copper);
-        }
+        let copper = fills.get(&(other, layer)).filter(|_| gap >= 0)?.get()?;
+        Some((copper, gap + EXTRA_CLEARANCE + self.max_error))
     }
 
-    /// The room that a zone leaves around zones of other nets that are filled before it.
-    pub fn zone_clearances(&self, plot: &Plot<'a>, layer: Layer, fills: &Slots) -> PolySet {
-        let mut cuts = PolySet::new();
-        for (i, other) in self.neighbours(plot, layer) {
-            if !other.is_area() && !other.is_teardrop() {
-                self.add_zone_gap(plot, layer, i, fills, &mut cuts);
-            }
-        }
-        cuts.simplify();
-        cuts
+    /// The copper of zones of other nets that are filled before this one, and how far to keep away from it.
+    pub fn zones_around<'f>(&self, plot: &Plot<'a>, layer: Layer, fills: &'f Slots) -> Vec<(&'f PolySet, Nm)> {
+        let others = self.neighbours(plot, layer).filter(|(_, p)| !p.is_area() && !p.is_teardrop());
+        others.filter_map(|(i, _)| self.zone_gap(plot, layer, i, fills)).collect()
     }
 }

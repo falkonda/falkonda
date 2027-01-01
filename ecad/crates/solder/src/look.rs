@@ -1,6 +1,6 @@
 //! Which small parts would not stay where they are, why, and how fast the oven may be for them.
 
-use crate::oven::{Bed, Ends, Grain, Oven};
+use crate::oven::{Bed, Ends, Grain, Oven, Window};
 use crate::small::{Size, Small, mm};
 use ecad_board::{Board, Footprint, Pad};
 use ecad_geom::Pt;
@@ -8,6 +8,7 @@ use ecad_poly::{Fit, PolySet};
 use ecad_rules::Item;
 use ecad_shape::item::Outlines;
 use rayon::prelude::*;
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -127,9 +128,10 @@ impl Look {
             .par_iter()
             .map(|s| {
                 let mut marks = Vec::new();
+                let near = Near::new(&bed, s);
                 let mut warm = |oven: &Oven| {
                     let mark = bed.mark(s, oven);
-                    let ends = known.get(&mark).copied().unwrap_or_else(|| ends(&bed, s, oven));
+                    let ends = known.get(&mark).copied().unwrap_or_else(|| near.ends(oven));
                     marks.push((mark, ends));
                     ends
                 };
@@ -190,11 +192,29 @@ impl Look {
 
 /// How warm the ends are, looked at closely where it matters.
 pub fn ends(bed: &Bed, small: &Small, oven: &Oven) -> Ends {
-    let quick = bed.ends(small, oven, Grain::COARSE);
-    if quick.apart() < CLEAR * small.size.limit() {
-        return quick;
+    Near::new(bed, small).ends(oven)
+}
+
+/// The surroundings of a part, coarse and fine, which are the same in every oven.
+struct Near<'a, 'b> {
+    bed: &'b Bed<'a>,
+    small: &'b Small,
+    windows: [OnceCell<Window<'a, 'b>>; 2],
+}
+
+impl<'a, 'b> Near<'a, 'b> {
+    fn new(bed: &'b Bed<'a>, small: &'b Small) -> Near<'a, 'b> {
+        Near { bed, small, windows: Default::default() }
     }
-    bed.ends(small, oven, Grain::FINE)
+
+    fn ends(&self, oven: &Oven) -> Ends {
+        let look = |i: usize, grain| self.windows[i].get_or_init(|| Window::new(self.bed, self.small, grain)).ends(oven);
+        let quick = look(0, Grain::COARSE);
+        if quick.apart() < CLEAR * self.small.size.limit() {
+            return quick;
+        }
+        look(1, Grain::FINE)
+    }
 }
 
 impl Seen {

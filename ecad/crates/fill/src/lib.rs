@@ -5,6 +5,7 @@
 mod corners;
 mod flash;
 mod flat;
+mod known;
 mod islands;
 mod joined;
 mod knockouts;

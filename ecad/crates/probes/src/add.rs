@@ -42,7 +42,7 @@ pub fn put(e: &mut Edit, plan: &Plan) -> Result<usize, EditError> {
              (property \"Value\" \"Test probe\" (at 0 0 0) (layer \"{side}.Fab\") (hide yes) {font}) \
              (pad \"1\" smd circle (at 0 0) (size {d} {d}) (property pad_prop_testpoint) (layers \"{side}.Cu\" \"{side}.Mask\")))"
         ))?;
-        let pad = e.refresh().footprints.iter().find(|f| f.node == node).and_then(|f| f.pads.first()).map(|p| p.node);
+        let pad = e.board().doc.find(node, "pad");
         e.set_net(pad.ok_or(EditError::NotAnItem(node))?, &net)?;
         if let Some((wide, drill)) = new.via {
             let [wide, drill] = [wide, drill].map(format_mm);

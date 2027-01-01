@@ -3,7 +3,8 @@
 use crate::dots::{Dots, Field};
 use ecad_board::{Board, Drill, Footprint, Layer, Pad};
 use ecad_copper::describe_all;
-use ecad_copper::memory::{Digest, Key, Memory};
+use ecad_copper::memory::{Digest, Key, Memory, Recent};
+use ecad_copper::solve::Solver;
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{Fit, PolySet};
 use ecad_rules::Item;
@@ -95,6 +96,8 @@ pub struct Body<'a> {
     /// The case around it.
     pub(crate) shell: Option<Box<crate::Shell>>,
     pub(crate) memory: Arc<Memory>,
+    /// The last solvers of warmth that the memory doesn't keep. They are large.
+    pub(crate) solvers: Recent<Solver>,
     /// Stands for all links.
     pub(crate) key: Key,
 }
@@ -300,6 +303,7 @@ impl<'a> Body<'a> {
             shell: None,
             area,
             memory,
+            solvers: Recent::new(rayon::current_num_threads() + 1),
             key: Key::default(),
         };
         body.number(&inside);

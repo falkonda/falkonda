@@ -14,11 +14,12 @@ use crate::input::NOBODY;
 use crate::note::watts;
 use crate::report::{Runs, all_pins, filled};
 use crate::stand::{PIN, RESISTORS, has};
-use crate::state::Other;
+use crate::state::{Other, Solved};
 use crate::strain::{Strain, What};
 use crate::view::is_called;
 use crate::{Act, Bench, Settings, State, Work, amps, degrees, three};
 use ecad_board::{Board, NetId};
+use ecad_copper::memory::Recent;
 use ecad_heat::{Body, Warmth};
 use ecad_intent::Intent;
 use ecad_roles::{Drawn, Kind, NetKind, PadRef, Roles};
@@ -230,6 +231,8 @@ const LEAST: f64 = 0.005;
 const METER: f64 = 10e6;
 /// And one for nets that nothing holds, so that only what is firm counts.
 const FIRM: f64 = 100e3;
+/// So many circuits are remembered.
+const RECENT: usize = 128;
 /// So many times it is worked out again how much a hot regulator still gives.
 const COOLS: usize = 6;
 /// So many more places to measure are proposed.
@@ -310,6 +313,8 @@ struct Ground<'a> {
     /// A meter at each net that bears it, and the nets that nothing else holds.
     meters: Vec<Element>,
     loose: BTreeSet<NetId>,
+    /// What came out of the last circuits. Shorts of capacitors side by side are one and the same.
+    recent: Recent<Solved>,
 }
 
 impl Ground<'_> {
@@ -697,7 +702,14 @@ impl Bench<'_> {
         let view = self.view();
         let right = if work == Work::Most { &g.most } else { &g.normal };
         let mut list = self.elements.clone();
-        job.change.does.iter().for_each(|(i, does)| list[*i].does = *does);
+        for (i, does) in &job.change.does {
+            // At rest nothing goes through a capacitor, so that a supply is the same without one.
+            let holds = |end: &End| end.net(&view).is_some_and(|n| view.roles.kind(n) != NetKind::Signal);
+            let is_same = matches!(list[*i].does, Does::Capacitor { .. }) && *does == NOTHING && list[*i].ends.iter().all(holds);
+            if !is_same {
+                list[*i].does = *does;
+            }
+        }
         for (i, ends) in &job.change.ends {
             list[*i].ends.clone_from(ends);
         }
@@ -719,7 +731,7 @@ impl Bench<'_> {
         for _ in 0..ROUNDS {
             let does = |i: usize| soft.get(&i).copied();
             // Most of the board stays as it is, so it is found from there many times faster.
-            let run = |near| self.run_with(work, false, &Other { list: Some(&list), near, keeps: false, ..Other::of(&does) }, &HashMap::new());
+            let run = |near| self.run_with(work, false, &Other { list: Some(&list), near, keeps: false, recent: Some(&g.recent), ..Other::of(&does) }, &HashMap::new());
             let state = run(Some(last.as_ref().unwrap_or(right))).or_else(|_| run(None))?;
             let at = |end: End| end.net(&view).map_or(0.0, |n| state.volts[n.0 as usize]);
             last = Some(state.clone());
@@ -1237,6 +1249,7 @@ impl Bench<'_> {
             programs: self.programs(),
             meters,
             loose,
+            recent: Recent::new(RECENT),
         };
         let done = AtomicUsize::new(0);
         let all: Option<Vec<Trial>> = jobs.par_iter().map(|job| {

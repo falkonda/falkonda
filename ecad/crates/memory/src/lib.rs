@@ -210,9 +210,91 @@ impl Memory {
     }
 }
 
+/// Keeps the last few things that were worked out, for work with thousands of results of which only some come again. It
+/// can be used by many at once.
+#[derive(Debug)]
+pub struct Recent<T> {
+    most: usize,
+    weigh: fn(&T) -> usize,
+    kept: Mutex<Lately<T>>,
+}
+
+#[derive(Debug)]
+struct Lately<T> {
+    weight: usize,
+    /// With what each weighs. The one that was asked for last is at the end.
+    all: Vec<(Key, usize, Arc<T>)>,
+}
+
+impl<T> Recent<T> {
+    pub const fn new(most: usize) -> Recent<T> {
+        Recent::weighing(most, |_| 1)
+    }
+
+    /// Keeps as much as weighs no more than `most` together.
+    pub const fn weighing(most: usize, weigh: fn(&T) -> usize) -> Recent<T> {
+        Recent { most, weigh, kept: Mutex::new(Lately { weight: 0, all: Vec::new() }) }
+    }
+
+    /// What was made of the same lately, or else what is made now.
+    pub fn or(&self, key: Key, make: impl FnOnce() -> T) -> Arc<T> {
+        let open = || self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = open();
+        if let Some(i) = kept.all.iter().rposition(|k| k.0 == key) {
+            let found = kept.all.remove(i);
+            let value = Arc::clone(&found.2);
+            kept.all.push(found);
+            return value;
+        }
+        drop(kept);
+        let new = Arc::new(make());
+        let weight = (self.weigh)(&new);
+        if weight > self.most {
+            return new;
+        }
+        let mut kept = open();
+        kept.weight += weight;
+        let mut left = kept.weight;
+        let is_too_much = |k: &&(Key, usize, Arc<T>)| {
+            let is_over = left > self.most;
+            left -= if is_over { k.1 } else { 0 };
+            is_over
+        };
+        let count = kept.all.iter().take_while(is_too_much).count();
+        let old: Vec<_> = kept.all.drain(..count).collect();
+        kept.weight -= old.iter().map(|k| k.1).sum::<usize>();
+        kept.all.push((key, weight, Arc::clone(&new)));
+        drop(kept);
+        // Letting go of something large takes a while.
+        drop(old);
+        new
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_ones_are_kept() {
+        let recent = Recent::new(2);
+        let key = |n: u64| Digest::default().word(n).done();
+        let ask = |n: u64, new: u64| *recent.or(key(n), || new);
+        assert_eq!([ask(1, 10), ask(2, 20), ask(1, 11)], [10, 20, 10]);
+        // 2 was asked for the longest ago.
+        assert_eq!([ask(3, 30), ask(1, 12), ask(2, 21)], [30, 10, 21]);
+    }
+
+    #[test]
+    fn what_is_heavy_makes_others_go() {
+        let recent = Recent::weighing(10, |n: &usize| *n % 100);
+        let ask = |n: u64, new: usize| *recent.or(Digest::default().word(n).done(), || new);
+        assert_eq!([ask(1, 103), ask(2, 203), ask(3, 304)], [103, 203, 304]);
+        assert_eq!([ask(1, 0), ask(2, 0), ask(3, 0)], [103, 203, 304]);
+        // Takes the place of the first two. What is heavier than all may be is not kept at all.
+        assert_eq!([ask(4, 405), ask(5, 511), ask(5, 512)], [405, 511, 512]);
+        assert_eq!([ask(3, 0), ask(4, 0), ask(1, 101), ask(2, 201)], [304, 405, 101, 201]);
+    }
 
     #[test]
     fn keys_differ_in_everything() {

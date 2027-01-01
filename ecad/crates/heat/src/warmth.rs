@@ -151,7 +151,7 @@ impl Body<'_> {
         [settled, good]: [f64; 2],
         is_kept: bool,
         key: Key,
-    ) -> (Warmth, Option<Arc<Solver>>) {
+    ) -> (Warmth, Arc<Solver>) {
         let count = self.len();
         let floors = self.floors.len();
         let all: f64 = watts.iter().sum();
@@ -175,8 +175,8 @@ impl Body<'_> {
             let links = [self.links.as_slice(), &more].concat();
             Solver::new(Web::new(rise.len(), &links, self.ground(air, size, &vec![USUAL; rise.len()], open)))
         };
-        let ready = is_kept.then(|| self.memory.or(same.done(), first));
-        let mut solver = ready.as_ref().map_or_else(first, |s| Solver::clone(s));
+        let ready = if is_kept { self.memory.or(same.done(), first) } else { self.solvers.or(same.done(), first) };
+        let mut solver = Solver::clone(&ready);
         // Rounds only have to be as exact as what they start from.
         let mut enough = if before.is_some() { good } else { FIRST.max(good) };
         for _ in 0..ROUNDS {

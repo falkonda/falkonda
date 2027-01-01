@@ -382,29 +382,10 @@ impl<'a> Context<'_, 'a> {
     fn areas(&self, selector: &str, test: impl Fn(Item<'a>) -> bool) -> bool {
         let one = |item: Item<'a>| matches!(item, Item::Zone(..)) && test(item);
         match selector {
-            "A" => return one(self.a),
-            "B" => return self.b.is_some_and(one),
-            _ => {}
+            "A" => one(self.a),
+            "B" => self.b.is_some_and(one),
+            _ => any_area(self.board, self.named, selector, test),
         }
-        let by_id = is_id(selector);
-        if !by_id && !matches(selector, "") {
-            if !is_pattern(selector) {
-                let from = self.named.partition_point(|z| zone_name(z) < selector);
-                return self.named[from..].iter().take_while(|z| zone_name(z) == selector).any(|z| test(*z));
-            }
-            return self.named.iter().any(|z| matches(selector, zone_name(z)) && test(*z));
-        }
-        let fits = |zone: &ecad_board::Zone| {
-            if by_id {
-                Facts::of(self.board, zone.node).id().is_some_and(|id| id == selector)
-            } else {
-                matches(selector, &zone.name)
-            }
-        };
-        self.board.zones.iter().any(|z| fits(z) && test(Item::Zone(None, z)))
-            || self.board.footprints.iter().any(|f| {
-                f.zones.iter().any(|z| fits(z) && test(Item::Zone(Some(f), z)))
-            })
     }
 
     /// Whether an area can enclose an item at all.
@@ -438,6 +419,29 @@ impl<'a> Context<'_, 'a> {
         }
         !common.is_empty() && self.shapes.in_area(item, self.part, area, tested, poured)
     }
+}
+
+/// Whether something holds for any of the zones that are called so, or have this id.
+pub(crate) fn any_area<'a>(board: &'a Board, named: &[Item<'a>], selector: &str, test: impl Fn(Item<'a>) -> bool) -> bool {
+    let by_id = is_id(selector);
+    if !by_id && !matches(selector, "") {
+        if !is_pattern(selector) {
+            let from = named.partition_point(|z| zone_name(z) < selector);
+            return named[from..].iter().take_while(|z| zone_name(z) == selector).any(|z| test(*z));
+        }
+        return named.iter().any(|z| matches(selector, zone_name(z)) && test(*z));
+    }
+    let fits = |zone: &ecad_board::Zone| {
+        if by_id {
+            Facts::of(board, zone.node).id().is_some_and(|id| id == selector)
+        } else {
+            matches(selector, &zone.name)
+        }
+    };
+    board.zones.iter().any(|z| fits(z) && test(Item::Zone(None, z)))
+        || board.footprints.iter().any(|f| {
+            f.zones.iter().any(|z| fits(z) && test(Item::Zone(Some(f), z)))
+        })
 }
 
 pub(crate) fn zone_name<'a>(item: &Item<'a>) -> &'a str {

@@ -118,6 +118,12 @@ pub enum Expr {
     Named(Arc<Named>),
 }
 
+/// Whether it changes when an item only moves.
+fn is_place(p: Property) -> bool {
+    use Property::*;
+    matches!(p, PositionX | PositionY | StartX | StartY | EndX | EndY | CenterX | CenterY | Angle)
+}
+
 impl Expr {
     /// Reads an expression. An empty one is true.
     pub fn parse(text: &str, units: Units) -> Result<Expr, ExprError> {
@@ -207,11 +213,25 @@ impl Expr {
 
     /// Whether the answer can change when an item only moves.
     pub fn needs_place(&self) -> bool {
-        use Property::*;
-        let is_place = |p: &Property| {
-            matches!(p, PositionX | PositionY | StartX | StartY | EndX | EndY | CenterX | CenterY | Angle)
-        };
-        self.needs_shapes() || self.any(|e| matches!(e, Expr::Field(_, Field::Property(p)) if is_place(p)))
+        self.needs_shapes() || self.any(|e| matches!(e, Expr::Field(_, Field::Property(p)) if is_place(*p)))
+    }
+
+    /// The areas that it asks about, by name or id. `None` if it asks for places in another way too.
+    pub(crate) fn areas(&self) -> Option<Vec<&str>> {
+        use Function::*;
+        match self {
+            Expr::Field(_, Field::Property(p)) if is_place(*p) => None,
+            Expr::Call(_, IntersectsArea | IntersectsKeepout | EnclosedByArea, args) => match &args[..] {
+                [Expr::Text { text, .. }] if text != "A" && text != "B" => Some(vec![text]),
+                _ => None,
+            },
+            Expr::Call(_, f, _) if f.needs_shapes() => None,
+            Expr::Call(_, _, args) => args.iter().map(Expr::areas).collect::<Option<Vec<_>>>().map(|a| a.concat()),
+            Expr::Not(x) => x.areas(),
+            Expr::Named(n) => n.expr.areas(),
+            Expr::Binary(_, sides) => Some([sides.0.areas()?, sides.1.areas()?].concat()),
+            _ => Some(Vec::new()),
+        }
     }
 
     /// Whether it asks for more than the nets of the items.

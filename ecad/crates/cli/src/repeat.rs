@@ -5,7 +5,7 @@ use ecad_board::Board;
 use ecad_connect::Network;
 use ecad_draft::Follow;
 use ecad_geom::{MM, Pt};
-use ecad_repeat::{Circuit, Laid, Place, Spot, Step, Wiring, Wish, circuit_of, circuits, copies, lay_out, open_inside};
+use ecad_repeat::{Circuit, Laid, Place, Spot, Step, Wiring, Wish, circuit_of, circuits, copies, lay_out, open_inside, open_inside_each};
 use ecad_roles::Roles;
 use ecad_shape::item::Outlines;
 use std::path::Path;
@@ -69,7 +69,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     if others.is_empty() {
         return Err(format!("nothing else on the board is wired like {}", source.name).into());
     }
-    println!("{}: {}", source.name, state(&old, &source));
+    println!("{}: {}", source.name, state(&source, open_inside(&old, &set)));
     let mut done = lay_out(&wiring, &source, &wiring, &others.iter().collect::<Vec<_>>(), wish, Step::New(LABEL))?;
     Follow::new(&old).go(&mut done.board, LABEL)?;
     for (copy, laid) in others.iter().zip(&done.copies) {
@@ -103,13 +103,12 @@ fn count(n: usize, one: &str, many: &str) -> String {
 }
 
 /// What there is of a circuit.
-fn state(board: &Board, c: &Circuit) -> String {
-    let parts: Vec<usize> = c.all().collect();
-    let open = match open_inside(board, &parts) {
+fn state(c: &Circuit, open: usize) -> String {
+    let open = match open {
         0 => "all connected".to_owned(),
         n => format!("{n} open"),
     };
-    format!("{}, {open}", count(parts.len(), "part", "parts"))
+    format!("{}, {open}", count(c.all().count(), "part", "parts"))
 }
 
 fn list(w: &Wiring) -> crate::Outcome {
@@ -118,6 +117,8 @@ fn list(w: &Wiring) -> crate::Outcome {
         println!("no circuit is there more than once");
         return Ok(ExitCode::SUCCESS);
     }
+    let parts: Vec<Vec<usize>> = all.iter().flatten().map(|c| c.all().collect()).collect();
+    let mut open = open_inside_each(w.board, &parts).into_iter();
     for group in &all {
         let kind = if group[0].is_sheet { "the same sheet" } else { "wired alike" };
         println!("{} times {kind}, {}:", group.len(), count(group[0].parts.len(), "part", "parts"));
@@ -125,7 +126,7 @@ fn list(w: &Wiring) -> crate::Outcome {
             let main = c.all().max_by_key(|&p| (w.board.footprints[p].pads.len(), std::cmp::Reverse(p)));
             let main = main.map_or("", |p| w.board.footprints[p].reference());
             let name = if c.name == main { main.to_owned() } else { format!("{} with {main}", c.name) };
-            println!("  {name}: {}", state(w.board, c));
+            println!("  {name}: {}", state(c, open.next().unwrap_or(0)));
         }
     }
     println!("name one part of the circuit that is finished, and the others are laid out like it");

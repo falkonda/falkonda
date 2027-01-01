@@ -36,7 +36,7 @@ impl<'a> Site<'a> {
             Pour::Hatch(hatch) => self.hatch(plot, hatch, layer, &mut fill, &PolySet::new()),
             Pour::Thieving(look) => self.thieve(plot, look, layer, &mut fill),
         }
-        if let Some(by) = self.shrink(plot) {
+        if let Some(by) = crate::solid::shrink(plot.zone.min_thickness) {
             fill.inflate(by, Corners::RoundAll, self.max_error);
         }
         fill.fracture();

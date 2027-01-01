@@ -1,4 +1,5 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
+use crate::beside::{Beside, NONE, SOME, across};
 use crate::tree::Tree;
 use crate::{Hit, Shape};
 use ecad_geom::{Nm, Pt, Rect, pt};
@@ -13,6 +14,14 @@ pub struct Area {
     owners: Vec<u32>,
     tree: Tree,
     bounds: Rect,
+    beside: Beside,
+}
+
+fn turn(odd: &mut Vec<u32>, owner: u32) {
+    match odd.iter().position(|&o| o == owner) {
+        Some(n) => drop(odd.swap_remove(n)),
+        None => odd.push(owner),
+    }
 }
 
 impl PartialEq for Area {
@@ -28,7 +37,7 @@ impl From<PolySet> for Area {
         let (edges, owners): (Vec<Segment>, Vec<u32>) = sides.unzip();
         let boxes: Vec<Rect> = edges.iter().map(|e| Rect::of([e.a, e.b])).collect();
         let (tree, bounds) = (Tree::new(&boxes), set.bounds());
-        Area { set, edges, owners, tree, bounds }
+        Area { set, edges, owners, tree, bounds, beside: Beside::default() }
     }
 }
 
@@ -50,24 +59,36 @@ impl Area {
         if !self.bounds.contains(p) {
             return None;
         }
-        // Polygons with an odd number of sides to the right of the point.
-        let mut odd: Vec<u32> = Vec::new();
-        let ray = Rect { min: p, max: pt(Nm::MAX, p.y) };
-        self.tree.visit(&ray, |i| {
-            let Segment { a, b } = self.edges[i];
-            if (a.y >= p.y) != (b.y >= p.y) {
-                let (dx, dy) = (b.x as i64 - a.x as i64, b.y as i64 - a.y as i64);
-                let across = crate::line::rescale(dx, p.y as i64 - a.y as i64, dy);
-                if (p.x as i64 - a.x as i64) < across {
-                    match odd.iter().position(|&o| o == self.owners[i]) {
-                        Some(n) => drop(odd.swap_remove(n)),
-                        None => odd.push(self.owners[i]),
-                    }
-                }
+        if let Some(lines) = self.beside.lines(&self.edges, &self.owners, self.bounds)
+            && let Some((x, own)) = lines.next(p.x, p.y)
+            && own != SOME
+        {
+            let mut odd = self.odd_until(p, x).0;
+            if own != NONE {
+                turn(&mut odd, own);
+            }
+            // Where polygons lie over each other, the order of the sides decides.
+            if odd.len() < 2 {
+                return odd.first().map(|&i| i as usize);
+            }
+        }
+        let (odd, looked) = self.odd_until(p, Nm::MAX);
+        self.beside.looked_at(looked);
+        odd.first().map(|&i| i as usize)
+    }
+
+    /// The polygons with an odd number of sides from a point to the right up to some place, and how many sides were
+    /// looked at.
+    fn odd_until(&self, p: Pt, x: Nm) -> (Vec<u32>, usize) {
+        let (mut odd, mut looked) = (Vec::new(), 0);
+        self.tree.visit(&Rect { min: p, max: pt(x, p.y) }, |i| {
+            looked += 1;
+            if across(&self.edges[i], p.y).is_some_and(|at| at > i64::from(p.x) && at <= i64::from(x)) {
+                turn(&mut odd, self.owners[i]);
             }
             true
         });
-        odd.first().map(|&i| i as usize)
+        (odd, looked)
     }
 
     pub fn contains(&self, p: Pt) -> bool {

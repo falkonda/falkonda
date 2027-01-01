@@ -2,13 +2,16 @@
 //! Fills zones again where a zone next to them lost copper, so that they take over its place.
 
 use crate::islands::{Contacts, remove};
+use crate::known::{self, Edge};
 use crate::plot::Plot;
 use crate::site::Site;
-use crate::solid::{Draft, drop_crumbs};
+use crate::solid::{Draft, drop_crumbs, drop_thin_parts};
 use crate::spokes::TIP;
 use crate::{EXTRA_CLEARANCE, Fills, Key};
 use ecad_board::{Layer, Pour};
 use ecad_connect::Joins;
+use ecad_geom::Nm;
+use ecad_memory::Digest;
 use ecad_poly::{Corners, PolySet};
 use ecad_rules::Kind;
 use ecad_shape::{Area, Shape, item::poured};
@@ -20,6 +23,18 @@ const ROUNDS: usize = 8;
 
 /// The pieces that touch no pad but stay.
 pub(crate) type Kept = HashMap<Key, Vec<usize>>;
+
+/// All that the copper of a zone that is filled again is made of, and nothing else.
+struct Again<'a> {
+    draft: &'a Draft,
+    /// The copper of zones of other nets that are filled before, and how far to keep away from it.
+    others: Vec<(&'a PolySet, Nm)>,
+    /// The copper of zones of the same net that are filled before.
+    own: PolySet,
+    min_thickness: Nm,
+    has_pattern: bool,
+    max_error: Nm,
+}
 
 impl<'a> Site<'a> {
     /// Removes lost pieces, and lets other zones grow into the room they leave.
@@ -158,72 +173,28 @@ impl<'a> Site<'a> {
     /// Fills a zone from its draft and the copper that the zones around it have now.
     fn pour_again(&self, zone: usize, layer: Layer, draft: &Draft, fills: &Fills) -> PolySet {
         let plot = &self.plots[zone];
-        let max_error = self.max_error;
-        let mut others = PolySet::new();
-        let mut own = PolySet::new();
-        let mut is_cut = false;
+        let mut task = Again {
+            draft,
+            others: Vec::new(),
+            own: PolySet::new(),
+            min_thickness: plot.zone.min_thickness,
+            has_pattern: matches!(plot.zone.pour, Pour::Hatch(_)),
+            max_error: self.max_error,
+        };
         for (i, other) in self.neighbours(plot, layer).filter(|n| self.cuts_into(n.0, zone)) {
             let Some(copper) = fills.get(&(i, layer)).filter(|c| !c.is_empty()) else { continue };
             if other.is_same_net(plot) {
                 let is_open = matches!(other.zone.pour, Pour::Hatch(_));
-                own.append(if is_open { other.outline.clone() } else { copper.clone() });
+                task.own.append(if is_open { other.outline.clone() } else { copper.clone() });
                 continue;
             }
             let gap = self.gap(Kind::PhysicalClearance, plot, other.item, layer);
             let gap = gap.max(self.gap(Kind::Clearance, plot, other.item, layer));
             if gap >= 0 {
-                let mut copper = copper.clone();
-                copper.inflate(gap + EXTRA_CLEARANCE + max_error, Corners::RoundOutside, max_error);
-                others.append(copper);
-                is_cut = true;
+                task.others.push((copper, gap + EXTRA_CLEARANCE + self.max_error));
             }
         }
-
-        let mut fill = draft.whole.clone();
-        // Spokes that ended in other zones may reach the copper now.
-        let mut landed = PolySet::new();
-        if !draft.missed.is_empty() {
-            let (whole, around) = (Area::from(fill.clone()), Area::from(others.clone()));
-            for p in &draft.missed.polygons {
-                let tip = Shape::Circle { center: p.outline[TIP], radius: 0 };
-                if whole.contains(p.outline[TIP]) && !around.touches(&tip, plot.zone.min_thickness / 2) {
-                    landed.push(p.outline.clone());
-                }
-            }
-        }
-        if !landed.is_empty() {
-            landed.intersect(&draft.missed_copper);
-            fill.union(&landed);
-            is_cut = true;
-        }
-        if !others.is_empty() {
-            fill.subtract(&others);
-        }
-        if is_cut {
-            let mut apron = draft.apron.clone();
-            if !apron.is_empty() && !others.is_empty() {
-                apron.subtract(&others);
-            }
-            self.drop_thin_parts(plot, &mut fill, &apron);
-        }
-        if !own.is_empty() {
-            fill.subtract(&own);
-        }
-        if matches!(plot.zone.pour, Pour::Hatch(_)) {
-            // The pattern was made before these cuts, so its border is missing along them.
-            let mut cuts = others;
-            cuts.append(own);
-            if !draft.solid.is_empty() && !cuts.is_empty() {
-                let mut border = cuts.clone();
-                border.inflate(plot.zone.min_thickness, Corners::RoundAll, max_error);
-                border.subtract(&cuts);
-                border.intersect(&draft.solid);
-                fill.union(&border);
-            }
-        }
-        drop_crumbs(&mut fill, max_error);
-        fill.fracture();
-        fill
+        known::poured_again(task.key(), || task.pour())
     }
 
     /// The zones that kept their copper and should make room now for that of the new ones.
@@ -278,3 +249,72 @@ impl<'a> Site<'a> {
     }
 }
 
+
+impl Again<'_> {
+    fn key(&self) -> ecad_memory::Key {
+        let Again { draft, others, own, min_thickness, has_pattern, max_error } = self;
+        let mut key = Digest::new("poured again");
+        key.word(*min_thickness as u64).word(u64::from(*has_pattern)).word(*max_error as u64);
+        draft.add_to(&mut key);
+        known::add_set(&mut key, own);
+        key.word(others.len() as u64);
+        for (copper, by) in others {
+            key.word(*by as u64);
+            known::add_set(&mut key, copper);
+        }
+        key.done()
+    }
+
+    fn pour(&self) -> PolySet {
+        let Again { draft, own, min_thickness, max_error, .. } = self;
+        let (min_thickness, max_error) = (*min_thickness, *max_error);
+        let mut others = PolySet::new();
+        self.others.iter().for_each(|(c, by)| others.append(known::grown(c, *by, max_error, Edge::Whole)));
+        let mut is_cut = !self.others.is_empty();
+        let mut fill = draft.whole.clone();
+        // Spokes that ended in other zones may reach the copper now.
+        let mut landed = PolySet::new();
+        if !draft.missed.is_empty() {
+            let (whole, around) = (Area::from(fill.clone()), Area::from(others.clone()));
+            for p in &draft.missed.polygons {
+                let tip = Shape::Circle { center: p.outline[TIP], radius: 0 };
+                if whole.contains(p.outline[TIP]) && !around.touches(&tip, min_thickness / 2) {
+                    landed.push(p.outline.clone());
+                }
+            }
+        }
+        if !landed.is_empty() {
+            landed.intersect(&draft.missed_copper);
+            fill.union(&landed);
+            is_cut = true;
+        }
+        if !others.is_empty() {
+            fill.subtract(&others);
+        }
+        if is_cut {
+            let mut apron = draft.apron.clone();
+            if !apron.is_empty() && !others.is_empty() {
+                apron.subtract(&others);
+            }
+            drop_thin_parts(&mut fill, &apron, min_thickness, max_error);
+        }
+        if !own.is_empty() {
+            fill.subtract(own);
+        }
+        if self.has_pattern {
+            // The pattern was made before these cuts, so its border is missing along them.
+            let mut cuts = others;
+            cuts.append(own.clone());
+            if !draft.solid.is_empty() && !cuts.is_empty() {
+                let mut border = cuts.clone();
+                border.inflate(min_thickness, Corners::RoundAll, max_error);
+                border.subtract(&cuts);
+                border.intersect(&draft.solid);
+                fill.union(&border);
+            }
+        }
+        drop_crumbs(&mut fill, max_error);
+        fill.fracture();
+        fill
+    }
+}

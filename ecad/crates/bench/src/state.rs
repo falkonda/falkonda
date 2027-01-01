@@ -4,7 +4,7 @@ use crate::element::{Does, Element, End, Terminals};
 use crate::input::NOBODY;
 use crate::{Bench, Work};
 use ecad_board::NetId;
-use ecad_copper::memory::{Digest, rounded};
+use ecad_copper::memory::{Digest, Recent, rounded};
 use ecad_roles::{NetKind, PadRef};
 use ecad_sim::{Probe, Samples, Simulation};
 use ecad_spice::{Dialect, Netlist};
@@ -91,11 +91,13 @@ pub(crate) struct Other<'a> {
     pub near: Option<&'a State>,
     /// Whether what comes out is kept in the memory. Not for one of hundreds.
     pub keeps: bool,
+    /// What came out of the last circuits, if many are the same but not all.
+    pub recent: Option<&'a Recent<Solved>>,
 }
 
 impl<'a> Other<'a> {
     pub fn of(does: &'a dyn Fn(usize) -> Option<Does>) -> Other<'a> {
-        Other { does, turned: None, grounded: None, list: None, near: None, keeps: true }
+        Other { does, turned: None, grounded: None, list: None, near: None, keeps: true, recent: None }
     }
 
     /// Nothing else, but probably near to a state.
@@ -106,13 +108,16 @@ impl<'a> Other<'a> {
 
 /// What came out of a circuit: the names of its nodes with their voltages, and all currents that were asked
 /// for.
-struct Rest {
+pub(crate) struct Rest {
     volts: HashMap<String, f64>,
     amps: Vec<f64>,
 }
 
+/// What was found, or why nothing was.
+pub(crate) type Solved = Result<Rest, String>;
+
 /// Finds the state of a circuit at rest.
-fn rest_of(text: &str, ends: &[Vec<Terminals>]) -> Result<Rest, String> {
+fn rest_of(text: &str, ends: &[Vec<Terminals>]) -> Solved {
     let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
     let simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
     let circuit = simulation.circuit();
@@ -149,7 +154,9 @@ impl Bench<'_> {
     ) -> (String, Vec<Vec<Terminals>>) {
         let view = self.view();
         let mut text = "* A whole board, with stand-ins for its parts\n".to_owned();
-        for (i, net) in self.board.nets.iter().enumerate().filter(|(_, n)| !n.is_empty()) {
+        // Nobody reads the names where it is one of many.
+        let names = self.board.nets.iter().enumerate().filter(|(_, n)| !n.is_empty() && other.near.is_none());
+        for (i, net) in names {
             let _ = writeln!(text, "* n{i} is {}", net.replace(['\n', '\r'], " "));
         }
         let own = self.elements.iter().flat_map(|e| &e.ends);
@@ -219,6 +226,8 @@ impl Bench<'_> {
         let rest = if other.keeps {
             let key = Digest::new("rest").all(&text).all(&ends).done();
             self.memory.or(key, || rest_of(&text, &ends))
+        } else if let Some(recent) = other.recent {
+            recent.or(Digest::new("rest").all(&text).all(&ends).done(), || rest_of(&text, &ends))
         } else {
             Arc::new(rest_of(&text, &ends))
         };

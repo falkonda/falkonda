@@ -1512,6 +1512,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-geom",
+ "ecad-memory",
  "ecad-poly",
  "ecad-roles",
  "ecad-rules",
@@ -1775,6 +1776,7 @@ dependencies = [
  "ecad-board",
  "ecad-connect",
  "ecad-geom",
+ "ecad-memory",
  "ecad-poly",
  "ecad-rules",
  "ecad-sexpr",
@@ -2144,6 +2146,10 @@ dependencies = [
  "sha1",
  "sha2 0.10.9",
 ]
+
+[[package]]
+name = "ecad-memory"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-mend"

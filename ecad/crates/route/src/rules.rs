@@ -30,7 +30,8 @@ struct Key {
     via: u8,
     size: Nm,
     drill: Nm,
-    /// Only set if rules ask where things are.
+    /// Only set if rules ask where things are, and not for what is on the board, or planned away from all areas that they
+    /// ask about.
     ends: [Pt; 2],
 }
 
@@ -47,6 +48,8 @@ pub struct BoardRules<'a> {
     /// No rule names single tracks or vias, so those with the same net and size are alike.
     is_plain: bool,
     needs_place: bool,
+    /// Where areas are that rules ask about, if they ask for places in no other way.
+    areas: Option<Vec<Rect>>,
     has_physical: bool,
     answers: RefCell<FastMap<[Key; 2], Nm>>,
     /// Diameter and drill of the vias of a net.
@@ -194,6 +197,7 @@ impl<'a> BoardRules<'a> {
         BoardRules {
             is_plain: !KINDS.iter().any(|&k| rules.has_custom(k)),
             needs_place: KINDS.iter().any(|&k| rules.needs_place(k)),
+            areas: checker.areas(&KINDS),
             has_physical: rules.has_custom(Kind::PhysicalClearance)
                 || rules.has_custom(Kind::PhysicalHoleClearance),
             pairs: pairs_of(checker.board),
@@ -242,8 +246,21 @@ impl<'a> BoardRules<'a> {
             via: item.via.as_ref().map_or(0, |v| v.kind as u8),
             size,
             drill: item.drill(),
-            ends: if self.needs_place { [item.anchor(0), item.anchor(1)] } else { [pt(0, 0); 2] },
+            ends: if self.needs_place && !self.is_far(t) { [item.anchor(0), item.anchor(1)] } else { [pt(0, 0); 2] },
         }
+    }
+
+    /// Whether rules say the same about it at other places: it is on the board, where its own place counts, or planned away
+    /// from all areas that they ask about.
+    fn is_far(&self, t: &Thing) -> bool {
+        if self.place(t).is_some() {
+            return true;
+        }
+        let Some(areas) = &self.areas else { return false };
+        let Segment { a, b } = t.item.ends();
+        let wide = t.item.width().max(t.item.diameter(0)).max(t.item.drill());
+        let around = Rect::of([a, b]).grown(wide / 2).union(Thing::from(t.item).bounds());
+        !areas.iter().any(|r| r.touches(&around))
     }
 
     fn subject(&self, t: &Thing, layer: Layer) -> Subject<'a> {
