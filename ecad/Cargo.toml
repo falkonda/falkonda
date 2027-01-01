@@ -14,6 +14,7 @@ ecad-cadstar = { path = "crates/cadstar" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
 ecad-gerber = { path = "crates/gerber" }
+ecad-photo = { path = "crates/photo" }
 ecad-outline = { path = "crates/outline" }
 ecad-edit = { path = "crates/edit" }
 ecad-project = { path = "crates/project" }
@@ -153,6 +154,10 @@ opt-level = 1
 # What people download: small, without anything for debugging.
 # Its tests follow fields for thousands of steps.
 [profile.dev.package.ecad-fields]
+opt-level = 3
+
+# Looks at every point of large pictures.
+[profile.dev.package.ecad-photo]
 opt-level = 3
 
 [profile.dev.package.ecad-noise]

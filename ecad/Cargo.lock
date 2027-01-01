@@ -2251,6 +2251,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-photo"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-gerber",
+ "ecad-import",
+ "ecad-poly",
+ "image",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-pins"
 version = "0.2.0"
 dependencies = [
