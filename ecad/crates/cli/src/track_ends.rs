@@ -46,7 +46,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
 }
 
 /// The tracks of a net, or those at a place.
-fn named(board: &Board, word: &str) -> Result<Vec<NodeId>, String> {
+pub fn named(board: &Board, word: &str) -> Result<Vec<NodeId>, String> {
     let found: Vec<NodeId> = match crate::track::place(word) {
         Some(p) => {
             let is_at = |t: &&ecad_board::Track| {

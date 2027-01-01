@@ -249,6 +249,7 @@ const WORDS: Words = &[
     (Command::KeepDrawings, &[KiCad], &["Create Rule Area from Selection"]),
     (Command::Slot, &[], &["Milling", "Long hole", "Oblong hole", "Cutout", "Isolation slot", "NPTH", "Oval hole"]),
     (Command::SquareEnds, &[], &["Flat end", "Square trace", "Butt end", "End cap", "Round track ends"]),
+    (Command::BareTracks, &[], &["Solder mask expansion", "Solder mask opening", "Exposed copper", "Bare track", "Tinned track", "Mask over track", "Remove solder mask"]),
     (Command::KeepOut, &[KiCad], &["Rule Area"]),
     (Command::KeepOut, &[Eagle], &["tRestrict", "bRestrict", "vRestrict"]),
     (Command::KeepOut, &[EasyEda], &["Prohibited Region"]),

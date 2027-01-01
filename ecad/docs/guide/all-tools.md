@@ -142,6 +142,7 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Fillet tracks** |  | Makes the corners round: of the selected tracks, or of all. |
 | **Remove track fillets** |  | Makes round corners sharp again: of the selected tracks, or of all. |
 | **Square track ends** |  | For wide tracks that carry current or radio. Once more makes them round. *After 0.8.0* |
+| **Open solder mask over tracks** |  | Bare copper that takes solder and carries more, or an antenna without anything over it. Once more closes it. *After 0.8.0* |
 
 ## Check
 

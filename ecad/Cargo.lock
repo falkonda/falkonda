@@ -1026,6 +1026,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pinout",
  "ecad-pins",
  "ecad-player",
  "ecad-poly",
@@ -1426,6 +1427,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pinout",
  "ecad-pins",
  "ecad-poly",
  "ecad-probes",
@@ -2379,6 +2381,20 @@ dependencies = [
  "ecad-import",
  "ecad-poly",
  "ecad-text",
+]
+
+[[package]]
+name = "ecad-pinout"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-paper",
+ "ecad-roles",
+ "ecad-sexpr",
+ "ecad-text",
+ "png",
+ "rayon",
 ]
 
 [[package]]

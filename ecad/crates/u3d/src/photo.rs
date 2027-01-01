@@ -1,6 +1,8 @@
 //! A picture of the finished board as a file, for a shop, a web page or a guide.
 
-use crate::{Model, View, draw, draw_clear, points};
+use ecad_geom::Pt;
+use ecad_space::Space;
+use crate::{Model, View, draw, draw_clear, on_picture, points};
 
 /// How the picture is taken.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -37,4 +39,28 @@ pub fn photo(model: &Model, shot: &Shot) -> Result<(Vec<u8>, [usize; 2]), png::E
     file.add_text_chunk("Software".to_owned(), "Falkonda".to_owned())?;
     file.write_header()?.write_image_data(&data)?;
     Ok((out, [width, height]))
+}
+
+/// A board straight from above or from below, from so far away that nothing leans.
+pub struct Flat {
+    /// Red, green, blue and opacity of each point.
+    pub rgba: Vec<u8>,
+    pub size: [usize; 2],
+    view: View,
+}
+
+impl Flat {
+    pub fn new(model: &Model, width: usize, is_back: bool) -> Flat {
+        let (points, room) = points(model);
+        let (view, wide) = View::through(&points, room, 0.0, if is_back { -90.0 } else { 90.0 }, 3.0);
+        let size = [width, ((width as f32 / wide) as usize).max(16)];
+        Flat { rgba: draw_clear(model, &view, size[0], size[1]), size, view }
+    }
+
+    /// Where a place on the board lies in the picture, from the left upper corner. From so far away it does not matter
+    /// whether it is in front or at the back.
+    pub fn at(&self, space: &Space, p: Pt) -> [f32; 2] {
+        let from = (p - space.body.middle()).vec();
+        on_picture(&self.view, self.size, [(from.x / 1e6) as f32, (-from.y / 1e6) as f32, 0.0])
+    }
 }

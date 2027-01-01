@@ -50,6 +50,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Model3d => (3.2, "A screw or a display from a file stands on the board.", model),
         Command::Slot => (3.4, "Click where the mill goes in and where it comes out.", slot),
         Command::SquareEnds => (3.0, "The end gets corners, exactly where the track ends.", square_ends),
+        Command::BareTracks => (3.0, "The solder mask over the track goes, and the copper lies open.", bare_tracks),
         Command::PushAside => (3.2, "What lies on the selected part goes to the nearest free place.", push_aside),
         Command::Array => (3.6, "Say how wide, and all of them stand on one circle.", array),
         Command::KeyLayout => (3.6, "Drop the file of the layout, and each switch finds its key.", key_layout),
@@ -732,6 +733,16 @@ fn square_ends(s: &mut Stage) {
     s.field([8.0, 48.0 - half], [30.0, 48.0 + half], 0.0, front());
     s.field([end - half, 48.0 - half], [end, 48.0 + half], 0.0, front().fade(near));
     s.line(&[[end, 20.0], [end, 76.0]], THIN, theme::TEXT.fade(0.6));
+    s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
+}
+
+fn bare_tracks(s: &mut Stage) {
+    s.field(BOARD[0], BOARD[1], 0.0, laminate());
+    let way = [[14.0, 60.0], [44.0, 60.0], [64.0, 40.0], [106.0, 40.0]];
+    let open = s.since(1.1, 0.8);
+    s.line(&way, 9.0, front().fade(0.55));
+    s.line(&way, 9.0, layer(Layer::F_MASK).fade(0.5 * open));
+    s.line(&way, 7.0, Color::hex(0xDBAE61).fade(open));
     s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
 }
 

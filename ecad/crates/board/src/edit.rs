@@ -540,6 +540,9 @@ impl Edit<'_> {
     }
 
     pub fn set_layer(&mut self, node: NodeId, layer: Layer) -> Result<(), EditError> {
+        if matches!(self.board.doc.head(node), Some("segment" | "arc")) && self.board.doc.find(node, "layers").is_some() {
+            return self.set_track_layer(node, layer, true);
+        }
         self.touch(node)?;
         let name = self.layer_name(layer);
         let doc = &mut self.board.doc;
@@ -548,6 +551,29 @@ impl Edit<'_> {
             return Ok(());
         }
         Err(EditError::Unsupported(node, "this item is not on one layer"))
+    }
+
+    /// Puts a track on a layer, with the solder mask open over it or not. Inside the board there is no mask to open.
+    pub fn set_track_layer(&mut self, node: NodeId, layer: Layer, is_bare: bool) -> Result<(), EditError> {
+        self.touch(node)?;
+        let mask = match layer {
+            Layer::F_CU => Some(Layer::F_MASK),
+            Layer::B_CU => Some(Layer::B_MASK),
+            _ => None,
+        };
+        let names: Vec<String> = [Some(layer), mask.filter(|_| is_bare)].into_iter().flatten().map(|l| quoted(&self.layer_name(l))).collect();
+        let doc = &mut self.board.doc;
+        let Some(old) = doc.find(node, "layers").or_else(|| doc.find(node, "layer")) else {
+            return Err(EditError::Unsupported(node, "this item is not on one layer"));
+        };
+        let name = if names.len() > 1 { "layers" } else { "layer" };
+        let new = doc.new_from_text(&format!("({name} {})", names.join(" ")))?;
+        doc.insert_after(old, new);
+        doc.remove(node, old);
+        if names.len() == 1 {
+            doc.remove_where(node, |doc, n| doc.head(n) == Some("solder_mask_margin"));
+        }
+        Ok(())
     }
 
     /// The layers of an area. Copper that was poured on a layer it leaves goes with it.

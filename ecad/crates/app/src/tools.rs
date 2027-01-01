@@ -250,6 +250,7 @@ commands! {
     RoundOff "Fillet tracks" "" Connect RoundOff Board Tracks "Makes the corners round: of the selected tracks, or of all",
     SquareOff "Remove track fillets" "" Connect SquareOff Board Tracks "Makes round corners sharp again: of the selected tracks, or of all",
     SquareEnds "Square track ends" "" Connect SquareEnds Board Tracks "For wide tracks that carry current or radio. Once more makes them round",
+    BareTracks "Open solder mask over tracks" "" Connect BareTracks Board Tracks "Bare copper that takes solder and carries more, or an antenna without anything over it. Once more closes it",
 
     // Check
     Check "Design rule check (DRC)" "F7" Check Mistake Any Design "Distances, holes, connections and solder, with a way to put them right",

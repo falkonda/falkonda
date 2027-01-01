@@ -56,6 +56,8 @@ pub enum Setting {
     Teardrop,
     /// Whether a track ends square.
     SquareEnds,
+    /// Whether the solder mask is open over a track.
+    Bare,
     /// Where a person wants a part.
     Place,
     /// Whether the name of a part is on the board.
@@ -146,6 +148,7 @@ impl Setting {
             Setting::Place => "place",
             Setting::Teardrop => "teardrops",
             Setting::SquareEnds => "ends of the track",
+            Setting::Bare => "solder mask",
             Setting::Printed => "printed name",
             Setting::AreaName => "name of the area",
             Setting::OnLayer(_) => "layers",
@@ -177,7 +180,7 @@ impl Setting {
     /// Whether it can only be on or off.
     pub(crate) fn is_tick(&self) -> bool {
         use Setting::*;
-        matches!(self, Fitted | InPartsList | OnBoard | Teardrop | SquareEnds | OnLayer(_) | Forbids(_))
+        matches!(self, Fitted | InPartsList | OnBoard | Teardrop | SquareEnds | Bare | OnLayer(_) | Forbids(_))
     }
 }
 
@@ -213,10 +216,12 @@ impl Document {
                 ("Fitted", Fitted),
             ]),
             Target::Item(i) => match self.item(i).source {
-                Source::Track(_) => {
+                Source::Track(i) => {
                     let mut all = rows([(TITLE, Layer), ("Width", Width)]);
                     let ends = self.has_square_ends(self.node(t));
                     all.extend(ends.map(|_| (cuts::ENDS.to_owned(), SquareEnds)));
+                    let is_outside = self.board.tracks[i as usize].layer.is_outer_copper();
+                    all.extend(is_outside.then(|| (cuts::BARE.to_owned(), Bare)));
                     all
                 }
                 source @ Source::Via(_) => {
@@ -418,6 +423,9 @@ impl Document {
         if *s == Setting::Teardrop {
             let is_on = ecad_teardrop::switch::is_on(&b.doc, self.node(t));
             return Some(if is_on { "yes" } else { "no" }.to_owned());
+        }
+        if let (Setting::Bare, Source::Track(i)) = (s, source) {
+            return Some(if b.tracks[i as usize].mask_opening { "yes" } else { "no" }.to_owned());
         }
         if *s == Setting::SquareEnds {
             return Some(if self.has_square_ends(self.node(t))? { "yes" } else { "no" }.to_owned());
@@ -727,6 +735,9 @@ impl Document {
     ) -> Result<(), EditError> {
         if let Setting::OnLayer(l) = *s {
             return self.put_on_layer(targets, l, new.on, label);
+        }
+        if *s == Setting::Bare {
+            return self.set_bare(targets, new.on, label);
         }
         if *s == Setting::SquareEnds {
             return self.set_ends(targets, new.on, label);
@@ -1166,6 +1177,7 @@ impl New {
             | Setting::OnBoard
             | Setting::Teardrop
             | Setting::SquareEnds
+            | Setting::Bare
             | Setting::OnLayer(_)
             | Setting::Forbids(_) => new.on = text == "yes",
         }

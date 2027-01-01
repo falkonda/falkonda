@@ -101,6 +101,7 @@ mod shocks;
 mod simulate;
 pub mod skill;
 mod pdf3d;
+mod pinout;
 mod remarks;
 mod step;
 mod panel;
@@ -115,6 +116,7 @@ mod tie;
 mod trace;
 mod track;
 mod track_ends;
+mod track_mask;
 mod tune;
 mod update;
 pub mod upgrade;
@@ -193,6 +195,9 @@ ecad: tools for KiCad boards and schematics
   ecad photo BOARD OUT.png      a picture of the finished board with its parts, clear all around it, for a shop, a page
                                 or a guide: from the front, or --back, --angle, --turn DEGREES --tilt DEGREES
       --width 2000  --on white  how many points across; a ground behind it, also as #RRGGBB
+  ecad pinout BOARD OUT.png     the board from above with a label at each pin of its plugs: what it is called and which
+                                pin of the chip it reaches. OUT.svg stays sharp at any size. PART... labels these
+                                instead; --back, --width 1600, --on white, --no-parts
   ecad glb BOARD OUT.glb        the board with its parts for Blender and web pages (glTF 2.0), each part by its name
                                 Both take --no-parts, --all-parts, --flat, --fold, --variant NAME
   ecad coil BOARD [PART]       a coil of tracks on the board, or in the place of a part: --value 4.7uH finds the turns,
@@ -884,6 +889,7 @@ ecad: tools for KiCad boards and schematics
       --name NAME  -o FILE  --try
       --from User.1 --room MM   makes such areas out of all that is drawn on a layer, with room around the lines
   ecad track-ends BOARD square|round NET|X,Y|all...   tracks that end square instead of round, where nothing goes on
+  ecad track-mask BOARD open|closed NET|X,Y|all...   bare copper over tracks: it takes solder, and carries more
   ecad slot BOARD X,Y X,Y       a long hole through the board, 1 mm wide or --width MM; --plated NET puts metal inside.
                                 Without places it lists those there are
   ecad push-aside BOARD PART... parts that lie on these go to the nearest free place, with their tracks, and push others
@@ -1044,6 +1050,7 @@ pub fn run() -> ExitCode {
         ["label", file, text, options @ ..] => art::label(file, text, options),
         ["code", file, text, options @ ..] => art::code(file, text, options),
         ["photo", file, out, options @ ..] => pdf3d::run(pdf3d::To::Photo, file, out, options),
+        ["pinout", file, out, options @ ..] => pinout::run(file, out, options),
         ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
         ["board-view", file, out] => view::run(file, out),
         ["mill", file, options @ ..] => mill::run(file, options),
@@ -1090,6 +1097,7 @@ pub fn run() -> ExitCode {
         ["measure", board, words @ ..] => measure::run(board, words),
         ["keep-out", board, words @ ..] => keep_out::run(board, words),
         ["track-ends", board, words @ ..] => track_ends::run(board, words),
+        ["track-mask", board, words @ ..] => track_mask::run(board, words),
         ["slot", board, words @ ..] => slot::run(board, words),
         ["flex", board, words @ ..] => flex::run(board, words),
         ["along", board, words @ ..] => along::run(board, words),

@@ -167,6 +167,16 @@ A track ends round. An antenna or a wide track sometimes has to end exactly at a
 
 Only an end where nothing goes on becomes square. KiCad shows and checks it as copper of the same net.
 
+## Bare copper over tracks
+
+*Comes after 0.8.0.*
+
+A track without solder mask takes solder. That makes it thick, so it carries much more current, and an antenna or a contact for a finger has to be bare too.
+
+Select the tracks and choose **Open solder mask over tracks**, or tick **Bare copper** at the right. Once more covers them again.
+
+Bare copper beside other copper makes solder bridges easily. Leave half a millimetre or more around it.
+
 
 ## Line up parts
 
