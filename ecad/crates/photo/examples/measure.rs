@@ -19,7 +19,13 @@ struct Pad {
     sides: [bool; 2],
 }
 
-fn truth(board: &Board) -> (Vec<Pad>, Rect) {
+struct Truth {
+    edge: Rect,
+    layers: Vec<ecad_gerber::nets::Islands>,
+    holes: Vec<ecad_geom::Pt>,
+}
+
+fn truth(board: &Board) -> (Vec<Pad>, Truth) {
     use ecad_gerber::model::What;
     use ecad_gerber::names::{Level, Role};
     let set = ecad_gerber::compare::of_board(board, "board");
@@ -54,11 +60,12 @@ fn truth(board: &Board) -> (Vec<Pad>, Rect) {
             p.sides[side] = true;
         }
     }
-    (all.into_values().collect(), edge)
+    let holes = joints.iter().map(|j| j.at).collect();
+    (all.into_values().collect(), Truth { edge, layers: bare.iter().map(|l| ecad_gerber::nets::Islands::new(l)).collect(), holes })
 }
 
 /// The shortest way through copper between two pads, told by the holes it takes and its narrowest places.
-fn way(w: &Whole, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -> String {
+fn way(w: &Whole, t: &Truth, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -> String {
     let layers = w.copper();
     let (wide, size) = (w.w, w.w * w.h);
     let side = |p: &Pad| usize::from(!p.sides[0]);
@@ -72,7 +79,6 @@ fn way(w: &Whole, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -> String {
         })).filter(|i| *i < layers.len() * size).collect();
         around.iter().for_each(|i| hop.entry(*i).or_default().extend(&around));
     }
-    let depth: Vec<_> = layers.iter().map(|g| ecad_photo::pic::Mask { w: g.w, h: g.h, v: g.v.iter().map(|v| *v > 0.5).collect() }.depth()).collect();
     let mut from = vec![u32::MAX; size * layers.len()];
     let mut next = std::collections::VecDeque::from([start]);
     from[start] = start as u32;
@@ -91,17 +97,28 @@ fn way(w: &Whole, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -> String {
     let mut path = vec![end];
     while let Some(l) = path.last().copied().filter(|l| *l != start) { path.push(from[l] as usize); }
     let mm = |i: usize| format!("{}({:.1}, {:.1})", ["front ", "back "][i / size], (i % size % wide) as f64 / w.per_mm, (i % size / wide) as f64 / w.per_mm);
-    let vias: Vec<String> = path.windows(2).filter(|p| p[0] / size != p[1] / size).map(|p| mm(p[0])).collect();
-    let mut thin: Vec<(f32, usize)> = path.iter().map(|i| (depth[i / size].v[i % size], *i)).filter(|d| d.0 < 3.5).collect();
-    thin.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut told: Vec<usize> = Vec::new();
-    for (_, i) in thin {
-        let far = |j: &usize| ((i % size % wide) as f64 - (*j % size % wide) as f64).hypot((i % size / wide) as f64 - (*j % size / wide) as f64) > w.per_mm;
-        if told.iter().all(far) { told.push(i); }
+    let (sx, sy) = (f64::from(t.edge.max.x - t.edge.min.x) / w.w as f64, f64::from(t.edge.max.y - t.edge.min.y) / w.h as f64);
+    let real = |i: usize| t.layers[i / size].at(ecad_geom::pt(t.edge.min.x + ((i % size % wide) as f64 * sx) as i32, t.edge.min.y + ((i % size / wide) as f64 * sy) as i32));
+    let mut told = Vec::new();
+    let mut last = None;
+    for i in path.iter().rev() {
+        let Some(now) = real(*i) else { continue };
+        if let Some((n, j)) = last
+            && (n, j / size) != (now, i / size)
+        {
+            if j / size == i / size {
+                told.push(format!("bridge {}", mm(*i)));
+            } else if !t.holes.iter().any(|h| {
+                let p = ((f64::from(h.x - t.edge.min.x)) / sx, f64::from(h.y - t.edge.min.y) / sy);
+                (p.0 - (i % size % wide) as f64).hypot(p.1 - (i % size / wide) as f64) < w.per_mm * 0.8
+            }) {
+                told.push(format!("no hole {}", mm(*i)));
+            }
+        }
+        last = Some((now, *i));
     }
-    let weak: Vec<String> = { let mut p = path.clone(); p.retain(|i| layers[i / size].v[i % size] < 0.68 && w.sides[i / size].seen.print.v[i % size]); p.sort_by(|a, b| layers[a / size].v[a % size].total_cmp(&layers[b / size].v[b % size])); p }.iter().step_by(2).map(|i| mm(*i)).collect();
-    let all: Vec<String> = path.iter().step_by((w.per_mm * 1.2) as usize).map(|i| format!("{} {:.2}", mm(*i), layers[*i / size].v[*i % size])).collect();
-    format!("all {} weak {} holes {} thin {}", all.join(" "), weak.iter().take(5).cloned().collect::<Vec<_>>().join(" "), vias.join(" "), told.iter().take(4).map(|i| mm(*i)).collect::<Vec<_>>().join(" "))
+    told.truncate(5);
+    told.join(" ")
 }
 
 #[derive(Default, Clone, Copy, Debug)]
@@ -117,7 +134,7 @@ struct Score {
 
 /// Each net with n pads is n - 1 links. Nets that came back in k pieces miss k - 1 of them, and each piece that
 /// holds pads of k nets has k - 1 links too many.
-fn score(w: &Whole, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64, f64), tell: bool) -> Score {
+fn score(w: &Whole, t: &Truth, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64, f64), tell: bool) -> Score {
     let layers = w.copper();
     let found = |p: &Pad| {
         let (x, y) = place(p.at);
@@ -152,7 +169,7 @@ fn score(w: &Whole, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64, f64), tell
             println!("    one piece: {}", nets.iter().take(8).map(|(n, p)| format!("{n} {} ({:.1}, {:.1})", p[0].name, p[0].at.0, p[0].at.1)).collect::<Vec<_>>().join(" | "));
             let all: Vec<&Pad> = nets.values().map(|p| p[0]).collect();
             for other in all[1..].iter().take(6) {
-                println!("      {} to {}: {}", all[0].name, other.name, way(w, place(all[0].at), place(other.at), all[0], other));
+                println!("      {} to {}: {}", all[0].name, other.name, way(w, t, place(all[0].at), place(other.at), all[0], other));
             }
         }
     }
@@ -168,7 +185,8 @@ fn main() {
     if has("real") {
         let files: Vec<&String> = all.iter().filter(|a| !["real", "tell"].contains(&a.as_str()) && !a.contains('=')).collect();
         let board = Board::open(Path::new(files[0])).expect("a board");
-        let (pads, edge) = truth(&board);
+        let (pads, real) = truth(&board);
+        let edge = real.edge;
         let pic = |p: &str| Pic::read(&std::fs::read(p).expect("a file")).expect("a picture");
         let (front, back) = (pic(files[1]), pic(files[2]));
         let wide = (edge.max.x - edge.min.x) as f64 / 1e6;
@@ -179,10 +197,10 @@ fn main() {
         // The photo can lie with any side up.
         let best = [0.0, 180.0].map(|t| {
             let m = Plane::moved(-wide / 2.0, -high / 2.0).then(&Plane::turned(t)).then(&Plane::moved(wide / 2.0, high / 2.0)).then(&Plane::scaled(sx, sy));
-            (score(&w, &pads, &|p| m.at(p), false), m)
+            (score(&w, &real, &pads, &|p| m.at(p), false), m)
         });
         let (s, m) = best.into_iter().max_by_key(|(s, _)| s.right as i64 - s.wrong as i64).expect("two");
-        score(&w, &pads, &|p| m.at(p), tell);
+        score(&w, &real, &pads, &|p| m.at(p), tell);
         println!("  {}", line(&s));
         return;
     }
@@ -201,7 +219,8 @@ fn main() {
     for path in all.iter().filter(|a| a.ends_with(".kicad_pcb")) {
         let board = Board::open(Path::new(path)).expect("a board");
         let set = ecad_gerber::compare::of_board(&board, "board");
-        let (pads, edge) = truth(&board);
+        let (pads, real) = truth(&board);
+        let edge = real.edge;
         let (wide, high) = ((edge.max.x - edge.min.x) as f64 / 1e6, (edge.max.y - edge.min.y) as f64 / 1e6);
         let fine = (shot.size as f64 / wide.max(high)).clamp(15.0, 50.0);
         for t in 0..turns {
@@ -236,7 +255,7 @@ fn main() {
             }).collect();
             println!("  corners off by {} | {} mm", off[0], off[1]);
             let (sx, sy) = (w.w as f64 / wide, w.h as f64 / high);
-            let s = score(&w, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
+            let s = score(&w, &real, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
             println!("  {wide:.1} x {high:.1} mm, {} ({:.1} s)", line(&s), time.elapsed().as_secs_f64());
             for (a, b) in [(&mut sum.links, s.links), (&mut sum.right, s.right), (&mut sum.wrong, s.wrong), (&mut sum.doubts, s.doubts), (&mut sum.pads, s.pads), (&mut sum.lost, s.lost)] {
                 *a += b;

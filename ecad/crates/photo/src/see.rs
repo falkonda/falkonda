@@ -181,11 +181,11 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
         Mask { w, h, v: (0..w * h).into_par_iter().map(|i| pale.v[i] && !hole(i)).collect() }
     };
     let over = Gray { w, h, v: soft.v.par_iter().zip(&level.v).map(|(a, b)| a - b).collect() };
-    let metal = metal(&pale, &over, &red, &blue, per_mm);
+    let metal = metal(&pale, &lacquer, &over, &red, &blue, per_mm);
 
     // ---- Copper below the lacquer
     let hidden = lacquer.not().grown(1.6);
-    let own = hidden.not().with(board, |a, b| a && b);
+    let mut own = hidden.not().with(board, |a, b| a && b);
     let values = [bright, red, blue];
     let mix = best_mix(&values, &own, per_mm);
     let f = Gray { w, h, v: (0..w * h).into_par_iter().map(|i| (0..3).map(|k| values[k].v[i] * mix[k]).sum()).collect() };
@@ -257,11 +257,29 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
         let base = Gray { w, h, v: values[0].v.par_iter().zip(&value.v).map(|(b, v)| if *v > 0.5 { b - step } else { *b }).collect() };
         let base = spread(&base, &weight, per_mm);
         let over = Gray { w, h, v: soft.v.par_iter().zip(&base.v).map(|(a, b)| a - b).collect() };
-        self::metal(&pale, &over, &values[1], &values[2], per_mm)
+        let metal = self::metal(&pale, &lacquer, &over, &values[1], &values[2], per_mm);
+        let bare = laminate(&metal, &over, &values[1], &values[2], per_mm);
+        let left = metal.with(&bare, |a, b| a && !b);
+        // Where it meets the lacquer both mix to something that looks like metal.
+        let bare = if bare.count() > 0 { let solid = left.opened((per_mm * 0.05).max(1.5)); metal.with(&solid, |a, b| a && !b).with(&bare.grown(3.0), |a, b| a && b) } else { bare };
+        value.v.par_iter_mut().zip(&bare.v).filter(|(_, b)| **b).for_each(|(v, _)| *v = 0.0);
+        own = own.with(&bare, |a, b| a || b);
+        metal.with(&bare, |a, b| a && !b)
     };
     let print = pale.with(&metal, |a, b| a && !b);
     // What can't be seen is as the nearest thing that can.
-    let near = nearest(&own);
+    let mut near = nearest(&own);
+    // Lacquer so narrow between pads that their light covers it: would copper join them there, a track would show.
+    let between = metal.closed(per_mm * 0.14);
+    let slit: Vec<bool> = (0..w * h).into_par_iter().map(|i| {
+        let far = near[i].map_or(f64::INFINITY, |n| ((i % w) as f64 - (n as usize % w) as f64).hypot((i / w) as f64 - (n as usize / w) as f64));
+        between.v[i] && lacquer.v[i] && !own.v[i] && !metal.v[i] && far > 2.3
+    }).collect();
+    slit.iter().enumerate().filter(|(_, s)| **s).for_each(|(i, _)| {
+        own.v[i] = true;
+        value.v[i] = 0.3;
+        near[i] = Some(i as u32);
+    });
     let mut copper = Gray {
         w,
         h,
@@ -321,7 +339,8 @@ fn guess(copper: &mut Gray, own: &Mask, metal: &Mask, board: &Mask, per_mm: f64)
 /// Copper that goes below a stroke of print comes out on its other side.
 fn bridge(copper: &mut Gray, pieces: &[u32], own: &Mask, metal: &Mask, print: &Mask, dark: &Mask, per_mm: f64) {
     let (w, h) = (copper.w, copper.h);
-    let far = (per_mm * 0.45) as i32;
+    // Further than this only a track goes that clearly ends at the print and begins again behind it.
+    let (near, far) = ((per_mm * 0.45) as i32, (per_mm * 1.1) as i32);
     let found: Vec<(usize, f32)> = (0..w * h)
         .into_par_iter()
         .filter(|i| !own.v[*i] && !metal.v[*i] && copper.v[*i] < 0.7 && (print.v[*i] || copper.v[*i] > 0.0))
@@ -393,8 +412,8 @@ fn bridge(copper: &mut Gray, pieces: &[u32], own: &Mask, metal: &Mask, print: &M
                 // The one strip is where the line points to.
                 starts == 1 && on.iter().filter(|v| **v).count() < N / 3 && (0..N / 9).any(|n| on[n] || on[(N - n) % N])
             };
-            (0..12).filter_map(|n| {
-                let a = f64::from(n) * std::f64::consts::PI / 12.0;
+            (0..24).filter_map(|n| {
+                let a = f64::from(n) * std::f64::consts::PI / 24.0;
                 let b = a + std::f64::consts::PI;
                 let (one, two) = (look(a)?, look(b)?);
                 let is_way = one.1 && two.1 && (one.2 || two.2) && one.0 + two.0 <= far;
@@ -402,15 +421,18 @@ fn bridge(copper: &mut Gray, pieces: &[u32], own: &Mask, metal: &Mask, print: &M
                     let (px, py) = (x + a.cos() * f64::from(k), y + a.sin() * f64::from(k));
                     pieces[(py.floor() as usize).min(h - 1) * w + (px.floor() as usize).min(w - 1)]
                 };
+                let is_near = one.0 + two.0 <= near;
                 (is_way && piece(one.0, a) != piece(two.0, b)).then(|| {
                     let same = same(wide(one.0, a), wide(two.0, b));
-                    let same = match (goes_on(one.0, a) && goes_on(two.0, b), ends_here(one.0, a), ends_here(two.0, b)) {
+                    if !is_near {
+                        return (same > 0.5 && goes_on(one.0, a) && goes_on(two.0, b) && ends_here(one.0, a) && ends_here(two.0, b)).then_some(0.5 + 0.5 * same);
+                    }
+                    Some(match (goes_on(one.0, a) && goes_on(two.0, b), ends_here(one.0, a), ends_here(two.0, b)) {
                         (true, true, true) => 0.7 + 0.3 * same,
                         (true, false, false) | (false, ..) => same * 0.4,
                         _ => 0.6 + 0.3 * same,
-                    };
-                    MAYBE_BELOW + (BELOW_PRINT - MAYBE_BELOW) * same as f32
-                })
+                    })
+                }).flatten().map(|same| MAYBE_BELOW + (BELOW_PRINT - MAYBE_BELOW) * same as f32)
             }).max_by(f32::total_cmp).map(|v| (i, v))
         })
         .collect();
@@ -479,19 +501,114 @@ pub fn picture(s: &Seen) -> Pic {
     Pic { w: s.copper.w, h: s.copper.h, px }
 }
 
+/// Openings in the lacquer can be larger than the pads in them. There the board itself shows: dull, and the colour of
+/// straw.
+fn laminate(metal: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask {
+    let (w, h) = (metal.w, metal.h);
+    let deep = metal.shrunk(1.5);
+    let some: Vec<usize> = (0..w * h).step_by(5).filter(|i| deep.v[*i]).collect();
+    if some.len() < 50 {
+        return Mask::new(w, h);
+    }
+    // The brighter half is surely metal.
+    let half = median(some.iter().map(|i| over.v[*i]).collect());
+    let bright: Vec<usize> = some.iter().copied().filter(|i| over.v[*i] >= half).collect();
+    let of = |g: &Gray| median(bright.iter().map(|i| g.v[*i]).collect());
+    let (o, r, b) = (of(over), of(red), of(blue));
+    let is_gold = b < -0.35;
+    let (red, blue, over) = (red.blurred(0.8), blue.blurred(0.8), over.blurred(0.8));
+    let found = Mask {
+        w,
+        h,
+        v: (0..w * h)
+            .into_par_iter()
+            .map(|i| {
+                let straw = (-0.15..0.5).contains(&red.v[i]) && (-1.1..-0.2).contains(&blue.v[i]);
+                let apart = if is_gold { over.v[i] < o - 0.3 } else { blue.v[i] < b - 0.2 && (red.v[i] - r).abs() < 0.5 && over.v[i] < o };
+                metal.v[i] && straw && apart && over.v[i] > 0.05
+            })
+            .collect(),
+    };
+    let found = found.opened(1.1).grown(0.8).with(metal, |a, b| a && b);
+    let spots = found.spots(false);
+    let least = ((per_mm * 0.1).powi(2) as usize).max(6);
+    Mask { w, h, v: spots.of.par_iter().map(|n| *n != 0 && spots.all[*n as usize - 1].size >= least).collect() }
+}
+
+/// For each spot how much of the shape without dents around it it fills, and how much that fills of its box. The
+/// first is nothing and stands for what is no spot.
+fn full(parts: &crate::pic::Spots, w: usize, h: usize) -> Vec<(f64, f64)> {
+    let mut edge: Vec<Vec<(f64, f64)>> = vec![Vec::new(); parts.all.len() + 1];
+    for y in 0..h {
+        let row = &parts.of[y * w..(y + 1) * w];
+        for x in 0..w {
+            let n = row[x];
+            if n != 0 && (x == 0 || row[x - 1] != n) {
+                edge[n as usize].extend([(x as f64, y as f64), (x as f64, y as f64 + 1.0)]);
+            }
+            if n != 0 && (x + 1 == w || row[x + 1] != n) {
+                edge[n as usize].extend([(x as f64 + 1.0, y as f64), (x as f64 + 1.0, y as f64 + 1.0)]);
+            }
+        }
+    }
+    edge.into_par_iter().enumerate().map(|(n, e)| if n == 0 { (1.0, 1.0) } else {
+        let hull = crate::find::hull(e);
+        let area = (0..hull.len()).map(|i| (hull[i], hull[(i + 1) % hull.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum::<f64>().abs() / 2.0;
+        (parts.all[n - 1].size as f64 / area.max(1.0), area / crate::find::box_area(&hull).max(1.0))
+    }).collect()
+}
+
+/// What is drawn with a pen: a line of one width that turns or branches.
+fn glyphs(pale: &Mask, per_mm: f64) -> Mask {
+    let (w, h) = (pale.w, pale.h);
+    let depth = pale.depth();
+    let spots = pale.spots(true);
+    let full = full(&spots, w, h);
+    let mut deep = vec![0.0f32; spots.all.len()];
+    let mut edge = vec![0usize; spots.all.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let n = spots.of[y * w + x] as usize;
+            if n == 0 {
+                continue;
+            }
+            deep[n - 1] = deep[n - 1].max(depth.v[y * w + x]);
+            let (i, j) = (x as isize, y as isize);
+            edge[n - 1] += [(i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)].into_iter().filter(|(x, y)| !pale.is(*x, *y)).count();
+        }
+    }
+    let is_one: Vec<bool> = spots.all.iter().enumerate().map(|(n, s)| {
+        // Steps of a slanted edge are longer than the edge.
+        let round = edge[n] as f64 * std::f64::consts::FRAC_PI_4;
+        let wide = 2.0 * s.size as f64 / round.max(1.0);
+        let deep = f64::from(deep[n]);
+        full[n + 1].0 < 0.78 && wide < per_mm * 0.5 && deep < wide * 0.75 && round > wide * 9.0
+    }).collect();
+    Mask { w, h, v: spots.of.par_iter().map(|n| *n != 0 && is_one[*n as usize - 1]).collect() }
+}
+
 /// What of all that is pale is metal. The rest is print: strokes that are thin, all of one colour, or that
 /// lie right on copper without a gap around them.
-fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask {
+fn metal(pale: &Mask, lacquer: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask {
     let (w, h) = (pale.w, pale.h);
     let depth = pale.depth();
     // What is this thin is surely print, and shows its colour.
+    // Holes belong to their pads, or a ring would look like a stroke.
+    let filled = {
+        let gaps = pale.not().spots(false);
+        let mut coated = vec![0usize; gaps.all.len()];
+        gaps.of.iter().zip(&lacquer.v).filter(|(n, l)| **n != 0 && **l).for_each(|(n, _)| coated[*n as usize - 1] += 1);
+        let is_hole: Vec<bool> = gaps.all.iter().zip(&coated).map(|(g, c)| (g.size as f64) < (per_mm * 6.5).powi(2) && c * 2 < g.size && g.x.0 > 0 && g.y.0 > 0 && g.x.1 + 1 < w && g.y.1 + 1 < h).collect();
+        Mask { w, h, v: (0..w * h).into_par_iter().map(|i| pale.v[i] || gaps.of[i] != 0 && is_hole[gaps.of[i] as usize - 1]).collect() }
+    };
+    let glyphs = glyphs(&filled, per_mm);
     let thick = pale.opened(per_mm * 0.085).grown(1.0);
     let ink: Vec<usize> = (0..w * h).step_by(3).filter(|i| pale.v[*i] && !thick.v[*i] && depth.v[*i] > (per_mm * 0.035).max(1.5) as f32).collect();
     let has_ink = ink.len() > 200;
     let of_ink = |g: &Gray| median(ink.iter().map(|i| g.v[*i]).collect());
     let (ink_over, ink_red, ink_blue) = (of_ink(over), of_ink(red), of_ink(blue));
     // Strokes may run into pads: what is thicker than a stroke is looked at apart from it.
-    let core = pale.opened(per_mm * 0.105).grown(per_mm * 0.03 + 1.0).with(pale, |a, b| a && b);
+    let core = filled.opened(per_mm * 0.105).grown(per_mm * 0.03 + 1.0).with(pale, |a, b| a && b);
     let parts = {
         let mut a = core.spots(true);
         let b = pale.with(&core, |a, b| a && !b).closed(per_mm * 0.03).with(&core, |a, b| a && !b).spots(true);
@@ -525,28 +642,11 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
     }
     // How much of the shape without dents around it each spot fills, and how much that fills of its box. Letters fill
     // little, and no pad is a triangle.
-    let full: Vec<(f64, f64)> = {
-        let mut edge: Vec<Vec<(f64, f64)>> = vec![Vec::new(); parts.all.len() + 1];
-        for y in 0..h {
-            let row = &parts.of[y * w..(y + 1) * w];
-            for x in 0..w {
-                let n = row[x];
-                if n != 0 && (x == 0 || row[x - 1] != n) {
-                    edge[n as usize].extend([(x as f64, y as f64), (x as f64, y as f64 + 1.0)]);
-                }
-                if n != 0 && (x + 1 == w || row[x + 1] != n) {
-                    edge[n as usize].extend([(x as f64 + 1.0, y as f64), (x as f64 + 1.0, y as f64 + 1.0)]);
-                }
-            }
-        }
-        edge.into_par_iter().enumerate().map(|(n, e)| if n == 0 { (1.0, 1.0) } else {
-            let hull = crate::find::hull(e);
-            let area = (0..hull.len()).map(|i| (hull[i], hull[(i + 1) % hull.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum::<f64>().abs() / 2.0;
-            (parts.all[n - 1].size as f64 / area.max(1.0), area / crate::find::box_area(&hull).max(1.0))
-        }).collect()
-    };
+    let full = full(&parts, w, h);
     let sizes: Vec<(f64, f64)> = parts.all.iter().map(|s| (s.wide() as f64, s.high() as f64)).collect();
     // Pads this thin stand in rows, letters don't.
+    let mut in_glyph = vec![0usize; parts.all.len()];
+    parts.of.iter().zip(&glyphs.v).filter(|(n, g)| **n != 0 && **g).for_each(|(n, _)| in_glyph[*n as usize - 1] += 1);
     let in_row = |n: usize| {
         let (a, s) = (sizes[n], &parts.all[n]);
         let like = |k: &usize| *k != n && (parts.all[*k].middle.0 - s.middle.0).hypot(parts.all[*k].middle.1 - s.middle.1) < per_mm * 1.1 && (sizes[*k].0 / a.0 - 1.0).abs() < 0.15 && (sizes[*k].1 / a.1 - 1.0).abs() < 0.15;
@@ -561,7 +661,10 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
             }
             let s = &parts.all[n - 1];
             let deep = f64::from(o.deep) / per_mm;
-            if deep < 0.07 || deep < 0.125 && !in_row(n - 1) || deep < 0.2 && full[n].0 < 0.62 || deep < 0.6 && full[n].0.min(full[n].1 - 0.13) < 0.55 {
+            if in_glyph[n - 1] * 2 > s.size {
+                return false;
+            }
+            if deep < 0.07 || deep < 0.125 && !in_row(n - 1) || deep < 0.2 && full[n].0 < 0.62 || deep < 0.6 && (full[n].0 < 0.55 || full[n].1 < 0.74) {
                 return false;
             }
             let mean = o.over / o.count;
@@ -587,13 +690,13 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
     // Beside letters stands another letter.
     for _ in 0..3 {
         let deep = |n: usize| f64::from(of[n + 1].deep) / per_mm;
-        let is_letter: Vec<bool> = (0..sizes.len()).map(|n| is_metal[n + 1] && (0.05..0.17).contains(&deep(n)) && !in_row(n) && {
+        let is_letter: Vec<bool> = (0..sizes.len()).map(|n| is_metal[n + 1] && (0.05..0.25).contains(&deep(n)) && !in_row(n) && {
             let (s, high) = (&parts.all[n], sizes[n].0.max(sizes[n].1));
             (0..sizes.len()).any(|k| {
                 let t = &parts.all[k];
                 let gap = |a: (usize, usize), b: (usize, usize)| (a.0.max(b.0) as f64 - a.1.min(b.1) as f64).max(0.0);
-                k != n && !is_metal[k + 1] && of[k + 1].count > 20.0 && gap(s.x, t.x).hypot(gap(s.y, t.y)) < high * 0.6
-                    && (0.6..1.6).contains(&(sizes[k].0.max(sizes[k].1) / high)) && (deep(k) / deep(n) - 1.0).abs() < 0.3
+                k != n && !is_metal[k + 1] && of[k + 1].count > 20.0 && gap(s.x, t.x).hypot(gap(s.y, t.y)) < (high * 0.6).max(per_mm * 0.2)
+                    && (if high < per_mm * 0.4 { 0.6..20.0 } else { 0.6..1.6 }).contains(&(sizes[k].0.max(sizes[k].1) / high)) && (deep(k) / deep(n) - 1.0).abs() < 0.3
             })
         }).collect();
         is_letter.iter().enumerate().filter(|(_, l)| **l).for_each(|(n, _)| is_metal[n + 1] = false);
