@@ -22,7 +22,7 @@ struct End {
 }
 
 fn near(a: Pt, b: Pt) -> bool {
-    (a.x - b.x).abs() <= NEAR && (a.y - b.y).abs() <= NEAR
+    (a.vec() - b.vec()).length() <= f64::from(NEAR)
 }
 
 /// The ends of these tracks where no other track or via goes on. A pad that is wider than the track covers its
