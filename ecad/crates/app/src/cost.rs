@@ -440,7 +440,7 @@ fn hint(ui: &mut Ui, inside: &mut Area, page: &mut Cost, h: &Hint, is_open: bool
     let body = text(theme::BODY, theme::TEXT);
     let small = text(theme::SMALL, theme::QUIET);
     let row = inside.cut_top(32.0);
-    let r = ui.sense(id(("cost hint", &h.title)), row);
+    let r = ui.sense(id(h.title.as_str()), row);
     let back = if is_open { theme::PRESSED } else { theme::HOVER.fade(if r.hovered { 1.0 } else { 0.0 }) };
     ui.fill(row, theme::SMALL_RADIUS, back);
     let mut line = row.inset(8.0, 0.0);
@@ -464,7 +464,7 @@ fn hint(ui: &mut Ui, inside: &mut Area, page: &mut Cost, h: &Hint, is_open: bool
         ui.text(own.cut_top(16.0), Side::Left, &line, small);
     }
     if let Some(s) = &h.step {
-        let words = say!("{}: {}", s.stage().words(), s.scale());
+        let words = say!("This is {}: {}", s.stage().words(), s.scale());
         for line in ui.wrapped(&words, own.w, 2, text(theme::SMALL, theme::TEXT)) {
             ui.text(own.cut_top(17.0), Side::Left, &line, text(theme::SMALL, theme::TEXT));
         }

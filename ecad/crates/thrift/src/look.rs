@@ -1,6 +1,7 @@
 //! Looks at a board and says what of it costs more than it has to.
 
 use crate::price::{Prices, What};
+use ecad_stackup::offer;
 use crate::values::{InPackages, Join, joins};
 use ecad_board::{Board, Layer, NetId, PadKind, ViaKind};
 use ecad_finish::{Factory, Film, Of, SPECIAL, Sort, Suits, suits};
@@ -105,8 +106,8 @@ impl Step {
     pub fn scale(&self) -> String {
         let [usual, least] = [self.usual, self.least].map(|v| (v * 1e3).round() / 1e3);
         match least < usual {
-            true => format!("usual from {usual} mm, one step up from {least} mm, smaller is special"),
-            false => format!("usual from {usual} mm, smaller is special"),
+            true => format!("{usual} mm and more is usual, down to {least} mm is one step up, less is special"),
+            false => format!("{usual} mm and more is usual, less is special"),
         }
     }
 }
@@ -207,7 +208,7 @@ pub fn look(board: &Board, design: Option<&Design>, factory: &Factory, prices: &
     hints.extend(values(board, joins.near, Kind::Values, prices));
     hints.extend(packages(board, &joins.packages, prices));
     hints.extend(fine(board, factory, sort, suited.as_ref(), prices));
-    hints.extend(layers(board, sort, prices));
+    hints.extend(layers(board, &roles, sort, prices));
     hints.extend(legs(board, &roles, prices));
     hints.extend(panel(board));
     // Nobody told what these cost, but it is more than loading a kind of part.
@@ -469,15 +470,27 @@ fn fine(board: &Board, factory: &Factory, sort: Sort, suited: Option<&Suits>, pr
     Some(hint)
 }
 
-fn layers(board: &Board, sort: Sort, prices: &Prices) -> Option<Hint> {
-    if sort.layers != 4 {
+fn layers(board: &Board, roles: &Roles, sort: Sort, prices: &Prices) -> Option<Hint> {
+    if sort.layers < 4 || sort.film != Film::None {
         return None;
     }
     let inner = |l: Layer| l.is_copper() && l != Layer::F_CU && l != Layer::B_CU;
     let tracks = board.tracks.iter().filter(|t| inner(t.layer)).count();
     let zones: Vec<_> = board.zones.iter().filter(|z| z.keepout.is_none() && z.net != NetId::NONE && z.layers.iter().any(inner)).collect();
-    if tracks > 0 || !zones.is_empty() {
-        return None;
+    if sort.layers > 4 || tracks > 0 || !zones.is_empty() {
+        let offer = offer(board, roles);
+        let best = offer.best();
+        if best.layers() >= sort.layers || !offer.missing.is_empty() {
+            return None;
+        }
+        let title = format!("{} layers, and {} could do", sort.layers, best.layers());
+        let text = format!(
+            "By its connections and signals, {} are enough: {}. Nobody has routed it like that yet, so try it on a copy, with {} under Layers and the autorouter.",
+            best.layers(),
+            best.why,
+            best.layers()
+        );
+        return Some(Hint::new(Kind::Layers, title, text).costs(prices, What::InnerLayers, (sort.layers - best.layers()) / 2));
     }
     let text = "Nothing is on the two layers inside, so the board works the same with two. Choose 2 under Layers.";
     Some(Hint::new(Kind::Layers, "Two layers are empty".to_owned(), text.to_owned()).costs(prices, What::InnerLayers, 1))

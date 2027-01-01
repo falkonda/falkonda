@@ -32,6 +32,34 @@ before you order.
 
 As a command: `ecad factory board.kicad_pcb`, or `ecad factory board.kicad_pcb JLCPCB` for one of them.
 
+## What makes it dear
+
+This comes with the version after 0.8.0.
+
+Small things can double the price of a board: one thin hole, a few parts on the back, the same resistor under two names.
+
+1. Open the board, click **Make** at the top and then **Cost check**.
+2. Choose your factory above the list. What costs most stands first.
+3. Click a line. The board shows where it is, and the text says why it costs and what to do.
+4. Where there is a button **Change it if it does no harm**, click it. Falkonda makes the change on a copy, runs all checks and the
+   simulation again, and keeps it only if nothing got worse. If something is in the way, it stands below and lights up on the board.
+   `Ctrl Z` takes a change back.
+
+| It says | What it means |
+| --- | --- |
+| usual | made without extra cost |
+| one step up | the factory makes it, for more money |
+| special | smaller than its page allows, so ask first |
+
+- **Values:** only resistors whose exact value doesn't matter are offered, such as those beside a light or those that hold a pin high. Take
+  the tick away from parts that have to stay.
+- **Amounts** are shown only where a factory has them on a public page, with the day they were read. They change. Tick
+  **Prices of my own factory** and type in yours; they stay for all boards and count more.
+- **Fewer layers** is a guess from the connections and signals. Try it on a copy before you believe it.
+
+As a command: `ecad cost board.kicad_pcb`. `--change all --write` does everything that does no harm, in the schematic too.
+`--change holes -o cheaper.kicad_pcb` makes one change in a copy, and `--price side=40` is a price of your own.
+
 ## Several boards on one sheet
 
 Small boards are often made as a **panel**: many of them on one sheet, which is broken apart at the end. Machines that

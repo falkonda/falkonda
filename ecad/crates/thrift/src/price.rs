@@ -59,7 +59,7 @@ impl What {
             What::FineCopper => "Fine tracks and gaps",
             What::ShortVias => "Vias that end inside",
             What::Oversize => "Over the cheap size",
-            What::InnerLayers => "Four layers, not two",
+            What::InnerLayers => "Two more layers",
         }
     }
 }

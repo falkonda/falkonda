@@ -2924,6 +2924,7 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-stackup",
  "ecad-table",
 ]
 

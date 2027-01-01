@@ -42,6 +42,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad live BOARD STEP...` | run the board |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
+| `ecad cost BOARD` | what makes the board and its assembly dear; `--change all` changes what does no harm, proven by all checks and the simulation (after 0.8.0) |
 | `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them; cables that branch, and their drawings |
 | `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory; `--with OTHER` for different ones |
 | `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing |

@@ -22,6 +22,7 @@ ecad-save.workspace = true
 ecad-schematic.workspace = true
 ecad-sexpr.workspace = true
 ecad-shape.workspace = true
+ecad-stackup.workspace = true
 ecad-table.workspace = true
 
 [lints]

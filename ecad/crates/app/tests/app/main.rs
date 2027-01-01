@@ -19,6 +19,7 @@ mod clip;
 mod colors;
 mod conducted;
 mod corners;
+mod cost;
 mod draw_footprint;
 mod draw_part;
 mod drawing;

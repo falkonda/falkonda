@@ -147,7 +147,7 @@ fn line(h: &Hint, prices: &Prices) {
     println!("- {}{saves}{way}", h.title);
     println!("    {}", h.text);
     if let Some(s) = &h.step {
-        println!("    {}: {}", s.stage().words(), s.scale());
+        println!("    This is {}: {}", s.stage().words(), s.scale());
     }
     h.rows.iter().for_each(|r| println!("    {r}"));
     for j in &h.joins {
