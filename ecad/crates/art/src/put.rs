@@ -21,7 +21,7 @@ pub fn footprint(shapes: &Shapes, name: &str) -> String {
     let mut out = format!("(footprint \"{name}\"\n\t(version 20241229)\n\t(generator \"falkonda\")\n\t(layer \"F.Cu\")\n");
     out += &field("Reference", "G***", bottom + 1_000_000);
     out += &field("Value", &name, bottom + 2_500_000);
-    out += "\t(attr board_only exclude_from_pos_files exclude_from_bom)\n";
+    out += "\t(attr board_only exclude_from_pos_files exclude_from_bom allow_missing_courtyard)\n";
     for (set, layer) in shapes.all().into_iter().zip(["F.SilkS", "F.Cu", "F.Mask", "Edge.Cuts"]) {
         let is_edge = layer == "Edge.Cuts";
         let mut set: PolySet = set.clone();
