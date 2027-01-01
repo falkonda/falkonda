@@ -102,7 +102,7 @@ pub fn read(list: &Path) -> Result<Vec<Design>, Failure> {
 }
 
 /// Does `work` for all, `at_once` at a time.
-fn each<T: Sync>(all: &[T], at_once: usize, work: impl Fn(usize, &T) + Sync) {
+pub fn each<T: Sync>(all: &[T], at_once: usize, work: impl Fn(usize, &T) + Sync) {
     let next = AtomicUsize::new(0);
     std::thread::scope(|s| {
         for _ in 0..at_once {
@@ -159,12 +159,12 @@ pub struct Options {
 }
 
 /// How a step ended.
-struct Ended {
-    step: &'static str,
-    how: &'static str,
-    seconds: f64,
-    megabytes: u64,
-    words: String,
+pub struct Ended {
+    pub step: &'static str,
+    pub how: &'static str,
+    pub seconds: f64,
+    pub megabytes: u64,
+    pub words: String,
 }
 
 pub fn run(list: &Path, folder: &Path, out: &Path, options: &Options) -> Result<ExitCode, Failure> {
@@ -296,7 +296,7 @@ fn lost(old: &str, new: String, step: &str) -> Result<Option<String>, Failure> {
     Ok(a.first_difference(&b).map(|(x, y)| format!("was {}, is {}", words(&a, x), words(&b, y)).replace(['\n', '\t'], " ")))
 }
 
-fn watch(step: &'static str, program: &Path, args: &[String], out: &Path, limit: Duration) -> Result<Ended, Failure> {
+pub fn watch(step: &'static str, program: &Path, args: &[String], out: &Path, limit: Duration) -> Result<Ended, Failure> {
     let [text, errors] = ["txt", "err"].map(|e| out.join(format!("{}.{e}", step.replace(' ', "-"))));
     let mut command = Command::new(program);
     command.args(args).current_dir(out).stdin(Stdio::null());

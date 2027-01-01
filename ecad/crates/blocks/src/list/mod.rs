@@ -7,7 +7,7 @@
 mod brain;
 mod choices;
 pub(crate) mod plate;
-mod power;
+pub(crate) mod power;
 mod program;
 mod read;
 mod things;
@@ -152,14 +152,14 @@ pub struct Drawn {
 }
 
 /// A block and what its pins are joined to on the first page.
-struct Piece {
-    ready: Ready,
-    joins: Vec<(&'static str, To)>,
-    column: Column,
+pub(crate) struct Piece {
+    pub(crate) ready: Ready,
+    pub(crate) joins: Vec<(&'static str, To)>,
+    pub(crate) column: Column,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Column {
+pub(crate) enum Column {
     Power,
     Brain,
     Rest,
@@ -365,7 +365,7 @@ fn mm(v: f64) -> Nm {
     (v * f64::from(MM)) as Nm / 1_270_000 * 1_270_000
 }
 
-fn carry_out(design: &mut Design, pieces: Vec<Piece>, given: &[Given], legs: &Legs) -> Result<Vec<Placed>, Refusal> {
+pub(crate) fn carry_out(design: &mut Design, pieces: Vec<Piece>, given: &[Given], legs: &Legs) -> Result<Vec<Placed>, Refusal> {
     let top = design.sheets[0].page;
     let rest = pieces.iter().filter(|p| p.column == Column::Rest).count();
     let powers = pieces.iter().filter(|p| p.column == Column::Power).count();
@@ -406,6 +406,9 @@ fn carry_out(design: &mut Design, pieces: Vec<Piece>, given: &[Given], legs: &Le
         let title = design.page(0).sheets.iter().find(|s| s.node == put.symbol).map(|s| s.name.clone()).unwrap_or_default();
         out.push(((title, piece.ready.summary.clone()), notes, piece.ready.check.clone()));
     }
+    if given.is_empty() {
+        return Ok(out);
+    }
     let mut words = String::from("Pins of the processor, for the program");
     for g in given {
         words.push_str(&format!("\n{}: {}", g.net, g.gpio));
@@ -441,6 +444,9 @@ fn join(all: &mut ecad_schematic::EditAll, page: usize, at: Pt, side: Pt, to: &T
         To::Net(name) => {
             e.add_wire(&[at, end], false)?;
             e.add(&label("label", name, None, end, side))?;
+        }
+        To::Open => {
+            e.add(&format!("(no_connect (at {} {}))", format_mm(at.x), format_mm(at.y)))?;
         }
         _ => {}
     }

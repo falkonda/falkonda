@@ -22,6 +22,7 @@
 //! `KICAD_CLI` names the tool, `kicad-cli` by default. A pixel counts as different if no pixel
 //! next to it in the other picture matches it, so the edges' softness does not matter.
 
+mod chance;
 mod drc;
 mod fills;
 mod frame;
@@ -60,7 +61,7 @@ struct Outcome {
 }
 
 fn main() -> ExitCode {
-    if let Some(end) = whole() {
+    if let Some(end) = chance().or_else(whole) {
         return end;
     }
     let mut save = None;
@@ -211,6 +212,37 @@ fn whole() -> Option<ExitCode> {
         [list, folder, out] if run => whole::run(list, folder, out, &options),
         _ if fetch || run || touched => Err("this needs a list and a folder, and --whole one more for what comes out".into()),
         _ => return None,
+    };
+    Some(result.unwrap_or_else(|e| {
+        eprintln!("error: {e}");
+        ExitCode::FAILURE
+    }))
+}
+
+/// `--chance`, which draws its designs itself. See `chance.rs`.
+fn chance() -> Option<ExitCode> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    args.iter().find(|a| *a == "--chance")?;
+    let mut options = chance::Options { from: 1, count: 20, at_once: 2, limit: std::time::Duration::from_secs(900), keep: false };
+    let (mut folder, mut is_sum) = (None, false);
+    let mut args = args.iter();
+    while let Some(a) = args.next() {
+        let mut number = |or: u64| args.next().and_then(|n| n.parse().ok()).unwrap_or(or);
+        match a.as_str() {
+            "--chance" => {}
+            "--sum" => is_sum = true,
+            "--keep" => options.keep = true,
+            "--from" => options.from = number(1),
+            "--count" => options.count = number(20),
+            "--at-once" => options.at_once = number(2).max(1) as usize,
+            "--limit" => options.limit = std::time::Duration::from_secs(number(900)),
+            _ => folder = Some(Path::new(a)),
+        }
+    }
+    let result = match folder {
+        None => Err("this needs a folder for the designs".into()),
+        Some(f) if is_sum => chance::sum(f, &options),
+        Some(f) => chance::run(f, &options),
     };
     Some(result.unwrap_or_else(|e| {
         eprintln!("error: {e}");

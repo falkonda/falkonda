@@ -1444,6 +1444,7 @@ dependencies = [
 name = "ecad-compare"
 version = "0.2.0"
 dependencies = [
+ "ecad-blocks",
  "ecad-board",
  "ecad-connect",
  "ecad-drc",
