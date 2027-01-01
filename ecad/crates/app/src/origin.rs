@@ -516,6 +516,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Many, &[], &["Panel", "Panelize", "V-cut", "V-score", "Mouse bites", "Tabs", "Array", "Fiducials"]),
     (Command::Balance, &[], &["Copper balancing", "Copper thieving", "Thieving", "Copper balance", "Copper density", "Balance copper", "Warped board"]),
     (Command::Backdrill, &[], &["Back drilling", "Backdrill", "Backdrilling", "Via stubs", "Controlled depth drilling", "Counterbore"]),
+    (Command::Cost, &[], &["Cost", "Price", "Cheaper", "Save money", "Cost reduction", "Design for manufacturing", "DFM", "Fewer parts", "BOM consolidation", "Too expensive", "What makes this board dear"]),
     (Command::Probes, &[], &["Test probes", "Test pads", "In-circuit test", "ICT", "Flying probe", "Bed of nails", "Test coverage", "Testpoints"]),
     (Command::Probes, &[Altium], &["Testpoint Manager", "Assign Testpoints"]),
     (Command::Probes, &[OrCad], &["Testprep"]),

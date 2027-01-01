@@ -281,6 +281,7 @@ commands! {
 
     // Make
     Make "Fabrication files (Gerber)" "Ctrl M" Make Factory Board Parts "Copper, holes, mask and part places in one folder",
+    Cost "Cost check" "" Make Coins Board Parts "What makes the board dearer than it has to be, and one click for what does no harm",
     Buy "Bill of materials (BOM)" "" Make Buy Any Design "Parts to buy: what they cost, who has them, and lists to order by",
     Soldering "Interactive BOM" "" Make Soldering Board Parts "For soldering by hand: a page that shows where each part goes",
     Drawings "Fabrication drawings" "" Make Drawing Board Parts "For the board house and assembly: sizes, holes, layers and parts on paper",

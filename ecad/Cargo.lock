@@ -1059,6 +1059,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",

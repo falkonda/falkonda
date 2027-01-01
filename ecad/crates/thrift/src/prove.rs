@@ -260,7 +260,13 @@ impl Proof<'_> {
         let Some((after, note)) = best else {
             return Err(No::new(if notes.is_empty() { "Nothing was chosen".to_owned() } else { notes.join(". ") }));
         };
-        let words: Vec<String> = good.iter().map(|j| format!("{} {} {} now, not {}", ecad_table::short(&j.names), if j.names.len() == 1 { "is" } else { "are" }, j.to, j.from)).collect();
+        let words: Vec<String> = good.iter().map(|j| {
+            let names = ecad_table::short(&j.names);
+            match j.from == j.to {
+                true => format!("{names} {} like the others with {} now", if j.names.len() == 1 { "is" } else { "are" }, j.to),
+                false => format!("{names} {} {} now, not {}", if j.names.len() == 1 { "is" } else { "are" }, j.to, j.from),
+            }
+        }).collect();
         notes.splice(0..0, [checked(&after), note]);
         if self.design.is_none() {
             notes.push("No schematic was found. Change it there too, or the next update brings the old values back".to_owned());

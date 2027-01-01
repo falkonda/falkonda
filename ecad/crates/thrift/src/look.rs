@@ -1,7 +1,7 @@
 //! Looks at a board and says what of it costs more than it has to.
 
 use crate::price::{Prices, What};
-use crate::values::{Join, joins};
+use crate::values::{InPackages, Join, joins};
 use ecad_board::{Board, Layer, NetId, PadKind, ViaKind};
 use ecad_finish::{Factory, Film, Of, SPECIAL, Sort, Suits, suits};
 use ecad_geom::{MM, Nm, Rect};
@@ -133,6 +133,8 @@ pub struct Hint {
     pub text: String,
     /// What it is about, on the board.
     pub nodes: Vec<NodeId>,
+    /// Single things that it is about, one line for each.
+    pub rows: Vec<String>,
     pub step: Option<Step>,
     /// For one order, if anybody told a price.
     pub saves: Option<f64>,
@@ -145,8 +147,8 @@ pub struct Hint {
 
 impl Hint {
     fn new(kind: Kind, title: String, text: String) -> Hint {
-        let (nodes, joins) = (Vec::new(), Vec::new());
-        Hint { kind, title, text, nodes, step: None, saves: None, priced: None, joins, todo: Todo::Nothing }
+        let (nodes, joins, rows) = (Vec::new(), Vec::new(), Vec::new());
+        Hint { kind, title, text, nodes, rows, step: None, saves: None, priced: None, joins, todo: Todo::Nothing }
     }
 
     fn costs(mut self, prices: &Prices, what: What, count: usize) -> Hint {
@@ -203,12 +205,14 @@ pub fn look(board: &Board, design: Option<&Design>, factory: &Factory, prices: &
     hints.extend(side(board, prices));
     hints.extend(values(board, joins.same, Kind::Names, prices));
     hints.extend(values(board, joins.near, Kind::Values, prices));
-    hints.extend(joins.packages.into_iter().map(|(value, each)| packages(board, &value, &each, prices)));
+    hints.extend(packages(board, &joins.packages, prices));
     hints.extend(fine(board, factory, sort, suited.as_ref(), prices));
     hints.extend(layers(board, sort, prices));
     hints.extend(legs(board, &roles, prices));
     hints.extend(panel(board));
-    hints.sort_by(|a, b| b.saves.unwrap_or(-1.0).total_cmp(&a.saves.unwrap_or(-1.0)).then(a.kind.cmp(&b.kind)));
+    // Nobody told what these cost, but it is more than loading a kind of part.
+    let weight = |h: &Hint| h.saves.unwrap_or(if h.kind == Kind::Panel { 0.0 } else { 20.0 });
+    hints.sort_by(|a, b| weight(b).total_cmp(&weight(a)).then(a.kind.cmp(&b.kind)));
     let cannot = suited.map_or(Vec::new(), |s| s.no.into_iter().map(|p| p.text).collect());
     Ok(Found { hints, kinds: joins.kinds, cannot })
 }
@@ -236,12 +240,14 @@ fn holes(board: &Board, factory: &Factory, sort: Sort, prices: &Prices) -> Optio
     let mut names: Vec<String> = in_parts.iter().map(|p| p.0.to_owned()).collect();
     names.sort();
     names.dedup();
-    let help = match names.is_empty() {
+    names.retain(|n| !n.is_empty() && !n.ends_with('*') && !n.ends_with('?'));
+    let of = if names.is_empty() { "parts without a name".to_owned() } else { short(&names) };
+    let help = match in_parts.is_empty() {
         true => format!("Of {} on the board. The price goes by the smallest, so it only helps if all become {usual} mm.", count(all, "hole", "holes")),
         false => format!(
-            "{} of them are in the footprint of {}, and the price goes by the smallest hole. So first take a footprint there with holes of {usual} mm.",
+            "{} of them are in footprints of {}, and the price goes by the smallest hole. So first take a footprint there with holes of {usual} mm.",
             in_parts.len(),
-            short(&names)
+            of
         ),
     };
     let mut hint = Hint::new(Kind::Holes, title, help).costs(prices, What::SmallHoles, 1);
@@ -391,7 +397,11 @@ fn side(board: &Board, prices: &Prices) -> Option<Hint> {
     };
     let names: Vec<String> = few.iter().map(|f| f.reference().to_owned()).collect();
     let which = if few.len() > 1 && few.len() <= 12 { format!(" These are {}.", short(&names)) } else { String::new() };
-    let text = format!("The second side needs its own stencil and a second way through the oven.{which} If they all fit on the other side, or you solder them yourself, that is saved.");
+    let help = match few.len() > 20 {
+        true => "That is saved if all parts fit on one side, which needs a larger board.",
+        false => "If they all fit on the other side, or you solder them yourself, that is saved.",
+    };
+    let text = format!("The second side needs its own stencil and a second way through the oven.{which} {help}");
     let mut hint = Hint::new(Kind::Side, title, text).costs(prices, What::SecondSide, 1);
     hint.nodes = few.iter().map(|f| f.node).collect();
     Some(hint)
@@ -404,8 +414,8 @@ fn values(board: &Board, joins: Vec<Join>, kind: Kind, prices: &Prices) -> Optio
     let n = joins.len();
     let (title, text) = match kind {
         Kind::Names => (
-            format!("{} written in two ways", count(n, "value is", "values are")),
-            "For the factory each way is a part of its own. Written the same they are one.".to_owned(),
+            format!("{} on two lines of the parts list", count(n, "value is", "values are")),
+            "For the factory each line is a part of its own. Written the same, with the same fields, they are one.".to_owned(),
         ),
         _ => (
             format!("{} could go", count(n, "resistor value", "resistor values")),
@@ -418,16 +428,30 @@ fn values(board: &Board, joins: Vec<Join>, kind: Kind, prices: &Prices) -> Optio
     Some(hint)
 }
 
-fn packages(board: &Board, value: &str, each: &[(String, Vec<String>, Vec<usize>)], prices: &Prices) -> Hint {
-    let all: Vec<String> = each.iter().map(|(package, names, _)| format!("{} as {package}", short(names))).collect();
-    let text = format!("{}. With one package for all it is one kind of part. Tracks have to move for that, so choose it under Footprint.", all.join("; "));
-    let mut hint = Hint::new(Kind::Packages, format!("{value} in {} packages", each.len()), text).costs(prices, What::PartKind, each.len() - 1);
-    // The fewest are those to change.
-    let most = each.iter().map(|e| e.2.len()).max();
-    let stays = each.iter().position(|e| Some(e.2.len()) == most);
-    let others = each.iter().enumerate().filter(|(i, _)| Some(*i) != stays);
-    hint.nodes = others.flat_map(|(_, e)| &e.2).map(|&p| board.footprints[p].node).collect();
-    hint
+fn packages(board: &Board, all: &[InPackages], prices: &Prices) -> Option<Hint> {
+    let more: usize = all.iter().map(|v| v.each.len() - 1).sum();
+    if more == 0 {
+        return None;
+    }
+    let title = format!("{} in several packages", count(all.len(), "value is", "values are"));
+    let text = "With one package for all it is one kind of part. Keep the larger one where its voltage or its heat asks for it. Tracks have to move for a change, so choose it by hand under Footprint.";
+    let mut hint = Hint::new(Kind::Packages, title, text.to_owned()).costs(prices, What::PartKind, more);
+    for v in all {
+        let each: Vec<String> = v.each.iter().map(|e| format!("{} as {}", brief(&e.names), e.package)).collect();
+        hint.rows.push(format!("{}: {}", v.value, each.join("; ")));
+        // The fewest are those to change.
+        let most = v.each.iter().map(|e| e.parts.len()).max();
+        let stays = v.each.iter().position(|e| Some(e.parts.len()) == most);
+        let others = v.each.iter().enumerate().filter(|(i, _)| Some(*i) != stays);
+        hint.nodes.extend(others.flat_map(|(_, e)| &e.parts).map(|&p| board.footprints[p].node));
+    }
+    Some(hint)
+}
+
+/// Names of parts, or how many there are if nobody would read them all.
+fn brief(names: &[String]) -> String {
+    let all = short(names);
+    if all.len() <= 40 { all } else { format!("{} parts", names.len()) }
 }
 
 fn fine(board: &Board, factory: &Factory, sort: Sort, suited: Option<&Suits>, prices: &Prices) -> Option<Hint> {

@@ -145,7 +145,8 @@ fn line(h: &Hint, prices: &Prices) {
     if let Some(s) = &h.step {
         println!("    {}: {}", s.stage().words(), s.scale());
     }
+    h.rows.iter().for_each(|r| println!("    {r}"));
     for j in &h.joins {
-        println!("    {}: {} -> {}, as {}", ecad_table::short(&j.names), j.from, j.to, ecad_table::short(&j.like));
+        println!("    {}", j.words());
     }
 }

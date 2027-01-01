@@ -7,6 +7,7 @@ use ecad_fab::parts_lines;
 use ecad_roles::value::number;
 use ecad_roles::{Drawn, Kind, NetKind, PadRef, Roles};
 use ecad_schematic::{Design, PinKind};
+use ecad_table::short;
 use std::collections::BTreeMap;
 
 /// Parts that get the value of others, so that they become one kind.
@@ -23,6 +24,18 @@ pub struct Join {
     pub fields: Vec<(String, String)>,
     /// It was only written differently.
     pub is_same: bool,
+}
+
+impl Join {
+    /// What happens to these parts, in one line.
+    pub fn words(&self) -> String {
+        let (names, like) = (short(&self.names), short(&self.like));
+        if self.from != self.to {
+            return format!("{names}: {} becomes {}, as {like}", self.from, self.to);
+        }
+        let fields: Vec<&str> = self.fields.iter().map(|f| f.0.as_str()).collect();
+        format!("{names}: {}, gets the {} of {like}", self.from, fields.join(", "))
+    }
 }
 
 /// One line of the parts list, as far as its value is clear.
@@ -54,12 +67,23 @@ fn pure(kind: Kind, text: &str) -> Option<f64> {
     value.filter(|_| is_clear && !is_odd && text.split(' ').filter(|w| w.starts_with(|c: char| c.is_ascii_digit())).count() == 1)
 }
 
+/// The package of a part without what only its pads are about. The same part fits on all of them.
+fn body(name: &str) -> &str {
+    let end = ["_Pad", "_HandSolder"].iter().filter_map(|w| name.find(w)).min();
+    &name[..end.unwrap_or(name.len())]
+}
+
+/// What sort of part it is by the name of its package: `C` or `CP`. `None` for several in one.
+fn family(package: &str) -> Option<&str> {
+    (!package.contains("Array")).then(|| package.split('_').next().unwrap_or(package))
+}
+
 fn sorts<'a>(board: &'a Board, roles: &Roles) -> (Vec<&'a str>, Vec<Sort>) {
     let (fields, lines) = parts_lines(board);
     let sort = |l: ecad_fab::PartsLine<'_>| {
         let kind = roles.parts[*l.of.first()?].kind;
         let value = pure(kind, &l.value)?;
-        let package = board.footprints[l.of[0]].lib_id.clone();
+        let package = body(l.package).to_owned();
         Some(Sort { value, parts: l.of, names: l.references, text: l.value, package, kind, more: l.more })
     };
     (fields, lines.into_iter().filter_map(sort).collect())
@@ -191,12 +215,24 @@ fn fields_to(fields: &[&str], from: &Sort, to: &Sort, is_same: bool) -> Option<V
     Some(out)
 }
 
+/// The parts of a value with the same package.
+pub(crate) struct Packed {
+    pub package: String,
+    pub names: Vec<String>,
+    pub parts: Vec<usize>,
+}
+
+/// A value that is there in several packages.
+pub(crate) struct InPackages {
+    pub value: String,
+    pub each: Vec<Packed>,
+}
+
 pub(crate) struct Joins {
     /// Written differently, but the same.
     pub same: Vec<Join>,
     pub near: Vec<Join>,
-    /// A value in several packages: what it is, and the parts for each package.
-    pub packages: Vec<(String, Vec<(String, Vec<String>, Vec<usize>)>)>,
+    pub packages: Vec<InPackages>,
     /// How many kinds of parts there are.
     pub kinds: usize,
 }
@@ -231,17 +267,21 @@ pub(crate) fn joins(board: &Board, design: Option<&Design>) -> Joins {
     }
     let mut packages: BTreeMap<(String, String), Vec<&Sort>> = BTreeMap::new();
     for s in &kept {
-        packages.entry((format!("{:?}", s.kind), format!("{:.4e}", s.value))).or_default().push(s);
+        let Some(family) = family(&s.package) else { continue };
+        packages.entry((format!("{:?} {family}", s.kind), format!("{:.4e}", s.value))).or_default().push(s);
     }
     let packages = packages.into_values().filter_map(|all| {
-        let mut each: Vec<(String, Vec<String>, Vec<usize>)> = Vec::new();
+        let mut each: Vec<Packed> = Vec::new();
         for s in &all {
-            let package = s.package.rsplit(':').next().unwrap_or("").to_owned();
-            if each.iter().all(|e| e.0 != package) {
-                each.push((package, s.names.clone(), s.parts.clone()));
+            match each.iter_mut().find(|e| e.package == s.package) {
+                Some(e) => {
+                    e.names.extend(s.names.iter().cloned());
+                    e.parts.extend(&s.parts);
+                }
+                None => each.push(Packed { package: s.package.clone(), names: s.names.clone(), parts: s.parts.clone() }),
             }
         }
-        (each.len() > 1).then(|| (all[0].text.clone(), each))
+        (each.len() > 1).then(|| InPackages { value: all[0].text.clone(), each })
     });
     let packages = packages.collect();
 
