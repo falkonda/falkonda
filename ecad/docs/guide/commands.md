@@ -241,6 +241,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. |
 | `ecad ages BOARD` | what wears out first, and when. |
 | `ecad battery BOARD` | how many days a battery lasts with the real program, and what would help; `--battery "LiPo 1200 mAh"`, `--program FILE`. *After 0.8.0* |
+| `ecad program SCHEMATIC rust` | the first program for the board, with its pins and addresses: `arduino`, `micropython`, `rust`, `zephyr` or `all`; without one it only shows the pins. *After 0.8.0* |
 | `ecad first BOARD` | the first switch-on of the real board: where to measure, and what is broken |
 | `ecad measured FILE` | what an oscilloscope or logic analyser saved, with its buses as text; `--measured FILE` after `ecad live`, `simulate` or `first` lays it over the simulation. *After 0.8.0* |
 

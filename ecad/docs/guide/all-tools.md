@@ -220,6 +220,7 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | **Copper balancing** |  | Dots where a layer has too little copper, so that the board stays flat. |
 | **Backdrilling** |  | Finds holes whose unused ends harm fast signals, and has those drilled away. |
 | **Test points** |  | Spots that needles can touch, and a frame to print that tests your boards. |
+| **Generate code** |  | The first program for your processor: its pins, and a loop that tries each part. *After 0.8.0* |
 | **Export STEP** |  | The board with all parts, for whoever draws its case |
 | **Export 3D PDF** |  | For somebody without a program for boards: they turn it in Acrobat. |
 | **Board bring-up** | `Shift F10` | Your real board is here: where to measure, and what is broken |

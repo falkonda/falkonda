@@ -70,6 +70,28 @@ says. Two of these chips on one board find each other. Pairing doesn't work yet.
 **What this is good for:** you can write and test the whole program while the board is still at the factory. When the parcel comes, it works on the first
 evening.
 
+## The first program
+
+*Comes after 0.8.0.*
+
+Your schematic knows already what each pin does. **Generate code** (in the list of *Make*, or a right click on the processor) writes a
+program from it: each pin with the name of its net, lamps, buttons and voltages set up, the chips on the buses with their addresses, and a
+loop that tries every part once and says what it finds.
+
+![The pins of the board, and the program in MicroPython](../pictures/first-program.webp)
+
+- **Arduino**, **MicroPython** or **Rust** (`embedded-hal`), and for **Zephyr** an overlay with the pins and parts. Below stands step by step how it gets
+  onto the board.
+- The program is yours. When the schematic changes, call it again: only the file with the pins is made anew. If you wrote
+  into that one too, yours is kept beside it.
+- A pin that can't do what its net asks for, such as `SDA` on a pin without I²C, is told and left out. Better now than on the finished board.
+- The program in MicroPython runs on the simulated board at once: **Try it on the simulated board**. The others do once they are built.
+
+It knows STM32, RP2040, RP2350, ESP32 (also S2, S3, C2, C3, C6 and H2), nRF52832, nRF52840 and ATmega328, and how to talk to about 160 usual sensors and
+displays. Of other chips it tells the address.
+
+As a command: `ecad program board.kicad_sch` shows the pins, `ecad program board.kicad_sch rust` writes the files into the folder `firmware`.
+
 ## A circuit, before there is a board
 
 ![A filter, its circuit above and how it damps below](../pictures/circuit-plots.webp)
