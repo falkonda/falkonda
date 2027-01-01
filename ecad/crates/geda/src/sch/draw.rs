@@ -19,7 +19,7 @@ pub fn unit(p: Pt) -> Pt {
 /// How high letters are, for a size in points.
 pub fn size(points: i32) -> Nm {
     // A capital letter takes seven tenths of the size of its font. Half a grid is the least KiCad moves by.
-    ((f64::from(points.clamp(1, 400)) * 180_000.0 / 12_700.0).round() as Nm * 12_700).max(254_000)
+    ((f64::from(points.clamp(1, 400)) * 300_000.0 / 12_700.0).round() as Nm * 12_700).max(254_000)
 }
 
 /// Bars are between `\_` and `\_`.

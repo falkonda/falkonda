@@ -13,7 +13,25 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 /// KiCad's grid.
 const GRID: Nm = 50 * MIL;
 /// How far supply pins are from each other, with room for the names of their nets.
-pub const PITCH: Nm = 100 * MIL;
+pub const PITCH: Nm = 200 * MIL;
+
+/// How far a text begins behind the inner end of a pin, in mils.
+fn gap(n: &Note, at: Pt, end: Pt) -> i32 {
+    let way = end - at;
+    let along = |p: Pt| {
+        let d = p - at;
+        if way.x.abs() >= way.y.abs() { d.x * way.x.signum() } else { d.y * way.y.signum() }
+    };
+    let (wide, high) = (n.shown().chars().count() as i32 * n.size * 10, n.size * 13);
+    let turned = |x: i32, y: i32| match n.angle.rem_euclid(360) {
+        90 => pt(-y, x),
+        180 => pt(-x, -y),
+        270 => pt(y, -x),
+        _ => pt(x, y),
+    };
+    let from = n.at - turned(wide * (n.align / 3) / 2, high * (n.align % 3) / 2);
+    along(from).min(along(from + turned(wide, high))) - along(end)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pin {
@@ -28,6 +46,10 @@ pub struct Pin {
     /// How large its name and number are written, if they are.
     label_size: Option<i32>,
     number_size: Option<i32>,
+    /// Its number stands inside, where others have the name.
+    is_inside: bool,
+    /// How far what stands inside is from the pin.
+    gap: Option<i32>,
 }
 
 /// A symbol as its file has it.
@@ -90,7 +112,11 @@ impl Drawing {
                     let place = o.value("pinseq").and_then(|v| v.trim().parse().ok()).or(old.as_ref().map(|o| o.0)).unwrap_or(out.pins.len() + 1);
                     let number = o.value("pinnumber").map(|v| v.trim().to_owned()).or(old.map(|o| o.1)).filter(|n| !n.is_empty() && n != "?").unwrap_or_else(|| place.to_string());
                     let word = o.value("pintype").unwrap_or_default().trim().to_ascii_lowercase();
+                    let shown = |name: &str| o.note(name).filter(|n| n.visible).map(|n| gap(n, *at, *end));
+                    let (name, inside) = (shown("pinlabel"), shown("pinnumber").filter(|g| *g >= 0));
                     out.pins.push(Pin {
+                        is_inside: name.is_none() && inside.is_some(),
+                        gap: name.or(inside),
                         at: *at,
                         end: *end,
                         number,
@@ -244,44 +270,102 @@ fn number(k: &mut Kind, own: usize, uses: &HashMap<String, BTreeSet<(usize, u32)
 
 /// Where the pins of symbols are that nobody has: where wires end beside them.
 fn guesses(shelf: &Shelf, sheets: &[&Sheet]) -> BTreeMap<usize, Vec<Pt>> {
-    const FAR: i64 = 2_500;
-    let mut all: BTreeMap<usize, (usize, BTreeMap<(i32, i32), usize>)> = BTreeMap::new();
-    for sheet in sheets {
+    const NEAR: i64 = 1_500;
+    const FAR: i64 = 4_000;
+    /// A symbol on a page with the space that it takes as far as that is known.
+    struct Use<'a> {
+        part: &'a Part,
+        kind: usize,
+        page: usize,
+        space: (Pt, Pt),
+        pins: Vec<Pt>,
+    }
+    let grown = |(a, b): (Pt, Pt), q: Pt| (pt(a.x.min(q.x), a.y.min(q.y)), pt(b.x.max(q.x), b.y.max(q.y)));
+    let mut uses: Vec<Use> = Vec::new();
+    let mut ends: Vec<(usize, Pt)> = Vec::new();
+    for (page, sheet) in sheets.iter().enumerate() {
         let mut pins: HashSet<Pt> = HashSet::new();
-        let mut unknown: Vec<(&Part, usize)> = Vec::new();
+        let before = uses.len();
         for o in &sheet.objects {
-            let Thing::Part(p) = &o.thing else { continue };
-            let i = shelf.of(p);
-            match shelf.kinds[i].origin {
-                Origin::Unknown => unknown.push((p, i)),
-                _ => pins.extend(shelf.kinds[i].drawing.pins.iter().map(|pin| p.place(pin.at))),
+            let Thing::Part(part) = &o.thing else { continue };
+            let kind = shelf.of(part);
+            match shelf.kinds[kind].origin {
+                Origin::Unknown if usual::is_title(&part.name) => {}
+                Origin::Unknown => {
+                    // The drawing is mostly between its place and its names.
+                    let space = o.notes.iter().filter(|n| n.visible).fold((part.at, part.at), |s, n| grown(s, n.at));
+                    uses.push(Use { part, kind, page, space, pins: Vec::new() });
+                }
+                _ => pins.extend(shelf.kinds[kind].drawing.pins.iter().map(|pin| part.place(pin.at))),
             }
         }
-        unknown.iter().for_each(|(_, i)| all.entry(*i).or_default().0 += 1);
-        unknown.retain(|(p, _)| !usual::is_title(&p.name));
-        if unknown.is_empty() {
+        if uses.len() == before {
             continue;
         }
-        let wires: Vec<(Pt, Pt)> = sheet.objects.iter().filter_map(|o| if let Thing::Net(a, b) = o.thing { Some((a, b)) } else { None }).collect();
-        let buses: Vec<(Pt, Pt)> = sheet.objects.iter().filter_map(|o| if let Thing::Bus(a, b) = o.thing { Some((a, b)) } else { None }).collect();
+        let of = |is_bus: bool| -> Vec<(Pt, Pt)> {
+            let all = sheet.objects.iter().filter_map(|o| match o.thing {
+                Thing::Net(a, b) if !is_bus => Some((a, b)),
+                Thing::Bus(a, b) if is_bus => Some((a, b)),
+                _ => None,
+            });
+            all.collect()
+        };
+        let (wires, buses) = (of(false), of(true));
         for end in wires.iter().flat_map(|w| [w.0, w.1]).filter(|p| !pins.contains(p)) {
             // A bus that ends at the same place is drawn over the wire.
             let is_loose = wires.iter().filter(|w| super::nets::is_on(end, **w)).count() == 1 && !buses.iter().any(|w| super::nets::is_on(end, *w) && end != w.0 && end != w.1);
-            if !is_loose {
-                continue;
+            if is_loose && !ends.contains(&(page, end)) {
+                ends.push((page, end));
             }
-            let far = |p: &Part| {
-                let d = end - p.at;
-                i64::from(d.x.abs()).max(i64::from(d.y.abs()))
-            };
-            let Some((p, i)) = unknown.iter().min_by_key(|u| far(u.0)).filter(|u| far(u.0) <= FAR) else { continue };
-            let own = p.turn().back().apply(end - p.at);
-            *all.get_mut(i).expect("it was just added").1.entry((own.x, own.y)).or_default() += 1;
+        }
+    }
+    let own = |u: &Use, end: Pt| u.part.turn().back().apply(end - u.part.at);
+    let to = |d: Pt| i64::from(d.x.abs()) + i64::from(d.y.abs());
+    // What stands often has wires at the same places nearly each time. The most common come first.
+    let mut kinds: BTreeMap<usize, usize> = BTreeMap::new();
+    uses.iter().for_each(|u| *kinds.entry(u.kind).or_default() += 1);
+    let mut order: Vec<(usize, usize)> = kinds.iter().map(|(k, n)| (*n, *k)).filter(|o| o.0 >= 3).collect();
+    order.sort_by_key(|o| std::cmp::Reverse(*o));
+    for (count, kind) in order {
+        let mut votes: BTreeMap<(i32, i32), usize> = BTreeMap::new();
+        for u in uses.iter().filter(|u| u.kind == kind) {
+            for (_, end) in ends.iter().filter(|e| e.0 == u.page && to(e.1 - u.part.at) <= NEAR) {
+                let p = own(u, *end);
+                *votes.entry((p.x, p.y)).or_default() += 1;
+            }
+        }
+        votes.retain(|_, n| *n >= 3 && *n * 3 >= count);
+        for u in uses.iter_mut().filter(|u| u.kind == kind) {
+            ends.retain(|(page, end)| {
+                let p = own(u, *end);
+                let is_own = *page == u.page && votes.contains_key(&(p.x, p.y));
+                if is_own {
+                    u.space = grown(u.space, *end);
+                    u.pins.push(*end);
+                }
+                !is_own
+            });
+        }
+    }
+    // The rest goes to the nearest, which grows with each.
+    loop {
+        let far = |u: &Use, end: Pt| (to(end - pt(end.x.clamp(u.space.0.x, u.space.1.x), end.y.clamp(u.space.0.y, u.space.1.y))), to(end - u.part.at));
+        let all = ends.iter().enumerate().flat_map(|(e, (page, end))| uses.iter().enumerate().filter(move |(_, u)| u.page == *page).map(move |(i, u)| (far(u, *end), e, i)));
+        let Some((_, e, i)) = all.min().filter(|m| m.0.0 <= FAR) else { break };
+        let (_, end) = ends.swap_remove(e);
+        uses[i].space = grown(uses[i].space, end);
+        uses[i].pins.push(end);
+    }
+    let mut found: BTreeMap<usize, BTreeMap<(i32, i32), usize>> = kinds.keys().map(|k| (*k, BTreeMap::new())).collect();
+    for u in &uses {
+        for end in &u.pins {
+            let p = own(u, *end);
+            *found.entry(u.kind).or_default().entry((p.x, p.y)).or_default() += 1;
         }
     }
     // Of several uses, some have to agree.
-    let most = |(uses, places): (usize, BTreeMap<(i32, i32), usize>)| places.into_iter().filter(|(_, n)| n * 3 >= uses).map(|((x, y), _)| pt(x, y)).collect();
-    all.into_iter().map(|(i, found)| (i, most(found))).collect()
+    let most = |kind: usize, places: BTreeMap<(i32, i32), usize>| places.into_iter().filter(|(_, n)| n * 3 >= kinds[&kind]).map(|((x, y), _)| pt(x, y)).collect();
+    found.into_iter().map(|(kind, places)| (kind, most(kind, places))).collect()
 }
 
 /// A box with a line to each pin. Signs for ground and the like are known by their names.
@@ -305,13 +389,26 @@ fn boxed(name: &str, places: &[Pt]) -> Drawing {
     if b.y - a.y < 200 {
         (a.y, b.y) = ((a.y + b.y) / 2 - 100, (a.y + b.y) / 2 + 100);
     }
-    let mut out = vec![Object { thing: Thing::Box(a, b, Look { width: 10, ..Look::default() }), notes: Vec::new() }];
+    let sign = usual::sign(name).filter(|_| places.len() == 1);
+    let look = Look { width: 10, ..Look::default() };
+    let line = |from: Pt, to: Pt| Object { thing: Thing::Line(from, to, look), notes: Vec::new() };
+    let mut out = match &sign {
+        // Ground hangs below its pin and supplies stand above it.
+        Some(net) if net.to_ascii_uppercase().contains("GND") => {
+            [(100, 100), (60, 140), (20, 180)].map(|(half, down)| line(pt(first.x - half, first.y + down), pt(first.x + half, first.y + down))).into()
+        }
+        Some(net) => vec![line(pt(first.x - 100, first.y - 100), pt(first.x + 100, first.y - 100)), text(net.to_string(), pt(first.x - 100, first.y - 120))],
+        None => vec![Object { thing: Thing::Box(a, b, look), notes: Vec::new() }],
+    };
     for (i, p) in places.iter().enumerate() {
-        let near = pt(p.x.clamp(a.x, b.x), p.y.clamp(a.y, b.y));
-        let number = Note { visible: true, show: 1, size: 8, text: format!("pinnumber={}", i + 1), at: *p, ..Note::default() };
+        let near = match &sign {
+            Some(net) => *p + pt(0, if net.to_ascii_uppercase().contains("GND") { 100 } else { -100 }),
+            None => pt(p.x.clamp(a.x, b.x), p.y.clamp(a.y, b.y)),
+        };
+        let number = Note { visible: sign.is_none(), show: 1, size: 8, text: format!("pinnumber={}", i + 1), at: *p, ..Note::default() };
         out.push(Object { thing: Thing::Pin(*p, near), notes: vec![number] });
     }
-    if let (Some(net), 1) = (usual::sign(name), places.len()) {
+    if let Some(net) = sign {
         out.push(text(format!("net={net}:1"), a));
     }
     Drawing::new(out)
@@ -375,7 +472,8 @@ fn things(d: &Drawing, slot: u32) -> Vec<SymbolThing> {
         if !is_straight {
             out.push(SymbolThing::Figure(Figure { shape: Shape::Lines(vec![unit(p.at), unit(p.end)]), pen: Pen::default(), paint: Paint::None }));
         }
-        let name = draw::words(&p.label);
+        let name = if p.is_inside { String::new() } else { draw::words(&p.label) };
+        let number_size = p.number_size.map_or(0, draw::size);
         out.push(SymbolThing::Pin(schematic::Pin {
             name: if name.is_empty() { number.clone() } else { name },
             number: letters::plain(&number),
@@ -385,8 +483,8 @@ fn things(d: &Drawing, slot: u32) -> Vec<SymbolThing> {
             way,
             length: if is_straight { long(line.x.abs().max(line.y.abs())) } else { 0 },
             hidden: false,
-            name_size: p.label_size.filter(|_| !p.label.is_empty()).map_or(0, draw::size),
-            number_size: p.number_size.map_or(0, draw::size),
+            name_size: if p.is_inside { number_size } else { p.label_size.filter(|_| !p.label.is_empty()).map_or(0, draw::size) },
+            number_size: if p.is_inside { 0 } else { number_size },
         }));
     }
     out
@@ -448,7 +546,11 @@ pub fn symbol(kinds: &[&Kind], hidden: &[(String, String)]) -> Made {
     }
     let d = &first.drawing;
     let name = kinds.iter().map(|k| k.name.as_str()).collect::<Vec<_>>().join("+");
-    let mut out = Symbol { name: file_name(&name), units: count.max(1), name_offset: Some(40 * MIL), unit_names: names, items, ..Symbol::default() };
+    // KiCad has one distance for all pins.
+    let mut gaps: Vec<i32> = kinds.iter().flat_map(|k| k.drawing.pins.iter().filter_map(|p| p.gap)).collect();
+    gaps.sort_unstable();
+    let gap = gaps.get(gaps.len() / 2).map_or(40, |g| (*g).clamp(10, 2_000) / 10 * 10);
+    let mut out = Symbol { name: file_name(&name), units: count.max(1), name_offset: Some(gap * MIL), unit_names: names, items, ..Symbol::default() };
     let value = [d.value("value"), d.value("device"), &first.name].into_iter().find(|v| !v.trim().is_empty() && *v != "none").unwrap_or_default();
     out.description = draw::words(d.value("description"));
     out.fields = vec![

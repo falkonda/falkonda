@@ -703,7 +703,11 @@ impl<'a, 'b> Drawer<'a, 'b> {
             });
             match is_own {
                 true => put(&mut out[i], n, &own, Turn::NONE),
-                false => put(&mut out[i], n, &symbol, p.turn()),
+                // gEDA takes what a symbol says over to the part, or doesn't show it.
+                false => {
+                    put(&mut out[i], n, &symbol, p.turn());
+                    out[i].hidden = true;
+                }
             }
             if i < 5 {
                 out[i].show_name = false;
@@ -879,13 +883,14 @@ impl<'a, 'b> Drawer<'a, 'b> {
                 f.at = at + pt(PITCH, -GRID);
                 f.vertical = false;
                 (f.style.h_align, f.style.v_align) = (HAlign::Left, VAlign::Bottom);
+                f.style.size = pt(draw::size(8), draw::size(8));
             }
             let placed = Placed { symbol, unit, style: 1, at, turn: Turn::NONE };
             let key = self.to.add(if name.is_empty() { "part" } else { &name }, placed, fields).key.clone();
             for (k, (by, net, number)) in pins.iter().enumerate() {
-                let style = TextStyle::default();
+                let style = TextStyle { size: pt(draw::size(8), draw::size(8)), ..TextStyle::default() };
                 self.to.port(&Port { kind: LabelKind::Global, name: net_name(net), at: at + *by, way: Way::Left, direction: Direction::Passive, style });
-                row = row.max((k as Nm + 1) * PITCH);
+                row = row.max((k as Nm + 1) * shelf::PITCH);
                 let _ = (&key, number);
             }
             x += 14 * GRID;
@@ -945,7 +950,7 @@ impl<'a, 'b> Drawer<'a, 'b> {
                 let at = if a.x == b.x || a.y == b.y { self.at(at) } else { from };
                 let back = style.h_align == HAlign::Right;
                 (style.h_align, style.v_align) = (HAlign::Left, VAlign::Bottom);
-                style.size = pt(style.size.y.min(1_800_000), style.size.y.min(1_800_000));
+
                 let way = match (is_level, back) {
                     (true, false) => Way::Right,
                     (true, true) => Way::Left,
