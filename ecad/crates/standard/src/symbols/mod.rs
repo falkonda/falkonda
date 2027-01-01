@@ -95,6 +95,21 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: named::read(include_str!("led.txt")),
         },
         Symbols {
+            name: "Converter_DCDC",
+            description: "Ready converters from one voltage to another",
+            symbols: table::read(include_str!("converter_dcdc.txt")),
+        },
+        Symbols {
+            name: "Converter_DCDC_Isolated",
+            description: "Ready converters whose output is isolated from the input",
+            symbols: table::read(include_str!("converter_dcdc_isolated.txt")),
+        },
+        Symbols {
+            name: "Regulator_Switching",
+            description: "Switching voltage regulators by their order numbers",
+            symbols: table::read(include_str!("regulator_switching.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),
