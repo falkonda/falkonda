@@ -1670,6 +1670,9 @@ dependencies = [
 [[package]]
 name = "ecad-chips"
 version = "0.2.0"
+dependencies = [
+ "ecad-say",
+]
 
 [[package]]
 name = "ecad-classes"
