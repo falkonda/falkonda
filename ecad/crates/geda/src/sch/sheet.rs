@@ -55,6 +55,9 @@ struct Real {
     kinds: Vec<usize>,
     /// Nets for pins that are in no drawing, and for those that are.
     nets: BTreeMap<String, String>,
+    /// What the first of its drawings says: its value and its footprint.
+    value: String,
+    footprint: String,
     /// The page where its supply pins go.
     page: usize,
 }
@@ -318,6 +321,15 @@ impl<'a> Design<'a> {
                             real.kinds.push(index);
                             real.kinds.len() - 1
                         });
+                        if !name.is_empty() {
+                            let say = |to: &mut String, name: &str| {
+                                if to.is_empty() {
+                                    o.value(name).unwrap_or_default().trim().clone_into(to);
+                                }
+                            };
+                            say(&mut real.value, "value");
+                            say(&mut real.footprint, "footprint");
+                        }
                         // What the part says goes before what its symbol does.
                         for (net, pins) in shelf::nets(&o.notes) {
                             pins.into_iter().for_each(|p| _ = real.nets.insert(p, net.clone()));
@@ -369,12 +381,14 @@ impl<'a> Design<'a> {
                 if *first == own {
                     continue;
                 }
-                let (name, kinds, nets) = (self.reals[real].name.clone(), vec![self.reals[real].kinds[which]], self.reals[real].nets.clone());
+                let first = &self.reals[real];
+                let (name, kinds, nets) = (first.name.clone(), vec![first.kinds[which]], first.nets.clone());
+                let (value, footprint) = (first.value.clone(), first.footprint.clone());
                 let start = name.trim_end_matches(|c: char| c.is_ascii_digit());
                 let free = |n: &String| !self.reals.iter().any(|r| r.name.eq_ignore_ascii_case(n));
                 let new = (1..).map(|n| format!("{start}{n}")).find(free).unwrap_or_default();
                 self.twins.push((name, new.clone()));
-                self.reals.push(Real { name: new, kinds, nets, page });
+                self.reals.push(Real { name: new, kinds, nets, value, footprint, page });
                 self.roles[page].insert(k, Role::Real(self.reals.len() - 1, 0, slot));
             }
         }
@@ -659,9 +673,18 @@ impl<'a, 'b> Drawer<'a, 'b> {
     }
 
     /// What is written beside a part and in its list.
-    fn fields(&self, name: &str, o: &Object, p: &Part, kind: &Kind) -> Vec<Field> {
+    fn fields(&self, real: &Real, o: &Object, p: &Part, kind: &Kind) -> Vec<Field> {
         let d = &kind.drawing;
-        let of = |name: &str| o.value(name).unwrap_or_else(|| d.value(name)).trim();
+        let name = real.name.as_str();
+        let of = |name: &str| {
+            // Other drawings of the same part may say what this one doesn't.
+            let shared = match name {
+                "value" => real.value.as_str(),
+                "footprint" => real.footprint.as_str(),
+                _ => "",
+            };
+            o.value(name).or(Some(shared).filter(|s| !s.is_empty())).unwrap_or_else(|| d.value(name)).trim()
+        };
         let name = match name {
             "" => format!("{}?", d.value("refdes").trim_end_matches(['?', ' ']).split(|c: char| c.is_ascii_digit()).next().filter(|s| !s.is_empty()).unwrap_or("U")),
             name => name.to_owned(),
@@ -828,7 +851,7 @@ impl<'a, 'b> Drawer<'a, 'b> {
         let (symbol, made) = &self.made[real];
         let unit = made.units[which].get(&slot).copied().unwrap_or(1);
         let name = self.d.reals[real].name.clone();
-        let fields = self.fields(&name, o, p, kind);
+        let fields = self.fields(&self.d.reals[real], o, p, kind);
         let id = if name.is_empty() { "part" } else { &name };
         let placed = Placed { symbol: *symbol, unit, style: 1, at: self.at(p.at), turn: p.turn() };
         let part = self.to.add(id, placed, fields);

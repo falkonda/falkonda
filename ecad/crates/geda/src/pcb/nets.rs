@@ -36,7 +36,11 @@ pub fn read(root: &[Item], board: &mut Board, report: &mut Report) -> Vec<NetCla
         names.push((name, n.text(1)));
     }
     let found = board.find_nets();
-    if names.is_empty() {
+    let is_of_board = |f: &ecad_import::board::Footprint| f.pads.iter().any(|p| of.contains_key(&(f.reference(), p.number.as_str())));
+    if !board.footprints.iter().any(is_of_board) {
+        if !names.is_empty() {
+            report.item(Level::Lost, "The list of nets of the file names no pin of the board, so it can't be used", format!("{} nets", names.len()));
+        }
         if found > 0 {
             report.item(Level::Changed, "The file has no list of nets. What copper joins is one net now, with a name like Net-(R1-Pad1)", format!("{found} nets"));
         }

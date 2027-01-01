@@ -234,8 +234,9 @@ impl Shelf {
             let text = format!("Symbols that are neither in the file, beside it nor known here. They are boxes with pins where wires end, so check them. With {PROGRAM} or Lepton EDA on this computer, or the .sym file beside the schematic, they come in as they are");
             report.item(Level::Changed, text, &k.name);
         }
-        if out.kinds.iter().any(|k| k.origin == Origin::Usual) {
-            report.add(Level::Info, format!("{PROGRAM} is not on this computer, so its most common symbols are drawn as they are here, with their pins in the same places"));
+        for k in out.kinds.iter().filter(|k| k.origin == Origin::Usual) {
+            let text = format!("Common symbols of {PROGRAM} that are neither beside the file nor on this computer. They are drawn as they are known here, with their pins in the same places");
+            report.item(Level::Info, text, &k.name);
         }
         out
     }
