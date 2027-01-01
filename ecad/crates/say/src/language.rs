@@ -179,6 +179,9 @@ impl Language {
                     let words = words.split(',').map(|w| w.trim().to_owned()).filter(|w| !w.is_empty());
                     self.usual.insert(key.0, words.collect());
                 }
+                What::Text((key, _), _, text) if text.contains(" + ") && !key.contains('+') => {
+                    fault("words to search by belong into a line of their own, with + in front".to_owned());
+                }
                 What::Text((key, sense), by, text) => match fitting(&key, &text.replace("\\n", "\n"), self.plural) {
                     Ok(forms) => {
                         let all = self.texts.entry(key).or_default();

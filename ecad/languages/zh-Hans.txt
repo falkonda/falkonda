@@ -17212,3892 +17212,3892 @@ A rule or a wish allows no tracks or vias where it would need them
 ~ 某条规则或要求在必需的位置禁止了走线或过孔
 
 Not found in the time
-?
+~ 在时间内没有找到
 
 No way was found past the other tracks
-?
+~ 没有找到绕过其他走线的路径
 
 a part without a name.{1}
-?
+~ 一个没有位号的元件。{1}
 
 {1} joins its pads {2} and {last} with copper of its own, but isn't marked as a net tie. So every check calls it a short circuit, and the tracks to it as well. If that is meant, mark it as a net tie
-?
+~ {1} 用自身的铜连接它的焊盘 {2} 和 {last}，却没有标记为网络结点。因此所有检查都把它以及通往它的走线报告为短路。如果这是有意的，请把它标记为网络结点
 
 # ---- short
 
 others
-?
+~ 其他
 
 The board is too full for vias that all go through it
-?
+~ 电路板太满，放不下全部贯穿整板的过孔
 
 {n} connection has no room for vias through the whole board|{n} connections have no room for vias through the whole board
-?
+~ {n} 条连接没有空间使用贯穿整板的过孔
 
 {what} ({1})
-?
+~ {what} ({1})
 
 {vias} via ends inside it|{vias} vias end inside it
-?
+~ {vias} 个过孔止于板内
 
 {what}, so {how}
-?
+~ {what}，所以 {how}
 
 {vias} via ends inside the board, where one through all of it had no room.|{vias} vias end inside the board, where one through all of it had no room.
-?
+~ {vias} 个过孔止于板内，因为那里放不下贯穿整板的过孔。
 
 # ---- wishes
 
 No part is called {name}
-?
+~ 没有名为 {name} 的元件
 
 {1}: {part} should be like NET: In1.Cu In2.Cu
-?
+~ {1}：{part} 应类似 NET: In1.Cu In2.Cu
 
 {1}: {part} should be like F.Cu across
-?
+~ {1}：{part} 应类似 F.Cu across
 
 {1}: {part} should be like NET: 1.5 mm
-?
+~ {1}：{part} 应类似 NET: 1.5 mm
 
 {1}: {text} should be a length in millimetres
-?
+~ {1}：{text} 应为以毫米为单位的长度
 
 {1}: {text} should be yes or no
-?
+~ {1}：{text} 应为 yes 或 no
 
 {1}: {b} should be like no, most 2, at U1 U3 or in 10 20 40 50
-?
+~ {1}：{b} 应类似 no、most 2、at U1 U3 或 in 10 20 40 50
 
 No net and no net class is called {name}
-?
+~ 没有名为 {name} 的网络或网络类
 
 No copper layer is called {name}
-?
+~ 没有名为 {name} 的铜层
 
 one more connection stays open|{n} more connections stay open
-?
+~ 多出 {n} 条未布通的连接
 
 tracks are {1} mm longer in all
-?
+~ 走线总长增加 {1} mm
 
 there is one more via|there are {n} more vias
-?
+~ 多出 {n} 个过孔
 
 The wishes cost nothing
-?
+~ 这些要求没有代价
 
 The wishes cost something: {1}
-?
+~ 这些要求有代价：{1}
 
 # ---- dots
 
 Spread the copper evenly
-?
+~ 使铜均匀分布
 
 # ---- lib
 
 which is little
-?
+~ 偏少
 
 much less than {1} on the other side
-?
+~ 比另一面的 {1} 少得多
 
 but {1} % of the board has hardly any
-?
+~ 但电路板的 {1} % 几乎没有铜
 
 which is a lot
-?
+~ 偏多
 
 # ---- shifts
 
 Mistakes in simulation
-?
+~ 仿真中的错误
 
 Voltages and currents
-?
+~ 电压和电流
 
 When it is plugged in
-?
+~ 插上电源时
 
 What shines and swings
-?
+~ 发光和振荡的部分
 
 Heat
-?
+~ 发热
 
 What parts bear
-?
+~ 元件承受的负荷
 
 Noise on supplies
-?
+~ 电源噪声
 
 Fast signals
-?
+~ 高速信号
 
 a net
-?
+~ 一个网络
 
 Happens in normal use now
-?
+~ 现在正常使用时就会发生
 
 Only happens at the most now
-?
+~ 现在只在最大负荷时发生
 
 Gone
-?
+~ 已消除
 
 takes {far} more
-?
+~ 多消耗 {far}
 
 takes {far} less
-?
+~ 少消耗 {far}
 
 {is} when all chips take their most, was {was}
-?
+~ 所有芯片满负荷时为 {is}，原为 {was}
 
 {far} higher
-?
+~ 升高 {far}
 
 {far} lower
-?
+~ 降低 {far}
 
 {is}, was {was}
-?
+~ {is}，原为 {was}
 
 gives {far} more
-?
+~ 多输出 {far}
 
 gives {far} less
-?
+~ 少输出 {far}
 
 {is} in normal use, was {was}; {1} at most, was {2}
-?
+~ 正常使用时 {is}，原为 {was}；最大 {1}，原为 {2}
 
 {is} at most, was {was}
-?
+~ 最大 {is}，原为 {was}
 
 loses {far} more in the copper
-?
+~ 在铜上多损失 {far}
 
 loses {far} less in the copper
-?
+~ 在铜上少损失 {far}
 
 {is} on the way to {to}, was {was}
-?
+~ 通往 {to} 的途中 {is}，原为 {was}
 
 {1}, {2} at most
-?
+~ {1}，最大 {2}
 
 new supply
-?
+~ 新电源
 
 no supply any more
-?
+~ 不再是电源
 
 had {1}
-?
+~ 原有 {1}
 
 what happens when it is plugged in can't be worked out any more
-?
+~ 已无法再计算插上电源时会发生什么
 
 what happens when it is plugged in can be worked out now
-?
+~ 现在可以计算插上电源时会发生什么
 
 starts {far} later
-?
+~ 启动晚 {far}
 
 starts {far} sooner
-?
+~ 启动早 {far}
 
 up after {is}, was {was}
-?
+~ {is} 后建立，原为 {was}
 
 doesn't start any more
-?
+~ 不再启动
 
 was up after {1}
-?
+~ 原来在 {1} 后建立
 
 starts now
-?
+~ 现在能启动
 
 up after {1}, never did before
-?
+~ {1} 后建立，以前从未建立
 
 jumps {far} higher
-?
+~ 跳变高 {far}
 
 up to {is}, was {was}
-?
+~ 最高 {is}，原为 {was}
 
 jumps {far} less high
-?
+~ 跳变低 {far}
 
 falls {far} further when all chips take their most
-?
+~ 所有芯片满负荷时多跌落 {far}
 
 down to {is}, was {was}
-?
+~ 最低 {is}，原为 {was}
 
 falls {far} less when all chips take their most
-?
+~ 所有芯片满负荷时少跌落 {far}
 
 takes {far} more at first
-?
+~ 启动时多消耗 {far}
 
 takes {far} less at first
-?
+~ 启动时少消耗 {far}
 
 what shines and swings can be worked out now
-?
+~ 现在可以计算发光和振荡的部分
 
 what shines and swings can't be worked out any more
-?
+~ 已无法再计算发光和振荡的部分
 
 once a second
-?
+~ 每秒一次
 
 {1} times a second
-?
+~ 每秒 {1} 次
 
 shines brighter
-?
+~ 发光更亮
 
 shines weaker
-?
+~ 发光更暗
 
 {is} through it, was {was}
-?
+~ 流过 {is}，原为 {was}
 
 {1}, was {2}
-?
+~ {1}，原为 {2}
 
 blinks {far} % faster
-?
+~ 闪烁快 {far} %
 
 blinks {far} % slower
-?
+~ 闪烁慢 {far} %
 
 blinks now
-?
+~ 现在会闪烁
 
 doesn't blink any more
-?
+~ 不再闪烁
 
 was {1}
-?
+~ 原为 {1}
 
 shines now
-?
+~ 现在会发光
 
 {1} through it
-?
+~ 流过 {1}
 
 stays dark now
-?
+~ 现在不亮
 
 is gone
-?
+~ 已不存在
 
 swings {far} % faster
-?
+~ 振荡快 {far} %
 
 swings {far} % slower
-?
+~ 振荡慢 {far} %
 
 swings now
-?
+~ 现在会振荡
 
 doesn't swing any more
-?
+~ 不再振荡
 
 was {often}
-?
+~ 原为 {often}
 
 {often}, and another net with it
-?
+~ {often}，另有一个网络随之变化
 
 {often}, and {n} other nets with it
-?
+~ {often}，另有 {n} 个网络随之变化
 
 {1} inside at most, was {2}
-?
+~ 内部最高 {1}，原为 {2}
 
 It makes {is} of heat, was {was}
-?
+~ 它产生 {is} 热量，原为 {was}
 
 {by} warmer
-?
+~ 升温 {by}
 
 {by} cooler
-?
+~ 降温 {by}
 
 {low} to {high}
-?
+~ {low} 到 {high}
 
 They make as much heat as before, so it is the board around them
-?
+~ 它们的发热量与之前相同，所以原因是周围的电路板
 
 {1} more parts
-?
+~ 另外 {1} 个元件
 
 gets warm now
-?
+~ 现在会发热
 
 new, and gets warm
-?
+~ 新元件，会发热
 
 {1} inside at most, with {2}
-?
+~ 内部最高 {1}，发热 {2}
 
 makes no heat any more
-?
+~ 不再发热
 
 had {1} inside at most, with {2}
-?
+~ 原来内部最高 {1}，发热 {2}
 
 closer to its limit
-?
+~ 更接近极限值
 
 further from its limit
-?
+~ 离极限值更远
 
 {1} {2}, was {3}
-?
+~ {1} {2}，原为 {3}
 
 shakes its supply by {far} more
-?
+~ 使它的电源波动增加 {far}
 
 shakes its supply by {far} less
-?
+~ 使它的电源波动减少 {far}
 
 {is} on {1}, was {was}
-?
+~ {1} 上 {is}，原为 {was}
 
 ripple {far} larger
-?
+~ 纹波增大 {far}
 
 ripple {far} smaller
-?
+~ 纹波减小 {far}
 
 {is} at its input {net}, was {was}
-?
+~ 在其输入 {net} 处 {is}，原为 {was}
 
 {is} at its output {net}, was {was}
-?
+~ 在其输出 {net} 处 {is}，原为 {was}
 
 {is} arrive at {to}, was {was}, {1} are needed
-?
+~ 到达 {to} 的有 {is}，原为 {was}，需要 {1}
 
 {is} arrive at {to}, was {was}
-?
+~ 到达 {to} 的有 {is}，原为 {was}
 
 not enough arrives any more
-?
+~ 到达的已不足够
 
 enough arrives now
-?
+~ 现在到达的足够
 
 {far} more arrives
-?
+~ 到达的增加 {far}
 
 {far} less arrives
-?
+~ 到达的减少 {far}
 
 rings now
-?
+~ 现在会振铃
 
 doesn't ring any more
-?
+~ 不再振铃
 
 goes {far} % further past its end
-?
+~ 过冲增加 {far} %
 
 goes {1} % less far past its end
-?
+~ 过冲减少 {1} %
 
 {1} % of the step too far at {2}, was {3} %
-?
+~ {2} 处过冲为跳变的 {1} %，原为 {3} %
 
 can't be powered up any more
-?
+~ 已无法再通电
 
 before: {why}
-?
+~ 之前：{why}
 
 can be powered up now
-?
+~ 现在可以通电
 
 Does the same as before.
-?
+~ 表现与之前相同。
 
 1 new mistake in simulation.
-?
+~ 仿真中新增 1 个错误。
 
 {n} new mistakes in simulation.
-?
+~ 仿真中新增 {n} 个错误。
 
 1 mistake less in simulation.
-?
+~ 仿真中减少 1 个错误。
 
 {n} mistakes less in simulation.
-?
+~ 仿真中减少 {n} 个错误。
 
 1 new mistake in simulation, {m} gone.
-?
+~ 仿真中新增 1 个错误，消除 {m} 个。
 
 {n} new mistakes in simulation, {m} gone.
-?
+~ 仿真中新增 {n} 个错误，消除 {m} 个。
 
 are {1}
-?
+~ {1}
 
 is {1}
-?
+~ {1}
 
 {1} and {what}
-?
+~ {1}，并且{what}
 
 {name} {what}.
-?
+~ {name} {what}。
 
 1 difference.
-?
+~ 1 处差异。
 
 {1} differences.
-?
+~ {1} 处差异。
 
 # ---- mod
 
 capacitor, dries out
-?
+~ 电容，会干涸
 
 contacts of a relay
-?
+~ 继电器触点
 
 bearings of a fan
-?
+~ 风扇轴承
 
 motor
-?
+~ 电机
 
 lamp, its wire burns through
-?
+~ 灯，灯丝会烧断
 
 LED, gets darker
-?
+~ LED，会变暗
 
 battery, holds less and less
-?
+~ 电池，容量越来越少
 
 battery, gets empty
-?
+~ 电池，会耗尽
 
 memory, can be written so often
-?
+~ 存储器，写入次数有限
 
 plug
-?
+~ 插座
 
 button or switch
-?
+~ 按键或开关
 
 knob
-?
+~ 旋钮
 
 as its field Life says
-?
+~ 根据它的字段 Life
 
 switched on
-?
+~ 接通
 
 charged
-?
+~ 充电
 
 written at the same place
-?
+~ 写入同一位置
 
 plugged in
-?
+~ 插拔
 
 pressed
-?
+~ 按下
 
 turned
-?
+~ 转动
 
 used
-?
+~ 使用
 
 {1} or more
-?
+~ {1} 或更多
 
 {1} times
-?
+~ {1} 次
 
 a day
-?
+~ 每天
 
 a week
-?
+~ 每周
 
 a month
-?
+~ 每月
 
 a year
-?
+~ 每年
 
 once {unit}
-?
+~ {unit}一次
 
 {1} times {unit}
-?
+~ {unit} {1} 次
 
 no number for a battery at {1}
-?
+~ {1} 处的电池没有数值
 
 this board has no outline yet
-?
+~ 这块电路板还没有板框
 
 Of {n} more part nothing is known.|Of {n} more parts nothing is known.
-?
+~ 另外 {n} 个元件没有任何数据。
 
 Nothing on this board is known to wear out.
-?
+~ 这块电路板上没有已知会磨损的元件。
 
 Nothing tells how long the {hidden} parts last that wear out.
-?
+~ 没有任何信息说明 {hidden} 个会磨损的元件能用多久。
 
 {1} goes first: {what}.
-?
+~ {1} 最先失效：{what}。
 
 All that is known lasts {1} or more, {2} among them.
-?
+~ 所有已知的元件都能用 {1} 或更久，其中包括 {2}。
 
 {1} goes first, after about {2}.
-?
+~ {1} 最先失效，约在 {2} 后。
 
 {name} can be used least often, {uses}, which is {1} for ten years.
-?
+~ {name} 可使用的次数最少：{uses}，十年内相当于{1}。
 
 {name} can be used least often, {uses}.
-?
+~ {name} 可使用的次数最少：{uses}。
 
 only by the name of its footprint: {1}
-?
+~ 只根据其封装名称判断：{1}
 
 its field Life says "{text}", which can't be read as in {1}
-?
+~ 它的字段 Life 写着 "{text}"，无法按 {1} 的格式读取
 
 its field Life
-?
+~ 它的字段 Life
 
 as drawn
-?
+~ 按所画的
 
 its data sheet is not for programs to read. Write it into a field, as {1}
-?
+~ 它的数据手册不允许程序读取。请写入字段，格式如 {1}
 
 nothing tells how long it lasts. Write it into a field, as {1}
-?
+~ 没有任何信息说明它能用多久。请写入字段，格式如 {1}
 
 it gets {1} warm, and is made for {2} °C
-?
+~ 它的温度达到 {1}，而额定温度为 {2} °C
 
 1.7 times or twice
-?
+~ 1.7 倍或两倍
 
 twice
-?
+~ 两倍
 
 {1} hours at {2} °C, {3}
-?
+~ {2} °C 下 {1} 小时，{3}
 
 by its order number
-?
+~ 根据它的订货号
 
 10 °C less make it last {base} as long. So does one made for more hours.
-?
+~ 温度降低 10 °C，寿命变为{base}。额定小时数更多的型号也能用得更久。
 
 what is told of it lacks something. It should be as in {1}
-?
+~ 提供的数据不完整。应类似 {1}
 
 it switches {v} V of direct current. Above {CALM} V sparks last longer, and its figure is not for that. Write what its data sheet says for it into a field, as Life = 100000 at 0.3 A {v} V DC
-?
+~ 它切换 {v} V 直流电。高于 {CALM} V 时电弧持续更久，而它的数值不适用于这种情况。请把数据手册中对应的数据写入字段，例如 Life = 100000 at 0.3 A {v} V DC
 
 its field Switches says "{text}", which can't be read as 3 A, 2 A motor or 0.5 A lamp
-?
+~ 它的字段 Switches 写着 "{text}"，无法按 3 A、2 A motor 或 0.5 A lamp 的格式读取
 
 switches {bears_so}
-?
+~ 切换 {bears_so}
 
 switches {bears_so} of a motor or coil
-?
+~ 切换电机或线圈的 {bears_so}
 
 switches {bears_so} of a lamp
-?
+~ 切换灯的 {bears_so}
 
 as its field Switches says
-?
+~ 根据它的字段 Switches
 
 as simulated
-?
+~ 根据仿真
 
 the most it is made for, as nothing tells what hangs on it. A field Switches = 3 A does
-?
+~ 它的最大额定值，因为没有任何信息说明它接了什么负载。可以用字段 Switches = 3 A 说明
 
 Counted for neither a motor nor a lamp, which wear them faster: say so with Switches = 2 A motor
-?
+~ 计算时既没有按电机也没有按灯，这两者会使触点磨损更快：请用 Switches = 2 A motor 说明
 
 its contacts switch {1}, and are made for {rated} A
-?
+~ 它的触点切换 {1}，而额定值为 {rated} A
 
 With half the current they last {gain} times as long. A switch without contacts, such as a solid state relay, doesn't wear out.
-?
+~ 电流减半时，触点的寿命是原来的 {gain} 倍。没有触点的开关不会磨损，例如固态继电器。
 
 Switch it less often, or take one without contacts, such as a solid state relay.
-?
+~ 减少切换次数，或者改用没有触点的开关，例如固态继电器。
 
 {1} times at {a} A
-?
+~ {a} A 下 {1} 次
 
 its air of {1} is warmer than fans are made for
-?
+~ 周围空气为 {1}，高于风扇的额定温度
 
 {1} hours at {c} °C
-?
+~ {c} °C 下 {1} 小时
 
 Cooler air, and letting it stand still or turn slowly while nothing is warm.
-?
+~ 降低空气温度，并在没有发热时让它停转或慢转。
 
 in air of {warm}
-?
+~ 在 {warm} 的空气中
 
 it gets {1} warm, more than its hours are told for
-?
+~ 它的温度达到 {1}，高于小时数所对应的温度
 
 on a board of {warm}
-?
+~ 在 {warm} 的电路板上
 
 More copper under it, or less current.
-?
+~ 在它下方增加铜，或者减小电流。
 
 it gets {1} V, and is made for {2} V
-?
+~ 它得到 {1} V，而额定值为 {2} V
 
 at {volts_is} V
-?
+~ 在 {volts_is} V 下
 
 at {volts_is} V, its own voltage, as the simulation doesn't tell what it gets
-?
+~ 按它自身的额定电压 {volts_is} V，因为仿真没有给出它得到的电压
 
 5 % less voltage makes it last almost twice as long. An LED lasts far longer.
-?
+~ 电压降低 5 %，寿命几乎加倍。LED 的寿命要长得多。
 
 {1} hours at {2} V
-?
+~ {2} V 下 {1} 小时
 
 nothing tells how much is in it. Write it into a field, as {1}
-?
+~ 没有任何信息说明它的容量。请写入字段，格式如 {1}
 
 gives nothing in the simulation, so only its age counts
-?
+~ 在仿真中不输出电流，所以只计算它的老化
 
 gives {1} while the board is awake
-?
+~ 在电路板唤醒时输出 {1}
 
 nothing tells how often it can be charged. Write it into a field, as {1}
-?
+~ 没有任何信息说明它能充电多少次。请写入字段，格式如 {1}
 
 {1} mAh
-?
+~ {1} mAh
 
 {1} mAh, {2} charges until 80 % are left
-?
+~ {1} mAh，充电 {2} 次后剩余 80 %
 
 Let the board sleep more, or take a larger one.
-?
+~ 让电路板更多地睡眠，或者使用更大的电池。
 
 Keep it cool and don't leave it full all the time. A larger one is charged less often.
-?
+~ 保持凉爽，不要一直充满。更大的电池充电次数更少。
 
 {gives}, at {warm}
-?
+~ {gives}，在 {warm} 下
 
 {1} hours
-?
+~ {1} 小时
 
 turns all the time that the board is on
-?
+~ 只要电路板通电就一直转动
 
 Let it turn only while it has to. One without brushes lasts longer.
-?
+~ 只在需要时让它转动。无刷电机寿命更长。
 
 counted for the place that is written most, at {warm}
-?
+~ 按写入最多的位置计算，在 {warm} 下
 
 Write to ten places by turns, and it lasts ten times as long. Collect what is new, and write less often.
-?
+~ 轮流写入十个位置，寿命就是原来的十倍。把新数据集中起来，减少写入次数。
 
 A short cable that stays in it takes the wear.
-?
+~ 在上面长期插一根短电缆，由它承受磨损。
 
 One that is made for more.
-?
+~ 使用额定次数更多的型号。
 
 {1} times, and remembers for {years} years
-?
+~ {1} 次，数据可保存 {years} 年
 
 taken as it is told, whatever it has to bear
-?
+~ 按所给的数值采用，不考虑实际负荷
 
 data sheet: {1}
-?
+~ 数据手册：{1}
 
 {promises} ({by})
-?
+~ {promises}（{by}）
 
 {name}: {what}.
-?
+~ {name}：{what}。
 
 {name}: {what} when all chips take their most.
-?
+~ {name}：所有芯片满负荷时{what}。
 
 {name} is worn out after about {1}, if the board is always on. {2}
-?
+~ 如果电路板一直通电，{name} 约在 {1} 后磨损失效。{2}
 
 its data sheet is not for programs to read
-?
+~ 它的数据手册不允许程序读取
 
 nothing tells how long it lasts
-?
+~ 没有任何信息说明它能用多久
 
 nothing tells how much is in it
-?
+~ 没有任何信息说明它的容量
 
 nothing tells how often it can be charged
-?
+~ 没有任何信息说明它能充电多少次
 
 # ---- read
 
 {1} while it is on
-?
+~ 通电时{1}
 
 a minute
-?
+~ 每分钟
 
 an hour
-?
+~ 每小时
 
 # ---- cell
 
 {net} gets too low once {battery} is below about {1} V when all chips take their most, so the board stops before the battery is empty.
-?
+~ 当 {battery} 低于约 {1} V 且所有芯片满负荷时，{net} 会过低，所以电池还没有耗尽，电路板就会停止工作。
 
 # ---- board
 
 brings the mains. What goes back into them depends on the transformer and on the filter in front of it, which aren't calculated yet
-?
+~ 引入市电。返回市电的噪声取决于变压器及其前面的滤波器，目前还不能计算
 
 switches, but no plug was found that its power comes in through, or a part in between isn't understood, such as a choke. So its noise isn't counted
-?
+~ 是开关式的，但没有找到它的电源从哪个插座进入，或者中间有无法识别的元件，例如扼流圈。所以没有计入它的噪声
 
 switches, but makes hardly any voltage, so its noise isn't counted
-?
+~ 是开关式的，但几乎不产生电压，所以没有计入它的噪声
 
 has its coil inside, or the coil wasn't found, so a usual one was taken
-?
+~ 内置电感，或者没有找到电感，所以采用了常见的电感
 
 isn't joined to {plug} by copper yet. Lay the tracks first, then its noise can be worked out
-?
+~ 还没有通过铜连接到 {plug}。请先布线，然后就能计算它的噪声
 
 # ---- limits
 
 CISPR 32 class B
-?
+~ CISPR 32 B 级
 
 CISPR 32 class A
-?
+~ CISPR 32 A 级
 
 CISPR 25 class {class}
-?
+~ CISPR 25 {class} 级
 
 for homes, the same as FCC part 15 class B
-?
+~ 用于家庭，与 FCC part 15 B 级相同
 
 for offices and factories, not for homes
-?
+~ 用于办公室和工厂，不用于家庭
 
 for cars, the strictest
-?
+~ 用于汽车，最严格
 
 for cars
-?
+~ 用于汽车
 
 # ---- words
 
 This is an estimate and never a pass: only a laboratory can tell. Against three published measurements it was 3 to 11 dB off in the mean, and up to 24 dB at single tones. It knows nothing of edges that ring, of transformers and mains inputs, of drivers for motors and lights, and of heat sinks. A device with an adapter for the wall is measured at the wall, behind the adapter.
-?
+~ 这是估计，绝不代表通过测试：只有实验室才能判定。与三组公开发表的实测值相比，平均偏差为 3 到 11 dB，个别频点最多偏差 24 dB。它没有考虑边沿的振铃、变压器和市电输入、电机和灯的驱动器，以及散热器。带墙插适配器的设备，要在适配器之前的墙插侧测量。
 
 {times}{micro} µF in a can
-?
+~ {times}{micro} µF 电解电容
 
 {times}{micro} µF ceramic
-?
+~ {times}{micro} µF 陶瓷电容
 
 {times}{micro} µF ceramic with {1} Ω
-?
+~ {times}{micro} µF 陶瓷电容串联 {1} Ω
 
 choke of {1} µH in both wires
-?
+~ 两根线中的 {1} µH 共模扼流圈
 
 {o} dB over the limit
-?
+~ 超出限值 {o} dB
 
 right at the limit
-?
+~ 正好在限值上
 
 {1} dB under the limit
-?
+~ 低于限值 {1} dB
 
 No tone of its converters falls where this standard has a limit, or their noise isn't known.
-?
+~ 转换器的频点都不在此标准有限值的范围内，或者它们的噪声未知。
 
 {head}: nothing to compare
-?
+~ {head}：没有可比较的内容
 
 {name} switches at {own}, which is a guess as its data sheet isn't known here.
-?
+~ {name} 的开关频率为 {own}，这是猜测值，因为这里没有它的数据手册。
 
 {name} switches at {own}.
-?
+~ {name} 的开关频率为 {own}。
 
 This is {wave} times the {own} at which {name} switches, which is a guess as its data sheet isn't known here.
-?
+~ 这是 {name} 开关频率 {own} 的 {wave} 倍，该频率为猜测值，因为这里没有它的数据手册。
 
 This is {wave} times the {own} at which {name} switches.
-?
+~ 这是 {name} 开关频率 {own} 的 {wave} 倍。
 
 Most of it goes out in one wire and back in the other: current that the capacitors at the converter don't deliver, so the cable has to.
-?
+~ 大部分从一根线流出，从另一根线流回：转换器处的电容没有提供的电流，只能由电缆提供。
 
 Most of it goes the same way in both wires: what jumps at its coil pushes a current through the air into the table, and that comes back through the cable. A smaller area of copper there or a shielded coil helps.
-?
+~ 大部分在两根线中方向相同：线圈处跳变的电压使电流经空气流入桌面，再经电缆流回。减小那里的铜面积或使用屏蔽电感会有帮助。
 
 Most of it goes past the filter on the board, through the field of {1}.
-?
+~ 大部分经由 {1} 的磁场绕过了电路板上的滤波器。
 
 more space between the two
-?
+~ 增大两者之间的距离
 
 a filter at the plug
-?
+~ 在插座处加滤波器
 
 little room for what this doesn't know: a small filter gives more
-?
+~ 对未考虑的因素来说余量很小：一个小滤波器可以增加余量
 
 {head}: {1} at {2}
-?
+~ {head}：{2} 处 {1}
 
 {1}: the supply may swing by itself with some cables
-?
+~ {1}：使用某些电缆时，电源可能自行振荡
 
 With the least favourable cable it has {1} Ω at {2}. The converters take {3} at {4} V, which stands for {5} Ω, and the supply should have half of that at most.
-?
+~ 使用最不利的电缆时，它在 {2} 处为 {1} Ω。转换器在 {4} V 下消耗 {3}，相当于 {5} Ω，而电源的阻抗最多应为其一半。
 
 a can of 47 µF or more behind the coil of the filter, at the converter: its resistance calms the two
-?
+~ 在滤波器的电感之后、转换器处加一个 47 µF 或更大的电解电容：它的电阻使两者保持平静
 
 a can of 47 µF or more at the plug, whose resistance calms it
-?
+~ 在插座处加一个 47 µF 或更大的电解电容，它的电阻会抑制振荡
 
 {parts}, about {1} mm² of board.
-?
+~ {parts}，约占电路板 {1} mm²。
 
 The coil loses {1} V at {2}.
-?
+~ 电感在 {2} 时损失 {1} V。
 
 The supply keeps still, with short and long cables and with capacitors new, old and cold: its ohms are {1} times below what the converters stand for, and {2} times are needed.
-?
+~ 无论电缆长短，电容是新、旧还是低温，电源都保持稳定：它的阻抗比转换器所对应的低 {1} 倍，而要求是 {2} 倍。
 
 more than 50
-?
+~ 50 以上
 
 Keep its parts and {1} at least {away} mm away from {2}, or the field there goes past the filter.
-?
+~ 它的元件和 {1} 与 {2} 至少保持 {away} mm，否则那里的磁场会绕过滤波器。
 
 Not enough by itself, but the most that a filter of common parts does here. Look for the reason at the converter: more ceramic right at its input, a shorter loop, a slower edge.
-?
+~ 仅此还不够，但这是常用元件滤波器在这里能达到的极限。请在转换器处查找原因：紧靠输入增加陶瓷电容，缩短环路，减慢边沿。
 
 Less room than there should be, but the most that a filter of common parts does here.
-?
+~ 余量比应有的小，但这是常用元件滤波器在这里能达到的极限。
 
 Choose the footprint of the choke by its data sheet: makers number its pins in different ways.
-?
+~ 请按数据手册选择扼流圈的封装：各制造商的引脚编号方式不同。
 
 The filter that is on the board already would do, but the field of {name} goes past it: the copper between {plug} and the filter begins only {mm} mm away. With {needs} mm in between, or a lid of metal over {name}, too little of it gets there. This distance is a rule of thumb.
-?
+~ 电路板上已有的滤波器本来足够，但 {name} 的磁场绕过了它：{plug} 与滤波器之间的铜距它只有 {mm} mm。如果间隔 {needs} mm，或者在 {name} 上加金属罩，到达那里的磁场就足够少。这个距离是经验法则。
 
 No filter of common parts helps here without making the supply swing. Look at the converter itself: more ceramic right at its input, a shorter loop, a slower edge.
-?
+~ 在这里，没有一种常用元件的滤波器能在不引起电源振荡的情况下起作用。请查看转换器本身：紧靠输入增加陶瓷电容，缩短环路，减慢边沿。
 
 No filter in the supply helps here. Other wires go through the same plug, so that a choke in the supply alone would be passed by. Look at the converter: a smaller area of copper at its coil, a shielded coil, a slower edge.
-?
+~ 在这里，电源中的滤波器都不起作用。同一个插座还有其他导线经过，所以只在电源中加扼流圈会被绕过。请查看转换器：减小线圈处的铜面积，使用屏蔽电感，减慢边沿。
 
 {1} {why}
-?
+~ {1} {why}
 
 The board has no plane of ground, so what goes the same way in both wires is less sure
-?
+~ 电路板没有地平面，所以两根线中方向相同的那部分计算结果不太可靠
 
 # ---- cure
 
 make {1} {2}
-?
+~ 把 {1} 改为 {2}
 
 put {1} ({size}) right beside {2}
-?
+~ 紧靠 {2} 放置 {1} ({size})
 
 put {n} × {1} ({size}) right beside {2}
-?
+~ 紧靠 {2} 放置 {n} × {1} ({size})
 
 # ---- asks
 
 nothing on this board looks like a battery, a plug for one or another supply
-?
+~ 这块电路板上没有看起来像电池、电池插座或电源的对象
 
 {name} is no battery, no plug for one and no net of this board
-?
+~ {name} 不是这块电路板上的电池、电池插座或网络
 
 there is no processor on the board whose program can be run here
-?
+~ 电路板上没有能在这里运行程序的处理器
 
 it is written in Python, and MicroPython has to be loaded first, with `ecad live` or in the window
-?
+~ 它用 Python 编写，需要先用 `ecad live` 或在窗口中加载 MicroPython
 
 # ---- mod
 
 `{text}` can't be read as a battery. It should look like LiPo 1200 mAh, CR2032 or 3xAA
-?
+~ `{text}` 无法识别为电池。应类似 LiPo 1200 mAh、CR2032 或 3xAA
 
 it should look like LiPo 1200 mAh, CR2032 or 3xAA
-?
+~ 应类似 LiPo 1200 mAh、CR2032 或 3xAA
 
 a lithium cell
-?
+~ 一节锂电池
 
 {n} lithium cells in a row
-?
+~ {n} 节串联锂电池
 
 a coin cell
-?
+~ 一节纽扣电池
 
 {n} coin cells in a row
-?
+~ {n} 节串联纽扣电池
 
 an alkaline cell
-?
+~ 一节碱性电池
 
 {n} alkaline cells in a row
-?
+~ {n} 节串联碱性电池
 
 a battery
-?
+~ 一块电池
 
 {of} with {1} V
-?
+~ {of}，{1} V
 
 awake, computing
-?
+~ 唤醒，正在计算
 
 awake, waiting
-?
+~ 唤醒，正在等待
 
 light sleep
-?
+~ 浅睡眠
 
 deep sleep
-?
+~ 深度睡眠
 
 radio listening
-?
+~ 无线接收
 
 radio sending
-?
+~ 无线发送
 
 {YEARS} years or more
-?
+~ {YEARS} 年或更久
 
 {1} years
-?
+~ {1} 年
 
 {1} days
-?
+~ {1} 天
 
 {1} minutes
-?
+~ {1} 分钟
 
 It takes {1} on average
-?
+~ 它平均消耗 {1}
 
 so {1} mAh last about {2}
-?
+~ 所以 {1} mAh 可用约 {2}
 
 so each 1000 mAh last about {1}
-?
+~ 所以每 1000 mAh 可用约 {1}
 
 It wakes every {1} and is awake {2} % of the time.
-?
+~ 它每 {1} 唤醒一次，唤醒时间占 {2} %。
 
 It sleeps, and nothing on the board woke it while it was watched.
-?
+~ 它处于睡眠状态，观察期间电路板上没有任何东西唤醒它。
 
 Its program didn't sleep once in the {1} that were watched.
-?
+~ 在观察的 {1} 内，它的程序一次也没有睡眠。
 
 {takes}, {lasts}. {how}
-?
+~ {takes}，{lasts}。{how}
 
 nothing feeds this board
-?
+~ 这块电路板没有供电
 
 the board didn't run
-?
+~ 电路板没有运行
 
 needs that for itself, by its data sheet
-?
+~ 自身需要这些电流，根据数据手册
 
 needs that for itself ({1})
-?
+~ 自身需要这些电流 ({1})
 
 what it needs for itself is in no sheet that was read, so it isn't counted
-?
+~ 它自身消耗多少，在读取过的数据手册中都没有，所以没有计入
 
 has no program here, so it counts as if it always worked
-?
+~ 这里没有它的程序，所以按一直工作计算
 
 without its program
-?
+~ 没有它的程序
 
 what hangs on the board, as told
-?
+~ 接在电路板上的负载，按所填写的
 
 rests by itself between two measurements
-?
+~ 在两次测量之间自行休眠
 
 works until its program tells it to sleep
-?
+~ 一直工作，直到程序让它睡眠
 
 never rests
-?
+~ 从不休眠
 
 {says} ({1})
-?
+~ {says} ({1})
 
 as its field Load tells
-?
+~ 根据它的字段 Load
 
 has no supply now
-?
+~ 现在没有供电
 
 nothing tells what it takes, so {1} by its size
-?
+~ 没有任何信息说明它消耗多少，所以按大小取 {1}
 
 nothing tells what it takes at rest, so {1} as if it always worked
-?
+~ 没有任何信息说明它休眠时消耗多少，所以取 {1}，按一直工作计算
 
 {says}. Its field Load tells it, such as Load = 5 uA
-?
+~ {says}。可以用它的字段 Load 说明，例如 Load = 5 uA
 
 what it shows
-?
+~ 它显示的内容
 
 shines
-?
+~ 发光
 
 lead from a supply to ground
-?
+~ 从电源通往接地
 
 leads current to ground
-?
+~ 使电流流向接地
 
 leads that back while nothing charges ({1})
-?
+~ 不充电时使其反向流回 ({1})
 
 what it takes back from the battery is in no sheet that was read, so it isn't counted
-?
+~ 它从电池反向取用多少，在读取过的数据手册中都没有，所以没有计入
 
 by its program
-?
+~ 根据它的程序
 
 nothing on this board takes a current from there
-?
+~ 这块电路板上没有任何元件从那里取电
 
 Take a regulator for {name} that needs only {1} for itself
-?
+~ 为 {name} 选用自身只消耗 {1} 的稳压器
 
 Leave {name} out, or switch it off while nobody looks
-?
+~ 去掉 {name}，或者在没有人看时关闭它
 
 Let {name} shine only for a moment
-?
+~ 让 {name} 只亮一瞬间
 
 Switch the supply of {name} off while the board sleeps
-?
+~ 在电路板睡眠时切断 {name} 的电源
 
 Take ten times the ohms for {name}, or switch their supply off in sleep
-?
+~ 把 {name} 的阻值增大到十倍，或者在睡眠时切断它们的电源
 
 Let {name} wake only every {1} instead of every {2}
-?
+~ 让 {name} 每 {1} 才唤醒一次，而不是每 {2}
 
 Let {name} sleep while it only waits, which is {1} % of the time that it is awake
-?
+~ 让 {name} 在只是等待时睡眠，这占它唤醒时间的 {1} %
 
 Let {name} go into deep sleep instead of light sleep
-?
+~ 让 {name} 进入深度睡眠，而不是浅睡眠
 
 Let {name} sleep while it only waits, which is {1} % of the time. That is the most it can bring
-?
+~ 让 {name} 在只是等待时睡眠，这占 {1} % 的时间。这是它最多能带来的改善
 
 Send with the radio of {name} half as often, and switch it off in between
-?
+~ 让 {name} 的无线发送次数减半，并在两次发送之间关闭无线
 
 # ---- drive
 
 off, as its pin {1} is at ground
-?
+~ 关闭，因为它的引脚 {1} 接地
 
 held on by {1}
-?
+~ 由 {1} 保持导通
 
 holds {names} on, and lets about {1} through, by its shunt
-?
+~ 使 {names} 保持导通，并通过约 {1}，由其分流电阻决定
 
 holds {names} on
-?
+~ 使 {names} 保持导通
 
 held on by {1}, one way only
-?
+~ 由 {1} 保持导通，仅单向
 
 leads its transistor as a diode
-?
+~ 它的晶体管相当于二极管导通
 
 # ---- fault
 
 {1} has blown, or isn't soldered
-?
+~ {1} 已熔断，或者没有焊好
 
 {1} is open
-?
+~ {1} 开路
 
 {1} doesn't turn on, or isn't soldered
-?
+~ {1} 不导通，或者没有焊好
 
 {1} is missing, broken or not soldered at one end
-?
+~ {1} 缺失、损坏，或者一端没有焊好
 
 the ends of {1} are joined, maybe by solder
-?
+~ {1} 的两端相连，可能是焊锡造成的
 
 {1} times what is drawn
-?
+~ 是图中数值的 {1} 倍
 
 a {1}th of what is drawn
-?
+~ 是图中数值的 1/{1}
 
 {1} has the wrong value, about {than}
-?
+~ {1} 的值不对，大约{than}
 
 {1} and {2} are swapped
-?
+~ {1} 和 {2} 装反了位置
 
 {1} is the wrong way round
-?
+~ {1} 方向装反
 
 {name} makes nothing: a bad joint, turned round or broken, or its pin {pad} ({pin}) keeps it off
-?
+~ {name} 没有输出：焊点不良、方向装反或损坏，或者它的引脚 {pad} ({pin}) 使它保持关闭
 
 {name} makes nothing: a bad joint, turned round or broken
-?
+~ {name} 没有输出：焊点不良、方向装反或损坏
 
 {1} is joined to ground: solder between two pins, a broken capacitor or a part turned round
-?
+~ {1} 与接地相连：两个引脚之间有焊锡、电容损坏或有元件装反
 
 # ---- feed
 
 a charger, taken as at rest, so that the battery feeds the board
-?
+~ 充电器，按不工作处理，由电池为电路板供电
 
 which pin its power comes in at isn't known
-?
+~ 不知道它的电源从哪个引脚进入
 
 makes {1} V from its input
-?
+~ 由输入产生 {1} V
 
 as its net is called
-?
+~ 根据它的网络名称
 
 set by its resistors
-?
+~ 由它的电阻设定
 
 as its name says
-?
+~ 根据它的名称
 
 half of what the memory gets
-?
+~ 存储器所得电压的一半
 
 which is a guess
-?
+~ 为猜测值
 
 the voltage it makes isn't known
-?
+~ 不知道它产生多少电压
 
 off, as its enable pin is at ground
-?
+~ 关闭，因为它的使能引脚接地
 
 linear, makes {volts} V, {why}
-?
+~ 线性式，产生 {volts} V，{why}
 
 switching, on average, makes {volts} V, {why}
-?
+~ 开关式，按平均值，产生 {volts} V，{why}
 
 switching, on average, makes {1} V, with usual losses
-?
+~ 开关式，按平均值，产生 {1} V，采用常见损耗
 
 charges with {amps}, set by its resistor
-?
+~ 以 {amps} 充电，由它的电阻设定
 
 a switch for a supply, taken as on, with {ohms} Ω
-?
+~ 电源开关，按接通处理，{ohms} Ω
 
 # ---- figures
 
 the most it gives
-?
+~ 它最多能输出多少
 
 what it takes for itself
-?
+~ 它自身消耗多少
 
 how fast it starts
-?
+~ 它启动有多快
 
 when its enable pin turns it on
-?
+~ 它的使能引脚何时使它接通
 
 what it loses
-?
+~ 它损失多少
 
 what its switches resist
-?
+~ 它的开关导通电阻是多少
 
 how often it switches
-?
+~ 它的开关频率是多少
 
 from what input on it works
-?
+~ 它从多大的输入开始工作
 
 # ---- first
 
 This board is made for the mains, which can kill. Don't plug it in yourself unless you are trained for it. This help ends before that: have an electrician do the rest, with an isolating transformer.
-?
+~ 这块电路板接市电，可能致命。除非你受过相关培训，否则不要自己接通。这里的帮助到那之前为止：其余步骤请交给电工，并使用隔离变压器。
 
 There are up to {1} V on it. More than {TOUCH} V can hurt or kill: touch nothing while it has power, and keep one hand away. Its capacitors stay full after it is switched off.
-?
+~ 它上面的电压最高达 {1} V。超过 {TOUCH} V 就可能伤人或致命：通电时不要触碰任何地方，并把一只手放在远处。断电之后，它的电容仍然带电。
 
 A lithium battery gives as much current as a short takes, and can burn. Leave it off ({1}) until all steps are done, and feed the board from a supply that limits the current in its place. Check which way round the plug of your battery is: makers differ.
-?
+~ 锂电池短路时会输出极大的电流，可能起火。在所有步骤完成之前请不要接上它 ({1})，改用可以限制电流的电源为电路板供电。请检查电池插头的方向：各制造商不同。
 
 No list finds every mistake. Switch off at once if something smells, smokes, or gets too hot to touch.
-?
+~ 没有任何清单能找出所有错误。如果有异味、冒烟，或者烫得不能触碰，请立即断电。
 
 {1} and {n} more
-?
+~ {1} 和另外 {n} 个
 
 Leave the power off. Look at the board under good light, best with a magnifier or the camera of a phone.
-?
+~ 不要通电。在良好的光线下查看电路板，最好使用放大镜或手机摄像头。
 
 These must be the right way round, compare pin 1 and the marks with the drawing: {1}.
-?
+~ 以下元件的方向必须正确，请把引脚 1 和标记与图纸对照：{1}。
 
 Look for solder between the pins of {1}, where a supply lies beside ground.
-?
+~ 查看 {1} 的引脚之间是否有焊锡，那里电源紧邻接地。
 
 Look at every part
-?
+~ 查看每个元件
 
 Repair it now, while nothing is broken.
-?
+~ 请现在就修好，趁还没有任何损坏。
 
 Look for solder between the pins {1} and {2} of {3}
-?
+~ 查看 {3} 的引脚 {1} 和 {2} 之间是否有焊锡
 
 These capacitors may be the wrong way round: {1}
-?
+~ 这些电容可能装反了：{1}
 
 A capacitor may be cracked: {1}
-?
+~ 可能有电容开裂：{1}
 
 Set the meter to ohms, with no power on the board. Measure between {1} and ground, and wait: the value climbs while capacitors fill.
-?
+~ 把万用表调到电阻档，电路板不要通电。在 {1} 和接地之间测量，并等待：电容充电时读数会上升。
 
 This supply feeds so much that a good board shows only a few ohms too. Hold the tips together first and take that value off, and compare with a second board if you have one.
-?
+~ 这路电源连接的负载很多，所以完好的电路板也只显示几欧姆。请先把两支表笔短接，并减去那个读数；如果有第二块电路板，请与它比较。
 
 No short on {1}
-?
+~ {1} 没有短路
 
 Watch the plus and the minus.
-?
+~ 请注意正负极。
 
 Plus goes to {1}, minus to {2}.
-?
+~ 正极接 {1}，负极接 {2}。
 
 That voltage is a guess: check it against the drawing first.
-?
+~ 这个电压是猜测值：请先与图纸核对。
 
 Plug in the USB cable at {at}
-?
+~ 在 {at} 处插入 USB 电缆
 
 Plug in the USB cable
-?
+~ 插入 USB 电缆
 
 Use a cheap hub with its own power supply, or a charger, never the only port of your computer. Falkonda expects about {1} at rest.
-?
+~ 请使用便宜的、自带电源的集线器或充电器，绝不要使用计算机唯一的端口。Falkonda 预计静态约为 {1}。
 
 The lamp on the ready board stays dark, or the hub switches off: pull the cable out. Something is shorted or turned round, so go back to the ohms
-?
+~ 成品板上的灯不亮，或者集线器断电：请拔出电缆。有短路或元件装反，所以回到电阻测量
 
 Set a supply that limits its current to {volts} V and {limit_is}, and join it to {net} at {at}.
-?
+~ 把可限流的电源设为 {volts} V 和 {limit_is}，并在 {at} 处接到 {net}。
 
 Set a supply that limits its current to {volts} V and {limit_is}, and join it to {net}.
-?
+~ 把可限流的电源设为 {volts} V 和 {limit_is}，并接到 {net}。
 
 Switch off, and set a second supply to {volts} V and {limit_is}, and join it to {net} at {at}.
-?
+~ 先断电，把第二个电源设为 {volts} V 和 {limit_is}，并在 {at} 处接到 {net}。
 
 Switch off, and set a second supply to {volts} V and {limit_is}, and join it to {net}.
-?
+~ 先断电，把第二个电源设为 {volts} V 和 {limit_is}，并接到 {net}。
 
 Falkonda expects about {1} at rest, less as long as chips have no program.
-?
+~ Falkonda 预计静态约为 {1}，芯片还没有程序时会更少。
 
 Without such a supply, use a cheap hub with its own power supply, never the only port of your computer.
-?
+~ 如果没有这样的电源，请使用便宜的、自带电源的集线器，绝不要使用计算机唯一的端口。
 
 Give {1} power, with little current
-?
+~ 给 {1} 通电，电流限得小一些
 
 It goes to its limit of {1} at once: switch off. Something is shorted or turned round, so go back to the ohms
-?
+~ 立即达到 {1} 的限流值：请断电。有短路或元件装反，所以回到电阻测量
 
 It takes nothing at all: the plug, a fuse or a switch in the way is open
-?
+~ 完全不消耗电流：途中的插座、保险丝或开关断开了
 
 It comes from {1}.
-?
+~ 它来自 {1}。
 
 Set the meter to volts, direct (V with a straight line).
-?
+~ 把万用表调到直流电压档（带直线的 V）。
 
 Turn {1} until it shows what you need, about {2} V in the middle.
-?
+~ 旋转 {1}，直到显示所需的值，中间位置约为 {2} V。
 
 Far less than your supply shows: something takes all it gives, so switch off and go back to the ohms
-?
+~ 远低于电源显示的值：有元件耗尽了它的全部输出，所以断电，回到电阻测量
 
 Nothing, though your supply gives volts: the cable or the plug doesn't make contact
-?
+~ 没有读数，而电源有电压：电缆或插头接触不良
 
 Below zero: plus and minus are swapped. Switch off at once
-?
+~ 低于零：正负极接反了。立即断电
 
 Near 0 V
-?
+~ 接近 0 V
 
 Too low
-?
+~ 太低
 
 Too high
-?
+~ 太高
 
 {a}; or {b}
-?
+~ {a}；或者 {b}
 
 Measure {1}, a signal
-?
+~ 测量 {1}，一个信号
 
 Let it run for five minutes. No part should get more than warm: you can keep a finger on 50 °C for some seconds.
-?
+~ 让它运行五分钟。任何元件都只应温热：50 °C 时手指可以停留几秒。
 
 Let it run for five minutes. With all at their most, these may get warm inside: {1}. Hold your hand a bit above first, or use a thermal camera.
-?
+~ 让它运行五分钟。全部满负荷时，这些元件内部可能变热：{1}。请先把手放在上方一点感受，或者使用热像仪。
 
 See what gets warm
-?
+~ 查看哪里发热
 
 Another part gets hot: switch off. It is broken, turned round, or something behind it is shorted
-?
+~ 有其他元件变得很热：请断电。它已损坏、装反，或者它后面有短路
 
 {left} supplies with less power are not in this list.
-?
+~ 另有 {left} 路功率较小的电源不在此列表中。
 
 Leave everything unplugged that hangs on this board. What it would bring comes later: {1}.
-?
+~ 接在这块电路板上的东西都先不要插上。它们带来的电源之后再测：{1}。
 
 No single broken part explains this. Measure once more, with the meter on direct volts and the black tip on ground.
-?
+~ 单个损坏的元件无法解释这个结果。请再测一次，万用表调到直流电压档，黑表笔接地。
 
 Below zero means that the two tips or the supply are swapped.
-?
+~ 低于零说明两支表笔或电源接反了。
 
 Too much: a resistor of another value sits where the voltage is set, or two supplies are joined by solder. Switch off, as chips may not stand it.
-?
+~ 太高：设定电压的位置装了阻值不对的电阻，或者两路电源被焊锡连在一起。请断电，芯片可能承受不了。
 
 Too little, but not nothing: something takes more than this supply can give. Switch off, look for solder between pins and for chips that are turned round, and feel what got hot.
-?
+~ 太低，但不是没有：有元件消耗的超过了这路电源的能力。请断电，查看引脚之间是否有焊锡、是否有芯片装反，并感受哪里变热。
 
 Then look for two mistakes at once, or for a pin that a program drives.
-?
+~ 那么请查找是否同时有两个错误，或者是否有由程序驱动的引脚。
 
 # ---- lib
 
 sends a set current through lights
-?
+~ 向灯输出设定的电流
 
 what it makes from what isn't known
-?
+~ 不知道它由什么产生输出
 
 makes {1} of heat, as told
-?
+~ 产生 {1} 热量，按所填写的
 
 takes nothing from a supply by itself, so only heat can be told for it
-?
+~ 自身不从电源取电，所以只能为它填写热量
 
 a load of {1}, as told
-?
+~ {1} 的负载，按所填写的
 
 # ---- life
 
 15 years
-?
+~ 15 年
 
 {y} years
-?
+~ {y} 年
 
 {1} months
-?
+~ {1} 个月
 
 {name} gets {1} warm in normal use, and is made for {made_for}. It dries out soon.
-?
+~ {name} 正常使用时温度达到 {1}，而额定为 {made_for}。它很快会干涸。
 
 {name} gets {1} warm when all chips take their most, and is made for {made_for}. It dries out soon if that goes on.
-?
+~ {name} 在所有芯片满负荷时温度达到 {1}，而额定为 {made_for}。如果持续如此，它很快会干涸。
 
 {name} is worn out after about {1} without pause: it gets {2} warm, and is made for {3} hours at {made_for}. A cooler place or one made for more hours helps.
-?
+~ {name} 不间断工作约 {1} 后就会老化失效：它的温度达到 {2}，而额定为 {made_for} 下 {3} 小时。放到更凉的位置或选用小时数更多的型号会有帮助。
 
 # ---- build
 
 the ripple of its current is missing, and so is what can be set over its bus
-?
+~ 没有计入它的电流纹波，以及可以通过总线设置的内容
 
 as quick as usual small ones, 0.1 s for 60°, from 0.544 ms for 0° to 2.4 ms for 180°
-?
+~ 速度与常见的小型舵机相同，60° 需 0.1 s，脉宽从 0° 的 0.544 ms 到 180° 的 2.4 ms
 
 # ---- mark
 
 the figures in its own field
-?
+~ 取自它自身字段的数值
 
 with resistors of 10 kΩ at its bus, as such small boards have
-?
+~ 总线上有 10 kΩ 电阻，与这类小模块相同
 
 with a usual sound
-?
+~ 采用常见的音调
 
 switches at a usual share of its voltage, after 5 ms, its name doesn't tell its coil, one for {1} V is a guess
-?
+~ 在额定电压的常见比例处切换，5 ms 后，它的名称没有说明线圈，{1} V 的线圈是猜测值
 
 switches at a usual share of its voltage, after 5 ms
-?
+~ 在额定电压的常见比例处切换，5 ms 后
 
 its own current is guessed
-?
+~ 它自身的电流为猜测值
 
 evenly and not in pulses
-?
+~ 均匀输出，而不是脉冲
 
 {1}, evenly and not in pulses
-?
+~ {1}，均匀输出，而不是脉冲
 
 which of its pins are the coil isn't known
-?
+~ 不知道哪些引脚是线圈
 
 speed and limits as usual for its type
-?
+~ 速度和极限值按同类型的常见值
 
 speed and limits are guessed
-?
+~ 速度和极限值为猜测值
 
 with a usual delay
-?
+~ 采用常见的延时
 
 its kind of processor can't be run yet
-?
+~ 这种处理器还不能运行
 
 only takes its current
-?
+~ 只消耗电流
 
 nothing is known of it
-?
+~ 没有关于它的任何信息
 
 its sheet doesn't say {all}, so usual values stand in
-?
+~ 它的数据手册没有说明{all}，所以用常见值代替
 
 {says}; its sheet doesn't say {all}, so usual values stand in
-?
+~ {says}；它的数据手册没有说明{all}，所以用常见值代替
 
 waits for its program
-?
+~ 等待它的程序
 
 what its maker put in, as BOOT0 is high, isn't known
-?
+~ 制造商写入的内容未知，因为 BOOT0 为高电平
 
 waits for a new program, as {pin} was low
-?
+~ 等待新程序，因为 {pin} 为低电平
 
 its program uses what is missing: {1}
-?
+~ 它的程序用到了缺少的部分：{1}
 
 # ---- mod
 
 {n} got lost
-?
+~ 丢失了 {n} 个
 
 a motor got lost
-?
+~ 丢失了一台电机
 
 the program uses what is missing: {misses}
-?
+~ 程序用到了缺少的部分：{misses}
 
 has no diodes in it against the kick of a motor, and there are none at its outputs. Without two at each it breaks sooner or later
-?
+~ 内部没有用于吸收电机反冲电压的二极管，输出端也没有。如果每个输出端不加两个二极管，它迟早会损坏
 
 The program of this part can't be run here.
-?
+~ 这个元件的程序不能在这里运行。
 
 # ---- motor
 
 as usual a motor for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ 按常见情况采用 {volts} V 电机，堵转电流 {amps} A，每分钟 {speed} 转，均可更改
 
 as usual a fan for {volts} V with {running} A and {speed} turns a minute, all of which can be changed
-?
+~ 按常见情况采用 {volts} V 风扇，{running} A，每分钟 {speed} 转，均可更改
 
 as usual a stepper for {volts} V with {amps} A in each coil and {speed} steps for a turn, all of which can be changed
-?
+~ 按常见情况采用 {volts} V 步进电机，每个线圈 {amps} A，每转 {speed} 步，均可更改
 
 as usual a motor with three phases for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ 按常见情况采用 {volts} V 三相电机，堵转电流 {amps} A，每分钟 {speed} 转，均可更改
 
 nothing tells what is plugged in here, so a motor for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ 没有说明这里插的是什么，所以采用 {volts} V 电机，堵转电流 {amps} A，每分钟 {speed} 转，均可更改
 
 nothing tells what is plugged in here, so a fan for {volts} V with {running} A and {speed} turns a minute, all of which can be changed
-?
+~ 没有说明这里插的是什么，所以采用 {volts} V 风扇，{running} A，每分钟 {speed} 转，均可更改
 
 nothing tells what is plugged in here, so a stepper for {volts} V with {amps} A in each coil and {speed} steps for a turn, all of which can be changed
-?
+~ 没有说明这里插的是什么，所以采用 {volts} V 步进电机，每个线圈 {amps} A，每转 {speed} 步，均可更改
 
 nothing tells what is plugged in here, so a motor with three phases for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ 没有说明这里插的是什么，所以采用 {volts} V 三相电机，堵转电流 {amps} A，每分钟 {speed} 转，均可更改
 
 load
-?
+~ 负载
 
 made for
-?
+~ 额定
 
 coil current
-?
+~ 线圈电流
 
 stall current
-?
+~ 堵转电流
 
 steps a turn
-?
+~ 每转步数
 
 top speed
-?
+~ 最高转速
 
 # ---- python
 
 This file can't be read.
-?
+~ 无法读取这个文件。
 
 This program needs MicroPython for {chip}. Put its file beside it.
-?
+~ 这个程序需要适用于 {chip} 的 MicroPython。请把它的文件放在旁边。
 
 # ---- sound
 
 Line out
-?
+~ 线路输出
 
 Loudspeaker
-?
+~ 扬声器
 
 Buzzer
-?
+~ 蜂鸣器
 
 # ---- watch
 
 it isn't counted
-?
+~ 没有计入
 
 its program went wrong: {why}
-?
+~ 它的程序出错：{why}
 
 it gets nothing or too little from this battery, or is held in reset, so its program never ran
-?
+~ 它从这块电池得不到电或电压太低，或者一直处于复位状态，所以程序从未运行
 
 it runs what its maker put in, as its pin BOOT0 is high, and not the program
-?
+~ 它运行的是制造商写入的内容，而不是你的程序，因为它的引脚 BOOT0 为高电平
 
 it waits for a new program, as {1} was low when it started
-?
+~ 它在等待新程序，因为启动时 {1} 为低电平
 
 its program uses {1}, which isn't simulated. What that takes is missing here
-?
+~ 它的程序用到 {1}，而那部分没有仿真。这里缺少它所消耗的电流
 
 # ---- wired
 
 its name doesn't tell at how much it switches, {usual} V is a guess
-?
+~ 它的名称没有说明在多少电压下切换，{usual} V 为猜测值
 
 its name doesn't tell which kind it is, {usual} is a guess
-?
+~ 它的名称没有说明是哪种类型，{usual} 为猜测
 
 # ---- measured
 
 Nothing is known about {1} in the simulation.
-?
+~ 仿真中没有关于 {1} 的任何信息。
 
 The file has no channel {1}, but {2}.
-?
+~ 文件中没有通道 {1}，只有 {2}。
 
 There is no net {1}.
-?
+~ 没有网络 {1}。
 
 {1} is only high or low, so its voltage is not known.
-?
+~ {1} 只有高电平或低电平，所以不知道它的电压。
 
 # ---- module
 
 a module that makes {volts} V from the mains, up to {amps}
-?
+~ 由市电产生 {volts} V 的模块，最大 {amps}
 
 a module that makes {volts} V, which follows its input and its load, up to {amps}
-?
+~ 产生 {volts} V 的模块，电压随输入和负载变化，最大 {amps}
 
 a module that makes {volts} V, which follow its input and its load, up to {amps}
-?
+~ 产生 {volts} V 的模块，电压随输入和负载变化，最大 {amps}
 
 a module that makes {volts} V, up to {amps}
-?
+~ 产生 {volts} V 的模块，最大 {amps}
 
 {says}, by its name
-?
+~ {says}，根据它的名称
 
 {says}, by its description
-?
+~ {says}，根据它的说明
 
 # ---- note
 
 Danger: other copper is only {1} mm away from the mains, at {2}, {3} on {4}. For mains of 230 V, {FROM_MAINS} mm or more is usual to what people can touch. Don't plug this board in.
-?
+~ 危险：其他铜距市电只有 {1} mm，在 {2}、{3}，位于 {4}。对于 230 V 市电，与人能触及的部分通常要保持 {FROM_MAINS} mm 或更大。请不要接通这块电路板。
 
 To do: {1}.
-?
+~ 需要做的：{1}。
 
 The supply of {1} on {2} isn't quiet enough: {3} at {4}, and {5} is the most. Steps of {6}{7} may shake it by about {8}.
-?
+~ {2} 上 {1} 的电源不够安静：{4} 处为 {3}，而最多允许 {5}。{6} 的跳变{7}可能使它波动约 {8}。
 
 (a guess)
-?
+~ （猜测值）
 
 {1} goes up and down by about {2} as {3} switches. More ceramic capacitors close to it make that smaller.
-?
+~ {3} 开关时，{1} 上下波动约 {2}。在它附近增加陶瓷电容可以减小波动。
 
 {name} jumps to {peak} V for a moment when a live cable is plugged in at {plug}
-?
+~ 在 {plug} 插入带电的电缆时，{name} 会瞬间跳到 {peak} V
 
 {name} jumps to {peak} V for a moment when a live cable is plugged in
-?
+~ 插入带电的电缆时，{name} 会瞬间跳到 {peak} V
 
 0.47 Ω in series right after the connector and 4.7 µF behind it take the jump away. USB allows 10 µF in all.
-?
+~ 紧接连接器串联 0.47 Ω，并在其后加 4.7 µF，可以消除跳变。USB 总共允许 10 µF。
 
 A capacitor of some 47 µF or more at the connector takes the jump away, if it is no ceramic one.
-?
+~ 在连接器处加一个约 47 µF 或更大的电容可以消除跳变，前提是不用陶瓷电容。
 
 {jumps}, and {who} is made for {1} V. {helps}
-?
+~ {jumps}，而 {who} 的额定值为 {1} V。{helps}
 
 Not every part can take that
-?
+~ 不是每个元件都能承受
 
 Look in the data sheet of {1} whether it bears that
-?
+~ 请在 {1} 的数据手册中查看它能否承受
 
 {jumps}. {who}. {helps}
-?
+~ {jumps}。{who}。{helps}
 
 {name} doesn't come up after the board is plugged in.
-?
+~ 电路板接通电源后，{name} 没有建立。
 
 {name} falls to {1} V when all chips start to take their most at once
-?
+~ 当所有芯片同时进入满负荷时，{name} 跌到 {1} V
 
 {falls}. Its cable loses the rest, so use a short and thick one.
-?
+~ {falls}。其余的损失在它的电缆上，请使用短而粗的电缆。
 
 {falls}, and then recovers. More capacitors at it help.
-?
+~ {falls}，然后恢复。在它上面增加电容会有帮助。
 
 {open} supplies have no copper yet to some of their parts, so what is lost there is missing.
-?
+~ {open} 路电源还没有用铜连接到它们的部分元件，所以缺少那里的损耗。
 
 No copper joins {from} to {to} and others on {net}, so what is lost there is missing.
-?
+~ {net} 上没有铜把 {from} 连接到 {to} 等，所以缺少那里的损耗。
 
 No copper joins {from} to {to} on {net}, so what is lost there is missing.
-?
+~ {net} 上没有铜把 {from} 连接到 {to}，所以缺少那里的损耗。
 
 areas
-?
+~ 覆铜区
 
 Only {1} V of the {2} V of {3} arrive at {4}. The rest is lost in the copper, mostly in {place}.
-?
+~ {3} 的 {2} V 中只有 {1} V 到达 {4}。其余损失在铜上，主要在{place}。
 
 The board itself gets {warm} warm when all chips take their most without pause. {name} is the warmest, from {takes}.
-?
+~ 所有芯片持续满负荷时，电路板本身达到 {warm}。{name} 最热，原因是 {takes}。
 
 The board itself gets {warm} warm when all chips take their most without pause, without moving air or a heat sink. {name} is the warmest, from {takes}.
-?
+~ 所有芯片持续满负荷，且没有流动空气或散热器时，电路板本身达到 {warm}。{name} 最热，原因是 {takes}。
 
 {part} feeds {net}, but its resistors set {made} V. Taken as {named} V here.
-?
+~ {part} 为 {net} 供电，但它的电阻设定为 {made} V。这里按 {named} V 计算。
 
 {part} feeds {net}, but its name says {made} V. Taken as {named} V here.
-?
+~ {part} 为 {net} 供电，但它的名称表示 {made} V。这里按 {named} V 计算。
 
 {name} is off, as its enable pin is at ground. {made} has no power from it.
-?
+~ {name} 处于关闭状态，因为它的使能引脚接地。{made} 没有由它供电。
 
 {text}.
-?
+~ {text}。
 
 {text} when all chips take their most.
-?
+~ 所有芯片满负荷时，{text}。
 
 {name} has only {1} V instead of {2} V
-?
+~ {name} 只有 {1} V，而不是 {2} V
 
 {name} turns {1} into heat, and its size can take {2}
-?
+~ {name} 把 {1} 变成热量，而它的尺寸能承受 {2}
 
 {name} gets {1} warm, from {2}
-?
+~ {name} 的温度达到 {1}，原因是 {2}
 
 {1} gets {2} V, and is made for {3} V at most
-?
+~ {1} 得到 {2} V，而额定最大为 {3} V
 
 {1} gets {2} V, and only starts from {3} V on
-?
+~ {1} 得到 {2} V，而它从 {3} V 起才启动
 
 {1} stays off, as its enable pin gets {2} V and needs {3} V
-?
+~ {1} 保持关闭，因为它的使能引脚得到 {2} V，而需要 {3} V
 
 {1} has to give {2}, and it can give {3}
-?
+~ {1} 需要输出 {2}，而它能输出 {3}
 
 {1} gets {2}, which is a lot for a light
-?
+~ {1} 流过 {2}，对一个灯来说很大
 
 {1} carries {2}, and is made for {3}
-?
+~ {1} 承载 {2}，而额定值为 {3}
 
 {1} would get {2} warm while it charges, from {3}. Most chargers then charge slower instead.
-?
+~ {1} 充电时温度会达到 {2}，原因是 {3}。多数充电器这时会改为减慢充电。
 
 over {REAL} °C
-?
+~ 超过 {REAL} °C
 
 about {celsius} °C
-?
+~ 约 {celsius} °C
 
 Nothing gets that hot: either it burns, or it is taken for something that it isn't.
-?
+~ 没有东西会这么热：要么它会烧毁，要么它被误认为是别的元件。
 
 Nothing gets that hot: either it burns, or it is taken for something that it isn't ({says}).
-?
+~ 没有东西会这么热：要么它会烧毁，要么它被误认为是别的元件 ({says})。
 
 # ---- ready
 
 its Bluetooth isn't simulated
-?
+~ 没有仿真它的蓝牙
 
 its Bluetooth isn't simulated. Its colour lamp is at GPIO48, as on version 1.0; version 1.1 has it at GPIO38
-?
+~ 没有仿真它的蓝牙。它的彩灯在 GPIO48，与 1.0 版相同；1.1 版在 GPIO38
 
 its Zigbee and Thread aren't simulated
-?
+~ 没有仿真它的 Zigbee 和 Thread
 
 its Wi-Fi and the lamp behind that aren't simulated
-?
+~ 没有仿真它的 Wi-Fi 以及由其控制的灯
 
 its Bluetooth and the sensors on it aren't simulated
-?
+~ 没有仿真它的蓝牙和板上的传感器
 
 its Bluetooth, sensors, microphone and second flash aren't simulated
-?
+~ 没有仿真它的蓝牙、传感器、麦克风和第二个闪存
 
 its Bluetooth, colour lamp and second flash aren't simulated
-?
+~ 没有仿真它的蓝牙、彩灯和第二个闪存
 
 its Bluetooth and the switch of its VCC at P0.13 aren't simulated
-?
+~ 没有仿真它的蓝牙和 P0.13 处的 VCC 开关
 
 its Bluetooth isn't simulated, and D0, D3, D4 and D10 lead nowhere, as its maker tells them only in a picture
-?
+~ 没有仿真它的蓝牙，而且 D0、D3、D4 和 D10 没有连接，因为制造商只在图片中给出它们
 
 its Zigbee and Thread and its own lamp at GPIO0 aren't simulated
-?
+~ 没有仿真它的 Zigbee 和 Thread，以及 GPIO0 处自带的灯
 
 its Bluetooth, its camera and its microphone aren't simulated
-?
+~ 没有仿真它的蓝牙、摄像头和麦克风
 
 its Bluetooth, its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated
-?
+~ 没有仿真它的蓝牙、电池电量计，以及 GPIO21 处的彩灯开关
 
 its Bluetooth and the switch of its colour lamp at GPIO38 aren't simulated
-?
+~ 没有仿真它的蓝牙和 GPIO38 处的彩灯开关
 
 its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated
-?
+~ 没有仿真它的电池电量计和 GPIO21 处的彩灯开关
 
 the switch of its colour lamp at GPIO38 isn't simulated
-?
+~ 没有仿真它在 GPIO38 处的彩灯开关
 
 its Bluetooth, its camera, its card and its bright lamp at GPIO4 aren't simulated
-?
+~ 没有仿真它的蓝牙、摄像头、存储卡和 GPIO4 处的强光灯
 
 its Bluetooth and the switch of its colour lamp at GPIO2 aren't simulated
-?
+~ 没有仿真它的蓝牙和 GPIO2 处的彩灯开关
 
 its Bluetooth and the switch of its colour lamp at GPIO8 aren't simulated
-?
+~ 没有仿真它的蓝牙和 GPIO8 处的彩灯开关
 
 a ready board that makes {1} V for up to {2} by itself, and takes {normal_ma} for its processor
-?
+~ 成品板，自行产生 {1} V，最大 {2}，处理器消耗 {normal_ma}
 
 a ready board that takes {normal_ma} for its processor
-?
+~ 成品板，处理器消耗 {normal_ma}
 
 # ---- report
 
 no supply was found on this board, so there is nothing to power up
-?
+~ 在这块电路板上没有找到电源，所以没有可以通电的部分
 
 # ---- kick
 
 diode for {1} and more than {2} V
-?
+~ {1}、耐压高于 {2} V 的二极管
 
 what switches it isn't known, so look at its data sheet for the diode that it wants
-?
+~ 不知道由什么切换它，所以请在它的数据手册中查看需要哪种二极管
 
 the voltage of its supply isn't known
-?
+~ 不知道它的电源电压
 
 # ---- spark
 
 has a high voltage, for which other tests hold
-?
+~ 带有高电压，适用其他测试
 
 only the first {most} pins of a plug inside of a device are looked at
-?
+~ 对设备内部的插座，只检查前 {most} 个引脚
 
 couldn't be worked out: {why}
-?
+~ 无法计算：{why}
 
 # ---- words
 
 This is a simulation and doesn't replace a test in a laboratory. It looks at what breaks, not at chips that only stumble and start again. Sparks through the air are different each time and aren't simulated, and the case of the device isn't seen.
-?
+~ 这是仿真，不能代替实验室测试。它检查的是会损坏什么，而不是芯片只是出错并重新启动的情况。经空气的放电每次都不同，没有仿真；设备的外壳也没有考虑。
 
 more than {1} kV
-?
+~ 超过 {1} kV
 
 {part} pin {1}
-?
+~ {part} 引脚 {1}
 
 {part} pin {1} ({name})
-?
+~ {part} 引脚 {1} ({name})
 
 at the edge, for hands and cables
-?
+~ 在板边，手和电缆能接触到
 
 under a finger
-?
+~ 在手指下
 
 inside, only if a hand gets there
-?
+~ 在内部，只有手伸到那里才会接触
 
 {own}, other pins
-?
+~ {own}，其他引脚
 
 its pin {1} ({2})
-?
+~ 它的引脚 {1} ({2})
 
 pin {1} ({2}), the weakest of these {count}
-?
+~ 引脚 {1} ({2})，这 {count} 个中最弱的
 
 {called}: a spark reaches no chip
-?
+~ {called}：静电放电不会到达芯片
 
 Behind {of} is nothing that a spark breaks, as far as is known.
-?
+~ 就目前所知，{of} 后面没有会被静电放电损坏的元件。
 
 {1} times @factor
-?
+~ {1} 倍
 
 {1} % of
-?
+~ {1} %
 
 puts up to {1} V on the gate at {to}. That is {sum} what it bears for so short a time, about {2} V
-?
+~ 使 {to} 的栅极上出现最高 {1} V。相当于它在这么短时间内承受能力（约 {2} V）的 {sum}
 
 sends up to {sends} into {to}. That is {sum} what it bears (about {bears} for 100 ns)
-?
+~ 使最大 {sends} 流入 {to}。相当于它承受能力（100 ns 内约 {bears}）的 {sum}
 
 sends up to {sends} into {to}. That is {sum} what it bears (about {bears} for 100 ns, as usual for chips)
-?
+~ 使最大 {sends} 流入 {to}。相当于它承受能力（100 ns 内约 {bears}，芯片的常见值）的 {sum}
 
 A spark of {1} kV into {of} {gets}.
-?
+~ 对 {of} 施加 {1} kV 静电放电，会{gets}。
 
 It breaks from about {1} on.
-?
+~ 大约从 {1} 起会损坏。
 
 It bears about {1}.
-?
+~ 大约能承受 {1}。
 
 Some of the copper isn't laid yet, so its length is only guessed.
-?
+~ 部分走线还没有布，所以长度只是猜测值。
 
 {called}: {guard} leads sparks away
-?
+~ {called}：{guard} 把静电放电导走
 
 {called}: bears it
-?
+~ {called}：能承受
 
 If its data sheet says more, write that into the field ESD of {1}, such as 8kV or 2kV HBM.
-?
+~ 如果数据手册给出了更高的值，请写入 {1} 的字段 ESD，例如 8kV 或 2kV HBM。
 
 {own}: nothing leads sparks away
-?
+~ {own}：没有元件把静电放电导走
 
 {own}: {guard} is too far away
-?
+~ {own}：{guard} 离得太远
 
 {own}: {guard} lets too much through
-?
+~ {own}：{guard} 放过的太多
 
 {guard} is {1} mm away, over {2} nH of copper.
-?
+~ {guard} 距离 {1} mm，中间的铜有 {2} nH。
 
 Nothing simple that was tried is enough. Lead the line of {own} through a stronger protection first, then through a resistor.
-?
+~ 尝试过的简单方法都不够。请让 {own} 的线先经过更强的保护元件，再经过一个电阻。
 
 move {1} right beside {own}, so that the line passes it first
-?
+~ 把 {1} 移到紧靠 {own} 的位置，使线路先经过它
 
 put a protection diode for {made} V right beside {own}, with a via to ground at its pad, such as USBLC6-2SC6 for two lines
-?
+~ 紧靠 {own} 放置一个 {made} V 的保护二极管，在它的焊盘处用过孔接地，例如用于两条线的 USBLC6-2SC6
 
 put a protection diode for {made} V right beside {own}, with a via to ground at its pad
-?
+~ 紧靠 {own} 放置一个 {made} V 的保护二极管，在它的焊盘处用过孔接地
 
 put {1} Ω into the line, between the protection and {2}
-?
+~ 在保护元件和 {2} 之间的线路中串联 {1} Ω
 
 {does}. It then bears about {1}.
-?
+~ {does}。这样大约能承受 {1}。
 
 That is better, but not enough.
-?
+~ 这样有改善，但还不够。
 
 Fast lines want one with less than 1 pF.
-?
+~ 高速线路需要电容小于 1 pF 的型号。
 
 Not needed if plastic covers it.
-?
+~ 如果有塑料覆盖，就不需要。
 
 When {switch} lets go of {own}, its {1}, as usual for its kind, go on.
-?
+~ 当 {switch} 断开 {own} 时，其中的 {1}（同类常见值）会继续流动。
 
 When {switch} lets go of {own}, its {1} go on.
-?
+~ 当 {switch} 断开 {own} 时，其中的 {1} 会继续流动。
 
 made for {1} V
-?
+~ 额定 {1} V
 
 taken as made for {1} V, as its name tells nothing
-?
+~ 按额定 {1} V 处理，因为它的名称没有说明
 
 With nothing there it would go to about {1} V.
-?
+~ 如果那里没有任何元件，电压会升到约 {1} V。
 
 {own}: {switch} catches its kick
-?
+~ {own}：{switch} 吸收它的反冲电压
 
 {goes} The diodes inside of {switch} lead them in a circle. {alone}
-?
+~ {goes}{switch} 内部的二极管使它们循环流动。{alone}
 
 {own}: {by} catches its kick
-?
+~ {own}：{by} 吸收它的反冲电压
 
 {goes} {by} leads them in a circle. {alone}
-?
+~ {goes}{by} 使它们循环流动。{alone}
 
 {own}: {switch} bears its kick
-?
+~ {own}：{switch} 能承受它的反冲电压
 
 {goes} {switch} gets {1} V and is {made}. {alone}
-?
+~ {goes}{switch} 得到 {1} V，而它{made}。{alone}
 
 {goes} {by} leads them on, so {switch} gets {1} V and is {made}. {alone}
-?
+~ {goes}{by} 使它们继续流动，所以 {switch} 得到 {1} V，而它{made}。{alone}
 
 It lets go after about {1} ms.
-?
+~ 它在约 {1} ms 后断开。
 
 {own}: {by} is the wrong way round
-?
+~ {own}：{by} 装反了
 
 It conducts as soon as {switch} switches {own} on, and shorts the supply. Something will burn.
-?
+~ {switch} 一接通 {own}，它就会导通，使电源短路。会有东西烧毁。
 
 {own}: {by} holds its kick too high
-?
+~ {own}：{by} 把反冲电压限制得太高
 
 {own}: nothing catches its kick
-?
+~ {own}：没有元件吸收它的反冲电压
 
 They push {switch} to {1} V, and it is {made}. It breaks through and turns {2} mJ into heat each time.
-?
+~ 它们使 {switch} 升到 {1} V，而它{made}。它会击穿，每次把 {2} mJ 变成热量。
 
 {switch} has no diode for that which is connected.
-?
+~ {switch} 没有为此连接二极管。
 
 {goes} {breaks} {alone}
-?
+~ {goes}{breaks}{alone}
 
 Turn it round: its line, the cathode, belongs to the side of the supply.
-?
+~ 把它转过来：带线的一端（阴极）应在电源一侧。
 
 Put a {1} right beside {own}: its line, the cathode, at {2}, the other end at {3}. {switch} then gets {4} V.
-?
+~ 紧靠 {own} 放置一个 {1}：带线的一端（阴极）接 {2}，另一端接 {3}。这样 {switch} 得到 {4} V。
 
 The relay lets go some milliseconds later.
-?
+~ 继电器会晚几毫秒断开。
 
 A diode across {own} isn't enough. Take a switch that is made for more, or see what else holds {1} up.
-?
+~ 只在 {own} 两端加二极管还不够。请选用额定值更高的开关，或者查看还有什么使 {1} 保持高电压。
 
 {own}: nothing for a coil there
-?
+~ {own}：没有为那里的线圈准备任何保护
 
 {switch} switches this pin. If a relay, a valve or a motor is plugged in, its kick goes into {switch}.
-?
+~ {switch} 切换这个引脚。如果插上继电器、电磁阀或电机，它的反冲电压就会进入 {switch}。
 
 Put a diode from this pin to its supply, with its line at the supply. For lights and heaters nothing is needed.
-?
+~ 从这个引脚到它的电源加一个二极管，带线的一端在电源侧。对于灯和加热器则不需要。
 
 # ---- sounder
 
 taken as one of {ohms} Ω, its value can say another, such as 4 Ω
-?
+~ 按 {ohms} Ω 处理，可以在它的值中写其他数值，例如 4 Ω
 
 taken as one for {own} V
-?
+~ 按 {own} V 处理
 
 loudest at a usual frequency
-?
+~ 在常见频率处最响
 
 whether it has a tone of its own isn't known, so it takes both, a tone or only its voltage. Its value can say it: Active buzzer 5V or Passive buzzer
-?
+~ 不知道它是否自带音调，所以两种都接受：音频信号或只有电压。可以用它的值说明：Active buzzer 5V 或 Passive buzzer
 
 # ---- spread
 
 That is mostly because of {1}.
-?
+~ 这主要是由于 {1}。
 
 {name} can be up to {1} V on some boards, as parts differ, and {2} is made for {3} V.
-?
+~ 由于元件差异，{name} 在某些电路板上可能高达 {1} V，而 {2} 的额定值为 {3} V。
 
 {name} can be anywhere from {1} to {2} V, as parts differ.
-?
+~ 由于元件差异，{name} 可能在 {1} 到 {2} V 之间的任何值。
 
 # ---- stand
 
 a capacitor with other than two pins
-?
+~ 引脚数不是两个的电容
 
 its value can't be read
-?
+~ 无法读取它的值
 
 its wire taken as {ohms} Ω
-?
+~ 它的导线电阻按 {ohms} Ω 处理
 
 taken as {ohms} Ω
-?
+~ 按 {ohms} Ω 处理
 
 does nothing while the voltage is normal
-?
+~ 电压正常时不起作用
 
 a transformer only passes on what changes
-?
+~ 变压器只传递变化的部分
 
 taken as turned to the middle
-?
+~ 按旋到中间处理
 
 a shunt whose pins 2 and 3 only feel the voltage
-?
+~ 分流电阻，其引脚 2 和 3 只检测电压
 
 which pins belong together isn't known
-?
+~ 不知道哪些引脚属于一组
 
 closed between 1 and 2
-?
+~ 1 和 2 之间闭合
 
 closed between 2 and 3
-?
+~ 2 和 3 之间闭合
 
 taken as open
-?
+~ 按断开处理
 
 taken as not pressed
-?
+~ 按未按下处理
 
 taken as switched on
-?
+~ 按接通处理
 
 which of its pins are K and A isn't known
-?
+~ 不知道哪个引脚是 K，哪个是 A
 
 which of its pins is REF isn't known
-?
+~ 不知道哪个引脚是 REF
 
 holds {1} V
-?
+~ 保持 {1} V
 
 the voltage it holds isn't known
-?
+~ 不知道它保持的电压
 
 which way its diodes point isn't known
-?
+~ 不知道它的二极管朝哪个方向
 
 a common diode that holds {volts} V
-?
+~ 保持 {volts} V 的常见二极管
 
 a common Schottky diode
-?
+~ 常见的肖特基二极管
 
 a common silicon diode
-?
+~ 常见的硅二极管
 
 which way it points isn't known
-?
+~ 不知道它朝哪个方向
 
 a light with {volts} V
-?
+~ {volts} V 的灯
 
 taken as red, with 1.9 V
-?
+~ 按红色处理，1.9 V
 
 lights with 1.9 to 3 V
-?
+~ 1.9 到 3 V 的灯
 
 a common P-channel transistor
-?
+~ 常见的 P 沟道晶体管
 
 a common N-channel transistor
-?
+~ 常见的 N 沟道晶体管
 
 a common NPN transistor
-?
+~ 常见的 NPN 晶体管
 
 a common PNP transistor
-?
+~ 常见的 PNP 晶体管
 
 which pin is which isn't known
-?
+~ 不知道各引脚的作用
 
 which pins are its coil isn't known
-?
+~ 不知道哪些引脚是它的线圈
 
 as usual for its kind
-?
+~ 按同类常见值
 
 as usual for small ones
-?
+~ 按小型元件的常见值
 
 its coil of {volts} V taken as {ohms} Ω, {usual}, its contacts as open
-?
+~ 它的 {volts} V 线圈按 {ohms} Ω 处理，{usual}，触点按断开处理
 
 its coil taken as {ohms} Ω, made for {volts} V, which is a guess, its contacts as open
-?
+~ 它的线圈按 {ohms} Ω 处理，额定 {volts} V 为猜测值，触点按断开处理
 
 which pins bring its power isn't known
-?
+~ 不知道它从哪些引脚取电
 
 {1} normally, {2} at most
-?
+~ 通常 {1}，最大 {2}
 
 only as a load: {amps}. What it does is up to its program
-?
+~ 只作为负载：{amps}。它做什么由程序决定
 
 lets the battery through, and takes {amps}
-?
+~ 让电池电流通过，并消耗 {amps}
 
 only as a load: {amps}
-?
+~ 只作为负载：{amps}
 
 its field Load can tell it, such as 2A or 5W
-?
+~ 可以用它的字段 Load 说明，例如 2A 或 5W
 
 only as a load, guessed by its size: {amps}; {told}
-?
+~ 只作为负载，按大小猜测：{amps}；{told}
 
 ideal comparators that take {takes}
-?
+~ 理想比较器，消耗 {takes}
 
 ideal amplifiers that take {takes}
-?
+~ 理想放大器，消耗 {takes}
 
 # ---- strain
 
 {1} V the wrong way round
-?
+~ {1} V，方向相反
 
 across it
-?
+~ 在它两端
 
 at its gate
-?
+~ 在它的栅极
 
 as its supply
-?
+~ 作为它的电源
 
 at a pin
-?
+~ 在一个引脚上
 
 through it
-?
+~ 流过它
 
 through a contact
-?
+~ 流过一个触点
 
 of heat
-?
+~ 热量
 
 {name} is the wrong way round: its minus has {is} more than its plus. It can burst.
-?
+~ {name} 装反了：它的负极比正极高 {is}。它可能会爆裂。
 
 {name} has {is} across it, and the drawing says {limit}. It can burst or burn.
-?
+~ {name} 两端有 {is}，而图中写的是 {limit}。它可能会爆裂或烧毁。
 
 {name} has {is} across it, and it is made for {limit}. It can burst or burn.
-?
+~ {name} 两端有 {is}，而它的额定值为 {limit}。它可能会爆裂或烧毁。
 
 {name} has {is} across it, and ones like it are made for {limit}. It can burst or burn.
-?
+~ {name} 两端有 {is}，而同类元件的额定值为 {limit}。它可能会爆裂或烧毁。
 
 {name} has to hold {is} back, and the drawing says {limit}.
-?
+~ {name} 需要阻挡 {is}，而图中写的是 {limit}。
 
 {name} has to hold {is} back, and it is made for {limit}.
-?
+~ {name} 需要阻挡 {is}，而它的额定值为 {limit}。
 
 {name} has to hold {is} back, and ones like it are made for {limit}.
-?
+~ {name} 需要阻挡 {is}，而同类元件的额定值为 {limit}。
 
 Two resistors that divide the voltage, or a zener diode from gate to source, help.
-?
+~ 用两个电阻分压，或者在栅极和源极之间加稳压二极管，会有帮助。
 
 {name} gets {is} between its gate and its source, and the drawing says {limit} at most.
-?
+~ {name} 的栅极和源极之间有 {is}，而图中写的最大值是 {limit}。
 
 {name} gets {is} between its gate and its source, and it is made for {limit} at most.
-?
+~ {name} 的栅极和源极之间有 {is}，而它的最大额定值为 {limit}。
 
 {name} gets {is} between its gate and its source, and ones like it are made for {limit} at most.
-?
+~ {name} 的栅极和源极之间有 {is}，而同类元件的最大额定值为 {limit}。
 
 {name} gets {is}, and is made for {limit} at most.
-?
+~ {name} 得到 {is}，而它的最大额定值为 {limit}。
 
 Pin {1} of {name} gets {is}, and bears about {limit}, a little above its supply. Two resistors or a level shifter help.
-?
+~ {name} 的引脚 {1} 得到 {is}，而它能承受约 {limit}，略高于其电源。用两个电阻或电平转换器会有帮助。
 
 A contact of {name} carries {is}, and the drawing says {limit}.
-?
+~ {name} 的一个触点承载 {is}，而图中写的是 {limit}。
 
 A contact of {name} carries {is}, and it is made for {limit}.
-?
+~ {name} 的一个触点承载 {is}，而它的额定值为 {limit}。
 
 A contact of {name} carries {is}, and ones like it are made for {limit}.
-?
+~ {name} 的一个触点承载 {is}，而同类元件的额定值为 {limit}。
 
 {name} carries {is}, and the drawing says {limit}.
-?
+~ {name} 承载 {is}，而图中写的是 {limit}。
 
 {name} carries {is}, and it is made for {limit}.
-?
+~ {name} 承载 {is}，而它的额定值为 {limit}。
 
 {name} carries {is}, and ones like it are made for {limit}.
-?
+~ {name} 承载 {is}，而同类元件的额定值为 {limit}。
 
 {name} turns {is} into heat, and the drawing says {limit}.
-?
+~ {name} 把 {is} 变成热量，而图中写的是 {limit}。
 
 {name} turns {is} into heat, and it is made for {limit}.
-?
+~ {name} 把 {is} 变成热量，而它的额定值为 {limit}。
 
 {name} turns {is} into heat, and ones like it are made for {limit}.
-?
+~ {name} 把 {is} 变成热量，而同类元件的额定值为 {limit}。
 
 {name} has {is} across it, and the drawing says {limit}.
-?
+~ {name} 两端有 {is}，而图中写的是 {limit}。
 
 {name} has {is} across it, and it is made for {limit}.
-?
+~ {name} 两端有 {is}，而它的额定值为 {limit}。
 
 {name} has {is} across it, and ones like it are made for {limit}.
-?
+~ {name} 两端有 {is}，而同类元件的额定值为 {limit}。
 
 {1} ({2} {3})
-?
+~ {1}（{2} {3}）
 
 Close to what they are made for, so better take some that bear more: {names}.
-?
+~ 接近额定值，所以最好选用能承受更多的：{names}。
 
 Close to what they are made for, so better take some that bear more: {names} and {n} more.
-?
+~ 接近额定值，所以最好选用能承受更多的：{names} 和另外 {n} 个。
 
 # ---- told
 
 {before}; {says}
-?
+~ {before}；{says}
 
 its field Load says "{text}", which can't be read as 2A or 5W
-?
+~ 它的字段 Load 写着 "{text}"，无法按 2A 或 5W 的格式读取
 
 its field Load says {text}, but not from which supply, as in +5V=2A
-?
+~ 它的字段 Load 写着 {text}，但没有说明来自哪路电源，应类似 +5V=2A
 
 nothing of {1} is at it
-?
+~ 它没有连接到 {1}
 
 what hangs on it takes {text}, as its field Load says
-?
+~ 接在它上面的负载消耗 {text}，根据它的字段 Load
 
 makes {text} of heat, as its field Load says
-?
+~ 产生 {text} 热量，根据它的字段 Load
 
 its field Load says {text}, but only heat can be told for it, as in 2.6W
-?
+~ 它的字段 Load 写着 {text}，但只能为它填写热量，例如 2.6W
 
 a load of {text}, as its field Load says
-?
+~ {text} 的负载，根据它的字段 Load
 
 , but it takes nothing from {1}
-?
+~ ，但它不从 {1} 取电
 
 # ---- trial
 
 can burn or burst
-?
+~ 可能烧毁或爆裂
 
 can kill other parts
-?
+~ 可能损坏其他元件
 
 stops the board or a part of it
-?
+~ 使电路板或其一部分停止工作
 
 goes on, but wrong
-?
+~ 继续运行，但结果不对
 
 nothing to see
-?
+~ 看不出异常
 
 not worked out
-?
+~ 未计算
 
 hangs on the mains
-?
+~ 接市电
 
 a ready module, which its maker answers for
-?
+~ 成品模块，由其制造商负责
 
 brings no power, and what is plugged in isn't known
-?
+~ 不提供电源，也不知道插的是什么
 
 has no model
-?
+~ 没有模型
 
 takes no part in what is simulated
-?
+~ 不参与仿真
 
 put in the wrong way round
-?
+~ 装反
 
 fed with plus and minus swapped
-?
+~ 电源正负极接反
 
 Nothing: something holds it back
-?
+~ 没有影响：有元件将其挡住
 
 The clock runs a little too fast, or doesn't start, and no voltage at rest tells it
-?
+~ 时钟运行得稍快，或者不起振，静态电压看不出来
 
 open
-?
+~ 开路
 
 The clock stops, and no voltage at rest tells it
-?
+~ 时钟停止，静态电压看不出来
 
 shorted
-?
+~ 短路
 
 The supply of {1} gets less quiet than it should be: {2} times what is allowed
-?
+~ {1} 的电源不如应有的安静：是允许值的 {2} 倍
 
 Nothing: the other capacitors on this supply are enough
-?
+~ 没有影响：这路电源上的其他电容足够
 
 Nothing at rest. What it does for signals isn't simulated
-?
+~ 静态时没有影响。它对信号的作用没有仿真
 
 Nothing at rest: both sides have the same voltage
-?
+~ 静态时没有影响：两端电压相同
 
 turned round
-?
+~ 方向装反
 
 Nothing: it has no voltage
-?
+~ 没有影响：它没有电压
 
 Nothing, until the next surge or spark: then nothing holds it back
-?
+~ 没有影响，直到下一次浪涌或静电放电：那时就没有元件能挡住
 
 shorted from {1} to ground
-?
+~ {1} 对地短路
 
 Nothing at rest
-?
+~ 静态时没有影响
 
 The clock of {1} stops, and no voltage at rest tells it
-?
+~ {1} 的时钟停止，静态电压看不出来
 
 Nothing, until the next short: then this fuse doesn't stop it
-?
+~ 没有影响，直到下一次短路：那时这个保险丝不会切断
 
 Nothing at rest. If it catches the kick of a coil or a motor, what switches that dies soon
-?
+~ 静态时没有影响。如果它用于吸收线圈或电机的反冲电压，那么切换它们的元件很快会损坏
 
 Nothing at rest, but it no longer holds back what comes the other way
-?
+~ 静态时没有影响，但它不再阻挡反方向的电流
 
 Nothing at rest. What it switches stays off
-?
+~ 静态时没有影响。它所控制的部分一直关闭
 
 Nothing at rest. What it switches stays on for good
-?
+~ 静态时没有影响。它所控制的部分一直接通
 
 Nothing at rest, but it does nothing any more
-?
+~ 静态时没有影响，但它不再起任何作用
 
 Nothing at rest. It stays as if it were pressed
-?
+~ 静态时没有影响。它一直处于按下的状态
 
 It stays dark
-?
+~ 它不亮
 
 Nothing at rest, but it never switches
-?
+~ 静态时没有影响，但它从不切换
 
 Nothing at rest. It stays switched
-?
+~ 静态时没有影响。它一直处于切换后的状态
 
 never closes
-?
+~ 从不闭合
 
 Nothing pulls {1} up any more, so nobody can talk on this bus
-?
+~ {1} 不再有上拉，所以这条总线上都无法通信
 
 shorted from drain to source
-?
+~ 漏极和源极之间短路
 
 shorted from gate to source
-?
+~ 栅极和源极之间短路
 
 shorted from collector to emitter
-?
+~ 集电极和发射极之间短路
 
 shorted from base to emitter
-?
+~ 基极和发射极之间短路
 
 {what}, {1}
-?
+~ {what}，{1}
 
 stuck closed
-?
+~ 一直闭合
 
 contacts stuck together
-?
+~ 触点粘连
 
 Nothing else at rest: only what it does itself is gone
-?
+~ 静态时没有其他影响：只是失去了它自身的功能
 
 dead: makes nothing
-?
+~ 失效：没有输出
 
 dead or not soldered
-?
+~ 失效或没有焊好
 
 shorted from its supply of {1} to ground
-?
+~ 它的电源 {1} 对地短路
 
 shorted from its supply to ground
-?
+~ 它的电源对地短路
 
 its switch shorted to ground
-?
+~ 它的开关对地短路
 
 its switch shorted
-?
+~ 它的开关短路
 
 shorted from input to output
-?
+~ 输入和输出之间短路
 
 shorted from input to battery
-?
+~ 输入和电池之间短路
 
 it doesn't come to rest
-?
+~ 它无法稳定下来
 
 The broken part itself
-?
+~ 损坏的元件本身
 
 {name} gets {1} hot, from {2}
-?
+~ {name} 的温度达到 {1}，原因是 {2}
 
 {name} has {is} the wrong way round and can burst
-?
+~ {name} 受到 {is} 反向电压，可能爆裂
 
 {name} has {is} across it, and is made for {limit}
-?
+~ {name} 两端有 {is}，而额定值为 {limit}
 
 {name} gets {is} at its gate, and bears {limit}
-?
+~ {name} 的栅极有 {is}，而能承受 {limit}
 
 {name} gets {is} at pin {1}, and bears about {limit}
-?
+~ {name} 在引脚 {1} 得到 {is}，而能承受约 {limit}
 
 a contact of {name} carries {is}, and is made for {limit}
-?
+~ {name} 的一个触点承载 {is}，而额定值为 {limit}
 
 {name} carries {is}, and is made for {limit}
-?
+~ {name} 承载 {is}，而额定值为 {limit}
 
 {name} turns {is} into heat, and is made for {limit}
-?
+~ {name} 把 {is} 变成热量，而额定值为 {limit}
 
 {name} gets {is}, and is made for {limit}
-?
+~ {name} 得到 {is}，而额定值为 {limit}
 
 {1} gets {2} V the wrong way round
-?
+~ {1} 受到 {2} V 反向电压
 
 {1} gets {2} V, and is made for {3} V
-?
+~ {1} 得到 {2} V，而额定值为 {3} V
 
 {1} gets {2} V instead of {3} V, and nobody told what it bears
-?
+~ {1} 得到 {2} V，而不是 {3} V，没有说明它能承受多少
 
 {1} gets {2}, and small lights are made for 20 to 30 mA
-?
+~ {1} 流过 {2}，而小灯的额定值为 20 到 30 mA
 
 The simulation found no answer: {why}.
-?
+~ 仿真没有得出结果：{why}。
 
 {1} blows
-?
+~ {1} 熔断
 
 {1} goes to its limit of about {2}
-?
+~ {1} 达到约 {2} 的限流值
 
 The battery at {1} gives all it can, taken as {most}
-?
+~ {1} 处的电池输出它的全部能力，按 {most} 计算
 
 The power supply at {1} gives all it can, taken as {most}
-?
+~ {1} 处的电源输出它的全部能力，按 {most} 计算
 
 The battery on {1} gives all it can, taken as {most}
-?
+~ {1} 上的电池输出它的全部能力，按 {most} 计算
 
 The power supply on {1} gives all it can, taken as {most}
-?
+~ {1} 上的电源输出它的全部能力，按 {most} 计算
 
 {1} stays off, as its enable pin has no voltage
-?
+~ {1} 保持关闭，因为它的使能引脚没有电压
 
 {1} gets too hot from {2} and switches itself off, again and again
-?
+~ {1} 因 {2} 而过热，会反复自行关断
 
 {name} gives {1} and nothing stops it: a lithium cell can burn
-?
+~ {name} 输出 {1}，而没有任何东西能使它停止：锂电池可能起火
 
 The capacitor has {1} V the wrong way round, gets hot and can burst
-?
+~ 这个电容受到 {1} V 反向电压，会发热并可能爆裂
 
 {n} more part takes harm|{n} more parts take harm
-?
+~ 另有 {n} 个元件受损
 
 {n} more supply changes|{n} more supplies change
-?
+~ 另有 {n} 路电源发生变化
 
 {n} more net changes|{n} more nets change
-?
+~ 另有 {n} 个网络发生变化
 
 {names} stays dark
-?
+~ {names} 不亮
 
 {names} stay dark
-?
+~ {names} 不亮
 
 {1} stays dark
-?
+~ {1} 不亮
 
 This list doesn't make a board safe. It is a start for somebody who knows the rules for this product, and who checks it.
-?
+~ 这份清单并不能使电路板变得安全。它只是一个起点，供了解该产品相关规定并进行核查的人使用。
 
 This board is made for the mains. What hangs on them was not tried, nor what breaks through from there: that has to be done by somebody who is trained.
-?
+~ 这块电路板接市电。没有试验与市电相连的部分，也没有试验从那里击穿的情况：这必须由受过培训的人来做。
 
 One part breaks at a time. A short has {1} mΩ, and what a dying part does to others isn't followed.
-?
+~ 每次只损坏一个元件。短路按 {1} mΩ 计算，没有跟踪损坏中的元件对其他元件的影响。
 
 {at} gives {volts} V, and no more than {1}.
-?
+~ {at} 提供 {volts} V，最大 {1}。
 
 {at} gives {volts} V.
-?
+~ {at} 提供 {volts} V。
 
 Fuses blow from {1} times their current on. Regulators limit their current, and switch themselves off at {2}.
-?
+~ 保险丝从其额定电流的 {1} 倍起熔断。稳压器会限制电流，并在 {2} 时自行关断。
 
 Seen at rest, with all chips at their most: what programs do, tracks that burn, and what happens while something is switched isn't in it.
-?
+~ 按静态查看，所有芯片满负荷：不包括程序的行为、走线烧断，以及切换过程中发生的情况。
 
 {name} {word} from {1} to {2} V
-?
+~ {name} {word}，从 {1} 到 {2} V
 
 Yes: {1} reads {2} V, not {3}
-?
+~ 能：{1} 的读数为 {2} V，而不是 {3}
 
 Yes, by the current of its supply: {1} instead of {2}
-?
+~ 能，通过电源的电流：{1}，而不是 {2}
 
 No. {1} would tell: {2} V, not {3}
-?
+~ 不能。{1} 可以看出来：{2} V，而不是 {3}
 
 No, and no voltage at rest tells it
-?
+~ 不能，静态电压都看不出来
 
 no voltage
-?
+~ 没有电压
 
 as told
-?
+~ 按所填写的
 
 the test points of the board
-?
+~ 电路板的测试点
 
 the board has no test points, so these are its supplies, as at the first switch-on
-?
+~ 电路板没有测试点，所以采用它的电源，与首次通电时相同
 
 The test measures {nets} and the current of the supply ({from})
-?
+~ 测试测量 {nets} 和电源的电流（{from}）
 
 # ---- web
 
 {1}, which is too small there
-?
+~ {1}，在那里太小
 
 the way through {1}
-?
+~ 经过 {1} 的路径
 
 the resistance of {1}
-?
+~ {1} 的电阻
 
 the way into {1} itself
-?
+~ 进入 {1} 本身的路径
 
 the copper areas
-?
+~ 覆铜区
 
 what comes through {1}
-?
+~ 经过 {1} 的部分
 
 {1} and {2} ring with each other
-?
+~ {1} 和 {2} 相互振荡
 
 {says} ({1} %)
-?
+~ {says}（{1} %）
 
 many things together
-?
+~ 多种因素共同作用
 
 # ---- layout
 
 Update from schematic
-?
+~ 从原理图更新
 
 # ---- lib
 
 there already is a file {1}
-?
+~ 已经有文件 {1}
 
 # ---- make
 
 the block needs a name
-?
+~ 图块需要一个名称
 
 no part is chosen
-?
+~ 没有选择元件
 
 this page already has a block with that name
-?
+~ 这一页已有同名的图块
 
 Make a block
-?
+~ 新建图块
 
 there already is a file with this name
-?
+~ 已经有同名的文件
 
 there is no room for the block on this page; a larger paper would help
-?
+~ 这一页上没有放置图块的空间；更大的纸张会有帮助
 
 this would change what is connected
-?
+~ 这会改变连接关系
 
 this would change the numbers of parts
-?
+~ 这会改变元件的位号
 
 # ---- put
 
 that page is no longer there
-?
+~ 那一页已不存在
 
 the block is on another drive
-?
+~ 图块在另一个驱动器上
 
 Add a block
-?
+~ 添加图块
 
 there already is such a file
-?
+~ 已经有这样的文件
 
 the page of the block is not there
-?
+~ 图块的页面不存在
 
 a block cannot contain itself
-?
+~ 图块不能包含自身
 
 a page of the block cannot be read
-?
+~ 无法读取图块的一个页面
 
 # ---- calm
 
 Nothing switches
-?
+~ 没有开关动作
 
 {1}°, at worst {2}°
-?
+~ {1}°，最坏 {2}°
 
 # ---- chips
 
 the maker's plot shows 11.6 mV where this gives 4.7: its wave has a step at each turn of the switch, as 5 nH of tracks between its capacitors and its probe make. With a short way to the ground that part goes.
-?
+~ 制造商的曲线显示 11.6 mV，而这里为 4.7：曲线在开关每次翻转时有一个台阶，由其电容和探头之间 5 nH 的走线造成。接地路径很短时，这部分就会消失。
 
 the maker's plot shows 3.9 mV at 3 V where this gives 2.5: a step of its scope is 0.6 mV there, and its line is 1 mV thick.
-?
+~ 制造商的曲线在 3 V 时显示 3.9 mV，而这里为 2.5：其示波器在那里的分辨率为 0.6 mV，曲线线条粗 1 mV。
 
 the maker's plot shows 25 mV from 2.4 V and 4.5 mV from 4.2 V, up to twice what this gives: its capacitors are of size 0603, which have half as much left at 3.3 V as the larger ones here.
-?
+~ 制造商的曲线在 2.4 V 时显示 25 mV，在 4.2 V 时显示 4.5 mV，最多是这里的两倍：它的电容尺寸为 0603，在 3.3 V 时剩余容量只有这里较大电容的一半。
 
 # ---- found
 
 {1} with {2} mohm, a guess for one that is not ceramic; write it behind the value, as 20mohm
-?
+~ {1}，{2} mohm，这是对非陶瓷电容的猜测；请写在值的后面，例如 20mohm
 
 {1} at the output, {2}
-?
+~ 输出端 {1}，{2}
 
 all that the chip gives
-?
+~ 芯片能输出的全部电流
 
 by the name of its net
-?
+~ 根据它的网络名称
 
 as its chip allows, since the page does not say it
-?
+~ 按芯片允许的值，因为页面上没有说明
 
 {1} at the input, {from}
-?
+~ 输入端 {1}，{from}
 
 There is no capacitor from {1} to ground.
-?
+~ {1} 到接地之间没有电容。
 
 The resistor and the capacitor from its amplifier to ground are missing, or not found.
-?
+~ 从它的放大器到接地的电阻和电容缺失，或者没有找到。
 
 What its data sheet says of the loop is not known here. Type it in: the transconductance of the amplifier, that from COMP to the current, the peak current limit, the frequency and the feedback voltage.
-?
+~ 这里没有它的数据手册中关于环路的数据。请输入：放大器的跨导、COMP 到电流的跨导、峰值电流限值、频率和反馈电压。
 
 Its control loop is in the chip, and nothing is known here of it.
-?
+~ 它的控制环路在芯片内部，这里没有相关数据。
 
 Loop resistor
-?
+~ 环路电阻
 
 Loop capacitor
-?
+~ 环路电容
 
 Loop filter capacitor
-?
+~ 环路滤波电容
 
 Feed-forward capacitor
-?
+~ 前馈电容
 
 These parts help, but it is not calm yet: it needs more capacitors at its output.
-?
+~ 这些元件有帮助，但还不稳定：输出端需要更多电容。
 
 Other parts at its amplifier would not help: it needs more capacitors at its output, or a smaller coil.
-?
+~ 更换放大器处的其他元件没有帮助：输出端需要更多电容，或者使用更小的电感。
 
 The loop in the chip was made for what its data sheet shows, {1} and {count} x {2}
-?
+~ 芯片内的环路是按数据手册所示设计的：{1} 和 {count} x {2}
 
 {sheet}. The capacitors here have {1}% of that: it can swing. Add some.
-?
+~ {sheet}。这里的电容只有其 {1}%：可能会振荡。请增加一些。
 
 {sheet}. {1} has {2}: take one near that.
-?
+~ {sheet}。{1} 为 {2}：请选用接近该值的。
 
 It gives {1} at most and stops at {most} A in the coil.
-?
+~ 它最多输出 {1}，线圈电流达到 {most} A 时停止。
 
 Make the supply calm
-?
+~ 使电源稳定
 
 Not calm
-?
+~ 不稳定
 
 It can swing
-?
+~ 可能会振荡
 
 It swings
-?
+~ 会振荡
 
 {word}: it crosses at {1} with a margin of {2}°, and {least}° at worst
-?
+~ {word}：穿越频率为 {1}，相位裕量为 {2}°，最坏为 {least}°
 
 It crosses at about {1}; its data sheet does not say the margin
-?
+~ 穿越频率约为 {1}；它的数据手册没有给出裕量
 
 Its margin is not known
-?
+~ 它的裕量未知
 
 # ---- lay
 
 Lay out
-?
+~ 布局
 
 Lay areas
-?
+~ 放置区域
 
 Take the edge away
-?
+~ 移除板框
 
 Leave out loose ends
-?
+~ 忽略悬空端
 
 # ---- offers
 
 Linear
-?
+~ 线性
 
 Switched, down
-?
+~ 开关式，降压
 
 Switched, diode
-?
+~ 开关式，带二极管
 
 Switched, up
-?
+~ 开关式，升压
 
 Up and down
-?
+~ 升降压
 
 coolest
-?
+~ 最凉
 
 quietest
-?
+~ 最安静
 
 smallest
-?
+~ 最小
 
 cheapest
-?
+~ 最便宜
 
 {a} to {b}%
-?
+~ {a} 到 {b}%
 
 low
-?
+~ 低
 
 medium
-?
+~ 中
 
 high
-?
+~ 高
 
 about {1} mV
-?
+~ 约 {1} mV
 
 How it works
-?
+~ 工作方式
 
 Efficiency
-?
+~ 效率
 
 Chip gets
-?
+~ 芯片温度
 
 Output ripple
-?
+~ 输出纹波
 
 Input ripple
-?
+~ 输入纹波
 
 Phase margin
-?
+~ 相位裕量
 
 Dips if load jumps
-?
+~ 负载跳变时的跌落
 
 Room on the board
-?
+~ 占用电路板面积
 
 Price
-?
+~ 价格
 
 Type what goes in and what shall come out, such as 12V to 5V 3A, or usb to 3.3V 500mA quiet
-?
+~ 输入有什么、需要输出什么，例如 12V to 5V 3A，或者 usb to 3.3V 500mA quiet
 
 # ---- pair
 
 {1} from {2}, first switching and then linear: {3} efficient
-?
+~ 由 {2} 产生 {1}，先开关式再线性式：效率 {3}
 
 Ripple: {1} mV arrive at the linear one, and at most {2} mV are left behind it, by calculation from its pass transistor and the capacitor at its output. Its datasheet shows how well it keeps ripple out only up to 100 kHz, and the ways around it, through ground and the air, are not in this: keep the coil away from its output.
-?
+~ 纹波：到达线性稳压器的有 {1} mV，在它之后最多剩余 {2} mV，由其调整管和输出电容计算得出。它的数据手册只给出 100 kHz 以下的纹波抑制能力，而且这里没有包含经由接地和空气绕过它的路径：请使线圈远离它的输出。
 
 The control loop of which that is said is the one of the switched supply.
-?
+~ 上面所说的控制环路是开关电源的环路。
 
 {1} supply
-?
+~ {1} 电源
 
 Switched, then linear
-?
+~ 先开关式，再线性式
 
 # ---- supply
 
 the voltages and the current must be more than zero
-?
+~ 电压和电流必须大于零
 
 the lowest input is above the highest
-?
+~ 最低输入高于最高输入
 
 the chips known here work from -40 to 85 °C
-?
+~ 这里已知的芯片工作温度为 -40 到 85 °C
 
 no chip is known for this
-?
+~ 没有已知的芯片适合
 
 {1}. {2} would work
-?
+~ {1}。{2} 可以
 
 {name}: together they cannot do it
-?
+~ {name}：两者合在一起也无法实现
 
 '{name}' is not among the chips with known figures: {1}
-?
+~ '{name}' 不在有已知数据的芯片之列：{1}
 
 it is made for an input that can be below and above the output
-?
+~ 它适用于输入可能低于也可能高于输出的情况
 
 the input can be below and above the output, and it steps only up
-?
+~ 输入可能低于也可能高于输出，而它只能升压
 
 the input can be below and above the output, and it steps only down
-?
+~ 输入可能低于也可能高于输出，而它只能降压
 
 it steps up
-?
+~ 它用于升压
 
 it steps down
-?
+~ 它用于降压
 
 it makes {1} only
-?
+~ 它只产生 {1}
 
 its input must be {1}
-?
+~ 它的输入必须为 {1}
 
 it gives {1} at most
-?
+~ 它最多输出 {1}
 
 it would turn {1} into heat and reach {hot} °C
-?
+~ 它会把 {1} 变成热量，温度达到 {hot} °C
 
 Too hot: {why}. It needs more copper than the board of the datasheet, or moving air.
-?
+~ 太热：{why}。它需要比数据手册中的电路板更多的铜，或者流动的空气。
 
 linear
-?
+~ 线性式
 
 switching up
-?
+~ 开关式升压
 
 switching up and down
-?
+~ 开关式升降压
 
 switching
-?
+~ 开关式
 
 {1} ({2} to {3} V), {4} from {5}, {kind}: {6} efficient
-?
+~ {1}（{2} 到 {3} V），{4}，输入 {5}，{kind}：效率 {6}
 
 {1} ({2} to {3} V), {4}
-?
+~ {1}（{2} 到 {3} V），{4}
 
 {hot} °C hot in air of {ambient} °C, as it turns up to {1} into heat
-?
+~ 在 {ambient} °C 的空气中为 {hot} °C，因为它最多把 {1} 变成热量
 
 {why}; switches at {1}
-?
+~ {why}；开关频率为 {1}
 
 {why} ({1})
-?
+~ {why} ({1})
 
 it needs {needs} V at its input for this current
-?
+~ 输出这个电流时，它的输入需要 {needs} V
 
 the value of the datasheet; rated for twice the voltage, as ceramic capacitors lose value near their limit
-?
+~ 数据手册中的值；耐压为工作电压的两倍，因为陶瓷电容在接近极限时容量会下降
 
 Input capacitor
-?
+~ 输入电容
 
 Output capacitor
-?
+~ 输出电容
 
 larger than in the datasheet, as it is what holds the ripple back at the speed of the first supply
-?
+~ 比数据手册中的大，因为在第一级电源的频率下由它抑制纹波
 
 no capacitor is rated for this
-?
+~ 没有电容的额定值符合
 
 The heat is worked out with {thermal} K/W, the value of the datasheet for a small board without a heat sink. Copper at its ground pin helps.
-?
+~ 发热按 {thermal} K/W 计算，即数据手册中无散热器的小电路板的值。在它的接地引脚处增加铜会有帮助。
 
 The heat is worked out with {thermal} K/W, the value of the datasheet for a small board without a heat sink. Copper at its large pad, which is the output, helps.
-?
+~ 发热按 {thermal} K/W 计算，即数据手册中无散热器的小电路板的值。在它的大焊盘（即输出端）处增加铜会有帮助。
 
 its input must stay below {1}% of the output, {2} V
-?
+~ 它的输入必须低于输出的 {1}%，即 {2} V
 
 from {1} its switch would have to be on for {2} ns only, and it cannot do less than {3} ns
-?
+~ 输入为 {1} 时，它的开关只能导通 {2} ns，而它的最短时间为 {3} ns
 
 At {1} the switch is on for {2} ns, close to its shortest time of {3} ns.
-?
+~ 在 {1} 时，开关导通 {2} ns，接近它的最短时间 {3} ns。
 
 it needs about {needs} V at its input for this current
-?
+~ 输出这个电流时，它的输入大约需要 {needs} V
 
 the current in its coil would reach {highest} A, and it may stop at {most} A
-?
+~ 线圈电流会达到 {highest} A，而它可能在 {most} A 时停止
 
 the current in its coil would stay above {lowest} A, and it may stop at {most} A
-?
+~ 线圈电流会保持在 {lowest} A 以上，而它可能在 {most} A 时停止
 
 no usual coil of {1} carries {saturates} A
-?
+~ 没有常见的 {1} 电感能承载 {saturates} A
 
 swings by {1}, {share}% of what flows in it, and peaks at {highest} A; {2} at most, for {3} all the time
-?
+~ 波动 {1}，为流过电流的 {share}%，峰值 {highest} A；最大 {2}，可持续承载 {3}
 
 carries the coil while the switch is off, {1} on average; a Schottky one with 0.5 V or less
-?
+~ 在开关断开时承载线圈电流，平均 {1}；选用压降不超过 0.5 V 的肖特基二极管
 
 Inductor: take a shielded one that does not saturate at {1} A and resists {2} at most. That is usual for this size; all figures here count on it.
-?
+~ 电感：请选用屏蔽型，在 {1} A 时不饱和，电阻最大 {2}。这是该尺寸的常见值；这里的所有数值都以此为前提。
 
 At a small load it leaves out pulses to save power. The output then moves by 20 to 50 mV, more slowly.
-?
+~ 负载小时，它会跳过脉冲以节省功耗。这时输出会波动 20 到 50 mV，而且更慢。
 
 The coil swings by {share}% of the current: more than usual, as this chip is made for {1}.
-?
+~ 线圈电流的波动为输出电流的 {share}%：高于常见值，因为这个芯片是按 {1} 设计的。
 
 The losses are worked out from the resistance of its switches; what turning them costs is only what is usual.
-?
+~ 损耗由其开关的导通电阻计算得出；开关动作的损耗只采用常见值。
 
 The datasheet has an example for 5 V only. The coil and the capacitors here follow from its formulas.
-?
+~ 数据手册只有 5 V 的示例。这里的电感和电容由其公式得出。
 
 no capacitor is rated for this input
-?
+~ 没有电容的耐压适合这个输入
 
 carries {1} of ripple and lets the input move by {2}; rated for 1.5 times the input
-?
+~ 承载 {1} 的纹波，使输入波动 {2}；耐压为输入的 1.5 倍
 
 Fast capacitor
-?
+~ 高速电容
 
 takes the quick edges of the switches, so it is the closest to the chip
-?
+~ 吸收开关的快速边沿，所以它离芯片最近
 
 Boost capacitor
-?
+~ 自举电容
 
 drives the upper switch, the value of the datasheet
-?
+~ 驱动上管，数据手册中的值
 
 no capacitor is rated for this output
-?
+~ 没有电容的耐压适合这个输出
 
 as many as in the datasheet; for small waves {1} are left of them at {2}, so the output moves by {3}
-?
+~ 数量与数据手册相同；对小信号而言，在 {2} 时剩余 {1}，所以输出波动 {3}
 
 {really} V, as the chip holds the middle at {usual} V
-?
+~ {really} V，因为芯片使中点保持在 {usual} V
 
 Upper divider resistor
-?
+~ 上分压电阻
 
 Lower divider resistor
-?
+~ 下分压电阻
 
 near the {1} of the datasheet
-?
+~ 接近数据手册中的 {1}
 
 answers faster when the load changes, the value of the datasheet
-?
+~ 负载变化时响应更快，数据手册中的值
 
 Its control loop is calm: it crosses at {crosses} with a margin of {degrees}°, and {least}° at worst, with its parts cold, hot and old, at each input and load. Against seven measured loops this was off by 6° on average and 11° at most.
-?
+~ 它的控制环路稳定：穿越频率为 {crosses}，相位裕量为 {degrees}°，最坏为 {least}°，已考虑元件低温、高温和老化，以及各种输入和负载。与七个实测的环路相比，平均偏差 6°，最大 11°。
 
 Its control loop is NOT calm: it crosses at {crosses} with a margin of {degrees}°, and {least}° at worst, with its parts cold, hot and old, at each input and load. Against seven measured loops this was off by 6° on average and 11° at most.
-?
+~ 它的控制环路不稳定：穿越频率为 {crosses}，相位裕量为 {degrees}°，最坏为 {least}°，已考虑元件低温、高温和老化，以及各种输入和负载。与七个实测的环路相比，平均偏差 6°，最大 11°。
 
 Its control loop is in the chip. By its datasheet it crosses at about {1}, but the margin to swinging is not said, so nobody knows it. It rests on staying near the coil and capacitors of the datasheet.
-?
+~ 它的控制环路在芯片内部。根据数据手册，穿越频率约为 {1}，但没有给出距离振荡的裕量，所以无从得知。前提是电感和电容与数据手册中的接近。
 
 Its control loop is in the chip, and its datasheet does not say how far it is from swinging, so its margin is not known. It rests on staying near the coil and capacitors of the datasheet.
-?
+~ 它的控制环路在芯片内部，数据手册没有说明距离振荡还有多远，所以裕量未知。前提是电感和电容与数据手册中的接近。
 
 Ripple: {1}
-?
+~ 纹波：{1}
 
 sets how fast it answers: it crosses at {1}
-?
+~ 决定响应速度：穿越频率为 {1}
 
 holds the output exactly; it works below {1}
-?
+~ 使输出保持准确；在 {1} 以下起作用
 
 keeps the steps of the switches out, above {1}
-?
+~ 滤除开关的跳变，在 {1} 以上
 
 brings the correction earlier, so more is left until it swings
-?
+~ 使修正更早到来，增加距离振荡的裕量
 
 Enable resistor
-?
+~ 使能电阻
 
 turns the chip on with its input, the value of the datasheet
-?
+~ 随输入接通芯片，数据手册中的值
 
 Capacitor of its own supply
-?
+~ 芯片自身电源的电容
 
 holds the 5 V that the chip makes for itself, the value of the datasheet
-?
+~ 保持芯片为自身产生的 5 V，数据手册中的值
 
 Frequency resistor
-?
+~ 频率电阻
 
 makes it switch at {1}
-?
+~ 使它以 {1} 开关
 
 Soft start capacitor
-?
+~ 软启动电容
 
 brings the output up in {1} ms, so that the input is not pulled down
-?
+~ 使输出在 {1} ms 内升起，避免输入被拉低
 
 # ---- usb
 
 power and USB 2.0
-?
+~ 供电和 USB 2.0
 
 power only, no data pins
-?
+~ 只供电，没有数据引脚
 
 tells the source that a device is there. Each CC pin needs its own, and 10% or better to tell 1.5 A and 3 A sources apart (ST AN5225, table 6)
-?
+~ 告诉供电端已连接设备。每个 CC 引脚都需要自己的电阻，精度为 10% 或更高，才能区分 1.5 A 和 3 A 的供电端 (ST AN5225, table 6)
 
 CC resistor
-?
+~ CC 电阻
 
 takes the jump away that comes when a live cable is plugged in: without it 5 V jumps to more than 7 V for some microseconds, and most 5 V chips bear 6 V. It loses 0.24 V at 0.5 A
-?
+~ 消除插入带电电缆时的跳变：没有它，5 V 会在几微秒内跳到 7 V 以上，而多数 5 V 芯片只能承受 6 V。0.5 A 时它损失 0.24 V
 
 Inrush resistor
-?
+~ 浪涌限流电阻
 
 VBUS capacitor
-?
+~ VBUS 电容
 
 large enough to take the jump away together with the resistor, and small enough for USB, which limits what a device may have on VBUS when it is plugged in
-?
+~ 足够大，可以与电阻一起消除跳变；又足够小，符合 USB 对设备插入时 VBUS 电容的限制
 
 ESD protection
-?
+~ ESD 保护
 
 keeps static from fingers and plugs away from the data pins of the chip; place it right at the connector
-?
+~ 使手指和插头的静电远离芯片的数据引脚；请紧靠连接器放置
 
 How much current the source gives: 500 mA is usual for USB 2.0. The CC pins say if it is 1.5 A or 3 A, but nothing here measures them.
-?
+~ 供电端提供多大电流：USB 2.0 通常为 500 mA。CC 引脚会表明是否为 1.5 A 或 3 A，但这里没有测量它们。
 
 The capacitors of all that hangs on VBUS count together. 10 uF is the limit that is widely used; look it up in the USB-C specification, table VBUS Sink Characteristics.
-?
+~ 接在 VBUS 上的所有电容要合计。广泛采用的限值为 10 uF；请在 USB-C 规范的 VBUS Sink Characteristics 表中查证。
 
 The resistor in VBUS gets too warm from 0.7 A on. For more take a switch for hot plugging that starts slowly instead, and look at the jump in the simulation.
-?
+~ VBUS 中的电阻从 0.7 A 起会过热。需要更大电流时，请改用缓慢启动的热插拔开关，并在仿真中查看跳变。
 
 The shield is joined with ground. Some designs put a resistor and a capacitor between.
-?
+~ 屏蔽层与接地相连。有些设计在两者之间接一个电阻和一个电容。
 
 The footprint is that of one maker. Choose the one of the connector you buy.
-?
+~ 这个封装属于某一家制造商。请选择你所购买的连接器的封装。
 
 Route D+ and D- as a pair of 90 ohm. Some chips want resistors in series: see the datasheet of yours.
-?
+~ 请把 D+ 和 D- 按 90 ohm 差分对布线。有些芯片需要串联电阻：请查看你的芯片的数据手册。
 
 5 V and USB 2.0 data, no power delivery
-?
+~ 5 V 和 USB 2.0 数据，不支持 Power Delivery
 
 5 V only, no power delivery
-?
+~ 只有 5 V，不支持 Power Delivery
 
 USB-C input with data
-?
+~ 带数据的 USB-C 输入
 
 USB-C input
-?
+~ USB-C 输入
 
 {title}: {about}
-?
+~ {title}：{about}
 
 # ---- shelf
 
 the block was not kept
-?
+~ 图块没有保留
 
 # ---- edit
 
 its nets have other numbers, as the file is from another version
-?
+~ 它的网络编号不同，因为文件来自另一个版本
 
 this item has no line width
-?
+~ 这个对象没有线宽
 
 this item is not on one layer
-?
+~ 这个对象不是只在一个层上
 
 this item needs a layer
-?
+~ 这个对象需要一个层
 
 this item has no text
-?
+~ 这个对象没有文字
 
 this item has no letters
-?
+~ 这个对象没有字体设置
 
 this item cannot be hidden
-?
+~ 这个对象不能隐藏
 
 this item is always shown
-?
+~ 这个对象始终显示
 
 the other board has another version
-?
+~ 另一块电路板的版本不同
 
 this is not a field like the other
-?
+~ 这个字段与另一个不是同类
 
 this item cannot be on a net
-?
+~ 这个对象不能属于网络
 
 this item cannot be filled
-?
+~ 这个对象不能填充
 
 # ---- place
 
 a footprint that was made larger or smaller
-?
+~ 被放大或缩小过的封装
 
 # ---- variants
 
 a variant needs a name
-?
+~ 变体需要一个名称
 
 # ---- layers
 
 Drawings that none of the films for manufacturing has are on layers of their own, or on the fabrication layer
-?
+~ 不属于任何制造底片的图形放在单独的层或制造层上
 
 KiCad has 45 layers for other drawings, so the least used ones share one
-?
+~ KiCad 有 45 个用于其他图形的层，所以最少使用的几层合用一层
 
 KiCad needs an even number of copper layers, so an empty one was added
-?
+~ KiCad 需要偶数个铜层，所以添加了一个空铜层
 
 Pads without a connection had no copper on this layer. KiCad does this on all inner layers or on none, so they have it now
-?
+~ 未连接的焊盘在这一层上原本没有铜。KiCad 只能在所有内层上都有或都没有，所以现在有了
 
 # ---- library
 
 Pads whose padstack is missing in the file
-?
+~ 文件中缺少 padstack 的焊盘
 
 # ---- models
 
 3D models that are not in the file, but only named in it
-?
+~ 只在文件中提到名称、没有包含的 3D 模型
 
 # ---- pads
 
 Pads whose shape is missing in the file
-?
+~ 文件中缺少形状的焊盘
 
 Pads with a shape that is not known here became rectangles
-?
+~ 形状未知的焊盘已变为矩形
 
 Pads with several holes now have one
-?
+~ 有多个孔的焊盘现在只有一个孔
 
 Pads with a net whose hole has no copper
-?
+~ 有网络但孔内没有铜的焊盘
 
 Laser vias on top of each other are now marked as filled with copper, as they have to be
-?
+~ 上下重叠的激光孔现在标记为用铜填充，这是必需的
 
 Vias that are not round now are
-?
+~ 非圆形的过孔现在变为圆形
 
 # ---- parts
 
 Parts that join two nets on purpose are net ties now
-?
+~ 有意连接两个网络的元件现在是网络结点
 
 # ---- rules
 
 Many tracks are thinner than the rule for their nets, so it now allows them
-?
+~ 许多走线比其网络的规则更细，所以规则现在允许它们
 
 Groups of nets that were to have the same length. Please tell the lengths again
-?
+~ 应等长的网络组。请重新设置长度
 
 This board is metric but some of its rules are in mils. They now count 1 mil as 0.025 mm, as the tracks do
-?
+~ 这块电路板采用公制，但部分规则以密耳为单位。现在 1 密耳按 0.025 mm 计算，与走线一致
 
 Many holes are closer to each other than the rule says, so it now allows them
-?
+~ 许多孔之间的距离小于规则要求，所以规则现在允许它们
 
 Pads are closer to the edge of the board than tracks may be, so they have a rule of their own
-?
+~ 焊盘到板边的距离小于走线允许的距离，所以焊盘有单独的规则
 
 Pads of the same part are closer to each other than others may be, so they have a rule of their own
-?
+~ 同一元件的焊盘之间的距离小于其他焊盘允许的距离，所以有单独的规则
 
 Differential pairs without two nets that belong together
-?
+~ 没有两个对应网络的差分对
 
 Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -
-?
+~ KiCad 不视为差分对的差分对，因为网络名称必须以 P 和 N 或 + 和 - 结尾
 
 Delays that nets may have. Only lengths can be checked
-?
+~ 网络允许的时延。只能检查长度
 
 Lengths between the pins of nets that have more than two
-?
+~ 引脚多于两个的网络中，引脚之间的长度
 
 # ---- silk
 
 The copy of the silkscreen that the program makes for the films (AUTOSILK) is left out, as the drawings it was made of are here
-?
+~ 程序为底片制作的丝印副本 (AUTOSILK) 没有带入，因为生成它的原始图形就在这里
 
 # ---- zones
 
 Copper areas without an outline
-?
+~ 没有轮廓的覆铜区
 
 Areas without a net that made no copper
-?
+~ 没有网络、也没有产生铜的区域
 
 # ---- convert
 
 Files or folders that blocks stand for are not there. Their blocks lead to empty sheets. Put the files next to this one and open it again
-?
+~ 图块所代表的文件或文件夹不存在。这些图块通向空白图纸。请把文件放在这个文件旁边，然后重新打开
 
 Blocks with nothing below them, in the original too. They lead to empty sheets
-?
+~ 下级没有内容的图块，原文件中也是如此。它们通向空白图纸
 
 Sheets that are used several times have the same values each time here. These parts had others
-?
+~ 多次使用的图纸在这里每次的值都相同。以下元件原本有其他值
 
 Places in the file that could not be read, so something can be missing
-?
+~ 文件中有无法读取的部分，所以可能缺少内容
 
 This folder of the design is not below its top folder, so OrCAD has its designators only as they are on the page
-?
+~ 设计的这个文件夹不在其顶层文件夹之下，所以位号与 OrCAD 页面上的相同
 
 Parts without a drawing, so they have no symbol
-?
+~ 没有图形的元件，所以没有符号
 
 # ---- nets
 
 The nets could not be compared with those in the file
-?
+~ 无法把网络与文件中的网络比较
 
 Nets that are in pieces here, but whole in the original
-?
+~ 原文件中完整、在这里却断开的网络
 
 Pins that a wire runs over without a connection in the original. Please look at them, because here they are connected
-?
+~ 原文件中导线经过但没有连接的引脚。请查看它们，因为在这里它们是连接的
 
 Nets that are one here, but several in the original
-?
+~ 原文件中分开、在这里却合为一个的网络
 
 Pins that are open in the original, but connected here
-?
+~ 原文件中开路、在这里却已连接的引脚
 
 Checked: all {count} nets with their {pins} pins are the same as in the original
-?
+~ 已检查：全部 {count} 个网络及其 {pins} 个引脚都与原文件相同
 
 Supplies that are connected to each other, in the original too, so they are one net
-?
+~ 彼此相连的电源，原文件中也是如此，所以它们是一个网络
 
 # ---- sheet
 
 Parts whose symbol is not in the file
-?
+~ 文件中没有符号的元件
 
 Parts are marked as not fitted because one of their properties says so
-?
+~ 有元件标记为不作装配，因为它们的某个属性这样规定
 
 Pictures inside of symbols are on the sheet now, where their part is
-?
+~ 符号中的图片现在放在图纸上元件所在的位置
 
 Ports without a name are left out
-?
+~ 没有名称的端口没有带入
 
 Blocks that lead back to a sheet above them are left out
-?
+~ 指回上级图纸的图块没有带入
 
 Marks from the design check of OrCAD are left out
-?
+~ OrCAD 设计检查的标记没有带入
 
 # ---- lib
 
 This file is from a version before 16, which cannot be read. Allegro and its free viewer from 16 on can save it anew
-?
+~ 这个文件来自 16 之前的版本，无法读取。Allegro 及其免费查看器 16 以上版本可以重新保存它
 
 This file is from a version of the program that is newer than all we know. Please compare it with the original
-?
+~ 这个文件来自比我们所知更新的程序版本。请与原文件比较
 
 Allegro does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
-?
+~ Allegro 不检查丝印与焊盘、其他丝印和板边之间的距离，所以 KiCad 的这些检查已关闭
 
 # ---- copper
 
 Copper areas that were not poured in the original. They are poured here
-?
+~ 原文件中没有填充的覆铜区。在这里已填充
 
 Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here
-?
+~ 原文件中覆盖到其他网络的覆铜区，因为填充之后有对象移动。在这里已重新填充
 
 Copper of a kind that is not known
-?
+~ 类型未知的铜
 
 Gap in the plane
-?
+~ 平面中的缺口
 
 Copper areas that are not closed or on no copper layer
-?
+~ 没有闭合或不在铜层上的覆铜区
 
 Copper areas that join pads and vias in different ways. Vias are always joined all around in KiCad
-?
+~ 以不同方式连接焊盘和过孔的覆铜区。在 KiCad 中过孔始终全部连接
 
 Planes that no net has the name of, so nothing is joined to them
-?
+~ 名称不对应任何网络的平面，所以没有任何对象与它们连接
 
 Areas that say where parts are placed or tracks are laid by the automatic of CADSTAR
-?
+~ 说明 CADSTAR 自动布局或自动布线范围的区域
 
 Areas that are not closed
-?
+~ 没有闭合的区域
 
 Areas where parts may be up to a height. KiCad has none, so no part may be there
-?
+~ 限制元件高度的区域。KiCad 没有这种区域，所以那里不允许有元件
 
 # ---- drawings
 
 Drawings of a kind that is not known
-?
+~ 类型未知的图形
 
 Values of the board for calculations of signals. The layers of the board say most of that here
-?
+~ 电路板用于信号计算的数值。在这里，叠层包含了其中大部分
 
 Attributes of the board, of which KiCad has room for nine
-?
+~ 电路板的属性，KiCad 只能容纳九个
 
 Symbols that the file does not have
-?
+~ 文件中没有的符号
 
 Dimensions of radii, diameters and angles are lines and words now, which do not measure any more
-?
+~ 半径、直径和角度的尺寸现在是线和文字，不再测量
 
 # ---- layers
 
 KiCad has 45 layers for other drawings, so these are with the comments
-?
+~ KiCad 有 45 个用于其他图形的层，所以这些与注释放在一起
 
 # ---- mod
 
 Tracks on a layer that is not copper
-?
+~ 不在铜层上的走线
 
 Vias of a kind that the file does not have
-?
+~ 文件中没有其类型的过孔
 
 Things in the file that are not known
-?
+~ 文件中未知的内容
 
 The table of drills, which KiCad makes anew (Place, Add Drill Table)
-?
+~ 钻孔表，KiCad 会重新生成它 (Place, Add Drill Table)
 
 Variants of the assembly, with the parts that they leave out. The board has all parts as the main one has them
-?
+~ 装配变体，以及它们省略的元件。电路板包含主变体的全部元件
 
 # ---- pads
 
 Pads that are turned otherwise on some layers. They are turned like the front one there
-?
+~ 在某些层上旋转角度不同的焊盘。在那些层上按正面的方向放置
 
 # ---- parts
 
 Parts whose footprint is not in the file
-?
+~ 文件中没有封装的元件
 
 Pads of a kind that the file does not have
-?
+~ 文件中没有其类型的焊盘
 
 # ---- rules
 
 Sets of rules that hold in areas or for some nets. They have to be made anew in KiCad
-?
+~ 适用于某些区域或网络的规则组。需要在 KiCad 中重新建立
 
 # ---- lib
 
 This archive of CADSTAR has nothing in it. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format
-?
+~ 这个 CADSTAR 归档中没有内容。请重新导出：File, Export，格式选择 CADSTAR PCB Archive 或 CADSTAR Schematic Archive
 
 This archive of CADSTAR is damaged, or ends too early. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format
-?
+~ 这个 CADSTAR 归档已损坏，或者过早结束。请重新导出：File, Export，格式选择 CADSTAR PCB Archive 或 CADSTAR Schematic Archive
 
 # ---- library
 
 Simulation models of parts are not taken over
-?
+~ 元件的仿真模型没有带入
 
 Signs that lead to other sheets are labels here, which need no symbol
-?
+~ 通向其他图纸的标志在这里是标签，不需要符号
 
 Symbols with another number of pins than their part says
-?
+~ 引脚数与其元件不符的符号
 
 Parts whose symbol is in another file got a box with their pins. The file has to be next to this one (.csa)
-?
+~ 符号在另一个文件中的元件用带引脚的方框代替。那个文件必须放在这个文件旁边 (.csa)
 
 # ---- mod
 
 CADSTAR does not say which pins give power to others, so the check for power inputs without a supply is off
-?
+~ CADSTAR 没有说明哪些引脚为其他引脚供电，所以对没有供电的电源输入的检查已关闭
 
 Net classes of a schematic. The board has its own, which come along with it
-?
+~ 原理图的网络类。电路板有自己的网络类，会一起带入
 
 Texts that link to files on another computer
-?
+~ 链接到另一台计算机上文件的文字
 
 Texts at an angle, which are level or upright now
-?
+~ 倾斜的文字，现在是水平或垂直的
 
 Things of a kind that is not known here
-?
+~ 在这里类型未知的内容
 
 Signs that lead to other sheets, but are at no net
-?
+~ 通向其他图纸却不在任何网络上的标志
 
 Signs that show another name than that of their net show the net now
-?
+~ 显示的名称与其网络不同的标志现在显示网络名称
 
 # ---- nets
 
 Round wires are made of straight ones now
-?
+~ 弧形导线现在由直线组成
 
 Wires that ended beside the pin they lead to go up to it now
-?
+~ 在引脚旁边结束的导线现在延伸到引脚
 
 Wires that end where something else is without being connected to it now end a little earlier, because here they would connect
-?
+~ 在其他对象处结束但没有与其连接的导线，现在提前一点结束，否则在这里就会连接
 
 Wires that ran over something without being connected to it now lead around it, because here they would connect
-?
+~ 经过其他对象但没有与其连接的导线，现在绕开它，否则在这里就会连接
 
 Wires that touch something without being connected to it in the original, but are here. Please move them apart
-?
+~ 原文件中接触到其他对象但没有与其连接、在这里却已连接的导线。请把它们分开
 
 # ---- shelf
 
 Parts that stand on the sheets twice under the same name. Please check them
-?
+~ 以相同位号在图纸上出现两次的元件。请检查它们
 
 Gates of parts that stand on no sheet
-?
+~ 不在任何图纸上的元件门电路
 
 # ---- variants
 
 Assembly variants came along
-?
+~ 已带入装配变体
 
 # ---- choices
 
 this is no file about signal models
-?
+~ 这不是关于信号模型的文件
 
 a newer Falkonda wrote this file
-?
+~ 这个文件由更新版本的 Falkonda 写入
 
 {file}: {e}
-?
+~ {file}：{e}
 
 {file}: there is no IBIS file with this chip in it
-?
+~ {file}：其中没有包含这个芯片的 IBIS 文件
 
 # ---- models
 
 {1}: {f} can't be read
-?
+~ {1}：无法读取 {f}
 
 # ---- air
 
 its alarm doesn't move its pin
-?
+~ 它的报警不会改变引脚
 
 its heater makes it no warmer
-?
+~ 它的加热器不会使它升温
 
 Pressure
-?
+~ 压力
 
 # ---- blink
 
 it dims with 1 kHz and not with 97 kHz, and blinking all together is missing
-?
+~ 它以 1 kHz 而不是 97 kHz 调光，并且没有全部一起闪烁的功能
 
 # ---- clock
 
 its alarm and its countdown
-?
+~ 它的报警和倒计时
 
 # ---- convert
 
 its alarm is missing
-?
+~ 没有它的报警
 
 # ---- dacs
 
 its usual error
-?
+~ 它的常见误差
 
 its usual error, and its address can't be told anew
-?
+~ 它的常见误差，而且不能重新设置地址
 
 its usual error, its own reference isn't given at its pin, and its address is told as usual for its kind
-?
+~ 它的常见误差，它自身的参考电压不从引脚输出，并按同类常见方式设置地址
 
 # ---- lamp
 
 what it lights is shown as eight times eight dots, and not at the lamps themselves
-?
+~ 它点亮的内容以 8 × 8 点阵显示，而不在灯本身上显示
 
 # ---- letters
 
 Japanese letters are shown as boxes
-?
+~ 日文字母显示为方框
 
 gets letters or commands while it is still busy with the last one, and loses them
-?
+~ 在还忙于处理上一个字母或命令时就收到新的，并丢失它们
 
 shows nothing, as the voltage at its pin for the contrast is too high
-?
+~ 没有显示，因为对比度引脚的电压太高
 
 shows dark boxes, as the voltage at its pin for the contrast is too low
-?
+~ 显示深色方框，因为对比度引脚的电压太低
 
 # ---- memory
 
 commands with two or four lines at once are missing
-?
+~ 没有同时使用两线或四线的命令
 
 commands with two or four lines at once
-?
+~ 同时使用两线或四线的命令
 
 # ---- meters
 
 its usual error, and its alarms are missing
-?
+~ 它的常见误差，没有它的报警
 
 its usual error, and what is measured at its diodes is a temperature that is set
-?
+~ 它的常见误差，在其二极管处测得的是所设定的温度
 
 its usual error, its pin for pulses is missing, and what is measured at its diodes is a temperature that is set
-?
+~ 它的常见误差，没有它的脉冲引脚，在其二极管处测得的是所设定的温度
 
 its usual error, and its amplifier or comparator at OUT is missing
-?
+~ 它的常见误差，没有 OUT 处的放大器或比较器
 
 it tells how full a usual lithium cell is by its voltage alone, and its alarm is missing
-?
+~ 它只根据电压给出普通锂电池的电量，没有它的报警
 
 it tells how full a usual lithium cell is by its voltage alone, and measures no current
-?
+~ 它只根据电压给出普通锂电池的电量，不测量电流
 
 its usual error, and its own reference can't be seen at its pin
-?
+~ 它的常见误差，在引脚上看不到它自身的参考电压
 
 its usual error, and it feels what is set and not the voltage of a thermocouple
-?
+~ 它的常见误差，它感测的是设定值，而不是热电偶的电压
 
 its usual error, and its test of itself is missing
-?
+~ 它的常见误差，没有它的自检
 
 its usual error, its alarm and its other ways to send
-?
+~ 它的常见误差，它的报警和其他发送方式
 
 Temperature at its diode
-?
+~ 二极管处的温度
 
 Temperature at its wires
-?
+~ 接线处的温度
 
 Turning
-?
+~ 旋转
 
 # ---- motion
 
 only its I²C is simulated, not its SPI
-?
+~ 只仿真它的 I²C，不仿真 SPI
 
 the processor for motion (DMP) inside the chip
-?
+~ 芯片内的运动处理器 (DMP)
 
 chips behind this one on its own bus
-?
+~ 接在它自己总线上的其他芯片
 
 its alarm at a motion
-?
+~ 它在运动时的报警
 
 its test of itself
-?
+~ 它的自检
 
 Tilt sideways
-?
+~ 侧向倾斜
 
 Tilt forwards
-?
+~ 前向倾斜
 
 Weight
-?
+~ 重量
 
 Turning, x
-?
+~ 旋转，x
 
 Turning, y
-?
+~ 旋转，y
 
 Turning, z
-?
+~ 旋转，z
 
 # ---- port
 
 the short strong push as a pin goes high is missing
-?
+~ 没有引脚变为高电平时的短暂强推挽
 
 pulls down at its pins
-?
+~ 把它的引脚拉低
 
 # ---- sensors
 
 its usual errors and noise, and its alarms and its queue are missing
-?
+~ 它的常见误差和噪声，没有它的报警和队列
 
 its usual errors and noise, and most of its alarms are missing
 ?

@@ -223,6 +223,8 @@ struct InList {
 
 /// How fast small changes of colour and place settle, per second.
 const SETTLE: f32 = 22.0;
+/// How small a text may get, times its size, before it is cut with dots.
+const NARROWEST: f32 = 0.86;
 /// Height of a bar over a name, times the letter size.
 const BAR_HEIGHT: f32 = 0.84;
 /// Height of a capital letter, times the letter size.
@@ -597,8 +599,14 @@ impl Ui {
         let language = self.language.clone();
         let shown = text.shown(&language);
         let name = names::read(&ecad_keys::here(&shown));
+        let mut style = style;
         let mut run = self.layout(&name.text, style);
         let room = area.w * self.scale;
+        // Other languages are often a little longer than English, for which the pages were drawn.
+        if run.width > room + 0.5 && room > 0.0 && !language.is_english() {
+            style.size *= (room / run.width).max(NARROWEST);
+            run = self.layout(&name.text, style);
+        }
         let over = (run.width - room - 0.5) / self.scale;
         if run.width > room + 0.5 {
             run = self.shorten(&name.text, style, room);

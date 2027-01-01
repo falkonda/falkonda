@@ -14966,25 +14966,29 @@ Help and settings
 ~ Hilfe und Einstellungen
 
 Place part
-~ Bauteil platzieren + einfügen, setzen
+~ Bauteil platzieren
++ einfügen, setzen
 
 Search for LED, USB or anything else, and click where it goes
 ~ Suchen Sie LED, USB oder anderes, und klicken Sie dorthin, wo es stehen soll
 
 Application circuit
-~ Anwendungsschaltung + Applikationsschaltung, Beschaltung
+~ Anwendungsschaltung
++ Applikationsschaltung, Beschaltung
 
 What a chip needs around it: its capacitors and resistors, with their wires
 ~ Was ein Chip um sich braucht: seine Kondensatoren und Widerstände, mit ihren Leitungen
 
 Place power symbol
-~ Versorgungssymbol platzieren + Masse, GND, VCC
+~ Versorgungssymbol platzieren
++ Masse, GND, VCC
 
 Ground, 3V3 and other supplies
 ~ Masse, 3V3 und andere Versorgungen
 
 Power connector
-~ Versorgungsstecker + Stromanschluss, Netzbuchse
+~ Versorgungsstecker
++ Stromanschluss, Netzbuchse
 
 For each supply that nothing feeds yet
 ~ Für jede Versorgung, die noch nichts speist
@@ -14996,31 +15000,36 @@ A title, or what somebody has to know
 ~ Ein Titel, oder was jemand wissen muss
 
 Auto-place parts
-~ Bauteile automatisch platzieren + Autoplacer, anordnen
+~ Bauteile automatisch platzieren
++ Autoplacer, anordnen
 
 Finds the best place for each one, or for the selected ones. Lays no tracks
 ~ Findet den besten Platz für jedes, oder nur für die ausgewählten. Verlegt keine Leiterbahnen
 
 Auto-place and autoroute
-~ Automatisch platzieren und routen + Autorouter, verlegen
+~ Automatisch platzieren und routen
++ Autorouter, verlegen
 
 Places the parts, lays the tracks and checks the board, all in one go
 ~ Platziert die Bauteile, verlegt die Leiterbahnen und prüft die Leiterplatte, alles in einem
 
 Update board from schematic
-~ Leiterplatte aus Schaltplan aktualisieren + übertragen, Netzliste
+~ Leiterplatte aus Schaltplan aktualisieren
++ übertragen, Netzliste
 
 Brings over what changed. New parts wait beside the board
 ~ Überträgt, was sich geändert hat. Neue Bauteile warten neben der Leiterplatte
 
 Board outline
-~ Platinenumriss + Kontur, Form, Rand
+~ Platinenumriss
++ Kontur, Form, Rand
 
 Its shape and size, typed, drawn or taken from a drawing of the case
 ~ Form und Größe: getippt, gezeichnet oder aus einer Zeichnung des Gehäuses
 
 Compare layouts
-~ Layouts vergleichen + Varianten
+~ Layouts vergleichen
++ Varianten
 
 Makes smaller, cheaper and cooler boards and shows them side by side
 ~ Erstellt kleinere, günstigere und kühlere Leiterplatten und zeigt sie nebeneinander
@@ -15044,7 +15053,8 @@ A filled shape with as many corners as you like
 ~ Eine gefüllte Form mit beliebig vielen Ecken
 
 Text on the board
-~ Text auf der Leiterplatte + beschriften
+~ Text auf der Leiterplatte
++ beschriften
 
 Its name, a version, what a plug is for
 ~ Name, Version, wofür ein Stecker ist
@@ -15053,19 +15063,22 @@ Sizes with arrows, for whoever makes the board or its case. Also all at once
 ~ Maße mit Pfeilen für alle, die die Leiterplatte oder ihr Gehäuse fertigen. Auch alle auf einmal
 
 Leader
-~ Hinweislinie + Notiz, Pfeil
+~ Hinweislinie
++ Notiz, Pfeil
 
 A note with an arrow: what somebody has to know about one place
 ~ Eine Notiz mit Pfeil: was jemand über eine Stelle wissen muss
 
 Keepout area
-~ Sperrfläche + Keepout, freihalten
+~ Sperrfläche
++ Keepout, freihalten
 
 No tracks, vias or copper there. Around antennas, or below something high
 ~ Dort keine Leiterbahnen, Vias oder Kupfer. Um Antennen oder unter etwas Hohem
 
 Keepout from drawings
-~ Sperrfläche aus Zeichnung + Keepout
+~ Sperrfläche aus Zeichnung
++ Keepout
 
 Lines and shapes that are drawn or selected become areas without copper
 ~ Gezeichnete oder ausgewählte Linien und Formen werden Flächen ohne Kupfer
@@ -15074,7 +15087,8 @@ A long hole through the board, for a tab, a strap or air between voltages
 ~ Eine lange Öffnung durch die Leiterplatte, für eine Lasche, ein Band oder Luft zwischen Spannungen
 
 Insert 3D model
-~ 3D-Modell einfügen + STEP
+~ 3D-Modell einfügen
++ STEP
 
 A screw, a heat sink or a display that belongs to no part
 ~ Eine Schraube, ein Kühlkörper oder eine Anzeige, die zu keinem Bauteil gehört
@@ -15089,7 +15103,8 @@ Takes back the last step
 ~ Nimmt den letzten Schritt zurück
 
 Redo
-~ Wiederherstellen + wiederholen
+~ Wiederherstellen
++ wiederholen
 
 Does again what was taken back
 ~ Führt wieder aus, was zurückgenommen wurde
@@ -15107,7 +15122,8 @@ A quarter turn back
 ~ Eine Vierteldrehung zurück
 
 Flip to the other side
-~ Auf die andere Seite legen + umdrehen, Rückseite
+~ Auf die andere Seite legen
++ umdrehen, Rückseite
 
 From the front of the board to its back
 ~ Von der Vorderseite der Leiterplatte auf die Rückseite
@@ -15122,13 +15138,15 @@ Takes away what is selected
 ~ Entfernt, was ausgewählt ist
 
 Edit name or text
-~ Name oder Text ändern + umbenennen, bearbeiten
+~ Name oder Text ändern
++ umbenennen, bearbeiten
 
 R1 becomes R5, or other words
 ~ Aus R1 wird R5, oder andere Worte
 
 Edit value
-~ Wert ändern + bearbeiten
+~ Wert ändern
++ bearbeiten
 
 10k becomes 4k7
 ~ Aus 10k wird 4k7
@@ -15137,7 +15155,8 @@ A track that carries more current has to be wider
 ~ Eine Leiterbahn, die mehr Strom trägt, muss breiter sein
 
 Change footprint
-~ Footprint ändern + Bauform, Gehäuse
+~ Footprint ändern
++ Bauform, Gehäuse
 
 Another size or package of the same part
 ~ Eine andere Größe oder ein anderes Gehäuse desselben Bauteils
@@ -15155,13 +15174,15 @@ What was copied, at the pointer
 ~ Was kopiert wurde, am Mauszeiger
 
 Lock or unlock
-~ Sperren oder entsperren + fixieren
+~ Sperren oder entsperren
++ fixieren
 
 Nothing moves it by accident
 ~ Nichts verschiebt es aus Versehen
 
 Fix in place
-~ Platz festhalten + fixieren
+~ Platz festhalten
++ fixieren
 
 The part stays here and all others go around it. Once more lets it go
 ~ Das Bauteil bleibt hier, und alle anderen gehen darum herum. Noch einmal gibt es frei
@@ -15173,19 +15194,22 @@ They stay joined to a part when it moves. Once more leaves them behind
 ~ Sie bleiben am Bauteil, wenn es sich bewegt. Noch einmal lässt sie zurück
 
 Select all
-~ Alles auswählen + markieren
+~ Alles auswählen
++ markieren
 
 All that can be seen
 ~ Alles, was zu sehen ist
 
 Select net
-~ Netz auswählen + markieren
+~ Netz auswählen
++ markieren
 
 Everything that is joined to it
 ~ Alles, was damit verbunden ist
 
 Select similar
-~ Ähnliche auswählen + gleiche, markieren
+~ Ähnliche auswählen
++ gleiche, markieren
 
 The same value, width or kind, to change them at once
 ~ Derselbe Wert, dieselbe Breite oder Art, um sie auf einmal zu ändern
@@ -15194,13 +15218,15 @@ Names, values and texts, all at once
 ~ Namen, Werte und Texte, alle auf einmal
 
 Symbol fields table
-~ Tabelle der Symbolfelder + Bauteiltabelle, Felder
+~ Tabelle der Symbolfelder
++ Bauteiltabelle, Felder
 
 All parts in one table, to change many values, footprints or fields at once
 ~ Alle Bauteile in einer Tabelle, um viele Werte, Footprints oder Felder auf einmal zu ändern
 
 Annotate
-~ Bauteile nummerieren + annotieren
+~ Bauteile nummerieren
++ annotieren
 
 Numbers the parts: R? becomes R1, R2 and so on
 ~ Nummeriert die Bauteile: Aus R? wird R1, R2 und so weiter
@@ -15212,7 +15238,8 @@ Page 1, 2, 3 as in the list on the left, where you can drag them
 ~ Seite 1, 2, 3 wie in der Liste links, wo Sie sie ziehen können
 
 Tidy up page
-~ Seite aufräumen + ordnen
+~ Seite aufräumen
++ ordnen
 
 Parts and wires in good order
 ~ Bauteile und Leitungen in guter Ordnung
@@ -15224,25 +15251,29 @@ Puts name and value beside the part, where they are easy to read
 ~ Setzt Name und Wert so neben das Bauteil, dass sie gut lesbar sind
 
 Assign usual footprints
-~ Übliche Footprints zuweisen + Bauform, zuordnen
+~ Übliche Footprints zuweisen
++ Bauform, zuordnen
 
 For all parts that have none yet
 ~ Für alle Bauteile, die noch keinen haben
 
 Pin planner
-~ Pin-Planer + Pinbelegung
+~ Pin-Planer
++ Pinbelegung
 
 Better pins for the processor, so that tracks get short
 ~ Bessere Pins für den Prozessor, damit Leiterbahnen kurz werden
 
 Pin and gate swap
-~ Pin- und Gattertausch + swap, tauschen
+~ Pin- und Gattertausch
++ swap, tauschen
 
 Gates and pins that do the same change places, so that tracks get short
 ~ Gatter und Pins, die dasselbe tun, tauschen die Plätze, damit Leiterbahnen kurz werden
 
 Silkscreen names
-~ Namen im Bestückungsdruck + Silkscreen, Beschriftung
+~ Namen im Bestückungsdruck
++ Silkscreen, Beschriftung
 
 All names of parts, or without those of small ones where it is tight
 ~ Alle Namen der Bauteile, oder ohne die der kleinen, wo es eng ist
@@ -15296,7 +15327,8 @@ The same gaps from top to bottom. The first and the last one stay
 ~ Gleiche Abstände von oben nach unten. Das erste und das letzte bleiben
 
 Align to grid
-~ Am Raster ausrichten + Gitter
+~ Am Raster ausrichten
++ Gitter
 
 Each selected part goes to the next point of the grid
 ~ Jedes ausgewählte Bauteil geht zum nächsten Punkt des Rasters
@@ -15308,13 +15340,15 @@ One more of it, on the pointer
 ~ Noch eines davon, am Mauszeiger
 
 Replicate layout
-~ Layout wiederholen + replizieren
+~ Layout wiederholen
++ replizieren
 
 Select a part of the finished circuit. Equal ones get the same layout
 ~ Wählen Sie ein Bauteil der fertigen Schaltung aus. Gleiche bekommen dasselbe Layout
 
 Design blocks
-~ Designblöcke + Schaltungsblöcke
+~ Designblöcke
++ Schaltungsblöcke
 
 A circuit to use again, such as a USB plug with all it needs
 ~ Eine Schaltung zum Wiederverwenden, zum Beispiel ein USB-Stecker mit allem, was er braucht
@@ -15326,7 +15360,8 @@ The same board with other parts on it
 ~ Dieselbe Leiterplatte mit anderen Bauteilen darauf
 
 Part from datasheet
-~ Bauteil aus Datenblatt + PDF
+~ Bauteil aus Datenblatt
++ PDF
 
 Reads pins and size from the PDF
 ~ Liest Pins und Größe aus der PDF-Datei
@@ -15338,7 +15373,8 @@ Draw or change one: of the chosen part, of one of yours, or a new one
 ~ Zeichnen oder ändern: das des gewählten Bauteils, ein eigenes oder ein neues
 
 Footprint editor
-~ Footprint-Editor + Bauform
+~ Footprint-Editor
++ Bauform
 
 Its pads, holes and print, or a new one
 ~ Seine Pads, Bohrungen und sein Druck, oder ein neuer
@@ -15377,7 +15413,8 @@ Click on one pin, then on the other
 ~ Klicken Sie einen Pin an, dann den anderen
 
 Net label
-~ Netzbezeichner + Label
+~ Netzbezeichner
++ Label
 
 Names a net. Wires with the same name belong together
 ~ Benennt ein Netz. Leitungen mit demselben Namen gehören zusammen
@@ -15386,13 +15423,15 @@ One thick line for many wires
 ~ Eine dicke Linie für viele Leitungen
 
 No connect
-~ Nicht verbunden + No Connect, offen
+~ Nicht verbunden
++ No Connect, offen
 
 A pin that stays open on purpose
 ~ Ein Pin, der absichtlich offen bleibt
 
 Define differential pair
-~ Differenzialpaar festlegen + differentiell
+~ Differenzialpaar festlegen
++ differentiell
 
 Names two nets alike, NAME_P and NAME_N, so that they are routed side by side
 ~ Benennt zwei Netze gleich, NAME_P und NAME_N, damit sie nebeneinander verlegt werden
@@ -15401,7 +15440,8 @@ Grounds or other nets that have to meet, but only at one place
 ~ Massen oder andere Netze, die sich treffen müssen, aber nur an einer Stelle
 
 Autoroute
-~ Autorouting + entflechten, automatisch verlegen
+~ Autorouting
++ entflechten, automatisch verlegen
 
 Lays the tracks that are missing. Moves no part
 ~ Verlegt die Leiterbahnen, die fehlen. Verschiebt kein Bauteil
@@ -15419,19 +15459,22 @@ Track widths, gaps, vias, net classes, and who can make it
 ~ Leiterbahnbreiten, Abstände, Vias, Netzklassen, und wer sie fertigen kann
 
 Route track
-~ Leiterbahn verlegen + routen, entflechten
+~ Leiterbahn verlegen
++ routen, entflechten
 
 By hand: click on a pad and lead the track to the other one
 ~ Von Hand: Klicken Sie ein Pad an und führen Sie die Leiterbahn zum anderen
 
 Route differential pair
-~ Differenzialpaar routen + verlegen, USB
+~ Differenzialpaar routen
++ verlegen, USB
 
 By hand: two lines side by side, as USB needs them
 ~ Von Hand: zwei Leiterbahnen nebeneinander, wie USB sie braucht
 
 Copper zone
-~ Kupferfläche + Zone, Massefläche
+~ Kupferfläche
++ Zone, Massefläche
 
 Fills an area with copper, mostly for ground
 ~ Füllt eine Fläche mit Kupfer, meist für Masse
@@ -15446,19 +15489,22 @@ A wall beside a fast track or at the board's edge, or all over an area
 ~ Eine Wand neben einer schnellen Leiterbahn oder am Rand der Leiterplatte, oder über eine ganze Fläche
 
 Tune length
-~ Länge abstimmen + angleichen, Mäander
+~ Länge abstimmen
++ angleichen, Mäander
 
 For signals that have to arrive together
 ~ Für Signale, die gleichzeitig ankommen müssen
 
 Refill all zones
-~ Alle Kupferflächen neu füllen + Zonen
+~ Alle Kupferflächen neu füllen
++ Zonen
 
 After tracks or parts have moved
 ~ Nachdem Leiterbahnen oder Bauteile verschoben wurden
 
 Refill selected zones
-~ Ausgewählte Kupferflächen neu füllen + Zonen
+~ Ausgewählte Kupferflächen neu füllen
++ Zonen
 
 The others keep their copper. Quicker on large boards
 ~ Die anderen behalten ihr Kupfer. Schneller auf großen Leiterplatten
@@ -15482,13 +15528,15 @@ For wide tracks that carry current or radio. Once more makes them round
 ~ Für breite Leiterbahnen mit viel Strom oder Funk. Noch einmal macht sie rund
 
 Design rule check (DRC)
-~ Designregelprüfung (DRC) + prüfen, Fehler
+~ Designregelprüfung (DRC)
++ prüfen, Fehler
 
 Distances, holes, connections and solder, with a way to put them right
 ~ Abstände, Bohrungen, Verbindungen und Lot, mit einem Weg zur Behebung
 
 Fix errors
-~ Fehler beheben + reparieren
+~ Fehler beheben
++ reparieren
 
 All that the app can put right by itself
 ~ Alles, was das Programm selbst richten kann
@@ -15500,7 +15548,8 @@ For the part, track or place under the pointer
 ~ Für das Bauteil, die Leiterbahn oder die Stelle unter dem Mauszeiger
 
 Return current path
-~ Rückstrompfad + Masse
+~ Rückstrompfad
++ Masse
 
 Where the current of a signal flows back, and whether a gap is in its way
 ~ Wo der Strom eines Signals zurückfließt, und ob eine Lücke im Weg ist
@@ -15512,7 +15561,8 @@ Where one line of a pair falls behind, and buttons that mend it
 ~ Wo eine Leiterbahn eines Paars zurückbleibt, mit Schaltflächen zum Beheben
 
 Signal integrity and EMC
-~ Signalintegrität und EMV + Funkstörungen, EMC
+~ Signalintegrität und EMV
++ Funkstörungen, EMC
 
 Do clocks ring, does fast data arrive, and how loud is it for FCC and CE
 ~ Schwingen Takte über, kommen schnelle Daten an, und wie laut ist es für FCC und CE
@@ -15524,7 +15574,8 @@ Do plugs meet their openings, is a part in the way, how warm does it get
 ~ Treffen Stecker ihre Öffnungen, ist ein Bauteil im Weg, wie warm wird es
 
 Multi-board assembly
-~ Mehrere Leiterplatten verbinden + Produkt, Kabel
+~ Mehrere Leiterplatten verbinden
++ Produkt, Kabel
 
 Which plug goes to which, the cables, and whether all boards fit into one case
 ~ Welcher Stecker wohin geht, die Kabel, und ob alle Leiterplatten in ein Gehäuse passen
@@ -15533,13 +15584,15 @@ Say something about a place. Others answer there, and tick it off
 ~ Sagen Sie etwas zu einer Stelle. Andere antworten dort und haken es ab
 
 Design review
-~ Design-Review + Entwurfsprüfung, Checkliste
+~ Design-Review
++ Entwurfsprüfung, Checkliste
 
 The list to go through before the board is made: what no program can see
 ~ Die Liste zum Durchgehen vor der Fertigung: was kein Programm sehen kann
 
 Compare versions
-~ Versionen vergleichen + Unterschiede
+~ Versionen vergleichen
++ Unterschiede
 
 What has changed against an earlier version or another file
 ~ Was sich gegenüber einer früheren Version oder einer anderen Datei geändert hat
@@ -15573,31 +15626,36 @@ Does a switched supply stay calm when its load jumps? And parts that calm it
 ~ Bleibt ein Schaltregler stabil, wenn seine Last springt? Mit Bauteilen, die ihn stabil machen
 
 Power and thermal analysis
-~ Strom- und Wärmeanalyse + Temperatur, Spannungsabfall
+~ Strom- und Wärmeanalyse
++ Temperatur, Spannungsabfall
 
 How warm it gets, and where voltage is lost
 ~ Wie warm es wird, und wo Spannung verloren geht
 
 ESD and surge
-~ ESD und Überspannung + elektrostatische Entladung
+~ ESD und Überspannung
++ elektrostatische Entladung
 
 What a static spark or a coil that is switched off breaks, and the cure
 ~ Was ein elektrostatischer Funke oder eine ausgeschaltete Spule zerstört, und die Abhilfe
 
 Conducted emissions
-~ Leitungsgebundene Störaussendung + EMV
+~ Leitungsgebundene Störaussendung
++ EMV
 
 Noise on the supply cable against CISPR and FCC, and the filter for it
 ~ Störungen auf dem Versorgungskabel gegenüber CISPR und FCC, und der Filter dagegen
 
 Failure analysis
-~ Ausfallanalyse + FMEA
+~ Ausfallanalyse
++ FMEA
 
 Breaks each part once: what dies, and whether your test finds it
 ~ Macht jedes Bauteil einmal kaputt: was ausfällt, und ob Ihr Test es findet
 
 Lifetime
-~ Lebensdauer + Alterung, Verschleiß
+~ Lebensdauer
++ Alterung, Verschleiß
 
 What ages, and when: relays, fans, batteries, lamps, memories
 ~ Was altert, und wann: Relais, Lüfter, Batterien, Lampen, Speicher
@@ -15619,7 +15677,8 @@ As it will look when it is made. Once more for the flat one
 ~ Wie sie gefertigt aussehen wird. Noch einmal zeigt sie wieder flach
 
 Zoom to fit
-~ In Fenster einpassen + alles zeigen, zoomen
+~ In Fenster einpassen
++ alles zeigen, zoomen
 
 All of it in the window
 ~ Alles davon im Fenster
@@ -15631,16 +15690,19 @@ Close to what is selected
 ~ Nah an das, was ausgewählt ist
 
 Zoom in
-~ Vergrößern + zoomen
+~ Vergrößern
++ zoomen
 
 Also with the wheel of the mouse
 ~ Auch mit dem Mausrad
 
 Zoom out
-~ Verkleinern + zoomen
+~ Verkleinern
++ zoomen
 
 Flip board view
-~ Ansicht umdrehen + Rückseite, spiegeln
+~ Ansicht umdrehen
++ Rückseite, spiegeln
 
 Look at its back as if you held it
 ~ Die Rückseite ansehen, als hielten Sie die Leiterplatte in der Hand
@@ -15667,25 +15729,29 @@ Follow it through all sheets, from its source to its end
 ~ Folgen Sie ihm durch alle Blätter, von der Quelle bis zum Ende
 
 Next unrouted connection
-~ Nächste offene Verbindung + Luftlinie, ungeroutet
+~ Nächste offene Verbindung
++ Luftlinie, ungeroutet
 
 What is not joined yet
 ~ Was noch nicht verbunden ist
 
 Ratsnest
-~ Luftlinien + Netzlinien, Ratsnest
+~ Luftlinien
++ Netzlinien, Ratsnest
 
 Thin lines between pads without a track, and between equal names on a sheet
 ~ Dünne Linien zwischen Pads ohne Leiterbahn und zwischen gleichen Namen auf einem Blatt
 
 Show front layers
-~ Vordere Lagen zeigen + oben
+~ Vordere Lagen zeigen
++ oben
 
 Without the back
 ~ Ohne die Rückseite
 
 Show back layers
-~ Hintere Lagen zeigen + unten
+~ Hintere Lagen zeigen
++ unten
 
 Without the front
 ~ Ohne die Vorderseite
@@ -15739,7 +15805,8 @@ The whole window for the design
 ~ Das ganze Fenster für den Entwurf
 
 Fabrication files (Gerber)
-~ Fertigungsdaten (Gerber) + Bohrdaten, Hersteller
+~ Fertigungsdaten (Gerber)
++ Bohrdaten, Hersteller
 
 Copper, holes, mask and part places in one folder
 ~ Kupfer, Bohrungen, Maske und Bauteilpositionen in einem Ordner
@@ -15752,19 +15819,22 @@ What makes the board dearer than it has to be, and ways to change that
 ~ Was die Leiterplatte teurer macht als nötig, und wie Sie das ändern können
 
 Bill of materials (BOM)
-~ Stückliste (BOM) + bestellen, kaufen, Preis
+~ Stückliste (BOM)
++ bestellen, kaufen, Preis
 
 Parts to buy: what they cost, who has them, and lists to order by
 ~ Bauteile zum Kaufen: was sie kosten, wer sie hat, und Listen zum Bestellen
 
 Interactive BOM
-~ Interaktive Stückliste + BOM, löten
+~ Interaktive Stückliste
++ BOM, löten
 
 For soldering by hand: a page that shows where each part goes
 ~ Zum Löten von Hand: eine Seite, die zeigt, wo jedes Bauteil hingehört
 
 Fabrication drawings
-~ Fertigungszeichnungen + Maße
+~ Fertigungszeichnungen
++ Maße
 
 For the board house and assembly: sizes, holes, layers and parts on paper
 ~ Für Leiterplattenhersteller und Bestückung: Größen, Bohrungen, Lagen und Bauteile auf Papier
@@ -15776,7 +15846,8 @@ The schematic, or layers of the board
 ~ Der Schaltplan, oder Lagen der Leiterplatte
 
 Panelize
-~ Nutzen erstellen + Panel
+~ Nutzen erstellen
++ Panel
 
 Several boards on one sheet, the same or different ones, to break apart later
 ~ Mehrere Leiterplatten auf einem Nutzen, gleiche oder verschiedene, zum späteren Trennen
@@ -15788,19 +15859,22 @@ Dots where a layer has too little copper, so that the board stays flat
 ~ Punkte, wo eine Lage zu wenig Kupfer hat, damit die Leiterplatte flach bleibt
 
 Backdrilling
-~ Backdrilling + Rückbohren
+~ Backdrilling
++ Rückbohren
 
 Finds holes whose unused ends harm fast signals, and has those drilled away
 ~ Findet Bohrungen, deren ungenutzte Enden schnellen Signalen schaden, und lässt diese wegbohren
 
 Test points
-~ Testpunkte + Prüfpunkte
+~ Testpunkte
++ Prüfpunkte
 
 What the needles of a factory reach, and new spots for the rest
 ~ Was die Nadeln eines Herstellers erreichen, und neue Stellen für den Rest
 
 Export STEP
-~ STEP exportieren + 3D, CAD
+~ STEP exportieren
++ 3D, CAD
 
 The board with all parts, for whoever draws its case
 ~ Die Leiterplatte mit allen Bauteilen, für alle, die ihr Gehäuse zeichnen
@@ -15842,7 +15916,8 @@ Two designs side by side
 ~ Zwei Entwürfe nebeneinander
 
 Version history
-~ Versionsverlauf + frühere Version, Sicherung
+~ Versionsverlauf
++ frühere Version, Sicherung
 
 Go back to an earlier one. Each save keeps the one before
 ~ Zurück zu einer früheren. Bei jedem Speichern bleibt die vorherige erhalten
@@ -15875,7 +15950,8 @@ What has to be done many times, in a few lines
 ~ Was oft zu tun ist, in wenigen Zeilen
 
 Read-only
-~ Schreibgeschützt + nur lesen
+~ Schreibgeschützt
++ nur lesen
 
 You only look, so that nothing changes by accident. Once more allows changes
 ~ Sie sehen nur, damit sich nichts aus Versehen ändert. Noch einmal erlaubt Änderungen
@@ -15893,7 +15969,8 @@ Your own keys and mouse buttons for any tool, and for your scripts
 ~ Eigene Tasten und Maustasten für jedes Werkzeug und für Ihre Skripte
 
 Check for updates
-~ Nach Updates suchen + Aktualisierung
+~ Nach Updates suchen
++ Aktualisierung
 
 And what is new in it
 ~ Und was darin neu ist
@@ -15911,7 +15988,8 @@ Switch to board
 ~ Zur Leiterplatte wechseln
 
 Electrical rule check (ERC)
-~ Elektrische Regelprüfung (ERC) + prüfen, Fehler
+~ Elektrische Regelprüfung (ERC)
++ prüfen, Fehler
 
 Mirror horizontally
 ~ Horizontal spiegeln
