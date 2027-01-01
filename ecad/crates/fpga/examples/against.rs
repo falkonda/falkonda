@@ -104,9 +104,9 @@ fn bench(file: &str, package: &str, names: &str, top: &str, clock: &str, count: 
     put(more.into());
     let shown: Vec<&str> = pins.iter().rev().filter(|p| p.name != clock).map(|p| p.name.as_str()).collect();
     put(format!(
-        "  initial begin\n    file = $fopen(\"lines.txt\", \"w\");\n    for (n = 0; n < {count}; n = n + 1) begin\n      #1 \
+        "  initial begin\n    file = $fopen(\"lines.txt\", \"w\");\n    for (n = 0; n < {count}; n = n + 1) begin\n      \
          #1 if ($random(seed) % 8 == 0) in = {{$random(seed), $random(seed)}} & {{$random(seed), $random(seed)}};\n      \
-         #4 $fwrite(file, \"%b\\n\", {{{}}});\n      bench_clk = 1; #5 bench_clk = 0;\n    end\n    $fclose(file); $finish;\n  end\nendmodule",
+         #4 $fwrite(file, \"%b %h\\n\", {{{}}}, in);\n      bench_clk = 1; #5 bench_clk = 0;\n    end\n    $fclose(file); $finish;\n  end\nendmodule",
         shown.join(", ")
     ));
 }
@@ -120,11 +120,15 @@ fn check(file: &str, package: &str, names: &str, clock: &str, lines: &str) {
     let fresh = machine.clone();
     let shown: Vec<&Pin> = pins.iter().rev().filter(|p| p.name != clock).collect();
     let inputs: Vec<(usize, Net)> = shown.iter().enumerate().filter_map(|(k, p)| Some((k, p.pad.level?))).collect();
+    // With something beside the chip only the lines say what it drives.
+    let more_is_known = !std::path::Path::new("more.v").exists();
     let (mut same, mut wrong, mut unknown, mut count) = (0u64, 0u64, 0u64, 0u64);
     let mut last = Vec::new();
     for line in std::io::BufReader::new(std::fs::File::open(lines).expect("lines")).lines() {
         let line = line.expect("a line");
+        let (line, given) = line.split_once(' ').unwrap_or((&line, "0"));
         let want = line.as_bytes();
+        let given = u64::from_str_radix(given, 16).expect("what is given to the inputs");
         let levels: Vec<(Net, bool)> = inputs.iter().map(|(k, n)| (*n, want[*k] == b'1')).collect();
         if levels != last {
             machine.set(levels.iter().copied());
@@ -149,8 +153,23 @@ fn check(file: &str, package: &str, names: &str, clock: &str, lines: &str) {
                 }
             }
         }
-        machine.set([(clock_net, true)]);
-        machine.set([(clock_net, false)]);
+        for level in [true, false] {
+            machine.set([(clock_net, level)]);
+            // A pin that drives sees itself; one that has just stopped sees what it is given.
+            let own = inputs.iter().rev().enumerate().filter_map(|(bit, (k, n))| {
+                let pad = &shown[*k].pad;
+                match (machine.level(pad.drives), want[*k]) {
+                    (true, _) => Some((*n, machine.level(pad.out))),
+                    (false, _) if pad.drives != LOW && more_is_known => Some((*n, given >> bit & 1 != 0)),
+                    _ => None,
+                }
+            });
+            let own: Vec<(Net, bool)> = own.collect();
+            if !own.is_empty() {
+                machine.set(own);
+                last.clear();
+            }
+        }
         count += 1;
     }
     println!("  {count} clocks: {same} levels the same, {wrong} wrong, {unknown} that the other one doesn't know; {:.1} steps a clock", machine.worked() as f64 / count as f64);
