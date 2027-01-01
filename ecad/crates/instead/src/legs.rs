@@ -22,6 +22,10 @@ impl Leg {
         meaning(&self.name) == "FB"
     }
 
+    pub fn is_sense(&self) -> bool {
+        meaning(&self.name) == "SNS"
+    }
+
     pub fn is_ground(&self) -> bool {
         meaning(&self.name) == "GND"
     }

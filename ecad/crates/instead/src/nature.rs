@@ -50,6 +50,10 @@ pub struct Nature {
     /// The order number of its version that resistors set.
     pub adjustable: Option<String>,
     comes_adjustable: bool,
+    /// Its name without what comes after it.
+    family: String,
+    /// A drawing for the versions with a fixed voltage only.
+    is_drawn_fixed: bool,
 }
 
 /// What is special about a part that gives a supply, beside how it makes it. What else its
@@ -124,14 +128,11 @@ impl Nature {
             let of = figures.iter().filter(|f| f.unit == Unit::Volt && f.least.is_none() && !f.of.contains("| to "));
             of.filter(|f| f.of.contains(word) && !f.of.contains(" input ")).map(|f| f.most).next()
         };
-        let gives = [" output ", " fixed ", " reference ", " regulator ", " voltage "].iter().find_map(|w| volts(w));
-        let gives = gives.or_else(|| jobs.contains(&"reference").then(|| volts(" "))?);
         // `LM2596S-5` with 5 V somewhere in its description.
         let ending = info.name.rsplit_once('-').and_then(|(_, n)| n.parse::<f64>().ok());
-        let gives = gives.or_else(|| {
-            let ending = ending?;
-            figures.iter().find(|f| f.unit == Unit::Volt && f.most == ending).map(|f| f.most)
-        });
+        let gives = ending.and_then(|ending| figures.iter().find(|f| f.unit == Unit::Volt && f.most == ending)).map(|f| f.most);
+        let gives = gives.or_else(|| [" output ", " fixed ", " reference ", " regulator ", " voltage "].iter().find_map(|w| volts(w)));
+        let gives = gives.or_else(|| jobs.contains(&"reference").then(|| volts(" "))?);
         let family = base(&info.name);
         let mut orders: Vec<(f64, String)> = Vec::new();
         if is_source {
@@ -171,19 +172,27 @@ impl Nature {
         }
         let words = words::plain(&info.description);
         let is_fixed = is_told || words.contains(" fixed ") || !orders.is_empty() || volts_in(value, family).is_some();
+        let family = family.to_owned();
+        let is_drawn_fixed = info.name.contains("-FIX");
         let is_low_voltage = words.contains(" low voltage ") || info.name.starts_with("LMV");
-        Nature { jobs, logic: logic(&info.name), is_low_voltage, figures, gives, orders, is_fixed, comes_adjustable: adjustable.is_some(), adjustable }
+        Nature { jobs, logic: logic(&info.name), is_low_voltage, figures, gives, orders, family, is_fixed, is_drawn_fixed, comes_adjustable: adjustable.is_some(), adjustable }
     }
 
     /// A supply with a pin for a divider is set by it, whatever else is told. Some symbols are drawn for
     /// both versions, with a pin such as `BP/FB`: then it becomes what is `wanted`, and the pin is
     /// named for that.
     pub fn set_by_pins(&mut self, legs: &mut BTreeMap<String, Leg>, wanted: Option<bool>) {
-        if !self.is_supply() || !legs.values().any(Leg::is_feedback) {
+        if !self.is_supply() {
             return;
         }
+        if !legs.values().any(Leg::is_feedback) {
+            // Some makers call it VSENSE, which is also the end of a fixed one that looks at its load.
+            let is_open = self.gives.is_none() && self.orders.is_empty() && !self.is_fixed && (self.does("step down") || self.does("step up"));
+            let Some(leg) = legs.values_mut().find(|l| is_open && l.is_sense()) else { return };
+            leg.name = "FB".to_owned();
+        }
         let is_two = self.comes_adjustable && !self.orders.is_empty() || legs.values().any(|l| l.is_feedback() && l.name.contains('/'));
-        let is_set = match is_two {
+        let is_set = !self.is_drawn_fixed && match is_two {
             true => wanted.unwrap_or(self.does("adjustable")),
             false => !self.is_fixed,
         };
@@ -313,9 +322,14 @@ impl Nature {
             out.add(Topic::Supply, s.least, Some(s.most));
         }
         // `40V, 500mA` and `15V Max Input` of one that makes 3.3 V.
-        if self.is_supply() && let Some(gives) = self.gives {
-            let most = of_supply.filter(|f| f.least.is_none() && matches!(name_of(f), None | Some("input")) && !f.of.contains(" output ") && f.most > gives.abs() * 1.2);
+        if self.is_supply() && (self.gives.is_some() || self.does("adjustable")) {
+            // One that is set by resistors has no voltage of its own, but a low one can be what it compares with.
+            let above = self.gives.map_or(5.0, |gives| gives.abs() * 1.2);
+            let most = of_supply.filter(|f| f.least.is_none() && matches!(name_of(f), None | Some("input")) && !f.of.contains(" output ") && f.most > above);
             out.add(Topic::Supply, None, most.map(|f| f.most).next());
+        }
+        if self.does("adjustable") && let Some(volts) = compares_with(&self.family, self.does("linear regulator")) {
+            out.add(Topic::Feedback, Some(volts), Some(volts));
         }
         if self.is_supply() || self.does("switch") {
             let amps = self.figures.iter().filter(|f| f.unit == Unit::Amp && f.most > 0.009 && !f.of.contains(" iq ") && !f.of.contains(" limit "));
@@ -522,6 +536,18 @@ pub fn compare_facts(ours: &Facts, theirs: &Facts) -> Result<Vec<Note>, Refused>
     Ok(notes)
 }
 /// Only letters and digits, in capitals.
+/// What a regulator of this name compares with. The LM317, the 1117 and their like hold 1.25 V between their output and
+/// the pin for the resistors, whoever makes them.
+fn compares_with(family: &str, is_linear: bool) -> Option<f64> {
+    let mut read = include_str!("../data/compares.txt").lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once(' '));
+    if let Some((_, volts)) = read.find(|(name, _)| *name == family) {
+        return volts.parse().ok();
+    }
+    let number: String = family.chars().skip_while(|c| !c.is_ascii_digit()).take_while(char::is_ascii_digit).collect();
+    let is_usual = ["117", "217", "317", "338", "350", "1084", "1085", "1086", "1117", "1587"].contains(&&*number);
+    (is_linear && is_usual).then_some(1.25)
+}
+
 pub fn letters(name: &str) -> String {
     name.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_uppercase).collect()
 }

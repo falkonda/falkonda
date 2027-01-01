@@ -37,8 +37,16 @@ pub fn all() -> &'static [Named] {
 /// Order numbers add letters for the package and the reel. Digits can be another part.
 pub fn is_of(name: &str, family: &str) -> bool {
     let (family, any) = family.strip_suffix('*').map_or((family, false), |f| (f, true));
-    let rest = letters(name);
-    rest.strip_prefix(&letters(family)).is_some_and(|rest| any || !rest.starts_with(|c: char| c.is_ascii_digit()))
+    let mut rest = name;
+    for wanted in letters(family).chars() {
+        rest = rest.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
+        match rest.chars().next() {
+            Some(c) if c.eq_ignore_ascii_case(&wanted) => rest = &rest[c.len_utf8()..],
+            _ => return false,
+        }
+    }
+    // After a dash comes the voltage, and not the rest of another number.
+    any || !rest.starts_with(|c: char| c.is_ascii_digit())
 }
 
 /// The maker who names `by` as a replacement of `of`.

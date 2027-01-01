@@ -64,6 +64,8 @@ mod told;
 mod trial;
 mod triangle;
 mod view;
+
+pub use view::is_called;
 mod warm;
 
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};

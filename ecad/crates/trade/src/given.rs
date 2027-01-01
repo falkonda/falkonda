@@ -1,7 +1,7 @@
 //! What the board gives a part: the voltages at its pins and the currents through them, in all states that
 //! the simulation knows.
 
-use ecad_bench::{Bench, Does, End, Settings, State, Work, all_pins};
+use ecad_bench::{Bench, Does, End, Settings, State, Work, all_pins, is_called};
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
 use ecad_roles::{Drawn, Kind, PadRef, Roles};
@@ -30,6 +30,8 @@ pub struct Divider {
     /// From the output to the pin that compares, and on from there to ground.
     pub upper: (String, f64),
     pub lower: (String, f64),
+    /// What the name of the net at its upper end tells, such as `+3V3`.
+    pub named: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -39,6 +41,8 @@ pub struct Given {
     /// The voltage that the part makes, the most that is taken from it, and the least that its input has more.
     pub makes: Option<(f64, f64, f64)>,
     pub divider: Option<Divider>,
+    /// The most volts between any two nets of the board.
+    pub highest: Option<f64>,
     /// Whether one of its pins is on the ground of the board.
     pub had_ground: bool,
 }
@@ -75,7 +79,8 @@ impl Given {
             let gives = |kind| matches!(kind, PinKind::Output | PinKind::Bidirectional | PinKind::TriState);
             let driver = on(pad.net).filter(|(i, _, q)| roles.parts[*i].kind == Kind::Chip && q.pin.is_some_and(gives));
             let driver = driver.filter_map(|(i, ..)| Some((roles.parts[i].reference.clone(), supply_of(i)?)));
-            let is_rough = on(pad.net).any(|(i, ..)| matches!(roles.parts[i].kind, Kind::Inductor | Kind::Transformer | Kind::Relay | Kind::Connector));
+            // The ground is on every plug.
+            let is_rough = !is_ground(pad.net) && on(pad.net).any(|(i, ..)| matches!(roles.parts[i].kind, Kind::Inductor | Kind::Transformer | Kind::Relay | Kind::Connector));
             let one = Pad {
                 net: board.nets[pad.net.0 as usize].clone(),
                 volts: volts(pad.net),
@@ -102,8 +107,13 @@ impl Given {
                 out.makes = Some((*first, gives, above));
             }
         }
+        let range = |s: &State| {
+            let all = s.volts.iter().filter(|v| v.is_finite());
+            all.clone().copied().fold(0.0, f64::max) - all.copied().fold(0.0, f64::min)
+        };
+        out.highest = states.iter().map(range).reduce(f64::max);
         out.had_ground = out.pads.values().any(|p| p.is_ground);
-        out.divider = divider(&roles, own, &is_ground);
+        out.divider = divider(&roles, own, &is_ground, &|net| ecad_intent::volts(&board.nets[net.0 as usize]));
         Ok(out)
     }
 
@@ -125,15 +135,16 @@ fn ground(roles: &Roles) -> impl Fn(NetId) -> bool + '_ {
 }
 
 /// The two resistors at the pin that compares, if there is one of each.
-fn divider(roles: &Roles, own: usize, is_ground: &dyn Fn(NetId) -> bool) -> Option<Divider> {
-    let is_it = |p: &&ecad_roles::Pad| ["FB", "VFB", "ADJ", "ADJUST"].iter().any(|w| p.function.split('/').any(|f| f.eq_ignore_ascii_case(w)));
-    let net = roles.parts[own].pads.iter().find(is_it)?.net;
+fn divider(roles: &Roles, own: usize, is_ground: &dyn Fn(NetId) -> bool, volts: &dyn Fn(NetId) -> Option<f64>) -> Option<Divider> {
+    let called = |words: &[&str]| roles.parts[own].pads.iter().find(|p| is_called(&p.function.to_uppercase(), words));
+    let net = called(&["FB", "VFB", "ADJ", "ADJUST"]).or_else(|| called(&["VSENSE", "VSNS"]))?.net;
     let (mut upper, mut lower) = (Vec::new(), Vec::new());
     for part in roles.parts.iter().filter(|p| p.kind == Kind::Resistor && p.pads.len() == 2) {
         let Some(at) = part.pads.iter().position(|p| p.net == net && net != NetId::NONE) else { continue };
         let one = (part.reference.clone(), part.value?);
-        if is_ground(part.pads[1 - at].net) { lower.push(one) } else { upper.push(one) }
+        let end = part.pads[1 - at].net;
+        if is_ground(end) { lower.push(one) } else { upper.push((one, volts(end))) }
     }
-    let (Some(u), Some(l)) = (upper.pop(), lower.pop()) else { return None };
-    (upper.is_empty() && lower.is_empty()).then_some(Divider { upper: u, lower: l })
+    let (Some((u, named)), Some(l)) = (upper.pop(), lower.pop()) else { return None };
+    (upper.is_empty() && lower.is_empty()).then_some(Divider { upper: u, lower: l, named })
 }

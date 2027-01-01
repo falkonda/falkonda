@@ -86,8 +86,9 @@ impl Edit<'_> {
         let root = source.root();
         let symbol = source.import(&self.page.doc, old.node);
         source.append(root, symbol);
-        for pin in &old.pins {
-            let Some((part, own)) = find_pin(&source, symbol, pin) else { continue };
+        // All of them first, as a new pin can have the number of an old one.
+        let found: Vec<_> = old.pins.iter().filter_map(|pin| Some((pin, find_pin(&source, symbol, pin)?))).collect();
+        for (pin, (part, own)) in found {
             let numbers = crate::stacked_numbers(&pin.number);
             let here = pins.iter().filter(|p| p.at.as_ref().is_some_and(|at| numbers.contains(at)));
             let mut last = own;

@@ -135,19 +135,19 @@ fn another_part_takes_the_wires_of_one() {
             NewPin { number: number.into(), name: name.into(), kind, at: at.map(str::to_owned) }
         };
         let pins = [
-            pin("3", "IN", PinKind::PowerIn, Some("1")),
+            pin("2", "IN", PinKind::PowerIn, Some("1")),
             pin("1", "GND", PinKind::PowerIn, Some("2")),
             pin("4", "GND", PinKind::PowerIn, Some("2")),
-            pin("2", "PG", PinKind::OpenCollector, None),
+            pin("3", "PG", PinKind::OpenCollector, None),
         ];
         page.edit("Take", |e| e.exchange_pins(node, "Lib:New", &pins)).unwrap();
         let page = Page::parse(page.doc.write(Style::Normal)).unwrap();
         let of = |node: usize| page.lib(&page.symbols[node]).unwrap();
         let at = |number: &str| of(0).pins.iter().find(|p| p.number == number).unwrap();
         assert_eq!(of(0).pins.len(), 4);
-        assert_eq!((at("3").at, at("1").at, at("4").at), (places[0], places[1], places[1]), "{version}");
+        assert_eq!((at("2").at, at("1").at, at("4").at), (places[0], places[1], places[1]), "{version}");
         assert_eq!((at("1").kind, at("4").kind, at("4").hidden), (PinKind::PowerIn, PinKind::Passive, true));
-        assert!(at("2").hidden && at("2").kind == PinKind::NoConnect && !places.contains(&at("2").at));
+        assert!(at("3").hidden && at("3").kind == PinKind::NoConnect && !places.contains(&at("3").at));
         assert_eq!((&*of(1).pins[0].number, of(1).pins.len()), ("1", 2), "the other one stays");
         assert_eq!(page.symbols[0].lib_id, "Lib:New");
         assert!(other != node);

@@ -122,7 +122,7 @@ impl View<'_> {
         if let Some(own) = self.module(part) {
             return Some(own.told.amps);
         }
-        let own = self.facts(part).and_then(|f| f.most("iout").or(f.usual("iout")));
+        let own = self.facts(part).and_then(|f| made_for(&f));
         own.or_else(|| ecad_intent::regulator_amps(self.footprint(part)))
     }
 
@@ -169,10 +169,18 @@ impl View<'_> {
             enable: edge(&facts, "en_up", "en_down"),
             input: edge(&facts, "uvlo_up", "uvlo_down"),
             // Without a word on its limit it gives a bit more than it is made for.
-            most: facts.most("iout").or(facts.usual("iout")).map(|a| 1.3 * a),
+            most: made_for(&facts).map(|a| 1.3 * a),
             through: facts.usual("ilim"),
         }
     }
+}
+
+/// How much a regulator gives by its sheet, in amperes. Some sheets name only the least current that it needs: what it
+/// loses is measured with more than that, and then it gives that much.
+fn made_for(facts: &Facts) -> Option<f64> {
+    let own = facts.most("iout").or(facts.usual("iout"))?;
+    let measured = facts.all("drop").iter().filter_map(|d| d.at("a")).fold(0.0, f64::max);
+    Some(own.max(measured))
 }
 
 /// `family`: what is known by the name.

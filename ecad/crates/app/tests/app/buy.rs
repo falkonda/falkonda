@@ -152,9 +152,16 @@ fn another_part_takes_the_place() {
         p.app.shown_stand_ins()
     });
     let found = found.expect("the libraries are read");
-    assert!(found.len() > 3 && found[0].1, "{found:?}");
+    // Nothing feeds this page, so nobody knows what the part gets.
+    assert!(found.len() > 3 && found.iter().all(|f| !f.1), "{found:?}");
     p.clicks_button("take part 0");
-    p.wait(0.05);
+    for _ in 0..600 {
+        p.wait(0.05);
+        if notice(&p).contains("U1 is") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     let field = |p: &Person, name: &str| {
         let design = &p.doc().pages.as_ref().unwrap().design;
         design.symbol(&design.parts[0]).field(name).map(str::to_owned)

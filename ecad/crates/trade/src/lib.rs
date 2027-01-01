@@ -133,6 +133,18 @@ impl Trade {
         }
     }
 
+    /// What the part gets and makes now, at the first place.
+    pub fn given(&self) -> Option<&Given> {
+        self.seats[0].given.as_ref().ok()
+    }
+
+    /// Parts of the board as it is now that get more than they bear, in words.
+    pub fn strained(&self) -> Vec<String> {
+        let Ok(now) = &self.before else { return Vec::new() };
+        let all = now.strains.iter().filter(|s| s.share() > 1.0);
+        all.map(|s| format!("{} gets {} {}", self.base.footprints[s.part as usize].reference(), s.shown(), s.about())).collect()
+    }
+
     fn is_laid(&self) -> bool {
         self.own.as_ref().is_some_and(|b| !b.tracks.is_empty())
     }
@@ -165,7 +177,7 @@ impl Trade {
                     _ => verdicts.push(v),
                 }
             }
-            for c in judged.change {
+            if let Some(c) = judged.change {
                 match changes.iter().find(|o| o.reference == c.reference) {
                     Some(other) if *other != c => return Err((part, format!("{} would need two values", c.reference))),
                     Some(_) => {}

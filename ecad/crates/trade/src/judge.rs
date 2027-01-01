@@ -78,7 +78,7 @@ pub fn judge(given: &Given, original: &Original, new: &StandIn) -> Judged {
         j.drop(original);
         j.starts();
         j.levels();
-        j.feedback(&old);
+        j.feedback(&old, &original.name);
     }
     let done: Vec<Topic> = j.out.verdicts.iter().map(|v| v.topic).collect();
     for note in new.notes.iter().filter(|n| !done.contains(&n.topic) || matches!(n.topic, Topic::Other | Topic::Pins)) {
@@ -274,7 +274,7 @@ impl Judge<'_> {
     }
 
     /// The two resistors that set the voltage go by what it compares with.
-    fn feedback(&mut self, old: &Limits) {
+    fn feedback(&mut self, old: &Limits, original: &str) {
         let pins = self.pins(&["FB"]);
         if pins.is_empty() {
             return;
@@ -287,11 +287,19 @@ impl Judge<'_> {
             let text = "needs its two resistors the other way round: both would have to be chosen anew".to_owned();
             return self.out.verdicts.push(Verdict { topic: Topic::Feedback, weight: Weight::Bad, text });
         }
-        let (a, b) = (old.least(Topic::Feedback), self.new.limits.least(Topic::Feedback));
+        // Where no sheet tells it, its two resistors do, with the voltage that the board has.
+        let shown = || {
+            let d = self.given.divider.as_ref()?;
+            let volts = self.given.makes.map(|m| m.0).or(d.named)?;
+            let share = if is_upper { d.upper.1 } else { d.lower.1 } / (d.upper.1 + d.lower.1);
+            Some(volts.abs() * share).filter(|v| *v > 0.3)
+        };
+        let (a, b) = (old.least(Topic::Feedback).or_else(shown), self.new.limits.least(Topic::Feedback));
         let (Some(a), Some(b)) = (a, b) else {
-            if !self.new.is_family || self.new.way != Way::Same {
-                let text = "nobody says what voltage it compares with: look whether its two resistors have to change".to_owned();
-                self.out.verdicts.push(Verdict { topic: Topic::Feedback, weight: Weight::Look, text });
+            if !(self.new.is_family && self.new.way == Way::Same) && !is_same_chip(&self.new.name, original) {
+                let whose = if b.is_none() { "it" } else { "the part that you have" };
+                let text = format!("nobody says what voltage {whose} compares with, so your board could get a wrong one");
+                self.out.verdicts.push(Verdict { topic: Topic::Feedback, weight: Weight::Bad, text });
             }
             return;
         };
@@ -345,6 +353,12 @@ impl Judge<'_> {
             let own = self.new.limits.most(topic);
             let words = own.map_or(format!("nobody says how much it {does}"), |m| format!("{does} {}", written(m, unit)));
             let is_noted = self.new.notes.iter().any(|n| n.topic == topic);
+            // Closed it has little between its ends, and open all that the board has at most.
+            let highest = self.given.highest.filter(|h| topic == Topic::Across && *h > 0.3 && !is_rough);
+            if let (Some(highest), Some(own)) = (highest, own) && highest <= own * 0.8 {
+                self.say(topic, Weight::Fine, words, format!("nothing on your board has more than {}", volts(highest)));
+                continue;
+            }
             if is < 1e-4 {
                 if is_noted || own.is_none() {
                     self.say(topic, Weight::Look, words, "nobody knows how much it gets on your board".into());
@@ -378,6 +392,17 @@ impl Judge<'_> {
             self.say(Topic::Resistance, weight, format!("has {} when on", written(ohms, Unit::Ohm)), here);
         }
     }
+}
+
+/// `TLV62569DBV` and `TLV62569DRL` are one chip in two packages.
+fn is_same_chip(a: &str, b: &str) -> bool {
+    let root = |name: &str| -> String {
+        let end = name.rfind(|c: char| c.is_ascii_digit()).map_or(0, |i| i + 1);
+        let first = name.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
+        let own = name[first..end].find(|c: char| !c.is_ascii_digit()).map_or(end, |i| first + i);
+        name[..own].to_uppercase()
+    };
+    root(a) == root(b) && root(a).chars().filter(char::is_ascii_digit).count() >= 4
 }
 
 /// The closest of the usual values with a tolerance of 1 %.
