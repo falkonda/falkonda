@@ -137,6 +137,20 @@ impl Memory {
     }
 }
 
+impl Memory {
+    /// Offers for this number, and those whose number goes on after it, with the letters for its package and reel: `AP2112K-3.3TRG1`
+    /// for `AP2112K-3.3`. One that goes on with a digit is another part.
+    pub fn versions<'a>(&'a self, number: &str) -> impl Iterator<Item = &'a Offer> {
+        let start = crate::plain(number);
+        let goes_on = move |o: &&Offer| {
+            let whole = crate::plain(&o.number);
+            let rest = whole.strip_prefix(&start).filter(|r| !start.is_empty() && (r.is_empty() || start.len() > 4));
+            rest.is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()))
+        };
+        self.answers.iter().chain(&self.files).filter(goes_on)
+    }
+}
+
 /// How old a price is, if that has to be said.
 pub fn age(offer: &Offer, now: u64) -> Option<String> {
     let old = now.saturating_sub(offer.seen);

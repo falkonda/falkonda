@@ -9,11 +9,13 @@
 mod given;
 mod harm;
 mod judge;
+mod sold;
 mod take;
 
 pub use given::{Divider, Given, Pad};
 pub use harm::{Powered, harms};
 pub use judge::{Change, Judged, Verdict, Weight, judge};
+pub use sold::{is_there, said, sold};
 pub use take::{LABEL, Laid};
 
 use ecad_bench::{Memory, Report, Settings};
@@ -26,6 +28,13 @@ use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+/// One place on the board where the part is.
+struct Seat {
+    original: Original,
+    /// What the part gets there, or why the board can't be powered up.
+    given: Result<Given, String>,
+}
+
 /// A part of a design that something else is wanted for, with the board as it runs now.
 pub struct Trade {
     shelf: Arc<Shelf>,
@@ -34,11 +43,10 @@ pub struct Trade {
     base: Board,
     /// The own board as it is.
     own: Option<Board>,
-    pub original: Original,
+    /// All that are to be exchanged.
+    seats: Vec<Seat>,
     settings: Settings,
     memory: Arc<Memory>,
-    /// What the part gets, or why the board can't be powered up.
-    pub given: Result<Given, String>,
     before: Result<Report, String>,
 }
 
@@ -46,14 +54,23 @@ pub struct Trade {
 #[derive(Clone, Debug)]
 pub struct Offer {
     pub part: StandIn,
+    /// The same for the other places, whose pins may be on other nets.
+    others: Vec<StandIn>,
     pub verdicts: Vec<Verdict>,
-    /// A resistor that changes with it.
-    pub change: Option<Change>,
+    /// Resistors that change with it.
+    pub changes: Vec<Change>,
     /// The board was powered up with it, and the simulation knows it.
     pub is_tried: bool,
 }
 
 impl Offer {
+    /// One that was only compared by its figures, for no board.
+    pub fn on_paper(part: StandIn) -> Offer {
+        let weight = |is_less: bool| if is_less { Weight::Look } else { Weight::Fine };
+        let verdicts = part.notes.iter().map(|n| Verdict { topic: n.topic, weight: weight(n.is_less), text: n.text.clone() }).collect();
+        Offer { part, others: Vec::new(), verdicts, changes: Vec::new(), is_tried: false }
+    }
+
     /// Whether nothing is left to look at.
     pub fn is_fine(&self) -> bool {
         self.is_tried && self.verdicts.iter().all(|v| v.weight == Weight::Fine)
@@ -83,26 +100,33 @@ pub struct Taken {
 }
 
 impl Trade {
-    /// `board` is that of the design, if there is one yet.
-    pub fn new(shelf: Arc<Shelf>, design: Design, board: Option<&Board>, reference: &str, settings: Settings) -> Result<Trade, Unknown> {
-        let original = shelf.original_of(&design, reference)?;
-        let own = board.filter(|b| b.footprint(reference).is_some()).cloned();
+    /// `references` are parts that are the same, and `board` is that of the design, if there is one yet.
+    pub fn new(shelf: Arc<Shelf>, design: Design, board: Option<&Board>, references: &[String], settings: Settings) -> Result<Trade, Unknown> {
+        let originals = references.iter().map(|r| shelf.original_of(&design, r)).collect::<Result<Vec<Original>, _>>()?;
+        if originals.is_empty() {
+            return Err(Unknown::Missing);
+        }
+        let own = board.filter(|b| references.iter().all(|r| b.footprint(r).is_some())).cloned();
         let mut base = own.clone().unwrap_or_else(|| Board::open_as(&design.pages[0].0.with_extension("kicad_pcb"), ecad_board::BLANK).unwrap_or_else(|_| Board::blank()));
         // What can't be brought over was wrong before, and stays so.
         let libraries = shelf.libraries();
         let _ = take::bring(&mut base, &design, libraries, false);
         outlined(&mut base);
         let memory = Arc::default();
-        let (given, before) = rayon::join(
-            || Given::of(&base, &design, reference, &settings),
+        let (seats, before) = rayon::join(
+            || originals.into_iter().map(|o| Seat { given: Given::of(&base, &design, &o.reference, &settings), original: o }).collect(),
             || Report::again(base.clone(), Some(&design), &settings, &memory),
         );
-        Ok(Trade { shelf, design, base, own, original, settings, memory, given, before })
+        Ok(Trade { shelf, design, base, own, seats, settings, memory, before })
+    }
+
+    pub fn original(&self) -> &Original {
+        &self.seats[0].original
     }
 
     /// Why nothing is known of the voltages on this board, if it can't be powered up.
     pub fn is_blind(&self) -> Option<&str> {
-        match (&self.given, &self.before) {
+        match (&self.seats[0].given, &self.before) {
             (Err(why), _) | (_, Err(why)) => Some(why),
             (Ok(given), _) if !given.is_powered() => Some("the simulation doesn't tell what this part gets"),
             _ => None,
@@ -116,11 +140,43 @@ impl Trade {
     /// Judges one that fits on paper: on this board, and in the simulation.
     pub fn offer(&self, part: StandIn) -> Result<Offer, (StandIn, String)> {
         let blind = Given::default();
-        let judged = judge(self.given.as_ref().unwrap_or(&blind), &self.original, &part);
-        if let Some(bad) = judged.verdicts.iter().find(|v| v.weight == Weight::Bad) {
-            return Err((part, bad.text.clone()));
+        let (mut verdicts, mut changes, mut others) = (Vec::<Verdict>::new(), Vec::<Change>::new(), Vec::new());
+        for (i, seat) in self.seats.iter().enumerate() {
+            let own = match i {
+                0 => part.clone(),
+                _ => match self.shelf.check(&seat.original, &part.id) {
+                    Ok(Ok(own)) => own,
+                    Ok(Err(no)) => return Err((part, format!("as {} {no}", seat.original.reference))),
+                    Err(no) => return Err((part, no.to_string())),
+                },
+            };
+            let judged = judge(seat.given.as_ref().unwrap_or(&blind), &seat.original, &own);
+            for mut v in judged.verdicts {
+                if self.seats.len() > 1 && v.weight > Weight::Fine {
+                    v.text = format!("{}: {}", seat.original.reference, v.text);
+                }
+                if v.weight == Weight::Bad {
+                    return Err((part, v.text));
+                }
+                // What is fine at one place may not be at another one.
+                match verdicts.iter_mut().find(|o| o.topic == v.topic && o.weight == Weight::Fine) {
+                    Some(known) if v.weight > known.weight => *known = v,
+                    Some(_) if i > 0 => {}
+                    _ => verdicts.push(v),
+                }
+            }
+            for c in judged.change {
+                match changes.iter().find(|o| o.reference == c.reference) {
+                    Some(other) if *other != c => return Err((part, format!("{} would need two values", c.reference))),
+                    Some(_) => {}
+                    None => changes.push(c),
+                }
+            }
+            if i > 0 {
+                others.push(own);
+            }
         }
-        let mut offer = Offer { part, verdicts: judged.verdicts, change: judged.change, is_tried: false };
+        let mut offer = Offer { part, others, verdicts, changes, is_tried: false };
         let Ok(before) = &self.before else { return Ok(offer) };
         match self.run(&offer, before) {
             Ok((harms, _)) if !harms.is_empty() => Err((offer.part, format!("in the simulation {}", harms.join(", and ")))),
@@ -138,7 +194,7 @@ impl Trade {
 
     /// The first `count` of all that fit, each judged and powered up.
     pub fn offers(&self, count: usize) -> Result<Offers, Unknown> {
-        let mut all = self.shelf.find(&self.original)?;
+        let mut all = self.shelf.find(self.original())?;
         let mut out = Offers::default();
         // A few at a time, until there are enough good ones.
         while out.good.len() < count && !all.is_empty() {
@@ -158,14 +214,20 @@ impl Trade {
 
     /// The one with this name, judged, or why it does not do.
     pub fn named(&self, name: &str) -> Result<Offer, String> {
-        let on_paper = self.shelf.check(&self.original, name).map_err(|e| e.to_string())?;
+        let on_paper = self.shelf.check(self.original(), name).map_err(|e| e.to_string())?;
         self.offer(on_paper.map_err(|no| no.text)?).map_err(|(_, why)| why)
+    }
+
+    fn references(&self) -> impl Iterator<Item = &str> {
+        self.seats.iter().map(|s| s.original.reference.as_str())
     }
 
     fn drawn(&self, offer: &Offer) -> Result<Design, String> {
         let mut design = self.design.clone();
         let symbol = self.shelf.symbol(&offer.part.id).map_err(|e| e.to_string())?;
-        take::draw(&mut design, &self.original.reference, &offer.part, &symbol, offer.change.as_ref()).map_err(|e| e.to_string())?;
+        let parts = std::iter::once(&offer.part).chain(&offer.others);
+        let seats: Vec<(&str, &StandIn)> = self.references().zip(parts).collect();
+        take::draw(&mut design, &seats, &symbol, &offer.changes).map_err(|e| e.to_string())?;
         Ok(design)
     }
 
@@ -174,9 +236,12 @@ impl Trade {
         let design = self.drawn(offer)?;
         let mut board = self.base.clone();
         take::bring(&mut board, &design, self.shelf.libraries(), offer.part.way == Way::Package)?;
+        if let Some(own) = self.own.as_ref().filter(|_| offer.part.way == Way::Package && self.is_laid()) {
+            let mut real = board.clone();
+            self.references().try_for_each(|r| take::settle(&mut real, own, r).map(|_| ()))?;
+        }
         let after = Report::again(board.clone(), Some(&design), &self.settings, &self.memory)?;
-        let reference = &self.original.reference;
-        let is_out = |b: &Board, r: &Report| r.left_out.iter().any(|&p| b.footprints[p as usize].reference() == reference);
+        let is_out = |b: &Board, r: &Report| r.left_out.iter().any(|&p| self.references().any(|own| own == b.footprints[p as usize].reference()));
         let is_known = !is_out(&board, &after);
         if !is_known && !is_out(&self.base, before) {
             // Nothing that follows from a part that is missing says anything of it.
@@ -199,7 +264,8 @@ impl Trade {
         }
         let mut board = own.clone();
         take::bring(&mut board, &design, self.shelf.libraries(), offer.part.way == Way::Package)?;
-        let laid = take::lay(&mut board, own, &self.original.reference, offer.part.way, compute, watch)?;
+        let references: Vec<&str> = self.references().collect();
+        let laid = take::lay(&mut board, own, &references, offer.part.way, compute, watch)?;
         let harms = match &self.before {
             Ok(before) => {
                 let after = Report::again(board.clone(), Some(&design), &self.settings, &self.memory)?;

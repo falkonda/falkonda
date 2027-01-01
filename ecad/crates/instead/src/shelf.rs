@@ -7,7 +7,7 @@ use crate::note::{Note, Reason, Refused, Topic};
 use crate::package::is_same as is_same_package;
 use crate::{Original, StandIn, Unknown, Way};
 use ecad_library::{Facts, Libraries, Library, LibraryError, Symbol, SymbolInfo, facts};
-use ecad_schematic::{Design, read_lib_symbol};
+use ecad_schematic::{Design, LibSymbol, read_lib_symbol};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -251,6 +251,10 @@ impl Shelf {
         let missing = || Refused::new(Reason::Missing, "its symbol can't be read");
         let read = || {
             let symbol = l.symbol(name).ok().and_then(|s| Some(read_lib_symbol(&s.doc)?.0));
+            if let Some([a, b]) = symbol.as_ref().and_then(joined) {
+                let text = format!("its drawing in the library joins its pins {a} and {b}, so one of them is wrong");
+                return Err(Refused::new(Reason::Unknown, text));
+            }
             symbol.map(|s| legs(&s, &|_| (None, false))).filter(|legs| !legs.is_empty()).ok_or_else(missing)
         };
         // Only the pins tell for sure whether resistors set its voltage.
@@ -416,6 +420,14 @@ fn moved(ours: &BTreeMap<String, Leg>, legs: &BTreeMap<String, Leg>, wires: &[Wi
     let more = all.len().saturating_sub(4);
     let more = if more > 0 { format!(" and {more} more") } else { String::new() };
     (!all.is_empty()).then(|| Note::other(Topic::Pins, format!("its pin {}{more}", all[..all.len().min(4)].join(", "))))
+}
+
+/// Two supply pins with different jobs that are drawn at one place, where one wire joins them.
+fn joined(symbol: &LibSymbol) -> Option<[String; 2]> {
+    let rails: Vec<_> = symbol.pins.iter().filter(|p| p.body < 2).map(|p| (p, crate::legs::meaning(&p.name))).filter(|(_, m)| matches!(&**m, "IN" | "OUT" | "GND" | "VCC")).collect();
+    let pairs = rails.iter().enumerate().flat_map(|(i, a)| rails[i + 1..].iter().map(move |b| (a, b)));
+    let mut wrong = pairs.filter(|((p, a), (q, b))| p.at == q.at && (p.unit == q.unit || p.unit * q.unit == 0) && a != b);
+    wrong.next().map(|((p, _), (q, _))| [p, q].map(|p| format!("{} ({})", p.name, p.number)))
 }
 
 fn family(info: &SymbolInfo) -> String {

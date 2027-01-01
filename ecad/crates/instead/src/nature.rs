@@ -280,8 +280,10 @@ impl Nature {
             // The point with the highest current counts, where there are several.
             let worst = |key: &str| f.all(key).iter().filter_map(|p| p.least).fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.max(b))));
             out.add(Topic::Supply, worst("vin"), f.most("vin"));
-            let gives = f.get("iout").map(|i| i.least.or(i.usual).or(i.most));
-            out.add(Topic::Gives, None, gives.flatten().map(f64::abs));
+            let gives = f.get("iout").map(|i| i.least.or(i.usual).or(i.most)).flatten().map(f64::abs);
+            // Some sheets name the least current that it needs at its output.
+            let told = self.figures.iter().filter(|f| f.unit == Unit::Amp).map(|f| f.most).fold(0.0, f64::max);
+            out.add(Topic::Gives, None, gives.filter(|g| *g > told * 0.05));
             let surely_on = |key: &str| f.get(key).and_then(|v| v.most.or(v.least).or(v.usual));
             let surely_off = |key: &str| f.get(key).and_then(|v| v.least.or(v.most).or(v.usual));
             out.add(Topic::Starts, surely_on("en_up"), None);
@@ -309,6 +311,11 @@ impl Nature {
         let supply = supply.or_else(|| of_supply.clone().find(|f| f.least.is_some() && !f.of.contains(" output ")));
         if let Some(s) = supply {
             out.add(Topic::Supply, s.least, Some(s.most));
+        }
+        // `40V, 500mA` and `15V Max Input` of one that makes 3.3 V.
+        if self.is_supply() && let Some(gives) = self.gives {
+            let most = of_supply.filter(|f| f.least.is_none() && matches!(name_of(f), None | Some("input")) && !f.of.contains(" output ") && f.most > gives.abs() * 1.2);
+            out.add(Topic::Supply, None, most.map(|f| f.most).next());
         }
         if self.is_supply() || self.does("switch") {
             let amps = self.figures.iter().filter(|f| f.unit == Unit::Amp && f.most > 0.009 && !f.of.contains(" iq ") && !f.of.contains(" limit "));
