@@ -233,3 +233,29 @@ fn names_and_numbers_are_shown_and_hidden() {
     s.draft.undo();
     assert!(!s.shows(Words::Names) && !s.draft.is_changed());
 }
+
+#[test]
+fn the_name_of_each_unit_has_its_own_place() {
+    let field = |name: &str, value: &str, hide: &str| format!("(property \"{name}\" \"{value}\" (at 0 5 0) (effects (font (size 1.27 1.27)) (justify left){hide}))");
+    let unit = |u: u32| format!("(symbol \"Two_{u}_1\" (circle (center 0 0) (radius 1.5)))");
+    let text = format!(
+        "(kicad_symbol_lib (version 20251024) (symbol \"Two\" {} {} {} {}))",
+        field("Reference", "U", ""), field("Value", "Two", " (hide yes)"), unit(1), unit(2)
+    );
+    let mut s = SymbolDraft::read(&text, None).unwrap();
+    let before = s.draft.write();
+    let at = |s: &SymbolDraft, unit: u32| s.labels(unit).into_iter().map(|l| (l.name, l.at, l.is_own)).collect::<Vec<_>>();
+    assert_eq!(at(&s, 1), [("Reference".to_owned(), pt(0, -5 * MM), false)]);
+    let name = s.labels(2)[0].node;
+    s.shift_seen(2, &[name], pt(3 * MM, MM)).unwrap();
+    assert_eq!((at(&s, 1)[0].1, at(&s, 2)[0].1, at(&s, 2)[0].2), (pt(0, -5 * MM), pt(3 * MM, -4 * MM), true));
+    // The first unit speaks for those without a place, and a copy read again says the same.
+    s.shift_seen(1, &[name], pt(0, -MM)).unwrap();
+    let again = SymbolDraft::read(&s.draft.write(), None).unwrap();
+    assert_eq!((at(&again, 1)[0].1, at(&again, 2)[0].1), (pt(0, -6 * MM), pt(3 * MM, -4 * MM)));
+    s.labels_as_first(2).unwrap();
+    assert_eq!(at(&s, 2)[0].1, pt(0, -6 * MM));
+    assert!(s.place_label(1, "Value", pt(0, 0)).is_err(), "it is hidden");
+    while s.draft.undo().is_some() {}
+    assert_eq!(s.draft.write(), before);
+}

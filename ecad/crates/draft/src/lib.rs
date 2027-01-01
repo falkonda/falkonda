@@ -24,7 +24,7 @@ pub use ground::{is_ground, likely_net};
 pub use measure::{Look, Measure, board_edge, board_sizes, circle_near};
 pub use history::Draft;
 pub use picture::Picture;
-pub use symbol::{Mark, NewShape, PinChange, SymbolDraft, SymbolPin, Text, Words};
+pub use symbol::{Label, Mark, NewShape, PinChange, SymbolDraft, SymbolPin, Text, Words};
 
 use std::fmt;
 

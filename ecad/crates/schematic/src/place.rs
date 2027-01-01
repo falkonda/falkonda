@@ -4,13 +4,14 @@ use crate::convert::{
     self, BODY_STYLES, DESCRIPTION, DNP, EXCLUDE_FROM_SIM, POSITION_FILES, TILDE_IS_TEXT,
 };
 use crate::edit::{Edit, field_name};
-use crate::model::{LibPin, LibSymbol};
+use crate::model::{LibPin, LibSymbol, Turn};
 use crate::read::read_lib_symbol;
 use ecad_edit::values::{children, point, quoted, set_point, yes};
-use ecad_edit::{EditError, new_id};
+use ecad_edit::{EditError, new_id, unit_places};
 use ecad_geom::{Pt, format_mm, parse_mm, pt};
 use ecad_sexpr::markup::unescape;
 use ecad_sexpr::{Doc, Kind, NodeId};
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 /// Before this version, pins on a page had no ids.
@@ -43,14 +44,14 @@ impl Edit<'_> {
         let (definition, lib_name) = self.define(source, lib_id)?;
         let text = self.symbol_text(definition, lib_id, lib_name.as_deref(), at, (unit, body));
         let node = self.page.doc.new_from_text(&text)?;
-        self.add_fields(definition, node, at);
+        self.add_fields(definition, node, at, unit);
         self.insert(node);
         Ok(node)
     }
 
     /// Gives a symbol of the page another one of a library as its origin. Only if all pins are at
     /// the same places in both, as wires end there: else nothing changes, and it gives `false`.
-    /// The fields stay as they are.
+    /// The fields stay as they are, except those that nobody has moved: they go where the new one has them.
     pub fn exchange_symbol(
         &mut self,
         node: NodeId,
@@ -71,9 +72,38 @@ impl Edit<'_> {
         if old != Some(pins(&new)) {
             return Ok(false);
         }
-        let (_, lib_name) = self.define(source, lib_id)?;
+        let was = known.and_then(|s| self.page.lib(s)).map(|l| l.node);
+        let upright = known.filter(|s| s.turn == Turn::NONE).map(|s| (s.at, s.unit));
+        let before = was.map(|w| self.usual_places(w, known.map_or(1, |s| s.unit))).unwrap_or_default();
+        let (definition, lib_name) = self.define(source, lib_id)?;
         self.lead_to(node, lib_id, lib_name.as_deref())?;
+        if let Some((at, unit)) = upright {
+            let after = self.usual_places(definition, unit);
+            let doc = &mut self.page.doc;
+            let fields: Vec<NodeId> = doc.find_all(node, "property").collect();
+            for field in fields {
+                let Some(name) = field_name(doc, field).map(|n| doc.text(n).into_owned()) else { continue };
+                let (Some(old), Some(new), Some(place)) = (before.get(&name), after.get(&name), doc.find(field, "at")) else {
+                    continue;
+                };
+                if point(doc, place) == at + *old {
+                    set_point(doc, place, at + *new);
+                }
+            }
+        }
         Ok(true)
+    }
+
+    /// Where a symbol of the page's library has its fields at this unit, from its origin and as on a page.
+    fn usual_places(&self, definition: NodeId, unit: u32) -> BTreeMap<String, Pt> {
+        let doc = &self.page.doc;
+        let own = unit_places::read(doc, definition);
+        let one = |f: NodeId| {
+            let name = doc.text(field_name(doc, f)?).into_owned();
+            let p = own.get(&(unit, name.clone())).copied().or_else(|| Some(point(doc, doc.find(f, "at")?)))?;
+            Some((name, pt(p.x, p.y.saturating_neg())))
+        };
+        doc.find_all(definition, "property").filter_map(one).collect()
     }
 
     /// Gives symbols of the page a newer form of the one that they have, as the library `source` has it now. Pins may be
@@ -299,10 +329,11 @@ impl Edit<'_> {
     }
 
     /// Copies the fields of the definition, which are around the symbol's origin.
-    fn add_fields(&mut self, definition: NodeId, symbol: NodeId, at: Pt) {
+    fn add_fields(&mut self, definition: NodeId, symbol: NodeId, at: Pt, unit: u32) {
         let version = self.page.version;
         let reference = self.first_reference(definition);
         let doc = &mut self.page.doc;
+        let places = unit_places::read(doc, definition);
         let mut last = doc.find(symbol, "uuid");
         let fields: Vec<NodeId> = doc.find_all(definition, "property").collect();
         for field in fields {
@@ -313,7 +344,8 @@ impl Edit<'_> {
             }
             let new = doc.copy(field);
             if let Some(place) = doc.find(new, "at") {
-                let p = point(doc, place);
+                let own = places.get(&(unit, name.clone()));
+                let p = own.copied().unwrap_or_else(|| point(doc, place));
                 set_point(doc, place, at + pt(p.x, p.y.saturating_neg()));
             }
             if let Some((_, value)) = name_and_value(doc, new) {

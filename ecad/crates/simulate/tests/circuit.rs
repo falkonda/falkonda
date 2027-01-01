@@ -3,7 +3,7 @@
 use ecad_schematic::{Design, Nets};
 use ecad_sim::Samples;
 use ecad_simulate::{
-    Also, Ask, Circuit, Curve, Drive, Found, Sources, Study, Unit, View, Workbook,
+    Also, Ask, Circuit, Curve, Drive, Found, Only, Sources, Study, Unit, View, Workbook,
 };
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -510,4 +510,47 @@ fn pins_of_makers_files_drive_a_line() {
     // Seven ones and what follows: x⁷ + x⁶ + 1 begins with zeros.
     let bits: Vec<bool> = (0..8).map(|i| at("bits", (i as f64 + 0.8) * 10e-9) > full / 2.0).collect();
     assert_eq!(bits, [false, false, false, false, false, false, true, false]);
+}
+
+#[test]
+fn one_sheet_is_simulated_alone() {
+    let folder = Folder::new("simulate-sheet");
+    // The child is on the sheet `/a/s1`. Its page says so with the same paths as the top page, one deeper.
+    let child = page(&[("R1", &[("Value", "1k")], &["IN", "OUT"]), ("R2", &[("Value", "1k")], &["OUT", "GND"])], "")
+        .replace("(uuid \"a\")", "(uuid \"b\")")
+        .replace("(path \"/a\"", "(path \"/a/s1\"");
+    std::fs::write(folder.0.join("child.kicad_sch"), child).unwrap();
+    let sheet = "(sheet (at 10 100) (size 20 20) (uuid \"s1\") (property \"Sheetname\" \"Filter\" (at 0 0 0))
+        (property \"Sheetfile\" \"child.kicad_sch\" (at 0 0 0))
+        (instances (project \"t\" (path \"/a\" (page \"2\")))))
+        (text \".tran 1u 1m\\nV9 X 0 1\" (exclude_from_sim no) (at 10 10 0))
+        (text \".model common D(is=1f)\" (exclude_from_sim no) (at 10 20 0))";
+    let top = page(&[("V1", &[("Sim.Device", "V"), ("Sim.Type", "DC"), ("Sim.Params", "dc=10"), ("Value", "10")], &["IN", "GND"]), ("R3", &[("Value", "1k")], &["OUT", "GND"])], sheet);
+    let path = folder.0.join("t.kicad_sch");
+    std::fs::write(&path, top).unwrap();
+    let design = Design::load(&path).unwrap();
+    let nets = Nets::new(&design);
+    let find = |ask: &Ask| Found::of(&design, &nets, ask, &[], |_| None, &|_| true).unwrap();
+    let volts = |f: &Found| f.at_rest("V(OUT)").map(|v| (v.0 * 1000.0).round() / 1000.0);
+
+    let whole = find(&Ask { view: Some(View::Rest), ..Ask::default() });
+    assert_eq!((volts(&whole), whole.open.len()), (Some(3.333), 0));
+
+    for name in ["filter", "2", "/Filter/"] {
+        assert_eq!(Only::find(&design, name), Some(1), "{name}");
+    }
+    let only = Only::new(&design, [1]);
+    let alone = Circuit::of_sheets(&design, &nets, &Sources::of(&design), &only, true);
+    assert_eq!(alone.open, ["IN", "OUT"]);
+    // Of the other pages only what tells a model is there.
+    assert_eq!(alone.directives, [".model common D(is=1f)"]);
+    assert_eq!(alone.items.len(), 2);
+
+    let fed = Ask { supplies: vec![("IN".into(), 6.0)], sheet: Some("/a/s1".into()), ..Ask::default() };
+    let f = find(&fed);
+    assert_eq!((volts(&f), &*f.open), (Some(3.0), &["OUT".to_owned()][..]));
+    let loaded = Ask { loads: vec![("OUT".into(), 500.0)], ..fed };
+    assert_eq!(volts(&find(&loaded)), Some(1.5));
+    // All sheets in the top one are all there are.
+    assert_eq!(Only::new(&design, [0]).0.len(), 2);
 }

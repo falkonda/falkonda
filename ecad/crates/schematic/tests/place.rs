@@ -123,3 +123,34 @@ fn fields_at_the_last_coordinate_stay_there() {
     let at = page.symbols[0].fields[1].at;
     assert!(at.x > end.x - 100 && at.y > end.y - 100, "{at:?}");
 }
+
+#[test]
+fn each_unit_has_its_name_where_the_library_wants_it() {
+    let two = |places: &str| {
+        let field = |name: &str, value: &str, y: &str| format!("(property \"{name}\" \"{value}\" (at 0 {y} 0) (effects (font (size 1.27 1.27))))");
+        let hidden = format!("(property \"ki_unit_places\" \"{places}\" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))");
+        let unit = |u: u32| format!("(symbol \"Two_{u}_1\" (circle (center 0 0) (radius 1.5) (stroke (width 0) (type default)) (fill (type none))))");
+        let (name, value) = (field("Reference", "U", "5"), field("Value", "Two", "-5"));
+        doc(&format!("(kicad_symbol_lib (version 20251024) (generator \"test\") (symbol \"Two\" {name} {value} {hidden} {} {}))", unit(1), unit(2)))
+    };
+    let mut page = page(20260101);
+    let at = pt(50_800_000, 25_400_000);
+    let source = two("2 10 2.5 Reference; what; 2 x 1 Value");
+    let nodes = page.edit("Place", |e| Ok([e.add_symbol(&source, "Lib:Two", at, 1)?, e.add_symbol(&source, "Lib:Two", at, 2)?])).unwrap();
+    let place = |page: &Page, i: usize, name: &str| {
+        let s = page.symbols.iter().find(|s| s.node == nodes[i]).unwrap();
+        let p = s.fields.iter().find(|f| f.name == name).unwrap().at - at;
+        (p.x / 100_000, p.y / 100_000)
+    };
+    assert_eq!([0, 1].map(|i| place(&page, i, "Reference")), [(0, -50), (100, -25)]);
+    assert_eq!([0, 1].map(|i| place(&page, i, "Value")), [(0, 50), (0, 50)]);
+    assert_eq!(page.symbols[1].field("ki_unit_places"), None);
+
+    // Another drawing of the same part: what nobody moved goes along, the rest stays.
+    let moved = page.symbols.iter().find(|s| s.node == nodes[1]).unwrap().at;
+    assert_eq!(moved, at);
+    let new = two("2 -10 2.5 Reference; 2 3 3 Value");
+    page.edit("Exchange", |e| e.exchange_symbol(nodes[1], &new, "Lib:Two")).unwrap();
+    assert_eq!((place(&page, 1, "Reference"), place(&page, 1, "Value")), ((-100, -25), (30, -30)));
+    assert_eq!(place(&page, 0, "Reference"), (0, -50));
+}

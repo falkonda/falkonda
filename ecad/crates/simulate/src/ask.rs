@@ -4,6 +4,7 @@
 use crate::apart::OnBoard;
 use crate::circuit::{Circuit, Drive};
 use crate::laid::{Foot, Laid};
+use crate::only::Only;
 use crate::run::{Curve, Record, Study};
 use crate::sources::Sources;
 use crate::sum::Range;
@@ -72,6 +73,10 @@ pub struct Ask {
     pub drive: Option<Drive>,
     /// Nets that get a steady voltage from outside.
     pub supplies: Vec<(String, f64)>,
+    /// Nets with something outside that takes a current, in ohms to ground.
+    pub loads: Vec<(String, f64)>,
+    /// The path of the sheet that is simulated alone, with all sheets in it.
+    pub sheet: Option<String>,
     /// Such as `V(/out)`, in the order they are shown in.
     pub signals: Option<Vec<String>>,
 }
@@ -99,6 +104,8 @@ pub struct Found {
     pub usual: Vec<String>,
     /// Supplies that got their voltage by their name.
     pub fed: Vec<(String, f64)>,
+    /// Nets that lead away from the sheet that is simulated alone, and that nothing feeds.
+    pub open: Vec<String>,
     /// Some nets had no path to ground, so that each got one of 1 TΩ.
     pub is_loose: bool,
     pub runs: Runs,
@@ -161,23 +168,31 @@ impl Found {
         progress: &(dyn Fn(f64) -> bool + Sync),
     ) -> Result<Found, String> {
         let sources = Sources::of(design);
-        let mut circuit = Circuit::with_usual(design, nets, &sources);
+        let only = ask.sheet.as_ref().and_then(|s| Only::find(design, s)).map(|s| Only::new(design, [s]));
+        let mut circuit = match &only {
+            Some(only) => Circuit::of_sheets(design, nets, &sources, only, true),
+            None => Circuit::with_usual(design, nets, &sources),
+        };
         circuit.leave_out_wrong(&sources);
         let left_out = circuit.problems.iter().filter(|p| p.is_left_out).map(|p| p.text.clone()).collect();
         let stand_ins = circuit.usual.iter().map(|(i, says)| format!("{}: {says}", design.parts[*i].reference)).collect();
         if circuit.items.is_empty() {
-            return Err("no part on these pages can be simulated".to_owned());
+            let pages = if only.is_some() { "on this sheet" } else { "on these pages" };
+            return Err(format!("no part {pages} can be simulated"));
         }
+        ask.loads.iter().for_each(|(net, ohms)| circuit.load(net, *ohms));
         ask.supplies.iter().for_each(|(net, volts)| circuit.supply(net, *volts));
         let fed = circuit.feed(nets, volts);
         if let Some(drive) = &ask.drive {
             circuit.drive(drive);
         }
         let is_loose = circuit.ground_loose(&sources);
-        let mut tabs: Vec<Tab> = Workbook::of(design).unwrap_or_default().tabs;
+        // What was asked for all sheets may name parts that are not in the circuit.
+        let mut tabs: Vec<Tab> = Workbook::of(design).filter(|_| only.is_none()).unwrap_or_default().tabs;
         let own = Study::new(&circuit, &sources, None)?;
         tabs.extend(own.commands.iter().map(|c| Tab { command: c.clone(), ..Tab::default() }));
         let pace = own.pace()?;
+
         let (parts, (inputs, is_set)) = (own.parts(&told(design))?, own.inputs()?);
 
         let usual = || match pace {
@@ -204,6 +219,7 @@ impl Found {
             parts,
             left_out,
             usual: stand_ins,
+            open: circuit.open_ends(),
             fed,
             is_loose,
             runs: Runs::default(),

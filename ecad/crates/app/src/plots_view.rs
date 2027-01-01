@@ -34,6 +34,8 @@ const VIEWS: [(&str, View); 4] =
 enum Goal {
     Select(String),
     Drive(String),
+    /// Only the sheet that is shown, or all of them.
+    Alone(bool),
     Measured,
     Model(Wants),
 }
@@ -112,6 +114,7 @@ impl App {
         match goal {
             Some(Goal::Select(signal)) => self.select_signal(&signal),
             Some(Goal::Drive(net)) => self.drive_net(&net),
+            Some(Goal::Alone(on)) => self.only_this_sheet(on),
             Some(Goal::Measured) => return self.run(crate::app::Command::Measured),
             Some(Goal::Model(wants)) => self.want_model(wants),
             None => {}
@@ -232,7 +235,31 @@ impl Plots {
         }
     }
 
+    /// Whether one sheet is simulated alone, and which nets lead away from it then.
+    fn sheets(&mut self, ui: &mut Ui, at: Area, y: &mut f32, goal: &mut Option<Goal>) {
+        let Some((shown, alone)) = self.sheets.clone() else { return };
+        let mut button = |ui: &mut Ui, name: &str, words: &str| {
+            let place = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
+            *y += theme::BUTTON + 4.0;
+            ui.side_button(name, place, words)
+        };
+        if alone.is_some() && button(ui, "simulate all sheets", "Simulate all sheets again") {
+            *goal = Some(Goal::Alone(false));
+        }
+        if let Some(name) = shown && button(ui, "simulate this sheet", &format!("Simulate only the sheet {name}")) {
+            *goal = Some(Goal::Alone(true));
+        }
+        let Some(name) = alone else { return };
+        says(ui, at, y, &format!("Only the sheet {name}, with those in it."), theme::QUIET);
+        let open = self.found.as_ref().map(|f| f.open.iter().map(|n| crate::facts::connected(n)).collect::<Vec<_>>());
+        if let Some(open) = open.filter(|o| !o.is_empty()) {
+            let words = format!("Leads to other sheets: {}. Click such a wire to feed it or to load it.", open.join(", "));
+            says(ui, at, y, &words, theme::WARNING);
+        }
+    }
+
     fn asked_for(&mut self, ui: &mut Ui, at: Area, y: &mut f32, goal: &mut Option<Goal>) {
+        self.sheets(ui, at, y, goal);
         let view = self.view();
         match view {
             View::Rest => says(ui, at, y, "Once all has settled. Click a line in the lists to find it on the page.", theme::QUIET),
@@ -348,6 +375,34 @@ impl Plots {
             let words = format!("Feed {} with a voltage", crate::facts::connected(&net));
             if ui.side_button("feed picked", button, &words) {
                 self.ask.supplies.push((net, 5.0));
+            }
+            *y += theme::BUTTON + 4.0;
+        }
+        self.loads(ui, at, y);
+    }
+
+    /// Nets that something outside takes a current from.
+    fn loads(&mut self, ui: &mut Ui, at: Area, y: &mut f32) {
+        let mut gone = None;
+        for (i, (net, _)) in self.ask.loads.clone().into_iter().enumerate() {
+            let button = Area::new(at.x + 8.0, *y, 22.0, theme::BUTTON);
+            let words = format!("Loads {}", crate::facts::connected(&net));
+            self.field(ui, Area { x: at.x + 20.0, w: at.w - 20.0, ..at }, y, &words, Spot::Load(i));
+            if ui.icon_button(&format!("no load {i}"), button, crate::icons::Icon::Close, false) {
+                gone = Some(i);
+            }
+        }
+        if let Some(i) = gone {
+            self.typing = None;
+            self.ask.loads.remove(i);
+        }
+        let all = (&self.ask.supplies, &self.ask.loads);
+        let is_free = |n: &String| all.0.iter().chain(all.1).all(|s| s.0 != *n);
+        if let Some(net) = self.picked_net.clone().filter(is_free) {
+            let button = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
+            let words = format!("Load {} with a resistor", crate::facts::connected(&net));
+            if ui.side_button("load picked", button, &words) {
+                self.ask.loads.push((net, 10_000.0));
             }
             *y += theme::BUTTON + 4.0;
         }

@@ -10,7 +10,7 @@ use crate::pages::Owner;
 use crate::team::Lent;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_draft::{Mark, Mistake, NewShape, PinChange, SymbolDraft, SymbolPin, Words, Wrong};
+use ecad_draft::{Label, Mark, Mistake, NewShape, PinChange, SymbolDraft, SymbolPin, Words, Wrong};
 use ecad_geom::{Pt, format_mm, parse_mm, pt};
 use ecad_package::{Kind, Pin, Side as Beside};
 use ecad_parts::{Found, Same};
@@ -273,7 +273,8 @@ impl Open {
         self.shows = [Words::Names, Words::Numbers].map(|w| self.draft.shows(w));
         self.room = self.draft.name_offset();
         self.unit = self.unit.min(self.draft.units());
-        let there: Vec<NodeId> = self.pins.iter().map(|p| p.node).chain(self.marks.iter().map(|m| m.node)).collect();
+        let labels = self.labels().into_iter().map(|l| l.node);
+        let there: Vec<NodeId> = (self.pins.iter().map(|p| p.node)).chain(self.marks.iter().map(|m| m.node)).chain(labels).collect();
         self.chosen.retain(|n| there.contains(n));
     }
 
@@ -289,9 +290,37 @@ impl Open {
         self.marks.iter().filter(|m| self.is_seen(m.unit, m.body))
     }
 
+    /// The name, the value and other words beside this unit.
+    fn labels(&self) -> Vec<Label> {
+        self.draft.labels(self.unit)
+    }
+
+    /// Where the words of a label are on the screen: left, top, width and height.
+    fn around(&self, l: &Label) -> Area {
+        let (k, _) = self.view();
+        let (h, w) = ((LETTER * k) as f32, (LETTER * k * 0.85) as f32 * self.says(l).chars().count() as f32);
+        let [x, y] = self.to_screen(float(l.at));
+        let left = match l.side {
+            Some(Beside::Left) => x,
+            Some(_) => x - w,
+            None => x - w / 2.0,
+        };
+        Area::new(left, y - h / 2.0, w, h)
+    }
+
+    /// As it is on a page: `U?B` for the second unit.
+    fn says(&self, l: &Label) -> String {
+        if l.name != "Reference" {
+            return l.value.clone();
+        }
+        let letter = u8::try_from(self.unit).ok().filter(|u| (1..=26).contains(u) && self.draft.units() > 1);
+        format!("{}?{}", l.value, letter.map_or(String::new(), |u| char::from(b'A' + u - 1).to_string()))
+    }
+
     /// The view so that all is seen, with some room around it.
     fn whole(&self) -> (f64, [f64; 2]) {
         let points = self.seen_pins().flat_map(|p| [p.at, p.inner()]).chain(self.seen_marks().flat_map(|m| m.points.clone()));
+        let points = points.chain(self.labels().into_iter().map(|l| l.at));
         let all = points.map(float).fold(None, |all: Option<[f64; 4]>, [x, y]| {
             let [a, b, c, d] = all.unwrap_or([x, y, x, y]);
             Some([a.min(x), b.min(y), c.max(x), d.max(y)])
@@ -336,7 +365,8 @@ impl Open {
             (line.min(to_text), m.node)
         };
         let pin = self.seen_pins().map(pin).filter(near).min_by(least);
-        pin.or_else(|| self.seen_marks().map(mark).filter(near).min_by(least)).map(|(_, n)| n)
+        let label = || self.labels().into_iter().find(|l| self.around(l).inset(-3.0, -3.0).has(at)).map(|l| (0.0, l.node));
+        pin.or_else(label).or_else(|| self.seen_marks().map(mark).filter(near).min_by(least)).map(|(_, n)| n)
     }
 
     fn chosen_pins(&self) -> Vec<&SymbolPin> {
@@ -445,7 +475,7 @@ impl Open {
             Some(Drag::Things(from)) => {
                 let by = self.on_symbol(at, self.grid()) - from;
                 if by != pt(0, 0) {
-                    self.draft.shift(&self.chosen, by)?;
+                    self.draft.shift_seen(self.unit, &self.chosen, by)?;
                 }
             }
             Some(Drag::Corner(node, i)) => self.draft.move_point(node, i, self.on_symbol(at, FINE))?,
@@ -457,7 +487,8 @@ impl Open {
                 };
                 let pins = self.seen_pins().filter(|p| has(p.at) || has(p.inner())).map(|p| p.node);
                 let marks = self.seen_marks().filter(|m| m.points.iter().all(|p| has(*p))).map(|m| m.node);
-                let all: Vec<NodeId> = pins.chain(marks).collect();
+                let labels = self.labels().into_iter().filter(|l| has(l.at)).map(|l| l.node);
+                let all: Vec<NodeId> = pins.chain(marks).chain(labels).collect();
                 for n in all {
                     if !self.chosen.contains(&n) {
                         self.chosen.push(n);
@@ -586,6 +617,17 @@ impl Open {
             let mut moved = p.clone();
             moved.at = shift(p.node, p.at);
             self.draw_pin(ui, &moved, width, is_chosen);
+        }
+        for l in self.labels() {
+            let color = match &*l.name {
+                _ if self.chosen.contains(&l.node) => lit,
+                "Reference" => ink(Ink::Reference),
+                "Value" => ink(Ink::Value),
+                _ => ink(Ink::Field),
+            };
+            let place = self.around(&Label { at: shift(l.node, l.at), ..l.clone() });
+            let middle = f64::from(place.x + place.w / 2.0 - self.area.x - self.area.w / 2.0) / k + self.view().1[0];
+            self.words(ui, [middle, f64::from(shift(l.node, l.at).y)], [1.0, 0.0], &self.says(&l), color);
         }
         for (_, i, p) in self.handles() {
             let is_dragged = matches!(self.drag, Some(Drag::Corner(_, n)) if n == i);
@@ -862,10 +904,14 @@ impl Desk {
     }
 
     fn nudge(&mut self, by: Pt) {
-        self.change(|o| o.draft.shift(&o.chosen, by));
+        self.change(|o| o.draft.shift_seen(o.unit, &o.chosen, by));
     }
 
     fn delete(&mut self) {
+        if self.open.as_ref().is_some_and(|o| o.labels().iter().any(|l| o.chosen.contains(&l.node))) {
+            self.why = Some("Each part needs its name and its value. They can only be moved".to_owned());
+            return;
+        }
         self.change(|o| o.draft.remove(&o.chosen));
     }
 
@@ -988,6 +1034,21 @@ impl Desk {
             ui.text(row.cut_left(NAMES), Side::Left, name, quiet);
             desk.field(ui, row, field, hint);
         };
+        let labels: Vec<Label> = open.labels().into_iter().filter(|l| open.chosen.contains(&l.node)).collect();
+        let (unit, units) = (open.unit, open.draft.units());
+        if count > 0 && labels.len() == count {
+            ui.text(rest.cut_top(24.0), Side::Left, if count == 1 { "A word beside the part" } else { "Words beside the part" }, head);
+            let (words, can_reset) = match (unit, units) {
+                (_, 1) => ("Drag it to where it stands best.", false),
+                (1, _) => ("Drag it to where it stands best. The other units follow, except those with a place of their own.", false),
+                _ => ("Drag it to where it stands best on this unit. The other units stay as they are.", labels.iter().any(|l| l.is_own)),
+            };
+            ui.paragraph(rest.cut_top(4.0 * LINE), words, LINE, text(theme::SMALL, theme::QUIET));
+            if can_reset && ui.side_button("words as unit 1", rest.cut_top(theme::BUTTON), "Put them where unit 1 has them") {
+                self.change(|o| o.draft.labels_as_first(unit));
+            }
+            return;
+        }
         if pins.is_empty() {
             let title = match count {
                 0 => "The part",
@@ -1223,6 +1284,13 @@ impl App {
             f64::from(pin.at.y / 2 + pin.inner().y / 2),
         ]);
         Some(at.map(|v| f64::from(v * self.ui.scale)))
+    }
+
+    /// Where the name, the value or another field of the open symbol is, in pixels.
+    pub fn place_of_label(&self, name: &str) -> Option<[f64; 2]> {
+        let open = self.desk.as_ref()?.open.as_ref()?;
+        let a = open.around(open.labels().iter().find(|l| l.name == name)?);
+        Some([a.x + a.w / 2.0, a.y + a.h / 2.0].map(|v| f64::from(v * self.ui.scale)))
     }
 
     /// Where the open symbol is drawn, in pixels: left, top, width and height.

@@ -207,6 +207,8 @@ ecad: tools for KiCad boards and schematics
       --input V1               for .ac: where a signal of 1 V comes in, if no source says it
       --supply /VIN=12         feed a net with a steady voltage, as through a plug; repeat it for more
       --signal /in=0.1,1k      put a sine in at a net: volts from the middle to the top, and hertz
+      --load /OUT=10k          something outside that takes a current, as a resistor to ground
+      --sheet Amplifier        only this sheet with those in it, by its name or page; repeat it for more
       --board [FILE.kicad_pcb]  the same once more with the copper of its board in the circuit: what each
                                signal loses there, at which pin, and why
       --table FILE.csv          save all values
@@ -431,6 +433,7 @@ ecad: tools for KiCad boards and schematics
               [--at X Y] [--length MM] [--hidden yes]
       --add-pin [the same]  --remove-pin 3  --swap 3 4  --arrange
       --field Datasheet https://…  --rename NAME  --try
+      --place Reference 2 X Y   where the name stands at unit 2; a unit without a place has that of unit 1
   ecad parts pads NAME          shows the pads of a footprint, and changes it; with --new it begins an empty
                             one. One of another library is copied into your own parts first
       --pad 3 [--size W H] [--at X Y] [--angle DEG] [--number 4] [--shape oval] [--round 25]

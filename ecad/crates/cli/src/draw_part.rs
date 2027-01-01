@@ -2,7 +2,7 @@
 
 use crate::Outcome;
 use ecad_draft::{PinChange, SymbolDraft, Wrong};
-use ecad_geom::{format_mm, parse_mm, pt};
+use ecad_geom::{Pt, format_mm, parse_mm, pt};
 use ecad_library::Libraries;
 use ecad_package::Side;
 use ecad_parts::{Found, Same, Store};
@@ -38,6 +38,7 @@ enum Todo {
     Text(String, String),
     Rename(String),
     Arrange,
+    Place(u32, String, Pt),
 }
 
 pub fn edit(words: &[&str]) -> Outcome {
@@ -54,6 +55,12 @@ pub fn edit(words: &[&str]) -> Outcome {
             "--field" => todo.push(Todo::Text(next()?.to_owned(), next()?.to_owned())),
             "--rename" => todo.push(Todo::Rename(next()?.to_owned())),
             "--arrange" => todo.push(Todo::Arrange),
+            "--place" => {
+                let (field, unit) = (next()?.to_owned(), next()?);
+                let unit: u32 = unit.parse().map_err(|_| format!("{unit} is no unit, such as 2"))?;
+                let mut mm = || next().and_then(|w| parse_mm(w).ok_or(format!("{w} is no length in millimetres")));
+                todo.push(Todo::Place(unit, field, pt(mm()?, mm()?)));
+            }
             "--project" => project = next()?,
             "--from" => folder = Some(next()?),
             "--try" => tries = true,
@@ -104,6 +111,10 @@ pub fn edit(words: &[&str]) -> Outcome {
             Todo::Text(name, value) => draft.set_text(name, value)?,
             Todo::Rename(name) => draft.rename(name)?,
             Todo::Arrange => draft.arrange()?,
+            Todo::Place(unit, _, _) if !(1..=draft.units()).contains(unit) => {
+                return Err(format!("there is no unit {unit}, only {}", draft.units()).into());
+            }
+            Todo::Place(unit, field, at) => draft.place_label(*unit, field, *at)?,
         }
     }
     println!("{}  {}", draft.name(), draft.text("Description"));
@@ -111,6 +122,12 @@ pub fn edit(words: &[&str]) -> Outcome {
         let (x, y) = (format_mm(p.at.x), format_mm(p.at.y));
         let unit = if draft.units() > 1 { format!("\tunit {}", p.unit) } else { String::new() };
         println!("{}\t{}\t{}\t{}\t{x} {y}{unit}", p.number, p.name, p.kind, side_name(p.side));
+    }
+    for unit in 1..=draft.units() {
+        for l in draft.labels(unit) {
+            let of = if draft.units() > 1 { format!("\tunit {unit}") } else { String::new() };
+            println!("{}\t{}\t{} {}{of}", l.name, l.value, format_mm(l.at.x), format_mm(l.at.y));
+        }
     }
     let mistakes = draft.mistakes();
     for m in &mistakes {

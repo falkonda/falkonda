@@ -9,7 +9,7 @@ use ecad_sim::Samples;
 use ecad_advice::Advisor;
 use ecad_rules::Rules;
 use ecad_shape::Places;
-use ecad_simulate::{Circuit, Curve, Laid, Measure, OnBoard, Record, Sources, Study, Tab, Unit, Workbook};
+use ecad_simulate::{Circuit, Curve, Laid, Measure, OnBoard, Only, Record, Sources, Study, Tab, Unit, Workbook};
 use std::collections::HashMap;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -29,6 +29,8 @@ struct Options<'a> {
     measured: crate::measured::Asked<'a>,
     /// The board to put the circuit on, or an empty text for the one beside the schematic.
     board: Option<&'a str>,
+    /// The sheets that are simulated alone.
+    sheets: Vec<&'a str>,
     /// The tolerances that the schematic tells.
     told: HashMap<String, f64>,
 }
@@ -65,6 +67,10 @@ impl<'a> Options<'a> {
                     out.board = Some("");
                     rest
                 }
+                ["--sheet", name, rest @ ..] => {
+                    out.sheets.push(name);
+                    rest
+                }
                 ["--netlist", rest @ ..] => {
                     out.only_netlist = true;
                     rest
@@ -88,7 +94,11 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     let sources = Sources::of(&design);
     // KiCad's netlist is what other programs know, so that one has only what the schematic says.
     let read = if options.only_netlist { Circuit::new } else { Circuit::with_usual };
-    let mut circuit = read(&design, &nets, &sources);
+    let only = only(&design, &options.sheets)?;
+    let mut circuit = match &only {
+        Some(only) => Circuit::of_sheets(&design, &nets, &sources, only, !options.only_netlist),
+        None => read(&design, &nets, &sources),
+    };
     if !options.only_netlist {
         circuit.leave_out_wrong(&sources);
     }
@@ -109,19 +119,38 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     for (net, volts) in options.changes.supplies()? {
         circuit.supply(net, volts);
     }
+    for (net, ohms) in options.changes.loads()? {
+        circuit.load(net, ohms);
+    }
     for (net, volts) in circuit.feed(&nets, ecad_intent::volts) {
         eprintln!("no source feeds {net}, so it is taken as {} by its name", Unit::VOLT.write(volts));
     }
     if let Some(drive) = options.changes.drive()? {
         circuit.drive(&drive);
     }
+    let open = circuit.open_ends();
+    if !open.is_empty() {
+        eprintln!("these nets lead to other sheets: {}. Feed them with --supply or --signal, or load them with --load", open.join(", "));
+    }
     if circuit.ground_loose(&sources) {
         eprintln!("some nets have no path to ground, so each gets one of 1 TΩ");
     }
     options.told = ecad_simulate::told(&design);
-    let own = Workbook::of(&design).unwrap_or_default().tabs;
+    // What was asked for all sheets may name parts that are not in the circuit.
+    let own = Workbook::of(&design).filter(|_| only.is_none()).unwrap_or_default().tabs;
     let laid = options.board.map(|file| laid(file, schematic, variant, &circuit)).transpose()?;
     work(&options, own, &circuit, &sources, laid.as_ref())
+}
+
+fn only(design: &ecad_schematic::Design, names: &[&str]) -> Result<Option<Only>, String> {
+    let find = |name: &&str| {
+        Only::find(design, name).ok_or_else(|| {
+            let all: Vec<&str> = design.sheets.iter().map(|s| &*s.name).collect();
+            format!("there is no sheet {name}, only {}", all.join(", "))
+        })
+    };
+    let all = names.iter().map(find).collect::<Result<Vec<usize>, String>>()?;
+    Ok((!all.is_empty()).then(|| Only::new(design, all)))
 }
 
 /// The copper between the parts of a circuit.
@@ -150,6 +179,9 @@ pub fn run_netlist(file: &str, options: &[&str]) -> crate::Outcome {
     let options = Options::read(options)?;
     if options.board.is_some() {
         return Err("a netlist has no board. Name the schematic".into());
+    }
+    if !options.sheets.is_empty() {
+        return Err("a netlist has no sheets. Name the schematic".into());
     }
     let text = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
     let circuit = Circuit::of_netlist(&String::from_utf8_lossy(&text));

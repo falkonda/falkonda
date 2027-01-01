@@ -11,6 +11,7 @@ use crate::legacy;
 use crate::library::Library;
 use crate::model::Model;
 use crate::nodes::{fill, node_name};
+use crate::only::Only;
 use crate::pin;
 use crate::run::Study;
 use crate::several::{shared_pins, wrap};
@@ -72,6 +73,8 @@ pub struct Circuit {
     pub problems: Vec<Problem>,
     /// The parts that got a usual model as they had none, and what it is in words.
     pub usual: Vec<(usize, String)>,
+    /// If only some sheets are simulated: the nets that lead to parts elsewhere.
+    pub open: Vec<String>,
     /// Libraries inside the schematic, which nobody else could open.
     embedded: Vec<(PathBuf, String)>,
 }
@@ -89,6 +92,15 @@ impl Circuit {
         let mut reader = Reader::new(design, nets, sources);
         reader.adds_usual = true;
         reader.read();
+        reader.out
+    }
+
+    /// Some sheets alone, with usual models or without. [`Circuit::open`] tells which nets lead away from them.
+    pub fn of_sheets(design: &Design, nets: &Nets, sources: &Sources, only: &Only, usual: bool) -> Circuit {
+        let mut reader = Reader::new(design, nets, sources);
+        (reader.adds_usual, reader.only) = (usual, Some(only.clone()));
+        reader.read();
+        reader.out.open = only.open_ends(design, nets);
         reader.out
     }
 
@@ -181,6 +193,21 @@ impl Circuit {
         self.directives.push(format!("Vfalkonda_plug{} {} 0 {volts}", count + 1, node_name(net)));
     }
 
+    /// Of [`Circuit::open`] those that were given neither a voltage nor a signal.
+    pub fn open_ends(&self) -> Vec<String> {
+        let is_fed = |net: &String| {
+            let of = |d: &String| d.starts_with("Vfalkonda") && d.split(' ').nth(1) == Some(net);
+            self.directives.iter().any(of)
+        };
+        self.open.iter().filter(|n| !is_fed(n)).cloned().collect()
+    }
+
+    /// Puts a resistor from a net to ground, for something outside that takes a current.
+    pub fn load(&mut self, net: &str, ohms: f64) {
+        let count = self.directives.iter().filter(|t| t.starts_with("Rfalkonda_load")).count();
+        self.directives.push(format!("Rfalkonda_load{} {} 0 {ohms}", count + 1, node_name(net)));
+    }
+
     /// Nets whose parts are not simulated hang in the air, and nothing could be said about the whole circuit
     /// then. If there are such, each net gets a way to ground that no real circuit feels. Tells whether it did.
     pub fn ground_loose(&mut self, sources: &Sources) -> bool {
@@ -251,6 +278,7 @@ struct Reader<'a> {
     names: HashSet<String>,
     /// Parts without a model get a usual one.
     adds_usual: bool,
+    only: Option<Only>,
     /// What the usual models of the parts are, in words.
     says: HashMap<usize, String>,
     out: Circuit,
@@ -298,6 +326,7 @@ impl<'a> Reader<'a> {
             more: BTreeSet::new(),
             names: HashSet::new(),
             adds_usual: false,
+            only: None,
             says: HashMap::new(),
             out: Circuit::default(),
         }
@@ -308,7 +337,7 @@ impl<'a> Reader<'a> {
         let mut done = HashSet::new();
         let mut free = 0;
         for (sheet, s) in self.design.sheets.iter().enumerate() {
-            if !self.simulated.has_sheet(sheet) {
+            if !self.simulated.has_sheet(sheet) || self.only.as_ref().is_some_and(|o| !o.0.contains(&sheet)) {
                 continue;
             }
             let mut parts: Vec<usize> = s.parts.clone().collect();
@@ -650,7 +679,8 @@ impl<'a> Reader<'a> {
                     _ => continue,
                 };
                 let text = unescape(&self.design.shown(text, sheet, &[]));
-                if has_command(&text) && self.simulated.has_text(sheet, drawing) {
+                let is_asked = self.only.as_ref().is_none_or(|o| o.has_text(sheet, &text));
+                if is_asked && has_command(&text) && self.simulated.has_text(sheet, drawing) {
                     self.out.directives.push(text);
                 }
             }

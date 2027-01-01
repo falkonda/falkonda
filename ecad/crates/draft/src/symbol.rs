@@ -4,6 +4,7 @@
 
 use crate::history::{is_on, length, number, point, set_number, set_point, set_text, switch, text_of};
 use crate::{Draft, Mistake, Wrong, wrong};
+use ecad_edit::unit_places;
 use ecad_geom::{Pt, format_mm, parse_mm, pt};
 use ecad_package::{Kind, Pin, Side, Symbol};
 use ecad_sexpr::{Doc, NodeId};
@@ -88,6 +89,19 @@ pub struct Mark {
     /// Those that can be moved one by one. A circle has its middle and a place on its line.
     pub points: Vec<Pt>,
     pub text: Option<String>,
+}
+
+/// The name, the value or another field that is seen beside the symbol.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Label {
+    pub node: NodeId,
+    pub name: String,
+    pub value: String,
+    pub at: Pt,
+    /// Where it begins. `None` has its middle there.
+    pub side: Option<Side>,
+    /// This unit has a place of its own for it.
+    pub is_own: bool,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -367,6 +381,69 @@ impl SymbolDraft {
     /// The pin with this number.
     pub fn numbered(&self, number: &str) -> Option<SymbolPin> {
         self.pins().into_iter().find(|p| p.number == number)
+    }
+
+    /// The fields that are seen on a page, such as the name and the value, where they stand at this unit.
+    pub fn labels(&self, unit: u32) -> Vec<Label> {
+        let doc = self.doc();
+        let own = unit_places::read(doc, self.symbol);
+        let hides = |n| is_on(doc, n, "hide");
+        let read = |node| {
+            let word = |i| doc.arg(node, i).map(|a| doc.text(a).into_owned());
+            let (name, value) = (word(0)?, word(1)?);
+            let effects = doc.find(node, "effects");
+            if name.starts_with("ki_") || value.is_empty() || hides(node) || effects.is_some_and(hides) {
+                return None;
+            }
+            let side = effects.and_then(|e| doc.find(e, "justify")).map(|j| {
+                let says = |w| doc.args(j).any(|a| doc.raw(a) == w);
+                if says("left") { Some(Side::Left) } else if says("right") { Some(Side::Right) } else { None }
+            });
+            let place = own.get(&(unit, name.clone()));
+            let at = flip(place.copied().or_else(|| point(doc, node, "at"))?);
+            Some(Label { node, name, value, at, side: side.flatten(), is_own: place.is_some() })
+        };
+        doc.find_all(self.symbol, "property").filter_map(read).collect()
+    }
+
+    /// Puts the name or the value of this unit somewhere else. At the first unit it is the place of all units that
+    /// have none of their own, as in KiCad.
+    pub fn place_label(&mut self, unit: u32, name: &str, at: Pt) -> Result<(), Wrong> {
+        let Some(label) = self.labels(unit).into_iter().find(|l| l.name == name) else {
+            return wrong(format!("There is no {name} to be seen on this symbol"));
+        };
+        let symbol = self.symbol;
+        if unit <= 1 {
+            return self.draft.step("Move", |doc| {
+                if let Some(place) = doc.find(label.node, "at") {
+                    set_point(doc, place, flip(at));
+                }
+                Ok(())
+            });
+        }
+        let mut places = unit_places::read(self.doc(), symbol);
+        places.insert((unit, name.to_owned()), flip(at));
+        self.draft.step("Move", |doc| unit_places::write(doc, symbol, &places).map_err(|e| Wrong(e.to_string())))
+    }
+
+    /// Name and value of this unit go where those of the first one are.
+    pub fn labels_as_first(&mut self, unit: u32) -> Result<(), Wrong> {
+        let symbol = self.symbol;
+        let mut places = unit_places::read(self.doc(), symbol);
+        places.retain(|(u, _), _| *u != unit);
+        self.draft.step("Move", |doc| unit_places::write(doc, symbol, &places).map_err(|e| Wrong(e.to_string())))
+    }
+
+    /// Moves what is seen of this unit: pins, shapes, its name and its value.
+    pub fn shift_seen(&mut self, unit: u32, nodes: &[NodeId], by: Pt) -> Result<(), Wrong> {
+        let labels: Vec<Label> = self.labels(unit).into_iter().filter(|l| nodes.contains(&l.node)).collect();
+        self.together("Move", |s| {
+            labels.iter().try_for_each(|l| s.place_label(unit, &l.name, l.at + by))?;
+            if nodes.iter().any(|n| !labels.iter().any(|l| l.node == *n)) {
+                s.shift(nodes, by)?;
+            }
+            Ok(())
+        })
     }
 
     pub fn texts(&self) -> Vec<Text> {

@@ -21,6 +21,20 @@ pub struct Changes<'a> {
     pub signal: Option<&'a str>,
     /// `/VIN=12`
     pub supplies: Vec<&'a str>,
+    /// `/OUT=10k`
+    pub loads: Vec<&'a str>,
+}
+
+fn by_net<'a>(all: &[&'a str], such_as: &str) -> Result<Vec<(&'a str, f64)>, String> {
+    let read = |text: &&'a str| {
+        let wrong = || format!("expected a net and {such_as}, not {text}");
+        let (net, value) = text.split_once('=').ok_or_else(wrong)?;
+        match Case::values(value)?[..] {
+            [value] => Ok((net, value)),
+            _ => Err(wrong()),
+        }
+    };
+    all.iter().map(read).collect()
 }
 
 impl<'a> Changes<'a> {
@@ -56,6 +70,10 @@ impl<'a> Changes<'a> {
                 self.supplies.push(what);
                 rest
             }
+            ["--load", what, rest @ ..] => {
+                self.loads.push(what);
+                rest
+            }
             _ => return Ok(false),
         };
         Ok(true)
@@ -67,15 +85,16 @@ impl<'a> Changes<'a> {
 
     /// The nets that get a steady voltage.
     pub fn supplies(&self) -> Result<Vec<(&'a str, f64)>, String> {
-        let read = |text: &&'a str| {
-            let wrong = || format!("expected a net and volts: --supply /VIN=12, not {text}");
-            let (net, volts) = text.split_once('=').ok_or_else(wrong)?;
-            match Case::values(volts)?[..] {
-                [volts] => Ok((net, volts)),
-                _ => Err(wrong()),
-            }
-        };
-        self.supplies.iter().map(read).collect()
+        by_net(&self.supplies, "volts: --supply /VIN=12")
+    }
+
+    /// The nets with something outside that takes a current, in ohms.
+    pub fn loads(&self) -> Result<Vec<(&'a str, f64)>, String> {
+        let all = by_net(&self.loads, "ohms: --load /OUT=10k")?;
+        match all.iter().find(|l| l.1 <= 0.0) {
+            Some((net, _)) => Err(format!("the load at {net} needs more than 0 ohms")),
+            None => Ok(all),
+        }
     }
 
     /// The sine that is put in at a net.

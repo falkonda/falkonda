@@ -113,3 +113,36 @@ fn a_new_symbol_is_drawn_from_nothing() {
     assert!(text > 0);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn the_name_stands_elsewhere_at_each_unit() {
+    let (mut p, dir) = Person::with_schematic("draw-units");
+    let store = ecad_parts::Store::at(dir.join("own"));
+    let library = ecad_library::Libraries::for_project(&dir);
+    let text = library.symbol("Amplifier_Operational:LM358").unwrap().doc.write(ecad_sexpr::Style::Normal);
+    let mut found = ecad_parts::Found::default();
+    found.add("a.kicad_sym", text.as_bytes());
+    store.add(&found, ecad_parts::Same::KeepBoth).unwrap();
+    p.app.own_parts = Some(dir.join("own"));
+    p.app.run(Command::DrawSymbol);
+    p.wait(0.1);
+    p.clicks_thing(("own symbol", "LM358"));
+    p.wait(0.1);
+    let first = p.app.place_of_label("Reference").unwrap();
+    p.clicks_button("next unit");
+    p.wait(0.1);
+    let [x, y] = p.app.place_of_label("Reference").unwrap();
+    p.does(Event::Pointer([x, y]));
+    p.does(Event::Press(Button::Left));
+    p.does(Event::Pointer([x + 60.0, y - 40.0]));
+    p.does(Event::Release(Button::Left));
+    p.wait(0.1);
+    assert!(p.app.place_of_label("Reference").unwrap()[0] > x + 20.0);
+    // It can't be lost.
+    p.presses(Key::Delete);
+    assert!(p.app.place_of_label("Reference").is_some());
+    p.command('s');
+    let saved = std::fs::read_to_string(store.symbol_file("LM358")).unwrap();
+    assert!(saved.contains("ki_unit_places") && saved.contains("2 "), "{first:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}

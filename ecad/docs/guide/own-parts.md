@@ -28,6 +28,9 @@ Select a part in the schematic and press *Change its symbol*, or choose *Schemat
 3. Press *Arrange the pins for me*. Supplies go to the top, grounds to the bottom, inputs left and outputs right.
 4. Save it.
 
+**Several units in one part**, such as the four amplifiers of an LM324? The arrow at the top right shows the next one. Drag its name and its value to
+where they stand best on this unit, and the others stay as they are. That helps with large chips, where each unit has another shape. *After 0.8.0*
+
 Drag a frame around several things, or hold `Shift` while you click, to change them together.
 
 **Why the order matters:** pins in the order of the chip make crossing wires. Pins by what they do make a schematic that one can read.

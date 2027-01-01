@@ -45,6 +45,8 @@ pub(crate) enum Spot {
     DriveHertz,
     /// One of the nets that get a voltage from outside.
     Supply(usize),
+    /// One of the nets with something outside that takes a current.
+    Load(usize),
     /// The lowest and the highest value of the plot whose scale is open.
     Lowest,
     Highest,
@@ -116,6 +118,8 @@ pub struct Plots {
     /// The selected part, if it has a value that can be another one.
     pub(crate) picked_part: Option<String>,
     pub(crate) picked_net: Option<String>,
+    /// If there are several: the sheet that could be simulated alone, and the one that is.
+    pub(crate) sheets: Option<(Option<String>, Option<String>)>,
     /// Whether the copper of the board counts as well, if somebody said so. Else it does once there is some.
     pub(crate) with_board: Option<bool>,
     pub(crate) beside: Beside,
@@ -246,6 +250,7 @@ impl Plots {
             Spot::Values => self.values.clone(),
             Spot::DriveVolts => drive.map(|d| Unit::VOLT.write(d.volts)).unwrap_or_default(),
             Spot::Supply(i) => self.ask.supplies.get(i).map(|s| Unit::VOLT.write(s.1)).unwrap_or_default(),
+            Spot::Load(i) => self.ask.loads.get(i).map(|s| Unit::OHM.write(s.1)).unwrap_or_default(),
             Spot::DriveHertz => drive.map(|d| Unit::HERTZ.write(d.hertz)).unwrap_or_default(),
             Spot::Lowest | Spot::Highest => unreachable!("they are above"),
         }
@@ -298,6 +303,11 @@ impl Plots {
             Spot::Supply(i) => match (self.ask.supplies.get_mut(i), number) {
                 (Some(s), Some(v)) => s.1 = v,
                 (Some(_), None) if words.is_empty() => _ = self.ask.supplies.remove(i),
+                _ => {}
+            },
+            Spot::Load(i) => match (self.ask.loads.get_mut(i), above) {
+                (Some(s), Some(v)) => s.1 = v,
+                (Some(_), None) if words.is_empty() => _ = self.ask.loads.remove(i),
                 _ => {}
             },
             Spot::DriveHertz => {
@@ -433,6 +443,7 @@ impl App {
         if !self.shows_plots() {
             return;
         }
+        self.look_at_sheets();
         self.look_at_selected();
         self.look_at_model();
         let answer = self.plots.running.as_ref().map(|r| r.result.try_recv());
@@ -526,6 +537,30 @@ impl App {
             if found.is_none_or(|f| send.send(News::Found(Box::new(f))).is_ok()) && send.send(News::Laid(laid, Box::new(on_board))).is_ok() {
                 wake();
             }
+        });
+    }
+
+    /// Simulates the sheet that is shown alone, with those in it, or all sheets again.
+    pub(crate) fn only_this_sheet(&mut self, on: bool) {
+        let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
+        self.plots.ask.sheet = on.then(|| pages.design.sheets[pages.sheet].path.clone());
+        // The signals of before may not be there any more.
+        self.plots.ask.signals = None;
+    }
+
+    /// The sheet that is shown, and the one that is simulated alone, by their names. None if the design has one only.
+    fn look_at_sheets(&mut self) {
+        let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
+        let design = &pages.design;
+        let name = |i: usize| design.sheets[i].own_name.clone();
+        let alone = self.plots.ask.sheet.as_ref().map(|path| design.sheets.iter().position(|s| s.path == *path));
+        if alone == Some(None) {
+            // It was deleted.
+            self.plots.ask.sheet = None;
+        }
+        self.plots.sheets = (design.sheets.len() > 1).then(|| {
+            let shown = Some(pages.sheet).filter(|s| design.sheets[*s].parent.is_some() && alone != Some(Some(*s)));
+            (shown.map(name), alone.flatten().map(name))
         });
     }
 

@@ -2,6 +2,7 @@
 
 mod history;
 mod ids;
+pub mod unit_places;
 pub mod values;
 
 pub use history::{History, Step};
