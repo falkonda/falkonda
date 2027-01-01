@@ -59,6 +59,11 @@ impl Run {
                     std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", text(&from)))?;
                     script.extend([format!("open {}", text(&to)), "wait 900".into()]);
                 }
+                // what the next file wants to find in its folder, such as the board of an assembly
+                ("beside", f) => {
+                    let from = self.guide.join("scenes").join(f);
+                    std::fs::copy(&from, room.join(from.file_name().ok_or("beside wants a name")?)).map_err(|e| format!("{}: {e}", text(&from)))?;
+                }
                 ("shot", f) => script.push(format!("shot {}", text(&self.work.join(f)))),
                 _ => script.push(l.clone()),
             }

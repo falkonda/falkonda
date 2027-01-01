@@ -16,6 +16,7 @@ use app_doc::assembly::{Assembly, Comp, Grip, Of, plain_name};
 use app_doc::norms::{FAMILIES, Family, Group, Long, Norm};
 use app_doc::steps::{Does, Fit, Key, Kind as Sort, Num, On as Flat};
 use app_doc::{Part, Step};
+use app_doc::tables::Screw;
 use app_ui::el::{Cursor, Field, Put, Side, To, col, field, icon, key, row};
 use app_ui::geom::{Color, Pt, pt};
 use kern_math::{Frame, Vec2, Vec3};
@@ -49,16 +50,27 @@ impl Default for Last { fn default() -> Self { Self { washer: false, nut: Some("
 fn fits(f: &Family, find: &str) -> bool {
     let (words, size, _) = asked(find);
     let all = format!("{} {} {} {} {}", f.name, f.norm, f.group.name(), f.words, f.sizes().join(" ")).to_lowercase();
-    size.is_none_or(|s| f.sizes().contains(&s)) && words.iter().all(|w| all.contains(w.as_str()))
+    size.is_none_or(|q| f.size_of(q).is_some()) && words.iter().all(|w| all.contains(w.as_str()))
 }
 /// The words of a question, and the size of a screw and the length that stand between them.
-fn asked(find: &str) -> (Vec<String>, Option<&'static str>, Option<f64>) {
-    let (mut size, mut len, mut rest) = (None, None, vec![]);
+fn asked(find: &str) -> (Vec<String>, Option<&'static Screw>, Option<f64>) {
+    let (mut size, mut len, mut rest): (Option<&'static Screw>, Option<f64>, Vec<String>) = (None, None, vec![]);
     for w in find.to_lowercase().replace('×', "x").split_whitespace() {
         let (a, b) = w.split_once('x').map_or((w, None), |(a, b)| (a, Some(b)));
-        if let Some(q) = app_doc::tables::SCREWS.iter().find(|q| q.name.eq_ignore_ascii_case(a)) { size = Some(q.name); if let Some(l) = b.and_then(|b| b.parse().ok()) { len = Some(l); } } else if size.is_some() && w != "x" && len.is_none() && let Ok(l) = w.parse() { len = Some(l); } else if w != "x" { rest.push(w.to_string()); }
+        // a screw in inches has its length in inches too
+        let long = |q: &Screw, w: &str| if q.is_inch() { whole(w).map(|l| l * app_doc::tables::INCH) } else { w.parse().ok() };
+        if size.is_none() && let Some(q) = app_doc::tables::screw_said(a) { size = Some(q); len = b.and_then(|b| long(q, b)); continue; }
+        let Some(q) = size else { rest.push(w.to_string()); continue };
+        if ["x", "in", "inch", "unc", "unf"].contains(&w) && (w == "x" || q.is_inch()) { continue; }
+        match (long(q, w.strip_prefix('x').unwrap_or(w)), len) { (Some(l), None) => len = Some(l), (Some(l), Some(have)) if w.contains('/') => len = Some(have + l), _ => rest.push(w.to_string()) }
     }
     (rest, size, len)
+}
+/// A number of inches as people write it: 3/4, 1.5, 2", 1-1/4in.
+fn whole(w: &str) -> Option<f64> {
+    let w = w.trim_end_matches("in").trim_end_matches('"');
+    if let Some((a, b)) = w.split_once('-') { return Some(whole(a)? + whole(b)?); }
+    match w.split_once('/') { Some((a, b)) => { let (a, b): (f64, f64) = (a.parse().ok()?, b.parse().ok()?); (b > 0.0).then_some(a / b) } None => w.parse().ok() }
 }
 fn found(find: &str) -> Vec<(Group, Vec<&'static Family>)> {
     let mut l: Vec<(Group, Vec<&'static Family>)> = Group::ALL.map(|g| (g, FAMILIES.iter().filter(|f| f.group == g && fits(f, find)).collect())).into_iter().filter(|g: &(Group, Vec<_>)| !g.1.is_empty()).collect();
@@ -80,7 +92,7 @@ pub fn meant(find: &str) -> bool { let (w, size, len) = asked(find); size.is_som
 fn begin(f: &'static Family, find: &str) -> (Norm, f64) {
     let mut n = Norm::new(f);
     let (_, size, len) = asked(find);
-    if let Some(s) = size.filter(|s| f.sizes().contains(s)) { n.size = s.into(); }
+    if let Some(s) = size.and_then(|q| f.size_of(q)) { n.size = s.into(); }
     // a size may also stand there as it is written in the table: 6204, 40 × 40
     if size.is_none() && let Some(s) = f.sizes().into_iter().find(|s| find.to_lowercase().split_whitespace().any(|w| s.eq_ignore_ascii_case(w) || w.contains('x') && s.to_lowercase().replace([' ', '×'], "") == w.replace('x', ""))) { n.size = s.into(); }
     let l = len.unwrap_or_else(|| f.usual_length(&n.size));
@@ -94,19 +106,22 @@ impl App {
     /// The list of all standard parts, for the assembly or the part that is open.
     pub fn open_norms(&mut self) { self.open_norms_with(None, ""); }
     pub fn open_norms_with(&mut self, f: Option<&'static Family>, find: &str) {
+        self.close_howto();
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
         self.dirty = true;
         if self.here.is_none() { self.new_part(); }
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_make();
         self.close_flat();
         self.close_print();
         self.close_mill();
+        self.close_nest();
         self.close_wear();
         self.close_stock();
         self.close_fasten();
-        if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+        self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         self.asm_halt();
         if let Some(a) = self.asm_mut() { (a.joining, a.list, a.apart, a.apart_to, a.explode) = (None, false, 0.0, 0.0, false); }
@@ -136,9 +151,9 @@ impl App {
     }
     pub fn norms_tick(&mut self) {
         let Some(n) = &self.norms else { return };
-        let gone = self.work().is_none_or(|w| w.id != n.work || w.sketch.is_some() || w.tool.as_ref().is_some_and(|t| t.id != "norm") || w.asm.as_ref().is_some_and(|a| a.joining.is_some() || a.list || a.play.is_some() || a.explode));
+        let gone = self.work().is_none_or(|w| w.id != n.work || w.drawing() || w.tool.as_ref().is_some_and(|t| t.id != "norm") || w.asm.as_ref().is_some_and(|a| a.joining.is_some() || a.list || a.play.is_some() || a.explode));
         let lost = n.edit.is_some_and(|c| !self.asm().is_some_and(|a| a.doc.mech.component(c).is_some() && a.sel[..] == [On::Comp(c)]));
-        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
+        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.nests().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
         if n.late && self.live.as_ref().is_none_or(|l| !l.moving) && self.typing.is_none() { self.norms_late(); }
     }
     /// The sheet waits for a click on the stage.
@@ -232,7 +247,7 @@ impl App {
 
     /// What the holes of all parts were made for.
     pub fn known(&self) -> fitting::Known {
-        self.works.iter().filter(|w| w.asm.is_none()).flat_map(|w| w.part.steps.iter().filter_map(move |s| if let Does::Hole(h) = &s.does && h.fit != Fit::Plain { Some(((w.id, s.id), (h.fit.clone(), app_doc::tables::SCREWS.iter().find(|q| q.name == h.screw)?.name))) } else { None })).collect()
+        self.works.iter().filter(|w| w.asm.is_none()).flat_map(|w| w.part.steps.iter().filter_map(move |s| if let Does::Hole(h) = &s.does && h.fit != Fit::Plain { Some(((w.id, s.id), (h.fit.clone(), app_doc::tables::screw(&h.screw).map(|q| q.name).or_else(|| app_doc::tables::pipe(&h.screw).map(|q| q.name))?))) } else { None })).collect()
     }
 
     // ---- on the stage of an assembly ----
@@ -446,7 +461,7 @@ fn numbers(v: &V<'_>, n: &Norm, len: f64, to: Where) -> El {
             // the two shorter and the two longer ones of the shop are a click away
             let i = l.iter().position(|x| *x >= len - 1e-6).unwrap_or(l.len() - 1);
             let from = i.saturating_sub(2).min(l.len().saturating_sub(5));
-            e = e.kid(seg(t, "norm len", true, l[from..(from + 5).min(l.len())].iter().map(|x| { let x = *x; (None, fmt(x, 1), (x - len).abs() < 1e-6, write(to, move |n| n.len = Num::from(x))) }).collect()));
+            e = e.kid(seg(t, "norm len", true, l[from..(from + 5).min(l.len())].iter().map(|x| { let x = *x; (None, if f.is_inch() { f.says(x).replace(" in", "") } else { fmt(x, 1) }, (x - len).abs() < 1e-6, write(to, move |n| n.len = Num::from(x))) }).collect()));
             if !l.iter().any(|x| (x - len).abs() < 1e-6) { e = e.kid(para("Nobody sells this length. It has to be cut.", small(), t.ink3).margin(6.0, 0.0, 0.0, 0.0)); }
         }
     }
@@ -491,9 +506,9 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
     Some(frame(t, ("norms", false), vec![title(t, None, "Standard parts", Some(para(say, body(), t.ink2))), l], Some(row().kid(btn(t, None, "Close", Look::Plain, act(|a| { a.close_norms(); })).grow(1.0)))))
 }
 /// Its norm and from which to which size there is.
-fn under(f: &Family) -> String { let s = f.sizes(); let r = match (s.first(), s.last()) { (Some(a), Some(b)) if a != b => format!("{a} to {b}"), _ => String::new() }; if f.norm.is_empty() { r } else { format!("{}, {r}", f.norm) } }
+fn under(f: &Family) -> String { let s = f.sizes(); let r = match (s.first(), s.last()) { (Some(a), Some(b)) if a != b => if f.is_inch() { let q = |s: &str| s.split('-').next().unwrap_or(s).to_string(); format!("{} to {} in", q(a), q(b)) } else { format!("{a} to {b}") }, _ => String::new() }; if f.norm.is_empty() { r } else { format!("{}, {r}", f.norm) } }
 /// The icon of a family.
-pub fn sign(f: &Family) -> &'static str { match f.id { "iso4762" => "n-iso4762", "iso7380" => "n-iso7380", "iso10642" => "n-iso10642", "iso4017" => "n-iso4017", "iso4026" => "n-iso4026", "din976" => "n-din976", "iso4032" => "n-iso4032", "din985" => "n-din985", "iso4035" => "n-iso4035", "din562" => "n-din562", "insert" => "n-insert", "iso7089" => "n-iso7089", "iso7093" => "n-iso7093", "din471" => "n-din471", "din472" => "n-din472", "iso8734" => "n-iso8734", "din6885" => "n-din6885", "spacer" => "n-spacer", "ball" => "n-ball", "linear" => "n-linear", "slots" => "n-slots", "box" => "n-box", "tube" => "n-tube", "round" => "n-round", "flat" => "n-flat", "angle" => "n-angle", "ipe" => "n-ipe", "hea" => "n-hea", _ => "norm" } }
+pub fn sign(f: &Family) -> &'static str { match f.id { "b18.3" => "n-b183", "b18.3f" => "n-b183f", "b18.2.2" => "n-b1822", "b18.21.1" => "n-b18211", "iso4762" => "n-iso4762", "iso7380" => "n-iso7380", "iso10642" => "n-iso10642", "iso4017" => "n-iso4017", "iso4026" => "n-iso4026", "din976" => "n-din976", "iso4032" => "n-iso4032", "din985" => "n-din985", "iso4035" => "n-iso4035", "din562" => "n-din562", "insert" => "n-insert", "iso7089" => "n-iso7089", "iso7093" => "n-iso7093", "din471" => "n-din471", "din472" => "n-din472", "iso8734" => "n-iso8734", "din6885" => "n-din6885", "spacer" => "n-spacer", "ball" => "n-ball", "linear" => "n-linear", "slots" => "n-slots", "box" => "n-box", "tube" => "n-tube", "round" => "n-round", "flat" => "n-flat", "angle" => "n-angle", "ipe" => "n-ipe", "hea" => "n-hea", _ => "norm" } }
 
 fn chosen(v: &V<'_>, n: &Norms, f: &'static Family) -> El {
     let (a, t) = (v.a, v.t);
@@ -518,7 +533,7 @@ fn chosen(v: &V<'_>, n: &Norms, f: &'static Family) -> El {
         if f.group == Group::Screws && head {
             if !matches!(f.make(f.usual), Some(app_doc::norms::Make::Sunk { .. })) { e = e.kid(switch(t, "Washers", c.washer, put(|c| c.washer = !c.washer))); }
             let b = |name: &str, on: bool, to: Option<&'static str>| (None, name.to_string(), on, act(move |a: &mut App| { if let Some(n) = &mut a.norms { n.now.nut = to; (n.hot, n.more) = (None, vec![]); } a.dirty = true; }));
-            e = e.kid(label(t, "Nut, where the hole goes right through")).kid(seg(t, "norm nut", true, vec![b("None", c.nut.is_none(), None), b("Hex", c.nut == Some("iso4032"), Some("iso4032")), b("Lock", c.nut == Some("din985"), Some("din985"))]));
+            e = e.kid(label(t, "Nut, where the hole goes right through")).kid(seg(t, "norm nut", true, vec![b("None", c.nut.is_none(), None), b("Hex", c.nut.is_some_and(|n| n != "din985" || f.is_inch()), Some("iso4032"))].into_iter().chain((!f.is_inch()).then(|| b("Lock", c.nut == Some("din985"), Some("din985")))).collect()));
         }
         l.push(e);
     }

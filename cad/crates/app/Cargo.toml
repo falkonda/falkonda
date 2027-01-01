@@ -7,8 +7,11 @@ publish = false
 
 [dependencies]
 rayon = "1"
+app-build = { path = "../app-build" }
 app-board = { path = "../app-board" }
+app-cable = { path = "../app-cable" }
 app-bring = { path = "../app-bring" }
+app-make = { path = "../app-make" }
 app-mesh = { path = "../app-mesh" }
 app-case = { path = "../app-case" }
 app-doc = { path = "../app-doc" }
@@ -16,15 +19,21 @@ app-run = { path = "../app-run" }
 app-draw = { path = "../app-draw" }
 app-engine = { path = "../app-engine" }
 app-film = { path = "../app-film" }
+app-gear = { path = "../app-gear" }
 app-mill = { path = "../app-mill" }
+app-nest = { path = "../app-nest" }
 app-paper = { path = "../app-paper" }
 app-picture = { path = "../app-picture" }
 app-print = { path = "../app-print" }
 app-sketch = { path = "../app-sketch" }
+app-clip = { path = "../app-clip" }
+app-sound = { path = "../app-sound" }
 app-stage = { path = "../app-stage" }
 app-trial = { path = "../app-trial" }
 app-ui = { path = "../app-ui" }
+ecad-tell.workspace = true
 kern-math.workspace = true
+kern-form.workspace = true
 kern-occt.workspace = true
 kern-script.workspace = true
 arboard = { version = "3.7", default-features = false }

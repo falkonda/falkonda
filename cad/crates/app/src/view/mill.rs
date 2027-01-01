@@ -37,11 +37,11 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) ->
     let d = p.done.as_ref();
     let none = d.is_none_or(|d| d.film.ways.is_empty());
     let both = d.is_some_and(|d| d.plan().sides.len() > 1);
-    r.kid(tool("left", "Back".into(), false, act(|a| a.close_mill())).id("mill-back").tip("Back to the part", "Esc", "")).kid(rule())
+    r.kid(tool("left", "Back to the part".into(), false, act(|a| a.close_mill())).id("mill-back").tip("Back to the part", "Esc", "")).kid(rule())
         .kid(off(tool("turn", "Turn 90°".into(), false, act(|a| a.mill_fix(app_mill::Fix::Turn))).id("mill-turn").tip("Turn 90°", "", "Lays the part a quarter around, so that the jaws hold its other two sides"), d.is_none()))
         .kid(off(tool("flip", "Both sides".into(), both, act(move |a| a.mill_put(|p| p.sides = if both { Sides::One } else { Sides::Both }))).id("mill-both").tip("Both sides", "", "Milled from above, then turned over and milled from the other side"), d.is_none())).kid(rule())
         .kid(off(tool(if p.play { "pause" } else { "play" }, if p.play { "Stop" } else { "Simulate" }.into(), p.play, act(|a| a.mill_play())).id("mill-play").tip("Simulate", "Space", "Runs the finished G-code on a simulated block"), none))
-        .kid(off(tool("toolpath", "Ways".into(), p.ways, act(|a| a.mill_ways())).id("mill-ways").tip("Ways", "W", "The ways of the tool as lines: blue through the material, orange through the air\nAlso known as toolpath"), none)).kid(rule())
+        .kid(off(tool("toolpath", "Toolpaths".into(), p.ways, act(|a| a.mill_ways())).id("mill-ways").tip("Toolpaths", "W", "The ways of the tool as lines: blue through the material, orange through the air"), none)).kid(rule())
         .kid(off(tool("script", "G-code".into(), p.code.is_some(), act(|a| a.mill_code())).id("mill-code").tip("G-code", "G", "The text for the machine. A click on a line shows what it does"), none))
         .kid(off(tool("export", "Save".into(), false, act(|a| a.mill_save())).id("mill-save-strip").tip("Save", "", "The G-code with a setup sheet"), none || !p.exact() || d.is_some_and(|d| d.bad())))
         .kid(rule()).kid(tool("info", "How to".into(), false, act(|a| a.open_guide("parts/milling.md"))).tip("How to", "F1", "Milling, step by step"))
@@ -76,11 +76,11 @@ pub fn left(v: &mut V<'_>) -> El {
     let mut q = section(t, false).kid(head(t, "Hold it"))
         .kid(seg_words(t, "mill-held", vec![(None, "Vise".into(), !board, act(|a| a.mill_put(|p| p.held = Held::Vise))), (None, "Plate".into(), board, act(|a| a.mill_put(|p| p.held = Held::Plate)))]).tip("Hold it", "", if board { "A plate on a board that may be cut, clamped at its rim. The part is cut out of it" } else { "A block between two jaws, which hold it from below" }))
         .kid(seg_words(t, "mill-sides", vec![(None, "One side".into(), !both, act(|a| a.mill_put(|p| p.sides = Sides::One))), (None, "Both sides".into(), both, act(|a| a.mill_put(|p| p.sides = Sides::Both)))]).margin(6.0, 0.0, 0.0, 0.0));
-    if board && both == (d.sides == Sides::Both) { let on = d.tabs; q = q.kid(switch(t, "Bridges", on, act(move |a| a.mill_put(|p| p.tabs = !on))).tip("Bridges", "", "Small pieces that keep the part in the plate until the end. They are cut by hand afterwards\nAlso known as tabs")); }
+    if board && both == (d.sides == Sides::Both) { let on = d.tabs; q = q.kid(switch(t, "Tabs", on, act(move |a| a.mill_put(|p| p.tabs = !on))).tip("Tabs", "", "Small pieces that keep the part in the plate until the end. They are cut by hand afterwards")); }
     e = e.kid(q);
 
     // ---- the block ----
-    let mut q = section(t, false).kid(head(t, if board { "Plate" } else { "Block" }));
+    let mut q = section(t, false).kid(head(t, if board { "Plate" } else { "Stock" }));
     if let Some(s) = plan.map(|p| &p.sides[0]) { q = q.kid(kv(t, "Size", value(t, [0, 1, 2].map(|k| fmt(s.hi[k] - s.lo[k], 1)).join(" × "))).tip("Size", "", "Left to right, front to back, height, in mm. Have it at least this large")); }
     q = q.kid(field(v, "Around the part", "mill around", "mm", d.around >= 0.0, "So much larger than the part on all four sides")).kid(field(v, "Above it", "mill above", "mm", d.above >= 0.0, "Milled away first, so that the top gets flat"));
     if !board { q = q.kid(field(v, "Below it", "mill below", "mm", d.below >= 0.0, "Stays in the jaws while the first side is milled")).kid(field(v, "Held by the jaws", "mill grip", "mm", d.grip >= 0.0, "How deep the jaws hold the block")); }
@@ -90,8 +90,8 @@ pub fn left(v: &mut V<'_>) -> El {
     let round = plan.is_some_and(|p| p.sides.iter().any(|s| s.ops.iter().any(|o| o.step == Step::Surface)));
     let mut q = section(t, false).kid(head(t, "Cutting"))
         .kid(field(v, "Feeds", "mill hurry", "", true, "All feeds at once, compared to those proposed. Begin with less on a machine you don't know"))
-        .kid(field(v, "Left for the last pass", "mill leave", "mm", d.leave >= 0.0, "Stays on walls while the rough work is done, and is cut off in one fine pass\nAlso known as stock to leave"))
-        .maybe(round.then(|| field(v, "Ridges on curves", "mill ridge", "mm", true, "So high the lines may be that a ball leaves on curved faces. Half as high takes about 1.4 times as long\nAlso known as scallop or cusp height")))
+        .kid(field(v, "Stock to leave", "mill leave", "mm", d.leave >= 0.0, "Stays on walls while the rough work is done, and is cut off in one fine pass"))
+        .maybe(round.then(|| field(v, "Scallop height", "mill ridge", "mm", true, "So high the lines may be that a ball leaves on curved faces. Half as high takes about 1.4 times as long")))
         .kid(field(v, "Fastest spindle", "mill spindle", "", d.spindle > 0.0, "Turns a minute that this machine reaches"));
     let (mid, table) = (d.zero == Zero::Middle, d.table);
     q = q.kid(label(t, "Zero point of X and Y")).kid(seg_words(t, "mill-zero", vec![(None, "Front corner".into(), !mid, act(|a| a.mill_put(|p| p.zero = Zero::Corner))), (None, "Middle".into(), mid, act(|a| a.mill_put(|p| p.zero = Zero::Middle)))]))
@@ -129,7 +129,7 @@ fn tools(v: &V<'_>, d: &Asked) -> El {
         let mut b = col().pads(2.0, 0.0, 10.0, 10.0);
         // the size can be changed of one's own only: the planner chooses the others
         if has { b = b.kid(f("Diameter", "mill t d", "mm", true, "Across its edges")).kid(f("Edges", "mill t flute", "mm", true, "How long its edges are. It never goes deeper")); if x.kind != Kind::Drill { b = b.kid(f("Flutes", "mill t teeth", "", true, "How many edges it has")); } }
-        b = b.kid(f("Turns", "mill t turns", "/min", c.is_some_and(|c| c.turns > 0.0), "How fast the spindle turns")).kid(f("Feed", "mill t feed", "mm/min", c.is_some_and(|c| c.feed > 0.0), if x.kind == Kind::Drill { "How fast it goes down" } else { "How fast it goes through the material" }));
+        b = b.kid(f("Spindle speed", "mill t turns", "/min", c.is_some_and(|c| c.turns > 0.0), "How fast the spindle turns")).kid(f("Feed", "mill t feed", "mm/min", c.is_some_and(|c| c.feed > 0.0), if x.kind == Kind::Drill { "How fast it goes down" } else { "How fast it goes through the material" }));
         if x.kind == Kind::Flat { b = b.kid(f("Depth of a cut", "mill t deep", "mm", c.is_some_and(|c| c.deep > 0.0), "So deep it goes at once when it clears material")); }
         if has { let id = id.clone(); b = b.kid(row().margin(6.0, 0.0, 0.0, 0.0).kid(link(t, if on { "As proposed again" } else { "Take it away" }, act(move |a| a.mill_tool_drop(&id))))); }
         q = q.kid(b);
@@ -233,7 +233,7 @@ fn step(v: &V<'_>, o: &Op, tool: Option<usize>) -> El {
     if !open || !on { return e; }
     let k = |n: &str, s: String| kv(t, n, value(t, s));
     let r = &o.run;
-    let mut b = col().pads(2.0, 0.0, 8.0, 20.0).kid(k("Turns", format!("{} /min", fmt(r.turns, 0)))).kid(k("Feed", format!("{} mm/min", fmt(if o.tool.kind == Kind::Drill { r.down } else { r.feed }, 0))));
+    let mut b = col().pads(2.0, 0.0, 8.0, 20.0).kid(k("Spindle speed", format!("{} /min", fmt(r.turns, 0)))).kid(k("Feed", format!("{} mm/min", fmt(if o.tool.kind == Kind::Drill { r.down } else { r.feed }, 0))));
     if matches!(o.step, Step::Rough | Step::Rest | Step::Out) { b = b.kid(k("Depth of a cut", format!("{} mm", fmt(r.deep, 2)))); }
     if matches!(o.step, Step::Rough | Step::Rest) { b = b.kid(k("Beside the last way", format!("{} mm", fmt(r.beside, 2)))); }
     let id = o.tool.id();

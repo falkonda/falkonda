@@ -85,6 +85,18 @@ fn bosses_met(d: &mut Desk) {
 }
 /// Lines drawn on the top of the block.
 fn marked(d: &mut Desk) { crate::walk_faces::drawn(d, |s| { let p = kern_math::Point2::new; s.circle(p(-12.0, 0.0), 7.0).unwrap(); s.line(p(6.0, -30.0), p(6.0, 30.0)).unwrap(); }); d.go("key Esc"); }
+fn dots(d: &mut Desk) {
+    block(d);
+    d.go("key Shift S").hit(0.0, 0.0, 12.0).go("key C");
+    for p in [(-20.0, -8.0), (20.0, -8.0), (20.0, 8.0), (-20.0, 8.0), (0.0, 0.0)] { d.click(p.0, p.1).go("type 4; key Enter"); }
+    d.go("key Esc; key Esc; key Enter; wait 200");
+}
+fn copies(d: &mut Desk) {
+    block(d);
+    d.go("key H; click Own size; click On top").hit(-20.0, 4.0, 12.0).go("key Enter; step Hole; key P; click In rows; wait 300");
+    d.s.f.app.alter_tool(|x| if let Does::Pattern(p) = x && let app_doc::steps::Array::Grid(g) = &mut p.how { (g.n, g.gap) = (4.0.into(), 13.0.into()); });
+    d.go("wait 400");
+}
 fn four(d: &mut Desk) { block(d); d.go("key H").hit(20.0, 4.0, 12.0).go("key Enter; step Screw hole; key P; wait 300"); }
 
 /// A dial: words round it outside and inside, one across, and a wavy line with a text.
@@ -138,7 +150,7 @@ fn mount(d: &mut Desk) {
     d.s.f.app.alter_tool(|d| if let app_doc::steps::Does::Flange(q) = d { (q.from, q.upto) = (15.0.into(), 25.0.into()); });
     d.go("key Enter; wait 300").tool("flange").hit(50.0, 0.0, 1.0).go("type 18; wait 300");
     d.s.f.app.alter_tool(|d| if let app_doc::steps::Does::Flange(q) = d { q.flip = !q.flip; });
-    d.go("key Enter; wait 300; key H; click M4").hit(-30.0, 0.0, 2.0).hit(0.0, 10.0, 2.0).hit(-10.0, -22.0, 2.0).go("key Enter; wait 300; key Esc");
+    d.go("key Enter; wait 300; key H; click Metric; click All sizes; click M4").hit(-30.0, 0.0, 2.0).hit(0.0, 10.0, 2.0).hit(-10.0, -22.0, 2.0).go("key Enter; wait 300; key Esc");
 }
 fn wave(d: &mut Desk) { sheet(d); d.go("key B; click Runs through").click(-24.0, 0.0).click(-8.0, 12.0).click(8.0, -8.0).twice(24.0, 6.0).go("key Esc; key Esc"); }
 
@@ -177,6 +189,14 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("norms 6", |d| { bench(d); d.go("type cap; key Enter; wait 200").fill(-15.0, 0.0, 12.0).go("click Done; wait 200"); let c = d.a_norm(); d.s.f.app.norms_edit(c); d.go("wait 300"); }),
     ("norms 7", |d| { bench(d); d.go("type cap; key Enter; wait 200").fill(-15.0, 0.0, 12.0).go("click Done; wait 200"); let c = d.a_norm(); d.s.f.app.asm_pick(Some(crate::asm::On::Comp(c)), false); d.go("wait 300"); }),
     ("norms 8", |d| { block(d); d.go("key Esc"); d.s.f.app.open_norms(); d.go("wait 100; type cap; key Enter; wait 300"); let p = d.on(10.0, 5.0, 12.0); d.go(&format!("click {} {}; wait 500", p.x, p.y)); }),
+    ("cable 1", |d| { d.bring_case(); d.go("wait 500; key C; wait 200"); }),
+    ("cable 2", |d| { d.bring_case(); d.bring_cable(); }),
+    ("cable 3", |d| { d.bring_case(); d.bring_cable(); let k = d.app().asm().unwrap().cable().unwrap(); d.s.f.app.cable_edit(k, |c| for n in ["4", "5"] { c.wires.push(app_doc::cables::Wire { name: n.into(), color: "GN".into(), ..Default::default() }); }); d.go("wait 900"); }),
+    ("cable 4", |d| { d.bring_case(); d.bring_cable(); d.go("click Pipe; wait 600"); }),
+    ("cable 5", |d| { d.bring_case(); d.bring_cable(); d.go("click Hose; wait 600"); d.press_id("cable-fixed"); }),
+    ("cable 6", |d| { d.bring_case(); d.bring_cable(); d.go("key Esc; key Esc; wait 300"); }),
+    ("cable 7", |d| { d.bring_case(); d.bring_cable(); d.press_id("cable-flat"); }),
+    ("cable 8", |d| { d.bring_case(); d.bring_cable(); d.go("key Esc; click Parts list; wait 300"); }),
     ("fasten 1", |d| { lid(d); d.go("key F; wait 1500"); }),
     ("fasten 2", |d| { lid(d); d.go("key F; wait 1500; click Fill 5 holes; wait 5500"); }),
     ("fasten 3", |d| { stack(d); d.s.f.app.last.fasten.ask.many = 4; d.go("key F; wait 600"); let p = d.on(22.0, 12.0, 26.0); d.go(&format!("move {} {}; wait 300", p.x, p.y)); }),
@@ -194,7 +214,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("extrude 9", |d| { angle(d); }),
     ("extrude wall", |d| { sheet(d); d.go("key R").click(-20.0, -10.0).go("type 40; key Tab; type 20; key Enter; key Esc; key E; wait 300"); press(d, "Wall"); press(d, "Outside"); }),
     ("extrude wall start", |d| { angle(d); d.go("key Tab; key Tab; key Tab; type 5; key Tab; wait 300"); }),
-    ("round changing", |d| { block(d); d.hit(0.0, -20.0, 12.0).go("key F; type 8; click Changing; click One more radius; key Enter; step Fillet; key Enter; wait 300"); }),
+    ("round changing", |d| { block(d); d.hit(0.0, -20.0, 12.0).go("key F; type 8; click Variable; click One more radius; key Enter; step Fillet; key Enter; wait 300"); }),
     ("rib", |d| { slanted(d); d.tool("rib").go("wait 300"); }),
     ("rib grid", |d| { tray(d); d.tool("rib").go("wait 300"); }),
     ("revolve wall", |d| { new(d); d.go("key Shift S; key 2; key L").click(10.0, 0.0).click(10.0, 20.0).click(20.0, 30.0).go("key Esc; key Esc; key Enter").tool("revolve").go("wait 300"); }),
@@ -225,6 +245,15 @@ pub const CARDS: &[(&str, Setup)] = &[
         let plane = d.app().work().unwrap().part.steps[1].name.clone();
         d.go(&format!("step {plane}; key Shift S; key C")).click(0.0, 0.0).go("type 14; key Enter; key Esc; key Enter").tool("loft").go("wait 300");
     }),
+    ("blend surface", |d| { new(d); crate::walk_smooth::tubes(d); d.tool("blendsurface").hit(10.0, 0.0, 10.0).hit(6.0, 0.0, 30.0).go("wait 400"); }),
+    ("boundary surface", |d| { new(d); crate::walk_smooth::frame(d); d.tool("boundary").hit(0.0, 0.0, 0.0).hit(0.0, 30.0, 0.0).go("wait 400"); }),
+    ("match edge", |d| { new(d); crate::walk_smooth::tubes(d); d.tool("matchedge").hit(6.0, 0.0, 30.0).hit(10.0, 0.0, 10.0).go("wait 400"); }),
+    ("untrim", |d| { new(d); crate::walk_smooth::tubes(d); d.tool("untrim").go("wait 300"); }),
+    ("trim surface", |d| { new(d); crate::walk_smooth::tubes(d); d.tool("trim").go("wait 300"); }),
+    ("patch each edge", |d| { new(d); d.go("key Shift S; key 1; key R").click(-20.0, -10.0).go("type 40; key Tab; type 20; key Enter; key Esc; key Enter; key E; click Surface; type 10; key Enter; wait 200").tool("patch").hit(20.0, 0.0, 10.0).go("wait 200; click Each edge its own way; wait 300"); }),
+    ("curvature", |d| { round(d); d.tool("bends").go("wait 400"); }),
+    ("edge joins", |d| { block(d); d.go("key F").hit(30.0, 0.0, 12.0).go("type 4; key Enter; wait 200").tool("joins").go("wait 400"); }),
+    ("reflection lines", |d| { round(d); d.tool("reflect").go("wait 300"); }),
     ("project 1", round), ("project 2", |d| { round(d); d.go("click Engraved; wait 400"); }), ("project 3", |d| { round(d); d.go("click Raised; type 3; wait 400"); }),
     ("spline 1", |d| { sheet(d); d.go("key B; click Runs through"); }),
     ("spline 2", |d| { sheet(d); d.go("key B; click Runs through").click(-24.0, 0.0).click(-8.0, 12.0).click(8.0, -8.0).hover(20.0, 4.0).go("wait 300"); }),
@@ -298,6 +327,21 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("move", |d| { block(d); d.go("key M; wait 300"); }),
     ("move sizes", |d| { bosses(d); d.go("key M; click Each direction; wait 300"); }),
     ("plane", |d| { block(d); d.tool("plane").go("wait 300"); }),
+    ("help 1", |d| { dots(d); d.go("key H; click M5"); press(d, "Points of a sketch"); d.hit(22.0, 8.0, 12.0).go("wait 300").hit(20.0, 8.0, 12.0).go("wait 400"); }),
+    ("help 2", |d| { hole(d); press(d, "Inch"); }),
+    ("help 3", |d| { hole(d); press(d, "Pipe"); press(d, "NPT"); }),
+    ("help 4", |d| { hole(d); press(d, "Pipe"); d.go("click All sizes; wait 300"); }),
+    ("help 5", |d| { hole(d); press(d, "Own size"); press(d, "Tapered"); }),
+    ("help 6", |d| { hole(d); d.go("click Own size; click On top; key Enter").tool("axis").hit(12.0, 8.0, 10.0).go("wait 300"); }),
+    ("help 7", |d| { block(d); d.tool("plane").go("click 3 points").hit(-30.0, -20.0, 12.0).hit(30.0, -20.0, 12.0).hit(30.0, 20.0, 0.0).go("wait 400"); }),
+    ("help 8", |d| { rod(d); d.tool("plane").go("click Tangent").hit(0.0, -5.0, 15.0).go("wait 400"); }),
+    ("help 9", |d| { block(d); d.tool("plane").go("click Across a line").hit(0.0, -20.0, 12.0).go("wait 400"); }),
+    ("help a", |d| { block(d); d.tool("point").go("click Between").hit(-30.0, -20.0, 12.0).hit(30.0, 20.0, 12.0).go("wait 400"); }),
+    ("help b", |d| { copies(d); let p = d.app().work().unwrap().copies()[1].1; d.hit(p.x, p.y, p.z).go("click Leave it out; wait 200"); let p = d.app().work().unwrap().copies()[2].1; d.hit(p.x, p.y, p.z).go("click Its own size; wait 300"); }),
+    ("help c", |d| { copies(d); let p = d.app().work().unwrap().copies()[2].1; d.hit(p.x, p.y, p.z).go("click Its own size; wait 300; click Diameter; type 9; key Tab; wait 400"); }),
+    ("help d", |d| { block(d); d.tool("axis").go("wait 300"); }),
+    ("help e", |d| { rod(d); d.tool("thread").hit(0.0, -5.0, 15.0).go("wait 400"); press(d, "Inch"); }),
+    ("help f", |d| { rod(d); d.tool("thread").hit(0.0, -5.0, 15.0).go("wait 400"); press(d, "Pipe"); }),
     ("measure", |d| { block(d); d.go("key I").hit(0.0, -20.0, 12.0).hit(0.0, -20.0, 0.0).go("wait 300"); }),
     ("section", |d| { block(d); d.go("key X; wait 300"); }),
     ("text 1", |d| { block(d); d.tool("text3d"); }),
@@ -311,7 +355,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("shove 1", |d| { plan_of(d); pen(d, "move"); d.click(0.0, 15.0).go("wait 300"); }),
     ("shove 2", |d| { plan_of(d); pen(d, "move"); d.click(0.0, 15.0); d.go("click Leave a copy"); d.s.f.app.moving_set("sk move x", 30.0); d.s.f.app.moving_set("sk move turn", 25.0); d.go("wait 300"); }),
     ("copies 1", |d| { plan_of(d); holes_of(d); d.go("wait 300"); }),
-    ("copies 2", |d| { plan_of(d); holes_of(d); d.go("click In a ring; wait 300"); }),
+    ("copies 2", |d| { plan_of(d); holes_of(d); d.go("click In a circle; wait 300"); }),
     ("copies 3", |d| { plan_of(d); pen(d, "repeat"); d.click(0.0, 15.0).go("wait 300"); }),
     ("through 1", |d| { block(d); d.go("key H").hit(0.0, 0.0, 12.0).go("type 8; key Enter; key Esc; key Esc; key Shift S; key 2; wait 400; key P; click Cut through; wait 300"); }),
     ("corners 4", |d| { plan_of(d); pen(d, "split"); d.hover(0.3, 15.0).go("wait 300"); }),

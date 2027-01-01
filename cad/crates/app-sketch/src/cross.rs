@@ -3,8 +3,9 @@
 //! Both go into beads. A bead lies in the triangle between its ends and the directions there, so beads far from each other are told
 //! apart at once. The others are halved until they either cut each other for certain or are so short that only a touch is left.
 
-use crate::curve::{Bead, Curve};
+use crate::curve::{Bead, Curve, Shape};
 use kern_math::{Point2, Vec2};
+use std::f64::consts::{PI, TAU};
 
 /// Where two curves meet: how far along each one, and the place.
 #[derive(Clone, Copy, Debug)]
@@ -84,10 +85,44 @@ fn touch(c: &Curve, d: &Curve, g: &Leg, h: &Leg) -> Meeting {
     Meeting { t, s, p: c.at(t).lerp(d.at(s), 0.5) }
 }
 
+/// A straight line and an ellipse: there a formula says it at once. Halving takes very long where the ellipse is nearly as flat as the line.
+fn straight(c: &Curve, [a, b]: [f64; 2], d: &Curve, [e, f]: [f64; 2], tol: f64) -> Option<Vec<Meeting>> {
+    let (Shape::Spline { degree: 1, poles, weights, .. }, &Shape::Ellipse { c: o, u, v }) = (&c.shape, &d.shape) else { return None };
+    if poles.len() != 2 || !weights.is_empty() { return None; }
+    let (p, q) = (c.at(a), c.at(b));
+    let l = p.dist(q);
+    if !(l > 0.0) { return None; }
+    let w = (q - p) / l;
+    // how far the ellipse is from the line, at `t`: `r·cos(t - lean) - k`
+    let (x, y, k) = (w.cross(u), w.cross(v), w.cross(p - o));
+    let (r, lean) = (x.hypot(y), y.atan2(x));
+    // it lies on the line all along
+    if r + k.abs() <= tol { return Some(vec![]); }
+    let low = r - k.abs();
+    if low < -tol { return Some(vec![]); }
+    let at = if low <= tol { vec![if k < 0.0 { lean + PI } else { lean }] } else { let h = (k / r).acos(); vec![lean - h, lean + h] };
+    let mut out: Vec<Meeting> = at.into_iter().filter_map(|s| {
+        // on the round that is asked for, or a hair beside an end
+        let s = e + (s - e).rem_euclid(TAU);
+        let s = [s, e, f].into_iter().find(|k| (e..=f).contains(k) && d.at(*k).dist(d.at(s)) <= tol)?;
+        let g = (d.at(s) - p).dot(w);
+        let m = Meeting { t: a + (b - a) * (g / l).clamp(0.0, 1.0), s, p: d.at(s) };
+        (c.at(m.t).dist(m.p) <= tol).then_some(m)
+    }).collect();
+    out.sort_by(|m, n| m.t.total_cmp(&n.t));
+    Some(out)
+}
+
 /// All places where `c` between `a` and `b` meets `d` between `e` and `f`, in the order `c` runs. Touching counts once. How near counts as
 /// touching is `tol`. Where they lie on each other for a while there is no single place, and none is given.
 pub fn meetings(c: &Curve, [a, b]: [f64; 2], d: &Curve, [e, f]: [f64; 2], tol: f64) -> Vec<Meeting> {
     if c.shape == d.shape { return vec![]; }
+    if let Some(l) = straight(c, [a, b], d, [e, f], tol) { return l; }
+    if let Some(mut l) = straight(d, [e, f], c, [a, b], tol) {
+        for m in &mut l { (m.t, m.s) = (m.s, m.t); }
+        l.sort_by(|m, n| m.t.total_cmp(&n.t));
+        return l;
+    }
     let (gs, hs) = (legs(c, c.beads_in(a, b)), legs(d, d.beads_in(e, f)));
     let todo: Vec<(Leg, Leg)> = gs.iter().flat_map(|g| hs.iter().filter(|h| !apart(g, h, tol)).map(|h| (*g, *h))).collect();
     settle(c, [a, b], d, [e, f], todo, tol)
@@ -116,7 +151,7 @@ fn settle(c: &Curve, [a, b]: [f64; 2], d: &Curve, [e, f]: [f64; 2], mut todo: Ve
     let lies = |c: &Curve, g: &Leg, d: &Curve, h: &Leg| g.long() > least && [0.0, 0.5, 1.0, 0.27, 0.81].into_iter().all(|k| { let p = c.at(g.a + (g.b - g.a) * k); p.dist(d.at(d.nearest(p, h.a, h.b))) <= 0.1 * tol });
     while let Some((g, h)) = todo.pop() {
         work += 1;
-        if work > 60_000 { break; }
+        if work > 20_000 { break; }
         if apart(&g, &h, tol) { continue; }
         if lies(c, &g, d, &h) || lies(d, &h, c, &g) {
             let short = |t: f64, s: f64| Meeting { t, s, p: c.at(t) };
@@ -172,8 +207,7 @@ fn settle(c: &Curve, [a, b]: [f64; 2], d: &Curve, [e, f]: [f64; 2], mut todo: Ve
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::curve::{Recipe, Shape};
-    use std::f64::consts::TAU;
+    use crate::curve::Recipe;
 
     fn oval(x: f64, y: f64, u: (f64, f64), v: (f64, f64)) -> Curve { Curve::new(Shape::Ellipse { c: Point2::new(x, y), u: Vec2::new(u.0, u.1), v: Vec2::new(v.0, v.1) }) }
     fn all(c: &Curve, d: &Curve) -> Vec<Meeting> { meetings(c, c.domain(), d, d.domain(), 1e-6) }
@@ -191,6 +225,33 @@ mod tests {
         assert_eq!(all(&c, &oval(39.99, 0.0, (10.0, 0.0), (0.0, 10.0))).len(), 2);
         // the circle that hugs its end meets it nowhere else
         assert_eq!(all(&c, &oval(30.0 - 10.0 / 3.0, 0.0, (10.0 / 3.0, 0.0), (0.0, 10.0 / 3.0))).len(), 1);
+    }
+
+    fn line(a: (f64, f64), b: (f64, f64)) -> Curve { Curve::new(Shape::Spline { degree: 1, knots: vec![0.0, 0.0, 1.0, 1.0], poles: vec![Point2::new(a.0, a.1), Point2::new(b.0, b.1)], weights: vec![] }) }
+    /// The formula for a line finds what halving finds, and is at once there where the ellipse is as flat as the line.
+    #[test]
+    fn a_line_and_an_ellipse() {
+        let mut seed = 0x1234_5678_9abc_def1_u64;
+        let mut dice = |s: f64| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; s * ((seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5) };
+        let mut some = 0;
+        for _ in 0..3000 {
+            let (c, turn) = (line((dice(80.0), dice(80.0)), (dice(80.0), dice(80.0))), dice(6.0));
+            let (x, y) = (dice(50.0), dice(50.0));
+            let d = oval(dice(20.0), dice(20.0), (x * turn.cos(), x * turn.sin()), (-y * turn.sin(), y * turn.cos()));
+            let from = dice(6.0);
+            let [e, f] = [from, from + 3.2 + dice(6.0)];
+            let (g, h) = (legs(&c, c.beads_in(0.0, 1.0)), legs(&d, d.beads_in(e, f)));
+            let old = settle(&c, [0.0, 1.0], &d, [e, f], g.iter().flat_map(|g| h.iter().map(|h| (*g, *h))).collect(), 1e-6);
+            for (new, t) in [(meetings(&c, [0.0, 1.0], &d, [e, f], 1e-6), true), (meetings(&d, [e, f], &c, [0.0, 1.0], 1e-6), false)] {
+                assert_eq!(new.len(), old.len(), "{c:?} {d:?} {e} {f}");
+                for m in &new { assert!(old.iter().any(|n| n.p.dist(m.p) < 2e-6)); let (t, s) = if t { (m.t, m.s) } else { (m.s, m.t) }; assert!(c.at(t).dist(d.at(s)) < 1e-6 && (e..=f).contains(&s)); }
+                some += new.len();
+            }
+        }
+        assert!(some > 1000, "{some}");
+        let c = oval(0.0, 0.0, (20.0, 0.0), (0.0, 0.001));
+        let n = |y: f64| all(&line((-41.0, y), (41.0, y)), &c).len();
+        assert_eq!([n(0.0), n(0.0005), n(0.001), n(0.002)], [2, 2, 1, 0]);
     }
 
     /// The same found by walking: sign changes of the distance.

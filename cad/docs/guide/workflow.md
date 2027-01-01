@@ -117,7 +117,8 @@ Always put the **first** marked step right. The ones after it often work again b
 | one shape that turns into another one, such as a funnel | [Loft](solids.md#loft) |
 | a box with thin walls | Extrude, then [Shell](edges.md#shell) |
 | bent out of one sheet of metal | [Sheet metal](sheet-metal.md) |
-| free, like a mouse or a car body | [Surfaces](surfaces.md) |
+| soft, like a mouse, a handle or a helmet | [Form](forms.md) |
+| free, but through given lines, like a car body | [Surfaces](surfaces.md) |
 
 ## Habits that save hours
 

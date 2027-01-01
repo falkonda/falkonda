@@ -25,7 +25,7 @@ fn sizes() {
             Occt.boolean(&cx, BoolOp::Difference, &[&block], &[&rod(-z, r, h + 2.0)]).unwrap().remove(0)
         } else { rod(Vec3::ZERO, r, *h) };
         let was = Occt.mass(&body).unwrap().volume;
-        let w = Winding { body: Name { step: 1, piece: 0 }, o: z * *h, d: -z, face: r, crest, root: crest - 0.613_434 * s.pitch, pitch: s.pitch, len: *h, left: *left, hollow: *hollow, turn: 0.0, open: (true, true) };
+        let w = Winding { body: Name { step: 1, piece: 0 }, o: z * *h, d: -z, face: r, crest, root: crest - 0.613_434 * s.pitch, pitch: s.pitch, len: *h, left: *left, hollow: *hollow, turn: 0.0, open: (true, true), form: app_engine::thread::SCREW, lean: 0.0 };
         let hit = places(&w, w.around(w.o + x * r)).into_iter().enumerate().find_map(|(i, turn)| {
             let w = Winding { turn, ..w };
             let (p, path) = w.groove()?;
@@ -45,7 +45,7 @@ fn main() {
     let cx = Ctx::new(1, Cancel::new());
     let step: usize = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(20);
     let rod = |o: Vec3, z: Vec3, r: f64, h: f64| Occt.extrude(&cx, &Profile { frame: Frame::new(o, z, z.any_perp().unwrap()).unwrap(), outer: vec![Seg2::Circle { center: Point2::ZERO, r, ccw: true }], holes: vec![] }, z * h).unwrap();
-    let base = Winding { body: Name { step: 1, piece: 0 }, o: Vec3::ZERO, d: Vec3::Z, face: 3.0, crest: 3.0, root: 3.0 - 0.613_434, pitch: 1.0, len: 12.0, left: false, hollow: false, turn: 0.0, open: (true, true) };
+    let base = Winding { body: Name { step: 1, piece: 0 }, o: Vec3::ZERO, d: Vec3::Z, face: 3.0, crest: 3.0, root: 3.0 - 0.613_434, pitch: 1.0, len: 12.0, left: false, hollow: false, turn: 0.0, open: (true, true), form: app_engine::thread::SCREW, lean: 0.0 };
     let mut jobs = vec![];
     for len in [12.0, 12.25, 12.5, 12.75] { for left in [false, true] { jobs.push((format!("shaft {len}{}", if left { " left" } else { "" }), rod(Vec3::ZERO, Vec3::Z, 3.0, len), Winding { len, left, ..base })); } }
     let cube = Occt.cuboid(&cx, &Frame::new(Vec3::ZERO, Vec3::Z, Vec3::X).unwrap(), Vec3::new(16.0, 16.0, 10.0));
