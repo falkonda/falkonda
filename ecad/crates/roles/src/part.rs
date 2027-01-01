@@ -183,7 +183,8 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
         return Kind::Jumper;
     }
     let guards = pins <= 12 && (contains(&value, &PROTECTION) || contains(name, &["D_TVS", "VARISTOR"]));
-    if guards && !matches!(letters, "J" | "P" | "R" | "C") {
+    // "MF-MSMF050" is a fuse that comes back, and no "SMF" diode.
+    if guards && !group.starts_with("FUSE") && !matches!(letters, "J" | "P" | "R" | "C" | "F" | "PTC") {
         return Kind::Protection;
     }
     let from_group = match group {

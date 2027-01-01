@@ -207,3 +207,43 @@ fn what_others_published_does_what_they_say() {
     }
     assert!(wrong.is_empty(), "{wrong:?}");
 }
+
+/// A board that somebody protected well: a fuse that comes back, a transistor against a battery turned round, a surge diode
+/// behind, a regulator for up to 35 V, and resistors at the pins outside.
+fn guarded() -> Board {
+    let own = vec![
+        jack("+12V", "GND"),
+        two("Fuse:Fuse_1812_4532Metric", "F1", "MF-MSMF050", "+12V", "/A"),
+        field("Q1", "AO3401A", ["/G", "/VIN", "/A"]),
+        resistor("R1", "10k", "/G", "GND"),
+        diode("D1", "BZT52C10", "/VIN", "/G"),
+        diode("D2", "SMBJ15A", "/VIN", "GND"),
+    ];
+    let header = [("1", "/OUT", "Pin", "passive"), ("2", "GND", "Pin", "passive"), ("3", "/PIN2", "Pin", "passive")];
+    let more = vec![part("Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical", "J2", "IO", &header), resistor("R2", "1k", "/OUT", "/PIN"), resistor("R3", "1k", "/PIN2", "/RESET")];
+    outlined(&with(with(own, regulator("/VIN", "L7805", "+5V")), more))
+}
+
+#[test]
+fn a_good_protection_gets_no_false_alarm() {
+    let board = guarded();
+    let all = tried(&board, None, None);
+    assert!(powered(&board, "U1", "7") > 4.5);
+    for m in &all.all {
+        println!("{:?}: {} {}", m.fate, m.what, m.happens);
+    }
+    assert!(all.all.len() >= 3, "{all:#?}");
+    assert!(all.all.iter().all(|m| m.fate.is_well()), "{all:#?}");
+    assert!(all.offers.is_empty(), "{:#?}", all.offers);
+}
+
+#[test]
+fn what_is_offered_works_when_it_is_built() {
+    // The same mistake on the bare board, and what is said to help against it.
+    let board = outlined(&with(vec![jack("+12V", "GND")], regulated("+12V")));
+    let all = tried(&board, None, None);
+    let turned = at(&board, &all, "J1", "", TURNED);
+    assert!(!turned.fate.is_well());
+    assert!(!turned.saves.is_empty(), "{all:#?}");
+    assert!(all.offers.iter().any(|o| o.is_best), "{all:#?}");
+}
