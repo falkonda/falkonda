@@ -36,6 +36,7 @@ fn power(
         tell: Tell::Nothing,
         is_power: true,
         texts: [None, Some(((0.0, value), ""))],
+        is_locked: false,
         is_drawn: false,
         footprint: String::new(),
         sheet: "",

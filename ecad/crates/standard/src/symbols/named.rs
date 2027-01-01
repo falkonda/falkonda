@@ -14,6 +14,8 @@ use super::table::{File, Kind, legs, sign};
 use std::collections::HashMap;
 
 struct Design {
+    /// Its parts are not all alike.
+    is_locked: bool,
     tell: Tell,
     pins: &'static str,
     drawing: &'static str,
@@ -153,14 +155,18 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
         if let Some(design) = line.strip_prefix("% ") {
             let (name, rest) = design.split_once(" = ").expect("a design has a name");
             let cells = cells(rest);
-            let tell = match cells[0] {
+            let (tell, lock) = cells[0].split_once(' ').unwrap_or((cells[0], ""));
+            let tell = match tell {
                 "all" => Tell::All,
                 "names" => Tell::Names,
                 "numbers" => Tell::Numbers,
                 "nothing" => Tell::Nothing,
                 _ => panic!("{line:?} says not what its pins say"),
             };
-            designs.insert(name.trim(), Design { tell, pins: cells[1], drawing: cells[2] });
+            designs.insert(
+                name.trim(),
+                Design { tell, is_locked: lock == "lock", pins: cells[1], drawing: cells[2] },
+            );
             continue;
         }
         if let Some(rest) = line.strip_prefix("@ ") {
@@ -203,6 +209,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
         let others = std::iter::from_fn(one).collect();
         let kind = Kind {
             tell: design.tell,
+            is_locked: design.is_locked,
             footprint: footprint.to_owned(),
             sheet,
             figures: match figures.is_empty() {

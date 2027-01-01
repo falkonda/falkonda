@@ -124,6 +124,7 @@ fn draw(
         tell: Tell::Numbers,
         is_power: false,
         texts: [Some(((middle, top + EDGE + 1.27), "")), Some(value)],
+        is_locked: false,
         is_drawn: false,
         footprint: String::new(),
         sheet: "",

@@ -42,7 +42,7 @@ struct Read {
     is_power: bool,
     /// Names, then numbers of pins that aren't written.
     silent: [bool; 2],
-    /// Left out of the simulation, of the list of parts, of the board.
+    /// Left out of the simulation, of the list of parts, of the board; whether its parts are alike.
     left_out: Vec<String>,
 }
 
@@ -80,10 +80,15 @@ fn read(doc: &Doc) -> Read {
     });
     let [reference, footprint] = ["Reference", "Footprint"].map(|n| property(doc, n));
     let silent = ["pin_names", "pin_numbers"].map(|n| doc.find(symbol, n).is_some_and(is_hidden));
-    let left_out = ["exclude_from_sim", "in_bom", "on_board"]
-        .map(|n| format!("{n} {}", doc.find(symbol, n).map(|n| word(n, 0)).unwrap_or_default()));
+    let mut left_out = ["exclude_from_sim", "in_bom", "on_board"]
+        .map(|n| format!("{n} {}", doc.find(symbol, n).map(|n| word(n, 0)).unwrap_or_default()))
+        .to_vec();
+    let is_single = pins.iter().all(|p: &Pin| p.unit.ends_with(" 1"));
+    if !is_single && doc.find_all(symbol, "property").any(|p| word(p, 0) == "ki_locked") {
+        left_out.push("parts that are not alike".to_owned());
+    }
     let is_power = doc.find(symbol, "power").is_some();
-    Read { pins, reference, footprint, is_power, silent, left_out: left_out.to_vec() }
+    Read { pins, reference, footprint, is_power, silent, left_out }
 }
 
 fn property(doc: &Doc, name: &str) -> String {

@@ -133,7 +133,7 @@ fn two_diodes(out: &mut Vec<File>) {
                             Some(format!("@{f} 0,0; O 1.27,0; T {node} 2.032,0.762 1.016")),
                         ),
                     };
-                    let kind = Kind::new(
+                    let mut kind = Kind::new(
                         "D",
                         format!(
                             "Two {what}, {about}, pins {}{}",
@@ -147,6 +147,7 @@ fn two_diodes(out: &mut Vec<File>) {
                         "diode dual",
                         "",
                     );
+                    kind.is_locked = other.is_some();
                     let others = other.map(|o| (draw(&o, false), legs(&second)));
                     out.push(sign(
                         name,

@@ -2,6 +2,7 @@
 
 use super::figures::draw;
 use super::sign::{Leg, Shape, Sign, Tell};
+use std::collections::HashMap;
 
 pub(crate) type Legs = Vec<Leg>;
 /// Name and file.
@@ -45,6 +46,7 @@ pub(crate) struct Kind {
     /// What the sheet says in numbers, as in `facts.txt` of `ecad-library`.
     pub figures: String,
     pub is_drawn: bool,
+    pub is_locked: bool,
 }
 
 impl Kind {
@@ -64,6 +66,7 @@ impl Kind {
             sheet: "",
             figures: String::new(),
             is_drawn: false,
+            is_locked: false,
         }
     }
 }
@@ -106,6 +109,15 @@ fn leg(word: &str) -> Leg {
 
 pub(crate) fn legs(words: &str) -> Legs {
     words.split_whitespace().map(leg).collect()
+}
+
+/// One part of several in a case. Behind ` // ` stands a second way to draw it, with its pins.
+pub(crate) fn unit(drawing: &str, pins: &str, is_full: bool) -> (Shape, Legs) {
+    let mut looks = drawing.split(" // ").zip(pins.split(" // "));
+    let mut one = || looks.next().map(|(d, p)| (draw(d, is_full), legs(p)));
+    let (mut shape, pins) = one().expect("splitting gives one at least");
+    shape.second = one().map(Box::new);
+    (shape, pins)
 }
 
 /// The part with its texts beside it if wires come from above and below, else above and below it.
@@ -151,6 +163,7 @@ pub(crate) fn sign(
         is_power: false,
         texts,
         is_drawn: kind.is_drawn,
+        is_locked: kind.is_locked,
         footprint: kind.footprint,
         sheet: kind.sheet,
         figures: kind.figures,
@@ -161,14 +174,29 @@ pub(crate) fn sign(
     .file()
 }
 
-/// All symbols of a table.
+/// All symbols of a table. A line `$name = text` gives a name to pins or a drawing that many have.
 pub(crate) fn read(table: &'static str) -> Vec<File> {
     let mut out = Vec::new();
+    let mut shared: HashMap<&str, &str> = HashMap::new();
     for line in table.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+        if let Some((name, text)) = line.strip_prefix('$').and_then(|l| l.split_once(" = ")) {
+            shared.insert(name, text);
+            continue;
+        }
         let cells: Vec<&str> = line.split('|').map(str::trim).collect();
         let [name, kind, pins, drawing, about, keywords, filters, ref rest @ ..] = cells[..] else {
             panic!("{line:?} has {} cells", cells.len());
         };
+        let full = |text: &str| {
+            let word = |w: &str| match w.strip_prefix('$') {
+                Some(name) => {
+                    (*shared.get(name).unwrap_or_else(|| panic!("no ${name}"))).to_owned()
+                }
+                None => w.to_owned(),
+            };
+            text.split(' ').map(word).collect::<Vec<_>>().join(" ")
+        };
+        let (pins, drawing) = (full(pins), full(drawing));
         let mut kind = kind.split(' ');
         let reference = kind.next().unwrap_or_default();
         let tell = match kind.next() {
@@ -178,7 +206,8 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
             Some("nothing") => Tell::Nothing,
             _ => panic!("{line:?} says not what its pins say"),
         };
-        let is_drawn = kind.next() == Some("!");
+        let rest_of_kind: Vec<&str> = kind.collect();
+        let [is_drawn, is_locked] = ["!", "lock"].map(|w| rest_of_kind.contains(&w));
         let stem = name.trim_end_matches('~');
         for is_full in [false, true] {
             if is_full && stem == name {
@@ -189,6 +218,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
                 footprint: rest.first().copied().unwrap_or_default().to_owned(),
                 sheet: rest.get(1).copied().unwrap_or_default(),
                 is_drawn,
+                is_locked,
                 ..Kind::new(
                     reference,
                     format!("{about}{}", if is_full { ", filled" } else { "" }),
@@ -199,7 +229,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
             let name = format!("{stem}{}", if is_full { "_Filled" } else { "" });
             // Several parts in one case.
             let units = drawing.split(" / ").zip(pins.split(" / "));
-            let mut units = units.map(|(d, p)| (draw(d, is_full), legs(p)));
+            let mut units = units.map(|(d, p)| unit(d, p, is_full));
             let (shape, pins) = units.next().expect("splitting gives one at least");
             out.push(sign(name, kind, shape, pins, units.collect()));
         }

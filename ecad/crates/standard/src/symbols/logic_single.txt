@@ -1,0 +1,257 @@
+# Logic chips with one, two or three gates. How this is written stands in device.txt. Two drawings of one unit stand
+# behind each other with two strokes between: a NAND is also an OR of inverted inputs. What many have stands in lines that
+# begin with a dollar sign.
+$nand = G -7.62,5.08 0,5.08 0.991,4.982 1.944,4.693 2.822,4.224 3.592,3.592 4.224,2.822 4.693,1.944 4.982,0.991 5.08,0 4.982,-0.991 4.693,-1.944 4.224,-2.822 3.592,-3.592 2.822,-4.224 1.944,-4.693 0.991,-4.982 0,-5.08 -7.62,-5.08 -7.62,5.08
+$nor = G -8.763,-5.08 -8.307,-4.309 -7.927,-3.497 -7.628,-2.652 -7.413,-1.782 -7.283,-0.895 -7.239,0 -7.283,0.895 -7.413,1.782 -7.628,2.652 -7.927,3.497 -8.307,4.309 -8.763,5.08 0.3,5.08 1.008,4.869 1.686,4.577 2.326,4.208 2.918,3.767 3.455,3.26 3.929,2.693 4.333,2.075 4.663,1.414 4.913,0.719 5.08,0 4.913,-0.719 4.663,-1.414 4.333,-2.075 3.929,-2.693 3.455,-3.26 2.918,-3.767 2.326,-4.208 1.686,-4.577 1.008,-4.869 0.3,-5.08 -8.763,-5.08
+$buf = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -3.933,0.952 -2.027,0.952 -2.98,-0.762 -3.933,0.952
+$inv = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -4.301,-1.016 -2.421,-1.016 -2.421,1.016; l -1.659,1.016 -3.539,1.016 -3.539,-1.016
+$xor = G -8.763,-5.08 -8.307,-4.309 -7.927,-3.497 -7.628,-2.652 -7.413,-1.782 -7.283,-0.895 -7.239,0 -7.283,0.895 -7.413,1.782 -7.628,2.652 -7.927,3.497 -8.307,4.309 -8.763,5.08 0.3,5.08 1.008,4.869 1.686,4.577 2.326,4.208 2.918,3.767 3.455,3.26 3.929,2.693 4.333,2.075 4.663,1.414 4.913,0.719 5.08,0 4.913,-0.719 4.663,-1.414 4.333,-2.075 3.929,-2.693 3.455,-3.26 2.918,-3.767 2.326,-4.208 1.686,-4.577 1.008,-4.869 0.3,-5.08 -8.763,-5.08; V -9.652,-5.08 -8.128,0 -9.652,5.08
+$invb = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -2.98,0.952 -2.027,0 -2.98,-0.952 -3.933,0 -2.98,0.952; l -3.933,-1.191 -2.027,-1.191
+$bufb = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -0.44,0.952 0.512,0 -0.44,-0.952 -1.392,0 -0.44,0.952; l -1.392,-1.191 0.512,-1.191
+$box18 = P -2.54,5.08 2.54,-10.16; l -2.54,0 -1.27,0 1.27,2.14; l -2.54,-7.62 0.305,-7.62 0.305,1.327; l 2.54,2.54 1.524,2.54; l 2.54,-2.54 1.524,-2.54; C -1.27,0 0.254; C 1.524,2.54 0.254; C 1.524,-2.54 0.254
+$box66 = P -7.62,2.54 3.81,-10.16; l -7.62,0 -3.175,0 -0.635,1.27; l 3.81,0 -0.635,0; C -3.175,0 0.254; C -0.635,0 0.254; l -7.62,-7.62 -1.905,-7.62 -1.905,0.508
+$norb = G -8.763,-5.08 -8.307,-4.309 -7.927,-3.497 -7.628,-2.652 -7.413,-1.782 -7.283,-0.895 -7.239,0 -7.283,0.895 -7.413,1.782 -7.628,2.652 -7.927,3.497 -8.307,4.309 -8.763,5.08 -3.503,5.08 -2.462,5.009 -1.435,4.83 -0.431,4.546 0.537,4.16 1.461,3.676 2.33,3.099 3.134,2.436 3.866,1.692 4.517,0.878 5.08,0 4.517,-0.878 3.866,-1.692 3.134,-2.436 2.33,-3.099 1.461,-3.676 0.537,-4.16 -0.431,-4.546 -1.435,-4.83 -2.462,-5.009 -3.503,-5.08 -8.763,-5.08
+$invc = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -3.429,0.953 -2.477,0 -3.429,-0.953 -4.381,0 -3.429,0.953; l -4.381,-1.191 -2.477,-1.191
+$bufc = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -4.381,0.953 -2.477,0.953 -3.429,-0.762 -4.381,0.953
+$bufd = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -4.381,0.953 -2.476,0.953 -3.429,-0.762 -4.381,0.953
+$box53 = P -3.81,5.08 2.54,-7.62; l -3.81,0 -1.905,0 0.635,2.14; l -3.81,-5.08 -0.33,-5.08 -0.33,1.327; l 2.54,2.54 0.889,2.54; l 2.54,-2.54 0.889,-2.54; C -1.905,0 0.254; C 0.889,2.54 0.254; C 0.889,-2.54 0.254
+$box66b = P -7.62,2.54 7.62,-10.16; l -7.62,0 -1.27,0 1.27,1.27; l 7.62,0 1.27,0; C -1.27,0 0.254; C 1.27,0 0.254; l -7.62,-7.62 0,-7.62 0,0.508
+$xorb = G -8.763,-5.08 -8.307,-4.309 -7.927,-3.497 -7.628,-2.652 -7.413,-1.782 -7.283,-0.895 -7.239,0 -7.283,0.895 -7.413,1.782 -7.628,2.652 -7.927,3.497 -8.307,4.309 -8.763,5.08 -3.503,5.08 -2.462,5.009 -1.435,4.83 -0.431,4.546 0.537,4.16 1.461,3.676 2.33,3.099 3.134,2.436 3.866,1.692 4.517,0.878 5.08,0 4.517,-0.878 3.866,-1.692 3.134,-2.436 2.33,-3.099 1.461,-3.676 0.537,-4.16 -0.431,-4.546 -1.435,-4.83 -2.462,-5.009 -3.503,-5.08 -8.763,-5.08; V -9.652,-5.08 -8.128,0 -9.652,5.08
+$nandb = G -7.62,6.35 0,6.35 1.239,6.228 2.43,5.867 3.528,5.28 4.49,4.49 5.28,3.528 5.867,2.43 6.228,1.239 6.35,0 6.228,-1.239 5.867,-2.43 5.28,-3.528 4.49,-4.49 3.528,-5.28 2.43,-5.867 1.239,-6.228 0,-6.35 -7.62,-6.35 -7.62,6.35
+$invd = G -5.08,7.338 11.43,0 -5.08,-7.338 -5.08,7.338; C 12.065,0 0.635
+$inve = G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35; l -4.75,-1.016 -2.87,-1.016 -2.87,1.016; l -2.108,1.016 -3.988,1.016 -3.988,-1.016
+$nandc = G -7.62,5.08 0,5.08 0.991,4.982 1.944,4.693 2.822,4.224 3.592,3.592 4.224,2.822 4.693,1.944 4.982,0.991 5.08,0 4.982,-0.991 4.693,-1.944 4.224,-2.822 3.592,-3.592 2.822,-4.224 1.944,-4.693 0.991,-4.982 0,-5.08 -7.62,-5.08 -7.62,5.08; l -1.27,0.762 -0.508,0 -1.27,-0.762 -2.032,0 -1.27,0.762; l -2.032,-0.953 -0.508,-0.953
+$p74AHC1G00 = 1=@-15.24,2.54r7.62input 2=@-15.24,-2.54r7.62input 3=GND@0,-10.16u5.08power_in 4=@12.7,0l7.62output:inverted 5=VCC@0,10.16d5.08power_in
+74AHC1G00 | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs | 74AHC NAND gate logic | SOT* SG-*
+74AHC1G02 | U all | $p74AHC1G00 | $nor | NOR gate with 2 inputs | 74AHC NOR gate logic | SOT* SG-*
+$p74AHC1G04 = 1=NC@-7.62,2.54r2.54no_connecthidden 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62output:inverted 5=VCC@-5.08,10.16d5.08power_in
+74AHC1G04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter | 74AHC NOT gate logic | SOT* SG-*
+$p74AHC1G08 = 1=@-15.24,2.54r7.62input 2=@-15.24,-2.54r7.62input 3=GND@0,-10.16u5.08power_in 4=@12.7,0l7.62output 5=VCC@0,10.16d5.08power_in
+74AHC1G08 | U all | $p74AHC1G08 | $nand | AND gate with 2 inputs | 74AHC AND gate logic | SOT* SG-*
+$p74AHC1G125 = 1=@0,10.16d7.62input:inverted 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62tri_state 5=VCC@-5.08,10.16d5.08power_in
+74AHC1G125 | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low | 74AHC 3-state bus driver logic | SOT* SG-*
+$p74AHC1G126 = 1=@0,10.16d7.62input 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62tri_state 5=VCC@-5.08,10.16d5.08power_in
+74AHC1G126 | U all | $p74AHC1G126 | $buf | Buffer, on when its enable is high | 74AHC 3-state bus driver logic | SOT* SG-*
+$p74AHC1G14 = 1=NC@-7.62,5.08l5.08no_connecthidden 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62output:inverted 5=VCC@-5.08,10.16d5.08power_in
+74AHC1G14 | U all | $p74AHC1G14 | $inv | Inverter with Schmitt trigger | 74AHC NOT gate hysteresis logic | SOT?23* SOT?553*
+74AHC1G32 | U all | $p74AHC1G08 | $nor | OR gate with 2 inputs | 74AHC OR gate logic | SOT* SG-*
+$p74AHC1G4210 = 1=X1@-10.16,2.54r5.08input 2=X2@-10.16,-2.54r5.08input 3=GND@0,-10.16u5.08power_in 4=Q@10.16,0l5.08output 5=VCC@0,10.16d5.08power_in
+74AHC1G4210 | U all | $p74AHC1G4210 | P -5.08,5.08 5.08,-5.08 | Oscillator and counter that divides by 1024, SOT-353 | 74AHC crystal divider logic | SOT*353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+74AHC1G86 | U all | $p74AHC1G08 | $xor | XOR gate with 2 inputs | 74AHC XOR gate logic | SOT* SG-*
+74AHC1GU04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter of one stage | 74AHC NOT gate unbuffered crystal oscillator logic | SOT* SG-*
+$p74AHC2G00 = 1=@-15.24,2.54r7.62input 2=@-15.24,-2.54r7.62input 7=@12.7,0l7.62output:inverted / 3=@12.7,0l7.62output:inverted 5=@-15.24,2.54r7.62input 6=@-15.24,-2.54r7.62input / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74AHC2G00 | U all | $p74AHC2G00 | $nand / $nand / P -5.08,5.08 5.08,-5.08 | Two NAND gates with 2 inputs | 74AHC NAND gate logic | SSOP* VSSOP*
+74AHCT1G00 | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs | 74AHCT NAND gate logic | SOT* SG-*
+74AHCT1G02 | U all | $p74AHC1G00 | $nor | NOR gate with 2 inputs | 74AHCT NOR gate logic | SOT* SG-*
+74AHCT1G04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter | 74AHCT NOT gate logic | SOT* SG-*
+74AHCT1G08 | U all | $p74AHC1G08 | $nand | AND gate with 2 inputs | 74AHCT AND gate logic | SOT* SG-*
+74AHCT1G125 | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low | 74AHCT 3-state bus driver logic | SOT* SG-*
+74AHCT1G126 | U all | $p74AHC1G126 | $buf | Buffer, on when its enable is high | 74AHCT 3-state bus driver logic | SOT* SG-*
+74AHCT1G14 | U all | $p74AHC1G14 | $inv | Inverter with Schmitt trigger | 74AHCT NOT gate hysteresis logic | SOT?23* SOT?553*
+74AHCT1G32 | U all | $p74AHC1G08 | $nor | OR gate with 2 inputs | 74AHCT OR gate logic | SOT* SG-*
+74AHCT1G86 | U all | $p74AHC1G08 | $xor | XOR gate with 2 inputs | 74AHCT XOR gate logic | SOT* SG-*
+74AHCT1GU04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter of one stage | 74AHCT NOT gate unbuffered crystal oscillator logic | SOT* SG-*
+74AHCT2G00 | U all | $p74AHC2G00 | $nand / $nand / P -5.08,5.08 5.08,-5.08 | Two NAND gates with 2 inputs | 74AHCT NAND gate logic | SSOP* VSSOP*
+74AUC1G00 | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs | 74AUC NAND gate logic | SOT* SG-*
+74AUC1G02 | U all | $p74AHC1G00 | $nor | NOR gate with 2 inputs | 74AUC NOR gate logic | SOT* SG-*
+74AUC1G04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter | 74AUC NOT gate logic | SOT* SG-*
+$p74AUC1G06 = 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62open_collector:inverted 5=VCC@-5.08,10.16d5.08power_in
+74AUC1G06 | U all | $p74AUC1G06 | $invb | Inverter, open drain | 74AUC NOT gate logic | SOT* SG-*
+$p74AUC1G07 = 1=NC@-2.54,-10.16u6.35free 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62open_collector 5=VCC@-5.08,10.16d5.08power_in
+74AUC1G07 | U all | $p74AUC1G07 | $bufb | Buffer, open drain | 74AUC driver logic | SOT* SG-*
+74AUC1G08 | U all | $p74AHC1G08 | $nand | AND gate with 2 inputs | 74AUC AND gate logic | SOT* SG-*
+74AUC1G125 | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low | 74AUC 3-state bus driver logic | SOT* SG-*
+74AUC1G126 | U all | $p74AHC1G126 | $buf | Buffer, on when its enable is high | 74AUC 3-state bus driver logic | SOT* SG-*
+74AUC1G14 | U all | $p74AHC1G14 | $inv | Inverter with Schmitt trigger | 74AUC NOT gate hysteresis logic | SOT?23* SOT?553*
+$p74AUC1G17 = 1=NC@-7.62,5.08l5.08no_connecthidden 2=@-12.7,0r5.08input 3=GND@-5.08,-10.16u5.08power_in 4=@10.16,0l5.08output 5=VCC@-5.08,10.16d5.08power_in
+74AUC1G17 | U all | $p74AUC1G17 | $inv | Buffer with Schmitt trigger | 74AUC hysteresis logic | SOT?23* SOT?553* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+$p74AUC1G18 = 1=@-10.16,-7.62r7.62input 3=@-10.16,0r7.62input 4=@10.16,-2.54l7.62tri_state 6=@10.16,2.54l7.62tri_state / 2=GND@0,-12.7u7.62power_in 5=VCC@0,10.16d5.08power_in
+74AUC1G18 | U all lock | $p74AUC1G18 | $box18 / P -5.08,5.08 5.08,-5.08 | Switch from one input to 2 outputs, 3-state | 74AUC demultiplexer logic | SOT* SG-*
+$p74AUC1G19 = 1=A@-12.7,5.08r5.08input 2=GND@0,-12.7u5.08power_in 3=~{E}@-12.7,-5.08r5.08input 4=Y1@12.7,-5.08l5.08output 5=VCC@0,12.7d5.08power_in 6=Y0@12.7,5.08l5.08output
+74AUC1G19 | U all | $p74AUC1G19 | P -7.62,7.62 7.62,-7.62 | Decoder 1 to 2, outputs low | 74AUC demultiplexer logic | SOT* SG-*
+$p74AUC1G240 = 1=@0,10.16d7.62input:inverted 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62tri_state:inverted 5=VCC@-5.08,10.16d5.08power_in
+74AUC1G240 | U all | $p74AUC1G240 | $buf | Inverting buffer, on when its enable is low | 74AUC 3-state bus driver logic | SOT* SG-*
+74AUC1G32 | U all | $p74AHC1G08 | $nor | OR gate with 2 inputs | 74AUC OR gate logic | SOT* SG-*
+$p74AUC1G66 = 1=@-12.7,0r5.08bidirectional 2=@10.16,0l6.35bidirectional 4=@-12.7,-7.62r5.08input / 3=GND@0,-10.16u5.08power_in 5=VCC@0,10.16d5.08power_in
+74AUC1G66 | U all lock | $p74AUC1G66 | $box66 / P -5.08,5.08 5.08,-5.08 | Switch for analog signals | 74AUC analog switch bilateral logic | SOT* SC*
+$p74AUC1G74 = 1=C@-12.7,-5.08r5.08input:clock 2=D@-12.7,5.08r5.08input 3=~{Q}@12.7,-5.08l5.08output 4=GND@2.54,-12.7u5.08power_in 5=Q@12.7,5.08l5.08output 6=~{CLR}@-2.54,-12.7u5.08input 7=~{PRE}@-2.54,12.7d5.08input 8=VCC@2.54,12.7d5.08power_in
+74AUC1G74 | U all | $p74AUC1G74 | P -7.62,7.62 7.62,-7.62 | D flip-flop with set and reset | 74AUC register logic | SSOP* VSSOP*
+$p74AUC1G79 = 1=D@-12.7,5.08r5.08input 2=C@-12.7,-5.08r5.08input:clock 3=GND@0,-12.7u5.08power_in 4=Q@12.7,5.08l5.08output 5=VCC@0,12.7d5.08power_in
+74AUC1G79 | U all | $p74AUC1G79 | P -7.62,7.62 7.62,-7.62 | D flip-flop | 74AUC register logic | SOT* SG*
+$p74AUC1G80 = 1=D@-12.7,5.08r5.08input 2=C@-12.7,-5.08r5.08input:clock 3=GND@0,-12.7u5.08power_in 4=~{Q}@12.7,5.08l5.08output 5=VCC@0,12.7d5.08power_in
+74AUC1G80 | U all | $p74AUC1G80 | P -7.62,7.62 7.62,-7.62 | D flip-flop with inverted output | 74AUC register logic | SOT* SG*
+74AUC1G86 | U all | $p74AHC1G08 | $xor | XOR gate with 2 inputs | 74AUC XOR gate logic | SOT* SG-*
+74AUC1GU04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter of one stage | 74AUC NOT gate unbuffered crystal oscillator logic | SOT* SG-*
+74AUC2G00 | U all | $p74AHC2G00 | $nand / $nand / P -5.08,5.08 5.08,-5.08 | Two NAND gates with 2 inputs | 74AUC NAND gate logic | SSOP* VSSOP*
+74AUC2G02 | U all | $p74AHC2G00 | $norb / $norb / P -5.08,5.08 5.08,-5.08 | Two NOR gates with 2 inputs | 74AUC NOR gate logic | SSOP* VSSOP*
+$p74AUC2G04 = 1=@-15.24,0r7.62input 6=@12.7,0l7.62output:inverted / 3=@-15.24,0r7.62input 4=@12.7,0l7.62output:inverted / 2=GND@0,-10.16u5.08power_in 5=VCC@0,10.16d5.08power_in
+74AUC2G04 | U all | $p74AUC2G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Two inverters | 74AUC NOT gate logic | SG-* SOT*
+$p74AUC2G06 = 1=@-15.24,0r7.62input 6=@12.7,0l7.62open_collector:inverted / 3=@-15.24,0r7.62input 4=@12.7,0l7.62open_collector:inverted / 2=GND@0,-10.16u5.08power_in 5=VCC@0,10.16d5.08power_in
+74AUC2G06 | U all | $p74AUC2G06 | $invc / $invc / P -5.08,5.08 5.08,-5.08 | Two inverters, open drain | 74AUC NOT gate logic | SG-* SOT*
+$p74AUC2G07 = 1=@-15.24,0r7.62input 6=@12.7,0l7.62open_collector / 3=@-15.24,0r7.62input 4=@12.7,0l7.62open_collector / 2=GND@0,-10.16u5.08power_in 5=VCC@0,10.16d5.08power_in
+74AUC2G07 | U all | $p74AUC2G07 | $invc / $invc / P -5.08,5.08 5.08,-5.08 | Two buffers, open drain | 74AUC driver logic | SG-* SOT*
+$p74AUC2G08 = 1=@-15.24,2.54r7.62input 2=@-15.24,-2.54r7.62input 7=@12.7,0l7.62output / 3=@12.7,0l7.62output 5=@-15.24,2.54r7.62input 6=@-15.24,-2.54r7.62input / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74AUC2G08 | U all | $p74AUC2G08 | $nand / $nand / P -5.08,5.08 5.08,-5.08 | Two AND gates with 2 inputs | 74AUC AND gate logic | SSOP* VSSOP*
+$p74AUC2G125 = 1=@0,10.16d7.62input:inverted 2=@-15.24,0r7.62input 6=@12.7,0l7.62tri_state / 3=@12.7,0l7.62tri_state 5=@-15.24,0r7.62input 7=@0,10.16d7.62input:inverted / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74AUC2G125 | U all | $p74AUC2G125 | $bufc / $bufc / P -5.08,5.08 5.08,-5.08 | Two buffers, each on when its enable is low | 74AUC 3-state bus driver logic | VSSOP*
+$p74AUC2G126 = 1=@0,7.62d5.08input 2=@-15.24,0r7.62input 6=@12.7,0l7.62tri_state / 3=@12.7,0l7.62tri_state 5=@-15.24,0r7.62input 7=@0,7.62d5.08input / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74AUC2G126 | U all | $p74AUC2G126 | $bufc / $bufc / P -5.08,5.08 5.08,-5.08 | Two buffers, each on when its enable is high | 74AUC 3-state bus driver logic | VSSOP*
+$p74AUC2G240 = 1=@0,10.16d7.62input:inverted 2=@-15.24,0r7.62input 6=@12.7,0l7.62tri_state:inverted / 3=@12.7,0l7.62tri_state:inverted 5=@-15.24,0r7.62input 7=@0,10.16d7.62input:inverted / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74AUC2G240 | U all | $p74AUC2G240 | $bufc / $bufc / P -5.08,5.08 5.08,-5.08 | Two inverting buffers, each on when its enable is low | 74AUC 3-state bus driver logic | VSSOP*
+$p74AUC2G241 = 1=@0,7.62d5.08input:inverted 2=@-12.7,0r5.08input 6=@10.16,0l5.08tri_state / 3=@10.16,0l5.08tri_state 5=@-12.7,0r5.08input 7=@0,7.62d5.08input / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74AUC2G241 | U all | $p74AUC2G241 | $bufd / $bufd / P -5.08,5.08 5.08,-5.08 | Two buffers, one on when its enable is low, one when it is high | 74AUC 3-state bus driver logic | VSSOP*
+74AUC2G32 | U all | $p74AUC2G08 | $norb / $norb / P -5.08,5.08 5.08,-5.08 | Two OR gates with 2 inputs | 74AUC OR gate logic | SSOP* VSSOP*
+$p74AUC2G34 = 1=@-15.24,0r7.62input 6=@12.7,0l7.62output / 3=@-15.24,0r7.62input 4=@12.7,0l7.62output / 2=GND@0,-10.16u5.08power_in 5=VCC@0,10.16d5.08power_in
+74AUC2G34 | U all | $p74AUC2G34 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Two buffers | 74AUC driver logic | SG-* SOT*
+$p74AUC2G53 = 1=@-10.16,0r6.35bidirectional 2=@7.62,-5.08l5.08input 5=@-10.16,-5.08r6.35input 6=@7.62,-2.54l5.08bidirectional 7=@7.62,2.54l5.08bidirectional / 3=GND@0,-10.16u5.08power_in 4=GND@0,-10.16u5.08hidden 8=VCC@0,10.16d5.08power_in
+74AUC2G53 | U all lock | $p74AUC2G53 | $box53 / P -5.08,5.08 5.08,-5.08 | Switch from one line to 2 for analog signals | 74AUC analog switch SPDT multiplexer logic | SSOP* VSSOP*
+$p74AUC2G66 = 1=@-12.7,0r5.08input 2=@12.7,0l5.08tri_state 7=@-12.7,-7.62r5.08input / 3=@-12.7,-7.62r5.08input 5=@-12.7,0r5.08input 6=@12.7,0l5.08tri_state / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74AUC2G66 | U all lock | $p74AUC2G66 | $box66b / $box66b / P -5.08,5.08 5.08,-5.08 | Two switches for analog signals | 74AUC analog switch bilateral logic | SSOP* VSSOP*
+$p74AUC2G79 = 1=C@-12.7,-5.08r5.08input:clock 2=D@-12.7,5.08r5.08input 7=Q@12.7,5.08l5.08output / 3=Q@12.7,5.08l5.08output 5=C@-12.7,-5.08r5.08input:clock 6=D@-12.7,5.08r5.08input / 4=GND@0,-12.7u5.08power_in 8=VCC@0,12.7d5.08power_in
+74AUC2G79 | U all | $p74AUC2G79 | P -7.62,7.62 7.62,-7.62 / P -7.62,7.62 7.62,-7.62 / P -5.08,7.62 5.08,-7.62 | Two D flip-flops | 74AUC register logic | SSOP* VSSOP*
+$p74AUC2G80 = 1=C@-12.7,-5.08r5.08input:clock 2=D@-12.7,5.08r5.08input 7=~{Q}@12.7,5.08l5.08output / 3=~{Q}@12.7,5.08l5.08output 5=C@-12.7,-5.08r5.08input:clock 6=D@-12.7,5.08r5.08input / 4=GND@0,-12.7u5.08power_in 8=VCC@0,12.7d5.08power_in
+74AUC2G80 | U all | $p74AUC2G80 | P -7.62,7.62 7.62,-7.62 / P -7.62,7.62 7.62,-7.62 / P -5.08,7.62 5.08,-7.62 | Two D flip-flops with inverted outputs | 74AUC register logic | SSOP* VSSOP*
+74AUC2G86 | U all | $p74AUC2G08 | $xorb / $xorb / P -5.08,5.08 5.08,-5.08 | Two XOR gates with 2 inputs | 74AUC XOR gate logic | SSOP* VSSOP*
+74AUC2GU04 | U all | $p74AUC2G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Two inverters of one stage | 74AUC NOT gate unbuffered crystal oscillator logic | SG-* SOT*
+74AUP1G00 | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs | 74AUP NAND gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74AUP1G02 | U all | $p74AHC1G00 | $nor | NOR gate with 2 inputs | 74AUP NOR gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74AUP1G04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter | 74AUP NOT gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74AUP1G06 | U all | $p74AUC1G06 | $invb | Inverter, open drain | 74AUP NOT gate logic | SOT* SG-*
+74AUP1G07 | U all | $p74AUC1G07 | $bufb | Buffer, open drain | 74AUP driver logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74AUP1G08 | U all | $p74AHC1G08 | $nand | AND gate with 2 inputs | 74AUP AND gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74AUP1G125 | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low | 74AUP 3-state bus driver logic | SOT* SG-*
+74AUP1G126 | U all | $p74AHC1G126 | $buf | Buffer, on when its enable is high | 74AUP 3-state bus driver logic | SOT* SG-*
+74AUP1G14 | U all | $p74AHC1G14 | $inv | Inverter with Schmitt trigger | 74AUP NOT gate hysteresis logic | SOT?23* SOT?553*
+74AUP1G17 | U all | $p74AUC1G17 | $inv | Buffer with Schmitt trigger | 74AUP hysteresis logic | SOT?23* SOT?553* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74AUP1G240 | U all | $p74AUC1G240 | $buf | Inverting buffer, on when its enable is low | 74AUP 3-state bus driver logic | SOT* SG-*
+74AUP1G32 | U all | $p74AHC1G08 | $nor | OR gate with 2 inputs | 74AUP OR gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+$p74AUP1G34 = 1=NC@-2.54,-10.16u6.35free 2=@-15.24,0r7.62input 3=GND@-5.08,-10.16u5.08power_in 4=@12.7,0l7.62output 5=VCC@-5.08,10.16d5.08power_in
+74AUP1G34 | U all | $p74AUP1G34 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Buffer | 74AUP driver logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+$p74AUP1G57 = 1=IN1@-12.7,0r5.08input 2=GND@0,-12.7u5.08power_in 3=IN0@-12.7,5.08r5.08input 4=Y@12.7,0l5.08output 5=VCC@0,12.7d5.08power_in 6=IN2@-12.7,-5.08r5.08input
+74AUP1G57 | U all | $p74AUP1G57 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes AND, OR, NAND, NOR, XNOR or inverter by its wiring | 74AUP configurable multi-function logic | SOT* SC*
+$p74AUP1G58 = 1=IN1@-12.7,0r5.08input 2=GND@0,-12.7u5.08power_in 3=IN0@-12.7,5.08r5.08input 4=~{Y}@12.7,0l5.08output 5=VCC@0,12.7d5.08power_in 6=IN2@-12.7,-5.08r5.08input
+74AUP1G58 | U all | $p74AUP1G58 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes AND, OR, NAND, NOR, XOR or inverter by its wiring | 74AUP configurable multi-function logic | SOT* SC*
+74AUP1G74 | U all | $p74AUC1G74 | P -7.62,7.62 7.62,-7.62 | D flip-flop with set and reset | 74AUP register logic | SSOP* VSSOP*
+74AUP1G79 | U all | $p74AUC1G79 | P -7.62,7.62 7.62,-7.62 | D flip-flop | 74AUP register logic | SOT* SG*
+74AUP1G80 | U all | $p74AUC1G80 | P -7.62,7.62 7.62,-7.62 | D flip-flop with inverted output | 74AUP register logic | SOT* SG*
+74AUP1G97 | U all | $p74AUP1G57 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes switch, AND, OR, NAND, NOR or inverter by its wiring | 74AUP configurable multi-function logic | SOT* SC*
+74AUP1G98 | U all | $p74AUP1G58 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes inverting switch, NAND, NOR, AND, OR or inverter by its wiring | 74AUP configurable multi-function logic | SOT* SC*
+$p74AUP1G99 = 1=~{OE}@-10.16,5.08r5.08input 2=A@-10.16,2.54r5.08input 3=B@-10.16,0r5.08input 4=GND@0,-12.7u5.08power_in 5=C@-10.16,-2.54r5.08input 6=D@-10.16,-5.08r5.08input 7=Y@10.16,0l5.08output 8=VCC@0,12.7d5.08power_in
+74AUP1G99 | U all | $p74AUP1G99 | P -5.08,7.62 5.08,-7.62 | Gate with 4 inputs and 3-state output that becomes most gates by its wiring | 74AUP configurable multi-function logic | SSOP* VSSOP*
+74AUP1GU04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter of one stage | 74AUP NOT gate unbuffered crystal oscillator logic | SOT* SG-*
+$p74CB3T1G125 = 1=~{OE}@-12.7,-5.08r5.08input 2=A@-12.7,5.08r5.08input 3=GND@0,-12.7u5.08power_in 4=B@12.7,5.08l5.08tri_state 5=VCC@0,12.7d5.08power_in
+74CB3T1G125 | U all | $p74CB3T1G125 | P -7.62,7.62 7.62,-7.62 | Bus switch, on when its enable is low | 74CB3T bus switch FET logic | SOT* SC*
+74CBT1G125 | U all | $p74CB3T1G125 | P -7.62,7.62 7.62,-7.62 | Bus switch, on when its enable is low | 74CBT bus switch FET logic | SOT* SC*
+$p74CBT1G384 = 1=A@-12.7,5.08r5.08input 2=B@12.7,5.08l5.08tri_state 3=GND@0,-12.7u5.08power_in 4=~{OE}@-12.7,-5.08r5.08input 5=VCC@0,12.7d5.08power_in
+74CBT1G384 | U all | $p74CBT1G384 | P -7.62,7.62 7.62,-7.62 | Bus switch, on when its enable is low | 74CBT bus switch FET logic | SOT* SC*
+74CBTD1G125 | U all | $p74CB3T1G125 | P -7.62,7.62 7.62,-7.62 | Bus switch, on when its enable is low | 74CBTD bus switch FET logic | SOT* SC*
+74CBTD1G384 | U all | $p74CBT1G384 | P -7.62,7.62 7.62,-7.62 | Bus switch, on when its enable is low | 74CBTD bus switch FET logic | SOT* SC*
+74CBTLV1G125 | U all | $p74CB3T1G125 | P -7.62,7.62 7.62,-7.62 | Bus switch, on when its enable is low | 74CBTLV bus switch FET logic | SOT* SC*
+74LVC1G00 | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs | 74LVC NAND gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74LVC1G02 | U all | $p74AHC1G00 | $nor | NOR gate with 2 inputs | 74LVC NOR gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74LVC1G04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter | 74LVC NOT gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74LVC1G06 | U all | $p74AUC1G06 | $invb | Inverter, open drain | 74LVC NOT gate logic | SOT* SG-*
+74LVC1G07 | U all | $p74AUC1G07 | $bufb | Buffer, open drain | 74LVC driver logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74LVC1G08 | U all | $p74AHC1G08 | $nand | AND gate with 2 inputs | 74LVC AND gate logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+$p74LVC1G0832 = 1=@-17.78,5.08r7.62input 2=GND@5.08,-10.16u5.08power_in 3=@-17.78,0r7.62input 4=@20.32,0l7.62output 5=VCC@5.08,10.16d5.08power_in 6=@-17.78,-5.08r7.62input
+74LVC1G0832 | U all | $p74LVC1G0832 | G -10.16,7.62 -7.62,7.62 -6.629,7.522 -5.676,7.233 -4.798,6.764 -4.028,6.132 -3.396,5.362 -2.927,4.484 -2.638,3.531 -2.54,2.54 -2.638,1.549 -2.927,0.596 -3.396,-0.282 -4.028,-1.052 -4.798,-1.684 -5.676,-2.153 -6.629,-2.442 -7.62,-2.54 -10.16,-2.54 -10.16,7.62; G 0.889,-5.08 1.345,-4.309 1.725,-3.497 2.024,-2.652 2.239,-1.782 2.369,-0.895 2.413,0 2.369,0.895 2.239,1.782 2.024,2.652 1.725,3.497 1.345,4.309 0.889,5.08 5.377,5.08 6.308,4.975 7.222,4.768 8.108,4.463 8.956,4.062 9.754,3.571 10.493,2.995 11.165,2.342 11.762,1.619 12.275,0.835 12.7,0 12.275,-0.835 11.762,-1.619 11.165,-2.342 10.493,-2.995 9.754,-3.571 8.956,-4.062 8.108,-4.463 7.222,-4.768 6.308,-4.975 5.377,-5.08 0.889,-5.08; l -2.54,2.54 2.032,2.54; l -10.16,-5.08 0,-5.08 0,-2.54 2.032,-2.54 | Gate: two inputs ANDed, then OR with a third | 74LVC AND-OR gate logic | SOT* SG-*
+$p74LVC1G10 = 1=@-15.24,0r7.62input 2=GND@0,-10.16u3.81power_in 3=@-15.24,-5.08r7.62input 4=@12.7,0l6.35output:inverted 5=VCC@0,10.16d3.81power_in 6=@-15.24,5.08r7.62input
+74LVC1G10 | U all | $p74LVC1G10 | $nandb | NAND gate with 3 inputs | 74LVC NAND gate logic | SOT* SG-*
+$p74LVC1G11 = 1=@-15.24,0r7.62input 2=GND@0,-10.16u3.81power_in 3=@-15.24,-5.08r7.62input 4=@12.7,0l6.35output 5=VCC@0,10.16d3.81power_in 6=@-15.24,5.08r7.62input
+74LVC1G11 | U all | $p74LVC1G11 | $nandb | AND gate with 3 inputs | 74LVC AND gate logic | SOT* SG-*
+$p74LVC1G123 = 1=~{A}@-12.7,-2.54r5.08input 2=B@-12.7,-5.08r5.08input 3=~{CLR}@0,-12.7u5.08input 5=Q@12.7,5.08l5.08output 6=Cext@-12.7,2.54r5.08input 7=RCext@-12.7,5.08r5.08input / 4=GND@0,-12.7u5.08power_in 8=VCC@0,12.7d5.08power_in
+74LVC1G123 | U all | $p74LVC1G123 | P -7.62,7.62 7.62,-7.62 / P -5.08,7.62 5.08,-7.62 | Makes a single pulse that a new trigger prolongs | 74LVC retriggerable monostable one-shot timer logic | SSOP*2.95x2.8mm*P0.65* VSSOP*2.3x2mm*P0.5mm*
+74LVC1G125 | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low | 74LVC 3-state bus driver logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+74LVC1G126 | U all | $p74AHC1G126 | $buf | Buffer, on when its enable is high | 74LVC 3-state bus driver logic | SOT* SG-*
+$p74LVC1G139 = 1=A@-10.16,2.54r6.35input 2=B@-10.16,-2.54r6.35input 3=Y3@10.16,-5.08l6.35output 4=GND@0,-12.7u6.35power_in 5=Y2@10.16,-2.54l6.35output 6=Y1@10.16,2.54l6.35output 7=Y0@10.16,5.08l6.35output 8=VCC@0,12.7d6.35power_in
+74LVC1G139 | U all | $p74LVC1G139 | P -3.81,6.35 3.81,-6.35 | Decoder 2 to 4, outputs low | 74LVC demultiplexer address logic | SSOP* VSSOP*
+74LVC1G14 | U all | $p74AHC1G14 | $inv | Inverter with Schmitt trigger | 74LVC NOT gate hysteresis logic | SOT?23* SOT?553*
+74LVC1G17 | U all | $p74AUC1G17 | $inv | Buffer with Schmitt trigger | 74LVC hysteresis logic | SOT?23* SOT?553* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+$p74LVC1G175 = 1=C@-12.7,0r5.08input:clock 2=GND@0,-12.7u5.08power_in 3=D@-12.7,5.08r5.08input 4=Q@12.7,5.08l5.08output 5=VCC@0,12.7d5.08power_in 6=~{CLR}@-12.7,-5.08r5.08input
+74LVC1G175 | U all | $p74LVC1G175 | P -7.62,7.62 7.62,-7.62 | D flip-flop with reset | 74LVC register logic | SOT* SC*
+74LVC1G18 | U all lock | $p74AUC1G18 | $box18 / P -5.08,5.08 5.08,-5.08 | Switch from one input to 2 outputs, 3-state | 74LVC demultiplexer logic | SOT* SG-*
+74LVC1G19 | U all | $p74AUC1G19 | P -7.62,7.62 7.62,-7.62 | Decoder 1 to 2, outputs low | 74LVC demultiplexer logic | SOT* SG-*
+74LVC1G240 | U all | $p74AUC1G240 | $buf | Inverting buffer, on when its enable is low | 74LVC 3-state bus driver logic | SOT* SG-*
+$p74LVC1G27 = 1=@-12.7,0r7.62input 2=GND@0,-10.16u3.81power_in 3=@-12.7,-5.08r5.08input 4=@12.7,0l6.35output:inverted 5=VCC@0,10.16d3.81power_in 6=@-12.7,5.08r5.08input
+74LVC1G27 | U all | $p74LVC1G27 | G -6.985,-6.35 -6.414,-5.386 -5.94,-4.371 -5.567,-3.315 -5.297,-2.227 -5.134,-1.119 -5.08,0 -5.134,1.119 -5.297,2.227 -5.567,3.315 -5.94,4.371 -6.414,5.386 -6.985,6.35 0.3,6.35 1.192,6.091 2.047,5.729 2.854,5.27 3.602,4.72 4.281,4.086 4.881,3.377 5.395,2.604 5.814,1.775 6.134,0.903 6.35,0 6.134,-0.903 5.814,-1.775 5.395,-2.604 4.881,-3.377 4.281,-4.086 3.602,-4.72 2.854,-5.27 2.047,-5.729 1.192,-6.091 0.3,-6.35 -6.985,-6.35; l -7.62,5.08 -6.272,5.08; l -7.62,-5.08 -6.272,-5.08 | NOR gate with 3 inputs | 74LVC NOR gate logic | SOT* SG*
+$p74LVC1G29 = 1=~{G}@-12.7,-5.08r5.08input 2=Y1@12.7,0l5.08output 3=A2@-12.7,0r5.08input 4=GND@0,-12.7u5.08power_in 5=Y2@12.7,-5.08l5.08output 6=A1@-12.7,5.08r5.08input 7=Y0@12.7,5.08l5.08output 8=VCC@0,12.7d5.08power_in
+74LVC1G29 | U all | $p74LVC1G29 | P -7.62,7.62 7.62,-7.62 | Decoder 2 to 3, outputs low | 74LVC demultiplexer logic | SSOP* VSSOP*
+$p74LVC1G3157 = 1=@10.16,5.08l5.08bidirectional 3=@10.16,-5.08l5.08bidirectional 4=@-10.16,0r5.08bidirectional 6=@-10.16,-10.16r5.08input / 2=GND@0,-10.16u5.08power_in 5=VCC@0,10.16d5.08power_in
+74LVC1G3157 | U all lock | $p74LVC1G3157 | P -5.08,7.62 5.08,-12.7; l -5.08,0 -1.27,0 1.27,-4.68; l -5.08,-10.16 0.305,-10.16 0.305,-2.902; l 5.08,5.08 1.524,5.08; l 5.08,-5.08 1.524,-5.08; C -1.27,0 0.254; C 1.524,5.08 0.254; C 1.524,-5.08 0.254 / P -5.08,5.08 5.08,-5.08 | Switch from one line to 2 for analog signals | 74LVC analog switch SPDT multiplexer logic | SOT* SC*
+74LVC1G32 | U all | $p74AHC1G08 | $nor | OR gate with 2 inputs | 74LVC OR gate logic | SOT* SG-*
+74LVC1G3208 | U all | $p74LVC1G0832 | G -10.795,-2.54 -10.339,-1.769 -9.959,-0.957 -9.66,-0.112 -9.445,0.758 -9.315,1.645 -9.271,2.54 -9.315,3.435 -9.445,4.322 -9.66,5.192 -9.959,6.037 -10.339,6.849 -10.795,7.62 -7.658,7.62 -6.919,7.427 -6.208,7.149 -5.534,6.79 -4.907,6.355 -4.335,5.85 -3.825,5.281 -3.386,4.657 -3.022,3.986 -2.738,3.277 -2.54,2.54 -2.738,1.803 -3.022,1.094 -3.386,0.423 -3.825,-0.201 -4.335,-0.77 -4.907,-1.275 -5.534,-1.71 -6.208,-2.069 -6.919,-2.347 -7.658,-2.54 -10.795,-2.54; G 2.54,5.08 7.62,5.08 8.611,4.982 9.564,4.693 10.442,4.224 11.212,3.592 11.844,2.822 12.313,1.944 12.602,0.991 12.7,0 12.602,-0.991 12.313,-1.944 11.844,-2.822 11.212,-3.592 10.442,-4.224 9.564,-4.693 8.611,-4.982 7.62,-5.08 2.54,-5.08 2.54,5.08; l -2.54,2.54 2.54,2.54; l -10.16,-5.08 0,-5.08 0,-2.54 2.54,-2.54; l -10.16,5.08 -9.652,5.08; l -10.16,0 -9.652,0 | Gate: two inputs ORed, then AND with a third | 74LVC OR-AND gate logic | SOT* SG-*
+$p74LVC1G332 = 1=@-12.7,0r6.35input 2=GND@0,-10.16u3.81power_in 3=@-12.7,-5.08r5.08input 4=@12.7,0l6.35output 5=VCC@0,10.16d3.81power_in 6=@-12.7,5.08r5.08input
+74LVC1G332 | U all | $p74LVC1G332 | G -8.415,-6.35 -7.799,-5.402 -7.285,-4.394 -6.879,-3.339 -6.586,-2.246 -6.409,-1.129 -6.35,0 -6.409,1.129 -6.586,2.246 -6.879,3.339 -7.285,4.394 -7.799,5.402 -8.415,6.35 0.3,6.35 1.192,6.091 2.047,5.729 2.854,5.27 3.602,4.72 4.281,4.086 4.881,3.377 5.395,2.604 5.814,1.775 6.134,0.903 6.35,0 6.134,-0.903 5.814,-1.775 5.395,-2.604 4.881,-3.377 4.281,-4.086 3.602,-4.72 2.854,-5.27 2.047,-5.729 1.192,-6.091 0.3,-6.35 -8.415,-6.35 | OR gate with 3 inputs | 74LVC OR gate logic | SOT* SG*
+74LVC1G34 | U all | $p74AUP1G34 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Buffer | 74LVC driver logic | SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*
+$p74LVC1G373 = 1=LE@-12.7,-5.08r5.08input 2=GND@0,-12.7u5.08power_in 3=D@-12.7,5.08r5.08input 4=Q@12.7,5.08l5.08tri_state 5=VCC@0,12.7d5.08power_in 6=~{OE}@12.7,-5.08l5.08input
+74LVC1G373 | U all | $p74LVC1G373 | P -7.62,7.62 7.62,-7.62 | Latch with 3-state output | 74LVC D latch transparent logic | SOT* SC*
+$p74LVC1G374 = 1=CLK@-12.7,-5.08r5.08input:clock 2=GND@0,-12.7u5.08power_in 3=D@-12.7,5.08r5.08input 4=Q@12.7,5.08l5.08tri_state 5=VCC@0,12.7d5.08power_in 6=~{OE}@12.7,-5.08l5.08input
+74LVC1G374 | U all | $p74LVC1G374 | P -7.62,7.62 7.62,-7.62 | D flip-flop with 3-state output | 74LVC register logic | SOT* SC*
+74LVC1G38 | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs, open drain | 74LVC NAND gate logic | SOT* SG-*
+$p74LVC1G386 = 1=@-12.7,0r6.35input 2=GND@0,-10.16u3.81power_in 3=@-12.7,-5.08r3.81input 4=@12.7,0l6.35output 5=VCC@0,10.16d3.81power_in 6=@-12.7,5.08r3.81input
+74LVC1G386 | U all | $p74LVC1G386 | G -8.255,-6.35 -7.684,-5.386 -7.21,-4.371 -6.837,-3.315 -6.567,-2.227 -6.404,-1.119 -6.35,0 -6.404,1.119 -6.567,2.227 -6.837,3.315 -7.21,4.371 -7.684,5.386 -8.255,6.35 0.3,6.35 1.192,6.091 2.047,5.729 2.854,5.27 3.602,4.72 4.281,4.086 4.881,3.377 5.395,2.604 5.814,1.775 6.134,0.903 6.35,0 6.134,-0.903 5.814,-1.775 5.395,-2.604 4.881,-3.377 4.281,-4.086 3.602,-4.72 2.854,-5.27 2.047,-5.729 1.192,-6.091 0.3,-6.35 -8.255,-6.35; l -8.89,5.08 -7.542,5.08; l -8.89,-5.08 -7.542,-5.08; V -9.144,-6.35 -7.239,0 -9.144,6.35 | XOR gate with 3 inputs | 74LVC XOR gate logic | SOT* SG*
+74LVC1G57 | U all | $p74AUP1G57 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes AND, OR, NAND, NOR, XNOR or inverter by its wiring | 74LVC configurable multi-function logic | SOT* SC*
+74LVC1G58 | U all | $p74AUP1G58 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes AND, OR, NAND, NOR, XOR or inverter by its wiring | 74LVC configurable multi-function logic | SOT* SC*
+74LVC1G66 | U all lock | $p74AUC1G66 | $box66 / P -5.08,5.08 5.08,-5.08 | Switch for analog signals | 74LVC analog switch bilateral logic | SOT* SC*
+74LVC1G79 | U all | $p74AUC1G79 | P -7.62,7.62 7.62,-7.62 | D flip-flop | 74LVC register logic | SOT* SG*
+74LVC1G80 | U all | $p74AUC1G80 | P -7.62,7.62 7.62,-7.62 | D flip-flop with inverted output | 74LVC register logic | SOT* SG*
+74LVC1G86 | U all | $p74AHC1G08 | $xor | XOR gate with 2 inputs | 74LVC XOR gate logic | SOT* SG-*
+74LVC1G97 | U all | $p74AUP1G57 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes switch, AND, OR, NAND, NOR or inverter by its wiring | 74LVC configurable multi-function logic | SOT* SC*
+74LVC1G98 | U all | $p74AUP1G58 | P -7.62,7.62 7.62,-7.62 | Gate with 3 inputs that becomes inverting switch, NAND, NOR, AND, OR or inverter by its wiring | 74LVC configurable multi-function logic | SOT* SC*
+74LVC1G99 | U all | $p74AUP1G99 | P -5.08,7.62 5.08,-7.62 | Gate with 4 inputs and 3-state output that becomes most gates by its wiring | 74LVC configurable multi-function logic | SSOP* VSSOP*
+74LVC1GU04 | U all | $p74AHC1G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 | Inverter of one stage | 74LVC NOT gate unbuffered crystal oscillator logic | SOT* SG-*
+$p74LVC1GU04DRL = 1=NC@10.16,0l5.08no_connecthidden 2=@-10.16,0r5.08input 3=GND@0,-10.16u5.08power_in 4=@17.78,0l5.08output 5=VCC@0,10.16d5.08power_in
+74LVC1GU04DRL | U all | $p74LVC1GU04DRL | $invd | Inverter of one stage, SOT-553 | 74LVC NOT gate unbuffered crystal oscillator logic | SOT*553* | Package_TO_SOT_SMD:SOT-553
+74LVC2G00 | U all | $p74AHC2G00 | $nand / $nand / P -5.08,5.08 5.08,-5.08 | Two NAND gates with 2 inputs | 74LVC NAND gate logic | SSOP* VSSOP*
+74LVC2G02 | U all | $p74AHC2G00 | $norb / $norb / P -5.08,5.08 5.08,-5.08 | Two NOR gates with 2 inputs | 74LVC NOR gate logic | SSOP* VSSOP*
+74LVC2G04 | U all | $p74AUC2G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Two inverters | 74LVC NOT gate logic | SG-* SOT*
+74LVC2G06 | U all | $p74AUC2G06 | $invc / $invc / P -5.08,5.08 5.08,-5.08 | Two inverters, open drain | 74LVC NOT gate logic | SG-* SOT*
+74LVC2G07 | U all | $p74AUC2G07 | $invc / $invc / P -5.08,5.08 5.08,-5.08 | Two buffers, open drain | 74LVC driver logic | SG-* SOT*
+74LVC2G08 | U all | $p74AUC2G08 | $nand / $nand / P -5.08,5.08 5.08,-5.08 | Two AND gates with 2 inputs | 74LVC AND gate logic | SSOP* VSSOP*
+74LVC2G125 | U all | $p74AUC2G125 | $bufc / $bufc / P -5.08,5.08 5.08,-5.08 | Two buffers, each on when its enable is low | 74LVC 3-state bus driver logic | VSSOP*
+74LVC2G126 | U all | $p74AUC2G126 | $bufc / $bufc / P -5.08,5.08 5.08,-5.08 | Two buffers, each on when its enable is high | 74LVC 3-state bus driver logic | VSSOP*
+74LVC2G14 | U all | $p74AUC2G04 | $inve / $inve / P -5.08,5.08 5.08,-5.08 | Two inverters with Schmitt triggers | 74LVC NOT gate hysteresis logic | SG-* SOT*
+$p74LVC2G157 = 1=A@-10.16,5.08r6.35input 2=B@-10.16,2.54r6.35input 3=~{Y}@10.16,-2.54l6.35output 4=GND@0,-12.7u5.08power_in 5=Y@10.16,2.54l6.35output 6=~{A}/B@-10.16,-2.54r6.35input 7=~{G}@-10.16,-5.08r6.35input 8=VCC@0,12.7d5.08power_in
+74LVC2G157 | U all | $p74LVC2G157 | P -3.81,7.62 3.81,-7.62 | Switch from 2 inputs to one output and its inverse | 74LVC multiplexer selector logic | SSOP* VSSOP*
+74LVC2G17 | U all | $p74AUC2G34 | $inve / $inve / P -5.08,5.08 5.08,-5.08 | Two buffers with Schmitt triggers | 74LVC hysteresis logic | SG-* SOT*
+74LVC2G240 | U all | $p74AUC2G240 | $bufc / $bufc / P -5.08,5.08 5.08,-5.08 | Two inverting buffers, each on when its enable is low | 74LVC 3-state bus driver logic | VSSOP*
+74LVC2G241 | U all | $p74AUC2G241 | $bufd / $bufd / P -5.08,5.08 5.08,-5.08 | Two buffers, one on when its enable is low, one when it is high | 74LVC 3-state bus driver logic | VSSOP*
+74LVC2G32 | U all | $p74AUC2G08 | $norb / $norb / P -5.08,5.08 5.08,-5.08 | Two OR gates with 2 inputs | 74LVC OR gate logic | SSOP* VSSOP*
+74LVC2G34 | U all | $p74AUC2G34 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Two buffers | 74LVC driver logic | SG-* SOT*
+$p74LVC2G38 = 1=@-15.24,2.54r7.62input 2=@-15.24,-2.54r7.62input 7=@12.7,0l7.62open_collector:inverted / 3=@12.7,0l7.62open_collector:inverted 5=@-15.24,2.54r7.62input 6=@-15.24,-2.54r7.62input / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74LVC2G38 | U all | $p74LVC2G38 | $nandc / $nandc / P -5.08,5.08 5.08,-5.08 | Two NAND gates with 2 inputs, open drain | 74LVC NAND gate logic | SSOP* VSSOP*
+74LVC2G53 | U all lock | $p74AUC2G53 | $box53 / P -5.08,5.08 5.08,-5.08 | Switch from one line to 2 for analog signals | 74LVC analog switch SPDT multiplexer logic | SSOP* VSSOP*
+74LVC2G66 | U all lock | $p74AUC2G66 | $box66b / $box66b / P -5.08,5.08 5.08,-5.08 | Two switches for analog signals | 74LVC analog switch bilateral logic | SSOP* VSSOP*
+$p74LVC2G74 = 1=C@-12.7,-2.54r5.08input:clock 2=D@-12.7,2.54r5.08input 3=~{Q}@12.7,-5.08l5.08output 4=GND@0,-12.7u5.08power_in 5=Q@12.7,5.08l5.08output 6=~{CLR}@-12.7,-5.08r5.08input 7=~{PRE}@-12.7,5.08r5.08input 8=VCC@0,12.7d5.08power_in
+74LVC2G74 | U all | $p74LVC2G74 | P -7.62,7.62 7.62,-7.62 | D flip-flop with set and reset | 74LVC register logic | SSOP* VSSOP*
+74LVC2G79 | U all | $p74AUC2G79 | P -7.62,7.62 7.62,-7.62 / P -7.62,7.62 7.62,-7.62 / P -5.08,7.62 5.08,-7.62 | Two D flip-flops | 74LVC register logic | SSOP* VSSOP*
+74LVC2G80 | U all | $p74AUC2G80 | P -7.62,7.62 7.62,-7.62 / P -7.62,7.62 7.62,-7.62 / P -5.08,7.62 5.08,-7.62 | Two D flip-flops with inverted outputs | 74LVC register logic | SSOP* VSSOP*
+74LVC2G86 | U all | $p74AUC2G08 | $xorb / $xorb / P -5.08,5.08 5.08,-5.08 | Two XOR gates with 2 inputs | 74LVC XOR gate logic | SSOP* VSSOP*
+74LVC2GU04 | U all | $p74AUC2G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Two inverters of one stage | 74LVC NOT gate unbuffered crystal oscillator logic | SG-* SOT*
+$p74LVC3G04 = 1=@-15.24,0r7.62input 7=@12.7,0l7.62output:inverted / 2=@12.7,0l7.62output:inverted 6=@-15.24,0r7.62input / 3=@-15.24,0r7.62input 5=@12.7,0l7.62output:inverted / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74LVC3G04 | U all | $p74LVC3G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Three inverters | 74LVC NOT gate logic | SSOP* VSSOP*
+$p74LVC3G06 = 1=@-15.24,0r7.62input 7=@12.7,0l7.62open_collector:inverted / 2=@12.7,0l7.62open_collector:inverted 6=@-15.24,0r7.62input / 3=@-15.24,0r7.62input 5=@12.7,0l7.62open_collector:inverted / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74LVC3G06 | U all | $p74LVC3G06 | $invc / $invc / $invc / P -5.08,5.08 5.08,-5.08 | Three inverters, open drain | 74LVC NOT gate logic | SSOP* VSSOP*
+$p74LVC3G07 = 1=@-15.24,0r7.62input 7=@12.7,0l7.62open_collector / 2=@12.7,0l7.62open_collector 6=@-15.24,0r7.62input / 3=@-15.24,0r7.62input 5=@12.7,0l7.62open_collector / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74LVC3G07 | U all | $p74LVC3G07 | $invc / $invc / $invc / P -5.08,5.08 5.08,-5.08 | Three buffers, open drain | 74LVC driver logic | SSOP* VSSOP*
+74LVC3G14 | U all | $p74LVC3G04 | $inve / $inve / $inve / P -5.08,5.08 5.08,-5.08 | Three inverters with Schmitt triggers | 74LVC NOT gate hysteresis logic | SSOP* VSSOP*
+$p74LVC3G17 = 1=@-15.24,0r7.62input 7=@12.7,0l7.62output / 2=@12.7,0l7.62output 6=@-15.24,0r7.62input / 3=@-15.24,0r7.62input 5=@12.7,0l7.62output / 4=GND@0,-10.16u5.08power_in 8=VCC@0,10.16d5.08power_in
+74LVC3G17 | U all | $p74LVC3G17 | $inve / $inve / $inve / P -5.08,5.08 5.08,-5.08 | Three buffers with Schmitt triggers | 74LVC hysteresis logic | SSOP* VSSOP*
+74LVC3G34 | U all | $p74LVC3G17 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Three buffers | 74LVC driver logic | SSOP* VSSOP*
+74LVC3GU04 | U all | $p74LVC3G04 | G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / G -7.62,6.35 5.08,0 -7.62,-6.35 -7.62,6.35 / P -5.08,5.08 5.08,-5.08 | Three inverters of one stage | 74LVC NOT gate unbuffered crystal oscillator logic | SSOP* VSSOP*
+$pInverter_Schmitt_Dual = 1=1A@-10.16,2.54r2.54input 2=GND@0,-10.16u2.54power_in 3=2A@-10.16,-2.54r2.54input 4=2Y@10.16,-2.54l2.54output 5=V_{CC}@0,10.16d2.54power_in 6=1Y@10.16,2.54l2.54output
+Inverter_Schmitt_Dual | U all | $pInverter_Schmitt_Dual | P -7.62,7.62 7.62,-7.62 | Two inverters with Schmitt triggers | NOT gate hysteresis logic | SOT?23* SOT?363* SC?70*
+NC7SVU04P5X | U all | $p74LVC1GU04DRL | $invd | Inverter of one stage, SOT-353 | NC7S NOT gate unbuffered crystal oscillator logic | SOT*353*SC*70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pNC7SZ125M5X = 1=~{OE}@-10.16,-2.54r5.08input 2=A@-10.16,2.54r5.08input 3=GND@0,-10.16u5.08power_in 4=Y@10.16,2.54l5.08output 5=VCC@0,10.16d5.08power_in
+NC7SZ125M5X | U all | $pNC7SZ125M5X | P -5.08,5.08 5.08,-5.08 | Buffer, on when its enable is low, SOT-23-5 | NC7S 3-state bus driver logic | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+NC7SZ125P5X | U all | $pNC7SZ125M5X | P -5.08,5.08 5.08,-5.08 | Buffer, on when its enable is low, SOT-353 | NC7S 3-state bus driver logic | SOT*353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+SN74LVC1G00DBV | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs, SOT-23-5 | 74LVC NAND gate logic | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+SN74LVC1G00DCK | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs, Texas | 74LVC NAND gate logic | Texas?R?PDSO?G5?DCK* | Package_TO_SOT_SMD:Texas_R-PDSO-G5_DCK-5
+SN74LVC1G00DRL | U all | $p74AHC1G00 | $nand | NAND gate with 2 inputs, Texas | 74LVC NAND gate logic | Texas?R?PDSO?N5?DRL* | Package_TO_SOT_SMD:Texas_R-PDSO-N5_DRL-5
+SN74LVC1G125DBV | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low, SOT-23-5 | 74LVC 3-state bus driver logic | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+SN74LVC1G125DCK | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low, Texas | 74LVC 3-state bus driver logic | Texas?R?PDSO?G5?DCK* | Package_TO_SOT_SMD:Texas_R-PDSO-G5_DCK-5
+SN74LVC1G125DRL | U all | $p74AHC1G125 | $buf | Buffer, on when its enable is low, Texas | 74LVC 3-state bus driver logic | Texas?R?PDSO?N5?DRL* | Package_TO_SOT_SMD:Texas_R-PDSO-N5_DRL-5
+SN74LVC1G14DBV | U all | $p74AHC1G14 | $inv | Inverter with Schmitt trigger, SOT-23-5 | 74LVC NOT gate hysteresis logic | SOT*23* | Package_TO_SOT_SMD:SOT-23-5
+SN74LVC1G14DRL | U all | $p74AHC1G14 | $inv | Inverter with Schmitt trigger, SOT-553 | 74LVC NOT gate hysteresis logic | SOT*553* | Package_TO_SOT_SMD:SOT-553
+SN74LVC2G14DBV | U all | $pInverter_Schmitt_Dual | P -7.62,7.62 7.62,-7.62 | Two inverters with Schmitt triggers, SOT-23-6 | 74LVC NOT gate hysteresis logic | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+TC7PZ14FU | U all | $pInverter_Schmitt_Dual | P -7.62,7.62 7.62,-7.62 | Two inverters with Schmitt triggers, SOT-363 | TC7PZ NOT gate hysteresis logic | SOT?363* | Package_TO_SOT_SMD:SOT-363_SC-70-6

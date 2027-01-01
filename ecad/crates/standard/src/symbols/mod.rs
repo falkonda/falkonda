@@ -25,6 +25,21 @@ pub fn symbols() -> Vec<Symbols> {
     use generic::Extra;
     vec![
         Symbols {
+            name: "4xxx",
+            description: "Logic chips of the 4000 family",
+            symbols: table::read(include_str!("logic_4000.txt")),
+        },
+        Symbols {
+            name: "74xGxx",
+            description: "Logic chips with one, two or three gates",
+            symbols: table::read(include_str!("logic_single.txt")),
+        },
+        Symbols {
+            name: "74xx",
+            description: "Logic chips of the 7400 family",
+            symbols: table::read(include_str!("logic_7400.txt")),
+        },
+        Symbols {
             name: "Connector",
             description: "Connectors of every kind, jacks, holders for cards, buses, test points",
             symbols: connector::all(),

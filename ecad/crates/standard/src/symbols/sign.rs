@@ -19,6 +19,8 @@ pub(crate) struct Shape {
     text: String,
     /// The points it goes through.
     points: Vec<Point>,
+    /// Another way to draw the same part, with its pins: a NAND is an OR of inverted inputs too.
+    pub second: Option<Box<(Shape, Vec<Leg>)>>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -181,6 +183,8 @@ pub(crate) struct Sign {
     pub sheet: &'static str,
     /// What the sheet says in numbers. The simulation and the checks read it.
     pub figures: String,
+    /// The parts in its case are not all alike, so that one can't stand for another.
+    pub is_locked: bool,
     /// Only copper: nobody buys it.
     pub is_drawn: bool,
     pub shape: Shape,
@@ -236,18 +240,30 @@ impl Sign {
             }
             out.push_str("))");
         }
-        if self.others.is_empty() {
-            let _ =
-                write!(out, "(symbol \"{name}_0_1\" {}) (symbol \"{name}_1_1\"", self.shape.text);
+        if self.is_locked {
+            out.push_str("(property \"ki_locked\" \"\" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))");
+        }
+        let single = [(&self.shape, &self.legs)];
+        let others = self.others.iter().map(|(shape, legs)| (shape, legs));
+        let has_second = single.into_iter().chain(others.clone()).any(|u| u.0.second.is_some());
+        if self.others.is_empty() && !has_second {
+            let _ = write!(out, "(symbol \"{name}_0_1\" {})", self.shape.text);
+            let _ = write!(out, "(symbol \"{name}_1_1\"");
+            self.legs.iter().for_each(|l| l.write(&mut out));
+            out.push(')');
         } else {
-            let _ = write!(out, "(symbol \"{name}_1_1\" {}", self.shape.text);
+            for (i, (shape, legs)) in single.into_iter().chain(others).enumerate() {
+                // What has one look only belongs to both ways.
+                let style = u8::from(!has_second || shape.second.is_some());
+                let second = shape.second.iter().map(|s| (2, &s.0, &s.1));
+                for (style, shape, legs) in [(style, shape, legs)].into_iter().chain(second) {
+                    let _ = write!(out, "(symbol \"{name}_{}_{style}\" {}", i + 1, shape.text);
+                    legs.iter().for_each(|l| l.write(&mut out));
+                    out.push(')');
+                }
+            }
         }
-        self.legs.iter().for_each(|l| l.write(&mut out));
-        for (i, (shape, legs)) in self.others.iter().enumerate() {
-            let _ = write!(out, ") (symbol \"{name}_{}_1\" {}", i + 2, shape.text);
-            legs.iter().for_each(|l| l.write(&mut out));
-        }
-        out.push_str(")))");
+        out.push_str("))");
         let text = Doc::parse(out).expect("written above").write(Style::Normal);
         (self.name.clone(), text)
     }
