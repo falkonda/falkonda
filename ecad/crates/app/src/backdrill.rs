@@ -371,7 +371,7 @@ fn list(ui: &mut Ui, area: Area, page: &mut Backdrill, found: &Found) {
         inside.cut_top(12.0);
         let fast: Vec<&Kind> = plan.kinds.iter().filter(|k| k.speed >= FAST).collect();
         if !fast.is_empty() {
-            ui.text(inside.cut_top(20.0), Side::Left, "HOW FAST THE SIGNALS ARE", small.semibold());
+            ui.text(inside.cut_top(20.0), Side::Left, say!("HOW FAST THE SIGNALS ARE"), small.semibold());
             let words = say!("A board does not say it. Set the speed that yours have");
             ui.text(inside.cut_top(22.0), Side::Left, words, small);
             for kind in fast {

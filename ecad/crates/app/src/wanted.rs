@@ -1,7 +1,7 @@
 //! What a person wants of the tracks that are laid by themselves. Nothing of it has to be said. It is
 //! asked for with buttons, about what is selected or the whole board, and kept in the project.
 
-use ecad_say::{code, Said, say, word};
+use ecad_say::{Said, Word, say, code, word};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Target, layer_title};
 use crate::drawing::Tool;
@@ -461,7 +461,7 @@ impl Wanted {
         let value = row.cut_right(52.0);
         let less = row.cut_right(24.0);
         ui.text(row, Side::Left, say!("At most"), body);
-        ui.text(value, Side::Center, &now.most.map_or("any".to_owned(), |n| n.to_string()), body);
+        ui.text(value, Side::Center, &now.most.map_or(say!("any"), |n| n.to_string().into()), body);
         if ui.button("fewer short vias", less, "−", false) {
             let most = now.most.map_or(Some(FEW), |n| Some(n.saturating_sub(1).max(1)));
             set(ShortVias { most, ..now.clone() });
@@ -791,7 +791,7 @@ impl Wanted {
                         .any(|n| n.eq_ignore_ascii_case(&w.0))
                 };
                 let way = self.wishes.ways.iter().find(|w| is_it(w)).map(|w| w.1);
-                let choices = [("down", Some(Way::Down)), ("across", Some(Way::Across)), ("freely", None)];
+                let choices = [(word!("down"), Some(Way::Down)), (word!("across"), Some(Way::Across)), (word!("freely"), None)];
                 // The name of the layer comes first where there is little room.
                 let wide = ((row.w - 80.0) / 3.0).clamp(44.0, WAY);
                 let frame = row.cut_right(3.0 * wide + 4.0).inset(0.0, 1.0);
@@ -799,7 +799,7 @@ impl Wanted {
                 let mut fields = frame.inset(2.0, 2.0);
                 for (label, choice) in choices {
                     let place = fields.cut_right(wide);
-                    let clicked = ui.button(&format!("way {name} {label}"), place, label, way == choice);
+                    let clicked = ui.button(&format!("way {name} {label}"), place, Word(label), way == choice);
                     if clicked && way != choice {
                         let mut wishes = self.wishes.clone();
                         wishes.ways.retain(|w| !is_it(w));

@@ -1,7 +1,7 @@
 //! Putting parts on a page: the window to choose a symbol or a footprint, and the part that
 //! hangs on the pointer.
 
-use ecad_say::{word, say, code, Said};
+use ecad_say::{word, Said, say, code};
 use crate::app::{App, Command, Wake};
 use crate::blocks::{Deed, to_use};
 use crate::document::{Document, Target};
@@ -1173,7 +1173,7 @@ impl App {
                 }
                 let known = shelf.known(&c.used, hit.at);
                 let plain = is_plain.then(|| crate::usual::plain_name(&known.id)).flatten();
-                let name = plain.as_ref().map_or(&*known.info.name, |n| n.english());
+                let name = plain.clone().unwrap_or_else(|| Said::name(known.info.name.clone()));
                 let says = crate::usual::told(&known.info.description);
                 let bare = says.is_empty() || says == name;
                 let mut inner = row.inset(12.0, if bare { 12.0 } else { 4.0 });
@@ -1187,7 +1187,7 @@ impl App {
                 ui.text(place, Side::Right, &note, text(theme::SMALL, theme::FAINT));
                 first.cut_right(12.0);
                 let title = text(theme::BODY, theme::TEXT).medium();
-                let wide = ui.text(first, Side::Left, name, title);
+                let wide = ui.text(first, Side::Left, &name, title);
                 if name != known.info.name && hit.value.is_none() {
                     // Its name in the library, for who looks for that.
                     first.cut_left(wide + 8.0);

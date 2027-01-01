@@ -1,7 +1,7 @@
 //! The tool for rows of vias: on both sides of a track, along a line, inside the board's edge, or all over an
 //! area. What it found lies on the board as a picture until one takes it.
 
-use ecad_say::{Said, Say, say, word};
+use ecad_say::{word, Say, say, Word, Said};
 use crate::app::{App, Wake};
 use crate::beside::{self, News};
 use crate::camera::Point;
@@ -408,7 +408,7 @@ impl App {
             return;
         };
         let mut pressed = None;
-        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), LABEL, "", "no rows") {
+        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), Word(LABEL), "", "no rows") {
             pressed = Some(Pressed::Close);
         }
         let title = rest.cut_top(theme::TOOL_TITLE).inset(theme::PADDING, 0.0);

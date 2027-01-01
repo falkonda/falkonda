@@ -1,6 +1,6 @@
 //! The start screen: a new board, drawings of those worked on last, and courses to learn it.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Say, say, Word, Said};
 use crate::app::{App, Command, Request};
 use crate::guide::Run;
 use crate::icons::Icon;
@@ -179,7 +179,7 @@ impl App {
         if self.line(keys, say!("Keys and names as in"), origin.name()) {
             click = Some(Click::Run(Command::Preferences));
         }
-        if self.line(colors, say!("Colours"), self.shade().name()) {
+        if self.line(colors, say!("Colours"), Word(self.shade().name())) {
             click = Some(Click::Run(Command::Colors));
         }
         if self.line(newer, say!("New versions"), self.newer_note()) {

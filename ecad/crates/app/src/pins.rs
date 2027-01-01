@@ -1,7 +1,7 @@
 //! Better pins for the processor: shows which nets could start nearer to where they go, changes the schematic and
 //! the board, and writes the pins down for the program.
 
-use ecad_say::{say, word, Said};
+use ecad_say::{word, Said, say};
 use crate::app::{App, Command, Request};
 use crate::input::Key;
 use crate::mini::Mini;
@@ -322,14 +322,14 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
     ui.scrolled("pins", area, |ui, mut inside| {
         let top = inside.y;
         inside.w -= 10.0;
-        let head = |ui: &mut Ui, inside: &mut Area, words: &str| {
+        let head = |ui: &mut Ui, inside: &mut Area, words: Said| {
             if inside.y > top {
                 inside.cut_top(10.0);
             }
             ui.text(inside.cut_top(22.0), Side::Left, words, text(theme::SMALL, theme::QUIET).semibold());
         };
         if !plan.moves.is_empty() {
-            head(ui, &mut inside, "THESE MOVE");
+            head(ui, &mut inside, say!("THESE MOVE"));
         }
         for m in &plan.moves {
             let label = say!("{}: {} instead of {}", m.net, m.to.1, m.from.1);
@@ -342,7 +342,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
         }
         let (sure, open): (Vec<_>, Vec<_>) = plan.stays.iter().partition(|s| s.sure);
         if !open.is_empty() {
-            head(ui, &mut inside, "THESE STAY, UNLESS YOU SAY ANY PIN WILL DO");
+            head(ui, &mut inside, say!("THESE STAY, UNLESS YOU SAY ANY PIN WILL DO"));
         }
         for s in open {
             let label = say!("{} on {}", s.net, s.pin.1);
@@ -362,7 +362,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
             }
         }
         if !sure.is_empty() {
-            head(ui, &mut inside, "THESE STAY");
+            head(ui, &mut inside, say!("THESE STAY"));
         }
         for s in sure {
             ui.text(inside.cut_top(20.0), Side::Left, &say!("{} on {}", s.net, s.pin.1), body);

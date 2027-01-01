@@ -13,7 +13,7 @@ use ecad_board::Board;
 use ecad_finish::{FACTORIES, Factory};
 use ecad_geom::{Pt, Rect};
 use ecad_schematic::Design;
-use ecad_say::{Said, say};
+use ecad_say::{say, Word, Said};
 use ecad_sexpr::NodeId;
 use ecad_thrift::{Done, Hint, No, Prices, What, look, prove};
 use std::collections::{HashMap, HashSet};
@@ -275,7 +275,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let quiet = text(theme::BODY, theme::QUIET);
         let head = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Cost.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, Word(crate::app::Command::Cost.name()), head);
         let words = say!("What makes this board and putting its parts on dearer than they have to be. What is changed here is \
                      checked and simulated first");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);

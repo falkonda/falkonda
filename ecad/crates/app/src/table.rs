@@ -1,6 +1,6 @@
 //! All parts of the schematic as a table. One types in it as in a spreadsheet, and every sheet follows.
 
-use ecad_say::{code, Said, Say, say};
+use ecad_say::{Say, Said, say, code};
 use crate::app::{App, Request};
 use crate::input::{Button, Key};
 use crate::line::Line;
@@ -686,7 +686,7 @@ impl App {
                         ui.frame(cell, theme::SMALL_RADIUS, theme::PRESSED, ui.light.fade(0.8));
                     }
                     match t.cell(l, c) {
-                        None => ui.text(inner, Side::Left, "different", text(theme::BODY, theme::FAINT)),
+                        None => ui.text(inner, Side::Left, say!("different"), text(theme::BODY, theme::FAINT)),
                         Some(words) if t.is_fitted(c) => {
                             let tick = Area { w: 20.0, ..inner };
                             if ui.check(&format!("fitted {l}"), tick, "", words == "yes") && can_change {

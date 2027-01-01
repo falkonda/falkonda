@@ -1,7 +1,7 @@
 //! The shape of the board: a few to choose from, with sizes one types. It is shown on the board
 //! before it is taken. A board that we made is made again in its new shape.
 
-use ecad_say::{say, word, Said};
+use ecad_say::{word, say, Word, Said};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -594,15 +594,15 @@ impl App {
         let now = s.form.map(|f| f.kind()).filter(|_| s.plan.is_none());
         let mut name = match &s.plan {
             Some(planned) => Said::name(planned.name.clone()),
-            None => now.map_or(say!("A shape of its own"), |k| k.name().into()),
+            None => now.map_or(say!("A shape of its own"), |k| Said::known(k.name())),
         };
         for kind in Kind::ALL {
             let place = row.cut_left(40.0).inset(1.0, 0.0);
-            if ui.icon_button(kind.name(), place, icon(kind), now == Some(kind)) {
+            if ui.icon_button(Word(kind.name()), place, icon(kind), now == Some(kind)) {
                 pressed = Some(Pressed::Kind(kind));
             }
             if ui.hovers(place) {
-                name = kind.name().into();
+                name = Said::known(kind.name());
             }
         }
         let place = row.cut_left(40.0).inset(1.0, 0.0);
@@ -646,7 +646,7 @@ impl App {
                 let mut row = rest.cut_top(theme::BUTTON + 2.0).inset(theme::PADDING, 1.0);
                 let place = row.cut_right(2.0 * FIELD + 18.0);
                 ui.text(row, Side::Left, say!("At the"), QUIET);
-                if ui.side_button("corner", place, corner.name()) {
+                if ui.side_button("corner", place, Word(corner.name())) {
                     pressed = Some(Pressed::Corner);
                 }
             }

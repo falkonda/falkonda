@@ -1,7 +1,7 @@
 //! Teardrops: tracks that get wider towards pads and vias. Switched on and off for the whole board or for what
 //! is selected, on a page of its own, and with a tick at one pad or via.
 
-use ecad_say::{word, say, Said};
+use ecad_say::{word, Said, Word, say};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::input::Key;
@@ -198,7 +198,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 20.0);
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::BODY, theme::QUIET));
-        self.ui.text(rest.cut_top(22.0), Side::Left, LABEL, text(theme::TITLE, theme::TEXT).semibold());
+        self.ui.text(rest.cut_top(22.0), Side::Left, Word(LABEL), text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(10.0);
         let about = say!("Tracks get wider towards pads and vias. So they don’t tear off there, and a hole that is drilled \
                      a little beside its place still meets them.");

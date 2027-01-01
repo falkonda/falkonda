@@ -1,7 +1,7 @@
 //! Preferences: how the app looks and how much of the computer it may use. They are kept in a
 //! small text file.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Say, Said, Word, say};
 use crate::app::{App, Request};
 use crate::catch::Catch;
 use crate::colors::Paints;
@@ -235,7 +235,7 @@ impl App {
         self.ui.text(row, Side::Left, say!("Language"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
-        let names = Unit::ALL.map(|u| (u.name().to_owned(), u));
+        let names = Unit::ALL.map(|u| (Word(u.name()), u));
         if let Some(unit) = self.one_of("units", row.cut_right(168.0), &names, new.unit) {
             new.unit = unit;
         }

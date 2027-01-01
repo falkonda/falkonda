@@ -1,7 +1,7 @@
 //! The parts that a person added: their own ones, and packs from others. Packs can be loaded whole
 //! for work without a network, and taken away. The own ones can be made into a pack for others.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Say, Said, say};
 use crate::add_parts::is_address;
 use crate::app::{App, Request};
 use crate::give::{self, Given, Giving};
@@ -353,7 +353,7 @@ impl Packs {
         let mut line = rest.cut_top(theme::BUTTON + 6.0).inset(0.0, 3.0);
         let button = line.cut_right(100.0);
         line.cut_right(GAP);
-        self.field(ui, line, Field::Address, "Address of a pack: https://…");
+        self.field(ui, line, Field::Address, say!("Address of a pack: https://…"));
         if ui.side_button("fetch pack", button, say!("Add")) {
             self.settle();
             *pressed = Some(Pressed::Fetch);

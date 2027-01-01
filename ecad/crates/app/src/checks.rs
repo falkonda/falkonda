@@ -1,7 +1,7 @@
 //! What is most likely wrong in a schematic, or on a board. It is looked for in the background
 //! after each change, and a click on it goes to the place.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::{App, Command};
 use crate::decided::{Decided, Verdicts};
 use crate::document::{Document, Goal, Target};
@@ -1362,8 +1362,8 @@ impl App {
                 let words = say!("There is no schematic next to this board, so nobody compared the two.");
                 says(ui, &mut y, &words, theme::QUIET);
             }
-            let missing: Vec<&str> = match pages {
-                None => ecad_drc::unchecked().map(OnBoard::title).collect(),
+            let missing: Vec<Said> = match pages {
+                None => ecad_drc::unchecked().map(|k| Kind::Board(k).title()).collect(),
                 Some(_) => Vec::new(),
             };
             let words = match missing.len() {
@@ -1375,7 +1375,7 @@ impl App {
                     let mut row = Area::new(at.x, y, at.w, STEP).inset(14.0, 0.0);
                     row.cut_left(16.0);
                     y += STEP;
-                    ui.text(row, Side::Left, title, small);
+                    ui.text(row, Side::Left, &title, small);
                 }
                 y += GAP;
             }

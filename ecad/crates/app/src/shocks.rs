@@ -1,7 +1,7 @@
 //! "Sparks and kicks": what a spark from a hand does at each plug and button, and the coils that are switched
 //! off. The worst comes first, with what helps, and a click shows it on the board and over time.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Word, Said};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::icons::Icon;
@@ -329,7 +329,7 @@ impl Shocks {
                     y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), &words, STEP, small) + GAP;
                 }
             }
-            y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), NO_LAB, STEP, small) + GAP;
+            y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), Word(NO_LAB), STEP, small) + GAP;
             y - at.y
         });
         self.found = found;

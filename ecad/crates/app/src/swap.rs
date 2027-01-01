@@ -1,7 +1,7 @@
 //! Swaps gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same: shows what would
 //! make the tracks short, changes the schematic and the board, and writes the pins of an FPGA down.
 
-use ecad_say::{word, say, Said};
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::input::Key;
@@ -330,7 +330,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
     ui.scrolled("swaps", area, |ui, mut inside| {
         let top = inside.y;
         inside.w -= 10.0;
-        let head = |ui: &mut Ui, inside: &mut Area, words: &str| {
+        let head = |ui: &mut Ui, inside: &mut Area, words: Said| {
             if inside.y > top {
                 inside.cut_top(10.0);
             }
@@ -341,7 +341,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
         // One that is kept stays in its row.
         wish.keep.iter().for_each(|k| _ = parts.entry(k).or_insert_with(|| Said::known(KEPT)));
         if !parts.is_empty() {
-            head(ui, &mut inside, "THESE MAY CHANGE");
+            head(ui, &mut inside, say!("THESE MAY CHANGE"));
         }
         for (part, what) in parts {
             let may = !wish.keep.contains(part);
@@ -374,7 +374,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
         let mut stays: BTreeMap<&str, Vec<Said>> = BTreeMap::new();
         plan.stays.iter().filter(is_new).for_each(|(what, why)| stays.entry(why).or_default().push(what.clone()));
         if !stays.is_empty() {
-            head(ui, &mut inside, "THESE STAY");
+            head(ui, &mut inside, say!("THESE STAY"));
         }
         for (why, what) in stays {
             for line in ui.wrapped(&Said::join(what, ", "), inside.w, 4, body) {
