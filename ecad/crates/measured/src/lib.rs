@@ -4,7 +4,6 @@
 
 pub mod beside;
 pub mod bus;
-pub mod cause;
 mod curve;
 pub mod line_up;
 mod open;

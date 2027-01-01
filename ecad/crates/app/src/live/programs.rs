@@ -1,5 +1,6 @@
 //! The processors of a running board: their programs, and the text that they write and read.
 
+use ecad_say::say;
 use super::{Live, Typed};
 use super::list::{GAP, STEP, head, hertz, note};
 use super::run::{Order, Worker};
@@ -9,7 +10,7 @@ use crate::input::Key;
 use crate::line::Line;
 use crate::theme;
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Doing, Tap, amps};
+use ecad_bench::{Doing, Tap, Wifi, amps};
 use std::path::PathBuf;
 
 /// So many lines of what a processor said are seen.
@@ -19,13 +20,15 @@ impl App {
     /// Takes a file with a program, plugs the board in if need be, and lets it run.
     pub(crate) fn take_program(&mut self, path: PathBuf) {
         if self.doc.is_none() {
-            return self.tell("Open the board first that this program is for.".into(), true);
+            return self.tell(say!("Open the board first that this program is for."), true);
         }
         let live = &mut self.live;
         let part = live.asks.take();
         live.programs.retain(|p| p.0 != part);
         live.programs.push((part.clone(), path.clone()));
-        if live.open {
+        if self.battery.open {
+            // That page runs it by itself.
+        } else if live.open {
             live.send(Order::Load(part, path));
         } else {
             self.plug_in_or_not();
@@ -44,6 +47,15 @@ impl App {
 }
 
 impl Live {
+    /// Those that were chosen by hand.
+    pub(crate) fn programs(&self) -> &[(Option<String>, PathBuf)] {
+        &self.programs
+    }
+
+    pub(crate) fn router(&self) -> &Wifi {
+        &self.wifi
+    }
+
     pub(crate) fn is_typing(&self) -> bool {
         self.open && self.typing.is_some()
     }
@@ -91,7 +103,7 @@ impl Live {
         if workers.is_empty() {
             return;
         }
-        head(ui, at, y, if workers.len() == 1 { "Program" } else { "Programs" });
+        head(ui, at, y, if workers.len() == 1 { say!("Program") } else { say!("Programs") });
         for w in &workers {
             self.worker(ui, doc, at, y, w);
         }
@@ -103,14 +115,14 @@ impl Live {
         let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
         let state = match &w.is.does {
-            Doing::Nothing => "No program".to_owned(),
-            Doing::Held => "Held in reset".to_owned(),
-            Doing::Learns(done) => format!("Gets its files, {done} %"),
-            Doing::Runs => format!("Runs at {}", hertz(w.is.hertz)),
-            Doing::Sleeps => "Sleeps".to_owned(),
-            Doing::Other => "Waits for BOOT0".to_owned(),
-            Doing::Waits(pin) => format!("Waits for {pin}"),
-            Doing::Lost(_) => "Failed".to_owned(),
+            Doing::Nothing => say!("No program"),
+            Doing::Held => say!("Held in reset"),
+            Doing::Learns(done) => say!("Gets its files, {done} %"),
+            Doing::Runs => say!("Runs at {}", hertz(w.is.hertz)),
+            Doing::Sleeps => say!("Sleeps"),
+            Doing::Other => say!("Waits for BOOT0"),
+            Doing::Waits(pin) => say!("Waits for {pin}"),
+            Doing::Lost(_) => say!("Failed"),
         };
         ui.text(row.cut_right(110.0), Side::Right, &state, small);
         let used = ui.text(row, Side::Left, &name, text(theme::BODY, theme::TEXT));
@@ -119,53 +131,53 @@ impl Live {
         if w.is.takes.seconds > 0.0 {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW;
-            ui.text(row.cut_right(170.0), Side::Right, &format!("at most {}", amps(w.is.takes.most)), small);
-            ui.text(row, Side::Left, &format!("Takes {}", amps(w.amps)), text(theme::SMALL, theme::TEXT));
+            ui.text(row.cut_right(170.0), Side::Right, &say!("at most {}", amps(w.is.takes.most)), small);
+            ui.text(row, Side::Left, &say!("Takes {}", amps(w.amps)), text(theme::SMALL, theme::TEXT));
         }
 
         if let Some(trouble) = &w.trouble {
             note(ui, at, y, trouble);
         } else if let Doing::Lost(why) = &w.is.does {
-            let words = format!(
+            let words = say!(
                 "{why}. The program may have a mistake, be damaged, or be made for another processor."
             );
             note(ui, at, y, &words);
         } else if w.is.does == Doing::Other {
-            let words = "Its pin BOOT0 is high, so it waits for a new program over its serial port \
-                         and doesn't run this one. Set the jumper at BOOT0 to low, then press reset.";
+            let words = say!("Its pin BOOT0 is high, so it waits for a new program over its serial port \
+                         and doesn't run this one. Set the jumper at BOOT0 to low, then press reset.");
             note(ui, at, y, words);
         } else if let Doing::Waits(pin) = w.is.does {
             let button = if w.is.name == "RP2040" { "BOOTSEL" } else { "BOOT" };
-            let words = format!(
+            let words = say!(
                 "Its pin {pin} was low when it started, so it waits for a new program over \
                  a cable. Let go of the button {button}, then press reset."
             );
             note(ui, at, y, &words);
         } else if w.file.is_none() {
             let words = if w.is.name == "RP2040" {
-                "Drop its program on the window, as .py, .uf2 or .elf. One in the folder of the \
-                 project is taken by itself, and again whenever you save or build it anew."
+                say!("Drop its program on the window, as .py, .uf2 or .elf. One in the folder of the \
+                 project is taken by itself, and again whenever you save or build it anew.")
             } else if w.is.name.starts_with("nRF") {
-                "Drop its program on the window, as .hex, .uf2, .elf or .bin, or as .py for the nRF52840 and \
-                 nRF52832. One in the folder of the project is taken by itself, and again whenever you change it."
+                say!("Drop its program on the window, as .hex, .uf2, .elf or .bin, or as .py for the nRF52840 and \
+                 nRF52832. One in the folder of the project is taken by itself, and again whenever you change it.")
             } else if w.python.is_some() {
-                "Drop its program on the window, as .py, .elf or .bin. One in the folder of the \
-                 project is taken by itself, and again whenever you save or build it anew."
+                say!("Drop its program on the window, as .py, .elf or .bin. One in the folder of the \
+                 project is taken by itself, and again whenever you save or build it anew.")
             } else {
-                "Drop its program on the window, as .hex, .elf or .bin. One in the folder of the \
-                 project is taken by itself, and again whenever you build it anew."
+                say!("Drop its program on the window, as .hex, .elf or .bin. One in the folder of the \
+                 project is taken by itself, and again whenever you build it anew.")
             };
             note(ui, at, y, words);
         }
         if let Some(python) = w.python {
             let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
             *y += theme::BUTTON + GAP;
-            self.mark(ui, format!("python for {name}"), row);
+            self.mark(ui, say!("python for {name}"), row);
             let megabytes = python.size as f64 / 1e6;
             let words = match (w.is_loading, python.kept_here()) {
-                (true, _) => "Loading MicroPython ...".to_owned(),
-                (_, true) => "Start MicroPython".to_owned(),
-                _ => format!("Load MicroPython {}, {megabytes:.0} MB", python.version),
+                (true, _) => say!("Loading MicroPython ..."),
+                (_, true) => say!("Start MicroPython"),
+                _ => say!("Load MicroPython {}, {megabytes:.0} MB", python.version),
             };
             if ui.side_button(&format!("python {name}"), row, &words) && !w.is_loading {
                 self.send(Order::Python(w.is.part));
@@ -174,16 +186,16 @@ impl Live {
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
         let choose = if w.file.is_some() { row.cut_left(row.w / 2.0 - 3.0) } else { row };
-        self.mark(ui, format!("choose for {name}"), choose);
-        if ui.side_button(&format!("choose {name}"), choose, "Choose a program") {
+        self.mark(ui, say!("choose for {name}"), choose);
+        if ui.side_button(&format!("choose {name}"), choose, say!("Choose a program")) {
             (self.asks, self.wants_file) = (Some(name.clone()), true);
         }
         if w.file.is_none() {
             return;
         }
         row.cut_left(6.0);
-        self.mark(ui, format!("restart {name}"), row);
-        if ui.side_button(&format!("restart {name}"), row, "Start again") {
+        self.mark(ui, say!("restart {name}"), row);
+        if ui.side_button(&format!("restart {name}"), row, say!("Start again")) {
             self.send(Order::Restart(w.is.part));
         }
         self.talk(ui, at, y, w, &name);
@@ -206,7 +218,7 @@ impl Live {
         }
         let field = Area { y: *y, h: theme::BUTTON, ..place };
         *y += theme::BUTTON + GAP;
-        self.mark(ui, format!("say to {name}"), field);
+        self.mark(ui, say!("say to {name}"), field);
         let r = ui.sense(id(("say", name)), field);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == Typed::Say(w.is.part));
         let edge = if is_now { ui.light } else { theme::CONTROL };
@@ -220,9 +232,9 @@ impl Live {
             return;
         }
         let words = if w.is_python {
-            format!("Type Python to {name}. Ctrl+C stops its program")
+            say!("Type Python to {name}. Ctrl+C stops its program")
         } else {
-            format!("Type to the serial port of {name}")
+            say!("Type to the serial port of {name}")
         };
         ui.text(inner, Side::Left, &words, text(theme::SMALL, theme::QUIET));
         if r.clicked {

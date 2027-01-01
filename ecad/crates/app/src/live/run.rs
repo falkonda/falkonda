@@ -1,6 +1,7 @@
 //! The running board on a thread of its own: it keeps up with the clock at the wall, takes what
 //! hands do, and tells what is seen some sixty times a second.
 
+use ecad_say::{Said, say};
 use super::glass::Felt;
 use super::scope::{SPAN, Seen, Track};
 use super::phone::Phone;
@@ -122,7 +123,7 @@ pub struct Worker {
     /// The name of the file that its program is from.
     pub file: Option<String>,
     /// Why the last file was no good.
-    pub trouble: Option<String>,
+    pub trouble: Option<Said>,
     /// MicroPython can be loaded for it, because its program needs it or it has none.
     pub python: Option<&'static Python>,
     pub is_loading: bool,
@@ -186,7 +187,7 @@ pub struct Shown {
     /// The sensors beside the chips that look for others over Bluetooth.
     pub sensors: Vec<Sensor>,
     /// Why it stopped.
-    pub trouble: Option<String>,
+    pub trouble: Option<Said>,
 }
 
 impl Shown {
@@ -241,7 +242,7 @@ impl Table {
             let out = Out { last: own, wake };
             match pool.install(|| Runner::new(start)) {
                 Ok(mut runner) => runner.go_on(pace, &heard, &out),
-                Err(trouble) => out.tell(Shown { trouble: Some(trouble), ..Shown::default() }),
+                Err(trouble) => out.tell(Shown { trouble: Some(trouble.into()), ..Shown::default() }),
             }
         });
         Table { orders, last, thread }
@@ -341,7 +342,7 @@ struct Runner {
     /// When buttons were pressed, and which are let go again since.
     pressed: Vec<(usize, Instant, bool)>,
     /// MicroPython on its way, for a processor.
-    loading: Vec<(u32, JoinHandle<Result<(), String>>)>,
+    loading: Vec<(u32, JoinHandle<Result<(), Said>>)>,
     sounds: Vec<Sounding>,
     /// Comes with the first sound.
     player: Option<Player>,
@@ -484,7 +485,7 @@ impl Runner {
                 speed = if paced.1 > 0.0 { (paced.2 / paced.1).min(1.0) } else { 1.0 };
                 paced = (0.0, 0.0, 0.0);
             }
-            let shown = Shown { speed, trouble: result.err(), ..self.shown(pace) };
+            let shown = Shown { speed, trouble: result.err().map(Said::from), ..self.shown(pace) };
             let is_over = shown.trouble.is_some();
             let is_new = told.as_ref().is_none_or(|(when, last)| {
                 !shown.looks_like(last) || pace > 0.0 && when.elapsed().as_secs_f64() > CLOCK
@@ -570,10 +571,10 @@ impl Runner {
             let w = &mut self.workers[at];
             (w.trouble, w.python) = match result {
                 Ok(()) => (None, None),
-                Err(Lack::Other(why)) => (Some(why), None),
+                Err(Lack::Other(why)) => (Some(Said::from(why)), None),
                 Err(Lack::Python(python)) => {
-                    let name = name.as_deref().unwrap_or("The program");
-                    (Some(format!("{name} is written in Python, and that needs MicroPython.")), Some(python))
+                    let name = name.as_deref().map_or(say!("The program"), |n| Said::name(n.to_owned()));
+                    (Some(say!("{name} is written in Python, and that needs MicroPython.")), Some(python))
                 }
             };
             if is_good {
@@ -590,7 +591,7 @@ impl Runner {
         let Some(w) = self.workers.iter_mut().find(|w| w.is.part == part) else { return };
         let Some(python) = w.python.filter(|_| !w.is_loading) else { return };
         w.is_loading = true;
-        let load = || python.fetch().map(drop).map_err(|e| e.to_string());
+        let load = || python.fetch().map(drop).map_err(|e| Said::from(e.to_string()));
         self.loading.push((part, std::thread::spawn(load)));
     }
 
@@ -600,7 +601,7 @@ impl Runner {
         for (part, done) in self.loading.extract_if(.., is_there).collect::<Vec<_>>() {
             let Some(at) = self.workers.iter().position(|w| w.is.part == part) else { continue };
             self.workers[at].is_loading = false;
-            let result = done.join().unwrap_or_else(|_| Err("MicroPython can't be loaded.".into()));
+            let result = done.join().unwrap_or_else(|_| Err(say!("MicroPython can't be loaded.")));
             if let Err(why) = result {
                 self.workers[at].trouble = Some(why);
                 continue;

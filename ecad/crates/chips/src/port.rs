@@ -286,8 +286,8 @@ impl Talks for Expander {
         let command = self.command;
         let byte = match self.place() {
             Some((own, shift)) => (*own >> shift) as u8,
-            None if command == if is_wide { 0x4C } else { 0x46 } => {
-                ((self.level ^ self.seen) & self.is_input & !self.mute) as u8
+            None if if is_wide { matches!(command, 0x4C | 0x4D) } else { command == 0x46 } => {
+                (((self.level ^ self.seen) & self.is_input & !self.mute) >> shift) as u8
             }
             None => self.others[usize::from(command & 15)],
         };
@@ -366,6 +366,8 @@ const OUTPUT: usize = 10;
 struct Mcp {
     /// One or two times 8 pins.
     halves: usize,
+    /// Its pins only pull down.
+    is_open: bool,
     straps: u8,
     is_on: bool,
     level: [u8; 2],
@@ -383,6 +385,7 @@ impl Mcp {
         let is_small = name.contains("008") || name.contains("009") || name.to_uppercase().contains("S08");
         let mut new = Mcp {
             halves: if is_small { 1 } else { 2 },
+            is_open: ["23018", "23009"].iter().any(|n| name.contains(n)),
             straps: 0,
             is_on: false,
             level: [0; 2],
@@ -492,7 +495,7 @@ impl Mcp {
                 let has = |bits: u8| bits >> k & 1 != 0;
                 let to = match () {
                     () if !self.is_on => Drive::Off,
-                    () if !has(r[INPUT]) => Drive::of(has(r[OUTPUT])),
+                    () if !has(r[INPUT]) && !(self.is_open && has(r[OUTPUT])) => Drive::of(has(r[OUTPUT])),
                     () if has(r[PULLS]) => Drive::Weak,
                     () => Drive::Off,
                 };
@@ -669,6 +672,20 @@ mod tests {
         assert_eq!(line.drive(ALARM), Drive::Low);
         assert_eq!(line.read(0x20, &[0], 1), [4]);
         assert_eq!(line.drive(ALARM), Drive::Off);
+    }
+
+    #[test]
+    fn halves_and_open_pins_as_the_makers_have_them() {
+        // What rang in the second half stands in the second byte.
+        let mut line = Line::new("PCAL6416APW");
+        line.write(0x20, &[0x4B, 0xFB]);
+        line.edge(FIRST + 10, true);
+        assert_eq!(line.read(0x20, &[0x4C], 2), [0, 4]);
+        // This one only pulls down.
+        let mut line = Line::new("MCP23018-E/SO");
+        line.write(0x20, &[0x00, 0x00]);
+        line.write(0x20, &[0x12, 0x01]);
+        assert_eq!((line.drive(FIRST), line.drive(FIRST + 1)), (Drive::Off, Drive::Low));
     }
 
     #[test]

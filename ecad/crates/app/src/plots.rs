@@ -6,12 +6,16 @@ use crate::app::{App, Command};
 use crate::chart::Along;
 use crate::document::{Document, Target};
 use crate::line::Line;
+use crate::maker::Maker;
 use crate::theme::{self, Over};
 use crate::ui::{Area, Side, text};
-use ecad_board::NetId;
+use ecad_advice::Advisor;
+use ecad_board::{Board, NetId};
 use ecad_geom::Rect;
+use ecad_rules::Rules;
 use ecad_schematic::{Item, Nets};
-use ecad_simulate::{Also, Ask, Case, Drive, Found, Unit, Vary, View, node_name, value};
+use ecad_shape::Places;
+use ecad_simulate::{Also, Ask, Case, Drive, Found, Laid, OnBoard, Unit, Vary, View, node_name, value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -47,7 +51,25 @@ struct Running {
     stop: Arc<AtomicBool>,
     /// Of a thousand.
     done: Arc<AtomicU32>,
-    result: Receiver<Result<Found, String>>,
+    result: Receiver<News>,
+    /// The circuit alone is there, and its board is still to come.
+    is_half: bool,
+}
+
+/// What the background says: first what the circuit does, then the same with the copper of its board.
+enum News {
+    Found(Box<Result<Found, String>>),
+    Laid(Arc<Laid>, Box<Result<OnBoard, String>>),
+}
+
+/// The board that belongs to the schematic, for the circuit.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Beside {
+    #[default]
+    None,
+    /// There are no tracks on it yet.
+    Bare,
+    Laid,
 }
 
 impl Drop for Running {
@@ -82,12 +104,34 @@ pub struct Plots {
     /// The selected part, if it has a value that can be another one.
     pub(crate) picked_part: Option<String>,
     pub(crate) picked_net: Option<String>,
+    /// Whether the copper of the board counts as well, if somebody said so. Else it does once there is some.
+    pub(crate) with_board: Option<bool>,
+    pub(crate) beside: Beside,
+    /// The board of the last answer, or of the one that is on its way.
+    board: Weak<Board>,
+    laid: Option<Arc<Laid>>,
+    /// The file of a maker that is looked at for a part.
+    pub(crate) maker: Option<Maker>,
+    /// The part that a file is being chosen for.
+    pub(crate) wants_model: Option<String>,
+    /// The selected part, the state of the schematic, and the file with the model of the part.
+    pub(crate) models: Option<(Option<String>, usize, Option<String>)>,
 }
 
 impl Plots {
     /// Whether the answer for the schematic that is shown is still to come.
     pub fn is_busy(&self) -> bool {
         self.running.is_some()
+    }
+
+    /// Whether the circuit is shown beside the same circuit on its board.
+    pub(crate) fn sees_board(&self) -> bool {
+        self.beside == Beside::Laid && self.with_board != Some(false) && self.ask.also == Also::Nothing
+    }
+
+    /// Whether only the copper of the board is still to come.
+    pub(crate) fn waits_for_board(&self) -> bool {
+        self.running.as_ref().is_some_and(|r| r.is_half)
     }
 
     pub fn found(&self) -> Option<&Found> {
@@ -109,7 +153,7 @@ impl Plots {
     }
 
     pub(crate) fn is_typing(&self) -> bool {
-        self.open && self.typing.is_some()
+        self.open && (self.typing.is_some() || self.maker.as_ref().is_some_and(Maker::is_typing))
     }
 
     pub(crate) fn done(&self) -> Option<f32> {
@@ -240,6 +284,14 @@ impl Plots {
         }
     }
 
+    fn take_board(&mut self, laid: Arc<Laid>, on_board: Result<OnBoard, String>) {
+        self.running = None;
+        self.laid = Some(laid);
+        if let Some(f) = &mut self.found {
+            f.on_board = Some(on_board);
+        }
+    }
+
     fn take(&mut self, answer: Result<Found, String>) {
         match answer {
             Ok(found) => {
@@ -293,7 +345,7 @@ impl App {
             self.scripts.hide();
         } else {
             self.plots.running = None;
-            (self.plots.typing, self.plots.asked) = (None, None);
+            (self.plots.typing, self.plots.asked, self.plots.maker) = (None, None, None);
         }
         if was_whole && self.shows_plots() {
             self.see_circuit();
@@ -344,21 +396,43 @@ impl App {
             return;
         }
         self.look_at_selected();
+        self.look_at_model();
         let answer = self.plots.running.as_ref().map(|r| r.result.try_recv());
         match answer {
             Some(Err(TryRecvError::Disconnected)) => {
                 self.plots.running = None;
                 self.plots.take(Err("the simulation stopped because of a fault in this program".to_owned()));
             }
-            Some(Ok(answer)) => {
-                self.plots.running = None;
-                self.plots.take(answer);
+            Some(Ok(News::Found(answer))) => {
+                let next = self.plots.running.as_ref().and_then(|r| r.result.try_recv().ok());
+                let goes_on = self.plots.board.strong_count() > 0 && answer.as_ref().as_ref().is_ok_and(|f| f.trouble.is_none());
+                match self.plots.running.as_mut().filter(|_| goes_on) {
+                    Some(r) => (r.is_half, _) = (true, r.done.store(0, Ordering::Relaxed)),
+                    None => self.plots.running = None,
+                }
+                self.plots.take(*answer);
+                if let Some(News::Laid(laid, on_board)) = next {
+                    self.plots.take_board(laid, *on_board);
+                }
             }
+            Some(Ok(News::Laid(laid, on_board))) => self.plots.take_board(laid, *on_board),
             Some(Err(TryRecvError::Empty)) | None => {}
         }
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
+        let board = self.other.as_ref().map(|o| &o.doc).filter(|d| !d.is_schematic()).map(|d| &d.board);
+        self.plots.beside = match board {
+            None => Beside::None,
+            Some(b) if b.tracks.is_empty() && b.zones.iter().all(|z| z.fills.is_empty()) => Beside::Bare,
+            Some(_) => Beside::Laid,
+        };
+        let board = board.filter(|_| self.plots.sees_board()).cloned();
         let of = &self.plots;
-        let is_same = std::ptr::eq(of.nets.as_ptr(), Arc::as_ptr(&pages.nets)) && of.asked.as_ref() == Some(&of.ask);
+        let is_board = |b: &Arc<Board>| std::ptr::eq(of.board.as_ptr(), Arc::as_ptr(b));
+        let has_board = match &board {
+            Some(b) => is_board(b),
+            None => true,
+        };
+        let is_same = has_board && std::ptr::eq(of.nets.as_ptr(), Arc::as_ptr(&pages.nets)) && of.asked.as_ref() == Some(&of.ask);
         // A signal that was not kept has to be looked for again.
         let lacks = |s: &String| of.found.as_ref().is_some_and(|f| f.all.contains(s) && !f.has.contains(s));
         let is_there = of.running.is_some() || !of.looked_at().any(lacks);
@@ -370,25 +444,55 @@ impl App {
         let (send, result) = channel();
         let (stop, done) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU32::new(0)));
         let wake = self.wake.clone();
+        // What was worked out about the copper holds while neither the board nor the pins change.
+        let laid = self.plots.laid.clone().filter(|_| board.as_ref().is_some_and(is_board));
+        let older = self.guide.advisor();
+        self.plots.board = board.as_ref().map(Arc::downgrade).unwrap_or_default();
         self.plots.nets = Arc::downgrade(&nets);
         self.plots.names = nets.all.iter().map(|n| (node_name(&n.name), n.name.clone())).collect();
         self.plots.asked = Some(ask.clone());
         // The one before stops as it is let go.
-        self.plots.running = Some(Running { stop: stop.clone(), done: done.clone(), result });
+        self.plots.running = Some(Running { stop: stop.clone(), done: done.clone(), result, is_half: false });
         self.compute.pool.spawn(move || {
             let progress = |part: f64| {
                 done.store((1000.0 * part) as u32, Ordering::Relaxed);
                 !stop.load(Ordering::Relaxed)
             };
             let found = Found::of(&design, &nets, &ask, &wanted, ecad_intent::volts, &progress);
-            if send.send(found).is_ok() {
+            let half = board.filter(|_| found.as_ref().is_ok_and(|f| f.trouble.is_none())).zip(found.as_ref().ok().cloned());
+            let laid = laid.filter(|l| half.as_ref().is_some_and(|h| l.is_for(&h.1.feet())));
+            let mut found = Some(found);
+            // The copper takes a while. Without it, both answers come at once.
+            if laid.is_none() || half.is_none() {
+                if send.send(News::Found(Box::new(found.take().unwrap_or(Err(String::new()))))).is_err() {
+                    return;
+                }
+                wake();
+            }
+            let Some((board, mut half)) = half else { return };
+            let laid = laid.unwrap_or_else(|| {
+                let feet = half.feet();
+                let own = Board::clone(&board);
+                let rules = Rules::load(&own, &Places::new(&own));
+                let advisor = match older {
+                    Some(a) => a.again(&own, &rules),
+                    None => Advisor::new(&own, &rules),
+                };
+                Arc::new(Laid::of(&own, &advisor, feet))
+            });
+            drop(board);
+            // At rest all of them are in the lists.
+            let wanted = if half.view == View::Rest { half.all.clone() } else { wanted };
+            half.lay(&design, &laid, &wanted, &progress);
+            let on_board = half.on_board.take().unwrap_or_else(|| Err("nothing was found".to_owned()));
+            if found.is_none_or(|f| send.send(News::Found(Box::new(f))).is_ok()) && send.send(News::Laid(laid, Box::new(on_board))).is_ok() {
                 wake();
             }
         });
     }
 
     /// What is selected on the page, as signals.
-    fn look_at_selected(&mut self) {
+    pub(crate) fn look_at_selected(&mut self) {
         let Some(doc) = &self.doc else { return };
         let Some(pages) = &doc.pages else { return };
         let (mut picked, mut part_name, mut net_name) = (Vec::new(), None, None);

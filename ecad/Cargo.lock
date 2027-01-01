@@ -1001,8 +1001,10 @@ dependencies = [
  "ecad-geom",
  "ecad-gerber",
  "ecad-guide",
+ "ecad-hand",
  "ecad-heat",
  "ecad-helper",
+ "ecad-ibis",
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
@@ -1039,6 +1041,8 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-save",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-script",
@@ -1228,6 +1232,7 @@ dependencies = [
  "ecad-edit",
  "ecad-fill",
  "ecad-geom",
+ "ecad-guide",
  "ecad-helper",
  "ecad-intent",
  "ecad-library",
@@ -1237,6 +1242,7 @@ dependencies = [
  "ecad-repeat",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -1299,6 +1305,7 @@ dependencies = [
  "ecad-advice",
  "ecad-board",
  "ecad-geom",
+ "ecad-ibis",
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
@@ -1307,6 +1314,7 @@ dependencies = [
  "ecad-signal",
  "ecad-wave",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]
@@ -1324,6 +1332,7 @@ dependencies = [
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -1370,8 +1379,10 @@ dependencies = [
  "ecad-geom",
  "ecad-gerber",
  "ecad-guide",
+ "ecad-hand",
  "ecad-heat",
  "ecad-helper",
+ "ecad-ibis",
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
@@ -1405,6 +1416,7 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-script",
@@ -1441,6 +1453,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-library",
  "ecad-parts",
+ "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
  "sha2 0.10.9",
@@ -1476,6 +1489,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -1582,10 +1596,12 @@ dependencies = [
  "ecad-geom",
  "ecad-paper",
  "ecad-poly",
+ "ecad-save",
  "ecad-scene",
  "ecad-shape",
  "ecad-space",
  "ecad-stackup",
+ "rayon",
  "serde",
  "serde_json",
 ]
@@ -1627,6 +1643,7 @@ name = "ecad-earlier"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-save",
  "flate2",
 ]
 
@@ -1668,10 +1685,14 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-poly",
+ "ecad-product",
  "ecad-roles",
+ "ecad-rules",
+ "ecad-save",
  "ecad-solid",
  "ecad-space",
  "ecad-step",
+ "ecad-together",
  "rayon",
  "serde_json",
 ]
@@ -1730,6 +1751,7 @@ dependencies = [
  "ecad-connect",
  "ecad-flex",
  "ecad-geom",
+ "ecad-library",
  "ecad-poly",
  "ecad-project",
  "ecad-rules",
@@ -1808,6 +1830,7 @@ dependencies = [
  "ecad-repeat",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
@@ -1848,9 +1871,12 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geom",
  "ecad-gerber",
  "ecad-import",
  "ecad-pads",
+ "ecad-pcad",
+ "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -1894,6 +1920,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-hand"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-drawing",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-paper",
+ "ecad-scene",
+ "ecad-shape",
+ "ecad-space",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-harm"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-connect",
+ "ecad-datasheet",
+ "ecad-draft",
+ "ecad-drawing",
+ "ecad-drc",
+ "ecad-enclosure",
+ "ecad-erc",
+ "ecad-formats",
+ "ecad-library",
+ "ecad-mcu",
+ "ecad-migrate",
+ "ecad-outline",
+ "ecad-parts",
+ "ecad-product",
+ "ecad-project",
+ "ecad-remarks",
+ "ecad-rules",
+ "ecad-scene",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-shops",
+ "ecad-solid",
+ "ecad-spice",
+ "ecad-table",
+ "ecad-wave",
+ "flate2",
+ "zip",
+]
+
+[[package]]
 name = "ecad-heat"
 version = "0.2.0"
 dependencies = [
@@ -1927,6 +2005,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-ibis"
+version = "0.2.0"
+dependencies = [
+ "ecad-sim",
+ "ecad-wave",
+ "zip",
+]
+
+[[package]]
 name = "ecad-import"
 version = "0.2.0"
 dependencies = [
@@ -1934,6 +2021,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-project",
+ "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-solid",
@@ -1984,6 +2072,7 @@ dependencies = [
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -2022,6 +2111,7 @@ name = "ecad-link"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-save",
  "serde_json",
  "uuid",
 ]
@@ -2041,6 +2131,7 @@ dependencies = [
  "ecad-product",
  "ecad-project",
  "ecad-roles",
+ "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -2065,7 +2156,6 @@ dependencies = [
 name = "ecad-measured"
 version = "0.2.0"
 dependencies = [
- "ecad-simulate",
  "flate2",
  "rayon",
  "zip",
@@ -2219,6 +2309,7 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-poly",
+ "ecad-save",
  "ecad-sexpr",
  "ecad-shape",
  "serde_json",
@@ -2245,9 +2336,20 @@ dependencies = [
  "ecad-formats",
  "ecad-library",
  "ecad-project",
+ "ecad-save",
  "ecad-sexpr",
  "flate2",
  "zip",
+]
+
+[[package]]
+name = "ecad-pcad"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
 ]
 
 [[package]]
@@ -2312,6 +2414,7 @@ dependencies = [
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -2326,6 +2429,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-geom",
+ "ecad-save",
  "ecad-sexpr",
  "image",
  "jiff",
@@ -2357,6 +2461,7 @@ dependencies = [
  "ecad-edit",
  "ecad-fab",
  "ecad-geom",
+ "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",
@@ -2405,6 +2510,7 @@ version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "base64",
+ "ecad-save",
  "lzma-rust2",
  "serde_json",
  "sha2 0.10.9",
@@ -2497,6 +2603,25 @@ dependencies = [
  "fancy-regex",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-save"
+version = "0.2.0"
+dependencies = [
+ "ecad-save",
+]
+
+[[package]]
+name = "ecad-say"
+version = "0.2.0"
+dependencies = [
+ "ecad-say-macro",
+ "proc-macro2",
+]
+
+[[package]]
+name = "ecad-say-macro"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-scene"
@@ -2604,10 +2729,22 @@ name = "ecad-simulate"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-advice",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-copper",
+ "ecad-geom",
+ "ecad-ibis",
+ "ecad-intent",
  "ecad-library",
+ "ecad-measured",
  "ecad-project",
  "ecad-roles",
+ "ecad-rules",
  "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
  "ecad-sim",
  "ecad-spice",
  "ecad-text",
@@ -2653,6 +2790,7 @@ dependencies = [
  "ecad-board",
  "ecad-casing",
  "ecad-compute",
+ "ecad-edit",
  "ecad-flex",
  "ecad-geom",
  "ecad-library",
@@ -2751,6 +2889,7 @@ dependencies = [
  "ecad-library",
  "ecad-merge",
  "ecad-parts",
+ "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",
@@ -3329,6 +3468,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glob"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+
+[[package]]
 name = "glow"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3866,6 +4011,16 @@ dependencies = [
  "libc",
  "plain",
  "redox_syscall 0.9.5",
+]
+
+[[package]]
+name = "libwebp-sys"
+version = "0.9.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733"
+dependencies = [
+ "cc",
+ "glob",
 ]
 
 [[package]]
@@ -6551,6 +6706,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "webp"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c071456adef4aca59bf6a583c46b90ff5eb0b4f758fc347cea81290288f37ce1"
+dependencies = [
+ "libwebp-sys",
+]
+
+[[package]]
 name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7164,9 +7328,11 @@ dependencies = [
  "ecad-sexpr",
  "ecad-solid",
  "ecad-standard",
+ "image",
  "rayon",
  "resvg",
  "serde_json",
+ "webp",
  "zstd",
 ]
 

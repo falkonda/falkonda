@@ -823,7 +823,7 @@ impl PadDesk {
     pub fn new_scene(&mut self) -> Option<&Scene> {
         let open = self.open.as_mut().filter(|o| o.is_fresh)?;
         open.is_fresh = false;
-        open.trial.as_ref().map(|t| &t.1).or(open.seen.as_ref()).map(|s| &s.doc.scene)
+        open.trial.as_ref().map(|t| &t.1).or(open.seen.as_ref()).map(|s| &*s.doc.scene)
     }
 
     /// How the picture is shown, with so many pixels for a point.
@@ -843,7 +843,7 @@ impl PadDesk {
             (m[0] + off(corner[0], a.x, a.w, width)).round() as i32,
             (m[1] + off(corner[1], a.y, a.h, height)).round() as i32,
         );
-        let view = View { center, scale: k, flipped: false, width, height, thinnest: 1.0 };
+        let view = View { center, scale: k, flipped: false, turns: 0, width, height, thinnest: 1.0 };
         let paints = seen.doc.paints(false);
         let paints = paints.iter().map(|p| Paint { color: theme::paint(p.surface), ..*p }).collect();
         Some(gpu::Sample { view, corner, paints })
@@ -1988,7 +1988,7 @@ impl App {
         let added = match store.add(&found, same) {
             Ok(added) => added.into_iter().next(),
             Err(e) => {
-                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e)));
+                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
                 return;
             }
         };

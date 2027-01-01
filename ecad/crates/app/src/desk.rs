@@ -31,6 +31,7 @@ pub enum Call {
     SaveTable(PathBuf),
     SaveFaults(PathBuf),
     SaveAges(PathBuf),
+    SaveBattery(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -149,6 +150,7 @@ impl Desk {
         app.set_prefs(prefs::load());
         app.collection = Some(ecad_collection::ADDRESS.to_owned());
         film::ask_system(app.wants_calm.clone());
+        app.asks_system = true;
         app.kept = Kept::load();
         if let Some(file) = recent::own_file("scripts.json", "XDG_STATE_HOME", ".local/state") {
             app.scripts.load(file);
@@ -245,6 +247,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveAges(path));
             }
+            Call::SaveBattery(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveBattery(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -314,6 +320,17 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The model that the maker offers")
+                        .add_filter("Models for SPICE", &crate::maker::endings())
+                        .add_filter("All files", &["*"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseDrawing(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A drawing of the case or the board")
@@ -334,6 +351,16 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseBody(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("A 3D model for the board")
+                        .add_filter("3D models", &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseMeasured(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A file of a network analyzer")
@@ -341,6 +368,16 @@ impl Desk {
                             "Touchstone",
                             &["s1p", "s2p", "s4p", "ts", "S1P", "S2P", "S4P"],
                         );
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseSignalModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The signal model of a chip")
+                        .add_filter("IBIS files and archives", &["ibs", "IBS", "zip", "ZIP"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -404,6 +441,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");
                     let dialog = dialog.set_file_name(format!("{name}-ageing.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveAges));
+                }
+                Request::NameBattery(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what empties the battery");
+                    let dialog = dialog.set_file_name(format!("{name}-battery.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveBattery));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),
@@ -620,6 +662,8 @@ pub fn translate(event: WindowEvent) -> Option<Event> {
                 MouseButton::Left => input::Button::Left,
                 MouseButton::Middle => input::Button::Middle,
                 MouseButton::Right => input::Button::Right,
+                MouseButton::Back => input::Button::Back,
+                MouseButton::Forward => input::Button::Forward,
                 _ => return None,
             };
             match state {

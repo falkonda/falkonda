@@ -93,7 +93,7 @@ impl Sketch {
                     let (mut a, mut b) = (0.0, r.min(200.0 * t.size())); // where two lines are nearly in a row, a big one fits
                     for _ in 0..40 { let m = (a + b) / 2.0; if let Corner::Round { .. } = round_in(&g, &h, m) { a = m; } else { b = m; } }
                     let a = (a * 100.0).floor() / 100.0;
-                    return Err(if a > 0.0 { Refusal { most: Some(a), ..say(format!("There is room for a radius of up to {} here.", num(a))) } } else { say("There is no room for a round here.") });
+                    return Err(if a > 0.0 { Refusal { most: Some(a), ..say(format!("There is room for a radius of up to {} here.", num(a))) } } else { say("There is no room for a fillet here.") });
                 }
             };
             let (a, b, c) = (t.push(p), t.push(q), t.push(m));
@@ -113,7 +113,7 @@ impl Sketch {
             pts.extend([a, b, c]);
         }
         t.remove(&[], &[]);
-        if !t.solve().ok { return Err(say("The rest of the sketch has no room for this round.")); }
+        if !t.solve().ok { return Err(say("The rest of the sketch has no room for this fillet.")); }
         let made = Made { size: first.map(|f| f.1), ..t.since(self.n, pts) };
         *self = t;
         Ok(made)

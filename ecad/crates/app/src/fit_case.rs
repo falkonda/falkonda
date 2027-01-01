@@ -1,6 +1,7 @@
 //! The board does what its case asks for: a size, how tall parts may be, and where its plugs have to
 //! be. A program around this one hands that over, as the case is made there.
 
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::follow::{Followers, Way};
@@ -16,8 +17,8 @@ use ecad_outline::{Path, find};
 use ecad_roles::{Kind, Roles};
 use ecad_sexpr::NodeId;
 
-const LABEL: &str = "Fit the board to its case";
-const DONE: &str = "The board fits its case now. Save it, and the case follows";
+const LABEL: &str = word!("Fit the board to its case");
+const DONE: Said = say!("The board fits its case now. Save it, and the case follows");
 /// Sizes that differ by less than this are the same, in millimetres.
 const SAME: f64 = 0.005;
 
@@ -170,7 +171,7 @@ impl App {
         }
         let Some(order) = self.order.take() else { return };
         if self.doc.as_ref().is_none_or(|d| d.is_schematic()) {
-            return self.tell("There is no board yet that could follow its case".to_owned(), true);
+            return self.tell(say!("There is no board yet that could follow its case"), true);
         }
         if self.refuses() || self.whole_is_in_the_way() {
             return;
@@ -216,7 +217,7 @@ impl App {
                 continue;
             }
             if let Err(e) = ecad_arrange::tall::limit(&doc.board.path, side, *mm) {
-                return self.tell(format!("The project file could not be written: {e}"), true);
+                return self.tell(say!("The project file could not be written: {e}"), true);
             }
             is_limit = true;
         }
@@ -241,12 +242,12 @@ impl App {
         };
         if edge.is_none() && moved.is_empty() {
             if let [one, ..] = &*missing {
-                return self.tell(format!("{one} is not on this board any more"), true);
+                return self.tell(say!("{one} is not on this board any more"), true);
             }
             let text = match (is_odd, is_limit) {
-                (true, _) => "This board has a shape of its own. Change its edge yourself: press O",
-                (_, true) => "How tall parts may be is noted. The board has the right size",
-                _ => "The board fits its case already",
+                (true, _) => say!("This board has a shape of its own. Change its edge yourself: press O"),
+                (_, true) => say!("How tall parts may be is noted. The board has the right size"),
+                _ => say!("The board fits its case already"),
             };
             return self.tell(text.to_owned(), is_odd);
         }
@@ -264,13 +265,13 @@ impl App {
             _ => self.fit_by_hand(edge.as_ref(), places, order, had),
         };
         if let Err(e) = done {
-            return self.tell(format!("{LABEL} did not work: {e}"), true);
+            return self.tell(say!("{LABEL} did not work: {e}"), true);
         }
         if is_odd {
-            let text = "The plugs move. The shape is one of its own: press O to change it";
+            let text = say!("The plugs move. The shape is one of its own: press O to change it");
             self.tell(text.to_owned(), true);
         } else if let [one, ..] = &*missing {
-            self.tell(format!("{one} is not on this board any more"), true);
+            self.tell(say!("{one} is not on this board any more"), true);
         }
     }
 
@@ -330,7 +331,7 @@ impl App {
             [] => {}
             all => {
                 let (is, it) = if all.len() == 1 { ("is", "it") } else { ("are", "them") };
-                let text = format!("{} {is} locked. Press Shift L to unlock {it}", all.join(", "));
+                let text = say!("{} {is} locked. Press Shift L to unlock {it}", all.join(", "));
                 self.tell(text, true);
             }
         }

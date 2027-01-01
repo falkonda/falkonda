@@ -1,11 +1,13 @@
 //! What comes out at each receiver when a chip switches its line once. From that follows what any ones and zeros
 //! become, such as those of a board that runs in the simulation: a line only adds up what goes in.
 
-use crate::eye::{Signal, lasts};
+use crate::eye::{Signal, Way, lasts};
+use crate::models::Models;
+use crate::pins::Named;
 use crate::traffic::Traffic;
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
-use ecad_wave::{Clocking, STEPS};
+use ecad_wave::{Clocking, Node, STEPS};
 
 /// The chip that switches a line.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -38,6 +40,26 @@ pub struct Step {
     pub volts: Vec<f64>,
     /// How much of the way could not be worked out, in millimetres.
     pub unknown: f64,
+    /// The models of the chip that sends and of the one that receives. `None` for usual values.
+    pub models: [Option<Named>; 2],
+    /// The volts at the receiver, where a model tells them.
+    pub real: Option<Real>,
+}
+
+/// An edge in volts, as the files of chip makers tell it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Real {
+    /// Whether the worse edge, which is the one shown, goes up.
+    pub is_up: bool,
+    /// At rest, low and high.
+    pub rests: [f64; 2],
+    /// The least and the most of both edges.
+    pub peaks: [f64; 2],
+    /// How strong the pin is and how long its edge takes from 10 % to 90 %, at 50 ohms.
+    pub ohms: f64,
+    pub edge: f64,
+    /// What the receiver takes for a zero and for a one, if its file says so.
+    pub wants: Option<[f64; 2]>,
 }
 
 /// How well an edge arrives.
@@ -58,6 +80,19 @@ pub struct Shape {
 /// Follows an edge from each chip on the line of a net to all others. `drive` says what a chip does, where that is
 /// known. `None` stands for what is usual for such a line.
 pub fn steps(advisor: &Advisor, board: &Board, net: NetId, drive: Option<Drive>) -> Vec<Step> {
+    steps_with(advisor, board, net, drive, None, None)
+}
+
+/// The same with the files of chip makers where there are some, which count more than `drive`. `calm` puts a resistor of
+/// some ohms right at a chip.
+pub fn steps_with(
+    advisor: &Advisor,
+    board: &Board,
+    net: NetId,
+    drive: Option<Drive>,
+    models: Option<&Models>,
+    calm: Option<(u32, f64)>,
+) -> Vec<Step> {
     let own = advisor.intent.line(net);
     let partner = advisor.intent.net(net).partner.map_or(own, |p| advisor.intent.line(p));
     let traffic = |n: NetId, duty| {
@@ -74,11 +109,15 @@ pub fn steps(advisor: &Advisor, board: &Board, net: NetId, drive: Option<Drive>)
         })
     };
     let mut out = Vec::new();
-    for s in Signal::all(advisor, board, &traffic) {
+    for s in Signal::all_with(advisor, board, &traffic, models, calm) {
         // Long enough that all is calm before the next one, so that one edge is seen alone.
         let bit = (8.0 * s.traffic.edge).max(lasts(&s) / 16.0);
         let clocking = Clocking::new(bit, s.traffic.edge, lasts(&s) + 16.0 * bit);
         for w in &s.ways {
+            if let Some(step) = real(&s, w) {
+                out.push(step);
+                continue;
+            }
             let Some(through) = s.steady(w, &clocking.hertz()) else { continue };
             let pulse = clocking.pulse(&through);
             // A bit is an edge up and, a bit later, one down. The first edge comes one bit after the start.
@@ -90,10 +129,44 @@ pub fn steps(advisor: &Advisor, board: &Board, net: NetId, drive: Option<Drive>)
             volts.drain(..STEPS);
             volts.iter_mut().for_each(|v| *v -= first);
             let every = bit / STEPS as f64;
-            out.push(Step { nets: w.nets.clone(), from: w.from, to: w.to, every, volts, unknown: s.channel.unknown });
+            out.push(Step { nets: w.nets.clone(), from: w.from, to: w.to, every, volts, unknown: s.channel.unknown, models: [None, None], real: None });
         }
     }
     out
+}
+
+/// The worse of both edges of a way that a file is known for.
+fn real(s: &Signal, w: &Way) -> Option<Step> {
+    if !w.ends.has_model() {
+        return None;
+    }
+    let every = w.traffic.edge / 16.0;
+    let nodes: Vec<Node> = w.ports.iter().map(|p| p.at).collect();
+    let edges = w.ends.play(&s.channel, &nodes, &w.traffic, every, lasts(s) + 8.0 * w.traffic.edge)?;
+    let rests = edges.rests();
+    let whole = rests[1] - rests[0];
+    if whole.abs() < 1e-6 {
+        return None;
+    }
+    let all = edges.up.iter().chain(&edges.down);
+    let peaks = all.fold([f64::INFINITY, f64::NEG_INFINITY], |p, v| [p[0].min(*v), p[1].max(*v)]);
+    let sender = w.ends.sends.first();
+    let late = sender.map_or(3.0 / 2.563 * w.traffic.edge, |s| s.late);
+    let skip = ((late / every).round() as usize).min(edges.up.len() / 2);
+    let step = |is_up: bool| {
+        let volts = if is_up { &edges.up } else { &edges.down };
+        let from = volts[0];
+        let sign = if is_up { 1.0 } else { -1.0 };
+        let volts = volts[skip..].iter().map(|v| sign * (v - from) / w.traffic.volts).collect();
+        let real = Real { is_up, rests, peaks, ohms: w.traffic.ohms, edge: w.traffic.edge, wants: w.ends.wants() };
+        let (nets, unknown) = (w.nets.clone(), s.channel.unknown);
+        Step { nets, from: w.from, to: w.to, every, volts, unknown, models: w.ends.named(), real: Some(real) }
+    };
+    let how = |s: &Step| {
+        let shape = s.shape();
+        shape.over.max(shape.back) + if shape.is_twice { 1.0 } else { 0.0 }
+    };
+    Some([step(true), step(false)]).map(|[up, down]| if how(&down) > how(&up) { down } else { up })
 }
 
 impl Step {
@@ -170,8 +243,20 @@ const RESISTORS: [f64; 5] = [22.0, 33.0, 47.0, 68.0, 100.0];
 
 /// The smallest resistor right at the chip that sends which makes the edge calm everywhere, and the worst that is left.
 pub fn calming(advisor: &Advisor, board: &Board, net: NetId, from: u32, drive: Drive) -> Option<(f64, Shape)> {
+    calming_with(advisor, board, net, from, drive, None)
+}
+
+/// The same with the files of chip makers where there are some.
+pub fn calming_with(
+    advisor: &Advisor,
+    board: &Board,
+    net: NetId,
+    from: u32,
+    drive: Drive,
+    models: Option<&Models>,
+) -> Option<(f64, Shape)> {
     RESISTORS.into_iter().find_map(|ohms| {
-        let all = steps(advisor, board, net, Some(Drive { ohms: drive.ohms + ohms, ..drive }));
+        let all = steps_with(advisor, board, net, Some(drive), models, Some((from, ohms)));
         let shapes = all.iter().filter(|s| s.from == from).map(Step::shape);
         let worst = shapes.max_by(|a, b| (a.over.max(a.back)).total_cmp(&b.over.max(b.back)))?;
         (!worst.is_wild()).then_some((ohms, worst))

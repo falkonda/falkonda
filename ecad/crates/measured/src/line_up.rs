@@ -267,7 +267,7 @@ impl Close<'_> {
 }
 
 /// The least of a function around a place: first in steps, then by the golden section.
-pub(crate) fn least(at: f64, wide: f64, steps: i32, of: &(dyn Fn(f64) -> f64 + Sync)) -> f64 {
+pub fn least(at: f64, wide: f64, steps: i32, of: &(dyn Fn(f64) -> f64 + Sync)) -> f64 {
     let places: Vec<f64> = (-steps..=steps).map(|i| at + wide * f64::from(i) / f64::from(steps)).collect();
     let values: Vec<f64> = places.par_iter().map(|x| of(*x)).collect();
     // Of equal ones the one that is nearest.

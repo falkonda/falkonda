@@ -6,6 +6,7 @@ use ecad_project::Picture;
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay::{Overlay, ShapeType};
 use i_overlay::core::overlay_rule::OverlayRule;
+use i_overlay::core::solver::{Precision, Solver};
 use i_overlay::i_float::int::point::IntPoint;
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -307,15 +308,24 @@ impl Cut {
 }
 
 fn cut(ear: &mut Earcut<f64>, o: &Outline) -> Triangles {
-    let mut indices = Vec::new();
-    ear.earcut(o.points.iter().map(|p| [p.x as f64, p.y as f64]), &o.holes, &mut indices);
-    if ear.last_deviation() <= 1e-4 {
-        return Triangles { points: None, indices, bad: false };
+    // Cutting takes hours for a large outline in a tangle, and comes to nothing.
+    if o.points.len() < LARGE || !is_tangled(&o.points, &o.holes) {
+        let mut indices = Vec::new();
+        ear.earcut(o.points.iter().map(|p| [p.x as f64, p.y as f64]), &o.holes, &mut indices);
+        if ear.last_deviation() <= 1e-4 {
+            return Triangles { points: None, indices, bad: false };
+        }
     }
     // The outline crosses or doubles back on itself. Take it apart, then try again.
     let (mut points, mut indices, mut bad) = (Vec::new(), Vec::new(), false);
-    for (part, holes) in untangle(&o.points, &o.holes) {
+    for (mut part, mut holes) in untangle(&o.points, &o.holes) {
         let mut triangles: Vec<u32> = Vec::new();
+        // A hundred lines all over each other leave ten thousand holes, and joining each takes a look at everything. Rather filled than never.
+        if part.len() * holes.len() > MOST_LOOKS {
+            part.truncate(holes[0] as usize);
+            holes.clear();
+            bad = true;
+        }
         ear.earcut(part.iter().map(|p| [p.x as f64, p.y as f64]), &holes, &mut triangles);
         bad |= ear.last_deviation() > 1e-4;
         let base = points.len() as u32;
@@ -325,9 +335,23 @@ fn cut(ear: &mut Earcut<f64>, o: &Outline) -> Triangles {
     Triangles { points: Some(points), indices, bad }
 }
 
+/// From so many corners on it is worth looking first whether an outline crosses itself.
+const LARGE: usize = 1000;
+
+/// Corners times holes of an outline that crossed itself, about half a second.
+const MOST_LOOKS: usize = 50_000_000;
+
+fn is_tangled(points: &[Pt], holes: &[u32]) -> bool {
+    let starts: Vec<usize> = holes.iter().map(|&h| h as usize).collect();
+    let ends = starts.iter().copied().chain([points.len()]);
+    ecad_poly::any_cross([0].into_iter().chain(starts.iter().copied()).zip(ends).map(|(a, b)| &points[a..b]))
+}
+
 /// Splits an outline that crosses itself into simple ones with holes.
 fn untangle(points: &[Pt], holes: &[u32]) -> Vec<(Vec<Pt>, Vec<u32>)> {
     let mut overlay = Overlay::<i64>::new(points.len());
+    // Corners within 64 nm may become one, which nobody sees. With less room for that, a hundred lines can take half a minute.
+    overlay.solver = Solver::with_precision(Precision { start: 12, progression: 4 });
     let ends = holes.iter().map(|&h| h as usize).chain([points.len()]);
     let mut start = 0;
     for end in ends {

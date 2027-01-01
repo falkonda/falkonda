@@ -89,6 +89,15 @@ impl<'a> Changes<'a> {
 
     /// The source that a small signal comes in by. If the schematic doesn't say, it is the most likely one.
     pub fn input(&self, study: &Study, command: &str) -> Result<Option<Case>, String> {
+        let name = self.driven(study, command)?;
+        if let (Some(name), None) = (&name, self.input) {
+            eprintln!("no source says that it is for small signals, so 1 V comes in at {name} (--input for another)");
+        }
+        name.map(|name| study.driven_by(&name)).transpose()
+    }
+
+    /// The name of that source.
+    pub fn driven(&self, study: &Study, command: &str) -> Result<Option<String>, String> {
         if !command.to_lowercase().starts_with(".ac") {
             return Ok(None);
         }
@@ -96,14 +105,11 @@ impl<'a> Changes<'a> {
             return Ok(None);
         }
         let (all, is_set) = study.inputs()?;
-        match (self.input, all.first()) {
-            (Some(name), _) => study.driven_by(name).map(Some),
-            (None, Some(first)) if !is_set => {
-                eprintln!("no source says that it is for small signals, so 1 V comes in at {first} (--input for another)");
-                study.driven_by(first).map(Some)
-            }
-            _ => Ok(None),
-        }
+        Ok(match (self.input, all.first()) {
+            (Some(name), _) => Some(name.to_owned()),
+            (None, Some(first)) if !is_set => Some(first.clone()),
+            _ => None,
+        })
     }
 
     fn parts(&self, study: &Study, told: &HashMap<String, f64>) -> Result<Vec<Vary>, String> {

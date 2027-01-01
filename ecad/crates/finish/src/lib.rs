@@ -2,6 +2,7 @@
 //! says what is not finished yet, and [`files`] gives what a factory needs.
 
 mod build;
+mod columns;
 mod create;
 mod doubts;
 mod factories;
@@ -24,6 +25,7 @@ mod suits;
 mod trim;
 
 pub use build::{Built, How, Wish, build, build_with, complete};
+pub use columns::{columns, field_names, set_columns};
 pub use create::{create, home};
 pub use doubts::{About, Doubt, count_open, doubts, left_out};
 pub use factories::{FACTORIES, Factory, Film, Sort, Verdict};

@@ -43,7 +43,7 @@ fn along_an_edge() {
     p.params.push(app_doc::Param { id: "half".into(), v: 50.0.into(), ..Default::default() });
     block(&mut p, 60.0, 40.0, 20.0);
     let at = edges(&built(&p), |m| m.z > 19.0 && m.y < -19.0);
-    let round = |to: f64, by: Vec<Width>, soft: bool| Round { at: at.clone(), r: 2.0.into(), smooth: false, vary: Some(Vary { to: to.into(), by, soft }) };
+    let round = |to: f64, by: Vec<Width>, soft: bool| Round { at: at.clone(), r: 2.0.into(), smooth: false, ends: false, vary: Some(Vary { to: to.into(), by, soft }) };
     let made = |r: Round| { let mut q = p.clone(); q.add(Does::Round(r)); volume(&fine(&q)) };
     near(made(round(8.0, vec![], false)), 48000.0 - AREA * 60.0 * sum(|x| (2.0 + 6.0 * x).powi(2)));
     near(made(round(8.0, vec![], true)), 48000.0 - AREA * 60.0 * sum(|x| (2.0 + 6.0 * x * x * (3.0 - 2.0 * x)).powi(2)));
@@ -63,7 +63,7 @@ fn around_a_rim_and_over_corners() {
     let plain = volume(&built(&p));
     // what is at the end does not count here, so it does not have to be told either
     let mut q = p.clone();
-    q.add(Does::Round(Round { at: vec![Pick::Face(top)], r: 2.0.into(), smooth: false, vary: Some(Vary { to: 7.0.into(), by: vec![Width { at: 50.0.into(), r: 5.0.into() }], soft: true }) }));
+    q.add(Does::Round(Round { at: vec![Pick::Face(top)], r: 2.0.into(), smooth: false, ends: false, vary: Some(Vary { to: 7.0.into(), by: vec![Width { at: 50.0.into(), r: 5.0.into() }], soft: true }) }));
     let lost = plain - volume(&fine(&q));
     let two = |r: f64| { let mut q = p.clone(); q.add(Does::Round(Round { at: vec![Pick::Face(top)], r: r.into(), ..Default::default() })); plain - volume(&fine(&q)) };
     assert!(two(2.0) < lost && lost < two(5.0), "{lost}");
@@ -74,7 +74,7 @@ fn what_does_not_fit_says_so() {
     let mut p = Part::new("t");
     block(&mut p, 60.0, 40.0, 20.0);
     let at = edges(&built(&p), |m| m.z > 19.0 && m.y < -19.0);
-    let with = |r: f64, to: f64, by: &[(f64, f64)]| { let mut q = p.clone(); q.add(Does::Round(Round { at: at.clone(), r: r.into(), smooth: false, vary: Some(Vary { to: to.into(), by: by.iter().map(|b| Width { at: b.0.into(), r: b.1.into() }).collect(), soft: false }) })); why(&q) };
+    let with = |r: f64, to: f64, by: &[(f64, f64)]| { let mut q = p.clone(); q.add(Does::Round(Round { at: at.clone(), r: r.into(), smooth: false, ends: false, vary: Some(Vary { to: to.into(), by: by.iter().map(|b| Width { at: b.0.into(), r: b.1.into() }).collect(), soft: false }) })); why(&q) };
     assert_eq!(with(2.0, 30.0, &[]), "This is too wide here. With the same proportions the widest place can have about 19 mm");
     assert_eq!(with(2.0, 0.0, &[]), "The size has to be more than zero");
     assert!(with(2.0, 3.0, &[(100.0, 4.0)]).contains("between the ends"));

@@ -121,7 +121,7 @@ fn said(measured: &Measured, bus: &bus::Bus, is_all: bool) {
 }
 
 /// Prints a comparison. `causes` are values of parts with which the simulation fits better.
-pub fn compared(measured: &Measured, signals: &[Simulated], compared: &Compared, causes: &[ecad_measured::cause::Cause]) {
+pub fn compared(measured: &Measured, signals: &[Simulated], compared: &Compared, causes: &[ecad_simulate::cause::Cause]) {
     println!("\nMeasured");
     head(measured);
     println!("  {}", compared.place());

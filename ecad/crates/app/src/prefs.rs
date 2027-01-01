@@ -1,12 +1,15 @@
 //! Preferences: how the app looks and how much of the computer it may use. They are kept in a
 //! small text file.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Request};
+use crate::catch::Catch;
 use crate::colors::Paints;
 use crate::facts::Unit;
 use crate::film::Films;
 use crate::input::Key;
 use crate::origin::Origin;
+use crate::own_keys::OwnKey;
 use crate::recent::own_file;
 use crate::theme::{self, Color, Shade};
 use crate::ui::{Area, Side, id, text};
@@ -23,6 +26,8 @@ const SIZES: [u32; 7] = [80, 90, 100, 110, 125, 150, 200];
 pub struct Prefs {
     /// The tool that one knows: its keys work here. Nobody was asked yet if there is none.
     pub origin: Option<Origin>,
+    /// Those that somebody chose themselves.
+    pub keys: Vec<OwnKey>,
     pub unit: Unit,
     /// Of the whole interface, in percent of what the system wants.
     pub size: u32,
@@ -32,7 +37,11 @@ pub struct Prefs {
     pub films: Option<Films>,
     /// The colours of the window, and of the design in it.
     pub shade: Shade,
+    /// Dark or light as the system is, and `shade` only if it doesn't say.
+    pub as_system: bool,
     pub paints: Paints,
+    /// What the pointer goes to.
+    pub catch: Catch,
     /// The parts that a project uses are copied into its folder when it is saved.
     pub keep_parts: bool,
     /// Whether new parts of the collection on GitHub are looked for.
@@ -56,12 +65,15 @@ impl Default for Prefs {
     fn default() -> Prefs {
         Prefs {
             origin: None,
+            keys: Vec::new(),
             unit: Unit::default(),
             size: 100,
             compute: Choice::default(),
             films: None,
             shade: Shade::default(),
+            as_system: false,
             paints: Paints::default(),
+            catch: Catch::default(),
             keep_parts: true,
             new_parts: true,
             volume: 80,
@@ -94,6 +106,7 @@ impl Prefs {
                     let unit = Unit::ALL.into_iter().find(|u| u.name() == value);
                     p.unit = unit.unwrap_or(p.unit);
                 }
+                "key" => p.keys.extend(OwnKey::read(value)),
                 "keys" => p.origin = Origin::ALL.into_iter().find(|o| o.code() == value),
                 "size" => p.size = value.parse().ok().filter(|s| SIZES.contains(s)).unwrap_or(100),
                 "cores" => p.compute.cores = value.parse().ok(),
@@ -104,6 +117,8 @@ impl Prefs {
                     let shade = Shade::ALL.into_iter().find(|s| s.code() == value);
                     p.shade = shade.unwrap_or_default();
                 }
+                "colors_of" => p.as_system = value == "system",
+                "catch" => p.catch = Catch::read(value),
                 "design" => p.paints = Paints::read(value),
                 "volume" => p.volume = value.parse().ok().filter(|v| *v <= 100).unwrap_or(p.volume),
                 "parts" => p.keep_parts = value != "elsewhere",
@@ -119,9 +134,12 @@ impl Prefs {
 
     pub fn write(&self) -> String {
         let cores = self.compute.cores.map_or("automatic".to_owned(), |n| n.to_string());
-        let keys = self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
-        let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name()));
-        let colors = format!("colors {}\n{}", self.shade.code(), self.paints.write());
+        let own: String = self.keys.iter().map(OwnKey::write).collect();
+        let keys = own + &self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
+        let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name().english()));
+        let of = if self.as_system { "colors_of system\n" } else { "" };
+        let catch = self.catch.write();
+        let colors = format!("colors {}\n{of}{catch}{}", self.shade.code(), self.paints.write());
         let (unit, size) = (self.unit.name(), self.size);
         let parts = if self.keep_parts { "" } else { "parts elsewhere\n" };
         let collection = if self.new_parts { "" } else { "collection off\n" };
@@ -152,7 +170,7 @@ pub fn save(prefs: &Prefs) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(file, prefs.write());
+    let _ = ecad_save::write(file, prefs.write());
 }
 
 impl App {
@@ -188,7 +206,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(24.0), Side::Left, "Preferences", title);
+        self.ui.text(rest.cut_top(24.0), Side::Left, say!("Preferences"), title);
         rest.cut_top(12.0);
         let mut foot = rest.cut_bottom(34.0);
         rest.cut_bottom(20.0);
@@ -208,7 +226,7 @@ impl App {
         if let Some(unit) = self.one_of("units", row.cut_right(168.0), &names, new.unit) {
             new.unit = unit;
         }
-        self.ui.text(row, Side::Left, "Units", body);
+        self.ui.text(row, Side::Left, say!("Units"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
         let at = SIZES.iter().position(|s| *s == new.size).unwrap_or(2);
@@ -216,22 +234,24 @@ impl App {
         if let Some(i) = self.stepper("size", row.cut_right(168.0), &label, at, 0..SIZES.len()) {
             new.size = SIZES[i];
         }
-        self.ui.text(row, Side::Left, "Size of the interface", body);
+        self.ui.text(row, Side::Left, say!("Size of the interface"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
         let names = Films::ALL.map(|f| (f.name().to_owned(), f));
         if let Some(films) = self.one_of("pictures", row.cut_right(200.0), &names, self.films()) {
             new.films = Some(films);
         }
-        self.ui.text(row, Side::Left, "Pictures at the tools", body);
+        self.ui.text(row, Side::Left, say!("Pictures at the tools"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
         let label = format!("{}…", self.shade().name());
         let colors = self.ui.side_button("choose colours", row.cut_right(168.0), &label);
-        self.ui.text(row, Side::Left, "Colours", body);
+        self.ui.text(row, Side::Left, say!("Colours"), body);
 
         rest.cut_top(16.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Keys as in", head);
+        let mut row = rest.cut_top(20.0);
+        let own = self.ui.button("own keys", row.cut_right(130.0), say!("Choose your own…"), false);
+        self.ui.text(row, Side::Left, say!("Keys as in"), head);
         rest.cut_top(6.0);
         let names = Origin::ALL.map(|o| (o.name().to_owned(), o));
         let now = new.origin.unwrap_or(Origin::Here);
@@ -240,51 +260,51 @@ impl App {
         }
 
         rest.cut_top(16.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Projects", head);
+        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Projects"), head);
         rest.cut_top(4.0);
-        let label = "Keep the parts in the project, so that it opens on any computer";
+        let label = say!("Keep the parts in the project, so that it opens on any computer");
         if self.ui.check("keep parts", rest.cut_top(28.0), label, new.keep_parts) {
             new.keep_parts = !new.keep_parts;
         }
-        let label = "Find new parts in the public collection by itself";
+        let label = say!("Find new parts in the public collection by itself");
         if self.ui.check("new parts", rest.cut_top(28.0), label, new.new_parts) {
             new.new_parts = !new.new_parts;
         }
 
         rest.cut_top(20.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Work in the background", head);
+        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Work in the background"), head);
         rest.cut_top(6.0);
         let all = ecad_compute::cores();
         let mut row = rest.cut_top(32.0);
         let used = new.compute.cores_here();
-        let label = format!("{used} of {all}");
+        let label = say!("{used} of {all}");
         if let Some(n) = self.stepper("cores", row.cut_right(168.0), &label, used, 1..all + 1) {
             new.compute.cores = NonZeroUsize::new(n);
         }
-        self.ui.text(row, Side::Left, "Processor cores", body);
+        self.ui.text(row, Side::Left, say!("Processor cores"), body);
         rest.cut_top(4.0);
         let automatic = new.compute.cores.is_none();
-        let label = "Automatic: all but one, so that the window stays quick";
+        let label = say!("Automatic: all but one, so that the window stays quick");
         if self.ui.check("automatic cores", rest.cut_top(28.0), label, automatic) {
             new.compute.cores = if automatic { NonZeroUsize::new(used) } else { None };
         }
 
         rest.cut_top(16.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Graphics cards", head);
+        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Graphics cards"), head);
         rest.cut_top(4.0);
         match cards.as_deref() {
-            None => drop(self.ui.text(rest.cut_top(24.0), Side::Left, "Looking for them…", small)),
-            Some([]) => drop(self.ui.text(rest.cut_top(24.0), Side::Left, "None found", small)),
+            None => drop(self.ui.text(rest.cut_top(24.0), Side::Left, say!("Looking for them…"), small)),
+            Some([]) => drop(self.ui.text(rest.cut_top(24.0), Side::Left, say!("None found"), small)),
             Some(cards) => {
                 for card in cards {
                     let mut row = rest.cut_top(24.0);
                     let note = match (card.draws, card.software) {
-                        (true, true) => "draws the window, without a real card",
-                        (true, false) => "draws the window",
-                        (false, true) => "not a real card",
-                        (false, false) => "",
+                        (true, true) => say!("draws the window, without a real card"),
+                        (true, false) => say!("draws the window"),
+                        (false, true) => say!("not a real card"),
+                        (false, false) => Said::default(),
                     };
-                    let room = self.ui.width(note, small) + 12.0;
+                    let room = self.ui.width(&note, small) + 12.0;
                     self.ui.text(row.cut_right(room), Side::Right, note, small);
                     self.ui.text(row, Side::Left, &card.name, body);
                 }
@@ -293,15 +313,15 @@ impl App {
 
         if renews {
             rest.cut_top(16.0);
-            self.ui.text(rest.cut_top(20.0), Side::Left, "New versions", head);
-            let label = "Get them automatically. You decide when to restart";
+            self.ui.text(rest.cut_top(20.0), Side::Left, say!("New versions"), head);
+            let label = say!("Get them automatically. You decide when to restart");
             if self.ui.check("renew", rest.cut_top(28.0), label, new.renew) {
                 new.renew = !new.renew;
             }
         }
 
         self.ui.end_list();
-        close |= self.ui.main_button("Done", foot.cut_right(90.0));
+        close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0));
         if new != self.prefs {
             self.set_prefs(new);
             self.requests.push(Request::Prefs);
@@ -310,6 +330,9 @@ impl App {
         if colors {
             self.open_colors();
         }
+        if own {
+            self.open_keys();
+        }
     }
 
     /// Words next to each other, one of which is chosen.
@@ -317,7 +340,7 @@ impl App {
         &mut self,
         name: &str,
         area: Area,
-        choices: &[(String, T)],
+        choices: &[(impl Say, T)],
         now: T,
     ) -> Option<T> {
         self.ui.one_of(name, area, choices, now)
@@ -328,7 +351,7 @@ impl App {
         &mut self,
         name: &str,
         area: Area,
-        label: &str,
+        label: impl Say,
         at: usize,
         range: std::ops::Range<usize>,
     ) -> Option<usize> {
@@ -353,11 +376,14 @@ mod tests {
             Prefs::default(),
             Prefs {
                 origin: Some(Origin::EasyEda),
+                keys: vec![crate::own_keys::OwnKey::new("G B", crate::own_keys::Press::Run(crate::app::Command::Flip))],
                 unit: Unit::Inch,
                 size: 125,
                 compute,
                 films: Some(Films::Still),
                 shade: Shade::Light,
+                as_system: true,
+                catch: Catch { step: Some(250_000), to_things: false, ..Catch::default() },
                 paints: Paints::File("/a b/c d.json".into()),
                 keep_parts: true,
                 new_parts: true,
@@ -370,6 +396,8 @@ mod tests {
             },
             Prefs {
                 shade: Shade::Strong,
+                as_system: true,
+                catch: Catch { step: Some(250_000), to_things: false, ..Catch::default() },
                 paints: Paints::KiCad,
                 keep_parts: false,
                 new_parts: false,

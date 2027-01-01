@@ -141,7 +141,7 @@ pub fn face_name(w: &Work, f: &Face) -> String {
         (Does::Hole(h), Side::Bore) if h.fit != Fit::Plain => format!("{} hole", h.screw), (Does::Hole(h), Side::Seat | Side::SeatFloor) if h.fit != Fit::Plain => format!("{} head pocket", h.screw),
         (Does::Hole(_), Side::Bore) => "Bore".into(), (Does::Hole(_), Side::Seat) => "Seat".into(), (Does::Hole(_), Side::SeatFloor) => "Floor of the seat".into(), (Does::Hole(_), Side::Sink) => "Countersink".into(), (Does::Hole(_), _) => "Drill point".into(),
         (Does::Case(c), q) => case_face(c, f.copy, q).unwrap_or_else(|| round(hollow)),
-        (Does::Round(_), _) => "Round".into(), (Does::Chamfer(_), _) => "Chamfer".into(),
+        (Does::Round(_), _) => "Fillet".into(), (Does::Chamfer(_), _) => "Chamfer".into(),
         (Does::Letters(_), Side::End(_)) => if cut { "Floor of a letter" } else { "Top of a letter" }.into(), (Does::Letters(_), _) => "Side of a letter".into(),
         (Does::Project(_), _) if f.copy != 0 => if cut { "Engraved floor" } else { "Raised face" }.into(), (Does::Project(_), _) => "Side of the shape".into(),
         (_, Side::Wall(l)) if app_engine::lettering::is_letter(l) => "Side of a letter".into(),

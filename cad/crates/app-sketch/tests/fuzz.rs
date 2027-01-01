@@ -212,7 +212,7 @@ fn reach(s: &Sketch) -> f64 {
     if r > 100.0 { 10.0 * r } else { r }
 }
 /// Wider than 10 m. There it may say that it finds no way, as long as nothing changes: a slot with a radius of 250 m whose centres are
-/// 9 mm apart cannot be told from a circle.
+/// 9 mm apart cannot be told from a circle. Neither can the one of 4 m with half a millimetre that a drag makes out of it.
 fn wide(s: &Sketch) -> bool { reach(s) > 1000.0 }
 
 fn drag(h: &mut Hand) {
@@ -234,7 +234,7 @@ fn drag(h: &mut Hand) {
         let before = h.s.clone();
         let r = d.step(&mut h.s, to);
         if !r.ok && r.moved == 0.0 { assert!(h.s.points() == before.points() && h.s.entities() == before.entities(), "{r:?} but it changed, {path}\n{first}"); }
-        assert!(!whole || r.ok || r.moved == 0.0 && wide(&before), "{r:?}, {path}\n{first}");
+        assert!(!whole || r.ok || r.moved == 0.0 && (large > 1000.0 || wide(&before)), "{r:?}, {path}\n{first}");
         if r.ok { assert!(h.s.off() < 1e-6 * reach(&h.s).max(large), "{r:?} but off by {}, {path}\n{first}", h.s.off()); }
         to = if h.r.next() < 0.05 { h.at() } else { to + h.r.place(6.0) };
     }

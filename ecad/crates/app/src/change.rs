@@ -13,7 +13,6 @@ use ecad_sexpr::{Doc, Kind, NodeId, Style};
 use ecad_tune::Found;
 use ecad_update::{Options, Report};
 use std::collections::HashSet;
-use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -111,6 +110,11 @@ impl Versions {
             Saved::At(v) => self.now.checked_sub(v),
             Saved::Lost => None,
         }
+    }
+
+    /// The last change was taken `back`, or made again.
+    pub fn stepped(&mut self, back: bool) {
+        if back { self.went_back() } else { self.now += 1 }
     }
 
     /// More was added to the last change.
@@ -273,6 +277,16 @@ impl Document {
         self.take_board(new);
     }
 
+    /// The same if the last change became more, and is still one.
+    pub(crate) fn take_pushed(&mut self, mut new: Board, label: &str) {
+        take_along(&Follow::new(&self.board), &mut new, label);
+        let kept = self.kept();
+        self.board = Arc::new(new);
+        self.versions.became_another();
+        self.redraw();
+        self.selection = self.found(&kept);
+    }
+
     /// Goes on with a copy of the board that has one more change.
     pub(crate) fn take_board(&mut self, new: Board) {
         let kept = self.kept();
@@ -347,7 +361,7 @@ impl Document {
         }
         // A link stays a link: what it leads to is written.
         let path = dunce::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
-        write(&path, self.board.doc.write(Style::Normal).as_bytes())?;
+        ecad_save::write(&path, self.board.doc.write(Style::Normal))?;
         // The net classes of fast signals that came with a board made here go to its project, and
         // the finer rules of a smaller one.
         if self.board.beside.settings.is_some() {
@@ -497,7 +511,7 @@ pub(crate) fn middle(r: Rect) -> Pt {
 }
 
 /// Takes the sizes along that measure what was moved, as a part of the last change.
-fn take_along(sizes: &Follow, board: &mut Board, label: &str) {
+pub(crate) fn take_along(sizes: &Follow, board: &mut Board, label: &str) {
     // If it can't be done nothing is changed, and the sizes stay where they were.
     let _ = sizes.go(board, label);
     // What lies around a flexible part and how wide a bend is follows from where they are now.
@@ -548,22 +562,4 @@ fn node_of(b: &Board, s: Source) -> NodeId {
     }
 }
 
-/// Replaces a file in one step, so that a failure half way leaves the old one.
-pub(crate) fn write(path: &Path, text: &[u8]) -> std::io::Result<()> {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let new = path.with_file_name(format!(".{name}.{}.new", std::process::id()));
-    let put = || {
-        let mut file = std::fs::File::create(&new)?;
-        file.write_all(text)?;
-        file.sync_all()?;
-        if let Ok(m) = std::fs::metadata(path) {
-            std::fs::set_permissions(&new, m.permissions())?;
-        }
-        std::fs::rename(&new, path)
-    };
-    let done = put();
-    if done.is_err() {
-        let _ = std::fs::remove_file(&new);
-    }
-    done
-}
+

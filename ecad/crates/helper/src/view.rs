@@ -1,6 +1,6 @@
 //! A schematic as seen from its chips: what is on which pin.
 
-use ecad_roles::{NetKind, value};
+use ecad_roles::{NetKind, driver, value};
 use ecad_schematic::{Design, Item, Nets, PinKind, Power};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -42,18 +42,22 @@ pub struct Pin {
     pub crossed: bool,
     /// Called `VSS`, but not a ground.
     pub(crate) is_logic: bool,
+    /// The current of a motor goes on to ground here.
+    pub(crate) returns: bool,
     /// The unit of the chip that it is drawn on, a place in `Chip::units`.
     pub unit: usize,
 }
 
 fn is_ground(pin: &str) -> bool {
     let name = crate::around::plain(pin);
-    ["GND", "VSS", "EP", "PAD"].iter().any(|g| name.contains(g))
+    // The pad below, not `STEP` or `SLEEP`.
+    let is_pad = name.strip_prefix("EP").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphabetic()));
+    is_pad || ["GND", "VSS", "PAD"].iter().any(|g| name.contains(g))
 }
 
 impl Pin {
     pub fn is_ground(&self) -> bool {
-        is_ground(&self.name) && !self.is_logic
+        (is_ground(&self.name) || self.returns) && !self.is_logic
     }
 }
 
@@ -227,7 +231,8 @@ impl View {
             for p in 0..self.chips[c].pins.len() {
                 let pin = &self.chips[c].pins[p];
                 let takes = matches!(pin.kind, PinKind::PowerIn | PinKind::PowerOut)
-                    || (pin.kind == PinKind::Passive && stacked.contains(&pin.name));
+                    || (pin.kind == PinKind::Passive && stacked.contains(&pin.name))
+                    || pin.returns;
                 if !loose[p] || pin.crossed || !takes {
                     continue;
                 }
@@ -270,6 +275,7 @@ impl View {
             let at = design.symbol(p).at;
             (p.sheet, [at.x, at.y].map(|v| f64::from(v) / 1e6))
         };
+        let chip = symbol.lib_id.rsplit(':').next().unwrap_or("");
         let mut pins: Vec<Pin> = Vec::new();
         for (unit, &u) in units.iter().enumerate() {
             for p in design.pins(&design.parts[u]) {
@@ -286,6 +292,7 @@ impl View {
                         net,
                         crossed,
                         is_logic: false,
+                        returns: driver::returns(chip, p.name),
                         unit,
                     });
                 }

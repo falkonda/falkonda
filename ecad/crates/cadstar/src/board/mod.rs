@@ -247,12 +247,12 @@ impl<'a> Converter<'a> {
             bottom,
             micro: false,
             net,
+            joined: Default::default(),
             locked: v.has("FIX"),
             tented: (Some(covered(0)), Some(covered(1))),
             filled: false,
             capped: false,
             unconnected: if is_bare { Unconnected::KeepEnds } else { Unconnected::Keep },
-            joined: Default::default(),
             group: self.group(v),
         });
     }

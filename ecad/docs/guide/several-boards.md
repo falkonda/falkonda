@@ -4,6 +4,10 @@ A robot has a main board, a sensor and two motor drivers. Each of them is a proj
 itself while the product still doesn't work: the sensor has its pins in another order, or nobody gave it a ground.
 Falkonda looks at all of them together.
 
+![Two boards stand over each other, and turn in 3D](../pictures/boards-in-one-product.webp)
+
+**When you need it:** as soon as two of your boards meet. The most common mistake there is also the most annoying one: both boards are perfect, and TX goes to TX.
+
 ## Join them
 
 1. Open one of the boards. Click **Check** at the top, then **Multi-board assembly**.
@@ -76,6 +80,20 @@ lie over each other as far apart as their plugs hold them, and cables go from pl
   is the usual one for such plugs. Look it up in their data sheets and set it there.
 - **Save as STEP** writes all of it into one file for whoever draws the case.
 
+## Do all boards fit into one case?
+
+*Comes after 0.8.0.*
+
+1. Below the plugs choose **Check them in their case**, then the case as a STEP file. If you checked one of the boards in its case before, that file is offered.
+2. Each board finds its place by its screw holes. If one belongs elsewhere, click it, then drag it. **It is not in this case** leaves one out.
+3. Go through the list: openings that are off, parts and boards in the way of each other, and cables that are too short or have to bend too hard. A click
+   goes there, and the button below a cable that is too short makes it long enough.
+
+**How warm it gets** is worked out for all boards together. They warm each other through the air, the walls and their plugs, and one may feed another. A
+board that gets warmer than boards stand is named.
+
+How high plugs hold two boards apart is usual for their kind, not read in their data sheets. Try it with the real parts before you order many.
+
 ## Make everything
 
 **Make all files** writes one folder for the whole product: the files for the factory of each board, `parts.csv` with the
@@ -86,20 +104,50 @@ contacts and wire to order. `cables.pdf` has the drawing of every cable.
 
 ```sh
 ecad product robot.ecad_product new main/main.kicad_pro eye/eye.kicad_pro
-ecad product robot.ecad_product                       # what is joined, and what is wrong
+
+# what is joined, and what is wrong
+ecad product robot.ecad_product
 ecad product robot.ecad_product join main.J3 eye.J1 --cable 300
-ecad product robot.ecad_product fix                   # cross wires where that helps
-ecad product robot.ecad_product pins main.J3          # what each pin meets, and what to order
-ecad product robot.ecad_product branch main.J3 foot.J1     # the same cable goes to a second board
-ecad product robot.ecad_product bundle main.J3 main.J4     # two cables become one that branches
-ecad product robot.ecad_product way main.J3 A 150          # millimetres from a plug to the branch A
-ecad product robot.ecad_product colour main.J3 2 OG        # orange
-ecad product robot.ecad_product drawing cables.pdf         # for whoever makes them
-ecad product robot.ecad_product begin hat main.J1 main.J2   # a new board that sits on both
-ecad product robot.ecad_product together              # where each board stands, and what is in the way
-ecad product robot.ecad_product gap main.J5 11        # millimetres between two boards that are plugged together
+
+# cross wires where that helps
+ecad product robot.ecad_product fix
+
+# what each pin meets, and what to order
+ecad product robot.ecad_product pins main.J3
+
+# the same cable goes to a second board
+ecad product robot.ecad_product branch main.J3 foot.J1
+
+# two cables become one that branches
+ecad product robot.ecad_product bundle main.J3 main.J4
+
+# millimetres from a plug to the branch A
+ecad product robot.ecad_product way main.J3 A 150
+
+# orange
+ecad product robot.ecad_product colour main.J3 2 OG
+
+# for whoever makes them
+ecad product robot.ecad_product drawing cables.pdf
+
+# a new board that sits on both
+ecad product robot.ecad_product begin hat main.J1 main.J2
+
+# where each board stands, and what is in the way
+ecad product robot.ecad_product together
+
+# millimetres between two boards that are plugged together
+ecad product robot.ecad_product gap main.J5 11
 ecad product robot.ecad_product put eye 40,0,12 --turn 90
-ecad product robot.ecad_product step robot.step       # all of it for the case
+
+# all of it for the case
+ecad product robot.ecad_product step robot.step
+
+# do all boards fit into it, and how warm they get
+ecad case robot.ecad_product case.step
+ecad case robot.ecad_product case.step --board eye --move 0,0,2 --keep
+
+# the files for the factory
 ecad product robot.ecad_product make factory
 ```
 

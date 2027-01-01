@@ -291,6 +291,9 @@ impl<'a> Plan<'a> {
     /// Finds the nets where nothing is but digital pins, resistors to other such nets or to supplies,
     /// and capacitors. Their voltages follow from a formula and need no circuit.
     fn find_quiet(&mut self, parts: &[u32], wakers: &[PadRef]) {
+        if self.bench.is_exact {
+            return;
+        }
         let v = self.view;
         let count = self.bench.board.nets.len();
         let mut is_quiet: Vec<bool> = (0..count as u32)
@@ -327,7 +330,7 @@ impl<'a> Plan<'a> {
                             quiet(&is_quiet, *end) || kind != Some(NetKind::Signal)
                         };
                         // A chip that was taken as holding something is asked again later.
-                        v.part_kind(e.part) != Kind::Resistor || e.ends.iter().all(is_steady)
+                        e.part == crate::input::NOBODY || v.part_kind(e.part) != Kind::Resistor || e.ends.iter().all(is_steady)
                     }
                     Does::Capacitor { .. } => true,
                     _ => false,
@@ -646,7 +649,8 @@ impl<'a> Plan<'a> {
         for (k, photo) in fit.photos.iter().enumerate() {
             let [c, e] = [photo.collector, photo.emitter].map(|p| &nodes[p]);
             let base = photo.base.map_or_else(|| format!("b{part}p{k}"), |p| nodes[p].clone());
-            // Its base is where the light makes a current. Two transistors in a row lose more.
+            // Its base is where the light makes a current. Two transistors in a row lose more. With
+            // 100 Ω and 2 mA it rises in 4 µs, as an LTV-817 does.
             let is_double = photo.ratio >= 4.0 && photo.base.is_none();
             let foot = if is_double { format!("e{part}p{k}") } else { e.clone() };
             if is_double {
@@ -654,7 +658,7 @@ impl<'a> Plan<'a> {
             }
             let _ = writeln!(
                 self.text,
-                "Qw{part}p{k} {c} {base} {foot} mphoto\nCw{part}p{k} {c} {base} 10p\n\
+                "Qw{part}p{k} {c} {base} {foot} mphoto\nCw{part}p{k} {c} {base} 15p\nCv{part}p{k} {base} {foot} 150p\n\
                  Rw{part}p{k} {base} {e} 1e7\nFw{part}p{k} {c} {base} Vw{part}l{} {:e}",
                 photo.lamp,
                 photo.ratio / 300.0

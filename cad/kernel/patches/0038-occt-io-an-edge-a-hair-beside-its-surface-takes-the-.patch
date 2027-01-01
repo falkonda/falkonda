@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 13:58:36 +0000
+Subject: [PATCH] occt-io: an edge a hair beside its surface takes the quick
+ way
+
+Where an edge runs beside its surface by more than a millionth, no curve on the surface meets it. The exact way
+searched for one for up to a second, and what it found lay no closer than the curve that was there already. A rounded nose cone
+with 165 faces is read in 0.4 s instead of 7.5 s.
+---
+ crates/occt-io/src/step_read.rs | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index ef75617..07b858b 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -3974,7 +3974,9 @@ fn build_wire_and_pcurves(
+                                 worst = tracker.worst;
+                             }
+                             if let Some((pc, err)) = &fitted {
+-                                if *err <= cur_tol.max(near) || worst > cur_tol && *err <= 1.5 * worst + 1e-6 {
++                                // Beside its surface by even a hair, the exact way takes up to a second for one edge and comes out
++                                // no closer than this one.
++                                if *err <= cur_tol.max(near) || *err <= 1.5 * worst + 1e-6 || worst > 1e-6 && *err <= 3e-4 {
+                                     let tol = cur_tol.max(err * 1.1 + 1e-7);
+                                     let _ = Builder.update_edge_pcurve_face(
+                                         &e_fwd,
+-- 
+2.43.0
+

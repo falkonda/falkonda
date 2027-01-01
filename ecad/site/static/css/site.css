@@ -136,13 +136,33 @@ html:not(.js) .needs-js { display: none; }
 .prose h2 { font-size: 26px; margin-top: 56px; }
 .prose h3 { font-size: 19px; margin-top: 36px; letter-spacing: -.01em; }
 .prose h2 + *, .prose h3 + * { margin-top: 12px; }
+.prose h2 + .film, .prose h2 + ol, .prose .soon + .film { margin-top: 18px; }
 .prose img { border-radius: 10px; width: 100%; }
 .prose ul, .prose ol { padding-left: 24px; }
 .prose li + li { margin-top: 8px; }
 .prose li::marker { color: var(--faint); }
+/* The first page of the guide: a picture for each page. */
+.prose > .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 28px 20px; margin-top: 16px; }
+.cards a { display: block; color: var(--soft); text-decoration: none; font-size: 15px; line-height: 1.4; }
+.cards img, .cards i { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); transition: border-color .15s; }
+.cards i { background: url(../favicon.svg) center / auto 34% no-repeat, var(--raised) radial-gradient(circle, var(--line) 1.5px, transparent 1.6px) 0 0 / 18px 18px; }
+.cards span { display: block; padding-top: 10px; }
+.cards b { display: block; color: var(--text); font-size: 17px; font-weight: 500; }
+.cards a:hover img, .cards a:hover i { border-color: var(--stone); }
+.cards a:hover b { text-decoration: underline; text-decoration-color: var(--stone); text-underline-offset: 3px; }
+
+/* The steps of a job: a number to find again after looking at the program. */
+.prose > ol { list-style: none; counter-reset: step; padding: 0; }
+.prose > ol > li { counter-increment: step; position: relative; padding-left: 44px; min-height: 30px; }
+.prose > ol > li + li { margin-top: 14px; }
+.prose > ol > li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-size: 15px; font-weight: 500; line-height: 28px; text-align: center; }
+.soon { font-size: 14px; line-height: 1.4; color: var(--soft); }
+p.soon { width: fit-content; border: 1px solid var(--line); border-radius: 15px; padding: 4px 14px 4px 12px; }
+.soon::before { content: ""; display: inline-block; width: 7px; height: 7px; rotate: 45deg; background: var(--stone); margin-right: 9px; translate: 0 -1px; }
+span.soon { white-space: nowrap; margin-left: 4px; }
 .prose code { font: 400 .86em/1.5 Mono, monospace; background: var(--raised); border-radius: 5px; padding: .15em .4em; overflow-wrap: anywhere; }
 .prose pre { margin: 0; background: var(--raised) !important; border-radius: 10px; padding: 18px 20px; overflow-x: auto; }
-.prose pre code { background: none; padding: 0; font-size: 14px; line-height: 1.65; overflow-wrap: normal; }
+.prose pre code { background: none; padding: 0; font-size: 13px; line-height: 1.65; overflow-wrap: normal; }
 .code { position: relative; }
 .copy { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--soft); font: 400 13px Plex, sans-serif; cursor: pointer; }
 .copy:hover { color: var(--text); }
@@ -207,3 +227,29 @@ html:not(.js) .needs-js { display: none; }
   .prose table { display: block; overflow-x: auto; }
 }
 @media (prefers-reduced-motion: no-preference) { ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; } }
+
+/* Films of the guide: they play while they can be seen */
+.film { margin-inline: 0; position: relative; border-radius: 12px; overflow: hidden; background: #26272b; border: 1px solid var(--line); }
+.film video { display: block; width: 100%; height: auto; cursor: pointer; }
+.film button { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #141413cc; color: #f1efe8; cursor: pointer; opacity: 0; transition: opacity .15s; display: grid; place-items: center; }
+.film:hover button, .film button:focus-visible, .film.waits button { opacity: 1; }
+.film.waits button { width: 72px; height: 72px; right: calc(50% - 36px); bottom: calc(50% - 36px); }
+.film svg { width: 40%; fill: currentColor; }
+.film i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--stone); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.film .larger { right: 64px; }
+.film.waits .larger { width: 44px; height: 44px; right: 12px; bottom: 12px; }
+.film .larger svg { fill: none; stroke: currentColor; stroke-width: 1.8; width: 45%; }
+.film:fullscreen { border: 0; border-radius: 0; display: grid; place-items: center; }
+.film:fullscreen video { max-width: 100vw; max-height: 100vh; width: 100vw; object-fit: contain; }
+.prose img.opens { cursor: zoom-in; }
+.large { border: 0; padding: 0; margin: auto; max-width: none; max-height: none; background: none; cursor: zoom-out; }
+.large img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; border-radius: 10px; }
+.large::backdrop { background: #0b0b0be0; }
+@media (max-width: 760px) {
+  .prose td code { overflow-wrap: break-word; }
+  .code.wraps code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prose > .cards { grid-template-columns: 1fr; gap: 16px; }
+  .cards a { display: grid; grid-template-columns: 128px 1fr; gap: 14px; align-items: center; }
+  .cards span { padding: 0; }
+}
+@media (hover: none) { .film button { opacity: .85; } }

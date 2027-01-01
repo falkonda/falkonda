@@ -2,7 +2,8 @@
 //!
 //! Sizes: MIL-HDBK-6100 (TO-3, TO-5, TO-18, TO-39, TO-46, TO-72), Renesas T3.B (TO-46), T3.C (TO-39), T8.C (eight
 //! leads on 5.08 mm) and T10.B (ten leads on 5.84 mm), Central TO-18. TO-52 is a TO-18 that is less high. The tab
-//! stands one step before lead 1, and the leads are counted against the clock, seen from above. KiCad also has
+//! stands one step before lead 1, and the leads are counted against the clock, seen from above. TO-12, TO-33 and TO-75
+//! have the can of a TO-39 and other counts of leads on 5.08 mm (JEDEC TO-205). Ten always stand on 5.84 mm. KiCad also has
 //! TO-99, TO-78 and others with eight leads on 5.84 mm: no sheet that we found has that, so they stay KiCad's.
 
 use crate::draw::{Page, ROOM, mm};
@@ -32,7 +33,7 @@ const TEN: (&str, u32, &[u32]) = ("10", 10, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const SMALL_TAB: [f64; 2] = [1.17, 1.22];
 const LARGE_TAB: [f64; 2] = [0.86, 1.14];
 
-const CANS: [Can; 9] = [
+const CANS: [Can; 15] = [
     Can {
         name: "TO-18",
         across: [5.84, 4.95, 2.54],
@@ -91,6 +92,48 @@ const CANS: [Can; 9] = [
     },
     Can {
         name: "TO-100",
+        across: [9.52, 8.51, 5.84],
+        tab: LARGE_TAB,
+        leads: &[TEN],
+        has_lens: false,
+    },
+    Can {
+        name: "TO-12",
+        across: [9.4, 8.51, 5.08],
+        tab: LARGE_TAB,
+        leads: &[FOUR],
+        has_lens: false,
+    },
+    Can {
+        name: "TO-33",
+        across: [9.4, 8.51, 5.08],
+        tab: LARGE_TAB,
+        leads: &[FOUR],
+        has_lens: false,
+    },
+    Can {
+        name: "TO-75",
+        across: [9.4, 8.51, 5.08],
+        tab: LARGE_TAB,
+        leads: &[SIX],
+        has_lens: false,
+    },
+    Can {
+        name: "TO-5",
+        across: [9.52, 9.02, 5.84],
+        tab: LARGE_TAB,
+        leads: &[TEN],
+        has_lens: false,
+    },
+    Can {
+        name: "TO-39",
+        across: [9.52, 8.51, 5.84],
+        tab: LARGE_TAB,
+        leads: &[TEN],
+        has_lens: false,
+    },
+    Can {
+        name: "TO-78",
         across: [9.52, 8.51, 5.84],
         tab: LARGE_TAB,
         leads: &[TEN],

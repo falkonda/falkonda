@@ -2,6 +2,7 @@
 //! board, flat or in 3D, so that one sees what each choice does. What one draws here are rule areas with names, so the
 //! board stays one that KiCad knows, and all that moves and deletes areas works on them, too.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::{App, Command};
 use crate::camera::Point;
 use crate::document::{Document, Target};
@@ -21,7 +22,7 @@ use ecad_scene::Source;
 use ecad_sexpr::NodeId;
 use std::sync::{Arc, Weak};
 
-const LABEL: &str = "Rigid-flex";
+const LABEL: &str = word!("Rigid-flex");
 /// How far one has to pull for a bend at a slant.
 const PULLED: f64 = 800_000.0;
 /// A bend at a slant goes in steps of so many degrees.
@@ -100,7 +101,7 @@ enum Pressed {
     Mistakes,
     Fold(f64),
     Space,
-    Wrong(String),
+    Wrong(Said),
 }
 
 /// A value with buttons for less and more.
@@ -108,7 +109,7 @@ enum Turned {
     Auto,
     Step(bool),
     To(f64),
-    Wrong(String),
+    Wrong(Said),
 }
 
 impl Flexing {
@@ -241,7 +242,7 @@ impl App {
         let Some(at) = f.at else { return };
         match (f.pen, &*f.corners, part) {
             (Pen::Stiffener, [], Some(part)) => {
-                let plan = self.doc.as_ref().map(|d| ecad_flex::stiffen(&d.board, part as usize));
+                let plan = self.doc.as_ref().map(|d| ecad_flex::stiffen(&d.board, part as usize)).map(|p| p.map_err(Said::from));
                 self.put_flex(plan);
             }
             (_, [], _) => (f.corners, f.is_held) = (vec![at], true),
@@ -272,18 +273,18 @@ impl App {
         let Some(board) = self.doc.as_ref().map(|d| d.board.clone()) else { return };
         let plan = match pen {
             Pen::Bend => {
-                let line = line.ok_or("The board is not flexible there from one edge to the other".to_owned());
-                line.and_then(|line| ecad_flex::add_bend(&board, line, Way::default()))
+                let line = line.ok_or(say!("The board is not flexible there from one edge to the other"));
+                line.and_then(|line| ecad_flex::add_bend(&board, line, Way::default()).map_err(Said::from))
             }
             _ if corners.len() < 3 => return,
-            Pen::Area => ecad_flex::add_area(&board, &corners, &ecad_flex::usual_layers(&board)),
-            Pen::Stiffener => ecad_flex::add_stiffener(&board, &corners, Layer::B_CU, Material::default(), STIFF),
+            Pen::Area => ecad_flex::add_area(&board, &corners, &ecad_flex::usual_layers(&board)).map_err(Said::from),
+            Pen::Stiffener => ecad_flex::add_stiffener(&board, &corners, Layer::B_CU, Material::default(), STIFF).map_err(Said::from),
         };
         self.put_flex(Some(plan));
     }
 
     /// Does what was drawn, and shows what one can choose about it.
-    fn put_flex(&mut self, plan: Option<Result<Plan, String>>) {
+    fn put_flex(&mut self, plan: Option<Result<Plan, Said>>) {
         match plan {
             None => {}
             Some(Err(words)) => self.tell(words, false),
@@ -338,13 +339,13 @@ impl App {
     }
 
     /// What the foot says about the tool.
-    pub(crate) fn flex_note(&self) -> String {
+    pub(crate) fn flex_note(&self) -> Said {
         let words = match self.flexing().map(|f| (f.pen, f.is_busy())) {
-            None => "",
-            Some((Pen::Area, false)) => "Flexible part   Pull it open, or click its corners   Esc puts the tool away",
-            Some((Pen::Bend, _)) => "Bend   Click on the flexible part. Pull for one at a slant   Esc puts the tool away",
-            Some((Pen::Stiffener, false)) => "Stiffener   Click a part, or pull a plate open   Esc puts the tool away",
-            Some((_, true)) => "Click for a corner, double click ends",
+            None => Said::default(),
+            Some((Pen::Area, false)) => say!("Flexible part   Pull it open, or click its corners   Esc puts the tool away"),
+            Some((Pen::Bend, _)) => say!("Bend   Click on the flexible part. Pull for one at a slant   Esc puts the tool away"),
+            Some((Pen::Stiffener, false)) => say!("Stiffener   Click a part, or pull a plate open   Esc puts the tool away"),
+            Some((_, true)) => say!("Click for a corner, double click ends"),
         };
         words.to_owned()
     }
@@ -444,7 +445,7 @@ impl App {
 
     /// The button beside it that opens the page.
     pub(crate) fn offer_bends(&mut self, row: Area) {
-        if self.ui.side_button("change how it bends", row, "Change how it bends") {
+        if self.ui.side_button("change how it bends", row, say!("Change how it bends")) {
             self.run(Command::Flex);
         }
     }
@@ -584,18 +585,18 @@ struct Flow<'a> {
 }
 
 impl Flow<'_> {
-    fn words(&mut self, words: &str, size: f32, color: theme::Color) {
+    fn words(&mut self, words: impl Say, size: f32, color: theme::Color) {
         let place = Area { h: 400.0, ..self.rest.inset(theme::PADDING, 0.0) };
         let step = if size > theme::SMALL { 20.0 } else { 17.0 };
         let used = self.ui.paragraph(place, words, step, text(size, color));
         self.rest.cut_top(used + 6.0);
     }
 
-    fn quiet(&mut self, words: &str) {
+    fn quiet(&mut self, words: impl Say) {
         self.words(words, theme::SMALL, theme::QUIET);
     }
 
-    fn head(&mut self, words: &str) {
+    fn head(&mut self, words: impl Say) {
         self.rest.cut_top(6.0);
         let row = self.rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
         self.ui.text(row, Side::Left, words, text(theme::BODY, theme::TEXT).semibold());
@@ -609,7 +610,7 @@ impl Flow<'_> {
         self.rest.cut_top(height);
     }
 
-    fn button(&mut self, name: &str, label: &str) -> bool {
+    fn button(&mut self, name: &str, label: impl Say) -> bool {
         let row = self.row(theme::BUTTON + 2.0);
         self.ui.side_button(name, row, label)
     }
@@ -649,35 +650,35 @@ impl Page<'_> {
 
     /// What one can begin with.
     fn rigid(&mut self, flow: &mut Flow) {
-        flow.words("This board is rigid", theme::TITLE, theme::TEXT);
+        flow.words(say!("This board is rigid"), theme::TITLE, theme::TEXT);
         flow.quiet(
-            "A flexible part joins rigid ones in place of plugs and cables. Its copper goes through from one to the \
-             other, and it bends.",
+            say!("A flexible part joins rigid ones in place of plugs and cables. Its copper goes through from one to the \
+             other, and it bends."),
         );
         let has_enough = self.known.copper.len() > 2;
         if !has_enough {
-            flow.quiet("It needs four copper layers, as two of them go on in the flexible part.");
+            flow.quiet(say!("It needs four copper layers, as two of them go on in the flexible part."));
         }
         let row = flow.row(theme::BUTTON + 2.0);
         if has_enough {
-            if flow.ui.main_button("Draw a flexible part", row) {
+            if flow.ui.main_button(say!("Draw a flexible part"), row) {
                 self.press(Pressed::Pen(Pen::Area));
             }
-        } else if flow.ui.main_button("Give it four layers", row) {
+        } else if flow.ui.main_button(say!("Give it four layers"), row) {
             self.press(Pressed::FourLayers);
         }
         flow.gap(14.0);
-        flow.quiet("Or all of it is one thin film, which costs much less. Stiffeners make it hard where parts are.");
-        if flow.button("all flexible", "Make all of it flexible") {
+        flow.quiet(say!("Or all of it is one thin film, which costs much less. Stiffeners make it hard where parts are."));
+        if flow.button("all flexible", say!("Make all of it flexible")) {
             self.press(Pressed::Whole(FILMS[1]));
         }
     }
 
     fn parts(&mut self, flow: &mut Flow) {
         let flex = &self.known.flex;
-        let mut pens = vec![("Bend".to_owned(), Some(Pen::Bend)), ("Stiffener".to_owned(), Some(Pen::Stiffener))];
+        let mut pens = vec![(say!("Bend"), Some(Pen::Bend)), (say!("Stiffener"), Some(Pen::Stiffener))];
         if !flex.is_whole {
-            pens.insert(0, ("Flexible".to_owned(), Some(Pen::Area)));
+            pens.insert(0, (say!("Flexible"), Some(Pen::Area)));
         }
         let row = flow.row(theme::BUTTON + 4.0);
         if let Some(Some(pen)) = flow.ui.one_of("pen", row, &pens, self.pen) {
@@ -685,11 +686,11 @@ impl Page<'_> {
         }
         flow.gap(6.0);
         let says = match self.pen {
-            Some(Pen::Area) => "Pull it open over the part that is to bend, or click its corners.",
-            Some(Pen::Bend) => "Click on the flexible part. Pull to bend it at a slant.",
-            Some(Pen::Stiffener) => "Click a part to make the film hard under it, or pull a plate open.",
-            None if flex.bends.is_empty() => "Now say where it bends.",
-            None => "",
+            Some(Pen::Area) => say!("Pull it open over the part that is to bend, or click its corners."),
+            Some(Pen::Bend) => say!("Click on the flexible part. Pull to bend it at a slant."),
+            Some(Pen::Stiffener) => say!("Click a part to make the film hard under it, or pull a plate open."),
+            None if flex.bends.is_empty() => say!("Now say where it bends."),
+            None => Said::default(),
         };
         if !says.is_empty() {
             flow.quiet(says);
@@ -700,7 +701,7 @@ impl Page<'_> {
         }
         let areas: Vec<_> = flex.areas.iter().filter_map(|a| Some((a, a.node?))).collect();
         if !areas.is_empty() {
-            flow.head("Flexible parts");
+            flow.head(say!("Flexible parts"));
         }
         for (a, node) in areas {
             let thick = a.layup.as_ref().map_or(String::new(), |l| self.length(l.thickness));
@@ -709,7 +710,7 @@ impl Page<'_> {
             }
         }
         if !flex.bends.is_empty() {
-            flow.head("Bends");
+            flow.head(say!("Bends"));
         }
         for b in &flex.bends {
             let note = format!("{}, {}", turn(&b.way), self.length(b.radius));
@@ -718,7 +719,7 @@ impl Page<'_> {
             }
         }
         if !flex.stiffeners.is_empty() {
-            flow.head("Stiffeners");
+            flow.head(say!("Stiffeners"));
         }
         for s in &flex.stiffeners {
             let note = format!("{} {}", s.material.name(), self.length(s.thickness));
@@ -747,7 +748,7 @@ impl Page<'_> {
     }
 
     fn take_out(&mut self, flow: &mut Flow, node: NodeId) {
-        if flow.button("take it out", "Take it out") {
+        if flow.button("take it out", say!("Take it out")) {
             self.press(Pressed::Remove(node));
         }
         flow.gap(8.0);
@@ -756,7 +757,7 @@ impl Page<'_> {
     fn area(&mut self, flow: &mut Flow, node: NodeId, a: &ecad_flex::Area) {
         let (kept, good) = (&a.kept, a.limits(false).map(|l| l.round()));
         flow.gap(4.0);
-        flow.quiet("These copper layers go on through it:");
+        flow.quiet(say!("These copper layers go on through it:"));
         for layer in &self.known.copper {
             let (on, name) = (kept.contains(layer), self.doc.layer_name(*layer).to_owned());
             let row = flow.row(theme::ROW);
@@ -767,9 +768,9 @@ impl Page<'_> {
         }
         flow.gap(4.0);
         if let Some(good) = good {
-            flow.quiet(&format!("Good for bends with a radius of {} and more.", self.length(good)));
+            flow.quiet(&say!("Good for bends with a radius of {} and more.", self.length(good)));
         }
-        if self.hatched(flow, node, "Hatched copper in all of it", a.is_hatched) {
+        if self.hatched(flow, node, say!("Hatched copper in all of it"), a.is_hatched) {
             self.press(Pressed::Hatched(node, !a.is_hatched));
         }
         self.tracks(flow, node);
@@ -782,7 +783,7 @@ impl Page<'_> {
         let is_down = way.angle < 0.0;
         let turned = |angle: f64| if is_down { -angle } else { angle };
         let shown = format!("{}°", (way.angle.abs() * 10.0).round() / 10.0);
-        match self.value(flow, What::Angle, "Angle", false, &shown) {
+        match self.value(flow, What::Angle, say!("Angle"), false, &shown) {
             Some(Turned::Step(up)) => {
                 let now = if up { way.angle.abs().floor() } else { way.angle.abs().ceil() } as Nm;
                 if let Some(to) = step(&ANGLES, now, up) {
@@ -792,14 +793,14 @@ impl Page<'_> {
             Some(Turned::To(to)) if to > 0.0 && to <= MOST_ANGLE => {
                 self.press(Pressed::Way(b.node, Way { angle: turned(to), ..way }));
             }
-            Some(Turned::To(_)) => self.press(Pressed::Wrong(format!("A bend can turn by up to {MOST_ANGLE}°"))),
+            Some(Turned::To(_)) => self.press(Pressed::Wrong(say!("A bend can turn by up to {MOST_ANGLE}°"))),
             Some(Turned::Wrong(words)) => self.press(Pressed::Wrong(words)),
             Some(Turned::Auto) | None => {}
         }
         let good = b.area.and_then(|a| self.known.flex.areas[a].limits(way.moves)).map(|l| l.round());
         let shown = self.length(b.radius);
         let set = |radius| Pressed::Way(b.node, Way { radius, ..way });
-        match self.value(flow, What::Radius, "Radius inside", good.is_some_and(|g| g != b.radius), &shown) {
+        match self.value(flow, What::Radius, say!("Radius inside"), good.is_some_and(|g| g != b.radius), &shown) {
             Some(Turned::Auto) => self.press(set(None)),
             Some(Turned::Step(up)) => {
                 if let Some(to) = step(&RADII, b.radius, up) {
@@ -812,26 +813,26 @@ impl Page<'_> {
         }
         flow.gap(4.0);
         let row = flow.row(theme::BUTTON + 4.0);
-        let sides = [("To the front".to_owned(), false), ("To the back".to_owned(), true)];
+        let sides = [(say!("To the front"), false), (say!("To the back"), true)];
         if let Some(down) = flow.ui.one_of("bend to", row, &sides, is_down) {
             let angle = if down { -way.angle.abs() } else { way.angle.abs() };
             self.press(Pressed::Way(b.node, Way { angle, ..way }));
         }
         flow.gap(4.0);
         let row = flow.row(theme::ROW);
-        if flow.ui.check("moves", row, "Bends again and again in use", way.moves) {
+        if flow.ui.check("moves", row, say!("Bends again and again in use"), way.moves) {
             // The radius that is good for one is not for the other.
             self.press(Pressed::Way(b.node, Way { moves: !way.moves, radius: None, ..way }));
         }
         let is_all = b.area.is_some_and(|a| self.known.flex.areas[a].is_hatched);
         if is_all {
-            flow.quiet("The copper is hatched here, as in all of the flexible part.");
-        } else if self.hatched(flow, b.node, "Hatched copper", way.is_hatched) {
+            flow.quiet(say!("The copper is hatched here, as in all of the flexible part."));
+        } else if self.hatched(flow, b.node, say!("Hatched copper"), way.is_hatched) {
             self.press(Pressed::Way(b.node, Way { is_hatched: !way.is_hatched, ..way }));
         }
         self.tracks(flow, b.node);
         flow.gap(2.0);
-        flow.quiet(&format!("It takes {} of the board.", self.length(b.width)));
+        flow.quiet(&say!("It takes {} of the board.", self.length(b.width)));
         self.take_out(flow, b.node);
     }
 
@@ -840,21 +841,21 @@ impl Page<'_> {
         if !self.known.crossed.contains(&node) {
             return;
         }
-        if flow.button("lay tracks well", "Lay its tracks well") {
+        if flow.button("lay tracks well", say!("Lay its tracks well")) {
             self.press(Pressed::Tracks(node));
         }
-        flow.quiet("Straight over each bend, beside those of the other layers, and round where they turn.");
+        flow.quiet(say!("Straight over each bend, beside those of the other layers, and round where they turn."));
         flow.gap(4.0);
     }
 
     /// Offers crossed lines where a copper area is that they could replace. Tells whether that was changed.
-    fn hatched(&mut self, flow: &mut Flow, node: NodeId, label: &str, on: bool) -> bool {
+    fn hatched(&mut self, flow: &mut Flow, node: NodeId, label: impl Say, on: bool) -> bool {
         if !on && !self.known.poured.contains(&node) {
             return false;
         }
         let row = flow.row(theme::ROW);
         let is_changed = flow.ui.check("hatched copper", row, label, on);
-        flow.quiet("Crossed lines in place of solid copper bend better and don't crack. Leave it solid under fast signals.");
+        flow.quiet(say!("Crossed lines in place of solid copper bend better and don't crack. Leave it solid under fast signals."));
         is_changed
     }
 
@@ -869,7 +870,7 @@ impl Page<'_> {
         flow.gap(2.0);
         let set = |to: Nm| Pressed::Stiffener(s.node, s.side, s.material, to);
         let shown = self.unit.length(f64::from(s.thickness));
-        match self.value(flow, What::Thickness, "Thickness", false, &shown) {
+        match self.value(flow, What::Thickness, say!("Thickness"), false, &shown) {
             Some(Turned::Step(up)) => {
                 if let Some(to) = step(s.material.sizes(), s.thickness, up) {
                     self.press(set(to));
@@ -881,7 +882,7 @@ impl Page<'_> {
         }
         flow.gap(4.0);
         let row = flow.row(theme::BUTTON + 4.0);
-        let sides = [("On the front".to_owned(), Layer::F_CU), ("On the back".to_owned(), Layer::B_CU)];
+        let sides = [(say!("On the front"), Layer::F_CU), (say!("On the back"), Layer::B_CU)];
         if let Some(side) = flow.ui.one_of("stiffener side", row, &sides, s.side) {
             self.press(Pressed::Stiffener(s.node, side, s.material, s.thickness));
         }
@@ -891,7 +892,7 @@ impl Page<'_> {
 
     /// How thick a board is that is film all over.
     fn film(&mut self, flow: &mut Flow) {
-        flow.head("The film");
+        flow.head(say!("The film"));
         let layers = self.known.copper.len();
         let now = self.known.flex.areas.first().and_then(|a| a.layup.as_ref()).map_or(0, |l| l.thickness);
         let near = Film::nearest(layers, now);
@@ -902,8 +903,8 @@ impl Page<'_> {
         }
         flow.gap(4.0);
         let good = self.known.flex.areas.first().and_then(|a| a.limits(false)).map(|l| self.length(l.round()));
-        let good = good.map_or(String::new(), |g| format!(", good for bends with a radius of {g} and more"));
-        flow.quiet(&format!("With {} µm of copper{good}.", near.copper / 1_000));
+        let good = good.map_or(Said::default(), |g| say!(", good for bends with a radius of {g} and more"));
+        flow.quiet(&say!("With {} µm of copper{good}.", near.copper / 1_000));
     }
 
     fn faults(&mut self, flow: &mut Flow) {
@@ -918,7 +919,7 @@ impl Page<'_> {
             }
             flow.gap(4.0);
         }
-        if all.len() > FAULTS && flow.button("more mistakes", &format!("{} more", all.len() - FAULTS)) {
+        if all.len() > FAULTS && flow.button("more mistakes", &say!("{} more", all.len() - FAULTS)) {
             self.press(Pressed::Mistakes);
         }
         for (is_guess, says) in self.in_the_way.iter().copied().flatten().take(FAULTS) {
@@ -927,8 +928,8 @@ impl Page<'_> {
         }
         if all.is_empty() && !self.known.flex.bends.is_empty() && self.pen.is_none() {
             match self.in_the_way {
-                None => flow.quiet("It bends like this, and can be made."),
-                Some([]) => flow.quiet("It bends like this, can be made, and nothing is in the way when it is folded."),
+                None => flow.quiet(say!("It bends like this, and can be made.")),
+                Some([]) => flow.quiet(say!("It bends like this, can be made, and nothing is in the way when it is folded.")),
                 Some(_) => {}
             }
         }
@@ -937,14 +938,14 @@ impl Page<'_> {
     fn foot(&mut self, ui: &mut Ui, area: Area) {
         let Some(fold) = self.fold else {
             let area = Area { h: theme::BUTTON, ..area };
-            if ui.main_button("See it folded", area) {
+            if ui.main_button(say!("See it folded"), area) {
                 self.press(Pressed::Space);
             }
             return;
         };
         let mut row = area;
-        ui.text(row.cut_left(26.0), Side::Left, "Flat", text(theme::BODY, theme::QUIET));
-        ui.text(row.cut_right(46.0), Side::Right, "Folded", text(theme::BODY, theme::TEXT));
+        ui.text(row.cut_left(26.0), Side::Left, say!("Flat"), text(theme::BODY, theme::QUIET));
+        ui.text(row.cut_right(46.0), Side::Right, say!("Folded"), text(theme::BODY, theme::TEXT));
         if let Some(to) = ui.slider("fold here", row.inset(8.0, 0.0), fold as f32) {
             self.press(Pressed::Fold(f64::from(to)));
         }
@@ -969,28 +970,28 @@ impl Page<'_> {
             What::Angle => measure::angle(words),
             What::Radius | What::Thickness => measure::length(words, self.unit).filter(|v| *v > 0).map(f64::from),
         };
-        Some(value.map_or_else(|| Turned::Wrong(format!("{words} is no {}", if what == What::Angle { "angle" } else { "length" })), Turned::To))
+        Some(value.map_or_else(|| Turned::Wrong(if what == What::Angle { say!("{words} is no angle") } else { say!("{words} is no length") }), Turned::To))
     }
 
     /// A value that can be typed over, with buttons for less and more, and one to go back to what is good.
-    fn value(&mut self, flow: &mut Flow, what: What, label: &str, is_own: bool, shown: &str) -> Option<Turned> {
+    fn value(&mut self, flow: &mut Flow, what: What, label: Said, is_own: bool, shown: &str) -> Option<Turned> {
         let mut row = flow.row(theme::BUTTON + 2.0);
         let ui = &mut *flow.ui;
         let more = row.cut_right(24.0);
         let field = row.cut_right(66.0);
         let less = row.cut_right(24.0);
         let mut out = None;
-        if is_own && ui.button(&format!("{label} auto"), row.cut_right(42.0), "Auto", false) {
+        if is_own && ui.button(&format!("{} auto", label.english()), row.cut_right(42.0), say!("Auto"), false) {
             out = Some(Turned::Auto);
         }
-        ui.text(row, Side::Left, label, text(theme::BODY, theme::QUIET));
-        if ui.button(&format!("{label} less"), less, "−", false) {
+        ui.text(row, Side::Left, &label, text(theme::BODY, theme::QUIET));
+        if ui.button(&format!("{} less", label.english()), less, "−", false) {
             out = Some(Turned::Step(false));
         }
-        if ui.button(&format!("{label} more"), more, "+", false) {
+        if ui.button(&format!("{} more", label.english()), more, "+", false) {
             out = Some(Turned::Step(true));
         }
-        let r = ui.sense(id(("bend value", label)), field);
+        let r = ui.sense(id(("bend value", what as u8)), field);
         let is_typed = self.typing.as_ref().is_some_and(|t| t.0 == what);
         if is_typed || r.hovered {
             ui.frame(field, theme::SMALL_RADIUS, theme::FIELD, if is_typed { ui.light } else { theme::CONTROL });

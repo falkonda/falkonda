@@ -1,7 +1,9 @@
 //! What somebody wants to know about a circuit, in a few choices, and the whole answer to it. All that is
 //! not said is chosen so that it fits the circuit.
 
+use crate::apart::OnBoard;
 use crate::circuit::{Circuit, Drive};
+use crate::laid::{Foot, Laid};
 use crate::run::{Curve, Record, Study};
 use crate::sources::Sources;
 use crate::sum::Range;
@@ -109,6 +111,10 @@ pub struct Found {
     pub ranges: Vec<Vec<Range>>,
     /// Why there is no result.
     pub trouble: Option<String>,
+    /// The same with the copper of the board, once [`Found::lay`] was asked for it.
+    pub on_board: Option<Result<OnBoard, String>>,
+    /// The source that a small signal comes in by.
+    driven: Option<String>,
 }
 
 impl Curve {
@@ -156,6 +162,7 @@ impl Found {
     ) -> Result<Found, String> {
         let sources = Sources::of(design);
         let mut circuit = Circuit::with_usual(design, nets, &sources);
+        circuit.leave_out_wrong(&sources);
         let left_out = circuit.problems.iter().filter(|p| p.is_left_out).map(|p| p.text.clone()).collect();
         let stand_ins = circuit.usual.iter().map(|(i, says)| format!("{}: {says}", design.parts[*i].reference)).collect();
         if circuit.items.is_empty() {
@@ -205,6 +212,8 @@ impl Found {
             bands: Vec::new(),
             ranges: Vec::new(),
             trouble: None,
+            on_board: None,
+            driven: None,
         };
         let is_own = match view {
             View::Rest => true,
@@ -288,10 +297,13 @@ impl Found {
         found.has = queue.filter(|s| has.insert((*s).clone())).take(most.max(found.signals.len() + wanted.len())).cloned().collect();
 
         let with = match (view, &ask.input, &ask.drive) {
-            (View::Frequencies, Some(name), _) => Some(study.driven_by(name)?),
+            (View::Frequencies, Some(name), _) => {
+                found.driven = Some(name.clone());
+                Some(study.driven_by(name)?)
+            }
             (View::Frequencies, None, None) if !is_set => {
                 let first = found.inputs.first().ok_or("nothing drives this circuit. Put a signal in at a net")?;
-                found.input = Some(first.clone());
+                (found.input, found.driven) = (Some(first.clone()), Some(first.clone()));
                 Some(study.driven_by(first)?)
             }
             (View::Frequencies, None, None) => {
@@ -344,6 +356,25 @@ impl Found {
         }
         found.circuit = Arc::new((circuit, sources));
         Ok(found)
+    }
+
+    /// The pins of the parts that are simulated, for [`Laid::of`].
+    pub fn feet(&self) -> Vec<Foot> {
+        self.circuit.0.pins()
+    }
+
+    /// Does the same once more with the copper of the board in the circuit. `wanted` are signals besides those that
+    /// are shown.
+    pub fn lay(&mut self, design: &Design, laid: &Laid, wanted: &[String], progress: &(dyn Fn(f64) -> bool + Sync)) {
+        if self.runs.base.axis.is_empty() {
+            return;
+        }
+        let mut signals = self.signals.clone();
+        signals.extend(wanted.iter().filter(|s| !self.signals.contains(s)).cloned());
+        let (sources, plain) = (Sources::of(design), &self.runs.base);
+        let driven = self.driven.as_deref();
+        let found = OnBoard::of(&self.circuit.0, &sources, laid, plain, &self.rest, &self.command, driven, &signals, &mut |p| progress(p));
+        self.on_board = Some(found);
     }
 
     /// Whether no net has any voltage, as nothing feeds the circuit.

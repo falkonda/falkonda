@@ -37,6 +37,11 @@ fn waiting(board: &Board) -> (Vec<bool>, bool) {
     (board.footprints.iter().map(|f| !f.locked && !f.pads.is_empty() && is_off(f)).collect(), has_edge)
 }
 
+/// Whether `wholes` could find any. It is much sooner said than which.
+pub fn are_waiting(board: &Board) -> bool {
+    !board.tracks.is_empty() && waiting(board).0.into_iter().filter(|w| *w).nth(1).is_some()
+}
+
 /// Things of one net that hang together: the part of each pad among them.
 struct Cluster {
     net: NetId,

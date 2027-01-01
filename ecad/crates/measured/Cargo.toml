@@ -9,7 +9,6 @@ rust-version.workspace = true
 [dependencies]
 # Only so that `zip` can unpack.
 flate2 = "1"
-ecad-simulate.workspace = true
 rayon.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 

@@ -167,7 +167,7 @@ fn key(p: Press) -> input::Key {
         },
     }
 }
-fn button(b: u8) -> Button { match b { 1 => Button::Middle, 2 => Button::Right, _ => Button::Left } }
+fn button(b: u8) -> Button { match b { 1 => Button::Middle, 2 => Button::Right, 3 => Button::Back, 4 => Button::Forward, _ => Button::Left } }
 
 impl Guest for Board {
     fn name(&self) -> String { self.desk.app.doc.as_ref().map_or_else(|| "Circuit boards".into(), |d| d.name()) }

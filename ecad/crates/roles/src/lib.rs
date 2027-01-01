@@ -6,10 +6,12 @@
 
 pub mod amps;
 mod bond;
+pub mod driver;
 pub mod names;
 mod net;
 mod part;
 mod pins;
+pub mod program;
 pub mod supply;
 pub mod value;
 

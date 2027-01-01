@@ -137,6 +137,21 @@ pub struct Tip {
     pub fix: Option<Fix>,
     /// Settles this one and all like it at the same part.
     pub fix_all: Option<Fix>,
+    /// A plug that would settle it.
+    pub plug: Option<Plug>,
+    /// A supply that would settle it: what is there and what it has to make, in volts.
+    pub supply: Option<(f64, f64)>,
+}
+
+/// Plugs that bring pins of a chip out.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Plug {
+    /// The motors of a driver, each on a plug of its own, and what steers them.
+    Motors,
+    /// All pins that are open, so many.
+    Pins(usize),
+    /// What puts a program into a processor.
+    Program,
 }
 
 impl Tip {
@@ -154,6 +169,8 @@ impl Tip {
             at: None,
             fix: None,
             fix_all: None,
+            plug: None,
+            supply: None,
         }
     }
 

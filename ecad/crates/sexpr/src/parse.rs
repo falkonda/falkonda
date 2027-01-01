@@ -1,3 +1,4 @@
+use crate::shared::{Nodes, Text};
 use crate::string::is_space;
 use crate::{Doc, Kind, NONE, Node, NodeId};
 use std::fmt;
@@ -9,6 +10,7 @@ pub enum ErrorKind {
     ExpectedList,
     UnterminatedString,
     UnclosedList,
+    TooDeep,
     TrailingText,
 }
 
@@ -28,6 +30,7 @@ impl fmt::Display for Error {
             ErrorKind::ExpectedList => "expected '('",
             ErrorKind::UnterminatedString => "this quoted text never ends",
             ErrorKind::UnclosedList => "this '(' is never closed",
+            ErrorKind::TooDeep => "there are more brackets inside of brackets here than any real file has",
             ErrorKind::TrailingText => "there is text after the end of the file's list",
         };
         write!(f, "line {}, column {}: {what}", self.line, self.column)
@@ -45,6 +48,9 @@ fn error(kind: ErrorKind, src: &[u8], at: usize) -> Error {
         column: before.len() - line_start + 1,
     }
 }
+
+/// Real files go about 15 deep. What walks through a file calls itself for each level, and the stack has an end.
+const DEEPEST: usize = 200;
 
 /// 1 where an unquoted token ends.
 static ENDS_ATOM: [bool; 256] = {
@@ -138,6 +144,9 @@ pub(crate) fn parse(text: String, many: bool) -> Result<(Doc, Vec<NodeId>), Erro
             }
             b'(' => {
                 (start, end, kind) = (i, i, Kind::List);
+                if open.len() >= DEEPEST {
+                    return Err(error(ErrorKind::TooDeep, src, i));
+                }
                 open.push((id, NONE));
                 i += 1;
             }
@@ -175,5 +184,5 @@ pub(crate) fn parse(text: String, many: bool) -> Result<(Doc, Vec<NodeId>), Erro
         return Err(error(ErrorKind::Empty, src, 0));
     };
     let trailing = trailing.map(|at| error(ErrorKind::TrailingText, src, at));
-    Ok((Doc { text, nodes, root, comments, trailing, log: None }, roots))
+    Ok((Doc { text: Text::new(text), nodes: Nodes::new(nodes), root, comments, trailing, log: None }, roots))
 }

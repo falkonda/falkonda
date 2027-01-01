@@ -1,5 +1,6 @@
 //! Drawings for paper and for the web: a PDF of the schematic or the board, or pictures as SVG.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::document::Document;
 use crate::input::Key;
@@ -39,7 +40,7 @@ enum Subject {
     Board(Arc<Board>, Option<Vec<Layer>>, bool),
 }
 
-type Written = Result<Vec<PathBuf>, String>;
+type Written = Result<Vec<PathBuf>, Said>;
 
 impl Document {
     /// The layers one sees, the last on top.
@@ -101,7 +102,7 @@ impl Subject {
 /// Writes one PDF, or an SVG for each page, whose names tell them apart.
 fn write(file: &Path, all: &[Page], is_svg: bool) -> std::io::Result<Vec<PathBuf>> {
     if !is_svg {
-        std::fs::write(file, pdf(all))?;
+        ecad_save::write(file, pdf(all))?;
         return Ok(vec![file.to_owned()]);
     }
     let name = file.file_stem().unwrap_or_default().to_string_lossy();
@@ -113,7 +114,7 @@ fn write(file: &Path, all: &[Page], is_svg: bool) -> std::io::Result<Vec<PathBuf
             1 => file.to_owned(),
             _ => file.with_file_name(format!("{name} {own}.svg")),
         };
-        std::fs::write(&path, svg(page))?;
+        ecad_save::write(&path, svg(page))?;
         out.push(path);
     }
     Ok(out)
@@ -170,9 +171,9 @@ impl App {
         let Some(mut printing) = self.printing.take() else { return };
         match printing.writing.as_ref().map(Receiver::try_recv) {
             Some(Ok(Ok(files))) => return self.has_printed(&files),
-            Some(Ok(Err(e))) => return self.tell(format!("This could not be written: {e}"), true),
+            Some(Ok(Err(e))) => return self.tell(say!("This could not be written: {e}"), true),
             Some(Err(TryRecvError::Disconnected)) => {
-                return self.tell("This could not be drawn".to_owned(), true);
+                return self.tell(say!("This could not be drawn"), true);
             }
             _ => {}
         }
@@ -197,26 +198,26 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        let head = if is_board { "Print the board" } else { "Print the schematic" };
+        let head = if is_board { say!("Print the board") } else { say!("Print the schematic") };
         self.ui.text(rest.cut_top(22.0), Side::Left, head, title);
         rest.cut_top(14.0);
         let quiet = text(theme::BODY, theme::QUIET);
-        let mut choose = |app: &mut App, name: &str, choices: [&str; 2], now: bool| {
+        let mut choose = |app: &mut App, name: Said, choices: [Said; 2], now: bool| {
             let mut row = rest.cut_top(40.0).inset(0.0, 4.0);
-            app.ui.text(row.cut_left(NAMES), Side::Left, name, quiet);
-            let [a, b] = choices.map(str::to_owned);
-            app.one_of(name, row, &[(a, false), (b, true)], now).unwrap_or(now)
+            app.ui.text(row.cut_left(NAMES), Side::Left, &name, quiet);
+            let [a, b] = choices;
+            app.one_of(name.english(), row, &[(a, false), (b, true)], now).unwrap_or(now)
         };
         if is_board {
-            w.all = choose(self, "Pages", ["As I see it now", "One for each layer"], w.all);
-            w.large = choose(self, "Size", ["True size", "Fill the page"], w.large);
+            w.all = choose(self, say!("Pages"), [say!("As I see it now"), say!("One for each layer")], w.all);
+            w.large = choose(self, say!("Size"), [say!("True size"), say!("Fill the page")], w.large);
         } else if has_choice {
-            w.all = choose(self, "Pages", ["This sheet", "All sheets"], w.all);
+            w.all = choose(self, say!("Pages"), [say!("This sheet"), say!("All sheets")], w.all);
         }
-        w.svg = choose(self, "File", ["PDF", "SVG picture"], w.svg);
-        for (label, on) in [("Black only", &mut w.black), ("Open it when it is ready", &mut w.open)]
+        w.svg = choose(self, say!("File"), [Said::same("PDF"), say!("SVG picture")], w.svg);
+        for (label, on) in [(say!("Black only"), &mut w.black), (say!("Open it when it is ready"), &mut w.open)]
         {
-            if self.ui.check(label, rest.cut_top(28.0), label, *on) {
+            if self.ui.check(&label, rest.cut_top(28.0), &label, *on) {
                 *on = !*on;
             }
         }
@@ -227,21 +228,21 @@ impl App {
         let small = text(theme::SMALL, theme::QUIET);
         let name = file.file_name().unwrap_or_default().to_string_lossy();
         let words = match &printing.writing {
-            Some(_) => "Drawing…".to_owned(),
-            None => format!("It is written to “{name}” next to the design"),
+            Some(_) => say!("Drawing…"),
+            None => say!("It is written to “{name}” next to the design"),
         };
         self.ui.text(rest.cut_top(20.0), Side::Left, &words, small);
         rest.cut_top(20.0);
         let mut row = rest.cut_top(34.0);
         if printing.writing.is_none() {
-            let label = if w.svg { "Make the SVG" } else { "Make the PDF" };
+            let label = if w.svg { say!("Make the SVG") } else { say!("Make the PDF") };
             go |= self.ui.main_button(label, row.cut_right(140.0));
             row.cut_right(8.0);
             if go {
                 printing.writing = self.write_print(&file);
             }
         }
-        close |= self.ui.side_button("Cancel", row.cut_right(90.0), "Cancel");
+        close |= self.ui.side_button("Cancel", row.cut_right(90.0), say!("Cancel"));
         if !close {
             self.printing = Some(printing);
         }
@@ -250,10 +251,10 @@ impl App {
     fn has_printed(&mut self, files: &[PathBuf]) {
         let name = |p: &PathBuf| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let words = match files {
-            [] => return self.tell("There is nothing to print".to_owned(), true),
-            [one] => format!("“{}” is written next to the design", name(one)),
+            [] => return self.tell(say!("There is nothing to print"), true),
+            [one] => say!("“{}” is written next to the design", name(one)),
             [first, ..] => {
-                format!(
+                say!(
                     "“{}” and {} more are written next to the design",
                     name(first),
                     files.len() - 1

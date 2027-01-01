@@ -17,6 +17,7 @@
 //!
 //! All `goal:` lines of a task must hold, and of the parts of a line between ` or ` one:
 //! `part PATTERN`, `joined END END` where an end is `PATTERN.PIN` or `net:NAME`, `valued PATTERN`,
+//! `sized PART END END VALUE` (the part between these ends has about this value),
 //! `between PART END END` (one part leads from one end to the other), `net NAME`,
 //! `apart END END` (no net has both, also of one part) and `stage NAME`. Patterns take `*` for
 //! anything and `|` between choices.
@@ -25,7 +26,8 @@ use crate::figure::Figure;
 use crate::on_page::{is_open_pin, short};
 use crate::path::{Path, Stage, State};
 use ecad_geom::Pt;
-use ecad_schematic::{Design, Net, Nets, Part, unescape};
+use ecad_sexpr::NodeId;
+use ecad_schematic::{Design, Item, Net, Nets, Part, unescape};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -54,6 +56,8 @@ pub enum Goal {
     /// These are not on one net.
     Apart(String, String),
     Valued(String),
+    /// The part between these ends has about this value.
+    Sized(String, String, String, String),
     Net(String),
     Stage(Stage),
 }
@@ -111,6 +115,12 @@ fn fits(pattern: &str, text: &str) -> bool {
     pattern.split('|').any(|p| one(p.as_bytes(), text.as_bytes()))
 }
 
+/// Whether a value is this one or not far from it. People may choose another; ten times as much is a mistake.
+fn is_about(value: &str, wanted: &str) -> bool {
+    let [own, wanted] = [value, wanted].map(ecad_roles::value::number);
+    own.zip(wanted).is_some_and(|(a, b)| a > b / 5.0 && a < b * 5.0)
+}
+
 /// What goals ask about, looked up once.
 struct Facts<'a> {
     path: &'a Path,
@@ -147,10 +157,10 @@ impl<'a> Facts<'a> {
             }
             Goal::Net(name) => nets().any(|n| n.nodes.len() > 1 && fits(name, &short(&n.name))),
             Goal::Joined(a, b) => nets().any(|n| self.joins(n, a, b)),
-            Goal::Between(part, a, b) => self.parts.iter().any(|(reference, (id, _))| {
-                let [a, b] = [a, b].map(|end| self.nets_at(reference, end));
-                fits(part, id) && a.iter().any(|x| b.iter().any(|y| x != y))
-            }),
+            Goal::Between(part, a, b) => self.between(part, a, b).next().is_some(),
+            Goal::Sized(part, a, b, value) => {
+                self.between(part, a, b).any(|r| self.parts.get(r).is_some_and(|p| is_about(p.1, value)))
+            }
             Goal::Apart(a, b) => {
                 !nets().any(|n| self.on(n, a).is_some() && self.on(n, b).is_some())
             }
@@ -158,6 +168,15 @@ impl<'a> Facts<'a> {
                 matches!(self.path.step(*stage).state, State::Done | State::Missing)
             }
         }
+    }
+
+    /// The parts like this that have one pin at each of these ends.
+    fn between<'b>(&'b self, part: &'b str, a: &'b str, b: &'b str) -> impl Iterator<Item = &'a str> + 'b {
+        let is_it = move |reference: &str, id: &str| {
+            let [a, b] = [a, b].map(|end| self.nets_at(reference, end));
+            fits(part, id) && a.iter().any(|x| b.iter().any(|y| x != y))
+        };
+        self.parts.iter().filter(move |(r, (id, _))| is_it(r, id)).map(|(r, _)| *r)
     }
 
     /// The parts of an end that are on this net. An empty list stands for the net itself.
@@ -186,13 +205,22 @@ impl<'a> Facts<'a> {
     }
 
     fn joins(&self, net: &Net, a: &str, b: &str) -> bool {
-        match (self.on(net, a), self.on(net, b)) {
+        let ends = (self.on(net, a), self.on(net, b));
+        match ends {
             (Some(a), Some(b)) if a.is_empty() || b.is_empty() => true,
-            // A part is not joined to itself.
+            // A part is not joined to itself, but two pins of it may be.
+            (Some(_), Some(_)) if are_two_pins(a, b) => true,
             (Some(a), Some(b)) => a.iter().any(|x| b.iter().any(|y| x != y)),
             _ => false,
         }
     }
+}
+
+/// Whether a goal speaks of two pins of the same part, such as `Timer:*555*.6` and `Timer:*555*.2`.
+fn are_two_pins(a: &str, b: &str) -> bool {
+    let is_one = |pin: &str| !pin.contains(['*', '|']);
+    let ends = a.rsplit_once('.').zip(b.rsplit_once('.'));
+    ends.is_some_and(|((p, x), (q, y))| p == q && x != y && is_one(x) && is_one(y))
 }
 
 /// Where a wire is missing: from one pin to another on the same sheet.
@@ -204,7 +232,7 @@ pub struct Gap {
 }
 
 /// How long a wire to a power symbol may be, in nanometres.
-const FAR: i64 = 15_000_000;
+const FAR: i64 = 8_000_000;
 
 /// What the first open task asks for now.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -214,6 +242,17 @@ pub struct Ask {
     pub gap: Option<Gap>,
     /// The sheet and the pin that the new part or power symbol goes to.
     pub pin: Option<(usize, Pt)>,
+    /// The part that gets a value now, and which.
+    pub value: Option<Wanted>,
+}
+
+/// A value for a part.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Wanted {
+    pub sheet: usize,
+    pub node: NodeId,
+    pub reference: String,
+    pub value: String,
 }
 
 /// A pin that may be an end of a wire.
@@ -289,7 +328,8 @@ fn ends<'a>(design: &'a Design, nets: &Nets, end: &str) -> Vec<End<'a>> {
     design.parts.iter().flat_map(of_part).collect()
 }
 
-/// The pin on the net of `on` that is nearest to `from`. Pins of power symbols are left out.
+/// Where the net of `on` is nearest to `from`: a pin or a place on a wire, so that no wire runs across its own net. Pins
+/// of power symbols are left out.
 fn nearest_on(design: &Design, nets: &Nets, from: &End, on: &End) -> Option<Pt> {
     let net = &nets.all[on.net?];
     let parts = design.parts.iter().filter(|p| p.sheet == from.sheet && !p.reference.starts_with('#'));
@@ -298,7 +338,15 @@ fn nearest_on(design: &Design, nets: &Nets, from: &End, on: &End) -> Option<Pt> 
         let pins = design.pins(p).into_iter();
         pins.filter(move |q| is_on(&design.pad(p, &q.pin.number))).map(|q| q.at)
     });
-    pins.min_by_key(|at| (at.x as i64 - from.at.x as i64).abs() + (at.y as i64 - from.at.y as i64).abs())
+    let wires = net.items.iter().filter(|(sheet, _)| *sheet == from.sheet).filter_map(|(sheet, item)| {
+        let Item::Line(i) = *item else { return None };
+        let line = &design.page(*sheet).lines[i as usize];
+        let [min, max] = [line.from.min(line.to), line.from.max(line.to)];
+        // Straight across from the pin, or the end next to it.
+        let is_straight = line.from.x == line.to.x || line.from.y == line.to.y;
+        is_straight.then(|| ecad_geom::pt(from.at.x.clamp(min.x, max.x), from.at.y.clamp(min.y, max.y)))
+    });
+    pins.chain(wires).min_by_key(|at| (at.x as i64 - from.at.x as i64).abs() + (at.y as i64 - from.at.y as i64).abs())
 }
 
 impl Task {
@@ -336,10 +384,10 @@ impl Course {
             // Far from a power symbol, another one is better than a long wire.
             if to.is_power && to.is_whole && far(from, to) > FAR {
                 let act = Do::Power(to.value.to_owned());
-                return Ask { act, gap: None, pin: Some((from.sheet, from.at)) };
+                return Ask { act, gap: None, pin: Some((from.sheet, from.at)), value: None };
             }
             let gap = Gap { sheet: from.sheet, from: from.at, to: to.at };
-            Ask { act: Do::Wire, gap: Some(gap), pin: None }
+            Ask { act: Do::Wire, gap: Some(gap), pin: None, value: None }
         };
         let of_way = |goal: &Goal| {
             if let Goal::Between(part, a, b) = goal {
@@ -365,16 +413,27 @@ impl Course {
                     let rest = rest.filter_map(|p| nearest(p, other)).min();
                     let first = far(from, to);
                     let all = cost(from, to) + rest.filter(|_| is_loose).unwrap_or(0);
-                    Some(((is_loose, all, first), link(from, to)))
+                    let mut ask = link(from, to);
+                    let near = to.is_used.then(|| nearest_on(design, nets, from, to)).flatten();
+                    if let (Some(gap), Some(near)) = (&mut ask.gap, near) {
+                        gap.to = near;
+                    }
+                    // Supplies stand above a part and ground below it.
+                    let is_ground = ecad_roles::NetKind::of_name(to.value) == Some(ecad_roles::NetKind::Ground);
+                    let lowest = pins.iter().filter(|p| p.part == from.part).all(|p| p.at.y <= from.at.y);
+                    let is_level = pins.iter().filter(|p| p.part == from.part).all(|p| p.at.y == from.at.y);
+                    let is_odd = is_loose && to.is_power && !is_level && lowest != is_ground;
+                    Some(((is_loose, is_odd, all, first), ask))
                 });
                 return ways.min_by_key(|w| w.0).map(|w| w.1);
             }
             let Goal::Joined(a, b) = goal else { return None };
+            let is_one_part = are_two_pins(a, b);
             let (from, to) = (ends(design, nets, a), ends(design, nets, b));
             let pairs = from.iter().flat_map(|a| to.iter().map(move |b| (a, b)));
             let is_joined = |a: &End, b: &End| a.net.is_some() && a.net == b.net;
             let new = pairs.filter(|(a, b)| {
-                let are_two = a.part != b.part && !is_joined(a, b);
+                let are_two = (a.part != b.part || is_one_part && a.at != b.at) && !is_joined(a, b);
                 is_new(a) && is_new(b) && a.sheet == b.sheet && are_two
             });
             let (a, b) = new.min_by_key(|(a, b)| {
@@ -389,6 +448,17 @@ impl Course {
             let ask = link(a, b);
             Some(Ask { gap: ask.gap.map(gap), ..ask })
         };
+        // Each part gets a value of its own.
+        let value = ways.iter().find_map(|goal| {
+            let Goal::Sized(part, a, b, value) = goal else { return None };
+            let reference = facts.between(part, a, b).min()?;
+            let own = design.parts.iter().find(|p| p.reference == reference)?;
+            let (sheet, node) = (own.sheet, design.symbol(own).node);
+            Some(Wanted { sheet, node, reference: reference.to_owned(), value: value.clone() })
+        });
+        if value.is_some() {
+            return Some(Ask { act, gap: None, pin: None, value });
+        }
         // While a part is missing, it comes before the other ways to get there.
         let ways = if matches!(act, Do::Place(_)) { &ways[..1] } else { &ways[..] };
         if let Some(ask) = ways.iter().find_map(of_way) {
@@ -413,7 +483,7 @@ impl Course {
             Do::Place(_) => ways.iter().filter(|g| matches!(g, Goal::Between(..))).find_map(bare),
             _ => None,
         };
-        Some(Ask { act, gap: None, pin })
+        Some(Ask { act, gap: None, pin, value: None })
     }
 
     /// Which tasks are done.
@@ -431,6 +501,7 @@ fn goal(text: &str) -> Result<Goal, String> {
     Ok(match kind {
         "part" => Goal::Part(next()?),
         "valued" => Goal::Valued(next()?),
+        "sized" => Goal::Sized(next()?, next()?, next()?, next()?),
         "net" => Goal::Net(next()?),
         "joined" => Goal::Joined(next()?, next()?),
         "between" => Goal::Between(next()?, next()?, next()?),

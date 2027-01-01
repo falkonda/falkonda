@@ -114,7 +114,7 @@ fn ways_by_hand() {
         let rad: Vec<ConId> = s.constraints().iter().filter(|c| matches!(c.kind, K::Rad(_))).map(|c| c.id).collect();
         s.remove(&[], &rad);
     });
-    says(rounded, "rounded rectangle", &["The rectangle can slide sideways", "The rectangle can slide up and down", "The rounds can change size", "The right side can slide sideways", "The bottom side can slide up and down"]);
+    says(rounded, "rounded rectangle", &["The rectangle can slide sideways", "The rectangle can slide up and down", "The fillets can change size", "The right side can slide sideways", "The bottom side can slide up and down"]);
     for (b, end) in [([50.0, 10.0], "left end"), ([50.0, 30.0], "bottom left end")] {
         let turn = format!("The slot can turn about its {end}");
         says(mk(&|s| { s.slot([10.0, 10.0], b, 6.0).unwrap(); }), "slot", &["The slot can slide sideways", "The slot can slide up and down", &turn, "The slot can get wider", "The slot can get longer"]);

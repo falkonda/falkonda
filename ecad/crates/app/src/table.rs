@@ -1,5 +1,6 @@
 //! All parts of the schematic as a table. One types in it as in a spreadsheet, and every sheet follows.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Request};
 use crate::input::{Button, Key};
 use crate::line::Line;
@@ -50,7 +51,7 @@ pub(crate) struct Parts {
     /// How many changes were made here, and can be taken back.
     steps: usize,
     without: usize,
-    words: String,
+    words: Said,
     is_bad: bool,
 }
 
@@ -180,7 +181,7 @@ impl Parts {
         self.put(&[vec![if on { "no" } else { "yes" }.to_owned()]])
     }
 
-    fn tell(&mut self, words: String, is_bad: bool) {
+    fn tell(&mut self, words: Said, is_bad: bool) {
         (self.words, self.is_bad) = (words, is_bad);
     }
 
@@ -201,8 +202,8 @@ fn shown<'a>(column: &str, text: &'a str) -> &'a str {
     text.lines().next().unwrap_or_default()
 }
 
-fn count(n: usize) -> String {
-    if n == 1 { "1 part".to_owned() } else { format!("{n} parts") }
+fn count(n: usize) -> Said {
+    if n == 1 { say!("1 part") } else { say!("{n} parts") }
 }
 
 impl App {
@@ -210,7 +211,7 @@ impl App {
         self.settle();
         self.cancel_move();
         if !self.halves().any(|d| d.pages.is_some()) {
-            return self.tell("The table is for a schematic. This board has none".to_owned(), true);
+            return self.tell(say!("The table is for a schematic. This board has none"), true);
         }
         if !self.on_schematic() {
             self.switch();
@@ -233,7 +234,7 @@ impl App {
             room: Area::default(),
             steps: 0,
             without: 0,
-            words: String::new(),
+            words: Said::default(),
             is_bad: false,
         });
         self.read_table();
@@ -277,9 +278,9 @@ impl App {
     }
 
     /// Makes these changes on all sheets.
-    fn change_in_table(&mut self, changes: &[Change], from: &str) {
+    fn change_in_table(&mut self, changes: &[Change], from: impl Say) {
         let Some(mut t) = self.table.take() else { return };
-        let words = self.changed_in_table(&mut t, changes, from);
+        let words = self.changed_in_table(&mut t, changes, from.english());
         match words {
             Ok(words) => t.tell(words, false),
             Err(why) => t.tell(why, true),
@@ -288,37 +289,37 @@ impl App {
         self.read_table();
     }
 
-    fn changed_in_table(&mut self, t: &mut Parts, changes: &[Change], from: &str) -> Result<String, String> {
+    fn changed_in_table(&mut self, t: &mut Parts, changes: &[Change], from: &str) -> Result<Said, Said> {
         if self.looks_only() {
-            return Err("This design is only open to look at".to_owned());
+            return Err(say!("This design is only open to look at"));
         }
-        changes.iter().try_for_each(|c| fits(&c.column, &c.text))?;
-        let doc = self.doc.as_mut().ok_or("The schematic was closed meanwhile")?;
-        let pages = doc.pages.as_ref().ok_or("The schematic was closed meanwhile")?;
+        changes.iter().try_for_each(|c| fits(&c.column, &c.text)).map_err(Said::from)?;
+        let doc = self.doc.as_mut().ok_or(say!("The schematic was closed meanwhile"))?;
+        let pages = doc.pages.as_ref().ok_or(say!("The schematic was closed meanwhile"))?;
         let checked = check(&pages.design, changes);
         if !checked.clash.is_empty() {
             let names = short(&checked.clash);
-            return Err(format!("Nothing was changed. {names}: asked for two different texts, or the same part on a sheet that is used several times"));
+            return Err(say!("Nothing was changed. {names}: asked for two different texts, or the same part on a sheet that is used several times"));
         }
         let unknown = match checked.unknown.as_slice() {
-            [] => String::new(),
-            all => format!(". Not in this schematic: {}", short(all)),
+            [] => Said::default(),
+            all => say!(". Not in this schematic: {}", short(all)),
         };
         if checked.changes.is_empty() {
-            return Ok(if from.is_empty() { String::new() } else { format!("{from} says what is here already{unknown}") });
+            return Ok(if from.is_empty() { Said::default() } else { say!("{from} says what is here already{unknown}") });
         }
         let mut names: Vec<&String> = checked.changes.iter().flat_map(|c| &c.names).collect();
         names.sort();
         names.dedup();
-        let mut words = format!("Changed {}{unknown}. Ctrl Z takes it back", count(names.len()));
+        let mut words = say!("Changed {}{unknown}. Ctrl Z takes it back", count(names.len()));
         let mut design = pages.design.clone();
-        let changed = apply(&mut design, &checked.changes).map_err(|e| format!("This did not work: {e}"))?;
+        let changed = apply(&mut design, &checked.changes).map_err(|e| say!("This did not work: {e}"))?;
         doc.take_design(design, &changed);
         t.steps += 1;
         self.behind = true;
         self.after_change();
         if let Some(new) = checked.changes.iter().find(|c| c.column == "Footprint" && !c.text.is_empty() && !c.text.contains(':')) {
-            words = format!("{words}. “{}” has no library in front, as in Resistor_SMD:R_0402_1005Metric", new.text);
+            words = say!("{words}. “{}” has no library in front, as in Resistor_SMD:R_0402_1005Metric", new.text);
         }
         Ok(words)
     }
@@ -330,9 +331,9 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, write_csv(&t.table)) {
-            Ok(()) => t.tell(format!("{name} is written. Change it in a spreadsheet, then open it here"), false),
-            Err(e) => t.tell(format!("{name} could not be written: {e}"), true),
+        match ecad_save::write(&file, write_csv(&t.table)) {
+            Ok(()) => t.tell(say!("{name} is written. Change it in a spreadsheet, then open it here"), false),
+            Err(e) => t.tell(say!("{name} could not be written: {e}"), true),
         }
     }
 
@@ -347,7 +348,7 @@ impl App {
             Ok(changes) => self.change_in_table(&changes, &name),
             Err(why) => {
                 if let Some(t) = &mut self.table {
-                    t.tell(format!("{name} cannot be used: {why}"), true);
+                    t.tell(say!("{name} cannot be used: {why}"), true);
                 }
             }
         }
@@ -370,7 +371,7 @@ impl App {
             }
             Place::Column if words.is_empty() => {}
             Place::Column if t.table.columns.contains(&words) || words == "Reference" || words == "Parts" => {
-                t.tell(format!("There is a column {words} already"), true);
+                t.tell(say!("There is a column {words} already"), true);
             }
             Place::Column => {
                 t.own.push(words.clone());
@@ -379,7 +380,7 @@ impl App {
                 if let Some(t) = &mut self.table {
                     let last = t.columns() - 1;
                     (t.at, t.to) = ([0, last], [0, last]);
-                    t.tell(format!("{words} is kept once a part has something there"), false);
+                    t.tell(say!("{words} is kept once a part has something there"), false);
                 }
             }
         }
@@ -455,7 +456,7 @@ impl App {
                         self.undo_or_redo(true);
                         self.read_table();
                         if let Some(t) = &mut self.table {
-                            t.tell("The last change is taken back".to_owned(), false);
+                            t.tell(say!("The last change is taken back"), false);
                         }
                     }
                 }
@@ -504,7 +505,7 @@ impl App {
         let texts = split(words, '\t');
         if !t.shown.is_empty() && !texts.is_empty() {
             let changes = t.put(&texts);
-            self.change_in_table(&changes, "The clipboard");
+            self.change_in_table(&changes, say!("The clipboard"));
         }
         true
     }
@@ -536,13 +537,13 @@ impl App {
         let small = text(theme::SMALL, theme::QUIET);
         let mut pressed = None;
 
-        ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Table.name(), text(theme::TITLE, theme::TEXT).semibold());
+        ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Table.name()), text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(8.0);
         let mut row = rest.cut_top(theme::BUTTON);
         let field = row.cut_left(240.0f32.min(row.w * 0.4));
         let mut starts = None;
         let filters = t.is_at(Place::Filter);
-        if a_field(ui, "table filter", field, &mut t.filter, filters, "Filter, such as 0402 100n") {
+        if a_field(ui, say!("table filter"), field, &mut t.filter, filters, say!("Filter, such as 0402 100n")) {
             starts = Some(Place::Filter);
         }
         if filters {
@@ -552,14 +553,14 @@ impl App {
         if can_change {
             let place = row.cut_right(130.0);
             if let Some((Place::Column, line)) = &mut t.typing {
-                a_field(ui, "table column", place, line, true, "Its name");
+                a_field(ui, say!("table column"), place, line, true, say!("Its name"));
                 t.room = place;
-            } else if ui.side_button("new column", place, "New column…") {
+            } else if ui.side_button("new column", place, say!("New column…")) {
                 pressed = Some(Pressed::New);
             }
             row.cut_right(12.0);
         }
-        if ui.check("together", row, "One line for all that are alike", t.together) {
+        if ui.check("together", row, say!("One line for all that are alike"), t.together) {
             pressed = Some(Pressed::Together);
         }
         rest.cut_top(10.0);
@@ -595,7 +596,7 @@ impl App {
                 t.first = t.first.saturating_sub(1);
             }
         }
-        let names = std::iter::once((0, "Parts", NAMES)).chain(seen.clone().map(|c| (c + 1, t.table.columns[c].as_str(), widths[c])));
+        let names = std::iter::once((0, say!("Parts"), NAMES)).chain(seen.clone().map(|c| (c + 1, Said::known(t.table.columns[c].clone()), widths[c])));
         let mut sorts = None;
         for (i, name, w) in names {
             let cell = heads.cut_left(w.min(heads.w));
@@ -607,7 +608,7 @@ impl App {
                 Some((c, down)) if c == i => if down { " ↓" } else { " ↑" },
                 _ => "",
             };
-            ui.text(cell.inset(GAP, 0.0), Side::Left, &format!("{name}{arrow}"), quiet);
+            ui.text(cell.inset(GAP, 0.0), Side::Left, name + Said::name(arrow), quiet);
             if r.clicked {
                 sorts = Some(i);
             }
@@ -622,7 +623,7 @@ impl App {
         }
 
         if t.shown.is_empty() {
-            let words = if t.table.rows.is_empty() { "This schematic has no numbered parts yet" } else { "No part has these words" };
+            let words = if t.table.rows.is_empty() { say!("This schematic has no numbered parts yet") } else { say!("No part has these words") };
             ui.text(rest.cut_top(40.0), Side::Left, words, quiet);
         }
         let tall = theme::ROW + 2.0;
@@ -644,9 +645,9 @@ impl App {
                 let head = row.cut_left(NAMES).inset(GAP, 0.0);
                 let label = short(names);
                 let label = if ui.width(&label, body) > head.w && names.len() > 1 {
-                    format!("{} and {} more", names[0], names.len() - 1)
+                    say!("{} and {} more", names[0], names.len() - 1)
                 } else {
-                    label
+                    label.into()
                 };
                 ui.text(head, Side::Left, &label, body.medium());
                 for c in seen.clone() {
@@ -703,23 +704,23 @@ impl App {
 
         let words = match (t.words.is_empty(), t.without) {
             (false, _) => t.words.clone(),
-            (true, 0) if can_change => "Click a cell and type. Drag to choose several, which change together".to_owned(),
-            (true, 0) => String::new(),
-            (true, n) => format!("{} without a number: number them first to see them here", count(n)),
+            (true, 0) if can_change => say!("Click a cell and type. Drag to choose several, which change together"),
+            (true, 0) => Said::default(),
+            (true, n) => say!("{} without a number: number them first to see them here", count(n)),
         };
         let color = if t.is_bad { theme::WARNING } else { theme::QUIET };
         let counted = count(t.shown.iter().map(|&i| t.table.rows[i].names.len()).sum());
         ui.text(news.cut_right(90.0), Side::Right, &counted, small);
         ui.text(news, Side::Left, &words, text(theme::SMALL, color));
-        if ui.main_button("Done", foot.cut_right(80.0)) {
+        if ui.main_button(say!("Done"), foot.cut_right(80.0)) {
             pressed = Some(Pressed::Close);
         }
         foot.cut_right(GAP);
-        if ui.side_button("save table", foot.cut_right(130.0), "Save as CSV…") {
+        if ui.side_button("save table", foot.cut_right(130.0), say!("Save as CSV…")) {
             pressed = Some(Pressed::Save);
         }
         foot.cut_right(GAP);
-        if can_change && ui.side_button("open table", foot.cut_right(120.0), "Open a CSV…") {
+        if can_change && ui.side_button("open table", foot.cut_right(120.0), say!("Open a CSV…")) {
             pressed = Some(Pressed::Open);
         }
         if let Some(place) = starts {
@@ -750,8 +751,8 @@ impl App {
 }
 
 /// A field to type in, or what stands there. Gives whether one wants to type.
-fn a_field(ui: &mut Ui, name: &str, area: Area, line: &mut Line, is_open: bool, hint: &str) -> bool {
-    let r = ui.sense(id(name), area);
+fn a_field(ui: &mut Ui, name: impl Say, area: Area, line: &mut Line, is_open: bool, hint: impl Say) -> bool {
+    let r = ui.sense(id(name.english()), area);
     ui.frame(area, theme::SMALL_RADIUS, theme::FIELD, if is_open { ui.light } else { theme::CONTROL });
     let inner = area.inset(8.0, 0.0);
     let style = text(theme::BODY, theme::TEXT);
@@ -759,7 +760,7 @@ fn a_field(ui: &mut Ui, name: &str, area: Area, line: &mut Line, is_open: bool, 
         ui.text(inner, Side::Left, hint, text(theme::BODY, theme::FAINT));
     }
     if is_open {
-        ui.typed(id((name, "typed")), inner, line, 20.0, style);
+        ui.typed(id((name.english(), "typed")), inner, line, 20.0, style);
     } else {
         ui.text(inner, Side::Left, line.text(), style);
     }

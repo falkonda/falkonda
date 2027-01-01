@@ -2,6 +2,7 @@
 //! board, or below the pages of a circuit. A dropped file is enough. Which channel was where, and when, is found by
 //! itself, and can be said.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command, Request};
 use crate::chart::{self, Along, Trace};
 use crate::document::Document;
@@ -11,7 +12,7 @@ use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_board::{Board, NetId};
 use ecad_measured::beside::{Compared, Row};
-use ecad_measured::cause::{Cause, explained, of_record, switched_on};
+use ecad_simulate::cause::{Cause, explained, of_record, switched_on};
 use ecad_measured::line_up::{Simulated, drawn_as, moves};
 use ecad_measured::why::{Around, three, with_unit};
 use ecad_measured::{Measured, Settings, is_one, open};
@@ -123,12 +124,12 @@ fn green() -> Color {
     theme::surface(ecad_scene::Surface::Ink(ecad_scene::Ink::Wire, None)).on(theme::GROUND)
 }
 
-fn says(ui: &mut Ui, at: Area, y: &mut f32, words: &str, color: Color) {
+fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
     let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
     *y += ui.paragraph(place, words, STEP, small(color)) + GAP;
 }
 
-fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str) {
+fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say) {
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
     ui.text(row, Side::Left, words, small(theme::QUIET).medium());
@@ -165,7 +166,7 @@ impl App {
     /// Takes a file of an instrument.
     pub(crate) fn take_measured(&mut self, path: PathBuf) {
         if self.doc.is_none() {
-            return self.tell("Open the board or the schematic first that this was measured on.".into(), true);
+            return self.tell(say!("Open the board or the schematic first that this was measured on."), true);
         }
         match open(&path, &Settings::default()) {
             Err(why) => self.tell(why, true),
@@ -206,7 +207,7 @@ impl App {
         match own.running.as_ref().map(|r| r.result.try_recv()) {
             Some(Err(TryRecvError::Disconnected)) => {
                 own.running = None;
-                own.take(Err("The simulation stopped because of a fault in this program.".to_owned()));
+                own.take(Err(say!("The simulation stopped because of a fault in this program.").into()));
             }
             Some(Ok(answer)) => {
                 own.running = None;
@@ -321,7 +322,7 @@ fn on_circuit(design: &Design, nets: &Nets, mut ask: Ask, measured: &Measured, t
     }
     let place = |net: &str| {
         let own = format!("V({})", node_name(net));
-        signals.iter().position(|s| s.name.eq_ignore_ascii_case(&own)).ok_or_else(|| format!("Nothing is known about {net} in the simulation."))
+        signals.iter().position(|s| s.name.eq_ignore_ascii_case(&own)).ok_or_else(|| say!("Nothing is known about {net} in the simulation."))
     };
     let told = told.iter().filter_map(|(c, net)| Some((measured.channel(c)?, net))).map(|(c, net)| Ok((c, place(net)?))).collect::<Result<Vec<_>, String>>()?;
     let on = |part: f64| progress(0.3 + 0.7 * part);
@@ -398,11 +399,11 @@ impl Beside {
         let mut rest = area;
         let note = match (&self.running, &self.measured) {
             (Some(r), _) => match r.done.load(Ordering::Relaxed) / 10 {
-                0 => "Working…".to_owned(),
-                n => format!("{n} %"),
+                0 => say!("Working…"),
+                n => Said::from(format!("{n} %")),
             },
-            (None, Some(m)) if self.answer.is_some() => format!("{} long", with_unit(m.span().1 - m.span().0, "s")),
-            _ => String::new(),
+            (None, Some(m)) if self.answer.is_some() => say!("{} long", with_unit(m.span().1 - m.span().0, "s")),
+            _ => Said::default(),
         };
         if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Measured.name(), &note, "close measured") {
             return Some(Goal::Close);
@@ -430,11 +431,11 @@ impl Beside {
 
     fn told_of(&mut self, ui: &mut Ui, at: Area, y: &mut f32, answer: Option<&Answer>, picked: Option<&str>, goal: &mut Option<Goal>) {
         let Some(measured) = self.measured.clone() else {
-            says(ui, at, y, "Save what your oscilloscope or logic analyser shows as a CSV file, and drop it here. It is laid over the simulation by itself.", theme::QUIET);
-            says(ui, at, y, "Files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek and sigrok, other tables with times, VCD and WAV.", theme::FAINT);
+            says(ui, at, y, say!("Save what your oscilloscope or logic analyser shows as a CSV file, and drop it here. It is laid over the simulation by itself."), theme::QUIET);
+            says(ui, at, y, say!("Files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek and sigrok, other tables with times, VCD and WAV."), theme::FAINT);
             let button = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
             *y += theme::BUTTON + GAP;
-            if ui.main_button("Open a measurement", button) {
+            if ui.main_button(say!("Open a measurement"), button) {
                 *goal = Some(Goal::Choose);
             }
             return;
@@ -442,27 +443,27 @@ impl Beside {
         let name = self.file.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + 2.0;
-        if ui.side_button("other measurement", row.cut_right(96.0), "Open another") {
+        if ui.side_button("other measurement", row.cut_right(96.0), say!("Open another")) {
             *goal = Some(Goal::Choose);
         }
         ui.text(row, Side::Left, &name, text(theme::BODY, theme::TEXT).medium());
-        let whom = if measured.from == "a table" { "A table".to_owned() } else { format!("From {}", measured.from) };
+        let whom = if measured.from == "a table" { say!("A table.") } else { say!("From {}.", measured.from) };
         let place = answer.map(|a| a.compared.place()).unwrap_or_default();
-        says(ui, at, y, format!("{whom}. {place}").trim(), theme::QUIET);
+        says(ui, at, y, whom.then(Said::from(place), " "), theme::QUIET);
         measured.remarks.iter().for_each(|r| says(ui, at, y, r, theme::WARNING));
         if let Some(why) = self.trouble.as_deref().filter(|_| self.running.is_none()) {
             says(ui, at, y, &format!("{}.", why.trim_end_matches('.')), theme::WARNING);
         }
         if answer.is_some_and(|a| a.is_on) {
-            says(ui, at, y, "Nothing changes in the circuit, so this is how it is switched on.", theme::QUIET);
+            says(ui, at, y, say!("Nothing changes in the circuit, so this is how it is switched on."), theme::QUIET);
         }
         if let Some(short) = answer.and_then(|a| a.short) {
-            says(ui, at, y, &format!("Only {} were simulated, as more would take too long. The rest is not compared.", with_unit(short, "s")), theme::WARNING);
+            says(ui, at, y, say!("Only {} were simulated, as more would take too long. The rest is not compared.", with_unit(short, "s")), theme::WARNING);
         }
         if let Some(a) = answer.filter(|a| !a.causes.is_empty()) {
-            head(ui, at, y, "What would explain it best");
+            head(ui, at, y, say!("What would explain it best"));
             for c in &a.causes {
-                says(ui, at, y, &format!("{}. Then {} % of the difference is left.", c.text.replace(" at /", " at "), three(100.0 * c.leaves)), theme::TEXT);
+                says(ui, at, y, say!("{}. Then {} % of the difference is left.", c.text.replace(" at /", " at "), three(100.0 * c.leaves)), theme::TEXT);
                 *y -= GAP - 2.0;
             }
             *y += GAP;
@@ -475,9 +476,9 @@ impl Beside {
             let button = line.cut_right((0.6 * line.w).min(170.0));
             ui.text(line, Side::Left, &c.name, text(theme::BODY, theme::TEXT).semibold());
             let words = match &signal {
-                Some(s) => format!("At {}", self.plainly(s)),
-                None if answer.is_none() && self.running.is_some() => "Is looked for…".to_owned(),
-                None => "Say where it was".to_owned(),
+                Some(s) => say!("At {}", self.plainly(s)),
+                None if answer.is_none() && self.running.is_some() => say!("Is looked for…"),
+                None => say!("Say where it was"),
             };
             let is_open = self.chooses.as_ref() == Some(&c.name);
             if ui.side_button(&format!("place of {}", c.name), button, &words) {
@@ -489,8 +490,8 @@ impl Beside {
             let (Some(row), Some(answer)) = (row, answer) else {
                 if answer.is_some() {
                     match moves(&c.curve) {
-                        true => says(ui, at, y, "It fits no signal of the simulation.", theme::WARNING),
-                        false => says(ui, at, y, "A steady voltage could be at many places, so say where it was.", theme::QUIET),
+                        true => says(ui, at, y, say!("It fits no signal of the simulation."), theme::WARNING),
+                        false => says(ui, at, y, say!("A steady voltage could be at many places, so say where it was."), theme::QUIET),
                     }
                 }
                 continue;
@@ -500,8 +501,8 @@ impl Beside {
                 let mut line = Area::new(at.x, *y, at.w, STEP).inset(14.0, 0.0);
                 *y += STEP;
                 line.cut_left(line.w * 0.34);
-                ui.text(line.cut_left(line.w / 2.0), Side::Left, "Measured", small(theme::QUIET));
-                ui.text(line, Side::Left, "Simulated", small(theme::QUIET));
+                ui.text(line.cut_left(line.w / 2.0), Side::Left, say!("Measured"), small(theme::QUIET));
+                ui.text(line, Side::Left, say!("Simulated"), small(theme::QUIET));
             }
             for (what, a, b, is_same) in numbers {
                 let mut line = Area::new(at.x, *y, at.w, STEP).inset(14.0, 0.0);
@@ -516,21 +517,22 @@ impl Beside {
                 let mut line = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
                 *y += theme::BUTTON + 4.0;
                 let to = line.cut_right(74.0);
-                if ui.side_button(&format!("worst of {}", c.name), to, "Show it") {
+                if ui.side_button(&format!("worst of {}", c.name), to, say!("Show it")) {
                     self.go_to(t, answer, row);
                 }
-                ui.text(line, Side::Left, &format!("{} apart, {} at most", with_unit(mean, "V"), with_unit(most.abs(), "V")), small(theme::QUIET));
+                ui.text(line, Side::Left, &say!("{} apart, {} at most", with_unit(mean, "V"), with_unit(most.abs(), "V")), small(theme::QUIET));
             }
             for (i, r) in row.reasons.iter().enumerate() {
-                let words = if i == 0 { format!("Likely: {}", r.text) } else { r.text.clone() };
                 // A command says nothing to who is in the window.
-                says(ui, at, y, &words.replace("`ecad first`", "“Board bring-up”"), theme::TEXT);
+                let text = r.text.replace("`ecad first`", "“Board bring-up”");
+                let words = if i == 0 { say!("Likely: {}", text) } else { Said::from(text) };
+                says(ui, at, y, words, theme::TEXT);
             }
             *y += GAP;
         }
         for (i, s) in answer.iter().flat_map(|a| a.compared.buses.iter().enumerate()) {
             let lines: Vec<&str> = s.bus.lines.iter().map(|l| measured.channels[*l].name.as_str()).collect();
-            head(ui, at, y, &format!("{} at {}, {}", s.bus.name(), lines.join(", "), s.bus.says));
+            head(ui, at, y, say!("{} at {}, {}", s.bus.name(), lines.join(", "), s.bus.says));
             says(ui, at, y, &s.beside, if s.is_same { theme::QUIET } else { theme::WARNING });
             let told = s.bus.told();
             let few = if self.is_all { told.len() } else { FEW };
@@ -557,7 +559,7 @@ impl Beside {
             if told.len() > few {
                 let button = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
                 *y += theme::BUTTON;
-                if ui.side_button("all said", button, &format!("Show all {}", told.len())) {
+                if ui.side_button("all said", button, &say!("Show all {}", told.len())) {
                     self.is_all = true;
                 }
             }
@@ -567,16 +569,16 @@ impl Beside {
 
     /// Nets for a channel: the one that is selected, and some that do something.
     fn places(&mut self, ui: &mut Ui, at: Area, y: &mut f32, channel: &str, answer: Option<&Answer>, picked: Option<&str>) {
-        let mut all: Vec<(String, Option<String>)> = Vec::new();
+        let mut all: Vec<(Said, Option<String>)> = Vec::new();
         match picked {
-            Some(net) => all.push((format!("{}, which is selected", connected(net)), Some(net.to_owned()))),
-            None => says(ui, at, y, "Click the track, the pad or the wire that the tip was on. Or choose one of these:", theme::QUIET),
+            Some(net) => all.push((say!("{}, which is selected", connected(net)), Some(net.to_owned()))),
+            None => says(ui, at, y, say!("Click the track, the pad or the wire that the tip was on. Or choose one of these:"), theme::QUIET),
         }
         if self.told.iter().any(|t| t.0 == channel) {
-            all.push(("Find it by itself".to_owned(), None));
+            all.push((say!("Find it by itself"), None));
         }
         let signals = answer.iter().flat_map(|a| &a.signals).filter(|s| moves(&s.curve) && !s.name.contains("Net-"));
-        all.extend(signals.take(NETS).map(|s| (self.plainly(&s.name), Some(self.net(&s.name)))));
+        all.extend(signals.take(NETS).map(|s| (self.plainly(&s.name).into(), Some(self.net(&s.name)))));
         for (i, (words, net)) in all.into_iter().enumerate() {
             let line = Area::new(at.x, *y, at.w, theme::ROW);
             *y += theme::ROW;
@@ -616,7 +618,7 @@ impl Beside {
         let fit = &answer.compared.fit;
         let mut area = area;
         let mut top = area.cut_top(STEP + 2.0);
-        if along.seen != along.whole && ui.button("measured whole", top.cut_right(74.0), "Show all", false) {
+        if along.seen != along.whole && ui.button("measured whole", top.cut_right(74.0), say!("Show all"), false) {
             along.seen = along.whole;
         }
         let axis = self.here.map(|t| with_unit(t, "s"));
@@ -624,7 +626,7 @@ impl Beside {
             let used = ui.text(top, Side::Right, axis, small(theme::TEXT));
             top.cut_right(used + GAP);
         }
-        for (words, color) in [("Measured", theme::TEXT), ("Simulated", green())] {
+        for (words, color) in [(say!("Measured"), theme::TEXT), (say!("Simulated"), green())] {
             let line = top.cut_left(22.0);
             ui.fill(Area::new(line.x, line.y + line.h / 2.0 - 1.0, 16.0, 2.0), 0.0, color);
             let used = ui.text(top, Side::Left, words, small(theme::TEXT));
@@ -685,12 +687,12 @@ impl Beside {
                 let trace = |color, width, x, y| Trace { color, width, x, y, band: &[], end: None };
                 let traces = [trace(green(), 1.5, &sx, sy), trace(theme::TEXT, 1.5, &rx, ry)];
                 let unit = if channel.unit == ecad_measured::Unit::Amperes { Unit::AMPERE } else { Unit::VOLT };
-                let mut words = format!("{} at {}", channel.name, self.plainly(&answer.signals[row.signal].name));
+                let mut words = say!("{} at {}", channel.name, self.plainly(&answer.signals[row.signal].name));
                 if let Some(t) = before.filter(|_| i < fits || rows.len() <= fits) {
                     let read = |t: &Trace, p| chart::at(t.x, &t.y, p, false).map_or(String::new(), |v| unit.write(v));
-                    words += &format!(", measured {}, simulated {}", read(&traces[1], t), read(&traces[0], t));
+                    words = say!("{words}, measured {}, simulated {}", read(&traces[1], t), read(&traces[0], t));
                 }
-                here = here.or(chart::chart(ui, place, &words, unit, &mut along, &traces, before));
+                here = here.or(chart::chart(ui, place, words.english(), unit, &mut along, &traces, before, None));
             }
             rows.len() as f32 * (h + GAP) - GAP
         });

@@ -29,6 +29,7 @@ mod checked;
 mod cure;
 pub mod conducted;
 mod copper;
+mod drain;
 mod drive;
 mod element;
 mod fault;
@@ -38,13 +39,15 @@ mod first;
 mod guard;
 mod heat;
 mod input;
-mod known;
+pub mod known;
 mod life;
 mod live;
+/// What logic chips do.
+pub use live::logic;
 mod lost;
 pub mod measured;
 mod made;
-mod module;
+pub mod module;
 mod noise;
 mod web;
 mod note;
@@ -60,6 +63,7 @@ mod state;
 mod strain;
 mod time;
 mod told;
+pub use told::reads_load;
 mod trial;
 mod triangle;
 mod view;
@@ -68,6 +72,7 @@ mod warm;
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
+pub use drain::{Asks as Drains, FIELD as BATTERY, Told as Drained, Battery, Cells, Drain, Eater, Help, Looks, Rhythm, Seen, Taker, Stage as Times, Way as Rests};
 pub use drive::Switched;
 pub use element::{Curve, Does, Element, End};
 pub use fault::{Case, Cases, Fault, Suspect, Verdict};
@@ -86,7 +91,7 @@ pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
-pub use note::{During, Note, degrees, watts};
+pub use note::{During, HOT, HOT_BOARD, Note, degrees, watts};
 pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
@@ -216,6 +221,9 @@ pub struct Bench<'a> {
     pub joined: Vec<u32>,
     /// Parts whose heat is told, with their watts normally and at most.
     pub heat: Vec<(u32, f64, f64)>,
+    /// Nets of resistors at digital pins are worked out in the circuit too when the board runs, for whoever wants to
+    /// know each current.
+    is_exact: bool,
     sets: Vec<spread::Set>,
     gated: Vec<drive::Gated>,
     rails: Rails,
@@ -344,6 +352,7 @@ impl<'a> Bench<'a> {
             elements,
             parts,
             inputs,
+            is_exact: false,
             conflicts,
             off,
             switched,
@@ -381,7 +390,7 @@ impl<'a> Bench<'a> {
         let is_one = |part: &u32| {
             self.parts[*part as usize].grade == Grade::Known
                 && matches!(view.part_kind(*part), Kind::Chip | Kind::Regulator)
-                && checked::checked(&view.names(*part)).is_none()
+                && checked::checked(&view.names(*part)).is_none_or(|c| c.open.is_some())
                 && view.facts(*part).is_none()
         };
         (0..self.parts.len() as u32).filter(is_one).collect()

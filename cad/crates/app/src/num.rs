@@ -43,13 +43,13 @@ pub enum How { /** In a list or a panel. */ Plain, /** On the part. */ Part, /**
 fn division(kind: Kind, v: f64) -> f64 { match kind { Kind::Plain if v.abs() > 5.0 => 1.0, Kind::Count | Kind::Angle | Kind::Percent => 1.0, Kind::Plain => 0.01, Kind::Length => if v.abs() < 2.0 { 0.1 } else if v.abs() < 6.0 { 0.5 } else { 1.0 } } }
 
 /// How it is written out: sign, digits, and the unit where it says something.
-pub fn shown(i: &Info) -> (String, &'static str) { (format!("{}{}", i.sign, fmt(i.value, if i.kind == Kind::Count { 0 } else { 3 })), match i.kind { Kind::Angle => "°", Kind::Percent => "%", _ => "" }) }
+pub fn shown(i: &Info) -> (String, &'static str) { (format!("{}{}", i.sign, fmt(i.value, if i.kind == Kind::Count { 0 } else if i.value.abs() < 0.01 { 5 } else if i.value.abs() < 0.1 { 4 } else { 3 })), match i.kind { Kind::Angle => "°", Kind::Percent => "%", _ => "" }) }
 
 pub fn place(at: &'static str, n: &N) -> u64 { key(("num", at, n)) }
 
 impl App {
     /// One division of the scale of a number.
-    fn division(&self, n: &N, i: &Info) -> f64 { if let N::Trial(id, k) = n && let Some(s) = self.trial_step(*id, k, i.value) { s } else if let N::Own(k) = n && let Some(s) = self.print_step(k) { s } else { division(i.kind, i.value) } }
+    fn division(&self, n: &N, i: &Info) -> f64 { if let N::Trial(id, k) = n && let Some(s) = self.trial_step(*id, k, i.value) { s } else if let N::Own(k) = n && let Some(s) = self.print_step(k).or_else(|| self.paper_step(k)).or_else(|| self.mill_number_step(k)) { s } else { division(i.kind, i.value) } }
     pub fn info(&self, n: &N) -> Option<Info> {
         // the open sketch knows its own numbers, also those that are only tried out so far
         if let Some(id) = self.sk_num(n) { return self.sk_info(id); }
@@ -201,7 +201,7 @@ impl App {
         }
     }
     /// What was typed stays.
-    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") || k.starts_with("print ") { self.settle(); } } }
+    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") || k.starts_with("print ") || k.starts_with("mill ") { self.settle(); } } }
 
     /// Typing is over. Unless it was called off, what stands there is taken if it works.
     pub fn typed(&mut self, keep: bool, enter: bool, text: Option<String>) {

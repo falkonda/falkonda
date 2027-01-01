@@ -76,7 +76,7 @@ impl Compound {
             &data[from..(from + size).min(data.len())]
         };
         // Where the table of sectors is: first in the header, then in sectors of its own.
-        let mut tables: Vec<u32> = words(&data[76..512.min(data.len())]).collect();
+        let mut tables: Vec<u32> = words(data.get(76..512)?).collect();
         let mut next = u32_at(data, 68)?;
         let mut seen = HashSet::new();
         while next < FREE && seen.insert(next) {

@@ -1,7 +1,7 @@
 //! The board in its case, in the window.
 
 #[path = "../../../enclosure/tests/common/mod.rs"]
-mod device;
+pub mod device;
 
 use crate::person::Person;
 use crate::tiny::squeeze;

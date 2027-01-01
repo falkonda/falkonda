@@ -1,5 +1,6 @@
 //! A shape as triangles and edge lines. Every triangle knows its face, so that a face can be coloured and picked.
 use kern_math::{Aabb3, Point3, Transform, Vec3};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A corner as the graphics card takes it.
@@ -22,6 +23,8 @@ pub struct Mesh {
     pub bounds: Aabb3,
     pub(crate) tree: Vec<Bough>,
     pub(crate) order: Vec<u32>,
+    /// The triangles by their face, made when somebody asks: where those of each face begin, and which they are.
+    by: OnceLock<(Vec<u32>, Vec<u32>)>,
 }
 
 /// A box in the search tree; `n` triangles from `at`, or two boughs from `at` if `n` is 0.
@@ -52,7 +55,7 @@ impl Mesh {
         let mut bounds = Aabb3::from_points(v.iter().map(at));
         for e in &edges { bounds = bounds.union(Aabb3::from_points(e.pts.iter().copied())); }
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        Self { id, kin: (id, Transform::IDENTITY), v, tri, faces, edges, bounds, tree: vec![], order: vec![] }
+        Self { id, kin: (id, Transform::IDENTITY), v, tri, faces, edges, bounds, tree: vec![], order: vec![], by: OnceLock::new() }
     }
     /// The same shape in another place. `t` may turn and shift, nothing else.
     pub fn moved(&self, t: &Transform) -> Self {
@@ -65,7 +68,20 @@ impl Mesh {
     }
     pub fn empty() -> Self { Self::new(vec![], vec![], 0, vec![]) }
     pub fn at(&self, i: u32) -> Point3 { let c = &self.v[i as usize]; Point3::new(c[0] as f64, c[1] as f64, c[2] as f64) }
-    pub fn triangles_of(&self, face: u32) -> impl Iterator<Item = [Point3; 3]> + '_ { self.tri.iter().filter(move |t| self.v[t[0] as usize][6].to_bits() == face).map(|t| t.map(|i| self.at(i))) }
+    /// The triangles of a face. All faces one after the other take no longer than one look at all triangles.
+    pub fn triangles_of(&self, face: u32) -> impl Iterator<Item = [Point3; 3]> + '_ {
+        let of = |t: &[u32; 3]| self.v[t[0] as usize][6].to_bits();
+        let (from, list) = self.by.get_or_init(|| {
+            let mut from = vec![0u32; self.faces + 1];
+            for t in &self.tri { if let Some(n) = from.get_mut(of(t) as usize + 1) { *n += 1; } }
+            for i in 1..from.len() { from[i] += from[i - 1]; }
+            let (mut next, mut list) = (from.clone(), vec![0; from[self.faces] as usize]);
+            for (i, t) in self.tri.iter().enumerate() { let f = of(t) as usize; if f < self.faces { list[next[f] as usize] = i as u32; next[f] += 1; } }
+            (from, list)
+        });
+        let mine = if (face as usize) < self.faces { &list[from[face as usize] as usize..from[face as usize + 1] as usize] } else { &[] };
+        mine.iter().map(|i| self.tri[*i as usize].map(|i| self.at(i)))
+    }
     pub fn face_of(&self, t: usize) -> u32 { self.v[self.tri[t][0] as usize][6].to_bits() }
 
     /// Sorts the triangles into boxes in boxes, halved at the middle of the longest side.
@@ -255,6 +271,16 @@ pub(crate) mod tests {
             let d = (Vec3::new((k % 7) as f64 - 3.0, (k % 5) as f64 - 2.0, (k % 3) as f64 - 1.0) * 1.5 - o).normalized().unwrap();
             let h = m.ray(Ray { o, d }, None).unwrap();
             assert!((h.p.norm() - 10.0).abs() < 0.05 && h.t < 30.0, "{h:?}");
+        }
+    }
+
+    #[test]
+    fn every_face_knows_its_triangles() {
+        for m in [block(3.0, 2.0, 1.0), pipe(5.0, 3.0, 4.0, 24), block(3.0, 2.0, 1.0).moved(&Transform::translation(Vec3::X)), Mesh::empty()] {
+            for f in (0..m.faces as u32 + 2).chain([CAP]) {
+                let all: Vec<_> = (0..m.tri.len()).filter(|t| m.face_of(*t) == f).map(|t| m.tri[t].map(|i| m.at(i))).collect();
+                assert_eq!(m.triangles_of(f).collect::<Vec<_>>(), all);
+            }
         }
     }
 }

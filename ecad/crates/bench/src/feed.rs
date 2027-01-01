@@ -115,7 +115,11 @@ pub(crate) fn outputs(v: &View, rails: &Rails, part: u32) -> Vec<Output> {
         }
     };
     let bonds = v.roles.bonds.iter();
-    let coils = bonds.filter(|b| b.kind == BondKind::Switching && b.to.part == part);
+    // A small coil that keeps noise from a supply pin, or fits an antenna, isn't one that a regulator switches.
+    let is_radio = matches!(v.processor(part), Some(ecad_mcu::Chip::Esp(_)));
+    let takes_power = |r: PadRef| ["VDD", "VCC", "AVDD", "AVCC"].iter().any(|w| v.pin(r).starts_with(w));
+    let is_coil = |b: &&ecad_roles::Bond| b.kind == BondKind::Switching && b.to.part == part && !is_radio && !takes_power(b.to);
+    let coils = bonds.filter(is_coil);
     let mut steps_up = false;
     for bond in coils {
         let Some(far) = v.roles.other_side(bond.from) else { continue };
@@ -637,15 +641,18 @@ impl Builder<'_> {
         } else if let (Some(volts), &[input]) = (rails.volts(o.sense), &o.inputs[..]) {
             rails.learn(v.net(input), volts);
         }
+        let told = v.regulator(o.part).and_then(|r| r.ohms);
+        let ohms = told.unwrap_or(0.06);
         match o.inputs[..] {
-            [input] => self.add(o.part, Does::Switch { ohms: 0.06 }, [End::Pad(input), o.out]),
+            [input] => self.add(o.part, Does::Switch { ohms }, [End::Pad(input), o.out]),
             _ => {
                 for &input in &o.inputs {
                     self.add(o.part, Does::Diode(Curve::Ideal(0.05)), [End::Pad(input), o.out]);
                 }
             }
         }
-        self.say(o.part, Grade::Guess, "a switch for a supply, taken as on, with 0.06 Ω");
+        let grade = if told.is_some() { Grade::Known } else { Grade::Guess };
+        self.say(o.part, grade, format!("a switch for a supply, taken as on, with {ohms} Ω"));
         true
     }
 }

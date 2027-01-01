@@ -1,5 +1,6 @@
 //! The start screen: a new board, drawings of those worked on last, and courses to learn it.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command, Request};
 use crate::guide::Run;
 use crate::icons::Icon;
@@ -112,43 +113,43 @@ impl App {
             about = name.cut_right(56.0);
             let title = if self.inside {
                 // The program around it has the logo and the name.
-                "Circuit boards"
+                say!("Circuit boards")
             } else {
                 let mark = self.ui.mark(name, 22.0, theme::TEXT);
                 name.cut_left(mark);
-                crate::NAME
+                Said::same(crate::NAME)
             };
             let style = text(theme::LARGE, theme::TEXT).semibold();
             self.ui.text(name, Side::Left, title, style);
             rest.cut_top(16.0);
         }
         let place = rest.cut_top(36.0);
-        if self.ui.main_button_wide("New board", place, 0.0) {
+        if self.ui.main_button_wide(say!("New board"), place, 0.0) {
             click = Some(Click::Run(Command::New));
         }
-        self.ui.text(place.inset(12.0, 0.0), Side::Right, "Ctrl N", small);
+        self.ui.text(place.inset(12.0, 0.0), Side::Right, say!("Ctrl N"), small);
         rest.cut_top(8.0);
         let place = rest.cut_top(36.0);
-        if self.ui.side_button("open a file", place, "Open a file") {
+        if self.ui.side_button("open a file", place, say!("Open a file")) {
             click = Some(Click::Run(Command::Open));
         }
         let faint = text(theme::SMALL, theme::FAINT);
-        self.ui.text(place.inset(12.0, 0.0), Side::Right, "Ctrl O", faint);
+        self.ui.text(place.inset(12.0, 0.0), Side::Right, say!("Ctrl O"), faint);
         rest.cut_top(8.0);
         let place = rest.cut_top(36.0);
-        if self.ui.side_button("bring a folder", place, "Bring over a folder") {
+        if self.ui.side_button("bring a folder", place, say!("Bring over a folder")) {
             click = Some(Click::Run(Command::Bring));
         }
         rest.cut_top(4.0);
         if is_low && self.ready_button(Area { h: 36.0, y: rest.y + 4.0, ..rest }) {
             return click;
         }
-        let hint = "Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace or CADSTAR, or Gerber files";
+        let hint = say!("Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, or Gerber files");
         self.ui.paragraph(rest.cut_top(38.0), hint, 17.0, text(theme::SMALL, theme::QUIET));
         if let Some(name) = self.doc.as_ref().map(|d| d.name()) {
             rest.cut_top(8.0);
             let place = rest.cut_top(36.0);
-            if self.ui.side_button("back", place, &format!("Back to {name}")) {
+            if self.ui.side_button("back", place, &say!("Back to {name}")) {
                 click = Some(Click::Back);
             }
         }
@@ -158,7 +159,7 @@ impl App {
         rest.cut_top(8.0);
         self.ready_button(rest.cut_top(36.0));
         // Here, so that the Tab key comes to it after what one starts with.
-        if self.ui.button("about", about, "About", false) {
+        if self.ui.button("about", about, say!("About"), false) {
             click = Some(Click::Run(Command::About));
         }
         let mut low = Area { h: area.h - 8.0, ..area };
@@ -170,25 +171,25 @@ impl App {
             return click;
         }
         let origin = self.prefs.origin.unwrap_or(Origin::Here);
-        if self.line(keys, "Keys and names as in", origin.name()) {
+        if self.line(keys, say!("Keys and names as in"), origin.name()) {
             click = Some(Click::Run(Command::Preferences));
         }
-        if self.line(colors, "Colours", self.shade().name()) {
+        if self.line(colors, say!("Colours"), self.shade().name()) {
             click = Some(Click::Run(Command::Colors));
         }
-        if self.line(newer, "New versions", &self.newer_note()) {
+        if self.line(newer, say!("New versions"), self.newer_note().english()) {
             click = Some(Click::Run(Command::Newer));
         }
-        if self.line(prefs, "Preferences", "Ctrl ,") {
+        if self.line(prefs, say!("Preferences"), say!("Ctrl ,")) {
             click = Some(Click::Run(Command::Preferences));
         }
         click
     }
 
     /// A row over the whole width.
-    fn line(&mut self, area: Area, label: &str, note: &str) -> bool {
-        let r = self.ui.sense(id(("start line", label)), area);
-        let near = self.ui.glide(id(("start line lit", label)), r.hovered as u8 as f32);
+    fn line(&mut self, area: Area, label: impl Say, note: impl Say) -> bool {
+        let r = self.ui.sense(id(("start line", label.english())), area);
+        let near = self.ui.glide(id(("start line lit", label.english())), r.hovered as u8 as f32);
         self.ui.fill(area, 0.0, theme::HOVER.fade(near));
         let inner = area.inset(theme::PADDING, 0.0);
         self.ui.text(inner, Side::Left, label, text(theme::BODY, theme::TEXT));
@@ -229,7 +230,7 @@ impl App {
         let mut rest = Area { y: area.y + offset + 20.0 + spare, ..room };
         let title = text(theme::LARGE, theme::TEXT).semibold();
         if !recent.is_empty() {
-            self.ui.text(rest.cut_top(HEAD), Side::Left, "Go on with", title);
+            self.ui.text(rest.cut_top(HEAD), Side::Left, say!("Go on with"), title);
             let mut tiles = Tiles::new(rest, NAMES, 3);
             for path in &recent {
                 let (picture, words) = tiles.next();
@@ -238,11 +239,11 @@ impl App {
             rest.cut_top(tiles.height(recent.len()) + 12.0);
         }
         let head = match recent.is_empty() {
-            true => "Build your first board",
-            false => "Learn by building a board",
+            true => say!("Build your first board"),
+            false => say!("Learn by building a board"),
         };
         self.ui.text(rest.cut_top(HEAD), Side::Left, head, title);
-        let says = "No experience needed. You end with files that you can order.";
+        let says = say!("No experience needed. You end with files that you can order.");
         let place = Area { y: rest.y - 10.0, h: 20.0, ..rest };
         self.ui.text(place, Side::Left, says, text(theme::BODY, theme::QUIET));
         rest.cut_top(26.0);
@@ -266,12 +267,12 @@ impl App {
         let words_in = match self.mini(path) {
             Some(Seen::Drawn(mini)) => {
                 mini.draw(&mut self.ui, picture.inset(18.0, 14.0));
-                ""
+                Said::default()
             }
-            Some(Seen::Empty) => "Nothing on it yet",
-            Some(Seen::Unreadable) => "This file can't be read",
+            Some(Seen::Empty) => say!("Nothing on it yet"),
+            Some(Seen::Unreadable) => say!("This file can't be read"),
             // Large boards take a moment.
-            None => "Drawing it…",
+            None => say!("Drawing it…"),
         };
         self.ui.text(picture, Side::Center, words_in, text(theme::SMALL, theme::QUIET));
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -289,7 +290,7 @@ impl App {
         self.ui.text(line, Side::Left, &folder, quiet);
 
         // Drawn after the tile, so that a click on it is not one on the tile.
-        let cross = format!("forget {}", path.display());
+        let cross = say!("forget {}", path.display());
         let is_near = r.hovered || self.ui.hovers(whole);
         let has_keys = self.ui.focus().is_some_and(|f| f == own || f == id(&cross));
         if is_near || has_keys {
@@ -308,7 +309,7 @@ impl App {
         self.recent.retain(|p| p != path);
         self.requests.push(Request::Forget(path.to_owned()));
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
-        self.tell(format!("{name} is off this list. Its files are still there."), false);
+        self.tell(say!("{name} is off this list. Its files are still there."), false);
     }
 
     fn course_tile(&mut self, picture: Area, mut words: Area, c: &'static Course) -> bool {
@@ -321,8 +322,8 @@ impl App {
         }
         let begun = self.kept.courses.iter().any(|(p, id)| id == c.id && p.is_file());
         let note = match begun {
-            true => "Go on".to_owned(),
-            false => format!("About {} minutes", c.minutes),
+            true => say!("Go on"),
+            false => say!("About {} minutes", c.minutes),
         };
         let mut line = words.cut_top(20.0);
         let quiet = text(theme::SMALL, theme::QUIET);
@@ -343,7 +344,7 @@ impl App {
             return self.leave(crate::question::Next::Open(path));
         }
         let Some(home) = &self.home else {
-            return self.tell("There is no folder for new projects".to_owned(), true);
+            return self.tell(say!("There is no folder for new projects"), true);
         };
         let free = |n: &usize| {
             let name = if *n == 1 { c.title.clone() } else { format!("{} {n}", c.title) };

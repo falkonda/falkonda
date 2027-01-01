@@ -1,0 +1,42 @@
+[package]
+name = "ecad-harm"
+description = "Damages real files in many ways and looks whether a reader falls over"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+ecad-board.workspace = true
+ecad-connect.workspace = true
+ecad-datasheet.workspace = true
+ecad-draft.workspace = true
+ecad-drawing.workspace = true
+ecad-drc.workspace = true
+ecad-enclosure.workspace = true
+ecad-erc.workspace = true
+ecad-formats.workspace = true
+ecad-library.workspace = true
+ecad-mcu.workspace = true
+ecad-migrate.workspace = true
+ecad-outline.workspace = true
+ecad-parts.workspace = true
+ecad-product.workspace = true
+ecad-project.workspace = true
+ecad-remarks.workspace = true
+ecad-rules.workspace = true
+ecad-scene.workspace = true
+ecad-schematic.workspace = true
+ecad-sexpr.workspace = true
+ecad-shape.workspace = true
+ecad-shops.workspace = true
+ecad-solid.workspace = true
+ecad-spice.workspace = true
+ecad-table.workspace = true
+ecad-wave.workspace = true
+flate2 = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+[lints]
+workspace = true
