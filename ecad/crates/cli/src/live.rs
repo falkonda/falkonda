@@ -370,7 +370,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
 
 /// Runs the board as long as was measured, from the moment it is plugged in, and lays the measurement over it.
 fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, told: &[(String, String)], steps: &[&str]) -> crate::Outcome {
-    let named = ecad_bench::measured::named(names.board, measured, told)?;
+    let named = ecad_bench::measured::named(names.board, measured, told).map_err(String::from)?;
     let nets: Vec<NetId> = named.iter().map(|n| n.1).collect();
     let mut recorder = Recorder::new(live, names.roles, &nets, named.len() == measured.channels.len());
     let is_watched = std::io::stderr().is_terminal();
@@ -380,14 +380,14 @@ fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, to
         }
         true
     };
-    recorder.run(live, SETTLES, Instant::now() + MEASURING, &mut progress)?;
+    recorder.run(live, SETTLES, Instant::now() + MEASURING, &mut progress).map_err(String::from)?;
     act(live, names, steps)?;
     recorder.take(live);
     let laid = recorder.compare(live, names.board, names.roles, measured, &named, MEASURING, &mut progress);
     if is_watched {
         eprint!("\r     \r");
     }
-    let laid = laid.map_err(|why| format!("{why} A channel is told with --as CH1=NET, and what is pressed on the board as a step"))?;
+    let laid = laid.map_err(|why| format!("{} A channel is told with --as CH1=NET, and what is pressed on the board as a step", why.english()))?;
     println!("{} of the board were simulated from the moment it is plugged in", seconds(live.time()));
     if laid.short.is_some() {
         println!("  The measurement is longer. More would take too long, so only a part of it is compared.");

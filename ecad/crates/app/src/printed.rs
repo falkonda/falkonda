@@ -119,7 +119,7 @@ impl App {
             Ok(None)
         });
         if let Err(e) = done {
-            self.tell(say!("{LABEL} did not work: {e}"), true);
+            self.tell(say!("{} did not work: {e}", ecad_say::Word(LABEL)), true);
             return false;
         }
         self.tell_schematic(LABEL, &keep::Told::Field(names::FIELD), &all);

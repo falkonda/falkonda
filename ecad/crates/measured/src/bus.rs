@@ -1,6 +1,7 @@
 //! Reads out what lines say to each other: serial ports, I²C and SPI. Nobody has to tell which line is which or how
 //! fast it is: only what makes sense as a whole is taken.
 
+use ecad_say::{Said, say, word};
 use crate::curve::Curve;
 use crate::shape::Shape;
 
@@ -51,7 +52,7 @@ pub struct Bus {
     /// By their places among the lines, in the order that [`Bus::roles`] names them.
     pub lines: Vec<usize>,
     /// `115200 baud, 8 bits, no parity`
-    pub says: String,
+    pub says: Said,
     pub words: Vec<Word>,
 }
 
@@ -85,7 +86,7 @@ impl Logic {
 impl Bus {
     pub fn name(&self) -> &'static str {
         match self.kind {
-            Kind::Serial => "Serial port",
+            Kind::Serial => word!("Serial port"),
             Kind::I2c => "I²C",
             Kind::Spi => "SPI",
         }
@@ -218,7 +219,7 @@ fn serial(lines: &[Logic], at: usize) -> Option<Bus> {
     let own = pulses.get(pulses.len() / 50).map(|p| 1.0 / p).filter(|p| p.is_finite());
     let fits = |pace: f64| {
         let is_good = |f: &Frames| f.words.len() >= need && f.wrong as f64 <= WRONG * (f.words.len() + f.wrong) as f64;
-        let all = [(None, "no parity"), (Some(false), "even parity"), (Some(true), "odd parity")];
+        let all = [(None, say!("no parity")), (Some(false), say!("even parity")), (Some(true), say!("odd parity"))];
         all.into_iter().map(|(p, says)| (frames(line, 1.0 / pace, p), says)).find(|(f, _)| is_good(f))
     };
     // The slowest one that explains every edge.
@@ -228,7 +229,7 @@ fn serial(lines: &[Logic], at: usize) -> Option<Bus> {
     if !is_named && found.words.iter().all(|w| w.byte == first) {
         return None;
     }
-    let says = format!("{} baud, 8 bits, {says}", pace.round());
+    let says = say!("{} baud, 8 bits, {says}", pace.round());
     Some(Bus { kind: Kind::Serial, lines: vec![at], says, words: found.words })
 }
 
@@ -310,15 +311,15 @@ fn i2c(lines: &[Logic], clock: usize, data: usize) -> Option<Bus> {
         return None;
     }
     turns.sort_by(f64::total_cmp);
-    let says = turns.get(turns.len() / 2).map_or(String::new(), |t| paced(1.0 / t));
+    let says = turns.get(turns.len() / 2).map_or(Said::default(), |t| paced(1.0 / t));
     Some(Bus { kind: Kind::I2c, lines: vec![clock, data], says, words })
 }
 
-fn paced(hertz: f64) -> String {
+fn paced(hertz: f64) -> Said {
     match hertz {
-        h if h >= 0.9995e6 => format!("{} MHz", crate::why::three(h * 1e-6)),
-        h if h >= 999.5 => format!("{} kHz", crate::why::three(h * 1e-3)),
-        h => format!("{} Hz", crate::why::three(h)),
+        h if h >= 0.9995e6 => Said::measure(format!("{} MHz", crate::why::three(h * 1e-6))),
+        h if h >= 999.5 => Said::measure(format!("{} kHz", crate::why::three(h * 1e-3))),
+        h => Said::measure(format!("{} Hz", crate::why::three(h))),
     }
 }
 
@@ -393,7 +394,7 @@ fn spi(lines: &[Logic], clock: usize, others: &[usize]) -> Option<Bus> {
         Word { from: run[0].0, to: run[run.len() - 1].0, text, byte: None }
     };
     let words = runs.iter().filter(is_whole).map(read).collect();
-    let says = format!("{}, read when the clock {}", paced(0.5 / half), if at_rise { "rises" } else { "falls" });
+    let says = say!("{}, read when the clock {}", paced(0.5 / half), if at_rise { say!("rises") } else { say!("falls") });
     let lines = std::iter::once(clock).chain(data.iter().map(|d| d.0)).chain(select).collect();
     Some(Bus { kind: Kind::Spi, lines, says, words })
 }

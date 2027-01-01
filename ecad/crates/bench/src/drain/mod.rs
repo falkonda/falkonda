@@ -21,6 +21,7 @@ use crate::{Bench, Grade, State, amps, three};
 use ecad_board::NetId;
 use ecad_mcu::Phase;
 use ecad_roles::{Kind, NetKind, PadRef};
+use ecad_say::{Said, code, say, word};
 use flows::{Branch, Gains, Is, sinks};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -48,7 +49,7 @@ pub struct Battery {
 
 impl Battery {
     /// `LiPo 1200 mAh`, `CR2032`, `2x AA`, `9 V 500 mAh`: what somebody says of it changes what it is.
-    pub fn told(&mut self, text: &str) -> Result<(), String> {
+    pub fn told(&mut self, text: &str) -> Result<(), Said> {
         let upper = text.to_uppercase().replace(',', ".");
         let mut words = upper.split_whitespace().peekable();
         let (mut count, mut is_read) = (None, false);
@@ -94,7 +95,7 @@ impl Battery {
                     self.is_of(Cells::Coin, 3.0);
                     self.ah = crate::ages::cell(word);
                 }
-                _ => return Err(format!("`{text}` can't be read as a battery. It should look like LiPo 1200 mAh, CR2032 or 3xAA")),
+                _ => return Err(say!("`{text}` can't be read as a battery. It should look like LiPo 1200 mAh, CR2032 or 3xAA")),
             }
         }
         if let Some(n) = count {
@@ -102,7 +103,7 @@ impl Battery {
             self.count = n;
         }
         if !is_read {
-            return Err("it should look like LiPo 1200 mAh, CR2032 or 3xAA".to_owned());
+            return Err(say!("it should look like LiPo 1200 mAh, CR2032 or 3xAA"));
         }
         Ok(())
     }
@@ -112,24 +113,24 @@ impl Battery {
     }
 
     /// `3.7 V, 1200 mAh`.
-    pub fn says(&self) -> String {
+    pub fn says(&self) -> Said {
         let of = match (self.cells, self.count) {
-            (Cells::Other, _) if self.is_instead => "a supply".to_owned(),
-            (Cells::Lithium, 1) => "a lithium cell".to_owned(),
-            (Cells::Lithium, n) => format!("{n} lithium cells in a row"),
-            (Cells::Coin, 1) => "a coin cell".to_owned(),
-            (Cells::Coin, n) => format!("{n} coin cells in a row"),
-            (Cells::Alkaline, 1) => "an alkaline cell".to_owned(),
-            (Cells::Alkaline, n) => format!("{n} alkaline cells in a row"),
-            (Cells::Other, _) => "a battery".to_owned(),
+            (Cells::Other, _) if self.is_instead => say!("a supply"),
+            (Cells::Lithium, 1) => say!("a lithium cell"),
+            (Cells::Lithium, n) => say!("{n} lithium cells in a row"),
+            (Cells::Coin, 1) => say!("a coin cell"),
+            (Cells::Coin, n) => say!("{n} coin cells in a row"),
+            (Cells::Alkaline, 1) => say!("an alkaline cell"),
+            (Cells::Alkaline, n) => say!("{n} alkaline cells in a row"),
+            (Cells::Other, _) => say!("a battery"),
         };
-        let ah = self.ah.map_or(String::new(), |ah| format!(", {} mAh", three(1e3 * ah)));
-        format!("{of} with {} V{ah}", three(self.volts))
+        let ah = self.ah.map_or(Said::default(), |ah| Said::measure(format!("{} mAh", three(1e3 * ah))));
+        say!("{of} with {} V", three(self.volts)).then(ah, ", ")
     }
 }
 
 /// The field of a battery or its plug that tells what it is, such as `LiPo 1200 mAh`.
-pub const FIELD: &str = "Battery";
+pub const FIELD: &str = code("Battery");
 
 /// What takes something from the battery.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -155,7 +156,7 @@ pub struct Eater {
     /// Over the whole time.
     pub mean: f64,
     /// Why it takes that, or what isn't sure about it.
-    pub says: String,
+    pub says: Said,
 }
 
 /// What the board takes while its processor is at something.
@@ -171,12 +172,12 @@ pub struct Stage {
 impl Stage {
     pub fn says(&self) -> &'static str {
         match self.phase {
-            Phase::Works => "awake, computing",
-            Phase::Waits => "awake, waiting",
-            Phase::Naps => "light sleep",
-            Phase::Sleeps => "deep sleep",
-            Phase::Hears => "radio listening",
-            Phase::Sends => "radio sending",
+            Phase::Works => word!("awake, computing"),
+            Phase::Waits => word!("awake, waiting"),
+            Phase::Naps => word!("light sleep"),
+            Phase::Sleeps => word!("deep sleep"),
+            Phase::Hears => word!("radio listening"),
+            Phase::Sends => word!("radio sending"),
         }
     }
 }
@@ -185,7 +186,7 @@ impl Stage {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Help {
     pub parts: Vec<u32>,
-    pub says: String,
+    pub says: Said,
     /// The mean current that would be left.
     pub amps: f64,
 }
@@ -210,7 +211,7 @@ pub struct Drain {
     /// The best first.
     pub helps: Vec<Help>,
     /// Parts whose current nobody knows, with what that means.
-    pub unknown: Vec<(u32, String)>,
+    pub unknown: Vec<(u32, Said)>,
     /// Where figures stand that nobody has read again.
     pub open: Vec<(u32, String)>,
     /// The part of its charge that is still in it when the first supply fails, and at which voltage.
@@ -244,14 +245,19 @@ impl Drain {
     }
 
     /// `41 days`, `7 hours`, `3.2 years`.
-    pub fn time(seconds: f64) -> String {
+    pub fn time(seconds: f64) -> Said {
         match seconds / DAY {
-            d if d >= YEARS * 365.0 => format!("{YEARS} years or more"),
-            d if d >= 730.0 => format!("{} years", three(d / 365.0)),
-            d if d >= 3.0 => format!("{} days", three(d)),
-            d if d * 24.0 >= 1.0 => format!("{} hours", three(d * 24.0)),
-            d => format!("{} minutes", three(d * 1440.0)),
+            d if d >= YEARS * 365.0 => say!("{YEARS} years or more"),
+            d if d >= 730.0 => say!("{} years", three(d / 365.0)),
+            d if d >= 3.0 => say!("{} days", three(d)),
+            d if d * 24.0 >= 1.0 => say!("{} hours", three(d * 24.0)),
+            d => say!("{} minutes", three(d * 1440.0)),
         }
+    }
+
+    /// `about 41 days`, and without `about` where it is a limit.
+    pub fn about(&self, seconds: f64) -> Said {
+        if seconds / DAY >= YEARS * 365.0 { Drain::time(seconds) } else { say!("about {}", Drain::time(seconds)) }
     }
 
     /// How long it would last with a help.
@@ -272,29 +278,29 @@ impl Drain {
     }
 
     /// One sentence for all of it.
-    pub fn sums_up(&self) -> String {
-        let takes = format!("It takes {} on average", amps(self.mean));
+    pub fn sums_up(&self) -> Said {
+        let takes = say!("It takes {} on average", amps(self.mean));
         let lasts = match (self.lasts(), self.battery.ah) {
-            (Some(seconds), Some(ah)) => format!("so {} mAh last about {}", three(1e3 * ah), Drain::time(seconds)),
-            _ => format!("so each 1000 mAh last about {}", Drain::time(3600.0 / self.mean.max(1e-12))),
+            (Some(seconds), Some(ah)) => say!("so {} mAh last about {}", three(1e3 * ah), Drain::time(seconds)),
+            _ => say!("so each 1000 mAh last about {}", Drain::time(3600.0 / self.mean.max(1e-12))),
         };
         let how = match self.rhythm {
-            Rhythm::Rounds(_, round) => format!("It wakes every {} and is awake {} % of the time.", span(round), three(100.0 * self.seconds[0] / (self.seconds[0] + self.seconds[1]))),
-            Rhythm::Forever => "It sleeps, and nothing on the board woke it while it was watched.".to_owned(),
-            Rhythm::Never => format!("Its program didn't sleep once in the {} that were watched.", span(self.seconds[0])),
-            Rhythm::Plain => "No processor runs a program from it.".to_owned(),
+            Rhythm::Rounds(_, round) => say!("It wakes every {} and is awake {} % of the time.", span(round), three(100.0 * self.seconds[0] / (self.seconds[0] + self.seconds[1]))),
+            Rhythm::Forever => say!("It sleeps, and nothing on the board woke it while it was watched."),
+            Rhythm::Never => say!("Its program didn't sleep once in the {} that were watched.", span(self.seconds[0])),
+            Rhythm::Plain => say!("No processor runs a program from it."),
         };
-        format!("{takes}, {lasts}. {how}")
+        say!("{takes}, {lasts}. {how}")
     }
 
     /// As a table for other programs.
     pub fn csv(&self) -> String {
-        let mut out = "part,what,awake in A,asleep in A,on average in A,share,why\n".to_owned();
+        let mut out = code("part,what,awake in A,asleep in A,on average in A,share,why\n").to_owned();
         for e in &self.eaters {
             let quoted = |t: &str| format!("\"{}\"", t.replace('"', "\"\""));
             out += &format!(
                 "{},{:?},{:e},{:e},{:e},{:.4},{}\n",
-                quoted(&self.named(&e.parts)), e.sort, e.amps[0], e.amps[1], e.mean, e.mean / self.mean.max(1e-15), quoted(&e.says)
+                quoted(&self.named(&e.parts)), e.sort, e.amps[0], e.amps[1], e.mean, e.mean / self.mean.max(1e-15), quoted(e.says.english())
             );
         }
         out
@@ -419,15 +425,15 @@ impl Bench<'_> {
 
     /// What takes how much of the battery, by what was seen of a board that [`Bench::runs_from`] it. `most`: its state
     /// with all chips at their most.
-    pub fn drain(&self, seen: &Seen, battery: &Battery, most: &State) -> Result<Drain, String> {
+    pub fn drain(&self, seen: &Seen, battery: &Battery, most: &State) -> Result<Drain, Said> {
         let view = self.view();
-        let source = self.inputs.first().ok_or("nothing feeds this board")?.element;
+        let source = self.inputs.first().ok_or_else(|| say!("nothing feeds this board"))?.element;
         let total = seen.count.all_seconds();
         if total <= 0.0 {
-            return Err("the board didn't run".to_owned());
+            return Err(say!("the board didn't run"));
         }
         let low: HashSet<usize> = seen.grounds(self);
-        let mut found: BTreeMap<(Taker, Vec<u32>), ([f64; WAYS], String)> = BTreeMap::new();
+        let mut found: BTreeMap<(Taker, Vec<u32>), ([f64; WAYS], Said)> = BTreeMap::new();
         let (mut unknown, mut open) = (BTreeMap::new(), BTreeMap::new());
         let mut stages: Vec<Stage> = Vec::new();
         let mut others = [0.0; WAYS];
@@ -452,7 +458,7 @@ impl Bench<'_> {
                     into.entry(*node).or_default().push((-amps, i));
                 }
             }
-            let mut add = |sort: Taker, parts: Vec<u32>, amps: f64, says: String| {
+            let mut add = |sort: Taker, parts: Vec<u32>, amps: f64, says: Said| {
                 if amps > 0.0 {
                     let own = found.entry((sort, parts)).or_insert(([0.0; WAYS], says));
                     own.0[k] += amps;
@@ -474,16 +480,16 @@ impl Bench<'_> {
                     match (is_linear.then(|| view.idle(e.part)).flatten(), idle.get(&n), row) {
                         // That one is a load of its own, counted below.
                         (Some(_), ..) => {}
-                        (_, Some(own), _) => add(Taker::Regulator, vec![e.part], own * gain, "needs that for itself, by its data sheet".to_owned()),
+                        (_, Some(own), _) => add(Taker::Regulator, vec![e.part], own * gain, say!("needs that for itself, by its data sheet")),
                         (_, _, Some(row)) if row.way == Way::Regulator => {
                             let own = if is_on { row.works } else { row.rests.unwrap_or(row.works) };
-                            add(Taker::Regulator, vec![e.part], own * gain, format!("needs that for itself ({})", row.source));
+                            add(Taker::Regulator, vec![e.part], own * gain, say!("needs that for itself ({})", row.source));
                             if row.is_open {
                                 open.insert(e.part, row.source.to_owned());
                             }
                         }
                         _ => {
-                            unknown.insert(e.part, "what it needs for itself is in no sheet that was read, so it isn't counted".to_owned());
+                            unknown.insert(e.part, say!("what it needs for itself is in no sheet that was read, so it isn't counted"));
                         }
                     }
                     continue;
@@ -497,8 +503,8 @@ impl Bench<'_> {
                     if seen.count.brains.iter().any(|(own, spent)| *own == p && spent.seconds.iter().sum::<f64>() > 0.0) {
                         continue;
                     }
-                    unknown.insert(p, "has no program here, so it counts as if it always worked".to_owned());
-                    add(Taker::Processor, vec![p], amount * gain, "without its program".to_owned());
+                    unknown.insert(p, say!("has no program here, so it counts as if it always worked"));
+                    add(Taker::Processor, vec![p], amount * gain, say!("without its program"));
                     continue;
                 }
                 if amount * gain < 1e-11 {
@@ -508,12 +514,12 @@ impl Bench<'_> {
                 if let Some((e, Does::Load { normal, .. })) = element.map(|e| (e, e.does)) {
                     let part = e.part;
                     if part == crate::input::NOBODY {
-                        add(Taker::Other, Vec::new(), amount * gain, "what hangs on the board, as told".to_owned());
+                        add(Taker::Other, Vec::new(), amount * gain, say!("what hangs on the board, as told"));
                         continue;
                     }
                     let kind = view.part_kind(part);
                     if kind == Kind::Regulator && !is_told(part) {
-                        add(Taker::Regulator, vec![part], amount * gain, "needs that for itself, by its data sheet".to_owned());
+                        add(Taker::Regulator, vec![part], amount * gain, say!("needs that for itself, by its data sheet"));
                         continue;
                     }
                     // Less where its supply is low or off.
@@ -524,26 +530,26 @@ impl Bench<'_> {
                     match read::row(&view.names(part)).filter(|_| !is_told(part)) {
                         Some(row) => {
                             let (amps, says) = match (row.way, row.rests) {
-                                (Way::Itself, Some(rests)) if k > 0 => (rests, "rests by itself between two measurements"),
-                                (Way::Itself, _) => (row.works, "rests by itself between two measurements"),
-                                (Way::Told, _) => (row.works, "works until its program tells it to sleep"),
-                                _ => (row.works, "never rests"),
+                                (Way::Itself, Some(rests)) if k > 0 => (rests, say!("rests by itself between two measurements")),
+                                (Way::Itself, _) => (row.works, say!("rests by itself between two measurements")),
+                                (Way::Told, _) => (row.works, say!("works until its program tells it to sleep")),
+                                _ => (row.works, say!("never rests")),
                             };
-                            add(Taker::Chip, vec![part], own * amps * gain, format!("{says} ({})", row.source));
+                            add(Taker::Chip, vec![part], own * amps * gain, say!("{says} ({})", row.source));
                             if row.is_open {
                                 open.insert(part, row.source.to_owned());
                             }
                         }
-                        None if is_told(part) => add(Taker::Chip, vec![part], amount * gain, "as its field Load tells".to_owned()),
+                        None if is_told(part) => add(Taker::Chip, vec![part], amount * gain, say!("as its field Load tells")),
                         // Behind a switch that is off, or with a supply of its own that isn't there.
-                        None if share < 0.01 => add(Taker::Chip, vec![part], amount * gain, "has no supply now".to_owned()),
+                        None if share < 0.01 => add(Taker::Chip, vec![part], amount * gain, say!("has no supply now")),
                         None => {
                             let is_guess = self.parts[part as usize].grade == Grade::Guess;
                             let says = match is_guess {
-                                true => format!("nothing tells what it takes, so {} by its size", amps(amount)),
-                                false => format!("nothing tells what it takes at rest, so {} as if it always worked", amps(amount)),
+                                true => say!("nothing tells what it takes, so {} by its size", amps(amount)),
+                                false => say!("nothing tells what it takes at rest, so {} as if it always worked", amps(amount)),
                             };
-                            unknown.insert(part, format!("{says}. Its field Load tells it, such as Load = 5 uA"));
+                            unknown.insert(part, say!("{says}. Its field Load tells it, such as Load = 5 uA"));
                             add(Taker::Chip, vec![part], amount * gain, says);
                         }
                     }
@@ -558,19 +564,19 @@ impl Bench<'_> {
                 let device = name.starts_with("rd") && name.ends_with('l') || name.starts_with("rg") && name.ends_with('l');
                 if device && let Some(p) = owner {
                     // A display or a lamp with a chip tells itself what it takes, and the table what it takes when it is dark.
-                    add(Taker::Light, vec![p], amount * gain, "what it shows".to_owned());
+                    add(Taker::Light, vec![p], amount * gain, say!("what it shows"));
                 } else if !lights.is_empty() {
-                    add(Taker::Light, lights, amount * gain, "shines".to_owned());
+                    add(Taker::Light, lights, amount * gain, say!("shines"));
                 } else if resistors {
                     parts.retain(|p| kind(p) == Kind::Resistor);
                     parts.sort_unstable();
                     parts.dedup();
-                    add(Taker::Resistors, parts, amount * gain, "lead from a supply to ground".to_owned());
+                    add(Taker::Resistors, parts, amount * gain, say!("lead from a supply to ground"));
                 } else {
                     parts.sort_unstable();
                     parts.dedup();
                     parts.truncate(3);
-                    add(Taker::Other, parts, amount * gain, "leads current to ground".to_owned());
+                    add(Taker::Other, parts, amount * gain, say!("leads current to ground"));
                 }
             }
             // Chargers hang on the battery itself.
@@ -579,10 +585,10 @@ impl Bench<'_> {
                 let is_charger = self.elements.iter().any(|e| e.part == part && matches!(e.does, Does::Charger { .. }));
                 match row {
                     Some(row) if !view.is_absent(part) && matches!(view.part_kind(part), Kind::Chip | Kind::Regulator) => {
-                        add(Taker::Charger, vec![part], row.works, format!("leads that back while nothing charges ({})", row.source));
+                        add(Taker::Charger, vec![part], row.works, say!("leads that back while nothing charges ({})", row.source));
                     }
                     None if is_charger => {
-                        unknown.insert(part, "what it takes back from the battery is in no sheet that was read, so it isn't counted".to_owned());
+                        unknown.insert(part, say!("what it takes back from the battery is in no sheet that was read, so it isn't counted"));
                     }
                     _ => {}
                 }
@@ -600,7 +606,7 @@ impl Bench<'_> {
         self.elements.iter().any(|e| e.part == part && matches!(e.does, Does::Diode(Curve::Light(_))))
     }
 
-    fn finish(&self, seen: &Seen, battery: &Battery, most: &State, parts: Parts, stages: &mut Vec<Stage>) -> Result<Drain, String> {
+    fn finish(&self, seen: &Seen, battery: &Battery, most: &State, parts: Parts, stages: &mut Vec<Stage>) -> Result<Drain, Said> {
         let view = self.view();
         let Parts { mut found, unknown, open, others, feeds } = parts;
         let seconds = seen.count.seconds;
@@ -622,7 +628,7 @@ impl Bench<'_> {
                 peak = peak.max(spent.amps(phase) * gain(*part, phase));
             }
             let amps = std::array::from_fn(|k| if seconds[k] > 0.0 { own[k] / seconds[k] } else { 0.0 });
-            found.insert((Taker::Processor, vec![*part]), (amps, "by its program".to_owned()));
+            found.insert((Taker::Processor, vec![*part]), (amps, say!("by its program")));
         }
         if let Some((main, spent)) = brains.first() {
             let all: f64 = spent.seconds.iter().sum();
@@ -645,7 +651,7 @@ impl Bench<'_> {
         eaters.retain(|e| e.mean >= 1e-8);
         eaters.sort_by(|a, b| b.mean.total_cmp(&a.mean));
         if eaters.is_empty() {
-            return Err("nothing on this board takes a current from there".to_owned());
+            return Err(say!("nothing on this board takes a current from there"));
         }
         let amps: [f64; 2] = std::array::from_fn(|k| eaters.iter().map(|e| e.amps[k]).sum());
         let mean = eaters.iter().map(|e| e.mean).sum();
@@ -670,8 +676,8 @@ impl Bench<'_> {
 
 /// What was found of all parts but the processors.
 struct Parts {
-    found: BTreeMap<(Taker, Vec<u32>), ([f64; WAYS], String)>,
-    unknown: BTreeMap<u32, String>,
+    found: BTreeMap<(Taker, Vec<u32>), ([f64; WAYS], Said)>,
+    unknown: BTreeMap<u32, Said>,
     open: BTreeMap<u32, String>,
     others: [f64; WAYS],
     feeds: HashMap<u32, [f64; WAYS]>,
@@ -745,7 +751,7 @@ impl Drain {
         const GOOD: f64 = 2e-6;
         let total = self.seconds[0] + self.seconds[1];
         let mut out: Vec<Help> = Vec::new();
-        let mut add = |parts: &[u32], says: String, saves: f64| {
+        let mut add = |parts: &[u32], says: Said, saves: f64| {
             if saves > WORTH * self.mean {
                 out.push(Help { parts: parts.to_vec(), says, amps: (self.mean - saves).max(0.0) });
             }
@@ -756,16 +762,16 @@ impl Drain {
             let is_always = e.amps[1] > 0.3 * e.amps[0] || self.seconds[1] == 0.0;
             match e.sort {
                 Taker::Regulator if e.mean > 1.5 * GOOD => {
-                    add(&e.parts, format!("Take a regulator for {name} that needs only {} for itself", amps(GOOD)), e.mean - GOOD);
+                    add(&e.parts, say!("Take a regulator for {name} that needs only {} for itself", amps(GOOD)), e.mean - GOOD);
                 }
-                Taker::Light if is_always => add(&e.parts, format!("Leave {name} out, or switch it off while nobody looks"), e.mean),
+                Taker::Light if is_always => add(&e.parts, say!("Leave {name} out, or switch it off while nobody looks"), e.mean),
                 Taker::Light => {
-                    add(&e.parts, format!("Let {name} shine only for a moment"), 0.9 * e.amps[0] * (1.0 - asleep));
-                    add(&e.parts, format!("Switch the supply of {name} off while the board sleeps"), e.amps[1] * asleep);
+                    add(&e.parts, say!("Let {name} shine only for a moment"), 0.9 * e.amps[0] * (1.0 - asleep));
+                    add(&e.parts, say!("Switch the supply of {name} off while the board sleeps"), e.amps[1] * asleep);
                 }
-                Taker::Resistors if is_always => add(&e.parts, format!("Take ten times the ohms for {name}, or switch their supply off in sleep"), 0.9 * e.mean),
+                Taker::Resistors if is_always => add(&e.parts, say!("Take ten times the ohms for {name}, or switch their supply off in sleep"), 0.9 * e.mean),
                 Taker::Chip if self.unknown.iter().all(|u| !e.parts.contains(&u.0)) && asleep > 0.0 => {
-                    add(&e.parts, format!("Switch the supply of {name} off while the board sleeps"), e.amps[1] * asleep);
+                    add(&e.parts, say!("Switch the supply of {name} off while the board sleeps"), e.amps[1] * asleep);
                 }
                 _ => {}
             }
@@ -780,26 +786,26 @@ impl Drain {
                     // Twice the round, with the same work in it.
                     let awake = self.seconds[0] / total;
                     let mean = (awake * self.amps[0] + (2.0 - awake) * self.amps[1]) / 2.0;
-                    add(&p.parts, format!("Let {name} wake only every {} instead of every {}", span(2.0 * round), span(round)), self.mean - mean);
+                    add(&p.parts, say!("Let {name} wake only every {} instead of every {}", span(2.0 * round), span(round)), self.mean - mean);
                     if let (Some(waits), Some(rest)) = (stage(Phase::Waits), rest) {
-                        add(&p.parts, format!("Let {name} sleep while it only waits, which is {} % of the time that it is awake", three(100.0 * waits.share * total / self.seconds[0].max(1e-9))), waits.share * (waits.amps - rest));
+                        add(&p.parts, say!("Let {name} sleep while it only waits, which is {} % of the time that it is awake", three(100.0 * waits.share * total / self.seconds[0].max(1e-9))), waits.share * (waits.amps - rest));
                     }
                     if let (Some(naps), Some(sleeps)) = (stage(Phase::Naps), stage(Phase::Sleeps)) {
-                        add(&p.parts, format!("Let {name} go into deep sleep instead of light sleep"), naps.share * (naps.amps - sleeps.amps));
+                        add(&p.parts, say!("Let {name} go into deep sleep instead of light sleep"), naps.share * (naps.amps - sleeps.amps));
                     }
                 }
                 Rhythm::Never => {
                     if let Some(waits) = stage(Phase::Waits) {
                         // What is left asleep isn't known here, so only the processor counts.
                         let own = waits.amps - (self.mean - p.mean);
-                        add(&p.parts, format!("Let {name} sleep while it only waits, which is {} % of the time. That is the most it can bring", three(100.0 * waits.share)), 0.99 * waits.share * own.max(0.0));
+                        add(&p.parts, say!("Let {name} sleep while it only waits, which is {} % of the time. That is the most it can bring", three(100.0 * waits.share)), 0.99 * waits.share * own.max(0.0));
                     }
                 }
                 _ => {}
             }
             let air: f64 = [Phase::Hears, Phase::Sends].iter().filter_map(|p| stage(*p)).map(|s| s.share * (s.amps - stage(Phase::Waits).map_or(0.0, |w| w.amps))).sum();
             if air > 0.0 {
-                add(&p.parts, format!("Send with the radio of {name} half as often, and switch it off in between"), 0.5 * air);
+                add(&p.parts, say!("Send with the radio of {name} half as often, and switch it off in between"), 0.5 * air);
             }
         }
         let _ = seen;

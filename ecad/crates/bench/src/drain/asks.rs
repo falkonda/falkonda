@@ -7,6 +7,7 @@ use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
 use ecad_roles::{Drawn, Roles};
 use ecad_rules::{NoShapes, Rules};
+use ecad_say::{Said, say};
 use ecad_schematic::Design;
 use std::path::{Path, PathBuf};
 
@@ -30,7 +31,7 @@ pub struct Asks {
 pub struct Told {
     pub drain: Drain,
     /// What else could feed the board, by the name to ask for it and what it is.
-    pub others: Vec<(String, String)>,
+    pub others: Vec<(String, Said)>,
     /// Which program ran in which part.
     pub ran: Vec<(u32, PathBuf)>,
 }
@@ -38,7 +39,7 @@ pub struct Told {
 impl Drain {
     /// Works it out for a board. `design` is its schematic, if there is one. `tell` hears how many seconds of the board
     /// have passed, and can stop it.
-    pub fn of(board: Board, design: Option<&Design>, know: &Settings, asks: &Asks, tell: &mut dyn FnMut(f64) -> bool) -> Result<Told, String> {
+    pub fn of(board: Board, design: Option<&Design>, know: &Settings, asks: &Asks, tell: &mut dyn FnMut(f64) -> bool) -> Result<Told, Said> {
         let board = filled(board)?;
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
@@ -48,11 +49,11 @@ impl Drain {
 
 impl Bench<'_> {
     /// The one that feeds the board, by the name of its part or its net.
-    pub fn feeding(&self, from: Option<&str>) -> Result<Battery, String> {
+    pub fn feeding(&self, from: Option<&str>) -> Result<Battery, Said> {
         let all = self.batteries();
         let Some(name) = from else {
-            let none = "nothing on this board looks like a battery, a plug for one or another supply";
-            return all.into_iter().chain(self.instead_of()).next().ok_or_else(|| none.to_owned());
+            let none = say!("nothing on this board looks like a battery, a plug for one or another supply");
+            return all.into_iter().chain(self.instead_of()).next().ok_or(none);
         };
         let is_part = |b: &Battery| b.part.is_some_and(|p| self.roles.parts[p as usize].reference.eq_ignore_ascii_case(name));
         if let Some(own) = all.iter().chain(&self.instead_of()).find(|b| is_part(b)) {
@@ -60,12 +61,12 @@ impl Bench<'_> {
         }
         let is_net = |n: &String| n == name || n.rsplit('/').next() == Some(name);
         let net = self.board.nets.iter().position(is_net).map(|n| NetId(n as u32));
-        let net = net.ok_or_else(|| format!("{name} is no battery, no plug for one and no net of this board"))?;
+        let net = net.ok_or_else(|| say!("{name} is no battery, no plug for one and no net of this board"))?;
         Ok(all.into_iter().find(|b| b.net == net).unwrap_or_else(|| self.battery_at(net)))
     }
 
     /// Runs the board from its battery with its real program, and says how long that lasts.
-    pub fn lasts(mut self, asks: &Asks, tell: &mut dyn FnMut(f64) -> bool) -> Result<Told, String> {
+    pub fn lasts(mut self, asks: &Asks, tell: &mut dyn FnMut(f64) -> bool) -> Result<Told, Said> {
         let mut battery = self.feeding(asks.from.as_deref())?;
         if let Some(text) = &asks.battery {
             battery.told(text)?;
@@ -86,13 +87,13 @@ impl Bench<'_> {
     }
 
     /// Puts the programs in.
-    fn starts(&self, live: &mut Live, asks: &Asks) -> Result<Vec<(u32, PathBuf)>, String> {
+    fn starts(&self, live: &mut Live, asks: &Asks) -> Result<Vec<(u32, PathBuf)>, Said> {
         let all = live.processors();
         let mut ran = Vec::new();
         for (name, path) in &asks.programs {
             let is_it = |p: u32| name.as_ref().is_none_or(|n| self.roles.parts[p as usize].reference.eq_ignore_ascii_case(n));
-            let own = all.iter().find(|p| is_it(p.part)).ok_or("there is no processor on the board whose program can be run here")?;
-            begins(live, own.part, own.name, path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let own = all.iter().find(|p| is_it(p.part)).ok_or_else(|| say!("there is no processor on the board whose program can be run here"))?;
+            begins(live, own.part, own.name, path).map_err(|e| say!("{}: {e}", path.display().to_string()))?;
             ran.push((own.part, path.clone()));
         }
         // One beside the board can only be meant for the only one.
@@ -104,10 +105,10 @@ impl Bench<'_> {
     }
 }
 
-fn begins(live: &mut Live, part: u32, chip: &str, path: &Path) -> Result<(), String> {
+fn begins(live: &mut Live, part: u32, chip: &str, path: &Path) -> Result<(), Said> {
     let program = Program::open(path, chip).map_err(|lack| match lack {
-        Lack::Python(_) => String::from("it is written in Python, and MicroPython has to be loaded first, with `ecad live` or in the window"),
-        Lack::Other(why) => why.into(),
+        Lack::Python(_) => say!("it is written in Python, and MicroPython has to be loaded first, with `ecad live` or in the window"),
+        Lack::Other(why) => why,
     })?;
-    live.begin(part, &program)
+    Ok(live.begin(part, &program)?)
 }

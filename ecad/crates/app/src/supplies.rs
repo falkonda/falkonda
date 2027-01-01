@@ -189,7 +189,7 @@ impl App {
                 let Some(curves) = &offer.ready.curves else { return listed };
                 let mut y = at.y + listed + 10.0;
                 let head = Area::new(at.x, y, at.w - 8.0, LINE);
-                ui.text(head, Side::Left, "Its control loop, and what a jump of the load does", text(theme::SMALL, theme::TEXT).medium());
+                ui.text(head, Side::Left, say!("Its control loop, and what a jump of the load does"), text(theme::SMALL, theme::TEXT).medium());
                 y += LINE + 6.0;
                 crate::steady::draw(ui, Area { w: (at.w - 8.0).min(PLOTS), ..at }, &mut y, curves, None);
                 y - at.y

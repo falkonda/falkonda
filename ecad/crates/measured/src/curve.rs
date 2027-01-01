@@ -1,5 +1,7 @@
 //! Values over time, as an instrument or a simulation gives them.
 
+use ecad_say::Said;
+
 /// When each value was taken.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Times {
@@ -39,10 +41,10 @@ pub struct Channel {
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Measured {
     /// Who wrote it: `Rigol`, `sigrok`.
-    pub from: String,
+    pub from: Said,
     pub channels: Vec<Channel>,
     /// What was not as it should be, in words.
-    pub remarks: Vec<String>,
+    pub remarks: Vec<Said>,
 }
 
 impl Measured {

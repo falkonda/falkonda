@@ -13,7 +13,7 @@ use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
 use ecad_bench::{BATTERY, Battery, Drain, Drained, Drains, Settings, Taker, amps, three};
 use ecad_board::Board;
-use ecad_say::say;
+use ecad_say::{Said, Say, Word, code, plain, say, word};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -38,7 +38,7 @@ enum Spot {
 
 /// Work in the background.
 struct Work {
-    answer: Receiver<Result<Drained, String>>,
+    answer: Receiver<Result<Drained, Said>>,
     is_unwanted: Arc<AtomicBool>,
     /// So many seconds of the board have passed.
     seconds: Arc<AtomicU32>,
@@ -54,7 +54,7 @@ impl Drop for Work {
 pub struct Page {
     pub open: bool,
     told: Option<Drained>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// What this was worked out for.
     board: Weak<Board>,
     given: Option<(Settings, Drains)>,
@@ -89,8 +89,8 @@ impl Page {
         self.told.as_ref().map(|t| &t.drain)
     }
 
-    pub fn trouble(&self) -> Option<&str> {
-        self.trouble.as_deref()
+    pub fn trouble(&self) -> Option<&Said> {
+        self.trouble.as_ref()
     }
 
     pub fn is_busy(&self) -> bool {
@@ -196,7 +196,7 @@ impl App {
                 None | Some(Err(TryRecvError::Empty)) => {}
                 Some(answer) => {
                     of.work = None;
-                    let fault = |_| Err("the simulation stopped because of a fault in this program".to_owned());
+                    let fault = |_| Err(say!("the simulation stopped because of a fault in this program"));
                     of.ran.clear();
                     (of.told, of.trouble) = match answer.unwrap_or_else(fault) {
                         Ok(told) => {
@@ -264,11 +264,11 @@ impl App {
             Some(Pressed::Battery(said)) => {
                 let own = self.battery.drain().filter(|d| d.battery.part.is_some() && !d.battery.is_instead);
                 match own.map(|d| d.called(d.battery.part.as_slice())) {
-                    Some(name) => self.write_battery("Say which battery it is", &name, BATTERY, said),
+                    Some(name) => self.write_battery(word!("Say which battery it is"), &name, BATTERY, said),
                     _ => self.battery.said = Some(said).filter(|s| !s.is_empty()),
                 }
             }
-            Some(Pressed::Load(name, said)) => self.write_battery("Say what a part takes", &name, LOAD, said),
+            Some(Pressed::Load(name, said)) => self.write_battery(word!("Say what a part takes"), &name, LOAD, said),
             Some(Pressed::Save) => {
                 let name = self.doc.as_ref().and_then(|d| d.path.file_stem()).unwrap_or_default();
                 let name = name.to_string_lossy().into_owned();
@@ -277,7 +277,7 @@ impl App {
         }
     }
 
-    fn write_battery(&mut self, label: &str, part: &str, field: &'static str, said: String) {
+    fn write_battery(&mut self, label: &'static str, part: &str, field: &'static str, said: String) {
         let Some(doc) = &self.doc else { return };
         let all = doc.board.footprints.iter().filter(|f| f.reference() == part).map(|f| (f.node, said.clone())).collect();
         self.write_fields(label, field, all, false);
@@ -286,7 +286,7 @@ impl App {
     /// Writes the list for a spreadsheet into the file that was chosen.
     pub(crate) fn save_battery(&mut self, mut file: PathBuf) {
         let Some(drain) = self.battery.drain().filter(|_| !self.battery.is_busy()) else {
-            return self.tell("The list is being worked out. Save it in a moment".to_owned(), true);
+            return self.tell(say!("The list is being worked out. Save it in a moment"), true);
         };
         if !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
             file.as_mut_os_string().push(".csv");
@@ -303,17 +303,12 @@ fn written(file: &Path) -> Option<SystemTime> {
     std::fs::metadata(file).ok()?.modified().ok()
 }
 
-fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
-}
-
-fn says(ui: &mut Ui, at: Area, y: &mut f32, words: &str, color: Color) {
+fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
     *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::BODY, color)) + GAP;
 }
 
 /// Something on the left and its number on the right. The left one goes on where there is room.
-fn pair(ui: &mut Ui, mut at: Area, left: &str, right: &str) {
+fn pair(ui: &mut Ui, mut at: Area, left: impl Say, right: impl Say) {
     let used = ui.text(at, Side::Right, right, text(theme::BODY, theme::TEXT));
     at.cut_right(used + GAP);
     ui.text(at, Side::Left, left, text(theme::BODY, theme::TEXT));
@@ -327,9 +322,9 @@ impl Page {
     fn show(&mut self, ui: &mut Ui, area: Area, doc: &Document) -> Option<Pressed> {
         let mut pressed = self.keys(ui);
         let mut rest = area;
-        let note = self.work.as_ref().map_or(String::new(), |w| match w.seconds.load(Ordering::Relaxed) {
-            0 => "Working…".to_owned(),
-            seconds => format!("Runs, {seconds} s"),
+        let note = self.work.as_ref().map_or(Said::default(), |w| match w.seconds.load(Ordering::Relaxed) {
+            0 => say!("Working…"),
+            seconds => say!("Runs, {seconds} s"),
         });
         if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Battery.name(), &note, "close battery life") {
             pressed = Some(Pressed::Close);
@@ -337,7 +332,7 @@ impl Page {
         let told = self.told.take();
         if told.is_some() {
             let foot = rest.cut_bottom(theme::BUTTON + 2.0 * GAP).inset(14.0, GAP);
-            if ui.side_button("save battery", foot, "Save as a table") {
+            if ui.side_button("save battery", foot, say!("Save as a table")) {
                 pressed = Some(Pressed::Save);
             }
         }
@@ -346,58 +341,58 @@ impl Page {
             let mut y = at.y + GAP;
             let Some(told) = &told else {
                 match &self.trouble {
-                    Some(trouble) => says(ui, inner, &mut y, &format!("{}.", capital(trouble.trim_end_matches('.'))), theme::TEXT),
-                    None => says(ui, inner, &mut y, "The board runs from its battery with its real program, until it has slept and woken a few times. All that takes a current is counted.", theme::QUIET),
+                    Some(trouble) => says(ui, inner, &mut y, trouble.clone().sentence(), theme::TEXT),
+                    None => says(ui, inner, &mut y, say!("The board runs from its battery with its real program, until it has slept and woken a few times. All that takes a current is counted."), theme::QUIET),
                 }
                 self.program(ui, inner, &mut y, None, &mut pressed);
                 return y - at.y;
             };
             let d = &told.drain;
             if let Some(seconds) = d.lasts() {
-                ui.text(Area::new(inner.x, y, inner.w, 32.0), Side::Left, &capital(&format!("about {}", Drain::time(seconds)).replace("about 10 years or more", "10 years or more")), text(theme::LARGE, theme::TEXT).medium());
+                ui.text(Area::new(inner.x, y, inner.w, 32.0), Side::Left, d.about(seconds).large(), text(theme::LARGE, theme::TEXT).medium());
                 y += 32.0 + GAP;
             }
-            says(ui, inner, &mut y, &d.sums_up(), theme::TEXT);
+            says(ui, inner, &mut y, d.sums_up(), theme::TEXT);
             self.battery(ui, inner, &mut y, doc, d, &mut pressed);
             self.program(ui, inner, &mut y, told.ran.first().map(|r| r.1.clone()), &mut pressed);
             if told.ran.is_empty() && d.eaters.iter().any(|e| e.sort == Taker::Processor) {
-                says(ui, inner, &mut y, "Without its program the processor counts as if it always worked. With it the battery may last many times as long.", theme::WARNING);
+                says(ui, inner, &mut y, say!("Without its program the processor counts as if it always worked. With it the battery may last many times as long."), theme::WARNING);
             }
             for (name, what) in &told.others {
                 let (inside, clicked) = row(ui, at, &mut y, theme::ROW, ("battery from", name.as_str()));
-                ui.text(inside, Side::Left, &format!("Run it from {name} instead, {what}"), text(theme::SMALL, theme::QUIET));
+                ui.text(inside, Side::Left, say!("Run it from {name} instead, {what}"), text(theme::SMALL, theme::QUIET));
                 if clicked {
                     pressed = Some(Pressed::From(name.clone()));
                 }
             }
             if !d.helps.is_empty() {
-                head(ui, at, &mut y, "What would help most, each for itself", None);
+                head(ui, at, &mut y, say!("What would help most, each for itself"), None);
                 for help in &d.helps {
-                    let to = d.with(help).map_or_else(|| amps(help.amps), Drain::time);
+                    let to = d.with(help).map_or_else(|| Said::measure(amps(help.amps)), Drain::time);
                     let top = y;
-                    says(ui, Area { w: inner.w - 90.0, ..inner }, &mut y, &format!("{}.", help.says), theme::TEXT);
+                    says(ui, Area { w: inner.w - 90.0, ..inner }, &mut y, say!("{}.", help.says), theme::TEXT);
                     ui.text(Area::new(inner.x, top, inner.w, STEP), Side::Right, &to, text(theme::BODY, theme::TEXT).medium());
                 }
             }
             self.eaters(ui, at, &mut y, d, &mut pressed);
-            head(ui, at, &mut y, "The whole board, by what its processor is at", None);
+            head(ui, at, &mut y, say!("The whole board, by what its processor is at"), None);
             for s in &d.stages {
                 let line = Area::new(inner.x, y, inner.w, theme::ROW);
-                pair(ui, line, &format!("{}, {} of the time", capital(s.says()), percent(s.share)), &amps(s.amps));
+                pair(ui, line, say!("{}, {} of the time", Said::known(s.says()).large(), percent(s.share)), &amps(s.amps));
                 y += theme::ROW;
             }
             if d.stages.is_empty() {
-                says(ui, inner, &mut y, "No processor runs a program from it.", theme::QUIET);
+                says(ui, inner, &mut y, say!("No processor runs a program from it."), theme::QUIET);
             }
             self.unknown(ui, at, &mut y, doc, d, &mut pressed);
             y += GAP;
             if let Some((left, volts)) = d.left.filter(|l| l.0 > 0.005) {
-                says(ui, inner, &mut y, &format!("Below {} V the first supply gets too low, with about {} still in the battery. That part isn’t counted.", three(volts), percent(left)), theme::QUIET);
+                says(ui, inner, &mut y, say!("Below {} V the first supply gets too low, with about {} still in the battery. That part isn’t counted.", three(volts), percent(left)), theme::QUIET);
             }
             for (part, source) in &d.open {
-                says(ui, inner, &mut y, &format!("The figure of {} was written down from memory ({source}). Look into its data sheet.", d.called(&[*part])), theme::QUIET);
+                says(ui, inner, &mut y, say!("The figure of {} was written down from memory ({source}). Look into its data sheet.", d.called(&[*part])), theme::QUIET);
             }
-            says(ui, inner, &mut y, "On boards that others measured this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold.", theme::QUIET);
+            says(ui, inner, &mut y, say!("On boards that others measured this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold."), theme::QUIET);
             y - at.y
         });
         self.told = self.told.take().or(told);
@@ -408,35 +403,35 @@ impl Page {
         let name = d.called(d.battery.part.as_slice());
         let part = doc.board.footprints.iter().find(|f| !d.battery.is_instead && !name.is_empty() && f.reference() == name);
         let written = part.and_then(|f| f.field(BATTERY)).map(ToOwned::to_owned).or_else(|| self.said.clone()).unwrap_or_default();
-        self.field(ui, at, y, ("Battery", "LiPo 1200 mAh"), Spot::Battery, &written, pressed);
-        let place = if name.is_empty() { String::new() } else { format!(" at {name}") };
-        let missing = if d.battery.is_instead && self.said.is_none() {
-            ". Nothing on the board looks like a battery. Type which one shall take its place, such as LiPo 1200 mAh, CR2032 or 3xAA"
-        } else if d.battery.ah.is_none() { ". Type what is printed on it, such as LiPo 1200 mAh, CR2032 or 3xAA" } else { "" };
-        says(ui, at, y, &format!("Taken as {}{place}{missing}.", Battery::says(&d.battery)), theme::QUIET);
+        self.field(ui, at, y, (word!("Battery"), "LiPo 1200 mAh"), Spot::Battery, &written, pressed);
+                let missing = if d.battery.is_instead && self.said.is_none() {
+            say!("Nothing on the board looks like a battery. Type which one shall take its place, such as LiPo 1200 mAh, CR2032 or 3xAA.")
+        } else if d.battery.ah.is_none() { say!("Type what is printed on it, such as LiPo 1200 mAh, CR2032 or 3xAA.") } else { Said::default() };
+        let taken = if name.is_empty() { say!("Taken as {}.", d.battery.says()) } else { say!("Taken as {} at {name}.", d.battery.says()) };
+        says(ui, at, y, taken.then(missing, " "), theme::QUIET);
     }
 
     fn program(&mut self, ui: &mut Ui, at: Area, y: &mut f32, runs: Option<PathBuf>, pressed: &mut Option<Pressed>) {
         let mut line = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + GAP;
-        ui.text(line.cut_left(LABEL), Side::Left, "Program", text(theme::BODY, theme::TEXT));
-        if ui.side_button("battery program", line.cut_right(84.0), "Choose…") {
+        ui.text(line.cut_left(LABEL), Side::Left, say!("Program"), text(theme::BODY, theme::TEXT));
+        if ui.side_button("battery program", line.cut_right(84.0), say!("Choose…")) {
             *pressed = Some(Pressed::Program);
         }
         line.cut_right(GAP);
         let name = runs.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
-        let (words, color) = name.map_or_else(|| ("none yet".to_owned(), theme::QUIET), |n| (n, theme::TEXT));
+        let (words, color) = name.map_or_else(|| (say!("none yet"), theme::QUIET), |n| (Said::name(n), theme::TEXT));
         ui.text(line, Side::Left, &words, text(theme::BODY, color));
     }
 
     fn eaters(&mut self, ui: &mut Ui, at: Area, y: &mut f32, d: &Drain, pressed: &mut Option<Pressed>) {
         const HIGH: f32 = 44.0;
-        head(ui, at, y, "What empties the battery", Some(d.eaters.len()));
+        head(ui, at, y, say!("What empties the battery"), Some(d.eaters.len()));
         let shown = if self.is_whole || d.eaters.len() <= FEW + 1 { d.eaters.len() } else { FEW };
         for (i, e) in d.eaters[..shown].iter().enumerate() {
-            let name = if e.parts.is_empty() { "Something else".to_owned() } else { d.called(&e.parts) };
+            let name = if e.parts.is_empty() { say!("Something else") } else { Said::name(d.called(&e.parts)) };
             // A chip can be there twice, once for itself and once for what its pins lead away.
-            let key = format!("{name} {:?}", e.sort);
+            let key = plain!("{} {:?}", name.english(), e.sort);
             let (inner, clicked) = row(ui, at, y, HIGH, ("eater", key.as_str()));
             let is_open = (self.picked.as_ref() == Some(&key)) != clicked;
             if clicked {
@@ -462,7 +457,7 @@ impl Page {
             let mut words = lines.cut_top(STEP);
             let used = ui.text(words, Side::Right, &amps(e.mean), text(theme::SMALL, theme::QUIET));
             words.cut_right(used + GAP);
-            ui.text(words, Side::Left, &capital(&e.says), text(theme::SMALL, theme::QUIET));
+            ui.text(words, Side::Left, e.says.clone().large(), text(theme::SMALL, theme::QUIET));
             // So one sees at a glance what is far ahead of the others.
             let full = Area::new(at.x + 30.0, *y - 3.0, at.w - 44.0, 2.0);
             ui.fill(full, 1.0, theme::PRESSED);
@@ -470,8 +465,8 @@ impl Page {
             if is_open {
                 let inner = Area { x: at.x + 30.0, w: at.w - 44.0, ..at };
                 *y += 4.0;
-                says(ui, inner, y, &format!("{}.", capital(&e.says)), theme::TEXT);
-                for (words, own, seconds) in [("While the board is awake", e.amps[0], d.seconds[0]), ("While it sleeps", e.amps[1], d.seconds[1])] {
+                says(ui, inner, y, e.says.clone().sentence(), theme::TEXT);
+                for (words, own, seconds) in [(say!("While the board is awake"), e.amps[0], d.seconds[0]), (say!("While it sleeps"), e.amps[1], d.seconds[1])] {
                     if seconds > 0.0 {
                         pair(ui, Area::new(inner.x, *y, inner.w, theme::ROW), words, &amps(own));
                         *y += theme::ROW;
@@ -481,8 +476,8 @@ impl Page {
             }
         }
         if shown < d.eaters.len() {
-            let (inner, clicked) = row(ui, at, y, theme::ROW, "more eaters");
-            ui.text(inner, Side::Left, &format!("{} more", d.eaters.len() - shown), text(theme::SMALL, theme::QUIET));
+            let (inner, clicked) = row(ui, at, y, theme::ROW, code("more eaters"));
+            ui.text(inner, Side::Left, say!("{} more", d.eaters.len() - shown), text(theme::SMALL, theme::QUIET));
             self.is_whole |= clicked;
         }
     }
@@ -492,16 +487,15 @@ impl Page {
         if d.unknown.is_empty() {
             return;
         }
-        head(ui, at, y, "Not known", Some(d.unknown.len()));
+        head(ui, at, y, say!("Not known"), Some(d.unknown.len()));
         let inner = at.inset(14.0, 0.0);
         for (part, why) in &d.unknown {
             let name = d.called(&[*part]);
-            // Where to write it is right below.
-            let (why, is_load) = why.split_once(". Its field Load").map_or((why.as_str(), false), |w| (w.0, true));
-            says(ui, inner, y, &format!("{}: {why}.", d.named(&[*part])), theme::TEXT);
+            let is_load = why.contains(code("Its field Load"));
+            says(ui, inner, y, say!("{}: {why}.", d.named(&[*part])), theme::TEXT);
             if is_load {
                 let written = doc.board.footprints.iter().find(|f| f.reference() == name).and_then(|f| f.field(LOAD)).unwrap_or_default();
-                self.field(ui, inner, y, ("It takes", "5 uA"), Spot::Load(name), &written.to_owned(), pressed);
+                self.field(ui, inner, y, (word!("It takes"), "5 uA"), Spot::Load(name), &written.to_owned(), pressed);
                 *y += 4.0;
             }
         }
@@ -509,10 +503,10 @@ impl Page {
 
     /// A line with a name and something that can be typed over. An example stands in it while it is empty.
     #[allow(clippy::too_many_arguments)]
-    fn field(&mut self, ui: &mut Ui, at: Area, y: &mut f32, (label, example): (&str, &str), spot: Spot, value: &str, pressed: &mut Option<Pressed>) {
+    fn field(&mut self, ui: &mut Ui, at: Area, y: &mut f32, (label, example): (&'static str, &str), spot: Spot, value: &str, pressed: &mut Option<Pressed>) {
         let mut line = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + 4.0;
-        ui.text(line.cut_left(LABEL), Side::Left, label, text(theme::BODY, theme::TEXT));
+        ui.text(line.cut_left(LABEL), Side::Left, Word(label), text(theme::BODY, theme::TEXT));
         let name = match &spot {
             Spot::Battery => "battery",
             Spot::Load(part) => part.as_str(),
@@ -529,7 +523,7 @@ impl Page {
         ui.frame(line, theme::SMALL_RADIUS, theme::FIELD, edge);
         let inner = line.inset(8.0, 0.0);
         let faint = text(theme::BODY, theme::FAINT);
-        let example_words = format!("such as {example}");
+        let example_words = say!("such as {example}");
         let shown = wrong.as_deref().unwrap_or(value).to_owned();
         if let Some((_, line)) = self.typing.as_mut().filter(|_| is_now) {
             if line.text().is_empty() {
@@ -551,7 +545,7 @@ impl Page {
             }
         }
         if wrong.is_some() {
-            says(ui, Area { x: line.x, w: line.w, ..at }, y, &format!("This can’t be read. Write it like {example}."), theme::WARNING);
+            says(ui, Area { x: line.x, w: line.w, ..at }, y, say!("This can’t be read. Write it like {example}."), theme::WARNING);
         }
     }
 }

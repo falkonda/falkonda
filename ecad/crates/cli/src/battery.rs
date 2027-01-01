@@ -71,7 +71,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     asks.folder = Some(Path::new(file).parent().unwrap_or(Path::new("")).to_owned());
     let bench = Bench::new(&board, &roles, &intent, &settings);
     let names = Names { board: &board, roles: &roles };
-    let told = bench.lasts(&asks, &mut |_| true)?;
+    let told = bench.lasts(&asks, &mut |_| true).map_err(String::from)?;
     let drain = &told.drain;
     for (part, path) in &told.ran {
         println!("{} runs {}", names.part(*part), path.display());
@@ -79,7 +79,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     show(&names, drain, options.all);
     if !told.others.is_empty() {
         println!("\nIt can run from others, too");
-        table(&told.others.iter().map(|(name, what)| vec![format!("--from {name}"), what.clone()]).collect::<Vec<_>>());
+        table(&told.others.iter().map(|(name, what)| vec![format!("--from {name}"), what.clone().into()]).collect::<Vec<_>>());
     }
     if let Some(file) = options.table {
         ecad_save::write(file, drain.csv()).map_err(|e| format!("{file}: {e}"))?;
@@ -91,11 +91,11 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
 fn show(names: &Names, d: &Drain, is_all: bool) {
     let at = names.board.nets[d.battery.net.0 as usize].as_str();
     let place = d.battery.part.map_or(String::new(), |p| format!("{} at ", names.part(p)));
-    println!("\nRuns from {place}{at}: {}", d.battery.says());
+    println!("\nRuns from {place}{at}: {}", d.battery.says().english());
     if d.battery.is_instead {
         println!("Nothing on the board looks like a battery, or another place was asked for. A battery takes the place of that supply, as --battery 3xAA.");
     }
-    println!("{}", d.sums_up());
+    println!("{}", d.sums_up().english());
     if d.battery.ah.is_none() {
         println!("Tell what is in it for the time that it lasts, as --battery \"LiPo 1200 mAh\", or in its field Capacity.");
     }
@@ -120,7 +120,7 @@ fn show(names: &Names, d: &Drain, is_all: bool) {
         let name = if e.parts.is_empty() { "other things".to_owned() } else { d.named(&e.parts) };
         let share = format!("{:.1} %", 100.0 * e.mean / d.mean);
         let own = |k: usize| if d.seconds[k] > 0.0 { amps(e.amps[k]) } else { "-".to_owned() };
-        vec![name, amps(e.mean), share, own(0), own(1), e.says.clone()]
+        vec![name, amps(e.mean), share, own(0), own(1), e.says.clone().into()]
     }));
     table(&rows);
     if d.eaters.len() > shown {
@@ -130,17 +130,17 @@ fn show(names: &Names, d: &Drain, is_all: bool) {
         println!("\nWhat would help most, each for itself");
         for help in &d.helps {
             let lasts = match d.with(help).zip(d.lasts()) {
-                Some((then, now)) => format!("{} instead of {}", Drain::time(then), Drain::time(now)),
+                Some((then, now)) => format!("{} instead of {}", Drain::time(then).english(), Drain::time(now).english()),
                 None => format!("{} instead of {}", amps(help.amps), amps(d.mean)),
             };
-            println!("  {}: {lasts}", help.says);
+            println!("  {}: {lasts}", help.says.english());
         }
     }
     if !d.unknown.is_empty() {
         println!("\nNot known");
-        table(&d.unknown.iter().map(|(p, why)| vec![names.part(*p), why.clone()]).collect::<Vec<_>>());
+        table(&d.unknown.iter().map(|(p, why)| vec![names.part(*p), why.clone().into()]).collect::<Vec<_>>());
         if let Some((lasts, more)) = d.lasts().zip(d.lasts_with(10e-6)).map(|(a, b)| (Drain::time(a), Drain::time(b))).filter(|t| t.0 != t.1) {
-            println!("  Each 10 uA more than counted here would make it {} instead of {}.", more, lasts);
+            println!("  Each 10 uA more than counted here would make it {} instead of {}.", more.english(), lasts.english());
         }
     }
     for (part, source) in &d.open {

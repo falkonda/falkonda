@@ -1,5 +1,6 @@
 //! Finds out what kind of file it is, and reads it.
 
+use ecad_say::{Said, say};
 use crate::curve::{Channel, Measured};
 use crate::{sigrok, sound, table, vcd};
 use std::fs;
@@ -22,13 +23,13 @@ pub struct Settings {
 pub(crate) type Beside<'a> = &'a dyn Fn(&Path) -> Vec<String>;
 
 /// Reads a file of an oscilloscope or a logic analyser. If it can't, it says why in a sentence.
-pub fn open(path: &Path, settings: &Settings) -> Result<Measured, String> {
+pub fn open(path: &Path, settings: &Settings) -> Result<Measured, Said> {
     let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
-    let size = fs::metadata(path).map_err(|e| format!("{name} can't be opened: {e}."))?.len();
+    let size = fs::metadata(path).map_err(|e| say!("{name} can't be opened: {e}."))?.len();
     if size > LARGEST {
-        return Err(format!("{name} is larger than 2 GB. Save a shorter part of the measurement."));
+        return Err(say!("{name} is larger than 2 GB. Save a shorter part of the measurement."));
     }
-    let data = fs::read(path).map_err(|e| format!("{name} can't be read: {e}."))?;
+    let data = fs::read(path).map_err(|e| say!("{name} can't be read: {e}."))?;
     // R&S writes `NAME.csv` with the head and `NAME.Wfm.csv` with the numbers.
     let beside = |path: &Path| {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -36,13 +37,13 @@ pub fn open(path: &Path, settings: &Settings) -> Result<Measured, String> {
         let text = |p: PathBuf| fs::read(p).ok().map(|d| decoded(&d));
         bare.into_iter().filter_map(text).collect()
     };
-    read(&data, path, &beside, settings).map_err(|why| format!("{name}: {why}"))
+    read(&data, path, &beside, settings).map_err(|why| say!("{name}: {why}"))
 }
 
 /// Reads the content of such a file.
-pub fn read(data: &[u8], path: &Path, beside: &dyn Fn(&Path) -> Vec<String>, settings: &Settings) -> Result<Measured, String> {
+pub fn read(data: &[u8], path: &Path, beside: &dyn Fn(&Path) -> Vec<String>, settings: &Settings) -> Result<Measured, Said> {
     if data.is_empty() {
-        return Err("This file is empty.".into());
+        return Err(say!("This file is empty."));
     }
     let mut out = match () {
         () if data.starts_with(b"PK\x03\x04") => sigrok::read(data)?,
@@ -50,14 +51,14 @@ pub fn read(data: &[u8], path: &Path, beside: &dyn Fn(&Path) -> Vec<String>, set
         () => {
             let is_text = data.starts_with(&[0xff, 0xfe]) || data.starts_with(&[0xfe, 0xff]) || !data[..data.len().min(HEAD)].contains(&0);
             if !is_text {
-                return Err("This is no text and none of the files that can be read here. Save the measurement as CSV, please.".into());
+                return Err(say!("This is no text and none of the files that can be read here. Save the measurement as CSV, please."));
             }
             let text = decoded(data);
             if vcd::is_one(&text) { vcd::read(&text)? } else { table::read(&text, path, beside, settings)? }
         }
     };
     if out.channels.iter().all(|c| c.curve.len() < 2) {
-        return Err("There are no measured values in this file.".into());
+        return Err(say!("There are no measured values in this file."));
     }
     unique(&mut out.channels);
     Ok(out)

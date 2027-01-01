@@ -1,6 +1,6 @@
 //! The panel with the plots of a circuit: what is asked at the left, the plots at the right.
 
-use ecad_say::{Said, Say, Word, plain, say};
+use ecad_say::{Said, Say, Word, code, plain, say, word};
 use crate::app::App;
 use crate::chart::{self, Scale, Trace, Up};
 use crate::input::Key;
@@ -260,7 +260,7 @@ impl Plots {
         if let Some(along) = self.along.filter(|_| view != View::Rest) {
             let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW + 4.0;
-            if ui.check("axis by tens", row, "Powers of ten along the axis", along.is_tens) {
+            if ui.check("axis by tens", row, say!("Powers of ten along the axis"), along.is_tens) {
                 self.go_by_tens(!along.is_tens);
             }
         }
@@ -295,7 +295,7 @@ impl Plots {
         self.signals(ui, at, y, goal);
         let button = Area::new(at.x, *y + 4.0, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + 2.0 * GAP;
-        if ui.side_button("compare with a measurement", button, "Compare with a measurement") {
+        if ui.side_button("compare with a measurement", button, say!("Compare with a measurement")) {
             *goal = Some(Goal::Measured);
         }
         let Some(f) = &self.found else { return };
@@ -549,7 +549,7 @@ impl Plots {
         let numbers = ecad_simulate::numbers(record, curve);
         let get = |words: &str| numbers.iter().find(|n| n.words == words).map(|n| rounded(n.value, n.unit));
         match is_gain {
-            true => match (get("from"), get("up to")) {
+            true => match (get("from"), get(code("up to"))) {
                 (Some(a), Some(b)) => say!("{a} to {b}"),
                 (Some(a), None) => say!("from {a}"),
                 (None, Some(b)) => say!("up to {b}"),
@@ -674,7 +674,7 @@ impl Plots {
                     }
                 }
                 let mut top = Area { h: 18.0, ..place };
-                if ui.button(&scaled, top.cut_right(46.0), "Scale", scale != Scale::default()) {
+                if ui.button(&scaled, top.cut_right(46.0), say!("Scale"), scale != Scale::default()) {
                     self.settle();
                     let is_open = self.scaling.is_some_and(|s| s.0 == which);
                     self.scaling = (!is_open).then_some((which, Up { is_tens: false, places: [0.0, 1.0] }));
@@ -714,7 +714,7 @@ impl Plots {
         let is_low = row.w < SCALE;
         let whole = Area { h: theme::BUTTON, ..row };
         let mut row = whole;
-        for (words, spot, w) in [("From", Spot::Lowest, 158.0), ("To", Spot::Highest, 140.0)] {
+        for (words, spot, w) in [(word!("From"), Spot::Lowest, 158.0), (word!("To"), Spot::Highest, 140.0)] {
             let field = row.cut_left(w);
             self.field(ui, Area { x: field.x - 14.0, w: w + 14.0, ..field }, &mut { row.y }, words, spot);
         }
@@ -725,10 +725,10 @@ impl Plots {
         }
         let scale = self.scales.entry(which).or_default();
         // Gains in dB are powers of ten already.
-        if !matches!(which.0, Unit::Decibel | Unit::Degree) && ui.check("scale by tens", row.cut_left(120.0), "Powers of ten", scale.is_tens) {
+        if !matches!(which.0, Unit::Decibel | Unit::Degree) && ui.check("scale by tens", row.cut_left(120.0), say!("Powers of ten"), scale.is_tens) {
             scale.is_tens ^= true;
         }
-        if *scale != Scale::default() && ui.side_button("scale fits", row.cut_left(90.0), "As it fits") {
+        if *scale != Scale::default() && ui.side_button("scale fits", row.cut_left(90.0), say!("As it fits")) {
             *scale = Scale::default();
             self.typing = None;
         }

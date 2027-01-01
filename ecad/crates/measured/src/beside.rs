@@ -1,5 +1,6 @@
 //! The whole comparison of a measurement with a simulation, in numbers and in words.
 
+use ecad_say::{Said, say, word};
 use crate::bus::{self, Bus, Logic};
 use crate::curve::{Curve, Measured, Times, Unit};
 use crate::line_up::{Fit, Simulated, line_up};
@@ -30,9 +31,9 @@ pub struct Row {
 
 /// A bus that was measured, and whether it says what the simulated one says.
 #[derive(Clone, Debug)]
-pub struct Said {
+pub struct Heard {
     pub bus: Bus,
-    pub beside: String,
+    pub beside: Said,
     pub is_same: bool,
 }
 
@@ -40,7 +41,7 @@ pub struct Said {
 pub struct Compared {
     pub fit: Fit,
     pub rows: Vec<Row>,
-    pub buses: Vec<Said>,
+    pub buses: Vec<Heard>,
     /// The simulated time over which both are known.
     pub along: (f64, f64),
 }
@@ -61,7 +62,7 @@ pub fn lines(measured: &Measured) -> Vec<Logic> {
 
 impl Compared {
     /// Lines both up and compares them. `told` are channels with their signals, as far as somebody said it.
-    pub fn of(measured: &Measured, signals: &[Simulated], told: &[(usize, usize)], around: &dyn Fn(usize) -> Around) -> Result<Compared, String> {
+    pub fn of(measured: &Measured, signals: &[Simulated], told: &[(usize, usize)], around: &dyn Fn(usize) -> Around) -> Result<Compared, Said> {
         let fit = line_up(measured, signals, told)?;
         let along = fit.along(measured, signals);
         let back = |t: f64| (t - fit.shift) / fit.pace;
@@ -110,19 +111,19 @@ impl Compared {
         let mut level = |what, a: f64, b: f64| out.push((what, with_unit(rounded(a, height), name), with_unit(rounded(b, height), name), (a - b).abs() < 2.0 * SAME * height));
         if matches!(unit, Unit::Volts | Unit::Amperes) {
             if row.alike.is_some() {
-                level("High", a.high, b.high);
-                level("Low", a.low, b.low);
+                level(word!("High"), a.high, b.high);
+                level(word!("Low"), a.low, b.low);
             } else {
-                level("Level", a.mean, b.mean);
+                level(word!("Level"), a.mean, b.mean);
             }
         }
         let near = |a: f64, b: f64, by: f64| (a - b).abs() <= by * a.abs().max(b.abs());
         if let (Some(a), Some(b)) = (a.beat, b.beat) {
-            out.push(("Frequency", with_unit(a.0, "Hz"), with_unit(b.0, "Hz"), near(a.0, b.0, 0.1 * SAME)));
-            out.push(("High for", format!("{} %", three(100.0 * a.1)), format!("{} %", three(100.0 * b.1)), (a.1 - b.1).abs() < SAME));
+            out.push((word!("Frequency"), with_unit(a.0, "Hz"), with_unit(b.0, "Hz"), near(a.0, b.0, 0.1 * SAME)));
+            out.push((word!("High for"), format!("{} %", three(100.0 * a.1)), format!("{} %", three(100.0 * b.1)), (a.1 - b.1).abs() < SAME));
         }
         if unit != Unit::Logic && row.alike.is_some() {
-            for (what, a, b) in [("Rises in", a.rise, b.rise), ("Falls in", a.fall, b.fall)] {
+            for (what, a, b) in [(word!("Rises in"), a.rise, b.rise), (word!("Falls in"), a.fall, b.fall)] {
                 if let (Some(a), Some(b)) = (a, b) {
                     out.push((what, with_unit(a, "s"), with_unit(b, "s"), near(a, b, 0.15) || a.max(b) <= row.finest));
                 }
@@ -132,13 +133,13 @@ impl Compared {
     }
 
     /// Where the measurement lies, in a sentence.
-    pub fn place(&self) -> String {
-        let mut text = format!("Its zero lies at {} of the simulation.", with_unit(self.fit.shift, "s"));
+    pub fn place(&self) -> Said {
+        let mut text = say!("Its zero lies at {} of the simulation.", with_unit(self.fit.shift, "s"));
         if (self.fit.pace - 1.0).abs() > 1e-5 {
-            text += &format!(" The real board runs {} % {}.", three(100.0 * (self.fit.pace - 1.0).abs()), if self.fit.pace > 1.0 { "faster" } else { "slower" });
+            text = text.then(say!("The real board runs {} % {}.", three(100.0 * (self.fit.pace - 1.0).abs()), if self.fit.pace > 1.0 { say!("faster") } else { say!("slower") }), " ");
         }
         if let Some(turn) = self.fit.repeats {
-            text += &format!(" As it repeats, it fits as well {} beside.", with_unit(turn, "s"));
+            text = text.then(say!("As it repeats, it fits as well {} beside.", with_unit(turn, "s")), " ");
         }
         text
     }
@@ -151,31 +152,31 @@ fn rounded(v: f64, height: f64) -> f64 {
 }
 
 /// Reads out the buses, and beside them what the simulation says at that time.
-fn said(measured: &Measured, signals: &[Simulated], fit: &Fit, along: (f64, f64)) -> Vec<Said> {
+fn said(measured: &Measured, signals: &[Simulated], fit: &Fit, along: (f64, f64)) -> Vec<Heard> {
     let found = bus::find(&lines(measured));
     let beside = |bus: Bus| {
         let of = |line: &usize| fit.pairs.iter().find(|p| p.channel == *line).map(|p| p.signal);
         let Some(own) = bus.lines.iter().map(of).collect::<Option<Vec<usize>>>() else {
-            return Said { bus, beside: "Its lines were not found in the simulation.".into(), is_same: false };
+            return Heard { bus, beside: say!("Its lines were not found in the simulation."), is_same: false };
         };
         // Under the names of the channels, so that both say the same.
         let lines: Vec<Logic> = own.iter().zip(&bus.lines).map(|(s, c)| Logic::of(&measured.channels[*c].name, &signals[*s].curve)).collect();
         let Some(ideal) = bus::find(&lines).into_iter().find(|b| b.kind == bus.kind) else {
-            return Said { bus, beside: "In the simulation nothing is said there.".into(), is_same: false };
+            return Heard { bus, beside: say!("In the simulation nothing is said there."), is_same: false };
         };
         let words: Vec<bus::Word> = bus.words.iter().map(|w| bus::Word { from: fit.shift + fit.pace * w.from, to: fit.shift + fit.pace * w.to, ..w.clone() }).collect();
         let (count, first) = bus::differs(&words, &ideal.words, along);
-        let what = if bus.kind == bus::Kind::Serial { "bytes" } else { "messages" };
+        let what = if bus.kind == bus::Kind::Serial { say!("bytes") } else { say!("messages") };
         let text = match first {
-            None if count == 0 => return Said { bus, beside: "Nothing whole was said while both were seen.".into(), is_same: true },
-            None => return Said { bus, beside: format!("The simulation says the same, {count} {what}."), is_same: true },
-            Some((Some(a), Some(b))) => format!("measured {}, simulated {}", a.text, b.text),
-            Some((Some(a), None)) => format!("measured {}, simulated nothing", a.text),
-            Some((None, Some(b))) => format!("measured nothing, simulated {}", b.text),
-            Some((None, None)) => String::new(),
+            None if count == 0 => return Heard { bus, beside: say!("Nothing whole was said while both were seen."), is_same: true },
+            None => return Heard { bus, beside: say!("The simulation says the same, {count} {what}."), is_same: true },
+            Some((Some(a), Some(b))) => say!("measured {}, simulated {}", a.text, b.text),
+            Some((Some(a), None)) => say!("measured {}, simulated nothing", a.text),
+            Some((None, Some(b))) => say!("measured nothing, simulated {}", b.text),
+            Some((None, None)) => Said::default(),
         };
         let at = first.and_then(|(a, b)| a.or(b)).map_or(0.0, |w| w.from);
-        Said { bus, beside: format!("After {count} {what} alike it differs at {}: {text}.", with_unit(at, "s")), is_same: false }
+        Heard { bus, beside: say!("After {count} {what} alike it differs at {}: {text}.", with_unit(at, "s")), is_same: false }
     };
     found.into_iter().map(beside).collect()
 }

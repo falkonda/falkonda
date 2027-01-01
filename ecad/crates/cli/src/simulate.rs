@@ -211,8 +211,8 @@ fn beside(study: &Study, circuit: &Circuit, sources: &Sources, command: &str, me
     }).collect::<Result<Vec<_>, String>>()?;
     let around = |_| Around::default();
     let (compared, causes) = match input {
-        None => explained(circuit, sources, &command, measured, &signals, &told, &around, &|_| true)?,
-        Some(_) => (Compared::of(measured, &signals, &told, &around)?, Vec::new()),
+        None => explained(circuit, sources, &command, measured, &signals, &told, &around, &|_| true).map_err(String::from)?,
+        Some(_) => (Compared::of(measured, &signals, &told, &around).map_err(String::from)?, Vec::new()),
     };
     crate::measured::compared(measured, &signals, &compared, &causes);
     Ok(true)

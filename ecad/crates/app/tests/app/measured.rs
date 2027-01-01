@@ -84,7 +84,7 @@ fn a_dropped_file_lies_over_the_circuit_and_names_the_part() {
     let answer = p.app.measured.answer().unwrap();
     // A slower curve lies a bit later where it fits best.
     assert!((answer.compared.fit.shift + 2e-3).abs() < 2e-4, "{:?}", answer.compared.fit);
-    let said: Vec<&str> = answer.causes.iter().map(|c| c.text.as_str()).collect();
+    let said: Vec<String> = answer.causes.iter().map(|c| c.text.english().to_string()).collect();
     assert!(said.iter().any(|s| s.starts_with("C1 has 15") && s.contains("instead of 100 nF")), "{said:?}");
     p.clicks_button("close measured");
     assert!(!p.app.measured.open);

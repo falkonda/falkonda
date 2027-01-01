@@ -1,6 +1,7 @@
 //! Which part of a circuit is probably not as drawn. No rule of thumb: the circuit is simulated again with other
 //! values and with more capacitance at the nets that were measured, until the curves lie over each other.
 
+use ecad_say::{Name, Said, say};
 use ecad_measured::{Curve, Measured, Unit};
 use ecad_measured::beside::Compared;
 use ecad_measured::line_up::{Fit, Pair, Simulated, least, moves};
@@ -35,7 +36,7 @@ const OWN: &str = "CFALKONDA_MORE";
 #[derive(Clone, PartialEq, Debug)]
 pub struct Cause {
     /// `C1 has 14.7 nF instead of 10 nF`
-    pub text: String,
+    pub text: Said,
     /// The part that is to be changed, and its value. Nothing for more capacitance at a net.
     pub part: Option<(String, f64)>,
     /// The part of the difference that is left with it, from 0 to 1.
@@ -62,7 +63,7 @@ fn noise(curve: &Curve) -> f64 {
 /// whether to go on.
 pub fn causes(
     circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, signals: &[Simulated], fit: &Fit, progress: &(dyn Fn(f64) -> bool + Sync),
-) -> Result<Vec<Cause>, String> {
+) -> Result<Vec<Cause>, Said> {
     Ok(tried(circuit, sources, command, measured, signals, fit, progress)?.0)
 }
 
@@ -73,7 +74,7 @@ pub fn causes(
 pub fn explained(
     circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, signals: &[Simulated], told: &[(usize, usize)],
     around: &dyn Fn(usize) -> Around, progress: &(dyn Fn(f64) -> bool + Sync),
-) -> Result<(Compared, Vec<Cause>), String> {
+) -> Result<(Compared, Vec<Cause>), Said> {
     let first = Compared::of(measured, signals, told, around)?;
     let (causes, rest) = tried(circuit, sources, command, measured, signals, &first.fit, progress)?;
     let mut best = (first, causes, rest);
@@ -139,7 +140,7 @@ pub fn switched_on(circuit: &Circuit, sources: &Sources, command: &str, signals:
 /// Gives the causes, and what is left with the best of them, as a part of the height.
 fn tried(
     circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, signals: &[Simulated], fit: &Fit, progress: &(dyn Fn(f64) -> bool + Sync),
-) -> Result<(Vec<Cause>, f64), String> {
+) -> Result<(Vec<Cause>, f64), Said> {
     let begun = Instant::now();
     let goes = |part: f64| progress(part) && begun.elapsed() < PATIENCE;
     let mut wanted = Vec::new();
@@ -176,7 +177,7 @@ fn tried(
     }
     let command_words = command;
     let study = Study::new(&circuit, sources, Some(command))?;
-    let command = study.commands.first().cloned().ok_or("no analysis is given")?;
+    let command = study.commands.first().cloned().ok_or_else(|| say!("no analysis is given"))?;
     let names: Vec<String> = wanted.iter().map(|w| w.signal.to_owned()).collect();
     // The square of what is left, as a part of the heights. The instrument was started a bit later if edges come later.
     let judge = |curves: &[Curve]| {
@@ -252,8 +253,8 @@ fn tried(
         let unit = p.unit.symbol();
         let net = p.name.strip_prefix(OWN).and_then(|i| wanted.get(i.parse::<usize>().ok()?)).map(|w| w.signal);
         let text = match net {
-            Some(net) => format!("{} more than thought at {}", with_unit(v, unit), net.trim_start_matches("V(").trim_end_matches(')')),
-            None => format!("{} has {} instead of {}", p.name, with_unit(v, unit), with_unit(p.value, unit)),
+            Some(net) => say!("{} more than thought at {}", with_unit(v, unit), Name(net.trim_start_matches("V(").trim_end_matches(')').trim_start_matches('/'))),
+            None => say!("{} has {} instead of {}", Name(&p.name), with_unit(v, unit), with_unit(p.value, unit)),
         };
         Cause { text, part: net.is_none().then(|| (p.name.clone(), v)), leaves: left(rest) }
     });

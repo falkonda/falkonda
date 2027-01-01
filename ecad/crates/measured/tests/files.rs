@@ -23,7 +23,7 @@ fn rows(head: &str, row: impl Fn(usize) -> String) -> String {
     (0..COUNT).fold(head.to_owned(), |mut all, i| { let _ = write!(all, "{}\r\n", row(i)); all })
 }
 
-fn opened(data: &[u8], name: &str) -> Result<Measured, String> {
+fn opened(data: &[u8], name: &str) -> Result<Measured, ecad_say::Said> {
     read(data, Path::new(name), &|_| Vec::new(), &Settings::default())
 }
 
@@ -65,8 +65,8 @@ fn makers() -> Vec<(&'static str, &'static str, String)> {
 #[test]
 fn all_makers_give_the_same_curve() {
     for (maker, name, text) in makers() {
-        let m = opened(text.as_bytes(), name).unwrap_or_else(|e| panic!("{maker} {name}: {e}"));
-        assert_eq!((m.from.as_str(), m.channels.len(), m.remarks.len()), (maker, 1, 0), "{name}: {:?}", m.remarks);
+        let m = opened(text.as_bytes(), name).unwrap_or_else(|e| panic!("{maker} {name}: {}", e.english()));
+        assert_eq!((m.from.english(), m.channels.len(), m.remarks.len()), (maker, 1, 0), "{name}: {:?}", m.remarks);
         let c = &m.channels[0];
         assert_eq!((c.unit, c.curve.len()), (Unit::Volts, COUNT), "{maker} {name}");
         let zero = if ["hantek.csv", "sigrok.csv"].contains(&name) { BEGIN } else { 0.0 };
@@ -207,7 +207,7 @@ fn damaged_files_end_in_a_sentence() {
                 }
                 Err(why) => {
                     bad += 1;
-                    assert!(why.ends_with('.') && why.len() > 15, "{name}: {why}");
+                    assert!(why.ends_with(".") && why.english().len() > 15, "{name}: {}", why.english());
                 }
             }
         }

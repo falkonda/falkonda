@@ -1,6 +1,7 @@
 //! Lays measured curves over simulated ones. Nobody says when the instrument was started, which input was at which
 //! net, or how the probe was set: all of that is found by how much the curves are alike.
 
+use ecad_say::{Said, say};
 use crate::curve::{Curve, Measured, Unit};
 use rayon::prelude::*;
 use std::f64::consts::TAU;
@@ -313,10 +314,10 @@ fn points(curve: &Curve, within: (f64, f64)) -> Vec<(f64, f64)> {
 
 /// Lines up what was measured with what was simulated. `told` says which channel is at which signal, as far as
 /// somebody said it.
-pub fn line_up(measured: &Measured, signals: &[Simulated], told: &[(usize, usize)]) -> Result<Fit, String> {
+pub fn line_up(measured: &Measured, signals: &[Simulated], told: &[(usize, usize)]) -> Result<Fit, Said> {
     let channels = &measured.channels;
     if signals.iter().all(|s| s.curve.len() < 2) {
-        return Err("Nothing was simulated that it could be compared with.".into());
+        return Err(say!("Nothing was simulated that it could be compared with."));
     }
     let lively = |i: &usize| moves(&channels[*i].curve);
     let live: Vec<usize> = (0..channels.len()).filter(lively).collect();
@@ -369,8 +370,8 @@ pub fn line_up(measured: &Measured, signals: &[Simulated], told: &[(usize, usize
     }
     if fit.pairs.is_empty() {
         return Err(match live.is_empty() {
-            true => "Nothing moves on any channel, so it can't be found by itself which signals these are. Say it, such as CH1=/OUT.".into(),
-            false => "None of the channels looks like a simulated signal. Say which signal each one is, and check that the board does the same in both.".to_owned(),
+            true => say!("Nothing moves on any channel, so it can't be found by itself which signals these are. Say it, such as CH1=/OUT."),
+            false => say!("None of the channels looks like a simulated signal. Say which signal each one is, and check that the board does the same in both."),
         });
     }
     Ok(fit)

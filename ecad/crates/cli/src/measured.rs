@@ -48,7 +48,7 @@ impl<'a> Asked<'a> {
 
     pub fn open(&self) -> Result<Option<Measured>, String> {
         let read = |file| open(Path::new(file), &Settings { step: self.step });
-        self.file.map(read).transpose()
+        Ok(self.file.map(read).transpose()?)
     }
 }
 
@@ -95,9 +95,9 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
 fn head(measured: &Measured) {
     let (from, to) = measured.span();
     let most = measured.channels.iter().map(|c| c.curve.len()).max().unwrap_or(0);
-    let from_whom = if measured.from == "a table" { "A table".to_owned() } else { format!("A file of {}", measured.from) };
+    let from_whom = if measured.from == "a table" { "A table".to_owned() } else { format!("A file of {}", measured.from.english()) };
     println!("{from_whom} with {} channel{}, {} long, {most} values each at most", measured.channels.len(), if measured.channels.len() == 1 { "" } else { "s" }, with_unit(to - from, "s"));
-    measured.remarks.iter().for_each(|r| println!("  {r}"));
+    measured.remarks.iter().for_each(|r| println!("  {}", r.english()));
 }
 
 fn said(measured: &Measured, bus: &bus::Bus, is_all: bool) {
@@ -106,7 +106,7 @@ fn said(measured: &Measured, bus: &bus::Bus, is_all: bool) {
         Some(role) if *role != measured.channels[*l].name => format!("{role} on {}", measured.channels[*l].name),
         _ => measured.channels[*l].name.clone(),
     }).collect();
-    println!("{} at {}, {}", bus.name(), at.join(", "), bus.says);
+    println!("{} at {}, {}", bus.name(), at.join(", "), bus.says.english());
     let told = bus.told();
     let shown = if is_all { told.len() } else { FEW };
     let rows: Vec<Vec<String>> = told.iter().take(shown).map(|(t, text)| {
@@ -124,7 +124,7 @@ fn said(measured: &Measured, bus: &bus::Bus, is_all: bool) {
 pub fn compared(measured: &Measured, signals: &[Simulated], compared: &Compared, causes: &[ecad_simulate::cause::Cause]) {
     println!("\nMeasured");
     head(measured);
-    println!("  {}", compared.place());
+    println!("  {}", compared.place().english());
     for row in &compared.rows {
         let channel = &measured.channels[row.channel];
         let alike = row.alike.map_or(String::new(), |a| format!(", {} % alike", three(100.0 * a)));
@@ -138,13 +138,13 @@ pub fn compared(measured: &Measured, signals: &[Simulated], compared: &Compared,
             println!("  They are {} apart on average, and {} at most, at {}", with_unit(mean, "V"), with_unit(most.abs(), "V"), with_unit(at, "s"));
         }
         for (i, reason) in row.reasons.iter().enumerate() {
-            println!("  {} {}", if i == 0 { "Likely reason:" } else { "or also:" }, reason.text);
+            println!("  {} {}", if i == 0 { "Likely reason:" } else { "or also:" }, reason.text.english());
         }
     }
     if !causes.is_empty() {
         println!("\nWith one of these changes the simulation comes nearest to what was measured");
         for c in causes {
-            println!("  {}: {} % of the difference is left", c.text, three(100.0 * c.leaves));
+            println!("  {}: {} % of the difference is left", c.text.english(), three(100.0 * c.leaves));
         }
     }
     for c in &compared.fit.left {
@@ -153,6 +153,6 @@ pub fn compared(measured: &Measured, signals: &[Simulated], compared: &Compared,
     for s in &compared.buses {
         println!();
         said(measured, &s.bus, false);
-        println!("  {}", s.beside);
+        println!("  {}", s.beside.english());
     }
 }

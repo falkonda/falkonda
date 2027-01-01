@@ -1,6 +1,7 @@
 //! Tables as text. Every maker of oscilloscopes has another head above the numbers, some beside them. So the
 //! numbers are found first, in the middle of the file, and then all else is read as what it says about them.
 
+use ecad_say::{Said, say};
 use crate::curve::{Channel, Curve, Measured, Times, Unit};
 use crate::open::{Beside, Settings};
 use crate::words::{Counts, amount, named, number, plain, unit};
@@ -141,24 +142,24 @@ impl Facts {
 }
 
 /// Who writes files like that.
-fn maker(head: &str) -> &'static str {
+fn maker(head: &str) -> Said {
     let small = head.to_lowercase();
     let has = |all: &[&str]| all.iter().any(|w| small.contains(w));
     match () {
-        () if has(&["digilent"]) => "Digilent WaveForms",
-        () if has(&["libsigrok"]) => "sigrok",
-        () if has(&["dsview", "dslogic"]) => "DSView",
-        () if has(&["lecroy"]) => "LeCroy",
-        () if has(&["model number,sds", "siglent"]) => "Siglent",
-        () if has(&["infiniium", "keysight", "agilent", "x-axis,"]) => "Keysight",
-        () if has(&["tektronix", "pt fmt,", "yzero,", "probe atten,", "model,mdo", "model,mso", "model,dpo", "model,tbs", "model,tds", "firmware version,fv"]) => "Tektronix",
-        () if has(&["\nin s,", "ch1 in v", "c1 in v", "signalresolution", "hardwarexstart"]) || small.starts_with("in s,") => "Rohde & Schwarz",
-        () if has(&["#channel:", "#clock="]) => "Hantek",
-        () if has(&["rigol", "number of data points", "x,ch", "time(s),ch1v", "tinc =", "increment,", "\nsecond,volt"]) => "Rigol",
-        () if has(&["time,channel ", "time;channel ", "time, channel "]) => "PicoScope",
-        () if has(&["trigger [s],", "time [s],", "time[s],"]) => "Saleae",
-        () if has(&["memory length", "gds-"]) => "GW Instek",
-        () => "a table",
+        () if has(&["digilent"]) => Said::same("Digilent WaveForms"),
+        () if has(&["libsigrok"]) => Said::same("sigrok"),
+        () if has(&["dsview", "dslogic"]) => Said::same("DSView"),
+        () if has(&["lecroy"]) => Said::same("LeCroy"),
+        () if has(&["model number,sds", "siglent"]) => Said::same("Siglent"),
+        () if has(&["infiniium", "keysight", "agilent", "x-axis,"]) => Said::same("Keysight"),
+        () if has(&["tektronix", "pt fmt,", "yzero,", "probe atten,", "model,mdo", "model,mso", "model,dpo", "model,tbs", "model,tds", "firmware version,fv"]) => Said::same("Tektronix"),
+        () if has(&["\nin s,", "ch1 in v", "c1 in v", "signalresolution", "hardwarexstart"]) || small.starts_with("in s,") => Said::same("Rohde & Schwarz"),
+        () if has(&["#channel:", "#clock="]) => Said::same("Hantek"),
+        () if has(&["rigol", "number of data points", "x,ch", "time(s),ch1v", "tinc =", "increment,", "\nsecond,volt"]) => Said::same("Rigol"),
+        () if has(&["time,channel ", "time;channel ", "time, channel "]) => Said::same("PicoScope"),
+        () if has(&["trigger [s],", "time [s],", "time[s],"]) => Said::same("Saleae"),
+        () if has(&["memory length", "gds-"]) => Said::same("GW Instek"),
+        () => say!("a table"),
     }
 }
 
@@ -169,16 +170,16 @@ struct Column {
 }
 
 /// Reads such a table. The file beside it may hold its head.
-pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Result<Measured, String> {
+pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Result<Measured, Said> {
     let lines: Vec<&str> = text.lines().collect();
     let filled: Vec<&str> = lines.iter().copied().filter(|l| !l.trim().is_empty()).collect();
     if filled.len() < 3 {
-        return Err("There are no measured values in this file.".into());
+        return Err(say!("There are no measured values in this file."));
     }
     let middle = filled.len() / 2;
     let looked = &filled[middle..(middle + LOOKED).min(filled.len())];
     let Some((style, own)) = find(looked) else {
-        return Err("There are no columns with numbers in this file.".into());
+        return Err(say!("There are no columns with numbers in this file."));
     };
     let parsed = |line: &str| -> Vec<Option<f64>> {
         let cells = style.cells(line);
@@ -190,7 +191,7 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
         known > 0 && cells.get(own[0]).is_some_and(|t| is_number(t, style.has_comma)) && 2 * known >= own.len()
     };
     let begins = |i: usize| lines[i..].iter().filter(|l| !l.trim().is_empty()).take(3).all(is_row) && is_row(&lines[i]);
-    let start = (0..lines.len()).find(|i| begins(*i)).ok_or("There are no rows with numbers in this file.")?;
+    let start = (0..lines.len()).find(|i| begins(*i)).ok_or_else(|| say!("There are no rows with numbers in this file."))?;
 
     // The head, above and beside the numbers.
     let head: Vec<Vec<&str>> = lines[..start].iter().skip(start.saturating_sub(HEAD)).map(|l| style.cells(l)).collect();
@@ -229,7 +230,7 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
         plain(name).starts_with("channels").then(|| rest.split(',').map(|n| n.trim().to_owned()).collect::<Vec<_>>())
     });
     if columns.iter().any(|c| c.counts == Some(Counts::Hertz)) && plain(&columns[0].name) != "time" {
-        return Err("This file holds a spectrum, not what happened over time.".into());
+        return Err(say!("This file holds a spectrum, not what happened over time."));
     }
 
     // The numbers.
@@ -246,10 +247,10 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
         in_a_row = 0;
         parsed(line).into_iter().zip(&mut rows).for_each(|(v, all)| all.push(v.unwrap_or(f64::NAN)));
     }
-    let mut out = Measured { from: maker(&lines[..(start + 20).min(lines.len())].join("\n")).to_owned(), ..Measured::default() };
+    let mut out = Measured { from: maker(&lines[..(start + 20).min(lines.len())].join("\n")), ..Measured::default() };
     if bad > 0 && in_a_row <= 3 {
-        let what = if bad == 1 { "One line".to_owned() } else { format!("{bad} lines") };
-        out.remarks.push(format!("{what} between the numbers could not be read."));
+        let what = if bad == 1 { say!("One line") } else { say!("{bad} lines") };
+        out.remarks.push(say!("{what} between the numbers could not be read."));
     }
 
     // Which of them is the time.
@@ -276,7 +277,7 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
                 if let Some(source) = more.text("source") {
                     columns[0].name = named(source.trim_end_matches(':')).0;
                 }
-                out.from = maker(&head).to_owned();
+                out.from = maker(&head);
                 break;
             }
         }
@@ -292,23 +293,23 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
             let mut own: Vec<f64> = rows[first].iter().map(|t| t * scale).collect();
             if let Some(back) = own.windows(2).position(|w| w[1] < w[0] || !w[1].is_finite()) {
                 if back < 2 {
-                    return Err("The times in this file don't go forward.".into());
+                    return Err(say!("The times in this file don't go forward."));
                 }
                 end = back + 1;
                 own.truncate(end);
-                out.remarks.push("The time starts again within this file. Only the first part is read.".into());
+                out.remarks.push(say!("The time starts again within this file. Only the first part is read."));
             }
             if !does_rise(first) && own.last() <= own.first() {
-                return Err("The times in this file don't go forward.".into());
+                return Err(say!("The times in this file don't go forward."));
             }
             let known = step.filter(|_| settings.step.is_none());
             evened(own, known)
         }
         (true, true) => {
-            let step = step.ok_or(NO_TIMES)?;
+            let step = step.ok_or_else(no_times)?;
             Times::Even { start: begin.unwrap_or(0.0) + rows[first][0] * step, step }
         }
-        (false, _) => Times::Even { start: begin.unwrap_or(0.0), step: step.ok_or(NO_TIMES)? },
+        (false, _) => Times::Even { start: begin.unwrap_or(0.0), step: step.ok_or_else(no_times)? },
     };
 
     let from = usize::from(has_times);
@@ -336,19 +337,21 @@ pub fn read(text: &str, path: &Path, beside: Beside, settings: &Settings) -> Res
             _ => (Unit::Volts, 1.0),
         };
         if !repair(values, &name, &mut out.remarks) {
-            out.remarks.push(format!("{name} has no values."));
+            out.remarks.push(say!("{name} has no values."));
             continue;
         }
         let values = values.iter().map(|v| (v * scale) as f32).collect();
         out.channels.push(Channel { name, unit, curve: Curve { times: times.clone(), values, holds: is_logic } });
     }
     if out.channels.is_empty() {
-        return Err("There are times in this file, but nothing that was measured.".into());
+        return Err(say!("There are times in this file, but nothing that was measured."));
     }
     Ok(out)
 }
 
-const NO_TIMES: &str = "This file doesn't say how much time passes from one value to the next. Tell it with --sampled, such as --sampled 1us.";
+fn no_times() -> Said {
+    say!("This file doesn't say how much time passes from one value to the next. Tell it with --sampled, such as --sampled 1us.")
+}
 
 /// The times of a table without a head: nearly all go forward.
 fn rises_mostly(all: &[f64]) -> bool {
@@ -435,7 +438,7 @@ fn evened(times: Vec<f64>, known: Option<f64>) -> Times {
 }
 
 /// Fills in what is missing with what was before it, and what was out of range with the end of the range.
-fn repair(values: &mut [f64], name: &str, remarks: &mut Vec<String>) -> bool {
+fn repair(values: &mut [f64], name: &str, remarks: &mut Vec<Said>) -> bool {
     let known = values.iter().filter(|v| v.is_finite());
     let (low, high) = known.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
     if low > high {
@@ -453,7 +456,7 @@ fn repair(values: &mut [f64], name: &str, remarks: &mut Vec<String>) -> bool {
     }
     if over > 0 {
         let percent = (100.0 * over as f64 / values.len() as f64).max(0.1);
-        remarks.push(format!("{name} went beyond the range of the instrument for {percent:.1} % of the time."));
+        remarks.push(say!("{name} went beyond the range of the instrument for {percent:.1} % of the time."));
     }
     true
 }

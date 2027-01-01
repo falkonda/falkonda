@@ -1,6 +1,7 @@
 //! A measurement of the real board beside the running one: what all nets do is remembered while it runs, then both are
 //! laid over each other.
 
+use ecad_say::{Name, Said, say};
 use crate::live::Live;
 use ecad_board::{Board, NetId};
 use ecad_measured::beside::Compared;
@@ -28,7 +29,7 @@ const LATER: f64 = 3.0;
 const FITS: f64 = 0.9;
 
 /// How alike what moves is on average, from 0 to 1. A channel that fits nothing counts as nothing.
-fn worth(laid: &Result<Laid, String>, measured: &Measured) -> f64 {
+fn worth(laid: &Result<Laid, Said>, measured: &Measured) -> f64 {
     let Ok(laid) = laid else { return -1.0 };
     let all: Vec<f64> = laid.compared.rows.iter().filter_map(|r| r.alike).collect();
     // A steady voltage could be anywhere, so waiting longer finds it no better.
@@ -103,7 +104,7 @@ impl Recorder {
     }
 
     /// Runs the board for so many seconds. Gives false if it took too long, or got too much.
-    pub fn run(&mut self, live: &mut Live, seconds: f64, until: Instant, progress: &mut dyn FnMut(f64) -> bool) -> Result<bool, String> {
+    pub fn run(&mut self, live: &mut Live, seconds: f64, until: Instant, progress: &mut dyn FnMut(f64) -> bool) -> Result<bool, Said> {
         let (from, end) = (live.time(), live.time() + seconds);
         while live.time() < end - 1e-9 {
             live.run(PIECE.min(end - live.time()))?;
@@ -122,7 +123,7 @@ impl Recorder {
     pub fn compare(
         mut self, live: &mut Live, board: &Board, roles: &Roles, measured: &Measured, told: &[(usize, NetId)], patience: Duration,
         progress: &mut dyn FnMut(f64) -> bool,
-    ) -> Result<Laid, String> {
+    ) -> Result<Laid, Said> {
         let begun = Instant::now();
         let (from, to) = measured.span();
         let is_whole = self.run(live, SPARE * (to - from), begun + patience, &mut |part| progress(0.6 * part))?;
@@ -143,7 +144,7 @@ impl Recorder {
     }
 
     /// Lays the measurement over what was remembered. `told` are channels with their nets.
-    fn lay(&self, board: &Board, roles: &Roles, measured: &Measured, told: &[(usize, NetId)], short: Option<f64>) -> Result<Laid, String> {
+    fn lay(&self, board: &Board, roles: &Roles, measured: &Measured, told: &[(usize, NetId)], short: Option<f64>) -> Result<Laid, Said> {
         let mut nets = Vec::new();
         let mut signals = Vec::new();
         for (net, track) in self.nets.iter().zip(&self.tracks) {
@@ -159,10 +160,10 @@ impl Recorder {
         }
         let place = |n: NetId| nets.iter().position(|own| *own == n);
         let told = told.iter().map(|(c, n)| {
-            let none = || format!("Nothing is known about {} in the simulation.", board.nets[n.0 as usize]);
+            let none = || say!("Nothing is known about {} in the simulation.", Name(&board.nets[n.0 as usize]));
             Ok((*c, place(*n).ok_or_else(none)?))
         });
-        let told = told.collect::<Result<Vec<_>, String>>()?;
+        let told = told.collect::<Result<Vec<_>, Said>>()?;
         let around = |i: usize| Around { pull: pull(roles, nets[i]) };
         let compared = Compared::of(measured, &signals, &told, &around)?;
         Ok(Laid { nets, signals, compared, short })
@@ -170,7 +171,7 @@ impl Recorder {
 }
 
 /// The nets that the channels are called like, or that somebody named for them.
-pub fn named(board: &Board, measured: &Measured, told: &[(String, String)]) -> Result<Vec<(usize, NetId)>, String> {
+pub fn named(board: &Board, measured: &Measured, told: &[(String, String)]) -> Result<Vec<(usize, NetId)>, Said> {
     let net = |name: &str| {
         let is_it = |n: &String| !n.is_empty() && (n == name || n.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case(name)));
         board.nets.iter().position(is_it).map(|i| NetId(i as u32))
@@ -179,9 +180,9 @@ pub fn named(board: &Board, measured: &Measured, told: &[(String, String)]) -> R
     for (channel, name) in told {
         let c = measured.channel(channel).ok_or_else(|| {
             let all: Vec<&str> = measured.channels.iter().map(|c| c.name.as_str()).collect();
-            format!("The file has no channel {channel}, but {}.", all.join(", "))
+            say!("The file has no channel {}, but {}.", Name(channel), Said::names(all, ", "))
         })?;
-        out.push((c, net(name).ok_or_else(|| format!("There is no net {name}."))?));
+        out.push((c, net(name).ok_or_else(|| say!("There is no net {}.", Name(name)))?));
     }
     for (i, c) in measured.channels.iter().enumerate() {
         if out.iter().any(|o| o.0 == i) {
@@ -194,11 +195,11 @@ pub fn named(board: &Board, measured: &Measured, told: &[(String, String)]) -> R
 }
 
 /// The voltages at the end of a measurement, for channels that stand still there.
-pub fn steady(measured: &Measured, named: &[(usize, NetId)]) -> Result<Vec<(NetId, f64)>, String> {
+pub fn steady(measured: &Measured, named: &[(usize, NetId)]) -> Result<Vec<(NetId, f64)>, Said> {
     named.iter().map(|&(c, net)| {
         let channel = &measured.channels[c];
         if channel.unit == Unit::Logic {
-            return Err(format!("{} is only high or low, so its voltage is not known.", channel.name));
+            return Err(say!("{} is only high or low, so its voltage is not known.", Name(&channel.name)));
         }
         // The last tenth, as a supply may just have come up before.
         let (from, to) = channel.curve.span();

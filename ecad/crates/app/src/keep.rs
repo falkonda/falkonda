@@ -1,7 +1,7 @@
 //! Where a person wants a part: here, at an edge, on the back. Automatic placement works around it.
 //! The board and the schematic both keep it, so a board that is made again has it too.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{Said, code, say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -387,7 +387,7 @@ impl App {
         let far = match new.parse::<Far>() {
             Ok(far) if !far.0.is_empty() => far,
             _ => {
-                self.tell("Type which part it has to be far from, such as: far from U1 20".to_owned(), true);
+                self.tell(say!("Type which part it has to be far from, such as: far from U1 20"), true);
                 return false;
             }
         };
@@ -399,21 +399,22 @@ impl App {
         let all = &doc.board.footprints;
         let is_there = |name: &str| all.iter().any(|f| f.reference() == name && !nodes.contains(&f.node));
         if let Some((name, _)) = far.0.iter().find(|f| !is_there(&f.0)) {
-            self.tell(format!("There is no other part {name}"), true);
+            self.tell(say!("There is no other part {name}"), true);
             return false;
         }
         let names: Vec<&str> = all.iter().filter(|f| nodes.contains(&f.node)).map(|f| f.reference()).collect();
-        let name = if let [one] = *names { one.to_owned() } else { format!("{} parts", names.len()) };
+        let name = if let [one] = *names { Said::name(one.to_owned()) } else { say!("{} part|{} parts", names.len()) };
         let is_open = ecad_finish::is_open(&doc.board);
-        self.write_fields("Say what a part has to be far from", distance::FIELD, nodes.iter().map(|n| (*n, far.to_string())).collect(), false);
+        self.write_fields(word!("Say what a part has to be far from"), distance::FIELD, nodes.iter().map(|n| (*n, far.to_string())).collect(), false);
         let Some(doc) = &self.doc else { return false };
         let is_near = distance::too_near(&doc.board).iter().any(|b| nodes.contains(&b.node));
         if is_near && !is_open {
             self.put_there();
             return true;
         }
-        let when = if is_open { "when the parts are placed" } else { "and is far enough already" };
-        self.tell(format!("{name}: far from {far}, {when}"), false);
+        let far = Said::name(far.to_string());
+        let told = if is_open { say!("{name}: far from {far}, when the parts are placed") } else { say!("{name}: far from {far}, and is far enough already") };
+        self.tell(told, false);
         true
     }
 
@@ -490,7 +491,7 @@ impl App {
         if let Some(typing) = &mut self.typing {
             // The name is typed behind it.
             typing.line = Line::new(String::new());
-            typing.line.insert("far from ");
+            typing.line.insert(code("far from "));
         }
     }
 
@@ -539,7 +540,7 @@ impl App {
         };
         let done = if along { doc.change_along(label, put) } else { doc.change(label, put) };
         if let Err(e) = done {
-            return self.tell(say!("{label} did not work: {e}"), true);
+            return self.tell(say!("{} did not work: {e}", ecad_say::Word(label)), true);
         }
         self.tell_schematic(label, &Told::Field(name), &all);
         self.after_change();

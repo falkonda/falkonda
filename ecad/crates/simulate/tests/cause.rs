@@ -65,7 +65,7 @@ fn more_capacitance_on_a_bus_is_told_in_picofarads() {
     let (compared, all) = found(LINE, &real, ".tran 20n 60u 0 20n", &["gate", "sda"], &[1], 1.0);
     // The part at the net and more at the net itself are the same for everybody who measures there.
     assert!(all.iter().any(|c| c.part.is_none() && c.text.ends_with("pF more than thought at sda")), "{all:?}");
-    let more: f64 = all.iter().find(|c| c.part.is_none()).unwrap().text.split(' ').next().unwrap().parse().unwrap();
+    let more: f64 = all.iter().find(|c| c.part.is_none()).unwrap().text.english().split(' ').next().unwrap().parse().unwrap();
     assert!((more - 220.0).abs() < 7.0, "{all:?}");
     assert!(all.iter().any(|c| c.part.as_ref().is_some_and(|p| p.0 == "C1" && (p.1 / 320e-12 - 1.0).abs() < 0.02)), "{all:?}");
     assert!(compared.rows[0].reasons.iter().any(|r| r.text.starts_with("It rises slower")));

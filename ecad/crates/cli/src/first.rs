@@ -39,11 +39,11 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         };
     }
     if let Some(measured) = asked.open()? {
-        let named = ecad_bench::measured::named(&board, &measured, &asked.told)?;
+        let named = ecad_bench::measured::named(&board, &measured, &asked.told).map_err(String::from)?;
         if named.is_empty() {
             return Err("No channel of the file is called like a net. Say where each was, such as --as CH1=+3V3".into());
         }
-        read.extend(ecad_bench::measured::steady(&measured, &named)?);
+        read.extend(ecad_bench::measured::steady(&measured, &named).map_err(String::from)?);
     }
     let design = ecad_bench::drawn_beside(&board, Path::new(file));
     let first = First::of(board.clone(), design.as_ref(), &settings).map_err(String::from)?;

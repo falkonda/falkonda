@@ -321,8 +321,8 @@ impl Desk {
                 Request::ChooseCurves(folder) => {
                     let all: Vec<String> = ecad_measured::ENDINGS.iter().flat_map(|e| [(*e).to_owned(), e.to_uppercase()]).collect();
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("What was measured")
-                        .add_filter("Files of oscilloscopes and logic analysers", &all);
+                        .set_title(self.words(say!("What was measured")))
+                        .add_filter(self.words(say!("Files of oscilloscopes and logic analysers")), &all);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -451,9 +451,9 @@ impl Desk {
                     self.ask(dialog.add_filter(self.words(say!("Tables")), &["csv"]), Some(Call::SaveAges));
                 }
                 Request::NameBattery(name) => {
-                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what empties the battery");
+                    let dialog = rfd::AsyncFileDialog::new().set_title(self.words(say!("Save what empties the battery")));
                     let dialog = dialog.set_file_name(format!("{name}-battery.csv"));
-                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveBattery));
+                    self.ask(dialog.add_filter(self.words(say!("Tables")), &["csv"]), Some(Call::SaveBattery));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

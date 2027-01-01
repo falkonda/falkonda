@@ -2,6 +2,7 @@
 
 use super::tally::Count;
 use super::{Doing, Host, Live};
+use ecad_say::{Said, code, say};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -39,7 +40,7 @@ pub enum Rhythm {
 #[derive(Clone, Debug)]
 pub struct Seen {
     /// What is wrong with programs, or isn't simulated of them.
-    pub(crate) lacks: Vec<(u32, String)>,
+    pub(crate) lacks: Vec<(u32, Said)>,
     pub rhythm: Rhythm,
     pub(crate) count: Count,
     /// Everything until it slept for the first time.
@@ -54,7 +55,7 @@ pub struct Seen {
 impl Live {
     /// Runs the board until it is clear what it does all day. `tell` hears how many seconds of the board have passed and
     /// can stop it.
-    pub fn watch_drain(&mut self, looks: Looks, tell: &mut dyn FnMut(f64) -> bool) -> Result<Seen, String> {
+    pub fn watch_drain(&mut self, looks: Looks, tell: &mut dyn FnMut(f64) -> bool) -> Result<Seen, Said> {
         /// The pieces in which it runs.
         const PIECE: f64 = 0.05;
         /// So many rounds are enough.
@@ -68,10 +69,10 @@ impl Live {
             self.run(PIECE)?;
             let is_forever = self.host.leap(DAY).is_infinite();
             let Host { circuit, world, tally } = &mut self.host;
-            let Some(tally) = tally.as_mut() else { return Err("it isn't counted".to_owned()) };
+            let Some(tally) = tally.as_mut() else { return Err(say!("it isn't counted")) };
             let seconds = tally.count.all_seconds();
             if !tell(seconds) {
-                return Err("stopped".to_owned());
+                return Err(code("stopped").into());
             }
             if is_forever {
                 break Rhythm::Forever;
@@ -105,9 +106,9 @@ impl Live {
         self.all_seen(rhythm)
     }
 
-    fn all_seen(&mut self, rhythm: Rhythm) -> Result<Seen, String> {
+    fn all_seen(&mut self, rhythm: Rhythm) -> Result<Seen, Said> {
         let Host { circuit, world, tally } = &mut self.host;
-        let tally = tally.as_mut().ok_or("it isn't counted")?;
+        let tally = tally.as_mut().ok_or_else(|| say!("it isn't counted"))?;
         let all = tally.all(circuit, &mut world.brains);
         let count = match rhythm {
             Rhythm::Rounds(..) => tally.last.as_ref().zip(tally.first.as_ref()).map(|(last, first)| last.since(first)),
@@ -126,19 +127,19 @@ impl Live {
         pins.extend(self.free.iter().map(|f| (f.output, f.pad.part)));
         let rails = self.nets.iter().zip(&self.supplies).filter(|n| *n.1).filter_map(|n| *n.0).collect();
         // What a program uses that isn't there takes nothing here, and one that went wrong tells nothing of its days.
-        let mut lacks: Vec<(u32, String)> = Vec::new();
+        let mut lacks: Vec<(u32, Said)> = Vec::new();
         for brain in world.brains.iter().filter(|b| b.run.is_some()) {
             let says = match brain.trouble() {
-                Some(why) => format!("its program went wrong: {why}"),
-                None if brain.is_held() => "it gets nothing or too little from this battery, or is held in reset, so its program never ran".to_owned(),
-                None if brain.is_other() => "it runs what its maker put in, as its pin BOOT0 is high, and not the program".to_owned(),
-                None if brain.waits() => format!("it waits for a new program, as {} was low when it started", brain.chip.button()),
+                Some(why) => say!("its program went wrong: {why}"),
+                None if brain.is_held() => say!("it gets nothing or too little from this battery, or is held in reset, so its program never ran"),
+                None if brain.is_other() => say!("it runs what its maker put in, as its pin BOOT0 is high, and not the program"),
+                None if brain.waits() => say!("it waits for a new program, as {} was low when it started", brain.chip.button()),
                 None => {
                     let all = brain.misses();
                     if all.is_empty() {
                         continue;
                     }
-                    format!("its program uses {}, which isn't simulated. What that takes is missing here", all.join(", "))
+                    say!("its program uses {}, which isn't simulated. What that takes is missing here", all.join(", "))
                 }
             };
             lacks.push((brain.part, says));

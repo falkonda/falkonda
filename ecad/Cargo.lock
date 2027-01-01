@@ -2196,6 +2196,7 @@ dependencies = [
 name = "ecad-measured"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "flate2",
  "rayon",
  "zip",

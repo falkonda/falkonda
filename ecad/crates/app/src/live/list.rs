@@ -184,7 +184,7 @@ impl Live {
             let button = Area::new(at.x, y, at.w, theme::BUTTON).inset(14.0, 0.0);
             y += theme::BUTTON + GAP;
             self.mark(ui, "measured".to_owned(), button);
-            self.wants_measured |= ui.side_button("compare with a measurement", button, "Compare with a measurement");
+            self.wants_measured |= ui.side_button("compare with a measurement", button, say!("Compare with a measurement"));
             self.pins(ui, doc, at, &mut y);
             self.lights(ui, doc, at, &mut y);
             self.chips(ui, doc, at, &mut y);

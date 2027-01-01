@@ -116,7 +116,7 @@ fn a_two_wire_bus_is_read() {
         w.save("i2c");
         let found = find(&w.logic());
         assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!((found[0].kind, &found[0].lines[..], &*found[0].says), (Kind::I2c, &[0, 1][..], "400 kHz"));
+        assert_eq!((found[0].kind, &found[0].lines[..], found[0].says.english()), (Kind::I2c, &[0, 1][..], "400 kHz"));
         assert_eq!(texts(&found[0]), ["write 0x76: D0, read 0x76: 58", "write 0x3C: 00 AE FF", "write 0x50, nobody answers"]);
     }
 }

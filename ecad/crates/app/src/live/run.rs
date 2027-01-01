@@ -312,7 +312,7 @@ struct Source {
 
 /// Runs the board beside the window as it was set by hand, for as long as something was measured, and lays that over
 /// it. `told` are channels with their nets, `progress` hears how much is done and says whether to go on.
-pub(crate) fn beside(start: Start, measured: &Measured, told: &[(String, String)], progress: &(dyn Fn(f64) -> bool + Sync)) -> Result<Laid, String> {
+pub(crate) fn beside(start: Start, measured: &Measured, told: &[(String, String)], progress: &(dyn Fn(f64) -> bool + Sync)) -> Result<Laid, ecad_say::Said> {
     let board = filled(Board::clone(&start.board))?;
     let pins = all_pins(&board, start.design.as_ref());
     let roles = Roles::with_pins(&board, &Drawn::default(), &pins);

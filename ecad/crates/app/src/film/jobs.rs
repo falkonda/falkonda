@@ -1224,7 +1224,7 @@ fn battery(s: &mut Stage) {
     let level = wave.last().map_or(34.0, |p| p[1]);
     wave.push([until, level]);
     s.line(&wave, 1.6, theme::TRACES[0].on(theme::GROUND));
-    for (i, (name, part)) in [("Processor", 0.8), ("Lamp", 0.3), ("Regulator", 0.12)].into_iter().enumerate() {
+    for (i, (name, part)) in [(word!("Processor"), 0.8), (word!("Lamp"), 0.3), (word!("Regulator"), 0.12)].into_iter().enumerate() {
         let y = 52.0 + 16.0 * i as f32;
         s.words([14.0, y - 4.0], name, 8.0, theme::QUIET);
         let long = (62.0 * part * gone).max(0.5);
@@ -1268,7 +1268,7 @@ fn measured(s: &mut Stage) {
         let real: Vec<At> = curve(6.0, by).into_iter().filter(|p| p[0] < 126.0).collect();
         s.line(&real, 1.8, theme::TEXT.fade(there));
     }
-    s.words([70.0, 18.0], "220 pF more", 10.0, theme::TEXT.fade(s.since(2.6, 0.3)));
+    s.words([70.0, 18.0], say!("{} more", "220 pF"), 10.0, theme::TEXT.fade(s.since(2.6, 0.3)));
 }
 
 fn analyzer(s: &mut Stage) {

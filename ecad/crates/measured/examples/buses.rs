@@ -10,7 +10,7 @@ fn main() -> Result<(), String> {
         println!("{file}");
         for b in bus::find(&lines) {
             let names: Vec<&str> = b.lines.iter().map(|i| lines[*i].name.as_str()).collect();
-            println!("  {} at {}, {}", b.name(), names.join(", "), b.says);
+            println!("  {} at {}, {}", b.name(), names.join(", "), b.says.english());
             b.told().iter().take(12).for_each(|(t, s)| println!("    {t:.6}  {}", s.chars().take(150).collect::<String>()));
         }
     }

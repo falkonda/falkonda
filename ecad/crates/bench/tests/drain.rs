@@ -56,7 +56,7 @@ fn processor() -> Vec<String> {
     ]
 }
 
-fn drained(parts: &[String], asks: &Drains) -> Result<Drained, String> {
+fn drained(parts: &[String], asks: &Drains) -> Result<Drained, ecad_say::Said> {
     let edge = r#"(gr_rect (start -5 -15) (end 50 35) (stroke (width 0.1)) (layer "Edge.Cuts"))"#.to_owned();
     let all: Vec<String> = parts.iter().cloned().chain([edge]).collect();
     Drain::of(board(&all), None, &Settings::default(), asks, &mut |_| true)

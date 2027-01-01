@@ -463,7 +463,7 @@ impl Beside {
         if let Some(a) = answer.filter(|a| !a.causes.is_empty()) {
             head(ui, at, y, say!("What would explain it best"));
             for c in &a.causes {
-                says(ui, at, y, say!("{}. Then {} % of the difference is left.", c.text.replace(" at /", " at "), three(100.0 * c.leaves)), theme::TEXT);
+                says(ui, at, y, say!("{}. Then {} % of the difference is left.", c.text.clone(), three(100.0 * c.leaves)), theme::TEXT);
                 *y -= GAP - 2.0;
             }
             *y += GAP;
@@ -523,8 +523,7 @@ impl Beside {
                 ui.text(line, Side::Left, &say!("{} apart, {} at most", with_unit(mean, "V"), with_unit(most.abs(), "V")), small(theme::QUIET));
             }
             for (i, r) in row.reasons.iter().enumerate() {
-                // A command says nothing to who is in the window.
-                let text = r.text.replace("`ecad first`", "“Board bring-up”");
+                let text = r.text.clone();
                 let words = if i == 0 { say!("Likely: {}", text) } else { Said::from(text) };
                 says(ui, at, y, words, theme::TEXT);
             }
