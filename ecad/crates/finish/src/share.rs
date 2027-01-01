@@ -275,14 +275,14 @@ pub(crate) fn thin(board: &Board, roles: &Roles, via: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ecad_board::BLANK;
     use ecad_shape::closed::board_area;
 
     /// A board of 30 x 30 mm with a chip of 12 x 12 pins, 0.8 mm apart: four supplies in its middle, each in a
     /// corner of its own, ground around them, signals outside.
-    fn board() -> Board {
+    pub(crate) fn board() -> Board {
         let net = |x: i32, y: i32| match (x.min(11 - x).min(y).min(11 - y), x < 6, y < 6) {
             (3.., true, true) => "+1V0",
             (3.., false, true) => "+1V8",

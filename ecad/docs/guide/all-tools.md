@@ -211,6 +211,7 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | Tool | Key | What it is for |
 | --- | --- | --- |
 | **Fabrication files (Gerber)** | `Ctrl M` | Copper, holes, mask and part places in one folder |
+| **Cost check** |  | What makes the board dearer than it has to be, and ways to change that. *After 0.8.0* |
 | **Bill of materials (BOM)** |  | Parts to buy: what they cost, who has them, and lists to order by |
 | **Interactive BOM** |  | For soldering by hand: a page that shows where each part goes. *After 0.8.0* |
 | **Fabrication drawings** |  | For the board house and assembly: sizes, holes, layers and parts on paper |

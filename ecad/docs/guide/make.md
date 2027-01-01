@@ -88,6 +88,36 @@ counts. If the factory takes either, choose IPC-2581, which belongs to no compan
 If parts of the board bend, take IPC-2581: it says which layers go on through each part, where the bends are and what the stiffeners are made of. ODB++ as we write it
 has one stack of layers for the whole board.
 
+## What makes it dear
+
+*Comes after 0.8.0.*
+
+Small things make a board much dearer: one thin hole, a few parts on the back, the same resistor under two names.
+
+![A list of what makes the weather station dear, with three resistors lit on the board and a button to change them](../pictures/cost-check.webp)
+
+1. Open the board, click **Make** at the top and then **Cost check**.
+2. Choose your factory above the list. What costs most stands first.
+3. Click a line. The board shows where it is, and the text says why it costs and what to do.
+4. Where there is a button **Change it if it does no harm**, click it. Falkonda makes the change on a copy, runs all checks and the
+   simulation again, and keeps it only if nothing got worse. If something is in the way, it stands below and lights up on the board.
+   `Ctrl Z` takes a change back.
+
+| It says | What it means |
+| --- | --- |
+| usual | made without extra cost |
+| one step up | the factory makes it, for more money |
+| special | smaller than its page allows, so ask first |
+
+- **Values:** only resistors whose exact value doesn't matter are offered, such as those beside a light or those that hold a pin high. Take
+  the tick away from parts that have to stay. What the part itself costs is not counted, so look at its order number.
+- **Amounts** are shown only where a factory has them on a public page, with the day they were read. They change. Tick
+  **Prices of my own factory** and type in yours; they stay for all boards and count more.
+- **Fewer layers:** this is a guess from the connections and signals. Try it on a copy before you believe it.
+
+As a command: `ecad cost board.kicad_pcb`. `--change all --write` does everything that does no harm, in the schematic too.
+`--change holes -o cheaper.kicad_pcb` makes one change in a copy, and `--price side=40` is a price of your own.
+
 ## More for your order
 
 | You want | Page |

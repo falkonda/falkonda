@@ -122,7 +122,7 @@ impl Expr {
     /// Reads an expression. An empty one is true.
     pub fn parse(text: &str, units: Units) -> Result<Expr, ExprError> {
         let tokens = Lexer { chars: text.chars().collect(), at: 0, units }.run()?;
-        let mut parser = Parser { tokens, at: 0, depth: 0, operators: 0 };
+        let mut parser = Parser { tokens, at: 0, depth: 0, tall: 0 };
         if parser.tokens.len() == 1 {
             return Ok(Expr::Number(1.0, None));
         }
@@ -585,12 +585,13 @@ struct Parser {
     tokens: Vec<(Token, usize)>,
     at: usize,
     depth: u32,
-    operators: u32,
+    /// How many levels the last tree has below its root.
+    tall: u32,
 }
 
 const MAX_DEPTH: u32 = 200;
-/// Those in a row lie in each other, too.
-const MOST_OPERATORS: u32 = 1000;
+/// Those in a row lie in each other, too, but for what is joined with `&&` and `||`: real rules name thousands of areas or nets.
+const MOST_LEVELS: u32 = 1000;
 const NOT: u8 = 5;
 const SUM: u8 = 6;
 const DOT: u8 = 8;
@@ -607,6 +608,15 @@ fn binding(token: &Token) -> Option<u8> {
         Token::Dot => DOT,
         _ => return None,
     })
+}
+
+/// Joins all with the same operator, half of them on each side, so that a long row does not lie deep.
+fn halved(op: Op, mut all: Vec<Tree>) -> Tree {
+    if all.len() == 1 {
+        return all.remove(0);
+    }
+    let right = all.split_off(all.len() / 2);
+    Tree::Binary(op, Box::new((halved(op, all), halved(op, right))))
 }
 
 impl Parser {
@@ -634,28 +644,43 @@ impl Parser {
             return Err(ExprError { position: self.position(), message: "Too deeply nested".to_owned() });
         }
         let mut left = self.operand()?;
+        let mut tall = self.tall;
         while let Some(level) = binding(self.peek()).filter(|&b| b >= at_least) {
             let (token, position) = self.take();
-            self.operators += 1;
-            if self.operators > MOST_OPERATORS {
+            if let Token::Op(op @ (Op::And | Op::Or)) = token {
+                let mut all = vec![left, self.expression(level + 1)?];
+                tall = tall.max(self.tall);
+                while self.peek() == &Token::Op(op) {
+                    self.take();
+                    all.push(self.expression(level + 1)?);
+                    tall = tall.max(self.tall);
+                }
+                tall += all.len().next_power_of_two().ilog2();
+                left = halved(op, all);
+            } else {
+                let sides = Box::new((left, self.expression(level + 1)?));
+                tall = tall.max(self.tall) + 1;
+                left = match token {
+                    Token::Comma => Tree::List(sides, position),
+                    Token::Dot => Tree::Dot(sides, position),
+                    Token::Op(op) => Tree::Binary(op, sides),
+                    _ => unreachable!("only operators have a binding"),
+                };
+            }
+            if tall > MOST_LEVELS {
                 return Err(ExprError { position, message: "Too long".to_owned() });
             }
-            let sides = Box::new((left, self.expression(level + 1)?));
-            left = match token {
-                Token::Comma => Tree::List(sides, position),
-                Token::Dot => Tree::Dot(sides, position),
-                Token::Op(op) => Tree::Binary(op, sides),
-                _ => unreachable!("only operators have a binding"),
-            };
         }
         self.depth -= 1;
+        self.tall = tall;
         Ok(left)
     }
 
     fn operand(&mut self) -> Result<Tree, ExprError> {
         let error = self.unexpected();
         let (token, position) = self.take();
-        Ok(match token {
+        self.tall = 0;
+        let tree = match token {
             Token::Number { text, unit } => Tree::Number(Some(text), unit, position),
             Token::Text(text) => Tree::Text(text),
             Token::Name(name) if self.peek() == &Token::Open => {
@@ -663,6 +688,7 @@ impl Parser {
                 let mut args = None;
                 if self.peek() != &Token::Close {
                     args = Some(Box::new(self.expression(0)?));
+                    self.tall += 1;
                 }
                 self.close()?;
                 Tree::Call(name, args, position)
@@ -673,14 +699,21 @@ impl Parser {
                 self.close()?;
                 inside
             }
-            Token::Not => Tree::Not(Box::new(self.expression(NOT + 1)?)),
+            Token::Not => {
+                let inside = self.expression(NOT + 1)?;
+                self.tall += 1;
+                Tree::Not(Box::new(inside))
+            }
             Token::Op(Op::Add) => self.expression(SUM + 1)?,
             Token::Op(Op::Sub) => {
                 let zero = Tree::Number(None, None, position);
-                Tree::Binary(Op::Sub, Box::new((zero, self.expression(SUM + 1)?)))
+                let inside = self.expression(SUM + 1)?;
+                self.tall += 1;
+                Tree::Binary(Op::Sub, Box::new((zero, inside)))
             }
             _ => return Err(error),
-        })
+        };
+        Ok(tree)
     }
 
     fn close(&mut self) -> Result<(), ExprError> {
@@ -890,5 +923,16 @@ mod tests {
         ] {
             assert!(!ok(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn long_rows_of_or_are_read_and_other_rows_have_an_end() {
+        // Rules that came from other programs name each area and each net.
+        let row = |count: usize, op: &str| vec!["(2 == 3)"; count].join(op);
+        assert_eq!(number(&row(20_000, " || ")), 0.0);
+        assert_eq!(number(&(row(20_000, " || ") + " || 1")), 1.0);
+        assert_eq!(number(&format!("1 || {}", row(20_000, " && "))), 0.0);
+        assert_eq!(number("1 && 0 || 1 && 1"), 1.0);
+        assert!(Expr::parse(&vec!["1"; 100_000].join(" + "), Units::Degrees).is_err());
     }
 }

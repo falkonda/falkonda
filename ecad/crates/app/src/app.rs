@@ -214,7 +214,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Battery | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+                || matches!(self, Balance | Backdrill | Cost | Live | FirstOn | Broken | Encase | Ages | Battery | Cycle | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
 
@@ -420,6 +420,7 @@ pub struct App {
     pub(crate) probes: Option<crate::probes::Probes>,
     pub(crate) balance: Option<crate::balance::Balance>,
     pub(crate) backdrill: Option<crate::backdrill::Backdrill>,
+    pub(crate) cost: Option<crate::cost::Cost>,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -655,6 +656,7 @@ impl App {
             probes: None,
             balance: None,
             backdrill: None,
+            cost: None,
             printing: None,
             case_file: None,
             lining: None,
@@ -1346,6 +1348,7 @@ impl App {
             Command::Probes => self.open_probes(),
             Command::Balance => self.open_balance(),
             Command::Backdrill => self.open_backdrill(),
+            Command::Cost => self.open_cost(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Soldering => self.save_whole(crate::case_file::As::Page),
@@ -1894,6 +1897,7 @@ impl App {
             || self.probes.is_some()
             || self.balance.is_some()
             || self.backdrill.is_some()
+            || self.cost.is_some()
             || self.printing.is_some()
             || self.arrival.is_some()
             || self.bringing.is_some()
@@ -1940,6 +1944,7 @@ impl App {
             || self.power.is_typing()
             || self.ages.is_typing()
             || self.battery.is_typing()
+            || self.cost.as_ref().is_some_and(|c| c.is_typing())
             || self.plots.is_typing()
             || self.loops.is_typing()
             || self.switch_on.is_typing()
@@ -2020,6 +2025,7 @@ impl App {
             || self.probes.is_some()
             || self.balance.is_some()
             || self.backdrill.is_some()
+            || self.cost.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2079,6 +2085,7 @@ impl App {
             || self.probes.is_some()
             || self.balance.is_some()
             || self.backdrill.is_some()
+            || self.cost.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.has_team_window() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {

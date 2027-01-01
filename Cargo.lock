@@ -1454,6 +1454,7 @@ dependencies = [
  "ecad-team",
  "ecad-teardrop",
  "ecad-tell",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1814,6 +1815,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -2213,6 +2215,7 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geda",
  "ecad-geom",
  "ecad-gerber",
  "ecad-import",
@@ -2222,6 +2225,17 @@ dependencies = [
  "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-sprint",
+]
+
+[[package]]
+name = "ecad-geda"
+version = "0.2.0"
+dependencies = [
+ "dunce",
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
 ]
 
 [[package]]
@@ -3090,6 +3104,15 @@ name = "ecad-spice"
 version = "0.2.0"
 
 [[package]]
+name = "ecad-sprint"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+]
+
+[[package]]
 name = "ecad-stackup"
 version = "0.2.0"
 dependencies = [
@@ -3190,6 +3213,29 @@ version = "0.2.0"
 dependencies = [
  "ecad-geom",
  "memchr",
+]
+
+[[package]]
+name = "ecad-thrift"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-fab",
+ "ecad-finish",
+ "ecad-geom",
+ "ecad-mend",
+ "ecad-outline",
+ "ecad-panel",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-stackup",
+ "ecad-table",
 ]
 
 [[package]]
@@ -5335,6 +5381,7 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
+ "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",

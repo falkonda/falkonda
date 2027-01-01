@@ -40,6 +40,11 @@ impl Minimum {
     /// For limits that the other program does not have: lowers the usual ones to what is on the
     /// board already.
     pub fn allow_present(&mut self, board: &Board) {
+        self.allow_below(board, [100_000, 300_000, 500_000]);
+    }
+
+    /// The same, with own limits for the copper around holes, holes and vias.
+    pub fn allow_below(&mut self, board: &Board, [ring_limit, hole_limit, via_limit]: [Nm; 3]) {
         let pads = || board.footprints.iter().flat_map(|f| &f.pads);
         let ring = |pad: &Pad| {
             let hole = pad.hole.filter(|_| pad.kind == PadKind::ThroughHole)?.size;
@@ -60,9 +65,9 @@ impl Minimum {
                 *limit = Some(least.max(0));
             }
         };
-        lower(&mut self.annular_ring, 100_000, rings.min());
-        lower(&mut self.hole, 300_000, holes.min());
-        lower(&mut self.via_diameter, 500_000, vias.iter().map(least).min());
+        lower(&mut self.annular_ring, ring_limit, rings.min());
+        lower(&mut self.hole, hole_limit, holes.min());
+        lower(&mut self.via_diameter, via_limit, vias.iter().map(least).min());
     }
 }
 

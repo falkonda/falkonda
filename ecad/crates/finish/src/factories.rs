@@ -260,6 +260,18 @@ fn aisler(s: Sort) -> Option<Can> {
     Some(Can { track, gap, hole, ring, edge: 0.3, between_holes: 0.3, hole_to_copper: None, cheap })
 }
 
+/// From where on a size costs nothing extra, and the least that a board house makes. Between the two it costs more.
+/// In millimetres.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Steps {
+    pub track: [f64; 2],
+    pub gap: [f64; 2],
+    pub hole: [f64; 2],
+    pub ring: [f64; 2],
+    /// A via with a hole that costs nothing extra has to be at least this wide.
+    pub via: f64,
+}
+
 /// Rounding in files must not make a size too small.
 const NEARLY: f64 = 1e-4;
 
@@ -281,6 +293,15 @@ pub(crate) struct Used {
 }
 
 impl Factory {
+    /// Its steps for such a board. `None` if it doesn't make them or says nothing about them.
+    pub fn steps(&self, sort: impl Into<Sort>) -> Option<Steps> {
+        let sort = sort.into();
+        let can = (self.can)(sort).filter(|_| (self.refuses)(sort).is_none())?;
+        let Cheap { track, gap, hole, ring, small } = can.cheap;
+        let (hole, via) = small.unwrap_or((hole, hole + 2.0 * ring));
+        Some(Steps { track: [track, can.track], gap: [gap, can.gap], hole: [hole, can.hole], ring: [ring, can.ring], via })
+    }
+
     /// Whether it can make a board with these sizes, and whether that costs more.
     pub fn judge(&self, sizes: &Sizes, sort: impl Into<Sort>) -> Verdict {
         let sort = sort.into();

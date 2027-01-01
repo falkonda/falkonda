@@ -77,6 +77,7 @@ mod phone;
 mod pins;
 mod place;
 mod backdrill;
+mod cost;
 mod balance;
 mod probes;
 mod cable;
@@ -144,7 +145,8 @@ ecad: tools for KiCad boards and schematics
                                 without a graphics card. Nothing is changed
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
                                 Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), P-CAD
-                                (.pcb and .sch as ASCII), LTspice (.asc), or EasyEDA
+                                (.pcb and .sch as ASCII), LTspice (.asc), Sprint-Layout (.lay6),
+                                gEDA (.pcb and .sch), or EasyEDA
                                 (.epro, .epro2, or the .json files that EasyEDA Standard exports,
                                 or a zip of them).
                                 Also Gerber files with their drill files, or ODB++: one of them, their folder,
@@ -404,7 +406,7 @@ ecad: tools for KiCad boards and schematics
   ecad parts find WORDS...      look for a part in all libraries, also those inside the program
       --footprints  --project FOLDER
   ecad parts add FILE...        add parts from zips of part sites, and libraries of KiCad, Altium,
-                                Eagle, EasyEDA, PADS, DipTrace, CADSTAR, P-CAD and LTspice
+                                Eagle, EasyEDA, PADS, DipTrace, CADSTAR, P-CAD, LTspice, Sprint-Layout and gEDA
       --replace                 instead of parts with the same name
       --to FOLDER               and not to the library of your own
   ecad parts read SHEET.pdf...  make parts from data sheets alone: symbol, footprint, 3D body
@@ -502,7 +504,8 @@ ecad: tools for KiCad boards and schematics
       --to FOLDER  --seconds NUMBER
       --round                   circles instead of rectangles
       --keep WHAT               what not to give up for a small board: packages, one-side, tracks,
-                                layers, or all
+                                layers, pads (no vias in them), through-vias (none that end inside
+                                the board), or all
   ecad shape BOARD [SHAPE]      the shape of the board and its sizes, or another one for it:
                                 40x30, 40x30 r3, circle 50, ring 60/20, L 60x40/30x20 bottom left
                                 or from a drawing of its case, a DXF file
@@ -715,6 +718,16 @@ ecad: tools for KiCad boards and schematics
       --none-new                only what is there; or --track MM for the longest new track
       --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
       --without NET,NET         nets that need no needle
+  ecad cost BOARD               what makes the board and putting its parts on dearer than they need to be, and changes that
+                                all checks and the simulation prove to do no harm
+      --change holes|vias|size|names|values|all   try this; may be given several times
+      --write                   keep it, in the board and its schematic
+      -o FILE                   put the changed board into another file and leave both as they are
+      --keep R5,R6              the values of these parts stay
+      --factory NAME            go by this one: JLCPCB, PCBWay, OSH Park, AISLER
+      --price side=40           what your factory wants for one order: kind, side, hand, joint, holes, fine, vias, size,
+                                layers, or currency=euros
+      --save-prices             remember these for all boards
   ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
                                 drill from outside; or those of these nets
       --write  -o FILE          put it on the board, instead of what was there; into another file
@@ -1041,6 +1054,7 @@ pub fn run() -> ExitCode {
         ["pins", file, options @ ..] => pins::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
         ["backdrill", file, options @ ..] => backdrill::run(file, options),
+        ["cost", file, options @ ..] => cost::run(file, options),
         ["balance", file, options @ ..] => balance::run(file, options),
         ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),

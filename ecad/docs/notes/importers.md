@@ -11,6 +11,8 @@ Goal: every format, one click, nothing to clean up afterwards, better than other
 - Gerber files, drill files and ODB++, crate `gerber`: `gerber-files.md`.
 - P-CAD: boards, schematics (`.pcb`, `.sch`, as ASCII), alone or as a pair, and libraries (`.lia`), crate `pcad`. Its format and the numbers: `pcad-format.md`.
 - LTspice: schematics (`.asc`) with the pages below them and all that a simulation needs, and symbols (`.asy`), crate `ltspice`. Its format and the numbers: `ltspice-format.md`.
+- Sprint-Layout: boards (`.lay6`) with exact copper planes, and parts of its library (`.lmk`), crate `sprint`. Its format and the numbers: `sprint-layout-format.md`.
+- gEDA and Lepton EDA: boards (`.pcb`), schematics (`.sch`) with the pages below, alone or as a pair, symbols (`.sym`) and footprints (`.fp`), crate `geda`. Its format and the numbers: `geda-format.md`.
 - Whole folders and zips (PR 151): crate `migrate` (`Plan::look`, `Plan::run`), command `ecad import FOLDER`, in the window by dropping a folder or "Bring over a folder" (`app/src/bring.rs`).
 - Crates `import` (model, project writer, report, `join` of schematic and board), `altium`, `eagle`, `easyeda`, `formats` (knows files by content; `kind(path)` says what a file is and which others it brings along, also for formats we cannot read yet). Command `ecad import FILE [FOLDER]`; the window opens the files directly and shows the notes, which also stay in `import-notes.txt`. Libraries: `ecad_formats::read_library(name, bytes) -> Option<Library>`, used by `ecad-parts`.
 
@@ -18,7 +20,7 @@ Goal: every format, one click, nothing to clean up afterwards, better than other
 A crate that gives `ecad_import::Import` (and a `Library`), a line each in `formats/src/lib.rs` `read`, `ENDINGS`, `kind.rs` and `library.rs`, and in `parts/src/found.rs` and `app/src/add_parts.rs` for libraries.
 
 ## Next
-1. Sprint-Layout, gEDA, Easy-PC, Target 3001. KiCad 11 reads some of them: good for comparing, but write no code from its source.
+1. Easy-PC, Target 3001, pcb-rnd in its own form. KiCad 11 reads some of them: good for comparing, but write no code from its source.
 2. DXF board outlines in, STEP out (look first at what `space`, `solid` and `fab` have).
 Left over for Allegro: files before version 16, thermal settings of areas, the title. On KiCad's largest test board (VCU118) its design check still finds many small distances between vias and poured copper (0.1016 mm where a rule says 0.127) and pair gaps; whether the original has them too is not known.
 Left over for Capture: no real `.OLB`, no design with variants and no real pair of schematic and board was there to try.

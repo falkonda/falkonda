@@ -340,6 +340,10 @@ struct Net<'a> {
     pieces: &'a [Piece],
     /// The pieces that go away from each place, and whether from their end.
     at: BTreeMap<(Nm, Nm), Vec<(usize, bool)>>,
+    /// Of each piece, forwards and backwards. Thousands of them can meet in one place.
+    headings: Vec<[f64; 2]>,
+    /// The same as `at` where many meet, by their headings, so that not each way looks at all others.
+    busy: HashMap<(Nm, Nm), Vec<(usize, bool)>>,
 }
 
 impl<'a> Net<'a> {
@@ -349,39 +353,61 @@ impl<'a> Net<'a> {
             at.entry((p.from.x, p.from.y)).or_default().push((i, false));
             at.entry((p.to.x, p.to.y)).or_default().push((i, true));
         }
-        Net { pieces, at }
+        let heading = |p: Piece| {
+            // Arcs go off along their start.
+            let ahead = p.arc().map_or(p.to, |a| a.points(100.0)[1]);
+            let d = (ahead - p.from).vec();
+            d.y.atan2(d.x)
+        };
+        let headings = pieces.iter().map(|p| [heading(*p), heading(p.turned())]).collect();
+        let mut net = Net { pieces, at, headings, busy: HashMap::new() };
+        let mut busy = HashMap::new();
+        for (place, all) in net.at.iter().filter(|(_, all)| all.len() > 30) {
+            let mut sorted = all.clone();
+            sorted.sort_by(|a, b| net.heading(*a).total_cmp(&net.heading(*b)));
+            busy.insert(*place, sorted);
+        }
+        net.busy = busy;
+        net
     }
 
     fn directed(&self, (i, back): (usize, bool)) -> Piece {
         if back { self.pieces[i].turned() } else { self.pieces[i] }
     }
 
+    /// In which direction a way goes off.
+    fn heading(&self, (i, back): (usize, bool)) -> f64 {
+        self.headings[i][usize::from(back)]
+    }
+
     /// The first way that one meets when one turns at a place, starting in a direction.
     fn next(&self, place: Pt, from: f64, came: Option<(usize, bool)>) -> (usize, bool) {
         let turn = |w: &(usize, bool)| {
-            let p = self.directed(*w);
-            // Arcs go off along their start.
-            let ahead = p.arc().map_or(p.to, |a| a.points(100.0)[1]);
-            let d = (ahead - p.from).vec();
-            let turn = (d.y.atan2(d.x) - from).rem_euclid(TAU);
+            let turn = (self.heading(*w) - from).rem_euclid(TAU);
             // The way back is the last one.
             if came == Some(*w) || turn < 1e-9 { TAU } else { turn }
         };
         let all = &self.at[&(place.x, place.y)];
+        if let Some(sorted) = self.busy.get(&(place.x, place.y)) {
+            let first = sorted.partition_point(|w| self.heading(*w) <= from);
+            let (before, after) = sorted.split_at(first);
+            if let Some(w) = after.iter().chain(before).find(|w| turn(w) < TAU) {
+                return *w;
+            }
+        }
         *all.iter().min_by(|a, b| turn(a).total_cmp(&turn(b))).expect("a way leads here")
     }
 
     /// Walks along the side of a way until it comes back.
-    fn face(&self, start: (usize, bool)) -> Vec<(usize, bool)> {
+    fn face(&self, start: (usize, bool), is_known: impl Fn((usize, bool)) -> bool) -> Vec<(usize, bool)> {
         let (mut way, mut all) = (start, Vec::new());
         loop {
             all.push(way);
             let p = self.directed(way);
-            let back = p.turned();
-            let behind = back.arc().map_or(back.to, |a| a.points(100.0)[1]);
-            let d = (behind - back.from).vec();
-            way = self.next(p.to, d.y.atan2(d.x), Some((way.0, !way.1)));
-            if way == start || all.len() > 2 * self.pieces.len() {
+            let back = (way.0, !way.1);
+            way = self.next(p.to, self.heading(back), Some(back));
+            // With lines on each other a walk can end in the way of another one, which was walked before.
+            if way == start || is_known(way) || all.len() > 2 * self.pieces.len() {
                 return all;
             }
         }
@@ -393,7 +419,7 @@ impl<'a> Net<'a> {
         let all: Vec<(usize, bool)> = self.at.values().flatten().copied().collect();
         for (n, start) in all.iter().enumerate() {
             if !face_of.contains_key(start) {
-                self.face(*start).into_iter().for_each(|w| _ = face_of.insert(w, n));
+                self.face(*start, |w| face_of.contains_key(&w)).into_iter().for_each(|w| _ = face_of.insert(w, n));
             }
         }
         all.iter().filter(|w| face_of[w] == face_of[&(w.0, !w.1)]).map(|w| w.0).collect()
@@ -409,7 +435,7 @@ impl<'a> Net<'a> {
                 continue;
             }
             let start = self.next(pt(place.0, place.1), std::f64::consts::PI, None);
-            out.extend(self.face(start).into_iter().map(|w| w.0));
+            out.extend(self.face(start, |_| false).into_iter().map(|w| w.0));
             let mut open = vec![*place];
             while let Some(p) = open.pop() {
                 if seen.insert(p) {
@@ -431,6 +457,8 @@ fn outlines(pieces: &[Piece]) -> Vec<bool> {
     (0..pieces.len()).map(|i| outer.contains(&i)).collect()
 }
 
+const MOST_SLOTS: usize = 2000;
+
 /// What a tool cuts that moves along some lines.
 fn slots(lines: &[Drawing]) -> Vec<Geometry> {
     if let [Drawing { geometry: Geometry::Line(a, b), width, .. }] = lines
@@ -442,6 +470,10 @@ fn slots(lines: &[Drawing]) -> Vec<Geometry> {
         slot.push_arc(Arc { start: *b - side, mid: *b + along, end: *b + side });
         slot.push_arc(Arc { start: *a + side, mid: *a - along, end: *a - side });
         return vec![Geometry::Polygon(slot)];
+    }
+    // So many that cross each other are no slots, and joining them would take hours. They stay lines.
+    if lines.len() > MOST_SLOTS {
+        return lines.iter().map(|d| d.geometry.clone()).collect();
     }
     let mut area = PolySet::new();
     lines.iter().for_each(|d| area.append(stroke(&d.geometry, d.width)));

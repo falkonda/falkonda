@@ -1,14 +1,14 @@
 # Damaged files and power cuts
 
-- State 2026-12-31: every reader ends with a sentence on files that were cut, damaged, nested a thousand deep or made to do harm. 53 faults were
-  found and mended by the runner, 4 more by zip files made by hand. All files of a design are saved so that the power can go off at any point.
+- State 2027-01-01: the runner kept 54 files that broke a reader, some by the same fault. 51 are mended, and 3 come to an end but take 8 to 45 seconds with the slow build of
+  the runner (a PDF, an Eagle library, a KiCad board with one huge copper area). 4 more faults came from zip files made by hand. All files of a design are saved so that the power can go off at any point.
 - **Nothing here is a proof.** The runner says how long it looked, not that nothing is left.
 
 ## The runner
 
-`ecad-harm` (`crates/harm`) has 31 readers in `readers.rs`: KiCad new and old, its settings and parts, Altium, Eagle, EasyEDA, OrCAD,
-Allegro, PADS, DipTrace, DXF, SPICE, networks (Touchstone), STEP, VRML, zip, data sheets, firmware and our own files. Gerber and IBIS have no reader
-on this branch; whoever adds one, or any other, adds a line there.
+`ecad-harm` (`crates/harm`) has 34 readers in `readers.rs`: KiCad new and old, its settings and parts, Altium, Eagle, EasyEDA, OrCAD,
+Allegro, PADS, DipTrace, P-CAD, Gerber, DXF, SPICE, IBIS, networks (Touchstone), STEP, VRML, zip, data sheets, firmware and our own files. Whoever adds one to the program
+adds a line there.
 
 ```sh
 export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
