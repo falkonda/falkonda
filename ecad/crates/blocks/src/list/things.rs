@@ -172,7 +172,7 @@ pub fn knob(legs: &Legs) -> Result<Ready, Refusal> {
     let mut p = Plate::new(legs);
     let why = "gives a voltage that says how far it is turned";
     p.chip(&bit("Device:R_Potentiometer", "10k linear", "Potentiometer_THT:Potentiometer_Bourns_PTV09A-1_Single_Vertical", "Knob", why), &[
-        ("1", V33), ("2", To::Both("KNOB".into(), Shape::Output)), ("3", To::Ground),
+        ("1", To::Ground), ("2", To::Both("KNOB".into(), Shape::Output)), ("3", V33),
     ])?;
     p.hang(net("KNOB"), vec![(capacitor(QUICK, "Filter", "makes the reading calm. The makers of the processors ask for it"), To::Ground)])?;
     done(p, "Knob", "A knob to turn, from one end to the other", &[])

@@ -1,7 +1,9 @@
 //! New projects: an empty page and an empty board in a folder of their own.
 
+use ecad_blocks::list::{self, Drawn, List};
 use ecad_board::BLANK as BLANK_BOARD;
 use ecad_edit::new_id;
+use ecad_schematic::Design;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -61,4 +63,30 @@ fn json(text: &str) -> String {
         }
     }
     out + "\""
+}
+
+/// What came of a list, and where it is.
+#[derive(Clone, Debug)]
+pub struct Listed {
+    pub schematic: PathBuf,
+    /// The first program, if one was wished.
+    pub program: Option<PathBuf>,
+    pub drawn: Drawn,
+}
+
+/// A new project whose schematic is made of the blocks of a list, see [`ecad_blocks::list`]. If the list can not be drawn,
+/// there are no files.
+pub fn create_from(path: &Path, list: &List, program: bool) -> Result<Listed, String> {
+    list::attempt(list).map_err(|e| e.to_string())?;
+    let schematic = create(path)?;
+    let mut design = Design::load(&schematic).map_err(|e| e.to_string())?;
+    let drawn = list::draw(&mut design, list).map_err(|e| e.to_string())?;
+    for (_, (path, page)) in design.pages.iter().enumerate().filter(|(i, _)| design.is_used(*i)) {
+        ecad_save::write(path, page.doc.write(Default::default())).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    let program = program.then(|| schematic.with_file_name("main.py"));
+    if let Some(file) = &program {
+        ecad_save::write(file, list::program(list, &drawn)).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(Listed { schematic, program, drawn })
 }

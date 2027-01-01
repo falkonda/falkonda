@@ -106,6 +106,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         }
         Command::Loops => (4.6, "One that swings, and the same with other parts at its amplifier.", loops),
         Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
+        Command::Listed => (4.4, "Tick what it shall have. The circuit is drawn, and the board made.", listed),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
         Command::Signal => (3.6, "Lights the way of a signal, through all it passes.", signal),
@@ -1589,6 +1590,33 @@ fn supplies(s: &mut Stage) {
         s.line(&[a, [b[0], a[1]], b, [a[0], b[1]], a], 1.6, body);
         s.line(&[[30.0, 74.0], [48.0, 74.0]], WIRE + 0.4, good().fade(there));
         s.line(&[[92.0, 74.0], [110.0, 74.0]], WIRE + 0.4, good().fade(there));
+    }
+}
+
+fn listed(s: &mut Stage) {
+    for (i, wide) in [34.0, 26.0, 40.0].into_iter().enumerate() {
+        let y = 14.0 + 13.0 * i as f32;
+        s.line(&[[10.0, y - 3.0], [16.0, y - 3.0], [16.0, y + 3.0], [10.0, y + 3.0], [10.0, y - 3.0]], 1.0, theme::QUIET);
+        s.line(&[[22.0, y], [22.0 + wide, y]], WIRE, theme::TEXT.fade(0.35));
+        if s.t > 0.5 + 0.6 * i as f32 {
+            s.line(&[[11.0, y], [13.0, y + 2.2], [16.6, y - 3.4]], 1.6, theme::TEXT);
+        }
+        // Each tick becomes a block.
+        let there = s.since(0.8 + 0.6 * i as f32, 0.4);
+        if there > 0.0 {
+            let (a, b) = ([78.0, y - 5.0], [104.0, y + 5.0]);
+            s.line(&[a, [b[0], a[1]], b, [a[0], b[1]], a], 1.4, ink(Ink::Body).fade(there));
+            s.line(&[[104.0, y], [116.0, y]], WIRE, good().fade(there));
+        }
+    }
+    let there = s.since(2.8, 0.6);
+    if there > 0.0 {
+        s.line(&[[116.0, 14.0], [116.0, 40.0]], WIRE, good().fade(there));
+        s.field([40.0, 54.0], [100.0, 90.0], 2.0, front().fade(0.35 * there));
+        for i in 0..4 {
+            let x = 48.0 + 14.0 * i as f32;
+            s.line(&[[x, 60.0], [x, 74.0], [x + 6.0, 80.0]], 2.0, front().fade(there));
+        }
     }
 }
 

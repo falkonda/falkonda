@@ -3,7 +3,7 @@
 use super::{Feel, fit};
 use super::formula::Bit;
 use super::brain::{Brain, Joint};
-use super::hands::{Touch, contacts, joins};
+use super::hands::{Touch, contacts, dial, joins};
 use super::logic::{self, Family, Memory, Out, Pin as Place};
 use super::mark::{Mark, marks};
 use super::motor::{self, Arm, Motor, Stepper};
@@ -85,6 +85,10 @@ pub(crate) enum Moves {
     Contacts(Vec<usize>),
     /// Two resistors, and what both resist together.
     Halves([usize; 2], f64),
+    /// A resistor that conducts better in the light.
+    Lit(usize),
+    /// The two contacts of a dial, and when its last step ends.
+    Steps([usize; 2], f64),
     /// A motor that is plugged in, by its place among them.
     Motor(usize),
 }
@@ -304,7 +308,7 @@ impl<'a> Plan<'a> {
                     _ if self.is_steady(*r) || sounder::of(&v, r.part).is_some() => false,
                     Kind::Chip => self.is_digital(r.part) && !self.is_reset(*r),
                     Kind::Led => ecad_chips::find(&v.names(r.part)).is_some(),
-                    Kind::Resistor => v.by_number(r.part).len() == 2,
+                    Kind::Resistor => v.by_number(r.part).len() == 2 && !crate::stand::feels_light(&v, r.part),
                     Kind::Capacitor | Kind::Protection | Kind::Connector | Kind::TestPoint => true,
                     _ => false,
                 };
@@ -1190,6 +1194,22 @@ impl<'a> Plan<'a> {
 
     fn switch(&mut self, part: u32) {
         let v = self.view;
+        if let Some(([a, b, common], button)) = dial(&v, part) {
+            let common = self.at(common);
+            let outputs = [a, b].map(|pad| {
+                let pad = self.at(pad);
+                self.output(&pad, Some((&common, CONTACT, 0)), None, Drive::Off)
+            });
+            let handle = |touch, value, moves| Handle { part: Some(part), touch, place: None, net: None, value, moves };
+            let place = button.map(|_| 1);
+            self.handles.push(Handle { place, ..handle(Touch::Knob, 0.5, Moves::Steps(outputs, 0.0)) });
+            if let Some([one, other]) = button {
+                let (one, other) = (self.at(one), self.at(other));
+                let output = self.output(&one, Some((&other, CONTACT, 0)), None, Drive::Off);
+                self.handles.push(Handle { place: Some(2), ..handle(Touch::Button, 0.0, Moves::Contacts(vec![output])) });
+            }
+            return;
+        }
         let all = contacts(&v, part);
         if all.is_empty() {
             return;
@@ -1238,6 +1258,10 @@ impl<'a> Plan<'a> {
     fn knob(&mut self, part: u32) {
         let own = self.bench.elements.iter().enumerate().filter(|e| e.1.part == part);
         let own: Vec<_> = own.collect();
+        if let (&[(i, _)], true) = (&own[..], crate::stand::feels_light(&self.view, part)) {
+            let element = self.elements.at(&format!("r{i}"));
+            return self.handles.push(Handle { part: Some(part), touch: Touch::Knob, place: None, net: None, value: 0.5, moves: Moves::Lit(element) });
+        }
         let &[(a, first), (b, second)] = &own[..] else { return };
         let (Does::Resistor { ohms: x }, Does::Resistor { ohms: y }) = (first.does, second.does)
         else {

@@ -210,7 +210,7 @@ impl Command {
                 New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
             ) || matches!(self, Units | Colors | Preferences | Keys | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
-                || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
+                || matches!(self, What | AddParts | Bring | Listed | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
                 || matches!(self, Balance | Backdrill | Cost | Program | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
@@ -222,7 +222,7 @@ impl Command {
         matches!(
             self,
             Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
-        ) || matches!(self, New | Open | Start | Look | Guide)
+        ) || matches!(self, New | Listed | Open | Start | Look | Guide)
     }
 
     /// Whether it leaves the design as it is, so that it can be used where one only looks.
@@ -246,6 +246,7 @@ impl Command {
                     | Newer
                     | AddParts
                     | Bring
+                    | Listed
                     | MakePart
                     | Signal
                     | Variants
@@ -498,6 +499,9 @@ pub struct App {
     pub(crate) chooser: Option<Chooser>,
     pub(crate) blocks: Option<Blocks>,
     pub(crate) supplies: Option<crate::supplies::Supplies>,
+    pub(crate) listed: Option<crate::listed::Listed>,
+    /// A project from a list that shall become a finished board as soon as it is open.
+    pub(crate) goes_on: Option<PathBuf>,
     pub(crate) variants: Option<Variants>,
     pub(crate) followed: Option<Box<Followed>>,
     pub(crate) shelves: Shelves,
@@ -723,6 +727,8 @@ impl App {
             chooser: None,
             blocks: None,
             supplies: None,
+            listed: None,
+            goes_on: None,
             variants: None,
             followed: None,
             shelves: Shelves::default(),
@@ -1365,6 +1371,7 @@ impl App {
             Command::Model3d => self.ask_for_model(),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
+            Command::Listed => self.open_listed(),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
             Command::Check => {
@@ -1890,7 +1897,7 @@ impl App {
         self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
     }
 
-    fn windows(&self) -> [(&'static str, bool); 46] {
+    fn windows(&self) -> [(&'static str, bool); 47] {
         [
             ("palette", self.palette.is_some()),
             ("question", self.question.is_some()),
@@ -1936,6 +1943,7 @@ impl App {
             ("followed", self.followed.is_some()),
             ("blocks", self.blocks.is_some()),
             ("supplies", self.supplies.is_some()),
+            ("listed", self.listed.is_some()),
             ("variants", self.variants.is_some()),
             ("chooser", self.chooser.is_some()),
         ]
@@ -1947,6 +1955,7 @@ impl App {
             || self.chooser.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.listed.is_some()
             || self.variants.is_some()
             || self.typing.is_some()
             || self.menu.as_ref().is_some_and(|m| m.is_long())
@@ -1994,6 +2003,7 @@ impl App {
         let query = query.or(self.chooser.as_mut().map(|c| c.query_mut()));
         let query = query.or(self.blocks.as_mut().map(|b| b.query_mut()));
         let query = query.or(self.supplies.as_mut().map(|s| s.line()));
+        let query = query.or(self.listed.as_mut().map(|l| l.line()));
         let query = query.or(self.variants.as_mut().map(|v| v.query_mut()));
         let query = query.or(self.new_part.line());
         let query = query.or(self.naming.as_mut().map(|n| n.line()));
@@ -2155,6 +2165,7 @@ impl App {
         if self.chooser.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.listed.is_some()
             || self.variants.is_some()
             || self.new_part.open
             || self.naming.is_some()

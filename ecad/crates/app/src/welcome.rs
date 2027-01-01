@@ -85,7 +85,7 @@ impl App {
         self.ui.fill(window, 0.0, theme::GROUND);
         let mut rest = window;
         let is_narrow = window.w < NARROW;
-        let desk = if is_narrow { rest.cut_top(208.0) } else { rest.cut_left(SIDE) };
+        let desk = if is_narrow { rest.cut_top(252.0) } else { rest.cut_left(SIDE) };
         let click = self.desk(desk, is_narrow);
         let click = self.boards(rest).or(click);
         match click {
@@ -128,6 +128,11 @@ impl App {
             click = Some(Click::Run(Command::New));
         }
         self.ui.text(place.inset(12.0, 0.0), Side::Right, say!("Ctrl N"), small);
+        rest.cut_top(8.0);
+        let place = rest.cut_top(36.0);
+        if self.ui.side_button("board from a list", place, say!("Board from a list")) {
+            click = Some(Click::Run(Command::Listed));
+        }
         rest.cut_top(8.0);
         let place = rest.cut_top(36.0);
         if self.ui.side_button("open a file", place, say!("Open a file")) {

@@ -386,6 +386,11 @@ impl Builder<'_> {
 
     /// Connects power at a pad of a connector or battery.
     fn feed(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, r: PadRef) {
+        self.feed_with(rails, inputs, r, None);
+    }
+
+    /// The same, with the voltage that it probably has.
+    fn feed_with(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, r: PadRef, usual: Option<f64>) {
         let v = self.view;
         let rail = rails.of(v.net(r));
         let about = v.about(r.part);
@@ -400,7 +405,7 @@ impl Builder<'_> {
             is_socket.then(|| ecad_intent::volts(value)).flatten().filter(|v| *v > 0.0)
         });
         let volts =
-            told.unwrap_or_else(|| guess(self, rails, rail, Some((v.part(r.part).kind, &about))));
+            told.or(usual).unwrap_or_else(|| guess(self, rails, rail, Some((v.part(r.part).kind, &about))));
         rails.learn(v.net(r), volts);
         let element = self.elements.len();
         let is_battery = v.part(r.part).kind == Kind::Battery || is_cell(&v, r);
@@ -486,6 +491,22 @@ impl Builder<'_> {
             let Some((rail, r, _)) = best.or(more) else { break };
             self.feed(rails, inputs, r);
             fed.insert(rail);
+        }
+        // A battery beside a cable is there too, also where the cable alone would do: it takes over when that is pulled out.
+        for part in (0..self.parts.len() as u32).filter(|&p| entries[p as usize] && !v.is_absent(p)) {
+            let is_free = |r: &PadRef| {
+                let rail = rails.of(v.net(*r));
+                v.kind(*r) != NetKind::Ground && !v.is_low(v.net(*r)) && v.on(v.net(*r)).len() >= 2 && !made.contains(&rail) && !inputs.iter().any(|i| rails.of(i.net) == rail)
+            };
+            if v.ground(part) == End::Ground || inputs.iter().any(|i| i.part == Some(part)) {
+                continue;
+            }
+            if let Some(r) = v.pads(part).find(|r| is_free(r) && (v.part(part).kind == Kind::Battery || is_cell(&v, *r))) {
+                // What the cable brings says how many cells it is only if that is more than USB gives.
+                let text = v.about(part);
+                let is_one = holder(&text).is_none_or(|h| h.1 == 1) && behind(self, rails, rails.of(v.net(r))).volts.is_none_or(|v| v < 6.0);
+                self.feed_with(rails, inputs, r, is_one.then(|| battery_volts(&text)));
+            }
         }
         if !is_last {
             return;

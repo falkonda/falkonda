@@ -569,6 +569,11 @@ pub fn chip(names: &str) -> Option<(&'static [Unit], Family)> {
                 ("CB", Some("3T" | "3Q")) if gates.is_empty() => ("CBT", &rest[2..]),
                 _ => (letters, rest),
             };
+            // `MC74VHC1GT125` is the 74VHCT1G125 of onsemi.
+            let (letters, rest) = match (letters, rest.strip_prefix('T')) {
+                ("VHC", Some(rest)) if !gates.is_empty() => ("VHCT", rest),
+                _ => (letters, rest),
+            };
             // `U04` is an `04` that swings well.
             let rest = rest.strip_prefix('U').unwrap_or(rest);
             // `74HC4051` is a CD4051.
@@ -660,6 +665,7 @@ mod tests {
         assert!(chip("74LV1G125").is_none_or(|c| c.1.plain.0 > 0.5));
         assert!(chip("74AUP2G14").unwrap().1.least < 0.8);
         assert!(chip("74HCT00").unwrap().1.in_volts);
+        assert!(chip("MC74VHC1GT125DT").unwrap().1.in_volts && !chip("MC74VHC1G125DT").unwrap().1.in_volts);
     }
 
     #[test]

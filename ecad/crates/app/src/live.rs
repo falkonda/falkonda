@@ -29,7 +29,7 @@ use crate::icons::Icon;
 use crate::line::Line;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Hand, Loose, Told, Touch, Wifi, Worn};
+use ecad_bench::{Hand, Knob, Loose, Told, Touch, Wifi, Worn};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 pub(crate) use run::{Start, beside};
@@ -413,6 +413,7 @@ fn says(doc: &Document, hand: &Hand, key: Option<&Said>) -> Said {
         Touch::Switch if is_on => say!("Open {name}"),
         Touch::Switch => say!("Close {name}"),
         Touch::Choice => say!("Switch {name}"),
+        Touch::Knob if hand.knob == Knob::Light => say!("Light on {name}: {:.0} %", hand.value * 100.0),
         Touch::Knob => say!("Turn {name}: {:.0} %", hand.value * 100.0),
         Touch::Plug if is_on => say!("Pull out {name}"),
         Touch::Plug => say!("Plug in {name}"),

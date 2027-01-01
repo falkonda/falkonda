@@ -753,6 +753,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::FirstOn, &[], &["Measure", "Where do I measure", "Broken board", "First switch-on", "My board does not work", "It does not work", "Nothing happens", "Lamp does not light up", "Dead", "It came by mail"]),
     (Command::Program, &[], &["Firmware", "Program the board", "Program for the processor", "First program", "Write code", "Code", "Arduino", "Sketch", "MicroPython", "Python", "Rust", "Zephyr", "Device tree", "Overlay", "Pin header", "pins.h", "Blink", "Embedded software", "Board support package", "CubeMX", "Driver", "Software for my board", "How do I program it"]),
     (Command::New, &[], &["Create", "Empty design", "Begin", "New project"]),
+    (Command::Listed, &[], &["Wizard", "Template", "Reference design", "Generator", "Example board", "ESP32 board", "Make a board for me", "Finished board"]),
     (Command::Open, &[], &["Load", "File", "Open", "Gerber viewer", "View Gerbers", "Open Gerber files", "ODB++"]),
     (Command::Save, &[], &["Store", "Keep my work"]),
     (Command::Start, &[], &["Home", "Recent files", "Courses", "Examples", "Go to the start screen"]),

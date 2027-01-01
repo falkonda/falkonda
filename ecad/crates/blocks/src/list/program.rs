@@ -97,7 +97,7 @@ pub fn program(list: &List, drawn: &Drawn) -> String {
         let _ = writeln!(s, "switches = [Pin(n, Pin.OUT, value=0) for n in ({},)]  # all off; switches[0].on() turns the first one on", named("SWITCH"));
     }
     if list.has("servos") {
-        let _ = writeln!(s, "servos = [PWM(Pin(n), freq=50, duty_ns=1500000) for n in ({},)]  # all in the middle; 1000000 to 2000000 turns them", named("SERVO"));
+        let _ = writeln!(s, "servos = [PWM(Pin(n), freq=50, duty_u16=4915) for n in ({},)]  # all in the middle; 3277 to 6554 turns them (1 to 2 ms of 20)", named("SERVO"));
     }
     if list.has("card") {
         // The first SPI of the ESP32 for programs is number 1 or 2, that of the RP2040 with these pins is 0.
@@ -125,7 +125,7 @@ pub fn program(list: &List, drawn: &Drawn) -> String {
     }
     s.push_str("print(\"the board runs\")\ncount = 0\n");
     if list.has("dial") {
-        s.push_str("last, place = turn_a.value(), 0\n");
+        s.push_str("place = 0\n\ndef turned(pin):\n    \"\"\"A step to the right if this contact closes before the other one.\"\"\"\n    global place\n    place += 1 if turn_b.value() else -1\n\nturn_a.irq(turned, Pin.IRQ_FALLING)\n");
     }
     s.push_str("while True:\n    lines = []\n");
     if list.has("temperature") {
@@ -154,7 +154,7 @@ pub fn program(list: &List, drawn: &Drawn) -> String {
         s.push_str("    lines.append(\"buttons \" + \"\".join(\"-X\"[1 - b.value()] for b in buttons))\n");
     }
     if list.has("dial") {
-        s.push_str("    lines.append(\"dial %d\" % place)\n");
+        s.push_str("    lines.append(\"dial %d%s\" % (place, \"\" if turn_press.value() else \" pressed\"))\n");
     }
     s.push_str("    lines.append(\"%d s\" % (count // 10))\n");
     if list.has("lamps") {
@@ -167,10 +167,6 @@ pub fn program(list: &List, drawn: &Drawn) -> String {
         s.push_str("    display.fill(0)\n    for i, line in enumerate(lines[:4]):\n        display.text(line, 0, 8 * i)\n    display.show()\n");
     }
     s.push_str("    print(\", \".join(lines))\n");
-    if list.has("dial") {
-        s.push_str("    for i in range(100):\n        if turn_a.value() != last:\n            last = turn_a.value()\n            if not last:\n                place += 1 if turn_b.value() else -1\n        time.sleep_ms(5)\n    count += 5\n");
-    } else {
-        s.push_str("    time.sleep_ms(500)\n    count += 5\n");
-    }
+    s.push_str("    time.sleep_ms(500)\n    count += 5\n");
     s
 }

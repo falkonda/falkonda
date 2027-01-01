@@ -26,8 +26,6 @@ const LATE: f64 = 2e-4;
 /// answer so many seconds after an edge at the latest.
 const QUICK: f64 = 0.4;
 const ANSWERS: f64 = 1e-8;
-/// Moments that are this near are the same, in seconds.
-const NEAR: f64 = 1e-15;
 
 /// Who looks at a net between digital pins.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -932,7 +930,7 @@ impl Host {
         mut curves: impl FnMut(Traced),
     ) -> Result<(), Failure> {
         // Moments that are this near are the same.
-        let near = NEAR.max(until.abs() * 4.0 * f64::EPSILON);
+        let near = ecad_sim::NEAR.max(until.abs() * 4.0 * f64::EPSILON);
         self.settle();
         while until - self.circuit.time() > near {
             self.world.since = self.world.time;

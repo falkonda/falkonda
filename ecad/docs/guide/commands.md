@@ -89,7 +89,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | Command | What it does |
 | --- | --- |
 | `ecad new FOLDER/NAME` | a new project: an empty schematic, and an empty board beside it |
-| `ecad new FOLDER/NAME --with "ESP32, temperature"` | a new project with a schematic of finished blocks that are joined; `--make` also makes the board. *After 0.8.0* |
+| `ecad new FOLDER/NAME --with "ESP32, battery, two buttons" --make` | a finished board from a list of what it shall do; without `--make` only the schematic. `ecad new --blocks` tells what there is. *After 0.8.0* |
 | `ecad info PATH` | what is on a board |
 | `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, of Gerber files, or of a whole folder of them |
 | `ecad convert FILE` | files of today from those of KiCad 5 and older |

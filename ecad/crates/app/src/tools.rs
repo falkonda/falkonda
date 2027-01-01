@@ -317,6 +317,7 @@ commands! {
 
     // File
     New "New project…" "Ctrl N" File NewFile Any Nothing "An empty schematic and its board",
+    Listed "New board from a list…" "" File Ticks Any Nothing "Tick what it shall have, and get the finished circuit and its board",
     Open "Open…" "Ctrl O" File Folder Any Nothing "A design of this app, KiCad, Altium, Eagle and others",
     Save "Save" "Ctrl S" File Save Any Design "What was there before is kept as an earlier version",
     Start "Start screen" "" File Home Any Nothing "All designs you worked on, and the courses",
