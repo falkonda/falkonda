@@ -39,8 +39,8 @@ fn nothing_changes_whatever_one_does() {
             p.app.run(command);
             p.points(x + 5.0, y + 5.0);
             p.clicks(x + 10.0, y + 5.0);
-            if command == Command::New {
-                // Enter would go on with a board of its own.
+            if matches!(command, Command::New | Command::SaveAs) {
+                // Enter would go on with another board.
                 p.presses(Key::Escape);
             }
             p.presses(Key::Enter);

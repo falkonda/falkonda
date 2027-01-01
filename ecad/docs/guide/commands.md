@@ -15,7 +15,7 @@ boards. This page shows how, and then lists every command by its job.
 ecad drc my-board.kicad_pcb
 ```
 
-`ecad help` lists all commands with all that they take. Many take `--try`: it tells you what would happen and changes nothing.
+`ecad help` lists all commands with all that they take, `ecad help fill` (*after 0.8.1*) only what `ecad fill` takes. Many take `--try`: it tells you what would happen and changes nothing.
 
 Is the command not found? [Install the command](install.md) first.
 

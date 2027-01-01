@@ -85,6 +85,7 @@ mod rescue;
 mod pairs;
 mod returns;
 mod rows;
+mod same;
 mod schematic;
 mod ruled;
 mod scripts;

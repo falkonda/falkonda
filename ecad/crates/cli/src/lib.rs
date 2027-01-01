@@ -46,6 +46,7 @@ mod flex;
 mod fix;
 mod ibis;
 pub use ibis::shared as shared_models;
+mod help;
 mod import;
 mod info;
 mod intent;
@@ -1010,6 +1011,10 @@ pub fn run() -> ExitCode {
             return ExitCode::from(2);
         }
     }
+    if let Some(text) = args.iter().skip(1).any(|a| matches!(*a, "--help" | "-h")).then(|| help::of(args[0])).flatten() {
+        print!("{text}");
+        return ExitCode::SUCCESS;
+    }
     let outcome: Outcome = match args.as_slice() {
         ["roundtrip", "-v", paths @ ..] if !paths.is_empty() => roundtrip::run(paths, true),
         ["roundtrip", paths @ ..] if !paths.is_empty() => roundtrip::run(paths, false),
@@ -1154,14 +1159,18 @@ pub fn run() -> ExitCode {
             print!("{}", include_str!("../../../NOTICES.txt"));
             Ok(ExitCode::SUCCESS)
         }
-        [] | ["help" | "--help" | "-h", ..] => {
+        ["help" | "--help" | "-h", name, ..] => match help::of(name) {
+            Some(text) => {
+                print!("{text}");
+                Ok(ExitCode::SUCCESS)
+            }
+            None => Ok(help::wrong(&[name])),
+        },
+        [] | ["help" | "--help" | "-h"] => {
             print!("{HELP}");
             Ok(ExitCode::SUCCESS)
         }
-        _ => {
-            eprint!("{HELP}");
-            Ok(ExitCode::from(2))
-        }
+        _ => Ok(help::wrong(&args))
     };
     // A board under a new name goes by the same rules as the one it came from.
     let boards = || args.iter().skip(1).filter(|a| a.ends_with(".kicad_pcb"));

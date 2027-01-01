@@ -19,6 +19,7 @@ each harder than the last. What breaks is mended at its cause, with a test that 
   2 minutes), `ECAD_HARD=drc` does so for one command.
 - **Large boards:** `hands --huge 10000 FILE` writes a board with 10,000 parts and 200,000 tracks. `cargo test -p ecad-cli --test large` holds that four times the parts take less than eight times as long.
 - **A long day:** `hands --long 100 BOARD...` opens all boards at once, changes each 100 times, takes everything back and does it again, and prints memory and times.
+- **Window against command:** `tests/app/same.rs` does the same job both ways and compares the files: fill, teardrops, names, balance, tidy, number. `ECAD_SAME=FILE,FILE` does it with other designs.
 - **Looks:** the example `shot` with `do COMMAND` for each page, at 720 × 480 (the smallest window), 2560 × 1440 at 200 %, dark and light.
 - **The real window:** Xvfb, openbox, xdotool, libxkbcommon-x11-0. A disk that is full or can only be read: a small `tmpfs`, as root
   gets around the rights of files.
@@ -45,6 +46,7 @@ each harder than the last. What breaks is mended at its cause, with a test that 
 | Another program changed the file while parts were placed: it was shown only after that, and nobody was told | round 2 |
 | The cost check said "1896 gaps of 0 mm" can't be made, about solder bridges, whose copper touches | round 2 |
 | A design with schematic and board stood twice under "Go on with" | round 2 |
+| A command typed wrongly, or with a word too few, printed all 850 lines of help. Now it says which command was meant and what that one takes; `ecad help fill` and `ecad fill --help` do too | round 2 |
 | On a full disk or one that can only be read, changes could not be saved anywhere: there was no "Save as". Now there is, in the window and as `ecad copy`, with all sheets, libraries and models of the project | round 2 |
 
 ## Rounds
